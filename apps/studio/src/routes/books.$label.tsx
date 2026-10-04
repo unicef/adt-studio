@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useMemo, createContext, useContext } from "react"
+import { useState, useEffect, useCallback, useMemo } from "react"
 import {
   createFileRoute,
   Outlet,
@@ -26,18 +26,9 @@ import { useForceLightTheme } from "@/hooks/use-force-light-theme"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { MacOSTrafficLightSpacer } from "@/components/title-bar"
 import { BookApiKeyDialogProvider } from "@/components/settings/BookApiKeyDialogProvider"
+import { SectionNavCtx, useSectionNavState } from "@/components/pipeline/section-nav"
 
-interface SectionNavContext {
-  sectionIndex: number
-  setSectionIndex: (index: number | ((prev: number) => number)) => void
-  skipNextResetRef: React.MutableRefObject<boolean>
-}
-const SectionNavCtx = createContext<SectionNavContext>({
-  sectionIndex: 0,
-  setSectionIndex: () => {},
-  skipNextResetRef: { current: false },
-})
-export function useSectionNav() { return useContext(SectionNavCtx) }
+export { useSectionNav } from "@/components/pipeline/section-nav"
 
 export const Route = createFileRoute("/books/$label")({
   component: BookLayout,
@@ -75,23 +66,7 @@ function BookLayoutInner({ label, isRunning }: { label: string; isRunning: boole
   // Announce the stage on navigation — switching stages otherwise gives a
   // screen-reader user no signal that the view changed.
   usePageTitle(getStageLabelI18n(activeStep))
-  const [sectionIndex, setSectionIndex] = useState(0)
-  const skipNextResetRef = useRef(false)
-  const prevPageIdRef = useRef(pageId)
-  const prevStepRef = useRef(activeStep)
-
-  useEffect(() => {
-    if (prevPageIdRef.current !== pageId || prevStepRef.current !== activeStep) {
-      if (!skipNextResetRef.current) {
-        setSectionIndex(0)
-      }
-      skipNextResetRef.current = false
-      prevPageIdRef.current = pageId
-      prevStepRef.current = activeStep
-    }
-  }, [pageId, activeStep])
-
-  const sectionNav = useMemo(() => ({ sectionIndex, setSectionIndex, skipNextResetRef }), [sectionIndex, setSectionIndex])
+  const sectionNav = useSectionNavState(pageId, activeStep)
 
   const openDebugPanel = useCallback((options?: { tab?: DebugTabValue }) => {
     setDebugDefaultTab(options?.tab ?? "stats")
@@ -181,8 +156,8 @@ function BookLayoutInner({ label, isRunning }: { label: string; isRunning: boole
                       activeStep={activeStep}
                       selectedPageId={pageId}
                       onSelectPage={onSelectPage}
-                      sectionIndex={activeStep === "sectioning" ? undefined : sectionIndex}
-                      onSelectSection={activeStep === "sectioning" ? undefined : setSectionIndex}
+                      sectionIndex={activeStep === "sectioning" ? undefined : sectionNav.sectionIndex}
+                      onSelectSection={activeStep === "sectioning" ? undefined : sectionNav.setSectionIndex}
                     />
                   </div>
                 </div>

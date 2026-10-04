@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useQueries } from "@tanstack/react-query"
-import { useNavigate } from "@tanstack/react-router"
 import { ArrowRight, ClipboardCheck, ExternalLink, FileWarning, SkipForward } from "lucide-react"
 import type {
   ReviewerValidationCatalogSnapshot,
@@ -32,6 +31,7 @@ import {
   resolveReviewerFixStage,
   resolveValidationFixDestination,
 } from "@/lib/validation-fix-routing"
+import { useOpenValidationFix } from "./use-open-validation-fix"
 
 
 function normalizeChecklistSnapshot(snapshot: ReviewerValidationCatalogSnapshot | null | undefined) {
@@ -161,7 +161,7 @@ export function ReviewerValidationSummaryTab({
   onOpenPreviewToPage,
 }: ReviewerValidationSummaryTabProps) {
   const { t, i18n } = useLingui()
-  const navigate = useNavigate()
+  const openValidationFix = useOpenValidationFix(label)
   const catalog = useReviewerValidationCatalog(label)
   const sessions = useReviewerValidationSessions(label)
   const accessibilityAssessment = useAccessibilityAssessment(label)
@@ -394,26 +394,12 @@ export function ReviewerValidationSummaryTab({
   const pagesReviewed = activeMetrics.pagesReviewed
 
   const openReviewerFix = (entry: (typeof flaggedEntries)[number]) => {
-    const destination = resolveValidationFixDestination({
+    openValidationFix(resolveValidationFixDestination({
       stage: entry.fixStage,
       pageId: entry.pageId,
       sectionId: entry.sectionId,
       href: entry.href,
-    })
-
-    if (destination.kind === "stage") {
-      void navigate({
-        to: "/books/$label/$step",
-        params: { label, step: destination.stage },
-      })
-      return
-    }
-
-    void navigate({
-      to: "/books/$label/$step/$pageId",
-      params: { label, step: destination.stage, pageId: destination.pageId },
-      search: destination.sectionId ? { sectionId: destination.sectionId } : {},
-    })
+    }))
   }
 
   if (sessions.isLoading || anyRecordQueryLoading || (!activeCatalog && catalog.isLoading)) {

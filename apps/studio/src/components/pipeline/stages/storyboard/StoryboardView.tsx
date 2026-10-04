@@ -119,6 +119,7 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
       toast.warning(t`The requested section is no longer available. Opened the first section instead.`)
     }
     setOverviewMode(false)
+    setOutlineMode(false)
     setSectionIndex(targetIndex >= 0 ? targetIndex : 0)
     void navigate({
       to: "/books/$label/$step/$pageId",
