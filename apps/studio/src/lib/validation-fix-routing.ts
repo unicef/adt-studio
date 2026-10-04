@@ -20,14 +20,9 @@ export type ValidationFixDestination =
   | { kind: "stage"; stage: ValidationFixStage }
   | { kind: "page"; stage: ValidationFixStage; pageId: string; sectionId?: string }
 
+// Rules whose owner differs from their category's; axe tags video-caption
+// as a text alternative.
 const ACCESSIBILITY_RULE_STAGES: Partial<Record<string, ValidationFixStage>> = {
-  "area-alt": "captions",
-  "image-alt": "captions",
-  "input-image-alt": "captions",
-  "object-alt": "captions",
-  "role-img-alt": "captions",
-  "svg-img-alt": "captions",
-  "audio-caption": "speech",
   "video-caption": "speech",
 }
 

@@ -25,11 +25,11 @@ const section = (overrides: Partial<ReviewerValidationSection> = {}): ReviewerVa
 
 describe("resolveAccessibilityFixStage", () => {
   it("uses a rule override before the broad category", () => {
-    expect(resolveAccessibilityFixStage("image-alt", "structure-semantics")).toBe("captions")
     expect(resolveAccessibilityFixStage("video-caption", "text-alternatives")).toBe("speech")
   })
 
   it("falls back to the category owner", () => {
+    expect(resolveAccessibilityFixStage("image-alt", "text-alternatives")).toBe("captions")
     expect(resolveAccessibilityFixStage("unknown-rule", "forms-controls")).toBe("storyboard")
     expect(resolveAccessibilityFixStage("unknown-rule", "media-timing")).toBe("speech")
   })
