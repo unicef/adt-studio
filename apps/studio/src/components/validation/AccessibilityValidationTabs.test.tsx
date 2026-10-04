@@ -176,7 +176,7 @@ describe("AccessibilityOverviewTab", () => {
     expect(screen.getByText("Add alt text")).toBeTruthy()
     expect(screen.queryByText("Fix heading order")).toBeNull()
 
-    fireEvent.click(screen.getByRole("button", { name: /Page 1/i }))
+    fireEvent.click(screen.getByRole("button", { name: /^Page 1/i }))
     expect(navigateMock).toHaveBeenCalledWith({
       to: "/books/$label/$step",
       params: { label: "demo-book", step: "captions" },
@@ -204,16 +204,30 @@ describe("AccessibilityOverviewTab", () => {
     expect(screen.queryByText("Add alt text")).toBeNull()
   })
 
+  it("opens an affected page in Preview from its eye button", async () => {
+    const { AccessibilityOverviewTab } = await import("./AccessibilityValidationTabs")
+    render(<AccessibilityOverviewTab label="demo-book" />)
+
+    fireEvent.click(screen.getByRole("button", { name: /Critical/i }))
+    fireEvent.click(screen.getByRole("button", { name: "View Page 1 in Preview" }))
+
+    expect(navigateMock).toHaveBeenCalledWith({
+      to: "/books/$label/$step",
+      params: { label: "demo-book", step: "preview" },
+      search: { previewHref: "index.html" },
+    })
+  })
+
   it("preserves page and section context for a section-aware fix stage", async () => {
     const { AccessibilityOverviewTab } = await import("./AccessibilityValidationTabs")
     render(<AccessibilityOverviewTab label="demo-book" />)
 
     fireEvent.click(screen.getByRole("button", { name: /Structure & semantics/i }))
-    fireEvent.click(screen.getByRole("button", { name: /Page 1/i }))
+    fireEvent.click(screen.getByRole("button", { name: /^Page 1/i }))
 
     expect(navigateMock).toHaveBeenCalledWith({
       to: "/books/$label/$step/$pageId",
-      params: { label: "demo-book", step: "sectioning", pageId: "pg001" },
+      params: { label: "demo-book", step: "storyboard", pageId: "pg001" },
       search: { sectionId: "pg001_sec001" },
     })
   })

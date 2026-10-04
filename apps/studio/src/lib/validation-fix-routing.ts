@@ -29,18 +29,16 @@ const ACCESSIBILITY_RULE_STAGES: Partial<Record<string, ValidationFixStage>> = {
   "svg-img-alt": "captions",
   "audio-caption": "speech",
   "video-caption": "speech",
-  "heading-order": "sectioning",
-  "landmark-one-main": "sectioning",
-  "page-has-heading-one": "sectioning",
-  "region": "sectioning",
 }
 
+// Axe inspects the rendered HTML, so headings, landmarks, ARIA, and table
+// markup are fixed in Storyboard rather than in the Sectioning tree.
 const ACCESSIBILITY_CATEGORY_STAGES: Record<AccessibilityCategoryKey, ValidationFixStage> = {
   "text-alternatives": "captions",
-  "structure-semantics": "sectioning",
+  "structure-semantics": "storyboard",
   "keyboard-navigation": "storyboard",
   "forms-controls": "storyboard",
-  tables: "sectioning",
+  tables: "storyboard",
   "media-timing": "speech",
   "visual-cues": "storyboard",
   other: "storyboard",

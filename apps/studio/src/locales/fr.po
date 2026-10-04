@@ -1703,6 +1703,9 @@ msgstr "Remplissage automatique à partir du contexte du livre"
 msgid "Auto-scroll"
 msgstr "Défilement automatique"
 
+msgid "Automatic routing"
+msgstr "Routage automatique"
+
 msgid "Automatically adapts the layout based on each page's content using AI."
 msgstr "Adapte automatiquement la mise en page en fonction du contenu de chaque page grâce à l'IA."
 
@@ -4039,6 +4042,12 @@ msgstr "Ajusté au panneau · affichage à {display} % de la taille réelle"
 
 msgid "Fix"
 msgstr "Corriger"
+
+msgid "Fix destination"
+msgstr "Destination de la correction"
+
+msgid "Fix in {fixStageLabel}"
+msgstr "Corriger dans {fixStageLabel}"
 
 msgid "Fixed layout"
 msgstr "Mise en page fixe"
@@ -6554,6 +6563,9 @@ msgstr "ouvrir"
 msgid "Open"
 msgstr "Ouvrir"
 
+msgid "Open {pageLabel} in {fixStageLabel}"
+msgstr "Ouvrir {pageLabel} dans {fixStageLabel}"
+
 msgid "Open a page in Preview to show its page-specific accessibility findings here."
 msgstr "Ouvrez une page dans l'aperçu pour afficher les résultats d'accessibilité spécifiques à la page ici."
 
@@ -6591,6 +6603,10 @@ msgstr "Ouvrir le panneau de modification"
 
 msgid "Open image preview"
 msgstr "Ouvrir l'aperçu de l'image"
+
+#. placeholder {0}: i18n._(STAGE_LABEL_MESSAGES[entry.fixStage])
+msgid "Open in {0}"
+msgstr "Ouvrir dans {0}"
 
 msgid "Open in any EPUB 3 reader, e-reader, or accessibility tool."
 msgstr "Ouvrez-le dans n'importe quelle liseuse EPUB 3 ou outil d'accessibilité."
@@ -9789,6 +9805,12 @@ msgstr "L'expérience du lecteur"
 msgid "The rendering strategy used for sections without an explicit mapping."
 msgstr "La stratégie de rendu utilisée pour les sections sans correspondance explicite."
 
+msgid "The requested section is no longer available. Opened the first section instead."
+msgstr "La section demandée n’est plus disponible. La première section a été ouverte à la place."
+
+msgid "The requested section is no longer available. Opened the page instead."
+msgstr "La section demandée n’est plus disponible. La page a été ouverte à la place."
+
 msgid "The same edition in every language."
 msgstr "La même édition dans chaque langue."
 
@@ -10585,6 +10607,9 @@ msgstr "Utilisez la syntaxe Liquid pour interpoler des variables, parcourir des 
 msgid "Use page {0} for the quiz"
 msgstr "Utiliser la page {0} pour le quiz"
 
+msgid "Use section destination"
+msgstr "Utiliser la destination de la section"
+
 msgid "Use section headings verbatim. Fast, deterministic, and preserves the original wording from the book."
 msgstr "Utilisez les titres de section textuellement. Rapide, déterministe et préserve le libellé original du livre."
 
@@ -10722,6 +10747,9 @@ msgstr "Vidéos"
 
 msgid "View"
 msgstr "Voir"
+
+msgid "View {pageLabel} in Preview"
+msgstr "Voir {pageLabel} dans l’Aperçu"
 
 msgid "View details"
 msgstr "Voir les détails"

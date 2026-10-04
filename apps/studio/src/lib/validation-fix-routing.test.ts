@@ -26,12 +26,20 @@ const section = (overrides: Partial<ReviewerValidationSection> = {}): ReviewerVa
 describe("resolveAccessibilityFixStage", () => {
   it("uses a rule override before the broad category", () => {
     expect(resolveAccessibilityFixStage("image-alt", "structure-semantics")).toBe("captions")
-    expect(resolveAccessibilityFixStage("heading-order", "text-alternatives")).toBe("sectioning")
+    expect(resolveAccessibilityFixStage("video-caption", "text-alternatives")).toBe("speech")
   })
 
   it("falls back to the category owner", () => {
-    expect(resolveAccessibilityFixStage("unknown-rule", "tables")).toBe("sectioning")
     expect(resolveAccessibilityFixStage("unknown-rule", "forms-controls")).toBe("storyboard")
+    expect(resolveAccessibilityFixStage("unknown-rule", "media-timing")).toBe("speech")
+  })
+
+  it("routes rendered-HTML structure findings to Storyboard, never Sectioning", () => {
+    expect(resolveAccessibilityFixStage("heading-order", "structure-semantics")).toBe("storyboard")
+    expect(resolveAccessibilityFixStage("aria-allowed-role", "structure-semantics")).toBe("storyboard")
+    expect(resolveAccessibilityFixStage("landmark-complementary-is-top-level", "structure-semantics")).toBe("storyboard")
+    expect(resolveAccessibilityFixStage("region", "keyboard-navigation")).toBe("storyboard")
+    expect(resolveAccessibilityFixStage("td-has-header", "tables")).toBe("storyboard")
   })
 })
 

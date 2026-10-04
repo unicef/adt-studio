@@ -3,7 +3,7 @@ import type { I18n } from "@lingui/core"
 import { msg } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import type { AccessibilityCategoryKey, AccessibilityFindingPageSummary, AccessibilitySeverity } from "@/lib/accessibility-summary"
-import { ArrowRight, ExternalLink } from "lucide-react"
+import { ArrowRight, ExternalLink, Eye } from "lucide-react"
 import { useNavigate } from "@tanstack/react-router"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -20,6 +20,7 @@ import {
   resolveValidationFixDestination,
 } from "@/lib/validation-fix-routing"
 import type { ValidationFixStage } from "@adt/types"
+import { useOpenValidationFix } from "./use-open-validation-fix"
 
 interface AccessibilityTabProps {
   label: string
@@ -155,10 +156,12 @@ function FindingPageLinks({
   pages,
   fixStage,
   onOpenPage,
+  onPreviewPage,
 }: {
   pages: AccessibilityFindingPageSummary[]
   fixStage: ValidationFixStage
   onOpenPage: (page: AccessibilityFindingPageSummary) => void
+  onPreviewPage: (page: AccessibilityFindingPageSummary) => void
 }) {
   const { t, i18n } = useLingui()
   const [expanded, setExpanded] = useState(false)
@@ -172,20 +175,35 @@ function FindingPageLinks({
         <span>{t`Fix in ${fixStageLabel}`}</span>
       </div>
       <div className="flex flex-wrap gap-2">
-        {visiblePages.map((page) => (
-          <Button
-            key={page.sectionId}
-            variant="outline"
-            size="sm"
-            className="h-7 px-2.5 text-[11px]"
-            onClick={() => onOpenPage(page)}
-            title={t`Open ${formatFindingPageLabel(i18n, page)} in ${fixStageLabel}`}
-          >
-            {formatFindingPageLabel(i18n, page)}
-            {page.count > 1 ? <span className="ml-1 text-muted-foreground">({page.count})</span> : null}
-            <ArrowRight className="ml-1.5 h-3 w-3" />
-          </Button>
-        ))}
+        {visiblePages.map((page) => {
+          const pageLabel = formatFindingPageLabel(i18n, page)
+          const previewLabel = t`View ${pageLabel} in Preview`
+          return (
+            <div key={page.sectionId} className="inline-flex">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 rounded-r-none px-2.5 text-[11px]"
+                onClick={() => onOpenPage(page)}
+                title={t`Open ${pageLabel} in ${fixStageLabel}`}
+              >
+                {pageLabel}
+                {page.count > 1 ? <span className="ml-1 text-muted-foreground">({page.count})</span> : null}
+                <ArrowRight className="ml-1.5 h-3 w-3" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 w-7 rounded-l-none border-l-0 p-0"
+                onClick={() => onPreviewPage(page)}
+                title={previewLabel}
+                aria-label={previewLabel}
+              >
+                <Eye className="h-3 w-3" />
+              </Button>
+            </div>
+          )
+        })}
         {pages.length > 6 ? (
           <Button
             variant="ghost"
@@ -204,11 +222,13 @@ function FindingPageLinks({
 function FrequentFindingCard({
   finding,
   onOpenPage,
+  onPreviewPage,
   onFilterSeverity,
   onFilterCategory,
 }: {
   finding: ReturnType<typeof buildFrequentAccessibilityFindings>[number]
   onOpenPage: (page: AccessibilityFindingPageSummary) => void
+  onPreviewPage: (page: AccessibilityFindingPageSummary) => void
   onFilterSeverity: (severity: AccessibilitySeverity) => void
   onFilterCategory: (category: AccessibilityCategoryKey) => void
 }) {
@@ -284,7 +304,12 @@ function FrequentFindingCard({
         </div>
       </div>
 
-      <FindingPageLinks pages={finding.pages} fixStage={fixStage} onOpenPage={onOpenPage} />
+      <FindingPageLinks
+        pages={finding.pages}
+        fixStage={fixStage}
+        onOpenPage={onOpenPage}
+        onPreviewPage={onPreviewPage}
+      />
     </div>
   )
 }
@@ -294,6 +319,7 @@ function FrequentFindingCard({
 export function AccessibilityOverviewTab({ label }: AccessibilityTabProps) {
   const { t, i18n } = useLingui()
   const navigate = useNavigate()
+  const openValidationFix = useOpenValidationFix(label)
   const { data, isLoading, error } = useAccessibilityAssessment(label)
   const [severityFilter, setSeverityFilter] = useState<AccessibilitySeverity | null>(null)
   const [categoryFilter, setCategoryFilter] = useState<AccessibilityCategoryKey | null>(null)
@@ -351,30 +377,24 @@ export function AccessibilityOverviewTab({ label }: AccessibilityTabProps) {
 
   const hasActiveFilter = severityFilter !== null || categoryFilter !== null
 
+  const openPageInPreview = (page: AccessibilityFindingPageSummary) => {
+    void navigate({
+      to: "/books/$label/$step",
+      params: { label, step: "preview" },
+      search: { previewHref: page.href },
+    })
+  }
+
   const openFindingFix = (
     finding: ReturnType<typeof buildFrequentAccessibilityFindings>[number],
     page: AccessibilityFindingPageSummary,
   ) => {
-    const destination = resolveValidationFixDestination({
+    openValidationFix(resolveValidationFixDestination({
       stage: resolveAccessibilityFixStage(finding.id, finding.categoryKey),
       pageId: page.pageId,
       sectionId: page.sectionId,
       href: page.href,
-    })
-
-    if (destination.kind === "stage") {
-      void navigate({
-        to: "/books/$label/$step",
-        params: { label, step: destination.stage },
-      })
-      return
-    }
-
-    void navigate({
-      to: "/books/$label/$step/$pageId",
-      params: { label, step: destination.stage, pageId: destination.pageId },
-      search: destination.sectionId ? { sectionId: destination.sectionId } : {},
-    })
+    }))
   }
 
   const activeSeverityLabel = severityFilter ? <SeverityLabel severity={severityFilter} /> : null
@@ -509,6 +529,7 @@ export function AccessibilityOverviewTab({ label }: AccessibilityTabProps) {
               key={`${finding.reviewOnly ? "review" : "violation"}:${finding.id}`}
               finding={finding}
               onOpenPage={(page) => openFindingFix(finding, page)}
+              onPreviewPage={openPageInPreview}
               onFilterSeverity={(severity) => setSeverityFilter(severity)}
               onFilterCategory={(category) => setCategoryFilter(category)}
             />
