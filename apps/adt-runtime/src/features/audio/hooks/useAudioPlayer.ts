@@ -1,5 +1,5 @@
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { useCallback, useEffect, useMemo, useRef } from "react"
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef } from "react"
 import {
   activeMediaAtom,
   audioSpeedAtom,
@@ -9,33 +9,40 @@ import {
   describeImagesModeAtom,
   isPlayingAtom,
   readAloudModeAtom,
-  timecodeMapAtom,
+  timecodeMapsAtom,
   wordHighlightModeAtom,
 } from "@/features/audio/state/audio.atoms"
 import {
   audioFilesAtom,
+  audioVoicesAtom,
   currentLanguageAtom,
+  narratorVoiceAtom,
+  type NarratorVoiceSlot,
+  speechTextsAtom,
   translationsAtom,
 } from "@/features/language/state/language.atoms"
+import { pageEpochAtom } from "@/features/navigation/state/nav.atoms"
 import { easyReadModeAtom } from "@/shared/state/ui.atoms"
 import {
   clearBlockHighlight,
   clearWordHighlight,
   elementSupportsWordHighlight,
-  findWordIndexAtTime,
+  findDisplayWordIndicesAtTime,
+  mapWordTimestampsToDisplayWords,
   resolveWordTimestamps,
   setBlockHighlight,
-  setWordHighlight,
+  setWordHighlights,
+  type DisplayWordTimestamp,
   unwrapWordsForElement,
   wrapWordsForElement,
 } from "@/features/audio/lib/word-highlight"
-import type { WordTimestamp } from "@/features/audio/state/audio.atoms"
 
 interface PlayableItem {
   el: HTMLElement
   id: string
   filename: string
   useBlockWhenMissingTimecodes?: boolean
+  speechText?: string
 }
 
 const EASY_READ_AUDIO_EXCLUDED_SELECTOR =
@@ -46,12 +53,18 @@ function resolvePlayableAudio(
   id: string,
   audioFiles: Record<string, string>,
   translations: Record<string, string>,
+  speechTexts: Record<string, string>,
   easyReadMode: boolean,
 ): Omit<PlayableItem, "el"> | null {
   const sourceFilename = audioFiles[id]
   if (!easyReadMode) {
     return sourceFilename
-      ? { id, filename: sourceFilename, useBlockWhenMissingTimecodes: false }
+      ? {
+          id,
+          filename: sourceFilename,
+          useBlockWhenMissingTimecodes: false,
+          speechText: speechTexts[id],
+        }
       : null
   }
 
@@ -64,17 +77,24 @@ function resolvePlayableAudio(
       id: easyReadId,
       filename: easyReadFilename,
       useBlockWhenMissingTimecodes: true,
+      speechText: speechTexts[easyReadId],
     }
   }
 
   return sourceFilename
-    ? { id, filename: sourceFilename, useBlockWhenMissingTimecodes: false }
+    ? {
+        id,
+        filename: sourceFilename,
+        useBlockWhenMissingTimecodes: false,
+        speechText: speechTexts[id],
+      }
     : null
 }
 
 function gatherPlayableItems(
   audioFiles: Record<string, string>,
   translations: Record<string, string>,
+  speechTexts: Record<string, string>,
   easyReadMode: boolean,
 ): PlayableItem[] {
   if (typeof document === "undefined") return []
@@ -85,7 +105,14 @@ function gatherPlayableItems(
   for (const el of elements) {
     const id = el.getAttribute("data-id")
     if (!id) continue
-    const audio = resolvePlayableAudio(el, id, audioFiles, translations, easyReadMode)
+    const audio = resolvePlayableAudio(
+      el,
+      id,
+      audioFiles,
+      translations,
+      speechTexts,
+      easyReadMode,
+    )
     if (!audio) continue
     items.push({ el, ...audio })
   }
@@ -95,7 +122,7 @@ function gatherPlayableItems(
 interface ActiveHighlight {
   el: HTMLElement
   mode: "word" | "block"
-  timestamps: WordTimestamp[]
+  timestamps: DisplayWordTimestamp[]
 }
 
 export interface UseAudioPlayer {
@@ -119,8 +146,21 @@ export function useAudioPlayer(): UseAudioPlayer {
   const [currentIndex, setCurrentIndex] = useAtom(currentAudioIndexAtom)
   const activeMedia = useAtomValue(activeMediaAtom)
   const setActiveMedia = useSetAtom(activeMediaAtom)
-  const audioFiles = useAtomValue(audioFilesAtom)
+  const primaryAudioFiles = useAtomValue(audioFilesAtom)
+  const audioVoices = useAtomValue(audioVoicesAtom)
+  const narratorVoiceValue = useAtomValue(narratorVoiceAtom)
+  // A slot with an empty audios map is not a usable voice — a manifest can ship
+  // one when every clip for that slot failed to generate. `??` would happily
+  // accept `{}` and play silence, so test for content rather than presence.
+  const slotAudios = (slot: NarratorVoiceSlot): Record<string, string> | undefined => {
+    const audios = audioVoices?.voices[slot]?.audios
+    return audios && Object.keys(audios).length > 0 ? audios : undefined
+  }
+  const narratorVoice: NarratorVoiceSlot =
+    narratorVoiceValue === "secondary" && slotAudios("secondary") ? "secondary" : "primary"
+  const audioFiles = slotAudios(narratorVoice) ?? primaryAudioFiles
   const translations = useAtomValue(translationsAtom)
+  const speechTexts = useAtomValue(speechTextsAtom)
   const language = useAtomValue(currentLanguageAtom) as string
   const easyReadMode = useAtomValue(easyReadModeAtom) as boolean
   const speed = useAtomValue(audioSpeedAtom) as number
@@ -128,23 +168,35 @@ export function useAudioPlayer(): UseAudioPlayer {
   const autoplayMode = useAtomValue(autoplayModeAtom) as boolean
   const readAloudMode = useAtomValue(readAloudModeAtom) as boolean
   const setReadAloudMode = useSetAtom(readAloudModeAtom)
+  const pageEpoch = useAtomValue(pageEpochAtom)
   const wordHighlightMode = useAtomValue(wordHighlightModeAtom) as boolean
   const describeImagesMode = useAtomValue(describeImagesModeAtom) as boolean
-  const timecodeMap = useAtomValue(timecodeMapAtom)
+  const timecodeMaps = useAtomValue(timecodeMapsAtom)
+  const timecodeMap = timecodeMaps[narratorVoice]
   const wordHighlightModeRef = useRef(wordHighlightMode)
   const speedRef = useRef(speed)
   const volumeRef = useRef(volume)
   const initialResumeRef = useRef<boolean>(isPlaying || autoplayMode)
+  const narratorVoiceRef = useRef(narratorVoice)
 
   wordHighlightModeRef.current = wordHighlightMode
   speedRef.current = speed
   volumeRef.current = volume
 
+  // `pageEpoch` is a dependency, not a decoration: an in-place page swap
+  // replaces <main> without changing any of the other inputs, so without it
+  // this memo would keep serving `el` references into the detached previous
+  // page and read-aloud would narrate content that is no longer on screen.
   const items = useMemo(() => {
-    const all = gatherPlayableItems(audioFiles, translations, easyReadMode)
+    const all = gatherPlayableItems(
+      audioFiles,
+      translations,
+      speechTexts,
+      easyReadMode,
+    )
     if (describeImagesMode) return all
     return all.filter((item) => item.el.tagName.toLowerCase() !== "img")
-  }, [audioFiles, translations, easyReadMode, describeImagesMode])
+  }, [audioFiles, translations, speechTexts, easyReadMode, describeImagesMode, pageEpoch])
 
   const teardownActive = useCallback(() => {
     const active = activeRef.current
@@ -161,25 +213,33 @@ export function useAudioPlayer(): UseAudioPlayer {
   const setupHighlight = useCallback(
     (item: PlayableItem, audio: HTMLAudioElement) => {
       teardownActive()
-      const text = item.el.textContent ?? ""
+      const displayText = item.el.textContent ?? ""
+      const speechText = item.speechText ?? displayText
       const precise = timecodeMap[item.id]
-      const useWord =
+      const canUseWord =
         wordHighlightModeRef.current &&
         elementSupportsWordHighlight(item.el) &&
         !(item.useBlockWhenMissingTimecodes && !precise)
-      if (useWord) {
-        wrapWordsForElement(item.el, text)
-        const timestamps = resolveWordTimestamps(
+      if (canUseWord) {
+        const rawTimestamps = resolveWordTimestamps(
           item.id,
-          text,
+          speechText,
           audio.duration,
           precise,
         )
-        activeRef.current = { el: item.el, mode: "word", timestamps }
-      } else {
-        setBlockHighlight(item.el)
-        activeRef.current = { el: item.el, mode: "block", timestamps: [] }
+        const timestamps = mapWordTimestampsToDisplayWords(
+          displayText,
+          speechText,
+          rawTimestamps,
+        )
+        if (timestamps) {
+          wrapWordsForElement(item.el, displayText)
+          activeRef.current = { el: item.el, mode: "word", timestamps }
+          return
+        }
       }
+      setBlockHighlight(item.el)
+      activeRef.current = { el: item.el, mode: "block", timestamps: [] }
     },
     [teardownActive, timecodeMap],
   )
@@ -196,6 +256,14 @@ export function useAudioPlayer(): UseAudioPlayer {
     audio.removeAttribute("src")
     audio.load()
   }, [teardownActive])
+
+  useEffect(() => {
+    if (narratorVoiceRef.current === narratorVoice) return
+    narratorVoiceRef.current = narratorVoice
+    stopAndClear()
+    setIsPlaying(false)
+    setCurrentIndex(0)
+  }, [narratorVoice, setCurrentIndex, setIsPlaying, stopAndClear])
 
   const playAtIndex = useCallback(
     (index: number) => {
@@ -229,21 +297,30 @@ export function useAudioPlayer(): UseAudioPlayer {
           activeRef.current.mode === "word" &&
           !timecodeMap[item.id]
         ) {
-          const text = item.el.textContent ?? ""
-          activeRef.current.timestamps = resolveWordTimestamps(
-            item.id,
-            text,
-            audio.duration,
-            undefined,
+          const displayText = item.el.textContent ?? ""
+          const speechText = item.speechText ?? displayText
+          const timestamps = mapWordTimestampsToDisplayWords(
+            displayText,
+            speechText,
+            resolveWordTimestamps(
+              item.id,
+              speechText,
+              audio.duration,
+              undefined,
+            ),
           )
+          if (timestamps) activeRef.current.timestamps = timestamps
         }
       }
 
       audio.ontimeupdate = () => {
         const active = activeRef.current
         if (!active || active.mode !== "word") return
-        const idx = findWordIndexAtTime(active.timestamps, audio.currentTime)
-        setWordHighlight(active.el, idx)
+        const indices = findDisplayWordIndicesAtTime(
+          active.timestamps,
+          audio.currentTime,
+        )
+        setWordHighlights(active.el, indices)
       }
 
       audio.onended = () => {
@@ -352,6 +429,30 @@ export function useAudioPlayer(): UseAudioPlayer {
     setIsPlaying(false)
     setCurrentIndex(0)
   }, [stopAndClear, setIsPlaying, setCurrentIndex])
+
+  // Page turned in place. The audio element and every playback atom survived,
+  // but the nodes they referred to did not: stop the track that belongs to the
+  // previous page, rewind to its first item, and — if the reader was listening
+  // — pick up on the new one. This mirrors what a full document reload does
+  // via the persisted `isPlaying` flag.
+  //
+  // Self-contained rather than delegating to the auto-start effect below,
+  // whose `items.length` dependency does not change between two pages that
+  // happen to hold the same number of readable blocks.
+  const onPageTurned = useEffectEvent(() => {
+    initialResumeRef.current = isPlaying || autoplayMode
+    stopAndClear()
+    setCurrentIndex(0)
+    hasAutoStartedRef.current = false
+    if (!readAloudMode || !isPlaying) return
+    hasAutoStartedRef.current = true
+    playAtIndex(0)
+  })
+
+  useEffect(() => {
+    if (pageEpoch <= 1) return
+    onPageTurned()
+  }, [pageEpoch])
 
   useEffect(() => {
     if (hasAutoStartedRef.current) return

@@ -147,7 +147,68 @@ describe("Package routes", () => {
       expect(body.error).toContain("web rendering")
     })
 
-    it("stores accessibility assessment output after packaging", { timeout: 15_000 }, async () => {
+    it("returns no warnings when rendering and sectioning agree", { timeout: 20_000 }, async () => {
+      createRenderedBook("book-clean")
+      createWebAssets()
+
+      const res = await app.request("/api/books/book-clean/package-adt", { method: "POST" })
+
+      expect(res.status).toBe(200)
+      const body = await res.json() as { warnings?: unknown[] }
+      expect(body.warnings).toEqual([])
+    })
+
+    it("reports sections omitted from the bundle, and still reports them on a cache hit", { timeout: 30_000 }, async () => {
+      createRenderedBook("book-orphan")
+      createWebAssets()
+
+      // Give the page a second rendering entry with no sectioning row behind
+      // it — the state restoring an older `page-sectioning` version leaves,
+      // since that does not resync `web-rendering`. Packaging cannot invent a
+      // sectionId for it (ids are never reused, so a positional guess could
+      // name a real section) so it drops the section.
+      const storage = createBookStorage("book-orphan", tmpDir)
+      storage.putNodeData("web-rendering", "pg001", {
+        sections: [
+          { sectionIndex: 0, sectionType: "content", reasoning: "ok", html: "<main><p>Kept</p></main>" },
+          { sectionIndex: 1, sectionType: "content", reasoning: "ok", html: "<main><p>Orphan</p></main>" },
+        ],
+      })
+      storage.close()
+
+      const res = await app.request("/api/books/book-orphan/package-adt", { method: "POST" })
+      expect(res.status).toBe(200)
+      const body = await res.json() as {
+        warnings?: Array<{ kind: string; pageId: string; sectionIndex: number }>
+      }
+      expect(body.warnings).toEqual([
+        { kind: "orphaned-rendering", pageId: "pg001", sectionIndex: 1 },
+      ])
+
+      // Packaging again hits the build cache and skips the work. The bundle on
+      // disk is still short, so the warning has to come back with it — reading
+      // it off the cached sidecar rather than vanishing.
+      const cached = await app.request("/api/books/book-orphan/package-adt", { method: "POST" })
+      expect(cached.status).toBe(200)
+      const cachedBody = await cached.json() as {
+        warnings?: Array<{ kind: string; pageId: string; sectionIndex: number }>
+      }
+      expect(cachedBody.warnings).toEqual(body.warnings)
+
+      // A build cached before the sidecar existed — the state every book is in
+      // on upgrade. The hash still matches, so without treating a missing
+      // sidecar as a stale cache this returns a clean result over the same
+      // short bundle.
+      fs.rmSync(path.join(tmpDir, "book-orphan", "adt", ".build-warnings"))
+      const upgraded = await app.request("/api/books/book-orphan/package-adt", { method: "POST" })
+      expect(upgraded.status).toBe(200)
+      const upgradedBody = await upgraded.json() as {
+        warnings?: Array<{ kind: string; pageId: string; sectionIndex: number }>
+      }
+      expect(upgradedBody.warnings).toEqual(body.warnings)
+    })
+
+    it("stores accessibility assessment output after packaging", { timeout: 20_000 }, async () => {
       createRenderedBook("book-a11y")
       createWebAssets()
 
@@ -202,6 +263,63 @@ describe("Package routes", () => {
       expect(JSON.parse(fs.readFileSync(textsPath, "utf-8")).pg001_n0001_easy_read).toBe("Updated easy text")
       expect(secondBody.version).not.toBe(firstBody.version)
       expect(JSON.parse(fs.readFileSync(configPath, "utf-8")).bundleVersion).toBe(secondBody.version)
+    })
+
+    it("repackages when a sign-language video assignment changes", { timeout: 20_000 }, async () => {
+      const label = "book-sign-language-cache"
+      createRenderedBook(label)
+      createWebAssets()
+
+      const storage = createBookStorage(label, tmpDir)
+      storage.putSignLanguageVideo(
+        "video-1",
+        Buffer.from("video-content"),
+        "video.mp4",
+        "video/mp4",
+      )
+      storage.close()
+
+      const packageBook = async () => {
+        const response = await app.request(`/api/books/${label}/package-adt`, {
+          method: "POST",
+        })
+        expect(response.status).toBe(200)
+        return await response.json() as { version: string }
+      }
+      const videosPath = path.join(
+        tmpDir,
+        label,
+        "adt",
+        "content",
+        "i18n",
+        "en",
+        "videos.json",
+      )
+      const configPath = path.join(tmpDir, label, "adt", "assets", "config.json")
+
+      const unassignedPackage = await packageBook()
+      expect(JSON.parse(fs.readFileSync(videosPath, "utf-8"))).toEqual({})
+      expect(JSON.parse(fs.readFileSync(configPath, "utf-8")).features.signLanguage).toBe(false)
+
+      const assignedStorage = createBookStorage(label, tmpDir)
+      assignedStorage.assignSignLanguageVideo("video-1", "pg001_sec001")
+      assignedStorage.close()
+
+      const assignedPackage = await packageBook()
+      expect(assignedPackage.version).not.toBe(unassignedPackage.version)
+      expect(JSON.parse(fs.readFileSync(videosPath, "utf-8"))).toEqual({
+        pg001_sec001: "sl_pg001_sec001.mp4",
+      })
+      expect(JSON.parse(fs.readFileSync(configPath, "utf-8")).features.signLanguage).toBe(true)
+
+      const unassignedStorage = createBookStorage(label, tmpDir)
+      unassignedStorage.assignSignLanguageVideo("video-1", null)
+      unassignedStorage.close()
+
+      const unassignedAgainPackage = await packageBook()
+      expect(unassignedAgainPackage.version).not.toBe(assignedPackage.version)
+      expect(JSON.parse(fs.readFileSync(videosPath, "utf-8"))).toEqual({})
+      expect(JSON.parse(fs.readFileSync(configPath, "utf-8")).features.signLanguage).toBe(false)
     })
 
     it("reuses an active packaging task for duplicate preview requests", async () => {
