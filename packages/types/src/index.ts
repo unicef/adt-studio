@@ -294,6 +294,25 @@ export { PackagingWarning } from "./packaging-warning.js"
 export { PackagingStatus } from "./packaging-status.js"
 
 export {
+  MIN_TEXT_LAYER_CHARS,
+  TextProfile,
+  SourceFindingKind,
+  SOURCE_FINDING_KINDS,
+  SourceParam,
+  SourceSeverity,
+  SOURCE_SEVERITY_ORDER,
+  SourceReadiness,
+  SourceRecommendation,
+  SourcePageSignals,
+  SourcePageType,
+  SourceEvidenceRef,
+  SourceFinding,
+  SourcePageRollup,
+  SourceAssessment,
+  SourceAssessmentStepWarning,
+} from "./source-assessment.js"
+
+export {
   FIXED_LAYOUT_MAX_SCALE,
   SectionRendering,
   WebRenderingOutput,
