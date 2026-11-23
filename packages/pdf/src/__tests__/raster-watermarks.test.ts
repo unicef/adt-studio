@@ -6,7 +6,8 @@ import {
   removeStampFromPixels,
   renderPageWithoutRasterWatermark,
 } from "../raster-watermarks.js";
-import { decodePng } from "../png-utils.js";
+import { decodePng, samplePageEdges } from "../png-utils.js";
+import { scanPixels } from "../pixmap-signals.js";
 import { createWatermarkedTestPdf } from "./create-test-pdf.js";
 
 // Every test here builds a book and learns its stamp, some of them twice.
@@ -698,6 +699,17 @@ describe("extraction with removeWatermarks on image pages", () => {
 
     // Unstamped page of the same document: byte-identical to removal off.
     expect(plainOn.pageImage.hash).toBe(plainOff.pageImage.hash);
+
+    // The pixel signals describe the render that was stored, on the cleaned
+    // (image-watermark) path as on the plain one (SPEC-0021 AC-18).
+    for (const page of [stampedOn, plainOn, stampedOff]) {
+      const fromPng = samplePageEdges(page.pageImage.buffer);
+      const { data, width, height } = decodePng(page.pageImage.buffer);
+      expect(page.pagePixels?.leftEdge).toEqual(fromPng.leftEdge);
+      expect(page.pagePixels?.rightEdge).toEqual(fromPng.rightEdge);
+      expect(page.pagePixels?.inkFraction).toBe(scanPixels(data, width, height, 4).inkFraction);
+    }
+    expect(stampedOn.pagePixels?.inkFraction).not.toBe(stampedOff.pagePixels?.inkFraction);
     expect(plainOn.images.map((img) => img.hash)).toEqual(plainOff.images.map((img) => img.hash));
     expect(plainOn.extractionDebug?.rasterWatermark?.cleanedImageStrengths).toEqual([]);
   });
