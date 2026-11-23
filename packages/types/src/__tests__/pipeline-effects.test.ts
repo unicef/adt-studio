@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   CATALOG_OUTPUT_NODES,
+  STAGE_OUTPUT_NODES,
   IMAGE_SET_CHANGE_CLEAR_NODE_TYPES,
   IMAGE_SET_CHANGE_CLEAR_STAGES,
   IMAGE_SET_CHANGE_CLEAR_STEPS,
@@ -97,6 +98,20 @@ describe("pipeline effects", () => {
       for (const to of STAGE_ORDER) {
         expect(getStageRerunClearNodes(stage, to)).not.toContain("element-audio")
       }
+    }
+  })
+
+  it("registers source-assessment as an extract output with extract's cache resources", () => {
+    expect(STAGE_OUTPUT_NODES.extract).toContain("source-assessment")
+    expect(getCacheResourcesForNode("source-assessment")).toEqual(["books", "book", "pages"])
+    expect(getCacheResourcesForNode("source-assessment")).toEqual(getCacheResourcesForNode("extract"))
+  })
+
+  it("names source-assessment in a clear list only when the run starts at extract", () => {
+    expect(getStageClearNodes("extract")).toContain("source-assessment")
+    for (const stage of STAGE_ORDER.filter((name) => name !== "extract")) {
+      expect(getStageClearNodes(stage)).not.toContain("source-assessment")
+      expect(getStageRerunClearNodes(stage, "package")).not.toContain("source-assessment")
     }
   })
 })
