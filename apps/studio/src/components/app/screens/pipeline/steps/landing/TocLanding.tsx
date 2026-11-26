@@ -17,7 +17,10 @@ import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey } from "@/hooks/use-api-key"
 import { usePersistConfig } from "@/hooks/use-persist-config"
 import { prefersReducedMotion } from "@/lib/utils"
-import { TocPreview, type TocModeKey } from "@/components/pipeline/stages/toc/components/TocPreview"
+import type { TocModeKey } from "@/components/pipeline/stages/toc/components/TocPreview"
+import { useVariant } from "@/components/app/lab/variants"
+import { TocCanvas } from "./book-canvas/TocCanvas"
+import { TocNrCanvas } from "./nr-canvas/stages/Toc"
 import { TocModeVisual } from "@/components/pipeline/stages/toc/components/TocModeVisual"
 
 export function TocLanding({ bookLabel, beforeRun }: { bookLabel: string; beforeRun?: ReactNode }) {
@@ -30,10 +33,12 @@ export function TocLanding({ bookLabel, beforeRun }: { bookLabel: string; before
   const storyboardStatus = useStageStatus("storyboard")
   const storyboardReady = storyboardStatus.isCompleted
   const gate = useLandingRunGate(bookLabel, "toc", [
-    { ok: storyboardReady, reason: <Trans>Run Storyboard first — the table of contents lists the typed sections it produces.</Trans> },
+    { ok: storyboardReady, reason: <Trans>Run Storyboard first. The table of contents lists the pages it lays out.</Trans> },
   ])
 
   const [tocMode, setTocMode] = useState<TocModeKey>("extract")
+  const pagesWall = useVariant("nrwall") === "pages"
+  const nrcanvas = useVariant("nrcanvas")
 
   useEffect(() => {
     if (!activeConfigData) return
@@ -66,8 +71,8 @@ export function TocLanding({ bookLabel, beforeRun }: { bookLabel: string; before
 
   const modeOptions = useMemo(
     () => [
-      { value: "extract" as const, label: t`Extract` },
-      { value: "dynamic" as const, label: t`Dynamic` },
+      { value: "extract" as const, label: t`Use the book's headings` },
+      { value: "dynamic" as const, label: t`Let AI write titles` },
     ],
     [t],
   )
@@ -75,23 +80,28 @@ export function TocLanding({ bookLabel, beforeRun }: { bookLabel: string; before
 
   return (
     <StepLandingShell
-      title={<Trans>Table of Contents</Trans>}
-      description={<Trans> Build a navigable table of contents for the book. Decide whether entries mirror the typed section headings exactly or whether the model rephrases them into descriptive chapter titles. </Trans>}
+      title={<Trans>Table of contents</Trans>}
+      description={<Trans>Build a contents list that lets readers jump to any part of the book. Use the book's own headings, or let AI write a short title for each part.</Trans>}
       notice={status.hasError ? <RunErrorNotice label={bookLabel} stage="toc" /> : undefined}
       beforeRun={beforeRun}
       bookLabel={bookLabel}
       stageSlug="toc"
+      nothingFacts={{ tocMode }}
       isRunning={status.isRunning}
       isCompleted={status.isCompleted}
       hasError={status.hasError}
       canRun={true}
       extraDisabled={gate.blocked}
       disabledReason={gate.disabledReason}
-      runLabel={<Trans>Run TOC</Trans>}
       rerunLabel={<Trans>Re-run</Trans>}
-      previewLabel={t`TOC Preview`}
       onRun={handleRun}
-      preview={<TocPreview mode={tocMode} />}
+      canvas={
+        nrcanvas === "current" ? (
+          <TocCanvas bookLabel={bookLabel} dynamic={tocMode === "dynamic"} pagesWall={pagesWall} />
+        ) : (
+          <TocNrCanvas bookLabel={bookLabel} concept={nrcanvas} dynamic={tocMode === "dynamic"} />
+        )
+      }
     >
 
       <PrereqGuard
@@ -99,27 +109,24 @@ export function TocLanding({ bookLabel, beforeRun }: { bookLabel: string; before
         stageSlug="toc"
         description={
           <Trans>
-            The TOC lists the typed sections placed by Storyboard. Finish
-            Storyboard before running this stage.
+            The table of contents lists the pages Storyboard lays out.
+            Finish Storyboard first.
           </Trans>
         }
       />
 
       <SettingsCard>
         <SettingsField
-          label={<Trans>TOC Mode</Trans>}
+          label={<Trans>Contents style</Trans>}
+          suggest="toc.mode"
           labelAction={<SettingExplainer visual={<TocModeVisual />} />}
           hint={
             tocMode === "extract" ? (
-              <Trans>
-                Use section headings verbatim. Fast, deterministic, and
-                preserves the original wording from the book.
-              </Trans>
+              <Trans>Use the headings as they are in the book. Quick, no AI.</Trans>
             ) : (
               <Trans>
-                Let the model write descriptive chapter titles based on each
-                section's contents. Best for storybooks or when headings are
-                missing.
+                The AI writes a short title for each part of the book. Best for
+                storybooks or books without headings.
               </Trans>
             )
           }

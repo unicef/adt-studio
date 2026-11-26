@@ -1,3 +1,4 @@
+import { rememberCompletedStages } from "@/components/app/screens/pipeline/shared/stageMemory"
 import { queryOptions, useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import type { BookMetadata } from "@adt/types"
 import { api } from "@/api/client"
@@ -6,7 +7,12 @@ import { api } from "@/api/client"
 export function booksQueryOptions() {
   return queryOptions({
     queryKey: ["books"],
-    queryFn: api.getBooks,
+    queryFn: () =>
+      api.getBooks().then((books) => {
+        // Loaders drawn before a book's status arrives pick their frame from this (stage memory).
+        for (const book of books) rememberCompletedStages(book.label, book.completedStages ?? [])
+        return books
+      }),
   })
 }
 

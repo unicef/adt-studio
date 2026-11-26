@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils"
 
 export function SkeletonBar({ className }: { className?: string }) {
-  return <span aria-hidden className={cn("block rounded bg-muted-foreground/12 motion-safe:animate-pulse", className)} />
+  return <span aria-hidden className={cn("block rounded bg-muted-foreground/14 dark:bg-muted-foreground/18 motion-safe:animate-pulse", className)} />
 }
 
 export function SkeletonLine({ className }: { className?: string }) {

@@ -1,11 +1,31 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { stageOutputQuery } from "@/components/app/screens/pipeline/shared/stageOutput"
 import { Trans } from "@lingui/react/macro"
+import { api, getSourcePdfThumbnailUrl } from "@/api/client"
 import { STAGES } from "@/components/pipeline/stage-config"
-import { StageContentSkeleton, stepLoadingShape } from "@/components/app/screens/pipeline/steps/shared/StepLoadingSkeleton"
+import {
+  SKELETON_BAR,
+  StageContentSkeleton,
+  StepRailSkeleton,
+  railThumbs,
+  stepHasRail,
+  stepLoadingShape,
+} from "@/components/app/screens/pipeline/steps/shared/StepLoadingSkeleton"
+import { DockPlaceholder, NotRunSkeleton } from "@/components/app/screens/pipeline/steps/shared/NotRunSkeleton"
 import { useChromeRoot } from "@/components/app/lab/chrome"
-import { rememberedPageRatio } from "@/components/app/screens/pipeline/shared/usePageAspect"
+import { rememberedPageRatio, rememberedSingleRatio } from "@/components/app/screens/pipeline/shared/usePageAspect"
+import { bootNotRun, isNotRunState, rememberStageStates, rememberedStageState, stageStateKey } from "@/components/app/screens/pipeline/shared/stageMemory"
+import { RAIL_WIDTH_CLASS, RIGHT_PANEL_WIDTH_CLASS } from "@/components/app/screens/pipeline/shared/panelLayout"
+import { cn } from "@/lib/utils"
+import { canvasContentWidth, type CanvasPane } from "@/components/app/screens/pipeline/canvas/canvasLayout"
+import { useCanvasViewport, useCanvasZoom } from "@/components/app/screens/pipeline/shared/workspacePrefs"
+import { useVariant } from "@/components/app/lab/variants"
+import { StageRailBoot, StoryboardRailBoot } from "@/components/app/screens/pipeline/rail/RailBoot"
+import { ResultsSkeleton, hasResultsSkeleton } from "@/components/app/screens/pipeline/steps/shared/results/ResultsSkeleton"
 
 function Bar({ className }: { className: string }) {
-  return <div className={`rounded bg-muted-foreground/12 ${className}`} />
+  return <div className={cn(SKELETON_BAR, className)} />
 }
 
 export function AppBootSkeleton() {
@@ -50,6 +70,11 @@ function decodeSegment(segment: string): string {
   }
 }
 
+function bookFromPath(): string {
+  if (typeof window === "undefined") return ""
+  return decodeSegment(window.location.pathname.split("/")[2] ?? "")
+}
+
 function stageFromPath(): { slug: string; hex: string; label: string } | null {
   if (typeof window === "undefined") return null
   const [, , label = "", segment] = window.location.pathname.split("/")
@@ -57,31 +82,198 @@ function stageFromPath(): { slug: string; hex: string; label: string } | null {
   return stage && stage.slug !== "storyboard" ? { slug: stage.slug, hex: stage.hex, label: decodeSegment(label) } : null
 }
 
+function BootHeader({ hex }: { hex?: string }) {
+  return (
+    <header className="flex h-13 shrink-0 items-center gap-3 px-3.5 motion-safe:animate-pulse">
+      <div className="size-7 rounded-lg bg-muted" />
+      <div className="size-6 rounded-md bg-muted" />
+      <Bar className="h-3 w-40" />
+      <div className="flex-1" />
+      <div className="flex items-center gap-2">
+        <div className="size-5 rounded-full opacity-70" style={{ background: hex ?? "var(--muted)" }} />
+        <Bar className="h-3 w-20" />
+      </div>
+      <div className="flex-1" />
+      <div className="h-8 w-20 rounded-lg border" />
+      <div className="h-8 w-18 rounded-lg bg-muted" />
+    </header>
+  )
+}
+
+/**
+ * F02: a book this profile has never seen has no remembered stage states, so boot asks the step status
+ * itself (one small request, not held by the book list) and picks the frame from it.
+ */
+function useBootStageState(label: string, slug: string): string | null {
+  const remembered = rememberedStageState(label, slug)
+  const [fetched, setFetched] = useState<string | null>(null)
+  useEffect(() => {
+    if (remembered != null || !label) return
+    let cancelled = false
+    api
+      .getStepStatus(label)
+      .then((status) => {
+        if (cancelled) return
+        rememberStageStates(label, status.stages)
+        setFetched(status.stages[stageStateKey(slug)] ?? "idle")
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [label, slug, remembered])
+  return remembered ?? fetched
+}
+
+/**
+ * F05: the grid's page ratio before any page data: the remembered ratio, else the book's own PDF page
+ * (its first page thumbnail, doubled for spread books), and only then portrait.
+ */
+function useBootPageRatio(label: string): number | null {
+  const stored = rememberedSingleRatio(label) != null ? rememberedPageRatio(label) : null
+  const [measured, setMeasured] = useState<number | null>(null)
+  useEffect(() => {
+    if (stored != null || !label) return
+    let cancelled = false
+    let single: number | null = null
+    let spread: boolean | null = null
+    const settle = () => {
+      if (!cancelled && single != null && spread != null) setMeasured(spread ? single * 2 : single)
+    }
+    const image = new Image()
+    image.onload = () => {
+      if (image.naturalWidth > 0 && image.naturalHeight > 0) single = image.naturalWidth / image.naturalHeight
+      settle()
+    }
+    image.src = getSourcePdfThumbnailUrl(label, 2, 100)
+    api
+      .getBookConfig(label)
+      .then((response) => {
+        spread = (response as { config?: { spread_mode?: unknown } }).config?.spread_mode === true
+        settle()
+      })
+      .catch(() => {
+        spread = false
+        settle()
+      })
+    return () => {
+      cancelled = true
+      image.onload = null
+    }
+  }, [label, stored])
+  return stored ?? measured
+}
+
 function StageBootSkeleton({ hex, slug, label }: { hex: string; slug: string; label: string }) {
   const chrome = useChromeRoot(hex)
+  const bootState = useBootStageState(label, slug)
+  const ratio = useBootPageRatio(label)
+  // R01 (round 2): an idle stage that has results (Easy Read, Accessibility check…) boots on its results frame.
+  const output = stageOutputQuery(label, slug)
+  const outputQuery = useQuery({ queryKey: output?.queryKey ?? ["boot-none"], queryFn: output?.queryFn ?? (() => Promise.resolve(null)), enabled: !!output && !!label })
+  const hasResults = !!output && outputQuery.data !== undefined && output.hasOutput(outputQuery.data)
+  const notRun = !hasResults && (bootNotRun(label, slug) || isNotRunState(bootState))
+  const railview = useVariant("railview")
+  const resultsview = useVariant("resultsview")
+  // RV01: under lab `resultsview` a/b a stage with results boots on its results frame (no rail: the list is the rail).
+  const pageOpen = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("page")
+  const results = !notRun && !pageOpen && resultsview !== "current" && hasResultsSkeleton(slug)
+  const rail = !notRun && !results && stepHasRail(slug)
   return (
     <div role="status" aria-busy {...chrome} className="flex h-full w-full flex-col">
       <span className="sr-only">
         <Trans>Opening the book…</Trans>
       </span>
-      <header className="flex h-13 shrink-0 items-center gap-3 px-3.5">
-        <div className="size-7 rounded-lg bg-muted" />
-        <div className="size-6 rounded-md bg-muted" />
-        <Bar className="h-3 w-40" />
-        <div className="flex-1" />
-        <div className="flex items-center gap-2">
-          <div className="size-5 rounded-full opacity-70" style={{ background: hex }} />
-          <Bar className="h-3 w-20" />
-        </div>
-        <div className="flex-1" />
-        <div className="h-8 w-20 rounded-lg border" />
-        <div className="h-8 w-18 rounded-lg bg-muted" />
-      </header>
-      <div className="min-h-0 flex-1 p-2">
-        <div data-chrome="center" className="h-full overflow-hidden rounded-xl">
-          <StageContentSkeleton shape={stepLoadingShape(slug)} ratio={rememberedPageRatio(label)} slug={slug} />
+      <BootHeader hex={hex} />
+      <div className={cn("flex min-h-0 flex-1 p-2", results && "pl-0")}>
+        {rail && railview !== "current" && <StageRailBoot label={label} slug={slug} hex={hex} ratio={ratio ?? rememberedPageRatio(label)} />}
+        {rail && railview === "current" && (
+          <aside className="w-64 shrink-0 border-r p-3">
+            <StepRailSkeleton thumbClassName={railThumbs(slug) ? "h-[52px] w-[38px]" : "hidden"} />
+          </aside>
+        )}
+        <div data-chrome="center" className="h-full min-w-0 flex-1 overflow-hidden rounded-xl">
+          {notRun ? (
+            <NotRunSkeleton hex={hex} announce={false} />
+          ) : results ? (
+            <ResultsSkeleton slug={slug} hex={hex} view={resultsview === "b" ? "b" : "a"} />
+          ) : (
+            <StageContentSkeleton shape={stepLoadingShape(slug)} ratio={ratio} slug={slug} done={bootState !== "running"} />
+          )}
         </div>
       </div>
+      <DockPlaceholder />
+    </div>
+  )
+}
+
+/** Storyboard: the same widths the workspace chrome uses (rail, AI panel), the canvas toolbar and a page fitted to the canvas. */
+/** The canvas opens on the Desktop viewport: a built web page is about 16:10 whatever the PDF's shape. */
+const DESKTOP_PAGE_RATIO = 1.6
+
+/**
+ * F06: the page placeholder has the width the canvas will give the page — the same fit (pane width,
+ * viewport, saved zoom) as `canvasContentWidth` — and sits where the page sits (top, 64 px down).
+ */
+function useBootPageWidth() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [pane, setPane] = useState<CanvasPane>({ width: 0, height: 0 })
+  const [viewport] = useCanvasViewport()
+  const [zoom] = useCanvasZoom()
+  useLayoutEffect(() => {
+    const node = ref.current
+    if (!node) return
+    const measure = () => setPane({ width: node.clientWidth, height: node.clientHeight })
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+  return { ref, width: pane.width > 0 ? canvasContentWidth(viewport, pane, zoom) : 0 }
+}
+
+function StoryboardBootFrame({ label, hex }: { label: string; hex?: string }) {
+  const ratio = DESKTOP_PAGE_RATIO
+  const page = useBootPageWidth()
+  const railview = useVariant("railview")
+  return (
+    <div className={cn("flex min-h-0 flex-1", railview === "current" && "motion-safe:animate-pulse")}>
+      {railview !== "current" && <StoryboardRailBoot label={label} hex={hex ?? "#7c3aed"} ratio={rememberedPageRatio(label)} />}
+      <aside className={cn(RAIL_WIDTH_CLASS, "flex shrink-0 flex-col gap-2 p-3", railview !== "current" && "hidden")}>
+        <div className="flex items-center gap-2">
+          <div className="size-7 rounded-md bg-muted" />
+          <div className="h-8 w-20 rounded-lg border bg-card" />
+          <div className="h-8 w-16 rounded-lg bg-muted" />
+        </div>
+        <div className="h-8 rounded-lg border bg-card" />
+        {[0, 1, 2, 3, 4, 5].map((row) => (
+          <div key={row} className="flex gap-2.5 rounded-lg p-2">
+            <div className="h-[52px] w-[60px] shrink-0 rounded bg-muted" />
+            <div className="flex flex-1 flex-col gap-2 pt-1">
+              <Bar className="h-2.5 w-14" />
+              <Bar className="h-2 w-full" />
+            </div>
+          </div>
+        ))}
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col rounded-xl bg-accent">
+        <div className="flex h-10 shrink-0 items-center gap-2 px-3 pt-3">
+          <div className="h-7 w-16 rounded-md border bg-card" />
+          <div className="flex-1" />
+          <div className="h-7 w-56 rounded-md border bg-card" />
+          <div className="h-7 w-24 rounded-md border bg-card" />
+        </div>
+        <div ref={page.ref} className="flex min-h-0 flex-1 justify-center overflow-hidden px-6 pt-16">
+          {page.width > 0 && <div className="shrink-0 self-start rounded-lg bg-card shadow-sm" style={{ width: page.width, aspectRatio: ratio.toFixed(4) }} />}
+        </div>
+      </div>
+      <aside className={cn(RIGHT_PANEL_WIDTH_CLASS, "flex shrink-0 flex-col gap-3 p-3")}>
+        <div className="flex gap-2">
+          <div className="h-8 flex-1 rounded-lg border bg-card" />
+          <div className="h-8 flex-1 rounded-lg bg-muted" />
+        </div>
+        <Bar className="mx-auto h-2.5 w-40" />
+      </aside>
     </div>
   )
 }
@@ -89,47 +281,23 @@ function StageBootSkeleton({ hex, slug, label }: { hex: string; slug: string; la
 export function PipelineBootSkeleton() {
   const stage = stageFromPath()
   if (stage) return <StageBootSkeleton {...stage} />
+  const label = bookFromPath()
+  const storyboard = STAGES.find((candidate) => candidate.slug === "storyboard")
+  const notRun = !!label && bootNotRun(label, "storyboard")
   return (
     <div role="status" aria-busy className="flex h-full w-full flex-col bg-background">
       <span className="sr-only">
         <Trans>Opening the book…</Trans>
       </span>
-      <header className="flex h-13 shrink-0 items-center gap-3 border-b px-4 motion-safe:animate-pulse">
-        <Bar className="h-3 w-16" />
-        <div className="h-5 w-px bg-border" />
-        <Bar className="h-3 w-28" />
-        <div className="flex-1" />
-        <div className="h-8 w-20 rounded-lg border" />
-        <div className="size-8 rounded-lg border" />
-      </header>
-      <div className="flex min-h-0 flex-1">
-        <aside className="flex w-64 shrink-0 flex-col gap-2 border-r p-3 motion-safe:animate-pulse">
-          <Bar className="mb-2 h-2.5 w-14" />
-          {[0, 1, 2, 3, 4, 5].map((row) => (
-            <div key={row} className="flex gap-2.5 rounded-lg p-2">
-              <div className="h-[70px] w-[52px] shrink-0 rounded bg-muted" />
-              <div className="flex flex-1 flex-col gap-2 pt-1">
-                <Bar className="h-2.5 w-14" />
-                <Bar className="h-2 w-full" />
-              </div>
-            </div>
-          ))}
-        </aside>
-        <div className="flex flex-1 justify-center bg-accent px-6 pt-6">
-          <div className="flex h-[70%] w-full max-w-[820px] gap-8 rounded-lg bg-card p-10 motion-safe:animate-pulse">
-            <div className="flex flex-1 flex-col gap-2.5">
-              <Bar className="h-4 w-2/5" />
-              {[0, 1, 2, 3, 4, 5, 6].map((line) => (
-                <Bar key={line} className="h-2.5 w-full" />
-              ))}
-            </div>
-            <div className="w-2/5 rounded-md bg-muted" />
-          </div>
+      <BootHeader hex={storyboard?.hex} />
+      {notRun ? (
+        <div className="relative flex min-h-0 flex-1 pl-2">
+          <NotRunSkeleton hex={storyboard?.hex} announce={false} />
         </div>
-        <aside className="w-[326px] shrink-0 border-l p-4 motion-safe:animate-pulse">
-          <Bar className="h-3 w-24" />
-        </aside>
-      </div>
+      ) : (
+        <StoryboardBootFrame label={label ?? ""} hex={storyboard?.hex} />
+      )}
+      <DockPlaceholder />
     </div>
   )
 }

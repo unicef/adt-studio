@@ -10,7 +10,7 @@ import { useGlossaryOccurrences } from "@/components/pipeline/stages/glossary/li
 import { useVariant } from "@/components/app/lab/variants"
 import { useRunActivity, useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView } from "./shared/StepShell"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick } from "./shared/StepShell"
 import { StepVersionPicker } from "./shared/StepVersionPicker"
 import { StepRail } from "./shared/ui"
 import { glossaryVersionDiff } from "./shared/versionDiffs"
@@ -29,6 +29,8 @@ import type { GlossaryRow } from "./glossary/glossaryRows"
 import { GlossaryOverview } from "./glossary/GlossaryOverview"
 import { GlossaryPageView } from "./glossary/page/GlossaryPageView"
 import type { StepProps } from "./shared/types"
+import { GlossaryResults } from "./glossary/results/GlossaryResults"
+import { useResultsView } from "./shared/results/useResultsView"
 
 const NO_VIDEOS: SignLanguageVideo[] = []
 
@@ -41,6 +43,7 @@ export function GlossaryStep(props: StepProps) {
   const edits = useGlossaryEdits(label, query.data, activity.isActive, plugin.hex)
   const rows = edits.items
   const prunedMode = useVariant("pruned")
+  const resultsView = useResultsView()
 
   const [search, setSearch] = useState("")
   const [filter, setFilter] = useState<GlossaryFilter>("active")
@@ -157,7 +160,22 @@ export function GlossaryStep(props: StepProps) {
   })
   const loadingView = useStepLoadingView(props, { shape: "list" })
   const emptyView = useStepEmptyView(props)
-  const phaseView = activity.isActive && serverCount === 0 ? runningView : loading ? loadingView : serverCount === 0 ? emptyView : null
+  const runPick = useRunViewPick(plugin.slug)
+  const phaseView = (activity.isActive && serverCount === 0) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : serverCount === 0 ? emptyView : null
+  // Lab `resultsview` a/b: the one results screen (its own skeleton while the words load).
+  if (resultsView !== "current" && !((activity.isActive && serverCount === 0) || runPick.held) && (loading || serverCount > 0))
+    return (
+      <GlossaryResults
+        stepProps={props}
+        surface={surface}
+        loading={loading}
+        edits={edits}
+        doc={query.data}
+        ctx={ctx}
+        scoped={scoped}
+        occurrences={occurrences}
+      />
+    )
   if (phaseView) return <StepShell {...props} {...phaseView} />
 
   const addTerm = (item: Parameters<typeof edits.addTerm>[0]) => {

@@ -33,7 +33,10 @@ function useThumbnailAspect(label: string, pageId: string | undefined): number |
 const RATIO_KEY = "adt.page-ratio."
 
 export function pageGridClass(landscape: boolean): string {
-  return landscape ? "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
+  // Wide screens add columns so the grid fills a 2400 px body instead of leaving blank space.
+  return landscape
+    ? "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 min-[1920px]:grid-cols-4 min-[2560px]:grid-cols-5"
+    : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 min-[1920px]:grid-cols-5 min-[2560px]:grid-cols-6"
 }
 
 export interface StoredPageRatio {
@@ -115,6 +118,11 @@ function sizedRatio(page: SizedPage | undefined): number | null {
 
 export interface PageAspect {
   ratio: number
+  /**
+   * F05: the ratio is the book's own (from the page sizes, a measured page, a remembered ratio or the
+   * caller), not the portrait fallback. Grids draw no cards until it is, so cards never change shape.
+   */
+  known: boolean
   landscape: boolean
   gridClass: string
   ratioOf: (page: SizedPage) => number
@@ -153,10 +161,12 @@ export function usePageAspect(
 
   const aspect = useMemo(() => {
     const ratio = expected ?? measured ?? rememberedPageRatio(label)
+    const known = expected != null || measured != null || rememberedSingleRatio(label) != null
     const landscape = ratio > LANDSCAPE_FROM
     const ratioOf = (page: SizedPage) => sizedRatio(page) ?? ratio
     return {
       ratio,
+      known,
       landscape,
       gridClass: pageGridClass(landscape),
       ratioOf,
@@ -175,4 +185,22 @@ export function usePageAspect(
   }, [label, measured, measuredSingle])
 
   return aspect
+}
+
+/**
+ * Stores a book's page ratio the moment its page list loads (not only after a page grid was shown), so
+ * the first loader of a known book already has the right columns and card shape.
+ */
+export function rememberPageRatios(label: string, pages: readonly SizedPage[]): void {
+  const sized = pages.flatMap((page) => {
+    const ratio = sizedRatio(page)
+    return ratio == null ? [] : [{ ratio, spread: isSpreadPageId(page.pageId) }]
+  })
+  const measured = measureRatios(sized)
+  if (!measured || !label) return
+  try {
+    localStorage.setItem(RATIO_KEY + label, JSON.stringify(measured))
+  } catch {
+    return
+  }
 }

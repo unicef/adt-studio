@@ -78,7 +78,7 @@ export function getSectionScreenshotUrl(
   sectionIndex: number,
   options?: { viewport?: "desktop" | "tablet" | "mobile"; cacheKey?: string | number | null; width?: number },
 ): string {
-  const base = `${BASE_URL}/books/${label}/pages/${pageId}/sections/${sectionIndex}/screenshot`
+  const base = `${BASE_URL}/books/${label}/pages/${pageIdAlias?.(label, pageId) ?? pageId}/sections/${sectionIndex}/screenshot`
   const params = new URLSearchParams()
   if (options?.viewport) params.set("viewport", options.viewport)
   if (options?.width) params.set("width", String(options.width))
@@ -95,12 +95,19 @@ export function getSourcePdfThumbnailUrl(label: string, page: number, width: num
   return `${BASE_URL}/books/${label}/source-pdf/pages/${page}/thumbnail?width=${width}`
 }
 
+/** Lab only (the long-book simulation): page ids that stand for another page's pictures. */
+let pageIdAlias: ((label: string, id: string) => string) | null = null
+
+export function setPageIdAlias(alias: ((label: string, id: string) => string) | null): void {
+  pageIdAlias = alias
+}
+
 export function getImageThumbnailUrl(label: string, imageId: string, width: number): string {
-  return `${BASE_URL}/books/${label}/images/${imageId}/thumbnail?width=${width}`
+  return `${BASE_URL}/books/${label}/images/${pageIdAlias?.(label, imageId) ?? imageId}/thumbnail?width=${width}`
 }
 
 export function getPageThumbnailUrl(label: string, pageId: string, width: number): string {
-  return `${BASE_URL}/books/${label}/pages/${pageId}/thumbnail?width=${width}`
+  return `${BASE_URL}/books/${label}/pages/${pageIdAlias?.(label, pageId) ?? pageId}/thumbnail?width=${width}`
 }
 
 export function getBookCoverUrl(label: string, cacheKey?: string): string {

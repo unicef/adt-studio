@@ -1,9 +1,9 @@
-import { useVariant } from "@/components/app/lab/variants"
-import { useState, useEffect, useRef , type ReactNode } from "react"
+import { useState, useEffect, useId, useRef, type ReactNode } from "react"
 import { flushSync } from "react-dom"
 import { AlertCircle, Images, Pencil, X } from "lucide-react"
 import { SettingExplainer } from "./ui/SettingExplainer"
 import { Trans, useLingui } from "@lingui/react/macro"
+import { plural } from "@lingui/core/macro"
 import { StepLandingShell } from "./StepLandingShell"
 import { useLandingRunGate } from "./useLandingRunGate"
 import { RunErrorNotice } from "../shared/RunErrorNotice"
@@ -33,14 +33,15 @@ import { prefersReducedMotion } from "@/lib/utils"
 import { displayLang } from "@/components/pipeline/stages/languages/lib/display-lang"
 import { SelectImagesDialog } from "@/components/pipeline/stages/languages/components/SelectImagesDialog"
 import { ImageTranslationVisual } from "@/components/pipeline/stages/languages/components/ImageTranslationVisual"
-import { LanguagePreview } from "@/components/pipeline/stages/languages/components/LanguagePreview"
 import { useContentFlow, useFlowCopy } from "@/components/app/screens/pipeline/shared/contentFlow"
+import { LanguageTextCanvas } from "./book-canvas/LanguageTextCanvas"
+import { LanguageNrCanvas } from "./nr-canvas/stages/Language"
+import { useVariant } from "@/components/app/lab/variants"
 
 const viewTransitionNameFor = (code: string) => `lang-chip-${code.replace(/[^a-zA-Z0-9_-]/g, "_")}`
 
 export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; beforeRun?: ReactNode }) {
   const { t } = useLingui()
-  const friendly = useVariant("features") === "suggested"
   const flow = useContentFlow(bookLabel)
   const flowCopy = useFlowCopy()
   const { data: bookConfigData } = useBookConfig(bookLabel)
@@ -61,6 +62,22 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
   const [selectedImageIds, setSelectedImageIds] = useState<string[]>([])
   const [imageDialogOpen, setImageDialogOpen] = useState(false)
   const seededRef = useRef(false)
+  const pickerInputId = useId()
+  const chipRemoveRefs = useRef(new Map<string, HTMLButtonElement>())
+  // Where focus goes once a removed chip is gone: the next chip, else the previous, else the
+  // picker's search field (`code: null`).
+  const pendingFocusRef = useRef<{ code: string | null } | null>(null)
+
+  useEffect(() => {
+    const target = pendingFocusRef.current
+    if (!target) return
+    pendingFocusRef.current = null
+    const el =
+      target.code === null
+        ? document.getElementById(pickerInputId)
+        : chipRemoveRefs.current.get(target.code)
+    el?.focus()
+  }, [outputLanguages, pickerInputId])
 
   const configuredEditingLanguage =
     typeof activeConfigData?.merged?.editing_language === "string"
@@ -126,6 +143,10 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
   }
 
   const handleLanguageRemove = (code: string) => {
+    const order = Array.from(outputLanguages)
+    const index = order.indexOf(code)
+    const rest = order.filter((other) => other !== code)
+    pendingFocusRef.current = { code: rest[index] ?? rest[index - 1] ?? null }
     withChipTransition(() => {
       const next = new Set(outputLanguages)
       next.delete(code)
@@ -172,18 +193,21 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
 
   const hasLanguages = outputLanguages.size > 0
   const gate = useLandingRunGate(bookLabel, "translate", [
-    { ok: storyboardReady, reason: <Trans>Run Storyboard first — translation needs the typed sections placed by Storyboard.</Trans> },
-    { ok: hasLanguages, reason: <Trans>Add at least one output language to run translation.</Trans> },
+    { ok: storyboardReady, reason: <Trans>Run Storyboard first. It lays out the pages that get translated.</Trans> },
+    { ok: hasLanguages, reason: <Trans>Add at least one language to translate into.</Trans> },
   ])
-  const hasAdditionalLanguages = Array.from(outputLanguages).some(
+  // Output languages include the source on purpose (it stays as-is); it is never a translation target.
+  const targetLanguages = Array.from(outputLanguages).filter(
     (code) => normalizeLocale(code) !== baseLanguage,
   )
+  const hasAdditionalLanguages = targetLanguages.length > 0
+  const nrcanvas = useVariant("nrcanvas")
 
 
   return (
     <StepLandingShell
-      title={<>{friendly ? <Trans>Languages</Trans> : <Trans>Language</Trans>}</>}
-      description={<Trans> Translate the book into additional languages. Each language is generated alongside the original, ready for narration, captions, and on-page reading. </Trans>}
+      title={<Trans>Languages</Trans>}
+      description={<Trans>Translate the book into other languages. Each one is added next to the original, so readers can switch languages and Read aloud can speak them.</Trans>}
       notice={status.hasError ? <RunErrorNotice label={bookLabel} stage="translate" /> : undefined}
       beforeRun={beforeRun}
       bookLabel={bookLabel}
@@ -194,16 +218,14 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
       canRun={true}
       extraDisabled={gate.blocked}
       disabledReason={gate.disabledReason}
-      runLabel={friendly ? <Trans>Translate</Trans> : <Trans>Run Translation</Trans>}
-      rerunLabel={<Trans>Re-run</Trans>}
-      previewLabel={friendly ? t`Example: a translated page` : t`Translation Preview`}
+      rerunLabel={<Trans>Translate again</Trans>}
       onRun={handleRun}
-      preview={
-        <LanguagePreview
-          baseLanguage={baseLanguage}
-          outputLanguages={Array.from(outputLanguages)}
-          imageCount={selectedImageIds.length}
-        />
+      canvas={
+        nrcanvas === "current" ? (
+          <LanguageTextCanvas bookLabel={bookLabel} targets={targetLanguages} />
+        ) : (
+          <LanguageNrCanvas bookLabel={bookLabel} concept={nrcanvas} targets={targetLanguages} sourceLanguage={baseLanguage} />
+        )
       }
       runWarning={
         flow.unfinished.length > 0
@@ -222,19 +244,19 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
         stageSlug="translate"
         description={
           <Trans>
-            Translation runs on the typed sections placed by Storyboard.
-            Finish Storyboard before running this stage.
+            Translation works on the pages Storyboard lays out. Finish
+            Storyboard first.
           </Trans>
         }
       />
 
       <SettingsCard>
         <SettingsField
-          label={<Trans>Output Languages</Trans>}
+          label={<Trans>Languages to add</Trans>}
           hint={
             <Trans>
-              Pick the languages you want to translate to. The book's original
-              language stays as-is.
+              Pick the languages to translate the book into. The book's own
+              language stays as it is.
             </Trans>
           }
         >
@@ -246,13 +268,17 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
                     key={code}
                     style={{ viewTransitionName: viewTransitionNameFor(code) }}
                   >
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50 px-2.5 py-1 text-[12px] font-medium text-pink-700 transition-colors">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-pink-200 bg-pink-50 px-2.5 py-1 text-[12px] font-medium text-pink-700 transition-colors dark:border-pink-400/30 dark:bg-pink-500/10 dark:text-pink-200">
                       {displayLang(code)}
                       <button
+                        ref={(el) => {
+                          if (el) chipRemoveRefs.current.set(code, el)
+                          else chipRemoveRefs.current.delete(code)
+                        }}
                         type="button"
                         onClick={() => handleLanguageRemove(code)}
                         aria-label={t`Remove ${displayLang(code)}`}
-                        className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full text-pink-500 transition-colors hover:bg-pink-100 hover:text-pink-700"
+                        className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full text-pink-500 transition-colors hover:bg-pink-100 hover:text-pink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-pink-300 dark:hover:bg-pink-500/20 dark:hover:text-pink-100"
                       >
                         <X className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden />
                       </button>
@@ -266,7 +292,8 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
               onSelect={handleLanguageToggle}
               multiple
               renderBadges={false}
-              label={t`Add language`}
+              label={t`Add a language`}
+              inputId={pickerInputId}
             />
             <FixedLayoutWarningBanner
               show={isFixedLayout}
@@ -284,12 +311,12 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
               htmlFor="text-normalization"
               className="text-sm font-semibold leading-5 text-foreground"
             >
-              <Trans>Text normalization</Trans>
+              <Trans>Numbers and dates</Trans>
             </label>
             <p className="text-xs leading-relaxed text-muted-foreground">
               <Trans>
-                Prepare numbers, dates, and abbreviations for natural speech.
-                Math and LaTeX are handled separately.
+                Read numbers, dates and short forms out naturally in each
+                language.
               </Trans>
             </p>
           </div>
@@ -297,30 +324,30 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
             id="text-normalization"
             checked={textNormalizationEnabled}
             onCheckedChange={handleTextNormalizationChange}
-            aria-label={t`Enable text normalization`}
+            aria-label={t`Read numbers and dates out naturally`}
           />
         </div>
       </SettingsCard>
 
       <SettingsCard>
         <SettingsField
-          label={<Trans>Image Translations</Trans>}
+          label={<Trans>Text in pictures</Trans>}
           labelAction={
             <SettingExplainer
               visual={<ImageTranslationVisual />}
               description={
                 <Trans>
-                  Sample shown for illustration. The actual languages used
-                  come from your Output Languages list above.
+                  This is only an example. Your pictures are translated into
+                  the languages you picked above.
                 </Trans>
               }
             />
           }
           hint={
             <Trans>
-              Optionally translate burned-in text inside images (signs, labels,
-              callouts). Select the images to localize — leaving the list
-              empty keeps images in the source language.
+              Translate words that are part of a picture (signs, labels). Choose
+              the pictures to translate; the others stay in the book's
+              language.
             </Trans>
           }
         >
@@ -332,14 +359,11 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
                   disabled={!captionsReady}
                   className="group flex w-full items-center gap-3 rounded-md border border-border bg-card px-3 py-2.5 text-left transition-colors hover:border-border hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-pink-100 text-pink-700">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-pink-100 text-pink-700 dark:bg-pink-500/20 dark:text-pink-200">
                     <Images className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
                   </span>
                   <span className="flex-1 text-[13px] font-medium text-foreground">
-                    <Trans>
-                      {selectedImageIds.length} image
-                      {selectedImageIds.length === 1 ? "" : "s"} selected
-                    </Trans>
+                    {t`${plural(selectedImageIds.length, { one: "# picture chosen", other: "# pictures chosen" })}`}
                   </span>
                   <Pencil
                     className="h-3.5 w-3.5 text-muted-foreground transition-colors group-hover:text-foreground"
@@ -359,7 +383,7 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
                     strokeWidth={2.25}
                     aria-hidden
                   />
-                  <Trans>Choose images...</Trans>
+                  <Trans>Choose pictures…</Trans>
                 </button>
               )}
 
@@ -371,10 +395,10 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
                     aria-hidden
                   />
                   <span>
-                    {friendly ? <Trans>Run Image descriptions first — only described images appear in this list.</Trans> : <Trans>
-                      Run Image Captions first — only captioned images appear
-                      in this list.
-                    </Trans>}
+                    <Trans>
+                      Run Image descriptions first. Only pictures with a
+                      description can be chosen.
+                    </Trans>
                   </span>
                 </div>
               )}

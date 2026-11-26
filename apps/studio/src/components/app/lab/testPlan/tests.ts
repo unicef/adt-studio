@@ -49,7 +49,7 @@ const DONE = TEST_BOOKS.done
 
 export const RECOMMENDED: Partial<Record<VariantKey, string>> = {
   entry: "gated",
-  running: "live",
+  runview: "a",
   loaders: "content",
   features: "suggested",
   landing: "action-first",
@@ -210,10 +210,10 @@ export const LAB_TESTS: LabTest[] = [
   },
   {
     id: "running-extract",
-    group: "running",
+    group: "runview",
     title: msg`Running · Extract: pages arriving`,
     changes: msg`While extract runs, the stage keeps its layout; pages land one by one and the rest show as placeholders. Simulated — no pipeline runs, no credits.`,
-    variants: { running: "live" },
+    variants: { runview: "a" },
     sim: { kind: "run", book: DONE, stage: "extract", step: "extract", durationMs: 40000, total: 21, loop: true, arrivingPages: true },
     path: `/pipeline/${DONE}/extract`,
     steps: [
@@ -230,10 +230,10 @@ export const LAB_TESTS: LabTest[] = [
   },
   {
     id: "running-captions",
-    group: "running",
+    group: "runview",
     title: msg`Running · Captions: a stage without per-page progress`,
     changes: msg`Your real page thumbnails sit in gray under a shimmer until the stage finishes, instead of one small centered spinner card.`,
-    variants: { running: "live" },
+    variants: { runview: "a" },
     sim: { kind: "run", book: FRESH, stage: "captions", step: "image-captioning", durationMs: 30000, total: 12, loop: true },
     path: `/pipeline/${FRESH}/captions`,
     steps: [
@@ -248,10 +248,10 @@ export const LAB_TESTS: LabTest[] = [
   },
   {
     id: "running-hub",
-    group: "running",
+    group: "runview",
     title: msg`Running · Storyboard hub while sectioning runs`,
     changes: msg`On the storyboard, a running foundation stage shows the live page grid instead of a centered card.`,
-    variants: { running: "live", entry: "current" },
+    variants: { runview: "a", entry: "current" },
     sim: { kind: "run", book: FRESH, stage: "sectioning", step: "page-sectioning", durationMs: 30000, total: 12, loop: true },
     path: `/pipeline/${FRESH}`,
     steps: [
@@ -264,10 +264,10 @@ export const LAB_TESTS: LabTest[] = [
   },
   {
     id: "running-validation",
-    group: "running",
+    group: "runview",
     title: msg`Running · Validation now shows that it is running`,
     changes: msg`Validation used to look identical idle or running. With Live or Strip, its header shows progress and a strip appears. Simulated.`,
-    variants: { running: "live" },
+    variants: { runview: "a" },
     sim: { kind: "run", book: DONE, stage: "package", step: "accessibility-assessment", durationMs: 30000, total: 26, loop: true },
     path: `/pipeline/${DONE}/validation`,
     steps: [

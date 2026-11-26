@@ -10,6 +10,7 @@ import {
 } from "@/components/pipeline/components/change-summary"
 import { useDownstreamWithOutput } from "@/hooks/use-downstream-with-output"
 import type { DraftPersistence } from "./pageview/draftStore"
+import { useVariant } from "@/components/app/lab/variants"
 
 export type ItemPatch<TItem> = Partial<TItem> | ((item: TItem) => TItem)
 
@@ -34,8 +35,17 @@ export interface DocumentEditsOptions<TDoc, TItem> {
   keepDraft?: DraftPersistence<TItem>
 }
 
+/** The last saved change, kept until the next edit so the save tick can offer Undo (results view a/b, design §2.4). */
+export interface LastChange {
+  at: number
+  kind: "saved" | "removed"
+  undo: () => void
+}
+
 export interface DocumentEdits<TItem> {
   items: TItem[]
+  /** The last change saved in this session, while Undo is still offered. */
+  lastChange?: LastChange | null
   dirty: boolean
   saving: boolean
   saveError: Error | null
@@ -75,9 +85,12 @@ export function useDocumentEdits<TDoc, TItem>({
   scope,
   keepDraft,
   accent,
-  autoSave = false,
+  autoSave: autoSaveOption = false,
 }: DocumentEditsOptions<TDoc, TItem>): DocumentEdits<TItem> {
   const { t } = useLingui()
+  // Lab `resultsview` a/b: every edit saves on its own (the floating bar only appears for a save that failed).
+  const resultsView = useVariant("resultsview")
+  const autoSave = autoSaveOption || resultsView !== "current"
   const resetStages = useDownstreamWithOutput(stage)
   const [draft, setDraft] = useState<TItem[] | null>(() => keepDraft?.read() ?? null)
   const keepDraftRef = useRef(keepDraft)
@@ -147,8 +160,10 @@ export function useDocumentEdits<TDoc, TItem>({
     return keys
   }, [draft, serverItems, keyOf, isEqual])
 
+  const [lastSnapshot, setLastSnapshot] = useState<{ at: number; kind: "saved" | "removed"; before: TItem[] } | null>(null)
   const mutate = useCallback((apply: (items: TItem[]) => TItem[]) => {
     if (lockedRef.current) return
+    setLastSnapshot(null)
     setDraft((previous) => apply(previous ?? serverRef.current))
   }, [])
 
@@ -188,10 +203,13 @@ export function useDocumentEdits<TDoc, TItem>({
   const docRef = useRef(doc)
   docRef.current = doc
 
+  // Undo stays until the next edit (results review: not only 6 s); a new edit replaces it.
+
   const saveOnce = useCallback(
     async (pending: TItem[]) => {
       const base = docRef.current
       if (!base) return
+      const before = serverRef.current
       inFlight.current = pending
       const startedOn = versionRef.current
       setSaving(true)
@@ -199,6 +217,7 @@ export function useDocumentEdits<TDoc, TItem>({
       try {
         await persist(setItems(base, pending))
         lastSaved.current = pending
+        setLastSnapshot({ at: Date.now(), kind: pending.length < before.length ? "removed" : "saved", before })
         await afterSave?.()
         if (versionRef.current === startedOn) setSavedBase(pending)
         setDraft((current) => (current === pending ? null : current))
@@ -254,5 +273,21 @@ export function useDocumentEdits<TDoc, TItem>({
     accent,
   })
 
-  return { items, dirty, saving, saveError, editedKeys, update, insert, remove, discard, save }
+  // Undo saves the snapshot from before the last change again, as a new version.
+  const lastChange = useMemo<LastChange | null>(
+    () =>
+      lastSnapshot
+        ? {
+            at: lastSnapshot.at,
+            kind: lastSnapshot.kind,
+            undo: () => {
+              setLastSnapshot(null)
+              setDraft(lastSnapshot.before)
+            },
+          }
+        : null,
+    [lastSnapshot],
+  )
+
+  return { items, dirty, saving, saveError, editedKeys, update, insert, remove, discard, save, lastChange }
 }

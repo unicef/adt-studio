@@ -6,7 +6,7 @@ import { useToc } from "@/hooks/use-toc"
 import { useRunActivity, useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import { useTocSections } from "./shared/queries"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView } from "./shared/StepShell"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick } from "./shared/StepShell"
 import { StepVersionPicker } from "./shared/StepVersionPicker"
 import { StepRail } from "./shared/ui"
 import { tocVersionDiff } from "./shared/versionDiffs"
@@ -22,6 +22,8 @@ import { TocOverview } from "./toc/TocOverview"
 import { TocPageView } from "./toc/page/TocPageView"
 import { useTocSectionOptions } from "./toc/useTocSectionOptions"
 import type { StepProps } from "./shared/types"
+import { TocResults } from "./toc/results/TocResults"
+import { useResultsView } from "./shared/results/useResultsView"
 
 const NO_SECTIONS: TocSection[] = []
 
@@ -31,6 +33,7 @@ export function TocStep(props: StepProps) {
   const query = useToc(label)
   const activity = useStageActivity("toc")
   const run = useRunActivity()
+  const resultsView = useResultsView()
   const edits = useTocEdits(label, query.data, activity.isActive, plugin.hex)
   const entries = edits.items
   const serverCount = query.data?.entries.length ?? 0
@@ -134,7 +137,11 @@ export function TocStep(props: StepProps) {
   })
   const loadingView = useStepLoadingView(props, { shape: "list" })
   const emptyView = useStepEmptyView(props)
-  const phaseView = activity.isActive && serverCount === 0 ? runningView : loading ? loadingView : serverCount === 0 ? emptyView : null
+  const runPick = useRunViewPick(plugin.slug)
+  const phaseView = (activity.isActive && serverCount === 0) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : serverCount === 0 ? emptyView : null
+  // Lab `resultsview` a/b: the one results screen (its own skeleton while the entries load).
+  if (resultsView !== "current" && !((activity.isActive && serverCount === 0) || runPick.held) && (loading || serverCount > 0))
+    return <TocResults stepProps={props} surface={surface} loading={loading} edits={edits} doc={query.data} ctx={ctx} scoped={scoped} />
   if (phaseView) return <StepShell {...props} {...phaseView} />
 
   const selected = nav.selected

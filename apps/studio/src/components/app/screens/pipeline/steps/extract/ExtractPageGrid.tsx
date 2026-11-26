@@ -1,4 +1,5 @@
 import { ExtractPageCard } from "./ExtractPageCard"
+import { AspectPending } from "../shared/StepLoadingSkeleton"
 import { PendingPageCard } from "@/components/app/screens/pipeline/runs/LiveRunPanel"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import type { PageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
@@ -21,6 +22,7 @@ export function ExtractPageGrid({
   hex?: string
   leftOut?: ReadonlyMap<string, CardLeftOut>
 }) {
+  if (!aspect.known) return <AspectPending />
   return (
     <div className={aspect.gridClass}>
       {pages.map((page) => (

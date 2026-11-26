@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ComponentType } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
 import { Copy, Merge, Save, Scissors, Trash2 } from "lucide-react"
@@ -40,11 +40,24 @@ export interface SectioningEdits {
   ) => void
   requestCloneSection: (sectionIndex: number) => void
   requestDeleteSection: (sectionIndex: number) => void
+  /** Results view a/b: the last saved change, while Undo is offered (6 s). */
+  lastChange: { at: number; kind: "saved"; undo: () => void } | null
+  /** Save the pending field edits now (the tick's Try again). */
+  saveNow: () => void
 }
+
+/** Field edits are typed in the role tree: save once typing settles. */
+const AUTO_SAVE_MS = 700
 
 const NO_SECTIONS: PageSectioningSection[] = []
 
-export function useSectioningEdits(label: string, pageId: string, page: PageDetail): SectioningEdits {
+export function useSectioningEdits(
+  label: string,
+  pageId: string,
+  page: PageDetail,
+  options: { autoSave?: boolean } = {},
+): SectioningEdits {
+  const autoSave = options.autoSave === true
   const { t } = useLingui()
   const queryClient = useQueryClient()
 
@@ -54,6 +67,10 @@ export function useSectioningEdits(label: string, pageId: string, page: PageDeta
   const [saveError, setSaveError] = useState<string | null>(null)
   const [structuralBusy, setStructuralBusy] = useState(false)
   const [pendingOp, setPendingOp] = useState<SectioningPendingOp | null>(null)
+  // Results view a/b (auto-save): the sections before the last saved change, for Undo.
+  const [lastSnapshot, setLastSnapshot] = useState<{ at: number; before: PageSectioningSection[] } | null>(null)
+  // Saving resets the storyboard chain: with auto-save, that is confirmed once per page, then edits save on their own.
+  const downstreamConfirmed = useRef(false)
 
   const downstreamAffected = useDownstreamWithOutput("sectioning")
   // Primitive derivation: the hook returns a fresh array every render, which
@@ -69,6 +86,7 @@ export function useSectioningEdits(label: string, pageId: string, page: PageDeta
     setPendingBySectionId({})
     setSaveError(null)
     setPendingOp(null)
+    setLastSnapshot(null)
   }
 
   const sectionsFromServer = (page.sectioningTree?.sections ?? NO_SECTIONS) as PageSectioningSection[]
@@ -80,6 +98,8 @@ export function useSectioningEdits(label: string, pageId: string, page: PageDeta
   const dirty = Object.keys(pendingBySectionId).length > 0
 
   const changeSection = useCallback((next: PageSectioningSection) => {
+    // Undo stays until the next edit (results review).
+    setLastSnapshot(null)
     setPendingBySectionId((prev) => ({ ...prev, [next.sectionId]: next }))
   }, [])
 
@@ -97,8 +117,10 @@ export function useSectioningEdits(label: string, pageId: string, page: PageDeta
       setSaveError(null)
       try {
         const payload: PageSectioningOutput = { reasoning, sections: mergedSections }
+        const before = sectionsFromServer
         await api.updateSectioning(label, pageId, payload)
         setPendingBySectionId({})
+        setLastSnapshot({ at: Date.now(), before })
         // Refresh in the background: the unsaved-changes guard awaits this
         // function, and `invalidateQueries` only settles once refetches finish.
         void queryClient.invalidateQueries({ queryKey: ["books", label, "pages", pageId] })
@@ -123,7 +145,7 @@ export function useSectioningEdits(label: string, pageId: string, page: PageDeta
       },
     )
     return savePromise
-  }, [dirty, reasoning, mergedSections, label, pageId, queryClient, t])
+  }, [dirty, reasoning, mergedSections, sectionsFromServer, label, pageId, queryClient, t])
 
   // Saving resets the storyboard chain, so confirm first when completed
   // downstream stages would be lost — cancelling leaves the edits pending.
@@ -147,13 +169,20 @@ export function useSectioningEdits(label: string, pageId: string, page: PageDeta
   const requestStructuralOp = useCallback(
     (op: SectioningPendingOp) => {
       if (saving || structuralBusy) return
+      // Auto-save: nothing stays dirty, so a structure edit waits for the save in flight (design gap 6).
+      if (dirty && autoSave) {
+        void performSave()
+          .then(() => setPendingOp(op))
+          .catch(() => {})
+        return
+      }
       if (dirty) {
         setSaveError(t`Save or discard your edits first`)
         return
       }
       setPendingOp(op)
     },
-    [saving, structuralBusy, dirty, t],
+    [saving, structuralBusy, dirty, autoSave, performSave, t],
   )
 
   const runStructural = useCallback(
@@ -288,11 +317,50 @@ export function useSectioningEdits(label: string, pageId: string, page: PageDeta
     noun: { one: t`section`, other: t`sections` },
   })
 
+  // Auto-save (results view a/b): field edits save once typing settles; the first save on a page that would
+  // reset completed stages asks once. The floating bar only appears for a save that failed.
+  useEffect(() => {
+    if (!autoSave || !dirty || saving || structuralBusy || saveError || pendingOp) return
+    const timer = setTimeout(() => {
+      if (hasDownstream && !downstreamConfirmed.current) {
+        setPendingOp({
+          title: t`Save section changes?`,
+          confirmLabel: t`Save changes`,
+          icon: Save,
+          colorClass: "bg-sky-600 hover:bg-sky-700",
+          run: () => {
+            downstreamConfirmed.current = true
+            void performSave().catch(() => {})
+          },
+        })
+        return
+      }
+      void performSave().catch(() => {})
+    }, AUTO_SAVE_MS)
+    return () => clearTimeout(timer)
+  }, [autoSave, dirty, saving, structuralBusy, saveError, pendingOp, hasDownstream, performSave, mergedSections, t])
+
+
+  const lastChange = useMemo(
+    () =>
+      lastSnapshot
+        ? {
+            at: lastSnapshot.at,
+            kind: "saved" as const,
+            undo: () => {
+              setLastSnapshot(null)
+              setPendingBySectionId(Object.fromEntries(lastSnapshot.before.map((section) => [section.sectionId, section])))
+            },
+          }
+        : null,
+    [lastSnapshot],
+  )
+
   useFloatingSave({
     id: `sectioning:${pageId}`,
     stage: "sectioning",
     resetStages: downstreamAffected,
-    dirty,
+    dirty: autoSave ? dirty && saveError !== null : dirty,
     saving,
     label: pendingLabel,
     labelKey: pendingLabelKey,
@@ -313,7 +381,7 @@ export function useSectioningEdits(label: string, pageId: string, page: PageDeta
     dirty,
     saving,
     structuralBusy,
-    structuralDisabled: saving || structuralBusy || dirty,
+    structuralDisabled: autoSave ? saving || structuralBusy : saving || structuralBusy || dirty,
     saveError,
     downstreamAffected,
     pendingOp,
@@ -326,5 +394,10 @@ export function useSectioningEdits(label: string, pageId: string, page: PageDeta
     requestSplitSection,
     requestCloneSection,
     requestDeleteSection,
+    lastChange,
+    saveNow: () => {
+      setSaveError(null)
+      void performSave().catch(() => {})
+    },
   }
 }

@@ -41,10 +41,16 @@ export function useDetailFocus(pageParam: string | null) {
     let frame = 0
     if (pageParam) {
       lastOpened.current = pageParam
-      frame = requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-step-heading]")?.focus({ preventScroll: true }))
+      frame = requestAnimationFrame(() => {
+        // Lab left rail: a page opened from the rail's arrow keys keeps the focus in the rail (left-rail §2.8).
+        if (document.activeElement?.closest("nav[data-rail-form], [data-rail-handle]")) return
+        document.querySelector<HTMLElement>("[data-step-heading]")?.focus({ preventScroll: true })
+      })
     } else if (lastOpened.current) {
       const pageId = lastOpened.current
       frame = requestAnimationFrame(() => {
+        // Lab `resultsview` a/b: the results screen puts the focus back on its own card (RV03).
+        if (document.querySelector("[data-results-frame]")) return
         const card = document.querySelector<HTMLElement>(`[data-page-card="${CSS.escape(pageId)}"]`)
         if (!card) {
           document.querySelector<HTMLElement>("[data-step-heading]")?.focus({ preventScroll: true })

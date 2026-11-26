@@ -83,11 +83,12 @@ export function PluginDockPills({
       data-pipeline-dock={minimized ? "hidden" : "shown"}
       style={{ viewTransitionName: "step-dock" }}
       className={cn(
-        "fixed bottom-5 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-2 transition-[translate,opacity] duration-300 ease-out motion-reduce:transition-none [html[data-previewing]_&]:pointer-events-none [html[data-previewing]_&]:translate-y-[calc(100%+1.5rem)] [html[data-previewing]_&]:opacity-0",
+        "fixed bottom-5 left-[var(--dock-center,50%)] z-30 flex -translate-x-1/2 [html[data-dock-pending]_&]:invisible flex-col items-center gap-2 transition-[translate,opacity] duration-300 ease-out motion-reduce:transition-none [html[data-previewing]_&]:pointer-events-none [html[data-previewing]_&]:translate-y-[calc(100%+1.5rem)] [html[data-previewing]_&]:opacity-0",
         minimized ? "pointer-events-none translate-y-[calc(100%+1.5rem)] opacity-0" : "translate-y-0 opacity-100",
       )}
     >
-      {hint && <div className="rounded-full border bg-card px-3 py-1 text-[10.5px] text-muted-foreground">{hint}</div>}
+      {/* F30: the hint never floats over the canvas; it is read with the dock (locked icons say what they need on hover/focus). */}
+      {hint && <span className="sr-only">{hint}</span>}
       <DockLeading
         layout={dockLayout}
         pinned={dockPin}

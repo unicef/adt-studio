@@ -118,12 +118,15 @@ export function AddGlossaryDialog({
   bookLabel,
   existingItems,
   onAdd,
+  onCloseAutoFocus,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   bookLabel: string
   existingItems: GlossaryItem[]
   onAdd: (item: GlossaryItem) => void
+  /** Where focus goes when the dialog closes (default: back to the element that opened it). */
+  onCloseAutoFocus?: (event: Event) => void
 }) {
   const { t } = useLingui()
   const wordIndex = useBookWords(bookLabel)
@@ -138,6 +141,29 @@ export function AddGlossaryDialog({
   const [showSuggestions, setShowSuggestions] = useState(false)
   const [highlight, setHighlight] = useState(0)
   const [generating, setGenerating] = useState(false)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const keepEditingRef = useRef<HTMLButtonElement>(null)
+  const wordRef = useRef<HTMLInputElement>(null)
+  const keepEditing = () => {
+    setConfirmDiscard(false)
+    requestAnimationFrame(() => wordRef.current?.focus())
+  }
+  const isDirty = [word, definition, variations, emojis].some((value) => value.trim() !== "")
+
+  // Esc, Cancel, × or a click outside: close the suggestion list first; with typed text, ask before discarding.
+  const requestClose = () => {
+    if (showSuggestions) {
+      setShowSuggestions(false)
+      return
+    }
+    if (isDirty && !confirmDiscard) {
+      setConfirmDiscard(true)
+      requestAnimationFrame(() => keepEditingRef.current?.focus())
+      return
+    }
+    setConfirmDiscard(false)
+    onOpenChange(false)
+  }
   const generateReqId = useRef(0)
   const suggestionsRef = useRef<HTMLDivElement>(null)
   const regenerateButtonRef = useRef<HTMLButtonElement>(null)
@@ -152,6 +178,7 @@ export function AddGlossaryDialog({
       setShowSuggestions(false)
       setHighlight(0)
       setGenerating(false)
+      setConfirmDiscard(false)
       generateReqId.current += 1
     }
   }, [open])
@@ -174,7 +201,7 @@ export function AddGlossaryDialog({
       setEmojis(result.emojis.join(" "))
     } catch (e) {
       if (reqId !== generateReqId.current) return
-      setError(e instanceof Error ? e.message : t`Failed to generate glossary entry.`)
+      setError(e instanceof Error ? e.message : t`Couldn't suggest a definition. Try again or write your own.`)
     } finally {
       if (reqId === generateReqId.current) setGenerating(false)
     }
@@ -224,6 +251,9 @@ export function AddGlossaryDialog({
       selectSuggestion(suggestions[highlight])
     } else if (e.key === "Escape") {
       setShowSuggestions(false)
+    } else if (e.key === "Tab") {
+      // Close the list and let Tab move on to the next field.
+      setShowSuggestions(false)
     }
   }
 
@@ -231,11 +261,11 @@ export function AddGlossaryDialog({
     const w = word.trim()
     const d = definition.trim()
     if (!w || !d) {
-      setError(t`Word and definition are required.`)
+      setError(t`Add a word and its definition.`)
       return
     }
     if (existingWordSet.has(normalize(w))) {
-      setError(t`A glossary term with this word already exists.`)
+      setError(t`This word is already in the glossary.`)
       return
     }
     onAdd({
@@ -250,8 +280,22 @@ export function AddGlossaryDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) onOpenChange(true)
+        else requestClose()
+      }}
+    >
       <DialogContent
+        onCloseAutoFocus={onCloseAutoFocus}
+        onEscapeKeyDown={(event) => {
+          if (confirmDiscard) {
+            // A second Esc means "keep editing".
+            event.preventDefault()
+            keepEditing()
+          }
+        }}
         style={
           {
             "--accent-color": "#65a30d",
@@ -260,9 +304,9 @@ export function AddGlossaryDialog({
         }
       >
         <DialogHeader>
-          <DialogTitle>{t`Add Glossary Term`}</DialogTitle>
+          <DialogTitle>{t`Add glossary term`}</DialogTitle>
           <DialogDescription>
-            {t`Create a manual glossary entry that stays in the book even if AI glossary generation is rerun.`}
+            {t`This word stays in the glossary even when you build it again.`}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -271,6 +315,7 @@ export function AddGlossaryDialog({
             <div className="flex gap-2">
               <Input
                 id="glossary-word"
+                ref={wordRef}
                 value={word}
                 onChange={(e) => {
                   setWord(e.target.value)
@@ -296,30 +341,40 @@ export function AddGlossaryDialog({
                   }
                 }}
                 onKeyDown={handleKeyDown}
-                placeholder={t`Start typing to see words from the book…`}
+                placeholder={t`e.g. feathers`}
+                aria-describedby="glossary-word-hint"
                 autoComplete="off"
-                disabled={generating}
+                readOnly={generating}
+                aria-busy={generating || undefined}
               />
               <Button
                 ref={regenerateButtonRef}
                 type="button"
                 variant="ghost"
-                size="icon"
-                disabled={!hasStructuredTextProvider || !word.trim() || generating}
+                size="sm"
+                disabled={!hasStructuredTextProvider || !word.trim()}
+                aria-disabled={generating || undefined}
                 onClick={() => {
+                  if (generating) return
                   const sample = wordIndex.get(normalize(word))?.sample ?? ""
                   void autoGenerate(word.trim(), sample)
                 }}
-                title={hasStructuredTextProvider ? t`Regenerate definition, variations, and emoji` : t`Set your API key to auto-generate`}
-                className="shrink-0 text-muted-foreground"
+                title={t`Suggest a definition, other forms of the word and an emoji`}
+                className="h-9 shrink-0 gap-1.5 px-2.5 text-muted-foreground"
               >
                 {generating ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                 ) : (
-                  <RotateCw className="h-4 w-4" />
+                  <RotateCw className="h-4 w-4" aria-hidden />
                 )}
+                {definition.trim() ? t`Suggest again` : t`Suggest`}
               </Button>
             </div>
+            <p id="glossary-word-hint" className={showSuggestions && suggestions.length > 0 ? "sr-only" : "text-xs text-muted-foreground"}>
+              {hasStructuredTextProvider
+                ? t`Start typing to see words from the book. AI suggests a definition you can change.`
+                : t`Start typing to see words from the book. Set up AI access to get a suggested definition.`}
+            </p>
             {showSuggestions && suggestions.length > 0 && (
               <div
                 ref={suggestionsRef}
@@ -329,6 +384,7 @@ export function AddGlossaryDialog({
                   <button
                     key={s.key}
                     type="button"
+                    tabIndex={-1}
                     onMouseDown={(e) => {
                       e.preventDefault()
                       selectSuggestion(s)
@@ -363,8 +419,9 @@ export function AddGlossaryDialog({
                   setError(null)
                 }}
                 rows={4}
-                placeholder={generating ? t`Generating…` : t`Explain the term in simple language.`}
-                disabled={generating}
+                placeholder={generating ? t`Writing a definition…` : t`e.g. A light, soft part of a bird's skin.`}
+                readOnly={generating}
+              aria-busy={generating || undefined}
               />
               {generating && (
                 <Loader2 className="absolute right-2 top-2 h-3.5 w-3.5 animate-spin text-muted-foreground" />
@@ -372,13 +429,14 @@ export function AddGlossaryDialog({
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="glossary-variations">{t`Variations`}</Label>
+            <Label htmlFor="glossary-variations">{t`Other forms of the word`}</Label>
             <Input
               id="glossary-variations"
               value={variations}
               onChange={(e) => setVariations(e.target.value)}
-              placeholder={t`photosynthetic, photosynthesizing`}
-              disabled={generating}
+              placeholder={t`e.g. feather, feathered`}
+              readOnly={generating}
+              aria-busy={generating || undefined}
             />
           </div>
           <div className="space-y-1.5">
@@ -387,24 +445,47 @@ export function AddGlossaryDialog({
               id="glossary-emojis"
               value={emojis}
               onChange={(e) => setEmojis(e.target.value)}
-              placeholder={t`🌿`}
-              disabled={generating}
+              placeholder={t`Optional`}
+              readOnly={generating}
+              aria-busy={generating || undefined}
             />
           </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t`Cancel`}
-          </Button>
-          <Button
-            onClick={handleSubmit}
-            disabled={generating}
-            className="bg-lime-600 text-white hover:bg-lime-700 border-0"
-          >
-            {t`Add Term`}
-          </Button>
-        </DialogFooter>
+        {confirmDiscard ? (
+          <DialogFooter className="items-center sm:justify-between">
+            <p role="alert" className="text-sm font-medium text-foreground">
+              {t`Discard your changes?`}
+            </p>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setConfirmDiscard(false)
+                  onOpenChange(false)
+                }}
+              >
+                {t`Discard`}
+              </Button>
+              <Button ref={keepEditingRef} onClick={keepEditing} className="border-0 bg-lime-600 text-white hover:bg-lime-700">
+                {t`Keep editing`}
+              </Button>
+            </div>
+          </DialogFooter>
+        ) : (
+          <DialogFooter>
+            <Button variant="outline" onClick={requestClose}>
+              {t`Cancel`}
+            </Button>
+            <Button
+              onClick={handleSubmit}
+              disabled={generating || !word.trim()}
+              className="border-0 bg-lime-600 text-white hover:bg-lime-700 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+            >
+              {t`Add term`}
+            </Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   )

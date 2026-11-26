@@ -14,6 +14,7 @@ import { StepActionButton } from "../shared/StepActionButton"
 import { StepSearch } from "../shared/StepSearch"
 import { SaveError, StepBody } from "../shared/ui"
 import { GlossaryFilterEmpty } from "./GlossaryFilterEmpty"
+import { NoMatches } from "../shared/list/NoMatches"
 import { GlossaryTermRow, type GlossaryRowContext } from "./GlossaryTermRow"
 import { SortMenu, type GlossarySort } from "./SortMenu"
 import type { GlossaryFilter, GlossaryListResult } from "./glossaryList"
@@ -56,6 +57,7 @@ export interface GlossaryOverviewProps {
 export function GlossaryOverview(props: GlossaryOverviewProps) {
   const { t } = useLingui()
   const prunedMode = useVariant("pruned")
+  const oneNoMatches = useVariant("failview") !== "current"
   const view = useListView("glossary")
   const { list, ctx, expanded, onToggle, flashKey } = props
   const byPage = view === "pages" && !props.showRows
@@ -139,6 +141,24 @@ export function GlossaryOverview(props: GlossaryOverviewProps) {
               stats: [{ key: "terms", icon: BookOpen, value: rows.length, label: t`${plural(rows.length, { one: "# term", other: "# terms" })}` }],
               preview: rows.slice(0, 2).map((row) => row.word).join(" · "),
             }
+          }}
+        />
+      ) : list.main.length === 0 && list.tray.length === 0 && oneNoMatches ? (
+        <NoMatches
+          query={props.search}
+          noun={t`terms`}
+          total={list.counts.all}
+          filtered={props.mineOnly || props.filter === "pruned"}
+          reason={
+            props.mineOnly
+              ? t`You haven't added any terms.`
+              : props.filter === "pruned"
+                ? t`No pruned terms. Terms you prune stay out of the book and show up here.`
+                : undefined
+          }
+          onClear={() => {
+            props.onSearch("")
+            props.onClearFilters()
           }}
         />
       ) : list.main.length === 0 && list.tray.length === 0 ? (

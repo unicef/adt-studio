@@ -20,6 +20,10 @@ import { usePersistConfig } from "@/hooks/use-persist-config"
 import { SectioningModeVisual } from "@/components/pipeline/stages/sectioning/components/SectioningModeVisual"
 import { resolveSectioningStartStage } from "@/components/pipeline/stages/sectioning/SectioningLandingPage.helpers"
 import { SectioningLandingCanvas } from "../sectioning/SectioningLandingCanvas"
+import { SectioningNrCanvas } from "./nr-canvas/stages/Sectioning"
+import { useVariant } from "@/components/app/lab/variants"
+import { RebuildLine, SectioningSetupSettings } from "../setup/sectioning/SetupLandingSettings"
+import { STAGE_LINE } from "../setup/copy"
 
 type SectioningModeKey = "dynamic" | "page"
 
@@ -44,6 +48,9 @@ export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string;
 
   const [sectioningMode, setSectioningMode] = useState<SectioningModeKey>("dynamic")
   const [generateActivities, setGenerateActivities] = useState(true)
+  const nrcanvas = useVariant("nrcanvas")
+  // Lab `setupux` a/b: the plain wording of the before-run panel (extract-sectioning design §2.7).
+  const plain = useVariant("setupux") !== "current"
 
   const merged = activeConfigData?.merged as Record<string, unknown> | undefined
 
@@ -103,17 +110,21 @@ export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string;
     <StepLandingShell
       title={<Trans>Sectioning</Trans>}
       description={
-        <Trans>
-          Group each page's text and images into typed sections with a
-          structured content tree. Sections drive how downstream stages
-          render, translate, and read the book aloud.
-        </Trans>
+        plain ? (
+          t(STAGE_LINE.sectioning)
+        ) : (
+          <Trans>
+            Group each page's text and images into typed sections with a
+            structured content tree. Sections drive how downstream stages
+            render, translate, and read the book aloud.
+          </Trans>
+        )
       }
       notice={
         <>
           {status.hasError && <RunErrorNotice label={bookLabel} stage="sectioning" />}
           {extractReady ? (
-            <CascadeWarning stageSlug="sectioning" />
+            plain ? <RebuildLine stageSlug="sectioning" /> : <CascadeWarning stageSlug="sectioning" />
           ) : !extractCovered && hasAssembledPages ? (
             <LandingPageWarning
               stageSlug="sectioning"
@@ -150,11 +161,32 @@ export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string;
       canRun={true}
       extraDisabled={gate.blocked || resolvingStoredState}
       disabledReason={gate.disabledReason}
-      runLabel={<Trans>Run Sectioning</Trans>}
-      rerunLabel={<Trans>Re-run</Trans>}
+      rerunLabel={plain ? <Trans>Split again</Trans> : <Trans>Re-run</Trans>}
       onRun={handleRun}
-      canvas={<SectioningLandingCanvas bookLabel={bookLabel} mode={sectioningMode} />}
+      canvas={
+        nrcanvas === "current" ? (
+          <SectioningLandingCanvas bookLabel={bookLabel} mode={sectioningMode} />
+        ) : (
+          <SectioningNrCanvas
+            bookLabel={bookLabel}
+            concept={nrcanvas}
+            mode={sectioningMode}
+            fallback={<SectioningLandingCanvas bookLabel={bookLabel} mode={sectioningMode} />}
+          />
+        )
+      }
     >
+      {plain ? (
+        <SectioningSetupSettings
+          label={bookLabel}
+          mode={sectioningMode}
+          onMode={handleModeChange}
+          findExercises={activitiesEnabled}
+          findExercisesDisabled={activityNames.length === 0}
+          onFindExercises={handleActivityDetectionChange}
+        />
+      ) : (
+      <>
       <SettingsCard>
         <SettingsField
           label={<Trans>Sectioning Mode</Trans>}
@@ -198,6 +230,8 @@ export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string;
         disabled={activityNames.length === 0}
         onCheckedChange={handleActivityDetectionChange}
       />
+      </>
+      )}
     </StepLandingShell>
   )
 }

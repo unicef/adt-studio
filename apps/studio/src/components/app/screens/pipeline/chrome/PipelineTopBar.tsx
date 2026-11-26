@@ -7,9 +7,10 @@ export interface PipelineTopBarProps {
   pageLabel?: string
   version?: number | null
   onOpenSettings?: () => void
+  hasSections?: boolean
 }
 
-export function PipelineTopBar({ pageLabel, version, onOpenSettings }: PipelineTopBarProps) {
+export function PipelineTopBar({ pageLabel, version, onOpenSettings, hasSections = false }: PipelineTopBarProps) {
   const { t } = useLingui()
   const versionNode =
     version != null ? (
@@ -25,7 +26,7 @@ export function PipelineTopBar({ pageLabel, version, onOpenSettings }: PipelineT
         area: <Trans>Storyboard</Trans>,
         item: pageLabel,
         version: versionNode,
-        note: pageLabel ? undefined : <Trans>no sections yet</Trans>,
+        note: pageLabel ? undefined : hasSections ? <Trans>not built yet</Trans> : <Trans>no sections yet</Trans>,
       }}
       settings={onOpenSettings ? { label: t`Storyboard settings`, onOpen: onOpenSettings } : undefined}
     />

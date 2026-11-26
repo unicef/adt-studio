@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
-import { ArrowDown, PencilLine, ToggleRight, History } from "lucide-react"
-import { Trans, useLingui } from "@lingui/react/macro"
+import { Link } from "@tanstack/react-router"
+import { PencilLine, ToggleRight, History } from "lucide-react"
+import { Trans } from "@lingui/react/macro"
 import { StepLandingShell } from "./StepLandingShell"
 import { useLandingRunGate } from "./useLandingRunGate"
 import { RunErrorNotice } from "../shared/RunErrorNotice"
@@ -13,13 +14,16 @@ import {
 import { useStageStatus } from "@/hooks/use-stage-status"
 import { useIsFixedLayout } from "@/hooks/use-fixed-layout"
 import { useRunEasyRead } from "@/components/pipeline/stages/easy-read/use-run-easy-read"
+import { EasyReadTextCanvas } from "./book-canvas/EasyReadTextCanvas"
+import { EasyReadNrCanvas } from "./nr-canvas/stages/EasyRead"
+import { useVariant } from "@/components/app/lab/variants"
 
 export function EasyReadLanding({ bookLabel, beforeRun }: { bookLabel: string; beforeRun?: ReactNode }) {
-  const { t } = useLingui()
   const { runEasyRead } = useRunEasyRead(bookLabel)
   const status = useStageStatus("easy-read")
   const storyboardReady = useStageStatus("storyboard").isCompleted
   const isFixedLayout = useIsFixedLayout(bookLabel)
+  const nrcanvas = useVariant("nrcanvas")
 
   const gate = useLandingRunGate(bookLabel, "easy-read", [
     { ok: storyboardReady, reason: <Trans>Run Storyboard first — Easy Read simplifies the text it places on each page.</Trans> },
@@ -28,7 +32,7 @@ export function EasyReadLanding({ bookLabel, beforeRun }: { bookLabel: string; b
   return (
     <StepLandingShell
       title={<Trans>Easy Read</Trans>}
-      description={<Trans> Generate a simplified, easier-to-read version of every text block in the book. Readers turn it on with the Easy Read toggle in the ADT; you can review and edit each simplified block before packaging. </Trans>}
+      description={<Trans>Write a simpler version of every paragraph. Readers can switch to it in the finished book; you can check and edit each one first.</Trans>}
       notice={status.hasError ? <RunErrorNotice label={bookLabel} stage="easy-read" /> : undefined}
       beforeRun={beforeRun}
       bookLabel={bookLabel}
@@ -39,11 +43,9 @@ export function EasyReadLanding({ bookLabel, beforeRun }: { bookLabel: string; b
       canRun={true}
       extraDisabled={gate.blocked}
       disabledReason={gate.disabledReason}
-      runLabel={<Trans>Run Easy Read</Trans>}
       rerunLabel={<Trans>Re-run</Trans>}
-      previewLabel={t`Easy Read Preview`}
       onRun={() => void runEasyRead()}
-      preview={<EasyReadPreview />}
+      canvas={nrcanvas === "current" ? <EasyReadTextCanvas bookLabel={bookLabel} /> : <EasyReadNrCanvas bookLabel={bookLabel} concept={nrcanvas} />}
       runWarning={
         isFixedLayout
           ? {
@@ -60,34 +62,41 @@ export function EasyReadLanding({ bookLabel, beforeRun }: { bookLabel: string; b
         stageSlug="easy-read"
         description={
           <Trans>
-            Easy Read adapts the text placed on each page by Storyboard. Finish
-            Storyboard before running this stage.
+            Easy Read rewrites the text Storyboard places on each page. Finish
+            Storyboard first.
           </Trans>
         }
       />
 
-      <div className="flex flex-col gap-2.5">
+      <ul className="flex flex-col gap-3.5">
         <FeatureRow
-          icon={<ToggleRight className="h-4 w-4" strokeWidth={2} aria-hidden />}
-          title={<Trans>Reader-controlled</Trans>}
-          body={<Trans>Readers switch between the original and simplified text with the Easy Read toggle.</Trans>}
+          icon={<ToggleRight className="size-4" strokeWidth={2} aria-hidden />}
+          title={<Trans>Readers choose</Trans>}
+          body={<Trans>Readers switch between the original and the simpler text in the finished book.</Trans>}
         />
         <FeatureRow
-          icon={<PencilLine className="h-4 w-4" strokeWidth={2} aria-hidden />}
-          title={<Trans>Editable per block</Trans>}
-          body={<Trans>Review and refine each simplified block side-by-side with the original before packaging.</Trans>}
+          icon={<PencilLine className="size-4" strokeWidth={2} aria-hidden />}
+          title={<Trans>You can edit each one</Trans>}
+          body={<Trans>Check each simpler paragraph next to the original and change it if needed.</Trans>}
         />
         <FeatureRow
-          icon={<History className="h-4 w-4" strokeWidth={2} aria-hidden />}
-          title={<Trans>Versioned</Trans>}
-          body={<Trans>Every edit and re-run is saved as a new version, so you can always roll back.</Trans>}
+          icon={<History className="size-4" strokeWidth={2} aria-hidden />}
+          title={<Trans>Saved as versions</Trans>}
+          body={<Trans>Every edit and every new run is saved, so you can always go back.</Trans>}
         />
-      </div>
+      </ul>
 
-      <p className="text-[13px] text-muted-foreground leading-relaxed">
+      <p className="mt-5 text-[13px] text-muted-foreground leading-relaxed">
         <Trans>
-          Tune how text is simplified in the Easy Read Prompt settings. After
-          running, each block becomes editable here in the Easy Read step.
+          Change how text is simplified in{" "}
+          <Link
+            to="/pipeline/$label/$step/settings"
+            params={{ label: bookLabel, step: "easy-read" }}
+            className="font-medium text-foreground underline underline-offset-2 hover:text-[var(--tint)] focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Advanced settings
+          </Link>
+          . After it runs, you can edit each paragraph in this step.
         </Trans>
       </p>
     </StepLandingShell>
@@ -99,62 +108,17 @@ function FeatureRow({
   title,
   body,
 }: {
-  icon: React.ReactNode
-  title: React.ReactNode
-  body: React.ReactNode
+  icon: ReactNode
+  title: ReactNode
+  body: ReactNode
 }) {
   return (
-    <div className="flex items-start gap-3 rounded-lg border border-fuchsia-100 bg-fuchsia-50/40 px-3.5 py-3 transition-colors duration-200 hover:border-border hover:bg-fuchsia-50">
-      <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-fuchsia-100 text-fuchsia-700">
-        {icon}
-      </span>
+    <li className="flex items-start gap-3">
+      <span className="mt-0.5 shrink-0 text-[var(--tint)]">{icon}</span>
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="text-[13px] font-semibold text-foreground">{title}</span>
-        <p className="text-[12px] leading-relaxed text-muted-foreground">{body}</p>
+        <p className="text-[12.5px] leading-relaxed text-muted-foreground">{body}</p>
       </div>
-    </div>
-  )
-}
-
-function EasyReadPreview() {
-  return (
-    <div className="flex h-full flex-col gap-3 p-5 text-left">
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-          <Trans>Easy Read</Trans>
-        </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-fuchsia-100 px-2 py-0.5 text-[10px] font-medium text-fuchsia-700">
-          <ToggleRight className="h-3 w-3" aria-hidden />
-          <Trans>On</Trans>
-        </span>
-      </div>
-
-      <div className="rounded-md border border-border bg-muted p-3">
-        <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-          <Trans>Original</Trans>
-        </p>
-        <p className="text-[12px] leading-relaxed text-foreground">
-          <Trans>
-            Despite the inclement weather, the expedition pressed on toward the
-            summit, undeterred by the mounting obstacles in their path.
-          </Trans>
-        </p>
-      </div>
-
-      <div className="flex items-center justify-center text-fuchsia-300" aria-hidden>
-        <ArrowDown className="h-4 w-4" />
-      </div>
-
-      <div className="rounded-md border border-border bg-fuchsia-50 p-3">
-        <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-fuchsia-700">
-          <Trans>Easy Read</Trans>
-        </p>
-        <div className="flex flex-col gap-1 text-[13px] leading-relaxed text-black">
-          <span><Trans>The weather was very bad.</Trans></span>
-          <span><Trans>But the team kept walking up the mountain.</Trans></span>
-          <span><Trans>They did not give up.</Trans></span>
-        </div>
-      </div>
-    </div>
+    </li>
   )
 }

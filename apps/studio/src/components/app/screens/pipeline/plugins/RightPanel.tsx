@@ -1,7 +1,7 @@
 import { useEffect, useId } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { PanelRightClose, PanelRightOpen, Sparkles, UserRound } from "lucide-react"
-import { focusPanelToggle, useRightPanelOpen } from "@/components/app/screens/pipeline/shared/panelFit"
+import { focusPanelToggle, panelSlides, useRightPanelOpen } from "@/components/app/screens/pipeline/shared/panelFit"
 import { useVariant } from "@/components/app/lab/variants"
 import { cn } from "@/lib/utils"
 import { useCanvasEditing } from "@/components/app/screens/pipeline/canvas/editing/CanvasEditing"
@@ -58,11 +58,12 @@ export function RightPanel({ label, viewport, editingEnabled, ai }: RightPanelPr
         aria-hidden={!open}
         data-ai-panel={open && content.ai && aiVariant !== "mock" ? "open" : undefined}
         className={cn(
-          "shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-out motion-reduce:transition-none",
+          "shrink-0 overflow-hidden",
+          panelSlides() && "transition-[width,opacity] duration-300 ease-out motion-reduce:transition-none",
           open ? cn(RIGHT_PANEL_WIDTH_CLASS, "opacity-100") : "w-0 opacity-0",
         )}
       >
-        <div className={cn("flex h-full flex-col border-l bg-card transition-[width] duration-300 ease-out motion-reduce:transition-none", RIGHT_PANEL_WIDTH_CLASS)}>
+        <div className={cn("flex h-full flex-col border-l bg-card", panelSlides() && "transition-[width] duration-300 ease-out motion-reduce:transition-none", RIGHT_PANEL_WIDTH_CLASS)}>
           <div data-chrome="aihead" className="flex h-11 shrink-0 items-center gap-1.5 px-2.5">
             <button
               type="button"

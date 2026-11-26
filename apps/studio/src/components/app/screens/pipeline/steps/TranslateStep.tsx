@@ -1,10 +1,12 @@
 import { useLingui } from "@lingui/react/macro"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useRunActivity, useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView } from "./shared/StepShell"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick } from "./shared/StepShell"
 import { TranslateResults } from "./translate/TranslateResults"
 import { useTranslateData } from "./translate/useTranslateData"
 import type { StepProps } from "./shared/types"
+import { useResultsView } from "./shared/results/useResultsView"
+import { LanguagesResults } from "./translate/results/LanguagesResults"
 
 export function TranslateStep(props: StepProps) {
   const { label } = props
@@ -28,8 +30,13 @@ export function TranslateStep(props: StepProps) {
   const loadingView = useStepLoadingView(props, { shape: "list" })
   const emptyView = useStepEmptyView(props)
 
+  const runPick = useRunViewPick(props.plugin.slug)
+  const resultsView = useResultsView()
+  // Lab `resultsview` a/b: the one results screen (its own skeleton while the catalog loads).
+  if (resultsView !== "current" && !((activity.isActive && !data.hasTranslations) || runPick.held) && (loading || hasOutput))
+    return <LanguagesResults stepProps={props} data={data} done={done} loading={loading} />
   const phaseView =
-    activity.isActive && !data.hasTranslations ? runningView : loading ? loadingView : !hasOutput ? emptyView : null
+    (activity.isActive && !data.hasTranslations) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : !hasOutput ? emptyView : null
   if (phaseView) return <StepShell {...props} {...phaseView} />
 
   return <TranslateResults {...props} data={data} done={done} />

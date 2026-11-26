@@ -116,6 +116,17 @@
   --animate-finale-glow: finale-glow 4.5s ease-in-out infinite;
 }
 
+/* left rail (lab railview): skeleton rows pulse 100 → 70 % (left-rail design §2.4) */
+@keyframes rail-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
 @keyframes ai-scan {
   0% {
     top: -33%;
@@ -1083,3 +1094,77 @@ body:has([data-pipeline-dock="shown"]) [data-sonner-toaster][data-y-position="bo
 }
 
 
+
+/* Stage not-run screens: tile entrance (see LandingCanvasFrame.tileEntrance, lab `nrmotion`). */
+@keyframes landing-tile-rise {
+  from { opacity: 0; transform: translateY(4px); }
+}
+@keyframes landing-tile-zoom {
+  from { opacity: 0; transform: scale(0.95); }
+}
+[data-landing-motion="calm"] .landing-tile-in {
+  animation: landing-tile-rise 180ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation-delay: calc(min(var(--tile-i, 0), 8) * 20ms);
+}
+[data-landing-motion="today"] .landing-tile-in {
+  animation: landing-tile-zoom 500ms ease-out both;
+  animation-delay: calc(min(var(--tile-i, 0), 16) * 30ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-tile-in { animation: none !important; }
+}
+
+/* nr-canvas: not-run canvas concepts (lab `nrcanvas`, steps/landing/nr-canvas). `--nr-hex` is the stage colour. */
+.nr-root {
+  --nr-ink: color-mix(in oklab, var(--nr-hex) 82%, var(--foreground));
+  --nr-pill: color-mix(in oklab, var(--nr-hex) 78%, black);
+}
+.nr-count { color: var(--nr-ink); }
+.nr-pill { background: var(--nr-pill); color: #fff; }
+.nr-example {
+  outline: 2px dashed color-mix(in oklab, var(--nr-hex) 70%, transparent);
+  outline-offset: -2px;
+  background: color-mix(in oklab, var(--nr-hex) 5%, var(--card));
+}
+.nr-dashed {
+  outline: 1.5px dashed color-mix(in oklab, var(--nr-hex) 70%, transparent);
+  outline-offset: -1.5px;
+  background: color-mix(in oklab, var(--nr-hex) 6%, var(--card));
+}
+.nr-band {
+  border-top: 1.5px dashed color-mix(in oklab, var(--nr-hex) 55%, transparent);
+  background: color-mix(in oklab, var(--nr-hex) 6%, var(--card));
+}
+.nr-ghost {
+  display: block;
+  height: 0.62em;
+  border-radius: 999px;
+  background: repeating-linear-gradient(-45deg, color-mix(in oklab, var(--nr-hex) 26%, transparent) 0 6px, color-mix(in oklab, var(--nr-hex) 11%, transparent) 6px 12px);
+}
+.nr-mat-bg { filter: blur(28px) saturate(1.15); opacity: 0.45; transform: scale(1.15); }
+.dark .nr-mat-bg { opacity: 0.3; }
+/* One entrance motion per concept: Spotlight fills its example lines once, Book map fades its lens in. */
+@keyframes nr-ghost-fill {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes nr-lens-in {
+  from { opacity: 0; transform: scale(0.98); }
+}
+[data-landing-motion="calm"] .nr-fill .nr-ghost,
+[data-landing-motion="today"] .nr-fill .nr-ghost {
+  animation: nr-ghost-fill 420ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation-delay: calc(200ms + min(var(--nr-i, 0), 6) * 60ms);
+}
+[data-landing-motion="calm"] .nr-lens-in,
+[data-landing-motion="today"] .nr-lens-in {
+  animation: nr-lens-in 240ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nr-fill .nr-ghost, .nr-lens-in { animation: none !important; }
+}
+
+/* Reduced motion: spinners hold still (every Loader2 uses `animate-spin`). */
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin { animation: none !important; }
+}

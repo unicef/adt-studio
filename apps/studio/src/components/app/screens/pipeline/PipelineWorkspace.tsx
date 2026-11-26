@@ -12,7 +12,12 @@ import { PageCanvas } from "./canvas/PageCanvas"
 import { QuizCanvas } from "./canvas/QuizCanvas"
 import { PagesRail } from "./rail/PagesRail"
 import { PagesRailEmpty } from "./rail/PagesRailEmpty"
+import { StoryboardLanding } from "./steps/landing/StoryboardLanding"
+import { StoryboardFillIn } from "./outcome/StoryboardFillIn"
+import { useRunHeld } from "./runs/view/useRunHold"
 import { SideRail } from "./rail/SideRail"
+import { RailShell } from "./rail/RailShell"
+import { StoryboardRail } from "./rail/StoryboardRail"
 import { useChromeRoot } from "@/components/app/lab/chrome"
 import type { StoryboardPhase } from "./canvas/StoryboardEmptyState"
 import { useCanvasNavigation } from "./canvas/useCanvasNavigation"
@@ -22,6 +27,7 @@ import type { StoryboardRun } from "./runs/useStoryboardRun"
 import { useStoryboardRerun } from "./runs/useStoryboardRerun"
 import { useStoryboardStaleness } from "./runs/useStoryboardStaleness"
 import { StalePageChip } from "./canvas/stale/StaleNotices"
+import { StoryboardOutcomeFloat } from "./outcome/StoryboardOutcomeFloat"
 import { useStaleNotice } from "./canvas/stale/useStaleNotice"
 import { usePageRebuild } from "./runs/usePageRebuild"
 import { StoryboardVersionPicker } from "./canvas/StoryboardVersionPicker"
@@ -82,6 +88,8 @@ export function PipelineWorkspace({
   const [zoom, setZoom] = useCanvasZoom()
   const chrome = useChromeRoot(STORYBOARD_HEX)
   const contentLoaders = useVariant("loaders") === "content"
+  const failview = useVariant("failview")
+  const railview = useVariant("railview")
   const [railTab, setRailTab] = useState<RailTab>("pages")
   const storyboardRerun = useStoryboardRerun(label)
   const staleness = useStoryboardStaleness(label, state.pages)
@@ -149,6 +157,12 @@ export function PipelineWorkspace({
       : storyboardActivity.isActive
         ? storyboardActivity
         : null
+  // Lab `runview`: "a" keeps the landing through the run (it turns live); "b" swaps in the Fill-in board.
+  // A run view holds the screen after the run ends until the user presses a button.
+  const runview = useVariant("runview")
+  const runHeld = useRunHeld("storyboard") !== null
+  const runViewOn = runview !== "current" && ((showEmptyPanel && storyboardActivity.isActive) || runHeld)
+  const showLanding = (showEmptyPanel && !foundationRunning) || runViewOn
 
   const editingPageId = empty || activeQuiz ? null : activePage?.pageId ?? null
   const editingEnabled = !!editingPageId
@@ -176,6 +190,7 @@ export function PipelineWorkspace({
       }
       version={quizVersion}
       onOpenSettings={() => onOpenSettings("storyboard")}
+      hasSections={state.hasSections}
     />
   )
 
@@ -199,8 +214,39 @@ export function PipelineWorkspace({
     <div {...chrome} className="flex h-full w-full flex-col overflow-hidden bg-background text-foreground">
       {topChrome}
 
-
+      {showLanding ? (
+        <div data-chrome="row" className="relative flex min-h-0 flex-1 pl-2!">
+          <main id="pipeline-canvas" tabIndex={-1} aria-label={t`Storyboard`} className="flex min-h-0 min-w-0 flex-1 flex-col outline-none">
+            <div data-chrome="center" className="relative flex min-h-0 flex-1 overflow-hidden">
+              {runViewOn && runview === "b" ? <StoryboardFillIn label={label} running={storyboardActivity.isActive} rerun={storyboardRerun} /> : <StoryboardLanding bookLabel={label} />}
+            </div>
+          </main>
+        </div>
+      ) : (
       <div ref={rowRef} data-chrome="row" className="relative flex min-h-0 flex-1">
+        {/* Lab `railview` a/b: the one rail (left-rail design). Nothing to list yet = no rail (no fold, no width jump). */}
+        {railview !== "current" ? (
+          !showEmptyPanel && (
+            <RailShell hex={STORYBOARD_HEX}>
+              <StoryboardRail
+                label={label}
+                pages={state.pages}
+                quizzes={quizzes}
+                activePageId={activePage?.pageId ?? null}
+                activeQuizIndex={activeQuiz?.quizIndex ?? null}
+                onSelect={selectPage}
+                onSelectQuiz={setSelectedQuizIndex}
+                storyboardRunning={storyboardActivity.isActive}
+                outdatedPageIds={staleness.outdatedPageIds}
+                rebuild={pageRebuild}
+                tab={activeQuiz ? "pages" : railTab}
+                onTabChange={setRailTab}
+                layersDisabled={!!activeQuiz}
+                layers={<LayersTree label={label} pageId={editingPageId} title={activePage ? t`Page ${activePage.pageNumber}` : undefined} sections={activePage?.sections ?? []} />}
+              />
+            </RailShell>
+          )
+        ) : (
         <SideRail widthClass={RAIL_WIDTH_CLASS} empty={showEmptyPanel}>
           {showEmptyPanel ? (
             <PagesRailEmpty
@@ -227,6 +273,7 @@ export function PipelineWorkspace({
             />
           )}
         </SideRail>
+        )}
 
         <main id="pipeline-canvas" tabIndex={-1} aria-label={t`Page canvas`} className="flex min-h-0 min-w-0 flex-1 flex-col outline-none">
         <div
@@ -236,6 +283,10 @@ export function PipelineWorkspace({
             "bg-accent",
           )}
         >
+          {/* FE01: the outcome floats over the canvas from the moment it is known, whatever the page is doing. */}
+          {failview !== "current" && !showEmptyPanel && (
+            <StoryboardOutcomeFloat label={label} pages={state.pages} page={activeQuiz ? null : activePage} rerun={storyboardRerun} stale={staleNotice} />
+          )}
           {showEmptyPanel ? (
             <CanvasEmptyPanel
               run={run}
@@ -272,7 +323,7 @@ export function PipelineWorkspace({
                       sectioning={sectioningRun}
                       storyboardRunning={storyboardActivity.isActive}
                       onOpenSectioning={() => onOpenStep("sectioning")}
-                      notice={staleness.isStale ? <StalePageChip notice={staleNotice} /> : undefined}
+                      notice={failview === "current" && staleness.isStale ? <StalePageChip notice={staleNotice} /> : undefined}
                     />
                   )
                 )}
@@ -303,6 +354,7 @@ export function PipelineWorkspace({
 
         <RightPanel label={label} viewport={viewport} editingEnabled={editingEnabled} ai={aiProps} />
       </div>
+      )}
     </div>
     </StoryboardToolsProvider>
     </CanvasEditingProvider>

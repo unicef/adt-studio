@@ -10,7 +10,7 @@ import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { useRunActivity, useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView } from "./shared/StepShell"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick } from "./shared/StepShell"
 import { StepRail } from "./shared/ui"
 import { usePageNav } from "./shared/usePageNav"
 import { usePageParam } from "./shared/usePageParam"
@@ -24,6 +24,8 @@ import type { ItemFilter } from "./captions/CaptionList"
 import { useCaptionSearch } from "./captions/useCaptionSearch"
 import { pageMatchesCaptionFilter, useCaptionStats, type CaptionFilter } from "./captions/useCaptionStats"
 import type { StepProps } from "./shared/types"
+import { CaptionsResults } from "./captions/results/CaptionsResults"
+import { useResultsView } from "./shared/results/useResultsView"
 
 const missingCaptions = (page: PipelinePage) => page.imageCount > 0 && !page.hasCaptioning
 
@@ -35,7 +37,10 @@ export function CaptionsStep(props: StepProps) {
   const activity = useStageActivity("captions")
   const pagesQuery = usePages(label)
   const capview = useVariant("capview")
-  const runGrid = useVariant("caprunning") === "grid"
+  const resultsView = useResultsView()
+  // Lab `runview` b now uses the shared Fill-in board (one geometry for every stage, R02/R05), so the
+  // results grid no longer doubles as a waiting grid.
+  const runGrid = false
   const boldNext = useVariant("capnext") === "bold"
   const view = capview === "feed" ? "items" : "pages"
   const [filter, setFilter] = useState<CaptionFilter>("all")
@@ -142,8 +147,12 @@ export function CaptionsStep(props: StepProps) {
     ...props,
     prerequisites: totalImages === 0 ? [{ key: "images", met: false, label: t`Book has images to describe — none found` }] : undefined,
   })
+  const runPick = useRunViewPick(plugin.slug)
   const phaseView =
-    activity.isActive && !hasOutput && !runGrid ? runningView : loading ? loadingView : !hasOutput && !waitingRun ? emptyView : null
+    (activity.isActive && !hasOutput && !runGrid) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : !hasOutput && !waitingRun ? emptyView : null
+  // Lab `resultsview` a/b: the one results screen (its own skeleton while the pages load).
+  if (resultsView !== "current" && !((activity.isActive && !hasOutput && !runGrid) || runPick.held) && (loading || hasOutput))
+    return <CaptionsResults stepProps={props} surface={surface} loading={loading} />
   if (phaseView) return <StepShell {...props} {...phaseView} />
 
   const selected = nav.selected

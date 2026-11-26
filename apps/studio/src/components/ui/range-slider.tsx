@@ -10,6 +10,7 @@ import {
   TooltipContent,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { useLingui } from "@lingui/react/macro";
 
 interface RangeSliderProps {
   label: string;
@@ -66,8 +67,12 @@ function MinMaxInput({
   disabled?: boolean;
   readOnly?: boolean;
 }) {
+  const { t } = useLingui();
   const inputId = useId();
+  const labelId = useId();
   const [draft, setDraft] = useState<string | null>(null);
+  const stepper =
+    "h-8 w-8 shrink-0 rounded-none transition-colors duration-150 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1";
 
   function clamp(v: number) {
     return Math.min(max, Math.max(min, v));
@@ -85,6 +90,7 @@ function MinMaxInput({
   return (
     <div className="flex w-full flex-col items-center gap-1 py-2">
       <Label
+        id={labelId}
         htmlFor={inputId}
         className="cursor-pointer text-xs font-light text-foreground"
       >
@@ -97,12 +103,14 @@ function MinMaxInput({
           size="icon"
           disabled={locked || value <= min}
           onClick={() => onChange(clamp(value - 1))}
-          className="h-8 w-8 shrink-0 rounded-none border-r border-border transition-colors duration-150"
+          aria-label={t`Decrease ${label}`}
+          className={cn(stepper, "border-r border-border")}
         >
           <Minus className="h-3 w-3" />
         </Button>
         <Input
           id={inputId}
+          aria-labelledby={labelId}
           type="number"
           disabled={locked}
           value={disabled && !readOnly ? "" : (draft ?? value)}
@@ -129,7 +137,8 @@ function MinMaxInput({
           size="icon"
           disabled={locked || value >= max}
           onClick={() => onChange(clamp(value + 1))}
-          className="h-8 w-8 shrink-0 rounded-none border-l border-border transition-colors duration-150"
+          aria-label={t`Increase ${label}`}
+          className={cn(stepper, "border-l border-border")}
         >
           <Plus className="h-3 w-3" />
         </Button>

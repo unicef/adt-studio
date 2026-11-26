@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from "react"
 import { Trash2, TriangleAlert, Upload } from "lucide-react"
-import { Trans, useLingui } from "@lingui/react/macro"
+import { Trans } from "@lingui/react/macro"
 import { StepLandingShell } from "./StepLandingShell"
 import { SettingsCard } from "./ui/SettingsCard"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
@@ -14,7 +14,9 @@ import {
 } from "@/hooks/use-sign-language-videos"
 import type { SignLanguageVideo } from "@/api/client"
 import { usePipelineNavigation } from "@/components/app/screens/pipeline/shared/usePipelineNavigation"
-import { SignLanguageReaderPreview } from "@/components/pipeline/stages/sign-language/components/SignLanguageReaderPreview"
+import { SignLanguageCanvas } from "./book-canvas/SignLanguageCanvas"
+import { SignLanguageNrCanvas } from "./nr-canvas/stages/SignLanguage"
+import { useVariant } from "@/components/app/lab/variants"
 import { ProblemNotice } from "../shared/problems/ProblemNotice"
 import { StepActionButton } from "../shared/StepActionButton"
 import { RemoveAllDialog } from "../sign-language/RemoveAllDialog"
@@ -28,7 +30,6 @@ import { VIDEO_ACCEPT } from "../sign-language/useVideoUploads"
 const FALLBACK_HEX = "#0891b2"
 
 export function SignLanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; beforeRun?: ReactNode }) {
-  const { t } = useLingui()
   const hex = STAGES.find((stage) => stage.slug === "sign-language")?.hex ?? FALLBACK_HEX
   const storyboardReady = useStageStatus("storyboard").isCompleted
   const nav = usePipelineNavigation(bookLabel)
@@ -40,6 +41,7 @@ export function SignLanguageLanding({ bookLabel, beforeRun }: { bookLabel: strin
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const targetSectionRef = useRef<string | null>(null)
+  const nrcanvas = useVariant("nrcanvas")
   const [playingVideo, setPlayingVideo] = useState<SignLanguageVideo | null>(null)
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false)
@@ -90,7 +92,7 @@ export function SignLanguageLanding({ bookLabel, beforeRun }: { bookLabel: strin
   return (
     <StepLandingShell
       title={getStageLabelI18n("sign-language")}
-      description={<Trans> Upload sign-language videos for each section of the book. The reader shows the matching video in a small player as the user scrolls through the page. </Trans>}
+      description={<Trans>Upload sign language videos for each section of the book. Readers see the matching video in a small player as they scroll.</Trans>}
       beforeRun={beforeRun}
       bookLabel={bookLabel}
       stageSlug="sign-language"
@@ -99,11 +101,16 @@ export function SignLanguageLanding({ bookLabel, beforeRun }: { bookLabel: strin
       hasError={false}
       canRun={false}
       hideRunButton
-      runLabel={null}
+      leadNote={<Trans>Start with “Add videos” below. Each video goes next to one part of the book, and readers open it while they read.</Trans>}
       rerunLabel={null}
-      previewLabel={t`Sign Language Preview`}
       onRun={() => {}}
-      preview={<SignLanguageReaderPreview hasAnyVideo={videos.length > 0} accent={hex} />}
+      canvas={
+        nrcanvas === "current" ? (
+          <SignLanguageCanvas bookLabel={bookLabel} videos={videos} hex={hex} />
+        ) : (
+          <SignLanguageNrCanvas bookLabel={bookLabel} concept={nrcanvas} videos={videos} />
+        )
+      }
     >
       <input
         ref={fileInputRef}

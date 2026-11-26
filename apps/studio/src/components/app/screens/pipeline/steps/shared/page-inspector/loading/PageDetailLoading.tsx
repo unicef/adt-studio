@@ -13,6 +13,7 @@ export function PageDetailLoading({
   pageSrc,
   panel,
   info,
+  notes,
   children,
 }: {
   label: string
@@ -22,6 +23,7 @@ export function PageDetailLoading({
   pageSrc: string | null
   panel: PlaceholderPanelRenderer
   info?: (summary: PageSummaryItem) => ReactNode
+  notes?: (summary: PageSummaryItem | null) => ReactNode
   children: ReactNode
 }) {
   const pages = usePages(label, { enabled: false })
@@ -33,7 +35,7 @@ export function PageDetailLoading({
     <LoadSwap
       loading={!ready}
       placeholder={
-        <PageDetailPlaceholder label={label} pageId={pageId} pageNumber={pageNumber} ratio={ratio} summary={summary} pageSrc={pageSrc} panel={panel} info={info} />
+        <PageDetailPlaceholder label={label} pageId={pageId} pageNumber={pageNumber} ratio={ratio} summary={summary} pageSrc={pageSrc} panel={panel} info={info} notes={notes?.(summary)} />
       }
     >
       {children}

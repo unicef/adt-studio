@@ -28,7 +28,9 @@ export function useLabDeepLink() {
     const scenario = frameScenario(params)
     if (scenario) {
       const variants = JSON.parse(params.get("lab-v") || "{}") as LabTest["variants"]
-      const path = window.location.pathname
+      // Keep the page's own search (e.g. ?page=…) so a link can open a stage's page view in a simulated state.
+      const kept = new URLSearchParams([...params].filter(([key]) => !key.startsWith("lab-")))
+      const path = window.location.pathname + (kept.size ? `?${kept.toString()}` : "")
       const test: LabTest = {
         id: "canvas-frame",
         group: "features",

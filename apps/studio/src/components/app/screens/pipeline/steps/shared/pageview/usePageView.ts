@@ -1,7 +1,6 @@
-import { useVariant, type VariantState } from "@/components/app/lab/variants"
-
-export type PageView = VariantState["pageview"]
+/** The lab `pageview` switch had no effect and is gone; the page grid is the one view. */
+export type PageView = "pages" | "items"
 
 export function usePageView(): PageView {
-  return useVariant("pageview")
+  return "pages"
 }

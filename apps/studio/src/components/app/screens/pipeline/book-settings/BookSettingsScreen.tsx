@@ -12,6 +12,7 @@ import { BookSettingsBody } from "./BookSettingsBody";
 import { BookSettingsSidebar } from "./BookSettingsSidebar";
 import { bookSettingsScope } from "./sections";
 import { BOOK_SETTINGS_SECTION_BY_KEY } from "./nav";
+import type { SettingsFromSlug } from "./settingsFrom";
 import { Settings } from "lucide-react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { TopBar as ChromeTopBar } from "@/components/app/screens/pipeline/chrome/PipelineChrome";
@@ -19,6 +20,8 @@ import { TopBar as ChromeTopBar } from "@/components/app/screens/pipeline/chrome
 export interface BookSettingsScreenProps {
     label: string;
     section: string;
+    /** The stage that opened settings; the back button returns there. Defaults to the storyboard. */
+    from?: SettingsFromSlug;
     onSelectSection: (section: string, anchor?: string) => void;
     onBack: () => void;
 }
@@ -39,6 +42,7 @@ export function BookSettingsScreen(props: BookSettingsScreenProps) {
 function BookSettingsFrame({
     label,
     section,
+    from,
     onSelectSection,
     onBack,
 }: BookSettingsScreenProps) {
@@ -69,6 +73,7 @@ function BookSettingsFrame({
                 book={book}
                 label={label}
                 section={section}
+                from={from}
                 onSelectSection={onSelectSection}
                 onBack={onBack}
             />

@@ -3,6 +3,9 @@ import { useAnnouncer } from "@/components/a11y/LiveRegionAnnouncer"
 
 const APP_NAME = "ADT Studio"
 
+/** The last title read out: a screen re-rendering (data refetches during a run) never repeats it. */
+let lastAnnounced: string | null = null
+
 /**
  * Set the document title for the current screen AND announce it to screen-reader
  * users on change.
@@ -29,6 +32,9 @@ export function usePageTitle(
     const workspace = import.meta.env.VITE_WORKSPACE_NAME
     const base = workspace ? `${APP_NAME} — ${workspace}` : APP_NAME
     document.title = title ? `${title} · ${base}` : base
-    if (title && shouldAnnounce) announce(title)
+    if (title && shouldAnnounce && title !== lastAnnounced) {
+      lastAnnounced = title
+      announce(title)
+    }
   }, [title, announce, shouldAnnounce])
 }

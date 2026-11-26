@@ -8,7 +8,7 @@ import { PageLightbox } from "@/components/pipeline/components/PageLightbox"
 import { AddQuizDialog } from "@/components/pipeline/stages/quizzes/AddQuizDialog"
 import { useRunActivity, useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView } from "./shared/StepShell"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick } from "./shared/StepShell"
 import { StepVersionPicker } from "./shared/StepVersionPicker"
 import { StepRail } from "./shared/ui"
 import { quizzesVersionDiff } from "./shared/versionDiffs"
@@ -28,6 +28,8 @@ import { QuizzesOverview } from "./quizzes/QuizzesOverview"
 import { QuizzesPageView } from "./quizzes/page/QuizzesPageView"
 import { quizPagesOf, quizzesOnPage } from "./quizzes/page/pageQuizzes"
 import type { StepProps } from "./shared/types"
+import { QuizzesResults } from "./quizzes/results/QuizzesResults"
+import { useResultsView } from "./shared/results/useResultsView"
 
 const NO_QUIZZES: QuizRow[] = []
 
@@ -38,6 +40,7 @@ export function QuizzesStep(props: StepProps) {
   const activity = useStageActivity("quizzes")
   const run = useRunActivity()
   const hasProvider = useBookStructuredTextAvailability(label)
+  const resultsView = useResultsView()
   const edits = useQuizEdits(label, query.data, activity.isActive, plugin.hex)
   const serverQuizzes = query.data?.quizzes?.quizzes ?? NO_QUIZZES
   const list = useQuizList(serverQuizzes, edits.items)
@@ -142,7 +145,22 @@ export function QuizzesStep(props: StepProps) {
   })
   const loadingView = useStepLoadingView(props, { shape: "list" })
   const emptyView = useStepEmptyView(props)
-  const phaseView = activity.isActive && serverCount === 0 ? runningView : loading ? loadingView : serverCount === 0 ? emptyView : null
+  const runPick = useRunViewPick(plugin.slug)
+  const phaseView = (activity.isActive && serverCount === 0) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : serverCount === 0 ? emptyView : null
+  // Lab `resultsview` a/b: the one results screen (its own skeleton while the questions load).
+  if (resultsView !== "current" && !((activity.isActive && serverCount === 0) || runPick.held) && (loading || serverCount > 0))
+    return (
+      <QuizzesResults
+        stepProps={props}
+        surface={surface}
+        loading={loading}
+        edits={edits}
+        data={query.data}
+        ctx={ctx}
+        scoped={scoped}
+        hasProvider={hasProvider}
+      />
+    )
   if (phaseView) return <StepShell {...props} {...phaseView} />
 
   const addDisabledReason = locked

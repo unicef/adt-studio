@@ -15,6 +15,8 @@ import { SectionTools } from "./sign-language/SectionTools"
 import { SignLanguageHeaderActions } from "./sign-language/SignLanguageHeaderActions"
 import { SignLanguageManage } from "./sign-language/SignLanguageManage"
 import { VideoFilterEmpty } from "./sign-language/VideoFilterEmpty"
+import { NoMatches } from "./shared/list/NoMatches"
+import { useVariant } from "@/components/app/lab/variants"
 import { VideoGrid } from "./sign-language/VideoGrid"
 import { VideoPlayerDialog } from "./sign-language/VideoPlayerDialog"
 import { ALL_VIDEOS, NOT_PLACED, useSignLanguageModel, type VideoFilter } from "./sign-language/useSignLanguageModel"
@@ -22,10 +24,13 @@ import { useSignLanguageNotes } from "./sign-language/useSignLanguageNotes"
 import { useSignLanguageRail } from "./sign-language/useSignLanguageRail"
 import { VIDEO_ACCEPT, useVideoUploads, type PendingUpload } from "./sign-language/useVideoUploads"
 import type { StepProps } from "./shared/types"
+import { useResultsView } from "./shared/results/useResultsView"
+import { SignLanguageResults } from "./sign-language/results/SignLanguageResults"
 
 export function SignLanguageStep(props: StepProps) {
   const { label, plugin, pages } = props
   const { t } = useLingui()
+  const failview = useVariant("failview")
   const model = useSignLanguageModel(label, pages)
   const { videos, sections, covered, total } = model
   const remove = useDeleteSignLanguageVideo(label)
@@ -106,6 +111,40 @@ export function SignLanguageStep(props: StepProps) {
   const pendingShown = useMemo(() => uploads.pending.filter((item) => pendingMatches(item, filter)), [uploads.pending, pendingMatches, filter])
 
   const loading = useStepLoading(props, { isLoading: model.isLoading, hasOutput: videos.length > 0 })
+  const resultsView = useResultsView()
+  // Lab `resultsview` a/b: the one results screen (its own skeleton while the videos load).
+  if (resultsView !== "current" && (loading || videos.length > 0))
+    return (
+      <>
+        <input
+          ref={fileInput}
+          type="file"
+          accept={VIDEO_ACCEPT}
+          multiple
+          aria-label={t`Upload sign language videos`}
+          className="hidden"
+          onChange={(event) => {
+            onFiles(Array.from(event.target.files ?? []))
+            event.target.value = ""
+          }}
+        />
+        <SignLanguageResults
+          stepProps={props}
+          model={model}
+          loading={loading}
+          notes={notes}
+          canUpload={canUpload}
+          uploadReason={uploadReason}
+          uploading={uploads.busy}
+          assigningId={assign.isPending ? (assign.variables?.videoId ?? null) : null}
+          deletingId={remove.isPending ? (remove.variables ?? null) : null}
+          saveError={(assign.error ?? remove.error) as Error | null}
+          onUpload={pick}
+          onAssign={assignVideo}
+          onDelete={deleteVideo}
+        />
+      </>
+    )
   if (loading) return <StepLoading {...props} shape="list" />
   if (videos.length === 0 && uploads.pending.length === 0) return <StepEmpty {...props} prerequisites={[]} onRun={() => pick(null)} onManual={() => pick(null)} />
 
@@ -169,7 +208,17 @@ export function SignLanguageStep(props: StepProps) {
         {actionError && <ProblemNotice level="blocked" icon={TriangleAlert} title={actionError.title} body={actionError.error.message} />}
 
         {shown.length === 0 && pendingShown.length === 0 ? (
-          <VideoFilterEmpty filter={filter} onShowAll={() => setFilter(ALL_VIDEOS)} />
+          failview === "current" ? (
+            <VideoFilterEmpty filter={filter} onShowAll={() => setFilter(ALL_VIDEOS)} />
+          ) : (
+            <NoMatches
+              noun={t`videos`}
+              total={videos.length}
+              reason={filter === NOT_PLACED ? t`Every video is on a page.` : t`No videos on page ${filter} any more.`}
+              onClear={() => setFilter(ALL_VIDEOS)}
+              clearLabel={t`Show all videos`}
+            />
+          )
         ) : (
           <VideoGrid
             label={label}

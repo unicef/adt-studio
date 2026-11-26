@@ -1,11 +1,16 @@
 import { queryOptions, useQuery } from "@tanstack/react-query"
 import { api, getSectionScreenshotUrl } from "@/api/client"
+import { rememberPageRatios } from "@/components/app/screens/pipeline/shared/usePageAspect"
 
 /** Shared so route loaders prime the very cache entry `usePages` reads. */
 export function pagesQueryOptions(label: string) {
   return queryOptions({
     queryKey: ["books", label, "pages"],
-    queryFn: () => api.getPages(label),
+    queryFn: () =>
+      api.getPages(label).then((pages) => {
+        rememberPageRatios(label, pages)
+        return pages
+      }),
   })
 }
 

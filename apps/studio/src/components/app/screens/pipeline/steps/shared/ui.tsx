@@ -7,13 +7,20 @@ import { tint } from "@/components/app/screens/pipeline/shared/tint"
 import { ProblemNotice } from "./problems/ProblemNotice"
 import { HEADER_BUTTON, HEADER_BUTTON_ICON, HEADER_BUTTON_LABELLED, HeaderButtonTile } from "./headerButton"
 import { StepRailList } from "./rail/StepRailList"
+import { useVariant } from "@/components/app/lab/variants"
+import { StageRail } from "@/components/app/screens/pipeline/rail/StageRail"
 
 export type StepBodyWidth = "full" | "reading" | "wide" | "fluid"
 
-const BODY_WIDTH: Record<StepBodyWidth, string> = {
-  full: "container",
-  reading: "w-full max-w-[920px]",
-  wide: "w-full max-w-[1240px]",
+/**
+ * Stage body widths, shared with the loading skeletons. Lists and grids grow with wide screens (2K/4K)
+ * instead of staying a 920 / 1536 px strip in a 3840 px window.
+ */
+export const BODY_WIDTH: Record<StepBodyWidth, string> = {
+  full: "w-full max-w-[min(100%,2400px)]",
+  // F14: from 2400 px lists use most of the window (2200 px at 4K), with the larger type step.
+  reading: "w-full max-w-[clamp(920px,55vw,1400px)] min-[2400px]:max-w-[min(58vw,2200px)] min-[2400px]:text-[15px]",
+  wide: "w-full max-w-[clamp(1240px,62vw,1800px)] min-[2400px]:max-w-[min(66vw,2400px)]",
   fluid: "w-full max-w-[2000px] px-6",
 }
 
@@ -24,8 +31,11 @@ export function StepBody({
   actions,
   width = "full",
   fill = false,
+  headingLevel,
   children,
 }: {
+  /** Page views sit under the book title, so their "Page 8" is an h2 (defaults to h2 for `fluid` bodies). */
+  headingLevel?: 1 | 2
   title: React.ReactNode
   meta?: React.ReactNode
   titleExtra?: React.ReactNode
@@ -34,10 +44,11 @@ export function StepBody({
   fill?: boolean
   children: React.ReactNode
 }) {
+  const Heading = (headingLevel ?? (width === "fluid" ? 2 : 1)) === 2 ? "h2" : "h1"
   const heading = (
     <div className="flex min-h-9 shrink-0 items-center gap-3">
       <div className="flex min-w-0 items-baseline gap-3">
-        <h1 data-step-heading="" tabIndex={-1} className="text-[19px] font-bold tracking-[-0.01em] outline-none">{title}</h1>
+        <Heading data-step-heading="" tabIndex={-1} className="text-[19px] font-bold tracking-[-0.01em] outline-none">{title}</Heading>
         {meta && <span className="font-mono text-[11px] text-muted-foreground">{meta}</span>}
         {titleExtra}
       </div>
@@ -363,6 +374,9 @@ export function StepRail({
   hoverPreview?: boolean
   searchPlaceholder?: string
 }) {
+  // Lab `railview` a/b: the one rail (left-rail design); the footer hint goes (the ? help has it).
+  const railview = useVariant("railview")
+  if (railview !== "current") return <StageRail hex={hex} entries={entries} activeKey={activeKey} onSelect={onSelect} />
   return (
     <StepRailList
       heading={heading}

@@ -3,7 +3,7 @@ import { msg } from "@lingui/core/macro"
 import type { MessageDescriptor } from "@lingui/core"
 import { Sparkles } from "lucide-react"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { focusPanelToggle, useRightPanelOpen } from "@/components/app/screens/pipeline/shared/panelFit"
+import { focusPanelToggle, panelSlides, useRightPanelOpen } from "@/components/app/screens/pipeline/shared/panelFit"
 import { useAiEditHistory } from "@/hooks/use-pages"
 import type { PageSummarySection } from "@/api/client"
 import { cn } from "@/lib/utils"
@@ -182,7 +182,8 @@ export function AiEditPanel({ floatingToggle = true, embedded = false, ...props 
         aria-hidden={!open}
         data-ai-panel={open && variant !== "mock" ? "open" : undefined}
         className={cn(
-          "shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-out motion-reduce:transition-none",
+          "shrink-0 overflow-hidden",
+          panelSlides() && "transition-[width,opacity] duration-300 ease-out motion-reduce:transition-none",
           open ? "w-[326px] opacity-100" : "w-0 opacity-0",
         )}
       >

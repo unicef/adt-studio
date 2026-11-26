@@ -1,9 +1,22 @@
-import type { ComponentType, SVGProps } from "react"
+import {
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type KeyboardEvent,
+  type SVGProps,
+} from "react"
 import { BookOpen, Check, Layers, Library } from "lucide-react"
 import { msg } from "@lingui/core/macro"
 import { i18n as linguiI18n } from "@lingui/core"
 import type { MessageDescriptor } from "@lingui/core"
 import { ACCENT_VAR, ACCENT_VAR_SOFT } from "@/components/pipeline/lib/accent-var"
+import {
+  FieldLabelIdContext,
+  FOCUS_RING_CLASSES,
+  radioGroupKeyTarget,
+} from "@/components/ui/segmented-control"
 import { cn } from "@/lib/utils"
 import type { AmountKey } from "./GlossaryPreview"
 
@@ -18,7 +31,7 @@ export const AMOUNT_OPTIONS: AmountOption[] = [
   {
     value: "concise",
     label: msg`Concise`,
-    description: msg`Only the most central vocabulary.`,
+    description: msg`Only the most important words.`,
     Icon: BookOpen,
   },
   {
@@ -30,7 +43,7 @@ export const AMOUNT_OPTIONS: AmountOption[] = [
   {
     value: "comprehensive",
     label: msg`Comprehensive`,
-    description: msg`Every notable concept and named entity.`,
+    description: msg`Every important idea and name.`,
     Icon: Library,
   },
 ]
@@ -45,23 +58,77 @@ export function AmountRow({
   onSelect: () => void
 }) {
   const Icon = option.Icon
+  const ref = useRef<HTMLButtonElement>(null)
+  const fieldLabelId = useContext(FieldLabelIdContext)
+  // Roving tabindex fallback: when no card in the group is checked, the
+  // first card is the group's single tab stop.
+  const [isFallbackStop, setIsFallbackStop] = useState(false)
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    const group = el?.closest<HTMLElement>('[role="radiogroup"]')
+    if (!el || !group) return
+    // Name the caller's radiogroup after the surrounding field label.
+    if (
+      fieldLabelId &&
+      !group.hasAttribute("aria-labelledby") &&
+      !group.hasAttribute("aria-label")
+    ) {
+      group.setAttribute("aria-labelledby", fieldLabelId)
+    }
+    const radios = groupRadios(group)
+    const fallback =
+      !checked &&
+      radios[0] === el &&
+      !radios.some((r) => r.getAttribute("aria-checked") === "true")
+    setIsFallbackStop((prev) => (prev === fallback ? prev : fallback))
+  })
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const group = e.currentTarget.closest<HTMLElement>('[role="radiogroup"]')
+    if (!group) return
+    const radios = groupRadios(group)
+    const current = radios.indexOf(e.currentTarget)
+    if (current < 0) return
+    const target = radioGroupKeyTarget(
+      e.key,
+      current,
+      radios.map((r) => r.disabled),
+    )
+    if (target === null) return
+    e.preventDefault()
+    const next = radios[target]
+    if (!next || next === e.currentTarget) return
+    // Arrows move focus AND select (APG radio group).
+    next.focus()
+    next.click()
+  }
+
   return (
     <button
+      ref={ref}
       type="button"
       role="radio"
       aria-checked={checked}
-      onClick={onSelect}
+      tabIndex={checked || isFallbackStop ? 0 : -1}
+      onClick={() => {
+        // Don't re-save a value that is already selected.
+        if (checked) return
+        onSelect()
+      }}
+      onKeyDown={handleKeyDown}
       style={
         checked
           ? { borderColor: ACCENT_VAR, background: ACCENT_VAR_SOFT }
           : undefined
       }
       className={cn(
-        "flex w-full cursor-pointer items-start gap-3 rounded-lg border px-3.5 py-3 text-left transition-colors duration-150",
-        "focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ring/40",
+        "flex w-full cursor-pointer items-start gap-3 rounded-lg border px-3.5 py-3 text-left",
+        "transition-[color,background-color,border-color,scale] duration-100 ease-out active:scale-[0.98] motion-reduce:active:scale-100",
+        FOCUS_RING_CLASSES,
         checked
           ? ""
-          : "border-[#e5e5e5] bg-white hover:border-[#d4d4d4] hover:bg-[#fafafa] dark:border-border dark:bg-card dark:hover:border-border dark:hover:bg-muted/50",
+          : "border-[#e5e5e5] bg-white hover:border-[#d4d4d4] hover:bg-muted/60 dark:border-border dark:bg-card dark:hover:border-border dark:hover:bg-muted/60",
       )}
     >
       <span
@@ -103,5 +170,11 @@ export function AmountRow({
         {checked && <Check className="h-3 w-3" strokeWidth={2.5} />}
       </span>
     </button>
+  )
+}
+
+function groupRadios(group: HTMLElement): HTMLButtonElement[] {
+  return Array.from(
+    group.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
   )
 }

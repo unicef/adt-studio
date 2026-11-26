@@ -6,7 +6,7 @@ import { PageLightbox } from "@/components/pipeline/components/PageLightbox"
 import { useRunEasyRead } from "@/components/pipeline/stages/easy-read/use-run-easy-read"
 import { useRunActivity, useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView } from "./shared/StepShell"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick } from "./shared/StepShell"
 import { StepVersionPicker } from "./shared/StepVersionPicker"
 import { easyReadVersionDiff } from "./shared/versionDiffs"
 import { StepRail } from "./shared/ui"
@@ -18,6 +18,8 @@ import { useEasyReadEdits } from "./easy-read/useEasyReadEdits"
 import { useEasyReadPages } from "./easy-read/useEasyReadPages"
 import { useEasyReadRail } from "./easy-read/useEasyReadRail"
 import type { StepProps } from "./shared/types"
+import { EasyReadResults } from "./easy-read/results/EasyReadResults"
+import { useResultsView } from "./shared/results/useResultsView"
 
 export function EasyReadStep(props: StepProps) {
   const { label, plugin, pages } = props
@@ -65,7 +67,22 @@ export function EasyReadStep(props: StepProps) {
   })
   const loadingView = useStepLoadingView(props, { shape: "list" })
   const emptyView = useStepEmptyView({ ...props, onRun: () => void runEasyRead(), canRun: hasStructuredTextProvider && !activity.isActive })
-  const phaseView = activity.isActive && !hasOutput ? runningView : loading ? loadingView : !hasOutput ? emptyView : null
+  const runPick = useRunViewPick(plugin.slug)
+  const resultsView = useResultsView()
+  const phaseView = (activity.isActive && !hasOutput) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : !hasOutput ? emptyView : null
+  // Lab `resultsview` a/b: the one results screen (its own skeleton while the document loads).
+  if (resultsView !== "current" && !((activity.isActive && !hasOutput) || runPick.held) && (loading || hasOutput))
+    return (
+      <EasyReadResults
+        stepProps={props}
+        loading={loading}
+        edits={edits}
+        surface={surface}
+        versionPicker={
+          <StepVersionPicker label={label} step="easy-read" currentVersion={edits.version} isSaving={edits.saving} dirty={false} onRestored={edits.discard} diff={versionDiff} />
+        }
+      />
+    )
   if (phaseView) return <StepShell {...props} {...phaseView} />
 
   const selected = nav.selected

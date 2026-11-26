@@ -15,11 +15,15 @@ import {
 import type { BookDetail } from "@/api/client"
 import { BookSettingsNavList } from "./BookSettingsNavList"
 import { useBookSettingsSearch } from "./useBookSettingsSearch"
+import type { SettingsFromSlug } from "./settingsFrom"
+import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 
 export interface BookSettingsSidebarProps {
   book: BookDetail | undefined
   label: string
   section: string
+  /** The stage that opened settings: the back button reads "Back to {stage}". */
+  from?: SettingsFromSlug
   onSelectSection: (section: string, anchor?: string) => void
   onBack: () => void
 }
@@ -28,6 +32,7 @@ export function BookSettingsSidebar({
   book,
   label,
   section,
+  from,
   onSelectSection,
   onBack,
 }: BookSettingsSidebarProps) {
@@ -42,6 +47,7 @@ export function BookSettingsSidebar({
     setActiveIndex,
     handleInputKeyDown,
   } = useBookSettingsSearch(onSelectSection)
+  const fromStageName = from && from !== "storyboard" ? getStageLabelI18n(from) : null
 
   return (
     <aside className="flex w-64 shrink-0 flex-col border-r bg-sidebar">
@@ -88,7 +94,11 @@ export function BookSettingsSidebar({
         >
           <ArrowLeft className="size-[17px]" />
           <span className="flex-1 text-left">
-            <Trans>Back to storyboard</Trans>
+            {fromStageName ? (
+              t`Back to ${fromStageName}`
+            ) : (
+              <Trans>Back to storyboard</Trans>
+            )}
           </span>
         </button>
       </div>

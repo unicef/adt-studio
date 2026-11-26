@@ -148,7 +148,7 @@ function PersistentDock({ label, section }: { label: string; section: string | u
         activeSlug={section && isDockSlug(section) ? section : null}
         onOpenPlugin={nav.openStep}
         onStoryboard={onStoryboard}
-        hint={onStoryboard && empty ? <Trans>Plugins unlock once the sections exist</Trans> : undefined}
+        hint={onStoryboard && empty ? (state.hasSections ? <Trans>Plugins unlock once the storyboard is built</Trans> : <Trans>Plugins unlock once the sections exist</Trans>) : undefined}
         minimized={minimized}
         onMinimize={() => setMinimized(true)}
       />

@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react"
 import { BrandedSwitch } from "@/components/ui/branded-switch"
+import { FOCUS_RING_CLASSES } from "@/components/ui/segmented-control"
 import { cn } from "@/lib/utils"
 
 export function ToggleCard({
@@ -45,12 +46,13 @@ export function ToggleCard({
         }
       }}
       className={cn(
-        "flex w-full select-none items-center justify-center gap-2.5 rounded-lg border px-4 py-3 shadow-sm transition-colors",
+        "flex w-full select-none items-center justify-center gap-2.5 rounded-lg border px-4 py-3 shadow-sm",
+        "transition-[color,background-color,border-color,scale] duration-100 ease-out",
         "bg-card border-border",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        FOCUS_RING_CLASSES,
         disabled
           ? "cursor-not-allowed opacity-60"
-          : "cursor-pointer hover:bg-muted hover:border-input",
+          : "cursor-pointer hover:bg-muted/60 hover:border-input active:scale-[0.98] motion-reduce:active:scale-100",
         className,
       )}
     >

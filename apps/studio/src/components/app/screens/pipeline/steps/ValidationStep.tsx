@@ -1,16 +1,21 @@
 import { Trans, useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
-import { CollapsingRunStrip } from "@/components/app/screens/pipeline/runs/CollapsingRunStrip"
+import { RunStatusSlot } from "@/components/app/screens/pipeline/runs/view/StatusRow"
+import { useOutcomeRow, useOutcomeView } from "@/components/app/screens/pipeline/outcome/StageOutcomeRow"
 import { ReviewerValidationSummaryTab } from "@/components/validation/ReviewerValidationSummaryTab"
 import { useAccessibilityAssessment } from "@/hooks/use-debug"
 import { useAllPagesPruned } from "@/hooks/use-all-pages-pruned"
 import { useReviewerValidationCatalog, useReviewerValidationSessions } from "@/hooks/use-reviewer-validation"
 import { cn } from "@/lib/utils"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView } from "./shared/StepShell"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick, fillInView } from "./shared/StepShell"
 import { StepBody } from "./shared/ui"
 import { useStageSurface } from "./shared/useStageSurface"
+import { useVariant } from "@/components/app/lab/variants"
 import type { StepProps } from "./shared/types"
+import { useResultsView } from "./shared/results/useResultsView"
+import { AccessibilityResults } from "./validation/results/AccessibilityResults"
+import { useKeptSections } from "./landing/book-canvas/useKeptSections"
 import { AccessibilityReport } from "./validation/AccessibilityReport"
 import { RecheckButton } from "./validation/RecheckButton"
 import { ValidationRail } from "./validation/ValidationRail"
@@ -21,6 +26,7 @@ import { useValidationTab } from "./validation/useValidationTab"
 export function ValidationStep(props: StepProps) {
   const { label, plugin, frame, pages } = props
   const { t } = useLingui()
+  const kept = useKeptSections(label)
   const assessment = useAccessibilityAssessment(label)
   const catalog = useReviewerValidationCatalog(label)
   const sessions = useReviewerValidationSessions(label)
@@ -59,22 +65,58 @@ export function ValidationStep(props: StepProps) {
       {
         key: "storyboard",
         met: frame.hasSections,
-        label: t`Sections generated — ${frame.sectionCount} sections`,
+        label: t`Book split into parts — ${plural(kept.sectionCount, { one: "# part", other: "# parts" })}`,
       },
     ],
   })
 
+  const runview = useVariant("runview")
+  const runPick = useRunViewPick("validation")
   const blocked = pruned.allPruned
   const canCheck = !run.active && !blocked
   const openStoryboard = frame.onBack
   const stageName = getStageLabelI18n("validation")
+  const outcomeView = useOutcomeView()
+  const resultsView = useResultsView()
+  const outcomeRow = useOutcomeRow({
+    label,
+    slug: "validation",
+    hex: plugin.hex,
+    hasOutput,
+    activity: run.activity,
+    error: run.error ?? undefined,
+    failed: run.error ? true : undefined,
+    retry: { run: run.run, canRun: canCheck },
+    enabled: !blocked,
+  })
 
+  // Lab `runview`: "a" keeps the live landing, "b" the Fill-in board, until the user moves on.
+  if (runview !== "current" && ((run.active && !report) || runPick.held)) {
+    return <StepShell {...props} {...(runview === "b" ? fillInView(props, { activity: run.activity, endedDone: hasOutput }) : emptyView)} />
+  }
+  // Lab `resultsview` a/b: the one results screen (its own skeleton while the report loads).
+  if (resultsView !== "current" && !blocked && (loading || report))
+    return (
+      <AccessibilityResults
+        stepProps={props}
+        assessment={report}
+        loading={loading}
+        activity={run.activity}
+        error={run.error}
+        notes={warningNote ? [warningNote] : []}
+        canCheck={canCheck}
+        onCheck={run.run}
+        reviewerEnabled={reviewerEnabled}
+        sessionCount={sessions.data?.sessions.length ?? 0}
+      />
+    )
   if (loading) return <StepShell {...props} {...loadingView} />
 
   if (!report) {
     if (run.active) return <StepShell {...props} {...runningView} />
     const readError = assessment.error ? assessment.error.message || t`The report couldn't be read.` : null
-    if (!blocked && !run.error && !readError) return <StepShell {...props} {...emptyView} />
+    // Lab `failview` a/b: a first check that failed is the landing with the outcome in its run slot.
+    if (!blocked && !readError && (outcomeView || !run.error)) return <StepShell {...props} {...emptyView} />
     return (
       <StepShell {...props} chips={[]} rail={emptyView.rail} railEmpty>
         <StepBody title={stageName} width="reading">
@@ -120,12 +162,13 @@ export function ValidationStep(props: StepProps) {
         width="reading"
         actions={<RecheckButton onClick={run.run} disabled={!canCheck} />}
       >
-        <CollapsingRunStrip stage={run.activity} outcome={<Trans>The results below are from the last check. They update when this one finishes.</Trans>} />
+        <RunStatusSlot label={label} slug="validation" stage={run.activity} outcome={<Trans>The results below are from the last check. They update when this one finishes.</Trans>} />
         {blocked && <AllPrunedNotice hex={plugin.hex} onOpenStoryboard={openStoryboard} />}
-        {run.error && !blocked && (
+        {outcomeView && outcomeRow.node}
+        {!outcomeView && run.error && !blocked && (
           <PackagingFailedNotice error={run.error} hex={plugin.hex} hasResults onRetry={run.run} disabled={!canCheck} />
         )}
-        {!run.active && !run.error && !blocked && surface.top}
+        {!run.active && !run.error && !blocked && !outcomeRow.outcome && surface.top}
         <div
           aria-busy={run.active}
           className={cn(

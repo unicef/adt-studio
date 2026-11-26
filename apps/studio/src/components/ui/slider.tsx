@@ -23,12 +23,12 @@ export function Slider({ color, ...props }: SliderProps) {
         />
       </SliderPrimitive.Track>
       <SliderPrimitive.Thumb
-        className="block w-4 h-4 bg-background border-2 rounded-full shadow focus:outline-none cursor-pointer"
+        className="block w-4 h-4 bg-background border-2 rounded-full shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 cursor-pointer"
         style={thumbStyle}
       />
       {isRange && (
         <SliderPrimitive.Thumb
-          className="block w-4 h-4 bg-background border-2 rounded-full shadow focus:outline-none cursor-pointer"
+          className="block w-4 h-4 bg-background border-2 rounded-full shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 cursor-pointer"
           style={thumbStyle}
         />
       )}

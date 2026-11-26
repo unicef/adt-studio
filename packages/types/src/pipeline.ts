@@ -121,7 +121,7 @@ export const PIPELINE: StageDef[] = [
     label: "Image Captions",
     dependsOn: ["storyboard"],
     steps: [
-      { name: "image-captioning", label: "Image Captioning", modelDefault: "llm" },
+      { name: "image-captioning", label: "Image Captioning", modelDefault: "llm", pageProgress: true },
     ],
   },
   {

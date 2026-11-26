@@ -5,6 +5,8 @@ import {
   getStageLabelI18n,
 } from "../pipeline-i18n"
 import { useDownstreamWithOutput } from "@/hooks/use-downstream-with-output"
+import { useContext } from "react"
+import { NrOutcomeContext } from "@/components/app/screens/pipeline/steps/landing/nr-canvas/outcomeModel"
 
 /**
  * Cascade warning shown on a stage's landing page when re-running the stage
@@ -14,7 +16,10 @@ import { useDownstreamWithOutput } from "@/hooks/use-downstream-with-output"
 export function CascadeWarning({ stageSlug }: { stageSlug: string }) {
   const { i18n } = useLingui()
   const affected = useDownstreamWithOutput(stageSlug)
-  if (affected.length === 0) return null
+  // Lab `failview` a/b on a stage landing: re-run consequences are not a problem box; they are in the lock
+  // line and the re-run confirm dialog (failed-empty design §2.4).
+  const inOutcomeLanding = useContext(NrOutcomeContext).view !== "current"
+  if (affected.length === 0 || inOutcomeLanding) return null
 
   const names = affected
     .filter((slug) => slug in STAGE_LABEL_MESSAGES)

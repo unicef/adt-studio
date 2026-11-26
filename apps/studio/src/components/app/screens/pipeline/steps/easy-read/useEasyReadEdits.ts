@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
 import { api, type EasyReadEntry, type EasyReadSectionBlock } from "@/api/client"
 import { useEasyRead } from "../shared/queries"
-import { useDocumentEdits } from "../shared/useDocumentEdits"
+import { useDocumentEdits, type LastChange } from "../shared/useDocumentEdits"
 
 export interface EasyReadBlockKey {
   pageId: string
@@ -23,6 +23,8 @@ export interface EasyReadEdits {
   updateEntry: (blockKey: EasyReadBlockKey, easyReadId: string, text: string) => void
   save: () => Promise<void>
   discard: () => void
+  /** Results view a/b: the last saved change, while Undo is offered. */
+  lastChange: LastChange | null
 }
 
 type EasyReadDoc = NonNullable<ReturnType<typeof useEasyRead>["data"]>
@@ -119,5 +121,6 @@ export function useEasyReadEdits(label: string, options: { locked?: boolean; acc
     updateEntry,
     save: edits.save,
     discard: edits.discard,
+    lastChange: edits.lastChange ?? null,
   }
 }

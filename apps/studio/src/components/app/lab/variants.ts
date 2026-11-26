@@ -28,9 +28,11 @@ import {
   StepForward,
   Tally3,
   type LucideIcon,
+  PanelLeft,
   PanelsTopLeft,
   SlidersHorizontal,
   Sparkles,
+  Bug,
 } from "lucide-react"
 import { useMemo } from "react"
 import { createPersistentStore } from "@/hooks/create-persistent-store"
@@ -49,21 +51,28 @@ export interface VariantState {
   sbsim: "real" | "building" | "failed" | "outdated" | "setupfail"
   setupsplit: "single" | "before" | "attached"
   dockfocus: "tiles" | "islands" | "base" | "tray"
-  running: "current" | "live" | "strip"
+  runview: "current" | "a" | "b"
   return: "current" | "toast"
   ai: "mock" | "hidden" | "wired"
   export: "current" | "preview-button" | "topbar"
   features: "current" | "add" | "suggested"
   loaders: "current" | "content"
-  stagefail: "banner" | "marks" | "quiet"
-  pageview: "pages" | "items"
+  failview: "current" | "a" | "b"
+  resultsview: "current" | "a" | "b"
+  railview: "current" | "a" | "b"
+  setupux: "current" | "a" | "b"
+  failsim: "real" | "failed" | "busy" | "partial" | "stopped" | "nothing" | "noai" | "prereq"
   listview: "rows" | "cards" | "pages"
-  detailpane: "side" | "top" | "peek"
-  langnav: "cards" | "pills" | "menu"
   hints: "note" | "help" | "none"
   pruned: "inline" | "tray"
-  caplanding: "sample" | "images" | "pages"
-  caprunning: "panel" | "grid"
+  nrwall: "mixed" | "pages"
+  nrcanvas: "current" | "a" | "b"
+  nrcost: "line" | "button" | "off"
+  nrsaved: "both" | "tick" | "off"
+  nrmotion: "calm" | "none" | "today"
+  runverb: "outcome" | "run"
+  sbcards: "auto" | "fixed"
+  captile: "context" | "plain"
   capnext: "quiet" | "bold"
   capview: "grid" | "feed" | "split"
   capsave: "bar" | "auto"
@@ -152,13 +161,13 @@ export const VARIANT_GROUPS = [
     ],
   },
   {
-    key: "running",
+    key: "runview",
     icon: Loader,
-    label: msg`Running`,
+    label: msg`Running · View`,
     options: [
-      { value: "current", label: msg`Current`, hint: msg`One generic progress card replaces the stage while it runs.` },
-      { value: "live", label: msg`Live`, hint: msg`The stage keeps its layout; pages still to come show as placeholders that fill in.` },
-      { value: "strip", label: msg`Strip only`, hint: msg`Nothing is replaced or dimmed; a slim progress strip sits on top of whatever the stage already shows.` },
+      { value: "current", label: msg`Today`, hint: msg`A progress card, then placeholder pages, then the results.` },
+      { value: "a", label: msg`Spotlight, live ★`, hint: msg`The not-run screen stays: the button becomes the progress meter and the example turns into the real result.` },
+      { value: "b", label: msg`Fill-in`, hint: msg`Straight to the results screen: every item waits in its place and fills in.` },
     ],
   },
   {
@@ -210,22 +219,62 @@ export const VARIANT_GROUPS = [
     ],
   },
   {
-    key: "stagefail",
-    icon: OctagonAlert,
-    label: msg`Failed run`,
+    key: "resultsview",
+    icon: PanelsTopLeft,
+    label: msg`Results · View`,
     options: [
-      { value: "banner", label: msg`Banner`, hint: msg`One error notice at the top of the stage, like Sectioning. (All stages)` },
-      { value: "marks", label: msg`Banner + marks`, hint: msg`The notice, plus red marks on the pages and items that failed and a Failed filter. Marks only differ on page stages; on Glossary, Quizzes and TOC it looks like Banner. (All stages)` },
-      { value: "quiet", label: msg`Quiet strip`, hint: msg`A slim one-line strip under the title plus the marks, no big notice. (All stages)` },
+      { value: "current", label: msg`Today`, hint: msg`Each stage has its own results layout; a page opens as a different screen.` },
+      { value: "a", label: msg`Review desk ★`, hint: msg`A list on the left, the selected item and its page on the right. Opening a page widens the right side. Edits save on their own.` },
+      { value: "b", label: msg`Open cards`, hint: msg`Every item is a card you edit in place. A page opens as its own screen. Edits save on their own.` },
     ],
   },
   {
-    key: "pageview",
-    icon: LayoutGrid,
-    label: msg`Page-by-page stages`,
+    key: "setupux",
+    icon: ListChecks,
+    label: msg`Extract and Sectioning`,
     options: [
-      { value: "pages", label: msg`Page grid`, hint: msg`A grid of page cards; open one to work on it, like Sectioning. (Captions, Easy Read, Sign language, Translate, Speech)` },
-      { value: "items", label: msg`One long feed`, hint: msg`Every item in one long list grouped by page, like Captions and Easy Read today. (Captions, Easy Read, Sign language, Translate, Speech)` },
+      { value: "current", label: msg`Today`, hint: msg`Banner, left-out card and notes above a page grid.` },
+      {
+        value: "a",
+        label: msg`Four lenses ★`,
+        hint: msg`The toolbar names what the stage did (pages, spreads, pictures, text) and marks each fine or to check. One button walks through the checks.`,
+      },
+      { value: "b", label: msg`Setup guide`, hint: msg`Extract and Sectioning as one checklist of seven steps, one question at a time.` },
+    ],
+  },
+  {
+    key: "railview",
+    icon: PanelLeft,
+    label: msg`Left rail`,
+    options: [
+      { value: "current", label: msg`Today`, hint: msg`Two lists: Storyboard's pages and the stages' page list.` },
+      { value: "a", label: msg`Index rail ★`, hint: msg`One list of rows everywhere. Drag the edge; collapsed it is a strip of thumbnails.` },
+      { value: "b", label: msg`Contact sheet`, hint: msg`One sheet of thumbnails everywhere. Text is in the hover card.` },
+    ],
+  },
+  {
+    key: "failview",
+    icon: OctagonAlert,
+    label: msg`Failed or empty · View`,
+    options: [
+      { value: "current", label: msg`Today`, hint: msg`A notice pushed in above the content; a run that found nothing looks like "never run".` },
+      { value: "a", label: msg`Outcome slot ★`, hint: msg`The outcome takes the place of the progress meter. Failed items are marked. Nothing moves.` },
+      { value: "b", label: msg`In place`, hint: msg`Each failed item says so and has its own retry. An empty result is drawn on the real input.` },
+    ],
+  },
+  {
+    key: "failsim",
+    icon: Bug,
+    label: msg`Simulate run outcome`,
+    options: [
+      { value: "real", label: msg`Real`, hint: msg`The stage's real state.` },
+      { value: "failed", label: msg`Failed`, hint: msg`The open stage pretends its run failed with an unknown error.` },
+      { value: "busy", label: msg`AI busy`, hint: msg`The open stage pretends the AI service answered "too many requests" (429).` },
+      { value: "partial", label: msg`Some failed`, hint: msg`The open stage pretends three real pages of the book failed and the rest is fine.` },
+      { value: "stopped", label: msg`Stopped`, hint: msg`The open stage pretends its run was cancelled before it finished.` },
+      { value: "nothing", label: msg`Found nothing`, hint: msg`The open stage pretends it finished and its output is empty.` },
+      { value: "noai", label: msg`No AI access`, hint: msg`The open stage pretends it never ran and the book has no AI service set up.` },
+      { value: "prereq", label: msg`Needs a stage first`, hint: msg`The open stage pretends it never ran and the stage it needs has not run either.` },
     ],
   },
   {
@@ -236,26 +285,6 @@ export const VARIANT_GROUPS = [
       { value: "rows", label: msg`Rows`, hint: msg`One line per term, question or entry; open a row to edit it. (Glossary, Quizzes, TOC)` },
       { value: "cards", label: msg`Open cards`, hint: msg`Every item fully open and editable at once. TOC shows rows. (Glossary, Quizzes, TOC)` },
       { value: "pages", label: msg`By page`, hint: msg`A page grid with item counts; the list only shows inside a page. (Glossary, Quizzes, TOC)` },
-    ],
-  },
-  {
-    key: "detailpane",
-    icon: Columns2,
-    label: msg`Page detail`,
-    options: [
-      { value: "side", label: msg`Page beside`, hint: msg`The page image on the left, the stage's items on the right, like Sectioning. (Every page detail)` },
-      { value: "top", label: msg`Page on top`, hint: msg`The page image as a strip you can collapse above full-width items. (Every page detail)` },
-      { value: "peek", label: msg`Peek`, hint: msg`No image by default; a floating Show page button opens it over the items. (Every page detail)` },
-    ],
-  },
-  {
-    key: "langnav",
-    icon: Languages,
-    label: msg`Languages`,
-    options: [
-      { value: "cards", label: msg`Language cards`, hint: msg`Cards with each language's progress on the overview, a menu inside a page. (Translate, Speech)` },
-      { value: "pills", label: msg`Pills`, hint: msg`A row of language pills under the title everywhere, like the classic screens. (Translate, Speech)` },
-      { value: "menu", label: msg`Menu`, hint: msg`One language menu in the header everywhere. (Translate, Speech)` },
     ],
   },
   {
@@ -278,22 +307,79 @@ export const VARIANT_GROUPS = [
     ],
   },
   {
-    key: "caplanding",
+    key: "nrwall",
     icon: PanelTop,
-    label: msg`Image descriptions · Not run`,
+    label: msg`Not run · What the canvas shows`,
     options: [
-      { value: "sample", label: msg`Sample`, hint: msg`Today: settings in a column next to an illustrative sample page.` },
-      { value: "images", label: msg`Image wall`, hint: msg`Extract's docked settings panel next to a wall of the book's own images, numbered.` },
-      { value: "pages", label: msg`Page wall`, hint: msg`Extract's docked settings panel next to the same page wall Extract shows.` },
+      { value: "mixed", label: msg`Stage content ★`, hint: msg`Each stage shows its own input: pictures, text blocks, headings, quiz groups; built pages for Read aloud, Sign language and Accessibility check.` },
+      { value: "pages", label: msg`Built pages`, hint: msg`Every stage shows the book's built pages, with a badge per page about what the stage will do.` },
     ],
   },
   {
-    key: "caprunning",
-    icon: Loader,
-    label: msg`Image descriptions · Running`,
+    key: "nrcanvas",
+    icon: Sparkles,
+    label: msg`Not run · Canvas concept`,
     options: [
-      { value: "panel", label: msg`Progress panel`, hint: msg`Today: a progress panel replaces the screen until the first page is described.` },
-      { value: "grid", label: msg`Straight to grid`, hint: msg`Like Extract: the page grid with a slim progress strip; pages wait in grey until they get descriptions.` },
+      { value: "current", label: msg`Today's walls`, hint: msg`Each stage shows its input: pictures, text, quiz groups, built pages.` },
+      { value: "a", label: msg`Spotlight ★`, hint: msg`One real item from the book, before and after, with the rest of the book beside it.` },
+      { value: "b", label: msg`Book map`, hint: msg`The whole book fitted to the screen, each item marked; the first one shows the example.` },
+    ],
+  },
+  {
+    key: "nrcost",
+    icon: PanelTop,
+    label: msg`Not run · Cost and time`,
+    options: [
+      { value: "line", label: msg`Line under the description ★`, hint: msg`One muted line: uses AI or not, roughly how long, and that you can edit everything after.` },
+      { value: "button", label: msg`Under the run button`, hint: msg`The same facts as a small line right under the run button.` },
+      { value: "off", label: msg`Hidden`, hint: msg`No cost or time line (the earlier screens).` },
+    ],
+  },
+  {
+    key: "nrsaved",
+    icon: PanelTop,
+    label: msg`Not run · Saved feedback`,
+    options: [
+      { value: "both", label: msg`Highlight + Saved ★`, hint: msg`The words that changed in the summary light up briefly and a Saved tick shows by the title.` },
+      { value: "tick", label: msg`Saved tick only`, hint: msg`Just the Saved tick by the title.` },
+      { value: "off", label: msg`Nothing`, hint: msg`Settings save silently (the earlier screens).` },
+    ],
+  },
+  {
+    key: "nrmotion",
+    icon: PanelTop,
+    label: msg`Not run · Motion between stages`,
+    options: [
+      { value: "calm", label: msg`Calm ★`, hint: msg`The frame stays still; the panel crossfades in 150 ms and tiles rise in quickly, a few at a time.` },
+      { value: "none", label: msg`No animation`, hint: msg`Everything appears at once.` },
+      { value: "today", label: msg`Earlier`, hint: msg`The whole screen fades in and every tile zooms in one after another.` },
+    ],
+  },
+  {
+    key: "runverb",
+    icon: PanelTop,
+    label: msg`Not run · Run button wording`,
+    options: [
+      { value: "outcome", label: msg`Say the outcome ★`, hint: msg`Each button says what you get: Describe pictures, Create quizzes, Translate book…` },
+      { value: "run", label: msg`Run + stage`, hint: msg`Every button reads Run and the stage name.` },
+    ],
+  },
+  {
+    key: "sbcards",
+    icon: PanelTop,
+    label: msg`Storyboard · Not run cards`,
+    options: [
+      { value: "auto", label: msg`Auto height ★`, hint: msg`Cards as tall as their content: a 4:3 picture and up to 6 lines of text.` },
+      { value: "fixed", label: msg`Fixed 3:4`, hint: msg`Every card the same page-like 3:4 shape.` },
+    ],
+  },
+  {
+    key: "captile",
+    icon: PanelTop,
+    label: msg`Image descriptions · Picture tiles`,
+    options: [
+      { value: "context", label: msg`Picture + context ★`, hint: msg`Each picture with two lines of the text around it.` },
+      { value: "plain", label: msg`Picture only`, hint: msg`Just the picture and its page number.` },
     ],
   },
   {
@@ -372,17 +458,24 @@ export const GROUP_META: Record<VariantKey, { tier: VariantTier }> = {
   setupsplit: { tier: "layout" },
   dockfocus: { tier: "layout" },
   dockpin: { tier: "layout" },
-  running: { tier: "step" },
+  runview: { tier: "step" },
   loaders: { tier: "step" },
-  stagefail: { tier: "step" },
-  pageview: { tier: "step" },
+  failview: { tier: "step" },
+  resultsview: { tier: "step" },
+  railview: { tier: "layout" },
+  setupux: { tier: "step" },
+  failsim: { tier: "step" },
   listview: { tier: "step" },
-  detailpane: { tier: "step" },
-  langnav: { tier: "step" },
   hints: { tier: "step" },
   pruned: { tier: "step" },
-  caplanding: { tier: "step" },
-  caprunning: { tier: "step" },
+  nrwall: { tier: "step" },
+  nrcanvas: { tier: "step" },
+  nrcost: { tier: "step" },
+  nrsaved: { tier: "step" },
+  nrmotion: { tier: "step" },
+  runverb: { tier: "step" },
+  sbcards: { tier: "step" },
+  captile: { tier: "step" },
   capnext: { tier: "step" },
   capview: { tier: "step" },
   capsave: { tier: "step" },
@@ -393,13 +486,16 @@ export const GROUP_META: Record<VariantKey, { tier: VariantTier }> = {
 export type LabStep = "extract" | "sectioning" | "storyboard" | "output" | "validation" | "preview"
 
 export const STEP_GROUPS: Record<LabStep, VariantKey[]> = {
-  extract: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "exbstate"],
-  sectioning: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin"],
-  storyboard: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "features", "ai", "loaders"],
-  output: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "return", "features", "stagefail", "pageview", "listview", "detailpane", "langnav", "hints", "pruned", "caplanding", "caprunning", "capnext", "capview", "capsave"],
-  validation: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "return", "stagefail", "hints"],
+  extract: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "exbstate", "setupux", "nrcanvas", "runview", "resultsview", "railview", "failview", "failsim"],
+  sectioning: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "setupux", "nrcanvas", "runview", "resultsview", "railview", "failview", "failsim"],
+  storyboard: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "features", "ai", "loaders", "sbcards", "nrcanvas", "nrcost", "nrsaved", "nrmotion", "runverb", "runview", "railview", "failview", "failsim"],
+  output: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "return", "features", "resultsview", "railview", "failview", "failsim", "listview", "hints", "pruned", "nrwall", "nrcanvas", "captile", "nrcost", "nrsaved", "nrmotion", "runverb", "capnext", "capview", "capsave", "runview"],
+  validation: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "return", "resultsview", "railview", "failview", "failsim", "hints", "nrwall", "nrcanvas", "nrcost", "nrsaved", "nrmotion", "runverb", "runview"],
   preview: ["export"],
 }
+
+/** Switches the results view (`resultsview` a/b) replaces: hidden and ignored unless it is "current". */
+export const RESULTS_REPLACED: readonly VariantKey[] = ["capview", "capsave", "capnext", "listview", "pruned", "hints"]
 
 export function stepOf(pathname: string): { step: LabStep; slug: string } | null {
   const match = pathname.match(/^\/pipeline\/[^/]+(?:\/([^/]+))?/)
@@ -420,21 +516,28 @@ export const DEFAULT_VARIANTS: VariantState = {
   setupsplit: "single",
   dockfocus: "tiles",
   dockpin: "off",
-  running: "current",
+  runview: "a",
   return: "current",
   ai: "mock",
   export: "current",
   features: "current",
   loaders: "current",
-  stagefail: "marks",
-  pageview: "pages",
+  resultsview: "a",
+  railview: "a",
+  setupux: "current",
+  failview: "a",
+  failsim: "real",
   listview: "rows",
-  detailpane: "side",
-  langnav: "cards",
   hints: "note",
   pruned: "tray",
-  caplanding: "sample",
-  caprunning: "panel",
+  nrwall: "mixed",
+  nrcanvas: "a",
+  nrcost: "button",
+  nrsaved: "both",
+  nrmotion: "calm",
+  runverb: "outcome",
+  sbcards: "fixed",
+  captile: "context",
   capnext: "quiet",
   capview: "grid",
   capsave: "bar",

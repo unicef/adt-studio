@@ -3,6 +3,7 @@ import { useRouterState } from "@tanstack/react-router"
 import { setFriendlyStageNames } from "@/components/pipeline/pipeline-i18n"
 import { LabSimulationDriver } from "./simulate"
 import { LabScenarioRefresh } from "./LabScenarioRefresh"
+import { FailSimDriver } from "./failSim"
 import { DOCK_SHOW_PARAM, DockShowcase } from "./dockShowcase/DockShowcase"
 import { NavLab, setNavLabOn, useNavLab } from "./NavLab"
 import { PlanMenu } from "./plan/PlanMenu"
@@ -18,6 +19,7 @@ export function VariantBar() {
     <>
       <LabSimulationDriver />
       <LabScenarioRefresh />
+      <FailSimDriver />
       <LabChrome />
     </>
   )

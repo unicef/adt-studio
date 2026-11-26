@@ -3,6 +3,8 @@ import React from "react"
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+vi.mock("@/components/app/lab/variants", () => ({ useVariant: () => "current" }))
+
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({
     i18n: { locale: "en" },
@@ -82,6 +84,22 @@ const base: Doc = {
 afterEach(cleanup)
 
 describe("useDocumentEdits", () => {
+  it("offers Undo for the last saved change, which saves the previous items again", async () => {
+    const { result, save } = setup(base)
+    act(() => result.current.edits.remove("b"))
+    await act(async () => {
+      await result.current.edits.save()
+    })
+    expect(result.current.edits.lastChange?.kind).toBe("removed")
+    act(() => result.current.edits.lastChange?.undo())
+    expect(result.current.edits.lastChange).toBeNull()
+    expect(result.current.edits.items).toEqual(base.items)
+    await act(async () => {
+      await result.current.edits.save()
+    })
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ items: base.items }))
+  })
+
   it("keeps every fast successive edit instead of rebuilding from the server copy", () => {
     const { result } = setup(base)
     act(() => {

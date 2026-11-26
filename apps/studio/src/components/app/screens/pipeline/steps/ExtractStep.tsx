@@ -16,19 +16,21 @@ import { useStageActivity } from "@/components/app/screens/pipeline/runs/useRunA
 import { useExtractRun } from "@/components/app/screens/pipeline/runs/useExtractRun"
 import { useStageRerun } from "@/components/app/screens/pipeline/runs/useStageRerun"
 import { useRerunConfirm } from "@/components/app/screens/pipeline/runs/useRerunConfirm"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView } from "./shared/StepShell"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useRunViewPick } from "./shared/StepShell"
 import { StepBody, StepRail, STEP_FILL_VIEWPORT_CLASSNAME } from "./shared/ui"
 import { usePageNav } from "./shared/usePageNav"
 import { ExtractPageDetail } from "./extract/page-detail/ExtractPageDetail"
 import { ExtractPageGrid } from "./extract/ExtractPageGrid"
 import { progressCounts } from "@/components/app/screens/pipeline/runs/LiveRunPanel"
-import { CollapsingRunStrip } from "@/components/app/screens/pipeline/runs/CollapsingRunStrip"
+import { RunStatusSlot } from "@/components/app/screens/pipeline/runs/view/StatusRow"
 import { ExtractRunBanner } from "./extract/ExtractRunBanner"
+import { StageOutcomeRow, useOutcomeView } from "@/components/app/screens/pipeline/outcome/StageOutcomeRow"
 import { ExtractHeaderActions } from "./extract/ExtractHeaderActions"
 import { useSpreadReview } from "./extract/useSpreadReview"
 import { pruneTotals, useFilteredImages } from "./extract/prune-review/useFilteredImages"
 import { useLeftOutReview, useLeftOutVariants } from "./extract/prune-review/useLeftOutReview"
 import { LeftOutProvider } from "./extract/prune-review/LeftOutContext"
+import { useVariant } from "@/components/app/lab/variants"
 import type { StepProps } from "./shared/types"
 import type { StepNote } from "./shared/notes/NoteRow"
 import { NotesStrip } from "./shared/notes/NotesStrip"
@@ -36,6 +38,10 @@ import { useStageProblem } from "./shared/problems/useStageProblem"
 import { FoldedProblem, type ProblemRetry } from "./shared/problems/FoldedProblem"
 import { largeRailThumbClass } from "./shared/rail/railThumb"
 import { ProblemNotice } from "./shared/problems/ProblemNotice"
+import { ExtractResults } from "./extract/results/ExtractResults"
+import { ExtractSetup } from "./setup/extract/ExtractSetup"
+import { SetupGuide } from "./setup/guide/SetupGuide"
+import { useResultsView } from "./shared/results/useResultsView"
 
 export function ExtractStep(props: StepProps) {
   const { label, plugin, pages } = props
@@ -178,7 +184,9 @@ export function ExtractStep(props: StepProps) {
   const failedPageIds = new Set(problem?.level === "partial" ? problem.pages.map((page) => page.pageId) : [])
   const retryAction: ProblemRetry = { run: retry.request, canRun: retry.canRun, reason: retry.disabledReason }
   const next = useNextStep(label, plugin.slug, { partial })
-  const foldProblem = nextStepFolds(next) && partial
+  // Lab `failview` a/b: the outcome is in the status row; today's banner and folded notice step aside.
+  const outcomeView = useOutcomeView()
+  const foldProblem = !outcomeView && nextStepFolds(next) && partial
   const config = bookConfigData?.config
   const spread = config?.spread_mode === true
   const pdfPageCount = pdf.data?.pageCount ?? 0
@@ -203,7 +211,59 @@ export function ExtractStep(props: StepProps) {
       },
     ],
   })
-  const phaseView = loading && !extract.isActive ? loadingView : !hasPages && !extract.isActive ? emptyView : null
+  // Lab `runview` a / b: a first run stays on the live landing (a) or the Fill-in board (b) until the user presses Review.
+  const spotlight = useVariant("runview") !== "current"
+  const runPick = useRunViewPick("extract")
+  const resultsView = useResultsView()
+  const setupux = useVariant("setupux")
+  const phaseView =
+    spotlight && ((extract.isActive && !hasPages) || runPick.held)
+      ? emptyView
+      : loading && !extract.isActive
+        ? loadingView
+        : !hasPages && !extract.isActive
+          ? emptyView
+          : null
+  // Lab `setupux` a/b (extract-sectioning design): Four lenses (a) or the Setup guide (b), on the results frame.
+  if (setupux !== "current" && !(spotlight && ((extract.isActive && !hasPages) || runPick.held)) && (loading || hasPages)) {
+    const setupProps = {
+      stepProps: props,
+      loading,
+      notes,
+      retry: retryAction,
+      resume: { run: extractRun.run, canRun: extractRun.canRun },
+      problem,
+      dialogs: (
+        <>
+          {retry.dialogs}
+          {spreads.picker}
+        </>
+      ),
+      headerActions: <ExtractHeaderActions label={label} />,
+      spreads,
+    }
+    return setupux === "a" ? <ExtractSetup {...setupProps} /> : <SetupGuide stage="extract" {...setupProps} />
+  }
+  // Lab `resultsview` a/b: the one results screen (its own skeleton while the pages load). The spread
+  // picker and the re-run confirm stay mounted; the left-out review is not part of it yet.
+  if (resultsView !== "current" && !(spotlight && ((extract.isActive && !hasPages) || runPick.held)) && (loading || hasPages))
+    return (
+      <ExtractResults
+        stepProps={props}
+        loading={loading}
+        notes={notes}
+        retry={retryAction}
+        resume={{ run: extractRun.run, canRun: extractRun.canRun }}
+        problem={problem}
+        dialogs={
+          <>
+            {retry.dialogs}
+            {spreads.picker}
+          </>
+        }
+        headerActions={<ExtractHeaderActions label={label} />}
+      />
+    )
   if (phaseView) return <StepShell {...props} {...phaseView} />
 
   return (
@@ -266,9 +326,19 @@ export function ExtractStep(props: StepProps) {
           meta={t`${plural(pages.length, { one: "# page", other: "# pages" })}`}
           actions={<ExtractHeaderActions label={label} />}
         >
-          <CollapsingRunStrip stage={extract} />
+          <RunStatusSlot label={label} slug="extract" stage={extract} />
 
-          <ExtractRunBanner label={label} run={extractRun} pages={pages} onOpenPage={openPage} retry={retryAction} hidePartial={foldProblem} />
+          <StageOutcomeRow
+            label={label}
+            slug="extract"
+            hex={plugin.hex}
+            pages={pages}
+            hasOutput={hasPages}
+            retry={retryAction}
+            resume={{ run: extractRun.run, canRun: extractRun.canRun }}
+            onOpenPage={openPage}
+          />
+          {!outcomeView && <ExtractRunBanner label={label} run={extractRun} pages={pages} onOpenPage={openPage} retry={retryAction} hidePartial={foldProblem} />}
           {retry.dialogs}
 
           <NextStepCardView

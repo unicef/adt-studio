@@ -8,6 +8,8 @@ import { tint } from "@/components/app/screens/pipeline/shared/plugins"
 import { SettingsRailSearch } from "./SettingsRailSearch"
 import { rankStepSettings, type RailSearchResult } from "./searchIndex"
 import type { StepSettingsSlug, StepSettingsTab } from "./slugs"
+import { useVariant } from "@/components/app/lab/variants"
+import { PLAIN_TABS } from "@/components/app/screens/pipeline/steps/setup/sectioning/settingsWords"
 
 const SEARCH_MIN_TABS = 2
 const RAIL_RESULTS_ID = "step-settings-tabs"
@@ -21,8 +23,12 @@ export interface SettingsTabsRailProps {
   onSelect: (tab: string, anchor?: string) => void
 }
 
-export function SettingsTabsRail({ slug, hex, tabs, activeTab, onSelect }: SettingsTabsRailProps) {
+export function SettingsTabsRail({ slug, hex, tabs: rawTabs, activeTab, onSelect }: SettingsTabsRailProps) {
   const { t, i18n } = useLingui()
+  // Lab `setupux` a/b: Extract and Sectioning tabs in plain words, the AI ones under one group heading (§2.7).
+  const plainWords = useVariant("setupux") !== "current" ? PLAIN_TABS[slug] : undefined
+  const tabs = plainWords ? rawTabs.map((tab) => (plainWords[tab.key] ? { ...tab, label: i18n._(plainWords[tab.key].label) } : tab)) : rawTabs
+  const firstAiTab = plainWords ? tabs.find((tab) => plainWords[tab.key]?.ai)?.key : undefined
   const dirtyTabs = useDirtyTabsForStage(slug)
   const inputRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState("")
@@ -135,8 +141,13 @@ export function SettingsTabsRail({ slug, hex, tabs, activeTab, onSelect }: Setti
               const active = tab.key === activeTab
               const dirty = dirtyTabs.has(tab.key)
               return (
+                <div key={tab.key} className="contents">
+                {tab.key === firstAiTab && (
+                  <p className="mt-2 px-1.5 pb-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+                    <Trans>AI instructions (advanced)</Trans>
+                  </p>
+                )}
                 <button
-                  key={tab.key}
                   type="button"
                   onClick={() => onSelect(tab.key)}
                   aria-current={active ? "true" : undefined}
@@ -156,6 +167,7 @@ export function SettingsTabsRail({ slug, hex, tabs, activeTab, onSelect }: Setti
                     />
                   )}
                 </button>
+                </div>
               )
             })}
           </div>
@@ -163,7 +175,7 @@ export function SettingsTabsRail({ slug, hex, tabs, activeTab, onSelect }: Setti
       </ScrollArea>
 
       <div className="border-t pt-2.5 text-[10px] leading-relaxed text-muted-foreground">
-        <Trans>Changes apply to this book only. Re-run the step to use them.</Trans>
+        {plainWords ? <Trans>Changes apply to this book only.</Trans> : <Trans>Changes apply to this book only. Re-run the step to use them.</Trans>}
       </div>
     </>
   )

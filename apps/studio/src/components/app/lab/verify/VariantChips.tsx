@@ -1,13 +1,15 @@
 import type { MessageDescriptor } from "@lingui/core"
 import { useLingui } from "@lingui/react/macro"
 import { cn } from "@/lib/utils"
-import { VARIANT_GROUPS, setVariantValue, useVariants, type VariantKey, type VariantState } from "../variants"
+import { RESULTS_REPLACED, VARIANT_GROUPS, setVariantValue, useVariants, type VariantKey, type VariantState } from "../variants"
 
 export function VariantChips({ variantKey, showLabel = true }: { variantKey: VariantKey; showLabel?: boolean }) {
   const { i18n } = useLingui()
   const variants = useVariants()
   const group = VARIANT_GROUPS.find((candidate) => candidate.key === variantKey)
   if (!group) return null
+  // The results view (a/b) replaces these switches: hidden while it is on.
+  if (variants.resultsview !== "current" && RESULTS_REPLACED.includes(variantKey)) return null
   return (
     <span className="flex flex-col gap-1">
       {showLabel && <span className="text-[10px] font-semibold tracking-[0.08em] text-white/45 uppercase">{i18n._(group.label)}</span>}

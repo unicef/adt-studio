@@ -1,13 +1,10 @@
 import type { ReactNode } from "react"
 import { ChevronLeft, ChevronRight, LayoutGrid, Loader2 } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { useVariant } from "@/components/app/lab/variants"
 import { DetailNavButton, StepBody, StepEmptyHint } from "../ui"
 import { PageDetailImage } from "./PageDetailImage"
 import { PageLoadError } from "./PageNotices"
-import { DetailPanePeek } from "./variants/DetailPanePeek"
 import { DetailPaneSide } from "./variants/DetailPaneSide"
-import { DetailPaneTop } from "./variants/DetailPaneTop"
 
 export type PageDetailState = "loading" | "error" | "empty" | "ready"
 
@@ -45,8 +42,8 @@ export function PageDetailFrame({
   children,
 }: PageDetailFrameProps) {
   const { t } = useLingui()
-  const pane = useVariant("detailpane")
-  const Pane = pane === "top" ? DetailPaneTop : pane === "peek" ? DetailPanePeek : DetailPaneSide
+  // The lab `detailpane` switch had no effect and is gone: the side pane is the one layout.
+  const Pane = DetailPaneSide
 
   return (
     <StepBody

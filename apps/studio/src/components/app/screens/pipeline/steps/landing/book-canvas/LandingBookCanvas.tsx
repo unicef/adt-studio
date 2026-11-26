@@ -149,7 +149,7 @@ export function LandingBookCanvas({
 
   return (
     <div aria-hidden className="absolute inset-0 overflow-hidden bg-muted/40">
-      <div ref={ref} className="absolute inset-y-0 right-0 left-[min(480px,42%)]">
+      <div ref={ref} className="absolute inset-y-0 right-0 left-(--landing-aside)">
         <div className="size-full overflow-y-auto overscroll-contain px-8 pt-8 pb-40 [scrollbar-width:thin]!">
           <div
             key={spread ? "spread" : "single"}

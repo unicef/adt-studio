@@ -1,11 +1,13 @@
 import type { KeyboardEvent, ReactNode } from "react"
+import { TriangleAlert } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 export interface StepFilterOption<T extends string> {
   value: T
   label: ReactNode
   count?: number
-  tone?: "default" | "danger"
+  /** "attention": the amber Failed filter of lab `failview` a/b (icon + count, never colour alone). */
+  tone?: "default" | "danger" | "attention"
 }
 
 export interface StepFilterTabsProps<T extends string> {
@@ -45,6 +47,7 @@ export function StepFilterTabs<T extends string>({
       {options.map((option, index) => {
         const active = option.value === value
         const danger = option.tone === "danger"
+        const attention = option.tone === "attention"
         return (
           <button
             key={option.value}
@@ -61,13 +64,16 @@ export function StepFilterTabs<T extends string>({
                 ? "bg-card text-foreground shadow-sm ring-1 ring-border/60"
                 : danger
                   ? "text-destructive/80 hover:text-destructive"
-                  : "text-muted-foreground hover:text-foreground",
+                  : attention
+                    ? "text-foreground/85 hover:text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
             )}
           >
+            {attention && <TriangleAlert aria-hidden className="size-3.5 text-[#b45309] dark:text-[#fbbf24]" strokeWidth={2.4} />}
             <span>{option.label}</span>
             {option.count !== undefined && (
               <span
-                className={cn("font-mono text-[11px] tabular-nums", danger && "text-destructive")}
+                className={cn("font-mono text-[11px] tabular-nums", danger && "text-destructive", attention && "text-[#b45309] dark:text-[#fbbf24]")}
                 style={active && accent && !danger ? { color: accent } : undefined}
               >
                 {option.count}

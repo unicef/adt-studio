@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from "react"
+import { useState, useEffect, useRef, useMemo, useCallback, useId } from "react"
 import { Check, Languages, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Input } from "@/components/ui/input"
@@ -28,6 +28,7 @@ export function LanguagePicker({
   hint,
   size = "sm",
   renderBadges = true,
+  inputId,
 }: {
   selected: string | Set<string>
   onSelect: (code: string) => void
@@ -36,6 +37,8 @@ export function LanguagePicker({
   hint?: string
   size?: "sm" | "default"
   renderBadges?: boolean
+  /** id for the search input, so a caller can move focus to it (e.g. after removing a chip). */
+  inputId?: string
 }) {
   const { t } = useLingui()
   const [search, setSearch] = useState("")
@@ -46,6 +49,9 @@ export function LanguagePicker({
   const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const generatedId = useId()
+  const fieldId = inputId ?? `${generatedId}-input`
+  const regionHintId = `${generatedId}-region-hint`
 
   const normalizedSelected = useMemo(
     () =>
@@ -142,9 +148,9 @@ export function LanguagePicker({
       if (!multiple) {
         close()
       } else {
-        setSearch("")
-        setLockedLang(null)
-        setHighlighted(0)
+        // Close the list after a pick so it doesn't cover the panel; focus stays in the
+        // (now empty) field, ready to type the next language.
+        close()
         inputRef.current?.focus()
       }
     },
@@ -244,9 +250,11 @@ export function LanguagePicker({
     return ""
   }
 
+  const lockedName = lockedLang?.name ?? ""
+
   const placeholderText = () => {
     if (open && lockedLang) {
-      return t`${lockedLang.name} — type country or Enter for base`
+      return t`Type a country`
     }
     return t`Search languages...`
   }
@@ -255,7 +263,7 @@ export function LanguagePicker({
     <div className="space-y-2">
       {(label || hint) && (
         <div>
-          {label && <Label className={size === "default" ? "text-sm font-medium" : "text-xs"}>{label}</Label>}
+          {label && <Label htmlFor={fieldId} className={size === "default" ? "text-sm font-medium" : "text-xs"}>{label}</Label>}
           {hint && (
             <p className={cn(size === "default" ? "text-sm" : "text-xs", "text-muted-foreground mt-0.5")}>{hint}</p>
           )}
@@ -285,50 +293,64 @@ export function LanguagePicker({
       )}
 
       <div ref={containerRef} className="relative">
-        <Languages className={cn("pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground z-10", size === "default" ? "h-4 w-4 left-3" : "h-3.5 w-3.5")} />
-        {/* Locked language chip shown inside the input area */}
-        {open && lockedLang && (
-          <span className="absolute left-8 top-1/2 -translate-y-1/2 text-xs bg-accent text-accent-foreground rounded px-1.5 py-0.5 z-10 pointer-events-none">
-            {lockedLang.name}
-          </span>
-        )}
-        <Input
-          ref={inputRef}
-          value={inputDisplay()}
-          onChange={(e) => {
-            setSearch(e.target.value)
-            if (!open) setOpen(true)
-          }}
-          onFocus={() => setOpen(true)}
-          onKeyDown={handleKeyDown}
-          placeholder={placeholderText()}
-          className={cn(
-            size === "default" ? "h-10 text-sm" : "h-8 text-xs",
-            lockedLang && open ? "pl-[calc(var(--chip-offset,5rem)+0.75rem)]" : size === "default" ? "pl-10" : "pl-8",
-            !multiple && selectedCode && "pr-16",
+        <div className="relative">
+          <Languages className={cn("pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground z-10", size === "default" ? "h-4 w-4 left-3" : "h-3.5 w-3.5")} />
+          {/* Locked language chip shown inside the input area */}
+          {open && lockedLang && (
+            <span className="absolute left-8 top-1/2 -translate-y-1/2 text-xs bg-accent text-accent-foreground rounded px-1.5 py-0.5 z-10 pointer-events-none">
+              {lockedLang.name}
+            </span>
           )}
-          style={
-            lockedLang && open
-              ? { paddingLeft: `calc(${lockedLang.name.length * 0.55}rem + 2.5rem)` }
-              : undefined
-          }
-        />
-        {!multiple && selectedCode && (
-          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
-            {!open && (
-              <span className="text-[10px] text-muted-foreground pointer-events-none">
-                {selectedCode}
-              </span>
+          <Input
+            ref={inputRef}
+            id={fieldId}
+            aria-label={label ? undefined : t`Search languages`}
+            aria-describedby={open && lockedLang ? regionHintId : undefined}
+            value={inputDisplay()}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              if (!open) setOpen(true)
+            }}
+            onFocus={() => setOpen(true)}
+            // Focus can stay in the field after a pick closes the list; a click reopens it.
+            onClick={() => setOpen(true)}
+            onKeyDown={handleKeyDown}
+            placeholder={placeholderText()}
+            className={cn(
+              size === "default" ? "h-10 text-sm" : "h-8 text-xs",
+              lockedLang && open ? "pl-[calc(var(--chip-offset,5rem)+0.75rem)]" : size === "default" ? "pl-10" : "pl-8",
+              !multiple && selectedCode && "pr-16",
             )}
-            <button
-              type="button"
-              aria-label={t`Clear language`}
-              onClick={clearSelection}
-              className="rounded-full p-0.5 text-muted-foreground hover:bg-muted-foreground/20 hover:text-foreground"
-            >
-              <X className="h-3 w-3" />
-            </button>
-          </div>
+            style={
+              lockedLang && open
+                ? { paddingLeft: `calc(${lockedLang.name.length * 0.55}rem + 2.5rem)` }
+                : undefined
+            }
+          />
+          {!multiple && selectedCode && (
+            <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+              {!open && (
+                <span className="text-[10px] text-muted-foreground pointer-events-none">
+                  {selectedCode}
+                </span>
+              )}
+              <button
+                type="button"
+                aria-label={t`Clear language`}
+                onClick={clearSelection}
+                className="rounded-full p-0.5 text-muted-foreground hover:bg-muted-foreground/20 hover:text-foreground"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Region step hint sits below the field, where it has room (it used to be cut off in the placeholder). */}
+        {open && lockedLang && (
+          <p id={regionHintId} className="mt-1 text-xs text-muted-foreground">
+            {t`Press Enter for ${lockedName}, or pick a region.`}
+          </p>
         )}
 
         {open && (
@@ -340,6 +362,8 @@ export function LanguagePicker({
                   <button
                     key={item.code}
                     type="button"
+                    // Keep focus in the search field while picking.
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => handleItemClick(item)}
                     className={cn(
                       "flex w-full items-center gap-2 rounded-sm outline-none transition-colors",

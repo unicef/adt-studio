@@ -13,6 +13,7 @@ import { useStepConfig } from "@/hooks/use-step-config"
 import { STEP_SETTINGS_ANCHORS } from "@/components/app/screens/pipeline/settings/searchIndex"
 import { normalizeLocale } from "@/lib/languages"
 import { useLingui } from "@lingui/react/macro"
+import { useVariant } from "@/components/app/lab/variants"
 
 const PROMPT_TABS = [
   "metadata-prompt",
@@ -23,6 +24,8 @@ const PROMPT_TABS = [
 
 export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: string; headerTarget?: HTMLDivElement | null; tab?: string }) {
   const { t } = useLingui()
+  // Lab `setupux` a/b: plain words for the settings (extract-sectioning design §2.7); config keys never change.
+  const plain = useVariant("setupux") !== "current"
   const { data: bookConfigData } = useBookConfig(bookLabel)
   const { data: activeConfigData } = useActiveConfig(bookLabel)
   const updateConfig = useUpdateBookConfig()
@@ -194,11 +197,11 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
           {/* Image Filters */}
           <div id={STEP_SETTINGS_ANCHORS.extractImageFilters} className="scroll-mt-6">
             <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">
-              {t`Image Filters`}
+              {plain ? t`Which pictures to keep` : t`Image Filters`}
             </h3>
             <div id={STEP_SETTINGS_ANCHORS.extractImageSize} className="flex items-center gap-2 scroll-mt-6">
               <div className="space-y-1">
-                <Label className="text-xs">{t`Min side (px)`}</Label>
+                <Label className="text-xs">{plain ? t`Smallest picture (px)` : t`Min side (px)`}</Label>
                 <Input
                   type="number"
                   min={0}
@@ -209,7 +212,7 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">{t`Max side (px)`}</Label>
+                <Label className="text-xs">{plain ? t`Largest picture (px)` : t`Max side (px)`}</Label>
                 <Input
                   type="number"
                   min={0}
@@ -221,10 +224,10 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
               </div>
             </div>
             <p className="text-xs text-muted-foreground mt-1.5">
-              {t`Images with shortest side below min or longest side above max are pruned.`}
+              {plain ? t`Pictures smaller or larger than this are left out. You can bring any of them back after reading.` : t`Images with shortest side below min or longest side above max are pruned.`}
             </p>
             <div id={STEP_SETTINGS_ANCHORS.extractMinComplexity} className="space-y-1 mt-3 scroll-mt-6">
-              <Label className="text-xs">{t`Min complexity`}</Label>
+              <Label className="text-xs">{plain ? t`Leave out plain shapes` : t`Min complexity`}</Label>
               <Input
                 type="number"
                 min={0}
@@ -236,7 +239,7 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
               />
             </div>
             <p className="text-xs text-muted-foreground mt-1.5">
-              {t`Higher values filter out simple or blank images.`}
+              {plain ? t`0 keeps everything; higher numbers leave out more plain boxes and lines.` : t`Higher values filter out simple or blank images.`}
             </p>
             <div
               id={STEP_SETTINGS_ANCHORS.extractMeaningfulness}
@@ -251,11 +254,11 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
                 }}
               />
               <Label htmlFor="meaningfulness-filter" className="text-sm font-normal">
-                {t`LLM meaningfulness filter`}
+                {plain ? t`AI leaves out decorative pictures` : t`LLM meaningfulness filter`}
               </Label>
             </div>
             <p className="text-xs text-muted-foreground mt-1.5">
-              {t`Use an LLM to filter out decorative or non-educational images.`}
+              {plain ? t`Borders, ornaments and backgrounds are left out. Uses AI.` : t`Use an LLM to filter out decorative or non-educational images.`}
             </p>
             <div
               id={STEP_SETTINGS_ANCHORS.extractCropping}
@@ -270,11 +273,11 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
                 }}
               />
               <Label htmlFor="cropping-filter" className="text-sm font-normal">
-                {t`LLM image cropping`}
+                {plain ? t`AI trims picture edges` : t`LLM image cropping`}
               </Label>
             </div>
             <p className="text-xs text-muted-foreground mt-1.5">
-              {t`Use an LLM to crop away stray text, artifacts, and excessive whitespace from image edges.`}
+              {plain ? t`Cuts stray text and white space from the edges. Uses AI.` : t`Use an LLM to crop away stray text, artifacts, and excessive whitespace from image edges.`}
             </p>
             <div
               id={STEP_SETTINGS_ANCHORS.extractSegmentation}
@@ -289,11 +292,11 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
                 }}
               />
               <Label htmlFor="segmentation-filter" className="text-sm font-normal">
-                {t`LLM image segmentation`}
+                {plain ? t`AI separates pictures that are stuck together` : t`LLM image segmentation`}
               </Label>
             </div>
             <p className="text-xs text-muted-foreground mt-1.5">
-              {t`Use an LLM to detect and split composited images (e.g., multiple photos in a single image layer) into individual segments. Requires GPT-5.2+.`}
+              {plain ? t`For PDFs where several photos are one picture. Uses AI; needs a recent model.` : t`Use an LLM to detect and split composited images (e.g., multiple photos in a single image layer) into individual segments. Requires GPT-5.2+.`}
             </p>
           </div>
         </>

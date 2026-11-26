@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react"
-import { focusPanelToggle, useRailOpen } from "@/components/app/screens/pipeline/shared/panelFit"
+import { focusPanelToggle, panelSlides, useRailOpen } from "@/components/app/screens/pipeline/shared/panelFit"
 import { cn } from "@/lib/utils"
 
 export function RailCollapseButton({ className }: { className?: string }) {
@@ -31,7 +31,7 @@ export function RailCollapseButton({ className }: { className?: string }) {
 export interface SideRailProps {
   widthClass: string
   children: React.ReactNode
-  /** Nothing to list yet: the rail folds away, and opens smoothly once it has content. */
+  /** Nothing to list yet: the rail folds away, and opens (instantly) once it has content. */
   empty?: boolean
 }
 
@@ -40,7 +40,9 @@ let revealOnNextMount = false
 export function SideRail({ widthClass, children, empty = false }: SideRailProps) {
   const { t } = useLingui()
   const [userOpen, setOpen] = useRailOpen()
-  const [revealing, setRevealing] = useState(() => !empty && revealOnNextMount)
+  // R01 (round 2): the rail starts closed for two frames (to slide in) only right after a user toggle;
+  // when a screen opens on its results the rail is there from the first frame, so nothing shifts.
+  const [revealing, setRevealing] = useState(() => !empty && revealOnNextMount && panelSlides())
 
   useEffect(() => {
     if (empty) {
@@ -65,7 +67,8 @@ export function SideRail({ widthClass, children, empty = false }: SideRailProps)
         inert={!open}
         aria-hidden={!open}
         className={cn(
-          "shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(.22,.61,.36,1)] motion-reduce:transition-none",
+          "shrink-0 overflow-hidden",
+          panelSlides() && "transition-[width,opacity] duration-300 ease-[cubic-bezier(.22,.61,.36,1)] motion-reduce:transition-none",
           open ? cn(widthClass, "opacity-100") : "w-0 opacity-0",
         )}
       >

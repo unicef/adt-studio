@@ -7,7 +7,7 @@ import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb"
 import { NextStepCardView } from "@/components/app/screens/pipeline/chrome/NextStepCard"
 import { useStageProblem } from "./shared/problems/useStageProblem"
 import { RunErrorNotice } from "./shared/RunErrorNotice"
-import { CollapsingRunStrip } from "@/components/app/screens/pipeline/runs/CollapsingRunStrip"
+import { RunStatusSlot } from "@/components/app/screens/pipeline/runs/view/StatusRow"
 import { progressCounts } from "@/components/app/screens/pipeline/runs/LiveRunPanel"
 import { nextStepFolds, useNextStep } from "@/components/app/screens/pipeline/shared/useNextStep"
 import { FoldedProblem } from "./shared/problems/FoldedProblem"
@@ -16,17 +16,23 @@ import { useStageActivity } from "@/components/app/screens/pipeline/runs/useRunA
 import { useSectioningRun } from "@/components/app/screens/pipeline/runs/useSectioningRun"
 import { useStageRerun } from "@/components/app/screens/pipeline/runs/useStageRerun"
 import { useRerunConfirm } from "@/components/app/screens/pipeline/runs/useRerunConfirm"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView } from "./shared/StepShell"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useRunViewPick } from "./shared/StepShell"
 import { StepBody, StepRail } from "./shared/ui"
 import { usePageNav } from "./shared/usePageNav"
 import { SectioningPageDetail } from "./sectioning/SectioningPageDetail"
 import { SectioningPageGrid } from "./sectioning/SectioningPageGrid"
+import { useVariant } from "@/components/app/lab/variants"
 import type { StepProps } from "./shared/types"
 import { NotesStrip } from "./shared/notes/NotesStrip"
 import { ExtractHeaderActions } from "./extract/ExtractHeaderActions"
 import { SectioningRunBanner } from "./sectioning/SectioningRunBanner"
+import { StageOutcomeRow, useOutcomeView } from "@/components/app/screens/pipeline/outcome/StageOutcomeRow"
 import { SectioningWaitStrip } from "./sectioning/SectioningWaitStrip"
 import { useSectioningNotes } from "./sectioning/useSectioningNotes"
+import { SectioningResults } from "./sectioning/results/SectioningResults"
+import { SectioningSetup } from "./setup/sectioning/SectioningSetup"
+import { SetupGuide } from "./setup/guide/SetupGuide"
+import { useResultsView } from "./shared/results/useResultsView"
 
 export function SectioningStep(props: StepProps) {
   const { label, plugin, pages } = props
@@ -56,7 +62,9 @@ export function SectioningStep(props: StepProps) {
   })
 
   const next = useNextStep(label, plugin.slug, { partial: stageProblem.partial })
-  const foldProblem = nextStepFolds(next) && stageProblem.partial
+  // Lab `failview` a/b: the outcome is in the status row; today's notices step aside.
+  const outcomeView = useOutcomeView()
+  const foldProblem = !outcomeView && nextStepFolds(next) && stageProblem.partial
 
   const sectionedCount = useMemo(
     () => pages.reduce((sum, page) => sum + (page.sectionCount > 0 ? 1 : 0), 0),
@@ -97,7 +105,49 @@ export function SectioningStep(props: StepProps) {
   })
   const notes = useSectioningNotes({ pages, sectioning, busy, onOpenPage: openPage })
   const pendingCount = extract.isActive ? Math.max(0, (progressCounts(extract)?.total ?? 0) - pages.length) : 0
-  const phaseView = busy ? null : loading ? loadingView : sectionedCount === 0 ? emptyView : null
+  // Lab `runview` a / b: a first run stays on the live landing (a) or the Fill-in board (b) until the user presses Review.
+  const spotlight = useVariant("runview") !== "current"
+  const runPick = useRunViewPick("sectioning")
+  const resultsView = useResultsView()
+  const setupux = useVariant("setupux")
+  const phaseView =
+    spotlight && ((sectioning.isActive && sectionedCount === 0) || runPick.held)
+      ? emptyView
+      : busy
+        ? null
+        : loading
+          ? loadingView
+          : sectionedCount === 0
+            ? emptyView
+            : null
+  // Lab `setupux` a/b (extract-sectioning design): lenses (a), or the Setup guide (b), which also takes the place of
+  // the not-run Spotlight (its step 5, How to split).
+  const setupBusy = spotlight && ((sectioning.isActive && sectionedCount === 0) || runPick.held)
+  if (setupux !== "current" && !setupBusy && (setupux === "b" || loading || sectionedCount > 0)) {
+    const setupProps = {
+      stepProps: props,
+      loading,
+      notes,
+      retry: { run: retry.request, canRun: retry.canRun, reason: retry.disabledReason },
+      resume: { run: sectioningRun.run, canRun: sectioningRun.canRun },
+      dialogs: retry.dialogs,
+      headerActions: <ExtractHeaderActions label={label} />,
+    }
+    return setupux === "a" ? <SectioningSetup {...setupProps} /> : <SetupGuide stage="sectioning" sectioned={sectionedCount > 0} {...setupProps} />
+  }
+  // Lab `resultsview` a/b: the one results screen (its own skeleton while the pages load).
+  if (resultsView !== "current" && !(spotlight && ((sectioning.isActive && sectionedCount === 0) || runPick.held)) && (loading || sectionedCount > 0))
+    return (
+      <SectioningResults
+        stepProps={props}
+        loading={loading}
+        notes={notes}
+        retry={{ run: retry.request, canRun: retry.canRun, reason: retry.disabledReason }}
+        resume={{ run: sectioningRun.run, canRun: sectioningRun.canRun }}
+        dialogs={retry.dialogs}
+        headerActions={<ExtractHeaderActions label={label} />}
+      />
+    )
   if (phaseView) return <StepShell {...props} {...phaseView} />
 
   return (
@@ -152,9 +202,20 @@ export function SectioningStep(props: StepProps) {
           {extract.isActive && !sectioning.isActive ? (
             <SectioningWaitStrip extract={extract} hex={plugin.hex} />
           ) : (
-            <CollapsingRunStrip stage={sectioning} />
+            <RunStatusSlot label={label} slug="sectioning" stage={sectioning} />
           )}
-          {stageProblem.failed && !foldProblem && (
+          <StageOutcomeRow
+            label={label}
+            slug="sectioning"
+            hex={plugin.hex}
+            pages={pages}
+            hasOutput={sectionedCount > 0}
+            retry={{ run: retry.request, canRun: retry.canRun, reason: retry.disabledReason }}
+            resume={{ run: sectioningRun.run, canRun: sectioningRun.canRun }}
+            onOpenPage={openPage}
+            enabled={!extract.isActive}
+          />
+          {!outcomeView && stageProblem.failed && !foldProblem && (
             <RunErrorNotice
               label={label}
               stage="sectioning"
@@ -166,7 +227,7 @@ export function SectioningStep(props: StepProps) {
               retryReason={retry.disabledReason}
             />
           )}
-          <SectioningRunBanner run={sectioningRun} />
+          {!outcomeView && <SectioningRunBanner run={sectioningRun} />}
           {retry.dialogs}
           <NextStepCardView
             next={next}

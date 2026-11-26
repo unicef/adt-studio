@@ -1,8 +1,11 @@
 import { useMemo } from "react"
-import { ChevronLeft, ChevronRight, ImageOff, LayoutGrid, Loader2 } from "lucide-react"
+import { ChevronLeft, ChevronRight, ImageOff, LayoutGrid } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import type { PageDetail } from "@/api/client"
-import { usePage, usePageImage } from "@/hooks/use-pages"
+import { usePage, usePageImage, usePages } from "@/hooks/use-pages"
+import { expectedRunRatio, isSpreadPageId } from "@/components/app/screens/pipeline/shared/usePageAspect"
+import { pageViewThumbnailUrl } from "@/components/app/screens/pipeline/shared/page-thumbnail/pageThumbnail"
+import { SkeletonBar } from "../shared/page-inspector/loading/SkeletonBar"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { useBookRun } from "@/hooks/use-book-run"
 import { tint } from "@/components/app/screens/pipeline/shared/tint"
@@ -40,6 +43,7 @@ export function SectioningPageDetail({
 
   return (
     <StepBody
+      headingLevel={2}
       title={<Trans>Page {page?.pageNumber ?? pageNumber}</Trans>}
       meta={pageId}
       actions={
@@ -65,10 +69,7 @@ export function SectioningPageDetail({
       {isError && !page ? (
         <PageLoadError pageNumber={pageNumber} onRetry={() => void refetch()} />
       ) : isLoading || !page ? (
-        <div className="flex items-center gap-2 rounded-lg border border-dashed p-3 text-[12px] text-muted-foreground">
-          <Loader2 className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" />
-          <Trans>Loading page…</Trans>
-        </div>
+        <SectioningPlaceholder label={label} pageId={pageId} accent={accent} storyboardDone={storyboardDone} />
       ) : !page.sectioningTree ? (
         <StepEmptyHint>
           <Trans>This page has no sectioning output yet.</Trans>
@@ -222,5 +223,46 @@ function SectioningEditor({
         />
       )}
     </>
+  )
+}
+
+/**
+ * The page view while its detail loads, in the editor's own layout: the notes row (from the page list),
+ * the page image at its real ratio on the left (the image itself as soon as it arrives), and the section
+ * list as placeholder groups on the right. Replaces the dashed spinner box.
+ */
+function SectioningPlaceholder({ label, pageId, accent, storyboardDone }: { label: string; pageId: string; accent: string; storyboardDone: boolean }) {
+  const { t } = useLingui()
+  const pages = usePages(label, { enabled: false })
+  const summary = pages.data?.find((entry) => entry.pageId === pageId)
+  const ratio = summary?.pageWidth && summary.pageHeight ? summary.pageWidth / summary.pageHeight : expectedRunRatio(label, isSpreadPageId(pageId))
+  return (
+    <div aria-busy className="contents">
+      <span role="status" className="sr-only">
+        {t`Loading page…`}
+      </span>
+      <PageNoticeGroup hex={accent} storyboardBuilt={storyboardDone} scanned={!!summary?.extractionWarning} />
+      <div aria-hidden className="flex gap-6">
+        <div className="w-[45%] shrink-0 self-start">
+          <div className="relative w-full overflow-hidden rounded-lg border bg-muted shadow-sm motion-safe:animate-pulse" style={{ aspectRatio: ratio.toFixed(4) }}>
+            {summary && <img src={pageViewThumbnailUrl(label, pageId)} alt="" className="absolute inset-0 size-full bg-white object-contain" />}
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <SkeletonBar className="h-5 w-40" />
+          {[0, 1].map((group) => (
+            <div key={group} className="flex flex-col gap-2.5 rounded-xl border bg-card p-3.5">
+              <SkeletonBar className="h-[18px] w-[120px] rounded-full" />
+              {Array.from({ length: 6 }, (_, row) => (
+                <span key={row} className="flex h-6 items-center gap-2">
+                  <SkeletonBar className="size-4 shrink-0" />
+                  <SkeletonBar className={row % 3 === 2 ? "h-2.5 w-2/3" : "h-2.5 w-full"} />
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
   )
 }

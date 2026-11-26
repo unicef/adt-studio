@@ -108,7 +108,15 @@ export function ExtractPageDetail({
       {query.isError && !page ? (
         <PageLoadError pageNumber={pageNumber} onRetry={() => void query.refetch()} />
       ) : (
-        <PageDetailLoading label={label} pageId={pageId} pageNumber={pageNumber} ready={!!page} pageSrc={pageSrc} panel={renderPlaceholderPanel}>
+        <PageDetailLoading
+          label={label}
+          pageId={pageId}
+          pageNumber={pageNumber}
+          ready={!!page}
+          pageSrc={pageSrc}
+          panel={renderPlaceholderPanel}
+          notes={(summary) => <PageNoticeGroup hex={hex} storyboardBuilt={data.storyboardDone} scanned={!!summary?.extractionWarning} />}
+        >
           {content}
         </PageDetailLoading>
       )}

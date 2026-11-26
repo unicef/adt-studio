@@ -32,14 +32,19 @@ export interface PanelFit {
   ai: boolean
 }
 
+/**
+ * `rail: true` = the open rail doesn't fit next to the canvas. Today the rail then hides; with the lab left rail
+ * a (`miniWidth` 72) it becomes the strip, which still takes its 72 px from the row.
+ */
 export function fitPanels(
   rowWidth: number,
   widths: PanelWidths,
   railOpen = true,
   minCanvas = MIN_CANVAS_WIDTH,
+  miniWidth = 0,
 ): PanelFit {
   const rail = rowWidth - widths.rail < minCanvas
-  const railShown = railOpen && !rail ? widths.rail : 0
+  const railShown = railOpen && !rail ? widths.rail : miniWidth
   return {
     ai: rowWidth - railShown - widths.right < minCanvas,
     rail,

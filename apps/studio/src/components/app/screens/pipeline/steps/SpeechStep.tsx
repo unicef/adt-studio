@@ -14,7 +14,7 @@ import { useBookRun } from "@/hooks/use-book-run"
 import { useBookTasks } from "@/hooks/use-book-tasks"
 import { normalizeLocale } from "@/lib/languages"
 import { NoMatches } from "./shared/list/NoMatches"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView } from "./shared/StepShell"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useRunViewPick } from "./shared/StepShell"
 import { StepSearch } from "./shared/StepSearch"
 import { StepVersionPicker } from "./shared/StepVersionPicker"
 import { StepBody, StepEmptyHint, StepRail, STEP_FILL_VIEWPORT_CLASSNAME } from "./shared/ui"
@@ -31,6 +31,8 @@ import { useSpeechModel } from "./speech/useSpeechModel"
 import { useSpeechNotes } from "./speech/useSpeechNotes"
 import { useSpeechProviders } from "./speech/useSpeechProviders"
 import type { StepProps } from "./shared/types"
+import { useResultsView } from "./shared/results/useResultsView"
+import { ReadAloudResults } from "./speech/results/ReadAloudResults"
 
 export function SpeechStep(props: StepProps) {
   const { label, plugin, pages } = props
@@ -115,6 +117,7 @@ export function SpeechStep(props: StepProps) {
     onShowFailed: () => setClip("failed"),
     hasOutput: model.hasAudio,
     hintOpen: true,
+    failedItems: counts.failed,
   })
 
   const ability: ClipAbility = useMemo(
@@ -184,7 +187,26 @@ export function SpeechStep(props: StepProps) {
   })
 
   const notRun = !model.hasAudio && state !== "done" && state !== "error"
-  const phaseView = activity.isActive && !model.hasAudio ? emptyView : loading ? loadingView : notRun || rows.length === 0 ? emptyView : null
+  const runPick = useRunViewPick(props.plugin.slug)
+  const resultsView = useResultsView()
+  // Lab `resultsview` a/b: the one results screen (its own skeleton while the clips load).
+  if (resultsView !== "current" && !((activity.isActive && !model.hasAudio) || runPick.held) && (loading || (!notRun && rows.length > 0)))
+    return (
+      <ReadAloudResults
+        stepProps={props}
+        model={model}
+        loading={loading}
+        ability={ability}
+        busy={busy}
+        notes={notes}
+        again={{ run: confirm.request, canRun: confirm.canRun, reason: confirm.disabledReason }}
+        failedCount={counts.failed}
+        onUpload={handleUpload}
+        onSaveTimestamps={handleSaveTimestamps}
+        dialogs={confirm.dialogs}
+      />
+    )
+  const phaseView = (activity.isActive && !model.hasAudio) || runPick.held ? emptyView : loading ? loadingView : notRun || rows.length === 0 ? emptyView : null
   if (phaseView) return <StepShell {...props} {...phaseView} />
 
   const currentName = languageName(language, i18n.locale)
@@ -274,7 +296,7 @@ export function SpeechStep(props: StepProps) {
           />
         }
       >
-        {!locked && !surface.problem && (
+        {!locked && !surface.problem && surface.failView.form !== "outcome" && (
           <SpeechFailedNotice hex={plugin.hex} count={counts.failed} onShow={() => setClip("failed")} retry={runAction} />
         )}
         {surface.top}

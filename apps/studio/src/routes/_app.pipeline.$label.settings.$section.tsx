@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from "@tanstack/react-router"
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router"
 import { BookSettingsScreen } from "@/components/app/screens/pipeline/book-settings/BookSettingsScreen"
 import {
   DEFAULT_BOOK_SETTINGS_SECTION,
@@ -7,11 +7,12 @@ import {
 import { usePipelineNavigation } from "@/components/app/screens/pipeline/shared/usePipelineNavigation"
 
 export const Route = createFileRoute("/_app/pipeline/$label/settings/$section")({
-  beforeLoad: ({ params }) => {
+  beforeLoad: ({ params, search }) => {
     if (!isBookSettingsSection(params.section)) {
       throw redirect({
         to: "/pipeline/$label/settings/$section",
         params: { label: params.label, section: DEFAULT_BOOK_SETTINGS_SECTION },
+        search,
         replace: true,
       })
     }
@@ -21,14 +22,31 @@ export const Route = createFileRoute("/_app/pipeline/$label/settings/$section")(
 
 function BookSettingsRoute() {
   const { label, section } = Route.useParams()
+  const { from } = Route.useSearch()
   const nav = usePipelineNavigation(label)
+  const navigate = useNavigate()
+
+  // Back returns to the stage that opened settings (`?from=`), else to the storyboard.
+  const onBack = () => {
+    if (!from || from === "storyboard") nav.openWorkspace()
+    else void navigate({ to: "/pipeline/$label/$step", params: { label, step: from } })
+  }
+  // Switching sections keeps `from`, so the way back survives.
+  const onSelectSection = (next: string, anchor?: string) =>
+    void navigate({
+      to: "/pipeline/$label/settings/$section",
+      params: { label, section: next },
+      search: from ? { from } : {},
+      hash: anchor,
+    })
 
   return (
     <BookSettingsScreen
       label={label}
       section={section}
-      onSelectSection={nav.openBookSettings}
-      onBack={nav.openWorkspace}
+      from={from}
+      onSelectSection={onSelectSection}
+      onBack={onBack}
     />
   )
 }

@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from "@tanstack/react-router"
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router"
 import { i18n } from "@lingui/core"
 import { storyboardTabSection } from "@/components/app/screens/pipeline/book-settings/sections"
 import { StepSettingsScreen } from "@/components/app/screens/pipeline/settings/StepSettingsScreen"
@@ -12,13 +12,14 @@ import { usePipelineNavigation } from "@/components/app/screens/pipeline/shared/
 import { usePipelineState } from "@/components/app/screens/pipeline/shared/usePipelineState"
 
 export const Route = createFileRoute("/_app/pipeline/$label/$step/settings/$tab")({
-  beforeLoad: ({ params }) => {
+  beforeLoad: ({ params, search }) => {
     // Storyboard has no step screen of its own — it *is* the workspace — so its
     // settings live in the book settings hub alongside the book information.
     if (params.step === "storyboard") {
       throw redirect({
         to: "/pipeline/$label/settings/$section",
         params: { label: params.label, section: storyboardTabSection(params.tab) },
+        search,
         replace: true,
       })
     }
@@ -41,6 +42,7 @@ export const Route = createFileRoute("/_app/pipeline/$label/$step/settings/$tab"
           step: params.step,
           tab: defaultStepSettingsTab(params.step, i18n),
         },
+        search,
         replace: true,
       })
     }
@@ -50,10 +52,27 @@ export const Route = createFileRoute("/_app/pipeline/$label/$step/settings/$tab"
 
 function StepSettingsRoute() {
   const { label, step, tab } = Route.useParams()
+  const { from } = Route.useSearch()
   const state = usePipelineState(label)
   const nav = usePipelineNavigation(label)
+  const navigate = useNavigate()
 
   if (!isStepSettingsSlug(step)) return null
+
+  // Close goes back to the stage that opened these settings, else to this step's own screen.
+  const back = from ?? (isDockSlug(step) ? step : "storyboard")
+  const onClose = () => {
+    if (back === "storyboard") nav.openWorkspace()
+    else void navigate({ to: "/pipeline/$label/$step", params: { label, step: back } })
+  }
+  // Switching tabs keeps `from`, so the way back survives.
+  const onSelectTab = (next: string, anchor?: string) =>
+    void navigate({
+      to: "/pipeline/$label/$step/settings/$tab",
+      params: { label, step, tab: next },
+      search: from ? { from } : {},
+      hash: anchor,
+    })
 
   return (
     <StepSettingsScreen
@@ -63,8 +82,8 @@ function StepSettingsRoute() {
       tab={tab}
       foundations={state.foundations}
       plugins={state.plugins}
-      onClose={() => (isDockSlug(step) ? nav.openStep(step) : nav.openWorkspace())}
-      onSelectTab={(next, anchor) => nav.openSettingsTab(step, next, anchor)}
+      onClose={onClose}
+      onSelectTab={onSelectTab}
       onOpenPlugin={nav.openStepSettings}
     />
   )

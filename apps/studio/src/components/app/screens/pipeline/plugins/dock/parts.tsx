@@ -5,6 +5,8 @@ import { getStageDescriptionI18n, getStageLabelI18n } from "@/components/pipelin
 import { cn } from "@/lib/utils"
 import type { DockItem } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { SKIN, rowEnterClassName, stagger, suggestedRowClassName } from "./style"
+import { useVariant } from "@/components/app/lab/variants"
+import { SetupDockStatus } from "@/components/app/screens/pipeline/steps/setup/sectioning/DockSetupFacts"
 
 const STATUS_TEXT = {
   running: "text-sky-700 dark:text-sky-300",
@@ -15,6 +17,13 @@ const STATUS_TEXT = {
 }
 
 export function Status({ item }: { item: DockItem }) {
+  // Lab `setupux` a/b: Extract and Sectioning say what they did and what needs a check (extract-sectioning §2.8).
+  const setupux = useVariant("setupux")
+  if (setupux !== "current" && (item.slug === "extract" || item.slug === "sectioning")) return <SetupDockStatus item={item} />
+  return <PlainStatus item={item} />
+}
+
+function PlainStatus({ item }: { item: DockItem }) {
   const { t } = useLingui()
   const [label, dot, kind, spin] =
     item.state === "running" || item.state === "queued"

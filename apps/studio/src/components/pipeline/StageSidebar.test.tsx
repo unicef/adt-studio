@@ -168,7 +168,7 @@ describe("StageSidebar", () => {
     expect(screen.queryByText("Global Prompts")).toBeNull()
   })
 
-  it("shows Validation before Preview and exposes Validation settings tabs", async () => {
+  it("shows Accessibility check before Preview and exposes its settings tabs", async () => {
     const { container } = render(
       <StageSidebar
         bookLabel="demo-book"
@@ -176,14 +176,14 @@ describe("StageSidebar", () => {
       />,
     )
 
-    const validationLink = screen.getByTitle("Validation")
+    const validationLink = screen.getByTitle("Accessibility check")
     const previewLink = screen.getByTitle("Preview")
     expect(validationLink.compareDocumentPosition(previewLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
-    expect(screen.getByTitle("Validation Settings")).toBeTruthy()
+    expect(screen.getByTitle("Accessibility check Settings")).toBeTruthy()
     expect(screen.getByText("Accessibility")).toBeTruthy()
     expect(screen.getByText("Reviewer Checklist")).toBeTruthy()
-    expect(container.textContent).toContain("Validation")
+    expect(container.textContent).toContain("Accessibility check")
     expect(container.textContent).toContain("Preview")
   })
 

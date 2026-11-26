@@ -18,7 +18,13 @@ export interface PageImageEntry extends PageBox {
   height?: number
 }
 
-export function usePageDetailData(label: string, pageId: string, prevPageId: string | null, nextPageId: string | null) {
+export function usePageDetailData(
+  label: string,
+  pageId: string,
+  prevPageId: string | null,
+  nextPageId: string | null,
+  options: { autoSave?: boolean } = {},
+) {
   const query = usePage(label, pageId)
   const page = query.data
   const summary = usePages(label, { enabled: false }).data?.find((candidate) => candidate.pageId === pageId)
@@ -33,7 +39,7 @@ export function usePageDetailData(label: string, pageId: string, prevPageId: str
   const metadataRunning = stepState("metadata") === "running"
   const imageFilterRunning = stepState("image-filtering") === "running"
 
-  const images = useExtractImages(label, pageId, page, storyboardRunning)
+  const images = useExtractImages(label, pageId, page, storyboardRunning, { autoSave: options.autoSave })
   const pageSrc = pageViewThumbnailUrl(label, pageId)
   const lowSrc = lowResThumbnail(label, pageId)
   const { data: fullImage } = usePageImage(label, pageId, { enabled: !!images.cropTargetId })

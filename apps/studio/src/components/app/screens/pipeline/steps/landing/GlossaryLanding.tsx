@@ -1,4 +1,4 @@
-import { useState, useEffect , type ReactNode } from "react"
+import { useState, useEffect, useId, useMemo, useRef, type ReactNode } from "react"
 import { Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AddGlossaryDialog } from "@/components/pipeline/stages/glossary/AddGlossaryDialog"
@@ -19,15 +19,15 @@ import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey } from "@/hooks/use-api-key"
 import { usePersistConfig } from "@/hooks/use-persist-config"
 import { useComposeBookContext } from "@/hooks/use-compose-book-context"
-import {
-  GlossaryPreview,
-  type AmountKey,
-} from "@/components/pipeline/stages/glossary/components/GlossaryPreview"
+import type { AmountKey } from "@/components/pipeline/stages/glossary/components/GlossaryPreview"
+import { useVariant } from "@/components/app/lab/variants"
+import { GlossaryCanvas } from "./book-canvas/GlossaryCanvas"
+import { GlossaryNrCanvas } from "./nr-canvas/stages/Glossary"
 import { AmountRow, AMOUNT_OPTIONS } from "@/components/pipeline/stages/glossary/components/AmountRow"
 import { SeedTermRow } from "@/components/pipeline/stages/glossary/components/SeedTermRow"
 
 export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; beforeRun?: ReactNode }) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const { data: activeConfigData } = useActiveConfig(bookLabel)
   const persist = usePersistConfig(bookLabel)
   const { apiKey } = useApiKey()
@@ -36,7 +36,7 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
   const storyboardStatus = useStageStatus("storyboard")
   const storyboardReady = storyboardStatus.isCompleted
   const gate = useLandingRunGate(bookLabel, "glossary", [
-    { ok: storyboardReady, reason: <Trans>Run Storyboard first — the glossary is built from the typed sections placed by Storyboard.</Trans> },
+    { ok: storyboardReady, reason: <Trans>Run Storyboard first. The glossary is built from the pages it lays out.</Trans> },
   ])
   const { compose: composeBookContext, canAutoFill } = useComposeBookContext(
     bookLabel,
@@ -47,6 +47,14 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
   const [userPrompt, setUserPrompt] = useState("")
   const [seedTerms, setSeedTerms] = useState<GlossaryItem[]>([])
   const [showAddDialog, setShowAddDialog] = useState(false)
+  /** The term just removed, offered back with "Undo" for a few seconds. */
+  const [removed, setRemoved] = useState<{ term: GlossaryItem; index: number } | null>(null)
+  const amountLabelId = useId()
+  const openerRef = useRef<HTMLButtonElement>(null)
+  const emptyOpenerRef = useRef<HTMLButtonElement>(null)
+  const listRef = useRef<HTMLUListElement>(null)
+  /** Index of the term row whose remove button should take focus once the list re-renders. */
+  const pendingFocus = useRef<number | null>(null)
 
   useEffect(() => {
     if (!activeConfigData) return
@@ -78,10 +86,46 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
   }
 
   const handleSeedTermRemove = (id: string) => {
-    const next = seedTerms.filter((t) => t.id !== id)
+    const index = seedTerms.findIndex((term) => term.id === id)
+    if (index < 0) return
+    const next = seedTerms.filter((term) => term.id !== id)
+    pendingFocus.current = index
+    setRemoved({ term: seedTerms[index], index })
     setSeedTerms(next)
     persist({ glossary_seed_terms: next })
   }
+
+  const handleUndoRemove = () => {
+    if (!removed) return
+    setRemoved(null)
+    if (seedTerms.some((term) => term.id === removed.term.id)) return
+    const next = [...seedTerms]
+    const index = Math.min(removed.index, next.length)
+    next.splice(index, 0, removed.term)
+    pendingFocus.current = index
+    setSeedTerms(next)
+    persist({ glossary_seed_terms: next })
+  }
+
+  const focusOpener = () => (openerRef.current ?? emptyOpenerRef.current)?.focus()
+
+  // After a remove (or an undo), keep keyboard focus in the list: the next term's remove button, else the
+  // previous one, else the "Add term" button.
+  useEffect(() => {
+    const index = pendingFocus.current
+    if (index == null) return
+    pendingFocus.current = null
+    const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>(":scope > li button")
+    const target = buttons?.[index] ?? buttons?.[index - 1]
+    if (target) target.focus()
+    else focusOpener()
+  }, [seedTerms])
+
+  useEffect(() => {
+    if (!removed) return
+    const timer = window.setTimeout(() => setRemoved(null), 5000)
+    return () => window.clearTimeout(timer)
+  }, [removed])
 
   const handleUserPromptChange = (value: string) => {
     setUserPrompt(value)
@@ -93,26 +137,40 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
     queueRun({ fromStage: "glossary", toStage: "glossary", apiKey })
   }
 
+  const pagesWall = useVariant("nrwall") === "pages"
+  const nrcanvas = useVariant("nrcanvas")
+  const highlightTerms = useMemo(() => seedTerms.flatMap((term) => [term.word, ...(term.variations ?? [])]), [seedTerms])
+  const canvasNote =
+    amount === "concise"
+      ? t`The AI picks a few words a young reader may not know.`
+      : amount === "comprehensive"
+        ? t`The AI picks many words a young reader may not know.`
+        : t`The AI picks a good number of words a young reader may not know.`
 
   return (
     <StepLandingShell
       title={<Trans>Glossary</Trans>}
-      description={<Trans> Build a glossary of key terms found in the book. Choose how much ground to cover, and add custom instructions to steer term selection toward what your audience needs. </Trans>}
+      description={<Trans>Build a glossary of the words in the book a young reader may not know. Choose how many words to include, add your own, and tell the AI which words to include or skip.</Trans>}
       notice={status.hasError ? <RunErrorNotice label={bookLabel} stage="glossary" /> : undefined}
       beforeRun={beforeRun}
       bookLabel={bookLabel}
       stageSlug="glossary"
+      nothingFacts={{ amountLabel: i18n._(AMOUNT_OPTIONS.find((option) => option.value === amount)?.label ?? AMOUNT_OPTIONS[1].label) }}
       isRunning={status.isRunning}
       isCompleted={status.isCompleted}
       hasError={status.hasError}
       canRun={true}
       extraDisabled={gate.blocked}
       disabledReason={gate.disabledReason}
-      runLabel={<Trans>Run Glossary</Trans>}
       rerunLabel={<Trans>Re-run</Trans>}
-      previewLabel={t`Glossary Preview`}
       onRun={handleRun}
-      preview={<GlossaryPreview amount={amount} />}
+      canvas={
+        nrcanvas === "current" ? (
+          <GlossaryCanvas bookLabel={bookLabel} terms={highlightTerms} note={canvasNote} noteKey={amount} pagesWall={pagesWall} />
+        ) : (
+          <GlossaryNrCanvas bookLabel={bookLabel} concept={nrcanvas} terms={highlightTerms} amount={amount} />
+        )
+      }
     >
 
       <PrereqGuard
@@ -120,15 +178,15 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
         stageSlug="glossary"
         description={
           <Trans>
-            The glossary scans the typed sections that Storyboard places into
-            pages. Finish Storyboard before running this stage.
+            The glossary is built from the pages Storyboard lays out. Finish
+            Storyboard first.
           </Trans>
         }
       />
 
       <SettingsCard>
-        <SettingsField label={<Trans>Amount</Trans>}>
-          <div role="radiogroup" className="flex flex-col gap-2">
+        <SettingsField label={<span id={amountLabelId}><Trans>Amount</Trans></span>} suggest="glossary.amount">
+          <div role="radiogroup" aria-labelledby={amountLabelId} className="flex flex-col gap-2">
             {AMOUNT_OPTIONS.map((opt) => (
               <AmountRow
                 key={opt.value}
@@ -143,28 +201,32 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
 
       <SettingsCard>
         <SettingsField
-          label={<Trans>Pre-defined Terms</Trans>}
+          label={<Trans>Your own terms</Trans>}
           labelAction={
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowAddDialog(true)}
-              className="h-7 gap-1 px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-[var(--accent-color,#525252)]"
-            >
-              <Plus className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />
-              <Trans>Add term</Trans>
-            </Button>
+            seedTerms.length > 0 ? (
+              <Button
+                ref={openerRef}
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowAddDialog(true)}
+                className="h-7 gap-1 px-2 text-[12px] font-medium text-muted-foreground hover:text-[var(--accent-color,#525252)]"
+              >
+                <Plus className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />
+                <Trans>Add term</Trans>
+              </Button>
+            ) : undefined
           }
           hint={
             <Trans>
-              Optional. Terms added here are pinned to the glossary so they
-              always appear, even after re-running AI generation.
+              Optional. Words you add here always appear in the glossary, even
+              when you build it again.
             </Trans>
           }
         >
           {seedTerms.length === 0 ? (
             <button
+              ref={emptyOpenerRef}
               type="button"
               onClick={() => setShowAddDialog(true)}
               className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-border bg-muted px-3 py-3 text-[12px] font-medium text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-1"
@@ -173,7 +235,7 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
               <Trans>Add your first term</Trans>
             </button>
           ) : (
-            <ul className="flex flex-col gap-1.5">
+            <ul ref={listRef} className="flex flex-col gap-1.5">
               {seedTerms.map((term) => (
                 <SeedTermRow
                   key={term.id}
@@ -183,16 +245,26 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
               ))}
             </ul>
           )}
+          <div role="status" aria-live="polite">
+            {removed && (
+              <div className="mt-2 flex items-center justify-between gap-2 rounded-md bg-muted px-3 py-1.5 text-[12px] text-muted-foreground animate-in fade-in-0 duration-150 motion-reduce:animate-none">
+                <span className="min-w-0 truncate">{t`Removed “${removed.term.word}”`}</span>
+                <Button type="button" variant="ghost" size="sm" onClick={handleUndoRemove} className="h-6 shrink-0 px-2 text-[12px] font-semibold text-foreground">
+                  <Trans>Undo</Trans>
+                </Button>
+              </div>
+            )}
+          </div>
         </SettingsField>
       </SettingsCard>
 
       <SettingsCard>
         <SettingsField
-          label={<Trans>Custom Instructions</Trans>}
+          label={<Trans>Custom instructions</Trans>}
           hint={
             <Trans>
-              Optional. Tell the model what kinds of terms to focus on or
-              avoid (e.g. "skip proper nouns", "include scientific names").
+              Optional. Tell the AI which words to include or skip (e.g.
+              "skip names of places", "include animal names").
             </Trans>
           }
         >
@@ -202,8 +274,8 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
             compose={composeBookContext}
             canAutoFill={canAutoFill}
             accentHex="#65a30d"
-            dialogDescription={t`Optional notes to steer how the glossary is generated. Use Auto-fill to start from the book's title, language, and summary.`}
-            placeholder={t`e.g. focus on scientific vocabulary, skip place names, define every italicized word…`}
+            dialogDescription={t`Optional notes on which words the glossary should include. Auto-fill starts from the book's title, language and summary.`}
+            placeholder={t`e.g. include animal names, skip place names, explain every word in italics…`}
           />
         </SettingsField>
       </SettingsCard>
@@ -214,6 +286,10 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
         bookLabel={bookLabel}
         existingItems={seedTerms}
         onAdd={handleSeedTermAdd}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          focusOpener()
+        }}
       />
     </StepLandingShell>
   )

@@ -4,6 +4,8 @@ import { plural } from "@lingui/core/macro"
 import { StackedRuns, toStageRuns } from "./MultiRun"
 import { Check, RefreshCw, type LucideIcon } from "lucide-react"
 import { StaleRing } from "./StaleRing"
+import { AttentionRing } from "./AttentionRing"
+import { useVariant } from "@/components/app/lab/variants"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { STAGES } from "@/components/pipeline/stage-config"
 import { NO_DRAG_REGION } from "@/constants"
@@ -160,6 +162,7 @@ export function StatusRing({ label }: { label: string }) {
   const { t } = useLingui()
   const run = useRunActivity()
   const { stageState } = useBookRun()
+  const failview = useVariant("failview")
   const [finished, setFinished] = useState<RingModel | null>(null)
   const lastRunning = useRef<RingModel | null>(null)
   const active = run.activeStages.find((stage) => stage.state === "running") ?? run.activeStages[0] ?? null
@@ -213,6 +216,8 @@ export function StatusRing({ label }: { label: string }) {
     )
   }
 
+  // Lab `failview` a/b: one attention ring for failures and out-of-date pages.
+  if (failview !== "current") return <AttentionRing label={label} />
   const failed = STAGES.find((stage) => stage.slug !== "book" && stageState(stage.slug) === "error")
   return failed ? <FailedRing label={label} slug={failed.slug} /> : <StaleRing label={label} />
 }

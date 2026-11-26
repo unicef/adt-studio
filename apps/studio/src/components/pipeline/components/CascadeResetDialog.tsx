@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from "react"
+import { useRef, type ComponentType, type ReactNode } from "react"
 import { Play } from "lucide-react"
 import { Trans } from "@lingui/react/macro"
 import type { StageName } from "@adt/types"
@@ -84,9 +84,18 @@ export function CascadeResetDialog({
     </Button>
   )
 
+  const cancelRef = useRef<HTMLButtonElement>(null)
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-5 p-6 sm:max-w-md">
+      <DialogContent
+        className="gap-5 p-6 sm:max-w-md"
+        // Focus the safe choice first, so Enter or Space never confirms by accident.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          cancelRef.current?.focus()
+        }}
+      >
         <DialogHeader className="flex-row items-start gap-3.5 space-y-0 text-left">
           {headerStage && (
             <span
@@ -100,10 +109,10 @@ export function CascadeResetDialog({
             </span>
           )}
           <div className="flex min-w-0 flex-col gap-1 pt-0.5">
-            <DialogTitle className="text-[16px] font-semibold leading-tight tracking-tight text-[#0a0a0a]">
+            <DialogTitle className="text-[16px] font-semibold leading-tight tracking-tight text-foreground">
               {title}
             </DialogTitle>
-            <DialogDescription className="text-[13px] leading-snug text-[#525252]">
+            <DialogDescription className="text-[13px] leading-snug text-muted-foreground">
               {description}
             </DialogDescription>
           </div>
@@ -113,9 +122,9 @@ export function CascadeResetDialog({
             confirmation, with no misleading empty "Will be reset · 0" block. */}
         {stages.length > 0 && (
           <div className="flex flex-col gap-2">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#a3a3a3]">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               <Trans>Will be reset</Trans>
-              <span className="mx-1.5 text-[#d4d4d4]">·</span>
+              <span className="mx-1.5 text-muted-foreground/60">·</span>
               <span className="tabular-nums">{stages.length}</span>
             </p>
             <ul className="flex flex-col gap-1.5">
@@ -124,11 +133,7 @@ export function CascadeResetDialog({
                 return (
                   <li
                     key={stage.slug}
-                    className={cn(
-                      "flex items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors",
-                      stage.borderColor,
-                      stage.bgLight,
-                    )}
+                    className="flex items-center gap-3 rounded-lg border border-border bg-muted/50 px-3 py-2.5 transition-colors"
                   >
                     <span
                       className={cn(
@@ -138,7 +143,7 @@ export function CascadeResetDialog({
                     >
                       <Icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
                     </span>
-                    <span className={cn("text-[13px] font-medium", stage.textColor)}>
+                    <span className="text-[13px] font-medium text-foreground">
                       {getStageLabelI18n(stage.slug)}
                     </span>
                   </li>
@@ -148,12 +153,13 @@ export function CascadeResetDialog({
           </div>
         )}
 
-        <div className="-mx-6 border-t border-[#f1f1f1]" aria-hidden />
+        <div className="-mx-6 border-t border-border" aria-hidden />
         <DialogFooter className="-mt-1 gap-2">
           <Button
+            ref={cancelRef}
             variant="ghost"
             onClick={() => onOpenChange(false)}
-            className="h-10 px-4 font-medium text-[#525252] hover:text-[#0a0a0a]"
+            className="h-10 px-4 font-medium text-muted-foreground hover:text-foreground"
           >
             <Trans>Cancel</Trans>
           </Button>

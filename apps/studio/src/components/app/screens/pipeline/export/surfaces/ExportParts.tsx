@@ -133,16 +133,19 @@ export function AccentButton({
   disabled,
   className,
   icon,
+  "aria-busy": ariaBusy,
 }: {
   children: ReactNode
   onClick: () => void
   disabled?: boolean
   className?: string
   icon?: ReactNode
+  "aria-busy"?: boolean
 }) {
   return (
     <button
       type="button"
+      aria-busy={ariaBusy}
       disabled={disabled}
       onClick={onClick}
       className={cn(
@@ -164,6 +167,7 @@ export function ExportGoButton({ flow, onDone, className }: { flow: ExportFlow; 
   return (
     <AccentButton
       disabled={busy}
+      aria-busy={busy || undefined}
       onClick={() => {
         flow.start()
         onDone?.()
@@ -171,7 +175,7 @@ export function ExportGoButton({ flow, onDone, className }: { flow: ExportFlow; 
       className={className}
       icon={busy ? <Loader2 className="size-4 animate-spin" /> : <Icon className="size-4" />}
     >
-      {failed ? <Trans>Try again</Trans> : <Trans>Export</Trans>}
+      {busy ? <Trans>Preparing…</Trans> : failed ? <Trans>Try again</Trans> : <Trans>Export</Trans>}
       <span className="font-mono text-[11px] font-medium opacity-75">{meta.ext}</span>
     </AccentButton>
   )

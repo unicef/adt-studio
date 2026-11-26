@@ -22,7 +22,7 @@ export const NAV_LAB_PARAM = "navlab"
 
 const DOCK_KEYS = ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin"] as const
 
-const CAPTION_KEYS = ["caplanding", "caprunning", "capnext", "capview", "capsave"] as const
+const CAPTION_KEYS = ["captile", "runview", "capnext", "capview", "capsave"] as const
 const EXTRACT_KEYS = ["exbstate"] as const
 const LEFT_OUT_STORES = [
   "adt.extract.left-out.dismissed",
@@ -184,20 +184,20 @@ export function NavLab() {
       icon: <ImageIcon className="size-3.5" />,
       controls: [
         {
-          key: "caplanding",
-          label: t`Not run`,
+          key: "captile",
+          label: t`Not run tiles`,
           options: [
-            { value: "sample", label: t`Sample` },
-            { value: "images", label: t`Image wall` },
-            { value: "pages", label: t`Page wall` },
+            { value: "context", label: t`Picture + context` },
+            { value: "plain", label: t`Picture only` },
           ],
         },
         {
-          key: "caprunning",
+          key: "runview",
           label: t`Running`,
           options: [
-            { value: "panel", label: t`Progress panel` },
-            { value: "grid", label: t`Straight to grid` },
+            { value: "current", label: t`Today` },
+            { value: "a", label: t`Spotlight, live` },
+            { value: "b", label: t`Fill-in` },
           ],
         },
         {
@@ -287,8 +287,8 @@ export function NavLab() {
     setupsplit: variants.setupsplit,
     dockfocus: variants.dockfocus,
     dockpin: variants.dockpin,
-    caplanding: variants.caplanding,
-    caprunning: variants.caprunning,
+    captile: variants.captile,
+    runview: variants.runview,
     capnext: variants.capnext,
     capview: variants.capview,
     capsave: variants.capsave,

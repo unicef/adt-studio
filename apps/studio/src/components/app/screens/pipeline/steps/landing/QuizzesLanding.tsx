@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo, useRef , type ReactNode } from "react"
-import { Plus } from "lucide-react"
+import { useState, useEffect, useId, useMemo, useRef, type ReactNode } from "react"
+import { Minus, Plus } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -24,7 +24,10 @@ import { useStageStatus } from "@/hooks/use-stage-status"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey } from "@/hooks/use-api-key"
 import { usePersistConfig } from "@/hooks/use-persist-config"
-import { QuizzesPreview } from "@/components/pipeline/stages/quizzes/components/QuizzesPreview"
+import { QuizzesCanvas } from "./book-canvas/QuizzesCanvas"
+import { QuizzesNrCanvas } from "./nr-canvas/stages/Quizzes"
+import { useVariant } from "@/components/app/lab/variants"
+import { useKeptSections } from "./book-canvas/useKeptSections"
 import { AddQuizDialog } from "@/components/pipeline/stages/quizzes/AddQuizDialog"
 
 const DEFAULT_PAGES_PER_QUIZ = 3
@@ -48,53 +51,86 @@ export function QuizzesLanding({ bookLabel, beforeRun }: { bookLabel: string; be
       ok: storyboardReady,
       reason: (
         <Trans>
-          Run Storyboard first — quizzes are written from the content placed into
-          pages by Storyboard.
+          Run Storyboard first — quizzes are written from the pages it lays
+          out.
         </Trans>
       ),
     },
   ])
 
+  const frequencyId = useId()
+  const frequencyUnitId = `${frequencyId}-unit`
+  const frequencyErrorId = `${frequencyId}-error`
+  const frequencyEndId = `${frequencyId}-end`
   const [mode, setMode] = useState<QuizMode>("frequency")
   const [showAddQuiz, setShowAddQuiz] = useState(false)
   const [pagesPerQuiz, setPagesPerQuiz] = useState(String(DEFAULT_PAGES_PER_QUIZ))
-  const lastValidPagesPerQuiz = useRef(String(DEFAULT_PAGES_PER_QUIZ))
+  const lastValidPagesPerQuiz = useRef(DEFAULT_PAGES_PER_QUIZ)
+  const { pageCount } = useKeptSections(bookLabel)
+  const nrcanvas = useVariant("nrcanvas")
+  // Most pages a quiz can cover: the whole book. Unknown until the pages load.
+  const maxPagesPerQuiz = pageCount > 0 ? pageCount : null
 
   useEffect(() => {
     if (!activeConfigData) return
     const m = activeConfigData.merged as Record<string, unknown>
     const qg = m.quiz_generation as Record<string, unknown> | undefined
     if (qg?.pages_per_quiz != null) {
-      const value = String(qg.pages_per_quiz)
-      setPagesPerQuiz(value)
-      lastValidPagesPerQuiz.current = value
+      const n = Number(qg.pages_per_quiz)
+      if (!Number.isInteger(n) || n < 1) return
+      setPagesPerQuiz(String(n))
+      lastValidPagesPerQuiz.current = n
     }
   }, [activeConfigData])
 
-  const handleFrequencyChange = (value: string) => {
-    const sanitized = value.replace(/\D/g, "").replace(/^0+(?=\d)/, "")
-    setPagesPerQuiz(sanitized)
-    const n = Number(sanitized)
-    if (!Number.isInteger(n) || n < 1) return
-    lastValidPagesPerQuiz.current = sanitized
+  const parsedPagesPerQuiz = /^\d+$/.test(pagesPerQuiz.trim()) ? Number(pagesPerQuiz.trim()) : NaN
+  const frequencyValid = Number.isInteger(parsedPagesPerQuiz) && parsedPagesPerQuiz >= 1
+  const clampPagesPerQuiz = (n: number) => Math.max(1, maxPagesPerQuiz == null ? n : Math.min(n, maxPagesPerQuiz))
+  const effectivePagesPerQuiz = frequencyValid ? clampPagesPerQuiz(parsedPagesPerQuiz) : lastValidPagesPerQuiz.current
+  const quizAtEnd = maxPagesPerQuiz != null && effectivePagesPerQuiz >= maxPagesPerQuiz
+
+  const savePagesPerQuiz = (n: number) => {
+    if (n === lastValidPagesPerQuiz.current) return
+    lastValidPagesPerQuiz.current = n
     const existing =
       (bookConfigData?.config?.quiz_generation as Record<string, unknown>) ?? {}
     persist({ quiz_generation: { ...existing, pages_per_quiz: n } })
   }
 
+  // Typing keeps whatever was typed (so a mistake can be seen and fixed); only a valid number is saved.
+  const handleFrequencyChange = (value: string) => {
+    setPagesPerQuiz(value)
+    const trimmed = value.trim()
+    if (!/^\d+$/.test(trimmed)) return
+    const n = Number(trimmed)
+    if (n < 1) return
+    savePagesPerQuiz(clampPagesPerQuiz(n))
+  }
+
+  // Leaving the field settles a number above the page count on the page count; an invalid entry stays, with its message.
   const handleFrequencyBlur = () => {
-    const n = Number(pagesPerQuiz)
-    if (Number.isInteger(n) && n >= 1) return
-    setPagesPerQuiz(lastValidPagesPerQuiz.current)
+    if (!frequencyValid) return
+    const clamped = clampPagesPerQuiz(parsedPagesPerQuiz)
+    setPagesPerQuiz(String(clamped))
+  }
+
+  const stepFrequency = (delta: number) => {
+    const next = clampPagesPerQuiz(effectivePagesPerQuiz + delta)
+    setPagesPerQuiz(String(next))
+    savePagesPerQuiz(next)
   }
 
   const handleRun = () => {
     if (gate.blocked || status.isRunning) return
+    if (mode === "specific") {
+      setShowAddQuiz(true)
+      return
+    }
     queueRun({ fromStage: "quizzes", toStage: "quizzes", apiKey })
   }
 
   const disabledReason = gate.disabledReason ?? (status.isRunning ? (
-    <Trans>Quizzes are generating. Wait for the run to finish before adding a quiz.</Trans>
+    <Trans>Quizzes are being created. Wait for that to finish before adding a quiz.</Trans>
   ) : undefined)
 
   const modeOptions: SegmentedControlOption<QuizMode>[] = [
@@ -105,7 +141,7 @@ export function QuizzesLanding({ bookLabel, beforeRun }: { bookLabel: string; be
   return (
     <StepLandingShell
       title={<Trans>Quizzes</Trans>}
-      description={<Trans> Generate multiple-choice comprehension quizzes from the book's content. Create them automatically across the whole book, or add a single quiz from specific pages. </Trans>}
+      description={<Trans>Add multiple-choice questions that check what readers understood. Create them across the whole book, or add one quiz for the pages you pick.</Trans>}
       notice={
         status.hasError ? (
           <RunErrorNotice label={bookLabel} stage="quizzes" />
@@ -123,18 +159,23 @@ export function QuizzesLanding({ bookLabel, beforeRun }: { bookLabel: string; be
       beforeRun={beforeRun}
       bookLabel={bookLabel}
       stageSlug="quizzes"
+      nothingFacts={{ quizMode: mode, pagesPerQuiz: effectivePagesPerQuiz }}
       isRunning={status.isRunning}
       isCompleted={status.isCompleted}
       hasError={status.hasError}
       canRun={true}
       extraDisabled={gate.blocked}
       disabledReason={disabledReason}
-      runLabel={<Trans>Run Quizzes</Trans>}
-      rerunLabel={<Trans>Re-run</Trans>}
-      previewLabel={t`Quiz Preview`}
+      runLabel={mode === "specific" ? <Trans>Add a quiz</Trans> : undefined}
+      rerunLabel={mode === "specific" ? <Trans>Add a quiz</Trans> : <Trans>Re-run</Trans>}
       onRun={handleRun}
-      hideRunButton={mode === "specific"}
-      preview={<QuizzesPreview pagesPerQuiz={Number(pagesPerQuiz)} mode={mode} />}
+      canvas={
+        nrcanvas === "current" ? (
+          <QuizzesCanvas bookLabel={bookLabel} pagesPerQuiz={effectivePagesPerQuiz} mode={mode} />
+        ) : (
+          <QuizzesNrCanvas bookLabel={bookLabel} concept={nrcanvas} pagesPerQuiz={effectivePagesPerQuiz} mode={mode} />
+        )
+      }
     >
 
       <PrereqGuard
@@ -142,8 +183,8 @@ export function QuizzesLanding({ bookLabel, beforeRun }: { bookLabel: string; be
         stageSlug="quizzes"
         description={
           <Trans>
-            Quizzes are written from the content that Storyboard places into
-            pages. Finish Storyboard before running this stage.
+            Quizzes are written from the pages Storyboard lays out. Finish
+            Storyboard first.
           </Trans>
         }
       />
@@ -151,16 +192,17 @@ export function QuizzesLanding({ bookLabel, beforeRun }: { bookLabel: string; be
       <SettingsCard>
         <SettingsField
           label={<Trans>How to add quizzes</Trans>}
+          suggest="quizzes.mode"
           hint={
             mode === "frequency" ? (
               <Trans>
-                Automatically create quizzes across the whole book at a set
-                frequency.
+                Create quizzes across the whole book, one after every few
+                pages.
               </Trans>
             ) : (
               <Trans>
-                Create one quiz from specific pages and place it exactly where
-                you want it in the book.
+                Create one quiz from the pages you pick and choose where it
+                goes in the book.
               </Trans>
             )
           }
@@ -172,54 +214,79 @@ export function QuizzesLanding({ bookLabel, beforeRun }: { bookLabel: string; be
           />
         </SettingsField>
 
-        {mode === "frequency" ? (
+        {mode === "frequency" && (
           <SettingsField
             label={<Trans>Quiz frequency</Trans>}
+            htmlFor={frequencyId}
             hint={
               <Trans>
-                How many pages of content go into each quiz. A lower number
-                means more quizzes across the book.
+                How many pages each quiz covers. A lower number means more
+                quizzes.
               </Trans>
             }
           >
-            <div className="flex items-center gap-2">
-              <Input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                value={pagesPerQuiz}
-                onChange={(e) => handleFrequencyChange(e.target.value)}
-                onBlur={handleFrequencyBlur}
-                className="w-24 h-9"
-              />
-              <span className="text-[13px] text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="size-9"
+                  onClick={() => stepFrequency(-1)}
+                  disabled={effectivePagesPerQuiz <= 1}
+                  aria-label={t`Fewer pages per quiz`}
+                  aria-controls={frequencyId}
+                >
+                  <Minus aria-hidden />
+                </Button>
+                <Input
+                  id={frequencyId}
+                  aria-describedby={[frequencyUnitId, quizAtEnd && frequencyValid && frequencyEndId, !frequencyValid && frequencyErrorId].filter(Boolean).join(" ")}
+                  aria-invalid={!frequencyValid || undefined}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={pagesPerQuiz}
+                  onChange={(e) => handleFrequencyChange(e.target.value)}
+                  onBlur={handleFrequencyBlur}
+                  onKeyDown={(e) => {
+                    // ↑/↓ step the value, like the −/+ buttons.
+                    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                      e.preventDefault()
+                      stepFrequency(e.key === "ArrowUp" ? 1 : -1)
+                    }
+                  }}
+                  className="h-9 w-16 text-center tabular-nums aria-invalid:border-destructive aria-invalid:ring-destructive/30"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="size-9"
+                  onClick={() => stepFrequency(1)}
+                  disabled={maxPagesPerQuiz != null && effectivePagesPerQuiz >= maxPagesPerQuiz}
+                  aria-label={t`More pages per quiz`}
+                  aria-controls={frequencyId}
+                >
+                  <Plus aria-hidden />
+                </Button>
+              </div>
+              <span id={frequencyUnitId} className="text-[13px] text-muted-foreground">
                 <Trans>pages per quiz</Trans>
               </span>
             </div>
-          </SettingsField>
-        ) : (
-          <SettingsField
-            label={<Trans>Add a quiz</Trans>}
-            hint={
-              <Trans>
-                Choose the source pages and where the quiz lands in the page
-                editor.
-              </Trans>
-            }
-          >
-            <Button
-              onClick={() => setShowAddQuiz(true)}
-              disabled={gate.blocked || status.isRunning}
-              className="h-10 gap-1.5 border-0 bg-orange-600 px-4 text-white hover:bg-orange-700"
-            >
-              <Plus className="h-4 w-4" />
-              <Trans>Add a quiz</Trans>
-            </Button>
-            {disabledReason && (
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                {disabledReason}
+            {quizAtEnd && frequencyValid && (
+              <p id={frequencyEndId} className="text-xs text-muted-foreground">
+                <Trans>One quiz at the end of the book.</Trans>
               </p>
             )}
+            <p id={frequencyErrorId} aria-live="polite" className="text-xs font-medium text-destructive empty:hidden">
+              {frequencyValid
+                ? null
+                : maxPagesPerQuiz != null
+                  ? t`Use a number from 1 to ${maxPagesPerQuiz}.`
+                  : t`Use a whole number of 1 or more.`}
+            </p>
           </SettingsField>
         )}
       </SettingsCard>

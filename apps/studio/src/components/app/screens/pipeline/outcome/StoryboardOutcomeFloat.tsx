@@ -1,0 +1,122 @@
+import { useEffect, useRef, useState } from "react"
+import { plural } from "@lingui/core/macro"
+import { useLingui } from "@lingui/react/macro"
+import { ArrowRight, RefreshCw, RotateCcw } from "lucide-react"
+import { STORYBOARD_HEX } from "@/components/app/screens/pipeline/shared/plugins"
+import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
+import type { StaleNotice } from "@/components/app/screens/pipeline/canvas/stale/useStaleNotice"
+import type { StageRerun } from "@/components/app/screens/pipeline/runs/useStageRerun"
+import { useVariant } from "@/components/app/lab/variants"
+import { OutcomeNotice } from "./OutcomeNotice"
+import { useStageOutcome } from "./useStageOutcome"
+import type { StageOutcome } from "./outcome"
+
+/**
+ * The Storyboard canvas's outcome (failed-empty design §3.4): a floating row at the top of the canvas
+ * (where the stale chip floated), folded to a chip after the first click on the canvas so it doesn't sit on
+ * the page while the user edits; it can't be dismissed while the problem stands. Failure wins; out of date
+ * shows when nothing failed. On a failed page the row is about that page, with "Try this page".
+ */
+export function StoryboardOutcomeFloat({
+  label,
+  pages,
+  page,
+  rerun,
+  stale,
+}: {
+  label: string
+  pages: readonly PipelinePage[]
+  page: PipelinePage | null
+  rerun: StageRerun
+  stale: StaleNotice
+}) {
+  const { t } = useLingui()
+  const view = useVariant("failview")
+  const { outcome: failure, others } = useStageOutcome({
+    label,
+    slug: "storyboard",
+    pages,
+    hasOutput: true,
+    retry: { run: rerun.run, canRun: rerun.canRun, reason: rerun.disabledReason },
+    onOpenPage: stale.onSelectPage,
+  })
+  const rebuild = stale.rebuild
+  const pageFailed = !!page && !!failure?.pages.some((failed) => failed.pageId === page.pageId)
+  const outdated = stale.outdatedIds.length
+
+  let outcome: StageOutcome | null = null
+  if (failure && pageFailed && page) {
+    const pageId = page.pageId
+    const n = failure.pages.length
+    outcome = {
+      ...failure,
+      title: t`Page ${page.pageNumber} wasn't built`,
+      body: t`You are looking at its last version. Try it again, or try all ${n}.`,
+      action: { label: t`Try this page`, icon: RotateCcw, onClick: () => rebuild.rebuild([pageId]), disabled: !rebuild.canRebuild, disabledReason: rebuild.disabledReason ?? undefined },
+      extras: n > 1 ? [{ key: "all", label: t`Try all ${n}`, icon: RotateCcw, onClick: () => rebuild.rebuild(failure.pages.map((failed) => failed.pageId)) }] : [],
+    }
+  } else if (failure) {
+    const first = failure.pages[0]
+    const n = failure.pages.length
+    outcome =
+      failure.kind === "partial" && n > 0
+        ? {
+            ...failure,
+            body: t`${plural(n, { one: "This page still shows its last version.", other: "These pages still show their last version." })}`,
+            extras: first ? [{ key: "open", label: t`Open page ${first.pageNumber}`, icon: ArrowRight, onClick: () => stale.onSelectPage(first.pageId) }] : [],
+          }
+        : failure
+  } else if (outdated > 0 || stale.pageOutdated) {
+    const nextId = stale.nextId
+    const current = stale.pageOutdated && stale.page
+    outcome = {
+      slug: "storyboard",
+      kind: "stale",
+      tone: "attention",
+      icon: RefreshCw,
+      title: current && stale.page ? t`Page ${stale.page.pageNumber} is out of date` : t`${plural(outdated, { one: "# page is out of date", other: "# pages are out of date" })}`,
+      body: current ? t`Sectioning changed after it was built.` : t`Sectioning changed after they were built.`,
+      action: current && stale.page
+        ? { label: t`Rebuild page`, icon: RefreshCw, onClick: () => rebuild.rebuild([stale.page!.pageId]), disabled: !!rebuild.disabledReason, disabledReason: rebuild.disabledReason ?? undefined }
+        : { label: t`${plural(outdated, { one: "Rebuild # page", other: "Rebuild # pages" })}`, icon: RefreshCw, onClick: () => rebuild.rebuild(stale.outdatedIds), disabled: !!rebuild.disabledReason, disabledReason: rebuild.disabledReason ?? undefined },
+      extras: nextId ? [{ key: "next", label: t`Next page`, icon: ArrowRight, onClick: () => stale.onSelectPage(nextId) }] : [],
+      details: null,
+      pages: [],
+      items: 0,
+      fresh: false,
+    }
+  }
+
+  const [folded, setFolded] = useState(false)
+  const floatRef = useRef<HTMLDivElement>(null)
+  const key = outcome ? `${outcome.kind}|${outcome.title}` : ""
+  useEffect(() => setFolded(false), [key])
+  useEffect(() => {
+    if (!outcome || folded) return
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as Element | null
+      if (floatRef.current?.contains(target)) return
+      if (target?.closest("[data-canvas-root],iframe,main")) setFolded(true)
+    }
+    window.addEventListener("pointerdown", onDown, true)
+    return () => window.removeEventListener("pointerdown", onDown, true)
+  }, [outcome, folded])
+
+  if (view === "current" || !outcome) return null
+  const n = outcome.pages.length
+  const chipLabel =
+    outcome.kind === "stale"
+      ? t`${plural(Math.max(1, outdated), { one: "# out of date", other: "# out of date" })}`
+      : outcome.kind === "partial" && n > 0
+        ? t`${plural(n, { one: "# not built", other: "# not built" })}`
+        : t`Not built`
+  return (
+    <div ref={floatRef} className="pointer-events-none absolute inset-x-0 top-14 z-20 flex justify-center px-[22px] *:pointer-events-auto">
+      {folded ? (
+        <OutcomeNotice outcome={outcome} shape="chip" hex={STORYBOARD_HEX} chipLabel={chipLabel} className="shadow-[0_10px_24px_-14px_rgba(0,0,0,0.45)]" />
+      ) : (
+        <OutcomeNotice outcome={outcome} shape="row" floating slim={view === "b"} hex={STORYBOARD_HEX} others={others + (failure && outdated > 0 ? 1 : 0)} className="w-[min(100%,860px)]" />
+      )}
+    </div>
+  )
+}

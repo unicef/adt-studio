@@ -26,6 +26,7 @@ import { i18n } from "@lingui/core"
 import { listSelectableRenderStrategies } from "@/lib/render-strategy"
 import { getSectionTypeLabel } from "@/lib/section-constants"
 import { cn } from "@/lib/utils"
+import { useVariant } from "@/components/app/lab/variants"
 
 const PROMPT_TABS = ["sectioning-prompt", "refinement-prompt"]
 
@@ -73,6 +74,8 @@ function getSectionTypeDisplayLabel(value: string): string {
 
 export function SectioningSettings({ bookLabel, tab = "section-types" }: { bookLabel: string; headerTarget?: HTMLDivElement | null; tab?: string }) {
   const { t } = useLingui()
+  // Lab `setupux` a/b: plain words for the settings (extract-sectioning design §2.7); config keys never change.
+  const plain = useVariant("setupux") !== "current"
   const { data: bookConfigData } = useBookConfig(bookLabel)
   const { data: activeConfigData } = useActiveConfig(bookLabel)
   const updateConfig = useUpdateBookConfig()
@@ -399,7 +402,7 @@ export function SectioningSettings({ bookLabel, tab = "section-types" }: { bookL
         <div className="space-y-6">
           <div>
             <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
-              {<Trans>Sectioning Mode</Trans>}
+              {plain ? <Trans>How to split</Trans> : <Trans>Sectioning Mode</Trans>}
             </h3>
             <div
               role="radiogroup"
@@ -410,16 +413,22 @@ export function SectioningSettings({ bookLabel, tab = "section-types" }: { bookL
                 {
                   value: "dynamic",
                   Icon: DynamicModeIcon,
-                  title: <Trans>Dynamic</Trans>,
-                  description: (
+                  title: plain ? <Trans>Let AI split busy pages</Trans> : <Trans>Dynamic</Trans>,
+                  description: plain ? (
+                    <Trans>Best for textbooks. A page with a text and an exercise becomes two parts.</Trans>
+                  ) : (
                     <Trans>Keeps pages whole unless mixed activity types require splitting.</Trans>
                   ),
                 },
                 {
                   value: "page",
                   Icon: PageModeIcon,
-                  title: <Trans>By Page</Trans>,
-                  description: <Trans>Treats each page as a single section.</Trans>,
+                  title: plain ? <Trans>One part per page</Trans> : <Trans>By Page</Trans>,
+                  description: plain ? (
+                    <Trans>Best for storybooks. Each page of the PDF becomes one page of the digital book.</Trans>
+                  ) : (
+                    <Trans>Treats each page as a single section.</Trans>
+                  ),
                 },
               ].map(({ value, Icon, title, description }) => {
                 const selected = sectioningMode === value
@@ -457,16 +466,20 @@ export function SectioningSettings({ bookLabel, tab = "section-types" }: { bookL
               })}
             </div>
             <p className="text-xs text-muted-foreground mt-2">
-              {<Trans>Controls how page content is grouped during the sectioning step.</Trans>}
+              {plain ? <Trans>Each part becomes one page in the Storyboard.</Trans> : <Trans>Controls how page content is grouped during the sectioning step.</Trans>}
             </p>
           </div>
 
           <div>
           <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">
-            {<Trans>Section Types</Trans>}
+            {plain ? <Trans>Kinds of parts</Trans> : <Trans>Section Types</Trans>}
           </h3>
           <p className="text-xs text-muted-foreground mb-3">
-            {<Trans>Types used during page sectioning. Pruned types are classified but excluded from rendering. Disabled types are hidden from the LLM entirely.</Trans>}
+            {plain ? (
+              <Trans>Each kind is In the book, Left out of the book (found, but not shown to readers) or Never used (the AI will not pick it).</Trans>
+            ) : (
+              <Trans>Types used during page sectioning. Pruned types are classified but excluded from rendering. Disabled types are hidden from the LLM entirely.</Trans>
+            )}
           </p>
           {hasActivityTypes && (
             <div className="flex items-center gap-3 mb-3">
@@ -486,11 +499,11 @@ export function SectioningSettings({ bookLabel, tab = "section-types" }: { bookL
           )}
           <div className="rounded-md border divide-y">
             <div className="flex items-center gap-2 px-3 py-1.5 bg-muted/50">
-              <span className="h-3.5 w-3.5 shrink-0" />
-              <span className="text-xs font-medium text-muted-foreground shrink-0 w-40">{<Trans>Type</Trans>}</span>
+              {plain ? <span className="text-xs font-medium text-muted-foreground shrink-0 w-40">{<Trans>In the book?</Trans>}</span> : <span className="h-3.5 w-3.5 shrink-0" />}
+              <span className="text-xs font-medium text-muted-foreground shrink-0 w-40">{plain ? <Trans>Kind</Trans> : <Trans>Type</Trans>}</span>
               <span className="text-xs font-medium text-muted-foreground flex-1 min-w-0">{<Trans>Description</Trans>}</span>
-              <span className="text-xs font-medium text-muted-foreground shrink-0 w-48 text-left">{<Trans>Render Strategy</Trans>}</span>
-              <span className="shrink-0 w-5" />
+              <span className="text-xs font-medium text-muted-foreground shrink-0 w-48 text-left">{plain ? <Trans>Layout in the Storyboard</Trans> : <Trans>Render Strategy</Trans>}</span>
+              {!plain && <span className="shrink-0 w-5" />}
             </div>
             {Object.entries(sectionTypes).map(([key, description]) => {
               const pruned = prunedSectionTypes.has(key)
@@ -503,8 +516,29 @@ export function SectioningSettings({ bookLabel, tab = "section-types" }: { bookL
                   key={key}
                   className={`flex items-center gap-2 px-3 py-1.5 group ${disabled ? "opacity-50" : pruned ? "bg-muted/30" : ""}`}
                 >
-                  <PruneToggle pruned={pruned} onToggle={() => togglePruned(key)} />
-                  <span className={`text-xs shrink-0 w-40 truncate font-mono ${disabled ? "text-muted-foreground line-through" : pruned ? "text-muted-foreground line-through" : "font-medium"}`}>
+                  {plain ? (
+                    <Select
+                      value={disabledSectionTypes.has(key) ? "never" : pruned ? "out" : "in"}
+                      onValueChange={(value) => {
+                        if ((value === "never") !== disabledSectionTypes.has(key)) toggleDisabled(key)
+                        if (value !== "never" && (value === "out") !== pruned) togglePruned(key)
+                      }}
+                    >
+                      <SelectTrigger aria-label={t`In the book: ${getSectionTypeDisplayLabel(key)}`} className="h-7 w-40 shrink-0 text-xs text-left">
+                        <SelectValue>
+                          {disabledSectionTypes.has(key) ? <Trans>Never used</Trans> : pruned ? <Trans>Left out of the book</Trans> : <Trans>In the book</Trans>}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent align="start">
+                        <SelectItem value="in">{<Trans>In the book</Trans>}</SelectItem>
+                        <SelectItem value="out">{<Trans>Left out of the book</Trans>}</SelectItem>
+                        <SelectItem value="never">{<Trans>Never used</Trans>}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <PruneToggle pruned={pruned} onToggle={() => togglePruned(key)} />
+                  )}
+                  <span className={cn("text-xs shrink-0 w-40 truncate", !plain && "font-mono", disabled ? "text-muted-foreground line-through" : pruned ? (plain ? "text-muted-foreground" : "text-muted-foreground line-through") : "font-medium")}>
                     {getSectionTypeDisplayLabel(key)}
                   </span>
                   <Input
@@ -533,14 +567,14 @@ export function SectioningSettings({ bookLabel, tab = "section-types" }: { bookL
                       ))}
                     </SelectContent>
                   </Select>
-                  <button
+                  {!plain && <button
                     type="button"
                     onClick={() => toggleDisabled(key)}
                     className={`shrink-0 p-0.5 rounded transition-colors ${disabled ? "text-amber-500 hover:text-amber-600" : "text-muted-foreground/0 group-hover:text-muted-foreground hover:!text-destructive"}`}
                     title={disabled ? t`Re-enable type` : t`Disable type`}
                   >
                     <X className="h-3.5 w-3.5" />
-                  </button>
+                  </button>}
                 </div>
               )
             })}

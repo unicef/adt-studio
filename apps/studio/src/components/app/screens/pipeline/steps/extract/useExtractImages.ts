@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
 import { api, BASE_URL, type PageDetail } from "@/api/client"
@@ -23,7 +23,15 @@ export function extractedImageUrl(label: string, imageId: string, cacheKey?: num
   return `${BASE_URL}/books/${label}/images/${imageId}${bust}`
 }
 
-export function useExtractImages(label: string, pageId: string, page: PageDetail | undefined, blocked: boolean) {
+
+export function useExtractImages(
+  label: string,
+  pageId: string,
+  page: PageDetail | undefined,
+  blocked: boolean,
+  options: { autoSave?: boolean } = {},
+) {
+  const autoSave = options.autoSave === true
   const { t } = useLingui()
   const { apiKey } = useApiKey()
   const queryClient = useQueryClient()
@@ -54,10 +62,44 @@ export function useExtractImages(label: string, pageId: string, page: PageDetail
 
   const save = useSaveImageClassification(label, pageId)
 
+  // Results view a/b (auto-save): keep / leave out saves at once, with Undo until the next change.
+  const [lastSnapshot, setLastSnapshot] = useState<{ at: number; before: ImageClassData } | null>(null)
   const saveChanges = () => {
     if (!pendingImageData || blocked) return
-    save.mutate(pendingImageData, { onSuccess: () => setPendingImageData(null) })
+    const before = serverData
+    save.mutate(pendingImageData, {
+      onSuccess: () => {
+        setPendingImageData(null)
+        if (autoSave && before) setLastSnapshot({ at: Date.now(), before })
+      },
+    })
   }
+  const { mutate: saveMutate, isPending: savePending, isError: saveFailed } = save
+  useEffect(() => {
+    if (!autoSave || !pendingImageData || blocked || savePending || saveFailed) return
+    const before = serverData
+    saveMutate(pendingImageData, {
+      onSuccess: () => {
+        setPendingImageData(null)
+        if (before) setLastSnapshot({ at: Date.now(), before })
+      },
+    })
+  }, [autoSave, pendingImageData, blocked, savePending, saveFailed, saveMutate, serverData])
+  const lastChange = useMemo(
+    () =>
+      // Undo stays until the next edit: a new pending change hides it, its save replaces it.
+      lastSnapshot && !pendingImageData
+        ? {
+            at: lastSnapshot.at,
+            kind: "saved" as const,
+            undo: () => {
+              setLastSnapshot(null)
+              setPendingImageData(lastSnapshot.before)
+            },
+          }
+        : null,
+    [lastSnapshot, pendingImageData],
+  )
 
   const discardChanges = useCallback(() => setPendingImageData(null), [])
   const openCrop = useCallback((imageId: string) => setCropTargetId(imageId), [])
@@ -162,6 +204,7 @@ export function useExtractImages(label: string, pageId: string, page: PageDetail
   return {
     effective,
     pendingImageData,
+    lastChange,
     pendingLabel: pending.label,
     pendingLabelKey: pending.labelKey,
     isDirty: pending.hasChanges,

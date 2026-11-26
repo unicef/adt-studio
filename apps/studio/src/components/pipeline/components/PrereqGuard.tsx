@@ -1,4 +1,5 @@
-import type { ReactNode } from "react"
+import { useContext, type ReactNode } from "react"
+import { NrOutcomeContext } from "@/components/app/screens/pipeline/steps/landing/nr-canvas/outcomeModel"
 import { Trans } from "@lingui/react/macro"
 import type { StageName } from "@adt/types"
 import { useStageStatus } from "@/hooks/use-stage-status"
@@ -23,12 +24,14 @@ export function PrereqGuard({
   const upstreamStatus = useStageStatus(upstreamSlug)
   const upstreamReady = upstreamStatus.isCompleted
   const upstreamLabel = getStageLabelI18n(upstreamSlug)
+  // Lab `failview` a/b on a stage landing: the missing stage is the outcome in the run slot, not a box here.
+  const inOutcomeLanding = useContext(NrOutcomeContext).view !== "current"
 
   return (
     <>
       <LandingPageWarning
         stageSlug={stageSlug}
-        show={!upstreamReady}
+        show={!upstreamReady && !inOutcomeLanding}
         variant="prereq"
         title={<Trans>Run {upstreamLabel} first</Trans>}
         description={description}

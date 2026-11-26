@@ -4,7 +4,7 @@ import { i18n } from "@lingui/core"
 import { msg } from "@lingui/core/macro"
 import { useQueryClient } from "@tanstack/react-query"
 import { STAGE_BY_NAME, type StageName } from "@adt/types"
-import { api, setRequestInterceptor, type AccessibilityAssessmentResponse, type PageDetail, type PageSummaryItem, type TaskInfoResponse } from "@/api/client"
+import { api, setPageIdAlias, setRequestInterceptor, type AccessibilityAssessmentResponse, type PageDetail, type PageSummaryItem, type TaskInfoResponse } from "@/api/client"
 import { createPersistentStore } from "@/hooks/create-persistent-store"
 import { LAB_ENABLED, getVariant } from "./variants"
 import { keptCount, mockPage, openFirstPage, openPageId, type PageMock } from "./pageMocks"
@@ -24,6 +24,19 @@ export interface RunScenario {
   pausedAt?: number
   pauseAtMs?: number
   captionMock?: CaptionMock
+  /**
+   * Per-item data follows the count (lab `runview`): the page list says the first pages are done in
+   * proportion to `done / total` (`hasCaptioning`, `hasRendering`, `sectionCount`), and described pages
+   * get sample descriptions, so ticks and the Spotlight's Result card move with the simulated run.
+   */
+  progressive?: boolean
+  /** When a non-looping run ends, keep reporting the stage as done (instead of dropping back to the real state). */
+  holdDone?: boolean
+  /**
+   * When the run ends, report it as failed instead of done (lab `<k>-fail-live` links): the live failure,
+   * its announcement and the focus move can be tested. "busy" ends with a 429 text.
+   */
+  endWith?: "failed" | "busy"
 }
 
 export interface SlowLoadScenario {
@@ -89,6 +102,22 @@ export interface FaultScenario {
   failSpreads?: boolean
   captionMock?: CaptionMock
   noProviders?: boolean
+  /**
+   * Lab `failsim` "nothing" / "noai" / "prereq": the stage's output route returns its empty shape (the
+   * dock slug: extract → no pages, sectioning → no parts, captions → no pictures, quizzes → no quizzes…).
+   */
+  emptyOutput?: string
+  /** The page list says no page is built (Storyboard upstream not done, for `failsim` "prereq"). */
+  noRendering?: boolean
+  /**
+   * A long book (results design §2.10): the page list is extended to this many pages by repeating the real
+   * ones under new ids; their details and pictures are the real pages' (saving on them fails: lab only).
+   */
+  longBook?: number
+  /** Built by the `failsim` lab switch (removed when it goes back to "real"). */
+  origin?: "failsim"
+  /** `book|slug|kind` of a `failsim` scenario; `+ids` once a partial failure names real pages. */
+  failKey?: string
   startedAt: number
   pausedAt?: number
   pauseAtMs?: number
@@ -349,6 +378,21 @@ interface StepStatusLike {
 async function simulateStepStatus(scenario: RunScenario, passthrough: () => Promise<unknown>) {
   const real = (await passthrough()) as StepStatusLike
   const { done, finished } = runProgress(scenario)
+  if (finished && scenario.endWith) {
+    const steps = { ...real.steps }
+    const names = stepsOf(scenario.stage)
+    for (const step of names) steps[step] = "done"
+    const last = scenario.step ?? names[names.length - 1]
+    steps[last] = "error"
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- simulated raw API errors, shown only behind Details
+    const text = scenario.endWith === "busy" ? "Simulated: 429 Too Many Requests (rate_limit_exceeded)." : "Simulated: the model returned a response that could not be parsed."
+    return { ...real, stages: { ...real.stages, [scenario.stage]: "error" }, steps, runStatus: "failed", stepErrors: { [last]: text }, error: text }
+  }
+  if (finished && scenario.holdDone) {
+    const steps = { ...real.steps }
+    for (const step of stepsOf(scenario.stage)) steps[step] = "done"
+    return { ...real, stages: { ...real.stages, [scenario.stage]: "done" }, steps, runStatus: "completed", stepErrors: null, error: null }
+  }
   if (finished) return real
   const stages = { ...real.stages, [scenario.stage]: "running" }
   const steps = { ...real.steps, ...(scenario.step ? { [scenario.step]: "running" } : {}) }
@@ -391,6 +435,47 @@ async function keptCounts(book: string, pages: ReadonlyArray<{ pageId: string; i
     }),
   )
   return counts
+}
+
+interface ProgressivePage {
+  pageId: string
+  imageCount: number
+  keptImageCount?: number
+  sectionCount: number
+  hasCaptioning: boolean
+  hasRendering: boolean
+  captionCount?: number
+  [key: string]: unknown
+}
+
+/** The share of eligible pages a simulated run has finished. */
+function progressiveCut(scenario: RunScenario, eligible: number): number {
+  const { done, finished } = runProgress(scenario)
+  if (finished) return eligible
+  return Math.min(eligible, Math.floor((done / Math.max(1, scenario.total)) * eligible))
+}
+
+const progressiveDone = new Map<string, Set<string>>()
+
+function progressivePages(scenario: RunScenario, pages: ProgressivePage[]): ProgressivePage[] {
+  const stage = scenario.stage
+  const eligible = stage === "captions" ? pages.filter((page) => (page.keptImageCount ?? page.imageCount) > 0) : pages
+  const doneIds = new Set(eligible.slice(0, progressiveCut(scenario, eligible.length)).map((page) => page.pageId))
+  progressiveDone.set(scenario.book, doneIds)
+  return pages.map((page) => {
+    const done = doneIds.has(page.pageId)
+    if (stage === "captions")
+      return { ...page, hasCaptioning: done, captionCount: done ? (page.keptImageCount ?? page.imageCount) : 0, uncaptionedCount: 0, decorativeCount: 0 }
+    if (stage === "storyboard") return { ...page, hasRendering: done }
+    if (stage === "sectioning") return { ...page, sectionCount: done ? Math.max(1, page.sectionCount) : 0 }
+    return page
+  })
+}
+
+function progressivePage(scenario: RunScenario, page: PageDetail): PageDetail {
+  if (scenario.stage !== "captions") return page
+  const done = progressiveDone.get(scenario.book)?.has(page.pageId) ?? false
+  return done ? mockCaptionPage(scenario.book, page, { synthetic: true }) : { ...page, imageCaptioning: null }
 }
 
 function captionPagesMock(book: string, mock: CaptionMock, passthrough: () => Promise<unknown>) {
@@ -441,6 +526,10 @@ function faultIntercept(scenario: FaultScenario, path: string, method: string, p
     if (mocked) return mocked
   }
   if (method !== "GET" || bookOf(path) !== book) return null
+  if (scenario.longBook) {
+    const long = longBookIntercept(book, scenario.longBook, path, passthrough)
+    if (long) return long
+  }
   const { status } = scenario
   if (path === `/books/${book}/step-status`) {
     return (passthrough() as Promise<StepStatusLike>).then((fetched) => scenario.captionMock?.synthetic ? withCaptionsDone(fetched) : fetched).then((real) => ({
@@ -457,12 +546,87 @@ function faultIntercept(scenario: FaultScenario, path: string, method: string, p
   if (path === `/books/${book}/spread-suggestions` && scenario.spreadSuggestions) {
     return Promise.resolve({ suggestions: scenario.spreadSuggestions.map((lead) => ({ lead, confidence: 0.82 })) })
   }
+  const empty = scenario.emptyOutput
+  if (path === `/books/${book}/pages` && (empty || scenario.noRendering) && !(scenario.pages === "empty")) {
+    if (empty === "extract") return Promise.resolve([])
+    return (passthrough() as Promise<PageLike[]>).then((pages) => pages.map((page) => emptyPage(page, empty, !!scenario.noRendering)))
+  }
+  if (empty) {
+    const emptied = emptyOutputRoute(book, path, empty, passthrough)
+    if (emptied) return emptied
+  }
   if (path === `/books/${book}/pages` && (scenario.pages === "empty" || scenario.warnedPages)) {
     if (scenario.pages === "empty") return Promise.resolve([])
     return (passthrough() as Promise<PageLike[]>).then((pages) =>
       pages.map((page, index) => (index < (scenario.warnedPages ?? 0) ? { ...page, extractionWarning: "text-layer-missing" } : page)),
     )
   }
+  return null
+}
+
+const longAlias = new Map<string, string>()
+const longNumber = new Map<string, number>()
+const pad3 = (value: number) => String(value).padStart(3, "0")
+
+/** Synthetic page ids stand for a real page; ids that start with one (pictures) follow it. */
+function aliasOf(id: string): string {
+  const exact = longAlias.get(id)
+  if (exact) return exact
+  const prefix = id.match(/^pg\d{3,}/)?.[0]
+  const real = prefix ? longAlias.get(prefix) : undefined
+  return real ? real + id.slice(prefix!.length) : id
+}
+
+/** The long-book simulation: the page list grows to `count`; a synthetic page's detail is its real page's. */
+function longBookIntercept(book: string, count: number, path: string, passthrough: () => Promise<unknown>): Promise<unknown> | null {
+  if (path === `/books/${book}/pages`) {
+    return (passthrough() as Promise<PageLike[]>).then((pages) => {
+      if (pages.length === 0 || pages.length >= count) return pages
+      const last = Math.max(...pages.map((page) => Number(page.pageNumber) || 0))
+      const extra = Array.from({ length: count - pages.length }, (_, index) => {
+        const real = pages[index % pages.length]
+         
+        const id = `pg${pad3(500 + index)}`
+        longAlias.set(id, real.pageId)
+        longNumber.set(id, last + index + 1)
+        return { ...real, pageId: id, pageNumber: last + index + 1 }
+      })
+      setPageIdAlias((label, id) => (label === book ? aliasOf(id) : id))
+      return [...pages, ...extra]
+    })
+  }
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- route pattern, not UI text
+  const detail = path.match(new RegExp(`^/books/${book}/pages/(pg\\d{3,})$`))
+  const real = detail ? longAlias.get(detail[1]) : undefined
+  if (detail && real) {
+    const synthetic = detail[1]
+    return api.getPage(book, real).then((page) => ({
+      ...(JSON.parse(JSON.stringify(page).split(real).join(synthetic)) as PageDetail),
+      pageNumber: longNumber.get(synthetic) ?? page.pageNumber,
+    }))
+  }
+  return null
+}
+
+/** One page as the empty output of `slug` would leave it (lab `failsim`). */
+function emptyPage(page: PageLike, slug: string | undefined, noRendering: boolean): PageLike {
+  const next: PageLike = { ...page }
+  if (noRendering || slug === "storyboard") Object.assign(next, { hasRendering: false, renderingVersion: null })
+  if (slug === "sectioning") Object.assign(next, { sectionCount: 0, sections: [], prunedSections: [] })
+  if (slug === "captions") Object.assign(next, { hasCaptioning: false, keptImageCount: 0, captionCount: 0, uncaptionedCount: 0 })
+  return next
+}
+
+/** The empty shape of a stage's output route, from the real response (lab `failsim`). */
+function emptyOutputRoute(book: string, path: string, slug: string, passthrough: () => Promise<unknown>): Promise<unknown> | null {
+  type Shape = Record<string, unknown> | null
+  const map = (fn: (real: NonNullable<Shape>) => Shape) => (passthrough() as Promise<Shape>).then((real) => (real ? fn(real) : real))
+  if (slug === "quizzes" && path === `/books/${book}/quizzes`) return map((real) => ({ ...real, quizzes: real.quizzes ? { ...(real.quizzes as object), quizzes: [] } : null }))
+  if (slug === "glossary" && path === `/books/${book}/glossary`) return map((real) => ({ ...real, items: [] }))
+  if (slug === "toc" && path === `/books/${book}/toc`) return map((real) => ({ ...real, entries: [] }))
+  if (slug === "easy-read" && path === `/books/${book}/easy-read`) return map((real) => ({ ...real, blocks: [] }))
+  if (slug === "translate" && path === `/books/${book}/text-catalog`) return map((real) => ({ ...real, entries: [], translations: {}, speechTexts: {} }))
+  if (slug === "speech" && path === `/books/${book}/tts`) return Promise.resolve({ languages: {} })
   return null
 }
 
@@ -572,6 +736,15 @@ function simulate(path: string, options: RequestInit | undefined, passthrough: (
     if (finished) return null
     return Promise.resolve({ label: book, status: "running", fromStage: scenario.stage, toStage: scenario.stage, startedAt: scenario.startedAt, queue: [] })
   }
+  if (scenario.progressive && path === `/books/${book}/pages`) {
+    return (passthrough() as Promise<ProgressivePage[]>).then((pages) => {
+      const sliced = scenario.arrivingPages && !runProgress(scenario).finished ? pages.slice(0, runProgress(scenario).done) : pages
+      return progressivePages(scenario, sliced)
+    })
+  }
+  if (scenario.progressive && /^\/books\/[^/]+\/pages\/[^/?]+$/.test(path)) {
+    return (passthrough() as Promise<PageDetail>).then((page) => progressivePage(scenario, page))
+  }
   if (scenario.arrivingPages && path === `/books/${book}/pages`) {
     const { done, finished } = runProgress(scenario)
     if (finished) return null
@@ -658,9 +831,11 @@ export function LabSimulationDriver() {
     const tick = () => {
       void queryClient.invalidateQueries({ queryKey: ["books", scenario.book, "step-status"] })
       if (scenario.arrivingPages) void queryClient.invalidateQueries({ queryKey: ["books", scenario.book, "pages"], exact: true })
+      // Progressive runs refresh the page list and the page details (descriptions) as the count moves.
+      if (scenario.progressive) void queryClient.invalidateQueries({ queryKey: ["books", scenario.book, "pages"] })
       if (!scenario.loop && runProgress(scenario).finished) {
         void queryClient.invalidateQueries({ queryKey: ["books", scenario.book] })
-        if (scenario.pausedAt === undefined && scenario.pauseAtMs === undefined) stopScenario()
+        if (scenario.pausedAt === undefined && scenario.pauseAtMs === undefined && !scenario.holdDone && !scenario.endWith) stopScenario()
       }
     }
     tick()

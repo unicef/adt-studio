@@ -28,6 +28,10 @@ import { usePersistConfig } from "@/hooks/use-persist-config"
 import { PageGroupingVisual } from "@/components/pipeline/stages/extract/components/PageGroupingVisual"
 import { readFigureExtractionMode } from "../extract/figureMode"
 import { LandingBookCanvas } from "./book-canvas/LandingBookCanvas"
+import { ExtractNrCanvas } from "./nr-canvas/stages/Extract"
+import { useVariant } from "@/components/app/lab/variants"
+import { ExtractSetupSettings, RebuildLine } from "../setup/sectioning/SetupLandingSettings"
+import { STAGE_LINE } from "../setup/copy"
 
 type SpreadModeKey = "single" | "spread"
 
@@ -59,6 +63,9 @@ export function ExtractLanding({ bookLabel, beforeRun }: { bookLabel: string; be
       : Math.max(serverStart, totalPages || 1)
 
   const [dragRange, setDragRange] = useState<[number, number] | null>(null)
+  const nrcanvas = useVariant("nrcanvas")
+  // Lab `setupux` a/b: the plain wording of the before-run panel (extract-sectioning design §2.7).
+  const plain = useVariant("setupux") !== "current"
   const pageRange: [number, number] = dragRange ?? [serverStart, serverEnd]
 
   const commitPageRange = ([start, end]: [number, number]) => {
@@ -110,31 +117,60 @@ export function ExtractLanding({ bookLabel, beforeRun }: { bookLabel: string; be
       notice={status.hasError ? <RunErrorNotice label={bookLabel} stage="extract" /> : undefined}
       title={<Trans>Extract</Trans>}
       description={
-        <Trans>
-          Pull structured content from the source PDF. Extraction identifies
-          headings, paragraphs, lists, and images so downstream stages work
-          with clean, typed content instead of raw PDF.
-        </Trans>
+        plain ? (
+          t(STAGE_LINE.extract)
+        ) : (
+          <Trans>
+            Pull structured content from the source PDF. Extraction identifies
+            headings, paragraphs, lists, and images so downstream stages work
+            with clean, typed content instead of raw PDF.
+          </Trans>
+        )
       }
       beforeRun={beforeRun}
       bookLabel={bookLabel}
       stageSlug="extract"
+      nothingFacts={{ range: pageRange }}
       isRunning={status.isRunning}
       isCompleted={status.isCompleted}
       hasError={status.hasError}
       canRun={true}
       extraDisabled={gate.blocked}
       disabledReason={gate.disabledReason}
-      runLabel={<Trans>Run Extract</Trans>}
-      rerunLabel={<Trans>Re-run</Trans>}
+      costNote={t`No AI for text · Usually under a minute`}
+      rerunLabel={plain ? <Trans>Read again</Trans> : <Trans>Re-run</Trans>}
       onRun={handleRun}
-      canvas={<LandingBookCanvas bookLabel={bookLabel} range={pageRange} spread={spreadMode === "spread"} totalPages={totalPages} failed={sourcePdfFailed} />}
+      canvas={
+        nrcanvas === "current" || sourcePdfFailed ? (
+          <LandingBookCanvas bookLabel={bookLabel} range={pageRange} spread={spreadMode === "spread"} totalPages={totalPages} failed={sourcePdfFailed} />
+        ) : (
+          <ExtractNrCanvas bookLabel={bookLabel} concept={nrcanvas} range={pageRange} spread={spreadMode === "spread"} totalPages={bookConfigData && !sourcePdfPending ? totalPages : 0} />
+        )
+      }
     >
-      <CascadeWarning stageSlug="extract" />
+      {status.isCompleted && (plain ? <RebuildLine stageSlug="extract" /> : <CascadeWarning stageSlug="extract" />)}
 
+      {plain ? (
+        <ExtractSetupSettings
+          totalPages={totalPages}
+          pageRange={pageRange}
+          onRange={setDragRange}
+          onRangeCommit={commitPageRange}
+          rangeDisabled={pageRangeDisabled}
+          rangeLocked={isPart}
+          spreadMode={spreadMode}
+          onSpreadMode={handleSpreadModeChange}
+          figureMode={figureExtractionMode}
+          onFigureMode={handleFigureExtractionModeChange}
+          removeWatermarks={removeWatermarks}
+          onRemoveWatermarks={handleRemoveWatermarksChange}
+        />
+      ) : (
+      <>
       <SettingsCard>
         <SettingsField
           label={<Trans>Page Range</Trans>}
+          suggest="extract.range"
           labelAction={
             isPart ? (
               <Tooltip>
@@ -243,6 +279,8 @@ export function ExtractLanding({ bookLabel, beforeRun }: { bookLabel: string; be
         checked={removeWatermarks}
         onCheckedChange={handleRemoveWatermarksChange}
       />
+      </>
+      )}
     </StepLandingShell>
   )
 }

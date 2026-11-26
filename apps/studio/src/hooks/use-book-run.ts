@@ -23,6 +23,9 @@ import { bookTasksKey } from "./use-book-tasks"
 import { invalidateStoryboardDependents } from "./use-page-mutations"
 import { useApiKey } from "./use-api-key"
 import { useOpenBook } from "@/components/app/use-open-book"
+import { getVariant } from "@/components/app/lab/variants"
+import { isRunWatched } from "@/components/app/screens/pipeline/runs/view/useRunHold"
+import { rememberStageStates } from "@/components/app/screens/pipeline/shared/stageMemory"
 
 // ---------------------------------------------------------------------------
 // Types
@@ -137,6 +140,8 @@ export function useBookRunStatus(label: string): BookRunContextValue {
   announceRef.current = announce
 
   const navigate = useNavigate()
+  const navigateRef = useRef(navigate)
+  navigateRef.current = navigate
 
   // Held in a ref so the always-on SSE effect can navigate (from a toast action)
   // without listing it as a dependency and re-subscribing.
@@ -362,9 +367,26 @@ export function useBookRunStatus(label: string): BookRunContextValue {
         })
         if (stageJustCompleted) {
           playCompletionSound()
-          // The chime alone tells a sighted user nothing about *which* stage
-          // finished; announce it so screen-reader users know they can proceed.
-          announceRef.current(i18n._(msg`${getStageLabelI18n(uiStage)} complete`))
+          if (getVariant("runview") === "current") {
+            // The chime alone tells a sighted user nothing about *which* stage
+            // finished; announce it so screen-reader users know they can proceed.
+            announceRef.current(i18n._(msg`${getStageLabelI18n(uiStage)} complete`))
+          } else if (!isRunWatched(uiStage)) {
+            // Lab `runview` a/b: a run view on the stage announces the finish itself; from
+            // anywhere else, a toast with a way to the results.
+            const name = getStageLabelI18n(uiStage)
+            announceRef.current(i18n._(msg`${name} finished`))
+            toast.success(i18n._(msg`${name} finished`), {
+              duration: 10000,
+              action: {
+                label: i18n._(msg`Review`),
+                onClick: () =>
+                  uiStage === "storyboard"
+                    ? void navigateRef.current({ to: "/pipeline/$label", params: { label } })
+                    : void navigateRef.current({ to: "/pipeline/$label/$step", params: { label, step: uiStage } }),
+              },
+            })
+          }
         }
         progressRef.current.delete(pipelineStep)
 
@@ -804,6 +826,11 @@ export function useBookRunStatus(label: string): BookRunContextValue {
   // ------------------------------------------------------------------
   // Accessors
   // ------------------------------------------------------------------
+  // Remember the last known stage states so loaders drawn before the status arrives pick the right frame.
+  useEffect(() => {
+    if (data?.stages) rememberStageStates(label, data.stages)
+  }, [data, label])
+
   const stageState = useCallback(
     (stage: string): StageState => {
       return (data?.stages[stage] as StageState) ?? "idle"

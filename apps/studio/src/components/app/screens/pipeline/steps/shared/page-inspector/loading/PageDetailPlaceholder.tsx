@@ -16,6 +16,7 @@ export function PageDetailPlaceholder({
   pageSrc,
   panel,
   info,
+  notes,
 }: {
   label: string
   pageId: string
@@ -25,12 +26,14 @@ export function PageDetailPlaceholder({
   pageSrc: string | null
   panel: PlaceholderPanelRenderer
   info?: (summary: PageSummaryItem) => ReactNode
+  /** The page's notes row: it comes from the page list, so it is drawn while the detail loads. */
+  notes?: ReactNode
 }) {
   const { t } = useLingui()
   const size = summary?.pageWidth && summary.pageHeight ? { w: summary.pageWidth, h: summary.pageHeight } : null
   return (
-    <div role="status" aria-busy className="contents">
-      <span className="sr-only">
+    <div aria-busy className="contents">
+      <span role="status" className="sr-only">
         <Trans>Loading page…</Trans>
       </span>
       {summary ? (
@@ -40,6 +43,7 @@ export function PageDetailPlaceholder({
           <SkeletonBar className="h-2.5 w-56" />
         </span>
       )}
+      {notes && <div className="flex shrink-0 flex-col gap-4 empty:hidden">{notes}</div>}
       <div className={INSPECTOR_GRID}>
         <div className={INSPECTOR_PAGE_CELL}>
           <div className={INSPECTOR_PAGE_CARD}>

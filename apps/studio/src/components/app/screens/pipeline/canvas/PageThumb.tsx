@@ -136,9 +136,11 @@ export function PageThumb({
         <ThumbSkeleton className="size-full" />
       )}
 
-      {(pending || awaitingShot) && contentLoaders && (
+      {/* One loading language: the scan band means "being built"; a picture that is only loading pulses. */}
+      {pending && contentLoaders && (
         <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-transparent via-brand-400/35 to-transparent motion-safe:animate-scan" />
       )}
+      {awaitingShot && !pending && <div aria-hidden className="pointer-events-none absolute inset-0 bg-muted/50 motion-safe:animate-pulse" />}
       {pending && !contentLoaders && (
         <div className="absolute inset-0 grid place-items-center bg-black/30">
           <Loader2 className="size-4 animate-spin text-white" />

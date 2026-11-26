@@ -3,9 +3,13 @@ import { WorkspaceScreen } from "@/components/app/screens/pipeline/WorkspaceScre
 import { lastPage } from "@/components/app/screens/pipeline/shared/workspacePrefs"
 import { ensurePages } from "@/components/app/screens/pipeline/shared/ensurePages"
 import { pagesQueryOptions } from "@/hooks/use-pages"
-import { booksQueryOptions } from "@/hooks/use-books"
+import { api } from "@/api/client"
+import { STAGE_ORDER } from "@adt/types"
 import { getVariant } from "@/components/app/lab/variants"
 import { consumeEntryGateSkip } from "@/components/app/screens/pipeline/shared/entryGate"
+
+/** Stages the gated entry sends a book to until they are done; after them the book opens on the storyboard. */
+const GATED_FOUNDATIONS = new Set<string>(["extract", "sectioning"])
 
 export const Route = createFileRoute("/_app/pipeline/$label/")({
   // The workspace always lives on a page route. This is the entry point every
@@ -13,11 +17,13 @@ export const Route = createFileRoute("/_app/pipeline/$label/")({
   // last showing, else the book's first.
   beforeLoad: async ({ context, params }) => {
     if (getVariant("entry") !== "current" && !consumeEntryGateSkip()) {
-      const books = context.queryClient.getQueryState(booksQueryOptions().queryKey)?.isInvalidated
-        ? await context.queryClient.fetchQuery(booksQueryOptions())
-        : await context.queryClient.ensureQueryData(booksQueryOptions())
-      const done = new Set(books.find((book) => book.label === params.label)?.completedStages ?? [])
-      const foundation = !done.has("extract") ? "extract" : !done.has("sectioning") ? "sectioning" : null
+      // One source decides where the book opens: the run status (the same data the stages read), awaited
+      // before anything is drawn, so a slow server can't send the same book to a different stage each time.
+      const status = await context.queryClient.ensureQueryData({
+        queryKey: ["books", params.label, "step-status"],
+        queryFn: () => api.getStepStatus(params.label),
+      })
+      const foundation = STAGE_ORDER.find((stage) => GATED_FOUNDATIONS.has(stage) && status.stages[stage] !== "done")
       if (foundation) {
         throw redirect({
           to: "/pipeline/$label/$step",

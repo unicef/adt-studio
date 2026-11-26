@@ -20,7 +20,7 @@ export function TocModeVisual() {
           </div>
         </div>
         <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-700 dark:text-amber-400">
-          <Trans>Extract</Trans>
+          <Trans>Use the book's headings</Trans>
         </span>
       </div>
       <div className="mx-auto h-px w-16 bg-amber-200/60 dark:bg-amber-500/30" aria-hidden />
@@ -40,7 +40,7 @@ export function TocModeVisual() {
           </div>
         </div>
         <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-700 dark:text-amber-400">
-          <Trans>Dynamic</Trans>
+          <Trans>Let AI write titles</Trans>
         </span>
       </div>
     </div>

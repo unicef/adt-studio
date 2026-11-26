@@ -17,6 +17,8 @@ import { SaveError, StepBody, StepEmptyHint } from "../shared/ui"
 import { cn } from "@/lib/utils"
 import { TocEntryRow, type TocRowContext } from "./TocEntryRow"
 import { TocReaderMenu } from "./TocReaderMenu"
+import { NoMatches } from "../shared/list/NoMatches"
+import { useVariant } from "@/components/app/lab/variants"
 
 export function TocOverview({
   label,
@@ -68,6 +70,7 @@ export function TocOverview({
   onShowRows: () => void
 }) {
   const { t } = useLingui()
+  const oneNoMatches = useVariant("failview") !== "current"
   const view = useListView("toc")
   const byPage = view === "pages" && !showRows
   const searching = search.trim().length > 0
@@ -132,7 +135,19 @@ export function TocOverview({
       ) : (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
           <div className="flex min-w-0 flex-col gap-1.5">
-            {shown.length === 0 ? (
+            {shown.length === 0 && oneNoMatches ? (
+              <NoMatches
+                query={search}
+                noun={t`entries`}
+                total={entries.length}
+                reason={t`No entries at this level.`}
+                filtered={level !== ""}
+                onClear={() => {
+                  onSearch("")
+                  onLevel("")
+                }}
+              />
+            ) : shown.length === 0 ? (
               <StepEmptyHint>
                 <span className="flex flex-col items-center gap-2">
                   {searching ? <Trans>No entries match “{search.trim()}”</Trans> : <Trans>No entries at this level</Trans>}

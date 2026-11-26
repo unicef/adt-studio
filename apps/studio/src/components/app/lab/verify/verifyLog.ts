@@ -49,18 +49,18 @@ export const TESTING_NOW: Record<string, TestingItem[]> = {
   ],
   captions: [
     {
-      id: "caplanding",
-      variants: ["caplanding"],
-      text: msg`Not run: what sits next to the settings: a sample page, the book's own images, or its pages. Also check a book with no images.`,
+      id: "captile",
+      variants: ["captile"],
+      text: msg`Not run: the book's own pictures next to the settings, with or without two lines of the text around each one. Also check a book with no images.`,
       links: [
         { label: msg`Not run`, target: { kind: "state", stateId: "never" } },
         { label: msg`Book has no images`, target: { kind: "state", stateId: "no-images" } },
       ],
     },
     {
-      id: "caprunning",
-      variants: ["caprunning"],
-      text: msg`Running with no descriptions yet: a progress panel, or the page grid filling in under a slim strip.`,
+      id: "runview",
+      variants: ["runview"],
+      text: msg`Running with no descriptions yet: today's progress panel, the Spotlight that turns live, or the results that fill in.`,
       links: [{ label: msg`Running · no results`, target: { kind: "state", stateId: "running-empty" } }],
     },
     {
