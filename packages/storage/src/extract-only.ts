@@ -145,10 +145,12 @@ export function inspectExtractOnly(bookDir: string, db: sqlite.Database): Extrac
  * discards, so a request made against one state of the book is refused on any
  * other. Three parts, in a fixed order:
  *
- * - every version of every Extract node, and which version is current (a
- *   metadata edit or an image decision adds a version; a rollback moves the
- *   current one). Versions are never rewritten, so the row names its content;
- * - every image row (an upload, crop or segment adds one);
+ * - every version of every Extract node with its data, and which version is
+ *   current (a metadata edit or an image decision adds a version; a rollback
+ *   moves the current one). The data is hashed, not just the version number:
+ *   deleting a page removes its whole node history, so a re-created page starts
+ *   again at version 1 with different content;
+ * - every page and image row (an upload, crop or segment adds an image);
  * - the bytes of the extraction record, or its absence, so a book extracted
  *   before the record existed is bound too.
  *
@@ -159,8 +161,9 @@ export function readExtractContentToken(bookDir: string, db: sqlite.Database): s
   const record = path.join(bookDir, EXTRACTION_MANIFEST_FILE)
   return extractionHash(JSON.stringify([
     fs.existsSync(record) ? extractionHash(fs.readFileSync(record)) : null,
-    ...["node_data", "node_current"].map((table) =>
-      db.all(`SELECT node, item_id, version FROM ${table} WHERE node IN (${owned}) ORDER BY node, item_id, version`, [...EXTRACT_OWNED_NODES])),
+    db.all(`SELECT node, item_id, version, data FROM node_data WHERE node IN (${owned}) ORDER BY node, item_id, version`, [...EXTRACT_OWNED_NODES]),
+    db.all(`SELECT node, item_id, version FROM node_current WHERE node IN (${owned}) ORDER BY node, item_id`, [...EXTRACT_OWNED_NODES]),
+    db.all("SELECT * FROM pages ORDER BY page_id"),
     db.all("SELECT * FROM images ORDER BY image_id"),
   ]))
 }

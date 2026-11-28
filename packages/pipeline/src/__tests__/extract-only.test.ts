@@ -4,10 +4,11 @@ import os from "node:os"
 import path from "node:path"
 import { createHash, randomUUID } from "node:crypto"
 import type sqlite from "node-sqlite3-wasm"
-import { createBookStorage, openBookDb, recoverBookCopy, writeSectioningLifecycle, SECTIONING_JOURNAL } from "@adt/storage"
+import { createBookStorage, inspectExtractOnly, openBookDb, recoverBookCopy, writeSectioningLifecycle, SECTIONING_JOURNAL } from "@adt/storage"
 import { EXTRACT_OWNED_NODES, EXTRACT_RETAINED_CONFIG_NODES, FONT_REGISTRY_NODE, PIPELINE, PROJECT_IDENTITY_FILE } from "@adt/types"
 import type { Storage } from "@adt/storage"
 import { extractPDF } from "../pdf-extraction.js"
+import { readExtractRerunStatus } from "../extraction-rerun.js"
 import { TYPE_SCALE_NODE } from "../type-scale.js"
 import { TYPOGRAPHY_NODE } from "../typography.js"
 
@@ -144,6 +145,65 @@ describe("SPEC-0003 Extract-only inspection", { timeout: 30_000 }, () => {
     withStorage(booksRoot, storage => {
       fs.writeFileSync(path.join(bookDir, SECTIONING_JOURNAL), "{}")
       expect(storage.inspectExtractOnly!()).toMatchObject({ extractOnly: false, reason: "unrecognized-content" })
+    })
+  })
+
+  it("RAC-20: an unreadable directory or database is never Extract-only", () => {
+    const { booksRoot, bookDir } = book()
+    const db = openBookDb(path.join(bookDir, "book.db"))
+    expect(inspectExtractOnly(bookDir, db)).toEqual({ extractOnly: true })
+    expect(inspectExtractOnly(path.join(booksRoot, "missing"), db)).toEqual({ extractOnly: false, reason: "unrecognized-content", detail: "unreadable:ENOENT" })
+    db.close()
+    expect(inspectExtractOnly(bookDir, db)).toMatchObject({ extractOnly: false, reason: "unrecognized-content" })
+  })
+
+  describe("SPEC-0003 content token", () => {
+    const token = (booksRoot: string) => withStorage(booksRoot, storage => storage.readExtractContentToken!())
+    const change = (name: string, edit: (db: sqlite.Database) => void) => it(`changes when ${name}`, () => {
+      const { booksRoot, bookDir } = book()
+      const before = token(booksRoot)
+      expect(token(booksRoot)).toBe(before)
+      withDb(bookDir, edit)
+      expect(token(booksRoot)).not.toBe(before)
+    })
+
+    // deletePage removes a page's node history, so a re-created page restarts at version 1.
+    it("changes when a node keeps its version numbers but holds other data", () => {
+      const { booksRoot, bookDir } = book()
+      withStorage(booksRoot, storage => storage.putNodeData("image-filtering", "pg001", { images: [{ imageId: "first" }] }))
+      const before = token(booksRoot)
+      withDb(bookDir, db => {
+        // Same rows as before, version numbers included, with the data of the last one changed.
+        db.run("UPDATE node_data SET data = ? WHERE node = 'image-filtering' AND item_id = 'pg001' AND version = (SELECT MAX(version) FROM node_data WHERE node = 'image-filtering' AND item_id = 'pg001')", [JSON.stringify({ images: [{ imageId: "other" }] })])
+      })
+      expect(token(booksRoot)).not.toBe(before)
+    })
+    change("a page row changes", db => { db.run("UPDATE pages SET text = text || ' edited' WHERE page_id = 'pg001'") })
+    change("an image row changes", db => { db.run("UPDATE images SET width = width + 1") })
+
+    it("changes when the current version moves back", () => {
+      const { booksRoot } = book()
+      const first = withStorage(booksRoot, storage => {
+        const version = storage.putNodeData("image-filtering", "pg001", { images: [{ imageId: "first" }] })
+        storage.putNodeData("image-filtering", "pg001", { images: [{ imageId: "second" }] })
+        return version
+      })
+      const latest = token(booksRoot)
+      expect(withStorage(booksRoot, storage => storage.setCurrentNodeVersion("image-filtering", "pg001", first))).toBe(true)
+      expect(token(booksRoot)).not.toBe(latest)
+    })
+  })
+
+  it("RAC-24: a token that cannot be read leaves resume alone", () => {
+    const { booksRoot } = book()
+    withStorage(booksRoot, storage => {
+      storage.putNodeData("image-filtering", "pg001", { images: [] })
+      expect(readExtractRerunStatus(storage, false).contentToken).toMatch(/^[0-9a-f]{64}$/)
+      storage.readExtractContentToken = () => { throw new Error("unreadable") }
+      const unread = readExtractRerunStatus(storage, false)
+      expect(unread.contentToken).toBeNull()
+      expect(unread.actions).not.toContain("replace")
+      expect(unread.actions).not.toContain("retry")
     })
   })
 

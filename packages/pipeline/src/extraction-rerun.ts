@@ -67,9 +67,16 @@ export function readExtractRerunStatus(storage: Storage, runActive: boolean): Ex
   // the directory and table scan. decideExtractRerun applies the same rule.
   if (runActive) return { actions: [], attemptId, contentToken: null, blockedReason: "run-active" }
   const inspection = storage.inspectExtractOnly?.() ?? { extractOnly: false as const, reason: "unrecognized-content" as const, detail: "storage:uninspectable" }
+  // A token that cannot be read leaves resume alone: retry and replace need it.
+  let contentToken: string | null = null
+  if (inspection.extractOnly) {
+    try {
+      contentToken = storage.readExtractContentToken?.() ?? null
+    } catch { /* fail closed: no token, so no action that discards content */ }
+  }
   return decideExtractRerun({
     inspection, record, attemptId, runActive,
-    contentToken: inspection.extractOnly ? storage.readExtractContentToken?.() ?? null : null,
+    contentToken,
     pageCount: storage.getPages().length,
     stepRuns: storage.getStepRuns(),
     isPart: fs.existsSync(path.join(bookDir, "part.json")),
