@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 interface StubImage { imageId: string; width: number; height: number }
 interface StubRequest { log?: { taskType?: string }; context?: { images?: StubImage[] } }
-const stub = vi.hoisted(() => ({ calls: [] as string[], failReset: false }))
+const stub = vi.hoisted(() => ({ calls: [] as string[], failReset: false, failSummary: false }))
 vi.mock("@adt/llm", async original => ({
   ...await original<typeof import("@adt/llm")>(),
   createLLMModel: () => ({
@@ -16,7 +16,10 @@ vi.mock("@adt/llm", async original => ({
       stub.calls.push(task)
       const each = <T>(result: T) => ({ object: { images: (request.context?.images ?? []).map(image => ({ image_id: image.imageId, reasoning: "stub", ...result })) } })
       if (task === "metadata") return { object: { title: "Raven", authors: [], publisher: null, language_code: "en", cover_page_number: 1, reasoning: "stub" } }
-      if (task === "book-summary") return { object: { summary: "A stub summary." } }
+      if (task === "book-summary") {
+        if (stub.failSummary) throw new Error("fault after the new extraction completed")
+        return { object: { summary: "A stub summary." } }
+      }
       if (task === "image-meaningfulness") return each({ is_meaningful: true })
       if (task === "image-segmentation") return each({ needs_segmentation: false, segments: [] })
       if (task === "image-cropping") return each({ should_crop: false, crop_left: 0, crop_top: 0, crop_right: 1, crop_bottom: 1 })
@@ -72,7 +75,7 @@ beforeAll(async () => {
   createBook(label, fs.readFileSync(path.join(repo, "tests/fixtures/raven.pdf")), template, { start_page: 1, end_page: 2 })
   await createStageRunner().run(label, runOptions(template), { emit() {} })
 }, 120_000)
-beforeEach(() => { stub.calls.length = 0; stub.failReset = false })
+beforeEach(() => { stub.calls.length = 0; stub.failReset = false; stub.failSummary = false })
 afterAll(() => { for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true }) })
 
 interface Book {
@@ -320,6 +323,26 @@ describe("SPEC-0003 Extract replace", { timeout: 60_000 }, () => {
     stub.failReset = false
     expect(await run(extractRun(b.request("retry")))).toEqual({ type: "stage-run-complete", label })
     expect(b.record()).toMatchObject({ status: "complete" })
+    expect(statuses(b)).toEqual(allDone)
+  })
+
+  it("RAC-23: the reset clears the Extract step records, so a resume after an interrupted replace runs the later steps", async () => {
+    const b = book()
+    expect(statuses(b)).toEqual(allDone)
+    const { offered, run } = server(b.root)
+    // The new extraction completes, then the book summary fails.
+    stub.failSummary = true
+    expect((await run(extractRun(b.request()))).type).toBe("stage-run-error")
+    const settled = statuses(b)
+    // The older attempt's records are gone: only what this attempt ran is recorded.
+    expect(settled).toEqual({ extract: "done", metadata: "done", "book-summary": "error" })
+    expect(await offered()).toMatchObject({ actions: ["resume", "replace"] })
+
+    // A resume must run every step the failed replace did not finish.
+    stub.failSummary = false
+    stub.calls.length = 0
+    expect(await run(extractRun(b.request("resume")))).toEqual({ type: "stage-run-complete", label })
+    expect(stub.calls).toEqual(expect.arrayContaining(["book-summary", "book-outline", "image-meaningfulness"]))
     expect(statuses(b)).toEqual(allDone)
   })
 
