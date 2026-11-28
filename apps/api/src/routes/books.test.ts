@@ -360,6 +360,18 @@ describe("PUT /books/:label/config", () => {
     expect((await (await app.request("/books/receipt/config")).json()).config).toEqual({})
   })
 
+  it("returns an effective config that follows the book's default LLM for shipped task pins", async () => {
+    createTestBook("pins")
+    fs.writeFileSync(globalConfigPath, 'structure_types: {}\nrole_types: {}\ndefault_model: "anthropic:claude-sonnet-4-5"\npage_sectioning:\n  model: "openai:gpt-6.1-sol"\n  reasoning_effort: medium\n')
+    const app = createBookRoutes(tmpDir, undefined, globalConfigPath)
+    const save = async (config: Record<string, unknown>) => (await app.request("/books/pins/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ config, includeEffectiveConfig: true }) })).json()
+    const onClaude = await save({ concurrency: 4 })
+    expect(onClaude.activeConfig.merged.page_sectioning.model).toBeUndefined()
+    expect(onClaude.activeConfig.merged.page_sectioning.reasoning_effort).toBeUndefined()
+    const onOpenAi = await save({ default_model: "openai:gpt-6-luna" })
+    expect(onOpenAi.activeConfig.merged.page_sectioning).toMatchObject({ model: "openai:gpt-6.1-sol", reasoning_effort: "medium" })
+  })
+
   it("writes config overrides and returns them", async () => {
     createTestBook("put-config")
     const app = createBookRoutes(tmpDir)

@@ -202,6 +202,13 @@ export const TaskModelsResponse = z.object({
   defaultModel: z.string(),
   defaultReasoningEffort: ReasoningEffort.nullable(),
   tasks: z.array(TaskModelEntry),
+  /**
+   * The same tasks with their pins as the config file writes them, before
+   * `withApplicableTaskModels` drops the ones that don't apply under the
+   * default LLM. A book resolves its own default LLM, so its screen needs
+   * the global pins as written.
+   */
+  configuredTasks: z.array(TaskModelEntry).optional(),
 })
 export type TaskModelsResponse = z.infer<typeof TaskModelsResponse>
 

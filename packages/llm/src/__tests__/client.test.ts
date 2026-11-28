@@ -454,13 +454,13 @@ describe("createLLMModel timeout budget", () => {
     expect(requests.map((r) => r.timeoutMs)).toEqual([180_000, 360_000])
   })
 
-  it("does not retry a timeout when no budget was requested", async () => {
-    const { registry, generate } = makeRegistry()
+  it("retries a timeout once at double the default budget when none was requested", async () => {
+    const { registry, requests, generate } = makeRegistry()
     generate.mockRejectedValue(timeoutError())
     const llm = createLLMModel({ modelId: "fake:fake-1", registry, logLevel: "silent" })
 
     await expect(llm.generateObject({ schema, messages, maxRetries: 5 })).rejects.toThrow()
-    expect(generate).toHaveBeenCalledTimes(1)
+    expect(requests.map((r) => r.timeoutMs)).toEqual([90_000, 180_000])
   })
 })
 

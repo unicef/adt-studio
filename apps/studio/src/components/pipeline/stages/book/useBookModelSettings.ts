@@ -90,7 +90,8 @@ export function useBookModelSettings(bookLabel: string): ModelsTableProps & { on
       inheritedTasks: {
         defaultModel: platform.defaultModel,
         defaultReasoningEffort: clearedByBook(["default_reasoning_effort"]) ? null : platform.defaultReasoningEffort,
-        tasks: platform.tasks.map((task) => ({
+        // The global pins as written: the book's own default LLM decides which apply.
+        tasks: (platform.configuredTasks ?? platform.tasks).map((task) => ({
           ...task,
           model: clearedByBook(taskConfigPath(task, "model")) ? null : task.model,
           reasoningEffort: clearedByBook(taskConfigPath(task, "reasoning_effort")) ? null : task.reasoningEffort,

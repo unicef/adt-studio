@@ -48,6 +48,12 @@ const EFFORT_TIMEOUT_FACTOR: Partial<Record<ReasoningEffort, number>> = {
 
 const TIMEOUT_RETRY_FACTOR = 2
 
+// The budget the shared AI SDK adapter applies when a call carries none
+// (`DEFAULT_TIMEOUT_MS` in providers/shared/ai-sdk/structured-text.ts). Owning
+// it here lets the retry-once-at-double-budget rule cover providers with no
+// minimum request timeout, instead of failing on their first timeout.
+const DEFAULT_REQUEST_TIMEOUT_MS = 90_000
+
 function resolveEffectiveTimeoutMs(
   manifest: ProviderManifest,
   requestedTimeoutMs: number | undefined,
@@ -56,7 +62,7 @@ function resolveEffectiveTimeoutMs(
   const budgetMs = requestedTimeoutMs === undefined
     ? undefined
     : Math.round(requestedTimeoutMs * (effort ? EFFORT_TIMEOUT_FACTOR[effort] ?? 1 : 1))
-  if (manifest.minimumRequestTimeoutMs === undefined) return budgetMs
+  if (manifest.minimumRequestTimeoutMs === undefined) return budgetMs ?? DEFAULT_REQUEST_TIMEOUT_MS
   return Math.max(budgetMs ?? 0, manifest.minimumRequestTimeoutMs)
 }
 
