@@ -223,7 +223,8 @@ export function buildRuntimeTimecodeMap(
 // when renderPageHtml's output format changes (which book inputs don't capture).
 // Bump on any such change.
 // Regenerate bundles with round-trip metadata and staged imported presentation.
-const PACKAGING_FORMAT_VERSION = 19
+// v20 (#907): HTML is written as literal UTF-8 instead of numeric entities.
+const PACKAGING_FORMAT_VERSION = 20
 
 export interface ComputePackagingInputHashOptions {
   storage: Storage
