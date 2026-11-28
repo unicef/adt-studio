@@ -773,6 +773,18 @@ function findMissingPassage(sourceWords: string[], treeWords: string[]): string 
   )
 }
 
+// Count occurrences that may share their delimiting space, so two adjacent
+// printed copies of a sentence ("a b c a b c") are both counted.
+function countSourceOccurrences(sourceText: string, needle: string): number {
+  let count = 0
+  let from = sourceText.indexOf(needle)
+  while (from !== -1) {
+    count++
+    from = sourceText.indexOf(needle, from + needle.length - 1)
+  }
+  return count
+}
+
 function findDuplicatedLeafText(sourceWords: string[], leafTexts: string[]): string | null {
   const sourceText = ` ${sourceWords.join(" ")} `
   const hasSourceText = sourceWords.length >= FIDELITY_MIN_SOURCE_WORDS
@@ -786,7 +798,7 @@ function findDuplicatedLeafText(sourceWords: string[], leafTexts: string[]): str
   }
   for (const [key, treeCount] of occurrences) {
     if (treeCount < 2) continue
-    const sourceCount = hasSourceText ? sourceText.split(` ${key} `).length - 1 : 1
+    const sourceCount = hasSourceText ? countSourceOccurrences(sourceText, ` ${key} `) : 1
     if (treeCount <= Math.max(1, sourceCount)) continue
     const snippet = key.split(" ").slice(0, FIDELITY_SNIPPET_WORDS).join(" ")
     return (

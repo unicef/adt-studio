@@ -1747,6 +1747,18 @@ describe("findSourceFidelityIssues", () => {
       }),
     ).toEqual([])
   })
+
+  it("accepts two adjacent printed lines that differ only by a number", () => {
+    const first = "Dribble the basketball from 3 point line towards spot 1 near the center cone."
+    const second = "Dribble the basketball from 3 point line towards spot 2 near the center cone."
+    const page = [...sentences.slice(0, 10), first, second, ...sentences.slice(10)].join("\n")
+    expect(
+      findSourceFidelityIssues(page, {
+        reasoning: "",
+        sections: [makeTextSection([...sentences.slice(0, 10), first, second, ...sentences.slice(10)])],
+      }),
+    ).toEqual([])
+  })
 })
 
 describe("sectionPage source fidelity retries", () => {

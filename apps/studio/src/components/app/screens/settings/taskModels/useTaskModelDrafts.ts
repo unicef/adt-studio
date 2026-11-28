@@ -126,7 +126,11 @@ export function useTaskModelDrafts(defaultModelDraft: string, taskModels: TaskMo
   const effortOf = (id: string): TaskEffortState => {
     const draft = effortDrafts[id] ?? ""
     const support = providers.length > 0 ? reasoningEffortSupportFor(providers, effectiveModelOf(id)) : null
-    const inheritedLevel = platformTaskOf(id)?.reasoningEffort ?? (defaultEffort || inheritedDefaultEffort)
+    const platformTask = platformTaskOf(id)
+    // A pin that doesn't apply takes its effort with it, as when the pipeline drops it.
+    const platformEffort =
+      platformTask?.model && !taskModelApplies(platformTask.model, defaultModel) ? null : platformTask?.reasoningEffort
+    const inheritedLevel = platformEffort ?? (defaultEffort || inheritedDefaultEffort)
     const inherited = fitReasoningEffort(support, inheritedLevel) ?? support?.default
     const problem: EffortProblem =
       !draft || providers.length === 0

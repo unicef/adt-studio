@@ -233,6 +233,30 @@ describe("global task models", () => {
       body: JSON.stringify(body),
     })
 
+  it("drops shipped pins under a non-OpenAI default but returns them as written for a book's table", async () => {
+    writeConfig([
+      "structure_types: {}",
+      "role_types: {}",
+      "default_model: \"anthropic:claude-sonnet-4-5\"",
+      "page_sectioning:",
+      "  prompt: page_sectioning",
+      "  model: \"openai:gpt-6.1-sol\"",
+      "  reasoning_effort: medium",
+      "",
+    ].join("\n"))
+
+    type Task = { id: string; model: string | null; reasoningEffort: string | null }
+    const body = await (await app().request("/config/task-models")).json() as {
+      tasks: Task[]
+      configuredTasks: Task[]
+    }
+    expect(body.tasks.find((task) => task.id === "page_sectioning")).toMatchObject({ model: null, reasoningEffort: null })
+    expect(body.configuredTasks.find((task) => task.id === "page_sectioning")).toMatchObject({
+      model: "openai:gpt-6.1-sol",
+      reasoningEffort: "medium",
+    })
+  })
+
   it("lists step tasks and LLM render strategies with their prompts", async () => {
     writeConfig([
       "# keep this comment",

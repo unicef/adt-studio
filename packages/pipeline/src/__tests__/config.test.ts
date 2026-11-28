@@ -245,6 +245,14 @@ visual_review:
     expect(fs.readFileSync(global, "utf8")).toBe(globalYaml("anthropic:claude-sonnet-4-5"))
   })
 
+  it("drops OpenAI pins for a book with no config of its own", () => {
+    const { booksRoot, label, global } = setup("anthropic:claude-sonnet-4-5")
+    const config = loadBookConfig(label, booksRoot, global)
+    expect(config.page_sectioning?.model).toBeUndefined()
+    expect(config.page_sectioning?.reasoning_effort).toBeUndefined()
+    expect(config.visual_review?.model).toBeUndefined()
+  })
+
   it("lets a book's own default LLM decide which global pins apply", () => {
     const claudeBook = setup("openai:gpt-6-luna", `default_model: "anthropic:claude-sonnet-4-5"\n`)
     expect(loadConfig(claudeBook.global).page_sectioning?.model).toBe("openai:gpt-6.1-sol")
