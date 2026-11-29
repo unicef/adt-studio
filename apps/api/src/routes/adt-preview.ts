@@ -244,6 +244,20 @@ function getQuizData(storage: Storage, scopedPages = partScopedPages(storage)): 
   return { ...data, quizzes: data.quizzes.filter(quiz => pages.has(quiz.afterPageId)) }
 }
 
+/** The language's tts entries written for an authored element script. */
+function authoredTtsEntries(
+  storage: Storage,
+  lang: string,
+  elementAudioTextIds: Set<string>,
+): TTSOutput["entries"] {
+  if (elementAudioTextIds.size === 0) return []
+  const ttsData = (
+    storage.getLatestNodeData("tts", lang) ??
+    storage.getLatestNodeData("tts", lang.replace("-", "_"))
+  )?.data as TTSOutput | undefined
+  return (ttsData?.entries ?? []).filter((entry) => elementAudioTextIds.has(entry.textId))
+}
+
 function buildTextsMap(
   storage: Storage,
   lang: string,
@@ -867,9 +881,12 @@ export function createAdtPreviewRoutes(
       const elementAudioTextIds = collectElementAudioTextIds(storage)
       // Only an authored script whose audio is actually published may override
       // the element's own caption text; a muted or failed script keeps it.
-      // Derive the catalog only when this language has an authored entry.
+      // Derive the catalog only when this language's tts row has an authored
+      // entry; a script with no audio publishes nothing, so skip the cost.
       let published: Set<string> | null = null
-      const publishedIds = () => (published ??= includedSpeechIds(storage, parseBookLabel(c.req.param("label")), lang))
+      const publishedIds = () => (published ??= authoredTtsEntries(storage, lang, elementAudioTextIds).length === 0
+        ? new Set<string>()
+        : includedSpeechIds(storage, parseBookLabel(c.req.param("label")), lang))
       const authored = new Map<string, string>()
       for (const entry of previewSpeech(storage, parseBookLabel(c.req.param("label")), lang)) {
         if ((entry.status === "ready" || entry.fallbackReason) && entry.speechText !== null) {
@@ -907,14 +924,9 @@ export function createAdtPreviewRoutes(
       // Every book requests this file; skip the catalog derivation when there
       // is no authored audio at all.
       if (elementAudioTextIds.size === 0) return []
-      const legacyLang = lang.replace("-", "_")
-      const ttsData = (
-        storage.getLatestNodeData("tts", lang) ??
-        storage.getLatestNodeData("tts", legacyLang)
-      )?.data as TTSOutput | undefined
       // Return before the catalog derivation when this language has no
       // authored entry, so a book without audio in the language stays cheap.
-      const authoredEntries = (ttsData?.entries ?? []).filter((entry) => elementAudioTextIds.has(entry.textId))
+      const authoredEntries = authoredTtsEntries(storage, lang, elementAudioTextIds)
       if (authoredEntries.length === 0) return []
       const speechConfig = loadBookConfig(safeLabel, booksDir, configPath).speech
       const ready = includedSpeechIds(storage, safeLabel, lang)

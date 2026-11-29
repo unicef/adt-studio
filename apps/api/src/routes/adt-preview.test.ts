@@ -676,6 +676,11 @@ describe("ADT preview routes", () => {
     const app = createAdtPreviewRoutes(tmpDir, webAssetsDir, path.resolve(process.cwd(), "config.yaml"))
     const manifest = await app.request(`/books/${label}/adt-preview/content/i18n/en/element_audio.json`)
     expect(await manifest.json()).toEqual([])
+    // No audio was written for the script, so its speech is not published
+    // either: the element keeps its caption text.
+    const speech = await (await app.request(`/books/${label}/adt-preview/content/i18n/en/speech_texts.json`)).json() as Record<string, string>
+    expect(speech.pg001_im001).toBe("pg001_im001")
+    expect(speech.pg001_im001_audio).toBeUndefined()
   })
 
   // The preview manifest must resolve narrator names exactly the way the
