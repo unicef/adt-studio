@@ -8,8 +8,9 @@ import type { ImageClassificationOutput } from "@adt/types"
 import { createStageRunner } from "./stage-runner.js"
 import type { StageRunOptions } from "./stage-service.js"
 
-const { generateObject } = vi.hoisted(() => ({
+const { generateObject, extractPDF } = vi.hoisted(() => ({
   generateObject: vi.fn<(input: GenerateObjectOptions) => Promise<unknown>>(),
+  extractPDF: vi.fn<typeof import("@adt/pipeline").extractPDF>(),
 }))
 
 vi.mock("@adt/llm", async (importOriginal) => ({
@@ -21,7 +22,7 @@ vi.mock("@adt/llm", async (importOriginal) => ({
 // extraction/LLM steps are stubbed so the test enters through the Extract runner.
 vi.mock("@adt/pipeline", async (importOriginal) => ({
   ...await importOriginal<typeof import("@adt/pipeline")>(),
-  extractPDF: vi.fn(async () => {}),
+  extractPDF,
   extractMetadata: vi.fn(async () => ({ title: "Fixture", language_code: "en" })),
   generateBookSummary: vi.fn(async () => ({ summary: "Fixture" })),
   buildBookOutlineEvidence: vi.fn(() => []),
@@ -99,8 +100,9 @@ image_meaningfulness:
       fromStage: "extract", toStage: "extract",
       pageErrorPolicy: "ask", requestPageDecision: decide,
     }
-    const storage = createBookStorage("book", root)
-    try {
+    createBookStorage("book", root).close()
+    // Admission must see an empty book; the extraction step creates its pages.
+    extractPDF.mockReset().mockImplementation(async (_options, storage) => {
       for (const [index, pageId] of pageIds.entries()) {
         // Four copies of the logo are shareable. The two-page repeat must
         // still be judged on both pages, and pg002 has only a duplicate.
@@ -119,9 +121,8 @@ image_meaningfulness:
           images: hashes.map((hash, i) => image(`${pageId}_im00${i + 1}`, hash)),
         })
       }
-    } finally {
-      storage.close()
-    }
+      return "extracted"
+    })
     emit.mockReset()
     decide.mockReset().mockResolvedValue("skip")
     generateObject.mockReset().mockImplementation(async (input) => modelVerdict(input))
