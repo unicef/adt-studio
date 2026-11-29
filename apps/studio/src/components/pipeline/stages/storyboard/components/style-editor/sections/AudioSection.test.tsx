@@ -2,7 +2,7 @@
 import React from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import type { ElementAudioPageView } from "@/api/client"
 
 const calls = vi.hoisted(() => ({
@@ -37,6 +37,7 @@ vi.mock("@/components/pipeline/components/VersionPicker", () => ({
   },
 }))
 
+const { api } = await import("@/api/client")
 const { AudioSection } = await import("./AudioSection")
 const { ElementProvider } = await import("../element-context")
 
@@ -432,31 +433,22 @@ describe("AudioSection (SPEC-0014)", () => {
 
   it("surfaces a failed Speech Preparation instead of silently dropping the audio", async () => {
     calls.getElementAudio.mockResolvedValue(
-      view([{ nodeId: "pg001_im001", text: "Mago", sourcePageId: "pg001" }]),
-    )
-    calls.getTextCatalog.mockResolvedValue({
-      entries: [],
-      generatedAt: "now",
-      version: 1,
-      translations: {},
-      speechTexts: {
-        en: {
-          version: 1,
-          sourceSignature: "source",
-          entries: [
-            {
-              id: "pg001_im001_audio",
-              status: "failed",
-              failureReason: "Unsupported symbol",
-            },
-          ],
+      view([
+        {
+          nodeId: "pg001_im001",
+          text: "Mago",
+          sourcePageId: "pg001",
+          preparationFailure: { reason: "Unsupported symbol" },
         },
-      },
-    })
+      ]),
+    )
 
     render(<AudioSection dataId="pg001_im001" pageId="pg001" />, { wrapper: Providers })
 
-    expect(await screen.findByText("Preparation failed")).toBeTruthy()
+    const badge = await screen.findByText("Preparation failed")
+    expect(badge.getAttribute("title")).toBe("Unsupported symbol")
+    // The status rides on the element-audio view: no catalog read is needed.
+    expect(calls.getTextCatalog).not.toHaveBeenCalled()
   })
 
   it("unlocks the editor after Save even when an invalidated refetch never settles", async () => {
@@ -466,13 +458,28 @@ describe("AudioSection (SPEC-0014)", () => {
     calls.updateElementAudio.mockResolvedValue(
       view([{ nodeId: "pg001_im001", text: "Maga", sourcePageId: "pg001" }]),
     )
-    // The catalog loads once for the badge, then its refetch after the save
-    // never answers, like a read queued behind a slow API request.
+    // Another open view observes the catalog (e.g. Languages). It loads once,
+    // then its refetch after the save never answers, like a read queued behind
+    // a slow API request.
     calls.getTextCatalog
       .mockResolvedValueOnce(null)
       .mockImplementation(() => new Promise(() => {}))
 
-    render(<AudioSection dataId="pg001_im001" pageId="pg001" />, { wrapper: Providers })
+    function CatalogObserver() {
+      useQuery({
+        queryKey: ["books", "book", "text-catalog"],
+        queryFn: () => api.getTextCatalog("book"),
+        staleTime: 30_000,
+      })
+      return null
+    }
+    render(
+      <>
+        <CatalogObserver />
+        <AudioSection dataId="pg001_im001" pageId="pg001" />
+      </>,
+      { wrapper: Providers },
+    )
 
     const textarea = (await screen.findByLabelText(
       "Element audio script",

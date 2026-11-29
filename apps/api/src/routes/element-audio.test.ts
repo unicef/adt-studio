@@ -118,6 +118,29 @@ function texts(body: { entries: Array<{ nodeId: string; text: string }> }): Reco
   return Object.fromEntries(body.entries.map((item) => [item.nodeId, item.text]))
 }
 
+function speechRow(language: string, entries: Array<{ id: string; status: "ready" | "failed"; reason?: string }>) {
+  return {
+    language,
+    generatedAt: "2026-01-01T00:00:00.000Z",
+    entries: entries.map(({ id, status, reason }) => ({
+      id,
+      displayText: "text",
+      speechText: status === "ready" ? "text" : null,
+      changed: false,
+      transformations: [],
+      status,
+      failureReason: reason,
+      generation: {
+        mode: "unchanged",
+        generatedAt: "2026-01-01T00:00:00.000Z",
+        enabledTransformations: [],
+        sourceTextHash: "source",
+        contextHash: "context",
+      },
+    })),
+  }
+}
+
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "adt-element-audio-"))
   const db = storage()
@@ -882,6 +905,114 @@ describe("element-audio route (SPEC-0014)", () => {
     expect(conflicted.status).toBe(409)
     expect(conflicted.body.code).toBe("element-audio-conflict")
     expect((await get("pg001")).body.entries).toEqual([])
+  })
+
+  it("AC-1: carries a failed Speech Preparation on the entry, in any language", async () => {
+    await put("pg001", {
+      versions: {},
+      entries: [entry("pg001_im001", "Mago"), entry("pg001_im002", "Maga")],
+    })
+    const db = storage()
+    try {
+      db.putNodeData(
+        "core-tts-catalog",
+        "en",
+        speechRow("en", [
+          { id: "pg001_im001_audio", status: "ready" },
+          { id: "pg001_im002_audio", status: "ready" },
+        ]),
+      )
+      db.putNodeData(
+        "core-tts-catalog",
+        "fr",
+        speechRow("fr", [{ id: "pg001_im001_audio", status: "failed", reason: "Unsupported symbol" }]),
+      )
+    } finally {
+      db.close()
+    }
+
+    const view = (await get("pg001")).body
+    expect(view.entries).toEqual([
+      {
+        nodeId: "pg001_im001",
+        text: "Mago",
+        sourcePageId: "pg001",
+        preparationFailure: { reason: "Unsupported symbol" },
+      },
+      { nodeId: "pg001_im002", text: "Maga", sourcePageId: "pg001" },
+    ])
+  })
+
+  it("AC-1: a failed status for another element or an emptied script is not reported", async () => {
+    await put("pg001", {
+      versions: {},
+      entries: [entry("pg001_im001", "Mago"), entry("pg001_im002", "")],
+    })
+    const db = storage()
+    try {
+      db.putNodeData(
+        "core-tts-catalog",
+        "en",
+        speechRow("en", [
+          { id: "pg001_im002_audio", status: "failed" },
+          { id: "pg002_im001_audio", status: "failed" },
+        ]),
+      )
+    } finally {
+      db.close()
+    }
+
+    const view = (await get("pg001")).body
+    expect(view.entries.map((item: { preparationFailure?: unknown }) => item.preparationFailure)).toEqual([
+      undefined,
+      undefined,
+    ])
+  })
+
+  it("AC-22: the page-scoped read keeps first-page-wins for an id rendered on two pages", async () => {
+    // pg002 also renders pg001_im001 (legacy/import duplicate); pg001 comes first.
+    const db = storage()
+    try {
+      setRendering(db, "pg002", ["pg002_im001", "pg001_im001"])
+    } finally {
+      db.close()
+    }
+    // A second authored id that never renders keeps the scan going past pg001,
+    // so the duplicate on pg002 is actually seen and must lose.
+    const db2 = storage()
+    try {
+      db2.putNodeData("element-audio", "pg001", {
+        entries: [
+          { nodeId: "pg001_im001", text: "Mago" },
+          { nodeId: "gone_im001", text: "Absent" },
+        ],
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+    } finally {
+      db2.close()
+    }
+
+    expect((await get("pg001")).body.entries).toEqual([
+      { nodeId: "pg001_im001", text: "Mago", sourcePageId: "pg001" },
+    ])
+    expect((await get("pg002")).body.entries).toEqual([])
+  })
+
+  it("AC-22: an authored id rendered only on a later page resolves there", async () => {
+    const db = storage()
+    try {
+      db.putNodeData("element-audio", "pg001", {
+        entries: [{ nodeId: "pg002_im001", text: "Moved" }],
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+    } finally {
+      db.close()
+    }
+
+    expect((await get("pg001")).body.entries).toEqual([])
+    expect((await get("pg002")).body.entries).toEqual([
+      { nodeId: "pg002_im001", text: "Moved", sourcePageId: "pg001" },
+    ])
   })
 
   it("AC-1: a base version missing from history is a conflict", async () => {

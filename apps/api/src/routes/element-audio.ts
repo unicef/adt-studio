@@ -4,6 +4,7 @@ import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import {
+  CoreTtsCatalogOutput,
   ELEMENT_AUDIO_NODE,
   ElementAudioEntry,
   ElementAudioOutput,
@@ -34,6 +35,8 @@ const ElementAudioPutBody = z
   })
   .strict()
 
+const CORE_TTS_CATALOG_NODE = "core-tts-catalog"
+
 interface StoredRow {
   pageId: string
   version: number
@@ -44,6 +47,9 @@ interface PageViewEntry {
   nodeId: string
   text: string
   sourcePageId: string
+  /** Present when Speech Preparation failed for the script in any language, so
+   *  the editor can say why no audio is produced without reading the catalog. */
+  preparationFailure?: { reason?: string }
 }
 
 interface PageView {
@@ -89,17 +95,43 @@ function currentVersions(rows: Map<string, StoredRow>): Record<string, number> {
   return Object.fromEntries([...rows.values()].map((row) => [row.pageId, row.version]))
 }
 
+/** Speech Preparation failures for the given synthetic `${nodeId}_audio` ids,
+ *  across every language scope: a failed translation also leaves the element
+ *  silent. `getReadyCoreTtsEntries` omits failed entries, so this is the only
+ *  hint the author gets. Reads only the small core-tts rows, never the catalog. */
+function readPreparationFailures(
+  storage: Storage,
+  nodeIds: readonly string[],
+): Map<string, { reason?: string }> {
+  const failures = new Map<string, { reason?: string }>()
+  if (nodeIds.length === 0) return failures
+  const byTextId = new Map(nodeIds.map((nodeId) => [elementAudioTextId(nodeId), nodeId]))
+  for (const scope of storage.getNodeItemIds(CORE_TTS_CATALOG_NODE)) {
+    const row = storage.getLatestNodeData(CORE_TTS_CATALOG_NODE, scope)
+    if (!row) continue
+    const parsed = CoreTtsCatalogOutput.safeParse(row.data)
+    if (!parsed.success) continue
+    for (const speech of parsed.data.entries) {
+      const nodeId = byTextId.get(speech.id)
+      if (nodeId && speech.status === "failed" && !failures.has(nodeId)) {
+        failures.set(nodeId, speech.failureReason ? { reason: speech.failureReason } : {})
+      }
+    }
+  }
+  return failures
+}
+
 /** The inspector lists the elements in the order they render on the page.
  *  The page's own row version is always part of the save baseline, even when
  *  all of its entries are currently orphaned or pruned: a new entry is written
- *  to that row. `locations` must reflect the current rendering in the same
- *  transaction; the PUT reuses its map because it only writes `element-audio`. */
+ *  to that row. Locations are resolved only for the authored ids (first page
+ *  wins, as in the catalog), so the read does not scale with the whole book. The
+ *  rendering must be read in the same transaction as the rows. */
 function buildPageView(
   storage: Storage,
   pageId: string,
   pages: PageData[],
   rows: Map<string, StoredRow>,
-  locations?: ReadonlyMap<string, { pageId: string }>,
 ): PageView {
   const versions = new Map<string, number>()
   const entries: PageViewEntry[] = []
@@ -107,9 +139,10 @@ function buildPageView(
   const own = rows.get(pageId)
   if (own) versions.set(pageId, own.version)
 
-  const hasEntries = [...rows.values()].some((row) => row.entries.length > 0)
-  if (hasEntries) {
-    for (const [nodeId, location] of locations ?? buildElementLocationIndex(storage, pages)) {
+  const authored = new Set<string>()
+  for (const row of rows.values()) for (const entry of row.entries) authored.add(entry.nodeId)
+  if (authored.size > 0) {
+    for (const [nodeId, location] of buildElementLocationIndex(storage, pages, authored)) {
       if (location.pageId !== pageId) continue
       const source = sourceRowsFor(rows, nodeId)[0]
       if (!source) continue
@@ -118,6 +151,15 @@ function buildPageView(
       versions.set(source.pageId, source.version)
       entries.push({ nodeId, text: entry.text, sourcePageId: source.pageId })
     }
+  }
+
+  const failures = readPreparationFailures(
+    storage,
+    entries.filter((entry) => entry.text.trim() !== "").map((entry) => entry.nodeId),
+  )
+  for (const entry of entries) {
+    const failure = failures.get(entry.nodeId)
+    if (failure) entry.preparationFailure = failure
   }
 
   return { pageId, versions: Object.fromEntries(versions), entries }
@@ -299,7 +341,6 @@ export function createElementAudioRoutes(booksDir: string): Hono {
           // `sourcePageId` is only a hint: the canonical row wins, so authoring
           // a moved element under its new page merges instead of forking.
           const groups = new Map<string, PageViewEntry[]>()
-          let locations: Map<string, { pageId: string }> | undefined
           for (const entry of parsed.data.entries) {
             const sources = sourceRowsFor(rows, entry.nodeId)
             if (sources.length > 1) {
@@ -332,7 +373,14 @@ export function createElementAudioRoutes(booksDir: string): Hono {
                 message: `New element audio for ${entry.nodeId} must be authored under the current page ${pageId}.`,
               })
             }
-            locations ??= buildElementLocationIndex(storage, pages)
+            // Only this element and its synthetic id matter, so the lookup
+            // stays scoped (first page wins, as for the catalog).
+            const syntheticId = elementAudioTextId(entry.nodeId)
+            const locations = buildElementLocationIndex(
+              storage,
+              pages,
+              new Set([entry.nodeId, syntheticId]),
+            )
             if (locations.get(entry.nodeId)?.pageId !== pageId) {
               throw new HTTPException(400, {
                 message: `Element ${entry.nodeId} is not rendered on page ${pageId}.`,
@@ -341,7 +389,6 @@ export function createElementAudioRoutes(booksDir: string): Hono {
             // The synthetic catalog id is how the matched audio reaches the
             // element, so a rendered element already using it would lose its
             // display text in the export. Legacy books can have one.
-            const syntheticId = elementAudioTextId(entry.nodeId)
             if (locations.has(syntheticId)) {
               throw new ElementAudioIdCollision(
                 `Element ${entry.nodeId} cannot use ${syntheticId}: the id is already rendered on page ${locations.get(syntheticId)?.pageId}.`,
@@ -389,7 +436,7 @@ export function createElementAudioRoutes(booksDir: string): Hono {
           }
 
           const nextRows = writes.length > 0 ? readRows(storage) : rows
-          return c.json(buildPageView(storage, pageId, pages, nextRows, locations))
+          return c.json(buildPageView(storage, pageId, pages, nextRows))
         })
       } catch (err) {
         if (err instanceof ElementAudioConflict) {

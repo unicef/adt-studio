@@ -831,6 +831,8 @@ export interface ElementAudioEntry {
   text: string
   /** Page whose artifact row authored this entry (page membership). */
   sourcePageId: string
+  /** Set when Speech Preparation failed for this script in any language. */
+  preparationFailure?: { reason?: string }
 }
 
 export interface ElementAudioPageView {

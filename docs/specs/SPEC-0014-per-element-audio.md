@@ -275,14 +275,19 @@ merge.
 because the entry is merged into the row that authored it. This is intended: the route preserves
 authored text across moves and the catalog, not the route, decides where it surfaces.
 
-**Read cost (known, deferred to PR 3).** `GET` and `PUT` resolve membership with
-`buildElementLocationIndex`, which parses every page's rendered HTML, so exact catalog parity costs work
-that grows with the book once any script exists (measured on a 172-page book: about 22 ms with no script,
-about 410 ms per `GET` and about 430 ms per `PUT` with one script). The index is skipped while the book
-has no script. PR 3 must make the read page-scoped (parse this page, then check earlier pages only for
-the authored ids found here, keeping first-page-wins) or cache the index per book keyed by the
-`web-rendering` and `page-sectioning` versions it read, before the inspector calls `GET` on every page
-or selection change.
+**Read cost (resolved in PR 3).** `buildElementLocationIndex` used to parse every page's rendered HTML on
+every `GET` and `PUT` (measured on a 172-page book: about 22 ms with no script, about 410 ms per `GET`
+and about 430 ms per `PUT` with one script). The route now asks for a scoped index
+(`buildElementLocationIndex(storage, pages, authoredIds)`): pages run in the same order, so
+first-page-wins is unchanged for an id rendered on two pages; a section is parsed only when its raw HTML
+mentions an authored id; and the scan stops once every authored id has a location. The index is still
+skipped while the book has no script. A `PUT` resolves only the new element and its synthetic id.
+
+**Speech Preparation status on the view (PR 3).** Each view entry carries
+`preparationFailure?: { reason? }` when `${nodeId}_audio` failed Speech Preparation in any language
+scope, read from the small `core-tts-catalog` rows. The inspector shows its "Preparation failed" badge
+from this, so it never reads the whole `text-catalog`, which also removes the catalog rebuild from the
+editor's critical path. The status is empty for a script with blank text.
 
 **Why a versions map, not one `baseVersion` (R-20).** The artifact is keyed by the page each script
 was authored under (R-14), but a page's view can hold entries from several rows once images move. A
@@ -600,11 +605,11 @@ earlier. (The four are tracked as #895–#898 under #894.)
 2. **PR 2 — API, no UI.** The `element-audio` read/write route with immediate save and the
    `versions`-map merge/409, `RestorableNode` registration, a `GET` that resolves by `nodeId` across
    pages (page membership), and the per-page image-id validation. Value: the script can be saved and
-   versioned through the API. PR 3 owns the client-side query invalidation and the read-cost fix
-   named in §1.
+   versioned through the API. PR 3 owns the client-side query invalidation, the read-cost fix and the
+   per-entry `preparationFailure` named in §1.
 3. **PR 3 — authoring.** The Storyboard inspector section in the **classic** `StyleEditorPanel`
-   (unconditional pattern, so it also works on fixed-layout books), the page-scoped or cached
-   element-location read (§1, read cost), the immediate-save wiring, the `VersionPicker` and
+   (unconditional pattern, so it also works on fixed-layout books), the page-scoped
+   element-location read and the per-entry `preparationFailure` (§1), the immediate-save wiring, the `VersionPicker` and
    `VersionedStep` registration, i18n, the filter that hides `${nodeId}_audio` from the
    Languages/Core TTS editors, and the **bundle `texts.json` exclusion** so the script never appears
    as page text while the UI exists. Value: the author can write the script.

@@ -31,7 +31,10 @@ export function AudioSection({ dataId, pageId }: AudioSectionProps) {
     queryKey,
     queryFn: () => api.getElementAudio(bookLabel!, pageId),
     enabled: !!bookLabel,
-    staleTime: Infinity,
+    // The view also carries the Speech Preparation status, which changes when
+    // a pipeline run finishes. Refetching is safe under an open draft: the
+    // draft keeps the versions map it started from (see versionsRef below).
+    staleTime: 30_000,
   })
 
   const entry = query.data?.entries.find((candidate) => candidate.nodeId === dataId)
@@ -39,23 +42,12 @@ export function AudioSection({ dataId, pageId }: AudioSectionProps) {
   const version = query.data?.versions[sourcePageId]
   const savedText = entry?.text ?? ""
 
-  // Surface a failed Speech Preparation: `getReadyCoreTtsEntries` omits failed
-  // entries, so without this badge the authored script would silently produce
-  // no audio. Check every language scope: a failed translation also matters.
-  const catalogQuery = useQuery({
-    queryKey: ["books", bookLabel, "text-catalog"],
-    queryFn: () => api.getTextCatalog(bookLabel!),
-    enabled: !!bookLabel,
-    staleTime: 30_000,
-  })
-  const preparationFailure = useMemo(() => {
-    const id = `${dataId}_audio`
-    for (const scope of Object.values(catalogQuery.data?.speechTexts ?? {})) {
-      const speech = scope.entries.find((candidate) => candidate.id === id)
-      if (speech?.status === "failed") return speech.failureReason ?? true
-    }
-    return undefined
-  }, [catalogQuery.data?.speechTexts, dataId])
+  // Surface a failed Speech Preparation: failed entries are omitted from the
+  // ready set, so without this badge the authored script would silently produce
+  // no audio. The element-audio view carries it, so no catalog read is needed.
+  const preparationFailure = entry?.preparationFailure
+    ? (entry.preparationFailure.reason ?? true)
+    : undefined
 
   const [value, setValue] = useState(savedText)
   const [baseline, setBaseline] = useState(savedText)
