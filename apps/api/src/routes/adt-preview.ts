@@ -598,9 +598,10 @@ export function createAdtPreviewRoutes(
     ].map(entry => entry.id))
     return entries.filter(entry => ids.has(entry.id))
   }
-  function includedSpeechIds(storage: Storage, label: string, language: string, voiceSlot?: VoiceSlot, kind: "audio" | "timestamps" = "audio") {
+  // `outputs` lets a handler that needs several slots derive the catalog once.
+  function includedSpeechIds(storage: Storage, label: string, language: string, voiceSlot?: VoiceSlot, kind: "audio" | "timestamps" = "audio", outputs?: ReturnType<typeof catalogOutputs>) {
     const usableSpeech = new Set(previewSpeech(storage, label, language).filter((entry) => entry.speechText?.trim()).map((entry) => entry.id))
-    return new Set(catalogOutputs(storage, label, booksDir, promptsDir, configPath)
+    return new Set((outputs ?? catalogOutputs(storage, label, booksDir, promptsDir, configPath))
       .filter((output) => output.identity.kind === kind && output.identity.language === language && (!voiceSlot || output.identity.voiceSlot === voiceSlot) && output.usable && !output.excluded && usableSpeech.has(output.identity.id))
       .map((output) => output.identity.id))
   }
@@ -866,9 +867,9 @@ export function createAdtPreviewRoutes(
       const elementAudioTextIds = collectElementAudioTextIds(storage)
       // Only an authored script whose audio is actually published may override
       // the element's own caption text; a muted or failed script keeps it.
-      const published = elementAudioTextIds.size > 0
-        ? includedSpeechIds(storage, parseBookLabel(c.req.param("label")), lang)
-        : new Set<string>()
+      // Derive the catalog only when this language has an authored entry.
+      let published: Set<string> | null = null
+      const publishedIds = () => (published ??= includedSpeechIds(storage, parseBookLabel(c.req.param("label")), lang))
       const authored = new Map<string, string>()
       for (const entry of previewSpeech(storage, parseBookLabel(c.req.param("label")), lang)) {
         if ((entry.status === "ready" || entry.fallbackReason) && entry.speechText !== null) {
@@ -879,7 +880,7 @@ export function createAdtPreviewRoutes(
             ? parseElementAudioTextId(entry.id)
             : null
           if (elementId) {
-            if (published.has(entry.id)) authored.set(elementId, entry.speechText)
+            if (publishedIds().has(entry.id)) authored.set(elementId, entry.speechText)
           } else {
             map[entry.id] = entry.speechText
           }
@@ -911,12 +912,15 @@ export function createAdtPreviewRoutes(
         storage.getLatestNodeData("tts", lang) ??
         storage.getLatestNodeData("tts", legacyLang)
       )?.data as TTSOutput | undefined
+      // Return before the catalog derivation when this language has no
+      // authored entry, so a book without audio in the language stays cheap.
+      const authoredEntries = (ttsData?.entries ?? []).filter((entry) => elementAudioTextIds.has(entry.textId))
+      if (authoredEntries.length === 0) return []
       const speechConfig = loadBookConfig(safeLabel, booksDir, configPath).speech
       const ready = includedSpeechIds(storage, safeLabel, lang)
       const ids = new Set<string>()
-      for (const entry of ttsData?.entries ?? []) {
+      for (const entry of authoredEntries) {
         if (!ready.has(entry.textId)) continue
-        if (!elementAudioTextIds.has(entry.textId)) continue
         // Match audios.json: an explicit mute leaves no playable key, so the
         // manifest must not advertise a trigger (AC-10/AC-21).
         if (isTtsExcluded(entry.textId, speechConfig, elementAudioTextIds)) continue
@@ -989,11 +993,11 @@ export function createAdtPreviewRoutes(
         storage.getLatestNodeData("tts", lang) ??
         storage.getLatestNodeData("tts", legacyLang)
       const ttsData = ttsRow?.data as TTSOutput | undefined
-      const readySpeechIds = includedSpeechIds(storage, safeLabel, lang, "primary")
-      const elementAudioTextIds = collectElementAudioTextIds(storage)
+      const elementAudioTextIds = authoredElementAudioIds
       const authored = new Map<string, string>()
       const map: Record<string, string> = {}
       if (ttsData?.entries) {
+        const readySpeechIds = includedSpeechIds(storage, safeLabel, lang, "primary")
         for (const entry of ttsData.entries) {
           if (!readySpeechIds.has(entry.textId)) continue
           if (isTtsExcluded(entry.textId, speechConfig, authoredElementAudioIds)) continue
@@ -1030,11 +1034,13 @@ export function createAdtPreviewRoutes(
         storage.getLatestNodeData("tts", lang) ??
         storage.getLatestNodeData("tts", legacyLang)
       )?.data as TTSOutput | undefined
+      const voiceLabel = parseBookLabel(c.req.param("label"))
+      const outputs = catalogOutputs(storage, voiceLabel, booksDir, promptsDir, configPath)
       const readySpeechIds = {
-        primary: includedSpeechIds(storage, parseBookLabel(c.req.param("label")), lang, "primary"),
-        secondary: includedSpeechIds(storage, parseBookLabel(c.req.param("label")), lang, "secondary"),
+        primary: includedSpeechIds(storage, voiceLabel, lang, "primary", "audio", outputs),
+        secondary: includedSpeechIds(storage, voiceLabel, lang, "secondary", "audio", outputs),
       }
-      const elementAudioTextIds = collectElementAudioTextIds(storage)
+      const elementAudioTextIds = authoredElementAudioIds
       const authoredBySlot: Record<VoiceSlot, Map<string, string>> = {
         primary: new Map(),
         secondary: new Map(),
@@ -1102,12 +1108,15 @@ export function createAdtPreviewRoutes(
     const timecodes = withStorage(c.req.param("label"), (storage) => {
       const timestamps = getWordTimestamps(storage, lang)
       const authoredElementAudioIds = collectElementAudioTextIds(storage)
+      const outputs = bookConfig.speech?.word_highlighting === true
+        ? catalogOutputs(storage, safeLabel, booksDir, promptsDir, configPath)
+        : undefined
       return {
         primary: bookConfig.speech?.word_highlighting === true
-          ? buildRuntimeTimecodeMap(timestamps, bookConfig.speech, includedSpeechIds(storage, safeLabel, lang, "primary", "timestamps"), "primary", authoredElementAudioIds)
+          ? buildRuntimeTimecodeMap(timestamps, bookConfig.speech, includedSpeechIds(storage, safeLabel, lang, "primary", "timestamps", outputs), "primary", authoredElementAudioIds)
           : {},
         secondary: bookConfig.speech?.word_highlighting === true
-          ? buildRuntimeTimecodeMap(timestamps, bookConfig.speech, includedSpeechIds(storage, safeLabel, lang, "secondary", "timestamps"), "secondary", authoredElementAudioIds)
+          ? buildRuntimeTimecodeMap(timestamps, bookConfig.speech, includedSpeechIds(storage, safeLabel, lang, "secondary", "timestamps", outputs), "secondary", authoredElementAudioIds)
           : {},
       }
     })

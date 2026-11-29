@@ -2002,6 +2002,221 @@ describe("packageAdtWeb", () => {
     )
   })
 
+  it("AC-18: an authored script replaces the element's easy-read audio and speech", async () => {
+    const bookDir = path.join(tmpDir, "easy-book")
+    const webAssetsDir = path.join(tmpDir, "easy-assets-web")
+    const audioDir = path.join(bookDir, "audio", "en")
+    fs.mkdirSync(bookDir, { recursive: true })
+    fs.mkdirSync(audioDir, { recursive: true })
+    createWebAssets(webAssetsDir)
+    fs.writeFileSync(path.join(audioDir, "pg001_im001_audio.mp3"), "audio")
+    fs.writeFileSync(path.join(audioDir, "pg001_im001_audio--secondary.mp3"), "audio-secondary")
+    fs.writeFileSync(path.join(audioDir, "pg001_im001_easy_read.mp3"), "audio-easy-read")
+    fs.writeFileSync(path.join(audioDir, "pg001_im001.mp3"), "caption-audio")
+
+    const pages: PageData[] = [{ pageId: "pg001", pageNumber: 1, text: "Page one" }]
+
+    const storage = createMockStorage(pages, {
+      "web-rendering": {
+        pg001: {
+          sections: [
+            {
+              sectionIndex: 0,
+              sectionType: "content",
+              reasoning: "ok",
+              html: '<img data-id="pg001_im001" alt="Mago" />',
+            },
+          ],
+        },
+      },
+      "page-sectioning": {
+        pg001: {
+          reasoning: "ok",
+          sections: [
+            {
+              sectionId: "pg001_sec001",
+              sectionType: "content",
+              nodes: [],
+              backgroundColor: "#fff",
+              textColor: "#000",
+              pageNumber: 1,
+              isPruned: false,
+            },
+          ],
+        },
+      },
+      "element-audio": {
+        pg001: {
+          entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+          generatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      },
+      "core-tts-catalog": {
+        en: {
+          language: "en",
+          generatedAt: "2026-01-01T00:00:00.000Z",
+          entries: [
+            {
+              id: "pg001_im001_audio",
+              displayText: "Mago",
+              speechText: "Mago",
+              changed: false,
+              transformations: [],
+              status: "ready",
+              generation: {
+                mode: "unchanged",
+                generatedAt: "2026-01-01T00:00:00.000Z",
+                enabledTransformations: [],
+                sourceTextHash: "source",
+                contextHash: "context",
+              },
+            },
+            {
+              id: "pg001_im001_easy_read",
+              displayText: "Mago easy",
+              speechText: "Mago easy",
+              changed: false,
+              transformations: [],
+              status: "ready",
+              generation: {
+                mode: "unchanged",
+                generatedAt: "2026-01-01T00:00:00.000Z",
+                enabledTransformations: [],
+                sourceTextHash: "source",
+                contextHash: "context",
+              },
+            },
+            {
+              // The image's own caption is a different catalog entry; the
+              // authored script must still win under the element id.
+              id: "pg001_im001",
+              displayText: "Caption",
+              speechText: "Caption speech",
+              changed: false,
+              transformations: [],
+              status: "ready",
+              generation: {
+                mode: "unchanged",
+                generatedAt: "2026-01-01T00:00:00.000Z",
+                enabledTransformations: [],
+                sourceTextHash: "source",
+                contextHash: "context",
+              },
+            },
+          ],
+        },
+      },
+      tts: {
+        en: {
+          entries: [
+            {
+              textId: "pg001_im001_audio",
+              language: "en",
+              fileName: "pg001_im001_audio.mp3",
+              voice: "alloy",
+              model: "gpt-4o-mini-tts",
+              cached: false,
+            },
+            {
+              textId: "pg001_im001_audio",
+              language: "en",
+              fileName: "pg001_im001_audio--secondary.mp3",
+              voice: "shimmer",
+              voiceSlot: "secondary",
+              model: "gpt-4o-mini-tts",
+              cached: false,
+            },
+            {
+              textId: "pg001_im001_easy_read",
+              language: "en",
+              fileName: "pg001_im001_easy_read.mp3",
+              voice: "alloy",
+              model: "gpt-4o-mini-tts",
+              cached: false,
+            },
+            {
+              // Written after the authored entry: the post-pass, not the order,
+              // decides the winner under `pg001_im001`.
+              textId: "pg001_im001",
+              language: "en",
+              fileName: "pg001_im001.mp3",
+              voice: "alloy",
+              model: "gpt-4o-mini-tts",
+              cached: false,
+            },
+          ],
+          generatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      },
+      "text-catalog": {
+        book: {
+          entries: [{ id: "pg001_im001", text: "Caption", pageId: "pg001" }],
+          generatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      },
+      "easy-read": {
+        book: {
+          generatedAt: "2026-01-02T00:00:00.000Z",
+          blocks: [
+            {
+              pageId: "pg001",
+              pageNumber: 1,
+              sectionId: "pg001_sec001",
+              sectionIndex: 0,
+              sectionType: "content",
+              entries: [
+                {
+                  sourceId: "pg001_im001",
+                  easyReadId: "pg001_im001_easy_read",
+                  originalText: "Caption",
+                  text: "Mago easy",
+                  pageId: "pg001",
+                  sectionId: "pg001_sec001",
+                  sectionIndex: 0,
+                },
+              ],
+            },
+          ],
+        },
+      },
+      "tts-timestamps": {
+        en: {
+          entries: {
+            pg001_im001_audio: {
+              textId: "pg001_im001_audio",
+              language: "en",
+              duration: 0.5,
+              words: [{ word: "Mago", start: 0, end: 0.5 }],
+            },
+          },
+          generatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      },
+    })
+
+    await packageAdtWeb(storage, {
+      bookDir,
+      label: "book",
+      language: "en",
+      outputLanguages: ["en"],
+      title: "Book Title",
+      webAssetsDir,
+    })
+
+    const localeDir = path.join(bookDir, "adt", "content", "i18n", "en")
+    const read = (file: string) =>
+      JSON.parse(fs.readFileSync(path.join(localeDir, file), "utf-8")) as Record<string, unknown>
+
+    // Easy Read is on for this book, so its text is present; the element's
+    // easy-read speech and audio are not, because the authored script wins.
+    expect((read("texts.json") as Record<string, string>).pg001_im001_easy_read).toBe("Mago easy")
+    expect(read("audios.json")).toEqual({ pg001_im001: "pg001_im001_audio.mp3" })
+    expect(read("speech_texts.json")).toEqual({ pg001_im001: "Mago" })
+    const voices = read("audio_voices.json") as { voices: Record<string, { audios: Record<string, string> }> }
+    expect(voices.voices.primary.audios).toEqual({ pg001_im001: "pg001_im001_audio.mp3" })
+    expect(voices.voices.secondary.audios).toEqual({ pg001_im001: "pg001_im001_audio--secondary.mp3" })
+  })
+
   it("AC-21: a muted authored script keeps the caption speech text", async () => {
     const bookDir = path.join(tmpDir, "muted-book")
     const webAssetsDir = path.join(tmpDir, "muted-assets-web")

@@ -613,6 +613,71 @@ describe("ADT preview routes", () => {
     expect(mutedSpeech.pg001_im001_audio).toBeUndefined()
   })
 
+  it("lists no element in element_audio.json when the authored audio is not published", async () => {
+    const storage = createBookStorage(label, tmpDir)
+    try {
+      putReadyCoreTts(storage, "pg001_im001_audio", "pg001_im001")
+      storage.putNodeData("element-audio", `${label}_p1`, {
+        entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+      // The script has a tts row but its audio file is gone, so nothing is
+      // published and the manifest must not advertise a trigger (AC-10).
+      for (const suffix of ["", "--secondary"]) {
+        fs.rmSync(path.join(storage.bookDir, "audio", "en", `pg001_im001_audio${suffix}.mp3`))
+      }
+      storage.putNodeData("tts", "en", {
+        entries: ["pg001_im001_audio", "pg001_im001"].map((textId) => ({
+          textId,
+          language: "en",
+          fileName: `${textId}.mp3`,
+          voice: "alloy",
+          model: "gpt-4o-mini-tts",
+          cached: false,
+        })),
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+    } finally {
+      storage.close()
+    }
+
+    const app = createAdtPreviewRoutes(tmpDir, webAssetsDir, path.resolve(process.cwd(), "config.yaml"))
+    const manifest = await app.request(`/books/${label}/adt-preview/content/i18n/en/element_audio.json`)
+    expect(await manifest.json()).toEqual([])
+    // The element keeps its own caption audio.
+    const audios = await app.request(`/books/${label}/adt-preview/content/i18n/en/audios.json`)
+    expect(await audios.json()).toEqual({ pg001_im001: "pg001_im001.mp3" })
+  })
+
+  it("serves an empty element_audio.json for a language with no authored entry, even if a script exists", async () => {
+    const storage = createBookStorage(label, tmpDir)
+    try {
+      putReadyCoreTts(storage, "pg001_im001_audio", "pg001_im001")
+      storage.putNodeData("element-audio", `${label}_p1`, {
+        entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+      // Only the caption has audio in this language.
+      storage.putNodeData("tts", "en", {
+        entries: [{
+          textId: "pg001_im001",
+          language: "en",
+          fileName: "pg001_im001.mp3",
+          voice: "alloy",
+          model: "gpt-4o-mini-tts",
+          cached: false,
+        }],
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+    } finally {
+      storage.close()
+    }
+
+    const app = createAdtPreviewRoutes(tmpDir, webAssetsDir, path.resolve(process.cwd(), "config.yaml"))
+    const manifest = await app.request(`/books/${label}/adt-preview/content/i18n/en/element_audio.json`)
+    expect(await manifest.json()).toEqual([])
+  })
+
   // The preview manifest must resolve narrator names exactly the way the
   // packaged bundle does — otherwise the Speech view shows an opaque voice ID
   // for a voice the export names properly.
