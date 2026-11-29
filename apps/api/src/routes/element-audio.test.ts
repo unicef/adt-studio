@@ -1,5 +1,6 @@
 import fs from "node:fs"
 import os from "node:os"
+import { createRequire } from "node:module"
 import path from "node:path"
 import { Hono } from "hono"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
@@ -868,5 +869,45 @@ describe("element-audio route (SPEC-0014)", () => {
 
     expect(conflicted.status).toBe(409)
     expect(conflicted.body.code).toBe("element-audio-conflict")
+  })
+
+  it("AC-1: a version for a row that does not exist is a conflict", async () => {
+    // The client claims it loaded pg001 at v1, but no row exists (it was
+    // deleted). Treating that as an empty baseline would hide the loss.
+    const conflicted = await put("pg001", {
+      versions: { pg001: 1 },
+      entries: [entry("pg001_im001", "Mago")],
+    })
+
+    expect(conflicted.status).toBe(409)
+    expect(conflicted.body.code).toBe("element-audio-conflict")
+    expect((await get("pg001")).body.entries).toEqual([])
+  })
+
+  it("AC-1: a base version missing from history is a conflict", async () => {
+    await put("pg001", { versions: {}, entries: [entry("pg001_im001", "Mago")] })
+    await put("pg001", { versions: { pg001: 1 }, entries: [entry("pg001_im001", "Maga")] })
+    await put("pg001", { versions: { pg001: 2 }, entries: [entry("pg001_im001", "Magu")] })
+
+    // History retirement can drop an old version. v1 is below current (v3) but
+    // no longer readable, so the stale save cannot be diffed and must refresh.
+    const sqlite = createRequire(import.meta.url)("node-sqlite3-wasm")
+    const raw = new sqlite.Database(path.join(root, label, `${label}.db`))
+    try {
+      raw.run(
+        "DELETE FROM node_data WHERE node = 'element-audio' AND item_id = 'pg001' AND version = 1",
+      )
+    } finally {
+      raw.close()
+    }
+
+    const conflicted = await put("pg001", {
+      versions: { pg001: 1 },
+      entries: [entry("pg001_im001", "Otro")],
+    })
+
+    expect(conflicted.status).toBe(409)
+    expect(conflicted.body.code).toBe("element-audio-conflict")
+    expect(conflicted.body.versions).toEqual({ pg001: 3 })
   })
 })
