@@ -9,6 +9,7 @@
     nodes — RenderNode[]
     parent_structure — structure of the container rendering these children
 {%- endcomment -%}
+{%- assign list_parents = "list_item,table_cell,activity_option" | split: "," -%}
 {%- for node in nodes -%}
 {%- unless forloop.first %} {% endunless -%}
 {%- if node.role == "image" -%}
@@ -17,7 +18,7 @@
 <span class="font-mono" data-id="{{ node.node_id | escape }}">{{ node.text | escape }}</span>
 {%- elsif node.role -%}
 <span data-id="{{ node.node_id | escape }}">{{ node.text | escape }}</span>
-{%- elsif parent_structure == "list_item" and node.structure == "list" -%}
+{%- elsif node.structure == "list" and list_parents contains parent_structure -%}
 {%- assign nested_list = nodes | slice: forloop.index0, 1 -%}
 {% include "_render_node", nodes: nested_list, depth: 0 %}
 {%- else -%}

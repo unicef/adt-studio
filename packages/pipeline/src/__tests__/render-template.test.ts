@@ -635,6 +635,56 @@ describe("nested content in the built-in templates", () => {
       .toEqual(["pg001_tx001", "pg001_tx002", "pg001_tx003"])
   })
 
+  it.each(templates)("%s keeps a list inside its table cell", async (templateName) => {
+    const { html } = await render(templateName, [
+      groupNode("pg001_tb001", "table", [
+        groupNode("pg001_tr001", "table_row", [
+          groupNode("pg001_td001", "table_cell", [
+            leafNode("pg001_tx001", "text", "Steps"),
+            groupNode("pg001_ls001", "list", [
+              groupNode("pg001_li001", "list_item", [leafNode("pg001_tx002", "text", "First")]),
+              groupNode("pg001_li002", "list_item", [leafNode("pg001_tx003", "text", "Second")]),
+            ]),
+            leafNode("pg001_tx004", "text", "After"),
+          ]),
+          groupNode("pg001_td002", "table_cell", [leafNode("pg001_tx005", "text", "Other cell")]),
+        ]),
+      ]),
+    ])
+
+    const table = JSDOM.fragment(html).querySelector("table")!
+    const cells = table.querySelectorAll("td")
+    expect(cells).toHaveLength(2)
+    expect(Array.from(cells[0].querySelectorAll(":scope > ul > li"), (item) => item.textContent))
+      .toEqual(["First", "Second"])
+    expect(cells[0].querySelector(":scope > li")).toBeNull()
+    expect(cells[1].textContent).toBe("Other cell")
+    expect(Array.from(table.querySelectorAll("[data-id]"), (el) => el.getAttribute("data-id")))
+      .toEqual(["pg001_tx001", "pg001_tx002", "pg001_tx003", "pg001_tx004", "pg001_tx005"])
+  })
+
+  it.each(templates)("%s keeps a nested list inside its activity option", async (templateName) => {
+    const { html } = await render(templateName, [
+      groupNode("pg001_ac001", "activity", [
+        groupNode("pg001_op001", "activity_option", [
+          leafNode("pg001_tx001", "text", "Option A"),
+          groupNode("pg001_ls001", "list", [
+            groupNode("pg001_li001", "list_item", [leafNode("pg001_tx002", "text", "Detail")]),
+          ]),
+        ]),
+        groupNode("pg001_op002", "activity_option", [leafNode("pg001_tx003", "text", "Option B")]),
+      ]),
+    ])
+
+    const activity = JSDOM.fragment(html).querySelector('[data-id="pg001_ac001"]')!
+    const options = activity.querySelectorAll(":scope > li")
+    expect(options).toHaveLength(2)
+    expect(options[0].querySelector(":scope > ul > li")?.textContent).toBe("Detail")
+    expect(options[1].textContent).toBe("Option B")
+    expect(Array.from(activity.querySelectorAll("[data-id]"), (el) => el.getAttribute("data-id")))
+      .toEqual(["pg001_tx001", "pg001_tx002", "pg001_tx003"])
+  })
+
   it.each(templates)("%s renders a heading inside a table cell semantically", async (templateName) => {
     const result = await render(templateName, [
       groupNode("pg001_tb001", "table", [
