@@ -1080,7 +1080,7 @@ describe("packageAdtWeb", () => {
                 sectionIndex: 0,
                 sectionType: "content",
                 reasoning: "ok",
-                html: '<p data-id="pg001_tx001">Original text</p>',
+                html: '<p data-id="pg001_tx001">Original text</p><img data-id="pg001_im001" alt="Mago" src="images/pg001_im001.png">',
               },
             ],
           },
@@ -1112,6 +1112,16 @@ describe("packageAdtWeb", () => {
             entries: [
               { id: "pg001_tx001", text: "Original text", pageId: "pg001" },
               { id: "pg001_im001_audio", text: "Mago", pageId: "pg001" },
+            ],
+            generatedAt: "2026-01-01T00:00:00.000Z",
+          },
+        },
+        "text-catalog-translation": {
+          fr: {
+            entries: [
+              { id: "pg001_tx001", text: "Texte original" },
+              { id: "pg001_im001_audio", text: "Mago FR" },
+              { id: "pg001_im001_audio_easy_read", text: "Mago facile" },
             ],
             generatedAt: "2026-01-01T00:00:00.000Z",
           },
@@ -1148,7 +1158,7 @@ describe("packageAdtWeb", () => {
       bookDir,
       label: "book",
       language: "en",
-      outputLanguages: ["en"],
+      outputLanguages: ["en", "fr"],
       title: "Book Title",
       webAssetsDir,
     })
@@ -1159,6 +1169,13 @@ describe("packageAdtWeb", () => {
     expect(textsJson.pg001_tx001).toBe("Original text")
     expect(textsJson).not.toHaveProperty("pg001_im001_audio")
     expect(textsJson).not.toHaveProperty("pg001_im001_audio_easy_read")
+
+    const frTextsJson = JSON.parse(
+      fs.readFileSync(path.join(bookDir, "adt", "content", "i18n", "fr", "texts.json"), "utf-8"),
+    ) as Record<string, string>
+    expect(frTextsJson.pg001_tx001).toBe("Texte original")
+    expect(frTextsJson).not.toHaveProperty("pg001_im001_audio")
+    expect(frTextsJson).not.toHaveProperty("pg001_im001_audio_easy_read")
   })
 
   it("inserts quiz pages even when the anchor page has no rendered sections", async () => {

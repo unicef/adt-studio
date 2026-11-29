@@ -178,12 +178,14 @@ export function AudioSection({ dataId, pageId }: AudioSectionProps) {
       draftRef.current = { dataId, dirty: false, versions: view.versions }
       setBaseline(value)
       setSaved(true)
-      await Promise.all([
+      // Fire and forget: the refetches can queue behind slow API reads, and
+      // the save has already succeeded, so they must not hold the editor locked.
+      void Promise.all([
         queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "text-catalog"] }),
         queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "outputs"] }),
         queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "pages"] }),
         queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "step-status"] }),
-      ])
+      ]).catch(() => {})
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
       // A busy pipeline also answers 409, but retrying the same save is safe

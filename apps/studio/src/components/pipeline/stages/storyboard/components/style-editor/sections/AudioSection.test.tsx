@@ -458,4 +458,32 @@ describe("AudioSection (SPEC-0014)", () => {
 
     expect(await screen.findByText("Preparation failed")).toBeTruthy()
   })
+
+  it("unlocks the editor after Save even when an invalidated refetch never settles", async () => {
+    calls.getElementAudio.mockResolvedValue(
+      view([{ nodeId: "pg001_im001", text: "Mago", sourcePageId: "pg001" }]),
+    )
+    calls.updateElementAudio.mockResolvedValue(
+      view([{ nodeId: "pg001_im001", text: "Maga", sourcePageId: "pg001" }]),
+    )
+    // The catalog loads once for the badge, then its refetch after the save
+    // never answers, like a read queued behind a slow API request.
+    calls.getTextCatalog
+      .mockResolvedValueOnce(null)
+      .mockImplementation(() => new Promise(() => {}))
+
+    render(<AudioSection dataId="pg001_im001" pageId="pg001" />, { wrapper: Providers })
+
+    const textarea = (await screen.findByLabelText(
+      "Element audio script",
+    )) as HTMLTextAreaElement
+    await waitFor(() => expect(calls.getTextCatalog).toHaveBeenCalledTimes(1))
+    fireEvent.change(textarea, { target: { value: "Maga" } })
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }))
+
+    await screen.findByText("Saved")
+    await waitFor(() => expect(calls.getTextCatalog).toHaveBeenCalledTimes(2))
+    expect(textarea.disabled).toBe(false)
+    expect(screen.queryByText("Saving...")).toBeNull()
+  })
 })
