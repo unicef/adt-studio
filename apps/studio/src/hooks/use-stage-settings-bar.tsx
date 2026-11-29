@@ -66,7 +66,17 @@ export function useStageSettingsBar({
     }
     if (!protectedStage) { await apply(); return true }
     if (saving) return false
-    return confirmation.requestRun(apply, () => saveRef.current())
+    // requestRun answers false both for a cancelled confirmation and for a
+    // failed save. From the leave dialog its own notice is hidden behind the
+    // dialog, so rethrow the failure there. The bar keeps the notice alone.
+    const failure: { cause?: unknown; failed?: boolean } = {}
+    const ran = await confirmation.requestRun(apply, () => saveRef.current().catch((cause: unknown) => {
+      failure.failed = true
+      failure.cause = cause
+      throw cause
+    }))
+    if (!ran && failure.failed && !leave) throw failure.cause
+    return ran
   }
 
   useRegisterDirtyTabs(`settings:${stage}`, stage, dirtyTabs)

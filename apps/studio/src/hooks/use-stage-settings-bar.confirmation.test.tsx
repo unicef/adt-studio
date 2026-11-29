@@ -92,6 +92,8 @@ it.each(["toc", "sectioning"] as const)("%s Save and leave waits for confirmatio
   fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }))
   await waitFor(() => expect((leave as HTMLButtonElement).disabled).toBe(false))
   expect(state.proceed).not.toHaveBeenCalled(); expect(state.queue).not.toHaveBeenCalled()
+  // A cancelled confirmation is not a failure: no "Save failed" message.
+  expect(screen.queryByRole("alert")).toBeNull()
   fireEvent.click(leave); await confirm()
   await waitFor(() => expect(state.proceed).toHaveBeenCalledTimes(1))
   expect(state.save).toHaveBeenCalledTimes(1); expect(state.queue).toHaveBeenCalledTimes(1)
@@ -104,6 +106,16 @@ it.each(["toc", "sectioning"] as const)("%s failed settings Save leaves the draf
   expect(state.queue).not.toHaveBeenCalled(); expect(state.navigate).not.toHaveBeenCalled()
   await open(); await confirm()
   await waitFor(() => expect(state.queue).toHaveBeenCalledTimes(1))
+})
+it.each(["toc", "sectioning"] as const)("%s failed Save from the leave dialog shows the failure in the dialog and keeps the user on the page", async stage => {
+  const { show } = await mount(stage)
+  state.blocked = true; show()
+  state.save.mockRejectedValueOnce(new Error("Simulated save failure"))
+  fireEvent.click(await screen.findByRole("button", { name: /Save & re-run/i })); await confirm()
+  const alert = await screen.findByRole("alert")
+  expect(alert.textContent).toContain("Save failed: Simulated save failure")
+  expect(screen.getAllByRole("alert")).toHaveLength(1)
+  expect(state.proceed).not.toHaveBeenCalled(); expect(state.queue).not.toHaveBeenCalled(); expect(state.navigate).not.toHaveBeenCalled()
 })
 it.each(["toc", "sectioning"] as const)("%s never reuses consent after an asynchronous Save crosses book scopes", async stage => {
   const { show } = await mount(stage)
