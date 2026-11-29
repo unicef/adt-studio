@@ -8,11 +8,11 @@ import { useTranslation } from "@/features/language/hooks/useTranslation"
 import { useDockContext } from "@/features/dock/context/dock-context"
 import { getChromePortalContainer } from "@/shared/lib/chrome-portal"
 import { cn } from "@/shared/lib/utils"
+import { useRemountOnPageSwap } from "@/features/dock/hooks/useRemountOnPageSwap"
 
 const SNAP_DEFAULT = 0.75
 const SNAP_EXPANDED = 0.9
 const SNAP_POINTS = [SNAP_DEFAULT, SNAP_EXPANDED]
-import { useRemountOnPageSwap } from "@/features/dock/hooks/useRemountOnPageSwap"
 
 interface DockPanelProps {
   open: boolean
@@ -70,7 +70,7 @@ function MobileDrawer({
         container={getChromePortalContainer() ?? undefined}
         overlayClassName="z-[60] bg-transparent supports-backdrop-filter:backdrop-blur-none"
         viewportClassName="z-[60]"
-        closeLabel={t("close") || "Close"}
+        closeLabel={t("shortcut-close-label", {}, "Close panel")}
         className="h-[90dvh] max-h-[90dvh] rounded-t-2xl shadow-lg"
       >
         <div

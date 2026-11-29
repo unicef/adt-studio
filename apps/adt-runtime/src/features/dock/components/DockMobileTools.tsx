@@ -42,7 +42,7 @@ export function DockMobileTools({
           container={getChromePortalContainer() ?? undefined}
           overlayClassName="z-[60] bg-transparent supports-backdrop-filter:backdrop-blur-none"
           viewportClassName="z-[60]"
-          closeLabel={t("close") || "Close"}
+          closeLabel={t("shortcut-close-label", {}, "Close panel")}
           className="rounded-t-2xl shadow-lg"
         >
           <div className="flex flex-col gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
