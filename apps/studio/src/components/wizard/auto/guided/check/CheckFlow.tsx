@@ -180,7 +180,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, a
       {/* The bar stays at the bottom of the window, so the button never moves; the space above keeps it off the content. */}
       <div aria-hidden style={{ height: barH }} />
       <div ref={bar} className="gd-bar fixed inset-x-0 bottom-0 z-20 border-t border-border bg-[var(--lc-bg)]">
-        <div data-tour="check-bar" className="mx-auto flex w-full max-w-[760px] flex-wrap items-center justify-between gap-x-6 lg:max-w-[880px] gap-y-3 px-4 py-4 sm:px-6">
+        <div className="mx-auto flex w-full max-w-[760px] flex-wrap items-center justify-between gap-x-6 lg:max-w-[880px] gap-y-3 px-4 py-4 sm:px-6">
           {/* Where you are: this screen, the steps of Check as segments, and the count. */}
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className="flex items-baseline gap-2 text-[14px]">

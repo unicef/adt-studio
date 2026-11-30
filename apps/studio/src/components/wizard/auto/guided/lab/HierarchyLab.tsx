@@ -8,14 +8,11 @@ import { END_STATES, useMockCreate, type EndState } from "./mockCreate"
 import { BOOKS, mockEngine, type BookId } from "./mockEngine"
 import { PAGES_VARIANTS, PICKERS } from "./pages/PagesVariants"
 import { pickPdf, samplePdf } from "./samplePdf"
-import { ReplyTip, TipsLayer, TOUR_VARIANTS } from "./tour/TourVariants"
-import { forget, replayCurrent } from "./tour/tips"
 import "./lab.css"
 
 const CONTROLS: LabControl[] = [
   { key: "book", label: "Book", options: Object.entries(BOOKS).map(([value, b]) => ({ value, label: b.name })), cycle: true },
   { key: "engine", label: "Engine", options: [{ value: "fast", label: "1 s" }, { value: "slow", label: "6 s" }] },
-  { key: "tour", label: "Tour", options: [...TOUR_VARIANTS] },
   { key: "pages", label: "Pages", options: [...PAGES_VARIANTS] },
   { key: "end", label: "Ending", options: [...END_VARIANTS] },
   { key: "endState", label: "Ending state", options: [...END_STATES] },
@@ -28,7 +25,7 @@ export const labOn = () => import.meta.env.DEV && new URLSearchParams(window.loc
 /**
  * Dev-only lab around Add Book: the engine answers from a canned book (no AI call, no cost, no
  * key needed), the create run can be canned too (no book saved), and the toolbar flips the
- * design variants for the tips, the Pages screen and the ending. Every variant defaults to
+ * design variants for the Pages screen and the ending. Every variant defaults to
  * "now", the shipped design.
  */
 export function HierarchyLab({ children }: { children: ReactNode }) {
@@ -44,15 +41,6 @@ export function HierarchyLab({ children }: { children: ReactNode }) {
   const flow = useRef<LabFlowApi | null>(null)
   const jumped = useRef("")
 
-  // ?resetTips in the address: forget every tip once on load (and drop the flag, so a reload keeps state).
-  useEffect(() => {
-    const url = new URL(window.location.href)
-    if (!url.searchParams.has("resetTips")) return
-    forget()
-    url.searchParams.delete("resetTips")
-    window.history.replaceState(window.history.state, "", url)
-  }, [])
-
   const jump = (to: string, force = false) => {
     const f = flow.current
     // The toolbar's buttons work whenever the book has been read (also from the ending, to replay it);
@@ -67,15 +55,10 @@ export function HierarchyLab({ children }: { children: ReactNode }) {
   const valuesRef = useRef(values)
   valuesRef.current = values
 
-  const tips = values.tour !== "now"
   const ending = ENDINGS[values.end]
   const api: LabApi = {
     values,
     create: values.endState === "real" ? null : mock,
-    tips,
-    replayTips: replayCurrent,
-    Tips: tips ? TipsLayer : null,
-    slots: tips ? { "reply-tip": ReplyTip } : {},
     Ending: ending ? { says: ending.says, Panel: ending.Panel } : null,
     Pages: PICKERS[values.pages] ?? null,
     flow,
@@ -90,7 +73,6 @@ export function HierarchyLab({ children }: { children: ReactNode }) {
     { key: "pdf300", label: "Load a 300-page PDF", onClick: () => pickPdf(samplePdf(300)) },
     { key: "pages", label: "Go to Pages", onClick: () => jump("pages", true) },
     { key: "end", label: "Set up now (ending)", onClick: () => jump("end", true) },
-    { key: "reset", label: "Reset tips (seen)", onClick: () => forget() },
   ]
   return (
     <EngineClientOverride.Provider value={engine}>

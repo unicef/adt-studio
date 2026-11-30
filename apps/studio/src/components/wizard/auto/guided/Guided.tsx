@@ -17,7 +17,6 @@ import { EngineError } from "./shared/EngineError"
 import { ReadingCard, ReadingMessage } from "./shared/Reading"
 import { useAnswers } from "./shared/useAnswers"
 import { useCreateRun } from "./shared/useCreateRun"
-import { markTourSeen, useFirstRun } from "./shared/useFirstBook"
 import { Bubble } from "./Bubble"
 import { CheckFlow } from "./check/CheckFlow"
 import { confirmedVariety } from "./check/screens"
@@ -125,24 +124,6 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
     if (at !== atNow) morph(() => setAt(atNow))
   }, [atNow])
 
-  // A first run starts with a tour of the page: the assistant, each card, then the drop zone.
-  const firstRun = useFirstRun()
-  const [tour, setTour] = useState<number | null>(null)
-  const toured = useRef(false)
-  useEffect(() => {
-    if (firstRun && !toured.current && !flow.file && !lab?.tips) {
-      toured.current = true
-      setTour(0)
-    }
-  }, [firstRun])
-  const endTour = () => {
-    markTourSeen()
-    setTour(null)
-  }
-  // Dropping a PDF during the tour ends it.
-  useEffect(() => {
-    if (flow.file && tour !== null) endTour()
-  }, [flow.file])
   const shown: StepId = view && STEPS.indexOf(view) < STEPS.indexOf(at) ? view : at
 
   const manual = () => {
@@ -175,11 +156,9 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
   let panel: ReactNode = null
   let bars: ReactNode = null
   if (shown === "upload") {
-    // The tour is about the empty page; with a PDF that can't be used, the page is back to that.
-    const shownTour = flow.file && !flow.error ? null : tour
     says = <UploadSays flow={flow} rejected={!!rejectedAt && !validFile} />
-    swap = `upload-${rejectedAt}-${flow.error ?? ""}-${validFile}-${!!flow.file}-${shownTour === null}`
-    panel = <UploadPanel flow={flow} rejected={!!rejectedAt && !validFile} onContinue={view === "upload" && validFile ? () => morph(() => setView(null)) : null} tour={shownTour} onTour={setTour} onTourDone={() => morph(endTour)} onTourAgain={() => (lab?.tips ? lab.replayTips() : setTour(0))} />
+    swap = `upload-${rejectedAt}-${flow.error ?? ""}-${validFile}-${!!flow.file}`
+    panel = <UploadPanel flow={flow} rejected={!!rejectedAt && !validFile} onContinue={view === "upload" && validFile ? () => morph(() => setView(null)) : null} />
   } else if (shown === "reading") {
     if (failure) {
       swap = `failed-${attempt}`
@@ -269,7 +248,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
                   {/* On Check each screen asks its question first and the assistant answers under it
                       (check/WizardReply), so its words go to the screen instead of a line above it. */}
                   {shown !== "check" && !(lab?.Ending && shown === "create" && says == null) && (
-                    <Bubble swap={swap} busy={busy} away={shown === "upload" && !flow.file && tour !== null}>
+                    <Bubble swap={swap} busy={busy}>
                       {says}
                     </Bubble>
                   )}
@@ -282,7 +261,6 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
               </div>
             </div>
           </div>
-          {lab?.Tips && <lab.Tips step={shown} hasFile={!!flow.file && !flow.error} checkAt={shown === "check" && revealed ? check.at : null} run={lastRun ?? null} />}
           {leave.dialog}
           <span role="status" className="sr-only">
             {busy && shown === "reading" ? <Trans>The {assistant} is reading your book…</Trans> : null}

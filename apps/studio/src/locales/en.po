@@ -963,8 +963,8 @@ msgstr "<0>Each page stands on its own.</0> I didn't find pictures running acros
 msgid "<0>Got it.</0> The PDF opens fine, so let's set it up."
 msgstr "<0>Got it.</0> The PDF opens fine, so let's set it up."
 
-msgid "<0>Hi! I'm the {name}.</0> Before a book is converted, I help you set it up: I read your PDF and we pick the best settings for it together. For now I help only here, when you add a book; later I'll help in other parts of ADT Studio too."
-msgstr "<0>Hi! I'm the {name}.</0> Before a book is converted, I help you set it up: I read your PDF and we pick the best settings for it together. For now I help only here, when you add a book; later I'll help in other parts of ADT Studio too."
+#~ msgid "<0>Hi! I'm the {name}.</0> Before a book is converted, I help you set it up: I read your PDF and we pick the best settings for it together. For now I help only here, when you add a book; later I'll help in other parts of ADT Studio too."
+#~ msgstr "<0>Hi! I'm the {name}.</0> Before a book is converted, I help you set it up: I read your PDF and we pick the best settings for it together. For now I help only here, when you add a book; later I'll help in other parts of ADT Studio too."
 
 msgid "<0>I couldn't open this PDF.</0> It may be damaged. Export it again, or choose another file."
 msgstr "<0>I couldn't open this PDF.</0> It may be damaged. Export it again, or choose another file."
@@ -972,14 +972,14 @@ msgstr "<0>I couldn't open this PDF.</0> It may be damaged. Export it again, or 
 msgid "<0>I couldn't set up the book.</0> <1>Nothing was saved and your choices are kept.</1>"
 msgstr "<0>I couldn't set up the book.</0> <1>Nothing was saved and your choices are kept.</1>"
 
-msgid "<0>I start by reading.</0> Even a long book stays quick, because I only look at a sample of its pages."
-msgstr "<0>I start by reading.</0> Even a long book stays quick, because I only look at a sample of its pages."
+#~ msgid "<0>I start by reading.</0> Even a long book stays quick, because I only look at a sample of its pages."
+#~ msgstr "<0>I start by reading.</0> Even a long book stays quick, because I only look at a sample of its pages."
 
-msgid "<0>Nothing here is final.</0> You can change the settings later in the editor, except the few I mark as fixed once the book is set up."
-msgstr "<0>Nothing here is final.</0> You can change the settings later in the editor, except the few I mark as fixed once the book is set up."
+#~ msgid "<0>Nothing here is final.</0> You can change the settings later in the editor, except the few I mark as fixed once the book is set up."
+#~ msgstr "<0>Nothing here is final.</0> You can change the settings later in the editor, except the few I mark as fixed once the book is set up."
 
-msgid "<0>Ready when you are.</0> I check the PDF opens before we start, so a damaged or password-protected file is caught right away."
-msgstr "<0>Ready when you are.</0> I check the PDF opens before we start, so a damaged or password-protected file is caught right away."
+#~ msgid "<0>Ready when you are.</0> I check the PDF opens before we start, so a damaged or password-protected file is caught right away."
+#~ msgstr "<0>Ready when you are.</0> I check the PDF opens before we start, so a damaged or password-protected file is caught right away."
 
 msgid "<0>Some pictures run across two pages.</0> So I'll join each pair of facing pages into one screen, and those pictures stay whole."
 msgstr "<0>Some pictures run across two pages.</0> So I'll join each pair of facing pages into one screen, and those pictures stay whole."
@@ -1014,8 +1014,8 @@ msgstr "<0>This is a big book: {pageCount} pages.</0> Converting all of them tak
 msgid "<0>This PDF is password-protected.</0> Remove the password, or choose another file."
 msgstr "<0>This PDF is password-protected.</0> Remove the password, or choose another file."
 
-msgid "<0>You stay in charge.</0> I read your book twice, looking at it a different way each time: when both readings agree I'm sure and you just confirm; when they don't, I ask you instead of guessing."
-msgstr "<0>You stay in charge.</0> I read your book twice, looking at it a different way each time: when both readings agree I'm sure and you just confirm; when they don't, I ask you instead of guessing."
+#~ msgid "<0>You stay in charge.</0> I read your book twice, looking at it a different way each time: when both readings agree I'm sure and you just confirm; when they don't, I ask you instead of guessing."
+#~ msgstr "<0>You stay in charge.</0> I read your book twice, looking at it a different way each time: when both readings agree I'm sure and you just confirm; when they don't, I ask you instead of guessing."
 
 msgid "<0>Your book is in {name}.</0> I'll keep it in {name}."
 msgstr "<0>Your book is in {name}.</0> I'll keep it in {name}."
@@ -12372,8 +12372,8 @@ msgstr "Show error details"
 msgid "Show fewer"
 msgstr "Show fewer"
 
-msgid "Show me"
-msgstr "Show me"
+#~ msgid "Show me"
+#~ msgstr "Show me"
 
 msgid "Show only entries missing audio"
 msgstr "Show only entries missing audio"
@@ -12526,8 +12526,8 @@ msgstr "Skip page and continue"
 msgid "Skip segmentation for images whose shortest side is below this threshold."
 msgstr "Skip segmentation for images whose shortest side is below this threshold."
 
-msgid "Skip the tour"
-msgstr "Skip the tour"
+#~ msgid "Skip the tour"
+#~ msgstr "Skip the tour"
 
 msgid "Skip this page and continue the step, or stop the step entirely."
 msgstr "Skip this page and continue the step, or stop the step entirely."
@@ -13174,8 +13174,8 @@ msgstr "Tablet"
 msgid "Tailwind classes"
 msgstr "Tailwind classes"
 
-msgid "Take the tour again"
-msgstr "Take the tour again"
+#~ msgid "Take the tour again"
+#~ msgstr "Take the tour again"
 
 msgid "Takes about a minute, and it's free."
 msgstr "Takes about a minute, and it's free."

@@ -965,8 +965,8 @@ msgstr "<0>Çdo faqe qëndron më vete.</0> Nuk gjeta figura që shtrihen në dy
 msgid "<0>Got it.</0> The PDF opens fine, so let's set it up."
 msgstr "<0>Në rregull.</0> PDF-ja hapet pa problem, prandaj le ta konfigurojmë."
 
-msgid "<0>Hi! I'm the {name}.</0> Before a book is converted, I help you set it up: I read your PDF and we pick the best settings for it together. For now I help only here, when you add a book; later I'll help in other parts of ADT Studio too."
-msgstr "<0>Përshëndetje! Unë jam {name}.</0> Para se një libër të konvertohet, ju ndihmoj ta konfiguroni: lexoj PDF-në tuaj dhe bashkë zgjedhim cilësimet më të mira për të. Tani për tani ndihmoj vetëm këtu, kur shtoni një libër; më vonë do të ndihmoj edhe në pjesë të tjera të ADT Studio."
+#~ msgid "<0>Hi! I'm the {name}.</0> Before a book is converted, I help you set it up: I read your PDF and we pick the best settings for it together. For now I help only here, when you add a book; later I'll help in other parts of ADT Studio too."
+#~ msgstr "<0>Përshëndetje! Unë jam {name}.</0> Para se një libër të konvertohet, ju ndihmoj ta konfiguroni: lexoj PDF-në tuaj dhe bashkë zgjedhim cilësimet më të mira për të. Tani për tani ndihmoj vetëm këtu, kur shtoni një libër; më vonë do të ndihmoj edhe në pjesë të tjera të ADT Studio."
 
 msgid "<0>I couldn't open this PDF.</0> It may be damaged. Export it again, or choose another file."
 msgstr "<0>Nuk munda ta hap këtë PDF.</0> Mund të jetë e dëmtuar. Eksportojeni përsëri ose zgjidhni një skedar tjetër."
@@ -974,14 +974,14 @@ msgstr "<0>Nuk munda ta hap këtë PDF.</0> Mund të jetë e dëmtuar. Eksportoj
 msgid "<0>I couldn't set up the book.</0> <1>Nothing was saved and your choices are kept.</1>"
 msgstr "<0>Nuk munda ta konfiguroj librin.</0> <1>Asgjë nuk u ruajt dhe zgjedhjet tuaja mbeten siç ishin.</1>"
 
-msgid "<0>I start by reading.</0> Even a long book stays quick, because I only look at a sample of its pages."
-msgstr "<0>Nis duke lexuar.</0> Edhe një libër i gjatë shkon shpejt, sepse shikoj vetëm një mostër të faqeve të tij."
+#~ msgid "<0>I start by reading.</0> Even a long book stays quick, because I only look at a sample of its pages."
+#~ msgstr "<0>Nis duke lexuar.</0> Edhe një libër i gjatë shkon shpejt, sepse shikoj vetëm një mostër të faqeve të tij."
 
-msgid "<0>Nothing here is final.</0> You can change the settings later in the editor, except the few I mark as fixed once the book is set up."
-msgstr "<0>Asgjë këtu nuk është përfundimtare.</0> Cilësimet mund t'i ndryshoni më vonë në redaktor, përveç disave që i shënoj si të pandryshueshme pasi libri të konfigurohet."
+#~ msgid "<0>Nothing here is final.</0> You can change the settings later in the editor, except the few I mark as fixed once the book is set up."
+#~ msgstr "<0>Asgjë këtu nuk është përfundimtare.</0> Cilësimet mund t'i ndryshoni më vonë në redaktor, përveç disave që i shënoj si të pandryshueshme pasi libri të konfigurohet."
 
-msgid "<0>Ready when you are.</0> I check the PDF opens before we start, so a damaged or password-protected file is caught right away."
-msgstr "<0>Gati kur të jeni.</0> Kontrolloj që PDF-ja hapet para se të nisim, që një skedar i dëmtuar ose i mbrojtur me fjalëkalim të kapet menjëherë."
+#~ msgid "<0>Ready when you are.</0> I check the PDF opens before we start, so a damaged or password-protected file is caught right away."
+#~ msgstr "<0>Gati kur të jeni.</0> Kontrolloj që PDF-ja hapet para se të nisim, që një skedar i dëmtuar ose i mbrojtur me fjalëkalim të kapet menjëherë."
 
 msgid "<0>Some pictures run across two pages.</0> So I'll join each pair of facing pages into one screen, and those pictures stay whole."
 msgstr "<0>Disa figura shtrihen në dy faqe.</0> Prandaj do ta bashkoj çdo çift faqesh përballë në një ekran, dhe ato figura mbeten të plota."
@@ -1016,8 +1016,8 @@ msgstr "<0>Ky është një libër i madh: {pageCount} faqe.</0> Konvertimi i të
 msgid "<0>This PDF is password-protected.</0> Remove the password, or choose another file."
 msgstr "<0>Kjo PDF është e mbrojtur me fjalëkalim.</0> Hiqni fjalëkalimin ose zgjidhni një skedar tjetër."
 
-msgid "<0>You stay in charge.</0> I read your book twice, looking at it a different way each time: when both readings agree I'm sure and you just confirm; when they don't, I ask you instead of guessing."
-msgstr "<0>Vendimi mbetet te ju.</0> E lexoj librin tuaj dy herë, duke e parë ndryshe çdo herë: kur të dy leximet përputhen, jam i sigurt dhe ju vetëm konfirmoni; kur nuk përputhen, ju pyes në vend që të hamendësoj."
+#~ msgid "<0>You stay in charge.</0> I read your book twice, looking at it a different way each time: when both readings agree I'm sure and you just confirm; when they don't, I ask you instead of guessing."
+#~ msgstr "<0>Vendimi mbetet te ju.</0> E lexoj librin tuaj dy herë, duke e parë ndryshe çdo herë: kur të dy leximet përputhen, jam i sigurt dhe ju vetëm konfirmoni; kur nuk përputhen, ju pyes në vend që të hamendësoj."
 
 msgid "<0>Your book is in {name}.</0> I'll keep it in {name}."
 msgstr "<0>Libri juaj është në {name}.</0> Do ta mbaj në {name}."
@@ -12374,8 +12374,8 @@ msgstr "Shfaq detajet e gabimit"
 msgid "Show fewer"
 msgstr "Shfaq më pak"
 
-msgid "Show me"
-msgstr "Më trego"
+#~ msgid "Show me"
+#~ msgstr "Më trego"
 
 msgid "Show only entries missing audio"
 msgstr "Shfaq vetëm hyrjet pa audio"
@@ -12528,8 +12528,8 @@ msgstr "Kapërce faqen dhe vazhdo"
 msgid "Skip segmentation for images whose shortest side is below this threshold."
 msgstr "Kalo segmentimin për imazhet çdofaqja më e shkurtër e të cilave është nën këtë prag."
 
-msgid "Skip the tour"
-msgstr "Kapërce turin"
+#~ msgid "Skip the tour"
+#~ msgstr "Kapërce turin"
 
 msgid "Skip this page and continue the step, or stop the step entirely."
 msgstr "Kapërce këtë faqe dhe vazhdo hapin, ose ndale hapin plotësisht."
@@ -13176,8 +13176,8 @@ msgstr "Tabletë"
 msgid "Tailwind classes"
 msgstr "Klasa Tailwind"
 
-msgid "Take the tour again"
-msgstr "Bëje turin përsëri"
+#~ msgid "Take the tour again"
+#~ msgstr "Bëje turin përsëri"
 
 msgid "Takes about a minute, and it's free."
 msgstr "Zgjat rreth një minutë dhe është falas."

@@ -191,7 +191,7 @@ export function OpenButton({ run, onOpen, size = "lg", className }: { run: Creat
     <button
       ref={ref}
       type="button"
-      data-tour="open-book"
+     
       onClick={ready ? onOpen : undefined}
       aria-disabled={!ready || undefined}
       className={cn(
