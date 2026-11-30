@@ -124,6 +124,12 @@ export function ExtractLandingPage({ bookLabel }: { bookLabel: string }) {
     rerun.start()
   }
 
+  /** Replace has its own button when the main one finishes the unfinished steps. */
+  const handleReplace = () => {
+    if (!hasStructuredTextProvider || status.isRunning) return
+    rerun.startReplace()
+  }
+
   const disabledReason = !hasStructuredTextProvider ? (
     <Trans>Connect an AI provider to run extraction.</Trans>
   ) : rerunBlocked ? rerun.blockedReason : undefined
@@ -143,8 +149,9 @@ export function ExtractLandingPage({ bookLabel }: { bookLabel: string }) {
       canRun={true}
       extraDisabled={!hasStructuredTextProvider || rerunBlocked}
       disabledReason={disabledReason}
-      runLabel={<Trans>Run Extract</Trans>}
-      rerunLabel={<Trans>Re-run</Trans>}
+      runLabel={rerun.action ? rerun.label : <Trans>Run Extract</Trans>}
+      rerunLabel={rerun.action ? rerun.label : <Trans>Re-run</Trans>}
+      secondaryAction={rerun.alternative ? { label: rerun.alternativeLabel, onClick: handleReplace, disabled: !hasStructuredTextProvider } : undefined}
       previewLabel={t`Extract Preview`}
       onRun={handleRun}
       preview={

@@ -5260,6 +5260,12 @@ msgstr "Extract"
 msgid "Extract & filter"
 msgstr "Extract & filter"
 
+msgid "Extract again"
+msgstr "Extract again"
+
+msgid "Extract cannot run again"
+msgstr "Extract cannot run again"
+
 msgid "Extract cannot run again on this book because it already has extracted pages or later work. To extract again, create a new book from the PDF."
 msgstr "Extract cannot run again on this book because it already has extracted pages or later work. To extract again, create a new book from the PDF."
 
@@ -5492,6 +5498,9 @@ msgstr "Final Page"
 
 msgid "Finish"
 msgstr "Finish"
+
+msgid "Finish Extract"
+msgstr "Finish Extract"
 
 msgid "Finish review"
 msgstr "Finish review"
@@ -10445,8 +10454,8 @@ msgstr "Radius"
 msgid "Re-enable type"
 msgstr "Re-enable type"
 
-msgid "Re-extraction is not available in this version"
-msgstr "Re-extraction is not available in this version"
+#~ msgid "Re-extraction is not available in this version"
+#~ msgstr "Re-extraction is not available in this version"
 
 msgid "Re-package ADT"
 msgstr "Re-package ADT"
@@ -11183,6 +11192,9 @@ msgstr "Retry {stageLabel}"
 msgid "Retry Export"
 msgstr "Retry Export"
 
+msgid "Retry Extract"
+msgstr "Retry Extract"
+
 msgid "Retry preparation"
 msgstr "Retry preparation"
 
@@ -11496,11 +11508,20 @@ msgstr "Sans-serif"
 msgid "Save"
 msgstr "Save"
 
+msgid "Save & extract again"
+msgstr "Save & extract again"
+
+msgid "Save & finish Extract"
+msgstr "Save & finish Extract"
+
 msgid "Save & leave"
 msgstr "Save & leave"
 
 msgid "Save & Re-run"
 msgstr "Save & Re-run"
+
+msgid "Save & retry Extract"
+msgstr "Save & retry Extract"
 
 msgid "Save activity"
 msgstr "Save activity"

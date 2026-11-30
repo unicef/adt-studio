@@ -59,7 +59,8 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); client.clear(); vi.unstubAllGlobals() })
 const mount = () => render(<QueryClientProvider client={client}><TooltipProvider><ExtractLandingPage bookLabel="book" /></TooltipProvider></QueryClientProvider>)
-const runButton = () => screen.getByRole("button", { name: /^(Run Extract|Re-run)$/ }) as HTMLButtonElement
+/** The main button, under whichever name its action has. "Extract again" is the main button only when it is the only action. */
+const runButton = () => (screen.queryByRole("button", { name: /^(Run Extract|Re-run|Finish Extract|Retry Extract)$/ }) ?? screen.getByRole("button", { name: "Extract again" })) as HTMLButtonElement
 /** The shell hands the click to the page after its own (empty) run checks, asynchronously. */
 const clickRun = async () => { await act(async () => { fireEvent.click(runButton()) }) }
 
@@ -155,6 +156,48 @@ it.each([
   expect(state.queueRun).toHaveBeenCalledExactlyOnceWith({
     fromStage: "extract", toStage: "extract", apiKey: "fixture", extraction: requestFor(action), viewAfterStart: true,
   })
+})
+
+it.each([
+  { offered: ["replace"], stage: "done", pages: twoPages, name: "Extract again" },
+  { offered: ["retry"], stage: "error", pages: [], name: "Retry Extract" },
+  { offered: ["resume"], stage: "error", pages: twoPages, name: "Finish Extract" },
+  { offered: ["resume", "replace"], stage: "idle", pages: twoPages, name: "Finish Extract" },
+  { offered: [], stage: "idle", pages: [], name: "Run Extract" },
+] as const)("RAC-24: the main button is named after what it does ($offered -> $name)", ({ offered, stage, pages, name }) => {
+  Object.assign(state, { rerun: { ...offers(...offered), attemptId: offered.length ? attemptId : null }, pages: [...pages], stage })
+  mount()
+  expect(runButton().textContent).toBe(name)
+  expect(runButton().disabled).toBe(false)
+})
+
+it("RAC-24: with a resume and a replace offered, the main button finishes Extract and Extract again asks before replacing", async () => {
+  Object.assign(state, { rerun: offers("resume", "replace"), stage: "error" })
+  mount()
+  // The main button does the action that discards nothing, with no confirmation.
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Finish Extract" })) })
+  await waitFor(() => expect(state.queueRun).toHaveBeenCalledTimes(1))
+  expect(screen.queryByRole("dialog")).toBeNull()
+  expect(state.queueRun).toHaveBeenCalledWith({ fromStage: "extract", toStage: "extract", apiKey: "fixture", extraction: requestFor("resume"), viewAfterStart: true })
+  // Replace is a separate button with its own name, and asks first.
+  state.queueRun.mockClear()
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Extract again" })) })
+  const dialog = await screen.findByRole("dialog")
+  expect(dialog.textContent).toContain("Extract this book again?")
+  expect(state.queueRun).not.toHaveBeenCalled()
+  fireEvent.click(within(dialog).getByRole("button", { name: "Discard and extract again" }))
+  expect(state.queueRun).toHaveBeenCalledExactlyOnceWith({
+    fromStage: "extract", toStage: "extract", apiKey: "fixture", extraction: requestFor("replace"), viewAfterStart: true,
+  })
+})
+
+it("RAC-24: Extract again is a second button only beside another action", () => {
+  for (const offered of [["replace"], ["retry"], ["resume"]] as const) {
+    Object.assign(state, { rerun: offers(...offered), stage: offered[0] === "replace" ? "done" : "error" })
+    const view = mount()
+    expect(screen.getAllByRole("button", { name: /^(Finish Extract|Retry Extract|Extract again)$/ })).toHaveLength(1)
+    view.unmount()
+  }
 })
 
 it("a first extraction still runs without the field and without a confirmation", async () => {

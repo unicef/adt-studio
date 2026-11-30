@@ -5,7 +5,7 @@ import { ExtractionErrorCode, type ExtractRerunAction, type ExtractRerunDiscards
 import { useApiKey } from "@/hooks/use-api-key"
 import { useBookRun } from "@/hooks/use-book-run"
 import { usePages } from "@/hooks/use-pages"
-import { extractRerunAction, extractRerunBlockedMessage } from "@/lib/extract-rerun-messages"
+import { extractRerunAction, extractRerunBlockedMessage, extractRerunLabel, extractRerunSaveLabel } from "@/lib/extract-rerun-messages"
 import { sectioningErrorMessage } from "@/lib/sectioning-error"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { ExtractReplaceDialog } from "./components/ExtractReplaceDialog"
@@ -14,9 +14,12 @@ import { ExtractReplaceDialog } from "./components/ExtractReplaceDialog"
  * How Extract may run on this book from the Overview and the Settings bar
  * (SPEC-0003 RAC-21–24), from what step-status offers:
  *
- * - `replace`: a usable extraction. Asked for confirmation first.
- * - `retry` / `resume`: an extraction or an Extract step that did not finish.
+ * - `resume` / `retry`: an Extract step or an extraction that did not finish.
  *   Sent directly: nothing usable is discarded.
+ * - `replace`: a usable extraction. Asked for confirmation first.
+ * - a resume and a replace offered together: the main action is the resume,
+ *   and the replace is `alternative`, started by `startReplace` from its own
+ *   button. Each action has one name (`label`), wherever it is offered.
  * - nothing offered and the book has pages: `blockedReason` says why, and
  *   nothing can be started.
  * - nothing offered and no pages: a first extraction, sent without the field.
@@ -50,6 +53,8 @@ export function useExtractRerun(bookLabel: string) {
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
 
   const action = extractRerunAction(extractRerun)
+  /** Replace, when it is offered beside the action the main button performs. */
+  const alternative = action !== null && action !== "replace" && extractRerun?.actions.includes("replace") ? "replace" as const : null
   /** The request for an offered action, bound to the book as step-status described it. */
   const requestFor = (offered: ExtractRerunAction): ExtractRerunRequest => ({
     action: offered,
@@ -77,6 +82,18 @@ export function useExtractRerun(bookLabel: string) {
   const blocked = (pages?.length ?? 0) > 0 && !action
   const blockedReason = blocked ? extractRerunBlockedMessage(extractRerun?.blockedReason) : undefined
 
+  /** Open the confirmation for a replace of the book as step-status describes it now. */
+  const askReplace = ({ follow, save }: { follow: boolean; save?: () => Promise<void> }) => {
+    setSaveError(null)
+    setConfirming({ request: requestFor("replace"), discards: extractRerunDiscards ?? null, follow, save })
+  }
+  /** Ask before replacing, from the replace's own button. False when it is not offered. */
+  const startReplace = (): boolean => {
+    if (!extractRerun?.actions.includes("replace")) return false
+    askReplace({ follow: true })
+    return true
+  }
+
   /** Start Extract, or ask before replacing. False when nothing can start.
    * `follow` opens the Extract view for the run: at once for a first
    * extraction, and for a re-run only after the server accepted it, so a
@@ -84,8 +101,7 @@ export function useExtractRerun(bookLabel: string) {
   const start = ({ follow = true, save }: { follow?: boolean; save?: () => Promise<void> } = {}): boolean => {
     if (blocked) return false
     if (action === "replace") {
-      setSaveError(null)
-      setConfirming({ request: requestFor("replace"), discards: extractRerunDiscards ?? null, follow, save })
+      askReplace({ follow, save })
       return true
     }
     const run = () => action
@@ -134,5 +150,8 @@ export function useExtractRerun(bookLabel: string) {
     />
   )
 
-  return { action, blocked, blockedReason, start, admit, dialog }
+  return {
+    action, alternative, blocked, blockedReason, start, startReplace, admit, dialog,
+    label: extractRerunLabel(action), saveLabel: extractRerunSaveLabel(action), alternativeLabel: extractRerunLabel("replace"),
+  }
 }

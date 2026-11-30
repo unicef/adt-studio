@@ -5262,6 +5262,12 @@ msgstr "Extraire"
 msgid "Extract & filter"
 msgstr "Extraire et filtrer"
 
+msgid "Extract again"
+msgstr "Extraire à nouveau"
+
+msgid "Extract cannot run again"
+msgstr "L’extraction ne peut pas être relancée"
+
 msgid "Extract cannot run again on this book because it already has extracted pages or later work. To extract again, create a new book from the PDF."
 msgstr "L’extraction ne peut pas être relancée sur ce livre, car il contient déjà des pages extraites ou du travail ultérieur. Pour extraire à nouveau, créez un nouveau livre à partir du PDF."
 
@@ -5494,6 +5500,9 @@ msgstr "Page finale"
 
 msgid "Finish"
 msgstr "Terminer"
+
+msgid "Finish Extract"
+msgstr "Terminer l’extraction"
 
 msgid "Finish review"
 msgstr "Terminer la vérification"
@@ -10447,8 +10456,8 @@ msgstr "Rayon"
 msgid "Re-enable type"
 msgstr "Réactiver le type"
 
-msgid "Re-extraction is not available in this version"
-msgstr "La réextraction n'est pas disponible dans cette version"
+#~ msgid "Re-extraction is not available in this version"
+#~ msgstr "La réextraction n'est pas disponible dans cette version"
 
 msgid "Re-package ADT"
 msgstr "Réempaqueter l'ADT"
@@ -11185,6 +11194,9 @@ msgstr "Réessayer {stageLabel}"
 msgid "Retry Export"
 msgstr "Réessayer Exporter"
 
+msgid "Retry Extract"
+msgstr "Réessayer l’extraction"
+
 msgid "Retry preparation"
 msgstr "Réessayer la préparation"
 
@@ -11498,11 +11510,20 @@ msgstr "Sans empattement"
 msgid "Save"
 msgstr "Enregistrer"
 
+msgid "Save & extract again"
+msgstr "Enregistrer et extraire à nouveau"
+
+msgid "Save & finish Extract"
+msgstr "Enregistrer et terminer l’extraction"
+
 msgid "Save & leave"
 msgstr "Enregistrer et quitter"
 
 msgid "Save & Re-run"
 msgstr "Enregistrer et relancer"
+
+msgid "Save & retry Extract"
+msgstr "Enregistrer et réessayer l’extraction"
 
 msgid "Save activity"
 msgstr "Enregistrer l'activité"

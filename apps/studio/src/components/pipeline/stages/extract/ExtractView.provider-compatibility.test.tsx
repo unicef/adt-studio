@@ -59,7 +59,7 @@ it.each([
   state.rerun = rerun
   state.pages = [{ pageId: "pg001", pageNumber: 1 } as PageSummaryItem]
   const view = render(<ExtractView bookLabel="historical" />)
-  expect(screen.getByText("Re-extraction is not available in this version")).toBeTruthy()
+  expect(screen.getByText("Extract cannot run again")).toBeTruthy()
   // RAC-24: the banner says why, from the reason step-status gives.
   expect(screen.getByText(reason)).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "Connect provider" }))
@@ -75,7 +75,7 @@ it.each([
   expect(run.disabled).toBe(true)
   fireEvent.click(run)
   expect(state.queueRun).not.toHaveBeenCalled()
-  expect(screen.getByText("Re-extraction is not available in this version")).toBeTruthy()
+  expect(screen.getByText("Extract cannot run again")).toBeTruthy()
 })
 
 it("offers provider connection only after status is known and retries an empty book once connected", () => {
@@ -101,13 +101,13 @@ it.each([
   { stage: "error", rerun: offers("resume", "replace") },
   { stage: "idle", rerun: offers("resume") },
   { stage: "idle", rerun: { ...offers("resume", "replace"), attemptId: null } },
-])("RAC-24: offers Retry and sends the resume request when Extract can resume ($stage, $rerun.attemptId)", ({ stage, rerun }) => {
+])("RAC-24: names the button Finish Extract and sends the resume request when Extract can resume ($stage, $rerun.attemptId)", ({ stage, rerun }) => {
   state.stage = stage
   state.rerun = rerun
   state.pages = [{ pageId: "pg001", pageNumber: 1 } as PageSummaryItem]
   const view = render(<ExtractView bookLabel="unfinished" />)
-  expect(screen.queryByText("Re-extraction is not available in this version")).toBeNull()
-  const run = screen.getByRole("button", { name: /^(Run|Retry) Extract$/ }) as HTMLButtonElement
+  expect(screen.queryByText("Extract cannot run again")).toBeNull()
+  const run = screen.getByRole("button", { name: "Finish Extract" }) as HTMLButtonElement
   // Still needs a provider: the pending steps call a model.
   expect(run.disabled).toBe(true)
   state.available = true
@@ -132,8 +132,8 @@ it.each([
   state.rerun = rerun
   state.pages = Array.from({ length: pages }, (_, index) => ({ pageId: `pg00${index + 1}`, pageNumber: index + 1 }) as PageSummaryItem)
   const view = render(<ExtractView bookLabel="failed" />)
-  expect(screen.queryByText("Re-extraction is not available in this version")).toBeNull()
-  const run = screen.getByRole("button", { name: /^(Run|Retry) Extract$/ }) as HTMLButtonElement
+  expect(screen.queryByText("Extract cannot run again")).toBeNull()
+  const run = screen.getByRole("button", { name: "Retry Extract" }) as HTMLButtonElement
   // Still needs a provider: the retried extraction runs every Extract step.
   expect(run.disabled).toBe(true)
   fireEvent.click(run)
@@ -156,7 +156,7 @@ it("RAC-24: shows the banner only when no action is offered", () => {
   state.available = true
   state.pages = [{ pageId: "pg001", pageNumber: 1 } as PageSummaryItem]
   render(<ExtractView bookLabel="replaceable" />)
-  expect(screen.queryByText("Re-extraction is not available in this version")).toBeNull()
+  expect(screen.queryByText("Extract cannot run again")).toBeNull()
   const run = screen.getByRole("button", { name: /^(Run|Retry) Extract$/ }) as HTMLButtonElement
   expect(run.disabled).toBe(true)
   fireEvent.click(run)

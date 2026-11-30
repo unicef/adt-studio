@@ -5262,6 +5262,12 @@ msgstr "Nxjerr"
 msgid "Extract & filter"
 msgstr "Nxirr dhe filtro"
 
+msgid "Extract again"
+msgstr "Nxirr përsëri"
+
+msgid "Extract cannot run again"
+msgstr "Nxjerrja nuk mund të ekzekutohet përsëri"
+
 msgid "Extract cannot run again on this book because it already has extracted pages or later work. To extract again, create a new book from the PDF."
 msgstr "Nxjerrja nuk mund të ekzekutohet përsëri në këtë libër, sepse ai ka tashmë faqe të nxjerra ose punë të mëvonshme. Për të nxjerrë përsëri, krijoni një libër të ri nga PDF-ja."
 
@@ -5494,6 +5500,9 @@ msgstr "Faqja e fundit"
 
 msgid "Finish"
 msgstr "Përfundo"
+
+msgid "Finish Extract"
+msgstr "Përfundo nxjerrjen"
 
 msgid "Finish review"
 msgstr "Përfundo shqyrtimin"
@@ -10447,8 +10456,8 @@ msgstr "Rrezja"
 msgid "Re-enable type"
 msgstr "Ri-aktivizo tipin"
 
-msgid "Re-extraction is not available in this version"
-msgstr "Rinxjerrja nuk është e disponueshme në këtë version"
+#~ msgid "Re-extraction is not available in this version"
+#~ msgstr "Rinxjerrja nuk është e disponueshme në këtë version"
 
 msgid "Re-package ADT"
 msgstr "Ri-paketo ADT"
@@ -11185,6 +11194,9 @@ msgstr "Riprovo {stageLabel}"
 msgid "Retry Export"
 msgstr "Riprovo Eksportimin"
 
+msgid "Retry Extract"
+msgstr "Riprovo nxjerrjen"
+
 msgid "Retry preparation"
 msgstr "Provo përsëri përgatitjen"
 
@@ -11498,11 +11510,20 @@ msgstr "Sans-serif"
 msgid "Save"
 msgstr "Ruaj"
 
+msgid "Save & extract again"
+msgstr "Ruaj dhe nxirr përsëri"
+
+msgid "Save & finish Extract"
+msgstr "Ruaj dhe përfundo nxjerrjen"
+
 msgid "Save & leave"
 msgstr "Ruaj dhe dil"
 
 msgid "Save & Re-run"
 msgstr "Ruaj dhe ri-ekzekuto"
+
+msgid "Save & retry Extract"
+msgstr "Ruaj dhe riprovo nxjerrjen"
 
 msgid "Save activity"
 msgstr "Ruaj aktivitetin"

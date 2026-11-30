@@ -43,6 +43,12 @@ const offers = (...actions: ExtractRerunStatus["actions"]): ExtractRerunStatus =
 })
 const requestFor = (action: ExtractRerunStatus["actions"][number]) => action === "resume" ? { action, attemptId } : { action, attemptId, contentToken }
 const twoPages = [{ pageId: "pg001" }, { pageId: "pg002" }]
+/** The bar's save-and-run button is named after the action it starts (RAC-24). */
+const SAVE_AND = { resume: "Save & finish Extract", retry: "Save & retry Extract", replace: "Save & extract again" } as const
+const rerunName = () => {
+  const action = (["resume", "retry", "replace"] as const).find(offered => state.rerun?.actions.includes(offered))
+  return action ? SAVE_AND[action] : "Save & Re-run"
+}
 let client: QueryClient
 beforeEach(() => {
   vi.clearAllMocks()
@@ -63,7 +69,7 @@ const tree = () => <QueryClientProvider client={client}><TooltipProvider><Settin
 async function editGeneral() {
   const view = render(tree())
   fireEvent.change(screen.getAllByRole("spinbutton")[0], { target: { value: "120" } })
-  await screen.findByRole("button", { name: "Save & Re-run" })
+  await screen.findByRole("button", { name: rerunName() })
   return view
 }
 const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement
@@ -80,14 +86,14 @@ it("RAC-24: the General tab saves without starting a run", async () => {
   expect(state.navigate).not.toHaveBeenCalled()
   expect(screen.queryByRole("dialog")).toBeNull()
   // Saved: nothing is pending any more.
-  await waitFor(() => expect(screen.queryByRole("button", { name: "Save & Re-run" })).toBeNull())
+  await waitFor(() => expect(screen.queryByRole("button", { name: rerunName() })).toBeNull())
 })
 
 const confirmReplace = async (dialog: HTMLElement) => { await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Discard and extract again" })) }) }
 
 it("RAC-23: Save & Re-run asks for confirmation first, then saves and sends the replace request", async () => {
   await editGeneral()
-  await click("Save & Re-run")
+  await click(rerunName())
   const dialog = await replaceDialog()
   // Nothing is saved or sent until the replace is confirmed.
   expect(state.save).not.toHaveBeenCalled()
@@ -120,7 +126,7 @@ const changed: Array<[string, () => Promise<ExtractRerunStatus | undefined>]> = 
 
 it.each(changed)("RAC-23: a replace the server would refuse leaves the settings unsaved: %s", async (_name, fresh) => {
   await editGeneral()
-  await click("Save & Re-run")
+  await click(rerunName())
   const dialog = await replaceDialog()
   // The book changes while the confirmation is open.
   state.refresh.mockImplementationOnce(fresh)
@@ -132,7 +138,7 @@ it.each(changed)("RAC-23: a replace the server would refuse leaves the settings 
   expect(state.queue).not.toHaveBeenCalled()
   expect(state.navigate).not.toHaveBeenCalled()
   expect(screen.queryByRole("dialog")).toBeNull()
-  expect(button("Save & Re-run").disabled).toBe(false)
+  expect(button(rerunName()).disabled).toBe(false)
   expect(button("Save").disabled).toBe(false)
 })
 
@@ -142,11 +148,11 @@ it.each(["retry", "resume"] as const)("RAC-24: a %s the server would refuse leav
   await editGeneral()
   // Another window finished the extraction: only a replace is offered now.
   state.refresh.mockResolvedValueOnce({ ...offers("replace"), attemptId: "00000000-0000-4000-8000-000000000000" })
-  await click("Save & Re-run")
+  await click(rerunName())
   await waitFor(() => expect(state.toastError).toHaveBeenCalledTimes(1))
   expect(state.save).not.toHaveBeenCalled()
   expect(state.queue).not.toHaveBeenCalled()
-  expect(button("Save & Re-run").disabled).toBe(false)
+  expect(button(rerunName()).disabled).toBe(false)
 })
 
 it("RAC-22: a retry is checked against the content it discards, a resume only against its extraction", async () => {
@@ -156,7 +162,7 @@ it("RAC-22: a retry is checked against the content it discards, a resume only ag
   state.discards = null
   const view = await editGeneral()
   state.refresh.mockResolvedValueOnce(fresh("retry"))
-  await click("Save & Re-run")
+  await click(rerunName())
   await waitFor(() => expect(state.toastError).toHaveBeenCalledTimes(1))
   expect(state.save).not.toHaveBeenCalled()
   expect(state.queue).not.toHaveBeenCalled()
@@ -165,7 +171,7 @@ it("RAC-22: a retry is checked against the content it discards, a resume only ag
   // A resume discards nothing, so the same change does not refuse it.
   state.rerun = offers("resume")
   await editGeneral()
-  await click("Save & Re-run")
+  await click(rerunName())
   await waitFor(() => expect(state.queue).toHaveBeenCalledTimes(1))
   expect(state.save).toHaveBeenCalledTimes(1)
   expect(state.refresh.mock.invocationCallOrder.at(-1)!).toBeLessThan(state.save.mock.invocationCallOrder[0])
@@ -173,19 +179,19 @@ it("RAC-22: a retry is checked against the content it discards, a resume only ag
 
 it("RAC-23: cancelling the confirmation saves nothing, sends nothing and keeps the changes pending", async () => {
   await editGeneral()
-  await click("Save & Re-run")
+  await click(rerunName())
   fireEvent.click(within(await replaceDialog()).getByRole("button", { name: "Cancel" }))
   expect(screen.queryByRole("dialog")).toBeNull()
   expect(state.save).not.toHaveBeenCalled()
   expect(state.queue).not.toHaveBeenCalled()
   expect(state.navigate).not.toHaveBeenCalled()
-  expect(button("Save & Re-run").disabled).toBe(false)
+  expect(button(rerunName()).disabled).toBe(false)
 })
 
 it("RAC-23: a save that fails on confirm sends nothing and says so in the dialog", async () => {
   state.save.mockRejectedValueOnce(new Error("Config could not be saved"))
   await editGeneral()
-  await click("Save & Re-run")
+  await click(rerunName())
   const dialog = await replaceDialog()
   await confirmReplace(dialog)
   expect((await within(dialog).findByRole("alert")).textContent).toContain("Config could not be saved")
@@ -201,7 +207,7 @@ it.each(["retry", "resume"] as const)("RAC-24: Save & Re-run sends %s directly w
   state.rerun = offers(action)
   state.discards = null
   await editGeneral()
-  await click("Save & Re-run")
+  await click(rerunName())
   await waitFor(() => expect(state.queue).toHaveBeenCalledTimes(1))
   expect(state.queue).toHaveBeenCalledWith({ fromStage: "extract", toStage: "extract", apiKey: "test-only", extraction: requestFor(action), viewAfterStart: true })
   expect(state.save).toHaveBeenCalledTimes(1)
@@ -212,7 +218,7 @@ it("RAC-24: with nothing offered the re-run is disabled with the reason and Save
   state.rerun = { actions: [], attemptId, contentToken: null, blockedReason: "downstream-output" }
   state.discards = null
   await editGeneral()
-  const rerun = button("Save & Re-run")
+  const rerun = button(rerunName())
   expect(rerun.disabled).toBe(true)
   fireEvent.click(rerun)
   fireEvent.focus(rerun.parentElement!)
@@ -246,17 +252,39 @@ it("RAC-24: saving while leaving the page still retries an unfinished extraction
   const view = await editGeneral()
   state.blocked = true
   view.rerender(tree())
-  const leave = await within(await screen.findByRole("alertdialog")).findByRole("button", { name: "Save & Re-run" })
+  const leave = await within(await screen.findByRole("alertdialog")).findByRole("button", { name: rerunName() })
   await act(async () => { fireEvent.click(leave) })
   await waitFor(() => expect(state.proceed).toHaveBeenCalledTimes(1))
   expect(state.save).toHaveBeenCalledTimes(1)
   expect(state.queue).toHaveBeenCalledExactlyOnceWith({ fromStage: "extract", toStage: "extract", apiKey: "test-only", extraction: requestFor("retry"), viewAfterStart: false })
 })
 
+it.each([
+  { offered: ["replace"], name: "Save & extract again" },
+  { offered: ["retry"], name: "Save & retry Extract" },
+  { offered: ["resume"], name: "Save & finish Extract" },
+  { offered: ["resume", "replace"], name: "Save & finish Extract" },
+] as const)("RAC-24: the save-and-run button is named after what it starts ($offered -> $name)", async ({ offered, name }) => {
+  state.rerun = offers(...offered)
+  await editGeneral()
+  expect(button(name).disabled).toBe(false)
+  expect(screen.queryByRole("button", { name: "Save & Re-run" })).toBeNull()
+})
+
+it("RAC-24: with a resume and a replace offered, the bar finishes Extract and asks nothing", async () => {
+  state.rerun = offers("resume", "replace")
+  await editGeneral()
+  await click("Save & finish Extract")
+  await waitFor(() => expect(state.queue).toHaveBeenCalledTimes(1))
+  expect(state.queue).toHaveBeenCalledWith({ fromStage: "extract", toStage: "extract", apiKey: "test-only", extraction: requestFor("resume"), viewAfterStart: true })
+  expect(state.save).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole("dialog")).toBeNull()
+})
+
 it("a book that was never extracted keeps today's Save & Re-run", async () => {
   Object.assign(state, { pages: [], rerun: { actions: [], attemptId: null, contentToken: null, blockedReason: null }, discards: null })
   await editGeneral()
-  await click("Save & Re-run")
+  await click(rerunName())
   await waitFor(() => expect(state.queue).toHaveBeenCalledTimes(1))
   expect(state.queue).toHaveBeenCalledWith({ fromStage: "extract", toStage: "extract", apiKey: "test-only" })
   expect(state.save).toHaveBeenCalledTimes(1)
@@ -270,7 +298,7 @@ it("a failed save starts no run and keeps the user on the page", async () => {
   const view = await editGeneral()
   state.blocked = true
   view.rerender(tree())
-  const leave = await within(await screen.findByRole("alertdialog")).findByRole("button", { name: "Save & Re-run" })
+  const leave = await within(await screen.findByRole("alertdialog")).findByRole("button", { name: rerunName() })
   await act(async () => { fireEvent.click(leave) })
   await waitFor(() => expect(state.save).toHaveBeenCalledTimes(1))
   await waitFor(() => expect((leave as HTMLButtonElement).disabled).toBe(false))

@@ -15,7 +15,7 @@ import { StageRunCard } from "../../components/StageRunCard"
 import { StageEmptyState } from "../../components/StageEmptyState"
 import { LandingPageWarning } from "../../components/LandingPageWarning"
 import type { PageSummaryItem } from "@/api/client"
-import { extractRerunBlockedMessage } from "@/lib/extract-rerun-messages"
+import { extractRerunBlockedMessage, extractRerunLabel } from "@/lib/extract-rerun-messages"
 
 /** Returns true once the element has scrolled into view. */
 function useInView(): [React.RefObject<HTMLDivElement | null>, boolean] {
@@ -271,7 +271,7 @@ export function ExtractView({ bookLabel, selectedPageId: selectedPageIdProp, onS
             <div className="mb-4">
               <LandingPageWarning
                 variant="prereq"
-                title={t`Re-extraction is not available in this version`}
+                title={t`Extract cannot run again`}
                 description={extractRerunBlockedMessage(extractRerun?.blockedReason)}
               />
             </div>
@@ -281,6 +281,7 @@ export function ExtractView({ bookLabel, selectedPageId: selectedPageIdProp, onS
             isRunning={extractRunning}
             completed={extractDone}
             onRun={handleRetryExtract}
+            runLabel={rerunAction ? extractRerunLabel(rerunAction) : undefined}
             disabled={(!extractError && !extractInterrupted && rerunAction !== "retry") || !hasStructuredTextProvider || extractRunning || (hasPages && !rerunAction)}
             disabledReason={
               providerStatusReady && !hasStructuredTextProvider ? (

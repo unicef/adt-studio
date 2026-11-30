@@ -38,8 +38,9 @@ export function useStageSettingsBar({
    * `admit` asks whether the run would still be accepted, before the settings
    * are saved for it: a refused run must leave the saved settings unchanged.
    * It has already told the user why when it answers false.
+   * `label` names the save-and-run button after what the run does.
    */
-  rerun?: { start: (options: { follow: boolean; save?: () => Promise<void> }) => void; admit?: () => Promise<boolean>; disabledReason?: string; manual?: boolean }
+  rerun?: { start: (options: { follow: boolean; save?: () => Promise<void> }) => void; admit?: () => Promise<boolean>; disabledReason?: string; manual?: boolean; label?: string }
 }) {
   const { t } = useLingui()
   const remount = useSettingsRemount()
@@ -95,6 +96,7 @@ export function useStageSettingsBar({
       if (!await saveAndRun(false)) throw new Error("Run not confirmed")
     },
     rerunOnLeave,
+    rerunLabel: rerun?.label,
     onDiscard: remount,
     saveDisabledReason: disabledReason,
     rerunDisabledReason:

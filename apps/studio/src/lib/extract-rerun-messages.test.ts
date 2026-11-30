@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest"
 import { ExtractRerunBlockedReason, type ExtractRerunStatus } from "@adt/types"
 vi.mock("@lingui/core/macro", () => ({ msg: (parts: TemplateStringsArray, ...values: unknown[]) => ({ id: parts.reduce((text, part, i) => text + part + (values[i] ?? ""), "") }) }))
 vi.mock("@lingui/core", () => ({ i18n: { _: (descriptor: { id: string }) => descriptor.id } }))
-const { extractRerunAction, extractRerunBlockedMessage } = await import("./extract-rerun-messages")
+const { extractRerunAction, extractRerunBlockedMessage, extractRerunLabel, extractRerunSaveLabel } = await import("./extract-rerun-messages")
 
 const generic = "Extract cannot run again on this book. To extract again, create a new book from the PDF."
 
@@ -31,12 +31,21 @@ it("RAC-24: falls back to the generic reason", () => {
   expect(extractRerunBlockedMessage("added-by-a-newer-server" as never)).toBe(generic)
 })
 
-it("RAC-24: picks the action a run performs from the ones offered", () => {
+it("RAC-24: picks the offered action that discards least", () => {
   const offers = (...actions: ExtractRerunStatus["actions"]): ExtractRerunStatus => ({ actions, attemptId: null, contentToken: null, blockedReason: null })
-  expect(extractRerunAction(offers("resume", "replace"))).toBe("replace")
+  // Finishing the unfinished steps clears nothing; replacing is asked for by name.
+  expect(extractRerunAction(offers("resume", "replace"))).toBe("resume")
   expect(extractRerunAction(offers("replace"))).toBe("replace")
   expect(extractRerunAction(offers("retry"))).toBe("retry")
   expect(extractRerunAction(offers("resume"))).toBe("resume")
   expect(extractRerunAction(offers())).toBeNull()
   expect(extractRerunAction(undefined)).toBeNull()
+})
+
+it("RAC-24: gives each action its own name, on the run button and on the save bar", () => {
+  const actions = ["resume", "retry", "replace", null] as const
+  expect(actions.map(extractRerunLabel)).toEqual(["Finish Extract", "Retry Extract", "Extract again", "Run Extract"])
+  // A first extraction keeps the bar's own wording.
+  expect(actions.map(extractRerunSaveLabel)).toEqual(["Save & finish Extract", "Save & retry Extract", "Save & extract again", undefined])
+  expect(new Set(actions.map(extractRerunLabel)).size).toBe(actions.length)
 })
