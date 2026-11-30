@@ -26,11 +26,11 @@ export function doneLine(run: CreateRun): ReactNode {
   const k = endKind(run)
   const name = `“${run.name}”`
   if (k === "saving") return <>Setting up {name}. This takes a moment.</>
-  if (k === "extracting") return <>Saved. Now I&apos;m getting its pages ready.</>
+  if (k === "extracting") return <>Saved. Almost done.</>
   if (k === "started")
     return (
       <>
-        <strong className="font-semibold">Done!</strong> {name} is set up. I&apos;m getting its pages ready; you start the conversion from the book page.
+        <strong className="font-semibold">Done!</strong> {name} is set up. Open it to start the conversion.
       </>
     )
   if (k === "no-ai")
@@ -57,7 +57,7 @@ export function subLine(run: CreateRun): string {
   const k = endKind(run)
   const name = `“${run.name}”`
   if (k === "saving" || k === "extracting") return `${name}: this takes a moment.`
-  if (k === "started") return `${name} is set up. Its pages are being prepared; you start the conversion from the book page.`
+  if (k === "started") return `${name} is set up. Open it to start the conversion.`
   if (k === "no-ai") return `${name} is saved. To convert it, set up an AI provider, then start the conversion from the book page.`
   if (k === "split") return `${name} is ready to share, one part per person.`
   return `${name} is saved, but I couldn't get its pages ready. You can do it from the book page.`
@@ -110,10 +110,10 @@ export function nextSteps(run: CreateRun): Next[] {
       { icon: <Play className="size-4" />, title: "Start the conversion", text: "From the book's page, once the pages are ready." },
       later,
     ]
-  // Set up starts no conversion: with a provider it only gets the pages ready (Extract); the conversion starts from the book page.
+  // Only what the user does next: Set up starts no conversion, it is started from the book page.
   return [
-    { icon: <Loader2 className="size-4" />, title: "Getting the pages ready", text: "I'm reading the text and pictures from the PDF, in the background.", live: k === "started" },
-    { icon: <Play className="size-4" />, title: "Start the conversion", text: "From the book's page, when you're ready." },
+    { icon: <Play className="size-4" />, title: "Start the conversion", text: "Open the book and start it from its page." },
+    { icon: <BookOpen className="size-4" />, title: "Review each page", text: "Check the pages in the editor and fix what you want." },
     later,
   ]
 }
@@ -209,7 +209,7 @@ export function OpenButton({ run, onOpen, size = "lg", className }: { run: Creat
       ) : (
         <>
           <Loader2 className="size-4 motion-safe:animate-spin" />
-          {run.status === "extracting" ? "Getting the pages ready…" : "Saving your book…"}
+          {run.status === "extracting" ? "Almost done…" : "Saving your book…"}
         </>
       )}
     </button>

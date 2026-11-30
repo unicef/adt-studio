@@ -939,11 +939,14 @@ msgstr "<0>Pronto.</0> “{name}” está configurado, mas não consegui prepara
 #~ msgid "<0>Done.</0> “{name}” is set up, but I couldn't start the conversion. Start it from the book page."
 #~ msgstr "<0>Pronto.</0> “{name}” está configurado, mas não consegui iniciar a conversão. Inicie-a pela página do livro."
 
-msgid "<0>Done.</0> “{name}” is set up. I'm getting its pages ready; you start the conversion from the book page."
-msgstr "<0>Pronto.</0> “{name}” está configurado. Estou preparando as páginas; você inicia a conversão pela página do livro."
+#~ msgid "<0>Done.</0> “{name}” is set up. I'm getting its pages ready; you start the conversion from the book page."
+#~ msgstr "<0>Pronto.</0> “{name}” está configurado. Estou preparando as páginas; você inicia a conversão pela página do livro."
 
 #~ msgid "<0>Done.</0> “{name}” is set up. I've started making its first pages; open the book to follow along."
 #~ msgstr "<0>Pronto.</0> “{name}” está configurado. Já comecei a fazer as primeiras páginas; abra o livro para acompanhar."
+
+msgid "<0>Done.</0> “{name}” is set up. Open it to start the conversion."
+msgstr "<0>Pronto.</0> “{name}” está configurado. Abra-o para iniciar a conversão."
 
 msgid "<0>Done.</0> “{name}” is set up. Set up an AI provider in Settings, then start the conversion from the book page."
 msgstr "<0>Pronto.</0> “{name}” está configurado. Configure um provedor de IA em Configurações e depois inicie a conversão pela página do livro."
@@ -987,8 +990,8 @@ msgstr "<0>Dividir em partes.</0> O livro é configurado sem ser convertido, par
 msgid "<0>That file isn't a PDF.</0> Choose a PDF and I'll read it."
 msgstr "<0>Esse arquivo não é um PDF.</0> Escolha um PDF e eu leio."
 
-msgid "<0>That's the setup.</0> Give the book a name and I'll set it up and get its pages ready; you start the conversion from the book page."
-msgstr "<0>Configuração pronta.</0> Dê um nome ao livro e eu o configuro e preparo as páginas; você inicia a conversão pela página do livro."
+#~ msgid "<0>That's the setup.</0> Give the book a name and I'll set it up and get its pages ready; you start the conversion from the book page."
+#~ msgstr "<0>Configuração pronta.</0> Dê um nome ao livro e eu o configuro e preparo as páginas; você inicia a conversão pela página do livro."
 
 #~ msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; the conversion starts after that."
 #~ msgstr "<0>Configuração pronta.</0> Dê um nome ao livro e eu o configuro; a conversão começa depois disso."
@@ -998,6 +1001,9 @@ msgstr "<0>Configuração pronta.</0> Dê um nome ao livro e eu o configuro; com
 
 msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; you start the conversion from the book page once an AI provider is set up."
 msgstr "<0>Configuração pronta.</0> Dê um nome ao livro e eu o configuro; você inicia a conversão pela página do livro quando houver um provedor de IA configurado."
+
+msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; you start the conversion from the book page."
+msgstr "<0>Configuração pronta.</0> Dê um nome ao livro e eu o configuro; você inicia a conversão pela página do livro."
 
 msgid "<0>The sharing service isn't answering.</0> Readers may not reach the link, and new feedback shows up once it's back."
 msgstr "<0>O serviço de compartilhamento não está respondendo.</0> Os leitores podem não conseguir acessar o link, e o feedback novo aparece quando ele voltar."
@@ -2079,6 +2085,9 @@ msgstr "Alegoria"
 
 msgid "Allow"
 msgstr "Permitir"
+
+msgid "Almost done…"
+msgstr "Quase pronto…"
 
 msgid "Almost every page has a task."
 msgstr "Quase toda página tem uma tarefa."
@@ -5924,8 +5933,8 @@ msgstr "A geração usa o contexto necessário da seção ou página e publica a
 msgid "Get a key"
 msgstr "Obter uma chave"
 
-msgid "Getting the pages ready…"
-msgstr "Preparando as páginas…"
+#~ msgid "Getting the pages ready…"
+#~ msgstr "Preparando as páginas…"
 
 msgid "Getting your link ready…"
 msgstr "Preparando seu link…"
@@ -11628,8 +11637,11 @@ msgstr "O Seccionamento salvo está ilegível em {total} página(s) (exibindo at
 msgid "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 msgstr "As seções salvas mudaram. O editor com suas alterações não salvas mantém a versão original como referência. Descarte suas alterações para carregar a seção atual."
 
-msgid "Saved. Now I'm getting its pages ready."
-msgstr "Salvo. Agora estou preparando as páginas."
+msgid "Saved. Almost done."
+msgstr "Salvo. Quase pronto."
+
+#~ msgid "Saved. Now I'm getting its pages ready."
+#~ msgstr "Salvo. Agora estou preparando as páginas."
 
 #~ msgid "Saved. Now I'm starting on the first pages."
 #~ msgstr "Salvo. Agora vou começar pelas primeiras páginas."

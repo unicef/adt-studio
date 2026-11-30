@@ -939,11 +939,14 @@ msgstr "<0>Done.</0> “{name}” is set up, but I couldn't get its pages ready.
 #~ msgid "<0>Done.</0> “{name}” is set up, but I couldn't start the conversion. Start it from the book page."
 #~ msgstr "<0>Done.</0> “{name}” is set up, but I couldn't start the conversion. Start it from the book page."
 
-msgid "<0>Done.</0> “{name}” is set up. I'm getting its pages ready; you start the conversion from the book page."
-msgstr "<0>Done.</0> “{name}” is set up. I'm getting its pages ready; you start the conversion from the book page."
+#~ msgid "<0>Done.</0> “{name}” is set up. I'm getting its pages ready; you start the conversion from the book page."
+#~ msgstr "<0>Done.</0> “{name}” is set up. I'm getting its pages ready; you start the conversion from the book page."
 
 #~ msgid "<0>Done.</0> “{name}” is set up. I've started making its first pages; open the book to follow along."
 #~ msgstr "<0>Done.</0> “{name}” is set up. I've started making its first pages; open the book to follow along."
+
+msgid "<0>Done.</0> “{name}” is set up. Open it to start the conversion."
+msgstr "<0>Done.</0> “{name}” is set up. Open it to start the conversion."
 
 msgid "<0>Done.</0> “{name}” is set up. Set up an AI provider in Settings, then start the conversion from the book page."
 msgstr "<0>Done.</0> “{name}” is set up. Set up an AI provider in Settings, then start the conversion from the book page."
@@ -987,8 +990,8 @@ msgstr "<0>Split into parts.</0> The book is set up without converting it, so ea
 msgid "<0>That file isn't a PDF.</0> Choose a PDF and I'll read it."
 msgstr "<0>That file isn't a PDF.</0> Choose a PDF and I'll read it."
 
-msgid "<0>That's the setup.</0> Give the book a name and I'll set it up and get its pages ready; you start the conversion from the book page."
-msgstr "<0>That's the setup.</0> Give the book a name and I'll set it up and get its pages ready; you start the conversion from the book page."
+#~ msgid "<0>That's the setup.</0> Give the book a name and I'll set it up and get its pages ready; you start the conversion from the book page."
+#~ msgstr "<0>That's the setup.</0> Give the book a name and I'll set it up and get its pages ready; you start the conversion from the book page."
 
 #~ msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; the conversion starts after that."
 #~ msgstr "<0>That's the setup.</0> Give the book a name and I'll set it up; the conversion starts after that."
@@ -998,6 +1001,9 @@ msgstr "<0>That's the setup.</0> Give the book a name and I'll set it up; with S
 
 msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; you start the conversion from the book page once an AI provider is set up."
 msgstr "<0>That's the setup.</0> Give the book a name and I'll set it up; you start the conversion from the book page once an AI provider is set up."
+
+msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; you start the conversion from the book page."
+msgstr "<0>That's the setup.</0> Give the book a name and I'll set it up; you start the conversion from the book page."
 
 msgid "<0>The sharing service isn't answering.</0> Readers may not reach the link, and new feedback shows up once it's back."
 msgstr "<0>The sharing service isn't answering.</0> Readers may not reach the link, and new feedback shows up once it's back."
@@ -2079,6 +2085,9 @@ msgstr "Allegory"
 
 msgid "Allow"
 msgstr "Allow"
+
+msgid "Almost done…"
+msgstr "Almost done…"
 
 msgid "Almost every page has a task."
 msgstr "Almost every page has a task."
@@ -5924,8 +5933,8 @@ msgstr "Generation uses required section or page context and publishes only sele
 msgid "Get a key"
 msgstr "Get a key"
 
-msgid "Getting the pages ready…"
-msgstr "Getting the pages ready…"
+#~ msgid "Getting the pages ready…"
+#~ msgstr "Getting the pages ready…"
 
 msgid "Getting your link ready…"
 msgstr "Getting your link ready…"
@@ -11628,8 +11637,11 @@ msgstr "Saved Sectioning is unreadable on {total} page(s) (showing up to 20): {p
 msgid "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 msgstr "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 
-msgid "Saved. Now I'm getting its pages ready."
-msgstr "Saved. Now I'm getting its pages ready."
+msgid "Saved. Almost done."
+msgstr "Saved. Almost done."
+
+#~ msgid "Saved. Now I'm getting its pages ready."
+#~ msgstr "Saved. Now I'm getting its pages ready."
 
 #~ msgid "Saved. Now I'm starting on the first pages."
 #~ msgstr "Saved. Now I'm starting on the first pages."

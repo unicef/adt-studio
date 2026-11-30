@@ -110,20 +110,20 @@ const journey: Ending = {
     const done = run.status === "done"
     const four: { mark: Mark; title: string; text: string; icon?: ReactNode } =
       k === "started"
-        ? { mark: "now", title: "Getting the pages ready", text: "Reading the text and pictures, in the background." }
+        ? { mark: "todo", title: "Start the conversion", text: "Open the book and start it from its page." }
         : k === "no-ai"
           ? { mark: "wait", title: "Convert the pages", text: "Needs an AI provider: set one up in Settings, then start it from the book page.", icon: <KeyRound className="size-3" /> }
           : k === "split"
             ? { mark: "wait", title: "Share the parts", text: "Each person converts their own pages; they merge back into this book.", icon: <Scissors className="size-3" /> }
             : k === "warning"
               ? { mark: "warn", title: "Pages not ready", text: "Get them ready from the book page.", icon: <AlertTriangle className="size-3" /> }
-              : { mark: "todo", title: "Get the pages ready", text: "Right after it is saved." }
+              : { mark: "todo", title: "Start the conversion", text: "Open the book and start it from its page." }
     const road: { mark: Mark; title: string; text: string; icon?: ReactNode }[] = [
       { mark: "done", title: "Read your PDF", text: `${flow.pageCount} pages.` },
       { mark: "done", title: "Picked the settings together", text: "Your answers are saved with the book." },
       { mark: done || k === "extracting" ? "done" : "now", title: "Set up the book", text: done || k === "extracting" ? "Saved in your library." : "Saving it now…" },
       four,
-      { mark: "todo", title: "Start the conversion", text: "From the book's page, when you're ready." },
+      { mark: "todo", title: "Review each page", text: "Check the pages in the editor and fix what you want." },
     ]
     return (
       <div className="lc-surface flex gap-8 p-6 lg:gap-10 lg:p-7">
