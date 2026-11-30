@@ -1787,6 +1787,9 @@ msgstr "Adds the tables it needs. Anything already there is left alone."
 msgid "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 msgstr "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 
+msgid "Adjacent page no longer exists"
+msgstr "Adjacent page no longer exists"
+
 msgid "ADT Book"
 msgstr "ADT Book"
 

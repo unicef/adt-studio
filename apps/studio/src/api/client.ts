@@ -1702,7 +1702,7 @@ export const api = {
       const pages = await api.getPages(label)
       const index = pages.findIndex((p) => p.pageId === pageId)
       const target = pages[index + (direction === "next" ? 1 : -1)]
-      if (!target) throw new Error("Adjacent page no longer exists")
+      if (!target) throw new Error(i18n._(msg`Adjacent page no longer exists`))
       targetBaseVersion = (await api.getPage(label, target.pageId)).versions.sectioning ?? 0
     }
     return request<{

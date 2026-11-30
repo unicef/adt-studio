@@ -752,9 +752,13 @@ export function LanguageView({
     return { value, version: guards.baseVersion };
   }, rebaseTranslationDraft);
   const { pending: pendingEntries } = draft;
+  const [saveError, setSaveError] = useState<string | null>(null);
   const setPendingEntries = useCallback((next: TextCatalogEntry[] | null) => {
     if (restoringRef.current) return;
     pendingEntriesRef.current = next;
+    // A Save error describes the draft it failed for. Once that draft is gone
+    // (Discard, restore, or edits reverted to the saved text) the error is stale.
+    if (next === null) setSaveError(null);
     draft.setPending(next);
   }, [draft.setPending]);
   pendingEntriesRef.current = pendingEntries;
@@ -862,7 +866,6 @@ export function LanguageView({
     setSelectedLang(language);
   };
 
-  const [saveError, setSaveError] = useState<string | null>(null);
   const saveTranslation = useCallback(async (forNavigation = false) => {
     if (savingRef.current || restoringRef.current) {
       if (forNavigation) {
