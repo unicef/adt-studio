@@ -347,7 +347,6 @@ export function createEditableActivitiesRoutes(
         const llmModel = createLLMModel({
           modelId:
             appConfig.quiz_generation?.model ??
-            appConfig.page_sectioning?.model ??
             appConfig.default_model ??
             DEFAULT_LLM_MODEL_ID,
           cacheDir,

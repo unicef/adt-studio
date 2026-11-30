@@ -80,7 +80,6 @@ export function buildQuizGenerationConfig(
     promptName: appConfig.quiz_generation?.prompt ?? "quiz_generation",
     modelId:
       appConfig.quiz_generation?.model ??
-      appConfig.page_sectioning?.model ??
       appConfig.default_model ??
       DEFAULT_LLM_MODEL_ID,
     maxRetries:

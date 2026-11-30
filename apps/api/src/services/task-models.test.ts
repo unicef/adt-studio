@@ -78,6 +78,7 @@ const variants: Array<[string, AppConfig]> = [
     image_meaningfulness: { ...shipped.image_meaningfulness, model: "openai:gpt-5.5" },
   }],
   ["a non-default default model", { ...shipped, default_model: "anthropic:claude-opus-4" }],
+  ["another OpenAI default model", { ...shipped, default_model: "openai:gpt-5.4" }],
   ["an explicit book_outline model", { ...shipped, book_outline: { ...shipped.book_outline, model: "openai:gpt-6-luna" } }],
 ]
 
@@ -109,13 +110,29 @@ describe("task model display matches the pipeline runtime", () => {
     }
   })
 
-  it("ships page sectioning on GPT-6.1 Sol and keeps the tasks that inherit it on Luna", () => {
+  it("ships page sectioning on GPT-6.1 Sol without moving any other task off the default", () => {
     const tasks = listTaskModels(shipped)
     const model = (id: string) => displayedModel(tasks, tasks.find((task) => task.id === id)!, shipped.default_model!)
     expect(model("page_sectioning")).toBe("openai:gpt-6.1-sol")
     expect(shipped.page_sectioning?.reasoning_effort).toBe("medium")
     for (const id of ["translation", "quiz_generation", "image_captioning", "glossary", "toc_generation", "easy_read", "core_tts"]) {
       expect({ id, model: model(id) }).toEqual({ id, model: "openai:gpt-6-luna" })
+    }
+  })
+
+  it.each(["openai:gpt-6-luna", "openai:gpt-5.4"])("moves every task without a Sol pin to the default LLM %s", (defaultModel) => {
+    const config = withImageSteps({ ...shipped, default_model: defaultModel })
+    const tasks = listTaskModels(config)
+    const pinned = tasks.filter((task) => task.model)
+    expect(pinned.map((task) => task.model)).toEqual(pinned.map(() => "openai:gpt-6.1-sol"))
+    expect(pinned.map((task) => task.id).sort()).toEqual([
+      "book_outline",
+      "page_sectioning",
+      ...tasks.filter((task) => task.kind === "render-strategy" && task.configKey.startsWith("activity_")).map((task) => task.id),
+      "visual_review",
+    ].sort())
+    for (const task of tasks.filter((entry) => !entry.model)) {
+      expect({ task: task.id, model: runtimeModel(config, task) }).toEqual({ task: task.id, model: defaultModel })
     }
   })
 

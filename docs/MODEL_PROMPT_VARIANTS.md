@@ -113,9 +113,10 @@ tables as tables (15 of 16, against 12 of 16). Sol has no sectioning variant, so
 it resolves the base `page_sectioning` prompt.
 
 Translation, quiz generation, image captioning, glossary and TOC generation
-inherit `page_sectioning.model` when they set none (Easy Read and speech
-preparation inherit through translation). The shipped config pins them to
-`openai:gpt-6-luna`, so moving sectioning to Sol changes no other task.
+follow `default_model` when they set none (Easy Read and speech preparation
+follow translation). They do not inherit `page_sectioning.model`, so moving
+sectioning to Sol changes no other task, and changing the Default LLM moves all
+of them with no pin to reset.
 
 ### Non-OpenAI default models
 
@@ -365,9 +366,7 @@ default change.
 
 Settings > Models shows the model each task actually runs on. A task without its
 own model shows its inherited model as the placeholder, with the source under it:
-another task (translation, quiz, captioning, glossary and TOC inherit
-`page_sectioning`; easy read inherits `translation`, then `page_sectioning`;
-TTS preparation inherits `translation`; image cropping inherits
+another task (easy read and TTS preparation inherit `translation`; image cropping inherits
 `image_meaningfulness`). The
 chains are declared in `STEP_TASK_MODEL_TARGETS` (`packages/types/src/task-models.ts`),
 and `apps/api/src/services/task-models.test.ts` checks them against the pipeline's
@@ -439,7 +438,7 @@ defaults never rewrites a book file, so a book can end up on a mix of models:
 
 - Studio saved full `render_strategies` blocks into some book configs, with
   `model: openai:gpt-5.4` in each strategy. Those strategies keep GPT-5.4, while
-  every task the book does not pin follows the global defaults: Luna page
+  every task the book does not pin follows the global defaults: Sol page
   sectioning, Sol book outline and Sol visual review.
 - Global keys the book does not set still merge into its pinned blocks. The
   activity strategies' `reasoning_effort: medium` reaches a book's GPT-5.4

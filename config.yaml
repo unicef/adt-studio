@@ -214,21 +214,6 @@ page_sectioning:
   reasoning_effort: "medium"
   max_refinements: 0
 
-# These tasks follow page_sectioning's model when they set none. Pin them to
-# Luna so moving sectioning to Sol changes only sectioning. Easy Read and
-# speech preparation follow translation.
-translation:
-  model: "openai:gpt-6-luna"
-
-image_captioning:
-  model: "openai:gpt-6-luna"
-
-glossary:
-  model: "openai:gpt-6-luna"
-
-toc_generation:
-  model: "openai:gpt-6-luna"
-
 image_meaningfulness:
   prompt: image_meaningfulness
 
@@ -396,7 +381,6 @@ section_render_strategies:
   activity_open_ended_answer: activity_open_ended_answer
 
 quiz_generation:
-  model: "openai:gpt-6-luna"
   # Style quizzes to match the book (typography + colors derived from the book).
   match_book_style: true
   quiz_section_types:

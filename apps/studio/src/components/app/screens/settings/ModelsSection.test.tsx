@@ -410,4 +410,30 @@ describe("ModelsSection — OpenAI task models under another provider's default"
     const onOpenAi = renderHook(() => useTaskModelDrafts("", state), { wrapper }).result.current
     expect(onOpenAi.inheritedOf("page_sectioning").model).toBe("openai:gpt-6.1-sol")
   })
+
+  it("drops a global OpenAI pin's effort with the pin under another provider's default", () => {
+    const capabilities = PROVIDERS[1].manifest.capabilities["structured-text"]!
+    capabilities.reasoningEfforts = [{ models: "claude-.*", efforts: ["low", "medium", "high"], default: "low" }]
+    try {
+      const task = { kind: "step" as const, prompts: [], inheritsFrom: [] as string[] }
+      const platform = {
+        defaultModel: "openai:gpt-6-luna",
+        defaultReasoningEffort: null,
+        tasks: [
+          { ...task, id: "page_sectioning", configKey: "page_sectioning", model: "openai:gpt-6.1-sol", reasoningEffort: "high" as const },
+          { ...task, id: "metadata", configKey: "metadata", model: "anthropic:claude-opus-4", reasoningEffort: "high" as const },
+        ],
+      }
+      const book = { ...platform, tasks: platform.tasks.map((entry) => ({ ...entry, model: null, reasoningEffort: null })) }
+      const state = { data: book, inherited: platform, isLoading: false, isError: false, isSaving: false, save: () => {} }
+      const client = new QueryClient()
+      const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+
+      const onClaude = renderHook(() => useTaskModelDrafts("anthropic:claude-sonnet-4-5", state), { wrapper }).result.current
+      expect(onClaude.effortOf("page_sectioning").inherited).toBe("low")
+      expect(onClaude.effortOf("metadata").inherited).toBe("high")
+    } finally {
+      delete capabilities.reasoningEfforts
+    }
+  })
 })
