@@ -1004,9 +1004,13 @@ export function useBookRunStatus(label: string): BookRunContextValue {
     storyboardCoverage: data?.coverage,
     extractRerun: data?.extractRerun,
     extractRerunDiscards: data?.extractRerunDiscards,
-    refreshExtractRerun: async () => (await queryClient.fetchQuery<StepStatusResponse>({
-      queryKey: stepStatusKey(label), queryFn: ({ signal }) => api.getStepStatus(label, signal), staleTime: 0,
-    })).extractRerun,
+    refreshExtractRerun: async () => {
+      // Read outside the shared status query: any status refresh cancels a read
+      // of that query, and a cancelled read answers with the cached status.
+      const fresh = await api.getStepStatus(label)
+      void queryClient.invalidateQueries({ queryKey: stepStatusKey(label), exact: true })
+      return fresh.extractRerun
+    },
     bookLabel: label,
     stageState,
     stepState: stepStateAccessor,

@@ -185,3 +185,19 @@ it("RAC-24: an accepted re-run still opens Extract when only the settings tab ch
     await waitFor(() => expect(router.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/books/$label/$step", params: { label: "book", step: "extract" } }))
   } finally { close() }
 })
+
+it("RAC-24: the check before a re-run answers with the server's status, even when a refresh cancels the shared read", async () => {
+  const { client, hook, close } = setup()
+  try {
+    // The book changed on the server; the cache still holds the earlier status.
+    const changed = { ...unfinished(), extractRerun: { ...extractRerun, contentToken: "d".repeat(64) } }
+    let answer!: () => void
+    vi.mocked(api.getStepStatus).mockImplementationOnce(() => new Promise(resolve => { answer = () => resolve(changed as never) }))
+    const fresh = hook.result.current.refreshExtractRerun()
+    await waitFor(() => expect(api.getStepStatus).toHaveBeenCalledTimes(1))
+    // An SSE event or a reconnect refreshes the shared status while the read is in flight.
+    await act(async () => { await client.cancelQueries({ queryKey: statusKey, exact: true }) })
+    answer()
+    await expect(fresh).resolves.toEqual(changed.extractRerun)
+  } finally { close() }
+})
