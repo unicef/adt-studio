@@ -55,6 +55,15 @@ import {
 import { reflowableFontChain, bookBodyFont, bookFontFamilyChain } from "@adt/types"
 import { bundleGoogleFontsIntoCss } from "../google-fonts-bundle.js"
 import { currentBookImageSrc } from "../book-image-url.js"
+
+/** Authored element audio is speech-only, so its synthetic id (and the
+ *  easy-read variant) must never become display text in `texts.json`. */
+function isElementAudioCatalogId(
+  id: string,
+  authoredElementAudioIds: AuthoredElementAudioIds,
+): boolean {
+  return isAuthoredElementAudioId(id, authoredElementAudioIds)
+}
 import {
   bundleBookFontsIntoCss,
   readBookFontRegistry,
@@ -228,7 +237,8 @@ export function buildRuntimeTimecodeMap(
 // when renderPageHtml's output format changes (which book inputs don't capture).
 // Bump on any such change.
 // Regenerate bundles with round-trip metadata and staged imported presentation.
-const PACKAGING_FORMAT_VERSION = 19
+// v20 (#907): HTML is written as literal UTF-8 instead of numeric entities.
+const PACKAGING_FORMAT_VERSION = 20
 
 export interface ComputePackagingInputHashOptions {
   storage: Storage
@@ -870,11 +880,11 @@ async function buildWebPackage(
     const baseLang = getBaseLanguage(lang)
     let textsMap: Record<string, string> = {}
     if (baseLang === sourceLanguage) {
-      // Source language — use original catalog
+      // Source language - use original catalog
       if (catalog?.entries) {
-        for (const e of catalog.entries) textsMap[e.id] = e.text
+        for (const e of catalog.entries) if (!isElementAudioCatalogId(e.id, elementAudioTextIds)) textsMap[e.id] = e.text
       }
-      for (const e of easyReadEntries) textsMap[e.id] = e.text
+      for (const e of easyReadEntries) if (!isElementAudioCatalogId(e.id, elementAudioTextIds)) textsMap[e.id] = e.text
     } else {
       // Translated language
       const legacyLang = lang.replace("-", "_")
@@ -883,7 +893,7 @@ async function buildWebPackage(
         storage.getLatestNodeData("text-catalog-translation", legacyLang)
       if (transRow) {
         const translated = transRow.data as TextCatalogOutput
-        const activeIds = new Set([...catalog.entries, ...easyReadEntries].map((entry) => entry.id))
+        const activeIds = new Set([...catalog.entries, ...easyReadEntries].map((entry) => entry.id).filter((id) => !isElementAudioCatalogId(id, elementAudioTextIds)))
         for (const e of translated.entries) if (activeIds.has(e.id) && !Object.hasOwn(textsMap, e.id)) textsMap[e.id] = e.text
       }
     }
@@ -2338,13 +2348,14 @@ export function containsMathContent(html: string): boolean {
 /**
  * Returns true if the text is mixed prose with embedded math, rather than a
  * pure math expression. We detect this by looking for 3+ consecutive regular
- * English words — pure LaTeX expressions rarely have that.
+ * words (any script: accented letters are written literally now) — pure
+ * LaTeX expressions rarely have that.
  */
 function isMixedContent(text: string): boolean {
   const words = text.split(/\s+/)
   let consecutive = 0
   for (const word of words) {
-    if (/^[a-zA-Z]{3,}[.,;:!?]?$/.test(word)) {
+    if (/^\p{L}{3,}[.,;:!?]?$/u.test(word)) {
       consecutive++
       if (consecutive >= 3) return true
     } else {

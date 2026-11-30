@@ -67,7 +67,7 @@ function createMockStorage(
     appendLlmLog: () => {},
     getSignLanguageVideos: () => [],
     getSignLanguageVideoPath: () => null,
-    getNodeItemIds: () => [],
+    getNodeItemIds: (node) => Object.keys(nodeData[node] ?? {}),
     getNodeVersionFingerprint: (excludeNodes: string[] = []) =>
       Object.entries(nodeData)
         .filter(([node]) => !excludeNodes.includes(node))
@@ -1062,6 +1062,120 @@ describe("packageAdtWeb", () => {
     expect(roundTripManifest.frozen?.sourceTextsFingerprint).toMatch(/^[a-f0-9]{64}$/)
     expect(roundTripManifest.textCatalog.idFingerprint)
       .not.toBe(roundTripManifest.translatableText.idFingerprint)
+  })
+
+  it("AC-2: element-audio catalog ids stay out of texts.json", async () => {
+    const bookDir = path.join(tmpDir, "book")
+    const webAssetsDir = path.join(tmpDir, "assets-web")
+    fs.mkdirSync(bookDir, { recursive: true })
+    createWebAssets(webAssetsDir)
+
+    const storage = createMockStorage(
+      [{ pageId: "pg001", pageNumber: 1, text: "Page one" }],
+      {
+        "web-rendering": {
+          pg001: {
+            sections: [
+              {
+                sectionIndex: 0,
+                sectionType: "content",
+                reasoning: "ok",
+                html: '<p data-id="pg001_tx001">Original text</p><img data-id="pg001_im001" alt="Mago" src="images/pg001_im001.png">',
+              },
+            ],
+          },
+        },
+        "page-sectioning": {
+          pg001: {
+            reasoning: "ok",
+            sections: [
+              {
+                sectionId: "pg001_sec001",
+                sectionType: "content",
+                nodes: [],
+                backgroundColor: "#fff",
+                textColor: "#000",
+                pageNumber: 1,
+                isPruned: false,
+              },
+            ],
+          },
+        },
+        "element-audio": {
+          pg001: {
+            entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+            generatedAt: "2026-01-01T00:00:00.000Z",
+          },
+        },
+        "text-catalog": {
+          book: {
+            entries: [
+              { id: "pg001_tx001", text: "Original text", pageId: "pg001" },
+              { id: "pg001_im001_audio", text: "Mago", pageId: "pg001" },
+            ],
+            generatedAt: "2026-01-01T00:00:00.000Z",
+          },
+        },
+        "text-catalog-translation": {
+          fr: {
+            entries: [
+              { id: "pg001_tx001", text: "Texte original" },
+              { id: "pg001_im001_audio", text: "Mago FR" },
+              { id: "pg001_im001_audio_easy_read", text: "Mago facile" },
+            ],
+            generatedAt: "2026-01-01T00:00:00.000Z",
+          },
+        },
+        "easy-read": {
+          book: {
+            generatedAt: "2026-01-02T00:00:00.000Z",
+            blocks: [
+              {
+                pageId: "pg001",
+                pageNumber: 1,
+                sectionId: "pg001_sec001",
+                sectionIndex: 0,
+                sectionType: "content",
+                entries: [
+                  {
+                    sourceId: "pg001_im001_audio",
+                    easyReadId: "pg001_im001_audio_easy_read",
+                    originalText: "Mago",
+                    text: "Mago fácil",
+                    pageId: "pg001",
+                    sectionId: "pg001_sec001",
+                    sectionIndex: 0,
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      },
+    )
+
+    await packageAdtWeb(storage, {
+      bookDir,
+      label: "book",
+      language: "en",
+      outputLanguages: ["en", "fr"],
+      title: "Book Title",
+      webAssetsDir,
+    })
+
+    const textsJson = JSON.parse(
+      fs.readFileSync(path.join(bookDir, "adt", "content", "i18n", "en", "texts.json"), "utf-8"),
+    ) as Record<string, string>
+    expect(textsJson.pg001_tx001).toBe("Original text")
+    expect(textsJson).not.toHaveProperty("pg001_im001_audio")
+    expect(textsJson).not.toHaveProperty("pg001_im001_audio_easy_read")
+
+    const frTextsJson = JSON.parse(
+      fs.readFileSync(path.join(bookDir, "adt", "content", "i18n", "fr", "texts.json"), "utf-8"),
+    ) as Record<string, string>
+    expect(frTextsJson.pg001_tx001).toBe("Texte original")
+    expect(frTextsJson).not.toHaveProperty("pg001_im001_audio")
+    expect(frTextsJson).not.toHaveProperty("pg001_im001_audio_easy_read")
   })
 
   it("inserts quiz pages even when the anchor page has no rendered sections", async () => {
@@ -3211,6 +3325,16 @@ describe("rewriteImageUrls", () => {
     expect(packaged.html).toContain('src="https://example.test/api/books/original/images/img1"')
     expect(packaged.referencedImages).toEqual(["img1"])
   })
+
+  it("keeps non-ASCII text and alt/title literal and escapes only what HTML requires (#907)", () => {
+    const html = `<p title="Año “x”">Niño á ¿Qué? &amp; &lt;b&gt;</p><img src="/api/books/mybook/images/abc123">`
+    const imageMap = new Map([["abc123", "photo.jpg"]])
+    const altText = new Map([["abc123", 'Niño "feliz"']])
+    const { html: out } = rewriteImageUrls(html, "mybook", imageMap, altText)
+    expect(out).toContain('<p title="Año “x”">Niño á ¿Qué? &amp; &lt;b&gt;</p>')
+    expect(out).toContain('alt="Niño &quot;feliz&quot;"')
+    expect(out).not.toMatch(/&#x/)
+  })
   it("rewrites src URL from API path to local images/ path", () => {
     const html = `<img src="/api/books/mybook/images/abc123">`
     const imageMap = new Map([["abc123", "photo.jpg"]])
@@ -3387,6 +3511,12 @@ describe("rewriteImageUrls", () => {
 })
 
 describe("convertLatexToMathml", () => {
+  it("leaves accented prose with an undelimited LaTeX marker as prose around the math", () => {
+    const result = convertLatexToMathml("<p>Calcula además también área total: x^2 + 3x</p>")
+    expect(result).toContain("Calcula además también área total")
+    expect(result).not.toMatch(/^<p><math/)
+  })
+
   it("converts inline $...$ LaTeX to MathML", () => {
     const result = convertLatexToMathml("<p>The equation $x^2$ is simple.</p>")
     expect(result).toContain("<math")

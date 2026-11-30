@@ -5,7 +5,7 @@ status: in-progress
 owner: "@gaguerre-iugo"
 approvers: ["@gbergengruen"]
 issues: ["#890"]
-prs: ["#1145"]
+prs: ["#1145", "#1159", "#1160"]
 adr: "docs/DECISIONS.md#028-per-element-authored-fields-with-no-catalog-home-live-in-their-own-versioned-node"
 created: 2026-09-23
 updated: 2026-11-26
@@ -139,9 +139,9 @@ Binding.
   reattach to different text. Image ids (`pg001_im001`) come from extraction
   (`page-sectioning.ts:704-706`) and are stable. The artifact **schema stays generic** (`entries: [{
   nodeId, text }]`) so enabling text later needs no migration.
-- **Cloning a section does not inherit element audio.** `cloneNodesWithFreshContainerIds`
-  (`apps/api/src/routes/pages.ts:822`) keeps leaf ids, so a clone would share the original's script.
-  Out of scope in v1; recorded, not silently implemented.
+- **Cloning a section shares the images' authored audio.** `cloneNodesWithFreshContainerIds`
+  (`apps/api/src/routes/pages.ts:866`) keeps image leaf ids, so the clone resolves the same
+  `element-audio` entries. v1 accepts this and the UI says so.
 - **Deleting a page and a full re-extraction destroy the artifact.** `deletePage`
   (`packages/storage/src/book-storage.ts:119`, called from the spreads reconcile) hard-deletes
   everything for the page; `clearExtractedData` (`:77`, via `clearExtractedRows` at `:655`) clears
@@ -215,9 +215,18 @@ catalog conflict, never silent.
 `GET` / `PUT /books/:label/pages/:pageId/element-audio` — with **immediate save**. It deliberately
 does **not** travel inside the Storyboard payload and does not use `pendingSectioning`, the floating
 save bar or the dirty chips. Precedent: `CoreTtsSpeechEditor` saves through `updateCoreTtsEntry`
-immediately, with its own button and error state. PR 2 resolves `GET` by `nodeId` across the page
-rows (page membership) and invalidates the text-catalog/outputs queries on save;
-`NODE_CACHE_RESOURCES["element-audio"]` is `[]`.
+immediately, with its own button and error state.
+
+`GET` resolves the elements rendered on the page by `nodeId` across **every** artifact row (page
+membership). It returns `{ pageId, versions, entries }`, where each entry is
+`{ nodeId, text, sourcePageId }` and `versions` is `{ [sourcePageId]: version }`. The page's own row
+version is always included, even when all of its entries are orphaned, pruned or moved away, so a new
+script has a baseline. `PUT` receives `{ versions, entries }`; the server merges each submitted entry
+into the row that authored it and returns the same shape as `GET`. A new entry is authored under the
+current page (`sourcePageId === pageId`) and must be rendered there. The image-only check applies to
+new entries; an existing legacy entry stays editable so a full-array save is not blocked. **PR 3**
+invalidates the text-catalog/outputs queries after a save; the API derives both on read, so PR 2
+needs no server-side invalidation. `NODE_CACHE_RESOURCES["element-audio"]` is `[]`.
 
 **Identity reservation.** The synthetic id is `${nodeId}_audio`, so a rendered `data-id` ending in
 `_audio` could collide with it. `collectSpentContentIds` and `findIntroducedDerivedIdCollision`
@@ -234,20 +243,59 @@ In v1 the synthetic **namespace** is image-only: `isElementAudioTextId` accepts 
 looks like `_im{NNN}` (with optional suffix), so a real text id such as `pg001_listen_audio` cannot
 claim the slot by accident. Classification is artifact-aware: `collectElementAudioTextIds(storage)`
 is the source of truth for the catalog/TTS category, mute, batching and neighbour predicates, so a
-pre-existing image id ending in `_audio` is never mistaken for an authored script. A new rendered
-**image** id ending in `_audio` is rejected by the page-save image-id check
-(`findIntroducedImageAudioCollision`, called with the full content-id set, not the text-only reuse
-set); a pre-existing one is preserved. Text ids can adopt the suffix only after SPEC-0008.
+pre-existing image id ending in `_audio` is never mistaken for an authored script. The catalog
+likewise emits only an image `nodeId`: a legacy non-image entry stays in the artifact (and editable
+through the route) but produces no synthetic entry. A new rendered **image** id ending in `_audio` is
+rejected by the page-save image-id check (`findIntroducedImageAudioCollision`, called with the full
+content-id set, not the text-only reuse set); a pre-existing one is preserved. Text ids can adopt the
+suffix only after SPEC-0008.
 
 **Concurrency guard.** The node is one versioned row per page holding every image's script, so two
-editors on the same page must not lose each other's work. The `PUT` carries `baseVersion`. It follows
-the `core-tts-catalog` speech-entry PUT (`apps/api/src/routes/text-catalog.ts:283`) rather than
-`assertEditVersion`: when `current.version !== baseVersion`, it loads the row at `baseVersion` from
-history (`:317-319`), diffs the submitted entries against that baseline, applies only the `nodeId`s
-whose text actually changed, and preserves entries added by the other writer. If the **same**
-`nodeId` changed on both sides since `baseVersion`, it returns 409 with the current version
-(`:328`). It does **not** call `assertEditVersion`, which would reject every stale save before the
-merge could run. AC-1 asserts both the merge and the 409.
+editors on the same page must not lose each other's work. Because a page view can merge entries
+authored under several pages (page membership), the `PUT` carries a **`versions` map keyed by source
+page**, not a single `baseVersion`. It follows the `core-tts-catalog` speech-entry PUT
+(`apps/api/src/routes/text-catalog.ts:283`) rather than `assertEditVersion`: for each source row whose
+version differs from the submitted one, it loads the row at that version from history
+(`:317-319`), diffs the submitted entries against that baseline, applies only the `nodeId`s whose
+text actually changed, and preserves entries the client did not send (including ones added by the
+other writer). If the **same** `nodeId` changed on both sides since that source version, it returns
+409 with the current versions map (`:328`). It does **not** call `assertEditVersion`, which would
+reject every stale save before the merge could run. A source row missing from the map is treated as
+an **empty baseline**: two editors that both loaded before the row existed merge disjoint additions,
+and a `nodeId` already present with a different text is a 409. AC-1 asserts the merge and the 409,
+including the concurrent-first-save case.
+
+The `versions` map in a 409 body is every row's current version, not a page view's baseline. A client
+must `GET` the page again before retrying and must not reuse that map as its next baseline: doing so
+would count as a same-version save for every row and overwrite the other editor's text without the
+merge.
+
+**Scope of an existing script.** The rendered-on-this-page check applies to **new** entries only. A
+`PUT` to page X can therefore change an existing script whose element renders on page Y, or on no page,
+because the entry is merged into the row that authored it. This is intended: the route preserves
+authored text across moves and the catalog, not the route, decides where it surfaces.
+
+**Read cost (resolved in PR 3).** `buildElementLocationIndex` used to parse every page's rendered HTML on
+every `GET` and `PUT` (measured on a 172-page book: about 22 ms with no script, about 410 ms per `GET`
+and about 430 ms per `PUT` with one script). The route now asks for a scoped index
+(`buildElementLocationIndex(storage, pages, authoredIds)`): pages run in the same order, so
+first-page-wins is unchanged for an id rendered on two pages; a section is parsed only when its raw HTML
+mentions an authored id; and the scan stops once every authored id has a location. The index is still
+skipped while the book has no script. A `PUT` resolves only the new element and its synthetic id.
+
+**Speech Preparation status on the view (PR 3).** Each view entry carries
+`preparationFailure?: { reason? }` when `${nodeId}_audio` failed Speech Preparation in any language
+scope, read from the small `core-tts-catalog` rows. The inspector shows its "Preparation failed" badge
+from this, so it never reads the whole `text-catalog`, which also removes the catalog rebuild from the
+editor's critical path. The status is empty for a script with blank text.
+
+**Why a versions map, not one `baseVersion` (R-20).** The artifact is keyed by the page each script
+was authored under (R-14), but a page's view can hold entries from several rows once images move. A
+single `baseVersion` cannot say which row to diff. The alternative — rewriting the row key on every
+save so the artifact follows the element — would move authored content between pages, make two pages
+race over the same row, and break the "the artifact stays put" guarantee. The map keeps optimistic
+concurrency per row, lets the server preserve entries the client did not send, and keeps the
+artifact on its authored page while the catalog resolves the element's current location.
 
 ### 2. Production reuses the existing chain, and flows through catalog freshness
 
@@ -448,13 +496,14 @@ Chosen: **Option A**. Rough costs are per rollout PR; refer to the §9 review bu
   `packaging/web.ts` (the remap, the `texts.json` exclusion and `element_audio.json`);
   `speech.ts` / `output-catalog.ts` / `core-tts.ts` (the `speechPageId` exclusion, the shared batch
   predicate and the neighbour exclusions).
-- `apps/api`: the `element-audio` route (read/write, immediate save, `baseVersion` + merge);
+- `apps/api`: the `element-audio` route (read/write, immediate save, per-row `versions` + merge);
   `RestorableNode`; the preview mirrors in `adt-preview.ts` (including `element_audio.json`);
   batch-exclusion in `stage-runner.ts`.
-- `apps/studio`: an **unconditional** section in `StyleEditorPanel` (the fixed-layout-safe pattern,
-  like `TextRoleSection`) — **not** the `SectionKey`/`VISIBLE_SECTIONS` accordion, which the
-  `isFixedLayout` branch skips; the save path; `VersionedStep` + `STEP_STYLING`; i18n in all five
-  locales.
+- `apps/studio`: an **unconditional** `AudioSection` in `StyleEditorPanel` (the fixed-layout-safe
+  pattern, like `TextRoleSection`) — **not** the `SectionKey`/`VISIBLE_SECTIONS` accordion, which the
+  `isFixedLayout` branch skips; the immediate-save path and error state; the per-page `VersionPicker`
+  (`VersionedStep` + `STEP_STYLING`); the Languages/Core TTS filter for `${nodeId}_audio`; i18n in
+  all five locales.
 - `apps/adt-runtime`: the optional `element_audio.json` fetch and authored-id set; the non-chaining
   play path in `useAudioPlayer`; the sweep inclusion for authored images; the React trigger
   component bound per `pageEpoch`; the badge (sibling/overlay).
@@ -485,19 +534,19 @@ Chosen: **Option A**. Rough costs are per rollout PR; refer to the §9 review bu
 
 ## Acceptance criteria
 
-- [ ] **AC-1** An author can select an **image** element in the Storyboard and save a spoken text for it; the text persists as a **new version** of the `element-audio` node for that page. The save carries `baseVersion`: two editors on different images of the same page **merge** without losing either edit, and the same `nodeId` changed on both sides returns **409** with the current version.
+- [ ] **AC-1** An author can select an **image** element in the Storyboard and save a spoken text for it; the text persists as a **new version** of the `element-audio` node for the page that authored it (the current page for a new script, the source row for an existing one). The save carries a **`versions` map keyed by source page**: two editors on different images of the same page **merge** without losing either edit, and the same `nodeId` changed on both sides returns **409** with the current versions.
 - [ ] **AC-2** After a pipeline run the element's audio exists on disk, and the packaged `speech_texts.json` / `audios.json` / `audio_voices.json` publish it **under the element's own `data-id`**; `element_audio.json` lists that id; the synthetic entry does **not** appear in `texts.json`. The entry flows through `catalogOutputs` freshness, uses the immutable filename contract, and its timestamps are not republished (AC-5).
 - [ ] **AC-3** Clicking the element in the exported reader plays **only** that element's audio and pauses any audio already playing.
 - [ ] **AC-4** The same element is played by the sequential read-aloud sweep using the **same** audio file (one audio, two triggers), including when `describeImagesMode` is off.
 - [ ] **AC-5** An uncaptioned image (spoken text differs from any visible text) still gets audio; its word timestamps are not published under the element id, so the player uses block highlighting.
 - [x] **AC-6** The authored text **survives** re-running `easy-read` / `text-catalog` / `catalog-translation` / `core-tts-catalog` and changing the book's image set. On merged develop `clearNodesByType` only writes `NULL` invalidation versions for non-catalog rows, so nothing deletes it; `deletePage` and `clearExtractedData` still hard-delete and are documented non-goals. Moving an image between pages keeps the script with the element (AC-22).
 - [x] **AC-7** No code path adds `element-audio` to a clear/delete list; the checker fails CI if one is added. The checker scans **every** `clearNodesByType` literal in `apps/api/src` and `packages/*/src` (8 non-test API sites on merged develop) and asserts every `getStageRerunClearNodes` stage pair, `getStageClearNodes`, `IMAGE_SET_CHANGE_CLEAR_NODE_TYPES` and `CATALOG_OUTPUT_NODES`. The generic `deletePage` / `clearExtractedData` are documented non-goals; the checker does not assert them.
-- [ ] **AC-8** Deleting an element **keeps** its authored text; duplicating a leaf produces a clone **without** audio and the UI says so; cloning a **section** does not inherit audio (documented non-goal).
+- [x] **AC-8** Deleting an element **keeps** its authored text; duplicating a leaf produces a clone **without** audio and the UI says so; cloning a **section** keeps the images' identities, so their authored audio still applies, and the UI says so.
 - [ ] **AC-9** The clickable element carries, in runtime, `tabindex="0"` plus an accessible name (`alt` on `<img>`; role + name on non-`img`), never a positive `tabindex`, never nested in another interactive control; a target with no accessible name is left untouched. A **jsdom runtime test with scripts** asserts this **and** that Enter/Space fire the play path; the axe assessment reports **no new violations** on the static HTML.
 - [ ] **AC-10** The visual indicator is decorative to assistive tech (`aria-hidden`), is not a second tab stop, and does not create a nested interactive control; a pointer click on it plays the element's audio and does not trigger the Storyboard selection.
 - [ ] **AC-11** In the **Storyboard preview** the **badge** plays the element's audio while a body click keeps selecting the element (same bundle/manifests as the reader).
 - [ ] **AC-12** A book whose `output_languages` equals its source language produces element audio with **zero** translation calls.
-- [ ] **AC-13** All new user-visible strings are wrapped in Lingui macros and translated in `en`, `pt-BR`, `es`, `fr`, `sq`; the i18n CI job passes.
+- [x] **AC-13** All new user-visible strings are wrapped in Lingui macros and translated in `en`, `pt-BR`, `es`, `fr`, `sq`; the i18n CI job passes.
 - [ ] **AC-14** Existing books (no `element-audio` node and no `element_audio.json`) open and export unchanged.
 - [ ] **AC-15** Changing one element's script makes **only that element's** audio stale — including with `speech.batch_by_page`, Speech Preparation transformations, ElevenLabs context and easy-read mode enabled: the `_audio` entry never enters another entry's page context or neighbour window, **no real neighbour enters the script's preparation or ElevenLabs context**, the `${nodeId}_easy_read` audio key is removed so the easy-read lookup falls back to the authored file, and **nothing is deleted** (hash-keyed reuse); restoring an earlier script deletes nothing.
 - [ ] **AC-16** An authored script goes through Speech Preparation; with normalization disabled the display text is used unchanged; a failed preparation is surfaced (not silent).
@@ -529,7 +578,8 @@ driven with a stub synthesizer and no API keys.
 | Configuration matrix | `gemini-item-compatibility.integration.test.ts`, `catalog-freshness.test.ts`, `element-audio-batching.test.ts` | **AC-17, AC-25** |
 | Invariant checker | source scan over `apps/api/src/**` and `packages/*/src` | **AC-7** |
 | Packaging remap | `packages/pipeline/src/__tests__/package-web.test.ts` | AC-2 (`element_audio.json`, no `texts.json` leak), AC-4, AC-18 (precedence + easy-read key), AC-5 (no timings) |
-| API routes | `apps/api/src/routes/` | AC-1 (including `baseVersion` merge/409 and page membership), AC-8, AC-14, **AC-16** (preparation states) |
+| API routes | `apps/api/src/routes/` | AC-1 (including the `versions`-map merge/409 and page membership), AC-8, AC-14, **AC-16** (preparation states) |
+| Authoring UI | `.../style-editor/sections/AudioSection.test.tsx` | AC-1 (save, new entry, conflict), AC-13 |
 | Staleness scoping | `apps/api/src/routes/` | **AC-15** — change one script, nothing else stale or deleted; a restore deletes nothing |
 | Batching exclusion | `gemini-item-compatibility.integration.test.ts`, `stage-runner.test.ts`, `output-catalog` tests | **AC-17** - `speechPageId` excludes artifact-authored `_audio` at every grouping site and the output-catalog wiring is exercised |
 | Preview mirrors | `apps/api/src/routes/adt-preview.test.ts` | AC-11 (mirrors), AC-20 (`element_audio.json`) |
@@ -552,15 +602,17 @@ earlier. (The four are tracked as #895–#898 under #894.)
    exclusion + caption/text category isolation + node registration (`PipelineNodeName`,
    `NODE_CACHE_RESOURCES`) + the hardened invariant checker.
    Value: verifiable by test that an authored script produces audio without widening invalidation.
-2. **PR 2 — API, no UI.** The `element-audio` read/write route with immediate save and
-   `baseVersion` merge/409, `RestorableNode` registration, a `GET` that resolves by `nodeId` across
-   pages (page membership), and the text-catalog/outputs query invalidation. Value: the script can be
-   saved and versioned through the API.
+2. **PR 2 — API, no UI.** The `element-audio` read/write route with immediate save and the
+   `versions`-map merge/409, `RestorableNode` registration, a `GET` that resolves by `nodeId` across
+   pages (page membership), and the per-page image-id validation. Value: the script can be saved and
+   versioned through the API. PR 3 owns the client-side query invalidation, the read-cost fix and the
+   per-entry `preparationFailure` named in §1.
 3. **PR 3 — authoring.** The Storyboard inspector section in the **classic** `StyleEditorPanel`
-   (unconditional pattern), the save-path wiring, `VersionedStep` registration, i18n, the filter
-   that hides `${nodeId}_audio` from the Languages/Core TTS editors, and the **bundle `texts.json`
-   exclusion** so the script never appears as page text while the UI exists. Value: the author can
-   write the script.
+   (unconditional pattern, so it also works on fixed-layout books), the page-scoped
+   element-location read and the per-entry `preparationFailure` (§1), the immediate-save wiring, the `VersionPicker` and
+   `VersionedStep` registration, i18n, the filter that hides `${nodeId}_audio` from the
+   Languages/Core TTS editors, and the **bundle `texts.json` exclusion** so the script never appears
+   as page text while the UI exists. Value: the author can write the script.
 4. **PR 4 — playback.** The packaging remap (bundle **and** preview mirrors), including the preview
    `texts.json` exclusion, `element_audio.json`, the easy-read key removal and the withheld
    timestamps; the runtime manifest fetch, sweep inclusion, trigger and badge; the a11y attributes.
@@ -596,3 +648,4 @@ Each of these is a **proposed decision for the reviewer**, not an owner ratifica
 | R-17 | The authored entry takes no preparation/ElevenLabs context from real neighbours, and real neighbours never see it | §2, AC-25 | Symmetric staleness |
 | R-18 | Muting captions or text does not silence authored element audio; an explicit `excluded_text_ids` entry still mutes it | §2, AC-21 | Target tap-to-hear use case |
 | R-19 | Read-time tolerates a duplicate `nodeId` with first-wins and emits the rest of the page; the write path rejects duplicates | §2, AC-26 | One bad write cannot hide a page |
+| R-20 | The write contract carries a `versions` map keyed by source page, not a single `baseVersion`; the artifact stays keyed by its authored page and the server merges per row | §1, AC-1 | A single version cannot address merged page membership |
