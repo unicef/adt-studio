@@ -35,7 +35,7 @@ class Events {
     for (const listener of this.listeners.get(type) ?? []) listener(new MessageEvent(type, { data: JSON.stringify(data) }))
   }
 }
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); window.history.replaceState({}, "", "/") })
 
 const extractRerun: ExtractRerunStatus = { actions: ["resume", "replace"], attemptId: "7b0e9d4c-52a1-4a43-9c0e-2f6f3f1f8a11", contentToken: "c".repeat(64), blockedReason: null }
 const pagesKey = ["books", "book", "pages"]
@@ -152,4 +152,36 @@ it("RAC-24: a refused replace brings the page list back and does not leave the p
     await waitFor(() => expect(client.getQueryData(pagesKey)).toEqual(pages))
     expect(router.navigate).not.toHaveBeenCalled()
   } finally { stop(); close() }
+})
+
+it("RAC-24: an accepted re-run does not pull the user back to Extract after they left the page", async () => {
+  const { hook, close } = setup()
+  let accept!: () => void
+  vi.mocked(api.runStages).mockImplementationOnce(() => new Promise(resolve => { accept = () => resolve({} as never) }))
+  try {
+    window.history.replaceState({}, "", "/books/book/extract/settings")
+    const extraction = { action: "replace" as const, attemptId: extractRerun.attemptId, contentToken: extractRerun.contentToken! }
+    act(() => hook.result.current.queueRun({ fromStage: "extract", toStage: "extract", apiKey: "key", extraction, viewAfterStart: true }))
+    await waitFor(() => expect(api.runStages).toHaveBeenCalledTimes(1))
+    // The user opens the Library while the server is still admitting the run.
+    window.history.pushState({}, "", "/")
+    await act(async () => { accept(); await Promise.resolve() })
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(router.navigate).not.toHaveBeenCalled()
+  } finally { close() }
+})
+
+it("RAC-24: an accepted re-run still opens Extract when only the settings tab changed", async () => {
+  const { hook, close } = setup()
+  let accept!: () => void
+  vi.mocked(api.runStages).mockImplementationOnce(() => new Promise(resolve => { accept = () => resolve({} as never) }))
+  try {
+    window.history.replaceState({}, "", "/books/book/extract/settings?tab=overview")
+    const extraction = { action: "replace" as const, attemptId: extractRerun.attemptId, contentToken: extractRerun.contentToken! }
+    act(() => hook.result.current.queueRun({ fromStage: "extract", toStage: "extract", apiKey: "key", extraction, viewAfterStart: true }))
+    await waitFor(() => expect(api.runStages).toHaveBeenCalledTimes(1))
+    window.history.replaceState({}, "", "/books/book/extract/settings?tab=general")
+    await act(async () => { accept(); await Promise.resolve() })
+    await waitFor(() => expect(router.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/books/$label/$step", params: { label: "book", step: "extract" } }))
+  } finally { close() }
 })

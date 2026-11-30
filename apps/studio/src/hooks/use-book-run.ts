@@ -853,12 +853,16 @@ export function useBookRunStatus(label: string): BookRunContextValue {
         navigate({ to: "/books/$label/$step", params: { label, step: toStage } })
       }
 
+      // The server may accept the run after the user has gone elsewhere: the
+      // view follows the run only from the page it was started on.
+      const startedOn = window.location.pathname
+
       // Chain the API call so they arrive in click order
       runChainRef.current = runChainRef.current.then(async () => {
         try {
           // The Studio always opts into interactive page-error handling.
           await api.runStages(label, apiKey, { fromStage, toStage, renderOnly, pageErrorPolicy: "ask", replaceManual: options.replaceManual, protectedReplacements: options.protectedReplacements, extraction: options.extraction }, providerCredentials)
-          if (options.viewAfterStart) navigate({ to: "/books/$label/$step", params: { label, step: toStage } })
+          if (options.viewAfterStart && window.location.pathname === startedOn) navigate({ to: "/books/$label/$step", params: { label, step: toStage } })
         } catch (error) {
           // The server refused to start (e.g. a model in the run's range has no
           // credential). Nothing ran, so say why instead of silently snapping
