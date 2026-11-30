@@ -218,6 +218,48 @@ describe("SPEC-0003 Extract resume", { timeout: 60_000 }, () => {
     }
   })
 
+  it("RAC-21: a resume after an interrupted filter pass keeps a page's existing list and filters only the pages without one", async () => {
+    const b = book()
+    // Filtering did not finish: pg001 has its list, pg002 never got one.
+    seedImageLists(b, [])
+    const db = openBookDb(path.join(b.dir, `${label}.db`))
+    try {
+      for (const table of ["node_data", "node_current"]) db.run(`DELETE FROM ${table} WHERE node = 'image-filtering' AND item_id = 'pg002'`)
+    } finally { db.close() }
+    // A manual prune on the page that already has its list. A fresh filter pass
+    // would not prune this image, so rebuilding the list would flip it back.
+    const edited = imageList(b, "pg001")
+    edited.images.find(image => image.imageId === "pg001_im002")!.isPruned = true
+    const { app } = server(b.root)
+    expect((await app.request(`/books/${label}/pages/pg001/image-filtering`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(edited) })).status).toBe(200)
+    expect(versions(b, "image-filtering")).toEqual([[1, 2], []])
+
+    const events = await b.resume()
+    expect(stepEvents(events, "step-start")).toContain("image-filtering")
+    // pg001 keeps its decision (the unfinished meaningfulness pass may add a version of the same list);
+    // its first two versions are untouched. pg002 is filtered for the first time.
+    expect(imageList(b, "pg001")).toEqual(edited)
+    expect(versions(b, "image-filtering")[0].slice(0, 2)).toEqual([1, 2])
+    expect(versions(b, "image-filtering")[1].length).toBeGreaterThan(0)
+    expect(imageList(b, "pg002").images.length).toBeGreaterThan(0)
+  })
+
+  it("RAC-21: a step recorded as skipped stays skipped on resume", async () => {
+    const b = book()
+    seedImageLists(b, ["image-filtering", "image-meaningfulness"])
+    // Segmentation was skipped when its setting was off; the setting is on now (the test config enables it).
+    llm.segment.add("*")
+    b.read(storage => storage.markStepSkipped("image-segmentation", "disabled in config"))
+
+    const events = await b.resume()
+    expect(stepEvents(events, "step-start")).not.toContain("image-segmentation")
+    expect(tasks()).not.toContain("image-segmentation")
+    expect(statuses(b)["image-segmentation"]).toBe("skipped")
+    expect(versions(b, "image-segmentation")).toEqual([[], []])
+    // The steps that were not settled still ran.
+    expect(stepEvents(events, "step-start")).toEqual(["book-summary", "book-outline", "image-cropping"])
+  })
+
   it("RAC-21: a resumed meaningfulness pass re-judges kept images only, so a manual prune survives and a manual keep can be overturned", async () => {
     const b = book()
     seedImageLists(b, ["image-filtering"])

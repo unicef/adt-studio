@@ -5,6 +5,7 @@ import { EXTRACT_OWNED_NODES, EXTRACT_RETAINED_CONFIG_NODES, PROJECT_IDENTITY_FI
 import { isBookWriterArtifact } from "./book-writer.js"
 import { BOOK_TABLES } from "./db.js"
 import { EXTRACTION_MANIFEST_FILE, extractionHash, isInitialRecoveryEvidence, registeredUploadFontFiles } from "./extraction-manifest.js"
+import { SETUP_RECOMMENDATION_FILE } from "./setup-notes.js"
 import { isConfigRecoveryEvidence, readSectioningLifecycle, SECTIONING_JOURNAL, SECTIONING_LIFECYCLE } from "./sectioning-transition.js"
 
 /** `detail` names the first finding for logs and tests: a file, table, node or
@@ -59,6 +60,16 @@ function inspectFiles(bookDir: string, db: sqlite.Database): void {
         const lifecycle = readSectioningLifecycle(bookDir)
         if (!lifecycle) refuse("unrecognized-content", "file", name)
         if (lifecycle.sectioningReady) refuse("downstream-output", "file", name)
+        continue
+      }
+      if (name === SETUP_RECOMMENDATION_FILE) {
+        // The Add Book assistant's notes: how the book was set up, kept by every re-run.
+        let valid = false
+        try {
+          const notes = JSON.parse(fs.readFileSync(path.join(bookDir, name), "utf8")) as { recommendation?: unknown } | null
+          valid = typeof notes === "object" && notes !== null && typeof notes.recommendation === "object"
+        } catch { /* refused below */ }
+        if (!valid) refuse("unrecognized-content", "file", name)
         continue
       }
       if (name === PROJECT_IDENTITY_FILE) {
@@ -134,10 +145,12 @@ export function inspectExtractOnly(bookDir: string, db: sqlite.Database): Extrac
  * discards, so a request made against one state of the book is refused on any
  * other. Three parts, in a fixed order:
  *
- * - every version of every Extract node, and which version is current (a
- *   metadata edit or an image decision adds a version; a rollback moves the
- *   current one). Versions are never rewritten, so the row names its content;
- * - every image row (an upload, crop or segment adds one);
+ * - every version of every Extract node with its data, and which version is
+ *   current (a metadata edit or an image decision adds a version; a rollback
+ *   moves the current one). The data is hashed, not just the version number:
+ *   deleting a page removes its whole node history, so a re-created page starts
+ *   again at version 1 with different content;
+ * - every page and image row (an upload, crop or segment adds an image);
  * - the bytes of the extraction record, or its absence, so a book extracted
  *   before the record existed is bound too.
  *
@@ -148,8 +161,9 @@ export function readExtractContentToken(bookDir: string, db: sqlite.Database): s
   const record = path.join(bookDir, EXTRACTION_MANIFEST_FILE)
   return extractionHash(JSON.stringify([
     fs.existsSync(record) ? extractionHash(fs.readFileSync(record)) : null,
-    ...["node_data", "node_current"].map((table) =>
-      db.all(`SELECT node, item_id, version FROM ${table} WHERE node IN (${owned}) ORDER BY node, item_id, version`, [...EXTRACT_OWNED_NODES])),
+    db.all(`SELECT node, item_id, version, data FROM node_data WHERE node IN (${owned}) ORDER BY node, item_id, version`, [...EXTRACT_OWNED_NODES]),
+    db.all(`SELECT node, item_id, version FROM node_current WHERE node IN (${owned}) ORDER BY node, item_id`, [...EXTRACT_OWNED_NODES]),
+    db.all("SELECT * FROM pages ORDER BY page_id"),
     db.all("SELECT * FROM images ORDER BY image_id"),
   ]))
 }
