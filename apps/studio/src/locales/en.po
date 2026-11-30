@@ -312,8 +312,8 @@ msgid "{0} is ready to read."
 msgstr "{0} is ready to read."
 
 #. placeholder {0}: run.name
-msgid "{0} is set up"
-msgstr "{0} is set up"
+#~ msgid "{0} is set up"
+#~ msgstr "{0} is set up"
 
 #. placeholder {0}: reviewCounts.needsAttention
 msgid "{0} issue/issues"
@@ -1007,6 +1007,9 @@ msgstr "<0>That's the setup.</0> Give the book a name and I'll set it up; you st
 
 msgid "<0>The sharing service isn't answering.</0> Readers may not reach the link, and new feedback shows up once it's back."
 msgstr "<0>The sharing service isn't answering.</0> Readers may not reach the link, and new feedback shows up once it's back."
+
+msgid "<0>This book is already set up.</0> To change a setting, open it and use the editor."
+msgstr "<0>This book is already set up.</0> To change a setting, open it and use the editor."
 
 msgid "<0>This is a big book: {pageCount} pages.</0> Converting all of them takes a while and uses more of your AI credit, so you may want to start with a few."
 msgstr "<0>This is a big book: {pageCount} pages.</0> Converting all of them takes a while and uses more of your AI credit, so you may want to start with a few."
@@ -2725,6 +2728,9 @@ msgstr "Book preview"
 msgid "Book Preview"
 msgstr "Book Preview"
 
+msgid "Book set up"
+msgstr "Book set up"
+
 msgid "Book setup"
 msgstr "Book setup"
 
@@ -3053,6 +3059,9 @@ msgstr "Change the PDF?"
 msgid "Change the picture for this term"
 msgstr "Change the picture for this term"
 
+msgid "Change your mind later"
+msgstr "Change your mind later"
+
 msgid "Changed since it was exported"
 msgstr "Changed since it was exported"
 
@@ -3139,6 +3148,9 @@ msgstr "Check for updates"
 
 msgid "Check that the Account ID belongs to the same Cloudflare account you created the token in. Nothing was created in your account."
 msgstr "Check that the Account ID belongs to the same Cloudflare account you created the token in. Nothing was created in your account."
+
+msgid "Check the pages in the editor and fix what you want."
+msgstr "Check the pages in the editor and fix what you want."
 
 msgid "Checked"
 msgstr "Checked"
@@ -3786,6 +3798,9 @@ msgstr "Converted"
 
 msgid "Converted to a step-by-step activity"
 msgstr "Converted to a step-by-step activity"
+
+msgid "Converting pages needs one."
+msgstr "Converting pages needs one."
 
 msgid "Converting…"
 msgstr "Converting…"
@@ -4750,6 +4765,9 @@ msgstr "Each pair of facing pages becomes one wide screen, so pictures stay whol
 msgid "Each pair of facing pages becomes one wide screen, the way the book lies open, so a picture drawn across both pages stays whole. Pages that don't belong together are joined too."
 msgstr "Each pair of facing pages becomes one wide screen, the way the book lies open, so a picture drawn across both pages stays whole. Pages that don't belong together are joined too."
 
+msgid "Each person converts theirs"
+msgstr "Each person converts theirs"
+
 msgid "Each polyp secretes a hard calcium carbonate skeleton. Over hundreds of years, millions of these skeletons build up into the massive reef structures we see today."
 msgstr "Each polyp secretes a hard calcium carbonate skeleton. Over hundreds of years, millions of these skeletons build up into the massive reef structures we see today."
 
@@ -5694,6 +5712,12 @@ msgstr "From page"
 msgid "From reference image..."
 msgstr "From reference image..."
 
+msgid "From the book's page, once a provider is set up."
+msgstr "From the book's page, once a provider is set up."
+
+msgid "From the book's page, once the pages are ready."
+msgstr "From the book's page, once the pages are ready."
+
 msgid "from the pages"
 msgstr "from the pages"
 
@@ -5932,6 +5956,9 @@ msgstr "Generation uses required section or page context and publishes only sele
 
 msgid "Get a key"
 msgstr "Get a key"
+
+msgid "Get the pages ready"
+msgstr "Get the pages ready"
 
 #~ msgid "Getting the pages ready…"
 #~ msgstr "Getting the pages ready…"
@@ -6772,6 +6799,9 @@ msgstr "It can't be opened. It may be damaged."
 
 msgid "It contains unexpected file paths. Use a .zip exported from ADT Studio."
 msgstr "It contains unexpected file paths. Use a .zip exported from ADT Studio."
+
+msgid "It didn't run here. Open the book and run it from its page."
+msgstr "It didn't run here. Open the book and run it from its page."
 
 msgid "It has an interactive activity."
 msgstr "It has an interactive activity."
@@ -7716,6 +7746,9 @@ msgstr "Merge pages {0} and {1} into a spread"
 msgid "Merge part"
 msgstr "Merge part"
 
+msgid "Merge them back"
+msgstr "Merge them back"
+
 msgid "merge this section into the first section of the next page"
 msgstr "merge this section into the first section of the next page"
 
@@ -7971,6 +8004,9 @@ msgstr "Most pages ask the reader to write, match, circle or tick."
 
 msgid "Most pages stand on their own, each with its own picture."
 msgstr "Most pages stand on their own, each with its own picture."
+
+msgid "Most settings can still change in the editor."
+msgstr "Most settings can still change in the editor."
 
 msgid "Most used"
 msgstr "Most used"
@@ -8814,6 +8850,9 @@ msgstr "Nothing important is missing or added"
 msgid "Nothing is broken and nothing was lost. Trying again continues from where it stopped."
 msgstr "Nothing is broken and nothing was lost. Trying again continues from where it stopped."
 
+msgid "Nothing is converted here."
+msgstr "Nothing is converted here."
+
 msgid "Nothing is waiting for you — every thread is resolved."
 msgstr "Nothing is waiting for you — every thread is resolved."
 
@@ -9144,6 +9183,9 @@ msgstr "Open quiz in Quizzes"
 msgid "Open recovered copy"
 msgstr "Open recovered copy"
 
+msgid "Open Settings"
+msgstr "Open Settings"
+
 msgid "Open Sharing"
 msgstr "Open Sharing"
 
@@ -9158,6 +9200,15 @@ msgstr "Open Storyboard"
 
 msgid "Open the book"
 msgstr "Open the book"
+
+msgid "Open the book and export page-range parts from Split & merge."
+msgstr "Open the book and export page-range parts from Split & merge."
+
+msgid "Open the book and start it from its page."
+msgstr "Open the book and start it from its page."
+
+msgid "Open the book any time"
+msgstr "Open the book any time"
 
 msgid "Open the book to verify Preview"
 msgstr "Open the book to verify Preview"
@@ -11281,6 +11332,9 @@ msgstr "Review complete: all {0} reviewed translations are acceptable."
 msgid "Review each heading’s level, page, confidence, style cluster, and storyboard assignment."
 msgstr "Review each heading’s level, page, confidence, style cluster, and storyboard assignment."
 
+msgid "Review each page"
+msgstr "Review each page"
+
 msgid "Review items"
 msgstr "Review items"
 
@@ -12159,6 +12213,15 @@ msgstr "Set the editing language and choose output languages for the book."
 msgid "Set up"
 msgstr "Set up"
 
+msgid "Set up · needs an AI provider"
+msgstr "Set up · needs an AI provider"
+
+msgid "Set up · one thing left"
+msgstr "Set up · one thing left"
+
+msgid "Set up an AI provider"
+msgstr "Set up an AI provider"
+
 msgid "Set up book"
 msgstr "Set up book"
 
@@ -12246,6 +12309,9 @@ msgstr "Share and get a link"
 
 msgid "Share for review"
 msgstr "Share for review"
+
+msgid "Share the parts"
+msgstr "Share the parts"
 
 msgid "Shared"
 msgstr "Shared"
@@ -12867,6 +12933,9 @@ msgstr "Start page"
 
 msgid "Start reviewer validation"
 msgstr "Start reviewer validation"
+
+msgid "Start the conversion"
+msgstr "Start the conversion"
 
 msgid "Start typing to see words from the book…"
 msgstr "Start typing to see words from the book…"
@@ -13588,6 +13657,9 @@ msgstr "The file may be damaged or incomplete. Try downloading it again from the
 
 msgid "The file you uploaded and the options you picked won't be kept."
 msgstr "The file you uploaded and the options you picked won't be kept."
+
+msgid "The finished parts come back together in this book."
+msgstr "The finished parts come back together in this book."
 
 msgid "The following terms are used throughout this manual. Familiarity with these definitions is required before proceeding to the implementation chapters."
 msgstr "The following terms are used throughout this manual. Familiarity with these definitions is required before proceeding to the implementation chapters."
@@ -15519,6 +15591,9 @@ msgstr "What a reader sees"
 msgid "What ADT Studio does"
 msgstr "What ADT Studio does"
 
+msgid "What happens next"
+msgstr "What happens next"
+
 msgid "What is the main role of a plant's roots?"
 msgstr "What is the main role of a plant's roots?"
 
@@ -15966,6 +16041,9 @@ msgstr "Your pick. The text is translated into it."
 
 msgid "Your service isn't answering yet"
 msgstr "Your service isn't answering yet"
+
+msgid "Your settings are saved with it."
+msgstr "Your settings are saved with it."
 
 msgid "Your shared books are still online on the old version. Trying again picks up where it left off."
 msgstr "Your shared books are still online on the old version. Trying again picks up where it left off."

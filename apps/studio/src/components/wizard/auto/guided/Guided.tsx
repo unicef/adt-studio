@@ -11,7 +11,6 @@ import { useWizardForm } from "../../core/wizardForm"
 import { useUploadFlow } from "../../start/upload/useUploadFlow"
 import "../../core/flow.css"
 import { ExplainProvider } from "./shared/ExplainProvider"
-import { FinishContext } from "./shared/finish"
 import { PROJECT_NAME_INPUT_ID } from "../../core/fields/projectLabelSchema"
 import { EngineError } from "./shared/EngineError"
 import { ReadingCard, ReadingMessage } from "./shared/Reading"
@@ -25,7 +24,8 @@ import { CheckSays } from "./check/CheckSays"
 import { CheckSaysContext } from "./check/WizardReply"
 import { useCheck } from "./check/useCheck"
 import { useScreenValues } from "./check/useScreenValues"
-import { CreatePanel, CreateSays } from "./CreatePanel"
+import { CreateSays } from "./CreatePanel"
+import { SetUpEnding } from "./ending/SetUpEnding"
 import { Morph } from "./Morph"
 import { FlowTopBar } from "@/components/FlowTopBar"
 import { useNavigate } from "@tanstack/react-router"
@@ -170,20 +170,21 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
     }
   } else if (shown === "check" && rec && chat.derived && values) {
     swap = `check-${check.at}`
-    says = <CheckSays rec={rec} derived={chat.derived} screen={check.at} file={flow.file} pageCount={flow.pageCount} />
-    panel = revealed && <CheckFlow rec={rec} chat={chat} check={check} values={values} file={flow.file} pageCount={flow.pageCount} locked={create.locked} active={active} onCreate={onCreate} />
+    // Back from Set up: the book exists, so the summary is only to look at; settings change in the editor.
+    const made = lastRun?.status === "done" ? lastRun : null
+    says = made ? <SetUpSays /> : <CheckSays rec={rec} derived={chat.derived} screen={check.at} file={flow.file} pageCount={flow.pageCount} />
+    const setUp = made ? { onOpen: () => made.label && create.open(made.label), onBack: () => morph(() => setView(null)) } : null
+    panel = revealed && <CheckFlow rec={rec} chat={chat} check={check} values={values} file={flow.file} pageCount={flow.pageCount} locked={create.locked} setUp={setUp} active={active} onCreate={onCreate} />
     bars = <CheckBars screens={check.screens} at={check.at} done={check.done} />
   } else if (shown === "create" && lastRun) {
     swap = `create-${lastRun.n}-${lastRun.status === "failed" ? "failed" : lastRun.status === "done" ? "done" : "busy"}`
-    if (lab?.Ending) {
-      // lab: an ending design variant
-      const run = lastRun
-      const p = { run, flow, values, screens: check.screens, onRetry: onCreate, onRename, onOpen: () => run.label && create.open(run.label) }
-      says = lab.Ending.says(p)
-      panel = <lab.Ending.Panel {...p} />
-    } else {
+    if (lastRun.status === "failed") {
+      // Not set up: the assistant says why, with Try again / Choose a new name.
       says = <CreateSays run={lastRun} onRetry={onCreate} onRename={onRename} />
-      panel = <CreatePanel run={lastRun} />
+    } else {
+      // The ending draws its own reply (the cheering assistant) above the book card.
+      const run = lastRun
+      panel = <SetUpEnding run={run} flow={flow} values={values} onOpen={() => run.label && create.open(run.label)} onBack={() => morph(() => setView("check"))} onRetry={onCreate} onRename={onRename} />
     }
   }
 
@@ -205,7 +206,6 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
   const page = useRef<HTMLDivElement>(null)
   useSqueeze(scroller, page, scale)
   return (
-    <FinishContext.Provider value={{ onOpen: create.open }}>
       <ExplainProvider>
         <div className="lc-root gd-root relative flex h-full min-h-0 flex-1 flex-col overflow-clip" data-tone={tone}>
           {/* Its own view-transition layer with no animation (guided.css): step morphs never move or fade the bar. */}
@@ -231,8 +231,8 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
                 floating small in the middle; on short ones the spacing tightens. */}
             <div ref={page} className="mx-auto flex w-full flex-col px-4 pb-6 pt-6 sm:px-6 sm:pt-8 [@media(max-height:800px)]:pt-4" style={{ zoom: scale, "--gd-vh": `${vh}px` } as CSSProperties}>
               <div className={cn("gd-col mx-auto w-full", column)}>
-                {/* On Set up the book exists: the PDF's row (See pages, Change PDF) has nothing left to do. */}
-                {shown !== "create" && <PdfRow flow={flow} locked={creating} />}
+                {/* Once the book exists, the PDF's row (See pages, Change PDF) has nothing left to do. */}
+                {shown !== "create" && lastRun?.status !== "done" && <PdfRow flow={flow} locked={creating} />}
                 <Stepper
                   at={at}
                   shown={shown}
@@ -247,7 +247,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
                 <div className="min-w-0">
                   {/* On Check each screen asks its question first and the assistant answers under it
                       (check/WizardReply), so its words go to the screen instead of a line above it. */}
-                  {shown !== "check" && !(lab?.Ending && shown === "create" && says == null) && (
+                  {shown !== "check" && !(shown === "create" && says == null) && (
                     <Bubble swap={swap} busy={busy}>
                       {says}
                     </Bubble>
@@ -267,7 +267,16 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
           </span>
         </div>
       </ExplainProvider>
-    </FinishContext.Provider>
   )
 }
 
+/** The summary seen again after Set up: the book exists, so nothing here changes it. */
+function SetUpSays() {
+  return (
+    <p>
+      <Trans>
+        <strong className="font-semibold">This book is already set up.</strong> To change a setting, open it and use the editor.
+      </Trans>
+    </p>
+  )
+}

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { ArrowLeft, Check as CheckIcon, Languages, Sparkles } from "lucide-react"
+import { ArrowLeft, ArrowRight, Check as CheckIcon, Languages, Sparkles } from "lucide-react"
 import type { SetupRecommendation } from "@adt/types"
 import { cn } from "@/lib/utils"
 import { useCreate } from "./nameField"
@@ -43,6 +43,8 @@ type Props = {
   file: File | null | undefined
   pageCount: number
   locked: boolean
+  /** The book is already set up (seen again with Back from Set up): the summary is only to look at, its bar opens the book or goes back. */
+  setUp?: { onOpen: () => void; onBack: () => void } | null
   /** False while the manual wizard is open over this (hidden) flow: its keys are not ours. */
   active: boolean
   onCreate: () => void
@@ -54,11 +56,13 @@ type Props = {
  * when it asked) and "Skip to the end with my picks". The last screen creates the book. Focus
  * moves to the heading of each new screen; Enter presses the screen's button.
  */
-export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, active, onCreate }: Props) {
+export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, setUp = null, active, onCreate }: Props) {
   const { i18n } = useLingui()
   const derived = chat.derived!
   const facts = activityFacts(rec, derived.current)
-  const { at, screens } = check
+  const { screens } = check
+  // Set up already: only the summary, to look at.
+  const at = setUp ? "name" : check.at
   const index = screens.indexOf(at)
   const last = at === "name"
   // Pages is the user's own pick, so it just continues; the others are sure unless the engine asked.
@@ -109,6 +113,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, a
     since.current = performance.now()
   }, [at])
   const primary = () => {
+    if (setUp) return setUp.onOpen()
     if (locked || performance.now() - since.current < SETTLE_MS) return
     if (blocked) {
       if (last) check.go("language", true)
@@ -163,11 +168,11 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, a
   else if (at === "spreads") body = <SpreadsScreen rec={rec} chat={chat} file={file} />
   else if (at === "pages") body = LabPages ? <LabPages rec={rec} pageCount={pageCount} /> : <PagesScreen pageCount={pageCount} />
   else if (at === "activities") body = <ActivitiesScreen rec={rec} chat={chat} file={file} />
-  else body = <NameScreen rec={rec} facts={facts} screens={screens} values={values} settings={derived.effective} pageCount={pageCount} onEdit={(s) => check.go(s, true)} onCreate={() => press.current()} />
+  else body = <NameScreen rec={rec} facts={facts} screens={screens} values={values} settings={derived.effective} pageCount={pageCount} onEdit={(s) => check.go(s, true)} onCreate={() => press.current()} readOnly={!!setUp} />
 
   return (
-    <section ref={section} aria-labelledby={HEADING} inert={locked} className="flex flex-col">
-      <div key={at} data-dir={dir} className="gd-screen-in -mx-2 flex flex-col gap-3 px-2 pb-2 pt-1 lg:gap-4">
+    <section ref={section} aria-labelledby={HEADING} inert={locked && !setUp} className="flex flex-col">
+      <div key={at} data-dir={dir} inert={!!setUp} className="gd-screen-in -mx-2 flex flex-col gap-3 px-2 pb-2 pt-1 lg:gap-4">
         {/* The decision leads: a screen that asks a question shows it as its title (and the assistant
             answers under it), so its name here is for screen readers; Pages and the summary ask none,
             so their name is their title, with the assistant's words under it. The count lives in the bottom bar. */}
@@ -201,6 +206,17 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, a
               ))}
             </span>
           </div>
+          {setUp ? (
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={setUp.onBack} className="inline-flex min-h-11 items-center gap-1.5 rounded-[12px] px-3.5 text-[14.5px] font-medium ring-1 ring-border transition-colors hover:bg-[var(--lc-bubble)]">
+                <ArrowLeft className="size-4" />
+                <Trans>Back</Trans>
+              </button>
+              <PrimaryButton onClick={setUp.onOpen} icon={<ArrowRight className="size-4" />} className={cn(LC_PRIMARY, "min-w-[148px] flex-row-reverse lg:h-12 lg:min-w-[168px] lg:px-7 lg:text-[15.5px]")}>
+                <Trans>Open the book</Trans>
+              </PrimaryButton>
+            </div>
+          ) : (
           <div className="flex flex-wrap items-center justify-end gap-2">
             {/* On the summary, why the button goes back: next to it, where the eye goes to continue. */}
             {blocked && last && (
@@ -232,6 +248,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, a
               </span>
             </PrimaryButton>
           </div>
+          )}
         </div>
       </div>
     </section>

@@ -2,19 +2,16 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { EngineClientOverride } from "../../engine/client"
 import { DevToolbar, useLabParams, type LabAction, type LabControl } from "./DevToolbar"
-import { ENDINGS, END_VARIANTS } from "./ending/EndingVariants"
 import { LabContext, type LabApi, type LabFlowApi } from "./LabContext"
 import { END_STATES, useMockCreate, type EndState } from "./mockCreate"
 import { BOOKS, mockEngine, type BookId } from "./mockEngine"
 import { PAGES_VARIANTS, PICKERS } from "./pages/PagesVariants"
 import { pickPdf, samplePdf } from "./samplePdf"
-import "./lab.css"
 
 const CONTROLS: LabControl[] = [
   { key: "book", label: "Book", options: Object.entries(BOOKS).map(([value, b]) => ({ value, label: b.name })), cycle: true },
   { key: "engine", label: "Engine", options: [{ value: "fast", label: "1 s" }, { value: "slow", label: "6 s" }] },
   { key: "pages", label: "Pages", options: [...PAGES_VARIANTS] },
-  { key: "end", label: "Ending", options: [...END_VARIANTS] },
   { key: "endState", label: "Ending state", options: [...END_STATES] },
   { key: "jump", label: "Jump", options: [{ value: "none", label: "No" }, { value: "pages", label: "To Pages" }, { value: "end", label: "To the ending" }] },
 ]
@@ -25,7 +22,7 @@ export const labOn = () => import.meta.env.DEV && new URLSearchParams(window.loc
 /**
  * Dev-only lab around Add Book: the engine answers from a canned book (no AI call, no cost, no
  * key needed), the create run can be canned too (no book saved), and the toolbar flips the
- * design variants for the Pages screen and the ending. Every variant defaults to
+ * design variants for the Pages screen; Ending state fakes the set-up run (no book saved). Every variant defaults to
  * "now", the shipped design.
  */
 export function HierarchyLab({ children }: { children: ReactNode }) {
@@ -55,11 +52,9 @@ export function HierarchyLab({ children }: { children: ReactNode }) {
   const valuesRef = useRef(values)
   valuesRef.current = values
 
-  const ending = ENDINGS[values.end]
   const api: LabApi = {
     values,
     create: values.endState === "real" ? null : mock,
-    Ending: ending ? { says: ending.says, Panel: ending.Panel } : null,
     Pages: PICKERS[values.pages] ?? null,
     flow,
     onFlow: () => {

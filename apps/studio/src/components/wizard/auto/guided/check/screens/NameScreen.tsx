@@ -14,7 +14,7 @@ import { useSummaryDetails } from "./summaryDetails"
  * screens the choices sit in two columns, so the screen still fits the window. Create and "Set it
  * up myself" are the screen's buttons.
  */
-export function NameScreen({ rec, facts, screens, values, settings, pageCount, onEdit, onCreate }: { rec: SetupRecommendation; facts: SetupBookFactId[]; screens: ScreenId[]; values: Record<ScreenId, string>; settings: SetupDecided; pageCount: number; onEdit: (screen: ScreenId) => void; /** Enter in the name: the screen's Set up book. */ onCreate: () => void }) {
+export function NameScreen({ rec, facts, screens, values, settings, pageCount, onEdit, onCreate, readOnly = false }: { rec: SetupRecommendation; facts: SetupBookFactId[]; screens: ScreenId[]; values: Record<ScreenId, string>; settings: SetupDecided; pageCount: number; onEdit: (screen: ScreenId) => void; /** Enter in the name: the screen's Set up book. */ onCreate: () => void; /** The book is set up already: no Edit buttons. */ readOnly?: boolean }) {
   const { i18n, t } = useLingui()
   const details = useSummaryDetails(rec, settings, facts, pageCount)
   const shown = screens.filter((s) => s !== "name")
@@ -35,10 +35,12 @@ export function NameScreen({ rec, facts, screens, values, settings, pageCount, o
                   {detail && <span className="text-[12.5px] leading-snug text-muted-foreground">{detail}</span>}
                 </div>
               </div>
-              <button type="button" onClick={() => onEdit(s)} aria-label={t`Edit ${title}`} className="lc-link -mr-2 -mt-1.5 inline-flex lg:absolute lg:right-0 lg:top-0.5 lg:mt-0 lg:[@media(max-height:800px)]:top-0 min-h-9 shrink-0 items-center gap-1 px-2.5 text-[13.5px] font-medium">
-                <Pencil aria-hidden className="size-3.5" />
-                <Trans>Edit</Trans>
-              </button>
+              {!readOnly && (
+                <button type="button" onClick={() => onEdit(s)} aria-label={t`Edit ${title}`} className="lc-link -mr-2 -mt-1.5 inline-flex lg:absolute lg:right-0 lg:top-0.5 lg:mt-0 lg:[@media(max-height:800px)]:top-0 min-h-9 shrink-0 items-center gap-1 px-2.5 text-[13.5px] font-medium">
+                  <Pencil aria-hidden className="size-3.5" />
+                  <Trans>Edit</Trans>
+                </button>
+              )}
             </li>
           )
         })}

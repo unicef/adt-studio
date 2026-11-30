@@ -314,8 +314,8 @@ msgid "{0} is ready to read."
 msgstr "{0} është gati për t'u lexuar."
 
 #. placeholder {0}: run.name
-msgid "{0} is set up"
-msgstr "{0} u konfigurua"
+#~ msgid "{0} is set up"
+#~ msgstr "{0} u konfigurua"
 
 #. placeholder {0}: reviewCounts.needsAttention
 msgid "{0} issue/issues"
@@ -1009,6 +1009,9 @@ msgstr "<0>Ky është konfigurimi.</0> Jepini librit një emër dhe unë e konfi
 
 msgid "<0>The sharing service isn't answering.</0> Readers may not reach the link, and new feedback shows up once it's back."
 msgstr "<0>Shërbimi i ndarjes nuk po përgjigjet.</0> Lexuesit mund të mos arrijnë te lidhja, dhe komentet e reja shfaqen sapo ai të rikthehet."
+
+msgid "<0>This book is already set up.</0> To change a setting, open it and use the editor."
+msgstr "<0>Ky libër është konfiguruar tashmë.</0> Për të ndryshuar një cilësim, hapeni dhe përdorni redaktuesin."
 
 msgid "<0>This is a big book: {pageCount} pages.</0> Converting all of them takes a while and uses more of your AI credit, so you may want to start with a few."
 msgstr "<0>Ky është një libër i madh: {pageCount} faqe.</0> Konvertimi i të gjithave zgjat një kohë dhe harxhon më shumë nga krediti juaj i AI-së, ndaj mund të doni të nisni me pak faqe."
@@ -2727,6 +2730,9 @@ msgstr "Pamje paraprake e librit"
 msgid "Book Preview"
 msgstr "Pamje paraprake e librit"
 
+msgid "Book set up"
+msgstr "Libri u konfigurua"
+
 msgid "Book setup"
 msgstr "Konfigurimi i librit"
 
@@ -3055,6 +3061,9 @@ msgstr "Ta ndryshoni PDF-në?"
 msgid "Change the picture for this term"
 msgstr "Ndrysho figurën e këtij termi"
 
+msgid "Change your mind later"
+msgstr "Ndryshoni mendje më vonë"
+
 msgid "Changed since it was exported"
 msgstr "Ka ndryshuar që nga eksportimi"
 
@@ -3141,6 +3150,9 @@ msgstr "Kontrollo për përditësime"
 
 msgid "Check that the Account ID belongs to the same Cloudflare account you created the token in. Nothing was created in your account."
 msgstr "Kontrolloni që ID-ja e llogarisë i përket të njëjtës llogari Cloudflare ku krijuat tokenin. Asgjë nuk u krijua në llogarinë tuaj."
+
+msgid "Check the pages in the editor and fix what you want."
+msgstr "Kontrolloni faqet në redaktues dhe rregulloni çfarë të doni."
 
 msgid "Checked"
 msgstr "Kontrolluar"
@@ -3788,6 +3800,9 @@ msgstr "Konvertuar"
 
 msgid "Converted to a step-by-step activity"
 msgstr "U konvertua në aktivitet hap pas hapi"
+
+msgid "Converting pages needs one."
+msgstr "Për të konvertuar faqet duhet një i tillë."
 
 msgid "Converting…"
 msgstr "Duke konvertuar…"
@@ -4752,6 +4767,9 @@ msgstr "Çdo palë faqesh përballë bëhet një ekran i gjerë, që figurat të
 msgid "Each pair of facing pages becomes one wide screen, the way the book lies open, so a picture drawn across both pages stays whole. Pages that don't belong together are joined too."
 msgstr "Çdo çift faqesh përballë bëhet një ekran i gjerë, siç rri libri i hapur, prandaj një figurë e vizatuar në të dyja faqet mbetet e plotë. Bashkohen edhe faqet që nuk shkojnë bashkë."
 
+msgid "Each person converts theirs"
+msgstr "Secili konverton të vetën"
+
 msgid "Each polyp secretes a hard calcium carbonate skeleton. Over hundreds of years, millions of these skeletons build up into the massive reef structures we see today."
 msgstr "Çdo polip sekreton një skelet të fortë karbonati kalciumi. Gjatë qindra viteve, miliona prej këtyre skeletve grumbullohen duke formuar strukturat masive të rifeve që shohim sot."
 
@@ -5696,6 +5714,12 @@ msgstr "Nga faqja"
 msgid "From reference image..."
 msgstr "Nga imazhi referues..."
 
+msgid "From the book's page, once a provider is set up."
+msgstr "Nga faqja e librit, sapo të ketë një ofrues të konfiguruar."
+
+msgid "From the book's page, once the pages are ready."
+msgstr "Nga faqja e librit, sapo faqet të jenë gati."
+
 msgid "from the pages"
 msgstr "nga faqet"
 
@@ -5934,6 +5958,9 @@ msgstr "Gjenerimi përdor kontekstin e nevojshëm të seksionit ose faqes dhe pu
 
 msgid "Get a key"
 msgstr "Merrni një çelës"
+
+msgid "Get the pages ready"
+msgstr "Përgatitni faqet"
 
 #~ msgid "Getting the pages ready…"
 #~ msgstr "Po përgatiten faqet…"
@@ -6774,6 +6801,9 @@ msgstr "Nuk mund të hapet. Mund të jetë i dëmtuar."
 
 msgid "It contains unexpected file paths. Use a .zip exported from ADT Studio."
 msgstr "Ai përmban shtigje skedarësh të papritura. Përdorni një skedar .zip të eksportuar nga ADT Studio."
+
+msgid "It didn't run here. Open the book and run it from its page."
+msgstr "Nuk u ekzekutua këtu. Hapni librin dhe ekzekutojeni nga faqja e tij."
 
 msgid "It has an interactive activity."
 msgstr "Ka një aktivitet interaktiv."
@@ -7718,6 +7748,9 @@ msgstr "Bashko faqet {0} dhe {1} në një faqe të përbashkët"
 msgid "Merge part"
 msgstr "Bashko pjesën"
 
+msgid "Merge them back"
+msgstr "Bashkojini përsëri"
+
 msgid "merge this section into the first section of the next page"
 msgstr "bashkoni këtë seksion me seksionin e parë të faqes tjetër"
 
@@ -7973,6 +8006,9 @@ msgstr "Shumica e faqeve i kërkojnë lexuesit të shkruajë, të lidhë, të rr
 
 msgid "Most pages stand on their own, each with its own picture."
 msgstr "Shumica e faqeve qëndrojnë më vete, secila me figurën e vet."
+
+msgid "Most settings can still change in the editor."
+msgstr "Shumica e cilësimeve mund të ndryshojnë ende në redaktues."
 
 msgid "Most used"
 msgstr "Më i përdorur"
@@ -8816,6 +8852,9 @@ msgstr "Asgjë e rëndësishme nuk mungon ose nuk është shtuar"
 msgid "Nothing is broken and nothing was lost. Trying again continues from where it stopped."
 msgstr "Asgjë nuk është prishur dhe asgjë nuk është humbur. Provimi përsëri vazhdon nga ku u ndal."
 
+msgid "Nothing is converted here."
+msgstr "Këtu nuk konvertohet asgjë."
+
 msgid "Nothing is waiting for you — every thread is resolved."
 msgstr "Asgjë nuk është në pritje për ju — çdo temë është zgjidhur."
 
@@ -9146,6 +9185,9 @@ msgstr "Hap kuizin te Kuizet"
 msgid "Open recovered copy"
 msgstr "Hap kopjen e rikuperuar"
 
+msgid "Open Settings"
+msgstr "Hapni Cilësimet"
+
 msgid "Open Sharing"
 msgstr "Hap Ndarje"
 
@@ -9160,6 +9202,15 @@ msgstr "Hap Storyboard"
 
 msgid "Open the book"
 msgstr "Hapni librin"
+
+msgid "Open the book and export page-range parts from Split & merge."
+msgstr "Hapni librin dhe eksportoni pjesët sipas vargut të faqeve te Ndaj dhe bashko."
+
+msgid "Open the book and start it from its page."
+msgstr "Hapni librin dhe nisni nga faqja e tij."
+
+msgid "Open the book any time"
+msgstr "Hapni librin kur të doni"
 
 msgid "Open the book to verify Preview"
 msgstr "Hapni librin për të verifikuar pamjen paraprake"
@@ -11283,6 +11334,9 @@ msgstr "Rishikimi përfundoi: të gjitha {0} përkthimet e rishikuara janë të 
 msgid "Review each heading’s level, page, confidence, style cluster, and storyboard assignment."
 msgstr "Rishikoni nivelin, faqen, besueshmërinë, grupin e stileve dhe caktimin në storyboard për çdo titull."
 
+msgid "Review each page"
+msgstr "Rishikoni çdo faqe"
+
 msgid "Review items"
 msgstr "Shqyrto elementet"
 
@@ -12161,6 +12215,15 @@ msgstr "Vendosni gjuhën e redaktimit dhe zgjidhni gjuhët e daljes për librin.
 msgid "Set up"
 msgstr "Konfigurimi"
 
+msgid "Set up · needs an AI provider"
+msgstr "Konfiguruar · duhet një ofrues IA-je"
+
+msgid "Set up · one thing left"
+msgstr "Konfiguruar · mbetet një gjë"
+
+msgid "Set up an AI provider"
+msgstr "Konfiguroni një ofrues IA-je"
+
 msgid "Set up book"
 msgstr "Konfiguro librin"
 
@@ -12248,6 +12311,9 @@ msgstr "Ndani dhe merrni një lidhje"
 
 msgid "Share for review"
 msgstr "Ndaj për rishikim"
+
+msgid "Share the parts"
+msgstr "Ndani pjesët"
 
 msgid "Shared"
 msgstr "E ndarë"
@@ -12869,6 +12935,9 @@ msgstr "Faqja fillestare"
 
 msgid "Start reviewer validation"
 msgstr "Fillo validimin e rishikuesit"
+
+msgid "Start the conversion"
+msgstr "Nisni konvertimin"
 
 msgid "Start typing to see words from the book…"
 msgstr "Fillo të shkruash për të parë fjalë nga libri…"
@@ -13590,6 +13659,9 @@ msgstr "Skedari mund të jetë i dëmtuar ose i paplotë. Provo ta shkarkosh së
 
 msgid "The file you uploaded and the options you picked won't be kept."
 msgstr "Skedari që ngarkove dhe opsionet që zgjodhe nuk do të ruhen."
+
+msgid "The finished parts come back together in this book."
+msgstr "Pjesët e përfunduara bashkohen përsëri në këtë libër."
 
 msgid "The following terms are used throughout this manual. Familiarity with these definitions is required before proceeding to the implementation chapters."
 msgstr "Termat e mëposhtëm përdoren gjatë gjithë këtij manuali. Njohja me këto përkufizime kërkohet para se të vazhdohet me kapitujt e zbatimit."
@@ -15521,6 +15593,9 @@ msgstr "Çfarë sheh një lexues"
 msgid "What ADT Studio does"
 msgstr "Çfarë bën ADT Studio"
 
+msgid "What happens next"
+msgstr "Çfarë vjen më pas"
+
 msgid "What is the main role of a plant's roots?"
 msgstr "Cili është roli kryesor i rrënjëve të një bime?"
 
@@ -15968,6 +16043,9 @@ msgstr "Zgjedhja juaj. Teksti përkthehet në të."
 
 msgid "Your service isn't answering yet"
 msgstr "Shërbimi juaj ende nuk po përgjigjet"
+
+msgid "Your settings are saved with it."
+msgstr "Cilësimet tuaja ruhen bashkë me të."
 
 msgid "Your shared books are still online on the old version. Trying again picks up where it left off."
 msgstr "Librat tuaj të ndarë mbeten në linjë me versionin e vjetër. Duke provuar përsëri, vazhdon nga ku u ndal."

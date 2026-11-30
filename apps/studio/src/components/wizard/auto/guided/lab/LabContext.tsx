@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, type ComponentType, type MutableRefObject, type ReactNode } from "react"
+import { createContext, useContext, useEffect, type ComponentType, type MutableRefObject } from "react"
 import type { SetupRecommendation } from "@adt/types"
 import type { UploadFlow } from "../../../start/upload/useUploadFlow"
 import type { ScreenId } from "../check/screens"
@@ -10,17 +10,6 @@ import type { CreateRun, useCreateRun } from "../shared/useCreateRun"
  * with the toolbar's values and the variant pieces, each read at one small seam in the flow.
  * Only types and this context live here: the variants themselves are imported by the lab alone.
  */
-
-/** The ending (step 4) as a lab variant draws it. */
-export interface EndingProps {
-  run: CreateRun
-  flow: UploadFlow
-  values: Record<ScreenId, string> | null
-  screens: ScreenId[]
-  onRetry: () => void
-  onRename: () => void
-  onOpen: () => void
-}
 
 export interface PagesProps {
   rec: SetupRecommendation
@@ -44,8 +33,6 @@ export interface LabApi {
   values: Record<string, string>
   /** A canned create run, used instead of the real one while `endState` isn't `real`. */
   create: ReturnType<typeof useCreateRun> | null
-  /** The bubble's words (null: no bubble) and what is under it. */
-  Ending: { says: (p: EndingProps) => ReactNode; Panel: (p: EndingProps) => ReactNode } | null
   Pages: ComponentType<PagesProps> | null
   flow: MutableRefObject<LabFlowApi | null>
   onFlow: () => void

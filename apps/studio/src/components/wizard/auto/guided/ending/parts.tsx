@@ -1,0 +1,150 @@
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { Link } from "@tanstack/react-router"
+import { Trans, useLingui } from "@lingui/react/macro"
+import { AlertTriangle, BookOpen, Check, FileText, GitMerge, KeyRound, Play, Scissors, SlidersHorizontal, Users } from "lucide-react"
+import { cn, prefersReducedMotion } from "@/lib/utils"
+import type { CreateRun } from "../shared/useCreateRun"
+
+/** Where the ending is: still working, set up (four ways), or not set up. */
+export type EndKind = "saving" | "started" | "no-ai" | "split" | "warning" | "failed"
+
+export function endKind(run: CreateRun): EndKind {
+  if (run.status === "saving" || run.status === "extracting") return "saving"
+  if (run.status === "failed") return "failed"
+  if (run.warning) return "warning"
+  if (run.split) return "split"
+  return run.extract ? "started" : "no-ai"
+}
+
+/** The book's state in a few words: the card's eyebrow and the bottom bar say the same. */
+export function useEndStatus(run: CreateRun): { text: string; tone: "busy" | "ok" | "warn" } {
+  const { t } = useLingui()
+  const k = endKind(run)
+  if (k === "saving") return { text: t`Setting up`, tone: "busy" }
+  if (k === "no-ai") return { text: t`Set up · needs an AI provider`, tone: "warn" }
+  if (k === "warning") return { text: t`Set up · one thing left`, tone: "warn" }
+  return { text: t`Book set up`, tone: "ok" }
+}
+
+type Step = { key: string; icon: ReactNode; title: ReactNode; text: ReactNode; warn?: boolean }
+
+/** Only what the user does next: setting up converts nothing, the conversion is started from the book page. */
+function useSteps(run: CreateRun): Step[] {
+  const k = endKind(run)
+  const later: Step = { key: "later", icon: <SlidersHorizontal className="size-4" />, title: <Trans>Change your mind later</Trans>, text: <Trans>Most settings can still change in the editor.</Trans> }
+  if (k === "no-ai")
+    return [
+      {
+        key: "provider",
+        icon: <KeyRound className="size-4" />,
+        title: <Trans>Set up an AI provider</Trans>,
+        text: (
+          <>
+            <Trans>Converting pages needs one.</Trans>{" "}
+            <Link to="/settings/providers" className="lc-link font-semibold underline underline-offset-4">
+              <Trans>Open Settings</Trans>
+            </Link>
+          </>
+        ),
+      },
+      { key: "convert", icon: <Play className="size-4" />, title: <Trans>Start the conversion</Trans>, text: <Trans>From the book&apos;s page, once a provider is set up.</Trans> },
+      { key: "any", icon: <BookOpen className="size-4" />, title: <Trans>Open the book any time</Trans>, text: <Trans>Your settings are saved with it.</Trans> },
+    ]
+  if (k === "split")
+    return [
+      { key: "share", icon: <Scissors className="size-4" />, title: <Trans>Share the parts</Trans>, text: <Trans>Open the book and export page-range parts from Split &amp; merge.</Trans> },
+      { key: "each", icon: <Users className="size-4" />, title: <Trans>Each person converts theirs</Trans>, text: <Trans>Nothing is converted here.</Trans> },
+      { key: "merge", icon: <GitMerge className="size-4" />, title: <Trans>Merge them back</Trans>, text: <Trans>The finished parts come back together in this book.</Trans> },
+    ]
+  if (k === "warning")
+    return [
+      { key: "ready", icon: <AlertTriangle className="size-4" />, title: <Trans>Get the pages ready</Trans>, text: <Trans>It didn&apos;t run here. Open the book and run it from its page.</Trans>, warn: true },
+      { key: "convert", icon: <Play className="size-4" />, title: <Trans>Start the conversion</Trans>, text: <Trans>From the book&apos;s page, once the pages are ready.</Trans> },
+      later,
+    ]
+  return [
+    { key: "convert", icon: <Play className="size-4" />, title: <Trans>Start the conversion</Trans>, text: <Trans>Open the book and start it from its page.</Trans> },
+    { key: "review", icon: <BookOpen className="size-4" />, title: <Trans>Review each page</Trans>, text: <Trans>Check the pages in the editor and fix what you want.</Trans> },
+    later,
+  ]
+}
+
+/** What happens next, as a short list. */
+export function NextSteps({ run, className }: { run: CreateRun; className?: string }) {
+  const steps = useSteps(run)
+  const waiting = endKind(run) === "saving"
+  return (
+    <ol className={cn("flex flex-col gap-3 transition-opacity duration-300", waiting && "opacity-70", className)}>
+      {steps.map((s) => (
+        <li key={s.key} className="flex gap-3">
+          <span className={cn("grid size-8 shrink-0 place-items-center rounded-full", s.warn ? "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300" : "bg-[var(--lc-accent-soft)] text-[var(--lc-accent-text)]")}>{s.icon}</span>
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-[14.5px] font-semibold leading-tight">{s.title}</span>
+            <span className="text-[13.5px] leading-snug text-foreground/70">{s.text}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/** The PDF's first page as the book's cover, with a tick once it's set up with nothing left to do here. */
+export function Cover({ src, done, width, className }: { src: string | null | undefined; done: boolean; width: number; className?: string }) {
+  return (
+    <span className={cn("relative block shrink-0", className)} style={{ width }}>
+      <span className="block overflow-hidden rounded-[6px] bg-muted shadow-[0_18px_40px_-18px_rgba(15,23,42,0.55)] ring-1 ring-black/10">
+        {src ? (
+          <img src={src} alt="" draggable={false} className="block w-full" />
+        ) : (
+          <span className="grid aspect-[3/4] w-full place-items-center">
+            <FileText className="size-6 text-muted-foreground" />
+          </span>
+        )}
+      </span>
+      {done && (
+        <span aria-hidden className="gd-end-pop absolute -right-2.5 -top-2.5 grid size-8 place-items-center rounded-full bg-emerald-600 text-white shadow-md ring-[3px] ring-[var(--lc-bubble)]">
+          <Check className="size-4 stroke-[3]" />
+        </span>
+      )}
+    </span>
+  )
+}
+
+const COLORS = ["var(--brand-400)", "var(--brand-600)", "#fbbf24", "#34d399", "#f472b6", "#a78bfa"]
+
+/** A short burst of paper bits from the middle of its box, once, the moment `on` turns true. Nothing with reduced motion. */
+export function Confetti({ on, count = 18, spread = 110 }: { on: boolean; count?: number; spread?: number }) {
+  const was = useRef(on)
+  const [burst, setBurst] = useState(0)
+  useEffect(() => {
+    if (on && !was.current && !prefersReducedMotion()) setBurst((b) => b + 1)
+    was.current = on
+  }, [on])
+  if (!burst) return null
+  return (
+    <span key={burst} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-0">
+      {Array.from({ length: count }, (_, i) => {
+        const a = (i / count) * Math.PI * 2 + (i % 3) * 0.3
+        const d = spread * (0.55 + ((i * 37) % 45) / 100)
+        return (
+          <span
+            key={i}
+            className="gd-end-confetti absolute block rounded-[2px]"
+            style={{ width: i % 2 ? 7 : 5, height: i % 2 ? 11 : 8, background: COLORS[i % COLORS.length], "--x": `${Math.cos(a) * d}px`, "--y": `${Math.sin(a) * d * 0.7 - 40}px`, "--r": `${(i * 47) % 360}deg`, animationDelay: `${(i % 5) * 25}ms` } as CSSProperties}
+          />
+        )
+      })}
+    </span>
+  )
+}
+
+/** True once the run turned done while this was on screen (for one-time entrance moments). */
+export function useBecameDone(run: CreateRun) {
+  const was = useRef(run.status === "done")
+  const [became, setBecame] = useState(false)
+  useEffect(() => {
+    if (run.status === "done" && !was.current) setBecame(true)
+    was.current = run.status === "done"
+  }, [run.status])
+  return became
+}
