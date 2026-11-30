@@ -1082,9 +1082,10 @@ and retains full validation on book access and guarded Preview/export routes.
 Recovered copies retain project/history identity as continuations; project ZIPs
 retain audit and quarantined lock evidence, including recorded host/PID fields.
 
-The November 23 Extract re-run amendment (#1214, proposed in #1215) adds one
-deletion exception to entity versioning. Retry and Replace of an extraction
-delete Extract's own nodes, their history and Extract's image files, and that
+The November 23 Extract re-run amendment (#1214, approved in #1215 on
+2026-11-26) adds one deletion exception to entity versioning. Retry and
+Replace of an extraction delete Extract's own nodes, their history and
+Extract's image files, and that
 history cannot be restored. It applies only to an Extract-only book: one that
 holds no Sectioning or later output, current or historical, no downstream attempt
 record, media, part ledger or imported source. The request must name the
