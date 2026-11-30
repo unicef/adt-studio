@@ -49,7 +49,11 @@ function fixture(extracted = true): Fixture {
   dirs.push(root)
   fs.writeFileSync(path.join(root, "config.yaml"), "structure_types: {}\nrole_types: {}\n")
   const bookDir = path.join(root, "book")
-  if (extracted) fs.cpSync(path.join(template, "book"), bookDir, { recursive: true })
+  if (extracted) {
+    fs.cpSync(path.join(template, "book"), bookDir, { recursive: true })
+    // The settings the template was extracted with, saved as Studio saves them.
+    fs.writeFileSync(path.join(bookDir, "config.yaml"), "start_page: 1\nend_page: 1\n")
+  }
   const edit: Fixture["edit"] = use => {
     const storage = createBookStorage("book", root)
     try { use(storage) } finally { storage.close() }
@@ -98,6 +102,52 @@ describe("RAC-24: step-status reports actions and reason", { timeout: 30_000 }, 
     const f = fixture()
     f.edit(storage => storage.recordStepError("book-summary", "provider failed"))
     expect(await extractRerun(f.root)).toEqual({ actions: ["resume", "replace"], attemptId: attemptOf(f.bookDir), contentToken: digest, blockedReason: null })
+  })
+
+  it("RAC-21: resume is offered only while the extraction settings are the ones the extraction used", async () => {
+    const f = fixture()
+    const settings = (yaml: string) => fs.writeFileSync(path.join(f.bookDir, "config.yaml"), yaml)
+    const offered = async () => (await extractRerun(f.root)).actions
+    f.edit(storage => storage.recordStepError("book-summary", "provider failed"))
+    settings("start_page: 1\nend_page: 1\n")
+    expect(await offered()).toEqual(["resume", "replace"])
+    // The Overview saved another page range: finishing would not use it.
+    settings("start_page: 1\nend_page: 2\n")
+    expect(await offered()).toEqual(["replace"])
+    settings("start_page: 1\nend_page: 1\n")
+    expect(await offered()).toEqual(["resume", "replace"])
+    // The same for the grouping mode, the figure extraction and the watermark removal.
+    for (const changed of ["spread_mode: true", "figure_extraction_mode: off", "remove_watermarks: true"]) {
+      settings(`start_page: 1\nend_page: 1\n${changed}\n`)
+      expect(await offered(), changed).toEqual(["replace"])
+    }
+    // A setting written out with the value the extraction used is not a change.
+    settings("start_page: 1\nend_page: 1\nspread_mode: false\nremove_watermarks: false\n")
+    expect(await offered()).toEqual(["resume", "replace"])
+    // Spreads applied after the extraction change the pages, not what a resume needs (RAC-21).
+    settings("start_page: 1\nend_page: 1\nspread_pairs: [1]\n")
+    expect(await offered()).toEqual(["resume", "replace"])
+  })
+
+  it("RAC-21: resume stays offered when the settings cannot be compared", async () => {
+    const f = fixture()
+    f.edit(storage => storage.recordStepError("book-summary", "provider failed"))
+    const pdf = path.join(f.bookDir, "book.pdf")
+    const aside = path.join(f.root, "aside.pdf")
+    fs.writeFileSync(path.join(f.bookDir, "config.yaml"), "start_page: 1\nend_page: 2\n")
+    expect((await extractRerun(f.root)).actions).toEqual(["replace"])
+    // Without the PDF the page range cannot be resolved. A resume does not read
+    // the PDF, and nothing says the settings changed.
+    fs.renameSync(pdf, aside)
+    expect((await extractRerun(f.root)).actions).toContain("resume")
+    fs.renameSync(aside, pdf)
+    // A part book: its page window is fixed, and its other settings are checked when it is retried or merged.
+    fs.writeFileSync(path.join(f.bookDir, "config.yaml"), "start_page: 1\nend_page: 1\nspread_mode: true\n")
+    expect((await extractRerun(f.root)).actions).toEqual(["replace"])
+    fs.writeFileSync(path.join(f.bookDir, "part.json"), JSON.stringify({ adtPart: 1, sourceLabel: "source", title: null,
+      range: { startPage: 1, endPage: 1 }, pageCount: 1, fingerprint: null, identityHash: "a", semanticsHash: "b",
+      createdAt: "2026-01-01T00:00:00.000Z", partLabelSuggestion: "source-part-1" }))
+    expect((await extractRerun(f.root)).actions).toEqual(["resume"])
   })
 
   it("a failed extraction record", async () => {

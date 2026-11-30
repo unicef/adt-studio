@@ -4,6 +4,7 @@ import {
   writeSectioningLifecycle, assertExtractionReadable, resolveBookPaths, ExtractionAdmissionError, type Storage,
 } from "@adt/storage"
 import { admitExtractRerun } from "./extraction-rerun.js"
+import { currentExtractionInputs } from "./extraction-admission.js"
 import { sectioningConfigInputs } from "./generation-config.js"
 import { loadBookConfig } from "./config.js"
 import { SectioningSafetyError } from "./sectioning-errors.js"
@@ -42,7 +43,7 @@ export function assertFirstExtraction(bookDir: string, storage: Storage): void {
 /** `extraction` is the run request's Extract re-run field (SPEC-0003 RAC-21
  * resume, RAC-22 retry, RAC-23 replace). Without it a run from Extract is
  * refused exactly as before. */
-export function prepareSectioningRun(label: string, booksRoot: string, from: StageName, _to: StageName, _configPath?: string, extraction?: ExtractRerunRequest): void {
+export function prepareSectioningRun(label: string, booksRoot: string, from: StageName, _to: StageName, configPath?: string, extraction?: ExtractRerunRequest): void {
   const { bookDir } = resolveBookPaths(label, booksRoot)
   withBookWriter(bookDir, () => {
     recoverSectioningTransition(bookDir)
@@ -52,7 +53,8 @@ export function prepareSectioningRun(label: string, booksRoot: string, from: Sta
     if (!rerun) assertExtractionReadable(bookDir)
     const storage = createBookStorage(label, booksRoot)
     try {
-      if (rerun && admitExtractRerun(storage, rerun)) return
+      // A resume is admitted only while the saved settings are the extraction's.
+      if (rerun && admitExtractRerun(storage, rerun, () => currentExtractionInputs(label, booksRoot, configPath))) return
       if (from === "extract") assertFirstExtraction(bookDir, storage)
       // A re-run is admitted above or refused: it never becomes a first extraction.
       if (rerun) throw new ExtractionAdmissionError("EXTRACTION_RERUN_STALE")

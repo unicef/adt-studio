@@ -276,6 +276,17 @@ export function ExtractView({ bookLabel, selectedPageId: selectedPageIdProp, onS
               />
             </div>
           )}
+          {hasPages && !extractRunning && !rerunAction && extractRerun?.actions.includes("replace") && (
+            // Unfinished steps and no resume: the server withholds it once the
+            // extraction settings changed (RAC-21). The replace is on the Overview.
+            <div className="mb-4">
+              <LandingPageWarning
+                variant="prereq"
+                title={t`The extraction settings have changed`}
+                description={t`Finishing the unfinished steps would not use the new settings. Open the Extract settings to extract again with them, or change them back to finish this extraction.`}
+              />
+            </div>
+          )}
           <StageRunCard
             stageSlug="extract"
             isRunning={extractRunning}

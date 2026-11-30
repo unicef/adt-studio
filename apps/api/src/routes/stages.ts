@@ -20,6 +20,7 @@ import {
   isFixedLayoutBook,
   prepareSectioningRun,
   readExtractRerunStatus,
+  currentExtractionInputs,
   collectSpentSectionIds,
   retireSectionIds,
   NOTHING_RETIRED,
@@ -544,7 +545,7 @@ export function createStageRoutes(
       let extractRerun: ExtractRerunStatus = { actions: [], attemptId: null, contentToken: null, blockedReason: null }
       if (storage) {
         const runActive = active?.status === "running" || active?.status === "cancelling" || queuedStages.size > 0
-        try { extractRerun = readExtractRerunStatus(storage, runActive) }
+        try { extractRerun = readExtractRerunStatus(storage, runActive, () => currentExtractionInputs(safeLabel, booksDir, configPath)) }
         catch (error) {
           console.error(`[stages] ${safeLabel}: Extract re-run availability could not be read: ${error instanceof Error ? error.message : String(error)}`)
           extractRerun = { actions: [], attemptId: null, contentToken: null, blockedReason: "unrecognized-content" }

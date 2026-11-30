@@ -433,6 +433,26 @@ describe("SPEC-0003 Extract resume", { timeout: 60_000 }, () => {
     expect(llm.calls).toEqual([])
   })
 
+  it("RAC-21: a resume is refused once the book's extraction settings changed, and accepted when they are restored", async () => {
+    const b = book()
+    const file = path.join(b.dir, "config.yaml")
+    const original = fs.readFileSync(file, "utf8")
+    expect(original).toMatch(/end_page: 2/)
+    // The Overview saved another page range: finishing would not use it.
+    fs.writeFileSync(file, original.replace("end_page: 2", "end_page: 1"))
+    const before = snapshot(b)
+    const { post, service } = server(b.root)
+    const response = await post(extractRun({ action: "resume", attemptId: b.attemptId }))
+    expect(response.status).toBe(409)
+    expect((await response.json() as { code: string }).code).toBe("EXTRACTION_RERUN_STALE")
+    expect(service.getStatus(label).active).toBeNull()
+    expect(snapshot(b)).toEqual(before)
+    expect(llm.calls).toEqual([])
+    fs.writeFileSync(file, original)
+    await b.resume()
+    expect(statuses(b)).toEqual(Object.fromEntries(extractSteps.map(step => [step, "done"])))
+  })
+
   it("RAC-21: a request without the field is refused as today", async () => {
     const b = book()
     const before = snapshot(b)

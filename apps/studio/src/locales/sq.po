@@ -5516,6 +5516,9 @@ msgstr "Përfundoni hyrjen me ChatGPT në dritaren e shfletuesit që sapo u hap.
 msgid "Finish the Cloudflare login already open in your browser, or wait a moment and try again."
 msgstr "Përfundo hyrjen në Cloudflare që është tashmë e hapur në shfletuesin tuaj, ose prisni një moment dhe provoni përsëri."
 
+msgid "Finishing the unfinished steps would not use the new settings. Open the Extract settings to extract again with them, or change them back to finish this extraction."
+msgstr "Përfundimi i hapave të mbetur nuk do t’i përdorte cilësimet e reja. Hapni cilësimet e nxjerrjes për të nxjerrë përsëri me to, ose kthejini si më parë për të përfunduar këtë nxjerrje."
+
 msgid "Fire a real notification to check each channel."
 msgstr "Dërgo një njoftim të vërtetë për të provuar secilin kanal."
 
@@ -13557,6 +13560,9 @@ msgstr "Shënuesi i eksportuar i aktivitetit mungon."
 
 msgid "The extracted pages, their images and the edits made in Extract will be discarded. The PDF is then extracted again with the current settings."
 msgstr "Faqet e nxjerra, imazhet e tyre dhe ndryshimet e bëra te Nxjerr do të hidhen poshtë. Më pas PDF-ja nxirret përsëri me cilësimet aktuale."
+
+msgid "The extraction settings have changed"
+msgstr "Cilësimet e nxjerrjes kanë ndryshuar"
 
 msgid "The file may be damaged or incomplete. Try downloading it again from the source."
 msgstr "Skedari mund të jetë i dëmtuar ose i paplotë. Provo ta shkarkosh sërish nga burimi."

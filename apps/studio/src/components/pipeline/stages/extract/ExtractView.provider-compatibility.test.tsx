@@ -162,3 +162,20 @@ it("RAC-24: shows the banner only when no action is offered", () => {
   fireEvent.click(run)
   expect(state.queueRun).not.toHaveBeenCalled()
 })
+
+it("RAC-24: says why the run card cannot finish when only a replace is offered for unfinished steps", () => {
+  // The server withholds a resume once the extraction settings changed (RAC-21).
+  state.available = true
+  state.stage = "error"
+  state.pages = [{ pageId: "pg001", pageNumber: 1 } as PageSummaryItem]
+  state.rerun = offers("replace")
+  const view = render(<ExtractView bookLabel="changed" />)
+  expect(screen.getByText("The extraction settings have changed")).toBeTruthy()
+  expect(screen.getByText(/would not use the new settings/)).toBeTruthy()
+  expect((screen.getByRole("button", { name: /^(Run|Retry) Extract$/ }) as HTMLButtonElement).disabled).toBe(true)
+  // With the settings restored the resume is offered again, and the notice goes.
+  state.rerun = offers("resume", "replace")
+  view.rerender(<ExtractView bookLabel="changed" />)
+  expect(screen.queryByText("The extraction settings have changed")).toBeNull()
+  expect((screen.getByRole("button", { name: "Finish Extract" }) as HTMLButtonElement).disabled).toBe(false)
+})

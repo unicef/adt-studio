@@ -5516,6 +5516,9 @@ msgstr "Terminez la connexion avec ChatGPT dans la fenêtre du navigateur qui vi
 msgid "Finish the Cloudflare login already open in your browser, or wait a moment and try again."
 msgstr "Terminez la connexion Cloudflare déjà ouverte dans votre navigateur, ou attendez un moment et réessayez."
 
+msgid "Finishing the unfinished steps would not use the new settings. Open the Extract settings to extract again with them, or change them back to finish this extraction."
+msgstr "Terminer les étapes restantes n’utiliserait pas les nouveaux paramètres. Ouvrez les paramètres d’extraction pour extraire à nouveau avec eux, ou rétablissez-les pour terminer cette extraction."
+
 msgid "Fire a real notification to check each channel."
 msgstr "Envoyez une vraie notification pour tester chaque canal."
 
@@ -13557,6 +13560,9 @@ msgstr "Le marqueur d'activité exporté est manquant."
 
 msgid "The extracted pages, their images and the edits made in Extract will be discarded. The PDF is then extracted again with the current settings."
 msgstr "Les pages extraites, leurs images et les modifications faites dans Extraire seront supprimées. Le PDF est ensuite extrait à nouveau avec les paramètres actuels."
+
+msgid "The extraction settings have changed"
+msgstr "Les paramètres d’extraction ont changé"
 
 msgid "The file may be damaged or incomplete. Try downloading it again from the source."
 msgstr "Le fichier peut être endommagé ou incomplet. Essayez de le télécharger à nouveau depuis la source."
