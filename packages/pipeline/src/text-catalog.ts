@@ -355,15 +355,27 @@ export interface ElementAudioLocation {
  * `element-audio` is stored under the page it was authored on, but images can
  * move between pages (`pages.ts` move-section). The derived catalog follows
  * the element's current location, not the artifact's page key.
+ *
+ * `only` narrows the index to those data-ids without changing any answer for
+ * them: pages run in the same order, so first-page-wins is kept. A section is
+ * parsed only when its HTML mentions a wanted id, and the scan stops once every
+ * wanted id has a location. Use it for a page-scoped read instead of paying for
+ * the whole book.
  */
 export function buildElementLocationIndex(
   storage: Storage,
   pages: PageData[],
+  only?: ReadonlySet<string>,
 ): Map<string, ElementAudioLocation> {
   const index = new Map<string, ElementAudioLocation>()
+  if (only && only.size === 0) return index
+  const wanted = only ? [...only] : undefined
   for (const page of pages) {
+    if (only && wanted!.every((id) => index.has(id))) break
     const renderingRow = storage.getLatestNodeData("web-rendering", page.pageId)
     if (!renderingRow) continue
+
+    if (wanted && !renderingMentionsAny(renderingRow.data, wanted)) continue
 
     const parsed = WebRenderingOutputSchema.safeParse(renderingRow.data)
     if (!parsed.success) continue
@@ -375,6 +387,7 @@ export function buildElementLocationIndex(
       if (!section || section.isPruned) continue
       const sectionId = renderedSectionId(renderedSection)
       if (!sectionId) continue
+      if (wanted && !wanted.some((id) => renderedSection.html.includes(id))) continue
       const doc = parseDocument(renderedSection.html)
       const elements = DomUtils.findAll(
         (el) => el.type === "tag" && el.attribs?.["data-id"] !== undefined,
@@ -382,6 +395,7 @@ export function buildElementLocationIndex(
       )
       for (const element of elements) {
         const dataId = (element as unknown as { attribs: Record<string, string> }).attribs["data-id"]
+        if (only && !only.has(dataId)) continue
         // First page wins for a duplicate data-id (legacy/import); the rule is
         // deterministic instead of depending on page iteration order.
         if (dataId && !index.has(dataId)) index.set(dataId, { pageId: page.pageId, sectionId })
@@ -389,6 +403,17 @@ export function buildElementLocationIndex(
     }
   }
   return index
+}
+
+/** Cheap pre-parse test for a scoped index: does any section's raw HTML mention
+ *  a wanted id? A false positive only costs a parse; it never changes a result. */
+function renderingMentionsAny(data: unknown, ids: readonly string[]): boolean {
+  const sections = (data as { sections?: unknown } | null)?.sections
+  if (!Array.isArray(sections)) return false
+  return sections.some((section) => {
+    const html = (section as { html?: unknown } | null)?.html
+    return typeof html === "string" && ids.some((id) => html.includes(id))
+  })
 }
 
 interface ElementAudioCatalogEntry {
