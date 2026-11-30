@@ -27,7 +27,7 @@ function Eyebrow({ run }: { run: EndingProps["run"] }) {
   return (
     <span className={cn("inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.08em]", busy(k) ? "text-muted-foreground" : k === "warning" ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300")}>
       {busy(k) ? <Loader2 className="size-3.5 motion-safe:animate-spin" /> : <span className="size-2 rounded-full bg-current" />}
-      {busy(k) ? "Setting up" : k === "warning" ? "Set up · conversion not started" : "Ready"}
+      {busy(k) ? "Setting up" : k === "warning" ? "Set up · pages not ready" : "Ready"}
     </span>
   )
 }
@@ -110,20 +110,20 @@ const journey: Ending = {
     const done = run.status === "done"
     const four: { mark: Mark; title: string; text: string; icon?: ReactNode } =
       k === "started"
-        ? { mark: "now", title: "Converting the first pages", text: "Going on now, in the background." }
+        ? { mark: "now", title: "Getting the pages ready", text: "Reading the text and pictures, in the background." }
         : k === "no-ai"
           ? { mark: "wait", title: "Convert the pages", text: "Needs an AI provider: set one up in Settings, then start it from the book page.", icon: <KeyRound className="size-3" /> }
           : k === "split"
             ? { mark: "wait", title: "Share the parts", text: "Each person converts their own pages; they merge back into this book.", icon: <Scissors className="size-3" /> }
             : k === "warning"
-              ? { mark: "warn", title: "Conversion didn't start", text: "Start it from the book page.", icon: <AlertTriangle className="size-3" /> }
-              : { mark: "todo", title: "Start on the first pages", text: "Right after it is saved." }
+              ? { mark: "warn", title: "Pages not ready", text: "Get them ready from the book page.", icon: <AlertTriangle className="size-3" /> }
+              : { mark: "todo", title: "Get the pages ready", text: "Right after it is saved." }
     const road: { mark: Mark; title: string; text: string; icon?: ReactNode }[] = [
-      { mark: "done", title: "Read your PDF", text: `${flow.pageCount} pages, looked at twice.` },
+      { mark: "done", title: "Read your PDF", text: `${flow.pageCount} pages.` },
       { mark: "done", title: "Picked the settings together", text: "Your answers are saved with the book." },
       { mark: done || k === "extracting" ? "done" : "now", title: "Set up the book", text: done || k === "extracting" ? "Saved in your library." : "Saving it now…" },
       four,
-      { mark: "todo", title: "Review it in the editor", text: "Check each page, change what you want." },
+      { mark: "todo", title: "Start the conversion", text: "From the book's page, when you're ready." },
     ]
     return (
       <div className="lc-surface flex gap-8 p-6 lg:gap-10 lg:p-7">

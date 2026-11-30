@@ -935,17 +935,26 @@ msgstr "<0>Një libër tjetër quhet tashmë {0}.</0> <1>Zgjidhni një emër të
 msgid "<0>Done.</0> “{name}” is set up and split into parts. Open it to share the parts; each person converts their own pages."
 msgstr "<0>U krye.</0> “{name}” është konfiguruar dhe ndarë në pjesë. Hapeni për të ndarë pjesët; secili person konverton faqet e veta."
 
-msgid "<0>Done.</0> “{name}” is set up, but I couldn't start the conversion. Start it from the book page."
-msgstr "<0>U krye.</0> “{name}” është konfiguruar, por nuk e nisa dot konvertimin. Niseni nga faqja e librit."
+msgid "<0>Done.</0> “{name}” is set up, but I couldn't get its pages ready. You can do it from the book page."
+msgstr "<0>U krye.</0> “{name}” është konfiguruar, por nuk arrita t'i përgatis faqet. Mund ta bëni nga faqja e librit."
 
-msgid "<0>Done.</0> “{name}” is set up. I've started making its first pages; open the book to follow along."
-msgstr "<0>U krye.</0> “{name}” u konfigurua. Kam nisur të bëj faqet e para; hapni librin për ta ndjekur."
+#~ msgid "<0>Done.</0> “{name}” is set up, but I couldn't start the conversion. Start it from the book page."
+#~ msgstr "<0>U krye.</0> “{name}” është konfiguruar, por nuk e nisa dot konvertimin. Niseni nga faqja e librit."
+
+msgid "<0>Done.</0> “{name}” is set up. I'm getting its pages ready; you start the conversion from the book page."
+msgstr "<0>U krye.</0> “{name}” është konfiguruar. Po i përgatis faqet; ju e nisni konvertimin nga faqja e librit."
+
+#~ msgid "<0>Done.</0> “{name}” is set up. I've started making its first pages; open the book to follow along."
+#~ msgstr "<0>U krye.</0> “{name}” u konfigurua. Kam nisur të bëj faqet e para; hapni librin për ta ndjekur."
 
 msgid "<0>Done.</0> “{name}” is set up. Set up an AI provider in Settings, then start the conversion from the book page."
 msgstr "<0>U krye.</0> “{name}” është konfiguruar. Konfiguroni një ofrues IA-je te Cilësimet, pastaj nisni konvertimin nga faqja e librit."
 
-msgid "<0>Drop a PDF and I'll read it.</0> Together we pick the best settings for this book; the conversion starts only after you set it up."
-msgstr "<0>Lëshoni një PDF dhe unë do ta lexoj.</0> Bashkë zgjedhim cilësimet më të mira për këtë libër; konvertimi nis vetëm pasi ta konfiguroni."
+msgid "<0>Drop a PDF and I'll read it.</0> Together we pick the best settings for this book; nothing is converted until you start it from the book page."
+msgstr "<0>Hidhni një PDF dhe unë e lexoj.</0> Bashkë zgjedhim cilësimet më të mira për këtë libër; asgjë nuk konvertohet derisa ta nisni nga faqja e librit."
+
+#~ msgid "<0>Drop a PDF and I'll read it.</0> Together we pick the best settings for this book; the conversion starts only after you set it up."
+#~ msgstr "<0>Lëshoni një PDF dhe unë do ta lexoj.</0> Bashkë zgjedhim cilësimet më të mira për këtë libër; konvertimi nis vetëm pasi ta konfiguroni."
 
 msgid "<0>Each page stands on its own.</0> I didn't find pictures running across two pages, so every PDF page becomes one screen."
 msgstr "<0>Çdo faqe qëndron më vete.</0> Nuk gjeta figura që shtrihen në dy faqe, prandaj çdo faqe e PDF-së bëhet një ekran."
@@ -980,8 +989,11 @@ msgstr "<0>Ndaje në pjesë.</0> Libri konfigurohet pa u konvertuar, që secili 
 msgid "<0>That file isn't a PDF.</0> Choose a PDF and I'll read it."
 msgstr "<0>Ky skedar nuk është PDF.</0> Zgjidhni një PDF dhe unë do ta lexoj."
 
-msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; the conversion starts after that."
-msgstr "<0>Ky është konfigurimi.</0> Jepini librit një emër dhe unë do ta konfiguroj; konvertimi nis pas kësaj."
+msgid "<0>That's the setup.</0> Give the book a name and I'll set it up and get its pages ready; you start the conversion from the book page."
+msgstr "<0>Ky është konfigurimi.</0> Jepini librit një emër dhe unë e konfiguroj dhe i përgatis faqet; ju e nisni konvertimin nga faqja e librit."
+
+#~ msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; the conversion starts after that."
+#~ msgstr "<0>Ky është konfigurimi.</0> Jepini librit një emër dhe unë do ta konfiguroj; konvertimi nis pas kësaj."
 
 msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; with Split, each person converts their own pages."
 msgstr "<0>Ky është konfigurimi.</0> Jepini librit një emër dhe unë e konfiguroj; me Ndarjen, secili person konverton faqet e veta."
@@ -5913,6 +5925,9 @@ msgstr "Gjenerimi përdor kontekstin e nevojshëm të seksionit ose faqes dhe pu
 
 msgid "Get a key"
 msgstr "Merrni një çelës"
+
+msgid "Getting the pages ready…"
+msgstr "Po përgatiten faqet…"
 
 msgid "Getting your link ready…"
 msgstr "Duke përgatitur lidhjen tuaj…"
@@ -11615,8 +11630,11 @@ msgstr "Seksionimi i ruajtur nuk mund të lexohet në {total} faqe (shfaqen deri
 msgid "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 msgstr "Seksionet e ruajtura kanë ndryshuar. Redaktori me ndryshimet tuaja të paruajtura mban versionin fillestar si referencë. Hidhni poshtë ndryshimet për të ngarkuar seksionin aktual."
 
-msgid "Saved. Now I'm starting on the first pages."
-msgstr "U ruajt. Tani po nis me faqet e para."
+msgid "Saved. Now I'm getting its pages ready."
+msgstr "U ruajt. Tani po i përgatis faqet."
+
+#~ msgid "Saved. Now I'm starting on the first pages."
+#~ msgstr "U ruajt. Tani po nis me faqet e para."
 
 msgid "Saved. Re-package Preview to apply."
 msgstr "U ruajt. Ri-pako Parapamjen për ta aplikuar."
@@ -12849,8 +12867,8 @@ msgstr "Filloni me asistentin"
 msgid "Starting from a PDF?"
 msgstr "Po filloni nga një PDF?"
 
-msgid "Starting on the first pages…"
-msgstr "Po nis me faqet e para…"
+#~ msgid "Starting on the first pages…"
+#~ msgstr "Po nis me faqet e para…"
 
 msgid "Starting…"
 msgstr "Po fillon…"
@@ -15653,8 +15671,11 @@ msgstr "Me një kod"
 msgid "With the assistant"
 msgstr "Me asistentin"
 
-msgid "With those settings. That's when the conversion starts, and you follow and review it in the editor."
-msgstr "Me ato cilësime. Atëherë nis konvertimi, të cilin e ndiqni dhe e rishikoni në redaktor."
+#~ msgid "With those settings. That's when the conversion starts, and you follow and review it in the editor."
+#~ msgstr "Me ato cilësime. Atëherë nis konvertimi, të cilin e ndiqni dhe e rishikoni në redaktor."
+
+msgid "With those settings. Then you open it and start the conversion from the book page, and review it in the editor."
+msgstr "Me ato cilësime. Pastaj e hapni, nisni konvertimin nga faqja e librit dhe e rishikoni në redaktues."
 
 msgid "Within range"
 msgstr "Brenda intervalit"

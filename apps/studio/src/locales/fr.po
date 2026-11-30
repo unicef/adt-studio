@@ -935,17 +935,26 @@ msgstr "<0>Un livre s'appelle déjà {0}.</0> <1>Choisissez un nouveau nom et re
 msgid "<0>Done.</0> “{name}” is set up and split into parts. Open it to share the parts; each person converts their own pages."
 msgstr "<0>C'est fait.</0> « {name} » est créé et divisé en parties. Ouvrez-le pour partager les parties ; chaque personne convertit ses propres pages."
 
-msgid "<0>Done.</0> “{name}” is set up, but I couldn't start the conversion. Start it from the book page."
-msgstr "<0>C'est fait.</0> « {name} » est créé, mais je n'ai pas pu lancer la conversion. Lancez-la depuis la page du livre."
+msgid "<0>Done.</0> “{name}” is set up, but I couldn't get its pages ready. You can do it from the book page."
+msgstr "<0>C'est fait.</0> « {name} » est créé, mais je n'ai pas pu préparer ses pages. Vous pouvez le faire depuis la page du livre."
 
-msgid "<0>Done.</0> “{name}” is set up. I've started making its first pages; open the book to follow along."
-msgstr "<0>C'est fait.</0> « {name} » est prêt. J'ai commencé à convertir ses premières pages ; ouvrez le livre pour suivre l'avancement."
+#~ msgid "<0>Done.</0> “{name}” is set up, but I couldn't start the conversion. Start it from the book page."
+#~ msgstr "<0>C'est fait.</0> « {name} » est créé, mais je n'ai pas pu lancer la conversion. Lancez-la depuis la page du livre."
+
+msgid "<0>Done.</0> “{name}” is set up. I'm getting its pages ready; you start the conversion from the book page."
+msgstr "<0>C'est fait.</0> « {name} » est créé. Je prépare ses pages ; vous lancez la conversion depuis la page du livre."
+
+#~ msgid "<0>Done.</0> “{name}” is set up. I've started making its first pages; open the book to follow along."
+#~ msgstr "<0>C'est fait.</0> « {name} » est prêt. J'ai commencé à convertir ses premières pages ; ouvrez le livre pour suivre l'avancement."
 
 msgid "<0>Done.</0> “{name}” is set up. Set up an AI provider in Settings, then start the conversion from the book page."
 msgstr "<0>C'est fait.</0> « {name} » est créé. Configurez un fournisseur d'IA dans les Réglages, puis lancez la conversion depuis la page du livre."
 
-msgid "<0>Drop a PDF and I'll read it.</0> Together we pick the best settings for this book; the conversion starts only after you set it up."
-msgstr "<0>Déposez un PDF et je le lirai.</0> Ensemble, nous choisissons les meilleurs paramètres pour ce livre ; la conversion ne commence qu'une fois le livre créé."
+msgid "<0>Drop a PDF and I'll read it.</0> Together we pick the best settings for this book; nothing is converted until you start it from the book page."
+msgstr "<0>Déposez un PDF et je le lis.</0> Ensemble, nous choisissons les meilleurs réglages pour ce livre ; rien n'est converti avant que vous lanciez la conversion depuis la page du livre."
+
+#~ msgid "<0>Drop a PDF and I'll read it.</0> Together we pick the best settings for this book; the conversion starts only after you set it up."
+#~ msgstr "<0>Déposez un PDF et je le lirai.</0> Ensemble, nous choisissons les meilleurs paramètres pour ce livre ; la conversion ne commence qu'une fois le livre créé."
 
 msgid "<0>Each page stands on its own.</0> I didn't find pictures running across two pages, so every PDF page becomes one screen."
 msgstr "<0>Chaque page est indépendante.</0> Je n'ai pas trouvé d'images sur deux pages, donc chaque page du PDF devient un écran."
@@ -980,8 +989,11 @@ msgstr "<0>Diviser en parties.</0> Le livre est créé sans être converti, pour
 msgid "<0>That file isn't a PDF.</0> Choose a PDF and I'll read it."
 msgstr "<0>Ce fichier n'est pas un PDF.</0> Choisissez un PDF et je le lirai."
 
-msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; the conversion starts after that."
-msgstr "<0>Les paramètres sont prêts.</0> Donnez un nom au livre et je le crée ; la conversion commence ensuite."
+msgid "<0>That's the setup.</0> Give the book a name and I'll set it up and get its pages ready; you start the conversion from the book page."
+msgstr "<0>Voilà les réglages.</0> Donnez un nom au livre et je le crée et prépare ses pages ; vous lancez la conversion depuis la page du livre."
+
+#~ msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; the conversion starts after that."
+#~ msgstr "<0>Les paramètres sont prêts.</0> Donnez un nom au livre et je le crée ; la conversion commence ensuite."
 
 msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; with Split, each person converts their own pages."
 msgstr "<0>Voilà les réglages.</0> Donnez un nom au livre et je le crée ; avec Diviser, chaque personne convertit ses propres pages."
@@ -5913,6 +5925,9 @@ msgstr "La génération utilise le contexte nécessaire de la section ou de la p
 
 msgid "Get a key"
 msgstr "Obtenir une clé"
+
+msgid "Getting the pages ready…"
+msgstr "Préparation des pages…"
 
 msgid "Getting your link ready…"
 msgstr "Préparation de votre lien…"
@@ -11615,8 +11630,11 @@ msgstr "Le Sectionnement enregistré est illisible pour {total} page(s) (20 au m
 msgid "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 msgstr "Les sections enregistrées ont changé. L’éditeur contenant vos modifications non enregistrées conserve sa version d’origine comme référence. Abandonnez vos modifications pour charger la section actuelle."
 
-msgid "Saved. Now I'm starting on the first pages."
-msgstr "Enregistré. Je commence maintenant les premières pages."
+msgid "Saved. Now I'm getting its pages ready."
+msgstr "Enregistré. Je prépare maintenant ses pages."
+
+#~ msgid "Saved. Now I'm starting on the first pages."
+#~ msgstr "Enregistré. Je commence maintenant les premières pages."
 
 msgid "Saved. Re-package Preview to apply."
 msgstr "Enregistré. Ré-empaquetez l'aperçu pour appliquer."
@@ -12849,8 +12867,8 @@ msgstr "Commencer avec l'assistant"
 msgid "Starting from a PDF?"
 msgstr "Vous partez d'un PDF ?"
 
-msgid "Starting on the first pages…"
-msgstr "Démarrage des premières pages…"
+#~ msgid "Starting on the first pages…"
+#~ msgstr "Démarrage des premières pages…"
 
 msgid "Starting…"
 msgstr "Démarrage…"
@@ -15653,8 +15671,11 @@ msgstr "Avec un code"
 msgid "With the assistant"
 msgstr "Avec l'assistant"
 
-msgid "With those settings. That's when the conversion starts, and you follow and review it in the editor."
-msgstr "Avec ces paramètres. C'est là que la conversion commence, et vous la suivez et la vérifiez dans l'éditeur."
+#~ msgid "With those settings. That's when the conversion starts, and you follow and review it in the editor."
+#~ msgstr "Avec ces paramètres. C'est là que la conversion commence, et vous la suivez et la vérifiez dans l'éditeur."
+
+msgid "With those settings. Then you open it and start the conversion from the book page, and review it in the editor."
+msgstr "Avec ces réglages. Ensuite, vous l'ouvrez, lancez la conversion depuis la page du livre et le relisez dans l'éditeur."
 
 msgid "Within range"
 msgstr "Dans la plage"

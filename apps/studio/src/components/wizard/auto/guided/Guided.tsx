@@ -252,7 +252,8 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
                 floating small in the middle; on short ones the spacing tightens. */}
             <div ref={page} className="mx-auto flex w-full flex-col px-4 pb-6 pt-6 sm:px-6 sm:pt-8 [@media(max-height:800px)]:pt-4" style={{ zoom: scale, "--gd-vh": `${vh}px` } as CSSProperties}>
               <div className={cn("gd-col mx-auto w-full", column)}>
-                <PdfRow flow={flow} locked={creating} />
+                {/* On Set up the book exists: the PDF's row (See pages, Change PDF) has nothing left to do. */}
+                {shown !== "create" && <PdfRow flow={flow} locked={creating} />}
                 <Stepper
                   at={at}
                   shown={shown}

@@ -14,11 +14,11 @@ export function CreateSays({ run, onRetry, onRename }: { run: CreateRun; onRetry
         {/* Why the conversion did or didn't start: it starts here unless the book is split or no AI provider is set up. */}
         {run.extract && !run.warning ? (
           <Trans>
-            <strong className="font-semibold">Done.</strong> “{name}” is set up. I&apos;ve started making its first pages; open the book to follow along.
+            <strong className="font-semibold">Done.</strong> “{name}” is set up. I&apos;m getting its pages ready; you start the conversion from the book page.
           </Trans>
         ) : run.warning ? (
           <Trans>
-            <strong className="font-semibold">Done.</strong> “{name}” is set up, but I couldn&apos;t start the conversion. Start it from the book page.
+            <strong className="font-semibold">Done.</strong> “{name}” is set up, but I couldn&apos;t get its pages ready. You can do it from the book page.
           </Trans>
         ) : run.split ? (
           <Trans>
@@ -33,7 +33,7 @@ export function CreateSays({ run, onRetry, onRename }: { run: CreateRun; onRetry
     )
   return (
     <p>
-      {run.status === "saving" ? <Trans>Setting up “{name}”. This takes a moment.</Trans> : <Trans>Saved. Now I&apos;m starting on the first pages.</Trans>}
+      {run.status === "saving" ? <Trans>Setting up “{name}”. This takes a moment.</Trans> : <Trans>Saved. Now I&apos;m getting its pages ready.</Trans>}
     </p>
   )
 }

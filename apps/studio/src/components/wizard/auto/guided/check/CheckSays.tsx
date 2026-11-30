@@ -169,7 +169,7 @@ function Says({ rec, derived, screen, file, pageCount }: Props) {
   return <NameSays />
 }
 
-/** Name and set up: what happens after (the conversion starts here unless the book is split or no AI provider is set up). */
+/** Name and set up: what happens after (the pages are got ready here unless the book is split or no AI provider is set up; the conversion is always started from the book page). */
 function NameSays() {
   const form = useWizardForm()
   const values = useStore(form.store, (s) => s.values)
@@ -178,7 +178,7 @@ function NameSays() {
     <p>
       {willExtract(values) ? (
         <Trans>
-          <strong className="font-semibold">That&apos;s the setup.</strong> Give the book a name and I&apos;ll set it up; the conversion starts after that.
+          <strong className="font-semibold">That&apos;s the setup.</strong> Give the book a name and I&apos;ll set it up and get its pages ready; you start the conversion from the book page.
         </Trans>
       ) : values.scope === "split" ? (
         <Trans>

@@ -933,17 +933,26 @@ msgstr "<0>Another book is already called {0}.</0> <1>Choose a new name and set 
 msgid "<0>Done.</0> “{name}” is set up and split into parts. Open it to share the parts; each person converts their own pages."
 msgstr "<0>Done.</0> “{name}” is set up and split into parts. Open it to share the parts; each person converts their own pages."
 
-msgid "<0>Done.</0> “{name}” is set up, but I couldn't start the conversion. Start it from the book page."
-msgstr "<0>Done.</0> “{name}” is set up, but I couldn't start the conversion. Start it from the book page."
+msgid "<0>Done.</0> “{name}” is set up, but I couldn't get its pages ready. You can do it from the book page."
+msgstr "<0>Done.</0> “{name}” is set up, but I couldn't get its pages ready. You can do it from the book page."
 
-msgid "<0>Done.</0> “{name}” is set up. I've started making its first pages; open the book to follow along."
-msgstr "<0>Done.</0> “{name}” is set up. I've started making its first pages; open the book to follow along."
+#~ msgid "<0>Done.</0> “{name}” is set up, but I couldn't start the conversion. Start it from the book page."
+#~ msgstr "<0>Done.</0> “{name}” is set up, but I couldn't start the conversion. Start it from the book page."
+
+msgid "<0>Done.</0> “{name}” is set up. I'm getting its pages ready; you start the conversion from the book page."
+msgstr "<0>Done.</0> “{name}” is set up. I'm getting its pages ready; you start the conversion from the book page."
+
+#~ msgid "<0>Done.</0> “{name}” is set up. I've started making its first pages; open the book to follow along."
+#~ msgstr "<0>Done.</0> “{name}” is set up. I've started making its first pages; open the book to follow along."
 
 msgid "<0>Done.</0> “{name}” is set up. Set up an AI provider in Settings, then start the conversion from the book page."
 msgstr "<0>Done.</0> “{name}” is set up. Set up an AI provider in Settings, then start the conversion from the book page."
 
-msgid "<0>Drop a PDF and I'll read it.</0> Together we pick the best settings for this book; the conversion starts only after you set it up."
-msgstr "<0>Drop a PDF and I'll read it.</0> Together we pick the best settings for this book; the conversion starts only after you set it up."
+msgid "<0>Drop a PDF and I'll read it.</0> Together we pick the best settings for this book; nothing is converted until you start it from the book page."
+msgstr "<0>Drop a PDF and I'll read it.</0> Together we pick the best settings for this book; nothing is converted until you start it from the book page."
+
+#~ msgid "<0>Drop a PDF and I'll read it.</0> Together we pick the best settings for this book; the conversion starts only after you set it up."
+#~ msgstr "<0>Drop a PDF and I'll read it.</0> Together we pick the best settings for this book; the conversion starts only after you set it up."
 
 msgid "<0>Each page stands on its own.</0> I didn't find pictures running across two pages, so every PDF page becomes one screen."
 msgstr "<0>Each page stands on its own.</0> I didn't find pictures running across two pages, so every PDF page becomes one screen."
@@ -978,8 +987,11 @@ msgstr "<0>Split into parts.</0> The book is set up without converting it, so ea
 msgid "<0>That file isn't a PDF.</0> Choose a PDF and I'll read it."
 msgstr "<0>That file isn't a PDF.</0> Choose a PDF and I'll read it."
 
-msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; the conversion starts after that."
-msgstr "<0>That's the setup.</0> Give the book a name and I'll set it up; the conversion starts after that."
+msgid "<0>That's the setup.</0> Give the book a name and I'll set it up and get its pages ready; you start the conversion from the book page."
+msgstr "<0>That's the setup.</0> Give the book a name and I'll set it up and get its pages ready; you start the conversion from the book page."
+
+#~ msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; the conversion starts after that."
+#~ msgstr "<0>That's the setup.</0> Give the book a name and I'll set it up; the conversion starts after that."
 
 msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; with Split, each person converts their own pages."
 msgstr "<0>That's the setup.</0> Give the book a name and I'll set it up; with Split, each person converts their own pages."
@@ -5911,6 +5923,9 @@ msgstr "Generation uses required section or page context and publishes only sele
 
 msgid "Get a key"
 msgstr "Get a key"
+
+msgid "Getting the pages ready…"
+msgstr "Getting the pages ready…"
 
 msgid "Getting your link ready…"
 msgstr "Getting your link ready…"
@@ -11613,8 +11628,11 @@ msgstr "Saved Sectioning is unreadable on {total} page(s) (showing up to 20): {p
 msgid "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 msgstr "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 
-msgid "Saved. Now I'm starting on the first pages."
-msgstr "Saved. Now I'm starting on the first pages."
+msgid "Saved. Now I'm getting its pages ready."
+msgstr "Saved. Now I'm getting its pages ready."
+
+#~ msgid "Saved. Now I'm starting on the first pages."
+#~ msgstr "Saved. Now I'm starting on the first pages."
 
 msgid "Saved. Re-package Preview to apply."
 msgstr "Saved. Re-package Preview to apply."
@@ -12847,8 +12865,8 @@ msgstr "Start with the assistant"
 msgid "Starting from a PDF?"
 msgstr "Starting from a PDF?"
 
-msgid "Starting on the first pages…"
-msgstr "Starting on the first pages…"
+#~ msgid "Starting on the first pages…"
+#~ msgstr "Starting on the first pages…"
 
 msgid "Starting…"
 msgstr "Starting…"
@@ -15651,8 +15669,11 @@ msgstr "With a code"
 msgid "With the assistant"
 msgstr "With the assistant"
 
-msgid "With those settings. That's when the conversion starts, and you follow and review it in the editor."
-msgstr "With those settings. That's when the conversion starts, and you follow and review it in the editor."
+#~ msgid "With those settings. That's when the conversion starts, and you follow and review it in the editor."
+#~ msgstr "With those settings. That's when the conversion starts, and you follow and review it in the editor."
+
+msgid "With those settings. Then you open it and start the conversion from the book page, and review it in the editor."
+msgstr "With those settings. Then you open it and start the conversion from the book page, and review it in the editor."
 
 msgid "Within range"
 msgstr "Within range"
