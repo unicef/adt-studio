@@ -5,6 +5,7 @@ import { ModeChoice } from "@/components/wizard/start/ModeChoice"
 import { cn } from "@/lib/utils"
 import { releasePageThumbs } from "@/components/wizard/core/pdf/usePageThumb"
 import { Guided } from "@/components/wizard/auto/guided/Guided"
+import { HierarchyLab, labOn } from "@/components/wizard/auto/guided/lab/HierarchyLab"
 import "./core/look.css"
 
 type Mode = "choose" | "auto" | "manual"
@@ -17,10 +18,21 @@ type Mode = "choose" | "auto" | "manual"
  * wizard opened from the choice starts at its presets, and its back returns to the choice.
  */
 export function AddBookFlow() {
+  // Dev-only design lab (?lab): canned engine answers and the variant toolbar.
+  if (labOn())
+    return (
+      <HierarchyLab>
+        <AddBookFlowInner lab />
+      </HierarchyLab>
+    )
+  return <AddBookFlowInner />
+}
+
+function AddBookFlowInner({ lab = false }: { lab?: boolean }) {
   const { setPhase, setCurrentStep } = useWizard()
-  const [mode, setMode] = useState<Mode>("choose")
+  const [mode, setMode] = useState<Mode>(lab ? "auto" : "choose")
   // Guided stays mounted (hidden) under a wizard opened from it, so coming back keeps its state.
-  const [guided, setGuided] = useState(false)
+  const [guided, setGuided] = useState(lab)
   const [manualFrom, setManualFrom] = useState<"choose" | "auto">("choose")
   // The PDF's pages are drawn from one open document; leaving Add Book releases it.
   useEffect(() => releasePageThumbs, [])

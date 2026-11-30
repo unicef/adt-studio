@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { createContext, useContext, useMemo } from "react"
 import type { SetupRecommendation } from "@adt/types"
 import { api } from "@/api/client"
 import { useApiKey } from "@/hooks/use-api-key"
@@ -11,7 +11,12 @@ export interface EngineClient {
   recommend(file: File, signal: AbortSignal): Promise<SetupRecommendation>
 }
 
+/** Dev-only: a design lab feeds the screens a canned recommendation instead of calling the engine. */
+export const EngineClientOverride = createContext<EngineClient | null>(null)
+
 export function useEngineClient(): EngineClient {
   const { apiKey } = useApiKey()
-  return useMemo(() => ({ recommend: (file, signal) => api.recommendSetup(file, apiKey, signal) }), [apiKey])
+  const override = useContext(EngineClientOverride)
+  const real = useMemo<EngineClient>(() => ({ recommend: (file, signal) => api.recommendSetup(file, apiKey, signal) }), [apiKey])
+  return override ?? real
 }
