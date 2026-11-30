@@ -113,7 +113,7 @@ function Segment({ control, value, onChange }: { control: LabControl; value: str
  * `cycle` control (the first one by default) when nothing else has focus; ` hides the bar;
  * `?toolbar=0` removes it for screenshots. Deliberately unthemed so it never reads as product UI.
  */
-export function DevToolbar({ controls, values, onChange, actions = [], note }: { controls: LabControl[]; values: LabValues; onChange: (key: string, value: string) => void; actions?: LabAction[]; note?: ReactNode }) {
+export function DevToolbar({ controls, values, onChange, actions = [], note, dock = "bottom" }: { controls: LabControl[]; values: LabValues; onChange: (key: string, value: string) => void; actions?: LabAction[]; note?: ReactNode; /** "left": a narrow panel of selects in the left margin, clear of the page and its bottom bar. */ dock?: "bottom" | "left" }) {
   const [hidden, setHidden] = useState(readHidden)
   const [shown, setShown] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -155,6 +155,55 @@ export function DevToolbar({ controls, values, onChange, actions = [], note }: {
   }, [cycled, values, onChange])
 
   if (suppressed()) return null
+
+  if (dock === "left")
+    return (
+      <div data-lab-toolbar="" className="pointer-events-none fixed left-3 top-[60px] z-[2147483000]">
+        {hidden ? (
+          <button type="button" onClick={() => setHidden(false)} aria-label="Show lab toolbar" className="pointer-events-auto h-8 rounded-full bg-zinc-900/90 px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-white/70 shadow-[0_12px_32px_rgba(0,0,0,0.28)] ring-1 ring-white/10 backdrop-blur-md hover:text-white">
+            Lab
+          </button>
+        ) : (
+          <div
+            ref={root}
+            className={
+              "pointer-events-auto flex max-h-[calc(100vh-140px)] w-[184px] flex-col gap-1.5 overflow-y-auto rounded-[16px] bg-zinc-900/90 p-2 text-white shadow-[0_12px_32px_rgba(0,0,0,0.28)] ring-1 ring-white/10 backdrop-blur-md [scrollbar-width:none] transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none " +
+              (shown ? "translate-x-0 opacity-100" : "-translate-x-2 opacity-0")
+            }
+          >
+            <div className="flex items-center justify-between px-1.5">
+              <span className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-white/45">Lab</span>
+              <button type="button" onClick={() => setHidden(true)} aria-label="Hide lab toolbar" className="grid size-6 place-items-center rounded-full text-[14px] leading-none text-white/60 hover:bg-white/10 hover:text-white">
+                ×
+              </button>
+            </div>
+            {controls.map((control) => (
+              <label key={control.key} className="flex flex-col gap-0.5 rounded-[10px] bg-white/5 px-2 py-1.5">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-white/45">{control.label}</span>
+                <select
+                  value={values[control.key]}
+                  onChange={(e) => onChange(control.key, e.target.value)}
+                  className="w-full cursor-pointer rounded-[6px] bg-transparent text-[12.5px] font-semibold text-white outline-none focus-visible:ring-2 focus-visible:ring-white/50 [&>option]:bg-zinc-900"
+                >
+                  {control.options.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {typeof o.label === "string" ? o.label : o.value}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            {actions.length > 0 && <span className="mx-1 my-0.5 h-px bg-white/15" />}
+            {actions.map((action) => (
+              <button key={action.key} type="button" onClick={action.onClick} className="h-8 rounded-[10px] bg-white/10 px-2.5 text-left text-[12px] font-medium transition-colors hover:bg-white/20 active:scale-[0.98]">
+                {action.label}
+              </button>
+            ))}
+            {note !== undefined && <span className="px-1.5 pt-0.5 text-[11px] leading-snug text-white/55">{note}</span>}
+          </div>
+        )}
+      </div>
+    )
 
   return (
     <div data-lab-toolbar="" className="pointer-events-none fixed inset-x-0 bottom-6 z-[2147483000] flex justify-center px-4">

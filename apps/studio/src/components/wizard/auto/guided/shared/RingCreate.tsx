@@ -59,6 +59,7 @@ export function RingCreate({ run }: { run: CreateRun }) {
         <button
           ref={button}
           type="button"
+          data-tour="open-book"
           disabled={!morphed}
           onClick={() => run.label && finish?.onOpen(run.label)}
           data-done={morphed}

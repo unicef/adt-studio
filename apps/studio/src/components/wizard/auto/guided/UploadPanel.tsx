@@ -242,7 +242,7 @@ export function UploadPanel({ flow, rejected, onContinue, tour, onTour, onTourDo
     )
   return (
     <div className="relative flex flex-col gap-4 lg:gap-5">
-      <ol className="grid gap-3 sm:grid-cols-3 lg:gap-4">
+      <ol data-tour="upload-steps" className="grid gap-3 sm:grid-cols-3 lg:gap-4">
         {STEPS.map((s, i) => (
           <li key={s.image} ref={cards[i]} className={cn("lc-surface flex flex-row items-center gap-4 p-3 sm:flex-col sm:items-stretch sm:gap-3 lg:p-4")}>
             <span className="grid h-[84px] w-[112px] shrink-0 place-items-center overflow-hidden rounded-[14px] bg-[var(--lc-stage,var(--muted))] p-1.5 sm:h-[max(80px,calc(clamp(96px,calc(var(--gd-vh,1vh)*15),210px)-var(--gd-squeeze,0px)))] sm:w-auto sm:p-3">
@@ -258,7 +258,7 @@ export function UploadPanel({ flow, rejected, onContinue, tour, onTour, onTourDo
           </li>
         ))}
       </ol>
-      <div ref={drop} className="rounded-[22px]">
+      <div ref={drop} data-tour="drop" className="rounded-[22px]">
         <DropZone flow={flow} rejected={rejected} />
       </div>
       {tour === null && (!flow.file || !!flow.error) && (

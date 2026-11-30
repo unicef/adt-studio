@@ -24,7 +24,7 @@ export function Fold({ open, id, children, className }: { open: boolean; id?: st
 /** The "Other options" row under a recommended answer: a section header that opens the other answers below it. */
 export function OthersToggle({ open, onToggle, controls }: { open: boolean; onToggle: () => void; controls: string }) {
   return (
-    <div className="border-t border-border pt-2">
+    <div data-tour="other-options" className="border-t border-border pt-2">
       <button
         type="button"
         aria-expanded={open}

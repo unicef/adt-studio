@@ -1,0 +1,34 @@
+/* Dev-only design lab (?lab): motion for the variant pieces. Nothing here ships. */
+
+/* Tips: a ring around the item, or a slow glow that breathes. */
+.lab-ring { box-shadow: 0 0 0 2px var(--brand-500), 0 0 0 7px color-mix(in oklab, var(--brand-400) 22%, transparent); }
+.lab-glow { box-shadow: 0 0 0 2px var(--brand-500), 0 0 0 6px color-mix(in oklab, var(--brand-400) 25%, transparent); animation: lab-glow 1.8s ease-in-out infinite; }
+@keyframes lab-glow { 50% { box-shadow: 0 0 0 2px var(--brand-500), 0 0 0 12px color-mix(in oklab, var(--brand-400) 8%, transparent); } }
+@keyframes lab-tip-in { from { opacity: 0; transform: translateY(4px) scale(0.97); } }
+.lab-tip-in { animation: lab-tip-in 0.22s cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes lab-line-in { from { opacity: 0; transform: translateY(-3px); } }
+.lab-line-in { animation: lab-line-in 0.3s cubic-bezier(0.23, 1, 0.32, 1) both; }
+.lab-hotspot::after { content: ""; position: absolute; inset: -3px; border-radius: 9999px; border: 2px solid var(--brand-500); animation: lab-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite; }
+@keyframes lab-ping { 75%, 100% { transform: scale(1.9); opacity: 0; } }
+
+/* Ending: confetti, the assistant's hop, the book landing, ticks, the tick badge. */
+.lab-confetti { left: 0; top: 0; opacity: 0; animation: lab-confetti 1.25s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+@keyframes lab-confetti {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(0.6); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 60px)) rotate(var(--r)) scale(1); }
+}
+@keyframes lab-hop { 0%, 100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-16px) rotate(-4deg); } 55% { transform: translateY(0) rotate(2deg); } 70% { transform: translateY(-5px); } }
+.lab-hop { animation: lab-hop 0.9s cubic-bezier(0.3, 0.7, 0.4, 1) both; }
+@keyframes lab-pop { 0% { transform: scale(0); } 60% { transform: scale(1.2); } 100% { transform: scale(1); } }
+.lab-pop { animation: lab-pop 0.45s cubic-bezier(0.3, 0.7, 0.4, 1.4) 0.15s both; }
+.lab-book > span:first-child { transform: rotateY(-14deg); transform-origin: left center; box-shadow: 10px 18px 36px -16px rgba(15, 23, 42, 0.6), inset 6px 0 8px -6px rgba(0, 0, 0, 0.35); }
+@keyframes lab-land { 0% { opacity: 0; transform: translateY(-30px) rotate(-6deg); } 60% { opacity: 1; transform: translateY(4px) rotate(1deg); } 100% { transform: none; } }
+.lab-land { animation: lab-land 0.7s cubic-bezier(0.3, 0.7, 0.4, 1) both; }
+@keyframes lab-tick { 0% { transform: scale(0.4); opacity: 0; } 70% { transform: scale(1.15); } 100% { transform: scale(1); opacity: 1; } }
+.lab-tick { animation: lab-tick 0.4s cubic-bezier(0.3, 0.7, 0.4, 1.3) calc(var(--i, 0) * 120ms) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lab-glow, .lab-hotspot::after, .lab-confetti, .lab-hop, .lab-pop, .lab-land, .lab-tick, .lab-tip-in, .lab-line-in { animation: none; }
+  .lab-confetti { display: none; }
+}

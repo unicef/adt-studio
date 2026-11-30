@@ -4,6 +4,7 @@ import { Assistant, useAssistantName } from "./shared/Assistant"
 import { useTalk } from "./shared/useTalk"
 import { Morph } from "./Morph"
 import { useSwapName } from "./shared/motion"
+import { LabSlot } from "./lab/LabContext"
 
 /**
  * The assistant's one bubble, in a fixed place under the stepper. Its words are replaced as the
@@ -27,6 +28,7 @@ export function Bubble({ swap, busy, away, children }: { swap: string; busy?: bo
         </span>
         <Morph swap={swap} name="gd-bubble" className="gd-bubble rounded-[20px] bg-[var(--lc-bubble)] shadow-[var(--lc-shadow-bubble)]" inner="px-5 py-4 text-[16px] leading-[1.5] lg:text-[17px]">
           <div ref={said}>{children}</div>
+          <LabSlot name="reply-tip" />
         </Morph>
       </div>
     </div>

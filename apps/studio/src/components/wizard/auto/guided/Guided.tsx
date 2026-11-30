@@ -40,6 +40,7 @@ import { PdfRow } from "./pdf/PdfRow"
 import { Stepper } from "./Stepper"
 import { STEPS, type StepId } from "./steps"
 import { UploadPanel, UploadSays } from "./UploadPanel"
+import { useLab, useLabFlow } from "./lab/LabContext"
 import "./guided.css"
 
 /** How long the Check bubble stands alone before the first screen comes in under it. */
@@ -58,7 +59,10 @@ const READY_MS = 1100
 export function Guided({ onManual, active = true }: { onManual: () => void; active?: boolean }) {
   const { t } = useLingui()
   const form = useWizardForm()
-  const create = useCreateRun()
+  // Dev-only design lab (null in production): its variants are read at the few seams marked "lab".
+  const lab = useLab()
+  const realCreate = useCreateRun()
+  const create = lab?.create ?? realCreate
   // While the book is being saved or its extraction starts, the PDF can't change (no drop, no Change PDF).
   const creating = create.runs.some((r) => r.status === "saving" || r.status === "extracting")
   // Asks before the setup so far is lost (a new PDF, leaving, closing): once a PDF is chosen, until its book is set up.
@@ -126,7 +130,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
   const [tour, setTour] = useState<number | null>(null)
   const toured = useRef(false)
   useEffect(() => {
-    if (firstRun && !toured.current && !flow.file) {
+    if (firstRun && !toured.current && !flow.file && !lab?.tips) {
       toured.current = true
       setTour(0)
     }
@@ -175,7 +179,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
     const shownTour = flow.file && !flow.error ? null : tour
     says = <UploadSays flow={flow} rejected={!!rejectedAt && !validFile} />
     swap = `upload-${rejectedAt}-${flow.error ?? ""}-${validFile}-${!!flow.file}-${shownTour === null}`
-    panel = <UploadPanel flow={flow} rejected={!!rejectedAt && !validFile} onContinue={view === "upload" && validFile ? () => morph(() => setView(null)) : null} tour={shownTour} onTour={setTour} onTourDone={() => morph(endTour)} onTourAgain={() => setTour(0)} />
+    panel = <UploadPanel flow={flow} rejected={!!rejectedAt && !validFile} onContinue={view === "upload" && validFile ? () => morph(() => setView(null)) : null} tour={shownTour} onTour={setTour} onTourDone={() => morph(endTour)} onTourAgain={() => (lab?.tips ? lab.replayTips() : setTour(0))} />
   } else if (shown === "reading") {
     if (failure) {
       swap = `failed-${attempt}`
@@ -192,8 +196,16 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
     bars = <CheckBars screens={check.screens} at={check.at} done={check.done} />
   } else if (shown === "create" && lastRun) {
     swap = `create-${lastRun.n}-${lastRun.status === "failed" ? "failed" : lastRun.status === "done" ? "done" : "busy"}`
-    says = <CreateSays run={lastRun} onRetry={onCreate} onRename={onRename} />
-    panel = <CreatePanel run={lastRun} />
+    if (lab?.Ending) {
+      // lab: an ending design variant
+      const run = lastRun
+      const p = { run, flow, values, screens: check.screens, onRetry: onCreate, onRename, onOpen: () => run.label && create.open(run.label) }
+      says = lab.Ending.says(p)
+      panel = <lab.Ending.Panel {...p} />
+    } else {
+      says = <CreateSays run={lastRun} onRetry={onCreate} onRename={onRename} />
+      panel = <CreatePanel run={lastRun} />
+    }
   }
 
   const busy = (shown === "reading" && !failure && !rec) || (shown === "create" && !!lastRun && (lastRun.status === "saving" || lastRun.status === "extracting"))
@@ -205,6 +217,9 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
   // The top bar lines up with the same column (its width in px, times the page's zoom), or keeps one width.
   const wide = useWide()
   const columnPx = wide ? 880 : 760
+
+  // lab: lets the lab toolbar jump to Pages or straight to the ending.
+  useLabFlow({ create: rec && chat.derived ? onCreate : null, next: check.next, at: check.at, screens: check.screens, ready: shown === "check" && revealed, fileKey })
 
   const scroller = useRef<HTMLDivElement>(null)
   const { scale, vh } = usePageScale(scroller)
@@ -252,7 +267,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
                 <div className="min-w-0">
                   {/* On Check each screen asks its question first and the assistant answers under it
                       (check/WizardReply), so its words go to the screen instead of a line above it. */}
-                  {shown !== "check" && (
+                  {shown !== "check" && !(lab?.Ending && shown === "create" && says == null) && (
                     <Bubble swap={swap} busy={busy} away={shown === "upload" && !flow.file && tour !== null}>
                       {says}
                     </Bubble>
@@ -266,6 +281,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
               </div>
             </div>
           </div>
+          {lab?.Tips && <lab.Tips step={shown} hasFile={!!flow.file && !flow.error} checkAt={shown === "check" && revealed ? check.at : null} run={lastRun ?? null} />}
           {leave.dialog}
           <span role="status" className="sr-only">
             {busy && shown === "reading" ? <Trans>The {assistant} is reading your book…</Trans> : null}

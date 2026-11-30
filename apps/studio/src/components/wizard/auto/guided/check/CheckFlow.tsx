@@ -15,6 +15,7 @@ import { LanguageScreen } from "./screens/LanguageScreen"
 import { LookScreen } from "./screens/LookScreen"
 import { NameScreen } from "./screens/NameScreen"
 import { PagesScreen } from "./screens/PagesScreen"
+import { useLab } from "../lab/LabContext"
 import { SpreadsScreen } from "./screens/SpreadsScreen"
 import { activityFacts, bookLanguage, screenFacts, screenSure, type ScreenId } from "./screens"
 import { focusVariety, varietyMissing } from "./screens/LanguageChoice"
@@ -151,6 +152,8 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, a
   }, [active])
 
   const says = useCheckSays()
+  // lab: a Pages screen design variant (null in production)
+  const LabPages = useLab()?.Pages
   // Two questions on Activities: the screen's name is its title, the assistant speaks once under it, and each question is a sub-heading.
   const titled = at === "pages" || at === "name" || (at === "activities" && facts.length > 1)
   let body: ReactNode = null
@@ -158,7 +161,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, a
   else if (at === "language") body = <LanguageScreen rec={rec} missing={noVariety} />
   else if (at === "look") body = <LookScreen rec={rec} chat={chat} file={file} />
   else if (at === "spreads") body = <SpreadsScreen rec={rec} chat={chat} file={file} />
-  else if (at === "pages") body = <PagesScreen pageCount={pageCount} />
+  else if (at === "pages") body = LabPages ? <LabPages rec={rec} pageCount={pageCount} /> : <PagesScreen pageCount={pageCount} />
   else if (at === "activities") body = <ActivitiesScreen rec={rec} chat={chat} file={file} />
   else body = <NameScreen rec={rec} facts={facts} screens={screens} values={values} settings={derived.effective} pageCount={pageCount} onEdit={(s) => check.go(s, true)} onCreate={() => press.current()} />
 
@@ -177,7 +180,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, a
       {/* The bar stays at the bottom of the window, so the button never moves; the space above keeps it off the content. */}
       <div aria-hidden style={{ height: barH }} />
       <div ref={bar} className="gd-bar fixed inset-x-0 bottom-0 z-20 border-t border-border bg-[var(--lc-bg)]">
-        <div className="mx-auto flex w-full max-w-[760px] flex-wrap items-center justify-between gap-x-6 lg:max-w-[880px] gap-y-3 px-4 py-4 sm:px-6">
+        <div data-tour="check-bar" className="mx-auto flex w-full max-w-[760px] flex-wrap items-center justify-between gap-x-6 lg:max-w-[880px] gap-y-3 px-4 py-4 sm:px-6">
           {/* Where you are: this screen, the steps of Check as segments, and the count. */}
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className="flex items-baseline gap-2 text-[14px]">
