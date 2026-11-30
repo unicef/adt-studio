@@ -3890,6 +3890,9 @@ msgstr "Couldn't copy the access code."
 msgid "Couldn't copy the link — open the book's Sharing step and copy it there."
 msgstr "Couldn't copy the link — open the book's Sharing step and copy it there."
 
+msgid "Couldn't load the element audio."
+msgstr "Couldn't load the element audio."
+
 msgid "Couldn't load the PDF preview. The pages can still be split using the controls."
 msgstr "Couldn't load the PDF preview. The pages can still be split using the controls."
 
@@ -4855,6 +4858,15 @@ msgstr "Effort"
 
 msgid "Either way you choose the PDF next, and nothing is converted until you set the book up."
 msgstr "Either way you choose the PDF next, and nothing is converted until you set the book up."
+
+msgid "Element audio"
+msgstr "Element audio"
+
+msgid "Element audio script"
+msgstr "Element audio script"
+
+msgid "Element duplicated. Authored element audio is not copied to the new element."
+msgstr "Element duplicated. Authored element audio is not copied to the new element."
 
 msgid "Element style editor"
 msgstr "Element style editor"
@@ -10049,6 +10061,9 @@ msgstr "Prefer terms central to the book's subject matter. Skip generic vocabula
 msgid "Preferences"
 msgstr "Preferences"
 
+msgid "Preparation failed"
+msgstr "Preparation failed"
+
 msgid "Prepare numbers, dates, and abbreviations for natural speech."
 msgstr "Prepare numbers, dates, and abbreviations for natural speech."
 
@@ -11556,6 +11571,9 @@ msgstr "Save the new type, then choose Regenerate to update the activity."
 msgid "Save your work first if you want to keep these changes."
 msgstr "Save your work first if you want to keep these changes."
 
+msgid "Saved"
+msgstr "Saved"
+
 msgid "Saved book history is unreadable. Existing content has been retained. Verified history recovery is required before generating new content."
 msgstr "Saved book history is unreadable. Existing content has been retained. Verified history recovery is required before generating new content."
 
@@ -11805,6 +11823,9 @@ msgstr "Section 3.2"
 
 msgid "Section actions"
 msgstr "Section actions"
+
+msgid "Section duplicated. Its images keep their authored element audio."
+msgstr "Section duplicated. Its images keep their authored element audio."
 
 msgid "Section heading"
 msgstr "Section heading"
@@ -14757,6 +14778,9 @@ msgstr "Type"
 msgid "Type the code you were given"
 msgstr "Type the code you were given"
 
+msgid "Type what the reader should hear"
+msgstr "Type what the reader should hear"
+
 msgid "Typed Sections"
 msgstr "Typed Sections"
 
@@ -15689,6 +15713,9 @@ msgstr "Write a free-form response."
 
 msgid "Write correct/incorrect feedback for every step with AI"
 msgstr "Write correct/incorrect feedback for every step with AI"
+
+msgid "Write what this image should say when the reader taps it. Leave empty to remove the audio."
+msgstr "Write what this image should say when the reader taps it. Leave empty to remove the audio."
 
 #. placeholder {0}: `[[blank:item-${n}]]`
 msgid "Write your sentence with a {0} marker."

@@ -3892,6 +3892,9 @@ msgstr "Kodi i hyrjes nuk u kopjua dot."
 msgid "Couldn't copy the link — open the book's Sharing step and copy it there."
 msgstr "Lidhja nuk u kopjua dot — hapni hapin Ndarje të librit dhe kopjojeni atje."
 
+msgid "Couldn't load the element audio."
+msgstr "Audioja e elementit nuk u ngarkua."
+
 msgid "Couldn't load the PDF preview. The pages can still be split using the controls."
 msgstr "Pamja paraprake e PDF-së nuk u ngarkua dot. Faqet mund të ndahen ende duke përdorur kontrollet."
 
@@ -4857,6 +4860,15 @@ msgstr "Përpjekje"
 
 msgid "Either way you choose the PDF next, and nothing is converted until you set the book up."
 msgstr "Në të dyja rastet zgjidhni PDF-në më pas, dhe asgjë nuk konvertohet derisa ta konfiguroni librin."
+
+msgid "Element audio"
+msgstr "Audio e elementit"
+
+msgid "Element audio script"
+msgstr "Skenari i audios së elementit"
+
+msgid "Element duplicated. Authored element audio is not copied to the new element."
+msgstr "Elementi u kopjua. Audioja e autorit e elementit nuk kopjohet në elementin e ri."
 
 msgid "Element style editor"
 msgstr "Redaktues i stilit të elementit"
@@ -10051,6 +10063,9 @@ msgstr "Preferoni terma qendrore për lëndën e librit. Anashkaloni fjalor gjen
 msgid "Preferences"
 msgstr "Preferencat"
 
+msgid "Preparation failed"
+msgstr "Përgatitja dështoi"
+
 msgid "Prepare numbers, dates, and abbreviations for natural speech."
 msgstr "Përgatit numrat, datat dhe shkurtesat për shqiptim natyral."
 
@@ -11558,6 +11573,9 @@ msgstr "Ruani llojin e ri, pastaj zgjidhni Rigenero për të përditësuar aktiv
 msgid "Save your work first if you want to keep these changes."
 msgstr "Ruaje punën tënde më parë nëse dëshiron t'i mbash këto ndryshime."
 
+msgid "Saved"
+msgstr "U ruajt"
+
 msgid "Saved book history is unreadable. Existing content has been retained. Verified history recovery is required before generating new content."
 msgstr "Historiku i ruajtur i librit është i palexueshëm. Përmbajtja ekzistuese është ruajtur. Historiku duhet të rikuperohet nga të dhëna të verifikuara para se të gjenerohet përmbajtje e re."
 
@@ -11807,6 +11825,9 @@ msgstr "Seksioni 3.2"
 
 msgid "Section actions"
 msgstr "Veprimet e seksionit"
+
+msgid "Section duplicated. Its images keep their authored element audio."
+msgstr "Seksioni u kopjua. Imazhet e tij mbajnë audiojan e autorit të elementit."
 
 msgid "Section heading"
 msgstr "Titull seksioni"
@@ -14759,6 +14780,9 @@ msgstr "Lloji"
 msgid "Type the code you were given"
 msgstr "Shkruani kodin që ju dhanë"
 
+msgid "Type what the reader should hear"
+msgstr "Shkruani atë që duhet të dëgjojë lexuesi"
+
 msgid "Typed Sections"
 msgstr "Seksionet e Shtypura"
 
@@ -15691,6 +15715,9 @@ msgstr "Shkruaj një përgjigje të lirë."
 
 msgid "Write correct/incorrect feedback for every step with AI"
 msgstr "Shkruani me AI reagimin e saktë/gabuar për çdo hap"
+
+msgid "Write what this image should say when the reader taps it. Leave empty to remove the audio."
+msgstr "Shkruani atë që duhet të thotë kjo imazh kur lexuesi e prek. Lëreni bosh për të hequr audion."
 
 #. placeholder {0}: `[[blank:item-${n}]]`
 msgid "Write your sentence with a {0} marker."

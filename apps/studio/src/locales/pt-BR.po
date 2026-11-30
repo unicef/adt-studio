@@ -3890,6 +3890,9 @@ msgstr "Não foi possível copiar o código de acesso."
 msgid "Couldn't copy the link — open the book's Sharing step and copy it there."
 msgstr "Não foi possível copiar o link — abra a etapa Compartilhar do livro e copie-o lá."
 
+msgid "Couldn't load the element audio."
+msgstr "Não foi possível carregar o áudio do elemento."
+
 msgid "Couldn't load the PDF preview. The pages can still be split using the controls."
 msgstr "Não foi possível carregar a prévia do PDF. As páginas ainda podem ser divididas usando os controles."
 
@@ -4855,6 +4858,15 @@ msgstr "Esforço"
 
 msgid "Either way you choose the PDF next, and nothing is converted until you set the book up."
 msgstr "Nos dois casos você escolhe o PDF em seguida, e nada é convertido até você configurar o livro."
+
+msgid "Element audio"
+msgstr "Áudio do elemento"
+
+msgid "Element audio script"
+msgstr "Roteiro de áudio do elemento"
+
+msgid "Element duplicated. Authored element audio is not copied to the new element."
+msgstr "Elemento duplicado. O áudio autoral do elemento não é copiado para o novo elemento."
 
 msgid "Element style editor"
 msgstr "Editor de estilo de elemento"
@@ -10049,6 +10061,9 @@ msgstr "Prefira termos centrais ao assunto do livro. Pule vocabulário genérico
 msgid "Preferences"
 msgstr "Preferências"
 
+msgid "Preparation failed"
+msgstr "A preparação falhou"
+
 msgid "Prepare numbers, dates, and abbreviations for natural speech."
 msgstr "Prepara números, datas e abreviações para uma fala natural."
 
@@ -11556,6 +11571,9 @@ msgstr "Salve o novo tipo e escolha Regenerar para atualizar a atividade."
 msgid "Save your work first if you want to keep these changes."
 msgstr "Salve seu trabalho primeiro se quiser manter estas alterações."
 
+msgid "Saved"
+msgstr "Salvo"
+
 msgid "Saved book history is unreadable. Existing content has been retained. Verified history recovery is required before generating new content."
 msgstr "O histórico salvo do livro está ilegível. O conteúdo existente foi preservado. É necessário recuperar o histórico com base em dados verificados antes de gerar novo conteúdo."
 
@@ -11805,6 +11823,9 @@ msgstr "Seção 3.2"
 
 msgid "Section actions"
 msgstr "Ações da seção"
+
+msgid "Section duplicated. Its images keep their authored element audio."
+msgstr "Seção duplicada. As imagens mantêm o áudio autoral do elemento."
 
 msgid "Section heading"
 msgstr "Título de seção"
@@ -14757,6 +14778,9 @@ msgstr "Tipo"
 msgid "Type the code you were given"
 msgstr "Digite o código que você recebeu"
 
+msgid "Type what the reader should hear"
+msgstr "Digite o que o leitor deve ouvir"
+
 msgid "Typed Sections"
 msgstr "Seções classificadas"
 
@@ -15689,6 +15713,9 @@ msgstr "Escrever uma resposta livre."
 
 msgid "Write correct/incorrect feedback for every step with AI"
 msgstr "Escrever com IA o feedback de acerto/erro para cada passo"
+
+msgid "Write what this image should say when the reader taps it. Leave empty to remove the audio."
+msgstr "Escreva o que esta imagem deve dizer quando o leitor tocar nela. Deixe vazio para remover o áudio."
 
 #. placeholder {0}: `[[blank:item-${n}]]`
 msgid "Write your sentence with a {0} marker."
