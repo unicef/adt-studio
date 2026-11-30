@@ -3961,6 +3961,9 @@ msgstr "No se pudo copiar el código de acceso."
 msgid "Couldn't copy the link — open the book's Sharing step and copy it there."
 msgstr "No se pudo copiar el enlace: abre el paso Compartir del libro y cópialo allí."
 
+msgid "Couldn't load the element audio."
+msgstr "No se pudo cargar el audio del elemento."
+
 msgid "Couldn't load the PDF preview. The pages can still be split using the controls."
 msgstr "No se pudo cargar la vista previa del PDF. Las páginas aún se pueden dividir con los controles."
 
@@ -4931,6 +4934,15 @@ msgstr "Esfuerzo"
 msgid "Either way you choose the PDF next, and nothing is converted until you set the book up."
 msgstr "En ambos casos eliges el PDF a continuación, y no se convierte nada hasta que configures el libro."
 
+msgid "Element audio"
+msgstr "Audio del elemento"
+
+msgid "Element audio script"
+msgstr "Guion de audio del elemento"
+
+msgid "Element duplicated. Authored element audio is not copied to the new element."
+msgstr "Elemento duplicado. El audio autorado del elemento no se copia al nuevo elemento."
+
 msgid "Element style editor"
 msgstr "Editor de estilo de elemento"
 
@@ -5326,6 +5338,9 @@ msgstr "Extracción"
 msgid "Extract & filter"
 msgstr "Extraer y filtrar"
 
+msgid "Extract cannot run again on this book because it already has extracted pages or later work. To extract again, create a new book from the PDF."
+msgstr "La extracción no puede ejecutarse de nuevo en este libro porque ya tiene páginas extraídas o trabajo posterior. Para volver a extraer, crea un libro nuevo a partir del PDF."
+
 msgid "Extract hasn't run yet"
 msgstr "Extracción aún no se ha ejecutado"
 
@@ -5360,8 +5375,11 @@ msgstr "Extrayendo..."
 msgid "Extraction and the other AI steps run on your own AI provider."
 msgstr "La extracción y los demás pasos de IA se ejecutan con tu propio proveedor de IA."
 
-msgid "Extraction did not finish. Partial data is retained. Start extraction in a new book."
-msgstr "La extracción no terminó. Se conservan los datos parciales. Inicia la extracción en un libro nuevo."
+msgid "Extraction did not finish. Open Extract and retry it."
+msgstr "La extracción no terminó. Abre Extracción y vuelve a intentarlo."
+
+#~ msgid "Extraction did not finish. Partial data is retained. Start extraction in a new book."
+#~ msgstr "La extracción no terminó. Se conservan los datos parciales. Inicia la extracción en un libro nuevo."
 
 msgid "Extraction is running — you can review spreads once it finishes."
 msgstr "La extracción está en curso — puedes revisar las dobles páginas una vez que termine."
@@ -10151,6 +10169,9 @@ msgstr "Prefiere términos centrales al tema del libro. Omite vocabulario genér
 msgid "Preferences"
 msgstr "Preferencias"
 
+msgid "Preparation failed"
+msgstr "La preparación falló"
+
 msgid "Prepare numbers, dates, and abbreviations for natural speech."
 msgstr "Preparar números, fechas y abreviaturas para una locución natural."
 
@@ -11673,6 +11694,9 @@ msgstr "Guarda el nuevo tipo y luego elige Regenerar para actualizar la activida
 msgid "Save your work first if you want to keep these changes."
 msgstr "Guarda tu trabajo primero si quieres conservar estos cambios."
 
+msgid "Saved"
+msgstr "Guardado"
+
 msgid "Saved book history is unreadable. Existing content has been retained. Verified history recovery is required before generating new content."
 msgstr "El historial guardado del libro no se puede leer. Se ha conservado el contenido existente. Es necesario recuperar el historial a partir de datos verificados antes de generar contenido nuevo."
 
@@ -11928,6 +11952,9 @@ msgstr "Sección 3.2"
 
 msgid "Section actions"
 msgstr "Acciones de la sección"
+
+msgid "Section duplicated. Its images keep their authored element audio."
+msgstr "Sección duplicada. Sus imágenes conservan el audio autorado del elemento."
 
 msgid "Section heading"
 msgstr "Encabezado de sección"
@@ -14224,6 +14251,9 @@ msgstr "Este libro ya tiene páginas extraídas. Volver a extraer un libro exist
 msgid "This book has {pageCount} pages."
 msgstr "Este libro tiene {pageCount} páginas."
 
+msgid "This book has changed since this screen loaded, so the run was not started. Reload the book and try again."
+msgstr "Este libro cambió desde que se cargó esta pantalla, así que la ejecución no se inició. Vuelve a cargar el libro e inténtalo de nuevo."
+
 msgid "This book has no images to caption"
 msgstr "Este libro no tiene imágenes para subtitular"
 
@@ -14462,6 +14492,9 @@ msgstr "Esta parte no se puede fusionar"
 
 msgid "This part doesn't match this book"
 msgstr "Esta parte no coincide con este libro"
+
+msgid "This part's extraction settings no longer match the book it was split from, so it could not be merged back. Nothing was changed. Restore the part's spread, figure extraction and watermark settings, then retry."
+msgstr "La configuración de extracción de esta parte ya no coincide con la del libro del que se separó, por lo que no podría volver a fusionarse. No se cambió nada. Restaura la configuración de páginas dobles, extracción de figuras y marcas de agua de la parte y vuelve a intentarlo."
 
 msgid "This permanently deletes every uploaded video and clears all section assignments. This can't be undone."
 msgstr "Esto elimina permanentemente cada video subido y borra todas las asignaciones de secciones. Esto no se puede deshacer."
@@ -14870,6 +14903,9 @@ msgstr "Tipo"
 
 msgid "Type the code you were given"
 msgstr "Escribe el código que te dieron"
+
+msgid "Type what the reader should hear"
+msgstr "Escribe lo que debe escuchar el lector"
 
 msgid "Typed Sections"
 msgstr "Secciones Escritas"
@@ -15815,6 +15851,9 @@ msgstr "Escribir una respuesta libre."
 
 msgid "Write correct/incorrect feedback for every step with AI"
 msgstr "Escribe con IA la retroalimentación de acierto/error para cada paso"
+
+msgid "Write what this image should say when the reader taps it. Leave empty to remove the audio."
+msgstr "Escribe lo que debe decir esta imagen cuando el lector la toque. Déjalo vacío para quitar el audio."
 
 #. placeholder {0}: `[[blank:item-${n}]]`
 msgid "Write your sentence with a {0} marker."

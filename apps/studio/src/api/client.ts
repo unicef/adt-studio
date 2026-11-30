@@ -412,6 +412,8 @@ export interface RunStagesOptions {
   /** How to react when a page fails inside a per-page step. The Studio sends
    *  "ask" so page errors surface an interactive skip/stop dialog. */
   pageErrorPolicy?: "ask" | "stop"
+  /** Extract re-run action, only on a run from Extract to Extract (SPEC-0003 RAC-21). */
+  extraction?: import("@adt/types").ExtractRerunRequest
 }
 
 export function getProviders(): Promise<ProvidersResponse> {
@@ -828,6 +830,27 @@ export interface TextCatalogResponse {
   unavailableTranslations?: string[]
   translationSourceSignatures?: Record<string, string>
   speechTexts: Record<string, { entries: CoreTtsCatalogEntry[]; version: number; sourceSignature: string }>
+}
+
+export interface ElementAudioEntry {
+  nodeId: string
+  text: string
+  /** Page whose artifact row authored this entry (page membership). */
+  sourcePageId: string
+  /** Set when Speech Preparation failed for this script in any language. */
+  preparationFailure?: { reason?: string }
+}
+
+export interface ElementAudioPageView {
+  pageId: string
+  versions: Record<string, number>
+  entries: ElementAudioEntry[]
+}
+
+export interface ElementAudioSaveEntry {
+  nodeId: string
+  text: string
+  sourcePageId: string
 }
 
 export interface TranslationEvaluationStatusResponse {
@@ -2167,6 +2190,19 @@ export const api = {
   getTextCatalog: (label: string) =>
     request<TextCatalogResponse | null>(`/books/${label}/text-catalog`),
 
+  getElementAudio: (label: string, pageId: string) =>
+    request<ElementAudioPageView>(`/books/${label}/pages/${pageId}/element-audio`),
+
+  updateElementAudio: (
+    label: string,
+    pageId: string,
+    data: { versions: Record<string, number>; entries: ElementAudioSaveEntry[] },
+  ) =>
+    request<ElementAudioPageView>(`/books/${label}/pages/${pageId}/element-audio`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+
   getEasyRead: (label: string) =>
     request<EasyReadResponse | null>(`/books/${label}/easy-read`),
 
@@ -2255,6 +2291,8 @@ export const api = {
       pendingDecisions: PendingDecision[]
       coverage?: import("@adt/types").StoryboardCoverage
       protectedWork?: Array<import("@adt/types").AuthoredReplacement & { pageNumber?: number }>
+      /** Which Extract re-run actions the book allows (SPEC-0003 RAC-24). */
+      extractRerun?: import("@adt/types").ExtractRerunStatus
     }>(`/books/${label}/step-status`, { signal }),
 
   getTTS: (label: string) =>

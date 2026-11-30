@@ -5,10 +5,11 @@ import { getDefaultStore } from "jotai"
 import {
   autoplayModeAtom,
   currentAudioIndexAtom,
+  describeImagesModeAtom,
   isPlayingAtom,
   readAloudModeAtom,
 } from "@/features/audio/state/audio.atoms"
-import { audioFilesAtom, audioLanguageAtom, audioVoicesAtom, narratorVoiceAtom, currentLanguageAtom } from "@/features/language/state/language.atoms"
+import { audioFilesAtom, audioLanguageAtom, audioVoicesAtom, elementAudioIdsAtom, narratorVoiceAtom, currentLanguageAtom } from "@/features/language/state/language.atoms"
 import { pageEpochAtom } from "@/features/navigation/state/nav.atoms"
 import { useAudioPlayer } from "./useAudioPlayer"
 
@@ -17,6 +18,7 @@ const played: string[] = []
 const playedUrls: string[] = []
 // The hook drives a single audio element.
 let audioPlaying = false
+let lastAudio: HTMLMediaElement | null = null
 
 function showPage(id: string): void {
   document.getElementById("content")!.innerHTML = `<p data-id="${id}">Text</p>`
@@ -42,11 +44,13 @@ beforeEach(() => {
   played.length = 0
   playedUrls.length = 0
   audioPlaying = false
+  lastAudio = null
   vi.spyOn(HTMLMediaElement.prototype, "paused", "get").mockImplementation(() => !audioPlaying)
   vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(function (
     this: HTMLMediaElement,
   ) {
     audioPlaying = true
+    lastAudio = this
     played.push(this.src.split("/").pop() ?? "")
     playedUrls.push(this.src)
     return Promise.resolve()
@@ -68,6 +72,8 @@ beforeEach(() => {
   store.set(audioLanguageAtom, "en")
   store.set(audioVoicesAtom, null)
   store.set(narratorVoiceAtom, "primary")
+  store.set(elementAudioIdsAtom, [])
+  store.set(describeImagesModeAtom, false)
 })
 
 afterEach(() => {
@@ -78,6 +84,8 @@ afterEach(() => {
   store.set(audioLanguageAtom, null)
   store.set(audioVoicesAtom, null)
   store.set(narratorVoiceAtom, "primary")
+  store.set(elementAudioIdsAtom, [])
+  store.set(describeImagesModeAtom, false)
   store.set(readAloudModeAtom, false)
   store.set(autoplayModeAtom, true)
   store.set(isPlayingAtom, false)
@@ -109,6 +117,71 @@ describe("useAudioPlayer across an in-place page turn", () => {
     await turnPage("pg003", 2)
 
     expect(played).toEqual(["pg002.mp3", "pg003.mp3"])
+  })
+
+  it("includes an authored image in the sweep when describeImagesMode is off", async () => {
+    document.getElementById("content")!.innerHTML =
+      '<p data-id="pg002">Text</p><img data-id="pg001_im001" alt="Mago" />'
+    await act(async () => {
+      store.set(audioFilesAtom, { pg002: "pg002.mp3", pg001_im001: "pg001_im001.mp3" })
+      store.set(elementAudioIdsAtom, ["pg001_im001"])
+      store.set(describeImagesModeAtom, false)
+      store.set(autoplayModeAtom, false)
+      store.set(pageEpochAtom, 2)
+    })
+
+    const { result } = renderHook(() => useAudioPlayer())
+
+    await act(async () => {
+      expect(result.current.playElement("pg001_im001")).toBe(true)
+    })
+    expect(played.at(-1)).toBe("pg001_im001.mp3")
+  })
+
+  // SPEC-0014 AC-3, through the hook: a per-element play must not chain into
+  // the rest of the section, while the read-aloud sweep still does.
+  describe("chaining after a clip ends", () => {
+    async function mountTwoItems() {
+      document.getElementById("content")!.innerHTML =
+        '<img data-id="pg001_im001" alt="Mago" /><p data-id="pg002">Text</p>'
+      await act(async () => {
+        store.set(audioFilesAtom, { pg002: "pg002.mp3", pg001_im001: "pg001_im001.mp3" })
+        store.set(elementAudioIdsAtom, ["pg001_im001"])
+        store.set(describeImagesModeAtom, false)
+        store.set(autoplayModeAtom, false)
+        store.set(pageEpochAtom, 2)
+      })
+      return renderHook(() => useAudioPlayer())
+    }
+
+    it("stops after one clip when a single element is played", async () => {
+      const { result } = await mountTwoItems()
+
+      await act(async () => {
+        expect(result.current.playElement("pg001_im001")).toBe(true)
+      })
+      expect(played).toEqual(["pg001_im001.mp3"])
+
+      await act(async () => {
+        lastAudio!.onended?.(new Event("ended"))
+      })
+      expect(played).toEqual(["pg001_im001.mp3"])
+      expect(store.get(isPlayingAtom)).toBe(false)
+    })
+
+    it("chains into the next item during the read-aloud sweep", async () => {
+      const { result } = await mountTwoItems()
+
+      await act(async () => {
+        result.current.playAtIndex(0)
+      })
+      expect(played).toEqual(["pg001_im001.mp3"])
+
+      await act(async () => {
+        lastAudio!.onended?.(new Event("ended"))
+      })
+      expect(played).toEqual(["pg001_im001.mp3", "pg002.mp3"])
+    })
   })
 })
 

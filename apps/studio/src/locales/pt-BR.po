@@ -3961,6 +3961,9 @@ msgstr "Não foi possível copiar o código de acesso."
 msgid "Couldn't copy the link — open the book's Sharing step and copy it there."
 msgstr "Não foi possível copiar o link — abra a etapa Compartilhar do livro e copie-o lá."
 
+msgid "Couldn't load the element audio."
+msgstr "Não foi possível carregar o áudio do elemento."
+
 msgid "Couldn't load the PDF preview. The pages can still be split using the controls."
 msgstr "Não foi possível carregar a prévia do PDF. As páginas ainda podem ser divididas usando os controles."
 
@@ -4931,6 +4934,15 @@ msgstr "Esforço"
 msgid "Either way you choose the PDF next, and nothing is converted until you set the book up."
 msgstr "Nos dois casos você escolhe o PDF em seguida, e nada é convertido até você configurar o livro."
 
+msgid "Element audio"
+msgstr "Áudio do elemento"
+
+msgid "Element audio script"
+msgstr "Roteiro de áudio do elemento"
+
+msgid "Element duplicated. Authored element audio is not copied to the new element."
+msgstr "Elemento duplicado. O áudio autoral do elemento não é copiado para o novo elemento."
+
 msgid "Element style editor"
 msgstr "Editor de estilo de elemento"
 
@@ -5326,6 +5338,9 @@ msgstr "Extração"
 msgid "Extract & filter"
 msgstr "Extrair e filtrar"
 
+msgid "Extract cannot run again on this book because it already has extracted pages or later work. To extract again, create a new book from the PDF."
+msgstr "A extração não pode ser executada de novo neste livro porque ele já tem páginas extraídas ou trabalho posterior. Para extrair novamente, crie um novo livro a partir do PDF."
+
 msgid "Extract hasn't run yet"
 msgstr "Extração ainda não foi executada"
 
@@ -5360,8 +5375,11 @@ msgstr "Extraindo..."
 msgid "Extraction and the other AI steps run on your own AI provider."
 msgstr "A extração e as demais etapas de IA são executadas no seu próprio provedor de IA."
 
-msgid "Extraction did not finish. Partial data is retained. Start extraction in a new book."
-msgstr "A extração não foi concluída. Os dados parciais são mantidos. Inicie a extração em um novo livro."
+msgid "Extraction did not finish. Open Extract and retry it."
+msgstr "A extração não foi concluída. Abra Extração e tente novamente."
+
+#~ msgid "Extraction did not finish. Partial data is retained. Start extraction in a new book."
+#~ msgstr "A extração não foi concluída. Os dados parciais são mantidos. Inicie a extração em um novo livro."
 
 msgid "Extraction is running — you can review spreads once it finishes."
 msgstr "A extração está em andamento — você poderá revisar as páginas duplas quando ela terminar."
@@ -10151,6 +10169,9 @@ msgstr "Prefira termos centrais ao assunto do livro. Pule vocabulário genérico
 msgid "Preferences"
 msgstr "Preferências"
 
+msgid "Preparation failed"
+msgstr "A preparação falhou"
+
 msgid "Prepare numbers, dates, and abbreviations for natural speech."
 msgstr "Prepara números, datas e abreviações para uma fala natural."
 
@@ -11673,6 +11694,9 @@ msgstr "Salve o novo tipo e escolha Regenerar para atualizar a atividade."
 msgid "Save your work first if you want to keep these changes."
 msgstr "Salve seu trabalho primeiro se quiser manter estas alterações."
 
+msgid "Saved"
+msgstr "Salvo"
+
 msgid "Saved book history is unreadable. Existing content has been retained. Verified history recovery is required before generating new content."
 msgstr "O histórico salvo do livro está ilegível. O conteúdo existente foi preservado. É necessário recuperar o histórico com base em dados verificados antes de gerar novo conteúdo."
 
@@ -11928,6 +11952,9 @@ msgstr "Seção 3.2"
 
 msgid "Section actions"
 msgstr "Ações da seção"
+
+msgid "Section duplicated. Its images keep their authored element audio."
+msgstr "Seção duplicada. As imagens mantêm o áudio autoral do elemento."
 
 msgid "Section heading"
 msgstr "Título de seção"
@@ -14224,6 +14251,9 @@ msgstr "Este livro já tem páginas extraídas. Reextrair um livro existente nã
 msgid "This book has {pageCount} pages."
 msgstr "Este livro tem {pageCount} páginas."
 
+msgid "This book has changed since this screen loaded, so the run was not started. Reload the book and try again."
+msgstr "Este livro mudou desde que esta tela foi carregada, então a execução não foi iniciada. Recarregue o livro e tente novamente."
+
 msgid "This book has no images to caption"
 msgstr "Este livro não tem imagens que precisem de texto alternativo"
 
@@ -14462,6 +14492,9 @@ msgstr "Esta parte não pode ser mesclada"
 
 msgid "This part doesn't match this book"
 msgstr "Esta parte não corresponde a este livro"
+
+msgid "This part's extraction settings no longer match the book it was split from, so it could not be merged back. Nothing was changed. Restore the part's spread, figure extraction and watermark settings, then retry."
+msgstr "As configurações de extração desta parte não correspondem mais às do livro do qual ela foi separada; por isso, ela não poderia ser mesclada de volta. Nada foi alterado. Restaure as configurações de páginas duplas, extração de figuras e marcas d'água da parte e tente novamente."
 
 msgid "This permanently deletes every uploaded video and clears all section assignments. This can't be undone."
 msgstr "Isso exclui permanentemente todos os vídeos enviados e limpa todas as atribuições de seção. Isso não pode ser desfeito."
@@ -14870,6 +14903,9 @@ msgstr "Tipo"
 
 msgid "Type the code you were given"
 msgstr "Digite o código que você recebeu"
+
+msgid "Type what the reader should hear"
+msgstr "Digite o que o leitor deve ouvir"
 
 msgid "Typed Sections"
 msgstr "Seções classificadas"
@@ -15815,6 +15851,9 @@ msgstr "Escrever uma resposta livre."
 
 msgid "Write correct/incorrect feedback for every step with AI"
 msgstr "Escrever com IA o feedback de acerto/erro para cada passo"
+
+msgid "Write what this image should say when the reader taps it. Leave empty to remove the audio."
+msgstr "Escreva o que esta imagem deve dizer quando o leitor tocar nela. Deixe vazio para remover o áudio."
 
 #. placeholder {0}: `[[blank:item-${n}]]`
 msgid "Write your sentence with a {0} marker."

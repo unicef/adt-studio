@@ -3963,6 +3963,9 @@ msgstr "Impossible de copier le code d’accès."
 msgid "Couldn't copy the link — open the book's Sharing step and copy it there."
 msgstr "Impossible de copier le lien — ouvrez l’étape Partage du livre et copiez-le depuis là."
 
+msgid "Couldn't load the element audio."
+msgstr "Impossible de charger l'audio de l'élément."
+
 msgid "Couldn't load the PDF preview. The pages can still be split using the controls."
 msgstr "Impossible de charger l'aperçu du PDF. Les pages peuvent toujours être divisées à l'aide des commandes."
 
@@ -4933,6 +4936,15 @@ msgstr "Effort"
 msgid "Either way you choose the PDF next, and nothing is converted until you set the book up."
 msgstr "Dans les deux cas, vous choisissez ensuite le PDF, et rien n'est converti avant que vous configuriez le livre."
 
+msgid "Element audio"
+msgstr "Audio de l'élément"
+
+msgid "Element audio script"
+msgstr "Script audio de l'élément"
+
+msgid "Element duplicated. Authored element audio is not copied to the new element."
+msgstr "Élément dupliqué. L’audio d’élément créé par l’auteur n’est pas copié dans le nouvel élément."
+
 msgid "Element style editor"
 msgstr "Éditeur de style d'élément"
 
@@ -5328,6 +5340,9 @@ msgstr "Extraire"
 msgid "Extract & filter"
 msgstr "Extraire et filtrer"
 
+msgid "Extract cannot run again on this book because it already has extracted pages or later work. To extract again, create a new book from the PDF."
+msgstr "L’extraction ne peut pas être relancée sur ce livre, car il contient déjà des pages extraites ou du travail ultérieur. Pour extraire à nouveau, créez un nouveau livre à partir du PDF."
+
 msgid "Extract hasn't run yet"
 msgstr "Extraction n'a pas encore été exécutée"
 
@@ -5362,8 +5377,11 @@ msgstr "Extraction..."
 msgid "Extraction and the other AI steps run on your own AI provider."
 msgstr "L'extraction et les autres étapes d'IA s'exécutent avec votre propre fournisseur d'IA."
 
-msgid "Extraction did not finish. Partial data is retained. Start extraction in a new book."
-msgstr "L’extraction ne s’est pas terminée. Les données partielles sont conservées. Lancez l’extraction dans un nouveau livre."
+msgid "Extraction did not finish. Open Extract and retry it."
+msgstr "L’extraction ne s’est pas terminée. Ouvrez Extraire et réessayez."
+
+#~ msgid "Extraction did not finish. Partial data is retained. Start extraction in a new book."
+#~ msgstr "L’extraction ne s’est pas terminée. Les données partielles sont conservées. Lancez l’extraction dans un nouveau livre."
 
 msgid "Extraction is running — you can review spreads once it finishes."
 msgstr "L'extraction est en cours — vous pouvez revoir les fusions une fois terminée."
@@ -10153,6 +10171,9 @@ msgstr "Privilégiez les termes centraux au sujet du livre. Évitez le vocabulai
 msgid "Preferences"
 msgstr "Préférences"
 
+msgid "Preparation failed"
+msgstr "La préparation a échoué"
+
 msgid "Prepare numbers, dates, and abbreviations for natural speech."
 msgstr "Préparer les nombres, les dates et les abréviations pour une diction naturelle."
 
@@ -11675,6 +11696,9 @@ msgstr "Enregistrez le nouveau type, puis choisissez Régénérer pour mettre à
 msgid "Save your work first if you want to keep these changes."
 msgstr "Enregistrez d'abord votre travail si vous souhaitez conserver ces modifications."
 
+msgid "Saved"
+msgstr "Enregistré"
+
 msgid "Saved book history is unreadable. Existing content has been retained. Verified history recovery is required before generating new content."
 msgstr "L’historique enregistré du livre est illisible. Le contenu existant a été conservé. Une récupération de l’historique à partir de données vérifiées est nécessaire avant de générer du nouveau contenu."
 
@@ -11930,6 +11954,9 @@ msgstr "Section 3.2"
 
 msgid "Section actions"
 msgstr "Actions de la section"
+
+msgid "Section duplicated. Its images keep their authored element audio."
+msgstr "Section dupliquée. Ses images conservent l’audio d’élément créé par l’auteur."
 
 msgid "Section heading"
 msgstr "Titre de section"
@@ -14226,6 +14253,9 @@ msgstr "Ce livre a déjà des pages extraites. La réextraction d'un livre exist
 msgid "This book has {pageCount} pages."
 msgstr "Ce livre comporte {pageCount} pages."
 
+msgid "This book has changed since this screen loaded, so the run was not started. Reload the book and try again."
+msgstr "Ce livre a changé depuis le chargement de cet écran ; l’exécution n’a donc pas été lancée. Rechargez le livre et réessayez."
+
 msgid "This book has no images to caption"
 msgstr "Ce livre ne contient aucune image à légender"
 
@@ -14464,6 +14494,9 @@ msgstr "Cette partie ne peut pas être fusionnée"
 
 msgid "This part doesn't match this book"
 msgstr "Cette partie ne correspond pas à ce livre"
+
+msgid "This part's extraction settings no longer match the book it was split from, so it could not be merged back. Nothing was changed. Restore the part's spread, figure extraction and watermark settings, then retry."
+msgstr "Les paramètres d’extraction de cette partie ne correspondent plus à ceux du livre dont elle a été séparée ; elle ne pourrait donc plus y être fusionnée. Rien n’a été modifié. Rétablissez les paramètres de double page, d’extraction de figures et de filigranes de la partie, puis réessayez."
 
 msgid "This permanently deletes every uploaded video and clears all section assignments. This can't be undone."
 msgstr "Cela supprime définitivement chaque vidéo téléchargée et efface toutes les affectations de sections. Cela ne peut pas être annulé."
@@ -14872,6 +14905,9 @@ msgstr "Type"
 
 msgid "Type the code you were given"
 msgstr "Saisissez le code qu’on vous a donné"
+
+msgid "Type what the reader should hear"
+msgstr "Saisissez ce que le lecteur doit entendre"
 
 msgid "Typed Sections"
 msgstr "Sections tapées"
@@ -15817,6 +15853,9 @@ msgstr "Rédiger une réponse libre."
 
 msgid "Write correct/incorrect feedback for every step with AI"
 msgstr "Rédiger avec l'IA le retour correct/incorrect pour chaque étape"
+
+msgid "Write what this image should say when the reader taps it. Leave empty to remove the audio."
+msgstr "Saisissez ce que cette image doit dire lorsque le lecteur la touche. Laissez vide pour supprimer l'audio."
 
 #. placeholder {0}: `[[blank:item-${n}]]`
 msgid "Write your sentence with a {0} marker."

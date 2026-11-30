@@ -2,6 +2,7 @@ import { visualReviewLLMSchema, DEFAULT_LLM_MODEL_ID, type AppConfig, type Reaso
 import type { LLMModel, Message, ContentPart } from "@adt/llm"
 import { buildScreenshotHtml } from "./screenshot-html.js"
 import { SCREENSHOT_VIEWPORTS, getViewportBreakpoints, type ScreenshotRenderer } from "./screenshot.js"
+import { encodeLegacyEntities } from "./html-serialize.js"
 
 export const DEFAULT_VISUAL_REVIEW_MODEL_ID = DEFAULT_LLM_MODEL_ID
 
@@ -258,7 +259,7 @@ export async function runVisualReviewLoop(
     userParts.push(...screenshotParts)
     userParts.push({
       type: "text",
-      text: `\n${trailingContextText}\n\nCurrent HTML:\n<current_html>\n${html}\n</current_html>`,
+      text: `\n${trailingContextText}\n\nCurrent HTML:\n<current_html>\n${encodeLegacyEntities(html)}\n</current_html>`,
     })
     if (pendingValidationFeedback) {
       userParts.push({ type: "text", text: pendingValidationFeedback })
