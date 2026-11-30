@@ -80,6 +80,15 @@ export function PagesScreen({ pageCount }: { pageCount: number }) {
     form.setFieldValue("endPage", String(hi))
     form.setFieldValue("scope", lo === 1 && hi === total ? "whole" : "range")
   }
+  // Typing in From or To changes only that end, keystroke by keystroke ("4" on the way to "40"
+  // must not move From): an end left before the other reads as the other until the field is left.
+  const setEnd = (key: "startPage" | "endPage", n: number) => {
+    const v = Math.min(total, Math.max(1, n))
+    const lo = key === "startPage" ? v : start
+    const hi = key === "endPage" ? v : end
+    form.setFieldValue(key, String(v))
+    form.setFieldValue("scope", lo === 1 && hi === total ? "whole" : "range")
+  }
   // The slider's thumbs never cross: the end being moved stops at the other one (as the inputs do).
   // Which end that is, is known when the drag (or a key) starts; Radix swaps the thumbs on crossing.
   const grab = useRef<0 | 1 | null>(null)
@@ -132,7 +141,7 @@ export function PagesScreen({ pageCount }: { pageCount: number }) {
         {/* From / To, as in the wizard. Typing one end past the other moves the other along with it. */}
         {!split && (
           <div className="w-full sm:w-[340px]">
-            <PageRangeField value={[start, end]} min={1} max={total} onChange={([a, b]) => (a !== start ? setRange(a, Math.max(a, b)) : setRange(Math.min(a, b), b))} />
+            <PageRangeField value={[start, end]} min={1} max={total} onChange={([a, b]) => (a !== start ? setEnd("startPage", a) : setEnd("endPage", b))} />
           </div>
         )}
       </div>
