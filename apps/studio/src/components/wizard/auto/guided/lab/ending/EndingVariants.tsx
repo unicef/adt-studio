@@ -15,6 +15,7 @@ export const END_VARIANTS = [
   { value: "celebrate", label: "B · Celebrate" },
   { value: "journey", label: "C · Journey" },
   { value: "bar", label: "D · Reply + bar" },
+  { value: "cardbar", label: "E · Card + bar" },
 ] as const
 
 export type Ending = { says: (p: EndingProps) => ReactNode; Panel: (p: EndingProps) => ReactNode }
@@ -25,9 +26,9 @@ const failed = (p: EndingProps) => (p.run.status === "failed" ? <CreateFailed ru
 function Eyebrow({ run }: { run: EndingProps["run"] }) {
   const k = endKind(run)
   return (
-    <span className={cn("inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.08em]", busy(k) ? "text-muted-foreground" : k === "warning" ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300")}>
+    <span className={cn("inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.08em]", busy(k) ? "text-muted-foreground" : k === "warning" || k === "no-ai" ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300")}>
       {busy(k) ? <Loader2 className="size-3.5 motion-safe:animate-spin" /> : <span className="size-2 rounded-full bg-current" />}
-      {busy(k) ? "Setting up" : k === "warning" ? "Set up · pages not ready" : "Ready"}
+      {busy(k) ? "Setting up" : k === "warning" ? "Set up · pages not ready" : k === "no-ai" ? "Set up · needs an AI provider" : "Set up"}
     </span>
   )
 }
@@ -209,4 +210,70 @@ const bar: Ending = {
   },
 }
 
-export const ENDINGS: Record<string, Ending> = { card, celebrate, journey, bar }
+/** The bottom bar of the ending: where it stands, and Open the book where Set up book just was. */
+function EndBar({ run, onOpen }: Pick<EndingProps, "run" | "onOpen">) {
+  const k = endKind(run)
+  const done = run.status === "done"
+  const tone = !done ? "bg-[var(--gd-step)]" : k === "warning" || k === "no-ai" ? "bg-amber-400" : "bg-emerald-500"
+  return (
+    <>
+      <div aria-hidden className="h-[76px]" />
+      <div className="gd-bar fixed inset-x-0 bottom-0 z-20 border-t border-border bg-[var(--lc-bg)]">
+        <div className="mx-auto flex w-full max-w-[760px] items-center justify-between gap-6 px-4 py-4 sm:px-6 lg:max-w-[880px]">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="text-[14px] font-semibold">{!done ? "Setting up" : k === "warning" ? "Set up · one thing left" : k === "no-ai" ? "Set up · needs an AI provider" : "Set up"}</span>
+            <span aria-hidden className="flex gap-1">
+              {Array.from({ length: 6 }, (_, i) => (
+                <span key={i} className={cn("h-1 w-7 rounded-full transition-colors duration-500", tone)} style={{ transitionDelay: `${i * 60}ms` }} />
+              ))}
+            </span>
+          </div>
+          <span className="relative">
+            <Confetti on={celebrates(run)} count={18} spread={110} />
+            <OpenButton run={run} onOpen={onOpen} className="relative z-[1] min-w-[168px]" />
+          </span>
+        </div>
+      </div>
+    </>
+  )
+}
+
+/** E · Card + bar: the cheering assistant (celebrate's picture) says Done in its bubble, the book card with what happens next under it, and Open the book in the bottom bar, where Set up book just was. */
+const cardbar: Ending = {
+  says: failed,
+  Panel: function CardBarEnding({ run, flow, values, onOpen }) {
+    const became = useBecameDone(run)
+    if (run.status === "failed") return null
+    const done = run.status === "done"
+    return (
+      <section aria-label="Your book" className="flex flex-col gap-4">
+        <div className="flex items-end gap-3">
+          <WizardPose pose={celebrates(run) ? "celebrate" : "thinking"} size={88} className={cn("-mb-1 shrink-0", became && "lab-hop")} />
+          <div role="status" className="relative mb-3 min-w-0 flex-1 rounded-[20px] bg-[var(--lc-bubble)] px-5 py-4 text-[16px] leading-[1.5] shadow-[var(--lc-shadow-bubble)] before:absolute before:-left-[8px] before:bottom-[18px] before:size-[18px] before:rotate-45 before:rounded-[3px] before:bg-[var(--lc-bubble)] before:content-[''] lg:text-[17px]">
+            <p className="relative">{doneLine(run)}</p>
+          </div>
+        </div>
+        <div className="lc-surface relative flex gap-6 p-5 lg:gap-8 lg:p-6">
+          <div className="relative shrink-0 self-start">
+            <Cover flow={flow} done={endKind(run) === "started" || endKind(run) === "split"} width={156} className="relative z-[1]" />
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <Eyebrow run={run} />
+            <h2 className="mt-1 truncate text-[22px] font-semibold leading-tight tracking-[-0.01em]">{run.name}</h2>
+            <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+              {flow.file?.name} · {flow.pageCount} pages
+            </p>
+            <Settings values={values} run={run} className="mt-3" />
+            <div className="my-4 h-px bg-border" />
+            <p className={label}>What happens next</p>
+            <NextSteps run={run} className="mt-3" />
+            <Warning run={run} />
+          </div>
+        </div>
+        <EndBar run={run} onOpen={onOpen} />
+      </section>
+    )
+  },
+}
+
+export const ENDINGS: Record<string, Ending> = { card, celebrate, journey, bar, cardbar }
