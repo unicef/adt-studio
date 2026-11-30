@@ -840,4 +840,210 @@ describe("initializeQuizActivity — radio semantics", () => {
     expect(radiogroup.classList.contains("grid")).toBe(true)
     expect(radiogroup.getAttribute("aria-label")).toBe("Answer options")
   })
+
+  function mcOption(group: number, item: number, text: string): string {
+    return `
+      <label class="activity-option">
+        <input type="radio" name="question-group-${group}" value="item-${item}"
+               data-activity-item="item-${item}" class="sr-only" aria-label="Option" />
+        <span data-id="text-${item}">${text}</span>
+      </label>`
+  }
+
+  function radiogroupNames(): Array<string | null | undefined> {
+    return Array.from(
+      document.querySelectorAll<HTMLElement>("[role='radiogroup']"),
+    ).map((g) =>
+      g.hasAttribute("aria-labelledby")
+        ? document.getElementById(g.getAttribute("aria-labelledby")!)?.textContent
+        : g.getAttribute("aria-label"),
+    )
+  }
+
+  it("names each question by its own text when several share one declared group", () => {
+    document.body.innerHTML = `
+      <section data-section-type="activity_multiple_choice" data-section-id="pg008_sec001">
+        <div class="questions" role="group">
+          <p data-id="q1">Which animal can fly?</p>
+          <div class="option-container">${mcOption(1, 1, "Bird")}${mcOption(1, 2, "Dog")}</div>
+          <p data-id="q2">Which animal swims?</p>
+          <div class="option-container">${mcOption(2, 3, "Fish")}${mcOption(2, 4, "Cat")}</div>
+        </div>
+      </section>
+    `
+    window.correctAnswers = { "item-1": true, "item-3": true }
+    cleanup = initializeQuizActivity()
+
+    // The shared wrapper stays a plain group: one radiogroup over it would
+    // merge both questions into a single set of answers.
+    const wrapper = document.querySelector<HTMLElement>(".questions")!
+    expect(wrapper.getAttribute("role")).toBe("group")
+
+    const radiogroups = Array.from(
+      document.querySelectorAll<HTMLElement>("[role='radiogroup']"),
+    )
+    expect(radiogroups).toHaveLength(2)
+    for (const g of radiogroups) {
+      expect(g.classList.contains("option-container")).toBe(true)
+      expect(g.querySelectorAll("[role='radio']")).toHaveLength(2)
+    }
+    expect(radiogroupNames()).toEqual([
+      "Which animal can fly?",
+      "Which animal swims?",
+    ])
+  })
+
+  it("names each question by its own text when nothing wraps the questions", () => {
+    document.body.innerHTML = `
+      <section data-section-type="activity_multiple_choice" data-section-id="pg008_sec002">
+        <p data-id="q1">Which animal can fly?</p>
+        <div class="option-container">${mcOption(1, 1, "Bird")}${mcOption(1, 2, "Dog")}</div>
+        <p data-id="q2">Which animal swims?</p>
+        <div class="option-container">${mcOption(2, 3, "Fish")}${mcOption(2, 4, "Cat")}</div>
+      </section>
+    `
+    window.correctAnswers = { "item-1": true, "item-3": true }
+    cleanup = initializeQuizActivity()
+
+    expect(radiogroupNames()).toEqual([
+      "Which animal can fly?",
+      "Which animal swims?",
+    ])
+  })
+
+  it("does not borrow a neighbouring group's text for a question that has none", () => {
+    document.body.innerHTML = `
+      <section data-section-type="activity_multiple_choice" data-section-id="pg008_sec003">
+        <div role="group">
+          <p data-id="q1">Which animal can fly?</p>
+          ${mcOption(1, 1, "Bird")}${mcOption(1, 2, "Dog")}
+        </div>
+        <div role="group">
+          ${mcOption(2, 3, "Fish")}${mcOption(2, 4, "Cat")}
+        </div>
+      </section>
+    `
+    window.correctAnswers = { "item-1": true, "item-3": true }
+    cleanup = initializeQuizActivity()
+
+    expect(radiogroupNames()).toEqual(["Which animal can fly?", "Answer options"])
+  })
+
+  function imageOption(item: number, alt: string, radioLabel: string): string {
+    return `
+      <label class="activity-option">
+        <div><div class="option-letter">${item}</div></div>
+        <div>
+          <input type="radio" name="question-group-1" value="item-${item}"
+                 data-activity-item="item-${item}" class="sr-only" aria-label="${radioLabel}" />
+          <img data-id="img-${item}" src="images/${item}.png" alt="${alt}" />
+          <div class="feedback-container hidden"><span class="feedback-text"></span></div>
+        </div>
+      </label>`
+  }
+
+  it("moves the radio's aria-label to an image-only option whose image has no description", () => {
+    document.body.innerHTML = `
+      <section data-section-type="activity_multiple_choice" data-section-id="pg009_sec001">
+        <div role="group">
+          <p data-id="q1">Which one is a fruit?</p>
+          <div class="grid">
+            ${imageOption(1, "", "Red apple")}
+            ${imageOption(2, "", "Grey stone")}
+          </div>
+        </div>
+      </section>
+    `
+    window.correctAnswers = { "item-1": true }
+    cleanup = initializeQuizActivity()
+
+    const names = Array.from(
+      document.querySelectorAll<HTMLElement>(".activity-option"),
+    ).map((option) => option.getAttribute("aria-label"))
+    expect(names).toEqual(["Red apple", "Grey stone"])
+  })
+
+  it("moves the radio's aria-label when the option marker has no class of its own", () => {
+    document.body.innerHTML = `
+      <section data-section-type="activity_multiple_choice" data-section-id="pg009_sec002">
+        <div class="grid">
+          <label class="activity-option">
+            <div>1</div>
+            <input type="radio" name="question-group-1" value="item-1"
+                   data-activity-item="item-1" class="sr-only" aria-label="Red apple" />
+            <img data-id="img-1" src="images/1.png" alt="" />
+          </label>
+        </div>
+      </section>
+    `
+    window.correctAnswers = { "item-1": true }
+    cleanup = initializeQuizActivity()
+
+    expect(
+      document.querySelector<HTMLElement>(".activity-option")!.getAttribute("aria-label"),
+    ).toBe("Red apple")
+  })
+
+  it("leaves options named by their own content alone", () => {
+    document.body.innerHTML = `
+      <section data-section-type="activity_multiple_choice" data-section-id="pg009_sec003">
+        <div role="group">
+          <p data-id="q1">Pick one.</p>
+          <label class="activity-option">
+            <div class="option-letter">1</div>
+            <input type="radio" name="question-group-1" value="item-1"
+                   data-activity-item="item-1" class="sr-only" aria-label="Option" />
+            <div data-id="text-1">Bird</div>
+          </label>
+          <label class="activity-option">
+            <div class="option-letter">2</div>
+            <input type="radio" name="question-group-1" value="item-2"
+                   data-activity-item="item-2" class="sr-only" aria-label="Option" />
+            <div data-id="text-2">7</div>
+          </label>
+          ${imageOption(3, "A green pear", "Option 3")}
+        </div>
+      </section>
+    `
+    window.correctAnswers = { "item-1": true }
+    cleanup = initializeQuizActivity()
+
+    for (const option of Array.from(
+      document.querySelectorAll<HTMLElement>(".activity-option"),
+    )) {
+      expect(option.hasAttribute("aria-label")).toBe(false)
+    }
+  })
+
+  it("keeps a list of options a list and makes its parent the radiogroup", () => {
+    document.body.innerHTML = `
+      <section data-section-type="activity_multiple_choice" data-section-id="pg010_sec001">
+        <div class="question">
+          <p data-id="q1">Which animal can fly?</p>
+          <ul>
+            <li>${mcOption(1, 1, "Bird")}</li>
+            <li>${mcOption(1, 2, "Dog")}</li>
+          </ul>
+        </div>
+        <div class="question">
+          <p data-id="q2">Which animal swims?</p>
+          <ul>
+            <li>${mcOption(2, 3, "Fish")}</li>
+            <li>${mcOption(2, 4, "Cat")}</li>
+          </ul>
+        </div>
+      </section>
+    `
+    window.correctAnswers = { "item-1": true, "item-3": true }
+    cleanup = initializeQuizActivity()
+
+    for (const list of Array.from(document.querySelectorAll("ul"))) {
+      expect(list.hasAttribute("role")).toBe(false)
+      expect(list.parentElement!.getAttribute("role")).toBe("radiogroup")
+    }
+    expect(radiogroupNames()).toEqual([
+      "Which animal can fly?",
+      "Which animal swims?",
+    ])
+  })
 })

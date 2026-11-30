@@ -300,6 +300,10 @@ const QUESTION_TEXT_SELECTOR = "[data-id], legend, h1, h2, h3, h4, h5, h6, p"
  * element is the section itself or also holds another question's options —
  * the markup then has no per-question wrapper, and widening the group would
  * merge questions.
+ *
+ * A list is passed over for its parent when that parent holds only this
+ * question: `role="radiogroup"` on a `<ul>`/`<ol>` removes its list role and
+ * orphans every `<li>` inside it.
  */
 function findGroupContainer(
   section: HTMLElement,
@@ -320,7 +324,12 @@ function findGroupContainer(
     )
   const declared = container.closest<HTMLElement>(DECLARED_GROUP_SELECTOR)
   if (declared && usable(declared)) return declared
-  return usable(container) ? container : null
+  if (!usable(container)) return null
+  if (container.matches("ul, ol")) {
+    const parent = container.parentElement
+    if (parent && usable(parent)) return parent
+  }
+  return container
 }
 
 /**
@@ -353,6 +362,35 @@ function findQuestionElement(
     question = el
   }
   return question
+}
+
+// A lone option number or letter ("1", "B.", "c)") — a marker, not a name.
+const OPTION_MARKER_PATTERN = /^[\p{L}\p{N}]{1,2}[.):]?$/u
+
+/**
+ * Whether the option label's own content names it once the native radio is
+ * hidden: an image description, or text beyond the option marker. An
+ * image-only option whose image has no description has none — its name lives
+ * in the radio's `aria-label`.
+ */
+function optionHasOwnName(option: HTMLElement): boolean {
+  if (
+    option.hasAttribute("aria-label") ||
+    option.hasAttribute("aria-labelledby")
+  ) {
+    return true
+  }
+  const images = Array.from(option.querySelectorAll<HTMLImageElement>("img"))
+  if (images.some((img) => img.getAttribute("alt")?.trim())) return true
+  const clone = option.cloneNode(true) as HTMLElement
+  clone
+    .querySelectorAll(
+      `input, .option-letter, .feedback-container, [${MC_BADGE_ATTR}]`,
+    )
+    .forEach((el) => el.remove())
+  const text = (clone.textContent ?? "").replace(/\s+/g, " ").trim()
+  if (!text) return false
+  return !(images.length > 0 && OPTION_MARKER_PATTERN.test(text))
 }
 
 function ensureElementId(el: HTMLElement, section: HTMLElement): string {
@@ -658,6 +696,11 @@ export function initializeQuizActivity(): (() => void) | null {
   for (const group of groups) {
     const container = findGroupContainer(section, group, groups)
     if (!container) continue
+    // Look the question up before the container takes its role: the lookup
+    // scopes itself to the nearest declared group, and a container that is
+    // already a `radiogroup` would be that group — hiding the question text
+    // that sits beside it in a wrapper shared with other questions.
+    const question = findQuestionElement(section, container, group)
     container.setAttribute("role", "radiogroup")
     if (
       container.hasAttribute("aria-labelledby") ||
@@ -665,7 +708,6 @@ export function initializeQuizActivity(): (() => void) | null {
     ) {
       continue
     }
-    const question = findQuestionElement(section, container, group)
     if (question) {
       container.setAttribute("aria-labelledby", ensureElementId(question, section))
     } else {
@@ -738,6 +780,15 @@ export function initializeQuizActivity(): (() => void) | null {
         // stays on the label because a focused native radio arrow-navigates its
         // group and swallows the reader's arrow-key page turn. `inert` is the
         // complete form; `aria-hidden` + `tabindex` cover engines without it.
+        //
+        // Hiding the radio hides its `aria-label` too. That label is the only
+        // name an image-only option has when its image carries no description,
+        // so it moves to the option. Options named by their own content keep
+        // that content: the radio's label there is often a generic "Option".
+        const radioName = innerRadio.getAttribute("aria-label")?.trim()
+        if (radioName && !optionHasOwnName(option)) {
+          option.setAttribute("aria-label", radioName)
+        }
         innerRadio.setAttribute("tabindex", "-1")
         innerRadio.setAttribute("aria-hidden", "true")
         innerRadio.setAttribute("inert", "")
