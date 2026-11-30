@@ -510,7 +510,7 @@ describe("ADT preview routes", () => {
     expect(await manifestRes.json()).toEqual([])
   })
 
-  it("publishes authored element audio under the element id and lists it in element_audio.json", async () => {
+  it("AC-2/AC-11/AC-20: publishes authored element audio under the element id and lists it in element_audio.json", async () => {
     fs.writeFileSync(
       path.join(tmpDir, label, "config.yaml"),
       "speech:\n  word_highlighting: true\n",
@@ -613,7 +613,7 @@ describe("ADT preview routes", () => {
     expect(mutedSpeech.pg001_im001_audio).toBeUndefined()
   })
 
-  it("lists no element in element_audio.json when the authored audio is not published", async () => {
+  it("AC-21: lists no element in element_audio.json when the authored audio is not published", async () => {
     const storage = createBookStorage(label, tmpDir)
     try {
       putReadyCoreTts(storage, "pg001_im001_audio", "pg001_im001")
@@ -649,7 +649,7 @@ describe("ADT preview routes", () => {
     expect(await audios.json()).toEqual({ pg001_im001: "pg001_im001.mp3" })
   })
 
-  it("serves an empty element_audio.json for a language with no authored entry, even if a script exists", async () => {
+  it("AC-20: serves an empty element_audio.json for a language with no authored entry, even if a script exists", async () => {
     const storage = createBookStorage(label, tmpDir)
     try {
       putReadyCoreTts(storage, "pg001_im001_audio", "pg001_im001")

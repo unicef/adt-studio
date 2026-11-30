@@ -1779,7 +1779,7 @@ describe("packageAdtWeb", () => {
     expect(Object.keys(timecodes)).toEqual(["pg001_t001"])
   })
 
-  it("remaps authored element audio to the element id (SPEC-0014 §2)", async () => {
+  it("AC-2: remaps authored element audio to the element id", async () => {
     const bookDir = path.join(tmpDir, "book")
     const webAssetsDir = path.join(tmpDir, "assets-web")
     const audioDir = path.join(bookDir, "audio", "en")
@@ -2819,7 +2819,7 @@ describe("packageAdtWeb", () => {
     expect(timecodes).toEqual({})
   })
 
-  it("keeps legacy _audio timecodes and withholds authored ones through packageAdtWeb", async () => {
+  it("AC-2/AC-5/AC-14: keeps legacy _audio timecodes and withholds authored ones through packageAdtWeb", async () => {
     const bookDir = path.join(tmpDir, "timecode-book")
     const webAssetsDir = path.join(tmpDir, "timecode-assets-web")
     const audioDir = path.join(bookDir, "audio", "en")

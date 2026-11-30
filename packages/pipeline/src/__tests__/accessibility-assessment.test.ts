@@ -205,7 +205,7 @@ describe("runAccessibilityAssessment", () => {
     expect(completed).toBe(false)
   })
 
-  it("audits packaged pages and reports axe violations", async () => {
+  it("AC-9: audits packaged pages and reports axe violations", async () => {
     const bookDir = path.join(tmpDir, "book")
     const adtDir = path.join(bookDir, "adt")
     const contentDir = path.join(adtDir, "content")

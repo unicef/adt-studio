@@ -563,31 +563,35 @@ Chosen: **Option A**. Rough costs are per rollout PR; refer to the §9 review bu
 
 ## Test plan
 
-Every AC maps to at least one test. The repo's established pattern — seed a book in a temp directory
-and exercise the real functions — makes this cheap; the experiment already proved the chain can be
-driven with a stub synthesizer and no API keys.
+Every AC has a named proof test whose title starts with its AC tag (§5a). Paths are relative to the
+repo root; the tag is part of the test name, not only the file.
 
-| Level | Location | Covers |
-|---|---|---|
-| Types / schema round-trip | `packages/types/src/__tests__/element-audio.test.ts` | AC-1, AC-14, AC-24 |
-| Catalog integration | `packages/pipeline/src/__tests__/text-catalog.test.ts` | AC-2, AC-12, AC-19, AC-22, AC-23, AC-26 |
-| Identity reservation | `packages/pipeline/src/__tests__/content-id-reservation.integration.test.ts` | AC-19, AC-24 |
-| Page lifecycle | `packages/pipeline/src/__tests__/text-catalog.test.ts`, `element-audio-survival.integration.test.ts` | **AC-22, AC-23** |
-| Survival contract | `packages/pipeline/src/__tests__/element-audio-survival.integration.test.ts` | **AC-6, AC-23** |
-| Category mutes | `packages/types/src/__tests__/speech.test.ts` | **AC-21** |
-| Configuration matrix | `gemini-item-compatibility.integration.test.ts`, `catalog-freshness.test.ts`, `element-audio-batching.test.ts` | **AC-17, AC-25** |
-| Invariant checker | source scan over `apps/api/src/**` and `packages/*/src` | **AC-7** |
-| Packaging remap | `packages/pipeline/src/__tests__/package-web.test.ts` | AC-2 (`element_audio.json`, no `texts.json` leak), AC-4, AC-18 (precedence + easy-read key), AC-5 (no timings) |
-| API routes | `apps/api/src/routes/` | AC-1 (including the `versions`-map merge/409 and page membership), AC-8, AC-14, **AC-16** (preparation states) |
-| Authoring UI | `.../style-editor/sections/AudioSection.test.tsx` | AC-1 (save, new entry, conflict), AC-13 |
-| Staleness scoping | `apps/api/src/routes/` | **AC-15** — change one script, nothing else stale or deleted; a restore deletes nothing |
-| Batching exclusion | `gemini-item-compatibility.integration.test.ts`, `stage-runner.test.ts`, `output-catalog` tests | **AC-17** - `speechPageId` excludes artifact-authored `_audio` at every grouping site and the output-catalog wiring is exercised |
-| Preview mirrors | `apps/api/src/routes/adt-preview.test.ts` | AC-11 (mirrors), AC-20 (`element_audio.json`) |
-| Runtime | `apps/adt-runtime/src/features/audio/` (new; jsdom with scripts) | AC-3, AC-4 (sweep inclusion), AC-5, AC-10, **AC-9** (attributes + Enter/Space), **AC-20** (manifest gate) |
-| i18n | `apps/studio/src/locales/*.po` + the CI `i18n` job | **AC-13** |
-| axe-core | `packages/pipeline/src/__tests__/accessibility-assessment.test.ts` | AC-9 (assert **no new** violations on static HTML) |
-| Mutation checks | manual | every new guard |
-| Manual | running Studio | AC-11 (badge plays, body selects), AC-3 audibly |
+- **AC-1** — `apps/api/src/routes/element-audio.test.ts` `AC-1: PUT creates a new version and GET resolves it`, `AC-1: both sides adding the same nodeId with different texts conflicts`; `AudioSection.test.tsx` `AC-1: loads the authored script, saves a new value and reports completion`.
+- **AC-2** — `packages/pipeline/src/__tests__/package-web.test.ts` `AC-2: element-audio catalog ids stay out of texts.json`, `AC-2: remaps authored element audio to the element id`; `text-catalog.test.ts` `AC-2: emits the synthetic ${nodeId}_audio entry from the artifact`.
+- **AC-3** — `apps/adt-runtime/src/features/audio/components/ElementAudioTargets.test.tsx` `AC-3/AC-9: makes an image with audio focusable and plays it on click and Enter/Space`; `useAudioPlayer.test.ts` `AC-3: stops after one clip when a single element is played`.
+- **AC-4** — `useAudioPlayer.test.ts` `AC-4: includes an authored image in the sweep when describeImagesMode is off`, `AC-4: chains into the next item during the read-aloud sweep`; `useAudioPlayer.chain.test.ts` `AC-4: chains the read-aloud sweep to the next item`.
+- **AC-5** — `packages/pipeline/src/__tests__/element-audio-timecode.test.ts` `AC-5: does not publish authored element-audio word timings`; `package-web.test.ts` `AC-2/AC-5/AC-14: keeps legacy _audio timecodes and withholds authored ones through packageAdtWeb`.
+- **AC-6** — `packages/pipeline/src/__tests__/element-audio-survival.integration.test.ts` `AC-6: the artifact survives a catalog rebuild`, `AC-6: the artifact survives every stage rerun clear pair`; `text-catalog.test.ts` `AC-6: rebuilds re-emit the entry from the artifact`.
+- **AC-7** — `apps/api/src/routes/element-audio.invariant.test.ts` `AC-7: never appears in a clearNodesByType literal in apps/api/src or packages/*/src`, `AC-7: is not cleared by any stage clear or rerun pair`.
+- **AC-8** — `StoryboardSectionDetail.test.tsx` `AC-8: tells the author that a cloned section keeps its images' authored audio`, `AC-8/AC-23: marks a selected image in a pruned section as pruned`; `SectionTreeEditor.test.tsx` `AC-8: tells the author that a duplicated element does not inherit audio`.
+- **AC-9** — `ElementAudioTargets.test.tsx` `AC-3/AC-9: makes an image with audio focusable and plays it on click and Enter/Space`, `AC-9: gives a non-image target an interactive role and a name slot`, `AC-9: leaves an image without alt untouched`, `AC-9: does not attach inside another interactive control`; `accessibility-assessment.test.ts` `AC-9: audits packaged pages and reports axe violations` (no-regression).
+- **AC-10** — `ElementAudioTargets.test.tsx` `AC-10: anchors the badge to its parent and keeps two targets apart`, `AC-10/AC-11: plays from the decorative badge and stops the click from selecting the page`.
+- **AC-11** — `ElementAudioTargets.test.tsx` `AC-11: keeps body clicks selecting in the storyboard preview`; `apps/api/src/routes/adt-preview.test.ts` `AC-2/AC-11/AC-20: publishes authored element audio under the element id and lists it in element_audio.json`.
+- **AC-12** — `apps/api/src/services/stage-runner-element-audio.test.ts` `AC-12: a source-only book makes no translation call for an authored script`.
+- **AC-13** — CI `i18n` job: `pnpm --filter @adt/studio extract` plus `compile --strict` over all five locales; the UI strings live in `AudioSection.tsx` / `SectionTreeEditor.tsx` and their `.po` catalogs.
+- **AC-14** — `package-web.test.ts` `AC-14/AC-24: a legacy image id ending _audio is not remapped`; `text-catalog.test.ts` `AC-14: no element-audio node leaves the catalog unchanged`; `packages/types/src/__tests__/speech.test.ts` `AC-14: a legacy image id ending in _audio follows caption muting`.
+- **AC-15** — `element-audio-batching.test.ts` `AC-15: findAdjacentSpeechText skips the authored entry`, `AC-15: coreTtsInputBasis produces the same signature with and without a synthetic neighbour`; `stage-runner-element-audio.test.ts` `AC-15/AC-17: skips authored audio in ElevenLabs neighbour context but keeps a legacy _audio caption`.
+- **AC-16** — `AudioSection.test.tsx` `AC-16: surfaces a failed Speech Preparation instead of silently dropping the audio`; `apps/api/src/routes/element-audio.test.ts` `AC-16: carries a failed Speech Preparation on the entry, in any language`.
+- **AC-17** — `apps/api/src/services/gemini-item-compatibility.integration.test.ts` `AC-17: an element-audio entry never takes the page-batch signature`; `stage-runner-element-audio.test.ts` `AC-17: keeps authored audio out of a Gemini page batch and a legacy _audio caption in`; `tts-element-audio-wiring.test.ts` `AC-17: passes the artifact-derived set to speechPageId`.
+- **AC-18** — `package-web.test.ts` `AC-18: an authored script replaces the element's easy-read audio and speech`.
+- **AC-19** — `content-id-reservation.integration.test.ts` `AC-19: reserves the derived _audio slot in both directions, including artifact entries`, `AC-19: reserves an artifact entry's synthetic slot even when the element is not rendered`; `packages/types/src/__tests__/element-audio.test.ts` `AC-19: suffixes the element id with _audio`.
+- **AC-20** — `ElementAudioTargets.test.tsx` `AC-20: leaves an element without audio untouched`, `AC-20: restores the parent's position when the manifest drops the element`; `adt-preview.test.ts` `AC-20: serves an empty element_audio.json for a language with no authored entry, even if a script exists`; `i18n-optional-files.test.ts` `AC-20: stores the authored element ids`.
+- **AC-21** — `package-web.test.ts` `AC-21: a muted authored script keeps the caption speech text`; `packages/types/src/__tests__/speech.test.ts` `AC-21: authored element audio is not muted by the captions or text categories`; `adt-preview.test.ts` `AC-21: lists no element in element_audio.json when the authored audio is not published`.
+- **AC-22** — `element-audio.test.ts` `AC-22: GET resolves a moved element by nodeId and the save merges into its authored row`, `AC-22: the page-scoped read keeps first-page-wins for an id rendered on two pages`; `text-catalog.test.ts` `AC-22: a moved image keeps its script at the element's current page and section`.
+- **AC-23** — `element-audio.test.ts` `AC-23: a pruned element keeps its row but is not shown or catalogued`; `StyleEditorPanel.test.tsx` `AC-23: does not offer element audio for a pruned image`; `text-catalog.test.ts` `AC-23: a script in a pruned section is not synthesised (artifact kept)`.
+- **AC-24** — `package-web.test.ts` `AC-14/AC-24: a legacy image id ending _audio is not remapped`; `packages/types/src/__tests__/element-audio.test.ts` `AC-24: only image ids are treated as synthetic (v1 scope)`; `element-audio.test.ts` `AC-24: refuses to create a script when its synthetic id is already rendered`.
+- **AC-25** — `element-audio-batching.test.ts` `AC-25: the adjacent ElevenLabs context never resolves to the authored entry`, `AC-25: the authored entry's preparation signature does not depend on real neighbours`; `core-tts.test.ts` `AC-25: the artifact set isolates authored preparation from real neighbours`.
+- **AC-26** — `element-audio.test.ts` `AC-26: GET keeps the first duplicate and ignores a malformed entry`; `text-catalog.test.ts` `AC-26: a duplicate nodeId keeps the first entry and does not hide the page`.
 
 ## Rollout
 

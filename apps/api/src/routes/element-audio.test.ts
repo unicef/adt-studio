@@ -907,7 +907,7 @@ describe("element-audio route (SPEC-0014)", () => {
     expect((await get("pg001")).body.entries).toEqual([])
   })
 
-  it("AC-1: carries a failed Speech Preparation on the entry, in any language", async () => {
+  it("AC-16: carries a failed Speech Preparation on the entry, in any language", async () => {
     await put("pg001", {
       versions: {},
       entries: [entry("pg001_im001", "Mago"), entry("pg001_im002", "Maga")],
@@ -943,7 +943,7 @@ describe("element-audio route (SPEC-0014)", () => {
     ])
   })
 
-  it("AC-1: a failed status for another element or an emptied script is not reported", async () => {
+  it("AC-16: a failed status for another element or an emptied script is not reported", async () => {
     await put("pg001", {
       versions: {},
       entries: [entry("pg001_im001", "Mago"), entry("pg001_im002", "")],
