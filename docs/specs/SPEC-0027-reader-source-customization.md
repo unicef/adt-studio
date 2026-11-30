@@ -344,6 +344,17 @@ step. The request carries `scope: "reader"`, and `ChatSendRequest` gains an opti
 
 ### Studio UI (Reader step)
 
+- **Visual designer (2026-11-29, owner request):** the book's Reader step no longer
+  shows the files. It shows the live preview (device frames) with a palette whose
+  "Toolbar" and "Panels" chips are dragged (Pragmatic drag and drop) onto drop zones
+  over the preview: the toolbar to the top, bottom, left or right edge; panels to a
+  left or right drawer, or back to a floating popover, with an Overlay/Push switch.
+  An **Options** drawer holds the theme, layout, features, colours and shape
+  controls. The design is saved as the reader source file `src/reader-ui.json`
+  (`@adt/types/reader-ui`), so every save is a `reader-source` version and the
+  chat can edit it too. Draft changes reach the preview over `postMessage`
+  (`adt-studio/reader-ui`) without a rebuild. The file editor below remains for
+  the global layer under Settings.
 - **Layout:** `react-resizable-panels` with the explorer on the left, Monaco tabs in
   the centre, and the preview (device frame, inspect toggle) on the right. The
   existing `BookChatPanel` opens beside it in `reader` scope.

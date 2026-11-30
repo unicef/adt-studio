@@ -32,7 +32,7 @@ export function SegmentedRow<T extends string>({
   return (
     <div
       className={cn(
-        "flex flex-col gap-1.5 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2",
+        "flex flex-col gap-1.5 py-2",
         borderTop && "border-t border-border",
         className,
       )}
@@ -42,7 +42,7 @@ export function SegmentedRow<T extends string>({
       <span id={groupId} className="text-base font-medium text-foreground">
         {label}
       </span>
-      <div className="flex w-full rounded-lg bg-muted p-0.5 ring-1 ring-border sm:inline-flex sm:w-auto">
+      <div className="flex w-full rounded-lg bg-muted p-0.5 ring-1 ring-border sm:inline-flex sm:w-fit">
         {options.map((opt) => {
           const active = opt.value === value
           return (

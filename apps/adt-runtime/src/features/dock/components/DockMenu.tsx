@@ -8,7 +8,8 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { appConfigAtom } from "@/shared/state/config.atoms";
+import { resolveToolbarOrder, type ReaderToolbarItem } from "@adt/types/reader-ui";
+import { appFeaturesAtom } from "@/shared/state/config.atoms";
 import {
   playBarVisibleAtom,
   readAloudModeAtom,
@@ -16,6 +17,7 @@ import {
 import {
   dockMenuValueAtom,
   easyReadModeAtom,
+  readerUiAtom,
   glossaryModeAtom,
   signLanguageModeAtom,
   type DockMenuValue,
@@ -43,7 +45,7 @@ interface DockMenuProps {
 }
 
 export function DockMenu({ className }: DockMenuProps) {
-  const features = useAtomValue(appConfigAtom).features;
+  const features = useAtomValue(appFeaturesAtom);
   const [value, setValue] = useAtom(dockMenuValueAtom);
   const [signLanguage, setSignLanguage] = useAtom(signLanguageModeAtom);
   const glossaryHighlight = useAtomValue(glossaryModeAtom);
@@ -52,8 +54,12 @@ export function DockMenu({ className }: DockMenuProps) {
     useAtomValue(currentPageSignLanguageVideoAtom),
   );
   const { t } = useTranslation();
-  const { popoverSide: side } = useDockContext();
+  const { popoverSide: side, isVertical } = useDockContext();
   const isMobile = useIsMobile();
+  const savedOrder = useAtomValue(readerUiAtom)?.toolbar_order;
+  const toolbarOrder = useMemo(() => resolveToolbarOrder(savedOrder), [savedOrder]);
+  const rank = (key: string) => toolbarOrder.indexOf(key as ReaderToolbarItem) + 1;
+  const orderOf = (key: ReaderToolbarItem) => ({ order: rank(key) });
 
   const readAloud = useAtomValue(readAloudModeAtom);
   const setReadAloud = useSetAtom(readAloudModeAtom);
@@ -130,8 +136,11 @@ export function DockMenu({ className }: DockMenuProps) {
           active: false,
           onSelect: () => toggle("settings"),
         },
-      ].filter(Boolean) as DockTool[],
+      ]
+        .filter((tool): tool is DockTool => Boolean(tool))
+        .sort((a, b) => rank(a.key) - rank(b.key)),
     [
+      toolbarOrder,
       commentsTools,
       features.glossary,
       features.readAloud,
@@ -152,13 +161,20 @@ export function DockMenu({ className }: DockMenuProps) {
       {isMobile ? (
         <DockMobileTools tools={tools} label={t("tutorial-smart-utility-sidebar-label") || "Accessibility menu"} />
       ) : (
-        <div className={cn("flex items-center justify-end gap-2", className)}>
+        <div
+          className={cn(
+            "flex items-center gap-2",
+            isVertical ? "flex-col" : "justify-end",
+            className,
+          )}
+        >
           <CommentsDockButton />
           <CommentsListButton />
 
           {features.glossary ? (
             <DockIconButton
               ref={glossaryBtnRef}
+              style={orderOf("glossary")}
               ariaLabel={t("glossary-label") || "Glossary"}
               pressed={value === "glossary"}
               onClick={() => toggle("glossary")}
@@ -170,6 +186,7 @@ export function DockMenu({ className }: DockMenuProps) {
           {features.readAloud ? (
             <DockIconButton
               ref={audioBtnRef}
+              style={orderOf("audio")}
               ariaLabel={
                 readAloud
                   ? t("deactivate-tts-label") || "Deactivate text to speech"
@@ -188,6 +205,7 @@ export function DockMenu({ className }: DockMenuProps) {
 
           {showSignLanguage ? (
             <DockIconButton
+              style={orderOf("sign-language")}
               ariaLabel={t("sign-language-label") || "Sign language"}
               pressed={signLanguage}
               onClick={toggleSignLanguage}
@@ -198,6 +216,7 @@ export function DockMenu({ className }: DockMenuProps) {
 
           <DockIconButton
             ref={languageBtnRef}
+            style={orderOf("language")}
             ariaLabel={t("language-label") || "Language"}
             pressed={value === "language"}
             onClick={() => toggle("language")}
@@ -207,6 +226,7 @@ export function DockMenu({ className }: DockMenuProps) {
 
           <DockIconButton
             ref={settingsBtnRef}
+            style={orderOf("settings")}
             ariaLabel={t("sidebar-settings") || "Settings"}
             pressed={value === "settings"}
             onClick={() => toggle("settings")}
@@ -222,6 +242,7 @@ export function DockMenu({ className }: DockMenuProps) {
           onClose={() => setValue("")}
           anchor={glossaryBtnRef}
           side={side}
+          label={t("glossary-label") || "Glossary"}
         >
           <GlossaryContent />
         </DockPanel>
@@ -249,6 +270,7 @@ export function DockMenu({ className }: DockMenuProps) {
         onClose={() => setValue("")}
         anchor={languageBtnRef}
         side={side}
+        label={t("language-label") || "Language"}
       >
         <LanguageContent onSelect={() => setValue("")} />
       </DockPanel>
@@ -258,6 +280,7 @@ export function DockMenu({ className }: DockMenuProps) {
         onClose={() => setValue("")}
         anchor={settingsBtnRef}
         side={side}
+        label={t("sidebar-settings") || "Settings"}
       >
         <SettingsContent />
       </DockPanel>

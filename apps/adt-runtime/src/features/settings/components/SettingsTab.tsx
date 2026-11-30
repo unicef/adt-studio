@@ -2,10 +2,14 @@ import { useAtom, useAtomValue } from "jotai";
 import { ToggleRow } from "@/features/settings/components/ToggleRow";
 import { SegmentedRow } from "@/features/settings/components/SegmentedRow";
 import { SettingsSection } from "@/features/settings/components/SettingsSection";
-import { DockLayoutPicker } from "@/features/settings/components/DockLayoutPicker";
 import { KeyboardShortcutsSection } from "@/features/settings/components/KeyboardShortcutsSection";
 import { ReviewingSection } from "@/features/settings/components/ReviewingSection";
-import { appConfigAtom, isSettingLocked } from "@/shared/state/config.atoms";
+import {
+  appConfigAtom,
+  appFeaturesAtom,
+  isSettingLocked,
+  readerLockedSettingsAtom,
+} from "@/shared/state/config.atoms";
 import {
   autoplayModeAtom,
   describeImagesModeAtom,
@@ -34,11 +38,11 @@ export function SettingsTab() {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   const config = useAtomValue(appConfigAtom);
-  const features = config.features;
-  const dockLayoutLocked = isSettingLocked(config, "dockLayout");
-  const themeLocked = isSettingLocked(config, "theme");
-  const iconSizeLocked = isSettingLocked(config, "iconSize");
-  const reduceMotionLocked = isSettingLocked(config, "reduceMotion");
+  const features = useAtomValue(appFeaturesAtom);
+  const readerLocked = useAtomValue(readerLockedSettingsAtom);
+  const themeLocked = isSettingLocked(config, "theme") || readerLocked.has("theme");
+  const iconSizeLocked = isSettingLocked(config, "iconSize") || readerLocked.has("iconSize");
+  const reduceMotionLocked = isSettingLocked(config, "reduceMotion") || readerLocked.has("reduceMotion");
   const showAccessibilitySection =
     !themeLocked || !iconSizeLocked || !reduceMotionLocked;
   const [easyRead, setEasyRead] = useAtom(easyReadModeAtom);
@@ -125,22 +129,24 @@ export function SettingsTab() {
                       onChange={wrap("DescribeImages", setDescribeImages)}
                     />
                   ) : null}
-                  <SegmentedRow<"word" | "sentence">
-                    label={t("highlight-mode-label", {}, "Highlight")}
-                    value={wordHighlight ? "word" : "sentence"}
-                    onChange={(v) => {
-                      const next = v === "word";
-                      trackToggleEvent("WordHighlight", next);
-                      setWordHighlight(next);
-                    }}
-                    options={[
-                      { value: "word", label: t("highlight-word", {}, "Word") },
-                      {
-                        value: "sentence",
-                        label: t("highlight-sentence", {}, "Sentence"),
-                      },
-                    ]}
-                  />
+                  {!readerLocked.has("highlight") ? (
+                    <SegmentedRow<"word" | "sentence">
+                      label={t("highlight-mode-label", {}, "Highlight")}
+                      value={wordHighlight ? "word" : "sentence"}
+                      onChange={(v) => {
+                        const next = v === "word";
+                        trackToggleEvent("WordHighlight", next);
+                        setWordHighlight(next);
+                      }}
+                      options={[
+                        { value: "word", label: t("highlight-word", {}, "Word") },
+                        {
+                          value: "sentence",
+                          label: t("highlight-sentence", {}, "Sentence"),
+                        },
+                      ]}
+                    />
+                  ) : null}
                 </>
               ) : null}
             </>
@@ -148,11 +154,8 @@ export function SettingsTab() {
         </SettingsSection>
       ) : null}
 
-      {!dockLayoutLocked ? (
-        <SettingsSection title={t("settings-section-toolbar", {}, "Toolbar")}>
-          <DockLayoutPicker />
-        </SettingsSection>
-      ) : null}
+      {/* The toolbar layout is designed per book in the Studio Reader step
+          (`src/reader-ui.json`), so readers have no picker for it. */}
 
       {showAccessibilitySection ? (
         <SettingsSection
@@ -204,7 +207,7 @@ export function SettingsTab() {
         </SettingsSection>
       ) : null}
 
-      {features.showAutoHideButton !== false ? (
+      {features.showAutoHideButton !== false && !readerLocked.has("autoHideMenus") ? (
         <SettingsSection title={t("settings-section-behavior", {}, "Behavior")}>
           <ToggleRow
             label={t("state-label", {}, "Auto-hide menus")}

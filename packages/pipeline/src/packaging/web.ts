@@ -50,11 +50,12 @@ import {
   googleFontsCss2Url,
   primaryFontFamily,
 } from "@adt/types"
-import { reflowableFontChain, bookBodyFont, bookFontFamilyChain } from "@adt/types"
+import { reflowableFontChain, bookBodyFont, bookFontFamilyChain, ReaderUiConfig } from "@adt/types"
 import { bundleGoogleFontsIntoCss } from "../google-fonts-bundle.js"
 import { currentBookImageSrc } from "../book-image-url.js"
 import {
   bundleBookFontsIntoCss,
+  bundleReaderFontIntoCss,
   readBookFontRegistry,
   resolveFontsCacheDir,
 } from "../fonts-bundle.js"
@@ -1239,6 +1240,12 @@ async function buildWebPackage(
   options.signal?.throwIfAborted()
   if (bundledFonts.length > 0) {
     progress.emit({ type: "step-progress", step, message: `Bundled fonts: ${bundledFonts.join(", ")}` })
+  }
+  const readerFont = readerGoogleFont(readerOverlay.files)
+  if (readerFont && ![...bundledBookFonts, ...bundledFonts].includes(readerFont)) {
+    await bundleReaderFontIntoCss(adtDir, readerFont, fontsCacheDir)
+    options.signal?.throwIfAborted()
+    progress.emit({ type: "step-progress", step, message: `Bundled reader font: ${readerFont}` })
   }
 
   // Round-trip metadata is written after every supported projection is final,
@@ -2565,6 +2572,17 @@ function convertLatexInFragment(html: string): string {
 // ---------------------------------------------------------------------------
 
 export const READER_GLOBALS_CSS = "styles/globals.css"
+
+export function readerGoogleFont(files: ReaderOverlayFile[]): string | null {
+  const content = files.find((file) => file.path === "reader-ui.json")?.content
+  if (!content) return null
+  try {
+    const parsed = ReaderUiConfig.safeParse(JSON.parse(content))
+    return parsed.success ? (parsed.data.google_font ?? null) : null
+  } catch {
+    return null
+  }
+}
 
 async function installCustomReaderBundle(
   files: ReaderOverlayFile[],

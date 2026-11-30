@@ -25,6 +25,7 @@ import { loadTimecodes } from "@/features/audio/runtime/tts-loader"
 import { hasPersistedValue, setStorageMode, studioPreviewBookLabel } from "@/shared/state/persist"
 import {
   appConfigAtom,
+  appFeaturesAtom,
   isSettingLocked,
   type AppConfig,
   type LockableSetting,
@@ -61,6 +62,9 @@ import {
 } from "@/features/glossary/lib/highlight"
 import { locateGlossaryTerm } from "@/features/glossary/lib/locate"
 import { initAnalytics } from "@/shared/lib/analytics"
+import { applyReaderUi, designIconSize } from "@/features/reader-ui/runtime/reader-ui"
+import type { ReaderUi } from "@adt/types/reader-ui"
+import readerUiDesign from "@/reader-ui.json"
 import { installShowContentFallback, showMainContent } from "@/shared/lib/errors"
 import { activityModeAtom, isActivityPageAtom } from "@/features/activity/state/activity.atoms"
 import { initializeQuizActivity } from "@/features/activity/runtime/activity-quiz"
@@ -137,7 +141,7 @@ function applyConfiguredSettings(config: AppConfig): void {
   )
   seed("dockLayout", "dockAlign", dockAlignAtom, defaults?.dockLayout?.align)
   seed("theme", "theme", themeAtom, defaults?.theme)
-  seed("iconSize", "iconSize", iconSizeAtom, defaults?.iconSize)
+  seed("iconSize", "iconSize", iconSizeAtom, defaults?.iconSize ?? designIconSize(config.readerUi))
   seed("reduceMotion", "reduceMotion", reduceMotionAtom, defaults?.reduceMotion)
 }
 
@@ -255,10 +259,11 @@ export async function bootRuntime(): Promise<void> {
 
   const store = getDefaultStore()
   try {
-    const config = await loadAppConfig()
+    const config = { ...(await loadAppConfig()), readerUi: readerUiDesign as ReaderUi }
     store.set(appConfigAtom, config)
     setStorageMode(pickStorageMode(config))
     applyConfiguredSettings(config)
+    applyReaderUi(config.readerUi)
 
     const htmlLang = document.documentElement.getAttribute("lang")
     const persisted = readPersistedLanguage()
@@ -333,12 +338,15 @@ function applyDOMTranslations(): void {
   const store = getDefaultStore()
   const translations = store.get(translationsAtom)
   const images = store.get(imageFilesAtom)
-  const easyReadMode = store.get(easyReadModeAtom) as boolean
+  const features = store.get(appFeaturesAtom)
+  const easyReadMode = (store.get(easyReadModeAtom) as boolean) && features.easyRead !== false
   applyTranslationsToDOM(translations, { easyReadMode })
   applyImageVariants(images)
 
   const glossaryEnabled =
-    (store.get(glossaryModeAtom) as boolean) && !(store.get(embedModeAtom) as boolean)
+    (store.get(glossaryModeAtom) as boolean) &&
+    features.glossary !== false &&
+    !(store.get(embedModeAtom) as boolean)
   if (glossaryEnabled) {
     const glossaryData = store.get(glossaryDataAtom)
     // Always wipe stale spans first so a re-apply (e.g. on language change)
@@ -388,11 +396,13 @@ export function subscribeLanguageChanges(): () => void {
   })
 
   const unsubEasyRead = store.sub(easyReadModeAtom, () => applyDOMTranslations())
+  const unsubFeatures = store.sub(appFeaturesAtom, () => applyDOMTranslations())
 
   return () => {
     disposed = true
     unsubLanguage()
     unsubEasyRead()
+    unsubFeatures()
   }
 }
 

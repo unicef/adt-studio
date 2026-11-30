@@ -20,6 +20,7 @@ import {
   TooltipTrigger,
 } from "@/shared/ui/tooltip"
 import { glossaryDataAtom } from "@/features/glossary/state/glossary.atoms"
+import { appFeaturesAtom } from "@/shared/state/config.atoms"
 import { SignLanguageVideo } from "@/features/glossary/components/SignLanguageVideo"
 import {
   dockMenuValueAtom,
@@ -47,7 +48,7 @@ const FALLBACK_RECT: DOMRect = {
 export function GlossaryTermPopover() {
   const { t } = useTranslation()
   const data = useAtomValue(glossaryDataAtom)
-  const enabled = useAtomValue(glossaryModeAtom) as boolean
+  const enabled = (useAtomValue(glossaryModeAtom) as boolean) && useAtomValue(appFeaturesAtom).glossary !== false
   const setDockMenuValue = useSetAtom(dockMenuValueAtom)
   const setSelected = useSetAtom(selectedGlossaryTermAtom)
 
@@ -195,7 +196,7 @@ export function GlossaryTermPopover() {
                     size="sm"
                     onClick={handleViewInGlossary}
                     title={t("glossary-view-term") || "View in glossary"}
-                    className="text-blue-600 border-blue-600 hover:bg-blue-50 dark:text-blue-300 dark:border-blue-400 dark:hover:bg-blue-950/40"
+                    className="text-primary border-primary hover:bg-primary/10"
                   >
                     <BookOpen className="w-4 h-4 mr-1" aria-hidden="true" />
                     {t("glossary-view-term") || "View in glossary"}

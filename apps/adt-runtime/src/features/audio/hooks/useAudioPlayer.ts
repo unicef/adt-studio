@@ -24,6 +24,7 @@ import {
 } from "@/features/language/state/language.atoms"
 import { pageEpochAtom } from "@/features/navigation/state/nav.atoms"
 import { easyReadModeAtom } from "@/shared/state/ui.atoms"
+import { appFeaturesAtom } from "@/shared/state/config.atoms"
 import {
   clearBlockHighlight,
   clearWordHighlight,
@@ -164,15 +165,16 @@ export function useAudioPlayer(): UseAudioPlayer {
   const speechTexts = useAtomValue(speechTextsAtom)
   const language = useAtomValue(currentLanguageAtom) as string
   const audioLanguage = useAtomValue(audioLanguageAtom)
-  const easyReadMode = useAtomValue(easyReadModeAtom) as boolean
+  const features = useAtomValue(appFeaturesAtom)
+  const easyReadMode = (useAtomValue(easyReadModeAtom) as boolean) && features.easyRead !== false
   const speed = useAtomValue(audioSpeedAtom) as number
   const volume = useAtomValue(audioVolumeAtom) as number
-  const autoplayMode = useAtomValue(autoplayModeAtom) as boolean
-  const readAloudMode = useAtomValue(readAloudModeAtom) as boolean
+  const autoplayMode = (useAtomValue(autoplayModeAtom) as boolean) && features.autoplay !== false
+  const readAloudMode = (useAtomValue(readAloudModeAtom) as boolean) && features.readAloud !== false
   const setReadAloudMode = useSetAtom(readAloudModeAtom)
   const pageEpoch = useAtomValue(pageEpochAtom)
   const wordHighlightMode = useAtomValue(wordHighlightModeAtom) as boolean
-  const describeImagesMode = useAtomValue(describeImagesModeAtom) as boolean
+  const describeImagesMode = (useAtomValue(describeImagesModeAtom) as boolean) && features.describeImages !== false
   const timecodeMaps = useAtomValue(timecodeMapsAtom)
   const timecodeMap = timecodeMaps[narratorVoice]
   const wordHighlightModeRef = useRef(wordHighlightMode)

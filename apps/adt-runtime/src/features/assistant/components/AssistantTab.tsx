@@ -1,7 +1,7 @@
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { ChevronRight } from "lucide-react"
 import { ToggleRow } from "@/features/settings/components/ToggleRow"
-import { appConfigAtom } from "@/shared/state/config.atoms"
+import { appFeaturesAtom } from "@/shared/state/config.atoms"
 import {
   autoplayModeAtom,
   describeImagesModeAtom,
@@ -25,7 +25,7 @@ import { trackToggleEvent } from "@/shared/lib/analytics"
  */
 export function AssistantTab() {
   const { t } = useTranslation()
-  const features = useAtomValue(appConfigAtom).features
+  const features = useAtomValue(appFeaturesAtom)
 
   const [easyRead, setEasyRead] = useAtom(easyReadModeAtom)
   const [readAloud, setReadAloud] = useAtom(readAloudModeAtom)
