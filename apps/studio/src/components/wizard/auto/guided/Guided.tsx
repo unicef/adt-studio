@@ -23,6 +23,7 @@ import { CheckFlow } from "./check/CheckFlow"
 import { confirmedVariety } from "./check/screens"
 import { CheckBars } from "./check/CheckBars"
 import { CheckSays } from "./check/CheckSays"
+import { CheckSaysContext } from "./check/WizardReply"
 import { useCheck } from "./check/useCheck"
 import { useScreenValues } from "./check/useScreenValues"
 import { CreatePanel, CreateSays } from "./CreatePanel"
@@ -247,14 +248,20 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
                   checkBars={bars}
                 />
               </div>
-              <div className={cn("gd-col mx-auto mt-7 w-full lg:mt-9 [@media(max-height:800px)]:mt-3", column)}>
+              <div className={cn("gd-col mx-auto mt-7 w-full lg:mt-9 [@media(max-height:800px)]:mt-3", column, shown === "check" && "mt-6 lg:mt-8")}>
                 <div className="min-w-0">
-                  <Bubble swap={swap} busy={busy} away={shown === "upload" && !flow.file && tour !== null}>
-                    {says}
-                  </Bubble>
-                  <Morph swap={`${shown}-${!!panel}`} name="gd-panel" className="-mx-2 mt-4 [@media(max-height:800px)]:mt-3" inner="px-2 pb-3 pt-1">
-                    {panel}
-                  </Morph>
+                  {/* On Check each screen asks its question first and the assistant answers under it
+                      (check/WizardReply), so its words go to the screen instead of a line above it. */}
+                  {shown !== "check" && (
+                    <Bubble swap={swap} busy={busy} away={shown === "upload" && !flow.file && tour !== null}>
+                      {says}
+                    </Bubble>
+                  )}
+                  <CheckSaysContext.Provider value={shown === "check" ? says : null}>
+                    <Morph swap={`${shown}-${!!panel}`} name="gd-panel" className={cn("-mx-2 mt-4 [@media(max-height:800px)]:mt-3", shown === "check" && "mt-0")} inner="px-2 pb-3 pt-1">
+                      {panel}
+                    </Morph>
+                  </CheckSaysContext.Provider>
                 </div>
               </div>
             </div>

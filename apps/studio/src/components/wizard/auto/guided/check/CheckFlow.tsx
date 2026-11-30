@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { ArrowLeft, Check as CheckIcon, Sparkles } from "lucide-react"
+import { ArrowLeft, Check as CheckIcon, Languages, Sparkles } from "lucide-react"
 import type { SetupRecommendation } from "@adt/types"
 import { cn } from "@/lib/utils"
 import { useCreate } from "./nameField"
@@ -8,13 +8,18 @@ import { PrimaryButton } from "../../../core/ui"
 import { LC_PRIMARY } from "../shared/Create"
 import type { Answers } from "../shared/useAnswers"
 import { ActivitiesScreen } from "./screens/ActivitiesScreen"
+import { QUESTION } from "./SurePick"
+import { useCheckSays, WizardReply } from "./WizardReply"
 import { KindScreen } from "./screens/KindScreen"
 import { LanguageScreen } from "./screens/LanguageScreen"
 import { LookScreen } from "./screens/LookScreen"
 import { NameScreen } from "./screens/NameScreen"
 import { PagesScreen } from "./screens/PagesScreen"
 import { SpreadsScreen } from "./screens/SpreadsScreen"
-import { activityFacts, screenFacts, screenSure, type ScreenId } from "./screens"
+import { activityFacts, bookLanguage, screenFacts, screenSure, type ScreenId } from "./screens"
+import { focusVariety, varietyMissing } from "./screens/LanguageChoice"
+import { useStore } from "@tanstack/react-form"
+import { useWizardForm } from "../../../core/wizardForm"
 import type { Check } from "./useCheck"
 import { screenTitle } from "./words"
 
@@ -56,7 +61,26 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, a
   const index = screens.indexOf(at)
   const last = at === "name"
   // Pages is the user's own pick, so it just continues; the others are sure unless the engine asked.
-  const sure = at !== "pages" && screenSure(rec, derived.current, at)
+  // A language spoken in several countries needs its variety picked before the flow goes on.
+  const form = useWizardForm()
+  const editing = useStore(form.store, (st) => st.values.editingLanguage).trim()
+  const noVariety = varietyMissing(editing, bookLanguage(rec))
+  // Until it's picked, the button leads there instead of going on (on Language: it takes focus to
+  // the varieties; on the summary, if Language was skipped: back to Language). It never sits disabled.
+  const blocked = noVariety && (at === "language" || last)
+  // The moment the variety is picked, the button that just woke up pulses once.
+  const [woke, setWoke] = useState(false)
+  const wasBlocked = useRef(blocked)
+  useEffect(() => {
+    if (wasBlocked.current && !blocked) {
+      setWoke(true)
+      const t = window.setTimeout(() => setWoke(false), 1000)
+      wasBlocked.current = blocked
+      return () => window.clearTimeout(t)
+    }
+    wasBlocked.current = blocked
+  }, [blocked])
+  const sure = at !== "pages" && !(at === "language" && noVariety) && screenSure(rec, derived.current, at)
   const create = useCreate(onCreate)
   const heading = useRef<HTMLHeadingElement>(null)
   const moved = useRef(false)
@@ -85,6 +109,11 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, a
   }, [at])
   const primary = () => {
     if (locked || performance.now() - since.current < SETTLE_MS) return
+    if (blocked) {
+      if (last) check.go("language", true)
+      else focusVariety()
+      return
+    }
     if (last) return create()
     // The answers on this screen are settled now (the guess, unless another was picked).
     for (const f of screenFacts(rec, derived.current, at)) if (f.ask && !(f.id in chat.answers)) chat.answer(f.id, derived.current[f.id])
@@ -121,9 +150,12 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, a
     return () => window.removeEventListener("keydown", onKey)
   }, [active])
 
+  const says = useCheckSays()
+  // Two questions on Activities: the screen's name is its title, the assistant speaks once under it, and each question is a sub-heading.
+  const titled = at === "pages" || at === "name" || (at === "activities" && facts.length > 1)
   let body: ReactNode = null
   if (at === "kind") body = <KindScreen rec={rec} chat={chat} file={file} />
-  else if (at === "language") body = <LanguageScreen rec={rec} />
+  else if (at === "language") body = <LanguageScreen rec={rec} missing={noVariety} />
   else if (at === "look") body = <LookScreen rec={rec} chat={chat} file={file} />
   else if (at === "spreads") body = <SpreadsScreen rec={rec} chat={chat} file={file} />
   else if (at === "pages") body = <PagesScreen pageCount={pageCount} />
@@ -133,10 +165,13 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, a
   return (
     <section ref={section} aria-labelledby={HEADING} inert={locked} className="flex flex-col">
       <div key={at} data-dir={dir} className="gd-screen-in -mx-2 flex flex-col gap-3 px-2 pb-2 pt-1 lg:gap-4">
-        {/* The decision leads: the screen's name is for screen readers, and the count and switch live in the bottom bar. */}
-        <h2 id={HEADING} ref={heading} tabIndex={-1} className="sr-only">
-          {i18n._(screenTitle(at, facts))}
+        {/* The decision leads: a screen that asks a question shows it as its title (and the assistant
+            answers under it), so its name here is for screen readers; Pages and the summary ask none,
+            so their name is their title, with the assistant's words under it. The count lives in the bottom bar. */}
+        <h2 id={HEADING} ref={heading} tabIndex={-1} className={titled ? cn(QUESTION, "outline-none") : "sr-only"}>
+          {at === "pages" ? <Trans>Which pages should I convert?</Trans> : i18n._(screenTitle(at, facts))}
         </h2>
+        {titled && says != null && <WizardReply says={says} className="mb-1" />}
         {body}
       </div>
       {/* The bar stays at the bottom of the window, so the button never moves; the space above keeps it off the content. */}
@@ -163,8 +198,14 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, a
               ))}
             </span>
           </div>
-          <div className="flex items-center gap-2">
-            {!last && !check.returning && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {/* On the summary, why the button goes back: next to it, where the eye goes to continue. */}
+            {blocked && last && (
+              <span id="gd-blocked" className="text-[13.5px] font-medium text-[var(--lc-accent-text)]">
+                <Trans>The book&apos;s language needs its variety.</Trans>
+              </span>
+            )}
+            {!last && !check.returning && !blocked && (
               <button type="button" onClick={check.end} className="hidden min-h-11 items-center rounded-full px-3 text-[13.5px] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground sm:inline-flex">
                 <Trans>Skip to the end</Trans>
               </button>
@@ -178,11 +219,13 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, a
             <PrimaryButton
               onClick={primary}
               disabled={locked}
-              icon={last ? <Sparkles className="size-4" /> : sure ? <CheckIcon className="size-4" /> : undefined}
+              describedBy={blocked && last ? "gd-blocked" : undefined}
+              pulse={woke}
+              icon={blocked ? last ? <ArrowLeft className="size-4" /> : <Languages className="size-4" /> : last ? <Sparkles className="size-4" /> : sure ? <CheckIcon className="size-4" /> : undefined}
               className={cn(LC_PRIMARY, "min-w-[148px] lg:h-12 lg:min-w-[168px] lg:px-7 lg:text-[15.5px]")}
             >
-              <span key={last ? "last" : check.returning ? "return" : sure ? "sure" : "go"} className="gd-bar-in">
-                {last ? <Trans>Set up book</Trans> : check.returning ? <Trans>Back to the summary</Trans> : sure ? <Trans>Looks right</Trans> : <Trans>Continue</Trans>}
+              <span key={blocked ? "leads" : last ? "last" : check.returning ? "return" : sure ? "sure" : "go"} className="gd-bar-in">
+                {blocked ? <Trans>Pick the variety</Trans> : last ? <Trans>Set up book</Trans> : check.returning ? <Trans>Back to the summary</Trans> : sure ? <Trans>Looks right</Trans> : <Trans>Continue</Trans>}
               </span>
             </PrimaryButton>
           </div>

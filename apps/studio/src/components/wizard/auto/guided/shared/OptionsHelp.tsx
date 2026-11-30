@@ -1,3 +1,4 @@
+import { TermTag } from "./TermTag"
 import { useId, useState, type ReactNode } from "react"
 import type { MessageDescriptor } from "@lingui/core"
 import { Trans, useLingui } from "@lingui/react/macro"
@@ -180,7 +181,10 @@ function CardBody({ o, options, rec, page, file, show }: BodyProps) {
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex items-center gap-2.5">
             <WizardPose pose="hello" size={48} className="-my-1 shrink-0" />
-            <p className="text-[22px] font-semibold leading-tight tracking-[-0.01em]">{o.label}</p>
+            <p className="flex flex-wrap items-center gap-2 text-[22px] font-semibold leading-tight tracking-[-0.01em]">
+              {o.label}
+              {o.term && <TermTag className="text-[12.5px]">{o.term}</TermTag>}
+            </p>
           </div>
           <DialogDescription className="text-[15.5px] leading-relaxed text-muted-foreground">{o.more ?? o.line}</DialogDescription>
           {o.why && (

@@ -6,7 +6,7 @@ import { languageName } from "../shared/languageName"
 import { useWizardForm } from "../../../core/wizardForm"
 import type { Derived } from "../shared/useAnswers"
 import { plainTitle } from "../shared/words"
-import { FACT_SHORT } from "../../engine/words"
+import { FACT_SHORT, SETTING_TERM } from "../../engine/words"
 import { activityFacts, bookLanguage, type ScreenId } from "./screens"
 
 /** What each screen settled, in a few words, for the list of screens and the summary. */
@@ -20,7 +20,10 @@ export function useScreenValues(rec: SetupRecommendation | null, derived: Derive
   if (!rec || !derived) return null
   const plain = (id: Parameters<typeof plainTitle>[0]) => {
     const words = plainTitle(id, derived.effective[id]?.value)
-    return words ? i18n._(words) : String(derived.effective[id]?.value ?? "")
+    const name = words ? i18n._(words) : String(derived.effective[id]?.value ?? "")
+    // The industry term after the plain name ("Two facing pages joined (Spread)"), so publishers recognise it.
+    const term = SETTING_TERM[id]?.[String(derived.effective[id]?.value)]
+    return term ? t`${name} (${i18n._(term)})` : name
   }
   const pages = scope === "split" ? t`Split into parts` : scope === "range" && (start > 1 || end < pageCount) ? start === end ? t`Page ${start}` : t`Pages ${start}–${end}` : plural(pageCount, { one: "The only page", other: "All # pages" })
   const facts = activityFacts(rec, derived.current)
@@ -39,6 +42,10 @@ export function useScreenValues(rec: SetupRecommendation | null, derived: Derive
     .join(" · ")
   const found = bookLanguage(rec)
   const language = editing ? languageName(editing, i18n.locale, true) : found ? languageName(found, i18n.locale, true) : t`The book's own`
+  // The kind as the Kind screen names it ("A story"), the answer picked there; the preset's own name only without one.
+  const genre = derived.current.genre
+  const kindWords = genre ? FACT_SHORT.genre[String(genre)] : undefined
+  const kind = kindWords ? i18n._(kindWords) : plain("preset")
   // eslint-disable-next-line lingui/no-unlocalized-strings -- setting ids
-  return { kind: plain("preset"), language, look: plain("renderStrategy"), spreads: plain("pageGrouping"), pages, activities, name: "" }
+  return { kind, language, look: plain("renderStrategy"), spreads: plain("pageGrouping"), pages, activities, name: "" }
 }

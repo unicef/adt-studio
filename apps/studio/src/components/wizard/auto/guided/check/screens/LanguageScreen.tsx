@@ -51,7 +51,7 @@ function LanguageStamp({ code }: { code: string | null }) {
  * (language first, then variety). The editing language stays empty unless the user picks, so a
  * wrong guess can never translate the book; a variety of the same language never translates.
  */
-export function LanguageScreen({ rec }: { rec: SetupRecommendation }) {
+export function LanguageScreen({ rec, missing = false }: { rec: SetupRecommendation; /** No variety picked yet: the choice is highlighted as what to do next. */ missing?: boolean }) {
   const form = useWizardForm()
   const [help, setHelp] = useState(false)
   // The assistant's bubble offers this explanation ("Not sure? I can explain ...").
@@ -60,9 +60,9 @@ export function LanguageScreen({ rec }: { rec: SetupRecommendation }) {
   const nameOf = useLanguageName()
   const shown = picked ?? found
   const source = rec.language?.source
-  // Picking the language found in the book (as it was found) is the same as picking nothing.
+  // A pick is kept even when it's the variety found in the book: the variety must be confirmed.
   // The change morphs: the picture stays, its bubbles, stamp and the name move to the new words.
-  const pick = (code: string) => morph(() => form.setFieldValue("editingLanguage", code === found ? "" : code))
+  const pick = (code: string) => morph(() => form.setFieldValue("editingLanguage", code))
   return (
     <SurePick
       picture={
@@ -71,7 +71,7 @@ export function LanguageScreen({ rec }: { rec: SetupRecommendation }) {
           <LanguageStamp code={shown} />
         </span>
       }
-      label={<Trans>Language of the book</Trans>}
+      label={<Trans>What language is the book in?</Trans>}
       title={shown ? nameOf(shown, true) : <Trans>The book&apos;s own language</Trans>}
       hint={
         // The badge already says "Your pick": the line says what the pick does.
@@ -89,8 +89,8 @@ export function LanguageScreen({ rec }: { rec: SetupRecommendation }) {
       }
       result={<LanguageHelp open={help} onOpenChange={setHelp} found={found ? nameOf(found) : null} />}
       after={
-        <div className="rounded-[18px] bg-[var(--lc-bubble)] p-4 shadow-[var(--lc-shadow)] lg:p-5">
-          <LanguageChoice code={shown} found={found} source={source} onPick={pick} />
+        <div data-variety-box className={cn("rounded-[18px] bg-[var(--lc-bubble)] p-4 shadow-[var(--lc-shadow)] transition-shadow duration-300 lg:p-5", missing && "ring-2 ring-[var(--gd-step)]")}>
+          <LanguageChoice code={shown} picked={picked ?? ""} found={found} source={source} missing={missing} onPick={pick} />
         </div>
       }
       changed={changed || variety}

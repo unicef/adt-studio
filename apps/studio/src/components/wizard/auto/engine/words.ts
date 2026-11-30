@@ -50,6 +50,27 @@ export const SETTING_NAME: Record<SetupSettingId, MessageDescriptor> = {
   figureExtraction: msg`Maps and labelled drawings`,
 }
 
+/**
+ * The publishing industry's own word for a value, shown beside its plain name so publishers
+ * recognise the feature ("Two facing pages joined" · Spread, "Keep the printed page" · Fixed layout).
+ */
+export const SETTING_TERM: Partial<Record<SetupSettingId, Record<string, MessageDescriptor>>> = {
+  // Each option its own word: the AI's rebuilt page reflows; the page kept as a picture is a print
+  // replica; the picture with live text on top is a fixed layout; the others are made from a template.
+  renderStrategy: {
+    llm: msg`Reflowable`,
+    "llm-overlay": msg`Fixed layout`,
+    fixed_layout: msg`Print replica`,
+    single_column: msg`Template`,
+    two_column: msg`Template`,
+    two_column_story: msg`Template`,
+  },
+  pageGrouping: {
+    single: msg`Single page`,
+    spread: msg`Spread`,
+  },
+}
+
 /** What the picked value means for the finished book. */
 export const SETTING_VALUE: Record<SetupSettingId, Record<string, { name: MessageDescriptor; means: MessageDescriptor }>> = {
   preset: {

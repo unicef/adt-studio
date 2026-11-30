@@ -3,6 +3,7 @@ import { Plural, Trans, useLingui } from "@lingui/react/macro"
 import { CircleHelp } from "lucide-react"
 import { useExplainable } from "../shared/ExplainProvider"
 import { useLanguageName } from "../shared/languageName"
+import { varietyMissing } from "./screens/LanguageChoice"
 import type { SetupRecommendation } from "@adt/types"
 import { FACT_SHORT, RULE_WHY, SETTING_VALUE } from "../../engine/words"
 import { useWizardForm } from "../../../core/wizardForm"
@@ -72,6 +73,15 @@ function LanguageSays({ rec }: { rec: SetupRecommendation }) {
       </p>
     )
   }
+  // Spoken in several countries and no variety picked yet: the user has to say which.
+  if (varietyMissing(picked ?? "", found))
+    return (
+      <p>
+        <Trans>
+          <strong className="font-semibold">Your book is in {name}.</strong> Which variety is it? Pick one below: it sets the spelling and the voices.
+        </Trans>
+      </p>
+    )
   return (
     <p>
       <Trans>
@@ -137,7 +147,17 @@ function Says({ rec, derived, screen, file, pageCount }: Props) {
         </p>
       )
     }
-    return <p>{ask ? i18n._(ask) : why(derived.fromAnswers.renderStrategy?.rule)}</p>
+    if (ask || !layout) return <p>{ask ? i18n._(ask) : why(derived.fromAnswers.renderStrategy?.rule)}</p>
+    // Sure: lead with the pick in bold, as the other screens lead with what was found.
+    const picked = i18n._(layout.name)
+    return (
+      <p>
+        <strong className="font-semibold">
+          <Trans>My pick: {picked}.</Trans>
+        </strong>{" "}
+        {why(derived.fromAnswers.renderStrategy?.rule)}
+      </p>
+    )
   }
   if (screen === "spreads") return <SpreadsSays derived={derived} />
   if (screen === "pages") return <PagesSays pageCount={pageCount} />
@@ -206,7 +226,15 @@ function PagesSays({ pageCount }: { pageCount: number }) {
     )
   return (
     <p>
-      <Plural value={pageCount} one="Pick the pages to convert. The only page is selected." other="Pick the pages to convert. All # are selected." />
+      <strong className="font-semibold">
+        <Plural value={pageCount} one="The only page is selected." other="All # pages are selected." />
+      </strong>
+      {pageCount > 1 && (
+        <>
+          {" "}
+          <Trans>Pick a range if you only need some of them.</Trans>
+        </>
+      )}
     </p>
   )
 }

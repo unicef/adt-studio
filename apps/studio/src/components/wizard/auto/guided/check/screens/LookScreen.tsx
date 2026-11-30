@@ -14,7 +14,10 @@ import { Citation } from "../../shared/Citation"
 import type { Answers } from "../../shared/useAnswers"
 import { plainTitle, SETTING_OPTIONS } from "../../shared/words"
 import { screenFacts } from "../screens"
-import { PICTURE, SurePick } from "../SurePick"
+import { PICTURE, QUESTION, SurePick } from "../SurePick"
+import { useTerm } from "../../shared/TermTag"
+import { CompactOptionsContext } from "../../shared/optionsLayout"
+import { useCheckSays, WizardReply } from "../WizardReply"
 
 type Props = { rec: SetupRecommendation; chat: Answers; file: File | null | undefined }
 
@@ -26,6 +29,7 @@ type Props = { rec: SetupRecommendation; chat: Answers; file: File | null | unde
  */
 function LayoutPick({ rec, chat, file, asked, guessing }: Props & { asked: boolean; /** Asked, and not answered yet. */ guessing: boolean }) {
   const { i18n, t } = useLingui()
+  const termOf = useTerm()
   const derived = chat.derived!
   const value = String(derived.effective.renderStrategy?.value)
   const shown = new Set(SETTING_OPTIONS.renderStrategy.map((o) => String(o.value)))
@@ -44,6 +48,8 @@ function LayoutPick({ rec, chat, file, asked, guessing }: Props & { asked: boole
     (v): LookOption => ({
       value: v,
       label: name(v),
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
+      term: termOf("renderStrategy", v),
       // The card: its name, one line on what you get, and how it's made.
       line: LAYOUT_AT_A_GLANCE[v] ? i18n._(LAYOUT_AT_A_GLANCE[v]!.line) : "",
       more: SETTING_VALUE.renderStrategy[v] ? i18n._(SETTING_VALUE.renderStrategy[v]!.means) : undefined,
@@ -68,6 +74,7 @@ function LayoutPick({ rec, chat, file, asked, guessing }: Props & { asked: boole
       guess: v === derived.fromAnswers.renderStrategy?.value,
     }),
   )
+  const says = useCheckSays()
   const labelId = "gd-layout"
   // eslint-disable-next-line lingui/no-unlocalized-strings -- a source id, never shown
   const changed = derived.source("renderStrategy") === "changed"
@@ -78,17 +85,20 @@ function LayoutPick({ rec, chat, file, asked, guessing }: Props & { asked: boole
   if (asked)
     return (
       <div className="flex flex-col gap-2">
-        <p id={labelId} className="px-1 text-[15px] font-medium">
-          <Trans>How the pages look on screen</Trans>
-        </p>
-        {choices}
+        <h2 id={labelId} className={QUESTION}>
+          <Trans>How should the pages look on screen?</Trans>
+        </h2>
+        {says != null && <WizardReply says={says} className="mb-2 mt-1" />}
+        <CompactOptionsContext.Provider value="all">{choices}</CompactOptionsContext.Provider>
       </div>
     )
   return (
     <SurePick
       picture={<span className={`grid shrink-0 place-items-center p-3 ${PICTURE}`}>{layoutArt(value)}</span>}
-      label={<Trans>How the pages look on screen</Trans>}
+      label={<Trans>How should the pages look on screen?</Trans>}
       title={name(value)}
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
+      term={termOf("renderStrategy", value)}
       hint={means ? i18n._(means) : undefined}
       result={<AtAGlance strategy={value} />}
       badge={!asked}

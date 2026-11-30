@@ -17,14 +17,15 @@ export function Bubble({ swap, busy, away, children }: { swap: string; busy?: bo
   const said = useSwapName<HTMLDivElement>("gd-said")
   return (
     <div className={cn("flex items-start gap-3 transition-opacity duration-300", away && "invisible opacity-0")} aria-hidden={away || undefined}>
-      <span className="lc-avatar mt-0.5 flex" style={away ? undefined : { viewTransitionName: "gd-orb" }}>
-        <Assistant mood={talking ? "talking" : busy ? "thinking" : "idle"} size={44} />
+      <span className="lc-avatar mt-1 flex shrink-0" style={away ? undefined : { viewTransitionName: "gd-orb" }}>
+        <Assistant mood={talking ? "talking" : busy ? "thinking" : "idle"} size={40} />
       </span>
-      <div className="min-w-0 flex-1">
+      {/* Drawn like the reply on Check (check/WizardReply): a white bubble whose tail points at the avatar. */}
+      <div className="relative min-w-0 flex-1 before:absolute before:-left-[8px] before:top-[16px] before:z-[1] before:size-[18px] before:rotate-45 before:rounded-[3px] before:bg-[var(--lc-bubble)] before:content-['']">
         <span className="sr-only">
           {name}:
         </span>
-        <Morph swap={swap} name="gd-bubble" className="gd-bubble lc-bubble rounded-tl-[8px]" inner="px-5 py-4 text-[15.5px] leading-[1.55] lg:px-6 lg:py-5 lg:text-[17px]">
+        <Morph swap={swap} name="gd-bubble" className="gd-bubble rounded-[20px] bg-[var(--lc-bubble)] shadow-[var(--lc-shadow-bubble)]" inner="px-5 py-4 text-[16px] leading-[1.5] lg:text-[17px]">
           <div ref={said}>{children}</div>
         </Morph>
       </div>

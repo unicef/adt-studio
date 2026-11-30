@@ -672,6 +672,10 @@ msgstr "Faltan {missingForCurrentStage} resultados de idioma. Vuelve a ejecutar 
 msgid "{missingForCurrentStage} speech outputs are missing. Re-run to generate the missing items."
 msgstr "Faltan {missingForCurrentStage} resultados de voz. Vuelve a ejecutar para generar los elementos que faltan."
 
+#. placeholder {0}: i18n._(term)
+msgid "{name} ({0})"
+msgstr "{name} ({0})"
+
 msgid "{name}: {setTo}"
 msgstr "{name}: {setTo}"
 
@@ -690,8 +694,11 @@ msgstr "{pageCount, plural, one {# página · leída} other {# páginas · leíd
 msgid "{pageCount, plural, one {# page · reading} other {# pages · reading}}"
 msgstr "{pageCount, plural, one {# página · leyendo} other {# páginas · leyendo}}"
 
-msgid "{pageCount, plural, one {Pick the pages to convert. The only page is selected.} other {Pick the pages to convert. All # are selected.}}"
-msgstr "{pageCount, plural, one {Elige las páginas que quieres convertir. La única página está seleccionada.} other {Elige las páginas que quieres convertir. Las # están seleccionadas.}}"
+#~ msgid "{pageCount, plural, one {Pick the pages to convert. The only page is selected.} other {Pick the pages to convert. All # are selected.}}"
+#~ msgstr "{pageCount, plural, one {Elige las páginas que quieres convertir. La única página está seleccionada.} other {Elige las páginas que quieres convertir. Las # están seleccionadas.}}"
+
+msgid "{pageCount, plural, one {The only page is selected.} other {All # pages are selected.}}"
+msgstr "{pageCount, plural, one {La única página está seleccionada.} other {Las # páginas están seleccionadas.}}"
 
 msgid "{pageCount, plural, one {The only page} other {All # pages}}"
 msgstr "{pageCount, plural, one {La única página} other {Las # páginas}}"
@@ -997,6 +1004,9 @@ msgstr "<0>Tu libro está en {name}.</0> Lo mantendré en {name}."
 
 msgid "<0>Your book is in {name}.</0> I'll make it in {chosen}, without translating it."
 msgstr "<0>Tu libro está en {name}.</0> Lo haré en {chosen}, sin traducirlo."
+
+msgid "<0>Your book is in {name}.</0> Which variety is it? Pick one below: it sets the spelling and the voices."
+msgstr "<0>Tu libro está en {name}.</0> ¿Qué variante es? Elige una abajo: define la ortografía y las voces."
 
 msgid "<0>Your book is laid out in pairs:</0> a page of words faces a page of picture. So I'll keep each pair together on one screen."
 msgstr "<0>Tu libro está organizado en pares:</0> una página de texto frente a una página de imagen. Así que mantendré cada par junto en una pantalla."
@@ -4509,6 +4519,9 @@ msgstr "Distribuir a través de aplicaciones y bibliotecas de lectura compatible
 msgid "Divide the book into equal windows, then export each to hand out."
 msgstr "Divide el libro en ventanas iguales y luego exporta cada una para repartirlas."
 
+msgid "Do pictures run across two pages?"
+msgstr "¿Hay ilustraciones que ocupan dos páginas?"
+
 msgid "Does the reader write or mark answers?"
 msgstr "¿El lector escribe o marca respuestas?"
 
@@ -6227,6 +6240,9 @@ msgstr "¿Qué parte de este libro quieres procesar?"
 msgid "How quizzes work"
 msgstr "Cómo funcionan los cuestionarios"
 
+msgid "How should the pages look on screen?"
+msgstr "¿Cómo deben verse las páginas en pantalla?"
+
 msgid "How the beta works"
 msgstr "Cómo funciona la beta"
 
@@ -6236,8 +6252,8 @@ msgstr "Cómo funciona el glosario"
 msgid "How the pages look"
 msgstr "Cómo se ven las páginas"
 
-msgid "How the pages look on screen"
-msgstr "Cómo se ven las páginas en pantalla"
+#~ msgid "How the pages look on screen"
+#~ msgstr "Cómo se ven las páginas en pantalla"
 
 msgid "How the table of contents works"
 msgstr "Cómo funciona la tabla de contenidos"
@@ -6290,8 +6306,8 @@ msgstr "Lo intentaré de nuevo en cuanto vuelvas a tener conexión."
 msgid "I'm reading some pages to suggest the best settings. This takes a few seconds."
 msgstr "Estoy leyendo algunas páginas para sugerir la mejor configuración. Esto tarda unos segundos."
 
-msgid "I'm sure"
-msgstr "Estoy seguro"
+#~ msgid "I'm sure"
+#~ msgstr "Estoy seguro"
 
 msgid "I've read your book."
 msgstr "Ya leí tu libro."
@@ -6996,8 +7012,8 @@ msgstr "idioma configuración regional traducción lengua"
 msgid "language locale translation region"
 msgstr "idioma localización traducción región"
 
-msgid "Language of the book"
-msgstr "Idioma del libro"
+#~ msgid "Language of the book"
+#~ msgstr "Idioma del libro"
 
 msgid "Language profiles"
 msgstr "Perfiles de idioma"
@@ -7896,6 +7912,9 @@ msgstr "Más de una sección principal"
 msgid "Most books are read one page at a time. If yours has an illustration that spans two facing pages, link those pages so they're processed together as a single spread instead of being split down the middle. Nothing changes until you press Apply."
 msgstr "La mayoría de los libros se leen una página a la vez. Si el tuyo tiene una ilustración que abarca dos páginas enfrentadas, enlaza esas páginas para que se procesen juntas como una sola doble página en lugar de dividirse por la mitad. Nada cambia hasta que pulses Aplicar."
 
+msgid "Most books keep the recommended one."
+msgstr "La mayoría de los libros se quedan con la opción recomendada."
+
 msgid "Most common"
 msgstr "Más común"
 
@@ -7989,6 +8008,9 @@ msgstr "Mi suposición: {label}. {line}."
 
 msgid "My guess: {label}. {line}. {looks}"
 msgstr "Mi suposición: {label}. {line}. {looks}"
+
+msgid "My pick: {picked}."
+msgstr "Mi elección: {picked}."
 
 msgid "My second reading picked this one."
 msgstr "Mi segunda lectura eligió esta."
@@ -8729,8 +8751,8 @@ msgstr "No iniciado"
 msgid "Not started yet"
 msgstr "No iniciado aún"
 
-msgid "Not sure"
-msgstr "No estoy seguro"
+#~ msgid "Not sure"
+#~ msgstr "No estoy seguro"
 
 msgid "Not sure what this changes?"
 msgstr "¿No sabes bien qué cambia esto?"
@@ -9841,6 +9863,9 @@ msgstr "Elige un preajuste y cada ajuste tú mismo, en el asistente clásico."
 msgid "Pick a provider to connect — or skip and add one later."
 msgstr "Elige un proveedor para conectar — o sáltalo y añade uno más tarde."
 
+msgid "Pick a range if you only need some of them."
+msgstr "Elige un intervalo si solo necesitas algunas."
+
 msgid "Pick a source section. Its layout will be applied to this section while keeping this section's content and data-ids."
 msgstr "Elige una sección de origen. Su diseño se aplicará a esta sección manteniendo el contenido y los data-ids de esta sección."
 
@@ -9856,6 +9881,9 @@ msgstr "Elegir del libro"
 msgid "Pick from Book"
 msgstr "Elegir del libro"
 
+msgid "Pick one if it fits your book better."
+msgstr "Elige otra si encaja mejor con tu libro."
+
 msgid "Pick one layout approach."
 msgstr "Elige un enfoque de diseño."
 
@@ -9867,6 +9895,9 @@ msgstr "Elige Único aquí. Más adelante, en la etapa de Extracción, une solo 
 
 msgid "Pick the languages you want to translate to. The book's original language stays as-is."
 msgstr "Elige los idiomas a los que deseas traducir. El idioma original del libro permanece igual."
+
+msgid "Pick the variety"
+msgstr "Elegir la variante"
 
 msgid "Pick this one"
 msgstr "Elegir esta"
@@ -10138,6 +10169,9 @@ msgstr "Principal"
 
 msgid "Print a variable"
 msgstr "Imprimir una variable"
+
+msgid "Print replica"
+msgstr "Réplica impresa"
 
 msgid "Printed page, words rebuilt on top"
 msgstr "Página impresa, con el texto rehecho encima"
@@ -10743,6 +10777,9 @@ msgstr "Referencia"
 
 msgid "Refinement Prompt"
 msgstr "Prompt de refinamiento"
+
+msgid "Reflowable"
+msgstr "Refluible"
 
 msgid "Refresh"
 msgstr "Actualizar"
@@ -12432,6 +12469,9 @@ msgstr "Imagen compuesta única"
 msgid "Single Mode"
 msgstr "Modo Único"
 
+msgid "Single page"
+msgstr "Página única"
+
 msgid "Single Page"
 msgstr "Página Única"
 
@@ -12735,7 +12775,7 @@ msgid "Spot gone"
 msgstr "El punto ya no está"
 
 msgid "Spread"
-msgstr "Extensión"
+msgstr "Doble página"
 
 msgid "Spread {left}–{right}"
 msgstr "Doble página {left}–{right}"
@@ -13425,6 +13465,9 @@ msgstr "Los ejercicios del libro se convierten en actividades que el lector pued
 
 msgid "The book's language"
 msgstr "El idioma del libro"
+
+msgid "The book's language needs its variety."
+msgstr "El idioma del libro necesita su variante."
 
 msgid "The book's language, and what changing it does."
 msgstr "El idioma del libro y qué pasa si lo cambias."
@@ -15452,6 +15495,9 @@ msgstr "¿Cuál es la función principal de las raíces de una planta?"
 msgid "What is this book mostly?"
 msgstr "¿Qué es este libro, sobre todo?"
 
+msgid "What language is the book in?"
+msgstr "¿En qué idioma está el libro?"
+
 msgid "What readers leave on a shared book lands here"
 msgstr "Lo que los lectores dejan en un libro compartido llega aquí"
 
@@ -15553,6 +15599,9 @@ msgstr "Qué motor ejecuta la tubería de extracción y generación."
 
 msgid "Which pages"
 msgstr "Qué páginas"
+
+msgid "Which pages should I convert?"
+msgstr "¿Qué páginas convierto?"
 
 msgid "Which process releases oxygen?"
 msgstr "¿Qué proceso libera oxígeno?"

@@ -672,6 +672,10 @@ msgstr "{missingForCurrentStage} language outputs are missing. Re-run to fill th
 msgid "{missingForCurrentStage} speech outputs are missing. Re-run to generate the missing items."
 msgstr "{missingForCurrentStage} speech outputs are missing. Re-run to generate the missing items."
 
+#. placeholder {0}: i18n._(term)
+msgid "{name} ({0})"
+msgstr "{name} ({0})"
+
 msgid "{name}: {setTo}"
 msgstr "{name}: {setTo}"
 
@@ -690,8 +694,11 @@ msgstr "{pageCount, plural, one {# page · read} other {# pages · read}}"
 msgid "{pageCount, plural, one {# page · reading} other {# pages · reading}}"
 msgstr "{pageCount, plural, one {# page · reading} other {# pages · reading}}"
 
-msgid "{pageCount, plural, one {Pick the pages to convert. The only page is selected.} other {Pick the pages to convert. All # are selected.}}"
-msgstr "{pageCount, plural, one {Pick the pages to convert. The only page is selected.} other {Pick the pages to convert. All # are selected.}}"
+#~ msgid "{pageCount, plural, one {Pick the pages to convert. The only page is selected.} other {Pick the pages to convert. All # are selected.}}"
+#~ msgstr "{pageCount, plural, one {Pick the pages to convert. The only page is selected.} other {Pick the pages to convert. All # are selected.}}"
+
+msgid "{pageCount, plural, one {The only page is selected.} other {All # pages are selected.}}"
+msgstr "{pageCount, plural, one {The only page is selected.} other {All # pages are selected.}}"
 
 msgid "{pageCount, plural, one {The only page} other {All # pages}}"
 msgstr "{pageCount, plural, one {The only page} other {All # pages}}"
@@ -997,6 +1004,9 @@ msgstr "<0>Your book is in {name}.</0> I'll keep it in {name}."
 
 msgid "<0>Your book is in {name}.</0> I'll make it in {chosen}, without translating it."
 msgstr "<0>Your book is in {name}.</0> I'll make it in {chosen}, without translating it."
+
+msgid "<0>Your book is in {name}.</0> Which variety is it? Pick one below: it sets the spelling and the voices."
+msgstr "<0>Your book is in {name}.</0> Which variety is it? Pick one below: it sets the spelling and the voices."
 
 msgid "<0>Your book is laid out in pairs:</0> a page of words faces a page of picture. So I'll keep each pair together on one screen."
 msgstr "<0>Your book is laid out in pairs:</0> a page of words faces a page of picture. So I'll keep each pair together on one screen."
@@ -4509,6 +4519,9 @@ msgstr "Distribute through Readium-compatible reading apps and libraries."
 msgid "Divide the book into equal windows, then export each to hand out."
 msgstr "Divide the book into equal windows, then export each to hand out."
 
+msgid "Do pictures run across two pages?"
+msgstr "Do pictures run across two pages?"
+
 msgid "Does the reader write or mark answers?"
 msgstr "Does the reader write or mark answers?"
 
@@ -6227,6 +6240,9 @@ msgstr "How much of this book do you want to process?"
 msgid "How quizzes work"
 msgstr "How quizzes work"
 
+msgid "How should the pages look on screen?"
+msgstr "How should the pages look on screen?"
+
 msgid "How the beta works"
 msgstr "How the beta works"
 
@@ -6236,8 +6252,8 @@ msgstr "How the glossary works"
 msgid "How the pages look"
 msgstr "How the pages look"
 
-msgid "How the pages look on screen"
-msgstr "How the pages look on screen"
+#~ msgid "How the pages look on screen"
+#~ msgstr "How the pages look on screen"
 
 msgid "How the table of contents works"
 msgstr "How the table of contents works"
@@ -6290,8 +6306,8 @@ msgstr "I'll try again as soon as you're back online."
 msgid "I'm reading some pages to suggest the best settings. This takes a few seconds."
 msgstr "I'm reading some pages to suggest the best settings. This takes a few seconds."
 
-msgid "I'm sure"
-msgstr "I'm sure"
+#~ msgid "I'm sure"
+#~ msgstr "I'm sure"
 
 msgid "I've read your book."
 msgstr "I've read your book."
@@ -6996,8 +7012,8 @@ msgstr "language locale translation"
 msgid "language locale translation region"
 msgstr "language locale translation region"
 
-msgid "Language of the book"
-msgstr "Language of the book"
+#~ msgid "Language of the book"
+#~ msgstr "Language of the book"
 
 msgid "Language profiles"
 msgstr "Language profiles"
@@ -7896,6 +7912,9 @@ msgstr "More than one main section"
 msgid "Most books are read one page at a time. If yours has an illustration that spans two facing pages, link those pages so they're processed together as a single spread instead of being split down the middle. Nothing changes until you press Apply."
 msgstr "Most books are read one page at a time. If yours has an illustration that spans two facing pages, link those pages so they're processed together as a single spread instead of being split down the middle. Nothing changes until you press Apply."
 
+msgid "Most books keep the recommended one."
+msgstr "Most books keep the recommended one."
+
 msgid "Most common"
 msgstr "Most common"
 
@@ -7989,6 +8008,9 @@ msgstr "My guess: {label}. {line}."
 
 msgid "My guess: {label}. {line}. {looks}"
 msgstr "My guess: {label}. {line}. {looks}"
+
+msgid "My pick: {picked}."
+msgstr "My pick: {picked}."
 
 msgid "My second reading picked this one."
 msgstr "My second reading picked this one."
@@ -8729,8 +8751,8 @@ msgstr "Not started"
 msgid "Not started yet"
 msgstr "Not started yet"
 
-msgid "Not sure"
-msgstr "Not sure"
+#~ msgid "Not sure"
+#~ msgstr "Not sure"
 
 msgid "Not sure what this changes?"
 msgstr "Not sure what this changes?"
@@ -9841,6 +9863,9 @@ msgstr "Pick a preset and choose every setting yourself, in the classic wizard."
 msgid "Pick a provider to connect — or skip and add one later."
 msgstr "Pick a provider to connect — or skip and add one later."
 
+msgid "Pick a range if you only need some of them."
+msgstr "Pick a range if you only need some of them."
+
 msgid "Pick a source section. Its layout will be applied to this section while keeping this section's content and data-ids."
 msgstr "Pick a source section. Its layout will be applied to this section while keeping this section's content and data-ids."
 
@@ -9856,6 +9881,9 @@ msgstr "Pick from book"
 msgid "Pick from Book"
 msgstr "Pick from Book"
 
+msgid "Pick one if it fits your book better."
+msgstr "Pick one if it fits your book better."
+
 msgid "Pick one layout approach."
 msgstr "Pick one layout approach."
 
@@ -9867,6 +9895,9 @@ msgstr "Pick Single here. Later, in the Extract stage, you merge just the few pa
 
 msgid "Pick the languages you want to translate to. The book's original language stays as-is."
 msgstr "Pick the languages you want to translate to. The book's original language stays as-is."
+
+msgid "Pick the variety"
+msgstr "Pick the variety"
 
 msgid "Pick this one"
 msgstr "Pick this one"
@@ -10138,6 +10169,9 @@ msgstr "Primary"
 
 msgid "Print a variable"
 msgstr "Print a variable"
+
+msgid "Print replica"
+msgstr "Print replica"
 
 msgid "Printed page, words rebuilt on top"
 msgstr "Printed page, words rebuilt on top"
@@ -10743,6 +10777,9 @@ msgstr "Reference"
 
 msgid "Refinement Prompt"
 msgstr "Refinement Prompt"
+
+msgid "Reflowable"
+msgstr "Reflowable"
 
 msgid "Refresh"
 msgstr "Refresh"
@@ -12432,6 +12469,9 @@ msgstr "Single composited image"
 msgid "Single Mode"
 msgstr "Single Mode"
 
+msgid "Single page"
+msgstr "Single page"
+
 msgid "Single Page"
 msgstr "Single Page"
 
@@ -13425,6 +13465,9 @@ msgstr "The book's exercises become activities the reader can answer on screen."
 
 msgid "The book's language"
 msgstr "The book's language"
+
+msgid "The book's language needs its variety."
+msgstr "The book's language needs its variety."
 
 msgid "The book's language, and what changing it does."
 msgstr "The book's language, and what changing it does."
@@ -15452,6 +15495,9 @@ msgstr "What is the main role of a plant's roots?"
 msgid "What is this book mostly?"
 msgstr "What is this book mostly?"
 
+msgid "What language is the book in?"
+msgstr "What language is the book in?"
+
 msgid "What readers leave on a shared book lands here"
 msgstr "What readers leave on a shared book lands here"
 
@@ -15553,6 +15599,9 @@ msgstr "Which engine runs the extraction and generation pipeline."
 
 msgid "Which pages"
 msgstr "Which pages"
+
+msgid "Which pages should I convert?"
+msgstr "Which pages should I convert?"
 
 msgid "Which process releases oxygen?"
 msgstr "Which process releases oxygen?"
