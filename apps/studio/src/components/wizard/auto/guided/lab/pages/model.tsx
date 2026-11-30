@@ -1,9 +1,10 @@
 /* eslint-disable lingui/no-unlocalized-strings -- dev-only design lab, never shipped */
-import { useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { useStore } from "@tanstack/react-form"
 import type { SetupRecommendation } from "@adt/types"
-import { FlaskConical, Scissors } from "lucide-react"
+import { Scissors } from "lucide-react"
 import { Collapsible } from "@/components/ui/collapsible"
+import { PageRangeField } from "@/components/ui/page-range-field"
 import { cn } from "@/lib/utils"
 import { SCOPE_LINK, SplitExplained } from "../../../../core/fields/scope"
 import { usePageThumb } from "../../../../core/pdf/usePageThumb"
@@ -11,7 +12,8 @@ import { useWizardForm } from "../../../../core/wizardForm"
 
 /**
  * The pages to convert, as the form keeps them: one continuous range (or all, or split). The same
- * rules as the shipped Pages screen: moving an end picks a range, the whole book is "whole".
+ * rules as the shipped Pages screen: moving an end picks a range, the whole book is "whole", and a
+ * typed field (`setEnd`) changes only its own end while typing.
  */
 export function useRange(pageCount: number) {
   const form = useWizardForm()
@@ -31,12 +33,23 @@ export function useRange(pageCount: number) {
     form.setFieldValue("endPage", String(hi))
     form.setFieldValue("scope", lo === 1 && hi === total ? "whole" : "range")
   }
+  /** As PagesScreen's setEnd: one end only, never the other (an end left before the other reads as it). */
+  const setEnd = (key: "startPage" | "endPage", n: number) => {
+    const v = Math.min(total, Math.max(1, n))
+    const lo = key === "startPage" ? v : start
+    const hi = key === "endPage" ? v : end
+    form.setFieldValue(key, String(v))
+    form.setFieldValue("scope", lo === 1 && hi === total ? "whole" : "range")
+  }
+  /** Start here / End here: that end moves to the page, the other follows only if it would be crossed. */
+  const startAt = (p: number) => set(p, Math.max(p, end))
+  const endAt = (p: number) => set(Math.min(p, start), p)
   const setScope = (next: "whole" | "split") => {
     form.setFieldValue("scope", next)
     form.setFieldValue("startPage", "1")
     form.setFieldValue("endPage", String(total))
   }
-  return { file, total, start, end, count: end - start + 1, split, whole: !split && start === 1 && end === total, set, setScope }
+  return { file, total, start, end, count: end - start + 1, split, whole: !split && start === 1 && end === total, set, setEnd, startAt, endAt, setScope }
 }
 export type Range = ReturnType<typeof useRange>
 
@@ -54,75 +67,39 @@ export function presetOf(r: Range, rec: SetupRecommendation): Preset {
   return r.start === a && r.end === b ? "try" : "custom"
 }
 
-// ---- Pages left out (lab only: the book keeps one continuous range, so these aren't saved) ----
-
-const skips = new WeakMap<File, Set<number>>()
-const subs = new Set<() => void>()
-let version = 0
-const bump = () => {
-  version++
-  for (const f of subs) f()
-}
-
-/** The pages left out of the range, kept per PDF while the lab runs. */
-export function useSkips(file: File | null, r: Pick<Range, "start" | "end" | "split">) {
-  useSyncExternalStore(
-    (f) => {
-      subs.add(f)
-      return () => subs.delete(f)
-    },
-    () => version,
-  )
-  const set = (file && skips.get(file)) || new Set<number>()
-  const inRange = r.split ? [] : [...set].filter((p) => p >= r.start && p <= r.end).sort((a, b) => a - b)
-  const toggle = (page: number) => {
-    if (!file) return
-    const next = new Set(skips.get(file) ?? [])
-    if (next.has(page)) next.delete(page)
-    else next.add(page)
-    skips.set(file, next)
-    bump()
+/** Picks the preset's range (Choose pages keeps what's there). */
+export function applyPreset(p: Preset, r: Range, rec: SetupRecommendation) {
+  if (p === "all") return r.setScope("whole")
+  if (p === "try") {
+    const [a, b] = tryRange(rec, r.total)
+    return r.set(a, b)
   }
-  const clear = () => {
-    if (!file) return
-    skips.set(file, new Set())
-    bump()
-  }
-  return { has: (p: number) => set.has(p) && p >= r.start && p <= r.end, list: inRange, toggle, clear }
-}
-export type Skips = ReturnType<typeof useSkips>
-
-/** Where left-out pages would be saved: a lab marker until the backend takes more than one range. */
-export function NeedsBackend({ className }: { className?: string }) {
-  return (
-    <span title="Lab only: left-out pages aren't saved yet. The book keeps one continuous range (start_page / end_page)." className={cn("inline-flex shrink-0 items-center gap-1 rounded-full border border-dashed border-amber-400 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-300", className)}>
-      <FlaskConical className="size-3" />
-      lab · needs backend
-    </span>
-  )
 }
 
-/** "Pages 2–11 · 1 left out", the choice in large type. */
-export function Summary({ r, skips, className }: { r: Range; skips: Skips; className?: string }) {
-  const n = r.count - skips.list.length
+export const rangeWords = (r: Pick<Range, "split" | "whole" | "total" | "start" | "end">) => (r.split ? "Split into parts" : r.whole ? (r.total === 1 ? "The only page" : `All ${r.total} pages`) : r.start === r.end ? `Page ${r.start}` : `Pages ${r.start}–${r.end}`)
+
+/** "Pages 2–11 · 10 of 300 pages", the choice in large type. */
+export function Summary({ r, className, size = "lg" }: { r: Range; className?: string; size?: "lg" | "md" }) {
   return (
     <div className={cn("flex min-w-0 flex-col gap-0.5", className)}>
       <span className="text-[13.5px] text-muted-foreground">This PDF has {r.total} pages.</span>
       <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-        <span className="text-[22px] font-semibold leading-tight tracking-[-0.01em] lg:text-[24px]">{r.split ? "Split into parts" : r.whole ? `All ${r.total} pages` : r.start === r.end ? `Page ${r.start}` : `Pages ${r.start}–${r.end}`}</span>
-        {!r.split && (skips.list.length > 0 || !r.whole) && <span className="text-[14px] font-medium tabular-nums text-muted-foreground">{n} to convert</span>}
+        <span aria-live="polite" className={cn("font-semibold leading-tight tracking-[-0.01em] tabular-nums", size === "lg" ? "text-[22px] lg:text-[24px]" : "text-[19px]")}>
+          {rangeWords(r)}
+        </span>
+        {!r.split && !r.whole && <span className="text-[14px] font-medium tabular-nums text-muted-foreground">{r.count} of {r.total} pages</span>}
       </span>
     </div>
   )
 }
 
-/** Presets as one segmented control. */
+/** Presets as one segmented control (a radio group: arrows move and pick). */
 export function Presets({ value, onChange, r, rec, className }: { value: Preset; onChange: (p: Preset) => void; r: Range; rec: SetupRecommendation; className?: string }) {
   const [a, b] = tryRange(rec, r.total)
   const options: { v: Preset; label: string; sub: string }[] = [
     { v: "all", label: "All pages", sub: `${r.total}` },
     { v: "try", label: "A few to try first", sub: a === b ? `p. ${a}` : `pp. ${a}–${b}` },
-    { v: "custom", label: "Custom…", sub: "" },
+    { v: "custom", label: "Choose pages…", sub: "" },
   ]
   const refs = useRef<(HTMLButtonElement | null)[]>([])
   return (
@@ -148,7 +125,7 @@ export function Presets({ value, onChange, r, rec, className }: { value: Preset;
               onChange(options[j]!.v)
               refs.current[j]?.focus()
             }}
-            className={cn("inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 text-[13.5px] font-medium transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500", on ? "bg-[var(--lc-bubble)] text-foreground shadow-[0_1px_3px_rgba(15,23,42,0.12)]" : "text-muted-foreground hover:text-foreground")}
+            className={cn("inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 text-[13.5px] font-medium transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500 motion-reduce:transition-none", on ? "bg-[var(--lc-bubble)] text-foreground shadow-[0_1px_3px_rgba(15,23,42,0.12)]" : "text-muted-foreground hover:text-foreground")}
           >
             {o.label}
             {o.sub && <span className={cn("text-[12px] tabular-nums", on ? "text-[var(--lc-accent-text)]" : "text-muted-foreground/80")}>{o.sub}</span>}
@@ -159,13 +136,13 @@ export function Presets({ value, onChange, r, rec, className }: { value: Preset;
   )
 }
 
-/** Picks the preset's range (Custom keeps what's there, or starts a fresh pick). */
-export function applyPreset(p: Preset, r: Range, rec: SetupRecommendation) {
-  if (p === "all") return r.setScope("whole")
-  if (p === "try") {
-    const [a, b] = tryRange(rec, r.total)
-    return r.set(a, b)
-  }
+/** From / To as typed steppers: each field changes only its own end (the production rule). */
+export function FromTo({ r, className }: { r: Range; className?: string }) {
+  return (
+    <div className={cn("w-full sm:w-[300px]", className)}>
+      <PageRangeField value={[r.start, r.end]} min={1} max={r.total} onChange={([a, b]) => (a !== r.start ? r.setEnd("startPage", a) : r.setEnd("endPage", b))} />
+    </div>
+  )
 }
 
 /** Split into parts: the link under the picker, or the explanation and the way back. */
@@ -198,54 +175,61 @@ export function SplitRow({ r, children }: { r: Range; children?: ReactNode }) {
   )
 }
 
-/**
- * Click-first-then-last, Shift-click to extend, drag across: the picking every thumbnail view
- * shares. `anchor` is the first page of a pick in progress (null when none).
- */
-export function usePick(r: Range) {
-  const [anchor, setAnchor] = useState<number | null>(null)
-  const drag = useRef<{ from: number; moved: boolean } | null>(null)
-  const press = (page: number, shift = false) => {
-    if (shift) {
-      const fixed = anchor ?? (Math.abs(page - r.start) < Math.abs(page - r.end) ? r.end : r.start)
-      r.set(fixed, page)
-      setAnchor(null)
-      return
-    }
-    if (anchor === null) {
-      setAnchor(page)
-      r.set(page, page)
-    } else {
-      r.set(anchor, page)
-      setAnchor(null)
-    }
-  }
-  const down = (page: number, shift: boolean) => {
-    if (shift) return press(page, true)
-    drag.current = { from: page, moved: false }
-    if (anchor === null) {
-      setAnchor(page)
-      r.set(page, page)
-    } else {
-      r.set(anchor, page)
-      setAnchor(null)
-      drag.current = null
-    }
-  }
-  const enter = (page: number) => {
-    if (!drag.current) return
-    if (page !== drag.current.from) drag.current.moved = true
-    r.set(drag.current.from, page)
-  }
-  const up = () => {
-    if (drag.current?.moved) setAnchor(null)
-    drag.current = null
-  }
-  return { anchor, press, down, enter, up, cancel: () => setAnchor(null), dragging: () => !!drag.current }
-}
-
 /** One page as a picture, drawn when mounted (lists mount only what's in view). */
 export function Thumb({ file, page, width, className }: { file: File | null; page: number; width: number; className?: string }) {
   const src = usePageThumb(file, page, width)
-  return src ? <img src={src} alt="" draggable={false} className={cn("max-h-full max-w-full object-contain", className)} /> : <span className="size-full animate-pulse bg-white/60 motion-reduce:animate-none" />
+  return src ? <img src={src} alt="" draggable={false} className={cn("max-h-full max-w-full object-contain", className)} /> : <span className="aspect-[3/4] h-full max-h-full animate-pulse rounded-[3px] bg-white/60 motion-reduce:animate-none" />
+}
+
+export const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
+/**
+ * Nothing may sit under the fixed bottom bar: while mounted, the step's scroller keeps the bar's
+ * height as scroll padding, so focus and scrollIntoView stop above it.
+ */
+export function useClearOfBar() {
+  useLayoutEffect(() => {
+    const sc = document.querySelector<HTMLElement>("[data-gd-scroller]")
+    const bar = document.querySelector<HTMLElement>(".gd-bar")
+    if (!sc) return
+    const prev = sc.style.scrollPaddingBottom
+    const fit = () => {
+      sc.style.scrollPaddingBottom = `${(bar?.getBoundingClientRect().height ?? 88) + 16}px`
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    if (bar) ro.observe(bar)
+    return () => {
+      ro.disconnect()
+      sc.style.scrollPaddingBottom = prev
+    }
+  }, [])
+}
+
+/**
+ * Scrolls `el` fully into view above the bottom bar (its top first when it's taller than the room).
+ * `top`: brings its top to the top of the step instead (a panel sized to the window, opened on purpose).
+ */
+export function revealAboveBar(el: HTMLElement | null, top = false) {
+  const sc = el?.closest<HTMLElement>("[data-gd-scroller]")
+  if (!el || !sc) return
+  const bar = document.querySelector<HTMLElement>(".gd-bar")
+  const box = el.getBoundingClientRect()
+  const view = sc.getBoundingClientRect()
+  const bottom = (bar?.getBoundingClientRect().top ?? view.bottom) - 12
+  const first = view.top + 12
+  let d = top ? box.top - first : box.bottom > bottom ? box.bottom - bottom : 0
+  if (box.top - d < first) d = box.top - first
+  if (Math.abs(d) > 1) sc.scrollBy({ top: d, behavior: reducedMotion() ? "auto" : "smooth" })
+}
+
+/** Keeps a panel mounted through its closing animation (so it folds instead of vanishing). */
+export function useMountedWhile(open: boolean, ms = 320) {
+  const [mounted, setMounted] = useState(open)
+  useLayoutEffect(() => {
+    if (open) return setMounted(true)
+    const t = window.setTimeout(() => setMounted(false), reducedMotion() ? 0 : ms)
+    return () => window.clearTimeout(t)
+  }, [open, ms, setMounted])
+  return mounted || open
 }

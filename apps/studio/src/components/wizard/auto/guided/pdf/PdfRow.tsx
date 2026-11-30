@@ -31,9 +31,9 @@ function Reveal({ shown, children }: { shown: boolean; children: ReactNode }) {
  * The PDF as a row in the page, above the steps: what the book is (cover, name, pages, size), See
  * pages and Change PDF, always in view (icons on phones). It opens smoothly when a PDF is chosen
  * and its content fades over when the PDF changes. `locked`: the book is being saved, so the PDF
- * can't change.
+ * can't change. `seePages` false hides See pages (the design lab's Pages variants fold it in).
  */
-export function PdfRow({ flow, locked }: { flow: UploadFlow; locked: boolean }) {
+export function PdfRow({ flow, locked, seePages = true }: { flow: UploadFlow; locked: boolean; seePages?: boolean }) {
   const { t } = useLingui()
   const [pagesOpen, setPagesOpen] = useState(false)
   const file = flow.file
@@ -51,7 +51,7 @@ export function PdfRow({ flow, locked }: { flow: UploadFlow; locked: boolean }) 
               </p>
             </div>
             {/* A PDF that can't be read has no pages to see. */}
-            {!flow.error && (
+            {!flow.error && seePages && (
               <button type="button" onClick={() => setPagesOpen(true)} className={BUTTON}>
                 <LayoutGrid className={cn(ICON, "group-hover/btn:scale-110")} />
                 <span className="max-sm:sr-only">

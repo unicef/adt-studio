@@ -1,14 +1,14 @@
 import type { ComponentType } from "react"
 import type { PagesProps } from "../LabContext"
-import { GridPicker } from "./GridPicker"
-import { PresetsPicker } from "./PresetsPicker"
-import { StripPicker } from "./StripPicker"
+import { EndsPicker } from "./EndsPicker"
+import { RevealPicker } from "./RevealPicker"
+import { SheetPicker } from "./SheetPicker"
 
 export const PAGES_VARIANTS = [
   { value: "now", label: "Now" },
-  { value: "grid", label: "A · Grid" },
-  { value: "strip", label: "B · Filmstrip" },
-  { value: "presets", label: "C · Presets" },
+  { value: "reveal", label: "A · Presets + Show pages" },
+  { value: "sheet", label: "B · From–To + viewer" },
+  { value: "ends", label: "C · Two ends, look per end" },
 ] as const
 
-export const PICKERS: Record<string, ComponentType<PagesProps>> = { grid: GridPicker, strip: StripPicker, presets: PresetsPicker }
+export const PICKERS: Record<string, ComponentType<PagesProps>> = { reveal: RevealPicker, sheet: SheetPicker, ends: EndsPicker }

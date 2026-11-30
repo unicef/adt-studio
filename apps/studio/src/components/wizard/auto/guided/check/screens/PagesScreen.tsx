@@ -141,6 +141,7 @@ export function PagesScreen({ pageCount }: { pageCount: number }) {
         {/* From / To, as in the wizard. Typing one end past the other moves the other along with it. */}
         {!split && (
           <div className="w-full sm:w-[340px]">
+            {/* eslint-disable-next-line lingui/no-unlocalized-strings -- form field names, never shown */}
             <PageRangeField value={[start, end]} min={1} max={total} onChange={([a, b]) => (a !== start ? setEnd("startPage", a) : setEnd("endPage", b))} />
           </div>
         )}
