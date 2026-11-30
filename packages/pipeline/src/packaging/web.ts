@@ -237,7 +237,8 @@ export function buildRuntimeTimecodeMap(
 // when renderPageHtml's output format changes (which book inputs don't capture).
 // Bump on any such change.
 // Regenerate bundles with round-trip metadata and staged imported presentation.
-const PACKAGING_FORMAT_VERSION = 19
+// v20 (#907): HTML is written as literal UTF-8 instead of numeric entities.
+const PACKAGING_FORMAT_VERSION = 20
 
 export interface ComputePackagingInputHashOptions {
   storage: Storage
@@ -2347,13 +2348,14 @@ export function containsMathContent(html: string): boolean {
 /**
  * Returns true if the text is mixed prose with embedded math, rather than a
  * pure math expression. We detect this by looking for 3+ consecutive regular
- * English words — pure LaTeX expressions rarely have that.
+ * words (any script: accented letters are written literally now) — pure
+ * LaTeX expressions rarely have that.
  */
 function isMixedContent(text: string): boolean {
   const words = text.split(/\s+/)
   let consecutive = 0
   for (const word of words) {
-    if (/^[a-zA-Z]{3,}[.,;:!?]?$/.test(word)) {
+    if (/^\p{L}{3,}[.,;:!?]?$/u.test(word)) {
       consecutive++
       if (consecutive >= 3) return true
     } else {
