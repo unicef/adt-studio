@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { DomUtils, parseDocument } from "htmlparser2"
-import { encodeLegacyEntities, serializeHtml } from "../html-serialize.js"
+import { encodeLegacyEntities, serializeHtml, serializeInnerHtml } from "../html-serialize.js"
 
 describe("serializeHtml (#907)", () => {
   it("writes visible non-ASCII characters literally in text and attributes; $ stays encoded", () => {
@@ -59,6 +59,23 @@ describe("serializeHtml (#907)", () => {
   it("leaves script, style and comment content byte-for-byte as written", () => {
     const html = '<style>p::before{content:"&#xf3;"}</style><script>var s = "&#xf3; ó";</script><!-- &#xf3; --><p>ó</p>'
     expect(serializeHtml(parseDocument(html))).toBe(html)
+  })
+})
+
+describe("serializeHtml edges (#907)", () => {
+  it("keeps numeric references in xmlMode, the XHTML/EPUB path", () => {
+    const doc = parseDocument('<p title="Año">Niño ¿Qué?</p>')
+    expect(serializeHtml(doc, { xmlMode: true })).toBe('<p title="A&#xf1;o">Ni&#xf1;o &#xbf;Qu&#xe9;?</p>')
+  })
+
+  it("makes serializeInnerHtml output readable too", () => {
+    const doc = parseDocument('<div><p title="A&#xf1;o">Ni&#xf1;o</p></div>')
+    expect(serializeInnerHtml(doc.children[0] as Parameters<typeof serializeInnerHtml>[0])).toBe('<p title="Año">Niño</p>')
+  })
+
+  it("leaves a comment that contains > as written", () => {
+    const doc = parseDocument("<!-- a > b &#xe9; --><p>&#xe9;</p>")
+    expect(serializeHtml(doc)).toBe("<!-- a > b &#xe9; --><p>é</p>")
   })
 })
 
