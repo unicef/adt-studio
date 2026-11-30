@@ -11730,8 +11730,8 @@ msgstr "Saved. Re-package Preview to apply."
 msgid "Saving your book…"
 msgstr "Saving your book…"
 
-#~ msgid "Saving..."
-#~ msgstr "Saving..."
+msgid "Saving..."
+msgstr "Saving..."
 
 msgid "Saving…"
 msgstr "Saving…"
@@ -13324,8 +13324,8 @@ msgstr "Task-specific model defaults updated."
 msgid "Tasks Running"
 msgstr "Tasks Running"
 
-msgid "Tasks set to GPT-6 Luna or GPT-6.1 Sol use this model instead while it isn't an OpenAI model."
-msgstr "Tasks set to GPT-6 Luna or GPT-6.1 Sol use this model instead while it isn't an OpenAI model."
+msgid "Tasks set to GPT-6.1 Sol use this model instead while it isn't an OpenAI model."
+msgstr "Tasks set to GPT-6.1 Sol use this model instead while it isn't an OpenAI model."
 
 msgid "Teaching the pixels new tricks..."
 msgstr "Teaching the pixels new tricks..."

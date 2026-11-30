@@ -1,6 +1,6 @@
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { SHIPPED_TASK_MODEL_IDS, resolveInheritedTaskModel, withApplicableTaskModels, type AppConfig, type TaskModelEntry } from "@adt/types"
+import { DEFAULT_LLM_MODEL_ID, SHIPPED_TASK_MODEL_IDS, resolveInheritedTaskModel, withApplicableTaskModels, type AppConfig, type TaskModelEntry } from "@adt/types"
 import {
   buildBookOutlineConfig,
   buildBookSummaryConfig,
@@ -110,14 +110,14 @@ describe("task model display matches the pipeline runtime", () => {
     }
   })
 
-  it("ships page sectioning on GPT-6.1 Sol without moving any other task off the default", () => {
-    const tasks = listTaskModels(shipped)
-    const model = (id: string) => displayedModel(tasks, tasks.find((task) => task.id === id)!, shipped.default_model!)
-    expect(model("page_sectioning")).toBe("openai:gpt-6.1-sol")
-    expect(shipped.page_sectioning?.reasoning_effort).toBe("medium")
-    for (const id of ["translation", "quiz_generation", "image_captioning", "glossary", "toc_generation", "easy_read", "core_tts"]) {
-      expect({ id, model: model(id) }).toEqual({ id, model: "openai:gpt-6-luna" })
+  it("ships GPT-6.1 Sol as the default LLM and runs no task on GPT-6 Luna", () => {
+    expect(shipped.default_model).toBe("openai:gpt-6.1-sol")
+    expect(DEFAULT_LLM_MODEL_ID).toBe("openai:gpt-6.1-sol")
+    const config = withImageSteps(shipped)
+    for (const task of listTaskModels(config)) {
+      expect({ task: task.id, model: runtimeModel(config, task) }).toEqual({ task: task.id, model: "openai:gpt-6.1-sol" })
     }
+    expect(shipped.page_sectioning?.reasoning_effort).toBe("medium")
   })
 
   it.each(["openai:gpt-6-luna", "openai:gpt-5.4"])("moves every task without a Sol pin to the default LLM %s", (defaultModel) => {

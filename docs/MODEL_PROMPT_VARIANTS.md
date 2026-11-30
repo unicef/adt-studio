@@ -95,7 +95,10 @@ and its source, and structured-call logs record the resolved file path.
 
 ### Shipped Sol variants
 
-The distributed execution default is `openai:gpt-6-luna`. The shipped
+The distributed execution default is `openai:gpt-6.1-sol`, so every text task
+runs on Sol; tasks without their own effort use Sol's default, `low`. GPT-6 Luna
+remains selectable and keeps its prompt variants, but no task uses it by
+default. The shipped
 `config.yaml` pins `openai:gpt-6.1-sol` for visual review (`visual_review.model`)
 and for every activity render strategy (`render_strategies.activity_*.config.model`),
 and `openai:gpt-6.1-sol` at `medium` effort for book outline (`book_outline.model`,
@@ -120,7 +123,7 @@ of them with no pin to reset.
 
 ### Non-OpenAI default models
 
-Every shipped task pin names GPT-6 Luna or GPT-6.1 Sol
+Every shipped task pin names GPT-6.1 Sol
 (`SHIPPED_TASK_MODEL_IDS` in `@adt/types`). Those pins apply only while the
 default LLM (`default_model`, globally or in a book's own config) is an OpenAI
 model. With another provider as the default, `withApplicableTaskModels` drops
@@ -132,8 +135,8 @@ that is the user's choice, and a missing key is still reported before the run.
 Settings > Models shows the resolved models and notes the rule when the default
 is not an OpenAI model.
 
-One consequence: while the default is not an OpenAI model, a task set to Luna or
-Sol by hand also follows the default. Making OpenAI the default again restores
+One consequence: while the default is not an OpenAI model, a task set to Sol by
+hand also follows the default. Making OpenAI the default again restores
 every pin, because the file itself is never rewritten.
 
 Visual review runs at `medium` effort (`visual_review.reasoning_effort`). The

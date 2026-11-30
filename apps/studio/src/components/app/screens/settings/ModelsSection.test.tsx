@@ -377,7 +377,7 @@ describe("ModelsSection — speech model (i) tooltip", () => {
 })
 
 describe("ModelsSection — OpenAI task models under another provider's default", () => {
-  const NOTE = "Tasks set to GPT-6 Luna or GPT-6.1 Sol use this model instead while it isn't an OpenAI model."
+  const NOTE = "Tasks set to GPT-6.1 Sol use this model instead while it isn't an OpenAI model."
 
   it("explains the rule only while the default LLM is not an OpenAI model", async () => {
     await renderLoaded()

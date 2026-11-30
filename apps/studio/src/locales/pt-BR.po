@@ -11730,8 +11730,8 @@ msgstr "Salvo. Reempacote a Prévia para aplicar."
 msgid "Saving your book…"
 msgstr "Salvando seu livro…"
 
-#~ msgid "Saving..."
-#~ msgstr "Salvando..."
+msgid "Saving..."
+msgstr "Salvando..."
 
 msgid "Saving…"
 msgstr "Salvando…"
@@ -13324,8 +13324,8 @@ msgstr "Padrões de modelos específicos por tarefa atualizados."
 msgid "Tasks Running"
 msgstr "Tarefas em execução"
 
-msgid "Tasks set to GPT-6 Luna or GPT-6.1 Sol use this model instead while it isn't an OpenAI model."
-msgstr "Tarefas configuradas com GPT-6 Luna ou GPT-6.1 Sol usam este modelo enquanto ele não for um modelo da OpenAI."
+msgid "Tasks set to GPT-6.1 Sol use this model instead while it isn't an OpenAI model."
+msgstr "Tarefas configuradas com GPT-6.1 Sol usam este modelo enquanto ele não for um modelo da OpenAI."
 
 msgid "Teaching the pixels new tricks..."
 msgstr "Ensinando novos truques aos pixels..."

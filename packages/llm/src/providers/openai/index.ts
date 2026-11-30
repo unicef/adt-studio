@@ -89,7 +89,7 @@ export const openaiManifest: ProviderManifest = {
     },
   },
   defaultModels: {
-    "structured-text": "gpt-6-luna",
+    "structured-text": "gpt-6.1-sol",
     agent: "gpt-6.1-sol",
     image: "gpt-image-2.6-flare",
     tts: "gpt-4o-mini-tts",

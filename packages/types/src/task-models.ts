@@ -146,10 +146,10 @@ function providerOf(model: string): string {
  * The models the shipped config pins tasks to. These are recommendations for
  * the OpenAI default; a task set to any other model was chosen on purpose.
  */
-export const SHIPPED_TASK_MODEL_IDS: readonly string[] = [DEFAULT_LLM_MODEL_ID, "openai:gpt-6.1-sol"]
+export const SHIPPED_TASK_MODEL_IDS: readonly string[] = [DEFAULT_LLM_MODEL_ID]
 
 /**
- * A task pinned to one of the shipped models (GPT-6 Luna, GPT-6.1 Sol) applies
+ * A task pinned to the shipped model (GPT-6.1 Sol) applies
  * only while the default LLM is an OpenAI model. With another provider as the
  * default, that task follows the default instead, so a user with no OpenAI key
  * can run every stage. A pin to any other model, OpenAI's included, always

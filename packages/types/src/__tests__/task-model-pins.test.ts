@@ -18,10 +18,11 @@ const base = {
   },
 } as unknown as AppConfig
 
-describe("Shipped Luna/Sol task pins under another provider's default (#964 review)", () => {
-  it("applies a shipped Luna/Sol pin only while the default LLM is an OpenAI model", () => {
+describe("Shipped Sol task pins under another provider's default (#964 review)", () => {
+  it("applies a shipped Sol pin only while the default LLM is an OpenAI model", () => {
     expect(taskModelApplies("openai:gpt-6.1-sol", "openai:gpt-6-luna")).toBe(true)
     expect(taskModelApplies("openai:gpt-6.1-sol", "anthropic:claude-sonnet-4-5")).toBe(false)
+    expect(taskModelApplies("openai:gpt-6-luna", "anthropic:claude-sonnet-4-5")).toBe(true)
     expect(taskModelApplies("anthropic:claude-opus-4", "google:gemini-3-pro")).toBe(true)
     // A task set to another OpenAI model was chosen on purpose and keeps it.
     expect(taskModelApplies("openai:gpt-4o", "ollama:llama3")).toBe(true)
@@ -36,7 +37,7 @@ describe("Shipped Luna/Sol task pins under another provider's default (#964 revi
   it("drops the shipped pins and their efforts under another provider's default, keeping everything else", () => {
     const config = withApplicableTaskModels({ ...base, default_model: "anthropic:claude-sonnet-4-5" })
     expect(config.page_sectioning).toEqual({ prompt: "page_sectioning", max_refinements: 0 })
-    expect(config.glossary).toEqual({})
+    expect(config.glossary).toEqual({ model: "openai:gpt-6-luna" })
     expect(config.visual_review).toEqual({})
     expect(config.metadata).toEqual({ model: "anthropic:claude-sonnet-4-5" })
     expect(config.translation).toEqual({ model: "openai:gpt-4o" })
