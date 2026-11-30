@@ -4,12 +4,13 @@ import path from "node:path"
 import { Hono } from "hono"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
-const inspection = vi.hoisted(() => ({ fail: false }))
+const inspection = vi.hoisted(() => ({ fail: false, failCounts: false }))
 vi.mock("@adt/storage", async original => {
   const real = await original<typeof import("@adt/storage")>()
   return { ...real, createBookStorage: (...args: Parameters<typeof real.createBookStorage>) => {
     const storage = real.createBookStorage(...args)
     if (inspection.fail) storage.inspectExtractOnly = () => { throw new Error("inspection failed") }
+    if (inspection.failCounts) storage.countExtractDiscards = () => { throw new Error("counting failed") }
     return storage
   } }
 })
@@ -39,7 +40,7 @@ beforeAll(async () => {
     for (const step of extractSteps) storage.markStepCompleted(step)
   } finally { storage.close() }
 }, 60_000)
-afterEach(() => { inspection.fail = false; vi.restoreAllMocks() })
+afterEach(() => { inspection.fail = false; inspection.failCounts = false; vi.restoreAllMocks() })
 afterAll(() => { for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true }) })
 
 interface Fixture { root: string; bookDir: string; edit(use: (storage: Storage) => void): void }
@@ -145,6 +146,15 @@ describe("RAC-24: step-status reports actions and reason", { timeout: 30_000 }, 
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined)
     inspection.fail = true
     expect(await extractRerun(f.root)).toEqual({ actions: [], attemptId: null, contentToken: null, blockedReason: "unrecognized-content" })
+    expect(logged).toHaveBeenCalledTimes(1)
+  })
+
+  it("RAC-24: failing to count what a replace discards leaves the rest of step-status usable", async () => {
+    const f = fixture()
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined)
+    inspection.failCounts = true
+    // The replace stays offered; its confirmation is shown without counts.
+    expect(await extractRerun(f.root)).toMatchObject({ actions: ["replace"], blockedReason: null, contentToken: digest })
     expect(logged).toHaveBeenCalledTimes(1)
   })
 

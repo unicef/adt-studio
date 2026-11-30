@@ -553,8 +553,15 @@ export function createStageRoutes(
       // What the confirmation of a replace must state (RAC-23/24). Read after
       // the content token above: a write between the two reads leaves a token
       // older than these counts, so confirming them is refused, never accepted.
-      const extractRerunDiscards: ExtractRerunDiscards | null = extractRerun.actions.includes("replace")
-        ? storage?.countExtractDiscards?.() ?? null : null
+      // A failure to count must not hide the rest of status either: the
+      // replace stays offered and its confirmation is shown without counts.
+      let extractRerunDiscards: ExtractRerunDiscards | null = null
+      if (extractRerun.actions.includes("replace")) {
+        try { extractRerunDiscards = storage?.countExtractDiscards?.() ?? null }
+        catch (error) {
+          console.error(`[stages] ${safeLabel}: what an Extract replace discards could not be counted: ${error instanceof Error ? error.message : String(error)}`)
+        }
+      }
       return c.json({
         protectedWork,
         coverage,
