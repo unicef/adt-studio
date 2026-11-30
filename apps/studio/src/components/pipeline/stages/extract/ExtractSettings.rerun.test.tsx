@@ -46,7 +46,8 @@ const twoPages = [{ pageId: "pg001" }, { pageId: "pg002" }]
 /** The bar's save-and-run button is named after the action it starts (RAC-24). */
 const SAVE_AND = { resume: "Save & finish Extract", retry: "Save & retry Extract", replace: "Save & extract again" } as const
 const rerunName = () => {
-  const action = (["resume", "retry", "replace"] as const).find(offered => state.rerun?.actions.includes(offered))
+  // After a settings change the bar runs the action that applies every setting.
+  const action = (["replace", "retry", "resume"] as const).find(offered => state.rerun?.actions.includes(offered))
   return action ? SAVE_AND[action] : "Save & Re-run"
 }
 let client: QueryClient
@@ -263,7 +264,7 @@ it.each([
   { offered: ["replace"], name: "Save & extract again" },
   { offered: ["retry"], name: "Save & retry Extract" },
   { offered: ["resume"], name: "Save & finish Extract" },
-  { offered: ["resume", "replace"], name: "Save & finish Extract" },
+  { offered: ["resume", "replace"], name: "Save & extract again" },
 ] as const)("RAC-24: the save-and-run button is named after what it starts ($offered -> $name)", async ({ offered, name }) => {
   state.rerun = offers(...offered)
   await editGeneral()
@@ -271,14 +272,18 @@ it.each([
   expect(screen.queryByRole("button", { name: "Save & Re-run" })).toBeNull()
 })
 
-it("RAC-24: with a resume and a replace offered, the bar finishes Extract and asks nothing", async () => {
+it("RAC-24: with a resume and a replace offered, the bar asks before replacing, so every saved setting is applied", async () => {
+  // A resume would skip the steps that already finished and leave their new settings unused.
   state.rerun = offers("resume", "replace")
   await editGeneral()
-  await click("Save & finish Extract")
+  await click("Save & extract again")
+  const dialog = await replaceDialog()
+  expect(state.save).not.toHaveBeenCalled()
+  expect(state.queue).not.toHaveBeenCalled()
+  await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Discard and extract again" })) })
   await waitFor(() => expect(state.queue).toHaveBeenCalledTimes(1))
-  expect(state.queue).toHaveBeenCalledWith({ fromStage: "extract", toStage: "extract", apiKey: "test-only", extraction: requestFor("resume"), viewAfterStart: true })
+  expect(state.queue).toHaveBeenCalledWith({ fromStage: "extract", toStage: "extract", apiKey: "test-only", extraction: requestFor("replace"), viewAfterStart: true })
   expect(state.save).toHaveBeenCalledTimes(1)
-  expect(screen.queryByRole("dialog")).toBeNull()
 })
 
 it("a book that was never extracted keeps today's Save & Re-run", async () => {

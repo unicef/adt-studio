@@ -5,7 +5,7 @@ import { ExtractionErrorCode, type ExtractRerunAction, type ExtractRerunDiscards
 import { useApiKey } from "@/hooks/use-api-key"
 import { useBookRun } from "@/hooks/use-book-run"
 import { usePages } from "@/hooks/use-pages"
-import { extractRerunAction, extractRerunBlockedMessage, extractRerunLabel, extractRerunSaveLabel } from "@/lib/extract-rerun-messages"
+import { extractRerunAction, extractRerunBlockedMessage, extractRerunLabel, extractRerunSaveAction, extractRerunSaveLabel } from "@/lib/extract-rerun-messages"
 import { sectioningErrorMessage } from "@/lib/sectioning-error"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { ExtractReplaceDialog } from "./components/ExtractReplaceDialog"
@@ -20,6 +20,9 @@ import { ExtractReplaceDialog } from "./components/ExtractReplaceDialog"
  * - a resume and a replace offered together: the main action is the resume,
  *   and the replace is `alternative`, started by `startReplace` from its own
  *   button. Each action has one name (`label`), wherever it is offered.
+ * - from the Settings bar, which runs after a settings change, the action is
+ *   the one that applies every setting (`saveAction`, started by `startSaved`):
+ *   the replace when it is offered. A resume would skip the finished steps.
  * - nothing offered and the book has pages: `blockedReason` says why, and
  *   nothing can be started.
  * - nothing offered and no pages: a first extraction, sent without the field.
@@ -53,6 +56,8 @@ export function useExtractRerun(bookLabel: string) {
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
 
   const action = extractRerunAction(extractRerun)
+  /** What the settings bar's save-and-run does: see extractRerunSaveAction. */
+  const saveAction = extractRerunSaveAction(extractRerun)
   /** Replace, when it is offered beside the action the main button performs. */
   const alternative = action !== null && action !== "replace" && extractRerun?.actions.includes("replace") ? "replace" as const : null
   /** The request for an offered action, bound to the book as step-status described it. */
@@ -76,9 +81,9 @@ export function useExtractRerun(bookLabel: string) {
     toast.error(t`Could not start ${getStageLabelI18n("extract")}: ${detail}`, { id: `run-start:${bookLabel}:extract`, duration: 12_000 })
     return false
   }
-  /** Ask before saving settings for the run `start` would send now. A first
-   * extraction is bound to nothing, so there is nothing to ask. */
-  const admit = async (): Promise<boolean> => !action || stillOffered(requestFor(action))
+  /** Ask before saving settings for the run `startSaved` would send now. A
+   * first extraction is bound to nothing, so there is nothing to ask. */
+  const admit = async (): Promise<boolean> => !saveAction || stillOffered(requestFor(saveAction))
   const blocked = (pages?.length ?? 0) > 0 && !action
   const blockedReason = blocked ? extractRerunBlockedMessage(extractRerun?.blockedReason) : undefined
 
@@ -94,23 +99,27 @@ export function useExtractRerun(bookLabel: string) {
     return true
   }
 
-  /** Start Extract, or ask before replacing. False when nothing can start.
+  /** Start `target`, or ask before replacing. False when nothing can start.
    * `follow` opens the Extract view for the run: at once for a first
    * extraction, and for a re-run only after the server accepted it, so a
    * refusal leaves the user where they are. */
-  const start = ({ follow = true, save }: { follow?: boolean; save?: () => Promise<void> } = {}): boolean => {
+  const startAction = (target: ExtractRerunAction | null, { follow = true, save }: { follow?: boolean; save?: () => Promise<void> } = {}): boolean => {
     if (blocked) return false
-    if (action === "replace") {
+    if (target === "replace") {
       askReplace({ follow, save })
       return true
     }
-    const run = () => action
-      ? queueRun({ fromStage: "extract", toStage: "extract", apiKey, extraction: requestFor(action), viewAfterStart: follow })
+    const run = () => target
+      ? queueRun({ fromStage: "extract", toStage: "extract", apiKey, extraction: requestFor(target), viewAfterStart: follow })
       : queueRun({ fromStage: "extract", toStage: "extract", apiKey, viewAfter: follow })
     if (save) void admit().then((admitted) => admitted ? save().then(run, () => {}) : undefined)
     else run()
     return true
   }
+  /** The main button: the offered action that discards least. */
+  const start = (options: { follow?: boolean } = {}): boolean => startAction(action, options)
+  /** The settings bar: the offered action that applies the settings `save` writes. */
+  const startSaved = (options: { follow?: boolean; save?: () => Promise<void> } = {}): boolean => startAction(saveAction, options)
 
   const confirm = async () => {
     if (!confirming || saving) return
@@ -151,7 +160,7 @@ export function useExtractRerun(bookLabel: string) {
   )
 
   return {
-    action, alternative, blocked, blockedReason, start, startReplace, admit, dialog,
-    label: extractRerunLabel(action), saveLabel: extractRerunSaveLabel(action), alternativeLabel: extractRerunLabel("replace"),
+    action, alternative, saveAction, blocked, blockedReason, start, startReplace, startSaved, admit, dialog,
+    label: extractRerunLabel(action), saveLabel: extractRerunSaveLabel(saveAction), alternativeLabel: extractRerunLabel("replace"),
   }
 }

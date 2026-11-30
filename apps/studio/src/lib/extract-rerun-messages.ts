@@ -11,6 +11,15 @@ export function extractRerunAction(status: ExtractRerunStatus | undefined): Extr
   return (["resume", "retry", "replace"] as const).find((action) => status?.actions.includes(action)) ?? null
 }
 
+/** What the settings bar's save-and-run does: the offered action that applies
+ * every saved setting. A resume skips the steps that already finished, so a
+ * setting those steps use would be saved and not applied; a replace or a retry
+ * extracts again with all of them. A resume is left when it is the only action
+ * (a part book, whose extraction cannot be replaced). */
+export function extractRerunSaveAction(status: ExtractRerunStatus | undefined): ExtractRerunAction | null {
+  return (["replace", "retry", "resume"] as const).find((action) => status?.actions.includes(action)) ?? null
+}
+
 /** The name of an action on the button that starts it. Each action has one
  * name wherever it is offered, so a label never does two different things.
  * Null is a first extraction. */
