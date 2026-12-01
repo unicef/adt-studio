@@ -561,6 +561,8 @@ function addImageToPageList(storage: Storage, pageId: string, imageId: string): 
   })
 }
 
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+
 /** `addToPage` on the crop/upload routes is checked before anything is
  *  written, so a refused add leaves no image behind. */
 function assertPageImageList(safeLabel: string, booksDir: string, pageId: string): void {
@@ -3358,6 +3360,13 @@ export function createPageRoutes(
     if (addToPage) assertPageImageList(safeLabel, booksDir, pageId)
 
     const buffer = Buffer.from(await imageFile.arrayBuffer())
+    // Trust the bytes, not the declared type: only PNG and JPEG can be stored
+    // with a correct extension and have their dimensions read.
+    const isPng = buffer.length >= 8 && buffer.subarray(0, 8).equals(PNG_SIGNATURE)
+    const isJpeg = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
+    if (!isPng && !isJpeg) {
+      throw new HTTPException(400, { message: "Unsupported image type: upload a PNG or JPEG" })
+    }
     const hash = crypto.createHash("sha256").update(buffer).digest("hex").slice(0, 16)
 
     const db = openBookDb(dbPath)
@@ -3374,7 +3383,6 @@ export function createPageRoutes(
       }
       const newImageId = `${pageId}_upload${maxN + 1}`
 
-      const isPng = imageFile.type === "image/png"
       const ext = isPng ? "png" : "jpg"
       const filename = `${newImageId}.${ext}`
 
