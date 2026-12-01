@@ -12,10 +12,18 @@ const CONTROLS: LabControl[] = [
   { key: "engine", label: "Engine", options: [{ value: "fast", label: "1 s" }, { value: "slow", label: "6 s" }] },
   { key: "endState", label: "Ending state", options: [...END_STATES] },
   { key: "jump", label: "Jump", options: [{ value: "none", label: "No" }, { value: "pages", label: "To Pages" }, { value: "end", label: "To the ending" }] },
+  // The start screen (start/ModeChoice): skipped by default; "cards" is the shipped design, "rows" a variant.
+  { key: "start", label: "Start screen", options: [{ value: "skip", label: "Skip" }, { value: "cards", label: "Cards (shipped)" }, { value: "rows", label: "Rows" }] },
 ]
 
 /** Is the Add Book lab on? Dev builds only, with `?lab` in the address. */
 export const labOn = () => import.meta.env.DEV && new URLSearchParams(window.location.search).has("lab")
+
+/** Does the lab open on the start screen (`?lab&start=cards|rows`) instead of going straight into the assistant? Read once, when Add Book opens. */
+export const labStart = () => {
+  const start = new URLSearchParams(window.location.search).get("start")
+  return start === "cards" || start === "rows"
+}
 
 /**
  * Dev-only lab around Add Book: the engine answers from a canned book (no AI call, no cost, no

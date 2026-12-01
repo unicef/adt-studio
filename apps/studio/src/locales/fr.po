@@ -1175,8 +1175,8 @@ msgstr "Quelques pages ont des questions, des blancs, des éléments à relier o
 msgid "A few quick choices, one at a time: the kind of book, its language, how the pages look, which pages to convert."
 msgstr "Quelques choix rapides, un à la fois : le type de livre, sa langue, l'aspect des pages, les pages à convertir."
 
-msgid "A few seconds of reading, then one choice at a time"
-msgstr "Quelques secondes de lecture, puis un choix à la fois"
+#~ msgid "A few seconds of reading, then one choice at a time"
+#~ msgstr "Quelques secondes de lecture, puis un choix à la fois"
 
 msgid "A few seconds. I look at some pages to understand what kind of book it is. Nothing is converted yet."
 msgstr "Quelques secondes. Je regarde certaines pages pour comprendre de quel type de livre il s'agit. Rien n'est encore converti."
@@ -4906,8 +4906,11 @@ msgstr "Les modifications vont à ce préfixe de variante Tailwind"
 msgid "Effort"
 msgstr "Effort"
 
-msgid "Either way you choose the PDF next, and nothing is converted until you set the book up."
-msgstr "Dans les deux cas, vous choisissez ensuite le PDF, et rien n'est converti avant que vous configuriez le livre."
+#~ msgid "Either way you choose the PDF next, and nothing is converted until you set the book up."
+#~ msgstr "Dans les deux cas, vous choisissez ensuite le PDF, et rien n'est converti avant que vous configuriez le livre."
+
+msgid "Either way, you choose the PDF next."
+msgstr "Dans les deux cas, vous choisissez ensuite le PDF."
 
 msgid "Element audio"
 msgstr "Audio de l'élément"
@@ -5127,8 +5130,8 @@ msgstr "Chaque page, lue à voix haute."
 msgid "Every section has a video"
 msgstr "Chaque section a une vidéo"
 
-msgid "Every setting in view"
-msgstr "Tous les réglages sous les yeux"
+#~ msgid "Every setting in view"
+#~ msgstr "Tous les réglages sous les yeux"
 
 msgid "Every shared version keeps its files"
 msgstr "Chaque version partagée conserve ses fichiers"
@@ -5136,8 +5139,8 @@ msgstr "Chaque version partagée conserve ses fichiers"
 msgid "Every Storyboard section has a sign-language video assigned. You can switch to Covered or All to review or replace them."
 msgstr "Chaque section du Storyboard a une vidéo en langue des signes assignée. Vous pouvez passer à Couvert ou Tout pour les revoir ou les remplacer."
 
-msgid "Every suggestion says why, and you can change it"
-msgstr "Chaque suggestion dit pourquoi, et vous pouvez la changer"
+#~ msgid "Every suggestion says why, and you can change it"
+#~ msgstr "Chaque suggestion dit pourquoi, et vous pouvez la changer"
 
 msgid "Every text task falls back to this model unless it overrides it."
 msgstr "Chaque tâche textuelle revient à ce modèle sauf si elle le remplace."
@@ -6831,6 +6834,9 @@ msgstr "Il est peut-être endommagé, sans pages ou trop volumineux. Essayez un 
 
 msgid "It no longer opens. Sharing again makes a new one."
 msgstr "Il ne s’ouvre plus. Partager à nouveau en crée un nouveau."
+
+msgid "It reads your PDF and suggests each setting for you to check."
+msgstr "Il lit votre PDF et suggère chaque réglage, que vous vérifiez."
 
 msgid "It sets tasks for a learner."
 msgstr "Il donne des tâches à un élève."
@@ -9952,8 +9958,11 @@ msgstr "Choisissez une famille à joindre au livre. Elle est téléchargée lors
 msgid "Pick a page to see its sections."
 msgstr "Choisissez une page pour voir ses sections."
 
-msgid "Pick a preset and choose every setting yourself, in the classic wizard."
-msgstr "Choisissez un préréglage et chaque réglage vous-même, dans l'assistant classique."
+#~ msgid "Pick a preset and choose every setting yourself, in the classic wizard."
+#~ msgstr "Choisissez un préréglage et chaque réglage vous-même, dans l'assistant classique."
+
+msgid "Pick a preset and choose every setting yourself."
+msgstr "Choisissez un préréglage et chaque réglage vous-même."
 
 msgid "Pick a provider to connect — or skip and add one later."
 msgstr "Choisissez un fournisseur à connecter — ou passez et ajoutez-en un plus tard."
@@ -12969,8 +12978,8 @@ msgstr "Lancer la conversion"
 msgid "Start typing to see words from the book…"
 msgstr "Commencez à taper pour voir les mots du livre…"
 
-msgid "Start with the assistant"
-msgstr "Commencer avec l'assistant"
+#~ msgid "Start with the assistant"
+#~ msgstr "Commencer avec l'assistant"
 
 msgid "Starting from a PDF?"
 msgstr "Vous partez d'un PDF ?"
@@ -13519,11 +13528,14 @@ msgstr "L’archive contient un dossier ou un fichier hors de la structure ADT s
 msgid "The archive must contain a project database and its PDF. Re-export it from ADT Studio."
 msgstr "L'archive doit contenir une base de données de projet et son PDF. Réexportez-la depuis ADT Studio."
 
-msgid "The assistant is new. It can get a suggestion wrong, so look over each one before you set the book up."
-msgstr "L'assistant est nouveau. Il peut se tromper sur une suggestion, alors vérifiez chacune avant de configurer le livre."
+msgid "The assistant is new and can get a suggestion wrong, so look over each one."
+msgstr "L'assistant est nouveau et peut se tromper sur une suggestion, alors vérifiez chacune."
 
-msgid "The assistant reads your PDF and suggests every setting. You check them in a few quick screens."
-msgstr "L'assistant lit votre PDF et suggère chaque réglage. Vous les vérifiez en quelques écrans rapides."
+#~ msgid "The assistant is new. It can get a suggestion wrong, so look over each one before you set the book up."
+#~ msgstr "L'assistant est nouveau. Il peut se tromper sur une suggestion, alors vérifiez chacune avant de configurer le livre."
+
+#~ msgid "The assistant reads your PDF and suggests every setting. You check them in a few quick screens."
+#~ msgstr "L'assistant lit votre PDF et suggère chaque réglage. Vous les vérifiez en quelques écrans rapides."
 
 msgid "The back cover of the book."
 msgstr "La quatrième de couverture du livre."
@@ -14067,8 +14079,8 @@ msgstr "La table des matières liste les sections tapées placées par le Storyb
 msgid "The Water Cycle"
 msgstr "Le cycle de l'eau"
 
-msgid "The way books were set up before"
-msgstr "Comme les livres étaient configurés jusqu'ici"
+#~ msgid "The way books were set up before"
+#~ msgstr "Comme les livres étaient configurés jusqu'ici"
 
 msgid "The weather was very bad."
 msgstr "Le temps était très mauvais."

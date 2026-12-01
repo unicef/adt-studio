@@ -1175,8 +1175,8 @@ msgstr "Disa faqe kanë pyetje, vende bosh, lidhje ose kuti për të shënuar."
 msgid "A few quick choices, one at a time: the kind of book, its language, how the pages look, which pages to convert."
 msgstr "Disa zgjedhje të shpejta, një nga një: lloji i librit, gjuha e tij, si duken faqet, cilat faqe të konvertohen."
 
-msgid "A few seconds of reading, then one choice at a time"
-msgstr "Disa sekonda lexim, pastaj një zgjedhje në një kohë"
+#~ msgid "A few seconds of reading, then one choice at a time"
+#~ msgstr "Disa sekonda lexim, pastaj një zgjedhje në një kohë"
 
 msgid "A few seconds. I look at some pages to understand what kind of book it is. Nothing is converted yet."
 msgstr "Disa sekonda. Shikoj disa faqe për të kuptuar çfarë lloj libri është. Ende nuk konvertohet asgjë."
@@ -4906,8 +4906,11 @@ msgstr "Ndryshimet shkojnë tek ky prefiks i variantit Tailwind"
 msgid "Effort"
 msgstr "Përpjekje"
 
-msgid "Either way you choose the PDF next, and nothing is converted until you set the book up."
-msgstr "Në të dyja rastet zgjidhni PDF-në më pas, dhe asgjë nuk konvertohet derisa ta konfiguroni librin."
+#~ msgid "Either way you choose the PDF next, and nothing is converted until you set the book up."
+#~ msgstr "Në të dyja rastet zgjidhni PDF-në më pas, dhe asgjë nuk konvertohet derisa ta konfiguroni librin."
+
+msgid "Either way, you choose the PDF next."
+msgstr "Në të dyja rastet, zgjidhni PDF-në më pas."
 
 msgid "Element audio"
 msgstr "Audio e elementit"
@@ -5127,8 +5130,8 @@ msgstr "Çdo faqe, e lexuar me zë."
 msgid "Every section has a video"
 msgstr "Çdo seksion ka një video"
 
-msgid "Every setting in view"
-msgstr "Të gjitha cilësimet para jush"
+#~ msgid "Every setting in view"
+#~ msgstr "Të gjitha cilësimet para jush"
 
 msgid "Every shared version keeps its files"
 msgstr "Çdo version i ndarë i ruan skedarët e vet"
@@ -5136,8 +5139,8 @@ msgstr "Çdo version i ndarë i ruan skedarët e vet"
 msgid "Every Storyboard section has a sign-language video assigned. You can switch to Covered or All to review or replace them."
 msgstr "Çdo seksion i Storyboard-it ka një video të gjuhës së shenjave të caktuar. Mund të kaloni te Të mbuluara ose Të gjitha për t'i rishikuar ose zëvendësuar."
 
-msgid "Every suggestion says why, and you can change it"
-msgstr "Çdo sugjerim tregon pse, dhe ju mund ta ndryshoni"
+#~ msgid "Every suggestion says why, and you can change it"
+#~ msgstr "Çdo sugjerim tregon pse, dhe ju mund ta ndryshoni"
 
 msgid "Every text task falls back to this model unless it overrides it."
 msgstr "Çdo detyrë teksti kthehet në këtë model përveç nëse e tejkalon atë."
@@ -6831,6 +6834,9 @@ msgstr "Mund të jetë i dëmtuar, pa faqe ose shumë i madh. Provoni një skeda
 
 msgid "It no longer opens. Sharing again makes a new one."
 msgstr "Nuk hapet më. Duke e ndarë përsëri krijohet një e re."
+
+msgid "It reads your PDF and suggests each setting for you to check."
+msgstr "Lexon PDF-në tuaj dhe sugjeron çdo cilësim që ju ta kontrolloni."
 
 msgid "It sets tasks for a learner."
 msgstr "I jep detyra nxënësit."
@@ -9952,8 +9958,11 @@ msgstr "Zgjidhni një familje për ta bashkëngjitur në libër. Ajo shkarkohet 
 msgid "Pick a page to see its sections."
 msgstr "Zgjidhni një faqe për të parë seksionet e saj."
 
-msgid "Pick a preset and choose every setting yourself, in the classic wizard."
-msgstr "Zgjidhni një paracaktim dhe çdo cilësim vetë, në magjistarin klasik."
+#~ msgid "Pick a preset and choose every setting yourself, in the classic wizard."
+#~ msgstr "Zgjidhni një paracaktim dhe çdo cilësim vetë, në magjistarin klasik."
+
+msgid "Pick a preset and choose every setting yourself."
+msgstr "Zgjidhni një paracaktim dhe çdo cilësim vetë."
 
 msgid "Pick a provider to connect — or skip and add one later."
 msgstr "Zgjidhni një ofrues për ta lidhur — ose kaloni dhe shtoni një më vonë."
@@ -12969,8 +12978,8 @@ msgstr "Nisni konvertimin"
 msgid "Start typing to see words from the book…"
 msgstr "Fillo të shkruash për të parë fjalë nga libri…"
 
-msgid "Start with the assistant"
-msgstr "Filloni me asistentin"
+#~ msgid "Start with the assistant"
+#~ msgstr "Filloni me asistentin"
 
 msgid "Starting from a PDF?"
 msgstr "Po filloni nga një PDF?"
@@ -13519,11 +13528,14 @@ msgstr "Arkivi përmban një dosje ose skedar jashtë strukturës standarde ADT.
 msgid "The archive must contain a project database and its PDF. Re-export it from ADT Studio."
 msgstr "Arkivi duhet të përmbajë një bazë të dhënash projekti dhe PDF-në e tij. Eksportojeni përsëri nga ADT Studio."
 
-msgid "The assistant is new. It can get a suggestion wrong, so look over each one before you set the book up."
-msgstr "Asistenti është i ri. Mund të gabojë në ndonjë sugjerim, ndaj kontrolloni secilin para se ta konfiguroni librin."
+msgid "The assistant is new and can get a suggestion wrong, so look over each one."
+msgstr "Asistenti është i ri dhe mund të gabojë në ndonjë sugjerim, ndaj kontrolloni secilin."
 
-msgid "The assistant reads your PDF and suggests every setting. You check them in a few quick screens."
-msgstr "Asistenti lexon PDF-në tuaj dhe sugjeron çdo cilësim. Ju i kontrolloni në disa ekrane të shpejta."
+#~ msgid "The assistant is new. It can get a suggestion wrong, so look over each one before you set the book up."
+#~ msgstr "Asistenti është i ri. Mund të gabojë në ndonjë sugjerim, ndaj kontrolloni secilin para se ta konfiguroni librin."
+
+#~ msgid "The assistant reads your PDF and suggests every setting. You check them in a few quick screens."
+#~ msgstr "Asistenti lexon PDF-në tuaj dhe sugjeron çdo cilësim. Ju i kontrolloni në disa ekrane të shpejta."
 
 msgid "The back cover of the book."
 msgstr "Kapaku i pasëm i librit."
@@ -14067,8 +14079,8 @@ msgstr "TOC liston seksionet e shtypura të vendosura nga Storyboard. Përfundo 
 msgid "The Water Cycle"
 msgstr "Cikli i Ujit"
 
-msgid "The way books were set up before"
-msgstr "Siç konfiguroheshin librat më parë"
+#~ msgid "The way books were set up before"
+#~ msgstr "Siç konfiguroheshin librat më parë"
 
 msgid "The weather was very bad."
 msgstr "Moti ishte shumë i keq."

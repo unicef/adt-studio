@@ -1173,8 +1173,8 @@ msgstr "Algumas páginas têm perguntas, lacunas, exercícios de ligar ou quadra
 msgid "A few quick choices, one at a time: the kind of book, its language, how the pages look, which pages to convert."
 msgstr "Algumas escolhas rápidas, uma de cada vez: o tipo de livro, o idioma, como as páginas ficam e quais páginas converter."
 
-msgid "A few seconds of reading, then one choice at a time"
-msgstr "Segundos de leitura, depois uma escolha por vez"
+#~ msgid "A few seconds of reading, then one choice at a time"
+#~ msgstr "Segundos de leitura, depois uma escolha por vez"
 
 msgid "A few seconds. I look at some pages to understand what kind of book it is. Nothing is converted yet."
 msgstr "Alguns segundos. Olho algumas páginas para entender que tipo de livro é. Nada é convertido ainda."
@@ -4904,8 +4904,11 @@ msgstr "Edições vão para este prefixo de variante Tailwind"
 msgid "Effort"
 msgstr "Esforço"
 
-msgid "Either way you choose the PDF next, and nothing is converted until you set the book up."
-msgstr "Nos dois casos você escolhe o PDF em seguida, e nada é convertido até você configurar o livro."
+#~ msgid "Either way you choose the PDF next, and nothing is converted until you set the book up."
+#~ msgstr "Nos dois casos você escolhe o PDF em seguida, e nada é convertido até você configurar o livro."
+
+msgid "Either way, you choose the PDF next."
+msgstr "Nos dois casos, você escolhe o PDF em seguida."
 
 msgid "Element audio"
 msgstr "Áudio do elemento"
@@ -5125,8 +5128,8 @@ msgstr "Cada página, lida em voz alta."
 msgid "Every section has a video"
 msgstr "Cada seção tem um vídeo"
 
-msgid "Every setting in view"
-msgstr "Todas as configurações à vista"
+#~ msgid "Every setting in view"
+#~ msgstr "Todas as configurações à vista"
 
 msgid "Every shared version keeps its files"
 msgstr "Cada versão compartilhada mantém seus arquivos"
@@ -5134,8 +5137,8 @@ msgstr "Cada versão compartilhada mantém seus arquivos"
 msgid "Every Storyboard section has a sign-language video assigned. You can switch to Covered or All to review or replace them."
 msgstr "Cada seção do Storyboard tem um vídeo em língua de sinais atribuído. Você pode alternar para “Com vídeo” ou “Todos” para revisar ou substituir os vídeos."
 
-msgid "Every suggestion says why, and you can change it"
-msgstr "Cada sugestão explica o porquê, e você pode mudá-la"
+#~ msgid "Every suggestion says why, and you can change it"
+#~ msgstr "Cada sugestão explica o porquê, e você pode mudá-la"
 
 msgid "Every text task falls back to this model unless it overrides it."
 msgstr "Todas as tarefas de texto usam este modelo, a menos que definam outro."
@@ -6829,6 +6832,9 @@ msgstr "Ele pode estar danificado, não ter páginas ou ser grande demais. Tente
 
 msgid "It no longer opens. Sharing again makes a new one."
 msgstr "Ele não abre mais. Compartilhar novamente cria um novo."
+
+msgid "It reads your PDF and suggests each setting for you to check."
+msgstr "Ele lê seu PDF e sugere cada configuração para você conferir."
 
 msgid "It sets tasks for a learner."
 msgstr "Propõe tarefas para o aluno."
@@ -9950,8 +9956,11 @@ msgstr "Escolha uma família para anexar ao livro. Ela é baixada quando a extra
 msgid "Pick a page to see its sections."
 msgstr "Escolha uma página para ver suas seções."
 
-msgid "Pick a preset and choose every setting yourself, in the classic wizard."
-msgstr "Escolha uma predefinição e ajuste você mesmo cada configuração, no modo clássico."
+#~ msgid "Pick a preset and choose every setting yourself, in the classic wizard."
+#~ msgstr "Escolha uma predefinição e ajuste você mesmo cada configuração, no modo clássico."
+
+msgid "Pick a preset and choose every setting yourself."
+msgstr "Escolha uma predefinição e ajuste você mesmo cada configuração."
 
 msgid "Pick a provider to connect — or skip and add one later."
 msgstr "Escolha um provedor para conectar — ou pule e adicione um depois."
@@ -12967,8 +12976,8 @@ msgstr "Inicie a conversão"
 msgid "Start typing to see words from the book…"
 msgstr "Comece a digitar para ver palavras do livro…"
 
-msgid "Start with the assistant"
-msgstr "Começar com o assistente"
+#~ msgid "Start with the assistant"
+#~ msgstr "Começar com o assistente"
 
 msgid "Starting from a PDF?"
 msgstr "Vai começar com um PDF?"
@@ -13517,11 +13526,14 @@ msgstr "O arquivo contém uma pasta ou um arquivo fora da estrutura ADT padrão.
 msgid "The archive must contain a project database and its PDF. Re-export it from ADT Studio."
 msgstr "O arquivo deve conter um banco de dados de projeto e seu PDF. Exporte-o novamente do ADT Studio."
 
-msgid "The assistant is new. It can get a suggestion wrong, so look over each one before you set the book up."
-msgstr "O assistente é novo. Ele pode errar alguma sugestão, então confira cada uma antes de configurar o livro."
+msgid "The assistant is new and can get a suggestion wrong, so look over each one."
+msgstr "O assistente é novo e pode errar alguma sugestão, então confira cada uma."
 
-msgid "The assistant reads your PDF and suggests every setting. You check them in a few quick screens."
-msgstr "O assistente lê seu PDF e sugere cada configuração. Você confere tudo em algumas telas rápidas."
+#~ msgid "The assistant is new. It can get a suggestion wrong, so look over each one before you set the book up."
+#~ msgstr "O assistente é novo. Ele pode errar alguma sugestão, então confira cada uma antes de configurar o livro."
+
+#~ msgid "The assistant reads your PDF and suggests every setting. You check them in a few quick screens."
+#~ msgstr "O assistente lê seu PDF e sugere cada configuração. Você confere tudo em algumas telas rápidas."
 
 msgid "The back cover of the book."
 msgstr "A contracapa do livro."
@@ -14065,8 +14077,8 @@ msgstr "O sumário lista as seções classificadas posicionadas pelo Storyboard.
 msgid "The Water Cycle"
 msgstr "O ciclo da água"
 
-msgid "The way books were set up before"
-msgstr "Do jeito que os livros eram configurados antes"
+#~ msgid "The way books were set up before"
+#~ msgstr "Do jeito que os livros eram configurados antes"
 
 msgid "The weather was very bad."
 msgstr "O tempo estava muito ruim."

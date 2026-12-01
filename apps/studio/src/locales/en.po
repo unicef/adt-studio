@@ -1173,8 +1173,8 @@ msgstr "A few pages have questions, blanks, matching or tick boxes."
 msgid "A few quick choices, one at a time: the kind of book, its language, how the pages look, which pages to convert."
 msgstr "A few quick choices, one at a time: the kind of book, its language, how the pages look, which pages to convert."
 
-msgid "A few seconds of reading, then one choice at a time"
-msgstr "A few seconds of reading, then one choice at a time"
+#~ msgid "A few seconds of reading, then one choice at a time"
+#~ msgstr "A few seconds of reading, then one choice at a time"
 
 msgid "A few seconds. I look at some pages to understand what kind of book it is. Nothing is converted yet."
 msgstr "A few seconds. I look at some pages to understand what kind of book it is. Nothing is converted yet."
@@ -4904,8 +4904,11 @@ msgstr "Edits go to this Tailwind variant prefix"
 msgid "Effort"
 msgstr "Effort"
 
-msgid "Either way you choose the PDF next, and nothing is converted until you set the book up."
-msgstr "Either way you choose the PDF next, and nothing is converted until you set the book up."
+#~ msgid "Either way you choose the PDF next, and nothing is converted until you set the book up."
+#~ msgstr "Either way you choose the PDF next, and nothing is converted until you set the book up."
+
+msgid "Either way, you choose the PDF next."
+msgstr "Either way, you choose the PDF next."
 
 msgid "Element audio"
 msgstr "Element audio"
@@ -5125,8 +5128,8 @@ msgstr "Every page, read aloud."
 msgid "Every section has a video"
 msgstr "Every section has a video"
 
-msgid "Every setting in view"
-msgstr "Every setting in view"
+#~ msgid "Every setting in view"
+#~ msgstr "Every setting in view"
 
 msgid "Every shared version keeps its files"
 msgstr "Every shared version keeps its files"
@@ -5134,8 +5137,8 @@ msgstr "Every shared version keeps its files"
 msgid "Every Storyboard section has a sign-language video assigned. You can switch to Covered or All to review or replace them."
 msgstr "Every Storyboard section has a sign-language video assigned. You can switch to Covered or All to review or replace them."
 
-msgid "Every suggestion says why, and you can change it"
-msgstr "Every suggestion says why, and you can change it"
+#~ msgid "Every suggestion says why, and you can change it"
+#~ msgstr "Every suggestion says why, and you can change it"
 
 msgid "Every text task falls back to this model unless it overrides it."
 msgstr "Every text task falls back to this model unless it overrides it."
@@ -6829,6 +6832,9 @@ msgstr "It may be damaged, have no pages, or be too large. Try another file, or 
 
 msgid "It no longer opens. Sharing again makes a new one."
 msgstr "It no longer opens. Sharing again makes a new one."
+
+msgid "It reads your PDF and suggests each setting for you to check."
+msgstr "It reads your PDF and suggests each setting for you to check."
 
 msgid "It sets tasks for a learner."
 msgstr "It sets tasks for a learner."
@@ -9950,8 +9956,11 @@ msgstr "Pick a family to attach to the book. It is downloaded when extraction ru
 msgid "Pick a page to see its sections."
 msgstr "Pick a page to see its sections."
 
-msgid "Pick a preset and choose every setting yourself, in the classic wizard."
-msgstr "Pick a preset and choose every setting yourself, in the classic wizard."
+#~ msgid "Pick a preset and choose every setting yourself, in the classic wizard."
+#~ msgstr "Pick a preset and choose every setting yourself, in the classic wizard."
+
+msgid "Pick a preset and choose every setting yourself."
+msgstr "Pick a preset and choose every setting yourself."
 
 msgid "Pick a provider to connect — or skip and add one later."
 msgstr "Pick a provider to connect — or skip and add one later."
@@ -12967,8 +12976,8 @@ msgstr "Start the conversion"
 msgid "Start typing to see words from the book…"
 msgstr "Start typing to see words from the book…"
 
-msgid "Start with the assistant"
-msgstr "Start with the assistant"
+#~ msgid "Start with the assistant"
+#~ msgstr "Start with the assistant"
 
 msgid "Starting from a PDF?"
 msgstr "Starting from a PDF?"
@@ -13517,11 +13526,14 @@ msgstr "The archive contains a folder or file outside the standard ADT layout."
 msgid "The archive must contain a project database and its PDF. Re-export it from ADT Studio."
 msgstr "The archive must contain a project database and its PDF. Re-export it from ADT Studio."
 
-msgid "The assistant is new. It can get a suggestion wrong, so look over each one before you set the book up."
-msgstr "The assistant is new. It can get a suggestion wrong, so look over each one before you set the book up."
+msgid "The assistant is new and can get a suggestion wrong, so look over each one."
+msgstr "The assistant is new and can get a suggestion wrong, so look over each one."
 
-msgid "The assistant reads your PDF and suggests every setting. You check them in a few quick screens."
-msgstr "The assistant reads your PDF and suggests every setting. You check them in a few quick screens."
+#~ msgid "The assistant is new. It can get a suggestion wrong, so look over each one before you set the book up."
+#~ msgstr "The assistant is new. It can get a suggestion wrong, so look over each one before you set the book up."
+
+#~ msgid "The assistant reads your PDF and suggests every setting. You check them in a few quick screens."
+#~ msgstr "The assistant reads your PDF and suggests every setting. You check them in a few quick screens."
 
 msgid "The back cover of the book."
 msgstr "The back cover of the book."
@@ -14065,8 +14077,8 @@ msgstr "The TOC lists the typed sections placed by Storyboard. Finish Storyboard
 msgid "The Water Cycle"
 msgstr "The Water Cycle"
 
-msgid "The way books were set up before"
-msgstr "The way books were set up before"
+#~ msgid "The way books were set up before"
+#~ msgstr "The way books were set up before"
 
 msgid "The weather was very bad."
 msgstr "The weather was very bad."
