@@ -240,7 +240,7 @@ export function AddImageDialog({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/png,image/jpeg"
                 className="hidden"
                 onChange={handleFileSelect}
               />
