@@ -51,8 +51,8 @@ type Props = {
   setUp?: { onOpen: () => void; onReturn: () => void } | null
   /** The PDF's first page: the book's cover on the summary. */
   cover?: string | null
-  /** Set up book was pressed (saving, or set up): the summary stays, read-only, and its bar becomes Back / Open the book. */
-  ended?: { run: CreateRun; onOpen: () => void; onBack: () => void } | null
+  /** Set up book was pressed (saving, or set up): the summary stays, read-only, and its bar becomes Open the book. */
+  ended?: { run: CreateRun; onOpen: () => void } | null
   /** False while the manual wizard is open over this (hidden) flow: its keys are not ours. */
   active: boolean
   onCreate: () => void
@@ -188,7 +188,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
     // Step 4, Set up: the assistant, then the book as a card to name, with the choices to edit. Set up
     // book keeps it on screen: the name and the choices lock, the assistant cheers, and what happens next comes in.
     body = (
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 [@media(max-height:820px)]:gap-2">
         {says != null && (
           <AssistantSays pose={cheer ? "celebrate" : run ? "thinking" : "hello"} hop={became} live={!!run}>
             {says}
@@ -197,7 +197,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
         <BookCard rec={rec} facts={facts} screens={screens} values={values} settings={derived.effective} pageCount={pageCount} cover={cover} readOnly={!!run} done={kind === "started" || kind === "split"} status={<StatusLine text={status.text} tone={status.tone} />} onEdit={(s) => check.go(s, true)} onCreate={() => press.current()}>
           <Collapsible shown={!!run}>
             {run && (
-              <div className="pt-5">
+              <div className="pt-5 [@media(max-height:820px)]:pt-3">
                 <h3 className="text-[12px] font-semibold uppercase tracking-[0.08em] text-foreground/70">
                   <Trans>What happens next</Trans>
                 </h3>
@@ -224,7 +224,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
       </div>
       {/* The bar stays at the bottom of the window, so the button never moves; the space above keeps it off the content. */}
       {run && ended ? (
-        <EndBar run={run} status={status} onOpen={ended.onOpen} onBack={ended.onBack} cheer={!!cheer} />
+        <EndBar run={run} status={status} onOpen={ended.onOpen} cheer={!!cheer} />
       ) : (
       <>
       <div aria-hidden style={{ height: barH }} />

@@ -1,13 +1,13 @@
 import { useEffect, useRef } from "react"
 import { Trans } from "@lingui/react/macro"
-import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react"
+import { ArrowRight, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { CreateRun } from "../shared/useCreateRun"
 import { Confetti } from "./parts"
 import "./ending.css"
 
-/** The bottom bar, as on Check: Back, where the book stands, and Open the book where Set up book was. */
-export function EndBar({ run, status, onOpen, onBack, cheer }: { run: CreateRun; status: { text: string; tone: "busy" | "ok" | "warn" | "idle" }; onOpen: () => void; onBack: () => void; cheer: boolean }) {
+/** The bottom bar once the book is set up: where it stands, and Open the book where Set up book was (no Back: the book exists). */
+export function EndBar({ run, status, onOpen, cheer }: { run: CreateRun; status: { text: string; tone: "busy" | "ok" | "warn" | "idle" }; onOpen: () => void; cheer: boolean }) {
   const done = run.status === "done"
   const open = useRef<HTMLButtonElement>(null)
   // Set up: the button takes focus if nothing else has it, so Enter opens the book.
@@ -31,12 +31,6 @@ export function EndBar({ run, status, onOpen, onBack, cheer }: { run: CreateRun;
             </span>
           </div>
           <div className="flex items-center gap-2">
-            {done && (
-              <button type="button" onClick={onBack} className="inline-flex min-h-11 items-center gap-1.5 rounded-[12px] px-3.5 text-[14.5px] font-medium ring-1 ring-border transition-colors hover:bg-[var(--lc-bubble)]">
-                <ArrowLeft aria-hidden className="size-4" />
-                <Trans>Back</Trans>
-              </button>
-            )}
             <span className="relative">
               <Confetti on={cheer} />
               <button

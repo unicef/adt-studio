@@ -75,14 +75,15 @@ function useSteps(run: CreateRun): Step[] {
 export function NextSteps({ run, className }: { run: CreateRun; className?: string }) {
   const steps = useSteps(run)
   const waiting = endKind(run) === "saving"
+  // Side by side, so the whole step stays in the window with the book card above.
   return (
-    <ol className={cn("flex flex-col gap-3 transition-opacity duration-300", waiting && "opacity-70", className)}>
+    <ol className={cn("grid gap-3 transition-opacity duration-300 sm:grid-cols-3", waiting && "opacity-70", className)}>
       {steps.map((s) => (
-        <li key={s.key} className="flex gap-3">
+        <li key={s.key} className="flex flex-col gap-2 rounded-[14px] bg-[var(--lc-stage)]/70 p-3 [@media(max-height:820px)]:gap-1.5 [@media(max-height:820px)]:p-2.5">
           <span className={cn("grid size-8 shrink-0 place-items-center rounded-full", s.warn ? "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300" : "bg-[var(--lc-accent-soft)] text-[var(--lc-accent-text)]")}>{s.icon}</span>
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-[14.5px] font-semibold leading-tight">{s.title}</span>
-            <span className="text-[13.5px] leading-snug text-foreground/70">{s.text}</span>
+            <span className="text-[14px] font-semibold leading-tight">{s.title}</span>
+            <span className="text-[12.5px] leading-snug text-foreground/70">{s.text}</span>
           </span>
         </li>
       ))}

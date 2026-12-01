@@ -49,7 +49,7 @@ export function ProjectNameField({
   const errorMessage = firstFieldErrorMessage(errors)
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={cn("flex flex-col", readOnly ? "gap-0.5" : "gap-2")}>
       <Label
         htmlFor={inputId}
         className="cursor-pointer text-sm font-medium text-foreground"
@@ -71,7 +71,7 @@ export function ProjectNameField({
         className={cn(
           "transition-[background-color,border-color,padding,box-shadow] duration-300 ease-out motion-reduce:transition-none",
           hasError && "border-destructive",
-          readOnly && "cursor-default border-transparent bg-transparent px-0 text-[17px] font-semibold shadow-none focus-visible:ring-0",
+          readOnly && "h-auto cursor-default border-transparent bg-transparent px-0 py-0 text-[17px] font-semibold shadow-none focus-visible:ring-0",
         )}
         aria-invalid={hasError}
         aria-describedby={hasError ? errorId : hintId}

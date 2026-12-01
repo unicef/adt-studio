@@ -195,7 +195,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
     says = atEnd && lastRun ? <CreateSays run={lastRun} onRetry={onCreate} onRename={onRename} /> : made ? <SetUpSays /> : <CheckSays rec={rec} derived={chat.derived} screen={check.at} file={flow.file} pageCount={flow.pageCount} />
     const toEnd = () => morph(() => (check.go("name"), setView(null)))
     const setUp = made && !atEnd ? { onOpen: () => made.label && create.open(made.label), onReturn: toEnd } : null
-    const ended = made && atEnd ? { run: made, onOpen: () => made.label && create.open(made.label), onBack: () => morph(() => (check.go(beforeEnd), setView("check"))) } : null
+    const ended = made && atEnd ? { run: made, onOpen: () => made.label && create.open(made.label) } : null
     panel = revealed && <CheckFlow rec={rec} chat={chat} check={check} values={values} file={flow.file} pageCount={flow.pageCount} locked={create.locked} setUp={setUp} ended={ended} cover={flow.cover} active={active} onCreate={onCreate} />
     bars = <CheckBars screens={check.screens.filter((s) => s !== "name")} at={check.at} done={check.done} />
   }

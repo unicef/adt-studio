@@ -15,7 +15,7 @@ type Summary = { rec: SetupRecommendation; facts: SetupBookFactId[]; screens: Sc
  * The choices in short, each with what it means for the book; with `onEdit`, each has an Edit
  * button that opens its screen and comes back here. Read-only (no `onEdit`) once the book exists.
  */
-export function SettingsList({ rec, facts, screens, values, settings, pageCount, onEdit }: Summary & { onEdit?: (screen: ScreenId) => void }) {
+export function SettingsList({ rec, facts, screens, values, settings, pageCount, onEdit, compact = false }: Summary & { onEdit?: (screen: ScreenId) => void; /** One line each, without what each means (once the book is set up, so the screen still fits). */ compact?: boolean }) {
   const { i18n, t } = useLingui()
   const details = useSummaryDetails(rec, settings, facts, pageCount)
   const shown = screens.filter((s) => s !== "name")
@@ -25,12 +25,12 @@ export function SettingsList({ rec, facts, screens, values, settings, pageCount,
         const title = i18n._(screenTitle(s, facts))
         const detail = details[s]
         return (
-          <li key={s} className={cn("flex items-start gap-3 border-border/70 py-2.5 [@media(max-height:800px)]:py-1.5", i > 0 && "border-t")}>
+          <li key={s} className={cn("flex items-start gap-3 border-border/70 transition-[padding] duration-300 ease-out motion-reduce:transition-none", compact ? "py-1.5 [@media(max-height:820px)]:py-1" : "py-2.5 [@media(max-height:800px)]:py-1.5", i > 0 && "border-t")}>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:gap-3">
               <span className="shrink-0 text-[13px] text-foreground/70 sm:w-[150px] sm:pt-0.5">{title}</span>
               <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-[14.5px] font-medium lg:text-[15.5px]">{values[s]}</span>
-                {detail && <span className="text-[12.5px] leading-snug text-foreground/70">{detail}</span>}
+                <span className={cn("font-medium", compact ? "text-[14px]" : "text-[14.5px] lg:text-[15.5px]")}>{values[s]}</span>
+                {detail && !compact && <span className="text-[12.5px] leading-snug text-foreground/70">{detail}</span>}
               </div>
             </div>
             {onEdit && (
@@ -53,7 +53,7 @@ export function SettingsList({ rec, facts, screens, values, settings, pageCount,
  */
 export function BookCard({ cover, status, onCreate, onEdit, readOnly = false, done = false, children, ...summary }: Summary & { cover: string | null | undefined; status: ReactNode; onCreate?: () => void; onEdit?: (screen: ScreenId) => void; readOnly?: boolean; done?: boolean; children?: ReactNode }) {
   return (
-    <div className="lc-surface flex gap-6 p-5 lg:gap-8 lg:p-6">
+    <div className="lc-surface flex gap-6 p-5 lg:gap-8 lg:p-6 [@media(max-height:820px)]:py-4">
       <Cover src={cover} done={done} width={140} className="hidden self-start sm:block" />
       <div className="flex min-w-0 flex-1 flex-col">
         {status}
@@ -61,7 +61,7 @@ export function BookCard({ cover, status, onCreate, onEdit, readOnly = false, do
           <NameField onEnter={onCreate} readOnly={readOnly} />
         </div>
         <div className="mt-3 border-t border-border">
-          <SettingsList {...summary} onEdit={readOnly ? undefined : onEdit} />
+          <SettingsList {...summary} onEdit={readOnly ? undefined : onEdit} compact={readOnly} />
         </div>
         {children}
       </div>
