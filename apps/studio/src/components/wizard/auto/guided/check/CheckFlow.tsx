@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { ArrowLeft, ArrowRight, Check as CheckIcon, Languages, Sparkles } from "lucide-react"
+import { ArrowLeft, Check as CheckIcon, Languages, Sparkles } from "lucide-react"
 import type { SetupRecommendation } from "@adt/types"
 import { cn } from "@/lib/utils"
 import { useCreate } from "./nameField"
@@ -10,6 +10,7 @@ import type { Answers } from "../shared/useAnswers"
 import { ActivitiesScreen } from "./screens/ActivitiesScreen"
 import { QUESTION } from "./SurePick"
 import { useCheckSays, WizardReply } from "./WizardReply"
+import { settleRange } from "./screens/pageRange"
 import { KindScreen } from "./screens/KindScreen"
 import { LanguageScreen } from "./screens/LanguageScreen"
 import { LookScreen } from "./screens/LookScreen"
@@ -47,8 +48,6 @@ type Props = {
   file: File | null | undefined
   pageCount: number
   locked: boolean
-  /** The book is already set up (seen again with Back from Set up): every screen is only to look at; Back and Next walk through them, the summary's button opens the book. */
-  setUp?: { onOpen: () => void; onReturn: () => void } | null
   /** The PDF's first page: the book's cover on the summary. */
   cover?: string | null
   /** Set up book was pressed (saving, or set up): the summary stays, read-only, and its bar becomes Open the book. */
@@ -64,7 +63,7 @@ type Props = {
  * when it asked) and "Skip to the end with my picks". The last screen creates the book. Focus
  * moves to the heading of each new screen; Enter presses the screen's button.
  */
-export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, setUp = null, cover, ended = null, active, onCreate }: Props) {
+export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, cover, ended = null, active, onCreate }: Props) {
   const { i18n, t } = useLingui()
   const derived = chat.derived!
   const facts = activityFacts(rec, derived.current)
@@ -74,8 +73,6 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
   const steps = screens.filter((s) => s !== "name")
   const index = screens.indexOf(at)
   const last = at === "name"
-  // Looking back after Set up: Next from the last screen before the summary returns to step 4.
-  const toEnd = screens[index + 1] === "name"
   // Pages is the user's own pick, so it just continues; the others are sure unless the engine asked.
   // A language spoken in several countries needs its variety picked before the flow goes on.
   const form = useWizardForm()
@@ -106,7 +103,11 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
   useLayoutEffect(() => {
     const el = bar.current
     if (!el) return
-    const fit = () => setBarH(Math.max(0, el.offsetHeight - 12))
+    const fit = () => {
+      setBarH(Math.max(0, el.offsetHeight - 12))
+      // The scroller keeps the same room at its bottom when it scrolls a focused control into view (Guided's scroll-padding).
+      el.closest<HTMLElement>("[data-gd-scroller]")?.style.setProperty("--gd-bar-h", `${el.offsetHeight + 8}px`)
+    }
     fit()
     const ro = new ResizeObserver(fit)
     ro.observe(el)
@@ -123,9 +124,10 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
   useLayoutEffect(() => {
     since.current = performance.now()
   }, [at])
+  // Leaving Pages puts a typed range in order (as leaving its field does).
+  const settle = () => at === "pages" && settleRange(form, pageCount)
   const primary = () => {
     if (last && ended) return ended.run.status === "done" ? ended.onOpen() : undefined
-    if (setUp) return toEnd ? setUp.onReturn() : check.next()
     if (locked || performance.now() - since.current < SETTLE_MS) return
     if (blocked) {
       if (last) check.go("language", true)
@@ -135,6 +137,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
     if (last) return create()
     // The answers on this screen are settled now (the guess, unless another was picked).
     for (const f of screenFacts(rec, derived.current, at)) if (f.ask && !(f.id in chat.answers)) chat.answer(f.id, derived.current[f.id])
+    settle()
     check.next()
   }
 
@@ -174,7 +177,8 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
   const status = useEndStatus(run)
   const became = useBecameDone(run)
   const kind = run ? endKind(run) : null
-  const cheer = run?.status === "done" && !run.warning
+  // Cheer only when the book is fully set up: its conversion can start, or it is split for sharing.
+  const cheer = kind === "started" || kind === "split"
   // Two questions on Activities: the screen's name is its title, the assistant speaks once under it, and each question is a sub-heading.
   const titled = at === "pages" || (at === "activities" && facts.length > 1)
   let body: ReactNode = null
@@ -190,11 +194,11 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
     body = (
       <div className="flex flex-col gap-4 [@media(max-height:820px)]:gap-2">
         {says != null && (
-          <AssistantSays pose={cheer ? "celebrate" : run ? "thinking" : "hello"} hop={became} live={!!run}>
+          <AssistantSays pose={cheer ? "celebrate" : run ? "thinking" : "hello"} hop={became && cheer}>
             {says}
           </AssistantSays>
         )}
-        <BookCard rec={rec} facts={facts} screens={screens} values={values} settings={derived.effective} pageCount={pageCount} cover={cover} readOnly={!!run} done={kind === "started" || kind === "split"} status={<StatusLine text={status.text} tone={status.tone} />} onEdit={(s) => check.go(s, true)} onCreate={() => press.current()}>
+        <BookCard rec={rec} facts={facts} screens={screens} values={values} settings={derived.effective} pageCount={pageCount} cover={cover} readOnly={!!run} done={cheer} status={<StatusLine text={status.text} tone={status.tone} />} onEdit={(s) => check.go(s, true)} onCreate={() => press.current()}>
           <Collapsible shown={!!run}>
             {run && (
               <div className="pt-5 [@media(max-height:820px)]:pt-3">
@@ -211,8 +215,8 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
     )
 
   return (
-    <section ref={section} aria-labelledby={HEADING} inert={locked && !setUp && !run} className="flex flex-col">
-      <div key={at} data-dir={dir} inert={!!setUp && !last} className="gd-screen-in -mx-2 flex flex-col gap-3 px-2 pb-2 pt-1 lg:gap-4">
+    <section ref={section} aria-labelledby={HEADING} inert={locked && !run} className="flex flex-col">
+      <div key={at} data-dir={dir} className="gd-screen-in -mx-2 flex flex-col gap-3 px-2 pb-2 pt-1 lg:gap-4">
         {/* The decision leads: a screen that asks a question shows it as its title (and the assistant
             answers under it), so its name here is for screen readers; Pages and the summary ask none,
             so their name is their title, with the assistant's words under it. The count lives in the bottom bar. */}
@@ -252,19 +256,6 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
               ))}
             </span>
           </div>
-          {setUp ? (
-            <div className="flex items-center gap-2">
-              {index > 0 && (
-                <button type="button" onClick={check.back} className="inline-flex min-h-11 items-center gap-1.5 rounded-[12px] px-3.5 text-[14.5px] font-medium ring-1 ring-border transition-colors hover:bg-[var(--lc-bubble)]">
-                  <ArrowLeft className="size-4" />
-                  <Trans>Back</Trans>
-                </button>
-              )}
-              <PrimaryButton onClick={toEnd ? setUp.onReturn : check.next} icon={<ArrowRight className="size-4" />} className={cn(LC_PRIMARY, "min-w-[148px] flex-row-reverse lg:h-12 lg:min-w-[168px] lg:px-7 lg:text-[15.5px]")}>
-                <Trans>Next</Trans>
-              </PrimaryButton>
-            </div>
-          ) : (
           <div className="flex flex-wrap items-center justify-end gap-2">
             {/* On the summary, why the button goes back: next to it, where the eye goes to continue. */}
             {blocked && last && (
@@ -273,12 +264,12 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
               </span>
             )}
             {!last && !check.returning && !blocked && (
-              <button type="button" onClick={check.end} className="hidden min-h-11 items-center rounded-full px-3 text-[13.5px] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground sm:inline-flex">
+              <button type="button" onClick={() => (settle(), check.end())} className="hidden min-h-11 items-center rounded-full px-3 text-[13.5px] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground sm:inline-flex">
                 <Trans>Skip to the end</Trans>
               </button>
             )}
             {index > 0 && (
-              <button type="button" onClick={check.back} className="gd-bar-in inline-flex min-h-11 items-center gap-1.5 rounded-[12px] px-3.5 text-[14.5px] font-medium ring-1 ring-border transition-colors hover:bg-[var(--lc-bubble)]">
+              <button type="button" onClick={() => (settle(), check.back())} className="gd-bar-in inline-flex min-h-11 items-center gap-1.5 rounded-[12px] px-3.5 text-[14.5px] font-medium ring-1 ring-border transition-colors hover:bg-[var(--lc-bubble)]">
                 <ArrowLeft className="size-4" />
                 <Trans>Back</Trans>
               </button>
@@ -296,7 +287,6 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
               </span>
             </PrimaryButton>
           </div>
-          )}
         </div>
       </div>
       </>

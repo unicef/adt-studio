@@ -27,6 +27,7 @@ import { useCheck } from "./check/useCheck"
 import { useScreenValues } from "./check/useScreenValues"
 import { CreateSays } from "./CreatePanel"
 import { sampleDecision, sampleRange, useFirstBook } from "./check/sample"
+import { settleRange } from "./check/screens/pageRange"
 import { Morph } from "./Morph"
 import { FlowTopBar } from "@/components/FlowTopBar"
 import { useNavigate } from "@tanstack/react-router"
@@ -38,7 +39,7 @@ import { useWide } from "./layout/useWide"
 import { useHeldWhile } from "./shared/useHeldWhile"
 import { PdfRow } from "./pdf/PdfRow"
 import { Stepper } from "./Stepper"
-import { STEPS, type StepId } from "./steps"
+import { stepAt, stepShown, type StepId } from "./steps"
 import { UploadPanel, UploadSays } from "./UploadPanel"
 import { useLab, useLabFlow } from "./lab/LabContext"
 import "./guided.css"
@@ -50,11 +51,12 @@ const REVEAL_MS = 650
 const READY_MS = 1100
 
 /**
- * Guided: Add Book as four steps (Upload · Reading · Check · Create) with the ADT Assistant's one
- * bubble under the stepper, its words replaced at every step. Under the bubble is only what the
- * step needs: the drop zone, Check as small screens (one decision each, with bars under the
- * stepper and, on wide screens, the list of screens beside it), then the progress and the end. The
- * steps already done (in the stepper) open again.
+ * Guided: Add Book as four steps (Upload · Reading · Check · Set up). On Upload and Reading the
+ * ADT Assistant's one bubble sits under the stepper, its words replaced at every step; on Check each
+ * screen asks its question and the assistant answers under it. Check is small screens (one
+ * decision each, with bars beside the stepper); its last screen, the summary, is step 4: the book
+ * as a card to name, which stays on screen, read-only, once Set up book is pressed. The steps
+ * already done open again from the stepper until the book is set up.
  */
 export function Guided({ onManual, active = true }: { onManual: () => void; active?: boolean }) {
   const { t } = useLingui()
@@ -136,8 +138,8 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
     const id = window.setTimeout(() => setReady(true), READY_MS)
     return () => window.clearTimeout(id)
   }, [validFile, flow.fileKey])
-  // The summary is step 4, Set up: reaching it (or setting up) leaves Check.
-  const atNow: StepId = !validFile || !ready ? "upload" : !rec ? "reading" : lastRun || check.at === "name" ? "create" : "check"
+  // The summary is step 4, Set up: reaching it (or setting up) leaves Check; a failed set-up is like none.
+  const atNow = stepAt({ ready: validFile && ready, read: !!rec, run: lastRun?.status ?? null, checkAt: check.at })
   // The last Check screen before the summary (where Back from step 4 goes).
   const beforeEnd = check.screens[check.screens.indexOf("name") - 1] ?? check.screens[0]
   const [at, setAt] = useState<StepId>(atNow)
@@ -145,7 +147,9 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
     if (at !== atNow) morph(() => setAt(atNow))
   }, [atNow])
 
-  const shown: StepId = view && STEPS.indexOf(view) < STEPS.indexOf(at) ? view : at
+  const shown = stepShown(view, at)
+  // Set up opens from the stepper while on Check once every Check screen is passed (it is the summary).
+  const ahead: StepId | null = at === "check" && check.screens.every((s) => s === "name" || check.done.includes(s)) ? "create" : null
 
   const manual = () => {
     if (chat.derived) applySettings(form, chat.derived.effective)
@@ -156,6 +160,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
     const left = chat.derived.asked.filter((f) => !(f.id in chat.answers))
     if (left.length) chat.skipRest(left)
     setView(null)
+    settleRange(form, flow.pageCount)
     // The variety found in the book goes with it when the user picked none and the signals agree.
     const variety = form.state.values.editingLanguage.trim() ? null : confirmedVariety(rec)
     if (variety) form.setFieldValue("editingLanguage", variety)
@@ -191,16 +196,13 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
     }
   } else if ((shown === "check" || shown === "create") && rec && chat.derived && values) {
     // Check, then step 4 (Set up): the same screen before and after Set up book, so it changes in
-    // place: the name and choices lock, the assistant cheers, and the bar becomes Back / Open the book.
+    // place: the name and choices lock, the assistant cheers, and the bar becomes Open the book.
     swap = `check-${check.at}`
     const made = lastRun && lastRun.status !== "failed" ? lastRun : null
     const atEnd = shown === "create"
-    // Looking back at a Check screen once the book exists: only to look at; settings change in the editor.
-    says = atEnd && lastRun ? <CreateSays run={lastRun} onRetry={onCreate} onRename={onRename} /> : made ? <SetUpSays /> : <CheckSays rec={rec} derived={chat.derived} screen={check.at} file={flow.file} pageCount={flow.pageCount} />
-    const toEnd = () => morph(() => (check.go("name"), setView(null)))
-    const setUp = made && !atEnd ? { onOpen: () => made.label && create.open(made.label), onReturn: toEnd } : null
+    says = atEnd && lastRun ? <CreateSays run={lastRun} onRetry={onCreate} onRename={onRename} /> : <CheckSays rec={rec} derived={chat.derived} screen={check.at} file={flow.file} pageCount={flow.pageCount} />
     const ended = made && atEnd ? { run: made, onOpen: () => made.label && create.open(made.label) } : null
-    panel = revealed && <CheckFlow rec={rec} chat={chat} check={check} values={values} file={flow.file} pageCount={flow.pageCount} locked={create.locked} setUp={setUp} ended={ended} cover={flow.cover} active={active} onCreate={onCreate} />
+    panel = revealed && <CheckFlow rec={rec} chat={chat} check={check} values={values} file={flow.file} pageCount={flow.pageCount} locked={create.locked} ended={ended} cover={flow.cover} active={active} onCreate={onCreate} />
     bars = <CheckBars screens={check.screens.filter((s) => s !== "name")} at={check.at} done={check.done} />
   }
 
@@ -242,7 +244,8 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
           <FileDropOverlay overlay={flow.overlay} dropLabel={<Trans>Drop PDF here</Trans>} errorLabel={<Trans>Only PDF files are supported</Trans>} accent="blue" />
           <input ref={flow.inputRef} type="file" accept="application/pdf" className="hidden" onChange={flow.onInputChange} />
 
-          <div ref={scroller} data-gd-scroller className="relative flex-1 overflow-y-auto overflow-x-hidden">
+          {/* scroll-padding: a control moved to by keyboard scrolls clear of the fixed bottom bar. */}
+          <div ref={scroller} data-gd-scroller className="relative flex-1 overflow-y-auto overflow-x-hidden scroll-pb-[var(--gd-bar-h,96px)]">
             {/* One column per step, and the stepper takes the same width, so its ends line up with the
                 bubble and the content. On big windows the whole page scales up (zoom) instead of
                 floating small in the middle; on short ones the spacing tightens. */}
@@ -256,7 +259,15 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
                   failed={!!failure && at === "reading"}
                   locked={create.locked}
                   complete={lastRun?.status === "done"}
-                  onGo={(s) => morph(() => (s === "check" && check.at === "name" && check.go(beforeEnd), s === "create" && check.go("name"), setView(s === at ? null : s)))}
+                  ahead={ahead}
+                  onGo={(s) =>
+                    morph(() => {
+                      // Check and Set up are where the flow is (moving between them moves Check's screen), so no step is left on view.
+                      if (s === "check" && check.at === "name") check.go(beforeEnd)
+                      if (s === "create") check.go("name")
+                      setView(s === "check" || s === "create" || s === at ? null : s)
+                    })
+                  }
                   checkBars={bars}
                 />
               </div>
@@ -284,16 +295,5 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
           </span>
         </div>
       </ExplainProvider>
-  )
-}
-
-/** The summary seen again after Set up: the book exists, so nothing here changes it. */
-function SetUpSays() {
-  return (
-    <p>
-      <Trans>
-        <strong className="font-semibold">This book is already set up.</strong> To change a setting, open it and use the editor.
-      </Trans>
-    </p>
   )
 }

@@ -7,12 +7,11 @@ import type { CreateRun } from "../shared/useCreateRun"
 import { WizardPose } from "../shared/WizardPose"
 import { useSerious } from "../shared/useSerious"
 
-/** Where the ending is: still working, set up (four ways), or not set up. */
-export type EndKind = "saving" | "started" | "no-ai" | "split" | "warning" | "failed"
+/** Where the ending is: still working, or set up (four ways). A failed run has no ending: step 4 stays editable. */
+export type EndKind = "saving" | "started" | "no-ai" | "split" | "warning"
 
 export function endKind(run: CreateRun): EndKind {
   if (run.status === "saving" || run.status === "extracting") return "saving"
-  if (run.status === "failed") return "failed"
   if (run.warning) return "warning"
   if (run.split) return "split"
   return run.extract ? "started" : "no-ai"
@@ -157,16 +156,17 @@ export function useBecameDone(run: CreateRun | null) {
 
 /**
  * Step 4's assistant: its picture (cheering once the book is set up) beside a speech bubble whose
- * tail points at it. `live` reads the words out when they change (setting up, then set up).
+ * tail points at it. The bubble is step 4's one status region, mounted from the start, so each
+ * change of its words is read out: setting up, then set up, or why it failed.
  * In serious mode the orb brightens instead of the wizard's hop.
  */
-export function AssistantSays({ pose, hop = false, live = false, children }: { pose: "celebrate" | "thinking" | "hello"; hop?: boolean; live?: boolean; children: ReactNode }) {
+export function AssistantSays({ pose, hop = false, children }: { pose: "celebrate" | "thinking" | "hello"; hop?: boolean; children: ReactNode }) {
   const serious = useSerious()
   return (
     <div className="flex items-end gap-3">
       {/* Serious: the orb brightens only as the book turns set up (`hop`), not when step 4 is seen again later. */}
       <WizardPose pose={serious && pose === "celebrate" && !hop ? "hello" : pose} size={88} className={cn("-mb-1 shrink-0", hop && !serious && "gd-end-hop")} />
-      <div role={live ? "status" : undefined} className="relative mb-3 min-w-0 flex-1 rounded-[20px] bg-[var(--lc-bubble)] px-5 py-4 text-[16px] leading-[1.5] shadow-[var(--lc-shadow-bubble)] before:absolute before:-left-[8px] before:bottom-[18px] before:size-[18px] before:rotate-45 before:rounded-[3px] before:bg-[var(--lc-bubble)] before:content-[''] lg:text-[17px]">
+      <div role="status" className="relative mb-3 min-w-0 flex-1 rounded-[20px] bg-[var(--lc-bubble)] px-5 py-4 text-[16px] leading-[1.5] shadow-[var(--lc-shadow-bubble)] before:absolute before:-left-[8px] before:bottom-[18px] before:size-[18px] before:rotate-45 before:rounded-[3px] before:bg-[var(--lc-bubble)] before:content-[''] lg:text-[17px]">
         <div className="relative">{children}</div>
       </div>
     </div>

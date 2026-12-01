@@ -80,6 +80,15 @@ describe("moving through Check", () => {
     expect(run([{ type: "next" }, { type: "next" }, { type: "go", to: "kind" }]).at).toBe("kind")
   })
 
+  it("opens the summary once every screen before it is passed", () => {
+    // Back from the summary to a screen, then the summary again (the stepper's Set up dot, Choose a new name).
+    const s = run([{ type: "end" }, { type: "go", to: "pages" }])
+    expect(s.at).toBe("pages")
+    expect(run([{ type: "go", to: "name" }], s).at).toBe("name")
+    // Not before: a screen still to see.
+    expect(run([{ type: "next" }, { type: "go", to: "name" }]).at).toBe("look")
+  })
+
   it("comes back to the summary after an Edit from it", () => {
     const s = run([{ type: "end" }, { type: "go", to: "look", edit: true }])
     expect(s.at).toBe("look")
