@@ -173,7 +173,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
     // Back from Set up: the book exists, so the summary is only to look at; settings change in the editor.
     const made = lastRun?.status === "done" ? lastRun : null
     says = made ? <SetUpSays /> : <CheckSays rec={rec} derived={chat.derived} screen={check.at} file={flow.file} pageCount={flow.pageCount} />
-    const setUp = made ? { onOpen: () => made.label && create.open(made.label), onBack: () => morph(() => setView(null)) } : null
+    const setUp = made ? { onOpen: () => made.label && create.open(made.label) } : null
     panel = revealed && <CheckFlow rec={rec} chat={chat} check={check} values={values} file={flow.file} pageCount={flow.pageCount} locked={create.locked} setUp={setUp} active={active} onCreate={onCreate} />
     bars = <CheckBars screens={check.screens} at={check.at} done={check.done} />
   } else if (shown === "create" && lastRun) {
@@ -184,7 +184,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
     } else {
       // The ending draws its own reply (the cheering assistant) above the book card.
       const run = lastRun
-      panel = <SetUpEnding run={run} flow={flow} values={values} onOpen={() => run.label && create.open(run.label)} onBack={() => morph(() => setView("check"))} onRetry={onCreate} onRename={onRename} />
+      panel = <SetUpEnding run={run} flow={flow} values={values} onOpen={() => run.label && create.open(run.label)} onBack={() => morph(() => (check.go("name"), setView("check")))} onRetry={onCreate} onRename={onRename} />
     }
   }
 

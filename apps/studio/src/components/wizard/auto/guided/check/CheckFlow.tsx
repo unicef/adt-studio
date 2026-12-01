@@ -43,8 +43,8 @@ type Props = {
   file: File | null | undefined
   pageCount: number
   locked: boolean
-  /** The book is already set up (seen again with Back from Set up): the summary is only to look at, its bar opens the book or goes back. */
-  setUp?: { onOpen: () => void; onBack: () => void } | null
+  /** The book is already set up (seen again with Back from Set up): every screen is only to look at; Back and Next walk through them, the summary's button opens the book. */
+  setUp?: { onOpen: () => void } | null
   /** False while the manual wizard is open over this (hidden) flow: its keys are not ours. */
   active: boolean
   onCreate: () => void
@@ -61,8 +61,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
   const derived = chat.derived!
   const facts = activityFacts(rec, derived.current)
   const { screens } = check
-  // Set up already: only the summary, to look at.
-  const at = setUp ? "name" : check.at
+  const at = check.at
   const index = screens.indexOf(at)
   const last = at === "name"
   // Pages is the user's own pick, so it just continues; the others are sure unless the engine asked.
@@ -113,7 +112,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
     since.current = performance.now()
   }, [at])
   const primary = () => {
-    if (setUp) return setUp.onOpen()
+    if (setUp) return last ? setUp.onOpen() : check.next()
     if (locked || performance.now() - since.current < SETTLE_MS) return
     if (blocked) {
       if (last) check.go("language", true)
@@ -208,12 +207,14 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
           </div>
           {setUp ? (
             <div className="flex items-center gap-2">
-              <button type="button" onClick={setUp.onBack} className="inline-flex min-h-11 items-center gap-1.5 rounded-[12px] px-3.5 text-[14.5px] font-medium ring-1 ring-border transition-colors hover:bg-[var(--lc-bubble)]">
-                <ArrowLeft className="size-4" />
-                <Trans>Back</Trans>
-              </button>
-              <PrimaryButton onClick={setUp.onOpen} icon={<ArrowRight className="size-4" />} className={cn(LC_PRIMARY, "min-w-[148px] flex-row-reverse lg:h-12 lg:min-w-[168px] lg:px-7 lg:text-[15.5px]")}>
-                <Trans>Open the book</Trans>
+              {index > 0 && (
+                <button type="button" onClick={check.back} className="inline-flex min-h-11 items-center gap-1.5 rounded-[12px] px-3.5 text-[14.5px] font-medium ring-1 ring-border transition-colors hover:bg-[var(--lc-bubble)]">
+                  <ArrowLeft className="size-4" />
+                  <Trans>Back</Trans>
+                </button>
+              )}
+              <PrimaryButton onClick={last ? setUp.onOpen : check.next} icon={<ArrowRight className="size-4" />} className={cn(LC_PRIMARY, "min-w-[148px] flex-row-reverse lg:h-12 lg:min-w-[168px] lg:px-7 lg:text-[15.5px]")}>
+                <span key={last ? "open" : "next"} className="gd-bar-in">{last ? <Trans>Open the book</Trans> : <Trans>Next</Trans>}</span>
               </PrimaryButton>
             </div>
           ) : (
