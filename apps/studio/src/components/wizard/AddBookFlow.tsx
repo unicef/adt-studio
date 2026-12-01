@@ -1,15 +1,21 @@
-import { useEffect, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import { useWizard } from "@/components/wizard/core/WizardProvider"
 import { BookCreationWizard } from "@/components/wizard/manual/BookCreationWizard"
 import { ModeChoice } from "@/components/wizard/start/ModeChoice"
 import { cn } from "@/lib/utils"
 import { releasePageThumbs } from "@/components/wizard/core/pdf/usePageThumb"
 import { Guided } from "@/components/wizard/auto/guided/Guided"
-import { HierarchyLab, labOn, labStart } from "@/components/wizard/auto/guided/lab/HierarchyLab"
 import { morph } from "@/components/wizard/auto/guided/shared/motion"
 import "./core/look.css"
 
 type Mode = "choose" | "auto" | "manual"
+
+// Dev-only design lab (?lab): canned engine answers and the variant toolbar. Loaded on demand and
+// only in dev builds: `import.meta.env.DEV` is false in production, so the bundle leaves it out.
+const HierarchyLab = import.meta.env.DEV ? lazy(() => import("@/components/wizard/auto/guided/lab/HierarchyLab").then((m) => ({ default: m.HierarchyLab }))) : null
+const labOn = () => import.meta.env.DEV && new URLSearchParams(window.location.search).has("lab")
+/** Does the lab open on the start screen (`?lab&start=cards|rows`) instead of going straight into the assistant? Read once, when Add Book opens. */
+const labStart = () => ["cards", "rows"].includes(new URLSearchParams(window.location.search).get("start") ?? "")
 
 /**
  * Add Book: first the choice between the assistant (Guided, in Beta) and the step-by-step wizard.
@@ -21,12 +27,13 @@ type Mode = "choose" | "auto" | "manual"
  * wizard's option grows into the wizard.
  */
 export function AddBookFlow() {
-  // Dev-only design lab (?lab): canned engine answers and the variant toolbar.
-  if (labOn())
+  if (HierarchyLab && labOn())
     return (
-      <HierarchyLab>
-        <AddBookFlowInner lab />
-      </HierarchyLab>
+      <Suspense fallback={null}>
+        <HierarchyLab>
+          <AddBookFlowInner lab />
+        </HierarchyLab>
+      </Suspense>
     )
   return <AddBookFlowInner />
 }

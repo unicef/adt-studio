@@ -17,15 +17,6 @@ const CONTROLS: LabControl[] = [
   { key: "start", label: "Start screen", options: [{ value: "skip", label: "Skip" }, { value: "cards", label: "Cards (shipped)" }, { value: "rows", label: "Rows" }] },
 ]
 
-/** Is the Add Book lab on? Dev builds only, with `?lab` in the address. */
-export const labOn = () => import.meta.env.DEV && new URLSearchParams(window.location.search).has("lab")
-
-/** Does the lab open on the start screen (`?lab&start=cards|rows`) instead of going straight into the assistant? Read once, when Add Book opens. */
-export const labStart = () => {
-  const start = new URLSearchParams(window.location.search).get("start")
-  return start === "cards" || start === "rows"
-}
-
 /**
  * Dev-only lab around Add Book: the engine answers from a canned book (no AI call, no cost, no
  * key needed), the create run can be canned too (no book saved), and the toolbar flips the
