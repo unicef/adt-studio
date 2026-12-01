@@ -169,6 +169,27 @@ describe("useAudioPlayer across an in-place page turn", () => {
       expect(store.get(isPlayingAtom)).toBe(false)
     })
 
+    it("AC-3: pauses the clip already playing when an element starts", async () => {
+      const { result } = await mountTwoItems()
+
+      await act(async () => {
+        result.current.playAtIndex(0)
+      })
+      expect(played).toEqual(["pg001_im001.mp3"])
+      expect(audioPlaying).toBe(true)
+
+      const pause = vi.mocked(HTMLMediaElement.prototype.pause)
+      pause.mockClear()
+
+      await act(async () => {
+        expect(result.current.playElement("pg002")).toBe(true)
+      })
+
+      expect(pause).toHaveBeenCalled()
+      expect(played).toEqual(["pg001_im001.mp3", "pg002.mp3"])
+      expect(lastAudio!.src.split("/").pop()).toBe("pg002.mp3")
+    })
+
     it("AC-4: chains into the next item during the read-aloud sweep", async () => {
       const { result } = await mountTwoItems()
 
