@@ -18,8 +18,9 @@ export function endKind(run: CreateRun): EndKind {
 }
 
 /** The book's state in a few words: the card's eyebrow and the bottom bar say the same. */
-export function useEndStatus(run: CreateRun): { text: string; tone: "busy" | "ok" | "warn" } {
+export function useEndStatus(run: CreateRun | null): { text: string; tone: "busy" | "ok" | "warn" | "idle" } {
   const { t } = useLingui()
+  if (!run || run.status === "failed") return { text: t`Ready to set up`, tone: "idle" }
   const k = endKind(run)
   if (k === "saving") return { text: t`Setting up`, tone: "busy" }
   if (k === "no-ai") return { text: t`Set up · needs an AI provider`, tone: "warn" }
@@ -140,13 +141,14 @@ export function Confetti({ on, count = 18, spread = 110 }: { on: boolean; count?
 }
 
 /** True once the run turned done while this was on screen (for one-time entrance moments). */
-export function useBecameDone(run: CreateRun) {
-  const was = useRef(run.status === "done")
+export function useBecameDone(run: CreateRun | null) {
+  const done = run?.status === "done"
+  const was = useRef(done)
   const [became, setBecame] = useState(false)
   useEffect(() => {
-    if (run.status === "done" && !was.current) setBecame(true)
-    was.current = run.status === "done"
-  }, [run.status])
+    if (done && !was.current) setBecame(true)
+    was.current = done
+  }, [done])
   return became
 }
 

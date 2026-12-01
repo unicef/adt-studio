@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { Plural, Trans, useLingui } from "@lingui/react/macro"
+import { Trans, useLingui } from "@lingui/react/macro"
 import { Pencil } from "lucide-react"
 import type { SetupBookFactId, SetupDecided, SetupRecommendation } from "@adt/types"
 import { cn } from "@/lib/utils"
@@ -47,32 +47,21 @@ export function SettingsList({ rec, facts, screens, values, settings, pageCount,
 }
 
 /**
- * Step 4's book card, before and after Set up: the PDF's first page as its cover, then (before)
- * the book's name to type and the choices with Edit, or (after, `name` given) the book's name and
- * the choices to read, with `children` under them (what happens next). `status` is the line above.
+ * Step 4's book card: the PDF's first page as its cover, the book's name and the choices, each with
+ * Edit. Once Set up book is pressed (`readOnly`) the same card stays: the name locks, the Edit
+ * buttons go, and `children` (what happens next) comes in under the choices. `status` is the line above.
  */
-export function BookCard({ cover, fileName, status, name, onCreate, onEdit, done = false, children, ...summary }: Summary & { cover: string | null | undefined; fileName: string | undefined; status: ReactNode; name?: string; onCreate?: () => void; onEdit?: (screen: ScreenId) => void; done?: boolean; children?: ReactNode }) {
+export function BookCard({ cover, status, onCreate, onEdit, readOnly = false, done = false, children, ...summary }: Summary & { cover: string | null | undefined; status: ReactNode; onCreate?: () => void; onEdit?: (screen: ScreenId) => void; readOnly?: boolean; done?: boolean; children?: ReactNode }) {
   return (
     <div className="lc-surface flex gap-6 p-5 lg:gap-8 lg:p-6">
       <Cover src={cover} done={done} width={140} className="hidden self-start sm:block" />
       <div className="flex min-w-0 flex-1 flex-col">
         {status}
-        {name != null ? (
-          <>
-            <h2 id="gd-end-title" className="mt-1 break-words text-[22px] font-semibold leading-tight tracking-[-0.01em]">
-              {name}
-            </h2>
-            <p className="mt-0.5 truncate text-[13px] text-foreground/70">
-              {fileName} · <Plural value={summary.pageCount} one="# page" other="# pages" />
-            </p>
-          </>
-        ) : (
-          <div className="mt-2">
-            <NameField onEnter={onCreate} />
-          </div>
-        )}
+        <div className="mt-2">
+          <NameField onEnter={onCreate} readOnly={readOnly} />
+        </div>
         <div className="mt-3 border-t border-border">
-          <SettingsList {...summary} onEdit={onEdit} />
+          <SettingsList {...summary} onEdit={readOnly ? undefined : onEdit} />
         </div>
         {children}
       </div>

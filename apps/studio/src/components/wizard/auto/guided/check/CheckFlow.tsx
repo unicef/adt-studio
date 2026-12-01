@@ -14,7 +14,11 @@ import { KindScreen } from "./screens/KindScreen"
 import { LanguageScreen } from "./screens/LanguageScreen"
 import { LookScreen } from "./screens/LookScreen"
 import { BookCard } from "./screens/NameScreen"
-import { AssistantSays, StatusLine } from "../ending/parts"
+import { AssistantSays, endKind, NextSteps, StatusLine, useBecameDone, useEndStatus } from "../ending/parts"
+import { EndBar } from "../ending/EndBar"
+import { Collapsible } from "@/components/ui/collapsible"
+import { ErrorDetails } from "../../errors/ErrorState"
+import type { CreateRun } from "../shared/useCreateRun"
 import { PagesScreen } from "./screens/PagesScreen"
 import { SpreadsScreen } from "./screens/SpreadsScreen"
 import { activityFacts, bookLanguage, screenFacts, screenSure, type ScreenId } from "./screens"
@@ -47,6 +51,8 @@ type Props = {
   setUp?: { onOpen: () => void; onReturn: () => void } | null
   /** The PDF's first page: the book's cover on the summary. */
   cover?: string | null
+  /** Set up book was pressed (saving, or set up): the summary stays, read-only, and its bar becomes Back / Open the book. */
+  ended?: { run: CreateRun; onOpen: () => void; onBack: () => void } | null
   /** False while the manual wizard is open over this (hidden) flow: its keys are not ours. */
   active: boolean
   onCreate: () => void
@@ -58,7 +64,7 @@ type Props = {
  * when it asked) and "Skip to the end with my picks". The last screen creates the book. Focus
  * moves to the heading of each new screen; Enter presses the screen's button.
  */
-export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, setUp = null, cover, active, onCreate }: Props) {
+export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, setUp = null, cover, ended = null, active, onCreate }: Props) {
   const { i18n, t } = useLingui()
   const derived = chat.derived!
   const facts = activityFacts(rec, derived.current)
@@ -118,6 +124,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
     since.current = performance.now()
   }, [at])
   const primary = () => {
+    if (last && ended) return ended.run.status === "done" ? ended.onOpen() : undefined
     if (setUp) return toEnd ? setUp.onReturn() : check.next()
     if (locked || performance.now() - since.current < SETTLE_MS) return
     if (blocked) {
@@ -162,6 +169,12 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
   }, [active])
 
   const says = useCheckSays()
+  // Step 4 after Set up book (saving, or set up; a failed run stays editable).
+  const run = last && ended ? ended.run : null
+  const status = useEndStatus(run)
+  const became = useBecameDone(run)
+  const kind = run ? endKind(run) : null
+  const cheer = run?.status === "done" && !run.warning
   // Two questions on Activities: the screen's name is its title, the assistant speaks once under it, and each question is a sub-heading.
   const titled = at === "pages" || (at === "activities" && facts.length > 1)
   let body: ReactNode = null
@@ -172,17 +185,34 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
   else if (at === "pages") body = <PagesScreen pageCount={pageCount} />
   else if (at === "activities") body = <ActivitiesScreen rec={rec} chat={chat} file={file} />
   else
-    // The summary is step 4, Set up, before Set up book: the assistant, then the book as a card to name, with the choices to edit.
+    // Step 4, Set up: the assistant, then the book as a card to name, with the choices to edit. Set up
+    // book keeps it on screen: the name and the choices lock, the assistant cheers, and what happens next comes in.
     body = (
       <div className="flex flex-col gap-4">
-        {says != null && <AssistantSays pose="hello">{says}</AssistantSays>}
-        <BookCard rec={rec} facts={facts} screens={screens} values={values} settings={derived.effective} pageCount={pageCount} cover={cover} fileName={file?.name} status={<StatusLine text={t`Ready to set up`} tone="idle" />} onEdit={(s) => check.go(s, true)} onCreate={() => press.current()} />
+        {says != null && (
+          <AssistantSays pose={cheer ? "celebrate" : run ? "thinking" : "hello"} hop={became} live={!!run}>
+            {says}
+          </AssistantSays>
+        )}
+        <BookCard rec={rec} facts={facts} screens={screens} values={values} settings={derived.effective} pageCount={pageCount} cover={cover} readOnly={!!run} done={kind === "started" || kind === "split"} status={<StatusLine text={status.text} tone={status.tone} />} onEdit={(s) => check.go(s, true)} onCreate={() => press.current()}>
+          <Collapsible shown={!!run}>
+            {run && (
+              <div className="pt-5">
+                <h3 className="text-[12px] font-semibold uppercase tracking-[0.08em] text-foreground/70">
+                  <Trans>What happens next</Trans>
+                </h3>
+                <NextSteps run={run} className="mt-3" />
+                {run.status === "done" && run.warning && <ErrorDetails detail={run.warning} className="mt-3 items-start [&>button]:-ml-2" />}
+              </div>
+            )}
+          </Collapsible>
+        </BookCard>
       </div>
     )
 
   return (
-    <section ref={section} aria-labelledby={HEADING} inert={locked && !setUp} className="flex flex-col">
-      <div key={at} data-dir={dir} inert={!!setUp} className="gd-screen-in -mx-2 flex flex-col gap-3 px-2 pb-2 pt-1 lg:gap-4">
+    <section ref={section} aria-labelledby={HEADING} inert={locked && !setUp && !run} className="flex flex-col">
+      <div key={at} data-dir={dir} inert={!!setUp && !last} className="gd-screen-in -mx-2 flex flex-col gap-3 px-2 pb-2 pt-1 lg:gap-4">
         {/* The decision leads: a screen that asks a question shows it as its title (and the assistant
             answers under it), so its name here is for screen readers; Pages and the summary ask none,
             so their name is their title, with the assistant's words under it. The count lives in the bottom bar. */}
@@ -193,6 +223,10 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
         {body}
       </div>
       {/* The bar stays at the bottom of the window, so the button never moves; the space above keeps it off the content. */}
+      {run && ended ? (
+        <EndBar run={run} status={status} onOpen={ended.onOpen} onBack={ended.onBack} cheer={!!cheer} />
+      ) : (
+      <>
       <div aria-hidden style={{ height: barH }} />
       <div ref={bar} className="gd-bar fixed inset-x-0 bottom-0 z-20 border-t border-border bg-[var(--lc-bg)]">
         <div className="mx-auto flex w-full max-w-[760px] flex-wrap items-center justify-between gap-x-6 lg:max-w-[880px] gap-y-3 px-4 py-4 sm:px-6">
@@ -265,6 +299,8 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
           )}
         </div>
       </div>
+      </>
+      )}
     </section>
   )
 }

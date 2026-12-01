@@ -2,53 +2,12 @@ import { useEffect, useRef } from "react"
 import { Trans } from "@lingui/react/macro"
 import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { ErrorDetails } from "../../errors/ErrorState"
-import type { UploadFlow } from "../../../start/upload/useUploadFlow"
-import type { SetupBookFactId, SetupDecided, SetupRecommendation } from "@adt/types"
-import type { ScreenId } from "../check/screens"
-import { BookCard } from "../check/screens/NameScreen"
-import { CreateSays } from "../CreatePanel"
 import type { CreateRun } from "../shared/useCreateRun"
-import { AssistantSays, Confetti, endKind, NextSteps, StatusLine, useBecameDone, useEndStatus } from "./parts"
+import { Confetti } from "./parts"
 import "./ending.css"
 
-type Props = { run: CreateRun; flow: UploadFlow; summary: Summary; onOpen: () => void; onBack: () => void; onRetry: () => void; onRename: () => void }
-type Summary = { rec: SetupRecommendation; facts: SetupBookFactId[]; screens: ScreenId[]; values: Record<ScreenId, string>; settings: SetupDecided; pageCount: number }
-
-/**
- * Set up, once Set up book was pressed: the same step as before it (the assistant, the book card
- * with the choices, the bottom bar), now saying the book is set up. The assistant cheers, the card
- * shows the book's name, the choices to read and only what the user does next, and the bar has
- * Back (to the screens before, to look at) and Open the book, where Set up book was. Setting up
- * converts nothing: the conversion is started from the book page. Not set up (failed): the
- * assistant's bubble says why (CreateSays) and there's nothing under it.
- */
-export function SetUpEnding({ run, flow, summary, onOpen, onBack, onRetry, onRename }: Props) {
-  const became = useBecameDone(run)
-  const status = useEndStatus(run)
-  const k = endKind(run)
-  const done = run.status === "done"
-  const cheer = done && !run.warning
-  if (run.status === "failed") return null
-  return (
-    <section aria-labelledby="gd-end-title" className="flex flex-col gap-4">
-      <AssistantSays pose={cheer ? "celebrate" : "thinking"} hop={became} live>
-        <CreateSays run={run} onRetry={onRetry} onRename={onRename} />
-      </AssistantSays>
-      <BookCard {...summary} cover={flow.cover} fileName={flow.file?.name} name={run.name} done={k === "started" || k === "split"} status={<StatusLine text={status.text} tone={status.tone} />}>
-        <h3 className="mt-5 text-[12px] font-semibold uppercase tracking-[0.08em] text-foreground/70">
-          <Trans>What happens next</Trans>
-        </h3>
-        <NextSteps run={run} className="mt-3" />
-        {done && run.warning && <ErrorDetails detail={run.warning} className="mt-3 items-start [&>button]:-ml-2" />}
-      </BookCard>
-      <EndBar run={run} status={status} onOpen={onOpen} onBack={onBack} cheer={cheer} />
-    </section>
-  )
-}
-
 /** The bottom bar, as on Check: Back, where the book stands, and Open the book where Set up book was. */
-function EndBar({ run, status, onOpen, onBack, cheer }: { run: CreateRun; status: { text: string; tone: "busy" | "ok" | "warn" }; onOpen: () => void; onBack: () => void; cheer: boolean }) {
+export function EndBar({ run, status, onOpen, onBack, cheer }: { run: CreateRun; status: { text: string; tone: "busy" | "ok" | "warn" | "idle" }; onOpen: () => void; onBack: () => void; cheer: boolean }) {
   const done = run.status === "done"
   const open = useRef<HTMLButtonElement>(null)
   // Set up: the button takes focus if nothing else has it, so Enter opens the book.
