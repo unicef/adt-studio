@@ -6,13 +6,15 @@ import { cn } from "@/lib/utils"
 import { BetaTag } from "../core/BetaTag"
 import { Illustration } from "../core/Illustration"
 import { usePageScale } from "../core/usePageScale"
+import { StepArt } from "../auto/guided/shared/StepArt"
+import { useSerious } from "../auto/guided/shared/useSerious"
 import "../core/look.css"
 
 /**
  * One way to set the book up, as a card: the whole card picks it (its button's hit area covers the
  * card), while the button itself is only the action, described by the card's text.
  */
-function Way({ art, fallback, title, tag, text, points, cta, primary, onPick }: { art: string; fallback: ReactNode; title: ReactNode; tag?: ReactNode; text: ReactNode; points: ReactNode[]; cta: ReactNode; primary?: boolean; onPick: () => void }) {
+function Way({ art, artNode, fallback, title, tag, text, points, cta, primary, onPick }: { art: string; /** Drawn instead of the `art` picture (serious mode). */ artNode?: ReactNode; fallback: ReactNode; title: ReactNode; tag?: ReactNode; text: ReactNode; points: ReactNode[]; cta: ReactNode; primary?: boolean; onPick: () => void }) {
   const id = useId()
   return (
     <div
@@ -22,7 +24,7 @@ function Way({ art, fallback, title, tag, text, points, cta, primary, onPick }: 
       )}
     >
       <span className="grid h-[clamp(140px,28vh,300px)] place-items-center bg-[var(--lc-stage)] p-5">
-        <Illustration name={art} fallback={fallback} />
+        {artNode ?? <Illustration name={art} fallback={fallback} />}
       </span>
       <span className="flex flex-1 flex-col gap-3 p-5 lg:gap-4 lg:p-7">
         <span id={`${id}-title`} className="flex flex-wrap items-center gap-2">
@@ -62,6 +64,7 @@ function Way({ art, fallback, title, tag, text, points, cta, primary, onPick }: 
  */
 export function ModeChoice({ onAuto, onManual }: { onAuto: () => void; onManual: () => void }) {
   const { t } = useLingui()
+  const serious = useSerious()
   // Like the assistant's pages: centred in the window, and scaled up on big windows (1 up to
   // 1440x920, then with the window, up to 1.5) instead of sitting small at the top.
   const scroller = useRef<HTMLDivElement>(null)
@@ -83,6 +86,7 @@ export function ModeChoice({ onAuto, onManual }: { onAuto: () => void; onManual:
             <Way
               primary
               art="step-check-wizard"
+              artNode={serious ? <StepArt name="step-check" /> : undefined}
               fallback={<Sparkles className="size-10 text-brand-500" />}
               title={<Trans>With the assistant</Trans>}
               tag={<BetaTag />}

@@ -5,6 +5,7 @@ import { AlertTriangle, BookOpen, Check, FileText, GitMerge, KeyRound, Loader2, 
 import { cn, prefersReducedMotion } from "@/lib/utils"
 import type { CreateRun } from "../shared/useCreateRun"
 import { WizardPose } from "../shared/WizardPose"
+import { useSerious } from "../shared/useSerious"
 
 /** Where the ending is: still working, set up (four ways), or not set up. */
 export type EndKind = "saving" | "started" | "no-ai" | "split" | "warning" | "failed"
@@ -115,15 +116,16 @@ export function Cover({ src, done, width, className }: { src: string | null | un
 
 const COLORS = ["var(--brand-400)", "var(--brand-600)", "#fbbf24", "#34d399", "#f472b6", "#a78bfa"]
 
-/** A short burst of paper bits from the middle of its box, once, the moment `on` turns true. Nothing with reduced motion. */
+/** A short burst of paper bits from the middle of its box, once, the moment `on` turns true. Nothing with reduced motion, or in serious mode. */
 export function Confetti({ on, count = 18, spread = 110 }: { on: boolean; count?: number; spread?: number }) {
+  const serious = useSerious()
   const was = useRef(on)
   const [burst, setBurst] = useState(0)
   useEffect(() => {
-    if (on && !was.current && !prefersReducedMotion()) setBurst((b) => b + 1)
+    if (on && !was.current && !prefersReducedMotion() && !serious) setBurst((b) => b + 1)
     was.current = on
-  }, [on])
-  if (!burst) return null
+  }, [on, serious])
+  if (!burst || serious) return null
   return (
     <span key={burst} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-0">
       {Array.from({ length: count }, (_, i) => {
@@ -156,11 +158,14 @@ export function useBecameDone(run: CreateRun | null) {
 /**
  * Step 4's assistant: its picture (cheering once the book is set up) beside a speech bubble whose
  * tail points at it. `live` reads the words out when they change (setting up, then set up).
+ * In serious mode the orb brightens instead of the wizard's hop.
  */
 export function AssistantSays({ pose, hop = false, live = false, children }: { pose: "celebrate" | "thinking" | "hello"; hop?: boolean; live?: boolean; children: ReactNode }) {
+  const serious = useSerious()
   return (
     <div className="flex items-end gap-3">
-      <WizardPose pose={pose} size={88} className={cn("-mb-1 shrink-0", hop && "gd-end-hop")} />
+      {/* Serious: the orb brightens only as the book turns set up (`hop`), not when step 4 is seen again later. */}
+      <WizardPose pose={serious && pose === "celebrate" && !hop ? "hello" : pose} size={88} className={cn("-mb-1 shrink-0", hop && !serious && "gd-end-hop")} />
       <div role={live ? "status" : undefined} className="relative mb-3 min-w-0 flex-1 rounded-[20px] bg-[var(--lc-bubble)] px-5 py-4 text-[16px] leading-[1.5] shadow-[var(--lc-shadow-bubble)] before:absolute before:-left-[8px] before:bottom-[18px] before:size-[18px] before:rotate-45 before:rounded-[3px] before:bg-[var(--lc-bubble)] before:content-[''] lg:text-[17px]">
         <div className="relative">{children}</div>
       </div>

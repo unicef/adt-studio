@@ -1820,6 +1820,9 @@ msgstr "Shton tabelat që i duhen. Çdo gjë që është tashmë aty lihet vetë
 msgid "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 msgstr "Shton udhëzime për Dizajnin Universal për të Nxënit (gjuhë e thjeshtë, alternativë me tastierë + klikim për tërheqjen, vlerësim aria-live, pa reagime vetëm me ngjyra). Çaktivizoje për të krahasuar rezultatin pa këto udhëzime."
 
+msgid "ADT Assistant"
+msgstr "Asistenti ADT"
+
 msgid "ADT Book"
 msgstr "Libër ADT"
 
@@ -2395,6 +2398,12 @@ msgstr "I caktuar"
 
 msgid "Assignment evidence"
 msgstr "Dëshmitë e caktimit"
+
+msgid "Assistant style"
+msgstr "Stili i asistentit"
+
+msgid "assistant wizard character calm serious orb add book"
+msgstr "asistent magjistar personazh i qetë serioz sferë shto libër"
 
 msgid "at least {storage}"
 msgstr "të paktën {storage}"
@@ -6603,6 +6612,9 @@ msgstr "Importuar:"
 
 msgid "Importing..."
 msgstr "Duke importuar..."
+
+msgid "In Add Book, the assistant is a calm light instead of the wizard character."
+msgstr "Te Shto Libër, asistenti është një dritë e qetë në vend të personazhit të magjistarit."
 
 msgid "In book:"
 msgstr "Në libër:"
@@ -12205,6 +12217,9 @@ msgstr "serioz"
 
 msgid "Serious"
 msgstr "Serioz"
+
+msgid "Serious mode"
+msgstr "Modaliteti serioz"
 
 msgid "Service not answering — this list will fill in once it does."
 msgstr "Shërbimi nuk po përgjigjet — kjo listë do të plotësohet sapo të përgjigjet."
