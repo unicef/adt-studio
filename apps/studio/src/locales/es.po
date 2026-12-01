@@ -1818,6 +1818,9 @@ msgstr "Agrega las tablas que necesita. Cualquier cosa que ya esté allí se dej
 msgid "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 msgstr "Añade orientaciones de Diseño Universal para el Aprendizaje (lenguaje claro, alternativa de teclado y clic para arrastrar, corrección con aria-live, sin retroalimentación solo por color). Desactívalo para comparar el resultado sin esta orientación."
 
+msgid "ADT Assistant"
+msgstr "Asistente de ADT"
+
 msgid "ADT Book"
 msgstr "Libro ADT"
 
@@ -2393,6 +2396,12 @@ msgstr "Asignado"
 
 msgid "Assignment evidence"
 msgstr "Evidencia de asignación"
+
+msgid "Assistant style"
+msgstr "Estilo del asistente"
+
+msgid "assistant wizard character calm serious orb add book"
+msgstr "asistente mago personaje tranquilo serio esfera agregar libro"
 
 msgid "at least {storage}"
 msgstr "al menos {storage}"
@@ -6604,6 +6613,9 @@ msgstr "Importado:"
 
 msgid "Importing..."
 msgstr "Importando..."
+
+msgid "In Add Book, the assistant is a calm light instead of the wizard character."
+msgstr "En Agregar libro, el asistente es una luz tranquila en lugar del personaje del mago."
 
 msgid "In book:"
 msgstr "En el libro:"
@@ -12212,6 +12224,9 @@ msgstr "grave"
 
 msgid "Serious"
 msgstr "Grave"
+
+msgid "Serious mode"
+msgstr "Modo serio"
 
 msgid "Service not answering — this list will fill in once it does."
 msgstr "Servicio no responde: esta lista se completará cuando lo haga."

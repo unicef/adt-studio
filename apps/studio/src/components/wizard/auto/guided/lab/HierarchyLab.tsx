@@ -11,6 +11,7 @@ const CONTROLS: LabControl[] = [
   { key: "book", label: "Book", options: Object.entries(BOOKS).map(([value, b]) => ({ value, label: b.name })), cycle: true },
   { key: "engine", label: "Engine", options: [{ value: "fast", label: "1 s" }, { value: "slow", label: "6 s" }] },
   { key: "endState", label: "Ending state", options: [...END_STATES] },
+  { key: "assistant", label: "Assistant", options: [{ value: "setting", label: "Setting" }, { value: "wizard", label: "Wizard" }, { value: "serious", label: "Serious" }] },
   { key: "jump", label: "Jump", options: [{ value: "none", label: "No" }, { value: "pages", label: "To Pages" }, { value: "end", label: "To the ending" }] },
   // The start screen (start/ModeChoice): skipped by default; "cards" is the shipped design, "rows" a variant.
   { key: "start", label: "Start screen", options: [{ value: "skip", label: "Skip" }, { value: "cards", label: "Cards (shipped)" }, { value: "rows", label: "Rows" }] },

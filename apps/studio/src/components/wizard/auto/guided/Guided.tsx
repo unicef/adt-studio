@@ -7,6 +7,7 @@ import { applySettings } from "../engine/answers"
 import { useEngineRun } from "../engine/useEngineRun"
 import { morph } from "./shared/motion"
 import { useAssistantName } from "./shared/Assistant"
+import { AssistantStyle } from "./shared/AssistantStyle"
 import { useWizardForm } from "../../core/wizardForm"
 import { useUploadFlow } from "../../start/upload/useUploadFlow"
 import "../../core/flow.css"
@@ -231,6 +232,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
                 </span>
               }
               onBack={() => leave.confirm("leave", () => navigate({ to: "/" }))}
+              actions={<AssistantStyle />}
               contentWidth={columnPx * scale}
             />
           </div>
