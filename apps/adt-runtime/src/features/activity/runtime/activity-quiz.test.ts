@@ -1046,4 +1046,84 @@ describe("initializeQuizActivity — radio semantics", () => {
       "Which animal swims?",
     ])
   })
+
+  it("makes the list the radiogroup when its parent is the section", () => {
+    document.body.innerHTML = `
+      <section role="article" data-section-type="activity_multiple_choice" data-section-id="pg010_sec002">
+        <p data-id="q1">Which animal can fly?</p>
+        <ul>
+          <li>${mcOption(1, 1, "Bird")}</li>
+          <li>${mcOption(1, 2, "Dog")}</li>
+        </ul>
+      </section>
+    `
+    window.correctAnswers = { "item-1": true }
+    cleanup = initializeQuizActivity()
+
+    expect(document.querySelector("ul")!.getAttribute("role")).toBe("radiogroup")
+    expect(document.querySelector("section")!.getAttribute("role")).toBe("article")
+    expect(radiogroupNames()).toEqual(["Which animal can fly?"])
+  })
+
+  it("makes each list the radiogroup when their parent holds more than one question", () => {
+    document.body.innerHTML = `
+      <section data-section-type="activity_multiple_choice" data-section-id="pg010_sec003">
+        <div class="questions">
+          <p data-id="q1">Which animal can fly?</p>
+          <ul>
+            <li>${mcOption(1, 1, "Bird")}</li>
+            <li>${mcOption(1, 2, "Dog")}</li>
+          </ul>
+          <p data-id="q2">Which animal swims?</p>
+          <ul>
+            <li>${mcOption(2, 3, "Fish")}</li>
+            <li>${mcOption(2, 4, "Cat")}</li>
+          </ul>
+        </div>
+      </section>
+    `
+    window.correctAnswers = { "item-1": true, "item-3": true }
+    cleanup = initializeQuizActivity()
+
+    for (const list of Array.from(document.querySelectorAll("ul"))) {
+      expect(list.getAttribute("role")).toBe("radiogroup")
+    }
+    expect(document.querySelector(".questions")!.hasAttribute("role")).toBe(false)
+    expect(radiogroupNames()).toEqual([
+      "Which animal can fly?",
+      "Which animal swims?",
+    ])
+  })
+
+  it("keeps a name the page already gave an option", () => {
+    document.body.innerHTML = `
+      <section data-section-type="activity_multiple_choice" data-section-id="pg009_sec004">
+        <div role="group">
+          <p data-id="q1">Which one is a fruit?</p>
+          <label class="activity-option" aria-label="A shiny red apple">
+            <div class="option-letter">1</div>
+            <input type="radio" name="question-group-1" value="item-1"
+                   data-activity-item="item-1" class="sr-only" aria-label="Red apple" />
+            <img data-id="img-1" src="images/1.png" alt="" />
+          </label>
+          <label class="activity-option" aria-labelledby="stone-name">
+            <div class="option-letter">2</div>
+            <input type="radio" name="question-group-1" value="item-2"
+                   data-activity-item="item-2" class="sr-only" aria-label="Grey stone" />
+            <img data-id="img-2" src="images/2.png" alt="" />
+          </label>
+          <span id="stone-name" hidden>A smooth grey stone</span>
+        </div>
+      </section>
+    `
+    window.correctAnswers = { "item-1": true }
+    cleanup = initializeQuizActivity()
+
+    const [apple, stone] = Array.from(
+      document.querySelectorAll<HTMLElement>(".activity-option"),
+    )
+    expect(apple.getAttribute("aria-label")).toBe("A shiny red apple")
+    expect(stone.hasAttribute("aria-label")).toBe(false)
+    expect(stone.getAttribute("aria-labelledby")).toBe("stone-name")
+  })
 })
