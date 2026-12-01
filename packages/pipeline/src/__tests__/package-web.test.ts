@@ -2002,6 +2002,70 @@ describe("packageAdtWeb", () => {
     )
   })
 
+  it("AC-9: leaves the static page HTML unchanged when an authored script is packaged", async () => {
+    const pages: PageData[] = [{ pageId: "pg001", pageNumber: 1, text: "Page one" }]
+    const nodeData = {
+      "web-rendering": {
+        pg001: {
+          sections: [{
+            sectionIndex: 0,
+            sectionType: "content",
+            reasoning: "ok",
+            html: '<img data-id="pg001_im001" alt="Mago" />',
+          }],
+        },
+      },
+      "page-sectioning": {
+        pg001: {
+          reasoning: "ok",
+          sections: [{
+            sectionId: "pg001_sec001",
+            sectionType: "content",
+            nodes: [],
+            backgroundColor: "#fff",
+            textColor: "#000",
+            pageNumber: 1,
+            isPruned: false,
+          }],
+        },
+      },
+    }
+    const webAssetsDir = path.join(tmpDir, "assets-web")
+    createWebAssets(webAssetsDir)
+
+    async function packageInto(name: string, storage: Storage): Promise<string> {
+      const bookDir = path.join(tmpDir, name)
+      fs.mkdirSync(bookDir, { recursive: true })
+      await packageAdtWeb(storage, {
+        bookDir,
+        label: name,
+        language: "en",
+        outputLanguages: ["en"],
+        title: "Book Title",
+        webAssetsDir,
+        speechConfig: { word_highlighting: true },
+      })
+      return readFirstPage(path.join(bookDir, "adt"))
+    }
+
+    const baseline = await packageInto("no-script", createMockStorage(pages, nodeData))
+    const authored = await packageInto("with-script", createMockStorage(pages, {
+      ...nodeData,
+      "element-audio": {
+        pg001: {
+          entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+          generatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      },
+    }))
+
+    // tabindex, role and the badge are runtime-only; packaging must not add
+    // them, or the axe audit would be looking at different HTML.
+    expect(authored).toBe(baseline)
+    expect(authored).not.toContain("tabindex")
+    expect(authored).not.toContain("data-element-audio-badge")
+  })
+
   it("AC-18: an authored script replaces the element's easy-read audio and speech", async () => {
     const bookDir = path.join(tmpDir, "easy-book")
     const webAssetsDir = path.join(tmpDir, "easy-assets-web")

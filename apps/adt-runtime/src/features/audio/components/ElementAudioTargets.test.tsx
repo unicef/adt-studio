@@ -124,9 +124,17 @@ describe("ElementAudioTargets (SPEC-0014 §4/§5)", () => {
   })
 
   it("AC-9: does not attach inside another interactive control", () => {
-    setContent('<button><img data-id="pg001_im001" alt="x" /></button>')
+    atoms.elementAudioIdsAtom.__value = ["pg001_im001", "pg001_im002"]
+    // <a> is outside the general exclusion list, so this case proves the
+    // dedicated interactive-ancestor guard, not just the button selector.
+    setContent(
+      '<button><img data-id="pg001_im001" alt="x" /></button><a href="/next"><img data-id="pg001_im002" alt="y" /></a>',
+    )
     render(<ElementAudioTargets />)
-    expect(document.querySelector("img")!.getAttribute("tabindex")).toBeNull()
+    for (const img of Array.from(document.querySelectorAll("img"))) {
+      expect(img.getAttribute("tabindex")).toBeNull()
+    }
+    expect(document.querySelector("[data-element-audio-badge]")).toBeNull()
   })
 
   it("AC-10: anchors the badge to its parent and keeps two targets apart", () => {

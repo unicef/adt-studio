@@ -182,6 +182,13 @@ describe("createStageRunner element-audio wiring", () => {
     expect(batchedIds).toContain("pg001_t001")
     expect(batchedIds).toContain("pg003_im007_audio")
     expect(batchedIds).not.toContain("pg001_im001_audio")
+
+    // Out of the page batch does not mean out of speech generation: the
+    // authored script takes the per-entry path and still gets audio.
+    const singleIds = generateSpeechFileMock.mock.calls.map(
+      ([options]) => (options as { textId: string }).textId,
+    )
+    expect(singleIds).toContain("pg001_im001_audio")
   })
 
   it("AC-15/AC-17: skips authored audio in ElevenLabs neighbour context but keeps a legacy _audio caption", async () => {
@@ -232,6 +239,11 @@ describe("createStageRunner element-audio wiring", () => {
     const legacy = calls.find((call) => call.textId === "pg003_im007_audio")
     expect(real?.elevenLabsNextText).toBe("Legacy caption")
     expect(legacy?.elevenLabsPreviousText).toBe("Hello world")
+    // The authored entry still reaches speech generation, without context.
+    const authored = calls.find((call) => call.textId === "pg001_im001_audio")
+    expect(authored).toBeDefined()
+    expect(authored?.elevenLabsPreviousText).toBeUndefined()
+    expect(authored?.elevenLabsNextText).toBeUndefined()
   })
 
   it("AC-12: a source-only book makes no translation call for an authored script", async () => {
