@@ -10,6 +10,7 @@ import { getPresetAccent } from "../../../../core/constants"
 import { SCOPE_LINK } from "../../../../core/fields/scope"
 import { usePageThumb } from "../../../../core/pdf/usePageThumb"
 import { useWizardForm } from "../../../../core/wizardForm"
+import { settleRange } from "./pageRange"
 
 /**
  * A chosen end of the range, large enough to tell the pages apart. The frame takes the page's own
@@ -81,7 +82,7 @@ export function PagesScreen({ pageCount }: { pageCount: number }) {
     form.setFieldValue("scope", lo === 1 && hi === total ? "whole" : "range")
   }
   // Typing in From or To changes only that end, keystroke by keystroke ("4" on the way to "40"
-  // must not move From): an end left before the other reads as the other until the field is left.
+  // must not move From); the ends are put in order when the field is left (settleRange).
   const setEnd = (key: "startPage" | "endPage", n: number) => {
     const v = Math.min(total, Math.max(1, n))
     const lo = key === "startPage" ? v : start
@@ -138,11 +139,11 @@ export function PagesScreen({ pageCount }: { pageCount: number }) {
             )}
           </span>
         </div>
-        {/* From / To, as in the wizard. Typing one end past the other moves the other along with it. */}
+        {/* From / To, as in the wizard. An end typed past the other swaps with it once the field is left. */}
         {!split && (
           <div className="w-full sm:w-[340px]">
             {/* eslint-disable-next-line lingui/no-unlocalized-strings -- form field names, never shown */}
-            <PageRangeField value={[start, end]} min={1} max={total} onChange={([a, b]) => (a !== start ? setEnd("startPage", a) : setEnd("endPage", b))} />
+            <PageRangeField value={[start, end]} min={1} max={total} onChange={([a, b]) => (a !== start ? setEnd("startPage", a) : setEnd("endPage", b))} onCommit={() => settleRange(form, pageCount)} />
           </div>
         )}
       </div>

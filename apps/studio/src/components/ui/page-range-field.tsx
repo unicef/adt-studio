@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { StepperField } from "@/components/ui/stepper-input"
 
@@ -12,6 +13,8 @@ interface PageRangeFieldProps {
   /** Marks both inputs invalid and wires aria-describedby to the error. */
   invalid?: boolean
   errorId?: string
+  /** A field was left, or Enter pressed in it: the moment to settle the typed range (e.g. put its ends in order). */
+  onCommit?: () => void
 }
 
 /**
@@ -28,9 +31,16 @@ export function PageRangeField({
   endLabel,
   invalid,
   errorId,
+  onCommit,
 }: PageRangeFieldProps) {
   const { t } = useLingui()
   const [start, end] = value
+  const commit = onCommit && {
+    onBlur: onCommit,
+    onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === "Enter") onCommit()
+    },
+  }
   return (
     <div className="grid grid-cols-2 gap-3">
       <StepperField
@@ -42,6 +52,7 @@ export function PageRangeField({
         invalid={invalid}
         errorId={errorId}
         onValueChange={(n) => { if (n != null) onChange([n, end]) }}
+        {...commit}
       />
       <StepperField
         label={endLabel ?? t`To page`}
@@ -52,6 +63,7 @@ export function PageRangeField({
         invalid={invalid}
         errorId={errorId}
         onValueChange={(n) => { if (n != null) onChange([start, n]) }}
+        {...commit}
       />
     </div>
   )
