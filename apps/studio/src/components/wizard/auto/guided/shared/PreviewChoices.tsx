@@ -95,7 +95,9 @@ function LookCard({ rec, option, page, narrow, compact = false, chosen, first, o
   // Compact (the options under a pick) draws like the narrow row: a small picture beside the words.
   const row = narrow || compact
   const { line } = option
-  const label = option.term ? `${option.label} (${option.term})` : option.label
+  const name = option.label
+  const term = option.term
+  const label = term ? t`${name} (${term})` : name
   const looks = option.art ? "" : describe(option.look, "desktop", pages)
   const card = (
     <button

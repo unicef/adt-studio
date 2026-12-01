@@ -311,10 +311,6 @@ msgstr "{0} img"
 msgid "{0} is ready to read."
 msgstr "{0} está pronto para ler."
 
-#. placeholder {0}: run.name
-#~ msgid "{0} is set up"
-#~ msgstr "{0} está configurado"
-
 #. placeholder {0}: reviewCounts.needsAttention
 msgid "{0} issue/issues"
 msgstr "{0} problema(s)"
@@ -676,6 +672,9 @@ msgstr "Faltam {missingForCurrentStage} resultados de fala. Execute novamente pa
 msgid "{name} ({0})"
 msgstr "{name} ({0})"
 
+msgid "{name} ({term})"
+msgstr "{name} ({term})"
+
 msgid "{name}: {setTo}"
 msgstr "{name}: {setTo}"
 
@@ -693,9 +692,6 @@ msgstr "{pageCount, plural, one {# página · lida} other {# páginas · lidas}}
 
 msgid "{pageCount, plural, one {# page · reading} other {# pages · reading}}"
 msgstr "{pageCount, plural, one {# página · lendo} other {# páginas · lendo}}"
-
-#~ msgid "{pageCount, plural, one {Pick the pages to convert. The only page is selected.} other {Pick the pages to convert. All # are selected.}}"
-#~ msgstr "{pageCount, plural, one {Escolha as páginas a converter. A única página está selecionada.} other {Escolha as páginas a converter. Todas as # estão selecionadas.}}"
 
 msgid "{pageCount, plural, one {The only page is selected.} other {All # pages are selected.}}"
 msgstr "{pageCount, plural, one {A única página está selecionada.} other {Todas as # páginas estão selecionadas.}}"
@@ -936,15 +932,6 @@ msgstr "<0>Pronto.</0> “{name}” está configurado e dividido em partes. Abra
 msgid "<0>Done.</0> “{name}” is set up, but I couldn't get its pages ready. You can do it from the book page."
 msgstr "<0>Pronto.</0> “{name}” está configurado, mas não consegui preparar as páginas. Você pode fazer isso pela página do livro."
 
-#~ msgid "<0>Done.</0> “{name}” is set up, but I couldn't start the conversion. Start it from the book page."
-#~ msgstr "<0>Pronto.</0> “{name}” está configurado, mas não consegui iniciar a conversão. Inicie-a pela página do livro."
-
-#~ msgid "<0>Done.</0> “{name}” is set up. I'm getting its pages ready; you start the conversion from the book page."
-#~ msgstr "<0>Pronto.</0> “{name}” está configurado. Estou preparando as páginas; você inicia a conversão pela página do livro."
-
-#~ msgid "<0>Done.</0> “{name}” is set up. I've started making its first pages; open the book to follow along."
-#~ msgstr "<0>Pronto.</0> “{name}” está configurado. Já comecei a fazer as primeiras páginas; abra o livro para acompanhar."
-
 msgid "<0>Done.</0> “{name}” is set up. Open it to start the conversion."
 msgstr "<0>Pronto.</0> “{name}” está configurado. Abra-o para iniciar a conversão."
 
@@ -954,32 +941,17 @@ msgstr "<0>Pronto.</0> “{name}” está configurado. Configure um provedor de 
 msgid "<0>Drop a PDF and I'll read it.</0> Together we pick the best settings for this book; nothing is converted until you start it from the book page."
 msgstr "<0>Solte um PDF e eu o leio.</0> Juntos escolhemos as melhores configurações para este livro; nada é convertido até você iniciar pela página do livro."
 
-#~ msgid "<0>Drop a PDF and I'll read it.</0> Together we pick the best settings for this book; the conversion starts only after you set it up."
-#~ msgstr "<0>Arraste um PDF para cá e eu leio.</0> Juntos escolhemos as melhores configurações para este livro; a conversão só começa depois que você o configurar."
-
 msgid "<0>Each page stands on its own.</0> I didn't find pictures running across two pages, so every PDF page becomes one screen."
 msgstr "<0>Cada página é independente.</0> Não encontrei ilustrações ocupando a página dupla, então cada página do PDF vira uma tela."
 
 msgid "<0>Got it.</0> The PDF opens fine, so let's set it up."
 msgstr "<0>Recebi.</0> O PDF abre sem problemas, então vamos configurá-lo."
 
-#~ msgid "<0>Hi! I'm the {name}.</0> Before a book is converted, I help you set it up: I read your PDF and we pick the best settings for it together. For now I help only here, when you add a book; later I'll help in other parts of ADT Studio too."
-#~ msgstr "<0>Oi! Eu sou o {name}.</0> Antes de um livro ser convertido, eu ajudo você a configurá-lo: leio o seu PDF e escolhemos juntos as melhores configurações. Por enquanto só ajudo aqui, quando você adiciona um livro; depois vou ajudar em outras partes do ADT Studio também."
-
 msgid "<0>I couldn't open this PDF.</0> It may be damaged. Export it again, or choose another file."
 msgstr "<0>Não consegui abrir este PDF.</0> Ele pode estar danificado. Exporte de novo ou escolha outro arquivo."
 
 msgid "<0>I couldn't set up the book.</0> <1>Nothing was saved and your choices are kept.</1>"
 msgstr "<0>Não consegui configurar o livro.</0> <1>Nada foi salvo e suas escolhas continuam aqui.</1>"
-
-#~ msgid "<0>I start by reading.</0> Even a long book stays quick, because I only look at a sample of its pages."
-#~ msgstr "<0>Eu começo lendo.</0> Mesmo um livro longo é rápido, porque só olho uma amostra das páginas."
-
-#~ msgid "<0>Nothing here is final.</0> You can change the settings later in the editor, except the few I mark as fixed once the book is set up."
-#~ msgstr "<0>Nada aqui é definitivo.</0> Você pode mudar as configurações depois no editor, exceto as poucas que eu marco como fixas depois que o livro é configurado."
-
-#~ msgid "<0>Ready when you are.</0> I check the PDF opens before we start, so a damaged or password-protected file is caught right away."
-#~ msgstr "<0>Pode mandar quando quiser.</0> Antes de começar, confiro se o PDF abre, então um arquivo danificado ou protegido por senha é identificado na hora."
 
 msgid "<0>Some pictures run across two pages.</0> So I'll join each pair of facing pages into one screen, and those pictures stay whole."
 msgstr "<0>Algumas ilustrações ocupam a página dupla.</0> Então vou juntar cada página dupla em uma tela, e essas ilustrações ficam inteiras."
@@ -989,12 +961,6 @@ msgstr "<0>Dividir em partes.</0> O livro é configurado sem ser convertido, par
 
 msgid "<0>That file isn't a PDF.</0> Choose a PDF and I'll read it."
 msgstr "<0>Esse arquivo não é um PDF.</0> Escolha um PDF e eu leio."
-
-#~ msgid "<0>That's the setup.</0> Give the book a name and I'll set it up and get its pages ready; you start the conversion from the book page."
-#~ msgstr "<0>Configuração pronta.</0> Dê um nome ao livro e eu o configuro e preparo as páginas; você inicia a conversão pela página do livro."
-
-#~ msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; the conversion starts after that."
-#~ msgstr "<0>Configuração pronta.</0> Dê um nome ao livro e eu o configuro; a conversão começa depois disso."
 
 msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; with Split, each person converts their own pages."
 msgstr "<0>Configuração pronta.</0> Dê um nome ao livro e eu o configuro; com Dividir, cada pessoa converte as suas páginas."
@@ -1008,17 +974,11 @@ msgstr "<0>Configuração pronta.</0> Dê um nome ao livro e eu o configuro; voc
 msgid "<0>The sharing service isn't answering.</0> Readers may not reach the link, and new feedback shows up once it's back."
 msgstr "<0>O serviço de compartilhamento não está respondendo.</0> Os leitores podem não conseguir acessar o link, e o feedback novo aparece quando ele voltar."
 
-msgid "<0>This book is already set up.</0> To change a setting, open it and use the editor."
-msgstr "<0>Este livro já está configurado.</0> Para mudar uma configuração, abra-o e use o editor."
-
 msgid "<0>This is a big book: {pageCount} pages.</0> Converting all of them takes a while and uses more of your AI credit, so you may want to start with a few."
 msgstr "<0>Este é um livro grande: {pageCount} páginas.</0> Converter todas leva um tempo e gasta mais do seu crédito de IA, então talvez seja bom começar com algumas."
 
 msgid "<0>This PDF is password-protected.</0> Remove the password, or choose another file."
 msgstr "<0>Este PDF é protegido por senha.</0> Remova a senha ou escolha outro arquivo."
-
-#~ msgid "<0>You stay in charge.</0> I read your book twice, looking at it a different way each time: when both readings agree I'm sure and you just confirm; when they don't, I ask you instead of guessing."
-#~ msgstr "<0>Quem decide é você.</0> Leio seu livro duas vezes, de um jeito diferente a cada vez: quando as duas leituras concordam, tenho certeza e você só confirma; quando não concordam, eu pergunto em vez de chutar."
 
 msgid "<0>Your book is in {name}.</0> I'll keep it in {name}."
 msgstr "<0>Seu livro está em {name}.</0> Vou mantê-lo em {name}."
@@ -1172,9 +1132,6 @@ msgstr "Algumas páginas têm perguntas, lacunas, exercícios de ligar ou quadra
 
 msgid "A few quick choices, one at a time: the kind of book, its language, how the pages look, which pages to convert."
 msgstr "Algumas escolhas rápidas, uma de cada vez: o tipo de livro, o idioma, como as páginas ficam e quais páginas converter."
-
-#~ msgid "A few seconds of reading, then one choice at a time"
-#~ msgstr "Segundos de leitura, depois uma escolha por vez"
 
 msgid "A few seconds. I look at some pages to understand what kind of book it is. Nothing is converted yet."
 msgstr "Alguns segundos. Olho algumas páginas para entender que tipo de livro é. Nada é convertido ainda."
@@ -4913,9 +4870,6 @@ msgstr "Edições vão para este prefixo de variante Tailwind"
 msgid "Effort"
 msgstr "Esforço"
 
-#~ msgid "Either way you choose the PDF next, and nothing is converted until you set the book up."
-#~ msgstr "Nos dois casos você escolhe o PDF em seguida, e nada é convertido até você configurar o livro."
-
 msgid "Either way, you choose the PDF next."
 msgstr "Nos dois casos, você escolhe o PDF em seguida."
 
@@ -5137,17 +5091,11 @@ msgstr "Cada página, lida em voz alta."
 msgid "Every section has a video"
 msgstr "Cada seção tem um vídeo"
 
-#~ msgid "Every setting in view"
-#~ msgstr "Todas as configurações à vista"
-
 msgid "Every shared version keeps its files"
 msgstr "Cada versão compartilhada mantém seus arquivos"
 
 msgid "Every Storyboard section has a sign-language video assigned. You can switch to Covered or All to review or replace them."
 msgstr "Cada seção do Storyboard tem um vídeo em língua de sinais atribuído. Você pode alternar para “Com vídeo” ou “Todos” para revisar ou substituir os vídeos."
-
-#~ msgid "Every suggestion says why, and you can change it"
-#~ msgstr "Cada sugestão explica o porquê, e você pode mudá-la"
 
 msgid "Every text task falls back to this model unless it overrides it."
 msgstr "Todas as tarefas de texto usam este modelo, a menos que definam outro."
@@ -5359,9 +5307,6 @@ msgstr "A extração e as demais etapas de IA são executadas no seu próprio pr
 
 msgid "Extraction did not finish. Open Extract and retry it."
 msgstr "A extração não foi concluída. Abra Extração e tente novamente."
-
-#~ msgid "Extraction did not finish. Partial data is retained. Start extraction in a new book."
-#~ msgstr "A extração não foi concluída. Os dados parciais são mantidos. Inicie a extração em um novo livro."
 
 msgid "Extraction is running — you can review spreads once it finishes."
 msgstr "A extração está em andamento — você poderá revisar as páginas duplas quando ela terminar."
@@ -5975,9 +5920,6 @@ msgstr "Obter uma chave"
 msgid "Get the pages ready"
 msgstr "Prepare as páginas"
 
-#~ msgid "Getting the pages ready…"
-#~ msgstr "Preparando as páginas…"
-
 msgid "Getting your link ready…"
 msgstr "Preparando seu link…"
 
@@ -6321,9 +6263,6 @@ msgstr "Como o glossário funciona"
 msgid "How the pages look"
 msgstr "Como as páginas ficam"
 
-#~ msgid "How the pages look on screen"
-#~ msgstr "Como as páginas ficam na tela"
-
 msgid "How the table of contents works"
 msgstr "Como o sumário funciona"
 
@@ -6380,9 +6319,6 @@ msgstr "Vou tentar de novo assim que você voltar a ficar online."
 
 msgid "I'm reading some pages to suggest the best settings. This takes a few seconds."
 msgstr "Estou lendo algumas páginas para sugerir as melhores configurações. Isso leva alguns segundos."
-
-#~ msgid "I'm sure"
-#~ msgstr "Tenho certeza"
 
 msgid "I've read your book."
 msgstr "Li o seu livro."
@@ -7101,9 +7037,6 @@ msgstr "idioma localidade tradução língua"
 
 msgid "language locale translation region"
 msgstr "idioma local tradução região"
-
-#~ msgid "Language of the book"
-#~ msgstr "Idioma do livro"
 
 msgid "Language profiles"
 msgstr "Perfis de idioma"
@@ -8847,9 +8780,6 @@ msgstr "Não iniciado"
 msgid "Not started yet"
 msgstr "Ainda não iniciado"
 
-#~ msgid "Not sure"
-#~ msgstr "Não sei"
-
 msgid "Not sure what this changes?"
 msgstr "Não sabe o que isso muda?"
 
@@ -9967,9 +9897,6 @@ msgstr "Escolha uma família para anexar ao livro. Ela é baixada quando a extra
 
 msgid "Pick a page to see its sections."
 msgstr "Escolha uma página para ver suas seções."
-
-#~ msgid "Pick a preset and choose every setting yourself, in the classic wizard."
-#~ msgstr "Escolha uma predefinição e ajuste você mesmo cada configuração, no modo clássico."
 
 msgid "Pick a preset and choose every setting yourself."
 msgstr "Escolha uma predefinição e ajuste você mesmo cada configuração."
@@ -11736,12 +11663,6 @@ msgstr "As seções salvas mudaram. O editor com suas alterações não salvas m
 msgid "Saved. Almost done."
 msgstr "Salvo. Quase pronto."
 
-#~ msgid "Saved. Now I'm getting its pages ready."
-#~ msgstr "Salvo. Agora estou preparando as páginas."
-
-#~ msgid "Saved. Now I'm starting on the first pages."
-#~ msgstr "Salvo. Agora vou começar pelas primeiras páginas."
-
 msgid "Saved. Re-package Preview to apply."
 msgstr "Salvo. Reempacote a Prévia para aplicar."
 
@@ -12340,9 +12261,6 @@ msgstr "Configuração parada"
 msgid "Setup stopped partway"
 msgstr "Configuração parada no meio"
 
-#~ msgid "Several people converting this book together? <0>Split it into parts</0> so each person converts some of the pages."
-#~ msgstr "Várias pessoas vão converter este livro juntas? <0>Divida-o em partes</0> para que cada pessoa converta algumas das páginas."
-
 msgid "Several people converting this book?"
 msgstr "Várias pessoas vão converter este livro?"
 
@@ -12485,9 +12403,6 @@ msgstr "Mostrar detalhes do erro"
 
 msgid "Show fewer"
 msgstr "Mostrar menos"
-
-#~ msgid "Show me"
-#~ msgstr "Mostrar"
 
 msgid "Show only entries missing audio"
 msgstr "Mostrar apenas as entradas sem áudio"
@@ -12639,9 +12554,6 @@ msgstr "Pular página e continuar"
 
 msgid "Skip segmentation for images whose shortest side is below this threshold."
 msgstr "Pula a segmentação de imagens cujo lado menor esteja abaixo deste limite."
-
-#~ msgid "Skip the tour"
-#~ msgstr "Pular o tour"
 
 msgid "Skip this page and continue the step, or stop the step entirely."
 msgstr "Pule esta página e continue o passo ou interrompa o passo por completo."
@@ -12991,14 +12903,8 @@ msgstr "Inicie a conversão"
 msgid "Start typing to see words from the book…"
 msgstr "Comece a digitar para ver palavras do livro…"
 
-#~ msgid "Start with the assistant"
-#~ msgstr "Começar com o assistente"
-
 msgid "Starting from a PDF?"
 msgstr "Vai começar com um PDF?"
-
-#~ msgid "Starting on the first pages…"
-#~ msgstr "Começando pelas primeiras páginas…"
 
 msgid "Starting…"
 msgstr "Iniciando…"
@@ -13294,9 +13200,6 @@ msgstr "Tablet"
 msgid "Tailwind classes"
 msgstr "Classes Tailwind"
 
-#~ msgid "Take the tour again"
-#~ msgstr "Fazer o tour de novo"
-
 msgid "Takes about a minute, and it's free."
 msgstr "Leva cerca de um minuto e é grátis."
 
@@ -13543,12 +13446,6 @@ msgstr "O arquivo deve conter um banco de dados de projeto e seu PDF. Exporte-o 
 
 msgid "The assistant is new and can get a suggestion wrong, so look over each one."
 msgstr "O assistente é novo e pode errar alguma sugestão, então confira cada uma."
-
-#~ msgid "The assistant is new. It can get a suggestion wrong, so look over each one before you set the book up."
-#~ msgstr "O assistente é novo. Ele pode errar alguma sugestão, então confira cada uma antes de configurar o livro."
-
-#~ msgid "The assistant reads your PDF and suggests every setting. You check them in a few quick screens."
-#~ msgstr "O assistente lê seu PDF e sugere cada configuração. Você confere tudo em algumas telas rápidas."
 
 msgid "The back cover of the book."
 msgstr "A contracapa do livro."
@@ -14091,9 +13988,6 @@ msgstr "O sumário lista as seções classificadas posicionadas pelo Storyboard.
 
 msgid "The Water Cycle"
 msgstr "O ciclo da água"
-
-#~ msgid "The way books were set up before"
-#~ msgstr "Do jeito que os livros eram configurados antes"
 
 msgid "The weather was very bad."
 msgstr "O tempo estava muito ruim."
@@ -15809,9 +15703,6 @@ msgstr "Com um código"
 
 msgid "With the assistant"
 msgstr "Com o assistente"
-
-#~ msgid "With those settings. That's when the conversion starts, and you follow and review it in the editor."
-#~ msgstr "Com essas configurações. É aí que a conversão começa, e você acompanha e revisa tudo no editor."
 
 msgid "With those settings. Then you open it and start the conversion from the book page, and review it in the editor."
 msgstr "Com essas configurações. Depois você o abre, inicia a conversão pela página do livro e revisa no editor."
