@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useWizard } from "@/components/wizard/core/WizardProvider"
 import { BookCreationWizard } from "@/components/wizard/manual/BookCreationWizard"
 import { ModeChoice } from "@/components/wizard/start/ModeChoice"
@@ -10,13 +10,6 @@ import "./core/look.css"
 
 type Mode = "choose" | "auto" | "manual"
 
-// Dev-only design lab (?lab): canned engine answers and the variant toolbar. Loaded on demand and
-// only in dev builds: `import.meta.env.DEV` is false in production, so the bundle leaves it out.
-const HierarchyLab = import.meta.env.DEV ? lazy(() => import("@/components/wizard/auto/guided/lab/HierarchyLab").then((m) => ({ default: m.HierarchyLab }))) : null
-const labOn = () => import.meta.env.DEV && new URLSearchParams(window.location.search).has("lab")
-/** Does the lab open on the start screen (`?lab&start=cards|rows`) instead of going straight into the assistant? Read once, when Add Book opens. */
-const labStart = () => ["cards", "rows"].includes(new URLSearchParams(window.location.search).get("start") ?? "")
-
 /**
  * Add Book: first the choice between the assistant (Guided, in Beta) and the step-by-step wizard.
  * Guided (auto/guided/) is the four-step flow with one assistant bubble per step, built from Check's
@@ -27,24 +20,10 @@ const labStart = () => ["cards", "rows"].includes(new URLSearchParams(window.loc
  * wizard's option grows into the wizard.
  */
 export function AddBookFlow() {
-  if (HierarchyLab && labOn())
-    return (
-      <Suspense fallback={null}>
-        <HierarchyLab>
-          <AddBookFlowInner lab />
-        </HierarchyLab>
-      </Suspense>
-    )
-  return <AddBookFlowInner />
-}
-
-function AddBookFlowInner({ lab = false }: { lab?: boolean }) {
   const { setPhase, setCurrentStep } = useWizard()
-  // The lab jumps straight into Guided, unless its Start control asks for the start screen.
-  const skipChoice = lab && !labStart()
-  const [mode, setMode] = useState<Mode>(skipChoice ? "auto" : "choose")
+  const [mode, setMode] = useState<Mode>("choose")
   // Guided stays mounted (hidden) under a wizard opened from it, so coming back keeps its state.
-  const [guided, setGuided] = useState(skipChoice)
+  const [guided, setGuided] = useState(false)
   const [manualFrom, setManualFrom] = useState<"choose" | "auto">("choose")
   // While the wizard's option grows into it, the wizard is the morph's other end (st-grow).
   const [growing, setGrowing] = useState(false)

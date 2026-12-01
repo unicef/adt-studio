@@ -41,7 +41,6 @@ import { PdfRow } from "./pdf/PdfRow"
 import { Stepper } from "./Stepper"
 import { stepAt, stepShown, type StepId } from "./steps"
 import { UploadPanel, UploadSays } from "./UploadPanel"
-import { useLab, useLabFlow } from "./lab/LabContext"
 import "./guided.css"
 
 /** How long the Check bubble stands alone before the first screen comes in under it. */
@@ -61,10 +60,7 @@ const READY_MS = 1100
 export function Guided({ onManual, active = true }: { onManual: () => void; active?: boolean }) {
   const { t } = useLingui()
   const form = useWizardForm()
-  // Dev-only design lab (null in production): its variants are read at the few seams marked "lab".
-  const lab = useLab()
-  const realCreate = useCreateRun()
-  const create = lab?.create ?? realCreate
+  const create = useCreateRun()
   // While the book is being saved or its extraction starts, the PDF can't change (no drop, no Change PDF).
   const creating = create.runs.some((r) => r.status === "saving" || r.status === "extracting")
   // Asks before the setup so far is lost (a new PDF, leaving, closing): once a PDF is chosen, until its book is set up.
@@ -215,9 +211,6 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
   // The top bar lines up with the same column (its width in px, times the page's zoom), or keeps one width.
   const wide = useWide()
   const columnPx = wide ? 880 : 760
-
-  // lab: lets the lab toolbar jump to Pages or straight to the ending.
-  useLabFlow({ create: rec && chat.derived ? onCreate : null, next: check.next, at: check.at, screens: check.screens, ready: shown === "check" && revealed, fileKey })
 
   const scroller = useRef<HTMLDivElement>(null)
   const { scale, vh } = usePageScale(scroller)
