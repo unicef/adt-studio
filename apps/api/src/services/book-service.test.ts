@@ -44,7 +44,7 @@ function addTestPages(label: string, count: number): void {
 
 function addTestMetadata(
   label: string,
-  metadata: { title: string | null; authors: string[] }
+  metadata: { title: string | null; authors: string[]; language_code?: string }
 ): void {
   const db = openBookDb(path.join(tmpDir, label, `${label}.db`))
   db.run(
@@ -57,7 +57,7 @@ function addTestMetadata(
         title: metadata.title,
         authors: metadata.authors,
         publisher: null,
-        language_code: "en",
+        language_code: metadata.language_code ?? "en",
         cover_page_number: 1,
         reasoning: "test",
       }),
@@ -434,6 +434,40 @@ describe("listBooks", () => {
     expect(books[0].needsRebuild).toBe(true)
     expect(books[0].rebuildReason).toContain("older storage schema")
     expect(books[0].hasSourcePdf).toBe(true)
+  })
+})
+
+describe("the book's language", () => {
+  // The variety picked when the book was set up (config editing_language) is the one the conversion
+  // uses; the language read from the pages at extraction (metadata) only names its base language.
+  function variedBook(label: string, editing: string | null, detected: string) {
+    createTestDb(label)
+    addTestPages(label, 1)
+    addTestMetadata(label, { title: "T", authors: [], language_code: detected })
+    if (editing) fs.writeFileSync(path.join(tmpDir, label, "config.yaml"), `editing_language: ${editing}\n`)
+  }
+
+  it("lists the picked variety, not the language read from the pages", () => {
+    variedBook("uy", "es-UY", "es")
+    expect(listBooks(tmpDir).find((b) => b.label === "uy")?.languageCode).toBe("es-UY")
+    expect(getBook("uy", tmpDir).languageCode).toBe("es-UY")
+  })
+
+  it("keeps the language read from the pages when none was picked", () => {
+    variedBook("plain", null, "pt-br")
+    expect(listBooks(tmpDir).find((b) => b.label === "plain")?.languageCode).toBe("pt-br")
+    expect(getBook("plain", tmpDir).languageCode).toBe("pt-br")
+  })
+
+  it("names the picked variety before the book is converted (no language read yet)", () => {
+    createTestDb("fresh")
+    fs.writeFileSync(path.join(tmpDir, "fresh", "config.yaml"), "editing_language: es-UY\n")
+    expect(listBooks(tmpDir).find((b) => b.label === "fresh")?.languageCode).toBe("es-UY")
+  })
+
+  it("normalises the picked variety's spelling", () => {
+    variedBook("pt", "pt_pt", "pt-br")
+    expect(getBook("pt", tmpDir).languageCode).toBe("pt-PT")
   })
 })
 

@@ -20,7 +20,7 @@ import {
   type PartRange,
 } from "@adt/types"
 import { assertRecoveryCopyReady, createBookStorage, openBookDb, withBookWriter, BookBusyError, recoverSectioningTransition, publishSectioningTransition, retainInvalidBookConfig, atomicBookFile, SECTIONING_JOURNAL } from "@adt/storage"
-import { BookConfigError, SectioningSafetyError, publishedAdtDirectory, readReadingOrderQuizzes, activeSectioningPages, loadBookConfig, loadBookConfigOverrides, loadConfig, deepMerge, effectiveSectioningMode } from "@adt/pipeline"
+import { BookConfigError, SectioningSafetyError, publishedAdtDirectory, readReadingOrderQuizzes, activeSectioningPages, loadBookConfig, loadBookConfigOverrides, loadConfig, deepMerge, effectiveSectioningMode, normalizeLocale } from "@adt/pipeline"
 import { AppConfig } from "@adt/types"
 import { ADT_IMPORT_IN_PROGRESS_MARKER } from "./adt-import/marker.js"
 import { ensureProjectIdentity, projectIdentityForListing } from "./project-identity.js"
@@ -88,6 +88,21 @@ export function readSplitSummary(
     mergedPages,
     fullySplit: totalPages > 0 && covered.size === totalPages,
     fullyMerged: totalPages > 0 && mergedPages >= totalPages,
+  }
+}
+
+/**
+ * The language picked for the book (its config's editing_language, e.g. "es-UY"): the one the
+ * conversion uses. Null when none was picked or the file can't be read, so the language read from
+ * the pages at extraction (metadata) names it instead. Read-only, no recovery side effects.
+ */
+function pickedLanguage(bookDir: string): string | null {
+  try {
+    const parsed = yaml.load(fs.readFileSync(path.join(bookDir, "config.yaml"), "utf-8")) as { editing_language?: unknown } | null
+    const code = parsed?.editing_language
+    return typeof code === "string" && code.trim() ? normalizeLocale(code) : null
+  } catch {
+    return null
   }
 }
 
@@ -196,7 +211,7 @@ function* scanBookSummaries(booksDir: string, configPath?: string): Generator<Bo
     let title: string | null = null
     let authors: string[] = []
     let publisher: string | null = null
-    let languageCode: string | null = null
+    let languageCode: string | null = pickedLanguage(bookDir)
     let pageCount = 0
     let needsRebuild = false
     let rebuildReason: string | null = null
@@ -230,7 +245,7 @@ function* scanBookSummaries(booksDir: string, configPath?: string): Generator<Bo
               title = parsed.data.title
               authors = parsed.data.authors
               publisher = parsed.data.publisher
-              languageCode = parsed.data.language_code
+              languageCode ??= parsed.data.language_code
             }
           }
 
@@ -323,7 +338,7 @@ export function getBook(label: string, booksDir: string, configPath?: string): B
   let title: string | null = null
   let authors: string[] = []
   let publisher: string | null = null
-  let languageCode: string | null = null
+  let languageCode: string | null = pickedLanguage(bookDir)
   let pageCount = 0
   let metadata: BookMetadata | null = null
   let bookSummary: BookSummaryOutput | null = null
@@ -354,7 +369,7 @@ export function getBook(label: string, booksDir: string, configPath?: string): B
             title = parsed.data.title
             authors = parsed.data.authors
             publisher = parsed.data.publisher
-            languageCode = parsed.data.language_code
+            languageCode ??= parsed.data.language_code
           }
         }
 
