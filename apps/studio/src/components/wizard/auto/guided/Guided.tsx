@@ -26,7 +26,7 @@ import { CheckSaysContext } from "./check/WizardReply"
 import { useCheck } from "./check/useCheck"
 import { useScreenValues } from "./check/useScreenValues"
 import { CreateSays } from "./CreatePanel"
-import { sampleRange, sampleWhy, useFirstBook } from "./check/sample"
+import { sampleDecision, sampleRange, useFirstBook } from "./check/sample"
 import { Morph } from "./Morph"
 import { FlowTopBar } from "@/components/FlowTopBar"
 import { useNavigate } from "@tanstack/react-router"
@@ -90,13 +90,16 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
   const values = useScreenValues(rec, chat.derived, flow.pageCount)
 
   // A big book, or the user's first book: Pages starts on a sample of the pages (once per PDF,
-  // only while every page is still chosen); "Use all pages" is one click away.
+  // only while every page is still chosen); "Use all pages" is one click away. Only the first-book
+  // rule waits for the library to load.
   const firstBook = useFirstBook()
   const sampled = useRef<unknown>(null)
   useEffect(() => {
-    if (!rec || firstBook === null || sampled.current === fileKey) return
+    if (!rec || sampled.current === fileKey) return
+    const why = sampleDecision(flow.pageCount, firstBook)
+    if (why === "wait") return
     sampled.current = fileKey
-    if (!sampleWhy(flow.pageCount, firstBook) || form.state.values.scope !== "whole") return
+    if (!why || form.state.values.scope !== "whole") return
     const [a, b] = sampleRange(rec, flow.pageCount)
     form.setFieldValue("startPage", String(a))
     form.setFieldValue("endPage", String(b))

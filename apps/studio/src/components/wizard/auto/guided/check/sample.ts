@@ -23,6 +23,15 @@ export function sampleWhy(pageCount: number, firstBook: boolean | null): SampleW
   return null
 }
 
+/**
+ * Whether the sample can be decided yet: a big book or a short one never waits, but a book in
+ * between gets one only as the user's first, so it waits ("wait") until the library has loaded.
+ */
+export function sampleDecision(pageCount: number, firstBook: boolean | null): SampleWhy | null | "wait" {
+  if (pageCount > LARGE_BOOK || pageCount <= SMALL_BOOK) return sampleWhy(pageCount, firstBook)
+  return firstBook === null ? "wait" : sampleWhy(pageCount, firstBook)
+}
+
 /** The sample: SAMPLE_PAGES pages from where the book's content starts (past the cover and opening pages the engine found). */
 export function sampleRange(rec: SetupRecommendation, pageCount: number): [number, number] {
   const total = Math.max(1, pageCount)

@@ -57,6 +57,7 @@ export function useUploadFlow({ active = true, guard }: { active?: boolean; /** 
   const clear = useCallback(() => {
     form.setFieldValue("file", null)
     form.setFieldValue("label", "")
+    form.setFieldValue("scope", "whole")
     form.setFieldValue("startPage", "")
     form.setFieldValue("endPage", "")
     setCounted({ file: null, count: 0 })
@@ -72,13 +73,14 @@ export function useUploadFlow({ active = true, guard }: { active?: boolean; /** 
       setError(null)
       return
     }
-    // A new PDF starts clean: no error left from the last one, and every page chosen (a PDF that
-    // was already here when this mounted keeps the pages picked for it while they fit, as in the
-    // wizard's PDF field).
+    // A new PDF starts clean: no error left from the last one, and every page chosen, not split (a
+    // PDF that was already here when this mounted keeps the pages picked for it while they fit, as
+    // in the wizard's PDF field). The pages and split picked for another PDF never carry over.
     const fresh = seen.current !== file
     seen.current = file
     setError(null)
     if (fresh) {
+      form.setFieldValue("scope", "whole")
       form.setFieldValue("startPage", "")
       form.setFieldValue("endPage", "")
     }
