@@ -18,7 +18,7 @@ import { useAnswers } from "./shared/useAnswers"
 import { useCreateRun } from "./shared/useCreateRun"
 import { Bubble } from "./Bubble"
 import { CheckFlow } from "./check/CheckFlow"
-import { confirmedVariety } from "./check/screens"
+import { activityFacts, confirmedVariety } from "./check/screens"
 import { CheckBars } from "./check/CheckBars"
 import { CheckSays } from "./check/CheckSays"
 import { CheckSaysContext } from "./check/WizardReply"
@@ -133,7 +133,12 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
     const id = window.setTimeout(() => setReady(true), READY_MS)
     return () => window.clearTimeout(id)
   }, [validFile, flow.fileKey])
-  const atNow: StepId = !validFile || !ready ? "upload" : !rec ? "reading" : lastRun ? "create" : "check"
+  // The summary is step 4, Set up: reaching it (or setting up) leaves Check.
+  const atNow: StepId = !validFile || !ready ? "upload" : !rec ? "reading" : lastRun || check.at === "name" ? "create" : "check"
+  // The last Check screen before the summary (where Back from step 4 goes).
+  const beforeEnd = check.screens[check.screens.indexOf("name") - 1] ?? check.screens[0]
+  // Step 4 before the book exists (not set up yet, or setting it up failed): the summary to edit.
+  const pending = !lastRun || lastRun.status === "failed"
   const [at, setAt] = useState<StepId>(atNow)
   useEffect(() => {
     if (at !== atNow) morph(() => setAt(atNow))
@@ -157,7 +162,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
   }
   const onRename = () => {
     flushSync(() => {
-      setView("check")
+      setView(null)
       check.go("name")
     })
     const input = document.getElementById(PROJECT_NAME_INPUT_ID) as HTMLInputElement | null
@@ -183,23 +188,20 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
       says = <ReadingMessage run={run} rec={rec} onManual={manual} />
       panel = <ReadingCard file={flow.file} pageCount={flow.pageCount} done={!!rec} />
     }
-  } else if (shown === "check" && rec && chat.derived && values) {
+  } else if ((shown === "check" || (shown === "create" && pending)) && rec && chat.derived && values) {
     swap = `check-${check.at}`
     // Back from Set up: the book exists, so the summary is only to look at; settings change in the editor.
     const made = lastRun?.status === "done" ? lastRun : null
-    says = made ? <SetUpSays /> : <CheckSays rec={rec} derived={chat.derived} screen={check.at} file={flow.file} pageCount={flow.pageCount} />
-    const setUp = made ? { onOpen: () => made.label && create.open(made.label) } : null
-    panel = revealed && <CheckFlow rec={rec} chat={chat} check={check} values={values} file={flow.file} pageCount={flow.pageCount} locked={create.locked} setUp={setUp} active={active} onCreate={onCreate} />
-    bars = <CheckBars screens={check.screens} at={check.at} done={check.done} />
+    says = made ? <SetUpSays /> : shown === "create" && lastRun ? <CreateSays run={lastRun} onRetry={onCreate} onRename={onRename} /> : <CheckSays rec={rec} derived={chat.derived} screen={check.at} file={flow.file} pageCount={flow.pageCount} />
+    const setUp = made ? { onOpen: () => made.label && create.open(made.label), onReturn: () => morph(() => setView(null)) } : null
+    panel = revealed && <CheckFlow rec={rec} chat={chat} check={check} values={values} file={flow.file} pageCount={flow.pageCount} locked={create.locked} setUp={setUp} cover={flow.cover} active={active} onCreate={onCreate} />
+    bars = <CheckBars screens={check.screens.filter((s) => s !== "name")} at={check.at} done={check.done} />
   } else if (shown === "create" && lastRun) {
     swap = `create-${lastRun.n}-${lastRun.status === "failed" ? "failed" : lastRun.status === "done" ? "done" : "busy"}`
-    if (lastRun.status === "failed") {
-      // Not set up: the assistant says why, with Try again / Choose a new name.
-      says = <CreateSays run={lastRun} onRetry={onCreate} onRename={onRename} />
-    } else {
+    if (rec && chat.derived && values) {
       // The ending draws its own reply (the cheering assistant) above the book card.
       const run = lastRun
-      panel = <SetUpEnding run={run} flow={flow} values={values} onOpen={() => run.label && create.open(run.label)} onBack={() => morph(() => (check.go("name"), setView("check")))} onRetry={onCreate} onRename={onRename} />
+      panel = <SetUpEnding run={run} flow={flow} summary={{ rec, facts: activityFacts(rec, chat.derived.current), screens: check.screens, values, settings: chat.derived.effective, pageCount: flow.pageCount }} onOpen={() => run.label && create.open(run.label)} onBack={() => morph(() => (check.go(beforeEnd), setView("check")))} onRetry={onCreate} onRename={onRename} />
     }
   }
 
@@ -254,7 +256,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
                   failed={!!failure && at === "reading"}
                   locked={create.locked}
                   complete={lastRun?.status === "done"}
-                  onGo={(s) => morph(() => setView(s === at ? null : s))}
+                  onGo={(s) => morph(() => (s === "check" && check.at === "name" && check.go(beforeEnd), setView(s === at ? null : s)))}
                   checkBars={bars}
                 />
               </div>
@@ -262,12 +264,12 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
                 <div className="min-w-0">
                   {/* On Check each screen asks its question first and the assistant answers under it
                       (check/WizardReply), so its words go to the screen instead of a line above it. */}
-                  {shown !== "check" && !(shown === "create" && says == null) && (
+                  {shown !== "check" && shown !== "create" && (
                     <Bubble swap={swap} busy={busy}>
                       {says}
                     </Bubble>
                   )}
-                  <CheckSaysContext.Provider value={shown === "check" ? says : null}>
+                  <CheckSaysContext.Provider value={shown === "check" || (shown === "create" && pending) ? says : null}>
                     <Morph swap={`${shown}-${!!panel}`} name="gd-panel" className={cn("-mx-2 mt-4 [@media(max-height:800px)]:mt-3", shown === "check" && "mt-0")} inner="px-2 pb-3 pt-1">
                       {panel}
                     </Morph>

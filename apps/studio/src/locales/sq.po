@@ -10776,6 +10776,9 @@ msgstr "Gati për importim"
 msgid "Ready to install"
 msgstr "Gati për instalim"
 
+msgid "Ready to set up"
+msgstr "Gati për t'u konfiguruar"
+
 msgid "Real books processed with this preset — before and after."
 msgstr "Libra të vërtetë të procesuar me këtë paracaktim — para dhe pas."
 

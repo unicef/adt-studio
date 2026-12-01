@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { AlertTriangle, BookOpen, Check, FileText, GitMerge, KeyRound, Play, Scissors, SlidersHorizontal, Users } from "lucide-react"
+import { AlertTriangle, BookOpen, Check, FileText, GitMerge, KeyRound, Loader2, Play, Scissors, SlidersHorizontal, Users } from "lucide-react"
 import { cn, prefersReducedMotion } from "@/lib/utils"
 import type { CreateRun } from "../shared/useCreateRun"
+import { WizardPose } from "../shared/WizardPose"
 
 /** Where the ending is: still working, set up (four ways), or not set up. */
 export type EndKind = "saving" | "started" | "no-ai" | "split" | "warning" | "failed"
@@ -147,4 +148,29 @@ export function useBecameDone(run: CreateRun) {
     was.current = run.status === "done"
   }, [run.status])
   return became
+}
+
+/**
+ * Step 4's assistant: its picture (cheering once the book is set up) beside a speech bubble whose
+ * tail points at it. `live` reads the words out when they change (setting up, then set up).
+ */
+export function AssistantSays({ pose, hop = false, live = false, children }: { pose: "celebrate" | "thinking" | "hello"; hop?: boolean; live?: boolean; children: ReactNode }) {
+  return (
+    <div className="flex items-end gap-3">
+      <WizardPose pose={pose} size={88} className={cn("-mb-1 shrink-0", hop && "gd-end-hop")} />
+      <div role={live ? "status" : undefined} className="relative mb-3 min-w-0 flex-1 rounded-[20px] bg-[var(--lc-bubble)] px-5 py-4 text-[16px] leading-[1.5] shadow-[var(--lc-shadow-bubble)] before:absolute before:-left-[8px] before:bottom-[18px] before:size-[18px] before:rotate-45 before:rounded-[3px] before:bg-[var(--lc-bubble)] before:content-[''] lg:text-[17px]">
+        <div className="relative">{children}</div>
+      </div>
+    </div>
+  )
+}
+
+/** The line above the book's name: where it stands, coloured by how it stands. */
+export function StatusLine({ text, tone }: { text: string; tone: "busy" | "ok" | "warn" | "idle" }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.08em]", tone === "busy" || tone === "idle" ? "text-foreground/70" : tone === "warn" ? "text-amber-800 dark:text-amber-300" : "text-emerald-800 dark:text-emerald-300")}>
+      {tone === "busy" ? <Loader2 aria-hidden className="size-3.5 motion-safe:animate-spin" /> : <span aria-hidden className="size-2 rounded-full bg-current" />}
+      {text}
+    </span>
+  )
 }

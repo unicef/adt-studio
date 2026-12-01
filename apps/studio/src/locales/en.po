@@ -10774,6 +10774,9 @@ msgstr "Ready to import"
 msgid "Ready to install"
 msgstr "Ready to install"
 
+msgid "Ready to set up"
+msgstr "Ready to set up"
+
 msgid "Real books processed with this preset — before and after."
 msgstr "Real books processed with this preset — before and after."
 

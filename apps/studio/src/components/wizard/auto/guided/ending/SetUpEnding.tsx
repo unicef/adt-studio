@@ -1,75 +1,47 @@
 import { useEffect, useRef } from "react"
-import { Plural, Trans, useLingui } from "@lingui/react/macro"
+import { Trans } from "@lingui/react/macro"
 import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { ErrorDetails } from "../../errors/ErrorState"
 import type { UploadFlow } from "../../../start/upload/useUploadFlow"
+import type { SetupBookFactId, SetupDecided, SetupRecommendation } from "@adt/types"
 import type { ScreenId } from "../check/screens"
+import { BookCard } from "../check/screens/NameScreen"
 import { CreateSays } from "../CreatePanel"
-import { WizardPose } from "../shared/WizardPose"
 import type { CreateRun } from "../shared/useCreateRun"
-import { Confetti, Cover, endKind, NextSteps, useBecameDone, useEndStatus } from "./parts"
+import { AssistantSays, Confetti, endKind, NextSteps, StatusLine, useBecameDone, useEndStatus } from "./parts"
 import "./ending.css"
 
-type Props = { run: CreateRun; flow: UploadFlow; values: Record<ScreenId, string> | null; onOpen: () => void; onBack: () => void; onRetry: () => void; onRename: () => void }
+type Props = { run: CreateRun; flow: UploadFlow; summary: Summary; onOpen: () => void; onBack: () => void; onRetry: () => void; onRename: () => void }
+type Summary = { rec: SetupRecommendation; facts: SetupBookFactId[]; screens: ScreenId[]; values: Record<ScreenId, string>; settings: SetupDecided; pageCount: number }
 
 /**
- * Set up, the last step: the assistant (cheering once the book is set up) says so in its bubble,
- * the book as a card (its cover, name and settings) with what happens next, and the bottom bar,
- * like Check's: Back to the summary on the left, and Open the book where Set up book just was.
- * Setting up converts nothing: the conversion is started from the book page.
- * Not set up (failed): the assistant's bubble says why (CreateSays) and there's nothing under it.
+ * Set up, once Set up book was pressed: the same step as before it (the assistant, the book card
+ * with the choices, the bottom bar), now saying the book is set up. The assistant cheers, the card
+ * shows the book's name, the choices to read and only what the user does next, and the bar has
+ * Back (to the screens before, to look at) and Open the book, where Set up book was. Setting up
+ * converts nothing: the conversion is started from the book page. Not set up (failed): the
+ * assistant's bubble says why (CreateSays) and there's nothing under it.
  */
-export function SetUpEnding({ run, flow, values, onOpen, onBack, onRetry, onRename }: Props) {
-  const { t } = useLingui()
+export function SetUpEnding({ run, flow, summary, onOpen, onBack, onRetry, onRename }: Props) {
   const became = useBecameDone(run)
   const status = useEndStatus(run)
   const k = endKind(run)
   const done = run.status === "done"
   const cheer = done && !run.warning
-  const tags = values ? [values.kind, values.language, run.split ? t`Split into parts` : values.pages, values.look].filter(Boolean) : []
   if (run.status === "failed") return null
   return (
     <section aria-labelledby="gd-end-title" className="flex flex-col gap-4">
-      <div className="flex items-end gap-3">
-        <WizardPose pose={cheer ? "celebrate" : "thinking"} size={88} className={cn("-mb-1 shrink-0", became && "gd-end-hop")} />
-        {/* Read out when it changes: setting up, then set up (or what is left). */}
-        <div role="status" className="relative mb-3 min-w-0 flex-1 rounded-[20px] bg-[var(--lc-bubble)] px-5 py-4 text-[16px] leading-[1.5] shadow-[var(--lc-shadow-bubble)] before:absolute before:-left-[8px] before:bottom-[18px] before:size-[18px] before:rotate-45 before:rounded-[3px] before:bg-[var(--lc-bubble)] before:content-[''] lg:text-[17px]">
-          <div className="relative">
-            <CreateSays run={run} onRetry={onRetry} onRename={onRename} />
-          </div>
-        </div>
-      </div>
-      <div className="lc-surface flex gap-6 p-5 lg:gap-8 lg:p-6">
-        <Cover src={flow.cover} done={k === "started" || k === "split"} width={156} className="self-start" />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className={cn("inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.08em]", status.tone === "busy" ? "text-muted-foreground" : status.tone === "warn" ? "text-amber-800 dark:text-amber-300" : "text-emerald-800 dark:text-emerald-300")}>
-            {status.tone === "busy" ? <Loader2 aria-hidden className="size-3.5 motion-safe:animate-spin" /> : <span aria-hidden className="size-2 rounded-full bg-current" />}
-            {status.text}
-          </span>
-          <h2 id="gd-end-title" className="mt-1 break-words text-[22px] font-semibold leading-tight tracking-[-0.01em]">
-            {run.name}
-          </h2>
-          <p className="mt-0.5 truncate text-[13px] text-foreground/70">
-            {flow.file?.name} · <Plural value={flow.pageCount} one="# page" other="# pages" />
-          </p>
-          {tags.length > 0 && (
-            <ul aria-label={t`Settings`} className="mt-3 flex flex-wrap gap-1.5">
-              {tags.map((tag) => (
-                <li key={tag} className="rounded-full bg-[var(--lc-stage)] px-2.5 py-1 text-[12.5px] font-medium text-foreground/80">
-                  {tag}
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="my-4 h-px bg-border" />
-          <h3 className="text-[12px] font-semibold uppercase tracking-[0.08em] text-foreground/70">
-            <Trans>What happens next</Trans>
-          </h3>
-          <NextSteps run={run} className="mt-3" />
-          {done && run.warning && <ErrorDetails detail={run.warning} className="mt-3 items-start [&>button]:-ml-2" />}
-        </div>
-      </div>
+      <AssistantSays pose={cheer ? "celebrate" : "thinking"} hop={became} live>
+        <CreateSays run={run} onRetry={onRetry} onRename={onRename} />
+      </AssistantSays>
+      <BookCard {...summary} cover={flow.cover} fileName={flow.file?.name} name={run.name} done={k === "started" || k === "split"} status={<StatusLine text={status.text} tone={status.tone} />}>
+        <h3 className="mt-5 text-[12px] font-semibold uppercase tracking-[0.08em] text-foreground/70">
+          <Trans>What happens next</Trans>
+        </h3>
+        <NextSteps run={run} className="mt-3" />
+        {done && run.warning && <ErrorDetails detail={run.warning} className="mt-3 items-start [&>button]:-ml-2" />}
+      </BookCard>
       <EndBar run={run} status={status} onOpen={onOpen} onBack={onBack} cheer={cheer} />
     </section>
   )

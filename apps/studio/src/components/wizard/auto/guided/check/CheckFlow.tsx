@@ -13,7 +13,8 @@ import { useCheckSays, WizardReply } from "./WizardReply"
 import { KindScreen } from "./screens/KindScreen"
 import { LanguageScreen } from "./screens/LanguageScreen"
 import { LookScreen } from "./screens/LookScreen"
-import { NameScreen } from "./screens/NameScreen"
+import { BookCard } from "./screens/NameScreen"
+import { AssistantSays, StatusLine } from "../ending/parts"
 import { PagesScreen } from "./screens/PagesScreen"
 import { SpreadsScreen } from "./screens/SpreadsScreen"
 import { activityFacts, bookLanguage, screenFacts, screenSure, type ScreenId } from "./screens"
@@ -43,7 +44,9 @@ type Props = {
   pageCount: number
   locked: boolean
   /** The book is already set up (seen again with Back from Set up): every screen is only to look at; Back and Next walk through them, the summary's button opens the book. */
-  setUp?: { onOpen: () => void } | null
+  setUp?: { onOpen: () => void; onReturn: () => void } | null
+  /** The PDF's first page: the book's cover on the summary. */
+  cover?: string | null
   /** False while the manual wizard is open over this (hidden) flow: its keys are not ours. */
   active: boolean
   onCreate: () => void
@@ -55,14 +58,18 @@ type Props = {
  * when it asked) and "Skip to the end with my picks". The last screen creates the book. Focus
  * moves to the heading of each new screen; Enter presses the screen's button.
  */
-export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, setUp = null, active, onCreate }: Props) {
-  const { i18n } = useLingui()
+export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, setUp = null, cover, active, onCreate }: Props) {
+  const { i18n, t } = useLingui()
   const derived = chat.derived!
   const facts = activityFacts(rec, derived.current)
   const { screens } = check
   const at = check.at
+  // The summary ("name") is step 4, Set up: Check's count and segments are the screens before it.
+  const steps = screens.filter((s) => s !== "name")
   const index = screens.indexOf(at)
   const last = at === "name"
+  // Looking back after Set up: Next from the last screen before the summary returns to step 4.
+  const toEnd = screens[index + 1] === "name"
   // Pages is the user's own pick, so it just continues; the others are sure unless the engine asked.
   // A language spoken in several countries needs its variety picked before the flow goes on.
   const form = useWizardForm()
@@ -111,7 +118,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
     since.current = performance.now()
   }, [at])
   const primary = () => {
-    if (setUp) return last ? setUp.onOpen() : check.next()
+    if (setUp) return toEnd ? setUp.onReturn() : check.next()
     if (locked || performance.now() - since.current < SETTLE_MS) return
     if (blocked) {
       if (last) check.go("language", true)
@@ -156,7 +163,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
 
   const says = useCheckSays()
   // Two questions on Activities: the screen's name is its title, the assistant speaks once under it, and each question is a sub-heading.
-  const titled = at === "pages" || at === "name" || (at === "activities" && facts.length > 1)
+  const titled = at === "pages" || (at === "activities" && facts.length > 1)
   let body: ReactNode = null
   if (at === "kind") body = <KindScreen rec={rec} chat={chat} file={file} />
   else if (at === "language") body = <LanguageScreen rec={rec} missing={noVariety} />
@@ -164,7 +171,14 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
   else if (at === "spreads") body = <SpreadsScreen rec={rec} chat={chat} file={file} />
   else if (at === "pages") body = <PagesScreen pageCount={pageCount} />
   else if (at === "activities") body = <ActivitiesScreen rec={rec} chat={chat} file={file} />
-  else body = <NameScreen rec={rec} facts={facts} screens={screens} values={values} settings={derived.effective} pageCount={pageCount} onEdit={(s) => check.go(s, true)} onCreate={() => press.current()} readOnly={!!setUp} />
+  else
+    // The summary is step 4, Set up, before Set up book: the assistant, then the book as a card to name, with the choices to edit.
+    body = (
+      <div className="flex flex-col gap-4">
+        {says != null && <AssistantSays pose="hello">{says}</AssistantSays>}
+        <BookCard rec={rec} facts={facts} screens={screens} values={values} settings={derived.effective} pageCount={pageCount} cover={cover} fileName={file?.name} status={<StatusLine text={t`Ready to set up`} tone="idle" />} onEdit={(s) => check.go(s, true)} onCreate={() => press.current()} />
+      </div>
+    )
 
   return (
     <section ref={section} aria-labelledby={HEADING} inert={locked && !setUp} className="flex flex-col">
@@ -188,14 +202,16 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
               <span key={at} data-dir={dir} className="gd-bar-in font-semibold">
                 {i18n._(screenTitle(at, facts))}
               </span>
-              <span key={`n-${at}`} data-dir={dir} className="gd-bar-in tabular-nums text-muted-foreground">
-                <Trans>
-                  {index + 1} of {screens.length}
-                </Trans>
-              </span>
+              {!last && (
+                <span key={`n-${at}`} data-dir={dir} className="gd-bar-in tabular-nums text-muted-foreground">
+                  <Trans>
+                    {index + 1} of {steps.length}
+                  </Trans>
+                </span>
+              )}
             </span>
             <span aria-hidden className="flex gap-1">
-              {screens.map((s, i) => (
+              {steps.map((s, i) => (
                 <span key={s} className="relative h-1 w-7 overflow-hidden rounded-full bg-border">
                   <span className={cn("gd-seg absolute inset-0 origin-left rounded-full bg-[var(--gd-step)]", i < index || check.done.includes(s) ? "scale-x-100 opacity-100" : s === at ? "scale-x-100 opacity-45" : "scale-x-0 opacity-100")} />
                 </span>
@@ -210,8 +226,8 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, s
                   <Trans>Back</Trans>
                 </button>
               )}
-              <PrimaryButton onClick={last ? setUp.onOpen : check.next} icon={<ArrowRight className="size-4" />} className={cn(LC_PRIMARY, "min-w-[148px] flex-row-reverse lg:h-12 lg:min-w-[168px] lg:px-7 lg:text-[15.5px]")}>
-                <span key={last ? "open" : "next"} className="gd-bar-in">{last ? <Trans>Open the book</Trans> : <Trans>Next</Trans>}</span>
+              <PrimaryButton onClick={toEnd ? setUp.onReturn : check.next} icon={<ArrowRight className="size-4" />} className={cn(LC_PRIMARY, "min-w-[148px] flex-row-reverse lg:h-12 lg:min-w-[168px] lg:px-7 lg:text-[15.5px]")}>
+                <Trans>Next</Trans>
               </PrimaryButton>
             </div>
           ) : (
