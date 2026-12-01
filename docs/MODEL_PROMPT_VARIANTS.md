@@ -101,8 +101,8 @@ remains selectable and keeps its prompt variants, but no task uses it by
 default. The shipped
 `config.yaml` pins `openai:gpt-6.1-sol` for visual review (`visual_review.model`)
 and for every activity render strategy (`render_strategies.activity_*.config.model`),
-and `openai:gpt-6.1-sol` at `medium` effort for book outline (`book_outline.model`,
-`book_outline.reasoning_effort`) and page sectioning (`page_sectioning.model`,
+and `openai:gpt-6.1-sol` for book outline at `low` effort (`book_outline.model`,
+`book_outline.reasoning_effort`) and page sectioning at `medium` (`page_sectioning.model`,
 `page_sectioning.reasoning_effort`); agents keep the provider's agent default, `gpt-6.1-sol`. Each of these is a
 task-model override shown in Settings > Models. Base prompt provenance remains `openai:gpt-5.4`;
 selecting GPT-5.4 still resolves the legacy base prompts.
@@ -361,7 +361,7 @@ keep their existing lookup and contracts. The broader rewrite and representative
 complete that evaluation or claim its acceptance criteria.
 
 Image generation/editing and image translation use specialized image models.
-The shipped config pins the book-outline task to `openai:gpt-6.1-sol` at `medium`
+The shipped config pins the book-outline task to `openai:gpt-6.1-sol` at `low`
 effort through `book_outline.model` and `book_outline.reasoning_effort`, which
 resolves the Sol outline variants above; without those values it follows
 `default_model` like any other task, with no mini-model fallback. Uploaded overrides and saved book files are never rewritten by the
