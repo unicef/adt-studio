@@ -363,7 +363,7 @@ not grant approval.
 - [ ] RAC-18 Inherited authorship, draft, restore, stable ID/audio/TOC-consent, current-read and scoped cache guarantees survive integration, subject to the explicit legacy-owner qualification.
 - [ ] RAC-19 Subject to ownership proof and D2, packaging and downloads refuse only a bundle that could not open. A missing content resource, unreadable content styles or characters the format cannot hold produce a built, downloadable bundle; missing resources are named in a `missing-asset` warning that survives cache hits. EPUB preparation warns about unreadable page documents without dropping their content. Missing persistent book identity refuses formatted export while retaining live Preview, project backup and existing artifacts. No reference is followed outside the bundle.
 - [x] RAC-20 Extract runs again on an existing book only while the book holds nothing but Extract output and pre-Extract configuration (an *Extract-only book*). Any Sectioning or later output, current or historical, any downstream attempt record, media, identity-history record, part ledger, imported source or unrecognized file or table refuses the run before any change or provider call, with the existing code and message. CLI/DAG runs and direct extraction admission are unchanged.
-- [x] RAC-21 Resume: when extraction is complete, or an older book has pages and no extraction record, and the Extract stage is not complete, only the steps that are not done or skipped run, on the existing pages. Resume is offered and accepted only while the book's saved extraction settings are the ones its extraction record holds, where the two can be compared. Nothing is cleared, the PDF is not read, existing page image lists are not rebuilt, and pages already segmented or cropped are not processed again.
+- [x] RAC-21 Resume: when extraction is complete, or an older book has pages and no extraction record, and the Extract stage is not complete, only the steps that are not done or skipped run, on the existing pages. Resume is offered and accepted only while the book's saved extraction settings are the ones its extraction record holds, where the two can be compared; saved settings an extraction would refuse count as changed. Nothing is cleared, no page is extracted again and the source PDF does not have to be readable (the settings comparison may read it to resolve the page range), existing page image lists are not rebuilt, and pages already segmented or cropped are not processed again.
 - [x] RAC-22 Retry: a failed, cancelled or interrupted extraction is discarded and extracted again with the current settings. From the first change until the new extraction completes, the book carries an extraction record that is not complete, so a crash, failure or cancellation at any point leaves a book that can be retried. A missing or changed source PDF, an invalid page window, a book whose content changed since the request was made, or a part whose current settings would no longer merge into its coordinator is refused before anything is discarded.
 - [x] RAC-23 Replace: a complete extraction is replaced only after an explicit confirmation that states what is discarded and that it cannot be restored, bound to the book content the confirmation described. A stale request (including one made stale by an edit or upload after the confirmation opened), a request on a part book, or one that would wait behind other work is refused and changes nothing. The source PDF, configuration, fonts, typography, prompts, LLM cache, LLM log and project identity are kept.
 - [x] RAC-24 Step status reports which of resume, retry and replace are available for the book, and the reason when none is. Studio offers exactly those, lets Extract settings be saved without starting a run, shows the page list again after a refused or failed run, and translates every new text in the five locales.
@@ -497,6 +497,12 @@ the whole amendment. No other criterion changes.
 Resume is not offered once the book's extraction settings differ from the ones
 its extraction used. The change is in [Three actions](#three-actions), RAC-21
 and the RAC-21 row of the test plan.
+Two corrections from the spec approver's review on the same PR, the same day:
+saved settings an extraction would refuse count as changed, apart from
+settings that cannot be compared; and the text no longer says that a resume
+never reads the PDF. A resume extracts no page again and does not need a
+readable PDF, while the settings comparison may read the PDF to resolve the
+page range.
 
 ### Problem
 
@@ -542,7 +548,7 @@ and #1211; this amendment does not relax that refusal.
 
 | Action | Offered when | Effect |
 |---|---|---|
-| **Resume** (case B) | Pages exist, the extraction record is complete or absent, at least one Extract step is not done or skipped, and the extraction settings are unchanged (see below). | Runs only the steps that are not done or skipped, on the existing pages. Clears nothing and does not read the PDF, so it also works on an older book without an extraction record and on a book whose spreads were re-applied. The image passes run only for pages that lack that pass's result. |
+| **Resume** (case B) | Pages exist, the extraction record is complete or absent, at least one Extract step is not done or skipped, and the extraction settings are unchanged (see below). | Runs only the steps that are not done or skipped, on the existing pages. Clears nothing, extracts no page again and does not need a readable source PDF, so it also works on an older book without an extraction record and on a book whose spreads were re-applied. The settings comparison may read the PDF to resolve the page range. The image passes run only for pages that lack that pass's result. |
 | **Retry** (case A) | The extraction record is `failed` or `extracting`. | Discards the failed attempt's Extract data and extracts again with the current settings. |
 | **Replace** (case C) | Pages exist, the extraction record is complete or absent, and the book is not a part. | The same reset on a usable extraction. Requires the confirmation below. |
 
@@ -557,10 +563,19 @@ have offered to finish. Restoring the settings offers Resume again.
 The saved settings are resolved as an extraction would resolve them (a final
 page left open is the PDF's last page) and compared with the inputs in the
 extraction record. They are not compared, and Resume stays offered, on a part
-book, on a book with no extraction record and when the PDF cannot be read.
-Spreads applied after the extraction are not a change. A resume request sent
-after the settings changed is refused as any unavailable action is, with
-`EXTRACTION_RERUN_STALE`.
+book, on a book with no extraction record and when the PDF cannot be read:
+there is then nothing to compare with. Spreads applied after the extraction
+are not a change. A resume request sent after the settings changed is refused
+as any unavailable action is, with `EXTRACTION_RERUN_STALE`.
+
+Saved settings that an extraction would refuse are a different case from
+settings that cannot be compared. A page range outside the PDF cannot be the
+one a complete extraction used, so it counts as a change, whatever else was
+saved with it. Resume is withheld and only Replace is offered. A Replace sent
+with such settings is refused with `EXTRACTION_INPUT_INVALID` before anything
+is discarded, and correcting the settings offers Resume again. A book whose
+configuration cannot be read at all is offered nothing: step status and every
+run request answer `BOOK_CONFIG_INVALID`.
 
 A part book is offered Resume and Retry only: its page window is fixed, and
 changing its other extraction settings would make it unmergeable.
@@ -706,7 +721,7 @@ their content-preservation, no-task-publication and lock-release assertions.
 | RAC-18 | `history-recovery.test.ts`, manual-edit survival, Storyboard draft and editable-activity conflict suites cover exact-byte audited repair, IDs, current selection, successor drafts and full-activity conflict choices. SPEC-0001 legacy-owner and SPEC-0002 D1–D6 qualifications remain unchanged. |
 | RAC-19 | `routes/package.test.ts`, `export-service.test.ts`, CSS/resource/XML suites: malformed CSS across build/cache/export and supported import, warning persistence, ownership/path constraints, D2 and `PACKAGE_INPUTS_CHANGED` retaining the old bundle. |
 | RAC-20 | `packages/pipeline/src/__tests__/extract-only.test.ts`: an Extract-only fixture is accepted; one case per downstream trace (node, step record, table row, file, image source, part ledger, imported source) is refused with its reason; the inspection writes nothing. `apps/api/src/routes/stages.test.ts` "rejects unsupported full extraction…" and "blocks unsafe extract regeneration…", `extraction-admission.test.ts`, `sectioning-resume.test.ts` and `pipeline-dag-page-range.test.ts` stay unmodified and green. |
-| RAC-21 | `apps/api/src/services/extract-resume.test.ts`, real storage with stub providers: only pending steps call a provider, the PDF is not opened, a manual prune decision, existing segments, crops and uploads survive, a manual keep decision survives where the meaningfulness pass is not re-run (on pages where it is, it may be overturned, as disclosed above), a resumed cropping pass crops segments but no crop or upload, a stale request is refused before any write and a request without the field is refused as today. After a setting changes, a resume is refused and it is accepted again once the setting is restored; `step-status-extract-rerun.test.ts` and `extraction-rerun.test.ts` cover the offer, including a book whose settings cannot be compared. |
+| RAC-21 | `apps/api/src/services/extract-resume.test.ts`, real storage with stub providers: only pending steps call a provider, the run completes with the source PDF removed, a manual prune decision, existing segments, crops and uploads survive, a manual keep decision survives where the meaningfulness pass is not re-run (on pages where it is, it may be overturned, as disclosed above), a resumed cropping pass crops segments but no crop or upload, a stale request is refused before any write and a request without the field is refused as today. After a setting changes, a resume is refused and it is accepted again once the setting is restored; `step-status-extract-rerun.test.ts` and `extraction-rerun.test.ts` cover the offer, including a book whose settings cannot be compared. Saved settings an extraction would refuse (a page range outside the PDF, also when saved with another change) withhold the offer and refuse a resume request; `extract-replace.test.ts` shows the Replace then refused with `EXTRACTION_INPUT_INVALID` before the reset. A book whose configuration cannot be read gets `BOOK_CONFIG_INVALID` from step status and from a resume request, with nothing written. |
 | RAC-22 | `apps/api/src/services/extract-retry.test.ts`: fault injection after each reset step leaves a retryable book; a missing or changed PDF, a changed content token (a book detail, an image decision or an upload made after the request was built), and a part whose spread, figure-extraction or watermark setting changed are each refused with the failed attempt's data intact; a part whose recorded identity differs only in the schema version is accepted, and one whose recorded identity is missing, unreadable or not the one its hash names is refused; an accepted book passes the post-reset check. |
 | RAC-23 | `apps/api/src/services/extract-replace.test.ts`: old `attemptId`, part book and active-run requests are refused with unchanged bytes; a metadata edit, an image decision and an upload made through a second storage handle after the token was issued (including on a book with no extraction record) each refuse the Replace with the newer work intact; fonts, typography, configuration, LLM log and cache survive a replace. `ExtractReplaceDialog.test.tsx`, `ExtractLandingPage.rerun.test.tsx` and `ExtractSettings.rerun.test.tsx` cover default-off, cancel, the discarded counts, the cannot-be-restored statement and the request staying bound to the content the dialog described. |
 | RAC-24 | `apps/api/src/routes/step-status-extract-rerun.test.ts` per state, including the content token; `packages/pipeline/src/__tests__/extraction-rerun.test.ts` for the decision; Studio tests for the run card (`ExtractView.provider-compatibility.test.tsx`), the settings bar, the reason texts (`extract-rerun-messages.test.ts`) and the page-list cache after refusal and after a failed queued run (`use-book-run.extract-resume.test.tsx`); CI `i18n`. |
