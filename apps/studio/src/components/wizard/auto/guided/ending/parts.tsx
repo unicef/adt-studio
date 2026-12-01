@@ -162,10 +162,12 @@ export function useBecameDone(run: CreateRun | null) {
  */
 export function AssistantSays({ pose, hop = false, children }: { pose: "celebrate" | "thinking" | "hello"; hop?: boolean; children: ReactNode }) {
   const serious = useSerious()
+  // A smaller picture on short windows, so step 4 still fits above the bottom bar.
+  const short = useShortWindow()
   return (
     <div className="flex items-end gap-3">
       {/* Serious: the orb brightens only as the book turns set up (`hop`), not when step 4 is seen again later. */}
-      <WizardPose pose={serious && pose === "celebrate" && !hop ? "hello" : pose} size={88} className={cn("-mb-1 shrink-0", hop && !serious && "gd-end-hop")} />
+      <WizardPose pose={serious && pose === "celebrate" && !hop ? "hello" : pose} size={short ? 68 : 88} className={cn("-mb-1 shrink-0", hop && !serious && "gd-end-hop")} />
       <div role="status" className="relative mb-3 min-w-0 flex-1 rounded-[20px] bg-[var(--lc-bubble)] px-5 py-4 text-[16px] leading-[1.5] shadow-[var(--lc-shadow-bubble)] before:absolute before:-left-[8px] before:bottom-[18px] before:size-[18px] before:rotate-45 before:rounded-[3px] before:bg-[var(--lc-bubble)] before:content-[''] lg:text-[17px]">
         <div className="relative">{children}</div>
       </div>
@@ -181,4 +183,18 @@ export function StatusLine({ text, tone }: { text: string; tone: "busy" | "ok" |
       {text}
     </span>
   )
+}
+
+// eslint-disable-next-line lingui/no-unlocalized-strings -- a media query, never shown
+const SHORT = "(max-height: 820px)"
+/** The window is short (a 1280×800 laptop): step 4 tightens so it fits above the bottom bar. */
+function useShortWindow() {
+  const [short, setShort] = useState(() => typeof window !== "undefined" && window.matchMedia(SHORT).matches)
+  useEffect(() => {
+    const q = window.matchMedia(SHORT)
+    const on = () => setShort(q.matches)
+    q.addEventListener("change", on)
+    return () => q.removeEventListener("change", on)
+  }, [])
+  return short
 }

@@ -271,7 +271,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
                   checkBars={bars}
                 />
               </div>
-              <div className={cn("gd-col mx-auto mt-7 w-full lg:mt-9 [@media(max-height:800px)]:mt-3", column, shown === "check" && "mt-6 lg:mt-8")}>
+              <div className={cn("gd-col mx-auto mt-7 w-full lg:mt-9 [@media(max-height:800px)]:mt-3", column, (shown === "check" || shown === "create") && "mt-6 lg:mt-8 [@media(max-height:820px)]:mt-2 lg:[@media(max-height:820px)]:mt-2")}>
                 <div className="min-w-0">
                   {/* On Check each screen asks its question first and the assistant answers under it
                       (check/WizardReply), so its words go to the screen instead of a line above it. */}
