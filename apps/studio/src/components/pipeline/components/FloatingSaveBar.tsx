@@ -44,6 +44,11 @@ export function FloatingSaveBar({
   const saveDisabled = !!saveDisabledReason || saving
   const rerunDisabled = !!rerunDisabledReason || saving
   const resetDisabled = !!resetDisabledReason || saving
+  // When the re-run is unavailable and a plain Save is offered, Save is the
+  // one action that works, so it takes the primary style.
+  const savePrimary = !onSaveAndRerun || !!rerunDisabledReason
+  const primaryStyle = "bg-green-600 hover:bg-green-500 text-white shadow-sm shadow-green-600/20"
+  const secondaryStyle = "bg-muted text-foreground hover:bg-muted-foreground/20"
 
   const saveButton = onSave && (
     <button
@@ -52,9 +57,7 @@ export function FloatingSaveBar({
       disabled={saveDisabled}
       className={cn(
         "inline-flex items-center gap-1.5 rounded px-3 py-1 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed",
-        onSaveAndRerun
-          ? "bg-muted text-foreground hover:bg-muted-foreground/20"
-          : "bg-green-600 hover:bg-green-500 text-white shadow-sm shadow-green-600/20",
+        savePrimary ? primaryStyle : secondaryStyle,
       )}
     >
       {saving ? (
@@ -71,7 +74,10 @@ export function FloatingSaveBar({
       type="button"
       onClick={onSaveAndRerun}
       disabled={rerunDisabled}
-      className="inline-flex items-center gap-1.5 rounded px-3 py-1 text-[11px] font-medium bg-green-600 hover:bg-green-500 text-white shadow-sm shadow-green-600/20 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded px-3 py-1 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed",
+        onSave && savePrimary ? secondaryStyle : primaryStyle,
+      )}
     >
       {saving ? (
         <Loader2 className="h-3 w-3 animate-spin" />

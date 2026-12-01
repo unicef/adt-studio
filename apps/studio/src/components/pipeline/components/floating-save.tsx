@@ -39,6 +39,35 @@ export function PendingChip({
  */
 export class SaveNotConfirmedError extends Error {}
 
+// Save failures whose surface already shows them (an inline error or a toast).
+// The error object itself is marked, so callers that inspect it still see the
+// original (for example an ApiError with its status).
+const reportedFailures = new WeakSet<object>()
+
+/**
+ * Mark a save failure as already shown by its own surface, and return it. The
+ * bar then adds no second message. The rejection still keeps
+ * UnsavedChangesGuard on the page, and its dialog still shows the message,
+ * because the surface's own one sits behind the dialog.
+ */
+export function markSaveFailureReported<T>(cause: T): T {
+  if (typeof cause === "object" && cause !== null) reportedFailures.add(cause)
+  return cause
+}
+
+export function isSaveFailureReported(cause: unknown): boolean {
+  return typeof cause === "object" && cause !== null && reportedFailures.has(cause)
+}
+
+/** Await a save whose surface reports its own failure, marking the rejection. */
+export async function reportedBySurface<T>(save: T | Promise<T>): Promise<T> {
+  try {
+    return await save
+  } catch (cause) {
+    throw markSaveFailureReported(cause)
+  }
+}
+
 /** The message to show for a rejected save, or null when nothing failed. */
 export function saveErrorMessage(cause: unknown): string | null {
   if (cause instanceof SaveNotConfirmedError) return null
@@ -214,6 +243,7 @@ function FloatingSaveHost({ store }: { store: FloatingSaveStore }) {
   const attempt = (action: () => unknown) => {
     store.setError(null)
     void new Promise((resolve) => resolve(action())).catch((cause: unknown) => {
+      if (isSaveFailureReported(cause)) return
       store.setError(saveErrorMessage(cause))
     })
   }
@@ -254,9 +284,16 @@ function FloatingSaveHost({ store }: { store: FloatingSaveStore }) {
       saving: entries.some((e) => e.saving),
       onSave: entries.some((e) => e.onSave)
         ? () =>
-            attempt(() =>
-              Promise.all(store.active().map((e) => Promise.resolve(e.onSave?.()))),
-            )
+            attempt(async () => {
+              // Every surface saves; show the first failure its own surface
+              // has not already reported.
+              const results = await Promise.allSettled(
+                store.active().map((e) => new Promise((resolve) => resolve(e.onSave?.()))),
+              )
+              const failed = results.filter((r) => r.status === "rejected")
+              const unreported = failed.find((r) => !isSaveFailureReported(r.reason))
+              if (failed.length > 0) throw (unreported ?? failed[0]).reason
+            })
         : undefined,
       onDiscard: entries.some((e) => e.onDiscard)
         ? () => {
