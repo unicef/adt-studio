@@ -2,6 +2,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { PIPELINE, type ExtractionInputs, type ExtractRerunAction, type ExtractRerunBlockedReason, type ExtractRerunRequest, type ExtractRerunStatus } from "@adt/types"
 import { ExtractionAdmissionError, getStorageBookDir, readExtractionManifest, type ExtractOnlyInspection, type Storage } from "@adt/storage"
+import type { CurrentExtractionInputs } from "./extraction-admission.js"
 
 /** `none`: no extraction.json (a book never extracted, or extracted before the
  * record existed). `unreadable`: the file exists and does not parse. */
@@ -67,9 +68,10 @@ const RESUME_SETTINGS = ["startPage", "endPage", "spreadMode", "vectorTextGroupi
 
 /** Gather the inputs from an open book and decide. Reads only: no writer lease,
  * no migration beyond what opening the storage already did. `currentInputs`
- * resolves the inputs an extraction would record with the settings saved now
- * (null when it cannot); without it the settings count as unchanged. */
-export function readExtractRerunStatus(storage: Storage, runActive: boolean, currentInputs?: () => ExtractionInputs | null): ExtractRerunStatus {
+ * resolves the inputs an extraction would record with the settings saved now.
+ * Settings an extraction would refuse count as changed; when they cannot be
+ * resolved at all (null), or without `currentInputs`, they count as unchanged. */
+export function readExtractRerunStatus(storage: Storage, runActive: boolean, currentInputs?: () => CurrentExtractionInputs): ExtractRerunStatus {
   const bookDir = getStorageBookDir(storage)
   let record: ExtractionRecordState = "unreadable"
   let attemptId: string | null = null
@@ -100,7 +102,7 @@ export function readExtractRerunStatus(storage: Storage, runActive: boolean, cur
   let settingsChanged = false
   if (inspection.extractOnly && record === "complete" && recorded && !isPart && currentInputs) {
     const current = currentInputs()
-    settingsChanged = current !== null && RESUME_SETTINGS.some((key) => current[key] !== recorded[key])
+    settingsChanged = current === "invalid" || (current !== null && RESUME_SETTINGS.some((key) => current[key] !== recorded[key]))
   }
   return decideExtractRerun({
     inspection, record, attemptId, runActive,
@@ -123,7 +125,7 @@ const isExtractOnly = (status: ExtractRerunStatus): boolean => status.actions.le
  * under the writer lease by every caller. False: the book is not Extract-only,
  * and the caller keeps today's refusal. Throws before any write when the book
  * is Extract-only and the request no longer matches it. */
-export function admitExtractRerun(storage: Storage, request: ExtractRerunRequest, currentInputs?: () => ExtractionInputs | null): boolean {
+export function admitExtractRerun(storage: Storage, request: ExtractRerunRequest, currentInputs?: () => CurrentExtractionInputs): boolean {
   const status = readExtractRerunStatus(storage, false, currentInputs)
   if (!isExtractOnly(status)) return false
   const bound = request.action === "resume" ? status.attemptId === request.attemptId : isBoundTo(status, request)

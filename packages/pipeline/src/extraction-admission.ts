@@ -126,18 +126,34 @@ function pdfPageCount(pdfPath: string): number {
   return count
 }
 
+/** What the settings saved now resolve to: the inputs an extraction would
+ * record, `"invalid"` when an extraction would refuse them (a page window
+ * outside the PDF), or null when there is nothing to resolve them against
+ * (the PDF cannot be read; the API refuses a book whose configuration cannot
+ * be read before it asks). */
+export type CurrentExtractionInputs = ExtractionInputs | "invalid" | null
+
 /** The inputs an extraction of the book would record with its settings as
- * they are saved now. Null when they cannot be resolved (the PDF is missing,
- * the window is invalid): the caller then cannot say that they changed. Reads
- * only, and takes no writer lease. */
-export function currentExtractionInputs(label: string, booksRoot: string, configPath?: string): ExtractionInputs | null {
+ * they are saved now. The two failures are kept apart: without the PDF or the
+ * configuration the caller cannot say that the settings changed (null), while
+ * settings an extraction would refuse cannot be the ones a complete
+ * extraction used (`"invalid"`). Reads only, and takes no writer lease. */
+export function currentExtractionInputs(label: string, booksRoot: string, configPath?: string): CurrentExtractionInputs {
+  let bookDir: string
+  let options: ExtractOptions
+  let count: number
   try {
-    const { bookDir } = resolveBookPaths(label, booksRoot)
+    ;({ bookDir } = resolveBookPaths(label, booksRoot))
     const pdfPath = path.join(bookDir, `${path.basename(bookDir)}.pdf`)
-    const options = extractionOptionsFromConfig(pdfPath, loadBookConfig(label, booksRoot, configPath))
-    return resolveExtractionInputs(bookDir, options, pdfPageCount(pdfPath)).inputs
+    options = extractionOptionsFromConfig(pdfPath, loadBookConfig(label, booksRoot, configPath))
+    count = pdfPageCount(pdfPath)
   } catch {
     return null
+  }
+  try {
+    return resolveExtractionInputs(bookDir, options, count).inputs
+  } catch {
+    return "invalid"
   }
 }
 

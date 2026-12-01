@@ -249,6 +249,19 @@ describe("SPEC-0003 Extract replace", { timeout: 60_000 }, () => {
     await refusedEverywhere(b, { attemptId: old.attemptId }, "EXTRACTION_RERUN_STALE")
   })
 
+  it("RAC-23: a replace with a page range outside the PDF is refused before the reset", async () => {
+    const b = book()
+    setWindow(b, 98, 99)
+    const before = snapshot(b)
+    await expect(createStageRunner().run(label, runOptions(b.root, b.request()), { emit() {} })).rejects.toMatchObject({ code: "EXTRACTION_INPUT_INVALID" })
+    expect(snapshot(b)).toEqual(before)
+    // Through the route the run starts and fails with the same typed error, still without a write.
+    const { offered, run } = server(b.root)
+    expect(await run(extractRun(b.request()))).toMatchObject({ type: "stage-run-error", code: "EXTRACTION_INPUT_INVALID" })
+    expect(snapshot(b)).toEqual(before)
+    expect(await offered()).toMatchObject({ actions: ["replace"] })
+  })
+
   it("RAC-23: replace is refused on a part book", async () => {
     const b = book()
     makePart(b)

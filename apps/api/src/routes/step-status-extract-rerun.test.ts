@@ -129,6 +129,23 @@ describe("RAC-24: step-status reports actions and reason", { timeout: 30_000 }, 
     expect(await offered()).toEqual(["resume", "replace"])
   })
 
+  it("RAC-21: saved settings an extraction would refuse count as changed", async () => {
+    const f = fixture()
+    const settings = (yaml: string) => fs.writeFileSync(path.join(f.bookDir, "config.yaml"), yaml)
+    const offered = async () => (await extractRerun(f.root)).actions
+    f.edit(storage => storage.recordStepError("book-summary", "provider failed"))
+    settings("start_page: 1\nend_page: 1\n")
+    expect(await offered()).toEqual(["resume", "replace"])
+    // A page range outside the PDF cannot be the one the extraction used, and
+    // it must not hide a change saved with it (here the grouping mode).
+    for (const refused of ["start_page: 999999\nend_page: 999999\n", "start_page: 999999\nend_page: 999999\nspread_mode: true\n"]) {
+      settings(refused)
+      expect(await offered(), refused).toEqual(["replace"])
+    }
+    settings("start_page: 1\nend_page: 1\n")
+    expect(await offered()).toEqual(["resume", "replace"])
+  })
+
   it("RAC-21: resume stays offered when the settings cannot be compared", async () => {
     const f = fixture()
     f.edit(storage => storage.recordStepError("book-summary", "provider failed"))
@@ -136,7 +153,7 @@ describe("RAC-24: step-status reports actions and reason", { timeout: 30_000 }, 
     const aside = path.join(f.root, "aside.pdf")
     fs.writeFileSync(path.join(f.bookDir, "config.yaml"), "start_page: 1\nend_page: 2\n")
     expect((await extractRerun(f.root)).actions).toEqual(["replace"])
-    // Without the PDF the page range cannot be resolved. A resume does not read
+    // Without the PDF the page range cannot be resolved. A resume does not need
     // the PDF, and nothing says the settings changed.
     fs.renameSync(pdf, aside)
     expect((await extractRerun(f.root)).actions).toContain("resume")
