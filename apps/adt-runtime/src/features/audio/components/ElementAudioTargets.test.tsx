@@ -45,7 +45,7 @@ describe("ElementAudioTargets (SPEC-0014 §4/§5)", () => {
 
   afterEach(cleanup)
 
-  it("makes an image with audio focusable and plays it on click and Enter/Space", () => {
+  it("AC-3/AC-9: makes an image with audio focusable and plays it on click and Enter/Space", () => {
     setContent('<section><img data-id="pg001_im001" alt="Mago" /></section>')
     render(<ElementAudioTargets />)
 
@@ -62,7 +62,7 @@ describe("ElementAudioTargets (SPEC-0014 §4/§5)", () => {
     expect(playElement).toHaveBeenCalledTimes(3)
   })
 
-  it("plays from the decorative badge and stops the click from selecting the page", () => {
+  it("AC-10/AC-11: plays from the decorative badge and stops the click from selecting the page", () => {
     setContent('<section><img data-id="pg001_im001" alt="Mago" /></section>')
     render(<ElementAudioTargets />)
 
@@ -86,7 +86,7 @@ describe("ElementAudioTargets (SPEC-0014 §4/§5)", () => {
     expect(selected).toBe(false)
   })
 
-  it("gives a non-image target an interactive role and a name slot", () => {
+  it("AC-9: gives a non-image target an interactive role and a name slot", () => {
     setContent('<section><p data-id="pg001_im001">Mago</p></section>')
     render(<ElementAudioTargets />)
 
@@ -95,7 +95,7 @@ describe("ElementAudioTargets (SPEC-0014 §4/§5)", () => {
     expect(p.getAttribute("tabindex")).toBe("0")
   })
 
-  it("leaves an element without audio untouched", () => {
+  it("AC-20: leaves an element without audio untouched", () => {
     setContent('<p data-id="pg001_t999">no audio</p>')
     render(<ElementAudioTargets />)
 
@@ -105,7 +105,7 @@ describe("ElementAudioTargets (SPEC-0014 §4/§5)", () => {
     expect(document.querySelector("[data-element-audio-badge]")).toBeNull()
   })
 
-  it("leaves an image without alt untouched (AC-9 accessible name)", () => {
+  it("AC-9: leaves an image without alt untouched", () => {
     setContent('<section><img data-id="pg001_im001" /></section>')
     render(<ElementAudioTargets />)
 
@@ -114,7 +114,7 @@ describe("ElementAudioTargets (SPEC-0014 §4/§5)", () => {
     expect(document.querySelector("[data-element-audio-badge]")).toBeNull()
   })
 
-  it("leaves an empty non-image untouched (AC-9 accessible name)", () => {
+  it("AC-9: leaves an empty non-image untouched", () => {
     setContent('<section><span data-id="pg001_im001"></span></section>')
     render(<ElementAudioTargets />)
 
@@ -123,13 +123,21 @@ describe("ElementAudioTargets (SPEC-0014 §4/§5)", () => {
     expect(span.getAttribute("role")).toBeNull()
   })
 
-  it("does not attach inside another interactive control", () => {
-    setContent('<button><img data-id="pg001_im001" alt="x" /></button>')
+  it("AC-9: does not attach inside another interactive control", () => {
+    atoms.elementAudioIdsAtom.__value = ["pg001_im001", "pg001_im002"]
+    // <a> is outside the general exclusion list, so this case proves the
+    // dedicated interactive-ancestor guard, not just the button selector.
+    setContent(
+      '<button><img data-id="pg001_im001" alt="x" /></button><a href="/next"><img data-id="pg001_im002" alt="y" /></a>',
+    )
     render(<ElementAudioTargets />)
-    expect(document.querySelector("img")!.getAttribute("tabindex")).toBeNull()
+    for (const img of Array.from(document.querySelectorAll("img"))) {
+      expect(img.getAttribute("tabindex")).toBeNull()
+    }
+    expect(document.querySelector("[data-element-audio-badge]")).toBeNull()
   })
 
-  it("anchors the badge to its parent and keeps two targets apart", () => {
+  it("AC-10: anchors the badge to its parent and keeps two targets apart", () => {
     atoms.elementAudioIdsAtom.__value = ["pg001_im001", "pg001_im002"]
     setContent(
       '<section><img data-id="pg001_im001" alt="Uno" /><img data-id="pg001_im002" alt="Dos" /></section>',
@@ -169,7 +177,7 @@ describe("ElementAudioTargets (SPEC-0014 §4/§5)", () => {
     expect(badges[1].style.top).toBe("20px")
   })
 
-  it("restores the parent's position when the manifest drops the element", () => {
+  it("AC-20: restores the parent's position when the manifest drops the element", () => {
     setContent('<section><img data-id="pg001_im001" alt="Mago" /></section>')
     const section = document.querySelector("section")!
     section.style.position = "absolute"
@@ -182,7 +190,7 @@ describe("ElementAudioTargets (SPEC-0014 §4/§5)", () => {
     expect(section.style.position).toBe("absolute")
   })
 
-  it("restores a static parent when the manifest drops the element", () => {
+  it("AC-20: restores a static parent when the manifest drops the element", () => {
     setContent('<section><img data-id="pg001_im001" alt="Mago" /></section>')
     const section = document.querySelector("section")!
     const { rerender } = render(<ElementAudioTargets />)
@@ -193,7 +201,7 @@ describe("ElementAudioTargets (SPEC-0014 §4/§5)", () => {
     expect(section.style.position).toBe("")
   })
 
-  it("keeps body clicks selecting in the storyboard preview", () => {
+  it("AC-11: keeps body clicks selecting in the storyboard preview", () => {
     uiAtoms.embedModeAtom.__value = true
     setContent('<section><img data-id="pg001_im001" alt="Mago" /></section>')
     render(<ElementAudioTargets />)
@@ -210,7 +218,7 @@ describe("ElementAudioTargets (SPEC-0014 §4/§5)", () => {
     expect(playElement).toHaveBeenCalledWith("pg001_im001")
   })
 
-  it("removes the runtime attributes when the manifest no longer includes the element", () => {
+  it("AC-20: removes the runtime attributes when the manifest no longer includes the element", () => {
     setContent('<section><img data-id="pg001_im001" alt="Mago" /></section>')
     const { rerender } = render(<ElementAudioTargets />)
     const img = document.querySelector("img")!

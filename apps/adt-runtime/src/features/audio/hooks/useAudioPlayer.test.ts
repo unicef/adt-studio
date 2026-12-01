@@ -119,7 +119,7 @@ describe("useAudioPlayer across an in-place page turn", () => {
     expect(played).toEqual(["pg002.mp3", "pg003.mp3"])
   })
 
-  it("includes an authored image in the sweep when describeImagesMode is off", async () => {
+  it("AC-4: includes an authored image in the sweep when describeImagesMode is off", async () => {
     document.getElementById("content")!.innerHTML =
       '<p data-id="pg002">Text</p><img data-id="pg001_im001" alt="Mago" />'
     await act(async () => {
@@ -154,7 +154,7 @@ describe("useAudioPlayer across an in-place page turn", () => {
       return renderHook(() => useAudioPlayer())
     }
 
-    it("stops after one clip when a single element is played", async () => {
+    it("AC-3: stops after one clip when a single element is played", async () => {
       const { result } = await mountTwoItems()
 
       await act(async () => {
@@ -169,7 +169,28 @@ describe("useAudioPlayer across an in-place page turn", () => {
       expect(store.get(isPlayingAtom)).toBe(false)
     })
 
-    it("chains into the next item during the read-aloud sweep", async () => {
+    it("AC-3: pauses the clip already playing when an element starts", async () => {
+      const { result } = await mountTwoItems()
+
+      await act(async () => {
+        result.current.playAtIndex(0)
+      })
+      expect(played).toEqual(["pg001_im001.mp3"])
+      expect(audioPlaying).toBe(true)
+
+      const pause = vi.mocked(HTMLMediaElement.prototype.pause)
+      pause.mockClear()
+
+      await act(async () => {
+        expect(result.current.playElement("pg002")).toBe(true)
+      })
+
+      expect(pause).toHaveBeenCalled()
+      expect(played).toEqual(["pg001_im001.mp3", "pg002.mp3"])
+      expect(lastAudio!.src.split("/").pop()).toBe("pg002.mp3")
+    })
+
+    it("AC-4: chains into the next item during the read-aloud sweep", async () => {
       const { result } = await mountTwoItems()
 
       await act(async () => {

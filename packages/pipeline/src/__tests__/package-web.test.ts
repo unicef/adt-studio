@@ -1779,7 +1779,7 @@ describe("packageAdtWeb", () => {
     expect(Object.keys(timecodes)).toEqual(["pg001_t001"])
   })
 
-  it("remaps authored element audio to the element id (SPEC-0014 §2)", async () => {
+  it("AC-2: remaps authored element audio to the element id", async () => {
     const bookDir = path.join(tmpDir, "book")
     const webAssetsDir = path.join(tmpDir, "assets-web")
     const audioDir = path.join(bookDir, "audio", "en")
@@ -2000,6 +2000,96 @@ describe("packageAdtWeb", () => {
     expect(preloader).toContain(
       '"./content/i18n/en/element_audio.json":["pg001_im001"]',
     )
+  })
+
+  it("AC-9: leaves the static page HTML unchanged when an authored script is packaged", async () => {
+    const pages: PageData[] = [{ pageId: "pg001", pageNumber: 1, text: "Page one" }]
+    const nodeData = {
+      "web-rendering": {
+        pg001: {
+          sections: [{
+            sectionIndex: 0,
+            sectionType: "content",
+            reasoning: "ok",
+            html: '<img data-id="pg001_im001" alt="Mago" />',
+          }],
+        },
+      },
+      "page-sectioning": {
+        pg001: {
+          reasoning: "ok",
+          sections: [{
+            sectionId: "pg001_sec001",
+            sectionType: "content",
+            nodes: [],
+            backgroundColor: "#fff",
+            textColor: "#000",
+            pageNumber: 1,
+            isPruned: false,
+          }],
+        },
+      },
+    }
+    const webAssetsDir = path.join(tmpDir, "assets-web")
+    createWebAssets(webAssetsDir)
+    const audioDir = path.join(tmpDir, "with-script", "audio", "en")
+    fs.mkdirSync(audioDir, { recursive: true })
+    fs.writeFileSync(path.join(audioDir, "pg001_im001_audio.mp3"), "audio")
+
+    async function packageInto(name: string, storage: Storage) {
+      const bookDir = path.join(tmpDir, name)
+      fs.mkdirSync(bookDir, { recursive: true })
+      await packageAdtWeb(storage, {
+        bookDir,
+        label: name,
+        language: "en",
+        outputLanguages: ["en"],
+        title: "Book Title",
+        webAssetsDir,
+        speechConfig: { word_highlighting: true },
+      })
+      return {
+        html: readFirstPage(path.join(bookDir, "adt")),
+        localeDir: path.join(bookDir, "adt", "content", "i18n", "en"),
+      }
+    }
+
+    const baseline = await packageInto("no-script", createMockStorage(pages, nodeData))
+    const authored = await packageInto("with-script", createMockStorage(pages, {
+      ...nodeData,
+      "element-audio": {
+        pg001: {
+          entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+          generatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      },
+      "core-tts-catalog": { en: readyCoreTtsCatalog("pg001_im001_audio") },
+      tts: {
+        en: {
+          entries: [{
+            textId: "pg001_im001_audio",
+            language: "en",
+            fileName: "pg001_im001_audio.mp3",
+            voice: "alloy",
+            model: "gpt-4o-mini-tts",
+            cached: false,
+          }],
+          generatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      },
+    }))
+
+    // The script really published: the runtime manifest is there.
+    expect(JSON.parse(fs.readFileSync(
+      path.join(authored.localeDir, "element_audio.json"),
+      "utf-8",
+    ))).toEqual(["pg001_im001"])
+
+    // tabindex, role and the badge are runtime-only; packaging must not add
+    // them, or the axe audit would be looking at different HTML.
+    expect(authored.html).toBe(baseline.html)
+    expect(authored.html).not.toContain("tabindex")
+    expect(authored.html).not.toContain("data-element-audio-badge")
   })
 
   it("AC-18: an authored script replaces the element's easy-read audio and speech", async () => {
@@ -2819,7 +2909,7 @@ describe("packageAdtWeb", () => {
     expect(timecodes).toEqual({})
   })
 
-  it("keeps legacy _audio timecodes and withholds authored ones through packageAdtWeb", async () => {
+  it("AC-2/AC-5/AC-14: keeps legacy _audio timecodes and withholds authored ones through packageAdtWeb", async () => {
     const bookDir = path.join(tmpDir, "timecode-book")
     const webAssetsDir = path.join(tmpDir, "timecode-assets-web")
     const audioDir = path.join(bookDir, "audio", "en")
