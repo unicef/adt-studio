@@ -4767,6 +4767,9 @@ msgstr "Çdo palë faqesh përballë bëhet një ekran i gjerë, që figurat të
 msgid "Each pair of facing pages becomes one wide screen, the way the book lies open, so a picture drawn across both pages stays whole. Pages that don't belong together are joined too."
 msgstr "Çdo çift faqesh përballë bëhet një ekran i gjerë, siç rri libri i hapur, prandaj një figurë e vizatuar në të dyja faqet mbetet e plotë. Bashkohen edhe faqet që nuk shkojnë bashkë."
 
+msgid "Each person converts their part in ADT Studio; you merge the finished parts back into this book."
+msgstr "Secili konverton pjesën e vet në ADT Studio; ju i bashkoni pjesët e përfunduara përsëri në këtë libër."
+
 msgid "Each person converts theirs"
 msgstr "Secili konverton të vetën"
 
@@ -6296,6 +6299,9 @@ msgstr "Si funksionojnë kuizet"
 msgid "How should the pages look on screen?"
 msgstr "Si duhet të duken faqet në ekran?"
 
+msgid "How splitting works"
+msgstr "Si funksionon ndarja"
+
 msgid "How the beta works"
 msgstr "Si funksionon beta"
 
@@ -6338,11 +6344,17 @@ msgstr "Nuk e dallova dot nga PDF-ja. Gjendet kur lexohen faqet."
 msgid "I couldn't tell the book's language from the PDF, so I'll keep whatever language it's in."
 msgstr "Nuk e dallova dot gjuhën e librit nga PDF-ja, ndaj do ta mbaj në gjuhën që është."
 
+msgid "I picked pages {start}–{end} to try first."
+msgstr "Zgjodha faqet {start}–{end} për t'i provuar fillimisht."
+
 msgid "I read your PDF"
 msgstr "Lexoj PDF-në tuaj"
 
 msgid "I reviewed this book and the affected versions, and explicitly confirm this operation."
 msgstr "E shqyrtova këtë libër dhe versionet e prekura dhe e konfirmoj shprehimisht këtë veprim."
+
+msgid "I set the book up here without converting any page."
+msgstr "Unë e konfiguroj librin këtu pa konvertuar asnjë faqe."
 
 msgid "I set up the book"
 msgstr "Konfiguroj librin"
@@ -6842,6 +6854,9 @@ msgstr "U anulua për siguri. Provo përsëri — zakonisht merr disa sekonda."
 msgid "It was created from a different PDF or settings, so it can't be merged here."
 msgstr "U krijua nga një PDF ose cilësime të ndryshme, ndaj nuk mund të bashkohet këtu."
 
+msgid "It's a big book ({pageCount} pages): a few pages first are quicker and cheaper, and you see the result before doing the rest."
+msgstr "Është libër i madh ({pageCount} faqe): disa faqe fillimisht janë më të shpejta dhe më të lira, dhe e shihni rezultatin para se të bëni pjesën tjetër."
+
 msgid "It's a school book."
 msgstr "Është libër shkollor."
 
@@ -6853,6 +6868,9 @@ msgstr "Është libër informues."
 
 msgid "It's password-protected."
 msgstr "Është i mbrojtur me fjalëkalim."
+
+msgid "It's your first book: try a few pages to see the result before converting all {pageCount}."
+msgstr "Është libri juaj i parë: provoni disa faqe për të parë rezultatin para se t'i konvertoni të {pageCount}."
 
 msgid "italic"
 msgstr "kursive"
@@ -12297,8 +12315,11 @@ msgstr "Vendosja ndaloi"
 msgid "Setup stopped partway"
 msgstr "Vendosja ndaloi në mes"
 
-msgid "Several people converting this book together? <0>Split it into parts</0> so each person converts some of the pages."
-msgstr "Disa persona po e konvertojnë këtë libër së bashku? <0>Ndajeni në pjesë</0> që secili të konvertojë disa nga faqet."
+#~ msgid "Several people converting this book together? <0>Split it into parts</0> so each person converts some of the pages."
+#~ msgstr "Disa persona po e konvertojnë këtë libër së bashku? <0>Ndajeni në pjesë</0> që secili të konvertojë disa nga faqet."
+
+msgid "Several people converting this book?"
+msgstr "Disa persona po e konvertojnë këtë libër?"
 
 msgid "Shadow"
 msgstr "Hije"
@@ -12845,6 +12866,9 @@ msgstr "E ndarë në lexim dhe detyra"
 
 msgid "Split into two sections at this point"
 msgstr "Ndajeni në dy seksione në këtë pikë"
+
+msgid "Split it into parts: each person converts some of the pages, and the parts come back together in this book."
+msgstr "Ndajeni në pjesë: secili konverton disa faqe, dhe pjesët bashkohen përsëri në këtë libër."
 
 #. placeholder {0}: part.range.startPage
 #. placeholder {1}: part.range.endPage
@@ -15889,6 +15913,9 @@ msgstr "Nuk keni ndarë asnjë libër"
 
 msgid "You only had to do that once. To share a book, open it and go to its Sharing step."
 msgstr "Kjo duhej bërë vetëm një herë. Për të ndarë një libër, hapeni dhe shkoni te hapi i tij Ndarja."
+
+msgid "You open the book and, in Split & merge, export one part per person: a range of pages each."
+msgstr "Hapni librin dhe, te Ndaj dhe bashko, eksportoni një pjesë për person: një varg faqesh secili."
 
 msgid "You stopped this before it finished. Nothing was sent, and sharing again starts a fresh copy — it does not resume this one."
 msgstr "E ndaluat këtë para se të përfundonte. Asgjë nuk u dërgua, dhe ndarja përsëri nis një kopje të re — nuk e vazhdon këtë."

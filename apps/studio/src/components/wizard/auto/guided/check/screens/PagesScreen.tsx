@@ -1,13 +1,13 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react"
 import { useStore } from "@tanstack/react-form"
 import { Plural, Trans, useLingui } from "@lingui/react/macro"
-import { FileText, Scissors } from "lucide-react"
+import { FileText, Scissors, Users } from "lucide-react"
 import { Collapsible } from "@/components/ui/collapsible"
 import { PageRangeField } from "@/components/ui/page-range-field"
 import { Slider } from "@/components/ui/slider"
 import { cn } from "@/lib/utils"
 import { getPresetAccent } from "../../../../core/constants"
-import { SCOPE_LINK, SplitExplained } from "../../../../core/fields/scope"
+import { SCOPE_LINK } from "../../../../core/fields/scope"
 import { usePageThumb } from "../../../../core/pdf/usePageThumb"
 import { useWizardForm } from "../../../../core/wizardForm"
 
@@ -163,23 +163,44 @@ export function PagesScreen({ pageCount }: { pageCount: number }) {
         </div>
       </Collapsible>
 
-      <Collapsible shown={split}>
-        <p inert={!split} className="flex gap-2 rounded-xl bg-muted/60 px-3 py-2 text-[13px] leading-relaxed text-muted-foreground">
-          <Scissors aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-600" />
-          <SplitExplained />
-        </p>
-      </Collapsible>
-
-      {!split && (
-        <p className="text-[12.5px] text-muted-foreground">
-          <Trans>
-            Several people converting this book together?{" "}
-            <button type="button" onClick={() => setScope("split")} className={SCOPE_LINK}>
-              Split it into parts
-            </button>{" "}
-            so each person converts some of the pages.
-          </Trans>
-        </p>
+      {/* Split into parts: offered as its own card, and once chosen, what happens, step by step. */}
+      {split ? (
+        <div className="rounded-2xl bg-muted/50 p-4">
+          <p className="flex items-center gap-2 text-[14.5px] font-semibold">
+            <Users aria-hidden className="size-4 text-[var(--lc-accent-text)]" />
+            <Trans>How splitting works</Trans>
+          </p>
+          <ol className="mt-3 flex flex-col gap-2.5">
+            {[
+              <Trans key="1">I set the book up here without converting any page.</Trans>,
+              <Trans key="2">You open the book and, in Split &amp; merge, export one part per person: a range of pages each.</Trans>,
+              <Trans key="3">Each person converts their part in ADT Studio; you merge the finished parts back into this book.</Trans>,
+            ].map((text, i) => (
+              <li key={i} className="flex gap-3 text-[13.5px] leading-snug">
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[var(--lc-accent-soft)] text-[12px] font-semibold text-[var(--lc-accent-text)]">{i + 1}</span>
+                <span className="pt-0.5">{text}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-border p-4">
+          <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--lc-accent-soft)] text-[var(--lc-accent-text)]">
+            <Users className="size-5" />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-[14.5px] font-semibold">
+              <Trans>Several people converting this book?</Trans>
+            </span>
+            <span className="text-[13.5px] leading-snug text-foreground/70">
+              <Trans>Split it into parts: each person converts some of the pages, and the parts come back together in this book.</Trans>
+            </span>
+          </span>
+          <button type="button" onClick={() => setScope("split")} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-[12px] px-3.5 text-[14px] font-medium ring-1 ring-border transition-colors hover:bg-[var(--lc-bubble)]">
+            <Scissors aria-hidden className="size-4" />
+            <Trans>Split into parts</Trans>
+          </button>
+        </div>
       )}
     </div>
   )

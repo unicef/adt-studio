@@ -13,6 +13,7 @@ import { Chip } from "../shared/bubbles"
 import { ASK_WHY, KIND_SAYS } from "../shared/words"
 import { LARGE_BOOK, screenFacts, type ScreenId } from "./screens"
 import { useBookLanguage } from "./screens/LanguageScreen"
+import { sampleRange, sampleWhy, useFirstBook } from "./sample"
 
 type Props = { rec: SetupRecommendation; derived: Derived; screen: ScreenId; file: File | null | undefined; pageCount: number }
 
@@ -160,7 +161,7 @@ function Says({ rec, derived, screen, file, pageCount }: Props) {
     )
   }
   if (screen === "spreads") return <SpreadsSays derived={derived} />
-  if (screen === "pages") return <PagesSays pageCount={pageCount} />
+  if (screen === "pages") return <PagesSays rec={rec} pageCount={pageCount} />
   if (screen === "activities") {
     const facts = screenFacts(rec, derived.current, "activities").map((f) => f.id)
     const rule = facts.includes("exercises") ? derived.fromAnswers.activitiesGenerator?.rule : derived.fromAnswers.figureExtraction?.rule
@@ -194,8 +195,10 @@ function NameSays() {
 }
 
 /** Pages: the pages chosen now (every page, a range, or split into parts); for a big book, a nudge to start with a few. */
-function PagesSays({ pageCount }: { pageCount: number }) {
+function PagesSays({ rec, pageCount }: { rec: SetupRecommendation; pageCount: number }) {
   const form = useWizardForm()
+  const firstBook = useFirstBook()
+  const sample = sampleRange(rec, pageCount)
   const scope = useStore(form.store, (s) => s.values.scope)
   const start = Math.max(1, parseInt(useStore(form.store, (s) => s.values.startPage)) || 1)
   const end = Math.min(pageCount, parseInt(useStore(form.store, (s) => s.values.endPage)) || pageCount)
@@ -205,6 +208,23 @@ function PagesSays({ pageCount }: { pageCount: number }) {
         <Trans>
           <strong className="font-semibold">Split into parts.</strong> The book is set up without converting it, so each person can convert their own pages.
         </Trans>
+      </p>
+    )
+  // The sample this screen started on (a big book, or a first book): say why.
+  const why = sampleWhy(pageCount, firstBook)
+  if (why && scope === "range" && start === sample[0] && end === sample[1])
+    return (
+      <p>
+        <strong className="font-semibold">
+          <Trans>
+            I picked pages {start}–{end} to try first.
+          </Trans>
+        </strong>{" "}
+        {why === "big" ? (
+          <Trans>It&apos;s a big book ({pageCount} pages): a few pages first are quicker and cheaper, and you see the result before doing the rest.</Trans>
+        ) : (
+          <Trans>It&apos;s your first book: try a few pages to see the result before converting all {pageCount}.</Trans>
+        )}
       </p>
     )
   if (scope === "range" && (start > 1 || end < pageCount)) {

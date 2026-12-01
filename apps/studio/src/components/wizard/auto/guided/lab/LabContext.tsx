@@ -1,5 +1,4 @@
-import { createContext, useContext, useEffect, type ComponentType, type MutableRefObject } from "react"
-import type { SetupRecommendation } from "@adt/types"
+import { createContext, useContext, useEffect, type MutableRefObject } from "react"
 import type { UploadFlow } from "../../../start/upload/useUploadFlow"
 import type { ScreenId } from "../check/screens"
 import type { CreateRun, useCreateRun } from "../shared/useCreateRun"
@@ -10,11 +9,6 @@ import type { CreateRun, useCreateRun } from "../shared/useCreateRun"
  * with the toolbar's values and the variant pieces, each read at one small seam in the flow.
  * Only types and this context live here: the variants themselves are imported by the lab alone.
  */
-
-export interface PagesProps {
-  rec: SetupRecommendation
-  pageCount: number
-}
 
 /** What the flow hands the lab so its toolbar can drive it (jump to Pages, jump to the ending). */
 export interface LabFlowApi {
@@ -33,7 +27,6 @@ export interface LabApi {
   values: Record<string, string>
   /** A canned create run, used instead of the real one while `endState` isn't `real`. */
   create: ReturnType<typeof useCreateRun> | null
-  Pages: ComponentType<PagesProps> | null
   flow: MutableRefObject<LabFlowApi | null>
   onFlow: () => void
 }

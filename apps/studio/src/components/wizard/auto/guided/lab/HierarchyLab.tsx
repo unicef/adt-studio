@@ -5,13 +5,11 @@ import { DevToolbar, useLabParams, type LabAction, type LabControl } from "./Dev
 import { LabContext, type LabApi, type LabFlowApi } from "./LabContext"
 import { END_STATES, useMockCreate, type EndState } from "./mockCreate"
 import { BOOKS, mockEngine, type BookId } from "./mockEngine"
-import { PAGES_VARIANTS, PICKERS } from "./pages/PagesVariants"
 import { pickPdf, samplePdf } from "./samplePdf"
 
 const CONTROLS: LabControl[] = [
   { key: "book", label: "Book", options: Object.entries(BOOKS).map(([value, b]) => ({ value, label: b.name })), cycle: true },
   { key: "engine", label: "Engine", options: [{ value: "fast", label: "1 s" }, { value: "slow", label: "6 s" }] },
-  { key: "pages", label: "Pages", options: [...PAGES_VARIANTS] },
   { key: "endState", label: "Ending state", options: [...END_STATES] },
   { key: "jump", label: "Jump", options: [{ value: "none", label: "No" }, { value: "pages", label: "To Pages" }, { value: "end", label: "To the ending" }] },
 ]
@@ -55,7 +53,6 @@ export function HierarchyLab({ children }: { children: ReactNode }) {
   const api: LabApi = {
     values,
     create: values.endState === "real" ? null : mock,
-    Pages: PICKERS[values.pages] ?? null,
     flow,
     onFlow: () => {
       const to = valuesRef.current.jump

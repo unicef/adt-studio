@@ -26,6 +26,7 @@ import { useCheck } from "./check/useCheck"
 import { useScreenValues } from "./check/useScreenValues"
 import { CreateSays } from "./CreatePanel"
 import { SetUpEnding } from "./ending/SetUpEnding"
+import { sampleRange, sampleWhy, useFirstBook } from "./check/sample"
 import { Morph } from "./Morph"
 import { FlowTopBar } from "@/components/FlowTopBar"
 import { useNavigate } from "@tanstack/react-router"
@@ -87,6 +88,20 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
   const assistant = useAssistantName()
   const lastRun = create.runs[create.runs.length - 1]
   const values = useScreenValues(rec, chat.derived, flow.pageCount)
+
+  // A big book, or the user's first book: Pages starts on a sample of the pages (once per PDF,
+  // only while every page is still chosen); "Use all pages" is one click away.
+  const firstBook = useFirstBook()
+  const sampled = useRef<unknown>(null)
+  useEffect(() => {
+    if (!rec || firstBook === null || sampled.current === fileKey) return
+    sampled.current = fileKey
+    if (!sampleWhy(flow.pageCount, firstBook) || form.state.values.scope !== "whole") return
+    const [a, b] = sampleRange(rec, flow.pageCount)
+    form.setFieldValue("startPage", String(a))
+    form.setFieldValue("endPage", String(b))
+    form.setFieldValue("scope", "range")
+  }, [rec, firstBook, fileKey])
 
   // A new PDF starts again from Reading.
   useEffect(() => {
@@ -232,7 +247,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
             <div ref={page} className="mx-auto flex w-full flex-col px-4 pb-6 pt-6 sm:px-6 sm:pt-8 [@media(max-height:800px)]:pt-4" style={{ zoom: scale, "--gd-vh": `${vh}px` } as CSSProperties}>
               <div className={cn("gd-col mx-auto w-full", column)}>
                 {/* Once the book exists, the PDF's row (See pages, Change PDF) has nothing left to do. */}
-                {shown !== "create" && lastRun?.status !== "done" && <PdfRow flow={flow} locked={creating} seePages={!(lab?.Pages && shown === "check" && check.at === "pages")} />}
+                {shown !== "create" && lastRun?.status !== "done" && <PdfRow flow={flow} locked={creating} />}
                 <Stepper
                   at={at}
                   shown={shown}

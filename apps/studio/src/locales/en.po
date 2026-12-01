@@ -4765,6 +4765,9 @@ msgstr "Each pair of facing pages becomes one wide screen, so pictures stay whol
 msgid "Each pair of facing pages becomes one wide screen, the way the book lies open, so a picture drawn across both pages stays whole. Pages that don't belong together are joined too."
 msgstr "Each pair of facing pages becomes one wide screen, the way the book lies open, so a picture drawn across both pages stays whole. Pages that don't belong together are joined too."
 
+msgid "Each person converts their part in ADT Studio; you merge the finished parts back into this book."
+msgstr "Each person converts their part in ADT Studio; you merge the finished parts back into this book."
+
 msgid "Each person converts theirs"
 msgstr "Each person converts theirs"
 
@@ -6294,6 +6297,9 @@ msgstr "How quizzes work"
 msgid "How should the pages look on screen?"
 msgstr "How should the pages look on screen?"
 
+msgid "How splitting works"
+msgstr "How splitting works"
+
 msgid "How the beta works"
 msgstr "How the beta works"
 
@@ -6336,11 +6342,17 @@ msgstr "I couldn't tell from the PDF. It's found when the pages are read."
 msgid "I couldn't tell the book's language from the PDF, so I'll keep whatever language it's in."
 msgstr "I couldn't tell the book's language from the PDF, so I'll keep whatever language it's in."
 
+msgid "I picked pages {start}–{end} to try first."
+msgstr "I picked pages {start}–{end} to try first."
+
 msgid "I read your PDF"
 msgstr "I read your PDF"
 
 msgid "I reviewed this book and the affected versions, and explicitly confirm this operation."
 msgstr "I reviewed this book and the affected versions, and explicitly confirm this operation."
+
+msgid "I set the book up here without converting any page."
+msgstr "I set the book up here without converting any page."
 
 msgid "I set up the book"
 msgstr "I set up the book"
@@ -6840,6 +6852,9 @@ msgstr "It was cancelled for safety. Try again — it usually takes a few second
 msgid "It was created from a different PDF or settings, so it can't be merged here."
 msgstr "It was created from a different PDF or settings, so it can't be merged here."
 
+msgid "It's a big book ({pageCount} pages): a few pages first are quicker and cheaper, and you see the result before doing the rest."
+msgstr "It's a big book ({pageCount} pages): a few pages first are quicker and cheaper, and you see the result before doing the rest."
+
 msgid "It's a school book."
 msgstr "It's a school book."
 
@@ -6851,6 +6866,9 @@ msgstr "It's an information book."
 
 msgid "It's password-protected."
 msgstr "It's password-protected."
+
+msgid "It's your first book: try a few pages to see the result before converting all {pageCount}."
+msgstr "It's your first book: try a few pages to see the result before converting all {pageCount}."
 
 msgid "italic"
 msgstr "italic"
@@ -12295,8 +12313,11 @@ msgstr "Setup stopped"
 msgid "Setup stopped partway"
 msgstr "Setup stopped partway"
 
-msgid "Several people converting this book together? <0>Split it into parts</0> so each person converts some of the pages."
-msgstr "Several people converting this book together? <0>Split it into parts</0> so each person converts some of the pages."
+#~ msgid "Several people converting this book together? <0>Split it into parts</0> so each person converts some of the pages."
+#~ msgstr "Several people converting this book together? <0>Split it into parts</0> so each person converts some of the pages."
+
+msgid "Several people converting this book?"
+msgstr "Several people converting this book?"
 
 msgid "Shadow"
 msgstr "Shadow"
@@ -12843,6 +12864,9 @@ msgstr "Split into reading and tasks"
 
 msgid "Split into two sections at this point"
 msgstr "Split into two sections at this point"
+
+msgid "Split it into parts: each person converts some of the pages, and the parts come back together in this book."
+msgstr "Split it into parts: each person converts some of the pages, and the parts come back together in this book."
 
 #. placeholder {0}: part.range.startPage
 #. placeholder {1}: part.range.endPage
@@ -15887,6 +15911,9 @@ msgstr "You haven't split any books"
 
 msgid "You only had to do that once. To share a book, open it and go to its Sharing step."
 msgstr "You only had to do that once. To share a book, open it and go to its Sharing step."
+
+msgid "You open the book and, in Split & merge, export one part per person: a range of pages each."
+msgstr "You open the book and, in Split & merge, export one part per person: a range of pages each."
 
 msgid "You stopped this before it finished. Nothing was sent, and sharing again starts a fresh copy — it does not resume this one."
 msgstr "You stopped this before it finished. Nothing was sent, and sharing again starts a fresh copy — it does not resume this one."
