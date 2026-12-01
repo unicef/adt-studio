@@ -524,6 +524,7 @@ describe("ImportProject", () => {
     fireEvent.change(input, { target: { files: [file] } })
 
     expect(await screen.findByText("Confirm 2 activity pages")).toBeTruthy()
+    expect(screen.getByText(/^Their activity type is accepted, but they fail accessibility checks for it\. Import can’t start/)).toBeTruthy()
     expect(screen.queryByText(/Choose a type/)).toBeNull()
     expect(screen.queryByText(/needs? a type/)).toBeNull()
     // Each page names what failed, never "interactive controls" it doesn't have.
@@ -557,6 +558,27 @@ describe("ImportProject", () => {
       },
       expect.any(Object),
     )
+  })
+
+  // #1245 review: one flagged page is the common case, and "Their… they fail"
+  // spoke about it in the plural.
+  it("speaks about a single page that only fails accessibility checks in the singular", async () => {
+    previewImport.mockResolvedValue(activityPreview([
+      checksOnly("pg001_sec001", "Me gustaría conocerte", 2, [{ kind: "text-field", count: 3 }]),
+    ]))
+
+    const view = render(<ImportProject />)
+    const input = view.container.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(["zip"], "workbook.zip", { type: "application/zip" })] } })
+
+    expect(await screen.findByText("Confirm 1 activity page")).toBeTruthy()
+    expect(screen.getByText("Its activity type is accepted, but the page fails accessibility checks for it. Import can’t start until you confirm the page: keep its type, or choose another.")).toBeTruthy()
+    expect(screen.queryByText(/Their activity type/)).toBeNull()
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm pages" }))
+    const dialog = screen.getByRole("dialog")
+    expect(within(dialog).getByText("Its activity type is accepted, but the page fails accessibility checks for it. Keep the type, or choose another.")).toBeTruthy()
+    expect(within(dialog).queryByText(/Their activity type/)).toBeNull()
   })
 
   it("asks to review pages when some need a type and others only fail checks", async () => {

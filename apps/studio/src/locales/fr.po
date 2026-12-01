@@ -191,6 +191,10 @@ msgstr "{0, plural, one {Déconnecté. # Worker d'un livre partagé est peut-êt
 msgid "{0, plural, one {hour} other {hours}}"
 msgstr "{0, plural, one {heure} other {heures}}"
 
+#. placeholder {0}: items.length
+msgid "{0, plural, one {Its activity type is accepted, but the page fails accessibility checks for it. Keep the type, or choose another.} other {Their activity type is accepted, but they fail accessibility checks for it. Keep each type, or choose another.}}"
+msgstr "{0, plural, one {Le type d’activité de la page est accepté, mais elle échoue aux vérifications d’accessibilité de ce type. Gardez le type ou choisissez-en un autre.} other {Leur type d’activité est accepté, mais elles échouent aux vérifications d’accessibilité de ce type. Gardez chaque type ou choisissez-en un autre.}}"
+
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Lire # commentaire} other {Lire # commentaires}}"
@@ -918,6 +922,9 @@ msgstr "{unresolvedCount, plural, one {Choisissez un type pour # page d’activi
 
 msgid "{unresolvedCount, plural, one {Confirm # activity page} other {Confirm # activity pages}}"
 msgstr "{unresolvedCount, plural, one {Confirmez # page d’activité} other {Confirmez # pages d’activité}}"
+
+msgid "{unresolvedCount, plural, one {Its activity type is accepted, but the page fails accessibility checks for it. Import can’t start until you confirm the page: keep its type, or choose another.} other {Their activity type is accepted, but they fail accessibility checks for it. Import can’t start until you confirm each page: keep its type, or choose another.}}"
+msgstr "{unresolvedCount, plural, one {Le type d’activité de la page est accepté, mais elle échoue aux vérifications d’accessibilité de ce type. L’importation ne peut pas commencer tant que vous n’avez pas confirmé la page : gardez son type ou choisissez-en un autre.} other {Leur type d’activité est accepté, mais elles échouent aux vérifications d’accessibilité de ce type. L’importation ne peut pas commencer tant que vous n’avez pas confirmé chaque page : gardez son type ou choisissez-en un autre.}}"
 
 msgid "{unresolvedCount, plural, one {Review # activity page} other {Review # activity pages}}"
 msgstr "{unresolvedCount, plural, one {Vérifiez # page d’activité} other {Vérifiez # pages d’activité}}"
@@ -14043,11 +14050,11 @@ msgstr "Le texte est sur les images, donc nous gardons votre page telle quelle."
 msgid "The world before us"
 msgstr "Le monde devant nous"
 
-msgid "Their activity type is accepted, but they fail accessibility checks for it. Import can’t start until you confirm each page: keep its type, or choose another."
-msgstr "Leur type d’activité est accepté, mais elles échouent aux vérifications d’accessibilité de ce type. L’importation ne peut pas commencer tant que vous n’avez pas confirmé chaque page : gardez son type ou choisissez-en un autre."
+#~ msgid "Their activity type is accepted, but they fail accessibility checks for it. Import can’t start until you confirm each page: keep its type, or choose another."
+#~ msgstr "Leur type d’activité est accepté, mais elles échouent aux vérifications d’accessibilité de ce type. L’importation ne peut pas commencer tant que vous n’avez pas confirmé chaque page : gardez son type ou choisissez-en un autre."
 
-msgid "Their activity type is accepted, but they fail accessibility checks for it. Keep each type, or choose another."
-msgstr "Leur type d’activité est accepté, mais elles échouent aux vérifications d’accessibilité de ce type. Gardez chaque type ou choisissez-en un autre."
+#~ msgid "Their activity type is accepted, but they fail accessibility checks for it. Keep each type, or choose another."
+#~ msgstr "Leur type d’activité est accepté, mais elles échouent aux vérifications d’accessibilité de ce type. Gardez chaque type ou choisissez-en un autre."
 
 msgid "Their activity type is accepted. Confirm each page to import it as it is, or choose another type."
 msgstr "Leur type d’activité est accepté. Confirmez chaque page pour l’importer telle quelle, ou choisissez un autre type."

@@ -189,6 +189,10 @@ msgstr "{0, plural, one {Desconectado. Es posible que # Worker de un libro compa
 msgid "{0, plural, one {hour} other {hours}}"
 msgstr "{0, plural, one {hora} other {horas}}"
 
+#. placeholder {0}: items.length
+msgid "{0, plural, one {Its activity type is accepted, but the page fails accessibility checks for it. Keep the type, or choose another.} other {Their activity type is accepted, but they fail accessibility checks for it. Keep each type, or choose another.}}"
+msgstr "{0, plural, one {El tipo de actividad de la página es válido, pero no pasa las comprobaciones de accesibilidad de ese tipo. Mantén el tipo o elige otro.} other {Su tipo de actividad es válido, pero no pasan las comprobaciones de accesibilidad de ese tipo. Mantén cada tipo o elige otro.}}"
+
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Revisar # comentario} other {Revisar # comentarios}}"
@@ -916,6 +920,9 @@ msgstr "{unresolvedCount, plural, one {Elige un tipo para # página de actividad
 
 msgid "{unresolvedCount, plural, one {Confirm # activity page} other {Confirm # activity pages}}"
 msgstr "{unresolvedCount, plural, one {Confirma # página de actividad} other {Confirma # páginas de actividad}}"
+
+msgid "{unresolvedCount, plural, one {Its activity type is accepted, but the page fails accessibility checks for it. Import can’t start until you confirm the page: keep its type, or choose another.} other {Their activity type is accepted, but they fail accessibility checks for it. Import can’t start until you confirm each page: keep its type, or choose another.}}"
+msgstr "{unresolvedCount, plural, one {El tipo de actividad de la página es válido, pero no pasa las comprobaciones de accesibilidad de ese tipo. La importación no puede empezar hasta que confirmes la página: mantén su tipo o elige otro.} other {Su tipo de actividad es válido, pero no pasan las comprobaciones de accesibilidad de ese tipo. La importación no puede empezar hasta que confirmes cada página: mantén su tipo o elige otro.}}"
 
 msgid "{unresolvedCount, plural, one {Review # activity page} other {Review # activity pages}}"
 msgstr "{unresolvedCount, plural, one {Revisa # página de actividad} other {Revisa # páginas de actividad}}"
@@ -14041,11 +14048,11 @@ msgstr "El texto está sobre las ilustraciones, así que mantenemos tu página t
 msgid "The world before us"
 msgstr "El mundo ante nosotros"
 
-msgid "Their activity type is accepted, but they fail accessibility checks for it. Import can’t start until you confirm each page: keep its type, or choose another."
-msgstr "Su tipo de actividad es válido, pero no pasan las comprobaciones de accesibilidad de ese tipo. La importación no puede empezar hasta que confirmes cada página: mantén su tipo o elige otro."
+#~ msgid "Their activity type is accepted, but they fail accessibility checks for it. Import can’t start until you confirm each page: keep its type, or choose another."
+#~ msgstr "Su tipo de actividad es válido, pero no pasan las comprobaciones de accesibilidad de ese tipo. La importación no puede empezar hasta que confirmes cada página: mantén su tipo o elige otro."
 
-msgid "Their activity type is accepted, but they fail accessibility checks for it. Keep each type, or choose another."
-msgstr "Su tipo de actividad es válido, pero no pasan las comprobaciones de accesibilidad de ese tipo. Mantén cada tipo o elige otro."
+#~ msgid "Their activity type is accepted, but they fail accessibility checks for it. Keep each type, or choose another."
+#~ msgstr "Su tipo de actividad es válido, pero no pasan las comprobaciones de accesibilidad de ese tipo. Mantén cada tipo o elige otro."
 
 msgid "Their activity type is accepted. Confirm each page to import it as it is, or choose another type."
 msgstr "Su tipo de actividad es válido. Confirma cada página para importarla tal como está, o elige otro tipo."

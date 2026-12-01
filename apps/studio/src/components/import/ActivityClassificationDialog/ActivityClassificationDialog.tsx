@@ -103,7 +103,11 @@ export function ActivityClassificationDialog({
               </DialogTitle>
               <DialogDescription className="mt-1 text-xs">
                 {kind === "checks"
-                  ? <Trans>Their activity type is accepted, but they fail accessibility checks for it. Keep each type, or choose another.</Trans>
+                  ? <Plural
+                      value={items.length}
+                      one="Its activity type is accepted, but the page fails accessibility checks for it. Keep the type, or choose another."
+                      other="Their activity type is accepted, but they fail accessibility checks for it. Keep each type, or choose another."
+                    />
                   : kind === "mixed"
                     ? <Trans>Some pages need an activity type, and others fail accessibility checks for theirs. Tell ADT Studio what each one is.</Trans>
                     : <Trans>These pages have controls a learner can use. Tell ADT Studio what each one is.</Trans>}

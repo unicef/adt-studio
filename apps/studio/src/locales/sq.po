@@ -191,6 +191,10 @@ msgstr "{0, plural, one {I shkëputur. # Worker i një libri të ndarë mund të
 msgid "{0, plural, one {hour} other {hours}}"
 msgstr "{0, plural, one {orë} other {orë}}"
 
+#. placeholder {0}: items.length
+msgid "{0, plural, one {Its activity type is accepted, but the page fails accessibility checks for it. Keep the type, or choose another.} other {Their activity type is accepted, but they fail accessibility checks for it. Keep each type, or choose another.}}"
+msgstr "{0, plural, one {Lloji i aktivitetit të faqes pranohet, por ajo nuk i kalon kontrollet e aksesueshmërisë për këtë lloj. Mbani llojin ose zgjidhni një tjetër.} other {Lloji i tyre i aktivitetit pranohet, por ato nuk kalojnë kontrollet e aksesueshmërisë për këtë lloj. Mbani çdo lloj ose zgjidhni një tjetër.}}"
+
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Shqyrto # koment} other {Shqyrto # komente}}"
@@ -918,6 +922,9 @@ msgstr "{unresolvedCount, plural, one {Zgjidhni një lloj për # faqe aktiviteti
 
 msgid "{unresolvedCount, plural, one {Confirm # activity page} other {Confirm # activity pages}}"
 msgstr "{unresolvedCount, plural, one {Konfirmoni # faqe aktiviteti} other {Konfirmoni # faqe aktiviteti}}"
+
+msgid "{unresolvedCount, plural, one {Its activity type is accepted, but the page fails accessibility checks for it. Import can’t start until you confirm the page: keep its type, or choose another.} other {Their activity type is accepted, but they fail accessibility checks for it. Import can’t start until you confirm each page: keep its type, or choose another.}}"
+msgstr "{unresolvedCount, plural, one {Lloji i aktivitetit të faqes pranohet, por ajo nuk i kalon kontrollet e aksesueshmërisë për këtë lloj. Importi nuk mund të fillojë derisa të konfirmoni faqen: mbani llojin e saj ose zgjidhni një tjetër.} other {Lloji i tyre i aktivitetit pranohet, por ato nuk kalojnë kontrollet e aksesueshmërisë për këtë lloj. Importi nuk mund të fillojë derisa të konfirmoni çdo faqe: mbani llojin e saj ose zgjidhni një tjetër.}}"
 
 msgid "{unresolvedCount, plural, one {Review # activity page} other {Review # activity pages}}"
 msgstr "{unresolvedCount, plural, one {Rishikoni # faqe aktiviteti} other {Rishikoni # faqe aktiviteti}}"
@@ -14043,11 +14050,11 @@ msgstr "Fjalët qëndrojnë mbi figura, prandaj e mbajmë faqen tuaj siç ësht�
 msgid "The world before us"
 msgstr "Bota para nesh"
 
-msgid "Their activity type is accepted, but they fail accessibility checks for it. Import can’t start until you confirm each page: keep its type, or choose another."
-msgstr "Lloji i tyre i aktivitetit pranohet, por ato nuk kalojnë kontrollet e aksesueshmërisë për këtë lloj. Importi nuk mund të fillojë derisa të konfirmoni çdo faqe: mbani llojin e saj ose zgjidhni një tjetër."
+#~ msgid "Their activity type is accepted, but they fail accessibility checks for it. Import can’t start until you confirm each page: keep its type, or choose another."
+#~ msgstr "Lloji i tyre i aktivitetit pranohet, por ato nuk kalojnë kontrollet e aksesueshmërisë për këtë lloj. Importi nuk mund të fillojë derisa të konfirmoni çdo faqe: mbani llojin e saj ose zgjidhni një tjetër."
 
-msgid "Their activity type is accepted, but they fail accessibility checks for it. Keep each type, or choose another."
-msgstr "Lloji i tyre i aktivitetit pranohet, por ato nuk kalojnë kontrollet e aksesueshmërisë për këtë lloj. Mbani çdo lloj ose zgjidhni një tjetër."
+#~ msgid "Their activity type is accepted, but they fail accessibility checks for it. Keep each type, or choose another."
+#~ msgstr "Lloji i tyre i aktivitetit pranohet, por ato nuk kalojnë kontrollet e aksesueshmërisë për këtë lloj. Mbani çdo lloj ose zgjidhni një tjetër."
 
 msgid "Their activity type is accepted. Confirm each page to import it as it is, or choose another type."
 msgstr "Lloji i tyre i aktivitetit pranohet. Konfirmoni çdo faqe për ta importuar ashtu siç është, ose zgjidhni një lloj tjetër."

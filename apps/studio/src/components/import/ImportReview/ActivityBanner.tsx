@@ -60,7 +60,11 @@ export function ActivityBanner({
       <div className="flex flex-col gap-2.5 px-3.5 pb-3.5 pt-3 text-[12.5px]">
         <p className="text-muted-foreground">
           {kind === "checks"
-            ? <Trans>Their activity type is accepted, but they fail accessibility checks for it. Import can’t start until you confirm each page: keep its type, or choose another.</Trans>
+            ? <Plural
+                value={unresolvedCount}
+                one="Its activity type is accepted, but the page fails accessibility checks for it. Import can’t start until you confirm the page: keep its type, or choose another."
+                other="Their activity type is accepted, but they fail accessibility checks for it. Import can’t start until you confirm each page: keep its type, or choose another."
+              />
             : kind === "mixed"
               ? <Trans>Some pages need an activity type, and others fail accessibility checks for theirs. Import can’t start until each page is reviewed.</Trans>
               : <Trans>Import can’t start until each page has a type. Pick them yourself, or give the instructions to your AI assistant.</Trans>}
