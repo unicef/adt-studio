@@ -817,7 +817,7 @@ export { imageFileExtension, ImageAspectRatio, GeneratedImagePayload, ValidatedG
 export { OutputSource, OutputReference, OutputInputEvidence, OutputReview, OutputMetadata, OutputKind, OutputIdentity, OutputWarning, OutputLocation, OutputStatus, OutputSelection, OutputReviewRequest, OutputSummary, OutputScopeSummary, OutputSummaries, OutputStageSummaryResponse, BookWriterOwner, BookWriterReservation } from "./output-freshness.js"
 
 export { CATALOG_OUTPUT_NODES } from "./pipeline-effects.js"
-export { EXTRACT_OWNED_NODES, EXTRACT_RETAINED_CONFIG_NODES, LEGACY_OUTPUT_BASELINE_NODE } from "./pipeline-effects.js"
+export { EXTRACT_OWNED_NODES, EXTRACT_CONTENT_TOKEN_NODES, EXTRACT_RETAINED_CONFIG_NODES, LEGACY_OUTPUT_BASELINE_NODE } from "./pipeline-effects.js"
 export { ExtractRerunAction, ExtractRerunBlockedReason, ExtractRerunRequest, ExtractRerunStatus, ExtractRerunDiscards } from "./extraction-rerun.js"
 export { ExtractContentToken } from "./extraction-rerun.js"
 

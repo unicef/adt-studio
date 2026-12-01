@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 import {
   CATALOG_OUTPUT_NODES,
+  EXTRACT_CONTENT_TOKEN_NODES,
+  EXTRACT_OWNED_NODES,
   STAGE_OUTPUT_NODES,
   IMAGE_SET_CHANGE_CLEAR_NODE_TYPES,
   IMAGE_SET_CHANGE_CLEAR_STAGES,
@@ -105,6 +107,11 @@ describe("pipeline effects", () => {
     expect(STAGE_OUTPUT_NODES.extract).toContain("source-assessment")
     expect(getCacheResourcesForNode("source-assessment")).toEqual(["books", "book", "pages"])
     expect(getCacheResourcesForNode("source-assessment")).toEqual(getCacheResourcesForNode("extract"))
+  })
+
+  it("AC-42: source-assessment is Extract-owned but outside the content token", () => {
+    expect(EXTRACT_OWNED_NODES).toContain("source-assessment")
+    expect(EXTRACT_CONTENT_TOKEN_NODES).toEqual(EXTRACT_OWNED_NODES.filter(node => node !== "source-assessment"))
   })
 
   it("names source-assessment in a clear list only when the run starts at extract", () => {

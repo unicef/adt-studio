@@ -18,8 +18,9 @@ export type PipelineNodeName =
   // Sub-product of the `extract` step — the source PDF assessment
   // (SPEC-0021), derived from the extraction inventory and never part of it:
   // no extraction manifest lists it and writing one never invalidates reuse.
-  // Its versions are cleared only by `clearExtractedData`, never through the
-  // clear lists derived below.
+  // It is Extract-owned (`EXTRACT_OWNED_NODES`), so a retry or a replace
+  // deletes its history with the extraction it describes, but it is left out
+  // of the content token (`EXTRACT_CONTENT_TOKEN_NODES`).
   | "source-assessment"
   // Sub-product of the `storyboard` step for fixed-layout books — the
   // positioned section tree used for fixed-layout rendering and the content
@@ -141,6 +142,14 @@ export const EXTRACT_OWNED_NODES: readonly string[] = [
   ...STAGE_OUTPUT_NODES.extract,
   "extraction-debug", "spread-suggestions", "font-profile", "type-scale",
 ]
+
+/** The Extract-owned nodes a retry or a replace is bound to (SPEC-0003
+ * "Consent and binding"). The source assessment is left out (SPEC-0021
+ * decision 34): it is derived from the extraction, never edited, and written
+ * again by every attempt, so a new version of it (a Reassess, a settings
+ * change) must not make a re-run request stale. */
+export const EXTRACT_CONTENT_TOKEN_NODES: readonly string[] =
+  EXTRACT_OWNED_NODES.filter(node => node !== "source-assessment")
 
 /** Configuration and bookkeeping an Extract re-run keeps. */
 export const EXTRACT_RETAINED_CONFIG_NODES: readonly string[] = [
