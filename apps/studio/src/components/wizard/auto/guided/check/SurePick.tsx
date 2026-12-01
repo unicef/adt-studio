@@ -38,7 +38,7 @@ const PICK_FOCUS_MS = 1500
 /** "Recommended" on the engine's own pick, "Your pick" once the user changed it. */
 function PickTag({ changed }: { changed: boolean }) {
   return (
-    <span className="inline-flex w-fit items-center gap-1 whitespace-nowrap rounded-full bg-[var(--gd-step)] px-2.5 py-0.5 text-[12px] font-semibold text-primary-foreground">
+    <span className="inline-flex w-fit items-center gap-1 whitespace-nowrap rounded-full bg-brand-700 px-2.5 py-0.5 text-[12px] font-semibold text-primary-foreground">
       <Check className="size-3 stroke-[3]" />
       {changed ? <Trans>Your pick</Trans> : <Trans>Recommended</Trans>}
     </span>

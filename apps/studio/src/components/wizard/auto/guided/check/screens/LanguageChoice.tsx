@@ -48,7 +48,7 @@ function VarietyChip({ label, on, tabbable = on, note, onPick }: { label: ReactN
       onClick={onPick}
       className={cn(
         "inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-medium ring-1 transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 motion-reduce:transition-none",
-        on ? "bg-brand-600 text-white shadow-[0_4px_12px_-6px_rgba(43,127,255,0.7)] ring-brand-600" : "bg-card text-foreground ring-foreground/15 hover:bg-brand-50 hover:ring-brand-300",
+        on ? "bg-brand-700 text-primary-foreground shadow-[0_4px_12px_-6px_rgba(43,127,255,0.7)] ring-brand-700" : "bg-card text-foreground ring-foreground/15 hover:bg-brand-50 hover:ring-brand-300",
       )}
     >
       {on && <Check aria-hidden className="size-3.5 stroke-[3] animate-in zoom-in-50 duration-200 motion-reduce:animate-none" />}
@@ -236,7 +236,7 @@ export function LanguageChoice({ code, picked, found, source, missing, onPick }:
                   <Trans>Which variety?</Trans>
                 </span>
                 {missing && (
-                  <span className="rounded-full bg-[var(--gd-step)] px-2 py-0.5 text-[11.5px] font-semibold text-primary-foreground">
+                  <span className="rounded-full bg-brand-700 px-2 py-0.5 text-[11.5px] font-semibold text-primary-foreground">
                     <Trans>Required</Trans>
                   </span>
                 )}

@@ -207,7 +207,7 @@ function CardBody({ o, options, rec, page, file, show }: BodyProps) {
                 onClick={() => setTopic(x.id)}
                 className={cn(
                   "h-8 rounded-full px-3.5 text-[13px] font-medium ring-1 transition-colors",
-                  topic === x.id ? "bg-brand-600 text-white ring-brand-600" : "bg-card text-foreground ring-border hover:bg-brand-50 hover:ring-brand-300",
+                  topic === x.id ? "bg-brand-700 text-primary-foreground ring-brand-700" : "bg-card text-foreground ring-border hover:bg-brand-50 hover:ring-brand-300",
                 )}
               >
                 {x.label}
