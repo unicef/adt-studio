@@ -6,6 +6,7 @@ import { openCoordinatedDatabase } from "./database-admission.js"
 import { BookRecoveryCopyAudit, BookFontRegistry, FONT_REGISTRY_NODE, FONT_REGISTRY_ITEM_ID, ExtractionManifest, PROJECT_IDENTITY_FILE, ProjectIdentity, type ExtractionInputs } from "@adt/types"
 import { assertBookWriter, BookBusyError, isBookWriterArtifact } from "./book-writer.js"
 import { ExtractionAdmissionError } from "./extraction-error.js"
+import { SETUP_RECOMMENDATION_FILE, SETUP_RECOMMENDER_LOG_STEP, setupNoteImageHashes } from "./setup-notes.js"
 import { isConfigRecoveryEvidence, readSectioningLifecycle, SECTIONING_LIFECYCLE } from "./sectioning-transition.js"
 
 export const EXTRACTION_MANIFEST_FILE = "extraction.json"
@@ -67,19 +68,26 @@ function readDatabase<T>(bookDir: string, read: (db: sqlite.Database) => T): T {
 
 /** A recovered initial project may retain quarantined lock evidence. This
  * exempts only the typed audit and byte-verified locks, never ordinary content
- * or a retained extraction record. The normal file/DB emptiness checks remain. */
-function isInitialRecoveryEvidence(bookDir: string, name: string): boolean {
+ * or a retained extraction record. The normal file/DB emptiness checks remain.
+ * The Extract-only inspection alone passes `retainedRecord` to also accept the
+ * byte-verified extraction record a recovery copy keeps beside its audit. */
+export function isInitialRecoveryEvidence(bookDir: string, name: string, retainedRecord = false): boolean {
   if (!/^\.book-recovery-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(name)) return false
   try {
     const folder = path.join(bookDir, name)
     if (!fs.lstatSync(folder).isDirectory()) return false
     const entries = fs.readdirSync(folder)
-    if (!entries.includes("audit.json") || entries.some(entry => !["audit.json", "locks"].includes(entry))) return false
+    const allowed = ["audit.json", "locks", ...(retainedRecord ? [EXTRACTION_MANIFEST_FILE] : [])]
+    if (!entries.includes("audit.json") || entries.some(entry => !allowed.includes(entry))) return false
     const auditFile = path.join(folder, "audit.json"), stat = fs.lstatSync(auditFile)
     if (!stat.isFile() || stat.nlink !== 1) return false
     const audit = BookRecoveryCopyAudit.parse(JSON.parse(fs.readFileSync(auditFile, "utf8")))
     const files = new Map(audit.files.map(file => [file.path, file.sha256]))
     if (files.size !== audit.files.length) return false
+    if (entries.includes(EXTRACTION_MANIFEST_FILE)) {
+      const record = path.join(folder, EXTRACTION_MANIFEST_FILE), recordStat = fs.lstatSync(record)
+      if (!recordStat.isFile() || recordStat.nlink !== 1 || files.get(EXTRACTION_MANIFEST_FILE) !== extractionHash(fs.readFileSync(record))) return false
+    }
     const locks = path.join(folder, "locks")
     if (!entries.includes("locks")) return true
     if (!fs.lstatSync(locks).isDirectory()) return false
@@ -93,11 +101,22 @@ function isInitialRecoveryEvidence(bookDir: string, name: string): boolean {
   } catch { return false }
 }
 
+/** Files of uploaded fonts named by any retained registry version. Throws when
+ * a version does not parse; callers treat that as unrecognized content. */
+export function registeredUploadFontFiles(db: sqlite.Database): Set<string> {
+  const rows = db.all("SELECT data FROM node_data WHERE node = ? AND item_id = ?", [FONT_REGISTRY_NODE, FONT_REGISTRY_ITEM_ID]) as Array<{ data: string }>
+  return new Set(rows.flatMap((row) => BookFontRegistry.parse(JSON.parse(row.data)).fonts
+    .filter((font) => font.source === "upload").flatMap((font) => font.faces.map((face) => face.file))))
+}
+const DEBUG_IMAGE_NAME = /^([0-9a-f]{16})\.png$/
+
 function assertInitialDestination(bookDir: string, sourceHash: string): void {
   const label = path.basename(bookDir)
   const allowedFiles = new Set([`${label}.pdf`, `${label}.db`, `${label}.db-wal`, `${label}.db-shm`, "config.yaml", "part.json", ".book-writer.json"])
   const emptyDirectories = new Set(["images", ".debug-images", "videos", `${label}.db.lock`, ".book-writer.json.recovery"])
   const fontFiles = new Set<string>()
+  let setupNotes = false
+  const debugImages = new Set<string>()
   for (const entry of fs.readdirSync(bookDir, { withFileTypes: true })) {
     if (entry.isSymbolicLink()) throw new ExtractionAdmissionError("EXTRACTION_LEGACY")
     if (isBookWriterArtifact(bookDir, entry.name)) continue
@@ -118,6 +137,23 @@ function assertInitialDestination(bookDir: string, sourceHash: string): void {
       } catch { throw new ExtractionAdmissionError("EXTRACTION_LEGACY") }
       continue
     }
+    if (entry.isFile() && entry.name === SETUP_RECOMMENDATION_FILE) {
+      try {
+        const notes = JSON.parse(fs.readFileSync(path.join(bookDir, entry.name), "utf8")) as unknown
+        if (typeof notes !== "object" || notes === null || typeof (notes as { recommendation?: unknown }).recommendation !== "object") throw new Error("Not setup notes")
+      } catch { throw new ExtractionAdmissionError("EXTRACTION_LEGACY") }
+      setupNotes = true
+      continue
+    }
+    // The setup notes' page images: each must be named by one of their LLM log rows (checked below).
+    if (entry.isDirectory() && entry.name === ".debug-images" && fs.readdirSync(path.join(bookDir, entry.name)).length > 0) {
+      for (const image of fs.readdirSync(path.join(bookDir, entry.name), { withFileTypes: true })) {
+        const hash = image.isFile() ? DEBUG_IMAGE_NAME.exec(image.name)?.[1] : undefined
+        if (!hash) throw new ExtractionAdmissionError("EXTRACTION_LEGACY")
+        debugImages.add(hash)
+      }
+      continue
+    }
     if (entry.isDirectory() && entry.name === "fonts") {
       // Uploaded fonts are initial configuration inputs, but the directory is
       // not a blanket exception for unknown content or symlinks. Validate its
@@ -128,33 +164,43 @@ function assertInitialDestination(bookDir: string, sourceHash: string): void {
       }
       continue
     }
-    // Cache and local prompt overrides are inputs, not an extraction history.
-    if (entry.isDirectory() && [".cache", "prompts"].includes(entry.name)) continue
+    // Cache and local prompt and template overrides are inputs, not an
+    // extraction history.
+    if (entry.isDirectory() && [".cache", "prompts", "templates"].includes(entry.name)) continue
     if (entry.isDirectory() && emptyDirectories.has(entry.name) && fs.readdirSync(path.join(bookDir, entry.name)).length === 0) continue
     if (!entry.isFile() || !allowedFiles.has(entry.name)) throw new ExtractionAdmissionError("EXTRACTION_LEGACY")
   }
   const pdf = path.join(bookDir, `${label}.pdf`)
   if (fs.existsSync(pdf) && extractionHash(fs.readFileSync(pdf)) !== sourceHash) throw new ExtractionAdmissionError("EXTRACTION_SOURCE_CHANGED")
+  if (debugImages.size && !setupNotes) throw new ExtractionAdmissionError("EXTRACTION_LEGACY")
   if (!fs.existsSync(path.join(bookDir, `${label}.db`))) {
-    if (fontFiles.size) throw new ExtractionAdmissionError("EXTRACTION_LEGACY")
+    if (fontFiles.size || debugImages.size) throw new ExtractionAdmissionError("EXTRACTION_LEGACY")
     return
   }
   try {
     readDatabase(bookDir, (db) => {
       if (fontFiles.size) {
-        const rows = db.all("SELECT data FROM node_data WHERE node = ? AND item_id = ?", [FONT_REGISTRY_NODE, FONT_REGISTRY_ITEM_ID]) as Array<{ data: string }>
-        const registered = new Set(rows.flatMap((row) => BookFontRegistry.parse(JSON.parse(row.data)).fonts
-          .filter((font) => font.source === "upload").flatMap((font) => font.faces.map((face) => face.file))))
+        const registered = registeredUploadFontFiles(db)
         if ([...fontFiles].some((file) => !registered.has(file))) throw new ExtractionAdmissionError("EXTRACTION_LEGACY")
       }
       const tables = db.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'") as Array<{ name: string }>
       for (const { name } of tables) {
         if (name === "schema_version") continue
+        if (name === "llm_log" && setupNotes) {
+          // Only the setup notes' own AI calls, and every image left in .debug-images named by one of them.
+          if (db.get("SELECT 1 FROM llm_log WHERE step IS NOT ? LIMIT 1", [SETUP_RECOMMENDER_LOG_STEP])) throw new ExtractionAdmissionError("EXTRACTION_LEGACY")
+          const named = setupNoteImageHashes(db)
+          if ([...debugImages].some((hash) => !named.has(hash))) throw new ExtractionAdmissionError("EXTRACTION_LEGACY")
+          debugImages.clear()
+          continue
+        }
         const query = name === "node_data" || name === "node_current"
           ? `SELECT 1 FROM ${name} WHERE node NOT IN ('metadata', 'font-registry', 'font-assignment') LIMIT 1`
           : `SELECT 1 FROM "${name.replaceAll('"', '""')}" LIMIT 1`
         if (db.get(query)) throw new ExtractionAdmissionError("EXTRACTION_LEGACY")
       }
+      // Images with no setup AI calls in the log to name them.
+      if (debugImages.size) throw new ExtractionAdmissionError("EXTRACTION_LEGACY")
     })
   } catch (error) { if (error instanceof BookBusyError) throw error; throw new ExtractionAdmissionError("EXTRACTION_LEGACY") }
 }

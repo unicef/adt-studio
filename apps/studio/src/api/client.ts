@@ -72,6 +72,8 @@ import type {
   PublishComment,
   PublishStepId,
   PublishStepStatus,
+  SetupRecommendation,
+  SetupRecommendationWarning,
 } from "@adt/types"
 import type { ExportFormat } from "@/components/pipeline/stages/export/export-formats"
 import {
@@ -408,6 +410,8 @@ export interface RunStagesOptions {
   /** How to react when a page fails inside a per-page step. The Studio sends
    *  "ask" so page errors surface an interactive skip/stop dialog. */
   pageErrorPolicy?: "ask" | "stop"
+  /** Extract re-run action, only on a run from Extract to Extract (SPEC-0003 RAC-21). */
+  extraction?: import("@adt/types").ExtractRerunRequest
 }
 
 export function getProviders(): Promise<ProvidersResponse> {
@@ -615,7 +619,29 @@ export interface AiEditHistoryTurn {
   instruction: string
   attempts: Array<{ reasoning: string; timestamp: string; cached: boolean }>
   verify?: { applied: boolean; reason: string }
+  unsupported?: { reason: string }
 }
+
+export interface AiEditVerification {
+  applied: boolean
+  reason: string
+}
+
+export type AiEditResult =
+  | {
+      status: "applied"
+      html: string
+      reasoning: string
+      activityAnswers?: Record<string, string>
+      verification?: AiEditVerification
+      sectionIndex?: number
+    }
+  | {
+      status: "unsupported"
+      reason: string
+      reasoning: string
+      sectionIndex?: number
+    }
 
 export interface PageDetail {
   sectioningSynchronization?: import("@adt/types").SectioningSynchronization | null
@@ -802,6 +828,27 @@ export interface TextCatalogResponse {
   unavailableTranslations?: string[]
   translationSourceSignatures?: Record<string, string>
   speechTexts: Record<string, { entries: CoreTtsCatalogEntry[]; version: number; sourceSignature: string }>
+}
+
+export interface ElementAudioEntry {
+  nodeId: string
+  text: string
+  /** Page whose artifact row authored this entry (page membership). */
+  sourcePageId: string
+  /** Set when Speech Preparation failed for this script in any language. */
+  preparationFailure?: { reason?: string }
+}
+
+export interface ElementAudioPageView {
+  pageId: string
+  versions: Record<string, number>
+  entries: ElementAudioEntry[]
+}
+
+export interface ElementAudioSaveEntry {
+  nodeId: string
+  text: string
+  sourcePageId: string
 }
 
 export interface TranslationEvaluationStatusResponse {
@@ -1391,14 +1438,28 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  createBook: (label: string, pdf: File, config?: Record<string, unknown>) => {
+  /** Auto mode (issue #333): settings recommended from the PDF before the book exists. */
+  recommendSetup: async (pdf: File, apiKey: string, signal?: AbortSignal) => {
+    const formData = new FormData()
+    formData.append("pdf", pdf)
+    return request<SetupRecommendation>("/setup-recommendation", {
+      method: "POST",
+      headers: await buildApiHeaders(apiKey),
+      body: formData,
+      signal,
+    })
+  },
+
+  createBook: (label: string, pdf: File, config?: Record<string, unknown>, setupRecommendationId?: string) => {
     const formData = new FormData()
     formData.append("label", label)
     formData.append("pdf", pdf)
     if (config) {
       formData.append("config", JSON.stringify(config))
     }
-    return request<BookSummary>("/books", {
+    if (setupRecommendationId) formData.append("setupRecommendationId", setupRecommendationId)
+    // The book is made even when its setup recommendation can't be saved with it; the warning says why.
+    return request<BookSummary & { setupRecommendationWarning?: SetupRecommendationWarning }>("/books", {
       method: "POST",
       body: formData,
     })
@@ -1700,13 +1761,7 @@ export const api = {
     baseVersion: number,
     renderingBaseVersion: number,
   ) =>
-    request<{
-      taskId?: string
-      status?: string
-      html?: string
-      reasoning?: string
-      activityAnswers?: Record<string, string>
-    }>(
+    request<{ taskId: string; status: "submitted" } | AiEditResult>(
       `/books/${label}/pages/${pageId}/sections/${sectionIndex}/ai-edit`,
       {
         method: "POST",
@@ -2133,6 +2188,19 @@ export const api = {
   getTextCatalog: (label: string) =>
     request<TextCatalogResponse | null>(`/books/${label}/text-catalog`),
 
+  getElementAudio: (label: string, pageId: string) =>
+    request<ElementAudioPageView>(`/books/${label}/pages/${pageId}/element-audio`),
+
+  updateElementAudio: (
+    label: string,
+    pageId: string,
+    data: { versions: Record<string, number>; entries: ElementAudioSaveEntry[] },
+  ) =>
+    request<ElementAudioPageView>(`/books/${label}/pages/${pageId}/element-audio`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+
   getEasyRead: (label: string) =>
     request<EasyReadResponse | null>(`/books/${label}/easy-read`),
 
@@ -2221,6 +2289,8 @@ export const api = {
       pendingDecisions: PendingDecision[]
       coverage?: import("@adt/types").StoryboardCoverage
       protectedWork?: Array<import("@adt/types").AuthoredReplacement & { pageNumber?: number }>
+      /** Which Extract re-run actions the book allows (SPEC-0003 RAC-24). */
+      extractRerun?: import("@adt/types").ExtractRerunStatus
     }>(`/books/${label}/step-status`, { signal }),
 
   getTTS: (label: string) =>
