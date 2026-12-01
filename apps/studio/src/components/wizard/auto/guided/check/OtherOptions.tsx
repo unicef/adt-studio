@@ -1,4 +1,4 @@
-import { type ReactNode } from "react"
+import { type ReactNode, type Ref } from "react"
 import { Trans } from "@lingui/react/macro"
 import { ChevronDown } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -22,10 +22,11 @@ export function Fold({ open, id, children, className }: { open: boolean; id?: st
 }
 
 /** The "Other options" row under a recommended answer: a section header that opens the other answers below it. */
-export function OthersToggle({ open, onToggle, controls }: { open: boolean; onToggle: () => void; controls: string }) {
+export function OthersToggle({ ref, open, onToggle, controls }: { ref?: Ref<HTMLButtonElement>; open: boolean; onToggle: () => void; controls: string }) {
   return (
     <div className="border-t border-border pt-2">
       <button
+        ref={ref}
         type="button"
         aria-expanded={open}
         aria-controls={controls}

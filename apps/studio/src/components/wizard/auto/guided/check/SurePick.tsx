@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react"
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { Trans } from "@lingui/react/macro"
 import { Check } from "lucide-react"
 import type { SetupRecommendation } from "@adt/types"
@@ -31,6 +31,9 @@ export function Picture({ rec, look, page, file, className }: { rec: SetupRecomm
 function fitWidth(box: { w: number; h: number }): number {
   return Math.max(80, Math.min(box.w - 28, ((box.h - 28) * SCREEN.desktop.w) / SCREEN.desktop.h))
 }
+
+/** How long after a pick in Other options a lost focus is still put back on its row. */
+const PICK_FOCUS_MS = 1500
 
 /** "Recommended" on the engine's own pick, "Your pick" once the user changed it. */
 function PickTag({ changed }: { changed: boolean }) {
@@ -76,6 +79,20 @@ export function SurePick({ picture, pictureKey, label, title, term, hint, result
   }, [rescaling, open])
   const optionsId = useId()
   const says = useCheckSays()
+  // Picking one of the other options swaps it into the card above, so the card pressed leaves the
+  // list (and focus with it): focus goes to the Other options row instead of the page's top.
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  const picked = useRef(0)
+  useEffect(() => {
+    if (!picked.current) return
+    const active = document.activeElement
+    if (active && active !== document.body && active.isConnected) {
+      if (performance.now() - picked.current > PICK_FOCUS_MS) picked.current = 0
+      return
+    }
+    picked.current = 0
+    toggleRef.current?.focus({ preventScroll: true })
+  })
   const card = (
       <section className={cn("flex flex-col gap-5 lg:flex-row lg:items-center lg:gap-8", says != null ? "rounded-[16px] bg-[var(--lc-stage,var(--muted))] p-4 lg:p-5" : "lc-surface p-4 sm:p-5 lg:p-6")}>
         {picture && (
@@ -114,9 +131,9 @@ export function SurePick({ picture, pictureKey, label, title, term, hint, result
       {after && <div className={cn(says != null && UNDER_REPLY)}>{after}</div>}
       {others && (
         <div className={cn("flex flex-col gap-3", says != null && UNDER_REPLY)}>
-          <OthersToggle open={open} onToggle={toggle} controls={optionsId} />
+          <OthersToggle ref={toggleRef} open={open} onToggle={toggle} controls={optionsId} />
           <Fold open={open} id={optionsId}>
-            <div className="pb-1 pt-1">
+            <div className="pb-1 pt-1" onClickCapture={() => (picked.current = performance.now())}>
               <CompactOptionsContext.Provider value="others">{children}</CompactOptionsContext.Provider>
             </div>
           </Fold>

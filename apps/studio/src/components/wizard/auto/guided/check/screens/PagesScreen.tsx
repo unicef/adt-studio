@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react"
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react"
 import { useStore } from "@tanstack/react-form"
 import { Plural, Trans, useLingui } from "@lingui/react/macro"
 import { FileText, Scissors, Users } from "lucide-react"
@@ -109,7 +109,20 @@ export function PagesScreen({ pageCount }: { pageCount: number }) {
     if (grab.current === 0) return setRange(Math.min(end, b === end ? a : b), end)
     setRange(a, b)
   }
-  const setScope = (next: "whole" | "split") => {
+  // The button pressed for Split, Convert it here or Use all pages goes away with the change: focus
+  // goes to what takes its place (the other of Split / Convert it here, or the pages now chosen).
+  const splitButton = useRef<HTMLButtonElement>(null)
+  const hereButton = useRef<HTMLButtonElement>(null)
+  const chosenText = useRef<HTMLSpanElement>(null)
+  const refocus = useRef<"split" | "here" | "chosen" | null>(null)
+  useEffect(() => {
+    const to = refocus.current
+    if (!to) return
+    refocus.current = null
+    ;(to === "split" ? splitButton : to === "here" ? hereButton : chosenText).current?.focus()
+  }, [scope])
+  const setScope = (next: "whole" | "split", focus: "split" | "here" | "chosen") => {
+    refocus.current = focus
     form.setFieldValue("scope", next)
     form.setFieldValue("startPage", "1")
     form.setFieldValue("endPage", String(total))
@@ -123,16 +136,16 @@ export function PagesScreen({ pageCount }: { pageCount: number }) {
             <Plural value={pageCount} one="This PDF has # page." other="This PDF has # pages." />
           </span>
           <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="text-[22px] font-semibold leading-tight tracking-[-0.01em] lg:text-[26px]">
+            <span ref={chosenText} tabIndex={-1} className="text-[22px] font-semibold leading-tight tracking-[-0.01em] outline-none lg:text-[26px]">
               {split ? <Trans>Split into parts</Trans> : whole ? <Plural value={pageCount} one="The only page" other="All # pages" /> : start === end ? <Trans>Page {start}</Trans> : <Trans>Pages {start}–{end}</Trans>}
             </span>
             {split ? (
-              <button type="button" onClick={() => setScope("whole")} className={cn("shrink-0 text-[13.5px]", SCOPE_LINK)}>
+              <button ref={hereButton} type="button" onClick={() => setScope("whole", "split")} className={cn("shrink-0 text-[13.5px]", SCOPE_LINK)}>
                 <Trans>Convert it here instead</Trans>
               </button>
             ) : (
               !whole && (
-                <button type="button" onClick={() => setScope("whole")} className={cn("shrink-0 text-[13.5px]", SCOPE_LINK)}>
+                <button type="button" onClick={() => setScope("whole", "chosen")} className={cn("shrink-0 text-[13.5px]", SCOPE_LINK)}>
                   <Trans>Use all pages</Trans>
                 </button>
               )
@@ -197,7 +210,7 @@ export function PagesScreen({ pageCount }: { pageCount: number }) {
               <Trans>Split it into parts: each person converts some of the pages, and the parts come back together in this book.</Trans>
             </span>
           </span>
-          <button type="button" onClick={() => setScope("split")} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-[12px] px-3.5 text-[14px] font-medium ring-1 ring-border transition-colors hover:bg-[var(--lc-bubble)]">
+          <button ref={splitButton} type="button" onClick={() => setScope("split", "here")} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-[12px] px-3.5 text-[14px] font-medium ring-1 ring-border transition-colors hover:bg-[var(--lc-bubble)]">
             <Scissors aria-hidden className="size-4" />
             <Trans>Split into parts</Trans>
           </button>
