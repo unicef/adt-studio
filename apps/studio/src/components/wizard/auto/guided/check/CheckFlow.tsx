@@ -178,6 +178,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
   const became = useBecameDone(run)
   const kind = run ? endKind(run) : null
   // Cheer only when the book is fully set up: its conversion can start, or it is split for sharing.
+  // Thinking only while it is being set up; set up with something left to do, it is back to its hello pose.
   const cheer = kind === "started" || kind === "split"
   // Two questions on Activities: the screen's name is its title, the assistant speaks once under it, and each question is a sub-heading.
   const titled = at === "pages" || (at === "activities" && facts.length > 1)
@@ -194,7 +195,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
     body = (
       <div className="flex flex-col gap-4 [@media(max-height:820px)]:gap-2">
         {says != null && (
-          <AssistantSays pose={cheer ? "celebrate" : run ? "thinking" : "hello"} hop={became && cheer}>
+          <AssistantSays pose={cheer ? "celebrate" : kind === "saving" ? "thinking" : "hello"} hop={became && cheer}>
             {says}
           </AssistantSays>
         )}
