@@ -31,7 +31,7 @@ ADR 024 belongs to merged [SPEC-0001 / PR #879](https://github.com/unicef/adt-st
 21. [Context-Aware Top Bar Button](#021-context-aware-top-bar-button)
 22. [Unified Stage/Step Status via useBookRun](#022-unified-stagestep-status-via-usebookrun)
 23. [Visual Refinement + File-Based Debug Screenshots](#023-visual-refinement--file-based-debug-screenshots)
-24. [Catalog-Based Freshness from Saved Input Signatures (proposed)](#adr-024)
+24. [Catalog-Based Freshness from Saved Input Signatures (proposed; #1205 extension draft)](#adr-024)
 25. [Sectioning generation preferences, scoped reset and per-page publication](#025-sectioning-mode-changes-preserve-content-and-gate-rendering)
 
 <!-- ADR-025–027 are claimed by the open #884/#886/#887 stack; ADR-028 follows. -->
@@ -958,6 +958,30 @@ physical assets referenced by history independently of disposable caches.
 #735 is partially addressed. #131's inline generation is deferred in favor of a
 separate action after saving. #619 and #626 remain background/deferred.
 
+### #1205 extension proposed 2026-12-02 — not approved
+
+The [SPEC-0001 amendment](specs/SPEC-0001-per-section-staleness.md#1205-amendment--draft-2026-12-02)
+proposes extending input-based reuse to Storyboard and later generators while
+retaining this ADR's existing catalog contract. Select stable output owners,
+disclose required context and wider fallback, and reuse valid accepted output
+before consulting the request cache. Equal publishable content creates no new
+content version; changed acceptance evidence is recorded separately.
+
+An explicit fresh attempt would bypass all request-cache reads, including legacy
+and retry reads, and promote accepted exact-key results only after guarded
+publication. A retry answer would not be aliased under a prompt it did not answer;
+successful fresh publication supersedes older eligible cache results, with
+recoverable promotion after a crash. Failure/cancellation/rejection preserves
+previous accepted work and cache. Calls, retries and reuse remain inspectable.
+
+Consequences: recipe evidence and publication-bound cache staging need focused
+implementation; no new dependency engine, lock or entity-overwrite exception.
+SPEC-0003 still owns source baselines/page-pair publication, #1204 owns pending
+Storyboard classification/consent, and #1206 owns source alignment. Section
+concurrency and sampling/early-stop changes are proposed deferrals; original-key
+retry aliasing is a proposed rejection. The spec's D1–9 require review. This is
+an amendment to ADR 024, not a new decided ADR or approval of deferred scope.
+
 ### Alternatives Considered
 
 - Whole-stage execution: fallback only with disclosed scope and the same protection,
@@ -1189,7 +1213,7 @@ authoritative store for that input; it is not a generated output, so it does not
 | 021 | Top bar button | Context-aware per stage | Per-stage inline buttons in sidebar |
 | 022 | Stage/step status | Unified `useBookRun()` with SSE cache-patching | Dual-source (local SSE state + query cache) |
 | 023 | Visual QA + debug screenshots | Screenshot-based refinement + file-backed debug images | Structural-only validation, DB BLOB storage |
-| 024 (proposed) | Downstream freshness | Catalog-based input signatures and scoped regeneration with existing caching | Whole-stage clearing, universal section flags, general dependency graph |
+| 024 (proposed; #1205 extension draft) | Freshness and regeneration | Catalog input signatures; proposed accepted Storyboard reuse and publication-bound fresh cache writes | Whole-stage clearing, universal stale flags, retry answers aliased under another request |
 | 025 (proposed) | Sectioning generation preferences and publication | Scoped versioned reset; ordinary per-page publication; shared ownership and coverage | Persisted mode gates, automatic replacement, all-run buffering |
 | 028 | Per-element authored fields with no catalog home | Dedicated versioned artifact, never a catalog output | Store in the derived text catalog |
 

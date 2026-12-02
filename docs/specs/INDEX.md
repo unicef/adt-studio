@@ -10,7 +10,7 @@ already holds its number — check both before taking one
 
 | Spec      | Title                                                           | Status | Owner       | Needed by |
 |-----------|-----------------------------------------------------------------|--------|-------------|-----------|
-| SPEC-0001 | Catalog-based freshness and scoped regeneration | in-review | @ksokolovic | Block 1 |
+| [SPEC-0001](SPEC-0001-per-section-staleness.md) | Catalog-based freshness and scoped regeneration | in-review | @ksokolovic | Block 1; #1205 amendment draft |
 | [SPEC-0002](SPEC-0002-manual-edit-preservation.md) | Manual-edit preservation for translation, quiz, sectioning, TOC | approved | @ksokolovic | Block 1   |
 | [SPEC-0003](SPEC-0003-sectioning-modes.md) | Sectioning modes — B1 generation preferences and safe publication | approved | @ksokolovic | Approver: @gbergengruen; Block 1; fresh CLI only; PR acceptance pending; B2 deferred |
 | SPEC-0004 | Style guide, Styles panel, token-enforced rendering             | draft  | TBD         | Block 2   |
@@ -31,6 +31,12 @@ existing #884-before-#880 merge order. This is not release verification.
 SPEC-0001 product clarifications were ratified in October 16 review Note 7; its
 status remains `in-review` pending integration approval and final historical-book
 acceptance. Development verification is not release verification.
+PR #879 is merged; those statements preserve its recorded acceptance limits.
+The [#1205 amendment](SPEC-0001-per-section-staleness.md#1205-amendment--draft-2026-12-02)
+is separately **draft**, with no approvers and no implementation authorization.
+It adds proposed AC-17–38; existing approvers and AC-1–16 do not approve the new
+selection/cache contract. Its [design review](../verification/spec-0001-1205-design-review.md)
+records current evidence, source coverage and the proposed implementation handoff.
 The [October 22 corrective evidence](../verification/spec-0001-oct22-timing-corrections.md)
 records legacy timing/editor fixes and clarifies which acceptance checks remain pending.
 The [develop integration evidence](../verification/spec-0001-develop-integration-2026-10-22.md)
