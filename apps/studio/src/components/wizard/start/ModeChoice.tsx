@@ -8,8 +8,6 @@ import { BetaTag } from "../core/BetaTag"
 import { Illustration } from "../core/Illustration"
 import { usePageScale } from "../core/usePageScale"
 import { useWide } from "../auto/guided/layout/useWide"
-import { Orb } from "../auto/guided/shared/Orb"
-import { useSerious } from "../auto/guided/shared/useSerious"
 import "../core/look.css"
 import "./start.css"
 
@@ -25,7 +23,7 @@ const NAMES = { auto: { card: "gd-bubble", art: "gd-orb" }, manual: { card: "st-
  * One way to set the book up: a single soft card (a button) with its picture, its name and one
  * line. `suggested` keeps its arrow in view, a quiet nudge; the other's arrow comes in on hover.
  */
-function Option({ artNode, way, picked, art, fallback, title, tag, text, suggested, index, onPick }: { /** Drawn instead of the `art` picture (serious mode: the orb). */ artNode?: ReactNode; way: "auto" | "manual"; picked: boolean; art: string; fallback: ReactNode; title: ReactNode; tag?: ReactNode; text: ReactNode; suggested?: boolean; index: number; onPick: () => void }) {
+function Option({ way, picked, art, fallback, title, tag, text, suggested, index, onPick }: { way: "auto" | "manual"; picked: boolean; art: string; fallback: ReactNode; title: ReactNode; tag?: ReactNode; text: ReactNode; suggested?: boolean; index: number; onPick: () => void }) {
   const id = useId()
   const names = picked ? NAMES[way] : null
   return (
@@ -46,7 +44,7 @@ function Option({ artNode, way, picked, art, fallback, title, tag, text, suggest
         className="grid h-[clamp(140px,22vh,210px)] shrink-0 place-items-center overflow-hidden px-6 pt-5"
       >
         <span className="st-art block h-full w-full" style={names?.art ? { viewTransitionName: names.art } : undefined}>
-          {artNode ?? <Illustration name={art} fallback={fallback} />}
+          <Illustration name={art} fallback={fallback} />
         </span>
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1.5 px-3 pr-16 pt-4 lg:px-4 lg:pr-[68px] lg:pt-5">
@@ -81,7 +79,6 @@ function Option({ artNode, way, picked, art, fallback, title, tag, text, suggest
  */
 export function ModeChoice({ onAuto, onManual, entrance = true }: { onAuto: () => void; onManual: () => void; entrance?: boolean }) {
   const { t } = useLingui()
-  const serious = useSerious()
   // Like the assistant's pages: centred in the window, scaled up on big windows, and the same
   // column as the assistant's, so the top bar doesn't move on the way in.
   const scroller = useRef<HTMLDivElement>(null)
@@ -125,7 +122,6 @@ export function ModeChoice({ onAuto, onManual, entrance = true }: { onAuto: () =
               index={1}
               suggested
               art="wizard-hello"
-              artNode={serious ? <span className="grid h-full w-full place-items-center"><Orb size={104} /></span> : undefined}
               fallback={<Sparkles className="size-10 text-brand-500" />}
               title={<Trans>With the assistant</Trans>}
               tag={<BetaTag quiet />}

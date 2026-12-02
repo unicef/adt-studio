@@ -1775,9 +1775,6 @@ msgstr "Adds the tables it needs. Anything already there is left alone."
 msgid "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 msgstr "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 
-msgid "ADT Assistant"
-msgstr "ADT Assistant"
-
 msgid "ADT Book"
 msgstr "ADT Book"
 
@@ -2353,12 +2350,6 @@ msgstr "Assigned"
 
 msgid "Assignment evidence"
 msgstr "Assignment evidence"
-
-msgid "Assistant style"
-msgstr "Assistant style"
-
-msgid "assistant wizard character calm serious orb add book"
-msgstr "assistant wizard character calm serious orb add book"
 
 msgid "at least {storage}"
 msgstr "at least {storage}"
@@ -6549,9 +6540,6 @@ msgstr "Imported:"
 
 msgid "Importing..."
 msgstr "Importing..."
-
-msgid "In Add Book, the assistant is a calm light instead of the wizard character."
-msgstr "In Add Book, the assistant is a calm light instead of the wizard character."
 
 msgid "In book:"
 msgstr "In book:"
@@ -12145,9 +12133,6 @@ msgstr "serious"
 
 msgid "Serious"
 msgstr "Serious"
-
-msgid "Serious mode"
-msgstr "Serious mode"
 
 msgid "Service not answering — this list will fill in once it does."
 msgstr "Service not answering — this list will fill in once it does."

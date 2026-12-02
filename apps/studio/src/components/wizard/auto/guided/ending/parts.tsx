@@ -5,7 +5,6 @@ import { AlertTriangle, BookOpen, Check, FileText, GitMerge, KeyRound, Loader2, 
 import { cn, prefersReducedMotion } from "@/lib/utils"
 import type { CreateRun } from "../shared/useCreateRun"
 import { WizardPose } from "../shared/WizardPose"
-import { useSerious } from "../shared/useSerious"
 
 /** Where the ending is: still working, or set up (four ways). A failed run has no ending: step 4 stays editable. */
 export type EndKind = "saving" | "started" | "no-ai" | "split" | "warning"
@@ -115,16 +114,15 @@ export function Cover({ src, done, width, className }: { src: string | null | un
 
 const COLORS = ["var(--brand-400)", "var(--brand-600)", "#fbbf24", "#34d399", "#f472b6", "#a78bfa"]
 
-/** A short burst of paper bits from the middle of its box, once, the moment `on` turns true. Nothing with reduced motion, or in serious mode. */
+/** A short burst of paper bits from the middle of its box, once, the moment `on` turns true. Nothing with reduced motion. */
 export function Confetti({ on, count = 18, spread = 110 }: { on: boolean; count?: number; spread?: number }) {
-  const serious = useSerious()
   const was = useRef(on)
   const [burst, setBurst] = useState(0)
   useEffect(() => {
-    if (on && !was.current && !prefersReducedMotion() && !serious) setBurst((b) => b + 1)
+    if (on && !was.current && !prefersReducedMotion()) setBurst((b) => b + 1)
     was.current = on
-  }, [on, serious])
-  if (!burst || serious) return null
+  }, [on])
+  if (!burst) return null
   return (
     <span key={burst} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-0">
       {Array.from({ length: count }, (_, i) => {
@@ -158,16 +156,13 @@ export function useBecameDone(run: CreateRun | null) {
  * Step 4's assistant: its picture (cheering once the book is set up) beside a speech bubble whose
  * tail points at it. The bubble is step 4's one status region, mounted from the start, so each
  * change of its words is read out: setting up, then set up, or why it failed.
- * In serious mode the orb brightens instead of the wizard's hop.
  */
 export function AssistantSays({ pose, hop = false, children }: { pose: "celebrate" | "thinking" | "hello"; hop?: boolean; children: ReactNode }) {
-  const serious = useSerious()
   // A smaller picture on short windows, so step 4 still fits above the bottom bar.
   const short = useShortWindow()
   return (
     <div className="flex items-end gap-3">
-      {/* Serious: the orb brightens only as the book turns set up (`hop`), not when step 4 is seen again later. */}
-      <WizardPose pose={serious && pose === "celebrate" && !hop ? "hello" : pose} size={short ? 68 : 88} className={cn("-mb-1 shrink-0", hop && !serious && "gd-end-hop")} />
+      <WizardPose pose={pose} size={short ? 68 : 88} className={cn("-mb-1 shrink-0", hop && "gd-end-hop")} />
       <div role="status" className="relative mb-3 min-w-0 flex-1 rounded-[20px] bg-[var(--lc-bubble)] px-5 py-4 text-[16px] leading-[1.5] shadow-[var(--lc-shadow-bubble)] before:absolute before:-left-[8px] before:bottom-[18px] before:size-[18px] before:rotate-45 before:rounded-[3px] before:bg-[var(--lc-bubble)] before:content-[''] lg:text-[17px]">
         <div className="relative">{children}</div>
       </div>

@@ -7,7 +7,6 @@ import { ComingSoon, SettingsCard, SettingsHeading, SettingsLead, SettingRow } f
 import { THEME_OPTIONS, type ThemeMode, type ThemeOption } from "./options"
 import { readThemeMode, setThemeMode } from "@/lib/theme"
 import { SETTINGS_ANCHORS } from "./nav"
-import { useAssistantPrefs } from "@/hooks/use-assistant-prefs"
 
 const EASE = "ease-[cubic-bezier(0.23,1,0.32,1)]"
 
@@ -83,7 +82,6 @@ function ThemeCard({ th, selected, onSelect, index }: { th: ThemeOption; selecte
 export function AppearanceSection() {
   const { t } = useLingui()
   const [theme, setTheme] = useState<ThemeMode>(readThemeMode)
-  const [assistant, setAssistant] = useAssistantPrefs()
 
   return (
     <>
@@ -113,13 +111,6 @@ export function AppearanceSection() {
       </div>
 
       <SettingsCard>
-        <SettingRow
-          anchorId={SETTINGS_ANCHORS.seriousAssistant}
-          title={<Trans>Serious mode</Trans>}
-          subtitle={<Trans>In Add Book, the assistant is a calm light instead of the wizard character.</Trans>}
-        >
-          <Switch checked={assistant.serious} onCheckedChange={(serious) => setAssistant({ serious })} aria-label={t`Serious mode`} />
-        </SettingRow>
         <SettingRow
           anchorId={SETTINGS_ANCHORS.reduceMotion}
           title={
