@@ -9,6 +9,7 @@ export { processWithConcurrency, createSemaphore, type Semaphore } from "./concu
 export { collectSpentQuizIds, assertQuizGenerationCapacity, saveQuizOutput } from "./quiz-ids.js"
 export {
   extractPDF,
+  reextractPDF,
   resolveFigureExtractionMode,
   figureExtractionFlags,
   type ExtractOptions,
@@ -135,6 +136,7 @@ export {
   type VisualReviewResult,
   type VisualReviewValidation,
 } from "./visual-review.js"
+export { encodeLegacyEntities } from "./html-serialize.js"
 export {
   createScreenshotRenderer,
   resolveScreenshotConcurrency,
@@ -549,7 +551,8 @@ export {
 
 export { inputSignature, outputEvidence, outputIdentityKey, deriveOutputStatus, selectedOutput, summarizeOutputs, summarizeOutputScopes, needsOutputGeneration } from "./output-freshness.js"
 
-export { buildTextCatalogSnapshot, findIntroducedCatalogConflict } from "./text-catalog.js"
+export { buildTextCatalogSnapshot, buildElementLocationIndex, findIntroducedCatalogConflict } from "./text-catalog.js"
+export type { ElementAudioLocation } from "./text-catalog.js"
 export { assignActivityIds, reconcileActivityIds, reconcileTextCatalog, buildImageInventory } from "./catalog-reconciliation.js"
 
 export { coreTtsInputBasis, preparationNeighbors, resolveCoreTtsSpeechCatalog } from "./core-tts.js"
@@ -598,13 +601,14 @@ export { assertReflowableSectioning, hasFixedLayoutSectioning } from "./render-s
 
 export { renderedContentIds, renderedTextIds, sourceTextIds, sourceContentIds, findIntroducedBlankContentId, findIntroducedDerivedIdCollision, findIntroducedImageAudioCollision } from "./content-ids.js"
 export { effectiveSectioningMode, sectioningInvalidationSteps, assertSectioningReplacementSafe, prepareSectioningRun, completeSectioning } from "./sectioning-lifecycle.js"
+export { decideExtractRerun, readExtractRerunStatus, type ExtractRerunInput, type ExtractionRecordState } from "./extraction-rerun.js"
 export { SectioningSafetyError } from "./sectioning-errors.js"
 export { requiredPartRange, activeSectioningPages, partScopedPages } from "./sectioning-window.js"
 export { admitSectioningRun } from "./sectioning-admission.js"
 export { sectioningReplacementSignature } from "./sectioning-replacement-signature.js"
 export { createStoryboardPublication } from "./storyboard-publication.js"
 
-export { extractionOptionsFromConfig, prepareExtractionAdmission, assertSafeExtractionRun } from "./extraction-admission.js"
+export { extractionOptionsFromConfig, prepareExtractionAdmission, assertSafeExtractionRun, currentExtractionInputs } from "./extraction-admission.js"
 
 export { protectedAuthoredRecords, assertAuthoredReplacement, replacementConfirmed, selectSectioningPages, assertSectioningIdentityHistory, resetSectioningStoryboard, AuthoredReplacementError } from "./authored-output.js"
 
@@ -617,3 +621,5 @@ export { isPublicOutputId, publicOutputOwners, ambiguousPublicOutputIds, ambiguo
 export { storyboardSourceWarnings, captureStoryboardSource, publishSynchronizedStoryboardText } from "./storyboard-source-state.js"
 
 export { assertDerivedPackageFilesAvailable } from "./packaging/derived-bundle-files.js"
+// Auto mode (issue #333): the setup recommender.
+export { recommendSetup, type RecommendSetupOptions } from "./setup-recommender/index.js"

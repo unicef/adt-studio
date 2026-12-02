@@ -317,6 +317,7 @@ export {
 export {
   ELEMENT_AUDIO_NODE,
   ElementAudioEntry,
+  ElementAudioManifest,
   ElementAudioOutput,
   elementAudioTextId,
   parseElementAudioTextId,
@@ -797,6 +798,9 @@ export { imageFileExtension, ImageAspectRatio, GeneratedImagePayload, ValidatedG
 export { OutputSource, OutputReference, OutputInputEvidence, OutputReview, OutputMetadata, OutputKind, OutputIdentity, OutputWarning, OutputLocation, OutputStatus, OutputSelection, OutputReviewRequest, OutputSummary, OutputScopeSummary, OutputSummaries, OutputStageSummaryResponse, BookWriterOwner, BookWriterReservation } from "./output-freshness.js"
 
 export { CATALOG_OUTPUT_NODES } from "./pipeline-effects.js"
+export { EXTRACT_OWNED_NODES, EXTRACT_RETAINED_CONFIG_NODES, LEGACY_OUTPUT_BASELINE_NODE } from "./pipeline-effects.js"
+export { ExtractRerunAction, ExtractRerunBlockedReason, ExtractRerunRequest, ExtractRerunStatus, ExtractRerunDiscards } from "./extraction-rerun.js"
+export { ExtractContentToken } from "./extraction-rerun.js"
 
 export { OutputReplacement, OutputRunScope } from "./output-freshness.js"
 
@@ -822,3 +826,28 @@ export * from "./history-recovery.js"
 export { PackageOwnershipReceipt, DerivedWebpubFiles } from "./package-ownership.js"
 
 export { type TextDirection, getTextDirection } from "./text-direction.js"
+
+export {
+  SetupBookFactId,
+  SetupSettingId,
+  SetupSettings,
+  SetupSettingPick,
+  SetupDecided,
+  SetupFact,
+  SetupPageRange,
+  SetupQuestionAnswer,
+  SetupReadings,
+  SetupRecommendation,
+  setupFactsKey,
+  SETUP_FACT_OPTIONS,
+  SetupFactValue,
+  SETUP_PAGE_TYPES,
+  type SetupPageType,
+  SETUP_TEXT_PLACEMENTS,
+  type SetupTextPlacement,
+  SETUP_RULE_IDS,
+  SetupRuleId,
+  SETUP_RECOMMENDATION_ERROR_CODES,
+  type SetupRecommendationErrorCode,
+  SetupRecommendationWarning,
+} from "./setup-recommendation.js"

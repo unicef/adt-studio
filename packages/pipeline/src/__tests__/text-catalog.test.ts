@@ -870,7 +870,7 @@ describe("buildTextCatalog — element-audio (SPEC-0014)", () => {
     expect(second.entries).toContainEqual(expect.objectContaining({ id: "pg001_im001_audio", text: "Mago" }))
   })
 
-  it("AC-23: does not synthesise the script when the page has no web-rendering (artifact kept)", async () => {
+  it("AC-8/AC-23: does not synthesise the script when the page has no web-rendering (artifact kept)", async () => {
     const storage = createMockStorage(artifactFixture([{ nodeId: "pg001_im001", text: "Mago" }]))
 
     const result = await buildTextCatalog(storage, [page])
@@ -951,6 +951,32 @@ describe("buildTextCatalog — element-audio (SPEC-0014)", () => {
     expect(result.entries.some((entry) => entry.id === "pg999_im999_audio")).toBe(false)
     expect(storage.getLatestNodeData("element-audio", "pg001")?.data).toMatchObject({
       entries: [{ nodeId: "pg999_im999", text: "Orphan" }],
+    })
+  })
+
+  it("AC-24: a legacy non-image entry stays in the artifact but is not synthesised", async () => {
+    const storage = createMockStorage({
+      "web-rendering": {
+        pg001: {
+          sections: [
+            {
+              sectionIndex: 0,
+              sectionType: "images_only",
+              reasoning: "",
+              html: '<section><p data-id="pg001_t001">Hola</p><img data-id="pg001_im001" alt="" /></section>',
+            },
+          ],
+        },
+      },
+      ...artifactFixture([{ nodeId: "pg001_t001", text: "Hola" }]),
+    })
+
+    const result = await buildTextCatalog(storage, [page])
+
+    expect(result.entries.some((entry) => entry.id === "pg001_t001_audio")).toBe(false)
+    expect(result.entries).toContainEqual(expect.objectContaining({ id: "pg001_t001", text: "Hola" }))
+    expect(storage.getLatestNodeData("element-audio", "pg001")?.data).toMatchObject({
+      entries: [{ nodeId: "pg001_t001", text: "Hola" }],
     })
   })
 
