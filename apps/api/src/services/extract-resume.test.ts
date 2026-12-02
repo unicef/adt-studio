@@ -158,7 +158,7 @@ function server(root: string) {
 const extractRun = (extraction?: unknown) => ({ fromStage: "extract", toStage: "extract", ...(extraction ? { extraction } : {}) })
 
 describe("SPEC-0003 Extract resume", { timeout: 60_000 }, () => {
-  it("RAC-21: resume runs only pending steps and never reads the PDF", async () => {
+  it("RAC-21: resume runs only pending steps and does not need the source PDF", async () => {
     const b = book()
     expect(statuses(b)).toEqual({ extract: "done", metadata: "done", "book-summary": "error" })
     const metadata = () => b.read(storage => storage.getAllNodeVersions("metadata", "book"))
@@ -433,12 +433,70 @@ describe("SPEC-0003 Extract resume", { timeout: 60_000 }, () => {
     expect(llm.calls).toEqual([])
   })
 
+  it("RAC-21: a resume is refused once the book's extraction settings changed, and accepted when they are restored", async () => {
+    const b = book()
+    const file = path.join(b.dir, "config.yaml")
+    const original = fs.readFileSync(file, "utf8")
+    expect(original).toMatch(/end_page: 2/)
+    // The Overview saved another page range: finishing would not use it.
+    fs.writeFileSync(file, original.replace("end_page: 2", "end_page: 1"))
+    const before = snapshot(b)
+    const { post, service } = server(b.root)
+    const response = await post(extractRun({ action: "resume", attemptId: b.attemptId }))
+    expect(response.status).toBe(409)
+    expect((await response.json() as { code: string }).code).toBe("EXTRACTION_RERUN_STALE")
+    expect(service.getStatus(label).active).toBeNull()
+    expect(snapshot(b)).toEqual(before)
+    expect(llm.calls).toEqual([])
+    fs.writeFileSync(file, original)
+    await b.resume()
+    expect(statuses(b)).toEqual(Object.fromEntries(extractSteps.map(step => [step, "done"])))
+  })
+
+  it("RAC-21: a resume is refused while the saved settings are ones an extraction would refuse", async () => {
+    const b = book()
+    const file = path.join(b.dir, "config.yaml")
+    const original = fs.readFileSync(file, "utf8")
+    expect(original).toMatch(/^start_page: 1$/m)
+    expect(original).toMatch(/^end_page: 2$/m)
+    // A page range outside the PDF, saved together with another grouping mode.
+    fs.writeFileSync(file, `${original.replace(/^start_page: 1$/m, "start_page: 999999").replace(/^end_page: 2$/m, "end_page: 999999")}\nspread_mode: true\n`)
+    const before = snapshot(b)
+    const { app, post, service } = server(b.root)
+    const offered = (await (await app.request(`/books/${label}/step-status`)).json() as { extractRerun: { actions: string[] } }).extractRerun
+    expect(offered.actions).toEqual(["replace"])
+    const response = await post(extractRun({ action: "resume", attemptId: b.attemptId }))
+    expect(response.status).toBe(409)
+    expect((await response.json() as { code: string }).code).toBe("EXTRACTION_RERUN_STALE")
+    expect(service.getStatus(label).active).toBeNull()
+    expect(snapshot(b)).toEqual(before)
+    expect(llm.calls).toEqual([])
+  })
+
+  it("RAC-21: a book whose configuration cannot be read is offered nothing and no run starts", async () => {
+    // Not a case of the settings comparison: the book is refused before it.
+    for (const yaml of ["start_page: [1\n", "start_page: 0\nend_page: 2\nspread_mode: true\n"]) {
+      const b = book()
+      fs.writeFileSync(path.join(b.dir, "config.yaml"), yaml)
+      const before = snapshot(b)
+      const { app, post, service } = server(b.root)
+      const status = await app.request(`/books/${label}/step-status`)
+      expect(status.status, yaml).toBe(409)
+      expect((await status.json() as { code: string }).code).toBe("BOOK_CONFIG_INVALID")
+      const response = await post(extractRun({ action: "resume", attemptId: b.attemptId }))
+      expect(response.status, yaml).toBe(409)
+      expect((await response.json() as { code: string }).code).toBe("BOOK_CONFIG_INVALID")
+      expect(service.getStatus(label).active).toBeNull()
+      expect(snapshot(b)).toEqual(before)
+      expect(llm.calls).toEqual([])
+    }
+  })
+
   it("RAC-21: a request without the field is refused as today", async () => {
     const b = book()
     const before = snapshot(b)
     const { post } = server(b.root)
-    // Replace is RAC-23: not accepted yet, so it changes nothing either.
-    for (const extraction of [undefined, { action: "replace", attemptId: b.attemptId, contentToken: "0".repeat(64) }]) {
+    for (const extraction of [undefined]) {
       const response = await post(extractRun(extraction))
       expect(response.status).toBe(409)
       expect(await response.json()).toEqual({
