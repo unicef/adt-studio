@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("@lingui/react/macro", () => ({
+  Trans: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   useLingui: () => ({
     t(strings: TemplateStringsArray, ...values: unknown[]) {
       return strings.reduce(
@@ -24,7 +25,7 @@ vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
-vi.mock("@/api/client", () => ({ BASE_URL: "" }))
+vi.mock("@/api/client", () => ({ BASE_URL: "", ApiError: class ApiError extends Error {} }))
 
 vi.mock("@/hooks/use-api-key", () => ({
   useApiKey: () => ({
@@ -53,12 +54,14 @@ vi.mock("./ReplaceFromBookDialog", () => ({ ReplaceFromBookDialog: () => null })
 vi.mock("./style-editor/controls/ColorPicker", () => ({ ColorPicker: () => null }))
 vi.mock("./style-editor/controls/Select", () => ({ Select: () => null }))
 
+import { toast } from "sonner"
 import { FloatingSaveProvider } from "@/components/pipeline/components/floating-save"
 import { EditableActivityPanel } from "./EditableActivityPanel"
 
 afterEach(() => {
   cleanup()
   mocks.save.mockClear()
+  vi.mocked(toast.error).mockClear()
 })
 
 const activity: EditableActivity = {
@@ -101,5 +104,34 @@ describe("EditableActivityPanel", () => {
         baseVersion: 1,
       })
     })
+  })
+
+  it("reports a failed save in its toast only, not again in the save bar", async () => {
+    mocks.save.mockRejectedValueOnce(new Error("Disk is full"))
+    render(
+      <QueryClientProvider client={new QueryClient()}><FloatingSaveProvider>
+        <EditableActivityPanel
+          open
+          onClose={vi.fn()}
+          bookLabel="book"
+          pageId="page-1"
+          sectionIndex={0}
+          activity={activity}
+          version={1}
+          activities={{ "0": activity }}
+          paletteAccent="#2563EB"
+        />
+      </FloatingSaveProvider></QueryClientProvider>,
+    )
+    fireEvent.change(screen.getByPlaceholderText("Title"), {
+      target: { value: "Unsaved title" },
+    })
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Disk is full"))
+    // Let the bar's own rejection handler run before checking it stayed quiet.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(/Save failed/)).toBeNull()
   })
 })
