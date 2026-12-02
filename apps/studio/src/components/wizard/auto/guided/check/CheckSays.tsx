@@ -14,6 +14,7 @@ import { ASK_WHY, KIND_SAYS } from "../shared/words"
 import { LARGE_BOOK, screenFacts, type ScreenId } from "./screens"
 import { useBookLanguage } from "./screens/LanguageScreen"
 import { sampleRange, sampleWhy, useFirstBook } from "./sample"
+import { orderedRange } from "./screens/pageRange"
 
 type Props = { rec: SetupRecommendation; derived: Derived; screen: ScreenId; file: File | null | undefined; pageCount: number }
 
@@ -200,8 +201,8 @@ function PagesSays({ rec, pageCount }: { rec: SetupRecommendation; pageCount: nu
   const firstBook = useFirstBook()
   const sample = sampleRange(rec, pageCount)
   const scope = useStore(form.store, (s) => s.values.scope)
-  const start = Math.max(1, parseInt(useStore(form.store, (s) => s.values.startPage)) || 1)
-  const end = Math.min(pageCount, parseInt(useStore(form.store, (s) => s.values.endPage)) || pageCount)
+  // The range the book gets (the ends in order), even while From has been typed past To.
+  const { start, end } = orderedRange(useStore(form.store, (s) => s.values.startPage), useStore(form.store, (s) => s.values.endPage), pageCount)
   if (scope === "split")
     return (
       <p>

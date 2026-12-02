@@ -8,7 +8,8 @@ import type { useWizardForm } from "../../../../core/wizardForm"
  */
 export type PageRange = { start: number; end: number; scope: "whole" | "range" }
 
-const toPage = (raw: string, fallback: number, total: number) => {
+/** One typed end as a page of the PDF (clamped to it); `fallback` when it isn't a number yet. */
+export const toPage = (raw: string, fallback: number, total: number) => {
   const n = parseInt(raw, 10)
   return Number.isFinite(n) ? Math.min(total, Math.max(1, n)) : fallback
 }

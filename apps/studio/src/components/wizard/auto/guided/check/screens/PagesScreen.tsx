@@ -10,7 +10,7 @@ import { getPresetAccent } from "../../../../core/constants"
 import { SCOPE_LINK } from "../../../../core/fields/scope"
 import { usePageThumb } from "../../../../core/pdf/usePageThumb"
 import { useWizardForm } from "../../../../core/wizardForm"
-import { settleRange } from "./pageRange"
+import { orderedRange, settleRange, toPage } from "./pageRange"
 
 /**
  * A chosen end of the range, large enough to tell the pages apart. The frame takes the page's own
@@ -65,10 +65,13 @@ export function PagesScreen({ pageCount }: { pageCount: number }) {
   const scope = useStore(form.store, (s) => s.values.scope)
   const total = Math.max(1, pageCount)
   const ranged = scope === "range"
-  const startPage = parseInt(useStore(form.store, (s) => s.values.startPage))
-  const endPage = parseInt(useStore(form.store, (s) => s.values.endPage))
-  const start = ranged ? Math.min(total, Math.max(1, startPage || 1)) : 1
-  const end = ranged ? Math.min(total, Math.max(start, endPage || total)) : total
+  const startPage = useStore(form.store, (s) => s.values.startPage)
+  const endPage = useStore(form.store, (s) => s.values.endPage)
+  // What the fields show: each end as typed, within the PDF (From may pass To while the user types).
+  const typed: [number, number] = ranged ? [toPage(startPage, 1, total), toPage(endPage, total, total)] : [1, total]
+  // Everything else (heading, slider, thumbnails, count) shows the range the book gets: the ends in order.
+  const range = ranged ? orderedRange(startPage, endPage, total) : { start: 1, end: total }
+  const { start, end } = range
   const count = end - start + 1
   const split = scope === "split"
   const whole = !split && count === total
@@ -85,10 +88,9 @@ export function PagesScreen({ pageCount }: { pageCount: number }) {
   // must not move From); the ends are put in order when the field is left (settleRange).
   const setEnd = (key: "startPage" | "endPage", n: number) => {
     const v = Math.min(total, Math.max(1, n))
-    const lo = key === "startPage" ? v : start
-    const hi = key === "endPage" ? v : end
+    const [a, b] = key === "startPage" ? [v, typed[1]] : [typed[0], v]
     form.setFieldValue(key, String(v))
-    form.setFieldValue("scope", lo === 1 && hi === total ? "whole" : "range")
+    form.setFieldValue("scope", Math.min(a, b) === 1 && Math.max(a, b) === total ? "whole" : "range")
   }
   // The slider's thumbs never cross: the end being moved stops at the other one (as the inputs do).
   // Which end that is, is known when the drag (or a key) starts; Radix swaps the thumbs on crossing.
@@ -156,7 +158,7 @@ export function PagesScreen({ pageCount }: { pageCount: number }) {
         {!split && (
           <div className="w-full sm:w-[340px]">
             {/* eslint-disable-next-line lingui/no-unlocalized-strings -- form field names, never shown */}
-            <PageRangeField value={[start, end]} min={1} max={total} onChange={([a, b]) => (a !== start ? setEnd("startPage", a) : setEnd("endPage", b))} onCommit={() => settleRange(form, pageCount)} />
+            <PageRangeField value={typed} min={1} max={total} onChange={([a, b]) => (a !== typed[0] ? setEnd("startPage", a) : setEnd("endPage", b))} onCommit={() => settleRange(form, pageCount)} />
           </div>
         )}
       </div>

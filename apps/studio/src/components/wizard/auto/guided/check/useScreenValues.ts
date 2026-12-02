@@ -8,14 +8,15 @@ import type { Derived } from "../shared/useAnswers"
 import { plainTitle } from "../shared/words"
 import { FACT_SHORT, SETTING_TERM } from "../../engine/words"
 import { activityFacts, bookLanguage, type ScreenId } from "./screens"
+import { orderedRange } from "./screens/pageRange"
 
 /** What each screen settled, in a few words, for the list of screens and the summary. */
 export function useScreenValues(rec: SetupRecommendation | null, derived: Derived | null, pageCount: number): Record<ScreenId, string> | null {
   const { t, i18n } = useLingui()
   const form = useWizardForm()
   const scope = useStore(form.store, (s) => s.values.scope)
-  const start = parseInt(useStore(form.store, (s) => s.values.startPage)) || 1
-  const end = parseInt(useStore(form.store, (s) => s.values.endPage)) || pageCount
+  // The range the book gets (the ends in order), even while From has been typed past To.
+  const { start, end } = orderedRange(useStore(form.store, (s) => s.values.startPage), useStore(form.store, (s) => s.values.endPage), pageCount)
   const editing = useStore(form.store, (s) => s.values.editingLanguage).trim()
   if (!rec || !derived) return null
   const plain = (id: Parameters<typeof plainTitle>[0]) => {
