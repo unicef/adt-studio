@@ -4,7 +4,7 @@ import { countPdfPages, computeGroups } from "@adt/pdf"
 import { EXTRACTION_CONTRACT_VERSION, ExtractionInputs, PartManifest, PROJECT_IDENTITY_FILE, ProjectIdentity, type AppConfig, type ExtractionManifest } from "@adt/types"
 import { z } from "zod"
 import { canonicalJson, computeFingerprint, hashPdfBytes } from "@adt/types/fingerprint"
-import { extractionHash, readExtractionManifest, inspectExtractionDestination, ExtractionAdmissionError, BookBusyError, assertBookWriter, resolveBookPaths, withBookWriter } from "@adt/storage"
+import { extractionHash, readExtractionManifest, inspectExtractionDestination, ExtractionAdmissionError, BookBusyError, assertBookWriter, resolveBookPaths } from "@adt/storage"
 import type { ExtractOptions } from "./pdf-extraction.js"
 import { figureExtractionFlags } from "./figure-extraction-config.js"
 import { isFixedLayoutBook } from "./fixed-layout-rendering.js"
@@ -179,12 +179,3 @@ function resolveExtraction(bookDir: string, options: ExtractOptions, reset?: Res
   }
 }
 
-/** A reused extraction cannot enter the legacy full-stage/DAG body. */
-export function assertSafeExtractionRun(label: string, booksRoot: string, configPath?: string): void {
-  const { bookDir } = resolveBookPaths(label, booksRoot)
-  withBookWriter(bookDir, () => {
-    const config = loadBookConfig(label, booksRoot, configPath)
-    const admission = prepareExtractionAdmission(bookDir, extractionOptionsFromConfig(path.join(bookDir, `${label}.pdf`), config))
-    if (admission.outcome === "reused") throw new ExtractionAdmissionError("UNSAFE_RESUME_UNAVAILABLE")
-  })
-}
