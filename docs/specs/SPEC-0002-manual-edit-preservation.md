@@ -4,11 +4,12 @@ title: Manual-edit preservation for translation, quizzes, sectioning and TOC
 status: approved
 owner: "@ksokolovic"
 approvers: ["@elasticsounds"]
-issues: ["#736", "#144"]
+issues: ["#736", "#144", "#1204"]
 prs: ["#880"]
+amendments: [{ issue: "#1204", status: draft, approvers: [] }]
 adr: ""
 created: 2026-09-21
-updated: 2026-11-17
+updated: 2026-12-02
 ---
 
 <!-- Drafted by an agent from #736, #144, SPEC-0001 and the codebase on 2026-09-21
@@ -18,6 +19,21 @@ updated: 2026-11-17
      protection unit defined per entity, structural cases and source removal specified,
      keep / accept / replace actions defined per entity, save conflict policy, translation
      batching corrected, CLI path bounded, tests made end-to-end. -->
+
+## Current scope checkpoint — 2026-12-02
+
+The original contract remains **approved**, with its D1–D6 deferrals and release
+qualifications. PR [#880](https://github.com/unicef/adt-studio/pull/880) merged on
+2026-11-02; [#884](https://github.com/unicef/adt-studio/pull/884) merged on
+2026-11-23. The pending-review/merge-order statements below are historical
+requirements, not the current PR state or evidence that their order was followed.
+SPEC-0003's approved ordinary Sectioning and publication rules now apply.
+
+The [Storyboard amendment](#storyboard-rerun-amendment--draft-2026-12-02) is a
+**draft proposal**, separately tracked in front matter and INDEX. The original
+approver list does not approve it. It proposes the #144 residual now owned by
+[#1204](https://github.com/unicef/adt-studio/issues/1204); no application behavior
+or acceptance completion is delivered by this documentation change.
 
 ## Approval and follow-up — 2026-11-01
 
@@ -140,7 +156,7 @@ Binding.
 - No independent freshness subsystem or redefinition of SPEC-0001’s input signatures, Out of sync / Needs review / Warnings / Missing labels or scoped generation. This PR extends the existing shared preparation and publication mechanisms to retain the authored units SPEC-0001 explicitly leaves to it (see the dependency correction below).
 - No new panels or routes. Each of the four views gains the "Edited manually" indicator; existing rerun confirmations explain preservation and offer explicit replacement. The owner-requested Sectioning **Revert manual edits** shortcut uses the existing confirmation component and version-restore API, without adding a history browser. The Warning on a preserved entry whose lineage changed, and the keep / edit / replace actions that resolve it, come from SPEC-0001 section 6, not from here.
 - No per-page or per-section regenerate in this version. The product direction is that a user can go to one page or one section and regenerate just that, including a page they edited by hand; it arrives with page-scoped runs (#619) as a follow-up, for every stage at once rather than for sectioning alone. Until then a single manual page can return to its last saved `ai` version using **Revert manual edits** on that page, after which it is eligible for an ordinary rerun.
-- No storyboard (`web-rendering`) full-rerun preservation. #144 marks it "partial" and needing its own design decision.
+- The approved original scope excludes storyboard (`web-rendering`) full-rerun preservation. The separate draft amendment below proposes that policy under #1204; it is not effective until reviewed and merged.
 - No change to quiz identity allocation (`docs/QUIZ_IDENTITY.md`) beyond documenting that preserved manual quizzes keep their ids.
 - No three-way merge that re-applies a user's delta onto fresh model output.
 - No retrofit of server-side stamping onto glossary, captions or speech; they keep working as they do.
@@ -414,8 +430,352 @@ On 2026-10-11 the owner authorized reasonable assumptions to finish this work.
 The following choices resolve implementation scope; they do not approve this
 spec, ADR-024, the prerequisite PR or a release.
 
-1. **Easy-read stays with SPEC-0001 and [#736](https://github.com/unicef/adt-studio/issues/736).** Reuse the prerequisite's guarded editor and full-section preservation. Do not add a fifth implementation slice or a competing ownership model here. Any remaining easy-read coverage/ownership is tracked on the existing open issue; this PR does not resolve it. Tracking owner: @ksokolovic.
+1. **Easy-read stays with SPEC-0001 and [#736](https://github.com/unicef/adt-studio/issues/736), now consolidated into [#1204](https://github.com/unicef/adt-studio/issues/1204).** Reuse the prerequisite's guarded editor and full-section preservation. Do not add a fifth implementation slice or a competing ownership model here. Any remaining easy-read coverage/ownership needs reproduction against the delivered contract; this amendment does not resolve it. Tracking owner: @ksokolovic.
 2. **No additional ADR.** This change applies ADR-024's existing preservation, admission and publication design to the four declared units. Identity factories and the book storage/versioning architecture are unchanged. ADR-024 retains its current proposed status in #879.
-3. **Full Storyboard-rerun preservation stays under [#144](https://github.com/unicef/adt-studio/issues/144).** That existing open issue is the concrete follow-up for a separate design/implementation. This PR protects sectioning records, not arbitrary hand-edited `web-rendering` output during full Storyboard regeneration. Tracking owner: @ksokolovic.
+3. **Full Storyboard-rerun preservation:** [#144](https://github.com/unicef/adt-studio/issues/144) was superseded by [#1204](https://github.com/unicef/adt-studio/issues/1204). The original implementation protects sectioning records, not arbitrary hand-edited `web-rendering` output during full Storyboard regeneration. The draft below supplies the separate proposed contract. Tracking owner: @ksokolovic.
 4. **Compatibility and release boundary.** AC-11 requires an older build to read the saved book. Safe downgrade edits/reruns are not assumed. Stored reading-order records must remain untouched; a new reading-order editor is not part of AC-4. The real-book harness, signed installers and platform release checks remain required at their owning release/harness gates; unavailable checks are not inferred from development tests. This separates implementation completion from `verified` status without dropping the test plan.
 5. **Sectioning-mode integration.** Keep SPEC-0003's integration coordination explicit: a mode switch must not silently replace protected old-mode pages. Its mode-change policy is not introduced or certified by this PR.
+
+## Storyboard rerun amendment — DRAFT, 2026-12-02
+
+**Owner:** @ksokolovic. **Issue:** [#1204](https://github.com/unicef/adt-studio/issues/1204),
+starting with [#144](https://github.com/unicef/adt-studio/issues/144).
+**Lane:** spec amendment: this adds saved authorship and replacement-consent
+semantics, touching invariants 2, 3, 5, 8 and 9. It applies ADR-024's separation
+of protection/freshness and ADR-025's publication boundaries; it changes neither
+standing decision and introduces no new history-deletion exception.
+All requirements in this section are **PROPOSED until approval**, including the
+recommended answers below. Merge the reviewed contract before implementation;
+the historical #880 sequencing override does not apply to this amendment.
+
+### Evidence and delivered boundary
+
+Inspected `origin/develop` at `a9e7d35495924c0caf5c69a4a4b9b7af65d858e6` on
+2026-12-02. These are source observations, not newly executed acceptance tests.
+Repository links below refer to that baseline's paths; use this SHA when comparing
+later changes.
+
+| Area | Delivered contract / implementation evidence | Actual residual here |
+|---|---|---|
+| Ordinary saves and downstream history | SPEC-0001 §4/7; [`saveStoryboardNode`](../../apps/api/src/routes/pages.ts), `clearCaptionData` and source reconciliation retain catalog/output history; Storyboard saves use one guarded source/render transaction | Add Storyboard authorship and effective no-op behavior without restoring destructive clears or provider work on Save |
+| Other authored entities | Original SPEC-0002 AC-1–19, D1–D6; [`manual-edit-survival.test.ts`](../../apps/api/src/routes/manual-edit-survival.test.ts); SPEC-0003 RAC-5–7 retains **every** existing Sectioning record | Translation, captions, glossary, quizzes, TOC, Sectioning and downstream history are inherited guarantees; they are not missing features to rebuild |
+| Full Storyboard | [`WebRenderingOutput`](../../packages/types/src/web-rendering.ts) contains `sections` but no authorship; `runStoryboardStep` in [`stage-runner.ts`](../../apps/api/src/services/stage-runner.ts) processes active pages without a manual/unknown filter, including fixed layout | Stored HTML can be replaced on a full rerun despite source Sectioning protection; old versions alone do not keep it current |
+| Save / Ask AI / restore | [`pages.ts`](../../apps/api/src/routes/pages.ts): rendering/storyboard PUTs guard selected versions; queued AI edit checks again before writing; restore preserves selected version data. AI edit currently stamps Sectioning through `renderingChanged`, not a rendered-page authorship field | Classify actual rendered edits at the server; keep failed, unsupported and unchanged Ask AI outcomes from creating manual versions; restore the selected version's classification |
+| Targeted render and dialog | [`StoryboardSectionDetail`](../../apps/studio/src/components/pipeline/stages/storyboard/components/StoryboardSectionDetail.tsx) has edit-instruction support and custom-activity guards; [`page-edit-service.ts`](../../apps/api/src/services/page-edit-service.ts) merges by stable owner. [`useStageRunConfirmation`](../../apps/studio/src/components/pipeline/components/use-stage-run-confirmation.tsx) reads protected work only for Sectioning/TOC | Keep targeted editing and unaffected siblings; prompt instructions are not a durable authorship or replacement-consent guard. Add Storyboard scope disclosure to existing entry points |
+| Publication | [`storyboard-publication.ts`](../../packages/pipeline/src/storyboard-publication.ts) checks captured inputs/output versions and publishes HTML/tree pairs; [`storyboard-publication.test.ts`](../../apps/api/src/services/storyboard-publication.test.ts) covers incremental pages and full-window layout switches | Add protection/consent checks to these boundaries; do not replace the publisher or copy Sectioning's pre-generation reset |
+
+The archived [#144 status comment](https://github.com/unicef/adt-studio/issues/144#issuecomment-5185756204)
+predates the merged contracts. Its claims about missing translation, quiz,
+Sectioning and TOC preservation are historical. Timecodes remain derived for this
+workstream; this amendment adds no timecode authorship policy.
+
+### Decision table and product questions
+
+**Source P:** *ADT Studio · Team Assignments*, week of 24 November 2026, updated
+25 November: p.4 assigns Kemal “spec first” and preservation by default; p.8
+explicitly calls the four answers recommendations until Elias confirms them.
+The supplied local extraction is
+`.local-docs/next-step-plan-20261130/sources/team-assignments.txt`, lines 117–123,
+262 and 268–276 in the primary checkout. It is a historical planning source, not an
+approval record. Source G is the live [#1204 contract boundary](https://github.com/unicef/adt-studio/issues/1204).
+
+On 2026-12-02, #1204 and #1205 had no comments; #144's latest comment was the
+2026-11-23 consolidation. The checked #956 reviews and repository issue/PR
+conversation comments by @elasticsounds updated since 2026-11-25 contained no
+new answer to these questions. This bounded search does not assert that no answer
+exists in an unprovided private conversation. No approval is inferred from silence.
+
+| Decision | Recommended answer | Source / rationale | Status and unresolved question |
+|---|---|---|---|
+| P1 — pages predating tracking | Protect unknown authorship by default; list it separately from known manual edits and offer default-off explicit regeneration | P p.8; G #144 residual; original Decision 4 | **PROPOSED.** Elias: confirm the legacy default and bulk choice |
+| P2 — fixed/reflowable switch | Name protected pages; require explicit whole-required-window confirmation; replace only when every required page publishes successfully in one transaction | P p.8; SPEC-0003 RAC-11 / ADR-025 already require atomic full-window publication | **PROPOSED consent addition.** Elias: confirm that switching requires replacement of protected pages, with no mixed-layout keep option |
+| P3 — targeted page/section rerender | The target is the chosen scope; add one clear replacement confirmation if its page is protected. A section choice never authorizes replacing its siblings | P p.8; G requires named scope/versions; current stable-owner merge | **PROPOSED.** Elias: confirm conservative prompting for any section on a protected page; per-section authorship is not proposed |
+| P4 — manual edit definition | Any effective rendered-content Storyboard editor save, including Ask AI, is manual. Source-only Sectioning changes, copied text, automatic repair and font-only operations do not create manual authorship | P p.8; current shared save path cannot identify intent merely by which helper ran | **PROPOSED.** Elias: confirm the operation/equality and mixed-edit rules below, especially font-only raw HTML changes |
+| P5 — partial replacement classification | Keep the page's prior manual/unknown protection after a section-only replacement; only successful whole-page replacement can classify the whole page as generated | Consequence of P3's page-level protection; no trustworthy per-section provenance exists | **PROPOSED design recommendation**, reviewed with P3; avoids making edited siblings eligible on the next full rerun |
+
+Elias owns product answers P1–P4; the non-author maintainer reviews P5 and the
+technical contract with Kemal. Ask for resolution in the spec's three-working-day
+review window once its PR opens. No response deadline grants implementation
+authority: unresolved blocking questions keep this amendment draft/in-review.
+Record explicit decisions and their links here before approval.
+
+### Proposed design
+
+**Choice:** optional page-level `source: "ai" | "manual"` on `WebRenderingOutput`,
+reusing `AuthoredContent`; absence means unknown. “ai” means generated by a known
+server pipeline operation, including deterministic/template/fixed rendering, not
+necessarily a model call. No attribution is inferred from Sectioning's `source`,
+timestamps, version number, identical HTML, completed steps or cache presence.
+Historical payloads stay untouched. All books' data and evidence stay book-local.
+
+Alternatives: a warning with no stored classification is small (dialog only) but
+cannot enforce preservation for API/queued runs; per-section authorship requires
+schema/editor/structural-operation migration across stable owners and is a larger
+follow-up; model-assisted delta merging adds calls and cannot prove retention of
+custom markup/scripts. The page tag plus shared admission/publication checks is
+the bounded choice. The implementation slices below are estimates of review
+scope, not a promised line count or an approved per-section provenance design.
+
+#### A. Server-owned authorship and effective saves
+
+The server derives authorship from the admitted operation and canonical saved
+content. Client `source`, `manual`, `renderingInSync`, UI dirty flags and task names
+cannot assert generated origin or clear protection. Generator publication stamps
+`ai` only for a complete newly generated page, including the fresh CLI writer;
+this does not authorize existing-book CLI resume (#1211).
+
+| Operation | Proposed rendered-page classification |
+|---|---|
+| Effective direct rendering/Storyboard edit: text, images, markup, layout, non-font style, scripts or activity answers | `manual`, on the successfully saved page; mirrored source text is saved atomically as today |
+| Effective Ask AI edit accepted/persisted through the editor, including an accompanying user draft | `manual`; the model performed a user edit rather than an ordinary generation |
+| No effective change, unsupported Ask AI, failed/cancelled/conflicting save | Keep classification and selected content versions; unsupported/failure diagnostics may be logged separately |
+| Source-only Sectioning save or automatic text carry-over/repair | Do not mark rendering manual merely because a shared helper writes it. Retained rendering carries its prior protection; it is never downgraded to `ai` |
+| Font-only settings or server-verifiable font-only edit | Keep prior classification; settings may change without a rendering write. If a rendering rewrite is needed, retain its protection |
+| Mixed edit containing an effective direct rendered edit plus font/repair/source changes | `manual`; excluded operations cannot mask the direct edit |
+| Structural copy/move retaining manual or unknown rendering | Carry protection with the retained content to every receiving page. Sectioning origin is not rendering origin; ambiguous carry-over remains protected |
+| Explicit whole-page regeneration and replacement | `ai` only at successful publication; old authored versions remain restorable |
+| Section-only regeneration/replacement | Preserve the containing page's previous classification; untouched sibling payloads remain unchanged |
+| History restore | Use the restored version's classification, including unknown; restoring generated content is an explicit history choice, not automatic removal of the current manual history |
+
+An **effective no-op** compares the request's canonical editable payload to the
+captured current version after validation and the same deterministic
+normalizations on both sides. Include HTML text, meaningful whitespace, style,
+scripts, image references, stable owners/order and activity answers; ignore
+transport guards, transient editor-only IDs and server-owned diagnostic metadata.
+Do not use rendered appearance, a text-only diff or catalog equality to erase a
+layout/script edit. Font exclusion must be a narrow server-verified operation or
+delta, never a caller's unrestricted “font-only” claim. Unclassified direct
+rendering differences count as manual.
+
+Check versions/admission **before** deciding equality. An identical stale request
+still conflicts. A genuine no-op returns the canonical current pair and versions,
+writes no duplicate source/render version, starts no provider work and changes no
+authorship, freshness/review evidence or downstream content. A necessary metadata
+repair is a separately identified system write retaining authorship, not a fake
+manual edit. If only one side of a paired save changes, version only the changed
+side while preserving atomic consistency and the existing save receipt.
+
+Save and Save & leave share these rules; a response acknowledges only its submitted
+draft. Conflicts retain the draft, never silently rebase onto a later writer's
+version or discard a successor draft. Starting generation does not silently save
+or discard a draft. Ask AI's provider request is explicit; ordinary Save stays free.
+
+#### B. Page protection and replacement consent
+
+An ordinary same-layout full rerun retains every active manual/unknown page as
+saved: no rendering/model/refinement work for that page, no content version,
+identity retirement, authored-activity reset or media replacement. This includes a
+valid intentionally empty saved rendering. Missing output can be generated;
+unreadable/ambiguous existing output is retained and diagnosed, never treated as
+missing or as safely replaceable AI. Explicit versioned deactivation remains
+distinct from an intentionally empty page. Safe ownership/preview qualifications
+remain unchanged; unknown authorship alone does not hide usable output.
+
+The rerun UI names kept manual and unknown pages separately and offers a
+default-off explicit replacement choice. A protected-only run reports that it
+kept the pages; it does not claim regeneration, an input review, or a cache hit.
+The choice resets on every dialog open and book/scope/layout change. API callers
+receive the same protection without needing a Studio dialog.
+
+A **server-derived frozen replacement plan** binds:
+
+- the admitted book instance (not just a display label or coincident version
+  numbers), action kind, source and target layouts, exact persisted active page/
+  part window and generation-input receipt;
+- page IDs and human-readable numbers, and stable section IDs for a targeted
+  section (index is display-only); the requested replacement set and any required
+  expansion, never an implicit future “all protected” set;
+- selected rendering, semantic Sectioning and positioned-tree versions, explicit
+  missing/deactivated states, and any editable-activity versions the action could
+  replace; protection state and effective prompt/config/input context.
+
+Admission validates the frozen plan before provider work or mutation, queued
+execution validates it again, and publication validates current inputs, versions,
+protection and consent in the committing transaction under existing writer
+admission. Duplicate, foreign, out-of-window, changed-owner, absent, stale or
+broadened replacement targets fail with an actionable conflict and no destructive
+write. A boolean such as `replaceManual` or a cache bypass is insufficient.
+Refresh the displayed plan for a new explicit choice; never silently substitute
+new versions into old consent. A committed replacement consumes that authority;
+replay cannot replace the successor version. Cancel/restart/retry grants no new
+scope and does not persist a standing overwrite preference.
+
+Keep the existing targeted editor workflow and custom-activity restrictions.
+For a protected page, even a single-section rerender explains which section may
+change and obtains scoped confirmation; a prompt asking to preserve edits is not
+consent or a deterministic preservation guarantee. Bind that section by stable
+owner, preserve sibling content/answers and keep page-level protection afterwards.
+If ownership is ambiguous, refuse rather than widening to the page. Fixed-layout
+section targeting remains unavailable where the renderer requires a whole page;
+offer a new whole-page plan for explicit confirmation, never expand silently.
+
+#### C. Success-only publication, restore and media
+
+Reuse [SPEC-0003's rendering/publication contract](SPEC-0003-sectioning-modes.md#rendering-and-structural-edits):
+
+- **Same layout / first generation:** publish each complete validated page pair
+  atomically before exposing it as available. Retained protected pages need no
+  publication. A later failure, Skip, cancellation, stale-input rejection or crash
+  leaves already published pages committed and the failing/unpublished page's
+  prior active pair, authorship, activities and assets intact.
+- **Actual fixed ↔ reflowable switch:** derive the required set from the complete
+  active window and actual existing output layout. Name all required pages and
+  highlight protected ones. Without consent covering all protected replacements,
+  refuse the switch before calls/writes. Stage every required pair; only after
+  all succeed and all guards still match, publish the whole window atomically,
+  including positioned-tree deactivation when switching to reflowable. Any
+  missing/failed/skipped/cancelled/stale required page retains the entire old
+  window. A targeted subset cannot create mixed layout. With no prior output,
+  first generation remains incremental.
+
+**Never deactivate current Storyboard at the start of an ordinary Storyboard
+rerun or its explicitly confirmed replacement.** SPEC-0003's separately confirmed
+Sectioning reset intentionally deactivates active Storyboard before generation;
+that exception remains restricted to that action. A combined Sectioning→Storyboard
+run must disclose and authorize the Sectioning reset separately; Storyboard
+consent does not authorize it, and failure cannot undo an already confirmed reset.
+
+Publish content, classification, owner/identity changes, affected source tracking
+and selected pair together. Retire identities only where the existing factory/
+source rules require it and only with a successful replacement, never while
+preparing a run. A section-only patch cannot certify unrendered siblings or a
+complete book. Keeping a protected page leaves its unresolved source/freshness
+warning intact; completion telemetry is not acceptance.
+
+Keep all prior versions and physical files referenced by them, including uploaded
+recordings, images, pinned media and editable activity history. Do not overwrite
+live media while staging or depend on cache files for rollback. Unaffected pages,
+outputs and shared consumers retain their identities, selected versions and files.
+Reconcile only actual changed inputs through SPEC-0001; this grants no blanket
+downstream reset or permission to replace protected downstream output.
+
+Restore uses existing busy/version guards, retains drafts on rejection, and
+preserves the selected version's authorship and the existing qualified owner-
+omission behavior. A source restore may leave retained rendering omitted until
+its actual owner returns; never reassign it by index. Validate a restored
+rendering's layout/tree compatibility: do not activate an incompatible HTML/tree
+pair or silently switch one page's layout. If the existing restore cannot safely
+activate it, refuse with a clear explanation while keeping history inspectable;
+this amendment adds no whole-window history-restore feature.
+Retained safely owned output remains available to preview/export with inherited
+warnings. Failure before package publication keeps the last published directory.
+Already-lost legacy bytes and safe editing by old builds remain outside scope.
+
+#### D. Interface with #1205 and adjacent work
+
+[#1205](https://github.com/unicef/adt-studio/issues/1205) owns candidate selection,
+selected/stale-only execution, context expansion, unchanged generated-output reuse
+and cache/force-fresh behavior. This amendment owns classification, protection and
+replacement permission. Its narrow interface is:
+
+1. The selection planner supplies stable candidates, required read context and
+   input receipts. Context may include protected content; that does not make it
+   a generation target or authorize returning/publishing a replacement for it.
+2. This policy returns kept/protected targets, eligible generated/missing targets,
+   any required layout-window expansion, and the frozen protected-replacement
+   disclosure. #1205 may narrow eligible work; it cannot turn kept work eligible
+   through freshness, cache misses, retries or force-fresh.
+3. The executor carries the admitted plan unchanged; shared publication rechecks
+   it. Wider provider responses cannot widen publication. Progress distinguishes
+   kept pages, reused output, published replacements and failed/skipped attempts.
+
+Settings Save & Re-run must first acknowledge the settings save. If that changes
+the reviewed input receipt, obtain a fresh default-off replacement choice before
+execution. Cancelling that later choice retains the saved preferences and starts
+no generation or reset; an unrelated content change conflicts rather than being
+silently added to the receipt.
+
+The no-op save work overlaps [D4/#1042](https://github.com/unicef/adt-studio/issues/1042)
+at the Ask AI publication boundary. Reuse that issue's changed-only Sectioning
+write rule and preserve its requirement that a changed rendered edit on an
+AI-owned page still stamps the owning Sectioning manual. The new rendering tag
+does not remove existing Sectioning stamping. Coordinate one implementation of
+the shared comparison; this draft does not close or broaden #1042 into history
+compaction.
+
+No SPEC-0001 selection design is edited here. SPEC-0012/#888 and #1206 source
+alignment are later separate work, not prerequisites for this policy. Do not
+reactivate old stacked branches to implement it.
+
+Live [#956](https://github.com/unicef/adt-studio/pull/956), inspected at
+`7bb33c81de87e309b5b8ac9216e108c6b344d1eb`, remains open with changes requested
+over lane/overlap, resume admission and in-memory skip persistence. It owns a
+skip/resume proposal, not this consent contract. Any integration must preserve
+the old output on Skip, reject late publication and re-admit resumed work without
+reviving consent. Missing-page rendering uses the same classification gate.
+It is an overlap to coordinate with #1211, **not a hard dependency or approval**.
+
+### Proposed acceptance criteria
+
+Original AC-1–19 and D1–D6 retain their scope and evidence. New checkboxes below
+are deliberately uncompleted; tag implementation tests `SB-AC-n:`.
+
+- [ ] **SB-AC-1:** Real rendering/paired-save and persisted Ask AI paths classify an effective rendered edit `manual` server-side; spoofed client authorship cannot downgrade it. Source-only, repair, carry-over and font-only operations retain classification; mixed direct edits become manual.
+- [ ] **SB-AC-2:** Valid effective no-op saves and unchanged/unsupported Ask AI results retain both selected versions and authorship with no provider work from Save, content-history churn or freshness change. Identical stale saves still reject. Newer drafts survive an older response and Save & leave waits for the acknowledged draft.
+- [ ] **SB-AC-3:** Full ordinary HTTP Storyboard reruns in both layouts retain manual/unknown pages, including empty records, with zero rendering/refinement requests for those pages; unknown/unreadable output is not silently regenerated. Generated/missing eligibility follows #1205 without widening replacement.
+- [ ] **SB-AC-4:** Rerun confirmation names manual/unknown pages and the exact replacement scope; default-off state resets on reopen, navigation and scope change. Protected-only runs report retention honestly. Drafts are saved/discarded only by explicit user action.
+- [ ] **SB-AC-5:** Missing, duplicate, cross-book, stale-version, stale-input, out-of-window and broadened consent fail before generation/mutation; queued admission and publication reject changes after confirmation. Replay cannot authorize a successor version.
+- [ ] **SB-AC-6:** Successful whole-page replacement publishes generated classification and a new complete pair while retaining manual/unknown history and media. A section-only confirmed replacement preserves all sibling content/answers and the page's prior protection; ambiguous owners and unsupported fixed-section targets fail without expansion.
+- [ ] **SB-AC-7:** Same-layout page success is immediately readable; failure, Skip, cancellation (including a late provider result), conflict and crash before another page's commit retain that page's old active content/activities/media. A transaction failure publishes no partial pair or classification.
+- [ ] **SB-AC-8:** A real layout switch requires the complete active window and explicit replacement consent naming protected pages. Successful publication is atomic across that window; missing input, partial target, failed/skipped/cancelled/stale page or commit failure retains every old pair. First generation remains incremental.
+- [ ] **SB-AC-9:** Restoring generated/manual/unknown versions keeps their classification and history; the next ordinary rerun honors it. An incompatible owner/layout pair is refused safely. History/media remain usable after cache deletion; restore conflicts retain drafts and current output.
+- [ ] **SB-AC-10:** Ordinary Storyboard never performs Sectioning's pre-generation deactivation. A combined run cannot borrow Storyboard consent for Sectioning reset; the separately confirmed reset retains its existing failure semantics. No unrelated identities, authored downstream records, versions or files change.
+- [ ] **SB-AC-11:** #1205 selected/stale-only/force-fresh choices and any #956 skip/resume integration obey the same guards. Context-only pages and extra provider results confer no write permission; kept protected pages do not gain freshness acceptance or regenerated completion claims.
+- [ ] **SB-AC-12:** Reload, book export/re-import and an older-read/current-reopen fixture preserve new authored metadata or conservatively return unknown where unavailable; no legacy authorship backfill occurs. Fresh API/CLI generation stamps generated origin, without claiming existing-book CLI resume support. Preview/export retain usable protected content under current ownership/coverage rules; all new Studio copy is translated in all five locales.
+
+### Test matrix and implementation slices
+
+Use disposable synthetic books, real routes/storage and stubbed recording
+providers. Seed AI, manual, unknown, empty, malformed and safely retained legacy
+pages; include multiple sections, fixed pairs, editable activities, a part window,
+shared IDs and uploaded media. Compare selected versions, raw retained payloads,
+history, file hashes, provider requests and rendered preview/export separately.
+
+| Tests to add/extend | Criteria | Required cases |
+|---|---|---|
+| `packages/types/src/__tests__/web-rendering.test.ts`; API `pages.test.ts` and Storyboard save/AI-edit tests | SB-AC-1/2/12 | Direct/paired/raw HTML and Ask AI; font-only versus mixed; meaningful whitespace/script/style; spoofing; unchanged success and unsupported; no-op after deterministic normalization; fresh generation; older reader round trip |
+| `apps/api/src/routes/manual-edit-survival.test.ts`; runner and fixed-render tests | SB-AC-3/6/10 | Real stage run route after saved edits, restore and restart; protected/empty/unknown/malformed pages; full and section replacement; unrelated caption/translation/quiz/TOC/Sectioning and media retention |
+| Stage admission / queued-task / targeted page-route tests | SB-AC-5/6/11 | Equal version numbers in two books; changed page window/config/layout/section owner/rendering/activity; duplicates; request replay; stale plan before call and after generation; extra response targets |
+| `apps/api/src/services/storyboard-publication.test.ts`; existing Sectioning lifecycle tests | SB-AC-7/8/10 | First page visible while next is slow; failure/Skip/late cancellation; crash/reopen at commit boundary; rollback; both layout directions; part windows; no reset on Storyboard; explicit Sectioning-reset regression |
+| Restore, immutable-media, preview/export and package-coverage tests | SB-AC-9/12 | Every provenance state; incompatible tree/layout; preserved assets after deleting disposable caches; safe ownership omission; previous package retained on failure |
+| Storyboard editor, `LandingPageShell.authorship.test.tsx`, `use-stage-run-confirmation` and navigation-guard tests; Studio walkthrough | SB-AC-2/4/5/6/11/12 | One scoped confirmation; default reset; same scope reopened; book A→B→A; draft/save races; settings Save & Re-run changes receipt; protected-only message; target siblings; five locales |
+
+Suggested small implementation PRs **after approval**, each within the repository
+review budget (split again if it exceeds about 1,000 changed lines / 25 files):
+
+1. **Authorship and no-op saves** — schemas, canonical comparison, server save/Ask
+   AI/restore/carry-over paths and fresh generator stamps; SB-AC-1/2/12. Do not
+   claim protection is delivered merely by adding metadata. Preserve unknown on
+   old records; no backfill. This addresses the Storyboard no-op slice deferred
+   in SPEC-0001 and coordinates its shared Ask AI boundary with D4/#1042; report
+   that issue's remaining acceptance separately.
+2. **Ordinary full-rerun retention** — classification at admission and publication
+   in both layouts, retained-page outcomes and route survival; SB-AC-3/7/10/11.
+   Until scoped replacement ships, protected replacement/layout switching must
+   fail closed with an explanation. Keep existing editor/Ask AI use available.
+3. **Scoped consent and targeted replacement** — shared plan/schema/API and
+   existing dialog wiring, targeted guards, history behavior, catalogs;
+   SB-AC-4/5/6/9. Coordinate the interface with #1205 without taking its selector.
+4. **Protected layout switching and integration** — whole-window consent through
+   the existing publisher, failure/crash matrix, re-import and preview/export
+   checks; SB-AC-8/10/11/12 and the full cross-slice regression set.
+
+Revert code without deleting new fields/history. A rollback that removes the
+preservation guard must disable affected reruns until a safe build is restored;
+silently returning protected books to overwrite-on-rerun is not a safe rollback.
+Old builds may read optional fields but are not certified to edit/regenerate them.
+Each slice records local tests and hosted CI separately. Maintainer/product
+approval and representative-book/platform release verification remain distinct;
+do not promote this draft or mark any SB criterion passed from source inspection.
+
+### Later #1204 residuals — retain, reproduce, then slice
+
+| Residual | Existing-contract coverage | Proposed later work; not acceptance claimed here |
+|---|---|---|
+| [#736](https://github.com/unicef/adt-studio/issues/736) | SPEC-0001 source reconciliation, free Save, guarded Easy Read and physical-history retention; SPEC-0002 protected entities; the old whole-book deletion diagnosis is superseded | Reproduce remaining Easy Read, unknown-authorship and restore paths through cosmetic/text/image saves. Patch only a demonstrated gap; retain corrections and every version, not merely caches |
+| [#747](https://github.com/unicef/adt-studio/issues/747) | SPEC-0001 preserves manual speech/recordings and derives generated-audio freshness from actual provider inputs | Test dirty display→speech, speech→display and a successor draft during save; choose coordination/ordering/atomic save within the contract. Include normalization-profile Save & Re-run and valid uploads. No blanket invalidation |
+| [#649](https://github.com/unicef/adt-studio/issues/649) | SPEC-0001 Save is non-destructive and Save & leave waits for persistence/drafts; current Storyboard entry points share save handlers | Audit remaining floating-save callers, conflicts, cancellation and async dialog snapshots. Disclose actual replacement effects in one dialog where needed; do not resurrect the obsolete cascade-reset warning or stack modals |
+
+These stay in #1204 after this amendment's immediate #144 contract is reviewed.
+No issue closure, original D1–D6 resolution, implementation completion or release
+qualification follows from drafting this section.
