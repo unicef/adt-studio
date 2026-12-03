@@ -1,3 +1,5 @@
+import { inputSignature } from "./output-freshness.js"
+import { storeImmutableAsset } from "@adt/storage"
 import fs from "node:fs"
 import path from "node:path"
 import crypto from "node:crypto"
@@ -5,12 +7,16 @@ import yaml from "js-yaml"
 import {
   DEFAULT_OPENAI_TTS_MODEL_ID,
   DEFAULT_ELEVENLABS_TTS_MODEL_ID,
+  speechModelProvider,
   DEFAULT_ELEVENLABS_VOICE_ID,
   ELEVENLABS_SHIPPED_VOICE_NAMES,
   isTtsExcluded,
+  EMPTY_AUTHORED_ELEMENT_AUDIO_IDS,
+  isAuthoredElementAudioId,
   normalizeVoiceMapEntry,
   voiceSlotEntryId,
   parseVoicesConfigEntries,
+  type AuthoredElementAudioIds,
   type SpeechConfig,
   type SpeechFileEntry,
   type TTSProviderConfig,
@@ -29,12 +35,42 @@ import type {
 } from "@adt/llm"
 import {
   buildElevenLabsOutputFormat,
+  buildAzureOutputFormat,
   resolveElevenLabsVoiceSettings,
   transcribeWithWhisper,
 } from "@adt/llm"
 import { getBaseLanguage, normalizeLocale } from "./language-context.js"
-import { computeEntryTimeRanges, buildPageTranscript, type BatchEntry } from "./speech-batch.js"
+import { computeEntryTimeRanges, buildPageTranscript, supportsPageBatchedSpeech, type BatchEntry } from "./speech-batch.js"
 import { sliceWav, wavDurationSeconds, findQuietCutSeconds } from "./audio-wav.js"
+
+/** Active membership owns context; ID prefixes are only a legacy fallback. */
+export function speechPageId(
+  id: string,
+  pageIds: readonly string[] = [],
+  authoredElementAudioIds: AuthoredElementAudioIds = EMPTY_AUTHORED_ELEMENT_AUDIO_IDS,
+): string | undefined {
+  return id.endsWith("_easy_read") || isAuthoredElementAudioId(id, authoredElementAudioIds)
+    ? undefined
+    : pageIds[0] ?? /^(pg\d+)/.exec(id)?.[1]
+}
+
+/**
+ * Page batching is an explicit provider/config decision. `speechPageId` owns
+ * the id-level exclusion (`_easy_read`, `_audio`), so this predicate only
+ * decides whether a resolved page may take the page-batch path.
+ */
+export function isPageBatchableSpeech(provider: string, language: string, speechConfig?: SpeechConfig): boolean {
+  return speechConfig?.batch_by_page === true && provider === "gemini" && supportsPageBatchedSpeech(language)
+}
+
+export function isBatchableSpeechEntry(
+  pageId: string | undefined,
+  provider: string,
+  language: string,
+  speechConfig?: SpeechConfig,
+): boolean {
+  return pageId !== undefined && isPageBatchableSpeech(provider, language, speechConfig)
+}
 
 // ---------------------------------------------------------------------------
 // Emoji stripping
@@ -378,6 +414,20 @@ export function resolveProviderForLanguage(
   return routing.defaultProvider
 }
 
+const PROVIDER_DEFAULT_SPEECH_MODELS: Record<string, string> = {
+  azure: DEFAULT_AZURE_MODEL,
+  gemini: DEFAULT_GEMINI_MODEL,
+  elevenlabs: DEFAULT_ELEVENLABS_TTS_MODEL_ID,
+}
+
+/**
+ * The model a provider synthesizes with: its per-provider setting from Speech
+ * settings first, then the global default (Settings → Models) — but only when
+ * that id belongs to this provider. The global picker lists every provider's
+ * models and stores a bare id, so a Gemini id must neither be sent to OpenAI
+ * (a failed run) nor be ignored by Gemini (a silently different model). An id
+ * of unknown shape still passes through for OpenAI, as it always has.
+ */
 export function resolveSpeechModel(
   provider: string,
   providerConfigs: Record<string, TTSProviderConfig>,
@@ -386,10 +436,15 @@ export function resolveSpeechModel(
   const configuredModel = providerConfigs[provider]?.model?.trim()
   if (configuredModel) return configuredModel
 
-  if (provider === "azure") return DEFAULT_AZURE_MODEL
-  if (provider === "gemini") return DEFAULT_GEMINI_MODEL
-  if (provider === "elevenlabs") return DEFAULT_ELEVENLABS_TTS_MODEL_ID
-  return defaultModel?.trim() || DEFAULT_OPENAI_TTS_MODEL_ID
+  const providerDefault = PROVIDER_DEFAULT_SPEECH_MODELS[provider]
+  const globalModel = defaultModel?.trim()
+  if (globalModel) {
+    const owner = speechModelProvider(globalModel)
+    if (owner === provider || (owner === undefined && providerDefault === undefined)) {
+      return globalModel
+    }
+  }
+  return providerDefault ?? DEFAULT_OPENAI_TTS_MODEL_ID
 }
 
 /**
@@ -588,26 +643,50 @@ export function parseElevenLabsErrorStatus(message: string): number | null {
 
 // Transport-level failures never reach an HTTP status, so they're matched by
 // name. Kept deliberately narrow: these are node/undici network errors, not
-// free-text from an upstream response body.
-const ELEVENLABS_NETWORK_ERROR_RE =
-  /fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|socket hang up|network|aborted due to timeout/i
+// free-text from an upstream response body. `terminated` is undici's error for
+// a connection dropped mid-response; `timed out` is the OpenAI synthesizer's
+// own no-response timeout.
+const TTS_NETWORK_ERROR_RE =
+  /fetch failed|terminated|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|socket hang up|network|aborted due to timeout|timed out/i
 
-export type ElevenLabsTtsErrorKind = "rate-limit" | "transient" | "permanent"
+export type TtsErrorKind = "rate-limit" | "transient" | "permanent"
+export type ElevenLabsTtsErrorKind = TtsErrorKind
 
 /**
- * Whether an ElevenLabs TTS failure is worth retrying.
+ * Whether a TTS failure is worth retrying. Both the ElevenLabs and the OpenAI
+ * synthesizers format HTTP failures as `... failed (<status>): <body>`.
  *
  * Keyed on the HTTP status rather than the response body. Matching free text
  * (e.g. `/try again/i`) misclassifies permanent 4xx responses whose body
  * happens to contain those words, burning five backoff waits — up to ~60s —
  * per entry on a request that will never succeed.
  */
-export function classifyElevenLabsTtsError(message: string): ElevenLabsTtsErrorKind {
+export function classifyTtsError(message: string): TtsErrorKind {
   const status = parseElevenLabsErrorStatus(message)
   if (status === 429) return "rate-limit"
   if (status !== null) return status >= 500 && status <= 599 ? "transient" : "permanent"
   // No status → never reached the API. Retry genuine transport errors only.
-  return ELEVENLABS_NETWORK_ERROR_RE.test(message) ? "transient" : "permanent"
+  return TTS_NETWORK_ERROR_RE.test(message) ? "transient" : "permanent"
+}
+
+export const classifyElevenLabsTtsError = classifyTtsError
+
+// OpenAI TTS quotas are far above our concurrency, so there's no limiter, but
+// transport failures arrive in bursts: a dropped network path fails every
+// in-flight request at once (#1067). Retry those and 429/5xx with jittered
+// backoff, so a burst of 30 dropped requests doesn't retry in lockstep.
+export const OPENAI_TTS_MAX_RETRIES = 4
+export const OPENAI_TTS_BASE_RETRY_DELAY_MS = 1_000
+export const OPENAI_TTS_MAX_RETRY_DELAY_MS = 15_000
+
+/** Backoff for retry attempt `attemptCount` (1-based): exponential, capped,
+ *  then scaled into [50%, 100%] by `random` to spread a burst of retries. */
+export function openAiTtsRetryDelayMs(attemptCount: number, random: () => number = Math.random): number {
+  const ceiling = Math.min(
+    OPENAI_TTS_BASE_RETRY_DELAY_MS * 2 ** (attemptCount - 1),
+    OPENAI_TTS_MAX_RETRY_DELAY_MS,
+  )
+  return Math.round(ceiling * (0.5 + random() / 2))
 }
 
 /** Exponential backoff for retry attempt `attemptCount` (1-based). */
@@ -623,6 +702,9 @@ export function elevenLabsTtsRetryDelayMs(attemptCount: number): number {
 // ---------------------------------------------------------------------------
 
 export function computeSpeechCacheKey(data: {
+  format?: string
+  sampleRate?: number
+  bitRate?: string
   text: string
   voice: string
   model: string
@@ -659,6 +741,7 @@ export function computeSpeechCacheKey(data: {
     elevenLabsStyle,
     elevenLabsUseSpeakerBoost,
     elevenLabsSpeed,
+    format, sampleRate, bitRate,
     ...base
   } = data
   const gemini =
@@ -695,8 +778,10 @@ export function computeSpeechCacheKey(data: {
           }),
         }
       : {}
-  const json = JSON.stringify({ ...base, ...gemini, ...elevenlabs })
-  return crypto.createHash("sha256").update(json).digest("hex")
+  const resolvedFormat = resolveSpeechFormat(base.provider ?? "openai", format)
+  const outputEncoding = base.provider === "elevenlabs" ? buildElevenLabsOutputFormat(resolvedFormat, { sampleRate, bitRate })
+    : base.provider === "azure" ? buildAzureOutputFormat(resolvedFormat, sampleRate, bitRate) : resolvedFormat
+  return inputSignature({ ...base, ...gemini, ...elevenlabs, outputEncoding })
 }
 
 /**
@@ -844,12 +929,15 @@ export function findAdjacentSpeechText(
   index: number,
   direction: 1 | -1,
   speechConfig: Parameters<typeof isTtsExcluded>[1],
+  authoredElementAudioIds: AuthoredElementAudioIds = EMPTY_AUTHORED_ELEMENT_AUDIO_IDS,
 ): string | undefined {
+  if (isAuthoredElementAudioId(entries[index]?.id ?? "", authoredElementAudioIds)) return undefined
   const wantEasyRead = EASY_READ_ID_RE.test(entries[index]?.id ?? "")
   for (let i = index + direction; i >= 0 && i < entries.length; i += direction) {
     const entry = entries[i]
+    if (isAuthoredElementAudioId(entry.id, authoredElementAudioIds)) continue
     if (EASY_READ_ID_RE.test(entry.id) !== wantEasyRead) continue
-    if (isTtsExcluded(entry.id, speechConfig)) continue
+    if (isTtsExcluded(entry.id, speechConfig, authoredElementAudioIds)) continue
     const text = stripEmojis(entry.text).trim()
     if (isSpeakableText(text)) return text
   }
@@ -883,6 +971,8 @@ function assertWithinBase(base: string, target: string, name: string): void {
 // ---------------------------------------------------------------------------
 
 export interface GenerateSpeechFileOptions extends ElevenLabsVoiceSettingsOverrides {
+  sampleRate?: number
+  bitRate?: string
   textId: string
   text: string
   language: string
@@ -989,6 +1079,7 @@ export async function generateSpeechFile(
   )
 
   const hash = computeSpeechCacheKey({
+    format, sampleRate: options.sampleRate, bitRate: options.bitRate,
     text: sanitized,
     voice,
     model,
@@ -1002,24 +1093,25 @@ export async function generateSpeechFile(
     ...elevenLabsVoiceSettings,
   })
 
-  const fileName = `${voiceSlotEntryId(safeTextId, slot)}.${safeFormat}`
+  const assetPrefix = voiceSlotEntryId(safeTextId, slot)
   const audioRoot = path.resolve(bookDir, "audio")
   const audioDir = path.resolve(audioRoot, normalizedLanguage)
   assertWithinBase(audioRoot, audioDir, "audio directory")
-  const outputPath = path.resolve(audioDir, fileName)
-  assertWithinBase(audioDir, outputPath, "audio file")
 
   // Check cache
   const cacheRoot = path.resolve(cacheDir, "tts")
   const cachePath = path.resolve(cacheRoot, `${hash}.${safeFormat}`)
   assertWithinBase(cacheRoot, cachePath, "cache file")
   if (fs.existsSync(cachePath)) {
-    fs.mkdirSync(audioDir, { recursive: true })
-    fs.copyFileSync(cachePath, outputPath)
+    signal?.throwIfAborted()
+    const asset = storeImmutableAsset(bookDir, ["audio", normalizedLanguage], assetPrefix, safeFormat, fs.readFileSync(cachePath), { repairCorruptFile: true })
     return {
       textId: safeTextId,
       language: normalizedLanguage,
-      fileName,
+      fileName: asset.fileName,
+      audioHash: asset.contentHash,
+      speechInputSignature: hash,
+      source: "ai",
       voice,
       model,
       cached: true,
@@ -1049,9 +1141,8 @@ export async function generateSpeechFile(
 
   const buffer = Buffer.from(audioBytes)
 
-  // Write output file
-  fs.mkdirSync(audioDir, { recursive: true })
-  fs.writeFileSync(outputPath, buffer)
+  signal?.throwIfAborted()
+  const asset = storeImmutableAsset(bookDir, ["audio", normalizedLanguage], assetPrefix, safeFormat, buffer, { repairCorruptFile: true })
 
   // Write to cache
   fs.mkdirSync(cacheRoot, { recursive: true })
@@ -1060,7 +1151,10 @@ export async function generateSpeechFile(
   return {
     textId: safeTextId,
     language: normalizedLanguage,
-    fileName,
+    fileName: asset.fileName,
+    audioHash: asset.contentHash,
+    speechInputSignature: hash,
+    source: "ai",
     voice,
     model,
     cached: false,
@@ -1114,6 +1208,14 @@ export interface GeneratePageSpeechFilesOptions {
  * page skip the model entirely and the sliced files are byte-stable (keeping
  * the downstream Whisper word-timestamp cache warm).
  */
+export function computePageSpeechInputSignature(options: Pick<GeneratePageSpeechFilesOptions, "entries" | "voice" | "model" | "instructions" | "provider" | "geminiTemperature" | "geminiSeed">): string {
+  return crypto.createHash("sha256").update(JSON.stringify({
+    entries: options.entries.map((entry) => ({ id: entry.id, text: stripEmojis(entry.text).trim() })).filter((entry) => isSpeakableText(entry.text)),
+    voice: options.voice, model: options.model, instructions: options.instructions,
+    provider: options.provider ?? "", geminiTemperature: options.geminiTemperature, geminiSeed: options.geminiSeed, v: "batch-page-1",
+  })).digest("hex")
+}
+
 export async function generatePageSpeechFiles(
   options: GeneratePageSpeechFilesOptions,
 ): Promise<SpeechFileEntry[]> {
@@ -1142,19 +1244,7 @@ export async function generatePageSpeechFiles(
 
   // Page-level cache key: the audio depends on the whole ordered transcript
   // plus the same knobs the per-item key uses.
-  const pageHash = crypto
-    .createHash("sha256")
-    .update(JSON.stringify({
-      entries: usable,
-      voice,
-      model,
-      instructions,
-      provider: provider ?? "",
-      geminiTemperature,
-      geminiSeed,
-      v: "batch-page-1",
-    }))
-    .digest("hex")
+  const pageHash = computePageSpeechInputSignature({ entries: usable, voice, model, instructions, provider, geminiTemperature, geminiSeed })
 
   const audioRoot = path.resolve(bookDir, "audio")
   const audioDir = path.resolve(audioRoot, normalizedLanguage)
@@ -1221,19 +1311,14 @@ export async function generatePageSpeechFiles(
     // A short edge fade guarantees zero-amplitude slice edges (belt-and-braces
     // with the silence-snap above) so back-to-back playback has no clicks.
     const slice = sliceWav(pageBytes, range.start, range.end, PAGE_SLICE_FADE_MS)
-    const fileName = `${voiceSlotEntryId(range.id, slot)}.${safeFormat}`
-    const outputPath = path.resolve(audioDir, fileName)
-    assertWithinBase(audioDir, outputPath, "audio file")
-    // Only write when the bytes actually change, so an unchanged slice keeps its
-    // mtime — GET /tts derives its cache-busting `?v=` from mtime, so rewriting
-    // identical audio every run would force the reader to refetch needlessly.
-    if (!fs.existsSync(outputPath) || !fs.readFileSync(outputPath).equals(slice)) {
-      fs.writeFileSync(outputPath, slice)
-    }
+    const asset = storeImmutableAsset(bookDir, ["audio", normalizedLanguage], voiceSlotEntryId(range.id, slot), safeFormat, slice, { repairCorruptFile: true })
     results.push({
       textId: range.id,
       language: normalizedLanguage,
-      fileName,
+      fileName: asset.fileName,
+      audioHash: asset.contentHash,
+      speechInputSignature: pageHash,
+      source: "ai",
       voice,
       model,
       cached,
@@ -1256,6 +1341,8 @@ const PAGE_SLICE_FADE_MS = 8
 
 export interface GenerateWordTimestampsOptions {
   audioBuffer: Buffer
+  /** Trusted identity recorded when this immutable audio was written. */
+  audioHash?: string
   fileName: string
   apiKey: string
   language?: string
@@ -1266,6 +1353,7 @@ export interface GenerateWordTimestampsOptions {
 
 export interface GenerateWordTimestampsResult extends WhisperTranscriptionResult {
   cached: boolean
+  audioHash: string
 }
 
 /**
@@ -1296,7 +1384,10 @@ export async function generateWordTimestamps(
       }),
     )
 
-  const audioHash = crypto.createHash("sha256").update(audioBuffer).digest("hex")
+  // Retained audio already has a write-time identity. Only unpublished page
+  // audio or legacy callers without one need to derive it here, once; return
+  // it so publication never has to read/hash the same audio again.
+  const audioHash = options.audioHash ?? crypto.createHash("sha256").update(audioBuffer).digest("hex")
   const hash = crypto
     .createHash("sha256")
     .update(JSON.stringify({ audioHash, language: language ?? "", prompt: prompt ?? "", model: "whisper-1" }))
@@ -1310,7 +1401,7 @@ export async function generateWordTimestamps(
     try {
       const parsed = JSON.parse(fs.readFileSync(cachePath, "utf-8")) as WhisperTranscriptionResult
       log(true, true, parsed)
-      return { ...parsed, cached: true }
+      return { ...parsed, cached: true, audioHash }
     } catch {
       // Fall through to regenerate on parse failure
     }
@@ -1330,5 +1421,5 @@ export async function generateWordTimestamps(
   fs.mkdirSync(cacheRoot, { recursive: true })
   fs.writeFileSync(cachePath, JSON.stringify(result, null, 2) + "\n")
 
-  return { ...result, cached: false }
+  return { ...result, cached: false, audioHash }
 }

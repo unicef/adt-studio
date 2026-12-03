@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react"
+import type { RunStagesOptions } from "@/api/client"
 import type { ComponentType, ReactNode, SVGProps } from "react"
 import * as SelectPrimitive from "@radix-ui/react-select"
 import {
@@ -12,7 +13,7 @@ import {
   Wand2,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { TwoColumnStoryStrategyIcon } from "@/components/wizard/icons/TwoColumnStoryStrategyIcon"
+import { TwoColumnStoryStrategyIcon } from "@/components/wizard/core/icons/TwoColumnStoryStrategyIcon"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { msg } from "@lingui/core/macro"
 import { i18n as linguiI18n } from "@lingui/core"
@@ -29,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { usePages } from "@/hooks/use-pages"
 import { useBookConfig } from "@/hooks/use-book-config"
 import { usePersistConfig } from "@/hooks/use-persist-config"
 import { useActiveConfig } from "@/hooks/use-debug"
@@ -36,6 +38,7 @@ import { useStageStatus } from "@/hooks/use-stage-status"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
 import {
+  isFixedLayoutConfig,
   listDefaultRenderStrategies,
   normalizeDefaultRenderStrategy,
 } from "@/lib/render-strategy"
@@ -144,13 +147,18 @@ export function StoryboardLandingPage({ bookLabel }: { bookLabel: string }) {
   const status = useStageStatus("storyboard")
   const sectioningStatus = useStageStatus("sectioning")
   const extractStatus = useStageStatus("extract")
-  const sectioningReady = sectioningStatus.isCompleted
+  const { data: pages, isLoading: pagesLoading, isPending: pagesPending, isFetching: pagesFetching, isError: pagesError } = usePages(bookLabel)
+  const sectioningReady = pages?.length
+    ? pages.every((page) => page.sectioningVersion != null)
+    : sectioningStatus.isCompleted
   // "Covered" = already done, running, or queued — it will produce its output
   // without us starting it, so we can queue Storyboard behind it instead of
   // pulling it into the run.
-  const extractCovered = extractStatus.isCompleted || extractStatus.isRunning
+  const extractCovered = extractStatus.isCompleted || extractStatus.isRunning || (pages?.length ?? 0) > 0
+  const hasExtractedPages = (pages?.length ?? 0) > 0
+  const resolvingStoredState = pagesLoading || (!hasExtractedPages && (pagesPending || pagesFetching || pagesError))
   const sectioningCovered =
-    sectioningStatus.isCompleted || sectioningStatus.isRunning
+    sectioningReady || sectioningStatus.isRunning
   const upstreamCovered = extractCovered && sectioningCovered
 
   const [defaultRenderStrategy, setDefaultRenderStrategy] = useState("")
@@ -231,17 +239,18 @@ export function StoryboardLandingPage({ bookLabel }: { bookLabel: string }) {
     persist({ storyboard_activity_mode: value })
   }
 
-  const handleRun = () => {
-    if (!hasStructuredTextProvider || status.isRunning) return
-    // Cue from here even if upstream stages haven't run. Queue from the first
-    // upstream stage that isn't already covered (done/running/queued) so we
-    // never try to re-run a stage that's mid-flight.
-    const fromStage = !extractCovered
+  // Protection comes from saved content, even when a restored/imported book
+  // has no completed Sectioning attempt. Confirm the included stage as well.
+  const fromStage = !extractCovered && !hasExtractedPages
       ? "extract"
       : !sectioningCovered
         ? "sectioning"
         : "storyboard"
-    queueRun({ fromStage, toStage: "storyboard", apiKey, viewAfter: true })
+  const needsProvider = fromStage !== "storyboard" || !isFixedLayoutConfig(activeConfigData?.merged)
+  const missingProvider = needsProvider && !hasStructuredTextProvider
+  const handleRun = (options?: Pick<RunStagesOptions, "replaceManual" | "protectedReplacements">) => {
+    if (missingProvider || status.isRunning || resolvingStoredState) return
+    queueRun({ fromStage, toStage: "storyboard", apiKey, viewAfter: true, ...options })
   }
 
   const isAi = AI_STRATEGIES.has(defaultRenderStrategy)
@@ -259,14 +268,19 @@ export function StoryboardLandingPage({ bookLabel }: { bookLabel: string }) {
     (option) => option.id === activityMode,
   )
 
-  const disabledReason = !hasStructuredTextProvider ? (
-    <Trans>Add an API key in Book settings to run storyboard.</Trans>
+  const disabledReason = missingProvider ? (
+    <Trans>Connect an AI provider to run storyboard.</Trans>
+  ) : !hasExtractedPages && pagesError ? (
+    <Trans>Unable to load pages. Refresh and try again.</Trans>
   ) : undefined
 
   return (
     <LandingPageShell
+      key={fromStage}
       bookLabel={bookLabel}
+      requiresProvider={needsProvider}
       stageSlug="storyboard"
+      confirmationStageSlug={fromStage === "storyboard" ? "storyboard" : "sectioning"}
       settingsTab="general"
       colorClass="bg-violet-600 hover:bg-violet-700"
       accentColor="#7c3aed"
@@ -275,7 +289,7 @@ export function StoryboardLandingPage({ bookLabel }: { bookLabel: string }) {
       isCompleted={status.isCompleted}
       hasError={status.hasError}
       canRun={true}
-      extraDisabled={!hasStructuredTextProvider}
+      extraDisabled={missingProvider || resolvingStoredState}
       disabledReason={disabledReason}
       runLabel={<Trans>Run Storyboard</Trans>}
       rerunLabel={<Trans>Re-run</Trans>}

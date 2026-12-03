@@ -7,7 +7,7 @@ book_outline:
   prompt: book_outline
   timeout: 300
 
-default_image_generation_model: "openai:gpt-image-2"
+default_image_generation_model: "openai:gpt-image-2.6-flare"
 default_speech_generation_model: "gpt-4o-mini-tts"
 
 # Provider text is versioned separately from display translations. These two
@@ -15,6 +15,8 @@ default_speech_generation_model: "gpt-4o-mini-tts"
 core_tts:
   prompt: core_tts_preparation
   latex_to_speech: true
+  # Existing books inherit this. New books are created with it off
+  # (`createBook` in apps/api/src/services/book-service.ts, #946).
   language_normalization: true
 
 structure_types:

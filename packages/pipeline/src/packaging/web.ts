@@ -1,3 +1,19 @@
+import { serializeHtml } from "../html-serialize.js"
+import { setImmediate as yieldToEventLoop } from "node:timers/promises"
+import { storyboardSourceWarnings } from "../storyboard-source-state.js"
+import { recordPackagedOwners } from "./bundle-ownership.js"
+import { createPackageStaging, openPackageWork, publishedAdtDirectory, removePackageStaging } from "./publication-directory.js"
+import { isBundleLocale, assertPackageFilesAvailable, type MissingPackageAsset } from "./bundle-files.js"
+import { isPublicOutputId } from "../public-output-identity.js"
+import { BookConfigError } from "../config.js"
+import { buildImageInventory } from "../catalog-reconciliation.js"
+import { reflowableBodyFontStyle } from "../adt-round-trip/font.js"
+import { collectElementAudioTextIds } from "../element-audio-ids.js"
+import { answerTextId, resolveQuizOptionId } from "@adt/types"
+import { scopeLegacyActivityIds } from "../catalog-reconciliation.js"
+import { reconcileSpeechInputs } from "../speech-inputs.js"
+import { loadCoreTtsProfiles } from "../core-tts.js"
+import { readOutputCatalog } from "../output-catalog.js"
 import { createHash } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
@@ -6,6 +22,7 @@ import { pathToFileURL } from "node:url"
 import { parseDocument, DomUtils } from "htmlparser2"
 import temml from "temml"
 import type { Storage } from "@adt/storage"
+import { bookAssetExists, withBookWriter } from "@adt/storage"
 import type {
   ContentNodeData,
   PageSectioningSection,
@@ -18,15 +35,18 @@ import type {
   SpeechConfig,
   SpeechFileEntry,
   TTSOutput,
+  PackagedAudioVoices,
   WordTimestampOutput,
   TocGenerationOutput,
   Quiz,
   ImageCaptioningOutput,
-  PackagingWarning,
+  AdtExportLineage,
+  PackagingWarning, AppConfig, OutputStatus,
 } from "@adt/types"
-import { WebRenderingOutput as WebRenderingOutputSchema, isHeadingRole, isTtsExcluded, resolveEntryVoiceSlot, FIXED_LAYOUT_MAX_SCALE, resolveQuizId, withResolvedQuizIds } from "@adt/types"
+import { WebRenderingOutput as WebRenderingOutputSchema, isHeadingRole, isTtsExcluded, EMPTY_AUTHORED_ELEMENT_AUDIO_IDS, isAuthoredElementAudioId, elementAudioTextId, type AuthoredElementAudioIds, parseElementAudioTextId, resolveEntryVoiceSlot, FIXED_LAYOUT_MAX_SCALE, resolveQuizId, withResolvedQuizIds } from "@adt/types"
 import { resolveNarratorLabel } from "../speech.js"
 import {
+  ADT_EDITING_CONTRACT_VERSION,
   GOOGLE_FONTS,
   googleFontsReferencedIn,
   googleFontsCss2Url,
@@ -34,6 +54,17 @@ import {
 } from "@adt/types"
 import { reflowableFontChain, bookBodyFont, bookFontFamilyChain } from "@adt/types"
 import { bundleGoogleFontsIntoCss } from "../google-fonts-bundle.js"
+import { currentBookImageSrc } from "../book-image-url.js"
+
+/** Authored element audio is speech-only, so its synthetic id (and the
+ *  easy-read variant) must never become display text in `texts.json`. */
+function isElementAudioCatalogId(
+  id: string,
+  authoredElementAudioIds: AuthoredElementAudioIds,
+): boolean {
+  return isAuthoredElementAudioId(id, authoredElementAudioIds)
+}
+
 import {
   bundleBookFontsIntoCss,
   readBookFontRegistry,
@@ -51,18 +82,37 @@ import {
 import type { Progress } from "../progress.js"
 import { nullProgress } from "../progress.js"
 import { getGlossaryItemTextId } from "../glossary.js"
-import { getBaseLanguage, normalizeLocale } from "../language-context.js"
+import { dirAttr, getBaseLanguage, normalizeLocale, resolvePageDirection } from "../language-context.js"
+import { neutralizeDirectionMarkup } from "../direction-neutral-html.js"
 import { buildTextCatalog } from "../text-catalog.js"
-import { flattenEasyReadEntries } from "../easy-read.js"
+import { readAdtAgentGuideTemplate, renderAdtAgentGuide } from "../adt-round-trip/agent-guide.js"
+import { stampImportedSectionContract } from "../adt-round-trip/html.js"
+import {
+  buildAdtRoundTripManifest,
+  collectTranslationBaselines,
+} from "../adt-round-trip/manifest.js"
+import { flattenEasyReadEntries, buildEasyReadSourceBlocks } from "../easy-read.js"
+import { activeEasyRead } from "../retained-catalog.js"
 import { getCoreTtsCatalog, getReadyCoreTtsEntries } from "../core-tts.js"
-import { getRenderSectioning } from "../render-sectioning.js"
+import { storyboardCoverage } from "../storyboard-coverage.js"
+import { activeSectioningPages, requiredPartRange, partScopedPages } from "../sectioning-window.js"
+import { SectioningSafetyError } from "../sectioning-errors.js"
+import { renderingOwnershipWarnings } from "../render-sectioning.js"
 import { resolveReadingOrder, toPageEntry, type PageEntry } from "../reading-order.js"
 import { orderTocEntries } from "../toc-reading-order.js"
 import { normalizeSectionRoles, promoteFirstHeadingToH1 } from "../html-semantics.js"
-import { escapeHtml, escapeAttr, escapeInlineScriptJson } from "../html-escape.js"
+import { escapeHtml, escapeAttr, escapeInlineScriptJson, stripXmlInvalid } from "../html-escape.js"
 import { buildTailwindCss } from "../tailwind.js"
 
 export interface PackageAdtWebOptions {
+  signal?: AbortSignal
+  config?: AppConfig
+  /** The caller may also bind publication to its live configuration/source snapshot. */
+  validatePublication?: () => void
+  /** Finish the unpublished artifact; its optional synchronous DB write commits with the directory swap. */
+  preparePublication?: (stagingRoot: string, result: PackageAdtWebResult) => Promise<() => void>
+  promptsDir?: string
+  configDir?: string
   bookDir: string
   label: string
   language: string
@@ -96,6 +146,9 @@ export interface PackageAdtWebOptions {
   /** Style quizzes to match the book (typography + derived palette). Defaults
    *  to true. When false, quizzes use the generic cream/gray template. */
   quizMatchBookStyle?: boolean
+  lineage?: AdtExportLineage
+  /** Restore caller-owned presentation in staging before file checks and ownership sealing. */
+  finalizePresentation?: (adtDir: string) => void
 }
 
 /** Pages with either a dedicated activity section or an inline word bank need
@@ -146,20 +199,24 @@ export function getWordTimestamps(
   return row?.data as WordTimestampOutput | undefined
 }
 
-function buildRuntimeTimecodeMap(
+export function buildRuntimeTimecodeMap(
   timestamps: WordTimestampOutput | undefined,
   speechConfig?: SpeechConfig,
   readySpeechIds?: ReadonlySet<string>,
   voiceSlot: "primary" | "secondary" = "primary",
+  elementAudioTextIds: AuthoredElementAudioIds = EMPTY_AUTHORED_ELEMENT_AUDIO_IDS,
 ): Record<string, RuntimeTimecodeEntry> {
   const map: Record<string, RuntimeTimecodeEntry> = {}
 
   for (const entry of Object.values(timestamps?.entries ?? {})) {
     if (resolveEntryVoiceSlot(entry) !== voiceSlot) continue
     const textId = entry.textId
+    // Authored scripts use block highlighting. The artifact set is the test:
+    // a legacy image id ending in `_audio` is not an authored script.
+    if (isAuthoredElementAudioId(textId, elementAudioTextIds)) continue
     if (entry.words.length === 0) continue
     if (readySpeechIds && !readySpeechIds.has(textId)) continue
-    if (isTtsExcluded(textId, speechConfig)) continue
+    if (isTtsExcluded(textId, speechConfig, elementAudioTextIds)) continue
     map[textId] = {
       timecodes: [
         null,
@@ -180,7 +237,10 @@ function buildRuntimeTimecodeMap(
 // Folded into the packaging cache hash so already-packaged books regenerate
 // when renderPageHtml's output format changes (which book inputs don't capture).
 // Bump on any such change.
-const PACKAGING_FORMAT_VERSION = 6
+// Regenerate bundles with round-trip metadata and staged imported presentation.
+// v20 (#907): HTML is written as literal UTF-8 instead of numeric entities.
+// v21: empty attributes written as name="" (#1109), textarea text no longer re-escaped (#1108).
+const PACKAGING_FORMAT_VERSION = 21
 
 export interface ComputePackagingInputHashOptions {
   storage: Storage
@@ -193,6 +253,8 @@ export interface ComputePackagingInputHashOptions {
   bundleVersion?: string
   applyBodyBackground?: boolean
   config: Record<string, unknown>
+  promptsDir?: string
+  configDir?: string
 }
 
 export function computePackagingInputHash(options: ComputePackagingInputHashOptions): string {
@@ -201,10 +263,21 @@ export function computePackagingInputHash(options: ComputePackagingInputHashOpti
   // 1. Storage entity versions and content (exclude outputs like accessibility-assessment)
   const fingerprint = options.storage.getNodeVersionFingerprint(["accessibility-assessment"])
     .map((entry) => {
-      const row = options.storage.getLatestNodeData(entry.node, entry.itemId)
+      let dataHash: string
+      try {
+        const row = options.storage.getLatestNodeData(entry.node, entry.itemId)
+        dataHash = hashValue(row?.data ?? null)
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error
+        // An unreadable selected value supplies no usable content. Retain its
+        // exact node/item/version in the proof while readers omit that unit.
+        // Repair to readable content (even at the same version) changes this
+        // marker to a content hash; IO/admission failures still abort.
+        dataHash = "unreadable-json"
+      }
       return {
         ...entry,
-        dataHash: hashValue(row?.data ?? null),
+        dataHash,
       }
     })
   hash.update(JSON.stringify(fingerprint))
@@ -222,6 +295,14 @@ export function computePackagingInputHash(options: ComputePackagingInputHashOpti
 
   // 3. Book config (affects rendering, accessibility, etc.)
   hash.update(JSON.stringify(options.config))
+  hash.update(JSON.stringify(requiredPartRange(options.bookDir)))
+
+  // Effective prompt/profile content changes disclosure even when output bytes
+  // are deliberately retained. Include these files in the package cache basis.
+  for (const directory of [options.promptsDir, options.configDir, path.join(options.bookDir, "prompts")]) {
+    if (!directory) continue
+    hash.update(JSON.stringify(collectDirectoryFingerprint(directory).sort((a, b) => a[0].localeCompare(b[0])).map(([file]) => [file, hashValue(fs.readFileSync(path.join(directory, file), "utf8"))])))
+  }
 
   // 4. Sign-language metadata. Assigning or reassigning a video only updates
   // SQLite, so the videos directory fingerprint below does not detect it.
@@ -234,10 +315,25 @@ export function computePackagingInputHash(options: ComputePackagingInputHashOpti
   const assetEntries = collectDirectoryFingerprint(options.webAssetsDir).sort((a, b) => a[0].localeCompare(b[0]))
   hash.update(JSON.stringify(assetEntries))
 
-  // 6. Images directory fingerprint
-  const imagesDir = path.join(options.bookDir, "images")
-  const imageEntries = collectDirectoryFingerprint(imagesDir).sort((a, b) => a[0].localeCompare(b[0]))
-  hash.update(JSON.stringify(imageEntries))
+  // 6. Active asset references and availability. Entity data above records
+  // immutable hashes/filenames. Retained historical files do not invalidate the
+  // package and are never read just to compute its cache key.
+  const activeAssets = new Set<string>()
+  for (const image of buildImageInventory(options.storage)) {
+    const source = options.storage.getImageMeta(image.id)
+    if (source) activeAssets.add(source.relativePath)
+    for (const language of options.outputLanguages) {
+      const translated = options.storage.getLatestNodeData("image-translation", `${image.id}_tr_${language}`)?.data as { relativePath?: string } | undefined
+      const legacy = options.storage.getImageMeta(`${image.id}_tr_${language}`)
+      const relative = translated?.relativePath ?? legacy?.relativePath
+      if (relative) activeAssets.add(relative)
+    }
+  }
+  for (const language of options.storage.getNodeItemIds("tts")) {
+    const output = options.storage.getLatestNodeData("tts", language)?.data as TTSOutput | undefined
+    for (const entry of output?.entries ?? []) activeAssets.add(path.join("audio", language, entry.fileName))
+  }
+  hash.update(JSON.stringify([...activeAssets].sort().map((file) => [file, bookAssetExists(options.bookDir, file)])))
 
   // 7. Videos directory fingerprint
   const videosDir = path.join(options.bookDir, "videos")
@@ -278,6 +374,84 @@ export async function packageAdtWeb(
   options: PackageAdtWebOptions,
   progress: Progress = nullProgress,
 ): Promise<PackageAdtWebResult> {
+  options.signal?.throwIfAborted()
+  const locales = [options.language, ...options.outputLanguages].map(normalizeLocale)
+  if (!options.outputLanguages.length || !locales.every(isBundleLocale)) {
+    throw new BookConfigError(options.label, "Invalid package language identifier.")
+  }
+  return withBookWriter(options.bookDir, async () => {
+    const window = JSON.stringify(requiredPartRange(options.bookDir))
+    const work = openPackageWork(options.bookDir)
+    const output = publishedAdtDirectory(options.bookDir)
+    const previous = path.join(work, "previous")
+    const stagingRoot = createPackageStaging(work)
+    const staged = path.join(stagingRoot, "adt")
+    try {
+      const built = await buildWebPackage(storage, options, progress, staged)
+      options.signal?.throwIfAborted()
+      // The staged bundle must open: page documents, manifests, dictionaries
+      // and the reader's own code are required, and their absence keeps the
+      // previous package. A resource that book content points at but the
+      // bundle lacks leaves a gap on that page only, so it is reported as a
+      // warning and the build continues. Checked before the caller persists
+      // this build's warnings, so a cache hit replays them.
+      const missingAssets: MissingPackageAsset[] = []
+      assertPackageFilesAvailable(staged, {
+        format: "scorm", expectedLanguages: options.outputLanguages.map(normalizeLocale),
+        onMissingAsset: asset => { missingAssets.push(asset) },
+      })
+      const result: PackageAdtWebResult = { warnings: [...built.warnings, ...missingAssetWarnings(missingAssets, built.pageOfDocument)] }
+      const commit = await options.preparePublication?.(stagingRoot, result)
+      options.signal?.throwIfAborted()
+      // Whatever the caller's preparation did, the bundle must still open.
+      assertPackageFilesAvailable(staged, { format: "scorm", expectedLanguages: options.outputLanguages.map(normalizeLocale), allowMissingAssets: true })
+      if (JSON.stringify(requiredPartRange(options.bookDir)) !== window) {
+        throw new SectioningSafetyError("SECTIONING_WINDOW_INVALID", "The part window changed while packaging. Retry using the current window.")
+      }
+      options.validatePublication?.()
+      options.signal?.throwIfAborted()
+      // The stage is complete. Readers in this process cannot interleave these
+      // renames, and the shared writer already excludes other supported writers.
+      if (fs.existsSync(previous)) fs.rmSync(previous, { recursive: true })
+      if (fs.existsSync(output)) fs.renameSync(output, previous)
+      try {
+        fs.renameSync(staged, output)
+        commit?.()
+      } catch (error) {
+        if (fs.existsSync(output)) fs.renameSync(output, staged)
+        if (fs.existsSync(previous)) fs.renameSync(previous, output)
+        throw error
+      }
+      if (fs.existsSync(previous)) fs.rmSync(previous, { recursive: true })
+      progress.emit({ type: "step-complete", step: "package-web" })
+      return result
+    } finally { removePackageStaging(stagingRoot) }
+  })
+}
+
+/** One warning per distinct missing reference, bounded so a damaged book
+ * cannot produce an unbounded response or sidecar. */
+const MAX_MISSING_ASSET_WARNINGS = 200
+function missingAssetWarnings(assets: readonly MissingPackageAsset[], pageOfDocument: ReadonlyMap<string, string>): PackagingWarning[] {
+  const seen = new Set<string>()
+  const warnings: PackagingWarning[] = []
+  for (const asset of assets) {
+    const key = JSON.stringify([asset.document, asset.reference])
+    if (seen.has(key) || warnings.length >= MAX_MISSING_ASSET_WARNINGS) continue
+    seen.add(key)
+    warnings.push({
+      kind: "missing-asset",
+      pageId: (asset.document && pageOfDocument.get(asset.document)) ?? "",
+      ...(asset.document ? { document: asset.document } : {}),
+      reference: asset.reference,
+    })
+  }
+  return warnings
+}
+
+async function buildWebPackage(
+  storage: Storage, options: PackageAdtWebOptions, progress: Progress, adtDir: string,
+): Promise<PackageAdtWebResult & { pageOfDocument: Map<string, string> }> {
   const {
     bookDir,
     label,
@@ -294,6 +468,7 @@ export async function packageAdtWeb(
     fixedLayout,
     reflowableFont,
     quizMatchBookStyle,
+    lineage,
   } = options
   const language = normalizeLocale(rawLanguage)
   const outputLanguages = Array.from(new Set(rawOutputLanguages.map((code) => normalizeLocale(code))))
@@ -314,35 +489,42 @@ export async function packageAdtWeb(
   const step = "package-web" as const
   // Validate stored/imported quiz identities before deleting or writing any
   // bundle files. API validation alone cannot protect imported book databases.
+  const pages = partScopedPages(storage, bookDir)
+  const pageIdsInPart = new Set(pages.map(page => page.pageId))
   const quizRow = storage.getLatestNodeData("quiz-generation", "book")
   const quizData = quizRow ? withResolvedQuizIds(quizRow.data as QuizGenerationOutput) : undefined
+  if (quizData) quizData.quizzes = quizData.quizzes.filter(quiz => pageIdsInPart.has(quiz.afterPageId))
   progress.emit({ type: "step-start", step })
   progress.emit({ type: "step-progress", step, message: "Setting up directories..." })
 
-  const adtDir = path.join(bookDir, "adt")
   const imageDir = path.join(adtDir, "images")
   const contentDir = path.join(adtDir, "content")
 
-  // Clear & create directory structure
-  if (fs.existsSync(adtDir)) fs.rmSync(adtDir, { recursive: true })
   fs.mkdirSync(imageDir, { recursive: true })
   fs.mkdirSync(contentDir, { recursive: true })
 
   // ------------------------------------------------------------------
   // Collect data from storage
   // ------------------------------------------------------------------
-  const pages = storage.getPages()
-  const imageMap = buildImageMap(path.join(bookDir, "images"))
+  const imageMap = buildImageMap(path.join(bookDir, "images"), storage)
 
   // Always rebuild the text catalog to avoid staleness; only persist if changed
-  const catalog = await buildTextCatalog(storage, pages)
-  const catalogRow = storage.getLatestNodeData("text-catalog", "book")
-  const storedEntries = catalogRow
-    ? JSON.stringify((catalogRow.data as TextCatalogOutput).entries)
-    : null
-  if (JSON.stringify(catalog.entries) !== storedEntries) {
-    storage.putNodeData("text-catalog", "book", catalog)
-  }
+  const snapshot = await buildTextCatalog(storage, pages)
+  const catalog = { ...snapshot, entries: snapshot.entries.filter((entry) => !entry.locations?.length || entry.locations.some((location) => location.group === "glossary" ? features?.glossary !== false : location.group === "quizzes" ? features?.quizzes !== false : true)) }
+  // Packaging is a projection: opening/exporting does not save a catalog,
+  // accept warnings, or change derivation/review evidence.
+  const resolvedSpeech = options.config ? reconcileSpeechInputs({ storage, config: options.config, sourceLanguage: language,
+    languages: outputLanguages, profiles: loadCoreTtsProfiles(options.configDir ?? path.resolve("config")),
+    promptsDir: options.promptsDir ?? path.resolve("prompts"), bookDir, persist: false }) : undefined
+  const speechEntries = (lang: string) => ((resolvedSpeech?.find((item) => item.language === lang) ?? getCoreTtsCatalog(storage, lang))?.entries ?? []).filter((entry) => eligibleIds.has(entry.id))
+  const freshness = options.config ? readOutputCatalog({ storage, config: options.config, bookDir,
+    promptsDir: options.promptsDir ?? path.resolve("prompts"), configDir: options.configDir ?? path.resolve("config") }) : []
+  const included = new Set<string>()
+  // Keep the complete inventory: a shared image can belong to a page outside
+  // this part. Reuse it only within this build, never across saved changes.
+  const imageInventory = buildImageInventory(storage)
+  const captionConsumers = new Set(imageInventory.filter((image) => image.catalogLocations.length > 0).map((image) => image.id))
+  const catalogVersion = storage.getLatestNodeData("text-catalog", "book")?.version ?? null
 
   const glossaryRow = storage.getLatestNodeData("glossary", "book")
   const glossary = glossaryRow?.data as GlossaryOutput | undefined
@@ -356,9 +538,11 @@ export async function packageAdtWeb(
   const tocRow = storage.getLatestNodeData("toc-generation", "book")
   const llmToc = tocRow?.data as TocGenerationOutput | undefined
 
-  const easyReadRow = storage.getLatestNodeData("easy-read", "book")
-  const easyRead = easyReadRow?.data as EasyReadOutput | undefined
+  const easyRead = options.config
+    ? options.config.easy_read?.enabled ? activeEasyRead(storage, buildEasyReadSourceBlocks(storage, pages)) : undefined
+    : storage.getLatestNodeData("easy-read", "book")?.data as EasyReadOutput | undefined
   const easyReadEntries = flattenEasyReadEntries(easyRead)
+  const eligibleIds = new Set([...catalog.entries, ...easyReadEntries].map((entry) => entry.id))
 
   // ------------------------------------------------------------------
   // Process pages
@@ -372,37 +556,32 @@ export async function packageAdtWeb(
   const copiedImages = new Set<string>()
   // Keep reporting orphaned renderings even though the shared order resolver
   // correctly omits entries without a real sectionId.
-  const orphanedRenderings: PackagingWarning[] = []
-  for (const page of pages) {
-    const sectioning = getRenderSectioning(storage, page.pageId)
-    const row = storage.getLatestNodeData("web-rendering", page.pageId)
-    const parsed = row ? WebRenderingOutputSchema.safeParse(row.data) : null
-    if (!parsed?.success) continue
-    for (const rendering of [...parsed.data.sections].sort((a, b) => a.sectionIndex - b.sectionIndex)) {
-      if (!sectioning?.sections[rendering.sectionIndex]) {
-        orphanedRenderings.push({
-          kind: "orphaned-rendering",
-          pageId: page.pageId,
-          sectionIndex: rendering.sectionIndex,
-        })
-      }
-    }
-  }
+  const orphanedRenderings = renderingOwnershipWarnings(storage).filter(warning => pageIdsInPart.has(warning.pageId))
 
   // The book's output sequence — the same resolver the live preview uses, so
   // the two cannot drift.
   const readingOrder = resolveReadingOrder(storage, {
     includeQuizzes: features?.quizzes !== false,
+    pageIds: pages.map(page => page.pageId),
   })
 
   // Reading order revisits a page once per section, so per-page reads are
   // memoized instead of hoisted out of a page-grouped loop.
   const decorativeImageIdsByPage = new Map<string, Set<string>>()
+  const captionsByPage = new Map<string, ImageCaptioningOutput["captions"]>()
+  const captionsFor = (pageId: string) => {
+    let captions = captionsByPage.get(pageId)
+    if (!captions) {
+      captions = pageCaptions(storage, pageId, imageInventory)
+      captionsByPage.set(pageId, captions)
+    }
+    return captions
+  }
   const editableActivitiesByPage = new Map<string, ReturnType<typeof readEditableActivities>>()
   const decorativeImageIdsFor = (pageId: string) => {
     let ids = decorativeImageIdsByPage.get(pageId)
     if (!ids) {
-      ids = buildDecorativeImageIdSet(storage, pageId)
+      ids = decorativeIds(captionsFor(pageId))
       decorativeImageIdsByPage.set(pageId, ids)
     }
     return ids
@@ -415,6 +594,9 @@ export async function packageAdtWeb(
   }
 
   for (const item of readingOrder.items) {
+    await yieldToEventLoop()
+    options.signal?.throwIfAborted()
+    if (!isPublicOutputId(item.id)) throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Unsafe public section identity. Saved content is retained.")
     // Every page is named by its stable id. Nothing is named for its position,
     // so a page keeps its URL no matter where it sits in the reading order —
     // `index.html` is written separately below as a redirect to whatever page
@@ -427,6 +609,7 @@ export async function packageAdtWeb(
       const quizPageHtml = renderPageHtml({
         content: quizHtmlContent,
         language,
+        outputLanguages,
         sectionId: item.id,
         pageTitle: title,
         pageHeading: item.quiz.question,
@@ -448,7 +631,8 @@ export async function packageAdtWeb(
       continue
     }
 
-    const { pageId, section: sectionMeta, rendering: rs, id: sectionId } = item
+    const { pageId, section: sectionMeta, id: sectionId } = item
+    const rs = scopeLegacyActivityIds(item.rendering, sectionId)
     const decorativeImageIds = decorativeImageIdsFor(pageId)
     const editableActivities = editableActivitiesFor(pageId)
 
@@ -465,7 +649,7 @@ export async function packageAdtWeb(
     )
 
     // Rewrite image URLs and copy referenced images
-    const preferredImageAltMap = buildPreferredImageAltMap(storage, pageId, sectionMeta)
+    const preferredImageAltMap = applyDuplicateImageAltPolicy(sectionMeta, captionAltMap(captionsFor(pageId)))
     let rewrittenHtml: string
     let referencedImages: string[]
     if (stepperActivity) {
@@ -500,6 +684,17 @@ export async function packageAdtWeb(
       }
     }
 
+    // Every packaged section carries the hooks the importer requires, so an
+    // untouched export always re-imports (stepper shells and agent-written
+    // custom sections can omit them).
+    if (!fixedLayout) {
+      rewrittenHtml = stampImportedSectionContract(
+        rewrittenHtml,
+        sectionId,
+        stepperActivity?.sectionType ?? rs.sectionType,
+      )
+    }
+
     // Convert LaTeX math to MathML (stepper shells are JSON — leave untouched)
     const sectionHasMath = !stepperActivity && containsMathContent(rewrittenHtml)
     if (sectionHasMath) {
@@ -523,6 +718,7 @@ export async function packageAdtWeb(
     const pageHtml = renderPageHtml({
       content: rewrittenHtml,
       language,
+      outputLanguages,
       sectionId,
       pageTitle: title,
       pageHeading: headingText?.text ?? title,
@@ -558,10 +754,10 @@ export async function packageAdtWeb(
       type: "step-progress",
       step,
       message:
-        `Warning: skipped ${orphanedRenderings.length} rendered section(s) with no sectioning row ` +
+        `Warning: skipped ${orphanedRenderings.length} rendered section(s) with no verified section owner ` +
         `(${orphanedRenderings.map((w) => `${w.pageId}[${w.sectionIndex}]`).join(", ")}). ` +
         `They are absent from the bundle. ` +
-        `Re-run the storyboard render for these pages to bring rendering back in sync with sectioning.`,
+        `Review their section identities in Storyboard before packaging again.`,
     })
   }
 
@@ -584,14 +780,15 @@ export async function packageAdtWeb(
   writeJson(path.join(contentDir, "pages.json"), pageList)
 
   // Table of contents — prefer stored TOC (generated or edited), fallback to headings
-  if (llmToc && llmToc.entries.length > 0) {
+  if (llmToc) {
     // Preserve stored parent-child groups in the runtime TOC, resolving
     // hrefs from the page list (the first page is always index.html)
     const hrefMap = new Map(pageList.map((p) => [p.section_id, p.href]))
     const tocJson = orderTocEntries(llmToc.entries, readingOrder.positionById)
       .map((e) => ({
         section_id: e.sectionId,
-        href: hrefMap.get(e.sectionId) ?? e.href,
+        // A pruned/retired target remains an authored heading, not a dead link.
+        href: hrefMap.get(e.sectionId) ?? "",
         title: e.title,
         chapter_id: e.chapterId,
         level: e.level,
@@ -660,18 +857,31 @@ export async function packageAdtWeb(
     })
   }
 
+  const elementAudioTextIds = collectElementAudioTextIds(storage)
   const hasTTS = (features?.readAloud !== false) && outputLanguages.some((lang) => {
-    const readyIds = new Set(getReadyCoreTtsEntries(storage, lang).map((entry) => entry.id))
+    const readyIds = new Set(speechEntries(lang).filter((entry) => entry.speechText).map((entry) => entry.id))
     const legacyLang = lang.replace("-", "_")
     const row =
       storage.getLatestNodeData("tts", lang) ??
       storage.getLatestNodeData("tts", legacyLang)
     const data = row?.data as TTSOutput | undefined
-    return data?.entries.some((entry) => readyIds.has(entry.textId)) === true
+    return data?.entries.some((entry) => readyIds.has(entry.textId) && !isTtsExcluded(entry.textId, speechConfig, elementAudioTextIds) &&
+      (options.config
+        ? freshness.some((output) => output.identity.kind === "audio" && output.identity.id === entry.textId && output.identity.language === lang && output.identity.voiceSlot === resolveEntryVoiceSlot(entry) && output.usable && !output.excluded)
+        : fs.existsSync(path.join(bookDir, "audio", lang, entry.fileName)) || fs.existsSync(path.join(bookDir, "audio", legacyLang, entry.fileName)))) === true
   })
   const highlightEnabled = hasTTS && speechConfig?.word_highlighting === true
+  /** Publish an authored script under the element's own `data-id`, so the
+   *  runtime resolves it with the existing `[data-id]` lookup (SPEC-0014 §2). */
+  const publishElementAudioId = (textId: string): string =>
+    elementAudioTextIds.has(textId) ? parseElementAudioTextId(textId) ?? textId : textId
+  /** Authored element audio (base and easy-read) is speech-only: it must not
+   *  become display text. `isElementAudioCatalogId` uses the artifact set so a
+   *  legacy image whose own id ends in `_audio` stays in `texts.json`. */
 
-  for (const lang of outputLanguages) {
+  const packagedLanguages = [...new Set([language, ...outputLanguages])]
+  let hasVoiceVariants = false
+  for (const lang of packagedLanguages) {
     const localeDir = path.join(contentDir, "i18n", lang)
     fs.mkdirSync(localeDir, { recursive: true })
 
@@ -679,11 +889,11 @@ export async function packageAdtWeb(
     const baseLang = getBaseLanguage(lang)
     let textsMap: Record<string, string> = {}
     if (baseLang === sourceLanguage) {
-      // Source language — use original catalog
+      // Source language - use original catalog
       if (catalog?.entries) {
-        for (const e of catalog.entries) textsMap[e.id] = e.text
+        for (const e of catalog.entries) if (!isElementAudioCatalogId(e.id, elementAudioTextIds)) textsMap[e.id] = e.text
       }
-      for (const e of easyReadEntries) textsMap[e.id] = e.text
+      for (const e of easyReadEntries) if (!isElementAudioCatalogId(e.id, elementAudioTextIds)) textsMap[e.id] = e.text
     } else {
       // Translated language
       const legacyLang = lang.replace("-", "_")
@@ -692,7 +902,8 @@ export async function packageAdtWeb(
         storage.getLatestNodeData("text-catalog-translation", legacyLang)
       if (transRow) {
         const translated = transRow.data as TextCatalogOutput
-        for (const e of translated.entries) textsMap[e.id] = e.text
+        const activeIds = new Set([...catalog.entries, ...easyReadEntries].map((entry) => entry.id).filter((id) => !isElementAudioCatalogId(id, elementAudioTextIds)))
+        for (const e of translated.entries) if (activeIds.has(e.id) && !Object.hasOwn(textsMap, e.id)) textsMap[e.id] = e.text
       }
     }
     // Convert any LaTeX in text catalog entries to MathML
@@ -702,18 +913,44 @@ export async function packageAdtWeb(
       }
     }
     writeJson(path.join(localeDir, "texts.json"), textsMap)
+    const writeGlossary = (videoHrefs: Map<string, string>) => {
+      if (features?.glossary === false) return
+      const glossaryJson = buildGlossaryJson(
+        glossary,
+        catalog,
+        textsMap,
+        baseLang === sourceLanguage,
+        glossaryImageHrefs,
+        videoHrefs,
+      )
+      writeJson(path.join(localeDir, "glossary.json"), glossaryJson)
+    }
+    // The source language rides along only so the bundle can be re-imported:
+    // when the export leaves it out, ship its texts and glossary for the
+    // importer and none of its speech, audio, video or image variants.
+    if (!outputLanguages.includes(lang)) {
+      writeGlossary(new Map())
+      continue
+    }
+    for (const id of Object.keys(textsMap)) for (const kind of ["translation", "caption", "easy-read"]) included.add(JSON.stringify([kind, id, kind === "caption" ? "" : lang, ""]))
 
     // speech_texts.json is intentionally separate from display content. Failed
     // conversions are omitted, which also withholds their audio below.
-    const coreTtsCatalog = getCoreTtsCatalog(storage, lang)
     const speechTextsMap: Record<string, string> = {}
-    for (const entry of coreTtsCatalog?.entries ?? []) {
-      if (entry.status === "ready" && entry.speechText !== null) {
-        speechTextsMap[entry.id] = entry.speechText
+    const readySpeechIds = new Set<string>()
+    const authoredSpeechTexts = new Map<string, string>()
+    for (const entry of speechEntries(lang)) {
+      if ((entry.status === "ready" || entry.fallbackReason) && entry.speechText !== null) {
+        // Authored element scripts publish under the element id; the original
+        // synthetic id stays the identity of the `tts` entry below.
+        const elementId = elementAudioTextIds.has(entry.id)
+          ? parseElementAudioTextId(entry.id)
+          : null
+        if (elementId) authoredSpeechTexts.set(elementId, entry.speechText)
+        else speechTextsMap[publishElementAudioId(entry.id)] = entry.speechText
+        readySpeechIds.add(entry.id)
       }
     }
-    const readySpeechIds = new Set(Object.keys(speechTextsMap))
-    writeJson(path.join(localeDir, "speech_texts.json"), speechTextsMap)
 
     // Keep audios.json as the primary map for legacy readers and EPUB. The
     // optional audio_voices.json manifest adds selectable narrator variants.
@@ -747,9 +984,10 @@ export async function packageAdtWeb(
       if (ttsData?.entries) {
         for (const entry of ttsData.entries) {
           if (!readySpeechIds.has(entry.textId)) continue
+          if (options.config && !freshness.some((output) => output.identity.kind === "audio" && output.identity.id === entry.textId && output.identity.language === lang && output.identity.voiceSlot === resolveEntryVoiceSlot(entry) && output.usable && !output.excluded)) continue
           // Exclusions apply at packaging time too, so muting an element
           // takes effect without regenerating speech.
-          if (isTtsExcluded(entry.textId, speechConfig)) continue
+          if (isTtsExcluded(entry.textId, speechConfig, elementAudioTextIds)) continue
           const srcFile = path.join(bookDir, "audio", lang, entry.fileName)
           const legacySrcFile = path.join(bookDir, "audio", legacyLang, entry.fileName)
           const resolvedSrcFile = fs.existsSync(srcFile) ? srcFile : legacySrcFile
@@ -757,38 +995,87 @@ export async function packageAdtWeb(
             const destFile = path.join(audioDir, entry.fileName)
             fs.copyFileSync(resolvedSrcFile, destFile)
             const slot = resolveEntryVoiceSlot(entry)
-            audioVoices[slot].audios[entry.textId] = entry.fileName
+            audioVoices[slot].audios[publishElementAudioId(entry.textId)] = entry.fileName
             copiedBySlot[slot].push(entry)
+            included.add(JSON.stringify(["audio", entry.textId, lang, slot]))
           }
         }
       }
     }
     audioVoices.primary.label = resolveNarratorLabel(copiedBySlot.primary, "Primary")
     audioVoices.secondary.label = resolveNarratorLabel(copiedBySlot.secondary, "Secondary")
+    // Authored speech text may only override the element when its audio really
+    // made it into the bundle: a muted or failed script must not leave the
+    // caption audio paired with a different speech text.
+    const publishedElementAudioTextIds = new Set(
+      [...copiedBySlot.primary, ...copiedBySlot.secondary]
+        .map((entry) => entry.textId)
+        .filter((textId) => elementAudioTextIds.has(textId)),
+    )
+    const elementAudioIds = [
+      ...new Set(
+        [...copiedBySlot.primary, ...copiedBySlot.secondary]
+          .map((entry) => entry.textId)
+          .filter((textId) => elementAudioTextIds.has(textId))
+          .map((textId) => parseElementAudioTextId(textId))
+          .filter((id): id is string => id !== null),
+      ),
+    ]
+    // Precedence is a post-pass, not loop order (SPEC-0014 §2): the authored
+    // script wins over the element's own caption entry even if the caption was
+    // written to the map later.
+    for (const [elementId, text] of authoredSpeechTexts) {
+      if (publishedElementAudioTextIds.has(elementAudioTextId(elementId))) {
+        speechTextsMap[elementId] = text
+      }
+    }
+    for (const entry of [...copiedBySlot.primary, ...copiedBySlot.secondary]) {
+      if (!elementAudioTextIds.has(entry.textId)) continue
+      const elementId = parseElementAudioTextId(entry.textId)
+      if (elementId) audioVoices[resolveEntryVoiceSlot(entry)].audios[elementId] = entry.fileName
+    }
+    // The authored script wins over the element's easy-read variant: remove the
+    // `${elementId}_easy_read` speech/audio keys so the easy-read lookup falls
+    // back to the authored file (AC-18). Only ids whose authored audio actually
+    // made it into the bundle are removed.
+    for (const elementId of elementAudioIds) {
+      delete speechTextsMap[`${elementId}_easy_read`]
+      delete audioMap[`${elementId}_easy_read`]
+      delete audioVoices.primary.audios[`${elementId}_easy_read`]
+      delete audioVoices.secondary.audios[`${elementId}_easy_read`]
+    }
+    writeJson(path.join(localeDir, "speech_texts.json"), speechTextsMap)
     writeJson(path.join(localeDir, "audios.json"), audioMap)
+    if (elementAudioIds.length > 0) {
+      writeJson(path.join(localeDir, "element_audio.json"), elementAudioIds)
+    }
     if (Object.keys(audioVoices.secondary.audios).length > 0) {
+      hasVoiceVariants = true
       writeJson(path.join(localeDir, "audio_voices.json"), {
         defaultVoice: "primary",
         voices: audioVoices,
-      })
+      } satisfies PackagedAudioVoices)
     }
 
     // timecode/timecode_output.json — word timings consumed by the reader runtime
     const timecodeDir = path.join(localeDir, "timecode")
     fs.mkdirSync(timecodeDir, { recursive: true })
     const timestamps = getWordTimestamps(storage, lang)
+    const timingIds = (slot: "primary" | "secondary") => new Set(copiedBySlot[slot].filter((entry) => !elementAudioTextIds.has(entry.textId) && (!options.config || freshness.some((output) => output.identity.kind === "timestamps" && output.identity.id === entry.textId && output.identity.language === lang && output.identity.voiceSlot === slot && output.usable))).map((entry) => entry.textId))
     const primaryTimecodes = highlightEnabled
-      ? buildRuntimeTimecodeMap(timestamps, speechConfig, readySpeechIds, "primary")
+      ? buildRuntimeTimecodeMap(timestamps, speechConfig, timingIds("primary"), "primary", elementAudioTextIds)
       : {}
     writeJson(path.join(timecodeDir, "timecode_output.json"), primaryTimecodes)
     if (Object.keys(audioVoices.secondary.audios).length > 0) {
       writeJson(path.join(timecodeDir, "timecode_voices.json"), {
         primary: primaryTimecodes,
         secondary: highlightEnabled
-          ? buildRuntimeTimecodeMap(timestamps, speechConfig, readySpeechIds, "secondary")
+          ? buildRuntimeTimecodeMap(timestamps, speechConfig, timingIds("secondary"), "secondary", elementAudioTextIds)
           : {},
       })
     }
+
+    if (highlightEnabled) for (const slot of ["primary", "secondary"] as const) for (const id of timingIds(slot)) included.add(JSON.stringify(["timestamps", id, lang, slot]))
 
     // videos.json — map sectionId → video filename for assigned sign language
     // videos. Files live in a "video/" directory beside this manifest.
@@ -845,7 +1132,8 @@ export async function packageAdtWeb(
     for (const originalImageId of copiedImages) {
       const variantId = `${originalImageId}${variantSuffix}`
       const variantFilename = imageMap.get(variantId)
-      if (!variantFilename) continue
+      if (!variantFilename || options.config && (!options.config.image_translation?.enabled || !options.config.image_translation.selected_image_ids?.includes(originalImageId))) continue
+      if (options.config && !freshness.some((output) => output.identity.kind === "image-translation" && output.identity.id === originalImageId && output.identity.language === lang && output.usable)) continue
       const destPath = path.join(imageDir, variantFilename)
       if (!fs.existsSync(destPath)) {
         fs.copyFileSync(
@@ -854,20 +1142,19 @@ export async function packageAdtWeb(
         )
       }
       imagesMap[originalImageId] = variantFilename
+      included.add(JSON.stringify(["image-translation", originalImageId, lang, ""]))
     }
     writeJson(path.join(localeDir, "images.json"), imagesMap)
+    const disclosure = freshness.filter((output) => !output.excluded && (!output.identity.language || output.identity.language === lang) &&
+      (output.identity.kind !== "caption" || captionConsumers.has(output.identity.id)) &&
+      (output.group !== "glossary" || features?.glossary !== false || output.sectionIds.length > 0 || copiedImages.has(output.identity.id)) &&
+      (!output.group || output.group !== "quizzes" || features?.quizzes !== false) &&
+      (!["audio", "preparation", "timestamps"].includes(output.identity.kind) || features?.readAloud !== false))
+      .filter((output) => output.updateNeeded || output.missing || output.warnings.length)
+      .map((output) => ({ ...output, included: output.identity.kind === "preparation" ? !!speechTextsMap[output.identity.id] : included.has(JSON.stringify([output.identity.kind, output.identity.id, output.identity.language ?? "", output.identity.voiceSlot ?? ""])) }))
+    writeJson(path.join(localeDir, "freshness.json"), { outputs: disclosure })
 
-    if (features?.glossary !== false) {
-      const glossaryJson = buildGlossaryJson(
-        glossary,
-        catalog,
-        textsMap,
-        baseLang === sourceLanguage,
-        glossaryImageHrefs,
-        glossaryVideoHrefs,
-      )
-      writeJson(path.join(localeDir, "glossary.json"), glossaryJson)
-    }
+    writeGlossary(glossaryVideoHrefs)
   }
 
   // ------------------------------------------------------------------
@@ -893,6 +1180,9 @@ export async function packageAdtWeb(
       signLanguage: hasSignLanguageVideos,
       easyRead: hasEasyRead,
       glossary: hasGlossary,
+      // Tells the runtime whether to request audio_voices.json and
+      // timecode_voices.json, which only a second narrator writes (#1157).
+      voiceVariants: hasVoiceVariants,
       eli5: false,
       readAloud: hasTTS,
       autoplay: true,
@@ -952,13 +1242,16 @@ export async function packageAdtWeb(
   // Build JS bundle (base.js → base.bundle.min.js)
   // ------------------------------------------------------------------
   progress.emit({ type: "step-progress", step, message: "Building JS bundle..." })
+  options.signal?.throwIfAborted()
   await buildJsBundle(webAssetsDir, assetsDir)
+  options.signal?.throwIfAborted()
 
   // ------------------------------------------------------------------
   // Build Tailwind CSS
   // ------------------------------------------------------------------
   progress.emit({ type: "step-progress", step, message: "Building Tailwind CSS..." })
   await buildTailwindCss(adtDir, webAssetsDir, typographyCss)
+  options.signal?.throwIfAborted()
 
   // ------------------------------------------------------------------
   // SCORM + Offline support
@@ -983,6 +1276,7 @@ export async function packageAdtWeb(
       bookFontsDir: path.join(bookDir, "fonts"),
       googleCacheDir: fontsCacheDir,
     })
+    options.signal?.throwIfAborted()
     if (bundledBookFonts.length > 0) {
       progress.emit({
         type: "step-progress",
@@ -996,40 +1290,85 @@ export async function packageAdtWeb(
     cacheDir: fontsCacheDir,
     excludeFamilies: bundledBookFonts,
   })
+  options.signal?.throwIfAborted()
   if (bundledFonts.length > 0) {
     progress.emit({ type: "step-progress", step, message: `Bundled fonts: ${bundledFonts.join(", ")}` })
   }
+
+  // Round-trip metadata is written after every supported projection is final,
+  // but before the offline preloader snapshots JSON resources.
+  const roundTripManifest = buildAdtRoundTripManifest({
+    adtDir,
+    contentDir,
+    label,
+    title,
+    language,
+    outputLanguages,
+    pageList,
+    catalog,
+    catalogVersion,
+    easyReadEntries,
+    glossaryVersion: glossaryRow?.version ?? null,
+    tocVersion: tocRow?.version ?? null,
+    translationBaselines: collectTranslationBaselines(
+      language,
+      outputLanguages,
+      (lang) => storage.getLatestNodeData("text-catalog-translation", lang),
+    ),
+    ...(lineage ? { lineage } : {}),
+    onContractIssues: (href, issueCodes) => {
+      const message = `Page ${href} will not re-import into ADT Studio (${issueCodes.join(", ")})`
+      console.warn(`[package] ${message}`)
+      progress.emit({ type: "step-progress", step, message })
+    },
+  })
+  writeJson(path.join(adtDir, "manifest.json"), roundTripManifest)
+
+  options.finalizePresentation?.(adtDir)
 
   // Offline preloader must run after all asset writes — it snapshots the
   // final state of every file it inlines (page HTML, content JSON, nav.html).
   generateOfflinePreloader(adtDir, outputLanguages)
 
   generateImsManifest(adtDir, title, label, pageList)
+  recordPackagedOwners(storage, adtDir, readingOrder.items)
 
   // Render AGENTS.md from Liquid template with book-specific data
-  const agentsMdTemplate = path.join(path.dirname(webAssetsDir), "AGENTS.md.liquid")
-  if (fs.existsSync(agentsMdTemplate)) {
-    const agentsMd = await renderAgentsMd(agentsMdTemplate, {
-      title,
-      label,
-      summary: bookSummary,
-      language,
-      outputLanguages,
-      pageList,
-      catalog,
-      glossary,
-      quizData,
-      imageMap,
-      configJson,
-      hasGlossary,
-      hasQuiz,
-    })
+  const agentsMdTemplate = readAdtAgentGuideTemplate(webAssetsDir)
+  if (agentsMdTemplate !== null) {
+    const agentsMd = renderAdtAgentGuide(
+      agentsMdTemplate,
+      {
+        title,
+        label,
+        summary: bookSummary,
+        language,
+        outputLanguages,
+        pageList,
+        catalog,
+        glossary,
+        quizData,
+        imageMap,
+        configJson,
+        hasGlossary,
+        hasQuiz,
+        editingContractVersion: ADT_EDITING_CONTRACT_VERSION,
+      },
+    )
     fs.writeFileSync(path.join(adtDir, "AGENTS.md"), agentsMd)
+    fs.writeFileSync(path.join(adtDir, "CLAUDE.md"), agentsMd)
   }
 
-  progress.emit({ type: "step-complete", step })
-
-  return { warnings: orphanedRenderings }
+  const pageIds = (options.config ? activeSectioningPages(storage, options.config, bookDir) : pages).map(page => page.pageId)
+  const coverage = storyboardCoverage(storage, pageIds)
+  const missing = [...new Set([...coverage.missingPages, ...coverage.missingSections.map((section) => section.pageId)])]
+  // Which book page each packaged document belongs to, for warnings that
+  // name a document. Quiz pages and shared files belong to no single page.
+  const pageOfDocument = new Map(readingOrder.items.flatMap(item => item.kind === "quiz" ? [] : [[`${item.id}.html`, item.pageId] as const]))
+  return {
+    warnings: [...orphanedRenderings, ...storyboardSourceWarnings(storage, pageIds), ...missing.map((pageId) => ({ kind: "missing-storyboard" as const, pageId }))],
+    pageOfDocument,
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1209,10 +1548,18 @@ function fixedLayoutWebFit(dockReserveFallbackPx: number): { headStyle: string; 
           c.style.transform = "translate(-50%, -50%) scale(" + s + ")";
           c.style.visibility = "visible";
         }
+        // Re-executed on every in-place page swap, so drop the previous
+        // page's listeners (they close over a detached #content) first.
+        if (window.__adtFlFitDispose) window.__adtFlFitDispose();
         fit();
         window.addEventListener("resize", fit);
         window.addEventListener("load", fit);
         window.addEventListener("adt:dock-resize", fit);
+        window.__adtFlFitDispose = function () {
+          window.removeEventListener("resize", fit);
+          window.removeEventListener("load", fit);
+          window.removeEventListener("adt:dock-resize", fit);
+        };
       })();
     </script>`
   return { headStyle, bodyScript }
@@ -1268,6 +1615,12 @@ export function injectWebpubStyles(dir: string, options?: InjectWebpubStylesOpti
 export interface RenderPageOptions {
   content: string
   language: string
+  /**
+   * The book's output languages. When any of them, or `language`, is written
+   * right to left, the page is made direction-neutral so its one layout reads
+   * correctly in each of them (SPEC-0024). Omit for a single-language render.
+   */
+  outputLanguages?: readonly string[]
   sectionId: string
   pageTitle: string
   pageIndex: number
@@ -1345,17 +1698,34 @@ export function renderPageHtml(opts: RenderPageOptions): string {
   // so no client-side math library is needed.
   const mathScript = ""
 
-  const answersScript =
+  // Keep answer identities aligned with text-catalog.ts, including historical
+  // generated keys. String values receive IDs, but only free-text validators
+  // consult this map; choice/slot validators retain their structural rules.
+  const answerTextIds = Object.fromEntries(
+    Object.entries(opts.activityAnswers ?? {})
+      .filter(([, answer]) => typeof answer === "string" && answer.length > 0)
+      .map(([key]) => [key, answerTextId(opts.sectionId,
+        key.startsWith("activity_gen_") ? `${opts.sectionId}__${key}` : key)]),
+  )
+  const answerTextIdsScript = `\n    <script type="text/javascript">\n        window.activityAnswerTextIds = JSON.parse('${escapeInlineScriptJson(JSON.stringify(answerTextIds))}');\n    </script>`
+  const answersScript = answerTextIdsScript + (
     opts.activityAnswers && Object.keys(opts.activityAnswers).length > 0
       ? `\n    <script type="text/javascript">\n        window.correctAnswers = JSON.parse('${escapeInlineScriptJson(JSON.stringify(opts.activityAnswers))}');\n    </script>`
-      : ""
+      : "")
 
   // Stepper JSON payloads are masked for the whole assembly below — the
   // regex passes over the page HTML (contenteditable strip, background-color
   // scan, heading probes) must not match inside the embedded activity JSON.
   const { masked: maskedContent, restore: restoreStepperPayloads } =
     maskStepperPayloads(opts.content)
-  const normalizedContent = stripContentEditable(promoteFirstHeadingToH1(maskedContent))
+  const cleanedContent = stripContentEditable(promoteFirstHeadingToH1(maskedContent))
+  // A book with a right-to-left language shares this one layout between both
+  // directions. Rewriting here, not in storage, converts pages that already
+  // exist without touching them: the page looks the same in its own language.
+  const pageDirection = resolvePageDirection(opts.language, opts.outputLanguages)
+  const normalizedContent = pageDirection
+    ? neutralizeDirectionMarkup(cleanedContent, pageDirection)
+    : cleanedContent
 
   // Custom activities (`activity_custom_*`) ship an inline <script> that calls
   // window.adtRegisterCustomActivity(section, {validate, reset}) during parse —
@@ -1393,11 +1763,9 @@ export function renderPageHtml(opts: RenderPageOptions): string {
     : `      <h1 class="sr-only" id="page-heading">${escapeHtml(fallbackPageHeading)}</h1>
 `
 
-  const mainBlock = opts.fixedViewport
-    ? `    <main>
-${contentBlock}
-    </main>`
-    : `    <main class="w-full">
+  // Both shells carry the fallback heading: the sr-only h1 is absolutely
+  // positioned, so it stays out of the fixed-layout fit flow (#509).
+  const mainBlock = `    <main${opts.fixedViewport ? "" : ` class="w-full"`}>
 ${fallbackHeadingHtml}${contentBlock}
     </main>`
 
@@ -1427,8 +1795,10 @@ ${fallbackHeadingHtml}${contentBlock}
   // Reflowable base-font override: re-declare the same elements fonts.css
   // targets with the chosen family, placed last in <head> so it wins. Omitted
   // for fixed-layout / serif-default books (keeps the global Merriweather).
+  // The import reads it back (detectBundleReflowableFont), so both share one
+  // writer.
   const bodyFontStyle = opts.bodyFontFamily
-    ? `\n    <style>\n      body, p, h1, h2, h3, h4, h5, h6, span, div, button, input, textarea, select { font-family: ${opts.bodyFontFamily}; }\n    </style>`
+    ? reflowableBodyFontStyle(opts.bodyFontFamily)
     : ""
 
   // Load any Google Fonts the page actually uses — fixed-layout pages declare
@@ -1456,7 +1826,7 @@ ${fallbackHeadingHtml}${contentBlock}
   const flFit = opts.fixedViewport ? fixedLayoutWebFit(opts.embed ? 0 : 96) : null
 
   return restoreStepperPayloads(`<!DOCTYPE html>
-<html lang="${escapeAttr(opts.language)}">
+<html lang="${escapeAttr(opts.language)}"${dirAttr(opts.language)}>
 
 <head>
     <meta charset="utf-8" />
@@ -1636,10 +2006,10 @@ export function renderQuizHtml(
   const explanationMapping: Record<string, string> = {}
 
   for (let i = 0; i < quiz.options.length; i++) {
-    const optionId = `${quizId}_o${i}`
+    const optionId = resolveQuizOptionId(quiz.options[i], quizId, i)
     correctAnswers[optionId] = i === quiz.answerIndex
 
-    const expId = `${quizId}_o${i}_exp`
+    const expId = `${resolveQuizOptionId(quiz.options[i], quizId, i)}_exp`
     if (texts.has(expId)) {
       explanationMapping[optionId] = expId
     }
@@ -1647,7 +2017,7 @@ export function renderQuizHtml(
 
   let optionsHtml = ""
   for (let i = 0; i < quiz.options.length; i++) {
-    const optionId = `${quizId}_o${i}`
+    const optionId = resolveQuizOptionId(quiz.options[i], quizId, i)
     const optionText = texts.get(optionId) ?? quiz.options[i].text
     const expId = explanationMapping[optionId]
     const expText = expId ? (texts.get(expId) ?? quiz.options[i].explanation) : ""
@@ -1693,6 +2063,7 @@ export function renderQuizHtml(
     <section
         id="simple-main"
         data-section-type="activity_quiz"
+        data-section-id="${escapeAttr(quizId)}"
         data-id="${escapeAttr(quizId)}"
         data-area-id="${escapeAttr(quizId)}"
         data-correct-answers='${escapeAttr(JSON.stringify(correctAnswers))}'
@@ -1738,7 +2109,7 @@ ${JSON.stringify(explanationMapping)}
 export function buildQuizAnswers(quiz: Quiz, quizId: string): Record<string, boolean> {
   const answers: Record<string, boolean> = {}
   for (let i = 0; i < quiz.options.length; i++) {
-    answers[`${quizId}_o${i}`] = i === quiz.answerIndex
+    answers[resolveQuizOptionId(quiz.options[i], quizId, i)] = i === quiz.answerIndex
   }
   return answers
 }
@@ -1748,45 +2119,42 @@ export function buildQuizAnswers(quiz: Quiz, quizId: string): Record<string, boo
 // ---------------------------------------------------------------------------
 
 /** Scan the images directory and build imageId → filename map */
-export function buildImageMap(imagesDir: string): Map<string, string> {
+export function buildImageMap(imagesDir: string, storage?: Storage): Map<string, string> {
   const map = new Map<string, string>()
   if (!fs.existsSync(imagesDir)) return map
 
   for (const file of fs.readdirSync(imagesDir)) {
-    const ext = path.extname(file)
-    if (ext === ".jpg" || ext === ".png") {
-      const id = path.basename(file, ext)
+    const ext = path.extname(file).toLowerCase()
+    if ([".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg"].includes(ext)) {
+      const id = path.basename(file, path.extname(file)).replace(/--[a-f0-9]{64}$/, "")
+      const meta = storage?.getImageMeta(id)
+      if (storage && id.includes("_tr_") && !meta) continue
+      if (meta && path.basename(meta.relativePath) !== file) continue
       map.set(id, file)
     }
   }
   return map
 }
 
-function loadImageCaptionMap(storage: Storage, pageId: string): Map<string, string> {
-  const row = storage.getLatestNodeData("image-captioning", pageId)
-  if (!row) return new Map<string, string>()
-
-  const data = row.data as ImageCaptioningOutput
-  const map = new Map<string, string>()
-  for (const caption of data.captions ?? []) {
-    if (caption.caption?.trim()) {
-      map.set(caption.imageId, caption.caption.trim())
-    }
+function pageCaptions(storage: Storage, pageId: string, inventory = buildImageInventory(storage)): ImageCaptioningOutput["captions"] {
+  const local = (storage.getLatestNodeData("image-captioning", pageId)?.data as ImageCaptioningOutput | undefined)?.captions ?? []
+  const captions = new Map(local.map((entry) => [entry.imageId, entry]))
+  for (const image of inventory) {
+    if (!image.pageIds.includes(pageId) || !image.pageId || image.pageId === pageId) continue
+    const owner = storage.getLatestNodeData("image-captioning", image.pageId)?.data as ImageCaptioningOutput | undefined
+    const caption = owner?.captions.find((entry) => entry.imageId === image.id)
+    if (caption) captions.set(image.id, caption)
   }
-  return map
+  return [...captions.values()]
 }
-
-/** Build the set of image IDs the user has marked as decorative for a page. */
+function captionAltMap(captions: ImageCaptioningOutput["captions"]): Map<string, string> {
+  return new Map(captions.filter((entry) => entry.caption?.trim()).map((entry) => [entry.imageId, entry.caption.trim()]))
+}
+function decorativeIds(captions: ImageCaptioningOutput["captions"]): Set<string> {
+  return new Set(captions.filter((entry) => entry.decorative).map((entry) => entry.imageId))
+}
 export function buildDecorativeImageIdSet(storage: Storage, pageId: string): Set<string> {
-  const row = storage.getLatestNodeData("image-captioning", pageId)
-  const ids = new Set<string>()
-  if (!row) return ids
-
-  const data = row.data as ImageCaptioningOutput
-  for (const caption of data.captions ?? []) {
-    if (caption.decorative) ids.add(caption.imageId)
-  }
-  return ids
+  return decorativeIds(pageCaptions(storage, pageId))
 }
 
 /** Collect every non-pruned image_group node in a section along with its image id. */
@@ -1804,35 +2172,6 @@ function collectImageGroups(section: PageSectioningSection): Array<{ group: Cont
   }
   for (const n of section.nodes) walk(n)
   return out
-}
-
-/** Collect all non-pruned leaf texts matching a role within a subtree. */
-function collectLeafTextsByRole(node: ContentNodeData, role: string): string[] {
-  const out: string[] = []
-  const walk = (n: ContentNodeData): void => {
-    if (n.isPruned) return
-    if (n.role === role && n.text) {
-      const trimmed = n.text.replace(/\s+/g, " ").trim()
-      if (trimmed.length > 0) out.push(trimmed)
-    }
-    if (n.children) {
-      for (const c of n.children) walk(c)
-    }
-  }
-  walk(node)
-  return out
-}
-
-function buildSectionImageAltMap(section: PageSectioningSection): Map<string, string> {
-  const imageGroups = collectImageGroups(section)
-  const map = new Map<string, string>()
-  if (imageGroups.length !== 1) return map
-
-  const captions = collectLeafTextsByRole(imageGroups[0].group, "caption")
-  if (captions.length === 0) return map
-
-  map.set(imageGroups[0].imageId, captions.join(" "))
-  return map
 }
 
 function applyDuplicateImageAltPolicy(
@@ -1865,13 +2204,10 @@ export function buildPreferredImageAltMap(
   pageId: string,
   section?: PageSectioningSection,
 ): Map<string, string> {
-  const imageCaptionMap = loadImageCaptionMap(storage, pageId)
-  const sectionImageAltMap = section ? buildSectionImageAltMap(section) : new Map<string, string>()
-  const preferredImageAltMap = new Map(sectionImageAltMap)
-  for (const [imageId, altText] of imageCaptionMap) {
-    preferredImageAltMap.set(imageId, altText)
-  }
-  return section ? applyDuplicateImageAltPolicy(section, preferredImageAltMap) : preferredImageAltMap
+  // Source caption-role text and renderer alt attributes are retained authoring
+  // data, but are not image descriptions. Only the caption store supplies alt.
+  const captions = captionAltMap(pageCaptions(storage, pageId))
+  return section ? applyDuplicateImageAltPolicy(section, captions) : captions
 }
 
 /** Rewrite image URLs from /api/books/{label}/images/{id} to images/{filename} */
@@ -1893,7 +2229,8 @@ export function rewriteImageUrls(
 
   for (const img of imgs) {
     let resolvedImageId: string | undefined
-    const src = img.attribs.src ?? ""
+    const src = currentBookImageSrc(img.attribs.src ?? "", label)
+    if (img.attribs.src !== undefined) img.attribs.src = src
     if (src.startsWith(prefix)) {
       const imageId = src.slice(prefix.length)
       const filename = imageMap.get(imageId)
@@ -1922,16 +2259,17 @@ export function rewriteImageUrls(
       img.attribs.role = "presentation"
       img.attribs["aria-hidden"] = "true"
     } else {
-      const hasPreferredAlt = imageIdForAlt ? altTextByImageId?.has(imageIdForAlt) ?? false : false
       const altText = imageIdForAlt ? altTextByImageId?.get(imageIdForAlt)?.trim() ?? "" : ""
-      if (hasPreferredAlt && (img.attribs.alt === undefined || img.attribs.alt.trim() === "")) {
-        img.attribs.alt = altText
-      }
+      // The caption store is the only source of an image description; the
+      // renderer's own alt attribute is never authoritative (decision 2026-10-16).
+      img.attribs.alt = altText
     }
   }
 
-  const normalizedHtml = DomUtils.getOuterHTML(doc).replace(/(<img\b[^>]*?)\salt(?=[\s>])/g, "$1 alt=\"\"")
-  return { html: normalizedHtml, referencedImages }
+  // `emptyAttrs` writes an empty value as `alt=""` rather than a bare `alt`.
+  // Patching the serialized string instead cannot tell an attribute name from
+  // the same word inside another attribute's value or a script (#1109).
+  return { html: serializeHtml(doc, { emptyAttrs: true }), referencedImages }
 }
 
 /**
@@ -2072,13 +2410,14 @@ export function containsMathContent(html: string): boolean {
 /**
  * Returns true if the text is mixed prose with embedded math, rather than a
  * pure math expression. We detect this by looking for 3+ consecutive regular
- * English words — pure LaTeX expressions rarely have that.
+ * words (any script: accented letters are written literally now) — pure
+ * LaTeX expressions rarely have that.
  */
 function isMixedContent(text: string): boolean {
   const words = text.split(/\s+/)
   let consecutive = 0
   for (const word of words) {
-    if (/^[a-zA-Z]{3,}[.,;:!?]?$/.test(word)) {
+    if (/^\p{L}{3,}[.,;:!?]?$/u.test(word)) {
       consecutive++
       if (consecutive >= 3) return true
     } else {
@@ -2326,120 +2665,6 @@ async function buildJsBundle(
 }
 
 // ---------------------------------------------------------------------------
-// AGENTS.md template rendering
-// ---------------------------------------------------------------------------
-
-interface AgentsMdContext {
-  title: string
-  label: string
-  summary: string | undefined
-  language: string
-  outputLanguages: string[]
-  pageList: PageEntry[]
-  catalog: TextCatalogOutput | undefined
-  glossary: GlossaryOutput | undefined
-  quizData: QuizGenerationOutput | undefined
-  imageMap: Map<string, string>
-  configJson: unknown
-  hasGlossary: boolean
-  hasQuiz: boolean
-}
-
-async function renderAgentsMd(
-  templatePath: string,
-  ctx: AgentsMdContext,
-): Promise<string> {
-  const { Liquid } = await import("liquidjs")
-  const liquid = new Liquid({ strictVariables: false })
-  const template = fs.readFileSync(templatePath, "utf-8")
-
-  const entries = ctx.catalog?.entries ?? []
-
-  // Find sample entries for examples
-  const sampleBodyText = entries.find((e) => /_gp\d+_tx\d+$/.test(e.id)) ?? { id: "pg001_gp001_tx001", text: "" }
-  const sampleImageText = entries.find((e) => /_im\d+$/.test(e.id)) ?? { id: "pg001_im001", text: "" }
-
-  // Derive the page ID from the first content page's section_id (e.g. "pg002_sec001" → "pg002_sec001")
-  const samplePageId = ctx.pageList.find((p) => p.section_id.startsWith("pg") && p.page_number !== undefined)?.section_id
-    ?? ctx.pageList[0]?.section_id ?? "pg001_sec001"
-
-  // Glossary sample
-  let sampleGlossary: Record<string, unknown> | undefined
-  if (ctx.glossary?.items?.length) {
-    const item = ctx.glossary.items[0]
-    const glId = getGlossaryItemTextId(item, 0)
-    sampleGlossary = {
-      id: glId,
-      defId: `${glId}_def`,
-      word: item.word,
-      definition: item.definition,
-      variations: item.variations,
-      variationsJson: JSON.stringify(item.variations),
-      emoji: item.emojis.join(""),
-    }
-  }
-
-  // Quiz sample
-  let sampleQuiz: Record<string, unknown> | undefined
-  if (ctx.quizData?.quizzes?.length) {
-    const quiz = ctx.quizData.quizzes[0]
-    // Not "qz001": ids are allocated once and never reused, so the first quiz
-    // in the array may be `qz004`. Hardcoding it would document catalog keys
-    // and audio filenames that aren't in the bundle.
-    const quizId = resolveQuizId(quiz, 0)
-    const correctAnswers: Record<string, boolean> = {}
-    const explanations: Record<string, string> = {}
-    const options = quiz.options.map((opt, i) => {
-      const optId = `${quizId}_o${i}`
-      const expId = `${optId}_exp`
-      correctAnswers[optId] = i === quiz.answerIndex
-      explanations[optId] = expId
-      return {
-        id: optId,
-        text: opt.text,
-        expId,
-        expText: opt.explanation,
-      }
-    })
-    sampleQuiz = {
-      id: quizId,
-      question: quiz.question,
-      options,
-      correctAnswersJson: JSON.stringify(correctAnswers),
-      explanationsJson: JSON.stringify(explanations),
-    }
-  }
-
-  // Page images — collect all pg{NNN}_page.* filenames
-  const pageImages: string[] = []
-  for (const [id, filename] of ctx.imageMap) {
-    if (id.endsWith("_page")) {
-      pageImages.push(filename)
-    }
-  }
-  pageImages.sort()
-
-  return liquid.parseAndRender(template, {
-    title: ctx.title,
-    label: ctx.label,
-    summary: ctx.summary,
-    language: ctx.language,
-    outputLanguages: ctx.outputLanguages,
-    totalPages: ctx.pageList.length,
-    firstPages: ctx.pageList.slice(0, 5),
-    samplePageId,
-    sampleBodyText,
-    sampleImageText,
-    sampleGlossary,
-    sampleQuiz,
-    hasGlossary: ctx.hasGlossary,
-    hasQuiz: ctx.hasQuiz,
-    configJsonFormatted: JSON.stringify(ctx.configJson, null, 2),
-    pageImages,
-  })
-}
-
-// ---------------------------------------------------------------------------
 // SCORM + Offline support generators
 // ---------------------------------------------------------------------------
 
@@ -2450,7 +2675,7 @@ async function renderAgentsMd(
  * `file://` (double-click). On HTTP/HTTPS the patch falls through to real
  * `fetch()`, so it's transparent.
  */
-function generateOfflinePreloader(
+export function generateOfflinePreloader(
   adtDir: string,
   outputLanguages: string[],
 ): void {
@@ -2504,6 +2729,7 @@ function generateOfflinePreloader(
       "speech_texts.json",
       "audios.json",
       "audio_voices.json",
+      "element_audio.json",
       "videos.json",
       "images.json",
       "glossary.json",
@@ -2625,6 +2851,20 @@ function generateScormAdapter(
 
   API.LMSCommit('');
 
+  // --- Soft navigation ---
+  // Served bundles turn pages in place (no document load), so the location
+  // has to be re-reported and progress committed on every page change instead
+  // of only on unload.
+  document.addEventListener('adt:page-changed', function (event) {
+    var nextId = event && event.detail ? event.detail.sectionId : null;
+    if (nextId) {
+      pageId = nextId;
+      API.LMSSetValue('cmi.core.lesson_location', pageId);
+    }
+    if (hasActivities) applyStatus();
+    API.LMSCommit('');
+  });
+
   // --- Session close ---
   window.addEventListener('beforeunload', function () {
     if (hasActivities) applyStatus();
@@ -2708,7 +2948,9 @@ function generateImsManifest(
   pageList: PageEntry[],
 ): void {
   const identifier = `ADT_${label.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`
-  const escapedTitle = escapeHtml(title)
+  // The manifest is XML: a control character in the title would make it
+  // ill-formed and unusable by an LMS.
+  const escapedTitle = escapeHtml(stripXmlInvalid(title))
 
   // Pages are all id-named; `index.html` is the redirect stub, listed above as
   // the SCO entry point and absent from pageList.
@@ -2835,7 +3077,10 @@ function pickDefaultLanguage(
  * (EPUB/WebPub): the SCORM package manifest and the repo's AGENTS.md. Pass as
  * the `skip` set when copying `adt/` into an export directory.
  */
-export const NON_READER_FILES = new Set(["imsmanifest.xml", "AGENTS.md"])
+/** Top-level ADT files that reader formats (EPUB, PNLD, WebPub) leave out:
+ * SCORM and agent files, and the round-trip `manifest.json` editing contract,
+ * which carries the project id (WebPub writes its own manifest.json). */
+export const NON_READER_FILES = new Set(["imsmanifest.xml", "AGENTS.md", "CLAUDE.md", "manifest.json"])
 
 /**
  * The bundle's entry point: a redirect to the first page of the reading order.
@@ -2872,7 +3117,7 @@ function renderEntryRedirectHtml(
   // phrase: this file ships in every language and has no interface catalogue.
   const label = escapeHtml(title)
   return `<!DOCTYPE html>
-<html lang="${escapeAttr(language)}">
+<html lang="${escapeAttr(language)}"${dirAttr(language)}>
 <head>
 <meta charset="utf-8" />
 <noscript><meta http-equiv="refresh" content="0; url=${href}" /></noscript>

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { EditableActivity } from "@adt/types"
 import {
   remapEditableActivities,
+  resolveEditableActivityImages,
   renderEditableActivityStaticHtml,
   maskStepperPayloads,
 } from "../render-editable-activity.js"
@@ -31,6 +32,17 @@ const mcActivity = (overrides?: Partial<EditableActivity>): EditableActivity =>
   }) as EditableActivity
 
 describe("remapEditableActivities", () => {
+  it("rebases live Preview activity images without modifying stored activity values", () => {
+    const activity = mcActivity()
+    if (activity.kind !== "multiple-choice") throw new Error("fixture kind")
+    const image = activity.steps[0].options[0].image!
+    image.src = "/api/books/original/images/cat"
+    const { activity: resolved } = resolveEditableActivityImages(activity, new Map(), { previewLabel: "copy" })
+    expect(JSON.stringify(resolved)).toContain("/api/books/copy/images/cat")
+    expect(image.src).toBe("/api/books/original/images/cat")
+    image.src = "https://example.test/api/books/original/images/cat"
+    expect(JSON.stringify(resolveEditableActivityImages(activity, new Map(), { previewLabel: "copy" }).activity)).toContain(image.src)
+  })
   const a = mcActivity()
   const b = mcActivity({ sectionType: "activity_true_false" })
   const c = mcActivity({ enabled: false })
@@ -95,4 +107,20 @@ describe("maskStepperPayloads", () => {
     expect(masked).toBe(plain)
     expect(restore(plain)).toBe(plain)
   })
+})
+
+
+describe("editable activity caption authority", () => {
+  it.each([undefined, new Map<string, string>(), new Map([["cat", "  "]])])(
+    "does not export an authored image description when its caption is missing or blank (%s)",
+    (preferredAltMap) => {
+      const activity = mcActivity()
+      if (activity.kind !== "multiple-choice") throw new Error("Expected multiple choice")
+      activity.steps[0].options[0].image!.imageId = "cat"
+      const { activity: resolved } = resolveEditableActivityImages(activity, new Map([["cat", "cat.png"]]), { preferredAltMap })
+      expect(renderEditableActivityStaticHtml(resolved)).toContain('alt=""')
+      expect(renderEditableActivityStaticHtml(resolved)).not.toContain('alt="A cat"')
+      expect(activity.steps[0].options[0].image!.alt).toBe("A cat")
+    },
+  )
 })

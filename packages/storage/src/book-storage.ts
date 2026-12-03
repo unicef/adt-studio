@@ -1,13 +1,25 @@
+import { preserveContentIdentityAcrossTelemetry } from "./book-content-identity.js"
+import { storeImmutableAsset } from "./immutable-assets.js"
 import { createHash } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
 import type sqlite from "node-sqlite3-wasm"
 import type { ExtractedPage, ExtractedImage } from "@adt/pdf"
 import type { LlmLogEntry } from "@adt/llm"
-import { imageFileExtension, parseBookLabel } from "@adt/types"
+import { TranslatedImageAsset, imageFileExtension, parseBookLabel, CATALOG_OUTPUT_NODES, ELEMENT_AUDIO_NODE, STAGE_OUTPUT_NODES, PIPELINE, EXTRACT_OWNED_NODES } from "@adt/types"
 import type { Storage, PageData, ImageData, NodeDataRow, CroppedImageInput, SegmentedImageInput, SignLanguageVideoData, TranslatedImageInput } from "./storage.js"
-import { openBookDb } from "./db.js"
+import { assertRecoveryCopyReady, openBookDb } from "./db.js"
 import { readCurrentNodeRow } from "./node-current.js"
+import { historyBookId, insertNodeVersion, checkpointBeforeRetirement, readIdentityHistory, readIdentityHistoryIds } from "./history-evidence.js"
+import { parseHistoricalPayload } from "./history-integrity.js"
+import { assertHistoryEvidence } from "./history-schema.js"
+import { invalidateSectioningLifecycle } from "./sectioning-transition.js"
+import { inspectExtractOnly, readExtractContentToken } from "./extract-only.js"
+import { setupNoteImageHashes } from "./setup-notes.js"
+
+const storageDirectories = new WeakMap<Storage, string>()
+const EXTRACT_STEPS: string[] = PIPELINE.find((stage) => stage.name === "extract")!.steps.map((step) => step.name)
+const EXTRACT_NODE_LIST = EXTRACT_OWNED_NODES.map(() => "?").join(", ")
 
 export interface BookPaths {
   bookDir: string
@@ -35,6 +47,7 @@ export function resolveBookPaths(label: string, booksRoot: string): BookPaths {
 
 export function createBookStorage(label: string, booksRoot: string): Storage {
   const paths = resolveBookPaths(label, booksRoot)
+  assertRecoveryCopyReady(paths.bookDir)
 
   fs.mkdirSync(paths.bookDir, { recursive: true })
   fs.mkdirSync(paths.imagesDir, { recursive: true })
@@ -44,13 +57,13 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
   const db = openBookDb(paths.dbPath)
   let transactionDepth = 0
 
-  const transaction = <T>(operation: () => T): T => {
+  const transaction = <T>(operation: () => T, mode: "IMMEDIATE" | "DEFERRED" = "IMMEDIATE"): T => {
     // All Storage methods share this connection, so nested operations are
     // already part of the outer transaction. The outermost call alone owns
     // BEGIN/COMMIT/ROLLBACK.
     if (transactionDepth > 0) return operation()
 
-    db.exec("BEGIN IMMEDIATE")
+    db.exec(`BEGIN ${mode}`)
     transactionDepth = 1
     try {
       const result = operation()
@@ -64,26 +77,95 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
     }
   }
 
-  return {
+  const telemetryRun = (table: "step_runs" | "llm_log", sql: string, values: Parameters<sqlite.Database["run"]>[1]) => {
+    const write = () => { db.run(sql, values) }
+    // An outer transaction may contain content writes. Custom triggers also
+    // make a nominal telemetry statement untrustworthy for proof reuse.
+    if (transactionDepth || db.all("SELECT 1 FROM sqlite_master WHERE type='trigger' AND tbl_name=? LIMIT 1", [table]).length) write()
+    else preserveContentIdentityAcrossTelemetry(paths.dbPath, write)
+  }
+
+  const storage: Storage = {
+    bookDir: paths.bookDir,
+    getBookIdentity: () => db.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='history_identity'") ? historyBookId(db) : null,
+    inspectExtractOnly: () => transaction(() => inspectExtractOnly(paths.bookDir, db), "DEFERRED"),
+    readExtractContentToken: () => transaction(() => readExtractContentToken(paths.bookDir, db), "DEFERRED"),
     transaction,
+    readIdentityHistory: (nodes, itemId) => transaction(() => readIdentityHistory(db, nodes, itemId), "DEFERRED"),
+    assertHistoryEvidence: () => transaction(() => assertHistoryEvidence(db), "DEFERRED"),
+    readIdentityHistoryIds: (nodes, project, itemId) => transaction(() => readIdentityHistoryIds(db, nodes, paths.dbPath, project, itemId), "DEFERRED"),
+    readSnapshot: (operation) => transaction(() => {
+      const result = operation()
+      if (result && typeof (result as { then?: unknown }).then === "function") throw new Error("Read snapshots must be synchronous")
+      return result
+    }, "DEFERRED"),
 
     clearExtractedData(): void {
+      transaction(() => checkpointBeforeRetirement(db))
       clearImageFiles(paths.imagesDir)
-      clearImageFiles(paths.debugImagesDir)
+      // The assistant's page images stay with its LLM log rows, which Extract keeps too.
+      const setupImages = setupNoteImageHashes(db)
+      clearImageFiles(paths.debugImagesDir, (file) => setupImages.has(path.basename(file, ".png")))
       clearExtractedRows(db)
     },
 
-    clearNodesByType(nodes: string[]): void {
+    resetExtractData(): void {
+      transaction(() => {
+        for (const table of ["node_data", "node_current"]) db.run(`DELETE FROM ${table} WHERE node IN (${EXTRACT_NODE_LIST})`, [...EXTRACT_OWNED_NODES])
+        db.run("DELETE FROM images")
+        db.run("DELETE FROM pages")
+        db.run(`DELETE FROM step_runs WHERE step IN (${EXTRACT_STEPS.map(() => "?").join(", ")})`, EXTRACT_STEPS)
+      })
+      clearImageFiles(paths.imagesDir)
+      clearImageFiles(paths.debugImagesDir)
+    },
+
+    findExtractResetLeftover: () => transaction(() => {
+      for (const table of ["pages", "images"]) if (db.get(`SELECT 1 FROM ${table} LIMIT 1`)) return `table:${table}`
+      for (const table of ["node_data", "node_current"]) {
+        const row = db.get(`SELECT node FROM ${table} WHERE node IN (${EXTRACT_NODE_LIST}) LIMIT 1`, [...EXTRACT_OWNED_NODES]) as { node: string } | null
+        if (row) return `node:${row.node}`
+      }
+      for (const directory of [paths.imagesDir, paths.debugImagesDir]) {
+        if (fs.readdirSync(directory).length) return `directory:${path.basename(directory)}`
+      }
+      return null
+    }, "DEFERRED"),
+
+    countExtractDiscards: () => transaction(() => {
+      const count = (sql: string) => (db.get(`SELECT COUNT(*) AS n FROM ${sql}`) as { n: number }).n
+      return {
+        pages: count("pages"),
+        // A page's own render (`<pageId>_page`) is the page, counted above.
+        extractedImages: count("images WHERE source IN ('page', 'extract') AND image_id != page_id || '_page'"),
+        addedImages: count("images WHERE source IN ('crop', 'segment', 'upload')"),
+      }
+    }, "DEFERRED"),
+
+    clearNodesByType(nodes: string[], itemId?: string): void {
       if (nodes.length === 0) return
+      // Authored content has no catalog home: never clear it through any list,
+      // including a named list assembled elsewhere (SPEC-0014, ADR-028).
+      if (nodes.includes(ELEMENT_AUDIO_NODE)) {
+        throw new Error(`${ELEMENT_AUDIO_NODE} is authored content and cannot be cleared`)
+      }
+      if (STAGE_OUTPUT_NODES.sectioning.some((node) => nodes.includes(node))) {
+        invalidateSectioningLifecycle(paths.bookDir, PIPELINE.find((stage) => stage.name === "sectioning")!.steps.map((step) => step.name))
+      }
       transaction(() => {
         // Quiz history is also the permanent record of spent catalog/audio
         // identities. Invalidate its current output, never erase that record.
-        if (nodes.includes("quiz-generation")) invalidateQuizOutput(db)
-        const deletable = nodes.filter((node) => node !== "quiz-generation")
+        if (nodes.includes("quiz-generation")) invalidateQuizOutput(db, itemId)
+        const deletable = nodes.filter((node) => node !== "quiz-generation" && !CATALOG_OUTPUT_NODES.includes(node))
         if (deletable.length === 0) return
         const placeholders = deletable.map(() => "?").join(", ")
-        db.run(`DELETE FROM node_data WHERE node IN (${placeholders})`, deletable)
-        db.run(`DELETE FROM node_current WHERE node IN (${placeholders})`, deletable)
+        // Invalidate active output through a new version; never erase history.
+        const items = db.all(`SELECT node, item_id, MAX(version) AS version FROM node_data WHERE node IN (${placeholders})${itemId === undefined ? "" : " AND item_id = ?"} GROUP BY node, item_id`, itemId === undefined ? deletable : [...deletable, itemId]) as Array<{ node: string; item_id: string; version: number }>
+        for (const item of items) {
+          if (!readCurrentNodeRow(db, item.node, item.item_id)) continue
+          insertNodeVersion(db, item.node, item.item_id, item.version + 1, null)
+          db.run("INSERT INTO node_current (node, item_id, version) VALUES (?, ?, ?) ON CONFLICT (node, item_id) DO UPDATE SET version = excluded.version", [item.node, item.item_id, item.version + 1])
+        }
       })
     },
 
@@ -105,6 +187,7 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
     },
 
     deletePage(pageId: string): void {
+      transaction(() => checkpointBeforeRetirement(db, pageId))
       const rows = db.all("SELECT path FROM images WHERE page_id = ?", [pageId]) as Array<{
         path: string
       }>
@@ -169,21 +252,24 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
       return { width: rows[0].width, height: rows[0].height }
     },
 
-    getImageMeta(imageId: string): { pageId: string; relativePath: string } | null {
+    getImageMeta(imageId: string): { pageId: string; relativePath: string; hash: string; width: number; height: number } | null {
       const rows = db.all(
-        "SELECT page_id, path FROM images WHERE image_id = ?",
+        "SELECT page_id, path, hash, width, height FROM images WHERE image_id = ?",
         [imageId]
-      ) as Array<{ page_id: string; path: string }>
+      ) as Array<{ page_id: string; path: string; hash: string; width: number; height: number }>
       if (rows.length === 0) return null
-      return { pageId: rows[0].page_id, relativePath: rows[0].path }
+      return { pageId: rows[0].page_id, relativePath: rows[0].path, hash: rows[0].hash, width: rows[0].width, height: rows[0].height }
     },
 
-    getPageImages(pageId: string): ImageData[] {
+    getPageImages(pageId: string, includeStoredAsset = false): ImageData[] {
       const rows = db.all(
-        "SELECT image_id, width, height, render_method, bounds_x, bounds_y, bounds_w, bounds_h FROM images WHERE page_id = ? ORDER BY image_id",
+        "SELECT image_id, width, height, path, hash, source, render_method, bounds_x, bounds_y, bounds_w, bounds_h FROM images WHERE page_id = ? ORDER BY image_id",
         [pageId]
       ) as Array<{
         image_id: string
+        path: string
+        hash: string
+        source: string
         width: number
         height: number
         render_method: string | null
@@ -195,10 +281,12 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
       return rows.map((r) => {
         const image: ImageData = {
           imageId: r.image_id,
+          ...(includeStoredAsset && { storedAsset: { relativePath: r.path, hash: r.hash, source: r.source } }),
           width: r.width,
           height: r.height,
           renderMethod: r.render_method as ImageData["renderMethod"],
         }
+        if (r.hash) image.hash = r.hash
         if (r.bounds_x !== null && r.bounds_y !== null && r.bounds_w !== null && r.bounds_h !== null) {
           image.bounds = { x: r.bounds_x, y: r.bounds_y, width: r.bounds_w, height: r.bounds_h }
         }
@@ -273,11 +361,25 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
     },
 
     putTranslatedImage(input: TranslatedImageInput): string {
+      return transaction(() => {
       const safeLang = input.languageCode.replace(/[^a-zA-Z0-9-]/g, "_")
       const newImageId = `${input.sourceImageId}_tr_${safeLang}`
       const extension = imageFileExtension(input.mimeType)
-      const filename = `${newImageId}.${extension}`
-      fs.writeFileSync(path.join(paths.imagesDir, filename), input.buffer)
+      const asset = storeImmutableAsset(paths.bookDir, ["images"], newImageId, extension, input.buffer)
+      const filename = asset.fileName
+      const legacy = db.all("SELECT * FROM images WHERE image_id = ?", [newImageId]) as Array<{ path: string; hash: string; width: number; height: number; page_id: string }>
+      if (legacy[0] && !this.getLatestNodeData("image-translation", newImageId)) {
+        const old = legacy[0]
+        const root = fs.realpathSync(paths.bookDir)
+        const file = fs.realpathSync(path.resolve(root, old.path))
+        const relative = path.relative(root, file)
+        if (relative.startsWith("..") || path.isAbsolute(relative)) throw new Error("Legacy image path escapes book")
+        const bytes = fs.readFileSync(file)
+        if (createHash("sha256").update(bytes).digest("hex").slice(0, old.hash.length) !== old.hash) throw new Error("Legacy image bytes changed before snapshot")
+        const snapshot = storeImmutableAsset(paths.bookDir, ["images"], newImageId, path.extname(file).slice(1), bytes)
+        this.putNodeData("image-translation", newImageId, { imageId: newImageId, sourceImageId: input.sourceImageId, language: input.languageCode,
+          relativePath: `images/${snapshot.fileName}`, hash: snapshot.contentHash, width: old.width, height: old.height, pageId: old.page_id })
+      }
 
       db.run(
         `INSERT INTO images
@@ -300,10 +402,14 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
           "translate",
         ]
       )
+      this.putNodeData("image-translation", newImageId, { imageId: newImageId, sourceImageId: input.sourceImageId, language: input.languageCode,
+        relativePath: `images/${filename}`, hash: asset.contentHash, width: input.width, height: input.height, pageId: input.pageId, source: "ai", input: input.input })
       return newImageId
+      })
     },
 
     clearTranslatedImages(filter?: { sourceImageIds?: string[]; languageCodes?: string[] }): void {
+      transaction(() => {
       const conditions: string[] = ["source = 'translate'"]
       const params: string[] = []
 
@@ -330,32 +436,23 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
         params
       ) as Array<{ image_id: string; path: string }>
 
-      for (const row of rows) {
-        const filePath = path.resolve(paths.bookDir, row.path)
-        const rel = path.relative(paths.bookDir, filePath)
-        if (rel.startsWith("..") || path.isAbsolute(rel)) continue
-        try {
-          fs.rmSync(filePath, { force: true })
-        } catch {
-          // Best effort — DB row is removed below either way
-        }
-      }
+      // Removing an active variant never deletes files referenced by history.
+      for (const row of rows) this.putNodeData("image-translation", row.image_id, null)
 
       if (rows.length > 0) {
         db.run(`DELETE FROM images WHERE ${where}`, params)
       }
+      })
     },
 
     putNodeData(node: string, itemId: string, data: unknown): number {
+      return transaction(() => {
       const rows = db.all(
         "SELECT MAX(version) as max_version FROM node_data WHERE node = ? AND item_id = ?",
         [node, itemId]
       ) as Array<{ max_version: number | null }>
       const nextVersion = (rows[0]?.max_version ?? 0) + 1
-      db.run(
-        "INSERT INTO node_data (node, item_id, version, data) VALUES (?, ?, ?, ?)",
-        [node, itemId, nextVersion, JSON.stringify(data)]
-      )
+      insertNodeVersion(db, node, itemId, nextVersion, JSON.stringify(data))
       // A new write becomes the current version.
       db.run(
         `INSERT INTO node_current (node, item_id, version) VALUES (?, ?, ?)
@@ -363,27 +460,47 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
         [node, itemId, nextVersion]
       )
       return nextVersion
+      })
     },
 
     /** Point (node, itemId) at an existing version. Returns false if that
      *  version doesn't exist. Does NOT create a new version — this is how a
      *  user rolls back to a prior version without appending a duplicate. */
     setCurrentNodeVersion(node: string, itemId: string, version: number): boolean {
+      return transaction(() => {
       const exists = db.all(
         "SELECT 1 FROM node_data WHERE node = ? AND item_id = ? AND version = ? LIMIT 1",
         [node, itemId, version]
       )
       if (exists.length === 0) return false
+      if (node === "image-translation") {
+        const rows = db.all("SELECT data FROM node_data WHERE node = ? AND item_id = ? AND version = ?", [node, itemId, version]) as Array<{ data: string }>
+        const manifest = TranslatedImageAsset.nullable().parse(JSON.parse(rows[0].data))
+        if (manifest) {
+          const root = fs.realpathSync(paths.bookDir)
+          const file = fs.realpathSync(path.resolve(root, manifest.relativePath))
+          const relative = path.relative(root, file)
+          if (relative.startsWith("..") || path.isAbsolute(relative) || createHash("sha256").update(fs.readFileSync(file)).digest("hex").slice(0, manifest.hash.length) !== manifest.hash) throw new Error("Historical image asset is missing or changed")
+          db.run(`INSERT INTO images (image_id, page_id, path, hash, width, height, source) VALUES (?, ?, ?, ?, ?, ?, 'translate')
+            ON CONFLICT(image_id) DO UPDATE SET page_id=excluded.page_id, path=excluded.path, hash=excluded.hash, width=excluded.width, height=excluded.height, source='translate'`,
+            [itemId, manifest.pageId, manifest.relativePath, manifest.hash, manifest.width, manifest.height])
+        } else db.run("DELETE FROM images WHERE image_id = ? AND source = 'translate'", [itemId])
+      }
       db.run(
         `INSERT INTO node_current (node, item_id, version) VALUES (?, ?, ?)
          ON CONFLICT (node, item_id) DO UPDATE SET version = excluded.version`,
         [node, itemId, version]
       )
       return true
+      })
     },
 
     /** The active version pointer for (node, itemId), or null when unset
      *  (in which case current == MAX(version)). */
+    getSelectedNodeVersion(node: string, itemId: string): number | null {
+      return readCurrentNodeRow(db, node, itemId, { includeInvalidated: true })?.version ?? null
+    },
+
     getCurrentNodeVersion(node: string, itemId: string): number | null {
       const rows = db.all(
         "SELECT version FROM node_current WHERE node = ? AND item_id = ?",
@@ -393,7 +510,7 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
     },
 
     markStepStarted(step: string): void {
-      db.run(
+      telemetryRun("step_runs",
         `INSERT INTO step_runs (step, status, started_at) VALUES (?, 'running', ?)
          ON CONFLICT (step) DO UPDATE SET status='running', started_at=excluded.started_at, completed_at=NULL, error=NULL, message=NULL`,
         [step, new Date().toISOString()]
@@ -402,30 +519,30 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
 
     markStepCompleted(step: string, message?: string): void {
       if (message !== undefined) {
-        db.run(
+        telemetryRun("step_runs",
           `INSERT INTO step_runs (step, status, completed_at, message) VALUES (?, 'done', ?, ?)
            ON CONFLICT (step) DO UPDATE SET status='done', completed_at=excluded.completed_at, message=excluded.message`,
           [step, new Date().toISOString(), message]
         )
         return
       }
-      db.run(
+      telemetryRun("step_runs",
         `INSERT INTO step_runs (step, status, completed_at) VALUES (?, 'done', ?)
          ON CONFLICT (step) DO UPDATE SET status='done', completed_at=excluded.completed_at`,
         [step, new Date().toISOString()]
       )
     },
 
-    markStepSkipped(step: string): void {
-      db.run(
-        `INSERT INTO step_runs (step, status, completed_at) VALUES (?, 'skipped', ?)
-         ON CONFLICT (step) DO UPDATE SET status='skipped', completed_at=excluded.completed_at`,
-        [step, new Date().toISOString()]
+    markStepSkipped(step: string, message?: string): void {
+      telemetryRun("step_runs",
+        `INSERT INTO step_runs (step, status, completed_at, message) VALUES (?, 'skipped', ?, ?)
+         ON CONFLICT (step) DO UPDATE SET status='skipped', completed_at=excluded.completed_at, message=excluded.message`,
+        [step, new Date().toISOString(), message ?? null]
       )
     },
 
     recordStepError(step: string, error: string): void {
-      db.run(
+      telemetryRun("step_runs",
         `INSERT INTO step_runs (step, status, error) VALUES (?, 'error', ?)
          ON CONFLICT (step) DO UPDATE SET status='error', error=excluded.error`,
         [step, error]
@@ -433,7 +550,7 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
     },
 
     updateStepMessage(step: string, message: string): void {
-      db.run(
+      telemetryRun("step_runs",
         `INSERT INTO step_runs (step, status, message) VALUES (?, 'running', ?)
          ON CONFLICT (step) DO UPDATE SET message=excluded.message`,
         [step, message]
@@ -448,12 +565,24 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
 
     clearStepRuns(steps: string[]): void {
       if (steps.length === 0) return
+      invalidateSectioningLifecycle(paths.bookDir, steps)
       const placeholders = steps.map(() => "?").join(", ")
       db.run(`DELETE FROM step_runs WHERE step IN (${placeholders})`, steps)
     },
 
     clearRunningStepRuns(): void {
       db.run("DELETE FROM step_runs WHERE status = 'running'")
+    },
+
+    /** The newest write to any node but the `excluded` ones — a single number that moves
+     *  whenever a pipeline step or a manual edit stores something, and stays put otherwise. */
+    latestNodeWriteExcluding(...excluded: string[]): number | null {
+      const filter = excluded.length > 0 ? ` WHERE node NOT IN (${excluded.map(() => "?").join(", ")})` : ""
+      const rows = db.all(
+        `SELECT MAX(rowid) AS latest FROM node_data${filter}`,
+        excluded,
+      ) as Array<{ latest: number | null }>
+      return rows[0]?.latest ?? null
     },
 
     /** Returns the *current* version's row — the version pointed at by
@@ -471,8 +600,8 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
       const rows = db.all(
         "SELECT version, data FROM node_data WHERE node = ? AND item_id = ? ORDER BY version",
         [node, itemId]
-      ) as Array<{ version: number; data: string }>
-      return rows.map((row) => ({ version: row.version, data: JSON.parse(row.data) }))
+      ) as Array<{ version: number; data: string | null }>
+      return rows.map((row) => ({ version: row.version, data: parseHistoricalPayload(node, itemId, row.version, row.data) }))
     },
 
     getNodeItemIds(node: string): string[] {
@@ -503,7 +632,7 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
     },
 
     appendLlmLog(entry: LlmLogEntry): void {
-      db.run(
+      telemetryRun("llm_log",
         "INSERT INTO llm_log (request_id, timestamp, step, item_id, success, error_count, data) VALUES (?, ?, ?, ?, ?, ?, ?)",
         [
           entry.requestId,
@@ -589,11 +718,14 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
       db.close()
     },
   }
+  storageDirectories.set(storage, paths.bookDir)
+  return storage
 }
 
-function clearImageFiles(imagesDir: string): void {
+function clearImageFiles(imagesDir: string, keep?: (file: string) => boolean): void {
   const imageFiles = fs.readdirSync(imagesDir)
   for (const file of imageFiles) {
+    if (keep?.(file)) continue
     fs.rmSync(path.join(imagesDir, file), {
       recursive: true,
       force: true,
@@ -604,6 +736,7 @@ function clearImageFiles(imagesDir: string): void {
 function clearExtractedRows(db: sqlite.Database): void {
   db.exec("BEGIN IMMEDIATE")
   try {
+    checkpointBeforeRetirement(db)
     invalidateQuizOutput(db)
     db.run("DELETE FROM node_data WHERE node NOT IN ('font-registry', 'font-assignment', 'quiz-generation')")
     db.run("DELETE FROM node_current WHERE node NOT IN ('font-registry', 'font-assignment', 'quiz-generation')")
@@ -620,16 +753,17 @@ function clearExtractedRows(db: sqlite.Database): void {
 /** Called inside the clearing transaction. The null version hides stale quiz
  * output after an upstream reset while retaining every version for allocation
  * and rollback. A repeated clear does not create another null version. */
-function invalidateQuizOutput(db: sqlite.Database): void {
+function invalidateQuizOutput(db: sqlite.Database, selectedItemId?: string): void {
   const node = "quiz-generation"
   const items = db.all("SELECT DISTINCT item_id FROM node_data WHERE node = ?", [node]) as Array<{ item_id: string }>
   for (const { item_id: itemId } of items) {
+    if (selectedItemId !== undefined && itemId !== selectedItemId) continue
     if (!readCurrentNodeRow(db, node, itemId)) continue
     const [{ version }] = db.all(
       "SELECT MAX(version) + 1 AS version FROM node_data WHERE node = ? AND item_id = ?",
       [node, itemId]
     ) as Array<{ version: number }>
-    db.run("INSERT INTO node_data (node, item_id, version, data) VALUES (?, ?, ?, ?)", [node, itemId, version, "null"])
+    insertNodeVersion(db, node, itemId, version, "null")
     db.run(
       `INSERT INTO node_current (node, item_id, version) VALUES (?, ?, ?)
        ON CONFLICT (node, item_id) DO UPDATE SET version = excluded.version`,
@@ -690,4 +824,10 @@ function ensureWithinRoot(target: string, root: string): void {
   if (target !== root && !target.startsWith(root + path.sep)) {
     throw new Error("Resolved path escapes books root")
   }
+}
+
+export function getStorageBookDir(storage: Storage): string {
+  const directory = storageDirectories.get(storage)
+  if (!directory) throw new Error("Extraction requires book-backed storage")
+  return directory
 }

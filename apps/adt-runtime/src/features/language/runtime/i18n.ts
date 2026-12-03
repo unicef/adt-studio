@@ -8,18 +8,21 @@
  * and `fetchContentFiles`, restructured around atoms.
  */
 import { getDefaultStore } from "jotai"
+import { appConfigAtom } from "@/shared/state/config.atoms"
+import type { ElementAudioManifest } from "@adt/types"
 import { runtimeBase } from "@/shared/runtime/base-path.js"
 import {
   audioFilesAtom,
   audioVoicesAtom,
   type AudioVoicesManifest,
+  elementAudioIdsAtom,
   speechTextsAtom,
   imageFilesAtom,
   translationsAtom,
   videoFilesAtom,
 } from "@/features/language/state/language.atoms"
 import { applyPlainTextWithLineBreaks } from "./text-formatting"
-import { rebuildSegmentedInnerHtml } from "@/shared/lib/fl-segments"
+import { parseSegments, styleToInline } from "@/shared/lib/fl-segments"
 
 const EASY_READ_FORMATTED_ATTR = "data-easy-read-formatted"
 const EASY_READ_PREVIOUS_STYLE_ATTRS = {
@@ -81,7 +84,7 @@ function replaceTextPreservingUnderlineOptions(
     element.querySelectorAll<HTMLElement>(".activity-underline-option[data-activity-item]"),
   )
   if (options.length === 0) {
-    element.innerHTML = translatedText.replace(/\n/g, "<br>")
+    applyPlainTextWithLineBreaks(element, translatedText)
     return
   }
 
@@ -117,6 +120,50 @@ function replaceTextPreservingUnderlineOptions(
   }
   if (lastIndex < translatedText.length) {
     fragment.append(doc.createTextNode(translatedText.slice(lastIndex)))
+  }
+
+  element.replaceChildren(fragment)
+}
+
+function normalizeSegmentText(text: string): string {
+  return text.replace(/\s+/g, " ").trim()
+}
+
+/**
+ * Replace translated content with DOM text nodes while retaining fixed-layout
+ * segment styling. Catalog values are book content and must never be parsed as
+ * HTML; the only markup created here is the runtime-owned <br> / MathML output
+ * produced by applyPlainTextWithLineBreaks.
+ */
+function replaceTextWithSegments(
+  element: HTMLElement,
+  text: string,
+  segmentsAttr: string,
+): void {
+  const segments = parseSegments(segmentsAttr)
+  if (!segments || segments.length === 0) {
+    applyPlainTextWithLineBreaks(element, text)
+    return
+  }
+
+  const sourceText = segments.map((segment) => segment.text).join("")
+  const runs = normalizeSegmentText(sourceText) === normalizeSegmentText(text)
+    ? segments
+    : [{ text, style: segments[0].style }]
+  const fragment = element.ownerDocument.createDocumentFragment()
+
+  for (const run of runs) {
+    if (!run.style) {
+      const plain = element.ownerDocument.createElement("span")
+      applyPlainTextWithLineBreaks(plain, run.text)
+      while (plain.firstChild) fragment.appendChild(plain.firstChild)
+      continue
+    }
+
+    const styled = element.ownerDocument.createElement("span")
+    styled.setAttribute("style", styleToInline(run.style))
+    applyPlainTextWithLineBreaks(styled, run.text)
+    fragment.appendChild(styled)
   }
 
   element.replaceChildren(fragment)
@@ -229,6 +276,7 @@ interface ContentBundle {
   speechTexts: Record<string, string>
   audios: Record<string, string>
   audioVoices: AudioVoicesManifest | null
+  elementAudio: string[]
   videos: Record<string, string>
   images: Record<string, string>
 }
@@ -238,11 +286,16 @@ async function loadContentFiles(
   versionParam: string,
 ): Promise<ContentBundle> {
   const base = `${runtimeBase()}content/i18n/${lang}`
-  const [texts, speechTexts, audios, audioVoices, videos, images] = await Promise.all([
+  // A book with one narrator has no audio_voices.json (#1157).
+  const voiceVariants = getDefaultStore().get(appConfigAtom).features?.voiceVariants !== false
+  const [texts, speechTexts, audios, audioVoices, elementAudio, videos, images] = await Promise.all([
     safeJsonFetch<Record<string, string>>(`${base}/texts.json${versionParam}`, "texts.json"),
     safeJsonFetch<Record<string, string>>(`${base}/speech_texts.json${versionParam}`, "speech_texts.json"),
     safeJsonFetch<Record<string, string>>(`${base}/audios.json${versionParam}`, "audios.json"),
-    safeOptionalJsonFetch<AudioVoicesManifest>(`${base}/audio_voices.json${versionParam}`),
+    voiceVariants
+      ? safeOptionalJsonFetch<AudioVoicesManifest>(`${base}/audio_voices.json${versionParam}`)
+      : Promise.resolve(null),
+    safeOptionalJsonFetch<ElementAudioManifest>(`${base}/element_audio.json${versionParam}`),
     safeJsonFetch<Record<string, string>>(`${base}/videos.json${versionParam}`, "videos.json"),
     safeJsonFetch<Record<string, string>>(`${base}/images.json${versionParam}`, "images.json"),
   ])
@@ -251,6 +304,7 @@ async function loadContentFiles(
     speechTexts: speechTexts ?? {},
     audios: audios ?? {},
     audioVoices,
+    elementAudio: Array.isArray(elementAudio) ? elementAudio : [],
     videos: videos ?? {},
     images: images ?? {},
   }
@@ -269,6 +323,7 @@ export interface LoadTranslationsResult {
 export async function loadTranslations(
   lang: string,
   bundleVersion?: string,
+  isCurrent: () => boolean = () => true,
 ): Promise<LoadTranslationsResult> {
   const versionParam = bundleVersion ? `?v=${bundleVersion}` : ""
 
@@ -277,6 +332,10 @@ export async function loadTranslations(
     loadContentFiles(lang, versionParam),
   ])
 
+  // A language switch or reader disposal can supersede this request while
+  // any catalog is loading. Do not publish stale content, including fallbacks.
+  if (!isCurrent()) return { interface: interfaceData, content }
+
   const store = getDefaultStore()
   // Interface keys + content text keys live in the same translation map (legacy
   // shape); content keys override interface keys with the same id, just like
@@ -284,6 +343,7 @@ export async function loadTranslations(
   store.set(translationsAtom, { ...interfaceData, ...content.texts })
   store.set(speechTextsAtom, content.speechTexts)
   store.set(audioFilesAtom, content.audios)
+  store.set(elementAudioIdsAtom, content.elementAudio)
   store.set(audioVoicesAtom, content.audioVoices)
   store.set(videoFilesAtom, content.videos)
   // Replace (don't merge) imageFiles so switching to a language without an
@@ -335,7 +395,6 @@ export function applyTranslationsToDOM(
 
     const elements = document.querySelectorAll(`[data-id="${cssEscape(key)}"]`)
     const isEasyRead = translationKey.endsWith("_easy_read")
-    const renderedHtml = text.replace(/\n/g, "<br>")
     elements.forEach((el) => {
       // Step-by-step activities render their own React-managed DOM (with
       // inputs inside sentence texts) and translate through the same dict —
@@ -367,13 +426,16 @@ export function applyTranslationsToDOM(
         replaceTextPreservingUnderlineOptions(htmlElement, text)
         return
       }
-      const html = segmentsAttr
-        ? rebuildSegmentedInnerHtml(segmentsAttr, renderedHtml)
-        : renderedHtml
-      if (htmlElement.hasAttribute("data-tts-original-html")) {
-        htmlElement.setAttribute("data-tts-original-html", html)
+      if (segmentsAttr) {
+        replaceTextWithSegments(htmlElement, text, segmentsAttr)
+      } else {
+        applyPlainTextWithLineBreaks(htmlElement, text)
       }
-      htmlElement.innerHTML = html
+      if (htmlElement.hasAttribute("data-tts-original-html")) {
+        // Serialization here is only for the audio highlighter's restore
+        // cache; the content was already inserted as text nodes above.
+        htmlElement.setAttribute("data-tts-original-html", htmlElement.innerHTML)
+      }
     })
 
     const placeholders = document.querySelectorAll(
@@ -392,6 +454,10 @@ export function applyTranslationsToDOM(
     const id = titleMeta.getAttribute("content")
     if (id && translations[id]) document.title = translations[id]
   }
+
+  // Activities embedded in translated text must rebuild their controls after
+  // the DOM replacement, not when the dictionary is first published.
+  document.dispatchEvent(new Event("adt:translations-applied"))
 
   // Re-run fixed-layout auto-fit after rebuilding segment spans — the new
   // elements have no `data-adt-fs` cache and the translated content has a

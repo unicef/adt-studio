@@ -1,5 +1,27 @@
+import { setTimeout as sleep } from "node:timers/promises"
+import { collectQuizPages } from "./quiz-generation.js"
+import { putSourceNodeData, withSourceGenerationTracking, captureSourceGeneration, publishSourceGeneration } from "./source-generation-state.js"
+import { reconcileSectioningIdentities } from "./sectioning-identity.js"
+import { buildOutputSources, translatedDisplayEntries } from "./output-sources.js"
+import { missingStoryboardInputMessage } from "./storyboard-coverage.js"
+import { captureOutputReferences } from "./output-references.js"
+import { publishSpeechOutput } from "@adt/storage"
+import { readOutputCatalog } from "./output-catalog.js"
+import { outputEvidence, inputSignature } from "./output-freshness.js"
+import { reconcileTextCatalog, buildImageInventory } from "./catalog-reconciliation.js"
+import { withBookWriter, withNewBookWriter, resolveBookPaths, recoverSectioningTransition, ExtractionAdmissionError, atomicBookFile } from "@adt/storage"
+import { prepareExtractionAdmission, extractionOptionsFromConfig } from "./extraction-admission.js"
+import { selectSectioningPages, assertSectioningIdentityHistory } from "./authored-output.js"
+import { createSectionIdFactory, retireSectionIds } from "./section-ids.js"
+import { reconcileSpeechInputs } from "./speech-inputs.js"
+import { completeSectioning } from "./sectioning-lifecycle.js"
+import { createStoryboardPublication } from "./storyboard-publication.js"
+import { activeSectioningPages } from "./sectioning-window.js"
+import { SectioningSafetyError } from "./sectioning-errors.js"
+import { countPdfPages } from "@adt/pdf"
 import fs from "node:fs"
 import path from "node:path"
+import yaml from "js-yaml"
 import { createBookStorage } from "@adt/storage"
 import type { Storage, PageData } from "@adt/storage"
 import {
@@ -14,8 +36,7 @@ import {
 import type { LLMModel, LlmLogEntry, LogLevel, TTSSynthesizer } from "@adt/llm"
 import type {
   StepName,
-  ImageClassificationOutput,
-  PageSectioningOutput,
+  QuizGenerationOutput,
   BookMetadata,
   BookSummaryOutput,
   GlossaryOutput,
@@ -27,7 +48,7 @@ import type {
   VoiceSlot,
   WebRenderingOutput,
 } from "@adt/types"
-import { isTtsExcluded, voiceSlotEntryId } from "@adt/types"
+import { ImageClassificationOutput, PageSectioningOutput, isTtsExcluded, voiceSlotEntryId, PIPELINE } from "@adt/types"
 import { extractPDF, figureExtractionFlags, resolveFigureExtractionMode } from "./pdf-extraction.js"
 import {
   resolveFontsCacheDir,
@@ -57,6 +78,9 @@ import {
   buildMeaningfulnessImages,
   dedupAutoFigureCandidatesInStorage,
   filterPageImageMeaningfulness,
+  buildHashDedupPlan,
+  sentInFirstRound,
+  settleHashDedup,
   buildMeaningfulnessConfig,
 } from "./image-meaningfulness.js"
 import { cropPageImages, applyCrops, buildCroppingConfig, getCroppedImageId } from "./image-cropping.js"
@@ -67,11 +91,13 @@ import { createTemplateEngine } from "./render-template.js"
 import { captionPageImages, buildCaptionConfig, collectCaptionImageIds, groupGlossaryImageIdsByPage } from "./image-captioning.js"
 import { regenerateGlossaryPreservingEdits, buildGlossaryConfig } from "./glossary.js"
 import { generateToc, buildTocGenerationConfig } from "./toc-generation.js"
-import { generateAllQuizzes, buildQuizGenerationConfig, batchPages, type QuizPageInput } from "./quiz-generation.js"
+import { generateAllQuizzes, buildQuizGenerationConfig, batchPages } from "./quiz-generation.js"
 import { saveQuizOutput, assertQuizGenerationCapacity } from "./quiz-ids.js"
+import { isProtectedContent } from "./manual-edits.js"
 import { buildTextCatalog } from "./text-catalog.js"
 import { buildEasyReadConfig, buildEasyReadSourceBlocks, createEmptyEasyReadOutput, generateEasyRead, flattenEasyReadEntries, isDeterministicEmptyEasyReadOutput } from "./easy-read.js"
-import { translateCatalogBatch, buildCatalogTranslationConfig, getTargetLanguages } from "./catalog-translation.js"
+import { retainedEasyRead } from "./retained-catalog.js"
+import { translateCatalog, buildCatalogTranslationConfig, getTargetLanguages } from "./catalog-translation.js"
 import {
   buildCoreTtsPreparationConfig,
   loadCoreTtsProfiles,
@@ -82,7 +108,7 @@ import {
   buildCoreTtsSourceContext,
   getReadyCoreTtsEntries,
 } from "./core-tts.js"
-import { normalizeLocale } from "./language-context.js"
+import { normalizeLocale, resolvePageDirection } from "./language-context.js"
 import {
   loadVoicesConfig,
   loadSpeechInstructions,
@@ -95,16 +121,20 @@ import {
   NO_SPEAKABLE_TEXT_REASON,
   findAdjacentSpeechText,
   elevenLabsVoiceSettingsFromConfig,
-  classifyElevenLabsTtsError,
+  classifyTtsError,
   elevenLabsTtsRetryDelayMs,
+  openAiTtsRetryDelayMs,
   ELEVENLABS_TTS_MAX_CONCURRENCY,
   ELEVENLABS_TTS_MAX_RATE_LIMIT_RETRIES,
+  OPENAI_TTS_MAX_RETRIES,
 } from "./speech.js"
+import { collectElementAudioTextIds } from "./element-audio-ids.js"
 import { packageAdtWeb } from "./packaging/web.js"
 import { processFixedLayoutPages, isFixedLayoutBook } from "./fixed-layout-rendering.js"
-import { getRenderSectioning, getSemanticSectioning } from "./render-sectioning.js"
+import { getRenderSectioning, assertReflowableSectioning } from "./render-sectioning.js"
 import { runAccessibilityAssessment } from "./accessibility-assessment.js"
-import { loadBookConfig } from "./config.js"
+import { sectioningConfigInputs } from "./generation-config.js"
+import { loadBookConfig, loadBookConfigOverrides } from "./config.js"
 import { nullProgress, type Progress } from "./progress.js"
 import { processWithConcurrency } from "./concurrency.js"
 import { runPipelineDAG, type StepExecutor, type PipelineDAGResult } from "./dag.js"
@@ -127,6 +157,7 @@ function progressOnly(p: Progress): Progress {
 }
 
 export interface FullPipelineOptions {
+  signal?: AbortSignal
   label: string
   pdfPath: string
   booksRoot: string
@@ -153,7 +184,45 @@ export interface FullPipelineOptions {
  *
  * Run the full pipeline using the DAG runner for CLI use.
  */
-export async function runFullPipeline(
+export async function runFullPipeline(options: FullPipelineOptions, progress: Progress = nullProgress): Promise<PipelineDAGResult> {
+  const { bookDir } = resolveBookPaths(options.label, options.booksRoot)
+  const existing = fs.existsSync(bookDir)
+  if (!existing) {
+    // Diagnose an unusable source before reserving a new label. Admission still
+    // re-reads the PDF under the writer and validates its complete input/window.
+    try {
+      if (countPdfPages(fs.readFileSync(options.pdfPath)) < 1) throw new Error("Empty PDF")
+    } catch { throw new ExtractionAdmissionError("EXTRACTION_INPUT_INVALID") }
+  }
+  const admit = existing ? withBookWriter : withNewBookWriter
+  return admit(bookDir, async () => {
+    options.signal?.throwIfAborted()
+    recoverSectioningTransition(bookDir)
+    const config = loadBookConfig(options.label, options.booksRoot, options.configPath)
+    const admission = prepareExtractionAdmission(bookDir, {
+      ...extractionOptionsFromConfig(options.pdfPath, config),
+      startPage: options.startPage ?? config.start_page,
+      endPage: options.endPage ?? config.end_page,
+    })
+    // Expanded existing-book resume is owned by SPEC-0010, not this increment.
+    if (admission.outcome === "reused" || "fromStage" in options || "toStage" in options) {
+      throw new ExtractionAdmissionError("UNSAFE_RESUME_UNAVAILABLE")
+    }
+    if (options.startPage !== undefined || options.endPage !== undefined) {
+      // Only an admitted fresh run may persist its CLI window. Shared readers,
+      // publication guards and later app opens must see the extracted scope too.
+      // Admission has already validated the PDF bounds and mandatory part range.
+      atomicBookFile(path.join(bookDir, "config.yaml"), yaml.dump({
+        ...loadBookConfigOverrides(options.label, options.booksRoot),
+        start_page: admission.inputs.startPage,
+        end_page: admission.inputs.endPage,
+      }))
+    }
+    return runAdmittedFullPipeline(options, progress)
+  })
+}
+
+async function runAdmittedFullPipeline(
   options: FullPipelineOptions,
   progress: Progress = nullProgress,
 ): Promise<PipelineDAGResult> {
@@ -174,24 +243,31 @@ export async function runFullPipeline(
   }
 
   const storage = createBookStorage(label, booksRoot)
-
-  // Copy source PDF into book directory
-  const bookDir = path.join(booksRoot, label)
-  const destPdf = path.join(bookDir, `${label}.pdf`)
-  const resolvedPdf = path.resolve(pdfPath)
-  if (resolvedPdf !== path.resolve(destPdf)) {
-    fs.copyFileSync(resolvedPdf, destPdf)
+  // All entity publications share this final cancellation check, including
+  // helpers and providers that finish after abort. Telemetry can still record
+  // the interrupted step; owned in-flight work drains before close below.
+  // Preserve the book-backed storage identity used by extraction admission.
+  const putNodeData = storage.putNodeData
+  storage.putNodeData = (...args) => {
+    options.signal?.throwIfAborted()
+    return putNodeData(...args)
   }
+
+  // SPEC-0010 extraction snapshots source bytes only after admission. Scoped
+  // reruns never copy an external PDF over the retained source.
+  const bookDir = path.join(booksRoot, label)
 
   try {
     const config = loadBookConfig(label, booksRoot, configPath)
     const cacheDir = options.cacheDir ?? path.join(path.resolve(booksRoot), label, ".cache")
-    const promptEngine = createPromptEngine(promptsDir, { basePromptModelId: config.base_prompt_model })
+    const promptEngine = createPromptEngine([path.join(bookDir, "prompts"), promptsDir], { basePromptModelId: config.base_prompt_model })
     const templateEngine = createTemplateEngine(templatesDir)
     const rateLimiter = config.rate_limit
       ? createRateLimiter(config.rate_limit.requests_per_minute)
       : undefined
     const effectiveConcurrency = options.concurrency ?? config.concurrency ?? 32
+    const processItems = <T>(items: T[], concurrency: number, run: (item: T) => Promise<void>) =>
+      processWithConcurrency(items, concurrency, run, options.signal)
 
     // LLM log handler: write to storage and emit event
     const onLlmLog = (entry: LlmLogEntry) => {
@@ -216,7 +292,7 @@ export async function runFullPipeline(
     const getModel = (modelId: string): LLMModel => {
       let model = modelCache.get(modelId)
       if (!model) {
-        model = createLLMModel({ modelId, cacheDir, promptEngine, rateLimiter, logLevel, onLog: onLlmLog })
+        model = createLLMModel({ modelId, cacheDir, promptEngine, rateLimiter, logLevel, onLog: onLlmLog, signal: options.signal })
         modelCache.set(modelId, model)
       }
       return model
@@ -252,6 +328,7 @@ export async function runFullPipeline(
           // only consumer). Must match stage-runner so re-runs are consistent.
           fixedLayout: isFixedLayoutBook(config),
           fontsCacheDir: resolveFontsCacheDir(booksRoot),
+          signal: options.signal,
         },
         storage,
         progressOnly(p),
@@ -312,7 +389,7 @@ export async function runFullPipeline(
         getImageBytes: (imageId: string) =>
           Buffer.from(storage.getImageBase64(imageId), "base64"),
       }
-      await processWithConcurrency(pages, effectiveConcurrency, async (page) => {
+      await processItems(pages, effectiveConcurrency, async (page) => {
         const images = storage.getPageImages(page.pageId)
         const result = classifyPageImages(page.pageId, images, classifyConfig)
         storage.putNodeData("image-filtering", page.pageId, result)
@@ -331,7 +408,7 @@ export async function runFullPipeline(
       const model = getModel(segmentationConfig.modelId)
       const pages = storage.getPages()
       const totalPages = pages.length
-      await processWithConcurrency(pages, effectiveConcurrency, async (page) => {
+      await processItems(pages, effectiveConcurrency, async (page) => {
         const classRow = storage.getLatestNodeData("image-filtering", page.pageId)
         if (!classRow) return
         const imageClassification = classRow.data as ImageClassificationOutput
@@ -431,11 +508,15 @@ export async function runFullPipeline(
         return
       }
       const model = getModel(meaningfulnessConfig.modelId)
-      await processWithConcurrency(pages, effectiveConcurrency, async (page) => {
-        const classRow = storage.getLatestNodeData("image-filtering", page.pageId)
-        if (!classRow) return
-        let imageResult = classRow.data as ImageClassificationOutput
-        const unprunedImages = buildMeaningfulnessImages(storage, page.pageId, imageResult)
+      const classificationOf = (pageId: string) =>
+        storage.getLatestNodeData("image-filtering", pageId)?.data as ImageClassificationOutput | undefined
+      // Identical bytes on several pages are judged once; see planHashDedup.
+      const dedupPlan = buildHashDedupPlan(storage, pages, classificationOf)
+      const judgedPages = new Set<string>()
+      const judgePage = async (page: { pageId: string; text: string }, include: (imageId: string) => boolean) => {
+        options.signal?.throwIfAborted()
+        let imageResult = classificationOf(page.pageId)!
+        const unprunedImages = buildMeaningfulnessImages(storage, page.pageId, imageResult, include)
         if (unprunedImages.length > 0) {
           const pageImageBase64 = storage.getPageImageBase64(page.pageId)
           imageResult = await filterPageImageMeaningfulness(
@@ -451,6 +532,11 @@ export async function runFullPipeline(
           )
           storage.putNodeData("image-filtering", page.pageId, imageResult)
         }
+      }
+      await processItems(pages, effectiveConcurrency, async (page) => {
+        if (!classificationOf(page.pageId)) return
+        await judgePage(page, sentInFirstRound(dedupPlan))
+        judgedPages.add(page.pageId)
         p.emit({
           type: "step-progress",
           step: "image-meaningfulness",
@@ -459,6 +545,19 @@ export async function runFullPipeline(
           totalPages,
         })
       })
+      // Settled only once every page finished: a page failure fails the step
+      // here, and settling while other pages are still in flight would race them.
+      const pageById = new Map(pages.map((page) => [page.pageId, page]))
+      const settled = await settleHashDedup(
+        dedupPlan,
+        judgedPages,
+        async (pageId, imageIds) => {
+          await judgePage(pageById.get(pageId)!, (id) => imageIds.has(id))
+          return true
+        },
+        classificationOf,
+      )
+      for (const [pageId, updated] of settled) storage.putNodeData("image-filtering", pageId, updated)
     })
 
     executors.set("image-cropping", async (p) => {
@@ -466,7 +565,7 @@ export async function runFullPipeline(
       const model = getModel(croppingConfig.modelId)
       const pages = storage.getPages()
       const totalPages = pages.length
-      await processWithConcurrency(pages, effectiveConcurrency, async (page) => {
+      await processItems(pages, effectiveConcurrency, async (page) => {
         const classRow = storage.getLatestNodeData("image-filtering", page.pageId)
         if (!classRow) return
         const imageClassification = classRow.data as ImageClassificationOutput
@@ -531,87 +630,85 @@ export async function runFullPipeline(
 
     const isFixedLayout = isFixedLayoutBook(config)
 
+    const publishedSectioningPages: string[] = []
     executors.set("page-sectioning", async (p) => {
-      // Semantic LLM sectioning runs for ALL books (including fixed-layout) so
-      // `page-sectioning` always holds the editable semantic tree, the
-      // Sectioning view never empties, and the render strategy can be toggled
-      // without re-sectioning. Fixed-layout's positioned tree + rendering is
-      // produced in the web-rendering step instead (see below).
+      const sectioningPages = activeSectioningPages(storage, config, bookDir)
+      const selected = selectSectioningPages(storage, sectioningPages, {})
+      if (!selected.length) return
+      assertSectioningIdentityHistory(storage, { fromStage: "sectioning", toStage: "sectioning" }, selected)
+      const previousSectioning = new Map(selected.map((page) => [page.pageId, storage.getLatestNodeData("page-sectioning", page.pageId)]))
       const model = getModel(pageSectioningConfig.modelId)
-      const pages = storage.getPages()
       const bookOutline = readBookOutline(storage)
-      const totalPages = pages.length
-      await processWithConcurrency(pages, effectiveConcurrency, async (page) => {
-        const imageClassRow = storage.getLatestNodeData("image-filtering", page.pageId)
-        if (!imageClassRow) return
-        const imageClassification = imageClassRow.data as ImageClassificationOutput
-        const unprunedImageIds = imageClassification.images
-          .filter((img) => !img.isPruned)
-          .map((img) => img.imageId)
-        const availableImages = unprunedImageIds.map((imageId) => ({
-          imageId,
-          imageBase64: storage.getImageBase64(imageId),
-        }))
-        const imageBase64 = storage.getPageImageBase64(page.pageId)
-        const result = await sectionPage(
-          {
-            pageId: page.pageId,
-            pageNumber: page.pageNumber,
-            text: page.text,
-            imageBase64,
-            availableImages,
-            outline: outlineContextForPage(bookOutline, page.pageId),
-          },
-          pageSectioningConfig,
-          model,
-        )
-        storage.putNodeData("page-sectioning", page.pageId, result)
-        p.emit({
-          type: "step-progress",
-          step: "page-sectioning",
-          message: page.pageId,
-          page: pages.indexOf(page) + 1,
-          totalPages,
-        })
+      const metadata = storage.getLatestNodeData("metadata", "book")?.data as BookMetadata | null
+      const translationConfig = buildTranslationConfig(config, metadata?.language_code ?? null)
+      await processItems(selected, effectiveConcurrency, async (page) => {
+        options.signal?.throwIfAborted()
+        const row = storage.getLatestNodeData("image-filtering", page.pageId)
+        const classification = row?.data as ImageClassificationOutput | undefined
+        const imageIds = classification ? classification.images.filter((image) => !image.isPruned).map((image) => image.imageId)
+          : storage.getPageImages(page.pageId).map((image) => image.imageId)
+        const draft = await sectionPage({ pageId: page.pageId, pageNumber: page.pageNumber, text: page.text,
+          imageBase64: storage.getPageImageBase64(page.pageId),
+          availableImages: imageIds.map((imageId) => ({ imageId, imageBase64: storage.getImageBase64(imageId) })),
+          outline: outlineContextForPage(bookOutline, page.pageId),
+          pageDirection: resolvePageDirection(getLanguage(storage, config), config.output_languages),
+        }, pageSectioningConfig, model)
+        options.signal?.throwIfAborted()
+        // A page is the publication unit, including optional translation.
+        // Deferring publication to the dependent DAG step loses completed pages
+        // whenever a later generation fails and that step is skipped.
+        const pageId = page.pageId
+        const result = translationConfig
+          ? await translatePageTree(pageId, draft, translationConfig, getModel(translationConfig.modelId)) : draft
+        options.signal?.throwIfAborted()
+        withSourceGenerationTracking(storage, () => {
+          const previous = previousSectioning.get(pageId)
+          if ((storage.getLatestNodeData("page-sectioning", pageId)?.version ?? 0) !== (previous?.version ?? 0)
+            || JSON.stringify(sectioningConfigInputs(loadBookConfig(label, booksRoot, configPath))) !== JSON.stringify(sectioningConfigInputs(config))
+            || JSON.stringify(activeSectioningPages(storage, config, bookDir)) !== JSON.stringify(sectioningPages)) {
+            throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Sectioning inputs changed during generation; previous output is kept.")
+          }
+          const reconciled = reconcileSectioningIdentities(storage, pageId, result)
+          const active = new Set(reconciled.sections.map(section => section.sectionId))
+          const old = previous?.data as PageSectioningOutput | undefined
+          retireSectionIds(storage, (old?.sections ?? []).flatMap((section) => section.sectionId && !active.has(section.sectionId) ? [section.sectionId] : []))
+          putSourceNodeData(storage, "page-sectioning", pageId, { ...reconciled, source: "ai" })
+          reconcileTextCatalog(storage)
+        }, [pageId])
+        publishedSectioningPages.push(pageId)
+        p.emit({ type: "step-progress", step: "page-sectioning", message: pageId,
+          page: publishedSectioningPages.length, totalPages: selected.length })
       })
     })
 
     executors.set("translation", async (p) => {
-      const metadataRow = storage.getLatestNodeData("metadata", "book")
-      const metadata = metadataRow?.data as BookMetadata | null
-      const translationConfig = buildTranslationConfig(config, metadata?.language_code ?? null)
-      if (!translationConfig) return
-      const model = getModel(translationConfig.modelId)
-      const pages = storage.getPages()
-      const totalPages = pages.length
-      await processWithConcurrency(pages, effectiveConcurrency, async (page) => {
-        const row = storage.getLatestNodeData("page-sectioning", page.pageId)
-        if (!row) return
-        const sectioning = row.data as PageSectioningOutput
-        const translated = await translatePageTree(
-          page.pageId,
-          sectioning,
-          translationConfig,
-          model,
-        )
-        storage.putNodeData("page-sectioning", page.pageId, translated)
-        p.emit({
-          type: "step-progress",
-          step: "translation",
-          message: page.pageId,
-          page: pages.indexOf(page) + 1,
-          totalPages,
-        })
-      })
+      // Preserve the shared DAG completion step. Each page's translation is
+      // already committed with its Sectioning; a failed stage stays incomplete.
+      for (const pageId of publishedSectioningPages) {
+        p.emit({ type: "step-progress", step: "translation", message: pageId })
+      }
+      options.signal?.throwIfAborted()
+      completeSectioning(label, booksRoot, config, configPath)
     })
 
     executors.set("web-rendering", async (p) => {
+      options.signal?.throwIfAborted()
+      const publication = createStoryboardPublication(storage, label, booksRoot, configPath)
+      const renderingStorage = publication.storage
       if (isFixedLayout) {
         // Fixed-layout: build the positioned tree (into `fixed-layout-sectioning`)
         // and render from it. Driven off positioned-text + image-filtering; no
         // LLM call. `page-sectioning` (semantic) is left intact.
         const imageUrlPrefix = `/api/books/${label}/images`
-        processFixedLayoutPages(storage, imageUrlPrefix)
+        const unavailable: string[] = []
+        await processFixedLayoutPages(renderingStorage, imageUrlPrefix, undefined, {
+          signal: options.signal,
+          onPage: (id) => { options.signal?.throwIfAborted(); publication.publishPage(id) },
+          onUnavailable: (id) => { unavailable.push(id); p.emit({ type: "step-progress", step: "web-rendering", message: missingStoryboardInputMessage([id]) }) },
+        })
+        options.signal?.throwIfAborted()
+        publication.publish()
+        if (unavailable.length) throw new Error(missingStoryboardInputMessage(unavailable))
         p.emit({ type: "step-progress", step: "web-rendering", message: "fixed-layout pages" })
         return
       }
@@ -627,24 +724,42 @@ export async function runFullPipeline(
         }
         return model
       }
-      const pages = storage.getPages()
+      const pages = renderingStorage.getPages()
       const totalPages = pages.length
       // Resolve once per book — every page shares the same typography.
-      const typography = readTypography(storage)
-      await processWithConcurrency(pages, effectiveConcurrency, async (page) => {
-        const structuringRow = storage.getLatestNodeData("page-sectioning", page.pageId)
-        const imageClassRow = storage.getLatestNodeData("image-filtering", page.pageId)
-        if (!structuringRow || !imageClassRow) return
-        const sectioning = structuringRow.data as PageSectioningOutput
-        const imageClassification = imageClassRow.data as ImageClassificationOutput
+      const typography = readTypography(renderingStorage)
+      const unavailable: string[] = []
+      await processItems(pages, effectiveConcurrency, async (page) => {
+        options.signal?.throwIfAborted()
+        let sectioning: PageSectioningOutput
+        let imageClassification: ImageClassificationOutput
+        try {
+          const tree = PageSectioningOutput.safeParse(renderingStorage.getLatestNodeData("page-sectioning", page.pageId)?.data)
+          const images = ImageClassificationOutput.safeParse(renderingStorage.getLatestNodeData("image-filtering", page.pageId)?.data)
+          if (!tree.success || !images.success) {
+            unavailable.push(page.pageId)
+            p.emit({ type: "step-progress", step: "web-rendering", message: missingStoryboardInputMessage([page.pageId]) })
+            return
+          }
+          sectioning = tree.data
+          imageClassification = images.data
+        } catch (error) {
+          if (!(error instanceof SyntaxError)) throw error
+          unavailable.push(page.pageId)
+          p.emit({ type: "step-progress", step: "web-rendering", message: missingStoryboardInputMessage([page.pageId]) })
+          return
+        }
+        assertReflowableSectioning(sectioning)
         const unprunedImageIds = imageClassification.images
           .filter((img) => !img.isPruned)
           .map((img) => img.imageId)
-        const pageDims = new Map(storage.getPageImages(page.pageId).map((img) => [img.imageId, { width: img.width, height: img.height }]))
+        const pageDims = new Map(renderingStorage.getPageImages(page.pageId).map((img) => [img.imageId, { width: img.width, height: img.height }]))
         const renderImages = new Map<string, { base64: string; width?: number; height?: number }>()
         for (const imageId of unprunedImageIds) {
-          const dims = pageDims.get(imageId)
-          renderImages.set(imageId, { base64: storage.getImageBase64(imageId), width: dims?.width, height: dims?.height })
+          // Images added to this page in Extract from another page keep
+          // their own page_id, so they are not in pageDims.
+          const dims = pageDims.get(imageId) ?? renderingStorage.getImageDimensions(imageId)
+          renderImages.set(imageId, { base64: renderingStorage.getImageBase64(imageId), width: dims?.width, height: dims?.height })
         }
         // Sections can reference images extracted on other pages (cross-page
         // merges, images added from another page) — those are not in this
@@ -652,19 +767,19 @@ export async function runFullPipeline(
         for (const imageId of collectReferencedImageIds(sectioning.sections)) {
           if (renderImages.has(imageId)) continue
           try {
-            const dims = storage.getImageDimensions(imageId)
-            renderImages.set(imageId, { base64: storage.getImageBase64(imageId), width: dims?.width ?? undefined, height: dims?.height ?? undefined })
+            const dims = renderingStorage.getImageDimensions(imageId)
+            renderImages.set(imageId, { base64: renderingStorage.getImageBase64(imageId), width: dims?.width ?? undefined, height: dims?.height ?? undefined })
           } catch {
             // Image file no longer exists — leave it out; the renderer emits
             // the URL reference without pixels.
           }
         }
-        const pageImageBase64 = storage.getPageImageBase64(page.pageId)
+        const pageImageBase64 = renderingStorage.getPageImageBase64(page.pageId)
         // Page images for content merged in from other pages (cross-page
         // merges) — per-section provenance recorded in sourcePageIds.
         const sourcePageImages = collectSourcePageImages(
           sectioning.sections,
-          (id) => storage.getPageImageBase64(id)
+          (id) => renderingStorage.getPageImageBase64(id)
         )
         const result = await renderPage(
           {
@@ -674,14 +789,19 @@ export async function runFullPipeline(
             sectioning: sectioning,
             images: renderImages,
             sourcePageImages,
-            bookFonts: buildBookFontsPromptContext(storage),
+            bookFonts: buildBookFontsPromptContext(renderingStorage),
             typography,
+            pageDirection: resolvePageDirection(getLanguage(storage, config), config.output_languages),
           },
           resolveRenderConfig,
           resolveRenderModel,
           templateEngine,
+          undefined,
+          { signal: options.signal },
         )
-        storage.putNodeData("web-rendering", page.pageId, result)
+        options.signal?.throwIfAborted()
+        renderingStorage.putNodeData("web-rendering", page.pageId, result)
+        publication.publishPage(page.pageId)
         p.emit({
           type: "step-progress",
           step: "web-rendering",
@@ -690,7 +810,9 @@ export async function runFullPipeline(
           totalPages,
         })
       })
-
+      options.signal?.throwIfAborted()
+      publication.publish()
+      if (unavailable.length) throw new Error(missingStoryboardInputMessage(unavailable))
     })
 
     // ── Quizzes stage ───────────────────────────────────────────
@@ -700,27 +822,15 @@ export async function runFullPipeline(
       const quizConfig = buildQuizGenerationConfig(config, language)
       if (!quizConfig) return
       const model = getModel(quizConfig.modelId)
-      const pages = storage.getPages()
-      const quizPages: QuizPageInput[] = []
-      for (const page of pages) {
-        const renderingRow = storage.getLatestNodeData("web-rendering", page.pageId)
-        // Filter by the SEMANTIC sectioning (real section types like
-        // `text_and_single_image`), not the render sectioning — in fixed-layout
-        // the latter is the positioned tree whose only type is
-        // `fixed-layout-page`, which never matches `quiz_section_types`, so no
-        // quizzes would ever generate.
-        const sectioning = getSemanticSectioning(storage, page.pageId)
-        if (!renderingRow || !sectioning) continue
-        quizPages.push({
-          pageId: page.pageId,
-          rendering: renderingRow.data as WebRenderingOutput,
-          sectioning,
-        })
-      }
+      const quizPages = collectQuizPages(storage)
+      const sourceReceipt = captureSourceGeneration(storage, "quiz-generation", { quiz: quizConfig })
+      const previous = storage.getLatestNodeData("quiz-generation", "book")?.data as QuizGenerationOutput | undefined
+      const protectedPageGroups = (previous?.quizzes ?? []).filter(isProtectedContent).map((quiz) => quiz.pageIds)
       if (quizPages.length > 0) {
-        assertQuizGenerationCapacity(storage, batchPages(quizPages, quizConfig.pagesPerQuiz, quizConfig.quizSectionTypes).length)
+        assertQuizGenerationCapacity(storage, batchPages(quizPages, quizConfig.pagesPerQuiz, quizConfig.quizSectionTypes, protectedPageGroups).length)
         const result = await generateAllQuizzes(quizPages, quizConfig, model, {
           concurrency: effectiveConcurrency,
+          protectedPageGroups,
           onQuizComplete: (completed, total) => {
             p.emit({
               type: "step-progress",
@@ -731,12 +841,12 @@ export async function runFullPipeline(
             })
           },
         })
-        saveQuizOutput(storage, result, "replace")
+        publishSourceGeneration(storage, sourceReceipt, () => saveQuizOutput(storage, result, "replace"), protectedPageGroups.length === 0)
       } else {
-        saveQuizOutput(storage, {
+        publishSourceGeneration(storage, sourceReceipt, () => saveQuizOutput(storage, {
           generatedAt: new Date().toISOString(), language: quizConfig.language,
           pagesPerQuiz: quizConfig.pagesPerQuiz, quizzes: [],
-        }, "replace")
+        }, "replace"), protectedPageGroups.length === 0)
       }
     })
 
@@ -747,27 +857,13 @@ export async function runFullPipeline(
       const model = getModel(captionConfig.modelId)
       const summaryRow = storage.getLatestNodeData("book-summary", "book")
       const bookSummary = (summaryRow?.data as BookSummaryOutput | undefined)?.summary
-      const glossaryRow = storage.getLatestNodeData("glossary", "book")
-      const glossary = glossaryRow?.data as GlossaryOutput | undefined
-      const glossaryImageIdsByPage = groupGlossaryImageIdsByPage(
-        glossary,
-        (imageId) => storage.getImageMeta(imageId)?.pageId,
-      )
+      const inventory = buildImageInventory(storage)
+      const statuses = readOutputCatalog({ storage, config, bookDir: path.join(path.resolve(booksRoot), label), promptsDir, configDir: options.configDir ?? path.resolve("config") })
       const pages = storage.getPages()
       const totalPages = pages.length
       let completed = 0
-      await processWithConcurrency(pages, effectiveConcurrency, async (page) => {
-        const renderingRow = storage.getLatestNodeData("web-rendering", page.pageId)
-        if (!renderingRow) return
-        const rendering = renderingRow.data as WebRenderingOutput
-        const sectioning = getRenderSectioning(storage, page.pageId)
-        const htmlSections = rendering.sections
-          .filter((s) => !sectioning?.sections[s.sectionIndex]?.isPruned)
-          .map((s) => s.html)
-        const imageIds = collectCaptionImageIds(
-          htmlSections,
-          glossaryImageIdsByPage.get(page.pageId),
-        )
+      await processItems(pages, effectiveConcurrency, async (page) => {
+        const imageIds = inventory.filter((image) => image.pageId === page.pageId && image.available).map((image) => image.id)
         if (imageIds.length === 0) {
           storage.putNodeData("image-captioning", page.pageId, { captions: [] })
         } else {
@@ -781,7 +877,10 @@ export async function runFullPipeline(
             captionConfig,
             model,
           )
-          storage.putNodeData("image-captioning", page.pageId, result)
+          storage.putNodeData("image-captioning", page.pageId, { ...result, captions: result.captions.map((entry) => {
+            const status = statuses.find((item) => item.identity.kind === "caption" && item.identity.id === entry.imageId)!
+            return { ...entry, source: "ai", input: outputEvidence(status.signature, { caption: entry.caption, decorative: entry.decorative === true }) }
+          }) })
         }
         completed++
         p.emit({
@@ -802,6 +901,7 @@ export async function runFullPipeline(
       const model = getModel(glossaryConfig.modelId)
       const pages = storage.getPages()
 
+      const sourceReceipt = captureSourceGeneration(storage, "glossary")
       const glossary = await regenerateGlossaryPreservingEdits({
         storage,
         pages,
@@ -818,7 +918,7 @@ export async function runFullPipeline(
           })
         },
       })
-      storage.putNodeData("glossary", "book", glossary)
+      publishSourceGeneration(storage, sourceReceipt, () => storage.putNodeData("glossary", "book", glossary))
     })
 
     // ── TOC stage ───────────────────────────────────────────────
@@ -831,13 +931,14 @@ export async function runFullPipeline(
 
       p.emit({ type: "step-progress", step: "toc-generation", message: "Analyzing book structure..." })
 
+      const sourceReceipt = captureSourceGeneration(storage, "toc-generation", { tocMode: tocConfig.mode })
       const toc = await generateToc({
         storage,
         pages,
         config: tocConfig,
         llmModel: model,
       })
-      storage.putNodeData("toc-generation", "book", toc)
+      publishSourceGeneration(storage, sourceReceipt, () => storage.putNodeData("toc-generation", "book", { ...toc, source: "ai" }))
 
       p.emit({
         type: "step-progress",
@@ -850,7 +951,7 @@ export async function runFullPipeline(
 
     executors.set("text-catalog", async () => {
       const pages = storage.getPages()
-      const catalog = await buildTextCatalog(storage, pages)
+      const catalog = reconcileTextCatalog(storage)
       storage.putNodeData("text-catalog", "book", catalog)
     })
 
@@ -867,8 +968,11 @@ export async function runFullPipeline(
         return
       }
       const model = getModel(easyReadConfig.modelId)
+      easyReadConfig.promptSignature = promptEngine.fingerprint(easyReadConfig.promptName, { modelId: easyReadConfig.modelId })
       const totalEntries = blocks.reduce((sum, block) => sum + block.entries.length, 0)
       const output = await generateEasyRead(blocks, easyReadConfig, model, {
+        references: captureOutputReferences(storage, "easy-read", easyReadConfig.language),
+        previous: retainedEasyRead(storage, blocks),
         concurrency: effectiveConcurrency,
         onProgress: (completed, total) => {
           p.emit({
@@ -893,61 +997,27 @@ export async function runFullPipeline(
       const outputLanguages = getOutputLanguages(config, language)
       const targetLanguages = getTargetLanguages(outputLanguages, language)
       if (targetLanguages.length === 0) return
-      const catalogRow = storage.getLatestNodeData("text-catalog", "book")
-      if (!catalogRow) return
-      const catalog = catalogRow.data as TextCatalogOutput
-      const easyReadRow = storage.getLatestNodeData("easy-read", "book")
-      const easyReadEntries = flattenEasyReadEntries(easyReadRow?.data as EasyReadOutput | undefined)
-      const translationEntries = [...catalog.entries, ...easyReadEntries]
+      const translationEntries = buildOutputSources(storage, config).entries
       if (translationEntries.length === 0) return
       const translationConfig = buildCatalogTranslationConfig(config, language)
       const model = getModel(translationConfig.modelId)
-      const batchSize = translationConfig.batchSize
-      interface WorkItem { language: string; batchIndex: number; entries: TextCatalogEntry[] }
-      const workItems: WorkItem[] = []
-      for (const lang of targetLanguages) {
-        for (let i = 0; i < translationEntries.length; i += batchSize) {
-          workItems.push({ language: lang, batchIndex: Math.floor(i / batchSize), entries: translationEntries.slice(i, i + batchSize) })
-        }
-      }
-      const totalBatches = workItems.length
-      let completedBatches = 0
-      const resultsByLang = new Map<string, TextCatalogEntry[]>()
-      for (const lang of targetLanguages) resultsByLang.set(lang, [])
-      await processWithConcurrency(workItems, effectiveConcurrency, async (item) => {
-        const translated = await translateCatalogBatch(item.entries, item.language, translationConfig, model)
-        resultsByLang.get(item.language)!.push(...translated)
-        completedBatches++
-        p.emit({
-          type: "step-progress",
-          step: "catalog-translation",
-          message: `${completedBatches}/${totalBatches} batches`,
-          page: completedBatches,
-          totalPages: totalBatches,
-        })
+      translationConfig.promptSignature = promptEngine.fingerprint(translationConfig.promptName, { modelId: translationConfig.modelId })
+      await processItems(targetLanguages, effectiveConcurrency, async (lang) => {
+        const previous = storage.getLatestNodeData("text-catalog-translation", lang)?.data as TextCatalogOutput | undefined
+        const output = await translateCatalog({ entries: translationEntries, language: lang, config: translationConfig, llmModel: model, previous, references: captureOutputReferences(storage, "translation", lang) })
+        if (output !== previous) storage.putNodeData("text-catalog-translation", lang, output)
       })
-      for (const lang of targetLanguages) {
-        const entries = resultsByLang.get(lang)!
-        const idOrder = new Map(translationEntries.map((e, i) => [e.id, i]))
-        entries.sort((a, b) => (idOrder.get(a.id) ?? 0) - (idOrder.get(b.id) ?? 0))
-        storage.putNodeData("text-catalog-translation", lang, { entries, generatedAt: new Date().toISOString() })
-      }
     })
 
     executors.set("core-tts-catalog", async (p) => {
       const language = getLanguage(storage, config)
       const outputLanguages = getOutputLanguages(config, language)
-      const catalogRow = storage.getLatestNodeData("text-catalog", "book")
-      if (!catalogRow) return
-      const catalog = catalogRow.data as TextCatalogOutput
-      const easyReadRow = storage.getLatestNodeData("easy-read", "book")
-      const easyReadEntries = flattenEasyReadEntries(
-        easyReadRow?.data as EasyReadOutput | undefined,
-      )
-      const sourceDisplayEntries = [...catalog.entries, ...easyReadEntries]
+      const sourceDisplayEntries = buildOutputSources(storage, config).entries
       if (sourceDisplayEntries.length === 0) return
+      const authoredElementAudioIds = collectElementAudioTextIds(storage)
 
       const preparationConfig = buildCoreTtsPreparationConfig(config)
+      preparationConfig.promptSignature = promptEngine.fingerprint(preparationConfig.promptName, { modelId: preparationConfig.modelId })
       const model = getModel(preparationConfig.modelId)
       const profiles = loadCoreTtsProfiles(
         options.configDir ?? path.resolve(process.cwd(), "config"),
@@ -956,11 +1026,13 @@ export async function runFullPipeline(
         entries: sourceDisplayEntries,
         language,
         config: preparationConfig,
+        references: captureOutputReferences(storage, "preparation", language),
         profile: resolveCoreTtsProfile(language, profiles),
         llmModel: model,
         previous: getCoreTtsCatalog(storage, language),
+        authoredElementAudioIds,
       })
-      storage.putNodeData("core-tts-catalog", language, sourceCatalog)
+      if (inputSignature(getCoreTtsCatalog(storage, language)?.entries) !== inputSignature(sourceCatalog.entries)) storage.putNodeData("core-tts-catalog", language, sourceCatalog)
       const sourceContext = buildCoreTtsSourceContext(
         sourceDisplayEntries,
         sourceCatalog,
@@ -975,23 +1047,20 @@ export async function runFullPipeline(
         const lang = locale.language
         let displayEntries = sourceDisplayEntries
         if (!locale.usesSourceDisplayText) {
-          const legacy = lang.replace("-", "_")
-          const row =
-            storage.getLatestNodeData("text-catalog-translation", lang) ??
-            storage.getLatestNodeData("text-catalog-translation", legacy)
-          if (!row) continue
-          displayEntries = (row.data as TextCatalogOutput).entries
+          displayEntries = translatedDisplayEntries(storage, lang, sourceDisplayEntries)
         }
         const targetCatalog = await prepareCoreTtsCatalog({
           entries: displayEntries,
           language: lang,
           config: preparationConfig,
+          references: captureOutputReferences(storage, "preparation", lang),
           profile: resolveCoreTtsProfile(lang, profiles),
           llmModel: model,
           previous: getCoreTtsCatalog(storage, lang),
           sourceContext,
+          authoredElementAudioIds,
         })
-        storage.putNodeData("core-tts-catalog", lang, targetCatalog)
+        if (inputSignature(getCoreTtsCatalog(storage, lang)?.entries) !== inputSignature(targetCatalog.entries)) storage.putNodeData("core-tts-catalog", lang, targetCatalog)
         completed++
         p.emit({
           type: "step-progress",
@@ -1006,6 +1075,8 @@ export async function runFullPipeline(
     executors.set("tts", async (p) => {
       const language = getLanguage(storage, config)
       const outputLanguages = getOutputLanguages(config, language)
+      reconcileSpeechInputs({ storage, config, sourceLanguage: language, languages: outputLanguages,
+        profiles: loadCoreTtsProfiles(options.configDir ?? path.resolve("config")), promptsDir, bookDir: path.join(path.resolve(booksRoot), label) })
       if (!outputLanguages.some((lang) => getReadyCoreTtsEntries(storage, lang).length > 0)) return
 
       const configDir = options.configDir ?? path.resolve(process.cwd(), "config")
@@ -1071,6 +1142,7 @@ export async function runFullPipeline(
       const workItems: TTSWorkItem[] = []
       const resultsByLang = new Map<string, SpeechFileEntry[]>()
       for (const lang of outputLanguages) resultsByLang.set(lang, [])
+      const authoredElementAudioIds = collectElementAudioTextIds(storage)
       for (const lang of outputLanguages) {
         const entries = getReadyCoreTtsEntries(storage, lang)
         const legacyLang = lang.replace("-", "_")
@@ -1097,7 +1169,7 @@ export async function runFullPipeline(
           )
         for (let entryIndex = 0; entryIndex < entries.length; entryIndex++) {
           const entry = entries[entryIndex]
-          if (isTtsExcluded(entry.id, config.speech)) continue
+          if (isTtsExcluded(entry.id, config.speech, authoredElementAudioIds)) continue
 
           for (const { slot, profile } of configuredVoices) {
             const {
@@ -1133,11 +1205,11 @@ export async function runFullPipeline(
             // so the shared cache key (computeSpeechCacheKey) stays in sync.
             const previousText =
               provider === "elevenlabs" && config.speech?.elevenlabs_use_context
-                ? findAdjacentSpeechText(entries, entryIndex, -1, config.speech)
+                ? findAdjacentSpeechText(entries, entryIndex, -1, config.speech, authoredElementAudioIds)
                 : undefined
             const nextText =
               provider === "elevenlabs" && config.speech?.elevenlabs_use_context
-                ? findAdjacentSpeechText(entries, entryIndex, 1, config.speech)
+                ? findAdjacentSpeechText(entries, entryIndex, 1, config.speech, authoredElementAudioIds)
                 : undefined
             workItems.push({
               textId: entry.id,
@@ -1204,7 +1276,10 @@ export async function runFullPipeline(
         const generate = () => {
           attemptCount++
           const ttsSynthesizer = getSynthesizer(provider)
+          options.signal?.throwIfAborted()
           return generateSpeechFile({
+            signal: options.signal,
+          sampleRate: config.speech?.sample_rate, bitRate: config.speech?.bit_rate,
             textId: item.textId,
             text: item.text,
             language: item.language,
@@ -1228,26 +1303,34 @@ export async function runFullPipeline(
         }
 
         // ElevenLabs throttles on concurrent requests, so a burst returns 429s
-        // that would otherwise fail the entry outright. Retry 429/5xx with the
-        // same backoff the API stage-runner uses.
+        // that would otherwise fail the entry outright. OpenAI drops every
+        // in-flight request at once on a network blip (#1067). Retry 429/5xx and
+        // transport errors with the same backoff the API stage-runner uses.
+        const retryPolicy =
+          provider === "elevenlabs"
+            ? { name: "ElevenLabs", maxRetries: ELEVENLABS_TTS_MAX_RATE_LIMIT_RETRIES, delayMs: elevenLabsTtsRetryDelayMs }
+            : provider === "openai"
+              ? { name: "OpenAI", maxRetries: OPENAI_TTS_MAX_RETRIES, delayMs: (attempt: number) => openAiTtsRetryDelayMs(attempt) }
+              : null
         let entry: Awaited<ReturnType<typeof generateSpeechFile>>
         try {
-          if (provider === "elevenlabs") {
+          if (retryPolicy) {
             for (let retryCount = 1; ; retryCount++) {
               try {
                 entry = await generate()
                 break
               } catch (err) {
+                options.signal?.throwIfAborted()
                 const message = err instanceof Error ? err.message : String(err)
                 if (
-                  classifyElevenLabsTtsError(message) === "permanent" ||
-                  retryCount > ELEVENLABS_TTS_MAX_RATE_LIMIT_RETRIES
+                  classifyTtsError(message) === "permanent" ||
+                  retryCount > retryPolicy.maxRetries
                 ) throw err
-                const delayMs = elevenLabsTtsRetryDelayMs(retryCount)
+                const delayMs = retryPolicy.delayMs(retryCount)
                 console.warn(
-                  `[pipeline] ElevenLabs TTS failed for ${item.textId} (${item.language}); retrying ${retryCount + 1}/${ELEVENLABS_TTS_MAX_RATE_LIMIT_RETRIES + 1} in ${delayMs}ms: ${message}`
+                  `[pipeline] ${retryPolicy.name} TTS failed for ${item.textId} (${item.language}); retrying ${retryCount + 1}/${retryPolicy.maxRetries + 1} in ${delayMs}ms: ${message}`
                 )
-                await new Promise((resolve) => setTimeout(resolve, delayMs))
+                await sleep(delayMs, undefined, { signal: options.signal })
               }
             }
           } else {
@@ -1271,6 +1354,7 @@ export async function runFullPipeline(
           // "—" entry) and never called the provider.
           ...(entry ? {} : { skippedReason: NO_SPEAKABLE_TEXT_REASON }),
         }))
+        options.signal?.throwIfAborted()
         if (entry) {
           resultsByLang.get(item.language)!.push(entry)
         }
@@ -1295,18 +1379,19 @@ export async function runFullPipeline(
         (item) => item.provider !== "elevenlabs"
       )
       await Promise.all([
-        processWithConcurrency(otherItems, effectiveConcurrency, runTtsItem),
-        processWithConcurrency(
+        processItems(otherItems, effectiveConcurrency, runTtsItem),
+        processItems(
           elevenLabsItems,
           Math.min(ELEVENLABS_TTS_MAX_CONCURRENCY, effectiveConcurrency),
           runTtsItem
         ),
       ])
 
+      options.signal?.throwIfAborted()
       for (const lang of outputLanguages) {
         const entries = resultsByLang.get(lang)!
         const output: TTSOutput = { entries, generatedAt: new Date().toISOString() }
-        storage.putNodeData("tts", lang, output)
+        publishSpeechOutput(storage, lang, output)
       }
     })
 
@@ -1320,6 +1405,8 @@ export async function runFullPipeline(
       const bookMetadata = metadataRow?.data as { title?: string | null } | null
       const bookTitle = bookMetadata?.title ?? label
       await packageAdtWeb(storage, {
+        signal: options.signal,
+        promptsDir, configDir: options.configDir ?? path.resolve("config"),
         bookDir: path.join(path.resolve(booksRoot), label),
         label,
         language,
@@ -1327,7 +1414,8 @@ export async function runFullPipeline(
         title: bookTitle,
         webAssetsDir: options.webAssetsDir,
         applyBodyBackground: config.apply_body_background,
-        speechConfig: config.speech,
+        config,
+      speechConfig: config.speech,
         fixedLayout: isFixedLayoutBook(config),
         reflowableFont: config.reflowable_font,
         quizMatchBookStyle: config.quiz_generation?.match_book_style ?? true,
@@ -1337,13 +1425,21 @@ export async function runFullPipeline(
     executors.set("accessibility-assessment", async (p) => {
       if (!options.webAssetsDir) return
       const output = await runAccessibilityAssessment({
+        signal: options.signal,
         bookDir: path.join(path.resolve(booksRoot), label),
         config: config.accessibility_assessment,
       }, progressOnly(p))
+      options.signal?.throwIfAborted()
       storage.putNodeData("accessibility-assessment", "book", output)
     })
 
-    return await runPipelineDAG(executors, progress)
+    const persistedProgress: Progress = { emit(event) {
+      if (event.type === "step-start" && event.step !== "extract") storage.markStepStarted(event.step)
+      if (event.type === "step-complete") storage.markStepCompleted(event.step)
+      if (event.type === "step-error") storage.recordStepError(event.step, event.error)
+      progress.emit(event)
+    } }
+    return await runPipelineDAG(executors, persistedProgress, undefined, options.signal)
   } finally {
     storage.close()
   }

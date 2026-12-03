@@ -10,6 +10,7 @@
  */
 import { getDefaultStore } from "jotai"
 import { timecodeMapsAtom, type TimecodeMap, type WordTimestamp } from "@/features/audio/state/audio.atoms"
+import { appConfigAtom } from "@/shared/state/config.atoms"
 
 interface RawTimecodeEntry {
   timecodes?: [unknown, { word_timestamps?: WordTimestamp[] }]
@@ -18,6 +19,7 @@ interface RawTimecodeEntry {
 export async function loadTimecodes(
   lang: string,
   bundleVersion?: string,
+  isCurrent: () => boolean = () => true,
 ): Promise<TimecodeMap> {
   const versionParam = bundleVersion ? `?v=${bundleVersion}` : ""
   const url = `./content/i18n/${lang}/timecode/timecode_output.json${versionParam}`
@@ -25,7 +27,7 @@ export async function loadTimecodes(
   try {
     const res = await fetch(url)
     if (!res.ok) {
-      getDefaultStore().set(timecodeMapsAtom, { primary: {}, secondary: {} })
+      if (isCurrent()) getDefaultStore().set(timecodeMapsAtom, { primary: {}, secondary: {} })
       return {}
     }
     const raw = (await res.json()) as Record<string, RawTimecodeEntry>
@@ -34,9 +36,11 @@ export async function loadTimecodes(
       primary: map,
       secondary: {},
     }
+    // A book with one narrator has no timecode_voices.json (#1157).
+    const voiceVariants = getDefaultStore().get(appConfigAtom).features?.voiceVariants !== false
     try {
-      const voicesRes = await fetch(voicesUrl)
-      if (voicesRes.ok) {
+      const voicesRes = voiceVariants ? await fetch(voicesUrl) : null
+      if (voicesRes?.ok) {
         const voicesRaw = (await voicesRes.json()) as Record<
           "primary" | "secondary",
           Record<string, RawTimecodeEntry>
@@ -49,11 +53,11 @@ export async function loadTimecodes(
     } catch {
       // Optional for legacy and single-narrator packages.
     }
-    getDefaultStore().set(timecodeMapsAtom, maps)
+    if (isCurrent()) getDefaultStore().set(timecodeMapsAtom, maps)
     return map
   } catch (err) {
     console.warn(`[tts] failed to load ${url}`, err)
-    getDefaultStore().set(timecodeMapsAtom, { primary: {}, secondary: {} })
+    if (isCurrent()) getDefaultStore().set(timecodeMapsAtom, { primary: {}, secondary: {} })
     return {}
   }
 }

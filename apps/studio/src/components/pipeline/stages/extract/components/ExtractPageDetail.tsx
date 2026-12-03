@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react"
-import { AlertTriangle, Check, Crop, Eye, EyeOff, FileText, Image, ImageOff, Layers, Loader2, ChevronDown, Scissors, Square, Type, X } from "lucide-react"
+import { EditorBusyBoundary, useVersionRestoreBusy } from "../../../components/version-restore"
+import { AlertTriangle, Check, Crop, Eye, EyeOff, FileText, Image, ImageOff, ImagePlus, Layers, Loader2, ChevronDown, Scissors, Square, Type, X } from "lucide-react"
 import { useQueryClient } from "@tanstack/react-query"
 import { usePage, usePageImage } from "@/hooks/use-pages"
 import { api, BASE_URL } from "@/api/client"
@@ -10,6 +11,7 @@ import { Trans } from "@lingui/react/macro"
 import { useLingui } from "@lingui/react/macro"
 import { ImageCropDialog, pageBoundsToCropRect } from "@/components/pipeline/stages/storyboard/components/ImageCropDialog"
 import { SegmentPreviewDialog, type SegmentRegion } from "@/components/pipeline/stages/storyboard/components/SegmentPreviewDialog"
+import { AddImageDialog } from "@/components/pipeline/stages/storyboard/components/AddImageDialog"
 import { VersionPicker } from "@/components/pipeline/components/VersionPicker"
 import { usePendingChanges } from "@/components/pipeline/components/change-summary"
 import { resolveReflowableFont } from "@adt/types"
@@ -110,6 +112,14 @@ function ImageCard({ imageId, bookLabel, isPruned, reason, bounds, onTogglePrune
 
 type ImageClassData = NonNullable<import("@/api/client").PageDetail["imageClassification"]>
 
+/** Append ids not already listed, unpruned. Returns `data` itself when none are new. */
+function appendImages(data: ImageClassData, imageIds: string[]): ImageClassData {
+  const present = new Set(data.images.map((img) => img.imageId))
+  const added = imageIds.filter((id) => !present.has(id))
+  if (added.length === 0) return data
+  return { ...data, images: [...data.images, ...added.map((imageId) => ({ imageId, isPruned: false }))] }
+}
+
 export function ExtractPageDetail({
   bookLabel,
   pageId,
@@ -127,9 +137,14 @@ export function ExtractPageDetail({
   const { stageState, stepState } = useBookRun()
   const storyboardRunning = stageState("storyboard") === "running" || stageState("storyboard") === "queued"
   const storyboardDone = stageState("storyboard") === "done"
+  // Extract re-writes this page's image-filtering record while it runs.
+  const extractRunning = stageState("extract") === "running" || stageState("extract") === "queued"
   const metadataRunning = stepState("metadata") === "running"
   const imageFilterRunning = stepState("image-filtering") === "running"
+  const { restoring, restoringRef, onRestoringChange, isCurrent } = useVersionRestoreBusy(JSON.stringify([bookLabel, pageId]))
   const [savingImages, setSavingImages] = useState(false)
+  const savingImagesRef = useRef(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [pendingImageData, setPendingImageData] = useState<ImageClassData | null>(null)
   const [cropTarget, setCropTarget] = useState<string | null>(null)
   const [cropPageSrc, setCropPageSrc] = useState<string | null>(null)
@@ -143,20 +158,31 @@ export function ExtractPageDetail({
     imageHeight: number
     regions: SegmentRegion[]
   } | null>(null)
-  const [segmentError, setSegmentError] = useState<string | null>(null)
+  const [imageError, setImageError] = useState<string | null>(null)
+  // Add image: the method dialog, and the page render open for a new crop.
+  const [addDialogOpen, setAddDialogOpen] = useState(false)
+  const [addCropSrc, setAddCropSrc] = useState<string | null>(null)
+  const [addingImage, setAddingImage] = useState(false)
   const queryClient = useQueryClient()
 
   // Clear pending state when page changes
   useEffect(() => {
     setPendingImageData(null)
+    savingImagesRef.current = false
+    setSavingImages(false)
+    setSaveError(null)
     setCropTarget(null)
     setCropPageSrc(null)
     setSegmentingId(null)
     setSegmentPreview(null)
-    setSegmentError(null)
-  }, [pageId])
+    setImageError(null)
+    setAddDialogOpen(false)
+    setAddCropSrc(null)
+    setAddingImage(false)
+  }, [bookLabel, pageId])
 
   const handleRecropFromPage = useCallback(async (imageId: string) => {
+    if (restoringRef.current || savingImagesRef.current) return
     try {
       const { imageBase64 } = await api.getPageImage(bookLabel, pageId)
       setCropTarget(imageId)
@@ -167,6 +193,7 @@ export function ExtractPageDetail({
   }, [bookLabel, pageId])
 
   const handleCropApply = useCallback(async (blob: Blob) => {
+    if (restoringRef.current || savingImagesRef.current) return
     if (!cropTarget) return
     try {
       const result = await api.uploadCroppedImage(bookLabel, pageId, cropTarget, blob)
@@ -194,15 +221,16 @@ export function ExtractPageDetail({
   // boxes). The editor always opens: if the LLM detects a composite we seed its
   // boxes, otherwise we seed a single full-image box the user can adjust to crop.
   const handleSegment = useCallback(async (imageId: string) => {
+    if (restoringRef.current || savingImagesRef.current) return
     if (!hasStructuredTextProvider || segmentingId) return
-    setSegmentError(null)
+    setImageError(null)
     setSegmentingId(imageId)
     try {
       const result = await api.segmentImage(bookLabel, imageId, pageId, apiKey)
       const width = result.imageWidth
       const height = result.imageHeight
       if (!width || !height) {
-        setSegmentError(t`Could not read image dimensions`)
+        setImageError(t`Could not read image dimensions`)
         return
       }
       const regions: SegmentRegion[] =
@@ -217,7 +245,7 @@ export function ExtractPageDetail({
         regions,
       })
     } catch (err) {
-      setSegmentError(err instanceof Error ? err.message : t`Segmentation failed`)
+      setImageError(err instanceof Error ? err.message : t`Segmentation failed`)
     } finally {
       setSegmentingId(null)
     }
@@ -227,9 +255,10 @@ export function ExtractPageDetail({
   // images to the image-filtering classification. The original is kept but
   // pruned so it stays inspectable/restorable rather than disappearing).
   const handleSegmentApply = useCallback(async (confirmedRegions: SegmentRegion[]) => {
+    if (restoringRef.current || savingImagesRef.current) return
     if (!segmentPreview) return
     const { imageId } = segmentPreview
-    setSegmentError(null)
+    setImageError(null)
     try {
       const result = await api.applySegmentation(bookLabel, imageId, pageId, confirmedRegions)
       if (!result.segments || result.segments.length === 0) {
@@ -258,12 +287,70 @@ export function ExtractPageDetail({
       // for retry if the apply fails.
       setSegmentPreview(null)
     } catch (err) {
-      setSegmentError(err instanceof Error ? err.message : t`Segmentation apply failed`)
+      setImageError(err instanceof Error ? err.message : t`Segmentation apply failed`)
       // Rethrow so SegmentPreviewDialog resets its applying state and the user
       // can retry without re-running the (paid) LLM analysis.
       throw err
     }
   }, [segmentPreview, bookLabel, pageId, queryClient, pendingImageData, page?.imageClassification, t])
+
+  // Add images to this page's extraction. `add` saves them as a new
+  // image-filtering version — the record Recrop and Segment write, so
+  // Sectioning/Storyboard pick them up on their next run — and resolves their
+  // ids. Unsaved prune toggles stay unsaved; the new ids join them so a later
+  // Save keeps them. Rethrows so the crop dialog stays open for a retry.
+  const addImagesToPage = useCallback(async (add: () => Promise<string[]>) => {
+    if (restoringRef.current || savingImagesRef.current) throw new Error(t`Please wait for the current operation to finish`)
+    savingImagesRef.current = true
+    setSavingImages(true)
+    setAddingImage(true)
+    setImageError(null)
+    try {
+      const imageIds = await add()
+      if (isCurrent()) setPendingImageData((pending) => pending && appendImages(pending, imageIds))
+      await queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "pages", pageId] })
+      void queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "images"] })
+    } catch (err) {
+      if (isCurrent()) setImageError(err instanceof Error ? err.message : t`Image upload failed`)
+      throw err
+    } finally {
+      if (isCurrent()) {
+        savingImagesRef.current = false
+        setSavingImages(false)
+        setAddingImage(false)
+      }
+    }
+  }, [bookLabel, pageId, queryClient, isCurrent, t])
+
+  // Existing images: only the list changes, so a retry just saves it again.
+  const handleAddExisting = useCallback((imageIds: string[]) => {
+    setAddDialogOpen(false)
+    addImagesToPage(async () => {
+      const saved = page?.imageClassification
+      if (!saved) return []
+      const next = appendImages(saved, imageIds)
+      if (next !== saved) await api.updateImageClassification(bookLabel, pageId, next)
+      return imageIds
+    }).catch(() => {})
+  }, [addImagesToPage, bookLabel, pageId, page?.imageClassification])
+
+  // Uploads and crops are created and added to the page in one request
+  // (`addToPage`): a failure leaves nothing behind, so a retry never
+  // duplicates the image.
+  const handleAddUpload = useCallback((file: File) => {
+    setAddDialogOpen(false)
+    addImagesToPage(async () => [
+      (await api.uploadNewImage(bookLabel, pageId, file, { addToPage: true })).imageId,
+    ]).catch(() => {})
+  }, [addImagesToPage, bookLabel, pageId])
+
+  const handleAddCropApply = useCallback(async (blob: Blob) => {
+    // The page id is the crop's source: stored as `{pageId}_crop{N}`.
+    await addImagesToPage(async () => [
+      (await api.uploadCroppedImage(bookLabel, pageId, pageId, blob, { addToPage: true })).imageId,
+    ])
+    if (isCurrent()) setAddCropSrc(null)
+  }, [addImagesToPage, bookLabel, pageId, isCurrent])
 
   // Effective data: pending if dirty, otherwise server
   const imageClassData = pendingImageData ?? page?.imageClassification ?? null
@@ -292,7 +379,15 @@ export function ExtractPageDetail({
     return map
   }, [page?.imagesMeta])
 
+  // Already on this page (pruned or not) — hidden from "Pick from book";
+  // a pruned one is brought back with its eye toggle instead.
+  const pageImageIds = useMemo(
+    () => new Set(imageClassData?.images.map((img) => img.imageId) ?? []),
+    [imageClassData],
+  )
+
   const toggleImagePrune = (imageId: string) => {
+    if (restoringRef.current || savingImagesRef.current) return
     const base = pendingImageData ?? page?.imageClassification
     if (!base) return
     setPendingImageData({
@@ -305,14 +400,23 @@ export function ExtractPageDetail({
   }
 
   const saveImageChanges = async () => {
+    if (restoringRef.current || savingImagesRef.current) throw new Error(t`Please wait for the current operation to finish`)
     if (!pendingImageData || storyboardRunning) return
+    savingImagesRef.current = true
     setSavingImages(true)
+    setSaveError(null)
     const minDelay = new Promise((r) => setTimeout(r, 400))
-    await api.updateImageClassification(bookLabel, pageId, pendingImageData)
-    setPendingImageData(null)
-    await queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "pages", pageId] })
-    await minDelay
-    setSavingImages(false)
+    try {
+      await api.updateImageClassification(bookLabel, pageId, pendingImageData)
+      if (isCurrent()) setPendingImageData(null)
+      await queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "pages", pageId] })
+    } catch (error) {
+      if (isCurrent()) setSaveError(error instanceof Error ? error.message : t`Save failed`)
+      throw error
+    } finally {
+      await minDelay
+      if (isCurrent()) { savingImagesRef.current = false; setSavingImages(false) }
+    }
   }
 
   if (isLoading) {
@@ -331,6 +435,8 @@ export function ExtractPageDetail({
     : null
 
   return (
+    <EditorBusyBoundary busy={restoring || savingImages}>
+    {saveError && <p role="alert" className="p-3 text-xs text-destructive">{saveError}</p>}
     <div className="space-y-2 p-4">
       {storyboardDone && (
         <div className="flex items-center gap-2 rounded border border-yellow-500/30 bg-yellow-500/10 px-3 py-2 text-xs text-yellow-700 dark:text-yellow-400">
@@ -358,13 +464,15 @@ export function ExtractPageDetail({
                   step="image-filtering"
                   itemId={pageId}
                   currentVersion={page.versions.imageClassification}
-                  saving={savingImages}
+                  saving={savingImages || restoring}
                   dirty={imageDirty}
                   bookLabel={bookLabel}
                   pendingLabel={pendingLabel}
                   pendingLabelKey={pendingLabelKey}
+                  onRestoringChange={onRestoringChange}
                   onRestored={() => setPendingImageData(null)}
-                  onSave={saveImageChanges}
+                  onSave={() => saveImageChanges().catch(() => {})}
+                  onSaveStay={saveImageChanges}
                   onDiscard={() => setPendingImageData(null)}
                   diff={{
                     items: (d) => (d as ImageClassData | null)?.images ?? [],
@@ -405,14 +513,14 @@ export function ExtractPageDetail({
           )
         })()}
 
-        {/* Segmentation error notice */}
-        {segmentError && (
+        {/* Segment / add-image error notice */}
+        {imageError && (
           <div className="flex items-center gap-2 rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-            <span className="flex-1">{segmentError}</span>
+            <span className="flex-1">{imageError}</span>
             <button
               type="button"
-              onClick={() => setSegmentError(null)}
+              onClick={() => setImageError(null)}
               className="shrink-0 rounded p-0.5 cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
               title={t`Close`}
             >
@@ -460,8 +568,8 @@ export function ExtractPageDetail({
           const extractedImages = (imageClassData?.images.filter(
             (img) => img.imageId !== pageImageId
           ) ?? []).sort((a, b) => Number(a.isPruned) - Number(b.isPruned))
-          if (extractedImages.length === 0) {
-            if (imageFilterRunning && !imageClassData) {
+          if (!imageClassData) {
+            if (imageFilterRunning) {
               return (
                 <div className="flex items-center gap-2 rounded border border-dashed p-3 text-xs text-muted-foreground">
                   <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
@@ -489,6 +597,18 @@ export function ExtractPageDetail({
                   />
                 </div>
               ))}
+              <button
+                type="button"
+                onClick={() => setAddDialogOpen(true)}
+                disabled={storyboardRunning || extractRunning || addingImage}
+                className="flex min-h-[80px] flex-col items-center justify-center gap-1 rounded border border-dashed text-xs text-muted-foreground transition-colors cursor-pointer hover:border-foreground/40 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {addingImage
+                  ? <Loader2 className="h-4 w-4 animate-spin" />
+                  : <ImagePlus className="h-4 w-4" />
+                }
+                <Trans>Add image</Trans>
+              </button>
             </div>
           )
         })()}
@@ -615,6 +735,29 @@ export function ExtractPageDetail({
           onClose={() => setSegmentPreview(null)}
         />
       )}
+      {addDialogOpen && (
+        <AddImageDialog
+          bookLabel={bookLabel}
+          excludeImageIds={pageImageIds}
+          onSelectExisting={handleAddExisting}
+          onUpload={handleAddUpload}
+          onCropFromPage={imageData
+            ? () => {
+                setAddDialogOpen(false)
+                setAddCropSrc(`data:image/png;base64,${imageData.imageBase64}`)
+              }
+            : undefined}
+          onClose={() => setAddDialogOpen(false)}
+        />
+      )}
+      {addCropSrc && (
+        <ImageCropDialog
+          imageSrc={addCropSrc}
+          onApply={handleAddCropApply}
+          onClose={() => setAddCropSrc(null)}
+        />
+      )}
     </div>
+    </EditorBusyBoundary>
   )
 }

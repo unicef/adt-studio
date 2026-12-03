@@ -1,10 +1,15 @@
-import { useEffect, useRef, useCallback, useState, type ReactNode } from "react"
-import { ArrowLeft, ArrowRight, LayoutGrid, ListTree, RotateCcw, Table2 } from "lucide-react"
+import { useStoryboardPreviewReady } from "../../components/storyboard-thumbnails"
+import { StoryboardSourceNotice } from "../../components/StoryboardSourceNotice"
+import { useEffect, useRef, useCallback, useState, useMemo, type ReactNode } from "react"
+import { useSearch, useNavigate } from "@tanstack/react-router"
+import { ArrowLeft, ArrowRight, DownloadCloud, LayoutGrid, ListTree, RotateCcw, Table2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { usePages, usePage } from "@/hooks/use-pages"
 import { useStepHeader } from "../../components/StepViewRouter"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
+import { useBook } from "@/hooks/use-books"
+import { isImportedAdtStageRerunnable } from "../../stage-config"
 import { StageRunCard } from "../../components/StageRunCard"
 import { LoadingState } from "../../components/LoadingState"
 import { StageEmptyState } from "../../components/StageEmptyState"
@@ -17,6 +22,9 @@ import { Trans } from "@lingui/react/macro"
 import { useLingui } from "@lingui/react/macro"
 import { useHasUnsavedChanges } from "../../components/floating-save"
 import { parseQuizRouteId } from "@/lib/quiz-route"
+import { usePublicationComments } from "@/hooks/use-publication-feedback"
+import { useCommentsMode } from "./components/feedback/use-comments-mode"
+import { currentSectionLocations } from "./components/feedback/current-section-locations"
 
 
 export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, onSelectPage }: { bookLabel: string; selectedPageId?: string; onSelectPage?: (pageId: string | null) => void }) {
@@ -27,36 +35,54 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
   const [outlineMode, setOutlineMode] = useState(false)
   const hasUnsavedChanges = useHasUnsavedChanges()
   const { setExtra, setOnLabelClick } = useStepHeader()
-  const { stageState, queueRun } = useBookRun()
+  const { stageState, queueRun, storyboardCoverage, sourceUpdateStages = [] } = useBookRun()
   const { apiKey } = useApiKey()
   const hasStructuredTextProvider = useBookStructuredTextAvailability(bookLabel)
+  const { data: book } = useBook(bookLabel)
   const storyboardState = stageState("storyboard")
   const storyboardDone = storyboardState === "done"
   const storyboardRunning = storyboardState === "running" || storyboardState === "queued"
-  const sectioningReady = stageState("sectioning") === "done"
-  // Show page content during a run (or after an error) once pages have data.
-  // Keyed on sectioning (which a render-only re-run preserves) so the view drops
-  // into the per-page storyboard view during a re-run — there each section shows
-  // its own "Rendering this section…" loading state while web-rendering
-  // regenerates (the page's stale rendering is cleared optimistically on re-run,
-  // see queueRun). Only show the run card when idle or no data exists yet.
+  const sectioningReady = stageState("sectioning") === "done" || (pages ?? []).some((page) => page.sectioningVersion != null)
+  // Saved pages stay available during attempts; starting or cancelling a run
+  // does not remove the current rendering from the query cache.
   const hasPageData = (pages ?? []).some((p) => p.sectionCount > 0)
   // When idle, existing renderings outrank a stale stage status: a sectioning
   // edit marks storyboard for re-run without touching the HTML, and pushing the
   // run card in front of intact renderings would hide the very sections the user
   // came back to re-render. Matches the gate in StoryboardIndex.
   const hasRenderingData = (pages ?? []).some((p) => p.hasRendering)
-  const showRunCard = storyboardRunning || storyboardState === "error"
-    ? !hasPageData
-    : !storyboardDone && !hasRenderingData
+  // A reset may remove all active HTML while a saved-tree editor holds a
+  // local draft. Keep that editor until the user saves/discards or navigates.
+  const showRunCard = !(hasUnsavedChanges && hasPageData) && (
+    storyboardRunning || storyboardState === "error"
+      ? !hasPageData
+      : !storyboardDone && !hasRenderingData
+  )
 
+  // Regenerating would overwrite the imported HTML this project is built on.
+  const canRegenerate = isImportedAdtStageRerunnable("storyboard")
+    || book?.workingSource !== "imported-adt"
   const handleRunStoryboard = useCallback(() => {
-    if (!hasStructuredTextProvider || !sectioningReady || storyboardRunning) return
+    if (!canRegenerate || !hasStructuredTextProvider || !sectioningReady || storyboardRunning) return
     queueRun({ fromStage: "storyboard", toStage: "storyboard", apiKey })
-  }, [hasStructuredTextProvider, sectioningReady, storyboardRunning, apiKey, queueRun])
+  }, [canRegenerate, hasStructuredTextProvider, sectioningReady, storyboardRunning, apiKey, queueRun])
 
   const pageList = pages ?? []
   const { sectionIndex, setSectionIndex, skipNextResetRef } = useSectionNav()
+
+  const search = useSearch({ strict: false }) as { section?: number; sectionId?: string; comment?: string }
+  const navigate = useNavigate()
+  const commentsMode = useCommentsMode(bookLabel)
+  const linkedComments = usePublicationComments(bookLabel, !!search.comment)
+  const linkedComment = linkedComments.data?.comments.find((comment) => comment.id === search.comment && !comment.deleted_at)
+  // Old comment URLs carried only an ordinal. Resolve the comment itself before
+  // selecting anything; the ordinal must never choose the owner of feedback.
+  const linkedId = search.comment ? linkedComment?.page_section_id : search.sectionId
+  const locations = useMemo(() => currentSectionLocations(pages ?? []), [pages])
+  const linkedLocation = linkedId ? locations.get(linkedId) : undefined
+  const hasFeedbackLink = !!(search.comment || search.sectionId)
+  const linkKey = JSON.stringify([search.comment, search.sectionId, search.section, selectedPageIdProp])
+  const appliedSectionRef = useRef<string | null>(null)
   // When navigating backward across page boundary, resolve to last section
   const pendingLastSection = useRef(false)
   // Guard: prevent silent navigation while AI image is generating
@@ -90,12 +116,44 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
   const prevPageId = currentPageIndex > 0 ? pageList[currentPageIndex - 1].pageId : null
   const nextPageId = currentPageIndex < pageList.length - 1 ? pageList[currentPageIndex + 1].pageId : null
 
-  const { data: page, isLoading: pageLoading } = usePage(
+  const { data: latestPage, isLoading: pageLoading } = usePage(
     bookLabel,
     !isQuizRoute && selectedPageId ? selectedPageId : "",
   )
 
+  // A successful regeneration can remove the selected section while its
+  // editor still owns a draft. Retain that editor's original identity/version
+  // context; never assign the draft to the new section at the same ordinal.
+  // Same-identity refreshes and our own Save acknowledgements stay live.
+  const editorScope = JSON.stringify([bookLabel, selectedPageId, sectionIndex])
+  const editorPageRef = useRef<{ scope: string; page: NonNullable<typeof latestPage> } | null>(null)
+  const previousEditor = editorPageRef.current
+  const previousSection = previousEditor?.page.sectioningTree?.sections[sectionIndex]
+  const latestSection = latestPage?.sectioningTree?.sections[sectionIndex]
+  const retainDraftContext = hasUnsavedChanges && previousEditor?.scope === editorScope && !!previousSection && (
+    !latestSection || latestSection.sectionId !== previousSection.sectionId
+  )
+  if (!retainDraftContext && latestPage) editorPageRef.current = { scope: editorScope, page: latestPage }
+  const page = retainDraftContext ? previousEditor?.page : latestPage
+
   const sectionCount = page?.sectioningTree?.sections.length ?? 0
+
+  const linkedSections = (page?.sectioningTree?.sections ?? []).flatMap((section, index) => section.sectionId === linkedId ? [index] : [])
+  const linkedIndex = linkedSections.length === 1 ? linkedSections[0] : undefined
+  useEffect(() => {
+    if (appliedSectionRef.current === linkKey || hasUnsavedChanges) return
+    if (hasFeedbackLink) {
+      if (!linkedLocation || !linkedId) return
+      if (linkedLocation.pageId !== selectedPageIdProp) {
+        void navigate({ to: "/books/$label/$step/$pageId", params: { label: bookLabel, step: "storyboard", pageId: linkedLocation.pageId }, search: { sectionId: linkedId, comment: search.comment }, replace: true })
+        return
+      }
+      if (linkedIndex === undefined) return
+      if (search.comment) commentsMode.open(search.comment, linkedId)
+      setSectionIndex(linkedIndex)
+    } else if (search.section !== undefined) setSectionIndex(search.section)
+    appliedSectionRef.current = linkKey
+  }, [linkKey, hasUnsavedChanges, hasFeedbackLink, linkedId, linkedLocation, linkedIndex, selectedPageIdProp, search.comment, search.section, setSectionIndex, commentsMode.open, navigate, bookLabel])
 
   const confirmUnsavedNavigation = useCallback(
     () =>
@@ -354,21 +412,32 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [selectedPageId, sectionIndex, sectionCount, canGoPrev, canGoNext, prevPageId, nextPageId, showRunCard])
 
-  // Sectioning edits mark the storyboard stale without touching the renderings,
-  // so the editor stays open on pages that are still perfectly editable — but
-  // nothing said they were now behind the sections they came from. This is that
-  // reminder, and the one place to regenerate the lot in a single pass, so a
-  // restructuring session in Sectioning costs one render rather than one per
-  // edit.
-  const storyboardStale = !storyboardDone && !storyboardRunning && hasRenderingData
-  const withStaleBanner = (content: ReactNode) =>
-    storyboardStale ? (
+  // Attempt state is not evidence that Sectioning changed. Only the shared
+  // saved-output read model can identify genuinely missing output here.
+  const storyboardStale = storyboardCoverage?.complete === false && !storyboardRunning && hasRenderingData
+  // An imported ADT has no regenerate button here, which reads as broken unless
+  // something says why. Neutral, not a warning: editing is the expected path.
+  const importedNote = !canRegenerate ? (
+    <div className="flex shrink-0 items-center gap-2 border-b bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
+      <DownloadCloud className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      <span className="min-w-0 truncate">
+        <Trans>
+          These pages come from an imported ADT export. Edit them here; regenerating Storyboard is off so it
+          can’t overwrite them.
+        </Trans>
+      </span>
+    </div>
+  ) : null
+  // Keep the editor subtree mounted when coverage or attempt state changes.
+  // Adding/removing its wrapper would silently discard local editor drafts.
+  const withStaleBanner = (content: ReactNode) => (
       <div className="flex flex-col h-full min-h-0">
-        <div className="flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-3 py-2">
+        {sourceUpdateStages.includes("storyboard") && <StoryboardSourceNotice />}
+        {importedNote}
+        {canRegenerate && storyboardStale && <div className="flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-3 py-2">
           <div className="text-xs text-amber-900">
             <Trans>
-              Sectioning has changed since these pages were rendered. Re-run Storyboard to
-              regenerate them.
+              Some pages or sections are missing Storyboard output. Existing pages remain available.
             </Trans>
           </div>
           <Button
@@ -376,19 +445,31 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
             variant="outline"
             className="h-7 shrink-0 border-amber-300 bg-white px-3 text-xs text-amber-900 hover:bg-amber-100"
             onClick={handleRunStoryboard}
-            disabled={!hasStructuredTextProvider || !sectioningReady || storyboardRunning}
+            disabled={!canRegenerate || !hasStructuredTextProvider || !sectioningReady || storyboardRunning}
           >
             <RotateCcw className="mr-1 h-3 w-3" />
             <Trans>Re-run Storyboard</Trans>
           </Button>
-        </div>
+        </div>}
+        {retainDraftContext && <div role="status" className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <Trans>Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section.</Trans>
+        </div>}
         <div className="flex-1 min-h-0">{content}</div>
       </div>
-    ) : (
-      content
     )
 
-  if (showRunCard) {
+  // Index entry and cross-page feedback links still have a main preview to
+  // select. Do not treat the temporarily absent detail as a terminal view.
+  const selectingInitialPage = !selectedPageIdProp && pageList.length > 0 && !showRunCard && !!onSelectPage
+  const redirectingFeedback = hasFeedbackLink && appliedSectionRef.current !== linkKey &&
+    !hasUnsavedChanges && !!linkedLocation && linkedLocation.pageId !== selectedPageIdProp
+  useStoryboardPreviewReady(!selectingInitialPage && !redirectingFeedback && (
+    (!pagesLoading && showRunCard && !retainDraftContext) || overviewMode || outlineMode || isQuizRoute ||
+    (!pagesLoading && (pageList.length === 0 || (!pageLoading && (!page?.sectioningTree || sectionCount === 0)))) ||
+    (hasFeedbackLink && appliedSectionRef.current !== linkKey && !hasUnsavedChanges && !pagesLoading && !pageLoading && !(search.comment && linkedComments.isPending) && (!linkedLocation || linkedIndex === undefined))
+  ))
+
+  if (showRunCard && !retainDraftContext) {
     return (
       <div className="p-4">
         <StageRunCard
@@ -396,13 +477,13 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
           isRunning={storyboardRunning}
           completed={storyboardDone}
           onRun={handleRunStoryboard}
-          disabled={!hasStructuredTextProvider || !sectioningReady || storyboardRunning}
+          disabled={!canRegenerate || !hasStructuredTextProvider || !sectioningReady || storyboardRunning}
         />
       </div>
     )
   }
 
-  if (pagesLoading) {
+  if (pagesLoading && !retainDraftContext) {
     return <LoadingState stageSlug="storyboard" label={<Trans>Loading pages...</Trans>} />
   }
 
@@ -457,9 +538,24 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
     )
   }
 
-  if (pageLoading || !page) {
+  if ((pageLoading && !retainDraftContext) || !page) {
     return <LoadingState stageSlug="storyboard" label={<Trans>Loading page...</Trans>} />
   }
+
+  if (hasFeedbackLink && appliedSectionRef.current !== linkKey && !hasUnsavedChanges) {
+    if ((search.comment && linkedComments.isPending) || (linkedLocation && linkedLocation.pageId !== selectedPageIdProp)) {
+      return <LoadingState stageSlug="storyboard" label={<Trans>Loading page...</Trans>} />
+    }
+    if (!linkedLocation || linkedIndex === undefined) {
+      return <p role="status" className="p-4 text-sm"><Trans>This comment’s section is unavailable in the current book. Its feedback remains in Sharing.</Trans></p>
+    }
+  }
+
+  const ownershipWarning = page.sectioningSynchronization?.sections.some(section => section.status === "structural-drift") && (
+      <div role="status" className="border-b border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+        <Trans>Some retained renderings no longer match this page’s sections. Their content and history are preserved, but they are omitted from Preview and export. Editing a section changes only its matching rendering.</Trans>
+      </div>
+    )
 
   if (!page.sectioningTree) {
     if (storyboardRunning) {
@@ -467,12 +563,13 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
     }
     return (
       <div className="p-4">
+        {ownershipWarning}
         <StageRunCard
           stageSlug="storyboard"
           isRunning={storyboardRunning}
           completed={storyboardDone}
           onRun={handleRunStoryboard}
-          disabled={!hasStructuredTextProvider || !sectioningReady || storyboardRunning}
+          disabled={!canRegenerate || !hasStructuredTextProvider || !sectioningReady || storyboardRunning}
         />
       </div>
     )
@@ -480,16 +577,21 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
 
   if (sectionCount === 0) {
     return (
+      <>
+      {ownershipWarning}
       <StageEmptyState
         icon={LayoutGrid}
         color="violet"
         title={<Trans>No sections for this page</Trans>}
         subtitle={<Trans>This page has no storyboard sections</Trans>}
       />
+      </>
     )
   }
 
   return withStaleBanner(
+    <>
+    {ownershipWarning}
     <StoryboardSectionDetail
       bookLabel={bookLabel}
       pageId={selectedPageId!}
@@ -502,5 +604,6 @@ export function StoryboardView({ bookLabel, selectedPageId: selectedPageIdProp, 
       hasPrevPage={!!prevPageId}
       hasNextPage={!!nextPageId}
     />
+    </>
   )
 }

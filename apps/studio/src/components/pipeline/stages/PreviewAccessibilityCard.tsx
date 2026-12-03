@@ -31,15 +31,21 @@ interface PreviewAccessibilityCardProps {
   onFindingHover?: (finding: AccessibilityFinding | null) => void
 }
 
+function issueCountLabel(i18n: I18n, count: number): string {
+  return i18n._(msg`${count} {count, plural, one {issue} other {issues}}`)
+}
+
+function reviewCountLabel(i18n: I18n, count: number): string {
+  return i18n._(msg`${count} {count, plural, one {manual review item} other {manual review items}}`)
+}
+
 function formatFindingCount(
   i18n: I18n,
   issueCount: number,
   reviewCount: number,
 ): string {
-  const issuesLabel = issueCount > 0 ? i18n._(msg`${issueCount} ${issueCount === 1 ? "issue" : "issues"}`) : null
-  const reviewLabel = reviewCount > 0
-    ? i18n._(msg`${reviewCount} ${reviewCount === 1 ? "manual review item" : "manual review items"}`)
-    : null
+  const issuesLabel = issueCount > 0 ? issueCountLabel(i18n, issueCount) : null
+  const reviewLabel = reviewCount > 0 ? reviewCountLabel(i18n, reviewCount) : null
 
   if (issuesLabel && reviewLabel) {
     return i18n._(msg`${issuesLabel}, ${reviewLabel}`)
@@ -234,12 +240,12 @@ export function PreviewAccessibilityCard({
         ? formatFindingCount(i18n,violationCount, incompleteCount)
         : t`No assessment`
 
-  const pageSummary = currentPage
-    ? formatPageSummary(i18n,currentPage)
-    : assessment
-      ? t`Open a page to see page-level findings`
-      : isLoading
-        ? t`Loading page-level findings`
+  const pageSummary = isLoading
+    ? t`Loading page-level findings`
+    : currentPage
+      ? formatPageSummary(i18n,currentPage)
+      : assessment
+        ? t`Open a page to see page-level findings`
         : t`Package preview to generate results`
 
   const expandedSummary = isLoading
@@ -361,10 +367,12 @@ export function PreviewAccessibilityCard({
 
       <div className="min-h-0 flex-1 overflow-auto px-4 pb-4 pt-3 text-sm">
         <AccessibilityCurrentPagePanel
-          page={currentPageResult}
-          summary={currentPage}
+          page={isLoading ? null : currentPageResult}
+          summary={isLoading ? null : currentPage}
           embedded
-          emptyMessage={t`Open a page in Preview to show its page-specific accessibility findings here.`}
+          emptyMessage={isLoading
+            ? t`Loading page-level findings`
+            : t`Open a page in Preview to show its page-specific accessibility findings here.`}
           onFindingHover={onFindingHover}
         />
       </div>

@@ -4,16 +4,18 @@ import { Trans } from "@lingui/react/macro"
 import { useLingui } from "@lingui/react/macro"
 import { usePages, usePageImage } from "@/hooks/use-pages"
 import { useBookRun } from "@/hooks/use-book-run"
-import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
+import { useApiKey, useBookStructuredTextStatus } from "@/hooks/use-api-key"
 import { ExtractPageDetail } from "./components/ExtractPageDetail"
 import { SpreadReview } from "./components/SpreadReview"
 import { BookHeader } from "./BookHeader"
 import { LoadingState } from "../../components/LoadingState"
+import { MissingKeyNotice } from "../../components/MissingKeyNotice"
 import { useStepHeader } from "../../components/StepViewRouter"
 import { StageRunCard } from "../../components/StageRunCard"
 import { StageEmptyState } from "../../components/StageEmptyState"
 import { LandingPageWarning } from "../../components/LandingPageWarning"
 import type { PageSummaryItem } from "@/api/client"
+import { extractRerunBlockedMessage, extractRerunLabel } from "@/lib/extract-rerun-messages"
 
 /** Returns true once the element has scrolled into view. */
 function useInView(): [React.RefObject<HTMLDivElement | null>, boolean] {
@@ -122,9 +124,9 @@ function PageCard({
 export function ExtractView({ bookLabel, selectedPageId: selectedPageIdProp, onSelectPage }: { bookLabel: string; selectedPageId?: string; onSelectPage?: (pageId: string | null) => void }) {
   const { t } = useLingui()
   const { data: pages, isLoading } = usePages(bookLabel)
-  const { stageState, stepState, queueRun } = useBookRun()
+  const { stageState, stepState, queueRun, extractRerun } = useBookRun()
   const { apiKey } = useApiKey()
-  const hasStructuredTextProvider = useBookStructuredTextAvailability(bookLabel)
+  const { available: hasStructuredTextProvider, ready: providerStatusReady } = useBookStructuredTextStatus(bookLabel)
   const selectedPageId = selectedPageIdProp ?? null
   const setSelectedPageId = onSelectPage ?? (() => {})
   const { setExtra, setOnLabelClick } = useStepHeader()
@@ -147,11 +149,24 @@ export function ExtractView({ bookLabel, selectedPageId: selectedPageIdProp, onS
   // "running"/"queued" (never idle), so this doesn't hide progressive pages.
   const extractInterrupted = hasPages && extractState === "idle"
   const showRunCard = extractError || extractInterrupted ? true : !hasPages
+  // The server offers a resume when only Extract output exists and some Extract
+  // steps are unfinished (SPEC-0003 RAC-21): Retry then runs those steps on the
+  // existing pages. Without the offer, a book with pages cannot run Extract.
+  // It offers a retry when the extraction itself failed, was cancelled or was
+  // interrupted (RAC-22): Retry then discards that attempt and extracts again.
+  // A retry discards content, so it is bound to the content step-status
+  // described: the server refuses it if the book changed since.
+  const rerunAction = (["resume", "retry"] as const).find((action) => extractRerun?.actions.includes(action)) ?? null
+  const rerunAttemptId = extractRerun?.attemptId ?? null
+  const rerunContentToken = rerunAction === "retry" ? extractRerun?.contentToken ?? undefined : undefined
 
   const handleRetryExtract = useCallback(() => {
     if (!hasStructuredTextProvider || extractRunning) return
-    queueRun({ fromStage: "extract", toStage: "extract", apiKey })
-  }, [hasStructuredTextProvider, extractRunning, apiKey, queueRun])
+    queueRun({
+      fromStage: "extract", toStage: "extract", apiKey,
+      ...(rerunAction ? { extraction: { action: rerunAction, attemptId: rerunAttemptId, ...(rerunContentToken ? { contentToken: rerunContentToken } : {}) } } : {}),
+    })
+  }, [hasStructuredTextProvider, extractRunning, apiKey, queueRun, rerunAction, rerunAttemptId, rerunContentToken])
 
   const pageList = pages ?? []
   const warnPages = pageList.filter((p) => p.extractionWarning)
@@ -250,13 +265,42 @@ export function ExtractView({ bookLabel, selectedPageId: selectedPageIdProp, onS
       )}
       <div className="p-4">
       {showRunCard ? (
-        <StageRunCard
-          stageSlug="extract"
-          isRunning={extractRunning}
-          completed={extractDone}
-          onRun={handleRetryExtract}
-          disabled={(!extractError && !extractInterrupted) || !hasStructuredTextProvider || extractRunning}
-        />
+        <div className="flex flex-col gap-4">
+          <MissingKeyNotice bookLabel={bookLabel} />
+          {hasPages && !extractRunning && !extractRerun?.actions.length && (
+            <div className="mb-4">
+              <LandingPageWarning
+                variant="prereq"
+                title={t`Extract cannot run again`}
+                description={extractRerunBlockedMessage(extractRerun?.blockedReason)}
+              />
+            </div>
+          )}
+          {hasPages && !extractRunning && !rerunAction && extractRerun?.actions.includes("replace") && (
+            // Unfinished steps and no resume: the server withholds it once the
+            // extraction settings changed (RAC-21). The replace is on the Overview.
+            <div className="mb-4">
+              <LandingPageWarning
+                variant="prereq"
+                title={t`The extraction settings have changed`}
+                description={t`Finishing the unfinished steps would not use the new settings. Open the Extract settings to extract again with them, or change them back to finish this extraction.`}
+              />
+            </div>
+          )}
+          <StageRunCard
+            stageSlug="extract"
+            isRunning={extractRunning}
+            completed={extractDone}
+            onRun={handleRetryExtract}
+            runLabel={rerunAction ? extractRerunLabel(rerunAction) : undefined}
+            disabled={(!extractError && !extractInterrupted && rerunAction !== "retry") || !hasStructuredTextProvider || extractRunning || (hasPages && !rerunAction)}
+            disabledReason={
+              providerStatusReady && !hasStructuredTextProvider ? (
+                <Trans>Connect an AI provider to retry.</Trans>
+              ) : undefined
+            }
+          />
+        </div>
       ) : pageList.length === 0 ? (
         <StageEmptyState
           icon={FileText}

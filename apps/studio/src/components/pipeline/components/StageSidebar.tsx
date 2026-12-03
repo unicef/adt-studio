@@ -4,6 +4,7 @@ import { Link, useMatchRoute, useNavigate, useSearch } from "@tanstack/react-rou
 import { Trans } from "@lingui/react/macro"
 import {
   AlertCircle,
+  Info,
   Loader2,
   RotateCcw,
   Settings,
@@ -13,18 +14,24 @@ import {
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { cn } from "@/lib/utils"
 import { useLingui } from "@lingui/react"
-import { msg } from "@lingui/core/macro"
+import { msg, select } from "@lingui/core/macro"
 import type { MessageDescriptor } from "@lingui/core"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/sonner"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useAccessibilityAssessment } from "@/hooks/use-debug"
 import { useBookTasks } from "@/hooks/use-book-tasks"
-import { useStageMissingCounts } from "@/hooks/use-stage-missing-counts"
+import { useOutputSummary } from "@/hooks/use-outputs"
+import { StageOutputStatus } from "./StageOutputStatus"
 import { useDirtyTabsForStage } from "@/hooks/use-settings-dirty-tabs"
 import { getSettingsTabs } from "../settings-tabs"
-import { usePackageAdtStatus } from "@/hooks/use-books"
+import { OVERVIEW_STAGE_SLUGS } from "../settings-routing"
+import { useBook, usePackageAdtStatus } from "@/hooks/use-books"
 import { useSignLanguageVideos } from "@/hooks/use-sign-language-videos"
+import { publicationLifecycle, useBookPublication } from "@/hooks/use-book-publication"
+import { useFeedbackBadge } from "../../publication-feedback/use-feedback-badge"
+import { useNewCommentAlerts } from "../../publication-feedback/use-new-comment-alerts"
+import { useShareRunning } from "@/hooks/use-publish-run-notice"
 import { StepProgressRing } from "./StepProgressRing"
 import { StoryboardIndex } from "./StoryboardIndex"
 import { useSectionNav } from "@/routes/books.$label"
@@ -32,6 +39,7 @@ import { usePages, usePageImage } from "@/hooks/use-pages"
 import {
   STAGES,
   hasStagePages,
+  isImportedAdtStageAvailable,
   toCamelLabel,
   type StageGroup,
 } from "../stage-config"
@@ -39,6 +47,10 @@ import type { TaskInfoResponse } from "@/api/client"
 import { getStageLabelI18n, getStepLabelI18n, getStageStatusLabelI18n } from "../pipeline-i18n"
 import { ALL_STEP_NAMES, STAGE_ORDER } from "@adt/types"
 import { useHasUnsavedChanges } from "./floating-save"
+import { useBookRejectedTextProvider } from "@/hooks/use-api-key"
+import { providerSelectKey } from "@/i18n/provider-select-key"
+import { providerAnchor } from "@/components/app/screens/settings/provider-anchor"
+import { cardKeyForProvider } from "@/components/app/screens/settings/providers/cards"
 
 const STAGE_GROUP_LABELS: Record<StageGroup, MessageDescriptor> = {
   convert: msg`Core Pipeline`,
@@ -78,20 +90,42 @@ export function StageSidebar({
   const { i18n } = useLingui()
   const matchRoute = useMatchRoute()
   const search = useSearch({ strict: false }) as { tab?: string }
-  const { stageState, cancelRun, isCancelling } = useBookRun()
+  const { stageState, cancelRun, isCancelling, sourceUpdateStages = [], storyboardCoverage } = useBookRun()
   const { data: accessibilityAssessment } = useAccessibilityAssessment(bookLabel)
   const { data: signLanguageData } = useSignLanguageVideos(bookLabel)
   const { data: packageStatus } = usePackageAdtStatus(bookLabel)
+  const { data: book } = useBook(bookLabel)
+  const usesImportedHtml = book?.workingSource === "imported-adt"
+  /** Sharing is not a pipeline stage, so nothing ticks its disc on its own: a live link is what
+   *  "done" means for it. The count beside the disc is reviewer comments still waiting on the
+   *  author — a count, never a completion state, so an open thread cannot un-tick the stage. */
+  const { data: publicationStatus } = useBookPublication(bookLabel)
+  const shared = publicationLifecycle(publicationStatus) === "active"
+  const feedback = useFeedbackBadge(bookLabel)
+  useNewCommentAlerts(bookLabel)
+  const shareRunning = useShareRunning(bookLabel)
   const { tasks } = useBookTasks(bookLabel)
-  const stageMissing = useStageMissingCounts(bookLabel)
-  const translateNeedsRerun = stageMissing.translate > 0
-  const speechNeedsRerun = stageMissing.speech > 0
+  const { data: catalog } = useOutputSummary(bookLabel)
   const activeDirtyTabs = useDirtyTabsForStage(activeStep)
   const { data: sidebarPages } = usePages(bookLabel, { enabled: false })
+  // Only the overview and the landing pages carry the key banner, so a key the
+  // provider refuses is also flagged on the book's settings cog, which every
+  // page of the book shows, and links to that provider's card.
+  const rejectedProvider = useBookRejectedTextProvider(bookLabel)
+  const rejectedName = rejectedProvider?.displayName ?? ""
+  // Lets translations pick the article for the name (pt-BR: "da OpenAI", "do Google").
+  const rejectedProviderKey = providerSelectKey(rejectedProvider?.providerId ?? "")
+  const bookSettingsLabel = rejectedProvider
+    ? i18n._(msg({ comment: "providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.", message: `${select(rejectedProviderKey, { other: `API Key Settings — the ${rejectedName} key was rejected` })}` }))
+    : i18n._(msg`API Key Settings`)
   const hasNoTextLayer = (sidebarPages ?? []).some((p) => p.extractionWarning)
   const noTextLayerLabel = i18n._(
     msg`Some pages have no embedded text layer — text was recovered from the page image. Prefer a text-based PDF.`
   )
+  const waitingFeedbackLabel = (count: number) =>
+    count === 1
+      ? i18n._(msg`1 comment waiting for you`)
+      : i18n._(msg`${count} comments waiting for you`)
 
   const currentState = stageState(activeStep)
   // A stale Storyboard still has its renderings — staleness is a step_runs flag,
@@ -127,16 +161,18 @@ export function StageSidebar({
     flex1:     "flex-1",
   }
 
-  const validationCompleted = Boolean(accessibilityAssessment?.assessment)
+  const outputComplete = packageStatus?.complete !== false
+  const validationCompleted = outputComplete && Boolean(accessibilityAssessment?.assessment)
   const signLanguageCompleted = signLanguageData?.videos?.some((v) => v.sectionId !== null) ?? false
-  const previewCompleted = packageStatus?.hasAdt ?? false
-  const exportCompleted = tasks.some((t) => t.kind === "prepare-export" && t.status === "completed")
+  const previewCompleted = outputComplete && (packageStatus?.hasAdt ?? false)
+  const exportCompleted = outputComplete && tasks.some((t) => t.kind === "prepare-export" && t.status === "completed")
 
   const completionOverrides: Record<string, boolean> = {
     "sign-language": signLanguageCompleted,
     validation: validationCompleted,
     preview: previewCompleted,
     export: exportCompleted,
+    publish: shared,
   }
 
   const stageItems: ReactNode[] = []
@@ -176,37 +212,54 @@ export function StageSidebar({
     const isActive = step.slug === activeStep
     const Icon = step.icon
     const state = completionOverrides[step.slug] ? "done" : stageState(step.slug)
-    const stageCompleted = state === "done"
-    // Overview is the stage's landing page, and its Run button. It is normally
-    // redundant while a stage is idle, because the stage's own view *is* the
-    // landing page — but a stale Storyboard shows the editor instead, so hiding
-    // Overview there leaves no way to re-run the stage at all. It is the first
-    // tab, so re-running stays one click from the gear.
+    const content = catalog?.stages[step.slug]
+    // Keep complete expected counts in the read model. Missing output is only
+    // attention after the stage's first attempt; Speech also hides it during one.
+    const hideMissing = !catalog?.missingStages.some((stage) => stage === step.slug) || (step.slug === "speech" && ["running", "queued"].includes(state))
+    const visibleContent = hideMissing ? catalog?.stagesWithoutMissing[step.slug] : content
+    const { updates = 0, reviews = 0, warnings = 0, missing = 0 } = visibleContent ?? {}
+    const sourceNeedsUpdate = sourceUpdateStages.includes(step.slug)
+    const attentionLabel = sourceNeedsUpdate ? i18n._(msg`Generated before your latest edits`) : updates || reviews || warnings || missing
+      ? i18n._(msg`Updates: ${updates}. Needs review: ${reviews}. Warnings: ${warnings}. Missing: ${missing}.`)
+      : undefined
+    const stageCompleted = !sourceNeedsUpdate && (visibleContent?.current || (!(updates || missing) && state === "done"))
+    // Overview is the stage's landing page, and its Run button. Always keep it:
+    // a reset can keep a stage's content (SPEC-0001), and its own view then
+    // shows that content instead of the landing page, so hiding Overview would
+    // leave no way to re-run the stage. It is the first tab, so re-running
+    // stays one click from the gear.
     const showOverviewTab =
+      (OVERVIEW_STAGE_SLUGS as readonly string[]).includes(step.slug) ||
       state === "done" ||
       state === "running" ||
-      state === "queued" ||
-      (step.slug === "storyboard" && hasRenderings)
+      state === "queued"
     const settingsTabs = getSettingsTabs(step.slug, i18n, showOverviewTab)
     const showSubTabs = isActive && isSettings && !!settingsTabs
 
-    // Translate/Speech revert to needs-rerun look when their downstream output
-    // has gaps (e.g. after a glossary addition). The in-view banner gives the
-    // user the actionable details and Re-run button.
-    const stageNeedsRerun =
-      (step.slug === "translate" && translateNeedsRerun) ||
-      (step.slug === "speech" && speechNeedsRerun)
-    const ringState = stageNeedsRerun || state === "error" ? "idle" : state
+    const stageNeedsRerun = sourceNeedsUpdate || updates > 0 || missing > 0
+    const activeAttempt = state === "running" || state === "queued"
+    /* Sharing isn't a pipeline stage, so its run shows on the ring alone — never as the stage's
+       running state, which would offer the pipeline's cancel button for it. */
+    const ringState =
+      step.slug === "publish" && shareRunning
+        ? "running"
+        : activeAttempt ? state : stageNeedsRerun || state === "error" ? "idle" : content?.current ? "done" : state
 
     // "book" is always filled; all other stages fill when their own completion signal is met.
     const iconFilled = step.slug === "book" ? true : stageCompleted
 
     const stepLabel = step.slug === "book" ? toCamelLabel(bookLabel) : getStageLabelI18n(step.slug)
+    const stageNotNeeded = usesImportedHtml && !isImportedAdtStageAvailable(step.slug)
 
     // Expose stage status to screen readers — the visual ring/color carries it
     // for sighted users, but the link's accessible name must say it too.
-    const statusKey = step.slug === "book" ? undefined : stageNeedsRerun ? "needs-update" : state
-    const stepAriaLabel = statusKey
+    const retainedStoryboardStatus = step.slug === "storyboard" && state === "idle" && hasRenderings
+      ? storyboardCoverage?.complete === false ? "needs-update" : "output-available"
+      : undefined
+    const statusKey = step.slug === "book" ? undefined : activeAttempt || state === "error" ? state : stageNeedsRerun ? "needs-update" : content?.current ? "done" : retainedStoryboardStatus ?? state
+    const stepAriaLabel = stageNotNeeded
+      ? i18n._(msg`${stepLabel}: not needed for imported ADTs`)
+      : statusKey
       ? i18n._(msg`${stepLabel}: ${getStageStatusLabelI18n(statusKey)}`)
       : stepLabel
     const cancelStepLabel = i18n._(msg`Cancel ${stepLabel} step`)
@@ -237,7 +290,7 @@ export function StageSidebar({
               ? { label: bookLabel, step: step.slug, pageId: selectedPageId }
               : { label: bookLabel, step: step.slug }}
             className={cn("flex items-center gap-2.5 min-w-7", x.flex1)}
-            title={stepLabel}
+            title={stageNotNeeded ? i18n._(msg`Imported HTML already provides this stage's output`) : stepLabel}
             aria-label={stepAriaLabel}
             aria-current={isActive ? "page" : undefined}
           >
@@ -264,12 +317,55 @@ export function StageSidebar({
                 >
                   <AlertCircle className="w-2.5 h-2.5 text-white" aria-hidden="true" />
                 </span>
+              ) : step.slug === "book" && rejectedProvider && railCollapsed ? (
+                // The settings cog is clipped while the rail is collapsed;
+                // mirror its rejected-key dot on the book icon until hover
+                // expands the rail.
+                <span
+                  role="img"
+                  aria-label={bookSettingsLabel}
+                  title={bookSettingsLabel}
+                  className="absolute -top-1 -right-1 z-20 flex items-center justify-center w-3.5 h-3.5 rounded-full bg-red-600 ring-2 ring-background"
+                >
+                  <AlertCircle className="w-2.5 h-2.5 text-white" aria-hidden="true" />
+                </span>
+              ) : stageNotNeeded ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-1 -top-1 z-20 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-slate-200 text-slate-700 ring-2 ring-background"
+                >
+                  <Info className="h-2.5 w-2.5" />
+                </span>
+              ) : step.slug === "publish" && feedback.unresolvedCount > 0 ? (
+                <span
+                  role="img"
+                  aria-label={waitingFeedbackLabel(feedback.unresolvedCount)}
+                  title={waitingFeedbackLabel(feedback.unresolvedCount)}
+                  className={cn(
+                    "absolute -top-1.5 -right-1.5 z-20 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none tabular-nums text-white ring-2 ring-background duration-200 motion-safe:animate-in motion-safe:zoom-in-50",
+                    step.color,
+                  )}
+                >
+                  {feedback.unresolvedCount > 99 ? "99+" : feedback.unresolvedCount}
+                </span>
               ) : step.slug === "extract" && hasNoTextLayer ? (
                 <span
                   role="img"
                   aria-label={noTextLayerLabel}
                   title={noTextLayerLabel}
-                  className="absolute -top-1 -right-1 z-20 flex items-center justify-center w-3.5 h-3.5 rounded-full bg-amber-500 ring-2 ring-background"
+                  className="absolute -top-1 -right-1 z-20 flex items-center justify-center w-3.5 h-3.5 rounded-full bg-amber-600 ring-2 ring-background"
+                >
+                  <TriangleAlert className="w-2 h-2 text-white" aria-hidden="true" />
+                </span>
+              ) : (sourceNeedsUpdate || railCollapsed) && attentionLabel ? (
+                // The review button beside the label is clipped while the rail
+                // is collapsed; mirror its attention on the icon until hover
+                // expands the rail and reveals the button.
+                <span
+                  role="img"
+                  aria-label={attentionLabel}
+                  title={attentionLabel}
+                  className="absolute -top-1 -right-1 z-20 flex items-center justify-center w-3.5 h-3.5 rounded-full bg-amber-600 ring-2 ring-background"
                 >
                   <TriangleAlert className="w-2 h-2 text-white" aria-hidden="true" />
                 </span>
@@ -278,7 +374,17 @@ export function StageSidebar({
             <span className={cn("truncate hidden", x.showLabel)}>
               {stepLabel}
             </span>
+            {stageNotNeeded && (
+              <span className={cn(
+                "hidden shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-600",
+                x.showLabel,
+              )}>
+                <Trans>Not needed</Trans>
+              </span>
+            )}
           </Link>
+
+          {visibleContent && <StageOutputStatus bookLabel={bookLabel} stage={step.slug} summary={visibleContent} active={isActive} />}
 
           {state === "running" && (
             <button
@@ -307,20 +413,33 @@ export function StageSidebar({
             </button>
           )}
 
-          {step.slug === "book" ? (
+          {!stageNotNeeded && (step.slug === "book" ? (
             <Link
               to="/books/$label/$step/settings"
               params={{ label: bookLabel, step: step.slug }}
               search={{ tab: "general" }}
-              title={i18n._(msg`API Key Settings`)}
+              {...(rejectedProvider
+                ? { hash: providerAnchor(cardKeyForProvider(rejectedProvider.providerId)), "aria-label": bookSettingsLabel }
+                : {})}
+              title={bookSettingsLabel}
               className={cn(
-                "shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-full transition-colors",
+                "relative shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-full transition-colors",
                 isActive
                   ? "text-white/60 hover:text-white hover:bg-white/20"
-                  : "opacity-0 group-hover/row:opacity-100 text-muted-foreground/50 group-hover/row:bg-muted hover:text-foreground hover:bg-muted-foreground/20"
+                  : rejectedProvider
+                    ? "text-muted-foreground hover:text-foreground hover:bg-muted-foreground/20"
+                    : "opacity-0 group-hover/row:opacity-100 text-muted-foreground/50 group-hover/row:bg-muted hover:text-foreground hover:bg-muted-foreground/20"
               )}
             >
               <Settings className="w-3.5 h-3.5" />
+              {/* A dot, as on the app's Settings link: one thing waiting, on the card the link opens. */}
+              {rejectedProvider && (
+                <span
+                  data-rejected-key-dot
+                  aria-hidden
+                  className="absolute right-0.5 top-0.5 size-2 rounded-full bg-red-500 ring-2 ring-background motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:duration-300"
+                />
+              )}
             </Link>
           ) : settingsTabs ? (
             <Link
@@ -351,7 +470,7 @@ export function StageSidebar({
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
-          ) : null}
+          ) : null)}
         </div>
 
         {/* Settings sub-tabs */}
@@ -439,7 +558,6 @@ export function StageSidebar({
                 onSelectPage={onSelectPage}
                 sectionIndex={sectionIndex}
                 onSelectSection={onSelectSection}
-                stageRunning={currentState === "running"}
               />
             )}
           </div>
@@ -705,7 +823,6 @@ function PageIndex({
   onSelectPage,
   sectionIndex,
   onSelectSection,
-  stageRunning,
 }: {
   bookLabel: string
   activeStep: string
@@ -713,7 +830,6 @@ function PageIndex({
   onSelectPage?: (pageId: string) => void
   sectionIndex?: number
   onSelectSection?: (index: number) => void
-  stageRunning?: boolean
 }) {
   const { data: pages } = usePages(bookLabel)
   const activeStepDef = STAGES.find((s) => s.slug === activeStep)
@@ -778,7 +894,6 @@ function PageIndex({
                 onSelect={() => onSelectPage?.(page.pageId)}
                 sectionIndex={isActive ? sectionIndex : undefined}
                 onSelectSection={isActive ? onSelectSection : undefined}
-                stageRunning={stageRunning}
               />
             </div>
           )
@@ -798,17 +913,14 @@ function PageRow({
   onSelect,
   sectionIndex,
   onSelectSection,
-  stageRunning,
 }: {
   bookLabel: string
-  page: { pageId: string; textPreview: string; pageNumber: number; sectionCount: number; hasRendering?: boolean; prunedSections?: number[] }
+  page: { pageId: string; textPreview: string; pageNumber: number; sectionCount: number; prunedSections?: number[] }
   isActive: boolean
   activeStepDef?: (typeof STAGES)[number]
   onSelect: () => void
   sectionIndex?: number
   onSelectSection?: (index: number) => void
-  /** Whether the parent stage is currently running */
-  stageRunning?: boolean
 }) {
   const { i18n } = useLingui()
   const { data, isLoading } = usePageImage(bookLabel, page.pageId)
@@ -853,9 +965,6 @@ function PageRow({
 
   const imgSrc = data?.imageBase64 ? `data:image/png;base64,${data.imageBase64}` : null
 
-  // Page is still being processed during a storyboard run
-  const pageProcessing = stageRunning && !page.hasRendering
-
   const showSections = isActive && page.sectionCount > 1 && onSelectSection
 
   return (
@@ -882,11 +991,6 @@ function PageRow({
               onMouseLeave={handleLeave}
               className="w-full h-full rounded object-cover object-center ring-1 ring-border"
             />
-          )}
-          {pageProcessing && (
-            <div className="absolute inset-0 flex items-center justify-center rounded bg-black/30">
-              <Loader2 className="w-4 h-4 animate-spin text-white" />
-            </div>
           )}
         </div>
         <div className="flex flex-col gap-0.5 min-w-0 flex-1 pt-0.5">

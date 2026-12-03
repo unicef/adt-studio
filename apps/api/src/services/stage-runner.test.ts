@@ -3,8 +3,8 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { PIPELINE, type AppConfig, type ProgressEvent } from "@adt/types"
-import { computeSpeechCacheKey, stripEmojis, retireSectionIds } from "@adt/pipeline"
-import { createBookStorage, openBookDb } from "@adt/storage"
+import { computeSpeechCacheKey, stripEmojis, retireSectionIds, outputEvidence } from "@adt/pipeline"
+import { createBookStorage, openBookDb, writeSectioningLifecycle } from "@adt/storage"
 import {
   buildStageRunnerImageClassifyConfig,
   createStageRunner,
@@ -127,6 +127,11 @@ ${secondaryLines}
  )
 }
 
+// These runner fixtures represent published, owned content, not omitted imports.
+function seedContentOwner(storage: ReturnType<typeof createBookStorage>): void {
+  storage.putNodeData("page-sectioning", "pg001", { reasoning: "", sections: [{ sectionId: "pg001_sec001", sectionType: "content", backgroundColor: "white", textColor: "black", pageNumber: 1, isPruned: false, nodes: [] }] })
+}
+
 function seedCaptionBook(
   booksDir: string,
   label: string,
@@ -158,10 +163,12 @@ function seedCaptionBook(
       ],
     })
 
+    seedContentOwner(storage)
     storage.putNodeData("web-rendering", "pg001", {
       sections: [
         {
           sectionIndex: 0,
+          sectionId: "pg001_sec001",
           sectionType: "content",
           reasoning: "",
           html: '<section><img data-id="pg001_im001" src="x" /></section>',
@@ -266,6 +273,7 @@ function seedEasyReadBook(booksDir: string, label: string): void {
     storage.putNodeData("web-rendering", "pg001", {
       sections: [
         {
+          sectionId: "pg001_sec001",
           sectionIndex: 0,
           sectionType: "text_only",
           reasoning: "",
@@ -315,10 +323,12 @@ function seedTextAndSpeechBook(booksDir: string, label: string): void {
       images: [],
     })
 
+    seedContentOwner(storage)
     storage.putNodeData("web-rendering", "pg001", {
       sections: [
         {
           sectionIndex: 0,
+          sectionId: "pg001_sec001",
           sectionType: "content",
           reasoning: "",
           html: '<p data-id="pg001_t001">Hello world</p>',
@@ -382,6 +392,7 @@ describe("createStageRunner assembled-book hierarchy rebuild", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -497,6 +508,7 @@ section_types:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -545,12 +557,134 @@ section_types:
   })
 })
 
+// SPEC-0024: the sectioning and render steps have to hand `sectionPage()` and
+// `renderPage()` the direction the book's pages are written in. The prompt
+// tests cover what the prompts do with it; these cover that it arrives.
+describe("createStageRunner page direction", () => {
+  const RIGHT_TO_LEFT = "editing_language: ur\noutput_languages:\n  - ur\n"
+  // The pages of such a book are read left to right; only a translation is not.
+  const LEFT_TO_RIGHT_WITH_TRANSLATION = "editing_language: en\noutput_languages:\n  - en\n  - ur\n"
+  const LEFT_TO_RIGHT_ONLY = "editing_language: en\noutput_languages:\n  - en\n"
+
+  let tmpDir = ""
+
+  afterEach(() => {
+    if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true })
+    tmpDir = ""
+  })
+
+  function setUp(languages: string): { booksDir: string; promptsDir: string; configPath: string } {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-page-direction-"))
+    const booksDir = path.join(tmpDir, "books")
+    const promptsDir = path.join(tmpDir, "prompts")
+    const configPath = path.join(tmpDir, "config.yaml")
+    fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    writeBaseConfig(configPath)
+    fs.appendFileSync(configPath, `section_types:\n  content: Content\n${languages}`)
+    return { booksDir, promptsDir, configPath }
+  }
+
+  /** Runs the sectioning stage on a one-page book and returns the direction `sectionPage()` was given. */
+  async function sectionedPageDirection(languages: string): Promise<unknown> {
+    const { booksDir, promptsDir, configPath } = setUp(languages)
+    const storage = createBookStorage("directed", booksDir)
+    try {
+      storage.putExtractedPage({
+        pageId: "pg001",
+        pageNumber: 1,
+        text: "Chapter One",
+        pageImage: {
+          imageId: "pg001_page",
+          buffer: pngBuffer(),
+          format: "png",
+          hash: "page-hash",
+          width: 4,
+          height: 6,
+        },
+        images: [],
+      })
+      storage.putNodeData("book-outline", "book", { reasoning: "", entries: [], styleClusters: [] })
+      for (const step of PIPELINE.find((stage) => stage.name === "extract")!.steps) {
+        storage.markStepCompleted(step.name)
+      }
+    } finally {
+      storage.close()
+    }
+
+    sectionPageMock.mockClear()
+    await createStageRunner().run(
+      "directed",
+      {
+        booksDir,
+        credentials: { openai: { apiKey: "sk-test" } },
+        promptsDir,
+        configPath,
+        fromStage: "sectioning",
+        toStage: "sectioning",
+      },
+      { emit: () => {} },
+    )
+
+    expect(sectionPageMock).toHaveBeenCalledTimes(1)
+    return (sectionPageMock.mock.calls[0] as unknown as Array<{ pageDirection?: unknown }>)[0].pageDirection
+  }
+
+  /** Re-renders a one-page book and returns the direction `renderPage()` was given. */
+  async function renderedPageDirection(languages: string): Promise<unknown> {
+    const { booksDir, promptsDir, configPath } = setUp(languages)
+    seedStoryboardBook(booksDir, "directed")
+
+    renderPageMock.mockClear()
+    await createStageRunner().run(
+      "directed",
+      {
+        booksDir,
+        credentials: { openai: { apiKey: "sk-test" } },
+        promptsDir,
+        configPath,
+        fromStage: "storyboard",
+        toStage: "storyboard",
+        renderOnly: true,
+      },
+      { emit: () => {} },
+    )
+
+    expect(renderPageMock).toHaveBeenCalledTimes(1)
+    return (renderPageMock.mock.calls[0] as unknown as Array<{ pageDirection?: unknown }>)[0].pageDirection
+  }
+
+  it("AC-17: sectioning is given rtl for a book whose source language is right-to-left", async () => {
+    expect(await sectionedPageDirection(RIGHT_TO_LEFT)).toBe("rtl")
+  })
+
+  it("AC-17: sectioning is given ltr for a left-to-right book with a right-to-left translation", async () => {
+    expect(await sectionedPageDirection(LEFT_TO_RIGHT_WITH_TRANSLATION)).toBe("ltr")
+  })
+
+  it("AC-17: sectioning is given no direction for a book with no right-to-left language", async () => {
+    expect(await sectionedPageDirection(LEFT_TO_RIGHT_ONLY)).toBeUndefined()
+  })
+
+  it("AC-11: rendering is given rtl for a book whose source language is right-to-left", async () => {
+    expect(await renderedPageDirection(RIGHT_TO_LEFT)).toBe("rtl")
+  })
+
+  it("AC-11: rendering is given ltr for a left-to-right book with a right-to-left translation", async () => {
+    expect(await renderedPageDirection(LEFT_TO_RIGHT_WITH_TRANSLATION)).toBe("ltr")
+  })
+
+  it("AC-11: rendering is given no direction for a book with no right-to-left language", async () => {
+    expect(await renderedPageDirection(LEFT_TO_RIGHT_ONLY)).toBeUndefined()
+  })
+})
+
 describe("createStageRunner captions step", () => {
   let tmpDir = ""
 
   beforeEach(() => {
     capturedCaptionInputs.length = 0
-    captionPageImagesMock.mockClear()
+    captionPageImagesMock.mockReset().mockImplementation(async (input: unknown) => { capturedCaptionInputs.push(input); return { captions: [] } })
     generateSpeechFileMock.mockReset()
     generateSpeechFileMock.mockResolvedValue(undefined)
     transcribeWithWhisperMock.mockReset()
@@ -579,6 +713,7 @@ describe("createStageRunner captions step", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
 
     seedCaptionBook(
@@ -614,6 +749,7 @@ describe("createStageRunner captions step", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
 
     seedCaptionBook(booksDir, "without-summary")
@@ -643,6 +779,7 @@ describe("createStageRunner captions step", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
 
     seedCaptionBook(booksDir, "rerun-manual")
@@ -699,6 +836,7 @@ describe("createStageRunner captions step", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
 
     seedCaptionBook(booksDir, "rerun-ai")
@@ -709,7 +847,7 @@ describe("createStageRunner captions step", () => {
       try {
         storage.putNodeData("image-captioning", "pg001", {
           captions: [
-            { imageId: "pg001_im001", reasoning: "old", caption: "Old caption", source: "ai" },
+            { imageId: "pg001_im001", reasoning: "old", caption: "Old caption", source: "ai", input: outputEvidence("old-inputs", { caption: "Old caption", decorative: false }) },
           ],
         })
       } finally {
@@ -762,8 +900,10 @@ describe("createStageRunner storyboard render-only", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
     seedStoryboardBook(booksDir, "render-only")
+    writeSectioningLifecycle(path.join(booksDir, "render-only"), "dynamic", true)
 
     const events: ProgressEvent[] = []
     const controller = new AbortController()
@@ -888,11 +1028,11 @@ describe("createStageRunner storyboard render-only", () => {
 
     expect(rendering).toBeNull()
     expect(events.some((event) => event.type === "step-error")).toBe(false)
-    expect(events).toContainEqual({
+    expect(events).toContainEqual(expect.objectContaining({
       type: "step-complete",
       step: "web-rendering",
       message: "Completed — 1 page(s) skipped",
-    })
+    }))
     expect(skips.listeners.size).toBe(0)
   })
 
@@ -905,11 +1045,11 @@ describe("createStageRunner storyboard render-only", () => {
 
     expect(renderPageMock).not.toHaveBeenCalled()
     expect(rendering).toBeNull()
-    expect(events).toContainEqual({
+    expect(events).toContainEqual(expect.objectContaining({
       type: "step-complete",
       step: "web-rendering",
       message: "Completed — 1 page(s) skipped",
-    })
+    }))
   })
 
   it("re-renders a page resumed after it was settled as skipped", async () => {
@@ -930,7 +1070,7 @@ describe("createStageRunner storyboard render-only", () => {
 
     expect(renderPageMock).toHaveBeenCalledTimes(1)
     expect(rendering).not.toBeNull()
-    expect(events).toContainEqual({ type: "step-complete", step: "web-rendering", message: undefined })
+    expect(events).toContainEqual(expect.objectContaining({ type: "step-complete", step: "web-rendering", message: undefined }))
     expect(skips.resumeListeners.size).toBe(0)
   })
 
@@ -949,7 +1089,7 @@ describe("createStageRunner storyboard render-only", () => {
 
     expect(renderPageMock).toHaveBeenCalledTimes(2)
     expect(rendering).not.toBeNull()
-    expect(events).toContainEqual({ type: "step-complete", step: "web-rendering", message: undefined })
+    expect(events).toContainEqual(expect.objectContaining({ type: "step-complete", step: "web-rendering", message: undefined }))
   })
 })
 
@@ -969,6 +1109,7 @@ describe("createStageRunner easy read step", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
     seedEasyReadBook(booksDir, "explicit-easy-read")
 
@@ -1038,6 +1179,7 @@ describe("createStageRunner translate without a prebuilt text-catalog", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1066,10 +1208,12 @@ output_languages:
         },
         images: [],
       })
+      seedContentOwner(seed)
       seed.putNodeData("web-rendering", "pg001", {
         sections: [
           {
             sectionIndex: 0,
+            sectionId: "pg001_sec001",
             sectionType: "content",
             reasoning: "",
             html: '<p data-id="pg001_t001">Hello world</p>',
@@ -1146,6 +1290,7 @@ output_languages:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1174,10 +1319,12 @@ output_languages:
         },
         images: [],
       })
+      seedContentOwner(seed)
       seed.putNodeData("web-rendering", "pg001", {
         sections: [
           {
             sectionIndex: 0,
+            sectionId: "pg001_sec001",
             sectionType: "content",
             reasoning: "",
             html: '<p data-id="pg001_t001">Hello world</p>',
@@ -1258,6 +1405,7 @@ output_languages:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1327,6 +1475,7 @@ image_translation:
     vi.stubEnv("OPENAI_API_KEY", "")
     vi.stubEnv("GOOGLE_API_KEY", "")
     vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "")
+    fs.writeFileSync(path.join(tmpDir, "core_tts_preparation.liquid"), "Test prompt")
     fetchMock.mockReset().mockImplementation(async () => Response.json({ status: "completed", steps: [
       { type: "model_output", content: [{ type: "image", mime_type: "image/png", data: pngBuffer().toString("base64") }] },
     ] }))
@@ -1346,10 +1495,14 @@ image_translation:
     }, { emit: () => undefined })
   }
 
-  it("inherits the Google default, translates both target languages and reuses cached edits", async () => {
+  it("inherits the Google default, preserves a legacy variant and reuses the new target output", async () => {
+    const before = createBookStorage("image-book", tmpDir)
+    const legacy = before.getLatestNodeData("image-translation", translatedId)
+    before.close()
     await run({ google: { apiKey: "google-test" } })
     await run({ google: { apiKey: "google-test" } })
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    await run({}) // A no-op needs neither a credential nor another provider call.
+    expect(fetchMock).toHaveBeenCalledTimes(1)
     const prompts = fetchMock.mock.calls.map(([, init]) => {
       expect(init!.headers).toHaveProperty("x-goog-api-key", "google-test")
       const body = JSON.parse(init!.body as string)
@@ -1357,10 +1510,11 @@ image_translation:
       expect(body.input[1].data).toBe(pngBuffer().toString("base64"))
       return body.input[0].text as string
     })
-    expect(prompts.some((prompt) => prompt.includes("Target language: fr"))).toBe(true)
+    expect(prompts.some((prompt) => prompt.includes("Target language: fr"))).toBe(false)
     expect(prompts.some((prompt) => prompt.includes("Target language: es"))).toBe(true)
     const storage = createBookStorage("image-book", tmpDir)
     try {
+      expect(storage.getLatestNodeData("image-translation", translatedId)).toEqual(legacy)
       for (const language of ["fr", "es"]) {
         expect(storage.getImageDimensions(`pg001_im001_tr_${language}`)).toEqual({ width: 4, height: 6 })
       }
@@ -1408,6 +1562,7 @@ describe("createStageRunner speech Gemini partial failures", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1476,6 +1631,7 @@ output_languages:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1546,6 +1702,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1615,6 +1772,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1677,12 +1835,79 @@ speech:
     }
   })
 
+
+  describe("OpenAI TTS transport failures (#1067)", () => {
+    const spies: Array<{ mockRestore: () => void }> = []
+    afterEach(() => { for (const spy of spies.splice(0)) spy.mockRestore() })
+    const openAiConfig = `role_types:
+  section_text: Main body text
+structure_types:
+  paragraph: Paragraph
+speech:
+  default_provider: openai
+`
+    const setup = (label: string) => {
+      tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
+      const booksDir = path.join(tmpDir, "books")
+      const promptsDir = path.join(tmpDir, "prompts")
+      const configPath = path.join(tmpDir, "config.yaml")
+      fs.mkdirSync(promptsDir, { recursive: true })
+      for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+      fs.writeFileSync(configPath, openAiConfig)
+      seedTextAndSpeechBook(booksDir, label)
+      return { booksDir, promptsDir, configPath }
+    }
+    const run = (label: string, dirs: { booksDir: string; promptsDir: string; configPath: string }, events: ProgressEvent[]) =>
+      createStageRunner().run(
+        label,
+        { ...dirs, credentials: { openai: { apiKey: "sk-test" } }, fromStage: "translate", toStage: "speech" },
+        { emit: (event) => events.push(event) },
+      )
+
+    it("retries a dropped connection instead of losing the entry on its first attempt", async () => {
+      const dirs = setup("openai-tts-dropped")
+      spies.push(vi.spyOn(Math, "random").mockReturnValue(0)) // shortest jittered backoff
+      spies.push(vi.spyOn(console, "warn").mockImplementation(() => {}))
+      generateSpeechFileMock
+        .mockRejectedValueOnce(new Error("fetch failed (UND_ERR_SOCKET: other side closed)"))
+        .mockResolvedValueOnce(undefined)
+
+      const events: ProgressEvent[] = []
+      await run("openai-tts-dropped", dirs, events)
+
+      expect(generateSpeechFileMock).toHaveBeenCalledTimes(2)
+      expect(events.some((event) => event.type === "step-complete" && event.step === "tts")).toBe(true)
+      // A recovered attempt is invisible: Studio raises its "pages failed in
+      // Speech" toast, error sound and failed-stage state off `step-error`.
+      expect(events.filter((event) => event.type === "step-error")).toEqual([])
+      const storage = createBookStorage("openai-tts-dropped", dirs.booksDir)
+      try {
+        const ttsOutput = storage.getLatestNodeData("tts", "en")?.data as { failed?: unknown[] } | undefined
+        expect(ttsOutput?.failed ?? []).toEqual([])
+      } finally {
+        storage.close()
+      }
+    })
+
+    it("does not retry a permanent OpenAI error", async () => {
+      const dirs = setup("openai-tts-permanent")
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+      spies.push(warn)
+      generateSpeechFileMock.mockRejectedValueOnce(new Error("TTS request failed (400): Invalid voice"))
+
+      await run("openai-tts-permanent", dirs, []).catch(() => {})
+
+      expect(generateSpeechFileMock).toHaveBeenCalledTimes(1)
+      expect(warn.mock.calls.some((call) => String(call[0]).includes("OpenAI TTS"))).toBe(false)
+    })
+  })
   it("fails the speech step before any synthesis when a provider credential is missing", async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
     const booksDir = path.join(tmpDir, "books")
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1749,6 +1974,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     // The primary narrator routes to OpenAI (key present); only the secondary
     // routes to ElevenLabs. A secondary voice carries its own provider, so
     // deriving the pre-flight set from the language's routing would miss it
@@ -1796,6 +2022,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     // batch_by_page routes page-scoped Gemini entries into pageGroups, which
     // deliberately skip the per-entry reuse check — so this is the path that
     // reaches the pre-flight via the pageGroups half of its provider set.
@@ -1851,6 +2078,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1924,6 +2152,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -2006,6 +2235,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
     seedTextAndSpeechBook(booksDir, "speech-word-timestamps")
     fs.writeFileSync(
@@ -2088,6 +2318,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
     seedTextAndSpeechBook(booksDir, "speech-word-timestamps-fail")
     fs.writeFileSync(
@@ -2172,6 +2403,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
     seedTextAndSpeechBook(booksDir, "speech-empty-slice")
     fs.writeFileSync(
@@ -2260,6 +2492,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
     seedTextAndSpeechBook(booksDir, "speech-word-highlight-disabled")
     fs.writeFileSync(
@@ -2328,12 +2561,210 @@ speech:
     try {
       const row = storage.getLatestNodeData("tts-timestamps", "en")
       expect(row).not.toBeNull()
-      // With highlighting disabled, the seeded timestamps are preserved so that
-      // manually-calculated entries (via the speech view) survive a speech re-run.
+      // Timings for different bytes leave the active manifest, but remain in history.
       const entries = (row?.data as {
         entries: Record<string, { words: Array<{ word: string; start: number; end: number }> }>
       }).entries
-      expect(entries.pg001_t001?.words).toEqual([{ word: "stale", start: 0, end: 0.9 }])
+      expect(entries.pg001_t001).toBeUndefined()
+      expect(storage.getAllNodeVersions("tts-timestamps", "en")[0].data).toMatchObject({ entries: { pg001_t001: { words: [{ word: "stale", start: 0, end: 0.9 }] } } })
+    } finally {
+      storage.close()
+    }
+  })
+
+  it("skips word timestamps without an OpenAI key and drops the ones for regenerated audio", async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
+    const booksDir = path.join(tmpDir, "books")
+    const promptsDir = path.join(tmpDir, "prompts")
+    const configPath = path.join(tmpDir, "config.yaml")
+    fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    fs.writeFileSync(
+      configPath,
+      `role_types:
+  section_text: Main body text
+structure_types:
+  paragraph: Paragraph
+speech:
+  default_provider: gemini
+`
+    )
+    const label = "speech-word-highlight-no-openai-key"
+    seedTextAndSpeechBook(booksDir, label)
+    fs.writeFileSync(
+      path.join(booksDir, label, "config.yaml"),
+      "speech:\n  word_highlighting: true\n",
+    )
+    const seededStorage = createBookStorage(label, booksDir)
+    try {
+      seededStorage.putNodeData("tts-timestamps", "en", {
+        entries: {
+          pg001_t001: {
+            textId: "pg001_t001",
+            language: "en",
+            duration: 0.9,
+            words: [{ word: "earlier", start: 0, end: 0.9 }],
+          },
+        },
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+    } finally {
+      seededStorage.close()
+    }
+    vi.stubEnv("OPENAI_API_KEY", "")
+
+    generateSpeechFileMock.mockImplementation(async (options: {
+      bookDir: string
+      textId: string
+      language: string
+      voice: string
+      model: string
+      provider?: string
+    }) => {
+      const audioDir = path.join(options.bookDir, "audio", options.language)
+      fs.mkdirSync(audioDir, { recursive: true })
+      const fileName = `${options.textId}.wav`
+      fs.writeFileSync(path.join(audioDir, fileName), Buffer.from("fake-audio"))
+      return {
+        textId: options.textId,
+        language: options.language,
+        fileName,
+        voice: options.voice,
+        model: options.model,
+        cached: false,
+        provider: options.provider ?? "gemini",
+      }
+    })
+
+    const events: ProgressEvent[] = []
+    const runner = createStageRunner()
+    await runner.run(
+      label,
+      {
+        booksDir,
+        credentials: { gemini: { apiKey: "gm-test" } },
+        promptsDir,
+        configPath,
+        fromStage: "translate",
+        toStage: "speech",
+      },
+      { emit: (event) => events.push(event) }
+    )
+
+    expect(generateSpeechFileMock).toHaveBeenCalled()
+    expect(transcribeWithWhisperMock).not.toHaveBeenCalled()
+    expect(
+      events.some((event) => event.type === "step-complete" && event.step === "tts")
+    ).toBe(true)
+    expect(
+      events.some((event) => event.type === "step-skip" && event.step === "word-timestamps")
+    ).toBe(true)
+    expect(
+      events.some((event) => event.type === "step-complete" && event.step === "word-timestamps")
+    ).toBe(false)
+
+    const storage = createBookStorage(label, booksDir)
+    try {
+      // The audio was regenerated (fresh Gemini synthesis, nothing reused) and
+      // could not be re-transcribed, so the seeded timestamps no longer match
+      // it. With word_highlighting still on, the preview would serve them, so
+      // the run drops them instead of leaving an empty "complete" version.
+      const row = storage.getLatestNodeData("tts-timestamps", "en")
+      expect(row).not.toBeNull()
+      const entries = (row?.data as { entries: Record<string, unknown> }).entries
+      expect(entries.pg001_t001).toBeUndefined()
+    } finally {
+      storage.close()
+    }
+  })
+
+  it("keeps word timestamps without an OpenAI key when the audio is reused unchanged", async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
+    const booksDir = path.join(tmpDir, "books")
+    const promptsDir = path.join(tmpDir, "prompts")
+    const configPath = path.join(tmpDir, "config.yaml")
+    fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    fs.writeFileSync(
+      configPath,
+      `role_types:
+  section_text: Main body text
+structure_types:
+  paragraph: Paragraph
+speech:
+  default_provider: gemini
+`
+    )
+    const label = "speech-word-highlight-no-openai-key-reused"
+    seedTextAndSpeechBook(booksDir, label)
+    fs.writeFileSync(
+      path.join(booksDir, label, "config.yaml"),
+      "speech:\n  word_highlighting: true\n",
+    )
+    // A manual recording with its audio file on disk is reused as-is, so the
+    // audio the stored timestamps describe is exactly what the reader plays.
+    const audioDir = path.join(booksDir, label, "audio", "en")
+    fs.mkdirSync(audioDir, { recursive: true })
+    fs.writeFileSync(path.join(audioDir, "pg001_t001.mp3"), Buffer.from("fake-audio"))
+    const seededStorage = createBookStorage(label, booksDir)
+    try {
+      seededStorage.putNodeData("tts", "en", {
+        entries: [
+          {
+            textId: "pg001_t001",
+            language: "en",
+            fileName: "pg001_t001.mp3",
+            voice: "manual",
+            model: "manual",
+            cached: true,
+            provider: "manual",
+          },
+        ],
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+      seededStorage.putNodeData("tts-timestamps", "en", {
+        entries: {
+          pg001_t001: {
+            textId: "pg001_t001",
+            language: "en",
+            duration: 0.9,
+            words: [{ word: "kept", start: 0, end: 0.9 }],
+          },
+        },
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+    } finally {
+      seededStorage.close()
+    }
+    vi.stubEnv("OPENAI_API_KEY", "")
+
+    const events: ProgressEvent[] = []
+    const runner = createStageRunner()
+    await runner.run(
+      label,
+      {
+        booksDir,
+        credentials: { gemini: { apiKey: "gm-test" } },
+        promptsDir,
+        configPath,
+        fromStage: "translate",
+        toStage: "speech",
+      },
+      { emit: (event) => events.push(event) }
+    )
+
+    expect(generateSpeechFileMock).not.toHaveBeenCalled()
+    expect(transcribeWithWhisperMock).not.toHaveBeenCalled()
+    expect(
+      events.some((event) => event.type === "step-skip" && event.step === "word-timestamps")
+    ).toBe(true)
+
+    const storage = createBookStorage(label, booksDir)
+    try {
+      const entries = (storage.getLatestNodeData("tts-timestamps", "en")?.data as {
+        entries: Record<string, { words: Array<{ word: string; start: number; end: number }> }>
+      }).entries
+      expect(entries.pg001_t001?.words).toEqual([{ word: "kept", start: 0, end: 0.9 }])
     } finally {
       storage.close()
     }
@@ -2345,6 +2776,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeSecondarySpeechConfig(configPath, {
       provider: "gemini",
       model: "gemini-2.5-flash-preview-tts",
@@ -2452,6 +2884,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeSecondarySpeechConfig(configPath, {
       provider: "openai",
       voice: "shimmer",
@@ -2661,6 +3094,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -2733,7 +3167,7 @@ structure_types:
         entries: Record<string, { fileName: string; provider?: string; voiceLabel?: string }>
       }
       const entry = Object.values(ttsOutput.entries).find(
-        (e) => e.fileName === "pg001_t001.mp3",
+        (e) => e.fileName.startsWith("pg001_t001--"),
       )
       expect(entry?.provider).toBe("manual")
       expect(entry?.voiceLabel).toBe("Renamed Narrator")
@@ -2780,6 +3214,7 @@ structure_types:
       storage.putNodeData("web-rendering", "pg001", {
         sections: [
           {
+            sectionId: "pg001_sec001",
             sectionIndex: 0,
             sectionType: "activity",
             reasoning: "",
@@ -2825,6 +3260,8 @@ structure_types:
   }
 
   function writeSpeechConfig(tmpDir: string, configPath: string): void {
+    fs.mkdirSync(path.join(tmpDir, "prompts"), { recursive: true })
+    fs.writeFileSync(path.join(tmpDir, "prompts", "core_tts_preparation.liquid"), "Test prompt")
     fs.mkdirSync(path.join(tmpDir, "prompts"), { recursive: true })
     fs.writeFileSync(
       configPath,
@@ -2946,18 +3383,20 @@ structure_types:
       }
       const entry = output.entries.find((e) => e.textId === "pg001_sec001_ans_a")
       expect(entry?.provider).toBe("manual")
-      expect(entry?.fileName).toBe("pg001_sec001_ans_a.mp3")
+      expect(entry?.fileName).toMatch(/^pg001_sec001_ans_a--[a-f0-9]{64}\.mp3$/)
+      expect(fs.readFileSync(path.join(booksDir, "speech-kept-answer", "audio", "en", entry!.fileName), "utf8")).toBe("old-recording")
     } finally {
       storage.close()
     }
   })
 
-  it("marks a page-batched group with no speakable text as skipped", async () => {
+  it("excludes non-speakable page content before planning provider work", async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
     const booksDir = path.join(tmpDir, "books")
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -2980,6 +3419,7 @@ speech:
     // is the row that used to be logged as an ordinary success.
     const seed = createBookStorage("gemini-page-batch-skip", booksDir)
     try {
+      seed.putNodeData("web-rendering", "pg001", { sections: [{ sectionIndex: 0, sectionId: "pg001_sec001", sectionType: "text", reasoning: "", html: '<p data-id="pg001_t001">—</p>' }] })
       seed.putNodeData("text-catalog", "book", {
         entries: [{ id: "pg001_t001", text: "—" }],
         generatedAt: "2026-01-01T00:00:00.000Z",
@@ -3014,16 +3454,9 @@ speech:
       const rows = db.all("SELECT data FROM llm_log WHERE step = 'tts'") as {
         data: string
       }[]
-      expect(rows).toHaveLength(1)
-      const entry = JSON.parse(rows[0].data) as {
-        success: boolean
-        cacheHit: boolean
-        skippedReason?: string
-      }
-      // Kept, not dropped — an unexplained gap is worse than a marked one —
-      // but marked so it isn't read as a synthesis that happened.
-      expect(entry.success).toBe(true)
-      expect(entry.skippedReason).toBe("no-speakable-text")
+      // The catalog now excludes non-speakable text before provider planning.
+      // No request or synthetic successful-provider record is created.
+      expect(rows).toEqual([])
     } finally {
       db.close()
     }
@@ -3101,5 +3534,100 @@ describe("processWithConcurrency launch ramp", () => {
     await expect(done).rejects.toBeInstanceOf(RunCancelledError)
     // The remaining wave never launched — no need to advance the ramp timer.
     expect(started).toEqual([0])
+  })
+})
+
+describe("createStageRunner element-audio TTS", () => {
+  let tmpDir = ""
+
+  afterEach(() => {
+    if (tmpDir) {
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+      tmpDir = ""
+    }
+  })
+
+  it("AC-17/21: generates authored audio and skips a legacy _audio caption", async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-element-audio-"))
+    const booksDir = path.join(tmpDir, "books")
+    const promptsDir = path.join(tmpDir, "prompts")
+    const configPath = path.join(tmpDir, "config.yaml")
+    fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    fs.writeFileSync(
+      configPath,
+      `role_types:
+  section_text: Main body text
+structure_types:
+  paragraph: Paragraph
+speech:
+  default_provider: gemini
+  providers:
+    gemini:
+      languages:
+        - en
+  excluded_categories:
+    - captions
+`,
+    )
+    seedTextAndSpeechBook(booksDir, "element-audio-tts")
+
+    const storage = createBookStorage("element-audio-tts", booksDir)
+    try {
+      storage.putNodeData("element-audio", "pg001", {
+        entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+      storage.putNodeData("web-rendering", "pg001", {
+        sections: [{
+          sectionIndex: 0,
+          sectionId: "pg001_sec001",
+          sectionType: "content",
+          reasoning: "",
+          html: '<p data-id="pg001_t001">Hello world</p><p data-id="pg001_im001_audio">Mago</p><p data-id="pg003_im007_audio">Legacy caption</p>',
+        }],
+      })
+      storage.putNodeData("text-catalog", "book", {
+        entries: [
+          { id: "pg001_t001", text: "Hello world" },
+          { id: "pg001_im001_audio", text: "Mago" },
+          { id: "pg003_im007_audio", text: "Legacy caption" },
+        ],
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+      storage.putNodeData("core-tts-catalog", "en", {
+        language: "en",
+        generatedAt: "2026-01-01T00:00:00.000Z",
+        entries: [
+          readyCoreTtsEntry("pg001_t001", "Hello world"),
+          readyCoreTtsEntry("pg001_im001_audio", "Mago"),
+          readyCoreTtsEntry("pg003_im007_audio", "Legacy caption"),
+        ],
+      })
+    } finally {
+      storage.close()
+    }
+
+    generateSpeechFileMock.mockReset()
+    generateSpeechFileMock.mockResolvedValue(undefined)
+    const runner = createStageRunner()
+    await runner.run(
+      "element-audio-tts",
+      {
+        booksDir,
+        credentials: { gemini: { apiKey: "gm-test" }, openai: { apiKey: "sk-test" } },
+        promptsDir,
+        configPath,
+        fromStage: "speech",
+        toStage: "speech",
+      },
+      { emit: () => undefined },
+    )
+
+    const ids = generateSpeechFileMock.mock.calls.map(
+      ([input]) => (input as { textId: string }).textId,
+    )
+    expect(ids).toContain("pg001_im001_audio")
+    expect(ids).not.toContain("pg003_im007_audio")
   })
 })

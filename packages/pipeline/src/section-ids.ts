@@ -1,6 +1,8 @@
+import { collectSpentContentIds } from "./content-ids.js"
 import type { Storage } from "@adt/storage"
 import {
   formatSectionId,
+  type IdentityHistoryRecord,
   parseAnySectionId,
   MAX_SECTION_SEQ,
   TocGenerationOutput,
@@ -52,19 +54,17 @@ export function collectSpentSectionIds(
   pageId: string,
   nodes: readonly string[] = [PAGE_SECTIONING_NODE, FIXED_LAYOUT_SECTIONING_NODE]
 ): Set<string> {
-  const spent = new Set<string>()
+  if (storage.readIdentityHistoryIds) return new Set(storage.readIdentityHistoryIds(nodes, historySectionIds, pageId))
+  const rows = storage.readIdentityHistory?.(nodes, pageId) ?? nodes.flatMap(node => storage.getAllNodeVersions(node, pageId))
+  return new Set(rows.flatMap(row => historySectionIds({ itemId: pageId, data: row.data })))
+}
+
+function historySectionIds(row: Pick<IdentityHistoryRecord, "itemId" | "data">): string[] {
   const pattern = new RegExp(
-    `${pageId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}_s(?:ec)?\\d+`,
+    `${row.itemId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}_s(?:ec)?\\d+`,
     "g"
   )
-  for (const node of nodes) {
-    for (const row of storage.getAllNodeVersions(node, pageId)) {
-      for (const match of JSON.stringify(row.data).matchAll(pattern)) {
-        spent.add(match[0])
-      }
-    }
-  }
-  return spent
+  return Array.from(JSON.stringify(row.data).matchAll(pattern), match => match[0])
 }
 
 /**
@@ -100,8 +100,32 @@ function spentSeq(pageId: string, id: string): number | null {
  * leaves a gap, the next append reuses a length that is already taken.
  */
 export function createSectionIdFactory(storage: Storage, pageId: string): () => string {
+  return sectionIdFactory(storage, pageId, collectSpentContentIds(storage))
+}
+
+/** Both allocators belong to one synchronous reconciliation. Validate history
+ * once here; never accept a caller-supplied or cross-publication reservation set. */
+export function createSectioningIdFactories(storage: Storage, pageId: string) {
+  const spent = collectSpentContentIds(storage)
+  const allocateSection = sectionIdFactory(storage, pageId, spent)
+  let next = 1
+  const allocateNode = () => {
+    let id: string
+    do { id = `${pageId}_n${String(next++).padStart(4, "0")}` } while (spent.has(id))
+    spent.add(id)
+    return id
+  }
+  return { allocateNode, allocateSection }
+}
+
+function sectionIdFactory(storage: Storage, pageId: string, contentIds: ReadonlySet<string>): () => string {
   let highWaterMark = 0
-  for (const id of collectSpentSectionIds(storage, pageId)) {
+  const spent = collectSpentSectionIds(storage, pageId)
+  for (const id of contentIds) {
+    const owner = sectionIdOfAnswerTextId(id) ?? id.split("__activity_gen_")[0]
+    if (spentSeq(pageId, owner) !== null) spent.add(owner)
+  }
+  for (const id of spent) {
     const seq = spentSeq(pageId, id)
     if (seq !== null) highWaterMark = Math.max(highWaterMark, seq)
   }
@@ -233,11 +257,8 @@ function pruneSpeechForRetiredSections(
 
   let speechEntries = 0
   let wordTimestamps = 0
-  // Tracked separately from the counters: a row rewritten *only* because a
-  // `failed` item named a retired section still has to invalidate the steps that
-  // produced it, but it dropped no delivered audio, so counting it as a dropped
-  // entry would misreport what the user lost.
-  let rewroteAnyRow = false
+  // Failed-only retirement does not count as dropped delivered audio. Attempt
+  // records are retained; current work is derived from catalog membership.
   const detachedRecordings: DetachedRecording[] = []
   const generatedAt = new Date().toISOString()
 
@@ -265,7 +286,6 @@ function pruneSpeechForRetiredSections(
     const droppedFailed = (priorFailed?.length ?? 0) - (failed?.length ?? 0)
     if (droppedEntries + droppedFailed === 0) continue
 
-    rewroteAnyRow = true
     speechEntries += droppedEntries
     for (const entry of priorEntries) {
       if (entry.provider === "manual" && ownedByRetiredSection(entry.textId)) {
@@ -305,7 +325,6 @@ function pruneSpeechForRetiredSections(
     const droppedFailed = (priorFailed?.length ?? 0) - (failed?.length ?? 0)
     if (droppedEntries + droppedFailed === 0) continue
 
-    rewroteAnyRow = true
     wordTimestamps += droppedEntries
     storage.putNodeData("tts-timestamps", itemId, {
       ...rest,
@@ -315,14 +334,8 @@ function pruneSpeechForRetiredSections(
     })
   }
 
-  // Every other path that removes `tts` entries also invalidates the steps that
-  // produced them (`easy-read.ts`, the version-restore reconcile in `pages.ts`,
-  // `text-catalog.ts`). Without this, `spreads/apply` leaves Speech marked
-  // complete over a manifest with holes — the rerun path clears step runs a
-  // moment later anyway, so this only ever adds information.
-  if (rewroteAnyRow) {
-    storage.clearStepRuns(["tts", "word-timestamps"])
-  }
+  // Catalog membership/freshness describes the remaining speech work. Retiring
+  // an identity must not erase retained synthesis/alignment attempt history.
 
   return { speechEntries, detachedRecordings, wordTimestamps }
 }

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { openBookDb } from "@adt/storage"
+import { openBookDb, withBookWriter } from "@adt/storage"
 import { createGlossaryRoutes } from "./glossary.js"
 
 let tmpDir: string
@@ -171,6 +171,40 @@ describe("GET /books/:label/glossary", () => {
     expect(body.pageCount).toBe(5)
   })
 
+  it("serves identical legacy IDs read-only with and without an active writer; persists them on PUT", async () => {
+    createTestBook("busy-legacy")
+    addGlossaryData("busy-legacy")
+    const bookDir = path.join(tmpDir, "busy-legacy")
+    // Hold actual admission in another async scope; never forge a lease that
+    // updated readers must treat as uncoordinated/unsafe.
+    let release!: () => void
+    const held = withBookWriter(bookDir, () => new Promise<void>(resolve => { release = resolve }))
+    const versions = () => {
+      const db = openBookDb(path.join(bookDir, "busy-legacy.db"))
+      try { return (db.all("SELECT count(*) AS n FROM node_data WHERE node = 'glossary'") as Array<{ n: number }>)[0].n } finally { db.close() }
+    }
+    const app = createGlossaryRoutes(tmpDir)
+    let projected!: { version: number; items: Array<{ id?: string }> }
+    try {
+      const busy = await app.request("/books/busy-legacy/glossary")
+      expect(busy.status).toBe(200)
+      projected = await busy.json()
+      expect(projected.items.every((item) => !!item.id)).toBe(true)
+      expect(projected.version).toBe(1)
+      expect(versions()).toBe(1)
+    } finally { release(); await held }
+
+    const free = await app.request("/books/busy-legacy/glossary")
+    expect(free.status).toBe(200)
+    const persisted = await free.json() as { version: number; items: Array<{ id?: string }> }
+    expect(persisted.items.map((item) => item.id)).toEqual(projected.items.map((item) => item.id))
+    expect(persisted.version).toBe(1)
+    expect(versions()).toBe(1)
+    const saved = await app.request("/books/busy-legacy/glossary", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(persisted) })
+    expect(saved.status).toBe(200)
+    expect(versions()).toBeGreaterThan(1)
+  })
+
   it("returns 404 for missing book", async () => {
     const app = createGlossaryRoutes(tmpDir)
     const res = await app.request("/books/ghost/glossary")
@@ -208,6 +242,30 @@ describe("GET /books/:label/glossary", () => {
 })
 
 describe("PUT /books/:label/glossary", () => {
+  it("returns its own identity guard for a successor edit and still rejects intervening writers", async () => {
+    createTestBook("successor-glossary")
+    addRawGlossaryData("successor-glossary", JSON.stringify({ items: [{ id: "gl001", word: "Forest", definition: "Original definition", variations: [], emojis: [] }], pageCount: 1, generatedAt: "before" }))
+    const app = createGlossaryRoutes(tmpDir)
+    const url = "/books/successor-glossary/glossary"
+    const original = await (await app.request(url)).json()
+    const put = (data: unknown) => app.request(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
+    const first = await put({ ...original, items: [{ ...original.items[0], definition: "First submitted draft" }] })
+    expect(first.status).toBe(200)
+    const acknowledged = await first.json()
+    expect(acknowledged.identitySignature).toBeTypeOf("string")
+    expect(acknowledged.identitySignature).not.toBe(original.identitySignature)
+    expect(await (await app.request(url)).json()).toMatchObject({ version: acknowledged.version, identitySignature: acknowledged.identitySignature })
+    // This successor uses only its own response, never a later GET's guard.
+    const second = await put({ ...original, version: acknowledged.version, identitySignature: acknowledged.identitySignature, items: [{ ...original.items[0], definition: "Newer draft typed while saving" }] })
+    expect(second.status).toBe(200)
+    const successor = await second.json()
+    const competitor = await put({ ...original, version: successor.version, identitySignature: successor.identitySignature, items: [{ ...original.items[0], definition: "Concurrent writer" }] })
+    expect(competitor.status).toBe(200)
+    const stale = await put({ ...original, version: successor.version, identitySignature: successor.identitySignature, items: [{ ...original.items[0], definition: "Stale follow-up" }] })
+    expect(stale.status).toBe(409)
+    expect(await (await app.request(url)).json()).toMatchObject({ items: [{ id: "gl001", definition: "Concurrent writer" }] })
+  })
+
   it("stores manual glossary items and rebuilds text catalog", async () => {
     createTestBook("save-glossary")
     const app = createGlossaryRoutes(tmpDir)
@@ -265,7 +323,7 @@ describe("PUT /books/:label/glossary", () => {
     }
   })
 
-  it("clears captions when a term gains a picture that has never been captioned", async () => {
+  it("retains captions while scheduling caption work for a newly referenced picture", async () => {
     createTestBook("new-glossary-image")
     addRawGlossaryData("new-glossary-image", glossaryBody(undefined))
     // `uncaptioned-image` exists on pg001 but the captions run didn't cover it.
@@ -280,7 +338,8 @@ describe("PUT /books/:label/glossary", () => {
 
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ imageRequirementsChanged: true })
-    expect(captionRows("new-glossary-image")).toEqual({ nodes: [], runs: [] })
+    expect(captionRows("new-glossary-image").nodes).toHaveLength(1)
+    expect(captionRows("new-glossary-image").runs).toHaveLength(1)
   })
 
   it("keeps captions when the assigned picture is already captioned", async () => {

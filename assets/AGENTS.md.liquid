@@ -1,363 +1,137 @@
-# {{ title }} — ADT Bundle Reference
+<!-- adt-studio-agent-guide: {{ agentGuideVersion }} -->
+# Editing {{ title }}
 
-This document describes the structure of this Accessible Digital Textbook (ADT) bundle. Use it to orient yourself when doing post-processing.
+This is an exported Accessible Digital Textbook (ADT), not an ADT Studio project. You may edit its page HTML, then re-import the bundle into ADT Studio to regenerate Speech and other supported features.
 
-## About This Book
+## Round-trip compatibility
 
-**{{ title }}**{% if summary %} — {{ summary }}{% endif %}
+This bundle declares ADT Studio editing contract version `{{ editingContractVersion }}`. If the user may re-import it, the rules in this section are mandatory.
 
-- **Source language**: `{{ language }}`
-- **Available languages in this bundle**: {% for lang in outputLanguages %}`{{ lang }}`{% unless forloop.last %}, {% endunless %}{% endfor %}
-- **Total pages**: {{ totalPages }}{% if hasQuiz %}
-- **Quizzes**: yes{% endif %}{% if hasGlossary %}
-- **Glossary**: yes{% endif %}
+### Supported changes
 
-## Quick Overview
+- Edit visible text inside an existing element that has a `data-id`, and update the same key in `content/i18n/{{ language }}/texts.json` so the exported reader shows the edit before re-import.
+- Edit layout with existing Tailwind utility classes or an element's inline `style` attribute.
+- Replace or add image files under `images/`, referenced with relative paths such as `images/example.png`, and update an image's `alt` text.
+- Add, remove, or reorder pages, and add or classify activities, as described below.
+- Preview the book through its existing `index.html` and runtime files.
 
-An ADT bundle is a self-contained, offline-capable web app for reading a book. It has:
+### Non-negotiable invariants
 
-- One HTML file per page/section and per quiz
-- A localization system (`i18n`) for text, audio, and glossary — keyed by stable IDs
-- A `pages.json` manifest that defines reading order
-- A shared `assets/` directory with JS runtime, fonts, and UI resources
+- Keep existing `data-id` values, page filenames, and section IDs exactly as they are, even when they look inconsistent. A `data-id` links the element to its translations, Speech audio, and highlighting, so keep it when you change the element's text, classes, or styles. Give new content new identities.
+- A new element or `<img>` needs a new book-wide unique `data-id`, listed in its page's `editingContract.pageDataIds` in document order, with its visible text in `content/i18n/{{ language }}/texts.json`.
+- Every page HTML file stays at the bundle root, with exactly one `#content` root and one canonical `section[data-section-id]` matching `content/pages.json`.
+- Do not add custom stylesheet files, `<link rel="stylesheet">` tags, custom script files, or `<script src="...">` tags.
+- Page media belongs in `images/`, never in `assets/`, a custom folder, or a remote URL.
+- Do not edit compiled runtime files under `assets/` or `content/tailwind_output.css`.
+- In `manifest.json`, change only `editingContract.pageOrder`, `pageDataIds`, `activities`, and `nonActivities`. Never change the editing contract version or the `frozen` baseline fields.
+- Leave packaging to the user unless asked, and write any archive outside this folder: one left inside is flagged as an unexpected bundle entry on re-import.
 
-The `adt/` subdirectory is the self-contained web app. Other top-level files (`.db`, `.pdf`, `images/`, `audio/`, `.cache/`) are pipeline artifacts and not part of the reader.
+If a requested change requires breaking one of these rules, tell the user that the result will no longer be re-importable into ADT Studio and ask before proceeding.
 
-## Directory Structure
+### Repairing a bundle ADT Studio rejected
 
-```
-{{ label }}/
-├── adt/                              # THE WEB APP
-│   ├── index.html                    # Redirects to first page
-│   ├── cover.png                     # Book cover image
-│   ├── pg001_sec001.html             # Page HTML files (one per section)
-│   ├── pg002_sec001.html
-│   ├── ...
-│   ├── qz001.html                    # Quiz HTML files
-│   ├── qz002.html
-│   ├── ...
-│   │
-│   ├── images/                       # Images referenced by page HTML
-│   │   ├── pg001_im001.png
-│   │   └── pg002_im002.png
-│   │
-│   ├── content/
-│   │   ├── pages.json                # Reading order manifest
-│   │   ├── toc.json                  # Table of contents
-│   │   ├── tailwind_output.css       # Compiled Tailwind CSS
-│   │   ├── navigation/
-│   │   │   └── nav.html              # Navigation sidebar fragment
-│   │   └── i18n/
-│   │       └── {lang}/               # One directory per language: {% for lang in outputLanguages %}{{ lang }}{% unless forloop.last %}, {% endunless %}{% endfor %}
-│   │           ├── texts.json        # All text content (textId → string)
-│   │           ├── speech_texts.json # Prepared read-aloud text (textId → string)
-│   │           ├── audios.json       # Audio mappings (textId → mp3 filename)
-│   │           ├── videos.json       # Video mappings (currently unused)
-│   │           ├── glossary.json     # Glossary entries (word → object)
-│   │           └── audio/            # MP3 files for read-aloud / TTS
-│   │
-│   └── assets/                       # Shared runtime (JS, fonts, icons)
-│       ├── config.json               # Book title, languages, feature flags
-│       ├── base.bundle.min.js        # Main JS runtime (do not edit)
-│       ├── interface.html            # Accessibility sidebar template
-│       ├── fonts/                    # Font files
-│       ├── libs/fontawesome/         # Icon library
-│       ├── modules/                  # JS feature modules (do not edit)
-│       ├── sounds/                   # UI feedback sounds
-│       └── interface_translations/
-│           └── {lang}/
-│               └── interface_translations.json
-│
-├── images/                           # Raw extracted images and page renders (pipeline artifact)
-│   ├── pg001_page.png                # Full-page render from PDF (useful for visual reference)
-│   ├── pg001_im001.png               # Extracted image from page
-│   └── ...
-├── audio/                            # Source audio files (pipeline artifact)
-│   └── {lang}/                       # TTS audio per language
-├── {{ label }}.db                    # SQLite database (pipeline state)
-├── {{ label }}.pdf                   # Original source PDF
-└── config.yaml                       # Pipeline configuration
-```
+When ADT Studio lists problems to fix, change only what they need: no images, elements, pages, scripts, or styles they don't require, and no rewriting to tidy up. Verify each fix the way ADT Studio checks it, not only that the attribute you added is there. Run the checklist at the end, and report anything you could not fix instead of guessing.
 
-## Page Images (Visual Reference)
+### Adding, removing, or reordering pages
 
-The `images/` directory at the top level (outside `adt/`) contains raw renders of each original PDF page. These are useful as visual reference when editing content — you can see exactly what the original page looked like.
+Treat these files as one transaction. A structural edit is valid only when they agree:
 
-Page renders follow the pattern `pg{NNN}_page.png`:
+1. Create or remove the root-level page HTML file.
+2. Update `content/pages.json`: each entry needs a unique `section_id`, a unique root-level `href`, and its place in reading order. Sections that share a source page prefix (`pg001_sec001`, `pg001_sec002`) stay next to each other; to move one elsewhere, give it a new page ID.
+3. Mirror that order in `manifest.json` under `editingContract.pageOrder`, as `{ "sectionId", "href" }`.
+4. Set `editingContract.pageDataIds[href]` to every `data-id` in the page, in document order. Remove the key with the page.
+5. Add the visible text of new `data-id` elements to `texts.json`. Remove text only when its content is intentionally removed.
+6. Update `content/toc.json` when the navigation changes, and the activity classifications for added or removed pages.
 
-{% for img in pageImages %}- `images/{{ img }}`
+A new page uses a new filename and section ID in the existing convention, for example `pg042_sec001.html` and `pg042_sec001`, and `data-section-type="content"` unless the whole page is an activity. Do not add it to `frozen.pageHtmlFingerprints`, which describes the original export.
+
+### Activity classification
+
+An activity asks the learner to provide, select, arrange, or manipulate an answer. Navigation links, language controls, media playback, accessibility controls, and ordinary content are not learning activities merely because they are interactive.
+
+Use these exact Studio activity types:
+
+| Type | Use when |
+| --- | --- |
+{% for activity in activityClassificationGuide %}| `{{ activity.type }}` | {{ activity.description }} |
 {% endfor %}
-## The Text ID System
 
-Every piece of displayable text has a unique, stable **text ID**. This ID is the key that connects everything together. The same ID can appear in four places:
+For an activity made outside Studio that fits none of them, use `activity_custom_<descriptive_slug>`, for example `activity_custom_crossword`. The slug uses only lowercase letters, digits and underscores. Custom activities survive the round trip, but Studio may have no editor or generator for them.
 
-1. As a `data-id` attribute on HTML elements in page files
-2. As a key in `content/i18n/{lang}/texts.json` (the string value)
-3. As a key in `content/i18n/{lang}/speech_texts.json` (the prepared read-aloud wording)
-4. As a key in `content/i18n/{lang}/audios.json` (the audio filename)
+A section is in at most one of `editingContract.activities` and `editingContract.nonActivities`, with the same `sectionId` and `href` as `editingContract.pageOrder`. When you move a section, remove it from the list it leaves, and never touch unrelated entries. In a legacy bundle without an editing contract, the HTML markers alone are enough: ADT Studio carries them into the manifest on the next export.
 
-### ID Naming Conventions
+#### Positive classification
 
-| Pattern | What it is | Example |
-|---|---|---|
-| `pg{NNN}_gp{NNN}_tx{NNN}` | Page body text | `{{ sampleBodyText.id }}` |
-| `pg{NNN}_im{NNN}` | Image alt text / description | `{{ sampleImageText.id }}` |{% if hasGlossary %}
-| `gl{NNN}` | Glossary word | `{{ sampleGlossary.id }}` |
-| `gl{NNN}_def` | Glossary definition | `{{ sampleGlossary.defId }}` |{% endif %}{% if hasQuiz %}
-| `qz{NNN}_que` | Quiz question | `{{ sampleQuiz.id }}_que` |
-| `qz{NNN}_o{N}` | Quiz option | `{{ sampleQuiz.options[0].id }}` |
-| `qz{NNN}_o{N}_exp` | Quiz option explanation | `{{ sampleQuiz.options[0].expId }}` |{% endif %}
+Mark the page's canonical section with its type, for example `<section data-section-id="pg004_sec002" data-section-type="activity_multiple_choice">`, remove `data-adt-non-activity`, and add `{ "sectionId", "href", "type" }` to `editingContract.activities`.
 
-Page/group/text numbers are zero-padded to 3 digits. Quiz option numbers are single digits.
+- Keep an existing `activity_*` type unless the learning mechanic itself changes, and keep the `data-section-id`.
+- Name the activity: give a visible heading inside the `<section>` an HTML `id` attribute (for example `id="pg004_sec002-title"`) if it has none, and put that value in the section's `aria-labelledby`. `aria-labelledby`, `aria-describedby` and `<label for>` point to `id` attributes, never to a `data-id`. Don't add or change a `data-id` for this.
+- Interactive controls need accessible names and keyboard support. Feedback goes in a status element with `role="status"` and `aria-live="polite"`.
+- Custom behavior registers through an inline call to `window.adtRegisterCustomActivity(section, { validate, reset })`, never an external script file. ADT Studio keeps this script on export but never runs it in the editor.
+- Do not disguise an activity as a content section: ADT Studio inspects these markers on re-import and asks the user to review unmarked interactive content.
 
-## Key Files in Detail
+#### Negative classification
 
-### `content/pages.json` — Reading Order
+Interactive content that is not a learning activity keeps a non-activity section type such as `content`, sets `data-adt-non-activity="true"` on its canonical section and, when an editing contract exists, is listed as `{ "sectionId", "href" }` in `editingContract.nonActivities`. Ordinary static pages need neither: use them only when controls, dragging, or activity-like data attributes would otherwise trigger review.
 
-An ordered array that defines the navigation spine. Every page section and quiz appears here in reading order. Here are the first entries from this book:
+#### AI activity audit
 
-```json
-[
-{% for page in firstPages %}  { "section_id": "{{ page.section_id }}", "href": "{{ page.href }}"{% if page.page_number %}, "page_number": {{ page.page_number }}{% endif %} }{% unless forloop.last %},{% endunless %}
-{% endfor %}]
+To classify the whole book, read every entry in `content/pages.json` and its canonical section, decide from the learning mechanic rather than filenames or styling, and apply the positive or negative classification above. Leave uncertain pages unchanged and report them instead of guessing.
+
+A user can ask: "Audit every page for learning activities using AGENTS.md, without changing the learning content."
+
+## Canonical structure
+
+```text
+./
+├── manifest.json
+├── index.html
+├── pg*_sec*.html                 # page HTML stays at the bundle root
+├── images/                       # all page image files
+├── content/
+│   ├── pages.json                # reading order; preserve it
+│   ├── toc.json
+│   ├── tailwind_output.css       # generated; do not edit
+│   └── i18n/{language}/
+│       ├── texts.json
+│       ├── speech_texts.json     # exact prepared read-aloud wording
+│       ├── audios.json           # data-id to audio filename mapping
+│       └── audio/                # generated speech files
+└── assets/                       # ADT runtime; do not edit
 ```
 
-- `section_id` — matches the `<meta name="title-id">` in the HTML file
-- `href` — relative path to the HTML file from the `adt/` root
-- `page_number` — original PDF page number (omitted for cover pages, quizzes, etc.)
-
-Quizzes are interleaved after their anchor content page.
-
-### `content/i18n/{lang}/texts.json` — All Text Content
-
-A flat `Record<textId, string>` containing every piece of text in the book. Example entries from this book:
-
-```json
-{
-  "{{ sampleBodyText.id }}": "{{ sampleBodyText.text }}",
-  "{{ sampleImageText.id }}": "{{ sampleImageText.text }}"{% if hasGlossary %},
-  "{{ sampleGlossary.id }}": "{{ sampleGlossary.word }}",
-  "{{ sampleGlossary.defId }}": "{{ sampleGlossary.definition }}"{% endif %}{% if hasQuiz %},
-  "{{ sampleQuiz.id }}_que": "{{ sampleQuiz.question }}",
-  "{{ sampleQuiz.options[0].id }}": "{{ sampleQuiz.options[0].text }}",
-  "{{ sampleQuiz.options[0].expId }}": "{{ sampleQuiz.options[0].expText }}"{% endif %}
-}
-```
-
-### `content/i18n/{lang}/speech_texts.json` — Prepared Read-Aloud Text
-
-`speech_texts.json` maps the same IDs to the exact wording synthesized for
-read-aloud. It may differ from `texts.json` after LaTeX conversion or
-language-specific normalization; missing IDs are intentionally withheld from TTS.
-
-### `content/i18n/{lang}/audios.json` — Audio Mappings
-
-Maps each text ID to its MP3 filename in the `audio/` subdirectory:
-
-```json
-{
-  "{{ sampleBodyText.id }}": "{{ sampleBodyText.id }}.mp3"{% if hasGlossary %},
-  "{{ sampleGlossary.id }}": "{{ sampleGlossary.id }}.mp3"{% endif %}{% if hasQuiz %},
-  "{{ sampleQuiz.id }}_que": "{{ sampleQuiz.id }}_que.mp3"{% endif %}
-}
-```
-
-Audio files live at `content/i18n/{lang}/audio/{filename}.mp3`.
-{% if hasGlossary %}
-### `content/i18n/{lang}/glossary.json` — Glossary
-
-Keyed by word (lowercase). Each entry has the word, a simple definition, inflected variations for matching, and decorative emoji. Example from this book:
-
-```json
-{
-  "{{ sampleGlossary.word }}": {
-    "word": "{{ sampleGlossary.word }}",
-    "definition": "{{ sampleGlossary.definition }}",
-    "variations": {{ sampleGlossary.variationsJson }},
-    "emoji": "{{ sampleGlossary.emoji }}"
-  }
-}
-```
-
-The runtime uses `variations` to match and highlight glossary words anywhere in the page text.
-{% endif %}
-### `assets/config.json` — Feature Flags and Languages
-
-Controls which features the reader UI enables. This book's config:
-
-```json
-{{ configJsonFormatted }}
-```
-
-## Page HTML Structure
-
-Each page is a standalone HTML file at the root of `adt/`. Key structural elements:
+The page shell keeps this relationship:
 
 ```html
-<!DOCTYPE html>
-<html lang="{{ language }}">
-<head>
-    <meta name="title-id" content="{{ samplePageId }}" />      <!-- section identity -->
-    <meta name="page-section-id" content="2" />           <!-- 1-based index in pages.json -->
-    <link href="./content/tailwind_output.css" rel="stylesheet">
-    <link href="./assets/libs/fontawesome/css/all.min.css" rel="stylesheet">
-    <link href="./assets/fonts.css" rel="stylesheet">
-</head>
-<body>
-    <div id="content" class="opacity-0">
-        <section role="article" data-section-type="text_and_single_image"
-                 data-section-id="{{ samplePageId }}">
-            <!-- Images use relative paths and carry data-id for alt text lookup -->
-            <img data-id="{{ sampleImageText.id }}" src="images/{{ sampleImageText.id }}.png" ...>
-
-            <!-- Text elements carry data-id for i18n and TTS -->
-            <span data-id="{{ sampleBodyText.id }}">{{ sampleBodyText.text }}</span>
-        </section>
-    </div>
-
-    <div id="interface-container"></div>
-    <div id="nav-container"></div>
-    <script src="./assets/base.bundle.min.js?v=1" type="module"></script>
-</body>
-</html>
+<div id="content">
+  <section data-section-id="pg001_sec001" data-section-type="content">
+    <p data-id="pg001_gp001_tx001">Editable text</p>
+    <img data-id="pg001_im001" src="images/pg001_im001.png" alt="Description">
+  </section>
+</div>
 ```
 
-Key conventions:
+### Speech and localization files
 
-- **`data-id` on text elements** links to `texts.json`, `speech_texts.json`, and `audios.json` — the runtime preserves display text from `texts.json` while using prepared wording for read-aloud
-- **`data-id` on images** links to image description text and audio
-- **Images** use relative paths: `images/{filename}`
-- **`page-section-id`** meta tag is the 1-based numeric index of this page's position in `pages.json` — the runtime uses this for navigation
-- **Content starts `opacity-0`** — the JS runtime fades it in after loading the interface
-{% if hasQuiz %}
-## Quiz HTML Structure
+- `texts.json` holds each language's displayed text. `speech_texts.json` holds the exact read-aloud wording, which may intentionally differ. `audios.json` maps text IDs to files in the matching `audio/` folder.
+- When visible text changes, keep the IDs and regenerate Speech in ADT Studio after re-import. Do not fabricate audio or timestamps unless the user asks.
 
-Quiz pages use `role="activity"` and embed correct answers in multiple places:
+## Book details
 
-```html
-<section role="activity" data-section-type="activity_quiz" data-id="{{ sampleQuiz.id }}"
-    data-correct-answers='{{ sampleQuiz.correctAnswersJson }}'
-    data-option-explanations='{{ sampleQuiz.explanationsJson }}'>
+- Title: **{{ title }}**
+- Source language: `{{ language }}`
+- Languages in this bundle: {% for lang in outputLanguages %}`{{ lang }}`{% unless forloop.last %}, {% endunless %}{% endfor %}
+- Pages: {{ totalPages }}
 
-    <p data-id="{{ sampleQuiz.id }}_que">{{ sampleQuiz.question }}</p>
+## Before handing the bundle back
 
-    <label data-activity-item="{{ sampleQuiz.options[0].id }}"
-           data-explanation="{{ sampleQuiz.options[0].expText }}" data-explanation-id="{{ sampleQuiz.options[0].expId }}">
-        <input type="radio" name="{{ sampleQuiz.id }}" value="{{ sampleQuiz.options[0].id }}" class="sr-only" />
-        <span data-id="{{ sampleQuiz.options[0].id }}">{{ sampleQuiz.options[0].text }}</span>
-    </label>
-    <!-- more options... -->
-</section>
+1. `content/pages.json` and `editingContract.pageOrder` list the same pages in the same order.
+2. Every page exists at the bundle root, with a matching `editingContract.pageDataIds` entry, one `#content` root and its `section[data-section-id]`.
+3. No `data-id` is duplicated or missing anywhere in the book, every `<img>` has one, and every `data-id` in a page is listed in that page's `pageDataIds` entry.
+4. Every `activities` and `nonActivities` entry matches `pageOrder`, with no duplicate or conflicting classifications.
+5. Page images resolve from `images/`, and every referenced file exists in the bundle.
+6. No custom or remote stylesheets and no custom external scripts were added.
+7. Every `aria-labelledby`, `aria-describedby` and `<label for>` value in an activity matches an `id` attribute inside the same activity section, on an element with visible text. Check it with an HTML parser or the DOM (`getElementById`), not text search: `id="…"` also matches inside `data-id="…"`.
+8. No archive was left inside this folder.
 
-<!-- Answers also embedded as JSON and in window.correctAnswers -->
-<script type="application/json" id="quiz-correct-answers">{{ sampleQuiz.correctAnswersJson }}</script>
-<script type="application/json" id="quiz-explanations">{{ sampleQuiz.explanationsJson }}</script>
-<script>window.correctAnswers = JSON.parse('{{ sampleQuiz.correctAnswersJson }}');</script>
-```
-{% endif %}
-## How to Edit Text
-
-To change text content for a given language, update the display text independently from its read-aloud wording:
-
-1. **`texts.json`** — Change the value in `content/i18n/{lang}/texts.json` for the text ID.
-2. **The HTML file** — The text also appears inline in the page HTML. Update the inner text of the element with the matching `data-id`. The runtime replaces this on load, but the inline text serves as fallback.
-3. **Speech text** (if applicable) — Update `speech_texts.json` with the exact wording to synthesize without changing display text.
-4. **Audio** (if applicable) — Regenerate the MP3 at `content/i18n/{lang}/audio/{textId}.mp3` and verify `audios.json` maps the text ID to the correct filename.
-{% if hasQuiz %}
-### Editing Quiz Text
-
-For quiz content, you must additionally update:
-
-- The `data-explanation` attribute on the `<label>` element (inline explanation text)
-- The `data-correct-answers` attribute on the `<section>` element
-- The `data-option-explanations` attribute on the `<section>` element
-- The `<script type="application/json" id="quiz-correct-answers">` block
-- The `<script type="application/json" id="quiz-explanations">` block
-- The `window.correctAnswers` inline script
-{% endif %}{% if hasGlossary %}
-### Editing Glossary
-
-Update both:
-
-- `content/i18n/{lang}/glossary.json` — the glossary entry for the word
-- `content/i18n/{lang}/texts.json` — the `gl{NNN}` and `gl{NNN}_def` entries
-{% endif %}
-## How to Add a New Page
-
-1. **Create the HTML file** — Copy an existing page as a template. Name it `pg{NNN}_sec001.html` following the sequential numbering pattern.
-
-2. **Set the `title-id` meta tag** — `<meta name="title-id" content="pg012_sec001">`.
-
-3. **Add text with `data-id` attributes** — Use the naming pattern `pg{NNN}_gp{NNN}_tx{NNN}` for each text element.
-
-4. **Add images** — Place image files in `images/` and reference them with relative paths. Give each `<img>` a `data-id` attribute (e.g. `pg012_im001`).
-
-5. **Update `pages.json`** — Insert the new entry at the correct position in reading order:
-   ```json
-   { "section_id": "pg012_sec001", "href": "pg012_sec001.html", "page_number": 11 }
-   ```
-
-6. **Renumber `page-section-id`** — Update the `<meta name="page-section-id">` in every HTML file that comes after the insertion point (this is a 1-based index into `pages.json`).
-
-7. **Add text entries** — Add entries for every `data-id` in the new page to `content/i18n/{lang}/texts.json` for each language.
-
-8. **Add audio entries** — Map each new text ID in `content/i18n/{lang}/audios.json` and place MP3 files in `content/i18n/{lang}/audio/`.
-
-## How to Add a New Language
-
-1. Create `content/i18n/{lang}/` with all required files:
-   - `texts.json` — translated strings for every text ID
-   - `audios.json` — audio filename mappings (can reuse the same naming pattern)
-   - `glossary.json` — translated glossary entries
-   - `videos.json` — `{}` (placeholder)
-   - `audio/` — MP3 files for each text ID
-
-2. Add the language code to `languages.available` in `assets/config.json`.
-
-3. Optionally add UI translations at `assets/interface_translations/{lang}/interface_translations.json`.
-
-## Where to Find Things
-
-| What you need | Where to look |
-|---|---|
-| Rendered page HTML | `adt/pg{NNN}_sec{NNN}.html` |{% if hasQuiz %}
-| Quiz HTML | `adt/qz{NNN}.html` |{% endif %}
-| Entry point | `adt/index.html` (redirects to first page) |
-| Page images | `adt/images/` |
-| All text content | `adt/content/i18n/{lang}/texts.json` |
-| Prepared read-aloud text | `adt/content/i18n/{lang}/speech_texts.json` |
-| Audio file mappings | `adt/content/i18n/{lang}/audios.json` |
-| Audio MP3 files | `adt/content/i18n/{lang}/audio/` |{% if hasGlossary %}
-| Glossary | `adt/content/i18n/{lang}/glossary.json` |{% endif %}
-| Reading order | `adt/content/pages.json` |
-| Table of contents | `adt/content/toc.json` |
-| Book config & features | `adt/assets/config.json` |
-| CSS styles | `adt/content/tailwind_output.css` |
-| JS runtime | `adt/assets/base.bundle.min.js` |
-| UI string translations | `adt/assets/interface_translations/{lang}/` |
-| Cover image | `adt/cover.png` |
-| Original PDF | `{{ label }}.pdf` |
-| Pipeline database | `{{ label }}.db` (SQLite) |
-| Raw page renders | `images/pg{NNN}_page.png` (visual reference for original pages) |
-| Raw extracted images | `images/pg{NNN}_im{NNN}.png` (pipeline artifact) |
-| Source TTS audio | `audio/{lang}/` (pipeline artifact) |
-
-## Audio Naming Conventions
-
-| Pattern | What it is |
-|---|---|
-| `pg{NNN}_gp{NNN}_tx{NNN}.mp3` | Page body text read-aloud |
-| `pg{NNN}_im{NNN}.mp3` | Image description read-aloud |{% if hasGlossary %}
-| `gl{NNN}.mp3` | Glossary word pronunciation |
-| `gl{NNN}_def.mp3` | Glossary definition read-aloud |{% endif %}{% if hasQuiz %}
-| `qz{NNN}_que.mp3` | Quiz question read-aloud |
-| `qz{NNN}_o{N}.mp3` | Quiz option read-aloud |
-| `qz{NNN}_o{N}_exp.mp3` | Quiz explanation read-aloud |{% endif %}
-
-## Important: What Not to Edit
-
-- **`assets/base.bundle.min.js`** and **`assets/modules/`** — compiled JS runtime; do not modify
-- **`assets/libs/`** — vendored third-party libraries (FontAwesome, MathJax)
-- **`assets/fonts/`** — font files
-- **`assets/sounds/`** — UI feedback sounds
-- **`content/tailwind_output.css`** — compiled from all HTML files; if you add new Tailwind classes to HTML, this file must be regenerated
+ADT Studio runs the same checks on import and explains any incompatibility instead of guessing.

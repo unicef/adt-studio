@@ -1,42 +1,63 @@
+import { requireExistingBook } from "../utils/book-exists.js"
+import { storyboardPackageComplete, currentStoryboardCoverage, currentStoryboardSourceWarnings } from "../services/storyboard-package-coverage.js"
 import fs from "node:fs"
 import path from "node:path"
 import { Hono } from "hono"
 import { streamSSE } from "hono/streaming"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { createBookStorage, openBookDb } from "@adt/storage"
+import { createBookStorage, openBookDb, withBookWriter, ExtractionAdmissionError } from "@adt/storage"
 import type { Storage } from "@adt/storage"
-import { StageName, STAGE_ORDER, PIPELINE, parseBookLabel, getStageRerunClearNodes, getStageClearOrder, PageErrorPolicy, DecisionBody, SkipPagesBody, TTSOutput, WordTimestampOutput, parseVoiceSlotEntryId, sectionIdOfAnswerTextId } from "@adt/types"
+import type { ExtractRerunDiscards, ExtractRerunStatus } from "@adt/types"
+import { ExtractRerunRequest, AuthoredRunOptions, OUTPUT_KIND_TO_STAGE, SourceGeneratorStep, OutputSkipRequest, OutputRunScope, StageName, STAGE_ORDER, STEP_TO_STAGE, PIPELINE, IMPORTED_ADT_LOCKED_STAGES, parseBookLabel, getStageRerunClearNodes, getStageClearOrder, PageErrorPolicy, DecisionBody, SkipPagesBody, TTSOutput, WordTimestampOutput, parseVoiceSlotEntryId, sectionIdOfAnswerTextId } from "@adt/types"
 import { assertStageRunModelCredentials } from "@adt/llm"
 import {
-  loadBookConfig,
+  loadBookConfig, AuthoredReplacementError,
+  getSourceGenerationUpdates,
+  keepSourceGeneration,
+  withSourceGenerationTracking,
+  activeSectioningPages, sectioningReplacementSignature, admitSectioningRun, storyboardCoverage,
+  isFixedLayoutBook,
+  prepareSectioningRun,
+  readExtractRerunStatus,
+  currentExtractionInputs,
   collectSpentSectionIds,
   retireSectionIds,
   NOTHING_RETIRED,
   PAGE_SECTIONING_NODE,
 } from "@adt/pipeline"
 import type { SectionIdRetirementResult } from "@adt/pipeline"
+import { isImportedAdtProjectLabel } from "../services/adt-import/source.js"
 import type { StageService } from "../services/stage-service.js"
 import type { BookEventBus, BookSSEEvent } from "../services/book-event-bus.js"
 import type { PageErrorDecisions } from "../services/page-error-decisions.js"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
+import { protectedAuthoredRecords } from "../services/authored-output-service.js"
 import { retireWithPreservedRecordings, DETACHED_AUDIO_DIR } from "../services/detached-audio.js"
 
 const StageRunBody = z
   .object({
+    ...AuthoredRunOptions.shape,
     fromStage: StageName,
     toStage: StageName,
     renderOnly: z.boolean().optional(),
     pageErrorPolicy: PageErrorPolicy.optional(),
+    outputScope: OutputRunScope.optional(),
+    extraction: ExtractRerunRequest.optional(),
   })
   .strict()
+  // SPEC-0003 RAC-21: an Extract re-run never extends into later stages.
+  .refine((body) => !body.extraction || (body.fromStage === "extract" && body.toStage === "extract"), {
+    message: "extraction is accepted only on a run from extract to extract",
+    path: ["extraction"],
+  })
 
 /**
  * Does this rerun delete the `page-sectioning` history that section ids are
  * allocated from?
  *
- * Only that node. `fixed-layout-sectioning` is cleared by a storyboard rerun
- * too, but its id is not allocated — `sectionFixedLayoutPage` derives the page's
+ * Only that node. Storyboard keeps `fixed-layout-sectioning` history and switches
+ * its active tree during publication. Its id is not allocated — `sectionFixedLayoutPage` derives the page's
  * single section id from the pageId alone, so regenerating it produces the same
  * id and nothing pinned to it was ever at risk. Retiring those ids would detach
  * every pinned video on each storyboard rerun of a fixed-layout book, and on a
@@ -86,50 +107,10 @@ function hasAnswerSpeechEntries(storage: Storage): boolean {
   return false
 }
 
-/**
- * Retire every sectionId a rerun is about to invalidate, and report what that
- * reconciled.
- *
- * Clearing a stage deletes *every* version of the nodes it clears. When
- * `page-sectioning` is among them the section-id high-water mark goes with it,
- * so the re-section re-mints densely from `_sec001` and hands out ids that named
- * different content a moment ago.
- *
- * That is only harmful while something still points at the old ids, and the
- * clear does not reach everything:
- *
- * - `sign_language_videos.section_id` lives in a table, not `node_data`, so a
- *   pinned video would reappear on whatever unrelated section inherits its id.
- * - The speech manifests are keyed by *language*, not by page. `tts` is
- *   deliberately preserved by `getStageRerunClearNodes` whenever Speech is in
- *   the rerun range, and `tts-timestamps` is in no clear list at all — the node
- *   name differs from the `word-timestamps` step name that
- *   `STAGE_OUTPUT_NODES` is derived from. Generated audio still heals itself on
- *   `computeSpeechCacheKey`, but `canReuseSpeechEntry` accepts a
- *   `provider: "manual"` entry on file existence alone, so a re-minted id would
- *   inherit a recording of the old content.
- *
- * Retiring here is what makes the dense re-mint safe. Everything else keyed by
- * sectionId (`toc-generation`, `text-catalog`, `editable-activity`) is deleted
- * by the same clear.
- *
- * Nothing the user uploaded is deleted, as in the structural edit routes: a
- * video is unassigned in place, and a recording is backed up by the caller (see
- * `retireWithPreservedRecordings`, which is needed because audio filenames — unlike
- * video paths — are derived from the very id being reissued). Same shape as the
- * `spreads/apply` reconcile, which retires ids before `deletePage` drops the
- * history for the identical reason — and it goes through the same
- * `retireSectionIds`, because the two paths previously reconciled different
- * reference sets and that divergence is how the speech manifests were missed.
- *
- * Must run *before* the clear: it reads the sectioning history the ids come
- * from, and the `pages` table itself, both of which the extract branch deletes.
- * The pruned `tts` version it writes has to survive that clear, which it does
- * precisely because neither speech node is in `getStageRerunClearNodes`. On the
- * extract branch `clearExtractedData` does delete them, making the write moot —
- * but not special-cased, because "the clear will get it anyway" is the reasoning
- * that produced the stale claim this doc comment replaces.
- */
+/** Legacy extraction-reset reconciliation. Ordinary reruns now retain sectioning
+ * history and return immediately here; their worker retires only the successfully
+ * replaced page, inside its publication transaction. Existing-book extraction is
+ * refused by makeBeforeRun until its preservation prerequisite is available. */
 export function retireSectionIdsForClearedSectioning(
   storage: Storage,
   fromStage: StageName,
@@ -158,15 +139,29 @@ export function retireSectionIdsForClearedSectioning(
   return retireSectionIds(storage, retired)
 }
 
-/** Build a beforeRun callback that clears downstream data for a stage.
+/** Invalidate downstream execution status while retaining authored output.
  *  The returned function is idempotent — only runs once even if called multiple times.
  *  Exported so tests can pin the preserve-retirement-clear boundary. */
-export function makeBeforeRun(label: string, fromStage: StageName, toStage: StageName, booksDir: string): () => void {
+export function makeBeforeRun(label: string, fromStage: StageName, toStage: StageName, booksDir: string, outputScope?: OutputRunScope, configPath?: string, extraction?: ExtractRerunRequest): () => void {
   let ran = false
   return () => {
     if (ran) return
+    requireExistingBook(label, booksDir)
+    prepareSectioningRun(label, booksDir, fromStage, toStage, configPath, extraction)
+    // A resume that passed admission (RAC-21) runs on the book as it is: no
+    // data, section id or step record is cleared. An admitted retry or replace
+    // (RAC-22/23) is validated only: the reset in the runner owns every change.
+    if (fromStage === "extract" && extraction) {
+      ran = true
+      return
+    }
     const storage = createBookStorage(label, booksDir)
     try {
+      if (fromStage === "extract" && storage.getPages().length) {
+        // Interim mapping until SPEC-0010 (#886) lands its typed admission error:
+        // a plain Error became an opaque 500 in Studio.
+        throw new HTTPException(409, { message: "UNSAFE_RESUME_UNAVAILABLE: Re-extracting an existing book is not available in this version. Create a new book to extract it again; this book's content has been preserved." })
+      }
       const { retired, preserved } = retireWithPreservedRecordings(
         storage,
         path.join(path.resolve(booksDir), label),
@@ -189,19 +184,22 @@ export function makeBeforeRun(label: string, fromStage: StageName, toStage: Stag
         // clearExtractedData also clears step_runs
         storage.clearExtractedData()
       } else {
-        const nodes = getStageRerunClearNodes(fromStage, toStage)
+        // Content changes belong to the admitted worker: Sectioning has an
+        // explicit reset transaction; ordinary Storyboard publishes per page.
+        const nodes = fromStage === "sectioning" || fromStage === "storyboard"
+          ? [] : getStageRerunClearNodes(fromStage, toStage)
         if (nodes.length > 0) {
-          storage.clearNodesByType(nodes)
-        }
-        if (fromStage === "storyboard" && typeof storage.clearDebugImages === "function") {
-          storage.clearDebugImages()
+          withSourceGenerationTracking(storage, () => storage.clearNodesByType(nodes))
         }
         // Clear step run records for all downstream stages
-        const stagesToClear = getStageClearOrder(fromStage)
+        const stagesToClear = fromStage === "sectioning" || fromStage === "storyboard" ? [] : getStageClearOrder(fromStage)
         const stepsToClear = PIPELINE
           .filter((s) => stagesToClear.includes(s.name))
           .flatMap((s) => s.steps.map((step) => step.name))
-        storage.clearStepRuns(stepsToClear)
+        const selectedStages = new Set(STAGE_ORDER.slice(STAGE_ORDER.indexOf(fromStage), STAGE_ORDER.indexOf(toStage) + 1)
+          .filter(stage => !outputScope?.selection?.identities || outputScope.selection.identities.some(identity => OUTPUT_KIND_TO_STAGE[identity.kind] === stage)))
+        storage.clearStepRuns(stepsToClear.filter(step => selectedStages.has(STEP_TO_STAGE[step]) ||
+          (!outputScope?.selection?.identities && !SourceGeneratorStep.safeParse(step).success)))
       }
     } finally {
       storage.close()
@@ -229,6 +227,7 @@ export function createStageRoutes(
   // POST /books/:label/stages/run — Start or queue a stage-scoped run
   app.post("/books/:label/stages/run", async (c) => {
     const { label } = c.req.param()
+    requireExistingBook(label, booksDir)
 
     let body: unknown
     try {
@@ -244,28 +243,67 @@ export function createStageRoutes(
       })
     }
 
-    const { fromStage, toStage, renderOnly, pageErrorPolicy } = parsed.data
+    const { fromStage, toStage, renderOnly, pageErrorPolicy, outputScope, replaceManual, protectedReplacements, extraction } = parsed.data
     const credentials = readProviderCredentials(c)
+
+    const fromIndex = STAGE_ORDER.indexOf(fromStage)
+    const toIndex = STAGE_ORDER.indexOf(toStage)
+
+    if (isImportedAdtProjectLabel(label, booksDir)) {
+      const includesLockedStage = STAGE_ORDER
+        .slice(fromIndex, toIndex + 1)
+        .some((stage) => IMPORTED_ADT_LOCKED_STAGES.has(stage))
+      if (includesLockedStage) {
+        throw new HTTPException(409, {
+          message: "Extract, Sectioning, and Storyboard regeneration are not available while imported HTML is the source. Open Storyboard to edit the imported HTML, or run an enhancement stage.",
+        })
+      }
+    }
 
     // Fail before beforeRun clears any stage data: a run that cannot make a
     // single LLM call must not wipe the book. Scoped to the stages being run —
     // a speech-only rerun must not demand the text default's key, and a
     // per-step model override must be credentialed too, not just the default.
     // Keyless providers pass through.
-    const fromIndex = STAGE_ORDER.indexOf(fromStage)
-    const toIndex = STAGE_ORDER.indexOf(toStage)
-    assertStageRunModelCredentials(
-      loadBookConfig(label, booksDir, configPath),
-      fromIndex <= toIndex ? STAGE_ORDER.slice(fromIndex, toIndex + 1) : STAGE_ORDER,
-      credentials,
-    )
+    const config = loadBookConfig(label, booksDir, configPath)
+    const requestedStages = (fromIndex <= toIndex ? STAGE_ORDER.slice(fromIndex, toIndex + 1) : STAGE_ORDER)
+      .filter(stage => !outputScope?.selection?.identities || outputScope.selection.identities.some(identity => OUTPUT_KIND_TO_STAGE[identity.kind] === stage))
+    // Fixed Storyboard uses extracted positioned content, with no model call.
+    // Sectioning and any other requested generative stages still need keys.
+    const modelStages = isFixedLayoutBook(config)
+      ? requestedStages.filter((stage) => stage !== "storyboard") : requestedStages
+    assertStageRunModelCredentials(config, modelStages, credentials)
 
     console.log(
       `[stages] ${label}: ${fromStage}→${toStage}${renderOnly ? " (render-only)" : ""} ` +
       `credentialProviders=${Object.keys(credentials).join(",") || "(none)"}`,
     )
 
-    const clearData = makeBeforeRun(label, fromStage, toStage, booksDir)
+    const { active: activeRun, queue } = stageService.getStatus(label)
+    // SPEC-0003 RAC-22/23: a retry or replace is never queued. It is bound to
+    // the book as it is now, which the run ahead of it may change.
+    if (extraction && extraction.action !== "resume" && (activeRun?.status === "running" || activeRun?.status === "cancelling" || queue.length > 0)) {
+      throw new ExtractionAdmissionError("EXTRACTION_RERUN_STALE")
+    }
+    if (activeRun?.status !== "running" && activeRun?.status !== "cancelling") {
+      withBookWriter(path.join(path.resolve(booksDir), parseBookLabel(label)), () => {
+        prepareSectioningRun(label, booksDir, fromStage, toStage, configPath, extraction)
+        const storage = createBookStorage(label, booksDir)
+        try {
+          admitSectioningRun(storage, label, booksDir, { fromStage, toStage, replaceManual, protectedReplacements, outputScope }, configPath, promptsDir)
+        }
+        finally { storage.close() }
+      })
+    }
+    const prepare = makeBeforeRun(label, fromStage, toStage, booksDir, outputScope, configPath, extraction)
+    const clearData = () => {
+      const storage = createBookStorage(label, booksDir)
+      try {
+        admitSectioningRun(storage, label, booksDir, { fromStage, toStage, replaceManual, protectedReplacements, outputScope }, configPath, promptsDir)
+      }
+      finally { storage.close() }
+      prepare()
+    }
 
     const result = stageService.startStageRun(label, {
       booksDir,
@@ -275,19 +313,45 @@ export function createStageRoutes(
       configPath,
       fromStage,
       toStage,
+      outputScope,
+      replaceManual,
+      protectedReplacements,
       renderOnly,
       pageErrorPolicy,
+      extraction,
       // Queued jobs clear data when they start executing
       beforeRun: clearData,
     })
 
-    // For immediately started jobs, clear data synchronously so the
-    // frontend can refetch and see the cleared state right away.
-    if (result.status === "started") {
-      clearData()
-    }
+    return c.json({ id: result.id, status: result.status, label, fromStage, toStage })
+  })
 
-    return c.json({ status: result.status, label, fromStage, toStage })
+  // Accept retained Quiz, Glossary or TOC content as current for today's
+  // inputs (SPEC-0001 Keep). The book writer middleware admits this route, so
+  // an active run or task answers 409 instead of racing a publication.
+  app.post("/books/:label/source-generation/:stage/keep", (c) => {
+    const safeLabel = parseBookLabel(c.req.param("label"))
+    const stage = c.req.param("stage")
+    const step = SourceGeneratorStep.options.find((candidate) => STEP_TO_STAGE[candidate] === stage)
+    if (!step) throw new HTTPException(400, { message: "Keep applies to Quizzes, Glossary and Table of Contents." })
+    const storage = createBookStorage(safeLabel, booksDir)
+    try {
+      if (!storage.getLatestNodeData(step, "book")) {
+        throw new HTTPException(409, { message: "No retained content to keep. Run this stage to generate it." })
+      }
+      const kept = keepSourceGeneration(storage, step)
+      return c.json({ stage, step, inputSignature: kept.inputSignature })
+    } finally {
+      storage.close()
+    }
+  })
+
+  app.post("/books/:label/stages/skip-outputs", async (c) => {
+    const label = parseBookLabel(c.req.param("label"))
+    const parsed = OutputSkipRequest.safeParse(await c.req.json())
+    if (!parsed.success) throw new HTTPException(400, { message: "Invalid output selection" })
+    if (!stageService.skipStageOutputs(label, parsed.data.identities)) throw new HTTPException(409, { message: "No active run to skip" })
+    return c.json({ skipped: parsed.data.identities })
   })
 
   // POST /books/:label/stages/cancel — Cancel the active run. Queued runs remain queued.
@@ -383,7 +447,7 @@ export function createStageRoutes(
     const resolvedDir = path.resolve(booksDir)
     const dbPath = path.join(resolvedDir, safeLabel, `${safeLabel}.db`)
 
-    const { active } = stageService.getStatus(label)
+    const { active, runRevision, publicationAgeMs } = stageService.getStatus(label)
     // Explicitly queued stages (waiting behind the active run) — always
     // override "done" so re-runs show as queued before data is cleared.
     const queuedStages = new Set(stageService.getQueuedStages(label))
@@ -415,93 +479,151 @@ export function createStageRoutes(
       }
     }
 
-    // Read step_runs from DB (or empty if no DB)
-    let stepRunRows: Array<{ step: string; status: string; error: string | null; message: string | null }> = []
-    if (fs.existsSync(dbPath)) {
-      const db = openBookDb(dbPath)
-      try {
-        stepRunRows = db.all("SELECT step, status, error, message FROM step_runs") as typeof stepRunRows
-      } finally {
-        db.close()
+    // One synchronous read scope: retain the same database admission through
+    // status, coverage and replacement disclosure, then release on every exit.
+    const storage = fs.existsSync(dbPath) ? createBookStorage(safeLabel, booksDir) : undefined
+    try {
+      // Read step_runs from DB (or empty if no DB)
+      let stepRunRows: Array<{ step: string; status: string; error: string | null; message: string | null }> = []
+      let sourceUpdateStages: string[] = []
+      if (storage) {
+        stepRunRows = storage.getStepRuns()
+        sourceUpdateStages = getSourceGenerationUpdates(storage).map(step => STEP_TO_STAGE[step])
       }
-    }
 
-    const stepRunMap = new Map(stepRunRows.map((r) => [r.step, r]))
+      const stepRunMap = new Map(stepRunRows.map((r) => [r.step, r]))
 
-    // Build steps
-    const steps: Record<string, string> = {}
-    const stepErrors: Record<string, string> = {}
-    const stepMessages: Record<string, string> = {}
-    for (const stage of PIPELINE) {
-      for (const step of stage.steps) {
-        const row = stepRunMap.get(step.name)
-        let status = row?.status ?? "idle"
-        if (status === "running" && failedActiveSteps.has(step.name)) {
-          status = "error"
-          stepErrors[step.name] = active?.error ?? "Stage run failed"
-        }
-        steps[step.name] = status
-        if (row?.status === "error" && row.error) {
-          stepErrors[step.name] = row.error
-        }
-        // Surface the message for running steps (page X/Y) and for done steps
-        // (e.g. "Completed — 2 page(s) skipped") so a skip note survives refetch.
-        if ((status === "running" || status === "done") && row?.message) {
-          stepMessages[step.name] = row.message
+      // Build steps
+      const steps: Record<string, string> = {}
+      const stepErrors: Record<string, string> = {}
+      const stepMessages: Record<string, string> = {}
+      for (const stage of PIPELINE) {
+        for (const step of stage.steps) {
+          const row = stepRunMap.get(step.name)
+          let status = row?.status ?? "idle"
+          if (status === "running" && failedActiveSteps.has(step.name)) {
+            status = "error"
+            stepErrors[step.name] = active?.error ?? "Stage run failed"
+          }
+          steps[step.name] = status
+          if (row?.status === "error" && row.error) {
+            stepErrors[step.name] = row.error
+          }
+          // Surface the message for running steps (page X/Y) and terminal steps
+          // (e.g. "Completed — 2 page(s) skipped") so a skip note survives refetch.
+          if ((status === "running" || status === "done" || status === "skipped") && row?.message) {
+            stepMessages[step.name] = row.message
+          }
         }
       }
-    }
 
-    // Derive stage state from steps.
-    // Two sources of "queued":
-    //   queuedStages — explicit queue items waiting behind the active run.
-    //     These always override done (re-run data not yet cleared).
-    //   activeRunRange — stages within the currently executing job.
-    //     These only show as queued if their steps haven't completed yet.
-    const stages: Record<string, string> = {}
-    for (const stage of PIPELINE) {
-      const ss = stage.steps.map((s) => steps[s.name])
-      const allComplete = ss.length > 0 && ss.every((s) => s === "done" || s === "skipped")
-      if (ss.some((s) => s === "running")) {
-        stages[stage.name] = "running"
-      } else if (queuedStages.has(stage.name)) {
-        stages[stage.name] = "queued"
-      } else if (allComplete) {
-        stages[stage.name] = "done"
-      } else if (activeRunRange.has(stage.name)) {
-        stages[stage.name] = "queued"
-      } else if (ss.some((s) => s === "error")) {
-        stages[stage.name] = "error"
-      } else {
-        stages[stage.name] = "idle"
+      let coverage: ReturnType<typeof storyboardCoverage> | undefined
+      let packagedComplete = false
+      if (storage) {
+        const config = loadBookConfig(safeLabel, booksDir, configPath)
+        const pageIds = activeSectioningPages(storage, config, path.dirname(dbPath)).map(page => page.pageId)
+        coverage = currentStoryboardCoverage(storage, path.dirname(dbPath), pageIds)
+        if (currentStoryboardSourceWarnings(storage, path.dirname(dbPath), pageIds).length) sourceUpdateStages.push("storyboard")
+        packagedComplete = storyboardPackageComplete(storage, path.dirname(dbPath), pageIds, config)
+        if (!coverage.complete && ["done", "skipped"].includes(steps["web-rendering"])) steps["web-rendering"] = "idle"
       }
-    }
 
-    // Check if ADT is packaged (preview stage)
-    const adtDir = path.join(resolvedDir, safeLabel, "adt")
-    if (fs.existsSync(adtDir)) stages.preview = "done"
+      // Derive stage state from steps.
+      // Two sources of "queued":
+      //   queuedStages — explicit queue items waiting behind the active run.
+      //     These always override done (re-run data not yet cleared).
+      //   activeRunRange — stages within the currently executing job.
+      //     These only show as queued if their steps haven't completed yet.
+      const stages: Record<string, string> = {}
+      for (const stage of PIPELINE) {
+        const ss = stage.steps.map((s) => steps[s.name])
+        const allComplete = ss.length > 0 && ss.every((s) => s === "done" || s === "skipped")
+        if (ss.some((s) => s === "running")) {
+          stages[stage.name] = "running"
+        } else if (queuedStages.has(stage.name)) {
+          stages[stage.name] = "queued"
+        } else if (allComplete) {
+          stages[stage.name] = "done"
+        } else if (activeRunRange.has(stage.name)) {
+          stages[stage.name] = "queued"
+        } else if (ss.some((s) => s === "error")) {
+          stages[stage.name] = "error"
+        } else {
+          stages[stage.name] = "idle"
+        }
+      }
 
-    const hasStepErrors = Object.keys(stepErrors).length > 0
-    const hasStepMessages = Object.keys(stepMessages).length > 0
-    const error = active?.error ?? (hasStepErrors ? formatStepErrors(stepErrors) : null)
+      // Check if ADT is packaged (preview stage)
+      if (packagedComplete) stages.preview = "done"
 
-    // Expose the run's job status so `isCancelling` (and any future run-level
-    // state) survives a refresh, and any pending page-error decisions so the
-    // decision dialog can be recovered via polling after a reconnect/F5.
-    const runStatus = active?.status ?? "idle"
-    const pendingDecisions = decisions.getPendingDecisions(label)
-    const skippedPages = decisions.getSkippedPages(label)
+      const hasStepErrors = Object.keys(stepErrors).length > 0
+      const hasStepMessages = Object.keys(stepMessages).length > 0
+      const error = active?.error ?? (hasStepErrors ? formatStepErrors(stepErrors) : null)
 
-    return c.json({
-      stages,
-      steps,
-      error,
-      stepErrors: hasStepErrors ? stepErrors : null,
-      stepMessages: hasStepMessages ? stepMessages : null,
-      runStatus,
-      pendingDecisions,
-      skippedPages,
-    })
+      // Expose the run's job status so `isCancelling` (and any future run-level
+      // state) survives a refresh, and any pending page-error decisions so the
+      // decision dialog can be recovered via polling after a reconnect/F5.
+      const runStatus = active?.status ?? "idle"
+      const pendingDecisions = decisions.getPendingDecisions(label)
+      const skippedPages = decisions.getSkippedPages(label)
+
+      let protectedWork: Array<import("@adt/types").AuthoredReplacement & { pageNumber?: number }> = []
+      if (storage) {
+        const numbers = new Map(activeSectioningPages(storage, loadBookConfig(safeLabel, booksDir, configPath), path.dirname(dbPath)).map((p) => [p.pageId, p.pageNumber]))
+        const records = protectedAuthoredRecords(storage)
+        let signature: string | undefined
+        if (records.some(record => record.node === "page-sectioning")) {
+          try { signature = sectioningReplacementSignature(storage, safeLabel, booksDir, configPath, promptsDir) }
+          catch (error) {
+            // An unavailable replacement receipt must not hide usable status or
+            // prevent a genuine no-op. Admission still refuses replacement.
+            if (!(error instanceof AuthoredReplacementError)) throw error
+          }
+        }
+        protectedWork = records.filter(record => record.node !== "page-sectioning" || numbers.has(record.itemId))
+          .map(record => ({ ...record, ...(record.node === "page-sectioning" ? { sectioningInputSignature: signature } : {}), pageNumber: numbers.get(record.itemId) }))
+      }
+      // SPEC-0003 RAC-24: which Extract re-run actions this book allows. Read
+      // in the same admission; a failure here must not hide the rest of status.
+      let extractRerun: ExtractRerunStatus = { actions: [], attemptId: null, contentToken: null, blockedReason: null }
+      if (storage) {
+        const runActive = active?.status === "running" || active?.status === "cancelling" || queuedStages.size > 0
+        try { extractRerun = readExtractRerunStatus(storage, runActive, () => currentExtractionInputs(safeLabel, booksDir, configPath)) }
+        catch (error) {
+          console.error(`[stages] ${safeLabel}: Extract re-run availability could not be read: ${error instanceof Error ? error.message : String(error)}`)
+          extractRerun = { actions: [], attemptId: null, contentToken: null, blockedReason: "unrecognized-content" }
+        }
+      }
+      // What the confirmation of a replace must state (RAC-23/24). Read after
+      // the content token above: a write between the two reads leaves a token
+      // older than these counts, so confirming them is refused, never accepted.
+      // A failure to count must not hide the rest of status either: the
+      // replace stays offered and its confirmation is shown without counts.
+      let extractRerunDiscards: ExtractRerunDiscards | null = null
+      if (extractRerun.actions.includes("replace")) {
+        try { extractRerunDiscards = storage?.countExtractDiscards?.() ?? null }
+        catch (error) {
+          console.error(`[stages] ${safeLabel}: what an Extract replace discards could not be counted: ${error instanceof Error ? error.message : String(error)}`)
+        }
+      }
+      return c.json({
+        protectedWork,
+        coverage,
+        stages,
+        steps,
+        extractRerun,
+        extractRerunDiscards,
+        sourceUpdateStages,
+        error,
+        stepErrors: hasStepErrors ? stepErrors : null,
+        stepMessages: hasStepMessages ? stepMessages : null,
+        runStatus,
+        runRevision,
+        publicationAgeMs,
+        pendingDecisions,
+        skippedPages,
+      })
+    } finally { storage?.close() }
   })
 
   // GET /books/:label/stages/status — Always-on SSE stream for stage run events.
@@ -525,6 +647,11 @@ export function createStageRoutes(
           done = true
           unsubscribe()
         })
+
+        // Flush a frame after registration even when no new progress arrives.
+        // Reconnecting clients may have missed an already committed page.
+        try { await stream.writeSSE({ event: "ready", data: JSON.stringify({ label, runStatus: stageService.getStatus(label).active?.status ?? "idle" }) }) }
+        catch { done = true; unsubscribe(); return }
 
         // Keep streaming until the client disconnects
         while (!done) {
@@ -555,6 +682,7 @@ export function createStageRoutes(
                   data: JSON.stringify({
                     label: event.label,
                     error: event.error,
+                    code: event.code,
                   }),
                 })
               } else if (event.type === "stage-run-cancelled") {

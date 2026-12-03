@@ -1,3 +1,5 @@
+import { bookWriterMiddleware } from "../middleware/book-writer.js"
+import { assertEditVersion } from "../services/catalog-output-service.js"
 import fs from "node:fs"
 import path from "node:path"
 import { Hono } from "hono"
@@ -7,6 +9,7 @@ import {
   ContentNodeData,
   EditableActivity,
   EditableActivitiesEntity,
+  AuthoredSaveGuard,
   EDITABLE_ACTIVITY_NODE,
   PageSectioningOutput,
   WebRenderingOutput,
@@ -15,6 +18,7 @@ import {
 } from "@adt/types"
 import { createBookStorage } from "@adt/storage"
 import {
+  withLegacyRenderingOwnership,
   extractEditableActivity,
   supportsEditableActivity,
   buildActivityOutline,
@@ -95,6 +99,7 @@ export function createEditableActivitiesRoutes(
   configPath?: string,
 ): Hono {
   const app = new Hono()
+  app.use("/books/:label/*", bookWriterMiddleware(booksDir))
 
   // GET — the page's editable activities (empty when none exist yet).
   app.get("/books/:label/pages/:pageId/editable-activities", (c) => {
@@ -107,7 +112,7 @@ export function createEditableActivitiesRoutes(
       const parsed = row ? EditableActivitiesEntity.safeParse(row.data) : null
       return c.json({
         activities: parsed?.success ? parsed.data.activities : {},
-        version: row?.version ?? 0,
+        version: row?.version ?? storage.getSelectedNodeVersion(EDITABLE_ACTIVITY_NODE, pageId) ?? 0,
         // The accent activities render with when no per-activity override is
         // set — lets the editor show the effective color, not a placeholder.
         paletteAccent: bookPaletteAccent(safeLabel, storage),
@@ -127,6 +132,8 @@ export function createEditableActivitiesRoutes(
     if (body === null) {
       throw new HTTPException(400, { message: "Invalid JSON body." })
     }
+    const guard = AuthoredSaveGuard.safeParse(body)
+    if (!guard.success) throw new HTTPException(400, { message: "baseVersion is required for structural edits" })
     const parsed = EditableActivitiesEntity.safeParse(body)
     if (!parsed.success) {
       const details = parsed.error.issues
@@ -148,7 +155,10 @@ export function createEditableActivitiesRoutes(
 
     const storage = createBookStorage(safeLabel, booksDir)
     try {
-      const version = storage.putNodeData(EDITABLE_ACTIVITY_NODE, pageId, parsed.data)
+      const version = storage.transaction(() => {
+        assertEditVersion(storage.getSelectedNodeVersion(EDITABLE_ACTIVITY_NODE, pageId) ?? undefined, guard.data.baseVersion)
+        return storage.putNodeData(EDITABLE_ACTIVITY_NODE, pageId, parsed.data)
+      })
       return c.json({ version })
     } finally {
       storage.close()
@@ -172,7 +182,7 @@ export function createEditableActivitiesRoutes(
         const renderRow = storage.getLatestNodeData("web-rendering", pageId)
         const rendering = renderRow ? WebRenderingOutput.safeParse(renderRow.data) : null
         const section = rendering?.success
-          ? rendering.data.sections.find((s) => s.sectionIndex === sectionIndex)
+          ? withLegacyRenderingOwnership(storage, pageId, rendering.data, true).sections.find((s) => s.sectionIndex === sectionIndex)
           : undefined
         if (!renderRow || !section) {
           return c.json({
@@ -234,7 +244,7 @@ export function createEditableActivitiesRoutes(
         if (!rendering.success) {
           throw new HTTPException(500, { message: "Invalid rendering data" })
         }
-        const section = rendering.data.sections.find((s) => s.sectionIndex === sectionIndex)
+        const section = withLegacyRenderingOwnership(storage, pageId, rendering.data, true).sections.find((s) => s.sectionIndex === sectionIndex)
         if (!section) {
           throw new HTTPException(404, { message: `Section not found: ${sectionIndex}` })
         }

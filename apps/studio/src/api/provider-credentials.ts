@@ -1,4 +1,8 @@
-import type { AiModality, ProviderDescriptor } from "@adt/types"
+import {
+  applySharedCredentialFallbacks,
+  type AiModality,
+  type ProviderDescriptor,
+} from "@adt/types"
 
 /** Credential values keyed by provider id, then manifest field key. */
 export type ProviderCredentialValues = Record<string, Record<string, string>>
@@ -84,17 +88,19 @@ export function checkModelModalitySupport(
   modelId: string,
   modality: AiModality,
 ): ModelModalitySupport {
-  const trimmed = modelId.trim()
-  const separator = trimmed.indexOf(":")
-  const providerId = (
-    separator === -1 ? "openai" : trimmed.slice(0, separator)
-  ).toLowerCase()
+  const providerId = providerIdOfModel(modelId.trim())
   const provider = providers.find(({ manifest }) => manifest.id === providerId)
   if (!provider) return { ok: false, providerId, reason: "unknown-provider" }
   if (!provider.manifest.modalities.includes(modality)) {
     return { ok: false, providerId, reason: "unsupported-modality" }
   }
   return { ok: true, providerId }
+}
+
+/** Provider id of a model id; a bare model id is an OpenAI model. */
+export function providerIdOfModel(modelId: string): string {
+  const separator = modelId.indexOf(":")
+  return (separator === -1 ? "openai" : modelId.slice(0, separator)).toLowerCase()
 }
 
 /** Resolve availability for the effective provider/model exposed by `/providers`. */
@@ -107,10 +113,7 @@ export function isAiOperationAvailable(
 ): boolean {
   const effectiveModel = modelId?.trim() || defaults[modality]?.trim()
   if (!effectiveModel) return false
-  const separator = effectiveModel.indexOf(":")
-  const providerId = (
-    separator === -1 ? "openai" : effectiveModel.slice(0, separator)
-  ).toLowerCase()
+  const providerId = providerIdOfModel(effectiveModel)
   const provider = providers.find(({ manifest }) => manifest.id === providerId)
   return Boolean(
     provider &&
@@ -119,8 +122,12 @@ export function isAiOperationAvailable(
   )
 }
 
-/** Read current and legacy storage keys declared by each provider. */
-export function readProviderCredentialsFromStorage(
+/**
+ * Read current and legacy storage keys declared by each provider — a
+ * provider's own stored values only, which is what the Settings editors show
+ * and write. Prefer {@link readProviderCredentialsFromStorage} everywhere else.
+ */
+export function readOwnProviderCredentialsFromStorage(
   providers: readonly ProviderDescriptor[],
   storage: CredentialStorage,
 ): ProviderCredentialValues {
@@ -141,6 +148,23 @@ export function readProviderCredentialsFromStorage(
   }
 
   return credentials
+}
+
+/**
+ * Effective credentials: each provider's own stored values plus the shared
+ * fallbacks the manifests declare (`sharedWith`), so Gemini Speech shows as
+ * available with only the Google key stored. For availability checks only —
+ * request headers carry own values (see `buildApiHeaders` in client.ts) and
+ * the API applies the fallback itself.
+ */
+export function readProviderCredentialsFromStorage(
+  providers: readonly ProviderDescriptor[],
+  storage: CredentialStorage,
+): ProviderCredentialValues {
+  return applySharedCredentialFallbacks(
+    providers.map(({ manifest }) => manifest),
+    readOwnProviderCredentialsFromStorage(providers, storage),
+  )
 }
 
 /** Write the canonical key and clear legacy copies so stale values cannot return. */
