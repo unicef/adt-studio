@@ -103,7 +103,7 @@ export function ModeChoice({ onAuto, onManual, entrance = true }: { onAuto: () =
   }
 
   return (
-    <div className={cn("lc-root flex h-full min-h-0 flex-1 flex-col", !entrance && "[&_.st-in]:animate-none")}>
+    <div data-st-picked={picked ?? undefined} className={cn("lc-root flex h-full min-h-0 flex-1 flex-col", !entrance && "[&_.st-in]:animate-none")}>
       <FlowTopBar title={t`Add Book`} contentWidth={(wide ? 880 : 760) * scale} />
       <div ref={scroller} className="flex flex-1 flex-col overflow-y-auto">
         <div className="m-auto flex w-full max-w-[760px] flex-col px-4 py-10 sm:px-6 lg:max-w-[880px]" style={{ zoom: scale } as CSSProperties}>

@@ -17,7 +17,7 @@ type Mode = "choose" | "auto" | "manual"
  * the wizard with the PDF (and the setup so far) kept, and the wizard's back returns to Guided; a
  * wizard opened from the choice starts at its presets, and its back returns to the choice.
  * Leaving the choice is a morph (start/start.css): the assistant's option becomes its bubble, the
- * wizard's option grows into the wizard.
+ * wizard's option grows into the wizard's page under the top bar, which stays still.
  */
 export function AddBookFlow() {
   const { setPhase, setCurrentStep } = useWizard()
@@ -71,7 +71,8 @@ export function AddBookFlow() {
         </div>
       )}
       {mode === "manual" && (
-        <div className="flex h-full min-h-0 flex-1 flex-col" style={growing ? { viewTransitionName: "st-grow" } : undefined}>
+        // While the wizard's option grows into it, its top bar and its page are the morph's other ends (start.css).
+        <div className="flex h-full min-h-0 flex-1 flex-col" data-st-grow={growing || undefined}>
           <BookCreationWizard
             onBackFromPresets={() => {
               const back = () => {

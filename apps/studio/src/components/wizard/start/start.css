@@ -35,7 +35,7 @@
  * timings). Into the assistant: the chosen card becomes the assistant's bubble (gd-bubble) and its
  * picture of the assistant becomes the avatar beside it (gd-orb). Doubled :root so these win over
  * guided.css's base timings, whatever order the two files load in. Into the classic wizard: the card
- * grows into the whole page (st-grow). The card's surface (its colour and corners) is drawn on the moving snapshot pair, so
+ * grows into the page under the top bar (st-grow, below). The card's surface (its colour and corners) is drawn on the moving snapshot pair, so
  * its shape morphs while the words inside crossfade.
  */
 :root:root[data-gd-morph="start"]::view-transition-group(*) { animation-duration: 0.5s; animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1); }
@@ -43,13 +43,28 @@
 :root:root[data-gd-morph="start"]::view-transition-image-pair(st-grow) { --st-card: var(--card); background: var(--st-card); border-radius: 20px; overflow: clip; }
 :root:root.dark[data-gd-morph="start"]::view-transition-image-pair(gd-bubble),
 :root:root.dark[data-gd-morph="start"]::view-transition-image-pair(st-grow) { --st-card: color-mix(in oklab, var(--muted) 80%, var(--border)); }
-/* Growing into the wizard, the card takes on the page's colour and loses its corners as it fills the window. */
-:root:root[data-gd-morph="start"]::view-transition-image-pair(st-grow) { animation: st-grow 0.5s cubic-bezier(0.32, 0.72, 0, 1) both; }
-@keyframes st-grow { from { background: var(--st-card); border-radius: 20px; } to { background: var(--background); border-radius: 0; } }
-:root:root[data-gd-morph="start"]::view-transition-old(gd-bubble),
-:root:root[data-gd-morph="start"]::view-transition-old(st-grow) { animation: st-fade-out 0.16s ease-in both; }
+/*
+ * Growing into the wizard: the top bar stays put (st-topbar: its words just crossfade), and the card grows
+ * into the page under it (st-grow), taking on the page's colour and losing its corners. The card's
+ * words leave at once at their own size; the wizard is revealed at its own size as the shape opens
+ * (never stretched or squeezed), then settles in.
+ */
+[data-st-picked="manual"] > header,
+[data-st-grow] > div > header { view-transition-name: st-topbar; }
+[data-st-grow] > div > header + div { view-transition-name: st-grow; }
+:root:root[data-gd-morph="start"]::view-transition-group(st-topbar) { animation: none; }
+:root:root[data-gd-morph="start"]::view-transition-old(st-topbar) { animation: st-fade-out 0.14s ease-in both; }
+:root:root[data-gd-morph="start"]::view-transition-new(st-topbar) { animation: st-fade-in 0.22s ease-out 0.06s both; }
+:root:root[data-gd-morph="start"]::view-transition-group(st-grow) { animation-duration: 0.55s; }
+:root:root[data-gd-morph="start"]::view-transition-image-pair(st-grow) { animation: st-grow 0.55s cubic-bezier(0.32, 0.72, 0, 1) both; }
+@keyframes st-grow { from { background: var(--st-card); border-radius: 20px; } 60% { border-radius: 12px; } to { background: var(--background); border-radius: 0; } }
+:root:root[data-gd-morph="start"]::view-transition-old(st-grow),
+:root:root[data-gd-morph="start"]::view-transition-new(st-grow) { width: 100%; height: 100%; object-fit: none; object-position: center top; }
+:root:root[data-gd-morph="start"]::view-transition-old(st-grow) { animation: st-fade-out 0.12s ease-in both; }
+:root:root[data-gd-morph="start"]::view-transition-new(st-grow) { animation: st-rise-in 0.42s cubic-bezier(0.32, 0.72, 0, 1) 0.07s both; }
+@keyframes st-rise-in { from { opacity: 0; transform: translateY(14px); } }
+:root:root[data-gd-morph="start"]::view-transition-old(gd-bubble) { animation: st-fade-out 0.16s ease-in both; }
 :root:root[data-gd-morph="start"]::view-transition-new(gd-bubble) { animation: st-fade-in 0.3s ease-out 0.2s both; }
-:root:root[data-gd-morph="start"]::view-transition-new(st-grow) { animation: st-fade-in 0.3s ease-out 0.12s both; }
 /* The picture shrinks whole into the avatar (not cropped like the other snapshots). */
 :root:root[data-gd-morph="start"]::view-transition-old(gd-orb),
 :root:root[data-gd-morph="start"]::view-transition-new(gd-orb) { width: 100%; height: 100%; object-fit: contain; object-position: center; }
