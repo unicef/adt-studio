@@ -13,7 +13,7 @@ import {
   type ReaderUiLayout,
 } from "@adt/types"
 import { api } from "@/api/client"
-import { readerSourceKey, readerSourcePrefix } from "../ReaderWorkspace/use-reader-workspace"
+import { readerSourceKey, readerSourcePrefix } from "../lib/reader-source"
 import { normalizeReaderUi, sameReaderUi } from "../lib/normalize"
 
 export const READER_UI_PATH = "reader-ui.json"

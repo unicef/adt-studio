@@ -1,4 +1,3 @@
-export const RELOAD_STYLES_MESSAGE = "adt-studio/reload-styles"
 export const RUNTIME_ERROR_MESSAGE = "adt-runtime/error"
 
 export interface ComponentSource {
@@ -35,22 +34,3 @@ export function reportRuntimeError(error: unknown, componentStack: string | null
   )
 }
 
-export function reloadStylesheets(doc: Document = document): number {
-  const links = [...doc.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href*="tailwind_output.css"]')]
-  for (const link of links) {
-    const url = new URL(link.href, doc.baseURI)
-    url.searchParams.set("v", String(Date.now()))
-    link.href = url.toString()
-  }
-  return links.length
-}
-
-export function subscribeReaderSourcePreview(): () => void {
-  if (typeof window === "undefined" || window.parent === window) return () => {}
-  const handler = (event: MessageEvent) => {
-    if (event.source !== window.parent) return
-    if ((event.data as { type?: unknown } | null)?.type === RELOAD_STYLES_MESSAGE) reloadStylesheets()
-  }
-  window.addEventListener("message", handler)
-  return () => window.removeEventListener("message", handler)
-}

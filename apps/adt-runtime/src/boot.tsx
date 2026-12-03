@@ -8,7 +8,6 @@ import { Provider as JotaiProvider, getDefaultStore } from "jotai"
 import { ChromeRoot } from "@/app/ChromeRoot"
 import { NavRoot } from "@/app/NavRoot"
 import { ChromeErrorBoundary } from "@/app/ChromeErrorBoundary"
-import { subscribeReaderSourcePreview } from "@/features/reader-source/preview"
 import {
   bootRuntime,
   subscribeLanguageChanges,
@@ -53,7 +52,6 @@ function mount(): void {
   // Opt in before React mounts: the prefetcher must know this reader owns
   // navigation even while boot is still fetching its manifests.
   const unsubSoftNav = subscribeSoftNavHistory()
-  const unsubReaderPreview = subscribeReaderSourcePreview()
 
   const chromeRoot = createRoot(interfaceContainer)
   chromeRoot.render(
@@ -77,15 +75,7 @@ function mount(): void {
     </React.StrictMode>,
   )
 
-  const runtime = {
-    booted: true,
-    chromeRoot,
-    navRoot,
-    unsubscribe: () => {
-      unsubSoftNav()
-      unsubReaderPreview()
-    },
-  }
+  const runtime = { booted: true, chromeRoot, navRoot, unsubscribe: unsubSoftNav }
   window.__adtRuntime = runtime
 
   // Async boot — load config + translations + manifests, then signal
@@ -103,7 +93,6 @@ function mount(): void {
         unsubPreview()
         unsubReaderUi()
         unsubSoftNav()
-        unsubReaderPreview()
       }
     })
     .catch((err) => {

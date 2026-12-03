@@ -16,12 +16,12 @@ import { ReaderPreviewFrame } from "./components/ReaderPreviewFrame"
 import { SaveBar } from "./components/SaveBar"
 import { useReaderPreview } from "./hooks/use-reader-preview"
 import { useReaderUiDraft } from "./hooks/use-reader-ui-draft"
-import { useReaderWorkspace } from "./ReaderWorkspace/use-reader-workspace"
+import { useReaderSourceMode } from "./hooks/use-reader-source-mode"
 
 export function ReaderView({ bookLabel }: { bookLabel: string }) {
   const { t } = useLingui()
   const { data: pages, isLoading } = usePages(bookLabel)
-  const workspace = useReaderWorkspace(bookLabel)
+  const sourceMode = useReaderSourceMode(bookLabel)
   const draft = useReaderUiDraft(bookLabel)
   const preview = useReaderPreview(bookLabel, draft.value)
   const [optionsOpen, setOptionsOpen] = useState(false)
@@ -41,16 +41,15 @@ export function ReaderView({ bookLabel }: { bookLabel: string }) {
     return <StageBlockedState bookLabel={bookLabel} reason="storyboard-missing" stageLabel={<Trans>Reader</Trans>} />
   }
 
-  const followsGlobal = workspace.tree.data?.followsGlobal
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       {headerSlotEl ? createPortal(<HeaderControls device={device} onDeviceChange={setDevice} />, headerSlotEl) : null}
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-background px-3 py-1.5 text-xs">
         <Globe className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-        {followsGlobal === false ? (
+        {sourceMode.followsGlobal === false ? (
           <>
             <span><Trans>This book has its own reader. Global changes no longer reach it.</Trans></span>
-            <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={workspace.followGlobal.isPending} onClick={() => workspace.followGlobal.mutate()}>
+            <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={sourceMode.followGlobal.isPending} onClick={() => sourceMode.followGlobal.mutate()}>
               <Trans>Follow the global reader again</Trans>
             </Button>
           </>

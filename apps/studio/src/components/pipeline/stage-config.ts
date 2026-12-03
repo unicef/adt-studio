@@ -77,7 +77,7 @@ export const STAGE_DESCRIPTIONS: Record<NonBookStageSlug, string> = {
   speech: "Generate audio narration for the book content.",
   "sign-language": "Upload and assign sign language videos to book pages.",
   validation: "Run whole-book validation checks and configure accessibility assessment settings.",
-  reader: "Edit the reader interface source and preview it.",
+  reader: "Customize how the reader looks and preview it.",
   preview: "Package and preview the final ADT web application.",
   publish: "Put the book online for readers and reviewers, and manage the link, code and versions.",
   export: "Export packaged ADTs and related artifacts for delivery.",

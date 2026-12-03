@@ -71,9 +71,6 @@ msgstr "(aktiv)"
 msgid "(base)"
 msgstr "(bazë)"
 
-msgid "(current)"
-msgstr "(aktuale)"
-
 msgid "(default)"
 msgstr "(parazgjedhje)"
 
@@ -89,9 +86,6 @@ msgstr "(pa objektiv)"
 #. placeholder {0}: sections[0].pageNumber
 msgid "(p.{0})"
 msgstr "(f.{0})"
-
-msgid "(reverted)"
-msgstr "(e rikthyer)"
 
 msgid "(template)"
 msgstr "(shabllon)"
@@ -2842,9 +2836,6 @@ msgstr "Ka ndryshuar që nga eksportimi"
 msgid "Changes detected"
 msgstr "U zbuluan ndryshime"
 
-msgid "Changes here reach every book that has not customized its own reader. Every save is a new version you can restore."
-msgstr "Ndryshimet këtu arrijnë në çdo libër që nuk e ka përshtatur lexuesin e vet. Çdo ruajtje është një version i ri që mund ta rikthesh."
-
 msgid "Changes not saved"
 msgstr "Ndryshimet nuk janë ruajtur"
 
@@ -2955,12 +2946,6 @@ msgstr "zgjedhje"
 
 msgid "Choose a beta release to install."
 msgstr "Zgjidhni një version beta për ta instaluar."
-
-msgid "Choose a file on the left or click an element in the preview."
-msgstr "Zgjidh një skedar majtas ose kliko një element në parapamje."
-
-msgid "Choose a file on the left to edit the global reader."
-msgstr "Zgjidh një skedar majtas për të ndryshuar lexuesin global."
 
 msgid "Choose a PDF"
 msgstr "Zgjidh një PDF"
@@ -3133,9 +3118,6 @@ msgstr "Klonifikimi dështoi"
 msgid "Close"
 msgstr "Mbyll"
 
-msgid "Close {name}"
-msgstr "Mbyll {name}"
-
 msgid "Close edit panel"
 msgstr "Mbyll panelin e redaktimit"
 
@@ -3271,9 +3253,6 @@ msgstr "Krahasoni versionin aktual me një version të zgjedhur në të njëjtë
 
 msgid "Compare versions"
 msgstr "Krahaso versionet"
-
-msgid "Compare with the default version"
-msgstr "Krahaso me versionin e paracaktuar"
 
 msgid "Compared with fallback prompt."
 msgstr "Krahasuar me prompt-in fallback."
@@ -3935,8 +3914,8 @@ msgstr "Seksion i personalizuar {index}"
 msgid "Custom stylesheet"
 msgstr "Fletë stili e personalizuar"
 
-msgid "Customized in this book"
-msgstr "I përshtatur në këtë libër"
+msgid "Customize how the reader looks and preview it."
+msgstr "Përshtat pamjen e lexuesit dhe shihe në parapamje."
 
 msgid "Cut a region out of any page"
 msgstr "Prit një zonë nga çdo faqe"
@@ -4003,9 +3982,6 @@ msgstr "Parazgjedhje (trashëgo)"
 
 msgid "Default (no text detected yet)"
 msgstr "Parazgjedhje (ende nuk u zbulua tekst)"
-
-msgid "Default changed since customized"
-msgstr "I paracaktuari ndryshoi pas përshtatjes"
 
 msgid "Default guidance"
 msgstr "Udhëzimi i parazgjedhur"
@@ -4635,9 +4611,6 @@ msgstr "Redakto faqet e përbashkëta"
 msgid "Edit the Liquid/HTML template below. Changes are saved when you click Save."
 msgstr "Modifiko shabllonin Liquid/HTML më poshtë. Ndryshimet ruhen kur klikon Ruaj."
 
-msgid "Edit the reader interface source and preview it."
-msgstr "Ndrysho kodin e ndërfaqes së lexuesit dhe shihe në parapamje."
-
 msgid "Edit this image"
 msgstr "Redakto këtë imazh"
 
@@ -4962,9 +4935,6 @@ msgstr "Skadimi"
 msgid "Explain the term in simple language."
 msgstr "Shpjegoni termin në gjuhë të thjeshtë."
 
-msgid "Explorer"
-msgstr "Eksploruesi"
-
 msgid "Export"
 msgstr "Eksporto"
 
@@ -5239,9 +5209,6 @@ msgstr "Filtro sipas ID-së së imazhit..."
 
 msgid "Filter by item ID..."
 msgstr "Filtro sipas ID-së së artikullit..."
-
-msgid "Filter files..."
-msgstr "Filtro skedarët..."
 
 msgid "Filter pages…"
 msgstr "Filtro faqet…"
@@ -5710,9 +5677,6 @@ msgstr "GitHub"
 msgid "Give it to your AI assistant together with the unzipped archive."
 msgstr "Jepjani asistentit tuaj IA së bashku me arkivin e shpaketuar."
 
-msgid "Global customization"
-msgstr "Përshtatje globale"
-
 msgid "Global prompt reset to default."
 msgstr "Prompti global u resetua në parazgjedhje."
 
@@ -5724,9 +5688,6 @@ msgstr "Promptet globale"
 
 msgid "Global Prompts"
 msgstr "Promptet globale"
-
-msgid "Global reader"
-msgstr "Lexuesi global"
 
 msgid "Glossary"
 msgstr "Glosarit"
@@ -5751,9 +5712,6 @@ msgstr "Prompt i Glosariumit"
 
 msgid "Glossary words and their definitions."
 msgstr "Fjalët e glosarit dhe përkufizimet e tyre."
-
-msgid "Go back to the default version of this file"
-msgstr "Kthehu te versioni i paracaktuar i këtij skedari"
 
 msgid "Go to {stageLabel}"
 msgstr "Shko te {stageLabel}"
@@ -5968,9 +5926,6 @@ msgstr "Këshillë kur gabon (mos e zbulo përgjigjen)"
 
 msgid "História e Sociedade - Vol. 1"
 msgstr "História e Sociedade - Vol. 1"
-
-msgid "History"
-msgstr "Historiku"
 
 msgid "History recovery"
 msgstr "Rikuperimi i historikut"
@@ -7007,17 +6962,8 @@ msgstr "Duke ngarkuar eksportimin..."
 msgid "Loading feedback"
 msgstr "Po ngarkohen komentet"
 
-msgid "Loading file..."
-msgstr "Po ngarkohet skedari..."
-
-msgid "Loading files..."
-msgstr "Po ngarkohen skedarët..."
-
 msgid "Loading glossary..."
 msgstr "Duke ngarkuar glosarin..."
-
-msgid "Loading history..."
-msgstr "Po ngarkohet historiku..."
 
 msgid "Loading image..."
 msgstr "Duke ngarkuar imazhin..."
@@ -8142,9 +8088,6 @@ msgstr "Nuk ka ende sesione vërtetimi rishikuesi të filluara. Hapni Pamjen Par
 msgid "No saved prompt versions yet."
 msgstr "Nuk ka ende versione prompti të ruajtura."
 
-msgid "No saved versions yet."
-msgstr "Ende nuk ka versione të ruajtura."
-
 msgid "No sectioning data available."
 msgstr "Nuk ka të dhëna seksionimi të disponueshme."
 
@@ -8657,9 +8600,6 @@ msgstr "Hap detajet për {title}"
 
 msgid "Open edit panel"
 msgstr "Hapni panelin e redaktimit"
-
-msgid "Open files"
-msgstr "Skedarët e hapur"
 
 msgid "Open image preview"
 msgstr "Hapni pamjen paraprake të imazhit"
@@ -10005,17 +9945,11 @@ msgstr "Lexuesi mund të ndryshojë"
 msgid "Reader Highlighting"
 msgstr "Theksimi i Lexuesit"
 
-msgid "reader interface source code customization"
-msgstr "lexues ndërfaqe kod burimor përshtatje"
-
 msgid "Reader options"
 msgstr "Opsionet e lexuesit"
 
 msgid "Reader preview"
 msgstr "Parapamja e lexuesit"
-
-msgid "Reader source files"
-msgstr "Skedarët burimorë të lexuesit"
 
 msgid "Reader tools"
 msgstr "Veglat e lexuesit"
@@ -10673,9 +10607,6 @@ msgstr "Të zhbëhen ndryshimet manuale të faqes {pageNumber}?"
 
 msgid "Revert to {originalLanguageName}"
 msgstr "Kthehu te {originalLanguageName}"
-
-msgid "Revert to default"
-msgstr "Kthehu te i paracaktuari"
 
 msgid "Review"
 msgstr "Rishiko"
@@ -12051,9 +11982,6 @@ msgstr "Gjuha burimore"
 msgid "Source needs review: {sources}"
 msgstr "Burimi kërkon shqyrtim: {sources}"
 
-msgid "Source of {selected}"
-msgstr "Burimi i {selected}"
-
 msgid "Source PDF"
 msgstr "PDF Burim"
 
@@ -12872,9 +12800,6 @@ msgstr "Paleta e parazgjedhur e shadcn."
 msgid "The default TTS instruction applied to every language unless overridden below. OpenAI uses it as a voice instruction and Gemini as in-prompt accent steering; Azure and ElevenLabs ignore it."
 msgstr "Udhëzimi i parazgjedhur i TTS-së i aplikuar për çdo gjuhë, përveç rasteve kur anulohet më poshtë. OpenAI e përdor si udhëzim zëri dhe Gemini si drejtim theksi brenda kërkesës; Azure dhe ElevenLabs e injorojnë."
 
-msgid "The default version changed since this was customized"
-msgstr "Versioni i paracaktuar ndryshoi që kur u përshtat ky"
-
 msgid "The edit request is invalid. Refresh the saved content and try again."
 msgstr "Kërkesa për redaktim është e pavlefshme. Rifreskoni përmbajtjen e ruajtur dhe provoni përsëri."
 
@@ -13114,16 +13039,12 @@ msgstr "Dhelpra e shpejtë kafe kërcen mbi qenin përtac 0123456789"
 msgid "The quick brown fox jumps over the lazy dog."
 msgstr "Dhelpra e shpejtë kafe kërcen mbi qenin dembel."
 
-msgid "The reader does not compile"
-msgstr "Lexuesi nuk përpilohet"
-
 msgid "The reader does not compile. The preview shows the last version that did."
 msgstr "Lexuesi nuk përpilohet. Parapamja tregon versionin e fundit që u përpilua."
 
 msgid "The reader experience"
 msgstr "Përvoja e lexuesit"
 
-#. placeholder {0}: crash.message
 #. placeholder {0}: preview.crash
 msgid "The reader interface stopped working: {0}"
 msgstr "Ndërfaqja e lexuesit ndaloi së punuari: {0}"

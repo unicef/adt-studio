@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import type { ReaderSourceCompileError, ReaderUi } from "@adt/types"
 import { api, BASE_URL } from "@/api/client"
-import { readerSourceKey, readerSourcePrefix } from "../ReaderWorkspace/use-reader-workspace"
+import { readerSourceKey, readerSourcePrefix } from "../lib/reader-source"
 
 const READER_UI_MESSAGE = "adt-studio/reader-ui"
 const READER_UI_READY = "adt-runtime/reader-ui-ready"

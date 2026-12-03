@@ -69,9 +69,6 @@ msgstr "(activo)"
 msgid "(base)"
 msgstr "(base)"
 
-msgid "(current)"
-msgstr "(actual)"
-
 msgid "(default)"
 msgstr "(predeterminado)"
 
@@ -87,9 +84,6 @@ msgstr "(sin destino)"
 #. placeholder {0}: sections[0].pageNumber
 msgid "(p.{0})"
 msgstr "(p.{0})"
-
-msgid "(reverted)"
-msgstr "(revertida)"
 
 msgid "(template)"
 msgstr "(plantilla)"
@@ -2840,9 +2834,6 @@ msgstr "Cambió desde que se exportó"
 msgid "Changes detected"
 msgstr "Cambios detectados"
 
-msgid "Changes here reach every book that has not customized its own reader. Every save is a new version you can restore."
-msgstr "Los cambios aquí llegan a todos los libros que no personalizaron su propio lector. Cada guardado es una nueva versión que puedes restaurar."
-
 msgid "Changes not saved"
 msgstr "Cambios sin guardar"
 
@@ -2953,12 +2944,6 @@ msgstr "opción"
 
 msgid "Choose a beta release to install."
 msgstr "Elige una versión beta para instalar."
-
-msgid "Choose a file on the left or click an element in the preview."
-msgstr "Elige un archivo a la izquierda o haz clic en un elemento de la vista previa."
-
-msgid "Choose a file on the left to edit the global reader."
-msgstr "Elige un archivo a la izquierda para editar el lector global."
 
 msgid "Choose a PDF"
 msgstr "Elegir un PDF"
@@ -3131,9 +3116,6 @@ msgstr "Error al clonar"
 msgid "Close"
 msgstr "Cerrar"
 
-msgid "Close {name}"
-msgstr "Cerrar {name}"
-
 msgid "Close edit panel"
 msgstr "Cerrar panel de edición"
 
@@ -3269,9 +3251,6 @@ msgstr "Compara la versión actual con una versión elegida en el mismo tamaño 
 
 msgid "Compare versions"
 msgstr "Comparar versiones"
-
-msgid "Compare with the default version"
-msgstr "Comparar con la versión predeterminada"
 
 msgid "Compared with fallback prompt."
 msgstr "Comparado con el prompt fallback."
@@ -3933,8 +3912,8 @@ msgstr "Sección personalizada {index}"
 msgid "Custom stylesheet"
 msgstr "Hoja de estilos personalizada"
 
-msgid "Customized in this book"
-msgstr "Personalizado en este libro"
+msgid "Customize how the reader looks and preview it."
+msgstr "Personaliza el aspecto del lector y previsualízalo."
 
 msgid "Cut a region out of any page"
 msgstr "Recorta una región de cualquier página"
@@ -4001,9 +3980,6 @@ msgstr "Predeterminado (heredar)"
 
 msgid "Default (no text detected yet)"
 msgstr "Predeterminada (aún no se detectó texto)"
-
-msgid "Default changed since customized"
-msgstr "El predeterminado cambió desde la personalización"
 
 msgid "Default guidance"
 msgstr "Orientación predeterminada"
@@ -4633,9 +4609,6 @@ msgstr "Editar dobles páginas"
 msgid "Edit the Liquid/HTML template below. Changes are saved when you click Save."
 msgstr "Edita la plantilla Liquid/HTML a continuación. Los cambios se guardan al hacer clic en Guardar."
 
-msgid "Edit the reader interface source and preview it."
-msgstr "Edita el código de la interfaz del lector y previsualízala."
-
 msgid "Edit this image"
 msgstr "Editar esta imagen"
 
@@ -4960,9 +4933,6 @@ msgstr "Vencimiento"
 msgid "Explain the term in simple language."
 msgstr "Explica el término en un lenguaje sencillo."
 
-msgid "Explorer"
-msgstr "Explorador"
-
 msgid "Export"
 msgstr "Exportar"
 
@@ -5237,9 +5207,6 @@ msgstr "Filtrar por ID de imagen..."
 
 msgid "Filter by item ID..."
 msgstr "Filtrar por ID de ítem..."
-
-msgid "Filter files..."
-msgstr "Filtrar archivos..."
 
 msgid "Filter pages…"
 msgstr "Filtrar páginas…"
@@ -5708,9 +5675,6 @@ msgstr "GitHub"
 msgid "Give it to your AI assistant together with the unzipped archive."
 msgstr "Entrégala a tu asistente de IA junto con el archivo descomprimido."
 
-msgid "Global customization"
-msgstr "Personalización global"
-
 msgid "Global prompt reset to default."
 msgstr "Prompt global restablecido al valor predeterminado."
 
@@ -5722,9 +5686,6 @@ msgstr "Prompts globales"
 
 msgid "Global Prompts"
 msgstr "Prompts Globales"
-
-msgid "Global reader"
-msgstr "Lector global"
 
 msgid "Glossary"
 msgstr "Glosario"
@@ -5749,9 +5710,6 @@ msgstr "Prompt de glosario"
 
 msgid "Glossary words and their definitions."
 msgstr "Palabras del glosario y sus definiciones."
-
-msgid "Go back to the default version of this file"
-msgstr "Volver a la versión predeterminada de este archivo"
 
 msgid "Go to {stageLabel}"
 msgstr "Ir a {stageLabel}"
@@ -5966,9 +5924,6 @@ msgstr "Pista cuando falla (no reveles la respuesta)"
 
 msgid "História e Sociedade - Vol. 1"
 msgstr "Historia y Sociedad - Vol. 1"
-
-msgid "History"
-msgstr "Historial"
 
 msgid "History recovery"
 msgstr "Recuperación del historial"
@@ -7005,17 +6960,8 @@ msgstr "Cargando exportación..."
 msgid "Loading feedback"
 msgstr "Cargando comentarios"
 
-msgid "Loading file..."
-msgstr "Cargando archivo..."
-
-msgid "Loading files..."
-msgstr "Cargando archivos..."
-
 msgid "Loading glossary..."
 msgstr "Cargando glosario..."
-
-msgid "Loading history..."
-msgstr "Cargando historial..."
 
 msgid "Loading image..."
 msgstr "Cargando imagen..."
@@ -8140,9 +8086,6 @@ msgstr "Aún no se ha iniciado ninguna sesión de validación de revisor. Abra l
 msgid "No saved prompt versions yet."
 msgstr "Aún no hay versiones de prompt guardadas."
 
-msgid "No saved versions yet."
-msgstr "Aún no hay versiones guardadas."
-
 msgid "No sectioning data available."
 msgstr "No hay datos de sección disponibles."
 
@@ -8655,9 +8598,6 @@ msgstr "Abrir detalles de {title}"
 
 msgid "Open edit panel"
 msgstr "Abrir panel de edición"
-
-msgid "Open files"
-msgstr "Archivos abiertos"
 
 msgid "Open image preview"
 msgstr "Abrir vista previa de la imagen"
@@ -10003,17 +9943,11 @@ msgstr "El lector puede cambiar"
 msgid "Reader Highlighting"
 msgstr "Resaltado del Lector"
 
-msgid "reader interface source code customization"
-msgstr "lector interfaz código fuente personalización"
-
 msgid "Reader options"
 msgstr "Opciones del lector"
 
 msgid "Reader preview"
 msgstr "Vista previa del lector"
-
-msgid "Reader source files"
-msgstr "Archivos de código del lector"
 
 msgid "Reader tools"
 msgstr "Herramientas del lector"
@@ -10671,9 +10605,6 @@ msgstr "¿Deshacer los cambios manuales de la página {pageNumber}?"
 
 msgid "Revert to {originalLanguageName}"
 msgstr "Revertir a {originalLanguageName}"
-
-msgid "Revert to default"
-msgstr "Volver al predeterminado"
 
 msgid "Review"
 msgstr "Revisar"
@@ -12049,9 +11980,6 @@ msgstr "Idioma de origen"
 msgid "Source needs review: {sources}"
 msgstr "La fuente requiere revisión: {sources}"
 
-msgid "Source of {selected}"
-msgstr "Código de {selected}"
-
 msgid "Source PDF"
 msgstr "PDF Fuente"
 
@@ -12870,9 +12798,6 @@ msgstr "La paleta predeterminada de shadcn."
 msgid "The default TTS instruction applied to every language unless overridden below. OpenAI uses it as a voice instruction and Gemini as in-prompt accent steering; Azure and ElevenLabs ignore it."
 msgstr "La instrucción TTS predeterminada aplicada a todos los idiomas salvo que se anule más abajo. OpenAI la usa como instrucción de voz y Gemini como guía de acento dentro del prompt; Azure y ElevenLabs la ignoran."
 
-msgid "The default version changed since this was customized"
-msgstr "La versión predeterminada cambió desde que esto se personalizó"
-
 msgid "The edit request is invalid. Refresh the saved content and try again."
 msgstr "La solicitud de edición no es válida. Actualiza el contenido guardado e inténtalo de nuevo."
 
@@ -13112,16 +13037,12 @@ msgstr "El veloz murciélago hindú comía feliz cardillo y kiwi 0123456789"
 msgid "The quick brown fox jumps over the lazy dog."
 msgstr "El veloz zorro marrón salta sobre el perro perezoso."
 
-msgid "The reader does not compile"
-msgstr "El lector no compila"
-
 msgid "The reader does not compile. The preview shows the last version that did."
 msgstr "El lector no compila. La vista previa muestra la última versión que sí compiló."
 
 msgid "The reader experience"
 msgstr "La experiencia del lector"
 
-#. placeholder {0}: crash.message
 #. placeholder {0}: preview.crash
 msgid "The reader interface stopped working: {0}"
 msgstr "La interfaz del lector dejó de funcionar: {0}"
