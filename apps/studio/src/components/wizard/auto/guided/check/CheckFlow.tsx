@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { ArrowLeft, Check as CheckIcon, Languages, Sparkles } from "lucide-react"
 import type { SetupRecommendation } from "@adt/types"
@@ -55,6 +55,8 @@ type Props = {
   /** False while the manual wizard is open over this (hidden) flow: its keys are not ours. */
   active: boolean
   onCreate: () => void
+  /** Set to this screen's button, so "Try again" after a failed set-up goes through the same checks. */
+  pressRef?: MutableRefObject<() => void>
 }
 
 /**
@@ -63,7 +65,7 @@ type Props = {
  * when it asked) and "Skip to the end with my picks". The last screen creates the book. Focus
  * moves to the heading of each new screen; Enter presses the screen's button.
  */
-export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, cover, ended = null, active, onCreate }: Props) {
+export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, cover, ended = null, active, onCreate, pressRef }: Props) {
   const { i18n, t } = useLingui()
   const derived = chat.derived!
   const facts = activityFacts(rec, derived.current)
@@ -155,6 +157,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
 
   const press = useRef(primary)
   press.current = primary
+  if (pressRef) pressRef.current = primary
   const section = useRef<HTMLElement>(null)
   useEffect(() => {
     if (!active) return

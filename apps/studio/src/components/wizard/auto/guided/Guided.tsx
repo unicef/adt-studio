@@ -90,18 +90,20 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
   // only while every page is still chosen); "Use all pages" is one click away. Only the first-book
   // rule waits for the library to load.
   const firstBook = useFirstBook()
+  // Keyed on the reading itself, not the file: right after Change PDF the old book's reading is
+  // still here for a render, and keying on the file would mark the new PDF as sampled with it.
   const sampled = useRef<unknown>(null)
   useEffect(() => {
-    if (!rec || sampled.current === fileKey) return
+    if (!rec || sampled.current === rec) return
     const why = sampleDecision(flow.pageCount, firstBook)
     if (why === "wait") return
-    sampled.current = fileKey
+    sampled.current = rec
     if (!why || form.state.values.scope !== "whole") return
     const [a, b] = sampleRange(rec, flow.pageCount)
     form.setFieldValue("startPage", String(a))
     form.setFieldValue("endPage", String(b))
     form.setFieldValue("scope", "range")
-  }, [rec, firstBook, fileKey])
+  }, [rec, firstBook, flow.pageCount])
 
   // A new PDF starts again from Reading.
   useEffect(() => {
@@ -161,6 +163,8 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
     if (variety) form.setFieldValue("editingLanguage", variety)
     void create.start(chat.derived.effective, rec.id)
   }
+  // "Try again" after a failed set-up goes through the summary's own button (name check, variety, settle time).
+  const retry = useRef<() => void>(onCreate)
   const onRename = () => {
     flushSync(() => {
       setView(null)
@@ -195,9 +199,9 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
     swap = `check-${check.at}`
     const made = lastRun && lastRun.status !== "failed" ? lastRun : null
     const atEnd = shown === "create"
-    says = atEnd && lastRun ? <CreateSays run={lastRun} onRetry={onCreate} onRename={onRename} /> : <CheckSays rec={rec} derived={chat.derived} screen={check.at} file={flow.file} pageCount={flow.pageCount} />
+    says = atEnd && lastRun ? <CreateSays run={lastRun} onRetry={() => retry.current()} onRename={onRename} /> : <CheckSays rec={rec} derived={chat.derived} screen={check.at} file={flow.file} pageCount={flow.pageCount} />
     const ended = made && atEnd ? { run: made, onOpen: () => made.label && create.open(made.label) } : null
-    panel = revealed && <CheckFlow rec={rec} chat={chat} check={check} values={values} file={flow.file} pageCount={flow.pageCount} locked={create.locked} ended={ended} cover={flow.cover} active={active} onCreate={onCreate} />
+    panel = revealed && <CheckFlow rec={rec} chat={chat} check={check} values={values} file={flow.file} pageCount={flow.pageCount} locked={create.locked} ended={ended} cover={flow.cover} active={active} onCreate={onCreate} pressRef={retry} />
     bars = <CheckBars screens={check.screens.filter((s) => s !== "name")} at={check.at} done={check.done} />
   }
 
@@ -242,8 +246,8 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
                 floating small in the middle; on short ones the spacing tightens. */}
             <div ref={page} className="mx-auto flex w-full flex-col px-4 pb-6 pt-6 sm:px-6 sm:pt-8 [@media(max-height:800px)]:pt-4" style={{ zoom: scale, "--gd-vh": `${vh}px` } as CSSProperties}>
               <div className={cn("gd-col mx-auto w-full", column)}>
-                {/* Once the book exists, the PDF's row (See pages, Change PDF) has nothing left to do. */}
-                {shown !== "create" && lastRun?.status !== "done" && <PdfRow flow={flow} locked={creating} />}
+                {/* Once Set up book is pressed, the PDF's row (See pages, Change PDF) goes: the PDF can't change any more. A failed set-up brings it back. */}
+                {(!lastRun || lastRun.status === "failed") && <PdfRow flow={flow} locked={creating} />}
                 <Stepper
                   at={at}
                   shown={shown}
@@ -272,7 +276,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
                     </Bubble>
                   )}
                   <CheckSaysContext.Provider value={shown === "check" || shown === "create" ? says : null}>
-                    <Morph swap={`${shown}-${!!panel}`} name="gd-panel" className={cn("-mx-2 mt-4 [@media(max-height:800px)]:mt-3", shown === "check" && "mt-0")} inner="px-2 pb-3 pt-1">
+                    <Morph swap={`${shown === "create" ? "check" : shown}-${!!panel}`} name="gd-panel" className={cn("-mx-2 mt-4 [@media(max-height:800px)]:mt-3", shown === "check" && "mt-0")} inner="px-2 pb-3 pt-1">
                       {panel}
                     </Morph>
                   </CheckSaysContext.Provider>
