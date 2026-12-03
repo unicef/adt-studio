@@ -12908,6 +12908,12 @@ msgstr "Inicia sesión fuera de la aplicación, luego Actualiza — esta pantall
 msgid "Sign in to Cloudflare again"
 msgstr "Vuelve a iniciar sesión en Cloudflare"
 
+msgid "Sign in to Cloudflare again in Settings, then try deleting this shared book."
+msgstr "Vuelve a iniciar sesión en Cloudflare desde Configuración y luego intenta eliminar este libro compartido."
+
+msgid "Sign in to Cloudflare again in Settings, then try sharing this book."
+msgstr "Vuelve a iniciar sesión en Cloudflare desde Configuración y luego intenta compartir este libro."
+
 msgid "Sign in with ChatGPT"
 msgstr "Iniciar sesión con ChatGPT"
 
@@ -16431,6 +16437,9 @@ msgstr "Quieres el aspecto impreso, con texto que funcione como texto normal."
 
 msgid "You're all set"
 msgstr "Todo listo"
+
+msgid "You're no longer signed in to Cloudflare"
+msgstr "Ya no tienes la sesión iniciada en Cloudflare"
 
 msgid "You're now running ADT Studio {label}"
 msgstr "Ahora estás usando ADT Studio {label}"

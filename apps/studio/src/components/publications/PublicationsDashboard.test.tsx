@@ -551,6 +551,27 @@ describe("PublicationsDashboard — a book that is no longer on this computer", 
     expect(failure.textContent).toContain("Nothing was deleted")
     expect(within(failure).getByRole("link", { name: /install the update/i })).toBeTruthy()
   })
+
+  it("offers sign-in when Cloudflare credentials are missing during deletion", async () => {
+    getPublications.mockResolvedValue(
+      overview({ publications: [summary({ book_exists: false })] }),
+    )
+    deletePublication.mockRejectedValue(new MockApiError("Login was cleared", 401, "reconnect_required"))
+    renderDashboard()
+
+    await screen.findByTestId("publication-card-raven")
+    clickMenuItem(/delete permanently/i)
+    fireEvent.click(
+      within(await screen.findByTestId("publication-delete-confirm")).getByRole("button", {
+        name: /delete permanently/i,
+      }),
+    )
+
+    const failure = await screen.findByTestId("publication-delete-error-raven")
+    expect(failure.textContent).toContain("Sign in to Cloudflare again in Settings, then try deleting this shared book.")
+    expect(failure.textContent).not.toContain("Login was cleared")
+    expect(within(failure).getByRole("link", { name: "Sign in again" }).getAttribute("href")).toBe("/settings/publishing")
+  })
 })
 
 describe("PublicationsDashboard — another Studio took over", () => {

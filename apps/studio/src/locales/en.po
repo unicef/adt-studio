@@ -12908,6 +12908,12 @@ msgstr "Sign in outside the app, then Refresh — this screen detects the login 
 msgid "Sign in to Cloudflare again"
 msgstr "Sign in to Cloudflare again"
 
+msgid "Sign in to Cloudflare again in Settings, then try deleting this shared book."
+msgstr "Sign in to Cloudflare again in Settings, then try deleting this shared book."
+
+msgid "Sign in to Cloudflare again in Settings, then try sharing this book."
+msgstr "Sign in to Cloudflare again in Settings, then try sharing this book."
+
 msgid "Sign in with ChatGPT"
 msgstr "Sign in with ChatGPT"
 
@@ -16431,6 +16437,9 @@ msgstr "You want the printed look, with words that work like normal text."
 
 msgid "You're all set"
 msgstr "You're all set"
+
+msgid "You're no longer signed in to Cloudflare"
+msgstr "You're no longer signed in to Cloudflare"
 
 msgid "You're now running ADT Studio {label}"
 msgstr "You're now running ADT Studio {label}"
