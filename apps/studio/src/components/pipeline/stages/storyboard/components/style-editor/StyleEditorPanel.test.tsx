@@ -75,7 +75,7 @@ describe("StyleEditorPanel inherited prune (#596)", () => {
     expect(toggle?.parentElement?.getAttribute("title")).toBe(toggle?.getAttribute("aria-label"))
   })
 
-  it("does not offer element audio for a pruned image", () => {
+  it("AC-23: does not offer element audio for a pruned image", () => {
     const { container } = render(
       <StyleEditorPanel
         open
@@ -98,7 +98,7 @@ describe("StyleEditorPanel inherited prune (#596)", () => {
     expect(container.textContent).not.toContain("Element audio")
   })
 
-  it("offers element audio for a rendered image", () => {
+  it("AC-1: offers element audio for a rendered image", () => {
     const { container } = render(
       <StyleEditorPanel
         open

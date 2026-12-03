@@ -340,6 +340,8 @@ export function useAudioPlayer(): UseAudioPlayer {
       audio.onloadedmetadata = null
       teardownActive()
 
+      // Starting another clip stops the one already playing (SPEC-0014 AC-3).
+      if (!audio.paused) audio.pause()
       audio.src = url
       audio.playbackRate = speedRef.current
       audio.volume = Math.max(0, Math.min(1, volumeRef.current))

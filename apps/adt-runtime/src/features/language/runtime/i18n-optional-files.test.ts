@@ -48,7 +48,7 @@ describe("loadTranslations element_audio.json", () => {
     await loadTranslations("en")
   }
 
-  it("stores the authored element ids", async () => {
+  it("AC-20: stores the authored element ids", async () => {
     await load(new Response(JSON.stringify(["pg001_im001", "pg002_im003"])))
     expect(store.get(elementAudioIdsAtom)).toEqual(["pg001_im001", "pg002_im003"])
   })

@@ -1,7 +1,8 @@
 import fs from "node:fs"
 import path from "node:path"
-import { PIPELINE, type ExtractRerunAction, type ExtractRerunBlockedReason, type ExtractRerunRequest, type ExtractRerunStatus } from "@adt/types"
+import { PIPELINE, type ExtractionInputs, type ExtractRerunAction, type ExtractRerunBlockedReason, type ExtractRerunRequest, type ExtractRerunStatus } from "@adt/types"
 import { ExtractionAdmissionError, getStorageBookDir, readExtractionManifest, type ExtractOnlyInspection, type Storage } from "@adt/storage"
+import type { CurrentExtractionInputs } from "./extraction-admission.js"
 
 /** `none`: no extraction.json (a book never extracted, or extracted before the
  * record existed). `unreadable`: the file exists and does not parse. */
@@ -21,6 +22,10 @@ export interface ExtractRerunInput {
   isPart: boolean
   /** A stage run is active or queued for this book. */
   runActive: boolean
+  /** The book's saved extraction settings are no longer the ones its complete
+   * extraction used. False when that cannot be told (no record, no PDF) and on
+   * a part book. */
+  settingsChanged: boolean
 }
 
 const EXTRACT_STEPS = PIPELINE.find((stage) => stage.name === "extract")!.steps.map((step) => step.name)
@@ -46,20 +51,36 @@ export function decideExtractRerun(input: ExtractRerunInput): ExtractRerunStatus
   if (input.pageCount === 0) return none(input.record === "complete" ? "extraction-inconsistent" : null)
   const statuses = new Map(input.stepRuns.map((run) => [run.step, run.status]))
   const pending = EXTRACT_STEPS.some((step) => !["done", "skipped"].includes(statuses.get(step) ?? "idle"))
+  // A resume finishes the extraction on its existing pages. Once the settings
+  // it was made with have changed, finishing would leave the change unused
+  // without saying so: only a replace applies it.
+  const resume = pending && !input.settingsChanged
   // A part's page window is fixed and its extraction must stay mergeable.
-  return offer([...(pending ? ["resume" as const] : []), ...(input.isPart ? [] : ["replace" as const])], "part-book")
+  return offer([...(resume ? ["resume" as const] : []), ...(input.isPart ? [] : ["replace" as const])], "part-book")
 }
 
+/** The settings a resume must still match: the ones that decide which pages
+ * exist and what was read from them. `spreadPairs` is left out: applying
+ * spreads after the extraction changes the pages and the settings without
+ * the record, and a resume works on such a book (RAC-21). The contract version
+ * is the app's, not the user's. */
+const RESUME_SETTINGS = ["startPage", "endPage", "spreadMode", "vectorTextGrouping", "keepCoveredRasters", "removeWatermarks", "fixedLayout"] as const
+
 /** Gather the inputs from an open book and decide. Reads only: no writer lease,
- * no migration beyond what opening the storage already did. */
-export function readExtractRerunStatus(storage: Storage, runActive: boolean): ExtractRerunStatus {
+ * no migration beyond what opening the storage already did. `currentInputs`
+ * resolves the inputs an extraction would record with the settings saved now.
+ * Settings an extraction would refuse count as changed; when they cannot be
+ * resolved at all (null), or without `currentInputs`, they count as unchanged. */
+export function readExtractRerunStatus(storage: Storage, runActive: boolean, currentInputs?: () => CurrentExtractionInputs): ExtractRerunStatus {
   const bookDir = getStorageBookDir(storage)
   let record: ExtractionRecordState = "unreadable"
   let attemptId: string | null = null
+  let recorded: ExtractionInputs | null = null
   try {
     const manifest = readExtractionManifest(bookDir)
     record = manifest?.status ?? "none"
     attemptId = manifest?.attemptId ?? null
+    recorded = manifest?.inputs ?? null
   } catch (error) {
     if (!(error instanceof ExtractionAdmissionError)) throw error
   }
@@ -74,12 +95,22 @@ export function readExtractRerunStatus(storage: Storage, runActive: boolean): Ex
       contentToken = storage.readExtractContentToken?.() ?? null
     } catch { /* fail closed: no token, so no action that discards content */ }
   }
+  const isPart = fs.existsSync(path.join(bookDir, "part.json"))
+  // Compared only where it can withhold a resume: a complete record on a book
+  // that is not a part. A part's window is fixed, and its other settings are
+  // checked when it is retried or merged.
+  let settingsChanged = false
+  if (inspection.extractOnly && record === "complete" && recorded && !isPart && currentInputs) {
+    const current = currentInputs()
+    settingsChanged = current === "invalid" || (current !== null && RESUME_SETTINGS.some((key) => current[key] !== recorded[key]))
+  }
   return decideExtractRerun({
     inspection, record, attemptId, runActive,
     contentToken,
     pageCount: storage.getPages().length,
     stepRuns: storage.getStepRuns(),
-    isPart: fs.existsSync(path.join(bookDir, "part.json")),
+    isPart,
+    settingsChanged,
   })
 }
 
@@ -94,8 +125,8 @@ const isExtractOnly = (status: ExtractRerunStatus): boolean => status.actions.le
  * under the writer lease by every caller. False: the book is not Extract-only,
  * and the caller keeps today's refusal. Throws before any write when the book
  * is Extract-only and the request no longer matches it. */
-export function admitExtractRerun(storage: Storage, request: ExtractRerunRequest): boolean {
-  const status = readExtractRerunStatus(storage, false)
+export function admitExtractRerun(storage: Storage, request: ExtractRerunRequest, currentInputs?: () => CurrentExtractionInputs): boolean {
+  const status = readExtractRerunStatus(storage, false, currentInputs)
   if (!isExtractOnly(status)) return false
   const bound = request.action === "resume" ? status.attemptId === request.attemptId : isBoundTo(status, request)
   if (!status.actions.includes(request.action) || !bound) throw new ExtractionAdmissionError("EXTRACTION_RERUN_STALE")
