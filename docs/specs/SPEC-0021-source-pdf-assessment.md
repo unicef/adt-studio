@@ -8,7 +8,7 @@ issues: ["#1016", "#1008", "#1012", "#901", "#676", "#985", "#326", "#749", "#95
 prs: ["#1009", "#1013", "#1141", "#1015"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing
 adr: ""
 created: 2026-10-27
-updated: 2026-11-27
+updated: 2026-12-03
 ---
 
 **After the `extract` step, every book gets one persisted, deterministic, LLM-free
@@ -90,8 +90,8 @@ new attempt writes a new first version (decision 32, AC-31). The node is written
 attempt body that a first extraction and a reset share, so AC-38 covers both. Every other
 rerun is refused by `prepareSectioningRun`, so PR 2d changes nothing in `makeBeforeRun`. A
 recommendation that needs another extraction setting names Replace while the book can still
-be replaced (decision 33, AC-41). #1215 merged on 2026-11-27. PR 1 merges after #1216, which
-computes the content token, and PR 2d after the retry PR (#1219).
+be replaced (decision 33, AC-41). #1215 merged on 2026-11-27. PR 1 builds on #1216, which
+computes the content token, and PR 2d on the retry PR (#1219).
 Revised on 2026-11-27, after #1215 was approved with changes and its implementation
 (#1216, #1218, #1219, #1220) was updated to match. A retry or a replace is now bound to the
 book content it was made against, by a content token over the Extract nodes. The assessment
@@ -103,6 +103,10 @@ AC-31 names that refusal and the token mismatch, and on a part the panel says th
 setting is changed in that book (decision 33, AC-41). The deletion of the assessment history
 by a reset is the exception to entity versioning that SPEC-0003 recorded in ADR 025 and
 invariant 10; this spec adds none of its own.
+Refreshed on 2026-12-03, after that implementation merged (#1216, #1218 and #1219 on
+2026-11-30, #1220 on 2026-12-02). The code anchors were re-verified on develop at 3fef21188,
+and the passages that described those PRs as pending now describe the merged code. No
+decision or requirement changed.
 
 ## Problem (with evidence)
 
@@ -113,13 +117,13 @@ later as poor output, or as pruned images with an opaque free-text reason.
 | Signal | Evidence (local corpus under `books/`, measured 2026-10-27) | Where it is lost today |
 |---|---|---|
 | No text layer | Pages with ≥ 20 non-whitespace chars: qa784 0/100, cuaderno5 0/100, cuaderno4 7/38, cuaderno3 22/25, Uruguay_Ceibal 20/25, momo 9/10; PNLD `prac_math_vol2` 40/40. | The only warning, `text-layer-missing` (PR #513, `apps/api/src/services/extraction-warning.ts`), needs Sectioning's vision text (≥ 24 chars), so it appears one stage later, is computed on read, is never persisted and never reaches the CLI. |
-| Figure split across stacked rasters | cuaderno4 owl (cover, `pg001`): body raster `pg001_im001` 252×236 pt and an overlay strip `pg001_im002` 110×34 pt 100 % inside it, holding the eyebrows, cap top and eye rims. With `figure_extraction_mode: off`, rasters never enter grouping (`packages/pipeline/src/pdf-extraction.ts:26-30` → `packages/pdf/src/extract.ts:1066` passes `rasterPlacements = undefined`), so both are exported separately and the meaningfulness model prunes the strip: *"only a narrow cropped fragment showing the top of the same character's head and eyebrows"*. 32 of the 35 pages with rasters hold such a pair (66 pairs); `pg006` has four owls, each losing one or two overlays. cuaderno3 `pg009_im001` contains three overlays. | Nothing records that two rasters overlap. The prune reason is free text. In `auto`/`all` the pair would be grouped by `shouldAttachToRasterPlacement` (`extract.ts:3231`) and page-cropped as one figure, so the loss depends on a setting the user cannot judge. |
+| Figure split across stacked rasters | cuaderno4 owl (cover, `pg001`): body raster `pg001_im001` 252×236 pt and an overlay strip `pg001_im002` 110×34 pt 100 % inside it, holding the eyebrows, cap top and eye rims. With `figure_extraction_mode: off`, rasters never enter grouping (`packages/pipeline/src/pdf-extraction.ts:31-34` → `packages/pdf/src/extract.ts:1066` passes `rasterPlacements = undefined`), so both are exported separately and the meaningfulness model prunes the strip: *"only a narrow cropped fragment showing the top of the same character's head and eyebrows"*. 32 of the 35 pages with rasters hold such a pair (66 pairs); `pg006` has four owls, each losing one or two overlays. cuaderno3 `pg009_im001` contains three overlays. | Nothing records that two rasters overlap. The prune reason is free text. In `auto`/`all` the pair would be grouped by `shouldAttachToRasterPlacement` (`extract.ts:3231`) and page-cropped as one figure, so the loss depends on a setting the user cannot judge. |
 | Vector render with holes | cuaderno4 `pg012_im012`: a 52-shape vector group whose box covers the swallow photo and two binder-clip rasters it does not include → SVG render with blank holes, pruned by the model ("major missing areas"); the arrows that belong to the figure are lost. | The render decision (`extract.ts:4140-4152`) never checks raster placements in `off` mode. |
 | Whole-page screenshot as figure; crops cutting figures | #901, image-only PNLD book: 21/40 pages used a whole-page raster as the figure; crops cut through figures; an ISBN digit was misread. | Manual audit only. |
 | Duplicate images | qa784: 1,049 extracted images, 761 distinct hashes, 288 byte-identical copies (27 %). | Only the read-only `extract-report` CLI counts them (#1009, adopted here as PR 0). |
 | Signals seen and thrown away | Unmapped glyphs (`packages/pdf/src/page-stream-recorder.ts:494-497` returns on `ucs <= 0`), undecodable paragraphs (`extract.ts:1728-1732`), image decode, figure render and crop failures that drop content (`console.warn` at `extract.ts:2184, 3883, 3928`) and orientation transforms that were not applied (`extract.ts:1380`, `flip-utils.ts:212`), `producer`/`creator`/`format`/`encryption` from `extractPdfMetadata` (`extract.ts:883`, dropped by `toBookMetadata`), page boxes and `/Rotate` (#676), raster DPI at placed size (`stampRasterPlacementsFromOps`, `extract.ts:1334`, has native and placed sizes), colour-space class (`classifyImageColorSpace`, `extract.ts:643`), text and image watermark signatures (only when removal is on, `extract.ts:347-354`), spread suggestions (stored by `detectSpreads`, never compared with the mode). | Never persisted or shown. |
 | Encodings that silently lose, duplicate or leak content | The taxonomy (@Elias, 2026-10-28) lists 81 print encodings with a structural detection signal each; its V1 triage ranks tiled images, stacked/MRC layers, scanned-or-mixed pages and covered figures as high or medium severity. Probed on mupdf 1.27.0 (2026-10-29): text drawn in render mode 3 (the hidden OCR layer of a scanned PDF) **is** returned by `toStructuredText()`, so it enters the page text, counts towards `text-layer-empty`'s 20 chars and is read aloud, while the device reports it through `ignoreText` (`page-stream-recorder.ts:289`), which discards it; `page.toPixmap()` draws annotations by default (`showExtras = true`), so review stamps are baked into page renders and page-crop figures; `doc.countLayers()` and `doc.wasRepaired()` are available. Nothing in `packages/pdf` reads `/OCProperties`, `/AcroForm`/`/XFA`, `/EmbeddedFiles`/`/Collection` or `TrimBox`. | Tiles (abutting, not nested) escape the overlay rule; occlusion is only checked raster-on-raster; the rest is never looked at. |
-| Qualified completion | The `extract` step ends with no message (`pdf-extraction.ts:87`), so a fully scanned book shows a plain green pill. | SPEC-0013 calls a plain green completion insufficient when work is qualified. |
+| Qualified completion | The `extract` step ends with no message (`pdf-extraction.ts:153`), so a fully scanned book shows a plain green pill. | SPEC-0013 calls a plain green completion insufficient when work is qualified. |
 
 Cost context: Extract is 4–6 % of a conversion's LLM tokens, but it decides what every
 later stage sees. A user who learns on day one that the PDF is a scan, or that figures are
@@ -187,7 +191,7 @@ Binding. Each has an owner elsewhere so adjacent work is not blocked.
 
 | Option | Where the assessment is computed | Cost | Why not |
 |---|---|---|---|
-| A — end of the `extract` step, a sub-product node like `positioned-text`, `spread-suggestions` and `font-profile` (`pdf-extraction.ts:92-208`) | During the page loop, from data already in memory; one pass | ~1,330 lines in `packages/pipeline` (four PRs) + ~890 in `packages/pdf` (three PRs) | **Chosen.** 14 of the 25 v1 kinds (plus the text profile) are pure functions of what `ExtractedPage` already carries in every figure mode (§Where it is computed); the node is derived from the pages it describes, and every write appends a version (§Lifecycle). |
+| A — end of the `extract` step, a sub-product node like `positioned-text`, `spread-suggestions` and `font-profile` (`pdf-extraction.ts:156-272`) | During the page loop, from data already in memory; one pass | ~1,330 lines in `packages/pipeline` (four PRs) + ~890 in `packages/pdf` (three PRs) | **Chosen.** 14 of the 25 v1 kinds (plus the text profile) are pure functions of what `ExtractedPage` already carries in every figure mode (§Where it is computed); the node is derived from the pages it describes, and every write appends a version (§Lifecycle). |
 | B — a new `source-assessment` PIPELINE step after `image-cropping` | After the image passes, so it could record "the overlay was then pruned" | Same plus a step in `PIPELINE`, `STAGE_ORDER`, the runner, Studio pills | Depends on LLM verdicts (non-deterministic, skippable), arrives minutes later, adds a pill users must learn. |
 | C — computed on read, like `extractionWarning` today | Nothing stored | ~150 lines in the API | Loses history, repeats O(pages) work per request, no CLI parity, no step note. |
 
@@ -429,7 +433,7 @@ thresholds live in `packages/pipeline/src/source-assessment.ts` as one exported
 | `image-decode-failed` (page, `params.images`, `params.figures`) | warning | `none` |
 | `duplicate-images` (book) | info; warning ≥ 20 %. Membership comes from extraction-time evidence only (decision 26): inventory images (`source IN ('page', 'extract')`) with a hash, less the ids the page's extraction debug ties to a figure (`figureInvolvedImageIds`, `image-meaningfulness.ts`), counted when one hash appears on ≥ `MIN_PAGES_TO_SHARE` pages (the same constant). It never reads image classification, so pruning by a later pass (Image Filtering, Image Meaningfulness's dedup `planHashDedup`, #1011) does not change it on Reassess (AC-37). That downstream count is a separate metric and can differ. After watermark removal the hashes are those of the cleaned images, which extraction writes | `none` (#1011, merged, judges exact duplicates once) |
 | `page-geometry` (book, `pageIds` = deviating pages) | warning for size, orientation or `/Rotate` deviation; info when only the page boxes differ (bleed and slug are the normal state of a print export) | action `normalise-pages` |
-| `spreads-unmarked` (book, `params.leads`) | info | action `mark-spreads` with the leads — the apply route (`POST /books/:label/spreads/apply`, `pages.ts:1394`) re-extracts only those pairs; naming `spread_mode` would imply a full re-extract |
+| `spreads-unmarked` (book, `params.leads`) | info | action `mark-spreads` with the leads — the apply route (`POST /books/:label/spreads/apply`, `pages.ts:1407`) re-extracts only those pairs; naming `spread_mode` would imply a full re-extract |
 | `watermark-detected` (book) | removal off: warning when text-layer signatures are found. A stamp baked into page images is not detected (decision 23). Removal on: info, with the page counts as two scalar parameters (`SourceParam` holds no objects), `params.removedText` and `params.removedImage`, from `extractionDebug.watermarks` and `extractionDebug.rasterWatermark.cleanedImageStrengths` (`extract.ts:1120-1125`), because removal can also take out repeated faint decorations (`docs/ARCHITECTURE.md`, watermark limits) | removal off: setting `remove_watermarks: true` (in `EXTRACTION_CONFIG_KEYS`: under SPEC-0010 a changed value is a new book, and the panel says so; the message adds that removal re-encodes extracted images and can take seconds per book); removal on: `none` |
 | `pdf-encrypted` | info (restricted permissions) | `none` |
 | `optional-content` (book, `params.layers`, `params.off`, `params.names`) | warning: only the default-visible configuration is rendered and extracted, so an alternate language layer is silently dropped and a print-only layer may be kept | `none` (the message lists `params.names`; choosing a layer is a follow-up, OQ9) |
@@ -470,7 +474,7 @@ one-line enum change plus its rule and message.
 
 ### Where it is computed: reuse first, one input shape, two builders
 
-**What the extractor already hands the pipeline.** When the page loop of `extractInitialPDF` (`pdf-extraction.ts:154`)
+**What the extractor already hands the pipeline.** When the page loop of `extractInitialPDF` (`pdf-extraction.ts:218`)
 receives an `ExtractedPage`, it already holds — in *every* figure-extraction mode, because
 `stampRasterPlacementsFromOps` runs unconditionally (`extract.ts:1057`) — `text`;
 `images[]` with native `width`/`height`, placed `bounds` (page pt), `hash`, `renderMethod`,
@@ -478,7 +482,7 @@ receives an `ExtractedPage`, it already holds — in *every* figure-extraction m
 `extractionDebug` with `groups[].{imageId, groupIndex, groupBbox, renderMethod,
 coveredRasterImageIds}` and the shape counters; `fontStats`. `pdfMetadata` carries
 `producer`, `format`, `encryption` (`extract.ts:883`; dropped today by `toBookMetadata`), and
-the spread suggestions are computed in the same function (`pdf-extraction.ts:192-194`). So these
+the spread suggestions are computed in the same function (`pdf-extraction.ts:256-258`). So these
 14 kinds are pure pipeline code with **no extractor change**: `text-layer-empty`,
 `script-mismatch`, `raster-overlay-split`, `raster-tiles`, `mixed-page-types` (its ink-blank
 half waits for `signals`), `figure-render-holes`, `whole-page-figure`,
@@ -499,10 +503,10 @@ spread `xOffset` that `groupBbox` lacks, `extract.ts:4167` vs `4200-4205` — co
 suggestions, settings). `pageInputFromExtractedPage(page)` builds it from memory inside
 `extractPDF`; `pageInputFromStorage(storage, pageId, previousSignals)` builds the same shape
 from the `pages` and `images` tables, `positioned-text` and `extraction-debug`, so the
-spreads re-apply route (`pages.ts:1394`) and `extract-report` recompute without re-extracting.
+spreads re-apply route (`pages.ts:1407`) and `extract-report` recompute without re-extracting.
 It reads only the rows extraction wrote, `images.source IN ('page', 'extract')`
 (`packages/storage/src/db.ts:50`), because the table also holds crops, segments, uploads and
-translated images added later, and `getPageImages` (`book-storage.ts:218`) does not filter
+translated images added later, and `getPageImages` (`book-storage.ts:264`) does not filter
 by source (decision 22).
 Per-raster evidence is therefore never persisted twice; only `signals` (the numbers no table
 holds) travel in the node. A test proves both builders agree on a raven page.
@@ -512,29 +516,30 @@ is part of the input; deep-equal on identical input): one rule function per kind
 `sourceAssessmentWarning(a)` returns the step warning `{ kind: "source-assessment", warning: N,
 critical: M, incompletePages: P }` only when `counts.warning + counts.critical > 0` or
 `summary.coverage` is `"partial"` (§Step warnings, §Work budget).
-`extractPDF` (`pdf-extraction.ts:46-90`) collects the page inputs while `extractInitialPDF`
-loops over the pages. It writes the node only after the extraction manifest is `complete` and
-verified (`pdf-extraction.ts:76-78`), still inside the writer lease and before it emits
-`step-complete` for `extract`. The write sits outside the block whose failure marks the
-extraction `failed` (`pdf-extraction.ts:63-86`), because an assessment must never cost the
-user an extraction. The retry PR of the Extract re-run work (#1219) moves this body into one
-attempt function that a first extraction and a reset both call. The collector and the write
-live there, once, so a retry and a replace write the node exactly as a first extraction does
+`runExtractionAttempt` (`pdf-extraction.ts:124-154`) collects the page inputs while
+`extractInitialPDF` loops over the pages. It writes the node only after the extraction manifest
+is `complete` and verified (`pdf-extraction.ts:142-144`), still inside the writer lease and
+before it emits `step-complete` for `extract`. The write sits outside the block whose failure
+marks the extraction `failed` (`pdf-extraction.ts:129-152`), because an assessment must never
+cost the user an extraction. Since the retry PR of the Extract re-run work (#1219), a first
+extraction (`extractPDF`) and a reset (`reextractPDF`) both call this one attempt function.
+The collector and the write live there, once, so a retry and a replace write the node exactly
+as a first extraction does
 (decision 32). Collecting a page and writing the node are both guarded: a failure is
 logged, the extraction stays complete, and the book has no node, which reads as "Not
 assessed" (§Lifecycle, decision 27). The node is written with plain `putNodeData` (`trigger:
 "extract"`; every write appends a version, §Lifecycle) and never through `putExtractionNode`
-(`pdf-extraction.ts:97-100`), so it does not enter `manifest.nodes` and verified reuse never
+(`pdf-extraction.ts:161-164`), so it does not enter `manifest.nodes` and verified reuse never
 depends on it. `assessedExtraction` is the manifest's `attemptId`. PR 2d emits `step-complete`
 without the warning, and PR 4c adds it to the event. The warning is not persisted: `GET
 step-status` derives it from the latest node (§Step warnings).
 The extraction half of `settings` is taken from the admitted inputs (`admission.inputs`,
-`extraction-admission.ts:51-61`), which hold the normalised page range and the effective spread
+`extraction-admission.ts:103-113`), which hold the normalised page range and the effective spread
 pairs. The downstream settings the rules need (`editing_language`, the image-filter flags) are
 not visible to `extractPDF` today, so `ExtractOptions` gains an `assessmentSettings` field,
 filled by both callers through one resolver beside `extractionOptionsFromConfig`
-(`extraction-admission.ts:12-23`): the stage runner
-(`apps/api/src/services/stage-runner.ts:1167`) and the CLI DAG (`pipeline-dag.ts:314-333`).
+(`extraction-admission.ts:14-25`): the stage runner
+(`apps/api/src/services/stage-runner.ts:1174`) and the CLI DAG (`pipeline-dag.ts:317-336`).
 It is never added to `ExtractionInputs`, so it cannot change the extraction fingerprint.
 
 **What only the extractor can see** (`ExtractedPage.sourceSignals`, transient like
@@ -546,7 +551,7 @@ It is never added to `ExtractionInputs`, so it cannot change the extraction fing
   (`raster-watermarks.ts:1911`), `renderPageWithoutWatermarks` (`watermarks.ts:322-328`, a
   wrapper of `renderPageFiltered`, 349-509), or `page.toPixmap(…).asPNG()`. The pixmap is
   never kept, while
-  `samplePageEdges` (`pdf-extraction.ts:177` → `packages/pdf/src/png-utils.ts:37-57`) fully decodes that PNG
+  `samplePageEdges` (`pdf-extraction.ts:241` → `packages/pdf/src/png-utils.ts:37-57`) fully decodes that PNG
   again with pngjs on every page just to read two columns × 48 rows. The restructure keeps the
   pixmap, runs `scanPagePixmap` over `getPixels()` at a 4-px step (ink fraction = share of
   samples darker than 240/255; the 48 edge samples computed with the `png-utils.ts:47-55`
@@ -556,7 +561,7 @@ It is never added to `ExtractionInputs`, so it cannot change the extraction fing
   `renderPageFiltered` hands its pixmap back before `asPNG` (`watermarks.ts:493`) instead of
   bytes. The pixel pass therefore measures the page as extracted, after any watermark removal.
   `samplePageEdges` stays exported: the API still uses it as the fallback for books extracted
-  before inline detection (`pages.ts:1379`).
+  before inline detection (`pages.ts:1392`).
 - **Counters at existing sites, zero cost**: `collectGlyphs` (`page-stream-recorder.ts:482-506`)
   returns the `ucs <= 0` count it drops today; the recorder's `ignoreText` callback
   (`page-stream-recorder.ts:289`, a no-op today) counts the render-mode-3 glyphs mupdf still
@@ -598,17 +603,17 @@ It is never added to `ExtractionInputs`, so it cannot change the extraction fing
 - **Password-required PDFs**: no page can be loaded, so no node can be written.
   `openPdfFromBuffer` throws a typed `PdfPasswordRequiredError`. It surfaces first in
   admission, which counts the pages before anything is written
-  (`extraction-admission.ts:33`). Admission maps it to the extraction error code
+  (`extraction-admission.ts:172`). Admission maps it to the extraction error code
   `EXTRACTION_PASSWORD_REQUIRED` instead of the generic `EXTRACTION_INPUT_INVALID`
-  (`extraction-admission.ts:64-67`), and the CLI pre-check does the same
-  (`pipeline-dag.ts:190-192`). The run is refused before a manifest, a step row or a node
+  (`extraction-admission.ts:176-179`), and the CLI pre-check does the same
+  (`pipeline-dag.ts:193-195`). The run is refused before a manifest, a step row or a node
   exists. A retry and a replace resolve their inputs through the same admission code before
   they discard anything (SPEC-0003 RAC-22), so the mapping lives in that shared resolver and
   they refuse such a PDF with the same code, leaving the book untouched. That resolver
   reads the PDF before it compares a part's settings with its coordinator's (SPEC-0003,
   reset step 2), so a password-required PDF is reported as such on a part too. The API returns a 409 with that code, like the other admission errors, and Studio
   localises it with them (`apps/studio/src/lib/sectioning-error.ts`). `GET source-pdf/info`
-  (`books.ts:216`), the earliest place Studio opens the file, returns the same code
+  (`books.ts:217`), the earliest place Studio opens the file, returns the same code
   (decision 29).
 - **Failure isolation**: since #884 a throw anywhere between the manifest's `extracting` and
   `complete` states marks the extraction `failed`. The whole extraction must then be retried
@@ -724,9 +729,9 @@ manifest).
 | Verified reuse of an unchanged extraction (a direct `extractPDF` call, #884's admission) | nothing: reuse writes no extraction entity and no history | the existing latest version, unchanged |
 | A book extracted before this spec (no node) | nothing automatically; no backfill | API `{ version: null, assessment: null }`; the panel says "Not assessed" and offers Reassess; no badges, no pill warning |
 | `rulesVersion` older than `SOURCE_RULES_VERSION` | nothing automatically | the assessment, marked "Assessed with older rules", with Reassess |
-| Spreads re-apply (`pages.ts:1394-1520`), an in-place operation on develop | a version with `trigger: "spreads-reapply"` (§API) | the new assessment |
+| Spreads re-apply (`pages.ts:1407-1529`), an in-place operation on develop | a version with `trigger: "spreads-reapply"` (§API) | the new assessment |
 | An image is added to a page, recropped, segmented, or replaced by an accepted figure cleanup (#1104, SPEC-0020) | nothing: these images are not in the inventory (decision 22) | the existing assessment. A finding may already be fixed (for example a `raster-overlay-split` pair replaced by a cleaned crop); the finding stays, because it describes the source |
-| A book whose working source is not a PDF (`BookSummary.sourceKind` or `workingSource` is not `pdf`, an imported ADT bundle, #803) | nothing, and Reassess is refused with 409 (decision 21) | no Source quality panel, badge or pill warning. Extract is already locked for these books (`stages.ts:236-245`) |
+| A book whose working source is not a PDF (`BookSummary.sourceKind` or `workingSource` is not `pdf`, an imported ADT bundle, #803) | nothing, and Reassess is refused with 409 (decision 21) | no Source quality panel, badge or pill warning. Extract is already locked for these books (`stages.ts:252-261`) |
 | A downstream setting the rules read changes | a version with `trigger: "settings-change"` (§Snapshot and current settings) | the new assessment |
 | Reassess | a version with `trigger: "reassess"`, built from storage | the new assessment |
 | An attempted extraction rerun that names no Extract re-run action, or on a book that is not Extract-only | nothing: the API refuses it before anything is cleared; the CLI and a direct call go through admission, which gives a verified reuse (row above) or a rejection before mutation (below) | the existing versions, unchanged |
@@ -738,8 +743,8 @@ manifest).
 **What the history guarantee requires.** Versions survive only while nothing clears the
 node. Two operations clear it, and both remove the extraction it describes. The first is
 `clearExtractedData`, which deletes every `source-assessment` version together with the pages
-(`clearExtractedRows`, `book-storage.ts:689-703`). Its only caller is the API's
-`makeBeforeRun` (`apps/api/src/routes/stages.ts:167-169`), which reaches it only for a book
+(`clearExtractedRows`, `book-storage.ts:736-750`). Its only caller is the API's
+`makeBeforeRun` (`apps/api/src/routes/stages.ts:183-185`), which reaches it only for a book
 without pages (below). The second is the reset of an Extract retry or replace (SPEC-0003
 RAC-22 and RAC-23), which deletes every Extract-owned node. The node is one of them, because
 it is listed in `EXTRA_STAGE_OUTPUT_NODES.extract`, and for the same reason the Extract-only
@@ -751,23 +756,24 @@ out of the content token that binds a retry or a replace (decision 34). `readExt
 (`packages/storage/src/extract-only.ts`, from #1216) hashes the versions of the Extract-owned
 nodes, and PR 1, which registers the node, excludes it there. `extractPDF` no longer clears
 anything. Since #884 it runs the extraction admission itself (`prepareExtractionAdmission`,
-`extraction-admission.ts:25-68`), under the writer lease and before it writes. An identical,
+`extraction-admission.ts:27-29`; its body is the resolver a reset shares, `resolveExtraction`,
+`extraction-admission.ts:164-180`), under the writer lease and before it writes. An identical,
 intact extraction is a verified reuse that returns without writing. Every other occupied book
 is rejected with a typed `ExtractionAdmissionError`: a changed source or changed inputs, an
 incomplete or damaged extraction, or `EXTRACTION_LEGACY` for a book that has rows but no
 manifest. A direct call therefore cannot bypass it. The CLI runs the same admission before it
-opens the book (`pipeline-dag.ts:194-207`) and turns a reuse into `UNSAFE_RESUME_UNAVAILABLE`.
+opens the book (`pipeline-dag.ts:197-210`) and turns a reuse into `UNSAFE_RESUME_UNAVAILABLE`.
 That is the common boundary this spec required, so no interim guard is added (decision 25).
 
 The API needs no change for this. Before `makeBeforeRun` clears anything it calls
-`prepareSectioningRun` (`packages/pipeline/src/sectioning-lifecycle.ts:31-43`), which refuses
+`prepareSectioningRun` (`packages/pipeline/src/sectioning-lifecycle.ts:46-63`), which refuses
 every run from Extract on a book that has a page (409 `SECTIONING_REGENERATION_BLOCKED`) or
 an incomplete extraction (409 `EXTRACTION_INCOMPLETE`). The later 409
-`UNSAFE_RESUME_UNAVAILABLE` in `makeBeforeRun` (`stages.ts:144-148`) is therefore never
+`UNSAFE_RESUME_UNAVAILABLE` in `makeBeforeRun` (`stages.ts:160-164`) is therefore never
 reached, and `clearExtractedData` runs only on a book without pages. The writers keep a book
 without pages free of versions. Reassess, the settings-change hooks, the spreads re-apply
 version and `assess-source` write only when the book has at least one page and its
-extraction is readable (`assertExtractionReadable`, `extraction-manifest.ts:222-225`: no
+extraction is readable (`assertExtractionReadable`, `extraction-manifest.ts:268-271`: no
 manifest, or a `complete` one). Otherwise the explicit triggers refuse with 409
 `EXTRACTION_INCOMPLETE`, and the hooks do nothing. A node therefore implies pages.
 
@@ -799,7 +805,7 @@ incomplete extraction (above).
 `/books/:label` route. Every write of this node runs inside it:
 - the `extract` write, inside the stage run or the CLI DAG;
 - Reassess, through the route, and `assess-source`, which takes it itself and first recovers
-  a pending sectioning transition, as `runFullPipeline` does (`pipeline-dag.ts:197`);
+  a pending sectioning transition, as `runFullPipeline` does (`pipeline-dag.ts:200`);
 - the `settings-change` hook, inside `PUT config`, `PUT metadata` and the `metadata` step's
   stage run;
 - the `spreads-reapply` version, inside the same lease, where the middleware's per-book
@@ -828,7 +834,7 @@ The rules read two kinds of settings, recorded in the node's `settings`:
 - **Downstream settings**: `editing_language` (`script-mismatch`) and
   `image_filters.segmentation` (the `whole-page-figure` recommendation). They change in place
   on an existing book and do not touch the extraction. When `PUT /books/:label/config`
-  (`apps/api/src/routes/books.ts:501`) changes either one on a book that has a node, the route
+  (`apps/api/src/routes/books.ts:520`) changes either one on a book that has a node, the route
   appends a reassessed version (`trigger: "settings-change"`). Every Studio save goes through
   that route, including the Save without a run that the Extract re-run work adds to the
   Extract settings (SPEC-0003 RAC-24), so no save path needs a hook of its own. "Save &
@@ -837,8 +843,8 @@ The rules read two kinds of settings, recorded in the node's `settings`:
   the content token (decision 34), so it cannot make that request stale; if the run is a
   Replace, the reset deletes the version with the others and the new attempt assesses with
   the saved settings. The effective `editing_language`
-  falls back to the book's `language_code` when the config sets none (`books.ts:598-600`), so
-  `PUT /books/:label/metadata` (`books.ts:547`) runs the same hook when it changes the
+  falls back to the book's `language_code` when the config sets none (`books.ts:617-619`), so
+  `PUT /books/:label/metadata` (`books.ts:566`) runs the same hook when it changes the
   effective editing language. This is pure and takes milliseconds. A downstream setting change is never treated as a changed extraction input,
   and it never triggers SPEC-0010's new-book rule.
 
@@ -929,7 +935,7 @@ Adding a kind is a change to this contract and goes through this spec.
   an envelope, with `items: []` for a clean completion, so this app's clean completion is
   recorded evidence rather than an absence. It also always sets `message`, to NULL for a clean
   completion: develop's `markStepCompleted` without a message keeps the previous one
-  (`book-storage.ts:474-488`), and steps that routes complete directly, without a start, would
+  (`book-storage.ts:520-534`), and steps that routes complete directly, without a start, would
   otherwise carry a stale message forward. The part merge (`part-service.ts:907-915`), which today
   copies only `status`, copies `completed_at`, `message` and the envelope together from the
   part row, so a recorded part stays recorded in the assembled book. When parts disagree, it
@@ -941,7 +947,7 @@ Adding a kind is a change to this contract and goes through this spec.
   none. `message` is `formatStepWarnings(items)`. A legacy part therefore neither discards a
   recorded part's warnings nor lets the merged row pass as fully recorded. This app's
   `markStepStarted`, `markStepSkipped` and `recordStepError` also clear the column. Every one
-  of these writes goes through `telemetryRun` (`book-storage.ts:76-82`), like develop's step
+  of these writes goes through `telemetryRun` (`book-storage.ts:80-86`), like develop's step
   writers, so a step event does not change the book's content identity. An older
   app does not know the column, so its writes leave the envelope in place. The stamp is what
   keeps such an envelope from being read as current: an older start sets `completed_at = NULL`,
@@ -956,7 +962,7 @@ Adding a kind is a change to this contract and goes through this spec.
     last completed by an app that does not write the column, so there is no current
     structured evidence. A stale envelope is never revived. A bounded adapter reads the one
     warning-bearing outcome a released writer records, the skip message from
-    `skipMessage` (`apps/api/src/services/stage-runner.ts:380-386`). A `message` that matches
+    `skipMessage` (`apps/api/src/services/stage-runner.ts:385-391`). A `message` that matches
     exactly `^Completed — ([1-9]\d*) page\(s\) skipped$` reads as `{ kind: "pages-skipped", count }`.
     The adapter is frozen to that literal and gains no new patterns: newer outcomes are typed
     from the start. Any other message gives no warnings, and the step is marked as a legacy
@@ -1016,10 +1022,10 @@ Adding a kind is a change to this contract and goes through this spec.
   step's free-text `message` (for example `"13 headings"`), as on develop before #1013;
   `step-notes.ts` and its prefix test are not added.
 - **Unreadable sectioning input (#884).** Since #884 `page-sectioning` can finish with the
-  message `SECTIONING_INPUT_UNREADABLE: <page ids>; total=N` (`stage-runner.ts:1442`). For a
+  message `SECTIONING_INPUT_UNREADABLE: <page ids>; total=N` (`stage-runner.ts:1537`). For a
   done step this is the typed `sectioning-unreadable` warning (decision 30). Its English
   rendering keeps that literal, so text an older Studio or a script matches is unchanged.
-  `finishPageStep` (`stage-runner.ts:391-411`) keeps only one of the two messages today when
+  `finishPageStep` (`stage-runner.ts:396-417`) keeps only one of the two messages today when
   pages were also skipped. With typed warnings the step carries both. A **skipped** step keeps
   the free-text message in `step_runs.message`, as on develop: a step that is not `done`
   returns no warnings, so `markStepSkipped(step, message?)` keeps its message parameter and
@@ -1028,9 +1034,9 @@ Adding a kind is a change to this contract and goes through this spec.
   ships in the first release that contains #884. If a release is cut without it, the adapter
   gains exactly this one frozen pattern before #1013 merges.
 - **CLI.** The console sinks print `<step>: <message>` (#1013), unchanged. The CLI DAG has
-  persisted `step_runs` since #884 (`pipeline-dag.ts:1422-1427`), but an executor cannot attach
+  persisted `step_runs` since #884 (`pipeline-dag.ts:1436-1441`), but an executor cannot attach
   anything to `step-complete` today: `dag.ts:137` emits a bare event, and `progressOnly`
-  (`pipeline-dag.ts:145-153`) drops the one `extractPDF` emits. A `StepExecutor` may therefore
+  (`pipeline-dag.ts:149-157`) drops the one `extractPDF` emits. A `StepExecutor` may therefore
   return `{ message?, warnings? }`, and the DAG puts them on the event. The CLI and the API
   runner persist a completion through one shared helper, which writes the envelope and leaves
   out derived kinds. Otherwise every CLI completion would be recorded as clean.
@@ -1087,10 +1093,10 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
 - `apps/api/src/routes/source-assessment.ts`: `GET /books/:label/source-assessment` →
   `{ version: number | null, assessment: SourceAssessment | null }`, `safeParse` on read like
   `debug.ts:250-256`. A user-facing route, not `/debug/*`.
-- `PageSummary` (`pages.ts:155`) gains `sourceFindings: { kinds: SourceFindingKind[];
+- `PageSummary` (`pages.ts:157`) gains `sourceFindings: { kinds: SourceFindingKind[];
   severity: SourceSeverity | null }` from one node read per request; `PageDetail` gains the
   page's `SourceFinding[]`.
-- The spreads re-apply route (`pages.ts:1394-1520`) reads the previous node before it splices
+- The spreads re-apply route (`pages.ts:1407-1529`) reads the previous node before it splices
   the pages, rebuilds the input with `pageInputFromStorage` (previous `signals` for untouched
   pages, fresh ones from `extractPages` for the re-extracted pair) and appends a version with
   `trigger: "spreads-reapply"`, after the delete loop and before the response, best-effort
@@ -1372,8 +1378,8 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   v1 and v2 together with the pages and the images. When the new attempt completes, the node
   has exactly one version, with `trigger: "extract"` and `assessedExtraction` equal to the new
   `attemptId`. When the new attempt fails, the book has no node and can be retried.
-  All five are asserted in PR 2d, which merges after the Extract re-run PRs (#1216, #1218,
-  #1219, #1220).
+  All five are asserted in PR 2d, which builds on the Extract re-run PRs (#1216, #1218,
+  #1219, #1220, all merged).
 - [ ] AC-32: Partial coverage with zero findings. A synthetic book with no warning or critical
   finding of any kind, reassessed without `signals` (so `incomplete` lists the signal-fed
   kinds with `no-signals`) gives:
@@ -1552,7 +1558,7 @@ on develop.
 1. `packages/types`: schema, constants (moving `MIN_TEXT_LAYER_CHARS` and `TextProfile` from
    PR 0), registry rows, `BookSummary` field, and the node left out of the content token
    (`readExtractContentToken`, one list and one test; the token half of AC-42) (≈ 220).
-   Merges after #1216, which adds that function.
+   Builds on #1216 (merged), which added that function.
 2. `packages/pipeline`:
    a) the skeleton that both later rule PRs register into (`PageAssessmentInput`,
    `SourceAssessmentInput`, `assessSource` with its rule registry, aggregation, readiness,
@@ -1575,7 +1581,7 @@ on develop.
    is complete), `assessmentSettings` from both callers (the CLI DAG and
    `apps/api/src/services/stage-runner.ts`), `pageInputFromStorage` (extraction-written images
    only). The write goes in the attempt body that #1219 shares between a first extraction and
-   a reset, so this PR merges after the Extract re-run PRs (#1216, #1218, #1219, #1220). No
+   a reset, so this PR builds on the Extract re-run PRs (#1216, #1218, #1219, #1220, merged). No
    guard is added to `extractPDF`, the CLI DAG or `makeBeforeRun` (§Lifecycle); AC-1, the
    corpus halves of AC-3 and AC-4, AC-31, the write half of AC-33, AC-38 (ii) (≈ 300). Ships
    in the same release as PRs 3a and 3b (release rule above).
@@ -1653,7 +1659,7 @@ that contains #884.
 | #1013 image-pass failures (#1012) | **Implements §Step warnings**; hard prerequisite of PR 2c, PR 4, PR 5b and AC-11 | The typed step-warning channel: `StepWarning`, the `step-complete` field, `step_runs.warnings`, `stepWarnings` in `GET step-status`, the translated amber pill, and the console sink printing `event.message` |
 | #1141 image-pass pages unchanged (#1012) | Stacked on #1013 | Emits the `pages-unchanged` step warning |
 | #884 SPEC-0003 sectioning lifecycle | Merged (42f25a21c) | The extraction manifest and the admission in `extractPDF` and the CLI DAG, which are the common boundary of the history guarantee (§Lifecycle, AC-31); `attemptId` for `assessedExtraction`; `telemetryRun`; the `sectioning-unreadable` outcome |
-| SPEC-0003 Extract re-run amendment (#1214; amendment #1215, merged 2026-11-27; PRs #1216, #1218, #1219, #1220, in review) | **Prerequisite of this amendment's re-run passages, of PR 1 (#1216), of PR 2d (#1219) and of AC-41 and AC-42** | Resume, retry and replace on an Extract-only book; the attempt body shared by a first extraction and a reset, where the node is written; `extractRerun` in `GET step-status`, which the panel reads; the Extract-owned node list that makes the reset delete the node and the Extract-only check accept it; the content token, which leaves the node out; the part-settings refusal (decisions 32 to 34, AC-31) |
+| SPEC-0003 Extract re-run amendment (#1214; amendment #1215, merged 2026-11-27; PRs #1216, #1218, #1219, #1220, merged 2026-11-30 to 2026-12-02) | **Prerequisite of this amendment's re-run passages, of PR 1 (#1216), of PR 2d (#1219) and of AC-41 and AC-42** | Resume, retry and replace on an Extract-only book; the attempt body shared by a first extraction and a reset, where the node is written; `extractRerun` in `GET step-status`, which the panel reads; the Extract-owned node list that makes the reset delete the node and the Extract-only check accept it; the content token, which leaves the node out; the part-settings refusal (decisions 32 to 34, AC-31) |
 | "Save & Re-run" as one server operation (#1254) | Related, not a prerequisite | Today Studio checks, saves and then sends the run. If the server later saves the settings and admits the run in one operation, the `PUT config` hook runs inside it; decision 34 holds either way |
 | SPEC-0010 safe reruns (#886, in review) | Related, no longer a prerequisite: #884 landed the admission this spec needed | The node stays out of the manifest inventory, and verified reuse writes nothing. If SPEC-0010 later admits reruns of a book with downstream work through the API, its outcomes replace the `prepareSectioningRun` refusal |
 | SPEC-0013 page-failure recovery (#889, in review) | Owner of skipped-page records; AC-30's OutputReview half depends on it | `pages-skipped` is a count that links to SPEC-0013's per-page recovery records and OutputReview; it never replaces them (AC-30) |
@@ -1750,7 +1756,7 @@ Optimisations the assessment enables:
 5. `BookSummary.sourceReadiness` in the books list — keep if the list benchmark (#996)
    holds, otherwise read on demand. Owner: @gbergengruen, decided in PR 4.
 6. Resolved 2026-10-29: in spread mode `spread-suggestions` is always `[]`
-   (`pdf-extraction.ts:192-194`), so `spreads-unmarked` disappears once spreads are marked; no
+   (`pdf-extraction.ts:256-258`), so `spreads-unmarked` disappears once spreads are marked; no
    subtraction is needed.
 7. R-a: fast lane or its own spec — triage. Owner: the maintainer who triages R-a, after E8.
 8. `figure-render-holes` is defined on the figure's `bounds` joined by `imageId`, not on
