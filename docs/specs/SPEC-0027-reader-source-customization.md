@@ -1,11 +1,11 @@
 ---
 id: SPEC-0027
 title: Reader customization as versioned source overrides — visual designer and preview
-status: draft # draft | in-review | approved | in-progress | implemented | verified | superseded
+status: in-review # draft | in-review | approved | in-progress | implemented | verified | superseded
 owner: "@zignaggo"
 approvers: []
 issues: []
-prs: []
+prs: ["#1288"]
 adr: ""
 created: 2026-11-25
 updated: 2026-12-03
@@ -17,7 +17,7 @@ updated: 2026-12-03
 
 | Branch | Base | Content | Status |
 |---|---|---|---|
-| `feature/reader-source-customization` | `origin/develop` @ `463ee2341` | This spec, then its implementation | Local |
+| `feature/reader-source-customization` | `origin/develop` @ `463ee2341` | This spec, then its implementation | PR #1288 |
 | `feature/book-chat` | `origin/develop` @ `463ee2341` | Book assistant chat on the ADT agent loop | **Separate.** Not part of this spec since D12 |
 | `feature/ai-chat` | old base `ff2e940` | First chat prototype, mixed with an unrelated UI redesign | **Set aside** |
 | `feature/custom-reader-ui` | `develop` (older) | Form-based Reader step that saved to `config.yaml` | **Set aside.** Its idea returns as the visual designer, stored as a versioned reader source file (D12) |
@@ -97,7 +97,7 @@ Binding for every implementation PR of this spec.
 |---|---|---|---|
 | A. Form of settings | `reader_ui` settings in `config.yaml`, extended over time | ~40–90 files per batch of settings | Tried on `feature/custom-reader-ui` and set aside: no history, no shared default |
 | B. Theme slots | Extract presentational components behind a slot API; themes override slots | One-time refactor of ~60 components plus a stable slot API, then the compiler | Every new slot is API work |
-| **C. Source overlay** | The book stores only the runtime files it changed; the build resolves book, then global, then base | Compiler + plugin (~1 module), 1 entity, ~8 API routes, the Reader step | **Chosen.** Versioned, shared default, compiled into the book. The visual designer writes one file of it (D12) |
+| **C. Source overlay** | The book stores only the runtime files it changed; the build resolves book, then global, then base | Compiler + plugin (~1 module), 2 entities, 5 API routes, the Reader step | **Chosen.** Versioned, shared default, compiled into the book. The visual designer writes one file of it (D12) |
 
 ### Decisions
 
@@ -374,15 +374,15 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
 
 ## Rollout
 
-Each phase is its own issue and PR, revertable on its own. Nothing is pushed until
-the owner decides.
+Each phase is revertable on its own. Phases 3 and 5 are reviewed together with this
+spec in PR #1288.
 
 | Phase | Branch | Content | ACs |
 |---|---|---|---|
 | 1 | experiment | Spike: compile the runtime with an overlay from shipped source in Electron and Docker; record sizes and times; pick distribution option A or B and amend this spec | — |
 | 2 | spec PR | This spec, reviewed and approved | — |
-| 3 | `feature/reader-source-customization` | **Done locally:** compiler + plugin + shared build module + `reader-source` entity + global layer storage + API routes + packaging. Shipping the runtime with the installers waits for phase 1 | AC-6…AC-15, AC-17…AC-20 |
-| 5 | same | **Done locally:** Reader step: visual designer, Options drawer, live preview, error boundary | AC-26, AC-28, AC-32…AC-34 |
+| 3 | `feature/reader-source-customization` | **In PR #1288:** compiler + plugin + shared build module + `reader-source` entity + global layer storage + API routes + packaging. Shipping the runtime with the installers waits for phase 1 | AC-6…AC-15, AC-17…AC-20 |
+| 5 | same | **In PR #1288:** Reader step: visual designer, Options drawer, live preview, error boundary | AC-26, AC-28, AC-32…AC-34 |
 | 7 | same | Docs: ARCHITECTURE, INVARIANTS, AGENTS, SECURITY_MODEL | — |
 
 Phases 0, 4 and 6 (chat foundation, chat reader tools, inspect mode) were withdrawn
