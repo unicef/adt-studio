@@ -9381,8 +9381,8 @@ msgstr "Choisissez un fournisseur à connecter — ou passez et ajoutez-en un pl
 msgid "Pick a ready-made look."
 msgstr "Choisissez un style prêt à l’emploi."
 
-msgid "Pick a size or type your own, e.g. 110%. For the menus and panels; the book pages keep their own size."
-msgstr "Choisissez une taille ou saisissez la vôtre, par ex. 110 %. Pour les menus et les panneaux ; les pages du livre gardent leur propre taille."
+msgid "Pick a size or type your own, e.g. 17px. For the menus and panels; the book pages keep their own size."
+msgstr "Choisissez une taille ou saisissez la vôtre, par ex. 17 px. Pour les menus et les panneaux ; les pages du livre gardent leur propre taille."
 
 msgid "Pick a source section. Its layout will be applied to this section while keeping this section's content and data-ids."
 msgstr "Choisissez une section source. Sa mise en page sera appliquée à cette section tout en conservant le contenu et les data-ids de cette section."

@@ -3,22 +3,22 @@ import {
   READER_ICON_PX,
   READER_ICON_PX_MAX,
   READER_ICON_PX_MIN,
-  READER_TEXT_PERCENT,
-  READER_TEXT_PERCENT_MAX,
-  READER_TEXT_PERCENT_MIN,
+  READER_TEXT_PX,
+  READER_TEXT_PX_MAX,
+  READER_TEXT_PX_MIN,
 } from "@adt/types"
 import type { ReaderUiDraft } from "../hooks/use-reader-ui-draft"
 import type { SizeScale } from "../lib/size-value"
 import { Field } from "./LayoutControls"
 import { SizeCombobox } from "./SizeCombobox"
 
-const TEXT_SCALE: SizeScale = { presets: READER_TEXT_PERCENT, unit: "%", min: READER_TEXT_PERCENT_MIN, max: READER_TEXT_PERCENT_MAX }
+const TEXT_SCALE: SizeScale = { presets: READER_TEXT_PX, unit: "px", min: READER_TEXT_PX_MIN, max: READER_TEXT_PX_MAX }
 const ICON_SCALE: SizeScale = { presets: READER_ICON_PX, unit: "px", min: READER_ICON_PX_MIN, max: READER_ICON_PX_MAX }
 
 export function TextSizeField({ draft }: { draft: ReaderUiDraft }) {
   const { t } = useLingui()
   return (
-    <Field label={t`Text size`} hint={t`Pick a size or type your own, e.g. 110%. For the menus and panels; the book pages keep their own size.`}>
+    <Field label={t`Text size`} hint={t`Pick a size or type your own, e.g. 17px. For the menus and panels; the book pages keep their own size.`}>
       <SizeCombobox label={t`Text size`} value={draft.value.text_size} scale={TEXT_SCALE} onChange={draft.setTextSize} />
     </Field>
   )

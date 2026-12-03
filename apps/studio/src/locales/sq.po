@@ -9381,8 +9381,8 @@ msgstr "Zgjidhni një ofrues për ta lidhur — ose kaloni dhe shtoni një më v
 msgid "Pick a ready-made look."
 msgstr "Zgjidh një pamje të gatshme."
 
-msgid "Pick a size or type your own, e.g. 110%. For the menus and panels; the book pages keep their own size."
-msgstr "Zgjidh një madhësi ose shkruaj tënden, p.sh. 110%. Për menytë dhe panelet; faqet e librit ruajnë madhësinë e tyre."
+msgid "Pick a size or type your own, e.g. 17px. For the menus and panels; the book pages keep their own size."
+msgstr "Zgjidh një madhësi ose shkruaj tënden, p.sh. 17px. Për menytë dhe panelet; faqet e librit ruajnë madhësinë e tyre."
 
 msgid "Pick a source section. Its layout will be applied to this section while keeping this section's content and data-ids."
 msgstr "Zgjidhni një seksion burimor. Struktura e tij do të zbatohet në këtë seksion duke ruajtur përmbajtjen dhe data-id-të e këtij seksioni."

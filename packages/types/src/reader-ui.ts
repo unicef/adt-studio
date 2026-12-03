@@ -68,22 +68,22 @@ export type ReaderFont = (typeof READER_FONTS)[number]
 export const READER_SIZES = ["sm", "md", "lg"] as const
 export type ReaderSize = (typeof READER_SIZES)[number]
 
-/** Text size presets as a percentage of the default; a custom text size is a percentage in this range. */
-export const READER_TEXT_PERCENT: Record<ReaderSize, number> = { sm: 90, md: 100, lg: 115 }
-export const READER_TEXT_PERCENT_MIN = 50
-export const READER_TEXT_PERCENT_MAX = 200
+/** Text size presets in px of the chrome's base text (16px by default); a custom text size is px in this range. */
+export const READER_TEXT_PX: Record<ReaderSize, number> = { sm: 14, md: 16, lg: 18 }
+export const READER_TEXT_PX_MIN = 8
+export const READER_TEXT_PX_MAX = 32
 
 /** Icon size presets in px (see adt-runtime globals.css); a custom icon size is px in this range. */
 export const READER_ICON_PX: Record<ReaderSize, number> = { sm: 20, md: 24, lg: 32 }
 export const READER_ICON_PX_MIN = 12
 export const READER_ICON_PX_MAX = 64
 
-/** A preset, or a custom value: a percentage for text, px for icons. */
+/** A preset, or a custom value in px. */
 export type ReaderSizeValue = ReaderSize | number
 
-export function readerTextPercent(size: ReaderSizeValue | undefined): number {
-  if (typeof size === "number") return Math.min(READER_TEXT_PERCENT_MAX, Math.max(READER_TEXT_PERCENT_MIN, size))
-  return READER_TEXT_PERCENT[size ?? "md"]
+export function readerTextPx(size: ReaderSizeValue | undefined): number {
+  if (typeof size === "number") return Math.min(READER_TEXT_PX_MAX, Math.max(READER_TEXT_PX_MIN, size))
+  return READER_TEXT_PX[size ?? "md"]
 }
 
 export function readerIconPx(size: ReaderSizeValue | undefined): number {
@@ -293,7 +293,7 @@ export function buildReaderUiCss(ui: ReaderUi | null | undefined): string {
   if (typeof ui.radius === "number" && Number.isFinite(ui.radius)) {
     shared.push(`--radius: ${clampRadius(ui.radius)}rem;`)
   }
-  const scale = readerTextPercent(ui.text_size) / 100
+  const scale = readerTextPx(ui.text_size) / READER_TEXT_PX.md
   if (scale !== 1) {
     for (const [name, rem] of Object.entries(TAILWIND_TEXT_SIZES_REM)) {
       shared.push(`--text-${name}: ${Math.round(rem * scale * 1000) / 1000}rem;`)

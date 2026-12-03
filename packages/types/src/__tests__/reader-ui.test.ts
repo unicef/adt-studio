@@ -75,19 +75,19 @@ describe("reader UI", () => {
   })
 
   it("scales the chrome's text tokens and validates the default sizes", () => {
-    expect(buildReaderUiCss({ text_size: "lg" })).toContain("--text-sm: 1.006rem;")
+    expect(buildReaderUiCss({ text_size: "lg" })).toContain("--text-sm: 0.984rem;")
     expect(buildReaderUiCss({ text_size: "md" })).toBe("")
     expect(ReaderUiConfig.safeParse({ text_size: "sm", icon_size: "lg" }).success).toBe(true)
     expect(ReaderUiConfig.safeParse({ icon_size: "xl" }).success).toBe(false)
     expect(hasReaderUiCustomization({ icon_size: "md" })).toBe(true)
   })
 
-  it("takes a custom text percentage and icon size in px", () => {
-    expect(buildReaderUiCss({ text_size: 120 })).toContain("--text-base: 1.2rem;")
+  it("takes a custom text size and icon size in px", () => {
+    expect(buildReaderUiCss({ text_size: 20 })).toContain("--text-base: 1.25rem;")
     expect(buildReaderUiCss({ icon_size: 28 })).toContain("--adt-icon-size: 28px;")
     expect(buildReaderUiCss({ icon_size: "lg" })).toBe("")
-    expect(ReaderUiConfig.safeParse({ text_size: 120, icon_size: 28 }).success).toBe(true)
-    expect(ReaderUiConfig.safeParse({ text_size: 400 }).success).toBe(false)
+    expect(ReaderUiConfig.safeParse({ text_size: 20, icon_size: 28 }).success).toBe(true)
+    expect(ReaderUiConfig.safeParse({ text_size: 40 }).success).toBe(false)
     expect(ReaderUiConfig.safeParse({ icon_size: 28.5 }).success).toBe(false)
   })
 
