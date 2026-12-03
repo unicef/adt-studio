@@ -7,10 +7,6 @@ on:
         description: "Pull request number to stage (must target develop)"
         required: true
         type: string
-      render_decision_preview:
-        description: "Enable the temporary render strategy decision chat and force switch"
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -129,7 +125,6 @@ jobs:
       contents: read
     env:
       APP_VERSION: ${{ needs.stage.outputs.version }}
-      VITE_STAGING_RENDER_DECISION: ${{ inputs.render_decision_preview && '1' || '0' }}
       # SKIP_NOTARIZE accepts ALL, MAC, WIN, LINUX (comma/space separated).
       # "true" is treated as ALL for backward compatibility.
       SKIP_NOTARIZE: ${{ vars.SKIP_NOTARIZE }}
