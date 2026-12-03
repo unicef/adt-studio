@@ -1450,6 +1450,25 @@ export const api = {
     })
   },
 
+  getLookLabAvailability: async () =>
+    request<{ available: boolean }>("/lab/look-chat", { headers: await buildApiHeaders("") }),
+
+  askLookLab: async (payload: {
+    rec: SetupRecommendation
+    candidates: { id: string; pages: number | null }[]
+    allowed: string[]
+    layoutNames: Record<string, string>
+    answers: { question: string; answer: string }[]
+    history: { question: string; reply: string }[]
+    question: string
+    language: string
+  }) =>
+    request<{ reply: string; suggestion: string | null; followUps: string[] }>("/lab/look-chat", {
+      method: "POST",
+      headers: await buildApiHeaders(""),
+      body: JSON.stringify(payload),
+    }),
+
   createBook: (label: string, pdf: File, config?: Record<string, unknown>, setupRecommendationId?: string) => {
     const formData = new FormData()
     formData.append("label", label)

@@ -75,6 +75,8 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
   const steps = screens.filter((s) => s !== "name")
   const index = screens.indexOf(at)
   const last = at === "name"
+  const [lookNeedsConfirmation, setLookNeedsConfirmation] = useState(false)
+  const confirmationBlocked = at === "look" && lookNeedsConfirmation
   // Pages is the user's own pick, so it just continues; the others are sure unless the engine asked.
   // A language spoken in several countries needs its variety picked before the flow goes on.
   const form = useWizardForm()
@@ -131,7 +133,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
   const settle = () => at === "pages" && settleRange(form, pageCount)
   const primary = () => {
     if (last && ended) return ended.run.status === "done" ? ended.onOpen() : undefined
-    if (locked || performance.now() - since.current < SETTLE_MS) return
+    if (locked || confirmationBlocked || performance.now() - since.current < SETTLE_MS) return
     if (blocked) {
       if (last) check.go("language", true)
       else focusVariety()
@@ -189,7 +191,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
   let body: ReactNode = null
   if (at === "kind") body = <KindScreen rec={rec} chat={chat} file={file} />
   else if (at === "language") body = <LanguageScreen rec={rec} missing={noVariety} />
-  else if (at === "look") body = <LookScreen rec={rec} chat={chat} file={file} />
+  else if (at === "look") body = <LookScreen rec={rec} chat={chat} file={file} onConfirmationNeeded={setLookNeedsConfirmation} />
   else if (at === "spreads") body = <SpreadsScreen rec={rec} chat={chat} file={file} />
   else if (at === "pages") body = <PagesScreen pageCount={pageCount} />
   else if (at === "activities") body = <ActivitiesScreen rec={rec} chat={chat} file={file} />
@@ -269,7 +271,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
               </span>
             )}
             {!last && !check.returning && !blocked && (
-              <button type="button" onClick={() => (settle(), check.end())} className="hidden min-h-11 items-center rounded-full px-3 text-[13.5px] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground sm:inline-flex">
+              <button type="button" disabled={confirmationBlocked} onClick={() => (settle(), check.end())} className="hidden disabled:opacity-50 min-h-11 items-center rounded-full px-3 text-[13.5px] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground sm:inline-flex">
                 <Trans>Skip to the end</Trans>
               </button>
             )}
@@ -281,7 +283,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
             )}
             <PrimaryButton
               onClick={primary}
-              disabled={locked}
+              disabled={locked || confirmationBlocked}
               describedBy={blocked && last ? "gd-blocked" : undefined}
               pulse={woke}
               icon={blocked ? last ? <ArrowLeft className="size-4" /> : <Languages className="size-4" /> : last ? <Sparkles className="size-4" /> : sure ? <CheckIcon className="size-4" /> : undefined}

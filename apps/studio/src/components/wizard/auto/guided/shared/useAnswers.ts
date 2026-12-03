@@ -12,6 +12,7 @@ export type SettingValue = string | boolean
  */
 export function useAnswers(rec: SetupRecommendation | null) {
   const [answers, setAnswers] = useState<Partial<FactAnswers>>({})
+  const [renderConfirmation, setRenderConfirmation] = useState<{ recommendationId: string; strategy: string } | null>(null)
   const [skipped, setSkipped] = useState<SetupBookFactId[]>([])
   const [overrides, setOverrides] = useState<Partial<Record<SetupSettingId, SettingValue>>>({})
 
@@ -42,6 +43,14 @@ export function useAnswers(rec: SetupRecommendation | null) {
 
   return {
     derived,
+    confirmedRenderStrategy: renderConfirmation?.recommendationId === rec?.id &&
+      renderConfirmation?.strategy === derived?.effective.renderStrategy?.value
+      ? renderConfirmation?.strategy ?? null
+      : null,
+    confirmRenderStrategy: (strategy: string) => {
+      if (rec) setRenderConfirmation({ recommendationId: rec.id, strategy })
+    },
+    clearRenderConfirmation: () => setRenderConfirmation(null),
     answers,
     skipped,
     overrides,
@@ -72,6 +81,7 @@ export function useAnswers(rec: SetupRecommendation | null) {
       })
     },
     reset: () => {
+      setRenderConfirmation(null)
       setAnswers({})
       setSkipped([])
       setOverrides({})

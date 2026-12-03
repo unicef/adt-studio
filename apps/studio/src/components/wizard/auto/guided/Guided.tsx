@@ -240,7 +240,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
           <input ref={flow.inputRef} type="file" accept="application/pdf" className="hidden" onChange={flow.onInputChange} />
 
           {/* scroll-padding: a control moved to by keyboard scrolls clear of the fixed bottom bar. */}
-          <div ref={scroller} data-gd-scroller className="relative flex-1 overflow-y-auto overflow-x-hidden scroll-pb-[var(--gd-bar-h,96px)]">
+          <div ref={scroller} data-gd-scroller className="relative flex-1 overflow-y-auto overflow-x-hidden scroll-pb-[var(--gd-bar-h,96px)] has-[[data-chat-style]]:[scrollbar-gutter:stable]">
             {/* One column per step, and the stepper takes the same width, so its ends line up with the
                 bubble and the content. On big windows the whole page scales up (zoom) instead of
                 floating small in the middle; on short ones the spacing tightens. */}

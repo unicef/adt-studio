@@ -47,6 +47,7 @@ import { createConnectionStore, resolvePublishStateDir } from "./services/cloudf
 import { createCloudflareOAuthService } from "./services/cloudflare/oauth.js"
 import { createPublishRoutes } from "./routes/publications.js"
 import { createSetupRecommendationRoutes } from "./routes/setup-recommendation.js"
+import { createLookChatRoutes } from "./lab/look-chat.js"
 import { removeAbandonedAdtImports } from "./services/adt-import/marker.js"
 
 // Resolve paths relative to monorepo root (2 levels up from apps/api/)
@@ -113,6 +114,10 @@ app.use("/api/books/:label", bookWriterMiddleware(booksDir))
 app.use("/api/books/:label/*", bookWriterMiddleware(booksDir))
 
 app.route("/api", healthRoutes)
+// LAB ONLY (design/look-ask-lab): the Look screen's chat experiment, enabled in local labs and opted-in desktop staging builds.
+if (process.env.ADT_LAB === "1" || process.env.VITE_STAGING_RENDER_DECISION === "1") {
+  app.route("/api", createLookChatRoutes(booksDir, promptsDir, configPath))
+}
 app.route("/api", createProviderRoutes(configPath))
 // Mounted before /books/:label so GET /books/events is not captured as a label.
 app.route("/api", createBookEventsRoutes(eventBus))

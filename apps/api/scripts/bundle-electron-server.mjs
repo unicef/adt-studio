@@ -15,6 +15,9 @@ await build({
     target: "node22",
     format: "esm",
     outfile: path.join(outDir, "api-server.mjs"),
+    define: {
+      "process.env.VITE_STAGING_RENDER_DECISION": JSON.stringify(process.env.VITE_STAGING_RENDER_DECISION === "1" ? "1" : "0"),
+    },
     external: [
         "playwright",
         "playwright-core",

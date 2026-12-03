@@ -42,6 +42,9 @@ msgstr ", "
 msgid ", and "
 msgstr ", et "
 
+#~ msgid ", as you asked."
+#~ msgstr ", comme vous l’avez demandé."
+
 msgid "? This will remove all extracted data and cannot be undone."
 msgstr "? Cela supprimera toutes les données extraites et est irréversible."
 
@@ -1176,6 +1179,9 @@ msgstr "Quelques pages ont des questions, des blancs, des éléments à relier o
 
 msgid "A few quick choices, one at a time: the kind of book, its language, how the pages look, which pages to convert."
 msgstr "Quelques choix rapides, un à la fois : le type de livre, sa langue, l'aspect des pages, les pages à convertir."
+
+msgid "A few quick questions and I'll pick."
+msgstr "Quelques questions rapides m’aideront à choisir."
 
 msgid "A few seconds. I look at some pages to understand what kind of book it is. Nothing is converted yet."
 msgstr "Quelques secondes. Je regarde certaines pages pour comprendre de quel type de livre il s'agit. Rien n'est encore converti."
@@ -2374,8 +2380,14 @@ msgstr "Intelligence artificielle"
 msgid "Aside"
 msgstr "Aparté"
 
+msgid "Ask"
+msgstr "Demander"
+
 msgid "Ask AI to edit..."
 msgstr "Demander à l'IA de modifier..."
+
+msgid "Ask something else…"
+msgstr "Posez une autre question…"
 
 msgid "Ask the person who sent you this link to share it again."
 msgstr "Demandez à la personne qui vous a envoyé ce lien de le partager à nouveau."
@@ -2590,6 +2602,9 @@ msgstr "Soyez descriptif — incluez le sujet, les couleurs, l'ambiance et la co
 msgid "Bearer Token"
 msgstr "Bearer Jeton"
 
+msgid "because you said:"
+msgstr "parce que vous avez dit :"
+
 msgid "Before"
 msgstr "Avant"
 
@@ -2617,6 +2632,10 @@ msgstr "Idéal pour votre préréglage"
 
 msgid "Best for:"
 msgstr "Idéal pour :"
+
+#. placeholder {0}: best(s)
+msgid "Best for: {0}"
+msgstr "Idéal pour : {0}"
 
 msgid "Beta"
 msgstr "Beta"
@@ -3065,6 +3084,9 @@ msgstr "Changer le PDF ?"
 
 msgid "Change the picture for this term"
 msgstr "Changer l'image de ce terme"
+
+msgid "Change this answer"
+msgstr "Modifier cette réponse"
 
 msgid "Change your mind later"
 msgstr "Changer d'avis plus tard"
@@ -3930,6 +3952,9 @@ msgstr "Impossible de démarrer {0} : {detail}"
 #. placeholder {0}: getStageLabelI18n(fromStage)
 msgid "Could not start {0}."
 msgstr "Impossible de démarrer {0}."
+
+msgid "Couldn’t answer. Check your AI provider and try again."
+msgstr "Impossible de répondre. Vérifiez votre fournisseur d’IA et réessayez."
 
 msgid "Couldn't apply the spreads — please try again."
 msgstr "Impossible d'appliquer les fusions — veuillez réessayer."
@@ -4836,6 +4861,9 @@ msgstr "Invite Lecture Facile"
 msgid "Easy Read text"
 msgstr "Texte en lecture facile"
 
+msgid "Easy reading matters more"
+msgstr "La lisibilité compte davantage"
+
 msgid "Easy-read"
 msgstr "Lecture facile"
 
@@ -5597,6 +5625,9 @@ msgstr "Premières images du télescope à champ profond."
 msgid "First language is the default"
 msgstr "La première langue est la langue par défaut"
 
+msgid "First, look at page {askPage} of your book. Are its words part of the picture?"
+msgstr "Regardez d’abord la page {askPage} de votre livre. Le texte fait-il partie de l’image ?"
+
 msgid "Fit"
 msgstr "Ajuster"
 
@@ -5692,6 +5723,9 @@ msgstr "pour"
 #. placeholder {1}: recommendedOption.label
 msgid "For {0}, we recommend {1}."
 msgstr "Pour {0}, nous recommandons {1}."
+
+msgid "Force layout decision"
+msgstr "Forcer le choix de la mise en page"
 
 msgid "Foreword"
 msgstr "Avant-propos"
@@ -6329,6 +6363,9 @@ msgstr "Comment fonctionnent les langues"
 msgid "How many eligible pages go into each quiz. A lower number means more quizzes across the book. Only pages with the section types chosen in <0>Quiz settings</0> count; covers, the table of contents and pruned sections are skipped."
 msgstr "Combien de pages éligibles composent chaque quiz. Un nombre plus bas signifie plus de quiz dans le livre. Seules les pages contenant les types de section choisis dans <0>Paramètres des quiz</0> comptent ; les couvertures, la table des matières et les sections élaguées sont ignorées."
 
+msgid "How much does the printed design matter?"
+msgstr "Dans quelle mesure souhaitez-vous préserver la mise en page imprimée ?"
+
 msgid "How much of this book do you want to process?"
 msgstr "Quelle partie de ce livre souhaitez-vous traiter ?"
 
@@ -6380,11 +6417,20 @@ msgstr "Je n'ai pas pu la trouver dans le PDF. Elle sera détectée à la lectur
 msgid "I couldn't tell the book's language from the PDF, so I'll keep whatever language it's in."
 msgstr "Je n'ai pas pu reconnaître la langue du livre dans le PDF, je garderai donc sa langue d'origine, quelle qu'elle soit."
 
+msgid "I know which one I want"
+msgstr "Je sais quelle option je veux"
+
 msgid "I picked pages {start}–{end} to try first."
 msgstr "J'ai choisi les pages {start}–{end} pour un premier essai."
 
 msgid "I read your PDF"
 msgstr "Je lis votre PDF"
+
+msgid "I read your PDF and found two ways to show the pages. Here’s how they compare."
+msgstr "J’ai lu votre PDF et trouvé deux façons de présenter les pages. Voici leurs différences."
+
+msgid "I read your PDF. The words and pictures are arranged differently across the book, so I’m weighing these two layouts."
+msgstr "J’ai lu votre PDF. Le texte et les images sont disposés différemment au fil du livre. J’hésite donc entre ces deux mises en page."
 
 msgid "I reviewed this book and the affected versions, and explicitly confirm this operation."
 msgstr "J’ai examiné ce livre et les versions concernées et je confirme explicitement cette opération."
@@ -6397,6 +6443,13 @@ msgstr "Je crée le livre"
 
 msgid "I understand the part was processed with different prompts/models and want to merge it anyway."
 msgstr "Je comprends que la partie a été traitée avec des prompts/modèles différents et je veux la fusionner quand même."
+
+#. placeholder {0}: name(shown.strategy)
+msgid "I'd go with {0}"
+msgstr "Je choisirais {0}"
+
+msgid "I'd rather keep it quick and free"
+msgstr "Je préfère que ce soit rapide et gratuit"
 
 msgid "I'll translate the text into {name}."
 msgstr "Je traduirai le texte en {name}."
@@ -6838,6 +6891,9 @@ msgstr "Valeur non valide."
 msgid "Invalidated"
 msgstr "Invalidé"
 
+msgid "Is it fine if the AI takes longer and the AI service may charge for it?"
+msgstr "Cela vous convient-il si l’IA prend plus de temps et que le service peut être payant ?"
+
 msgid "Isolated asset"
 msgstr "Ressource isolée"
 
@@ -6873,6 +6929,9 @@ msgstr "C'est surtout du texte. Les images sont rares ou petites."
 
 msgid "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
 msgstr "Il est peut-être endommagé, sans pages ou trop volumineux. Essayez un autre fichier ou configurez ce livre vous-même."
+
+msgid "It must look the same"
+msgstr "La mise en page doit rester identique"
 
 msgid "It no longer opens. Sharing again makes a new one."
 msgstr "Il ne s’ouvre plus. Partager à nouveau en crée un nouveau."
@@ -6910,6 +6969,9 @@ msgstr "C'est une histoire."
 
 msgid "It's an information book."
 msgstr "C'est un livre documentaire."
+
+msgid "It's mostly words"
+msgstr "C’est surtout du texte"
 
 msgid "It's password-protected."
 msgstr "Il est protégé par mot de passe."
@@ -8770,6 +8832,12 @@ msgstr "Aucune correspondance de voix configurée."
 msgid "No voices found"
 msgstr "Aucune voix trouvée"
 
+msgid "No, bigger screens"
+msgstr "Non, sur des écrans plus grands"
+
+msgid "No, they sit beside it"
+msgstr "Non, il est à côté de l’image"
+
 msgid "Nobody has given a name yet. Readers appear here the moment they sign in at the access code or write their first comment."
 msgstr "Personne n'a encore donné de nom. Les lecteurs apparaissent ici dès qu'ils se connectent avec le code d'accès ou écrivent leur premier commentaire."
 
@@ -8886,6 +8954,9 @@ msgstr "Non démarré"
 
 msgid "Not started yet"
 msgstr "Pas encore commencé"
+
+msgid "Not sure"
+msgstr "Je ne sais pas"
 
 msgid "Not sure what this changes?"
 msgstr "Vous ne savez pas ce que cela change ?"
@@ -12644,6 +12715,10 @@ msgstr "Variantes de texte simplifiées en Lecture Facile."
 msgid "Simplified text for lower reading levels."
 msgstr "Texte simplifié pour les niveaux de lecture inférieurs."
 
+#. placeholder {0}: shown.count
+msgid "since it fits more of your pages ({0} of {body})."
+msgstr "car cette option convient à davantage de pages ({0} sur {body})."
+
 msgid "Single"
 msgstr "Simple"
 
@@ -14303,6 +14378,9 @@ msgstr "Elles libèrent de l'oxygène directement dans l'air."
 msgid "They sit on a calm part of it: the sky, the sea or a coloured band."
 msgstr "Il se trouve sur une zone calme de l'image : le ciel, la mer ou une bande de couleur."
 
+msgid "Thinking…"
+msgstr "Réflexion en cours…"
+
 msgid "This activity has no addressable text or answers. Regenerate it, or use \"Edit layout\" to change the page directly."
 msgstr "Cette activité ne contient aucun texte ni aucune réponse adressable. Régénérez-la ou utilisez \"Modifier la mise en page\" pour modifier directement la page."
 
@@ -15315,6 +15393,15 @@ msgstr "Utilisation et commandes de partage des livres hébergés dans ce compte
 msgid "Use \"{trimmedQuery}\""
 msgstr "Utiliser \"{trimmedQuery}\""
 
+#. placeholder {0}: name(shown.strategy)
+#. placeholder {0}: name(suggestion)
+msgid "Use {0}"
+msgstr "Utiliser {0}"
+
+#. placeholder {0}: name(alternative.strategy)
+msgid "Use {0} instead"
+msgstr "Utiliser plutôt {0}"
+
 msgid "Use 4 to 12 characters, with no spaces."
 msgstr "Utilisez de 4 à 12 caractères, sans espaces."
 
@@ -15832,6 +15919,9 @@ msgstr "Quels commentaires"
 msgid "Which engine runs the extraction and generation pipeline."
 msgstr "Quel moteur exécute le pipeline d'extraction et de génération."
 
+msgid "Which layout would you like to use?"
+msgstr "Quelle mise en page souhaitez-vous utiliser ?"
+
 msgid "Which pages"
 msgstr "Quelles pages"
 
@@ -15879,6 +15969,9 @@ msgstr "Largeur"
 
 msgid "Will be discarded"
 msgstr "Sera supprimé"
+
+msgid "Will most people read it on a phone?"
+msgstr "La plupart des gens le liront-ils sur un téléphone ?"
 
 msgid "Windows"
 msgstr "Fenêtres"
@@ -15969,8 +16062,14 @@ msgstr "Oui"
 msgid "Yes, a few"
 msgstr "Oui, quelques-unes"
 
+msgid "Yes, drawn into it"
+msgstr "Oui, il est dessiné dans l’image"
+
 msgid "Yes, many"
 msgstr "Oui, beaucoup"
+
+msgid "Yes, mostly phones"
+msgstr "Oui, surtout sur téléphone"
 
 msgid "Yes, on a few pages"
 msgstr "Oui, sur quelques pages"
@@ -15978,12 +16077,18 @@ msgstr "Oui, sur quelques pages"
 msgid "Yes, on most pages"
 msgstr "Oui, sur la plupart des pages"
 
+msgid "Yes, that's fine"
+msgstr "Oui, ça me convient"
+
 msgid "yesterday"
 msgstr "hier"
 
 #. placeholder {0}: formatVersion(release.version)
 msgid "You are about to install {0}. Books or settings edited with a newer version may not work as expected. Back up your books before continuing."
 msgstr "Vous êtes sur le point d’installer {0}. Les livres ou paramètres modifiés avec une version plus récente risquent de ne pas fonctionner comme prévu. Sauvegardez vos livres avant de continuer."
+
+msgid "You can change it later"
+msgstr "Vous pourrez changer ce choix plus tard"
 
 msgid "You can change it until you set up the book. To have the finished book in more languages, add them later from the book's Translate step."
 msgstr "Vous pouvez la changer jusqu'à la création du livre. Pour avoir le livre final en plusieurs langues, ajoutez-les plus tard depuis l'étape Traduire du livre."
@@ -16058,6 +16163,12 @@ msgstr "Vous testez une version préliminaire."
 msgid "You've edited since this version — update once the service is back."
 msgstr "Vous avez fait des modifications depuis cette version — mettez à jour dès que le service sera de retour."
 
+msgid "You’ve reached the question limit for this chat."
+msgstr "Vous avez atteint la limite de questions pour cette conversation."
+
+msgid "You've told me enough."
+msgstr "J’ai assez d’informations pour choisir."
+
 msgid "you@example.com"
 msgstr "vous@exemple.com"
 
@@ -16087,6 +16198,9 @@ msgstr "Votre fournisseur d'IA a refusé la requête en raison d'une limite d'ut
 
 msgid "Your AI, your keys."
 msgstr "Votre IA, vos clés."
+
+msgid "Your answer"
+msgstr "Votre réponse"
 
 msgid "Your book"
 msgstr "Votre livre"

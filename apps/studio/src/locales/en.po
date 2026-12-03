@@ -40,6 +40,9 @@ msgstr ", "
 msgid ", and "
 msgstr ", and "
 
+#~ msgid ", as you asked."
+#~ msgstr ", as you asked."
+
 msgid "? This will remove all extracted data and cannot be undone."
 msgstr "? This will remove all extracted data and cannot be undone."
 
@@ -1174,6 +1177,9 @@ msgstr "A few pages have questions, blanks, matching or tick boxes."
 
 msgid "A few quick choices, one at a time: the kind of book, its language, how the pages look, which pages to convert."
 msgstr "A few quick choices, one at a time: the kind of book, its language, how the pages look, which pages to convert."
+
+msgid "A few quick questions and I'll pick."
+msgstr "A few quick questions and I'll pick."
 
 msgid "A few seconds. I look at some pages to understand what kind of book it is. Nothing is converted yet."
 msgstr "A few seconds. I look at some pages to understand what kind of book it is. Nothing is converted yet."
@@ -2372,8 +2378,14 @@ msgstr "Artificial intelligence"
 msgid "Aside"
 msgstr "Aside"
 
+msgid "Ask"
+msgstr "Ask"
+
 msgid "Ask AI to edit..."
 msgstr "Ask AI to edit..."
+
+msgid "Ask something else…"
+msgstr "Ask something else…"
 
 msgid "Ask the person who sent you this link to share it again."
 msgstr "Ask the person who sent you this link to share it again."
@@ -2588,6 +2600,9 @@ msgstr "Be descriptive — include subject, colors, mood, and composition."
 msgid "Bearer Token"
 msgstr "Bearer Token"
 
+msgid "because you said:"
+msgstr "because you said:"
+
 msgid "Before"
 msgstr "Before"
 
@@ -2615,6 +2630,10 @@ msgstr "Best for your preset"
 
 msgid "Best for:"
 msgstr "Best for:"
+
+#. placeholder {0}: best(s)
+msgid "Best for: {0}"
+msgstr "Best for: {0}"
 
 msgid "Beta"
 msgstr "Beta"
@@ -3063,6 +3082,9 @@ msgstr "Change the PDF?"
 
 msgid "Change the picture for this term"
 msgstr "Change the picture for this term"
+
+msgid "Change this answer"
+msgstr "Change this answer"
 
 msgid "Change your mind later"
 msgstr "Change your mind later"
@@ -3928,6 +3950,9 @@ msgstr "Could not start {0}: {detail}"
 #. placeholder {0}: getStageLabelI18n(fromStage)
 msgid "Could not start {0}."
 msgstr "Could not start {0}."
+
+msgid "Couldn’t answer. Check your AI provider and try again."
+msgstr "Couldn’t answer. Check your AI provider and try again."
 
 msgid "Couldn't apply the spreads — please try again."
 msgstr "Couldn't apply the spreads — please try again."
@@ -4834,6 +4859,9 @@ msgstr "Easy Read Prompt"
 msgid "Easy Read text"
 msgstr "Easy Read text"
 
+msgid "Easy reading matters more"
+msgstr "Easy reading matters more"
+
 msgid "Easy-read"
 msgstr "Easy-read"
 
@@ -5595,6 +5623,9 @@ msgstr "First images from the deep-field telescope."
 msgid "First language is the default"
 msgstr "First language is the default"
 
+msgid "First, look at page {askPage} of your book. Are its words part of the picture?"
+msgstr "First, look at page {askPage} of your book. Are its words part of the picture?"
+
 msgid "Fit"
 msgstr "Fit"
 
@@ -5690,6 +5721,9 @@ msgstr "for"
 #. placeholder {1}: recommendedOption.label
 msgid "For {0}, we recommend {1}."
 msgstr "For {0}, we recommend {1}."
+
+msgid "Force layout decision"
+msgstr "Force layout decision"
 
 msgid "Foreword"
 msgstr "Foreword"
@@ -6327,6 +6361,9 @@ msgstr "How languages work"
 msgid "How many eligible pages go into each quiz. A lower number means more quizzes across the book. Only pages with the section types chosen in <0>Quiz settings</0> count; covers, the table of contents and pruned sections are skipped."
 msgstr "How many eligible pages go into each quiz. A lower number means more quizzes across the book. Only pages with the section types chosen in <0>Quiz settings</0> count; covers, the table of contents and pruned sections are skipped."
 
+msgid "How much does the printed design matter?"
+msgstr "How much does the printed design matter?"
+
 msgid "How much of this book do you want to process?"
 msgstr "How much of this book do you want to process?"
 
@@ -6378,11 +6415,20 @@ msgstr "I couldn't tell from the PDF. It's found when the pages are read."
 msgid "I couldn't tell the book's language from the PDF, so I'll keep whatever language it's in."
 msgstr "I couldn't tell the book's language from the PDF, so I'll keep whatever language it's in."
 
+msgid "I know which one I want"
+msgstr "I know which one I want"
+
 msgid "I picked pages {start}–{end} to try first."
 msgstr "I picked pages {start}–{end} to try first."
 
 msgid "I read your PDF"
 msgstr "I read your PDF"
+
+msgid "I read your PDF and found two ways to show the pages. Here’s how they compare."
+msgstr "I read your PDF and found two ways to show the pages. Here’s how they compare."
+
+msgid "I read your PDF. The words and pictures are arranged differently across the book, so I’m weighing these two layouts."
+msgstr "I read your PDF. The words and pictures are arranged differently across the book, so I’m weighing these two layouts."
 
 msgid "I reviewed this book and the affected versions, and explicitly confirm this operation."
 msgstr "I reviewed this book and the affected versions, and explicitly confirm this operation."
@@ -6395,6 +6441,13 @@ msgstr "I set up the book"
 
 msgid "I understand the part was processed with different prompts/models and want to merge it anyway."
 msgstr "I understand the part was processed with different prompts/models and want to merge it anyway."
+
+#. placeholder {0}: name(shown.strategy)
+msgid "I'd go with {0}"
+msgstr "I'd go with {0}"
+
+msgid "I'd rather keep it quick and free"
+msgstr "I'd rather keep it quick and free"
 
 msgid "I'll translate the text into {name}."
 msgstr "I'll translate the text into {name}."
@@ -6836,6 +6889,9 @@ msgstr "Invalid value."
 msgid "Invalidated"
 msgstr "Invalidated"
 
+msgid "Is it fine if the AI takes longer and the AI service may charge for it?"
+msgstr "Is it fine if the AI takes longer and the AI service may charge for it?"
+
 msgid "Isolated asset"
 msgstr "Isolated asset"
 
@@ -6871,6 +6927,9 @@ msgstr "It is mostly words. Pictures are few or small."
 
 msgid "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
 msgstr "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
+
+msgid "It must look the same"
+msgstr "It must look the same"
 
 msgid "It no longer opens. Sharing again makes a new one."
 msgstr "It no longer opens. Sharing again makes a new one."
@@ -6908,6 +6967,9 @@ msgstr "It's a story."
 
 msgid "It's an information book."
 msgstr "It's an information book."
+
+msgid "It's mostly words"
+msgstr "It's mostly words"
 
 msgid "It's password-protected."
 msgstr "It's password-protected."
@@ -8768,6 +8830,12 @@ msgstr "No voice mappings configured."
 msgid "No voices found"
 msgstr "No voices found"
 
+msgid "No, bigger screens"
+msgstr "No, bigger screens"
+
+msgid "No, they sit beside it"
+msgstr "No, they sit beside it"
+
 msgid "Nobody has given a name yet. Readers appear here the moment they sign in at the access code or write their first comment."
 msgstr "Nobody has given a name yet. Readers appear here the moment they sign in at the access code or write their first comment."
 
@@ -8884,6 +8952,9 @@ msgstr "Not started"
 
 msgid "Not started yet"
 msgstr "Not started yet"
+
+msgid "Not sure"
+msgstr "Not sure"
 
 msgid "Not sure what this changes?"
 msgstr "Not sure what this changes?"
@@ -12642,6 +12713,10 @@ msgstr "Simplified Easy Read text variants."
 msgid "Simplified text for lower reading levels."
 msgstr "Simplified text for lower reading levels."
 
+#. placeholder {0}: shown.count
+msgid "since it fits more of your pages ({0} of {body})."
+msgstr "since it fits more of your pages ({0} of {body})."
+
 msgid "Single"
 msgstr "Single"
 
@@ -14301,6 +14376,9 @@ msgstr "They release oxygen directly into the air."
 msgid "They sit on a calm part of it: the sky, the sea or a coloured band."
 msgstr "They sit on a calm part of it: the sky, the sea or a coloured band."
 
+msgid "Thinking…"
+msgstr "Thinking…"
+
 msgid "This activity has no addressable text or answers. Regenerate it, or use \"Edit layout\" to change the page directly."
 msgstr "This activity has no addressable text or answers. Regenerate it, or use \"Edit layout\" to change the page directly."
 
@@ -15313,6 +15391,15 @@ msgstr "Usage and sharing controls for books hosted in this Cloudflare account."
 msgid "Use \"{trimmedQuery}\""
 msgstr "Use \"{trimmedQuery}\""
 
+#. placeholder {0}: name(shown.strategy)
+#. placeholder {0}: name(suggestion)
+msgid "Use {0}"
+msgstr "Use {0}"
+
+#. placeholder {0}: name(alternative.strategy)
+msgid "Use {0} instead"
+msgstr "Use {0} instead"
+
 msgid "Use 4 to 12 characters, with no spaces."
 msgstr "Use 4 to 12 characters, with no spaces."
 
@@ -15830,6 +15917,9 @@ msgstr "Which comments"
 msgid "Which engine runs the extraction and generation pipeline."
 msgstr "Which engine runs the extraction and generation pipeline."
 
+msgid "Which layout would you like to use?"
+msgstr "Which layout would you like to use?"
+
 msgid "Which pages"
 msgstr "Which pages"
 
@@ -15877,6 +15967,9 @@ msgstr "Width"
 
 msgid "Will be discarded"
 msgstr "Will be discarded"
+
+msgid "Will most people read it on a phone?"
+msgstr "Will most people read it on a phone?"
 
 msgid "Windows"
 msgstr "Windows"
@@ -15967,8 +16060,14 @@ msgstr "Yes"
 msgid "Yes, a few"
 msgstr "Yes, a few"
 
+msgid "Yes, drawn into it"
+msgstr "Yes, drawn into it"
+
 msgid "Yes, many"
 msgstr "Yes, many"
+
+msgid "Yes, mostly phones"
+msgstr "Yes, mostly phones"
 
 msgid "Yes, on a few pages"
 msgstr "Yes, on a few pages"
@@ -15976,12 +16075,18 @@ msgstr "Yes, on a few pages"
 msgid "Yes, on most pages"
 msgstr "Yes, on most pages"
 
+msgid "Yes, that's fine"
+msgstr "Yes, that's fine"
+
 msgid "yesterday"
 msgstr "yesterday"
 
 #. placeholder {0}: formatVersion(release.version)
 msgid "You are about to install {0}. Books or settings edited with a newer version may not work as expected. Back up your books before continuing."
 msgstr "You are about to install {0}. Books or settings edited with a newer version may not work as expected. Back up your books before continuing."
+
+msgid "You can change it later"
+msgstr "You can change it later"
 
 msgid "You can change it until you set up the book. To have the finished book in more languages, add them later from the book's Translate step."
 msgstr "You can change it until you set up the book. To have the finished book in more languages, add them later from the book's Translate step."
@@ -16056,6 +16161,12 @@ msgstr "You're testing an early build."
 msgid "You've edited since this version — update once the service is back."
 msgstr "You've edited since this version — update once the service is back."
 
+msgid "You’ve reached the question limit for this chat."
+msgstr "You’ve reached the question limit for this chat."
+
+msgid "You've told me enough."
+msgstr "You've told me enough."
+
 msgid "you@example.com"
 msgstr "you@example.com"
 
@@ -16085,6 +16196,9 @@ msgstr "Your AI provider turned the request down because of a usage limit. Wait 
 
 msgid "Your AI, your keys."
 msgstr "Your AI, your keys."
+
+msgid "Your answer"
+msgstr "Your answer"
 
 msgid "Your book"
 msgstr "Your book"
