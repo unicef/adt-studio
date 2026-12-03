@@ -3,13 +3,15 @@ import React from "react"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { setupI18n } from "@lingui/core"
+import { formatter } from "@lingui/format-po"
 import { I18nProvider } from "@lingui/react"
 import { afterEach, expect, it, vi } from "vitest"
 import { PublishErrorNotice } from "@/components/pipeline/stages/publish/PublishErrorNotice"
+import ptBrCatalog from "@/locales/pt-BR.po?raw"
 import { useBookPublishRun } from "./use-book-publication"
 
 // Vitest doesn't apply the Studio's Lingui macro transform. The plain-text notices
-// still go through the real Lingui runtime.
+// still go through the real Lingui runtime with translations from the checked-in catalog.
 vi.mock("@lingui/react/macro", async () => {
   const { Trans } = await import("@lingui/react")
   return {
@@ -29,12 +31,20 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function openSharing(response: Response) {
+async function openSharing(response: Response, locale = "en") {
   vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockImplementation(async (_url, options) =>
     options?.method === "POST" ? response : Response.json({ run: null }),
   ))
   const i18n = setupI18n({ messages: { en: {} } })
-  i18n.activate("en")
+  if (locale === "pt-BR") {
+    const catalog = await formatter({ explicitIdAsDefault: true }).parse(ptBrCatalog, {
+      locale, sourceLocale: "en", filename: "pt-BR.po",
+    })
+    i18n.load(locale, Object.fromEntries(Object.entries(catalog).flatMap(([id, { translation }]) =>
+      translation ? [[id, translation]] : [],
+    )))
+  }
+  i18n.activate(locale)
   const client = new QueryClient()
   function Sharing() {
     const publish = useBookPublishRun("raven")
@@ -66,6 +76,19 @@ it("shows a sign-in action for a reconnect_required event", async () => {
   expect(notice.textContent).not.toContain("usually temporary")
   expect(notice.textContent).not.toContain(detail)
   expect(screen.getByRole("link", { name: "Sign in again" }).getAttribute("href")).toBe("/settings/publishing")
+})
+
+it("shows a translated retry message for a BOOK_BUSY response", async () => {
+  await openSharing(
+    Response.json({ code: "BOOK_BUSY", error: "BOOK_BUSY: This book has an active writer" }, { status: 409 }),
+    "pt-BR",
+  )
+  fireEvent.click(screen.getByRole("button", { name: "Start sharing" }))
+
+  const notice = await screen.findByTestId("publish-error-book_busy")
+  expect(notice.textContent).toContain("Este livro está ocupado")
+  expect(notice.textContent).toContain("Aguarde a conclusão da tarefa em andamento e tente compartilhar novamente.")
+  expect(notice.textContent).not.toContain("BOOK_BUSY:")
 })
 
 it("continues to show the fallback and diagnostic for an unknown response", async () => {

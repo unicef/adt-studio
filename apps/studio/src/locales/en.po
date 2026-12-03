@@ -14707,6 +14707,9 @@ msgstr "This book is a part of a larger book. Its extraction is complete and sta
 msgid "This book is a part. Export it as a <0>Completed Part</0> and send the file back to the coordinator to merge into the source book."
 msgstr "This book is a part. Export it as a <0>Completed Part</0> and send the file back to the coordinator to merge into the source book."
 
+msgid "This book is busy"
+msgstr "This book is busy"
+
 msgid "This book is fully assembled"
 msgstr "This book is fully assembled"
 
@@ -15980,6 +15983,9 @@ msgstr "Wait for the current operation to finish."
 
 msgid "Wait for the current run to finish before running Extract again."
 msgstr "Wait for the current run to finish before running Extract again."
+
+msgid "Wait for the current task to finish, then try sharing again."
+msgstr "Wait for the current task to finish, then try sharing again."
 
 msgid "Waiting"
 msgstr "Waiting"
