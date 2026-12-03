@@ -344,6 +344,16 @@ of later edits.
 
 Pipeline progress streams from the API to the frontend via Server-Sent Events (SSE). The connection opens when a book view mounts and stays open until unmount — no toggle, no manual reconnect. `EventSource` handles reconnection natively.
 
+Catalog translation reports completed/total eligible batch windows across target
+languages. Windows are formed over the ordered source list before filtering;
+empty, current and protected-only windows require no request and are excluded
+from the total. A queued window skipped during a run is removed from the total.
+Retries and count-mismatch splits still complete one original window; cache hits
+also complete a window, while provider calls remain separately visible in the LLM
+log. API and CLI share the configured concurrency budget across all languages.
+Progress describes completed computation; each language is still published only
+after all its windows finish and its existing publication checks pass.
+
 SSE events patch the TanStack Query cache directly (`setQueryData`), keeping the UI in sync without a separate local state machine:
 
 ```
