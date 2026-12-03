@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { createPortal } from "react-dom"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { Globe, RefreshCw, SlidersHorizontal, TriangleAlert } from "lucide-react"
+import { Palette, RefreshCw, RotateCcw, SlidersHorizontal, TriangleAlert } from "lucide-react"
+import { hasReaderUiCustomization } from "@adt/types"
 import { Button } from "@/components/ui/button"
+import { useFloatingSave } from "@/components/pipeline/components/floating-save"
+import { cn } from "@/lib/utils"
 import { LoadingState } from "@/components/pipeline/components/LoadingState"
 import { StageBlockedState } from "@/components/pipeline/components/StageBlockedState"
 import { useStepHeader } from "@/components/pipeline/components/StepViewRouter"
@@ -13,15 +16,12 @@ import { LayoutDropZones } from "./components/LayoutDnd/LayoutDropZones"
 import { LayoutPalette } from "./components/LayoutDnd/LayoutPalette"
 import { ReaderOptionsDrawer } from "./components/ReaderOptionsDrawer/ReaderOptionsDrawer"
 import { ReaderPreviewFrame } from "./components/ReaderPreviewFrame"
-import { SaveBar } from "./components/SaveBar"
 import { useReaderPreview } from "./hooks/use-reader-preview"
 import { useReaderUiDraft } from "./hooks/use-reader-ui-draft"
-import { useReaderSourceMode } from "./hooks/use-reader-source-mode"
 
 export function ReaderView({ bookLabel }: { bookLabel: string }) {
   const { t } = useLingui()
   const { data: pages, isLoading } = usePages(bookLabel)
-  const sourceMode = useReaderSourceMode(bookLabel)
   const draft = useReaderUiDraft(bookLabel)
   const preview = useReaderPreview(bookLabel, draft.value)
   const [optionsOpen, setOptionsOpen] = useState(false)
@@ -29,12 +29,16 @@ export function ReaderView({ bookLabel }: { bookLabel: string }) {
   const [device, setDevice] = useDeviceView(`${bookLabel}:reader`, "desktop")
   const { headerSlotEl } = useStepHeader()
 
-  useEffect(() => {
-    if (!draft.dirty) return
-    const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener("beforeunload", onBeforeUnload)
-    return () => window.removeEventListener("beforeunload", onBeforeUnload)
-  }, [draft.dirty])
+  const customized = hasReaderUiCustomization(draft.value)
+
+  useFloatingSave({
+    id: "reader-ui",
+    dirty: draft.dirty,
+    saving: draft.isSaving,
+    onSave: draft.save,
+    onSaveStay: draft.saveAndStay,
+    onDiscard: draft.discard,
+  })
 
   if (isLoading || draft.isLoading) return <LoadingState stageSlug="reader" label={<Trans>Loading reader...</Trans>} />
   if (!(pages ?? []).some((page) => page.hasRendering)) {
@@ -44,24 +48,29 @@ export function ReaderView({ bookLabel }: { bookLabel: string }) {
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       {headerSlotEl ? createPortal(<HeaderControls device={device} onDeviceChange={setDevice} />, headerSlotEl) : null}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-background px-3 py-1.5 text-xs">
-        <Globe className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-        {sourceMode.followsGlobal === false ? (
-          <>
-            <span><Trans>This book has its own reader. Global changes no longer reach it.</Trans></span>
-            <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={sourceMode.followGlobal.isPending} onClick={() => sourceMode.followGlobal.mutate()}>
-              <Trans>Follow the global reader again</Trans>
+      <div className="flex h-10 shrink-0 items-center gap-2 border-b bg-background px-3 text-xs">
+        <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+          <Palette className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">{customized ? <Trans>Custom design for this book</Trans> : <Trans>Using the default reader</Trans>}</span>
+        </span>
+        {draft.saveError ? <span className="truncate text-red-600">{draft.saveError}</span> : null}
+        <div className="ml-auto flex items-center gap-1">
+          {customized ? (
+            <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={draft.resetToDefaults} title={t`Back to the default reader`}>
+              <Trans>Reset to default</Trans>
             </Button>
-          </>
-        ) : (
-          <span><Trans>This book follows the global reader. Saving a change gives it its own copy.</Trans></span>
-        )}
-        <div className="ml-auto flex items-center gap-2">
-          {preview.compiling && <span className="text-muted-foreground"><Trans>Compiling...</Trans></span>}
-          <Button size="sm" variant="ghost" className="h-7 px-2" onClick={preview.reload} title={t`Reload the preview`} aria-label={t`Reload the preview`}>
-            <RefreshCw className="h-3.5 w-3.5" />
+          ) : null}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 w-7 p-0"
+            onClick={preview.reload}
+            title={preview.compiling ? t`Compiling...` : t`Reload the preview`}
+            aria-label={t`Reload the preview`}
+          >
+            <RefreshCw className={cn("h-3.5 w-3.5", preview.compiling && "animate-spin")} />
           </Button>
-          <SaveBar draft={draft} />
+          <div className="mx-1 h-4 w-px bg-border" />
           <Button size="sm" variant={optionsOpen ? "secondary" : "outline"} className="h-7 px-2 text-xs" aria-pressed={optionsOpen} onClick={() => setOptionsOpen((open) => !open)}>
             <SlidersHorizontal className="mr-1 h-3.5 w-3.5" />
             <Trans>Options</Trans>

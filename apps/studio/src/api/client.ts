@@ -1805,9 +1805,6 @@ export const api = {
   saveReaderSource: (prefix: string, body: { path: string; content: string; baseVersion: number | null }) =>
     request<{ version: number }>(`${prefix}/file`, { method: "PUT", body: JSON.stringify(body) }),
 
-  followGlobalReader: (label: string) =>
-    request<{ version: number }>(`/books/${label}/reader-source/follow-global`, { method: "POST" }),
-
   compileReaderSource: (label: string) =>
     request<ReaderSourceCompileResult>(`/books/${label}/reader-source/compile`, { method: "POST" }),
 

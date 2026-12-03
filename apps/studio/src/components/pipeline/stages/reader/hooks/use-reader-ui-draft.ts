@@ -59,6 +59,7 @@ export interface ReaderUiDraft {
   resetToDefaults: () => void
   discard: () => void
   save: () => void
+  saveAndStay: () => Promise<void>
 }
 
 export function useReaderUiDraft(bookLabel: string): ReaderUiDraft {
@@ -136,6 +137,9 @@ export function useReaderUiDraft(bookLabel: string): ReaderUiDraft {
     discard: () => setDraft(null),
     save: () => {
       if (draft) mutation.mutate(draft)
+    },
+    saveAndStay: async () => {
+      if (draft) await mutation.mutateAsync(draft)
     },
   }
 }

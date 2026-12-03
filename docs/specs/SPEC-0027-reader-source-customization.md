@@ -273,10 +273,11 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
 - **Options drawer:** theme presets, colours (light and dark), font and Google font,
   text size and icon size in px, corners, toolbar order, panel style, hidden reader
   tools, and the settings readers may change themselves. It has a search.
-- **Save bar:** Save and Discard for the draft; leaving with unsaved changes asks
-  first.
-- **Global layer banner:** says whether the book follows the global reader, with
-  **Follow the global reader again** for a customized book.
+- **Toolbar:** whether the book uses the default reader or its own design,
+  **Reset to default**, reload preview (spins while compiling) and **Options**.
+- **Saving:** Save and Discard live in the shared floating save bar, like every
+  other step, so leaving with unsaved changes goes through the same guard. The
+  Reader step has no "follow the global reader" control (D12).
 - **i18n:** every string goes through Lingui in `en`, `pt-BR`, `es`, `fr` and `sq`.
 
 ## Impact map
@@ -335,7 +336,7 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
 - [x] AC-28: A component that throws during render in the reader chrome leaves the page content visible and reports `{ path, message }` to Studio.
 
 **Studio**
-- [x] AC-32: The Reader step shows the live preview with the layout palette, the Options drawer, Save and Discard, and the global layer banner; a saved design is one new `reader-source` version of `src/reader-ui.json`; Studio has no file editor (D12).
+- [x] AC-32: The Reader step shows the live preview with the layout palette, the Options drawer and Reset to default, with Save and Discard in the shared floating save bar; a saved design is one new `reader-source` version of `src/reader-ui.json`; Studio has no file editor (D12).
 - [x] AC-33: All new Studio strings exist in `en`, `pt-BR`, `es`, `fr` and `sq` with no empty `msgstr`.
 - [x] AC-34: The design file is validated by its schema: an invalid saved file shows the defaults with a warning, and text and icon sizes are px within their ranges.
 

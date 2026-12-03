@@ -4242,6 +4242,9 @@ msgstr "Personalizado"
 msgid "Custom activity"
 msgstr "Atividade personalizada"
 
+msgid "Custom design for this book"
+msgstr "Design próprio deste livro"
+
 msgid "Custom Instructions"
 msgstr "Instruções personalizadas"
 
@@ -4638,9 +4641,6 @@ msgstr "Descartar e extrair novamente"
 
 msgid "Discard this draft and load the entire latest saved table of contents."
 msgstr "Descarte este rascunho e carregue a última versão completa do sumário salvo."
-
-msgid "Discard unsaved changes"
-msgstr "Descartar alterações não salvas"
 
 msgid "Discard unsaved prompt changes?"
 msgstr "Descartar alterações não salvas do prompt?"
@@ -5810,9 +5810,6 @@ msgstr "Anel de foco"
 
 msgid "Folder actions"
 msgstr "Ações da pasta"
-
-msgid "Follow the global reader again"
-msgstr "Voltar a seguir o leitor global"
 
 msgid "font"
 msgstr "fonte"
@@ -11492,6 +11489,9 @@ msgstr "Redefinir fontes"
 msgid "Reset fonts to default?"
 msgstr "Redefinir as fontes para o padrão?"
 
+msgid "Reset to default"
+msgstr "Restaurar o padrão"
+
 msgid "Reset to defaults"
 msgstr "Restaurar padrões"
 
@@ -12046,9 +12046,6 @@ msgstr "O Seccionamento salvo está ilegível em {total} página(s) (exibindo at
 
 msgid "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 msgstr "As seções salvas mudaram. O editor com suas alterações não salvas mantém a versão original como referência. Descarte suas alterações para carregar a seção atual."
-
-msgid "Saved to this book"
-msgstr "Salvo neste livro"
 
 msgid "Saved. Now I'm starting on the first pages."
 msgstr "Salvo. Agora vou começar pelas primeiras páginas."
@@ -14671,9 +14668,6 @@ msgstr "Este livro já tem um link ativo"
 msgid "This book already has work from Sectioning or later stages, so Extract cannot run again on it. To extract again, create a new book from the PDF."
 msgstr "Este livro já tem trabalho de Seccionamento ou de etapas posteriores, portanto a extração não pode ser executada de novo nele. Para extrair novamente, crie um novo livro a partir do PDF."
 
-msgid "This book follows the global reader. Saving a change gives it its own copy."
-msgstr "Este livro segue o leitor global. Salvar uma alteração dá a ele sua própria cópia."
-
 msgid "This book has {pageCount} pages."
 msgstr "Este livro tem {pageCount} páginas."
 
@@ -14682,9 +14676,6 @@ msgstr "Este livro foi dividido em partes. Sua extração permanece fixa para qu
 
 msgid "This book has changed since this screen loaded, so the run was not started. Reload the book and try again."
 msgstr "Este livro mudou desde que esta tela foi carregada, então a execução não foi iniciada. Recarregue o livro e tente novamente."
-
-msgid "This book has its own reader. Global changes no longer reach it."
-msgstr "Este livro tem o próprio leitor. As alterações globais não chegam mais a ele."
 
 msgid "This book has no images to caption"
 msgstr "Este livro não tem imagens que precisem de texto alternativo"

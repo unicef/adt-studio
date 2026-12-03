@@ -4244,6 +4244,9 @@ msgstr "I personalizuar"
 msgid "Custom activity"
 msgstr "Aktivitet i personalizuar"
 
+msgid "Custom design for this book"
+msgstr "Dizajn i veçantë për këtë libër"
+
 msgid "Custom Instructions"
 msgstr "Udhëzime të personalizuara"
 
@@ -4640,9 +4643,6 @@ msgstr "Hidh poshtë dhe nxirr përsëri"
 
 msgid "Discard this draft and load the entire latest saved table of contents."
 msgstr "Hidhni poshtë këtë draft dhe ngarkoni të gjithë tabelën e fundit të ruajtur të përmbajtjes."
-
-msgid "Discard unsaved changes"
-msgstr "Hidh ndryshimet e paruajtura"
 
 msgid "Discard unsaved prompt changes?"
 msgstr "Të hidhen poshtë ndryshimet e paruajtura të promptit?"
@@ -5812,9 +5812,6 @@ msgstr "Unaza e fokusit"
 
 msgid "Folder actions"
 msgstr "Veprimet e dosjes"
-
-msgid "Follow the global reader again"
-msgstr "Ndiq sërish lexuesin global"
 
 msgid "font"
 msgstr "shkronja"
@@ -11494,6 +11491,9 @@ msgstr "Rivendos fontet"
 msgid "Reset fonts to default?"
 msgstr "Të rivendosen fontet në parazgjedhje?"
 
+msgid "Reset to default"
+msgstr "Rikthe parazgjedhjen"
+
 msgid "Reset to defaults"
 msgstr "Rivendos në paracaktimet"
 
@@ -12048,9 +12048,6 @@ msgstr "Seksionimi i ruajtur nuk mund të lexohet në {total} faqe (shfaqen deri
 
 msgid "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 msgstr "Seksionet e ruajtura kanë ndryshuar. Redaktori me ndryshimet tuaja të paruajtura mban versionin fillestar si referencë. Hidhni poshtë ndryshimet për të ngarkuar seksionin aktual."
-
-msgid "Saved to this book"
-msgstr "U ruajt në këtë libër"
 
 msgid "Saved. Now I'm starting on the first pages."
 msgstr "U ruajt. Tani po nis me faqet e para."
@@ -14673,9 +14670,6 @@ msgstr "Ky libër tashmë ka një lidhje të drejtpërdrejtë"
 msgid "This book already has work from Sectioning or later stages, so Extract cannot run again on it. To extract again, create a new book from the PDF."
 msgstr "Ky libër ka tashmë punë nga Seksionimi ose nga fazat e mëvonshme, prandaj nxjerrja nuk mund të ekzekutohet përsëri në të. Për të nxjerrë përsëri, krijoni një libër të ri nga PDF-ja."
 
-msgid "This book follows the global reader. Saving a change gives it its own copy."
-msgstr "Ky libër ndjek lexuesin global. Ruajtja e një ndryshimi i jep kopjen e vet."
-
 msgid "This book has {pageCount} pages."
 msgstr "Ky libër ka {pageCount} faqe."
 
@@ -14684,9 +14678,6 @@ msgstr "Ky libër është ndarë në pjesë. Nxjerrja e tij mbetet e pandryshuar
 
 msgid "This book has changed since this screen loaded, so the run was not started. Reload the book and try again."
 msgstr "Ky libër ka ndryshuar që kur u ngarkua ky ekran, prandaj ekzekutimi nuk u nis. Ringarkoni librin dhe provoni sërish."
-
-msgid "This book has its own reader. Global changes no longer reach it."
-msgstr "Ky libër ka lexuesin e vet. Ndryshimet globale nuk e arrijnë më."
 
 msgid "This book has no images to caption"
 msgstr "Ky libër nuk ka imazhe për t'i titulluar"
