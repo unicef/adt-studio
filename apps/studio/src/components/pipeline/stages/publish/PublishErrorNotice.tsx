@@ -13,6 +13,8 @@ function title(failure: PublishFailure): ReactNode {
       return <Trans>Sharing isn't connected yet</Trans>
     case "reconnect_required":
       return <Trans>You're no longer signed in to Cloudflare</Trans>
+    case "book_busy":
+      return <Trans>This book is busy</Trans>
     case "published_already":
       return <Trans>This book already has a live link</Trans>
     case "not_published":
@@ -45,6 +47,8 @@ function body(failure: PublishFailure): ReactNode {
       )
     case "reconnect_required":
       return <Trans>Sign in to Cloudflare again in Settings, then try sharing this book.</Trans>
+    case "book_busy":
+      return <Trans>Wait for the current task to finish, then try sharing again.</Trans>
     case "published_already":
       return (
         <Trans>
@@ -155,7 +159,7 @@ interface PublishErrorNoticeProps {
 }
 
 export function PublishErrorNotice({ failure, children }: PublishErrorNoticeProps) {
-  const showDetail = failure.detail && failure.code !== "reconnect_required"
+  const showDetail = failure.detail && failure.code !== "book_busy" && failure.code !== "reconnect_required"
   return (
     <div
       data-testid={`publish-error-${failure.code}`}

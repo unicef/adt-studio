@@ -14294,6 +14294,9 @@ msgstr "Ky libër është pjesë e një libri më të madh. Nxjerrja e tij ka p�
 msgid "This book is a part. Export it as a <0>Completed Part</0> and send the file back to the coordinator to merge into the source book."
 msgstr "Ky libër është një pjesë. Eksportojeni si <0>Pjesa e përfunduar</0> dhe dërgojeni skedarin te koordinatori për ta bashkuar në librin burim."
 
+msgid "This book is busy"
+msgstr "Ky libër është në përdorim"
+
 msgid "This book is fully assembled"
 msgstr "Ky libër është plotësisht i montuar"
 
@@ -15524,6 +15527,9 @@ msgstr "Prisni derisa të përfundojë veprimi aktual."
 
 msgid "Wait for the current run to finish before running Extract again."
 msgstr "Prisni që ekzekutimi aktual të përfundojë përpara se ta ekzekutoni përsëri nxjerrjen."
+
+msgid "Wait for the current task to finish, then try sharing again."
+msgstr "Prisni derisa të përfundojë detyra në vazhdim, pastaj provoni ta ndani librin përsëri."
 
 msgid "Waiting"
 msgstr "Në pritje"
