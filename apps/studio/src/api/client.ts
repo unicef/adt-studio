@@ -18,6 +18,9 @@ import type {
   AdtBundleImportPreview,
   AdtImportUnreadableDetails,
   BookDetail,
+  ReaderSourceCompileResult,
+  ReaderSourceFile,
+  ReaderSourceTree,
   BookFont,
   BookFontRole,
   BookMetadata,
@@ -1793,6 +1796,17 @@ export const api = {
         signal: AbortSignal.timeout(30_000),
       },
     ),
+
+  readerSourceTree: (prefix: string) => request<ReaderSourceTree>(`${prefix}/tree`),
+
+  readerSourceFile: (prefix: string, path: string) =>
+    request<ReaderSourceFile>(`${prefix}/file?path=${encodeURIComponent(path)}`),
+
+  saveReaderSource: (prefix: string, body: { path: string; content: string; baseVersion: number | null }) =>
+    request<{ version: number }>(`${prefix}/file`, { method: "PUT", body: JSON.stringify(body) }),
+
+  compileReaderSource: (label: string) =>
+    request<ReaderSourceCompileResult>(`/books/${label}/reader-source/compile`, { method: "POST" }),
 
   agentGenerateActivity: async (
     label: string,

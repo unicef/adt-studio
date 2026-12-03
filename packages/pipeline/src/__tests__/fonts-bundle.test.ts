@@ -10,6 +10,7 @@ import {
   ensureGoogleFontsCached,
   readCachedGoogleFont,
   bundleBookFontsIntoCss,
+  bundleReaderFontIntoCss,
   resolveFontsCacheDir,
   parseGoogleFontsCatalog,
   fetchGoogleFontsCatalog,
@@ -318,5 +319,29 @@ describe("bundleBookFontsIntoCss", () => {
     const css = fs.readFileSync(path.join(adtDir, "assets", "fonts.css"), "utf-8")
     expect(css).toContain("font-family: 'Lexend';")
     expect(css).toContain("unicode-range: U+0000-00FF;")
+  })
+})
+
+describe("bundleReaderFontIntoCss", () => {
+  it("downloads the reader font, copies its faces and appends @font-face", async () => {
+    const adtDir = path.join(tmpDir, "adt")
+    fs.mkdirSync(path.join(adtDir, "assets"), { recursive: true })
+    fs.writeFileSync(path.join(adtDir, "assets", "fonts.css"), "/* base */")
+    const fetchers = { fetchText: async () => CSS2, fetchBytes: async () => Buffer.from("woff2") }
+
+    expect(await bundleReaderFontIntoCss(adtDir, "Lexend", path.join(tmpDir, ".fonts-cache"), fetchers)).toBe(true)
+
+    const css = fs.readFileSync(path.join(adtDir, "assets", "fonts.css"), "utf-8")
+    expect(css).toContain("/* Reader interface font */")
+    expect(css).toContain("font-family: 'Lexend';")
+    expect(fs.readdirSync(path.join(adtDir, "assets", "fonts"))).toHaveLength(2)
+  })
+
+  it("fails loudly when the font cannot be downloaded", async () => {
+    const adtDir = path.join(tmpDir, "adt")
+    fs.mkdirSync(path.join(adtDir, "assets"), { recursive: true })
+    fs.writeFileSync(path.join(adtDir, "assets", "fonts.css"), "/* base */")
+    const offline = { fetchText: async (): Promise<string> => { throw new Error("offline") } }
+    await expect(bundleReaderFontIntoCss(adtDir, "Lexend", path.join(tmpDir, ".fonts-cache"), offline)).rejects.toThrow(/Lexend/)
   })
 })

@@ -15,7 +15,7 @@ beforeEach(() => {
   store.set(currentLanguageAtom, "en")
   store.set(easyReadModeAtom, false)
   store.set(translationsAtom, { question: "The [[blank:item-1]] shines." })
-  store.set(appConfigAtom, { bundleVersion: "1", languages: ["en", "fr"] } as never)
+  store.set(appConfigAtom, { bundleVersion: "1", languages: ["en", "fr"], features: {} } as never)
   store.set(pagesAtom, [
     { section_id: "pg001_sec001", href: "pg001_sec001.html" },
     { section_id: "next", href: "next.html" },
