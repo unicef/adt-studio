@@ -89,6 +89,7 @@ export interface StageRunOptions {
     isSkipped(pageId: string): boolean
     onSkip(listener: (pageId: string) => void): () => void
     onResume?(listener: (pageId: string) => void): () => void
+    close?(): void
   }
 }
 
@@ -173,11 +174,12 @@ export function createStageService(
             isSkipped: (pageId) => decisions.isPageSkipped(label, pageId),
             onSkip: (listener) => decisions.onPageSkip(label, listener),
             onResume: (listener) => decisions.onPageResume(label, listener),
+            close: () => decisions.closePageSkips(label),
           }
         : undefined,
     }
 
-    if (runIncludesStage(options, "storyboard")) decisions?.clearSkippedPages(label)
+    if (runIncludesStage(options, "storyboard")) decisions?.openPageSkips(label)
 
     try {
       await withBookWriter(requireExistingBook(label, options.booksDir), async () => {
@@ -228,6 +230,7 @@ export function createStageService(
       // Clear any per-run page-error policy / pending decisions so they never
       // leak into the next run of this book.
       decisions?.clearForRun(label)
+      decisions?.closePageSkips(label)
     }
 
     drainQueue(label)

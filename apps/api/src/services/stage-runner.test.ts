@@ -979,6 +979,9 @@ describe("createStageRunner storyboard render-only", () => {
             resumeListeners.delete(listener)
           }
         },
+        close: vi.fn(() => {
+          expect(resumeListeners.size).toBe(0)
+        }),
       },
     }
   }
@@ -1072,6 +1075,7 @@ describe("createStageRunner storyboard render-only", () => {
     expect(rendering).not.toBeNull()
     expect(events).toContainEqual(expect.objectContaining({ type: "step-complete", step: "web-rendering", message: undefined }))
     expect(skips.resumeListeners.size).toBe(0)
+    expect(skips.pageSkips.close).toHaveBeenCalledOnce()
   })
 
   it("keeps rendering a page resumed while its skip was still aborting", async () => {

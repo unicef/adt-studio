@@ -111,6 +111,7 @@ describe("page-error decisions broker", () => {
   it("skipPages records the pages, notifies listeners and skips their pending decisions", async () => {
     const { bus } = withListener()
     const broker = createPageErrorDecisions(bus)
+    broker.openPageSkips(LABEL)
     const notified: string[] = []
     const unsubscribe = broker.onPageSkip(LABEL, (pageId) => notified.push(pageId))
 
@@ -131,6 +132,7 @@ describe("page-error decisions broker", () => {
   it("resumePages unskips the pages and notifies resume listeners only for skipped ones", () => {
     const { bus } = withListener()
     const broker = createPageErrorDecisions(bus)
+    broker.openPageSkips(LABEL)
     const resumed: string[] = []
     const unsubscribe = broker.onPageResume(LABEL, (pageId) => resumed.push(pageId))
 
@@ -147,14 +149,34 @@ describe("page-error decisions broker", () => {
     expect(broker.getSkippedPages(LABEL)).toEqual([])
   })
 
-  it("keeps skipped pages after the run ends until clearSkippedPages", () => {
+  it("keeps skipped pages after the run ends until the next Storyboard run opens", () => {
     const { bus } = withListener()
     const broker = createPageErrorDecisions(bus)
+    broker.openPageSkips(LABEL)
     broker.skipPages(LABEL, ["pg001"])
     broker.clearForRun(LABEL)
+    broker.closePageSkips(LABEL)
     expect(broker.getSkippedPages(LABEL)).toEqual(["pg001"])
-    broker.clearSkippedPages(LABEL)
+    broker.openPageSkips(LABEL)
     expect(broker.getSkippedPages(LABEL)).toEqual([])
+  })
+
+  it("refuses skip and resume while no Storyboard rendering is open", () => {
+    const { bus } = withListener()
+    const broker = createPageErrorDecisions(bus)
+    const resumed: string[] = []
+    broker.onPageResume(LABEL, (pageId) => resumed.push(pageId))
+
+    expect(broker.skipPages(LABEL, ["pg001"])).toBe(false)
+    expect(broker.getSkippedPages(LABEL)).toEqual([])
+
+    broker.openPageSkips(LABEL)
+    expect(broker.skipPages(LABEL, ["pg001"])).toBe(true)
+    broker.closePageSkips(LABEL)
+
+    expect(broker.resumePages(LABEL, ["pg001"])).toBe(false)
+    expect(broker.getSkippedPages(LABEL)).toEqual(["pg001"])
+    expect(resumed).toEqual([])
   })
 
   it("records web-rendering pages skipped from the error dialog", async () => {

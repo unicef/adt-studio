@@ -1593,7 +1593,7 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pageIds }),
     })
-    if (res.ok || res.status === 409) return
+    if (res.ok) return
     const text = await res.text().catch(() => "")
     throw new Error(text || `Skip failed: ${res.status}`)
   },
@@ -1604,7 +1604,7 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pageIds }),
     })
-    if (res.ok || res.status === 409) return
+    if (res.ok) return
     const text = await res.text().catch(() => "")
     throw new Error(text || `Resume failed: ${res.status}`)
   },

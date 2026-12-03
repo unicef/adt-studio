@@ -2117,6 +2117,7 @@ async function runStoryboardStep(
     }
     unsubscribeResumes?.()
     unsubscribeResumes = undefined
+    options.pageSkips?.close?.()
 
     if (stepController.signal.aborted) {
       throw new StepError("web-rendering", "Stopped by a page-error decision")

@@ -404,10 +404,9 @@ export function createStageRoutes(
         message: `Invalid skip request: ${parsed.error.message}`,
       })
     }
-    if (stageService.getStatus(label).active?.status !== "running") {
-      throw new HTTPException(409, { message: "No active run to skip pages in" })
+    if (!decisions.skipPages(label, parsed.data.pageIds)) {
+      throw new HTTPException(409, { message: "No Storyboard rendering to skip pages in" })
     }
-    decisions.skipPages(label, parsed.data.pageIds)
     return c.json({ ok: true })
   })
 
@@ -425,10 +424,9 @@ export function createStageRoutes(
         message: `Invalid resume request: ${parsed.error.message}`,
       })
     }
-    if (stageService.getStatus(label).active?.status !== "running") {
-      throw new HTTPException(409, { message: "No active run to resume pages in" })
+    if (!decisions.resumePages(label, parsed.data.pageIds)) {
+      throw new HTTPException(409, { message: "No Storyboard rendering to resume pages in" })
     }
-    decisions.resumePages(label, parsed.data.pageIds)
     return c.json({ ok: true })
   })
 

@@ -33,12 +33,13 @@ export interface PageErrorDecisions {
   /** Resolve every pending decision for a label and drop its apply-to-all
    *  policy. Called at run end (success/error) and cancel. Defaults to "stop". */
   clearForRun(label: string, action?: PageErrorAction): void
-  skipPages(label: string, pageIds: string[]): void
+  skipPages(label: string, pageIds: string[]): boolean
   isPageSkipped(label: string, pageId: string): boolean
   getSkippedPages(label: string): string[]
-  clearSkippedPages(label: string): void
+  openPageSkips(label: string): void
+  closePageSkips(label: string): void
   onPageSkip(label: string, listener: (pageId: string) => void): () => void
-  resumePages(label: string, pageIds: string[]): void
+  resumePages(label: string, pageIds: string[]): boolean
   onPageResume(label: string, listener: (pageId: string) => void): () => void
 }
 
@@ -63,6 +64,7 @@ export function createPageErrorDecisions(
   const skippedPages = new Map<string, Set<string>>()
   const skipListeners = new Map<string, Set<(pageId: string) => void>>()
   const resumeListeners = new Map<string, Set<(pageId: string) => void>>()
+  const openSkips = new Set<string>()
 
   function subscribe(
     registry: Map<string, Set<(pageId: string) => void>>,
@@ -198,7 +200,8 @@ export function createPageErrorDecisions(
       }
     },
 
-    skipPages(label: string, pageIds: string[]): void {
+    skipPages(label: string, pageIds: string[]): boolean {
+      if (!openSkips.has(label)) return false
       const requested = new Set(pageIds)
       for (const pageId of requested) markSkipped(label, pageId)
       for (const entry of [...pending.values()]) {
@@ -207,6 +210,7 @@ export function createPageErrorDecisions(
       for (const listener of [...(skipListeners.get(label) ?? [])]) {
         for (const pageId of requested) listener(pageId)
       }
+      return true
     },
 
     isPageSkipped(label: string, pageId: string): boolean {
@@ -217,20 +221,27 @@ export function createPageErrorDecisions(
       return [...(skippedPages.get(label) ?? [])]
     },
 
-    clearSkippedPages(label: string): void {
+    openPageSkips(label: string): void {
       skippedPages.delete(label)
+      openSkips.add(label)
+    },
+
+    closePageSkips(label: string): void {
+      openSkips.delete(label)
     },
 
     onPageSkip(label: string, listener: (pageId: string) => void): () => void {
       return subscribe(skipListeners, label, listener)
     },
 
-    resumePages(label: string, pageIds: string[]): void {
+    resumePages(label: string, pageIds: string[]): boolean {
+      if (!openSkips.has(label)) return false
       const skipped = skippedPages.get(label)
       const resumed = [...new Set(pageIds)].filter((pageId) => skipped?.delete(pageId))
       for (const listener of [...(resumeListeners.get(label) ?? [])]) {
         for (const pageId of resumed) listener(pageId)
       }
+      return true
     },
 
     onPageResume(label: string, listener: (pageId: string) => void): () => void {
