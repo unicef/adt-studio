@@ -239,6 +239,67 @@ describe("renderSectionTemplate", () => {
   })
 })
 
+// #1230: a template saved for one book must be the one that book renders with.
+describe("createTemplateEngine with a book root before the global root", () => {
+  const globalTemplatesDir = path.resolve(__dirname, "../../../../templates")
+  let bookTemplatesDir: string
+
+  beforeEach(() => {
+    bookTemplatesDir = fs.mkdtempSync(path.join(os.tmpdir(), "book-templates-"))
+  })
+
+  afterEach(() => {
+    fs.rmSync(bookTemplatesDir, { recursive: true, force: true })
+  })
+
+  it("renders the book's template instead of the global one of the same name", async () => {
+    const globalSource = fs.readFileSync(path.join(globalTemplatesDir, "two_column_story.liquid"), "utf-8")
+    fs.writeFileSync(
+      path.join(bookTemplatesDir, "two_column_story.liquid"),
+      globalSource.replace('class="w-full"', 'class="w-full book-override-marker"'),
+    )
+    const config = { ...templateConfig, templateName: "two_column_story" }
+
+    const overridden = await renderSectionTemplate(
+      makeInput(),
+      config,
+      createTemplateEngine([bookTemplatesDir, globalTemplatesDir]),
+    )
+    const global = await renderSectionTemplate(makeInput(), config, createTemplateEngine(globalTemplatesDir))
+
+    expect(overridden.html).toContain("book-override-marker")
+    // The override includes `_render_node`, which only the global root holds.
+    expect(overridden.html).toContain('data-id="pg001_gp001_tx001"')
+    expect(global.html).not.toContain("book-override-marker")
+  })
+
+  it("uses the global template for a name the book does not override", async () => {
+    fs.writeFileSync(path.join(bookTemplatesDir, "two_column_story.liquid"), "<section>book</section>")
+    const config = { ...templateConfig, templateName: "one_column_render" }
+
+    const result = await renderSectionTemplate(
+      makeInput(),
+      config,
+      createTemplateEngine([bookTemplatesDir, globalTemplatesDir]),
+    )
+
+    expect(result.html).toContain('data-id="pg001_gp001_tx001"')
+  })
+
+  it("uses the global template when the book has no templates folder", async () => {
+    const missingDir = path.join(bookTemplatesDir, "does-not-exist")
+    const config = { ...templateConfig, templateName: "one_column_render" }
+
+    const result = await renderSectionTemplate(
+      makeInput(),
+      config,
+      createTemplateEngine([missingDir, globalTemplatesDir]),
+    )
+
+    expect(result.html).toContain('data-id="pg001_gp001_tx001"')
+  })
+})
+
 describe("one_column_render.liquid", () => {
   const templatesDir = path.resolve(__dirname, "../../../../templates")
 
