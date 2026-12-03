@@ -94,6 +94,52 @@ describe("setLeafRole / setContainerStructure", () => {
     expect(findNode(after, "t1")?.role).toBe("heading")
   })
 
+  describe("heading level follows the role (#1090)", () => {
+    function headingLeaf(role: string, headingLevel?: number): ContentNodeData[] {
+      return [
+        {
+          ...leaf("h", role, "Title"),
+          ...(headingLevel !== undefined && { headingLevel }),
+          outlineEntryId: "outline-001",
+          headingStyleClusterId: "cluster-a",
+        },
+      ]
+    }
+
+    it("drops the level when the new role is not a heading", () => {
+      const node = findNode(setLeafRole(headingLeaf("heading", 4), "h", "text"), "h")
+      expect(node?.role).toBe("text")
+      expect(node && "headingLevel" in node).toBe(false)
+    })
+
+    it.each([
+      ["chapter_title", 1],
+      ["section_heading", 2],
+      ["subheading", 3],
+    ])("sets the level of a fixed-level role (%s → %i)", (role, level) => {
+      const node = findNode(setLeafRole(headingLeaf("heading", 4), "h", role), "h")
+      expect(node?.headingLevel).toBe(level)
+    })
+
+    it("keeps the level when the new role is the generic heading", () => {
+      const node = findNode(setLeafRole(headingLeaf("subheading", 3), "h", "heading"), "h")
+      expect(node?.headingLevel).toBe(3)
+    })
+
+    it("does not invent a level for a leaf that had none", () => {
+      const toFixed = findNode(setLeafRole(headingLeaf("heading"), "h", "subheading"), "h")
+      expect(toFixed && "headingLevel" in toFixed).toBe(false)
+      const fromText = findNode(setLeafRole(sample(), "t1", "subheading"), "t1")
+      expect(fromText && "headingLevel" in fromText).toBe(false)
+    })
+
+    it("leaves the book-outline link untouched", () => {
+      const node = findNode(setLeafRole(headingLeaf("heading", 4), "h", "text"), "h")
+      expect(node?.outlineEntryId).toBe("outline-001")
+      expect(node?.headingStyleClusterId).toBe("cluster-a")
+    })
+  })
+
   it("rejects role change on image leaves", () => {
     const before = sample()
     const after = setLeafRole(before, "img1", "heading")
