@@ -33,7 +33,7 @@ export type DecisionBody = z.infer<typeof DecisionBody>
 
 export const SkipPagesBody = z
   .object({
-    pageIds: z.array(z.string().min(1)).min(1),
+    pageIds: z.array(z.string().min(1).max(256)).min(1).max(1000),
   })
   .strict()
 export type SkipPagesBody = z.infer<typeof SkipPagesBody>
