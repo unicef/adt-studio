@@ -10,24 +10,18 @@ import {
   listBookLatest,
   listGlobalLatest,
   readBaseSource,
-  readBookHistory,
   readBookLatest,
   readerRuntimeDir,
-  readGlobalHistory,
   readGlobalLatest,
   readReaderSourceMode,
   resolveReaderOverlay,
-  restoreBookSource,
-  revertBookSource,
   saveBookSource,
-  writeGlobalVersion,
   type LatestReaderSource,
   type ReaderSourceVersion,
 } from "@adt/pipeline"
 import type {
   ReaderSourceCompileResult,
   ReaderSourceFile,
-  ReaderSourceHistoryEntry,
   ReaderSourceLayer,
   ReaderSourceTree,
   ReaderSourceTreeEntry,
@@ -36,20 +30,10 @@ import { requireExistingBook } from "../utils/book-exists.js"
 
 const READER_GLOBALS_CSS = "styles/globals.css"
 
-export interface ReaderPreviewBuild {
+interface ReaderPreviewBuild {
   hash: string
   dir: string
   globalsCss?: string
-}
-
-const previewBuilds = new Map<string, ReaderPreviewBuild>()
-
-function previewKey(booksDir: string, label: string): string {
-  return `${path.resolve(booksDir)}\0${label}`
-}
-
-function toHistory(versions: ReaderSourceVersion[]): ReaderSourceHistoryEntry[] {
-  return versions.map(({ version, data }) => ({ version, content: data.deleted ? null : data.content, deleted: Boolean(data.deleted) }))
 }
 
 export function createReaderSourceService(booksDir: string, webAssetsDir: string) {
@@ -69,6 +53,13 @@ export function createReaderSourceService(booksDir: string, webAssetsDir: string
     } finally {
       storage.close()
     }
+  }
+
+  function overlay(label: string) {
+    return withBook(label, (storage, bookDir) => ({
+      files: resolveReaderOverlay(storage, globalDir).files,
+      cacheDir: path.join(bookDir, ".cache"),
+    }))
   }
 
   function describe(layer: ReaderSourceLayer, entries: LatestReaderSource[]): ReaderSourceTree["files"] {
@@ -112,15 +103,6 @@ export function createReaderSourceService(booksDir: string, webAssetsDir: string
       )
     },
 
-    base(sourcePath: string): { base: string | null; global: string | null } {
-      const global = readGlobalLatest(globalDir, sourcePath)
-      return { base: readBaseSource(runtimeDir(), sourcePath), global: global && !global.data.deleted ? global.data.content : null }
-    },
-
-    history(label: string, sourcePath: string): ReaderSourceHistoryEntry[] {
-      return withBook(label, (storage) => toHistory(readBookHistory(storage, sourcePath)))
-    },
-
     save(label: string, sourcePath: string, content: string, baseVersion: number | null): number {
       const baseHash = baseSourceHash(runtimeDir(), sourcePath)
       return withBook(label, (storage, bookDir) =>
@@ -130,87 +112,24 @@ export function createReaderSourceService(booksDir: string, webAssetsDir: string
       )
     },
 
-    revert(label: string, sourcePath: string, baseVersion: number | null): number {
-      return withBook(label, (storage, bookDir) => withBookWriter(bookDir, () => revertBookSource(storage, sourcePath, baseVersion)))
-    },
-
-    restore(label: string, sourcePath: string, version: number, baseVersion: number | null): number {
-      return withBook(label, (storage, bookDir) => {
-        const restored = withBookWriter(bookDir, () => restoreBookSource(storage, sourcePath, version, baseVersion))
-        if (restored === null) throw new HTTPException(404, { message: `Version ${version} of ${sourcePath} not found` })
-        return restored
-      })
-    },
-
     followGlobal(label: string): number {
       return withBook(label, (storage, bookDir) => withBookWriter(bookDir, () => followGlobalReader(storage)))
     },
 
-    async compile(label: string, drafts: Record<string, string> = {}): Promise<ReaderSourceCompileResult> {
-      const key = previewKey(booksDir, label)
-      if (Object.keys(drafts).length === 0) previewBuilds.delete(key)
-      const { files, cacheDir } = withBook(label, (storage, bookDir) => ({
-        files: resolveReaderOverlay(storage, globalDir).files,
-        cacheDir: path.join(bookDir, ".cache"),
-      }))
-      const merged = new Map(files.map((file) => [file.path, file.content]))
-      for (const [sourcePath, content] of Object.entries(drafts)) merged.set(sourcePath, content)
-      const result = await compileReaderRuntime({
-        runtimeDir: runtimeDir(),
-        files: [...merged].map(([sourcePath, content]) => ({ path: sourcePath, content })),
-        cacheDir,
-      })
-      if (result.ok && Object.keys(drafts).length > 0) {
-        previewBuilds.set(key, { hash: result.hash, dir: result.dir, globalsCss: merged.get(READER_GLOBALS_CSS) })
-      }
+    async compile(label: string): Promise<ReaderSourceCompileResult> {
+      const { files, cacheDir } = overlay(label)
+      const result = await compileReaderRuntime({ runtimeDir: runtimeDir(), files, cacheDir })
       return { ok: result.ok, hash: result.hash, errors: result.errors }
     },
 
     async previewBuild(label: string): Promise<ReaderPreviewBuild | null> {
-      const draft = previewBuilds.get(previewKey(booksDir, label))
-      if (draft) return draft
       const runtime = readerRuntimeDir(webAssetsDir)
       if (!runtime) return null
-      const { files, cacheDir } = withBook(label, (storage, bookDir) => ({
-        files: resolveReaderOverlay(storage, globalDir).files,
-        cacheDir: path.join(bookDir, ".cache"),
-      }))
+      const { files, cacheDir } = overlay(label)
       if (files.length === 0) return null
       const result = await compileReaderRuntime({ runtimeDir: runtime, files, cacheDir })
       if (!result.ok) return null
       return { hash: result.hash, dir: result.dir, globalsCss: files.find((file) => file.path === READER_GLOBALS_CSS)?.content }
     },
-
-    globalTree(): ReaderSourceTree {
-      return { followsGlobal: true, files: describe("global", listGlobalLatest(globalDir)) }
-    },
-
-    globalFile(sourcePath: string): ReaderSourceFile {
-      const latest = readGlobalLatest(globalDir, sourcePath)
-      return effectiveFile("global", sourcePath, latest, latest?.version ?? null)
-    },
-
-    globalHistory(sourcePath: string): ReaderSourceHistoryEntry[] {
-      return toHistory(readGlobalHistory(globalDir, sourcePath))
-    },
-
-    globalSave(sourcePath: string, content: string, baseVersion: number | null): number {
-      const current = readGlobalLatest(globalDir, sourcePath)?.data
-      const baseHash = current && !current.deleted ? current.baseHash : baseSourceHash(runtimeDir(), sourcePath)
-      return writeGlobalVersion(globalDir, sourcePath, { content, baseHash }, baseVersion)
-    },
-
-    globalRevert(sourcePath: string, baseVersion: number | null): number {
-      const current = readGlobalLatest(globalDir, sourcePath)
-      return writeGlobalVersion(globalDir, sourcePath, { content: "", baseHash: current?.data.baseHash ?? null, deleted: true }, baseVersion)
-    },
-
-    globalRestore(sourcePath: string, version: number, baseVersion: number | null): number {
-      const target = readGlobalHistory(globalDir, sourcePath).find((entry) => entry.version === version)
-      if (!target) throw new HTTPException(404, { message: `Version ${version} of ${sourcePath} not found` })
-      return writeGlobalVersion(globalDir, sourcePath, target.data, baseVersion)
-    },
   }
 }
-
-export type ReaderSourceService = ReturnType<typeof createReaderSourceService>

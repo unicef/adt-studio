@@ -2,7 +2,7 @@ import { z } from "zod"
 
 export const READER_SOURCE_NODE = "reader-source"
 export const READER_SOURCE_MODE_NODE = "reader-source-mode"
-export const READER_SOURCE_MAX_BYTES = 512 * 1024
+const READER_SOURCE_MAX_BYTES = 512 * 1024
 
 const SOURCE_PATH = /^(?:[A-Za-z0-9_@-][A-Za-z0-9_.@-]*\/)*[A-Za-z0-9_@-][A-Za-z0-9_.@-]*\.(?:tsx?|jsx?|css|json)$/
 
@@ -47,13 +47,6 @@ export const ReaderSourceFile = ReaderSourceTreeEntry.extend({
 })
 export type ReaderSourceFile = z.infer<typeof ReaderSourceFile>
 
-export const ReaderSourceHistoryEntry = z.object({
-  version: z.number().int(),
-  content: z.string().nullable(),
-  deleted: z.boolean(),
-})
-export type ReaderSourceHistoryEntry = z.infer<typeof ReaderSourceHistoryEntry>
-
 const SourceContent = z.string().refine((value) => new TextEncoder().encode(value).length <= READER_SOURCE_MAX_BYTES, {
   message: `Reader source files are limited to ${READER_SOURCE_MAX_BYTES} bytes`,
 })
@@ -64,24 +57,6 @@ export const ReaderSourceSaveRequest = z.object({
   baseVersion: z.number().int().nullable(),
 })
 export type ReaderSourceSaveRequest = z.infer<typeof ReaderSourceSaveRequest>
-
-export const ReaderSourceRevertRequest = z.object({
-  path: ReaderSourcePath,
-  baseVersion: z.number().int().nullable(),
-})
-export type ReaderSourceRevertRequest = z.infer<typeof ReaderSourceRevertRequest>
-
-export const ReaderSourceRestoreRequest = z.object({
-  path: ReaderSourcePath,
-  version: z.number().int().positive(),
-  baseVersion: z.number().int().nullable(),
-})
-export type ReaderSourceRestoreRequest = z.infer<typeof ReaderSourceRestoreRequest>
-
-export const ReaderSourceCompileRequest = z.object({
-  drafts: z.record(ReaderSourcePath, SourceContent).optional(),
-})
-export type ReaderSourceCompileRequest = z.infer<typeof ReaderSourceCompileRequest>
 
 export const ReaderSourceCompileError = z.object({
   path: z.string(),

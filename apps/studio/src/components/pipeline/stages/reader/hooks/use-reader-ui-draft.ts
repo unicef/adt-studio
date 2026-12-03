@@ -16,7 +16,7 @@ import { api } from "@/api/client"
 import { readerSourceKey, readerSourcePrefix } from "../lib/reader-source"
 import { normalizeReaderUi, sameReaderUi } from "../lib/normalize"
 
-export const READER_UI_PATH = "reader-ui.json"
+const READER_UI_PATH = "reader-ui.json"
 
 export type ReaderColorMode = "light" | "dark"
 
@@ -25,7 +25,7 @@ function withItem<T>(list: T[] | undefined, item: T, present: boolean): T[] {
   return present ? [...rest, item] : rest
 }
 
-export function parseReaderUi(content: string | undefined): { value: ReaderUi; invalid: boolean } {
+function parseReaderUi(content: string | undefined): { value: ReaderUi; invalid: boolean } {
   if (content === undefined) return { value: {}, invalid: false }
   try {
     const parsed = ReaderUiConfig.safeParse(JSON.parse(content))

@@ -7,16 +7,16 @@ const srcDir = path.join(runtimeDir, "src")
 const RESOLVE_EXTENSIONS = [".tsx", ".ts", ".jsx", ".js", ".css", ".json"]
 const COMPONENT_DECLARATION = /^(?:export\s+(?:default\s+)?)?(?:function\s+([A-Z][a-z]\w*)\s*[<(]|const\s+([A-Z][a-z]\w*)\b[^=]*=)/
 
-export const ALLOWED_PACKAGES = [
+const ALLOWED_PACKAGES = [
   ...Object.keys(JSON.parse(fs.readFileSync(path.join(runtimeDir, "package.json"), "utf8")).dependencies ?? {}),
   "@adt/types",
 ]
 
-export function isAllowedImport(specifier) {
+function isAllowedImport(specifier) {
   return ALLOWED_PACKAGES.some((name) => specifier === name || specifier.startsWith(`${name}/`))
 }
 
-export function componentSourceTags(relativePath, contents) {
+function componentSourceTags(relativePath, contents) {
   const tags = []
   contents.split("\n").forEach((line, index) => {
     const match = COMPONENT_DECLARATION.exec(line)

@@ -4,18 +4,15 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { createBookStorage, type Storage } from "@adt/storage"
+import { READER_SOURCE_NODE, type ReaderSourceVersionData } from "@adt/types"
 import {
   baseSourceHash,
   compileReaderRuntime,
   followGlobalReader,
   listGlobalLatest,
-  readBookHistory,
-  readGlobalHistory,
   ReaderSourceConflictError,
   readReaderSourceMode,
   resolveReaderOverlay,
-  restoreBookSource,
-  revertBookSource,
   saveBookSource,
   writeGlobalVersion,
 } from "../reader-runtime/index.js"
@@ -49,6 +46,10 @@ function save(sourcePath: string, content: string, baseVersion: number | null = 
   })
 }
 
+function history(sourcePath: string): ReaderSourceVersionData[] {
+  return storage.getAllNodeVersions(READER_SOURCE_NODE, sourcePath).map((row) => row.data as ReaderSourceVersionData)
+}
+
 describe("reader source layers", () => {
   it("AC-6: a book follows the global layer until customized; tombstones fall back to the base", () => {
     writeGlobalVersion(globalDir, "styles/extra.css", { content: "global", baseHash: null }, null)
@@ -57,13 +58,13 @@ describe("reader source layers", () => {
       files: [{ path: "styles/extra.css", layer: "global", content: "global" }],
     })
 
-    const version = save(DOCK, "book")
+    save(DOCK, "book")
     expect(resolveReaderOverlay(storage, globalDir).files.map((file) => [file.path, file.layer])).toEqual([
       [DOCK, "book"],
       ["styles/extra.css", "book"],
     ])
 
-    revertBookSource(storage, DOCK, version)
+    storage.putNodeData(READER_SOURCE_NODE, DOCK, { content: "", baseHash: null, deleted: true })
     expect(resolveReaderOverlay(storage, globalDir).files.map((file) => file.path)).toEqual(["styles/extra.css"])
   })
 
@@ -71,30 +72,19 @@ describe("reader source layers", () => {
     const first = save(DOCK, "one")
     const second = save(DOCK, "two", first)
     expect(second).toBe(first + 1)
-    expect(readBookHistory(storage, DOCK).map((entry) => entry.data.content)).toEqual(["one", "two"])
+    expect(history(DOCK).map((entry) => entry.content)).toEqual(["one", "two"])
   })
 
   it("AC-15: a stale base version is rejected and nothing is written", () => {
     const first = save(DOCK, "one")
     save(DOCK, "two", first)
     expect(() => save(DOCK, "lost", first)).toThrow(ReaderSourceConflictError)
-    expect(() => revertBookSource(storage, DOCK, first)).toThrow(ReaderSourceConflictError)
-    expect(readBookHistory(storage, DOCK)).toHaveLength(2)
-  })
-
-  it("AC-16: revert writes a tombstone and an older version can be restored as a new one", () => {
-    const first = save(DOCK, "one")
-    const tombstone = revertBookSource(storage, DOCK, first)
-    expect(readBookHistory(storage, DOCK).at(-1)?.data.deleted).toBe(true)
-
-    const restored = restoreBookSource(storage, DOCK, first, tombstone)
-    expect(restored).toBe(tombstone + 1)
-    expect(readBookHistory(storage, DOCK).map((entry) => entry.data.content)).toEqual(["one", "", "one"])
+    expect(history(DOCK)).toHaveLength(2)
   })
 
   it("AC-17: an override keeps the base hash it was made from", () => {
     save(DOCK, "one")
-    expect(readBookHistory(storage, DOCK)[0]?.data.baseHash).toBe(baseSourceHash(runtimeDir, DOCK))
+    expect(history(DOCK)[0]?.baseHash).toBe(baseSourceHash(runtimeDir, DOCK))
     expect(baseSourceHash(runtimeDir, "features/new/Thing.tsx")).toBeNull()
   })
 
@@ -110,16 +100,15 @@ describe("reader source layers", () => {
     followGlobalReader(storage)
     const following = resolveReaderOverlay(storage, globalDir)
     expect(following.files).toEqual([expect.objectContaining({ path: DOCK, layer: "global", content: "global v2" })])
-    expect(readBookHistory(storage, "styles/globals.css")).toHaveLength(1)
+    expect(history("styles/globals.css")).toHaveLength(1)
 
     save(DOCK, "book again")
     expect(resolveReaderOverlay(storage, globalDir).files.map((file) => [file.path, file.content])).toEqual([[DOCK, "book again"]])
   })
 
-  it("AC-21: a global reset is a tombstone that keeps the history", () => {
+  it("AC-6: a global tombstone falls back to the base, and a stale global write is rejected", () => {
     const first = writeGlobalVersion(globalDir, DOCK, { content: "global", baseHash: null }, null)
     writeGlobalVersion(globalDir, DOCK, { content: "", baseHash: null, deleted: true }, first)
-    expect(readGlobalHistory(globalDir, DOCK).map((entry) => entry.data.deleted ?? false)).toEqual([false, true])
     expect(() => writeGlobalVersion(globalDir, DOCK, { content: "x", baseHash: null }, first)).toThrow(ReaderSourceConflictError)
     expect(resolveReaderOverlay(storage, globalDir).files).toEqual([])
   })

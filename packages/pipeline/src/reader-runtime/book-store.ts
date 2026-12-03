@@ -5,12 +5,7 @@ import {
   ReaderSourceMode,
   ReaderSourceVersionData,
 } from "@adt/types"
-import {
-  assertBaseVersion,
-  ReaderSourceStateError,
-  type LatestReaderSource,
-  type ReaderSourceVersion,
-} from "./versions.js"
+import { assertBaseVersion, type LatestReaderSource, type ReaderSourceVersion } from "./versions.js"
 
 const MODE_ITEM = "book"
 
@@ -31,13 +26,6 @@ export function listBookLatest(storage: Storage): LatestReaderSource[] {
   })
 }
 
-export function readBookHistory(storage: Storage, sourcePath: string): ReaderSourceVersion[] {
-  return storage.getAllNodeVersions(READER_SOURCE_NODE, sourcePath).flatMap((row) => {
-    const parsed = ReaderSourceVersionData.safeParse(row.data)
-    return parsed.success ? [{ version: row.version, data: parsed.data }] : []
-  })
-}
-
 function putIfChanged(storage: Storage, sourcePath: string, data: ReaderSourceVersionData): void {
   const current = readBookLatest(storage, sourcePath)?.data
   const same = current && current.content === data.content && Boolean(current.deleted) === Boolean(data.deleted)
@@ -53,12 +41,6 @@ function detachFromGlobal(storage: Storage, globalFiles: LatestReaderSource[]): 
   }
   for (const [sourcePath, data] of global) putIfChanged(storage, sourcePath, data)
   storage.putNodeData(READER_SOURCE_MODE_NODE, MODE_ITEM, { followsGlobal: false })
-}
-
-function requireCustomized(storage: Storage): void {
-  if (readReaderSourceMode(storage).followsGlobal) {
-    throw new ReaderSourceStateError("This book follows the global reader. Save a change first to customize it.")
-  }
 }
 
 export interface SaveBookSourceInput {
@@ -79,24 +61,6 @@ export function saveBookSource(storage: Storage, input: SaveBookSourceInput): nu
     const current = readBookLatest(storage, input.path)?.data
     const baseHash = current && !current.deleted ? current.baseHash : input.baseHash
     return storage.putNodeData(READER_SOURCE_NODE, input.path, { content: input.content, baseHash })
-  })
-}
-
-export function revertBookSource(storage: Storage, sourcePath: string, baseVersion: number | null): number {
-  return storage.transaction(() => {
-    requireCustomized(storage)
-    const current = readBookLatest(storage, sourcePath)
-    assertBaseVersion(sourcePath, current?.version ?? null, baseVersion)
-    return storage.putNodeData(READER_SOURCE_NODE, sourcePath, { content: "", baseHash: current?.data.baseHash ?? null, deleted: true })
-  })
-}
-
-export function restoreBookSource(storage: Storage, sourcePath: string, version: number, baseVersion: number | null): number | null {
-  return storage.transaction(() => {
-    requireCustomized(storage)
-    assertBaseVersion(sourcePath, readBookLatest(storage, sourcePath)?.version ?? null, baseVersion)
-    const target = readBookHistory(storage, sourcePath).find((entry) => entry.version === version)
-    return target ? storage.putNodeData(READER_SOURCE_NODE, sourcePath, target.data) : null
   })
 }
 

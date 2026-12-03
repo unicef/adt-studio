@@ -2654,7 +2654,7 @@ function convertLatexInFragment(html: string): string {
 
 export const READER_GLOBALS_CSS = "styles/globals.css"
 
-export function readerGoogleFont(files: ReaderOverlayFile[]): string | null {
+function readerGoogleFont(files: ReaderOverlayFile[]): string | null {
   const content = files.find((file) => file.path === "reader-ui.json")?.content
   if (!content) return null
   try {

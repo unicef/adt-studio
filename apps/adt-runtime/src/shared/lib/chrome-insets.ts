@@ -26,7 +26,7 @@ const insets: Record<ChromeInsetSource, Record<ChromeInsetSide, number>> = {
   drawer: { left: 0, right: 0 },
 }
 
-export const CHROME_INSETS_ATTR = "data-adt-insets"
+const CHROME_INSETS_ATTR = "data-adt-insets"
 
 function publish(): void {
   if (typeof document === "undefined") return
@@ -86,7 +86,7 @@ export function readChromeInsets(): Record<ChromeInsetSide, number> {
 }
 
 /** The element the book scrolls in: `<body>` while chrome claims a side, else the window. */
-export function pageScroller(): HTMLElement | null {
+function pageScroller(): HTMLElement | null {
   if (typeof document === "undefined") return null
   return document.body?.hasAttribute(CHROME_INSETS_ATTR) ? document.body : null
 }

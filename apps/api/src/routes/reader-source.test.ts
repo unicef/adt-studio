@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { Hono } from "hono"
 import { createBookStorage } from "@adt/storage"
+import { globalReaderSourceDir, writeGlobalVersion } from "@adt/pipeline"
 import {
   getStageRerunClearNodes,
   IMAGE_SET_CHANGE_CLEAR_NODE_TYPES,
@@ -56,17 +57,6 @@ describe("reader source routes", () => {
     expect(stale.status).toBe(409)
   })
 
-  it("AC-16: revert and restore append versions and keep the history", async () => {
-    const saved = await json(await send("PUT", `/books/${label}/reader-source/file`, { path: DOCK, content: "one", baseVersion: null }))
-    const reverted = await json(await send("POST", `/books/${label}/reader-source/revert`, { path: DOCK, baseVersion: saved.body.version }))
-    const file = await json(await app.request(`/books/${label}/reader-source/file?path=${encodeURIComponent(DOCK)}`))
-    expect(file.body.layer).toBe("base")
-
-    await send("POST", `/books/${label}/reader-source/restore`, { path: DOCK, version: saved.body.version, baseVersion: reverted.body.version })
-    const history = await json(await app.request(`/books/${label}/reader-source/history?path=${encodeURIComponent(DOCK)}`))
-    expect(history.body.versions.map((entry: { deleted: boolean }) => entry.deleted)).toEqual([false, true, false])
-  })
-
   it("AC-17: an override made from an older base is outdated", async () => {
     const storage = createBookStorage(label, booksDir)
     try {
@@ -91,26 +81,19 @@ describe("reader source routes", () => {
   })
 
   it("AC-20: a global save reaches a following book until it is customized", async () => {
-    await send("PUT", "/reader-source/global/file", { path: DOCK, content: "global", baseVersion: null })
+    const globalDir = globalReaderSourceDir(booksDir)
+    writeGlobalVersion(globalDir, DOCK, { content: "global", baseHash: null }, null)
     const following = await json(await app.request(`/books/${label}/reader-source/file?path=${encodeURIComponent(DOCK)}`))
     expect(following.body).toMatchObject({ layer: "global", content: "global" })
 
     await send("PUT", `/books/${label}/reader-source/file`, { path: "styles/globals.css", content: "book", baseVersion: null })
-    await send("PUT", "/reader-source/global/file", { path: DOCK, content: "global v2", baseVersion: 1 })
+    writeGlobalVersion(globalDir, DOCK, { content: "global v2", baseHash: null }, 1)
     const customized = await json(await app.request(`/books/${label}/reader-source/file?path=${encodeURIComponent(DOCK)}`))
     expect(customized.body).toMatchObject({ layer: "book", content: "global" })
 
     await send("POST", `/books/${label}/reader-source/follow-global`, {})
     const again = await json(await app.request(`/books/${label}/reader-source/file?path=${encodeURIComponent(DOCK)}`))
     expect(again.body).toMatchObject({ layer: "global", content: "global v2" })
-  })
-
-  it("AC-21: a global reset keeps its history", async () => {
-    await send("PUT", "/reader-source/global/file", { path: DOCK, content: "global", baseVersion: null })
-    await send("POST", "/reader-source/global/revert", { path: DOCK, baseVersion: 1 })
-    const history = await json(await app.request(`/reader-source/global/history?path=${encodeURIComponent(DOCK)}`))
-    expect(history.body.versions).toHaveLength(2)
-    expect((await json(await app.request(`/reader-source/global/file?path=${encodeURIComponent(DOCK)}`))).body.layer).toBe("base")
   })
 })
 

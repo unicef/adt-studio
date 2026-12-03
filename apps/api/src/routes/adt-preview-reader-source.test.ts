@@ -14,7 +14,7 @@ const DOCK = "features/dock/components/DockIconButton.tsx"
 const FAKE_BUNDLE = "window.__ADT_PREBUILT__ = true;"
 const label = "reader-preview"
 
-describe("previewing reader source drafts", () => {
+describe("previewing reader source overrides", () => {
   let root: string
   let app: Hono
 
@@ -39,31 +39,25 @@ describe("previewing reader source drafts", () => {
     fs.rmSync(root, { recursive: true, force: true })
   })
 
-  const compile = (drafts: Record<string, string>) =>
-    app.request(`/books/${label}/reader-source/compile`, {
-      method: "POST",
+  const save = (sourcePath: string, content: string, baseVersion: number | null) =>
+    app.request(`/books/${label}/reader-source/file`, {
+      method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ drafts }),
+      body: JSON.stringify({ path: sourcePath, content, baseVersion }),
     })
+  const compile = () => app.request(`/books/${label}/reader-source/compile`, { method: "POST" })
   const bundle = async () => (await app.request(`/books/${label}/adt-preview/assets/base.bundle.min.js`)).text()
   const css = async () => (await app.request(`/books/${label}/adt-preview/content/tailwind_output.css`)).text()
 
-  it("AC-26: the preview serves the draft build and its CSS, and falls back without drafts", async () => {
+  it("AC-26: the preview serves the saved overlay build and its CSS, and the prebuilt bundle without overrides", async () => {
     expect(await bundle()).toBe(FAKE_BUNDLE)
 
     const dock = fs.readFileSync(path.join(runtimeDir, "src", DOCK), "utf8")
-    const result = await (await compile({
-      [DOCK]: `${dock}\nconsole.info("preview-draft-marker")\n`,
-      "styles/globals.css": '@import "tailwindcss";\n.preview-draft-rule { color: red; }\n',
-    })).json()
-    expect(result.ok).toBe(true)
+    expect((await save(DOCK, `${dock}\nconsole.info("preview-override-marker")\n`, null)).status).toBe(200)
+    expect((await save("styles/globals.css", '@import "tailwindcss";\n.preview-override-rule { color: red; }\n', null)).status).toBe(200)
+    expect((await (await compile()).json()).ok).toBe(true)
 
-    const draftBundle = await bundle()
-    expect(draftBundle).toContain("preview-draft-marker")
-    expect(await css()).toContain(".preview-draft-rule")
-
-    expect((await (await compile({})).json()).ok).toBe(true)
-    expect(await bundle()).toBe(FAKE_BUNDLE)
-    expect(await css()).not.toContain(".preview-draft-rule")
+    expect(await bundle()).toContain("preview-override-marker")
+    expect(await css()).toContain(".preview-override-rule")
   }, 120_000)
 })

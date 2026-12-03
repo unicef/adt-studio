@@ -15,8 +15,6 @@ export class ReaderSourceConflictError extends Error {
   }
 }
 
-export class ReaderSourceStateError extends Error {}
-
 export function assertBaseVersion(sourcePath: string, current: number | null, expected: number | null): void {
   if (current !== expected) throw new ReaderSourceConflictError(sourcePath)
 }

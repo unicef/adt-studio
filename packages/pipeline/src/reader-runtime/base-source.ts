@@ -12,7 +12,7 @@ export function globalReaderSourceDir(booksDir: string): string {
   return path.join(path.resolve(booksDir), ".reader-source")
 }
 
-export function hashSource(content: string): string {
+function hashSource(content: string): string {
   return createHash("sha256").update(content).digest("hex")
 }
 

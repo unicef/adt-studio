@@ -25,11 +25,6 @@ function readVersion(dir: string, version: number): ReaderSourceVersion {
   return { version, data: ReaderSourceVersionData.parse(JSON.parse(raw)) }
 }
 
-export function readGlobalHistory(globalDir: string, sourcePath: string): ReaderSourceVersion[] {
-  const dir = fileDir(globalDir, sourcePath)
-  return versionNumbers(dir).map((version) => readVersion(dir, version))
-}
-
 export function readGlobalLatest(globalDir: string, sourcePath: string): ReaderSourceVersion | null {
   const dir = fileDir(globalDir, sourcePath)
   const latest = versionNumbers(dir).at(-1)

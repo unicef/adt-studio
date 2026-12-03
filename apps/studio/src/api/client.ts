@@ -1808,8 +1808,8 @@ export const api = {
   followGlobalReader: (label: string) =>
     request<{ version: number }>(`/books/${label}/reader-source/follow-global`, { method: "POST" }),
 
-  compileReaderSource: (label: string, drafts: Record<string, string>) =>
-    request<ReaderSourceCompileResult>(`/books/${label}/reader-source/compile`, { method: "POST", body: JSON.stringify({ drafts }) }),
+  compileReaderSource: (label: string) =>
+    request<ReaderSourceCompileResult>(`/books/${label}/reader-source/compile`, { method: "POST" }),
 
   agentGenerateActivity: async (
     label: string,

@@ -27,7 +27,7 @@ interface ColorControlsProps {
   className?: string
 }
 
-export function effectiveColor(draft: ReaderUiDraft, mode: ReaderColorMode, token: ReaderColorToken): string {
+function effectiveColor(draft: ReaderUiDraft, mode: ReaderColorMode, token: ReaderColorToken): string {
   return draft.value[mode]?.[token] ?? DEFAULT_READER_COLORS[mode][token]
 }
 
@@ -116,7 +116,7 @@ export function TokenRow({
 }
 
 /** Contrast warnings for the pairs a reader actually reads. */
-export function ContrastWarnings({ draft, mode }: { draft: ReaderUiDraft; mode: ReaderColorMode }) {
+function ContrastWarnings({ draft, mode }: { draft: ReaderUiDraft; mode: ReaderColorMode }) {
   const { i18n } = useLinguiRuntime()
   const low = READER_CONTRAST_PAIRS.map(([fg, bg]) => ({
     fg,

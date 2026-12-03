@@ -118,7 +118,7 @@ Decisions D1, D2, D5 and D10 were set by the owner on 2026-11-25; D12 on
 - **D3 — Per-book storage is a new `node_data` entity, `reader-source`.**
   - `item_id` is the `src/`-relative path.
   - `data` is `{ content, baseHash, deleted? }`.
-  - "Revert" writes a tombstone (`deleted: true`) and never deletes rows.
+  - A tombstone (`deleted: true`) hides a file without deleting rows.
   - Saves are guarded by `baseVersion`.
   - Being in the book `.db`, overrides travel with export and import (principle 1).
 - **D4 — The global layer is file-based and versioned.**
@@ -126,8 +126,8 @@ Decisions D1, D2, D5 and D10 were set by the owner on 2026-11-25; D12 on
     file holds `{ content, baseHash, deleted? }`. Versions are created with an
     exclusive write and never rewritten.
   - **Latest version:** the highest number.
-  - **Reset:** writes a tombstone version.
-  - **Restore:** copies an older version as a new one, so the history only grows.
+  - **Writer:** `writeGlobalVersion`, guarded by `baseVersion`. No route calls it
+    since D12.
 - **D5 — Any customization detaches a book from the global layer.**
   - A global change reaches every book that follows the global layer, at its next
     build or preview.
@@ -142,8 +142,6 @@ Decisions D1, D2, D5 and D10 were set by the owner on 2026-11-25; D12 on
     `reader-source` rows are kept and ignored. A later save detaches the book
     again: book files missing from the global layer get tombstones, and global
     files are copied over.
-  - **Revert in a customized book.** This writes a tombstone, so that file falls
-    back to the base.
   - **Bundle record.** Packaging records the layer and version of every compiled
     override in the bundle's `config.json` (`readerSource`), so a shipped bundle
     states exactly what it contains.
@@ -176,9 +174,11 @@ Decisions D1, D2, D5 and D10 were set by the owner on 2026-11-25; D12 on
     removed, for books and for the global layer (Settings → Reader).
   - The chat foundation and the chat reader tools are not part of this spec. This
     branch no longer builds on `feature/book-chat`.
-  - The API keeps every route of the source overlay (history, revert, restore,
-    compile with drafts, global layer). They back principle 2 and a later UI, and
-    have no Studio caller today.
+  - The API keeps only the routes the Reader step calls: tree, file, save,
+    follow-global and compile. History, base, revert, restore, compile with
+    drafts (and the in-memory draft builds) and every global layer route are
+    removed. Every version stays in the `.db` (principle 2); restoring one needs
+    a later amendment with its UI.
 
 ### Compiler — `packages/pipeline/src/reader-runtime/compile.ts`
 
@@ -240,36 +240,23 @@ compile time, then picks one option. That choice amends this section.
 
 Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
 
-| Route | Purpose | Studio caller |
-|---|---|---|
-| `GET /books/:label/reader-source/tree` | Effective tree with per-file layer (`base`, `global`, `book`), `outdated` and `followsGlobal` | Reader step |
-| `GET /books/:label/reader-source/file?path=` | Effective content + layer + version + `baseHash` + `headVersion` | Reader step (`reader-ui.json`) |
-| `PUT /books/:label/reader-source/file` | `{ path, content, baseVersion }` → new version; 409 when the version is stale | Reader step (`reader-ui.json`) |
-| `POST /books/:label/reader-source/follow-global` | → `reader-source-mode` version with `followsGlobal: true` | Reader step |
-| `POST /books/:label/reader-source/compile` | `{ drafts?: Record<path, content> }` → `{ hash, errors }`; keeps the latest draft build for the preview | Reader step (no drafts) |
-| `POST /books/:label/reader-source/revert` | `{ path, baseVersion }` → tombstone version (the file falls back to the base) | — |
-| `GET /books/:label/reader-source/base?path=` | Base content and, when present, the global version | — |
-| `GET /books/:label/reader-source/history?path=` | Every book version of the file, oldest first, with tombstones | — |
-| `POST /books/:label/reader-source/restore` | `{ path, version, baseVersion }` → a new version with that version's content | — |
-| `GET/PUT/POST /reader-source/global/...` | Same surface for the global layer (D4) | — |
-
-History and restore are routes of their own.
-- The shared `/versions/:node/:itemId/restore` route clears derived outputs (captions,
-  source-generation state) that a reader change doesn't touch.
-- That route's `:itemId` can't carry a path with `/`.
-- Restoring by copying the old content as a new version keeps a single,
-  append-only history, the same as the global layer.
+| Route | Purpose |
+|---|---|
+| `GET /books/:label/reader-source/tree` | Effective tree with per-file layer (`base`, `global`, `book`), `outdated` and `followsGlobal` |
+| `GET /books/:label/reader-source/file?path=` | Effective content + layer + version + `baseHash` + `headVersion` |
+| `PUT /books/:label/reader-source/file` | `{ path, content, baseVersion }` → new version; 409 when the version is stale |
+| `POST /books/:label/reader-source/follow-global` | → `reader-source-mode` version with `followsGlobal: true` |
+| `POST /books/:label/reader-source/compile` | → `{ ok, hash, errors }` for the saved overlay |
 
 ### Preview
 
-- The Reader step compiles the saved overrides (`compile` without drafts) whenever
+- The Reader step compiles the saved overrides (`compile`) whenever
   the effective tree changes, and reloads the iframe once a new build is ready.
 - Unsaved design changes reach the preview over `postMessage`
   (`adt-studio/reader-ui`) and apply without a rebuild. The runtime asks for the
   current draft with `adt-runtime/reader-ui-ready` after boot.
-- `adt-preview` serves `assets/base.bundle.*` from the book's latest draft build
-  when there is one. Otherwise it serves the saved overlay build, or the prebuilt
-  bundle when the book has no overrides. Tailwind CSS is regenerated for the build
+- `adt-preview` serves `assets/base.bundle.*` from the saved overlay build, or the
+  prebuilt bundle when the book has no overrides. Tailwind CSS is regenerated for the build
   being served.
 - The reader chrome root is wrapped in an error boundary. A runtime error there
   keeps the page content readable and reports `{ path, message }` to Studio, which
@@ -297,8 +284,7 @@ History and restore are routes of their own.
 - **Changed by this spec:**
   - `packages/pipeline/src/reader-runtime/*` (new), `packaging/web.ts`,
     `tailwind.ts`, `fonts-bundle.ts` (Google font for the reader).
-  - `packages/storage` (the `reader-source` node, restore path).
-  - `packages/types` (reader source schemas, `reader-ui` schema and CSS builder).
+  - `packages/types` (reader source schemas and the `reader-source` and `reader-source-mode` node names, `reader-ui` schema and CSS builder).
   - `apps/adt-runtime/build.config.mjs` → the shared build module; the chrome error
     boundary; `reader-ui` runtime (live draft, toolbar and panel layout, dock
     drawer).
@@ -338,16 +324,14 @@ History and restore are routes of their own.
 
 **Storage, layers and versioning**
 - [x] AC-14: Saving a file writes a new `reader-source` version (MAX+1) and never updates a row in place.
-- [x] AC-15: A save or revert with a stale `baseVersion` is rejected with 409 and writes nothing.
-- [x] AC-16: Revert writes a tombstone; all earlier versions remain listable and restorable; restoring one appends it as a new version.
+- [x] AC-15: A save with a stale `baseVersion` is rejected with 409 and writes nothing.
 - [x] AC-17: A file whose `baseHash` differs from the current hash of its base file is reported `outdated`.
 - [x] AC-18: Any path under `src/` can be read and written; paths outside `src/` or escaping it are rejected (400/403).
 - [x] AC-19: No stage rerun or clear list deletes `reader-source` rows (source-scan invariant test).
 - [x] AC-20: A global change reaches a book that follows the global layer and never reaches a customized book; the first save in a book copies the current global overrides into it; "follow global again" makes the global layer apply again without deleting book rows.
-- [x] AC-21: Resetting a global file writes a tombstone and keeps its history.
 
 **Preview**
-- [x] AC-26: `compile` with unsaved drafts makes `adt-preview` serve the draft bundle and matching CSS; without drafts it serves the saved build.
+- [x] AC-26: `adt-preview` serves the saved overlay build and its CSS, and the prebuilt bundle when the book has no overrides.
 - [x] AC-28: A component that throws during render in the reader chrome leaves the page content visible and reports `{ path, message }` to Studio.
 
 **Studio**
@@ -357,6 +341,8 @@ History and restore are routes of their own.
 
 **Withdrawn by D12** (not in this spec; a later amendment may bring them back)
 - AC-1…AC-5: chat foundation (`feature/book-chat`).
+- AC-16: revert and restore of a book file (routes removed).
+- AC-21: reset of a global file (routes removed).
 - AC-22…AC-25: chat reader tools.
 - AC-27: CSS-only stylesheet swap for edited source files (only the file editor used it).
 - AC-29…AC-31: inspect mode.
@@ -365,7 +351,7 @@ History and restore are routes of their own.
 
 | AC | Level | Test file | Test title |
 |----|-------|-----------|------------|
-| AC-6 | unit | `packages/pipeline/src/__tests__/reader-runtime.test.ts` | `AC-6: a book follows the global layer until customized; tombstones fall back to the base`; `AC-6 / AC-10: compiles an override into the bundle and reuses the cache` |
+| AC-6 | unit | `packages/pipeline/src/__tests__/reader-runtime.test.ts` | `AC-6: a book follows the global layer until customized; tombstones fall back to the base`; `AC-6: a global tombstone falls back to the base, and a stale global write is rejected`; `AC-6 / AC-10: compiles an override into the bundle and reuses the cache` |
 | AC-7 | unit | same | `AC-7: rejects imports outside the runtime dependencies` |
 | AC-8 | unit | same | `AC-8: reports syntax errors with src-relative path, line and column` |
 | AC-9 | API | `apps/api/src/routes/package-reader-source.test.ts` | `AC-9: a book without overrides ships the prebuilt bundles unchanged` |
@@ -375,13 +361,11 @@ History and restore are routes of their own.
 | AC-13 | API | same | same |
 | AC-14 | unit | `reader-runtime.test.ts` | `AC-14: every save appends a version` |
 | AC-15 | unit + API | `reader-runtime.test.ts`; `apps/api/src/routes/reader-source.test.ts` | `AC-15: a stale base version is rejected and nothing is written`; `AC-15: a stale save returns 409` |
-| AC-16 | unit + API | same | `AC-16: revert writes a tombstone and an older version can be restored as a new one`; `AC-16: revert and restore append versions and keep the history` |
 | AC-17 | unit + API | same | `AC-17: an override keeps the base hash it was made from`; `AC-17: an override made from an older base is outdated` |
 | AC-18 | API | `reader-source.test.ts` | `AC-18: any src path is writable; paths outside src are rejected` |
 | AC-19 | API | `reader-source.test.ts` | `AC-19: reader-source is never in a clear list or a clear call` |
 | AC-20 | unit + API | `reader-runtime.test.ts`; `reader-source.test.ts` | `AC-20: customizing detaches the book, and following the global layer again keeps its rows`; `AC-20: a global save reaches a following book until it is customized` |
-| AC-21 | unit + API | same | `AC-21: a global reset is a tombstone that keeps the history`; `AC-21: a global reset keeps its history` |
-| AC-26 | API | `apps/api/src/routes/adt-preview-reader-source.test.ts` | `AC-26: the preview serves the draft build and its CSS, and falls back without drafts` |
+| AC-26 | API | `apps/api/src/routes/adt-preview-reader-source.test.ts` | `AC-26: the preview serves the saved overlay build and its CSS, and the prebuilt bundle without overrides` |
 | AC-28 | unit | `apps/adt-runtime/src/app/ChromeErrorBoundary.test.tsx` | `AC-28: a throwing chrome keeps the page content and reports the path to Studio` |
 | AC-32 | unit + manual | `apps/studio/src/components/pipeline/stages/reader/components/LayoutDnd/*.test.ts`, `lib/*.test.ts`; verification notes below | — |
 | AC-33 | CI | `i18n` job in `.github/workflows/ci.yml` | — |
@@ -396,7 +380,7 @@ the owner decides.
 |---|---|---|---|
 | 1 | experiment | Spike: compile the runtime with an overlay from shipped source in Electron and Docker; record sizes and times; pick distribution option A or B and amend this spec | — |
 | 2 | spec PR | This spec, reviewed and approved | — |
-| 3 | `feature/reader-source-customization` | **Done locally:** compiler + plugin + shared build module + `reader-source` entity + global layer storage + API routes + packaging. Shipping the runtime with the installers waits for phase 1 | AC-6…AC-21 |
+| 3 | `feature/reader-source-customization` | **Done locally:** compiler + plugin + shared build module + `reader-source` entity + global layer storage + API routes + packaging. Shipping the runtime with the installers waits for phase 1 | AC-6…AC-15, AC-17…AC-20 |
 | 5 | same | **Done locally:** Reader step: visual designer, Options drawer, live preview, error boundary | AC-26, AC-28, AC-32…AC-34 |
 | 7 | same | Docs: ARCHITECTURE, INVARIANTS, AGENTS, SECURITY_MODEL | — |
 
@@ -422,10 +406,8 @@ for the API behaviour they exercised.
 
 ## Implementation notes — phase 5
 
-- **Preview builds.** Draft builds live in memory per book (`previewBuilds` in the
-  reader source service). `compile` without drafts clears them.
-- **What the preview serves.** `adt-preview` serves the draft build, else the saved
-  overlay build, else the prebuilt bundle, always `no-store`. Its Tailwind input
+- **What the preview serves.** `adt-preview` serves the saved overlay build, else
+  the prebuilt bundle, always `no-store`. Its Tailwind input
   and scan follow the build being served.
 - **`headVersion`.** File responses carry it: the latest stored version in the
   editing layer, tombstones included. The design save sends it as `baseVersion`.
@@ -453,6 +435,7 @@ Each has a default that applies if it isn't answered by its date.
 1. **Distribution option A or B.** Owner @zignaggo, decided by the phase 1 finding.
    Default: A, unless the installer grows more than ~60 MB.
 2. **A UI for the global layer.** Owner @zignaggo, by 2026-12-17. Settings → Reader
-   was removed with the file editor, so nothing in Studio writes the global layer.
+   and the global routes were removed, so nothing outside code writes the global
+   layer.
    Default: the visual designer gets a global mode that saves the same
    `src/reader-ui.json` to the global layer.

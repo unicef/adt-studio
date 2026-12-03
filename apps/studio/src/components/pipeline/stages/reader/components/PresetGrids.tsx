@@ -18,7 +18,7 @@ function pick(tokens: ReaderColorTokens, key: keyof ReaderColorTokens): string {
 }
 
 /** A tiny rendering of the dock in a theme: surface, text, highlight, primary. */
-export function ThemeSwatch({ preset, className }: { preset: ReaderThemePreset; className?: string }) {
+function ThemeSwatch({ preset, className }: { preset: ReaderThemePreset; className?: string }) {
   const { t } = useLinguiMacro()
   const light = preset.light
   return (

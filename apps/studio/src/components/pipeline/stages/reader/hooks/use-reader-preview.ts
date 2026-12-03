@@ -48,7 +48,7 @@ export function useReaderPreview(bookLabel: string, draft: ReaderUi): ReaderPrev
     let cancelled = false
     setCompiling(true)
     api
-      .compileReaderSource(bookLabel, {})
+      .compileReaderSource(bookLabel)
       .then((result) => {
         if (cancelled) return
         setCompileErrors(result.errors)
