@@ -6,7 +6,7 @@ import { getBaseLanguage } from "@/lib/languages"
 import { cn } from "@/lib/utils"
 import { useLanguageName } from "../../shared/languageName"
 import { useWizardForm } from "../../../../core/wizardForm"
-import { bookLanguage } from "../screens"
+import { bookLanguage, confirmedVariety } from "../screens"
 import { LanguageBook } from "../../shared/art/LanguageBook"
 import { PICTURE, SurePick } from "../SurePick"
 import { LanguageHelp } from "./LanguageHelp"
@@ -60,7 +60,8 @@ export function LanguageScreen({ rec, missing = false }: { rec: SetupRecommendat
   const nameOf = useLanguageName()
   const shown = picked ?? found
   const source = rec.language?.source
-  // A pick is kept even when it's the variety found in the book: the variety must be confirmed.
+  // A variety the book confirms (its region, with two signals agreeing) shows as chosen; any other needs a pick.
+  const confirmed = confirmedVariety(rec)
   // The change morphs: the picture stays, its bubbles, stamp and the name move to the new words.
   const pick = (code: string) => morph(() => form.setFieldValue("editingLanguage", code))
   return (
@@ -90,7 +91,7 @@ export function LanguageScreen({ rec, missing = false }: { rec: SetupRecommendat
       result={<LanguageHelp open={help} onOpenChange={setHelp} found={found ? nameOf(found) : null} />}
       after={
         <div data-variety-box className={cn("rounded-[18px] bg-[var(--lc-bubble)] p-4 shadow-[var(--lc-shadow)] transition-shadow duration-300 lg:p-5", missing && "ring-2 ring-[var(--gd-step)]")}>
-          <LanguageChoice code={shown} picked={picked ?? ""} found={found} source={source} missing={missing} onPick={pick} />
+          <LanguageChoice code={shown} picked={picked ?? confirmed ?? ""} found={found} source={source} missing={missing} onPick={pick} />
         </div>
       }
       changed={changed || variety}

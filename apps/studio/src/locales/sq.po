@@ -6796,9 +6796,6 @@ msgstr "U anulua për siguri. Provo përsëri — zakonisht merr disa sekonda."
 msgid "It was created from a different PDF or settings, so it can't be merged here."
 msgstr "U krijua nga një PDF ose cilësime të ndryshme, ndaj nuk mund të bashkohet këtu."
 
-msgid "It's a big book ({pageCount} pages): a few pages first are quicker and cheaper, and you see the result before doing the rest."
-msgstr "Është libër i madh ({pageCount} faqe): disa faqe fillimisht janë më të shpejta dhe më të lira, dhe e shihni rezultatin para se të bëni pjesën tjetër."
-
 msgid "It's a school book."
 msgstr "Është libër shkollor."
 

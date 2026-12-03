@@ -6794,9 +6794,6 @@ msgstr "Foi cancelado por segurança. Tente novamente — geralmente leva alguns
 msgid "It was created from a different PDF or settings, so it can't be merged here."
 msgstr "Foi criada a partir de um PDF ou de configurações diferentes, por isso não pode ser mesclada aqui."
 
-msgid "It's a big book ({pageCount} pages): a few pages first are quicker and cheaper, and you see the result before doing the rest."
-msgstr "É um livro grande ({pageCount} páginas): algumas páginas primeiro são mais rápidas e baratas, e você vê o resultado antes de fazer o resto."
-
 msgid "It's a school book."
 msgstr "É um livro didático."
 

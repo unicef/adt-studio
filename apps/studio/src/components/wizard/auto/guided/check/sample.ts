@@ -1,14 +1,13 @@
 import type { SetupRecommendation } from "@adt/types"
 import { useBooks } from "@/hooks/use-books"
-import { LARGE_BOOK } from "./screens"
 
 /** How many pages the sample has. */
 export const SAMPLE_PAGES = 10
 /** A first book this short is converted whole: a sample would save next to nothing. */
 const SMALL_BOOK = 12
 
-/** Why the Pages screen starts on a sample instead of every page: a big book, or the user's first book. */
-export type SampleWhy = "big" | "first"
+/** Why the Pages screen starts on a sample instead of every page: the user's first book (a big book only gets a warning). */
+export type SampleWhy = "first"
 
 /** The library has no books yet (null until it has loaded). */
 export function useFirstBook(): boolean | null {
@@ -16,19 +15,14 @@ export function useFirstBook(): boolean | null {
   return isSuccess ? (data?.length ?? 0) === 0 : null
 }
 
-/** Whether to recommend a sample: a big book always, a first book unless it's short. */
+/** Whether to start on a sample: only for the user's first book, unless it's short. Every other book keeps all its pages. */
 export function sampleWhy(pageCount: number, firstBook: boolean | null): SampleWhy | null {
-  if (pageCount > LARGE_BOOK) return "big"
-  if (firstBook && pageCount > SMALL_BOOK) return "first"
-  return null
+  return firstBook && pageCount > SMALL_BOOK ? "first" : null
 }
 
-/**
- * Whether the sample can be decided yet: a big book or a short one never waits, but a book in
- * between gets one only as the user's first, so it waits ("wait") until the library has loaded.
- */
+/** Whether the sample can be decided yet: a short book never waits; a longer one waits ("wait") until the library has loaded. */
 export function sampleDecision(pageCount: number, firstBook: boolean | null): SampleWhy | null | "wait" {
-  if (pageCount > LARGE_BOOK || pageCount <= SMALL_BOOK) return sampleWhy(pageCount, firstBook)
+  if (pageCount <= SMALL_BOOK) return null
   return firstBook === null ? "wait" : sampleWhy(pageCount, firstBook)
 }
 

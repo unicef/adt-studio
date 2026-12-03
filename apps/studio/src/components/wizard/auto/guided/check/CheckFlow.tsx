@@ -22,7 +22,7 @@ import { ErrorDetails } from "../../errors/ErrorState"
 import type { CreateRun } from "../shared/useCreateRun"
 import { PagesScreen } from "./screens/PagesScreen"
 import { SpreadsScreen } from "./screens/SpreadsScreen"
-import { activityFacts, bookLanguage, screenFacts, screenSure, type ScreenId } from "./screens"
+import { activityFacts, bookLanguage, confirmedVariety, screenFacts, screenSure, type ScreenId } from "./screens"
 import { focusVariety, varietyMissing } from "./screens/LanguageChoice"
 import { useStore } from "@tanstack/react-form"
 import { useWizardForm } from "../../../core/wizardForm"
@@ -79,7 +79,8 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
   // A language spoken in several countries needs its variety picked before the flow goes on.
   const form = useWizardForm()
   const editing = useStore(form.store, (st) => st.values.editingLanguage).trim()
-  const noVariety = varietyMissing(editing, bookLanguage(rec))
+  // A variety the book itself confirms (pt-BR read on the pages and in its text) needs no pick.
+  const noVariety = varietyMissing(editing || confirmedVariety(rec) || "", bookLanguage(rec))
   // Until it's picked, the button leads there instead of going on (on Language: it takes focus to
   // the varieties; on the summary, if Language was skipped: back to Language). It never sits disabled.
   const blocked = noVariety && (at === "language" || last)

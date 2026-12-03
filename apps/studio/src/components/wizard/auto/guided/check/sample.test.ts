@@ -7,9 +7,10 @@ vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => (
 vi.mock("@/hooks/use-books", () => ({ useBooks: () => ({}) }))
 
 describe("sampleDecision", () => {
-  it("samples a big book without waiting for the library", () => {
-    expect(sampleDecision(120, null)).toBe("big")
-    expect(sampleDecision(120, false)).toBe("big")
+  it("keeps every page of a big book unless it's the user's first", () => {
+    expect(sampleDecision(120, null)).toBe("wait")
+    expect(sampleDecision(120, false)).toBeNull()
+    expect(sampleDecision(120, true)).toBe("first")
   })
   it("converts a short book whole without waiting", () => {
     expect(sampleDecision(8, null)).toBeNull()

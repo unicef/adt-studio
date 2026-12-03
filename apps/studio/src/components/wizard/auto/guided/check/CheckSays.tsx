@@ -11,7 +11,7 @@ import { useBookCreation } from "../../../core/useBookCreation"
 import type { Derived } from "../shared/useAnswers"
 import { Chip } from "../shared/bubbles"
 import { ASK_WHY, KIND_SAYS } from "../shared/words"
-import { LARGE_BOOK, screenFacts, type ScreenId } from "./screens"
+import { confirmedVariety, LARGE_BOOK, screenFacts, type ScreenId } from "./screens"
 import { useBookLanguage } from "./screens/LanguageScreen"
 import { sampleRange, sampleWhy, useFirstBook } from "./sample"
 import { orderedRange } from "./screens/pageRange"
@@ -75,8 +75,8 @@ function LanguageSays({ rec }: { rec: SetupRecommendation }) {
       </p>
     )
   }
-  // Spoken in several countries and no variety picked yet: the user has to say which.
-  if (varietyMissing(picked ?? "", found))
+  // Spoken in several countries, no variety picked and none confirmed by the book: the user has to say which.
+  if (varietyMissing(picked ?? confirmedVariety(rec) ?? "", found))
     return (
       <p>
         <Trans>
@@ -211,7 +211,7 @@ function PagesSays({ rec, pageCount }: { rec: SetupRecommendation; pageCount: nu
         </Trans>
       </p>
     )
-  // The sample this screen started on (a big book, or a first book): say why.
+  // The sample this screen started on (the user's first book): say why.
   const why = sampleWhy(pageCount, firstBook)
   if (why && scope === "range" && start === sample[0] && end === sample[1])
     return (
@@ -221,11 +221,7 @@ function PagesSays({ rec, pageCount }: { rec: SetupRecommendation; pageCount: nu
             I picked pages {start}–{end} to try first.
           </Trans>
         </strong>{" "}
-        {why === "big" ? (
-          <Trans>It&apos;s a big book ({pageCount} pages): a few pages first are quicker and cheaper, and you see the result before doing the rest.</Trans>
-        ) : (
-          <Trans>It&apos;s your first book: try a few pages to see the result before converting all {pageCount}.</Trans>
-        )}
+        <Trans>It&apos;s your first book: try a few pages to see the result before converting all {pageCount}.</Trans>
       </p>
     )
   if (scope === "range" && (start > 1 || end < pageCount)) {

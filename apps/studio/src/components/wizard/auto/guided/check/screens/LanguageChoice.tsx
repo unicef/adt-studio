@@ -207,7 +207,7 @@ function SearchBox({ ref, value, onChange, placeholder }: { ref: React.Ref<HTMLI
  * and Another language. Both open the language dialog (language first, then variety), so the page
  * never grows or scrolls. A variety sets the spelling and the voices; another language translates.
  */
-export function LanguageChoice({ code, picked, found, source, missing, onPick }: { code: string | null; /** The user's pick (empty when none): a variety shows as chosen only once it's picked. */ picked: string; found: string | null; source: string | null | undefined; /** No variety picked yet: the choice is marked as required (the screen's button waits for it). */ missing: boolean; onPick: (code: string) => void }) {
+export function LanguageChoice({ code, picked, found, source, missing, onPick }: { code: string | null; /** The user's pick, or the variety the book confirms (empty when neither): only that variety shows as chosen. */ picked: string; found: string | null; source: string | null | undefined; /** No variety picked yet: the choice is marked as required (the screen's button waits for it). */ missing: boolean; onPick: (code: string) => void }) {
   const { i18n } = useLingui()
   const [panel, setPanel] = useState<"language" | "variety" | null>(null)
   const returnFocus = useReturnFocus(panel !== null)
@@ -216,7 +216,7 @@ export function LanguageChoice({ code, picked, found, source, missing, onPick }:
   const foundNote = source === "ai" ? <Trans>from the pages</Trans> : <Trans>from the PDF</Trans>
   const base = code ? getBaseLanguage(code) : null
   const varieties = base ? getCountriesForLanguage(base).suggested : []
-  // Only a picked variety is chosen: the one found in the book is marked, but the user confirms it.
+  // Only a picked (or confirmed) variety is chosen: one found by a single signal is marked, and the user confirms it.
   const now = picked && base && getBaseLanguage(picked) === base ? region(picked) : null
   const fromBook = found && base && getBaseLanguage(found) === base ? region(found) : null
   // A fixed order (the one found first, then the usual ones, then a pick from More), so nothing moves under the pointer.
