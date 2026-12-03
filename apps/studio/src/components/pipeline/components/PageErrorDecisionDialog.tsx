@@ -37,14 +37,15 @@ export function PageErrorDecisionDialog() {
 
   const stepLabel = getStepLabelI18n(current.step)
 
-  const failedCount = pendingDecisions.length
+  const failedInStep = pendingDecisions.filter((decision) => decision.step === current.step)
+  const failedCount = failedInStep.length
 
   const resolve = (action: "skip" | "stop") => {
     resolveDecision(current.decisionId, action, applyToAll)
   }
 
   const skipAllFailed = () => {
-    for (const decision of pendingDecisions) {
+    for (const decision of failedInStep) {
       resolveDecision(decision.decisionId, "skip")
     }
   }
