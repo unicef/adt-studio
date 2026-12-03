@@ -120,6 +120,67 @@ or executes PR code — it only calls the GitHub API by PR number — so it carr
 none of the untrusted-code risk that normally makes `pull_request_target`
 dangerous.
 
+### The Actions policy this workflow depends on
+
+Since 2 December 2026 GitHub blocks `pull_request_target` on public
+repositories unless an
+[Actions policy](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target)
+allows it. This repository has one, created for
+[#1287](https://github.com/unicef/adt-studio/issues/1287):
+
+| Setting     | Value                                           |
+| ----------- | ----------------------------------------------- |
+| Name        | `Allow pull_request_target for Staging cleanup` |
+| Where       | **Settings -> Actions -> Policies**             |
+| Enforcement | Active                                          |
+| Workflows   | `.github/workflows/staging-cleanup.yml` only    |
+| Events      | `pull_request_target`, `workflow_dispatch`      |
+
+The policy is a repository setting, not a file, so it does not travel with the
+code. Three things follow from that:
+
+- **The events are an allow-list.** A trigger added to `staging-cleanup.yml`
+  must be added to the policy too, and `workflow_dispatch` must stay in it or
+  the manual run stops working.
+- **The exemption follows the file path.** If the workflow is renamed or moved,
+  update the policy in the same change.
+- **The exemption does not look at the file's contents.** It stays safe only
+  while the workflow runs no pull request code: no checkout and no `uses:` step.
+  [`scripts/staging-cleanup-workflow.test.mjs`](../scripts/staging-cleanup-workflow.test.mjs)
+  fails if the workflow gains an action or a trigger, or if another workflow
+  starts using `pull_request_target`.
+
+If the policy is missing or no longer matches, every closed pull request shows
+a failed Staging cleanup run with no jobs. The API and `gh run view` report only
+"This run likely failed because of a workflow file issue"; the real reason is in
+the annotation on the run's web page, and the run cannot be re-run. Clean up
+with the manual run described below, then restore the policy. A repository
+admin can recreate it with:
+
+```bash
+gh api -X POST repos/unicef/adt-studio/actions/policies \
+  -H 'X-GitHub-Api-Version: 2026-03-10' --input - <<'EOF'
+{
+  "name": "Allow pull_request_target for Staging cleanup",
+  "enforcement": "active",
+  "conditions": {
+    "workflow_path": {
+      "include": [".github/workflows/staging-cleanup.yml"],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {
+      "type": "restrict_action_events",
+      "parameters": {
+        "allowed_events": ["pull_request_target", "workflow_dispatch"]
+      }
+    }
+  ]
+}
+EOF
+```
+
 Every deletion is idempotent and silent: if the pre-release, tag, or branch is
 already gone, the step logs that it is skipping and exits successfully. It never
 fails a run because there was nothing left to remove.
