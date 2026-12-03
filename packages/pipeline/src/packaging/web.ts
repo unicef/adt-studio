@@ -1,3 +1,4 @@
+import { serializeHtml } from "../html-serialize.js"
 import { setImmediate as yieldToEventLoop } from "node:timers/promises"
 import { storyboardSourceWarnings } from "../storyboard-source-state.js"
 import { recordPackagedOwners } from "./bundle-ownership.js"
@@ -7,6 +8,7 @@ import { isPublicOutputId } from "../public-output-identity.js"
 import { BookConfigError } from "../config.js"
 import { buildImageInventory } from "../catalog-reconciliation.js"
 import { reflowableBodyFontStyle } from "../adt-round-trip/font.js"
+import { collectElementAudioTextIds } from "../element-audio-ids.js"
 import { answerTextId, resolveQuizOptionId } from "@adt/types"
 import { scopeLegacyActivityIds } from "../catalog-reconciliation.js"
 import { reconcileSpeechInputs } from "../speech-inputs.js"
@@ -41,7 +43,7 @@ import type {
   AdtExportLineage,
   PackagingWarning, AppConfig, OutputStatus,
 } from "@adt/types"
-import { WebRenderingOutput as WebRenderingOutputSchema, isHeadingRole, isTtsExcluded, resolveEntryVoiceSlot, FIXED_LAYOUT_MAX_SCALE, resolveQuizId, withResolvedQuizIds } from "@adt/types"
+import { WebRenderingOutput as WebRenderingOutputSchema, isHeadingRole, isTtsExcluded, EMPTY_AUTHORED_ELEMENT_AUDIO_IDS, isAuthoredElementAudioId, elementAudioTextId, type AuthoredElementAudioIds, parseElementAudioTextId, resolveEntryVoiceSlot, FIXED_LAYOUT_MAX_SCALE, resolveQuizId, withResolvedQuizIds } from "@adt/types"
 import { resolveNarratorLabel } from "../speech.js"
 import {
   ADT_EDITING_CONTRACT_VERSION,
@@ -53,6 +55,16 @@ import {
 import { reflowableFontChain, bookBodyFont, bookFontFamilyChain, ReaderUiConfig } from "@adt/types"
 import { bundleGoogleFontsIntoCss } from "../google-fonts-bundle.js"
 import { currentBookImageSrc } from "../book-image-url.js"
+
+/** Authored element audio is speech-only, so its synthetic id (and the
+ *  easy-read variant) must never become display text in `texts.json`. */
+function isElementAudioCatalogId(
+  id: string,
+  authoredElementAudioIds: AuthoredElementAudioIds,
+): boolean {
+  return isAuthoredElementAudioId(id, authoredElementAudioIds)
+}
+
 import {
   bundleBookFontsIntoCss,
   bundleReaderFontIntoCss,
@@ -196,15 +208,19 @@ export function buildRuntimeTimecodeMap(
   speechConfig?: SpeechConfig,
   readySpeechIds?: ReadonlySet<string>,
   voiceSlot: "primary" | "secondary" = "primary",
+  elementAudioTextIds: AuthoredElementAudioIds = EMPTY_AUTHORED_ELEMENT_AUDIO_IDS,
 ): Record<string, RuntimeTimecodeEntry> {
   const map: Record<string, RuntimeTimecodeEntry> = {}
 
   for (const entry of Object.values(timestamps?.entries ?? {})) {
     if (resolveEntryVoiceSlot(entry) !== voiceSlot) continue
     const textId = entry.textId
+    // Authored scripts use block highlighting. The artifact set is the test:
+    // a legacy image id ending in `_audio` is not an authored script.
+    if (isAuthoredElementAudioId(textId, elementAudioTextIds)) continue
     if (entry.words.length === 0) continue
     if (readySpeechIds && !readySpeechIds.has(textId)) continue
-    if (isTtsExcluded(textId, speechConfig)) continue
+    if (isTtsExcluded(textId, speechConfig, elementAudioTextIds)) continue
     map[textId] = {
       timecodes: [
         null,
@@ -225,8 +241,11 @@ export function buildRuntimeTimecodeMap(
 // Folded into the packaging cache hash so already-packaged books regenerate
 // when renderPageHtml's output format changes (which book inputs don't capture).
 // Bump on any such change.
-// Regenerate bundles whose runtime now carries component source tags (SPEC-0027).
-const PACKAGING_FORMAT_VERSION = 20
+// Regenerate bundles with round-trip metadata and staged imported presentation.
+// v20 (#907): HTML is written as literal UTF-8 instead of numeric entities.
+// v21: empty attributes written as name="" (#1109), textarea text no longer re-escaped (#1108).
+// v22: the runtime carries component source tags and compiles reader source overrides (SPEC-0027).
+const PACKAGING_FORMAT_VERSION = 22
 
 export interface ComputePackagingInputHashOptions {
   storage: Storage
@@ -853,6 +872,7 @@ async function buildWebPackage(
     })
   }
 
+  const elementAudioTextIds = collectElementAudioTextIds(storage)
   const hasTTS = (features?.readAloud !== false) && outputLanguages.some((lang) => {
     const readyIds = new Set(speechEntries(lang).filter((entry) => entry.speechText).map((entry) => entry.id))
     const legacyLang = lang.replace("-", "_")
@@ -860,12 +880,19 @@ async function buildWebPackage(
       storage.getLatestNodeData("tts", lang) ??
       storage.getLatestNodeData("tts", legacyLang)
     const data = row?.data as TTSOutput | undefined
-    return data?.entries.some((entry) => readyIds.has(entry.textId) && !isTtsExcluded(entry.textId, speechConfig) &&
+    return data?.entries.some((entry) => readyIds.has(entry.textId) && !isTtsExcluded(entry.textId, speechConfig, elementAudioTextIds) &&
       (options.config
         ? freshness.some((output) => output.identity.kind === "audio" && output.identity.id === entry.textId && output.identity.language === lang && output.identity.voiceSlot === resolveEntryVoiceSlot(entry) && output.usable && !output.excluded)
         : fs.existsSync(path.join(bookDir, "audio", lang, entry.fileName)) || fs.existsSync(path.join(bookDir, "audio", legacyLang, entry.fileName)))) === true
   })
   const highlightEnabled = hasTTS && speechConfig?.word_highlighting === true
+  /** Publish an authored script under the element's own `data-id`, so the
+   *  runtime resolves it with the existing `[data-id]` lookup (SPEC-0014 §2). */
+  const publishElementAudioId = (textId: string): string =>
+    elementAudioTextIds.has(textId) ? parseElementAudioTextId(textId) ?? textId : textId
+  /** Authored element audio (base and easy-read) is speech-only: it must not
+   *  become display text. `isElementAudioCatalogId` uses the artifact set so a
+   *  legacy image whose own id ends in `_audio` stays in `texts.json`. */
 
   const packagedLanguages = [...new Set([language, ...outputLanguages])]
   let hasVoiceVariants = false
@@ -877,11 +904,11 @@ async function buildWebPackage(
     const baseLang = getBaseLanguage(lang)
     let textsMap: Record<string, string> = {}
     if (baseLang === sourceLanguage) {
-      // Source language — use original catalog
+      // Source language - use original catalog
       if (catalog?.entries) {
-        for (const e of catalog.entries) textsMap[e.id] = e.text
+        for (const e of catalog.entries) if (!isElementAudioCatalogId(e.id, elementAudioTextIds)) textsMap[e.id] = e.text
       }
-      for (const e of easyReadEntries) textsMap[e.id] = e.text
+      for (const e of easyReadEntries) if (!isElementAudioCatalogId(e.id, elementAudioTextIds)) textsMap[e.id] = e.text
     } else {
       // Translated language
       const legacyLang = lang.replace("-", "_")
@@ -890,7 +917,7 @@ async function buildWebPackage(
         storage.getLatestNodeData("text-catalog-translation", legacyLang)
       if (transRow) {
         const translated = transRow.data as TextCatalogOutput
-        const activeIds = new Set([...catalog.entries, ...easyReadEntries].map((entry) => entry.id))
+        const activeIds = new Set([...catalog.entries, ...easyReadEntries].map((entry) => entry.id).filter((id) => !isElementAudioCatalogId(id, elementAudioTextIds)))
         for (const e of translated.entries) if (activeIds.has(e.id) && !Object.hasOwn(textsMap, e.id)) textsMap[e.id] = e.text
       }
     }
@@ -925,13 +952,20 @@ async function buildWebPackage(
     // speech_texts.json is intentionally separate from display content. Failed
     // conversions are omitted, which also withholds their audio below.
     const speechTextsMap: Record<string, string> = {}
+    const readySpeechIds = new Set<string>()
+    const authoredSpeechTexts = new Map<string, string>()
     for (const entry of speechEntries(lang)) {
       if ((entry.status === "ready" || entry.fallbackReason) && entry.speechText !== null) {
-        speechTextsMap[entry.id] = entry.speechText
+        // Authored element scripts publish under the element id; the original
+        // synthetic id stays the identity of the `tts` entry below.
+        const elementId = elementAudioTextIds.has(entry.id)
+          ? parseElementAudioTextId(entry.id)
+          : null
+        if (elementId) authoredSpeechTexts.set(elementId, entry.speechText)
+        else speechTextsMap[publishElementAudioId(entry.id)] = entry.speechText
+        readySpeechIds.add(entry.id)
       }
     }
-    const readySpeechIds = new Set(Object.keys(speechTextsMap))
-    writeJson(path.join(localeDir, "speech_texts.json"), speechTextsMap)
 
     // Keep audios.json as the primary map for legacy readers and EPUB. The
     // optional audio_voices.json manifest adds selectable narrator variants.
@@ -968,7 +1002,7 @@ async function buildWebPackage(
           if (options.config && !freshness.some((output) => output.identity.kind === "audio" && output.identity.id === entry.textId && output.identity.language === lang && output.identity.voiceSlot === resolveEntryVoiceSlot(entry) && output.usable && !output.excluded)) continue
           // Exclusions apply at packaging time too, so muting an element
           // takes effect without regenerating speech.
-          if (isTtsExcluded(entry.textId, speechConfig)) continue
+          if (isTtsExcluded(entry.textId, speechConfig, elementAudioTextIds)) continue
           const srcFile = path.join(bookDir, "audio", lang, entry.fileName)
           const legacySrcFile = path.join(bookDir, "audio", legacyLang, entry.fileName)
           const resolvedSrcFile = fs.existsSync(srcFile) ? srcFile : legacySrcFile
@@ -976,7 +1010,7 @@ async function buildWebPackage(
             const destFile = path.join(audioDir, entry.fileName)
             fs.copyFileSync(resolvedSrcFile, destFile)
             const slot = resolveEntryVoiceSlot(entry)
-            audioVoices[slot].audios[entry.textId] = entry.fileName
+            audioVoices[slot].audios[publishElementAudioId(entry.textId)] = entry.fileName
             copiedBySlot[slot].push(entry)
             included.add(JSON.stringify(["audio", entry.textId, lang, slot]))
           }
@@ -985,7 +1019,51 @@ async function buildWebPackage(
     }
     audioVoices.primary.label = resolveNarratorLabel(copiedBySlot.primary, "Primary")
     audioVoices.secondary.label = resolveNarratorLabel(copiedBySlot.secondary, "Secondary")
+    // Authored speech text may only override the element when its audio really
+    // made it into the bundle: a muted or failed script must not leave the
+    // caption audio paired with a different speech text.
+    const publishedElementAudioTextIds = new Set(
+      [...copiedBySlot.primary, ...copiedBySlot.secondary]
+        .map((entry) => entry.textId)
+        .filter((textId) => elementAudioTextIds.has(textId)),
+    )
+    const elementAudioIds = [
+      ...new Set(
+        [...copiedBySlot.primary, ...copiedBySlot.secondary]
+          .map((entry) => entry.textId)
+          .filter((textId) => elementAudioTextIds.has(textId))
+          .map((textId) => parseElementAudioTextId(textId))
+          .filter((id): id is string => id !== null),
+      ),
+    ]
+    // Precedence is a post-pass, not loop order (SPEC-0014 §2): the authored
+    // script wins over the element's own caption entry even if the caption was
+    // written to the map later.
+    for (const [elementId, text] of authoredSpeechTexts) {
+      if (publishedElementAudioTextIds.has(elementAudioTextId(elementId))) {
+        speechTextsMap[elementId] = text
+      }
+    }
+    for (const entry of [...copiedBySlot.primary, ...copiedBySlot.secondary]) {
+      if (!elementAudioTextIds.has(entry.textId)) continue
+      const elementId = parseElementAudioTextId(entry.textId)
+      if (elementId) audioVoices[resolveEntryVoiceSlot(entry)].audios[elementId] = entry.fileName
+    }
+    // The authored script wins over the element's easy-read variant: remove the
+    // `${elementId}_easy_read` speech/audio keys so the easy-read lookup falls
+    // back to the authored file (AC-18). Only ids whose authored audio actually
+    // made it into the bundle are removed.
+    for (const elementId of elementAudioIds) {
+      delete speechTextsMap[`${elementId}_easy_read`]
+      delete audioMap[`${elementId}_easy_read`]
+      delete audioVoices.primary.audios[`${elementId}_easy_read`]
+      delete audioVoices.secondary.audios[`${elementId}_easy_read`]
+    }
+    writeJson(path.join(localeDir, "speech_texts.json"), speechTextsMap)
     writeJson(path.join(localeDir, "audios.json"), audioMap)
+    if (elementAudioIds.length > 0) {
+      writeJson(path.join(localeDir, "element_audio.json"), elementAudioIds)
+    }
     if (Object.keys(audioVoices.secondary.audios).length > 0) {
       hasVoiceVariants = true
       writeJson(path.join(localeDir, "audio_voices.json"), {
@@ -998,16 +1076,16 @@ async function buildWebPackage(
     const timecodeDir = path.join(localeDir, "timecode")
     fs.mkdirSync(timecodeDir, { recursive: true })
     const timestamps = getWordTimestamps(storage, lang)
-    const timingIds = (slot: "primary" | "secondary") => new Set(copiedBySlot[slot].filter((entry) => !options.config || freshness.some((output) => output.identity.kind === "timestamps" && output.identity.id === entry.textId && output.identity.language === lang && output.identity.voiceSlot === slot && output.usable)).map((entry) => entry.textId))
+    const timingIds = (slot: "primary" | "secondary") => new Set(copiedBySlot[slot].filter((entry) => !elementAudioTextIds.has(entry.textId) && (!options.config || freshness.some((output) => output.identity.kind === "timestamps" && output.identity.id === entry.textId && output.identity.language === lang && output.identity.voiceSlot === slot && output.usable))).map((entry) => entry.textId))
     const primaryTimecodes = highlightEnabled
-      ? buildRuntimeTimecodeMap(timestamps, speechConfig, timingIds("primary"), "primary")
+      ? buildRuntimeTimecodeMap(timestamps, speechConfig, timingIds("primary"), "primary", elementAudioTextIds)
       : {}
     writeJson(path.join(timecodeDir, "timecode_output.json"), primaryTimecodes)
     if (Object.keys(audioVoices.secondary.audios).length > 0) {
       writeJson(path.join(timecodeDir, "timecode_voices.json"), {
         primary: primaryTimecodes,
         secondary: highlightEnabled
-          ? buildRuntimeTimecodeMap(timestamps, speechConfig, timingIds("secondary"), "secondary")
+          ? buildRuntimeTimecodeMap(timestamps, speechConfig, timingIds("secondary"), "secondary", elementAudioTextIds)
           : {},
       })
     }
@@ -2219,8 +2297,10 @@ export function rewriteImageUrls(
     }
   }
 
-  const normalizedHtml = DomUtils.getOuterHTML(doc).replace(/(<img\b[^>]*?)\salt(?=[\s>])/g, "$1 alt=\"\"")
-  return { html: normalizedHtml, referencedImages }
+  // `emptyAttrs` writes an empty value as `alt=""` rather than a bare `alt`.
+  // Patching the serialized string instead cannot tell an attribute name from
+  // the same word inside another attribute's value or a script (#1109).
+  return { html: serializeHtml(doc, { emptyAttrs: true }), referencedImages }
 }
 
 /**
@@ -2361,13 +2441,14 @@ export function containsMathContent(html: string): boolean {
 /**
  * Returns true if the text is mixed prose with embedded math, rather than a
  * pure math expression. We detect this by looking for 3+ consecutive regular
- * English words — pure LaTeX expressions rarely have that.
+ * words (any script: accented letters are written literally now) — pure
+ * LaTeX expressions rarely have that.
  */
 function isMixedContent(text: string): boolean {
   const words = text.split(/\s+/)
   let consecutive = 0
   for (const word of words) {
-    if (/^[a-zA-Z]{3,}[.,;:!?]?$/.test(word)) {
+    if (/^\p{L}{3,}[.,;:!?]?$/u.test(word)) {
       consecutive++
       if (consecutive >= 3) return true
     } else {
@@ -2710,6 +2791,7 @@ export function generateOfflinePreloader(
       "speech_texts.json",
       "audios.json",
       "audio_voices.json",
+      "element_audio.json",
       "videos.json",
       "images.json",
       "glossary.json",

@@ -6,7 +6,7 @@ import path from "node:path"
 import type sqlite from "node-sqlite3-wasm"
 import type { ExtractedPage, ExtractedImage } from "@adt/pdf"
 import type { LlmLogEntry } from "@adt/llm"
-import { TranslatedImageAsset, imageFileExtension, parseBookLabel, CATALOG_OUTPUT_NODES, STAGE_OUTPUT_NODES, PIPELINE } from "@adt/types"
+import { TranslatedImageAsset, imageFileExtension, parseBookLabel, CATALOG_OUTPUT_NODES, ELEMENT_AUDIO_NODE, STAGE_OUTPUT_NODES, PIPELINE, EXTRACT_OWNED_NODES } from "@adt/types"
 import type { Storage, PageData, ImageData, NodeDataRow, CroppedImageInput, SegmentedImageInput, SignLanguageVideoData, TranslatedImageInput } from "./storage.js"
 import { assertRecoveryCopyReady, openBookDb } from "./db.js"
 import { readCurrentNodeRow } from "./node-current.js"
@@ -14,8 +14,12 @@ import { historyBookId, insertNodeVersion, checkpointBeforeRetirement, readIdent
 import { parseHistoricalPayload } from "./history-integrity.js"
 import { assertHistoryEvidence } from "./history-schema.js"
 import { invalidateSectioningLifecycle } from "./sectioning-transition.js"
+import { inspectExtractOnly, readExtractContentToken } from "./extract-only.js"
+import { setupNoteImageHashes } from "./setup-notes.js"
 
 const storageDirectories = new WeakMap<Storage, string>()
+const EXTRACT_STEPS: string[] = PIPELINE.find((stage) => stage.name === "extract")!.steps.map((step) => step.name)
+const EXTRACT_NODE_LIST = EXTRACT_OWNED_NODES.map(() => "?").join(", ")
 
 export interface BookPaths {
   bookDir: string
@@ -84,6 +88,8 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
   const storage: Storage = {
     bookDir: paths.bookDir,
     getBookIdentity: () => db.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='history_identity'") ? historyBookId(db) : null,
+    inspectExtractOnly: () => transaction(() => inspectExtractOnly(paths.bookDir, db), "DEFERRED"),
+    readExtractContentToken: () => transaction(() => readExtractContentToken(paths.bookDir, db), "DEFERRED"),
     transaction,
     readIdentityHistory: (nodes, itemId) => transaction(() => readIdentityHistory(db, nodes, itemId), "DEFERRED"),
     assertHistoryEvidence: () => transaction(() => assertHistoryEvidence(db), "DEFERRED"),
@@ -97,12 +103,52 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
     clearExtractedData(): void {
       transaction(() => checkpointBeforeRetirement(db))
       clearImageFiles(paths.imagesDir)
-      clearImageFiles(paths.debugImagesDir)
+      // The assistant's page images stay with its LLM log rows, which Extract keeps too.
+      const setupImages = setupNoteImageHashes(db)
+      clearImageFiles(paths.debugImagesDir, (file) => setupImages.has(path.basename(file, ".png")))
       clearExtractedRows(db)
     },
 
+    resetExtractData(): void {
+      transaction(() => {
+        for (const table of ["node_data", "node_current"]) db.run(`DELETE FROM ${table} WHERE node IN (${EXTRACT_NODE_LIST})`, [...EXTRACT_OWNED_NODES])
+        db.run("DELETE FROM images")
+        db.run("DELETE FROM pages")
+        db.run(`DELETE FROM step_runs WHERE step IN (${EXTRACT_STEPS.map(() => "?").join(", ")})`, EXTRACT_STEPS)
+      })
+      clearImageFiles(paths.imagesDir)
+      clearImageFiles(paths.debugImagesDir)
+    },
+
+    findExtractResetLeftover: () => transaction(() => {
+      for (const table of ["pages", "images"]) if (db.get(`SELECT 1 FROM ${table} LIMIT 1`)) return `table:${table}`
+      for (const table of ["node_data", "node_current"]) {
+        const row = db.get(`SELECT node FROM ${table} WHERE node IN (${EXTRACT_NODE_LIST}) LIMIT 1`, [...EXTRACT_OWNED_NODES]) as { node: string } | null
+        if (row) return `node:${row.node}`
+      }
+      for (const directory of [paths.imagesDir, paths.debugImagesDir]) {
+        if (fs.readdirSync(directory).length) return `directory:${path.basename(directory)}`
+      }
+      return null
+    }, "DEFERRED"),
+
+    countExtractDiscards: () => transaction(() => {
+      const count = (sql: string) => (db.get(`SELECT COUNT(*) AS n FROM ${sql}`) as { n: number }).n
+      return {
+        pages: count("pages"),
+        // A page's own render (`<pageId>_page`) is the page, counted above.
+        extractedImages: count("images WHERE source IN ('page', 'extract') AND image_id != page_id || '_page'"),
+        addedImages: count("images WHERE source IN ('crop', 'segment', 'upload')"),
+      }
+    }, "DEFERRED"),
+
     clearNodesByType(nodes: string[], itemId?: string): void {
       if (nodes.length === 0) return
+      // Authored content has no catalog home: never clear it through any list,
+      // including a named list assembled elsewhere (SPEC-0014, ADR-028).
+      if (nodes.includes(ELEMENT_AUDIO_NODE)) {
+        throw new Error(`${ELEMENT_AUDIO_NODE} is authored content and cannot be cleared`)
+      }
       if (STAGE_OUTPUT_NODES.sectioning.some((node) => nodes.includes(node))) {
         invalidateSectioningLifecycle(paths.bookDir, PIPELINE.find((stage) => stage.name === "sectioning")!.steps.map((step) => step.name))
       }
@@ -676,9 +722,10 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
   return storage
 }
 
-function clearImageFiles(imagesDir: string): void {
+function clearImageFiles(imagesDir: string, keep?: (file: string) => boolean): void {
   const imageFiles = fs.readdirSync(imagesDir)
   for (const file of imageFiles) {
+    if (keep?.(file)) continue
     fs.rmSync(path.join(imagesDir, file), {
       recursive: true,
       force: true,

@@ -18,6 +18,7 @@ import { createQuizRoutes } from "./routes/quizzes.js"
 import { createPackageRoutes } from "./routes/package.js"
 import { createPromptRoutes } from "./routes/prompts.js"
 import { createTextCatalogRoutes } from "./routes/text-catalog.js"
+import { createElementAudioRoutes } from "./routes/element-audio.js"
 import { createEasyReadRoutes } from "./routes/easy-read.js"
 import { createBookSummaryRoutes } from "./routes/book-summary.js"
 import { createBookOutlineRoutes } from "./routes/book-outline.js"
@@ -46,6 +47,7 @@ import { createCloudflareRoutes } from "./routes/cloudflare.js"
 import { createConnectionStore, resolvePublishStateDir } from "./services/cloudflare/connection-store.js"
 import { createCloudflareOAuthService } from "./services/cloudflare/oauth.js"
 import { createPublishRoutes } from "./routes/publications.js"
+import { createSetupRecommendationRoutes } from "./routes/setup-recommendation.js"
 import { removeAbandonedAdtImports } from "./services/adt-import/marker.js"
 
 // Resolve paths relative to monorepo root (2 levels up from apps/api/)
@@ -124,6 +126,7 @@ app.route("/api", createQuizRoutes(booksDir, promptsDir, configPath))
 app.route("/api", createPackageRoutes(booksDir, webAssetsDir, configPath, taskService, promptsDir))
 app.route("/api", createPromptRoutes(promptsDir, booksDir, configPath))
 app.route("/api", createTextCatalogRoutes(booksDir, promptsDir, configPath))
+app.route("/api", createElementAudioRoutes(booksDir))
 app.route("/api", createOutputRoutes(booksDir, promptsDir, configPath))
 app.route("/api", createEasyReadRoutes(booksDir, promptsDir, configPath))
 app.route("/api", createBookSummaryRoutes(booksDir, promptsDir, configPath, taskService))
@@ -137,6 +140,7 @@ app.route(
   createStageRoutes(stageService, eventBus, pageErrorDecisions, booksDir, promptsDir, webAssetsDir, configPath)
 )
 app.route("/api", createTaskRoutes(taskService))
+app.route("/api", createSetupRecommendationRoutes(booksDir, promptsDir, configPath))
 app.route("/api", createPresetRoutes(configPath, booksDir))
 app.route("/api", createAdtPreviewRoutes(booksDir, webAssetsDir, configPath, promptsDir))
 app.route("/api", createSpeechConfigRoutes(configPath))

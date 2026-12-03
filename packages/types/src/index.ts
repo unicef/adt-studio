@@ -302,6 +302,7 @@ export {
   StoryboardSave,
   StoryboardSaveResult,
   webRenderingLLMSchema,
+  htmlEditLLMSchema,
   activityAnswersLLMSchema,
   visualReviewLLMSchema,
   editVerifyLLMSchema,
@@ -312,6 +313,20 @@ export {
   ImageCaptioningOutput,
   imageCaptioningLLMSchema,
 } from "./image-captioning.js"
+
+export {
+  ELEMENT_AUDIO_NODE,
+  ElementAudioEntry,
+  ElementAudioManifest,
+  ElementAudioOutput,
+  elementAudioTextId,
+  parseElementAudioTextId,
+  isElementAudioTextId,
+  isElementAudioNodeId,
+  type AuthoredElementAudioIds,
+  EMPTY_AUTHORED_ELEMENT_AUDIO_IDS,
+  isAuthoredElementAudioId,
+} from "./element-audio.js"
 
 export {
   EDITABLE_ACTIVITY_NODE,
@@ -708,6 +723,21 @@ export {
 } from "./accessibility-audit-ipc.js"
 
 export {
+  previewBridgePageSchema,
+  previewBridgePageMessageSchema,
+  previewBridgeHighlightClearedMessageSchema,
+  previewBridgeReaderMessageSchema,
+  PREVIEW_HIGHLIGHT_SEVERITIES,
+  previewBridgeHighlightMessageSchema,
+  previewBridgeNavigateMessageSchema,
+  previewBridgeStudioMessageSchema,
+  type PreviewBridgePage,
+  type PreviewBridgeReaderMessage,
+  type PreviewHighlightSeverity,
+  type PreviewBridgeStudioMessage,
+} from "./preview-bridge.js"
+
+export {
   PROVIDER_ID_PATTERN,
   MODEL_PART_PATTERN,
   LEGACY_UNPREFIXED_PROVIDER_ID,
@@ -768,6 +798,9 @@ export { imageFileExtension, ImageAspectRatio, GeneratedImagePayload, ValidatedG
 export { OutputSource, OutputReference, OutputInputEvidence, OutputReview, OutputMetadata, OutputKind, OutputIdentity, OutputWarning, OutputLocation, OutputStatus, OutputSelection, OutputReviewRequest, OutputSummary, OutputScopeSummary, OutputSummaries, OutputStageSummaryResponse, BookWriterOwner, BookWriterReservation } from "./output-freshness.js"
 
 export { CATALOG_OUTPUT_NODES } from "./pipeline-effects.js"
+export { EXTRACT_OWNED_NODES, EXTRACT_RETAINED_CONFIG_NODES, LEGACY_OUTPUT_BASELINE_NODE } from "./pipeline-effects.js"
+export { ExtractRerunAction, ExtractRerunBlockedReason, ExtractRerunRequest, ExtractRerunStatus, ExtractRerunDiscards } from "./extraction-rerun.js"
+export { ExtractContentToken } from "./extraction-rerun.js"
 
 export { OutputReplacement, OutputRunScope } from "./output-freshness.js"
 
@@ -849,3 +882,28 @@ export {
   type ReaderToolbarItem,
 } from "./reader-ui.js"
 export { ReaderUiConfig, ReaderUiLayoutSchema, ReaderUiFeaturesSchema, ReaderColorTokensSchema, ReaderCssColor } from "./reader-ui-schema.js"
+
+export {
+  SetupBookFactId,
+  SetupSettingId,
+  SetupSettings,
+  SetupSettingPick,
+  SetupDecided,
+  SetupFact,
+  SetupPageRange,
+  SetupQuestionAnswer,
+  SetupReadings,
+  SetupRecommendation,
+  setupFactsKey,
+  SETUP_FACT_OPTIONS,
+  SetupFactValue,
+  SETUP_PAGE_TYPES,
+  type SetupPageType,
+  SETUP_TEXT_PLACEMENTS,
+  type SetupTextPlacement,
+  SETUP_RULE_IDS,
+  SetupRuleId,
+  SETUP_RECOMMENDATION_ERROR_CODES,
+  type SetupRecommendationErrorCode,
+  SetupRecommendationWarning,
+} from "./setup-recommendation.js"

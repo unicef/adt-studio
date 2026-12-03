@@ -4,11 +4,22 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 
 Element.prototype.scrollIntoView = vi.fn()
+// Radix positions the Download tooltip with a ResizeObserver, which jsdom lacks.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof ResizeObserver
 const writeClipboard = vi.fn()
 Object.defineProperty(navigator, "clipboard", {
   configurable: true,
   value: { writeText: writeClipboard },
 })
+
+const saveTextFile = vi.fn()
+vi.mock("@/lib/save-text-file", () => ({
+  saveTextFile: (...args: unknown[]) => saveTextFile(...args),
+}))
 
 const navigate = vi.fn()
 const previewImport = vi.fn()
@@ -468,6 +479,203 @@ describe("ImportProject", () => {
     )
   })
 
+  // #1155: pages whose type is accepted and that fail only accessibility
+  // checks are confirmed, not given a type.
+  const activityPreview = (items: Array<Record<string, unknown>>) => ({
+    isAdtBundle: true,
+    legacyRecovery: false,
+    label: "workbook",
+    title: "Workbook",
+    coverBase64: null,
+    sourceLanguage: "es",
+    outputLanguages: [],
+    runtimeFeatures: { activities: true },
+    pageCount: items.length,
+    glossaryEntryCount: 0,
+    tocEntryCount: 0,
+    translationLanguageCount: 0,
+    contentChanged: false,
+    exportComparisonStatus: "unchanged",
+    activityReview: {
+      inventoryVersion: null,
+      items: items.map((item) => ({
+        declaredType: null, kind: "custom", status: "needs-review", supportsStudioEditing: false,
+        signals: [], validationErrors: [], textPreview: "", previewHtml: "<html><body><section></section></body></html>",
+        ...item,
+      })),
+      needsReviewCount: items.length,
+      quizCount: 0,
+      activityCount: items.length,
+      typeOptions: ["activity_matching", "activity_custom"],
+    },
+    compatibility: { supported: true, issues: [] },
+    match: { confidence: "none", recommendedProjectLabel: null, candidates: [] },
+  })
+  const checksOnly = (sectionId: string, heading: string, failed: number, controls: Array<{ kind: string; count: number }>) => ({
+    sectionId,
+    href: `${sectionId}.html`,
+    heading,
+    declaredType: "activity_custom",
+    detectedType: "activity_custom",
+    suggestedType: "activity_custom",
+    reasons: ["invalid-structure"],
+    validationErrors: Array.from({ length: failed }, (_, index) => `Check ${index + 1} failed.`),
+    controls,
+  })
+
+  it("asks to confirm pages that only fail accessibility checks, not to choose a type", async () => {
+    previewImport.mockResolvedValue(activityPreview([
+      checksOnly("pg001_sec001", "Me gustaría conocerte", 2, [{ kind: "text-field", count: 3 }]),
+      checksOnly("pg009_sec002", "Leemos juntos", 1, []),
+    ]))
+
+    const view = render(<ImportProject />)
+    const input = view.container.querySelector('input[type="file"]') as HTMLInputElement
+    const file = new File(["zip"], "workbook.zip", { type: "application/zip" })
+    fireEvent.change(input, { target: { files: [file] } })
+
+    expect(await screen.findByText("Confirm 2 activity pages")).toBeTruthy()
+    expect(screen.getByText(/^Their activity type is accepted, but they fail accessibility checks for it\. Import can’t start/)).toBeTruthy()
+    expect(screen.queryByText(/Choose a type/)).toBeNull()
+    expect(screen.queryByText(/needs? a type/)).toBeNull()
+    // Each page names what failed, never "interactive controls" it doesn't have.
+    expect(screen.getByText("Me gustaría conocerte", { selector: "span" }).closest("li")?.textContent)
+      .toBe("Me gustaría conocerte: 2 accessibility problems found")
+    expect(screen.getByText("Leemos juntos", { selector: "span" }).closest("li")?.textContent)
+      .toBe("Leemos juntos: 1 accessibility problem found")
+    expect(screen.queryByText(/interactive controls/)).toBeNull()
+    expect(screen.getByText("Activities").closest("li")?.textContent).toContain("2 to confirm")
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm pages" }))
+    const dialog = screen.getByRole("dialog")
+    expect(within(dialog).getByText("Confirm activity pages")).toBeTruthy()
+    expect(within(dialog).getByText(/Its type, Custom activity, is accepted/).textContent).toContain("2 accessibility problems were found")
+    // Keeping the type is offered first, and a person still chooses it.
+    const keep = within(dialog).getByRole("radio", { name: /Keep Custom activity/ })
+    expect(keep).toHaveProperty("checked", false)
+    fireEvent.click(keep)
+    fireEvent.click(within(dialog).getByRole("button", { name: "Next" }))
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Keep Custom activity/ }))
+    fireEvent.click(within(dialog).getByRole("button", { name: "Finish review" }))
+    fireEvent.click(screen.getByRole("button", { name: "Import as new project" }))
+
+    expect(importAdt).toHaveBeenCalledWith(
+      {
+        zip: file,
+        activityDecisions: [
+          { sectionId: "pg001_sec001", type: "activity_custom" },
+          { sectionId: "pg009_sec002", type: "activity_custom" },
+        ],
+      },
+      expect.any(Object),
+    )
+  })
+
+  // #1245 review: one flagged page is the common case, and "Their… they fail"
+  // spoke about it in the plural.
+  it("speaks about a single page that only fails accessibility checks in the singular", async () => {
+    previewImport.mockResolvedValue(activityPreview([
+      checksOnly("pg001_sec001", "Me gustaría conocerte", 2, [{ kind: "text-field", count: 3 }]),
+    ]))
+
+    const view = render(<ImportProject />)
+    const input = view.container.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(["zip"], "workbook.zip", { type: "application/zip" })] } })
+
+    expect(await screen.findByText("Confirm 1 activity page")).toBeTruthy()
+    expect(screen.getByText("Its activity type is accepted, but the page fails accessibility checks for it. Import can’t start until you confirm the page: keep its type, or choose another.")).toBeTruthy()
+    expect(screen.queryByText(/Their activity type/)).toBeNull()
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm pages" }))
+    const dialog = screen.getByRole("dialog")
+    expect(within(dialog).getByText("Its activity type is accepted, but the page fails accessibility checks for it. Keep the type, or choose another.")).toBeTruthy()
+    expect(within(dialog).queryByText(/Their activity type/)).toBeNull()
+  })
+
+  it("asks to review pages when some need a type and others only fail checks", async () => {
+    previewImport.mockResolvedValue(activityPreview([
+      checksOnly("pg001_sec001", "Me gustaría conocerte", 2, [{ kind: "text-field", count: 3 }]),
+      {
+        sectionId: "pg002_sec001", href: "pg002_sec001.html", heading: "Portada", detectedType: null,
+        suggestedType: "activity_custom_external", kind: "candidate", reasons: ["missing-marker"], controls: [],
+      },
+    ]))
+
+    const view = render(<ImportProject />)
+    const input = view.container.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(["zip"], "workbook.zip", { type: "application/zip" })] } })
+
+    expect(await screen.findByText("Review 2 activity pages")).toBeTruthy()
+    expect(screen.getByText("Activities").closest("li")?.textContent).toContain("2 to review")
+    // A page with no controls says why it was flagged instead.
+    expect(screen.getByText("Portada", { selector: "span" }).closest("li")?.textContent)
+      .toBe("Portada: The exported activity marker is missing.")
+    expect(screen.queryByText(/interactive controls/)).toBeNull()
+  })
+
+  it("keeps the type the import accepts when the markup spells it differently", async () => {
+    // The server takes only lowercase letters, digits and underscores, so the
+    // page's own `activity_custom-drag` would make the import fail.
+    previewImport.mockResolvedValue(activityPreview([
+      { ...checksOnly("pg001_sec001", "Arrastra", 1, []), detectedType: "activity_custom-drag", suggestedType: "activity_custom_drag" },
+    ]))
+
+    const view = render(<ImportProject />)
+    const input = view.container.querySelector('input[type="file"]') as HTMLInputElement
+    const file = new File(["zip"], "workbook.zip", { type: "application/zip" })
+    fireEvent.change(input, { target: { files: [file] } })
+
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm pages" }))
+    const dialog = screen.getByRole("dialog")
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Keep Custom activity: drag/ }))
+    fireEvent.click(within(dialog).getByRole("button", { name: "Finish review" }))
+    fireEvent.click(screen.getByRole("button", { name: "Import as new project" }))
+
+    expect(importAdt).toHaveBeenCalledWith(
+      { zip: file, activityDecisions: [{ sectionId: "pg001_sec001", type: "activity_custom_drag" }] },
+      expect.any(Object),
+    )
+  })
+
+  it("describes only the pages still to answer once some are decided", async () => {
+    previewImport.mockResolvedValue(activityPreview([
+      checksOnly("pg001_sec001", "Me gustaría conocerte", 2, [{ kind: "text-field", count: 3 }]),
+      {
+        sectionId: "pg002_sec001", href: "pg002_sec001.html", heading: "Portada", detectedType: null,
+        suggestedType: "activity_custom_external", kind: "candidate", reasons: ["missing-marker"], controls: [],
+      },
+    ]))
+
+    const view = render(<ImportProject />)
+    const input = view.container.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(["zip"], "workbook.zip", { type: "application/zip" })] } })
+
+    fireEvent.click(await screen.findByRole("button", { name: "Review pages" }))
+    const dialog = screen.getByRole("dialog")
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Keep Custom activity/ }))
+    fireEvent.keyDown(dialog, { key: "Escape" })
+
+    // Only the page that needs a type is left, and every text says so.
+    expect(await screen.findByText("Choose a type for 1 activity page")).toBeTruthy()
+    expect(screen.getByText("Activities").closest("li")?.textContent).toMatch(/1 .*a type/)
+    expect(screen.queryByText(/to review/)).toBeNull()
+  })
+
+  it("finds the page's own type when filtering by its description", async () => {
+    previewImport.mockResolvedValue(activityPreview([
+      { ...checksOnly("pg001_sec001", "Une las palabras", 1, []), declaredType: "activity_matching", detectedType: "activity_matching", suggestedType: "activity_matching" },
+    ]))
+
+    const view = render(<ImportProject />)
+    const input = view.container.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(["zip"], "workbook.zip", { type: "application/zip" })] } })
+
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm pages" }))
+    const dialog = screen.getByRole("dialog")
+    fireEvent.change(within(dialog).getByPlaceholderText("Filter types"), { target: { value: "pair" } })
+    expect(within(dialog).getByRole("radio", { name: /Keep Matching/ })).toBeTruthy()
+  })
+
   it("explains and blocks an exported ADT outside the supported HTML contract", async () => {
     previewImport.mockResolvedValue({
       isAdtBundle: true,
@@ -526,6 +734,33 @@ describe("ImportProject", () => {
     await waitFor(() => expect(writeClipboard).toHaveBeenCalledWith(
       "Repair this exported ADT using the current guide.",
     ))
+    // #1246: too long to paste, the request is saved as a file next to the
+    // archive, and one short line points the assistant at it.
+    // The request is English for the assistant: screen readers must read it as English.
+    expect(screen.getByRole("region", { name: "Repair request" }).getAttribute("lang")).toBe("en")
+    // Before a download, only the button's tooltip explains the file, and the
+    // status region that will announce the save is already there, empty.
+    const download = screen.getAllByRole("button", { name: "Download repair request" })[0]!
+    expect(screen.queryByText("Read unsupported-repair-request.md and follow it.")).toBeNull()
+    const saveStatus = screen.getByRole("status", { name: "Download status" })
+    expect(saveStatus.textContent).toBe("")
+    fireEvent.focus(download)
+    expect((await screen.findAllByText(/Saves the full request as unsupported-repair-request.md/)).length).toBeGreaterThan(0)
+    // Cancelling the save dialog shows nothing.
+    saveTextFile.mockResolvedValueOnce(false)
+    fireEvent.click(download)
+    expect(saveTextFile).toHaveBeenCalledWith("unsupported-repair-request.md", "Repair this exported ADT using the current guide.")
+    await act(async () => {})
+    expect(screen.queryByText("Saved unsupported-repair-request.md")).toBeNull()
+    // Once saved, the line to give the assistant stays beside the request.
+    saveTextFile.mockResolvedValueOnce(true)
+    fireEvent.click(download)
+    expect(await screen.findByText("Saved unsupported-repair-request.md")).toBeTruthy()
+    expect(screen.getByRole("status", { name: "Download status" })).toBe(saveStatus)
+    expect(saveStatus.textContent).toContain("Saved unsupported-repair-request.md")
+    expect(screen.getByText("Read unsupported-repair-request.md and follow it.").getAttribute("lang")).toBe("en")
+    fireEvent.click(screen.getByRole("button", { name: "Copy line" }))
+    await waitFor(() => expect(writeClipboard).toHaveBeenCalledWith("Read unsupported-repair-request.md and follow it."))
     const correctedZipButton = screen.getByRole("button", { name: "Choose repaired ZIP" })
     expect(correctedZipButton.hasAttribute("disabled")).toBe(false)
     fireEvent.click(correctedZipButton)
@@ -877,6 +1112,8 @@ describe("ImportProject", () => {
     expect(prompt).toContain(message)
     expect(prompt).toContain("AGENTS.md")
     expect(prompt).toContain("may appear in only one of the two lists")
+    fireEvent.click(screen.getByRole("button", { name: "Download repair request" }))
+    expect(saveTextFile).toHaveBeenCalledWith("repaired-adt-repair-request.md", prompt)
     expect(screen.getByRole("button", { name: "Choose repaired ZIP" })).toBeTruthy()
   })
 
@@ -907,6 +1144,8 @@ describe("ImportProject", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copy repair request" }))
     await waitFor(() => expect(writeClipboard).toHaveBeenCalled())
     expect(writeClipboard.mock.calls.at(-1)![0]).toContain(message)
+    fireEvent.click(screen.getByRole("button", { name: "Download repair request" }))
+    expect(saveTextFile).toHaveBeenLastCalledWith("repaired-adt-repair-request.md", writeClipboard.mock.calls.at(-1)![0])
     const choose = screen.getByRole("button", { name: "Choose repaired ZIP" })
     expect(choose.hasAttribute("disabled")).toBe(false)
   })

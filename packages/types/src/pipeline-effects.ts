@@ -1,5 +1,6 @@
 import { PIPELINE, STAGE_ORDER } from "./pipeline.js"
 import type { StageName, StepName } from "./pipeline.js"
+import { FONT_ASSIGNMENT_NODE, FONT_REGISTRY_NODE } from "./book-fonts.js"
 
 /** Content-addressed downstream outputs are retained until validated
  * publication. Invalidating completion never authorizes deleting their data. */
@@ -19,6 +20,9 @@ export type PipelineNodeName =
   // pipeline. Kept separate from `page-sectioning` (which always holds the
   // semantic tree) so switching render strategy never destroys sectioning.
   | "fixed-layout-sectioning"
+  // Authored per-element scripts (SPEC-0014). Not a pipeline output; it is
+  // the authoritative user input the text catalog derives from.
+  | "element-audio"
 
 /**
  * Shared, UI-agnostic cache/resource tags used by apps to derive
@@ -120,6 +124,23 @@ for (const stage of PIPELINE) {
     .map((candidate) => candidate.name)
 }
 
+/** Written once per book when its retained outputs are first reviewed. */
+export const LEGACY_OUTPUT_BASELINE_NODE = "legacy-output-baseline"
+
+/** Every node_data node written by the Extract stage, by PDF extraction itself
+ * and by the Extract editing routes. With the retained configuration below it
+ * is all an Extract-only book may hold (SPEC-0003 RAC-20). `type-scale` and
+ * `typography` mirror the pipeline's node constants; a pipeline test pins them. */
+export const EXTRACT_OWNED_NODES: readonly string[] = [
+  ...STAGE_OUTPUT_NODES.extract,
+  "extraction-debug", "spread-suggestions", "font-profile", "type-scale",
+]
+
+/** Configuration and bookkeeping an Extract re-run keeps. */
+export const EXTRACT_RETAINED_CONFIG_NODES: readonly string[] = [
+  FONT_REGISTRY_NODE, FONT_ASSIGNMENT_NODE, "typography", LEGACY_OUTPUT_BASELINE_NODE,
+]
+
 /** Canonical invalidation/resource tags for each node type. */
 const NODE_CACHE_RESOURCES: Record<PipelineNodeName, readonly PipelineCacheResource[]> = {
   "extract": ["books", "book", "pages"],
@@ -149,6 +170,7 @@ const NODE_CACHE_RESOURCES: Record<PipelineNodeName, readonly PipelineCacheResou
   "text-catalog-translation": ["text-catalog"],
   "positioned-text": ["pages"],
   "fixed-layout-sectioning": ["pages"],
+  "element-audio": [],
 }
 
 const CACHE_RESOURCE_ORDER: readonly PipelineCacheResource[] = [

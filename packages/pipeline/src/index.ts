@@ -9,6 +9,7 @@ export { processWithConcurrency, createSemaphore, type Semaphore } from "./concu
 export { collectSpentQuizIds, assertQuizGenerationCapacity, saveQuizOutput } from "./quiz-ids.js"
 export {
   extractPDF,
+  reextractPDF,
   resolveFigureExtractionMode,
   figureExtractionFlags,
   type ExtractOptions,
@@ -135,6 +136,7 @@ export {
   type VisualReviewResult,
   type VisualReviewValidation,
 } from "./visual-review.js"
+export { encodeLegacyEntities } from "./html-serialize.js"
 export {
   createScreenshotRenderer,
   resolveScreenshotConcurrency,
@@ -214,6 +216,7 @@ export {
   extractTextCatalogEntriesFromHtml,
   exportedActivityCatalogIds,
 } from "./text-catalog.js"
+export { collectElementAudioTextIds } from "./element-audio-ids.js"
 export {
   projectImportedHtmlSection,
   createSafeImportedHtmlPreview,
@@ -548,10 +551,11 @@ export {
 
 export { inputSignature, outputEvidence, outputIdentityKey, deriveOutputStatus, selectedOutput, summarizeOutputs, summarizeOutputScopes, needsOutputGeneration } from "./output-freshness.js"
 
-export { buildTextCatalogSnapshot, findIntroducedCatalogConflict } from "./text-catalog.js"
+export { buildTextCatalogSnapshot, buildElementLocationIndex, findIntroducedCatalogConflict } from "./text-catalog.js"
+export type { ElementAudioLocation } from "./text-catalog.js"
 export { assignActivityIds, reconcileActivityIds, reconcileTextCatalog, buildImageInventory } from "./catalog-reconciliation.js"
 
-export { coreTtsInputBasis, resolveCoreTtsSpeechCatalog } from "./core-tts.js"
+export { coreTtsInputBasis, preparationNeighbors, resolveCoreTtsSpeechCatalog } from "./core-tts.js"
 export { reconcileSpeechInputs } from "./speech-inputs.js"
 
 export { withOutputLocations, selectedForGeneration } from "./output-freshness.js"
@@ -564,7 +568,7 @@ export { readOutputCatalog, captionInputSignature } from "./output-catalog.js"
 
 export { assertOutputPublication } from "./output-freshness.js"
 
-export { computePageSpeechInputSignature, speechPageId } from "./speech.js"
+export { computePageSpeechInputSignature, speechPageId, isBatchableSpeechEntry, isPageBatchableSpeech } from "./speech.js"
 
 export { timestampInputSignature } from "./output-catalog.js"
 
@@ -595,15 +599,16 @@ export { collectQuizPages } from "./quiz-generation.js"
 
 export { assertReflowableSectioning, hasFixedLayoutSectioning } from "./render-sectioning.js"
 
-export { renderedTextIds, sourceTextIds, findIntroducedBlankContentId, findIntroducedDerivedIdCollision } from "./content-ids.js"
+export { renderedContentIds, renderedTextIds, sourceTextIds, sourceContentIds, findIntroducedBlankContentId, findIntroducedDerivedIdCollision, findIntroducedImageAudioCollision } from "./content-ids.js"
 export { effectiveSectioningMode, sectioningInvalidationSteps, assertSectioningReplacementSafe, prepareSectioningRun, completeSectioning } from "./sectioning-lifecycle.js"
+export { decideExtractRerun, readExtractRerunStatus, type ExtractRerunInput, type ExtractionRecordState } from "./extraction-rerun.js"
 export { SectioningSafetyError } from "./sectioning-errors.js"
 export { requiredPartRange, activeSectioningPages, partScopedPages } from "./sectioning-window.js"
 export { admitSectioningRun } from "./sectioning-admission.js"
 export { sectioningReplacementSignature } from "./sectioning-replacement-signature.js"
 export { createStoryboardPublication } from "./storyboard-publication.js"
 
-export { extractionOptionsFromConfig, prepareExtractionAdmission, assertSafeExtractionRun } from "./extraction-admission.js"
+export { extractionOptionsFromConfig, prepareExtractionAdmission, currentExtractionInputs } from "./extraction-admission.js"
 
 export { protectedAuthoredRecords, assertAuthoredReplacement, replacementConfirmed, selectSectioningPages, assertSectioningIdentityHistory, resetSectioningStoryboard, AuthoredReplacementError } from "./authored-output.js"
 
@@ -618,3 +623,6 @@ export { storyboardSourceWarnings, captureStoryboardSource, publishSynchronizedS
 export { assertDerivedPackageFilesAvailable } from "./packaging/derived-bundle-files.js"
 
 export * from "./reader-runtime/index.js"
+
+// Auto mode (issue #333): the setup recommender.
+export { recommendSetup, type RecommendSetupOptions } from "./setup-recommender/index.js"
