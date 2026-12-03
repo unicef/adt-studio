@@ -73,7 +73,9 @@ export function PublicationCard({
   const [readersOpen, setReadersOpen] = useState(false)
 
   const state = publicationStateAt(publication)
-  const staleWorker = apiErrorCode(deleteError) === "worker_outdated"
+  const deleteErrorCode = apiErrorCode(deleteError)
+  const staleWorker = deleteErrorCode === "worker_outdated"
+  const signedOut = deleteErrorCode === "reconnect_required"
   const here = publication.book_exists
   const showCover = here && !failed
   const waiting = countsKnown && publication.unresolved_count > 0
@@ -322,13 +324,15 @@ export function PublicationCard({
                 Your sharing service is older than this Studio and has no way to erase a book
                 yet. Nothing was deleted. Installing the update adds it.
               </Trans>
+            ) : signedOut ? (
+              <Trans>Sign in to Cloudflare again in Settings, then try deleting this shared book.</Trans>
             ) : (
               deleteError.message
             )}
           </span>
-          {staleWorker ? (
+          {staleWorker || signedOut ? (
             <PublishingSettingsLink variant="outline" size="sm" className="h-7 text-xs">
-              <Trans>Install the update</Trans>
+              {staleWorker ? <Trans>Install the update</Trans> : <Trans>Sign in again</Trans>}
             </PublishingSettingsLink>
           ) : null}
         </div>

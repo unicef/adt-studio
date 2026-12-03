@@ -12514,6 +12514,12 @@ msgstr "Hyni jashtë aplikacionit, pastaj Rifresko — kjo ekran zbulon hyrjen a
 msgid "Sign in to Cloudflare again"
 msgstr "Hyni përsëri në Cloudflare"
 
+msgid "Sign in to Cloudflare again in Settings, then try deleting this shared book."
+msgstr "Hyni përsëri në Cloudflare te Cilësimet, pastaj provoni ta fshini këtë libër të ndarë."
+
+msgid "Sign in to Cloudflare again in Settings, then try sharing this book."
+msgstr "Hyni përsëri në Cloudflare te Cilësimet, pastaj provoni ta ndani këtë libër."
+
 msgid "Sign in with ChatGPT"
 msgstr "Hyni me ChatGPT"
 
@@ -15942,6 +15948,9 @@ msgstr "Doni pamjen e shtypur, me tekst që funksionon si tekst i zakonshëm."
 
 msgid "You're all set"
 msgstr "Je gati"
+
+msgid "You're no longer signed in to Cloudflare"
+msgstr "Nuk jeni më të lidhur me Cloudflare"
 
 msgid "You're now running ADT Studio {label}"
 msgstr "Tani po përdor ADT Studio {label}"

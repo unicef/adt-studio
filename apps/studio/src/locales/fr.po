@@ -12514,6 +12514,12 @@ msgstr "Connectez-vous en dehors de l'application, puis rafraîchissez — cet �
 msgid "Sign in to Cloudflare again"
 msgstr "Reconnectez-vous à Cloudflare"
 
+msgid "Sign in to Cloudflare again in Settings, then try deleting this shared book."
+msgstr "Reconnectez-vous à Cloudflare dans les paramètres, puis réessayez de supprimer ce livre partagé."
+
+msgid "Sign in to Cloudflare again in Settings, then try sharing this book."
+msgstr "Reconnectez-vous à Cloudflare dans les paramètres, puis réessayez de partager ce livre."
+
 msgid "Sign in with ChatGPT"
 msgstr "Se connecter avec ChatGPT"
 
@@ -15942,6 +15948,9 @@ msgstr "Vous voulez l'aspect imprimé, avec un texte qui fonctionne comme du tex
 
 msgid "You're all set"
 msgstr "Vous êtes à jour"
+
+msgid "You're no longer signed in to Cloudflare"
+msgstr "Vous n’êtes plus connecté à Cloudflare"
 
 msgid "You're now running ADT Studio {label}"
 msgstr "Vous utilisez maintenant ADT Studio {label}"
