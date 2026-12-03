@@ -2848,9 +2848,6 @@ msgstr "Ndryshimet këtu arrijnë në çdo libër që nuk e ka përshtatur lexue
 msgid "Changes not saved"
 msgstr "Ndryshimet nuk janë ruajtur"
 
-#~ msgid "Changes show in the preview at once. Only the design you save ships with the book."
-#~ msgstr "Ndryshimet shfaqen menjëherë në parapamje. Vetëm dizajni që ruani shkon me librin."
-
 msgid "Changes since export"
 msgstr "Ndryshime që nga eksportimi"
 
@@ -2959,11 +2956,11 @@ msgstr "zgjedhje"
 msgid "Choose a beta release to install."
 msgstr "Zgjidhni një version beta për ta instaluar."
 
+msgid "Choose a file on the left or click an element in the preview."
+msgstr "Zgjidh një skedar majtas ose kliko një element në parapamje."
+
 msgid "Choose a file on the left to edit the global reader."
 msgstr "Zgjidh një skedar majtas për të ndryshuar lexuesin global."
-
-msgid "Choose a file on the left, click an element in the preview, or ask the assistant for a change."
-msgstr "Zgjidh një skedar majtas, kliko një element në parapamje ose kërkoji asistentit një ndryshim."
 
 msgid "Choose a PDF"
 msgstr "Zgjidh një PDF"
@@ -3138,9 +3135,6 @@ msgstr "Mbyll"
 
 msgid "Close {name}"
 msgstr "Mbyll {name}"
-
-msgid "Close assistant"
-msgstr "Mbyll asistentin"
 
 msgid "Close edit panel"
 msgstr "Mbyll panelin e redaktimit"
@@ -4641,8 +4635,8 @@ msgstr "Redakto faqet e përbashkëta"
 msgid "Edit the Liquid/HTML template below. Changes are saved when you click Save."
 msgstr "Modifiko shabllonin Liquid/HTML më poshtë. Ndryshimet ruhen kur klikon Ruaj."
 
-msgid "Edit the reader interface source, preview it and ask the assistant to change it."
-msgstr "Ndrysho kodin e ndërfaqes së lexuesit, shihe në parapamje dhe kërkoji ndryshime asistentit."
+msgid "Edit the reader interface source and preview it."
+msgstr "Ndrysho kodin e ndërfaqes së lexuesit dhe shihe në parapamje."
 
 msgid "Edit this image"
 msgstr "Redakto këtë imazh"
@@ -5407,9 +5401,6 @@ msgstr "për"
 #. placeholder {1}: recommendedOption.label
 msgid "For {0}, we recommend {1}."
 msgstr "Për {0}, rekomandojmë {1}."
-
-#~ msgid "For the menus and panels. The book pages keep their own size."
-#~ msgstr "Për menytë dhe panelet. Faqet e librit ruajnë madhësinë e tyre."
 
 msgid "Forest"
 msgstr "Pyll"
@@ -7570,9 +7561,6 @@ msgstr "i moderuar"
 
 msgid "Moderate"
 msgstr "I moderuar"
-
-#~ msgid "Mono"
-#~ msgstr "Mono"
 
 msgid "Monospace"
 msgstr "Monospace"
@@ -10017,9 +10005,6 @@ msgstr "Lexuesi mund të ndryshojë"
 msgid "Reader Highlighting"
 msgstr "Theksimi i Lexuesit"
 
-#~ msgid "Reader interface"
-#~ msgstr "Ndërfaqja e lexuesit"
-
 msgid "reader interface source code customization"
 msgstr "lexues ndërfaqe kod burimor përshtatje"
 
@@ -10847,9 +10832,6 @@ msgstr "Rrotullo 90° në kahun orar"
 
 msgid "Rotate 90° counter-clockwise"
 msgstr "Rrotullo 90° në kahun kundërorar"
-
-#~ msgid "Rounded"
-#~ msgstr "E rrumbullakët"
 
 msgid "Row"
 msgstr "Rresht"
@@ -12685,9 +12667,6 @@ msgstr "Tekst dhe Imazh i Vetëm"
 msgid "Text alternatives"
 msgstr "Alternativa tekstuale"
 
-#~ msgid "Text and corners"
-#~ msgstr "Teksti dhe qoshet"
-
 msgid "Text and icons"
 msgstr "Teksti dhe ikonat"
 
@@ -14021,15 +14000,6 @@ msgstr "Shkruani kodin që ju dhanë"
 msgid "Typed Sections"
 msgstr "Seksionet e Shtypura"
 
-#~ msgid "Typeface"
-#~ msgstr "Shkronjat"
-
-#~ msgid "Typeface and how round the corners are."
-#~ msgstr "Shkronjat dhe sa të rrumbullakëta janë qoshet."
-
-#~ msgid "Typeface, text and icon size, and corners."
-#~ msgstr "Shkronjat, madhësia e tekstit dhe e ikonave, dhe qoshet."
-
 msgid "Types used during page sectioning. Pruned types are classified but excluded from rendering. Disabled types are hidden from the LLM entirely."
 msgstr "Llojet e përdorura gjatë seksionimit të faqes. Llojet e prera klasifikohen por përjashtohen nga renderimi. Llojet e çaktivizuara janë fshehur plotësisht nga LLM."
 
@@ -14368,9 +14338,6 @@ msgstr "Përdor Spread për libra të shtypur me paraqitje faqesh ballë për ba
 
 msgid "Use the + between pages to place the quiz"
 msgstr "Përdor + ndërmjet faqeve për të vendosur kuizin"
-
-msgid "Use the book's colors in the reader"
-msgstr "Përdor ngjyrat e librit në lexues"
 
 msgid "Use the default"
 msgstr "Përdor parazgjedhjen"
@@ -14729,9 +14696,6 @@ msgstr "Çfarë bën ADT Studio"
 msgid "What is the main role of a plant's roots?"
 msgstr "Cili është roli kryesor i rrënjëve të një bime?"
 
-msgid "What is this book about?"
-msgstr "Për çfarë bën fjalë ky libër?"
-
 msgid "What readers can change"
 msgstr "Çfarë mund të ndryshojnë lexuesit"
 
@@ -14803,9 +14767,6 @@ msgstr "Ku jetojnë projektet e librave në këtë makinë."
 
 msgid "Where it all begins"
 msgstr "Ku fillon gjithçka"
-
-#~ msgid "Where they sit. You can also drag them on the preview."
-#~ msgstr "Ku ndodhen. Mund t’i tërheqësh edhe mbi pamjen paraprake."
 
 msgid "Where toasts appear on screen."
 msgstr "Ku shfaqen njoftimet në ekran."

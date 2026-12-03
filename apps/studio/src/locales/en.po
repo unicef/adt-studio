@@ -2846,9 +2846,6 @@ msgstr "Changes here reach every book that has not customized its own reader. Ev
 msgid "Changes not saved"
 msgstr "Changes not saved"
 
-#~ msgid "Changes show in the preview at once. Only the design you save ships with the book."
-#~ msgstr "Changes show in the preview at once. Only the design you save ships with the book."
-
 msgid "Changes since export"
 msgstr "Changes since export"
 
@@ -2957,11 +2954,11 @@ msgstr "choice"
 msgid "Choose a beta release to install."
 msgstr "Choose a beta release to install."
 
+msgid "Choose a file on the left or click an element in the preview."
+msgstr "Choose a file on the left or click an element in the preview."
+
 msgid "Choose a file on the left to edit the global reader."
 msgstr "Choose a file on the left to edit the global reader."
-
-msgid "Choose a file on the left, click an element in the preview, or ask the assistant for a change."
-msgstr "Choose a file on the left, click an element in the preview, or ask the assistant for a change."
 
 msgid "Choose a PDF"
 msgstr "Choose a PDF"
@@ -3136,9 +3133,6 @@ msgstr "Close"
 
 msgid "Close {name}"
 msgstr "Close {name}"
-
-msgid "Close assistant"
-msgstr "Close assistant"
 
 msgid "Close edit panel"
 msgstr "Close edit panel"
@@ -4639,8 +4633,8 @@ msgstr "Edit spreads"
 msgid "Edit the Liquid/HTML template below. Changes are saved when you click Save."
 msgstr "Edit the Liquid/HTML template below. Changes are saved when you click Save."
 
-msgid "Edit the reader interface source, preview it and ask the assistant to change it."
-msgstr "Edit the reader interface source, preview it and ask the assistant to change it."
+msgid "Edit the reader interface source and preview it."
+msgstr "Edit the reader interface source and preview it."
 
 msgid "Edit this image"
 msgstr "Edit this image"
@@ -5405,9 +5399,6 @@ msgstr "for"
 #. placeholder {1}: recommendedOption.label
 msgid "For {0}, we recommend {1}."
 msgstr "For {0}, we recommend {1}."
-
-#~ msgid "For the menus and panels. The book pages keep their own size."
-#~ msgstr "For the menus and panels. The book pages keep their own size."
 
 msgid "Forest"
 msgstr "Forest"
@@ -7568,9 +7559,6 @@ msgstr "moderate"
 
 msgid "Moderate"
 msgstr "Moderate"
-
-#~ msgid "Mono"
-#~ msgstr "Mono"
 
 msgid "Monospace"
 msgstr "Monospace"
@@ -10015,9 +10003,6 @@ msgstr "Reader can change"
 msgid "Reader Highlighting"
 msgstr "Reader Highlighting"
 
-#~ msgid "Reader interface"
-#~ msgstr "Reader interface"
-
 msgid "reader interface source code customization"
 msgstr "reader interface source code customization"
 
@@ -10845,9 +10830,6 @@ msgstr "Rotate 90° clockwise"
 
 msgid "Rotate 90° counter-clockwise"
 msgstr "Rotate 90° counter-clockwise"
-
-#~ msgid "Rounded"
-#~ msgstr "Rounded"
 
 msgid "Row"
 msgstr "Row"
@@ -12683,9 +12665,6 @@ msgstr "Text & Single Image"
 msgid "Text alternatives"
 msgstr "Text alternatives"
 
-#~ msgid "Text and corners"
-#~ msgstr "Text and corners"
-
 msgid "Text and icons"
 msgstr "Text and icons"
 
@@ -14019,15 +13998,6 @@ msgstr "Type the code you were given"
 msgid "Typed Sections"
 msgstr "Typed Sections"
 
-#~ msgid "Typeface"
-#~ msgstr "Typeface"
-
-#~ msgid "Typeface and how round the corners are."
-#~ msgstr "Typeface and how round the corners are."
-
-#~ msgid "Typeface, text and icon size, and corners."
-#~ msgstr "Typeface, text and icon size, and corners."
-
 msgid "Types used during page sectioning. Pruned types are classified but excluded from rendering. Disabled types are hidden from the LLM entirely."
 msgstr "Types used during page sectioning. Pruned types are classified but excluded from rendering. Disabled types are hidden from the LLM entirely."
 
@@ -14366,9 +14336,6 @@ msgstr "Use Spread for printed books with facing-page layouts (covers stay solo,
 
 msgid "Use the + between pages to place the quiz"
 msgstr "Use the + between pages to place the quiz"
-
-msgid "Use the book's colors in the reader"
-msgstr "Use the book's colors in the reader"
 
 msgid "Use the default"
 msgstr "Use the default"
@@ -14727,9 +14694,6 @@ msgstr "What ADT Studio does"
 msgid "What is the main role of a plant's roots?"
 msgstr "What is the main role of a plant's roots?"
 
-msgid "What is this book about?"
-msgstr "What is this book about?"
-
 msgid "What readers can change"
 msgstr "What readers can change"
 
@@ -14801,9 +14765,6 @@ msgstr "Where book projects live on this machine."
 
 msgid "Where it all begins"
 msgstr "Where it all begins"
-
-#~ msgid "Where they sit. You can also drag them on the preview."
-#~ msgstr "Where they sit. You can also drag them on the preview."
 
 msgid "Where toasts appear on screen."
 msgstr "Where toasts appear on screen."

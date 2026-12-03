@@ -2848,9 +2848,6 @@ msgstr "Les modifications faites ici s’appliquent à tous les livres qui n’o
 msgid "Changes not saved"
 msgstr "Modifications non enregistrées"
 
-#~ msgid "Changes show in the preview at once. Only the design you save ships with the book."
-#~ msgstr "Les modifications s'affichent aussitôt dans l'aperçu. Seul le design enregistré est livré avec le livre."
-
 msgid "Changes since export"
 msgstr "Modifications depuis l’export"
 
@@ -2959,11 +2956,11 @@ msgstr "choix"
 msgid "Choose a beta release to install."
 msgstr "Choisissez une version bêta à installer."
 
+msgid "Choose a file on the left or click an element in the preview."
+msgstr "Choisissez un fichier à gauche ou cliquez sur un élément de l’aperçu."
+
 msgid "Choose a file on the left to edit the global reader."
 msgstr "Choisissez un fichier à gauche pour modifier le lecteur global."
-
-msgid "Choose a file on the left, click an element in the preview, or ask the assistant for a change."
-msgstr "Choisissez un fichier à gauche, cliquez sur un élément de l’aperçu ou demandez une modification à l’assistant."
 
 msgid "Choose a PDF"
 msgstr "Choisir un PDF"
@@ -3138,9 +3135,6 @@ msgstr "Fermer"
 
 msgid "Close {name}"
 msgstr "Fermer {name}"
-
-msgid "Close assistant"
-msgstr "Fermer l'assistant"
 
 msgid "Close edit panel"
 msgstr "Fermer le panneau de modification"
@@ -4641,8 +4635,8 @@ msgstr "Modifier les fusions"
 msgid "Edit the Liquid/HTML template below. Changes are saved when you click Save."
 msgstr "Modifiez le modèle Liquid/HTML ci-dessous. Les modifications sont enregistrées lorsque vous cliquez sur Enregistrer."
 
-msgid "Edit the reader interface source, preview it and ask the assistant to change it."
-msgstr "Modifiez le code de l’interface du lecteur, prévisualisez-la et demandez des modifications à l’assistant."
+msgid "Edit the reader interface source and preview it."
+msgstr "Modifiez le code de l’interface du lecteur et prévisualisez-la."
 
 msgid "Edit this image"
 msgstr "Modifier cette image"
@@ -5407,9 +5401,6 @@ msgstr "pour"
 #. placeholder {1}: recommendedOption.label
 msgid "For {0}, we recommend {1}."
 msgstr "Pour {0}, nous recommandons {1}."
-
-#~ msgid "For the menus and panels. The book pages keep their own size."
-#~ msgstr "Pour les menus et les panneaux. Les pages du livre gardent leur propre taille."
 
 msgid "Forest"
 msgstr "Forêt"
@@ -7570,9 +7561,6 @@ msgstr "modéré"
 
 msgid "Moderate"
 msgstr "Modéré"
-
-#~ msgid "Mono"
-#~ msgstr "Mono"
 
 msgid "Monospace"
 msgstr "À chasse fixe"
@@ -10017,9 +10005,6 @@ msgstr "Le lecteur peut modifier"
 msgid "Reader Highlighting"
 msgstr "Surlignage du lecteur"
 
-#~ msgid "Reader interface"
-#~ msgstr "Interface du lecteur"
-
 msgid "reader interface source code customization"
 msgstr "lecteur interface code source personnalisation"
 
@@ -10847,9 +10832,6 @@ msgstr "Pivoter de 90° dans le sens horaire"
 
 msgid "Rotate 90° counter-clockwise"
 msgstr "Pivoter de 90° dans le sens antihoraire"
-
-#~ msgid "Rounded"
-#~ msgstr "Arrondie"
 
 msgid "Row"
 msgstr "Ligne"
@@ -12685,9 +12667,6 @@ msgstr "Texte et image unique"
 msgid "Text alternatives"
 msgstr "Alternatives textuelles"
 
-#~ msgid "Text and corners"
-#~ msgstr "Texte et coins"
-
 msgid "Text and icons"
 msgstr "Texte et icônes"
 
@@ -14021,15 +14000,6 @@ msgstr "Saisissez le code qu’on vous a donné"
 msgid "Typed Sections"
 msgstr "Sections tapées"
 
-#~ msgid "Typeface"
-#~ msgstr "Police"
-
-#~ msgid "Typeface and how round the corners are."
-#~ msgstr "La police et l’arrondi des coins."
-
-#~ msgid "Typeface, text and icon size, and corners."
-#~ msgstr "Police, taille du texte et des icônes, et coins."
-
 msgid "Types used during page sectioning. Pruned types are classified but excluded from rendering. Disabled types are hidden from the LLM entirely."
 msgstr "Types utilisés lors du découpage des pages en sections. Les types élagués sont classés mais exclus du rendu. Les types désactivés sont masqués du LLM."
 
@@ -14368,9 +14338,6 @@ msgstr "Utilisez l'étalement pour les livres imprimés avec des mises en page e
 
 msgid "Use the + between pages to place the quiz"
 msgstr "Utilisez le + entre les pages pour placer le quiz"
-
-msgid "Use the book's colors in the reader"
-msgstr "Utilise les couleurs du livre dans le lecteur"
 
 msgid "Use the default"
 msgstr "Utiliser la valeur par défaut"
@@ -14729,9 +14696,6 @@ msgstr "Ce que fait ADT Studio"
 msgid "What is the main role of a plant's roots?"
 msgstr "Quel est le rôle principal des racines d'une plante ?"
 
-msgid "What is this book about?"
-msgstr "De quoi parle ce livre ?"
-
 msgid "What readers can change"
 msgstr "Ce que les lecteurs peuvent modifier"
 
@@ -14803,9 +14767,6 @@ msgstr "Où les projets de livres résident sur cette machine."
 
 msgid "Where it all begins"
 msgstr "Où tout commence"
-
-#~ msgid "Where they sit. You can also drag them on the preview."
-#~ msgstr "Leur emplacement. Vous pouvez aussi les faire glisser sur l’aperçu."
 
 msgid "Where toasts appear on screen."
 msgstr "Où les notifications apparaissent à l'écran."

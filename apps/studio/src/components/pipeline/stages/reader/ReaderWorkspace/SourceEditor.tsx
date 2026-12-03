@@ -55,7 +55,7 @@ export function SourceEditor({ workspace }: { workspace: ReaderWorkspaceState })
     return (
       <div className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
         {workspace.label ? (
-          <Trans>Choose a file on the left, click an element in the preview, or ask the assistant for a change.</Trans>
+          <Trans>Choose a file on the left or click an element in the preview.</Trans>
         ) : (
           <Trans>Choose a file on the left to edit the global reader.</Trans>
         )}

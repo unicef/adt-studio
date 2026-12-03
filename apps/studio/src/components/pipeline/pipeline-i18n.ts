@@ -61,7 +61,7 @@ export const STAGE_DESCRIPTION_MESSAGES: Record<string, MessageDescriptor> = {
   speech: msg`Generate audio narration for the book content.`,
   "sign-language": msg`Upload and assign sign language videos to book pages.`,
   validation: msg`Run whole-book validation checks and configure accessibility assessment settings.`,
-  reader: msg`Edit the reader interface source, preview it and ask the assistant to change it.`,
+  reader: msg`Edit the reader interface source and preview it.`,
   preview: msg`Package and preview the final ADT web application.`,
   publish: msg`Put the book online for readers and reviewers, and manage the link.`,
   export: msg`Export the packaged book and related artifacts for delivery.`,
