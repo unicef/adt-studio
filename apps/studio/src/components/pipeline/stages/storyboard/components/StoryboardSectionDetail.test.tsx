@@ -271,7 +271,7 @@ it("AC-8: tells the author that a cloned section keeps its images' authored audi
   )
 })
 
-it("AC-8: marks a selected image in a pruned section as pruned", async () => {
+it("AC-8/AC-23: marks a selected image in a pruned section as pruned", async () => {
   const page = fixture()
   page.sectioningTree!.sections[0].isPruned = true
   page.sectioningTree!.sections[0].nodes.push({

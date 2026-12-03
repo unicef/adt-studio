@@ -245,7 +245,7 @@ describe("SectionTreeEditor drag and drop", () => {
 })
 
 describe("SectionTreeEditor element-audio notice (AC-8)", () => {
-  it("tells the author that a duplicated element does not inherit audio", () => {
+  it("AC-8: tells the author that a duplicated element does not inherit audio", () => {
     render(<Harness onStructuralChange={vi.fn()} />)
     const row = document.querySelector<HTMLElement>('[data-node-id="dog-image"]')
     expect(row).toBeTruthy()
@@ -255,7 +255,7 @@ describe("SectionTreeEditor element-audio notice (AC-8)", () => {
     )
   })
 
-  it("does not warn when the duplicated subtree has no image", () => {
+  it("AC-8: does not warn when the duplicated subtree has no image", () => {
     const textOnlySection: PageSectioningSection = {
       ...initialSection,
       nodes: [{ nodeId: "only-text", role: "text", text: "Hola", isPruned: false }],

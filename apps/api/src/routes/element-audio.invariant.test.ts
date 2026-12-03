@@ -69,17 +69,17 @@ function clearNodesByTypeArgs(source: string): string[] {
 }
 
 describe("element-audio invariant (AC-7)", () => {
-  it("detects a literal argument (checker self-test)", () => {
+  it("AC-7: detects a literal argument (checker self-test)", () => {
     expect(clearNodesByTypeArgs('clearNodesByType(["element-audio"])')).toEqual(['["element-audio"]'])
     expect(clearNodesByTypeArgs("clearNodesByType([ELEMENT_AUDIO_NODE])")).toEqual(["[ELEMENT_AUDIO_NODE]"])
   })
 
-  it("has source files to scan", () => {
+  it("AC-7: has source files to scan", () => {
     expect(sourceFiles(API_SRC).length).toBeGreaterThan(10)
     expect(packageSourceFiles().length).toBeGreaterThan(0)
   })
 
-  it("never appears in a clearNodesByType literal in apps/api/src or packages/*/src", () => {
+  it("AC-7: never appears in a clearNodesByType literal in apps/api/src or packages/*/src", () => {
     const offenders: string[] = []
     for (const file of [...sourceFiles(API_SRC), ...packageSourceFiles()]) {
       const source = readFileSync(file, "utf8")
@@ -90,15 +90,15 @@ describe("element-audio invariant (AC-7)", () => {
     expect(offenders).toEqual([])
   })
 
-  it("is not in IMAGE_SET_CHANGE_CLEAR_NODE_TYPES", () => {
+  it("AC-7: is not in IMAGE_SET_CHANGE_CLEAR_NODE_TYPES", () => {
     expect([...IMAGE_SET_CHANGE_CLEAR_NODE_TYPES]).not.toContain("element-audio")
   })
 
-  it("is not in CATALOG_OUTPUT_NODES", () => {
+  it("AC-7: is not in CATALOG_OUTPUT_NODES", () => {
     expect([...CATALOG_OUTPUT_NODES]).not.toContain("element-audio")
   })
 
-  it("is not cleared by any stage clear or rerun pair", () => {
+  it("AC-7: is not cleared by any stage clear or rerun pair", () => {
     const offenders: string[] = []
     for (const from of STAGE_ORDER) {
       if (getStageClearNodes(from).includes("element-audio")) offenders.push(`clear:${from}`)

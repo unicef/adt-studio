@@ -105,6 +105,10 @@ msgstr "{0, plural, one {# livro na sua biblioteca} other {# livros na sua bibli
 msgid "{0, plural, one {# book} other {# books}}"
 msgstr "{0, plural, one {# livro} other {# livros}}"
 
+#. placeholder {0}: item.validationErrors.length
+#~ msgid "{0, plural, one {# check failed} other {# checks failed}}"
+#~ msgstr "{0, plural, one {# verificação falhou} other {# verificações falharam}}"
+
 #. placeholder {0}: threads.length
 msgid "{0, plural, one {# comment waiting on you} other {# comments waiting on you}}"
 msgstr "{0, plural, one {# comentário esperando por você} other {# comentários esperando por você}}"
@@ -149,6 +153,10 @@ msgstr "{0, plural, one {# página} other {# páginas}}"
 msgid "{0, plural, one {# page} other {# pages}} and {imageCount, plural, one {# image} other {# images}} read"
 msgstr "{0, plural, one {# página lida} other {# páginas lidas}} e {imageCount, plural, one {# imagem lida} other {# imagens lidas}}"
 
+#. placeholder {0}: item.validationErrors.length
+msgid "{0, plural, one {# problem found} other {# problems found}}"
+msgstr "{0, plural, one {# problema encontrado} other {# problemas encontrados}}"
+
 #. placeholder {0}: thread.replyCount
 msgid "{0, plural, one {# reply} other {# replies}}"
 msgstr "{0, plural, one {# resposta} other {# respostas}}"
@@ -180,6 +188,10 @@ msgstr "{0, plural, one {Desconectado. # Worker de livro compartilhado pode cont
 #. placeholder {0}: state.hours
 msgid "{0, plural, one {hour} other {hours}}"
 msgstr "{0, plural, one {hora} other {horas}}"
+
+#. placeholder {0}: items.length
+msgid "{0, plural, one {Its activity type is accepted, but the page fails accessibility checks for it. Keep the type, or choose another.} other {Their activity type is accepted, but they fail accessibility checks for it. Keep each type, or choose another.}}"
+msgstr "{0, plural, one {O tipo de atividade da página é aceito, mas ela não passa nas verificações de acessibilidade desse tipo. Mantenha o tipo ou escolha outro.} other {O tipo de atividade delas é aceito, mas elas não passam nas verificações de acessibilidade desse tipo. Mantenha cada tipo ou escolha outro.}}"
 
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
@@ -888,14 +900,35 @@ msgstr "{totalPages} páginas · {totalSections} seções"
 msgid "{unresolvedActivityCount, plural, one {Review # activity} other {Review # activities}}"
 msgstr "{unresolvedActivityCount, plural, one {Revisar # atividade} other {Revisar # atividades}}"
 
+msgid "{unresolvedActivityCount} {unresolvedActivityCount, plural, one {activity page fails} other {activity pages fail}} accessibility checks"
+msgstr "{unresolvedActivityCount} {unresolvedActivityCount, plural, one {página de atividade não passa} other {páginas de atividade não passam}} nas verificações de acessibilidade"
+
 msgid "{unresolvedActivityCount} {unresolvedActivityCount, plural, one {activity page needs} other {activity pages need}} a type"
 msgstr "{unresolvedActivityCount} {unresolvedActivityCount, plural, one {página de atividade precisa} other {páginas de atividade precisam}} de um tipo"
 
 msgid "{unresolvedActivityCount} {unresolvedActivityCount, plural, one {needs} other {need}} a type"
 msgstr "{unresolvedActivityCount} {unresolvedActivityCount, plural, one {precisa} other {precisam}} de um tipo"
 
+msgid "{unresolvedActivityCount} activity {unresolvedActivityCount, plural, one {page needs} other {pages need}} review"
+msgstr "{unresolvedActivityCount} {unresolvedActivityCount, plural, one {página de atividade precisa} other {páginas de atividade precisam}} de revisão"
+
+msgid "{unresolvedActivityCount} to confirm"
+msgstr "{unresolvedActivityCount} para confirmar"
+
+msgid "{unresolvedActivityCount} to review"
+msgstr "{unresolvedActivityCount} para revisar"
+
 msgid "{unresolvedCount, plural, one {Choose a type for # activity page} other {Choose a type for # activity pages}}"
 msgstr "{unresolvedCount, plural, one {Escolha um tipo para # página de atividade} other {Escolha um tipo para # páginas de atividade}}"
+
+msgid "{unresolvedCount, plural, one {Confirm # activity page} other {Confirm # activity pages}}"
+msgstr "{unresolvedCount, plural, one {Confirme # página de atividade} other {Confirme # páginas de atividade}}"
+
+msgid "{unresolvedCount, plural, one {Its activity type is accepted, but the page fails accessibility checks for it. Import can’t start until you confirm the page: keep its type, or choose another.} other {Their activity type is accepted, but they fail accessibility checks for it. Import can’t start until you confirm each page: keep its type, or choose another.}}"
+msgstr "{unresolvedCount, plural, one {O tipo de atividade da página é aceito, mas ela não passa nas verificações de acessibilidade desse tipo. A importação só pode começar depois que você confirmar a página: mantenha o tipo ou escolha outro.} other {O tipo de atividade delas é aceito, mas elas não passam nas verificações de acessibilidade desse tipo. A importação só pode começar depois que você confirmar cada página: mantenha o tipo ou escolha outro.}}"
+
+msgid "{unresolvedCount, plural, one {Review # activity page} other {Review # activity pages}}"
+msgstr "{unresolvedCount, plural, one {Revise # página de atividade} other {Revise # páginas de atividade}}"
 
 msgid "{waiting, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{waiting, plural, one {# comentário esperando} other {# comentários esperando}}"
@@ -918,6 +951,15 @@ msgstr "×4"
 
 msgid "<0>{name}</0> has {controls}"
 msgstr "<0>{name}</0> tem {controls}"
+
+#~ msgid "<0>{name}</0>: {failed, plural, one {# accessibility check failed} other {# accessibility checks failed}}"
+#~ msgstr "<0>{name}</0>: {failed, plural, one {# verificação de acessibilidade falhou} other {# verificações de acessibilidade falharam}}"
+
+msgid "<0>{name}</0>: {problems, plural, one {# accessibility problem found} other {# accessibility problems found}}"
+msgstr "<0>{name}</0>: {problems, plural, one {# problema de acessibilidade encontrado} other {# problemas de acessibilidade encontrados}}"
+
+msgid "<0>{name}</0>: {reason}"
+msgstr "<0>{name}</0>: {reason}"
 
 msgid "<0>Another ADT Studio took over sharing on this Cloudflare account.</0> Readers still reach the link; reconnect here to manage it and see new feedback."
 msgstr "<0>Outro ADT Studio assumiu o compartilhamento nesta conta da Cloudflare.</0> Os leitores continuam acessando o link; reconecte aqui para gerenciá-lo e ver os novos comentários."
@@ -1476,6 +1518,12 @@ msgstr "Detecção de atividades"
 msgid "Activity generation failed"
 msgstr "Falha na geração da atividade"
 
+msgid "Activity pages to confirm"
+msgstr "Páginas de atividade para confirmar"
+
+msgid "Activity pages to review"
+msgstr "Páginas de atividade para revisar"
+
 msgid "Activity Rendering"
 msgstr "Renderização de atividades"
 
@@ -1507,8 +1555,8 @@ msgstr "Tipos de atividade"
 msgid "Activity Types"
 msgstr "Tipos de atividade"
 
-msgid "Activity types to choose"
-msgstr "Tipos de atividade a escolher"
+#~ msgid "Activity types to choose"
+#~ msgstr "Tipos de atividade a escolher"
 
 msgid "Activity: Fill in a Table"
 msgstr "Atividade: Preencher uma tabela"
@@ -3533,8 +3581,14 @@ msgstr "Configure as credenciais dos provedores usadas quando o ADT Studio execu
 msgid "Configure voices and accents"
 msgstr "Configurar vozes e sotaques"
 
+msgid "Confirm activity pages"
+msgstr "Confirmar páginas de atividade"
+
 msgid "Confirm merge"
 msgstr "Confirmar mesclagem"
+
+msgid "Confirm pages"
+msgstr "Confirmar páginas"
 
 msgid "Conflicting changes detected"
 msgstr "Alterações conflitantes detectadas"
@@ -3799,6 +3853,9 @@ msgstr "Falha ao copiar"
 msgid "Copy full guide"
 msgstr "Copiar o guia completo"
 
+msgid "Copy line"
+msgstr "Copiar linha"
+
 msgid "Copy link"
 msgstr "Copiar link"
 
@@ -3863,6 +3920,7 @@ msgstr "Não foi possível reverter esta página. Suas edições foram mantidas.
 msgid "Could not save Sectioning mode."
 msgstr "Não foi possível salvar o modo de divisão em seções."
 
+#. placeholder {0}: getStageLabelI18n("extract")
 #. placeholder {0}: getStageLabelI18n(fromStage)
 msgid "Could not start {0}: {detail}"
 msgstr "Não foi possível iniciar {0}: {detail}"
@@ -4081,6 +4139,9 @@ msgstr "Valores efetivos atuais"
 
 msgid "Current Preview Page"
 msgstr "Página atual da prévia"
+
+msgid "Current type"
+msgstr "Tipo atual"
 
 msgid "Current version (v{currentVersion})"
 msgstr "Versão atual (v{currentVersion})"
@@ -4476,6 +4537,9 @@ msgstr "Descartar"
 msgid "Discard & leave"
 msgstr "Descartar e sair"
 
+msgid "Discard and extract again"
+msgstr "Descartar e extrair novamente"
+
 msgid "Discard this draft and load the entire latest saved table of contents."
 msgstr "Descarte este rascunho e carregue a última versão completa do sumário salvo."
 
@@ -4538,6 +4602,12 @@ msgstr "Baixe uma parte leve (o PDF completo mais um intervalo de páginas e uma
 
 msgid "Download part"
 msgstr "Baixar parte"
+
+msgid "Download repair request"
+msgstr "Baixar solicitação de reparo"
+
+msgid "Download status"
+msgstr "Status do download"
 
 msgid "Download update"
 msgstr "Baixar atualização"
@@ -4857,6 +4927,9 @@ msgstr "Idioma de edição"
 
 msgid "Edits go to this Tailwind variant prefix"
 msgstr "Edições vão para este prefixo de variante Tailwind"
+
+msgid "Edits made in Extract are lost: image decisions, crops, segments, added images and book details."
+msgstr "As edições feitas em Extração são perdidas: decisões sobre imagens, recortes, segmentos, imagens adicionadas e dados do livro."
 
 msgid "Effort"
 msgstr "Esforço"
@@ -5259,8 +5332,17 @@ msgstr "Extração"
 msgid "Extract & filter"
 msgstr "Extrair e filtrar"
 
+msgid "Extract again"
+msgstr "Extrair novamente"
+
+msgid "Extract cannot run again"
+msgstr "A extração não pode ser executada de novo"
+
 msgid "Extract cannot run again on this book because it already has extracted pages or later work. To extract again, create a new book from the PDF."
 msgstr "A extração não pode ser executada de novo neste livro porque ele já tem páginas extraídas ou trabalho posterior. Para extrair novamente, crie um novo livro a partir do PDF."
+
+msgid "Extract cannot run again on this book. To extract again, create a new book from the PDF."
+msgstr "A extração não pode ser executada de novo neste livro. Para extrair novamente, crie um novo livro a partir do PDF."
 
 msgid "Extract hasn't run yet"
 msgstr "Extração ainda não foi executada"
@@ -5274,6 +5356,9 @@ msgstr "A Extração parte de um PDF de origem"
 msgid "Extract text and images from each page of the PDF using AI-powered analysis."
 msgstr "Extrai texto e imagens de cada página do PDF usando análise com IA."
 
+msgid "Extract this book again?"
+msgstr "Extrair este livro novamente?"
+
 msgid "Extracted"
 msgstr "Extraído"
 
@@ -5286,6 +5371,9 @@ msgstr "Extraído do documento"
 #. placeholder {0}: String(count)
 msgid "Extracted Images ({0})"
 msgstr "Imagens extraídas ({0})"
+
+msgid "Extracted pages"
+msgstr "Páginas extraídas"
 
 msgid "Extracted Text"
 msgstr "Texto extraído"
@@ -5480,6 +5568,9 @@ msgstr "Página final"
 msgid "Finish"
 msgstr "Concluir"
 
+msgid "Finish Extract"
+msgstr "Concluir a extração"
+
 msgid "Finish review"
 msgstr "Concluir revisão"
 
@@ -5491,6 +5582,9 @@ msgstr "Conclua o login com o ChatGPT na janela do navegador que acabou de abrir
 
 msgid "Finish the Cloudflare login already open in your browser, or wait a moment and try again."
 msgstr "Conclua o login do Cloudflare já aberto no seu navegador, ou espere um momento e tente novamente."
+
+msgid "Finishing the unfinished steps would not use the new settings. Open the Extract settings to extract again with them, or change them back to finish this extraction."
+msgstr "Concluir as etapas pendentes não usaria as novas configurações. Abra as configurações de Extração para extrair novamente com elas, ou restaure-as para concluir esta extração."
 
 msgid "Fire a real notification to check each channel."
 msgstr "Envie uma notificação real para testar cada canal."
@@ -6455,6 +6549,9 @@ msgstr "imagens"
 msgid "Images"
 msgstr "Imagens"
 
+msgid "Images added in Extract (crops, segments and uploads)"
+msgstr "Imagens adicionadas em Extração (recortes, segmentos e envios)"
+
 msgid "Images and other files"
 msgstr "Imagens e outros arquivos"
 
@@ -6472,6 +6569,9 @@ msgstr "Imagens menores que sua dimensão mínima pulam a segmentação - econom
 
 msgid "Images stay in the source language"
 msgstr "Imagens permanecem no idioma original"
+
+msgid "Images taken from the PDF"
+msgstr "Imagens tiradas do PDF"
 
 msgid "Images with shortest side below min or longest side above max are pruned."
 msgstr "Imagens com lado menor abaixo do mínimo ou lado maior acima do máximo são removidas."
@@ -6499,6 +6599,12 @@ msgstr "A importação não pode começar até que cada página tenha um tipo. E
 
 msgid "Import existing project"
 msgstr "Importar projeto existente"
+
+msgid "Import it with this type. The accessibility problems stay as they are."
+msgstr "Importe com este tipo. Os problemas de acessibilidade ficam como estão."
+
+#~ msgid "Import it with this type. The failed checks stay as they are."
+#~ msgstr "Importe com este tipo. As verificações que falharam ficam como estão."
 
 msgid "Import progress"
 msgstr "Progresso da importação"
@@ -6843,6 +6949,16 @@ msgstr "seu idioma original"
 msgid "Its page on one side, the conversation and a reply box on the other."
 msgstr "A página de um lado, a conversa e uma caixa de resposta do outro."
 
+#. placeholder {0}: activityTypeLabel(keepType(activeItem))
+#. placeholder {1}: activeItem.validationErrors.length
+#~ msgid "Its type, {0}, is accepted, but {1, plural, one {# accessibility check failed} other {# accessibility checks failed}} for it. Keeping the type imports the page as it is."
+#~ msgstr "O tipo dela, {0}, é aceito, mas {1, plural, one {# verificação de acessibilidade falhou} other {# verificações de acessibilidade falharam}} para esse tipo. Manter o tipo importa a página como está."
+
+#. placeholder {0}: activityTypeLabel(keepType(activeItem))
+#. placeholder {1}: activeItem.validationErrors.length
+msgid "Its type, {0}, is accepted, but {1, plural, one {# accessibility problem was found} other {# accessibility problems were found}} for it. Keeping the type imports the page as it is."
+msgstr "O tipo dela, {0}, é aceito, mas {1, plural, one {foi encontrado # problema de acessibilidade} other {foram encontrados # problemas de acessibilidade}} para esse tipo. Manter o tipo importa a página como está."
+
 msgid "Jane Reviewer"
 msgstr "Maria Silva"
 
@@ -6879,6 +6995,10 @@ msgstr "KB"
 
 msgid "Keep"
 msgstr "Manter"
+
+#. placeholder {0}: typeLabel(keepType)
+msgid "Keep {0}"
+msgstr "Manter {0}"
 
 msgid "Keep {activities} {activities, plural, one {activity} other {activities}}"
 msgstr "Manter {activities} {activities, plural, one {atividade} other {atividades}}"
@@ -8865,6 +8985,9 @@ msgstr "Agora clique na página final."
 msgid "now correct"
 msgstr "agora correta"
 
+msgid "Now give your assistant this line instead of the whole request:"
+msgstr "Agora dê esta linha ao seu assistente em vez da solicitação inteira:"
+
 #. placeholder {0}: publication.current_version
 #. placeholder {1}: publication.version_count
 msgid "Now serving version {0} of {1}"
@@ -10483,8 +10606,8 @@ msgstr "Raio"
 msgid "Re-enable type"
 msgstr "Reativar tipo"
 
-msgid "Re-extraction is not available in this version"
-msgstr "A reextração não está disponível nesta versão"
+#~ msgid "Re-extraction is not available in this version"
+#~ msgstr "A reextração não está disponível nesta versão"
 
 msgid "Re-package ADT"
 msgstr "Reempacotar ADT"
@@ -11227,6 +11350,9 @@ msgstr "Tentar novamente: {stageLabel}"
 msgid "Retry Export"
 msgstr "Tentar exportar novamente"
 
+msgid "Retry Extract"
+msgstr "Tentar a extração novamente"
+
 msgid "Retry preparation"
 msgstr "Tentar a preparação novamente"
 
@@ -11256,6 +11382,9 @@ msgstr "Revise {formatted} após esta execução."
 
 msgid "Review {label} outputs"
 msgstr "Revisar resultados de {label}"
+
+msgid "Review activity pages"
+msgstr "Revisar páginas de atividade"
 
 msgid "Review and refine each simplified block side-by-side with the original before packaging."
 msgstr "Revise e refine cada bloco simplificado lado a lado com o original antes de empacotar."
@@ -11294,6 +11423,9 @@ msgstr "Revisar itens"
 
 msgid "Review one session at a time to inspect page coverage and flagged findings."
 msgstr "Revise uma sessão por vez para inspecionar a cobertura de páginas e os apontamentos sinalizados."
+
+msgid "Review pages"
+msgstr "Revisar páginas"
 
 msgid "Review progress"
 msgstr "Progresso da revisão"
@@ -11543,11 +11675,20 @@ msgstr "Sem serifa"
 msgid "Save"
 msgstr "Salvar"
 
+msgid "Save & extract again"
+msgstr "Salvar e extrair novamente"
+
+msgid "Save & finish Extract"
+msgstr "Salvar e concluir a extração"
+
 msgid "Save & leave"
 msgstr "Salvar e sair"
 
 msgid "Save & Re-run"
 msgstr "Salvar e reexecutar"
+
+msgid "Save & retry Extract"
+msgstr "Salvar e tentar a extração novamente"
 
 msgid "Save activity"
 msgstr "Salvar atividade"
@@ -11621,6 +11762,9 @@ msgstr "Salve seu trabalho primeiro se quiser manter estas alterações."
 msgid "Saved"
 msgstr "Salvo"
 
+msgid "Saved {saved}"
+msgstr "Salvo: {saved}"
+
 msgid "Saved book history is unreadable. Existing content has been retained. Verified history recovery is required before generating new content."
 msgstr "O histórico salvo do livro está ilegível. O conteúdo existente foi preservado. É necessário recuperar o histórico com base em dados verificados antes de gerar novo conteúdo."
 
@@ -11650,6 +11794,9 @@ msgstr "Salvo. Quase pronto."
 
 msgid "Saved. Re-package Preview to apply."
 msgstr "Salvo. Reempacote a Prévia para aplicar."
+
+msgid "Saves the full request as {fileName}. Use it when the request is too long to paste into your AI assistant."
+msgstr "Salva a solicitação completa como {fileName}. Use quando a solicitação for longa demais para colar no seu assistente de IA."
 
 msgid "Saving your book…"
 msgstr "Salvando seu livro…"
@@ -12584,6 +12731,9 @@ msgstr "Parte do histórico não pode ser recuperada com as evidências disponí
 msgid "Some items could not be updated. The list has been refreshed; completed changes are kept."
 msgstr "Não foi possível atualizar alguns itens. A lista foi atualizada; as alterações concluídas foram mantidas."
 
+msgid "Some need an activity type, and others fail accessibility checks for theirs. Review them before import."
+msgstr "Algumas precisam de um tipo de atividade e outras não passam nas verificações de acessibilidade do seu tipo. Revise-as antes de importar."
+
 msgid "Some pages"
 msgstr "Algumas páginas"
 
@@ -12601,6 +12751,12 @@ msgstr "Algumas páginas têm dados de entrada ausentes ou ilegíveis: {pages}. 
 
 msgid "Some pages have no embedded text layer — text was recovered from the page image. Prefer a text-based PDF."
 msgstr "Algumas páginas não têm camada de texto incorporada — o texto foi recuperado a partir da imagem da página. Prefira um PDF baseado em texto."
+
+msgid "Some pages need an activity type, and others fail accessibility checks for theirs. Import can’t start until each page is reviewed."
+msgstr "Algumas páginas precisam de um tipo de atividade e outras não passam nas verificações de acessibilidade do seu tipo. A importação só pode começar depois que cada página for revisada."
+
+msgid "Some pages need an activity type, and others fail accessibility checks for theirs. Tell ADT Studio what each one is."
+msgstr "Algumas páginas precisam de um tipo de atividade e outras não passam nas verificações de acessibilidade do seu tipo. Diga ao ADT Studio o que cada uma é."
 
 msgid "Some pages or sections are missing Storyboard output. Existing pages remain available."
 msgstr "Algumas páginas ou seções não têm conteúdo de Storyboard. As páginas existentes continuam disponíveis."
@@ -13543,8 +13699,11 @@ msgstr "A comunidade de organismos vivos em um lugar e a forma como interagem en
 msgid "The connection to Cloudflare dropped or timed out. Check your internet, then try again — anything already set up is kept."
 msgstr "A conexão com o Cloudflare caiu ou demorou demais. Verifique sua internet e tente novamente — o que já foi configurado é mantido."
 
-msgid "The copy also includes the current guide, because this archive’s guide is missing or outdated."
-msgstr "A cópia também inclui o guia atual, porque o guia deste arquivo está ausente ou desatualizado."
+#~ msgid "The copy also includes the current guide, because this archive’s guide is missing or outdated."
+#~ msgstr "A cópia também inclui o guia atual, porque o guia deste arquivo está ausente ou desatualizado."
+
+msgid "The copy and the download also include the current guide, because this archive’s guide is missing or outdated."
+msgstr "A cópia e o download também incluem o guia atual, porque o guia deste arquivo está ausente ou desatualizado."
 
 msgid "The copy could not be validated. The original book is unchanged. Check that other apps have closed it and that there is enough disk space, then retry."
 msgstr "Não foi possível validar a cópia. O livro original permanece inalterado. Verifique se os outros aplicativos fecharam o livro e se há espaço suficiente em disco. Depois, tente novamente."
@@ -13584,6 +13743,12 @@ msgstr "A exportação foi gerada, mas {unreadableTotal} página(s) podem não a
 
 msgid "The exported activity marker is missing."
 msgstr "O marcador de atividade exportado está ausente."
+
+msgid "The extracted pages, their images and the edits made in Extract will be discarded. The PDF is then extracted again with the current settings."
+msgstr "As páginas extraídas, suas imagens e as edições feitas em Extração serão descartadas. Em seguida, o PDF é extraído novamente com as configurações atuais."
+
+msgid "The extraction settings have changed"
+msgstr "As configurações de extração mudaram"
 
 msgid "The file may be damaged or incomplete. Try downloading it again from the source."
 msgstr "O arquivo pode estar danificado ou incompleto. Tente baixá-lo novamente do local de origem."
@@ -13790,6 +13955,9 @@ msgstr "O PDF e as escolhas que você fez para este livro serão perdidos. Nada 
 
 msgid "The PDF or extraction settings are invalid. Check the file and settings before trying again."
 msgstr "O PDF ou as configurações de extração são inválidos. Verifique o arquivo e as configurações antes de tentar novamente."
+
+msgid "The PDF, settings, fonts and prompts are kept."
+msgstr "O PDF, as configurações, as fontes e os prompts são mantidos."
 
 msgid "The picture and its words belong together."
 msgstr "Ilustração e texto formam um conjunto."
@@ -14031,6 +14199,15 @@ msgstr "O texto fica sobre as ilustrações, então mantemos a sua página como 
 msgid "The world before us"
 msgstr "O mundo diante de nós"
 
+#~ msgid "Their activity type is accepted, but they fail accessibility checks for it. Import can’t start until you confirm each page: keep its type, or choose another."
+#~ msgstr "O tipo de atividade delas é aceito, mas elas não passam nas verificações de acessibilidade desse tipo. A importação só pode começar depois que você confirmar cada página: mantenha o tipo ou escolha outro."
+
+#~ msgid "Their activity type is accepted, but they fail accessibility checks for it. Keep each type, or choose another."
+#~ msgstr "O tipo de atividade delas é aceito, mas elas não passam nas verificações de acessibilidade desse tipo. Mantenha cada tipo ou escolha outro."
+
+msgid "Their activity type is accepted. Confirm each page to import it as it is, or choose another type."
+msgstr "O tipo de atividade delas é aceito. Confirme cada página para importá-la como está, ou escolha outro tipo."
+
 msgid "Their activity type is missing or unclear, or they fail the accessibility checks for their type. ADT Studio asks about them once these problems are fixed. The repair request includes them, so your AI assistant can fix both at once."
 msgstr "Falta o tipo de atividade ou ele não está claro, ou elas não passam nas verificações de acessibilidade do seu tipo. O ADT Studio vai perguntar sobre elas quando esses problemas forem corrigidos. A solicitação de reparo já as inclui, então seu assistente de IA pode corrigir tudo de uma vez."
 
@@ -14148,14 +14325,20 @@ msgstr "Este arquivo é muito grande"
 msgid "This book already has a live link"
 msgstr "Este livro já tem um link ativo"
 
-msgid "This book already has extracted pages, so extraction cannot run again here. Its content is preserved. To extract again, create a new book from the PDF."
-msgstr "Este livro já tem páginas extraídas, então a extração não pode ser executada de novo aqui. O conteúdo está preservado. Para extrair novamente, crie um novo livro a partir do PDF."
+#~ msgid "This book already has extracted pages, so extraction cannot run again here. Its content is preserved. To extract again, create a new book from the PDF."
+#~ msgstr "Este livro já tem páginas extraídas, então a extração não pode ser executada de novo aqui. O conteúdo está preservado. Para extrair novamente, crie um novo livro a partir do PDF."
 
-msgid "This book already has extracted pages. Re-extracting an existing book is not available in this version; to extract again, create a new book from the PDF. This book's content is preserved."
-msgstr "Este livro já tem páginas extraídas. Reextrair um livro existente não está disponível nesta versão; para extrair novamente, crie um novo livro a partir do PDF. O conteúdo deste livro está preservado."
+#~ msgid "This book already has extracted pages. Re-extracting an existing book is not available in this version; to extract again, create a new book from the PDF. This book's content is preserved."
+#~ msgstr "Este livro já tem páginas extraídas. Reextrair um livro existente não está disponível nesta versão; para extrair novamente, crie um novo livro a partir do PDF. O conteúdo deste livro está preservado."
+
+msgid "This book already has work from Sectioning or later stages, so Extract cannot run again on it. To extract again, create a new book from the PDF."
+msgstr "Este livro já tem trabalho de Seccionamento ou de etapas posteriores, portanto a extração não pode ser executada de novo nele. Para extrair novamente, crie um novo livro a partir do PDF."
 
 msgid "This book has {pageCount} pages."
 msgstr "Este livro tem {pageCount} páginas."
+
+msgid "This book has been split into parts. Its extraction stays fixed so the parts can be merged back into it."
+msgstr "Este livro foi dividido em partes. Sua extração permanece fixa para que as partes possam ser mescladas de volta nele."
 
 msgid "This book has changed since this screen loaded, so the run was not started. Reload the book and try again."
 msgstr "Este livro mudou desde que esta tela foi carregada, então a execução não foi iniciada. Recarregue o livro e tente novamente."
@@ -14171,6 +14354,9 @@ msgstr "Este livro não tem um registro de extração verificado. O conteúdo sa
 
 msgid "This book is a part — its page range is fixed to the assigned subset and cannot be changed."
 msgstr "Este livro é uma parte: seu intervalo de páginas é fixo, corresponde ao subconjunto atribuído e não pode ser alterado."
+
+msgid "This book is a part of a larger book. Its extraction is complete and stays fixed so the parts can be merged."
+msgstr "Este livro é uma parte de um livro maior. Sua extração está concluída e permanece fixa para que as partes possam ser mescladas."
 
 msgid "This book is a part. Export it as a <0>Completed Part</0> and send the file back to the coordinator to merge into the source book."
 msgstr "Este livro é uma parte. Exporte-o como <0>Parte concluída</0> e envie o arquivo de volta ao coordenador para mesclá-lo no livro de origem."
@@ -14207,6 +14393,9 @@ msgstr "Este livro é renderizado em layout fixo, então mantém as fontes origi
 msgid "This book was already shared — another window may have done it. Use \"Update site\" to push your latest changes to the link you already have."
 msgstr "Este livro já estava compartilhado — outra janela pode ter feito isso. Use \"Atualizar site\" para enviar suas últimas alterações ao link que você já tem."
 
+msgid "This book was not created from a PDF, so there is nothing to extract again."
+msgstr "Este livro não foi criado a partir de um PDF, portanto não há nada para extrair novamente."
+
 msgid "This book's configuration is invalid or unreadable. Check its config.yaml file, then open the book again."
 msgstr "A configuração deste livro é inválida ou não pode ser lida. Verifique o arquivo config.yaml e abra o livro novamente."
 
@@ -14215,6 +14404,9 @@ msgstr "O intervalo salvo da parte deste livro é inválido ou ilegível. Restau
 
 msgid "This bundle is incomplete. Storyboard output is missing on {missingTotal} page(s) (showing up to 20): {missingList}. Render those pages to complete it."
 msgstr "Este pacote está incompleto. Falta a saída do Storyboard em {missingTotal} página(s) (exibindo até 20): {missingList}. Renderize essas páginas para completá-lo."
+
+msgid "This cannot be undone: the discarded pages, images and edits cannot be restored from version history."
+msgstr "Isso não pode ser desfeito: as páginas, imagens e edições descartadas não podem ser restauradas pelo histórico de versões."
 
 msgid "This cannot be undone. Every link you have shared will stop working."
 msgstr "Isso não pode ser desfeito. Todos os links que você compartilhou deixarão de funcionar."
@@ -14601,6 +14793,9 @@ msgstr "Tokens de saída"
 
 msgid "Too large"
 msgstr "Muito grande"
+
+#~ msgid "Too long to paste? Download it, then give your assistant this line:"
+#~ msgstr "Longa demais para colar? Baixe-a e depois dê esta linha ao seu assistente:"
 
 msgid "Too small"
 msgstr "Muito pequeno"
@@ -15394,6 +15589,9 @@ msgstr "Aguarde a operação atual terminar e tente importar novamente."
 msgid "Wait for the current operation to finish."
 msgstr "Aguarde a conclusão da operação atual."
 
+msgid "Wait for the current run to finish before running Extract again."
+msgstr "Aguarde o término da execução atual antes de executar a extração novamente."
+
 msgid "Waiting"
 msgstr "Pendente"
 
@@ -15676,6 +15874,9 @@ msgstr "Ampla cobertura multilíngue com vozes neurais para muitas variantes reg
 
 msgid "Width"
 msgstr "Largura"
+
+msgid "Will be discarded"
+msgstr "Será descartado"
 
 msgid "Windows"
 msgstr "Intervalos"

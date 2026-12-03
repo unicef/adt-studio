@@ -239,7 +239,8 @@ export function buildRuntimeTimecodeMap(
 // Bump on any such change.
 // Regenerate bundles with round-trip metadata and staged imported presentation.
 // v20 (#907): HTML is written as literal UTF-8 instead of numeric entities.
-const PACKAGING_FORMAT_VERSION = 20
+// v21: empty attributes written as name="" (#1109), textarea text no longer re-escaped (#1108).
+const PACKAGING_FORMAT_VERSION = 21
 
 export interface ComputePackagingInputHashOptions {
   storage: Storage
@@ -2265,8 +2266,10 @@ export function rewriteImageUrls(
     }
   }
 
-  const normalizedHtml = serializeHtml(doc).replace(/(<img\b[^>]*?)\salt(?=[\s>])/g, "$1 alt=\"\"")
-  return { html: normalizedHtml, referencedImages }
+  // `emptyAttrs` writes an empty value as `alt=""` rather than a bare `alt`.
+  // Patching the serialized string instead cannot tell an attribute name from
+  // the same word inside another attribute's value or a script (#1109).
+  return { html: serializeHtml(doc, { emptyAttrs: true }), referencedImages }
 }
 
 /**

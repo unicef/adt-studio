@@ -2415,7 +2415,7 @@ describe("Page routes", () => {
       }
     })
 
-    it("preserves a legacy image id ending _audio across a cross-page merge", async () => {
+    it("AC-24: preserves a legacy image id ending _audio across a cross-page merge", async () => {
       seedBothPages()
       const storage = createBookStorage(label, tmpDir)
       try {
@@ -2439,7 +2439,7 @@ describe("Page routes", () => {
       expect(res.status).toBe(200)
     })
 
-    it("preserves an extracted legacy image id ending _audio on a page save", async () => {
+    it("AC-24: preserves an extracted legacy image id ending _audio on a page save", async () => {
       seedBothPages()
       const targetId = `${label}_p1_im999_audio`
       const seed = createBookStorage(label, tmpDir)

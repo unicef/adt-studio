@@ -8,7 +8,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { createBookStorage, openBookDb, withBookWriter, ExtractionAdmissionError } from "@adt/storage"
 import type { Storage } from "@adt/storage"
-import type { ExtractRerunStatus } from "@adt/types"
+import type { ExtractRerunDiscards, ExtractRerunStatus } from "@adt/types"
 import { ExtractRerunRequest, AuthoredRunOptions, OUTPUT_KIND_TO_STAGE, SourceGeneratorStep, OutputSkipRequest, OutputRunScope, StageName, STAGE_ORDER, STEP_TO_STAGE, PIPELINE, IMPORTED_ADT_LOCKED_STAGES, parseBookLabel, getStageRerunClearNodes, getStageClearOrder, PageErrorPolicy, DecisionBody, TTSOutput, WordTimestampOutput, parseVoiceSlotEntryId, sectionIdOfAnswerTextId } from "@adt/types"
 import { assertStageRunModelCredentials } from "@adt/llm"
 import {
@@ -20,6 +20,7 @@ import {
   isFixedLayoutBook,
   prepareSectioningRun,
   readExtractRerunStatus,
+  currentExtractionInputs,
   collectSpentSectionIds,
   retireSectionIds,
   NOTHING_RETIRED,
@@ -148,9 +149,9 @@ export function makeBeforeRun(label: string, fromStage: StageName, toStage: Stag
     requireExistingBook(label, booksDir)
     prepareSectioningRun(label, booksDir, fromStage, toStage, configPath, extraction)
     // A resume that passed admission (RAC-21) runs on the book as it is: no
-    // data, section id or step record is cleared. An admitted retry (RAC-22)
-    // is validated only: the reset in the runner owns every change it makes.
-    if (fromStage === "extract" && (extraction?.action === "resume" || extraction?.action === "retry")) {
+    // data, section id or step record is cleared. An admitted retry or replace
+    // (RAC-22/23) is validated only: the reset in the runner owns every change.
+    if (fromStage === "extract" && extraction) {
       ran = true
       return
     }
@@ -544,10 +545,22 @@ export function createStageRoutes(
       let extractRerun: ExtractRerunStatus = { actions: [], attemptId: null, contentToken: null, blockedReason: null }
       if (storage) {
         const runActive = active?.status === "running" || active?.status === "cancelling" || queuedStages.size > 0
-        try { extractRerun = readExtractRerunStatus(storage, runActive) }
+        try { extractRerun = readExtractRerunStatus(storage, runActive, () => currentExtractionInputs(safeLabel, booksDir, configPath)) }
         catch (error) {
           console.error(`[stages] ${safeLabel}: Extract re-run availability could not be read: ${error instanceof Error ? error.message : String(error)}`)
           extractRerun = { actions: [], attemptId: null, contentToken: null, blockedReason: "unrecognized-content" }
+        }
+      }
+      // What the confirmation of a replace must state (RAC-23/24). Read after
+      // the content token above: a write between the two reads leaves a token
+      // older than these counts, so confirming them is refused, never accepted.
+      // A failure to count must not hide the rest of status either: the
+      // replace stays offered and its confirmation is shown without counts.
+      let extractRerunDiscards: ExtractRerunDiscards | null = null
+      if (extractRerun.actions.includes("replace")) {
+        try { extractRerunDiscards = storage?.countExtractDiscards?.() ?? null }
+        catch (error) {
+          console.error(`[stages] ${safeLabel}: what an Extract replace discards could not be counted: ${error instanceof Error ? error.message : String(error)}`)
         }
       }
       return c.json({
@@ -556,6 +569,7 @@ export function createStageRoutes(
         stages,
         steps,
         extractRerun,
+        extractRerunDiscards,
         sourceUpdateStages,
         error,
         stepErrors: hasStepErrors ? stepErrors : null,

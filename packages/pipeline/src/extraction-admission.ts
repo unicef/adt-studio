@@ -4,7 +4,7 @@ import { countPdfPages, computeGroups } from "@adt/pdf"
 import { EXTRACTION_CONTRACT_VERSION, ExtractionInputs, PartManifest, PROJECT_IDENTITY_FILE, ProjectIdentity, type AppConfig, type ExtractionManifest } from "@adt/types"
 import { z } from "zod"
 import { canonicalJson, computeFingerprint, hashPdfBytes } from "@adt/types/fingerprint"
-import { extractionHash, readExtractionManifest, inspectExtractionDestination, ExtractionAdmissionError, BookBusyError, assertBookWriter, resolveBookPaths, withBookWriter } from "@adt/storage"
+import { extractionHash, readExtractionManifest, inspectExtractionDestination, ExtractionAdmissionError, BookBusyError, assertBookWriter, resolveBookPaths } from "@adt/storage"
 import type { ExtractOptions } from "./pdf-extraction.js"
 import { figureExtractionFlags } from "./figure-extraction-config.js"
 import { isFixedLayoutBook } from "./fixed-layout-rendering.js"
@@ -80,6 +80,83 @@ function assertResetSource(bookDir: string, sourceHash: string): "reset" {
   return "reset"
 }
 
+/** The inputs an extraction of `options` records, for a PDF of `count` pages.
+ * Throws on a window or spreads the extraction would refuse. */
+function resolveExtractionInputs(bookDir: string, options: ExtractOptions, count: number): { inputs: ExtractionInputs; groups: number[][] } {
+  let startPage = options.startPage ?? 1
+  let endPage = options.endPage ?? count
+  const partFile = path.join(bookDir, "part.json")
+  if (fs.existsSync(partFile)) {
+    const { range } = PartManifest.parse(JSON.parse(fs.readFileSync(partFile, "utf8")))
+    // A mandatory part window cannot be shortened like an optional CLI end.
+    if (range.endPage > count) throw new Error("Part window exceeds source PDF")
+    if ((options.startPage !== undefined && options.startPage !== range.startPage) ||
+      (options.endPage !== undefined && options.endPage !== range.endPage)) throw new Error("Part window is fixed")
+    startPage = range.startPage
+    endPage = range.endPage
+  }
+  if (!Number.isInteger(startPage) || !Number.isInteger(endPage) || startPage < 1 || endPage < startPage || startPage > count) throw new Error("Invalid window")
+  endPage = Math.min(endPage, count)
+  if (options.spreadPairs?.some((n) => !Number.isInteger(n) || n < 1)) throw new Error("Invalid spreads")
+  const spreadMode = options.spreadMode ?? false
+  const groups = computeGroups(startPage - 1, endPage, { spreadMode, spreadPairs: options.spreadPairs })
+  const inputs = ExtractionInputs.parse({
+    contractVersion: EXTRACTION_CONTRACT_VERSION,
+    startPage, endPage, spreadMode,
+    // Keep only effective manual pairs, in extraction order (ignore duplicates,
+    // out-of-window pairs and pairs shadowed by the extractor's greedy rule).
+    spreadPairs: spreadMode ? [] : groups.filter((g) => g.length === 2).map((g) => g[0] + 1),
+    vectorTextGrouping: options.vectorTextGrouping ?? true,
+    keepCoveredRasters: options.keepCoveredRasters ?? false,
+    removeWatermarks: options.removeWatermarks ?? false,
+    fixedLayout: options.fixedLayout ?? false,
+  })
+  return { inputs, groups }
+}
+
+/** Page counts of source PDFs, by path, size and modification time. Counting
+ * reads the whole file, and step-status asks on every poll. */
+const pageCounts = new Map<string, { size: number; mtimeMs: number; count: number }>()
+function pdfPageCount(pdfPath: string): number {
+  const { size, mtimeMs } = fs.statSync(pdfPath)
+  const known = pageCounts.get(pdfPath)
+  if (known && known.size === size && known.mtimeMs === mtimeMs) return known.count
+  const count = countPdfPages(fs.readFileSync(pdfPath))
+  pageCounts.set(pdfPath, { size, mtimeMs, count })
+  return count
+}
+
+/** What the settings saved now resolve to: the inputs an extraction would
+ * record, `"invalid"` when an extraction would refuse them (a page window
+ * outside the PDF), or null when there is nothing to resolve them against
+ * (the PDF cannot be read; the API refuses a book whose configuration cannot
+ * be read before it asks). */
+export type CurrentExtractionInputs = ExtractionInputs | "invalid" | null
+
+/** The inputs an extraction of the book would record with its settings as
+ * they are saved now. The two failures are kept apart: without the PDF or the
+ * configuration the caller cannot say that the settings changed (null), while
+ * settings an extraction would refuse cannot be the ones a complete
+ * extraction used (`"invalid"`). Reads only, and takes no writer lease. */
+export function currentExtractionInputs(label: string, booksRoot: string, configPath?: string): CurrentExtractionInputs {
+  let bookDir: string
+  let options: ExtractOptions
+  let count: number
+  try {
+    ;({ bookDir } = resolveBookPaths(label, booksRoot))
+    const pdfPath = path.join(bookDir, `${path.basename(bookDir)}.pdf`)
+    options = extractionOptionsFromConfig(pdfPath, loadBookConfig(label, booksRoot, configPath))
+    count = pdfPageCount(pdfPath)
+  } catch {
+    return null
+  }
+  try {
+    return resolveExtractionInputs(bookDir, options, count).inputs
+  } catch {
+    return "invalid"
+  }
+}
+
 interface ResetInputs { previous: ExtractionManifest | null; config: AppConfig }
 interface ResolvedExtraction<Outcome> { pdfBuffer: Buffer; sourceHash: string; inputs: ExtractionInputs; outcome: Outcome; expectedPages: number }
 function resolveExtraction(bookDir: string, options: ExtractOptions): ResolvedExtraction<"initial" | "reused">
@@ -92,35 +169,7 @@ function resolveExtraction(bookDir: string, options: ExtractOptions, reset?: Res
     const pdfBuffer = fs.readFileSync(options.pdfPath)
     const sourceHash = extractionHash(pdfBuffer)
     if (previous && sourceHash !== previous.sourceHash) throw new ExtractionAdmissionError("EXTRACTION_SOURCE_CHANGED")
-    const count = countPdfPages(pdfBuffer)
-    let startPage = options.startPage ?? 1
-    let endPage = options.endPage ?? count
-    const partFile = path.join(bookDir, "part.json")
-    if (fs.existsSync(partFile)) {
-      const { range } = PartManifest.parse(JSON.parse(fs.readFileSync(partFile, "utf8")))
-      // A mandatory part window cannot be shortened like an optional CLI end.
-      if (range.endPage > count) throw new Error("Part window exceeds source PDF")
-      if ((options.startPage !== undefined && options.startPage !== range.startPage) ||
-        (options.endPage !== undefined && options.endPage !== range.endPage)) throw new Error("Part window is fixed")
-      startPage = range.startPage
-      endPage = range.endPage
-    }
-    if (!Number.isInteger(startPage) || !Number.isInteger(endPage) || startPage < 1 || endPage < startPage || startPage > count) throw new Error("Invalid window")
-    endPage = Math.min(endPage, count)
-    if (options.spreadPairs?.some((n) => !Number.isInteger(n) || n < 1)) throw new Error("Invalid spreads")
-    const spreadMode = options.spreadMode ?? false
-    const groups = computeGroups(startPage - 1, endPage, { spreadMode, spreadPairs: options.spreadPairs })
-    const inputs = ExtractionInputs.parse({
-      contractVersion: EXTRACTION_CONTRACT_VERSION,
-      startPage, endPage, spreadMode,
-      // Keep only effective manual pairs, in extraction order (ignore duplicates,
-      // out-of-window pairs and pairs shadowed by the extractor's greedy rule).
-      spreadPairs: spreadMode ? [] : groups.filter((g) => g.length === 2).map((g) => g[0] + 1),
-      vectorTextGrouping: options.vectorTextGrouping ?? true,
-      keepCoveredRasters: options.keepCoveredRasters ?? false,
-      removeWatermarks: options.removeWatermarks ?? false,
-      fixedLayout: options.fixedLayout ?? false,
-    })
+    const { inputs, groups } = resolveExtractionInputs(bookDir, options, countPdfPages(pdfBuffer))
     const outcome = reset ? assertResetSource(bookDir, sourceHash) : inspectExtractionDestination(bookDir, sourceHash, inputs)
     if (reset) assertPartStillMerges(bookDir, reset.config, pdfBuffer)
     return { pdfBuffer, sourceHash, inputs, outcome, expectedPages: groups.length }
@@ -130,12 +179,3 @@ function resolveExtraction(bookDir: string, options: ExtractOptions, reset?: Res
   }
 }
 
-/** A reused extraction cannot enter the legacy full-stage/DAG body. */
-export function assertSafeExtractionRun(label: string, booksRoot: string, configPath?: string): void {
-  const { bookDir } = resolveBookPaths(label, booksRoot)
-  withBookWriter(bookDir, () => {
-    const config = loadBookConfig(label, booksRoot, configPath)
-    const admission = prepareExtractionAdmission(bookDir, extractionOptionsFromConfig(path.join(bookDir, `${label}.pdf`), config))
-    if (admission.outcome === "reused") throw new ExtractionAdmissionError("UNSAFE_RESUME_UNAVAILABLE")
-  })
-}

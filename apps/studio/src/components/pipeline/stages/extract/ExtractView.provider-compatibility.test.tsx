@@ -16,6 +16,8 @@ vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({ t: (strings: TemplateStringsArray, ...values: unknown[]) =>
     strings.reduce((text, part, i) => text + part + (values[i] ?? ""), "") }),
 }))
+vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings.join("") }) }))
+vi.mock("@lingui/core", () => ({ i18n: { _: (descriptor: { id: string }) => descriptor.id } }))
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => state.navigate, Link: () => null }))
 vi.mock("@/hooks/use-pages", () => ({ usePages: () => ({ data: state.pages, isLoading: false }), usePageImage: () => ({}) }))
 vi.mock("@/hooks/use-api-key", () => ({
@@ -46,17 +48,20 @@ const offers = (...actions: ExtractRerunStatus["actions"]): ExtractRerunStatus =
   actions, attemptId: "7b0e9d4c-52a1-4a43-9c0e-2f6f3f1f8a11", blockedReason: null,
   contentToken: actions.some((action) => action !== "resume") ? "c".repeat(64) : null,
 })
+const generic = "Extract cannot run again on this book. To extract again, create a new book from the PDF."
 
 it.each([
-  { stage: "idle", rerun: undefined }, { stage: "error", rerun: undefined },
-  { stage: "error", rerun: offers("replace") },
-  { stage: "error", rerun: { actions: [], attemptId: null, contentToken: null, blockedReason: "downstream-output" } satisfies ExtractRerunStatus },
-])("preserves populated-book extraction protection when provider onboarding is available ($stage, $rerun.actions)", ({ stage, rerun }) => {
+  { stage: "idle", rerun: undefined, reason: generic }, { stage: "error", rerun: undefined, reason: generic },
+  { stage: "error", rerun: { actions: [], attemptId: null, contentToken: null, blockedReason: "downstream-output" } satisfies ExtractRerunStatus, reason: /already has work from Sectioning or later stages/ },
+  { stage: "idle", rerun: { actions: [], attemptId: null, contentToken: null, blockedReason: "run-active" } satisfies ExtractRerunStatus, reason: /Wait for the current run to finish/ },
+])("preserves populated-book extraction protection when provider onboarding is available ($stage, $rerun.blockedReason)", ({ stage, rerun, reason }) => {
   state.stage = stage
   state.rerun = rerun
   state.pages = [{ pageId: "pg001", pageNumber: 1 } as PageSummaryItem]
   const view = render(<ExtractView bookLabel="historical" />)
-  expect(screen.getByText("Re-extraction is not available in this version")).toBeTruthy()
+  expect(screen.getByText("Extract cannot run again")).toBeTruthy()
+  // RAC-24: the banner says why, from the reason step-status gives.
+  expect(screen.getByText(reason)).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "Connect provider" }))
   expect(state.navigate).toHaveBeenCalledWith(expect.objectContaining({ to: "/settings/providers" }))
   const run = screen.getByRole("button", { name: /^(Run|Retry) Extract$/ }) as HTMLButtonElement
@@ -70,7 +75,7 @@ it.each([
   expect(run.disabled).toBe(true)
   fireEvent.click(run)
   expect(state.queueRun).not.toHaveBeenCalled()
-  expect(screen.getByText("Re-extraction is not available in this version")).toBeTruthy()
+  expect(screen.getByText("Extract cannot run again")).toBeTruthy()
 })
 
 it("offers provider connection only after status is known and retries an empty book once connected", () => {
@@ -96,13 +101,13 @@ it.each([
   { stage: "error", rerun: offers("resume", "replace") },
   { stage: "idle", rerun: offers("resume") },
   { stage: "idle", rerun: { ...offers("resume", "replace"), attemptId: null } },
-])("RAC-24: offers Retry and sends the resume request when Extract can resume ($stage, $rerun.attemptId)", ({ stage, rerun }) => {
+])("RAC-24: names the button Finish Extract and sends the resume request when Extract can resume ($stage, $rerun.attemptId)", ({ stage, rerun }) => {
   state.stage = stage
   state.rerun = rerun
   state.pages = [{ pageId: "pg001", pageNumber: 1 } as PageSummaryItem]
   const view = render(<ExtractView bookLabel="unfinished" />)
-  expect(screen.queryByText("Re-extraction is not available in this version")).toBeNull()
-  const run = screen.getByRole("button", { name: /^(Run|Retry) Extract$/ }) as HTMLButtonElement
+  expect(screen.queryByText("Extract cannot run again")).toBeNull()
+  const run = screen.getByRole("button", { name: "Finish Extract" }) as HTMLButtonElement
   // Still needs a provider: the pending steps call a model.
   expect(run.disabled).toBe(true)
   state.available = true
@@ -127,8 +132,8 @@ it.each([
   state.rerun = rerun
   state.pages = Array.from({ length: pages }, (_, index) => ({ pageId: `pg00${index + 1}`, pageNumber: index + 1 }) as PageSummaryItem)
   const view = render(<ExtractView bookLabel="failed" />)
-  expect(screen.queryByText("Re-extraction is not available in this version")).toBeNull()
-  const run = screen.getByRole("button", { name: /^(Run|Retry) Extract$/ }) as HTMLButtonElement
+  expect(screen.queryByText("Extract cannot run again")).toBeNull()
+  const run = screen.getByRole("button", { name: "Retry Extract" }) as HTMLButtonElement
   // Still needs a provider: the retried extraction runs every Extract step.
   expect(run.disabled).toBe(true)
   fireEvent.click(run)
@@ -142,4 +147,35 @@ it.each([
     // Bound to the content the retry discards, as step-status reported it.
     extraction: { action: "retry", attemptId: rerun.attemptId, contentToken: "c".repeat(64) },
   })
+})
+
+it("RAC-24: shows the banner only when no action is offered", () => {
+  // A replace is offered from the Overview and the settings bar, after a
+  // confirmation: the run card neither starts it nor calls it unavailable.
+  state.rerun = offers("replace")
+  state.available = true
+  state.pages = [{ pageId: "pg001", pageNumber: 1 } as PageSummaryItem]
+  render(<ExtractView bookLabel="replaceable" />)
+  expect(screen.queryByText("Extract cannot run again")).toBeNull()
+  const run = screen.getByRole("button", { name: /^(Run|Retry) Extract$/ }) as HTMLButtonElement
+  expect(run.disabled).toBe(true)
+  fireEvent.click(run)
+  expect(state.queueRun).not.toHaveBeenCalled()
+})
+
+it("RAC-24: says why the run card cannot finish when only a replace is offered for unfinished steps", () => {
+  // The server withholds a resume once the extraction settings changed (RAC-21).
+  state.available = true
+  state.stage = "error"
+  state.pages = [{ pageId: "pg001", pageNumber: 1 } as PageSummaryItem]
+  state.rerun = offers("replace")
+  const view = render(<ExtractView bookLabel="changed" />)
+  expect(screen.getByText("The extraction settings have changed")).toBeTruthy()
+  expect(screen.getByText(/would not use the new settings/)).toBeTruthy()
+  expect((screen.getByRole("button", { name: /^(Run|Retry) Extract$/ }) as HTMLButtonElement).disabled).toBe(true)
+  // With the settings restored the resume is offered again, and the notice goes.
+  state.rerun = offers("resume", "replace")
+  view.rerender(<ExtractView bookLabel="changed" />)
+  expect(screen.queryByText("The extraction settings have changed")).toBeNull()
+  expect((screen.getByRole("button", { name: "Finish Extract" }) as HTMLButtonElement).disabled).toBe(false)
 })
