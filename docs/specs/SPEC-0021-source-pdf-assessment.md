@@ -8,7 +8,7 @@ issues: ["#1016", "#1008", "#1012", "#901", "#676", "#985", "#326", "#749", "#95
 prs: ["#1009", "#1013", "#1141", "#1015"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing
 adr: ""
 created: 2026-10-27
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 **After the `extract` step, every book gets one persisted, deterministic, LLM-free
@@ -107,6 +107,17 @@ Refreshed on 2026-12-03, after that implementation merged (#1216, #1218 and #121
 2026-11-30, #1220 on 2026-12-02). The code anchors were re-verified on develop at 3fef21188,
 and the passages that described those PRs as pending now describe the merged code. No
 decision or requirement changed.
+Revised on 2026-12-04 after @ksokolovic's review of #1255, with three corrections and two
+smaller ones. The note on how to apply a `setting` recommendation is now chosen by the setting
+first. Only the two extraction settings get the Replace, part and new-book notes. The two
+downstream settings get a save note of their own, and an active run is reported as a wait,
+not as a reason for a new book (decision 33, AC-41). The legacy adapter reads the
+unreadable-input message from now on, because v0.11.0 was released with #884 and without
+#1013 (decisions 19 and 30, AC-27, AC-39). Every version records the render hash of each page
+it assessed. A reader can therefore tell that the pages changed after the assessment,
+whatever failed in between, and a Reassess reuses signals only for the pages that are still
+the same (decision 35, AC-43). The password refusal names its synchronous check in the API
+(decision 29, AC-10). The prerequisites table and AC-40's test row now follow the rollout.
 
 ## Problem (with evidence)
 
@@ -223,9 +234,10 @@ extraction itself, and the assessment with it (decision 32); (18) coverage is
 independent of severity: a partial assessment turns the `extract` pill amber and is carried
 on the sidebar, `BookSummary` and the CLI, while `extract-report` still exits 0 when no
 evaluated check found a warning or critical (§Work budget, §CLI); (19) a completion written by
-an app that does not know `step_runs.warnings` is read through a bounded adapter for the
-legacy skip message and is otherwise marked as completed by an older version, never as
-completed cleanly (§Step warnings); (20) a kind that could not be evaluated because its input is
+an app that does not know `step_runs.warnings` is read through a bounded adapter for the two
+warning-bearing messages that released apps write, the page skip and the unreadable
+sectioning input (decision 30), and is otherwise marked as completed by an older version,
+never as completed cleanly (§Step warnings); (20) a kind that could not be evaluated because its input is
 missing is incomplete whichever trigger wrote the version. An `extract` write without
 `signals` or `source.structure` records it with `reason: "no-signals"`, the same as a Reassess,
 and PR 2d ships in the same release as PRs 3a and 3b so that no release assesses every new
@@ -257,9 +269,13 @@ leaves a complete extraction with no node. The node never enters the manifest, a
 which reads as `no-signals`. PRs 3a to 3c change no persisted extraction output, so
 `EXTRACTION_CONTRACT_VERSION` stays 1 (§Where it is computed, AC-38); (29) a password-required
 PDF is refused at admission with the code `EXTRACTION_PASSWORD_REQUIRED`, before a manifest, a
-step row or a node exists (AC-10); (30) a `page-sectioning` step that completes with unreadable
+step row or a node exists. Admission runs in the worker, after the API has answered, so the
+run route makes the same check itself before it creates a run, and that check is what returns
+the HTTP 409 (§Where it is computed, AC-10); (30) a `page-sectioning` step that completes with unreadable
 input pages carries the typed step warning `sectioning-unreadable`. A skipped step keeps its
-free-text message, because only a done step carries warnings (§Step warnings, AC-39); (31) the
+free-text message, because only a done step carries warnings. v0.11.0 was released with
+#884 and writes this outcome as free text on a done row, so the legacy adapter reads that
+message as the same typed warning (§Step warnings, AC-27, AC-39); (31) the
 metadata step appends a `settings-change` version when it changes the effective editing
 language of a book that has a node (§Snapshot and current settings, AC-40); (32) an
 assessment belongs to one extraction, the one `assessedExtraction` names. SPEC-0003's Extract
@@ -269,12 +285,19 @@ retry or a replace discards the extraction and, with the other Extract-owned nod
 assessment version, and the new attempt writes a first version for its own `attemptId`. A
 refused request changes nothing (§Lifecycle, AC-31). The deletion is covered by the exception
 SPEC-0003 recorded for Extract's own nodes (ADR 025, invariant 10, `AGENTS.md` principle 2);
-(33) a recommendation or a panel state
-that needs the book extracted again names the action that step status offers for the book:
-Replace while the book holds only Extract output, Retry after a failed extraction, and a
-new book otherwise. On a part book it says that the setting is fixed by the book the part
-was split from, because a part extracted with another value could not be merged back and
-SPEC-0003 refuses that retry (§Studio, AC-41); (34) the assessment is not part of the content
+(33) the note on how to apply a `setting` recommendation is chosen by the setting first.
+Only the two extraction settings (`figure_extraction_mode`, `remove_watermarks`) need the
+book extracted again. Their note, and a panel state that needs the same, names the action
+that step status offers for the book: Replace while the book holds only Extract output,
+Retry after a failed extraction, and a new book otherwise. On a part book it says that the
+setting is fixed by the book the part was split from, because a part extracted with another
+value could not be merged back and SPEC-0003 refuses that retry. While a run is active
+(`blockedReason: "run-active"`) it says that the answer is known when the run finishes,
+because that refusal is temporary and says nothing about the book. The two downstream settings (`editing_language`,
+`image_filters.segmentation`) are saved in place on any book. Their note says so and that the
+assessment refreshes on save, and it never names Replace, the book a part was split from or a
+new book. The segmentation note also says that saving does not segment the images already
+extracted (§Snapshot and current settings, §Studio, AC-41); (34) the assessment is not part of the content
 a retry or a replace is bound to. SPEC-0003 binds those requests to a content token over the
 Extract nodes, the image rows and the extraction record, so that an edit made after the
 request was built refuses it. The assessment is no such edit: it is derived, the user cannot
@@ -283,7 +306,16 @@ again. The token therefore leaves out the `source-assessment` node, and no asses
 version, whatever its trigger, makes a re-run request stale. The edit behind a trigger still
 does where it changes the book: a metadata edit and a spreads re-apply change the token
 through the nodes, pages and images they write (§Lifecycle, §Snapshot and current settings,
-AC-42).
+AC-42); (35) an assessment is current only while the book still holds the pages it assessed.
+Every version records the render hash of each page (`SourcePageRollup.renderHash`). Every
+reader compares those pairs of page id and render hash with the pages in storage. When they
+differ, the version is out of date: no surface presents its grade, counts, findings, page
+badges or derived step warning as current, the panel says that the pages changed after the
+assessment and offers Reassess, and the history is kept. The comparison is made on read from
+data the book already holds, so it needs no flag written at the moment of a failure, and it
+holds after a failed `spreads-reapply` append, after a spread splice that stopped half way,
+and after any other writer that changes pages without assessing them. A Reassess reuses a
+page's `signals` only when its render hash is unchanged (§Lifecycle, AC-43).
 
 ### Data contract
 
@@ -369,6 +401,7 @@ export const SourceFinding = z.object({
 })
 export const SourcePageRollup = z.object({
   pageId: z.string(), pageNumber: z.number().int(),
+  renderHash: z.string(),     // `images.hash` of the page's render (image id `<pageId>_page`) when this version was written; readers compare it with storage (decision 35)
   textChars: z.number().int(), imageCount: z.number().int(),
   pageType: SourcePageType,   // §Page type
   kinds: z.array(SourceFindingKind), severity: SourceSeverity.nullable(),
@@ -504,6 +537,10 @@ suggestions, settings). `pageInputFromExtractedPage(page)` builds it from memory
 `extractPDF`; `pageInputFromStorage(storage, pageId, previousSignals)` builds the same shape
 from the `pages` and `images` tables, `positioned-text` and `extraction-debug`, so the
 spreads re-apply route (`pages.ts:1407`) and `extract-report` recompute without re-extracting.
+Both builders record the page's render hash. A caller passes `previousSignals` only for a
+page whose render hash in storage equals the one the latest version recorded for that page
+id. One function, `reusableSignals(latest, storage)`, decides that for every writer that
+builds from storage (§Lifecycle, Pages changed after the assessment).
 It reads only the rows extraction wrote, `images.source IN ('page', 'extract')`
 (`packages/storage/src/db.ts:50`), because the table also holds crops, segments, uploads and
 translated images added later, and `getPageImages` (`book-storage.ts:264`) does not filter
@@ -611,10 +648,27 @@ It is never added to `ExtractionInputs`, so it cannot change the extraction fing
   they discard anything (SPEC-0003 RAC-22), so the mapping lives in that shared resolver and
   they refuse such a PDF with the same code, leaving the book untouched. That resolver
   reads the PDF before it compares a part's settings with its coordinator's (SPEC-0003,
-  reset step 2), so a password-required PDF is reported as such on a part too. The API returns a 409 with that code, like the other admission errors, and Studio
-  localises it with them (`apps/studio/src/lib/sectioning-error.ts`). `GET source-pdf/info`
-  (`books.ts:217`), the earliest place Studio opens the file, returns the same code
-  (decision 29).
+  reset step 2), so a password-required PDF is reported as such on a part too.
+  In the API, admission runs in the worker: `extractPDF` and `reextractPDF` call it
+  (`pdf-extraction.ts:55`, `:95`) after the run route has answered
+  (`apps/api/src/routes/stages.ts:288-326`), so mapping the error there cannot give an HTTP
+  status, and the `extract` step row already exists by then. The run route therefore makes
+  the check itself, before it creates anything. A new `assertSourcePdfNotLocked(pdfPath)`,
+  exported beside the admission, opens the PDF and throws
+  `ExtractionAdmissionError("EXTRACTION_PASSWORD_REQUIRED")` for a `PdfPasswordRequiredError`.
+  It reports nothing else: every other unreadable input stays with admission. `POST
+  /books/:label/stages/run` calls it for a request that starts at Extract and does not name
+  `resume`, before the queue check, `prepareSectioningRun`, `makeBeforeRun` and
+  `startStageRun`. The error handler already answers an `ExtractionAdmissionError` with 409
+  (`apps/api/src/middleware/error-handler.ts:29`). No run is created or queued, no step row is
+  written and nothing is cleared. The worker's admission stays the authority. If the file is
+  replaced between the check and the worker, admission refuses it and the run fails with the
+  same code; that run has an `extract` error row, and still no manifest and no node. Studio
+  localises the code with the other admission errors
+  (`apps/studio/src/lib/sectioning-error.ts`). `GET /books/:label/source-pdf/info`
+  (`books.ts:217`), the earliest place Studio opens the file, calls the same function and
+  answers 409 with the same code, where today it answers 500 for every read error
+  (decision 29, AC-10).
 - **Failure isolation**: since #884 a throw anywhere between the manifest's `extracting` and
   `complete` states marks the extraction `failed`. The whole extraction must then be retried
   (SPEC-0003 RAC-22) or, where no retry is offered, the book created again.
@@ -727,9 +781,10 @@ manifest).
 |---|---|---|
 | Initial extraction | the extract step writes a version (`trigger: "extract"`) after all pages and images are persisted | the assessment |
 | Verified reuse of an unchanged extraction (a direct `extractPDF` call, #884's admission) | nothing: reuse writes no extraction entity and no history | the existing latest version, unchanged |
-| A book extracted before this spec (no node) | nothing automatically; no backfill | API `{ version: null, assessment: null }`; the panel says "Not assessed" and offers Reassess; no badges, no pill warning |
+| A book extracted before this spec (no node) | nothing automatically; no backfill | API `{ version: null, assessment: null, freshness: null }`; the panel says "Not assessed" and offers Reassess; no badges, no pill warning |
 | `rulesVersion` older than `SOURCE_RULES_VERSION` | nothing automatically | the assessment, marked "Assessed with older rules", with Reassess |
 | Spreads re-apply (`pages.ts:1407-1529`), an in-place operation on develop | a version with `trigger: "spreads-reapply"` (§API) | the new assessment |
+| The pages in storage are not the pages the latest version assessed: the spreads re-apply changed pages and its append failed, or the route stopped half way, or an older app changed the pages | nothing automatically; no version is removed or rewritten | "The pages changed after this assessment", with Reassess. No grade, count, finding, page badge or derived pill count is shown as current (below, decision 35) |
 | An image is added to a page, recropped, segmented, or replaced by an accepted figure cleanup (#1104, SPEC-0020) | nothing: these images are not in the inventory (decision 22) | the existing assessment. A finding may already be fixed (for example a `raster-overlay-split` pair replaced by a cleaned crop); the finding stays, because it describes the source |
 | A book whose working source is not a PDF (`BookSummary.sourceKind` or `workingSource` is not `pdf`, an imported ADT bundle, #803) | nothing, and Reassess is refused with 409 (decision 21) | no Source quality panel, badge or pill warning. Extract is already locked for these books (`stages.ts:252-261`) |
 | A downstream setting the rules read changes | a version with `trigger: "settings-change"` (§Snapshot and current settings) | the new assessment |
@@ -789,9 +844,11 @@ settings no longer match its coordinator (`EXTRACTION_PART_SETTINGS_CHANGED`). A
 can still clear the node, which a newer app cannot detect afterwards. AC-31 covers each entry
 point and each action.
 
-**Reassess** builds the input with `pageInputFromStorage`, reusing each page's `signals` from
-the latest version when one exists, and appends a version. A book that has no node, or whose
-pages have `signals: null`, is assessed without the signal-fed kinds, which land in
+**Reassess** builds the input with `pageInputFromStorage` and appends a version. It reuses a
+page's `signals` from the latest version only when that version recorded the same render
+hash for that page id as storage holds now (`reusableSignals`, below). A book that has no
+node, a page whose render changed or that the latest version did not assess, and a page whose
+`signals` are null are assessed without the signal-fed kinds, which land in
 `summary.incomplete` with `reason: "no-signals"`. It re-extracts nothing and calls no
 provider. Surfaces: `POST /books/:label/source-assessment/reassess` (a Reassess button on the
 panel) and a new `pnpm pipeline assess-source <books-dir> --label <label>` subcommand.
@@ -812,10 +869,80 @@ incomplete extraction (above).
   queue serialises spread applies (`spreadApplies`,
   `apps/api/src/middleware/book-writer.ts:42-56`), after the splice and its
   `withSourceGenerationTracking` writes. The route is not atomic, so the append is
-  best-effort: a failure is logged, and the panel offers Reassess.
+  best-effort: a failure is logged and does not change the route's answer. Nothing has to be
+  recorded at that moment for the failure to be visible afterwards, because readers detect
+  it from the pages themselves (below).
 
 So no assessment write races an extraction or another assessment. The extraction admission
 runs under the same lease.
+
+**Pages changed after the assessment (decision 35).** The spreads route commits its page
+changes one by one (`pages.ts:1467-1487` adds the new pages, `pages.ts:1519-1521` deletes the
+old ones), and the append comes last. Two failures therefore leave a latest version that
+describes pages the book no longer has: the append fails after a complete splice, or the
+route stops half way, with some pages added or deleted, and never reaches the append.
+`assessedExtraction` cannot show this, because the route does not update the manifest and
+the `attemptId` stays the same. "Assessed with different settings" cannot either, because it
+compares downstream settings. A flag written when the failure happens would not be reliable:
+the failing process may be the one that would write it.
+
+The state is therefore derived on read, from data the book already holds:
+
+- **What is compared.** Each `SourcePageRollup` records `renderHash`, the `images.hash` of the
+  page's render (image id `<pageId>_page`) when the version was written. The pure function
+  `sourceAssessmentFreshness(latest.pages, storagePages)` in `packages/pipeline` returns
+  `"current"` when the version's pairs of page id and render hash equal the pairs in
+  storage, as sets, and `"pages-changed"` otherwise. A page added, a page removed and a page
+  whose render is different under the same id all give `"pages-changed"`. Storage is read
+  with one query over `pages` and their render rows.
+- **Why the render hash.** The spreads route gives a merged pair a new page id
+  (`pg004005`), so most changes show in the ids alone. Un-applying a spread brings the pages
+  back under their old ids, and they are extracted again with the settings saved at that
+  time. The render hash tells whether such a page is still the page that was assessed. It is
+  also the right identity for `signals`: they describe the PDF page and its render (ink,
+  glyph counters, page boxes, occlusion), not the figure grouping, and the rest of a page's
+  input is read from storage on every build.
+- **What readers do.** Every surface reads the state through that one function, so they
+  agree. When it is `"pages-changed"`:
+  - `GET source-assessment` still returns the version and the node, with `freshness:
+    "pages-changed"`, so the history stays inspectable;
+  - `GET step-status` does not append the derived `source-assessment` warning with its
+    counts. It appends `{ kind: "source-assessment-outdated" }` instead, so the `extract`
+    pill is amber and its popover says "The pages changed after the source assessment.
+    Reassess to update it" (§Step warnings);
+  - `PageSummary.sourceFindings` and `PageDetail`'s findings are absent, as for a book with
+    no node, so no page badge and no evidence link points at a page or an image that may be
+    gone;
+  - `BookSummary.sourceReadiness` is absent;
+  - the panel shows "The pages changed after this assessment" with the date of that
+    version and Reassess, and renders no grade, counts or finding rows. The sidebar shows no
+    count, and a marker with the same sentence as its tooltip;
+  - `extract-report` prints the same sentence with the `assess-source` command, falls back
+    to the recomputed profile as for a pre-spec book, and does not take its exit code from
+    that version. `--json` carries `freshness`.
+- **How it is repaired.** Reassess and `assess-source` append a version built from storage.
+  So does every other writer that builds from storage: the next successful spreads
+  re-apply, and a settings-change hook, which also appends when the latest version is
+  `"pages-changed"`. All of them use `reusableSignals(latest, storage)`: a page keeps its
+  `signals` only when its render hash is unchanged, the spreads route adds the fresh signals
+  of the pages it extracted in that request, and every other page gets `signals: null`,
+  which reads as `no-signals` (decision 20). A repaired book may therefore be partially
+  assessed. That is accurate: the signals of a re-extracted page were lost with the failed
+  request, and only an extraction can produce them again.
+- **History.** No version is deleted, rewritten or marked. The out-of-date version stays in
+  the node's history exactly as it was written, and the new version follows it.
+- **What it does not cover.** A page extracted again under the same id with a byte-identical
+  render reads as the same page. With unchanged settings that is correct, because extraction
+  is deterministic. It is wrong only when a different `figure_extraction_mode` was saved
+  without an extraction, a spread was then un-applied, and that append failed too: the
+  render is the same and the page's images are not. This spec accepts that case. Closing it
+  belongs with the spreads route's manifest update, which is SPEC-0010's decision (§Snapshot
+  and current settings).
+- **Cost.** One query and a set comparison per read. `BookSummary.sourceReadiness` makes it
+  per book in the list, under the same benchmark condition as the field itself (OQ5, #996).
+
+No released app writes this node, so `renderHash` is required from the first version and
+`schemaVersion` stays 1.
 
 ### Snapshot and current settings
 
@@ -826,8 +953,9 @@ The rules read two kinds of settings, recorded in the node's `settings`:
   extraction. Saving a different value without running Extract does not change it: the
   snapshot still describes the extraction the pages came from. Changing one for real means
   extracting again, by a Replace while the book holds only Extract output (SPEC-0003 RAC-23),
-  which writes a new assessment, and as a new book otherwise (SPEC-0010). The panel says
-  which of the two applies for a `setting` recommendation (decision 33). The spreads re-apply route is the one in-place operation on them
+  which writes a new assessment, and as a new book otherwise (SPEC-0010). For a `setting`
+  recommendation that names `figure_extraction_mode` or `remove_watermarks`, the panel says
+  which of these applies (decision 33). The spreads re-apply route is the one in-place operation on them
   today; how SPEC-0010 classifies it is SPEC-0010's decision, and this spec only appends a
   version when it runs. The route does not update the extraction manifest, so a later
   admission rejects the book as changed. The assessment history is kept either way.
@@ -846,13 +974,24 @@ The rules read two kinds of settings, recorded in the node's `settings`:
   falls back to the book's `language_code` when the config sets none (`books.ts:617-619`), so
   `PUT /books/:label/metadata` (`books.ts:566`) runs the same hook when it changes the
   effective editing language. This is pure and takes milliseconds. A downstream setting change is never treated as a changed extraction input,
-  and it never triggers SPEC-0010's new-book rule.
+  and it never triggers SPEC-0010's new-book rule. A `setting` recommendation that names one
+  of them is therefore applied by saving it, on any book: Extract-only, with Sectioning or
+  later output, or a part. The panel never answers it with Replace, with the book a part was
+  split from or with a new book (decision 33). On a part, `editing_language` is not in the
+  identity that must match the book it was split from (`EXTRACTION_CONFIG_KEYS`,
+  `packages/types/src/fingerprint.ts:39-46`). It is one of the differences the merge asks the
+  user to accept (`semanticsMatch`). Saving `image_filters.segmentation` changes the
+  assessment's recommendation and nothing else: the images already extracted are not
+  segmented by the save, and this spec adds no way to run the image passes again on their
+  own.
 
 The hooks run after the configuration or metadata write has returned, never inside it:
 `updateBookConfig` (`apps/api/src/services/book-service.ts:502-533`) writes a file or a
 sectioning transition journal, not a database row. A hook compares the latest node's
 `settings` with the new effective values and appends a version when they differ, so it also
-repairs an earlier miss. The hooks are best-effort. A failure is logged and never fails or
+repairs an earlier miss. It appends as well when the latest version is out of date because
+the pages changed (§Lifecycle, decision 35), since the version it writes is built from
+storage. The hooks are best-effort. A failure is logged and never fails or
 rolls back the save, and the panel's "Assessed with different settings" state covers it. They
 do nothing for a book without a database, a node, a PDF working source or a readable
 extraction, so they never create rows in a book that has not been extracted.
@@ -903,6 +1042,9 @@ export const StepWarning = z.discriminatedUnion("kind", [
   // the latest source-assessment node on read; never written to step_runs.
   // Present when warnings or criticals exist or coverage is partial; incompletePages > 0 marks partial coverage.
   z.object({ kind: z.literal("source-assessment"), warning: z.number().int(), critical: z.number().int(), incompletePages: z.number().int() }),
+  // Extract: the book's pages are no longer the pages the latest source assessment describes
+  // (decision 35). Derived on read in place of `source-assessment`; never written to step_runs.
+  z.object({ kind: z.literal("source-assessment-outdated") }),
 ])
 // Read model only, never written: elements of a stored array that this app cannot parse
 // (a kind from a newer app, or a malformed element).
@@ -923,8 +1065,11 @@ Adding a kind is a change to this contract and goes through this spec.
 - **Event.** `step-complete` in `ProgressEvent` (`packages/types/src/progress.ts`) gains
   `warnings?: StepWarning[]`. `message` stays, and for a step with warnings it is their English
   rendering, `formatStepWarnings(warnings)` in `packages/pipeline`. That rendering never
-  equals the frozen legacy skip literal (below). For example, it reads "Completed with 3
-  page(s) skipped.", so only text an older app wrote can be adapted. The CLI, the server log
+  equals either frozen legacy literal (below). For example, a skip reads "Completed with 3
+  page(s) skipped.", and unreadable sectioning input reads "Completed with unreadable
+  sectioning input. SECTIONING_INPUT_UNREADABLE: pg004, pg007; total=2", which contains the
+  released text and does not match the anchored pattern. So only text an older app wrote can
+  be adapted. The CLI, the server log
   and an older Studio read only `message`. The `message` written to `step_runs` renders the
   persisted warnings only. The derived `source-assessment` warning appears in the event's
   `message` but is never written, so no persisted text carries a count that a later version
@@ -942,8 +1087,8 @@ Adding a kind is a change to this contract and goes through this spec.
   writes a fresh `completed_at` with an envelope stamped to it. The envelope keeps the warning
   evidence apart from its provenance (decision 24). Its `items` hold every part's warnings as
   the reader would return them: a recorded part's items, and a legacy part's adapted warnings
-  (the skip literal gives `pages-skipped` without `pageIds`; any other legacy message gives
-  none). Its `legacyParts` counts the parts that read as legacy, and is absent when there are
+  (the skip literal gives `pages-skipped` without `pageIds`, the unreadable-input literal
+  gives `sectioning-unreadable`; any other legacy message gives none). Its `legacyParts` counts the parts that read as legacy, and is absent when there are
   none. `message` is `formatStepWarnings(items)`. A legacy part therefore neither discards a
   recorded part's warnings nor lets the merged row pass as fully recorded. This app's
   `markStepStarted`, `markStepSkipped` and `recordStepError` also clear the column. Every one
@@ -960,15 +1105,25 @@ Adding a kind is a change to this contract and goes through this spec.
     legacy line, that disclosure does not turn the pill amber; the typed warnings do.
   - **Legacy completion**: there is no envelope, or its stamp does not match. The step was
     last completed by an app that does not write the column, so there is no current
-    structured evidence. A stale envelope is never revived. A bounded adapter reads the one
-    warning-bearing outcome a released writer records, the skip message from
-    `skipMessage` (`apps/api/src/services/stage-runner.ts:385-391`). A `message` that matches
-    exactly `^Completed — ([1-9]\d*) page\(s\) skipped$` reads as `{ kind: "pages-skipped", count }`.
-    The adapter is frozen to that literal and gains no new patterns: newer outcomes are typed
-    from the start. Any other message gives no warnings, and the step is marked as a legacy
+    structured evidence. A stale envelope is never revived. A bounded adapter reads the two
+    warning-bearing outcomes that released writers record on a done row, and nothing else:
+    - the skip message from `skipMessage` (`apps/api/src/services/stage-runner.ts:385-391`).
+      A `message` that matches exactly `^Completed — ([1-9]\d*) page\(s\) skipped$` reads as
+      `{ kind: "pages-skipped", count }`;
+    - the unreadable-input message that v0.11.0 writes for `page-sectioning` (below). On a
+      `page-sectioning` row, a `message` that matches exactly
+      `^SECTIONING_INPUT_UNREADABLE: (.+); total=([1-9]\d*)$` reads as `{ kind:
+      "sectioning-unreadable", pageIds, total }`. The ids are the first group split on `", "`.
+      The match holds only for 1 to 20 ids, none of them empty or containing a comma, a
+      semicolon or whitespace, and a total that is at least the number of ids. On any other
+      step, or when one of these conditions fails, the message adapts to nothing.
+
+    The adapter is frozen to these two literals and gains no further pattern: newer outcomes
+    are typed from the start, and this is a compatibility reading of two released strings, not
+    a message parser. Any other message gives no warnings, and the step is marked as a legacy
     completion (`stepWarningSources`, §API). Studio shows "Completed by an older version of
     ADT Studio; it may not have recorded every warning" in the popover. Among a legacy
-    completion's stored outcomes, only the skip adapts and turns the pill amber. A legacy
+    completion's stored outcomes, only these two adapt and turn the pill amber. A legacy
     `extract` step still gets the derived `source-assessment` warning, which comes from the
     node, not from `step_runs` (§API). Every step of a pre-spec book is a legacy completion
     until it is rerun. The `extract` step of an existing book runs again only through a retry
@@ -995,7 +1150,9 @@ Adding a kind is a change to this contract and goes through this spec.
   (`"mixed"`: a recorded envelope with `legacyParts`). For a done `extract` step it appends
   `sourceAssessmentWarning(latest node)`, computed on read, so the pill, the panel, the page
   badges, the sidebar, `GET source-assessment` and `extract-report` all count from one node,
-  whichever trigger wrote it (§Lifecycle). `stepMessages` is unchanged. The live stream
+  whichever trigger wrote it (§Lifecycle). When the book's pages are no longer the pages that
+  node describes, it appends `{ kind: "source-assessment-outdated" }` instead, and no count
+  from that node (§Lifecycle, Pages changed after the assessment). `stepMessages` is unchanged. The live stream
   forwards the event. Persisted warnings in the event equal those from `GET step-status`. The
   derived `source-assessment` warning is computed from the version the step wrote, so the
   event and `GET` agree while that version is the latest. After a later version (a settings
@@ -1009,7 +1166,8 @@ Adding a kind is a change to this contract and goes through this spec.
   "N warning(s) this version of ADT Studio can't show; open the book in a newer version" and
   keeps the pill amber. A `source-assessment` warning shows the translated counts and, when
   `incompletePages > 0`, "Not fully assessed on N pages". With zero findings, that line alone
-  is why the pill is amber. For `pages-skipped` it shows the count and up to five of the
+  is why the pill is amber. A `source-assessment-outdated` warning shows "The pages changed
+  after the source assessment. Reassess to update it" and no counts. For `pages-skipped` it shows the count and up to five of the
   skipped page ids and "and N more". The popover is a hover tooltip, so it names the pages
   rather than linking to them, and the ids come from the stored warning, so they survive a
   reload. SPEC-0013's per-page recovery records stay the source of truth, and OutputReview
@@ -1024,15 +1182,29 @@ Adding a kind is a change to this contract and goes through this spec.
 - **Unreadable sectioning input (#884).** Since #884 `page-sectioning` can finish with the
   message `SECTIONING_INPUT_UNREADABLE: <page ids>; total=N` (`stage-runner.ts:1537`). For a
   done step this is the typed `sectioning-unreadable` warning (decision 30). Its English
-  rendering keeps that literal, so text an older Studio or a script matches is unchanged.
+  rendering contains that literal after a leading sentence (Event, above), so text that an
+  older Studio or a script finds by searching for the code is unchanged
+  (`apps/studio/src/lib/sectioning-error.ts:90` searches, it does not anchor).
   `finishPageStep` (`stage-runner.ts:396-417`) keeps only one of the two messages today when
   pages were also skipped. With typed warnings the step carries both. A **skipped** step keeps
   the free-text message in `step_runs.message`, as on develop: a step that is not `done`
   returns no warnings, so `markStepSkipped(step, message?)` keeps its message parameter and
-  `stepMessages` keeps returning it. No released app writes this message, because no release
-  contains #884. The legacy adapter therefore gains no pattern, on the condition that #1013
-  ships in the first release that contains #884. If a release is cut without it, the adapter
-  gains exactly this one frozen pattern before #1013 merges.
+  `stepMessages` keeps returning it.
+
+  A released app writes this message. v0.11.0, published on 2026-11-28, contains #884 and not
+  #1013, and so does the beta before it (v0.10.1-beta.1). It builds the text (`stage-runner.ts:1446` at that tag: at most 20 ids joined with
+  `", "`, then `; total=N`), passes it to the completion, and stores it in the `message` of a
+  done `page-sectioning` row. Every book that v0.11.0 or a later release without #1013
+  sectioned with unreadable input pages holds such a row, and nothing on it is typed. Since
+  Studio no longer shows a finished step's free text, reading that row as a clean legacy
+  completion would hide the warning behind a green pill. The legacy adapter therefore reads
+  this literal now, as its second and last pattern (above), and the upgraded book shows the
+  typed warning with its total and page ids, an amber pill, and the older-version line.
+  v0.11.0 keeps only the unreadable text when pages were also skipped
+  (`message: warning ?? skipMessage(…)`), so the skip count of such a run was never stored
+  and cannot be adapted. The older-version line says so in general terms. A legacy row whose
+  step is `skipped` adapts to nothing, like every step that is not `done`, and keeps the
+  text in `stepMessages`.
 - **CLI.** The console sinks print `<step>: <message>` (#1013), unchanged. The CLI DAG has
   persisted `step_runs` since #884 (`pipeline-dag.ts:1436-1441`), but an executor cannot attach
   anything to `step-complete` today: `dag.ts:137` emits a bare event, and `progressOnly`
@@ -1051,14 +1223,35 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   translated title and description with `params`, page links into `ExtractPageDetail`, and a
   recommendation line. A `setting` recommendation renders as "Set *<control label>* to
   **<value>**" using the same label the control shows on `ExtractLandingPage` /
-  `ExtractSettings` (value-less: "Check *<control label>*"), with a note on how to apply it,
-  chosen from `extractRerun.actions` in `GET step-status` (SPEC-0003 RAC-24). When `replace`
-  is offered, the note says that the book can be extracted again with the new setting and
-  links to the Extract settings, where Replace keeps its own confirmation. On a part book
-  (`BookSummary.part`) it says that the setting is fixed by the book the part was split from
-  and is changed there, before the parts are made: `figure_extraction_mode` and
-  `remove_watermarks` are part of the identity a part must share with that book. Otherwise it
-  says that a changed extraction setting needs a new book (decision 33, AC-41). The panel never
+  `ExtractSettings` (value-less: "Check *<control label>*"), with a note on how to apply it.
+  The note is chosen by the setting key first, and only then by the book (decision 33,
+  AC-41):
+  - **An extraction setting** (`figure_extraction_mode`, `remove_watermarks`) takes effect
+    only when the book is extracted again. The note follows `extractRerun` in `GET
+    step-status` (SPEC-0003 RAC-24), in this order:
+    1. `replace` is offered: the book can be extracted again with the new setting. The note
+       links to the Extract settings, where Replace keeps its own confirmation.
+    2. The book is a part (`BookSummary.part`, whichever reason step status reports for it:
+       `part-book`, `run-active` or `downstream-output`): the setting is fixed by the book
+       the part was split from and is changed there, before the parts are made. Both settings are part of the identity a part must
+       share with that book.
+    3. `blockedReason` is `run-active`: a run is in progress, and the note says that it will
+       tell whether the book can be extracted again when the run finishes. This refusal is
+       temporary and says nothing about the book, so the note neither asks for a new book
+       nor promises a Replace. Step status is read again when the run ends, and the note
+       then follows the new answer.
+    4. Anything else (the book has Sectioning or later output, it has exported parts, or
+       its content is not recognised): a changed extraction setting needs a new book.
+  - **A downstream setting** (`editing_language`, `image_filters.segmentation`) is saved in
+    place. Its note is the same on every book, whatever `extractRerun` reports: an
+    Extract-only book, a book with Sectioning or later output, and a part. It says that the
+    setting is changed in the settings and that the assessment updates when it is saved
+    (§Snapshot and current settings), and it links to the control. It never shows note 1, 2
+    or 4, and it is not held back while a run is active. For `image_filters.segmentation`
+    the note adds, in plain words, what saving does not do: "Saving this updates the
+    assessment. It does not segment the images that were already extracted."
+
+  The panel never
   starts a run. Actions link where a target exists:
   `mark-spreads` scrolls to `SpreadReview`; `figure-cleanup` opens the page detail of the
   first evidence page (SPEC-0020's entry point); `get-text-pdf`, `trim-page-range` and
@@ -1081,27 +1274,37 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   Extract stage is marked not needed (`StageSidebar.tsx:252`, decision 21).
 - `StageSidebar`: the Extract badge becomes `counts.warning + counts.critical`. When
   `summary.coverage` is `"partial"`, it adds a partial marker with the tooltip "Not fully
-  assessed on N pages", including when the count is zero (§Work budget).
+  assessed on N pages", including when the count is zero (§Work budget). When the assessment
+  is out of date (`"pages-changed"`), it shows no count and a marker with the tooltip "The
+  pages changed after the source assessment".
 - Panel states besides the assessment itself: "Not assessed" (no node) with Reassess;
   "Assessed with older rules" or "Assessed with different settings" with Reassess (§Lifecycle,
   §Snapshot and current settings); "Not fully assessed on N pages" listing the kinds from
   `summary.incomplete` (§Work budget). The header always reads "Assessed <date> · <trigger>".
+  One state replaces the assessment instead of annotating it: "The pages changed after this
+  assessment" (`freshness: "pages-changed"`), with that version's date and Reassess, and no
+  grade, counts or finding rows (§Lifecycle, decision 35).
 - Nothing is disabled or gated. Panel collapse state is local UI; no persisted dismissal.
 
 ### API
 
 - `apps/api/src/routes/source-assessment.ts`: `GET /books/:label/source-assessment` →
-  `{ version: number | null, assessment: SourceAssessment | null }`, `safeParse` on read like
-  `debug.ts:250-256`. A user-facing route, not `/debug/*`.
+  `{ version: number | null, assessment: SourceAssessment | null, freshness: "current" |
+  "pages-changed" | null }`, `safeParse` on read like `debug.ts:250-256`. `freshness` is null
+  when there is no node, and otherwise the result of `sourceAssessmentFreshness` (§Lifecycle,
+  Pages changed after the assessment). A user-facing route, not `/debug/*`.
 - `PageSummary` (`pages.ts:157`) gains `sourceFindings: { kinds: SourceFindingKind[];
   severity: SourceSeverity | null }` from one node read per request; `PageDetail` gains the
-  page's `SourceFinding[]`.
+  page's `SourceFinding[]`. Both are absent when `freshness` is `"pages-changed"`.
 - The spreads re-apply route (`pages.ts:1407-1529`) reads the previous node before it splices
-  the pages, rebuilds the input with `pageInputFromStorage` (previous `signals` for untouched
-  pages, fresh ones from `extractPages` for the re-extracted pair) and appends a version with
+  the pages, rebuilds the input with `pageInputFromStorage` (previous `signals` for the pages
+  whose render hash is unchanged, fresh ones from `extractPages` for the pages extracted in
+  this request, null for any other page) and appends a version with
   `trigger: "spreads-reapply"`, after the delete loop and before the response, best-effort
-  (§Lifecycle, Writers). No step warning needs updating, because the `extract` pill
-  derives its count from the latest node (§Step warnings).
+  (§Lifecycle, Writers). When the append fails, or the route stops before it, the book reads
+  as `"pages-changed"` until a later write succeeds; the route records nothing for that. No
+  step warning needs updating, because the `extract` pill derives its warning from the
+  latest node and the pages (§Step warnings).
 - `POST /books/:label/source-assessment/reassess` appends a version from storage
   (`trigger: "reassess"`, §Lifecycle) under the per-book writer lease and returns it like the
   GET. It returns 409 for a book whose working source is not a PDF (decision 21), and 409
@@ -1113,8 +1316,9 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   editing language, and so does the `metadata` step (§Snapshot and current settings).
 - `BookSummary` (`packages/types/src/book.ts`) gains optional `sourceReadiness: { readiness,
   coverage }`, dropped if the books-list benchmark (#996) regresses. It never carries the
-  grade without the coverage, and it is absent for a book whose working source is not a PDF
-  or whose data cannot be read (`readUnavailable`).
+  grade without the coverage, and it is absent for a book whose working source is not a PDF,
+  whose data cannot be read (`readUnavailable`), or whose assessment is out of date
+  (`"pages-changed"`).
 
 ### CLI
 
@@ -1129,7 +1333,10 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   assessed". A partial assessment with no findings exits 0, prints "Not fully assessed on N
   pages" with the kinds and reasons, and `--json` carries `summary.coverage`. A script that
   needs full coverage checks that field. A pre-spec book, which can only be assessed without
-  signals, does not fail a CI check because of that.
+  signals, does not fail a CI check because of that. When the assessment is out of date
+  (`"pages-changed"`), the source section prints "The pages changed after this assessment;
+  run `pnpm pipeline assess-source`", the report falls back to the recomputed profile, the
+  exit code is not taken from that version, and `--json` carries `freshness` beside the node.
 
 ## Impact map
 
@@ -1151,7 +1358,8 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   write, note, use the pixmap edge samples instead of `samplePageEdges`, the guarded write
   after the manifest is complete), `assessmentSettings` and the step-warning return of
   executors in the CLI DAG (`pipeline-dag.ts`, `dag.ts`), the `EXTRACTION_PASSWORD_REQUIRED`
-  mapping in admission (`extraction-admission.ts`), the `assess-source` subcommand (`cli.ts`), `extract-report.ts`
+  mapping in admission and `assertSourcePdfNotLocked` (`extraction-admission.ts`),
+  `sourceAssessmentFreshness` and `reusableSignals` (`source-assessment.ts`), the `assess-source` subcommand (`cli.ts`), `extract-report.ts`
   and the rest of PR 0 (#1009: `book-inspection.ts`, `cli.ts`, `cli-args.ts`), plus
   `packages/llm/src/pricing.ts` and `openBookDbReadOnly` in `packages/storage` from PR 0.
 - `packages/storage`: none for the node (`node_data` is generic and every write appends a
@@ -1160,8 +1368,9 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   in `makeBeforeRun`, before the `extract` step starts, so the API's `extract` row keeps its
   `started_at`.
 - `apps/api`: the `source-assessment` route (GET and reassess) and tests,
-  `PageSummary`/`PageDetail`/`BookSummary`, the derived `source-assessment` entry in `GET
-  step-status`, the `settings-change` hook in `PUT config` and `PUT metadata` (`books.ts`) and in the
+  `PageSummary`/`PageDetail`/`BookSummary`, the derived `source-assessment` or
+  `source-assessment-outdated` entry in `GET step-status`, the pre-start password check in
+  `POST stages/run` (`stages.ts`) and in `GET source-pdf/info` (`books.ts`), the `settings-change` hook in `PUT config` and `PUT metadata` (`books.ts`) and in the
   `metadata` step (`stage-runner.ts`),
   the spreads re-apply recompute (`pages.ts`),
   `assessmentSettings` passed by `stage-runner.ts` (PR 2d), and the step-warning part merge
@@ -1217,9 +1426,16 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
 - [ ] AC-9: `image-decode-failed` counts the content-dropping sites only; a fixture with one
   corrupt image XObject yields `params.images = 1` and extraction still completes; an
   unsupported orientation increments `signals.orientationNotApplied` and raises no finding.
-- [ ] AC-10: A password-required fixture is refused at admission with the code
+- [ ] AC-10: A password-required fixture is refused with the code
   `EXTRACTION_PASSWORD_REQUIRED` through the API, the CLI and a direct `extractPDF` call. No
   manifest, no `extract` row and no node are written, and Studio shows the localised message.
+  At the HTTP boundary: `POST /books/:label/stages/run` from Extract answers 409 with that
+  code, for a first extraction and for a retry or a replace. Afterwards no run is active or
+  queued for the book, `step_runs` has no `extract` row that the request wrote, and the pages,
+  the images and `extraction.json` are as they were before the request. `GET
+  /books/:label/source-pdf/info` answers 409 with the same code, not 500. When the PDF is
+  replaced by a password-required one after the route's check, the worker's admission refuses
+  it and the run fails with the same code, with no manifest and no node.
   A fixture with an owner password
   and restricted permissions extracts normally and yields `pdf-encrypted` info with
   `params.copy`, `params.accessibility`, `params.print`.
@@ -1229,7 +1445,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   pill; cuaderno4 produces the amber "Completed with a warning" pill whose popover carries the
   translated counts.
 - [ ] AC-12: `GET /books/:label/source-assessment` returns the latest version, returns
-  `{ version: null, assessment: null }` for a book without one, and
+  `{ version: null, assessment: null, freshness: null }` for a book without one, and
   `PageSummary.sourceFindings` equals the node's per-page rollup; after the spreads re-apply
   route runs, a new node version exists and its untouched pages keep their previous `signals`.
 - [ ] AC-13: `assessSource` run twice on identical input (including `generatedAt`) yields
@@ -1312,7 +1528,13 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   `markStepCompleted`, `markStepSkipped` and `recordStepError` into the test.
   (a) A book whose `step_runs` lacks the column opens and gains the column with
   `SCHEMA_VERSION` unchanged. Its done rows read as `"legacy"`, with no warnings, except a row
-  whose message is the skip literal, which reads as `pages-skipped`.
+  whose message is the skip literal, which reads as `pages-skipped`, and a `page-sectioning`
+  row whose message is the released unreadable-input text
+  (`"SECTIONING_INPUT_UNREADABLE: pg004, pg007; total=2"`, written by the statements copied
+  from v0.11.0), which reads as `{ kind: "sectioning-unreadable", pageIds: ["pg004", "pg007"],
+  total: 2 }`. With 20 ids and `total=23` it keeps the 20 ids and the total of 23. The same
+  text on another step, with 21 ids, with an empty id, with `total=0`, with a total below the
+  number of ids, or with text before or after it, adapts to no warnings.
   (b) After this app completes a step with warnings, an older start then a clean older
   complete leave the column in place. The step reads with **no** warnings because the stamp no
   longer matches, and `stepWarningSources` is `"legacy"`. When the older complete records a
@@ -1322,7 +1544,9 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   message, adapts to no warnings, and so does `"Completed — 0 page(s) skipped"`. After this
   app records a skip (its own rendering, not the literal), an older direct complete without a
   message reads as `"legacy"` with **no** warnings: neither the stale envelope nor this app's
-  message revives the skip. A book assembled from parts this app completed reads as
+  message revives the skip. The same holds after this app records `sectioning-unreadable`:
+  its own rendering does not match the anchored pattern, so the older direct complete reads
+  with no warnings. A book assembled from parts this app completed reads as
   `"recorded"`.
   (c) After this app's warnings, an older error leaves the step `error` with no warnings
   returned, and an older skip leaves it `skipped` with none.
@@ -1336,7 +1560,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   sidebar count, the `extract` pill warning from `GET step-status`, `GET source-assessment`
   and `extract-report` all agree. A downstream-setting change does not trigger SPEC-0010's
   changed-extraction-input path. A book with no node returns `{ version: null, assessment:
-  null }`, shows "Not assessed", and has no `source-assessment` pill warning. A node with
+  null, freshness: null }`, shows "Not assessed", and has no `source-assessment` pill warning. A node with
   `rulesVersion` below the current one shows "Assessed with older rules". Under a verified
   reuse (AC-31 (c)), no version is written.
 - [ ] AC-29: Work budget. A synthetic page with 20,000 opaque fills and 201 rasters (one above
@@ -1405,7 +1629,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   the additions, because `pageInputFromStorage` reads only `source IN ('page', 'extract')`.
 - [ ] AC-35: Books with no PDF source are not assessed. For a book imported from an ADT bundle
   (#803): no `source-assessment` node exists, `GET source-assessment` returns `{ version: null,
-  assessment: null }`, `POST …/reassess` and `pnpm pipeline assess-source` are refused (409 /
+  assessment: null, freshness: null }`, `POST …/reassess` and `pnpm pipeline assess-source` are refused (409 /
   non-zero exit) and write nothing, `BookSummary.sourceReadiness` is absent, and `PUT config` or
   `PUT metadata` writes no version.
 - [ ] AC-36: Mixed parts keep their typed warnings. A book is assembled from part A, which this
@@ -1413,7 +1637,9 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   (statements copied as in AC-27). (i) When B's message is the skip literal
   (`"Completed — 2 page(s) skipped"`), the assembled step reads as `pages-unchanged` plus
   `{ kind: "pages-skipped", count: 2 }`. (ii) When B's message is any other text, it reads as
-  `pages-unchanged` alone. In both cases the envelope's `completedAt` matches the fresh
+  `pages-unchanged` alone. (iii) For `page-sectioning`, when B's message is the released
+  unreadable-input text, the assembled step also carries B's `sectioning-unreadable` with its
+  page ids and total. In all three cases the envelope's `completedAt` matches the fresh
   `completed_at`, `legacyParts` is 1, `stepWarningSources` is `"mixed"`, the pill is amber, and
   the popover lists the typed warnings and the older-version disclosure line. A book assembled
   only from clean legacy parts and recorded parts with no warnings reads as `"mixed"` with no
@@ -1438,19 +1664,39 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   pages, and `message` still contains `SECTIONING_INPUT_UNREADABLE: …; total=N`. When pages
   were also skipped, the step carries both warnings. A `page-sectioning` step that is skipped
   for the same reason has no warnings and keeps the message in `stepMessages`.
+  Upgrade: a book in which v0.11.0 completed `page-sectioning` with unreadable input (its
+  statements and its message, copied into the test) opens in this app with `stepWarnings`
+  holding `sectioning-unreadable` with the same page ids and total, `stepWarningSources`
+  `"legacy"`, an amber done pill, and a popover that names up to five pages, shows the total
+  and adds the older-version line. A v0.11.0 row with the same message and status `skipped`
+  has no warnings, no amber pill, and keeps the message in `stepMessages`.
 - [ ] AC-40: The metadata step refreshes the assessment. A book is extracted with no editing
   language, so its node records `editingLanguage: null`. The `metadata` step sets the book
   language, and a new version with `trigger: "settings-change"` records it. `script-mismatch`
   is evaluated against that language, and the panel does not show "Assessed with different
   settings". When the step leaves the effective editing language unchanged, no version is
   written. A failing hook does not fail the step.
-- [ ] AC-41: The panel names the way to extract again. For a `setting` recommendation on a
-  book for which `GET step-status` offers `replace`, the note says that the book can be
-  extracted again with the new setting and links to the Extract settings. On a part book the
-  note says that the setting is fixed by the book the part was split from and is changed
-  there. When `replace` is not offered for another reason (the book has Sectioning or later
-  output), the note says that a changed extraction setting needs a new book. The panel starts
-  no run, and the three notes are in the five catalogs.
+- [ ] AC-41: The note on a `setting` recommendation follows the setting, then the book. Each
+  of the four keys is rendered on three books: an Extract-only book for which `GET
+  step-status` offers `replace`, a book with Sectioning output (`blockedReason:
+  "downstream-output"`), and a part book.
+  (a) Extraction settings (`figure_extraction_mode`, `remove_watermarks`): on the Extract-only
+  book the note says that the book can be extracted again with the new setting and links to
+  the Extract settings. On the part it says that the setting is fixed by the book the part
+  was split from and is changed there. On the book with Sectioning output it says that a
+  changed extraction setting needs a new book.
+  (b) Downstream settings (`editing_language`, `image_filters.segmentation`): on all three
+  books the note says that the setting is changed in the settings and that the assessment
+  updates when it is saved. None of the three notes of (a) is shown, on any of the books. The
+  segmentation note also says that saving does not segment the images already extracted.
+  Saving the setting through `PUT config` appends a `settings-change` version on each of the
+  three books (as in AC-28), and starts no run.
+  (c) While a run is active (`blockedReason: "run-active"`), an extraction-setting note on
+  the Extract-only book says that the answer is known when the run finishes. It names
+  neither a new book nor Replace. On the part it still shows the part note. When the run
+  ends, the note follows the new step status. A downstream-setting note is the same during
+  the run.
+  The panel starts no run, and every note is in the five catalogs.
 - [ ] AC-42: An assessment write never refuses a re-run. On an Extract-only book with a
   node, the `contentToken` that `GET step-status` reports is the same before and after a
   Reassess, and before and after a `PUT config` whose hook appends a `settings-change`
@@ -1458,6 +1704,31 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   after it, is accepted: this is the order "Save & Re-run" uses. The edits that change the
   book still change the token: a metadata edit (whose hook also appends a version), an image
   decision, an upload and a spreads re-apply.
+- [ ] AC-43: An assessment whose pages changed is never shown as current. A book has the
+  separate pages `pg004` and `pg005` and assessment v1, with `signals` on every page.
+  (a) Failed append. The spreads route merges the two pages into `pg004005`, and the
+  assessment append is made to throw. The route answers as it does today. After the book is
+  opened again: `GET source-assessment` returns v1 with `freshness: "pages-changed"`; `GET
+  step-status` carries `source-assessment-outdated` for `extract` and no `source-assessment`
+  entry; `PageSummary.sourceFindings` is absent on every page; `BookSummary.sourceReadiness`
+  is absent; the panel shows "The pages changed after this assessment" with Reassess and no
+  grade, counts or finding rows; the sidebar shows no count; the `extract` pill is amber;
+  `extract-report` prints the out-of-date line and does not take its exit code from v1.
+  (b) Partial splice. The route is made to throw after it wrote `pg004005` and before it
+  deleted `pg004`, and, as a second case, after it deleted `pg004` and before `pg005`. Each
+  gives the same reads as (a).
+  (c) Reassess after (a) and after each case of (b) appends v2 for the pages now in storage.
+  A page whose render hash is unchanged keeps its `signals`. `pg004005`, which v1 did not
+  assess, has `signals: null`, and its signal-fed kinds are listed with `reason:
+  "no-signals"`. `freshness` is `"current"`, every surface of (a) shows v2, and v1 is still
+  in the history, byte for byte.
+  (d) Same id, other page. A page whose render row has another hash than the one v1 recorded
+  for that page id gives `"pages-changed"`, and a Reassess does not reuse its `signals`.
+  (e) No false alarm. After a successful spreads re-apply the new version reads as
+  `"current"`. Adding a crop or an upload to a page, pruning an image, and a Reassess leave
+  it `"current"` (AC-34).
+  (f) A `PUT config` that changes `editing_language` on the book of (a) appends a version
+  built from storage, which reads as `"current"`.
 
 ## Test plan
 
@@ -1476,13 +1747,13 @@ findings are asserted in `packages/pipeline` tests.
 | AC-7 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rule), `packages/pdf/src/__tests__/source-signals.test.ts` (box and rotate signals only) | `AC-7: reports page-geometry beyond 2 % deviation, rotation or differing page boxes` |
 | AC-8 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-8: reports spreads-unmarked only with suggestions and spread mode off` |
 | AC-9 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (counters), `packages/pipeline/src/__tests__/source-assessment.test.ts` (finding) | `AC-9: counts image decode failures without aborting extraction` |
-| AC-10 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (typed error, permissions read), `packages/pipeline/src/__tests__/extraction-admission.test.ts` and `cli-invalid-pdf.test.ts` (the admission code), `apps/studio/src/lib/sectioning-error.test.ts` (the message), `packages/pipeline/src/__tests__/source-assessment.test.ts` (`pdf-encrypted` finding) | `AC-10: fails clearly on a password-required PDF and reports pdf-encrypted on restricted permissions` |
-| AC-11 | unit + integration + browser | `packages/pipeline/src/__tests__/source-assessment.test.ts` (`sourceAssessmentWarning`, PR 2c), `apps/api/src/services/stage-runner.test.ts` (PR 4), `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (PR 5b, after #1013) | `AC-11: extract step warning appears only with warning or critical findings or partial coverage` |
+| AC-10 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (typed error, permissions read), `packages/pipeline/src/__tests__/extraction-admission.test.ts` and `cli-invalid-pdf.test.ts` (the admission code and `assertSourcePdfNotLocked`), `apps/api/src/routes/stages.test.ts` (`POST stages/run`: the 409, no run, no `extract` row, nothing cleared; the file replaced after the check) and `apps/api/src/routes/books.test.ts` (`GET source-pdf/info`: the 409), `apps/studio/src/lib/sectioning-error.test.ts` (the message), `packages/pipeline/src/__tests__/source-assessment.test.ts` (`pdf-encrypted` finding) | `AC-10: fails clearly on a password-required PDF and reports pdf-encrypted on restricted permissions` |
+| AC-11 | unit + integration + browser | `packages/pipeline/src/__tests__/source-assessment.test.ts` (`sourceAssessmentWarning`, PR 2c), `apps/api/src/services/stage-runner.test.ts` (PR 4c), `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (PR 5b, after #1013) | `AC-11: extract step warning appears only with warning or critical findings or partial coverage` |
 | AC-12 | integration | `apps/api/src/routes/source-assessment.test.ts`, `apps/api/src/routes/pages.test.ts` | `AC-12: returns the latest assessment, nulls when absent, and page rollups` |
 | AC-13 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-13: assessment is deterministic and provider-free` |
 | AC-14 | unit + browser | `apps/studio/src/lib/source-assessment-messages.test.ts`, `apps/studio/src/components/pipeline/stages/extract/components/SourceQualityPanel.test.tsx` | `AC-14: every finding kind has a translated title, description and recommendation` |
 | AC-15 | browser | `apps/studio/src/components/pipeline/stages/extract/ExtractView.source-assessment.test.tsx`, `apps/studio/src/components/pipeline/StageSidebar.test.tsx` | `AC-15: page badges and the sidebar count follow the assessment` |
-| AC-16 | integration + browser | `apps/api/src/routes/stages.test.ts` (PR 4), `apps/studio/src/components/pipeline/stages/extract/ExtractView.source-assessment.test.tsx` (PR 5b) | `AC-16: poor readiness never disables run or export` |
+| AC-16 | integration + browser | `apps/api/src/routes/stages.test.ts` (PR 4a), `apps/studio/src/components/pipeline/stages/extract/ExtractView.source-assessment.test.tsx` (PR 5b) | `AC-16: poor readiness never disables run or export` |
 | AC-17 | unit + integration | `packages/pipeline/src/__tests__/extract-report.test.ts` (exists from PR 0) | `AC-17: extract-report prints persisted findings and sets the exit code` |
 | AC-18 | corpus + integration | `docs/verification/spec-0021.md` (recorded), `packages/pdf/src/__tests__/source-signals.test.ts` | `AC-18: false-positive bound on prac_math_vol2 and extract wall time within +5 %`; `AC-18: pixmap edge samples equal samplePageEdges of the PNG` |
 | AC-19 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-19: reports raster-tiles for abutting rasters that union to a rectangle` |
@@ -1491,24 +1762,25 @@ findings are asserted in `packages/pipeline` tests.
 | AC-22 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rule, PR 2c), `packages/pdf/src/__tests__/source-signals.test.ts` (`occludedRasters`, PR 3b) | `AC-22: reports raster-occluded for opaque content painted over a raster` |
 | AC-23 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-23: reports mixed-page-types only when digital and scanned pages coexist` |
 | AC-24 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-24: every remaining kind fires at its threshold and not below` |
-| AC-25 | unit + integration | `packages/storage/src/__tests__/step-warnings.test.ts`, `apps/api/src/routes/stages.test.ts`, `apps/api/src/services/stage-runner.test.ts` (#1013); the `extract` event-versus-GET equality and its divergence after a Reassess in `apps/api/src/routes/stages.test.ts` (PR 4) | `AC-25: step warnings are persisted typed, returned for done steps and cleared on restart` |
+| AC-25 | unit + integration | `packages/storage/src/__tests__/step-warnings.test.ts`, `apps/api/src/routes/stages.test.ts`, `apps/api/src/services/stage-runner.test.ts` (#1013); the `extract` event-versus-GET equality and its divergence after a Reassess in `apps/api/src/routes/stages.test.ts` (PR 4c) | `AC-25: step warnings are persisted typed, returned for done steps and cleared on restart` |
 | AC-26 | unit + component + browser | `apps/studio/src/lib/step-warnings.test.ts`, `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (#1013); the `es` rendering is checked in a browser, because Studio unit tests stub the Lingui macros, and the CI i18n job enforces complete catalogs | `AC-26: every step warning kind renders a translated summary`; `AC-26: a done pill is amber with a warning only when its step has warnings` |
-| AC-27 | integration + component | `packages/storage/src/__tests__/step-warnings.test.ts`, `apps/api/src/services/part-service.test.ts` (part merge), `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (amber pill and legacy line) (#1013) | `AC-27: older-writer round trips never revive stale warnings, adapt only the legacy skip literal, and unknown kinds stay visible` |
-| AC-28 | integration + browser | `apps/api/src/routes/source-assessment.test.ts` (PR 4), `apps/studio/src/components/pipeline/stages/extract/ExtractView.source-assessment.test.tsx` (PR 5b), `packages/pipeline/src/__tests__/extract-report.test.ts` (PR 6) | `AC-28: every surface counts from the latest assessment after each trigger` |
+| AC-27 | integration + component | `packages/storage/src/__tests__/step-warnings.test.ts`, `apps/api/src/services/part-service.test.ts` (part merge), `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (amber pill and legacy line) (#1013) | `AC-27: older-writer round trips never revive stale warnings, adapt only the two released literals, and unknown kinds stay visible` |
+| AC-28 | integration + browser | `apps/api/src/routes/source-assessment.test.ts` (PR 4b), `apps/studio/src/components/pipeline/stages/extract/ExtractView.source-assessment.test.tsx` (PR 5b), `packages/pipeline/src/__tests__/extract-report.test.ts` (PR 6) | `AC-28: every surface counts from the latest assessment after each trigger` |
 | AC-29 | unit + integration + browser | `packages/pdf/src/__tests__/source-signals.test.ts` (occlusion budget, PR 3b), `packages/pipeline/src/__tests__/source-assessment.test.ts` (pairwise cap and `incomplete`, PR 2b), `SourceQualityPanel.test.tsx` (the panel line, PR 5b), `packages/pipeline/src/__tests__/extract-report.test.ts` (the printed line, PR 6) | `AC-29: geometry passes stay within budget and report truncation` |
 | AC-30 | component + browser | `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` and `packages/pipeline/src/__tests__/step-warnings.test.ts` (the named pages, #1013); the reload and OutputReview half in a browser check once SPEC-0013 lands, recorded in `docs/verification/spec-0021.md` | `AC-30: skipped pages stay discoverable after reload` |
 | AC-31 | integration | `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (direct `extractPDF`), `apps/api/src/routes/stages.test.ts` (API), `packages/pipeline/src/__tests__/extraction-admission.test.ts` (CLI DAG), and `apps/api/src/services/extract-resume.test.ts`, `extract-retry.test.ts` and `extract-replace.test.ts` (the re-run actions), all PR 2d | `AC-31: a refused rerun and a resume keep every assessment version`, `AC-31: a retry or a replace starts the assessment again with the new extraction` |
-| AC-32 | unit + integration + browser | `packages/pipeline/src/__tests__/source-assessment.test.ts` (coverage, PR 2b; `sourceAssessmentWarning`, PR 2c), `apps/api/src/routes/source-assessment.test.ts` (`BookSummary`, PR 4), `packages/pipeline/src/__tests__/extract-report.test.ts` (exit code, PR 6), `apps/studio/src/components/pipeline/StageSidebar.test.tsx` and `SubStepPillRow.test.tsx` (PR 5b) | `AC-32: partial coverage with zero findings is amber everywhere and exits 0` |
+| AC-32 | unit + integration + browser | `packages/pipeline/src/__tests__/source-assessment.test.ts` (coverage, PR 2b; `sourceAssessmentWarning`, PR 2c), `apps/api/src/routes/source-assessment.test.ts` (`BookSummary`, PR 4a), `packages/pipeline/src/__tests__/extract-report.test.ts` (exit code, PR 6), `apps/studio/src/components/pipeline/StageSidebar.test.tsx` and `SubStepPillRow.test.tsx` (PR 5b) | `AC-32: partial coverage with zero findings is amber everywhere and exits 0` |
 | AC-33 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rules, PR 2c), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (extract write equals Reassess, PR 2d) | `AC-33: an extraction without signals reports the missing checks as incomplete` |
-| AC-34 | integration | `apps/api/src/routes/source-assessment.test.ts` (PR 4) | `AC-34: images added after extraction write no version and do not enter a Reassess` |
-| AC-35 | integration | `apps/api/src/routes/source-assessment.test.ts` (PR 4), `packages/pipeline/src/__tests__/cli-args.test.ts` (`assess-source`, PR 6) | `AC-35: an imported ADT book is never assessed` |
+| AC-34 | integration | `apps/api/src/routes/source-assessment.test.ts` (PR 4b) | `AC-34: images added after extraction write no version and do not enter a Reassess` |
+| AC-35 | integration | `apps/api/src/routes/source-assessment.test.ts` (PR 4b), `packages/pipeline/src/__tests__/cli-args.test.ts` (`assess-source`, PR 6) | `AC-35: an imported ADT book is never assessed` |
 | AC-36 | integration + component | `apps/api/src/services/part-service.test.ts` (part merge), `packages/storage/src/__tests__/step-warnings.test.ts`, `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (#1013) | `AC-36: merging recorded and legacy parts keeps typed warnings and reads as mixed` |
 | AC-37 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-37: duplicate-images membership ignores later pruning` |
 | AC-38 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (a failing pass, PRs 3a and 3b), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (a failing collect or write, and the manifest hashes, PR 2d) | `AC-38: a failing assessment never fails or changes an extraction` |
-| AC-39 | unit + integration + component | `packages/storage/src/__tests__/step-warnings.test.ts`, `apps/api/src/services/sectioning-existing-book.test.ts`, `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (#1013) | `AC-39: unreadable sectioning input is a typed warning on a done step only` |
-| AC-40 | integration | `apps/api/src/services/stage-runner.test.ts` (PR 4b) | `AC-40: the metadata step appends a settings-change version` |
-| AC-41 | component | `apps/studio/src/components/pipeline/stages/extract/components/SourceQualityPanel.test.tsx` (PR 5b) | `AC-41: a setting recommendation names Replace only when the book offers it`, `AC-41: on a part the setting belongs to the book it was split from` |
+| AC-39 | unit + integration + component | `packages/storage/src/__tests__/step-warnings.test.ts`, `apps/api/src/services/sectioning-existing-book.test.ts`, `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (#1013) | `AC-39: unreadable sectioning input is a typed warning on a done step only`, `AC-39: a v0.11.0 unreadable-input completion reads as the typed warning after upgrade` |
+| AC-40 | integration | `apps/api/src/services/stage-runner.test.ts` (the API runner) and `packages/pipeline/src/__tests__/pipeline-dag-source-assessment.test.ts` (the CLI DAG runner), both PR 4b | `AC-40: the metadata step appends a settings-change version`, once per runner |
+| AC-41 | component | `apps/studio/src/components/pipeline/stages/extract/components/SourceQualityPanel.test.tsx` (PR 5b) | `AC-41: an extraction setting names Replace, the part's book or a new book`, `AC-41: a downstream setting is saved in place on every book`, `AC-41: an active run is a wait, not a new book`; the save half of (b) in `apps/api/src/routes/source-assessment.test.ts` (PR 4b) |
 | AC-42 | integration | `apps/api/src/routes/step-status-extract-rerun.test.ts` (PR 1: the token ignores the node), `apps/api/src/routes/source-assessment.test.ts` and `apps/api/src/services/extract-replace.test.ts` (PR 4b: Reassess, the `PUT config` hook, and the save-then-replace order) | `AC-42: a new assessment version does not change the content token`, `AC-42: a replace sent after the settings save it was built before is accepted` |
+| AC-43 | unit + integration + component | `packages/types/src/__tests__/source-assessment.test.ts` (`renderHash`, the `source-assessment-outdated` kind, PR 1), `packages/pipeline/src/__tests__/source-assessment.test.ts` (`sourceAssessmentFreshness`, PR 2a; `reusableSignals`, PR 2d), `apps/api/src/routes/pages.test.ts` (fault injection in the spreads route: the failed append and both partial splices, PR 4b), `apps/api/src/routes/source-assessment.test.ts` (the reads after reopening the book, Reassess, the config hook, PRs 4a and 4b), `apps/api/src/routes/stages.test.ts` (the derived step warning, PR 4c), `SourceQualityPanel.test.tsx` and `StageSidebar.test.tsx` (PR 5b), `packages/pipeline/src/__tests__/extract-report.test.ts` (PR 6) | `AC-43: an assessment of pages the book no longer has is never shown as current`, `AC-43: a Reassess reuses signals only for unchanged pages` |
 
 Fixtures: cuaderno4 pages 1, 6 and 12 and cuaderno3 page 9 extracted in the test (the
 PDFs are local corpus files, listed in `docs/verification/spec-0021.md`, not committed);
@@ -1557,15 +1829,19 @@ on develop.
    files, within the review budget; reviewed as one self-contained, read-only PR.
 1. `packages/types`: schema, constants (moving `MIN_TEXT_LAYER_CHARS` and `TextProfile` from
    PR 0), registry rows, `BookSummary` field, and the node left out of the content token
-   (`readExtractContentToken`, one list and one test; the token half of AC-42) (≈ 220).
+   (`readExtractContentToken`, one list and one test; the token half of AC-42). Also
+   `renderHash` on the page rollup and the `source-assessment-outdated` warning, typed beside
+   `SourceAssessmentStepWarning` (the schema half of AC-43) (≈ 240).
    Builds on #1216 (merged), which added that function.
 2. `packages/pipeline`:
    a) the skeleton that both later rule PRs register into (`PageAssessmentInput`,
    `SourceAssessmentInput`, `assessSource` with its rule registry, aggregation, readiness,
-   `summary.incomplete`, `coverage` and `incompletePages`), then the text and page-type rules:
+   `summary.incomplete`, `coverage` and `incompletePages`) and the pure
+   `sourceAssessmentFreshness`, which the read side needs (the comparison half of AC-43),
+   then the text and page-type rules:
    `text-layer-empty`, `script-mismatch`, `pageType`,
    `mixed-page-types`, `whole-page-figure`, `duplicate-images`, `spreads-unmarked`,
-   `shape-flood`, `book-scale`; AC-2, AC-5, AC-6, AC-8, AC-13, AC-23, AC-37 (≈ 320);
+   `shape-flood`, `book-scale`; AC-2, AC-5, AC-6, AC-8, AC-13, AC-23, AC-37 (≈ 340);
    b) figure-geometry rules: `raster-overlay-split`, `raster-tiles`, `figure-render-holes`,
    `low-resolution-raster`, `layered-artwork`; the 200-raster pairwise cap; AC-3, AC-4, AC-19, the rule half of
    AC-29 and the coverage half of AC-32 on synthetic inputs (≈ 330);
@@ -1580,10 +1856,10 @@ on develop.
    d) the write: `pdf-extraction.ts` (the collector, and the guarded write after the manifest
    is complete), `assessmentSettings` from both callers (the CLI DAG and
    `apps/api/src/services/stage-runner.ts`), `pageInputFromStorage` (extraction-written images
-   only). The write goes in the attempt body that #1219 shares between a first extraction and
+   only), and `reusableSignals` (the reuse half of AC-43). The write goes in the attempt body that #1219 shares between a first extraction and
    a reset, so this PR builds on the Extract re-run PRs (#1216, #1218, #1219, #1220, merged). No
    guard is added to `extractPDF`, the CLI DAG or `makeBeforeRun` (§Lifecycle); AC-1, the
-   corpus halves of AC-3 and AC-4, AC-31, the write half of AC-33, AC-38 (ii) (≈ 300). Ships
+   corpus halves of AC-3 and AC-4, AC-31, the write half of AC-33, AC-38 (ii) (≈ 330). Ships
    in the same release as PRs 3a and 3b (release rule above).
 3. `packages/pdf` (signals only; reverting any of these degrades — its kinds become
    `incomplete` with `no-signals`, the pngjs call returns — rather than removing the node;
@@ -1597,31 +1873,40 @@ on develop.
    colour class and masks; fixtures; AC-9, the signal halves of AC-7, AC-20, AC-22 and AC-29
    (≈ 370);
    c) document reads: permissions, `PdfPasswordRequiredError` and its
-   `EXTRACTION_PASSWORD_REQUIRED` mapping through admission, the API and Studio, `source.structure`,
+   `EXTRACTION_PASSWORD_REQUIRED` mapping through admission, `assertSourcePdfNotLocked` and
+   its two callers in the API (`POST stages/run` before a run is created, `GET
+   source-pdf/info`), the Studio message, `source.structure`,
    `producerFamily`, always-on text-watermark detection, and the removed-watermark record
-   for `watermark-detected`; fixtures; AC-10, the signal half of AC-21 (≈ 220).
+   for `watermark-detected`; fixtures; AC-10 with its HTTP-boundary tests, the signal half of
+   AC-21 (≈ 270).
 4. `apps/api`, in three PRs so that only the last one waits for #1013:
-   a) the read side: the GET route, the `PageSummary` and `PageDetail` fields,
-   `BookSummary.sourceReadiness` with coverage; AC-12, the API halves of AC-16 and AC-32
-   (≈ 180). Needs PR 1 only;
+   a) the read side: the GET route with `freshness`, the `PageSummary` and `PageDetail`
+   fields, `BookSummary.sourceReadiness` with coverage, all three withheld when the pages
+   changed; AC-12, the API halves of AC-16 and AC-32, the read half of AC-43 (≈ 220). Needs
+   PR 1 and PR 2a;
    b) the writers: the reassess route (refused for imported books and unreadable
    extractions), the spreads re-apply recompute, the `PUT config`, `PUT metadata` and
-   metadata-step hooks; AC-34, AC-35, AC-40, the trigger half of AC-42, the API half of
-   AC-28 (≈ 280). Needs PR 2d;
+   metadata-step hooks in both runners, every one of them building from storage with
+   `reusableSignals`; AC-34, AC-35, AC-40, the trigger half of AC-42, the API half of
+   AC-28, the save half of AC-41 (b), and the fault-injection and repair halves of AC-43
+   (≈ 340). Needs PR 2d;
    c) the derived `source-assessment` entry in `GET step-status` and on the `extract`
-   `step-complete` event; the API halves of AC-11 and AC-25 (≈ 100). Needs #1013 and PR 2c.
+   `step-complete` event, and `source-assessment-outdated` in its place when the pages
+   changed; the API halves of AC-11 and AC-25, the step-status half of AC-43 (≈ 120). Needs
+   #1013 and PR 2c.
 5. `apps/studio` a) shared validation components, messages map, hook, catalogs (≈ 320);
-   b) panel (with the not-assessed, outdated and incomplete states and the Reassess button),
-   page badges, page detail, sidebar with the partial marker, and the note on how to apply a
-   `setting` recommendation; AC-14, AC-15, AC-41, the pill half of AC-11, the browser halves
-   of AC-16, AC-28, AC-29 and AC-32 (≈ 450). Needs #1013 and, for AC-41, #1216. The panel
+   b) panel (with the not-assessed, outdated, pages-changed and incomplete states and the
+   Reassess button), page badges, page detail, sidebar with the partial and pages-changed
+   markers, and the note on how to apply a `setting` recommendation, chosen by setting key;
+   AC-14, AC-15, AC-41, the pill half of AC-11, the Studio half of AC-43, the browser halves
+   of AC-16, AC-28, AC-29 and AC-32 (≈ 500). Needs #1013 and, for AC-41, #1216. The panel
    starts no run of its own: a Replace goes through the Extract settings and their
    confirmation (#1220).
 
 6. CLI: `extract-report` source section on top of PR 0 (still read-only) with the incomplete
    line, the documented exit code and `summary.coverage` in `--json`; the `assess-source`
-   subcommand (refused for imported books); AC-17 and the CLI halves of AC-28, AC-29, AC-32
-   and AC-35 (≈ 230).
+   subcommand (refused for imported books), and the out-of-date line; AC-17 and the CLI
+   halves of AC-28, AC-29, AC-32, AC-35 and AC-43 (≈ 250).
 
 **#1013 implements §Step warnings** (its original fix, #1012, the image passes naming the
 pages left unchanged, moved to #1141, which is stacked on it): `StepWarning`, the event field, the column, the API field, the
@@ -1645,8 +1930,16 @@ older-version disclosure line for a mixed step, and AC-36.
 
 The 2026-11-23 revision adds: the `sectioning-unreadable` kind and AC-39; every `step_runs`
 write through `telemetryRun`; `markStepSkipped` keeping its message; the executor return and
-the shared persist helper for the CLI DAG; and the rule that #1013 ships in the first release
-that contains #884.
+the shared persist helper for the CLI DAG. It also set the rule that #1013 ships in the
+first release that contains #884. v0.11.0 overtook that rule, and the next revision replaces
+it.
+
+The 2026-12-04 revision adds: the second frozen pattern of the legacy adapter, for the
+unreadable-input message that v0.11.0 writes, with its bounds; an English rendering of
+`sectioning-unreadable` that contains the released text and does not match the anchored
+pattern; the upgrade cases of AC-27 (a) and (b), AC-36 (iii) and AC-39; and the
+`source-assessment-outdated` kind in the union and in the Studio messages, derived and never
+persisted, like `source-assessment`.
 
 #1013 adopts these before it leaves draft. #1141 is stacked on it, and #1015, stacked on
 #1141, then emits `summary-missing`.
@@ -1656,9 +1949,9 @@ that contains #884.
 | PR | Relation | What this spec takes from it |
 |---|---|---|
 | #1009 `extract-report` CLI (#1008) | **Adopted as PR 0**, owned by this spec | The baseline report, `MIN_TEXT_LAYER_CHARS`, `TextProfile`, the exit-code convention, the `--compare` / `--json` surfaces PR 6 extends |
-| #1013 image-pass failures (#1012) | **Implements §Step warnings**; hard prerequisite of PR 2c, PR 4, PR 5b and AC-11 | The typed step-warning channel: `StepWarning`, the `step-complete` field, `step_runs.warnings`, `stepWarnings` in `GET step-status`, the translated amber pill, and the console sink printing `event.message` |
+| #1013 image-pass failures (#1012) | **Implements §Step warnings**; hard prerequisite of PR 4c, PR 5b and AC-11. PR 2c and PRs 4a and 4b do not wait for it (§Rollout) | The typed step-warning channel: `StepWarning`, the `step-complete` field, `step_runs.warnings`, `stepWarnings` in `GET step-status`, the translated amber pill, and the console sink printing `event.message` |
 | #1141 image-pass pages unchanged (#1012) | Stacked on #1013 | Emits the `pages-unchanged` step warning |
-| #884 SPEC-0003 sectioning lifecycle | Merged (42f25a21c) | The extraction manifest and the admission in `extractPDF` and the CLI DAG, which are the common boundary of the history guarantee (§Lifecycle, AC-31); `attemptId` for `assessedExtraction`; `telemetryRun`; the `sectioning-unreadable` outcome |
+| #884 SPEC-0003 sectioning lifecycle | Merged (42f25a21c), released in v0.11.0 (2026-11-28) without #1013 | The extraction manifest and the admission in `extractPDF` and the CLI DAG, which are the common boundary of the history guarantee (§Lifecycle, AC-31); `attemptId` for `assessedExtraction`; `telemetryRun`; the `sectioning-unreadable` outcome, and the released free-text form of it that the legacy adapter reads |
 | SPEC-0003 Extract re-run amendment (#1214; amendment #1215, merged 2026-11-27; PRs #1216, #1218, #1219, #1220, merged 2026-11-30 to 2026-12-02) | **Prerequisite of this amendment's re-run passages, of PR 1 (#1216), of PR 2d (#1219) and of AC-41 and AC-42** | Resume, retry and replace on an Extract-only book; the attempt body shared by a first extraction and a reset, where the node is written; `extractRerun` in `GET step-status`, which the panel reads; the Extract-owned node list that makes the reset delete the node and the Extract-only check accept it; the content token, which leaves the node out; the part-settings refusal (decisions 32 to 34, AC-31) |
 | "Save & Re-run" as one server operation (#1254) | Related, not a prerequisite | Today Studio checks, saves and then sends the run. If the server later saves the settings and admits the run in one operation, the `PUT config` hook runs inside it; decision 34 holds either way |
 | SPEC-0010 safe reruns (#886, in review) | Related, no longer a prerequisite: #884 landed the admission this spec needed | The node stays out of the manifest inventory, and verified reuse writes nothing. If SPEC-0010 later admits reruns of a book with downstream work through the API, its outcomes replace the `prepareSectioningRun` refusal |
