@@ -114,6 +114,15 @@ export function openBookDb(dbPath: string): sqlite.Database {
   }
 }
 
+/** Open a book database read-only: no schema init, no migrations, no writes.
+ * It goes through the coordinated constructor like every other open, so the
+ * connection holds the shared process lease until it is closed. Throws when
+ * the file does not exist, and BOOK_BUSY for an unvalidated recovery copy. */
+export function openBookDbReadOnly(dbPath: string): sqlite.Database {
+  assertRecoveryCopyReady(path.dirname(dbPath))
+  return openCoordinatedDatabase(dbPath, { readOnly: true, fileMustExist: true })
+}
+
 /** Read a book database's schema version without opening it for writing and
  * without running migrations. Null means the file has no schema table. */
 export function readBookSchemaVersion(dbPath: string): number | null {
