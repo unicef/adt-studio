@@ -17,7 +17,6 @@ import {
 import { DEFAULT_TYPOGRAPHY } from "@adt/types"
 import { validateTypographyHierarchy } from "./validate-typography-hierarchy.js"
 import { inspectOrderingActivityHtml } from "./ordering-contract.js"
-import { bookContextPromptValue } from "./render-book-context.js"
 import { encodeLegacyEntities } from "./html-serialize.js"
 
 const BUILT_IN_STRICT_REVIEW_PROMPT = "visual_review"
@@ -80,7 +79,6 @@ export async function renderSectionLlm(
     book_fonts: input.bookFonts ?? [],
     typography: (input.typography ?? DEFAULT_TYPOGRAPHY).styles,
     viewports: getViewportBreakpoints(),
-    book_context: bookContextPromptValue(input.bookContext, input.sectionIndex, "render"),
     _isActivity: isActivity,
     _allowNonHeadingFontSizes:
       isActivity || config.promptName === "web_generation_html_overlay",
@@ -155,7 +153,6 @@ export async function renderSectionLlm(
         nodes: renderContext.nodes,
         leaf_texts: renderContext.leaf_texts,
         has_merged_content: sourcePages.length > 0,
-        book_context: bookContextPromptValue(input.bookContext, input.sectionIndex, "review"),
         user_instructions: userInstructions,
         page_direction: input.pageDirection ?? "",
       },

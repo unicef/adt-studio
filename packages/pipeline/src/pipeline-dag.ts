@@ -56,7 +56,6 @@ import {
   buildBookFontsPromptContext,
   ensureBookGoogleFontsCached,
 } from "./fonts-bundle.js"
-import { createRenderBookContextReader } from "./render-book-context.js"
 import { readTypography } from "./typography.js"
 import { extractMetadata, buildMetadataConfig } from "./metadata-extraction.js"
 import { generateBookSummary, buildBookSummaryConfig } from "./book-summary.js"
@@ -731,7 +730,6 @@ async function runAdmittedFullPipeline(
       const totalPages = pages.length
       // Resolve once per book — every page shares the same typography.
       const typography = readTypography(renderingStorage)
-      const readBookContext = createRenderBookContextReader(renderingStorage, config)
       const unavailable: string[] = []
       await processItems(pages, effectiveConcurrency, async (page) => {
         options.signal?.throwIfAborted()
@@ -795,7 +793,6 @@ async function runAdmittedFullPipeline(
             sourcePageImages,
             bookFonts: buildBookFontsPromptContext(renderingStorage),
             typography,
-            bookContext: readBookContext(page.pageId),
             pageDirection: resolvePageDirection(getLanguage(storage, config), config.output_languages),
           },
           resolveRenderConfig,

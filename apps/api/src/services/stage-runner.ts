@@ -41,7 +41,6 @@ import {
   resolveFigureExtractionMode,
   resolveFontsCacheDir,
   buildBookFontsPromptContext,
-  createRenderBookContextReader,
   readTypography,
   ensureBookGoogleFontsCached,
   extractMetadata,
@@ -1938,7 +1937,6 @@ async function runStoryboardStep(
     const effectiveConcurrency = config.concurrency ?? 32
     // Book typography (editable size-per-role map) — resolve once, share with all pages.
     const typography = readTypography(storage)
-    const readBookContext = createRenderBookContextReader(storage, config)
 
     console.log(
       `[stage-run] ${label}: rendering storyboard for ${totalPages} pages (concurrency=${effectiveConcurrency})`
@@ -2042,7 +2040,6 @@ async function runStoryboardStep(
               styleguide: styleguideContent,
               bookFonts: buildBookFontsPromptContext(storage),
               typography,
-              bookContext: readBookContext(page.pageId),
               pageDirection,
             },
             resolveRenderConfig,

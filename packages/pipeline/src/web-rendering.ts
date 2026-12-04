@@ -18,7 +18,6 @@ import type { BookFontPromptEntry } from "./fonts-bundle.js"
 import { renderSectionLlm, type VisualRefinementDeps } from "./render-llm.js"
 import { renderSectionTemplate, type TemplateEngine } from "./render-template.js"
 import { repairTableOfContentsLayout } from "./toc-layout.js"
-import type { RenderBookContext } from "./render-book-context.js"
 
 export interface VisualRefinementConfig {
   enabled: boolean
@@ -116,7 +115,6 @@ export interface RenderSectionInput {
   bookFonts?: BookFontPromptEntry[]
   /** Book typography (editable size-per-role map), shared with every page. */
   typography?: BookTypography
-  bookContext?: RenderBookContext
   /**
    * The direction the book's pages are written in, from `resolvePageDirection()`.
    * Only `"rtl"` (the source language is right-to-left) changes anything here:
@@ -144,7 +142,6 @@ export interface RenderPageInput {
   bookFonts?: BookFontPromptEntry[]
   /** Book typography (editable size-per-role map), shared with every page. */
   typography?: BookTypography
-  bookContext?: RenderBookContext
   /**
    * The direction the book's pages are written in, from `resolvePageDirection()`.
    * Only `"rtl"` (the source language is right-to-left) changes anything here:
@@ -395,7 +392,6 @@ export async function renderPage(
       styleguide: input.styleguide,
       bookFonts: input.bookFonts,
       typography: input.typography,
-      bookContext: input.bookContext,
       pageDirection: input.pageDirection,
       userPrompt: input.userPrompt,
     }
