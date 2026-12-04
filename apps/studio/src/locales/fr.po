@@ -5724,9 +5724,6 @@ msgstr "pour"
 msgid "For {0}, we recommend {1}."
 msgstr "Pour {0}, nous recommandons {1}."
 
-msgid "Force layout decision"
-msgstr "Forcer le choix de la mise en page"
-
 msgid "Foreword"
 msgstr "Avant-propos"
 

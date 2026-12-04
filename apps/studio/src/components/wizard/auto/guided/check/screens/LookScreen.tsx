@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Smartphone, ThumbsUp, TriangleAlert } from "lucide-react"
 import type { SetupRecommendation } from "@adt/types"
@@ -158,23 +157,8 @@ function AtAGlance({ strategy }: { strategy: string }) {
 
 /** Screen 3 · How the pages look: the page layout (its options shown at once when the engine asked). Joining facing pages has its own screen (SpreadsScreen). */
 export function LookScreen({ rec, chat, file, onConfirmationNeeded }: Props & { onConfirmationNeeded: (needed: boolean) => void }) {
-  const [forcePreview, setForcePreview] = useState(false)
   const fact = screenFacts(rec, chat.derived!.current, "look")[0]
-  const stagingPreview = import.meta.env.VITE_STAGING_RENDER_DECISION === "1"
-  const showPreview = stagingPreview && (forcePreview || !!fact?.ask)
-  const props = { rec, chat, file }
-  const body = showPreview
-    ? <LookTorn key={rec.id} {...props} onConfirmationNeeded={onConfirmationNeeded} />
-    : <LayoutPick {...props} asked={!!fact?.ask} guessing={!!fact?.ask && !(fact.id in chat.answers)} />
-
-  if (!stagingPreview || fact?.ask) return body
-  return (
-    <div>
-      <label className="mb-3 flex w-fit items-center gap-2 text-sm text-muted-foreground">
-        <input type="checkbox" checked={forcePreview} onChange={(event) => setForcePreview(event.target.checked)} />
-        <Trans>Force layout decision</Trans>
-      </label>
-      {body}
-    </div>
-  )
+  // Staging preview (PR 1276 builds only): when the engine is unsure of the layout, the chat helps pick it.
+  if (import.meta.env.VITE_STAGING_RENDER_DECISION === "1" && fact?.ask) return <LookTorn key={rec.id} rec={rec} chat={chat} file={file} onConfirmationNeeded={onConfirmationNeeded} />
+  return <LayoutPick rec={rec} chat={chat} file={file} asked={!!fact?.ask} guessing={!!fact?.ask && !(fact.id in chat.answers)} />
 }

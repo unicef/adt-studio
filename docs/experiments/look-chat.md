@@ -48,6 +48,6 @@ Typecheck, targeted Studio lint, and all 20 dry-run prompt renders passed. A dir
 
 Run **Actions → Staging** from `develop` with PR `1276`. The workflow builds the PR merged into `develop` and emits an app version ending in `-beta-pr-1276`. That version enables the temporary render-strategy preview in both the Studio renderer and its bundled API. Other staging PRs and regular releases default to off. For an explicit local build, set `VITE_STAGING_RENDER_DECISION=1`.
 
-In the opted-in desktop build, open **Add Book → With the assistant**, upload a PDF, and proceed to **How the pages look**. If the engine picks a render strategy confidently, turn on **Force layout decision** to open the chat. An uncertain render strategy opens the chat automatically. Testing the forced comparison does not require a URL or the local lab toolbar. Connect a provider to test live replies.
+In the opted-in desktop build, open **Add Book → With the assistant**, upload a PDF, and proceed to **How the pages look**. When the engine is unsure of the render strategy, the chat opens on its own; a confident pick shows the usual screen. Connect a provider to test live replies.
 
 This switch only changes how the Look step presents the render-strategy decision. Ordinary builds use the original screen and omit the live chat endpoint by default.

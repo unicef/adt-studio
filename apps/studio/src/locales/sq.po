@@ -5724,9 +5724,6 @@ msgstr "për"
 msgid "For {0}, we recommend {1}."
 msgstr "Për {0}, rekomandojmë {1}."
 
-msgid "Force layout decision"
-msgstr "Detyro zgjedhjen e paraqitjes"
-
 msgid "Foreword"
 msgstr "Parathënie"
 
