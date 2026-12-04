@@ -7,6 +7,7 @@ import { reconcileSectioningIdentities } from "@adt/pipeline"
 import { requireExistingBook } from "../utils/book-exists.js"
 import { buildOutputSources, translatedDisplayEntries } from "@adt/pipeline"
 import { retainedTranslation, isProtectedContent, retireSectionIds } from "@adt/pipeline"
+import { PageSectioningOutput } from "@adt/types"
 import { assertEditVersion } from "./catalog-output-service.js"
 import { replacementConfirmed } from "./authored-output-service.js"
 import { captureOutputReferences } from "@adt/pipeline"
@@ -14,7 +15,9 @@ import { outputSkipped } from "@adt/pipeline"
 import { retainedCoreTts, retainedEasyRead } from "@adt/pipeline"
 import { outputIdentityKey } from "@adt/pipeline"
 import { createHash } from "node:crypto"
-import { speechPageId, reconcileSpeechInputs, translateCatalog, inputSignature, reconcileTextCatalog, readOutputCatalog, buildImageInventory, selectedForGeneration, outputEvidence, assertOutputPublication, timestampInputSignature, deriveOutputStatus } from "@adt/pipeline"
+import { speechPageId, collectElementAudioTextIds, reconcileSpeechInputs, translateCatalog, inputSignature, reconcileTextCatalog, readOutputCatalog, buildImageInventory, selectedForGeneration, outputEvidence, assertOutputPublication, timestampInputSignature, deriveOutputStatus } from "@adt/pipeline"
+import { prepareSectioningRun, completeSectioning, storyboardCoverage, missingStoryboardInputMessage, createStoryboardPublication, activeSectioningPages, sectioningReplacementSignature } from "@adt/pipeline"
+import { admitSectioningRun, resetSectioningStoryboard, SectioningSafetyError } from "@adt/pipeline"
 import crypto from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
@@ -33,6 +36,7 @@ import {
 import type { LlmLogEntry, AdaptiveRateLimiter } from "@adt/llm"
 import {
   extractPDF,
+  reextractPDF,
   figureExtractionFlags,
   resolveFigureExtractionMode,
   resolveFontsCacheDir,
@@ -49,6 +53,8 @@ import {
   buildTranslationConfig,
   getBaseLanguage,
   normalizeLocale,
+  resolveBookLanguage,
+  resolvePageDirection,
   loadBookConfig,
   renderPage,
   buildRenderStrategyResolver,
@@ -106,13 +112,17 @@ import {
   buildTtsLogEntry,
   NO_SPEAKABLE_TEXT_REASON,
   classifyElevenLabsTtsError,
+  classifyTtsError,
   elevenLabsTtsRetryDelayMs,
+  openAiTtsRetryDelayMs,
+  OPENAI_TTS_MAX_RETRIES,
   ELEVENLABS_TTS_MAX_CONCURRENCY,
   ELEVENLABS_TTS_MAX_RATE_LIMIT_RETRIES,
   findAdjacentSpeechText,
   generateSpeechFile,
   generatePageSpeechFiles,
-  supportsPageBatchedSpeech,
+  isPageBatchableSpeech,
+  isBatchableSpeechEntry,
   generateWordTimestamps,
   wavDurationSeconds,
   stripEmojis,
@@ -127,6 +137,9 @@ import {
   readTypeScale,
   buildBookSummaryConfig,
   filterPageImageMeaningfulness,
+  buildHashDedupPlan,
+  sentInFirstRound,
+  settleHashDedup,
   buildMeaningfulnessConfig,
   buildMeaningfulnessImages,
   dedupAutoFigureCandidatesInStorage,
@@ -148,13 +161,12 @@ import type { ElevenLabsVoiceSettingsOverrides } from "@adt/llm"
 import { loadStyleguideContent } from "./styleguide.js"
 import { createTTSSynthesizer, createAzureTTSSynthesizer, createGeminiTTSSynthesizer, createElevenLabsTTSSynthesizer } from "@adt/llm"
 import type { TTSSynthesizer } from "@adt/llm"
-import { PIPELINE, STAGE_ORDER, PositionedTextOutput, isTtsExcluded, voiceSlotEntryId, resolveEntryVoiceSlot, sortSpeechEntries } from "@adt/types"
+import { PIPELINE, STAGE_ORDER, PositionedTextOutput, ImageClassificationOutput, isTtsExcluded, voiceSlotEntryId, resolveEntryVoiceSlot, sortSpeechEntries } from "@adt/types"
 import type { PageErrorPolicy, PageErrorAction } from "@adt/types"
 import { beginSpeechRun, endSpeechRun } from "./speech-progress.js"
 import type {
   AppConfig,
-  ImageClassificationOutput,
-  PageSectioningOutput,
+  BookMetadata,
   QuizGenerationOutput,
   WebRenderingOutput,
   ImageCaptioningOutput,
@@ -384,21 +396,23 @@ function skipMessage(
 function finishPageStep(
   progress: StageRunProgress,
   step: StepName,
-  deps: Pick<PageFailureDeps, "failedPages" | "skippedByStep">
+  deps: Pick<PageFailureDeps, "failedPages" | "skippedByStep">,
+  warning?: string,
 ): void {
   const failures = deps.failedPages.filter((f) => f.step === step)
   if (failures.length > 0) {
+    const causes = ["STORYBOARD_INPUT_CHANGED", "SECTIONING_INPUT_UNREADABLE", "VERSION_CONFLICT"].filter(code => failures.some(f => f.msg.includes(code)))
     throw new StepError(
       step,
-      `${failures.length} page(s) failed:\n${failures
-        .map((f) => `${f.pageId}: ${f.msg}`)
-        .join("\n")}`
+      // Detailed page errors remain in per-page events/logs. The aggregate
+      // stays bounded and carries the full count through HTTP/SSE translation.
+      `PIPELINE_PAGES_FAILED: ${failures.slice(0, 20).map(f => f.pageId).join(", ")}; total=${failures.length}; causes=${causes.join(",")}`
     )
   }
   progress.emit({
     type: "step-complete",
     step,
-    message: skipMessage(deps.skippedByStep, step),
+    message: warning ?? skipMessage(deps.skippedByStep, step),
   })
 }
 
@@ -939,6 +953,23 @@ const STAGE_RUNNERS: Record<StageName, RunFn> = {
  * Stage ordering comes from the shared PIPELINE definition.
  */
 export function createStageRunner(): StageRunner {
+  const runner = createAdmittedStageRunner()
+  return {
+    run(label, options, progress) {
+      const { bookDir } = resolveBookPaths(label, options.booksDir)
+      return withBookWriter(bookDir, async () => {
+        prepareSectioningRun(label, options.booksDir, options.fromStage as StageName, options.toStage as StageName, options.configPath, options.extraction)
+        const storage = createBookStorage(label, options.booksDir)
+        try {
+          admitSectioningRun(storage, label, options.booksDir, options, options.configPath, options.promptsDir)
+        } finally { storage.close() }
+        return runner.run(label, options, progress)
+      })
+    },
+  }
+}
+
+function createAdmittedStageRunner(): StageRunner {
   return {
     async run(
       label: string,
@@ -976,11 +1007,14 @@ export function createStageRunner(): StageRunner {
               runningSteps.add(event.step)
               completionStorage.markStepStarted(event.step)
             } else if (event.type === "step-complete") {
+              if (event.step === "web-rendering") {
+                event = { ...event, outputComplete: storyboardCoverage(completionStorage, activeSectioningPages(completionStorage, loadBookConfig(label, booksDir, options.configPath), bookDir).map((page) => page.pageId)).complete }
+              }
               runningSteps.delete(event.step)
               completionStorage.markStepCompleted(event.step, event.message)
             } else if (event.type === "step-skip") {
               runningSteps.delete(event.step)
-              completionStorage.markStepSkipped(event.step)
+              completionStorage.markStepSkipped(event.step, event.message)
             } else if (event.type === "step-error") {
               runningSteps.delete(event.step)
               completionStorage.recordStepError(event.step, event.error)
@@ -1084,8 +1118,9 @@ async function generateAndStoreBookOutline(
   outlineModel: LLMModel,
   progress: StageRunProgress,
   signal?: AbortSignal,
+  commitOutlineChange: (write: () => void) => void = write => write(),
 ): Promise<ReturnType<typeof readBookOutline>> {
-  progress.emit({ type: "step-start", step: "book-outline" })
+  commitOutlineChange(() => progress.emit({ type: "step-start", step: "book-outline" }))
   try {
     if (pages.length === 0) {
       throw new Error("No extracted pages are available for book-outline generation.")
@@ -1103,11 +1138,10 @@ async function generateAndStoreBookOutline(
     })
     const evidence = buildBookOutlineEvidence(evidencePages, readTypeScale(storage))
     const outline = await generateBookOutline(evidence, outlineConfig, outlineModel)
-    storage.putNodeData(BOOK_OUTLINE_NODE, BOOK_OUTLINE_ITEM, outline)
-    progress.emit({
-      type: "step-complete",
-      step: "book-outline",
-      message: `${outline.entries.length} headings`,
+    signal?.throwIfAborted()
+    commitOutlineChange(() => {
+      storage.putNodeData(BOOK_OUTLINE_NODE, BOOK_OUTLINE_ITEM, outline)
+      progress.emit({ type: "step-complete", step: "book-outline", message: `${outline.entries.length} headings` })
     })
     console.log(`[stage-run] ${label}: book outline complete (${outline.entries.length} headings)`)
     return outline
@@ -1117,6 +1151,96 @@ async function generateAndStoreBookOutline(
     console.error(`[stage-run] ${label}: book outline failed: ${msg}`)
     progress.emit({ type: "step-error", step: "book-outline", error: msg })
     throw err
+  }
+}
+
+/** Step 1 of a first extraction: read the PDF into pages, images and fonts.
+ * A retry or replace (SPEC-0003 RAC-22/23) first discards the extraction the
+ * request is bound to, under the same writer lease. */
+async function runPdfExtraction(
+  label: string,
+  options: StageRunOptions,
+  config: AppConfig,
+  storage: Storage,
+  progress: StageRunProgress
+): Promise<void> {
+  const { booksDir } = options
+  const pdfPath = path.join(path.resolve(booksDir), label, `${label}.pdf`)
+  console.log(`[stage-run] ${label}: extracting PDF from ${pdfPath}`)
+  const rerun = options.extraction?.action !== "resume" ? options.extraction : undefined
+  const extract: (...args: Parameters<typeof extractPDF>) => Promise<unknown> = rerun
+    ? (extractOptions, target, events) => reextractPDF(extractOptions, target, events, { binding: rerun, config })
+    : extractPDF
+  await extract(
+    {
+      pdfPath,
+      startPage: config.start_page,
+      endPage: config.end_page,
+      spreadMode: config.spread_mode,
+      spreadPairs: config.spread_pairs,
+      ...figureExtractionFlags(config),
+      removeWatermarks: config.remove_watermarks === true,
+      fixedLayout: isFixedLayoutBook(config),
+      fontsCacheDir: resolveFontsCacheDir(booksDir),
+    },
+    storage,
+    progress
+  )
+  console.log(`[stage-run] ${label}: PDF extraction complete`)
+}
+
+/** Step 1 of a resume (SPEC-0003 RAC-21): keep the pages the book has. The PDF
+ * and the extraction record are not read, so an older book without a record
+ * and a book whose spreads were re-applied resume too. Returns the steps that
+ * were done or skipped when the resume began; those do not run again. */
+function resumeExtraction(label: string, storage: Storage, progress: StageRunProgress): ReadonlySet<string> {
+  const settled = new Set(storage.getStepRuns().filter((run) => run.status === "done" || run.status === "skipped").map((run) => run.step))
+  if (storage.getPages().length === 0) throw new Error("No extracted pages are available to resume Extract.")
+  console.log(`[stage-run] ${label}: resuming Extract on the existing pages (settled steps: ${[...settled].join(", ") || "none"})`)
+  if (!settled.has("extract")) {
+    progress.emit({ type: "step-start", step: "extract" })
+    progress.emit({ type: "step-complete", step: "extract" })
+  }
+  return settled
+}
+
+/** The pages each image pass handles; null when the pass does not run. */
+interface ImagePassPages {
+  filter: PageData[] | null
+  meaningfulness: PageData[] | null
+  segmentation: PageData[] | null
+  cropping: PageData[] | null
+}
+
+/** A first extraction (`settled` null) runs the four passes on every page. A
+ * resume (SPEC-0003 RAC-21) starts from each page's current image list, which
+ * carries manual keep/prune decisions and the segmented/cropped entries, and
+ * never rebuilds one: only pages without a valid list (`fresh`) are filtered.
+ * Meaningfulness leaves no per-page record, so an unfinished pass re-judges
+ * every page and a finished one only the fresh pages. Segmentation and
+ * cropping skip a page that has its own record, however it was made, so no
+ * pass segments its own segments or crops its own crops. */
+function planImagePasses(
+  storage: Storage,
+  pages: PageData[],
+  results: Map<string, ImageClassificationOutput>,
+  settled: ReadonlySet<string> | null,
+): ImagePassPages {
+  if (!settled) return { filter: pages, meaningfulness: pages, segmentation: pages, cropping: pages }
+  const fresh: PageData[] = []
+  for (const page of pages) {
+    const list = ImageClassificationOutput.safeParse(storage.getLatestNodeData("image-filtering", page.pageId)?.data)
+    if (list.success) results.set(page.pageId, list.data)
+    else fresh.push(page)
+  }
+  const runs = (step: StepName) => !settled.has(step) || fresh.length > 0
+  // Any version counts, including one a manual segment apply wrote.
+  const without = (node: string) => pages.filter((page) => storage.getSelectedNodeVersion(node, page.pageId) === null)
+  return {
+    filter: runs("image-filtering") ? fresh : null,
+    meaningfulness: !settled.has("image-meaningfulness") ? pages : fresh.length > 0 ? fresh : null,
+    segmentation: runs("image-segmentation") ? without("image-segmentation") : null,
+    cropping: runs("image-cropping") ? without("image-cropping") : null,
   }
 }
 
@@ -1130,27 +1254,13 @@ async function runExtractStep(
   const storage = createBookStorage(label, booksDir)
 
   try {
-    const pdfPath = path.join(path.resolve(booksDir), label, `${label}.pdf`)
     const config = loadBookConfig(label, booksDir, configPath)
 
-    // Step 1: Extract PDF
-    console.log(`[stage-run] ${label}: extracting PDF from ${pdfPath}`)
-    await extractPDF(
-      {
-        pdfPath,
-        startPage: config.start_page,
-        endPage: config.end_page,
-        spreadMode: config.spread_mode,
-        spreadPairs: config.spread_pairs,
-        ...figureExtractionFlags(config),
-        removeWatermarks: config.remove_watermarks === true,
-        fixedLayout: isFixedLayoutBook(config),
-        fontsCacheDir: resolveFontsCacheDir(booksDir),
-      },
-      storage,
-      progress
-    )
-    console.log(`[stage-run] ${label}: PDF extraction complete`)
+    // Step 1: Extract PDF, or on a resume keep the existing pages. The steps
+    // below are shared: a resume only skips the ones already done or skipped.
+    const settled = options.extraction?.action === "resume" ? resumeExtraction(label, storage, progress) : null
+    if (!settled) await runPdfExtraction(label, options, config, storage, progress)
+    const pending = (step: StepName) => !settled?.has(step)
 
     // Step 2: Extract Metadata
     const metadataConfig = buildMetadataConfig(config)
@@ -1190,57 +1300,65 @@ async function runExtractStep(
     })
 
     const pages = storage.getPages()
-    const metadataPages = pages.slice(0, DEFAULT_METADATA_PAGES)
-    const pageInputs = metadataPages.map((page) => ({
-      pageNumber: page.pageNumber,
-      text: page.text,
-      imageBase64: storage.getPageImageBase64(page.pageId),
-    }))
+    let metadataResult: BookMetadata | null | undefined
+    if (pending("metadata")) {
+      const metadataPages = pages.slice(0, DEFAULT_METADATA_PAGES)
+      const pageInputs = metadataPages.map((page) => ({
+        pageNumber: page.pageNumber,
+        text: page.text,
+        imageBase64: storage.getPageImageBase64(page.pageId),
+      }))
 
-    console.log(`[stage-run] ${label}: extracting metadata from ${metadataPages.length} pages`)
-    progress.emit({ type: "step-start", step: "metadata" })
-    const metadataResult = await extractMetadata(
-      pageInputs,
-      metadataConfig,
-      metadataModel
-    )
-    storage.putNodeData("metadata", "book", metadataResult)
-    progress.emit({ type: "step-complete", step: "metadata" })
-    console.log(`[stage-run] ${label}: metadata complete (lang=${metadataResult.language_code})`)
+      console.log(`[stage-run] ${label}: extracting metadata from ${metadataPages.length} pages`)
+      progress.emit({ type: "step-start", step: "metadata" })
+      metadataResult = await extractMetadata(
+        pageInputs,
+        metadataConfig,
+        metadataModel
+      )
+      storage.putNodeData("metadata", "book", metadataResult)
+      progress.emit({ type: "step-complete", step: "metadata" })
+      console.log(`[stage-run] ${label}: metadata complete (lang=${metadataResult.language_code})`)
+    } else {
+      // Later steps read the stored result, as the book-summary route does.
+      metadataResult = storage.getLatestNodeData("metadata", "book")?.data as BookMetadata | null | undefined
+    }
 
     // Step 3: Book summary from raw page text (no sectioning required). Written
     // in the book's detected language (just extracted above), not English.
-    progress.emit({ type: "step-start", step: "book-summary" })
-    try {
-      const summaryLanguage = normalizeLocale(
-        config.editing_language ?? metadataResult.language_code ?? "en"
-      )
-      const bookSummaryConfig = buildBookSummaryConfig(config, summaryLanguage)
-      const summaryModel = createLLMModel({
-        modelId: bookSummaryConfig.modelId,
-        cacheDir,
-        promptEngine,
-        rateLimiter,
-        onLog: onLlmLog,
-        providerCredentials: llmCredentials,
-        signal: options.signal,
-      })
-      const summaryPages = pages.map((page) => ({
-        pageNumber: page.pageNumber,
-        text: page.text,
-      }))
-      const summaryResult = await generateBookSummary(summaryPages, bookSummaryConfig, summaryModel)
-      storage.putNodeData("book-summary", "book", summaryResult)
-      progress.emit({ type: "step-complete", step: "book-summary" })
-      console.log(`[stage-run] ${label}: book summary complete`)
-    } catch (err) {
-      // A cancel aborts the summary LLM call — re-throw without emitting
-      // step-error so the run tears down cleanly rather than showing a failure.
-      if (isCancellation(err, [options.signal])) throw err
-      const msg = toErrorMessage(err)
-      console.error(`[stage-run] ${label}: book summary failed: ${msg}`)
-      progress.emit({ type: "step-error", step: "book-summary", error: msg })
-      throw err
+    if (pending("book-summary")) {
+      progress.emit({ type: "step-start", step: "book-summary" })
+      try {
+        const summaryLanguage = normalizeLocale(
+          config.editing_language ?? metadataResult?.language_code ?? "en"
+        )
+        const bookSummaryConfig = buildBookSummaryConfig(config, summaryLanguage)
+        const summaryModel = createLLMModel({
+          modelId: bookSummaryConfig.modelId,
+          cacheDir,
+          promptEngine,
+          rateLimiter,
+          onLog: onLlmLog,
+          providerCredentials: llmCredentials,
+          signal: options.signal,
+        })
+        const summaryPages = pages.map((page) => ({
+          pageNumber: page.pageNumber,
+          text: page.text,
+        }))
+        const summaryResult = await generateBookSummary(summaryPages, bookSummaryConfig, summaryModel)
+        storage.putNodeData("book-summary", "book", summaryResult)
+        progress.emit({ type: "step-complete", step: "book-summary" })
+        console.log(`[stage-run] ${label}: book summary complete`)
+      } catch (err) {
+        // A cancel aborts the summary LLM call — re-throw without emitting
+        // step-error so the run tears down cleanly rather than showing a failure.
+        if (isCancellation(err, [options.signal])) throw err
+        const msg = toErrorMessage(err)
+        console.error(`[stage-run] ${label}: book summary failed: ${msg}`)
+        progress.emit({ type: "step-error", step: "book-summary", error: msg })
+        throw err
+      }
     }
 
     // Step 4: Build one book-wide semantic outline before page sectioning.
@@ -1255,15 +1373,17 @@ async function runExtractStep(
       providerCredentials: llmCredentials,
       signal: options.signal,
     })
-    await generateAndStoreBookOutline(
-      label,
-      pages,
-      storage,
-      outlineConfig,
-      outlineModel,
-      progress,
-      options.signal,
-    )
+    if (pending("book-outline")) {
+      await generateAndStoreBookOutline(
+        label,
+        pages,
+        storage,
+        outlineConfig,
+        outlineModel,
+        progress,
+        options.signal,
+      )
+    }
 
     // Step 5: Per-page image classification runs as four sequential passes,
     // each with its own progress reporting so the UI reflects real timing.
@@ -1327,29 +1447,33 @@ async function runExtractStep(
       stepController,
     })
 
-    await runFilterPass(
-      label, pages, storage, imageClassifyConfig,
-      effectiveConcurrency, pageResults, pageFailureDeps, progress
-    )
+    const passPages = planImagePasses(storage, pages, pageResults, settled)
 
-    if (!stepController.signal.aborted) {
+    if (passPages.filter) {
+      await runFilterPass(
+        label, passPages.filter, storage, imageClassifyConfig,
+        effectiveConcurrency, pageResults, pageFailureDeps, progress
+      )
+    }
+
+    if (passPages.meaningfulness && !stepController.signal.aborted) {
       await runMeaningfulnessPass(
-        label, pages, storage, meaningfulnessConfig, meaningfulnessModel,
+        label, passPages.meaningfulness, storage, meaningfulnessConfig, meaningfulnessModel,
         resolveFigureExtractionMode(config) === "auto",
         effectiveConcurrency, pageResults, pageFailureDeps, progress
       )
     }
 
-    if (!stepController.signal.aborted) {
+    if (passPages.segmentation && !stepController.signal.aborted) {
       await runSegmentationPass(
-        label, pages, storage, segmentationConfig, segmentationModel,
+        label, passPages.segmentation, storage, segmentationConfig, segmentationModel,
         effectiveConcurrency, pageResults, progress, options.signal
       )
     }
 
-    if (!stepController.signal.aborted) {
+    if (passPages.cropping && !stepController.signal.aborted) {
       await runCroppingPass(
-        label, pages, storage, croppingConfig, croppingModel,
+        label, passPages.cropping, storage, croppingConfig, croppingModel,
         effectiveConcurrency, pageResults, progress, options.signal
       )
     }
@@ -1388,18 +1512,64 @@ async function runSectioningStep(
   const storage = createBookStorage(label, booksDir)
 
   try {
-    const allPages = storage.getPages()
-    const previous = new Map(allPages.map((page) => [page.pageId, storage.getLatestNodeData("page-sectioning", page.pageId)]))
-    const pages = allPages.filter((page) => {
-      const row = previous.get(page.pageId)
-      return !row || !isProtectedContent(row.data as { source?: "ai" | "manual" }) || replacementConfirmed(options, "page-sectioning", page.pageId, row.version)
-    })
+    const { config, allPages, pages, inputSignature: admittedSignature } = admitSectioningRun(storage, label, booksDir, options, configPath, promptsDir)
+    const inputSignature = () => sectioningReplacementSignature(storage, label, booksDir, configPath, promptsDir)
+    let runInputSignature = admittedSignature
+    const assertRunInputs = () => {
+      if (inputSignature() !== runInputSignature) {
+        throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Sectioning inputs changed. The generated result was not saved; retry against current inputs.")
+      }
+    }
+    const unreadable = new Set<string>()
+    const previous = new Map(allPages.map((page) => {
+      try {
+        const row = storage.getLatestNodeData("page-sectioning", page.pageId)
+        if (storage.getSelectedNodeVersion("page-sectioning", page.pageId) !== null && !PageSectioningOutput.safeParse(row?.data).success) unreadable.add(page.pageId)
+        return [page.pageId, row] as const
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error
+        unreadable.add(page.pageId)
+        return [page.pageId, null] as const
+      }
+    }))
+    const selectedIds = new Set(pages.map(page => page.pageId))
+    const retainedUnreadable = [...unreadable].filter(pageId => !selectedIds.has(pageId))
+    const retainedWarning = retainedUnreadable.length ? `SECTIONING_INPUT_UNREADABLE: ${retainedUnreadable.slice(0, 20).join(", ")}; total=${retainedUnreadable.length}` : undefined
     if (!pages.length) {
-      progress.emit({ type: "step-skip", step: "page-sectioning" })
+      options.signal?.throwIfAborted()
+      progress.emit({ type: "step-skip", step: "page-sectioning", message: retainedWarning })
       progress.emit({ type: "step-skip", step: "translation" })
       return
     }
-    const config = loadBookConfig(label, booksDir, configPath)
+    const stepStatus = new Map(storage.getStepRuns().map((run) => [run.step, run.status]))
+    const outlineStepStatus = stepStatus.get("book-outline")
+    const outlineStepComplete = outlineStepStatus === "done" || outlineStepStatus === "skipped"
+    let bookOutline = outlineStepComplete ? readBookOutline(storage) : null
+    // Deterministic prerequisite refusal must precede the confirmed reset.
+    // A later provider failure still retains a valid committed reset.
+    if (!bookOutline) {
+      const extractStage = PIPELINE.find((stage) => stage.name === "extract")
+      const incompletePrerequisites = (extractStage?.steps ?? [])
+        .filter((step) => step.name !== "book-outline")
+        .filter((step) => {
+          const status = stepStatus.get(step.name)
+          return status !== "done" && status !== "skipped"
+        })
+        .map((step) => step.name)
+      if (incompletePrerequisites.length > 0) {
+        throw new Error(
+          "Cannot rebuild the book outline before Extract prerequisites complete: " +
+          incompletePrerequisites.join(", "),
+        )
+      }
+    }
+    const previousVersions = new Map(pages.map((page) => [page.pageId, storage.getSelectedNodeVersion("page-sectioning", page.pageId)]))
+    options.signal?.throwIfAborted()
+    resetSectioningStoryboard(storage, options, sectioningReplacementSignature(storage, label, booksDir, configPath, promptsDir))
+    const outputVersions = new Map(pages.map(({ pageId }) => [pageId, [
+      storage.getSelectedNodeVersion("web-rendering", pageId),
+      storage.getSelectedNodeVersion("fixed-layout-sectioning", pageId),
+    ]]))
     const cacheDir = path.join(path.resolve(booksDir), label, ".cache")
     const bookPromptsDir = path.join(path.resolve(booksDir), label, "prompts")
     const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: config.base_prompt_model })
@@ -1430,6 +1600,7 @@ async function runSectioningStep(
     const sourceLanguage = metadata?.language_code ?? null
 
     const pageSectioningConfig = buildPageSectioningConfig(config)
+    const pageDirection = resolvePageDirection(resolveBookLanguage(storage, config), config.output_languages)
     const translationConfig = buildTranslationConfig(config, sourceLanguage)
 
     const structuringModel = createLLMModel({
@@ -1454,28 +1625,7 @@ async function runSectioningStep(
         })
       : null
 
-    const stepStatus = new Map(storage.getStepRuns().map((run) => [run.step, run.status]))
-    const outlineStepStatus = stepStatus.get("book-outline")
-    const outlineStepComplete = outlineStepStatus === "done" || outlineStepStatus === "skipped"
-    let bookOutline = outlineStepComplete ? readBookOutline(storage) : null
-    // Split/merge projects deliberately discard part-local outlines. Rebuild
-    // the authoritative hierarchy from the assembled stored pages here so a
-    // Sectioning run never has to invoke (and clear data through) Extract.
     if (!bookOutline) {
-      const extractStage = PIPELINE.find((stage) => stage.name === "extract")
-      const incompletePrerequisites = (extractStage?.steps ?? [])
-        .filter((step) => step.name !== "book-outline")
-        .filter((step) => {
-          const status = stepStatus.get(step.name)
-          return status !== "done" && status !== "skipped"
-        })
-        .map((step) => step.name)
-      if (incompletePrerequisites.length > 0) {
-        throw new Error(
-          "Cannot rebuild the book outline before Extract prerequisites complete: " +
-          incompletePrerequisites.join(", "),
-        )
-      }
       const outlineConfig = buildBookOutlineConfig(config)
       const outlineModel = createLLMModel({
         modelId: outlineConfig.modelId,
@@ -1494,6 +1644,14 @@ async function runSectioningStep(
         outlineModel,
         progress,
         options.signal,
+        write => {
+          // Progress persists through its own connection under the shared writer.
+          // Only our own synchronous outline write may advance the snapshot.
+          // Never adopt another writer's inputs across a provider await.
+          assertRunInputs()
+          write()
+          runInputSignature = inputSignature()
+        },
       )
     }
     const totalPages = pages.length
@@ -1530,6 +1688,7 @@ async function runSectioningStep(
             imageBase64: storage.getImageBase64(imageId),
           }))
 
+          if (unreadable.has(page.pageId)) throw new Error(`SECTIONING_INPUT_UNREADABLE: ${page.pageId}`)
           const generatedSectioning = await sectionPage(
             {
               pageId: page.pageId,
@@ -1538,6 +1697,7 @@ async function runSectioningStep(
               imageBase64: storage.getPageImageBase64(page.pageId),
               availableImages,
               outline: outlineContextForPage(bookOutline, page.pageId),
+              pageDirection,
             },
             pageSectioningConfig,
             structuringModel,
@@ -1572,8 +1732,14 @@ async function runSectioningStep(
           }
           options.signal?.throwIfAborted()
           const tocRetirement = withSourceGenerationTracking(storage, () => {
+            assertRunInputs()
+            const resetVersions = outputVersions.get(page.pageId)!
+            if (storage.getSelectedNodeVersion("web-rendering", page.pageId) !== resetVersions[0]
+              || storage.getSelectedNodeVersion("fixed-layout-sectioning", page.pageId) !== resetVersions[1]) {
+              throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Storyboard changed after the confirmed reset. Saved content is retained.")
+            }
             const before = previous.get(page.pageId)
-            assertEditVersion(storage.getLatestNodeData("page-sectioning", page.pageId)?.version, before?.version ?? 0)
+            assertEditVersion(storage.getSelectedNodeVersion("page-sectioning", page.pageId) ?? undefined, previousVersions.get(page.pageId) ?? 0)
             const reconciled = reconcileSectioningIdentities(storage, page.pageId, result)
             const sections = reconciled.sections
             const active = new Set(sections.map(section => section.sectionId))
@@ -1588,7 +1754,7 @@ async function runSectioningStep(
             // Return the exact version produced by this synchronous transaction.
             // The caller advances consent only after SQLite commits successfully.
             return ownsTocChange && consent ? { consent, version: storage.getLatestNodeData("toc-generation", "book")!.version } : undefined
-          })
+          }, [page.pageId])
           if (tocRetirement) tocRetirement.consent.version = tocRetirement.version
         } catch (err) {
           const step = err instanceof StepError ? err.step : "page-sectioning"
@@ -1603,12 +1769,14 @@ async function runSectioningStep(
       throw new StepError("page-sectioning", "Stopped by a page-error decision")
     }
 
-    finishPageStep(progress, "page-sectioning", pageFailureDeps)
+    finishPageStep(progress, "page-sectioning", pageFailureDeps, retainedWarning)
     if (translationConfig) {
       finishPageStep(progress, "translation", pageFailureDeps)
     } else {
       progress.emit({ type: "step-skip", step: "translation" })
     }
+    options.signal?.throwIfAborted()
+    if (failedPages.length === 0 && skippedByStep.size === 0 && !retainedWarning) completeSectioning(label, booksDir, config, configPath)
   } finally {
     storage.close()
   }
@@ -1621,11 +1789,59 @@ async function runStoryboardStep(
 ): Promise<void> {
   const { booksDir, promptsDir, webAssetsDir, configPath } = options
 
-  const storage = createBookStorage(label, booksDir)
+  const baseStorage = createBookStorage(label, booksDir)
+  let publication: ReturnType<typeof createStoryboardPublication>
+  try { publication = createStoryboardPublication(baseStorage, label, booksDir, configPath) } catch (err) { baseStorage.close(); throw err }
+  const finishPublication = () => {
+    try { publication.publish() }
+    catch (error) {
+      // A prior page error may already have removed this step from the outer
+      // running set. Persist the final publication refusal for reload as well
+      // as the live stream, without replacing provider diagnostics generally.
+      if (error instanceof SectioningSafetyError) progress.emit({ type: "step-error", step: "web-rendering", error: error.message })
+      throw error
+    }
+  }
+  const storage = publication.storage
   let visualRefinement: VisualRefinementDeps | undefined
 
   try {
     const config = loadBookConfig(label, booksDir, configPath)
+
+    if (isFixedLayoutBook(config)) {
+      const pages = storage.getPages()
+      const totalPages = pages.length
+      // Fixed-layout: build the positioned tree (into `fixed-layout-sectioning`)
+      // and render from it, driven off the positioned-text + image-filtering
+      // data the extract step already wrote. No LLM call. This is the
+      // web-rendering step only — the semantic `page-sectioning` is owned and
+      // already produced by the sectioning stage, so we don't re-emit its
+      // progress here (that would wrongly re-mark the sectioning stage running).
+      console.log(`[stage-run] ${label}: fixed-layout rendering for ${totalPages} pages`)
+      progress.emit({ type: "step-start", step: "web-rendering" })
+      const { processFixedLayoutPages } = await import("@adt/pipeline")
+      if (options.signal?.aborted) throw new RunCancelledError()
+      const imageUrlPrefix = `/api/books/${label}/images`
+      const unavailable: string[] = []
+      await processFixedLayoutPages(storage, imageUrlPrefix, undefined, {
+        signal: options.signal,
+        onPage: (id) => {
+          if (options.signal?.aborted) throw new RunCancelledError()
+          publication.publishPage(id)
+          progress.emit({ type: "step-progress", step: "web-rendering", message: id, publishedPageId: publication.layoutSwitch ? undefined : id })
+        },
+        onUnavailable: (id) => {
+          unavailable.push(id)
+          progress.emit({ type: "step-progress", step: "web-rendering", message: `STORYBOARD_PAGE_INPUT_MISSING: ${id}` })
+        },
+      })
+      if (options.signal?.aborted) throw new RunCancelledError()
+      finishPublication()
+      if (unavailable.length) throw new StepError("web-rendering", missingStoryboardInputMessage(unavailable))
+      progress.emit({ type: "step-complete", step: "web-rendering" })
+      console.log(`[stage-run] ${label}: fixed-layout rendering complete`)
+      return
+    }
 
     const styleguideContent = loadStyleguideContent(
       config.styleguide,
@@ -1636,6 +1852,7 @@ async function runStoryboardStep(
 
     // Render config is always needed
     const resolveRenderConfig = buildRenderStrategyResolver(config)
+    const pageDirection = resolvePageDirection(resolveBookLanguage(storage, config), config.output_languages)
 
     // Shared infrastructure for LLM calls
     const cacheDir = path.join(path.resolve(booksDir), label, ".cache")
@@ -1702,6 +1919,7 @@ async function runStoryboardStep(
             const hash = crypto.createHash("sha256").update(base64).digest("hex").slice(0, 16)
             storage.putDebugImage(hash, Buffer.from(base64, "base64"))
           },
+          language: resolveBookLanguage(storage, config),
         }
       }
     }
@@ -1712,29 +1930,6 @@ async function runStoryboardStep(
     const effectiveConcurrency = config.concurrency ?? 32
     // Book typography (editable size-per-role map) — resolve once, share with all pages.
     const typography = readTypography(storage)
-
-    if (isFixedLayoutBook(config)) {
-      // Fixed-layout: build the positioned tree (into `fixed-layout-sectioning`)
-      // and render from it, driven off the positioned-text + image-filtering
-      // data the extract step already wrote. No LLM call. This is the
-      // web-rendering step only — the semantic `page-sectioning` is owned and
-      // already produced by the sectioning stage, so we don't re-emit its
-      // progress here (that would wrongly re-mark the sectioning stage running).
-      console.log(`[stage-run] ${label}: fixed-layout rendering for ${totalPages} pages`)
-      progress.emit({ type: "step-start", step: "web-rendering" })
-      const { processFixedLayoutPages } = await import("@adt/pipeline")
-      const imageUrlPrefix = `/api/books/${label}/images`
-      // Keep the rendering/tree pair intact on a failed synchronous publication.
-      // This is the pair-retention rule from PR #884, without its mode lifecycle.
-      storage.transaction(() => {
-        options.signal?.throwIfAborted()
-        processFixedLayoutPages(storage, imageUrlPrefix)
-        options.signal?.throwIfAborted()
-      })
-      progress.emit({ type: "step-complete", step: "web-rendering" })
-      console.log(`[stage-run] ${label}: fixed-layout rendering complete`)
-      return
-    }
 
     console.log(
       `[stage-run] ${label}: rendering storyboard for ${totalPages} pages (concurrency=${effectiveConcurrency})`
@@ -1747,7 +1942,9 @@ async function runStoryboardStep(
     // "Starting…" on slow or retry-heavy models.
     progress.emit({ type: "step-start", step: "web-rendering" })
 
-    await ensureBookGoogleFontsCached(storage, resolveFontsCacheDir(booksDir))
+    // Font registry maintenance is an admitted book write, not staged page
+    // output. Keep the publication wrapper restricted to HTML/tree pairs.
+    await ensureBookGoogleFontsCached(baseStorage, resolveFontsCacheDir(booksDir))
 
     let completedRendering = 0
     const failedPages: FailedPage[] = []
@@ -1768,22 +1965,17 @@ async function runStoryboardStep(
         try {
           if (options.signal?.aborted) throw new RunCancelledError()
 
-          const structuringRow = storage.getLatestNodeData("page-sectioning", page.pageId)
-          if (!structuringRow) {
-            console.log(
-              `[stage-run] ${label}: skipping ${page.pageId} (no page-sectioning)`
-            )
-            completedRendering++
-            progress.emit({
-              type: "step-progress",
-              step: "web-rendering",
-              message: `${completedRendering}/${totalPages}`,
-              page: completedRendering,
-              totalPages,
-            })
+          let structuringRow: ReturnType<Storage["getLatestNodeData"]> = null
+          try { structuringRow = storage.getLatestNodeData("page-sectioning", page.pageId) } catch (error) { if (!(error instanceof SyntaxError)) throw error }
+          const parsedSectioning = PageSectioningOutput.safeParse(structuringRow?.data)
+          if (!parsedSectioning.success) {
+            const skipped = skippedByStep.get("web-rendering") ?? new Set<string>()
+            skipped.add(page.pageId)
+            skippedByStep.set("web-rendering", skipped)
+            progress.emit({ type: "step-progress", step: "web-rendering", message: `STORYBOARD_PAGE_INPUT_MISSING: ${page.pageId}`, page: ++completedRendering, totalPages })
             return
           }
-          const sectioning = structuringRow.data as PageSectioningOutput
+          const sectioning = parsedSectioning.data
           assertReflowableSectioning(sectioning)
 
           const imageClassificationRow = storage.getLatestNodeData(
@@ -1801,7 +1993,9 @@ async function runStoryboardStep(
           const renderImages = new Map<string, { base64: string; width?: number; height?: number }>()
           for (const imageId of unprunedImageIds) {
             if (options.signal?.aborted) throw new RunCancelledError()
-            const dims = pageDims.get(imageId)
+            // Images added to this page in Extract from another page keep
+            // their own page_id, so they are not in pageDims.
+            const dims = pageDims.get(imageId) ?? storage.getImageDimensions(imageId)
             renderImages.set(imageId, { base64: storage.getImageBase64(imageId), width: dims?.width, height: dims?.height })
           }
           // Sections can reference images extracted on other pages (cross-page
@@ -1839,6 +2033,7 @@ async function runStoryboardStep(
               styleguide: styleguideContent,
               bookFonts: buildBookFontsPromptContext(storage),
               typography,
+              pageDirection,
             },
             resolveRenderConfig,
             resolveRenderModel,
@@ -1847,11 +2042,14 @@ async function runStoryboardStep(
             { signal: options.signal },
           )
           if (options.signal?.aborted) throw new RunCancelledError()
-          putReflowableRendering(storage, page.pageId, renderResult)
+          // Publication retires the positioned tree atomically with this HTML.
+          storage.putNodeData("web-rendering", page.pageId, renderResult)
+          publication.publishPage(page.pageId)
           completedRendering++
           progress.emit({
             type: "step-progress",
             step: "web-rendering",
+            publishedPageId: publication.layoutSwitch ? undefined : page.pageId,
             message: `${completedRendering}/${totalPages}`,
             page: completedRendering,
             totalPages,
@@ -1862,6 +2060,7 @@ async function runStoryboardStep(
               `[stage-run] ${label}: ${page.pageId} failed at web-rendering: ${toErrorMessage(err)}`
             )
           }
+          publication.discardPage(page.pageId)
           await reportPageFailure(pageFailureDeps, progress, "web-rendering", page.pageId, err)
         }
       },
@@ -1872,6 +2071,10 @@ async function runStoryboardStep(
       throw new StepError("web-rendering", "Stopped by a page-error decision")
     }
 
+    if (options.signal?.aborted) throw new RunCancelledError()
+    // The publisher names the actual unfinished pages and keeps a layout
+    // switch atomic, including failed, skipped and missing-input pages.
+    finishPublication()
     finishPageStep(progress, "web-rendering", pageFailureDeps)
     console.log(`[stage-run] ${label}: storyboard complete`)
   } finally {
@@ -2702,6 +2905,7 @@ async function runTranslateStep(
       : path.resolve(process.cwd(), "config")
     const profiles = loadCoreTtsProfiles(coreTtsConfigDir)
     const sourceDisplayEntries = translationEntries
+    const authoredElementAudioIds = collectElementAudioTextIds(storage)
     const sourcePrepBefore = readRunOutputs(label, options, storage)
     const sourcePrepVersion = storage.getLatestNodeData("core-tts-catalog", language)?.version
     const sourceCoreTts = await prepareCoreTtsCatalog({
@@ -2714,6 +2918,7 @@ async function runTranslateStep(
       llmModel: coreTtsModel,
       previous: retainedCoreTts(storage, language, sourceDisplayEntries.map((entry) => entry.id)),
       scope: options.outputScope, signal: options.signal,
+      authoredElementAudioIds,
     })
     options.signal?.throwIfAborted()
     const sourcePrepIdentities = sourcePrepBefore.filter(status => status.identity.kind === "preparation" && status.identity.language === language).map(status => status.identity)
@@ -2751,6 +2956,7 @@ async function runTranslateStep(
         previous: retainedCoreTts(storage, lang, targetDisplayEntries.map((entry) => entry.id)),
         scope: options.outputScope, signal: options.signal,
         sourceContext,
+        authoredElementAudioIds,
       })
       options.signal?.throwIfAborted()
       const targetPrepIdentities = targetPrepBefore.filter(status => status.identity.kind === "preparation" && status.identity.language === lang).map(status => status.identity)
@@ -3088,12 +3294,13 @@ async function runSpeechStep(
     // Expose the (live-mutated) result arrays so GET /tts can serve a
     // progressive snapshot while this run is active. Cleared in `finally`.
     beginSpeechRun(label, ttsResultsByLang, failedByLang)
+    const authoredElementAudioIds = collectElementAudioTextIds(storage)
 
     for (const lang of outputLanguages) {
       const existingSpeechEntries = getExistingSpeechEntries(storage, lang)
 
       const entries = getReadyCoreTtsEntries(storage, lang)
-      const pageById = new Map(capturedOutputs.filter((output) => output.identity.kind === "preparation" && output.identity.language === lang).map((output) => [output.identity.id, speechPageId(output.identity.id, output.pageIds)]))
+      const pageById = new Map(capturedOutputs.filter((output) => output.identity.kind === "preparation" && output.identity.language === lang).map((output) => [output.identity.id, speechPageId(output.identity.id, output.pageIds, authoredElementAudioIds)]))
       if (entries.length === 0) {
         console.warn(`[stage-run] ${label}: no ready Core TTS entries for ${lang}, skipping TTS for this language`)
         continue
@@ -3114,10 +3321,7 @@ async function runSpeechStep(
         // can route to a different provider than its language's primary.
         .map((item) => ({
           ...item,
-          batchThisVoice:
-            batchByPage &&
-            item.profile.provider === "gemini" &&
-            supportsPageBatchedSpeech(lang),
+          batchThisVoice: batchByPage && isPageBatchableSpeech(item.profile.provider, lang, config.speech),
         }))
 
       for (const { slot, profile, batchThisVoice } of configuredVoices) {
@@ -3133,7 +3337,7 @@ async function runSpeechStep(
         const entry = entries[entryIndex]
         // Excluded entries get no audio at all — not generated, not reused
         // into the new TTS output version.
-        if (isTtsExcluded(entry.id, config.speech)) continue
+        if (isTtsExcluded(entry.id, config.speech, authoredElementAudioIds)) continue
         languageTextMap.set(entry.id, entry.text)
 
         for (const { slot, profile, batchThisVoice } of configuredVoices) {
@@ -3172,7 +3376,7 @@ async function runSpeechStep(
                 model: providerModel,
                 voice,
                 voiceLabel,
-                entries: entries.filter((candidate) => pageById.get(candidate.id) === pageKey && !isTtsExcluded(candidate.id, config.speech)),
+                entries: entries.filter((candidate) => pageById.get(candidate.id) === pageKey && !isTtsExcluded(candidate.id, config.speech, authoredElementAudioIds)),
                 publishIds: new Set<string>(),
               }
               pageGroups.set(groupKey, group)
@@ -3183,8 +3387,7 @@ async function runSpeechStep(
 
           // Record the context actually synthesized, including cache reuse. A
           // page preference without an alignment credential uses item inputs.
-          const pageBatchFallback = config.speech?.batch_by_page && !openaiApiKey && provider === "gemini" &&
-            supportsPageBatchedSpeech(lang) && pageById.get(entry.id) !== undefined && !entry.id.endsWith("_easy_read")
+          const pageBatchFallback = !openaiApiKey && isBatchableSpeechEntry(pageById.get(entry.id), provider, lang, config.speech)
             ? "single-item" as const : undefined
           const outputFormat = resolveSpeechFormat(provider, config.speech?.format)
           // OpenAI consumes instructions via its `instructions` field; Gemini embeds
@@ -3200,11 +3403,11 @@ async function runSpeechStep(
           // the cache key stays in sync with canReuseSpeechEntry.
           const previousText =
             provider === "elevenlabs" && config.speech?.elevenlabs_use_context
-              ? findAdjacentSpeechText(entries, entryIndex, -1, config.speech)
+              ? findAdjacentSpeechText(entries, entryIndex, -1, config.speech, authoredElementAudioIds)
               : undefined
           const nextText =
             provider === "elevenlabs" && config.speech?.elevenlabs_use_context
-              ? findAdjacentSpeechText(entries, entryIndex, 1, config.speech)
+              ? findAdjacentSpeechText(entries, entryIndex, 1, config.speech, authoredElementAudioIds)
               : undefined
           const existingEntry = existingSpeechEntries.get(slotEntryId)
 
@@ -3562,6 +3765,28 @@ async function runSpeechStep(
               throw err
             }
 
+            // OpenAI: dropped connections, no-response timeouts, 429 and 5xx
+            // are transient. They arrive in bursts (a network blip fails every
+            // in-flight request at once), so retry with jittered backoff
+            // instead of losing the entry on its first attempt (#1067).
+            if (provider === "openai") {
+              const kind = classifyTtsError(msg)
+              if (
+                kind !== "permanent" &&
+                !options.signal?.aborted &&
+                attemptCount <= OPENAI_TTS_MAX_RETRIES
+              ) {
+                const retryDelayMs = openAiTtsRetryDelayMs(attemptCount)
+                console.warn(
+                  `[stage-run] ${label}: OpenAI TTS ${kind === "rate-limit" ? "rate limited" : "transient error"} for ${item.textId} (${item.language}); retrying ${attemptCount + 1}/${OPENAI_TTS_MAX_RETRIES + 1} in ${retryDelayMs}ms: ${msg}`
+                )
+                await sleep(retryDelayMs, options.signal)
+                if (options.signal?.aborted) throw new RunCancelledError()
+                continue
+              }
+              throw err
+            }
+
             const rateLimited =
               provider === "gemini" && isGeminiTtsRateLimitMessage(msg)
             const transient =
@@ -3857,6 +4082,18 @@ async function runSpeechStep(
   }
 }
 
+/** What each image pass reads. Segments and crops are made by the later passes
+ * or by the user, and uploads by the user: meaningfulness judges, and
+ * segmentation splits, only images that came from the PDF, and cropping adds
+ * the segments. So a resumed pass (SPEC-0003 RAC-21) never prunes, segments or
+ * crops what an earlier pass or the user produced. On a first extraction no
+ * other image exists when each pass runs, so this selects every image. */
+const PDF_IMAGE_SOURCES: ReadonlySet<string> = new Set(["page", "extract"])
+const CROPPABLE_IMAGE_SOURCES: ReadonlySet<string> = new Set([...PDF_IMAGE_SOURCES, "segment"])
+function pageImagesFrom(storage: Storage, pageId: string, sources: ReadonlySet<string>) {
+  return storage.getPageImages(pageId, true).filter((image) => sources.has(image.storedAsset?.source ?? ""))
+}
+
 async function runFilterPass(
   label: string,
   pages: PageData[],
@@ -3936,24 +4173,16 @@ async function runMeaningfulnessPass(
   const total = pages.length
   let completed = 0
   progress.emit({ type: "step-start", step: "image-meaningfulness" })
-  await processWithConcurrency(
-    pages,
-    concurrency,
-    async (page) => {
-    const existing = results.get(page.pageId)
-    if (!existing) {
-      completed++
-      progress.emit({
-        type: "step-progress",
-        step: "image-meaningfulness",
-        message: `${completed}/${total}`,
-        page: completed,
-        totalPages: total,
-      })
-      return
-    }
+  // Identical bytes on several pages are judged once: only the first copy
+  // goes to the model, and its verdict is copied onto the others afterwards.
+  const dedupPlan = buildHashDedupPlan(storage, pages, (pageId) => results.get(pageId), PDF_IMAGE_SOURCES)
+  const judgedPages = new Set<string>()
+  /** Judge one page's images that `include` accepts; false when the page failed (reported for a skip/stop decision). */
+  const judgePage = async (page: PageData, include: (imageId: string) => boolean): Promise<boolean> => {
+    const existing = results.get(page.pageId)!
     try {
-      const unprunedImages = buildMeaningfulnessImages(storage, page.pageId, existing)
+      const fromPdf = new Set(pageImagesFrom(storage, page.pageId, PDF_IMAGE_SOURCES).map((image) => image.imageId))
+      const unprunedImages = buildMeaningfulnessImages(storage, page.pageId, existing, (imageId) => fromPdf.has(imageId) && include(imageId))
 
       if (unprunedImages.length > 0) {
         const updated = await filterPageImageMeaningfulness(
@@ -3970,9 +4199,19 @@ async function runMeaningfulnessPass(
         results.set(page.pageId, updated)
         storage.putNodeData("image-filtering", page.pageId, updated)
       }
+      return true
     } catch (err) {
       console.error(`[stage-run] ${label}: ${page.pageId} failed at image-meaningfulness: ${toErrorMessage(err)}`)
       await reportPageFailure(deps, progress, "image-meaningfulness", page.pageId, err)
+      return false
+    }
+  }
+  await processWithConcurrency(
+    pages,
+    concurrency,
+    async (page) => {
+    try {
+      if (results.has(page.pageId) && await judgePage(page, sentInFirstRound(dedupPlan))) judgedPages.add(page.pageId)
     } finally {
       completed++
       progress.emit({
@@ -3986,6 +4225,22 @@ async function runMeaningfulnessPass(
     },
     { runSignal: deps.runSignal, stopSignal: deps.stepController.signal, gate: deps.gate },
   )
+  if (!deps.stepController.signal.aborted) {
+    const pageById = new Map(pages.map((page) => [page.pageId, page]))
+    const settled = await settleHashDedup(
+      dedupPlan,
+      judgedPages,
+      (pageId, imageIds) => deps.stepController.signal.aborted ? Promise.resolve(false) : judgePage(pageById.get(pageId)!, (id) => imageIds.has(id)),
+      (id) => results.get(id),
+    )
+    // A stop decided during the orphan round settles nothing, like a stop during the first round.
+    if (!deps.stepController.signal.aborted) {
+      for (const [pageId, updated] of settled) {
+        results.set(pageId, updated)
+        storage.putNodeData("image-filtering", pageId, updated)
+      }
+    }
+  }
   const failed = deps.failedPages.some((f) => f.step === "image-meaningfulness")
   if (!failed && !deps.stepController.signal.aborted) {
     progress.emit({
@@ -4029,7 +4284,7 @@ async function runSegmentationPass(
       return
     }
     try {
-      const images = storage.getPageImages(page.pageId)
+      const images = pageImagesFrom(storage, page.pageId, PDF_IMAGE_SOURCES)
       const unprunedIds = new Set(
         existing.images.filter((img) => !img.isPruned).map((img) => img.imageId)
       )
@@ -4054,7 +4309,6 @@ async function runSegmentationPass(
           config,
           model,
         )
-        const segVersion = storage.putNodeData("image-segmentation", page.pageId, segmentationResult)
         const segDims = new Map(images.map((img) => [img.imageId, { width: img.width, height: img.height }]))
         const applied = applySegmentation(
           segmentationResult,
@@ -4062,37 +4316,46 @@ async function runSegmentationPass(
           segDims,
         )
         const srcMeta = new Map(images.map((img) => [img.imageId, img]))
-        for (const seg of applied) {
-          const src = srcMeta.get(seg.sourceImageId)
-          const bounds = src?.bounds
-            ? segmentBoundsOnPage(src.bounds, src.width, src.height, seg)
-            : undefined
-          storage.putSegmentedImage({
-            sourceImageId: seg.sourceImageId,
-            segmentIndex: seg.segmentIndex,
-            pageId: page.pageId,
-            version: segVersion,
-            buffer: seg.buffer,
-            width: seg.width,
-            height: seg.height,
-            bounds,
-          })
-          existing.images.push({
-            imageId: getSegmentedImageId(seg.sourceImageId, seg.segmentIndex, segVersion),
-            isPruned: false,
-          })
-        }
-        if (applied.length > 0) {
-          const segmentedSourceIds = new Set(applied.map((s) => s.sourceImageId))
-          for (const sourceId of segmentedSourceIds) {
-            const origEntry = existing.images.find((i) => i.imageId === sourceId)
-            if (origEntry) {
-              origEntry.isPruned = true
-              origEntry.reason = "segmented"
-            }
+        // The page's record, its images and its list commit together. A resumed
+        // run (SPEC-0003 RAC-21) skips a page that has the record, so a kill
+        // must never leave the record without the rest. The shared list is
+        // replaced only after the commit.
+        const updated: ImageClassificationOutput = { ...existing, images: existing.images.map((entry) => ({ ...entry })) }
+        storage.transaction(() => {
+          const segVersion = storage.putNodeData("image-segmentation", page.pageId, segmentationResult)
+          for (const seg of applied) {
+            const src = srcMeta.get(seg.sourceImageId)
+            const bounds = src?.bounds
+              ? segmentBoundsOnPage(src.bounds, src.width, src.height, seg)
+              : undefined
+            storage.putSegmentedImage({
+              sourceImageId: seg.sourceImageId,
+              segmentIndex: seg.segmentIndex,
+              pageId: page.pageId,
+              version: segVersion,
+              buffer: seg.buffer,
+              width: seg.width,
+              height: seg.height,
+              bounds,
+            })
+            updated.images.push({
+              imageId: getSegmentedImageId(seg.sourceImageId, seg.segmentIndex, segVersion),
+              isPruned: false,
+            })
           }
-          storage.putNodeData("image-filtering", page.pageId, existing)
-        }
+          if (applied.length > 0) {
+            const segmentedSourceIds = new Set(applied.map((s) => s.sourceImageId))
+            for (const sourceId of segmentedSourceIds) {
+              const origEntry = updated.images.find((i) => i.imageId === sourceId)
+              if (origEntry) {
+                origEntry.isPruned = true
+                origEntry.reason = "segmented"
+              }
+            }
+            storage.putNodeData("image-filtering", page.pageId, updated)
+          }
+        })
+        if (applied.length > 0) results.set(page.pageId, updated)
       }
     } catch (err) {
       if (isCancellation(err, [runSignal])) throw err
@@ -4145,7 +4408,7 @@ async function runCroppingPass(
       return
     }
     try {
-      const images = storage.getPageImages(page.pageId)
+      const images = pageImagesFrom(storage, page.pageId, CROPPABLE_IMAGE_SOURCES)
       const prunedIds = new Set(
         existing.images.filter((img) => img.isPruned).map((img) => img.imageId)
       )
@@ -4168,33 +4431,38 @@ async function runCroppingPass(
           config,
           model,
         )
-        const croppingVersion = storage.putNodeData("image-cropping", page.pageId, croppingResult)
         const applied = applyCrops(
           croppingResult,
           (imageId) => storage.getImageBase64(imageId)
         )
-        for (const crop of applied) {
-          storage.putCroppedImage({
-            imageId: crop.imageId,
-            pageId: page.pageId,
-            version: croppingVersion,
-            buffer: crop.buffer,
-            width: crop.width,
-            height: crop.height,
-          })
-          const origEntry = existing.images.find((i) => i.imageId === crop.imageId)
-          if (origEntry) {
-            origEntry.isPruned = true
-            origEntry.reason = "cropped"
+        // One commit per page, as in the segmentation pass.
+        const updated: ImageClassificationOutput = { ...existing, images: existing.images.map((entry) => ({ ...entry })) }
+        storage.transaction(() => {
+          const croppingVersion = storage.putNodeData("image-cropping", page.pageId, croppingResult)
+          for (const crop of applied) {
+            storage.putCroppedImage({
+              imageId: crop.imageId,
+              pageId: page.pageId,
+              version: croppingVersion,
+              buffer: crop.buffer,
+              width: crop.width,
+              height: crop.height,
+            })
+            const origEntry = updated.images.find((i) => i.imageId === crop.imageId)
+            if (origEntry) {
+              origEntry.isPruned = true
+              origEntry.reason = "cropped"
+            }
+            updated.images.push({
+              imageId: getCroppedImageId(crop.imageId, croppingVersion),
+              isPruned: false,
+            })
           }
-          existing.images.push({
-            imageId: getCroppedImageId(crop.imageId, croppingVersion),
-            isPruned: false,
-          })
-        }
-        if (applied.length > 0) {
-          storage.putNodeData("image-filtering", page.pageId, existing)
-        }
+          if (applied.length > 0) {
+            storage.putNodeData("image-filtering", page.pageId, updated)
+          }
+        })
+        if (applied.length > 0) results.set(page.pageId, updated)
       }
     } catch (err) {
       if (isCancellation(err, [runSignal])) throw err

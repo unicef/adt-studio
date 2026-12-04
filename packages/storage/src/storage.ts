@@ -1,6 +1,8 @@
+import type { IdentityHistoryRecord } from "@adt/types"
 import type { ExtractedPage } from "@adt/pdf"
 import type { LlmLogEntry } from "@adt/llm"
-import type { OutputInputEvidence, RenderMethodValue } from "@adt/types"
+import type { ExtractRerunDiscards, OutputInputEvidence, RenderMethodValue } from "@adt/types"
+import type { ExtractOnlyInspection } from "./extract-only.js"
 
 export interface PageData {
   pageId: string
@@ -9,9 +11,13 @@ export interface PageData {
 }
 
 export interface ImageData {
+  /** Storage identity is requested by admission checks, not exposed in ordinary page reads. */
+  storedAsset?: { relativePath: string; hash: string; source: string }
   imageId: string
   width: number
   height: number
+  /** Content hash of the stored bytes; identical values mean identical pixels. */
+  hash?: string
   /** How this image was produced: vector SVG render, page crop, or direct raster extraction */
   renderMethod?: RenderMethodValue
   /** Placement on the page in PDF points (top-left origin), when known. */
@@ -72,6 +78,27 @@ export interface SignLanguageVideoData {
 export interface Storage {
   /** Canonical book-owned asset root, available on real filesystem storage. */
   readonly bookDir?: string
+  /** Existing durable book identity; reads never create a new identity. */
+  getBookIdentity?(): string | null
+  /** SPEC-0003 RAC-20: read-only, fail-closed check that the book holds only
+   * Extract output and pre-Extract configuration. Never throws for a finding. */
+  inspectExtractOnly?(): ExtractOnlyInspection
+  /** SPEC-0003 RAC-24: a digest of the content a retry or replace discards.
+   * It changes with any version of an Extract node, any image row and the
+   * extraction record, and with nothing a reset keeps. Read-only. */
+  readExtractContentToken?(): string
+  /** SPEC-0003 RAC-22/23, reset step 4: delete what Extract produced. One
+   * transaction removes the Extract-owned node versions, every page and image
+   * row and the Extract steps' run records; the files in `images/` and
+   * `.debug-images/` are deleted after it commits. Fonts, typography, the LLM
+   * log and every file outside those two folders are kept. The caller holds the
+   * writer lease and has already marked the extraction record as failed. */
+  resetExtractData?(): void
+  /** Reset step 5: the first thing a completed reset should not have left
+   * behind (a table, node or file name, never book content), or null. */
+  findExtractResetLeftover?(): string | null
+  /** RAC-24: how much a replace would discard, by cheap counts. */
+  countExtractDiscards?(): ExtractRerunDiscards
   /** Run all storage operations in one SQLite transaction. Nested calls join
    *  the outer transaction. Any thrown error rolls the whole operation back. */
   transaction<T>(operation: () => T): T
@@ -89,7 +116,7 @@ export interface Storage {
   getImageDimensions(imageId: string): { width: number; height: number } | null
   /** Look up basic metadata for an image: its page id and book-relative path on disk. */
   getImageMeta(imageId: string): { pageId: string; relativePath: string; hash?: string; width?: number; height?: number } | null
-  getPageImages(pageId: string): ImageData[]
+  getPageImages(pageId: string, includeStoredAsset?: boolean): ImageData[]
 
   /** Write a cropped image to disk as {imageId}_crop_v{version}.png and register it in the DB with source="crop". */
   putCroppedImage(input: CroppedImageInput): void
@@ -116,6 +143,13 @@ export interface Storage {
    * retired one.
    */
   getAllNodeVersions(node: string, itemId: string): NodeDataRow[]
+  /** Extant history plus verified retired evidence, for existing ID allocators. */
+  readIdentityHistory?(nodes: readonly string[], itemId?: string): IdentityHistoryRecord[]
+  /** Validate the tracking schema before work that must append witnessed output.
+   * This does not scan historical payloads or require unrelated rows to decode. */
+  assertHistoryEvidence?(): void
+  /** Stream verified evidence into a pure, compact identity projection. */
+  readIdentityHistoryIds?(nodes: readonly string[], project: (record: IdentityHistoryRecord) => readonly string[], itemId?: string): string[]
   /**
    * Every item id this node holds data for, in id order.
    *
@@ -130,6 +164,8 @@ export interface Storage {
    *  (rollback). Returns false if that version doesn't exist. */
   setCurrentNodeVersion(node: string, itemId: string, version: number): boolean
   /** The active version pointer, or null when unset (current == MAX). */
+  getSelectedNodeVersion(node: string, itemId: string): number | null
+
   getCurrentNodeVersion(node: string, itemId: string): number | null
 
   /** Mark a pipeline step as started (running). */
@@ -138,7 +174,7 @@ export interface Storage {
    *  completion message (e.g. "Completed — 2 page(s) skipped"). */
   markStepCompleted(step: string, message?: string): void
   /** Mark a pipeline step as skipped. */
-  markStepSkipped(step: string): void
+  markStepSkipped(step: string, message?: string): void
   /** Record a step error. Can be called multiple times (last error wins). */
   recordStepError(step: string, error: string): void
   /** Update the progress message for a running step (e.g., "5/120"). */

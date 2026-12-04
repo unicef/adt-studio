@@ -2,6 +2,7 @@ import { visualReviewLLMSchema } from "@adt/types"
 import type { LLMModel, Message, ContentPart } from "@adt/llm"
 import { buildScreenshotHtml } from "./screenshot-html.js"
 import { SCREENSHOT_VIEWPORTS, getViewportBreakpoints, type ScreenshotRenderer } from "./screenshot.js"
+import { encodeLegacyEntities } from "./html-serialize.js"
 
 export const DEFAULT_VISUAL_REVIEW_MODEL_ID = "openai:gpt-5.4"
 
@@ -13,6 +14,9 @@ export interface VisualReviewDeps {
   /** Book typography CSS so review screenshots use the same pinned sizes the
    *  packaged book does (avoids the reviewer fighting the shared scale). */
   typographyCss?: string
+  /** Book language, so review screenshots lay out in the direction the reader
+   *  uses (right-to-left for Urdu, Arabic, …) instead of always left-to-right. */
+  language?: string
 }
 
 export interface VisualReviewValidation {
@@ -203,6 +207,7 @@ export async function runVisualReviewLoop(
       images,
       webAssetsDir: deps.webAssetsDir,
       typographyCss: deps.typographyCss,
+      language: deps.language,
     })
 
     const screenshots = await captureViewportScreenshots(deps, screenshotHtml, pageId, signal)
@@ -248,7 +253,8 @@ export async function runVisualReviewLoop(
     userParts.push(...screenshotParts)
     userParts.push({
       type: "text",
-      text: `\n${trailingContextText}\n\nCurrent HTML:\n\`\`\`html\n${html}\n\`\`\``,
+      // Prompt text is the LLM cache key: keep the pre-#907 encoding.
+      text: `\n${trailingContextText}\n\nCurrent HTML:\n\`\`\`html\n${encodeLegacyEntities(html)}\n\`\`\``,
     })
     if (pendingValidationFeedback) {
       userParts.push({ type: "text", text: pendingValidationFeedback })

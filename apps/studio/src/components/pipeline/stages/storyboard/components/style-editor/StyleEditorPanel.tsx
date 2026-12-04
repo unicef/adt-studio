@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
+import { isElementAudioNodeId } from "@adt/types"
 import { cn } from "@/lib/utils"
 import type { StyleEditorElementProps } from "./ElementActions"
 import {
@@ -23,6 +24,7 @@ import {
 } from "./element-types"
 import { SECTION_COMPONENTS } from "./sections"
 import { AdvancedSection } from "./sections/Advanced"
+import { AudioSection } from "./sections/AudioSection"
 import { ImageActionsSection } from "./sections/ImageActions"
 import { TextRoleSection } from "./sections/TextRole"
 import { ElementProvider } from "./element-context"
@@ -53,6 +55,8 @@ interface StyleEditorPanelProps {
   isFixedLayout?: boolean
   /** Book label, forwarded to the font control so it can list attached fonts. */
   bookLabel?: string
+  /** Page that owns this selection, forwarded to the element-audio section. */
+  pageId?: string
 }
 
 export function StyleEditorPanel({
@@ -68,6 +72,7 @@ export function StyleEditorPanel({
   computedTypography,
   isFixedLayout = false,
   bookLabel,
+  pageId,
 }: StyleEditorPanelProps) {
   const { t } = useLingui()
 
@@ -140,21 +145,44 @@ export function StyleEditorPanel({
           ) : null}
         </div>
         <div className="flex items-center gap-0.5 shrink-0">
-          {displayElementProps?.onTogglePrune && displayDataId ? (
-            <button
-              type="button"
-              onClick={() => displayElementProps.onTogglePrune?.(displayDataId)}
-              className="p-1.5 rounded hover:bg-accent transition-colors cursor-pointer"
-              aria-label={displayElementProps.isPruned ? t`Restore element` : t`Prune element`}
-              title={displayElementProps.isPruned ? t`Restore element` : t`Prune element`}
-              tabIndex={open ? 0 : -1}
+          {(displayElementProps?.onTogglePrune || displayElementProps?.ancestorPruned) && displayDataId ? (
+            <span
+              title={
+                displayElementProps.ancestorPruned
+                  ? t`Hidden because its group is hidden`
+                  : displayElementProps.isPruned
+                    ? t`Restore element`
+                    : t`Prune element`
+              }
             >
-              {displayElementProps.isPruned ? (
-                <EyeOff className="h-3.5 w-3.5 text-destructive" />
-              ) : (
-                <Eye className="h-3.5 w-3.5 text-muted-foreground" />
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={() => displayElementProps.onTogglePrune?.(displayDataId)}
+                disabled={displayElementProps.ancestorPruned}
+                className="p-1.5 rounded hover:bg-accent transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default"
+                aria-label={
+                  displayElementProps.ancestorPruned
+                    ? t`Hidden because its group is hidden`
+                    : displayElementProps.isPruned
+                      ? t`Restore element`
+                      : t`Prune element`
+                }
+                tabIndex={open ? 0 : -1}
+              >
+                {displayElementProps.isPruned ? (
+                  <EyeOff
+                    className={cn(
+                      "h-3.5 w-3.5",
+                      displayElementProps.ancestorPruned
+                        ? "text-muted-foreground"
+                        : "text-destructive"
+                    )}
+                  />
+                ) : (
+                  <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                )}
+              </button>
+            </span>
           ) : null}
           {displayElementProps?.onDelete && displayDataId ? (
             <button
@@ -193,6 +221,7 @@ export function StyleEditorPanel({
             computedTypography={computedTypography ?? null}
             isFixedLayout={isFixedLayout}
             bookLabel={bookLabel}
+            pageId={pageId}
           />
         ) : null}
       </div>
@@ -263,6 +292,7 @@ interface StyleEditorBodyProps {
   computedTypography: ComputedTypographyStyles | null
   isFixedLayout: boolean
   bookLabel?: string
+  pageId?: string
 }
 
 function StyleEditorBody({
@@ -276,6 +306,7 @@ function StyleEditorBody({
   computedTypography,
   isFixedLayout,
   bookLabel,
+  pageId,
 }: StyleEditorBodyProps) {
   const visibleSections = useMemo(
     () => (elementType ? getVisibleSections(elementType) : []),
@@ -297,6 +328,9 @@ function StyleEditorBody({
       <div className="flex flex-col min-h-full">
         {elementProps?.isImage ? (
           <ImageActionsSection dataId={dataId} elementProps={elementProps} />
+        ) : null}
+        {elementProps?.isImage && pageId && !elementProps.isPruned && isElementAudioNodeId(dataId) ? (
+          <AudioSection dataId={dataId} pageId={pageId} />
         ) : null}
         {elementType === "text" ? (
           <TextRoleSection dataId={dataId} elementProps={elementProps} />

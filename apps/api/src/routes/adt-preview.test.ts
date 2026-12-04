@@ -142,6 +142,18 @@ describe("ADT preview routes", () => {
     fs.rmSync(webAssetsDir, { recursive: true, force: true })
   })
 
+  it("returns no imported presentation assets for a regular project", async () => {
+    const app = createAdtPreviewRoutes(tmpDir, webAssetsDir)
+    const response = await app.request(`/books/${label}/adt-preview/assets/imported-presentation.json`)
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      stylesheets: [],
+      scripts: [],
+      contentClasses: [],
+    })
+  })
+
   it("auto-builds base.bundle.min.js by invoking apps/adt-runtime/build.config.mjs when stale", async () => {
     // The preview route resolves `apps/adt-runtime/build.config.mjs` relative
     // to `<webAssetsDir>/../../`. To exercise the auto-build path we lay out
@@ -190,6 +202,41 @@ describe("ADT preview routes", () => {
     expect(html).toContain("Second section body")
     expect(html).not.toContain("First section body")
   })
+
+  // The page route serves a book with a right-to-left language through the
+  // direction-neutral rewrite (SPEC-0024); the stylesheet has to cover the
+  // classes that rewrite introduces, or the page loses its alignment and floats.
+  it("AC-15: the preview stylesheet covers the classes the direction-neutral rewrite introduces", async () => {
+    const storage = createBookStorage(label, tmpDir)
+    try {
+      storage.putNodeData("web-rendering", `${label}_p1`, {
+        sections: [
+          {
+            sectionIndex: 0,
+            sectionType: "content",
+            reasoning: "ok",
+            html: `<section data-section-id="${label}_p1_sec001"><aside class="float-right ml-8">Note</aside><p class="text-right">Body</p></section>`,
+          },
+        ],
+      })
+    } finally {
+      storage.close()
+    }
+    const app = createAdtPreviewRoutes(tmpDir, webAssetsDir, path.resolve(process.cwd(), "config.yaml"))
+    const cssUrl = `/books/${label}/adt-preview/content/tailwind_output.css`
+
+    // No right-to-left language: the page is served as stored.
+    const leftToRightOnly = await (await app.request(cssUrl)).text()
+    expect(leftToRightOnly).toContain(".text-right")
+    expect(leftToRightOnly).not.toContain(".text-end")
+
+    // Adding one changes what is served without changing any stored node.
+    fs.writeFileSync(path.join(tmpDir, label, "config.yaml"), "output_languages:\n  - en\n  - ur\n")
+    const withRightToLeft = await (await app.request(cssUrl)).text()
+    for (const rule of [".text-end", ".float-end", ".ms-8"]) expect(withRightToLeft).toContain(rule)
+    // The Storyboard still shows the stored HTML.
+    for (const rule of [".text-right", ".float-right", ".ml-8"]) expect(withRightToLeft).toContain(rule)
+  }, 30_000)
 
   it("returns 404 for unknown section ids on an existing page", async () => {
     const app = createAdtPreviewRoutes(tmpDir, webAssetsDir, path.resolve(process.cwd(), "config.yaml"))
@@ -455,9 +502,185 @@ describe("ADT preview routes", () => {
     const app = createAdtPreviewRoutes(tmpDir, webAssetsDir, path.resolve(process.cwd(), "config.yaml"))
     const speechRes = await app.request(`/books/${label}/adt-preview/content/i18n/en/speech_texts.json`)
     const audioRes = await app.request(`/books/${label}/adt-preview/content/i18n/en/audios.json`)
+    const manifestRes = await app.request(`/books/${label}/adt-preview/content/i18n/en/element_audio.json`)
 
     expect(await speechRes.json()).toMatchObject({ pg001_tx001: "x squared", pg001_tx002: "pg001_tx002" })
     expect(await audioRes.json()).toEqual({ pg001_tx001: "pg001_tx001.mp3", pg001_tx002: "pg001_tx002.mp3" })
+    // A book without authored audio still serves the optional manifest.
+    expect(await manifestRes.json()).toEqual([])
+  })
+
+  it("AC-2/AC-11/AC-20: publishes authored element audio under the element id and lists it in element_audio.json", async () => {
+    fs.writeFileSync(
+      path.join(tmpDir, label, "config.yaml"),
+      "speech:\n  word_highlighting: true\n",
+    )
+    const storage = createBookStorage(label, tmpDir)
+    try {
+      putReadyCoreTts(storage, "pg001_im001_audio", "pg001_im001_easy_read", "pg001_im001")
+      storage.putNodeData("element-audio", `${label}_p1`, {
+        entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+      storage.putNodeData("tts", "en", {
+        entries: [
+          {
+            textId: "pg001_im001_audio",
+            language: "en",
+            fileName: "pg001_im001_audio.mp3",
+            voice: "alloy",
+            model: "gpt-4o-mini-tts",
+            cached: false,
+          },
+          {
+            textId: "pg001_im001_easy_read",
+            language: "en",
+            fileName: "pg001_im001_easy_read.mp3",
+            voice: "alloy",
+            model: "gpt-4o-mini-tts",
+            cached: false,
+          },
+          {
+            // The caption entry is written after the authored one: the
+            // post-pass, not the order, decides the winner (AC-18).
+            textId: "pg001_im001",
+            language: "en",
+            fileName: "pg001_im001.mp3",
+            voice: "alloy",
+            model: "gpt-4o-mini-tts",
+            cached: false,
+          },
+        ],
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+      storage.putNodeData("tts-timestamps", "en", {
+        entries: {
+          pg001_im001_audio: {
+            textId: "pg001_im001_audio",
+            language: "en",
+            duration: 0.5,
+            words: [{ word: "Mago", start: 0, end: 0.5 }],
+          },
+        },
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+    } finally {
+      storage.close()
+    }
+
+    const app = createAdtPreviewRoutes(tmpDir, webAssetsDir, path.resolve(process.cwd(), "config.yaml"))
+    const speech = await app.request(`/books/${label}/adt-preview/content/i18n/en/speech_texts.json`)
+    const audios = await app.request(`/books/${label}/adt-preview/content/i18n/en/audios.json`)
+    const manifest = await app.request(`/books/${label}/adt-preview/content/i18n/en/element_audio.json`)
+    const timecodes = await app.request(`/books/${label}/adt-preview/content/i18n/en/timecode/timecode_output.json`)
+
+    const speechBody = await speech.json() as Record<string, string>
+    expect(speechBody).toMatchObject({ pg001_im001: "pg001_im001_audio" })
+    expect(speechBody.pg001_im001_easy_read).toBeUndefined()
+    expect(await audios.json()).toEqual({ pg001_im001: "pg001_im001_audio.mp3" })
+    expect(await manifest.json()).toEqual(["pg001_im001"])
+    // Authored scripts use block highlight: no word timecodes, like the bundle.
+    expect(await timecodes.json()).toEqual({})
+
+    // The authored ids are speech-only in the preview too (PR 3 parity).
+    const texts = await app.request(`/books/${label}/adt-preview/content/i18n/en/texts.json`)
+    const textsBody = await texts.json() as Record<string, string>
+    expect(textsBody.pg001_im001_audio).toBeUndefined()
+    // The element's own easy-read caption is not the authored script.
+    expect(textsBody.pg001_im001_easy_read).toBe("pg001_im001_easy_read")
+
+    // An explicit mute leaves no authored playable key and no trigger
+    // (AC-21); the element falls back to its caption audio and text.
+    fs.writeFileSync(
+      path.join(tmpDir, label, "config.yaml"),
+      "speech:\n  word_highlighting: true\n  excluded_text_ids:\n    - pg001_im001_audio\n",
+    )
+    expect(
+      await (await app.request(`/books/${label}/adt-preview/content/i18n/en/element_audio.json`)).json(),
+    ).toEqual([])
+    expect(
+      await (await app.request(`/books/${label}/adt-preview/content/i18n/en/audios.json`)).json(),
+    ).toEqual({
+      pg001_im001: "pg001_im001.mp3",
+      pg001_im001_easy_read: "pg001_im001_easy_read.mp3",
+    })
+    const mutedSpeech = await (await app.request(`/books/${label}/adt-preview/content/i18n/en/speech_texts.json`)).json() as Record<string, string>
+    expect(mutedSpeech).toMatchObject({
+      pg001_im001: "pg001_im001",
+      pg001_im001_easy_read: "pg001_im001_easy_read",
+    })
+    // The bundle omits the synthetic key when its audio is muted; mirror it.
+    expect(mutedSpeech.pg001_im001_audio).toBeUndefined()
+  })
+
+  it("AC-21: lists no element in element_audio.json when the authored audio is not published", async () => {
+    const storage = createBookStorage(label, tmpDir)
+    try {
+      putReadyCoreTts(storage, "pg001_im001_audio", "pg001_im001")
+      storage.putNodeData("element-audio", `${label}_p1`, {
+        entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+      // The script has a tts row but its audio file is gone, so nothing is
+      // published and the manifest must not advertise a trigger (AC-10).
+      for (const suffix of ["", "--secondary"]) {
+        fs.rmSync(path.join(storage.bookDir, "audio", "en", `pg001_im001_audio${suffix}.mp3`))
+      }
+      storage.putNodeData("tts", "en", {
+        entries: ["pg001_im001_audio", "pg001_im001"].map((textId) => ({
+          textId,
+          language: "en",
+          fileName: `${textId}.mp3`,
+          voice: "alloy",
+          model: "gpt-4o-mini-tts",
+          cached: false,
+        })),
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+    } finally {
+      storage.close()
+    }
+
+    const app = createAdtPreviewRoutes(tmpDir, webAssetsDir, path.resolve(process.cwd(), "config.yaml"))
+    const manifest = await app.request(`/books/${label}/adt-preview/content/i18n/en/element_audio.json`)
+    expect(await manifest.json()).toEqual([])
+    // The element keeps its own caption audio.
+    const audios = await app.request(`/books/${label}/adt-preview/content/i18n/en/audios.json`)
+    expect(await audios.json()).toEqual({ pg001_im001: "pg001_im001.mp3" })
+  })
+
+  it("AC-20: serves an empty element_audio.json for a language with no authored entry, even if a script exists", async () => {
+    const storage = createBookStorage(label, tmpDir)
+    try {
+      putReadyCoreTts(storage, "pg001_im001_audio", "pg001_im001")
+      storage.putNodeData("element-audio", `${label}_p1`, {
+        entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+      // Only the caption has audio in this language.
+      storage.putNodeData("tts", "en", {
+        entries: [{
+          textId: "pg001_im001",
+          language: "en",
+          fileName: "pg001_im001.mp3",
+          voice: "alloy",
+          model: "gpt-4o-mini-tts",
+          cached: false,
+        }],
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+    } finally {
+      storage.close()
+    }
+
+    const app = createAdtPreviewRoutes(tmpDir, webAssetsDir, path.resolve(process.cwd(), "config.yaml"))
+    const manifest = await app.request(`/books/${label}/adt-preview/content/i18n/en/element_audio.json`)
+    expect(await manifest.json()).toEqual([])
+    // No audio was written for the script, so its speech is not published
+    // either: the element keeps its caption text.
+    const speech = await (await app.request(`/books/${label}/adt-preview/content/i18n/en/speech_texts.json`)).json() as Record<string, string>
+    expect(speech.pg001_im001).toBe("pg001_im001")
+    expect(speech.pg001_im001_audio).toBeUndefined()
   })
 
   // The preview manifest must resolve narrator names exactly the way the
@@ -666,6 +889,25 @@ describe("ADT preview routes", () => {
     expect(config.features.highlight).toBe(true)
     expect(config.bundleVersion).not.toBe("1")
 	  })
+
+  // #1198: the preview reports its settings back to Studio, and the export
+  // lets them override the book's. Starting from the book's own defaults keeps
+  // them, instead of the reader's built-in values. Locks stay out of the
+  // preview, so the author can still change every setting there; the export
+  // writes them.
+  it("starts the preview from the book's reader defaults, without its locks", async () => {
+    fs.writeFileSync(
+      path.join(tmpDir, label, "config.yaml"),
+      "default_settings:\n  dock_layout:\n    position: bottom\n  theme: dark\n  icon_size: md\nlocked_settings:\n  - theme\n",
+    )
+    const app = createAdtPreviewRoutes(tmpDir, webAssetsDir, path.resolve(process.cwd(), "config.yaml"))
+    const config = await (await app.request(`/books/${label}/adt-preview/assets/config.json`)).json() as {
+      defaultSettings?: unknown
+      lockedSettings?: unknown
+    }
+    expect(config.defaultSettings).toEqual({ dockLayout: { position: "bottom" }, theme: "dark", iconSize: "md" })
+    expect(config.lockedSettings).toBeUndefined()
+  })
 
 	  it("excludes muted entries from preview audio and timecode maps", async () => {
 	    fs.writeFileSync(

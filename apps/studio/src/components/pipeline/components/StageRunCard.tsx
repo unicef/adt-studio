@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { PIPELINE } from "@adt/types"
 import type { StageName } from "@adt/types"
 import { STAGES } from "../stage-config"
+import { HistoryRecoveryLink } from "./HistoryRecoveryLink"
 import {
   getStageLabelI18n,
   getStageRunningLabelI18n,
@@ -41,6 +42,8 @@ interface StageRunCardProps {
   disabled: boolean
   /** Why the run button is disabled, shown beside it. */
   disabledReason?: ReactNode
+  /** The run button's name, when the stage names what it will do (Extract re-runs). */
+  runLabel?: string
   children?: ReactNode
 }
 
@@ -66,11 +69,12 @@ export function StageRunCard({
   onRun,
   disabled,
   disabledReason,
+  runLabel,
   children,
 }: StageRunCardProps) {
   const { t } = useLingui()
   const stage = STAGES.find((s) => s.slug === stageSlug) ?? STAGES[0]
-  const { stageState, stepState, stepProgress, stepError, error, isCancelling, cancelRun } = useBookRun()
+  const { bookLabel: runBookLabel, stageState, stepState, stepProgress, stepError, error, isCancelling, cancelRun } = useBookRun()
   const stageStatus = stageState(stageSlug)
   const subSteps = STAGE_SUB_STEPS[stageSlug as StageName] ?? []
   const Icon = stage.icon
@@ -262,18 +266,18 @@ export function StageRunCard({
                 disabled={disabled}
                 onClick={(e) => { e.stopPropagation(); e.preventDefault(); onRun() }}
                 aria-label={
-                  hasError
+                  runLabel ?? (hasError
                     ? t`Retry ${stageLabel}`
                     : isCompleted
                       ? t`Re-run ${stageLabel}`
-                      : t`Run ${stageLabel}`
+                      : t`Run ${stageLabel}`)
                 }
                 title={
-                  hasError
+                  runLabel ?? (hasError
                     ? t`Retry`
                     : isCompleted
                       ? t`Re-run ${stageLabel}`
-                      : t`Run ${stageLabel}`
+                      : t`Run ${stageLabel}`)
                 }
               >
                 {hasError || isCompleted ? <RotateCcw className="w-5 h-5" /> : <Play className="w-5 h-5 ml-0.5" />}
@@ -340,6 +344,8 @@ export function StageRunCard({
           <Alert variant="destructive" className="rounded-md px-3 py-2">
             <AlertDescription className="text-xs whitespace-pre-wrap break-words">
               {error}
+              {" "}
+              <HistoryRecoveryLink bookLabel={bookLabel ?? runBookLabel} error={error} />
             </AlertDescription>
           </Alert>
         </CardFooter>
