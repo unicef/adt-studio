@@ -1835,6 +1835,9 @@ msgstr "Adiciona as tabelas necessárias. Qualquer coisa já existente é deixad
 msgid "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 msgstr "Adiciona orientações do Desenho Universal para a Aprendizagem (linguagem clara, alternativa por teclado e clique para arrastar, correção com aria-live, sem retorno apenas por cor). Desative para comparar a saída sem essa orientação."
 
+msgid "Adjacent page no longer exists"
+msgstr "A página adjacente não existe mais"
+
 msgid "ADT Book"
 msgstr "Livro ADT"
 
