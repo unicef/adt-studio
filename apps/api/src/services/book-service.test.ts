@@ -469,6 +469,17 @@ describe("the book's language", () => {
     variedBook("pt", "pt_pt", "pt-br")
     expect(getBook("pt", tmpDir).languageCode).toBe("pt-PT")
   })
+
+  it("falls back to the global config's language, as the conversion does; the book's own wins", () => {
+    const global = path.join(tmpDir, "global.yaml")
+    // The shipped global config, with a language set for every book.
+    fs.writeFileSync(global, fs.readFileSync(new URL("../../../../config.yaml", import.meta.url), "utf-8") + "\nediting_language: fr_ca\n")
+    variedBook("inherits", null, "fr")
+    variedBook("own", "es-UY", "es")
+    expect(listBooks(tmpDir, global).find((b) => b.label === "inherits")?.languageCode).toBe("fr-CA")
+    expect(getBook("inherits", tmpDir, global).languageCode).toBe("fr-CA")
+    expect(getBook("own", tmpDir, global).languageCode).toBe("es-UY")
+  })
 })
 
 describe("getBook", () => {

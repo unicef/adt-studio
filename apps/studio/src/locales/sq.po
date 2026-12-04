@@ -7603,6 +7603,12 @@ msgstr "Bërë nga AI"
 msgid "Made by the AI · takes longer, the AI service may charge"
 msgstr "Bërë nga AI · zgjat më shumë, shërbimi i AI-së mund të kërkojë pagesë"
 
+msgid "made in"
+msgstr "bërë në"
+
+msgid "Made in {madeIn}"
+msgstr "Bërë në {madeIn}"
+
 msgid "Made outside ADT Studio and kept as it is."
 msgstr "E bërë jashtë ADT Studio dhe e mbajtur siç është."
 
