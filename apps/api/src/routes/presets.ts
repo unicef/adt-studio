@@ -301,7 +301,7 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
 
   const readTaskModels = (content: string): TaskModelsResponse => {
     // Show what runs: OpenAI task pins don't apply under another provider's default.
-    const configured = AppConfig.parse(yaml.load(content))
+    const configured = AppConfig.parse(normalizePersistedSectioningMode(yaml.load(content)))
     const parsed = withApplicableTaskModels(configured)
     return {
       defaultModel: parsed.default_model ?? DEFAULT_LLM_MODEL_ID,
