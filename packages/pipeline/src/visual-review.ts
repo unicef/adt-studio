@@ -259,6 +259,7 @@ export async function runVisualReviewLoop(
     userParts.push(...screenshotParts)
     userParts.push({
       type: "text",
+      // Prompt text is the LLM cache key: keep the pre-#907 encoding.
       text: `\n${trailingContextText}\n\nCurrent HTML:\n<current_html>\n${encodeLegacyEntities(html)}\n</current_html>`,
     })
     if (pendingValidationFeedback) {
