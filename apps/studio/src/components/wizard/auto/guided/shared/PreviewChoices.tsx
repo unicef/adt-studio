@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card"
 import { Smartphone, ThumbsUp, TriangleAlert } from "lucide-react"
 import { OptionsHelp } from "./OptionsHelp"
+import { TermLabel, TermTag } from "./TermTag"
 import { useExplain } from "./ExplainProvider"
 import { Screen } from "./Screen"
 import { morph } from "./motion"
@@ -22,6 +23,22 @@ import { lookOf, type Look } from "./screens/look"
 import { factArt } from "./art/ConceptArt"
 import "./question.css"
 
+/**
+ * After a pick another card lands under the pointer (the old pick takes the clicked card's place);
+ * its details stay closed until the pointer has moved away from where it clicked, so they don't
+ * pop open over the change.
+ */
+let hoverHeld = false
+function holdHover(x: number, y: number) {
+  hoverHeld = true
+  const move = (e: PointerEvent) => {
+    if (Math.hypot(e.clientX - x, e.clientY - y) < 24) return
+    hoverHeld = false
+    window.removeEventListener("pointermove", move)
+  }
+  window.addEventListener("pointermove", move)
+}
+
 export { Screen }
 
 /** Below this width the cards stack as rows (picture beside the words), so the previews stay readable on a phone. */
@@ -31,7 +48,7 @@ const NARROW = 520
  * One card: a label and a line, with the book as it would come out (`look`) or a drawing (`art`)
  * when the user's pages wouldn't tell the options apart.
  */
-export type LookOption = { value: string; label: string; line: string; look: Look; guess: boolean; art?: ReactNode; more?: string; phone?: string; /** Books it suits, and its downside (page layouts). */ best?: string; watch?: string; tag?: ReactNode; guide?: OptionGuide; why?: ReactNode }
+export type LookOption = { value: string; label: string; /** The industry term ("Spread", "Fixed layout"), shown beside the label. */ term?: string; line: string; look: Look; guess: boolean; art?: ReactNode; more?: string; phone?: string; /** Books it suits, and its downside (page layouts). */ best?: string; watch?: string; tag?: ReactNode; guide?: OptionGuide; why?: ReactNode }
 
 /** The room a card's details can take: the page between the top bar and the bottom bar (or the window). */
 function roomAround(el: HTMLElement): { top: number; bottom: number } {
@@ -50,7 +67,7 @@ function roomAround(el: HTMLElement): { top: number; bottom: number } {
 /** Space kept between the details and the bars. */
 const ROOM_PAD = 8
 
-function LookCard({ rec, option, page, narrow, compact = false, chosen, first, onPick, vtName, file }: { rec: SetupRecommendation; option: LookOption; page: number; narrow: boolean; compact?: boolean; chosen: boolean; first: boolean; onPick: (card: HTMLElement) => void; /** Its own morph name, so a pick slides the cards to their new places. */ vtName?: string; file: File | null | undefined }) {
+function LookCard({ rec, option, page, narrow, compact = false, chosen, first, onPick, file }: { rec: SetupRecommendation; option: LookOption; page: number; narrow: boolean; compact?: boolean; chosen: boolean; first: boolean; onPick: (card: HTMLElement, at: { x: number; y: number }) => void; file: File | null | undefined }) {
   const { i18n, t } = useLingui()
   const cardRef = useRef<HTMLButtonElement>(null)
   const [panel, setPanel] = useState<HTMLDivElement | null>(null)
@@ -77,7 +94,10 @@ function LookCard({ rec, option, page, narrow, compact = false, chosen, first, o
   const srcs = useScreenImages(file, pages)
   // Compact (the options under a pick) draws like the narrow row: a small picture beside the words.
   const row = narrow || compact
-  const { label, line } = option
+  const { line } = option
+  const name = option.label
+  const term = option.term
+  const label = term ? t`${name} (${term})` : name
   const looks = option.art ? "" : describe(option.look, "desktop", pages)
   const card = (
     <button
@@ -85,8 +105,7 @@ function LookCard({ rec, option, page, narrow, compact = false, chosen, first, o
       type="button"
       aria-pressed={chosen}
       data-q-first={first ? "" : undefined}
-      style={vtName ? { viewTransitionName: vtName.replace(/[^a-zA-Z0-9_-]/g, "_") } : undefined}
-      onClick={(e) => onPick(e.currentTarget)}
+      onClick={(e) => onPick(e.currentTarget, { x: e.clientX, y: e.clientY })}
       aria-label={option.guess ? (option.art ? t`My guess: ${label}. ${line}.` : t`My guess: ${label}. ${line}. ${looks}`) : option.art ? t`${label}. ${line}.` : t`${label}. ${line}. ${looks}`}
       className={cn("opt-card group relative flex min-w-0 p-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500", row ? "flex-row items-center gap-3" : "flex-col", chosen && "is-sel")}
       data-grow={grow}
@@ -106,6 +125,7 @@ function LookCard({ rec, option, page, narrow, compact = false, chosen, first, o
             <Trans>My guess</Trans>
           </span>
         )}
+        {option.term && <TermLabel size={compact || narrow ? "sm" : "md"}>{option.term}</TermLabel>}
       </span>
       <span className={cn("flex min-w-0 flex-col", row ? "py-1 pr-1" : "px-1.5 pb-1 pt-2.5")}>
         {option.guess && row && (
@@ -124,7 +144,7 @@ function LookCard({ rec, option, page, narrow, compact = false, chosen, first, o
   // its downside. Touch and keyboard users get the same through Explain the options.
   const best = option.best ?? (option.guide ? i18n._(option.guide.examples) : undefined)
   return (
-    <HoverCard openDelay={450} closeDelay={80} open={open} onOpenChange={setOpen}>
+    <HoverCard openDelay={450} closeDelay={80} open={open} onOpenChange={(o) => !(o && hoverHeld) && setOpen(o)}>
       <HoverCardTrigger asChild>{card}</HoverCardTrigger>
       <HoverCardContent
         ref={setPanel}
@@ -135,7 +155,10 @@ function LookCard({ rec, option, page, narrow, compact = false, chosen, first, o
         collisionPadding={{ top: room.top, bottom: room.bottom }}
         className="opt-details max-h-[var(--radix-hover-card-content-available-height)] w-[var(--radix-hover-card-trigger-width)] overflow-y-auto p-4"
       >
-        <p className="text-[15px] font-semibold leading-tight">{option.label}</p>
+        <p className="flex flex-wrap items-center gap-2 text-[15px] font-semibold leading-tight">
+          {option.label}
+          {option.term && <TermTag>{option.term}</TermTag>}
+        </p>
         <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">{option.more ?? option.line}</p>
         {(best || option.phone || option.watch) && (
           <ul className="mt-3 flex flex-col gap-2 border-t border-border pt-3 text-[13px] leading-snug">
@@ -196,12 +219,12 @@ export function LookChoices({ rec, options, page, chosen, guessing, onPick, file
   return (
     <div className="flex flex-col gap-2 pt-1">
       <div ref={ref} role="group" aria-labelledby={labelId} className="grid gap-3" style={{ gridTemplateColumns: narrow ? "minmax(0, 1fr)" : `repeat(${cols}, minmax(0, 1fr))` }}>
-        {box.w > 0 && shown.map((o, i) => <LookCard key={o.value} rec={rec} option={o} page={page} narrow={narrow} compact={!!compact} chosen={chosen === o.value} first={i === 0} onPick={(card) => {
-              // The card picked from under a pick leaves the list for the pick above: unnamed, it
-              // fades with the page instead of flying over the bottom bar beside the new title.
-              if (compact === "others") card.setAttribute("data-vt-off", "")
+        {box.w > 0 && shown.map((o, i) => <LookCard key={o.value} rec={rec} option={o} page={page} narrow={narrow} compact={!!compact} chosen={chosen === o.value} first={i === 0} onPick={(card, at) => {
+              // A pick swaps in place: the cards keep their places (no sliding), the words and
+              // pictures crossfade, and the card now under the pointer keeps its details closed.
+              holdHover(at.x, at.y)
               morph(() => onPick(o.value, card))
-            }} vtName={`opt-${labelId}-${o.value}`} file={file} />)}
+            }} file={file} />)}
       </div>
       {explains && <OptionsHelp open={help} onOpenChange={setHelp} rec={rec} options={options} page={page} chosen={chosen} guessing={guessing} file={file} onPick={(v) => { setHelp(false); onPick(v, null) }} />}
     </div>

@@ -103,8 +103,8 @@ const add = (done: ScreenId[], ...ids: ScreenId[]) => [...new Set([...done, ...i
 
 /**
  * Moving through Check. Next passes the screen (back to the summary after an Edit from it); Back
- * goes one screen back; Go opens a passed screen (from the list or the summary); End takes the
- * guesses for the rest and opens the last screen.
+ * goes one screen back; Go opens a passed screen (from the list or the summary), or the last
+ * screen once every one before it is passed; End takes the guesses for the rest and opens the last screen.
  */
 export function moveCheck(state: CheckState, action: CheckAction, screens: ScreenId[]): CheckState {
   const at = shownScreen(state, screens)
@@ -118,7 +118,7 @@ export function moveCheck(state: CheckState, action: CheckAction, screens: Scree
     case "back":
       return { ...state, at: screens[Math.max(0, i - 1)]!, back: null }
     case "go":
-      if (action.to !== at && !state.done.includes(action.to)) return state
+      if (action.to !== at && !state.done.includes(action.to) && !(action.to === last && screens.every((s) => s === last || state.done.includes(s)))) return state
       return { ...state, at: action.to, back: action.edit ? at : null }
     case "end":
       return { at: last, done: add(state.done, ...screens.filter((s) => s !== last)), back: null }

@@ -3,6 +3,9 @@ import type { SetupBookFactId, SetupFact, SetupRecommendation, SetupSettingId } 
 import { askedFacts, fitPreset, genreFor, proposedAnswers, settingsChangedBy, settingsFor, type FactAnswers } from "../../engine/answers"
 
 export type Source = "ai" | "asked" | "changed"
+/** Where the Look chat is: its answers (question and answer ids) and whether the person chose a layout themselves. */
+export type LookChatState = { answers: { q: "page" | "phone" | "design" | "cost"; value: string }[]; choosing: boolean }
+const EMPTY_LOOK_CHAT: LookChatState = { answers: [], choosing: false }
 export type SettingValue = string | boolean
 
 /**
@@ -12,6 +15,10 @@ export type SettingValue = string | boolean
  */
 export function useAnswers(rec: SetupRecommendation | null) {
   const [answers, setAnswers] = useState<Partial<FactAnswers>>({})
+  // The layout the person confirmed in the Look chat, and where that chat was (its answers, and
+  // whether they chose a layout themselves), so going back to Look picks it up again.
+  const [renderConfirmation, setRenderConfirmation] = useState<{ recommendationId: string; strategy: string } | null>(null)
+  const [lookChat, setLookChat] = useState<{ recommendationId: string; state: LookChatState } | null>(null)
   const [skipped, setSkipped] = useState<SetupBookFactId[]>([])
   const [overrides, setOverrides] = useState<Partial<Record<SetupSettingId, SettingValue>>>({})
 
@@ -42,6 +49,17 @@ export function useAnswers(rec: SetupRecommendation | null) {
 
   return {
     derived,
+    confirmedRenderStrategy: renderConfirmation?.recommendationId === rec?.id &&
+      renderConfirmation?.strategy === derived?.effective.renderStrategy?.value
+      ? renderConfirmation?.strategy ?? null
+      : null,
+    confirmRenderStrategy: (strategy: string) => {
+      if (rec) setRenderConfirmation({ recommendationId: rec.id, strategy })
+    },
+    lookChat: lookChat && lookChat.recommendationId === rec?.id ? lookChat.state : EMPTY_LOOK_CHAT,
+    setLookChat: (state: LookChatState) => {
+      if (rec) setLookChat({ recommendationId: rec.id, state })
+    },
     answers,
     skipped,
     overrides,
@@ -72,6 +90,8 @@ export function useAnswers(rec: SetupRecommendation | null) {
       })
     },
     reset: () => {
+      setRenderConfirmation(null)
+      setLookChat(null)
       setAnswers({})
       setSkipped([])
       setOverrides({})

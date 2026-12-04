@@ -16,9 +16,10 @@ const NAME: Record<StepId, MessageDescriptor> = {
  * Upload · Reading · Check · Set up, as one quiet line: "Step 3 of 4 · Check", with four dots on the
  * right. The steps already done open again from their dot (unless the book is being created).
  * `failed` marks the current step when something went wrong there, `complete` fills every dot once
- * the book is made, and on Check `checkBars` shows its screens next to the name.
+ * the book is made, and on Check `checkBars` shows its screens next to the name. `ahead` is a step
+ * past the current one that opens too (Set up, once every Check screen is passed).
  */
-export function Stepper({ at, shown, failed, locked, complete, onGo, checkBars }: { at: StepId; shown: StepId; failed: boolean; locked: boolean; complete: boolean; onGo: (step: StepId) => void; checkBars?: ReactNode }) {
+export function Stepper({ at, shown, failed, locked, complete, ahead = null, onGo, checkBars }: { at: StepId; shown: StepId; failed: boolean; locked: boolean; complete: boolean; ahead?: StepId | null; onGo: (step: StepId) => void; checkBars?: ReactNode }) {
   const { t, i18n } = useLingui()
   const atIndex = STEPS.indexOf(at)
   const n = STEPS.indexOf(shown) + 1
@@ -36,7 +37,7 @@ export function Stepper({ at, shown, failed, locked, complete, onGo, checkBars }
         {STEPS.map((step, i) => {
           const done = i < atIndex || complete
           const onScreen = step === shown
-          const canGo = !onScreen && (step === at || (done && !locked))
+          const canGo = !onScreen && (step === at || step === ahead || (done && !locked))
           const bad = step === at && failed
           return (
             <li key={step}>

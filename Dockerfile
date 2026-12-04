@@ -39,6 +39,7 @@ COPY tsconfig.json ./
 COPY packages/ ./packages/
 COPY apps/api/ ./apps/api/
 COPY apps/studio/ ./apps/studio/
+COPY scripts/render-decision-preview.mjs ./scripts/
 COPY apps/adt-runtime/ ./apps/adt-runtime/
 COPY apps/publish-service/ ./apps/publish-service/
 

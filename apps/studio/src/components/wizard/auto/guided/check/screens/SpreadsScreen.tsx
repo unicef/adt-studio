@@ -9,6 +9,7 @@ import { GROUPING_GUIDE, GROUPING_MORE } from "../../shared/optionGuide"
 import { SpreadEvidence } from "./SpreadEvidence"
 import type { Answers } from "../../shared/useAnswers"
 import { PICTURE, SurePick } from "../SurePick"
+import { useTerm } from "../../shared/TermTag"
 
 type Props = { rec: SetupRecommendation; chat: Answers; file: File | null | undefined }
 
@@ -26,6 +27,7 @@ export function spreadPages(rec: SetupRecommendation): number[] {
  */
 export function SpreadsScreen({ rec, chat, file }: Props) {
   const { i18n } = useLingui()
+  const termOf = useTerm()
   const derived = chat.derived!
   const value = derived.effective.pageGrouping?.value === "spread" ? "spread" : "single"
   const guess = derived.fromAnswers.pageGrouping?.value === "spread" ? "spread" : "single"
@@ -40,6 +42,8 @@ export function SpreadsScreen({ rec, chat, file }: Props) {
     (v): LookOption => ({
       value: v,
       label: i18n._(SETTING_VALUE.pageGrouping[v]!.name),
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
+      term: termOf("pageGrouping", v),
       line: i18n._(SETTING_VALUE.pageGrouping[v]!.means),
       look: lookOf({ ...derived.effective, pageGrouping: { value: v, rule: "user" } }),
       guess: v === guess,
@@ -58,8 +62,10 @@ export function SpreadsScreen({ rec, chat, file }: Props) {
           <Illustration key={value} name={`grouping-${value}`} />
         </span>
       }
-      label={<Trans>Pictures across two pages</Trans>}
+      label={<Trans>Do pictures run across two pages?</Trans>}
       title={i18n._(SETTING_VALUE.pageGrouping[value]!.name)}
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
+      term={termOf("pageGrouping", value)}
       hint={i18n._(SETTING_VALUE.pageGrouping[value]!.means)}
       result={
         <span className="mt-1 flex flex-col gap-1.5">

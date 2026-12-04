@@ -3,6 +3,7 @@ import { Plural, Trans, useLingui } from "@lingui/react/macro"
 import { CircleHelp } from "lucide-react"
 import { useExplainable } from "../shared/ExplainProvider"
 import { useLanguageName } from "../shared/languageName"
+import { varietyMissing } from "./screens/LanguageChoice"
 import type { SetupRecommendation } from "@adt/types"
 import { FACT_SHORT, RULE_WHY, SETTING_VALUE } from "../../engine/words"
 import { useWizardForm } from "../../../core/wizardForm"
@@ -10,8 +11,10 @@ import { useBookCreation } from "../../../core/useBookCreation"
 import type { Derived } from "../shared/useAnswers"
 import { Chip } from "../shared/bubbles"
 import { ASK_WHY, KIND_SAYS } from "../shared/words"
-import { LARGE_BOOK, screenFacts, type ScreenId } from "./screens"
+import { confirmedVariety, LARGE_BOOK, screenFacts, type ScreenId } from "./screens"
 import { useBookLanguage } from "./screens/LanguageScreen"
+import { sampleRange, sampleWhy, useFirstBook } from "./sample"
+import { orderedRange } from "./screens/pageRange"
 
 type Props = { rec: SetupRecommendation; derived: Derived; screen: ScreenId; file: File | null | undefined; pageCount: number }
 
@@ -72,6 +75,15 @@ function LanguageSays({ rec }: { rec: SetupRecommendation }) {
       </p>
     )
   }
+  // Spoken in several countries, no variety picked and none confirmed by the book: the user has to say which.
+  if (varietyMissing(picked ?? confirmedVariety(rec) ?? "", found))
+    return (
+      <p>
+        <Trans>
+          <strong className="font-semibold">Your book is in {name}.</strong> Which variety is it? Pick one below: it sets the spelling and the voices.
+        </Trans>
+      </p>
+    )
   return (
     <p>
       <Trans>
@@ -137,10 +149,20 @@ function Says({ rec, derived, screen, file, pageCount }: Props) {
         </p>
       )
     }
-    return <p>{ask ? i18n._(ask) : why(derived.fromAnswers.renderStrategy?.rule)}</p>
+    if (ask || !layout) return <p>{ask ? i18n._(ask) : why(derived.fromAnswers.renderStrategy?.rule)}</p>
+    // Sure: lead with the pick in bold, as the other screens lead with what was found.
+    const picked = i18n._(layout.name)
+    return (
+      <p>
+        <strong className="font-semibold">
+          <Trans>My pick: {picked}.</Trans>
+        </strong>{" "}
+        {why(derived.fromAnswers.renderStrategy?.rule)}
+      </p>
+    )
   }
   if (screen === "spreads") return <SpreadsSays derived={derived} />
-  if (screen === "pages") return <PagesSays pageCount={pageCount} />
+  if (screen === "pages") return <PagesSays rec={rec} pageCount={pageCount} />
   if (screen === "activities") {
     const facts = screenFacts(rec, derived.current, "activities").map((f) => f.id)
     const rule = facts.includes("exercises") ? derived.fromAnswers.activitiesGenerator?.rule : derived.fromAnswers.figureExtraction?.rule
@@ -149,7 +171,7 @@ function Says({ rec, derived, screen, file, pageCount }: Props) {
   return <NameSays />
 }
 
-/** Name and set up: what happens after (the conversion starts here unless the book is split or no AI provider is set up). */
+/** Name and set up: what happens after (set up only; the conversion is always started from the book page). */
 function NameSays() {
   const form = useWizardForm()
   const values = useStore(form.store, (s) => s.values)
@@ -158,7 +180,7 @@ function NameSays() {
     <p>
       {willExtract(values) ? (
         <Trans>
-          <strong className="font-semibold">That&apos;s the setup.</strong> Give the book a name and I&apos;ll set it up; the conversion starts after that.
+          <strong className="font-semibold">That&apos;s the setup.</strong> Give the book a name and I&apos;ll set it up; you start the conversion from the book page.
         </Trans>
       ) : values.scope === "split" ? (
         <Trans>
@@ -174,17 +196,32 @@ function NameSays() {
 }
 
 /** Pages: the pages chosen now (every page, a range, or split into parts); for a big book, a nudge to start with a few. */
-function PagesSays({ pageCount }: { pageCount: number }) {
+function PagesSays({ rec, pageCount }: { rec: SetupRecommendation; pageCount: number }) {
   const form = useWizardForm()
+  const firstBook = useFirstBook()
+  const sample = sampleRange(rec, pageCount)
   const scope = useStore(form.store, (s) => s.values.scope)
-  const start = Math.max(1, parseInt(useStore(form.store, (s) => s.values.startPage)) || 1)
-  const end = Math.min(pageCount, parseInt(useStore(form.store, (s) => s.values.endPage)) || pageCount)
+  // The range the book gets (the ends in order), even while From has been typed past To.
+  const { start, end } = orderedRange(useStore(form.store, (s) => s.values.startPage), useStore(form.store, (s) => s.values.endPage), pageCount)
   if (scope === "split")
     return (
       <p>
         <Trans>
           <strong className="font-semibold">Split into parts.</strong> The book is set up without converting it, so each person can convert their own pages.
         </Trans>
+      </p>
+    )
+  // The sample this screen started on (the user's first book): say why.
+  const why = sampleWhy(pageCount, firstBook)
+  if (why && scope === "range" && start === sample[0] && end === sample[1])
+    return (
+      <p>
+        <strong className="font-semibold">
+          <Trans>
+            I picked pages {start}–{end} to try first.
+          </Trans>
+        </strong>{" "}
+        <Trans>It&apos;s your first book: try a few pages to see the result before converting all {pageCount}.</Trans>
       </p>
     )
   if (scope === "range" && (start > 1 || end < pageCount)) {
@@ -206,7 +243,15 @@ function PagesSays({ pageCount }: { pageCount: number }) {
     )
   return (
     <p>
-      <Plural value={pageCount} one="Pick the pages to convert. The only page is selected." other="Pick the pages to convert. All # are selected." />
+      <strong className="font-semibold">
+        <Plural value={pageCount} one="The only page is selected." other="All # pages are selected." />
+      </strong>
+      {pageCount > 1 && (
+        <>
+          {" "}
+          <Trans>Pick a range if you only need some of them.</Trans>
+        </>
+      )}
     </p>
   )
 }

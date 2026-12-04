@@ -9,6 +9,7 @@ import { plainTitle } from "../../shared/words"
 import { usesAI } from "../../shared/MethodTag"
 import type { ScreenId } from "../screens"
 import { useBookLanguage } from "./LanguageScreen"
+import { orderedRange } from "./pageRange"
 
 /** An icon in front of a detail line, sized and tinted like the text. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- class names
@@ -24,8 +25,8 @@ export function useSummaryDetails(rec: SetupRecommendation, settings: SetupDecid
   const { i18n, t } = useLingui()
   const form = useWizardForm()
   const scope = useStore(form.store, (s) => s.values.scope)
-  const start = parseInt(useStore(form.store, (s) => s.values.startPage)) || 1
-  const end = parseInt(useStore(form.store, (s) => s.values.endPage)) || pageCount
+  // The range the book gets (the ends in order), even while From has been typed past To.
+  const { start, end } = orderedRange(useStore(form.store, (s) => s.values.startPage), useStore(form.store, (s) => s.values.endPage), pageCount)
   const { found, changed } = useBookLanguage(rec)
   const value = (id: SetupSettingId) => settings[id]?.value
   const means = (id: SetupSettingId) => {
