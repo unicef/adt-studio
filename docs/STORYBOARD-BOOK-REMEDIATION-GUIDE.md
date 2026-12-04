@@ -78,6 +78,7 @@ The goal is not merely to pass automated checks. The digital book should preserv
 - Avoid fixed pixel dimensions that shrink the image below a useful reading size.
 - Allow an image or diagram to use the full mobile width; provide zoom or a larger view when dense labels cannot remain legible.
 - Keep captions adjacent to the image and associate them with `<figure>`/`<figcaption>`.
+- A description that only repeats the printed caption is left out of the packaged page: when an image's `<figcaption>` already contains every word of its description, the image is written with `alt=""` and `data-alt-in-figcaption="true"`, so a screen reader reads the caption once (#495). The description stays in the caption store and the text catalog. To give such an image its own alt text, edit its description so it says something the caption does not.
 
 ### Exercises and activities
 
@@ -126,6 +127,8 @@ The goal is not merely to pass automated checks. The digital book should preserv
 - Reconstruct tables as semantic HTML, including continuation rows on following pages.
 - A timetable or other table made entirely from text is never a learner-facing image: reconstruct every row and cell, keep the source crop hidden for provenance, and verify the table wraps without horizontal clipping at 375px.
 - Preserve the original column model and use `<th scope="col">` and `<th scope="row">` where appropriate.
+- Name the table with a `<caption>` (or `aria-labelledby` pointing at the heading that introduces it); a title in a `<th colspan>` row is not a name.
+- Packaging and preview fill in what the markup already implies (#496): `scope="col"` on header-row cells, `scope="row"` on a header cell that opens a data row, an empty header cell turned into a plain `<td>`, the first column promoted to row headers when the header row opens with an empty corner, and `aria-labelledby` from a lone spanning title cell. They never override an explicit `scope` and cannot repair a table drawn with `<div>`s and CSS grid; re-render that page or edit its HTML into a real `<table>`.
 - Do not create header cells with no associated data solely to imitate spacing.
 - If a table continues on another page, repeat visible column headings for comprehension while preserving continuation metadata.
 

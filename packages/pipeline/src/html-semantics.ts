@@ -244,6 +244,188 @@ function normalizeFillInTableSection(section: any): void {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+function elementChildren(node: any, tagName?: string): any[] {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (node?.children ?? []).filter((child: any) => child.type === "tag" && (!tagName || child.name === tagName))
+}
+
+/** The rows that belong to this table, never those of a table nested in a cell. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function ownTableRows(table: any): { headRows: any[]; bodyRows: any[] } {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const headRows: any[] = []
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const bodyRows: any[] = []
+  for (const child of elementChildren(table)) {
+    if (child.name === "thead") headRows.push(...elementChildren(child, "tr"))
+    else if (child.name === "tbody" || child.name === "tfoot") bodyRows.push(...elementChildren(child, "tr"))
+    else if (child.name === "tr") bodyRows.push(child)
+  }
+  return { headRows, bodyRows }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function rowCells(row: any): any[] {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return elementChildren(row).filter((cell: any) => cell.name === "th" || cell.name === "td")
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function cellSpan(cell: any, attribute: "colspan" | "rowspan"): number {
+  const span = Number.parseInt(cell.attribs?.[attribute] ?? "1", 10)
+  return Number.isFinite(span) && span > 1 ? span : 1
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function hasAttribute(node: any, name: string): boolean {
+  return typeof node.attribs?.[name] === "string" && node.attribs[name].trim().length > 0
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function tableHasAccessibleName(table: any): boolean {
+  if (hasAttribute(table, "aria-label") || hasAttribute(table, "aria-labelledby")) return true
+  return elementChildren(table, "caption").some((caption) => findReadableText(caption).length > 0)
+}
+
+const CELL_WEIGHT_CLASS = /^(?:[a-z-]+:)*!?font-(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black|\[)/
+const CELL_ALIGN_CLASS = /^(?:[a-z-]+:)*!?text-(?:left|center|right|start|end|justify)$/
+
+/**
+ * A promoted `<td>` keeps the weight and alignment it had: browsers draw `<th>`
+ * bold and centred, which would restyle every existing table on re-packaging.
+ * Only the properties the cell does not already set are pinned.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function promoteToRowHeader(cell: any): void {
+  const classes: string[] = (cell.attribs?.class ?? "").split(/\s+/).filter(Boolean)
+  const style: string = cell.attribs?.style ?? ""
+  const pinned: string[] = []
+  if (!classes.some((name) => CELL_WEIGHT_CLASS.test(name)) && !/font(?:-weight)?\s*:/i.test(style)) {
+    pinned.push("font-weight:inherit")
+  }
+  if (!classes.some((name) => CELL_ALIGN_CLASS.test(name)) && !/text-align\s*:/i.test(style)) {
+    pinned.push("text-align:inherit")
+  }
+  cell.name = "th"
+  cell.attribs = cell.attribs ?? {}
+  cell.attribs.scope = "row"
+  if (pinned.length > 0) {
+    const existing = style.trim().replace(/;$/, "")
+    cell.attribs.style = [existing, ...pinned].filter(Boolean).join(";")
+  }
+}
+
+/**
+ * Header associations for data tables (#496, WAI Tables Tutorial). Every rule
+ * is one a screen reader needs and the markup already implies, so the result
+ * is the same table with the relationships written down:
+ *
+ * - a table whose title is a lone header cell spanning the whole first row is
+ *   named by it (`aria-labelledby`) when it has no caption or label;
+ * - header cells in a header row get `scope="col"`, and a header cell that
+ *   opens a data row gets `scope="row"`;
+ * - an empty header cell becomes a plain cell, as an empty `<th>` is announced
+ *   as a header with no name;
+ * - when the header row opens with that empty corner, the first cell of each
+ *   data row labels the row and becomes `<th scope="row">`.
+ *
+ * An explicit `scope` is never changed, a spanning header is left to the
+ * browser's own algorithm, and nothing here adds or removes text. A grid built
+ * from `<div>`s is not a table to this function: it cannot tell which blocks
+ * are cells, so that case is the render prompt's to prevent.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function normalizeDataTable(table: any, fallbackId: string): void {
+  // A layout table says so itself and has no headers to associate.
+  if (["presentation", "none"].includes((table.attribs?.role ?? "").trim().toLowerCase())) return
+
+  const { headRows, bodyRows } = ownTableRows(table)
+  const rows = [...headRows, ...bodyRows]
+  if (rows.length === 0) return
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const isAllHeaders = (row: any) => {
+    const cells = rowCells(row)
+    return cells.length > 0 && cells.every((cell) => cell.name === "th")
+  }
+
+  // A title row: one header cell, spanning columns, alone in the first row.
+  const firstCells = rowCells(rows[0])
+  const titleCell =
+    rows.length > 1 && firstCells.length === 1 && firstCells[0].name === "th" &&
+    cellSpan(firstCells[0], "colspan") > 1 && findReadableText(firstCells[0]).length > 0
+      ? firstCells[0]
+      : null
+  if (titleCell && !tableHasAccessibleName(table)) {
+    titleCell.attribs = titleCell.attribs ?? {}
+    if (!hasAttribute(titleCell, "id")) {
+      const dataId = titleCell.attribs["data-id"]?.trim()
+      titleCell.attribs.id = `table-title-${(dataId || fallbackId).replace(/[^A-Za-z0-9_-]+/g, "-")}`
+    }
+    table.attribs = table.attribs ?? {}
+    table.attribs["aria-labelledby"] = titleCell.attribs.id
+  }
+
+  // Column header rows: every row of <thead>, or without one the leading rows
+  // made only of header cells (the title row is not one of them).
+  const titleRow = titleCell ? rows[0] : null
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const columnHeaderRows: any[] = headRows.filter((row) => row !== titleRow)
+  // A <thead> that holds only the title leaves them to be found the same way.
+  if (columnHeaderRows.length === 0) {
+    for (const row of bodyRows) {
+      if (row === titleRow) continue
+      if (!isAllHeaders(row)) break
+      columnHeaderRows.push(row)
+    }
+  }
+  // A table of one all-header row has no data to head; leave it alone.
+  const dataRows = bodyRows.filter((row) => row !== titleRow && !columnHeaderRows.includes(row))
+  if (dataRows.length === 0) return
+
+  let emptyCorner = false
+  columnHeaderRows.forEach((row, rowIndex) => {
+    rowCells(row).forEach((cell, cellIndex) => {
+      if (cell.name !== "th") return
+      if (findReadableText(cell).length === 0 && !hasAttribute(cell, "aria-label")) {
+        // Images and controls are content too; only a truly empty cell is demoted.
+        if (DomUtils.findOne((el) => el.type === "tag" && ["img", "svg", "input", "textarea", "select", "math"].includes(el.name), cell.children ?? [], true)) return
+        cell.name = "td"
+        delete cell.attribs?.scope
+        if (rowIndex === 0 && cellIndex === 0) emptyCorner = true
+        return
+      }
+      if (hasAttribute(cell, "scope") || cellSpan(cell, "colspan") > 1) return
+      cell.attribs = cell.attribs ?? {}
+      cell.attribs.scope = "col"
+    })
+  })
+  const leadingCell = columnHeaderRows.length > 0 ? rowCells(columnHeaderRows[0])[0] : undefined
+  if (leadingCell?.name === "td" && findReadableText(leadingCell).length === 0) emptyCorner = true
+
+  for (const row of dataRows) {
+    const cells = rowCells(row)
+    const first = cells[0]
+    if (!first || cells.length < 2) continue
+    if (first.name === "th") {
+      if (!hasAttribute(first, "scope") && cellSpan(first, "colspan") === 1 && findReadableText(first).length > 0 && cells.slice(1).some((cell) => cell.name === "td")) {
+        first.attribs = first.attribs ?? {}
+        first.attribs.scope = "row"
+      }
+      continue
+    }
+    if (emptyCorner && cellSpan(first, "colspan") === 1 && findReadableText(first).length > 0) promoteToRowHeader(first)
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function normalizeDataTables(section: any): void {
+  const tables = DomUtils.findAll((el) => el.type === "tag" && el.name === "table", section.children ?? [])
+  const sectionId = section.attribs?.["data-section-id"]?.trim() || "section"
+  tables.forEach((table, index) => normalizeDataTable(table, `${sectionId}-${index + 1}`))
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function normalizeSectionSemantics(section: any): void {
   const role = section.attribs?.role?.trim().toLowerCase()
   if (role === "article" || role === "activity") {
@@ -261,6 +443,10 @@ export function normalizeSectionSemantics(section: any): void {
   if (section.attribs?.["data-section-type"] === "activity_fill_in_a_table") {
     normalizeFillInTableSection(section)
   }
+
+  // After the fill-in-a-table rules, which decide that section type's own
+  // header cells; these only fill in what is still unstated.
+  normalizeDataTables(section)
 }
 
 export function normalizeHtmlSectionSemantics(html: string): string {
