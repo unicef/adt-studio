@@ -1,10 +1,11 @@
 import { useNavigate } from "@tanstack/react-router"
 import { useRef } from "react"
 import type { StageName } from "@adt/types"
-import { useFloatingSave } from "@/components/pipeline/components/floating-save"
+import { SaveNotConfirmedError, useFloatingSave } from "@/components/pipeline/components/floating-save"
 import { useSettingsRemount } from "./use-settings-remount"
 import { useRegisterDirtyTabs } from "./use-settings-dirty-tabs"
 import { useBookRun } from "./use-book-run"
+import { usePages } from "./use-pages"
 import { useApiKey, useBookStructuredTextAvailability } from "./use-api-key"
 import { useLingui } from "@lingui/react/macro"
 import { useStageRunConfirmation } from "@/components/pipeline/components/use-stage-run-confirmation"
@@ -44,9 +45,18 @@ export function useStageSettingsBar({
 }) {
   const { t } = useLingui()
   const remount = useSettingsRemount()
-  const { queueRun, isRunning } = useBookRun()
+  const { queueRun, isRunning, stageState } = useBookRun()
   const { apiKey } = useApiKey()
   const hasStructuredTextProvider = useBookStructuredTextAvailability(bookLabel)
+  // Every stage after Extract works on extracted pages. With none, and no
+  // Extract done or under way to produce them, a run of this stage alone
+  // completes over nothing (#1231). The stage's own Run button starts from
+  // Extract in that case; the settings bar offers a plain Save instead.
+  const { data: pages } = usePages(bookLabel)
+  const extractState = stageState("extract")
+  const extractCovered = extractState === "done" || extractState === "running" || extractState === "queued"
+  const missingPages = stage !== "extract" && pages?.length === 0 && !extractCovered
+  const missingPagesReason = missingPages ? t`Run Extract first. This book has no pages yet.` : undefined
   const saveRef = useRef(save)
   saveRef.current = save
   const navigate = useNavigate()
@@ -75,10 +85,23 @@ export function useStageSettingsBar({
     }
     if (!protectedStage) return apply()
     if (saving) return false
-    return confirmation.requestRun(apply, () => saveRef.current())
+    // requestRun answers false both for a cancelled confirmation and for a
+    // failed save. From the leave dialog its own notice is hidden behind the
+    // dialog, so rethrow the failure there. The bar keeps the notice alone.
+    const failure: { cause?: unknown; failed?: boolean } = {}
+    const ran = await confirmation.requestRun(apply, () => saveRef.current().catch((cause: unknown) => {
+      failure.failed = true
+      failure.cause = cause
+      throw cause
+    }))
+    if (!ran && failure.failed && !leave) throw failure.cause
+    return ran
   }
 
-  const rerunOnLeave = rerun?.manual || rerun?.disabledReason ? false : undefined
+  // Leaving only saves when the run cannot start from the leave dialog: the
+  // book has no pages, or the stage's own run needs its confirmation or is
+  // unavailable.
+  const rerunOnLeave = missingPages || rerun?.manual || rerun?.disabledReason ? false : undefined
 
   useRegisterDirtyTabs(`settings:${stage}`, stage, dirtyTabs)
 
@@ -86,21 +109,21 @@ export function useStageSettingsBar({
     id: `settings:${stage}`,
     dirty,
     saving: saving || (protectedStage && confirmation.busy),
-    onSave: showSaveOnly ? save : undefined,
+    onSave: showSaveOnly || missingPages ? save : undefined,
     onSaveAndRerun: async () => {
       await saveAndRun(true)
     },
     onSaveStay: async () => {
       // A run that cannot start from here must not be queued just to be refused.
-      if (rerunOnLeave === false) return save()
-      if (!await saveAndRun(false)) throw new Error("Run not confirmed")
+      if (rerunOnLeave === false) return saveRef.current()
+      if (!await saveAndRun(false)) throw new SaveNotConfirmedError()
     },
     rerunOnLeave,
     rerunLabel: rerun?.label,
     onDiscard: remount,
     saveDisabledReason: disabledReason,
     rerunDisabledReason:
-      disabledReason ?? rerun?.disabledReason ?? (hasStructuredTextProvider ? protectedStage ? confirmation.disabledReason : undefined : t`Add an API key to re-run`),
+      disabledReason ?? missingPagesReason ?? rerun?.disabledReason ?? (hasStructuredTextProvider ? protectedStage ? confirmation.disabledReason : undefined : t`Add an API key to re-run`),
   })
   return { content: <>{confirmation.notice}{confirmation.dialog}</>, busy: saving || confirmation.busy }
 }

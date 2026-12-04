@@ -19,6 +19,8 @@ interface FloatingSaveBarProps {
   saveDisabledReason?: string
   rerunDisabledReason?: string
   resetDisabledReason?: string
+  /** Why the last save was rejected. Shown above the bar until the next attempt. */
+  error?: string
   /** The save-and-run button's name. Defaults to "Save & Re-run". */
   rerunLabel?: string
   /** Status content next to the pulse dot. Defaults to "Unsaved changes". */
@@ -36,6 +38,7 @@ export function FloatingSaveBar({
   saveDisabledReason,
   rerunDisabledReason,
   resetDisabledReason,
+  error,
   rerunLabel,
   label,
   closing = false,
@@ -44,6 +47,11 @@ export function FloatingSaveBar({
   const saveDisabled = !!saveDisabledReason || saving
   const rerunDisabled = !!rerunDisabledReason || saving
   const resetDisabled = !!resetDisabledReason || saving
+  // When the re-run is unavailable and a plain Save is offered, Save is the
+  // one action that works, so it takes the primary style.
+  const savePrimary = !onSaveAndRerun || !!rerunDisabledReason
+  const primaryStyle = "bg-green-600 hover:bg-green-500 text-white shadow-sm shadow-green-600/20"
+  const secondaryStyle = "bg-muted text-foreground hover:bg-muted-foreground/20"
 
   const saveButton = onSave && (
     <button
@@ -52,9 +60,7 @@ export function FloatingSaveBar({
       disabled={saveDisabled}
       className={cn(
         "inline-flex items-center gap-1.5 rounded px-3 py-1 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed",
-        onSaveAndRerun
-          ? "bg-muted text-foreground hover:bg-muted-foreground/20"
-          : "bg-green-600 hover:bg-green-500 text-white shadow-sm shadow-green-600/20",
+        savePrimary ? primaryStyle : secondaryStyle,
       )}
     >
       {saving ? (
@@ -71,7 +77,10 @@ export function FloatingSaveBar({
       type="button"
       onClick={onSaveAndRerun}
       disabled={rerunDisabled}
-      className="inline-flex items-center gap-1.5 rounded px-3 py-1 text-[11px] font-medium bg-green-600 hover:bg-green-500 text-white shadow-sm shadow-green-600/20 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded px-3 py-1 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed",
+        onSave && savePrimary ? secondaryStyle : primaryStyle,
+      )}
     >
       {saving ? (
         <Loader2 className="h-3 w-3 animate-spin" />
@@ -101,12 +110,20 @@ export function FloatingSaveBar({
   return createPortal(
     <div
       className={cn(
-        "fixed bottom-4 left-1/2 z-50 -translate-x-1/2",
+        "fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 flex-col items-center gap-1.5",
         closing
           ? "animate-out fill-mode-forwards slide-out-to-bottom-4 fade-out-0 zoom-out-95 duration-200 ease-in"
           : "animate-in slide-in-from-bottom-4 fade-in zoom-in-95 duration-300 ease-out",
       )}
     >
+      {error && (
+        <p
+          role="alert"
+          className="max-w-[min(36rem,calc(100vw-2rem))] rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-[11px] font-medium text-red-700 shadow-xl shadow-black/5 break-words"
+        >
+          {error}
+        </p>
+      )}
       <div className="flex items-center gap-3 rounded-md border border-border/60 bg-background/95 backdrop-blur px-2 py-1.5 shadow-xl shadow-black/5">
         {/* Status indicator */}
         <div className="flex items-center gap-2 pl-2">

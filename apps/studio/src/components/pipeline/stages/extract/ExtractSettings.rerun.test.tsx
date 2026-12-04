@@ -17,7 +17,7 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => state.navigate, us
 vi.mock("@/components/close-guard/CloseGuard", () => ({ useCloseIntent: () => {} }))
 vi.mock("@/hooks/use-book-config", () => ({ useBookConfig: () => state.config, useUpdateBookConfig: () => ({ mutateAsync: state.save, isPending: false }) }))
 vi.mock("@/hooks/use-debug", () => ({ useActiveConfig: () => state.active }))
-vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ queueRun: state.queue, isRunning: false, extractRerun: state.rerun, extractRerunDiscards: state.discards, refreshExtractRerun: state.refresh }) }))
+vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ queueRun: state.queue, isRunning: false, stageState: () => "done", extractRerun: state.rerun, extractRerunDiscards: state.discards, refreshExtractRerun: state.refresh }) }))
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: state.toastError, success: vi.fn(), info: vi.fn(), dismiss: vi.fn() }) }))
 vi.mock("@/hooks/use-api-key", () => ({ useApiKey: () => ({ apiKey: "test-only" }), useBookStructuredTextAvailability: () => state.provider }))
 vi.mock("@/hooks/use-pages", () => ({ usePages: () => ({ data: state.pages }) }))
