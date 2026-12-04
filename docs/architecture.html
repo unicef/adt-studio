@@ -658,7 +658,7 @@
       <div class="lib-details">
         <ul>
           <li>Driven by <code>electron-vite</code> in dev (renderer HMR + main/preload reloads) and packaged with <code>electron-builder</code> (NSIS / DMG / AppImage)</li>
-          <li>Main process boots the API server in-process from a bundled <code>api-server.mjs</code> (esbuild + WASM assets) on a free local port</li>
+          <li>Main process starts the API server in a utility process from a bundled <code>api-server.mjs</code> (esbuild + WASM assets) on a free local port</li>
           <li>Preload exposes a narrow <code>window.electronAPI</code> bridge to the renderer with <code>contextIsolation</code> enabled</li>
           <li>No Rust toolchain or per-OS native build tools required — only Node.js + pnpm</li>
           <li>Trade-off: larger bundle (~150 MB, bundles Chromium) and higher memory than Tauri, accepted for cross-platform rendering parity</li>

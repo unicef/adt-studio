@@ -357,7 +357,7 @@ pnpm a11y:browser-recheck:json  # Same browser recheck as machine-readable JSON
 pnpm dev:desktop   # Launches the Electron app via electron-vite (renderer HMR + main/preload reloads)
 ```
 
-The Electron main process boots the API server in-process on a free local port — there is no separate `pnpm dev` to run for the desktop app.
+The Electron main process starts the API server in a utility process on a free local port — there is no separate `pnpm dev` to run for the desktop app.
 
 To produce installers, see the build targets in [apps/desktop/README.md](../apps/desktop/README.md).
 
