@@ -473,3 +473,62 @@ it("queued cancellation finishes cleanup before admitting an independent writer"
     await independent
   }
 })
+
+describe("Storyboard page skip window", () => {
+  async function postPages(app: ReturnType<typeof createStageRoutes>, label: string, route: "skip-pages" | "resume-pages") {
+    const response = await app.request(`/books/${label}/stages/${route}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pageIds: ["pg001"] }),
+    })
+    return response.status
+  }
+
+  it("opens for a run that includes Storyboard and closes at its end", async () => {
+    const label = "skip-window-storyboard"
+    makeBook(label)
+    const bus = createBookEventBus()
+    const decisions = createPageErrorDecisions(bus)
+    const rc = controllableRunner()
+    const service = createStageService(rc.runner, bus, decisions)
+    const app = createStageRoutes(service, bus, decisions, tmpDir, "", "")
+
+    expect(await postPages(app, label, "skip-pages")).toBe(409)
+    expect(await postPages(app, label, "resume-pages")).toBe(409)
+
+    service.startStageRun(label, baseOptions(label))
+    await tick()
+    expect(await postPages(app, label, "skip-pages")).toBe(200)
+    expect(await postPages(app, label, "resume-pages")).toBe(200)
+    const skipIds = async (pageIds: string[]) => (await app.request(`/books/${label}/stages/skip-pages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pageIds }),
+    })).status
+    expect(await skipIds(Array.from({ length: 1000 }, (_, i) => `pg${i}`))).toBe(200)
+    expect(await skipIds(Array.from({ length: 1001 }, (_, i) => `pg${i}`))).toBe(400)
+    expect(await skipIds(["x".repeat(257)])).toBe(400)
+
+    rc.finish()
+    await tick()
+    expect(await postPages(app, label, "skip-pages")).toBe(409)
+    expect(await postPages(app, label, "resume-pages")).toBe(409)
+  })
+
+  it("stays closed for a run that does not include Storyboard", async () => {
+    const label = "skip-window-extract"
+    makeBook(label)
+    const bus = createBookEventBus()
+    const decisions = createPageErrorDecisions(bus)
+    const rc = controllableRunner()
+    const service = createStageService(rc.runner, bus, decisions)
+    const app = createStageRoutes(service, bus, decisions, tmpDir, "", "")
+
+    service.startStageRun(label, { ...baseOptions(label), fromStage: "extract", toStage: "extract" })
+    await tick()
+    expect(rc.hasStarted()).toBe(true)
+    expect(await postPages(app, label, "skip-pages")).toBe(409)
+    rc.finish()
+    await tick()
+  })
+})

@@ -1966,18 +1966,14 @@ async function runStoryboardStep(
     })
     const pageControllers = new Map<string, AbortController>()
     const pagesById = new Map(pages.map((page) => [page.pageId, page]))
-    const settledSkips = new Set<string>()
     const resumedRenders: Promise<void>[] = []
-    const settleSkip = (pageId: string): void => {
-      recordSkippedPage(skippedByStep, "web-rendering", pageId)
-      settledSkips.add(pageId)
-    }
+    const settleSkip = (pageId: string): void => recordSkippedPage(skippedByStep, "web-rendering", pageId)
     unsubscribeSkips = options.pageSkips?.onSkip((pageId) => {
       pageControllers.get(pageId)?.abort()
     })
     unsubscribeResumes = options.pageSkips?.onResume?.((pageId) => {
-      skippedByStep.get("web-rendering")?.delete(pageId)
-      if (!settledSkips.delete(pageId) || stepController.signal.aborted) return
+      const wasSkipped = skippedByStep.get("web-rendering")?.delete(pageId) ?? false
+      if (!wasSkipped || pageControllers.has(pageId) || stepController.signal.aborted) return
       const page = pagesById.get(pageId)
       if (!page) return
       console.log(`[stage-run] ${label}: ${pageId} resumed by user at web-rendering`)
