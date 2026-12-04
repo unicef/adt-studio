@@ -44,10 +44,10 @@ The runner writes answers and inspectable call logs under `.context/look-chat-ev
 
 Typecheck, targeted Studio lint, and all 20 dry-run prompt renders passed. A direct API smoke check with a story fixture returned a live reply, returned a cache hit on repeat, wrote the call log, and rejected malformed JSON with HTTP 400.
 
-## Staging preview
+## In the app
 
-Run **Actions → Staging** from `develop` with PR `1276`. The workflow builds the PR merged into `develop` and emits an app version ending in `-beta-pr-1276`. That version enables the temporary render-strategy preview in both the Studio renderer and its bundled API. Other staging PRs and regular releases default to off. For an explicit local build, set `VITE_STAGING_RENDER_DECISION=1`.
+When the engine is unsure of the page layout (its two readings disagree), the Look step is the chat in every build: the assistant says it couldn't pick, shows the two layouts, asks up to three set questions and recommends one, which the person confirms. That part makes no AI calls. Its code is in `apps/studio/src/components/wizard/auto/guided/check/screens/LookDecision/`.
 
-In the opted-in desktop build, open **Add Book → With the assistant**, upload a PDF, and proceed to **How the pages look**. When the engine is unsure of the render strategy, the chat opens on its own; a confident pick shows the usual screen. Connect a provider to test live replies.
+The **Ask something else…** box is still the experiment. It shows only where the API mounts `/api/lab/look-chat`: staging builds of PR 1276 (an app version ending in `-beta-pr-1276`), or a local run with `ADT_LAB=1` and `VITE_STAGING_RENDER_DECISION=1`. Every other build shows the chat without it and never calls the route.
 
-This switch only changes how the Look step presents the render-strategy decision. Ordinary builds use the original screen and omit the live chat endpoint by default.
+To try it in a staging build: **Add Book → With the assistant**, upload a PDF where the engine is unsure of the layout, and go to **How the pages look**. Connect a provider for live replies.

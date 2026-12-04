@@ -5,6 +5,14 @@ import { ArrowUp, Check } from "lucide-react"
 import { api } from "@/api/client"
 import { cn } from "@/lib/utils"
 
+/**
+ * The Look chat's "Ask something else…" box: a free question answered by the AI from facts the app
+ * controls, with an optional layout to confirm. Experimental: only where the API mounts its route
+ * (staging builds of PR 1276 and local labs, VITE_STAGING_RENDER_DECISION / ADT_LAB), so every other
+ * build shows the chat without it and never asks for the route.
+ */
+const ASK_BOX_ON = import.meta.env.VITE_STAGING_RENDER_DECISION === "1"
+
 type Input = Parameters<typeof api.askLookLab>[0]
 type Reply = Awaited<ReturnType<typeof api.askLookLab>>
 type Turn = { question: string; position: number; response?: Reply }
@@ -30,7 +38,7 @@ export function useLookChat(context: Omit<Input, "history" | "question" | "langu
   const availability = useQuery({
     queryKey: ["look-lab-chat-availability"],
     queryFn: api.getLookLabAvailability,
-    enabled: context.candidates.length > 0,
+    enabled: ASK_BOX_ON && context.candidates.length > 0,
     retry: false,
   })
   const ask = useMutation({

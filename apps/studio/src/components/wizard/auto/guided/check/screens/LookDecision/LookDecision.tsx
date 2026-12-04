@@ -1,4 +1,4 @@
-/* eslint-disable lingui/no-unlocalized-strings -- dev-only lab: setting ids and data keys are never shown; the product copy is wrapped */
+/* eslint-disable lingui/no-unlocalized-strings -- setting ids, fact values and data keys below are never shown; the product copy is wrapped */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { ArrowLeftRight, Check, Pencil } from "lucide-react"
@@ -6,18 +6,22 @@ import type { SetupRecommendation } from "@adt/types"
 import { cn } from "@/lib/utils"
 import { RENDER_STRATEGIES } from "@/components/wizard/core/constants"
 import { usePageThumb } from "@/components/wizard/core/pdf/usePageThumb"
-import { settingsFor, strategiesFor } from "../../engine/answers"
-import { layoutArt } from "../shared/art/ConceptArt"
-import { MethodTag } from "../shared/MethodTag"
-import { LAYOUT_AT_A_GLANCE } from "../shared/optionGuide"
-import { Assistant } from "../shared/Assistant"
-import type { Answers } from "../shared/useAnswers"
-import { plainTitle } from "../shared/words"
-import { LookChatComposer, LookChatTurns, useLookChat, WizardTyping, WIZARD_TYPING_MS } from "./LookChatBox"
+import { settingsFor, strategiesFor } from "../../../../engine/answers"
+import { layoutArt } from "../../../shared/art/ConceptArt"
+import { MethodTag } from "../../../shared/MethodTag"
+import { LAYOUT_AT_A_GLANCE } from "../../../shared/optionGuide"
+import { Assistant } from "../../../shared/Assistant"
+import type { Answers } from "../../../shared/useAnswers"
+import { plainTitle } from "../../../shared/words"
+import { LookChatComposer, LookChatTurns, useLookChat, WizardTyping, WIZARD_TYPING_MS } from "./AskBox"
 
 /**
- * Lab: the asked Look screen as "torn between". The assistant says it couldn't pick and shows the
- * two layouts it's between, then asks up to three questions that help choose between them. The result says why, from the answers.
+ * The Look screen when the engine is unsure of the layout (its two readings disagree): a short chat.
+ * The assistant says it couldn't pick and shows the two layouts it's between, then asks up to three
+ * set questions that split them (the page itself, phones, the printed design, the AI's cost). The
+ * result says why, from the answers, and the person confirms the layout before going on. Where the
+ * API offers it (staging builds and labs only), an "Ask something else…" box answers free questions
+ * with the AI (AskBox).
  */
 
 const PLACEMENT: Record<string, string> = { "text-in-art": "on-art", "text-beside-art": "beside-art", "text-mostly": "text-only" }
@@ -114,7 +118,7 @@ function Chip({ onClick, children, disabled }: { onClick: () => void; children: 
   )
 }
 
-export function LookTorn({ rec, chat, file, onConfirmationNeeded }: { rec: SetupRecommendation; chat: Answers; file: File | null | undefined; onConfirmationNeeded?: (needed: boolean) => void }) {
+export function LookDecision({ rec, chat, file, onConfirmationNeeded }: { rec: SetupRecommendation; chat: Answers; file: File | null | undefined; onConfirmationNeeded?: (needed: boolean) => void }) {
   const { i18n, t } = useLingui()
   const name = useName()
   const { sides, body, comparison } = useSides(rec, chat)
