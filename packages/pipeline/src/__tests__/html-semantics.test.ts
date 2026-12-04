@@ -62,6 +62,14 @@ describe("normalizeHtmlSectionSemantics", () => {
       expect(out).toContain('<th scope="col">Month</th>')
     })
 
+    it("finds the column headers in the body when the thead holds only the title", () => {
+      const out = normalizeHtmlSectionSemantics(section(
+        `<table><thead><tr><th colspan="2" data-id="t1">Title</th></tr></thead>` +
+        `<tbody><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></tbody></table>`,
+      ))
+      expect(out).toContain('<th scope="col">A</th><th scope="col">B</th>')
+    })
+
     it("falls back to the section and table position for a title with no data-id", () => {
       const table = `<table><tr><th colspan="2">Title</th></tr><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>`
       const out = normalizeHtmlSectionSemantics(section(table + table))

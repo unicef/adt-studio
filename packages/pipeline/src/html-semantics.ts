@@ -371,7 +371,8 @@ function normalizeDataTable(table: any, fallbackId: string): void {
   const titleRow = titleCell ? rows[0] : null
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const columnHeaderRows: any[] = headRows.filter((row) => row !== titleRow)
-  if (headRows.length === 0) {
+  // A <thead> that holds only the title leaves them to be found the same way.
+  if (columnHeaderRows.length === 0) {
     for (const row of bodyRows) {
       if (row === titleRow) continue
       if (!isAllHeaders(row)) break
