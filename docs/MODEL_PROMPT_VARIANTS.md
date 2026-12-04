@@ -107,6 +107,13 @@ and `openai:gpt-6.1-sol` for book outline at `low` effort (`book_outline.model`,
 task-model override shown in Settings > Models. Base prompt provenance remains `openai:gpt-5.4`;
 selecting GPT-5.4 still resolves the legacy base prompts.
 
+Under the Sol default those 13 pins change nothing. They are there for another
+OpenAI default: with GPT-6 Luna as the Default LLM, for example, the other 16
+text tasks move to Luna and these harder tasks stay on Sol. To move every task
+to another OpenAI model, GPT-5.4 included, change the Default LLM and reset
+those 13 rows in Settings > Models; a reset row follows the default from then
+on and keeps its effort.
+
 Page sectioning moved to Sol after blind tests on the #964 test books. Section
 and activity types were equally accurate on Luna and Sol (92% of sections on 78
 activity-book pages, against 82% for GPT-5.4), but Sol read non-Latin and
@@ -468,9 +475,11 @@ defaults never rewrites a book file, so a book can end up on a mix of models:
   activity strategies, which changes those requests and misses their LLM cache.
   A key the book sets to `null` removes the global value instead, so a saved
   block with `reasoning_effort: null` keeps the model's own default effort.
-- A book-level `default_model` does not replace a task model pinned in the
-  global config. Visual review, book outline and the activity strategies stay on
-  Sol unless the book sets their own `model`.
+- A book-level `default_model` from OpenAI does not replace a task model pinned
+  in the global config: page sectioning, visual review, book outline and the
+  activity strategies stay on Sol unless the book sets their own `model`. Under
+  a book default from another provider those pins do not apply, and the tasks
+  follow the book's default (see "Non-OpenAI default models").
 
 The book's Settings > Models tab shows the same table as the global Settings >
 Models screen, scoped to the book. Each row shows the book's own value, with the

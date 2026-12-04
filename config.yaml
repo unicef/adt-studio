@@ -9,6 +9,9 @@ default_model: "openai:gpt-6.1-sol"
 # only while default_model is an OpenAI model: with another provider as the
 # default, those tasks follow default_model (withApplicableTaskModels in
 # @adt/types). A task set to any other model keeps it.
+# Under the Sol default the pins change nothing. They keep these harder tasks on
+# Sol when default_model is another OpenAI model, such as GPT-6 Luna. To move
+# them to that model too, reset their rows in Settings > Models.
 visual_review:
   model: "openai:gpt-6.1-sol"
   reasoning_effort: "medium"
