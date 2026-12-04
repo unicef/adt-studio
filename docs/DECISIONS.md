@@ -230,7 +230,7 @@ TanStack eliminates this by providing a unified ecosystem where type safety flow
 
 ### Decision
 
-Use Electron (driven by [electron-vite](https://electron-vite.org/) for development and [electron-builder](https://www.electron.build/) for packaging) as the desktop runtime. The API server is bundled by esbuild and started in-process by the Electron main process, which then loads the Studio SPA in the renderer.
+Use Electron (driven by [electron-vite](https://electron-vite.org/) for development and [electron-builder](https://www.electron.build/) for packaging) as the desktop runtime. The API server is bundled by esbuild and started in a utility process by the Electron main process, which then loads the Studio SPA in the renderer.
 
 ### Context
 
@@ -259,7 +259,7 @@ The Chromium-bundled binary size is acceptable for an installable desktop app, a
 
 - **Renderer** — the Studio SPA, served by Vite in dev and from `out/renderer/` in production via electron-vite.
 - **Preload** — exposes a narrow `window.electronAPI` bridge with `contextIsolation` enabled. The renderer reads the API base URL and platform helpers from this bridge.
-- **Main** — boots the API server in-process by importing the bundled `api-server.mjs`, picks a free local port, then opens windows pointing at the appropriate URLs.
+- **Main** — starts the bundled `api-server.mjs` in an Electron utility process on a free local port, then opens windows pointing at the appropriate URLs.
 - **API bundle** — produced by `apps/api/scripts/bundle-electron-server.mjs` (esbuild) plus `install-server-runtime.mjs` for runtime-only deps that can't be statically bundled (jsdom, playwright, tailwindcss, postcss, esbuild).
 - **Packaging** — handled by `apps/desktop/electron-builder.js`, with NSIS (Windows), DMG (macOS), and AppImage (Linux) targets and `extraResources` for `prompts/`, `templates/`, `config.yaml`, `config/`, and `assets/`.
 
