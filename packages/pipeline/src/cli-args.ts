@@ -26,10 +26,13 @@ Doctor (read-only compatibility check of existing books):
 Extract report (read-only account of what Extract produced and cost):
   pnpm pipeline extract-report [books-dir] [--label <label>] [--compare <label>]
                                [--json] [--csv pages|tasks] [--config <path>]
-              Reports per book: text-layer coverage, extracted and duplicate
-              images, deterministic and model pruning, and every Extract LLM
-              task's calls, cache hits (misses attributed), failures, tokens,
-              latency and estimated cost. --compare diffs two books of the same
+              Reports per book: text-layer coverage, extracted images (copies
+              of an image on another page, repeats within a page), deterministic
+              and model pruning, and every Extract LLM task's calls, cache hits,
+              failures, tokens, latency and estimated cost. A cache miss is
+              attributed against the calls made before the step's latest start;
+              a book records no earlier start, so misses of older runs are
+              listed as unattributed. --compare diffs two books of the same
               PDF. Leaves book data unchanged. Same exit codes as doctor.`
 
 const ParsedCliArgsSchema = z

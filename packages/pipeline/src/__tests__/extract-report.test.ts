@@ -1,8 +1,9 @@
+import { createHash } from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, expect, it } from "vitest"
-import { createBookStorage, type Storage } from "@adt/storage"
+import { configHash, createBookStorage, openBookDb, SECTIONING_JOURNAL, type Storage } from "@adt/storage"
 import type { LlmLogEntry } from "@adt/llm"
 import { SCHEMA_VERSION } from "@adt/types"
 import { diffExtractReports, extractReportCsv, formatExtractReport, formatExtractReportDiff, hasExtractFindings, reportExtract, reportExtracts } from "../extract-report.js"
@@ -26,6 +27,34 @@ function meaningfulness(pageId: string, timestamp: string, system: string, hashe
 function seed(label: string, build: (db: Storage) => void) {
   const db = createBookStorage(label, root)
   try { build(db) } finally { db.close() }
+}
+const TEXT = "A page with a real text layer behind it."
+const CHUNK = "book_outline_chunk"
+const SYNTHESIS = "book_outline_synthesis"
+/** A book-outline call: like metadata and book-summary, it is logged without a page id. */
+function outline(promptName: string, timestamp: string, system: string, hashes: string[], extra: Partial<LlmLogEntry> = {}): LlmLogEntry {
+  return {
+    requestId: `${promptName}-${timestamp}`, timestamp, taskType: "book-outline", promptName, modelId: "openai:gpt-5.4",
+    cacheHit: false, success: true, errorCount: 0, attempt: 0, durationMs: 1000, usage: { inputTokens: 500, outputTokens: 100 },
+    messages: [text("system", system), { role: "user", content: hashes.map(imagePart) }],
+    ...extra,
+  }
+}
+function sql(label: string, statement: string, params: Array<string | number>) {
+  const db = openBookDb(path.join(root, label, `${label}.db`))
+  try { db.run(statement, params) } finally { db.close() }
+}
+/** Records when a step's latest run started, as both runners do on `step-start`. */
+const startStep = (label: string, step: string, startedAt: string, status = "done") =>
+  sql(label, "INSERT INTO step_runs (step, status, started_at) VALUES (?, ?, ?) ON CONFLICT (step) DO UPDATE SET status = excluded.status, started_at = excluded.started_at", [step, status, startedAt])
+/** Every file under a directory with a hash of its bytes. */
+function snapshot(dir: string): Record<string, string> {
+  const files: Record<string, string> = {}
+  for (const entry of fs.readdirSync(dir, { recursive: true }) as string[]) {
+    const file = path.join(dir, entry)
+    if (fs.statSync(file).isFile()) files[entry] = createHash("sha256").update(fs.readFileSync(file)).digest("hex")
+  }
+  return files
 }
 beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), "adt-extract-report-")) })
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
@@ -61,31 +90,32 @@ it("measures the text layer, duplicate images, pruning, verdicts and attributes 
     db.markStepCompleted("extract", "page 2/2")
     db.markStepCompleted("image-meaningfulness", "2/2")
   })
+  startStep("scanned", "image-meaningfulness", "2026-06-01T09:59:59.000Z")
   const report = reportExtract(root, "scanned")
   expect(report.pages).toMatchObject({ count: 3, withoutText: 3, textProfile: "image-only", totalChars: 0 })
-  expect(report.images).toMatchObject({ extracted: 4, distinctHashes: 3, duplicates: 1, perPageMean: 1.3, perPageMax: 2, bySource: { "extract/vector": 3, "extract/raster": 1 }, debug: { groupsBeforeMerge: 5, groupsAfterMerge: 2, textOnlyGroupsSkipped: 1 } })
+  expect(report.images).toMatchObject({ extracted: 4, distinctHashes: 3, duplicates: 1, samePageRepeats: 0, perPageMean: 1.3, perPageMax: 2, bySource: { "extract/vector": 3, "extract/raster": 1 }, debug: { groupsBeforeMerge: 5, groupsAfterMerge: 2, textOnlyGroupsSkipped: 1 } })
   expect(report.filtering).toMatchObject({ classified: 6, pruned: 5, byReason: { "full-page render": 2, "not meaningful": 2, min_side: 1 }, sentToLlm: 3, meaningful: 1, notMeaningful: 2, maxImagesPerCall: 2, unreadablePages: 1 })
   expect(report.verdicts).toEqual({ pg001_im001: false, pg001_im002: true, pg002_im001: false })
   expect(report.tasks).toHaveLength(1)
-  expect(report.tasks[0]).toMatchObject({ task: "image-meaningfulness", model: "openai:gpt-5.4", calls: 5, cacheHits: 1, misses: { firstRun: 2, promptChanged: 1, unknown: 1 }, failures: 1, inputTokens: 4000, outputTokens: 200, maxDurationMs: 2500 })
+  expect(report.tasks[0]).toMatchObject({ task: "image-meaningfulness", model: "openai:gpt-5.4", calls: 5, cacheHits: 1, misses: { firstRun: 2, promptChanged: 2, unknown: 0, unattributed: 0 }, failures: 1, inputTokens: 4000, outputTokens: 200, maxDurationMs: 2500 })
   expect(report.tasks[0].estimatedCostUsd).toBeCloseTo((4000 * 2.5 + 200 * 15) / 1_000_000, 6)
   expect(report.pageRows.map((row) => [row.pageId, row.extractedImages, row.duplicateImages, row.pruned, row.sentToLlm, row.meaningful, row.notMeaningful])).toEqual([["pg001", 2, 0, 2, 2, 1, 1], ["pg002", 2, 1, 3, 1, 0, 1], ["pg003", 0, 0, 0, 0, 0, 0]])
   expect(report.findings).toEqual([
     "image-only source: 3/3 pages have no text layer, so metadata, book summary and book outline run without text",
     "1 of 4 extracted images are byte-identical copies of an image on another page",
     "image-meaningfulness completed but 1 call(s) failed in the log",
-    "1 image-meaningfulness call(s) missed the cache because the prompt changed since the previous run",
+    "2 image-meaningfulness call(s) missed the cache because the prompt changed since the previous run",
     "1 page(s) have an image-filtering row that cannot be read; their pruning is not counted",
     "the meaningfulness model rejected 2 of 3 images it was sent",
   ])
   const formatted = formatExtractReport(report)
   expect(formatted).toContain("scanned: schema")
   expect(formatted).toContain("text layer: 0/3 pages with text")
-  expect(formatted).toContain("images: 4 extracted (3 distinct, 1 duplicates)")
-  expect(formatted).toContain("image-meaningfulness (openai:gpt-5.4): 5 calls, 1 cached (20%), misses: firstRun 2, promptChanged 1, unknown 1; 1 failed")
+  expect(formatted).toContain("images: 4 extracted (3 distinct, 1 copies of an image on another page, 0 repeats within a page)")
+  expect(formatted).toContain("image-meaningfulness (openai:gpt-5.4): 5 calls, 1 cached (20%), misses: firstRun 2, promptChanged 2; 1 failed")
   expect(formatted).toContain("! image-only source")
-  expect(extractReportCsv([report], "pages").split("\n")[1]).toBe("scanned,pg001,1,0,2,0,2,2,1,1,1000,5")
-  expect(extractReportCsv([report], "tasks").split("\n")[1]).toMatch(/^scanned,image-meaningfulness,openai:gpt-5\.4,5,1,2,1,0,0,0,1,1,0,4000,200,/)
+  expect(extractReportCsv([report], "pages").split("\n")[1]).toBe("scanned,pg001,1,0,2,0,0,2,2,1,1,1000,5")
+  expect(extractReportCsv([report], "tasks").split("\n")[1]).toMatch(/^scanned,image-meaningfulness,openai:gpt-5\.4,5,1,2,2,0,0,0,0,0,1,0,4000,200,/)
 })
 
 it("diffs two reports of the same PDF: changed metrics and flipped verdicts", () => {
@@ -115,4 +145,88 @@ it("reports a missing database as an error and lists every book under the direct
   expect(hasExtractFindings(reportExtract(root, "two"))).toBe(true)
   expect(reportExtracts(root).map((report) => report.label)).toEqual(["one"])
   expect(formatExtractReport(reportExtract(root, "two"))).toBe("two: schema unknown · ERROR no database file")
+})
+
+it("counts a repeat within a page apart from a copy of an image on another page", () => {
+  seed("repeats", (db) => {
+    db.putExtractedPage(page("pg001", 1, TEXT, [image("pg001_im001", "pg001", "tile"), image("pg001_im002", "pg001", "tile"), image("pg001_im003", "pg001", "logo")]))
+    db.putExtractedPage(page("pg002", 2, TEXT, [image("pg002_im001", "pg002", "logo"), image("pg002_im002", "pg002", "logo"), image("pg002_im003", "pg002", "tile")]))
+  })
+  const report = reportExtract(root, "repeats")
+  // 6 extracted = 2 distinct + 3 copies of an image on an earlier page + 1 repeat within pg001.
+  expect(report.images).toMatchObject({ extracted: 6, distinctHashes: 2, duplicates: 3, samePageRepeats: 1 })
+  expect(report.pageRows.map((row) => [row.pageId, row.duplicateImages, row.samePageRepeats])).toEqual([["pg001", 0, 1], ["pg002", 3, 0]])
+  expect(report.findings).toEqual(["3 of 6 extracted images are byte-identical copies of an image on another page"])
+  expect(formatExtractReport(report)).toContain("images: 6 extracted (2 distinct, 3 copies of an image on another page, 1 repeats within a page)")
+  expect(extractReportCsv([report], "pages").split("\n").slice(0, 2)).toEqual([
+    "label,pageId,pageNumber,textChars,extractedImages,duplicateImages,samePageRepeats,pruned,sentToLlm,meaningful,notMeaningful,meaningfulnessInputTokens,meaningfulnessMs",
+    "repeats,pg001,1,32,3,0,1,0,0,0,0,0,0",
+  ])
+})
+
+it("leaves an unfinished Sectioning change untouched and still reads the book's settings", () => {
+  seed("midchange", (db) => {
+    db.putExtractedPage(page("pg001", 1, TEXT))
+    db.markStepCompleted("page-sectioning")
+  })
+  const bookDir = path.join(root, "midchange")
+  const config = "default_model: openai:gpt-6.1-sol\n"
+  fs.writeFileSync(path.join(bookDir, "config.yaml"), config)
+  // What a Sectioning mode change leaves when it stops after publishing config.yaml:
+  // loading the config through the recovering reader would finish the change.
+  fs.writeFileSync(path.join(bookDir, SECTIONING_JOURNAL), JSON.stringify({ version: 1, oldHash: configHash(null), newHash: configHash(config), newMode: "page", affectedSteps: ["page-sectioning"], previousStepRuns: [] }))
+  const before = snapshot(bookDir)
+  const report = reportExtract(root, "midchange")
+  expect(snapshot(bookDir)).toEqual(before)
+  expect(report.settings?.defaultModel).toBe("openai:gpt-6.1-sol")
+  expect(report.unfinishedSectioningChange).toBe(true)
+  expect(formatExtractReport(report)).toContain("  note: an unfinished Sectioning change is waiting (.sectioning-transition.json); open the book in Studio to finish it. This report left it as it is.")
+  expect(hasExtractFindings(report)).toBe(false)
+})
+
+it("attributes every call of a chunked outline's first run to the first run", () => {
+  seed("outline", (db) => {
+    db.putExtractedPage(page("pg001", 1, TEXT))
+    for (let chunk = 0; chunk < 8; chunk++) db.appendLlmLog(outline(CHUNK, `2026-05-01T10:00:0${chunk}.000Z`, "chunk prompt", [`sheet-${chunk}`]))
+    db.appendLlmLog(outline(SYNTHESIS, "2026-05-01T10:00:09.000Z", "synthesis prompt", []))
+  })
+  // Without a recorded start, only the first call of each prompt is certain to be a first run.
+  expect(reportExtract(root, "outline").tasks[0].misses).toMatchObject({ firstRun: 2, unattributed: 7 })
+  startStep("outline", "book-outline", "2026-05-01T09:59:59.000Z")
+  const report = reportExtract(root, "outline")
+  expect(report.tasks[0]).toMatchObject({ task: "book-outline", calls: 9, cacheHits: 0, misses: { firstRun: 9, promptChanged: 0, imagesChanged: 0, modelChanged: 0, retry: 0, unknown: 0, unattributed: 0 } })
+  expect(report.findings).toEqual([])
+  expect(hasExtractFindings(report)).toBe(false)
+})
+
+it("compares a missed call with the matching call from before the step's latest start", () => {
+  seed("rerun", (db) => {
+    db.putExtractedPage(page("pg001", 1, TEXT, [image("pg001_im001", "pg001", "figure")]))
+    // Run 1. Its second chunk follows a call of the same prompt, and nothing records where that run began.
+    db.appendLlmLog(outline(CHUNK, "2026-05-01T10:00:00.000Z", "chunk prompt", ["sheet-a"]))
+    db.appendLlmLog(outline(CHUNK, "2026-05-01T10:00:01.000Z", "chunk prompt", ["sheet-b"]))
+    db.appendLlmLog(outline(SYNTHESIS, "2026-05-01T10:00:02.000Z", "synthesis v1", []))
+    db.appendLlmLog(meaningfulness("pg001", "2026-05-01T10:00:03.000Z", "prompt", ["figure"], [["pg001_im001", true]]))
+    // Run 2.
+    db.appendLlmLog(outline(CHUNK, "2026-06-01T10:00:00.000Z", "chunk prompt", ["sheet-a"])) // same model, prompt and images as run 1's sheet-a, which is not run 1's last chunk
+    db.appendLlmLog(outline(CHUNK, "2026-06-01T10:00:01.000Z", "chunk prompt", ["sheet-b"], { cacheHit: true }))
+    db.appendLlmLog(outline(CHUNK, "2026-06-01T10:00:02.000Z", "chunk prompt", ["sheet-c"])) // no earlier call had this sheet
+    db.appendLlmLog(outline(SYNTHESIS, "2026-06-01T10:00:03.000Z", "synthesis v2", [], { success: false, error: "timeout" }))
+    db.appendLlmLog(outline(SYNTHESIS, "2026-06-01T10:00:04.000Z", "synthesis v2", [], { attempt: 1 }))
+    db.appendLlmLog(meaningfulness("pg001", "2026-06-01T10:00:05.000Z", "prompt", ["figure"], [["pg001_im001", true]], { modelId: "openai:gpt-6.1-sol" }))
+  })
+  startStep("rerun", "book-outline", "2026-06-01T09:59:59.000Z", "running")
+  startStep("rerun", "image-meaningfulness", "2026-06-01T09:59:59.000Z")
+  const report = reportExtract(root, "rerun")
+  expect(report.tasks.map((task) => [task.task, task.model, task.calls, task.cacheHits, task.misses])).toEqual([
+    ["book-outline", "openai:gpt-5.4", 8, 1, { firstRun: 2, promptChanged: 1, imagesChanged: 1, modelChanged: 0, retry: 1, unknown: 1, unattributed: 1 }],
+    ["image-meaningfulness", "openai:gpt-5.4", 1, 0, { firstRun: 1, promptChanged: 0, imagesChanged: 0, modelChanged: 0, retry: 0, unknown: 0, unattributed: 0 }],
+    ["image-meaningfulness", "openai:gpt-6.1-sol", 1, 0, { firstRun: 0, promptChanged: 0, imagesChanged: 0, modelChanged: 1, retry: 0, unknown: 0, unattributed: 0 }],
+  ])
+  // The failed synthesis call is not reported as a failure of a completed step: book-outline is still running.
+  expect(report.findings).toEqual([
+    "1 book-outline call(s) missed the cache because the prompt changed since the previous run",
+    "1 image-meaningfulness call(s) missed the cache because the model changed since the previous run",
+  ])
+  expect(formatExtractReport(report)).toContain("book-outline (openai:gpt-5.4): 8 calls, 1 cached (13%), misses: firstRun 2, promptChanged 1, imagesChanged 1, retry 1, unknown 1, unattributed 1; 1 failed")
 })

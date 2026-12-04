@@ -10,21 +10,33 @@
  * writes nothing, migrates nothing and calls no model. Two reports of the
  * same PDF can be diffed to see what a change did.
  */
-import { openBookDbReadOnly, readCurrentNodeRow } from "@adt/storage"
+import fs from "node:fs"
+import path from "node:path"
+import { openBookDbReadOnly, readCurrentNodeRow, SECTIONING_JOURNAL } from "@adt/storage"
 import { estimateCost, type LlmLogEntry, type LlmLogImagePlaceholder } from "@adt/llm"
 import { SCHEMA_VERSION, STAGE_BY_NAME, ImageClassificationOutput } from "@adt/types"
-import { loadBookConfig } from "./config.js"
+import { loadBookConfigReadOnly } from "./config.js"
 import { inspectBookFile, listBookLabels, type SchemaStatus } from "./book-inspection.js"
 
 type BookDb = ReturnType<typeof openBookDbReadOnly>
 
 /** Pages with fewer non-whitespace characters than this count as having no text layer. */
 export const MIN_TEXT_LAYER_CHARS = 20
-/** A book-summary call above this many input characters is reported. */
-export const SUMMARY_INPUT_CHARS_LIMIT = 60_000
+/** The report's own threshold: a book whose text exceeds it is reported. The pipeline sets no limit on the book-summary input. */
+export const SUMMARY_INPUT_CHARS_THRESHOLD = 60_000
 
 export type TextProfile = "image-only" | "weak" | "text-rich"
-export type MissCause = "firstRun" | "promptChanged" | "imagesChanged" | "modelChanged" | "retry" | "unknown"
+/**
+ * Why a call missed the cache.
+ * - `firstRun`: no earlier call of this step, item and prompt, or none before the step's latest start.
+ * - `modelChanged`, `promptChanged`: what differs from the last such call before the step's latest start.
+ * - `imagesChanged`: no such call before the step's latest start had the same images.
+ * - `retry`: a second or later attempt of a call.
+ * - `unknown`: model and system prompt are the same and an earlier call had the same images, so something else changed.
+ * - `unattributed`: the call is older than the step's latest start, or the step records none. The book keeps
+ *   only the latest start, so the run such a call belongs to cannot be told from the one before it.
+ */
+export type MissCause = "firstRun" | "promptChanged" | "imagesChanged" | "modelChanged" | "retry" | "unknown" | "unattributed"
 
 export interface PageRow {
   pageId: string
@@ -34,6 +46,8 @@ export interface PageRow {
   extractedImages: number
   /** Extracted images whose bytes already appeared on an earlier page. */
   duplicateImages: number
+  /** Extracted images whose bytes already appeared on this page and on no earlier one. */
+  samePageRepeats: number
   pruned: number
   /** Images the meaningfulness model was asked about, from its last successful call. */
   sentToLlm: number
@@ -67,8 +81,11 @@ export interface ExtractReport {
   /** Effective settings that shape Extract, from the global and book config. */
   settings: { defaultModel: string; taskModels: Record<string, string>; imageFilters: Record<string, unknown>; figureExtractionMode: string | null; removeWatermarks: boolean | null } | null
   settingsError?: string
+  /** An interrupted Sectioning mode change left its journal in the book. The report reads around it. */
+  unfinishedSectioningChange: boolean
   pages: { count: number; withoutText: number; textProfile: TextProfile; charsMedian: number; charsP10: number; totalChars: number }
-  images: { bySource: Record<string, number>; extracted: number; distinctHashes: number; duplicates: number; perPageMean: number; perPageMax: number; debug: Record<string, number> | null }
+  /** `extracted` = `distinctHashes` + `duplicates` (copies of an image on an earlier page) + `samePageRepeats`, for images that have a hash. */
+  images: { bySource: Record<string, number>; extracted: number; distinctHashes: number; duplicates: number; samePageRepeats: number; perPageMean: number; perPageMax: number; debug: Record<string, number> | null }
   filtering: { classified: number; pruned: number; byReason: Record<string, number>; sentToLlm: number; meaningful: number; notMeaningful: number; maxImagesPerCall: number; unreadablePages: number }
   /** Final verdict per image id from the meaningfulness model, for `--compare`. */
   verdicts: Record<string, boolean>
@@ -82,7 +99,7 @@ export interface ExtractReport {
 
 const EXTRACT_STEPS: string[] = STAGE_BY_NAME.extract.steps.map((step) => step.name)
 const EXTRACT_TASKS: string[] = STAGE_BY_NAME.extract.steps.filter((step) => step.modelDefault).map((step) => step.name)
-const MISS_CAUSES: MissCause[] = ["firstRun", "promptChanged", "imagesChanged", "modelChanged", "retry", "unknown"]
+const MISS_CAUSES: MissCause[] = ["firstRun", "promptChanged", "imagesChanged", "modelChanged", "retry", "unknown", "unattributed"]
 
 const REASON_BUCKETS: Array<[RegExp, string]> = [
   [/^full-page render/, "full-page render"], [/shortest side/, "min_side"], [/longest side/, "max_side"], [/stddev/, "min_stddev"],
@@ -113,7 +130,8 @@ function get(object: unknown, ...keys: string[]): unknown {
 
 function readSettings(label: string, booksDir: string, configPath: string | undefined, report: ExtractReport): void {
   try {
-    const config: unknown = loadBookConfig(label, booksDir, configPath)
+    // Not `loadBookConfig`: that one finishes an unfinished Sectioning change, which writes to the book.
+    const config: unknown = loadBookConfigReadOnly(label, booksDir, configPath)
     const taskModels: Record<string, string> = {}
     for (const [task, key] of [["metadata", "metadata"], ["book-summary", "book_summary"], ["book-outline", "book_outline"], ["image-meaningfulness", "image_meaningfulness"], ["image-segmentation", "image_segmentation"], ["image-cropping", "image_cropping"]]) {
       const model = get(config, key, "model")
@@ -152,19 +170,34 @@ function assistantVerdicts(entry: LlmLogEntry): Array<{ image_id: string; is_mea
   }
 }
 
-function attributeMiss(entry: LlmLogEntry, previous: LlmLogEntry | undefined): MissCause {
+interface EarlierCall { entry: LlmLogEntry; at: number }
+
+const imageHashes = (entry: LlmLogEntry) => imageParts(entry).map((part) => part.hash).sort().join(",")
+
+/**
+ * Attribute a miss by comparing the call with one from an earlier run, never
+ * with a call of the same run: a step can make several calls for one item in
+ * a run (the chunks of a book outline all log without a page id).
+ * `earlier` holds the calls already seen for the same step, item and prompt;
+ * `runStart` is the step's latest start, the only run boundary a book records.
+ */
+function attributeMiss(entry: LlmLogEntry, at: number, earlier: EarlierCall[], runStart: number): MissCause {
   if (entry.attempt > 0) return "retry"
-  if (!previous) return "firstRun"
+  if (earlier.length === 0) return "firstRun"
+  if (!(at >= runStart)) return "unattributed"
+  const before = earlier.filter((call) => call.at < runStart).map((call) => call.entry)
+  if (before.length === 0) return "firstRun"
+  const previous = before[before.length - 1]
   if (previous.modelId !== entry.modelId) return "modelChanged"
   if (systemText(previous) !== systemText(entry)) return "promptChanged"
-  const hashes = (log: LlmLogEntry) => imageParts(log).map((part) => part.hash).sort().join(",")
-  if (hashes(previous) !== hashes(entry)) return "imagesChanged"
-  return "unknown"
+  // The same images identify the same call among several for one item (the same outline chunk).
+  const hashes = imageHashes(entry)
+  return before.some((call) => imageHashes(call) === hashes) ? "unknown" : "imagesChanged"
 }
 
-function readTasks(rows: LogRow[], report: ExtractReport): void {
+function readTasks(rows: LogRow[], runStarts: Map<string, number>, report: ExtractReport): void {
   const byTask = new Map<string, { stats: TaskStats; durations: number[] }>()
-  const previousByItem = new Map<string, LlmLogEntry>()
+  const earlierByCall = new Map<string, EarlierCall[]>()
   for (const row of rows) {
     let entry: LlmLogEntry
     try { entry = JSON.parse(row.data) as LlmLogEntry } catch { continue }
@@ -177,10 +210,13 @@ function readTasks(rows: LogRow[], report: ExtractReport): void {
     }
     const { stats } = bucket
     stats.calls++
-    const itemKey = `${row.step}\u0000${row.item_id}`
+    const callKey = `${row.step}\u0000${row.item_id}\u0000${entry.promptName}`
+    const earlier = earlierByCall.get(callKey) ?? []
+    earlierByCall.set(callKey, earlier)
+    const at = Date.parse(row.timestamp)
     if (entry.cacheHit) stats.cacheHits++
-    else stats.misses[attributeMiss(entry, previousByItem.get(itemKey))]++
-    previousByItem.set(itemKey, entry)
+    else stats.misses[attributeMiss(entry, at, earlier, runStarts.get(row.step) ?? NaN)]++
+    earlier.push({ entry, at })
     if (!entry.success || entry.error) stats.failures++
     if (entry.validationErrors?.length) stats.validationErrorRows++
     stats.inputTokens += entry.usage?.inputTokens ?? 0
@@ -198,7 +234,7 @@ function readTasks(rows: LogRow[], report: ExtractReport): void {
 function reportOpenBook(db: BookDb, report: ExtractReport): void {
   const pages = db.all("SELECT page_id, page_number, text FROM pages ORDER BY page_number") as unknown as Array<{ page_id: string; page_number: number; text: string }>
   const images = db.all("SELECT image_id, page_id, hash, width, height, source, render_method FROM images ORDER BY page_id, image_id") as unknown as ImageRow[]
-  const stepRuns = db.all("SELECT step, status, error, message FROM step_runs") as unknown as Array<{ step: string; status: string; error: string | null; message: string | null }>
+  const stepRuns = db.all("SELECT step, status, started_at, error, message FROM step_runs") as unknown as Array<{ step: string; status: string; started_at: string | null; error: string | null; message: string | null }>
   const placeholders = EXTRACT_TASKS.map(() => "?").join(", ")
   const logRows = db.all(`SELECT timestamp, step, item_id, success, data FROM llm_log WHERE step IN (${placeholders}) ORDER BY timestamp, id`, EXTRACT_TASKS) as unknown as LogRow[]
 
@@ -218,21 +254,26 @@ function reportOpenBook(db: BookDb, report: ExtractReport): void {
   }
 
   // Images: what extraction produced, and how much of it repeats.
-  const seenHashes = new Set<string>()
-  const perPage = new Map<string, { extracted: number; duplicates: number }>(pages.map((page) => [page.page_id, { extracted: 0, duplicates: 0 }]))
+  const pagesByHash = new Map<string, Set<string>>()
+  const perPage = new Map<string, { extracted: number; duplicates: number; samePageRepeats: number }>(pages.map((page) => [page.page_id, { extracted: 0, duplicates: 0, samePageRepeats: 0 }]))
   for (const image of images) {
     if (image.source === "page" || image.image_id.endsWith("_page")) continue
     const key = image.render_method ? `${image.source}/${image.render_method}` : image.source
     report.images.bySource[key] = (report.images.bySource[key] ?? 0) + 1
     if (image.source !== "extract") continue
     report.images.extracted++
-    const counts = perPage.get(image.page_id) ?? { extracted: 0, duplicates: 0 }
+    const counts = perPage.get(image.page_id) ?? { extracted: 0, duplicates: 0, samePageRepeats: 0 }
     perPage.set(image.page_id, counts)
     counts.extracted++
-    if (image.hash && seenHashes.has(image.hash)) { counts.duplicates++; report.images.duplicates++ }
-    if (image.hash) seenHashes.add(image.hash)
+    if (!image.hash) continue
+    const seenOn = pagesByHash.get(image.hash)
+    if (!seenOn) { pagesByHash.set(image.hash, new Set([image.page_id])); continue }
+    // Rows come in page order, so any other page in the set is an earlier one.
+    if (seenOn.size > 1 || !seenOn.has(image.page_id)) { counts.duplicates++; report.images.duplicates++ }
+    else { counts.samePageRepeats++; report.images.samePageRepeats++ }
+    seenOn.add(image.page_id)
   }
-  report.images.distinctHashes = seenHashes.size
+  report.images.distinctHashes = pagesByHash.size
   const extractedCounts = [...perPage.values()].map((counts) => counts.extracted)
   report.images.perPageMean = pages.length ? Math.round((report.images.extracted / pages.length) * 10) / 10 : 0
   report.images.perPageMax = Math.max(0, ...extractedCounts)
@@ -252,8 +293,8 @@ function reportOpenBook(db: BookDb, report: ExtractReport): void {
   const debugSums: Record<string, number> = {}
   let debugPages = 0
   for (const page of pages) {
-    const counts = perPage.get(page.page_id) ?? { extracted: 0, duplicates: 0 }
-    const row: PageRow = { pageId: page.page_id, pageNumber: page.page_number, textChars: nonWhitespace(page.text), extractedImages: counts.extracted, duplicateImages: counts.duplicates, pruned: 0, sentToLlm: 0, meaningful: 0, notMeaningful: 0, meaningfulnessInputTokens: 0, meaningfulnessMs: 0 }
+    const counts = perPage.get(page.page_id) ?? { extracted: 0, duplicates: 0, samePageRepeats: 0 }
+    const row: PageRow = { pageId: page.page_id, pageNumber: page.page_number, textChars: nonWhitespace(page.text), extractedImages: counts.extracted, duplicateImages: counts.duplicates, samePageRepeats: counts.samePageRepeats, pruned: 0, sentToLlm: 0, meaningful: 0, notMeaningful: 0, meaningfulnessInputTokens: 0, meaningfulnessMs: 0 }
     const filtering = readCurrentNodeRow(db, "image-filtering", page.page_id)
     let parsed: ReturnType<typeof ImageClassificationOutput.safeParse> | null = null
     try { parsed = filtering ? ImageClassificationOutput.safeParse(JSON.parse(filtering.data)) : null } catch { /* counted below, not fatal */ }
@@ -296,7 +337,7 @@ function reportOpenBook(db: BookDb, report: ExtractReport): void {
   }
   report.images.debug = debugPages ? debugSums : null
 
-  readTasks(logRows, report)
+  readTasks(logRows, new Map(stepRuns.map((run) => [run.step, run.started_at ? Date.parse(run.started_at) : NaN])), report)
   collectFindings(report)
 }
 
@@ -308,8 +349,8 @@ function collectFindings(report: ExtractReport): void {
   if (images.extracted && images.duplicates / images.extracted >= 0.1) {
     report.findings.push(`${images.duplicates} of ${images.extracted} extracted images are byte-identical copies of an image on another page`)
   }
-  if (pages.totalChars > SUMMARY_INPUT_CHARS_LIMIT) {
-    report.findings.push(`book-summary input is about ${pages.totalChars} characters in one call (limit ${SUMMARY_INPUT_CHARS_LIMIT})`)
+  if (pages.totalChars > SUMMARY_INPUT_CHARS_THRESHOLD) {
+    report.findings.push(`book-summary input is about ${pages.totalChars} characters in one call (this report's threshold is ${SUMMARY_INPUT_CHARS_THRESHOLD}; the pipeline sets no limit)`)
   }
   for (const task of tasks) {
     const step = steps.find((candidate) => candidate.step === task.task)
@@ -325,9 +366,9 @@ function collectFindings(report: ExtractReport): void {
 
 function emptyReport(label: string): ExtractReport {
   return {
-    label, schemaVersion: null, schemaStatus: "unreadable", staleLockDir: false, settings: null,
+    label, schemaVersion: null, schemaStatus: "unreadable", staleLockDir: false, settings: null, unfinishedSectioningChange: false,
     pages: { count: 0, withoutText: 0, textProfile: "text-rich", charsMedian: 0, charsP10: 0, totalChars: 0 },
-    images: { bySource: {}, extracted: 0, distinctHashes: 0, duplicates: 0, perPageMean: 0, perPageMax: 0, debug: null },
+    images: { bySource: {}, extracted: 0, distinctHashes: 0, duplicates: 0, samePageRepeats: 0, perPageMean: 0, perPageMax: 0, debug: null },
     filtering: { classified: 0, pruned: 0, byReason: {}, sentToLlm: 0, meaningful: 0, notMeaningful: 0, maxImagesPerCall: 0, unreadablePages: 0 },
     verdicts: {}, steps: [], tasks: [], pageRows: [], findings: [],
   }
@@ -335,8 +376,8 @@ function emptyReport(label: string): ExtractReport {
 
 /** Report one book. Never throws for a book problem; see `error`. */
 export function reportExtract(booksDir: string, label: string, configPath?: string): ExtractReport {
-  const { dbPath, schemaVersion, schemaStatus, staleLockDir, error } = inspectBookFile(booksDir, label)
-  const report = { ...emptyReport(label), schemaVersion, schemaStatus, staleLockDir }
+  const { bookDir, dbPath, schemaVersion, schemaStatus, staleLockDir, error } = inspectBookFile(booksDir, label)
+  const report = { ...emptyReport(label), schemaVersion, schemaStatus, staleLockDir, unfinishedSectioningChange: fs.existsSync(path.join(bookDir, SECTIONING_JOURNAL)) }
   if (error) report.error = error
   // An older book's tables may lack columns this report reads, and opening it
   // for real would migrate it; stay read-only and stop at the schema line.
@@ -380,9 +421,10 @@ export function formatExtractReport(report: ExtractReport): string {
     const models = Object.entries(settings.taskModels).map(([task, model]) => `${task}=${model}`).join(", ")
     lines.push(`  settings: default_model ${settings.defaultModel}${models ? `; ${models}` : ""}; image_filters ${JSON.stringify(settings.imageFilters)}${settings.figureExtractionMode ? `; figures ${settings.figureExtractionMode}` : ""}${settings.removeWatermarks ? "; watermark removal on" : ""}`)
   } else if (report.settingsError) lines.push(`  settings: not loaded (${report.settingsError})`)
+  if (report.unfinishedSectioningChange) lines.push(`  note: an unfinished Sectioning change is waiting (${SECTIONING_JOURNAL}); open the book in Studio to finish it. This report left it as it is.`)
   lines.push(`  text layer: ${pages.count - pages.withoutText}/${pages.count} pages with text; chars/page median ${pages.charsMedian}, p10 ${pages.charsP10}; total ${pages.totalChars}`)
   const sources = Object.entries(images.bySource).sort().map(([key, count]) => `${key} ${count}`).join(", ")
-  lines.push(`  images: ${images.extracted} extracted (${images.distinctHashes} distinct, ${images.duplicates} duplicates); per page mean ${images.perPageMean}, max ${images.perPageMax}${sources ? `; ${sources}` : ""}`)
+  lines.push(`  images: ${images.extracted} extracted (${images.distinctHashes} distinct, ${images.duplicates} copies of an image on another page, ${images.samePageRepeats} repeats within a page); per page mean ${images.perPageMean}, max ${images.perPageMax}${sources ? `; ${sources}` : ""}`)
   if (images.debug) lines.push(`  vector grouping: ${Object.entries(images.debug).map(([key, value]) => `${key} ${value}`).join(", ")}`)
   const reasons = Object.entries(filtering.byReason).sort((a, b) => b[1] - a[1]).map(([key, count]) => `${key} ${count}`).join(", ")
   lines.push(`  filtering: ${filtering.pruned}/${filtering.classified} pruned${reasons ? ` (${reasons})` : ""}; sent to model ${filtering.sentToLlm} (max ${filtering.maxImagesPerCall} per call); meaningful ${filtering.meaningful}, not ${filtering.notMeaningful}`)
@@ -458,8 +500,8 @@ const csvCell = (value: unknown) => {
 export function extractReportCsv(reports: ExtractReport[], kind: "pages" | "tasks"): string {
   const rows: unknown[][] = []
   if (kind === "pages") {
-    rows.push(["label", "pageId", "pageNumber", "textChars", "extractedImages", "duplicateImages", "pruned", "sentToLlm", "meaningful", "notMeaningful", "meaningfulnessInputTokens", "meaningfulnessMs"])
-    for (const report of reports) for (const page of report.pageRows) rows.push([report.label, page.pageId, page.pageNumber, page.textChars, page.extractedImages, page.duplicateImages, page.pruned, page.sentToLlm, page.meaningful, page.notMeaningful, page.meaningfulnessInputTokens, page.meaningfulnessMs])
+    rows.push(["label", "pageId", "pageNumber", "textChars", "extractedImages", "duplicateImages", "samePageRepeats", "pruned", "sentToLlm", "meaningful", "notMeaningful", "meaningfulnessInputTokens", "meaningfulnessMs"])
+    for (const report of reports) for (const page of report.pageRows) rows.push([report.label, page.pageId, page.pageNumber, page.textChars, page.extractedImages, page.duplicateImages, page.samePageRepeats, page.pruned, page.sentToLlm, page.meaningful, page.notMeaningful, page.meaningfulnessInputTokens, page.meaningfulnessMs])
   } else {
     rows.push(["label", "task", "model", "calls", "cacheHits", ...MISS_CAUSES.map((cause) => `miss_${cause}`), "failures", "validationErrorRows", "inputTokens", "outputTokens", "avgDurationMs", "maxDurationMs", "estimatedCostUsd"])
     for (const report of reports) for (const task of report.tasks) rows.push([report.label, task.task, task.model, task.calls, task.cacheHits, ...MISS_CAUSES.map((cause) => task.misses[cause]), task.failures, task.validationErrorRows, task.inputTokens, task.outputTokens, task.avgDurationMs, task.maxDurationMs, task.estimatedCostUsd])
