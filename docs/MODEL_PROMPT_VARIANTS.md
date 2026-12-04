@@ -453,8 +453,14 @@ and moves it to the closest accepted level otherwise. The adjustment is logged
 and recorded as `reasoningEffortAdjustment` in the call's parameters.
 
 The effort is sent as `providerOptions.openai.reasoningEffort`. A different effort
-is a different request, so it misses the LLM cache. Agents, `html_edit` and
-translation evaluation do not read the field yet. The effective options and
+is a different request, so it misses the LLM cache. The on-demand actions follow
+their task's value, then `default_reasoning_effort`, as the pipeline does: an
+HTML edit reads `page_sectioning.reasoning_effort`, activity feedback
+`quiz_generation.reasoning_effort` and manual image re-segmentation
+`image_segmentation.reasoning_effort`. The activity agent has no task value and
+uses `default_reasoning_effort`. The verification pass after an HTML edit
+(`html_edit_verify`), translation evaluation and Add Book's setup recommender do
+not read the field yet. The effective options and
 adapter/endpoint identity participate in caching; legacy caches cannot satisfy
 Sol requests. Reasoning continuation travels with the cached book transcript
 using `store: false` and encrypted reasoning items.
