@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it } from "vitest"
 import { configHash, createBookStorage, openBookDb, SECTIONING_JOURNAL, type Storage } from "@adt/storage"
 import type { LlmLogEntry } from "@adt/llm"
 import { SCHEMA_VERSION } from "@adt/types"
-import { diffExtractReports, extractReportCsv, formatExtractReport, formatExtractReportDiff, hasExtractFindings, reportExtract, reportExtracts } from "../extract-report.js"
+import { diffExtractReports, extractReportCsv, formatExtractReport, formatExtractReportDiff, hasExtractFindings, reportExtract, reportExtracts, runExtractReport } from "../extract-report.js"
 
 let root: string
 const image = (imageId: string, pageId: string, hash: string, renderMethod: "vector" | "raster" = "vector") =>
@@ -122,7 +122,8 @@ it("diffs two reports of the same PDF: changed metrics and flipped verdicts", ()
   for (const [label, verdict, tokens] of [["before", true, 1000], ["after", false, 700]] as const) {
     seed(label, (db) => {
       db.putExtractedPage(page("pg001", 1, "Enough text to count as a text layer here.", [image("pg001_im001", "pg001", "figure")]))
-      db.appendLlmLog(meaningfulness("pg001", "2026-05-01T10:00:00.000Z", "prompt", ["figure"], [["pg001_im001", verdict]], { usage: { inputTokens: tokens, outputTokens: 10 } }))
+      // Each book also has a verdict for an image the other lacks: that is not a flip.
+      db.appendLlmLog(meaningfulness("pg001", "2026-05-01T10:00:00.000Z", "prompt", ["figure"], [["pg001_im001", verdict], [`pg001_only_${label}`, true]], { usage: { inputTokens: tokens, outputTokens: 10 } }))
     })
   }
   const diff = diffExtractReports(reportExtract(root, "before"), reportExtract(root, "after"))
@@ -229,4 +230,76 @@ it("compares a missed call with the matching call from before the step's latest 
     "1 image-meaningfulness call(s) missed the cache because the model changed since the previous run",
   ])
   expect(formatExtractReport(report)).toContain("book-outline (openai:gpt-5.4): 8 calls, 1 cached (13%), misses: firstRun 2, promptChanged 1, imagesChanged 1, retry 1, unknown 1, unattributed 1; 1 failed")
+})
+
+it("counts only what extraction produced as extracted images, not crops or uploads", () => {
+  seed("derived", (db) => db.putExtractedPage(page("pg001", 1, TEXT, [image("pg001_im001", "pg001", "figure")])))
+  for (const [imageId, source] of [["pg001_im001_crop_v1", "crop"], ["pg001_upload1", "upload"]]) {
+    sql("derived", "INSERT INTO images (image_id, page_id, path, hash, width, height, source) VALUES (?, 'pg001', ?, 'figure', 200, 200, ?)", [imageId, `images/${imageId}.png`, source])
+  }
+  expect(reportExtract(root, "derived").images).toMatchObject({ extracted: 1, distinctHashes: 1, duplicates: 0, samePageRepeats: 0, perPageMax: 1, bySource: { "extract/vector": 1, crop: 1, upload: 1 } })
+})
+
+it.each([[1, "text-rich"], [2, "text-rich"], [3, "weak"], [7, "weak"], [8, "image-only"]] as const)("profiles a book with %i of 10 pages without a text layer as %s", (empty, profile) => {
+  seed("profile", (db) => { for (let n = 1; n <= 10; n++) db.putExtractedPage(page(`pg${String(n).padStart(3, "0")}`, n, n <= empty ? "only 19 characters..." : TEXT)) })
+  const report = reportExtract(root, "profile")
+  expect(report.pages).toMatchObject({ count: 10, withoutText: empty, textProfile: profile })
+  expect(report.findings).toEqual(profile === "text-rich" ? [] : [`${profile} source: ${empty}/10 pages have no text layer, so metadata, book summary and book outline run without text`])
+})
+
+it("ignores skipped log rows, keeps a failure of an unfinished step out of the findings, and reports a long book-summary input", () => {
+  seed("long", (db) => {
+    db.putExtractedPage(page("pg001", 1, "x".repeat(30_000)))
+    db.putExtractedPage(page("pg002", 2, "y ".repeat(30_001)))
+    db.appendLlmLog(outline(CHUNK, "2026-05-01T10:00:00.000Z", "chunk prompt", [], { skippedReason: "nothing to outline" }))
+    db.appendLlmLog(outline(CHUNK, "2026-05-01T10:00:01.000Z", "chunk prompt", [], { success: false, error: "boom", modelId: 'local:odd "model", v1' }))
+    db.recordStepError("book-outline", "boom")
+  })
+  const report = reportExtract(root, "long")
+  expect(report.tasks).toHaveLength(1)
+  expect(report.tasks[0]).toMatchObject({ calls: 1, failures: 1, misses: { firstRun: 1 }, estimatedCostUsd: null })
+  expect(report.findings).toEqual(["book-summary input is about 60001 characters in one call (this report's threshold is 60000; the pipeline sets no limit)"])
+  expect(extractReportCsv([report], "tasks").split("\n")[1]).toMatch(/^long,book-outline,"local:odd ""model"", v1",1,0,1,/)
+})
+
+it.each([["older", SCHEMA_VERSION - 1], ["newer", SCHEMA_VERSION + 1]] as const)("stops at the schema line of a book with an %s schema, reports it as a finding and leaves the book as it is", (status, version) => {
+  seed("other", (db) => db.putExtractedPage(page("pg001", 1, "", [image("pg001_im001", "pg001", "figure")])))
+  sql("other", "UPDATE schema_version SET version = ?", [version])
+  const before = snapshot(path.join(root, "other"))
+  const report = reportExtract(root, "other")
+  expect(snapshot(path.join(root, "other"))).toEqual(before)
+  expect(report).toMatchObject({ schemaVersion: version, schemaStatus: status, settings: null, pages: { count: 0 }, images: { extracted: 0 }, findings: [] })
+  expect(report.error).toBeUndefined()
+  expect(hasExtractFindings(report)).toBe(true)
+  expect(formatExtractReport(report)).toBe(`other: schema ${version} (${status} than this version's ${SCHEMA_VERSION}; skipped)`)
+  expect(runExtractReport([root], () => {})).toBe(1)
+})
+
+it("runs as a command: exit code 0 without findings, 1 with findings, 2 when a book cannot be read", () => {
+  const run = (...args: string[]) => {
+    let out = ""
+    const code = runExtractReport([root, ...args], (text) => { out += text })
+    return { code, out }
+  }
+  expect(run()).toEqual({ code: 0, out: `No books found under ${root}\n` })
+  seed("clean", (db) => db.putExtractedPage(page("pg001", 1, TEXT)))
+  expect(run()).toMatchObject({ code: 0, out: expect.stringMatching(/^clean: schema \d+ · 1 pages · text-rich · no findings\n/) })
+  seed("scanned", (db) => db.putExtractedPage(page("pg001", 1, "")))
+  expect(run("--label", "clean").code).toBe(0)
+  expect(run("--label", "scanned")).toMatchObject({ code: 1, out: expect.stringContaining("! image-only source: 1/1 pages") })
+  expect(run().code).toBe(1)
+  // A book that cannot be read outranks findings.
+  expect(run("--label", "scanned", "--compare", "missing")).toMatchObject({ code: 2, out: expect.stringContaining("missing: schema unknown · ERROR no database file") })
+  expect(run("--label", "clean", "--compare", "scanned").out).toContain("clean → scanned: ")
+  expect(run("--csv", "pages").out.split("\n")).toEqual([expect.stringMatching(/^label,pageId,/), "clean,pg001,1,32,0,0,0,0,0,0,0,0,0", "scanned,pg001,1,0,0,0,0,0,0,0,0,0,0", ""])
+  expect(run("--csv", "tasks").out).toMatch(/^label,task,model,calls,cacheHits,miss_firstRun,.*miss_unattributed,failures,/)
+  expect((JSON.parse(run("--json").out) as Array<{ label: string }>).map((report) => report.label)).toEqual(["clean", "scanned"])
+  const compared = JSON.parse(run("--json", "--label", "clean", "--compare", "scanned").out) as { reports: unknown[]; diff: { labels: string[] } }
+  expect(compared.reports).toHaveLength(2)
+  expect(compared.diff.labels).toEqual(["clean", "scanned"])
+  expect(() => run("--csv", "books")).toThrow('--csv expects "pages" or "tasks", got books')
+  expect(() => run("--csv")).toThrow("--csv needs a value")
+  expect(() => run("--label", "--json")).toThrow("--label needs a value")
+  expect(() => run("--compare", "scanned")).toThrow("--compare needs --label for the baseline book")
+  expect(() => run("--pages")).toThrow("Unknown extract-report option: --pages")
 })
