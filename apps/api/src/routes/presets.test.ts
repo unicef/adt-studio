@@ -329,6 +329,41 @@ describe("global task models", () => {
     expect(fs.readFileSync(configPath, "utf-8")).toBe("# keep this comment\nstructure_types: {}\nrole_types: {}\n")
   })
 
+  it("keeps a saved effort when the task's model has no effort setting", async () => {
+    const config = [
+      "structure_types: {}",
+      "role_types: {}",
+      "default_model: \"anthropic:claude-sonnet-4-5\"",
+      "metadata:",
+      "  reasoning_effort: \"low\"",
+      "",
+    ].join("\n")
+    writeConfig(config)
+
+    // The model changes and the effort is left alone: the pipeline ignores it on Claude.
+    const moved = await put({ id: "metadata", model: "anthropic:claude-opus-4" })
+    expect(moved.status).toBe(200)
+    const body = await moved.json() as { tasks: Array<{ id: string; model: string | null; reasoningEffort: string | null }> }
+    expect(body.tasks.find((task) => task.id === "metadata")).toMatchObject({
+      model: "anthropic:claude-opus-4",
+      reasoningEffort: "low",
+    })
+    expect(fs.readFileSync(configPath, "utf-8")).toContain("reasoning_effort: \"low\"")
+
+    // An effort the request sets on that model is still refused.
+    expect((await put({ id: "metadata", reasoningEffort: "high" })).status).toBe(400)
+  })
+
+  it("rejects a model that does not offer the task's saved effort level", async () => {
+    const config = "structure_types: {}\nrole_types: {}\nmetadata:\n  reasoning_effort: \"max\"\n"
+    writeConfig(config)
+
+    const response = await put({ id: "metadata", model: "openai:gpt-5.4" })
+    expect(response.status).toBe(400)
+    expect(await response.text()).toContain("does not support reasoning effort")
+    expect(fs.readFileSync(configPath, "utf-8")).toBe(config)
+  })
+
   it("sets and clears the default reasoning effort", async () => {
     const request = (reasoningEffort: string | null) => app().request("/config/default-reasoning-effort", {
       method: "PUT",

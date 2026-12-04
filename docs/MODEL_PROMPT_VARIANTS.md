@@ -419,11 +419,31 @@ Which levels a model accepts is declared in its provider manifest
 accepted levels and the model default). Sol accepts `low`–`max`, Luna `none`–`max`,
 and other OpenAI reasoning models (`gpt-5`, `o`-series) `low`–`high`. Models
 without an entry, including every non-OpenAI provider, have no effort setting.
-The settings screen only offers accepted levels and blocks saving an unsupported
-one, the API rejects it with 400, and at request time
-`fitReasoningEffort` (`packages/types/src/reasoning-effort.ts`) moves an
-unsupported value to the closest accepted level or drops it. The adjustment is
-logged and recorded as `reasoningEffortAdjustment` in the call's parameters.
+
+Setting an effort is checked against the task's model: the settings screen only
+offers accepted levels and blocks saving an unsupported one, and the API rejects
+it with 400.
+
+A saved effort is kept when the task's model changes, whether that is the task's
+own model or the Default LLM it follows:
+
+- **The new model has no effort setting** (the Default LLM moves to Anthropic or
+  Google, for example). The effort stays in `config.yaml` and is not applied.
+  Settings > Models shows "Not supported" for the task and does not block
+  saving, the API accepts the model change, and the request is sent without an
+  effort, so its LLM cache key is the one a task with no effort has. Nothing is
+  rewritten, so the saved level applies again as soon as the task runs on a
+  model with an effort setting. The shipped `image_segmentation` and
+  `image_cropping` efforts have no model of their own and rely on this.
+- **The new model has an effort setting but not that level** (`max` under
+  GPT-5.4). Settings > Models marks the task and blocks saving until another
+  level is chosen, and the API rejects a task model change with 400.
+
+At request time `fitReasoningEffort` (`packages/types/src/reasoning-effort.ts`)
+applies the same two cases to whatever reaches the pipeline, a hand-edited config
+or a book file included: it drops the value for a model with no effort setting
+and moves it to the closest accepted level otherwise. The adjustment is logged
+and recorded as `reasoningEffortAdjustment` in the call's parameters.
 
 The effort is sent as `providerOptions.openai.reasoningEffort`. A different effort
 is a different request, so it misses the LLM cache. Agents, `html_edit` and

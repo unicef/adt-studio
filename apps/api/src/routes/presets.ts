@@ -20,6 +20,7 @@ import {
   withApplicableTaskModels,
   type AiModality,
   type ReasoningEffort,
+  type ReasoningEffortSupport,
   type TaskModelsResponse,
 } from "@adt/types"
 import {
@@ -53,14 +54,17 @@ function assertModelSupported(
   }
 }
 
-function assertReasoningEffortSupported(
-  registry: ProviderRegistry,
-  modelId: string,
-  effort: ReasoningEffort,
-): void {
+function reasoningEffortSupportOf(registry: ProviderRegistry, modelId: string): ReasoningEffortSupport | null {
   const parsed = resolveModelIdFor(registry, modelId, "structured-text")
   const capabilities = registry.get(parsed.providerId).manifest.capabilities["structured-text"]
-  const support = findReasoningEffortSupport(capabilities?.reasoningEfforts, parsed.modelId)
+  return findReasoningEffortSupport(capabilities?.reasoningEfforts, parsed.modelId)
+}
+
+function assertReasoningEffortSupported(
+  modelId: string,
+  support: ReasoningEffortSupport | null,
+  effort: ReasoningEffort,
+): void {
   if (!support) {
     throw new HTTPException(400, { message: `${modelId} does not support a reasoning effort setting` })
   }
@@ -344,7 +348,12 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
       ).model
     const effectiveEffort = reasoningEffort === undefined ? task.reasoningEffort : reasoningEffort
     if (effectiveEffort) {
-      assertReasoningEffortSupported(registry, effectiveModel, effectiveEffort)
+      const support = reasoningEffortSupportOf(registry, effectiveModel)
+      // A saved effort may stay on a model with no effort setting: the pipeline
+      // ignores it there, and it applies again under a model that has one. An
+      // effort this request sets must still be one the model accepts.
+      const keepsSavedEffort = reasoningEffort === undefined && !support
+      if (!keepsSavedEffort) assertReasoningEffortSupported(effectiveModel, support, effectiveEffort)
     }
 
     let updated = content

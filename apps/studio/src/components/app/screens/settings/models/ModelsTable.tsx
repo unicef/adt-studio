@@ -64,7 +64,7 @@ export function ModelsTable(props: ModelsTableProps) {
           tasks.effectiveModelOf(task.id),
           (() => {
             const effort = tasks.effortOf(task.id)
-            const level = effort.draft || effort.inherited
+            const level = effort.notApplied ? undefined : effort.draft || effort.inherited
             return level ? effortLabel(level) : null
           })(),
         ]),
@@ -315,7 +315,7 @@ export function ModelsTable(props: ModelsTableProps) {
                       <EffortSelect
                         id={`${inputId}-effort`}
                         label={t`Reasoning effort for ${label}`}
-                        value={effort.draft}
+                        value={effort.notApplied ? "" : effort.draft}
                         onChange={(value) => tasks.setEffort(task.id, value)}
                         support={effort.support}
                         inherited={effort.inherited}

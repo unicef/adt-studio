@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from "react"
-import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { ProviderDescriptor } from "@adt/types"
 
@@ -60,7 +60,7 @@ const taskModelsResponse = () => ({
   defaultModel: apiState.defaultModel,
   defaultReasoningEffort: null,
   tasks: [
-    { id: "metadata", kind: "step", configKey: "metadata", step: "metadata", prompts: ["metadata_extraction"], model: null, reasoningEffort: null, inheritsFrom: [] },
+    { id: "metadata", kind: "step", configKey: "metadata", step: "metadata", prompts: ["metadata_extraction"], model: null, reasoningEffort: apiState.metadataEffort, inheritsFrom: [] },
     { id: "page_sectioning", kind: "step", configKey: "page_sectioning", step: "page-sectioning", prompts: ["page_sectioning"], model: null, reasoningEffort: null, inheritsFrom: [] },
     { id: "glossary", kind: "step", configKey: "glossary", step: "glossary", prompts: ["glossary"], model: null, reasoningEffort: null, inheritsFrom: ["page_sectioning"] },
     { id: "book_outline", kind: "step", configKey: "book_outline", step: "book-outline", prompts: ["book_outline"], model: null, reasoningEffort: null, inheritsFrom: [] },
@@ -73,7 +73,8 @@ const apiState: {
   promptModels: string[]
   prompts: Array<{ name: string; variants: string[] }>
   renderingEffort: string | null
-} = { defaultModel: SAVED_LLM, promptModels: [SAVED_LLM], prompts: [], renderingEffort: null }
+  metadataEffort: string | null
+} = { defaultModel: SAVED_LLM, promptModels: [SAVED_LLM], prompts: [], renderingEffort: null, metadataEffort: null }
 
 vi.mock("@lingui/core/macro", () => ({
   msg: (strings: TemplateStringsArray, ...values: unknown[]) => ({
@@ -155,6 +156,7 @@ beforeEach(() => {
   apiState.promptModels = [SAVED_LLM]
   apiState.prompts = []
   apiState.renderingEffort = null
+  apiState.metadataEffort = null
 })
 
 afterEach(cleanup)
@@ -252,6 +254,54 @@ describe("ModelsSection — reasoning effort", () => {
 
     fireEvent.change(byId("task-model-metadata"), { target: { value: "anthropic:claude-opus-4" } })
     await waitFor(() => expect(saveButton().hasAttribute("disabled")).toBe(true))
+  })
+
+  it("saves a default LLM with no effort setting while a task has a saved effort", async () => {
+    apiState.metadataEffort = "low"
+    await renderLoaded()
+    expect(effortTrigger("task-model-metadata").textContent).toBe("Low")
+
+    fireEvent.change(defaultLlmInput(), { target: { value: "anthropic:claude-opus-4" } })
+    await waitFor(() => expect(effortTrigger("task-model-metadata").textContent).toBe("Not supported"))
+    expect(screen.queryByText(/does not support a reasoning effort setting/)).toBeNull()
+    expect(saveButton().hasAttribute("disabled")).toBe(false)
+
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(updateDefaultModel).toHaveBeenCalledWith("anthropic:claude-opus-4"))
+    // The saved effort stays in the config: nothing is written for the task.
+    expect(updateTaskModel).not.toHaveBeenCalled()
+  })
+
+  it("shows a saved effort again once the default LLM has an effort setting", async () => {
+    apiState.metadataEffort = "low"
+    await renderLoaded()
+    fireEvent.change(defaultLlmInput(), { target: { value: "anthropic:claude-opus-4" } })
+    await waitFor(() => expect(effortTrigger("task-model-metadata").textContent).toBe("Not supported"))
+
+    fireEvent.change(defaultLlmInput(), { target: { value: SAVED_LLM } })
+    await waitFor(() => expect(effortTrigger("task-model-metadata").textContent).toBe("Low"))
+  })
+
+  it("still blocks an effort set now on a model with no effort setting", () => {
+    const data = {
+      defaultModel: "anthropic:claude-opus-4",
+      defaultReasoningEffort: null,
+      tasks: [
+        { id: "metadata", kind: "step" as const, configKey: "metadata", prompts: [], model: null, reasoningEffort: "low" as const, inheritsFrom: [] },
+      ],
+    }
+    const state = { data, isLoading: false, isError: false, isSaving: false, save: () => {} }
+    const client = new QueryClient()
+    const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    const { result } = renderHook(() => useTaskModelDrafts("", state), { wrapper })
+
+    expect(result.current.effortOf("metadata")).toMatchObject({ draft: "low", notApplied: true, problem: null })
+    expect(result.current.hasUnsupported).toBe(false)
+    expect(result.current.changes).toEqual([])
+
+    act(() => result.current.setEffort("metadata", "high"))
+    expect(result.current.effortOf("metadata")).toMatchObject({ notApplied: false, problem: "unsupported-model" })
+    expect(result.current.hasUnsupported).toBe(true)
   })
 })
 

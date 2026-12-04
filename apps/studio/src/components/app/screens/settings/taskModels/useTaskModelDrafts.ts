@@ -28,6 +28,8 @@ export interface TaskEffortState {
   support: ReasoningEffortSupport | null
   inherited: ReasoningEffort | undefined
   problem: EffortProblem
+  /** A saved effort the task's model has no setting for: kept in the config, not applied. */
+  notApplied: boolean
   isDirty: boolean
 }
 
@@ -132,15 +134,19 @@ export function useTaskModelDrafts(defaultModelDraft: string, taskModels: TaskMo
       platformTask?.model && !taskModelApplies(platformTask.model, defaultModel) ? null : platformTask?.reasoningEffort
     const inheritedLevel = platformEffort ?? (defaultEffort || inheritedDefaultEffort)
     const inherited = fitReasoningEffort(support, inheritedLevel) ?? support?.default
+    // A saved effort stays in the config when the task's model has no effort
+    // setting: the pipeline ignores it there, and it applies again under a model
+    // that has one. Only an effort being set now on such a model is a problem.
+    const notApplied = providers.length > 0 && !support && draft !== "" && !isEffortDirty(id)
     const problem: EffortProblem =
-      !draft || providers.length === 0
+      !draft || providers.length === 0 || notApplied
         ? null
         : !support
           ? "unsupported-model"
           : support.efforts.includes(draft)
             ? null
             : "unsupported-effort"
-    return { draft, support, inherited, problem, isDirty: isEffortDirty(id) }
+    return { draft, support, inherited, problem, notApplied, isDirty: isEffortDirty(id) }
   }
 
   const changes = tasks
