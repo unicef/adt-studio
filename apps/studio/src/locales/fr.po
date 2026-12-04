@@ -171,10 +171,6 @@ msgstr "{0, plural, one {# livre partagé utilise un ancien lecteur} other {# li
 msgid "{0, plural, one {# stage} other {# stages}}"
 msgstr "{0, plural, one {# étape} other {# étapes}}"
 
-#. placeholder {0}: llmSteps.length
-#~ msgid "{0, plural, one {# task inherits this model} other {# tasks inherit this model}}"
-#~ msgstr "{0, plural, one {# tâche hérite de ce modèle} other {# tâches héritent de ce modèle}}"
-
 #. placeholder {0}: reader.commentCount
 msgid "{0, plural, one {comment} other {comments}}"
 msgstr "{0, plural, one {commentaire} other {commentaires}}"
@@ -198,10 +194,6 @@ msgstr "{0, plural, one {Le type d’activité de la page est accepté, mais ell
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Lire # commentaire} other {Lire # commentaires}}"
-
-#. placeholder {0}: steps.length
-#~ msgid "{0, plural, one {Used by # task} other {Used by # tasks}}"
-#~ msgstr "{0, plural, one {Utilisé par # tâche} other {Utilisé par # tâches}}"
 
 #. placeholder {0}: lockedLang.name
 msgid "{0} — type country or Enter for base"
@@ -410,10 +402,6 @@ msgstr "{0} pages"
 msgid "{0} pages · split into {1} parts"
 msgstr "{0} pages · divisé en {1} parties"
 
-#. placeholder {0}: adt.pageCount
-#~ msgid "{0} pages and {imageCount} images read"
-#~ msgstr "{0} pages et {imageCount} images lues"
-
 #. placeholder {0}: section.criteria.length - reviewed
 msgid "{0} pending"
 msgstr "{0} en attente"
@@ -453,16 +441,6 @@ msgstr "{0} textes"
 #. placeholder {0}: outputLanguages.length
 msgid "{0} translations"
 msgstr "{0} traductions"
-
-#. placeholder {0}: i18n._(recovered[0].label)
-#. placeholder {1}: i18n._(recovered[1].label)
-#. placeholder {2}: recoveredCount - 2
-#~ msgid "{0}, {1} and {2} more"
-#~ msgstr "{0}, {1} et {2} autres"
-
-#. placeholder {0}: adt.title
-#~ msgid "{0}, separate from your other projects"
-#~ msgstr "{0}, séparé de vos autres projets"
 
 #. placeholder {0}: newest.root.author_name
 #. placeholder {1}: newest.root.body
@@ -711,9 +689,6 @@ msgstr "{model} ne prend pas en charge le réglage de l'effort de raisonnement. 
 
 msgid "{model} does not support the {level} effort. Choose another level."
 msgstr "{model} ne prend pas en charge l'effort {level}. Choisissez un autre niveau."
-
-#~ msgid "{model} overrides the default LLM for this task"
-#~ msgstr "{model} remplace le LLM par défaut pour cette tâche"
 
 msgid "{name}: {setTo}"
 msgstr "{name} : {setTo}"
@@ -1891,17 +1866,11 @@ msgstr "ADT STUDIO"
 msgid "ADT Studio accepts ZIP archives up to 1 GiB compressed. Choose a smaller bundle and try again."
 msgstr "ADT Studio accepte les archives ZIP jusqu'à 1 Gio compressés. Choisissez un paquet plus petit et réessayez."
 
-#~ msgid "ADT Studio accepts ZIP archives up to 512 MiB compressed. Choose a smaller bundle and try again."
-#~ msgstr "ADT Studio accepte les archives ZIP jusqu'à 512 Mio compressés. Choisissez un paquet plus petit et réessayez."
-
 msgid "ADT Studio can’t import this ZIP"
 msgstr "ADT Studio ne peut pas importer ce ZIP"
 
 msgid "ADT Studio can’t tell whether its pages changed. They become the working source, so check generated features after import."
 msgstr "ADT Studio ne peut pas savoir si ses pages ont changé. Elles deviennent la source de travail : vérifiez les fonctionnalités générées après l’import."
-
-#~ msgid "ADT Studio checks it again right away."
-#~ msgstr "ADT Studio le vérifie à nouveau immédiatement."
 
 msgid "ADT Studio compared every page with the fingerprints saved at export."
 msgstr "ADT Studio a comparé chaque page aux empreintes enregistrées lors de l’export."
@@ -2411,9 +2380,6 @@ msgstr "Placer tous les éléments dans un seul ordre correct."
 
 msgid "Arrange extracted content into a structured storyboard with pages, sections, and layouts."
 msgstr "Organisez le contenu extrait en un scénarimage structuré avec des pages, des sections et des mises en page."
-
-#~ msgid "Arrange items into an order or categories."
-#~ msgstr "Classer des éléments dans un ordre ou des catégories."
 
 msgid "Article"
 msgstr "Article"
@@ -3191,9 +3157,6 @@ msgstr "Graphique / Diagramme"
 msgid "Check"
 msgstr "Vérification"
 
-#~ msgid "Check each page and choose how ADT Studio should treat it after import."
-#~ msgstr "Vérifiez chaque page et choisissez comment ADT Studio doit la traiter après l'import."
-
 msgid "Check for new comments"
 msgstr "Vérifier les nouveaux commentaires"
 
@@ -3299,9 +3262,6 @@ msgstr "Choisir un autre PDF"
 msgid "Choose another ZIP"
 msgstr "Choisir un autre ZIP"
 
-#~ msgid "Choose classification"
-#~ msgstr "Choisir la classification"
-
 msgid "Choose exactly one answer from several options."
 msgstr "Choisir exactement une réponse parmi plusieurs options."
 
@@ -3341,9 +3301,6 @@ msgstr "Choisissez la page à recadrer."
 msgid "Choose the part file that was shared with you, or export it again."
 msgstr "Choisissez le fichier de partie qui vous a été partagé, ou exportez-le à nouveau."
 
-#~ msgid "Choose the repaired ZIP"
-#~ msgstr "Choisissez le ZIP réparé"
-
 msgid "Choose the source pages and where the quiz lands in the page editor."
 msgstr "Choisissez les pages sources et l'emplacement du quiz dans l'éditeur de pages."
 
@@ -3367,13 +3324,6 @@ msgstr "Ciências da Natureza - Ensino Fundamental"
 
 msgid "Classic Storybook"
 msgstr "Classic Storybook"
-
-#~ msgid "Classification"
-#~ msgstr "Classification"
-
-#. placeholder {0}: item.href
-#~ msgid "Classification for {0}"
-#~ msgstr "Classification pour {0}"
 
 msgid "Classify every page"
 msgstr "Classer chaque page"
@@ -3939,12 +3889,6 @@ msgstr "Copier le lien vers {0}"
 
 msgid "Copy the link to send"
 msgstr "Copier le lien à envoyer"
-
-#~ msgid "Copy the repair request"
-#~ msgstr "Copiez la demande de réparation"
-
-#~ msgid "Copy the repair request and give it, with the unzipped export, to an AI assistant such as Claude or Codex. Then choose the ZIP it returns."
-#~ msgstr "Copiez la demande de réparation et donnez-la, avec l’export décompressé, à un assistant IA comme Claude ou Codex. Choisissez ensuite le ZIP qu’il renvoie."
 
 msgid "Coral reefs cover less than 1% of the ocean floor, yet they support roughly 25% of all marine species. Often called the 'rainforests of the sea,' these underwater ecosystems are built by tiny animals called coral polyps."
 msgstr "Les récifs coralliens couvrent moins de 1 % du fond océanique, mais ils abritent environ 25 % de toutes les espèces marines. Souvent appelés les « forêts tropicales de la mer », ces écosystèmes sous-marins sont construits par de minuscules animaux appelés polypes coralliens."
@@ -4569,9 +4513,6 @@ msgstr "Détecte et sépare les illustrations composées en régions distinctes 
 
 msgid "Detects exercises and quizzes embedded in the book and classifies them as their own sections so they can render as interactive elements downstream."
 msgstr "Détecte les exercices et les quiz intégrés dans le livre et les classe comme leurs propres sections afin qu'ils puissent être rendus comme des éléments interactifs en aval."
-
-#~ msgid "Detects text stamped identically across pages — like a diagonal “for online reading only” notice — and removes it from page renders, extracted figures, and the book text. Turn off to keep pages exactly as printed."
-#~ msgstr "Détecte le texte estampillé à l’identique sur toutes les pages — comme une mention diagonale « pour lecture en ligne uniquement » — et le supprime des rendus de pages, des figures extraites et du texte du livre. Désactivez pour conserver les pages exactement telles qu’imprimées."
 
 msgid "Diagnostics"
 msgstr "Diagnostics"
@@ -5754,9 +5695,6 @@ msgstr "Analyse des polices"
 msgid "Font Assignment"
 msgstr "Attribution des polices"
 
-#~ msgid "Font assignment, styleguide generation, and visual review also use this default unless overridden."
-#~ msgstr "L’attribution des polices, la génération du guide de style et la révision visuelle utilisent également ce modèle par défaut, sauf remplacement."
-
 msgid "Fonts"
 msgstr "Polices"
 
@@ -6429,9 +6367,6 @@ msgstr "Comment fonctionne la table des matières"
 msgid "How to add quizzes"
 msgstr "Comment ajouter des quiz"
 
-#~ msgid "How to repair"
-#~ msgstr "Comment réparer"
-
 msgid "HTML"
 msgstr "HTML"
 
@@ -6947,9 +6882,6 @@ msgstr "C'est surtout du texte, comme un article ou un rapport."
 msgid "It is mostly words. Pictures are few or small."
 msgstr "C'est surtout du texte. Les images sont rares ou petites."
 
-#~ msgid "It lists the problems and the editing rules."
-#~ msgstr "Elle liste les problèmes et les règles d’édition."
-
 msgid "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
 msgstr "Il est peut-être endommagé, sans pages ou trop volumineux. Essayez un autre fichier ou configurez ce livre vous-même."
 
@@ -7348,9 +7280,6 @@ msgstr "Laisser l'agent choisir"
 msgid "Let the model write descriptive chapter titles based on each section's contents. Best for storybooks or when headings are missing."
 msgstr "Laissez le modèle écrire des titres de chapitres descriptifs basés sur le contenu de chaque section. Idéal pour les livres d'histoires ou lorsque les titres manquent."
 
-#~ msgid "Let your AI assistant fix it"
-#~ msgstr "Laissez votre assistant IA le corriger"
-
 msgid "Let's start"
 msgstr "Commençons"
 
@@ -7474,9 +7403,6 @@ msgstr "Segmentation d'image par LLM"
 
 msgid "LLM meaningfulness filter"
 msgstr "Filtre de pertinence LLM"
-
-#~ msgid "LLM model"
-#~ msgstr "Modèle LLM"
 
 msgid "LLM positions text over background images"
 msgstr "Le LLM positionne le texte sur les images d'arrière-plan"
@@ -8286,9 +8212,6 @@ msgstr "Nécessite une attention"
 
 msgid "Needs changes"
 msgstr "Modifications nécessaires"
-
-#~ msgid "Needs classification"
-#~ msgstr "Nécessite une classification"
 
 msgid "Needs fixing"
 msgstr "Besoin de correction"
@@ -9199,9 +9122,6 @@ msgstr "Une seule échelle de texte pour tout le livre. Elle part des tailles d�
 msgid "One ZIP, up to 1 GiB"
 msgstr "Un ZIP, jusqu’à 1 Gio"
 
-#~ msgid "One ZIP, up to 512 MiB"
-#~ msgstr "Un ZIP, jusqu’à 512 Mio"
-
 msgid "Only a few pages have tasks."
 msgstr "Seules quelques pages ont des tâches."
 
@@ -9594,9 +9514,6 @@ msgstr "Les sorties apparaîtront ici au fur et à mesure que vous les générez
 
 msgid "Overall page note"
 msgstr "Note globale de la page"
-
-#~ msgid "Override the default LLM and specialized models for this book. Empty fields inherit the platform defaults."
-#~ msgstr "Remplacez le LLM par défaut et les modèles spécialisés pour ce livre. Les champs vides héritent des valeurs par défaut de la plateforme."
 
 msgid "Override the models and reasoning effort for this book, task by task. Empty fields inherit Settings → Models; a value set here wins over it, even when the global setting changes later."
 msgstr "Remplacez les modèles et l’effort de raisonnement de ce livre, tâche par tâche. Les champs vides héritent de Paramètres → Modèles ; une valeur définie ici l’emporte, même si le réglage global change ensuite."
@@ -10210,18 +10127,6 @@ msgstr "Placement des épingles…"
 
 msgid "Platform"
 msgstr "Plateforme"
-
-#~ msgid "Platform default"
-#~ msgstr "Valeur par défaut de la plateforme"
-
-#~ msgid "Platform default: {platformImageModel}"
-#~ msgstr "Valeur par défaut de la plateforme : {platformImageModel}"
-
-#~ msgid "Platform default: {platformLlmModel}"
-#~ msgstr "Valeur par défaut de la plateforme : {platformLlmModel}"
-
-#~ msgid "Platform default: {platformSpeechModel}"
-#~ msgstr "Valeur par défaut de la plateforme : {platformSpeechModel}"
 
 msgid "Play a sound"
 msgstr "Jouer un son"
@@ -12781,9 +12686,6 @@ msgstr "Recadrage intelligent"
 msgid "So only this computer can share or change your books."
 msgstr "Ainsi, seul cet ordinateur peut partager ou modifier vos livres."
 
-#~ msgid "So you can keep working right away"
-#~ msgstr "Pour continuer à travailler tout de suite"
-
 msgid "Software update"
 msgstr "Mise à jour logicielle"
 
@@ -14307,9 +14209,6 @@ msgstr "thème apparence sombre clair mode"
 msgid "theme appearance system automatic"
 msgstr "thème apparence système automatique"
 
-#~ msgid "Then zip the folder again."
-#~ msgstr "Puis recompressez le dossier en ZIP."
-
 msgid "There are lines or boxes to write answers in."
 msgstr "Il y a des lignes ou des cases pour écrire les réponses."
 
@@ -14354,12 +14253,6 @@ msgstr "Ces pages du PDF montrent déjà deux pages en vis-à-vis côte à côte
 
 msgid "These stages are optional. They don't depend on each other — run any of them in any order once the core pipeline is complete."
 msgstr "Ces étapes sont facultatives. Elles ne dépendent pas les unes des autres — exécutez-les dans n'importe quel ordre une fois le pipeline principal terminé."
-
-#~ msgid "These tasks inherit the default LLM unless their own settings specify another model."
-#~ msgstr "Ces tâches héritent du LLM par défaut, sauf si leurs propres paramètres indiquent un autre modèle."
-
-#~ msgid "These tasks require specialized models and do not inherit the default LLM above."
-#~ msgstr "Ces tâches nécessitent des modèles spécialisés et n’héritent pas du LLM par défaut ci-dessus."
 
 msgid "These values reflect either the saved book override or the latest packaged defaults."
 msgstr "Ces valeurs reflètent soit le remplacement enregistré du livre, soit les valeurs par défaut du dernier empaquetage."
@@ -15124,9 +15017,6 @@ msgstr "Impossible de charger les paramètres de la liste de contrôle du révis
 
 msgid "Unable to load the default LLM."
 msgstr "Impossible de charger le LLM par défaut."
-
-#~ msgid "Unable to load the model settings."
-#~ msgstr "Impossible de charger les paramètres des modèles."
 
 msgid "Unable to load the provider list. Check that the local API is running, then refresh."
 msgstr "Impossible de charger la liste des fournisseurs. Vérifiez que l'API locale est en cours d'exécution, puis actualisez."
@@ -15961,9 +15851,6 @@ msgstr "Pourquoi je la propose :"
 
 msgid "Why it could be this one:"
 msgstr "Pourquoi ce pourrait être celle-ci :"
-
-#~ msgid "Why this needs review"
-#~ msgstr "Pourquoi cela nécessite une vérification"
 
 msgid "Wide multilingual coverage with neural voices for many locales."
 msgstr "Large couverture multilingue avec des voix neuronales pour de nombreux lieux."

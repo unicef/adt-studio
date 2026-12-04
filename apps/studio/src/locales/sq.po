@@ -171,10 +171,6 @@ msgstr "{0, plural, one {# libër i ndarë përdor një lexues të vjetër} othe
 msgid "{0, plural, one {# stage} other {# stages}}"
 msgstr "{0, plural, one {# fazë} other {# faza}}"
 
-#. placeholder {0}: llmSteps.length
-#~ msgid "{0, plural, one {# task inherits this model} other {# tasks inherit this model}}"
-#~ msgstr "{0, plural, one {# detyrë trashëgon këtë model} other {# detyra trashëgojnë këtë model}}"
-
 #. placeholder {0}: reader.commentCount
 msgid "{0, plural, one {comment} other {comments}}"
 msgstr "{0, plural, one {koment} other {komente}}"
@@ -198,10 +194,6 @@ msgstr "{0, plural, one {Lloji i aktivitetit të faqes pranohet, por ajo nuk i k
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Shqyrto # koment} other {Shqyrto # komente}}"
-
-#. placeholder {0}: steps.length
-#~ msgid "{0, plural, one {Used by # task} other {Used by # tasks}}"
-#~ msgstr "{0, plural, one {Përdorur nga # detyrë} other {Përdorur nga # detyra}}"
 
 #. placeholder {0}: lockedLang.name
 msgid "{0} — type country or Enter for base"
@@ -410,10 +402,6 @@ msgstr "{0} faqe"
 msgid "{0} pages · split into {1} parts"
 msgstr "{0} faqe · ndarë në {1} pjesë"
 
-#. placeholder {0}: adt.pageCount
-#~ msgid "{0} pages and {imageCount} images read"
-#~ msgstr "{0} faqe dhe {imageCount} imazhe u lexuan"
-
 #. placeholder {0}: section.criteria.length - reviewed
 msgid "{0} pending"
 msgstr "{0} në pritje"
@@ -453,16 +441,6 @@ msgstr "{0} tekste"
 #. placeholder {0}: outputLanguages.length
 msgid "{0} translations"
 msgstr "{0} përkthime"
-
-#. placeholder {0}: i18n._(recovered[0].label)
-#. placeholder {1}: i18n._(recovered[1].label)
-#. placeholder {2}: recoveredCount - 2
-#~ msgid "{0}, {1} and {2} more"
-#~ msgstr "{0}, {1} dhe {2} të tjera"
-
-#. placeholder {0}: adt.title
-#~ msgid "{0}, separate from your other projects"
-#~ msgstr "{0}, i ndarë nga projektet e tjera"
 
 #. placeholder {0}: newest.root.author_name
 #. placeholder {1}: newest.root.body
@@ -711,9 +689,6 @@ msgstr "{model} nuk mbështet cilësimin e përpjekjes së arsyetimit. Përdorni
 
 msgid "{model} does not support the {level} effort. Choose another level."
 msgstr "{model} nuk mbështet përpjekjen {level}. Zgjidhni një nivel tjetër."
-
-#~ msgid "{model} overrides the default LLM for this task"
-#~ msgstr "{model} zëvendëson LLM-në e parazgjedhur për këtë detyrë"
 
 msgid "{name}: {setTo}"
 msgstr "{name}: {setTo}"
@@ -1891,17 +1866,11 @@ msgstr "ADT STUDIO"
 msgid "ADT Studio accepts ZIP archives up to 1 GiB compressed. Choose a smaller bundle and try again."
 msgstr "ADT Studio pranon arkiva ZIP deri në 1 GiB të kompresuara. Zgjidhni një paketë më të vogël dhe provoni përsëri."
 
-#~ msgid "ADT Studio accepts ZIP archives up to 512 MiB compressed. Choose a smaller bundle and try again."
-#~ msgstr "ADT Studio pranon arkiva ZIP deri në 512 MiB të kompresuara. Zgjidhni një paketë më të vogël dhe provoni sërish."
-
 msgid "ADT Studio can’t import this ZIP"
 msgstr "ADT Studio nuk mund ta importojë këtë ZIP"
 
 msgid "ADT Studio can’t tell whether its pages changed. They become the working source, so check generated features after import."
 msgstr "ADT Studio nuk mund ta dijë nëse faqet kanë ndryshuar. Ato bëhen burimi i punës, ndaj kontrolloni veçoritë e gjeneruara pas importimit."
-
-#~ msgid "ADT Studio checks it again right away."
-#~ msgstr "ADT Studio e kontrollon sërish menjëherë."
 
 msgid "ADT Studio compared every page with the fingerprints saved at export."
 msgstr "ADT Studio krahasoi çdo faqe me gjurmët e ruajtura gjatë eksportimit."
@@ -2411,9 +2380,6 @@ msgstr "Rendit të gjithë elementet në një varg të vetëm të saktë."
 
 msgid "Arrange extracted content into a structured storyboard with pages, sections, and layouts."
 msgstr "Organizoni përmbajtjen e nxjerrë në një storyboard të strukturuar me faqe, seksione dhe paraqitje."
-
-#~ msgid "Arrange items into an order or categories."
-#~ msgstr "Rendit elementet sipas një rendi ose kategorish."
 
 msgid "Article"
 msgstr "Artikull"
@@ -3191,9 +3157,6 @@ msgstr "Tabelë / Grafik"
 msgid "Check"
 msgstr "Kontrolli"
 
-#~ msgid "Check each page and choose how ADT Studio should treat it after import."
-#~ msgstr "Kontrolloni çdo faqe dhe zgjidhni si duhet ta trajtojë ADT Studio pas importimit."
-
 msgid "Check for new comments"
 msgstr "Kontrollo për komente të reja"
 
@@ -3299,9 +3262,6 @@ msgstr "Zgjidhni një PDF tjetër"
 msgid "Choose another ZIP"
 msgstr "Zgjidhni një ZIP tjetër"
 
-#~ msgid "Choose classification"
-#~ msgstr "Zgjidhni klasifikimin"
-
 msgid "Choose exactly one answer from several options."
 msgstr "Zgjidh saktësisht një përgjigje nga disa opsione."
 
@@ -3341,9 +3301,6 @@ msgstr "Zgjidh faqen nga e cila do të presësh."
 msgid "Choose the part file that was shared with you, or export it again."
 msgstr "Zgjidhni skedarin e pjesës që ju është ndarë, ose eksportojeni përsëri."
 
-#~ msgid "Choose the repaired ZIP"
-#~ msgstr "Zgjidhni ZIP-in e riparuar"
-
 msgid "Choose the source pages and where the quiz lands in the page editor."
 msgstr "Zgjidhni faqet burimore dhe ku vendoset testi në redaktorin e faqeve."
 
@@ -3367,13 +3324,6 @@ msgstr "Ciências da Natureza - Ensino Fundamental"
 
 msgid "Classic Storybook"
 msgstr "Libër Klasik Tregimesh"
-
-#~ msgid "Classification"
-#~ msgstr "Klasifikimi"
-
-#. placeholder {0}: item.href
-#~ msgid "Classification for {0}"
-#~ msgstr "Klasifikimi për {0}"
 
 msgid "Classify every page"
 msgstr "Klasifikoni çdo faqe"
@@ -3939,12 +3889,6 @@ msgstr "Kopjo lidhjen te {0}"
 
 msgid "Copy the link to send"
 msgstr "Kopjo lidhjen për ta dërguar"
-
-#~ msgid "Copy the repair request"
-#~ msgstr "Kopjoni kërkesën për riparim"
-
-#~ msgid "Copy the repair request and give it, with the unzipped export, to an AI assistant such as Claude or Codex. Then choose the ZIP it returns."
-#~ msgstr "Kopjoni kërkesën për riparim dhe jepjani, së bashku me eksportin e shpaketuar, një asistenti AI si Claude ose Codex. Pastaj zgjidhni ZIP-in që ai kthen."
 
 msgid "Coral reefs cover less than 1% of the ocean floor, yet they support roughly 25% of all marine species. Often called the 'rainforests of the sea,' these underwater ecosystems are built by tiny animals called coral polyps."
 msgstr "Rifet koraliere mbulojnë më pak se 1% të dyshemesë së oqeanit, por mbështesin rreth 25% të të gjitha specieve detare. Shpesh të quajtura 'pyjet e shiut të detit', këto ekosisteme nënujore ndërtohen nga kafshë të vogla të quajtura polipe korali."
@@ -4569,9 +4513,6 @@ msgstr "Zbulon dhe ndan ilustrimet e kompozuara në rajone të veçanta që çdo
 
 msgid "Detects exercises and quizzes embedded in the book and classifies them as their own sections so they can render as interactive elements downstream."
 msgstr "Zbulon ushtrimet dhe kuizet e ngulura në libër dhe i klasifikon si seksionet e tyre që të mund të renderohën si elementë interaktivë."
-
-#~ msgid "Detects text stamped identically across pages — like a diagonal “for online reading only” notice — and removes it from page renders, extracted figures, and the book text. Turn off to keep pages exactly as printed."
-#~ msgstr "Zbulon tekstin e vulosur në mënyrë identike në të gjitha faqet — si një njoftim diagonal “vetëm për lexim në internet” — dhe e heq atë nga faqet e renderuara, figurat e nxjerra dhe teksti i librit. Çaktivizojeni për t’i ruajtur faqet saktësisht siç janë shtypur."
 
 msgid "Diagnostics"
 msgstr "Diagnostikime"
@@ -5754,9 +5695,6 @@ msgstr "Analiza e fonteve"
 msgid "Font Assignment"
 msgstr "Caktimi i shkronjave"
 
-#~ msgid "Font assignment, styleguide generation, and visual review also use this default unless overridden."
-#~ msgstr "Caktimi i fonteve, gjenerimi i udhëzuesit të stilit dhe shqyrtimi vizual e përdorin gjithashtu këtë model të parazgjedhur, përveç nëse zëvendësohet."
-
 msgid "Fonts"
 msgstr "Fontet"
 
@@ -6429,9 +6367,6 @@ msgstr "Si funksionon tabela e përmbajtjes"
 msgid "How to add quizzes"
 msgstr "Si të shtohen kuizet"
 
-#~ msgid "How to repair"
-#~ msgstr "Si ta riparoni"
-
 msgid "HTML"
 msgstr "HTML"
 
@@ -6947,9 +6882,6 @@ msgstr "Është kryesisht tekst, si një artikull ose raport."
 msgid "It is mostly words. Pictures are few or small."
 msgstr "Është kryesisht tekst. Figurat janë të pakta ose të vogla."
 
-#~ msgid "It lists the problems and the editing rules."
-#~ msgstr "Rendit problemet dhe rregullat e redaktimit."
-
 msgid "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
 msgstr "Mund të jetë i dëmtuar, pa faqe ose shumë i madh. Provoni një skedar tjetër ose konfigurojeni vetë këtë libër."
 
@@ -7348,9 +7280,6 @@ msgstr "Lëre agjentin të zgjedhë"
 msgid "Let the model write descriptive chapter titles based on each section's contents. Best for storybooks or when headings are missing."
 msgstr "Lëre modelin të shkruajë tituj përshkrues kapitujsh bazuar në përmbajtjen e çdo seksioni. Më i miri për libra tregimesh ose kur titujt mungojnë."
 
-#~ msgid "Let your AI assistant fix it"
-#~ msgstr "Lëreni asistentin IA ta rregullojë"
-
 msgid "Let's start"
 msgstr "Le të fillojmë"
 
@@ -7474,9 +7403,6 @@ msgstr "Segmentim i imazhit me LLM"
 
 msgid "LLM meaningfulness filter"
 msgstr "Filtër kuptimësie LLM"
-
-#~ msgid "LLM model"
-#~ msgstr "Modeli LLM"
 
 msgid "LLM positions text over background images"
 msgstr "LLM pozicionon tekstin mbi imazhet e sfondit"
@@ -8286,9 +8212,6 @@ msgstr "Kërkon vëmendje"
 
 msgid "Needs changes"
 msgstr "Kërkon ndryshime"
-
-#~ msgid "Needs classification"
-#~ msgstr "Kërkon klasifikim"
 
 msgid "Needs fixing"
 msgstr "Kërkon rregullim"
@@ -9199,9 +9122,6 @@ msgstr "Një shkallë e vetme teksti për të gjithë librin. Nis nga madhësit�
 msgid "One ZIP, up to 1 GiB"
 msgstr "Një ZIP, deri në 1 GiB"
 
-#~ msgid "One ZIP, up to 512 MiB"
-#~ msgstr "Një ZIP, deri në 512 MiB"
-
 msgid "Only a few pages have tasks."
 msgstr "Vetëm pak faqe kanë detyra."
 
@@ -9594,9 +9514,6 @@ msgstr "Rezultatet do të shfaqen këtu ndërsa i gjeneroni ato."
 
 msgid "Overall page note"
 msgstr "Shënim i përgjithshëm i faqes"
-
-#~ msgid "Override the default LLM and specialized models for this book. Empty fields inherit the platform defaults."
-#~ msgstr "Mbivendosni LLM-në e parazgjedhur dhe modelet e specializuara për këtë libër. Fushat bosh trashëgojnë parazgjedhjet e platformës."
 
 msgid "Override the models and reasoning effort for this book, task by task. Empty fields inherit Settings → Models; a value set here wins over it, even when the global setting changes later."
 msgstr "Zëvendëso modelet dhe përpjekjen e arsyetimit për këtë libër, detyrë pas detyre. Fushat bosh trashëgojnë Cilësimet → Modelet; një vlerë e vendosur këtu ka përparësi, edhe kur cilësimi global ndryshon më vonë."
@@ -10210,18 +10127,6 @@ msgstr "Po vendosen pinet…"
 
 msgid "Platform"
 msgstr "Platforma"
-
-#~ msgid "Platform default"
-#~ msgstr "Parazgjedhja e platformës"
-
-#~ msgid "Platform default: {platformImageModel}"
-#~ msgstr "Parazgjedhja e platformës: {platformImageModel}"
-
-#~ msgid "Platform default: {platformLlmModel}"
-#~ msgstr "Parazgjedhja e platformës: {platformLlmModel}"
-
-#~ msgid "Platform default: {platformSpeechModel}"
-#~ msgstr "Parazgjedhja e platformës: {platformSpeechModel}"
 
 msgid "Play a sound"
 msgstr "Luaj një tingull"
@@ -12781,9 +12686,6 @@ msgstr "Prerje Inteligjente"
 msgid "So only this computer can share or change your books."
 msgstr "Kështu vetëm ky kompjuter mund të ndajë ose të ndryshojë librat tuaj."
 
-#~ msgid "So you can keep working right away"
-#~ msgstr "Që të vazhdoni punën menjëherë"
-
 msgid "Software update"
 msgstr "Përditësim softueri"
 
@@ -14307,9 +14209,6 @@ msgstr "tema pamja e errët e ndritshme mënyra"
 msgid "theme appearance system automatic"
 msgstr "tema pamja sistemi automatik"
 
-#~ msgid "Then zip the folder again."
-#~ msgstr "Pastaj ngjeshni sërish dosjen në ZIP."
-
 msgid "There are lines or boxes to write answers in."
 msgstr "Ka rreshta ose kuti për të shkruar përgjigje."
 
@@ -14354,12 +14253,6 @@ msgstr "Këto faqe të PDF-së tregojnë tashmë dy faqe përballë krah për kr
 
 msgid "These stages are optional. They don't depend on each other — run any of them in any order once the core pipeline is complete."
 msgstr "Këto faza janë opsionale. Ato nuk varen nga njëra-tjetra — ekzekuto cilëndo prej tyre në çfarëdo rendi pasi të jetë plotësuar tubi kryesor."
-
-#~ msgid "These tasks inherit the default LLM unless their own settings specify another model."
-#~ msgstr "Këto detyra trashëgojnë LLM-në e parazgjedhur, përveç nëse cilësimet e tyre përcaktojnë një model tjetër."
-
-#~ msgid "These tasks require specialized models and do not inherit the default LLM above."
-#~ msgstr "Këto detyra kërkojnë modele të specializuara dhe nuk e trashëgojnë LLM-në e parazgjedhur më sipër."
 
 msgid "These values reflect either the saved book override or the latest packaged defaults."
 msgstr "Këto vlera pasqyrojnë ose anashkalimin e ruajtur të librit ose parazgjedhjeve më të fundit të paketuara."
@@ -15124,9 +15017,6 @@ msgstr "Nuk mund të ngarkohen cilësimet e listës së kontrollit të rishikues
 
 msgid "Unable to load the default LLM."
 msgstr "LLM-ja e parazgjedhur nuk mund të ngarkohej."
-
-#~ msgid "Unable to load the model settings."
-#~ msgstr "Cilësimet e modeleve nuk mund të ngarkoheshin."
 
 msgid "Unable to load the provider list. Check that the local API is running, then refresh."
 msgstr "Lista e ofruesve nuk u ngarkua dot. Kontrollo që API-ja lokale po funksionon, pastaj rifresko."
@@ -15961,9 +15851,6 @@ msgstr "Pse e sugjerova:"
 
 msgid "Why it could be this one:"
 msgstr "Pse mund të jetë ky:"
-
-#~ msgid "Why this needs review"
-#~ msgstr "Pse kjo ka nevojë për shqyrtim"
 
 msgid "Wide multilingual coverage with neural voices for many locales."
 msgstr "Mbulim i gjerë shumëgjuhësh me zëra neural për shumë lokale."
