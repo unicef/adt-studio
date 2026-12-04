@@ -11,10 +11,12 @@ vi.mock("@lingui/react/macro", () => ({
     i18n: { _: (value: { id?: string }) => value.id ?? "" },
   }),
 }))
+// The book's own language (the variety or translation picked at setup), when a test sets one.
+const book = vi.hoisted(() => ({ languageCode: undefined as string | undefined }))
 vi.mock("@/hooks/use-books", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/hooks/use-books")>(),
   useBook: () => ({ data: {
-    title: "Retained book", pageCount: 1,
+    title: "Retained book", pageCount: 1, languageCode: book.languageCode,
     metadata: { title: "Retained book", authors: [], publisher: null, language_code: "en", cover_page_number: 1, reasoning: "" },
     bookSummary: { summary: "Retained summary" },
   } }),
@@ -40,7 +42,7 @@ beforeEach(() => {
     return new Response(JSON.stringify({ providers: [], version: 2, languageChanged: true, baseLanguageChanged: true, taskId: "unexpected-generation" }), { status: 200, headers: { "Content-Type": "application/json" } })
   }))
 })
-afterEach(() => { cleanup(); queryClient.clear(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); queryClient.clear(); vi.unstubAllGlobals(); book.languageCode = undefined })
 function mount() {
   render(<QueryClientProvider client={queryClient}><BookHeader bookLabel="retained" pages={[]} /></QueryClientProvider>)
   fireEvent.click(screen.getByRole("button", { name: "Edit book metadata" }))
@@ -61,5 +63,24 @@ describe("BookHeader metadata save", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Edit book metadata" })).toBeTruthy())
     expect(requests).toEqual([{ url: "/api/books/retained/metadata", method: "PUT", body: { title: "Retained book", authors: [], publisher: null, language_code: "fr", cover_page_number: 1, reasoning: "" } }])
     expect(screen.getByText("Retained summary")).toBeTruthy()
+  })
+})
+
+describe("BookHeader language", () => {
+  it("shows the language its editor edits, then the language the book is made in", () => {
+    book.languageCode = "fr-CA"
+    render(<QueryClientProvider client={queryClient}><BookHeader bookLabel="retained" pages={[]} /></QueryClientProvider>)
+    // The pages were read as English (what "Original language" edits); the book is made in French (Canada).
+    const shown = screen.getByTitle("Made in fr-CA").parentElement!
+    expect(shown.textContent).toContain("en")
+    expect(shown.textContent).toContain("fr-CA")
+    fireEvent.click(screen.getByRole("button", { name: "Edit book metadata" }))
+    expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe("en")
+  })
+
+  it("shows one language when the book is made in the language its pages were read in", () => {
+    book.languageCode = "en"
+    render(<QueryClientProvider client={queryClient}><BookHeader bookLabel="retained" pages={[]} /></QueryClientProvider>)
+    expect(screen.queryByTitle(/^Made in/)).toBeNull()
   })
 })
