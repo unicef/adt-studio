@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto"
+import { findReasoningEffortSupport, fitReasoningEffort, type ReasoningEffort } from "@adt/types"
 import { computeCacheHash, readCache, writeCache } from "./cache.js"
+import { withReasoningEffort } from "./client.js"
 import { formatProviderError } from "./error-format.js"
 import { createLogger, type LogLevel } from "./logger.js"
 import type { LlmLogEntry, LlmLogMessage } from "./log.js"
@@ -39,6 +41,7 @@ export interface RunAgentLoopOptions {
   maxSteps?: number
   temperature?: number
   providerOptions?: Record<string, unknown>
+  reasoningEffort?: ReasoningEffort
   maxTokens?: number
   /** Overall run timeout, covering every inference turn and tool execution. Default 5 minutes. */
   timeoutMs?: number
@@ -67,11 +70,23 @@ export async function runAgentLoop(
     credentials: options.credentials,
     logLevel: options.logLevel,
   })
+  const capabilities = registry.supports(resolved.providerId, "structured-text")
+    ? registry.capabilities("structured-text", options.modelId, { credentials: options.credentials })
+    : undefined
+  const reasoningEffort = fitReasoningEffort(
+    findReasoningEffortSupport(capabilities?.reasoningEfforts, resolved.modelId),
+    options.reasoningEffort,
+  )
+  if (options.reasoningEffort && reasoningEffort !== options.reasoningEffort) {
+    log.info(
+      `[LLM] agent | reasoning effort ${options.reasoningEffort} ${reasoningEffort ? `adjusted to ${reasoningEffort}` : "ignored"} | ${options.modelId} does not support it`,
+    )
+  }
+  const providerOptions = withReasoningEffort(options.providerOptions, reasoningEffort)
   const effective = registry.get(resolved.providerId).inferenceOptionsFor?.(
-    "agent", resolved.modelId, options.providerOptions,
-  ) ?? { providerOptions: options.providerOptions }
-  const supportsTemperature = !registry.supports(resolved.providerId, "structured-text") ||
-    registry.capabilities("structured-text", options.modelId, { credentials: options.credentials }).temperature
+    "agent", resolved.modelId, providerOptions,
+  ) ?? { providerOptions }
+  const supportsTemperature = !capabilities || capabilities.temperature
   const temperature = supportsTemperature ? options.temperature : undefined
   const requestParams = { requestedModel: options.modelId, ...effective,
     adapterVersion: resolved.fingerprint.adapterVersion, temperature, maxTokens: options.maxTokens }

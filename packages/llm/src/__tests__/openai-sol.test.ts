@@ -299,4 +299,14 @@ describe("Sol migration", () => {
     await runAgentLoop({ ...options, providerOptions: { openai: { reasoningEffort: "medium" } } })
     expect(fetchMock).toHaveBeenCalledTimes(5)
   })
+
+  it("runs agent turns at the requested reasoning effort, fitted to the model", async () => {
+    fetchMock.mockImplementation(async () => textResponse("Done"))
+    const run = (reasoningEffort?: "high" | "minimal") => runAgentLoop({ modelId, system: "Inspect", prompt: "Go", tools: {},
+      registry: registry(), credentials, logLevel: "silent", reasoningEffort })
+    await run("high")
+    await run("minimal")
+    await run()
+    expect([0, 1, 2].map((index) => body(index).reasoning)).toEqual([{ effort: "high" }, { effort: "low" }, { effort: "low" }])
+  })
 })

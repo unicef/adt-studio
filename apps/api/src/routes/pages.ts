@@ -3467,6 +3467,7 @@ export function createPageRoutes(
         promptEngine,
         onLog: (entry) => storage.appendLlmLog(entry),
         providerCredentials: credentials,
+        reasoningEffort: config.image_segmentation?.reasoning_effort ?? config.default_reasoning_effort,
       })
 
       const imageBase64 = storage.getImageBase64(imageId)

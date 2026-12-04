@@ -353,6 +353,7 @@ export function createEditableActivitiesRoutes(
           promptEngine,
           onLog: (entry) => storage.appendLlmLog(entry),
           providerCredentials: credentials,
+          reasoningEffort: appConfig.quiz_generation?.reasoning_effort ?? appConfig.default_reasoning_effort,
         })
 
         const feedback = await generateActivityFeedback(

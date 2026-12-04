@@ -471,6 +471,7 @@ export async function aiEditSection(
       promptEngine,
       onLog: (entry) => storage.appendLlmLog(entry),
       providerCredentials: credentials,
+      reasoningEffort: config.page_sectioning?.reasoning_effort ?? config.default_reasoning_effort,
     })
 
     // Gather the imageIds referenced in the HTML so screenshots render their

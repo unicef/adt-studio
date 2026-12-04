@@ -392,6 +392,16 @@ describe("createLLMModel timeout budget", () => {
     expect(requests[0]?.timeoutMs).toBe(270_000)
   })
 
+  it("drops a reasoning effort the provider has no setting for", async () => {
+    const { registry, requests } = makeRegistry()
+    const llm = createLLMModel({ modelId: "fake:fake-1", registry, logLevel: "silent", reasoningEffort: "high" })
+
+    await llm.generateObject({ schema, messages, timeoutMs: 180_000 })
+    await llm.generateObject({ schema, messages, timeoutMs: 180_000, reasoningEffort: "max" })
+
+    expect(requests.map((request) => [request.providerOptions, request.timeoutMs])).toEqual([[undefined, 180_000], [undefined, 180_000]])
+  })
+
   it("keeps the configured budget for a medium reasoning effort", async () => {
     const { registry, requests } = makeRegistry({ reasoningEfforts })
     const llm = createLLMModel({ modelId: "fake:fake-1", registry, logLevel: "silent" })
