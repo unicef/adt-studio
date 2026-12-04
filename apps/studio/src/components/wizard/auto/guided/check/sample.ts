@@ -2,7 +2,7 @@ import type { SetupRecommendation } from "@adt/types"
 import { useBooks } from "@/hooks/use-books"
 
 /** How many pages the sample has. */
-export const SAMPLE_PAGES = 10
+const SAMPLE_PAGES = 10
 /** A first book this short is converted whole: a sample would save next to nothing. */
 const SMALL_BOOK = 12
 

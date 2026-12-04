@@ -4,12 +4,14 @@ import { useMutation, useQuery } from "@tanstack/react-query"
 import { ArrowUp, Check } from "lucide-react"
 import { api } from "@/api/client"
 import { cn } from "@/lib/utils"
+import { USER_BUBBLE, WIZARD_TYPING_MS, WizardTyping } from "./ChatParts"
 
 /**
  * The Look chat's "Ask something else…" box: a free question answered by the AI from facts the app
- * controls, with an optional layout to confirm. Experimental: only where the API mounts its route
- * (staging builds of PR 1276 and local labs, VITE_STAGING_RENDER_DECISION / ADT_LAB), so every other
- * build shows the chat without it and never asks for the route.
+ * controls, with an optional layout to confirm. Experimental (docs/experiments/look-chat.md): it
+ * needs both this build's VITE_STAGING_RENDER_DECISION=1 (set for staging builds of PR 1276) and an
+ * API that mounts the route (the same staging build, or ADT_LAB=1); with a provider connected. Every
+ * other build shows the chat without it and never asks for the route.
  */
 const ASK_BOX_ON = import.meta.env.VITE_STAGING_RENDER_DECISION === "1"
 
@@ -18,18 +20,6 @@ type Reply = Awaited<ReturnType<typeof api.askLookLab>>
 type Turn = { question: string; position: number; response?: Reply }
 
 const QUESTION_LIMIT = 4
-export const WIZARD_TYPING_MS = 1700
-
-export function WizardTyping() {
-  return (
-    <span role="status" className="flex w-fit items-center gap-1.5 py-1.5">
-      <span className="sr-only"><Trans>Thinking…</Trans></span>
-      <span aria-hidden className="size-1.5 rounded-full bg-muted-foreground motion-safe:animate-pulse" />
-      <span aria-hidden className="size-1.5 rounded-full bg-muted-foreground motion-safe:animate-pulse [animation-delay:180ms]" />
-      <span aria-hidden className="size-1.5 rounded-full bg-muted-foreground motion-safe:animate-pulse [animation-delay:360ms]" />
-    </span>
-  )
-}
 
 export function useLookChat(context: Omit<Input, "history" | "question" | "language">, position: number, wizardTyping: boolean) {
   const { i18n } = useLingui()
@@ -112,7 +102,7 @@ export function LookChatTurns({ index, chat, name, selected, onSelect, allowed, 
     const suggestion = turn.response?.suggestion
     return (
       <div key={order} className="flex min-w-0 flex-col gap-3">
-        <p className="ml-auto max-w-[85%] whitespace-pre-wrap break-words rounded-[18px] rounded-br-[6px] bg-[var(--lc-accent)] px-4 py-2 text-[15px] text-[var(--lc-accent-ink)]">
+        <p className={cn(USER_BUBBLE, "whitespace-pre-wrap break-words")}>
           {turn.question}
         </p>
         {assistant(turn.response ? (
@@ -158,7 +148,7 @@ export function LookChatComposer({ chat, onSend }: { chat: LookChat; onSend: () 
   if (!chat.available) return null
 
   return (
-    <div className="sticky bottom-[calc(var(--gd-bar-h,96px)-8px)] z-10 mt-auto bg-[var(--lc-page,var(--background))] py-2">
+    <div className="sticky bottom-[calc(var(--gd-bar-h,96px)-8px)] z-10 mt-auto bg-[var(--lc-bg)] py-2">
       {chat.failed && (
         <p role="alert" className="mb-2 text-sm text-destructive"><Trans>Couldn’t answer. Check your AI provider and try again.</Trans></p>
       )}

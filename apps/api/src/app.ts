@@ -114,7 +114,7 @@ app.use("/api/books/:label", bookWriterMiddleware(booksDir))
 app.use("/api/books/:label/*", bookWriterMiddleware(booksDir))
 
 app.route("/api", healthRoutes)
-// LAB ONLY (design/look-ask-lab): the Look screen's chat experiment, enabled in local labs and opted-in desktop staging builds.
+// EXPERIMENT (docs/experiments/look-chat.md): the Look chat's Ask something else box. Off unless ADT_LAB=1, or a desktop staging build of PR 1276.
 if (process.env.ADT_LAB === "1" || process.env.VITE_STAGING_RENDER_DECISION === "1") {
   app.route("/api", createLookChatRoutes(booksDir, promptsDir, configPath))
 }

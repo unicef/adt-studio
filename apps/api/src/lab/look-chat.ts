@@ -1,6 +1,6 @@
 /**
- * LAB ONLY (branch design/look-ask-lab, never shipped): the "Ask something else…" box on the asked
- * Look screen. A question about choosing between two page layouts goes to the AI with facts we
+ * EXPERIMENT (docs/experiments/look-chat.md): the route behind the "Ask something else…" box in the
+ * Look step's chat (Studio's LookDecision/AskBox), shown when the engine is unsure of the layout. A question about choosing between two page layouts goes to the AI with facts we
  * control (the layouts, what the engine read in this book, the person's answers so far) and comes
  * back as a short reply, an optional suggested layout from the allowed list, and up to two
  * follow-ups. Calls go through @adt/llm, so they are cached and logged (to a lab folder: there is
@@ -15,7 +15,7 @@ import { loadConfig } from "@adt/pipeline"
 import { DEFAULT_LLM_MODEL_ID, SetupRecommendation } from "@adt/types"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
 
-export const LOOK_CHAT_PROMPT = "lab_look_chat"
+const LOOK_CHAT_PROMPT = "lab_look_chat"
 
 const LAYOUT_NAME: Record<string, string> = {
   fixed_layout: "Keep the printed page",
@@ -24,16 +24,16 @@ const LAYOUT_NAME: Record<string, string> = {
   llm: "Rebuilt to fit the screen",
   "llm-overlay": "Printed page, words rebuilt on top",
 }
-export const LAYOUT_IDS = Object.keys(LAYOUT_NAME) as [string, ...string[]]
+const LAYOUT_IDS = Object.keys(LAYOUT_NAME) as [string, ...string[]]
 
-export const LookChatReply = z.object({
+const LookChatReply = z.object({
   reply: z.string(),
   suggestion: z.enum(LAYOUT_IDS).nullable(),
   followUps: z.array(z.string()),
 })
-export type LookChatReply = z.infer<typeof LookChatReply>
+type LookChatReply = z.infer<typeof LookChatReply>
 
-export const LookChatInput = z.object({
+const LookChatInput = z.object({
   rec: SetupRecommendation,
   /** The two layouts the chat is between, each with how many pages read fit it. */
   candidates: z.array(z.object({ id: z.string(), pages: z.number().nullable() })).min(1).max(2),
@@ -45,24 +45,27 @@ export const LookChatInput = z.object({
   /** The app's language, as a name the model knows ("English", "Portuguese (Brazil)"). */
   language: z.string().max(60).default("English"),
 })
-export type LookChatInput = z.infer<typeof LookChatInput>
+type LookChatInput = z.infer<typeof LookChatInput>
 
 function layoutNames(input: LookChatInput) {
   return { ...LAYOUT_NAME, ...input.layoutNames }
 }
 
+/**
+ * The reply names layouts in the person's language: an id the model let slip ("two_column_story",
+ * matched exactly, so a word like "LLM" in the prose stays) or an English name (any case) becomes
+ * the name the screen shows.
+ */
 function localizeLayoutMentions(text: string, names: Record<string, string>) {
-  const replacements = new Map<string, string>()
-  for (const [id, english] of Object.entries(LAYOUT_NAME)) {
-    replacements.set(id, names[id])
-    if (names[id] !== english) replacements.set(english.toLowerCase(), names[id])
-  }
-  const alternatives = [...replacements.keys()].sort((a, b) => b.length - a.length)
-  return text.replace(new RegExp(String.raw`\b(?:${alternatives.join("|")})\b`, "gi"), (mention) =>
-    replacements.get(mention.toLowerCase()) ?? mention)
+  const ids = Object.keys(LAYOUT_NAME).sort((a, b) => b.length - a.length)
+  const byId = text.replace(new RegExp(String.raw`(?<![\w-])(?:${ids.join("|")})(?![\w-])`, "g"), (id) => names[id] ?? id)
+  const english = new Map(Object.entries(LAYOUT_NAME).filter(([id, name]) => names[id] !== name).map(([id, name]) => [name.toLowerCase(), names[id]!]))
+  if (!english.size) return byId
+  const alternatives = [...english.keys()].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+  return byId.replace(new RegExp(String.raw`\b(?:${alternatives.join("|")})\b`, "gi"), (mention) => english.get(mention.toLowerCase()) ?? mention)
 }
 
-export function contextOf(input: LookChatInput) {
+function contextOf(input: LookChatInput) {
   const { rec } = input
   const labels = rec.readings?.labels
   const placement = labels ? Object.entries(labels.counts.placement).map(([k, n]) => `${n} ${k.replace("-", " ")}`).join(", ") : "unknown"
@@ -96,7 +99,7 @@ export function contextOf(input: LookChatInput) {
 }
 
 /** Asks once. The reply is trimmed to the shape the screen shows; a suggestion outside the allowed list is dropped. */
-export async function askLookChat(model: LLMModel, input: LookChatInput, signal?: AbortSignal) {
+async function askLookChat(model: LLMModel, input: LookChatInput, signal?: AbortSignal) {
   const started = performance.now()
   const res = await model.generateObject<LookChatReply>({
     schema: LookChatReply,
@@ -125,7 +128,7 @@ export async function askLookChat(model: LLMModel, input: LookChatInput, signal?
   }
 }
 
-export function createLookChatModel(opts: { modelId: string; booksDir: string; promptsDir: string; configPath?: string; providerCredentials?: ReturnType<typeof readProviderCredentials>; onLog?: (e: LlmLogEntry) => void }) {
+function createLookChatModel(opts: { modelId: string; booksDir: string; promptsDir: string; configPath?: string; providerCredentials?: ReturnType<typeof readProviderCredentials>; onLog?: (e: LlmLogEntry) => void }) {
   const config = loadConfig(opts.configPath)
   return createLLMModel({
     modelId: opts.modelId,

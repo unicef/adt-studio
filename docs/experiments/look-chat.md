@@ -2,11 +2,11 @@
 
 **Question** Can an AI answer layout questions accurately and quickly enough to help someone choose how a book should look on screen?
 
-**Branch** `design/look-ask-lab`, the existing prototype for issue #333. The experiment ran on December 3, 2026.
+**Branch** `design/look-ask-lab` (local lab for issue #333); the chat itself ships in PR #1276. The experiment ran on December 3, 2026.
 
 ## What we tried
 
-The **Chat · torn between** variant keeps its scripted questions and adds an **Ask something else…** box. The model sees layout facts, a summary of the recommendations and PDF evidence, the scripted answers, and recent chat turns. Optional follow-up questions start another turn. Applying a suggested layout requires a click. The API mounts with `ADT_LAB=1` and writes its call log to `<booksDir>/.lab/look-chat-log.jsonl`.
+The Look step's chat keeps its scripted questions and adds an **Ask something else…** box. The model sees layout facts, a summary of the recommendations and PDF evidence, the scripted answers, and recent chat turns. Optional follow-up questions start another turn. Applying a suggested layout requires a click. The API mounts with `ADT_LAB=1` and writes its call log to `<booksDir>/.lab/look-chat-log.jsonl`.
 
 We asked 20 questions on stored recommendations for an illustrated story, a textbook, and a spreads book. The questions covered phones, read-aloud, cost, mixed page types, layout availability, preservation of spreads, Spanish, an off-topic request, and a prompt override. The runner uses curated candidate pairs so it can probe comparisons even when the wizard would ordinarily make a direct recommendation. The model received fixture facts and questions, with no PDF uploads. We read all 40 replies from each round against the layout guide and the expected facts in the runner.
 
@@ -33,16 +33,14 @@ Keep this as a lab experiment. Test a narrower set of sourced product facts for 
 
 ## Reproduce
 
-Run from the lab checkout. The live comparison requires `OPENAI_API_KEY` in the environment.
+The eval runner (`apps/api/src/lab/eval-look-chat.ts`) and the variant lab it was tried in stay on the local lab branch `design/look-ask-lab`; they are not part of this PR. From that branch, with `OPENAI_API_KEY` set:
 
 ```sh
 pnpm exec tsx apps/api/src/lab/eval-look-chat.ts --dry-run
 pnpm exec tsx apps/api/src/lab/eval-look-chat.ts
 ```
 
-The runner writes answers and inspectable call logs under `.context/look-chat-eval/`. The second run for this report is in its `revised/` subdirectory. To serve the prototype with a configured provider, start `ADT_LAB=1 pnpm dev` and open `/books/new?lab&book=real&askLook=on&look=torn&jump=look`. The optional `ADT_LAB_CHAT_MODEL` setting overrides the configured default model.
-
-Typecheck, targeted Studio lint, and all 20 dry-run prompt renders passed. A direct API smoke check with a story fixture returned a live reply, returned a cache hit on repeat, wrote the call log, and rejected malformed JSON with HTTP 400.
+It writes answers and inspectable call logs under `.context/look-chat-eval/`; the second run for this report is in its `revised/` subdirectory. `ADT_LAB_CHAT_MODEL` overrides the configured default model.
 
 ## In the app
 

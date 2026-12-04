@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { ArrowLeft, Check as CheckIcon, Languages, Sparkles } from "lucide-react"
+import { ArrowLeft, Check as CheckIcon, Languages, LayoutTemplate, Sparkles } from "lucide-react"
 import type { SetupRecommendation } from "@adt/types"
 import { cn } from "@/lib/utils"
 import { useCreate } from "./nameField"
@@ -24,6 +24,7 @@ import { PagesScreen } from "./screens/PagesScreen"
 import { SpreadsScreen } from "./screens/SpreadsScreen"
 import { activityFacts, bookLanguage, confirmedVariety, screenFacts, screenSure, type ScreenId } from "./screens"
 import { focusVariety, varietyMissing } from "./screens/LanguageChoice"
+import { layoutAsked } from "./screens/LookDecision/decide"
 import { useStore } from "@tanstack/react-form"
 import { useWizardForm } from "../../../core/wizardForm"
 import type { Check } from "./useCheck"
@@ -56,7 +57,7 @@ type Props = {
   active: boolean
   onCreate: () => void
   /** Set to this screen's button, so "Try again" after a failed set-up goes through the same checks. */
-  pressRef?: MutableRefObject<() => void>
+  pressRef?: RefObject<() => void>
 }
 
 /**
@@ -75,8 +76,6 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
   const steps = screens.filter((s) => s !== "name")
   const index = screens.indexOf(at)
   const last = at === "name"
-  const [lookNeedsConfirmation, setLookNeedsConfirmation] = useState(false)
-  const confirmationBlocked = at === "look" && lookNeedsConfirmation
   // Pages is the user's own pick, so it just continues; the others are sure unless the engine asked.
   // A language spoken in several countries needs its variety picked before the flow goes on.
   const form = useWizardForm()
@@ -86,18 +85,23 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
   // Until it's picked, the button leads there instead of going on (on Language: it takes focus to
   // the varieties; on the summary, if Language was skipped: back to Language). It never sits disabled.
   const blocked = noVariety && (at === "language" || last)
+  // The same for the page layout when the engine was unsure of it (the Look chat): until one is
+  // confirmed, the button leads to the chat (on Look: into it; on the summary: back to Look).
+  const noLayout = layoutAsked(rec, derived.current) && !chat.confirmedRenderStrategy
+  const layoutBlocked = !blocked && noLayout && (at === "look" || last)
+  const leads = blocked || layoutBlocked
   // The moment the variety is picked, the button that just woke up pulses once.
   const [woke, setWoke] = useState(false)
-  const wasBlocked = useRef(blocked)
+  const wasBlocked = useRef(leads)
   useEffect(() => {
-    if (wasBlocked.current && !blocked) {
+    if (wasBlocked.current && !leads) {
       setWoke(true)
       const t = window.setTimeout(() => setWoke(false), 1000)
-      wasBlocked.current = blocked
+      wasBlocked.current = leads
       return () => window.clearTimeout(t)
     }
-    wasBlocked.current = blocked
-  }, [blocked])
+    wasBlocked.current = leads
+  }, [leads])
   const sure = at !== "pages" && !(at === "language" && noVariety) && screenSure(rec, derived.current, at)
   const create = useCreate(onCreate)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -133,10 +137,17 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
   const settle = () => at === "pages" && settleRange(form, pageCount)
   const primary = () => {
     if (last && ended) return ended.run.status === "done" ? ended.onOpen() : undefined
-    if (locked || confirmationBlocked || performance.now() - since.current < SETTLE_MS) return
+    if (locked || performance.now() - since.current < SETTLE_MS) return
     if (blocked) {
       if (last) check.go("language", true)
       else focusVariety()
+      return
+    }
+    if (layoutBlocked) {
+      if (last) return check.go("look", true)
+      const step = document.querySelector<HTMLElement>("[data-look-next]")
+      step?.scrollIntoView({ block: "nearest", behavior: "smooth" })
+      step?.focus({ preventScroll: true })
       return
     }
     if (last) return create()
@@ -160,7 +171,9 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
 
   const press = useRef(primary)
   press.current = primary
-  if (pressRef) pressRef.current = primary
+  useLayoutEffect(() => {
+    if (pressRef) pressRef.current = primary
+  })
   const section = useRef<HTMLElement>(null)
   useEffect(() => {
     if (!active) return
@@ -191,7 +204,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
   let body: ReactNode = null
   if (at === "kind") body = <KindScreen rec={rec} chat={chat} file={file} />
   else if (at === "language") body = <LanguageScreen rec={rec} missing={noVariety} />
-  else if (at === "look") body = <LookScreen rec={rec} chat={chat} file={file} onConfirmationNeeded={setLookNeedsConfirmation} />
+  else if (at === "look") body = <LookScreen rec={rec} chat={chat} file={file} />
   else if (at === "spreads") body = <SpreadsScreen rec={rec} chat={chat} file={file} />
   else if (at === "pages") body = <PagesScreen pageCount={pageCount} />
   else if (at === "activities") body = <ActivitiesScreen rec={rec} chat={chat} file={file} />
@@ -235,7 +248,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
       </div>
       {/* The bar stays at the bottom of the window, so the button never moves; the space above keeps it off the content. */}
       {run && ended ? (
-        <EndBar run={run} status={status} onOpen={ended.onOpen} cheer={!!cheer} />
+        <EndBar run={run} status={status} onOpen={ended.onOpen} cheer={!!cheer} segments={steps.length} />
       ) : (
       <>
       <div aria-hidden style={{ height: barH }} />
@@ -265,13 +278,13 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
             {/* On the summary, why the button goes back: next to it, where the eye goes to continue. */}
-            {blocked && last && (
+            {leads && last && (
               <span id="gd-blocked" className="text-[13.5px] font-medium text-[var(--lc-accent-text)]">
-                <Trans>The book&apos;s language needs its variety.</Trans>
+                {blocked ? <Trans>The book&apos;s language needs its variety.</Trans> : <Trans>The page layout needs your pick.</Trans>}
               </span>
             )}
-            {!last && !check.returning && !blocked && (
-              <button type="button" disabled={confirmationBlocked} onClick={() => (settle(), check.end())} className="hidden disabled:opacity-50 min-h-11 items-center rounded-full px-3 text-[13.5px] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground sm:inline-flex">
+            {!last && !check.returning && !leads && (
+              <button type="button" onClick={() => (settle(), check.end())} className="hidden min-h-11 items-center rounded-full px-3 text-[13.5px] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground sm:inline-flex">
                 <Trans>Skip to the end</Trans>
               </button>
             )}
@@ -283,14 +296,14 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
             )}
             <PrimaryButton
               onClick={primary}
-              disabled={locked || confirmationBlocked}
-              describedBy={blocked && last ? "gd-blocked" : undefined}
+              disabled={locked}
+              describedBy={leads && last ? "gd-blocked" : undefined}
               pulse={woke}
-              icon={blocked ? last ? <ArrowLeft className="size-4" /> : <Languages className="size-4" /> : last ? <Sparkles className="size-4" /> : sure ? <CheckIcon className="size-4" /> : undefined}
+              icon={leads ? last ? <ArrowLeft className="size-4" /> : blocked ? <Languages className="size-4" /> : <LayoutTemplate className="size-4" /> : last ? <Sparkles className="size-4" /> : sure ? <CheckIcon className="size-4" /> : undefined}
               className={cn(LC_PRIMARY, "min-w-[148px] lg:h-12 lg:min-w-[168px] lg:px-7 lg:text-[15.5px]")}
             >
-              <span key={blocked ? "leads" : last ? "last" : check.returning ? "return" : sure ? "sure" : "go"} className="gd-bar-in">
-                {blocked ? <Trans>Pick the variety</Trans> : last ? <Trans>Set up book</Trans> : check.returning ? <Trans>Back to the summary</Trans> : sure ? <Trans>Looks right</Trans> : <Trans>Continue</Trans>}
+              <span key={blocked ? "leads" : layoutBlocked ? "layout" : last ? "last" : check.returning ? "return" : sure ? "sure" : "go"} className="gd-bar-in">
+                {blocked ? <Trans>Pick the variety</Trans> : layoutBlocked ? <Trans>Pick the layout</Trans> : last ? <Trans>Set up book</Trans> : check.returning ? <Trans>Back to the summary</Trans> : sure ? <Trans>Looks right</Trans> : <Trans>Continue</Trans>}
               </span>
             </PrimaryButton>
           </div>

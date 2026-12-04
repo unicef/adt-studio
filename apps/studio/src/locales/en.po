@@ -40,14 +40,15 @@ msgstr ", "
 msgid ", and "
 msgstr ", and "
 
-#~ msgid ", as you asked."
-#~ msgstr ", as you asked."
-
 msgid "? This will remove all extracted data and cannot be undone."
 msgstr "? This will remove all extracted data and cannot be undone."
 
 msgid ".zip → added as-is"
 msgstr ".zip → added as-is"
+
+#. placeholder {0}: question(x.q).labels[x.value]
+msgid "“{0}”"
+msgstr "“{0}”"
 
 msgid "“{title}” is shared"
 msgstr "“{title}” is shared"
@@ -997,6 +998,18 @@ msgstr "<0>I couldn't open this PDF.</0> It may be damaged. Export it again, or 
 
 msgid "<0>I couldn't set up the book.</0> <1>Nothing was saved and your choices are kept.</1>"
 msgstr "<0>I couldn't set up the book.</0> <1>Nothing was saved and your choices are kept.</1>"
+
+msgid "<0>I'd go with {layout}.</0>"
+msgstr "<0>I'd go with {layout}.</0>"
+
+msgid "<0>I'd go with {layout}.</0> Both fit your book about as well; this one is my default."
+msgstr "<0>I'd go with {layout}.</0> Both fit your book about as well; this one is my default."
+
+msgid "<0>I'd go with {layout}</0> because you said {list}."
+msgstr "<0>I'd go with {layout}</0> because you said {list}."
+
+msgid "<0>I'd go with {layout}</0> since it fits more of your pages ({count} of {body})."
+msgstr "<0>I'd go with {layout}</0> since it fits more of your pages ({count} of {body})."
 
 msgid "<0>Some pictures run across two pages.</0> So I'll join each pair of facing pages into one screen, and those pictures stay whole."
 msgstr "<0>Some pictures run across two pages.</0> So I'll join each pair of facing pages into one screen, and those pictures stay whole."
@@ -2599,9 +2612,6 @@ msgstr "Be descriptive — include subject, colors, mood, and composition."
 
 msgid "Bearer Token"
 msgstr "Bearer Token"
-
-msgid "because you said:"
-msgstr "because you said:"
 
 msgid "Before"
 msgstr "Before"
@@ -6439,10 +6449,6 @@ msgstr "I set up the book"
 msgid "I understand the part was processed with different prompts/models and want to merge it anyway."
 msgstr "I understand the part was processed with different prompts/models and want to merge it anyway."
 
-#. placeholder {0}: name(shown.strategy)
-msgid "I'd go with {0}"
-msgstr "I'd go with {0}"
-
 msgid "I'd rather keep it quick and free"
 msgstr "I'd rather keep it quick and free"
 
@@ -10113,6 +10119,9 @@ msgstr "Pick Single here. Later, in the Extract stage, you merge just the few pa
 msgid "Pick the languages you want to translate to. The book's original language stays as-is."
 msgstr "Pick the languages you want to translate to. The book's original language stays as-is."
 
+msgid "Pick the layout"
+msgstr "Pick the layout"
+
 msgid "Pick the variety"
 msgstr "Pick the variety"
 
@@ -12710,10 +12719,6 @@ msgstr "Simplified Easy Read text variants."
 msgid "Simplified text for lower reading levels."
 msgstr "Simplified text for lower reading levels."
 
-#. placeholder {0}: shown.count
-msgid "since it fits more of your pages ({0} of {body})."
-msgstr "since it fits more of your pages ({0} of {body})."
-
 msgid "Single"
 msgstr "Single"
 
@@ -13982,6 +13987,9 @@ msgstr "The page is missing its #content element."
 
 msgid "The page is missing its main section."
 msgstr "The page is missing its main section."
+
+msgid "The page layout needs your pick."
+msgstr "The page layout needs your pick."
 
 msgid "The page loads a file from the internet."
 msgstr "The page loads a file from the internet."
@@ -15393,7 +15401,7 @@ msgstr "Use \"{trimmedQuery}\""
 msgid "Use {0}"
 msgstr "Use {0}"
 
-#. placeholder {0}: name(alternative.strategy)
+#. placeholder {0}: name(other.strategy)
 msgid "Use {0} instead"
 msgstr "Use {0} instead"
 

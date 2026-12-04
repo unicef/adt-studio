@@ -2,7 +2,6 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { Smartphone, ThumbsUp, TriangleAlert } from "lucide-react"
 import type { SetupRecommendation } from "@adt/types"
 import { cn } from "@/lib/utils"
-import { RENDER_STRATEGIES } from "@/components/wizard/core/constants"
 import { strategiesFor } from "../../../engine/answers"
 import { RULE_WHY, SETTING_NAME, SETTING_VALUE } from "../../../engine/words"
 import { LookChoices, type LookOption } from "../../shared/PreviewChoices"
@@ -12,11 +11,12 @@ import { MethodTag, usesAI } from "../../shared/MethodTag"
 import { LAYOUT_AT_A_GLANCE, LAYOUT_GUIDE } from "../../shared/optionGuide"
 import { Citation } from "../../shared/Citation"
 import type { Answers } from "../../shared/useAnswers"
-import { plainTitle, SETTING_OPTIONS } from "../../shared/words"
-import { screenFacts } from "../screens"
+import { SETTING_OPTIONS } from "../../shared/words"
 import { PICTURE, SurePick } from "../SurePick"
 import { useTerm } from "../../shared/TermTag"
 import { LookDecision } from "./LookDecision/LookDecision"
+import { layoutAsked } from "./LookDecision/decide"
+import { useLayoutName } from "../../shared/layoutName"
 
 type Props = { rec: SetupRecommendation; chat: Answers; file: File | null | undefined }
 
@@ -27,18 +27,13 @@ type Props = { rec: SetupRecommendation; chat: Answers; file: File | null | unde
  * When the engine is unsure (its readings disagree on where the words sit), LookDecision asks instead.
  */
 function LayoutPick({ rec, chat, file }: Props) {
-  const { i18n, t } = useLingui()
+  const { i18n } = useLingui()
   const termOf = useTerm()
   const derived = chat.derived!
   const value = String(derived.effective.renderStrategy?.value)
   const shown = new Set(SETTING_OPTIONS.renderStrategy.map((o) => String(o.value)))
   const allowed = strategiesFor(derived.effective.preset?.value).filter((s) => shown.has(s))
-  // Every layout has a name (a hidden one, the wizard's own title), so a setting id is never shown.
-  const name = (v: string) => {
-    // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
-    const words = plainTitle("renderStrategy", v) ?? RENDER_STRATEGIES.find((r) => r.id === v)?.title
-    return words ? i18n._(words) : t`Page layout`
-  }
+  const name = useLayoutName()
   // The engine's pick first; the order stays put while the user tries the others.
   const first = String(derived.fromAnswers.renderStrategy?.value ?? value)
   // The guess first, then the template layouts, then the AI ones.
@@ -142,9 +137,8 @@ function AtAGlance({ strategy }: { strategy: string }) {
 }
 
 /** Screen 3 · How the pages look: the page layout (a short chat when the engine is unsure, LookDecision). Joining facing pages has its own screen (SpreadsScreen). */
-export function LookScreen({ rec, chat, file, onConfirmationNeeded }: Props & { onConfirmationNeeded: (needed: boolean) => void }) {
-  const fact = screenFacts(rec, chat.derived!.current, "look")[0]
-  // Unsure of the layout: the chat helps pick it.
-  if (fact?.ask) return <LookDecision key={rec.id} rec={rec} chat={chat} file={file} onConfirmationNeeded={onConfirmationNeeded} />
+export function LookScreen({ rec, chat, file }: Props) {
+  // Unsure of the layout, and it still depends on where the words sit: the chat helps pick it.
+  if (layoutAsked(rec, chat.derived!.current)) return <LookDecision key={rec.id} rec={rec} chat={chat} file={file} />
   return <LayoutPick rec={rec} chat={chat} file={file} />
 }

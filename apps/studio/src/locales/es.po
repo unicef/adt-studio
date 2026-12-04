@@ -40,14 +40,15 @@ msgstr ", "
 msgid ", and "
 msgstr ", y "
 
-#~ msgid ", as you asked."
-#~ msgstr ", como pediste."
-
 msgid "? This will remove all extracted data and cannot be undone."
 msgstr "? Esto eliminará todos los datos extraídos y no se puede deshacer."
 
 msgid ".zip → added as-is"
 msgstr ".zip → añadido tal cual"
+
+#. placeholder {0}: question(x.q).labels[x.value]
+msgid "“{0}”"
+msgstr "«{0}»"
 
 msgid "“{title}” is shared"
 msgstr "«{title}» está compartido"
@@ -997,6 +998,18 @@ msgstr "<0>No pude abrir este PDF.</0> Puede estar dañado. Expórtalo de nuevo 
 
 msgid "<0>I couldn't set up the book.</0> <1>Nothing was saved and your choices are kept.</1>"
 msgstr "<0>No pude configurar el libro.</0> <1>No se guardó nada y tus opciones se conservan.</1>"
+
+msgid "<0>I'd go with {layout}.</0>"
+msgstr "<0>Yo elegiría {layout}.</0>"
+
+msgid "<0>I'd go with {layout}.</0> Both fit your book about as well; this one is my default."
+msgstr "<0>Yo elegiría {layout}.</0> Las dos encajan casi igual con tu libro; esta es mi opción por defecto."
+
+msgid "<0>I'd go with {layout}</0> because you said {list}."
+msgstr "<0>Yo elegiría {layout}</0> porque dijiste {list}."
+
+msgid "<0>I'd go with {layout}</0> since it fits more of your pages ({count} of {body})."
+msgstr "<0>Yo elegiría {layout}</0> porque encaja con más páginas de tu libro ({count} de {body})."
 
 msgid "<0>Some pictures run across two pages.</0> So I'll join each pair of facing pages into one screen, and those pictures stay whole."
 msgstr "<0>Algunas imágenes ocupan dos páginas.</0> Así que uniré cada par de páginas enfrentadas en una pantalla, y esas imágenes quedarán enteras."
@@ -2599,9 +2612,6 @@ msgstr "Sé descriptivo — incluye tema, colores, estado de ánimo y composici�
 
 msgid "Bearer Token"
 msgstr "Token Bearer"
-
-msgid "because you said:"
-msgstr "porque dijiste:"
 
 msgid "Before"
 msgstr "Antes"
@@ -6439,10 +6449,6 @@ msgstr "Configuro el libro"
 msgid "I understand the part was processed with different prompts/models and want to merge it anyway."
 msgstr "Entiendo que la parte se procesó con distintos prompts/modelos y quiero fusionarla de todos modos."
 
-#. placeholder {0}: name(shown.strategy)
-msgid "I'd go with {0}"
-msgstr "Yo elegiría {0}"
-
 msgid "I'd rather keep it quick and free"
 msgstr "Prefiero que sea rápido y gratuito"
 
@@ -10113,6 +10119,9 @@ msgstr "Elige Único aquí. Más adelante, en la etapa de Extracción, une solo 
 msgid "Pick the languages you want to translate to. The book's original language stays as-is."
 msgstr "Elige los idiomas a los que deseas traducir. El idioma original del libro permanece igual."
 
+msgid "Pick the layout"
+msgstr "Elegir el diseño"
+
 msgid "Pick the variety"
 msgstr "Elegir la variante"
 
@@ -12710,10 +12719,6 @@ msgstr "Variantes de texto simplificadas de Lectura Fácil."
 msgid "Simplified text for lower reading levels."
 msgstr "Texto simplificado para niveles de lectura más bajos."
 
-#. placeholder {0}: shown.count
-msgid "since it fits more of your pages ({0} of {body})."
-msgstr "porque encaja con más páginas de tu libro ({0} de {body})."
-
 msgid "Single"
 msgstr "Único"
 
@@ -13982,6 +13987,9 @@ msgstr "A la página le falta su elemento #content."
 
 msgid "The page is missing its main section."
 msgstr "A la página le falta su sección principal."
+
+msgid "The page layout needs your pick."
+msgstr "El diseño de las páginas necesita tu elección."
 
 msgid "The page loads a file from the internet."
 msgstr "La página carga un archivo de internet."
@@ -15393,7 +15401,7 @@ msgstr "Usar \"{trimmedQuery}\""
 msgid "Use {0}"
 msgstr "Usar {0}"
 
-#. placeholder {0}: name(alternative.strategy)
+#. placeholder {0}: name(other.strategy)
 msgid "Use {0} instead"
 msgstr "Usar {0} en su lugar"
 

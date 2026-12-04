@@ -86,9 +86,9 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
   const lastRun = create.runs[create.runs.length - 1]
   const values = useScreenValues(rec, chat.derived, flow.pageCount)
 
-  // A big book, or the user's first book: Pages starts on a sample of the pages (once per PDF,
-  // only while every page is still chosen); "Use all pages" is one click away. Only the first-book
-  // rule waits for the library to load.
+  // The user's first book (unless it's short): Pages starts on a sample of the pages (once per PDF,
+  // only while every page is still chosen); "Use all pages" is one click away. It waits for the
+  // library to load. Any other book keeps all its pages; a big one only gets a warning.
   const firstBook = useFirstBook()
   // Keyed on the reading itself, not the file: right after Change PDF the old book's reading is
   // still here for a render, and keying on the file would mark the new PDF as sampled with it.

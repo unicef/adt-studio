@@ -15,7 +15,7 @@ type Summary = { rec: SetupRecommendation; facts: SetupBookFactId[]; screens: Sc
  * The choices in short, each with what it means for the book; with `onEdit`, each has an Edit
  * button that opens its screen and comes back here. Read-only (no `onEdit`) once the book exists.
  */
-export function SettingsList({ rec, facts, screens, values, settings, pageCount, onEdit, compact = false }: Summary & { onEdit?: (screen: ScreenId) => void; /** One line each, without what each means (once the book is set up, so the screen still fits). */ compact?: boolean }) {
+function SettingsList({ rec, facts, screens, values, settings, pageCount, onEdit, compact = false }: Summary & { onEdit?: (screen: ScreenId) => void; /** One line each, without what each means (once the book is set up, so the screen still fits). */ compact?: boolean }) {
   const { i18n, t } = useLingui()
   const details = useSummaryDetails(rec, settings, facts, pageCount)
   const shown = screens.filter((s) => s !== "name")

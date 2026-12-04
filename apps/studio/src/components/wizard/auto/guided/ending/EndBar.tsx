@@ -7,7 +7,7 @@ import { Confetti } from "./parts"
 import "./ending.css"
 
 /** The bottom bar once the book is set up: where it stands, and Open the book where Set up book was (no Back: the book exists). */
-export function EndBar({ run, status, onOpen, cheer }: { run: CreateRun; status: { text: string; tone: "busy" | "ok" | "warn" | "idle" }; onOpen: () => void; cheer: boolean }) {
+export function EndBar({ run, status, onOpen, cheer, segments }: { run: CreateRun; status: { text: string; tone: "busy" | "ok" | "warn" | "idle" }; onOpen: () => void; cheer: boolean; /** As many as Check's bar had, so the bar doesn't change length when Set up book is pressed. */ segments: number }) {
   const done = run.status === "done"
   const open = useRef<HTMLButtonElement>(null)
   // Set up book was just pressed (its button is gone, or focus was in the name, now read-only):
@@ -30,7 +30,7 @@ export function EndBar({ run, status, onOpen, cheer }: { run: CreateRun; status:
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className="text-[14px] font-semibold">{status.text}</span>
             <span aria-hidden className="flex gap-1">
-              {Array.from({ length: 6 }, (_, i) => (
+              {Array.from({ length: segments }, (_, i) => (
                 <span key={i} className={cn("h-1 w-7 rounded-full transition-colors duration-500", seg)} style={{ transitionDelay: `${i * 60}ms` }} />
               ))}
             </span>
