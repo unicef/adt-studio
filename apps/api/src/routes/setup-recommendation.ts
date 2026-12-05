@@ -38,6 +38,8 @@ interface Held {
   createdAt: number
   /** sha256 of the PDF it was made from: it is saved only into a book made from that same PDF. */
   pdfHash: string
+  /** Free questions answered about it by the assistant (setup-chat.ts caps them). */
+  chatQuestions?: number
 }
 
 /** The largest PDF read here (the same cap as a project ZIP import). */
@@ -146,10 +148,17 @@ export function attachSetupRecommendation(
  * made about it to its log, so they are saved into the book's LLM log with the rest. Used by the
  * Look step's chat (setup-chat.ts). Null when the id is unknown or expired.
  */
-export function heldRecommendation(id: string): { recommendation: SetupRecommendation; log: (entry: LlmLogEntry) => void } | null {
+export function heldRecommendation(id: string): { recommendation: SetupRecommendation; log: (entry: LlmLogEntry) => void; questions: () => number; countQuestion: () => void } | null {
   prune()
   const h = held.get(id)
-  return h ? { recommendation: h.recommendation, log: (entry) => h.llmLog.push(entry) } : null
+  return h
+    ? {
+        recommendation: h.recommendation,
+        log: (entry) => h.llmLog.push(entry),
+        questions: () => h.chatQuestions ?? 0,
+        countQuestion: () => void (h.chatQuestions = (h.chatQuestions ?? 0) + 1),
+      }
+    : null
 }
 
 /** Where the setup recommender's AI answers are cached (shared by every PDF; pruned by age). */

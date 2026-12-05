@@ -22,7 +22,8 @@ export function useAnswers(rec: SetupRecommendation | null) {
   // whether they chose a layout themselves), so going back to Look picks it up again.
   const [renderConfirmation, setRenderConfirmation] = useState<{ recommendationId: string; strategy: string } | null>(null)
   const [lookChat, setLookChat] = useState<{ recommendationId: string; state: LookChatState } | null>(null)
-  const [lookTurns, setLookTurns] = useState<{ recommendationId: string; turns: LookTurn[] } | null>(null)
+  // `asked` only grows: questions cleared off screen (an answer edited) still count toward the limit.
+  const [lookTurns, setLookTurns] = useState<{ recommendationId: string; turns: LookTurn[]; asked: number } | null>(null)
   const [skipped, setSkipped] = useState<SetupBookFactId[]>([])
   const [overrides, setOverrides] = useState<Partial<Record<SetupSettingId, SettingValue>>>({})
 
@@ -66,10 +67,16 @@ export function useAnswers(rec: SetupRecommendation | null) {
     },
     /** The free questions asked in the Look chat (they count toward its limit, so they outlive leaving Look). */
     lookTurns: lookTurns && lookTurns.recommendationId === rec?.id ? lookTurns.turns : NO_TURNS,
-    updateLookTurns: (update: (turns: LookTurn[]) => LookTurn[]) => {
+    /** How many free questions were asked about this reading, including any cleared off screen since. */
+    lookQuestionsAsked: lookTurns && lookTurns.recommendationId === rec?.id ? lookTurns.asked : 0,
+    /** `asked`: +1 for a question sent, -1 for one that failed (it got no answer, so it doesn't count). */
+    updateLookTurns: (update: (turns: LookTurn[]) => LookTurn[], { asked = 0 }: { asked?: 1 | -1 | 0 } = {}) => {
       if (!rec) return
       const id = rec.id
-      setLookTurns((previous) => ({ recommendationId: id, turns: update(previous && previous.recommendationId === id ? previous.turns : NO_TURNS) }))
+      setLookTurns((previous) => {
+        const same = previous && previous.recommendationId === id ? previous : null
+        return { recommendationId: id, turns: update(same?.turns ?? NO_TURNS), asked: Math.max(0, (same?.asked ?? 0) + asked) }
+      })
     },
     answers,
     skipped,

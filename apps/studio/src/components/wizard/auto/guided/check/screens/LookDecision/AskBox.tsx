@@ -45,7 +45,7 @@ export function useLookChat(chat: Answers, recommendationId: string, context: Om
       return response
     },
   })
-  const limitReached = turns.length >= QUESTION_LIMIT
+  const limitReached = chat.lookQuestionsAsked >= QUESTION_LIMIT
   const requestPending = useRef(false)
 
   function submit(question: string) {
@@ -56,7 +56,7 @@ export function useLookChat(chat: Answers, recommendationId: string, context: Om
     const controller = new AbortController()
     inFlight.current = controller
     setDraft("")
-    chat.updateLookTurns((list) => [...list, pending])
+    chat.updateLookTurns((list) => [...list, pending], { asked: 1 })
     ask.mutate(
       {
         input: { ...context, question, language, history: turns.slice(-3).flatMap((turn) => (turn.response ? [{ question: turn.question, reply: turn.response.reply }] : [])) },
@@ -65,7 +65,8 @@ export function useLookChat(chat: Answers, recommendationId: string, context: Om
       {
         onSuccess: (response) => chat.updateLookTurns((list) => list.map((turn) => (turn === pending ? { ...pending, response } : turn))),
         onError: () => {
-          chat.updateLookTurns((list) => list.filter((turn) => turn !== pending))
+          // A question that got no answer doesn't count.
+          chat.updateLookTurns((list) => list.filter((turn) => turn !== pending), { asked: -1 })
           setDraft((current) => current || question)
         },
         onSettled: () => {

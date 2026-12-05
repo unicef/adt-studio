@@ -52,6 +52,9 @@ export type SetupChatInput = z.infer<typeof SetupChatInput>
 
 export type SetupChatAnswer = { reply: string; suggestion: string | null; followUps: string[] }
 
+/** At most this many free questions per reading (Studio shows the same limit). */
+export const CHAT_QUESTION_LIMIT = 4
+
 /** The request body is a few kilobytes of text at most. */
 const CHAT_BODY_MAX_BYTES = 16 * 1024
 
@@ -162,9 +165,12 @@ export function createSetupChatRoutes(booksDir: string, promptsDir: string, conf
       if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "bad input" }, 400)
       const held = heldRecommendation(c.req.param("id"))
       if (!held) return c.json({ error: "This reading has expired; read the PDF again.", code: "expired" }, 404)
+      if (held.questions() >= CHAT_QUESTION_LIMIT) return c.json({ error: "You've reached the question limit for this book.", code: "limit" }, 429)
       try {
         const model = createChatModel({ modelId: setupChatModelId(configPath), booksDir, promptsDir, configPath, providerCredentials: readProviderCredentials(c), onLog: held.log })
-        return c.json(await askSetupChat(model, held.recommendation, parsed.data, c.req.raw.signal))
+        const answer = await askSetupChat(model, held.recommendation, parsed.data, c.req.raw.signal)
+        held.countQuestion()
+        return c.json(answer)
       } catch (err) {
         if (c.req.raw.signal.aborted) throw err
         return c.json({ error: formatProviderError(err) }, 502)

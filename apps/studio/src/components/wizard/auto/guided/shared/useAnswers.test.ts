@@ -97,4 +97,18 @@ describe("useAnswers", () => {
     expect(result.current.lookChat.answers).toEqual([])
     expect(result.current.lookTurns).toEqual([])
   })
+
+  it("counts every free question asked toward the limit, even once cleared off screen; a failed one doesn't count", () => {
+    const { result } = renderHook(() => useAnswers(rec))
+    const turn = (question: string, position: number) => ({ question, position })
+    act(() => result.current.updateLookTurns((t) => [...t, turn("a", 1)], { asked: 1 }))
+    act(() => result.current.updateLookTurns((t) => [...t, turn("b", 2)], { asked: 1 }))
+    // Editing the first answer clears the questions asked after it, but they were still asked.
+    act(() => result.current.updateLookTurns((t) => t.filter((x) => x.position <= 1)))
+    expect(result.current.lookTurns).toHaveLength(1)
+    expect(result.current.lookQuestionsAsked).toBe(2)
+    act(() => result.current.updateLookTurns((t) => [...t, turn("c", 1)], { asked: 1 }))
+    act(() => result.current.updateLookTurns((t) => t.filter((x) => x.question !== "c"), { asked: -1 }))
+    expect(result.current.lookQuestionsAsked).toBe(2)
+  })
 })
