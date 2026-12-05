@@ -1,4 +1,5 @@
 import { hasRenderableContent } from "./renderable-content.js"
+import { collectHiddenTexts } from "./hidden-text.js"
 import { SectioningSafetyError } from "./sectioning-errors.js"
 import {
   type AppConfig,
@@ -87,6 +88,12 @@ export interface RenderContext {
   leaf_texts: LeafText[]
   image_refs: ImageRef[]
   group_ids: string[]
+  /**
+   * Text of the section's hidden (pruned) leaves that a rendering must not
+   * reproduce (#1080). Present only when there is some, so a section with
+   * nothing hidden has the same context, and the same prompt, as before.
+   */
+  hidden_texts?: string[]
 }
 
 /** A page image supplied as an extra visual reference for merged-in content. */
@@ -334,7 +341,14 @@ export function buildRenderContext(
     if (rendered) nodes.push(rendered)
   }
 
-  return { nodes, leaf_texts, image_refs, group_ids }
+  const hidden_texts = collectHiddenTexts(section)
+  return {
+    nodes,
+    leaf_texts,
+    image_refs,
+    group_ids,
+    ...(hidden_texts.length > 0 && { hidden_texts }),
+  }
 }
 
 /**

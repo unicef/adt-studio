@@ -18,6 +18,7 @@ import { DEFAULT_TYPOGRAPHY } from "@adt/types"
 import { validateTypographyHierarchy } from "./validate-typography-hierarchy.js"
 import { inspectOrderingActivityHtml } from "./ordering-contract.js"
 import { encodeLegacyEntities } from "./html-serialize.js"
+import { hiddenTextLeakErrors } from "./hidden-text.js"
 
 const BUILT_IN_STRICT_REVIEW_PROMPT = "visual_review"
 const USER_DIRECTED_REVIEW_PROMPT = "visual_review_flexible"
@@ -75,6 +76,9 @@ export async function renderSectionLlm(
     leaf_texts: renderContext.leaf_texts,
     images: renderContext.image_refs,
     group_ids: renderContext.group_ids,
+    // Empty for a section with nothing hidden: the prompt block renders
+    // nothing and the validator has nothing to look for (#1080).
+    hidden_texts: renderContext.hidden_texts ?? [],
     styleguide: input.styleguide ?? "",
     book_fonts: input.bookFonts ?? [],
     typography: (input.typography ?? DEFAULT_TYPOGRAPHY).styles,
@@ -150,6 +154,7 @@ export async function renderSectionLlm(
         current_html: encodeLegacyEntities(generatedHtml),
         nodes: renderContext.nodes,
         leaf_texts: renderContext.leaf_texts,
+        hidden_texts: renderContext.hidden_texts ?? [],
         has_merged_content: sourcePages.length > 0,
         user_instructions: userInstructions,
         page_direction: input.pageDirection ?? "",
@@ -333,7 +338,14 @@ function validateWebRendering(
     leaf_texts,
     { allowNonHeadingFontSizes },
   )
-  if (check.valid && typographyErrors.length === 0 && check.sectionHtml) {
+  // Hidden text copied from the page image comes back in elements with no
+  // data-id, which every check above allows as decoration (#1080).
+  const hiddenTextErrors = hiddenTextLeakErrors(
+    check.sectionHtml ?? candidateHtml,
+    context.hidden_texts as string[] | undefined,
+    group_ids,
+  )
+  if (check.valid && typographyErrors.length === 0 && hiddenTextErrors.length === 0 && check.sectionHtml) {
     // A right-to-left page is read mirrored in a translation, so it is stored
     // direction-neutral. Repaired here rather than rejected: the rewrite is
     // deterministic, so it cannot cost a retry or fail a page (SPEC-0024).
@@ -345,7 +357,7 @@ function validateWebRendering(
     }
   }
 
-  return { valid: false, errors: [...check.errors, ...typographyErrors] }
+  return { valid: false, errors: [...check.errors, ...typographyErrors, ...hiddenTextErrors] }
 }
 
 /** Require one response per explicit question/blank. If the tree only contains

@@ -1,0 +1,25 @@
+{%- comment -%}
+  Content the user hid in the section tree (#1080).
+
+  A hidden node is left out of the content tree, but the page image still
+  shows it, and a model can copy it from the image into the page as
+  decoration. This block names the hidden text and says not to reproduce it.
+  The validator rejects a rendering that does (`hiddenTextLeakErrors` in
+  `packages/pipeline/src/hidden-text.ts`).
+
+  Included by every prompt that writes or reviews a section from the page
+  image: through `_render_fidelity` for the render prompts, directly by the
+  two visual-review prompts. Renders NOTHING unless the section has hidden
+  text, so the prompt text — and its cache key — is unchanged for every other
+  section. Keep it that way: the include line and this file use whitespace
+  control for that reason.
+{%- endcomment -%}
+{%- if hidden_texts.size > 0 %}
+## HIDDEN CONTENT (do not reproduce)
+The user removed the text below from this section. It is not in the content tree, but the original page image still shows it.
+{%- for hidden_text in hidden_texts %}
+- "{{ hidden_text }}"
+{%- endfor %}
+Do NOT put this text in the HTML in any form: not as content, not as a decorative element (`aria-hidden="true"`), not as screen-reader-only text, and not in an attribute. Leave out any shape that existed only to hold it, such as an empty speech bubble or label box. Lay out the remaining content as if the hidden text had never been on the page.
+
+{% endif -%}
