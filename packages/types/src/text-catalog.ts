@@ -4,6 +4,7 @@ import {
   isAuthoredElementAudioId,
   type AuthoredElementAudioIds,
 } from "./element-audio.js"
+import { isImageId } from "./image-id.js"
 import { z } from "zod"
 
 export const TextCatalogEntry = z.object({
@@ -42,7 +43,7 @@ export type TranslationSaveResponse = z.infer<typeof TranslationSaveResponse>
  * Categories of text catalog entries, inferred from entry id patterns.
  * Catalog entries carry no explicit type field, so the id conventions used
  * by the producing steps are the single source of truth:
- * - captions:  image ids contain `_im{NNN}` (image-captioning)
+ * - captions:  image ids, as `isImageId` recognises them (image-captioning)
  * - answers:   activity answer ids contain `_ans_` (page sectioning)
  * - glossary:  `gl{NNN}` / `gl_manual_*` (glossary generation)
  * - easy-read: `{sourceId}_easy_read` (easy-read flattening)
@@ -57,7 +58,6 @@ export const TextCatalogCategory = z.enum([
 ])
 export type TextCatalogCategory = z.infer<typeof TextCatalogCategory>
 
-const IMAGE_ID_RE = /_im\d{3}/
 const GLOSSARY_ID_RE = /^gl(?:\d{3}|_manual_)/
 const EASY_READ_ID_RE = /_easy_read$/
 
@@ -106,8 +106,10 @@ export function getTextCatalogCategory(
   // Only the ids actually authored in the element-audio artifact are speech-only
   // (SPEC-0014). A legacy image whose own id ends in `_audio` is a caption.
   if (isAuthoredElementAudioId(id, authoredElementAudioIds)) return "text"
-  if (IMAGE_ID_RE.test(id)) return "captions"
+  // Answers before images: an answer key is free text, so `..._ans_im001` is
+  // still an answer. No image id contains the answer separator.
   if (sectionIdOfAnswerTextId(id) !== null) return "answers"
+  if (isImageId(id)) return "captions"
   if (GLOSSARY_ID_RE.test(id)) return "glossary"
   return "text"
 }
