@@ -51,16 +51,15 @@ export const SETTING_NAME: Record<SetupSettingId, MessageDescriptor> = {
 }
 
 /**
- * The publishing industry's own word for a value, shown beside its plain name so publishers
- * recognise the feature ("Two facing pages joined" · Spread, "Keep the printed page" · Fixed layout).
+ * A short tag shown beside a value's plain name: for facing pages, the publishing industry's own
+ * word ("Two facing pages joined" · Spread); for a page layout, how it is made (from a template, or
+ * by the AI page by page).
  */
 export const SETTING_TERM: Partial<Record<SetupSettingId, Record<string, MessageDescriptor>>> = {
-  // Each option its own word: the AI's rebuilt page reflows; the page kept as a picture is a print
-  // replica; the picture with live text on top is a fixed layout; the others are made from a template.
   renderStrategy: {
-    llm: msg`Reflowable`,
-    "llm-overlay": msg`Fixed layout`,
-    fixed_layout: msg`Print replica`,
+    llm: msg`Made with AI`,
+    "llm-overlay": msg`Made with AI`,
+    fixed_layout: msg`Template`,
     single_column: msg`Template`,
     two_column: msg`Template`,
     two_column_story: msg`Template`,

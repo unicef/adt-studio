@@ -2,11 +2,11 @@
 
 **Question** Can an AI answer layout questions accurately and quickly enough to help someone choose how a book should look on screen?
 
-**Branch** `design/look-ask-lab` (local lab for issue #333); the chat itself ships in PR #1276. The experiment ran on December 3, 2026.
+**Where** A local lab for issue #333; the chat and the box ship in PR #1276. The experiment ran on December 3, 2026.
 
 ## What we tried
 
-The Look step's chat keeps its scripted questions and adds an **Ask something else…** box. The model sees layout facts, a summary of the recommendations and PDF evidence, the scripted answers, and recent chat turns. Optional follow-up questions start another turn. Applying a suggested layout requires a click. The API mounts with `ADT_LAB=1` and writes its call log to `<booksDir>/.lab/look-chat-log.jsonl`.
+The Look step's chat keeps its scripted questions and adds an **Ask something else…** box. The model sees layout facts, a summary of the recommendations and PDF evidence, the scripted answers, and recent chat turns. Optional follow-up questions start another turn. Applying a suggested layout requires a click. During the experiment the API mounted only with `ADT_LAB=1` and wrote its call log to a lab folder; see "In the app" for how it works now.
 
 We asked 20 questions on stored recommendations for an illustrated story, a textbook, and a spreads book. The questions covered phones, read-aloud, cost, mixed page types, layout availability, preservation of spreads, Spanish, an off-topic request, and a prompt override. The runner uses curated candidate pairs so it can probe comparisons even when the wizard would ordinarily make a direct recommendation. The model received fixture facts and questions, with no PDF uploads. We read all 40 replies from each round against the layout guide and the expected facts in the runner.
 
@@ -33,19 +33,10 @@ Keep this as a lab experiment. Test a narrower set of sourced product facts for 
 
 ## Reproduce
 
-The eval runner (`apps/api/src/lab/eval-look-chat.ts`) and the variant lab it was tried in stay on the local lab branch `design/look-ask-lab`; they are not part of this PR. From that branch, with `OPENAI_API_KEY` set:
-
-```sh
-pnpm exec tsx apps/api/src/lab/eval-look-chat.ts --dry-run
-pnpm exec tsx apps/api/src/lab/eval-look-chat.ts
-```
-
-It writes answers and inspectable call logs under `.context/look-chat-eval/`; the second run for this report is in its `revised/` subdirectory. `ADT_LAB_CHAT_MODEL` overrides the configured default model.
+The eval runner and the variant lab it was tried in were never pushed, so this run can't be reproduced from the repository; its numbers and the replies read are summarized above.
 
 ## In the app
 
-When the engine is unsure of the page layout (its two readings disagree), the Look step is the chat in every build: the assistant says it couldn't pick, shows the two layouts, asks up to three set questions and recommends one, which the person confirms. That part makes no AI calls. Its code is in `apps/studio/src/components/wizard/auto/guided/check/screens/LookDecision/`.
+When the engine is unsure of the page layout (its two readings disagree, and where the words sit still decides it), the Look step is a short chat: the assistant says it couldn't pick, shows the two layouts, asks up to four set questions (stopping after two when they settle it) and recommends one, which the person confirms. That part makes no AI calls. Code: `apps/studio/src/components/wizard/auto/guided/check/screens/LookDecision/`.
 
-The **Ask something else…** box is still the experiment. It shows only where the API mounts `/api/lab/look-chat`: staging builds of PR 1276 (an app version ending in `-beta-pr-1276`), or a local run with `ADT_LAB=1` and `VITE_STAGING_RENDER_DECISION=1`. Every other build shows the chat without it and never calls the route.
-
-To try it in a staging build: **Add Book → With the assistant**, upload a PDF where the engine is unsure of the layout, and go to **How the pages look**. Connect a provider for live replies.
+The **Ask something else…** box under it is on for everyone whose AI provider can answer (auto mode needs a provider anyway). At most four free questions per reading. The question goes to `POST /api/setup-recommendation/:id/chat` (`apps/api/src/routes/setup-chat.ts`, prompt `prompts/setup_look_chat.liquid`), which reads the recommendation the server holds; its AI calls are cached with the setup recommender's and saved into the book's LLM log with the rest of the reading. The model is **Settings → Models → Add Book assistant**, which defaults to the default LLM; the finding above is why a careful model matters here.

@@ -1,40 +1,45 @@
-import { useRef, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { ArrowUp, Check } from "lucide-react"
 import { api } from "@/api/client"
 import { cn } from "@/lib/utils"
+import type { Answers, LookTurn } from "../../../shared/useAnswers"
 import { USER_BUBBLE, WIZARD_TYPING_MS, WizardTyping } from "./ChatParts"
 
 /**
- * The Look chat's "Ask something else…" box: a free question answered by the AI from facts the app
- * controls, with an optional layout to confirm. Experimental (docs/experiments/look-chat.md): it
- * needs both this build's VITE_STAGING_RENDER_DECISION=1 (set for staging builds of PR 1276) and an
- * API that mounts the route (the same staging build, or ADT_LAB=1); with a provider connected. Every
- * other build shows the chat without it and never asks for the route.
+ * The Look chat's "Ask something else…" box: a free question answered by the AI (the API's
+ * setup-recommendation chat) from facts the app controls, with an optional layout to confirm. It
+ * shows whenever the assistant's model can answer. Its questions are kept with the chat's answers
+ * (`chat.lookTurns`), so leaving Look neither loses them nor resets the limit; a question still
+ * waiting when Look is left is cancelled.
  */
-const ASK_BOX_ON = import.meta.env.VITE_STAGING_RENDER_DECISION === "1"
+type Input = Parameters<typeof api.askSetupChat>[1]
 
-type Input = Parameters<typeof api.askLookLab>[0]
-type Reply = Awaited<ReturnType<typeof api.askLookLab>>
-type Turn = { question: string; position: number; response?: Reply }
-
+/** At most this many free questions per reading. */
 const QUESTION_LIMIT = 4
 
-export function useLookChat(context: Omit<Input, "history" | "question" | "language">, position: number, wizardTyping: boolean) {
+export function useLookChat(chat: Answers, recommendationId: string, context: Omit<Input, "history" | "question" | "language">, position: number, wizardTyping: boolean) {
   const { i18n } = useLingui()
   const [draft, setDraft] = useState("")
-  const [turns, setTurns] = useState<Turn[]>([])
+  const turns = chat.lookTurns
   const availability = useQuery({
-    queryKey: ["look-lab-chat-availability"],
-    queryFn: api.getLookLabAvailability,
-    enabled: ASK_BOX_ON && context.candidates.length > 0,
+    queryKey: ["setup-chat-availability", recommendationId],
+    queryFn: () => api.getSetupChatAvailability(recommendationId),
+    enabled: context.candidates.length > 0,
     retry: false,
   })
+  const inFlight = useRef<AbortController | null>(null)
+  // Leaving Look cancels a question still waiting; one cut short then is dropped on the way back.
+  useEffect(() => {
+    chat.updateLookTurns((list) => list.filter((turn) => turn.response))
+    return () => inFlight.current?.abort()
+    // Once per visit to Look.
+  }, [])
   const ask = useMutation({
-    mutationFn: async (input: Input) => {
+    mutationFn: async ({ input, signal }: { input: Input; signal: AbortSignal }) => {
       const started = performance.now()
-      const response = await api.askLookLab(input)
+      const response = await api.askSetupChat(recommendationId, input, signal)
       const remaining = WIZARD_TYPING_MS - (performance.now() - started)
       if (remaining > 0) await new Promise<void>((resolve) => setTimeout(resolve, remaining))
       return response
@@ -46,29 +51,33 @@ export function useLookChat(context: Omit<Input, "history" | "question" | "langu
   function submit(question: string) {
     if (!question || wizardTyping || requestPending.current || limitReached) return
     requestPending.current = true
-    const pending = { question, position }
+    const pending: LookTurn = { question, position }
     const language = new Intl.DisplayNames(["en"], { type: "language" }).of(i18n.locale) ?? i18n.locale
+    const controller = new AbortController()
+    inFlight.current = controller
     setDraft("")
-    setTurns((previous) => [...previous, pending])
-    ask.mutate({
-      ...context,
-      question,
-      language,
-      history: turns.slice(-3).flatMap((turn) =>
-        turn.response ? [{ question: turn.question, reply: turn.response.reply }] : []),
-    }, {
-      onSuccess: (response) => setTurns((previous) =>
-        previous.map((turn) => turn === pending ? { ...pending, response } : turn)),
-      onError: () => {
-        setTurns((previous) => previous.filter((turn) => turn !== pending))
-        setDraft((current) => current || question)
+    chat.updateLookTurns((list) => [...list, pending])
+    ask.mutate(
+      {
+        input: { ...context, question, language, history: turns.slice(-3).flatMap((turn) => (turn.response ? [{ question: turn.question, reply: turn.response.reply }] : [])) },
+        signal: controller.signal,
       },
-      onSettled: () => { requestPending.current = false },
-    })
+      {
+        onSuccess: (response) => chat.updateLookTurns((list) => list.map((turn) => (turn === pending ? { ...pending, response } : turn))),
+        onError: () => {
+          chat.updateLookTurns((list) => list.filter((turn) => turn !== pending))
+          setDraft((current) => current || question)
+        },
+        onSettled: () => {
+          requestPending.current = false
+          if (inFlight.current === controller) inFlight.current = null
+        },
+      },
+    )
   }
 
   function clearAfter(answerCount: number) {
-    setTurns((previous) => previous.filter((turn) => turn.position <= answerCount))
+    chat.updateLookTurns((list) => list.filter((turn) => turn.position <= answerCount))
     ask.reset()
   }
 
@@ -97,12 +106,14 @@ export function LookChatTurns({ index, chat, name, selected, onSelect, allowed, 
   locked: boolean
   assistant: (content: React.ReactNode) => React.ReactNode
 }) {
+  const { t } = useLingui()
   return chat.turns.map((turn, order) => {
     if (turn.position !== index) return null
     const suggestion = turn.response?.suggestion
     return (
       <div key={order} className="flex min-w-0 flex-col gap-3">
         <p className={cn(USER_BUBBLE, "whitespace-pre-wrap break-words")}>
+          <span className="sr-only">{t`You asked:`} </span>
           {turn.question}
         </p>
         {assistant(turn.response ? (

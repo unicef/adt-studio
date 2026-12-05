@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { SettingsHeading, SettingsLead } from "./ui"
 import { SETTINGS_ANCHORS } from "./nav"
+import { AssistantModelCard } from "./AssistantModelCard"
 import {
   DEFAULT_MODEL,
   useDefaultLlmSetting,
@@ -318,6 +319,8 @@ export function ModelsSection() {
           </p>
         </div>
       </section>
+
+      <AssistantModelCard groups={llm.modelGroups} />
 
       <div className="mb-3.5 mt-8 flex flex-wrap items-end justify-between gap-3">
         <div>

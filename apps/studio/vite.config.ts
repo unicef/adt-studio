@@ -8,7 +8,6 @@ import { createRequire } from "node:module";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import babel from "@rolldown/plugin-babel";
-import { renderDecisionPreviewEnabled } from "../../scripts/render-decision-preview.mjs";
 
 // pdfjs-dist 5.x decodes JPEG 2000 (JPXDecode), JBIG2, and ICC color via WASM
 // modules shipped in `pdfjs-dist/wasm/`. They must be reachable at a stable URL
@@ -56,9 +55,6 @@ export default defineConfig(({ mode }) => {
   const isDesktop = mode === "desktop";
 
   return {
-    define: {
-      "import.meta.env.VITE_STAGING_RENDER_DECISION": JSON.stringify(renderDecisionPreviewEnabled() ? "1" : "0"),
-    },
     plugins: [
       pdfjsWasmAssets(),
       lingui(),

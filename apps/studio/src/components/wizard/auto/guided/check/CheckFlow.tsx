@@ -145,7 +145,8 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
     }
     if (layoutBlocked) {
       if (last) return check.go("look", true)
-      const step = document.querySelector<HTMLElement>("[data-look-next]")
+      // The chat's next step; while the assistant is typing or an answer is on its way, the thread itself.
+      const step = document.querySelector<HTMLElement>("[data-look-next]:not(:disabled)") ?? document.querySelector<HTMLElement>("[data-look-log]")
       step?.scrollIntoView({ block: "nearest", behavior: "smooth" })
       step?.focus({ preventScroll: true })
       return

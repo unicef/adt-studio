@@ -1,6 +1,6 @@
 import { msg } from "@lingui/core/macro"
 import type { I18n, MessageDescriptor } from "@lingui/core"
-import { AudioLines, Brain, ImageIcon, type LucideIcon } from "lucide-react"
+import { MessagesSquare, AudioLines, Brain, ImageIcon, type LucideIcon } from "lucide-react"
 import { LOCALE_OPTIONS, THEME_OPTIONS } from "./options"
 import { PROVIDER_IDS, PROVIDER_META } from "./providerSearchMeta"
 import {
@@ -173,6 +173,15 @@ const MODEL_ENTRIES: SettingsSearchEntry[] = [
     hint: msg`Every text task falls back to this model unless it overrides it.`,
     anchor: SETTINGS_ANCHORS.defaultLlm,
     icon: Brain,
+  },
+  {
+    id: "settings-model-assistant",
+    kind: "option",
+    section: "models",
+    label: msg`Add Book assistant`,
+    hint: msg`The model that answers your questions when the assistant can't pick a page layout.`,
+    anchor: SETTINGS_ANCHORS.assistantModel,
+    icon: MessagesSquare,
   },
   {
     id: "settings-model-image",

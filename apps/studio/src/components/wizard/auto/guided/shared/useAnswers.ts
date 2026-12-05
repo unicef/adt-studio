@@ -6,6 +6,9 @@ export type Source = "ai" | "asked" | "changed"
 /** Where the Look chat is: its answers (question and answer ids) and whether the person chose a layout themselves. */
 export type LookChatState = { answers: { q: "page" | "phone" | "design" | "cost"; value: string }[]; choosing: boolean }
 const EMPTY_LOOK_CHAT: LookChatState = { answers: [], choosing: false }
+const NO_TURNS: LookTurn[] = []
+/** One free question to the assistant in the Look chat, asked after `position` answers, and its reply once it came. */
+export type LookTurn = { question: string; position: number; response?: { reply: string; suggestion: string | null; followUps: string[] } }
 export type SettingValue = string | boolean
 
 /**
@@ -19,6 +22,7 @@ export function useAnswers(rec: SetupRecommendation | null) {
   // whether they chose a layout themselves), so going back to Look picks it up again.
   const [renderConfirmation, setRenderConfirmation] = useState<{ recommendationId: string; strategy: string } | null>(null)
   const [lookChat, setLookChat] = useState<{ recommendationId: string; state: LookChatState } | null>(null)
+  const [lookTurns, setLookTurns] = useState<{ recommendationId: string; turns: LookTurn[] } | null>(null)
   const [skipped, setSkipped] = useState<SetupBookFactId[]>([])
   const [overrides, setOverrides] = useState<Partial<Record<SetupSettingId, SettingValue>>>({})
 
@@ -60,6 +64,13 @@ export function useAnswers(rec: SetupRecommendation | null) {
     setLookChat: (state: LookChatState) => {
       if (rec) setLookChat({ recommendationId: rec.id, state })
     },
+    /** The free questions asked in the Look chat (they count toward its limit, so they outlive leaving Look). */
+    lookTurns: lookTurns && lookTurns.recommendationId === rec?.id ? lookTurns.turns : NO_TURNS,
+    updateLookTurns: (update: (turns: LookTurn[]) => LookTurn[]) => {
+      if (!rec) return
+      const id = rec.id
+      setLookTurns((previous) => ({ recommendationId: id, turns: update(previous && previous.recommendationId === id ? previous.turns : NO_TURNS) }))
+    },
     answers,
     skipped,
     overrides,
@@ -92,6 +103,7 @@ export function useAnswers(rec: SetupRecommendation | null) {
     reset: () => {
       setRenderConfirmation(null)
       setLookChat(null)
+      setLookTurns(null)
       setAnswers({})
       setSkipped([])
       setOverrides({})

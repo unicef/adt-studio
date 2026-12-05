@@ -693,6 +693,9 @@ msgstr "{name} ({0})"
 msgid "{name} ({term})"
 msgstr "{name} ({term})"
 
+msgid "{name} says:"
+msgstr "{name} thotë:"
+
 msgid "{name}: {setTo}"
 msgstr "{name}: {setTo}"
 
@@ -1670,6 +1673,9 @@ msgstr "Shto libër"
 msgid "Add Book"
 msgstr "Shto Libër"
 
+msgid "Add Book assistant"
+msgstr "Asistenti i Shto libër"
+
 msgid "Add Book steps"
 msgstr "Hapat e shtimit të librit"
 
@@ -2241,6 +2247,9 @@ msgstr "Përgjigje për t'u shkruar në disa faqe."
 msgid "Answers to write on most pages."
 msgstr "Përgjigje për t'u shkruar në shumicën e faqeve."
 
+msgid "Answers your questions when the assistant can't pick a page layout on its own. Leave empty to use the default LLM."
+msgstr "U përgjigjet pyetjeve tuaja kur asistenti nuk mund ta zgjedhë vetë paraqitjen e faqeve. Lëreni bosh për të përdorur LLM-në e parazgjedhur."
+
 msgid "Any content type"
 msgstr "Çdo lloj përmbajtjeje"
 
@@ -2425,6 +2434,9 @@ msgstr "I caktuar"
 
 msgid "Assignment evidence"
 msgstr "Dëshmitë e caktimit"
+
+msgid "Assistant model saved"
+msgstr "Modeli i asistentit u ruajt"
 
 msgid "at least {storage}"
 msgstr "të paktën {storage}"
@@ -4008,6 +4020,9 @@ msgstr "Nuk u arrit shërbimi juaj i ndarjes"
 msgid "Couldn't restore v{version}. Please try again."
 msgstr "Nuk u rikthye dot v{version}. Ju lutemi provoni përsëri."
 
+msgid "Couldn't save the assistant model"
+msgstr "Modeli i asistentit nuk u ruajt dot"
+
 msgid "Couldn't save the credentials in this browser. Check that site storage is allowed, then try again."
 msgstr "Kredencialet nuk u ruajtën në këtë shfletues. Kontrolloni që ruajtja e sajtit të jetë e lejuar dhe provoni sërish."
 
@@ -4278,6 +4293,10 @@ msgstr "Udhëzimi i parazgjedhur"
 
 msgid "Default LLM"
 msgstr "LLM-ja e parazgjedhur"
+
+#. placeholder {0}: query.data.defaultModel
+msgid "Default LLM ({0})"
+msgstr "LLM-ja e parazgjedhur ({0})"
 
 msgid "Default LLM updated."
 msgstr "LLM-ja e parazgjedhur u përditësua."
@@ -7695,6 +7714,9 @@ msgstr "Bërë nga AI · zgjat më shumë, shërbimi i AI-së mund të kërkojë
 msgid "Made outside ADT Studio and kept as it is."
 msgstr "E bërë jashtë ADT Studio dhe e mbajtur siç është."
 
+msgid "Made with AI"
+msgstr "Bërë me IA"
+
 msgid "Make sure you're uploading a .zip file exported from ADT Studio."
 msgstr "Sigurohuni që po ngarkoni një skedar .zip të eksportuar nga ADT Studio."
 
@@ -10398,9 +10420,6 @@ msgstr "Kryesor"
 msgid "Print a variable"
 msgstr "Shfaq një variabël"
 
-msgid "Print replica"
-msgstr "Kopje e shtypur"
-
 msgid "Printed page, words rebuilt on top"
 msgstr "Faqja e shtypur, me tekstin e rindërtuar sipër"
 
@@ -11008,9 +11027,6 @@ msgstr "Referencë"
 
 msgid "Refinement Prompt"
 msgstr "Kërkesa e Rafinimit"
-
-msgid "Reflowable"
-msgstr "Me rrjedhje të lirë"
 
 msgid "Refresh"
 msgstr "Rifresko"
@@ -13948,6 +13964,9 @@ msgstr "Mesazhi përmban titullin, lidhjen dhe kodin."
 msgid "The model detects bounding boxes so each visual element can be stored and laid out separately."
 msgstr "Modeli zbulон kufijtë e elementeve vizualë që çdo element mund të ruhet dhe të vendoset veçmas."
 
+msgid "The model that answers your questions when the assistant can't pick a page layout."
+msgstr "Modeli që u përgjigjet pyetjeve tuaja kur asistenti nuk mund të zgjedhë paraqitjen e faqeve."
+
 msgid "The name of this book in your library. Use letters, numbers, dots, dashes and underscores, with no spaces."
 msgstr "Emri i këtij libri në bibliotekën tuaj. Përdorni shkronja, numra, pika, viza dhe nënvizime, pa hapësira."
 
@@ -15120,6 +15139,9 @@ msgstr "Faqet nuk mund të ngarkohen. Rifreskoni dhe provoni përsëri."
 msgid "Unable to load reviewer checklist settings."
 msgstr "Nuk mund të ngarkohen cilësimet e listës së kontrollit të rishikuesit."
 
+msgid "Unable to load the assistant model."
+msgstr "Modeli i asistentit nuk u ngarkua dot."
+
 msgid "Unable to load the default LLM."
 msgstr "LLM-ja e parazgjedhur nuk mund të ngarkohej."
 
@@ -16092,6 +16114,9 @@ msgstr "dje"
 msgid "You are about to install {0}. Books or settings edited with a newer version may not work as expected. Back up your books before continuing."
 msgstr "Jeni gati të instaloni {0}. Librat ose cilësimet e redaktuara me një version më të ri mund të mos funksionojnë siç pritet. Bëni kopje rezervë të librave para se të vazhdoni."
 
+msgid "You asked:"
+msgstr "Ju pyetët:"
+
 msgid "You can change it later"
 msgstr "Mund ta ndryshosh më vonë"
 
@@ -16130,6 +16155,9 @@ msgstr "Kjo duhej bërë vetëm një herë. Për të ndarë një libër, hapeni 
 
 msgid "You open the book and, in Split & merge, export one part per person: a range of pages each."
 msgstr "Hapni librin dhe, te Ndaj dhe bashko, eksportoni një pjesë për person: një varg faqesh secili."
+
+msgid "You said: {label}. Change your answer"
+msgstr "Ju thatë: {label}. Ndryshoni përgjigjen"
 
 msgid "You stopped this before it finished. Nothing was sent, and sharing again starts a fresh copy — it does not resume this one."
 msgstr "E ndaluat këtë para se të përfundonte. Asgjë nuk u dërgua, dhe ndarja përsëri nis një kopje të re — nuk e vazhdon këtë."

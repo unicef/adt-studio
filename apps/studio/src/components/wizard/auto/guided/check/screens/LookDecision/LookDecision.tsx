@@ -9,7 +9,7 @@ import { LAYOUT_AT_A_GLANCE } from "../../../shared/optionGuide"
 import { useLayoutName } from "../../../shared/layoutName"
 import type { Answers } from "../../../shared/useAnswers"
 import { LookChatComposer, LookChatTurns, useLookChat } from "./AskBox"
-import { Chip, Reply, Says, Thumb, USER_BUBBLE, WIZARD_TYPING_MS, WizardTyping } from "./ChatParts"
+import { Chip, Reply, Says, Thumb, WIZARD_TYPING_MS, WizardTyping } from "./ChatParts"
 import { chatLayouts, decided, fits, QUESTIONS, questionsFor, sidesOf, winnerOf, type ChatAnswer, type QuestionId, type Side } from "./decide"
 import { useThreadScroll } from "./useThreadScroll"
 import { ANSWER_EN, QUESTION_EN } from "./forAI"
@@ -60,8 +60,9 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
   const allowed = chatLayouts(preset)
   const candidates = sides.filter((side, i) => allowed.includes(side.strategy) && sides.findIndex((c) => c.strategy === side.strategy) === i)
   const live = useLookChat(
+    chat,
+    rec.id,
     {
-      rec,
       allowed,
       layoutNames: Object.fromEntries(allowed.map((id) => [id, name(id)])),
       candidates: candidates.map((side) => ({ id: side.strategy, pages: comparison || !rec.readings?.labels ? null : side.count })),
@@ -91,6 +92,11 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
   const editFrom = (i: number) => {
     setAnswers(answers.slice(0, i))
     live.clearAfter(i)
+  }
+  // Back to the questions: the layouts list goes, with any free question asked while it was open.
+  const unchoose = () => {
+    chat.setLookChat({ answers, choosing: false })
+    live.clearAfter(answers.length)
   }
   const choose = () => {
     scroll.follow()
@@ -133,7 +139,8 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
       <h2 id="gd-layout" className="sr-only">
         <Trans>How should the pages look on screen?</Trans>
       </h2>
-      <div role="log" aria-label={t`How should the pages look on screen?`} className="flex flex-col gap-3">
+      {/* The thread; "Pick the layout" focuses it when nothing in it can take focus yet (the assistant is typing). */}
+      <div role="log" tabIndex={-1} data-look-log aria-label={t`How should the pages look on screen?`} className="flex flex-col gap-3 outline-none">
         <Says>
           <p>{comparison ? <Trans>I read your PDF and found two ways to show the pages. Here’s how they compare.</Trans> : <Trans>I read your PDF. The words and pictures are arranged differently across the book, so I’m weighing these two layouts.</Trans>}</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -165,7 +172,7 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
                 {qd.picture}
               </Says>
               {turnsAfter(i)}
-              <Reply disabled={live.busy} onEdit={() => editFrom(i)}>
+              <Reply disabled={live.busy} onEdit={() => editFrom(i)} label={qd.labels[x.value]}>
                 {qd.labels[x.value]}
               </Reply>
             </div>
@@ -239,9 +246,11 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
         {shown && turnsAfter(answers.length)}
         {choosing && (
           <>
-            <p className={USER_BUBBLE}>
+            {/* Free questions asked before choosing stay where they were asked. */}
+            {turnsAfter(answers.length)}
+            <Reply disabled={live.busy} onEdit={unchoose} label={t`I know which one I want`}>
               <Trans>I know which one I want</Trans>
-            </p>
+            </Reply>
             {!typing && (
               <Says>
                 <p>

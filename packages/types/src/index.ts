@@ -184,6 +184,7 @@ export {
   SpeechGenerationModelId,
   DefaultModelConfig,
   SpecializedModelDefaultsConfig,
+  SetupAssistantModelConfig,
   StepConfig,
   QuizGenerationConfig,
   EasyReadConfig,

@@ -141,6 +141,22 @@ export function attachSetupRecommendation(
   return "attached"
 }
 
+/**
+ * A recommendation still held (not expired, no book made from it yet), with a way to add AI calls
+ * made about it to its log, so they are saved into the book's LLM log with the rest. Used by the
+ * Look step's chat (setup-chat.ts). Null when the id is unknown or expired.
+ */
+export function heldRecommendation(id: string): { recommendation: SetupRecommendation; log: (entry: LlmLogEntry) => void } | null {
+  prune()
+  const h = held.get(id)
+  return h ? { recommendation: h.recommendation, log: (entry) => h.llmLog.push(entry) } : null
+}
+
+/** Where the setup recommender's AI answers are cached (shared by every PDF; pruned by age). */
+export function setupCacheDir(booksDir: string): string {
+  return path.join(path.resolve(booksDir), ".cache", "setup-recommender")
+}
+
 export function createSetupRecommendationRoutes(booksDir: string, promptsDir: string, configPath?: string): Hono {
   const app = new Hono()
 
@@ -165,7 +181,7 @@ export function createSetupRecommendationRoutes(booksDir: string, promptsDir: st
     const images = new Map<string, Uint8Array>()
     // No book yet, so no book prompts: the global prompts/setup_recommender_*.liquid.
     const promptEngine = createPromptEngine([promptsDir], { basePromptModelId: config.base_prompt_model })
-    const cacheDir = path.join(path.resolve(booksDir), ".cache", "setup-recommender")
+    const cacheDir = setupCacheDir(booksDir)
     if (Date.now() - cachePrunedAt > SETUP_CACHE_PRUNE_EVERY_MS) {
       cachePrunedAt = Date.now()
       pruneSetupCache(cacheDir)

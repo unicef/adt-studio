@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from "vitest"
 vi.mock("@lingui/react/macro", () => ({ Trans: () => null, useLingui: () => ({ t: (s: TemplateStringsArray) => s.join("") }) }))
 vi.mock("@lingui/core/macro", () => ({ msg: (s: TemplateStringsArray) => ({ id: s.join("") }) }))
 
-const { decided, fits, questionsFor, scoreOf, winnerOf } = await import("./decide")
+const { decided, fits, layoutAsked, questionsFor, scoreOf, sidesOf, winnerOf } = await import("./decide")
+const { proposedAnswers } = await import("../../../../engine/answers")
+const twoQuestions = (await import("../../../../engine/fixtures/two-questions.json")).default as unknown as import("@adt/types").SetupRecommendation
 
 const side = (strategy: string, count: number) => ({ comp: strategy, strategy, page: 1, count })
 const beside = side("two_column_story", 4)
@@ -42,5 +44,22 @@ describe("scoring", () => {
     const unsure = [{ q: "page" as const, value: "unsure" }, { q: "phone" as const, value: "both" }]
     expect(winnerOf(unsure, beside, printed)).toBe(beside)
     expect(winnerOf(unsure, printed, side("two_column_story", 3))).toBe(printed)
+  })
+})
+
+describe("when the Look step is the chat", () => {
+  // A story whose readings split on where the words sit: mostly words (rebuilt by the AI) or beside the picture.
+  const current = proposedAnswers(twoQuestions)
+  it("asks while where the words sit decides the layout", () => {
+    expect(layoutAsked(twoQuestions, current)).toBe(true)
+  })
+  it("doesn't once the book's kind fixes the layout", () => {
+    expect(layoutAsked(twoQuestions, { ...current, genre: "textbook" })).toBe(false)
+    expect(layoutAsked(twoQuestions, { ...current, genre: "reference" })).toBe(false)
+  })
+  it("compares the two layouts the readings lead to", () => {
+    const { sides, comparison } = sidesOf(twoQuestions, current, "storybook")
+    expect(comparison).toBe(false)
+    expect(sides.map((s) => s.strategy).sort()).toEqual(["llm", "two_column_story"])
   })
 })

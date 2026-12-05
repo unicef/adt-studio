@@ -693,6 +693,9 @@ msgstr "{name} ({0})"
 msgid "{name} ({term})"
 msgstr "{name} ({term})"
 
+msgid "{name} says:"
+msgstr "{name} dit :"
+
 msgid "{name}: {setTo}"
 msgstr "{name} : {setTo}"
 
@@ -1670,6 +1673,9 @@ msgstr "Ajouter un livre"
 msgid "Add Book"
 msgstr "Ajouter un livre"
 
+msgid "Add Book assistant"
+msgstr "Assistant d'ajout de livre"
+
 msgid "Add Book steps"
 msgstr "Étapes d'ajout du livre"
 
@@ -2241,6 +2247,9 @@ msgstr "Des réponses à écrire sur quelques pages."
 msgid "Answers to write on most pages."
 msgstr "Des réponses à écrire sur la plupart des pages."
 
+msgid "Answers your questions when the assistant can't pick a page layout on its own. Leave empty to use the default LLM."
+msgstr "Répond à vos questions quand l'assistant ne peut pas choisir seul la mise en page. Laissez vide pour utiliser le LLM par défaut."
+
 msgid "Any content type"
 msgstr "Tout type de contenu"
 
@@ -2425,6 +2434,9 @@ msgstr "Attribué"
 
 msgid "Assignment evidence"
 msgstr "Preuves d’attribution"
+
+msgid "Assistant model saved"
+msgstr "Modèle de l'assistant enregistré"
 
 msgid "at least {storage}"
 msgstr "au moins {storage}"
@@ -4008,6 +4020,9 @@ msgstr "Impossible de joindre votre service de partage"
 msgid "Couldn't restore v{version}. Please try again."
 msgstr "Impossible de restaurer la v{version}. Veuillez réessayer."
 
+msgid "Couldn't save the assistant model"
+msgstr "Impossible d'enregistrer le modèle de l'assistant"
+
 msgid "Couldn't save the credentials in this browser. Check that site storage is allowed, then try again."
 msgstr "Impossible d'enregistrer les identifiants dans ce navigateur. Vérifiez que le stockage du site est autorisé, puis réessayez."
 
@@ -4278,6 +4293,10 @@ msgstr "Consignes par défaut"
 
 msgid "Default LLM"
 msgstr "LLM par défaut"
+
+#. placeholder {0}: query.data.defaultModel
+msgid "Default LLM ({0})"
+msgstr "LLM par défaut ({0})"
 
 msgid "Default LLM updated."
 msgstr "Le LLM par défaut a été mis à jour."
@@ -7695,6 +7714,9 @@ msgstr "Créé par l'IA · plus long, le service d'IA peut facturer"
 msgid "Made outside ADT Studio and kept as it is."
 msgstr "Créée en dehors d’ADT Studio et conservée telle quelle."
 
+msgid "Made with AI"
+msgstr "Réalisé avec l’IA"
+
 msgid "Make sure you're uploading a .zip file exported from ADT Studio."
 msgstr "Assurez-vous de télécharger un fichier .zip exporté depuis ADT Studio."
 
@@ -10398,9 +10420,6 @@ msgstr "Principale"
 msgid "Print a variable"
 msgstr "Afficher une variable"
 
-msgid "Print replica"
-msgstr "Réplique imprimée"
-
 msgid "Printed page, words rebuilt on top"
 msgstr "Page imprimée, texte refait par-dessus"
 
@@ -11008,9 +11027,6 @@ msgstr "Référence"
 
 msgid "Refinement Prompt"
 msgstr "Prompt de raffinement"
-
-msgid "Reflowable"
-msgstr "Recomposable"
 
 msgid "Refresh"
 msgstr "Rafraîchir"
@@ -13948,6 +13964,9 @@ msgstr "Le message contient le titre, le lien et le code."
 msgid "The model detects bounding boxes so each visual element can be stored and laid out separately."
 msgstr "Le modèle détecte les zones de délimitation afin que chaque élément visuel puisse être stocké et disposé séparément."
 
+msgid "The model that answers your questions when the assistant can't pick a page layout."
+msgstr "Le modèle qui répond à vos questions quand l'assistant ne peut pas choisir la mise en page."
+
 msgid "The name of this book in your library. Use letters, numbers, dots, dashes and underscores, with no spaces."
 msgstr "Le nom de ce livre dans votre bibliothèque. Utilisez des lettres, des chiffres, des points, des tirets et des tirets bas, sans espaces."
 
@@ -15120,6 +15139,9 @@ msgstr "Impossible de charger les pages. Actualisez et réessayez."
 msgid "Unable to load reviewer checklist settings."
 msgstr "Impossible de charger les paramètres de la liste de contrôle du réviseur."
 
+msgid "Unable to load the assistant model."
+msgstr "Impossible de charger le modèle de l'assistant."
+
 msgid "Unable to load the default LLM."
 msgstr "Impossible de charger le LLM par défaut."
 
@@ -16092,6 +16114,9 @@ msgstr "hier"
 msgid "You are about to install {0}. Books or settings edited with a newer version may not work as expected. Back up your books before continuing."
 msgstr "Vous êtes sur le point d’installer {0}. Les livres ou paramètres modifiés avec une version plus récente risquent de ne pas fonctionner comme prévu. Sauvegardez vos livres avant de continuer."
 
+msgid "You asked:"
+msgstr "Vous avez demandé :"
+
 msgid "You can change it later"
 msgstr "Vous pourrez changer ce choix plus tard"
 
@@ -16130,6 +16155,9 @@ msgstr "Vous n'aviez à le faire qu'une seule fois. Pour partager un livre, ouvr
 
 msgid "You open the book and, in Split & merge, export one part per person: a range of pages each."
 msgstr "Vous ouvrez le livre et, dans Diviser et fusionner, exportez une partie par personne : une plage de pages chacune."
+
+msgid "You said: {label}. Change your answer"
+msgstr "Vous avez dit : {label}. Modifier votre réponse"
 
 msgid "You stopped this before it finished. Nothing was sent, and sharing again starts a fresh copy — it does not resume this one."
 msgstr "Vous avez arrêté avant la fin. Rien n'a été envoyé, et partager à nouveau démarre une nouvelle copie — cela ne reprend pas celle-ci."

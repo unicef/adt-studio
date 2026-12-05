@@ -2,7 +2,6 @@ import { build } from 'esbuild';
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { renderDecisionPreviewEnabled } from "../../../scripts/render-decision-preview.mjs"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(__dirname, "..")
@@ -16,9 +15,6 @@ await build({
     target: "node22",
     format: "esm",
     outfile: path.join(outDir, "api-server.mjs"),
-    define: {
-      "process.env.VITE_STAGING_RENDER_DECISION": JSON.stringify(renderDecisionPreviewEnabled() ? "1" : "0"),
-    },
     external: [
         "playwright",
         "playwright-core",

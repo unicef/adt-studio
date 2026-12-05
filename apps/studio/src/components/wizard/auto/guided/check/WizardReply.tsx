@@ -1,3 +1,4 @@
+import { useLingui } from "@lingui/react/macro"
 import { createContext, useContext, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { Assistant, useAssistantName } from "../shared/Assistant"
@@ -20,6 +21,7 @@ export const UNDER_REPLY = "lg:ml-[52px]"
  * from the bubble of the step before.
  */
 export function WizardReply({ says, className, children }: { says: ReactNode; className?: string; children?: ReactNode }) {
+  const { t } = useLingui()
   const name = useAssistantName()
   return (
     <div className={cn("flex items-start gap-3", className)}>
@@ -27,7 +29,7 @@ export function WizardReply({ says, className, children }: { says: ReactNode; cl
         <Assistant mood="idle" size={40} />
       </span>
       <div className="relative min-w-0 flex-1 rounded-[20px] bg-[var(--lc-bubble)] px-5 py-4 text-[16px] leading-[1.5] shadow-[var(--lc-shadow-bubble)] before:absolute before:-left-[8px] before:top-[16px] before:size-[18px] before:rotate-45 before:rounded-[3px] before:bg-[var(--lc-bubble)] before:content-[''] lg:text-[17px]">
-        <span className="sr-only">{name}:</span>
+        <span className="sr-only">{t`${name} says:`}</span>
         <div className="relative">{says}</div>
         {children && <div className="relative mt-4">{children}</div>}
       </div>

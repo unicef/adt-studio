@@ -82,6 +82,7 @@ export const SETTINGS_ANCHORS = {
   notificationOsAlerts: "settings-notification-os-alerts",
   notificationTest: "settings-notification-test",
   defaultLlm: "settings-default-llm",
+  assistantModel: "settings-assistant-model",
   imageModel: "settings-image-model",
   speechModel: "settings-speech-model",
   appVersion: "settings-app-version",
