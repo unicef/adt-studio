@@ -1978,6 +1978,7 @@ async function runStoryboardStep(
     const pageControllers = new Map<string, AbortController>()
     const pagesById = new Map(pages.map((page) => [page.pageId, page]))
     const resumedRenders: Promise<void>[] = []
+    const missingInputPages = new Set<string>()
     const settleSkip = (pageId: string): void => recordSkippedPage(skippedByStep, "web-rendering", pageId)
     unsubscribeSkips = options.pageSkips?.onSkip((pageId) => {
       pageControllers.get(pageId)?.abort()
@@ -2009,6 +2010,7 @@ async function runStoryboardStep(
         try { structuringRow = storage.getLatestNodeData("page-sectioning", page.pageId) } catch (error) { if (!(error instanceof SyntaxError)) throw error }
         const parsedSectioning = PageSectioningOutput.safeParse(structuringRow?.data)
         if (!parsedSectioning.success) {
+          missingInputPages.add(page.pageId)
           recordSkippedPage(skippedByStep, "web-rendering", page.pageId)
           progress.emit({ type: "step-progress", step: "web-rendering", message: `STORYBOARD_PAGE_INPUT_MISSING: ${page.pageId}`, page: ++completedRendering, totalPages })
           return
@@ -2128,7 +2130,7 @@ async function runStoryboardStep(
     options.pageSkips?.close?.()
     writeSkippedPageIds(baseStorage, [
       ...[...savedSkips].filter((pageId) => !pagesById.has(pageId)),
-      ...(skippedByStep.get("web-rendering") ?? []),
+      ...[...(skippedByStep.get("web-rendering") ?? [])].filter((pageId) => !missingInputPages.has(pageId)),
     ])
 
     if (stepController.signal.aborted) {
