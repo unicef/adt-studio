@@ -10,6 +10,7 @@
 import {
   getTextCatalogCategory,
   isAuthoredElementAudioId,
+  isImageId,
   isTtsExcluded,
   sectionIdOfAnswerTextId,
   type AuthoredElementAudioIds,
@@ -18,7 +19,6 @@ import {
   type TextCatalogEntry,
 } from "@adt/types"
 
-const IMAGE_ID_RE = /_im\d{3}/
 const GLOSSARY_ID_RE = /^gl(?:\d{3}|_manual_)/
 const EASY_READ_ID_RE = /_easy_read$/
 
@@ -35,7 +35,9 @@ export function isElementAudioCatalogEntry(
 export type CatalogCategory = "all" | TextCatalogCategory
 
 export function isImageEntry(id: string): boolean {
-  return IMAGE_ID_RE.test(id)
+  // The shared rule, not a local regex: the row's thumbnail and its category
+  // must agree (#970).
+  return isImageId(id)
 }
 
 export function isAnswerEntry(id: string): boolean {
