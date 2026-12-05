@@ -412,6 +412,8 @@ export interface RunStagesOptions {
   pageErrorPolicy?: "ask" | "stop"
   /** Extract re-run action, only on a run from Extract to Extract (SPEC-0003 RAC-21). */
   extraction?: import("@adt/types").ExtractRerunRequest
+  restorePageIds?: string[]
+  restoreStages?: import("@adt/types").StageName[]
 }
 
 export function getProviders(): Promise<ProvidersResponse> {
@@ -1587,6 +1589,28 @@ export const api = {
     throw new Error(text || `Decision failed: ${res.status}`)
   },
 
+  skipPages: async (label: string, pageIds: string[]): Promise<void> => {
+    const res = await fetch(`${BASE_URL}/books/${label}/stages/skip-pages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pageIds }),
+    })
+    if (res.ok) return
+    const text = await res.text().catch(() => "")
+    throw new Error(text || `Skip failed: ${res.status}`)
+  },
+
+  resumePages: async (label: string, pageIds: string[]): Promise<{ restored?: string[]; fromStage?: string; toStage?: string; stages?: import("@adt/types").StageName[] }> => {
+    const res = await fetch(`${BASE_URL}/books/${label}/stages/resume-pages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pageIds }),
+    })
+    if (res.ok) return res.json()
+    const text = await res.text().catch(() => "")
+    throw new Error(text || `Resume failed: ${res.status}`)
+  },
+
   getPages: (label: string) =>
     request<PageSummaryItem[]>(`/books/${label}/pages`),
 
@@ -2287,6 +2311,7 @@ export const api = {
       publicationAgeMs?: number
       runStatus: "idle" | "running" | "cancelling" | "cancelled" | "completed" | "failed"
       pendingDecisions: PendingDecision[]
+      skippedPages: string[]
       coverage?: import("@adt/types").StoryboardCoverage
       protectedWork?: Array<import("@adt/types").AuthoredReplacement & { pageNumber?: number }>
       /** Which Extract re-run actions the book allows (SPEC-0003 RAC-24). */

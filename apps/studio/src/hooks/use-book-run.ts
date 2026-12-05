@@ -1,7 +1,7 @@
+import { useEffect, useCallback, useMemo, useRef, createContext, useContext, useState } from "react"
 import { createPagePublicationRefresh } from "./page-publication-refresh"
 import { refreshRunStatus, reconcileRunPublication } from "./run-query-invalidation"
 import { sectioningErrorMessage, needsHistoryRecovery } from "@/lib/sectioning-error"
-import { useEffect, useCallback, useRef, createContext, useContext, useState } from "react"
 import { useQueryClient, useQuery } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { i18n } from "@lingui/core"
@@ -60,6 +60,8 @@ export interface QueueRunOptions {
   providerCredentials?: StageRunProviderCredentials
   /** Extract re-run action offered by step-status' `extractRerun` (SPEC-0003 RAC-21). */
   extraction?: import("@adt/types").ExtractRerunRequest
+  restorePageIds?: string[]
+  restoreStages?: StageName[]
   /**
    * When true, navigate to the `toStage` step view after queueing. A no-op from
    * the step index (it already swaps to the view once running); a real switch
@@ -86,6 +88,7 @@ interface StepStatusResponse {
   runRevision?: string
   publicationAgeMs?: number
   pendingDecisions?: PendingDecision[]
+  skippedPages?: string[]
   coverage?: import("@adt/types").StoryboardCoverage
   extractRerun?: import("@adt/types").ExtractRerunStatus
   extractRerunDiscards?: import("@adt/types").ExtractRerunDiscards | null
@@ -135,6 +138,9 @@ export interface BookRunContextValue {
   pendingDecisions: PendingDecision[]
   /** Resolve the head pending decision. */
   resolveDecision(decisionId: string, action: "skip" | "stop", applyToAll?: boolean): void
+  skippedPageIds: ReadonlySet<string>
+  skipPages(pageIds: string[]): void
+  resumePages(pageIds: string[]): void
 }
 
 const BookRunContext = createContext<BookRunContextValue | null>(null)
@@ -159,6 +165,7 @@ const stepStatusKey = (label: string) => ["books", label, "step-status"] as cons
 export function useBookRunStatus(label: string): BookRunContextValue {
   const queryClient = useQueryClient()
   const {
+    apiKey,
     ownCredentials: storedProviderCredentials,
     anthropicKey,
     googleKey,
@@ -756,7 +763,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
       const resume = fromStage === "extract" && toStage === "extract" && options.extraction?.action === "resume"
 
       // Optimistically mark target stage(s) as queued and clear downstream
-      const stagesToClear = new Set<StageName>(resume ? ["extract"] : getStageClearOrder(fromStage as StageName))
+      const stagesToClear = new Set<StageName>(resume ? ["extract"] : options.restoreStages ?? getStageClearOrder(fromStage as StageName))
       queryClient.setQueryData<StepStatusResponse>(stepStatusKey(label), (old) => {
         // Seed a base when the initial step-status fetch hasn't resolved yet
         // (e.g. a run kicked off right after landing on the book). Bailing out
@@ -790,6 +797,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
           steps,
           stepMessages: stepMessages && Object.keys(stepMessages).length > 0 ? stepMessages : null,
           error: null,
+          skippedPages: base.skippedPages,
         }
       })
 
@@ -797,8 +805,8 @@ export function useBookRunStatus(label: string): BookRunContextValue {
       // attempt must not blank retained rendering or protected source drafts.
       const clearedNodes = new Set(resume ? [] : getStageRerunClearNodes(fromStage as StageName, toStage as StageName))
       const clearsPages = fromStage === "extract" && !resume
-      const clearsRendering = clearsPages || clearedNodes.has("web-rendering")
-      const clearsSectioning = clearsPages || clearedNodes.has("page-sectioning")
+      const clearsRendering = !options.restorePageIds && (clearsPages || clearedNodes.has("web-rendering"))
+      const clearsSectioning = !options.restorePageIds && (clearsPages || clearedNodes.has("page-sectioning"))
       if (clearsPages) {
         // Extract drops and rebuilds every page — empty the list so the extract
         // view shows its from-scratch run card while pages re-extract.
@@ -861,7 +869,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
       runChainRef.current = runChainRef.current.then(async () => {
         try {
           // The Studio always opts into interactive page-error handling.
-          await api.runStages(label, apiKey, { fromStage, toStage, renderOnly, pageErrorPolicy: "ask", replaceManual: options.replaceManual, protectedReplacements: options.protectedReplacements, extraction: options.extraction }, providerCredentials)
+          await api.runStages(label, apiKey, { fromStage, toStage, renderOnly, pageErrorPolicy: "ask", replaceManual: options.replaceManual, protectedReplacements: options.protectedReplacements, extraction: options.extraction, restorePageIds: options.restorePageIds, restoreStages: options.restoreStages }, providerCredentials)
           if (options.viewAfterStart && window.location.pathname === startedOn) navigate({ to: "/books/$label/$step", params: { label, step: toStage } })
         } catch (error) {
           // The server refused to start (e.g. a model in the run's range has no
@@ -966,6 +974,46 @@ export function useBookRunStatus(label: string): BookRunContextValue {
     [label, queryClient]
   )
 
+  const skipPages = useCallback(
+    (pageIds: string[]) => {
+      if (pageIds.length === 0) return
+      const skipping = new Set(pageIds)
+      setPendingDecisions((prev) => prev.filter((p) => !skipping.has(p.pageId)))
+      queryClient.setQueryData<StepStatusResponse>(stepStatusKey(label), (old) =>
+        old ? { ...old, skippedPages: [...new Set([...(old.skippedPages ?? []), ...pageIds])] } : old
+      )
+      void api.skipPages(label, pageIds).catch(() => {
+        queryClient.invalidateQueries({ queryKey: stepStatusKey(label) })
+      })
+    },
+    [label, queryClient]
+  )
+
+  const resumePages = useCallback(
+    (pageIds: string[]) => {
+      if (pageIds.length === 0) return
+      const resuming = new Set(pageIds)
+      queryClient.setQueryData<StepStatusResponse>(stepStatusKey(label), (old) =>
+        old ? { ...old, skippedPages: (old.skippedPages ?? []).filter((id) => !resuming.has(id)) } : old
+      )
+      void api.resumePages(label, pageIds).then(
+        (restore) => {
+          if (restore.restored?.length && restore.fromStage && restore.toStage) {
+            queueRun({ fromStage: restore.fromStage, toStage: restore.toStage, apiKey, restorePageIds: restore.restored, restoreStages: restore.stages })
+          }
+        },
+        (error) => {
+          queryClient.invalidateQueries({ queryKey: stepStatusKey(label) })
+          toast.error(error instanceof Error && error.message ? error.message : i18n._(msg`Could not restore the page.`))
+        },
+      )
+    },
+    [label, queryClient, queueRun, apiKey]
+  )
+
+  const polledSkippedPages = data?.skippedPages
+  const skippedPageIds = useMemo(() => new Set(polledSkippedPages ?? []), [polledSkippedPages])
+
   // Reconcile "cancelling…" across refresh/reconnect from the polled runStatus.
   // Force true when the server says "cancelling"; clear only on a terminal state.
   // "running" is deliberately left alone: right after the cancel click the poll
@@ -1024,6 +1072,9 @@ export function useBookRunStatus(label: string): BookRunContextValue {
     cancelRun,
     pendingDecisions,
     resolveDecision,
+    skippedPageIds,
+    skipPages,
+    resumePages,
   }
 }
 

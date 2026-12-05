@@ -3911,6 +3911,9 @@ msgstr "Could not read this PDF. The file may be corrupted or password-protected
 msgid "Could not remove {failed} of {total} videos. Please try again."
 msgstr "Could not remove {failed} of {total} videos. Please try again."
 
+msgid "Could not restore the page."
+msgstr "Could not restore the page."
+
 msgid "Could not revert this page. Your edits were kept. Try again."
 msgstr "Could not revert this page. Your edits were kept. Try again."
 
@@ -9706,6 +9709,9 @@ msgstr "Page Sectioning Refinement Prompt"
 msgid "Page sections split apart"
 msgstr "Page sections split apart"
 
+msgid "Page skipped"
+msgstr "Page skipped"
+
 msgid "Page structure and element ids"
 msgstr "Page structure and element ids"
 
@@ -11238,6 +11244,9 @@ msgstr "Restore section to flow"
 msgid "Restore the listed recoverable versions exactly. A selected version receives a new version number so old edit drafts cannot overwrite it. Review new replacement consent before running Sectioning."
 msgstr "Restore the listed recoverable versions exactly. A selected version receives a new version number so old edit drafts cannot overwrite it. Review new replacement consent before running Sectioning."
 
+msgid "Restore this page"
+msgstr "Restore this page"
+
 msgid "Restore this term — it will be eligible again on the next regeneration."
 msgstr "Restore this term — it will be eligible again on the next regeneration."
 
@@ -11265,6 +11274,9 @@ msgstr "Resume target"
 #. placeholder {0}: resumeTarget.pageNumber ?? resumeTarget.pageId
 msgid "Resume target: page {0}"
 msgstr "Resume target: page {0}"
+
+msgid "Resume this page"
+msgstr "Resume this page"
 
 msgid "Resuming brings readers back to this same link."
 msgstr "Resuming brings readers back to this same link."
@@ -12594,6 +12606,18 @@ msgstr "Size"
 msgid "Sizing"
 msgstr "Sizing"
 
+#~ msgid "sk-..."
+#~ msgstr "sk-..."
+
+#~ msgid "sk-ant-..."
+#~ msgstr "sk-ant-..."
+
+msgid "Skip all failed pages"
+msgstr "Skip all failed pages"
+
+msgid "Skip all failed pages ({failedCount})"
+msgstr "Skip all failed pages ({failedCount})"
+
 msgid "Skip for now"
 msgstr "Skip for now"
 
@@ -12605,6 +12629,9 @@ msgstr "Skip segmentation for images whose shortest side is below this threshold
 
 msgid "Skip the tour"
 msgstr "Skip the tour"
+
+msgid "Skip this page"
+msgstr "Skip this page"
 
 msgid "Skip this page and continue the step, or stop the step entirely."
 msgstr "Skip this page and continue the step, or stop the step entirely."
@@ -14498,11 +14525,17 @@ msgstr "This page has no translatable text entries"
 msgid "This page has not been reviewed yet"
 msgstr "This page has not been reviewed yet"
 
+msgid "This page is left out of the next steps until you restore it"
+msgstr "This page is left out of the next steps until you restore it"
+
 msgid "This page is unavailable in the imported archive."
 msgstr "This page is unavailable in the imported archive."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
+
+msgid "This page will not be rendered in this run"
+msgstr "This page will not be rendered in this run"
 
 msgid "This page's embedded text layer is empty, but the Sectioning step recovered text from the page image — so it looks like a scanned or image-only page. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."
 msgstr "This page's embedded text layer is empty, but the Sectioning step recovered text from the page image — so it looks like a scanned or image-only page. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."

@@ -6,6 +6,7 @@ import { openBookDb, createBookStorage, withBookWriter, writeSectioningLifecycle
 import { createBookEventBus, type BookSSEEvent } from "./book-event-bus.js"
 import { createStageRoutes } from "../routes/stages.js"
 import { createPageErrorDecisions } from "./page-error-decisions.js"
+import { writeSkippedPageIds } from "./page-skips.js"
 import {
   createStageService,
   type StageRunner,
@@ -472,4 +473,105 @@ it("queued cancellation finishes cleanup before admitting an independent writer"
     releaseWriter?.()
     await independent
   }
+})
+
+describe("Storyboard page skip window", () => {
+  async function postPages(app: ReturnType<typeof createStageRoutes>, label: string, route: "skip-pages" | "resume-pages") {
+    const response = await app.request(`/books/${label}/stages/${route}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pageIds: ["pg001"] }),
+    })
+    return response.status
+  }
+
+  it("opens for a run that includes Storyboard and closes at its end", async () => {
+    const label = "skip-window-storyboard"
+    makeBook(label)
+    const bus = createBookEventBus()
+    const decisions = createPageErrorDecisions(bus)
+    const rc = controllableRunner()
+    const service = createStageService(rc.runner, bus, decisions)
+    const app = createStageRoutes(service, bus, decisions, tmpDir, "", "")
+
+    expect(await postPages(app, label, "skip-pages")).toBe(409)
+    expect(await postPages(app, label, "resume-pages")).toBe(409)
+
+    service.startStageRun(label, baseOptions(label))
+    await tick()
+    expect(await postPages(app, label, "skip-pages")).toBe(200)
+    expect(await postPages(app, label, "resume-pages")).toBe(200)
+    const skipIds = async (pageIds: string[]) => (await app.request(`/books/${label}/stages/skip-pages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pageIds }),
+    })).status
+    expect(await skipIds(Array.from({ length: 1000 }, (_, i) => `pg${i}`))).toBe(200)
+    expect(await skipIds(Array.from({ length: 1001 }, (_, i) => `pg${i}`))).toBe(400)
+    expect(await skipIds(["x".repeat(257)])).toBe(400)
+
+    rc.finish()
+    await tick()
+    expect(await postPages(app, label, "skip-pages")).toBe(409)
+    expect(await postPages(app, label, "resume-pages")).toBe(409)
+  })
+
+  it("stays closed for a run that does not include Storyboard", async () => {
+    const label = "skip-window-extract"
+    makeBook(label)
+    const bus = createBookEventBus()
+    const decisions = createPageErrorDecisions(bus)
+    const rc = controllableRunner()
+    const service = createStageService(rc.runner, bus, decisions)
+    const app = createStageRoutes(service, bus, decisions, tmpDir, "", "")
+
+    service.startStageRun(label, { ...baseOptions(label), fromStage: "extract", toStage: "extract" })
+    await tick()
+    expect(rc.hasStarted()).toBe(true)
+    expect(await postPages(app, label, "skip-pages")).toBe(409)
+    rc.finish()
+    await tick()
+  })
+})
+
+describe("saved page skips", () => {
+  it("reports saved skips and restores them outside a run with the stages to catch up", async () => {
+    const label = "saved-skips-restore"
+    makeBook(label)
+    const storage = createBookStorage(label, tmpDir)
+    try {
+      writeSkippedPageIds(storage, ["pg001", "pg002"])
+      storage.markStepCompleted("image-captioning")
+    } finally {
+      storage.close()
+    }
+    const bus = createBookEventBus()
+    const decisions = createPageErrorDecisions(bus)
+    const runner = controllableRunner()
+    const service = createStageService(runner.runner, bus, decisions)
+    const app = createStageRoutes(service, bus, decisions, tmpDir, "", "")
+    const resume = (pageIds: string[]) => app.request(`/books/${label}/stages/resume-pages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pageIds }),
+    })
+
+    expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).toEqual(["pg001", "pg002"])
+
+    const restored = await resume(["pg001"])
+    expect(restored.status).toBe(200)
+    const plan = await restored.json()
+    expect(plan).toEqual({ ok: true, restored: ["pg001"], fromStage: "sectioning", toStage: "captions", stages: ["sectioning", "storyboard", "captions"] })
+    const afterRestore = await (await app.request(`/books/${label}/step-status`)).json()
+    expect(afterRestore.skippedPages).toEqual(["pg002"])
+    expect(afterRestore.steps["image-captioning"]).toBe("idle")
+    expect((await resume(["pg001"])).status).toBe(409)
+
+    service.startStageRun(label, { ...baseOptions(label), fromStage: plan.fromStage, toStage: plan.toStage, restorePageIds: plan.restored, restoreStages: plan.stages })
+    const during = await (await app.request(`/books/${label}/step-status`)).json()
+    expect(during.stages.captions).toBe("queued")
+    expect(during.stages.quizzes).toBe("idle")
+    runner.finish()
+    await tick()
+  })
 })

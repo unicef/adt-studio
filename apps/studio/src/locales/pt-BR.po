@@ -3911,6 +3911,9 @@ msgstr "Não foi possível ler este PDF. O arquivo pode estar corrompido ou prot
 msgid "Could not remove {failed} of {total} videos. Please try again."
 msgstr "Não foi possível remover {failed} de {total} vídeos — tente novamente."
 
+msgid "Could not restore the page."
+msgstr "Não foi possível restaurar a página."
+
 msgid "Could not revert this page. Your edits were kept. Try again."
 msgstr "Não foi possível reverter esta página. Suas edições foram mantidas. Tente novamente."
 
@@ -9706,6 +9709,9 @@ msgstr "Prompt de refinamento do seccionamento de páginas"
 msgid "Page sections split apart"
 msgstr "Seções de uma página separadas"
 
+msgid "Page skipped"
+msgstr "Página pulada"
+
 msgid "Page structure and element ids"
 msgstr "Estrutura das páginas e ids dos elementos"
 
@@ -11238,6 +11244,9 @@ msgstr "Restaurar seção ao fluxo"
 msgid "Restore the listed recoverable versions exactly. A selected version receives a new version number so old edit drafts cannot overwrite it. Review new replacement consent before running Sectioning."
 msgstr "Restaure exatamente as versões recuperáveis listadas. Uma versão selecionada recebe um novo número de versão para que rascunhos de edição antigos não possam sobrescrevê-la. Revise uma nova confirmação de substituição antes de executar a Divisão em Seções."
 
+msgid "Restore this page"
+msgstr "Restaurar esta página"
+
 msgid "Restore this term — it will be eligible again on the next regeneration."
 msgstr "Restaurar este termo — ele será elegível novamente na próxima regeneração."
 
@@ -11265,6 +11274,9 @@ msgstr "Ponto de retomada"
 #. placeholder {0}: resumeTarget.pageNumber ?? resumeTarget.pageId
 msgid "Resume target: page {0}"
 msgstr "Ponto de retomada: página {0}"
+
+msgid "Resume this page"
+msgstr "Retomar esta página"
 
 msgid "Resuming brings readers back to this same link."
 msgstr "Retomar traz os leitores de volta a este mesmo link."
@@ -12594,6 +12606,18 @@ msgstr "Tamanho"
 msgid "Sizing"
 msgstr "Dimensionamento"
 
+#~ msgid "sk-..."
+#~ msgstr "sk-..."
+
+#~ msgid "sk-ant-..."
+#~ msgstr "sk-ant-..."
+
+msgid "Skip all failed pages"
+msgstr "Pular todas as páginas com erro"
+
+msgid "Skip all failed pages ({failedCount})"
+msgstr "Pular todas as páginas com erro ({failedCount})"
+
 msgid "Skip for now"
 msgstr "Pular por enquanto"
 
@@ -12605,6 +12629,9 @@ msgstr "Pula a segmentação de imagens cujo lado menor esteja abaixo deste limi
 
 msgid "Skip the tour"
 msgstr "Pular o tour"
+
+msgid "Skip this page"
+msgstr "Pular esta página"
 
 msgid "Skip this page and continue the step, or stop the step entirely."
 msgstr "Pule esta página e continue o passo ou interrompa o passo por completo."
@@ -14498,11 +14525,17 @@ msgstr "Esta página não tem entradas de texto traduzíveis"
 msgid "This page has not been reviewed yet"
 msgstr "Esta página ainda não foi revisada"
 
+msgid "This page is left out of the next steps until you restore it"
+msgstr "Esta página fica de fora das próximas etapas até você restaurá-la"
+
 msgid "This page is unavailable in the imported archive."
 msgstr "Esta página não está disponível no arquivo importado."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Esta página foi alterada depois que você começou a editar, então alguns valores não estão mais sincronizados. Suas alterações não foram salvas."
+
+msgid "This page will not be rendered in this run"
+msgstr "Esta página não será renderizada nesta execução"
 
 msgid "This page's embedded text layer is empty, but the Sectioning step recovered text from the page image — so it looks like a scanned or image-only page. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."
 msgstr "A camada de texto incorporada desta página está vazia, mas a etapa de Seccionamento recuperou texto a partir da imagem da página — portanto ela parece uma página digitalizada ou apenas de imagem. O pipeline ainda pode funcionar com o texto recuperado, mas para melhores resumos, metadados e traduções, tente obter uma versão deste PDF baseada em texto (com uma camada de texto real) em vez de uma cópia digitalizada."

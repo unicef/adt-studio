@@ -1,6 +1,7 @@
+import { includedStoryboardPageIds } from "../services/page-skips.js"
 import { storyboardPackageComplete, currentStoryboardCoverage } from "../services/storyboard-package-coverage.js"
 import { readRetainedPackageOwnership } from "../services/retained-package-reader.js"
-import { publishedAdtDirectory, activeSectioningPages, SectioningSafetyError, readerSettingsFromConfig } from "@adt/pipeline"
+import { publishedAdtDirectory, SectioningSafetyError, readerSettingsFromConfig } from "@adt/pipeline"
 import fs from "node:fs"
 import path from "node:path"
 import { Hono } from "hono"
@@ -304,7 +305,7 @@ export function createPackageRoutes(
       const storage = createBookStorage(safeLabel, booksDir)
       try {
         const config = loadBookConfig(safeLabel, booksDir, configPath)
-        const pageIds = activeSectioningPages(storage, config, bookDir).map(page => page.pageId)
+        const pageIds = includedStoryboardPageIds(storage, config, bookDir)
         const coverage = currentStoryboardCoverage(storage, bookDir, pageIds)
         status.complete = storyboardPackageComplete(storage, bookDir, pageIds, config)
         status.hasAdt = status.hasAdt && coverage.rendered > 0
@@ -398,7 +399,7 @@ async function runPackaging(
     })
     // Record the new bundle's status proofs while the build is still running,
     // so the first status poll after it does not repeat them. Warming only.
-    try { storyboardPackageComplete(storage, bookDir, activeSectioningPages(storage, config, bookDir).map(page => page.pageId), config) } catch { /* status re-checks */ }
+    try { storyboardPackageComplete(storage, bookDir, includedStoryboardPageIds(storage, config, bookDir), config) } catch { /* status re-checks */ }
     return { version: bundleVersion, warnings }
   } finally {
     storage.close()

@@ -4,13 +4,14 @@ import { useNavigate } from "@tanstack/react-router"
 import { Trans } from "@lingui/react/macro"
 import { useLingui } from "@lingui/react"
 import { msg, plural } from "@lingui/core/macro"
-import { AlertTriangle, ArrowLeftRight, CheckCircle2, EyeOff, FileText, HelpCircle, Loader2, MessageSquare, Monitor, Puzzle } from "lucide-react"
+import { AlertTriangle, ArrowLeftRight, CheckCircle2, EyeOff, FileText, HelpCircle, Loader2, MessageSquare, Monitor, Puzzle, SkipForward } from "lucide-react"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { useStoryboardThumbnail } from "./storyboard-thumbnails"
 import { cn } from "@/lib/utils"
 import { usePages, usePageImage } from "@/hooks/use-pages"
 import { useBook } from "@/hooks/use-books"
 import { useQuizzes } from "@/hooks/use-quizzes"
+import { useBookRun } from "@/hooks/use-book-run"
 import { getSectionScreenshotUrl, type PageSummaryItem, type PageSummarySection } from "@/api/client"
 import { STAGES } from "../stage-config"
 import type { Quiz } from "@adt/types"
@@ -40,6 +41,7 @@ export function StoryboardIndex({
   const { data: pages } = usePages(bookLabel)
   const { data: book } = useBook(bookLabel)
   const { data: quizzesData } = useQuizzes(bookLabel)
+  const { skippedPageIds } = useBookRun()
   const navigate = useNavigate()
   const parentRef = useRef<HTMLDivElement>(null)
   const storyboardStageDef = STAGES.find((s) => s.slug === "storyboard")
@@ -201,7 +203,8 @@ export function StoryboardIndex({
                       ? openComments(item.page.pageId, item.section.sectionIndex)
                       : onSelectSection?.(item.page.pageId, item.section.sectionIndex)
                   }
-                  stageRunning={stageRunning}
+                  stageRunning={stageRunning && !skippedPageIds.has(item.page.pageId)}
+                  skipped={skippedPageIds.has(item.page.pageId)}
                   hasSourcePdf={book?.hasSourcePdf ?? false}
                   waiting={bookComments.bySection.get(item.section.sectionId)?.waiting ?? 0}
                 />
@@ -290,6 +293,7 @@ function SectionRow({
   hasSourcePdf,
   isVisible,
   waiting = 0,
+  skipped,
 }: {
   bookLabel: string
   page: PageSummaryItem
@@ -303,6 +307,7 @@ function SectionRow({
   isVisible: boolean
   /** Reader comments waiting on this section. */
   waiting?: number
+  skipped?: boolean
 }) {
   const { i18n } = useLingui()
   const rowRef = useRef<HTMLButtonElement>(null)
@@ -337,6 +342,7 @@ function SectionRow({
   // A blank page can have a saved result with no rendered sections. Only an
   // absent active result is still waiting for its first publication in this run.
   const sectionPending = stageRunning && page.renderingVersion == null
+  const sectionSkipped = skipped && page.renderingVersion == null && !section.isPruned
 
   const previewLabel = section.textPreview?.trim() || i18n._(msg`Section ${section.sectionIndex + 1}`)
 
@@ -390,6 +396,14 @@ function SectionRow({
         {sectionPending && (
           <div className="absolute inset-0 flex items-center justify-center rounded-md bg-black/30">
             <Loader2 className="w-4 h-4 animate-spin text-white" />
+          </div>
+        )}
+        {sectionSkipped && (
+          <div
+            className="absolute inset-0 flex items-center justify-center rounded-md bg-black/30"
+            title={i18n._(msg`Page skipped`)}
+          >
+            <SkipForward className="w-4 h-4 text-white" />
           </div>
         )}
         {section.isActivity && (

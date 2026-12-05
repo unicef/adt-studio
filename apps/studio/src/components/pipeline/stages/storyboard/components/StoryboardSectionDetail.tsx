@@ -96,7 +96,8 @@ import {
   useSetEditableActivityPresentation,
 } from "@/hooks/use-editable-activities"
 import { toast } from "sonner"
-import { Puzzle, ListChecks, MessagesSquare } from "lucide-react"
+import { Puzzle, ListChecks, MessagesSquare, SkipForward } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { StyleEditorPanel } from "./style-editor"
 import { FitScaleIndicator } from "./FitScaleIndicator"
 import { ViewportToggle } from "./style-editor/ViewportToggle"
@@ -427,7 +428,7 @@ export function StoryboardSectionDetail({
   const hasStructuredTextProvider = useBookStructuredTextAvailability(bookLabel)
   const hasAgentProvider = useBookAgentAvailability(bookLabel)
   const { headerSlotEl } = useStepHeader()
-  const { stageState } = useBookRun()
+  const { stageState, skippedPageIds, skipPages, resumePages } = useBookRun()
   const storyboardRunning = stageState("storyboard") === "running" || stageState("storyboard") === "queued"
   const { data: activeConfigData } = useActiveConfig(bookLabel)
   // Resolved reflowable base font (gated server-side; null for fixed-layout /
@@ -3139,8 +3140,45 @@ export function StoryboardSectionDetail({
               </div>
             )}
           </>
+        ) : !section?.isPruned && skippedPageIds.has(pageId) ? (
+          <div className="flex h-full w-full flex-col">
+            <StageEmptyState
+              icon={SkipForward}
+              color="violet"
+              title={t`Page skipped`}
+              subtitle={
+                storyboardRunning
+                  ? t`This page will not be rendered in this run`
+                  : t`This page is left out of the next steps until you restore it`
+              }
+              cta={
+                storyboardRunning ? (
+                  <Button variant="outline" size="sm" onClick={() => resumePages([pageId])}>
+                    <Play className="mr-2 h-4 w-4" />
+                    {t`Resume this page`}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => resumePages([pageId])}
+                    disabled={hasActiveTask || !hasStructuredTextProvider}
+                  >
+                    <RotateCcw className="mr-2 h-4 w-4" />
+                    {t`Restore this page`}
+                  </Button>
+                )
+              }
+            />
+          </div>
         ) : storyboardRunning && !section?.isPruned ? (
-          <LoadingState stageSlug="storyboard" label={t`Rendering this section...`} />
+          <div className="flex h-full w-full flex-col items-center pb-8">
+            <LoadingState stageSlug="storyboard" label={t`Rendering this section...`} />
+            <Button variant="outline" size="sm" onClick={() => skipPages([pageId])}>
+              <SkipForward className="mr-2 h-4 w-4" />
+              {t`Skip this page`}
+            </Button>
+          </div>
         ) : (
           <StageEmptyState
             icon={LayoutGrid}

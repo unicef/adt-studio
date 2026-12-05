@@ -11,6 +11,9 @@ import {
   processWithConcurrency,
   RunCancelledError,
 } from "./stage-runner.js"
+import { createBookEventBus } from "./book-event-bus.js"
+import { createPageErrorDecisions } from "./page-error-decisions.js"
+import { readSkippedPageIds } from "./page-skips.js"
 
 const {
   capturedCaptionInputs,
@@ -184,54 +187,57 @@ function seedCaptionBook(
   }
 }
 
-function seedStoryboardBook(booksDir: string, label: string): void {
+function seedStoryboardBook(booksDir: string, label: string, pageCount = 1): void {
   const storage = createBookStorage(label, booksDir)
   try {
-    storage.putExtractedPage({
-      pageId: "pg001",
-      pageNumber: 1,
-      text: "Page text",
-      pageImage: {
-        imageId: "pg001_page",
-        buffer: Buffer.from("fake-page-image"),
-        format: "png",
-        hash: "hash-page",
-        width: 800,
-        height: 600,
-      },
-      images: [
-        {
-          imageId: "pg001_im001",
-          buffer: Buffer.from("fake-image"),
+    for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
+      const pageId = `pg${String(pageNumber).padStart(3, "0")}`
+      storage.putExtractedPage({
+        pageId,
+        pageNumber,
+        text: "Page text",
+        pageImage: {
+          imageId: `${pageId}_page`,
+          buffer: Buffer.from("fake-page-image"),
           format: "png",
-          hash: "hash-image",
-          width: 400,
-          height: 300,
+          hash: `hash-page-${pageId}`,
+          width: 800,
+          height: 600,
         },
-      ],
-    })
-
-    storage.putNodeData("page-sectioning", "pg001", {
-      reasoning: "existing sectioning",
-      sections: [
-        {
-          sectionId: "pg001_sec001",
-          sectionType: "content",
-          backgroundColor: "#ffffff",
-          textColor: "#000000",
-          pageNumber: 1,
-          isPruned: false,
-          nodes: [
-            {
-              nodeId: "pg001_n001",
-              isPruned: false,
-              role: "text",
-              text: "Hello",
-            },
-          ],
-        },
-      ],
-    })
+        images: [
+          {
+            imageId: `${pageId}_im001`,
+            buffer: Buffer.from("fake-image"),
+            format: "png",
+            hash: `hash-image-${pageId}`,
+            width: 400,
+            height: 300,
+          },
+        ],
+      })
+  
+      storage.putNodeData("page-sectioning", pageId, {
+        reasoning: "existing sectioning",
+        sections: [
+          {
+            sectionId: `${pageId}_sec001`,
+            sectionType: "content",
+            backgroundColor: "#ffffff",
+            textColor: "#000000",
+            pageNumber,
+            isPruned: false,
+            nodes: [
+              {
+                nodeId: `${pageId}_n001`,
+                isPruned: false,
+                role: "text",
+                text: "Hello",
+              },
+            ],
+          },
+        ],
+      })
+    }
   } finally {
     storage.close()
   }
@@ -654,6 +660,75 @@ describe("createStageRunner page direction", () => {
     return (renderPageMock.mock.calls[0] as unknown as Array<{ pageDirection?: unknown }>)[0].pageDirection
   }
 
+  it("saves a page skipped in Sectioning and marks it skipped in Storyboard", async () => {
+    const { booksDir, promptsDir, configPath } = setUp(LEFT_TO_RIGHT_ONLY)
+    const storage = createBookStorage("skip-sectioning", booksDir)
+    try {
+      for (const pageId of ["pg001", "pg002"]) {
+        storage.putExtractedPage({
+          pageId,
+          pageNumber: Number(pageId.slice(2)),
+          text: "Page text",
+          pageImage: { imageId: `${pageId}_page`, buffer: pngBuffer(), format: "png", hash: `hash-${pageId}`, width: 4, height: 6 },
+          images: [],
+        })
+      }
+      storage.putNodeData("book-outline", "book", { reasoning: "", entries: [], styleClusters: [] })
+      for (const step of PIPELINE.find((stage) => stage.name === "extract")!.steps) {
+        storage.markStepCompleted(step.name)
+      }
+    } finally {
+      storage.close()
+    }
+    const run = (fromStage: string, toStage: string, events: ProgressEvent[] = []) => createStageRunner().run(
+      "skip-sectioning",
+      {
+        booksDir,
+        credentials: { openai: { apiKey: "sk-test" } },
+        promptsDir,
+        configPath,
+        fromStage,
+        toStage,
+        renderOnly: fromStage === "storyboard",
+        pageErrorPolicy: "ask",
+        requestPageDecision: async () => "skip",
+      },
+      { emit: (event) => events.push(event) },
+    )
+    sectionPageMock.mockClear()
+    sectionPageMock.mockImplementation(async (...args: unknown[]) => {
+      if ((args[0] as { pageId: string }).pageId === "pg002") throw new Error("sectioning failed")
+      return { reasoning: "", sections: [] }
+    })
+
+    try {
+      await run("sectioning", "sectioning")
+      const saved = createBookStorage("skip-sectioning", booksDir)
+      try {
+        expect(readSkippedPageIds(saved)).toEqual(["pg002"])
+      } finally {
+        saved.close()
+      }
+
+      sectionPageMock.mockClear()
+      await run("sectioning", "sectioning")
+      expect(sectionPageMock).not.toHaveBeenCalled()
+
+      renderPageMock.mockClear()
+      const events: ProgressEvent[] = []
+      await run("storyboard", "storyboard", events)
+      expect(renderPageMock.mock.calls.map((call) => (call[0] as { pageId: string }).pageId)).not.toContain("pg002")
+      expect(events).toContainEqual(expect.objectContaining({
+        type: "step-complete",
+        step: "web-rendering",
+        message: "Completed — 1 page(s) skipped",
+        outputComplete: true,
+      }))
+    } finally {
+      sectionPageMock.mockImplementation(async () => ({ reasoning: "", sections: [] }))
+    }
+  })
+
   it("AC-17: sectioning is given rtl for a book whose source language is right-to-left", async () => {
     expect(await sectionedPageDirection(RIGHT_TO_LEFT)).toBe("rtl")
   })
@@ -925,9 +1000,10 @@ describe("createStageRunner storyboard render-only", () => {
 
     expect(sectionPageMock).not.toHaveBeenCalled()
     expect(renderPageMock).toHaveBeenCalledTimes(1)
-    expect(renderPageMock.mock.calls[0]?.[5]).toEqual({
-      signal: controller.signal,
-    })
+    const renderSignal = (renderPageMock.mock.calls[0]?.[5] as { signal: AbortSignal }).signal
+    expect(renderSignal.aborted).toBe(false)
+    controller.abort()
+    expect(renderSignal.aborted).toBe(true)
     // The step must be marked running before any page work, otherwise the UI
     // shows "Starting…" until the first page completes its full render loop.
     const renderStartIndex = events.findIndex(
@@ -947,6 +1023,272 @@ describe("createStageRunner storyboard render-only", () => {
           event.type === "step-complete" && event.step === "page-sectioning"
       )
     ).toBe(false)
+  })
+
+  function createPageSkips() {
+    const skipped = new Set<string>()
+    const listeners = new Set<(pageId: string) => void>()
+    const resumeListeners = new Set<(pageId: string) => void>()
+    return {
+      listeners,
+      resumeListeners,
+      skip(pageId: string) {
+        skipped.add(pageId)
+        for (const listener of listeners) listener(pageId)
+      },
+      resume(pageId: string) {
+        skipped.delete(pageId)
+        for (const listener of resumeListeners) listener(pageId)
+      },
+      pageSkips: {
+        isSkipped: (pageId: string) => skipped.has(pageId),
+        onSkip: (listener: (pageId: string) => void) => {
+          listeners.add(listener)
+          return () => {
+            listeners.delete(listener)
+          }
+        },
+        onResume: (listener: (pageId: string) => void) => {
+          resumeListeners.add(listener)
+          return () => {
+            resumeListeners.delete(listener)
+          }
+        },
+        close: vi.fn(() => {
+          expect(resumeListeners.size).toBe(0)
+        }),
+      },
+    }
+  }
+
+  type RunOptions = Parameters<ReturnType<typeof createStageRunner>["run"]>[1]
+
+  async function runStoryboard(
+    label: string,
+    pageSkips: RunOptions["pageSkips"],
+    overrides: Partial<RunOptions> = {},
+    pageCount = 1,
+  ) {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-storyboard-skip-"))
+    const booksDir = path.join(tmpDir, "books")
+    const promptsDir = path.join(tmpDir, "prompts")
+    const configPath = path.join(tmpDir, "config.yaml")
+    fs.mkdirSync(promptsDir, { recursive: true })
+    writeBaseConfig(configPath)
+    seedStoryboardBook(booksDir, label, pageCount)
+    const events: ProgressEvent[] = []
+    await createStageRunner().run(
+      label,
+      {
+        booksDir,
+        credentials: { openai: { apiKey: "sk-test" } },
+        promptsDir,
+        configPath,
+        fromStage: "storyboard",
+        toStage: "storyboard",
+        renderOnly: true,
+        signal: new AbortController().signal,
+        pageSkips,
+        ...overrides,
+      },
+      { emit: (event) => events.push(event) }
+    )
+    const storage = createBookStorage(label, booksDir)
+    try {
+      return { events, booksDir, promptsDir, configPath, rendering: storage.getLatestNodeData("web-rendering", "pg001"), skippedPageIds: readSkippedPageIds(storage) }
+    } finally {
+      storage.close()
+    }
+  }
+
+  it("aborts an in-flight page the user skips and still completes the step", async () => {
+    const skips = createPageSkips()
+    renderPageMock.mockImplementationOnce(async (...args: unknown[]) => {
+      const { signal } = args[5] as { signal: AbortSignal }
+      skips.skip("pg001")
+      signal.throwIfAborted()
+      return { sections: [] }
+    })
+
+    const { events, rendering } = await runStoryboard("skip-in-flight", skips.pageSkips)
+
+    expect(rendering).toBeNull()
+    expect(events.some((event) => event.type === "step-error")).toBe(false)
+    expect(events).toContainEqual(expect.objectContaining({
+      type: "step-complete",
+      step: "web-rendering",
+      message: "Completed — 1 page(s) skipped",
+    }))
+    expect(skips.listeners.size).toBe(0)
+  })
+
+  it("does not publish a skipped page whose renderer ignores the abort", async () => {
+    const skips = createPageSkips()
+    renderPageMock.mockImplementationOnce(async () => {
+      skips.skip("pg001")
+      return { sections: [] }
+    })
+
+    const { events, rendering } = await runStoryboard("skip-ignored-signal", skips.pageSkips)
+
+    expect(rendering).toBeNull()
+    expect(events).toContainEqual(expect.objectContaining({
+      type: "step-complete",
+      step: "web-rendering",
+      message: "Completed — 1 page(s) skipped",
+    }))
+  })
+
+  it("re-renders a page resumed after the user skipped its failure in the page-error dialog", async () => {
+    const label = "resume-after-failure-skip"
+    const bus = createBookEventBus()
+    bus.addListener(label, () => {})
+    const decisions = createPageErrorDecisions(bus)
+    decisions.openPageSkips(label)
+    let releaseSecondPage!: () => void
+    const secondPageHeld = new Promise<void>((resolve) => { releaseSecondPage = resolve })
+    let firstPageAttempts = 0
+    renderPageMock.mockClear()
+    renderPageMock.mockImplementation(async (...args: unknown[]) => {
+      const { pageId } = args[0] as { pageId: string }
+      if (pageId === "pg001" && ++firstPageAttempts === 1) throw new Error("render failed")
+      if (pageId === "pg002") await secondPageHeld
+      return { sections: [] }
+    })
+
+    try {
+      const run = runStoryboard(
+        label,
+        {
+          isSkipped: (pageId) => decisions.isPageSkipped(label, pageId),
+          onSkip: (listener) => decisions.onPageSkip(label, listener),
+          onResume: (listener) => decisions.onPageResume(label, listener),
+          close: () => decisions.closePageSkips(label),
+        },
+        {
+          pageErrorPolicy: "ask",
+          requestPageDecision: (input) => decisions.requestDecision({ label, ...input }),
+        },
+        2,
+      )
+      await vi.waitFor(() => expect(decisions.getPendingDecisions(label)).toHaveLength(1))
+      decisions.resolveDecision(decisions.getPendingDecisions(label)[0].decisionId, "skip")
+      await vi.waitFor(() => expect(
+        renderPageMock.mock.calls.some((call: unknown[]) => (call[0] as { pageId: string }).pageId === "pg002"),
+      ).toBe(true))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(decisions.getSkippedPages(label)).toEqual(["pg001"])
+
+      expect(decisions.resumePages(label, ["pg001"])).toBe(true)
+      releaseSecondPage()
+      const { events, rendering } = await run
+
+      expect(firstPageAttempts).toBe(2)
+      expect(rendering).not.toBeNull()
+      expect(decisions.getSkippedPages(label)).toEqual([])
+      expect(events).toContainEqual(expect.objectContaining({ type: "step-complete", step: "web-rendering", message: undefined }))
+    } finally {
+      releaseSecondPage()
+      renderPageMock.mockImplementation(async () => ({ sections: [] }))
+    }
+  })
+
+  it("saves a skipped page and leaves it out of the next Storyboard run", async () => {
+    const skips = createPageSkips()
+    skips.skip("pg001")
+
+    const first = await runStoryboard("skip-saved", skips.pageSkips)
+    expect(first.skippedPageIds).toEqual(["pg001"])
+
+    renderPageMock.mockClear()
+    const events: ProgressEvent[] = []
+    await createStageRunner().run(
+      "skip-saved",
+      {
+        booksDir: first.booksDir,
+        credentials: { openai: { apiKey: "sk-test" } },
+        promptsDir: first.promptsDir,
+        configPath: first.configPath,
+        fromStage: "storyboard",
+        toStage: "storyboard",
+        renderOnly: true,
+      },
+      { emit: (event) => events.push(event) },
+    )
+
+    expect(renderPageMock).not.toHaveBeenCalled()
+    expect(events).toContainEqual(expect.objectContaining({
+      type: "step-complete",
+      step: "web-rendering",
+      message: "Completed — 1 page(s) skipped",
+    }))
+  })
+
+  it("renders only the restored pages in a restore run", async () => {
+    renderPageMock.mockClear()
+
+    const { skippedPageIds } = await runStoryboard("restore-run", createPageSkips().pageSkips, { restorePageIds: ["pg002"] }, 2)
+
+    expect(renderPageMock).toHaveBeenCalledTimes(1)
+    expect((renderPageMock.mock.calls[0] as unknown as Array<{ pageId: string }>)[0].pageId).toBe("pg002")
+    expect(skippedPageIds).toEqual([])
+  })
+
+  it("never starts a page skipped before its turn", async () => {
+    const skips = createPageSkips()
+    skips.skip("pg001")
+    renderPageMock.mockClear()
+
+    const { events, rendering } = await runStoryboard("skip-before-start", skips.pageSkips)
+
+    expect(renderPageMock).not.toHaveBeenCalled()
+    expect(rendering).toBeNull()
+    expect(events).toContainEqual(expect.objectContaining({
+      type: "step-complete",
+      step: "web-rendering",
+      message: "Completed — 1 page(s) skipped",
+    }))
+  })
+
+  it("re-renders a page resumed after it was settled as skipped", async () => {
+    const skips = createPageSkips()
+    skips.skip("pg001")
+    const isSkipped = skips.pageSkips.isSkipped
+    let resumeScheduled = false
+    skips.pageSkips.isSkipped = (pageId: string) => {
+      if (!resumeScheduled) {
+        resumeScheduled = true
+        queueMicrotask(() => skips.resume(pageId))
+      }
+      return isSkipped(pageId)
+    }
+    renderPageMock.mockClear()
+
+    const { events, rendering } = await runStoryboard("resume-after-skip", skips.pageSkips)
+
+    expect(renderPageMock).toHaveBeenCalledTimes(1)
+    expect(rendering).not.toBeNull()
+    expect(events).toContainEqual(expect.objectContaining({ type: "step-complete", step: "web-rendering", message: undefined }))
+    expect(skips.resumeListeners.size).toBe(0)
+    expect(skips.pageSkips.close).toHaveBeenCalledOnce()
+  })
+
+  it("keeps rendering a page resumed while its skip was still aborting", async () => {
+    const skips = createPageSkips()
+    renderPageMock.mockClear()
+    renderPageMock.mockImplementationOnce(async (...args: unknown[]) => {
+      const { signal } = args[5] as { signal: AbortSignal }
+      skips.skip("pg001")
+      skips.resume("pg001")
+      signal.throwIfAborted()
+      return { sections: [] }
+    })
+
+    const { events, rendering } = await runStoryboard("resume-in-flight", skips.pageSkips)
+
+    expect(renderPageMock).toHaveBeenCalledTimes(2)
+    expect(rendering).not.toBeNull()
+    expect(events).toContainEqual(expect.objectContaining({ type: "step-complete", step: "web-rendering", message: undefined }))
   })
 })
 
