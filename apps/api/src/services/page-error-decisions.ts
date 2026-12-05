@@ -37,6 +37,7 @@ export interface PageErrorDecisions {
   isPageSkipped(label: string, pageId: string): boolean
   getSkippedPages(label: string): string[]
   openPageSkips(label: string): void
+  seedPageSkips(label: string, pageIds: string[]): void
   closePageSkips(label: string): void
   onPageSkip(label: string, listener: (pageId: string) => void): () => void
   resumePages(label: string, pageIds: string[]): boolean
@@ -224,6 +225,11 @@ export function createPageErrorDecisions(
     openPageSkips(label: string): void {
       skippedPages.delete(label)
       openSkips.add(label)
+    },
+
+    seedPageSkips(label: string, pageIds: string[]): void {
+      if (!openSkips.has(label)) return
+      for (const pageId of pageIds) markSkipped(label, pageId)
     },
 
     closePageSkips(label: string): void {

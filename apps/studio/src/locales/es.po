@@ -3911,6 +3911,9 @@ msgstr "No se pudo leer este PDF. El archivo puede estar dañado o protegido con
 msgid "Could not remove {failed} of {total} videos. Please try again."
 msgstr "No se pudieron eliminar {failed} de {total} videos — por favor, inténtalo de nuevo."
 
+msgid "Could not restore the page."
+msgstr "No se pudo restaurar la página."
+
 msgid "Could not revert this page. Your edits were kept. Try again."
 msgstr "No se pudieron deshacer los cambios de esta página. Se conservaron tus cambios. Inténtalo de nuevo."
 
@@ -11036,9 +11039,6 @@ msgstr "Razonamiento de renderizado"
 msgid "Render Strategy"
 msgstr "Estrategia de renderización"
 
-msgid "Render this page"
-msgstr "Renderizar esta página"
-
 msgid "Rendering Prompt"
 msgstr "Prompt de renderización"
 
@@ -11243,6 +11243,9 @@ msgstr "Restaurar sección al flujo"
 
 msgid "Restore the listed recoverable versions exactly. A selected version receives a new version number so old edit drafts cannot overwrite it. Review new replacement consent before running Sectioning."
 msgstr "Restaura exactamente las versiones recuperables indicadas. Una versión seleccionada recibe un nuevo número de versión para que los borradores de edición antiguos no puedan sobrescribirla. Revisa una nueva confirmación de sustitución antes de ejecutar Seccionamiento."
+
+msgid "Restore this page"
+msgstr "Restaurar esta página"
 
 msgid "Restore this term — it will be eligible again on the next regeneration."
 msgstr "Restaurar este término — será elegible nuevamente en la próxima regeneración."
@@ -14522,14 +14525,14 @@ msgstr "Esta página no tiene entradas de texto traducibles"
 msgid "This page has not been reviewed yet"
 msgstr "Esta página aún no ha sido revisada"
 
+msgid "This page is left out of the next steps until you restore it"
+msgstr "Esta página queda fuera de los siguientes pasos hasta que la restaures"
+
 msgid "This page is unavailable in the imported archive."
 msgstr "Esta página no está disponible en el archivo importado."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Esta página cambió después de que empezaras a editarla, por lo que algunos valores ya no coinciden. Tus cambios no se han guardado."
-
-msgid "This page was skipped during storyboard rendering"
-msgstr "Esta página se omitió durante el renderizado del storyboard"
 
 msgid "This page will not be rendered in this run"
 msgstr "Esta página no se renderizará en esta ejecución"

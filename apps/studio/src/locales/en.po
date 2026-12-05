@@ -3911,6 +3911,9 @@ msgstr "Could not read this PDF. The file may be corrupted or password-protected
 msgid "Could not remove {failed} of {total} videos. Please try again."
 msgstr "Could not remove {failed} of {total} videos. Please try again."
 
+msgid "Could not restore the page."
+msgstr "Could not restore the page."
+
 msgid "Could not revert this page. Your edits were kept. Try again."
 msgstr "Could not revert this page. Your edits were kept. Try again."
 
@@ -11036,9 +11039,6 @@ msgstr "Render Reasoning"
 msgid "Render Strategy"
 msgstr "Render Strategy"
 
-msgid "Render this page"
-msgstr "Render this page"
-
 msgid "Rendering Prompt"
 msgstr "Rendering Prompt"
 
@@ -11243,6 +11243,9 @@ msgstr "Restore section to flow"
 
 msgid "Restore the listed recoverable versions exactly. A selected version receives a new version number so old edit drafts cannot overwrite it. Review new replacement consent before running Sectioning."
 msgstr "Restore the listed recoverable versions exactly. A selected version receives a new version number so old edit drafts cannot overwrite it. Review new replacement consent before running Sectioning."
+
+msgid "Restore this page"
+msgstr "Restore this page"
 
 msgid "Restore this term — it will be eligible again on the next regeneration."
 msgstr "Restore this term — it will be eligible again on the next regeneration."
@@ -14522,14 +14525,14 @@ msgstr "This page has no translatable text entries"
 msgid "This page has not been reviewed yet"
 msgstr "This page has not been reviewed yet"
 
+msgid "This page is left out of the next steps until you restore it"
+msgstr "This page is left out of the next steps until you restore it"
+
 msgid "This page is unavailable in the imported archive."
 msgstr "This page is unavailable in the imported archive."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
-
-msgid "This page was skipped during storyboard rendering"
-msgstr "This page was skipped during storyboard rendering"
 
 msgid "This page will not be rendered in this run"
 msgstr "This page will not be rendered in this run"

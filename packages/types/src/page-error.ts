@@ -37,3 +37,10 @@ export const SkipPagesBody = z
   })
   .strict()
 export type SkipPagesBody = z.infer<typeof SkipPagesBody>
+
+export const PageSkips = z
+  .object({
+    pageIds: z.array(z.string().min(1)),
+  })
+  .strict()
+export type PageSkips = z.infer<typeof PageSkips>

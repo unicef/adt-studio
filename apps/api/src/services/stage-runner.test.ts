@@ -13,6 +13,7 @@ import {
 } from "./stage-runner.js"
 import { createBookEventBus } from "./book-event-bus.js"
 import { createPageErrorDecisions } from "./page-error-decisions.js"
+import { readSkippedPageIds } from "./page-skips.js"
 
 const {
   capturedCaptionInputs,
@@ -659,6 +660,75 @@ describe("createStageRunner page direction", () => {
     return (renderPageMock.mock.calls[0] as unknown as Array<{ pageDirection?: unknown }>)[0].pageDirection
   }
 
+  it("saves a page skipped in Sectioning and marks it skipped in Storyboard", async () => {
+    const { booksDir, promptsDir, configPath } = setUp(LEFT_TO_RIGHT_ONLY)
+    const storage = createBookStorage("skip-sectioning", booksDir)
+    try {
+      for (const pageId of ["pg001", "pg002"]) {
+        storage.putExtractedPage({
+          pageId,
+          pageNumber: Number(pageId.slice(2)),
+          text: "Page text",
+          pageImage: { imageId: `${pageId}_page`, buffer: pngBuffer(), format: "png", hash: `hash-${pageId}`, width: 4, height: 6 },
+          images: [],
+        })
+      }
+      storage.putNodeData("book-outline", "book", { reasoning: "", entries: [], styleClusters: [] })
+      for (const step of PIPELINE.find((stage) => stage.name === "extract")!.steps) {
+        storage.markStepCompleted(step.name)
+      }
+    } finally {
+      storage.close()
+    }
+    const run = (fromStage: string, toStage: string, events: ProgressEvent[] = []) => createStageRunner().run(
+      "skip-sectioning",
+      {
+        booksDir,
+        credentials: { openai: { apiKey: "sk-test" } },
+        promptsDir,
+        configPath,
+        fromStage,
+        toStage,
+        renderOnly: fromStage === "storyboard",
+        pageErrorPolicy: "ask",
+        requestPageDecision: async () => "skip",
+      },
+      { emit: (event) => events.push(event) },
+    )
+    sectionPageMock.mockClear()
+    sectionPageMock.mockImplementation(async (...args: unknown[]) => {
+      if ((args[0] as { pageId: string }).pageId === "pg002") throw new Error("sectioning failed")
+      return { reasoning: "", sections: [] }
+    })
+
+    try {
+      await run("sectioning", "sectioning")
+      const saved = createBookStorage("skip-sectioning", booksDir)
+      try {
+        expect(readSkippedPageIds(saved)).toEqual(["pg002"])
+      } finally {
+        saved.close()
+      }
+
+      sectionPageMock.mockClear()
+      await run("sectioning", "sectioning")
+      expect(sectionPageMock).not.toHaveBeenCalled()
+
+      renderPageMock.mockClear()
+      const events: ProgressEvent[] = []
+      await run("storyboard", "storyboard", events)
+      expect(renderPageMock.mock.calls.map((call) => (call[0] as { pageId: string }).pageId)).not.toContain("pg002")
+      expect(events).toContainEqual(expect.objectContaining({
+        type: "step-complete",
+        step: "web-rendering",
+        message: "Completed — 1 page(s) skipped",
+        outputComplete: true,
+      }))
+    } finally {
+      sectionPageMock.mockImplementation(async () => ({ reasoning: "", sections: [] }))
+    }
+  })
+
   it("AC-17: sectioning is given rtl for a book whose source language is right-to-left", async () => {
     expect(await sectionedPageDirection(RIGHT_TO_LEFT)).toBe("rtl")
   })
@@ -1025,7 +1095,7 @@ describe("createStageRunner storyboard render-only", () => {
     )
     const storage = createBookStorage(label, booksDir)
     try {
-      return { events, rendering: storage.getLatestNodeData("web-rendering", "pg001") }
+      return { events, booksDir, promptsDir, configPath, rendering: storage.getLatestNodeData("web-rendering", "pg001"), skippedPageIds: readSkippedPageIds(storage) }
     } finally {
       storage.close()
     }
@@ -1121,6 +1191,47 @@ describe("createStageRunner storyboard render-only", () => {
       releaseSecondPage()
       renderPageMock.mockImplementation(async () => ({ sections: [] }))
     }
+  })
+
+  it("saves a skipped page and leaves it out of the next Storyboard run", async () => {
+    const skips = createPageSkips()
+    skips.skip("pg001")
+
+    const first = await runStoryboard("skip-saved", skips.pageSkips)
+    expect(first.skippedPageIds).toEqual(["pg001"])
+
+    renderPageMock.mockClear()
+    const events: ProgressEvent[] = []
+    await createStageRunner().run(
+      "skip-saved",
+      {
+        booksDir: first.booksDir,
+        credentials: { openai: { apiKey: "sk-test" } },
+        promptsDir: first.promptsDir,
+        configPath: first.configPath,
+        fromStage: "storyboard",
+        toStage: "storyboard",
+        renderOnly: true,
+      },
+      { emit: (event) => events.push(event) },
+    )
+
+    expect(renderPageMock).not.toHaveBeenCalled()
+    expect(events).toContainEqual(expect.objectContaining({
+      type: "step-complete",
+      step: "web-rendering",
+      message: "Completed — 1 page(s) skipped",
+    }))
+  })
+
+  it("renders only the restored pages in a restore run", async () => {
+    renderPageMock.mockClear()
+
+    const { skippedPageIds } = await runStoryboard("restore-run", createPageSkips().pageSkips, { restorePageIds: ["pg002"] }, 2)
+
+    expect(renderPageMock).toHaveBeenCalledTimes(1)
+    expect((renderPageMock.mock.calls[0] as unknown as Array<{ pageId: string }>)[0].pageId).toBe("pg002")
+    expect(skippedPageIds).toEqual([])
   })
 
   it("never starts a page skipped before its turn", async () => {

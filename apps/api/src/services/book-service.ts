@@ -1,3 +1,4 @@
+import { includedStoryboardPageIds } from "./page-skips.js"
 import { storyboardPackageStatus } from "./storyboard-package-coverage.js"
 import { peekStoryboardModel, readStoryboardModel } from "./storyboard-read-model.js"
 import { isCorruptBookDatabase } from "@adt/storage"
@@ -20,7 +21,7 @@ import {
   type PartRange,
 } from "@adt/types"
 import { assertRecoveryCopyReady, createBookStorage, openBookDb, withBookWriter, BookBusyError, recoverSectioningTransition, publishSectioningTransition, retainInvalidBookConfig, atomicBookFile, SECTIONING_JOURNAL } from "@adt/storage"
-import { BookConfigError, SectioningSafetyError, publishedAdtDirectory, readReadingOrderQuizzes, activeSectioningPages, loadBookConfig, loadBookConfigOverrides, loadConfig, deepMerge, effectiveSectioningMode } from "@adt/pipeline"
+import { BookConfigError, SectioningSafetyError, publishedAdtDirectory, readReadingOrderQuizzes, loadBookConfig, loadBookConfigOverrides, loadConfig, deepMerge, effectiveSectioningMode } from "@adt/pipeline"
 import { AppConfig } from "@adt/types"
 import { ADT_IMPORT_IN_PROGRESS_MARKER } from "./adt-import/marker.js"
 import { ensureProjectIdentity, projectIdentityForListing } from "./project-identity.js"
@@ -114,7 +115,7 @@ function computeCompletedStages(db: BookDb, bookDir: string, configPath?: string
   try {
     const config = loadBookConfig(label, booksDir, configPath)
     if (cachedPackageOnly) readReadingOrderQuizzes(storage)
-    const pageIds = activeSectioningPages(storage, config, bookDir).map(page => page.pageId)
+    const pageIds = includedStoryboardPageIds(storage, config, bookDir)
     const model = cachedPackageOnly ? peekStoryboardModel(storage, bookDir, pageIds) : readStoryboardModel(storage, bookDir, pageIds)
     if (!model) {
       // Telemetry is not proof of current output. Keep Library lightweight on

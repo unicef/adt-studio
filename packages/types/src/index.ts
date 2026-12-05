@@ -155,6 +155,7 @@ export {
   PendingDecision,
   DecisionBody,
   SkipPagesBody,
+  PageSkips,
 } from "./page-error.js"
 
 export {

@@ -28,6 +28,7 @@ export interface StageRunJob {
   /** Per-job cancellation. abort() is called by cancelStageRun. */
   controller: AbortController
   outputScope: OutputRunScope
+  stages?: StageName[]
 }
 
 export interface QueuedStageRun {
@@ -71,6 +72,8 @@ export interface StageRunOptions {
   renderOnly?: boolean
   /** Extract re-run request (SPEC-0003 RAC-21), re-checked at every admission. */
   extraction?: import("@adt/types").ExtractRerunRequest
+  restorePageIds?: string[]
+  restoreStages?: StageName[]
   beforeRun?: () => void
   /** Cancellation signal for the run. Aborts in-flight LLM calls and stops the
    *  runner at the next checkpoint. Set by the service per job. */
@@ -89,6 +92,7 @@ export interface StageRunOptions {
     isSkipped(pageId: string): boolean
     onSkip(listener: (pageId: string) => void): () => void
     onResume?(listener: (pageId: string) => void): () => void
+    seed?(pageIds: string[]): void
     close?(): void
   }
 }
@@ -174,6 +178,7 @@ export function createStageService(
             isSkipped: (pageId) => decisions.isPageSkipped(label, pageId),
             onSkip: (listener) => decisions.onPageSkip(label, listener),
             onResume: (listener) => decisions.onPageResume(label, listener),
+            seed: (pageIds) => decisions.seedPageSkips(label, pageIds),
             close: () => decisions.closePageSkips(label),
           }
         : undefined,
@@ -260,6 +265,7 @@ export function createStageService(
       startedAt: Date.now(),
       controller: new AbortController(),
       outputScope: structuredClone(next.options.outputScope ?? {}),
+      stages: next.options.restoreStages,
     }
     state.active = job
 
@@ -299,7 +305,7 @@ export function createStageService(
         const to = STAGE_ORDER.indexOf(q.toStage as StageName)
         if (from !== -1 && to !== -1) {
           for (let i = from; i <= to; i++) {
-            queued.add(STAGE_ORDER[i])
+            if (!q.options.restoreStages || q.options.restoreStages.includes(STAGE_ORDER[i])) queued.add(STAGE_ORDER[i])
           }
         }
       }
@@ -343,6 +349,7 @@ export function createStageService(
         startedAt: Date.now(),
         controller: new AbortController(),
         outputScope: structuredClone(options.outputScope ?? {}),
+        stages: options.restoreStages,
       }
       // Admission precedes the success response. Retain that
       // same lease across deferred execution; no competing writer can enter

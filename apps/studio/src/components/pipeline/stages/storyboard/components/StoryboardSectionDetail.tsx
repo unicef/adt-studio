@@ -1334,13 +1334,6 @@ export function StoryboardSectionDetail({
     }
   }
 
-  const renderSkippedPage = () => {
-    if (hasActiveTask || storyboardRunning || !hasStructuredTextProvider) return
-    api.reRenderPage(bookLabel, pageId, apiKey).catch((err) => {
-      setAiError(err instanceof Error ? err.message : t`Re-render failed`)
-    })
-  }
-
   // Manually trigger a re-render of the current section.
   // If there are pending rendering edits, diff them against the saved version
   // and inject structured instructions so the LLM preserves the user's changes.
@@ -3156,7 +3149,7 @@ export function StoryboardSectionDetail({
               subtitle={
                 storyboardRunning
                   ? t`This page will not be rendered in this run`
-                  : t`This page was skipped during storyboard rendering`
+                  : t`This page is left out of the next steps until you restore it`
               }
               cta={
                 storyboardRunning ? (
@@ -3168,15 +3161,11 @@ export function StoryboardSectionDetail({
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={renderSkippedPage}
-                    disabled={rerendering || !hasStructuredTextProvider}
+                    onClick={() => resumePages([pageId])}
+                    disabled={hasActiveTask || !hasStructuredTextProvider}
                   >
-                    {rerendering ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <RotateCcw className="mr-2 h-4 w-4" />
-                    )}
-                    {rerendering ? t`Re-rendering...` : t`Render this page`}
+                    <RotateCcw className="mr-2 h-4 w-4" />
+                    {t`Restore this page`}
                   </Button>
                 )
               }

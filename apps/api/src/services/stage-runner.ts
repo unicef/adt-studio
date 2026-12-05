@@ -1,6 +1,7 @@
 import { collectQuizPages } from "@adt/pipeline"
 import { OUTPUT_KIND_TO_STAGE, type OutputIdentity } from "@adt/types"
 import { outputRunReview } from "./output-run-review.js"
+import { readSkippedPageIds, writeSkippedPageIds, includedStoryboardPageIds } from "./page-skips.js"
 import { withSourceGenerationTracking, putSourceNodeData, putReflowableRendering, assertReflowableSectioning, captureSourceGeneration, publishSourceGeneration } from "@adt/pipeline"
 import { bookAssetExists, readBookAsset } from "@adt/storage"
 import { reconcileSectioningIdentities } from "@adt/pipeline"
@@ -16,7 +17,7 @@ import { retainedCoreTts, retainedEasyRead } from "@adt/pipeline"
 import { outputIdentityKey } from "@adt/pipeline"
 import { createHash } from "node:crypto"
 import { speechPageId, collectElementAudioTextIds, reconcileSpeechInputs, translateCatalog, inputSignature, reconcileTextCatalog, readOutputCatalog, buildImageInventory, selectedForGeneration, outputEvidence, assertOutputPublication, timestampInputSignature, deriveOutputStatus } from "@adt/pipeline"
-import { prepareSectioningRun, completeSectioning, storyboardCoverage, missingStoryboardInputMessage, createStoryboardPublication, activeSectioningPages, sectioningReplacementSignature } from "@adt/pipeline"
+import { prepareSectioningRun, completeSectioning, storyboardCoverage, missingStoryboardInputMessage, createStoryboardPublication, sectioningReplacementSignature } from "@adt/pipeline"
 import { admitSectioningRun, resetSectioningStoryboard, SectioningSafetyError } from "@adt/pipeline"
 import crypto from "node:crypto"
 import fs from "node:fs"
@@ -1013,7 +1014,7 @@ function createAdmittedStageRunner(): StageRunner {
               completionStorage.markStepStarted(event.step)
             } else if (event.type === "step-complete") {
               if (event.step === "web-rendering") {
-                event = { ...event, outputComplete: storyboardCoverage(completionStorage, activeSectioningPages(completionStorage, loadBookConfig(label, booksDir, options.configPath), bookDir).map((page) => page.pageId)).complete }
+                event = { ...event, outputComplete: storyboardCoverage(completionStorage, includedStoryboardPageIds(completionStorage, loadBookConfig(label, booksDir, options.configPath), bookDir)).complete }
               }
               runningSteps.delete(event.step)
               completionStorage.markStepCompleted(event.step, event.message)
@@ -1036,6 +1037,8 @@ function createAdmittedStageRunner(): StageRunner {
           // Exact catalog selections never run unrelated source generators in
           // the interval (e.g. Glossary between Captions and Language).
           if (options.outputScope?.selection?.identities && !options.outputScope.selection.identities.some(identity => OUTPUT_KIND_TO_STAGE[identity.kind] === stage)) continue
+          // A restored page only catches up the stages the book already ran.
+          if (options.restoreStages && !options.restoreStages.includes(stage)) continue
           try {
             await STAGE_RUNNERS[stage](label, options, trackingProgress)
             progress.emit({ type: "stage-complete", stage })
@@ -1517,7 +1520,10 @@ async function runSectioningStep(
   const storage = createBookStorage(label, booksDir)
 
   try {
-    const { config, allPages, pages, inputSignature: admittedSignature } = admitSectioningRun(storage, label, booksDir, options, configPath, promptsDir)
+    const admitted = admitSectioningRun(storage, label, booksDir, options, configPath, promptsDir)
+    const { config, allPages, inputSignature: admittedSignature } = admitted
+    const savedSkips = new Set(readSkippedPageIds(storage))
+    const pages = admitted.pages.filter((page) => !savedSkips.has(page.pageId))
     const inputSignature = () => sectioningReplacementSignature(storage, label, booksDir, configPath, promptsDir)
     let runInputSignature = admittedSignature
     const assertRunInputs = () => {
@@ -1770,6 +1776,9 @@ async function runSectioningStep(
       { runSignal: options.signal, stopSignal: stepController.signal, gate },
     )
 
+    const sectioningSkips = [...(skippedByStep.get("page-sectioning") ?? []), ...(skippedByStep.get("translation") ?? [])]
+    if (sectioningSkips.length) writeSkippedPageIds(storage, [...savedSkips, ...sectioningSkips])
+
     if (stepController.signal.aborted) {
       throw new StepError("page-sectioning", "Stopped by a page-error decision")
     }
@@ -1931,9 +1940,11 @@ async function runStoryboardStep(
       }
     }
 
-    // Get all pages
-    const pages = storage.getPages()
+    const restoring = options.restorePageIds && !publication.layoutSwitch ? new Set(options.restorePageIds) : undefined
+    const pages = storage.getPages().filter((page) => !restoring || restoring.has(page.pageId))
     const totalPages = pages.length
+    const savedSkips = new Set(readSkippedPageIds(baseStorage))
+    options.pageSkips?.seed?.([...savedSkips])
     const effectiveConcurrency = config.concurrency ?? 32
     // Book typography (editable size-per-role map) — resolve once, share with all pages.
     const typography = readTypography(storage)
@@ -1972,6 +1983,7 @@ async function runStoryboardStep(
       pageControllers.get(pageId)?.abort()
     })
     unsubscribeResumes = options.pageSkips?.onResume?.((pageId) => {
+      savedSkips.delete(pageId)
       const wasSkipped = skippedByStep.get("web-rendering")?.delete(pageId) ?? false
       if (!wasSkipped || pageControllers.has(pageId) || stepController.signal.aborted) return
       const page = pagesById.get(pageId)
@@ -1981,7 +1993,7 @@ async function runStoryboardStep(
     })
 
     const renderOne = async (page: PageData): Promise<void> => {
-      if (options.pageSkips?.isSkipped(page.pageId)) {
+      if (savedSkips.has(page.pageId) || options.pageSkips?.isSkipped(page.pageId)) {
         settleSkip(page.pageId)
         return
       }
@@ -2114,6 +2126,10 @@ async function runStoryboardStep(
     unsubscribeResumes?.()
     unsubscribeResumes = undefined
     options.pageSkips?.close?.()
+    writeSkippedPageIds(baseStorage, [
+      ...[...savedSkips].filter((pageId) => !pagesById.has(pageId)),
+      ...(skippedByStep.get("web-rendering") ?? []),
+    ])
 
     if (stepController.signal.aborted) {
       throw new StepError("web-rendering", "Stopped by a page-error decision")

@@ -3913,6 +3913,9 @@ msgstr "Nuk u mund të lexohet ky PDF. Skedari mund të jetë i dëmtuar ose i m
 msgid "Could not remove {failed} of {total} videos. Please try again."
 msgstr "Nuk u hoqën dot {failed} nga {total} video — ju lutem provoni përsëri."
 
+msgid "Could not restore the page."
+msgstr "Faqja nuk mund të rikthehej."
+
 msgid "Could not revert this page. Your edits were kept. Try again."
 msgstr "Ndryshimet e kësaj faqeje nuk mund të zhbëheshin. Ndryshimet tuaja u ruajtën. Provoni përsëri."
 
@@ -11038,9 +11041,6 @@ msgstr "Arsyetimi i Renderimit"
 msgid "Render Strategy"
 msgstr "Strategjia e Renderimit"
 
-msgid "Render this page"
-msgstr "Rendero këtë faqe"
-
 msgid "Rendering Prompt"
 msgstr "Kërkesa e Renderimit"
 
@@ -11245,6 +11245,9 @@ msgstr "Rikthe seksionin në rrjedhë"
 
 msgid "Restore the listed recoverable versions exactly. A selected version receives a new version number so old edit drafts cannot overwrite it. Review new replacement consent before running Sectioning."
 msgstr "Riktheni saktësisht versionet e rikuperueshme të listuara. Një version i përzgjedhur merr një numër të ri versioni që draftet e vjetra të redaktimit të mos mund ta mbishkruajnë. Shqyrtoni një konfirmim të ri zëvendësimi para se të nisni Seksionimin."
+
+msgid "Restore this page"
+msgstr "Rikthe këtë faqe"
 
 msgid "Restore this term — it will be eligible again on the next regeneration."
 msgstr "Riktheje këtë term — do të jetë i pranueshëm përsëri në rigjenerimin tjetër."
@@ -14524,14 +14527,14 @@ msgstr "Kjo faqe nuk ka hyrje teksti të përkthyeshme"
 msgid "This page has not been reviewed yet"
 msgstr "Kjo faqe nuk është rishikuar akoma"
 
+msgid "This page is left out of the next steps until you restore it"
+msgstr "Kjo faqe lihet jashtë hapave të ardhshëm derisa ta rikthesh"
+
 msgid "This page is unavailable in the imported archive."
 msgstr "Kjo faqe nuk është e disponueshme në arkivin e importuar."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Kjo faqe u ndryshua pasi filluat redaktimin, prandaj disa vlera tani nuk përputhen. Ndryshimet tuaja nuk janë ruajtur."
-
-msgid "This page was skipped during storyboard rendering"
-msgstr "Kjo faqe u anashkalua gjatë renderimit të storyboard-it"
 
 msgid "This page will not be rendered in this run"
 msgstr "Kjo faqe nuk do të paraqitet në këtë ekzekutim"
