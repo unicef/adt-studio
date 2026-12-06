@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react"
 import { useLingui } from "@lingui/react/macro"
 import type { SetupRecommendation } from "@adt/types"
 import { SETTING_VALUE } from "../../engine/words"
@@ -6,6 +7,11 @@ import { lookOf } from "../shared/screens/look"
 import type { Answers } from "../shared/useAnswers"
 import { CompactOptionsContext } from "../shared/optionsLayout"
 import { QUESTION_STACKED } from "./SurePick"
+import { DynamicModeDiagram, PageModeDiagram } from "@/components/pipeline/stages/sectioning/components/SectioningModeVisual"
+
+/** The Sectioning stage's own drawings of the two modes, in the add-book blue. */
+const MODE_ART = { dynamic: DynamicModeDiagram, page: PageModeDiagram } as const
+const ART_STYLE = { "--accent-color": "#2B7FFF" } as CSSProperties
 
 const MODES = ["dynamic", "page"] as const
 
@@ -40,6 +46,7 @@ export function SectioningPick({ rec, chat, file }: { rec: SetupRecommendation; 
       line: line[value],
       look: lookOf({ ...derived.effective, sectioningMode: { value, rule: "user" } }),
       guess: value === guess,
+      art: <ModeArt mode={value} />,
     }),
   )
   return (
@@ -58,4 +65,15 @@ export function SectioningPick({ rec, chat, file }: { rec: SetupRecommendation; 
 /** Whether Activities asks how pages are split: school books (the only kind split into parts). */
 export function asksSectioning(chat: Answers): boolean {
   return chat.derived?.fromAnswers.preset?.value === "textbook"
+}
+
+function ModeArt({ mode }: { mode: (typeof MODES)[number] }) {
+  const Art = MODE_ART[mode]
+  return (
+    <span className="absolute inset-0 flex items-center justify-center" style={ART_STYLE}>
+      <span className="block w-max shrink-0 scale-[0.75]">
+        <Art />
+      </span>
+    </span>
+  )
 }
