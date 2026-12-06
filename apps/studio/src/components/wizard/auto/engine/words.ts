@@ -116,7 +116,7 @@ export const RULE_WHY: Partial<Record<string, MessageDescriptor>> = {
   "render-keep-page": msg`The words sit on the pictures, so we keep your page as it is.`,
   "render-overlay-no-text-layer": msg`The words sit on the pictures, but your PDF is a scan (its words can't be selected), so the AI types them again over the page.`,
   "render-overlay-no-text-beside": msg`The words sit beside the pictures, but your PDF is a scan (its words can't be selected), so the AI types them again over the page.`,
-  "render-side-by-side": msg`The words sit beside the pictures, so they can go side by side.`,
+  "render-side-by-side": msg`The words have their own space next to or below the pictures, so each screen shows the picture with its words beside it.`,
   "render-reflow": msg`The book is mostly words, so they can flow to fit the screen.`,
   "group-joined-spreads": msg`Pictures run across two facing pages.`,
   "group-facing-pages": msg`The book is laid out in two-page openings: a page of text faces a page of picture.`,

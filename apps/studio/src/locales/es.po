@@ -79,8 +79,8 @@ msgstr "(predeterminado)"
 msgid "(empty)"
 msgstr "(vacío)"
 
-msgid "(my guess)"
-msgstr "(mi suposición)"
+msgid "(my guess, selected)"
+msgstr "(mi sugerencia, seleccionada)"
 
 msgid "(no instruction text)"
 msgstr "(sin texto de instrucción)"
@@ -2043,6 +2043,9 @@ msgstr "Las {0} páginas están fusionadas"
 
 msgid "All {count} books in Library"
 msgstr "Todos los {count} libros en la Biblioteca"
+
+msgid "All {pageCount} pages are converted. That takes a while and uses more of your AI credit."
+msgstr "Se convierten las {pageCount} páginas. Eso lleva un rato y usa más de tu crédito de IA."
 
 msgid "All categories"
 msgstr "Todas las categorías"
@@ -4822,6 +4825,9 @@ msgstr "Cada página se lee como un todo."
 msgid "Each page shows the picture on one side and its words on the other."
 msgstr "Cada página muestra la ilustración a un lado y su texto al otro."
 
+msgid "Each page stays one part, laid out as a whole."
+msgstr "Cada página queda como una sola parte, con su diseño completo."
+
 msgid "Each page stays one part."
 msgstr "Cada página queda como una sola parte."
 
@@ -6222,6 +6228,9 @@ msgstr "Títulos"
 msgid "Headings like Lesson, Unit or Activity."
 msgstr "Títulos como Lección, Unidad o Actividad."
 
+msgid "Headings, text and pictures on a page become separate parts, each laid out on its own."
+msgstr "Los títulos, el texto y las imágenes de una página se separan en partes, cada una con su propio diseño."
+
 msgid "Heads up"
 msgstr "Atención"
 
@@ -6986,6 +6995,9 @@ msgstr "Es principalmente texto"
 
 msgid "It's password-protected."
 msgstr "Está protegido con contraseña."
+
+msgid "It's this question: “{which}”."
+msgstr "Es esta pregunta: «{which}»."
 
 msgid "It's your first book: try a few pages to see the result before converting all {pageCount}."
 msgstr "Es tu primer libro: prueba unas pocas páginas para ver el resultado antes de convertir las {pageCount}."
@@ -10068,7 +10080,7 @@ msgid "Pick a page to see its sections."
 msgstr "Elige una página para ver sus secciones."
 
 msgid "Pick a preset and choose every setting yourself."
-msgstr "Elige un preajuste y cada ajuste tú mismo."
+msgstr "Elige un preajuste y decide cada ajuste tú mismo."
 
 msgid "Pick a provider to connect — or skip and add one later."
 msgstr "Elige un proveedor para conectar — o sáltalo y añade uno más tarde."
@@ -12275,6 +12287,9 @@ msgstr "Páginas seleccionadas {0}."
 msgid "Selected: {styleImageId}"
 msgstr "Seleccionada: {0}"
 
+msgid "Selected: my guess"
+msgstr "Seleccionada: mi sugerencia"
+
 msgid "Selecting \"None\" lets the LLM choose its own styling for each page."
 msgstr "Seleccionar \\\"Ninguno\\\" permite al LLM elegir su propio estilo para cada página."
 
@@ -14224,6 +14239,9 @@ msgstr "El texto fluye en una sola columna limpia, con las imágenes intercalada
 msgid "The words have their own area outside the picture: above, below or next to it, or on the facing page."
 msgstr "El texto tiene su propia zona fuera de la ilustración: arriba, abajo o al lado, o en la página de enfrente."
 
+msgid "The words have their own space next to or below the pictures, so each screen shows the picture with its words beside it."
+msgstr "Las palabras tienen su propio espacio junto a las imágenes o debajo, así que cada pantalla muestra la imagen con sus palabras al lado."
+
 msgid "The words have their own white area."
 msgstr "El texto tiene su propia zona en blanco."
 
@@ -14235,9 +14253,6 @@ msgstr "El texto está arriba, abajo o al lado de la ilustración."
 
 msgid "The words sit beside the pictures, but your PDF is a scan (its words can't be selected), so the AI types them again over the page."
 msgstr "El texto está al lado de las ilustraciones, pero tu PDF es un escaneo (su texto no se puede seleccionar), así que la IA lo vuelve a escribir sobre la página."
-
-msgid "The words sit beside the pictures, so they can go side by side."
-msgstr "El texto está al lado de las ilustraciones, así que texto e ilustraciones pueden ir lado a lado."
 
 msgid "The words sit inside the picture, even on a calm part of it like the sky, the sea or a coloured band. The picture may continue onto the facing page."
 msgstr "El texto está dentro de la ilustración, incluso en una parte tranquila como el cielo, el mar o una franja de color. La ilustración puede continuar en la página de enfrente."

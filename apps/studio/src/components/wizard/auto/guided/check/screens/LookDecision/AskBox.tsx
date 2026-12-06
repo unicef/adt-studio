@@ -123,7 +123,7 @@ export function LookChatTurns({ index, chat, name, selected, onSelect, allowed, 
             {suggestion && allowed.includes(suggestion) && !locked && (
               <button type="button" aria-pressed={selected === suggestion} onClick={() => onSelect(suggestion)}
                 className="mt-3 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium hover:bg-muted aria-pressed:border-[var(--lc-accent)]">
-                <Check aria-hidden className={cn("size-4 shrink-0", selected !== suggestion && "invisible")} />
+                {selected === suggestion && <Check aria-hidden className="size-4 shrink-0" />}
                 <span><Trans>Use {name(suggestion)}</Trans></span>
               </button>
             )}

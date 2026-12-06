@@ -81,8 +81,8 @@ msgstr "(par défaut)"
 msgid "(empty)"
 msgstr "(vide)"
 
-msgid "(my guess)"
-msgstr "(mon hypothèse)"
+msgid "(my guess, selected)"
+msgstr "(ma suggestion, sélectionnée)"
 
 msgid "(no instruction text)"
 msgstr "(aucun texte d'instruction)"
@@ -2045,6 +2045,9 @@ msgstr "Les {0} pages sont fusionnées"
 
 msgid "All {count} books in Library"
 msgstr "Tous les {count} livres dans la bibliothèque"
+
+msgid "All {pageCount} pages are converted. That takes a while and uses more of your AI credit."
+msgstr "Les {pageCount} pages sont converties. Cela prend du temps et utilise davantage votre crédit d’IA."
 
 msgid "All categories"
 msgstr "Toutes les catégories"
@@ -4824,6 +4827,9 @@ msgstr "Chaque page se lit d'un seul tenant."
 msgid "Each page shows the picture on one side and its words on the other."
 msgstr "Chaque page montre l'image d'un côté et son texte de l'autre."
 
+msgid "Each page stays one part, laid out as a whole."
+msgstr "Chaque page reste une seule partie, mise en page en entier."
+
 msgid "Each page stays one part."
 msgstr "Chaque page reste une seule partie."
 
@@ -6224,6 +6230,9 @@ msgstr "Titres"
 msgid "Headings like Lesson, Unit or Activity."
 msgstr "Des titres comme Leçon, Unité ou Activité."
 
+msgid "Headings, text and pictures on a page become separate parts, each laid out on its own."
+msgstr "Les titres, le texte et les images d’une page deviennent des parties séparées, chacune mise en page seule."
+
 msgid "Heads up"
 msgstr "Attention"
 
@@ -6988,6 +6997,9 @@ msgstr "C’est surtout du texte"
 
 msgid "It's password-protected."
 msgstr "Il est protégé par mot de passe."
+
+msgid "It's this question: “{which}”."
+msgstr "C’est cette question : « {which} »."
 
 msgid "It's your first book: try a few pages to see the result before converting all {pageCount}."
 msgstr "C'est votre premier livre : essayez quelques pages pour voir le résultat avant de convertir les {pageCount}."
@@ -12277,6 +12289,9 @@ msgstr "Pages sélectionnées {0}."
 msgid "Selected: {styleImageId}"
 msgstr "Sélectionné(s): {styleImageId}"
 
+msgid "Selected: my guess"
+msgstr "Sélectionnée : ma suggestion"
+
 msgid "Selecting \"None\" lets the LLM choose its own styling for each page."
 msgstr "Sélectionner \\\"Aucun\\\" laisse le LLM choisir son propre style pour chaque page."
 
@@ -14226,6 +14241,9 @@ msgstr "Le texte s'écoule dans une seule colonne claire, avec les images interc
 msgid "The words have their own area outside the picture: above, below or next to it, or on the facing page."
 msgstr "Le texte a sa propre zone hors de l'image : au-dessus, en dessous ou à côté, ou sur la page d'en face."
 
+msgid "The words have their own space next to or below the pictures, so each screen shows the picture with its words beside it."
+msgstr "Les mots ont leur propre espace à côté des images ou en dessous, donc chaque écran montre l’image avec ses mots à côté."
+
 msgid "The words have their own white area."
 msgstr "Le texte a sa propre zone blanche."
 
@@ -14237,9 +14255,6 @@ msgstr "Le texte est au-dessus, en dessous ou à côté de l'image."
 
 msgid "The words sit beside the pictures, but your PDF is a scan (its words can't be selected), so the AI types them again over the page."
 msgstr "Le texte est à côté des images, mais votre PDF est un scan (son texte ne peut pas être sélectionné), donc l'IA le retape par-dessus la page."
-
-msgid "The words sit beside the pictures, so they can go side by side."
-msgstr "Le texte est à côté des images, donc texte et images peuvent être placés côte à côte."
 
 msgid "The words sit inside the picture, even on a calm part of it like the sky, the sea or a coloured band. The picture may continue onto the facing page."
 msgstr "Le texte est dans l'image, même sur une zone calme comme le ciel, la mer ou une bande de couleur. L'image peut continuer sur la page d'en face."

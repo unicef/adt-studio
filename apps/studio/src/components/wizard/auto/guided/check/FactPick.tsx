@@ -40,7 +40,7 @@ export function FactPick({ rec, fact, chat, file, sets, stacked }: { rec: SetupR
         </Question>
         {says != null && !stacked && <WizardReply says={says} className="mb-2 mt-1" />}
         <CompactOptionsContext.Provider value="all">
-          <PreviewChoices rec={rec} fact={fact} order={order} answers={derived.current} chosen={shown} guessValue={yesNo?.guess} guessing={!(fact.id in chat.answers)} onAnswer={(v) => chat.answer(fact.id, v)} file={file} labelId={labelId} />
+          <PreviewChoices rec={rec} fact={fact} order={order} answers={derived.current} chosen={shown} guessValue={yesNo?.guess} onAnswer={(v) => chat.answer(fact.id, v)} file={file} labelId={labelId} />
         </CompactOptionsContext.Provider>
       </div>
     )

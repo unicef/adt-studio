@@ -20,7 +20,7 @@ import { useReturnFocus } from "./useReturnFocus"
  * it can be changed. Tabs, arrows or the arrow keys move between the options; the one shown can
  * be picked from here.
  */
-export function OptionsHelp({ open, onOpenChange, rec, options, page, chosen, guessing = false, file, onPick }: { open: boolean; onOpenChange: (open: boolean) => void; rec: SetupRecommendation; options: LookOption[]; page: number; chosen?: string; /** `chosen` is only the assistant's guess so far (an asked question not answered yet). */ guessing?: boolean; file: File | null | undefined; onPick: (value: string) => void }) {
+export function OptionsHelp({ open, onOpenChange, rec, options, page, chosen, file, onPick }: { open: boolean; onOpenChange: (open: boolean) => void; rec: SetupRecommendation; options: LookOption[]; page: number; chosen?: string; file: File | null | undefined; onPick: (value: string) => void }) {
   const [at, setAt] = useState(0)
   const [was, setWas] = useState(false)
   // Each time it opens, it starts on the picked option.
@@ -31,9 +31,12 @@ export function OptionsHelp({ open, onOpenChange, rec, options, page, chosen, gu
   const o = options[at]!
   const go = (d: number) => setAt((i) => (i + d + options.length) % options.length)
   const show = (value: string) => setAt(Math.max(0, options.findIndex((x) => x.value === value)))
-  const picked = chosen === o.value && !guessing
+  // The selected option is "my guess" while it is the assistant's suggestion, "your pick" once the person chose another.
+  const picked = chosen === o.value
   const returnFocus = useReturnFocus(open)
   const ids = useId()
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- an element id
+  const tabId = (i: number) => `${ids}-tab-${i}`
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -41,8 +44,11 @@ export function OptionsHelp({ open, onOpenChange, rec, options, page, chosen, gu
         className="flex h-[min(90vh,780px)] max-w-[min(94vw,980px)] flex-col gap-0 overflow-hidden rounded-[22px] p-0 outline-none focus:outline-none focus-visible:outline-none"
         onKeyDown={(e) => {
           if (e.target instanceof HTMLElement && e.target.closest("[role=tablist]")) return
-          if (e.key === "ArrowRight") go(1)
-          else if (e.key === "ArrowLeft") go(-1)
+          if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return
+          // The panel's content changes, so focus would drop to the dialog: it goes to the new tab.
+          const to = (at + (e.key === "ArrowRight" ? 1 : -1) + options.length) % options.length
+          setAt(to)
+          requestAnimationFrame(() => document.getElementById(tabId(to))?.focus())
         }}
       >
         <DialogTitle className="sr-only">
@@ -66,7 +72,7 @@ export function OptionsHelp({ open, onOpenChange, rec, options, page, chosen, gu
               key={x.value}
               type="button"
               role="tab"
-              id={`${ids}-tab-${i}`}
+              id={tabId(i)}
               aria-controls={`${ids}-panel`}
               aria-selected={i === at}
               tabIndex={i === at ? 0 : -1}
@@ -80,12 +86,12 @@ export function OptionsHelp({ open, onOpenChange, rec, options, page, chosen, gu
                 {x.art ?? <TabPicture rec={rec} option={x} page={page} file={file} />}
               </span>
               <span className="flex items-start gap-1 text-[12.5px] font-medium leading-tight">
-                {chosen === x.value && !guessing && <Check aria-hidden className="mt-px size-3.5 shrink-0 stroke-[3]" />}
+                {chosen === x.value && <Check aria-hidden className="mt-px size-3.5 shrink-0 stroke-[3]" />}
                 <span className="line-clamp-2">{x.label}</span>
               </span>
               {chosen === x.value && (
                 <span className="sr-only">
-                  {guessing ? <Trans>(my guess)</Trans> : <Trans>(your pick)</Trans>}
+                  {x.guess ? <Trans>(my guess, selected)</Trans> : <Trans>(your pick)</Trans>}
                 </span>
               )}
               <span aria-hidden className={cn("absolute inset-x-2 bottom-0 h-[3px] rounded-full transition-colors", i === at ? "bg-brand-500" : "bg-transparent")} />
@@ -120,7 +126,7 @@ export function OptionsHelp({ open, onOpenChange, rec, options, page, chosen, gu
           {picked ? (
             <span className="inline-flex min-h-11 items-center gap-1.5 px-2 text-[14px] font-medium text-brand-700">
               <Check className="size-4 stroke-[3]" />
-              <Trans>This is your pick</Trans>
+              {o.guess ? <Trans>Selected: my guess</Trans> : <Trans>This is your pick</Trans>}
             </span>
           ) : (
             <PrimaryButton onClick={() => onPick(o.value)}>

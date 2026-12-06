@@ -94,7 +94,8 @@ function LookCard({ rec, option, page, narrow, compact = false, chosen, first, o
   const srcs = useScreenImages(file, pages)
   // Compact (the options under a pick) draws like the narrow row: a small picture beside the words.
   const row = narrow || compact
-  const { line } = option
+  // The line without its full stop: the name below adds one (no "..").
+  const line = option.line.replace(/[.!?。]+\s*$/u, "")
   const name = option.label
   const term = option.term
   const label = term ? t`${name} (${term})` : name
@@ -204,7 +205,7 @@ function LookCard({ rec, option, page, narrow, compact = false, chosen, first, o
  * would come out, drawn on one of the user's own pages, a plain label and one short line. The
  * picked card lifts with an accent edge; the others' pictures sit back a little.
  */
-export function LookChoices({ rec, options, page, chosen, guessing, onPick, file, labelId }: { rec: SetupRecommendation; options: LookOption[]; page: number; chosen?: string; /** `chosen` is only the guess so far (Explain the options says "my guess", not "your pick"). */ guessing?: boolean; onPick: (value: string, card: HTMLElement | null) => void; file: File | null | undefined; labelId: string }) {
+export function LookChoices({ rec, options, page, chosen, onPick, file, labelId }: { rec: SetupRecommendation; options: LookOption[]; page: number; chosen?: string; onPick: (value: string, card: HTMLElement | null) => void; file: File | null | undefined; labelId: string }) {
   const { ref, box } = useBox()
   const compact = useContext(CompactOptionsContext)
   // Under a pick, the cards are its other options: the picked one is already shown large above.
@@ -226,7 +227,7 @@ export function LookChoices({ rec, options, page, chosen, guessing, onPick, file
               morph(() => onPick(o.value, card))
             }} file={file} />)}
       </div>
-      {explains && <OptionsHelp open={help} onOpenChange={setHelp} rec={rec} options={options} page={page} chosen={chosen} guessing={guessing} file={file} onPick={(v) => { setHelp(false); onPick(v, null) }} />}
+      {explains && <OptionsHelp open={help} onOpenChange={setHelp} rec={rec} options={options} page={page} chosen={chosen} file={file} onPick={(v) => { setHelp(false); onPick(v, null) }} />}
     </div>
   )
 }
@@ -236,7 +237,7 @@ export function LookChoices({ rec, options, page, chosen, guessing, onPick, file
  * up, on the page that shows the fact, with what you'd get in plain words ("Picture beside the
  * words"), or the answer's own hint when that wouldn't tell the answers apart.
  */
-export function PreviewChoices({ rec, fact, order, answers, chosen, guessing, onAnswer, file, labelId, guessValue = fact.value }: { rec: SetupRecommendation; fact: SetupFact; order: string[]; answers: FactAnswers; chosen?: string; guessing?: boolean; /** The option the engine recommends (its own answer, unless the screen shows that answer as another option). */ guessValue?: string; onAnswer: (value: string, card: HTMLElement | null) => void; file: File | null | undefined; labelId: string }) {
+export function PreviewChoices({ rec, fact, order, answers, chosen, onAnswer, file, labelId, guessValue = fact.value }: { rec: SetupRecommendation; fact: SetupFact; order: string[]; answers: FactAnswers; chosen?: string; /** The option the engine recommends (its own answer, unless the screen shows that answer as another option). */ guessValue?: string; onAnswer: (value: string, card: HTMLElement | null) => void; file: File | null | undefined; labelId: string }) {
   const { i18n } = useLingui()
   const touched = settingsTouchedBy(rec, answers, fact.id)
   // The setting the answers differ on most visibly comes first.
@@ -257,7 +258,7 @@ export function PreviewChoices({ rec, fact, order, answers, chosen, guessing, on
     guide: FACT_GUIDE[fact.id]?.[value],
     why: value === guessValue ? <FactWhy fact={fact} file={file} /> : fact.secondOpinion === value && fact.secondOpinion !== fact.value ? <SecondWhy fact={fact} /> : undefined,
   }))
-  return <LookChoices rec={rec} options={options} page={fact.evidencePages[0] ?? rec.previewPage} chosen={chosen} guessing={guessing} onPick={onAnswer} file={file} labelId={labelId} />
+  return <LookChoices rec={rec} options={options} page={fact.evidencePages[0] ?? rec.previewPage} chosen={chosen} onPick={onAnswer} file={file} labelId={labelId} />
 }
 
 /** Whether two answers to a fact read the same on screen (exercises: "some" and "many" are both Yes). */

@@ -79,8 +79,8 @@ msgstr "(padrão)"
 msgid "(empty)"
 msgstr "(vazio)"
 
-msgid "(my guess)"
-msgstr "(meu palpite)"
+msgid "(my guess, selected)"
+msgstr "(meu palpite, selecionado)"
 
 msgid "(no instruction text)"
 msgstr "(sem texto de instrução)"
@@ -2043,6 +2043,9 @@ msgstr "As {0} páginas foram mescladas"
 
 msgid "All {count} books in Library"
 msgstr "Todos os {count} livros na Biblioteca"
+
+msgid "All {pageCount} pages are converted. That takes a while and uses more of your AI credit."
+msgstr "Todas as {pageCount} páginas são convertidas. Isso leva um tempo e usa mais do seu crédito de IA."
 
 msgid "All categories"
 msgstr "Todas as categorias"
@@ -4822,6 +4825,9 @@ msgstr "Cada página é lida como um todo."
 msgid "Each page shows the picture on one side and its words on the other."
 msgstr "Cada página mostra a ilustração de um lado e o texto do outro."
 
+msgid "Each page stays one part, laid out as a whole."
+msgstr "Cada página fica como uma parte só, montada por inteiro."
+
 msgid "Each page stays one part."
 msgstr "Cada página fica como uma parte só."
 
@@ -6222,6 +6228,9 @@ msgstr "Títulos"
 msgid "Headings like Lesson, Unit or Activity."
 msgstr "Títulos como Lição, Unidade ou Atividade."
 
+msgid "Headings, text and pictures on a page become separate parts, each laid out on its own."
+msgstr "Títulos, texto e imagens de uma página viram partes separadas, cada uma montada por si."
+
 msgid "Heads up"
 msgstr "Atenção"
 
@@ -6986,6 +6995,9 @@ msgstr "É principalmente texto"
 
 msgid "It's password-protected."
 msgstr "Está protegido por senha."
+
+msgid "It's this question: “{which}”."
+msgstr "É esta pergunta: “{which}”."
 
 msgid "It's your first book: try a few pages to see the result before converting all {pageCount}."
 msgstr "É o seu primeiro livro: teste algumas páginas para ver o resultado antes de converter todas as {pageCount}."
@@ -12275,6 +12287,9 @@ msgstr "Páginas selecionadas {0}."
 msgid "Selected: {styleImageId}"
 msgstr "Selecionada: {styleImageId}"
 
+msgid "Selected: my guess"
+msgstr "Selecionado: meu palpite"
+
 msgid "Selecting \"None\" lets the LLM choose its own styling for each page."
 msgstr "Selecionar “Nenhum” permite que o LLM escolha o próprio estilo de cada página."
 
@@ -13463,7 +13478,7 @@ msgid "Temperature"
 msgstr "Temperatura"
 
 msgid "Template"
-msgstr "Template"
+msgstr "Modelo"
 
 msgid "Template not found."
 msgstr "Template não encontrado."
@@ -14224,6 +14239,9 @@ msgstr "O texto segue numa única coluna limpa, com as imagens no meio."
 msgid "The words have their own area outside the picture: above, below or next to it, or on the facing page."
 msgstr "O texto tem uma área própria fora da ilustração: acima, abaixo ou ao lado dela, ou na outra página da dupla."
 
+msgid "The words have their own space next to or below the pictures, so each screen shows the picture with its words beside it."
+msgstr "As palavras têm seu próprio espaço ao lado ou abaixo das imagens, então cada tela mostra a imagem com as palavras ao lado."
+
 msgid "The words have their own white area."
 msgstr "O texto tem um espaço em branco só dele."
 
@@ -14235,9 +14253,6 @@ msgstr "O texto fica acima, abaixo ou ao lado da ilustração."
 
 msgid "The words sit beside the pictures, but your PDF is a scan (its words can't be selected), so the AI types them again over the page."
 msgstr "O texto fica ao lado das ilustrações, mas seu PDF é digitalizado (o texto não pode ser selecionado), então a IA redigita o texto sobre a página."
-
-msgid "The words sit beside the pictures, so they can go side by side."
-msgstr "O texto fica ao lado das ilustrações, então os dois podem ficar lado a lado."
 
 msgid "The words sit inside the picture, even on a calm part of it like the sky, the sea or a coloured band. The picture may continue onto the facing page."
 msgstr "O texto fica dentro da ilustração, mesmo numa área sem detalhes, como o céu, o mar ou uma faixa colorida. A ilustração pode continuar na outra página da dupla."

@@ -21,10 +21,17 @@ export function SectioningPick({ rec, chat, file }: { rec: SetupRecommendation; 
   const guess = String(derived.fromAnswers.sectioningMode?.value ?? "dynamic")
   const chosen = String(derived.effective.sectioningMode?.value ?? guess)
   const labelId = "gd-sectioning"
-  const line: Record<(typeof MODES)[number], string> = {
-    dynamic: t`Reading and exercises on a page become separate parts, so each exercise can become an activity.`,
-    page: t`Each page stays one part. An exercise becomes an activity only when it fills its page.`,
-  }
+  // With activities on, the split decides which exercises can become activities; with them off, only how the page reads.
+  const activities = derived.effective.activitiesGenerator?.value === true
+  const line: Record<(typeof MODES)[number], string> = activities
+    ? {
+        dynamic: t`Reading and exercises on a page become separate parts, so each exercise can become an activity.`,
+        page: t`Each page stays one part. An exercise becomes an activity only when it fills its page.`,
+      }
+    : {
+        dynamic: t`Headings, text and pictures on a page become separate parts, each laid out on its own.`,
+        page: t`Each page stays one part, laid out as a whole.`,
+      }
   const order = [guess, ...MODES.filter((m) => m !== guess)] as (typeof MODES)[number][]
   const options = order.map(
     (value): LookOption => ({

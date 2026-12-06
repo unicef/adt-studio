@@ -61,6 +61,9 @@ export function Citation({ file, pages, className }: { file: File | null | undef
   const page = list[at] ?? list[0]!
   const firstPage = list[0]!
   const flip = (d: number) => setAt((a) => (a + d + list.length) % list.length)
+  // In a dialog (Explain the options) the card would sit outside its focus trap, so Tab couldn't reach it
+  // and kept landing on the marker: there the marker opens the page viewer instead and Tab moves on.
+  const inDialog = () => !!trigger.current?.closest("[role=dialog]")
   const inside = (el: Element | null) => !!el && (content.current?.contains(el) || trigger.current === el)
   const keys = (e: KeyboardEvent) => {
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
@@ -91,9 +94,9 @@ export function Citation({ file, pages, className }: { file: File | null | undef
           <button
             ref={trigger}
             type="button"
-            onClick={() => setOpen(true)}
+            onClick={() => (inDialog() ? setViewer(page) : setOpen(true))}
             onKeyDown={(e) => {
-              if (e.key === "Tab" && !e.shiftKey && open) {
+              if (e.key === "Tab" && !e.shiftKey && open && !inDialog()) {
                 const first = content.current?.querySelector<HTMLElement>("button")
                 if (first) {
                   e.preventDefault()

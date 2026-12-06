@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro"
 import type { SetupRecommendation } from "@adt/types"
 import { usePageThumb } from "@/components/wizard/core/pdf/usePageThumb"
-import { RENDER_STRATEGIES } from "@/components/wizard/core/constants"
+import { useLayoutName } from "../layoutName"
 import type { Device, Shown } from "./layouts"
 
 const THUMB = 520
@@ -27,15 +27,16 @@ export function useScreenImages(file: File | null | undefined, pages: number[]):
 
 /** The text equivalent of a preview, for screen readers. */
 export function useDescribe() {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
+  // The layout as this wizard names it ("Rebuilt to fit the screen"), not the full setup's name.
+  const layoutName = useLayoutName()
   return (shown: Shown, device: Device, pages: number[]) => {
     // Whole sentences per case (not "your {where}" fragments), so every language can make the words agree.
     const on = device === "desktop" ? t`on a computer` : t`on a phone`
     const [a, b] = pages
     const two = pages.length === 2
     if (shown.renderStrategy === "raw") return two ? t`Pages ${a} and ${b} as printed, joined into one screen ${on}, while I read the book.` : t`Page ${a} as printed, ${on}, while I read the book.`
-    const choice = RENDER_STRATEGIES.find((s) => s.id === shown.renderStrategy)
-    const strategy = choice ? i18n._(choice.title) : shown.renderStrategy
+    const strategy = layoutName(shown.renderStrategy)
     const split = shown.sectioningMode === "dynamic"
     const picture = two
       ? split

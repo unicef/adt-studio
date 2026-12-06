@@ -95,6 +95,24 @@ describe("moving through Check", () => {
     expect(run([{ type: "next" }], s).at).toBe("name")
   })
 
+  it("an Edit from the summary opens a screen that came in after the rest were passed", () => {
+    // The kind of book changed to a school book: Activities is new, so it was never passed.
+    const before: ScreenId[] = ["kind", "look", "pages", "name"]
+    const atEnd = moveCheck(CHECK_START, { type: "end" }, before)
+    const s = moveCheck(atEnd, { type: "go", to: "activities", edit: true }, screens)
+    expect(s.at).toBe("activities")
+    expect(moveCheck(s, { type: "next" }, screens).at).toBe("name")
+  })
+
+  it("on the way back to the summary, stops first at a screen not seen yet", () => {
+    const before: ScreenId[] = ["kind", "look", "pages", "name"]
+    const editKind = moveCheck(moveCheck(CHECK_START, { type: "end" }, before), { type: "go", to: "kind", edit: true }, before)
+    // The answer on Kind brings in Activities.
+    const s = moveCheck(editKind, { type: "next" }, screens)
+    expect(s.at).toBe("activities")
+    expect(moveCheck(s, { type: "next" }, screens).at).toBe("name")
+  })
+
   it("moves off a screen that stopped applying", () => {
     expect(shownScreen({ ...CHECK_START, at: "activities" }, ["kind", "look", "pages", "name"])).toBe("name")
   })

@@ -81,8 +81,8 @@ msgstr "(parazgjedhje)"
 msgid "(empty)"
 msgstr "(bosh)"
 
-msgid "(my guess)"
-msgstr "(hamendësimi im)"
+msgid "(my guess, selected)"
+msgstr "(hamendësimi im, i zgjedhur)"
 
 msgid "(no instruction text)"
 msgstr "(pa tekst udhëzimi)"
@@ -2045,6 +2045,9 @@ msgstr "Të {0} faqet janë bashkuar"
 
 msgid "All {count} books in Library"
 msgstr "Të gjithë {count} librat në Bibliotekë"
+
+msgid "All {pageCount} pages are converted. That takes a while and uses more of your AI credit."
+msgstr "Konvertohen të {pageCount} faqet. Kjo zgjat pak dhe përdor më shumë nga krediti yt i IA-së."
 
 msgid "All categories"
 msgstr "Të gjitha kategoritë"
@@ -4824,6 +4827,9 @@ msgstr "Çdo faqe lexohet si një e tërë."
 msgid "Each page shows the picture on one side and its words on the other."
 msgstr "Çdo faqe tregon figurën në njërën anë dhe tekstin e saj në anën tjetër."
 
+msgid "Each page stays one part, laid out as a whole."
+msgstr "Çdo faqe mbetet një pjesë e vetme, e faqosur e tëra."
+
 msgid "Each page stays one part."
 msgstr "Çdo faqe mbetet një pjesë e vetme."
 
@@ -6224,6 +6230,9 @@ msgstr "Titujt"
 msgid "Headings like Lesson, Unit or Activity."
 msgstr "Tituj si Mësimi, Njësia ose Aktiviteti."
 
+msgid "Headings, text and pictures on a page become separate parts, each laid out on its own."
+msgstr "Titujt, teksti dhe figurat e një faqeje bëhen pjesë të veçanta, secila e faqosur më vete."
+
 msgid "Heads up"
 msgstr "Kujdes"
 
@@ -6988,6 +6997,9 @@ msgstr "Ka kryesisht tekst"
 
 msgid "It's password-protected."
 msgstr "Është i mbrojtur me fjalëkalim."
+
+msgid "It's this question: “{which}”."
+msgstr "Është kjo pyetje: “{which}”."
 
 msgid "It's your first book: try a few pages to see the result before converting all {pageCount}."
 msgstr "Është libri juaj i parë: provoni disa faqe për të parë rezultatin para se t'i konvertoni të {pageCount}."
@@ -12277,6 +12289,9 @@ msgstr "Faqet e zgjedhura {0}."
 msgid "Selected: {styleImageId}"
 msgstr "Zgjedhur: {styleImageId}"
 
+msgid "Selected: my guess"
+msgstr "E zgjedhur: hamendësimi im"
+
 msgid "Selecting \"None\" lets the LLM choose its own styling for each page."
 msgstr "Zgjedhja e \"Asnjë\" i lejon LLM-it të zgjedhë stilin e tij për çdo faqe."
 
@@ -14226,6 +14241,9 @@ msgstr "Teksti rrjedh në një kolonë të vetme e të pastër, me figurat ndër
 msgid "The words have their own area outside the picture: above, below or next to it, or on the facing page."
 msgstr "Teksti ka hapësirën e vet jashtë figurës: sipër, poshtë ose pranë saj, ose në faqen përballë."
 
+msgid "The words have their own space next to or below the pictures, so each screen shows the picture with its words beside it."
+msgstr "Fjalët kanë hapësirën e tyre pranë ose poshtë figurave, ndaj çdo ekran tregon figurën me fjalët pranë saj."
+
 msgid "The words have their own white area."
 msgstr "Teksti ka hapësirën e vet të bardhë."
 
@@ -14237,9 +14255,6 @@ msgstr "Teksti qëndron sipër, poshtë ose pranë figurës."
 
 msgid "The words sit beside the pictures, but your PDF is a scan (its words can't be selected), so the AI types them again over the page."
 msgstr "Fjalët qëndrojnë pranë figurave, por PDF-ja juaj është e skanuar (fjalët e saj nuk mund të zgjidhen), ndaj AI i shkruan përsëri mbi faqe."
-
-msgid "The words sit beside the pictures, so they can go side by side."
-msgstr "Fjalët qëndrojnë pranë figurave, prandaj mund të vendosen krah për krah."
 
 msgid "The words sit inside the picture, even on a calm part of it like the sky, the sea or a coloured band. The picture may continue onto the facing page."
 msgstr "Fjalët qëndrojnë brenda figurës, edhe në një pjesë të qetë të saj si qielli, deti ose një brez me ngjyrë. Figura mund të vazhdojë në faqen përballë."

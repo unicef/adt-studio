@@ -79,8 +79,8 @@ msgstr "(default)"
 msgid "(empty)"
 msgstr "(empty)"
 
-msgid "(my guess)"
-msgstr "(my guess)"
+msgid "(my guess, selected)"
+msgstr "(my guess, selected)"
 
 msgid "(no instruction text)"
 msgstr "(no instruction text)"
@@ -2043,6 +2043,9 @@ msgstr "All {0} pages merged in"
 
 msgid "All {count} books in Library"
 msgstr "All {count} books in Library"
+
+msgid "All {pageCount} pages are converted. That takes a while and uses more of your AI credit."
+msgstr "All {pageCount} pages are converted. That takes a while and uses more of your AI credit."
 
 msgid "All categories"
 msgstr "All categories"
@@ -4822,6 +4825,9 @@ msgstr "Each page reads as one piece."
 msgid "Each page shows the picture on one side and its words on the other."
 msgstr "Each page shows the picture on one side and its words on the other."
 
+msgid "Each page stays one part, laid out as a whole."
+msgstr "Each page stays one part, laid out as a whole."
+
 msgid "Each page stays one part."
 msgstr "Each page stays one part."
 
@@ -6222,6 +6228,9 @@ msgstr "Headings"
 msgid "Headings like Lesson, Unit or Activity."
 msgstr "Headings like Lesson, Unit or Activity."
 
+msgid "Headings, text and pictures on a page become separate parts, each laid out on its own."
+msgstr "Headings, text and pictures on a page become separate parts, each laid out on its own."
+
 msgid "Heads up"
 msgstr "Heads up"
 
@@ -6986,6 +6995,9 @@ msgstr "It's mostly words"
 
 msgid "It's password-protected."
 msgstr "It's password-protected."
+
+msgid "It's this question: “{which}”."
+msgstr "It's this question: “{which}”."
 
 msgid "It's your first book: try a few pages to see the result before converting all {pageCount}."
 msgstr "It's your first book: try a few pages to see the result before converting all {pageCount}."
@@ -12275,6 +12287,9 @@ msgstr "Selected pages {0}."
 msgid "Selected: {styleImageId}"
 msgstr "Selected: {styleImageId}"
 
+msgid "Selected: my guess"
+msgstr "Selected: my guess"
+
 msgid "Selecting \"None\" lets the LLM choose its own styling for each page."
 msgstr "Selecting \"None\" lets the LLM choose its own styling for each page."
 
@@ -14224,6 +14239,9 @@ msgstr "The words flow in one clean column, with pictures in between."
 msgid "The words have their own area outside the picture: above, below or next to it, or on the facing page."
 msgstr "The words have their own area outside the picture: above, below or next to it, or on the facing page."
 
+msgid "The words have their own space next to or below the pictures, so each screen shows the picture with its words beside it."
+msgstr "The words have their own space next to or below the pictures, so each screen shows the picture with its words beside it."
+
 msgid "The words have their own white area."
 msgstr "The words have their own white area."
 
@@ -14235,9 +14253,6 @@ msgstr "The words sit above, below or next to the picture."
 
 msgid "The words sit beside the pictures, but your PDF is a scan (its words can't be selected), so the AI types them again over the page."
 msgstr "The words sit beside the pictures, but your PDF is a scan (its words can't be selected), so the AI types them again over the page."
-
-msgid "The words sit beside the pictures, so they can go side by side."
-msgstr "The words sit beside the pictures, so they can go side by side."
 
 msgid "The words sit inside the picture, even on a calm part of it like the sky, the sea or a coloured band. The picture may continue onto the facing page."
 msgstr "The words sit inside the picture, even on a calm part of it like the sky, the sea or a coloured band. The picture may continue onto the facing page."

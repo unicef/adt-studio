@@ -169,7 +169,7 @@ export function PagesScreen({ pageCount }: { pageCount: number }) {
           <div className="@container flex items-center gap-3 rounded-2xl bg-muted/40 p-3 sm:gap-5 sm:px-5">
             <EndPage file={file} page={start} label={t`From`} />
             <div className="flex min-w-0 flex-1 flex-col items-center gap-2">
-              <Slider aria-label={t`Pages to convert`} min={1} max={total} step={1} minStepsBetweenThumbs={0} value={[start, end]} onPointerDownCapture={onGrab} onKeyDownCapture={onKeyGrab} onValueChange={onSlide} onValueCommit={() => (grab.current = null)} color={getPresetAccent(null).bg} />
+              <Slider aria-label={t`Pages to convert`} thumbLabels={[t`From page`, t`To page`]} min={1} max={total} step={1} minStepsBetweenThumbs={0} value={[start, end]} onPointerDownCapture={onGrab} onKeyDownCapture={onKeyGrab} onValueChange={onSlide} onValueCommit={() => (grab.current = null)} color={getPresetAccent(null).bg} />
               <span className="text-[12.5px] font-medium tabular-nums text-muted-foreground">
                 <Plural value={count} one="# page" other="# pages" />
               </span>

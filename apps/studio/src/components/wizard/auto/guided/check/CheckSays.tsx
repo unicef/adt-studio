@@ -10,7 +10,7 @@ import { useWizardForm } from "../../../core/wizardForm"
 import { useBookCreation } from "../../../core/useBookCreation"
 import type { Derived } from "../shared/useAnswers"
 import { Chip } from "../shared/bubbles"
-import { ASK_WHY, KIND_SAYS } from "../shared/words"
+import { ASK_WHY, KIND_SAYS, QUESTION_SHORT } from "../shared/words"
 import { confirmedVariety, LARGE_BOOK, screenFacts, type ScreenId } from "./screens"
 import { useBookLanguage } from "./screens/LanguageScreen"
 import { sampleRange, sampleWhy, useFirstBook } from "./sample"
@@ -94,7 +94,7 @@ function LanguageSays({ rec }: { rec: SetupRecommendation }) {
 }
 
 function Says({ rec, derived, screen, file, pageCount }: Props) {
-  const { i18n } = useLingui()
+  const { i18n, t } = useLingui()
   const asked = screenFacts(rec, derived.current, screen).find((f) => f.ask)
   const ask = asked?.askReason ? ASK_WHY[asked.askReason] : undefined
   const why = (rule: string | undefined) => (rule && RULE_WHY[rule] ? i18n._(RULE_WHY[rule]!) : null)
@@ -166,7 +166,10 @@ function Says({ rec, derived, screen, file, pageCount }: Props) {
   if (screen === "activities") {
     const facts = screenFacts(rec, derived.current, "activities").map((f) => f.id)
     const rule = facts.includes("exercises") ? derived.fromAnswers.activitiesGenerator?.rule : derived.fromAnswers.figureExtraction?.rule
-    return <p>{ask ? i18n._(ask) : why(rule)}</p>
+    // Several questions on the screen: say which one is asked.
+    const several = facts.length > 1 || derived.fromAnswers.preset?.value === "textbook"
+    const which = ask && asked && several ? i18n._(QUESTION_SHORT[asked.id]!) : null
+    return <p>{ask ? i18n._(ask) : why(rule)}{which && <> {t`It's this question: “${which}”.`}</>}</p>
   }
   return <NameSays />
 }
