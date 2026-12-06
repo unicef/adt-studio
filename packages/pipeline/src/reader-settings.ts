@@ -19,6 +19,7 @@ export function readerSettingsFromConfig(
         ...(settings.theme !== undefined ? { theme: settings.theme } : {}),
         ...(settings.icon_size !== undefined ? { iconSize: settings.icon_size } : {}),
         ...(settings.reduce_motion !== undefined ? { reduceMotion: settings.reduce_motion } : {}),
+        ...(settings.uppercase !== undefined ? { uppercase: settings.uppercase } : {}),
       }
     : undefined
   return {

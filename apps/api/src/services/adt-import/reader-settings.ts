@@ -16,8 +16,9 @@ export interface ImportedReaderSettings {
     theme?: "light" | "dark" | "system"
     icon_size?: "sm" | "md" | "lg"
     reduce_motion?: boolean
+    uppercase?: boolean
   }
-  locked_settings?: Array<"dockLayout" | "theme" | "iconSize" | "reduceMotion">
+  locked_settings?: Array<"dockLayout" | "theme" | "iconSize" | "reduceMotion" | "uppercase">
 }
 
 const DOCK_FIELDS = {
@@ -27,7 +28,7 @@ const DOCK_FIELDS = {
 }
 const Theme = z.enum(["light", "dark", "system"])
 const IconSize = z.enum(["sm", "md", "lg"])
-const LockedSetting = z.enum(["dockLayout", "theme", "iconSize", "reduceMotion"])
+const LockedSetting = z.enum(["dockLayout", "theme", "iconSize", "reduceMotion", "uppercase"])
 
 export function importedReaderSettings(runtimeConfig: unknown): ImportedReaderSettings {
   const config = asRecord(runtimeConfig)
@@ -50,6 +51,7 @@ export function importedReaderSettings(runtimeConfig: unknown): ImportedReaderSe
     const iconSize = IconSize.safeParse(defaults.iconSize)
     if (iconSize.success) settings.icon_size = iconSize.data
     if (typeof defaults.reduceMotion === "boolean") settings.reduce_motion = defaults.reduceMotion
+    if (typeof defaults.uppercase === "boolean") settings.uppercase = defaults.uppercase
     if (Object.keys(settings).length > 0) result.default_settings = settings
   }
 

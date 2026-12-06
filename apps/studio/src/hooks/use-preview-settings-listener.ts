@@ -20,6 +20,7 @@ export interface CapturedSettings {
   theme?: "light" | "dark" | "system"
   iconSize?: "sm" | "md" | "lg"
   reduceMotion?: boolean
+  uppercase?: boolean
 }
 
 const MESSAGE_TYPE = "adt-runtime/preview-settings"

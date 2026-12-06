@@ -149,6 +149,23 @@ describe("AppConfig", () => {
 
 })
 
+describe("reader settings: uppercase", () => {
+  const base = { structure_types: { paragraph: "Paragraph" }, role_types: { heading: "Heading" } }
+
+  it("AC-14: the config accepts a boolean uppercase default and lock", () => {
+    const result = AppConfig.safeParse({
+      ...base,
+      default_settings: { uppercase: true },
+      locked_settings: ["uppercase"],
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it("AC-14: the config rejects a non-boolean uppercase default", () => {
+    expect(AppConfig.safeParse({ ...base, default_settings: { uppercase: "yes" } }).success).toBe(false)
+  })
+})
+
 describe("ELEVENLABS_SHIPPED_VOICE_NAMES", () => {
   it("names the default voice", () => {
     expect(ELEVENLABS_SHIPPED_VOICE_NAMES[DEFAULT_ELEVENLABS_VOICE_ID]).toBe("Rachel")

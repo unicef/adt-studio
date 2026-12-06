@@ -2608,6 +2608,7 @@ export const api = {
       theme?: "light" | "dark" | "system"
       iconSize?: "sm" | "md" | "lg"
       reduceMotion?: boolean
+      uppercase?: boolean
     },
   ) => {
     const body: Record<string, unknown> = {}

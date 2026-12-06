@@ -461,6 +461,15 @@ image_filters:
 #   theme: dark          # light | dark | system
 #   icon_size: md        # sm | md | lg
 #   reduce_motion: false
+#   uppercase: false     # draw all text in capitals (lock key: uppercase)
+#
+# `uppercase` is display only and not locked by default. While it is on:
+# scientific names and units lose their capitals; a page that asks learners to
+# check their own capitals cannot be done; German `ß` and Greek accents are
+# drawn without the letters a learner would copy, so typing what they see can
+# be graded wrong; custom activities generated before this setting existed may
+# still check capitals; and Chromium-based screen readers receive the capitals.
+# Maths, inline SVG and code keep their case. Lock it off for such a book.
 
 locked_settings:
   - dockLayout

@@ -40,6 +40,17 @@ describe("importedReaderSettings", () => {
     })
   })
 
+  it("AC-16: import keeps a valid uppercase setting and drops an invalid one", () => {
+    expect(importedReaderSettings({
+      defaultSettings: { uppercase: true },
+      lockedSettings: ["uppercase"],
+    })).toEqual({
+      default_settings: { uppercase: true },
+      locked_settings: ["uppercase"],
+    })
+    expect(importedReaderSettings({ defaultSettings: { uppercase: "yes" }, lockedSettings: ["upperCase"] })).toEqual({})
+  })
+
   it("adds nothing when the export has no reader settings", () => {
     expect(importedReaderSettings({})).toEqual({})
     expect(importedReaderSettings(null)).toEqual({})

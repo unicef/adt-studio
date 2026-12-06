@@ -137,8 +137,9 @@ export interface PackageAdtWebOptions {
     theme?: "light" | "dark" | "system"
     iconSize?: "sm" | "md" | "lg"
     reduceMotion?: boolean
+    uppercase?: boolean
   }
-  lockedSettings?: ("dockLayout" | "theme" | "iconSize" | "reduceMotion")[]
+  lockedSettings?: ("dockLayout" | "theme" | "iconSize" | "reduceMotion" | "uppercase")[]
   fixedLayout?: boolean
   /** `reflowable_font` config value (font id or "auto"). Selects the reflowable
    *  base font; ignored for fixed-layout books. */

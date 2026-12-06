@@ -67,6 +67,7 @@ export interface ExportDefaultSettings {
   theme?: "light" | "dark" | "system"
   iconSize?: "sm" | "md" | "lg"
   reduceMotion?: boolean
+  uppercase?: boolean
 }
 
 /** What the rebuild had to leave out of the exported bundle. */

@@ -37,6 +37,7 @@ function readFirstPage(dir: string): string {
   return fs.readFileSync(path.join(dir, pages[0].href), "utf-8")
 }
 import { deriveQuizPalette } from "../quiz-palette.js"
+import { readerSettingsFromConfig } from "../reader-settings.js"
 
 function createMockStorage(
   pages: PageData[],
@@ -2607,6 +2608,29 @@ describe("packageAdtWeb", () => {
       "iconSize",
       "reduceMotion",
     ])
+  })
+
+  it("AC-15: the export writes the uppercase default and lock", async () => {
+    const bookDir = path.join(tmpDir, "book")
+    const webAssetsDir = path.join(tmpDir, "assets-web")
+    fs.mkdirSync(bookDir, { recursive: true })
+    createWebAssets(webAssetsDir)
+
+    await packageAdtWeb(createMinimalStorage(), {
+      bookDir,
+      label: "book",
+      language: "en",
+      outputLanguages: ["en"],
+      title: "Book",
+      webAssetsDir,
+      ...readerSettingsFromConfig({ default_settings: { uppercase: true }, locked_settings: ["uppercase"] }),
+    })
+
+    const configJson = JSON.parse(
+      fs.readFileSync(path.join(bookDir, "adt", "assets", "config.json"), "utf-8"),
+    ) as { defaultSettings: { uppercase: boolean }; lockedSettings: string[] }
+    expect(configJson.defaultSettings.uppercase).toBe(true)
+    expect(configJson.lockedSettings).toEqual(["uppercase"])
   })
 
   it("omits defaultSettings and lockedSettings when not provided", async () => {

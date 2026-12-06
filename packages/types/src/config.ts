@@ -407,10 +407,11 @@ export const AppConfig = z
         theme: z.enum(["light", "dark", "system"]).optional(),
         icon_size: z.enum(["sm", "md", "lg"]).optional(),
         reduce_motion: z.boolean().optional(),
+        uppercase: z.boolean().optional(),
       })
       .optional(),
     locked_settings: z
-      .array(z.enum(["dockLayout", "theme", "iconSize", "reduceMotion"]))
+      .array(z.enum(["dockLayout", "theme", "iconSize", "reduceMotion", "uppercase"]))
       .optional(),
     accessibility_assessment: AccessibilityAssessmentConfig.optional(),
     reviewer_validation: ReviewerValidationConfig.optional(),
