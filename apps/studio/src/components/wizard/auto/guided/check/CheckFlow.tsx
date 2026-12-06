@@ -22,7 +22,7 @@ import { ErrorDetails } from "../../errors/ErrorState"
 import type { CreateRun } from "../shared/useCreateRun"
 import { PagesScreen } from "./screens/PagesScreen"
 import { SpreadsScreen } from "./screens/SpreadsScreen"
-import { activitiesQuestions, activityFacts, bookLanguage, confirmedVariety, screenFacts, screenSure, type ScreenId } from "./screens"
+import { activitiesQuestions, activityFacts, barLeads, barMode, bookLanguage, confirmedVariety, screenFacts, screenSure, type BarMode, type ScreenId } from "./screens"
 import { focusVariety, varietyMissing } from "./screens/LanguageChoice"
 import { layoutAsked } from "./screens/LookDecision/decide"
 import { useStore } from "@tanstack/react-form"
@@ -34,6 +34,21 @@ const HEADING = "gd-check-title"
 
 /** How long a new screen ignores its button, so a double-click never presses the next screen's (or creates the book). */
 const SETTLE_MS = 500
+
+/**
+ * The bar's button per mode (barMode): its icon, its label, and the key that replays the label's
+ * entrance when it changes. "Back to the summary" has the screen's own icon (a check when it's sure).
+ */
+const BAR: Record<Exclude<BarMode, "open">, { icon?: ReactNode; label: ReactNode; key: string }> = {
+  variety: { icon: <Languages className="size-4" />, label: <Trans>Pick the variety</Trans>, key: "leads" },
+  "variety-back": { icon: <ArrowLeft className="size-4" />, label: <Trans>Pick the variety</Trans>, key: "leads" },
+  layout: { icon: <LayoutTemplate className="size-4" />, label: <Trans>Pick the layout</Trans>, key: "layout" },
+  "layout-back": { icon: <ArrowLeft className="size-4" />, label: <Trans>Pick the layout</Trans>, key: "layout" },
+  create: { icon: <Sparkles className="size-4" />, label: <Trans>Set up book</Trans>, key: "last" },
+  return: { label: <Trans>Back to the summary</Trans>, key: "return" },
+  sure: { icon: <CheckIcon className="size-4" />, label: <Trans>Looks right</Trans>, key: "sure" },
+  go: { label: <Trans>Continue</Trans>, key: "go" },
+}
 
 /** Enter moves on unless focus is in a field or on something Enter already presses. */
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS selector
@@ -80,14 +95,13 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
   const editing = useStore(form.store, (st) => st.values.editingLanguage).trim()
   // A variety the book itself confirms (pt-BR read on the pages and in its text) needs no pick.
   const noVariety = varietyMissing(editing || confirmedVariety(rec) || "", bookLanguage(rec))
-  // Until it's picked, the button leads there instead of going on (on Language: it takes focus to
-  // the varieties; on the summary, if Language was skipped: back to Language). It never sits disabled.
-  const blocked = noVariety && (at === "language" || last)
   // The same for the page layout when the engine was unsure of it (the Look chat): until one is
-  // confirmed, the button leads to the chat (on Look: into it; on the summary: back to Look).
+  // confirmed, the button leads to the chat. Until a missing pick is made, the button leads there
+  // instead of going on (barMode); it never sits disabled.
   const noLayout = layoutAsked(rec, derived.current) && !chat.confirmedRenderStrategy
-  const layoutBlocked = !blocked && noLayout && (at === "look" || last)
-  const leads = blocked || layoutBlocked
+  const sure = at !== "pages" && !(at === "language" && noVariety) && screenSure(rec, derived.current, at)
+  const mode = barMode({ at, noVariety, noLayout, returning: check.returning, sure, ended: !!ended })
+  const leads = barLeads(mode)
   // The moment the variety is picked, the button that just woke up pulses once.
   const [woke, setWoke] = useState(false)
   const wasBlocked = useRef(leads)
@@ -100,7 +114,6 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
     }
     wasBlocked.current = leads
   }, [leads])
-  const sure = at !== "pages" && !(at === "language" && noVariety) && screenSure(rec, derived.current, at)
   const create = useCreate(onCreate)
   const heading = useRef<HTMLHeadingElement>(null)
   const moved = useRef(false)
@@ -137,22 +150,25 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
   // Leaving Pages puts a typed range in order (as leaving its field does).
   const settle = () => at === "pages" && settleRange(form, pageCount)
   const primary = () => {
-    if (last && ended) return ended.run.status === "done" ? ended.onOpen() : undefined
+    if (mode === "open") return ended!.run.status === "done" ? ended!.onOpen() : undefined
     if (locked || performance.now() - since.current < SETTLE_MS) return
-    if (blocked) {
-      if (last) check.go("language", true)
-      else focusVariety()
-      return
+    switch (mode) {
+      case "variety":
+        return focusVariety()
+      case "variety-back":
+        return check.go("language", true)
+      case "layout": {
+        // The chat's next step; while the assistant is typing or an answer is on its way, the thread itself.
+        const step = document.querySelector<HTMLElement>("[data-look-next]:not(:disabled)") ?? document.querySelector<HTMLElement>("[data-look-log]")
+        step?.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" })
+        step?.focus({ preventScroll: true })
+        return
+      }
+      case "layout-back":
+        return check.go("look", true)
+      case "create":
+        return create()
     }
-    if (layoutBlocked) {
-      if (last) return check.go("look", true)
-      // The chat's next step; while the assistant is typing or an answer is on its way, the thread itself.
-      const step = document.querySelector<HTMLElement>("[data-look-next]:not(:disabled)") ?? document.querySelector<HTMLElement>("[data-look-log]")
-      step?.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" })
-      step?.focus({ preventScroll: true })
-      return
-    }
-    if (last) return create()
     // The answers on this screen are settled now (the guess, unless another was picked).
     for (const f of screenFacts(rec, derived.current, at)) if (f.ask && !(f.id in chat.answers)) chat.answer(f.id, derived.current[f.id])
     settle()
@@ -249,8 +265,8 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
         {body}
       </div>
       {/* The bar stays at the bottom of the window, so the button never moves; the space above keeps it off the content. */}
-      {run && ended ? (
-        <EndBar run={run} status={status} onOpen={ended.onOpen} cheer={!!cheer} />
+      {mode === "open" ? (
+        <EndBar run={ended!.run} status={status} onOpen={ended!.onOpen} cheer={!!cheer} />
       ) : (
       <>
       <div aria-hidden style={{ height: barH }} />
@@ -267,7 +283,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
             {/* On the summary, why the button goes back: next to it, where the eye goes to continue. */}
             {leads && last && (
               <span id="gd-blocked" className="text-[13.5px] font-medium text-[var(--lc-accent-text)]">
-                {blocked ? <Trans>The book&apos;s language needs its variety.</Trans> : <Trans>The page layout needs your pick.</Trans>}
+                {mode === "variety-back" ? <Trans>The book&apos;s language needs its variety.</Trans> : <Trans>The page layout needs your pick.</Trans>}
               </span>
             )}
             {!last && !check.returning && !leads && (
@@ -280,11 +296,12 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
               disabled={locked}
               describedBy={leads && last ? "gd-blocked" : undefined}
               pulse={woke}
-              icon={leads ? last ? <ArrowLeft className="size-4" /> : blocked ? <Languages className="size-4" /> : <LayoutTemplate className="size-4" /> : last ? <Sparkles className="size-4" /> : sure ? <CheckIcon className="size-4" /> : undefined}
+              icon={mode === "return" ? (sure ? BAR.sure.icon : undefined) : BAR[mode].icon}
               className={cn(LC_PRIMARY, "min-w-[148px] lg:h-12 lg:min-w-[168px] lg:px-7 lg:text-[15.5px]")}
             >
-              <span key={blocked ? "leads" : layoutBlocked ? "layout" : last ? "last" : check.returning ? "return" : sure ? "sure" : "go"} className="gd-bar-in">
-                {blocked ? <Trans>Pick the variety</Trans> : layoutBlocked ? <Trans>Pick the layout</Trans> : last ? <Trans>Set up book</Trans> : check.returning ? <Trans>Back to the summary</Trans> : sure ? <Trans>Looks right</Trans> : <Trans>Continue</Trans>}
+              {/* A missing pick keeps its label (and its key) whether it's asked for here or from the summary. */}
+              <span key={BAR[mode].key} className="gd-bar-in">
+                {BAR[mode].label}
               </span>
             </PrimaryButton>
           </div>

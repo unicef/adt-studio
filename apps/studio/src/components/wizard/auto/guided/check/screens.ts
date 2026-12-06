@@ -143,3 +143,29 @@ export function moveCheck(state: CheckState, action: CheckAction, screens: Scree
       return { at: last, done: add(state.done, ...screens.filter((s) => s !== last)), back: null }
   }
 }
+
+/**
+ * What Check's bottom bar does on this screen, in the order the rules win:
+ * - `open`: Set up book was pressed; the summary's button opens the book.
+ * - `variety` / `variety-back`: the book's language needs its variety picked first (on Language:
+ *   the button takes focus there; on the summary: back to Language). This comes before the layout.
+ * - `layout` / `layout-back`: the Look chat's layout isn't confirmed yet (on Look: into the chat; on
+ *   the summary: back to Look).
+ * - `create`: the summary's Set up book.
+ * - `return`: back to the summary after an Edit from it.
+ * - `sure` ("Looks right") or `go` ("Continue").
+ */
+export type BarMode = "open" | "variety" | "variety-back" | "layout" | "layout-back" | "create" | "return" | "sure" | "go"
+
+export function barMode(s: { at: ScreenId; noVariety: boolean; noLayout: boolean; returning: boolean; sure: boolean; ended: boolean }): BarMode {
+  const last = s.at === "name"
+  if (last && s.ended) return "open"
+  if (s.noVariety && (s.at === "language" || last)) return last ? "variety-back" : "variety"
+  if (s.noLayout && (s.at === "look" || last)) return last ? "layout-back" : "layout"
+  if (last) return "create"
+  if (s.returning) return "return"
+  return s.sure ? "sure" : "go"
+}
+
+/** Whether the bar's button leads to a pick that's missing instead of going on. */
+export const barLeads = (mode: BarMode) => mode === "variety" || mode === "variety-back" || mode === "layout" || mode === "layout-back"
