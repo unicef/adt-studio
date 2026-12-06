@@ -417,6 +417,8 @@ export {
   assertQuizIdCapacity,
 } from "./quiz.js"
 
+export { ContentFrame } from "./content-frame.js"
+
 export {
   TextCatalogEntry,
   TextCatalogOutput,

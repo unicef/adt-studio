@@ -37,12 +37,14 @@ export function seedFromArchive(
   booksDir: string,
   sourceFileName?: string,
   activityDecisions?: ReadonlyArray<{ sectionId: string; type: string | null }>,
+  options: { keepEditedLayouts?: boolean } = {},
 ): ImportedAdtSeedResult {
   const bundle = readAdtBundle(zipBuffer)
   const files = extractAdtBundleArchiveFiles(zipBuffer)
   return seedImportedAdtProject(bundle.manifest.book.label, booksDir, bundle, files, {
     sourceFileName,
     activityDecisions,
+    ...options,
   })
 }
 
@@ -535,4 +537,81 @@ export function makeBundleWithFillInTheBlankAnswers(): Buffer {
   texts.pg002_p000 = "2 + 2 = [[blank:item-1]] and 3 + 4 = [[blank:item-2]]"
   files["content/i18n/en/texts.json"] = json(texts)
   return Buffer.from(zipSync(files))
+}
+
+export const FRAMED_READING_CLASSES = "container mx-auto max-w-5xl bg-white rounded-lg px-24 max-lg:px-12 pt-12 pb-12"
+export const FRAMED_SECOND_CLASSES = "container content mx-auto max-w-4xl p-6 bg-white"
+
+/** SPEC-0032: a small reflowable book as an outside tool might hand it over: two framed
+ * reading pages and a quiz, with no fingerprints. */
+export function makeFramedBundle(): Buffer {
+  const texts = {
+    pg001_n001: "Biomes of America",
+    pg002_n001: "Types of biomes",
+    qz001_que: "Which biome is driest?",
+    qz001_o0: "Rainforest",
+    qz001_o0_exp: "Not quite.",
+    qz001_o1: "Desert",
+    qz001_o1_exp: "Correct!",
+    qz001_o2: "Tundra",
+    qz001_o2_exp: "Try again.",
+  }
+  const page = (frame: string, sectionId: string, nodeId: string, text: string) => `<!doctype html><html><head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+  </head><body class="min-h-screen flex items-center justify-center"><main class="w-full">
+    <div id="content" class="${frame} opacity-0">
+      <section data-section-id="${sectionId}" data-section-type="text_only">
+        <p data-id="${nodeId}">${text}</p>
+      </section>
+    </div>
+  </main></body></html>`
+  return Buffer.from(zipSync({
+    "manifest.json": json({
+      formatVersion: 1,
+      editingContract: {
+        version: 2,
+        pageOrder: [
+          { sectionId: "pg001_sec001", href: "pg001_sec001.html" },
+          { sectionId: "pg002_sec001", href: "pg002_sec001.html" },
+          { sectionId: "qz001", href: "qz001.html" },
+        ],
+        pageDataIds: {
+          "pg001_sec001.html": ["pg001_n001"],
+          "pg002_sec001.html": ["pg002_n001"],
+          "qz001.html": ["qz001_que"],
+        },
+        activities: [{ sectionId: "qz001", href: "qz001.html", type: "activity_quiz" }],
+        nonActivities: [],
+      },
+      book: { label: "biomes", title: "Biomes" },
+      languages: { source: "en", output: ["en"] },
+      baselines: { glossary: null, tocGeneration: null, textCatalogTranslations: {} },
+      textCatalog: { version: 1, idFingerprint: sha256(Object.keys(texts)) },
+      translatableText: { idFingerprint: sha256(Object.keys(texts)) },
+    }),
+    "assets/config.json": json({
+      title: "Biomes",
+      bundleVersion: "1",
+      languages: { available: ["en"], default: "en" },
+      features: { activities: true },
+    }),
+    "content/pages.json": json([
+      { section_id: "pg001_sec001", href: "pg001_sec001.html", page_number: 1 },
+      { section_id: "pg002_sec001", href: "pg002_sec001.html", page_number: 2 },
+      { section_id: "qz001", href: "qz001.html" },
+    ]),
+    "content/toc.json": json([]),
+    "content/i18n/en/texts.json": json(texts),
+    "images/pg001_im001.png": onePixelPng,
+    "pg001_sec001.html": strToU8(page(FRAMED_READING_CLASSES, "pg001_sec001", "pg001_n001", texts.pg001_n001)),
+    "pg002_sec001.html": strToU8(page(FRAMED_SECOND_CLASSES, "pg002_sec001", "pg002_n001", texts.pg002_n001)),
+    "qz001.html": strToU8(`<!doctype html><html><body><main class="w-full">
+    <div id="content" class="container content mx-auto w-full min-h-screen px-8 py-8 flex items-center justify-center opacity-0">
+      <section data-section-id="qz001" data-section-type="activity_quiz">
+        <p data-id="qz001_que">${texts.qz001_que}</p>
+      </section>
+    </div>
+    <script>window.correctAnswers = JSON.parse('{"qz001_o0":false,"qz001_o1":true,"qz001_o2":false}')</script>
+  </main></body></html>`),
+  }))
 }

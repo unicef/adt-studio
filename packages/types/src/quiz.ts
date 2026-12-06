@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { AuthoredContent } from "./content-authorship.js"
+import { ContentFrame } from "./content-frame.js"
 
 /** IDs retain their three-digit minimum padding and grow without renumbering. */
 export const MAX_QUIZ_SEQ = Number.MAX_SAFE_INTEGER
@@ -58,6 +59,12 @@ export const Quiz = AuthoredContent.extend({
   options: z.array(QuizOption).length(3),
   answerIndex: z.number().int().min(0).max(2),
   reasoning: z.string(),
+  /**
+   * The quiz page's `#content` framing an imported ADT carried, kept only when
+   * the author chose to keep layouts edited outside Studio (SPEC-0032 D1).
+   * Absent means Studio's own quiz template.
+   */
+  contentFrame: ContentFrame.optional(),
 })
 export type Quiz = z.infer<typeof Quiz>
 

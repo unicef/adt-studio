@@ -31,6 +31,8 @@ export interface ImportedAdtCurrent {
   seededFeatures?: string[]
   /** Sign-language video ids the import adopted; a replay skips deleted ones. */
   signLanguageVideoIds?: string[]
+  /** Whether the author kept `#content` framing edited outside Studio (SPEC-0032 D1). */
+  keepEditedLayouts?: boolean
   /** Set while a projection replay runs; a crash leaves it for the next start to resume. */
   projectionInProgress?: boolean
 }

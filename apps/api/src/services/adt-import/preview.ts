@@ -1,6 +1,7 @@
 import { detectBundleReflowableFont, normalizeLocale, readAdtAgentGuideTemplate } from "@adt/pipeline"
 import { REFLOWABLE_FONTS, resolveReflowableFont, type AdtBundleImportPreview, type AdtImportFeatureRecovery } from "@adt/types"
 
+import { editedContentFramePages } from "./content-frames.js"
 import { extractAdtBundleArchiveFiles, readAdtBundle, type ReadAdtBundle } from "./bundle-reader.js"
 import { analyzeImportedActivities } from "./activity-reconciliation.js"
 import { collectAdtImportIssues, summarizeAdtImportIssues } from "./compatibility.js"
@@ -212,6 +213,7 @@ export function previewAdtRecoveryImport(
     exportComparisonStatus: compareWithExportBaseline(bundle),
     ...(bundle.presentation.fixedLayout ? {} : { bookFont: previewBookFont(bundle) }),
     activityReview,
+    editedLayoutPages: editedContentFramePages(bundle),
     compatibility,
     featureRecovery: planImportedFeatureRecovery(bundle, {
       captionedImageCount,

@@ -219,6 +219,13 @@ export {
 } from "./text-catalog.js"
 export { collectElementAudioTextIds } from "./element-audio-ids.js"
 export {
+  readContentFrame,
+  contentFrameFromAttributes,
+  contentFrameFingerprint,
+  contentFrameAttributes,
+  wrapInContentFrame,
+} from "./adt-round-trip/content-frame.js"
+export {
   projectImportedHtmlSection,
   createSafeImportedHtmlPreview,
   extractImportedHtmlPresentationAssets,
@@ -427,6 +434,7 @@ export {
   buildDecorativeImageIdSet,
   rewriteImageUrls,
   renderQuizHtml,
+  QUIZ_CONTENT_CLASSES,
   type QuizStyle,
   buildQuizAnswers,
   pad3,

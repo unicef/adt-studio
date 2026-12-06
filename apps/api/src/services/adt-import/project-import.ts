@@ -109,6 +109,8 @@ export function importAdtProject(
   options: {
     sourceFileName?: string
     activityDecisions?: readonly AdtActivityImportDecision[]
+    /** Keep `#content` framing edited outside Studio (SPEC-0032 D1). */
+    keepEditedLayouts?: boolean
     /** Where the book's speech configuration resolves from. Without it the
      * recovered narration keeps no input evidence (see
      * stampImportedSpeechEvidence). */
@@ -147,6 +149,8 @@ export function importAdtProject(
       projectedVersions: readReplayedNodeVersions(label, resolvedBooksDir),
       seededFeatures: readSeededImportedAdtFeatures(label, resolvedBooksDir, bundle),
       signLanguageVideoIds: readSignLanguageVideoIds(label, resolvedBooksDir),
+      // A projection replay keeps or drops the same edited framing.
+      keepEditedLayouts: options.keepEditedLayouts === true,
     })
     // Last write: until this marker is gone the directory stays hidden from
     // `listBooks`, so an interrupted import never leaves a usable-looking book.

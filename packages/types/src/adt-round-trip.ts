@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { ContentFrame } from "./content-frame.js"
 import { BookLabel } from "./book.js"
 import { AdtExportLineage } from "./project-identity.js"
 
@@ -169,6 +170,14 @@ export const AdtRoundTripManifest = z.object({
      * Optional: older exports have none and keep the catalog description.
      */
     imageAltFingerprints: z.record(z.string().min(1), TextFingerprint).optional(),
+    /**
+     * Per page href, the framing its `#content` element carried as exported
+     * (SPEC-0032 D1), or null for none. Import keeps framing that still
+     * matches without asking; a changed one only with the author's opt-in, and
+     * otherwise goes back to this one. Optional: older exports fall back to the
+     * whole-page fingerprint.
+     */
+    contentFrames: z.record(z.string().min(1), ContentFrame.nullable()).optional(),
   }).strict().optional(),
 }).strict().superRefine((manifest, ctx) => {
   const output = new Set(manifest.languages.output)
@@ -387,6 +396,10 @@ export const AdtBundleImportPreview = z.object({
    * fixed-layout book, whose fonts are set per element. */
   bookFont: z.object({ family: z.string(), detected: z.boolean() }).optional(),
   activityReview: AdtImportedActivityReview,
+  /** Pages whose `#content` framing (width, padding, background) was edited
+   * outside Studio. The import keeps it only when the author opts in
+   * (SPEC-0032 D1). Optional: older previews have none. */
+  editedLayoutPages: z.array(z.object({ sectionId: z.string(), href: z.string() })).optional(),
   compatibility: AdtImportCompatibility,
   /** Per-feature outcome of this import, keyed by pipeline stage slug. Features
    * the archive does not have at all are absent from the map. */

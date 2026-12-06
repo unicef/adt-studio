@@ -1,5 +1,5 @@
 import { recoverImportedQuiz } from "@adt/pipeline"
-import { QuizGenerationOutput, QuizId } from "@adt/types"
+import { QuizGenerationOutput, QuizId, type ContentFrame } from "@adt/types"
 
 import { readAdtBundle, type ReadAdtBundle } from "./bundle-reader.js"
 import { pageIdFromSection } from "./catalog.js"
@@ -17,6 +17,8 @@ import { pageIdFromSection } from "./catalog.js"
 export function recoverImportedQuizzes(
   bundle: ReturnType<typeof readAdtBundle>,
   sourceTexts: Record<string, string>,
+  /** Per page href, the `#content` framing to keep (SPEC-0032 D1). */
+  contentFrames: ReadonlyMap<string, ContentFrame> = new Map(),
 ): { quizzes: QuizGenerationOutput["quizzes"]; declaredCount: number } {
   const quizzes: QuizGenerationOutput["quizzes"] = []
   let declaredCount = 0
@@ -58,6 +60,7 @@ export function recoverImportedQuizzes(
       options: recovered.options,
       answerIndex: recovered.answerIndex,
       reasoning: "Recovered from the exported ADT quiz page and its text catalog.",
+      ...(contentFrames.has(page.href) ? { contentFrame: contentFrames.get(page.href) } : {}),
     })
     covered = []
   })

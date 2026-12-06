@@ -6,6 +6,7 @@ import {
   projectImportedHtmlSection,
   recoverImportedActivityAnswers,
   rewriteRenderedIdentityReferences,
+  wrapInContentFrame,
   type ImportedFixedLayoutProjection,
 } from "@adt/pipeline"
 import { createBookStorage } from "@adt/storage"
@@ -14,6 +15,7 @@ import {
   EDITABLE_ACTIVITY_NODE,
   ImageCaptioningOutput,
   type AdtImportedActivityReview,
+  type ContentFrame,
   type EditableActivity,
 } from "@adt/types"
 
@@ -38,6 +40,8 @@ export function seedImportedStoryboard(
   activityOverrides: ReadonlyMap<string, string> = new Map(),
   activityReview?: AdtImportedActivityReview,
   activityDecisions: readonly AdtActivityImportDecision[] = [],
+  /** Per page href, the `#content` framing to keep (SPEC-0032 D1). */
+  contentFrames: ReadonlyMap<string, ContentFrame> = new Map(),
 ): { fixedLayoutPageCount: number } {
   const imageUrlPrefix = `/api/books/${encodeURIComponent(label)}/images`
   const grouped = new Map<string, Array<{
@@ -176,9 +180,14 @@ export function seedImportedStoryboard(
                 sectionIndex,
                 sectionType: entry.projection.sectionType,
                 reasoning: "Imported HTML is the canonical storyboard source.",
-                html: activityIds.size > 0
-                  ? rewriteRenderedIdentityReferences(entry.projection.html, activityIds)
-                  : entry.projection.html,
+                // Stored the way Studio's own renders are: the page's
+                // `#content` framing around its section.
+                html: wrapInContentFrame(
+                  activityIds.size > 0
+                    ? rewriteRenderedIdentityReferences(entry.projection.html, activityIds)
+                    : entry.projection.html,
+                  contentFrames.get(entry.href),
+                ),
                 ...(activityAnswers ? { activityAnswers } : {}),
               }
             }),

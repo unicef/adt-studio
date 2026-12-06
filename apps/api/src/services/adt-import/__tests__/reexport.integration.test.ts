@@ -15,7 +15,10 @@ import { readAdtBundle } from "../bundle-reader.js"
 import { previewAdtRecoveryImport } from "../preview.js"
 import { importAdtProject } from "../project-import.js"
 import {
+  FRAMED_READING_CLASSES,
+  exportedThenEdited,
   makeBundleWithFillInTheBlankAnswers,
+  makeFramedBundle,
   makeCurrentBundleWithExternallyAddedPage,
   makeFixedLayoutBundle,
   renameInArchive,
@@ -93,6 +96,13 @@ describe("import, then export again", () => {
   })
 
   // #1198: the reader's defaults and locks survive the round trip.
+  it("AC-1: keeps each untouched page's #content framing (SPEC-0032)", async () => {
+    // An older export: whole-page fingerprints, every page untouched.
+    const exported = await importThenExport(exportedThenEdited(makeFramedBundle()))
+    const page = readAdtBundle(exported).pageHtml["pg001_sec001.html"]
+    expect(page).toContain(`<div id="content" class="${FRAMED_READING_CLASSES} opacity-0">`)
+  })
+
   it("keeps the reader's default and locked settings", async () => {
     const files = unzipSync(makeCurrentBundleWithExternallyAddedPage())
     const config = JSON.parse(new TextDecoder().decode(files["assets/config.json"]))

@@ -111,10 +111,13 @@ export function useImportAdtProject() {
     mutationFn: ({
       zip,
       activityDecisions,
+      keepEditedLayouts = false,
     }: {
       zip: File
       activityDecisions: Array<{ sectionId: string; type: string | null }>
-    }) => api.importAdtProject(zip, activityDecisions),
+      /** Keep page layouts edited outside Studio (SPEC-0032 D1). */
+      keepEditedLayouts?: boolean
+    }) => api.importAdtProject(zip, activityDecisions, keepEditedLayouts),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["books"] })
     },

@@ -22,6 +22,7 @@ import {
 } from "../catalog.js"
 import { AdtImportError } from "../error.js"
 import { FIXED_LAYOUT_CONFIG } from "../fixed-layout.js"
+import { keptContentFrames } from "../content-frames.js"
 import { ADT_IMPORT_IN_PROGRESS_MARKER } from "../marker.js"
 
 import { seedImportedCoreTts } from "./core-tts.js"
@@ -50,6 +51,8 @@ export function seedImportedAdtProject(
   options: {
     sourceFileName?: string
     activityDecisions?: readonly AdtActivityImportDecision[]
+    /** Keep `#content` framing edited outside Studio (SPEC-0032 D1). */
+    keepEditedLayouts?: boolean
   } = {},
 ): ImportedAdtSeedResult {
   const activityDecisions = options.activityDecisions ?? []
@@ -138,6 +141,7 @@ export function seedImportedAdtProject(
   }
 
   const legacyRecovery = bundle.sourceFormat === "legacy-studio-export"
+  const contentFrames = keptContentFrames(bundle, options.keepEditedLayouts === true)
   seedPages(path.join(bookDir, `${label}.db`), bundle.pages, bundle.pageHtml, legacyRecovery)
   const storyboard = seedImportedStoryboard(
     label,
@@ -150,8 +154,9 @@ export function seedImportedAdtProject(
     activityOverrides,
     activityReview,
     activityDecisions,
+    contentFrames,
   )
-  seedImportedFeatures(label, booksDir, bundle, createdAt, files)
+  seedImportedFeatures(label, booksDir, bundle, createdAt, files, contentFrames)
   const hasEasyRead = seedImportedEasyRead(label, booksDir, bundle, createdAt)
   seedImportedCoreTts(label, booksDir, bundle, files, createdAt)
   seedImportedImages(label, booksDir, bundle, files)

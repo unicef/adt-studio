@@ -408,6 +408,7 @@ export function createBookRoutes(
         {
           sourceFileName: zip.name,
           activityDecisions,
+          keepEditedLayouts: formData.get("keepEditedLayouts") === "true",
           speechEvidence: { promptsDir, configPath },
         },
       )

@@ -598,6 +598,9 @@ msgstr "{count, plural, one {një kuti teksti} other {# kuti teksti}}"
 msgid "{count, plural, one {a text field} other {# text fields}}"
 msgstr "{count, plural, one {një fushë teksti} other {# fusha teksti}}"
 
+msgid "{count, plural, one {Keep the page layout edited outside Studio (# page)} other {Keep page layouts edited outside Studio (# pages)}}"
+msgstr "{count, plural, one {Ruaj faqosjen e faqes të ndryshuar jashtë Studio-s (# faqe)} other {Ruaj faqosjet e faqeve të ndryshuara jashtë Studio-s (# faqe)}}"
+
 msgid "{count, plural, one {Only that page is converted.} other {Only those # pages are converted.}}"
 msgstr "{count, plural, one {Konvertohet vetëm ajo faqe.} other {Konvertohen vetëm ato # faqe.}}"
 
@@ -16265,6 +16268,9 @@ msgstr "Mbulim i gjerë shumëgjuhësh me zëra neural për shumë lokale."
 
 msgid "Width"
 msgstr "Gjerësi"
+
+msgid "Width, padding and background. When off, these pages use the layout Studio exported."
+msgstr "Gjerësia, hapësira e brendshme dhe sfondi. Kur është e çaktivizuar, këto faqe përdorin faqosjen që eksportoi Studio."
 
 msgid "Will be discarded"
 msgstr "Do të hidhet poshtë"

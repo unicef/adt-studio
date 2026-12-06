@@ -7,6 +7,7 @@ import {
   ADT_ROUND_TRIP_FORMAT_VERSION,
   AdtRoundTripManifest,
   type AdtExportLineage,
+  type ContentFrame,
   type TextCatalogOutput,
 } from "@adt/types"
 import { DomUtils, parseDocument } from "htmlparser2"
@@ -16,6 +17,7 @@ import { getBaseLanguage } from "../language-context.js"
 import { inspectImportedActivity } from "./activity.js"
 import { isImportedFixedLayoutPage } from "./fixed-layout.js"
 import { inspectImportedHtmlContract } from "./html.js"
+import { readContentFrame } from "./content-frame.js"
 
 export interface AdtRoundTripManifestPage {
   section_id: string
@@ -117,6 +119,7 @@ export function buildAdtRoundTripManifest(
 
   const sourceTextsPath = path.join(contentDir, "i18n", language, "texts.json")
   const pageHtmlFingerprints: Record<string, string> = {}
+  const contentFrames: Record<string, ContentFrame | null> = {}
   const pageDataIds: Record<string, string[]> = {}
   const activities: Array<{ sectionId: string; href: string; type: string }> = []
   const nonActivities: Array<{ sectionId: string; href: string }> = []
@@ -128,6 +131,7 @@ export function buildAdtRoundTripManifest(
     if (!fs.existsSync(filePath)) continue
     pageHtmlFingerprints[href] = hashBuffer(fs.readFileSync(filePath))
     const html = fs.readFileSync(filePath, "utf8")
+    contentFrames[href] = readContentFrame(html)
     for (const image of DomUtils.findAll(
       (el) => el.name === "img" && Boolean(el.attribs?.["data-id"]),
       parseDocument(html).children,
@@ -195,6 +199,7 @@ export function buildAdtRoundTripManifest(
       pageHtmlFingerprints,
       textFingerprints: readTextFingerprints(contentDir, [language, ...outputLanguages]),
       imageAltFingerprints,
+      contentFrames,
     },
   })
 }

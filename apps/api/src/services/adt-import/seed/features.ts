@@ -1,6 +1,6 @@
 import { normalizeLocale } from "@adt/pipeline"
 import { createBookStorage } from "@adt/storage"
-import { ensureQuizIds, GlossaryOutput, QuizGenerationOutput, TocGenerationOutput } from "@adt/types"
+import { ensureQuizIds, GlossaryOutput, QuizGenerationOutput, TocGenerationOutput, type ContentFrame } from "@adt/types"
 
 import { readAdtBundle } from "../bundle-reader.js"
 import { pageIdFromSection } from "../catalog.js"
@@ -24,6 +24,8 @@ export function seedImportedFeatures(
   bundle: ReturnType<typeof readAdtBundle>,
   generatedAt: string,
   files?: Record<string, Uint8Array>,
+  /** Per page href, the `#content` framing to keep (SPEC-0032 D1). */
+  contentFrames: ReadonlyMap<string, ContentFrame> = new Map(),
 ): void {
   const storage = createBookStorage(label, booksDir)
   try {
@@ -71,7 +73,7 @@ export function seedImportedFeatures(
     }
 
     const sourceTexts = bundle.texts[bundle.manifest.languages.source] ?? {}
-    const { quizzes, declaredCount } = recoverImportedQuizzes(bundle, sourceTexts)
+    const { quizzes, declaredCount } = recoverImportedQuizzes(bundle, sourceTexts, contentFrames)
     // Seed only what is missing. A re-projection (see
     // `ensureImportedAdtProjectProjection`) must not replace quizzes the user
     // has edited in Studio since the import.

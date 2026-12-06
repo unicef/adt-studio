@@ -4,6 +4,7 @@ import path from "node:path"
 import { createBookStorage } from "@adt/storage"
 import { AdtActivityImportDecision, parseBookLabel, type AdtImportedActivityReview } from "@adt/types"
 
+import { keptContentFrames } from "./content-frames.js"
 import { extractAdtBundleArchiveFiles, readAdtBundle } from "./bundle-reader.js"
 import { sourceTextsWithEditedImageAlts } from "./image-alts.js"
 import { analyzeImportedActivities } from "./activity-reconciliation.js"
@@ -40,7 +41,8 @@ function readCurrentImportedAdtSource(label: string, booksDir: string): Buffer {
   }
 }
 
-export const ADT_IMPORT_PROJECTION_VERSION = 6
+// 7: imported pages keep their `#content` framing (SPEC-0032 D1).
+export const ADT_IMPORT_PROJECTION_VERSION = 7
 
 
 /**
@@ -232,6 +234,9 @@ function finishImportedAdtProjection(
     activityOverrides,
     activityReview,
     activityDecisions,
+    // Replays honour the choice made at import; an import made before the
+    // choice existed keeps Studio's own framing only.
+    keptContentFrames(bundle, current.keepEditedLayouts === true),
   )
   const generatedAt = new Date().toISOString()
   seedImportedFeatures(safeLabel, booksDir, bundle, generatedAt, files)

@@ -1521,10 +1521,12 @@ export const api = {
   importAdtProject: (
     zip: File,
     activityDecisions: Array<{ sectionId: string; type: string | null }> = [],
+    keepEditedLayouts = false,
   ) => {
     const formData = new FormData()
     formData.append("zip", zip)
     formData.append("activityDecisions", JSON.stringify(activityDecisions))
+    if (keepEditedLayouts) formData.append("keepEditedLayouts", "true")
     return request<BookSummary>("/books/import-adt", {
       method: "POST",
       body: formData,

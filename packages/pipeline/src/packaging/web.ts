@@ -103,6 +103,7 @@ import { orderTocEntries } from "../toc-reading-order.js"
 import { normalizeSectionRoles, promoteFirstHeadingToH1 } from "../html-semantics.js"
 import { escapeHtml, escapeAttr, escapeInlineScriptJson, stripXmlInvalid } from "../html-escape.js"
 import { buildTailwindCss } from "../tailwind.js"
+import { contentFrameAttributes } from "../adt-round-trip/content-frame.js"
 
 export interface PackageAdtWebOptions {
   signal?: AbortSignal
@@ -1989,6 +1990,9 @@ function bookQuizTheme(palette: QuizPalette): QuizTheme {
   }
 }
 
+/** Studio's own `#content` classes for a quiz page. */
+export const QUIZ_CONTENT_CLASSES = "container content mx-auto w-full min-h-screen px-8 py-8 flex items-center justify-center"
+
 export function renderQuizHtml(
   quiz: Quiz,
   quizId: string,
@@ -2056,10 +2060,15 @@ export function renderQuizHtml(
   }
 
   const questionText = texts.get(questionId) ?? quiz.question
+  // An imported quiz page keeps the `#content` framing the author chose to
+  // keep (SPEC-0032 D1); otherwise Studio's own template frames it.
+  const quizContentAttributes = quiz.contentFrame
+    ? contentFrameAttributes(quiz.contentFrame, ["opacity-0"])
+    : ` class="${QUIZ_CONTENT_CLASSES} opacity-0"`
 
   return `${theme.styleBlock}
 
-<div id="content" class="container content mx-auto w-full min-h-screen px-8 py-8 flex items-center justify-center opacity-0">
+<div id="content"${quizContentAttributes}>
     <section
         id="simple-main"
         data-section-type="activity_quiz"

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 import { CopyTextButton } from "./CopyTextButton"
 import { HeroBand, archiveKind } from "./HeroBand"
 import { ActivityBanner } from "./ActivityBanner"
+import { EditedLayoutChoice } from "./EditedLayoutChoice"
 import { RepairView } from "./RepairView"
 import { CheckList, FactList, FeaturesSummary, Panel, ReadinessList, StatusRow } from "./ReviewParts"
 import { previewCover, previewTitle } from "./helpers"
@@ -27,6 +28,8 @@ export function ImportReview({
   unresolvedActivityCount,
   decidedSectionIds,
   onReviewActivities,
+  keepEditedLayouts,
+  onKeepEditedLayoutsChange,
   validationError,
   rawValidationError,
   importState,
@@ -40,6 +43,9 @@ export function ImportReview({
   /** Activity pages already given a type in the dialog. */
   decidedSectionIds: ReadonlySet<string>
   onReviewActivities: () => void
+  /** Keep page layouts edited outside Studio (SPEC-0032 D1). */
+  keepEditedLayouts: boolean
+  onKeepEditedLayoutsChange: (keep: boolean) => void
   validationError: FriendlyError | null
   rawValidationError: string | null
   importState: ImportState
@@ -115,7 +121,17 @@ export function ImportReview({
           <Panel title={<Trans>Features</Trans>}><FeaturesSummary preview={preview} /></Panel>
         )}
         {model.mode === "blocked" ? null : (
-          <Panel title={<Trans>Import will</Trans>}><ReadinessList steps={model.steps} /></Panel>
+          <Panel title={<Trans>Import will</Trans>}>
+            <ReadinessList steps={model.steps} />
+            {adt?.editedLayoutPages?.length ? (
+              <EditedLayoutChoice
+                pages={adt.editedLayoutPages}
+                checked={keepEditedLayouts}
+                disabled={importing}
+                onCheckedChange={onKeepEditedLayoutsChange}
+              />
+            ) : null}
+          </Panel>
         )}
       </div>
     )

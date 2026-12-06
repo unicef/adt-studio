@@ -598,6 +598,9 @@ msgstr "{count, plural, one {une zone de texte} other {# zones de texte}}"
 msgid "{count, plural, one {a text field} other {# text fields}}"
 msgstr "{count, plural, one {un champ de texte} other {# champs de texte}}"
 
+msgid "{count, plural, one {Keep the page layout edited outside Studio (# page)} other {Keep page layouts edited outside Studio (# pages)}}"
+msgstr "{count, plural, one {Conserver la mise en page modifiée hors de Studio (# page)} other {Conserver les mises en page modifiées hors de Studio (# pages)}}"
+
 msgid "{count, plural, one {Only that page is converted.} other {Only those # pages are converted.}}"
 msgstr "{count, plural, one {Seule cette page est convertie.} other {Seules ces # pages sont converties.}}"
 
@@ -16265,6 +16268,9 @@ msgstr "Large couverture multilingue avec des voix neuronales pour de nombreux l
 
 msgid "Width"
 msgstr "Largeur"
+
+msgid "Width, padding and background. When off, these pages use the layout Studio exported."
+msgstr "Largeur, marges intérieures et arrière-plan. Désactivé, ces pages utilisent la mise en page exportée par Studio."
 
 msgid "Will be discarded"
 msgstr "Sera supprimé"

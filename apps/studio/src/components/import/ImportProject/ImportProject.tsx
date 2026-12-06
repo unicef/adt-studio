@@ -34,6 +34,8 @@ export function ImportProject() {
   const [previewError, setPreviewError] = useState<string | null>(null)
   const [previewErrorDetails, setPreviewErrorDetails] = useState<AdtImportUnreadableDetails | null>(null)
   const [activityDecisions, setActivityDecisions] = useState<Record<string, string | null>>({})
+  // Off by default: an edited layout is kept only when the author asks (SPEC-0032 D1).
+  const [keepEditedLayouts, setKeepEditedLayouts] = useState(false)
   const [activityDialogOpen, setActivityDialogOpen] = useState(false)
 
   const [previewErrorStatus, setPreviewErrorStatus] = useState<number | null>(null)
@@ -70,6 +72,7 @@ export function ImportProject() {
     setPreviewErrorDetails(null)
     setPreview(null)
     setActivityDecisions({})
+    setKeepEditedLayouts(false)
     setActivityDialogOpen(false)
     importMutation.reset()
     adtImportMutation.reset()
@@ -132,7 +135,12 @@ export function ImportProject() {
           sectionId: item.sectionId,
           type: activityDecisions[item.sectionId] ?? null,
         }))
-      adtImportMutation.mutate({ zip: zipFile, activityDecisions: decisions }, {
+      const keepLayouts = keepEditedLayouts && (preview.editedLayoutPages?.length ?? 0) > 0
+      adtImportMutation.mutate({
+        zip: zipFile,
+        activityDecisions: decisions,
+        ...(keepLayouts ? { keepEditedLayouts: true } : {}),
+      }, {
         onSuccess: openBook,
       })
       return
@@ -144,6 +152,7 @@ export function ImportProject() {
     zipFile,
     preview,
     activityDecisions,
+    keepEditedLayouts,
     importMutation,
     adtImportMutation,
     openBook,
@@ -235,6 +244,8 @@ export function ImportProject() {
               unresolvedActivityCount={unresolvedActivityCount}
               decidedSectionIds={decidedSectionIds}
               onReviewActivities={() => setActivityDialogOpen(true)}
+              keepEditedLayouts={keepEditedLayouts}
+              onKeepEditedLayoutsChange={setKeepEditedLayouts}
               validationError={friendlyPreviewValidationError}
               rawValidationError={rawPreviewValidationError}
               importState={importState}
