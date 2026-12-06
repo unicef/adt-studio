@@ -12,13 +12,25 @@ import { describe, expect, it } from "vitest"
  * or rename a key in `en`, add it to every catalog in the same change,
  * translated from where the string renders in the reader.
  *
- * This checks mechanics only (keys, empties, `${placeholders}`). It never
- * judges or produces translations.
+ * It also fails when the runtime reads a literal key that `en` lacks: those
+ * keys exist in no catalog, so every language shows the code's English
+ * fallback. This checks mechanics only (keys, empties, `${placeholders}`). It
+ * never judges or produces translations.
  */
 const CATALOG_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../../../../../assets/adt/interface_translations",
 )
+
+const SRC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
+
+function sourceFiles(dir: string): string[] {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) return sourceFiles(full)
+    return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [full] : []
+  })
+}
 
 function readCatalog(locale: string): Record<string, unknown> {
   const file = path.join(CATALOG_DIR, locale, "interface_translations.json")
@@ -60,6 +72,23 @@ describe("reader interface catalogs", () => {
       return en[key].trim() !== "" && value.trim() === ""
     })
     expect(empty, `${locale}: empty or non-string values`).toEqual([])
+  })
+
+  it("has an en entry for every key the runtime reads", () => {
+    // Literal keys passed to the translation helpers: t("k"), tr("k", "…"),
+    // translate("k"), trChain(["k1", "k2"], "…"). Keys built at runtime are not
+    // seen here; keep those in en by hand.
+    const call = /\b(?:t|tr|translate|trChain)\(\s*(\[[^\]]*\]|(["'`])([a-z0-9]+(?:-[a-z0-9]+)+)\2)/g
+    const missing = new Set<string>()
+    for (const file of sourceFiles(SRC_DIR)) {
+      for (const match of fs.readFileSync(file, "utf-8").matchAll(call)) {
+        const keys = match[1].startsWith("[")
+          ? [...match[1].matchAll(/["'`]([a-z0-9]+(?:-[a-z0-9]+)+)["'`]/g)].map((m) => m[1])
+          : [match[3]]
+        for (const key of keys) if (!(key in en)) missing.add(`${key} (${path.relative(SRC_DIR, file)})`)
+      }
+    }
+    expect([...missing].sort(), "add these keys to en and every catalog").toEqual([])
   })
 
   it.each(locales)("%s keeps every ${placeholder} of en", (locale) => {

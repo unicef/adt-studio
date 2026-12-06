@@ -44,7 +44,8 @@ caller's English `fallback`, else the raw key; there is no fallback to the
 `en` catalog. So a key added to `en` must be added, translated, to every
 catalog in the same change: `src/features/language/interface-catalogs.test.ts`
 fails when a catalog is missing a key, has one `en` no longer has, leaves a
-value empty, or changes a placeholder.
+value empty or changes a placeholder, and when the runtime calls `t`/`tr`
+with a literal key that `en` lacks.
 
 ## Production build
 
