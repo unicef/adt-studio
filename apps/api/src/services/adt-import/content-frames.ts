@@ -1,8 +1,10 @@
 import {
   QUIZ_CONTENT_CLASSES,
   contentFrameFingerprint,
+  expandImportedStepperShell,
   isImportedFixedLayoutPage,
   readContentFrame,
+  sanitizeContentFrame,
 } from "@adt/pipeline"
 import { QuizId, type ContentFrame } from "@adt/types"
 
@@ -45,7 +47,9 @@ function isQuizPage(sectionId: string): boolean {
  *   is Studio's; an edited page's original framing is unknown.
  * - Without any fingerprint the framing counts as edited.
  *
- * Fixed-layout pages are left out: their `#content` is imported on its own path.
+ * Left out: fixed-layout pages, whose `#content` is imported on its own path,
+ * and step-by-step activities, whose output replaces the stored page when it
+ * renders, so a kept framing would never ship (SPEC-0032 D1).
  */
 export function analyzeImportedContentFrames(bundle: ReadAdtBundle): ImportedContentFrame[] {
   const frozen = bundle.manifest.frozen
@@ -55,11 +59,13 @@ export function analyzeImportedContentFrames(bundle: ReadAdtBundle): ImportedCon
   return bundle.pages.flatMap((page) => {
     const html = bundle.pageHtml[page.href]
     if (html === undefined || isImportedFixedLayoutPage(html)) return []
+    if (expandImportedStepperShell(html, page.section_id)) return []
     const frame = readContentFrame(html)
     let studioFrame: ContentFrame | null
     let edited: boolean
     if (recorded && Object.hasOwn(recorded, page.href)) {
-      studioFrame = recorded[page.href] ?? null
+      // The record comes from the archive too, so it is sanitized like the page.
+      studioFrame = sanitizeContentFrame(recorded[page.href])
       edited = contentFrameFingerprint(frame) !== contentFrameFingerprint(studioFrame)
     } else if (Object.hasOwn(pageFingerprints, page.href) && !changedPages.has(page.href)) {
       studioFrame = frame

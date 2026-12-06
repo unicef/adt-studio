@@ -122,7 +122,12 @@ export function ImportReview({
         )}
         {model.mode === "blocked" ? null : (
           <Panel title={<Trans>Import will</Trans>}>
-            <ReadinessList steps={model.steps} />
+            {adt?.editedLayoutPages?.length ? (
+              // The list keeps its full height next to the choice; the panel scrolls.
+              <div className="flex shrink-0 flex-col"><ReadinessList steps={model.steps} /></div>
+            ) : (
+              <ReadinessList steps={model.steps} />
+            )}
             {adt?.editedLayoutPages?.length ? (
               <EditedLayoutChoice
                 pages={adt.editedLayoutPages}

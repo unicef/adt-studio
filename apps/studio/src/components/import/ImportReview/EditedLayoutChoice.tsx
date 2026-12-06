@@ -22,20 +22,21 @@ export function EditedLayoutChoice({
   return (
     <div className="flex shrink-0 flex-col gap-2 rounded-lg border border-border px-3 py-2.5">
       <div className="flex items-start justify-between gap-3">
-        <label htmlFor="keep-edited-layouts" className="flex min-w-0 flex-col gap-0.5 text-[13px]">
-          <span className="font-semibold text-foreground">
+        <div className="flex min-w-0 flex-col gap-0.5 text-[13px]">
+          <label htmlFor="keep-edited-layouts" className="font-semibold text-foreground">
             <Plural
               value={count}
               one="Keep the page layout edited outside Studio (# page)"
               other="Keep page layouts edited outside Studio (# pages)"
             />
+          </label>
+          <span id="keep-edited-layouts-hint" className="text-xs text-muted-foreground">
+            <Trans>Width, padding and background. When off, these edits aren’t kept.</Trans>
           </span>
-          <span className="text-xs text-muted-foreground">
-            <Trans>Width, padding and background. When off, these pages use the layout Studio exported.</Trans>
-          </span>
-        </label>
+        </div>
         <Switch
           id="keep-edited-layouts"
+          aria-describedby="keep-edited-layouts-hint"
           checked={checked}
           disabled={disabled}
           onCheckedChange={onCheckedChange}

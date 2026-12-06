@@ -4,6 +4,7 @@ import {
   contentFrameAttributes,
   contentFrameFingerprint,
   readContentFrame,
+  sanitizeContentFrame,
   wrapInContentFrame,
 } from "../adt-round-trip/content-frame.js"
 import { renderQuizHtml } from "../packaging/web.js"
@@ -32,6 +33,26 @@ describe("imported #content framing (SPEC-0032 D1)", () => {
       'onclick="alert(1)" dir="rtl" lang="ar" data-extra="1" data-background-color="javascript:alert(1)"',
     ].join(" ")))
     expect(frame).toEqual({ classes: ["mx-auto", "max-w-[600px]"] })
+  })
+
+  it("AC-3: keeps only layout styles, and nothing that loads a URL, hides the page or escapes", () => {
+    expect(readContentFrame(page([
+      'class="mx-auto before:[content:attr(data-x)] content-[\'x\']"',
+      'style="max-width: 40rem; background: image-set(\'https://t.example/x.png\' 1x); background-image:\\75 rl(https://t.example/y.png); display: none; visibility: hidden; opacity: 0; padding: calc(1rem + 2px)"',
+    ].join(" ")))).toEqual({ classes: ["mx-auto"], style: "max-width: 40rem; padding: calc(1rem + 2px)" })
+  })
+
+  it("AC-3: a recorded framing from outside Studio is sanitized the same way", () => {
+    expect(sanitizeContentFrame({
+      classes: ["bg-[url(https://t.example/a.png)]", "opacity-0", "max-w-3xl"],
+      style: "background:url(https://t.example/b.png)",
+      backgroundColor: "red;background-image:url(https://t.example/c.png)",
+    })).toEqual({ classes: ["max-w-3xl"] })
+  })
+
+  it("AC-3: ignores a #content on the section itself or inside it, so framing is never applied twice", () => {
+    expect(readContentFrame('<section id="content" class="container mx-auto p-6" data-section-id="pg001_sec001"><p>x</p></section>')).toBeNull()
+    expect(readContentFrame('<section data-section-id="pg001_sec001"><div id="content" class="p-6"><p>x</p></div></section>')).toBeNull()
   })
 
   it("AC-3: drops expression() and javascript: styles", () => {

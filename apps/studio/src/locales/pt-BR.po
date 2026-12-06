@@ -16267,8 +16267,8 @@ msgstr "Ampla cobertura multilíngue com vozes neurais para muitas variantes reg
 msgid "Width"
 msgstr "Largura"
 
-msgid "Width, padding and background. When off, these pages use the layout Studio exported."
-msgstr "Largura, espaçamento interno e fundo. Quando desativado, estas páginas usam o layout que o Studio exportou."
+msgid "Width, padding and background. When off, these edits aren’t kept."
+msgstr "Largura, espaçamento interno e fundo. Quando desativado, essas alterações não são mantidas."
 
 msgid "Will be discarded"
 msgstr "Será descartado"

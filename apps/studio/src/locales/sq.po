@@ -16269,8 +16269,8 @@ msgstr "Mbulim i gjerë shumëgjuhësh me zëra neural për shumë lokale."
 msgid "Width"
 msgstr "Gjerësi"
 
-msgid "Width, padding and background. When off, these pages use the layout Studio exported."
-msgstr "Gjerësia, hapësira e brendshme dhe sfondi. Kur është e çaktivizuar, këto faqe përdorin faqosjen që eksportoi Studio."
+msgid "Width, padding and background. When off, these edits aren’t kept."
+msgstr "Gjerësia, hapësira e brendshme dhe sfondi. Kur është e çaktivizuar, këto ndryshime nuk ruhen."
 
 msgid "Will be discarded"
 msgstr "Do të hidhet poshtë"

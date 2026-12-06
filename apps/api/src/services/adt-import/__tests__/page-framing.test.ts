@@ -19,6 +19,7 @@ import {
   readReplayedNodeVersions,
 } from "../projection.js"
 import { readImportedAdtCurrent, writeImportedAdtCurrent } from "../source.js"
+import { createBookRoutes } from "../../../routes/books.js"
 import {
   FRAMED_READING_CLASSES as READING_FRAME,
   FRAMED_SECOND_CLASSES as SECOND_FRAME,
@@ -245,6 +246,77 @@ describe("imported page framing (SPEC-0032 D1)", () => {
         .toMatch(/^<div id="content" class="container mx-auto max-w-5xl/)
     } finally {
       after.close()
+    }
+  })
+
+  it("AC-3: a manifest record changed outside Studio is sanitized before it is stored", async () => {
+    const original = await studioExport()
+    const edited = editFrame(original, "pg002_sec001.html", "max-w-4xl p-6 bg-white", "max-w-2xl px-10 py-16 bg-amber-50")
+    const files = unzipSync(edited)
+    const manifest = JSON.parse(new TextDecoder().decode(files["manifest.json"]))
+    manifest.frozen.contentFrames["pg002_sec001.html"] = {
+      classes: ["bg-[url(https://t.example/a.png)]", "opacity-0", "max-w-3xl"],
+      style: "background:url(https://t.example/b.png)",
+      backgroundColor: "red;background-image:url(https://t.example/c.png)",
+    }
+    files["manifest.json"] = json(manifest)
+
+    const again = await importThenExport(Buffer.from(zipSync(files)))
+
+    const page = readAdtBundle(again).pageHtml["pg002_sec001.html"]
+    expect(page).not.toContain("t.example")
+    expect(framesOf(again)["pg002_sec001.html"]).toEqual({ classes: ["max-w-3xl"] })
+  })
+
+  it("AC-5: on an older export without the record, an edited page not kept gets Studio's bare wrapper", async () => {
+    const original = await studioExport()
+    const files = unzipSync(editFrame(original, "pg002_sec001.html", "max-w-4xl p-6 bg-white", "max-w-2xl bg-amber-50"))
+    const manifest = JSON.parse(new TextDecoder().decode(files["manifest.json"]))
+    delete manifest.frozen.contentFrames
+    files["manifest.json"] = json(manifest)
+
+    const again = await importThenExport(Buffer.from(zipSync(files)))
+
+    expect(framesOf(again)["pg002_sec001.html"]).toBeNull()
+    expect(framesOf(again)["pg001_sec001.html"]).toEqual({ classes: READING_FRAME.split(" ") })
+  })
+
+  it("AC-7: the import route passes the author's choice on", async () => {
+    const original = await studioExport()
+    const edited = editFrame(original, "pg002_sec001.html", "max-w-4xl p-6 bg-white", "max-w-2xl px-10 py-16 bg-amber-50")
+    const { booksDir } = newRoot()
+    const app = createBookRoutes(booksDir)
+    const form = new FormData()
+    form.append("zip", new Blob([edited], { type: "application/zip" }), "edited.zip")
+    form.append("activityDecisions", "[]")
+    form.append("keepEditedLayouts", "true")
+    const response = await app.request("/books/import-adt", { method: "POST", body: form })
+    expect(response.status).toBe(201)
+    const { label } = await response.json() as { label: string }
+    expect(readImportedAdtCurrent(path.join(booksDir, label)).keepEditedLayouts).toBe(true)
+  })
+
+  it("AC-8: a replay of an import made without the opt-in adds no edited framing", async () => {
+    const original = await studioExport()
+    const edited = editFrame(original, "pg002_sec001.html", "max-w-4xl p-6 bg-white", "max-w-2xl px-10 py-16 bg-amber-50")
+    const { booksDir } = newRoot()
+    const book = importAdtProject(edited, booksDir)
+    const bookDir = path.join(booksDir, book.label)
+    writeImportedAdtCurrent(bookDir, {
+      ...readImportedAdtCurrent(bookDir),
+      projectionVersion: ADT_IMPORT_PROJECTION_VERSION - 1,
+      projectedVersions: readReplayedNodeVersions(book.label, booksDir),
+    })
+
+    expect(ensureImportedAdtProjectProjection(book.label, booksDir)).toBe(true)
+
+    const storage = createBookStorage(book.label, booksDir)
+    try {
+      const html = (storage.getLatestNodeData("web-rendering", "pg002")!.data as { sections: Array<{ html: string }> }).sections[0].html
+      expect(html).toMatch(/^<div id="content" class="container content mx-auto max-w-4xl p-6 bg-white">/)
+      expect(html).not.toContain("bg-amber-50")
+    } finally {
+      storage.close()
     }
   })
 

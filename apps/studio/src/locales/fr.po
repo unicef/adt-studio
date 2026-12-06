@@ -16269,8 +16269,8 @@ msgstr "Large couverture multilingue avec des voix neuronales pour de nombreux l
 msgid "Width"
 msgstr "Largeur"
 
-msgid "Width, padding and background. When off, these pages use the layout Studio exported."
-msgstr "Largeur, marges intérieures et arrière-plan. Désactivé, ces pages utilisent la mise en page exportée par Studio."
+msgid "Width, padding and background. When off, these edits aren’t kept."
+msgstr "Largeur, marges intérieures et arrière-plan. Désactivé, ces modifications ne sont pas conservées."
 
 msgid "Will be discarded"
 msgstr "Sera supprimé"

@@ -221,6 +221,7 @@ export { collectElementAudioTextIds } from "./element-audio-ids.js"
 export {
   readContentFrame,
   contentFrameFromAttributes,
+  sanitizeContentFrame,
   contentFrameFingerprint,
   contentFrameAttributes,
   wrapInContentFrame,

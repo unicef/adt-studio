@@ -16267,8 +16267,8 @@ msgstr "Wide multilingual coverage with neural voices for many locales."
 msgid "Width"
 msgstr "Width"
 
-msgid "Width, padding and background. When off, these pages use the layout Studio exported."
-msgstr "Width, padding and background. When off, these pages use the layout Studio exported."
+msgid "Width, padding and background. When off, these edits aren’t kept."
+msgstr "Width, padding and background. When off, these edits aren’t kept."
 
 msgid "Will be discarded"
 msgstr "Will be discarded"

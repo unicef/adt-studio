@@ -241,7 +241,8 @@ export function buildRuntimeTimecodeMap(
 // Regenerate bundles with round-trip metadata and staged imported presentation.
 // v20 (#907): HTML is written as literal UTF-8 instead of numeric entities.
 // v21: empty attributes written as name="" (#1109), textarea text no longer re-escaped (#1108).
-const PACKAGING_FORMAT_VERSION = 21
+// v22 (SPEC-0032): the round-trip manifest records each page's `#content` framing.
+const PACKAGING_FORMAT_VERSION = 22
 
 export interface ComputePackagingInputHashOptions {
   storage: Storage

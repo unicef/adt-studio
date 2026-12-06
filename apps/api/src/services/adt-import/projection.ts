@@ -222,6 +222,9 @@ function finishImportedAdtProjection(
   const activityOverrides: ReadonlyMap<string, string> = new Map(
     activityDecisions.map((decision) => [decision.sectionId, decision.type ?? "content"]),
   )
+  // Replays honour the choice made at import; an import made before the
+  // choice existed keeps Studio's own framing only.
+  const contentFrames = keptContentFrames(bundle, current.keepEditedLayouts === true)
   seedPages(path.join(bookDir, `${safeLabel}.db`), bundle.pages, bundle.pageHtml, legacyRecovery)
   const storyboard = seedImportedStoryboard(
     safeLabel,
@@ -234,12 +237,10 @@ function finishImportedAdtProjection(
     activityOverrides,
     activityReview,
     activityDecisions,
-    // Replays honour the choice made at import; an import made before the
-    // choice existed keeps Studio's own framing only.
-    keptContentFrames(bundle, current.keepEditedLayouts === true),
+    contentFrames,
   )
   const generatedAt = new Date().toISOString()
-  seedImportedFeatures(safeLabel, booksDir, bundle, generatedAt, files)
+  seedImportedFeatures(safeLabel, booksDir, bundle, generatedAt, files, contentFrames)
   seedImportedEasyRead(safeLabel, booksDir, bundle, generatedAt)
   seedImportedCoreTts(safeLabel, booksDir, bundle, files, generatedAt)
   seedImportedImages(safeLabel, booksDir, bundle, files)

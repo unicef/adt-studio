@@ -16267,8 +16267,8 @@ msgstr "Amplia cobertura multilingüe con voces neuronales para muchos lugares."
 msgid "Width"
 msgstr "Ancho"
 
-msgid "Width, padding and background. When off, these pages use the layout Studio exported."
-msgstr "Ancho, márgenes internos y fondo. Si está desactivado, estas páginas usan el diseño que exportó Studio."
+msgid "Width, padding and background. When off, these edits aren’t kept."
+msgstr "Ancho, márgenes internos y fondo. Si está desactivado, estos cambios no se conservan."
 
 msgid "Will be discarded"
 msgstr "Se descartará"
