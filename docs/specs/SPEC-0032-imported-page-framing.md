@@ -160,12 +160,18 @@ Sandboxed API, no app data touched.
   always; edited framing needs an opt-in.**
   - **What the framing is.** The attributes of the archive page's `#content` element,
     whatever element it is (`<div>`, or `<main id="content">` in outside bundles,
-    `__tests__/fixtures.ts:123`). Kept attributes:
+    `__tests__/fixtures.ts:123`). It counts only when it wraps the page's `<section>`. A
+    `#content` on the section itself, or inside it, is no framing: wrapping the section in
+    it would apply it twice. Kept attributes:
     - `class`, after the class rules below. The transient `opacity-0`, `invisible`,
       `hidden`, `opacity-100` and `visible` are removed, since export or the reader adds
       them;
-    - `style`, only if it passes the existing unsafe-style check (`html.ts:405`) and
-      references no URL;
+    - `style`, reduced to an allow-list of layout properties (width and height with
+      their min/max, margin, padding, `background-color`, `border-radius`,
+      `box-sizing`, `text-align`, `gap`). Values with escapes or quotes are dropped, and
+      so are functions other than `rgb`/`hsl`/`calc`/`min`/`max`/`clamp`/`var`. Nothing
+      can load a URL or hide the page (`display`, `visibility`, `opacity` are not on the
+      list);
     - `data-background-color`.
 
     Everything else is dropped: `on*` handlers, other `data-*`, `dir` and `lang` (the
@@ -173,14 +179,20 @@ Sandboxed API, no app data touched.
     attribute. Elements between `#content` and the `<section>` aren't kept, as today.
     Dropping never fails the import.
   - **Class rules.** Besides the existing token filter (`html.ts:359`), arbitrary values
-    containing `url(` (a network request) or `content-` (text shown on the page) are
-    refused.
+    containing `url(` or `image` (a network request) or `content` (text shown on the
+    page, as in `content-['…']` or `before:[content:attr(x)]`) are refused.
+  - **Stricter than the section.** These rules are stricter than the section's
+    (`removeExecutableImportedMarkup`), because framing is layout only. They live in one
+    helper, `adt-round-trip/content-frame.ts`.
   - **Studio's own framing or an edit.**
     - **New exports.** Export records each page's sanitized framing in the manifest
       (`frozen.contentFrames`, keyed by page href, `null` for none, next to
       `pageHtmlFingerprints`). On import, framing that matches the record is Studio's.
       The record holds the framing itself, not a hash, so a page whose edit isn't kept
       can go back to the framing Studio exported.
+    - **The record is outside data too.** An outside editor can change the manifest, so
+      a recorded framing goes through the same sanitizing before it is compared or
+      stored.
     - **Older exports, without that record.** The framing counts as Studio's when the
       whole page matches its `pageHtmlFingerprints` entry.
     - **Anything else counts as edited.** That covers a page edited in any way on an older
@@ -283,6 +295,8 @@ Sandboxed API, no app data touched.
     every write is a new version.
   - Stable ids: nothing new allocates ids.
   - Layer rule: Studio sends the choice through the API.
+- **Packaging cache:** `PACKAGING_FORMAT_VERSION` goes to 22, so cached bundles are
+  rebuilt with the new record.
 - **Manifest compatibility:**
   - `frozen` is strict, so an older Studio rejects a manifest with the new field.
     `imageAltFingerprints` was added the same way. The record is small: one class list
@@ -312,11 +326,14 @@ Phase 1:
   `style` and `data-background-color` as the original export.
 - [ ] AC-2: For that round trip, at 1280×860, each page's `#content` box (x and width) is
   within 1 px of the original page's.
-- [ ] AC-3: The framing is sanitized. These are dropped:
+- [ ] AC-3: The framing, and any framing recorded in the manifest, is sanitized. A
+  `#content` on or inside the section is ignored. These are dropped:
   - `on*` attributes;
   - `javascript:` and `expression()` styles, and styles with a URL;
   - `dir`, `lang` and unknown attributes;
-  - the transient classes, and arbitrary-value classes containing `url(` or `content-`.
+  - style properties outside the allow-list, escapes, and functions that load anything;
+  - the transient classes, and arbitrary-value classes containing `url(`, `image` or
+    `content`.
 
   A `<main id="content">` becomes a `<div>` wrapper with its classes. A framing with
   nothing left isn't stored. No framing attribute makes the import fail.
