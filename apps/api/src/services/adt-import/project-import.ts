@@ -5,6 +5,7 @@ import path from "node:path"
 import {
   parseBookLabel,
   type AdtActivityImportDecision,
+  type AdtImportNotKeptString,
   type BookSummary,
 } from "@adt/types"
 
@@ -53,6 +54,7 @@ function persistImportArchive(
   bundle: ReadAdtBundle,
   zipBuffer: Buffer,
   sourceFileName: string | null,
+  notKept: readonly AdtImportNotKeptString[],
 ): { revisionId: string; importedAt: string } {
   const archiveFingerprint = createHash("sha256").update(zipBuffer).digest("hex")
   const publicationId = bundle.manifest.lineage?.publicationId ?? "legacy"
@@ -70,6 +72,8 @@ function persistImportArchive(
     archiveFingerprint,
     publicationId: bundle.manifest.lineage?.publicationId ?? null,
     lineage: bundle.manifest.lineage ?? null,
+    // What the import review listed as not kept (SPEC-0031 D3).
+    notKept,
   })
   return { revisionId, importedAt }
 }
@@ -129,7 +133,7 @@ export function importAdtProject(
   const label = uniqueLabel(bundle.manifest.book.label, resolvedBooksDir)
   const bookDir = path.join(resolvedBooksDir, label)
   try {
-    seedImportedAdtProject(label, resolvedBooksDir, bundle, files, options)
+    const seeded = seedImportedAdtProject(label, resolvedBooksDir, bundle, files, options)
     if (options.speechEvidence) {
       stampImportedSpeechEvidence(label, resolvedBooksDir, options.speechEvidence)
     }
@@ -139,6 +143,7 @@ export function importAdtProject(
       bundle,
       zipBuffer,
       options.sourceFileName ?? null,
+      seeded.notKept,
     )
     writeImportedAdtCurrent(bookDir, {
       version: 1,

@@ -11,7 +11,6 @@ import {
 } from "./catalog.js"
 import { planImportedCatalogStrings, type ImportedCompanionCheck } from "./catalog-strings.js"
 import { previewCoverDataUri } from "./preview-cover.js"
-import { recoverableEasyReadIds } from "./easy-read.js"
 import { AdtImportError } from "./error.js"
 import { createAdtImportRepairGuide } from "./repair-guide.js"
 import { recoverImportedQuizzes } from "./quiz.js"
@@ -155,7 +154,7 @@ export function previewAdtRecoveryImport(
   if (!sourceTexts) {
     throw new AdtImportError("The ADT bundle does not contain its source text catalog")
   }
-  const { catalog, imageCount, captionedImageCount, isCurrent } = planImportedCatalogStrings(
+  const { catalog, imageCount, captionedImageCount, isCurrent, notKept, easyReadIds } = planImportedCatalogStrings(
     bundle,
     // Repeated ids are listed by the compatibility report below, which blocks
     // the import; the preview keeps the first copy so it can still be shown.
@@ -184,7 +183,6 @@ export function previewAdtRecoveryImport(
     bundle.texts[language] || bundle.texts[language.replace("-", "_")]
   )).length
   const contentChanged = hasSourceChanges(bundle, catalog, sourceTexts)
-  const easyReadIds = recoverableEasyReadIds(sourceTexts, new Set(catalog.entries.map((entry) => entry.id)))
 
   return {
     isAdtBundle: true,
@@ -222,6 +220,7 @@ export function previewAdtRecoveryImport(
       )).length,
       signLanguageVideoCount: recoverImportedSignLanguageVideos(bundle, files).length,
     }),
+    notKept,
     agentGuide: createAdtImportRepairGuide(bundle, compatibility, template, activityReview, archiveName, allIssues),
   }
 }

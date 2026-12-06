@@ -123,6 +123,8 @@ export function createRecoveredCatalog(
   ignoredHtmlEntryCount: number
   imageCount: number
   captionedImageCount: number
+  /** Ids the recovered pages carry: their text elements and images. */
+  htmlIds: Set<string>
 } {
   const recovered = new Map<string, string>()
   const recoveredPageIds = new Set<string>()
@@ -183,6 +185,7 @@ export function createRecoveredCatalog(
     ignoredHtmlEntryCount: 0,
     imageCount,
     captionedImageCount,
+    htmlIds: new Set([...recovered.keys(), ...sourceImageIds]),
   }
 }
 

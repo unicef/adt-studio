@@ -204,6 +204,10 @@ msgstr "{0, plural, one {# fazë} other {# faza}}"
 msgid "{0, plural, one {# warning this version of ADT Studio can't show; open the book in a newer version.} other {# warnings this version of ADT Studio can't show; open the book in a newer version.}}"
 msgstr "{0, plural, one {# paralajmërim që ky version i ADT Studio nuk mund ta shfaqë; hapeni librin në një version më të ri.} other {# paralajmërime që ky version i ADT Studio nuk mund t’i shfaqë; hapeni librin në një version më të ri.}}"
 
+#. placeholder {0}: strings.length
+msgid "{0, plural, one {# text} other {# texts}}"
+msgstr "{0, plural, one {# tekst} other {# tekste}}"
+
 #. placeholder {0}: reader.commentCount
 msgid "{0, plural, one {comment} other {comments}}"
 msgstr "{0, plural, one {koment} other {komente}}"
@@ -5054,6 +5058,9 @@ msgstr "Easy Read"
 msgid "Easy Read adapts the text placed on each page by Storyboard. Finish Storyboard before running this stage."
 msgstr "Easy Read përshtatin tekstin e vendosur në çdo faqe nga Storyboard. Përfundo Storyboard-in para se të ekzekutosh këtë fazë."
 
+msgid "Easy Read for text that Studio has no Easy Read for"
+msgstr "Easy Read për tekste për të cilat Studio nuk bën Easy Read"
+
 msgid "Easy Read Preview"
 msgstr "Pamja paraprake e Easy Read"
 
@@ -5554,6 +5561,8 @@ msgstr "Zgjat"
 
 msgid "Extra high"
 msgstr "Shumë e lartë"
+msgid "Extra text on quiz pages"
+msgstr "Tekst shtesë në faqet e kuizeve"
 
 msgid "Extract"
 msgstr "Nxjerr"
@@ -9156,6 +9165,9 @@ msgstr "Nuk u gjenerua"
 
 msgid "Not included"
 msgstr "Nuk përfshihet"
+
+msgid "Not kept:"
+msgstr "Nuk ruhet:"
 
 msgid "Not needed"
 msgstr "Nuk nevojitet"
@@ -12871,6 +12883,9 @@ msgstr "Shfaq komentet e rishikuesve dhe vetëm faqet që i kanë"
 msgid "Show reviewer validation"
 msgstr "Shfaq validimin e rishikuesit"
 
+msgid "Show the list"
+msgstr "Shfaq listën"
+
 msgid "Show unchanged"
 msgstr "Shfaq të pandryshuarat"
 
@@ -13538,6 +13553,9 @@ msgstr "Studio nuk mund të lidhet me ofruesin tuaj të AI. Do të provojmë së
 msgid "Studio couldn't open this page right now. Open it in the Storyboard to see it."
 msgstr "Studio nuk mundi ta hapë këtë faqe tani. Hapeni në Storyboard për ta parë."
 
+msgid "Studio has no place for these, so the next export leaves them out. The import still goes ahead."
+msgstr "Studio nuk ka vend për këto, ndaj eksporti i ardhshëm i lë jashtë. Importimi vazhdon gjithsesi."
+
 msgid "Style"
 msgstr "Stili"
 
@@ -13848,6 +13866,9 @@ msgstr "Madhësitë e tekstit zbatohen menjëherë këtu — rieksporto për t'i
 
 msgid "Text sizes saved."
 msgstr "Madhësitë e tekstit u ruajtën."
+
+msgid "Text that no page, quiz or glossary uses"
+msgstr "Tekst që nuk e përdor asnjë faqe, kuiz apo glosar"
 
 msgid "Text Types"
 msgstr "Llojet e Tekstit"

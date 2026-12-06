@@ -433,3 +433,27 @@ export function mergeEasyReadEntries(
     return true
   })
 }
+
+/**
+ * The `data-id`s in a page's HTML that Studio makes Easy Read for, by the same
+ * eligibility rule as `buildPageEasyReadBlocks`. An import uses it to tell an
+ * Easy Read companion it can keep from one it can't (SPEC-0031 D3).
+ */
+export function easyReadEligibleDataIds(html: string): Set<string> {
+  const ids = new Set<string>()
+  for (const el of DomUtils.findAll(
+    (node) => node.type === "tag" && node.attribs?.["data-id"] !== undefined,
+    parseDocument(html).children,
+  )) {
+    if (getEasyReadElementEligibility(el as never).eligible) ids.add(el.attribs["data-id"])
+  }
+  return ids
+}
+
+/** Every `data-id` in a page's HTML, in document order, each once. */
+export function htmlDataIds(html: string): string[] {
+  return [...new Set(DomUtils.findAll(
+    (node) => node.type === "tag" && node.attribs?.["data-id"] !== undefined,
+    parseDocument(html).children,
+  ).map((el) => el.attribs["data-id"]))]
+}

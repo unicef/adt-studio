@@ -202,6 +202,10 @@ msgstr "{0, plural, one {# etapa} other {# etapas}}"
 msgid "{0, plural, one {# warning this version of ADT Studio can't show; open the book in a newer version.} other {# warnings this version of ADT Studio can't show; open the book in a newer version.}}"
 msgstr "{0, plural, one {# advertencia que esta versión de ADT Studio no puede mostrar; abre el libro en una versión más reciente.} other {# advertencias que esta versión de ADT Studio no puede mostrar; abre el libro en una versión más reciente.}}"
 
+#. placeholder {0}: strings.length
+msgid "{0, plural, one {# text} other {# texts}}"
+msgstr "{0, plural, one {# texto} other {# textos}}"
+
 #. placeholder {0}: reader.commentCount
 msgid "{0, plural, one {comment} other {comments}}"
 msgstr "{0, plural, one {comentario} other {comentarios}}"
@@ -5052,6 +5056,9 @@ msgstr "Lectura Fácil"
 msgid "Easy Read adapts the text placed on each page by Storyboard. Finish Storyboard before running this stage."
 msgstr "Lectura Fácil adapta el texto que el Storyboard coloca en cada página. Termina el Storyboard antes de ejecutar esta etapa."
 
+msgid "Easy Read for text that Studio has no Easy Read for"
+msgstr "Lectura Fácil de textos para los que Studio no hace Lectura Fácil"
+
 msgid "Easy Read Preview"
 msgstr "Vista previa de Lectura Fácil"
 
@@ -5552,6 +5559,8 @@ msgstr "Extender"
 
 msgid "Extra high"
 msgstr "Muy alto"
+msgid "Extra text on quiz pages"
+msgstr "Texto adicional en páginas de cuestionarios"
 
 msgid "Extract"
 msgstr "Extracción"
@@ -9154,6 +9163,9 @@ msgstr "No generado"
 
 msgid "Not included"
 msgstr "No incluido"
+
+msgid "Not kept:"
+msgstr "No se conserva:"
 
 msgid "Not needed"
 msgstr "No necesario"
@@ -12869,6 +12881,9 @@ msgstr "Mostrar los comentarios de revisores, y solo las páginas que los tienen
 msgid "Show reviewer validation"
 msgstr "Mostrar validación del revisor"
 
+msgid "Show the list"
+msgstr "Ver la lista"
+
 msgid "Show unchanged"
 msgstr "Mostrar sin cambios"
 
@@ -13536,6 +13551,9 @@ msgstr "Studio no puede conectarse con tu proveedor de IA. Lo intentaremos de nu
 msgid "Studio couldn't open this page right now. Open it in the Storyboard to see it."
 msgstr "Studio no pudo abrir esta página ahora. Ábrela en el Storyboard para verla."
 
+msgid "Studio has no place for these, so the next export leaves them out. The import still goes ahead."
+msgstr "Studio no tiene dónde guardarlos, así que la próxima exportación los deja fuera. La importación sigue adelante."
+
 msgid "Style"
 msgstr "Estilo"
 
@@ -13846,6 +13864,9 @@ msgstr "Los tamaños de texto se aplican aquí de inmediato; vuelve a exportar p
 
 msgid "Text sizes saved."
 msgstr "Tamaños de texto guardados."
+
+msgid "Text that no page, quiz or glossary uses"
+msgstr "Texto que no usa ninguna página, cuestionario ni glosario"
 
 msgid "Text Types"
 msgstr "Tipos de texto"

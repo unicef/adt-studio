@@ -1,8 +1,8 @@
-import { adtTextFingerprint } from "@adt/pipeline"
-import { TextCatalogOutput } from "@adt/types"
+import { adtTextFingerprint, easyReadEligibleDataIds, htmlDataIds, normalizeLocale, recoverImportedQuiz } from "@adt/pipeline"
+import { TextCatalogOutput, type AdtImportNotKeptReason, type AdtImportNotKeptString } from "@adt/types"
 
 import type { ReadAdtBundle } from "./bundle-reader.js"
-import { createRecoveredCatalog } from "./catalog.js"
+import { createRecoveredCatalog, pageIdFromSection } from "./catalog.js"
 import { EASY_READ_ID_SUFFIX } from "./easy-read.js"
 import { sourceTextsWithEditedImageAlts } from "./image-alts.js"
 
@@ -58,6 +58,100 @@ export function createImportedCompanionCheck(
   return check
 }
 
+const ANSWER_ID = /_ans_/
+
+/** Ids a quiz page's question, answers and explanations use. */
+function isQuizTextId(id: string, quizId: string): boolean {
+  if (!id.startsWith(`${quizId}_`)) return false
+  const rest = id.slice(quizId.length)
+  return rest === "_que" || /^_o(?:\d+|_[a-f0-9-]{36})(?:_exp)?$/.test(rest)
+}
+
+/**
+ * SPEC-0031 D3: which archived strings no Studio entity will own after
+ * import, and why. A string is owned when the recovered pages carry it (text
+ * or image), it is a glossary word or definition, a quiz's question, answer
+ * or explanation, an activity answer (`_ans_`, #1049), or an Easy Read text
+ * for an element Studio makes Easy Read for. Deleted content is not listed:
+ * text of a recovered page that its HTML no longer carries, and companions of
+ * text that has no place. Neither are stale companions (D1 drops them).
+ */
+function findNotKeptStrings(
+  bundle: ReadAdtBundle,
+  htmlIds: ReadonlySet<string>,
+  isCurrent: ImportedCompanionCheck,
+): {
+  notKept: AdtImportNotKeptString[]
+  easyReadIds: string[]
+} {
+  const source = bundle.manifest.languages.source
+  const sourceTexts = bundle.texts[source] ?? {}
+  const owned = new Set(htmlIds)
+  for (const entry of Object.values(bundle.glossaries[source] ?? {})) {
+    owned.add(entry.id)
+    owned.add(`${entry.id}_def`)
+  }
+  const eligible = new Set<string>()
+  const quizPageIds = new Map<string, string>()
+  const quizIds = new Set<string>()
+  const contentPageIds = new Set<string>()
+  bundle.pages.forEach((page, index) => {
+    const html = bundle.pageHtml[page.href]
+    if (!html) return
+    const pageId = pageIdFromSection(page.section_id, index)
+    if (pageId === null) {
+      quizIds.add(page.section_id)
+      for (const id of htmlDataIds(html)) quizPageIds.set(id, page.section_id)
+      // Only a quiz the import rebuilds keeps its texts; the rest are listed.
+      if (!recoverImportedQuiz(html, page.section_id, sourceTexts)) return
+      for (const id of Object.keys(sourceTexts)) {
+        if (isQuizTextId(id, page.section_id)) owned.add(id)
+      }
+      return
+    }
+    contentPageIds.add(pageId)
+    for (const id of easyReadEligibleDataIds(html)) eligible.add(id)
+  })
+  const onQuizPage = (id: string) => quizPageIds.has(id) || [...quizIds].some((quizId) => id.startsWith(`${quizId}_`))
+  // Text of a content page whose element is gone was deleted with it.
+  const deletedFromPage = (id: string) => [...contentPageIds].some((pageId) => id.startsWith(`${pageId}_`))
+  const reasonFor = (id: string): AdtImportNotKeptReason | null => {
+    if (owned.has(id) || ANSWER_ID.test(id)) return null
+    if (id.endsWith(EASY_READ_ID_SUFFIX)) {
+      const base = id.slice(0, -EASY_READ_ID_SUFFIX.length)
+      // Easy Read of text that has no place goes with that text.
+      if (!owned.has(base) || eligible.has(base)) return null
+      const text = sourceTexts[id]
+      // A stale companion is dropped by D1, not listed.
+      return text !== undefined && !isCurrent(source, id, text) ? null : "easy-read-not-supported"
+    }
+    if (onQuizPage(id)) return "quiz-extra-text"
+    if (deletedFromPage(id)) return null
+    return "not-in-book"
+  }
+  const languages = new Map<string, string[]>()
+  for (const [language, texts] of Object.entries(bundle.texts)) {
+    for (const [id, text] of Object.entries(texts)) {
+      if (!text.trim()) continue
+      const list = languages.get(id) ?? []
+      list.push(language)
+      languages.set(id, list)
+    }
+  }
+  const notKept: AdtImportNotKeptString[] = []
+  for (const [id, list] of languages) {
+    const reason = reasonFor(id)
+    if (reason) notKept.push({ id, languages: [...new Set(list.map(normalizeLocale))].sort(), reason })
+  }
+  notKept.sort((a, b) => a.reason.localeCompare(b.reason) || a.id.localeCompare(b.id))
+  const easyReadIds = Object.keys(sourceTexts).filter((id) => {
+    if (!id.endsWith(EASY_READ_ID_SUFFIX) || !sourceTexts[id].trim()) return false
+    const base = id.slice(0, -EASY_READ_ID_SUFFIX.length)
+    return owned.has(base) && eligible.has(base)
+  })
+  return { notKept, easyReadIds }
+}
+
 /**
  * The source catalog an import stores and the companion rule it applies,
  * computed once from the archive. The preview and the seed both call this, so
@@ -75,6 +169,10 @@ export function planImportedCatalogStrings(
   isCurrent: ImportedCompanionCheck
   /** The archive's source texts, with image alts edited after export applied. */
   sourceTexts: Record<string, string>
+  /** Strings no Studio entity will own after import (D3). */
+  notKept: AdtImportNotKeptString[]
+  /** The archive's Easy Read texts for elements Studio makes Easy Read for. */
+  easyReadIds: string[]
 } {
   const archivedSourceTexts = bundle.texts[bundle.manifest.languages.source] ?? {}
   const sourceTexts = sourceTextsWithEditedImageAlts(bundle, archivedSourceTexts)
@@ -85,12 +183,23 @@ export function planImportedCatalogStrings(
     bundle.sourceFormat === "legacy-studio-export",
     options,
   )
-  const recoveredTexts = new Map(recovered.catalog.entries.map((entry) => [entry.id, entry.text]))
+  const rawTexts = new Map(recovered.catalog.entries.map((entry) => [entry.id, entry.text]))
+  const { notKept, easyReadIds } = findNotKeptStrings(
+    bundle,
+    recovered.htmlIds,
+    createImportedCompanionCheck(bundle, (id) => rawTexts.get(id)),
+  )
+  const notKeptIds = new Set(notKept.map((entry) => entry.id))
+  const recoveredTexts = new Map(recovered.catalog.entries
+    .filter((entry) => !notKeptIds.has(entry.id))
+    .map((entry) => [entry.id, entry.text]))
   const recoveredCheck = createImportedCompanionCheck(bundle, (id) => recoveredTexts.get(id))
   const source = bundle.manifest.languages.source
-  // D5: the stored source catalog only holds Easy Read texts that are current.
+  // D5: the stored source catalog holds no string D3 lists, and only Easy
+  // Read texts that are current.
   const entries = recovered.catalog.entries.filter((entry) => (
-    !entry.id.endsWith(EASY_READ_ID_SUFFIX) || recoveredCheck(source, entry.id, entry.text)
+    !notKeptIds.has(entry.id)
+    && (!entry.id.endsWith(EASY_READ_ID_SUFFIX) || recoveredCheck(source, entry.id, entry.text))
   ))
   const catalogTexts = new Map(entries.map((entry) => [entry.id, entry.text]))
   return {
@@ -98,5 +207,7 @@ export function planImportedCatalogStrings(
     catalog: TextCatalogOutput.parse({ ...recovered.catalog, entries }),
     isCurrent: createImportedCompanionCheck(bundle, (id) => catalogTexts.get(id)),
     sourceTexts,
+    notKept,
+    easyReadIds,
   }
 }

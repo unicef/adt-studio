@@ -126,6 +126,8 @@ export {
   AdtBundleGlossaryEntry,
   AdtBundleGlossary,
   AdtBundleTexts,
+  AdtImportNotKeptReason,
+  AdtImportNotKeptString,
   AdtRoundTripManifest,
   AdtImportCompatibilityIssueCode,
   AdtImportCompatibilityIssue,

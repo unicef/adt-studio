@@ -67,7 +67,7 @@ export function seedImportedAdtProject(
     throw new AdtImportError("The ADT bundle does not contain its source text catalog")
   }
   // Image alts edited after export win over the archived catalog description.
-  const { catalog, htmlEntryCount, ignoredHtmlEntryCount, isCurrent, sourceTexts } = planImportedCatalogStrings(bundle)
+  const { catalog, htmlEntryCount, ignoredHtmlEntryCount, isCurrent, sourceTexts, notKept } = planImportedCatalogStrings(bundle)
   const outputLanguages = importedOutputLanguages(bundle)
   const sourceContentChanged = hasSourceChanges(bundle, catalog, archivedSourceTexts)
 
@@ -165,5 +165,6 @@ export function seedImportedAdtProject(
     recoveredHtmlEntryCount: htmlEntryCount,
     ignoredHtmlEntryCount,
     contentChanged: sourceContentChanged,
+    notKept,
   }
 }

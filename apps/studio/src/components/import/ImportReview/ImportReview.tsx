@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 import { CopyTextButton } from "./CopyTextButton"
 import { HeroBand, archiveKind } from "./HeroBand"
 import { ActivityBanner } from "./ActivityBanner"
+import { NotKeptNotice } from "./NotKeptNotice"
 import { RepairView } from "./RepairView"
 import { CheckList, FactList, FeaturesSummary, Panel, ReadinessList, StatusRow } from "./ReviewParts"
 import { previewCover, previewTitle } from "./helpers"
@@ -112,7 +113,10 @@ export function ImportReview({
         {model.facts ? (
           <Panel title={<Trans>About this part</Trans>}><FactList facts={model.facts} /></Panel>
         ) : (
-          <Panel title={<Trans>Features</Trans>}><FeaturesSummary preview={preview} /></Panel>
+          <Panel title={<Trans>Features</Trans>}>
+            <FeaturesSummary preview={preview} />
+            {adt?.notKept ? <NotKeptNotice strings={adt.notKept} /> : null}
+          </Panel>
         )}
         {model.mode === "blocked" ? null : (
           <Panel title={<Trans>Import will</Trans>}><ReadinessList steps={model.steps} /></Panel>

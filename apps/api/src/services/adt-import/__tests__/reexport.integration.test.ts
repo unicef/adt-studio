@@ -211,6 +211,12 @@ describe("SPEC-0031: imported catalog strings through export", () => {
     expect(es).not.toHaveProperty("pg001_n003_easy_read")
   })
 
+  it("AC-19: reader wording keys are not in the export", async () => {
+    const { en, es } = await roundTrip()
+    expect(en).not.toHaveProperty("multiple-choice-correct-answer")
+    expect(es).not.toHaveProperty("multiple-choice-correct-answer")
+  })
+
   it("AC-14: keeps catalogs, fingerprints, audio maps and preloader consistent", async () => {
     const { files, read } = await roundTrip()
     const manifest = read("manifest.json")
@@ -226,7 +232,8 @@ describe("SPEC-0031: imported catalog strings through export", () => {
       }
       const preloader = files["assets/offline-preloader.js"] ? new TextDecoder().decode(files["assets/offline-preloader.js"]) : ""
       const inline = preloader.match(/var INLINE = (\{.*?\});\n/s)
-      if (inline) expect(JSON.parse(inline[1])[`./content/i18n/${language}/texts.json`]).toEqual(texts)
+      expect(inline, "offline preloader with inlined catalogs").not.toBeNull()
+      expect(JSON.parse(inline![1])[`./content/i18n/${language}/texts.json`]).toEqual(texts)
     }
   })
 

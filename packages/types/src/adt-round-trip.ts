@@ -365,6 +365,26 @@ export type AdtAgentGuideReview = z.infer<typeof AdtAgentGuideReview>
 export const AdtImportFeatureRecovery = z.enum(["recovered", "partial", "needs-regeneration"])
 export type AdtImportFeatureRecovery = z.infer<typeof AdtImportFeatureRecovery>
 
+/**
+ * Why an imported string has no place in the book (SPEC-0031 D3):
+ * - `easy-read-not-supported`: Easy Read for an element Studio makes none for
+ *   (quiz text, headings, images, activity items);
+ * - `quiz-extra-text`: text on a quiz page other than its question, answers,
+ *   explanations and context label;
+ * - `not-in-book`: any other catalog key, such as reader wording.
+ */
+export const AdtImportNotKeptReason = z.enum(["easy-read-not-supported", "quiz-extra-text", "not-in-book"])
+export type AdtImportNotKeptReason = z.infer<typeof AdtImportNotKeptReason>
+
+/** A string in an imported archive that the import does not keep. */
+export const AdtImportNotKeptString = z.object({
+  id: z.string(),
+  /** The archive languages that have text for it. */
+  languages: z.array(z.string()),
+  reason: AdtImportNotKeptReason,
+})
+export type AdtImportNotKeptString = z.infer<typeof AdtImportNotKeptString>
+
 export const AdtBundleImportPreview = z.object({
   isAdtBundle: z.literal(true),
   legacyRecovery: z.boolean(),
@@ -391,6 +411,8 @@ export const AdtBundleImportPreview = z.object({
   /** Per-feature outcome of this import, keyed by pipeline stage slug. Features
    * the archive does not have at all are absent from the map. */
   featureRecovery: z.record(z.string(), AdtImportFeatureRecovery),
+  /** Strings the import does not keep, and why (SPEC-0031 D3). */
+  notKept: z.array(AdtImportNotKeptString),
   agentGuide: AdtAgentGuideReview,
 })
 export type AdtBundleImportPreview = z.infer<typeof AdtBundleImportPreview>

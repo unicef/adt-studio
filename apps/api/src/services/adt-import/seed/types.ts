@@ -1,4 +1,4 @@
-import type { AdtImportedActivityReview } from "@adt/types"
+import type { AdtImportedActivityReview, AdtImportNotKeptString } from "@adt/types"
 
 export interface ImportedAdtSeedResult {
   label: string
@@ -17,6 +17,8 @@ export interface ImportedAdtSeedResult {
   recoveredHtmlEntryCount: number
   ignoredHtmlEntryCount: number
   contentChanged: boolean
+  /** Strings the import did not keep, and why (SPEC-0031 D3). */
+  notKept: AdtImportNotKeptString[]
 }
 
 

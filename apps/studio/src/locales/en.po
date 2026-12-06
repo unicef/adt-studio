@@ -202,6 +202,10 @@ msgstr "{0, plural, one {# stage} other {# stages}}"
 msgid "{0, plural, one {# warning this version of ADT Studio can't show; open the book in a newer version.} other {# warnings this version of ADT Studio can't show; open the book in a newer version.}}"
 msgstr "{0, plural, one {# warning this version of ADT Studio can't show; open the book in a newer version.} other {# warnings this version of ADT Studio can't show; open the book in a newer version.}}"
 
+#. placeholder {0}: strings.length
+msgid "{0, plural, one {# text} other {# texts}}"
+msgstr "{0, plural, one {# text} other {# texts}}"
+
 #. placeholder {0}: reader.commentCount
 msgid "{0, plural, one {comment} other {comments}}"
 msgstr "{0, plural, one {comment} other {comments}}"
@@ -5052,6 +5056,9 @@ msgstr "Easy Read"
 msgid "Easy Read adapts the text placed on each page by Storyboard. Finish Storyboard before running this stage."
 msgstr "Easy Read adapts the text placed on each page by Storyboard. Finish Storyboard before running this stage."
 
+msgid "Easy Read for text that Studio has no Easy Read for"
+msgstr "Easy Read for text that Studio has no Easy Read for"
+
 msgid "Easy Read Preview"
 msgstr "Easy Read Preview"
 
@@ -5552,6 +5559,8 @@ msgstr "Extend"
 
 msgid "Extra high"
 msgstr "Extra high"
+msgid "Extra text on quiz pages"
+msgstr "Extra text on quiz pages"
 
 msgid "Extract"
 msgstr "Extract"
@@ -9154,6 +9163,9 @@ msgstr "Not generated"
 
 msgid "Not included"
 msgstr "Not included"
+
+msgid "Not kept:"
+msgstr "Not kept:"
 
 msgid "Not needed"
 msgstr "Not needed"
@@ -12869,6 +12881,9 @@ msgstr "Show reviewer comments, and only the pages that have them"
 msgid "Show reviewer validation"
 msgstr "Show reviewer validation"
 
+msgid "Show the list"
+msgstr "Show the list"
+
 msgid "Show unchanged"
 msgstr "Show unchanged"
 
@@ -13536,6 +13551,9 @@ msgstr "Studio can't reach your AI provider. We'll try again as soon as you're b
 msgid "Studio couldn't open this page right now. Open it in the Storyboard to see it."
 msgstr "Studio couldn't open this page right now. Open it in the Storyboard to see it."
 
+msgid "Studio has no place for these, so the next export leaves them out. The import still goes ahead."
+msgstr "Studio has no place for these, so the next export leaves them out. The import still goes ahead."
+
 msgid "Style"
 msgstr "Style"
 
@@ -13846,6 +13864,9 @@ msgstr "Text sizes apply immediately here — re-export to include them in a dow
 
 msgid "Text sizes saved."
 msgstr "Text sizes saved."
+
+msgid "Text that no page, quiz or glossary uses"
+msgstr "Text that no page, quiz or glossary uses"
 
 msgid "Text Types"
 msgstr "Text Types"
