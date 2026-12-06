@@ -8,7 +8,7 @@ issues: ["#1050"]
 prs: []
 adr: ""
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-06
 ---
 
 ## Problem (with evidence)
@@ -39,8 +39,8 @@ left as exported. Measured in Chromium:
 | Horizontal scroll at 320 and 375px | no | yes |
 
 The re-exported quiz `<section>` is byte-identical to the one Studio exported before the
-edit. Screenshots: `before-imported-*.png` and `after-reexport-*.png` in the report for
-this spec. The import preview said `quizzes: "recovered"` and nothing about the design.
+edit. Screenshots: `quiz-<width>-original.png` (the imported page) and
+`quiz-<width>-bug.png` (after the round trip) in the report for this spec. The import preview said `quizzes: "recovered"` and nothing about the design.
 
 **Why it happens:**
 
@@ -96,15 +96,19 @@ can't happen.
 
 ## Non-goals
 
-- **The page around the quiz.** This belongs to #1051. It covers:
-  - `<head>`, and the attributes of `<body>` and `<main>`;
-  - the quiz page's `#content` element: its padding, vertical centring and fade-in
-    classes, which are the same framing as on any other page;
+- **The page around the quiz.** SPEC-0032 (#1051) owns it:
+  - `<head>`, `<body>` and `<main>`;
+  - the quiz page's `#content` wrapper and its outer frame: padding, vertical centring
+    and the fade-in class;
   - reader settings such as theme, navigation and icon size.
 
-  This spec starts at the quiz `<section>`.
-- **Catalog text.** Easy Read companions, quiz context labels and localized feedback
-  strings belong to #1054. A kept design shows whatever text the catalog holds.
+  This spec owns only what is inside the quiz `<section>`. The CSS it keeps (D2) may
+  only style elements inside that section (D4.3), so a kept design can't reach the
+  frame.
+- **Catalog text.** SPEC-0031 (#1054) owns Easy Read companions, localized feedback
+  strings and the quiz context label: the label's entity, its text and its rendering in
+  `renderQuizHtml`. This spec only lets a kept design style the label, through the
+  optional `context` slot (D2). A kept design shows whatever text the catalog holds.
 - **Grading of other activities.** Answer keys and translated aliases of non-quiz
   activities belong to #1049 (spec in progress). Quiz answer keys are already
   recovered, and this spec does not change how.
@@ -113,7 +117,11 @@ can't happen.
   probes and turns the `#1050` markers green there (Test plan).
 - **Changed quiz markup.** A design that adds, removes or moves elements inside the quiz
   can't be kept. Neither can one that adds attributes other than `class` and `style`.
-  Only CSS and classes are kept (decision 1).
+  Only CSS and classes are kept (decision 1). **The fallback is written down:** such a
+  quiz is listed under "Not kept" with the reason "the quiz's elements were changed". The
+  quiz keeps Studio's structure and Studio's design. The ADT editing guide asks for
+  designs made only of classes, inline styles and scoped CSS, so a repaired bundle can be
+  fixed and imported again. OQ-2 checks 5B against this before approval.
 - **Editing the design in Studio.** Studio can keep, drop or re-apply an imported design.
   It can't edit it.
 - **Designs Studio didn't import.** There is no design upload or design library. A book
@@ -143,8 +151,9 @@ can't happen.
 
 ### Design
 
-- **D1 — opt-in, in two places.**
-  - **At import.** The import review offers "Keep the imported quiz design (N
+- **D1 — opt-in.** The first implementation builds the Quizzes stage switch and the D9
+  marker. The import review choice below waits for OQ-1.
+  - **At import (pending OQ-1).** The import review offers "Keep the imported quiz design (N
     quizzes)" when at least one quiz is keepable (D4) and either:
     - its page differs from what Studio exported, meaning it is listed in
       `ignoredEdits.pageHtmlChanged`
@@ -154,7 +163,8 @@ can't happen.
   - **Default.** The choice is off, unless the bundle asks (D9). A re-exported kept design
     is fingerprinted as unchanged (`packages/pipeline/src/adt-round-trip/manifest.ts:119`),
     so D9's request is what keeps it on a second round trip.
-  - **In the Quizzes stage.** An imported book can turn the design on later. Studio reads
+  - **In the Quizzes stage.** An imported book can turn the design on at any time, with
+    one switch, "Keep the imported quiz design". Studio reads
     the stored source archive (`readImportedAdtSourceArchive`, `source.ts:88`), so books
     imported before this change, 5B included, don't have to be imported again.
   - **Per quiz.** In the Quizzes stage each kept quiz shows "Imported design" and has a
@@ -163,13 +173,25 @@ can't happen.
   `<style>` elements in `<main>`.
   - **Elements.** Studio names the elements of its quiz markup as slots:
     - `section`, `outer`, `card` and `header`;
-    - `question` and `body` (`body` only in the book-theme markup);
+    - `context` (optional, see below), `question` and `body` (`body` only in the
+      book-theme markup);
     - `group`, `answer`, `answerText` and `feedback`;
+    - inside each answer, the fixed spans `feedbackIcon` (`.feedback-icon`),
+      `feedbackText` (`.feedback-text`) and `validationMark` (`.validation-mark`). D4.1
+      requires them, and CSS can style them;
     - `submitArea` and `submitTarget`.
+  - **The `context` slot.** SPEC-0031 (#1054) adds an optional quiz context label, an
+    element with `data-id="<quizId>_ctx"` in the header before the question. When the
+    imported page has it, D4.1 accepts it, and its classes and inline style are kept as
+    the `context` slot. SPEC-0031 owns the label's entity, text and rendering. Once
+    Studio renders the label, `renderQuizHtml` has a third markup form (a header with a
+    label), and the `context` slot applies to it. Until then, the slot is stored and
+    unused.
   - **What each slot keeps.** Its `class` list and its inline `style`. Studio's
     functional classes (`activity-option`, `option-text`, `feedback-container`,
-    `hidden`, `sr-only`, `validation-mark`) are left out, because Studio always writes
-    them.
+    `feedback-icon`, `feedback-text`, `validation-mark`, `quiz-context`, `hidden`,
+    `sr-only`, and the runtime's state classes such as `selected-option`) are left out,
+    because Studio or the runtime always writes them.
   - **Which markup.** Studio records whether the page used the legacy or the book-theme
     markup, since the two differ by one wrapper element.
   - **Styles.** The `<style>` elements in `<main>`, in page order, minus Studio's own:
@@ -178,7 +200,7 @@ can't happen.
 
     Keeping those would freeze an old Studio theme or fail D4.5, because the legacy
     block's selectors aren't scoped (`web.ts:1889-1907`).
-  - **Never kept.** Nothing from `<head>`, `<body>` or `#content` (that is #1051's
+  - **Never kept.** Nothing from `<head>`, `<body>`, `<main>` or `#content` (SPEC-0032's
     scope). No elements, no other attributes, no text, no scripts and no linked
     stylesheets.
 - **D3 — stored once, as a versioned entity.** On opt-in, Studio saves a
@@ -193,8 +215,12 @@ can't happen.
       slots: Partial<Record<QuizSlot, { classes: string[], style?: string }>>,
       styles: string[],             // scoped CSS, in page order
       source: { revisionId: string, href: string, sha256: string, quizId: string },
+      anchor: { afterPageId: string },  // where the quiz sat, for D6
     }
     ```
+  - **Scope root.** On capture, a `[data-section-id="<quizId>"]` scope root is rewritten
+    to `#simple-main`, so the CSS doesn't name a quiz id. The design can then move to a
+    regenerated quiz (D6) unchanged.
   - **Never cleared.** Like `element-audio` (SPEC-0014, invariant row 11), it is
     authored content. Quiz runs, stage invalidation and import projection replays never
     clear it.
@@ -207,8 +233,10 @@ can't happen.
      - The quiz `<section>` has the elements of Studio's legacy or book-theme quiz
        markup, in the same nesting, with the same tag names.
      - Attributes may differ only in `class` and `style`.
-     - Text nodes must be whitespace, apart from the question, answer text and
-       explanation slots. Their text comes from the catalog anyway.
+     - The `context` element (D2) is the one optional extra element. It is accepted only
+       as `[data-id="<quizId>_ctx"]` in the header, before the question.
+     - Text nodes must be whitespace, apart from the question, context and answer text
+       slots. Their text comes from the catalog anyway.
      - So the answer key, the data ids and the runtime hooks are Studio's by
        construction.
   2. **All three answers look the same.** Each answer must have the same classes and
@@ -256,6 +284,8 @@ can't happen.
   - **Unchanged.** Text, identities, `role`, `aria-*`, `tabindex`, the answer key in its
     three places, the JSON blocks and `window.correctAnswers` (`buildQuizAnswers`) are
     rendered exactly as today.
+  - **Studio's own theme block is never kept.** Capture drops it (D2), so an unedited
+    Studio export has no design to keep.
   - **Checked again at every render.** The stored design passes through the D4 checks
     again first. A book is a shareable folder, so a stored row may have been edited by
     hand or saved under older checks. If the check fails, Studio uses its template and
@@ -271,7 +301,8 @@ can't happen.
   - **Regenerating the quiz.** Generate-one replace, or a full rerun, saves a new quiz
     with a new `quizId` (`docs/QUIZ_IDENTITY.md`). The new quiz has no design, as
     already ruled for translations and recordings. When a quiz with a design leaves the
-    active set and a new quiz takes its place (same `afterPageId`), Studio does three
+    active set and a new quiz takes its place (the same `afterPageId` as the design's
+    `anchor`), Studio does three
     things:
     - adds a packaging warning (shown in the export and kept in `.build-warnings`):
       "qz001's imported quiz design isn't used: the quiz was regenerated as qz004";
@@ -305,7 +336,10 @@ can't happen.
   - `featureRecovery.quizzes` keeps its meaning: whether the quiz content came back.
 - **D9 — a bundle can ask for it.** A quiz `<section>` may carry
   `data-adt-presentation="keep"`.
-  - The attribute pre-selects the D1 choice. A person still confirms it.
+  - **At import, the attribute keeps the design.** It records an opt-in that was already
+    made, in Studio before an earlier export or by the ADT Agent following the editing
+    guide. The design still has to pass D4, and the import preview lists those quizzes
+    (D8). Once OQ-1 adds the import review choice, the attribute pre-selects it instead.
   - The ADT editing guide (`packages/pipeline/src/adt-round-trip/agent-guide.ts`, and the
     repair guide the import builds) tells the ADT Agent two things:
     - to add the attribute to any quiz whose design it changed;
@@ -315,12 +349,17 @@ can't happen.
   - The attribute is the one non-`class`/`style` attribute D4.1 allows on the section.
 - **D10 — nothing changes without the opt-in.** A book that doesn't opt in exports quiz
   pages byte-identical to the same commit without this change.
+- **D11 — an author can see the kept design.** Since the kept CSS shapes the export, it
+  is inspectable (core principle 4). The Quizzes stage shows it read-only under "Show
+  the kept design", with each element's kept classes. `GET
+  /books/:label/quiz-presentations` returns the same data.
 
 ### Decisions to ratify
 
 1. **Option C′.** Only CSS and per-element classes and inline styles are kept, and
    Studio's markup is always used. A design that changed the quiz's elements can't be
-   kept (non-goal).
+   kept. It is listed under "Not kept", and the quiz keeps Studio's structure and design
+   (non-goal). OQ-2 checks 5B against this before approval.
 2. **Opt-in only (D1, D10).** It is off by default, even when a quiz page differs from
    Studio's. Only the bundle's own request (D9) pre-selects it.
 3. **Stored as a versioned `quiz-presentation` entity (D3)**, not re-read from
@@ -336,7 +375,7 @@ can't happen.
 6. **The kept design replaces `match_book_style` for that quiz, on top of Studio's base
    focus and selection rules (D7).**
 7. **`data-adt-presentation="keep"` (D9)**, documented in the ADT editing guide and
-   written on export.
+   written on export. At import it keeps the design, as an opt-in already made.
 
 ## Impact map
 
@@ -375,13 +414,13 @@ can't happen.
   - `docs/ARCHITECTURE.md#book-directory-structure` gains the node.
   - `docs/QUIZ_IDENTITY.md` gets a line saying that a design follows the quiz id.
 - **Collides with:**
-  - **#1051** (page framing). It edits `restoreImportedAdtPresentation` and the page
-    shell. The boundary: this spec owns the quiz `<section>` and the quiz's `<style>`
-    blocks in `<main>`, and #1051 owns everything outside them, the quiz page's
-    `#content` included.
-  - **#1054** (catalog strings). No overlap in code. A kept design shows the catalog
-    that #1054 produces.
-  - **#1049** (grading keys). It touches `adt-round-trip/quiz.ts` (`readAnswerKeyAs`),
+  - **SPEC-0032 / #1051** (page framing). It owns the quiz page's `#content` wrapper and
+    its outer frame, and everything outside them. This spec owns only what is inside
+    the quiz `<section>`, and the CSS that styles it.
+  - **SPEC-0031 / #1054** (catalog strings). It owns the quiz context label (entity,
+    text, rendering). This spec adds the `context` slot so a kept design can style it.
+    Both edit `renderQuizHtml`, and whichever lands second rebases.
+  - **SPEC-0034 / #1049** (grading keys). It touches `adt-round-trip/quiz.ts` (`readAnswerKeyAs`),
     which this spec doesn't change.
   - **SPEC-0029 / #1308** (fidelity suite).
     - The browser criteria here are written as its probes, on its "restyled quiz"
@@ -417,6 +456,9 @@ can't happen.
       - `content: attr(…)`, a `list-style-type` string or `url()`;
       - `@import`, `@keyframes` or `@counter-style`;
       - the same values in an inline style.
+
+      And one case is accepted: a design whose header has the SPEC-0031 context label
+      (`data-id="<quizId>_ctx"`) keeps the label's classes as the `context` slot.
 - [ ] AC-6: A `quiz-presentation` row edited to hold markup, a script, an event handler, an
       unscoped selector or a `url()` is refused at render, as are rows saved under older
       checks. Studio uses its template and adds a packaging warning.
@@ -435,14 +477,13 @@ can't happen.
 - [ ] AC-12: A Tailwind class that only the kept design uses is in the export's
       `content/tailwind_output.css` and in Preview's CSS.
 - [ ] AC-13: The preview response lists `keepable`, `notKeepable` with reasons,
-      `differsFromStudio` and `requested`. The import review shows the choice when a
-      quiz is keepable and either differs or is requested, and lists the quizzes it
-      can't keep.
+      `differsFromStudio` and `requested`. Once OQ-1 adds the import review choice, it
+      appears when a quiz is keepable and either differs or is requested, and it lists
+      the quizzes it can't keep.
 - [ ] AC-14: A book imported without the opt-in can turn it on in the Quizzes stage, from
       the stored source archive, with the same result as at import.
-- [ ] AC-15: `data-adt-presentation="keep"` pre-selects the choice, and export writes it on
-      kept quizzes. Importing the re-export, keeping the design and exporting again
-      leaves the quiz page unchanged.
+- [ ] AC-15: Export writes `data-adt-presentation="keep"` on kept quizzes. Importing the
+      re-export keeps the design, and exporting again leaves the quiz page unchanged.
 - [ ] AC-16: Quiz runs, stage invalidation and import projection replays never clear
       `quiz-presentation`. A source scan of the clear lists checks this, like row 11's.
 - [ ] AC-17: In the reader, at 320 and 1280px, a kept fixture quiz:
@@ -455,6 +496,8 @@ can't happen.
       design at 320, 375, 768 and 1280px after import and export. Each can be answered
       and grades correctly at every width. The book isn't in the repository, so the owner
       records the screenshots and widths under `docs/verification/`.
+- [ ] AC-20: The Quizzes stage shows a kept quiz's CSS and per-element classes read-only,
+      and `GET /books/:label/quiz-presentations` returns them (D11).
 
 ## Test plan
 
@@ -479,6 +522,7 @@ can't happen.
 | AC-17 | e2e (Chromium) | `quiz-presentation.fidelity.test.ts` | `AC-17: a kept quiz works by keyboard, shows focus and adds no axe violation` |
 | AC-18 | CI | `i18n` job (`pnpm --filter @adt/studio extract`, no empty `msgstr`) | — |
 | AC-19 | manual | `docs/verification/spec-0030-5b.md` (new) | — |
+| AC-20 | API + Studio | `apps/api/src/routes/quiz-presentations.test.ts` (new), `apps/studio/src/components/pipeline/stages/quizzes/QuizPresentationPanel.test.tsx` (new) | `AC-20: shows the kept design read-only` |
 
 **Fixture.** The fixture is SPEC-0029's "restyled quiz" bundle, if that lands first.
 Otherwise it is a copy of an existing test bundle (`fixtures.ts`), whose quiz page gets a
@@ -499,8 +543,8 @@ Four independently revertable PRs:
 2. **Render** (D5, the D6 warnings, D7, D10) in packaging and Preview. AC-1, AC-6, AC-8,
    AC-11 and AC-12. Only a book with a stored `quiz-presentation` sees a change, and no
    book has one yet.
-3. **Opt-in** (D1, D8, D9): the import review, the Quizzes stage, the routes, the editing
-   guide and the strings. AC-2–4, AC-7, AC-9, AC-10 and AC-13–18. This PR ships the
+3. **Opt-in** (D1, D8, D9, D11): the Quizzes stage switch, the D9 marker, the routes, the
+   editing guide and the strings. The import review choice follows if OQ-1 asks for it. AC-2–4, AC-7, AC-9, AC-10 and AC-13–18. This PR ships the
    feature to people.
 4. **5B acceptance** (AC-19): evidence only.
 
@@ -513,16 +557,19 @@ There is no flag: the opt-in is the switch.
 ## Open questions
 
 - **OQ-1 — where to choose.** Is the import review choice needed, or is the Quizzes stage
-  enough? Default: both (D1). Authors decide at import, and the Quizzes stage covers
-  books already imported. Owner: product sign-off (Elias), at approval.
-- **OQ-2 — markup changes.** Does 5B's repaired design change only CSS and classes? If
-  its quizzes added wrapper elements, Option C′ refuses them, and they need either a
-  repair through the editing guide or Option C. Default: C′, checked by the D4 report on
-  5B before PR 3. Owner: @Eliezir, before PR 3.
+  enough? The first implementation builds the Quizzes stage switch and the D9 marker
+  only. Default: add the import review choice in a follow-up PR if product wants it.
+  Owner: product sign-off (Elias), at approval.
+- **OQ-2 — markup changes (gate before approval).** Does 5B's repaired design change only
+  CSS and classes? Run the D4 check on 5B's three quiz pages before this spec is
+  approved. The 5B bundle isn't on the author's machine.
+  - **If a quiz moved or added elements,** the fallback above applies: the quiz is listed
+    under "Not kept" with its reason, and it keeps Studio's structure and design.
+  - **Then either** the ADT Agent re-expresses the design as classes and CSS, following
+    the editing guide, or the spec is amended toward Option C for that case.
+  - Owner: @Eliezir, before approval.
 - **OQ-3 — images and fonts in the CSS.** Should `url()` to the book's own `images/`, or
   `@font-face` for an approved book font, be allowed? Default: no, in this version.
   Owner: @Eliezir, after AC-19 on 5B.
-- **OQ-4 — spec number.** SPEC-0029 is taken by #1308, and no PR claims SPEC-0030 yet.
-  The specs for #1049, #1051 and #1054 are being drafted at the same time and may claim
-  it first. Default: re-run the §5 number check just before opening the PR, and
-  renumber if needed. Owner: @Eliezir, before the PR.
+- **OQ-4 — spec number. Resolved.** The batch was renumbered: #1050 = SPEC-0030,
+  #1054 = SPEC-0031, #1051 = SPEC-0032, #1213 = SPEC-0033, #1049 = SPEC-0034.
