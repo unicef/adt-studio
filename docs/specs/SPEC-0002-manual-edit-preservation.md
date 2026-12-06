@@ -852,7 +852,17 @@ new storage service, schema migration, telemetry inference or history deletion.
 | `WebRenderingOutput.source` / `imported` | Optional `ai \| manual`; optional `imported: true` makes incoming AI claims effectively unknown. Effective saves/approved publication control transitions; no relabeling on open |
 | `WebRenderingOutput.mergeState: StoryboardMergeState` | Strict `{operationId: UUID, pageIds: one or two unique stable page IDs, scope: page \| section, sectionIds: stable affected owners}`. Only the guarded merge writer creates it on new rendering versions in the structural transaction; cross-page scope identifies both participants and empty output. Same-page scope retains joined HTML, sibling output and prior origin |
 | `WebRenderingOutput.renderTreeVersion` | Optional **positive** selected `fixed-layout-sectioning` version, recorded on the rendering in the same successful publication transaction as its fixed tree. No inferred timestamp/index/count pairing |
-| Node `storyboard-deactivation`, item `pageId`, data `StoryboardDeactivation` | `{reason: sectioning-reset, renderingVersion: positive integer}` versions proof of the exact selected null rendering created by the existing confirmed Sectioning reset, in that transaction. This is an additive evidence write in the unchanged confirmed-reset transaction; it changes no Sectioning reset selection, disclosure or behavior. Only that null is genuine missing Storyboard output. It grants no Sectioning replacement eligibility; old unproven null/empty rows remain protected |
+
+A selected `null` `web-rendering` is **missing work**, including a reset made
+before this amendment and a historical null version selected by restore. The
+current non-test writer is the existing confirmed Sectioning reset; no supported
+editor action uses null to represent intentional blank content. No additional
+reset-proof record is required or written. Keep the reset's existing transaction,
+selection and history behavior unchanged; this grants no Sectioning replacement
+eligibility. Distinguish null from a **non-null** empty rendering object: manual,
+unknown and imported empty objects stay protected under A1 unless they carry the
+valid server-created merge invalidation described here. Unreadable selected bytes
+also remain protected, never converted into missing work by a parse failure.
 
 A matching successful merge continuation (or supported explicit retry of exactly
 the merged owners) consumes `mergeState` through a new rendering version. A
@@ -862,20 +872,22 @@ complete render succeeds; it must not become a protected empty dead end. An
 effective editor clear becomes manual and removes obsolete merge state; untouched
 placeholder Save is still a no-op. A marker is not a completed generated baseline.
 
-Intentional ADT/part/page imports strip incoming merge/deactivation authority and
+Intentional ADT/part/page imports strip incoming merge authority and
 foreign `renderTreeVersion`; preserve trustworthy manual origin or stamp protected
 unknown. Replay cannot mint a new local operation from copied flags. Intact book
 copies preserve versioned history/pairs, but never transplant transient consent.
 An older build's plain `z.object` parser may drop `source`, `imported`, `mergeState`
 and `renderTreeVersion` on a subsequent Save. The resulting untagged version is
-unknown/protected; a retained side record only applies to its exact bound version.
+unknown/protected.
 No pairing or later #1205 recipe evidence may be borrowed for a different version.
-Missing merge/reset evidence never turns arbitrary empty output into runnable work.
+Missing merge evidence never turns an arbitrary non-null empty object into runnable
+work. Selected null remains missing without inferring authorship or a generated
+Revert baseline.
 Safe downgrade **edits/reruns** are not certified by the original read-compatibility
 requirement. These compatibility cases need explicit tests, not migration guesses.
 
 **Compatibility limit:** pre-tracking merges may have left unmarked empty
-rendering indistinguishable from intentional or imported empty output. Those
+non-null rendering objects indistinguishable from intentional or imported empty output. Those
 records remain unknown/protected under A1, including after reopening; the legacy
 replacement box remains available. A3’s automatic refill applies to proven
 versioned merge invalidation, not guessed historical operations. No migration
@@ -1089,7 +1101,7 @@ tag implementing tests `SB-AC-n:`. Recorded product direction is not a test resu
   to the merged sections; an already page-invalidated continuation retains its page scope.
 - [ ] **SB-AC-8.7:** No-provider/immediate/late failure guidance uses the exact supported Re-render or custom/fixed/unavailable recovery variant; no swallowed failure or unsupported action is introduced.
 - [ ] **SB-AC-8.8:** SectioningOverview’s existing ConfirmDialog applies the same disclosures and guards, and promises no automatic render it does not submit.
-- [ ] **SB-AC-9:** A recorded merge-invalidated empty Storyboard page is in neither protection group, counts as work and is filled from current source on the next run. Intentional or untracked empty rendering, including unprovable historical merge emptiness, remains protected without migration heuristics; arbitrary empty Sectioning stays retained by ordinary Sectioning. No inferred history deletion, moved-source duplication or client-authored exception marker is allowed.
+- [ ] **SB-AC-9:** A recorded merge-invalidated empty Storyboard page is in neither protection group, counts as work and is filled from current source on the next run. Selected null rendering, including historical reset output and a null selected by restore, is also missing work without extra reset evidence. Intentional or untracked non-null empty rendering, including unprovable historical merge emptiness, remains protected without migration heuristics; malformed selected bytes remain protected, and arbitrary empty Sectioning stays retained by ordinary Sectioning. No inferred history deletion, moved-source duplication or client-authored exception marker is allowed.
 
 <a id="sb-ac-10"></a>
 **SB-AC-10 — complete only when every child below has passing evidence:**
@@ -1115,7 +1127,8 @@ No local test or code-review result checks off this draft's future implementatio
 ### Test matrix and scoped implementation slices
 
 Use disposable synthetic books and real routes/storage with stub providers. Seed
-AI/manual/unknown/imported, intentional empty, merge-invalidated empty, malformed
+AI/manual/unknown/imported, intentional non-null empty, historical/current selected
+null, merge-invalidated empty, malformed
 and legacy-owned pages; multiple sections, fixed pairs, activities, part windows,
 shared IDs and uploaded media. Check provider requests, selected versions, raw
 retained history, physical assets and reader output independently.
@@ -1127,7 +1140,7 @@ retained history, physical assets and reader output independently.
 | Storyboard `SectionEditPanel` / `StoryboardSectionDetail`, shared confirmation and badge tests | SB-AC-1/4/5/6/12 | Exact labels; one existing Re-render box/button; no stacked modal; book A→B→A, reopen, actual switch confirm-before-save with Settings dialog rendered, same-layout save-then-queue without dialog, ClassicActivityPanel Regenerate, SectioningOverview unprune retained/missing/intentional-empty and owner/absence races, draft races, manual versus legacy groups, no user-facing version numbers |
 | Revert/VersionPicker/guarded restore and immutable-media tests | SB-AC-7/11 | Highest earlier eligible AI version, later AI versions ignored, absent baseline/legacy, generated/manual/unknown history restores, merge placeholders excluded, safe source-stale restore versus contradictory owner/layout/tree, absent versus unsafe baseline copy, busy/current-version races and successor drafts, cache cleanup |
 | Same/cross-page merge route and UI tests; Sectioning structural/ID tests | SB-AC-5/8/9/12 | Manual and unknown on either/both participants, only merged sections on same page, sibling IDs/answers, stale/unreadable second-page protection, supported/custom/fixed same-page recovery copy, all three merge confirmations, provider failure/cancel after structural commit, restart, exact disclosure, versioned empty reason excluded from both groups and counted as work, forged/legacy empty marker, no-op Save of a merge placeholder, no PDF source refill |
-| `storyboard-publication.test.ts`, Sectioning lifecycle and package/preview coverage tests | SB-AC-9/10/11 | First page visible while next slow; transaction rollback/crash/reopen/late result; both layout directions and part windows; all-window failure retention; no ordinary reset; merge exception separate from Sectioning reset; retained media and prior package |
+| `storyboard-publication.test.ts`, Sectioning lifecycle and package/preview coverage tests | SB-AC-9/10/11 | First page visible while next slow; transaction rollback/crash/reopen/late result; both layout directions and part windows; all-window failure retention; no ordinary reset; merge exception separate from Sectioning reset; historical/current selected null regenerates by default without extra proof, restored null versus non-null empty/unknown protection; retained media and prior package |
 | Five-locale extract/compile/lint plus existing Studio walkthrough | SB-AC-4/6/7/8/10/12 | Actual existing controls, quoted/adapted copy, no new screens/dialog types, badge states after each action, imported book, zero work and layout switch |
 
 For reviewed delivery, use independently reviewable implementation
@@ -1152,20 +1165,25 @@ slices (split again above the repository's ~1,000-line / 25-file budget):
    visible same-page recovery and cross-page refill, identity/media/history
    matrix; SB-AC-8/9 and full SB-AC-1–12 integration evidence.
 
-**Delivery mechanism proposed for technical agreement:** keep the complete #1204
-application set on `feature/1204-storyboard-rerun-preservation` (or its dedicated
-integration branch). Review bounded logical slices, normally about 1,000 changed
-lines / 25 files excluding generated catalogs, as commit ranges or review PRs
-**targeting that feature branch**, not `develop`. The repository's pull-request
-CI is not restricted to a develop base. Record exact reviewed base/head, child AC
-evidence and human approval per slice. Split larger slices again as needed.
+**Delivery mechanism agreed by Alexey, subject to these conditions:** keep the
+complete #1204 application set on `feat/1204-storyboard-rerun-preservation`.
+Review bounded logical slices, normally about 1,000 changed lines / 25 files
+excluding generated catalogs, through **slice PRs targeting that integration
+branch directly**, never another slice branch or `develop`. Each slice merges
+only after **one non-author human approval and green CI**; enforce both manually
+because the ruleset enforces neither outside `main` and `develop`. The
+repository's pull-request CI is not restricted to a develop base. Record exact
+reviewed base/head, child AC evidence, approval and CI per slice; split larger
+slices again as needed. **Merge `develop` into the integration branch; do not
+rebase reviewed ranges.** Preserve their approved commit identities.
 
 Promote the combined #1204 head to `develop` only after slices 2–4 and their shared
-foundation pass together, the amendment has technical/product sign-off and the
-final combined head has human review and green CI. A larger final promotion must
-link the approved bounded ranges, separately review any conflict/develop-sync
-changes, and repeat combined-head checks. **Alexey must explicitly agree to this
-review/promotion packaging**; no review-size waiver or approval is inferred.
+foundation pass together and the amendment has technical/product sign-off. The
+single promotion PR links every approved slice range. Its human review covers
+**only previously unreviewed develop merges, their conflict resolutions and CI on
+the combined head**; approved slices are not reviewed again. Re-run combined-head
+checks and require green CI before promotion. This records Alexey's conditional
+delivery agreement, not technical approval of this amendment or implementation.
 `develop` ships betas, so no partial slice 2–4 application merge is allowed there.
 No runtime feature flag is proposed. The documentation-only amendment can merge
 independently first. #1205 is a separate successor and is excluded from #1204's

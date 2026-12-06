@@ -42,7 +42,11 @@ product sign-off before application publication/promotion. Kemal explicitly auth
 prototyping while review is pending; this scoped exception supplies no approval,
 acceptance or blanket implementation authorization to other implementers. PR
 [#1310](https://github.com/unicef/adt-studio/pull/1310) remains draft with technical
-changes requested; explicit agreement on feature-branch promotion is pending.
+changes requested. Alexey resolved the five earlier requests and conditionally
+agreed to the integration-branch delivery mechanism; its exact slice approval/CI,
+merge-without-rebase and promotion-review conditions are recorded in the amendment.
+The remaining null-rendering correction does not supply technical approval;
+Elias’s product sign-off remains pending.
 Preservation can ship before #1205;
 ordinary AI/missing work keeps current runner semantics until that separate
 selection/cache delivery. SPEC-0001 remains unchanged.
