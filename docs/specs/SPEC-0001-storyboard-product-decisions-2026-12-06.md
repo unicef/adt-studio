@@ -23,4 +23,3 @@ not record approval of the concrete storage/API amendment. See [SPEC-0001](SPEC-
 **B8. Approved, all three.** Rendering sections concurrently waits for a measurement. A retry's response is not stored under the original request's cache key. Reviewer sampling and stop rules stay as they are until measured.
 
 **C1. Approved.** Saving a prompt and choosing what to re-render are separate steps, and cancelling the second leaves the prompt saved. The existing Save & Re-run button stays as it is. #1254 stays separate.
-
