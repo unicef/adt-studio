@@ -25,12 +25,14 @@ describe("TextSection", () => {
     store.set(appConfigAtom, baseConfig)
     render(<TextSection />)
     expect(screen.getByText("Text")).toBeTruthy()
-    const toggle = screen.getByRole("switch", { name: /Uppercase/ })
+    // Named like the other switch rows: the label, then its description
+    // (jsdom joins the two spans without the space Chromium puts between them).
+    const name = /^Uppercase\s*Show all text in capital letters\.$/
+    const toggle = screen.getByRole("switch", { name })
     expect(toggle.getAttribute("aria-checked")).toBe("false")
-    expect(screen.getByText("Show all text in capital letters.")).toBeTruthy()
     fireEvent.click(toggle)
     expect(store.get(uppercaseAtom)).toBe(true)
-    expect(screen.getByRole("switch", { name: /Uppercase/ }).getAttribute("aria-checked")).toBe("true")
+    expect(screen.getByRole("switch", { name }).getAttribute("aria-checked")).toBe("true")
     expect(trackToggleEvent).toHaveBeenCalledWith("Uppercase", true)
   })
 

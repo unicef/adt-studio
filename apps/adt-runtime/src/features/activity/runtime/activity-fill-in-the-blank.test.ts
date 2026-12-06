@@ -153,19 +153,41 @@ describe("initializeFillInTheBlankActivity — inline blanks", () => {
 describe("grading with the Uppercase setting", () => {
   it.each([[false], [true]])("AC-5: grading ignores case (uppercase on: %s)", (on) => {
     applyUppercase(on)
-    for (const typed of ["MONTEVIDEO", "montevideo"]) {
-      setupSectionWithInlineBlank()
+    try {
+      for (const typed of ["MONTEVIDEO", "montevideo"]) {
+        setupSectionWithInlineBlank()
+        window.correctAnswers = { "item-1": "Montevideo" }
+        const cleanup = initializeFillInTheBlankActivity()
+        const input = document.querySelector<HTMLInputElement>("input[data-activity-item='item-1']")!
+        input.value = typed
+        input.dispatchEvent(new Event("input", { bubbles: true }))
+        store.get(validateHandlerAtom)?.()
+        expect(store.get(submitStateAtom)).toBe("next")
+        cleanup?.()
+      }
+    } finally {
+      applyUppercase(false)
+    }
+  })
+
+  it("AC-4: with uppercase on, the typed value and the saved answer keep the learner's case", () => {
+    window.localStorage.clear()
+    applyUppercase(true)
+    try {
+      const input = setupSectionWithStandaloneInput()
       window.correctAnswers = { "item-1": "Montevideo" }
       const cleanup = initializeFillInTheBlankActivity()
-      const input = document.querySelector<HTMLInputElement>("input[data-activity-item='item-1']")!
-      input.value = typed
+      input.value = "montevideo"
       input.dispatchEvent(new Event("input", { bubbles: true }))
-      store.get(validateHandlerAtom)?.()
-      expect(store.get(submitStateAtom)).toBe("next")
-      expect(input.value).toBe(typed)
+      expect(input.value).toBe("montevideo")
+      const saved = Object.keys(window.localStorage).map((key) => window.localStorage.getItem(key) ?? "")
+      expect(saved.some((value) => value.includes("montevideo"))).toBe(true)
+      expect(saved.some((value) => value.includes("MONTEVIDEO"))).toBe(false)
       cleanup?.()
+    } finally {
+      applyUppercase(false)
+      window.localStorage.clear()
     }
-    applyUppercase(false)
   })
 })
 

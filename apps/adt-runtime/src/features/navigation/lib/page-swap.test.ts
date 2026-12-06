@@ -203,12 +203,15 @@ describe("swapToPage", () => {
 
   it("AC-1: keeps the uppercase attribute and the reader's uppercase rule across a page turn", async () => {
     applyUppercase(true)
-    mockFetchOnce(pageHtml({ sectionId: "pg002_sec001", title: "Page two", bodyClass: "other" }))
-    await swapToPage("http://localhost/book/pg002_sec001.html")
-    expect(document.documentElement.hasAttribute(UPPERCASE_ATTRIBUTE)).toBe(true)
-    expect(document.querySelectorAll(`#${UPPERCASE_STYLE_ID}`)).toHaveLength(1)
-    applyUppercase(false)
-    document.getElementById(UPPERCASE_STYLE_ID)?.remove()
+    try {
+      mockFetchOnce(pageHtml({ sectionId: "pg002_sec001", title: "Page two", bodyClass: "other" }))
+      await swapToPage("http://localhost/book/pg002_sec001.html")
+      expect(document.documentElement.hasAttribute(UPPERCASE_ATTRIBUTE)).toBe(true)
+      expect(document.querySelectorAll(`#${UPPERCASE_STYLE_ID}`)).toHaveLength(1)
+    } finally {
+      applyUppercase(false)
+      document.getElementById(UPPERCASE_STYLE_ID)?.remove()
+    }
   })
 
   it("does not remove head nodes owned by the runtime", async () => {

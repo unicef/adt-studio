@@ -33,6 +33,13 @@ describe("uppercase default and lock at boot", () => {
     expect(store.get(uppercaseAtom)).toBe(true)
   })
 
+  it("AC-7: a lock with no value turns a stored uppercase off", () => {
+    store.set(uppercaseAtom, true)
+    applyConfiguredSettings({ ...base, lockedSettings: ["uppercase"] })
+    expect(store.get(uppercaseAtom)).toBe(false)
+    expect(root.hasAttribute(UPPERCASE_ATTRIBUTE)).toBe(false)
+  })
+
   it("AC-1: sets the attribute before the page is revealed", () => {
     applyConfiguredSettings({ ...base, defaultSettings: { uppercase: true } })
     expect(root.hasAttribute(UPPERCASE_ATTRIBUTE)).toBe(true)

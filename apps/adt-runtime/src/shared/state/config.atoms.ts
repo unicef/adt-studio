@@ -88,6 +88,9 @@ const DEFAULT_CONFIG: AppConfig = {
 
 export const appConfigAtom = ephemeralAtom<AppConfig>(DEFAULT_CONFIG)
 
+/** True once boot has applied the book's config, defaults and locks. */
+export const configAppliedAtom = ephemeralAtom(false)
+
 export function isSettingLocked(
   config: AppConfig,
   key: LockableSetting,

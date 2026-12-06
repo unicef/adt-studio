@@ -25,6 +25,7 @@ import { loadTimecodes } from "@/features/audio/runtime/tts-loader"
 import { hasPersistedValue, setStorageMode, studioPreviewBookLabel } from "@/shared/state/persist"
 import {
   appConfigAtom,
+  configAppliedAtom,
   isSettingLocked,
   type AppConfig,
   type LockableSetting,
@@ -141,12 +142,20 @@ export function applyConfiguredSettings(config: AppConfig): void {
   seed("theme", "theme", themeAtom, defaults?.theme)
   seed("iconSize", "iconSize", iconSizeAtom, defaults?.iconSize)
   seed("reduceMotion", "reduceMotion", reduceMotionAtom, defaults?.reduceMotion)
-  seed("uppercase", "uppercase", uppercaseAtom, defaults?.uppercase)
+  // A lock with no value turns the setting off: the row is hidden, so a stored
+  // "on" could not be undone by the reader.
+  seed(
+    "uppercase",
+    "uppercase",
+    uppercaseAtom,
+    defaults?.uppercase ?? (isSettingLocked(config, "uppercase") ? false : undefined),
+  )
   // Before the page is revealed, so the text is never seen in mixed case first.
   applyUppercase(
     (store.get(uppercaseAtom) as boolean) &&
       uppercaseAvailable(config, store.get(embedModeAtom) as boolean),
   )
+  store.set(configAppliedAtom, true)
 }
 
 function readPersistedLanguage(): string | null {

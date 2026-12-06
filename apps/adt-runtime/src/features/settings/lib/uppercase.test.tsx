@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, cleanup, render } from "@testing-library/react"
 import { getDefaultStore } from "jotai"
-import { appConfigAtom } from "@/shared/state/config.atoms"
+import { appConfigAtom, configAppliedAtom } from "@/shared/state/config.atoms"
 import { embedModeAtom, uppercaseAtom } from "@/shared/state/ui.atoms"
 import { useUppercaseSync } from "@/features/settings/hooks/useUppercaseSync"
 import {
@@ -29,6 +29,7 @@ afterEach(() => {
   store.set(uppercaseAtom, false)
   store.set(embedModeAtom, false)
   store.set(appConfigAtom, baseConfig)
+  store.set(configAppliedAtom, false)
   localStorage.clear()
 })
 
@@ -51,14 +52,15 @@ describe("applyUppercase", () => {
     expect(styles[0].hasAttribute("data-adt-page-head")).toBe(false)
   })
 
-  it("AC-4: leaves text, typed values and saved answers unchanged", () => {
+  it("AC-4: leaves page text and typed values unchanged", () => {
     document.body.innerHTML = `<p id="p">Montevideo is a city</p><input id="i" value="montevideo">`
-    localStorage.setItem("answer", "montevideo")
-    applyUppercase(true)
-    expect(document.getElementById("p")!.textContent).toBe("Montevideo is a city")
-    expect((document.getElementById("i") as HTMLInputElement).value).toBe("montevideo")
-    expect(localStorage.getItem("answer")).toBe("montevideo")
-    document.body.innerHTML = ""
+    try {
+      applyUppercase(true)
+      expect(document.getElementById("p")!.textContent).toBe("Montevideo is a city")
+      expect((document.getElementById("i") as HTMLInputElement).value).toBe("montevideo")
+    } finally {
+      document.body.innerHTML = ""
+    }
   })
 })
 
@@ -95,6 +97,8 @@ describe("uppercaseAvailable", () => {
 })
 
 describe("useUppercaseSync", () => {
+  beforeEach(() => store.set(configAppliedAtom, true))
+
   it("AC-1: follows the setting", () => {
     render(<Sync />)
     expect(document.documentElement.hasAttribute(UPPERCASE_ATTRIBUTE)).toBe(false)
@@ -114,6 +118,13 @@ describe("useUppercaseSync", () => {
     act(() => store.set(uppercaseAtom, false))
     expect(onResize).toHaveBeenCalledTimes(1)
     window.removeEventListener("resize", onResize)
+  })
+
+  it("AC-8: does nothing before boot has applied the book's config", () => {
+    store.set(configAppliedAtom, false)
+    store.set(uppercaseAtom, true)
+    render(<Sync />)
+    expect(document.documentElement.hasAttribute(UPPERCASE_ATTRIBUTE)).toBe(false)
   })
 
   it("AC-8: never sets the attribute in a fixed-layout book", () => {

@@ -185,6 +185,7 @@ Custom activities ship their own JavaScript. Include exactly one \`<script>\` bl
 ### Allowed in the embedded script
 
   - Standard DOM APIs scoped to the section.
+  - Reading (never changing) \`document.documentElement.hasAttribute('data-uppercase')\` inside \`validate()\`.
   - \`localStorage\` if you need persistence — namespace keys with the section's data-id to avoid collisions.
   - HTML5 drag-and-drop, click handlers, keyboard handlers. Ensure keyboard works (Enter/Space to activate, arrows where natural) for accessibility.
   - Idempotent init guard: \`if (section.dataset.adtInitialized === 'true') return; section.dataset.adtInitialized = 'true';\`

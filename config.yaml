@@ -468,7 +468,8 @@ image_filters:
 # check their own capitals cannot be done; German `ß` and Greek accents are
 # drawn without the letters a learner would copy, so typing what they see can
 # be graded wrong; custom activities generated before this setting existed may
-# still check capitals; and Chromium-based screen readers receive the capitals.
+# still check capitals; and screen readers in Chromium-based browsers receive
+# the capitals.
 # Maths, inline SVG and code keep their case. Lock it off for such a book.
 
 locked_settings:
