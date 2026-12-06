@@ -17,51 +17,28 @@ import { z } from "zod"
 import { assertModelCredentials, createLLMModel, createPromptEngine, formatProviderError, type LLMModel, type LlmLogEntry } from "@adt/llm"
 import { loadConfig } from "@adt/pipeline"
 import { SETUP_CHAT_LOG_STEP } from "@adt/storage"
-import { DEFAULT_LLM_MODEL_ID, type SetupRecommendation } from "@adt/types"
+import {
+  DEFAULT_LLM_MODEL_ID,
+  SETUP_CHAT_CALL_LIMIT,
+  SETUP_CHAT_LAYOUT_IDS,
+  SETUP_CHAT_QUESTION_LIMIT,
+  SetupChatInput,
+  SetupChatLayoutId,
+  type SetupChatAnswer,
+  type SetupRecommendation,
+} from "@adt/types"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
 import { heldRecommendation, setupCacheDir } from "./setup-recommendation.js"
 
 export const SETUP_CHAT_PROMPT = "setup_look_chat"
 
-/** The page layouts the chat can talk about. */
-export const LAYOUT_IDS = ["fixed_layout", "two_column_story", "single_column", "llm", "llm-overlay"] as const
-const LayoutId = z.enum(LAYOUT_IDS)
-
 /** Bounded so a reply always fits back into the chat's history (`SetupChatInput.history`): one too long is retried. */
 const Reply = z.object({
   reply: z.string().trim().min(1).max(900),
-  suggestion: LayoutId.nullable(),
+  suggestion: SetupChatLayoutId.nullable(),
   followUps: z.array(z.string().trim().min(1).max(120)).max(2),
 })
 type Reply = z.infer<typeof Reply>
-
-const Text = (max: number) => z.string().trim().min(1).max(max)
-
-export const SetupChatInput = z.object({
-  /** The two layouts the chat is between, each with how many pages read fit it. */
-  candidates: z.array(z.object({ id: LayoutId, pages: z.number().int().min(0).max(100_000).nullable() })).min(1).max(2),
-  /** The layouts the book's kind allows; a suggestion must be one of them. */
-  allowed: z.array(LayoutId).min(1).max(LAYOUT_IDS.length),
-  /** Each layout's name as the screen shows it, in the person's language. */
-  layoutNames: z.record(LayoutId, Text(120)).default({}),
-  answers: z.array(z.object({ question: Text(300), answer: Text(120) })).max(4).default([]),
-  history: z.array(z.object({ question: Text(500), reply: Text(1200) })).max(3).default([]),
-  question: Text(500),
-  /** The app's locale ("en", "pt-BR"): a code, never free text, so nothing but a language reaches the prompt. */
-  locale: z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/).default("en"),
-})
-export type SetupChatInput = z.infer<typeof SetupChatInput>
-
-export type SetupChatAnswer = { reply: string; suggestion: string | null; followUps: string[] }
-
-/** At most this many free questions per reading (Studio shows the same limit). */
-export const CHAT_QUESTION_LIMIT = 4
-
-/**
- * At most this many paid AI calls per reading: each question can take two (one retry). A failed or
- * cut-short question is given back, but its calls are not, so failures can't be repeated forever.
- */
-export const CHAT_CALL_LIMIT = CHAT_QUESTION_LIMIT * 2
 
 /** Room for the JSON reply plus a thinking model's reasoning, which comes out of the same budget. */
 const CHAT_MAX_TOKENS = 2048
@@ -74,7 +51,7 @@ const CHAT_BODY_MAX_BYTES = 16 * 1024
  * exactly, so a word like "LLM" in the prose stays) becomes the layout's name.
  */
 export function nameLayouts(text: string, names: Partial<Record<string, string>>): string {
-  const ids = [...LAYOUT_IDS].sort((a, b) => b.length - a.length)
+  const ids = [...SETUP_CHAT_LAYOUT_IDS].sort((a, b) => b.length - a.length)
   return text.replace(new RegExp(String.raw`(?<![\w-])(?:${ids.join("|")})(?![\w-])`, "g"), (id) => names[id] ?? id)
 }
 
@@ -95,7 +72,7 @@ function contextOf(rec: SetupRecommendation, input: SetupChatInput) {
   const name = (id: string) => input.layoutNames[id as keyof typeof input.layoutNames] ?? id
   return {
     language: languageName(input.locale),
-    layouts: LAYOUT_IDS.map((id) => ({ id, name: name(id) })),
+    layouts: SETUP_CHAT_LAYOUT_IDS.map((id) => ({ id, name: name(id) })),
     book: {
       genre: genre === "story" ? "a story book" : genre === "textbook" ? "a school book" : genre === "reference" ? "a reference book" : "a book",
       page_count: rec.pageCount,
@@ -187,7 +164,7 @@ export function createSetupChatRoutes(booksDir: string, promptsDir: string, conf
       const held = heldRecommendation(c.req.param("id"))
       if (!held) return c.json({ error: "This reading has expired; read the PDF again.", code: "expired" }, 404)
       // Counted before the AI call, so questions sent at once can't pass the limit; one that fails is given back.
-      if (held.calls() >= CHAT_CALL_LIMIT || !held.takeQuestion(CHAT_QUESTION_LIMIT)) return c.json({ error: "You've reached the question limit for this reading.", code: "limit" }, 429)
+      if (held.calls() >= SETUP_CHAT_CALL_LIMIT || !held.takeQuestion(SETUP_CHAT_QUESTION_LIMIT)) return c.json({ error: "You've reached the question limit for this reading.", code: "limit" }, 429)
       try {
         const model = makeModel({ modelId: setupChatModelId(configPath), booksDir, promptsDir, configPath, providerCredentials: readProviderCredentials(c), onLog: held.log })
         const answer = await askSetupChat(model, held.recommendation, parsed.data, c.req.raw.signal)

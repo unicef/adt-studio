@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { Hono } from "hono"
 import type { LLMModel } from "@adt/llm"
-import type { SetupRecommendation } from "@adt/types"
-import { askSetupChat, CHAT_CALL_LIMIT, CHAT_QUESTION_LIMIT, createSetupChatRoutes, languageName, nameLayouts, SetupChatInput } from "./setup-chat.js"
+import { SETUP_CHAT_CALL_LIMIT as CHAT_CALL_LIMIT, SETUP_CHAT_QUESTION_LIMIT as CHAT_QUESTION_LIMIT, SetupChatInput, type SetupRecommendation } from "@adt/types"
+import { askSetupChat, createSetupChatRoutes, languageName, nameLayouts } from "./setup-chat.js"
 import { heldRecommendation, holdRecommendationForTest } from "./setup-recommendation.js"
 
 const input = SetupChatInput.parse({

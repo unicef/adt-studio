@@ -10,7 +10,7 @@ import { useLayoutName } from "../../../shared/layoutName"
 import type { Answers } from "../../../shared/useAnswers"
 import { LookChatComposer, LookChatTurns, useLookChat } from "./AskBox"
 import { Chip, Reply, Says, Thumb, WIZARD_TYPING_MS, WizardTyping } from "./ChatParts"
-import { chatLayouts, decided, fits, QUESTIONS, questionsFor, sidesOf, winnerOf, type ChatAnswer, type QuestionId, type Side } from "./decide"
+import { chatLayouts, decided, isChatLayout, fits, QUESTIONS, questionsFor, sidesOf, winnerOf, type ChatAnswer, type QuestionId, type Side } from "./decide"
 import { useThreadScroll } from "./useThreadScroll"
 import { ANSWER_EN, QUESTION_EN } from "./forAI"
 
@@ -61,14 +61,14 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
 
   const thread = useRef<HTMLDivElement>(null)
   const allowed = chatLayouts(preset)
-  const candidates = sides.filter((side, i) => allowed.includes(side.strategy) && sides.findIndex((c) => c.strategy === side.strategy) === i)
+  const candidates = sides.filter((side, i) => isChatLayout(side.strategy) && allowed.includes(side.strategy) && sides.findIndex((c) => c.strategy === side.strategy) === i)
   const live = useLookChat(
     chat,
     rec.id,
     {
       allowed,
       layoutNames: Object.fromEntries(allowed.map((id) => [id, name(id)])),
-      candidates: candidates.map((side) => ({ id: side.strategy, pages: comparison || !rec.readings?.labels ? null : side.count })),
+      candidates: candidates.flatMap((side) => (isChatLayout(side.strategy) ? [{ id: side.strategy, pages: comparison || !rec.readings?.labels ? null : side.count }] : [])),
       // The AI gets the question and answer the person saw, in plain English, not their ids.
       answers: answers.map(({ q, value }) => ({ question: QUESTION_EN[q](b.page), answer: ANSWER_EN[`${q}:${value}`] ?? value })),
     },

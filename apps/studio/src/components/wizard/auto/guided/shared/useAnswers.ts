@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import type { SetupBookFactId, SetupFact, SetupRecommendation, SetupSettingId } from "@adt/types"
+import type { SetupBookFactId, SetupChatAnswer, SetupFact, SetupRecommendation, SetupSettingId } from "@adt/types"
 import { askedFacts, fitPreset, genreFor, proposedAnswers, settingsChangedBy, settingsFor, type FactAnswers } from "../../engine/answers"
 
 export type Source = "ai" | "asked" | "changed"
@@ -8,7 +8,7 @@ export type LookChatState = { answers: { q: "page" | "phone" | "design" | "cost"
 const EMPTY_LOOK_CHAT: LookChatState = { answers: [], choosing: false }
 const NO_TURNS: LookTurn[] = []
 /** One free question to the assistant in the Look chat, asked after `position` answers, and its reply once it came. */
-export type LookTurn = { question: string; position: number; response?: { reply: string; suggestion: string | null; followUps: string[] } }
+export type LookTurn = { question: string; position: number; response?: SetupChatAnswer }
 export type SettingValue = string | boolean
 
 /**

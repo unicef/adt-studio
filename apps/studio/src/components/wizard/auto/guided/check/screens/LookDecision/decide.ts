@@ -1,4 +1,4 @@
-import type { SetupRecommendation, SetupTextPlacement } from "@adt/types"
+import type { SetupChatLayoutId, SetupRecommendation, SetupTextPlacement } from "@adt/types"
 import { factsThatMatter, settingsFor, strategiesFor, type FactAnswers } from "../../../../engine/answers"
 import { usesAI } from "../../../shared/usesAI"
 
@@ -11,8 +11,11 @@ import { usesAI } from "../../../shared/usesAI"
 const PLACEMENT: Record<string, SetupTextPlacement> = { "text-in-art": "on-art", "text-beside-art": "beside-art", "text-mostly": "text-only" }
 
 type Words = "in-art" | "beside" | "text"
-/** What each layout is like, for telling two apart (whether it uses the AI comes from `usesAI`). */
-const TRAITS: Record<string, { print: boolean; phone: boolean; words: Words }> = {
+/**
+ * What each layout is like, for telling two apart (whether it uses the AI comes from `usesAI`). Keyed
+ * by the chat's layout ids, so a layout added to the chat's contract must be described here too.
+ */
+const TRAITS: Record<SetupChatLayoutId, { print: boolean; phone: boolean; words: Words }> = {
   fixed_layout: { print: true, phone: false, words: "in-art" },
   "llm-overlay": { print: true, phone: false, words: "in-art" },
   two_column_story: { print: false, phone: true, words: "beside" },
@@ -20,9 +23,16 @@ const TRAITS: Record<string, { print: boolean; phone: boolean; words: Words }> =
   llm: { print: false, phone: true, words: "text" },
 }
 
+/** Whether the chat can talk about this layout. */
+export function isChatLayout(id: string): id is SetupChatLayoutId {
+  return Object.hasOwn(TRAITS, id)
+}
+
+const traitsOf = (id: string) => (isChatLayout(id) ? TRAITS[id] : undefined)
+
 /** The layouts the chat can talk about for this preset. */
-export function chatLayouts(preset: unknown): string[] {
-  return strategiesFor(preset).filter((id) => id in TRAITS)
+export function chatLayouts(preset: unknown): SetupChatLayoutId[] {
+  return strategiesFor(preset).filter(isChatLayout)
 }
 
 /**
@@ -61,7 +71,7 @@ export function sidesOf(rec: SetupRecommendation, current: FactAnswers, preset: 
   const b = side(String(fact.secondOpinion ?? fact.value))
   if (a.strategy !== b.strategy) return { sides: b.count > a.count ? [b, a] : [a, b], body, comparison: false }
   const allowed = chatLayouts(preset)
-  const alternate = allowed.find((id) => id !== a.strategy && TRAITS[id]!.print !== TRAITS[a.strategy]?.print) ?? allowed.find((id) => id !== a.strategy)
+  const alternate = allowed.find((id) => id !== a.strategy && TRAITS[id].print !== traitsOf(a.strategy)?.print) ?? allowed.find((id) => id !== a.strategy)
   return { sides: [a, { ...b, strategy: alternate ?? b.strategy, count: 0 }], body, comparison: true }
 }
 
@@ -94,15 +104,16 @@ export const QUESTIONS: Record<QuestionId, Option[]> = {
 }
 
 function trait(strategy: string, k: "print" | "phone" | "ai"): boolean | null {
-  if (!(strategy in TRAITS)) return null
-  return k === "ai" ? usesAI(strategy) : TRAITS[strategy]![k]
+  const traits = traitsOf(strategy)
+  if (!traits) return null
+  return k === "ai" ? usesAI(strategy) : traits[k]
 }
 
 /** Whether a layout is what this answer asks for. */
 export function fits(strategy: string, q: QuestionId, value: string): boolean {
   const wants = QUESTIONS[q].find((o) => o.value === value)?.wants
   if (!wants) return false
-  if ("words" in wants) return TRAITS[strategy]?.words === wants.words
+  if ("words" in wants) return traitsOf(strategy)?.words === wants.words
   if ("has" in wants) return trait(strategy, wants.has) === true
   return trait(strategy, wants.lacks) === false
 }
@@ -110,7 +121,9 @@ export function fits(strategy: string, q: QuestionId, value: string): boolean {
 /** The questions that split these two layouts, at most four, in order. The page question needs two real readings. */
 export function questionsFor(a: string, b: string, comparison: boolean): QuestionId[] {
   const differ = (k: "print" | "phone" | "ai") => trait(a, k) !== null && trait(b, k) !== null && trait(a, k) !== trait(b, k)
-  const words = TRAITS[a] && TRAITS[b] && TRAITS[a]!.words !== TRAITS[b]!.words
+  const ta = traitsOf(a)
+  const tb = traitsOf(b)
+  const words = ta && tb && ta.words !== tb.words
   return ([!comparison && words && "page", differ("phone") && "phone", differ("print") && "design", differ("ai") && "cost"].filter(Boolean) as QuestionId[]).slice(0, 4)
 }
 

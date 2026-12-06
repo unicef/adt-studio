@@ -3,6 +3,7 @@ import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { ArrowUp, Check } from "lucide-react"
+import { SETUP_CHAT_HISTORY_LIMIT, SETUP_CHAT_QUESTION_LIMIT, SETUP_CHAT_QUESTION_MAX, SETUP_CHAT_REPLY_MAX } from "@adt/types"
 import { api, ApiError } from "@/api/client"
 import { cn } from "@/lib/utils"
 import type { Answers, LookTurn } from "../../../shared/useAnswers"
@@ -17,11 +18,8 @@ import { USER_BUBBLE, WIZARD_TYPING_MS, WizardTyping } from "./ChatParts"
  */
 type Input = Parameters<typeof api.askSetupChat>[1]
 
-/** At most this many free questions per reading. */
-const QUESTION_LIMIT = 4
-
 /** Questions kept to a sane height (no wall of blank lines) and within the API's limit. */
-const tidy = (question: string) => question.replace(/\n{3,}/g, "\n\n").slice(0, 500)
+const tidy = (question: string) => question.replace(/\n{3,}/g, "\n\n").slice(0, SETUP_CHAT_QUESTION_MAX)
 
 export function useLookChat(chat: Answers, recommendationId: string, context: Omit<Input, "history" | "question" | "locale">, position: number, wizardTyping: boolean) {
   const { i18n } = useLingui()
@@ -61,7 +59,7 @@ export function useLookChat(chat: Answers, recommendationId: string, context: Om
       return response
     },
   })
-  const limitReached = chat.lookQuestionsAsked >= QUESTION_LIMIT || stopped === "limit"
+  const limitReached = chat.lookQuestionsAsked >= SETUP_CHAT_QUESTION_LIMIT || stopped === "limit"
   const requestPending = useRef(false)
 
   function submit(asked: string) {
@@ -75,7 +73,7 @@ export function useLookChat(chat: Answers, recommendationId: string, context: Om
     chat.updateLookTurns((list) => [...list, pending], { asked: 1 })
     ask.mutate(
       {
-        input: { ...context, question, locale: i18n.locale, history: turns.slice(-3).flatMap((turn) => (turn.response ? [{ question: tidy(turn.question), reply: turn.response.reply.slice(0, 1200) }] : [])) },
+        input: { ...context, question, locale: i18n.locale, history: turns.slice(-SETUP_CHAT_HISTORY_LIMIT).flatMap((turn) => (turn.response ? [{ question: tidy(turn.question), reply: turn.response.reply.slice(0, SETUP_CHAT_REPLY_MAX) }] : [])) },
         signal: controller.signal,
       },
       {
@@ -109,7 +107,7 @@ export function useLookChat(chat: Answers, recommendationId: string, context: Om
     failed: ask.isError && !stopped,
     failedOn,
     expired: stopped === "expired",
-    left: Math.max(0, QUESTION_LIMIT - chat.lookQuestionsAsked),
+    left: Math.max(0, SETUP_CHAT_QUESTION_LIMIT - chat.lookQuestionsAsked),
     limitReached,
     draft,
     setDraft,
@@ -201,7 +199,7 @@ export function LookChatComposer({ chat, onSend }: { chat: LookChat; onSend: () 
       ) : (
         <form onSubmit={submit} onFocus={() => (boxFocused.current = true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) boxFocused.current = false }} className="flex min-h-14 items-end gap-2 rounded-[26px] border border-border bg-background p-2 shadow-sm transition-colors focus-within:border-ring">
           <textarea dir="auto" aria-label={t`Ask something else…`} aria-describedby="gd-questions-left" placeholder={t`Ask something else… (${left})`}
-            value={chat.draft} onChange={(event) => chat.setDraft(event.target.value)} maxLength={500} rows={1}
+            value={chat.draft} onChange={(event) => chat.setDraft(event.target.value)} maxLength={SETUP_CHAT_QUESTION_MAX} rows={1}
             onKeyDown={(event) => {
               if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return
               event.preventDefault()
