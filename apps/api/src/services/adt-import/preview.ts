@@ -6,18 +6,17 @@ import { analyzeImportedActivities } from "./activity-reconciliation.js"
 import { collectAdtImportIssues, summarizeAdtImportIssues } from "./compatibility.js"
 import {
   compareWithExportBaseline,
-  createRecoveredCatalog,
   hasSourceChanges,
   recoveredPageCount,
 } from "./catalog.js"
+import { planImportedCatalogStrings, type ImportedCompanionCheck } from "./catalog-strings.js"
 import { previewCoverDataUri } from "./preview-cover.js"
-import { EASY_READ_ID_SUFFIX, recoverableEasyReadIds } from "./easy-read.js"
+import { recoverableEasyReadIds } from "./easy-read.js"
 import { AdtImportError } from "./error.js"
-import { sourceTextsWithEditedImageAlts } from "./image-alts.js"
 import { createAdtImportRepairGuide } from "./repair-guide.js"
 import { recoverImportedQuizzes } from "./quiz.js"
 import { recoverImportedSignLanguageVideos } from "./sign-language.js"
-import { currentImportedNarration, importedSourceTextIsCurrent, importedTextWasEdited, recoverImportedAudio } from "./speech.js"
+import { currentImportedNarration, recoverImportedAudio } from "./speech.js"
 
 /**
  * How each pipeline feature will actually come out of this archive.
@@ -98,15 +97,14 @@ export function planImportedFeatureRecovery(
 }
 
 /** How many archived translations the import keeps: the rule
- * `seedImportedAdtProject` applies (source text unchanged since export). */
+ * `seedImportedAdtProject` applies (SPEC-0031 D1). */
 function translationRecovery(
   bundle: ReadAdtBundle,
   outputLanguages: readonly string[],
   catalogEntries: ReadonlyArray<{ id: string; text: string }>,
+  isCurrent: ImportedCompanionCheck,
 ): { kept: number; total: number } {
   const catalogTexts = new Map(catalogEntries.map((entry) => [entry.id, entry.text]))
-  const sourceIsCurrent = importedSourceTextIsCurrent(bundle)
-  const wasEdited = importedTextWasEdited(bundle)
   let kept = 0
   let total = 0
   for (const language of outputLanguages) {
@@ -116,7 +114,7 @@ function translationRecovery(
       const sourceText = catalogTexts.get(id)
       if (sourceText === undefined) continue
       total++
-      if (sourceIsCurrent(id, sourceText) || wasEdited(archiveLanguage, id, text)) kept++
+      if (isCurrent(archiveLanguage, id, text)) kept++
     }
   }
   return { kept, total }
@@ -157,11 +155,8 @@ export function previewAdtRecoveryImport(
   if (!sourceTexts) {
     throw new AdtImportError("The ADT bundle does not contain its source text catalog")
   }
-  const { catalog, imageCount, captionedImageCount } = createRecoveredCatalog(
-    sourceTextsWithEditedImageAlts(bundle, sourceTexts),
-    bundle.pages,
-    bundle.pageHtml,
-    bundle.sourceFormat === "legacy-studio-export",
+  const { catalog, imageCount, captionedImageCount, isCurrent } = planImportedCatalogStrings(
+    bundle,
     // Repeated ids are listed by the compatibility report below, which blocks
     // the import; the preview keeps the first copy so it can still be shown.
     { onDuplicate: "keep-first" },
@@ -189,9 +184,7 @@ export function previewAdtRecoveryImport(
     bundle.texts[language] || bundle.texts[language.replace("-", "_")]
   )).length
   const contentChanged = hasSourceChanges(bundle, catalog, sourceTexts)
-  const catalogTexts = new Map(catalog.entries.map((entry) => [entry.id, entry.text]))
-  const sourceIsCurrent = importedSourceTextIsCurrent(bundle)
-  const easyReadIds = recoverableEasyReadIds(sourceTexts, new Set(catalogTexts.keys()))
+  const easyReadIds = recoverableEasyReadIds(sourceTexts, new Set(catalog.entries.map((entry) => entry.id)))
 
   return {
     isAdtBundle: true,
@@ -222,16 +215,11 @@ export function previewAdtRecoveryImport(
       declaredQuizCount: recoveredQuizzes.declaredCount,
       recoverableQuizCount: recoveredQuizzes.quizzes.length,
       speech: speechRecovery(bundle, files, catalog.entries),
-      translation: translationRecovery(bundle, outputLanguages, catalog.entries),
+      translation: translationRecovery(bundle, outputLanguages, catalog.entries, isCurrent),
       easyReadEntryCount: easyReadIds.length,
-      easyReadKeptCount: easyReadIds.filter((id) => {
-        const sourceId = id.slice(0, -EASY_READ_ID_SUFFIX.length)
-        const sourceText = catalogTexts.get(sourceId)
-        return sourceText !== undefined && (
-          sourceIsCurrent(sourceId, sourceText)
-          || importedTextWasEdited(bundle)(bundle.manifest.languages.source, id, sourceTexts[id] ?? "")
-        )
-      }).length,
+      easyReadKeptCount: easyReadIds.filter((id) => (
+        isCurrent(bundle.manifest.languages.source, id, sourceTexts[id] ?? "")
+      )).length,
       signLanguageVideoCount: recoverImportedSignLanguageVideos(bundle, files).length,
     }),
     agentGuide: createAdtImportRepairGuide(bundle, compatibility, template, activityReview, archiveName, allIssues),

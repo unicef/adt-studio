@@ -20,6 +20,7 @@ import {
   seedPages,
   warnOnUndetectedFixedLayout,
 } from "./seed/index.js"
+import { refreshImportedCatalogs } from "./seed/catalogs.js"
 import {
   ImportedAdtSourceError,
   bookDirFor,
@@ -40,7 +41,7 @@ function readCurrentImportedAdtSource(label: string, booksDir: string): Buffer {
   }
 }
 
-export const ADT_IMPORT_PROJECTION_VERSION = 6
+export const ADT_IMPORT_PROJECTION_VERSION = 7
 
 
 /**
@@ -235,7 +236,10 @@ function finishImportedAdtProjection(
   )
   const generatedAt = new Date().toISOString()
   seedImportedFeatures(safeLabel, booksDir, bundle, generatedAt, files)
-  seedImportedEasyRead(safeLabel, booksDir, bundle, generatedAt)
+  // SPEC-0031 D7: catalogs, translations and Easy Read the import wrote and
+  // nobody changed since follow the current import rules.
+  refreshImportedCatalogs(safeLabel, booksDir, bundle, generatedAt)
+  seedImportedEasyRead(safeLabel, booksDir, bundle, generatedAt, { refreshImportVersion: true })
   seedImportedCoreTts(safeLabel, booksDir, bundle, files, generatedAt)
   seedImportedImages(safeLabel, booksDir, bundle, files)
   seedImportedSignLanguage(safeLabel, booksDir, bundle, files, {

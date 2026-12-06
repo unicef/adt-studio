@@ -23,7 +23,9 @@ import {
 import {
   assessArchive,
   json,
+  makeBooksDir,
   makeBundle,
+  makeBundleWithAddedCatalogStrings,
   makeBundleWithTwoSectionsOnOnePage,
   makeBundleWithUnchangedHtmlCatalog,
   makeCurrentBundleWithCanonicalImageDescription,
@@ -538,5 +540,56 @@ describe("ADT recovery workspace", () => {
     const session = seedFromArchive(Buffer.from(zipSync(files)), booksDir)
 
     expect(session.contentChanged).toBe(true)
+  })
+})
+
+// SPEC-0031 D1/D5: what the import stores for companions of changed, deleted
+// and added text.
+describe("SPEC-0031: stored companions", () => {
+  function storedNodes(archive: Buffer) {
+    const booksDir = makeBooksDir("adt-spec-0031-")
+    const session = seedFromArchive(archive, booksDir)
+    const storage = createBookStorage(session.label, booksDir)
+    try {
+      const ids = (node: string, itemId: string) => new Map(
+        ((storage.getLatestNodeData(node, itemId)?.data as { entries?: Array<{ id: string; text: string }> })?.entries ?? [])
+          .map((entry) => [entry.id, entry.text]),
+      )
+      const easyRead = (storage.getLatestNodeData("easy-read", "book")?.data as { blocks: Array<{ entries: Array<{ easyReadId: string; text: string }> }> } | undefined)
+      return {
+        catalog: ids("text-catalog", "book"),
+        es: ids("text-catalog-translation", "es"),
+        easyRead: new Map(easyRead?.blocks.flatMap((block) => block.entries.map((entry) => [entry.easyReadId, entry.text] as const)) ?? []),
+      }
+    } finally {
+      storage.close()
+    }
+  }
+
+  it("AC-4: does not recover or store a companion of changed text", () => {
+    const { catalog, es, easyRead } = storedNodes(makeBundleWithAddedCatalogStrings())
+    expect(catalog.has("pg001_n002_easy_read")).toBe(false)
+    expect(es.has("pg001_n002_easy_read")).toBe(false)
+    expect(es.has("pg001_n002")).toBe(false)
+    expect(easyRead.has("pg001_n002_easy_read")).toBe(false)
+  })
+
+  it("AC-5: does not recover or store companions of a deleted element", () => {
+    const { catalog, es, easyRead } = storedNodes(makeBundleWithAddedCatalogStrings())
+    expect(catalog.has("pg001_n003_easy_read")).toBe(false)
+    expect(es.has("pg001_n003_easy_read")).toBe(false)
+    expect(easyRead.has("pg001_n003_easy_read")).toBe(false)
+  })
+
+  it("AC-6: keeps companions in an export without per-entry fingerprints", () => {
+    const files = unzipSync(makeBundleWithAddedCatalogStrings())
+    const manifest = JSON.parse(new TextDecoder().decode(files["manifest.json"]))
+    delete manifest.frozen.textFingerprints
+    files["manifest.json"] = json(manifest)
+    const { es, easyRead } = storedNodes(Buffer.from(zipSync(files)))
+    expect(es.get("pg001_n004")).toBe("Los pájaros cantaron.")
+    expect(es.get("pg001_n002")).toBe("El cielo siguió gris.")
+    expect(easyRead.get("pg001_n004_easy_read")).toBe("Birds sang softly.")
+    expect(easyRead.get("pg001_n002_easy_read")).toBe("The sky was grey.")
   })
 })

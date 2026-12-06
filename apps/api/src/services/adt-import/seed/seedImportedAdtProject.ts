@@ -5,18 +5,17 @@ import path from "node:path"
 import yaml from "js-yaml"
 import { detectBundleReflowableFont, normalizeLocale } from "@adt/pipeline"
 import { createBookStorage } from "@adt/storage"
-import { BookMetadata, TextCatalogOutput, type AdtActivityImportDecision } from "@adt/types"
+import { BookMetadata, type AdtActivityImportDecision } from "@adt/types"
 
 import { importedReaderSettings } from "../reader-settings.js"
 import type { ReadAdtBundle } from "../bundle-reader.js"
-import { importedSourceTextIsCurrent, importedTextWasEdited } from "../speech.js"
-import { sourceTextsWithEditedImageAlts } from "../image-alts.js"
+import { planImportedCatalogStrings } from "../catalog-strings.js"
+import { importedOutputLanguages, importedTranslations } from "./catalogs.js"
 import {
   analyzeImportedActivities,
   resolveImportedActivityDecisions,
 } from "../activity-reconciliation.js"
 import {
-  createRecoveredCatalog,
   hasSourceChanges,
   recoveredPageCount,
 } from "../catalog.js"
@@ -68,18 +67,8 @@ export function seedImportedAdtProject(
     throw new AdtImportError("The ADT bundle does not contain its source text catalog")
   }
   // Image alts edited after export win over the archived catalog description.
-  const sourceTexts = sourceTextsWithEditedImageAlts(bundle, archivedSourceTexts)
-  const { catalog, htmlEntryCount, ignoredHtmlEntryCount } = createRecoveredCatalog(
-    sourceTexts,
-    bundle.pages,
-    bundle.pageHtml,
-    bundle.sourceFormat === "legacy-studio-export",
-  )
-  const outputLanguages = [...new Set(
-    bundle.manifest.languages.output
-      .map((language) => normalizeLocale(language))
-      .filter((language) => language !== sourceLanguage),
-  )]
+  const { catalog, htmlEntryCount, ignoredHtmlEntryCount, isCurrent, sourceTexts } = planImportedCatalogStrings(bundle)
+  const outputLanguages = importedOutputLanguages(bundle)
   const sourceContentChanged = hasSourceChanges(bundle, catalog, archivedSourceTexts)
 
   const bookDir = path.join(path.resolve(booksDir), label)
@@ -109,26 +98,8 @@ export function seedImportedAdtProject(
     })
     storage.putNodeData("metadata", "book", metadata)
     storage.putNodeData("text-catalog", "book", catalog)
-    const catalogTexts = new Map(catalog.entries.map((entry) => [entry.id, entry.text]))
-    // A translation of text edited after export no longer matches its source:
-    // leave it out so it shows as missing and is translated again.
-    const sourceIsCurrent = importedSourceTextIsCurrent(bundle)
-    const wasEdited = importedTextWasEdited(bundle)
-    for (const language of outputLanguages) {
-      const archiveLanguage = bundle.texts[language] ? language : language.replace("-", "_")
-      const texts = bundle.texts[archiveLanguage]
-      if (!texts) continue
-      storage.putNodeData("text-catalog-translation", language, TextCatalogOutput.parse({
-        entries: Object.entries(texts)
-          .filter(([id, text]) => {
-            const sourceText = catalogTexts.get(id)
-            // A translation updated along with its source is the user's work.
-            return sourceText !== undefined
-              && (sourceIsCurrent(id, sourceText) || wasEdited(archiveLanguage, id, text))
-          })
-          .map(([id, text]) => ({ id, text })),
-        generatedAt: createdAt,
-      }))
+    for (const { language, catalog: translation } of importedTranslations(bundle, isCurrent, createdAt)) {
+      storage.putNodeData("text-catalog-translation", language, translation)
     }
     storage.markStepCompleted("text-catalog", "Imported from exported ADT HTML")
     storage.markStepCompleted("catalog-translation", "Recovered from ADT language catalogs")

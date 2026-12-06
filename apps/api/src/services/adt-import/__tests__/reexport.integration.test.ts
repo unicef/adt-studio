@@ -15,6 +15,7 @@ import { readAdtBundle } from "../bundle-reader.js"
 import { previewAdtRecoveryImport } from "../preview.js"
 import { importAdtProject } from "../project-import.js"
 import {
+  makeBundleWithAddedCatalogStrings,
   makeBundleWithFillInTheBlankAnswers,
   makeCurrentBundleWithExternallyAddedPage,
   makeFixedLayoutBundle,
@@ -168,5 +169,72 @@ describe("import, then export again", () => {
 
     // And the exported archive can be imported again.
     expect(previewAdtRecoveryImport(exported).compatibility).toEqual({ supported: true, issues: [] })
+  })
+})
+
+// SPEC-0031: text added or edited after export keeps the companions written for
+// it, and stale or deleted text never brings its companions back.
+describe("SPEC-0031: imported catalog strings through export", () => {
+  async function roundTrip(edited = true) {
+    const exported = await importThenExport(makeBundleWithAddedCatalogStrings({ edited }))
+    const files = unzipSync(exported)
+    const read = (filePath: string) => JSON.parse(new TextDecoder().decode(files[filePath]))
+    return { files, read, en: read("content/i18n/en/texts.json") as Record<string, string>, es: read("content/i18n/es/texts.json") as Record<string, string> }
+  }
+
+  it("AC-1: keeps the translation of text added after export", async () => {
+    const { es } = await roundTrip()
+    expect(es.pg001_n004).toBe("Los pájaros cantaron.")
+  })
+
+  it("AC-2: keeps the Easy Read of text added after export and its translation", async () => {
+    const { en, es } = await roundTrip()
+    expect(en.pg001_n004_easy_read).toBe("Birds sang softly.")
+    expect(es.pg001_n004_easy_read).toBe("Los pájaros cantaron bajito.")
+  })
+
+  it("AC-3: keeps Easy Read whose base text is unchanged", async () => {
+    const { en, es } = await roundTrip()
+    expect(en.pg001_n001_easy_read).toBe("The sun came up.")
+    expect(es.pg001_n001_easy_read).toBe("El sol salió.")
+  })
+
+  it("AC-7: keeps Easy Read edited with its base text, not its stale translation", async () => {
+    const { en, es } = await roundTrip()
+    expect(en.pg001_n005_easy_read).toBe("Pip climbed the tall hill.")
+    expect(es).not.toHaveProperty("pg001_n005_easy_read")
+    expect(es).not.toHaveProperty("pg001_n005")
+    // Stale and deleted companions stay out too.
+    expect(en).not.toHaveProperty("pg001_n002_easy_read")
+    expect(es).not.toHaveProperty("pg001_n002_easy_read")
+    expect(en).not.toHaveProperty("pg001_n003_easy_read")
+    expect(es).not.toHaveProperty("pg001_n003_easy_read")
+  })
+
+  it("AC-14: keeps catalogs, fingerprints, audio maps and preloader consistent", async () => {
+    const { files, read } = await roundTrip()
+    const manifest = read("manifest.json")
+    for (const language of ["en", "es"]) {
+      const texts = read(`content/i18n/${language}/texts.json`) as Record<string, string>
+      expect(Object.keys(manifest.frozen.textFingerprints[language]).sort()).toEqual(Object.keys(texts).sort())
+      for (const id of Object.keys(texts)) {
+        if (id.endsWith("_easy_read")) expect(texts).toHaveProperty(id.slice(0, -"_easy_read".length))
+      }
+      for (const name of ["audios.json", "speech_texts.json"]) {
+        const map = files[`content/i18n/${language}/${name}`] ? read(`content/i18n/${language}/${name}`) as Record<string, string> : {}
+        for (const id of Object.keys(map)) expect(texts).toHaveProperty(id)
+      }
+      const preloader = files["assets/offline-preloader.js"] ? new TextDecoder().decode(files["assets/offline-preloader.js"]) : ""
+      const inline = preloader.match(/var INLINE = (\{.*?\});\n/s)
+      if (inline) expect(JSON.parse(inline[1])[`./content/i18n/${language}/texts.json`]).toEqual(texts)
+    }
+  })
+
+  it("AC-15: an untouched export round-trips with the same texts", async () => {
+    const source = unzipSync(makeBundleWithAddedCatalogStrings({ edited: false }))
+    const { read } = await roundTrip(false)
+    for (const language of ["en", "es"]) {
+      expect(read(`content/i18n/${language}/texts.json`)).toEqual(JSON.parse(new TextDecoder().decode(source[`content/i18n/${language}/texts.json`])))
+    }
   })
 })

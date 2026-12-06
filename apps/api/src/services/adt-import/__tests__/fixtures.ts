@@ -536,3 +536,164 @@ export function makeBundleWithFillInTheBlankAnswers(): Buffer {
   files["content/i18n/en/texts.json"] = json(texts)
   return Buffer.from(zipSync(files))
 }
+
+/**
+ * SPEC-0031's reproduction as a fixture: a two-language export (English,
+ * Spanish) pinned with per-entry fingerprints, then edited the way the shipped
+ * agent guide allows (`edited: true`, the default):
+ *
+ * - `pg001_n001` unchanged, with Easy Read in both languages;
+ * - `pg001_n002` changed, its Easy Read left as exported (stale);
+ * - `pg001_n003` deleted, its Easy Read left behind;
+ * - `pg001_n004` added, with its Spanish text and Easy Read in both languages;
+ * - `pg001_n005` changed together with its English Easy Read only;
+ * - quiz `qz001` gains a context label `qz001_ctx`, a status line `qz001_fb`
+ *   and Easy Read for its question, in both languages;
+ * - reader wording `multiple-choice-correct-answer` set in both languages.
+ */
+export function makeBundleWithAddedCatalogStrings(options: { edited?: boolean } = {}): Buffer {
+  const page = (paragraphs: Array<[string, string]>) => `<!doctype html><html><body><main>
+    <div id="content">
+      <section data-section-id="pg001_sec001" data-section-type="content">
+        ${paragraphs.map(([id, text]) => `<p data-id="${id}">${text}</p>`).join("\n        ")}
+      </section>
+    </div>
+  </main></body></html>`
+  const quiz = (header: string) => `<!doctype html><html><body><main>
+    <div id="content">
+      <section data-section-id="qz001" data-section-type="activity_quiz" data-id="qz001">
+        <header>${header}
+          <p data-id="qz001_que">Where was the sun?</p>
+        </header>
+        <label data-activity-item="qz001_o0"><span data-id="qz001_o0">1) Behind the clouds</span></label>
+        <label data-activity-item="qz001_o1"><span data-id="qz001_o1">2) In the river</span></label>
+        <label data-activity-item="qz001_o2"><span data-id="qz001_o2">3) Under the hill</span></label>
+      </section>
+    </div>
+  </main>
+  <script>window.correctAnswers = JSON.parse('{"qz001_o0":true,"qz001_o1":false,"qz001_o2":false}')</script>
+  </body></html>`
+  const paragraphs: Array<[string, string]> = [
+    ["pg001_n001", "The sun rose."],
+    ["pg001_n002", "The sky stayed grey."],
+    ["pg001_n003", "The End."],
+    ["pg001_n005", "Pip climbed the highest hill."],
+  ]
+  const en: Record<string, string> = {
+    pg001_n001: "The sun rose.",
+    pg001_n001_easy_read: "The sun came up.",
+    pg001_n002: "The sky stayed grey.",
+    pg001_n002_easy_read: "The sky was grey.",
+    pg001_n003: "The End.",
+    pg001_n003_easy_read: "The End.",
+    pg001_n005: "Pip climbed the highest hill.",
+    pg001_n005_easy_read: "Pip climbed the hill.",
+    qz001_que: "Where was the sun?",
+    qz001_o0: "1) Behind the clouds",
+    qz001_o0_exp: "Yes, the clouds hid it.",
+    qz001_o1: "2) In the river",
+    qz001_o1_exp: "Not quite.",
+    qz001_o2: "3) Under the hill",
+    qz001_o2_exp: "Not quite.",
+  }
+  const es: Record<string, string> = {
+    pg001_n001: "Salió el sol.",
+    pg001_n001_easy_read: "El sol salió.",
+    pg001_n002: "El cielo siguió gris.",
+    pg001_n002_easy_read: "El cielo estaba gris.",
+    pg001_n003: "Fin.",
+    pg001_n003_easy_read: "Fin.",
+    pg001_n005: "Pip subió la colina más alta.",
+    pg001_n005_easy_read: "Pip subió la colina.",
+    qz001_que: "¿Dónde estaba el sol?",
+    qz001_o0: "1) Detrás de las nubes",
+    qz001_o0_exp: "Sí, las nubes lo tapaban.",
+    qz001_o1: "2) En el río",
+    qz001_o1_exp: "No exactamente.",
+    qz001_o2: "3) Bajo la colina",
+    qz001_o2_exp: "No exactamente.",
+  }
+  const exported = Buffer.from(zipSync({
+    "manifest.json": json({
+      formatVersion: 1,
+      editingContract: {
+        version: 2,
+        pageOrder: [
+          { sectionId: "pg001_sec001", href: "index.html" },
+          { sectionId: "qz001", href: "qz001.html" },
+        ],
+        pageDataIds: {
+          "index.html": paragraphs.map(([id]) => id),
+          "qz001.html": ["qz001", "qz001_que", "qz001_o0", "qz001_o1", "qz001_o2"],
+        },
+        activities: [{ sectionId: "qz001", href: "qz001.html", type: "activity_quiz" }],
+        nonActivities: [],
+      },
+      book: { label: "pip-and-the-sun", title: "Pip and the Sun" },
+      languages: { source: "en", output: ["en", "es"] },
+      baselines: { glossary: null, tocGeneration: null, textCatalogTranslations: { es: 1 } },
+      textCatalog: { version: 1, idFingerprint: sha256(Object.keys(en)) },
+      translatableText: { idFingerprint: sha256(Object.keys(en)) },
+    }),
+    "assets/config.json": json({
+      title: "Pip and the Sun",
+      languages: { available: ["en", "es"], default: "en" },
+      features: { easyRead: true, activities: true },
+    }),
+    "content/pages.json": json([
+      { section_id: "pg001_sec001", href: "index.html", page_number: 1 },
+      { section_id: "qz001", href: "qz001.html" },
+    ]),
+    "content/toc.json": json([]),
+    "content/i18n/en/texts.json": json(en),
+    "content/i18n/es/texts.json": json(es),
+    "index.html": strToU8(page(paragraphs)),
+    "qz001.html": strToU8(quiz("")),
+  }))
+  if (options.edited === false) return exportedThenEdited(exported, () => {}, { textFingerprints: true })
+  return exportedThenEdited(exported, (files) => {
+    const read = (filePath: string) => JSON.parse(new TextDecoder().decode(files[filePath]))
+    const manifest = read("manifest.json")
+    const enTexts = read("content/i18n/en/texts.json") as Record<string, string>
+    const esTexts = read("content/i18n/es/texts.json") as Record<string, string>
+    // Added after export, with its translation and Easy Read.
+    Object.assign(enTexts, { pg001_n004: "Birds sang.", pg001_n004_easy_read: "Birds sang softly." })
+    Object.assign(esTexts, { pg001_n004: "Los pájaros cantaron.", pg001_n004_easy_read: "Los pájaros cantaron bajito." })
+    // Changed, Easy Read left as exported.
+    enTexts.pg001_n002 = "The sky stayed dark grey."
+    // Deleted with its texts; the Easy Read companions are left behind.
+    delete enTexts.pg001_n003
+    delete esTexts.pg001_n003
+    // Changed together with its English Easy Read.
+    enTexts.pg001_n005 = "Pip climbed the tallest hill."
+    enTexts.pg001_n005_easy_read = "Pip climbed the tall hill."
+    // Quiz additions and reader wording, in both languages.
+    Object.assign(enTexts, {
+      qz001_ctx: "Questions about page 1",
+      qz001_fb: "If you are not sure, read page 1 again.",
+      qz001_que_easy_read: "Where did the sun go?",
+      "multiple-choice-correct-answer": "Well done!",
+    })
+    Object.assign(esTexts, {
+      qz001_ctx: "Preguntas sobre la página 1",
+      qz001_fb: "Si no estás seguro, vuelve a leer la página 1.",
+      qz001_que_easy_read: "¿Adónde fue el sol?",
+      "multiple-choice-correct-answer": "¡Bien hecho!",
+    })
+    const edited: Array<[string, string]> = [
+      ["pg001_n001", "The sun rose."],
+      ["pg001_n002", "The sky stayed dark grey."],
+      ["pg001_n004", "Birds sang."],
+      ["pg001_n005", "Pip climbed the tallest hill."],
+    ]
+    files["index.html"] = strToU8(page(edited))
+    files["qz001.html"] = strToU8(quiz(`
+          <p class="quiz-context" data-id="qz001_ctx">Questions about page 1</p>
+          <p role="status" aria-live="polite" data-id="qz001_fb">If you are not sure, read page 1 again.</p>`))
+    manifest.editingContract.pageDataIds["index.html"] = edited.map(([id]) => id)
+    manifest.editingContract.pageDataIds["qz001.html"] = ["qz001", "qz001_ctx", "qz001_fb", "qz001_que", "qz001_o0", "qz001_o1", "qz001_o2"]
+    files["manifest.json"] = json(manifest)
+    files["content/i18n/en/texts.json"] = json(enTexts)
+    files["content/i18n/es/texts.json"] = json(esTexts)
+  }, { textFingerprints: true })
+}

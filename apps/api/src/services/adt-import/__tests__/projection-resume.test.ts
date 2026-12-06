@@ -18,7 +18,8 @@ vi.mock("../seed/index.js", async (importOriginal) => {
 })
 
 import { ADT_IMPORT_PROJECTION_VERSION, ensureImportedAdtProjectProjection } from "../projection.js"
-import { makeBundleWithEasyReadAndSignLanguage, seedFromArchive, temporaryRoots } from "./fixtures.js"
+import { strToU8, unzipSync, zipSync } from "fflate"
+import { makeBundleWithAddedCatalogStrings, makeBundleWithEasyReadAndSignLanguage, seedFromArchive, temporaryRoots } from "./fixtures.js"
 
 function imported(extra: Record<string, unknown> = {}) {
   const archive = makeBundleWithEasyReadAndSignLanguage()
@@ -105,5 +106,110 @@ describe("projection replay", () => {
     } finally {
       after.close()
     }
+  })
+})
+
+// SPEC-0031 D7: an upgrade brings catalogs, translations and Easy Read the
+// import wrote, and nobody changed since, in line with the current rules.
+describe("SPEC-0031: projection upgrade", () => {
+  /** As an import under the older rules left it: the same archive, without the
+   * companions those rules dropped (text added after export). The stored source
+   * archive is the full one. */
+  function importedWithNewerCompanions() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "adt-0031-upgrade-"))
+    temporaryRoots.push(dir)
+    const full = makeBundleWithAddedCatalogStrings()
+    const files = unzipSync(full)
+    const older = { ...files }
+    const texts = (language: string) => JSON.parse(new TextDecoder().decode(files[`content/i18n/${language}/texts.json`]))
+    const en = texts("en"); const es = texts("es")
+    delete en.pg001_n004_easy_read; delete es.pg001_n004_easy_read; delete es.pg001_n004
+    older["content/i18n/en/texts.json"] = strToU8(JSON.stringify(en))
+    older["content/i18n/es/texts.json"] = strToU8(JSON.stringify(es))
+    const session = seedFromArchive(Buffer.from(zipSync(older)), dir)
+    const bookDir = path.join(dir, session.label)
+    fs.mkdirSync(path.join(bookDir, ".adt-imports", "rev"), { recursive: true })
+    fs.writeFileSync(path.join(bookDir, ".adt-imports", "rev", "source.zip"), full)
+    fs.writeFileSync(path.join(bookDir, ".adt-import-current.json"), JSON.stringify({
+      version: 1, revisionId: "rev", projectionVersion: ADT_IMPORT_PROJECTION_VERSION - 1,
+    }))
+    return { dir, label: session.label }
+  }
+  const read = (dir: string, label: string) => {
+    const storage = createBookStorage(label, dir)
+    try {
+      const es = storage.getLatestNodeData("text-catalog-translation", "es")!
+      const easyRead = storage.getLatestNodeData("easy-read", "book")!
+      const entries = (es.data as { entries: Array<{ id: string; text: string }> }).entries
+      const blocks = (easyRead.data as { blocks: Array<{ entries: Array<{ easyReadId: string; text: string }> }> }).blocks
+      return {
+        esVersion: es.version,
+        es: entries.find((entry) => entry.id === "pg001_n004")?.text,
+        easyReadVersion: easyRead.version,
+        easyRead: blocks.flatMap((block) => block.entries).find((entry) => entry.easyReadId === "pg001_n004_easy_read")?.text,
+      }
+    } finally {
+      storage.close()
+    }
+  }
+
+  it("AC-16: replays an unchanged imported book after the projection bump", () => {
+    const { dir, label } = importedWithNewerCompanions()
+    expect(read(dir, label)).toEqual({ esVersion: 1, es: undefined, easyReadVersion: 1, easyRead: undefined })
+    expect(ensureImportedAdtProjectProjection(label, dir)).toBe(true)
+    expect(read(dir, label)).toEqual({ esVersion: 2, es: "Los pájaros cantaron.", easyReadVersion: 2, easyRead: "Birds sang softly." })
+  })
+
+  it("AC-16: leaves Easy Read a pipeline run wrote alone, even as its first version", () => {
+    // Imported without Easy Read, then the Easy Read stage wrote version 1.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "adt-0031-generated-"))
+    temporaryRoots.push(dir)
+    const files = unzipSync(makeBundleWithAddedCatalogStrings())
+    const withoutEasyRead = { ...files }
+    for (const language of ["en", "es"]) {
+      const texts = JSON.parse(new TextDecoder().decode(files[`content/i18n/${language}/texts.json`]))
+      for (const id of Object.keys(texts)) if (id.endsWith("_easy_read")) delete texts[id]
+      withoutEasyRead[`content/i18n/${language}/texts.json`] = strToU8(JSON.stringify(texts))
+    }
+    const session = seedFromArchive(Buffer.from(zipSync(withoutEasyRead)), dir)
+    const storage = createBookStorage(session.label, dir)
+    try {
+      expect(storage.getLatestNodeData("easy-read", "book")).toBeNull()
+      storage.putNodeData("easy-read", "book", { generatedAt: "ai", blocks: [{ pageId: "pg001", sectionId: "pg001_sec001", sectionIndex: 0, entries: [
+        { sourceId: "pg001_n001", easyReadId: "pg001_n001_easy_read", originalText: "The sun rose.", text: "The sun is up.", pageId: "pg001", sectionId: "pg001_sec001", sectionIndex: 0 },
+      ] }] })
+    } finally {
+      storage.close()
+    }
+    const bookDir = path.join(dir, session.label)
+    fs.mkdirSync(path.join(bookDir, ".adt-imports", "rev"), { recursive: true })
+    fs.writeFileSync(path.join(bookDir, ".adt-imports", "rev", "source.zip"), makeBundleWithAddedCatalogStrings())
+    fs.writeFileSync(path.join(bookDir, ".adt-import-current.json"), JSON.stringify({
+      version: 1, revisionId: "rev", projectionVersion: ADT_IMPORT_PROJECTION_VERSION - 1,
+    }))
+    ensureImportedAdtProjectProjection(session.label, dir)
+    const after = createBookStorage(session.label, dir)
+    try {
+      const row = after.getLatestNodeData("easy-read", "book")!
+      expect(row.version).toBe(1)
+      expect(JSON.stringify(row.data)).toContain("The sun is up.")
+    } finally {
+      after.close()
+    }
+  })
+
+  it("AC-16: leaves translations and Easy Read changed since the import alone", () => {
+    const { dir, label } = importedWithNewerCompanions()
+    const storage = createBookStorage(label, dir)
+    try {
+      for (const node of ["text-catalog-translation", "easy-read"] as const) {
+        const itemId = node === "easy-read" ? "book" : "es"
+        storage.putNodeData(node, itemId, storage.getLatestNodeData(node, itemId)!.data)
+      }
+    } finally {
+      storage.close()
+    }
+    ensureImportedAdtProjectProjection(label, dir)
+    expect(read(dir, label)).toMatchObject({ esVersion: 2, es: undefined, easyReadVersion: 2, easyRead: undefined })
   })
 })
