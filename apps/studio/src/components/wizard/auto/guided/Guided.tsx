@@ -51,7 +51,7 @@ const READY_MS = 1100
  * Guided: Add Book as four steps (Upload · Reading · Check · Set up). On Upload and Reading the
  * ADT Assistant's one bubble sits under the stepper, its words replaced at every step; on Check each
  * screen asks its question and the assistant answers under it. Check is small screens (one
- * decision each, counted in the bar at the bottom); its last screen, the summary, is step 4: the book
+ * decision each, counted in the stepper's Check pill); its last screen, the summary, is step 4: the book
  * as a card to name, which stays on screen, read-only, once Set up book is pressed. The steps
  * already done open again from the stepper until the book is set up.
  */
@@ -145,6 +145,11 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
 
   const shown = stepShown(view, at)
   // Set up opens from the stepper while on Check once every Check screen is passed (it is the summary).
+  // How far into Check: the screens passed, out of those before the summary (the stepper's Check pill fills with it).
+  const checkScreens = check.screens.filter((s) => s !== "name")
+  const checkIndex = check.screens.indexOf(check.at)
+  const checkPassed = checkScreens.filter((s, i) => i < checkIndex || check.done.includes(s)).length
+  const checkPlace = check.at === "name" ? null : { n: checkIndex + 1, total: checkScreens.length, passed: checkPassed }
   const ahead: StepId | null = at === "check" && check.screens.every((s) => s === "name" || check.done.includes(s)) ? "create" : null
 
   const manual = () => {
@@ -252,6 +257,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
                   locked={create.locked}
                   complete={lastRun?.status === "done"}
                   ahead={ahead}
+                  checkPlace={shown === "check" ? checkPlace : null}
                   onGo={(s) =>
                     morph(() => {
                       // Check and Set up are where the flow is (moving between them moves Check's screen), so no step is left on view.

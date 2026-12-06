@@ -72,8 +72,6 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
   const facts = activityFacts(rec, derived.current)
   const { screens } = check
   const at = check.at
-  // The summary ("name") is step 4, Set up: Check's count and segments are the screens before it.
-  const steps = screens.filter((s) => s !== "name")
   const index = screens.indexOf(at)
   const last = at === "name"
   // Pages is the user's own pick, so it just continues; the others are sure unless the engine asked.
@@ -249,34 +247,12 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
       </div>
       {/* The bar stays at the bottom of the window, so the button never moves; the space above keeps it off the content. */}
       {run && ended ? (
-        <EndBar run={run} status={status} onOpen={ended.onOpen} cheer={!!cheer} segments={steps.length} />
+        <EndBar run={run} status={status} onOpen={ended.onOpen} cheer={!!cheer} />
       ) : (
       <>
       <div aria-hidden style={{ height: barH }} />
       <div ref={bar} className="gd-bar fixed inset-x-0 bottom-0 z-20 border-t border-border bg-[var(--lc-bg)]">
-        <div className="mx-auto flex w-full max-w-[760px] flex-wrap items-center justify-between gap-x-6 lg:max-w-[880px] gap-y-3 px-4 py-4 sm:px-6">
-          {/* Where you are: this screen, the steps of Check as segments, and the count. */}
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <span className="flex items-baseline gap-2 text-[14px]">
-              <span key={at} data-dir={dir} className="gd-bar-in font-semibold">
-                {i18n._(screenTitle(at, facts))}
-              </span>
-              {!last && (
-                <span key={`n-${at}`} data-dir={dir} className="gd-bar-in tabular-nums text-muted-foreground">
-                  <Trans>
-                    {index + 1} of {steps.length}
-                  </Trans>
-                </span>
-              )}
-            </span>
-            <span aria-hidden className="flex gap-1">
-              {steps.map((s, i) => (
-                <span key={s} className="relative h-1 w-7 overflow-hidden rounded-full bg-border">
-                  <span className={cn("gd-seg absolute inset-0 origin-left rounded-full bg-[var(--gd-step)]", i < index || check.done.includes(s) ? "scale-x-100 opacity-100" : s === at ? "scale-x-100 opacity-45" : "scale-x-0 opacity-100")} />
-                </span>
-              ))}
-            </span>
-          </div>
+        <div className="mx-auto flex w-full max-w-[760px] flex-wrap items-center justify-end gap-x-6 lg:max-w-[880px] gap-y-3 px-4 py-4 sm:px-6">
           <div className="flex flex-wrap items-center justify-end gap-2">
             {/* On the summary, why the button goes back: next to it, where the eye goes to continue. */}
             {leads && last && (

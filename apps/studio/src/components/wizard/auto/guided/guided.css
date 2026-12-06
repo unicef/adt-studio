@@ -105,10 +105,8 @@
 .gd-bar-in[data-dir="back"] { animation-name: gd-bar-back; }
 @keyframes gd-bar-next { from { opacity: 0; transform: translateY(6px); } }
 @keyframes gd-bar-back { from { opacity: 0; transform: translateY(-6px); } }
-.gd-seg { transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease; }
 @media (prefers-reduced-motion: reduce) {
   .gd-screen-in, .gd-bar-in { animation: none; }
-  .gd-seg { transition: none; }
 }
 
 /* The assistant's words on a new screen come in softly (the bubble stays put). */

@@ -359,7 +359,6 @@ msgstr "{0} nouveaux commentaires"
 
 #. placeholder {0}: String(filteredQuizzes.length)
 #. placeholder {0}: at + 1
-#. placeholder {0}: index + 1
 #. placeholder {1}: String(displayQuizzes.length)
 #. placeholder {1}: options.length
 #. placeholder {1}: pages.length
@@ -691,6 +690,11 @@ msgstr "{name} ({term})"
 
 msgid "{name} says:"
 msgstr "{name} dit :"
+
+#. placeholder {0}: fill.n
+#. placeholder {1}: fill.total
+msgid "{name}, screen {0} of {1}"
+msgstr "{name}, écran {0} sur {1}"
 
 msgid "{name}: {setTo}"
 msgstr "{name} : {setTo}"
