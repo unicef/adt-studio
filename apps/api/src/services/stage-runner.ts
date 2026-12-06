@@ -84,7 +84,7 @@ import {
   generateEasyRead,
   flattenEasyReadEntries,
   isDeterministicEmptyEasyReadOutput,
-  translateCatalogBatch,
+  createSemaphore,
   buildCatalogTranslationConfig,
   getTargetLanguages,
   buildCoreTtsPreparationConfig,
@@ -2851,7 +2851,7 @@ async function runTranslateStep(
       progress.emit({ type: "step-start", step: "catalog-translation" })
 
       const translationConfig = buildCatalogTranslationConfig(config, language)
-      const translationModel = createLLMModel({
+      const model = createLLMModel({
         modelId: translationConfig.modelId,
         cacheDir,
         promptEngine,
@@ -2860,9 +2860,16 @@ async function runTranslateStep(
         providerCredentials: llmCredentials,
         signal: options.signal,
       })
+      // Languages share one budget; nested batch workers must not multiply it.
+      const slots = createSemaphore(effectiveConcurrency)
+      const translationModel: LLMModel = {
+        ...model,
+        generateObject: request => slots.run(() => model.generateObject(request), options.signal),
+      }
+      const batchProgress = new Map<string, { completed: number; total: number }>()
 
       translationConfig.promptSignature = promptEngine.fingerprint(translationConfig.promptName, { modelId: translationConfig.modelId })
-      for (const lang of targetLanguages) {
+      await processWithConcurrency(targetLanguages, targetLanguages.length, async (lang) => {
         const legacyLang = lang.replace("-", "_")
         const itemId = !storage.getLatestNodeData("text-catalog-translation", lang) && storage.getLatestNodeData("text-catalog-translation", legacyLang) ? legacyLang : lang
         const readTranslation = () => storage.getLatestNodeData("text-catalog-translation", itemId)
@@ -2870,7 +2877,18 @@ async function runTranslateStep(
         const previous = previousRow?.data as TextCatalogOutput | undefined
         const captured = readRunOutputs(label, options, storage)
         const output = await translateCatalog({ entries: translationEntries, language: lang, config: translationConfig,
-          llmModel: translationModel, previous: retainedTranslation(storage, lang, translationEntries.map((entry) => entry.id)), references: captureOutputReferences(storage, "translation", lang), scope: options.outputScope, signal: options.signal })
+          llmModel: translationModel, previous: retainedTranslation(storage, lang, translationEntries.map((entry) => entry.id)), references: captureOutputReferences(storage, "translation", lang), scope: options.outputScope, signal: options.signal,
+          concurrency: effectiveConcurrency,
+          onProgress(completed, total) {
+            batchProgress.set(lang, { completed, total })
+            // Every language reports its eligible total before starting requests.
+            if (batchProgress.size !== targetLanguages.length) return
+            const counts = [...batchProgress.values()]
+            const done = counts.reduce((sum, count) => sum + count.completed, 0)
+            const all = counts.reduce((sum, count) => sum + count.total, 0)
+            progress.emit({ type: "step-progress", step: "catalog-translation", message: `${done}/${all}`, page: done, totalPages: all })
+          },
+        })
         options.signal?.throwIfAborted()
         if (inputSignature(output.entries) !== inputSignature(previous?.entries)) {
           const changed = output.entries.filter((entry) => inputSignature(entry) !== inputSignature(previous?.entries.find((prior) => prior.id === entry.id)))
@@ -2881,7 +2899,7 @@ async function runTranslateStep(
             storage.putNodeData("text-catalog-translation", itemId, output)
           }))
         }
-      }
+      }, { runSignal: options.signal, rampMs: 0 })
 
       progress.emit({ type: "step-complete", step: "catalog-translation" })
       console.log(`[stage-run] ${label}: catalog translation complete`)
