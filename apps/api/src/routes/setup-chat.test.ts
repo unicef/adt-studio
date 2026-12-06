@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest"
 import { Hono } from "hono"
 import type { LLMModel } from "@adt/llm"
 import type { SetupRecommendation } from "@adt/types"
-import { askSetupChat, createSetupChatRoutes, languageName, nameLayouts, SetupChatInput } from "./setup-chat.js"
+import { askSetupChat, CHAT_CALL_LIMIT, CHAT_QUESTION_LIMIT, createSetupChatRoutes, languageName, nameLayouts, SetupChatInput } from "./setup-chat.js"
+import { heldRecommendation, holdRecommendationForTest } from "./setup-recommendation.js"
 
 const input = SetupChatInput.parse({
   candidates: [{ id: "two_column_story", pages: 4 }, { id: "fixed_layout", pages: 3 }],
@@ -70,5 +71,50 @@ describe("the chat route", () => {
     expect(res.status).toBe(404)
     expect(await res.json()).toMatchObject({ code: "expired" })
     expect(await (await app.request("/api/setup-recommendation/unknown/chat")).json()).toEqual({ available: false })
+  })
+})
+
+describe("the chat route's limits", () => {
+  const reply = { reply: "Picture beside the words keeps the words readable.", suggestion: null, followUps: [] }
+  const logEntry = { requestId: "r", timestamp: "t", taskType: "setup-chat", promptName: "p", modelId: "m", cacheHit: false, success: true, errorCount: 0, attempt: 0, durationMs: 1, messages: [], validationErrors: [] }
+  /** A route whose model logs one paid call per question, then answers (or fails when `fail` says so). */
+  function routeWith(fail: () => boolean) {
+    const createModel = (opts: { onLog: (e: typeof logEntry) => void }) =>
+      ({
+        renderPrompt: async () => [],
+        generateObject: async () => {
+          opts.onLog(logEntry)
+          if (fail()) throw new Error("provider failed")
+          return { object: reply }
+        },
+      }) as unknown as LLMModel
+    const app = new Hono().route("/api", createSetupChatRoutes("/tmp/adt-setup-chat-test-books", "/tmp/adt-setup-chat-test-prompts", undefined, { createModel: createModel as never }))
+    return (id: string) => app.request(`/api/setup-recommendation/${id}/chat`, { method: "POST", body: JSON.stringify(input), headers: { "Content-Type": "application/json" } })
+  }
+  const held = (id: string) => holdRecommendationForTest({ ...rec, id } as SetupRecommendation)
+
+  it("answers four questions per reading, then says the limit is reached", async () => {
+    held("limit-4")
+    const ask = routeWith(() => false)
+    for (let i = 0; i < CHAT_QUESTION_LIMIT; i++) expect((await ask("limit-4")).status).toBe(200)
+    const fifth = await ask("limit-4")
+    expect(fifth.status).toBe(429)
+    expect(await fifth.json()).toMatchObject({ code: "limit" })
+  })
+
+  it("counts questions sent at once before answering, so they can't pass the limit", async () => {
+    held("parallel")
+    const ask = routeWith(() => false)
+    const statuses = (await Promise.all(Array.from({ length: 6 }, () => ask("parallel")))).map((r) => r.status)
+    expect(statuses.filter((s) => s === 200)).toHaveLength(CHAT_QUESTION_LIMIT)
+    expect(statuses.filter((s) => s === 429)).toHaveLength(2)
+  })
+
+  it("gives a failed question back, but its paid calls stay counted, so failures can't repeat forever", async () => {
+    held("failing")
+    const ask = routeWith(() => true)
+    for (let i = 0; i < CHAT_CALL_LIMIT; i++) expect((await ask("failing")).status).toBe(502)
+    expect(heldRecommendation("failing")!.questions()).toBe(0)
+    expect((await ask("failing")).status).toBe(429)
   })
 })

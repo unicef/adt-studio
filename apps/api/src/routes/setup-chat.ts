@@ -16,6 +16,7 @@ import { bodyLimit } from "hono/body-limit"
 import { z } from "zod"
 import { assertModelCredentials, createLLMModel, createPromptEngine, formatProviderError, type LLMModel, type LlmLogEntry } from "@adt/llm"
 import { loadConfig } from "@adt/pipeline"
+import { SETUP_CHAT_LOG_STEP } from "@adt/storage"
 import { DEFAULT_LLM_MODEL_ID, type SetupRecommendation } from "@adt/types"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
 import { heldRecommendation, setupCacheDir } from "./setup-recommendation.js"
@@ -55,6 +56,15 @@ export type SetupChatAnswer = { reply: string; suggestion: string | null; follow
 
 /** At most this many free questions per reading (Studio shows the same limit). */
 export const CHAT_QUESTION_LIMIT = 4
+
+/**
+ * At most this many paid AI calls per reading: each question can take two (one retry). A failed or
+ * cut-short question is given back, but its calls are not, so failures can't be repeated forever.
+ */
+export const CHAT_CALL_LIMIT = CHAT_QUESTION_LIMIT * 2
+
+/** Room for the JSON reply plus a thinking model's reasoning, which comes out of the same budget. */
+const CHAT_MAX_TOKENS = 2048
 
 /** The request body is a few kilobytes of text at most. */
 const CHAT_BODY_MAX_BYTES = 16 * 1024
@@ -116,7 +126,7 @@ export async function askSetupChat(model: LLMModel, rec: SetupRecommendation, in
     prompt: SETUP_CHAT_PROMPT,
     context: contextOf(rec, input),
     maxRetries: 1,
-    maxTokens: 400,
+    maxTokens: CHAT_MAX_TOKENS,
     signal,
     validate: (raw) => {
       const r = Reply.safeParse(raw)
@@ -124,7 +134,7 @@ export async function askSetupChat(model: LLMModel, rec: SetupRecommendation, in
       if (r.data.suggestion && !input.allowed.includes(r.data.suggestion)) return { valid: false, errors: [`suggestion must be one of: ${input.allowed.join(", ")} (or null)`] }
       return { valid: true, errors: [] }
     },
-    log: { taskType: "setup-chat", promptName: SETUP_CHAT_PROMPT },
+    log: { taskType: SETUP_CHAT_LOG_STEP, promptName: SETUP_CHAT_PROMPT },
   })
   const out = res.object
   return {
@@ -156,7 +166,8 @@ function createChatModel(opts: { modelId: string; booksDir: string; promptsDir: 
  * GET  /setup-recommendation/:id/chat — whether the assistant can answer (its model has credentials).
  * POST /setup-recommendation/:id/chat — one question; 404 "expired" when the recommendation is gone.
  */
-export function createSetupChatRoutes(booksDir: string, promptsDir: string, configPath?: string) {
+export function createSetupChatRoutes(booksDir: string, promptsDir: string, configPath?: string, deps: { createModel?: typeof createChatModel } = {}) {
+  const makeModel = deps.createModel ?? createChatModel
   const app = new Hono()
   app.get("/setup-recommendation/:id/chat", (c) => {
     if (!heldRecommendation(c.req.param("id"))) return c.json({ available: false })
@@ -175,15 +186,14 @@ export function createSetupChatRoutes(booksDir: string, promptsDir: string, conf
       if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "bad input" }, 400)
       const held = heldRecommendation(c.req.param("id"))
       if (!held) return c.json({ error: "This reading has expired; read the PDF again.", code: "expired" }, 404)
-      if (held.questions() >= CHAT_QUESTION_LIMIT) return c.json({ error: "You've reached the question limit for this book.", code: "limit" }, 429)
       // Counted before the AI call, so questions sent at once can't pass the limit; one that fails is given back.
-      held.countQuestion()
+      if (held.calls() >= CHAT_CALL_LIMIT || !held.takeQuestion(CHAT_QUESTION_LIMIT)) return c.json({ error: "You've reached the question limit for this reading.", code: "limit" }, 429)
       try {
-        const model = createChatModel({ modelId: setupChatModelId(configPath), booksDir, promptsDir, configPath, providerCredentials: readProviderCredentials(c), onLog: held.log })
+        const model = makeModel({ modelId: setupChatModelId(configPath), booksDir, promptsDir, configPath, providerCredentials: readProviderCredentials(c), onLog: held.log })
         const answer = await askSetupChat(model, held.recommendation, parsed.data, c.req.raw.signal)
         return c.json(answer)
       } catch (err) {
-        held.uncountQuestion()
+        held.giveBackQuestion()
         if (c.req.raw.signal.aborted) throw err
         return c.json({ error: formatProviderError(err) }, 502)
       }
