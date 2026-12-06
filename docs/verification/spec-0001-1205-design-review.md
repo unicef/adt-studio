@@ -20,7 +20,7 @@ contracts rather than deferred implementation choices.
 | 2: Fresh-cache mechanism | A4 and ADR-024 select private candidates plus transactional exact-key accepted overlay; layer port, CAS, supersession, `.cache` meaning and restart/import/cleanup limitations are explicit. This remains the design submitted for Alexey's agreement. |
 | 3: Explicit action field | A4 names route, `origin.kind` fresh allowlist, typed/automatic fields, stable target and consent transport names; full producer protocol remains #1310-owned. |
 | 4: Verbatim product reply | New companion contains exact B1–B8/C1 substring from the supplied source, with truthful attribution. |
-| 5: Granular acceptance | AC-20/22/27 retain parent anchors with separately unchecked lettered children; parent closure requires every child. |
+| 5: Granular acceptance | AC-20/22/27 retain parent anchors with separately unchecked lettered children (including the original full-current-page base case); parent closure requires every child. |
 | Existing retry keys / zero-work copy | B8 retry feedback keys are already correct at develop and pinned by regression. The zero-work sentence is attributed to #1310, not existing develop. |
 | Metadata / length / merge order | Shared `implementation: local-prototype`; original metadata untouched; repeated lifecycle prose removed. Refresh #1286 → #1310 → #1309 and resolve actual AGENTS/INDEX overlap. |
 
@@ -102,3 +102,12 @@ scope limited to documentation. Cross-amendment planning review follows the loca
 commit. Application tests, independent Fable5.1/Opus code reviews, hosted-head CI,
 Alexey technical agreement, Elias product sign-off and release acceptance remain
 separate. No source check ticks an implementation criterion.
+
+
+Joint Fable5.2 recheck of the response at `85ee6bd3` identified evidence carry-forward,
+ordinary-cache storage/no-cache boundaries, ADR alternatives and precise retirement
+wording. The follow-up makes those explicit, retains the full-current-page AC-20n
+separately from mixed AC-20d, and defers to #1310's definitive action/instruction
+mapping. Recipe retirement tombstones current selection without deleting history.
+INDEX responds to review requests without claiming human closure. The subsequent
+focused cross-delta review is a separate coordinator checkpoint.

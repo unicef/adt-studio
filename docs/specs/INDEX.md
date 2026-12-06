@@ -25,8 +25,9 @@ already holds its number — check both before taking one
 
 SPEC-0002 was approved by @elasticsounds on 2026-11-01 within its agreed scope and
 explicit deferrals; see its [approval and follow-up record](SPEC-0002-manual-edit-preservation.md#approval-and-follow-up--2026-11-01).
-PR #880 still requires independent non-author human approval, green CI and the
-existing #884-before-#880 merge order. This is not release verification.
+The recorded pre-merge #880 gate required independent non-author human approval,
+green CI and #884-before-#880 ordering; it is historical, not current PR status.
+PR #880 is merged. These records are not release verification.
 
 SPEC-0001 product clarifications were ratified in October 16 review Note 7; its
 status remains `in-review` pending integration approval and final historical-book
@@ -35,7 +36,7 @@ PR #879 is merged; those statements preserve its recorded acceptance limits.
 The [#1205 Storyboard amendment](SPEC-0001-per-section-staleness.md#1205-storyboard-amendment)
 is **in-review in [draft PR #1309](https://github.com/unicef/adt-studio/pull/1309)**, with no amendment
 approvers. Alexey requested changes at `46496282`; the documentation revision
-addresses the storage/API requests. Local implementation is authorized and in progress,
+responds to the storage/API requests. Local implementation is authorized and in progress,
 with no application changes in this PR or acceptance claim.
 It records Elias's decisions supplied by Kemal on 6 December 2026 and limits
 immediate work to B1/B3/B4/B5 after #1204 Storyboard preservation. Alexey

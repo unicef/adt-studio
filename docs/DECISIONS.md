@@ -971,7 +971,8 @@ or classifier is introduced.
 <a id="storyboard-accepted-cache"></a>
 #### Proposed accepted-cache storage and transaction
 
-The chosen proposal is a **private per-page candidate session plus a versioned,
+Both ordinary and fresh Storyboard operations use the chosen **private per-page
+candidate session plus a versioned,
 book-local exact-key accepted overlay**. Alexey reviews this design in #1309;
 prototype code is not approval. The schema is in `@adt/types`, orchestration and
 publication in `@adt/pipeline`/API, persistence through existing `@adt/storage`.
@@ -1001,7 +1002,14 @@ Lookup order and `.cache` meaning:
    reusable by an early successful provider call. Deterministic paths stay free.
 5. Existing retry keys already include feedback; failed validation invalidates
    its attempt. A successful retry stays only under that retry key. The original
-   key receives a superseded marker where appropriate, never the retry response.
+   key never receives the retry response. Each fresh read stages a superseded
+   marker for that exact current/legacy key; a later exact success replaces only
+   its same-key candidate. Validation failure explicitly stages markers for its
+   current key and permitted legacy aliases. Invalid review revisions invalidate
+   their own exact result. No marker or value reaches durable storage unless the
+   complete operation is accepted. Ordinary misses also stage full result values,
+   not write-then-delete raw files; ordinary legacy hits stage promotion to the
+   current exact key. Existing exact hits need no duplicate value write.
 
 Acceptance order is one guarded SQLite transaction: revalidate frozen producer
 and consumed-input guards; append the new output/tree/classification only when
@@ -1009,6 +1017,9 @@ required; obtain the actual selected output version; append deduplicated recipe
 proof and accepted/superseded exact-key records. Compare expected prior digests
 for output evidence and each affected cache key. An incompatible concurrent write
 rejects the complete transaction; an identical already-accepted value is idempotent.
+Both ordinary and fresh acceptance persist the full JSON values of their staged
+valid results (not merely supersession metadata); these versioned responses increase
+book-database/archive size. Existing exact hits and unchanged records are deduplicated.
 The same-layout boundary is a page; a layout switch retains #1204/SPEC-0003's
 complete-window transaction. An output acceptance callback runs **inside** it.
 
@@ -1035,7 +1046,9 @@ local output authority, and #1204's import protection is unchanged. A cache reco
 never proves authorship, owner identity or freshness by itself.
 
 Supported extraction reset keeps overlay masks with the retained request cache,
-while clearing output-bound recipes. Page deletion retires its recipe keys.
+while tombstoning current output-bound recipe selections and retaining history.
+Page retirement similarly tombstones its recipe-key current selections without
+erasing evidence versions; recreated page IDs cannot reuse old-life proof.
 Ordinary `.cache` deletion leaves published output/recipes/overlay intact; it does
 not promise an all-cache purge. Explicit overlay invalidation retains a null or
 superseded marker while corresponding legacy files can exist. A complete purge
@@ -1043,12 +1056,38 @@ must remove both files and overlay under the writer boundary; deleting only mask
 while keeping old files is not a supported cleanup operation. Cache growth/retention
 policy beyond these existing cleanup paths is not added here.
 
+**No-cache boundary:** inspected Studio/API Storyboard routes and the pipeline CLI
+expose no general `--no-cache`/request-cache-disable option. This amendment adds
+none. Omitting the pipeline's programmatic `cacheDir` uses the existing book-local
+default; an injected Storyboard cache port still governs lookup. At the low-level
+LLM client only, providing neither `cacheDir` nor `cacheAccess` disables request
+caching; that is not a supported Storyboard fresh-action substitute. Deleting
+`.cache` removes raw files only: ordinary work may still hit the accepted overlay,
+and current output still skips before lookup. Existing explicit section Re-render
+is the supported bypass and retains success-only acceptance. No UI toggle or
+blanket no-cache run is implied.
+
 Older/generic clients that read raw `.cache` directly do not understand the accepted
 overlay. No downgrade editing/lookup guarantee is claimed; supported Storyboard
 callers must all use the port. Neither stale raw files nor an imported cache record
 may silently overwrite an accepted current output. Required changed/missing work
 can still incur calls, and deliberate fresh trials intentionally do. This is
 accepted-output reuse, not a promise of zero cost for every replay.
+
+#### Storyboard alternatives and rationale
+
+- Reusing `OutputMetadata.input` would put catalog-shaped proof on page payloads
+  and require content versions for evidence-only updates. The chosen side node
+  binds selected rendering versions and partial fresh owners independently, while
+  keeping existing catalog/source-warning contracts unchanged. A parallel full
+  source document copy is unnecessary; persist digests and retain inspectable inputs.
+- In-place raw-file overwrite exposes a response before output acceptance and can
+  destroy the prior accepted entry on failure. Staged files plus post-commit promotion
+  leave a database/file crash gap requiring a durable journal and replay. Generation
+  pointers can solve that gap but add file-generation lifecycle/cleanup machinery.
+  The chosen SQLite overlay shares the existing output transaction, makes recovery
+  atomic and keeps raw fallback explicit. Its tradeoff is duplicated response data
+  in book history/archives and no guarantee for older direct-file readers.
 
 The proposal settles storage semantics in this amendment rather than leaving a
 mechanism menu to implementation. If it cannot obtain technical agreement here,

@@ -719,12 +719,18 @@ publishable content, not these bookkeeping nodes; live source-warning disclosure
 must still refresh when evidence changes on an otherwise cached bundle.
 
 Intact same-label book copy/archive and SQLite checkpoint preserve the records;
-relabelled image URLs can legitimately change consumed inputs. History restore
-reads only its selected version's key. Intentional part/ADT import does not confer
+relabelled image URLs can legitimately change consumed inputs. #1204 Revert/history
+restore selects the saved rendering version (and its paired fixed tree where
+applicable), retaining all recipe history. Read that selected version's own key
+and compare current inputs/output/owners again: an equal accepted recipe can reuse;
+a stale or missing recipe takes the ordinary known-AI fallback. Restore itself
+performs no generation and cannot refresh stale proof. A compatibility writer
+that creates a new output version without a new receipt gets the same fallback. Intentional part/ADT import does not confer
 recipe authority on imported output; #1204's effective import protection applies.
-Output reset removes affected recipes. Destructive page retirement also removes
-that page's recipe keys so a recreated ID/version cannot borrow or collide with
-old-life evidence. Older parsers may drop unfamiliar metadata on Save; the new
+Output reset tombstones the current selection of affected recipes while retaining
+receipt history. Page retirement likewise tombstones that page's recipe-key current
+selections, so a recreated ID/version cannot borrow or collide with old-life proof.
+It does not delete the evidence history. Older parsers may drop unfamiliar metadata on Save; the new
 output cannot borrow another version's proof. Safe editing by older binaries is
 not promised. Reading missing/corrupt records has no write side effect.
 
@@ -745,6 +751,20 @@ must be evaluated against its own evidence. Partial section publication advances
 only selected-owner evidence; it cannot certify untouched owners or missing page
 coverage. A page is current only when its required output and all relevant evidence
 support that conclusion.
+
+**Acceptance constructs evidence for the actual new selected version.** When
+fresh A replaces A on an otherwise current page, revalidate the captured prior
+page recipe against current inputs, require unique unchanged stable owners and
+unchanged sibling output digests, and prove the complete new page's coverage.
+Inside the output transaction, write a new receipt key for the actual published
+version: recompute the new page output digest, retain the proven unchanged input
+basis, and record A's accepted fresh-owner digest. Untouched sibling proof is
+carried by this newly validated complete-page receipt; it is not a blind reference
+to another rendering version. If prior complete evidence or any owner/input/output
+comparison fails, do not certify those siblings. Carry earlier fresh-owner receipts
+only when their owner, consumed inputs and output still match. Thus fresh A on a
+fully current page leaves the next ordinary whole-page run at zero calls, while
+an incomplete/stale page still completes its unproven owners as below.
 
 **Mixed page evidence must retain a fresh section.** If section A was successfully
 Re-rendered with empty instructions under current relevant inputs while section B
@@ -830,8 +850,8 @@ or another authorship classifier.
 |---|---|
 | `POST /books/:label/pages/:pageId/re-render?sectionIndex=n` | Body `{origin?, consent?, targetSectionId?, prompt?}`. `origin` is `{kind, scope, userInstruction?, automaticInstruction?}`. |
 | Explicit section Re-render / supported Regenerate | Fresh allowlist is `origin.kind` is `section-rerender` or `activity-regenerate` with `scope: 'section'`, one supported stable `targetSectionId` and valid #1310 consent. |
-| Missing `origin`; automatic/page/stage callers | Ordinary cache policy. A positional index or nonempty combined prompt cannot opt into fresh. #1310 may refuse an unproven targeted request or derive missing-only unprune authority from server state. |
-| Typed vs automatic instructions | `userInstruction` is deliberate typed text; `automaticInstruction` is generated edit-diff/repair text. Whitespace-only typed text is empty. #1310 owns combination, legacy `prompt` validation and authorship; nonempty legacy prompt without explicit origin is refused, not silently classified. |
+| Missing `origin`; automatic/page/stage callers | Ordinary cache policy. Absent indexed origin is `automatic/section`; absent whole-page origin is `stage/page`. #1310 still enforces its scoped receipt and instruction rules. Server-proven missing-only unprune uses its own producer-owned absence receipt, not user replacement consent. |
+| Instruction fields | `userInstruction` carries deliberate typed text and `automaticInstruction` generated edit-diff/repair text. Consume #1310's definitive kind → action → allowed instruction/legacy-prompt table; do not infer authorship from the combined execution prompt or accept a conflicting legacy `prompt`. |
 | Stable target and consent | `sectionIndex` addresses the route; `targetSectionId` and frozen version/owner receipts identify the replacement. Stale/mismatched target refuses. Intent never grants replacement permission. |
 | Batch `POST /books/:label/pages/re-render` | `pageIds`, optional `requests: StoryboardRenderRequest[]` or `consent`; automatic post-merge continuations retain ordinary policy. |
 | Other consent transports | The same `StoryboardConsent` travels as `storyboardConsent` on stage/config/merge/restore, and as `consent` on rerender/internal requests. Existing `AuthoredReplacement` / `protectedReplacements` remains Sectioning/TOC only. |
@@ -918,6 +938,7 @@ real SQLite/filesystem and recording transports through the actual public routes
 - [ ] <a id="ac-20k"></a>**AC-20k** Fixed/positioned unsupported section or instruction requests retain refusal. **Planned check:** API boundary fixture.
 - [ ] <a id="ac-20l"></a>**AC-20l** Template rendering stays deterministic without artificial model calls. **Planned check:** Template route and no-op receipt test.
 - [ ] <a id="ac-20m"></a>**AC-20m** Custom-activity Re-render remains disabled/refused. **Planned check:** Existing UI guard and API fixture.
+- [ ] <a id="ac-20n"></a>**AC-20n** Fresh A on a fully current page carries proven unchanged siblings into the new version's receipt; the next ordinary whole-page run makes zero calls. **Planned check:** Changed target HTML/new output version, unchanged sibling input/output/owners, next-run zero calls and history restore selecting its own receipt. This restores the original AC-20 base case separately from mixed evidence in AC-20d.
 - [ ] <a id="ac-21"></a>**AC-21** Consume and regress #1204's typed-origin/effective-classification interface: accepted typed instructions set page manual protection even for identical HTML and after later settings changes; automatic-only instructions do not. Empty instructions preserve classification; failure/cancel never confers acceptance. **Planned check:** #1204 interface regression through fresh/reuse handler/API paths, separating typed origin from automatic edit-diff without a second classifier; generated baseline survives for revert, repeated identical manual result avoids duplicate content. (B4/A2)
 - [ ] <a id="ac-22"></a>**AC-22** Umbrella retained for existing references; complete only when every AC-22 child below is verified.
 - [ ] <a id="ac-22a"></a>**AC-22a** Stale book/window capture is rejected before publication. **Planned check:** Admission/start/publication race.
@@ -1002,7 +1023,7 @@ gate is reopened.
 |---|---|---|
 | 1 | Page recipe/accepted evidence and ordinary pre-render reuse through existing source/publication paths, retaining accepted current fresh-section results within pages needing other work | AC-17–19/22a–h/26; stable #1204 pin locally, landed preservation for public delivery |
 | 2a | Explicit-action fresh read bypass, truthful exact request/retry history and inspectable logs, behind existing action wiring | AC-23; enumerate automatic/whole-page callers; no partial public behavior |
-| 2b | Accepted-cache write-through/supersession and recovery coordinated with publication, including render/answer/review chain | AC-20a–e/22f–i/23–25; 2a and accepted A4/ADR-024 design; no exposure before failure/cancel/recovery guarantees |
+| 2b | Accepted-cache write-through/supersession and recovery coordinated with publication, including render/answer/review chain | AC-20a–e/20n/22f–i/23–25; 2a and accepted A4/ADR-024 design; no exposure before failure/cancel/recovery guarantees |
 | 3 | Existing section action/alias wiring; consume and regress #1204's typed-origin/effective-classification and consent interface through settings/revert and mixed-owner reuse | AC-20f–m/21/26/27a–j; #1204 interface and 2b; no second classifier or new controls |
 | 4 | Cross-route regression fixtures and measured repeat-run evidence | AC-28 plus remaining complete subcases; no policy experiments enabled |
 
