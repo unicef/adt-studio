@@ -4,7 +4,6 @@ import { msg } from "@lingui/core/macro"
 import type { SetupFact, SetupRecommendation, SetupSettingId } from "@adt/types"
 import { cn } from "@/lib/utils"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card"
-import { Smartphone, ThumbsUp, TriangleAlert } from "lucide-react"
 import { OptionsHelp } from "./OptionsHelp"
 import { TermLabel, TermTag } from "./TermTag"
 import { useExplain } from "./ExplainProvider"
@@ -12,7 +11,8 @@ import { Screen } from "./Screen"
 import { morph } from "./motion"
 import { CompactOptionsContext } from "./optionsLayout"
 import { Citation } from "./Citation"
-import { FACT_GUIDE, type OptionGuide } from "./optionGuide"
+import { FACT_GUIDE, type LayoutGlance, type OptionGuide } from "./optionGuide"
+import { GlanceRows } from "./GlanceRows"
 import { settingsFor, settingsTouchedBy, type FactAnswers } from "../../engine/answers"
 import { FACT_LONG, FACT_SHORT } from "../../engine/words"
 import { FACT_HINT, plainTitle } from "./words"
@@ -48,7 +48,7 @@ const NARROW = 520
  * One card: a label and a line, with the book as it would come out (`look`) or a drawing (`art`)
  * when the user's pages wouldn't tell the options apart.
  */
-export type LookOption = { value: string; label: string; /** The industry term ("Spread", "Fixed layout"), shown beside the label. */ term?: string; line: string; look: Look; guess: boolean; art?: ReactNode; more?: string; phone?: string; /** Books it suits, and its downside (page layouts). */ best?: string; watch?: string; tag?: ReactNode; guide?: OptionGuide; why?: ReactNode }
+export type LookOption = { value: string; label: string; /** The industry term ("Spread", "Fixed layout"), shown beside the label. */ term?: string; line: string; look: Look; guess: boolean; art?: ReactNode; more?: string; /** A page layout at a glance: the books it suits, how it reads on a phone, and its downside. */ glance?: LayoutGlance; tag?: ReactNode; guide?: OptionGuide; why?: ReactNode }
 
 /** The room a card's details can take: the page between the top bar and the bottom bar (or the window). */
 function roomAround(el: HTMLElement): { top: number; bottom: number } {
@@ -143,7 +143,9 @@ function LookCard({ rec, option, page, narrow, compact = false, chosen, first, o
   // Hovering a card (a pointer resting on it) grows it: its details open from its edge as one piece
   // with it (question.css .opt-details): what it does, the books it suits, how it reads on a phone and
   // its downside. Touch and keyboard users get the same through Explain the options.
-  const best = option.best ?? (option.guide ? i18n._(option.guide.examples) : undefined)
+  const best = option.glance ? i18n._(option.glance.best) : option.guide ? i18n._(option.guide.examples) : undefined
+  const phone = option.glance && i18n._(option.glance.phone)
+  const watch = option.glance && i18n._(option.glance.watch)
   return (
     <HoverCard openDelay={450} closeDelay={80} open={open} onOpenChange={(o) => !(o && hoverHeld) && setOpen(o)}>
       <HoverCardTrigger asChild>{card}</HoverCardTrigger>
@@ -161,38 +163,9 @@ function LookCard({ rec, option, page, narrow, compact = false, chosen, first, o
           {option.term && <TermTag>{option.term}</TermTag>}
         </p>
         <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">{option.more ?? option.line}</p>
-        {(best || option.phone || option.watch) && (
+        {(best || phone || watch) && (
           <ul className="mt-3 flex flex-col gap-2 border-t border-border pt-3 text-[13px] leading-snug">
-            {best && (
-              <li className="flex gap-2">
-                <ThumbsUp aria-hidden className="mt-0.5 size-3.5 shrink-0 text-brand-500" />
-                <span>
-                  <span className="font-medium">{option.best ? <Trans>Best for:</Trans> : <Trans>Books like this:</Trans>}</span> <span className="text-muted-foreground">{best}</span>
-                </span>
-              </li>
-            )}
-            {option.phone && (
-              <li className="flex gap-2">
-                <Smartphone aria-hidden className="mt-0.5 size-3.5 shrink-0 text-brand-500" />
-                <span>
-                  <span className="font-medium">
-                    <Trans>On a phone:</Trans>
-                  </span>{" "}
-                  <span className="text-muted-foreground">{option.phone}</span>
-                </span>
-              </li>
-            )}
-            {option.watch && (
-              <li className="flex gap-2">
-                <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
-                <span>
-                  <span className="font-medium">
-                    <Trans>Keep in mind:</Trans>
-                  </span>{" "}
-                  <span className="text-muted-foreground">{option.watch}</span>
-                </span>
-              </li>
-            )}
+            <GlanceRows size="sm" best={best} bestLabel={option.glance ? undefined : <Trans>Books like this:</Trans>} phone={phone} watch={watch} />
           </ul>
         )}
       </HoverCardContent>

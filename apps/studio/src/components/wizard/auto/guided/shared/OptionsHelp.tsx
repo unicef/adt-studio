@@ -175,8 +175,8 @@ function CardBody({ o, options, rec, page, file, show }: BodyProps) {
     ...(o.guide ? [{ id: "fits" as const, label: <Trans>When to pick it</Trans> }] : []),
     ...(better.length ? [{ id: "better" as const, label: <Trans>When another fits better</Trans> }] : []),
     ...(o.guide ? [{ id: "books" as const, label: <Trans>Books like this</Trans> }] : []),
-    ...(o.guide?.making || o.phone ? [{ id: "making" as const, label: <Trans>How it&apos;s made</Trans> }] : []),
-    ...(o.watch ? [{ id: "watch" as const, label: <Trans>Keep in mind</Trans> }] : []),
+    ...(o.guide?.making || o.glance ? [{ id: "making" as const, label: <Trans>How it&apos;s made</Trans> }] : []),
+    ...(o.glance ? [{ id: "watch" as const, label: <Trans>Keep in mind</Trans> }] : []),
   ]
   const [topic, setTopic] = useState<Topic>(topics[0]?.id ?? "fits")
   return (
@@ -253,10 +253,12 @@ function CardBody({ o, options, rec, page, file, show }: BodyProps) {
                 <Said m={o.guide.examples} />
               </p>
             )}
-            {topic === "watch" && o.watch && (
+            {topic === "watch" && o.glance && (
               <p className="flex gap-2.5 text-muted-foreground">
                 <TriangleAlert className="mt-1 size-4 shrink-0 text-amber-500" />
-                <span>{o.watch}</span>
+                <span>
+                  <Said m={o.glance.watch} />
+                </span>
               </p>
             )}
             {topic === "making" && (
@@ -267,14 +269,14 @@ function CardBody({ o, options, rec, page, file, show }: BodyProps) {
                     <Said m={o.guide.making.says} />
                   </p>
                 )}
-                {o.phone && (
+                {o.glance && (
                   <p className="flex gap-2.5">
                     <Smartphone className="mt-1 size-4 shrink-0 text-brand-500" />
                     <span>
                       <span className="font-medium text-foreground/80">
                         <Trans>On a phone:</Trans>
                       </span>{" "}
-                      {o.phone}
+                      <Said m={o.glance.phone} />
                     </span>
                   </p>
                 )}

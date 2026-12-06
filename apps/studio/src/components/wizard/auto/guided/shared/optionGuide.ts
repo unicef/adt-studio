@@ -151,7 +151,8 @@ export const LAYOUT_GUIDE: Record<string, OptionGuide> = {
  * The page layouts at a glance, on the Look screen: one line on what you get (the card), the books
  * it suits, and what happens on a phone.
  */
-export const LAYOUT_AT_A_GLANCE: Record<string, { line: MessageDescriptor; best: MessageDescriptor; phone: MessageDescriptor; /** Its downside, said plainly. */ watch: MessageDescriptor }> = {
+export type LayoutGlance = { line: MessageDescriptor; best: MessageDescriptor; phone: MessageDescriptor; /** Its downside, said plainly. */ watch: MessageDescriptor }
+export const LAYOUT_AT_A_GLANCE: Record<string, LayoutGlance> = {
   fixed_layout: {
     line: msg`Your page, exactly as printed.`,
     best: msg`Picture books where the words are part of the art.`,

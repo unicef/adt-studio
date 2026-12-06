@@ -1,11 +1,11 @@
 import { Trans, useLingui } from "@lingui/react/macro"
-import { Smartphone, ThumbsUp, TriangleAlert } from "lucide-react"
 import type { SetupRecommendation } from "@adt/types"
 import { cn } from "@/lib/utils"
 import { strategiesFor } from "../../../engine/answers"
 import { RULE_WHY, SETTING_NAME, SETTING_VALUE } from "../../../engine/words"
-import { LookChoices, type LookOption } from "../../shared/PreviewChoices"
-import { lookOf } from "../../shared/screens/look"
+import { LookChoices } from "../../shared/PreviewChoices"
+import { GlanceRows } from "../../shared/GlanceRows"
+import { settingOptions } from "../settingOptions"
 import { layoutArt } from "../../shared/art/ConceptArt"
 import { usesAI } from "../../shared/usesAI"
 import { LAYOUT_AT_A_GLANCE, LAYOUT_GUIDE } from "../../shared/optionGuide"
@@ -38,41 +38,34 @@ function LayoutPick({ rec, chat, file }: Props) {
   const first = String(derived.fromAnswers.renderStrategy?.value ?? value)
   // The guess first, then the template layouts, then the AI ones.
   const rest = allowed.filter((v) => v !== first).sort((a, b) => Number(usesAI(a)) - Number(usesAI(b)))
-  const options = [...(allowed.includes(first) ? [first] : []), ...rest].map(
-    (v): LookOption => ({
-      value: v,
-      label: name(v),
-      // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
-      term: termOf("renderStrategy", v),
-      // The card: its name, one line on what you get, and how it's made.
-      line: LAYOUT_AT_A_GLANCE[v] ? i18n._(LAYOUT_AT_A_GLANCE[v]!.line) : "",
-      more: SETTING_VALUE.renderStrategy[v] ? i18n._(SETTING_VALUE.renderStrategy[v]!.means) : undefined,
-      guide: LAYOUT_GUIDE[v],
-      phone: LAYOUT_AT_A_GLANCE[v] ? i18n._(LAYOUT_AT_A_GLANCE[v]!.phone) : undefined,
-      best: LAYOUT_AT_A_GLANCE[v] ? i18n._(LAYOUT_AT_A_GLANCE[v]!.best) : undefined,
-      watch: LAYOUT_AT_A_GLANCE[v] ? i18n._(LAYOUT_AT_A_GLANCE[v]!.watch) : undefined,
-      why:
-        v === first && RULE_WHY[derived.fromAnswers.renderStrategy?.rule ?? ""] ? (
-          <>
-            {i18n._(RULE_WHY[derived.fromAnswers.renderStrategy!.rule]!)}
-            {(rec.settingEvidence.renderStrategy ?? []).length > 0 && (
-              <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <Trans>Where I read it:</Trans> <Citation file={file} pages={rec.settingEvidence.renderStrategy ?? []} />
-              </span>
-            )}
-          </>
-        ) : undefined,
-      art: layoutArt(v) ?? undefined,
-      look: lookOf({ ...derived.effective, renderStrategy: { value: v, rule: "user" } }),
-      guess: v === derived.fromAnswers.renderStrategy?.value,
-    }),
-  )
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
+  const { options, onPick } = settingOptions(chat, "renderStrategy", [...(allowed.includes(first) ? [first] : []), ...rest], String(derived.fromAnswers.renderStrategy?.value), (v) => ({
+    label: name(v),
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
+    term: termOf("renderStrategy", v),
+    // The card: its name, one line on what you get, and how it's made.
+    line: LAYOUT_AT_A_GLANCE[v] ? i18n._(LAYOUT_AT_A_GLANCE[v]!.line) : "",
+    more: SETTING_VALUE.renderStrategy[v] ? i18n._(SETTING_VALUE.renderStrategy[v]!.means) : undefined,
+    guide: LAYOUT_GUIDE[v],
+    glance: LAYOUT_AT_A_GLANCE[v],
+    why:
+      v === first && RULE_WHY[derived.fromAnswers.renderStrategy?.rule ?? ""] ? (
+        <>
+          {i18n._(RULE_WHY[derived.fromAnswers.renderStrategy!.rule]!)}
+          {(rec.settingEvidence.renderStrategy ?? []).length > 0 && (
+            <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <Trans>Where I read it:</Trans> <Citation file={file} pages={rec.settingEvidence.renderStrategy ?? []} />
+            </span>
+          )}
+        </>
+      ) : undefined,
+    art: layoutArt(v) ?? undefined,
+  }))
   const labelId = "gd-layout"
   // eslint-disable-next-line lingui/no-unlocalized-strings -- a source id, never shown
   const changed = derived.source("renderStrategy") === "changed"
   const means = SETTING_VALUE.renderStrategy[value]?.means
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
-  const choices = <LookChoices rec={rec} options={options} page={rec.previewPage} chosen={value} onPick={(v) => chat.override("renderStrategy", v)} file={file} labelId={labelId} />
+  const choices = <LookChoices rec={rec} options={options} page={rec.previewPage} chosen={value} onPick={onPick} file={file} labelId={labelId} />
   return (
     <SurePick
       picture={<span className={`grid shrink-0 place-items-center p-3 ${PICTURE}`}>{layoutArt(value)}</span>}
@@ -96,42 +89,7 @@ function LayoutPick({ rec, chat, file }: Props) {
 function AtAGlance({ strategy }: { strategy: string }) {
   const { i18n } = useLingui()
   const at = LAYOUT_AT_A_GLANCE[strategy]
-  return (
-    <span className="mt-1 flex flex-col gap-1.5">
-      {at && (
-        <>
-          {/* On a short window the books it suits (and, shorter still, how it reads on a phone) give way: they're in each card's hover and in Explain the options. */}
-          <span className="gd-optional flex items-start gap-2 [@media(max-height:820px)]:hidden">
-            <ThumbsUp aria-hidden className="mt-[3px] size-4 shrink-0 text-brand-500" />
-            <span>
-              <span className="font-medium">
-                <Trans>Best for:</Trans>
-              </span>{" "}
-              <span className="text-muted-foreground">{i18n._(at.best)}</span>
-            </span>
-          </span>
-          <span className="gd-optional flex items-start gap-2 [@media(max-height:780px)]:hidden">
-            <Smartphone aria-hidden className="mt-[3px] size-4 shrink-0 text-brand-500" />
-            <span>
-              <span className="font-medium">
-                <Trans>On a phone:</Trans>
-              </span>{" "}
-              <span className="text-muted-foreground">{i18n._(at.phone)}</span>
-            </span>
-          </span>
-          <span className="gd-optional flex items-start gap-2">
-            <TriangleAlert aria-hidden className="mt-[3px] size-4 shrink-0 text-amber-500" />
-            <span>
-              <span className="font-medium">
-                <Trans>Keep in mind:</Trans>
-              </span>{" "}
-              <span className="text-muted-foreground">{i18n._(at.watch)}</span>
-            </span>
-          </span>
-        </>
-      )}
-    </span>
-  )
+  return <span className="mt-1 flex flex-col gap-1.5">{at && <GlanceRows size="md" hideOnShort best={i18n._(at.best)} phone={i18n._(at.phone)} watch={i18n._(at.watch)} />}</span>
 }
 
 /** Screen 3 · How the pages look: the page layout (a short chat when the engine is unsure, LookDecision). Joining facing pages has its own screen (SpreadsScreen). */

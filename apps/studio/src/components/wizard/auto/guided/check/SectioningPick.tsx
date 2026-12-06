@@ -2,8 +2,8 @@ import type { CSSProperties } from "react"
 import { useLingui } from "@lingui/react/macro"
 import type { SetupRecommendation } from "@adt/types"
 import { SETTING_VALUE } from "../../engine/words"
-import { LookChoices, type LookOption } from "../shared/PreviewChoices"
-import { lookOf } from "../shared/screens/look"
+import { LookChoices } from "../shared/PreviewChoices"
+import { settingOptions } from "./settingOptions"
 import type { Answers } from "../shared/useAnswers"
 import { CompactOptionsContext } from "../shared/optionsLayout"
 import { QUESTION_STACKED } from "./SurePick"
@@ -40,24 +40,19 @@ export function SectioningPick({ rec, chat, file }: { rec: SetupRecommendation; 
         page: t`Each page stays one part, laid out as a whole.`,
       }
   const order = [guess, ...MODES.filter((m) => m !== guess)] as (typeof MODES)[number][]
-  const options = order.map(
-    (value): LookOption => ({
-      value,
-      label: i18n._(SETTING_VALUE.sectioningMode![value]!.name),
-      line: line[value],
-      look: lookOf({ ...derived.effective, sectioningMode: { value, rule: "user" } }),
-      guess: value === guess,
-      art: <ModeArt mode={value} />,
-    }),
-  )
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
+  const { options, onPick } = settingOptions(chat, "sectioningMode", order, guess, (value) => ({
+    label: i18n._(SETTING_VALUE.sectioningMode![value]!.name),
+    line: line[value],
+    art: <ModeArt mode={value} />,
+  }))
   return (
     <div className="flex flex-col gap-2">
       <h3 id={labelId} className={QUESTION_STACKED}>
         {t`How should each page be split?`}
       </h3>
       <CompactOptionsContext.Provider value="all">
-        {/* eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id */}
-        <LookChoices rec={rec} options={options} page={rec.previewPage} chosen={chosen} onPick={(v) => chat.override("sectioningMode", v)} file={file} labelId={labelId} />
+        <LookChoices rec={rec} options={options} page={rec.previewPage} chosen={chosen} onPick={onPick} file={file} labelId={labelId} />
       </CompactOptionsContext.Provider>
     </div>
   )
