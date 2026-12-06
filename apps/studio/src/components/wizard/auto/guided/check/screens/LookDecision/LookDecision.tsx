@@ -153,7 +153,7 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
                 <span className="flex min-w-0 flex-col">
                   <span className="text-base font-semibold leading-tight">{name(s.strategy)}</span>
                   <span className="text-sm leading-snug text-[var(--lc-muted)]">
-                    <Trans>Best for: {best(s)}</Trans>
+                    <Trans comment="{0} is a list of the kinds of book the layout suits">Best for: {best(s)}</Trans>
                   </span>
                 </span>
               </div>
@@ -233,13 +233,13 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
                 <button ref={(el) => void (nextFocus.current = el)} data-look-next type="button" aria-pressed={selected === shown.strategy} onClick={() => confirmLayout(shown.strategy)} className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--lc-accent)] px-3 py-2 text-sm font-semibold text-[var(--lc-accent-ink)] aria-pressed:ring-2 aria-pressed:ring-[var(--lc-accent)] aria-pressed:ring-offset-2 aria-pressed:ring-offset-[var(--lc-bubble)]">
                   {selected === shown.strategy && <Check aria-hidden className="size-4 shrink-0" />}
                   <span>
-                    <Trans>Use {name(shown.strategy)}</Trans>
+                    <Trans comment="{0} is a page layout's name, as the screen shows it">Use {name(shown.strategy)}</Trans>
                   </span>
                 </button>
                 <button type="button" aria-pressed={selected === other.strategy} onClick={() => confirmLayout(other.strategy)} className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium hover:bg-muted aria-pressed:border-[var(--lc-accent)]">
                   {selected === other.strategy ? <Check aria-hidden className="size-4 shrink-0" /> : <ArrowLeftRight aria-hidden className="size-4 shrink-0" />}
                   <span>
-                    <Trans>Use {name(other.strategy)} instead</Trans>
+                    <Trans comment="{0} is a page layout's name, as the screen shows it">Use {name(other.strategy)} instead</Trans>
                   </span>
                 </button>
               </div>

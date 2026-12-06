@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { ArrowLeft, Check as CheckIcon, Languages, LayoutTemplate, Sparkles } from "lucide-react"
 import type { SetupRecommendation } from "@adt/types"
-import { cn } from "@/lib/utils"
+import { cn, prefersReducedMotion } from "@/lib/utils"
 import { useCreate } from "./nameField"
 import { PrimaryButton } from "../../../core/ui"
 import { LC_PRIMARY } from "../shared/Create"
@@ -106,20 +106,23 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
   const heading = useRef<HTMLHeadingElement>(null)
   const moved = useRef(false)
   // The space kept under the content is the bar's own height (less the page's own bottom padding, 24px), so a page that fits never scrolls.
-  const bar = useRef<HTMLDivElement>(null)
+  // A callback ref, so a bar that comes back (Set up book failed after EndBar replaced it) is measured
+  // again, and the observer of one that left is let go (a removed element would measure 0).
   const [barH, setBarH] = useState(88)
-  useLayoutEffect(() => {
-    const el = bar.current
+  const barObserver = useRef<ResizeObserver | null>(null)
+  const bar = useCallback((el: HTMLDivElement | null) => {
+    barObserver.current?.disconnect()
+    barObserver.current = null
     if (!el) return
     const fit = () => {
+      if (!el.isConnected) return
       setBarH(Math.max(0, el.offsetHeight - 12))
       // The scroller keeps the same room at its bottom when it scrolls a focused control into view (Guided's scroll-padding).
       el.closest<HTMLElement>("[data-gd-scroller]")?.style.setProperty("--gd-bar-h", `${el.offsetHeight + 8}px`)
     }
     fit()
-    const ro = new ResizeObserver(fit)
-    ro.observe(el)
-    return () => ro.disconnect()
+    barObserver.current = new ResizeObserver(fit)
+    barObserver.current.observe(el)
   }, [])
   // Which way the flow went, so the new screen slides in from that side.
   const way = useRef<{ at: ScreenId; index: number; dir: "next" | "back" }>({ at, index, dir: "next" })
@@ -146,7 +149,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
       if (last) return check.go("look", true)
       // The chat's next step; while the assistant is typing or an answer is on its way, the thread itself.
       const step = document.querySelector<HTMLElement>("[data-look-next]:not(:disabled)") ?? document.querySelector<HTMLElement>("[data-look-log]")
-      step?.scrollIntoView({ block: "nearest", behavior: "smooth" })
+      step?.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" })
       step?.focus({ preventScroll: true })
       return
     }

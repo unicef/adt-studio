@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
+import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { ArrowUp, Check } from "lucide-react"
@@ -27,6 +28,8 @@ export function useLookChat(chat: Answers, recommendationId: string, context: Om
   const [draft, setDraft] = useState("")
   // What the server said stops the chat: its question limit, or a reading it no longer holds.
   const [stopped, setStopped] = useState<"limit" | "expired" | null>(null)
+  // Why the last question failed: the question itself (too long, rejected) or the AI provider.
+  const [failedOn, setFailedOn] = useState<"question" | "provider">("provider")
   const turns = chat.lookTurns
   const availability = useQuery({
     queryKey: ["setup-chat-availability", recommendationId],
@@ -35,11 +38,14 @@ export function useLookChat(chat: Answers, recommendationId: string, context: Om
     retry: false,
   })
   const inFlight = useRef<AbortController | null>(null)
+  // Once per visit, even when React runs the effect twice (StrictMode): the give-back below must not repeat.
+  const gaveBack = useRef(false)
   // Leaving Look cancels a question still waiting. On the way back it's dropped, doesn't count (the
   // server only counts answered ones), and its words come back in the box.
   useEffect(() => {
     const cut = chat.lookTurns.filter((turn) => !turn.response)
-    if (cut.length) {
+    if (cut.length && !gaveBack.current) {
+      gaveBack.current = true
       chat.updateLookTurns((list) => list.filter((turn) => turn.response), { asked: -cut.length })
       setDraft((current) => current || cut[cut.length - 1]!.question)
     }
@@ -79,7 +85,10 @@ export function useLookChat(chat: Answers, recommendationId: string, context: Om
           chat.updateLookTurns((list) => list.filter((turn) => turn !== pending), { asked: -1 })
           const code = error instanceof ApiError ? error.code : null
           if (code === "limit" || code === "expired") setStopped(code)
-          else setDraft((current) => current || question)
+          else {
+            setFailedOn(error instanceof ApiError && (error.status === 400 || error.status === 413) ? "question" : "provider")
+            setDraft((current) => current || question)
+          }
         },
         onSettled: () => {
           requestPending.current = false
@@ -98,6 +107,7 @@ export function useLookChat(chat: Answers, recommendationId: string, context: Om
     available: !!availability.data?.available,
     busy: ask.isPending || wizardTyping,
     failed: ask.isError && !stopped,
+    failedOn,
     expired: stopped === "expired",
     left: Math.max(0, QUESTION_LIMIT - chat.lookQuestionsAsked),
     limitReached,
@@ -139,7 +149,7 @@ export function LookChatTurns({ index, chat, name, selected, onSelect, allowed, 
               <button type="button" aria-pressed={selected === suggestion} onClick={() => onSelect(suggestion)}
                 className="mt-3 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium hover:bg-muted aria-pressed:border-[var(--lc-accent)]">
                 {selected === suggestion && <Check aria-hidden className="size-4 shrink-0" />}
-                <span><Trans>Use {name(suggestion)}</Trans></span>
+                <span><Trans comment="{0} is a page layout's name, as the screen shows it">Use {name(suggestion)}</Trans></span>
               </button>
             )}
             {!chat.limitReached && order === chat.turns.length - 1 && (
@@ -163,6 +173,9 @@ export function LookChatTurns({ index, chat, name, selected, onSelect, allowed, 
 
 export function LookChatComposer({ chat, onSend }: { chat: LookChat; onSend: () => void }) {
   const { t } = useLingui()
+  // Whether the box had focus: when it's replaced by the limit or expired note, focus moves to that note.
+  const boxFocused = useRef(false)
+  const left = plural(chat.left, { one: "# question left", other: "# questions left" })
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -177,15 +190,17 @@ export function LookChatComposer({ chat, onSend }: { chat: LookChat; onSend: () 
   return (
     <div className="sticky bottom-[calc(var(--gd-bar-h,96px)-8px)] z-10 mt-auto bg-[var(--lc-bg)] py-2">
       {chat.failed && (
-        <p role="alert" className="mb-2 text-sm text-destructive"><Trans>Couldn’t answer. Check your AI provider and try again.</Trans></p>
+        <p role="alert" className="mb-2 text-sm text-destructive">
+          {chat.failedOn === "question" ? <Trans>Couldn’t take that question. Shorten it and try again.</Trans> : <Trans>Couldn’t answer. Check your AI provider and try again.</Trans>}
+        </p>
       )}
       {chat.expired ? (
-        <p className="text-sm text-muted-foreground"><Trans>This reading of the PDF has expired, so I can’t answer more questions. Upload the PDF again to ask more.</Trans></p>
+        <ChatNote focus={boxFocused.current}><Trans>This reading of the PDF has expired, so I can’t answer more questions. Upload the PDF again to ask more.</Trans></ChatNote>
       ) : chat.limitReached ? (
-        <p className="text-sm text-muted-foreground"><Trans>You’ve reached the question limit for this chat.</Trans></p>
+        <ChatNote focus={boxFocused.current}><Trans>You’ve reached the question limit for this chat.</Trans></ChatNote>
       ) : (
-        <form onSubmit={submit} className="flex min-h-14 items-end gap-2 rounded-[26px] border border-border bg-background p-2 shadow-sm transition-colors focus-within:border-ring">
-          <textarea dir="auto" aria-label={t`Ask something else…`} placeholder={chat.left === 1 ? t`Ask something else… (1 question left)` : t`Ask something else… (${chat.left} questions left)`}
+        <form onSubmit={submit} onFocus={() => (boxFocused.current = true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) boxFocused.current = false }} className="flex min-h-14 items-end gap-2 rounded-[26px] border border-border bg-background p-2 shadow-sm transition-colors focus-within:border-ring">
+          <textarea dir="auto" aria-label={t`Ask something else…`} aria-describedby="gd-questions-left" placeholder={t`Ask something else… (${left})`}
             value={chat.draft} onChange={(event) => chat.setDraft(event.target.value)} maxLength={500} rows={1}
             onKeyDown={(event) => {
               if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return
@@ -197,8 +212,23 @@ export function LookChatComposer({ chat, onSend }: { chat: LookChat; onSend: () 
             className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--lc-accent)] text-[var(--lc-accent-ink)] transition-opacity enabled:hover:opacity-85 disabled:opacity-35">
             <ArrowUp className="size-4" aria-hidden />
           </button>
+          <span id="gd-questions-left" className="sr-only">{left}</span>
         </form>
       )}
     </div>
+  )
+}
+
+/** The note that replaces the box: announced, and given focus when the box had it (so focus isn't lost). */
+function ChatNote({ focus, children }: { focus: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (focus) ref.current?.focus()
+    // Only when it appears.
+  }, [])
+  return (
+    <p ref={ref} role="status" tabIndex={-1} className="-mx-2 rounded-md px-2 py-1 text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      {children}
+    </p>
   )
 }

@@ -159,6 +159,10 @@ msgstr "{0, plural, one {# page lue} other {# pages lues}} et {imageCount, plura
 msgid "{0, plural, one {# problem found} other {# problems found}}"
 msgstr "{0, plural, one {# problème trouvé} other {# problèmes trouvés}}"
 
+#. placeholder {0}: chat.left
+msgid "{0, plural, one {# question left} other {# questions left}}"
+msgstr "{0, plural, one {# question restante} other {# questions restantes}}"
+
 #. placeholder {0}: thread.replyCount
 msgid "{0, plural, one {# reply} other {# replies}}"
 msgstr "{0, plural, one {# réponse} other {# réponses}}"
@@ -2397,11 +2401,14 @@ msgid "Ask something else…"
 msgstr "Posez une autre question…"
 
 #. placeholder {0}: chat.left
-msgid "Ask something else… ({0} questions left)"
-msgstr "Posez une autre question… ({0} questions restantes)"
+#~ msgid "Ask something else… ({0} questions left)"
+#~ msgstr "Posez une autre question… ({0} questions restantes)"
 
-msgid "Ask something else… (1 question left)"
-msgstr "Posez une autre question… (1 question restante)"
+msgid "Ask something else… ({left})"
+msgstr "Posez une autre question… ({left})"
+
+#~ msgid "Ask something else… (1 question left)"
+#~ msgstr "Posez une autre question… (1 question restante)"
 
 msgid "Ask the person who sent you this link to share it again."
 msgstr "Demandez à la personne qui vous a envoyé ce lien de le partager à nouveau."
@@ -2647,6 +2654,7 @@ msgstr "Idéal pour votre préréglage"
 msgid "Best for:"
 msgstr "Idéal pour :"
 
+#. {0} is a list of the kinds of book the layout suits
 #. placeholder {0}: best(s)
 msgid "Best for: {0}"
 msgstr "Idéal pour : {0}"
@@ -4020,6 +4028,9 @@ msgstr "Impossible d'enregistrer les identifiants dans ce navigateur. Vérifiez 
 
 msgid "Couldn't save the glossary. Your draft is kept; check for newer changes before trying again."
 msgstr "Impossible d’enregistrer le glossaire. Votre brouillon est conservé ; vérifiez si des modifications plus récentes existent avant de réessayer."
+
+msgid "Couldn’t take that question. Shorten it and try again."
+msgstr "Impossible de prendre cette question. Raccourcissez-la et réessayez."
 
 msgid "Counting occurrences…"
 msgstr "Comptage des occurrences…"
@@ -5655,6 +5666,9 @@ msgstr "Premières images du télescope à champ profond."
 msgid "First language is the default"
 msgstr "La première langue est la langue par défaut"
 
+msgid "First page"
+msgstr "Première page"
+
 msgid "First, look at page {askPage} of your book. Are its words part of the picture?"
 msgstr "Regardez d’abord la page {askPage} de votre livre. Le texte fait-il partie de l’image ?"
 
@@ -7266,6 +7280,9 @@ msgstr "Dernière modification"
 
 msgid "Last edited"
 msgstr "Dernière modification"
+
+msgid "Last page"
+msgstr "Dernière page"
 
 msgid "last shared <0/>"
 msgstr "dernier partage <0/>"
@@ -15389,11 +15406,14 @@ msgstr "Utilisation et commandes de partage des livres hébergés dans ce compte
 msgid "Use \"{trimmedQuery}\""
 msgstr "Utiliser \"{trimmedQuery}\""
 
+#. {0} is a page layout's name, as the screen shows it
+#. {0} is a page layout's name, as the screen shows it
 #. placeholder {0}: name(shown.strategy)
 #. placeholder {0}: name(suggestion)
 msgid "Use {0}"
 msgstr "Utiliser {0}"
 
+#. {0} is a page layout's name, as the screen shows it
 #. placeholder {0}: name(other.strategy)
 msgid "Use {0} instead"
 msgstr "Utiliser plutôt {0}"

@@ -159,6 +159,10 @@ msgstr "{0, plural, one {# faqe} other {# faqe}} dhe {imageCount, plural, one {#
 msgid "{0, plural, one {# problem found} other {# problems found}}"
 msgstr "{0, plural, one {# problem u gjet} other {# probleme u gjetën}}"
 
+#. placeholder {0}: chat.left
+msgid "{0, plural, one {# question left} other {# questions left}}"
+msgstr "{0, plural, one {ka mbetur # pyetje} other {kanë mbetur # pyetje}}"
+
 #. placeholder {0}: thread.replyCount
 msgid "{0, plural, one {# reply} other {# replies}}"
 msgstr "{0, plural, one {# përgjigje} other {# përgjigje}}"
@@ -2394,14 +2398,17 @@ msgid "Ask AI to edit..."
 msgstr "Kërko nga AI të redaktojë..."
 
 msgid "Ask something else…"
-msgstr "Pyet diçka tjetër…"
+msgstr "Pyetni diçka tjetër…"
 
 #. placeholder {0}: chat.left
-msgid "Ask something else… ({0} questions left)"
-msgstr "Pyet diçka tjetër… (kanë mbetur {0} pyetje)"
+#~ msgid "Ask something else… ({0} questions left)"
+#~ msgstr "Pyet diçka tjetër… (kanë mbetur {0} pyetje)"
 
-msgid "Ask something else… (1 question left)"
-msgstr "Pyet diçka tjetër… (ka mbetur 1 pyetje)"
+msgid "Ask something else… ({left})"
+msgstr "Pyetni diçka tjetër… ({left})"
+
+#~ msgid "Ask something else… (1 question left)"
+#~ msgstr "Pyet diçka tjetër… (ka mbetur 1 pyetje)"
 
 msgid "Ask the person who sent you this link to share it again."
 msgstr "Kërkojini personit që ju dërgoi këtë lidhje ta ndajë përsëri."
@@ -2647,6 +2654,7 @@ msgstr "Më i mirë për presetin tuaj"
 msgid "Best for:"
 msgstr "Përshtatet për:"
 
+#. {0} is a list of the kinds of book the layout suits
 #. placeholder {0}: best(s)
 msgid "Best for: {0}"
 msgstr "Më e përshtatshme për: {0}"
@@ -3968,7 +3976,7 @@ msgid "Could not start {0}."
 msgstr "Nuk u arrit të niset {0}."
 
 msgid "Couldn’t answer. Check your AI provider and try again."
-msgstr "Përgjigjja dështoi. Kontrollo ofruesin e IA-së dhe provo përsëri."
+msgstr "Përgjigjja dështoi. Kontrolloni ofruesin e IA-së dhe provoni përsëri."
 
 msgid "Couldn't apply the spreads — please try again."
 msgstr "Nuk mund të aplikohej faqet e përbashkëta — ju lutem provoni përsëri."
@@ -4020,6 +4028,9 @@ msgstr "Kredencialet nuk u ruajtën në këtë shfletues. Kontrolloni që ruajtj
 
 msgid "Couldn't save the glossary. Your draft is kept; check for newer changes before trying again."
 msgstr "Fjalorthi nuk mund të ruhej. Drafti juaj është ruajtur; kontrolloni nëse ka ndryshime më të reja përpara se të provoni përsëri."
+
+msgid "Couldn’t take that question. Shorten it and try again."
+msgstr "Kjo pyetje nuk u pranua. Shkurtojeni dhe provoni përsëri."
 
 msgid "Counting occurrences…"
 msgstr "Po numërohen ndodhitë…"
@@ -5655,6 +5666,9 @@ msgstr "Imazhet e para nga teleskopi i fushës së thellë."
 msgid "First language is the default"
 msgstr "Gjuha e parë është e parazgjedhur"
 
+msgid "First page"
+msgstr "Faqja e parë"
+
 msgid "First, look at page {askPage} of your book. Are its words part of the picture?"
 msgstr "Shiko fillimisht faqen {askPage} të librit. A janë fjalët pjesë e figurës?"
 
@@ -7266,6 +7280,9 @@ msgstr "Ndryshimi i fundit"
 
 msgid "Last edited"
 msgstr "Redaktuar së fundmi"
+
+msgid "Last page"
+msgstr "Faqja e fundit"
 
 msgid "last shared <0/>"
 msgstr "ndarë së fundi <0/>"
@@ -12418,7 +12435,7 @@ msgid "Sets the spelling and the voices. The book isn't translated."
 msgstr "Përcakton drejtshkrimin dhe zërat. Libri nuk përkthehet."
 
 msgid "Setting up"
-msgstr "Duke vendosur"
+msgstr "Duke konfiguruar"
 
 msgid "Setting up “{name}”. This takes a moment."
 msgstr "Po konfiguroj “{name}”. Kjo zgjat pak."
@@ -15389,11 +15406,14 @@ msgstr "Përdorimi dhe kontrollet e ndarjes për librat e strehuar në këtë ll
 msgid "Use \"{trimmedQuery}\""
 msgstr "Përdor \"{trimmedQuery}\""
 
+#. {0} is a page layout's name, as the screen shows it
+#. {0} is a page layout's name, as the screen shows it
 #. placeholder {0}: name(shown.strategy)
 #. placeholder {0}: name(suggestion)
 msgid "Use {0}"
 msgstr "Përdor {0}"
 
+#. {0} is a page layout's name, as the screen shows it
 #. placeholder {0}: name(other.strategy)
 msgid "Use {0} instead"
 msgstr "Përdor {0} në vend të saj"
@@ -16160,7 +16180,7 @@ msgid "You've edited since this version — update once the service is back."
 msgstr "Keni bërë ndryshime që nga ky version — përditësoni sapo shërbimi të rikthehet."
 
 msgid "You’ve reached the question limit for this chat."
-msgstr "Ke arritur kufirin e pyetjeve për këtë bisedë."
+msgstr "Keni arritur kufirin e pyetjeve për këtë bisedë."
 
 msgid "You've told me enough."
 msgstr "Tani kam mjaft informacion për të zgjedhur."

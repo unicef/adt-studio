@@ -157,6 +157,10 @@ msgstr "{0, plural, one {# page} other {# pages}} and {imageCount, plural, one {
 msgid "{0, plural, one {# problem found} other {# problems found}}"
 msgstr "{0, plural, one {# problem found} other {# problems found}}"
 
+#. placeholder {0}: chat.left
+msgid "{0, plural, one {# question left} other {# questions left}}"
+msgstr "{0, plural, one {# question left} other {# questions left}}"
+
 #. placeholder {0}: thread.replyCount
 msgid "{0, plural, one {# reply} other {# replies}}"
 msgstr "{0, plural, one {# reply} other {# replies}}"
@@ -2395,11 +2399,14 @@ msgid "Ask something else…"
 msgstr "Ask something else…"
 
 #. placeholder {0}: chat.left
-msgid "Ask something else… ({0} questions left)"
-msgstr "Ask something else… ({0} questions left)"
+#~ msgid "Ask something else… ({0} questions left)"
+#~ msgstr "Ask something else… ({0} questions left)"
 
-msgid "Ask something else… (1 question left)"
-msgstr "Ask something else… (1 question left)"
+msgid "Ask something else… ({left})"
+msgstr "Ask something else… ({left})"
+
+#~ msgid "Ask something else… (1 question left)"
+#~ msgstr "Ask something else… (1 question left)"
 
 msgid "Ask the person who sent you this link to share it again."
 msgstr "Ask the person who sent you this link to share it again."
@@ -2645,6 +2652,7 @@ msgstr "Best for your preset"
 msgid "Best for:"
 msgstr "Best for:"
 
+#. {0} is a list of the kinds of book the layout suits
 #. placeholder {0}: best(s)
 msgid "Best for: {0}"
 msgstr "Best for: {0}"
@@ -4018,6 +4026,9 @@ msgstr "Couldn't save the credentials in this browser. Check that site storage i
 
 msgid "Couldn't save the glossary. Your draft is kept; check for newer changes before trying again."
 msgstr "Couldn't save the glossary. Your draft is kept; check for newer changes before trying again."
+
+msgid "Couldn’t take that question. Shorten it and try again."
+msgstr "Couldn’t take that question. Shorten it and try again."
 
 msgid "Counting occurrences…"
 msgstr "Counting occurrences…"
@@ -5653,6 +5664,9 @@ msgstr "First images from the deep-field telescope."
 msgid "First language is the default"
 msgstr "First language is the default"
 
+msgid "First page"
+msgstr "First page"
+
 msgid "First, look at page {askPage} of your book. Are its words part of the picture?"
 msgstr "First, look at page {askPage} of your book. Are its words part of the picture?"
 
@@ -7264,6 +7278,9 @@ msgstr "Last change"
 
 msgid "Last edited"
 msgstr "Last edited"
+
+msgid "Last page"
+msgstr "Last page"
 
 msgid "last shared <0/>"
 msgstr "last shared <0/>"
@@ -15387,11 +15404,14 @@ msgstr "Usage and sharing controls for books hosted in this Cloudflare account."
 msgid "Use \"{trimmedQuery}\""
 msgstr "Use \"{trimmedQuery}\""
 
+#. {0} is a page layout's name, as the screen shows it
+#. {0} is a page layout's name, as the screen shows it
 #. placeholder {0}: name(shown.strategy)
 #. placeholder {0}: name(suggestion)
 msgid "Use {0}"
 msgstr "Use {0}"
 
+#. {0} is a page layout's name, as the screen shows it
 #. placeholder {0}: name(other.strategy)
 msgid "Use {0} instead"
 msgstr "Use {0} instead"
