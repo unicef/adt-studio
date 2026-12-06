@@ -127,5 +127,8 @@
     "stepper-word-bank": "كلمات للاختيار من بينها",
     "stepper-open-ended-saved": "أحسنت — تم حفظ إجابتك.",
     "stepper-open-ended-rephrase": "لنحافظ على اللطف — حاول إعادة صياغة إجابتك.",
-    "open-ended-answer-label": "إجابتك"
+    "open-ended-answer-label": "إجابتك",
+    "settings-section-text": "النص",
+    "uppercase-label": "أحرف كبيرة",
+    "uppercase-description": "اعرض كل النص بأحرف كبيرة."
 }

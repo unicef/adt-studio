@@ -127,5 +127,8 @@
     "stepper-word-bank": "Слова для выбора",
     "stepper-open-ended-saved": "Молодец — твой ответ сохранён.",
     "stepper-open-ended-rephrase": "Будем вежливы — попробуй сформулировать ответ иначе.",
-    "open-ended-answer-label": "Твой ответ"
+    "open-ended-answer-label": "Твой ответ",
+    "settings-section-text": "Текст",
+    "uppercase-label": "Заглавные буквы",
+    "uppercase-description": "Показывать весь текст заглавными буквами."
 }

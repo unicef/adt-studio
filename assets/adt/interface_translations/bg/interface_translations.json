@@ -127,5 +127,8 @@
     "stepper-word-bank": "Думи за избор",
     "stepper-open-ended-saved": "Браво — отговорът ти е запазен.",
     "stepper-open-ended-rephrase": "Нека бъдем любезни — опитай да преформулираш отговора си.",
-    "open-ended-answer-label": "Твоят отговор"
+    "open-ended-answer-label": "Твоят отговор",
+    "settings-section-text": "Текст",
+    "uppercase-label": "Главни букви",
+    "uppercase-description": "Показвай целия текст с главни букви."
 }

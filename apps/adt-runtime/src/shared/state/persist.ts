@@ -66,7 +66,7 @@ export function studioPreviewBookLabel(
 
 /** The settings a book can default and lock, which Studio's preview reports
  * back for the export (see subscribePreviewSettings). */
-const READER_SETTING_KEYS = new Set(["dockWidth", "dockPosition", "dockAlign", "theme", "iconSize", "reduceMotion"])
+const READER_SETTING_KEYS = new Set(["dockWidth", "dockPosition", "dockAlign", "theme", "iconSize", "reduceMotion", "uppercase"])
 
 /**
  * Studio previews every book on one origin, so one localStorage. In a preview

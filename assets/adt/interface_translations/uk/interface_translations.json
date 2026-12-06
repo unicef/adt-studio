@@ -127,5 +127,8 @@
     "stepper-word-bank": "Слова на вибір",
     "stepper-open-ended-saved": "Молодець — твою відповідь збережено.",
     "stepper-open-ended-rephrase": "Будьмо ввічливими — спробуй сформулювати відповідь інакше.",
-    "open-ended-answer-label": "Твоя відповідь"
+    "open-ended-answer-label": "Твоя відповідь",
+    "settings-section-text": "Текст",
+    "uppercase-label": "Великі літери",
+    "uppercase-description": "Показувати весь текст великими літерами."
 }

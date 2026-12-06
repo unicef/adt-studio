@@ -127,5 +127,8 @@
     "stepper-word-bank": "चुनने के लिए शब्द",
     "stepper-open-ended-saved": "शाबाश — आपका उत्तर सहेज लिया गया है।",
     "stepper-open-ended-rephrase": "आइए विनम्र रहें — अपने उत्तर को दूसरे शब्दों में लिखने का प्रयास करें।",
-    "open-ended-answer-label": "आपका उत्तर"
+    "open-ended-answer-label": "आपका उत्तर",
+    "settings-section-text": "टेक्स्ट",
+    "uppercase-label": "बड़े अक्षर",
+    "uppercase-description": "सारा टेक्स्ट बड़े अक्षरों में दिखाएँ।"
 }

@@ -127,5 +127,8 @@
     "stepper-word-bank": "Slová na výber",
     "stepper-open-ended-saved": "Výborne — tvoja odpoveď je uložená.",
     "stepper-open-ended-rephrase": "Buďme láskaví — skús svoju odpoveď preformulovať.",
-    "open-ended-answer-label": "Tvoja odpoveď"
+    "open-ended-answer-label": "Tvoja odpoveď",
+    "settings-section-text": "Text",
+    "uppercase-label": "Veľké písmená",
+    "uppercase-description": "Zobraziť všetok text veľkými písmenami."
 }

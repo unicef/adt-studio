@@ -127,5 +127,8 @@
     "stepper-word-bank": "Slova na výběr",
     "stepper-open-ended-saved": "Výborně — tvoje odpověď je uložena.",
     "stepper-open-ended-rephrase": "Buďme laskaví — zkus svou odpověď přeformulovat.",
-    "open-ended-answer-label": "Tvoje odpověď"
+    "open-ended-answer-label": "Tvoje odpověď",
+    "settings-section-text": "Text",
+    "uppercase-label": "Velká písmena",
+    "uppercase-description": "Zobrazit veškerý text velkými písmeny."
 }

@@ -127,5 +127,8 @@
     "stepper-word-bank": "தேர்ந்தெடுக்க வேண்டிய சொற்கள்",
     "stepper-open-ended-saved": "அருமை — உங்கள் பதில் சேமிக்கப்பட்டது.",
     "stepper-open-ended-rephrase": "அன்பாக இருப்போம் — உங்கள் பதிலை வேறு விதமாக எழுத முயற்சிக்கவும்.",
-    "open-ended-answer-label": "உங்கள் பதில்"
+    "open-ended-answer-label": "உங்கள் பதில்",
+    "settings-section-text": "உரை",
+    "uppercase-label": "பெரிய எழுத்துகள்",
+    "uppercase-description": "எல்லா உரையையும் பெரிய எழுத்துகளில் காட்டு."
 }

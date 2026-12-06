@@ -62,6 +62,15 @@ describe("reader settings storage in a Studio preview", () => {
     expect(again.store.get(again.ui.themeAtom)).toBe("light")
   })
 
+  it("AC-2: a preview stores uppercase per book", async () => {
+    const a = await loadReaderIn("/api/books/book-a/adt-preview/index.html", true)
+    a.store.set(a.ui.uppercaseAtom, true)
+    expect(localStorage.getItem("adtPreview.book-a.uppercase")).toBe("true")
+    expect(localStorage.getItem("uppercase")).toBeNull()
+    const b = await loadReaderIn("/api/books/book-b/adt-preview/index.html", true)
+    expect(b.store.get(b.ui.uppercaseAtom)).toBe(false)
+  })
+
   it("leaves keys other than the reader settings shared, as before", async () => {
     const a = await loadReaderIn("/api/books/book-a/adt-preview/index.html", true)
     a.store.set(a.ui.easyReadModeAtom, true)

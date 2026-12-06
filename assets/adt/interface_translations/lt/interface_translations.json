@@ -127,5 +127,8 @@
     "stepper-word-bank": "Žodžiai pasirinkimui",
     "stepper-open-ended-saved": "Šaunu — tavo atsakymas išsaugotas.",
     "stepper-open-ended-rephrase": "Būkime mandagūs — pabandyk perfrazuoti savo atsakymą.",
-    "open-ended-answer-label": "Tavo atsakymas"
+    "open-ended-answer-label": "Tavo atsakymas",
+    "settings-section-text": "Tekstas",
+    "uppercase-label": "Didžiosios raidės",
+    "uppercase-description": "Rodyti visą tekstą didžiosiomis raidėmis."
 }

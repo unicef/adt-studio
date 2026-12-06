@@ -127,5 +127,8 @@
     "stepper-word-bank": "可选择的词语",
     "stepper-open-ended-saved": "做得好——你的答案已保存。",
     "stepper-open-ended-rephrase": "让我们友善一点——试着换种方式写你的答案。",
-    "open-ended-answer-label": "你的答案"
+    "open-ended-answer-label": "你的答案",
+    "settings-section-text": "文本",
+    "uppercase-label": "大写",
+    "uppercase-description": "以大写字母显示所有文本。"
 }

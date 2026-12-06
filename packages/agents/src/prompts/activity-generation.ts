@@ -180,6 +180,7 @@ Custom activities ship their own JavaScript. Include exactly one \`<script>\` bl
   3. Calls \`window.adtRegisterCustomActivity(section, { validate, reset })\` once, with:
      - \`validate()\`: returns a boolean (or Promise<boolean>) — \`true\` if the learner's answer is correct. The validate function is responsible for any visible feedback inside the section (marking items green/red, showing a message). The runtime plays a success/error sound based on the return value.
      - \`reset()\`: returns the section to its initial state. Called when the learner clicks the Reset button on the page.
+     - Reader "Uppercase" setting: while it is on, the reader draws all text — including what the learner types — in capital letters, so the learner cannot see which letters they typed as capitals. If \`validate()\` compares text the learner typed and \`document.documentElement.hasAttribute('data-uppercase')\` is true at that moment, compare without regard to case (still check accents and punctuation). When the attribute is absent, compare exactly as the activity requires.
 
 ### Allowed in the embedded script
 

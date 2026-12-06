@@ -10,6 +10,7 @@ import {
 } from "../state/activity.atoms"
 import { pagesAtom, currentSectionIdAtom } from "../../navigation/state/nav.atoms"
 import { translationsAtom } from "../../language/state/language.atoms"
+import { applyUppercase } from "@/features/settings/lib/uppercase"
 
 const store = getDefaultStore()
 
@@ -146,6 +147,25 @@ describe("initializeFillInTheBlankActivity — inline blanks", () => {
     const validate = store.get(validateHandlerAtom)
     validate?.()
     expect(store.get(submitStateAtom)).toBe("next")
+  })
+})
+
+describe("grading with the Uppercase setting", () => {
+  it.each([[false], [true]])("AC-5: grading ignores case (uppercase on: %s)", (on) => {
+    applyUppercase(on)
+    for (const typed of ["MONTEVIDEO", "montevideo"]) {
+      setupSectionWithInlineBlank()
+      window.correctAnswers = { "item-1": "Montevideo" }
+      const cleanup = initializeFillInTheBlankActivity()
+      const input = document.querySelector<HTMLInputElement>("input[data-activity-item='item-1']")!
+      input.value = typed
+      input.dispatchEvent(new Event("input", { bubbles: true }))
+      store.get(validateHandlerAtom)?.()
+      expect(store.get(submitStateAtom)).toBe("next")
+      expect(input.value).toBe(typed)
+      cleanup?.()
+    }
+    applyUppercase(false)
   })
 })
 

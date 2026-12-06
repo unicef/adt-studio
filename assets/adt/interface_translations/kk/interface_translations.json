@@ -127,5 +127,8 @@
     "stepper-word-bank": "Таңдауға арналған сөздер",
     "stepper-open-ended-saved": "Жарайсың — жауабың сақталды.",
     "stepper-open-ended-rephrase": "Сыпайы болайық — жауабыңды басқаша жазып көр.",
-    "open-ended-answer-label": "Сенің жауабың"
+    "open-ended-answer-label": "Сенің жауабың",
+    "settings-section-text": "Мәтін",
+    "uppercase-label": "Бас әріптер",
+    "uppercase-description": "Барлық мәтінді бас әріптермен көрсету."
 }

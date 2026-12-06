@@ -127,5 +127,8 @@
     "stepper-word-bank": "ఎంచుకోవడానికి పదాలు",
     "stepper-open-ended-saved": "భేష్ — మీ సమాధానం భద్రపరచబడింది.",
     "stepper-open-ended-rephrase": "దయగా ఉందాం — మీ సమాధానాన్ని వేరే విధంగా రాయడానికి ప్రయత్నించండి.",
-    "open-ended-answer-label": "మీ సమాధానం"
+    "open-ended-answer-label": "మీ సమాధానం",
+    "settings-section-text": "వచనం",
+    "uppercase-label": "పెద్ద అక్షరాలు",
+    "uppercase-description": "మొత్తం వచనాన్ని పెద్ద అక్షరాలలో చూపించు."
 }

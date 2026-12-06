@@ -127,5 +127,8 @@
     "stepper-word-bank": "選べることば",
     "stepper-open-ended-saved": "よくできました — こたえをほぞんしました。",
     "stepper-open-ended-rephrase": "やさしいことばをつかいましょう — こたえを書きなおしてみてください。",
-    "open-ended-answer-label": "あなたのこたえ"
+    "open-ended-answer-label": "あなたのこたえ",
+    "settings-section-text": "テキスト",
+    "uppercase-label": "大文字",
+    "uppercase-description": "すべてのテキストを大文字で表示します。"
 }

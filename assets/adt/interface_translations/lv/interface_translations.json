@@ -127,5 +127,8 @@
     "stepper-word-bank": "Vārdi izvēlei",
     "stepper-open-ended-saved": "Lieliski — tava atbilde ir saglabāta.",
     "stepper-open-ended-rephrase": "Būsim laipni — mēģini pārformulēt savu atbildi.",
-    "open-ended-answer-label": "Tava atbilde"
+    "open-ended-answer-label": "Tava atbilde",
+    "settings-section-text": "Teksts",
+    "uppercase-label": "Lielie burti",
+    "uppercase-description": "Rādīt visu tekstu ar lielajiem burtiem."
 }

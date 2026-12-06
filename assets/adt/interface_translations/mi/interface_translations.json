@@ -127,5 +127,8 @@
     "stepper-word-bank": "Ngā kupu hei kōwhiri",
     "stepper-open-ended-saved": "Ka pai — kua tiakina tō whakautu.",
     "stepper-open-ended-rephrase": "Kia atawhai tātou — ngana ki te tuhi anō i tō whakautu.",
-    "open-ended-answer-label": "Tō whakautu"
+    "open-ended-answer-label": "Tō whakautu",
+    "settings-section-text": "Kuputuhi",
+    "uppercase-label": "Pū matua",
+    "uppercase-description": "Whakaaturia ngā kuputuhi katoa ki ngā pū matua."
 }

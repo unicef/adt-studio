@@ -23,6 +23,7 @@ export const dockAlignAtom = persistedStringAtom("dockAlign", "spread")
 export type IconSize = "sm" | "md" | "lg"
 export const iconSizeAtom = persistedStringAtom("iconSize", "md")
 export const reduceMotionAtom = persistedBoolAtom("reduceMotion", false)
+export const uppercaseAtom = persistedBoolAtom("uppercase", false)
 
 export type Theme = "light" | "dark" | "system"
 export const themeAtom = persistedStringAtom("theme", "dark")

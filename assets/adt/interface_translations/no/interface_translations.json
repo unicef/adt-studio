@@ -127,5 +127,8 @@
     "stepper-word-bank": "Ord å velge mellom",
     "stepper-open-ended-saved": "Bra jobbet — svaret ditt er lagret.",
     "stepper-open-ended-rephrase": "La oss være vennlige — prøv å omformulere svaret ditt.",
-    "open-ended-answer-label": "Svaret ditt"
+    "open-ended-answer-label": "Svaret ditt",
+    "settings-section-text": "Tekst",
+    "uppercase-label": "Store bokstaver",
+    "uppercase-description": "Vis all tekst med store bokstaver."
 }

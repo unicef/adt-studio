@@ -127,5 +127,8 @@
     "stepper-word-bank": "Λέξεις για επιλογή",
     "stepper-open-ended-saved": "Μπράβο — η απάντησή σου αποθηκεύτηκε.",
     "stepper-open-ended-rephrase": "Ας είμαστε ευγενικοί — δοκίμασε να διατυπώσεις αλλιώς την απάντησή σου.",
-    "open-ended-answer-label": "Η απάντησή σου"
+    "open-ended-answer-label": "Η απάντησή σου",
+    "settings-section-text": "Κείμενο",
+    "uppercase-label": "Κεφαλαία",
+    "uppercase-description": "Εμφάνιση όλου του κειμένου με κεφαλαία γράμματα."
 }

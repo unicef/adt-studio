@@ -127,5 +127,8 @@
     "stepper-word-bank": "Wörter zur Auswahl",
     "stepper-open-ended-saved": "Gut gemacht — deine Antwort wurde gespeichert.",
     "stepper-open-ended-rephrase": "Bleiben wir freundlich — formuliere deine Antwort bitte um.",
-    "open-ended-answer-label": "Deine Antwort"
+    "open-ended-answer-label": "Deine Antwort",
+    "settings-section-text": "Text",
+    "uppercase-label": "Großbuchstaben",
+    "uppercase-description": "Den gesamten Text in Großbuchstaben anzeigen."
 }

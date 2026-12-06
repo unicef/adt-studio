@@ -127,5 +127,8 @@
     "stepper-word-bank": "Mga salitang mapagpipilian",
     "stepper-open-ended-saved": "Magaling — na-save na ang iyong sagot.",
     "stepper-open-ended-rephrase": "Maging mabait tayo — subukang isulat muli ang iyong sagot.",
-    "open-ended-answer-label": "Ang iyong sagot"
+    "open-ended-answer-label": "Ang iyong sagot",
+    "settings-section-text": "Teksto",
+    "uppercase-label": "Malalaking titik",
+    "uppercase-description": "Ipakita ang lahat ng teksto sa malalaking titik."
 }

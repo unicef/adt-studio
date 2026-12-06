@@ -310,5 +310,8 @@
     "comments-reading-now-label": "Reading now",
     "comments-hint-title": "You can comment on this book",
     "comments-hint-body": "Press this button, then click anywhere on a page to leave a note.",
-    "comments-hint-dismiss-label": "Dismiss"
+    "comments-hint-dismiss-label": "Dismiss",
+    "settings-section-text": "Text",
+    "uppercase-label": "Uppercase",
+    "uppercase-description": "Show all text in capital letters."
 }

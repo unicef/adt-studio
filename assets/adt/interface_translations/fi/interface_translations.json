@@ -127,5 +127,8 @@
     "stepper-word-bank": "Valittavat sanat",
     "stepper-open-ended-saved": "Hienoa — vastauksesi on tallennettu.",
     "stepper-open-ended-rephrase": "Ollaan ystävällisiä — kokeile muotoilla vastauksesi toisin.",
-    "open-ended-answer-label": "Vastauksesi"
+    "open-ended-answer-label": "Vastauksesi",
+    "settings-section-text": "Teksti",
+    "uppercase-label": "Isot kirjaimet",
+    "uppercase-description": "Näytä kaikki teksti isoin kirjaimin."
 }

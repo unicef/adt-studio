@@ -127,5 +127,8 @@
     "stepper-word-bank": "Jechoota filachuuf",
     "stepper-open-ended-saved": "Hojii gaarii — deebiin kee kuufameera.",
     "stepper-open-ended-rephrase": "Gaarummaan haa turru — deebii kee haala biraatiin barreessuu yaali.",
-    "open-ended-answer-label": "Deebii kee"
+    "open-ended-answer-label": "Deebii kee",
+    "settings-section-text": "Qoraal",
+    "uppercase-label": "Xarfo waaweyn",
+    "uppercase-description": "Ku muuji qoraalka oo dhan xarfo waaweyn."
 }

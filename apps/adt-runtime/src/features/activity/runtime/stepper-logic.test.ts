@@ -71,6 +71,11 @@ describe("resolveText", () => {
 })
 
 describe("isBlankCorrect", () => {
+  it("AC-5: grading ignores case, so uppercase display cannot fail a typed blank", () => {
+    expect(isBlankCorrect("MONTEVIDEO", ["Montevideo"])).toBe(true)
+    expect(isBlankCorrect("montevideo", ["Montevideo"])).toBe(true)
+  })
+
   it("matches case-insensitively and trims", () => {
     expect(isBlankCorrect(" Cat ", ["cat"])).toBe(true)
     expect(isBlankCorrect("dog", ["cat"])).toBe(false)

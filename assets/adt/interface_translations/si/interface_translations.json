@@ -127,5 +127,8 @@
     "stepper-word-bank": "තෝරා ගැනීමට වචන",
     "stepper-open-ended-saved": "නියමයි — ඔබේ පිළිතුර සුරැකිණි.",
     "stepper-open-ended-rephrase": "කරුණාවෙන් සිටිමු — පිළිතුර වෙනත් ආකාරයකින් ලියන්න උත්සාහ කරන්න.",
-    "open-ended-answer-label": "ඔබේ පිළිතුර"
+    "open-ended-answer-label": "ඔබේ පිළිතුර",
+    "settings-section-text": "පෙළ",
+    "uppercase-label": "කැපිටල් අකුරු",
+    "uppercase-description": "සියලු පෙළ කැපිටල් අකුරින් පෙන්වන්න."
 }

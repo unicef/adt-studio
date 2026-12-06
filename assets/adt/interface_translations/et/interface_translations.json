@@ -127,5 +127,8 @@
     "stepper-word-bank": "Sõnad, mille hulgast valida",
     "stepper-open-ended-saved": "Tubli — sinu vastus on salvestatud.",
     "stepper-open-ended-rephrase": "Oleme sõbralikud — proovi oma vastus teisiti sõnastada.",
-    "open-ended-answer-label": "Sinu vastus"
+    "open-ended-answer-label": "Sinu vastus",
+    "settings-section-text": "Tekst",
+    "uppercase-label": "Suurtähed",
+    "uppercase-description": "Näita kogu teksti suurtähtedega."
 }

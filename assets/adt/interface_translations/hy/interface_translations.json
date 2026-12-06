@@ -127,5 +127,8 @@
     "stepper-word-bank": "Ընտրելու բառեր",
     "stepper-open-ended-saved": "Կեցցե՛ս — պատասխանդ պահպանվել է:",
     "stepper-open-ended-rephrase": "Եկեք բարի մնանք — փորձիր այլ կերպ ձևակերպել պատասխանդ:",
-    "open-ended-answer-label": "Քո պատասխանը"
+    "open-ended-answer-label": "Քո պատասխանը",
+    "settings-section-text": "Տեքստ",
+    "uppercase-label": "Մեծատառեր",
+    "uppercase-description": "Ցույց տալ ամբողջ տեքստը մեծատառերով։"
 }

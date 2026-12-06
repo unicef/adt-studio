@@ -127,5 +127,8 @@
     "stepper-word-bank": "Orð til að velja úr",
     "stepper-open-ended-saved": "Vel gert — svarið þitt hefur verið vistað.",
     "stepper-open-ended-rephrase": "Verum vinsamleg — reyndu að umorða svarið þitt.",
-    "open-ended-answer-label": "Svarið þitt"
+    "open-ended-answer-label": "Svarið þitt",
+    "settings-section-text": "Texti",
+    "uppercase-label": "Hástafir",
+    "uppercase-description": "Sýna allan texta með hástöfum."
 }

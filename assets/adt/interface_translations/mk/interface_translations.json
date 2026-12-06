@@ -127,5 +127,8 @@
     "stepper-word-bank": "Зборови за избор",
     "stepper-open-ended-saved": "Браво — твојот одговор е зачуван.",
     "stepper-open-ended-rephrase": "Да бидеме љубезни — обиди се поинаку да го напишеш одговорот.",
-    "open-ended-answer-label": "Твојот одговор"
+    "open-ended-answer-label": "Твојот одговор",
+    "settings-section-text": "Текст",
+    "uppercase-label": "Големи букви",
+    "uppercase-description": "Прикажи го целиот текст со големи букви."
 }

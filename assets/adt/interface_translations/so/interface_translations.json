@@ -127,5 +127,8 @@
     "stepper-word-bank": "Erayo la doorto",
     "stepper-open-ended-saved": "Shaqo fiican — jawaabtaadii waa la keydiyay.",
     "stepper-open-ended-rephrase": "Aan naxariis ku dhaqanno — isku day inaad jawaabtaada si kale u qorto.",
-    "open-ended-answer-label": "Jawaabtaada"
+    "open-ended-answer-label": "Jawaabtaada",
+    "settings-section-text": "Qoraal",
+    "uppercase-label": "Xarfo waaweyn",
+    "uppercase-description": "Ku muuji qoraalka oo dhan xarfo waaweyn."
 }

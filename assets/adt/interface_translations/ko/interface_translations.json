@@ -127,5 +127,8 @@
     "stepper-word-bank": "고를 수 있는 낱말",
     "stepper-open-ended-saved": "잘했어요 — 답이 저장되었습니다.",
     "stepper-open-ended-rephrase": "고운 말을 써요 — 답을 다시 써 보세요.",
-    "open-ended-answer-label": "내 답"
+    "open-ended-answer-label": "내 답",
+    "settings-section-text": "텍스트",
+    "uppercase-label": "대문자",
+    "uppercase-description": "모든 텍스트를 대문자로 표시합니다."
 }

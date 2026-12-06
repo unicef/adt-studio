@@ -52,7 +52,7 @@ export interface AppAnalytics {
   srcUrl?: string
 }
 
-export type LockableSetting = "dockLayout" | "theme" | "iconSize" | "reduceMotion"
+export type LockableSetting = "dockLayout" | "theme" | "iconSize" | "reduceMotion" | "uppercase"
 
 export interface DefaultSettings {
   dockLayout?: {
@@ -63,6 +63,7 @@ export interface DefaultSettings {
   theme?: "light" | "dark" | "system"
   iconSize?: "sm" | "md" | "lg"
   reduceMotion?: boolean
+  uppercase?: boolean
 }
 
 export interface AppConfig {
@@ -76,6 +77,8 @@ export interface AppConfig {
   analytics?: AppAnalytics
   defaultSettings?: DefaultSettings
   lockedSettings?: LockableSetting[]
+  /** Written by the packager for fixed-layout books; their text cannot re-wrap. */
+  fixedLayout?: boolean
 }
 
 const DEFAULT_CONFIG: AppConfig = {

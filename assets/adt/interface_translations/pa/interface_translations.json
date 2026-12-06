@@ -127,5 +127,8 @@
     "stepper-word-bank": "ਚੁਣਨ ਲਈ ਸ਼ਬਦ",
     "stepper-open-ended-saved": "ਸ਼ਾਬਾਸ਼ — ਤੁਹਾਡਾ ਜਵਾਬ ਸੰਭਾਲ ਲਿਆ ਗਿਆ ਹੈ।",
     "stepper-open-ended-rephrase": "ਆਓ ਨਿਮਰ ਰਹੀਏ — ਆਪਣਾ ਜਵਾਬ ਹੋਰ ਤਰੀਕੇ ਨਾਲ ਲਿਖਣ ਦੀ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
-    "open-ended-answer-label": "ਤੁਹਾਡਾ ਜਵਾਬ"
+    "open-ended-answer-label": "ਤੁਹਾਡਾ ਜਵਾਬ",
+    "settings-section-text": "ਲਿਖਤ",
+    "uppercase-label": "ਵੱਡੇ ਅੱਖਰ",
+    "uppercase-description": "ਸਾਰੀ ਲਿਖਤ ਵੱਡੇ ਅੱਖਰਾਂ ਵਿੱਚ ਦਿਖਾਓ।"
 }

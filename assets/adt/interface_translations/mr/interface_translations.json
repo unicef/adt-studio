@@ -127,5 +127,8 @@
     "stepper-word-bank": "निवडण्यासाठी शब्द",
     "stepper-open-ended-saved": "छान — तुमचे उत्तर जतन झाले आहे.",
     "stepper-open-ended-rephrase": "आपण प्रेमळ राहू या — तुमचे उत्तर वेगळ्या शब्दांत लिहून पाहा.",
-    "open-ended-answer-label": "तुमचे उत्तर"
+    "open-ended-answer-label": "तुमचे उत्तर",
+    "settings-section-text": "मजकूर",
+    "uppercase-label": "कॅपिटल अक्षरे",
+    "uppercase-description": "सर्व मजकूर कॅपिटल अक्षरांत दाखवा."
 }

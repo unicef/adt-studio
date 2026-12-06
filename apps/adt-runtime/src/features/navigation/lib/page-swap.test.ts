@@ -5,6 +5,7 @@ import { translationsAtom } from "@/features/language/state/language.atoms"
 import { claimPageHeadNodes } from "@/features/navigation/lib/page-head"
 import { currentPageNumberAtom, pagesAtom } from "@/features/navigation/state/nav.atoms"
 import { reduceMotionAtom } from "@/shared/state/ui.atoms"
+import { UPPERCASE_ATTRIBUTE, UPPERCASE_STYLE_ID, applyUppercase } from "@/features/settings/lib/uppercase"
 
 const initializePageContent = vi.fn()
 const disposeActivityInitializers = vi.fn()
@@ -198,6 +199,16 @@ describe("swapToPage", () => {
       document.querySelectorAll('link[href$="tailwind_output.css"]'),
     ).toHaveLength(1)
     expect(document.querySelectorAll('link[href$="fonts.css"]')).toHaveLength(1)
+  })
+
+  it("AC-1: keeps the uppercase attribute and the reader's uppercase rule across a page turn", async () => {
+    applyUppercase(true)
+    mockFetchOnce(pageHtml({ sectionId: "pg002_sec001", title: "Page two", bodyClass: "other" }))
+    await swapToPage("http://localhost/book/pg002_sec001.html")
+    expect(document.documentElement.hasAttribute(UPPERCASE_ATTRIBUTE)).toBe(true)
+    expect(document.querySelectorAll(`#${UPPERCASE_STYLE_ID}`)).toHaveLength(1)
+    applyUppercase(false)
+    document.getElementById(UPPERCASE_STYLE_ID)?.remove()
   })
 
   it("does not remove head nodes owned by the runtime", async () => {

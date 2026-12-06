@@ -127,5 +127,8 @@
     "stepper-word-bank": "Seçilecek kelimeler",
     "stepper-open-ended-saved": "Aferin — cevabın kaydedildi.",
     "stepper-open-ended-rephrase": "Nazik olalım — cevabını farklı şekilde yazmayı dene.",
-    "open-ended-answer-label": "Cevabın"
+    "open-ended-answer-label": "Cevabın",
+    "settings-section-text": "Metin",
+    "uppercase-label": "Büyük harf",
+    "uppercase-description": "Tüm metni büyük harflerle göster."
 }

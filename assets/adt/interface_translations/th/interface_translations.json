@@ -127,5 +127,8 @@
     "stepper-word-bank": "คำให้เลือก",
     "stepper-open-ended-saved": "เก่งมาก — บันทึกคำตอบของคุณแล้ว",
     "stepper-open-ended-rephrase": "มาใช้คำสุภาพกันเถอะ — ลองเขียนคำตอบใหม่อีกครั้ง",
-    "open-ended-answer-label": "คำตอบของคุณ"
+    "open-ended-answer-label": "คำตอบของคุณ",
+    "settings-section-text": "ข้อความ",
+    "uppercase-label": "ตัวพิมพ์ใหญ่",
+    "uppercase-description": "แสดงข้อความทั้งหมดเป็นตัวพิมพ์ใหญ่"
 }

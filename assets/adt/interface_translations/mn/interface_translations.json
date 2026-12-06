@@ -127,5 +127,8 @@
     "stepper-word-bank": "Сонгох үгс",
     "stepper-open-ended-saved": "Сайн байна — таны хариулт хадгалагдлаа.",
     "stepper-open-ended-rephrase": "Эелдэг байцгаая — хариултаа өөрөөр бичээд үзээрэй.",
-    "open-ended-answer-label": "Таны хариулт"
+    "open-ended-answer-label": "Таны хариулт",
+    "settings-section-text": "Текст",
+    "uppercase-label": "Том үсэг",
+    "uppercase-description": "Бүх текстийг том үсгээр харуулах."
 }

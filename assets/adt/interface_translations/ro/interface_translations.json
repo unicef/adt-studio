@@ -127,5 +127,8 @@
     "stepper-word-bank": "Cuvinte din care să alegi",
     "stepper-open-ended-saved": "Bravo — răspunsul tău a fost salvat.",
     "stepper-open-ended-rephrase": "Să fim amabili — încearcă să îți reformulezi răspunsul.",
-    "open-ended-answer-label": "Răspunsul tău"
+    "open-ended-answer-label": "Răspunsul tău",
+    "settings-section-text": "Text",
+    "uppercase-label": "Majuscule",
+    "uppercase-description": "Afișează tot textul cu majuscule."
 }

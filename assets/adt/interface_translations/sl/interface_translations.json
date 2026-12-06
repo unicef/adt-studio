@@ -127,5 +127,8 @@
     "stepper-word-bank": "Besede na izbiro",
     "stepper-open-ended-saved": "Odlično — tvoj odgovor je shranjen.",
     "stepper-open-ended-rephrase": "Bodimo prijazni — poskusi svoj odgovor napisati drugače.",
-    "open-ended-answer-label": "Tvoj odgovor"
+    "open-ended-answer-label": "Tvoj odgovor",
+    "settings-section-text": "Besedilo",
+    "uppercase-label": "Velike črke",
+    "uppercase-description": "Prikaži vse besedilo z velikimi črkami."
 }

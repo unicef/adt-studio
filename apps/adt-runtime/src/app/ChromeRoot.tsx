@@ -1,5 +1,6 @@
 import { Toaster } from "sonner"
 import { useAtomValue } from "jotai"
+import { useUppercaseSync } from "@/features/settings/hooks/useUppercaseSync"
 import { useThemeSync } from "@/features/settings/hooks/useThemeSync"
 import { embedModeAtom } from "@/shared/state/ui.atoms"
 import { TooltipProvider } from "@/shared/ui/tooltip"
@@ -33,6 +34,7 @@ import { DevicePreviewFrame } from "@/features/settings/components/DevicePreview
  */
 export function ChromeRoot() {
   useThemeSync()
+  useUppercaseSync()
   const embed = useAtomValue(embedModeAtom)
 
   if (embed) {

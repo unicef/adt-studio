@@ -127,5 +127,8 @@
     "stepper-word-bank": "Mo pou chwazi",
     "stepper-open-ended-saved": "Bon travay — repons ou anrejistre.",
     "stepper-open-ended-rephrase": "Ann rete janti — eseye reekri repons ou yon lòt fason.",
-    "open-ended-answer-label": "Repons ou"
+    "open-ended-answer-label": "Repons ou",
+    "settings-section-text": "Tèks",
+    "uppercase-label": "Lèt majiskil",
+    "uppercase-description": "Montre tout tèks la an lèt majiskil."
 }

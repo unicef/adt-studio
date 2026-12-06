@@ -46,7 +46,9 @@ import {
   iconSizeAtom,
   reduceMotionAtom,
   themeAtom,
+  uppercaseAtom,
 } from "@/shared/state/ui.atoms"
+import { applyUppercase, uppercaseAvailable } from "@/features/settings/lib/uppercase"
 import { glossaryDataAtom } from "@/features/glossary/state/glossary.atoms"
 import {
   currentPageNumberAtom,
@@ -104,7 +106,7 @@ function readCurrentPageNumber(): number | null {
  * case so the author's value must win. When unlocked, the configured default
  * only seeds the atom if the reader hasn't already chosen a value in storage.
  */
-function applyConfiguredSettings(config: AppConfig): void {
+export function applyConfiguredSettings(config: AppConfig): void {
   const store = getDefaultStore()
   const defaults = config.defaultSettings
   const seed = <T>(
@@ -139,6 +141,12 @@ function applyConfiguredSettings(config: AppConfig): void {
   seed("theme", "theme", themeAtom, defaults?.theme)
   seed("iconSize", "iconSize", iconSizeAtom, defaults?.iconSize)
   seed("reduceMotion", "reduceMotion", reduceMotionAtom, defaults?.reduceMotion)
+  seed("uppercase", "uppercase", uppercaseAtom, defaults?.uppercase)
+  // Before the page is revealed, so the text is never seen in mixed case first.
+  applyUppercase(
+    (store.get(uppercaseAtom) as boolean) &&
+      uppercaseAvailable(config, store.get(embedModeAtom) as boolean),
+  )
 }
 
 function readPersistedLanguage(): string | null {
@@ -425,6 +433,7 @@ export function subscribePreviewSettings(): () => void {
           theme: store.get(themeAtom) as string,
           iconSize: store.get(iconSizeAtom) as string,
           reduceMotion: store.get(reduceMotionAtom) as boolean,
+          uppercase: store.get(uppercaseAtom) as boolean,
         },
       },
       "*",
@@ -440,6 +449,7 @@ export function subscribePreviewSettings(): () => void {
     store.sub(themeAtom, snapshot),
     store.sub(iconSizeAtom, snapshot),
     store.sub(reduceMotionAtom, snapshot),
+    store.sub(uppercaseAtom, snapshot),
   ]
 
   return () => {

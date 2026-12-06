@@ -127,5 +127,8 @@
     "stepper-word-bank": "Cov lus xaiv",
     "stepper-open-ended-saved": "Zoo heev — koj cov lus teb tau khaws cia lawm.",
     "stepper-open-ended-rephrase": "Peb sib hwm — sim sau koj cov lus teb dua tshiab.",
-    "open-ended-answer-label": "Koj cov lus teb"
+    "open-ended-answer-label": "Koj cov lus teb",
+    "settings-section-text": "Ntawv",
+    "uppercase-label": "Tus ntawv loj",
+    "uppercase-description": "Qhia tag nrho cov ntawv ua tus ntawv loj."
 }

@@ -127,5 +127,8 @@
     "stepper-word-bank": "Các từ để chọn",
     "stepper-open-ended-saved": "Giỏi lắm — câu trả lời của em đã được lưu.",
     "stepper-open-ended-rephrase": "Hãy dùng lời tử tế — em thử viết lại câu trả lời nhé.",
-    "open-ended-answer-label": "Câu trả lời của em"
+    "open-ended-answer-label": "Câu trả lời của em",
+    "settings-section-text": "Văn bản",
+    "uppercase-label": "Chữ in hoa",
+    "uppercase-description": "Hiển thị toàn bộ văn bản bằng chữ in hoa."
 }

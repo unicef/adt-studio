@@ -127,5 +127,8 @@
     "stepper-word-bank": "Ord at vælge imellem",
     "stepper-open-ended-saved": "Godt gået — dit svar er gemt.",
     "stepper-open-ended-rephrase": "Lad os holde en god tone — prøv at omformulere dit svar.",
-    "open-ended-answer-label": "Dit svar"
+    "open-ended-answer-label": "Dit svar",
+    "settings-section-text": "Tekst",
+    "uppercase-label": "Store bogstaver",
+    "uppercase-description": "Vis al tekst med store bogstaver."
 }

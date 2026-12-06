@@ -68,6 +68,7 @@ Mark the page's canonical section with its type, for example `<section data-sect
 - Name the activity: give a visible heading inside the `<section>` an HTML `id` attribute (for example `id="pg004_sec002-title"`) if it has none, and put that value in the section's `aria-labelledby`. `aria-labelledby`, `aria-describedby` and `<label for>` point to `id` attributes, never to a `data-id`. Don't add or change a `data-id` for this.
 - Interactive controls need accessible names and keyboard support. Feedback goes in a status element with `role="status"` and `aria-live="polite"`.
 - Custom behavior registers through an inline call to `window.adtRegisterCustomActivity(section, { validate, reset })`, never an external script file. ADT Studio keeps this script on export but never runs it in the editor.
+- The reader's "Uppercase" setting draws all text, typed answers included, in capitals. While it is on, `document.documentElement.hasAttribute('data-uppercase')` is true; a `validate()` that compares typed text should then ignore case (still checking accents and punctuation), and compare as usual otherwise.
 - Do not disguise an activity as a content section: ADT Studio inspects these markers on re-import and asks the user to review unmarked interactive content.
 
 #### Negative classification

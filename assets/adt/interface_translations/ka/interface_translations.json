@@ -127,5 +127,8 @@
     "stepper-word-bank": "ასარჩევი სიტყვები",
     "stepper-open-ended-saved": "ყოჩაღ — შენი პასუხი შენახულია.",
     "stepper-open-ended-rephrase": "ვიყოთ თავაზიანები — სცადე პასუხის სხვაგვარად ჩამოყალიბება.",
-    "open-ended-answer-label": "შენი პასუხი"
+    "open-ended-answer-label": "შენი პასუხი",
+    "settings-section-text": "ტექსტი",
+    "uppercase-label": "მთავრული",
+    "uppercase-description": "მთელი ტექსტის ჩვენება მთავრულით."
 }

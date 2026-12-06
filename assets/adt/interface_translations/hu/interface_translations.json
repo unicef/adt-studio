@@ -127,5 +127,8 @@
     "stepper-word-bank": "Választható szavak",
     "stepper-open-ended-saved": "Ügyes vagy — a válaszod elmentve.",
     "stepper-open-ended-rephrase": "Legyünk kedvesek — próbáld átfogalmazni a válaszod.",
-    "open-ended-answer-label": "A válaszod"
+    "open-ended-answer-label": "A válaszod",
+    "settings-section-text": "Szöveg",
+    "uppercase-label": "Nagybetűk",
+    "uppercase-description": "Minden szöveg megjelenítése nagybetűvel."
 }

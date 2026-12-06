@@ -127,5 +127,8 @@
     "stepper-word-bank": "বেছে নেওয়ার শব্দ",
     "stepper-open-ended-saved": "দারুণ — তোমার উত্তর সংরক্ষণ করা হয়েছে।",
     "stepper-open-ended-rephrase": "চলো সদয় থাকি — তোমার উত্তরটি অন্যভাবে লেখার চেষ্টা করো।",
-    "open-ended-answer-label": "তোমার উত্তর"
+    "open-ended-answer-label": "তোমার উত্তর",
+    "settings-section-text": "টেক্সট",
+    "uppercase-label": "বড় হাতের অক্ষর",
+    "uppercase-description": "সব লেখা বড় হাতের অক্ষরে দেখান।"
 }

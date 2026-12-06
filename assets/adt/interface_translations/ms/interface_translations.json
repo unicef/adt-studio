@@ -127,5 +127,8 @@
     "stepper-word-bank": "Perkataan untuk dipilih",
     "stepper-open-ended-saved": "Syabas — jawapan anda telah disimpan.",
     "stepper-open-ended-rephrase": "Mari berbudi bahasa — cuba tulis semula jawapan anda.",
-    "open-ended-answer-label": "Jawapan anda"
+    "open-ended-answer-label": "Jawapan anda",
+    "settings-section-text": "Teks",
+    "uppercase-label": "Huruf besar",
+    "uppercase-description": "Tunjukkan semua teks dalam huruf besar."
 }

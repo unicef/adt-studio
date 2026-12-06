@@ -127,5 +127,8 @@
     "stepper-word-bank": "ရွေးချယ်ရန် စကားလုံးများ",
     "stepper-open-ended-saved": "တော်လိုက်တာ — သင့်အဖြေကို သိမ်းဆည်းပြီးပါပြီ။",
     "stepper-open-ended-rephrase": "ယဉ်ကျေးစွာပြောကြရအောင် — သင့်အဖြေကို ပြန်လည်ရေးသားကြည့်ပါ။",
-    "open-ended-answer-label": "သင့်အဖြေ"
+    "open-ended-answer-label": "သင့်အဖြေ",
+    "settings-section-text": "စာသား",
+    "uppercase-label": "စာလုံးကြီး",
+    "uppercase-description": "စာသားအားလုံးကို စာလုံးကြီးဖြင့် ပြပါ။"
 }

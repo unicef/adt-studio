@@ -127,5 +127,8 @@
     "stepper-word-bank": "གདམ་ཁའི་མིང་ཚིག",
     "stepper-open-ended-saved": "ལེགས་སོ — ཁྱོད་ཀྱི་ལན་དེ་བསགས་ཡོད།",
     "stepper-open-ended-rephrase": "ཞི་དུལ་སྦེ་སྡོད་གེ — ཁྱོད་ཀྱི་ལན་དེ་ལོག་བྲི་ཐབས་འབད།",
-    "open-ended-answer-label": "ཁྱོད་ཀྱི་ལན"
+    "open-ended-answer-label": "ཁྱོད་ཀྱི་ལན",
+    "settings-section-text": "ཡིག་ཐོག",
+    "uppercase-label": "ཡིག་འབྲུ་ཆེ་བ།",
+    "uppercase-description": "ཡིག་ཐོག་ཆ་མཉམ་ཡིག་འབྲུ་ཆེ་བ་ལུ་སྟོན།"
 }

@@ -127,5 +127,8 @@
     "stepper-word-bank": "Ord att välja bland",
     "stepper-open-ended-saved": "Bra jobbat — ditt svar har sparats.",
     "stepper-open-ended-rephrase": "Låt oss vara snälla — försök formulera om ditt svar.",
-    "open-ended-answer-label": "Ditt svar"
+    "open-ended-answer-label": "Ditt svar",
+    "settings-section-text": "Text",
+    "uppercase-label": "Versaler",
+    "uppercase-description": "Visa all text med versaler."
 }

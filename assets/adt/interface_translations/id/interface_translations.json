@@ -127,5 +127,8 @@
     "stepper-word-bank": "Kata-kata untuk dipilih",
     "stepper-open-ended-saved": "Bagus — jawabanmu sudah disimpan.",
     "stepper-open-ended-rephrase": "Mari tetap santun — coba tulis ulang jawabanmu.",
-    "open-ended-answer-label": "Jawabanmu"
+    "open-ended-answer-label": "Jawabanmu",
+    "settings-section-text": "Teks",
+    "uppercase-label": "Huruf kapital",
+    "uppercase-description": "Tampilkan semua teks dengan huruf kapital."
 }

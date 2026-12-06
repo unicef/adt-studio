@@ -127,5 +127,8 @@
     "stepper-word-bank": "Reči za izbor",
     "stepper-open-ended-saved": "Bravo — tvoj odgovor je sačuvan.",
     "stepper-open-ended-rephrase": "Budimo ljubazni — pokušaj da drugačije napišeš svoj odgovor.",
-    "open-ended-answer-label": "Tvoj odgovor"
+    "open-ended-answer-label": "Tvoj odgovor",
+    "settings-section-text": "Текст",
+    "uppercase-label": "Велика слова",
+    "uppercase-description": "Прикажи сав текст великим словима."
 }

@@ -5,6 +5,7 @@ import { SettingsSection } from "@/features/settings/components/SettingsSection"
 import { DockLayoutPicker } from "@/features/settings/components/DockLayoutPicker";
 import { KeyboardShortcutsSection } from "@/features/settings/components/KeyboardShortcutsSection";
 import { ReviewingSection } from "@/features/settings/components/ReviewingSection";
+import { TextSection } from "@/features/settings/components/TextSection";
 import { appConfigAtom, isSettingLocked } from "@/shared/state/config.atoms";
 import {
   autoplayModeAtom,
@@ -147,6 +148,8 @@ export function SettingsTab() {
           ) : null}
         </SettingsSection>
       ) : null}
+
+      <TextSection />
 
       {!dockLayoutLocked ? (
         <SettingsSection title={t("settings-section-toolbar", {}, "Toolbar")}>

@@ -127,5 +127,8 @@
     "stepper-word-bank": "തിരഞ്ഞെടുക്കാനുള്ള വാക്കുകൾ",
     "stepper-open-ended-saved": "കൊള്ളാം — നിങ്ങളുടെ ഉത്തരം സംരക്ഷിച്ചിരിക്കുന്നു.",
     "stepper-open-ended-rephrase": "നമുക്ക് ദയയോടെ ഇരിക്കാം — ഉത്തരം മറ്റൊരു രീതിയിൽ എഴുതി നോക്കൂ.",
-    "open-ended-answer-label": "നിങ്ങളുടെ ഉത്തരം"
+    "open-ended-answer-label": "നിങ്ങളുടെ ഉത്തരം",
+    "settings-section-text": "വാചകം",
+    "uppercase-label": "വലിയ അക്ഷരങ്ങൾ",
+    "uppercase-description": "എല്ലാ വാചകവും വലിയ അക്ഷരങ്ങളിൽ കാണിക്കുക."
 }

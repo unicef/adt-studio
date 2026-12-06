@@ -127,5 +127,8 @@
     "stepper-word-bank": "የሚመረጡ ቃላት",
     "stepper-open-ended-saved": "ጥሩ ስራ — መልስህ ተቀምጧል።",
     "stepper-open-ended-rephrase": "ደግ እንሁን — መልስህን በሌላ መንገድ ለመጻፍ ሞክር።",
-    "open-ended-answer-label": "መልስህ"
+    "open-ended-answer-label": "መልስህ",
+    "settings-section-text": "ጽሑፍ",
+    "uppercase-label": "አቢይ ፊደላት",
+    "uppercase-description": "ሁሉንም ጽሑፍ በአቢይ ፊደላት አሳይ።"
 }

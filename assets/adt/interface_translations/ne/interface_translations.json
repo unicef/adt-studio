@@ -127,5 +127,8 @@
     "stepper-word-bank": "छनोट गर्न शब्दहरू",
     "stepper-open-ended-saved": "स्याबास — तपाईंको उत्तर सुरक्षित गरियो।",
     "stepper-open-ended-rephrase": "नम्र बनौं — आफ्नो उत्तर अर्को तरिकाले लेख्ने प्रयास गर्नुहोस्।",
-    "open-ended-answer-label": "तपाईंको उत्तर"
+    "open-ended-answer-label": "तपाईंको उत्तर",
+    "settings-section-text": "पाठ",
+    "uppercase-label": "ठूला अक्षर",
+    "uppercase-description": "सबै पाठ ठूला अक्षरमा देखाउनुहोस्।"
 }

@@ -127,5 +127,8 @@
     "stepper-word-bank": "Parole tra cui scegliere",
     "stepper-open-ended-saved": "Ottimo lavoro — la tua risposta è stata salvata.",
     "stepper-open-ended-rephrase": "Restiamo gentili — prova a riformulare la tua risposta.",
-    "open-ended-answer-label": "La tua risposta"
+    "open-ended-answer-label": "La tua risposta",
+    "settings-section-text": "Testo",
+    "uppercase-label": "Maiuscolo",
+    "uppercase-description": "Mostra tutto il testo in maiuscolo."
 }

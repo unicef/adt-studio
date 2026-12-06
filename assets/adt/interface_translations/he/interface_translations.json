@@ -127,5 +127,8 @@
     "stepper-word-bank": "מילים לבחירה",
     "stepper-open-ended-saved": "כל הכבוד — התשובה שלך נשמרה.",
     "stepper-open-ended-rephrase": "בואו נשמור על נעימות — נסו לנסח את התשובה מחדש.",
-    "open-ended-answer-label": "התשובה שלך"
+    "open-ended-answer-label": "התשובה שלך",
+    "settings-section-text": "טקסט",
+    "uppercase-label": "אותיות רישיות",
+    "uppercase-description": "הצג את כל הטקסט באותיות רישיות."
 }
