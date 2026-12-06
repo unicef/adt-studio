@@ -894,8 +894,12 @@ and legacy promotion. Successful individual calls remain reusable after later pa
 failure/cancel and create no versioned cache rows.
 
 Fresh requests bypass current and legacy reads and stage candidates privately.
-Only accepted fresh actions introduce overlay keys; later ordinary changes to
-already governed keys also stage privately. Inside #1204's guarded publication
+Locally, only accepted fresh actions introduce overlay keys; copy/part assembly
+transfers existing governed records without creating records for ungoverned keys.
+Later ordinary changes to already governed keys also stage privately. Cost: an
+ordinary call missing on an already governed key stages for atomic replacement,
+so that paid call repeats after page failure/cancel. This is limited to keys a
+fresh action wrote or superseded. Inside #1204's guarded publication
 transaction, append changed output/classification, recipe evidence and staged
 exact-key values/markers together. Accepted values supersede older same-key values;
 markers prevent obsolete original/legacy fallback. Expected-record comparison
@@ -1048,9 +1052,10 @@ Alexey [agreed to this delivery plan with conditions](https://github.com/unicef/
 Use the SDD `feat/1205-…` convention for the integration branch (for example,
 `feat/1205-storyboard-reuse-cache`) and bounded slice branches. Slice PRs target
 that integration branch directly; every slice needs non-author approval and green
-CI before merge. Merge develop into the integration branch without rebasing or
+CI before merge, enforced manually because the ruleset enforces neither outside
+`main`/`develop`. Merge develop into the integration branch without rebasing or
 rewriting handed-off commits. Before promotion, record slice ranges and approvals;
-promotion review covers the otherwise unreviewed develop merges/conflict resolutions
+promotion review covers only the otherwise unreviewed develop merges/conflict resolutions
 and CI on the combined head. The approximately 1000-line review budget still guides
 individual slices; do not expose partial fresh acceptance on develop. This delivery
 agreement does not approve the cache proposal or unchecked implementation criteria.

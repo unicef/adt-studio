@@ -1016,6 +1016,9 @@ Lookup order and `.cache` meaning:
    their own exact result. No marker or value reaches durable storage unless the
    complete operation is accepted. Ordinary invalidation/writes stage only for
    already governed keys; ungoverned retry keys retain immediate raw caching.
+   Cost: an ordinary miss on an already governed key stages for atomic replacement,
+   so that paid call repeats after page failure/cancel. This applies only to keys
+   a fresh action wrote or superseded.
    A fresh record appearing during an ordinary transport is observed before write;
    the first observed expected signature remains the compare-and-swap baseline.
    Existing exact hits need no duplicate value write.
@@ -1028,9 +1031,10 @@ for output evidence and each affected cache key. An incompatible concurrent writ
 rejects the complete transaction; an identical already-accepted value is idempotent.
 Acceptance persists the full JSON values of staged fresh results and changes to
 already governed keys, not merely supersession metadata. It excludes ungoverned
-ordinary file-cache writes, which occurred at individual-call completion. Only
-accepted fresh actions introduce new overlay keys; versioned growth is bounded to
-those keys. Existing exact hits and unchanged records are deduplicated. Independent
+ordinary file-cache writes, which occurred at individual-call completion. Locally,
+only accepted fresh actions introduce new overlay keys; copy/part assembly transfers
+existing governed records without creating records for ungoverned keys. Versioned
+growth is bounded to those keys. Existing exact hits and unchanged records are deduplicated. Independent
 call logs remain inspectable; this does not promise a limit on log/history size.
 The same-layout boundary is a page; a layout switch retains #1204/SPEC-0003's
 complete-window transaction. An output acceptance callback runs **inside** it.
@@ -1063,7 +1067,9 @@ records in its import transaction before copying raw request files: equal accept
 values may remain; differing/malformed values or an existing superseded marker
 conservatively retain/write supersession. Imported recipes are not accepted as
 local output authority, and #1204's import protection is unchanged. A cache record
-never proves authorship, owner identity or freshness by itself.
+never proves authorship, owner identity or freshness by itself. Copy/part assembly
+transfers existing governed records; it does not introduce overlay records for
+otherwise ungoverned keys.
 
 Supported destructive extraction cleanup keeps overlay masks with retained request
 cache and uses existing checkpoint-before-retirement history before clearing live

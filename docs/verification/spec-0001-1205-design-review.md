@@ -138,8 +138,17 @@ no new UI copy/controls, and no runtime acceptance claim. The exact B1–B8/C1
 companion excerpt and deferred B2/B6/B7 scope are unchanged; B8 retry-key correctness
 remains existing behavior pinned by regression.
 
+Bounded Fable 5.2 review of `e2eabd70` and producer docs `152dcb84` completed using
+actual `claude-fable-5-2`, session `ca0eb84f-98e3-459b-8913-de7428119953`, with no
+permission denials. It found no material contradiction and recommended draft
+re-review. Its minor consumer residuals are now explicit: the repeat-call cost of
+failed governed ordinary work, transfer of existing governed records on copy/import,
+manual slice approval/CI enforcement, and promotion review limited to the unreviewed
+merge/conflict delta and combined-head CI. These wording corrections receive the
+coordinator's separate final-delta check; this report is not human approval.
+
 Documentation QA checks the complete committed revision ranges, original contract,
 verbatim excerpt, 12 unchecked parent criteria and 35 unchecked children, links and
-docs-only scope. The coordinator's bounded Fable 5.2 cross-check is a separate
-publication checkpoint; human technical/product review and implementation checks
+docs-only scope. The coordinator's final-delta check is a separate publication
+checkpoint; human technical/product review and implementation checks
 remain separate.
