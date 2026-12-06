@@ -6,24 +6,24 @@ const SAMPLE_PAGES = 10
 /** A first book this short is converted whole: a sample would save next to nothing. */
 const SMALL_BOOK = 12
 
-/** Why the Pages screen starts on a sample instead of every page: the user's first book (a big book only gets a warning). */
-export type SampleWhy = "first"
-
 /** The library has no books yet (null until it has loaded). */
 export function useFirstBook(): boolean | null {
   const { data, isSuccess } = useBooks()
   return isSuccess ? (data?.length ?? 0) === 0 : null
 }
 
-/** Whether to start on a sample: only for the user's first book, unless it's short. Every other book keeps all its pages. */
-export function sampleWhy(pageCount: number, firstBook: boolean | null): SampleWhy | null {
-  return firstBook && pageCount > SMALL_BOOK ? "first" : null
+/**
+ * Whether the Pages screen starts on a sample instead of every page: only for the user's first
+ * book, unless it's short. Every other book keeps all its pages (a big one only gets a warning).
+ */
+export function startsOnSample(pageCount: number, firstBook: boolean | null): boolean {
+  return !!firstBook && pageCount > SMALL_BOOK
 }
 
 /** Whether the sample can be decided yet: a short book never waits; a longer one waits ("wait") until the library has loaded. */
-export function sampleDecision(pageCount: number, firstBook: boolean | null): SampleWhy | null | "wait" {
-  if (pageCount <= SMALL_BOOK) return null
-  return firstBook === null ? "wait" : sampleWhy(pageCount, firstBook)
+export function sampleDecision(pageCount: number, firstBook: boolean | null): boolean | "wait" {
+  if (pageCount <= SMALL_BOOK) return false
+  return firstBook === null ? "wait" : startsOnSample(pageCount, firstBook)
 }
 
 /** The sample: SAMPLE_PAGES pages from where the book's content starts (past the cover and opening pages the engine found). */

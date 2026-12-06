@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { ArrowLeftRight, Check } from "lucide-react"
 import type { SetupRecommendation } from "@adt/types"
 import { cn } from "@/lib/utils"
 import { layoutArt } from "../../../shared/art/ConceptArt"
-import { TermTag, useTerm } from "../../../shared/TermTag"
 import { LAYOUT_AT_A_GLANCE } from "../../../shared/optionGuide"
 import { useLayoutName } from "../../../shared/layoutName"
 import type { Answers } from "../../../shared/useAnswers"
@@ -13,6 +11,8 @@ import { Chip } from "../../../shared/bubbles"
 import { Reply, Says, Thumb, WIZARD_TYPING_MS, WizardTyping } from "./ChatParts"
 import { chatLayouts, decided, isChatLayout, fits, QUESTIONS, questionsFor, sidesOf, winnerOf, type ChatAnswer, type QuestionId, type Side } from "./decide"
 import { useThreadScroll } from "./useThreadScroll"
+import { ChooseTurn } from "./ChooseTurn"
+import { ResultTurn } from "./ResultTurn"
 import { QUESTION_WORDS } from "./questionWords"
 
 /**
@@ -27,9 +27,6 @@ import { QUESTION_WORDS } from "./questionWords"
 export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; chat: Answers; file: File | null | undefined }) {
   const { i18n, t } = useLingui()
   const name = useLayoutName()
-  const termOf = useTerm()
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
-  const RENDER = "renderStrategy"
   const derived = chat.derived!
   const preset = derived.effective.preset?.value
   const { sides, body, comparison } = sidesOf(rec, derived.current, preset)
@@ -126,7 +123,6 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
   const because = shown ? answers.filter((x) => fits(shown.strategy, x.q, x.value) && (QUESTIONS[x.q].find((o) => o.value === x.value)?.weight ?? 0) > 0).map((x) => t`“${label(x.q, x.value)}”`) : []
   const list = new Intl.ListFormat(i18n.locale, { type: "conjunction" }).format(because)
   const best = (s: Side) => (LAYOUT_AT_A_GLANCE[s.strategy] ? i18n._(LAYOUT_AT_A_GLANCE[s.strategy]!.best) : "")
-  const at = shown ? LAYOUT_AT_A_GLANCE[shown.strategy] : null
   const turnsAfter = (index: number) => <LookChatTurns index={index} chat={live} name={name} selected={selected ?? ""} onSelect={confirmLayout} allowed={allowed} locked={locked} assistant={(content) => <Says>{content}</Says>} />
 
   const why = (s: Side) => {
@@ -199,44 +195,7 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
           </>
         )}
 
-        {shown && (
-          <Says key={shown.strategy}>
-            <p>
-              {answers.length >= 2 && answers.length < pool.length && (
-                <>
-                  <Trans>You&apos;ve told me enough.</Trans>{" "}
-                </>
-              )}
-              {why(shown)} {at && i18n._(at.phone)}
-            </p>
-            <div className="mt-3 flex min-w-0 flex-col items-start gap-3 rounded-[14px] bg-[var(--lc-stage,var(--muted))] p-4">
-              <span className="block h-[52px] w-[72px] shrink-0">{layoutArt(shown.strategy)}</span>
-              <span className="flex min-w-0 flex-col gap-1">
-                <span className="text-[15.5px] font-semibold leading-tight">{name(shown.strategy)}</span>
-                <span className="flex flex-wrap items-center gap-2 text-[12.5px] text-[var(--lc-muted)]">
-                  {termOf(RENDER, shown.strategy) && <TermTag>{termOf(RENDER, shown.strategy)}</TermTag>}
-                  <Trans>You can change it later</Trans>
-                </span>
-              </span>
-            </div>
-            {!locked && (
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <button ref={(el) => void (nextFocus.current = el)} data-look-next type="button" aria-pressed={selected === shown.strategy} onClick={() => confirmLayout(shown.strategy)} className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--lc-accent)] px-3 py-2 text-sm font-semibold text-[var(--lc-accent-ink)] aria-pressed:ring-2 aria-pressed:ring-[var(--lc-accent)] aria-pressed:ring-offset-2 aria-pressed:ring-offset-[var(--lc-bubble)]">
-                  {selected === shown.strategy && <Check aria-hidden className="size-4 shrink-0" />}
-                  <span>
-                    <Trans comment="{0} is a page layout's name, as the screen shows it">Use {name(shown.strategy)}</Trans>
-                  </span>
-                </button>
-                <button type="button" aria-pressed={selected === other.strategy} onClick={() => confirmLayout(other.strategy)} className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium hover:bg-muted aria-pressed:border-[var(--lc-accent)]">
-                  {selected === other.strategy ? <Check aria-hidden className="size-4 shrink-0" /> : <ArrowLeftRight aria-hidden className="size-4 shrink-0" />}
-                  <span>
-                    <Trans comment="{0} is a page layout's name, as the screen shows it">Use {name(other.strategy)} instead</Trans>
-                  </span>
-                </button>
-              </div>
-            )}
-          </Says>
-        )}
+        {shown && <ResultTurn key={shown.strategy} shown={shown} other={other} why={why(shown)} enough={answers.length >= 2 && answers.length < pool.length} locked={locked} selected={selected} onSelect={confirmLayout} focusRef={(el) => void (nextFocus.current = el)} name={name} />}
         {shown && turnsAfter(answers.length)}
         {choosing && (
           <>
@@ -245,34 +204,7 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
             <Reply disabled={live.busy} onEdit={unchoose} label={t`I know which one I want`}>
               <Trans>I know which one I want</Trans>
             </Reply>
-            {!typing && (
-              <Says>
-                <p>
-                  <Trans>Which layout would you like to use?</Trans>
-                </p>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  {candidates.map((side, i) => (
-                    <button
-                      key={side.strategy}
-                      ref={i === 0 ? (el) => void (nextFocus.current = el) : undefined}
-                      data-look-next={i === 0 || undefined}
-                      type="button"
-                      aria-pressed={selected === side.strategy}
-                      onClick={() => confirmLayout(side.strategy)}
-                      className="flex min-w-0 flex-col items-start gap-3 rounded-xl border bg-background p-4 text-left hover:border-[var(--lc-accent)] aria-pressed:border-[var(--lc-accent)]"
-                    >
-                      <span aria-hidden className="block h-[76px] w-[112px] max-w-full shrink-0">
-                        {layoutArt(side.strategy)}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-base font-semibold leading-tight">{name(side.strategy)}</span>
-                        <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{best(side)}</span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </Says>
-            )}
+            {!typing && <ChooseTurn candidates={candidates} selected={selected} onSelect={confirmLayout} focusRef={(el) => void (nextFocus.current = el)} name={name} />}
             {turnsAfter(answers.length + 1)}
           </>
         )}

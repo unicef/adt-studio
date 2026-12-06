@@ -235,7 +235,7 @@ export function PreviewChoices({ rec, fact, order, answers, chosen, onAnswer, fi
 }
 
 /** Whether two answers to a fact read the same on screen (exercises: "some" and "many" are both Yes). */
-export function sameAnswer(fact: string, a: string, b: string): boolean {
+function sameAnswer(fact: string, a: string, b: string): boolean {
   return fact === "exercises" ? (a === "none") === (b === "none") : a === b
 }
 

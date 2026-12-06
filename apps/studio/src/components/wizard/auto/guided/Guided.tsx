@@ -94,10 +94,10 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
   const sampled = useRef<unknown>(null)
   useEffect(() => {
     if (!rec || sampled.current === rec) return
-    const why = sampleDecision(flow.pageCount, firstBook)
-    if (why === "wait") return
+    const sample = sampleDecision(flow.pageCount, firstBook)
+    if (sample === "wait") return
     sampled.current = rec
-    if (!why || form.state.values.scope !== "whole") return
+    if (!sample || form.state.values.scope !== "whole") return
     const [a, b] = sampleRange(rec, flow.pageCount)
     form.setFieldValue("startPage", String(a))
     form.setFieldValue("endPage", String(b))

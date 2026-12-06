@@ -64,6 +64,9 @@ export function languageName(locale: string): string {
   }
 }
 
+/** The book's kind as the prompt says it. */
+const GENRE_WORDS: Partial<Record<string, string>> = { story: "a story book", textbook: "a school book", reference: "a reference book" }
+
 function contextOf(rec: SetupRecommendation, input: SetupChatInput) {
   const labels = rec.readings?.labels
   const placement = labels ? Object.entries(labels.counts.placement).map(([k, n]) => `${n} ${k.replace("-", " ")}`).join(", ") : "unknown"
@@ -74,7 +77,7 @@ function contextOf(rec: SetupRecommendation, input: SetupChatInput) {
     language: languageName(input.locale),
     layouts: SETUP_CHAT_LAYOUT_IDS.map((id) => ({ id, name: name(id) })),
     book: {
-      genre: genre === "story" ? "a story book" : genre === "textbook" ? "a school book" : genre === "reference" ? "a reference book" : "a book",
+      genre: GENRE_WORDS[genre] ?? "a book",
       page_count: rec.pageCount,
       page_storage: rec.measured.pageStorage,
       text_layer: {
@@ -121,16 +124,19 @@ export async function askSetupChat(model: LLMModel, rec: SetupRecommendation, in
   }
 }
 
+type Config = ReturnType<typeof loadConfig>
+
 /** The model the assistant answers with: the config's setup_assistant_model, else its default model. */
+const chatModelOf = (config: Config) => config.setup_assistant_model || config.default_model || DEFAULT_LLM_MODEL_ID
+
 export function setupChatModelId(configPath?: string): string {
-  const config = loadConfig(configPath)
-  return config.setup_assistant_model || config.default_model || DEFAULT_LLM_MODEL_ID
+  return chatModelOf(loadConfig(configPath))
 }
 
-function createChatModel(opts: { modelId: string; booksDir: string; promptsDir: string; configPath?: string; providerCredentials?: ReturnType<typeof readProviderCredentials>; onLog: (e: LlmLogEntry) => void }) {
-  const config = loadConfig(opts.configPath)
+function createChatModel(opts: { config: Config; booksDir: string; promptsDir: string; providerCredentials?: ReturnType<typeof readProviderCredentials>; onLog: (e: LlmLogEntry) => void }) {
+  const { config } = opts
   return createLLMModel({
-    modelId: opts.modelId,
+    modelId: chatModelOf(config),
     cacheDir: setupCacheDir(opts.booksDir),
     promptEngine: createPromptEngine([path.resolve(opts.promptsDir)], { basePromptModelId: config.base_prompt_model }),
     onLog: opts.onLog,
@@ -166,7 +172,7 @@ export function createSetupChatRoutes(booksDir: string, promptsDir: string, conf
       // Counted before the AI call, so questions sent at once can't pass the limit; one that fails is given back.
       if (held.calls() >= SETUP_CHAT_CALL_LIMIT || !held.takeQuestion(SETUP_CHAT_QUESTION_LIMIT)) return c.json({ error: "You've reached the question limit for this reading.", code: "limit" }, 429)
       try {
-        const model = makeModel({ modelId: setupChatModelId(configPath), booksDir, promptsDir, configPath, providerCredentials: readProviderCredentials(c), onLog: held.log })
+        const model = makeModel({ config: loadConfig(configPath), booksDir, promptsDir, providerCredentials: readProviderCredentials(c), onLog: held.log })
         const answer = await askSetupChat(model, held.recommendation, parsed.data, c.req.raw.signal)
         return c.json(answer)
       } catch (err) {

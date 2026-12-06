@@ -181,6 +181,20 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
     return c.json({ config: normalizePersistedSectioningMode(parsed) })
   })
 
+  /**
+   * Sets a top-level text model in config.yaml (a model the registry supports, in a config that
+   * still parses), or with null removes it, preserving the file's formatting.
+   */
+  function writeModelKey(key: "default_model" | "setup_assistant_model", model: string | null) {
+    if (model) assertModelSupported(registry, model, "structured-text")
+    const content = fs.readFileSync(configPath, "utf-8")
+    if (model) {
+      const parsed = yaml.load(content) as Record<string, unknown>
+      AppConfig.parse(normalizePersistedSectioningMode({ ...parsed, [key]: model }))
+    }
+    fs.writeFileSync(configPath, model ? setTopLevelYamlValue(content, key, model) : removeTopLevelYamlValue(content, key), "utf-8")
+  }
+
   // Return the global fallback text-generation model.
   app.get("/config/default-model", (c) => {
     if (!fs.existsSync(configPath)) {
@@ -202,19 +216,7 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
       throw new HTTPException(400, { message: "Invalid default model id" })
     }
 
-    assertModelSupported(registry, result.data.model, "structured-text")
-
-    const content = fs.readFileSync(configPath, "utf-8")
-    const parsed = yaml.load(content) as Record<string, unknown>
-    AppConfig.parse(normalizePersistedSectioningMode({ ...parsed, default_model: result.data.model }))
-
-    const updated = setTopLevelYamlValue(
-      content,
-      "default_model",
-      result.data.model,
-    )
-    fs.writeFileSync(configPath, updated, "utf-8")
-
+    writeModelKey("default_model", result.data.model)
     return c.json(result.data)
   })
 
@@ -236,14 +238,8 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
     if (!result.success) {
       throw new HTTPException(400, { message: "Invalid model id" })
     }
-    const content = fs.readFileSync(configPath, "utf-8")
     const model = result.data.model
-    if (model) {
-      assertModelSupported(registry, model, "structured-text")
-      const parsed = yaml.load(content) as Record<string, unknown>
-      AppConfig.parse(normalizePersistedSectioningMode({ ...parsed, setup_assistant_model: model }))
-    }
-    fs.writeFileSync(configPath, model ? setTopLevelYamlValue(content, "setup_assistant_model", model) : removeTopLevelYamlValue(content, "setup_assistant_model"), "utf-8")
+    writeModelKey("setup_assistant_model", model)
     return c.json({ model })
   })
 

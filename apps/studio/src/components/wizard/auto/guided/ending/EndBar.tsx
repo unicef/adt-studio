@@ -3,7 +3,7 @@ import { Trans } from "@lingui/react/macro"
 import { ArrowRight, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { CreateRun } from "../shared/useCreateRun"
-import { Confetti } from "./parts"
+import { Confetti } from "./Confetti"
 import "./ending.css"
 
 /** The bottom bar once the book is set up: where it stands, and Open the book where Set up book was (no Back: the book exists). */

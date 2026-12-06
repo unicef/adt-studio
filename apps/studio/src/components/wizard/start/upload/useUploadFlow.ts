@@ -8,7 +8,7 @@ import { usePageThumb } from "@/components/wizard/core/pdf/usePageThumb"
 import { useBooks } from "@/hooks/use-books"
 
 /** Why a PDF can't be used: it's locked with a password, or pdf.js can't read it. */
-export type UploadError = "password" | "damaged"
+type UploadError = "password" | "damaged"
 
 /** The cover's width in CSS px (drawn at twice that: 960 px, as before). */
 const COVER_WIDTH = 480

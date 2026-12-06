@@ -13,7 +13,7 @@ import { Chip } from "../shared/bubbles"
 import { ASK_WHY, KIND_SAYS, QUESTION_SHORT } from "../shared/words"
 import { activitiesQuestions, confirmedVariety, LARGE_BOOK, screenFacts, type ScreenId } from "./screens"
 import { useBookLanguage } from "./screens/LanguageScreen"
-import { sampleRange, sampleWhy, useFirstBook } from "./sample"
+import { sampleRange, startsOnSample, useFirstBook } from "./sample"
 import { orderedRange } from "./screens/pageRange"
 
 type Props = { rec: SetupRecommendation; derived: Derived; screen: ScreenId; file: File | null | undefined; pageCount: number }
@@ -214,8 +214,7 @@ function PagesSays({ rec, pageCount }: { rec: SetupRecommendation; pageCount: nu
       </p>
     )
   // The sample this screen started on (the user's first book): say why.
-  const why = sampleWhy(pageCount, firstBook)
-  if (why && scope === "range" && start === sample[0] && end === sample[1])
+  if (startsOnSample(pageCount, firstBook) && scope === "range" && start === sample[0] && end === sample[1])
     return (
       <p>
         <strong className="font-semibold">

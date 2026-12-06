@@ -49,7 +49,7 @@ function PickTag({ changed }: { changed: boolean }) {
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS length, never shown
 const vh = (n: number, min: number, max: number) => `clamp(${min}px, calc(var(--gd-vh, 1vh) * ${n} - var(--gd-squeeze, 0px)), ${max}px)`
 
-export type SurePickProps = { picture: ReactNode; pictureKey?: string; label?: ReactNode; after?: ReactNode; title: ReactNode; /** The industry term for the pick ("Fixed layout"), as a tag beside it. */ term?: string; hint?: ReactNode; result?: ReactNode; changed: boolean; badge?: boolean; labelId: string; others: boolean; children?: ReactNode }
+type SurePickProps = { picture: ReactNode; pictureKey?: string; label?: ReactNode; after?: ReactNode; title: ReactNode; /** The industry term for the pick ("Fixed layout"), as a tag beside it. */ term?: string; hint?: ReactNode; result?: ReactNode; changed: boolean; badge?: boolean; labelId: string; others: boolean; children?: ReactNode }
 
 /**
  * A pick the engine is sure of. Most people keep it, so it fills the screen: the question as the
