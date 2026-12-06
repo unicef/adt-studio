@@ -32,11 +32,15 @@ SPEC-0001 product clarifications were ratified in October 16 review Note 7; its
 status remains `in-review` pending integration approval and final historical-book
 acceptance. Development verification is not release verification.
 PR #879 is merged; those statements preserve its recorded acceptance limits.
-The [#1205 amendment](SPEC-0001-per-section-staleness.md#1205-amendment--draft-2026-12-02)
-is separately **draft**, with no approvers and no implementation authorization.
-It adds proposed AC-17–38; existing approvers and AC-1–16 do not approve the new
-selection/cache contract. Its [design review](../verification/spec-0001-1205-design-review.md)
-records current evidence, source coverage and the proposed implementation handoff.
+The [#1205 Storyboard amendment](SPEC-0001-per-section-staleness.md#1205-storyboard-amendment)
+is **draft, prepared for a separate PR**, with no amendment approvers or implementation.
+It records Elias's decisions supplied by Kemal on 6 December 2026 and limits
+immediate work to B1/B3/B4/B5 after #1204 Storyboard preservation. Alexey
+(@rechkunov) reviews the technical contract; Elias (@elasticsounds) gives product
+sign-off on the concrete amendment. New AC-17–28 remain unchecked; existing
+approvers/AC-1–16 do not approve it. Broad B2/B6/B7 remain later, with B6 requiring
+its own amendment. The [design review](../verification/spec-0001-1205-design-review.md)
+records source evidence, scope, verification and delivery limits.
 The [October 22 corrective evidence](../verification/spec-0001-oct22-timing-corrections.md)
 records legacy timing/editor fixes and clarifies which acceptance checks remain pending.
 The [develop integration evidence](../verification/spec-0001-develop-integration-2026-10-22.md)

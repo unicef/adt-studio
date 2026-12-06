@@ -8,18 +8,22 @@ issues: ["#735", "#131", "#733", "#736", "#619", "#626", "#1205", "#1085", "#837
 prs: ["#879"]
 adr: "docs/DECISIONS.md#adr-024"
 created: 2026-09-10
-updated: 2026-12-02
+updated: 2026-12-06
 amendments:
   - issue: "#1205"
     status: draft
     approvers: []
+    technical_reviewer: "@rechkunov"
+    product_reviewer: "@elasticsounds"
     implementation: not-started
 ---
 
 ## Decision under review
 
-**Current amendment:** [#1205 regeneration scope and cache behavior](#1205-amendment--draft-2026-12-02)
-is a draft with no approvers and no implementation authorization. PR #879 merged
+**Current amendment:** [#1205 Storyboard reuse and fresh section Re-render](#1205-storyboard-amendment)
+is prepared for a draft PR with no amendment approvers. Elias's product decisions,
+supplied by Kemal on 6 December 2026, are recorded below; review of this concrete
+amendment and implementation authorization remain pending. PR #879 merged
 on 2026-10-22; its inherited `in-review` metadata and dated acceptance limitations
 below are retained, not used as approval for this extension. The new amendment
 does not reopen the delivered catalog contract or certify release acceptance.
@@ -567,434 +571,292 @@ data, not aliases for the synthetic test fixtures. Record the exact supplied cop
 revision and result when each is exercised; this spec does not assert those private
 copies are available locally or that their pending acceptance has passed.
 
-## #1205 amendment — draft, 2026-12-02
+<a id="1205-storyboard-amendment"></a>
+## #1205 Storyboard amendment — 6 December 2026
 
-**Status: draft. Approvers: none. Implementation: not started.** This section and
-AC-17–38 are proposed additions; AC-1–16 and their ratified limits remain in force.
-Owner: @ksokolovic. Product decisions require @elasticsounds; a non-author
-maintainer must review the amendment before implementation. Existing file-level
-approvers refer only to the earlier contract. See the [source review and proposed
-PR text](../verification/spec-0001-1205-design-review.md).
+This supersedes the unpublished 2 December amendment proposal, including its
+AC-17–38 and S1–S9 plan. Original AC-1–16 and the delivered catalog contract above
+are unchanged. The immediate contract is **Storyboard B1/B3/B4/B5**; the later-work
+ledger below preserves the rest of [#1205](https://github.com/unicef/adt-studio/issues/1205).
+This is a documentation-only draft prepared for a separate PR, not implementation
+or acceptance evidence. Publication is held at Kemal's request.
 
-If approved, A2–4 extend the earlier Storyboard-freshness and force-fresh
-exclusions for the named slices only. Earlier generator behavior remains in force
-until S8's specific policy decisions are approved. A deferral in the original
-specification did not approve any of these additions.
+### A1. Decision source, review and delivery order
 
-**Lane: spec amendment**, under SDD §3 triggers 2, 3, 4 and 6: this extends saved
-input evidence, selection/API behavior, staleness and cache/publication contracts.
-The immediate outcome is selected Storyboard trials, unchanged accepted output
-reuse, and explicit fresh attempts. Later slices cover the rest of [#1205](https://github.com/unicef/adt-studio/issues/1205);
-the first Storyboard slice does not complete that issue.
+**Source:** Elias's decision supplied by Kemal on 6 December 2026 in the coordinator
+chat. The complete reply is preserved privately as
+`elias-decisions-20261206.json`; no public comment URL was supplied. This record
+attributes the supplied decisions, not a new public statement or PR approval by
+Elias. Alexey (@rechkunov) is the technical reviewer; Elias (@elasticsounds) gives
+product sign-off on this concrete amendment. Neither has approved it yet.
+Automated review cannot replace either review.
 
-### A1. Evidence, ownership and limits
+Delivery order is #1201 / PR #1286, then **#1204 Storyboard preservation A1–A4**, then
+this amendment's Storyboard B1/B3/B4/B5. Preparation and review can run in parallel.
+**#1204 has no dependency on #1205.** #1205 consumes its page authorship, consent and
+revert interface after that preservation work lands. Remaining #1204 work
+(#736/#747/#649) precedes broader B2/B6/B7. Source alignment remains the independent
+#1206 / SPEC-0012 stream; no old #888 stack is a prerequisite.
 
-Reviewed against freshly fetched `origin/develop`
-`a9e7d35495924c0caf5c69a4a4b9b7af65d858e6` on 2026-12-02 and the complete bodies
-and comments of #1205, #735, #619, #1085, #837, #731 and #131. Closed source issues
-are archives, not evidence of implementation. Historical measurements below
-have not been rerun for this amendment.
+| Supplied decision | Immediate disposition |
+|---|---|
+| B1 | Ordinary Storyboard runs reuse current pages before rendering or paid work; compare content and effective generation inputs, not raw version movement. |
+| B2 | Requested scope narrower than actual work requires truthful disclosure. Implement the Storyboard boundaries below first; broader capability/fallback work is later. No new notice for a normal whole-stage Glossary, TOC or Packaging run. |
+| B3 | Existing supported section Re-render is fresh even with empty or repeated instructions. Retain accepted results on ordinary runs; failure/cancel keeps prior output. No new button or book-wide fresh run. |
+| B4 / A2 | Typed rerender instructions set the page-level manual badge. Protection survives generation settings changes until revert or explicit replacement. This replaces the earlier persistent-input-only retention proposal. |
+| B5 | Kept pages keep their existing visual-review result/status and incur no repeat review cost. Unapproved review remains shown as today; no new label. |
+| B6 | Generator reuse approved **in direction**, with its own later amendment. This draft does not approve quiz/glossary/TOC policy implementation. |
+| B7 | Save starts no generation. Existing needs-update markers and each stage's own update action are the offer; no downstream prompt after Save. Speech never implicitly starts Translate. Broad integration is later. |
+| B8 | Section parallelism, reviewer sampling and stopping-policy changes await measurement. A retry response is never stored under the original request's key. |
+| C1 | Prompt Save and a later trial are separate; cancelling the trial retains the saved prompt. Existing Save & Re-run stays unchanged. #1254 is separate. |
 
-- #1085: splitting `pg027` into three sections in an 11-page book led to a 3m09s
-  run, seven untouched pages receiving identical versions, and `pg023`, `pg024`
-  and `pg029` receiving different HTML after fresh validation retries.
-- #837: the 95-page `qa784` reproduction recorded 367 calls (181 hits/186 misses),
-  only five on the edited page; visual review had 9 hits/17 misses and 7.4 minutes
-  of paid time; activity rendering had 83 hits/113 misses. Screenshots were
-  reported byte-identical for identical HTML.
-  These are archived observations, not current performance guarantees.
-- Current `runStoryboardStep` renders each page and stages a rendering write.
-  `renderPage` renders sections serially; review runs before activity answers.
-  `createStoryboardPublication` already provides guarded page-pair transactions.
-  `storyboard-source-state.ts` already records semantic/positioned source bases;
-  it does not establish complete prompt/model/render-recipe reuse evidence.
-- The current LLM client has provider-bound v2 keys and conditional legacy reads;
-  it writes results before caller-level acceptance and deletes invalid entries.
-  Omitting `cacheDir` would bypass writes too. Neither is the proposed accepted
-  force-fresh publication contract.
+### A2. Existing surfaces and precise scope
 
-[One current implementation map](../verification/spec-0001-1205-design-review.md#implementation-map)
-identifies reusable paths. No additional freshness store, lock, pipeline graph,
-provider or dependency is introduced. Book state stays inside the book directory.
+**No new user-visible copy is required by this #1205 amendment.** It adds no screen,
+dialog, selection control, “Try fresh” button, “Update selected” button, status
+label or post-Save prompt. #1204 owns its new preservation lines, default-off
+replacement boxes and Storyboard revert affordance; do not duplicate that work.
 
-**Boundary with #1204:** that stream owns Storyboard manual/unknown classification,
-protection granularity and replacement consent, through a pending SPEC-0002
-amendment. This amendment consumes its decisions; it does not ratify the four
-recommendations in Elias's November assignment PDF. Minimum interface required:
-for each stable owner, return the protection unit, generated/manual/unknown
-classification with evidence, current version/content identity, and a verifier
-for explicit replacement consent bound to that unit, book and reviewed inputs.
-Success reports which units may transition to generated authorship. Failure
-reports no such transition. A selected page/section, stale flag, cache policy,
-model result or source signature alone never supplies replacement consent.
-If the approved unit is a page, a section request must honor that page's guard;
-it cannot manufacture section-level permission. New replacing actions wait for
-that interface; classification reads and non-mutating planning can be developed
-independently. Missing/contradictory classification is preserved and disclosed.
+| Existing surface at the inspected base | Behavior in this amendment |
+|---|---|
+| `StoryboardLandingPage` → `LandingPageShell`: **Run Storyboard**, **Re-run**, existing stage-run confirmation | Ordinary same-layout work considers pages in the existing active window, protects manual/unknown output first, then renders only eligible missing/outdated pages. Existing #1204 explicit replacement/layout-switch consent remains authoritative. |
+| `SectionEditPanel`: **Re-render section**, **Optional instructions for the LLM...**, **Cancel**, **Re-render** | The existing supported LLM section action bypasses cache reads. Clicking this Re-render uses #1204's existing-box consent; it is not a second dialog. Other sections' content and identities stay unchanged. |
+| `AuthorshipBadge`: **Edited manually**, **Legacy · protected** | Reuse #1204's page classification. Accepted typed instructions set manual protection, including identical HTML. Empty instructions leave classification as it was. |
+| Storyboard Settings prompt tabs and `FloatingSaveBar`: **Save**; settings that already offer **Save & Re-run** | Plain Save persists only. A later existing section Re-render is a trial; cancelling it leaves the saved prompt. Do not introduce a prompt-trial selector or alter existing Save & Re-run behavior. |
+| Existing review/log and downstream status surfaces | Preserve existing visual-review result/status, inspectable calls and needs-update markers. Existing stage update actions remain the only downstream offer; no new label or dialog. |
 
-**Boundary with #1206:** source-to-HTML text synchronization, divergence lists,
-fixed-layout source editing and redundant editor double-save versions remain
-SPEC-0012/#888 work. Use SPEC-0003's source baseline and publication foundation;
-additional generation-recipe evidence below augments it, not a competing source
-comparison. #888's classifier and force-fresh tests are reference material, not
-approval or a prerequisite stack. No rebase/restoration of #888 is required.
+The immediate capability map is deliberately only Storyboard:
 
-No automatic paid work on Save, new resume/skip lifecycle (#1211/#956), speech
-provider/preparation controls (#1207), altered Extract deletion exception,
-existing-book CLI resume, ownership repair, B2 sectioning modes or arbitrary
-three-way merge is included. Existing targeted editing remains available under
-its current contract until a separately reviewed replacement is ready.
-
-### A2. Selection, computation and publication are different scopes
-
-A run plan records three sets: **selected output owners**, **read-only input
-context**, and **outputs allowed to publish**. Context expansion can require more
-input or computation without authorizing replacement of that context's outputs.
-Return exact identities plus counts and reasons for reuse, work, protected,
-missing input, excluded and unavailable operations. Empty explicit selection
-means no work, never the whole book. Invalid/duplicate/retired identities are
-rejected, not rebound to a successor at the same array index.
-
-Offer **Update selected** (ordinary, cache-enabled) and **Try fresh generation**
-(explicit provider-cache read bypass), with selected page(s), stable section(s),
-or the active book window. After a successful prompt Save, offer these choices
-using the acknowledged prompt contents; Save itself generates nothing. Prompt
-changes may make other consumers outdated without scheduling them. Unsaved or
-failed prompt saves cannot start a trial. Preserve selection across a successful
-save only if its identities and guards still match; otherwise require a new plan.
-Show "Already up to date; no generation needed" for a no-op and state that a fresh
-attempt can cost money and can return the same result. Fixed/template rendering
-must describe deterministic rebuilding, not promise a fresh provider call.
-
-All names, ordering and execution dependencies come from `PIPELINE`; this table
-is a capability/ownership map, not a second executable stage definition.
-
-| Stage | Selectable output and exact owner | Required shared sources/context | Precision and honest fallback |
-|---|---|---|---|
-| Extract | Existing extraction action; page/image work only as the approved action permits | PDF identity, extraction settings, actual page IDs/window; metadata/summary/outline use their book inputs | Reuse SPEC-0003 RAC-20–24. Resume fills unfinished Extract work only on Extract-only books; Retry/Replace have their own confirmation. No new partial re-extraction, force-fresh overwrite or downstream-book fallback. Report unavailable explicitly. |
-| Sectioning | Missing page or explicitly replaced page record; page translation belongs to that page | Extracted text/images and decisions, outline, language/prompts/settings; mandatory part window | Existing records, even AI/empty, are kept under SPEC-0003. Section-only regeneration is unavailable: offer named whole-page replacement/reset under its existing consent. Preference changes alone do not make content stale. |
-| Storyboard, reflowable | Stable section owner within a page; page selection expands to included owners | Saved semantic tree, referenced images and source-page images from merges, resolved render/answer/review prompts, fonts, typography, styleguide, layout, direction and validator/renderer contracts | New precise selection and reuse. Merge changed owners into the page; retain all other HTML/scripts/answers/evidence. If independent ownership/context cannot be proven, preserve and explain; offer a separately planned page operation only if it is safe. |
-| Storyboard, fixed | Whole positioned page pair | Positioned text/draw order, selected images/filtering, fixed rendering settings/assets | No semantic-section LLM trial. Offer deterministic whole-page rebuild where supported. An actual layout switch requires the complete active window and SPEC-0003 all-success publication plus #1204 consent; never a mixed-layout partial switch. |
-| Quizzes | Quiz identity for explicit Replace; generated page group for affected-run selection | Existing ordered page batches, eligibility/section-type policy, text, language/prompt/model; one group may span selected/unselected pages | New stale-only group plan. Form groups before filtering; disclose the whole affected group. Preserve protected quizzes/groups per SPEC-0002. Never regroup the remainder or update by quiz position. Unknown group evidence requires an explicit existing whole-stage plan with its real effects, not a "selected quiz only" claim. |
-| Captions | Image ID + language; one authoritative caption with all actual consumers | Stable image identity, summary and generation settings; actual page/image request context | Already covered by §§1–4. Select through any location, deduplicate shared IDs and disclose other consumers. Do not publish separate captions per selected page. Same-ID pixel-change detection remains the ratified V1 limit. |
-| Glossary | Existing term IDs for downstream edits; glossary generation owns the book collection | Whole active book text collector and generation settings; preserved/pruned terms | Existing generator warning/Keep contract. Until a safe narrower generator exists, offer explicit whole-stage generation with retained manual/unknown terms and its full scope; term selection does not promise term-only generation. Add input-based no-op reuse for the collection. |
-| TOC | Whole TOC document, not independent positional entries | Headings/identities, membership/reading order; original TOC text in extract mode; effective mode/prompt/settings | Existing guarded document replacement. Whole-document fallback is explicit; no entry-only generation. Stored empty TOC stays empty under SPEC-0002; this does not resolve #1041. Add input-based no-op reuse without treating Keep as authorship. |
-| Easy Read | Generated entry IDs selected through a section/context group | Full eligible section text, IDs/order/type and settings | Existing contract: compute the required section, publish only eligible selected outputs under its expansion rules; manual/unknown copies survive. Shared/legacy copies use the existing authority and conflict rules. |
-| Translate | Catalog ID + target language; preparation ID + language; translated image ID + target language | Source variant/language and explicit context; preparation neighbors; image identity/settings | Reuse existing output selector and fixed translation windows. Window membership is transport, not replacement authority. Do not generate omitted languages or move windows around protected entries. Preparation and image translation remain separately identified operations. |
-| Speech | Text ID + language + voice slot; timing output bound to audio identity | Effective speech text, provider/voice/settings and required neighbor/page context; timings consume actual audio | Existing item/scoped-batch publication and uploaded-audio protection. Disclose page-batch computation and preserve unselected live files. Speech alone never starts Translate/preparation; existing display-text fallback applies. Per-element authored audio remains under SPEC-0014, outside catalog clearing. |
-| Package | Whole active publication/format; assessment bound to that package | Current included pages, assets, dictionaries/runtime/config and part proof | Existing whole-package build/cache validation is the honest fallback; a page change does not authorize paid upstream generation. Retain last usable package on failed build; retain SPEC-0003 warnings/eligibility. No claim of partial-book export from a narrow selection. |
-
-**Active windows and shared owners:** resolve actual stored page identities through
-`activeSectioningPages`/mandatory part proof, not contiguous guessed page numbers.
-Whole book means the active permitted window, and the UI names it. Reject explicit
-outside-window IDs. Never widen a part manifest to satisfy an operation. Shared
-output is selected once and names all active consumers, including non-page groups;
-its authoritative write location can differ from the selected page. Validate that
-owner against the current book/part and retain every unselected contribution.
-If required source context is unavailable in a part, report that operation
-unavailable and direct the user to the coordinator after merge. Do not synthesize
-missing context or modify another book. Whole-stage fallback remains inside the
-same window; disclose incomplete coordinator coverage before aggregate work.
-
-Fallback is a new explicit choice showing expanded compute and publication scope,
-expected paid/cache behavior, protected work and unavailable input. Cancel makes
-no change. If the generator cannot preserve an unselected owner, the requested
-narrow action is unavailable until the user selects its wider supported scope.
-Fallback never overrides imported-ADT locked stages or the Extract/Sectioning
-safety contracts. A client capability flag cannot bypass server admission.
-
-### A3. Captured evidence and publication
-
-1. **Plan:** reconcile the relevant catalog/inventory and resolve stable owners.
-   Capture the persistent book identity and operation target, actual part/window
-   proof, selected source/render/answer versions, output identities/content,
-   protection/consent receipt, exclusions, layouts and effective input recipe.
-   Include absence for newly generated outputs. A label or matching version
-   number alone is insufficient across books, copies or locale namespaces.
-2. **Admit and start:** use existing shared writer admission. Revalidate the frozen
-   plan at request admission and again when queued execution starts, before any
-   provider call or mutation. Reject changed identities, versions, membership,
-   inputs or protection with an actionable conflict. Do not refresh consent
-   automatically. Unrelated settings outside the recipe do not invalidate work.
-3. **Reuse:** compare the selected accepted output against its recorded relevant
-   inputs. A raw source-version increment is a concurrency guard, not sufficient
-   reason to regenerate. Keep version references for inspection but compare
-   canonical semantic inputs and effective recipe for freshness. Never infer
-   generation authorship from task completion, source matching or cache presence.
-4. **Execute:** compute only eligible selected missing/outdated work, under the
-   selected cache policy. Explicit fresh work bypasses reuse for those eligible
-   owners. Context dependencies remain ordered; activity answers follow final
-   validated/refined HTML. Protect unrelated owners even inside a common request.
-5. **Publish:** in the existing transaction revalidate target versions, owners,
-   source/context/recipe, window, consent and cancellation/skip token. Atomically
-   merge the page HTML/tree/answers and accepted evidence, or the owning downstream
-   collection. Refresh SPEC-0003 source bases only for successfully updated owners.
-   Failed/rejected/cancelled work retains previous output, history and baselines.
-   Keep successful earlier pages. Layout switches retain the full-window barrier.
-6. **Reconcile:** derive downstream changes from actual newly published inputs.
-   Do not clear all attempts or mark the whole book current after a partial patch.
-   An explicitly selected downstream run consumes only successful committed
-   upstream changes, replans within the approved scope, and requests a new plan
-   if its replacement/context scope would widen. Ordinary Save stays free.
-
-Extend the existing per-output evidence conventions and Storyboard source-state
-records with a **generation recipe** and references to the accepted attempts.
-The recipe covers the effective render/answer/review strategy, resolved provider
-and backend identity/model/settings, actual prompt contents and resolved includes,
-renderer/templates/validator version, input section identities/content/order,
-referenced image/source-page identities, fonts/typography/styleguide/direction,
-viewports and refinement policy. Capture byte/content identities for actual
-external render inputs when planning generation; ordinary status/reuse must use
-recorded immutable asset identities and the inherited read-time limitations,
-not repeatedly hash all historical media. Unresolvable dynamic dependencies mean
-"reuse cannot be proven", never "current". Add no prompt persistence behavior
-from #887; fingerprint what the existing resolver actually uses.
-
-Separate shared recipe components from per-owner inputs to avoid copying whole
-book documents. Omit timing, queue concurrency and incidental version increments.
-One-shot instructions stay attached to the accepted attempt and its exact call
-keys. An ordinary run compares current persistent inputs with that accepted basis;
-it does not discard the result merely because no one-shot instruction was sent
-again. A new explicit trial records its own instructions. Changed persistent
-prompts/settings still make their consumers outdated.
-
-Do not change SPEC-0003's semantic divergence definition: styling/prompt changes
-can require a new render while semantic source remains aligned. #1206 can consume
-this evidence without adopting a second baseline or source editor.
-
-**No-op publication:** matching usable accepted output is skipped before rendering,
-answers, screenshots/refinement and provider requests. Write no new content,
-source-baseline or identical recipe versions and do not invalidate packages.
-Attempt/accounting records may record reuse without pretending a cache hit occurred.
-When required generation produces the same publishable content, retain the
-content version; append only changed input/acceptance evidence if needed. Compare
-HTML bytes, stable IDs, scripts, answers, tree and authored metadata, not just
-visible text. Volatile timing/reasoning diagnostics belong to attempt logs and
-must not force a content version. Fresh output that is unchanged is reported as
-such; paying for a fresh attempt does not imply visibly different HTML.
-
-One changed section still creates a new owning page-collection version; retained
-members keep their exact content, authorship and evidence. The guarantee is not
-that an unchanged member freezes the whole collection. Evidence-only acceptance
-is append-only and names its content version and captured input references;
-restoring an older content selection must recheck its associated evidence, never
-silently take a later acceptance receipt merely because the HTML bytes match.
-
-Imported/reopened books use persisted evidence and current ownership. Missing or
-unverifiable recipe evidence does not authorize speculative paid runs or certify
-legacy Storyboard current. Keep usable retained output with a reason and offer
-an explicit supported run. Preserve existing catalog first-open review baselines;
-those are not generated Storyboard recipe evidence. Project archive round trips
-must retain valid receipts/references; ordinary ADT import remains source-limited
-and cannot acquire regeneration authority from coincidental IDs.
-
-### A4. Cache and refinement decisions proposed for approval
-
-| Decision | Proposed disposition and rationale | Approval needed |
+| Request | Inputs/context read | Work and publication boundary |
 |---|---|---|
-| D1 — ordinary reruns | Accept accepted-output reuse before request-cache lookup. Selection is a bound on work, not an instruction to replace current output. Existing catalog AC-8 already requires this; extending it to Storyboard and later generators is new. | Product + maintainer |
-| D2 — fresh attempts (#731) | Accept explicit read bypass with accepted-result write-through. Do not omit the cache directory and do not add random input text to fake freshness. Force-fresh controls execution only, not replacement consent. | Product + maintainer |
-| D3 — section concurrency (#1085) | Defer. Retain serial sections and existing page/provider limits in the first slices. Parallelism multiplies active page load and must prove deterministic ID reservation/order, independent answer dependencies, cancellation and provider/screenshot limits. No "slowest section" timing promise. | Ratify deferral; separate measured proposal before adoption |
-| D4 — retry answer under original key (#1085) | Reject the raw alias: the accepted retry answered a different message history. Keep exact request keys and inspectable retry links; accepted-output reuse fixes the ordinary unchanged rerun without misrepresenting the cache. | Ratify rejection; #888's alias is not adopted |
-| D5 — accepted refinement (#837) | Accept reuse of the final validated accepted section, including refinement outcome and answers, under matching recipe. A render cache hit alone is insufficient. Preserve valid-but-unapproved review outcomes with a warning; never relabel them reviewer-approved. | Product + maintainer |
-| D6 — sampling and early stop (#837) | Defer temperature changes and stopping at the first structural failure to the benchmark below. Temperature 0 is not a determinism guarantee. Keep bounded current retries and last structurally valid revision; never publish an invalid revision or hide failure feedback. | Ratify deferral; new quality/cost evidence before changing policy |
-| D7 — narrower unavailable | Accept disclosed wider plan or unavailable action, never silent expansion. Existing Extract, Sectioning, layout-switch and imported-source refusals remain stronger constraints. | Product + maintainer |
-| D8 — downstream updates (#131) | Accept explicit affected-output actions reusing existing selectors; ordinary Save performs no paid work. Associated quizzes require a disclosed group/Replace plan, not silent regeneration during translation/speech. | Product + maintainer |
-| D9 — #1204 interface | Pending, not chosen here: protection granularity, legacy classification, targeted replacement and layout-switch consent. Freshness cannot settle these. | #1204 product decision and approved interface before replacing work |
+| Ordinary same-layout stage run | Current active-window pages, each page's actual source and generation recipe | Page-level eligibility and reuse. Within an eligible page, retain accepted current fresh-section results while completing remaining work; a missing/outdated neighbor does not authorize replacing them. Current pages do no rendering/refinement/answer work. |
+| Existing LLM section Re-render | Stable section owner, containing page, required shared context, effective prompts/models/settings and typed-instruction origin | Fresh target only; merge through guarded atomic page publication without modifying other sections. Reading page/shared context does not authorize publishing neighbors. |
+| Fixed/positioned section or typed-instruction request | Existing unsupported-action validation | Keep current refusal. Do not widen silently to a page or book, add a fallback dialog, or invent paid calls for fixed/template rendering. Deterministic template paths stay deterministic; custom-activity Re-render stays disabled. |
+| Explicit layout switch or whole-page replacement | Existing #1204 / SPEC-0003 confirmed scope | Remains its owning contract; this amendment neither adds a book-wide fresh action nor weakens all-or-nothing layout publication. |
 
-Alternatives: suppressing identical writes alone is small (publication comparison
-and tests) but still pays for/drifts through retries; omit-`cacheDir` bypass is
-small (resolver and tests) but loses write-through; original-key retry aliasing
-is small in the client but changes request-cache meaning. The chosen proposal
-needs recipe, scope and publication/cache slices (A7), because none of those
-shortcuts establishes both unchanged-output reuse and accepted fresh results.
-The earlier #731 line estimates predate the current provider/publication code
-and are not implementation estimates for this amendment.
+A wider-scope notice is needed only if a future action actually runs more than the
+user requested. No new wider execution is introduced here, so no notice copy is
+added. Do not treat normal whole-stage Glossary/TOC/Packaging as scope expansion.
+Imported-ADT locked stages, part windows, pruning, provider availability and all
+current action guards remain enforced. Derive any runtime capability/order lookup
+from `PIPELINE`; this table is a contract, not a second stage registry.
 
-**Fresh cache transaction:** bypass every current and legacy cache read for each
-executed LLM call in the selected fresh operation, including rendering, each
-validation retry, activity answers and visual review. Pure template/fixed and
-deterministic ordering-answer paths remain deterministic. Use exact effective
-request keys (including provider fingerprint, strategy, schema and supported
-parameters); instructions may be empty or repeated. No unrelated cache is flushed.
+### A3. Ordinary reuse, authorship and publication
 
-Stage candidate cache writes until the owning page/output is validated and its
-publication guard succeeds. A schema-valid visual-review response is not proof
-that its revised HTML is structurally valid. Retain raw attempts in the log;
-promote only accepted exact-request results/projections and record any cleaning.
-When the existing bounded policy returns valid last-revision HTML (including
-unavailable screenshots or exhausted structural feedback), publish it with a
-"review not approved"/unavailable warning and matching answers. A thrown provider
-failure, failed required render or failed answer operation publishes neither the
-page nor its candidate cache writes; this proposal adds no silent error fallback.
+**Reuse before work.** Determine eligibility from #1204 protection, then compare
+accepted page evidence with actual persistent content and effective generation
+inputs. Include ordered source owners/content, relevant images/assets and shared
+context, layout/template or prompt contents, resolved render/answer/review
+models/provider options, settings and a versioned recipe definition. Include only
+inputs actually consumed by that strategy. A config save or node-version increment
+with identical relevant values does not make output outdated. Version checks still
+serve as concurrency guards; they are not freshness evidence.
 
-Successful accepted publication makes the new exact-key results authoritative for
-later ordinary cache reads. When a successful retry has a different key, do not
-copy its answer into the original key: mark the superseded original/legacy hits
-ineligible and retain the retry chain. An unchanged ordinary run reuses the
-accepted output and incurs no call. If that accepted output is later missing or
-its inputs change, a new original request can legitimately miss; report it rather
-than silently restoring the pre-fresh answer or claiming a retry cache hit.
+A current page retains final HTML, tree, activity answers/scripts, assets,
+provenance and visual-review result. Skip before rendering, screenshot/refinement,
+answer generation or provider transport, even after request-cache deletion or
+attempt-log cleanup. `step_runs` completion is not output evidence. A missing
+output stays missing regardless of completed attempts; protection/current status
+cannot fabricate its existence or validity. Kept but outdated protected content
+retains honest existing status; protection does not certify currentness.
 
-Filesystem writes and SQLite publication are not one atomic transaction. Persist
-accepted key/result references and supersession evidence with publication under
-the existing writer; promote staged cache files atomically and idempotently from
-that receipt. Reads honor committed eligibility even if file promotion was
-interrupted: use accepted output, finish promotion, or miss safely, never use a
-superseded fallback. A failure before commit retains the old accepted cache;
-a crash after commit retains the new publication and recoverable promotion.
-Keep the receipt inside the book and ensure cache deletion does not delete history.
-Do not alter generic ordinary-client retry/eviction policy outside this operation
-without its own scope review. A previously proven-invalid cache result is never
-made valid by preserving it.
+Store optional, versioned acceptance evidence with the book using existing
+source/publication conventions, binding actual output identity/content and inputs.
+Keep it through reopen/archive/restore. Missing/corrupt recipe evidence means
+unknown freshness, not unknown authorship: never infer one from the other.
+An explicitly known-generated AI page without usable recipe evidence is eligible
+for a conservative rebuild on the next explicitly requested ordinary run; it
+cannot take the current-output shortcut. Successful publication records the recipe
+so subsequent unchanged runs reuse it. Failure/cancel keeps prior output and its
+recorded authorship. Manual, unknown-authorship and imported protected pages remain
+protected under #1204 even without recipe evidence. Do not relabel or regenerate
+anything merely on book open. This includes known-AI pages written by #1204 before
+#1205: their first requested run may incur generation despite unchanged content,
+because historical recipe equivalence cannot be proven. No migration invents that
+proof or a new UI label. A selected historical version
+must be evaluated against its own evidence. Partial section publication advances
+only selected-owner evidence; it cannot certify untouched owners or missing page
+coverage. A page is current only when its required output and all relevant evidence
+support that conclusion.
 
-Logs distinguish accepted-output reuse, exact-request cache hit, fresh transport,
-retry, validation rejection, valid last-revision fallback, cancellation and
-publication conflict. Include request/parent-attempt IDs, owner, input recipe,
-cache-key lineage, policy, token/cost counts and final publication disposition;
-retain prompts/responses under existing key redaction. No provider call is invented
-for reuse, and spent cost remains visible when publication fails.
+**Mixed page evidence must retain a fresh section.** If section A was successfully
+Re-rendered with empty instructions under current relevant inputs while section B
+still has missing/outdated evidence, the next ordinary run keeps A's accepted
+HTML/answers/review result and performs no render/answer/review calls for A while
+completing B's required work. Bind accepted fresh output and recipe to A's stable
+owner; merge remaining eligible work without rerendering that accepted target or
+certifying B from A's success. Publish the resulting page pair atomically with
+truthful owner coverage. This retention is required by B3 even when page-level
+freshness is false. A genuine later change to A's consumed inputs (including shared
+context it actually used) can make unprotected A eligible again; B's missing
+evidence alone cannot. This adds neither selection UI nor a broad section-cache
+feature. Typed-instruction A instead makes the page protected under #1204.
 
-### A5. Source-issue coverage matrix
+**Authorship has a separate cause.** Preserve the typed field's deliberate origin
+through UI → client → API → queued operation → accepted publication. Today
+`StoryboardSectionDetail.handleRerender` joins automatic edit-diff instructions
+with the typed prompt before calling `api.reRenderPage`. A nonempty combined prompt
+is therefore insufficient to assign manual authorship. Automatic instructions,
+Sectioning carryover and repair leave classification unchanged; accepted nonblank
+typed instructions set the whole page manual under A2. Whitespace-only instructions
+count as empty. Existing mixed manual edits remain manual.
 
-**Covered** means an existing contract, not that every release check passed.
-**New** means a proposed decision here. **Reuse** identifies code to adapt, not
-permission to copy an old branch. **Residual** names later implementation work.
+Typed instructions set protection even when the accepted HTML equals the old HTML.
+If classification changes, persist that accepted transition without overwriting
+history, retaining the newest earlier generated version for #1204's revert. This
+is distinct from a no-op ordinary Save or duplicate content publication. An
+already-manual page does not acquire duplicate content versions merely because
+another identical result is accepted; retain the attempt and evidence separately
+as needed. Repeated ordinary reuse writes no new content or duplicate evidence.
+Changed recipe evidence alone may be recorded once without a duplicate content
+version or package invalidation when publishable content/semantics are unchanged.
 
-| Source requirement | Disposition | Contract / implementation handoff |
+Empty-instruction section Re-render preserves prior classification. Its accepted
+generated result is reusable while relevant persistent inputs remain current;
+its exact attempt/retry instructions are execution history, not a recurring prompt
+setting. Typed-instruction output is protected **even after settings change** until
+#1204 revert or explicit replacement; staleness/warnings never remove that badge.
+Failure, cancellation or rejected publication cannot set a new badge or remove an
+old one. #1204 still owns whole-page replacement, merges and revert semantics.
+
+Capture book identity, active window, stable section/page IDs, expected source/output
+versions, effective inputs, protection/consent and operation identity before work.
+Revalidate at queued start and publication. Reject changed identities, reorders,
+splits/merges/deletes, settings/prompts, stale output or consent rather than
+rebinding a positional index or using a delayed result. Preserve newer drafts,
+unrelated writes and prior output/history. Reuse the existing book writer and
+SPEC-0003 guarded atomic HTML/tree/evidence publication: incremental safe pages for
+same-layout runs, complete-window transaction for a real layout switch. No new
+entity overwrite, destructive clearing or blanket invalidation is authorized.
+
+### A4. Fresh section requests and exact-request cache history
+
+For the supported LLM section action, bypass current and legacy cache reads for
+all render, retry, LLM answer and visual-review calls in that operation. Empty or
+repeated instructions still make a fresh model call. Deterministically derived
+answers and template rendering do not acquire artificial provider calls. Reuse
+current visual-review sampling, bounded iteration, structural validation and
+last-valid-revision rules; accepted valid-but-unapproved output keeps its existing
+status. Do not mark it approved because it was kept or because a task completed.
+
+Keep request keys truthful: an answer belongs to its exact resolved request,
+including retry feedback. Retain prompts, responses, parent-attempt links, cache
+key lineage, validation and publication disposition in inspectable history with
+existing key redaction. Never alias a retry answer under the original request's
+key. “Fresh” cannot mean merely omitting the cache directory: accepted results
+must write through so older cached output cannot silently return later.
+
+Stage exact-key candidates for this operation until all required validation and
+guarded page publication accept the result. On acceptance, promote those exact
+results and supersede older eligible original/legacy entries for that operation
+without inventing a false original-key hit. If the original request itself
+succeeded, its replacement under the same exact key is valid. If a retry succeeded,
+keep its own key and invalidate/suppress the superseded original fallback. Later
+ordinary runs retain the accepted output before any request-cache lookup.
+
+Bind durable acceptance/supersession evidence to publication; recovery after a
+crash between publication and file promotion must finish idempotently without
+reviving the old key. Before accepted publication, failure/cancel/stale rejection
+keeps prior output and prior accepted cache. Failed or rejected candidates never
+become reusable merely because one call succeeded. Cache deletion never deletes
+output history. Reuse existing storage/atomic-file mechanisms; add no service or
+new dependency. Generic ordinary-client policy outside this operation stays out
+of scope. Previously proven-invalid responses do not become valid through retention.
+
+Log reuse, cache hit, fresh transport, retry, validation failure, accepted fallback,
+cancellation, spent cost and publication conflict honestly. This is observability
+through existing logs, not a new UI vocabulary. A successful fresh action alone
+cannot claim coverage for unselected or missing output.
+
+### A5. Immediate acceptance criteria and verification plan
+
+All criteria are **unchecked**. They describe future implementation checks, not
+checks performed by this draft. Test names start `AC-n:`; use disposable books,
+real SQLite/filesystem and recording transports through the actual public routes.
+
+- [ ] <a id="ac-17"></a>**AC-17** Ordinary current Storyboard pages make zero render/answer/review/provider calls and write no duplicate content/evidence versions, including after request-cache deletion and attempt cleanup. **Planned check:** Stage runner + publication integration; two repeats and missing-output/completed-attempt counterexample. (B1/B5)
+- [ ] <a id="ac-18"></a>**AC-18** Content/effective-input equality determines currentness; version-only/no-op saves do not trigger work. Changed relevant source/prompt/model/settings regenerate only eligible missing/outdated pages in the active window. **Planned check:** Recipe fixtures for equal versions' content, changed values, shared inputs, layout/template and part boundaries. (B1)
+- [ ] <a id="ac-19"></a>**AC-19** Manual/unknown/imported protection consumes #1204's interface; missing/corrupt recipe never invents authorship/currentness. Known-AI pages without usable recipes rebuild conservatively only on a requested run, then reuse after acceptance. Reopen/archive/restore retain evidence and history. **Planned check:** Real storage lifecycle and #1204 route tests, including pre-#1205 known-AI pages, missing output, protected stale content and no mutation on open. (B1/B4)
+- [ ] <a id="ac-20"></a>**AC-20** Existing supported LLM section Re-render is fresh with empty/repeated instructions; only the target changes, and ordinary runs retain its accepted result while its relevant inputs remain current, including within an otherwise outdated page. **Planned check:** Studio→API operation and actual client/transport tests; fresh empty-instruction A plus missing/outdated-evidence B yields zero calls/changes for A while B completes; changed relevant A inputs permit regeneration. Keep fixed/positioned refusal, deterministic template and disabled custom-activity cases. (B3/B2)
+- [ ] <a id="ac-21"></a>**AC-21** Accepted typed instructions set page manual protection even for identical HTML and after later settings changes; automatic-only instructions do not. Empty instructions preserve classification; failure/cancel never confers acceptance. **Planned check:** Separate typed-origin vs automatic edit-diff fixtures through the handler/API; generated baseline survives for revert, repeated identical manual result avoids duplicate content. (B4/A2)
+- [ ] <a id="ac-22"></a>**AC-22** Admission/start/publication reject stale book/window/owner/version/input/consent/operation captures, preserving newer drafts and other sections. Page pairs remain atomic; partial publication never certifies neighbors. **Planned check:** Publication tests for mixed-evidence A/B retention and honest coverage, failed/cancelled B completion, reorder/split/merge/delete, prompt/settings races and delayed cancel results. (B1/B3/B4)
+- [ ] <a id="ac-23"></a>**AC-23** Fresh render/answer/review/retry reads bypass current/legacy caches; accepted exact requests write through only after publication. Retry history has its real key, never an original-key alias; old fallback cannot return. **Planned check:** Real cache/filesystem transport fixtures, raw request-key/log assertions and first-request-versus-retry success cases. (B3/B8)
+- [ ] <a id="ac-24"></a>**AC-24** Failure/cancel/rejection retains prior output/cache; crash recovery around publication/promotion is idempotent and cannot revive superseded keys. **Planned check:** Fault injection and child-process crash probes before/after receipt and file promotion. (B3)
+- [ ] <a id="ac-25"></a>**AC-25** Current/kept pages retain existing refinement result/status; invalid refinements never publish, valid last-revision behavior stays, no repeat review costs or new label. **Planned check:** Render/review integration including invalid first/later revision, screenshot failure, answer failure and valid-unapproved result. (B5/B8)
+- [ ] <a id="ac-26"></a>**AC-26** Required work returning identical publishable content does not duplicate content versions or invalidate packaging; evidence/classification transitions remain honest and versioned where needed. **Planned check:** Publication tests including HTML, answers/scripts/tree, changed recipe and generated→manual transition; next ordinary repeat writes nothing. (B1/B4)
+- [ ] <a id="ac-27"></a>**AC-27** Plain prompt Save causes no generation; a cancelled later trial retains the prompt; existing Save & Re-run is unchanged. No new controls/copy, widened unsupported action or post-Save prompt is introduced. **Planned check:** Existing settings/save/section UI tests and interaction review, including #1204 consent and no implicit Translate from Speech. (C1/B2/B7 boundary)
+- [ ] <a id="ac-28"></a>**AC-28** Repeat-run fixtures show unchanged pages retain exact output/versions with zero calls; render/refinement/answer retry counts, cache disposition and cost remain inspectable. Parallel-section, sampling and stopping defaults remain unchanged. **Planned check:** #1085/#837-shaped fixtures and protocol below, source/diff inspection for deferred changes. (B1/B3/B5/B8)
+
+Extend `apps/api/src/services/storyboard-publication.test.ts`, actual rerender/run
+route tests, `packages/llm` client/cache tests and Studio section/settings tests.
+Retain invariant rows 2/3/5/8/9/10 and their existing checkers; do not claim the
+planned `pnpm lint:invariants` entry point exists or add checker-free invariants.
+Implementation PRs link the exact criteria/subcases verified; partial ACs remain
+unchecked. Runtime tests, typecheck/lint and i18n checks belong to implementation.
+If review introduces new copy, record exact wording here and translate all locales.
+
+**Measurement:** record baseline/candidate heads, fixture checksum, active window,
+runtime/hardware and effective prompts/models/settings. Use the #1085 11-page
+pg027 split and #837 95-page refinement shapes: accepted baseline, two unchanged
+ordinary repeats, one source edit, repeat again, then two existing section
+Re-render attempts with identical instructions. Repeat with request cache cleared
+but output retained. Include retry-dependent output, a structurally invalid review,
+manual/unknown neighbors and multi-section activities. Report considered/reused/
+computed/published pages, versions, calls, cache hits, retries, review iterations,
+tokens/cost, cancelled spent calls, elapsed time and output hashes separately.
+
+Historical #1085 evidence was seven byte-identical new versions plus three drifting
+retry pages among ten untouched pages; all ten must remain unchanged in the
+controlled repeat fixture. Historical #837 evidence was 367 calls on 95 pages,
+with 9 visual-review hits/17 misses and 7.4 paid minutes; these are not new measured
+results or promised savings. Label replicas if original books are unavailable.
+Use recording transports for exact zero-call assertions; live-provider measurement
+records its budget and variance separately. No sampling/stopping/concurrency
+experiment becomes implementation approval from this draft.
+
+### A6. Full source coverage and later-work ledger
+
+“Later” is an explicit boundary, not completion. Source issues closed as superseded
+remain requirements of #1205; immediate Storyboard delivery does not close #1205.
+After the Storyboard work, remaining #1204 (#736/#747/#649) precedes broader B2/B6/B7.
+
+| Original requirement | Immediate coverage / retained later work |
+|---|---|
+| [#735](https://github.com/unicef/adt-studio/issues/735): compare inputs, affected output/status, shared context, restart/re-import; `step_runs` is not freshness | Original catalog contract plus Storyboard AC-17–19/22/28. Broad all-stage adapters, selected-item scope and truthful fallback remain later B2; source alignment is #1206. |
+| #735: every stage and page/section/item/whole-stage scope | Storyboard capability rows only now. Later retain Extract restrictions; Sectioning page scope; Quizzes group context; Captions shared-image owners; Glossary/TOC aggregate scope; Easy Read section context; Translate text/image owners and languages; Speech preparation/audio/timing dependencies; Package active-window aggregation. `PIPELINE` remains authoritative. |
+| [#619](https://github.com/unicef/adt-studio/issues/619): saved prompt trials on pages/sections/book; identity, versions and consent | C1 and existing section trial, AC-20/22/27. New selected-page/multi-section/whole-book trial UI remains later, with no implied book-wide fresh approval. Saved prompts/history and #1204 protection remain required. #1254 is separate. |
+| [#1085](https://github.com/unicef/adt-studio/issues/1085): unchanged pages, duplicate versions, retry drift, performance | AC-17/18/23/26/28. Parallel sections deferred pending measured IDs/order, answer dependencies, combined provider/screenshot limits and cancellation. Original-key retry alias rejected; never a later implementation shortcut. |
+| [#837](https://github.com/unicef/adt-studio/issues/837): refinement reuse, billing/drift, temperature and first-structural-failure stop proposal | AC-17/23/25/28. Existing last-valid policy retained; reviewer sampling and stopping experiments deferred until measurement and separate decision. |
+| [#731](https://github.com/unicef/adt-studio/issues/731): empty/repeated instructions, no-op cache hits, write-through across rendering/answers/review | AC-20/23/24/25. Existing supported section action only; no new fresh control. |
+| [#131](https://github.com/unicef/adt-studio/issues/131): edits and explicit translations, speech, captions and associated quizzes | Original free-Save/catalog contract and AC-27 boundary. Existing needs-update markers/stage actions are the offer. Broader affected downstream/group integration is later B7; Save never generates and Speech never starts Translate. Shared-source deduplication, language/voice namespaces and immutable media/history remain required. |
+| B6: unchanged quiz/glossary/TOC generator reuse | Approved in direction only. **Separate later amendment** must reconcile current generator replacement/group/identity policy and protected manual/unknown items. No generator implementation slices or acceptance closure in this amendment. |
+
+### A7. Implementation handoff and limits
+
+Review this concrete amendment with Alexey and Elias before implementation.
+The supplied product decisions above are resolved; there is no remaining D1–9
+product-question gate. Concrete contract review, tests and delivery remain pending.
+
+| Sequence | Reviewable implementation slice | Criteria / prerequisite |
 |---|---|---|
-| #735 output input comparison, restart/re-import | Covered + New Storyboard recipe evidence | §§1–4, SPEC-0003 source baseline; A3, AC-18/26; S1/S9 |
-| #735 all stages, page/section/item selection | New + Residual | A2 map including Extract/Sectioning exceptions and generator/package fallback; AC-17/31; S2–3/S7–9 |
-| #735 shared context, affected-item status and stale-only | Covered for catalog; New for Storyboard/generators | A2–3, AC-17–21/30/32; S1–3/S7–9; #1206 retains actionable source-divergence UI |
-| #735 `step_runs` is not freshness | Covered; verify reuse | SPEC-0001 §3, SPEC-0003 coverage/source state; AC-18/26/38 |
-| #619 selected pages, sections, whole book after prompt Save | New + Reuse targeted renderer | A2–3, AC-19/20/29; S2–3; Save acknowledgment, stable identity and prompt recipe |
-| #619 saved versions, manual/unknown protection | Covered principle; pending #1204 interface | A1/A3, AC-21/22; S2–3; selection/cache is not replacement consent |
-| #1085 untouched seven pages get no identical versions | New Storyboard no-op semantics | A3, AC-18/23/35; S1/S4 |
-| #1085 three retry pages retain accepted HTML/no new calls | New accepted-output reuse + Reuse source state | A3–4, AC-18/24/35; S1/S5–6 |
-| #1085 parallel sections, IDs, dependencies, limits | Proposal explicitly deferred | D3, AC-37; any later experiment must measure combined concurrency |
-| #1085 retry result under original key, logs/key correctness | Proposal explicitly rejected | D4/A4, AC-24/25; accepted output and exact retry keys only |
-| #837 95 pages/367 calls, visual-review cost/drift | Archived evidence + required benchmark | A1/A6, AC-35/36; S6 |
-| #837 reuse accepted refinement | New + Reuse final HTML pipeline | D5, AC-18/27; S1/S6 |
-| #837 temperature 0 | Proposal deferred, no determinism claim | D6, AC-36; measured optional variant |
-| #837 stop at last valid revision after structural failure | Existing last-valid behavior retained; earlier-stop proposal deferred | D6/A4, AC-27/36; invalid output never accepted; S6 |
-| #731 explicit fresh vs ordinary, empty/repeated instructions | New + Reuse existing rerender entry point | D2/A4, AC-24/29; S5–6 |
-| #731 write-through prevents old cache return | New; #888 read bypass/tests are reference | A4, AC-24/25/28; S5–6; no accepted-retry alias |
-| #731 render/answers/review consistency | New cross-call scope | A4, AC-24/27; S5–6; historical #721 scheduling is not a dependency |
-| #131 targeted translations, TTS and captions after edits | Covered selector/free Save; residual cross-stage action | D8/A3, AC-30/32/33; S7 |
-| #131 associated quizzes | New group plan; existing preservation/identity remains | A2, AC-34; S8 |
-| #131 automatic paid generation on Save | Superseded by approved free Save | §4; AC-29/30; never reintroduce |
+| 1 | Page recipe/accepted evidence and ordinary pre-render reuse through existing source/publication paths, retaining accepted current fresh-section results within pages needing other work | AC-17–19/22/26; #1204 Storyboard interface landed first |
+| 2a | Operation-scoped fresh read bypass, exact request/retry candidates and inspectable logs, behind existing action wiring | AC-23; no partial public behavior |
+| 2b | Publication-bound cache acceptance/supersession and recovery, including render/answer/review chain | AC-20/22–25; 2a, no exposure before failure/cancel/recovery guarantees |
+| 3 | Existing section action wiring, typed-origin propagation, page manual classification and settings/revert interaction | AC-20/21/26/27; #1204 interface and 2b; no new controls |
+| 4 | Cross-route regression fixtures and measured repeat-run evidence | AC-28 plus remaining complete subcases; no policy experiments enabled |
 
-### A6. Numbered acceptance criteria and verification plan
+Keep each implementation PR within the repository's approximately 1000-line review
+budget; split further rather than exposing half of fresh acceptance. Keep #1204
+independently deliverable. Refresh shared-path heads before work: #956 affects
+skip/cancel/resume and publication identity; #964 affects resolved model/settings
+and cache keys. Their full branches are not dependencies. #888 is read-only
+reference, not a branch to restore or merge; its original-key retry alias must not
+be imported. #1206 / SPEC-0012 stays separate.
 
-All new criteria are unchecked proposals. Test names must start `AC-n:`; the list
-names the planned boundary, not tests already written or run. Use disposable
-books with real SQLite/filesystem and deterministic recording transports.
-
-- [ ] <a id="ac-17"></a>**AC-17** Every `PIPELINE` stage reports its actual selectable unit, context, publish scope, active window and supported fallback; explicit empty scope is no-op, invalid scope rejected. **Planned check:** Capability-map exhaustiveness unit test + API plan tests; S2/S7–9
-- [ ] <a id="ac-18"></a>**AC-18** Two ordinary unchanged Storyboard runs reuse accepted HTML/answers/refinement with zero render/answer/review/provider calls and no new content or duplicate evidence versions, even if attempts were cleared or the cache removed. **Planned check:** `storyboard-publication.test.ts` plus recording-transport route test; S1
-- [ ] <a id="ac-19"></a>**AC-19** After a saved prompt change, selected pages/sections alone execute; other consumers may be outdated but their content/versions/assets remain unchanged. Whole-book action is limited to the active window. **Planned check:** Public run/task routes + Studio prompt-trial test; S2–3
-- [ ] <a id="ac-20"></a>**AC-20** Reorder/split/merge/delete/prune between selection and start cannot rebind a stable section to an index; duplicates and outside-part IDs fail before calls. Shared sources are read without unauthorized publication. **Planned check:** Route races, sparse IDs and part fixtures; S2/S4
-- [ ] <a id="ac-21"></a>**AC-21** Manual/unknown output follows #1204's approved classification/consent interface; stale/current/cache-hit/fresh policy never grants replacement. Failed replacement retains active output/history and protection. **Planned check:** Contract tests against approved #1204 interface through actual routes; S2–3/S5
-- [ ] <a id="ac-22"></a>**AC-22** Admission, queued start and publication reject changed book/window, target/source versions, effective prompts/config/context, ownership or consent; newer drafts and unrelated writes survive. **Planned check:** Fault-injected real storage/API tests; S2/S4/S5
-- [ ] <a id="ac-23"></a>**AC-23** Required generation returning identical publishable content makes no new content version or package invalidation; changed evidence alone is recorded once, and a repeated ordinary run writes neither again. **Planned check:** Publication and package-reuse tests including answers/scripts/tree changes; S4
-- [ ] <a id="ac-24"></a>**AC-24** Each explicit fresh operation bypasses current/legacy cache reads for render, answer and review calls/retries, including empty/repeated instructions. Accepted exact-key results write through; the next unchanged ordinary run makes zero calls and retains the accepted result. **Planned check:** Actual client + stubbed transport/filesystem, not mocked `generateObject`; S5–6
-- [ ] <a id="ac-25"></a>**AC-25** A validated retry keeps its exact prompt/key and inspectable chain; it is never stored as an exact hit for the original prompt. Successful fresh retry suppresses old original/legacy fallback; failed/rejected/cancelled work does not replace prior accepted cache. **Planned check:** Original/legacy/retry key fixtures and raw log assertions; S5
-- [ ] <a id="ac-26"></a>**AC-26** Reopen and project archive round-trip retain evidence and reuse; missing/corrupt/legacy evidence stays unknown without fabricated authorship/currentness. Imported-ADT locked stages remain refused. Restore rechecks that selected version's evidence. **Planned check:** Restart/archive/restore API tests with supported-schema fixtures; S1/S9
-- [ ] <a id="ac-27"></a>**AC-27** Invalid refined HTML is never published; last valid HTML and matching answers obey bounded review policy with honest unapproved/failure diagnostics. Reuse skips the entire unchanged accepted chain. **Planned check:** Render/review integration: invalid first/later revision, screenshot failure, answer failure and ordering-derived answers; S6
-- [ ] <a id="ac-28"></a>**AC-28** Crash before publication keeps old output/cache; crash after publication before/during promotion cannot resurrect old keys. Recovery is idempotent and cache removal does not destroy history. Cancellation/Skip prevents late publication. **Planned check:** Child-process crash probes at receipt/file boundaries; S5–6
-- [ ] <a id="ac-29"></a>**AC-29** UI separates ordinary update from fresh attempt and replacement, reports no-op/possible cost/expanded scope honestly, preserves failed or newer drafts, and translates all new copy in five locales. **Planned check:** Studio interaction + actual browser trial; Lingui extract/strict compile/lint; S3/S6
-- [ ] <a id="ac-30"></a>**AC-30** Saving text/image edits makes zero paid calls; explicit affected translation/preparation/speech/caption actions update only actual selected consumers, retaining protected work and unrelated history/media. **Planned check:** Extend catalog/output-review route suites with one text, one image, shared source and manual French/uploaded audio; S7
-- [ ] <a id="ac-31"></a>**AC-31** Unsupported section-level Sectioning/fixed rendering/aggregate generators offer a truthful separate wider plan or unavailable reason; cancelling it mutates nothing. Extract and imported-source restrictions are unchanged. **Planned check:** Stage capability + fixed/part/imported API/Studio tests; S2/S8–9
-- [ ] <a id="ac-32"></a>**AC-32** Shared caption/translation owners deduplicate; Easy Read/preparation/speech context expands explicitly; transport windows do not change publication selection. Omitted languages and neighboring outputs/files remain unchanged. **Planned check:** Existing catalog-execution/scoped-speech tests extended through plan routes; S7
-- [ ] <a id="ac-33"></a>**AC-33** Explicit multi-stage work uses committed upstream results and existing stage order; identical downstream inputs reuse output. Missing input affects only its dependents; speech alone never starts upstream paid work. **Planned check:** Recording-provider stage-chain tests with partial failure; S7
-- [ ] <a id="ac-34"></a>**AC-34** Quiz groups are captured before filtering; unchanged accepted groups retain IDs/versions/calls; changed selected groups preserve protected quizzes and allocate replacement IDs only on success. Glossary/TOC report their true whole-stage scope and reuse unchanged accepted output. **Planned check:** Generator receipt/batch/identity and fallback tests; S8
-- [ ] <a id="ac-35"></a>**AC-35** Reproduce the 11-page pg027 split: only changed eligible owners execute; all ten untouched pages retain exact content/versions and zero paid/render/review calls. Report elapsed time and all attempt/cache counts separately. **Planned check:** Disposable controlled reproduction plus supplied original-copy comparison if available; S1/S4/S6
-- [ ] <a id="ac-36"></a>**AC-36** Record repeat-run cost/drift/validity for the 95-page #837 shape, including all visual-review hits/misses and unapproved revisions. Compare accepted reuse, optional sampling and early-stop variants without claiming deterministic providers or unmeasured savings. **Planned check:** Benchmark protocol below; S6
-- [ ] <a id="ac-37"></a>**AC-37** Section concurrency and original-key retry alias remain disabled in delivered slices. Any proposed concurrency experiment reports deterministic IDs/order, answer dependencies, combined provider/screenshot limits, cancellation and quality. **Planned check:** Source/diff review for each slice; separate benchmark before amendment to D3/D4
-- [ ] <a id="ac-38"></a>**AC-38** Successful same-layout pages publish incrementally with atomic HTML/tree/evidence; partial patches do not certify unselected owners. Real layout switches publish only the complete active window; failure keeps old pairs. **Planned check:** Extend SPEC-0003 publication/coverage tests; S1/S4/S9
-
-Implementation PRs tick only the criteria they fully exercise and link their
-evidence; this list alone certifies none. Partial subcases stay unchecked.
-Registry rows 2, 3, 5, 8, 9 and 10 remain the
-mechanical boundaries. Extend their named suites and the input/cache checks in
-the relevant slices; do not add a checker-free invariant or claim the planned
-`pnpm lint:invariants` command exists. No new entity-overwrite exception is needed.
-
-**Benchmark protocol (AC-35/36/37):** record exact baseline/candidate commits,
-fixture checksum, schema, active window, hardware/runtime, provider/model and
-resolved prompts/settings. Make isolated copies of the 11-page split and 95-page
-refinement scenarios. If originals are unavailable, label controlled replicas and
-keep original-book verification pending. Use a warm accepted baseline, two
-unchanged ordinary runs, one selected edit and two ordinary repeats, then two
-fresh attempts with identical instructions. Repeat with cleared request caches
-while retaining accepted output. Include fixtures whose original render required
-validation retry, a later structural review failure, manual/unknown neighbors,
-shared images and a multi-section activity page.
-
-Count considered/reused/computed/published owners, new versions, provider requests,
-request-cache hits, validation retries, review iterations, tokens/cost, cancelled
-spent calls, wall time, and hashes of final HTML/answers/assets. Inspect `llm_log`
-for `visual-review` and compare raw current/legacy keys. Historical 367 calls,
-9/17 review hits/misses and 7.4 paid minutes are comparison context only. Use
-recording transports for exact zero-call and rollback assertions; live-provider
-quality/cost runs require a separately agreed budget and record provider variance.
-For temperature/early-stop variants report invalid/valid-but-unapproved sections
-and human quality checks as well as cost. No performance threshold is invented
-from historical wall times. Defer policy changes until measured evidence is reviewed.
-
-Run affected tests first, then repository-required test/typecheck/lint and i18n
-checks for implementation PRs. Separately report local tests, hosted CI at the
-published commit, non-author human approval, product sign-off and release-build
-acceptance; none substitutes for another. This draft runs documentation checks
-only and claims no runtime, live-provider, browser or release verification.
-
-### A7. Small implementation PRs and review gates
-
-Each row is a review unit, with a planning target of roughly 400–900 changed
-non-generated lines including tests and fewer than 25 files. These are estimates,
-not measured commitments; split further if a safe slice exceeds the ~1000-line
-review budget. No slice exposes an action before its safety contract is complete.
-
-| Order / slice | Independently reviewable outcome | ACs / prerequisites |
-|---|---|---|
-| S1 | Add generation-recipe/accepted-run evidence through existing Storyboard source/publication paths, then ordinary whole-page reuse and truthful accounting. First user value: unchanged proven pages are skipped. | AC-18/26/35/38 (page portion); approved D1/D5 and #1204 classification interface; no replacement UI |
-| S2 | Shared server plan/receipt and selected-page/section admission on existing run/task entry points, including active windows, capability/fallback reporting and consent verification. | AC-17/19–22/31 (Storyboard); #1204 interface, S1; guarded API before UI |
-| S3 | Prompt-save trial UI with page/section/window selection, ordinary/fresh explanation and preserved drafts; initially expose only supported ordinary operations. | AC-19/21/29; S2; enable fresh only after S5–6 |
-| S4 | Reuse unchanged sections within a changed page and merge selected owners; no-op publication/evidence and affected downstream reconciliation. | AC-20/22/23/35/38; S1–2; retain atomic page commit |
-| S5a | LLM operation-scoped read bypass and exact-key candidate writes with log links, tested without exposing UI. | AC-24/25/37; D2/D4; no raw original-key alias |
-| S5b | Bind cache acceptance/promotion/supersession to page publication, crash recovery and rejected/cancelled operation behavior. | AC-22/24/25/28; S5a/S4; no independent cache authority |
-| S6a | Thread policy through rendering, final-HTML answers and every visual-review iteration; expose supported fresh action with no-op outcome and diagnostics. | AC-24/27/29; S5b; test fixed/template exceptions |
-| S6b | Commit repeat-run regression fixtures and publish #1085/#837 benchmark evidence; evaluate D6 variants without silently changing defaults. | AC-35–37; S1–6a; no concurrency implementation |
-| S7a | Explicit affected downstream caption/Easy Read/translation action using existing selectors and shared-source plan. | AC-17/30/32 (those outputs); no new generator algorithm |
-| S7b | Extend the explicit action to preparation/speech/timings/image translation and ordered chains, preserving item/batch/voice/namespace contracts. | AC-17/30/32/33; S7a; #1207 coordination only if its paths change |
-| S8a | Quiz group receipts, unchanged-group reuse and explicit affected-group update while preserving protected groups and identity rules. | AC-17/31/34 (quizzes); requires explicit product ratification of the change to ordinary AI-quiz regeneration, coordinated as a SPEC-0002 follow-up before implementation |
-| S8b | Glossary/TOC unchanged collection reuse and explicit whole-stage fallback; record any needed owning-spec amendment before changing existing replacement policies. | AC-17/31/34 (generators); do not resolve saved-empty TOC or new term-level generation implicitly |
-| S9 | Complete capability/status integration for remaining stages, part/coordinator/shared owners, restart/archive/import/restore and package disclosure. | AC-17/26/31/38 remaining cases; preserves existing Extract/Sectioning/Package contracts |
-
-S8a deliberately does not amend SPEC-0002 here: its current ordinary run replaces
-eligible AI quiz groups, whereas unchanged-group reuse is new behavior. This is a
-specific later contract decision, not a blanket prerequisite for Storyboard.
-Record adoption or retained whole-stage fallback before claiming all-stage closure.
-Similarly #735 remains visibly partial while a stage lacks the agreed adapter or
-only an undisclosed fallback. Close #1205 only when all approved matrix rows have
-evidence or an explicit product-scoped follow-up, never on S1–6 completion alone.
-
-Coordinate #956 only at `stage-runner`, `page-edit-service`, task/run identity and
-skip/cancel publication tokens: its late resume must get fresh admission without
-reviving an abandoned operation. Coordinate #964 only where effective task models,
-provider parameters, prompts and cache keys overlap; preserve its resolved input
-semantics if it lands first. Neither is a blanket dependency or permission to
-merge its branch. Refresh both heads before implementing overlapping files.
-
-Roll out additively with optional evidence fields and existing versioned storage.
-Do not infer metadata for old generated work or change old authored content on
-open. Reverting a slice hides its new action and leaves output/history/evidence
-intact; unknown evidence disables new reuse, not protection. An older binary may
-ignore these safeguards, so downgrade editing/regeneration is not guaranteed.
-A partial rollback must not leave fresh UI calling a client without acceptance
-staging. Document recovery of committed cache promotions before removing it.
-
-**Review gate:** ratify D1–8, settle D9 through #1204, and assign the non-author
-maintainer. Unanswered product questions leave this section draft; no timeout
-counts as approval. The implementation order above is proposed, not permission
-to implement before the amendment and its applicable dependencies are approved.
+Use additive book-local evidence and existing storage. Rollback preserves content,
+provenance, history and accepted receipts; an ordinary cache fallback must not
+revive a superseded result. Do not promise safe editing by older binaries that
+ignore new evidence. [The design-review record](../verification/spec-0001-1205-design-review.md)
+lists exact source/baseline evidence and verification limits. Documentation checks,
+local runtime checks, hosted CI, human technical review, product sign-off and
+release acceptance are distinct; this draft claims only documentation checks.
