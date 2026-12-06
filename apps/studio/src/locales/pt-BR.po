@@ -46,7 +46,7 @@ msgstr "? Isso removerá todos os dados extraídos e não poderá ser desfeito."
 msgid ".zip → added as-is"
 msgstr ".zip → adicionado como está"
 
-#. placeholder {0}: question(x.q).labels[x.value]
+#. placeholder {0}: label(x.q, x.value)
 msgid "“{0}”"
 msgstr "“{0}”"
 

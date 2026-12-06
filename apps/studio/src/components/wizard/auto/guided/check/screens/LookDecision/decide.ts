@@ -118,13 +118,13 @@ export function fits(strategy: string, q: QuestionId, value: string): boolean {
   return trait(strategy, wants.lacks) === false
 }
 
-/** The questions that split these two layouts, at most four, in order. The page question needs two real readings. */
+/** The questions that split these two layouts (at most the four there are), in order. The page question needs two real readings. */
 export function questionsFor(a: string, b: string, comparison: boolean): QuestionId[] {
   const differ = (k: "print" | "phone" | "ai") => trait(a, k) !== null && trait(b, k) !== null && trait(a, k) !== trait(b, k)
   const ta = traitsOf(a)
   const tb = traitsOf(b)
   const words = ta && tb && ta.words !== tb.words
-  return ([!comparison && words && "page", differ("phone") && "phone", differ("print") && "design", differ("ai") && "cost"].filter(Boolean) as QuestionId[]).slice(0, 4)
+  return [!comparison && words && "page", differ("phone") && "phone", differ("print") && "design", differ("ai") && "cost"].filter(Boolean) as QuestionId[]
 }
 
 export type ChatAnswer = { q: QuestionId; value: string }

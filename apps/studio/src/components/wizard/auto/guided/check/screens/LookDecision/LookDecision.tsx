@@ -13,12 +13,12 @@ import { Chip } from "../../../shared/bubbles"
 import { Reply, Says, Thumb, WIZARD_TYPING_MS, WizardTyping } from "./ChatParts"
 import { chatLayouts, decided, isChatLayout, fits, QUESTIONS, questionsFor, sidesOf, winnerOf, type ChatAnswer, type QuestionId, type Side } from "./decide"
 import { useThreadScroll } from "./useThreadScroll"
-import { ANSWER_EN, QUESTION_EN } from "./forAI"
+import { QUESTION_WORDS } from "./questionWords"
 
 /**
  * The Look screen when the engine is unsure of the layout (its two readings disagree, and where the
  * words sit still decides it): a short chat. The assistant says it couldn't pick and shows the two
- * layouts it's between, then asks up to three set questions that split them (the page itself,
+ * layouts it's between, then asks up to four set questions that split them (the page itself,
  * phones, the printed design, the AI's cost; rules in decide.ts). The result says why, from the
  * answers, and the person confirms a layout; Check's button waits for that (CheckFlow). Where the API
  * offers it (staging builds only), an "Ask something else…" box answers free questions with the AI (AskBox).
@@ -71,7 +71,7 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
       layoutNames: Object.fromEntries(allowed.map((id) => [id, name(id)])),
       candidates: candidates.flatMap((side) => (isChatLayout(side.strategy) ? [{ id: side.strategy, pages: comparison || !rec.readings?.labels ? null : side.count }] : [])),
       // The AI gets the question and answer the person saw, in plain English, not their ids.
-      answers: answers.map(({ q, value }) => ({ question: QUESTION_EN[q](b.page), answer: ANSWER_EN[`${q}:${value}`] ?? value })),
+      answers: answers.map(({ q, value }) => ({ question: QUESTION_WORDS[q].en(b.page), answer: QUESTION_WORDS[q].labels[value]?.en ?? value })),
     },
     answers.length + Number(choosing),
     typing,
@@ -110,20 +110,20 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
 
   // The page to look at: one of the kind the second reading saw (the one in doubt).
   const askPage = b.page
-  const question = (q: QuestionId): { says: ReactNode; picture?: ReactNode; labels: Record<string, string> } => {
-    if (q === "page")
-      return {
-        says: <Trans>First, look at page {askPage} of your book. Are its words part of the picture?</Trans>,
-        picture: <Thumb file={file} page={askPage} className="mt-3 h-[150px] w-[112px]" />,
-        labels: { "in-art": t`Yes, drawn into it`, beside: t`No, they sit beside it`, text: t`It's mostly words`, unsure: t`Not sure` },
-      }
-    if (q === "phone") return { says: <Trans>Will most people read it on a phone?</Trans>, labels: { phone: t`Yes, mostly phones`, big: t`No, bigger screens`, both: t`Both` } }
-    if (q === "design") return { says: <Trans>How much does the printed design matter?</Trans>, labels: { same: t`It must look the same`, reading: t`Easy reading matters more` } }
-    return { says: <Trans>Is it fine if the AI takes longer and the AI service may charge for it?</Trans>, labels: { ok: t`Yes, that's fine`, free: t`I'd rather keep it quick and free` } }
+  const label = (q: QuestionId, value: string) => {
+    const words = QUESTION_WORDS[q].labels[value]
+    return words ? i18n._(words.ui) : value
   }
+  // The question as the assistant asks it, with the page to look at for the page question.
+  const asks = (q: QuestionId) => (
+    <>
+      <p>{i18n._(QUESTION_WORDS[q].says(askPage))}</p>
+      {q === "page" && <Thumb file={file} page={askPage} className="mt-3 h-[150px] w-[112px]" />}
+    </>
+  )
 
   // Why the result: the answers that pointed to it, in the person's own words, as one sentence.
-  const because = shown ? answers.filter((x) => fits(shown.strategy, x.q, x.value) && (QUESTIONS[x.q].find((o) => o.value === x.value)?.weight ?? 0) > 0).map((x) => t`“${question(x.q).labels[x.value]}”`) : []
+  const because = shown ? answers.filter((x) => fits(shown.strategy, x.q, x.value) && (QUESTIONS[x.q].find((o) => o.value === x.value)?.weight ?? 0) > 0).map((x) => t`“${label(x.q, x.value)}”`) : []
   const list = new Intl.ListFormat(i18n.locale, { type: "conjunction" }).format(because)
   const best = (s: Side) => (LAYOUT_AT_A_GLANCE[s.strategy] ? i18n._(LAYOUT_AT_A_GLANCE[s.strategy]!.best) : "")
   const at = shown ? LAYOUT_AT_A_GLANCE[shown.strategy] : null
@@ -167,48 +167,37 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
           )}
         </Says>
 
-        {answers.map((x, i) => {
-          const qd = question(x.q)
-          return (
-            <div key={`${x.q}-${i}`} className="flex flex-col gap-3">
-              <Says>
-                <p>{qd.says}</p>
-                {qd.picture}
-              </Says>
-              {turnsAfter(i)}
-              <Reply disabled={live.busy} onEdit={() => editFrom(i)} label={qd.labels[x.value]}>
-                {qd.labels[x.value]}
-              </Reply>
-            </div>
-          )
-        })}
+        {answers.map((x, i) => (
+          <div key={`${x.q}-${i}`} className="flex flex-col gap-3">
+            <Says>{asks(x.q)}</Says>
+            {turnsAfter(i)}
+            <Reply disabled={live.busy} onEdit={() => editFrom(i)} label={label(x.q, x.value)}>
+              {label(x.q, x.value)}
+            </Reply>
+          </div>
+        ))}
 
-        {next &&
-          (() => {
-            const qd = question(next)
-            return (
-              <>
-                <Says key={next}>
-                  <p>{qd.says}</p>
-                  {qd.picture}
-                  <div role="group" aria-label={t`Your answer`} className="mt-3 flex flex-wrap gap-2">
-                    {QUESTIONS[next].map((o, i) => (
-                      // The first answer carries `data-look-next`, where "Pick the layout" sends focus.
-                      <Chip key={o.value} size="sm" data-look-next={i === 0 || undefined} ref={i === 0 ? (el) => void (nextFocus.current = el) : undefined} disabled={live.busy} onClick={() => answer(next, o.value)}>
-                        {qd.labels[o.value]}
-                      </Chip>
-                    ))}
-                    {!locked && (
-                      <Chip size="sm" disabled={live.busy} onClick={choose}>
-                        <Trans>I know which one I want</Trans>
-                      </Chip>
-                    )}
-                  </div>
-                </Says>
-                {turnsAfter(answers.length)}
-              </>
-            )
-          })()}
+        {next && (
+          <>
+            <Says key={next}>
+              {asks(next)}
+              <div role="group" aria-label={t`Your answer`} className="mt-3 flex flex-wrap gap-2">
+                {QUESTIONS[next].map((o, i) => (
+                  // The first answer carries `data-look-next`, where "Pick the layout" sends focus.
+                  <Chip key={o.value} size="sm" data-look-next={i === 0 || undefined} ref={i === 0 ? (el) => void (nextFocus.current = el) : undefined} disabled={live.busy} onClick={() => answer(next, o.value)}>
+                    {label(next, o.value)}
+                  </Chip>
+                ))}
+                {!locked && (
+                  <Chip size="sm" disabled={live.busy} onClick={choose}>
+                    <Trans>I know which one I want</Trans>
+                  </Chip>
+                )}
+              </div>
+            </Says>
+            {turnsAfter(answers.length)}
+          </>
+        )}
 
         {shown && (
           <Says key={shown.strategy}>

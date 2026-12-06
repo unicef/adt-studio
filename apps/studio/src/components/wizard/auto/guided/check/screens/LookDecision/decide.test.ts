@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from "vitest"
 vi.mock("@lingui/react/macro", () => ({ Trans: () => null, useLingui: () => ({ t: (s: TemplateStringsArray) => s.join("") }) }))
 vi.mock("@lingui/core/macro", () => ({ msg: (s: TemplateStringsArray) => ({ id: s.join("") }) }))
 
-const { decided, fits, layoutAsked, questionsFor, scoreOf, sidesOf, winnerOf } = await import("./decide")
+const { decided, fits, layoutAsked, QUESTIONS, questionsFor, scoreOf, sidesOf, winnerOf } = await import("./decide")
+const { QUESTION_WORDS } = await import("./questionWords")
 const { proposedAnswers } = await import("../../../../engine/answers")
 const twoQuestions = (await import("../../../../engine/fixtures/two-questions.json")).default as unknown as import("@adt/types").SetupRecommendation
 
@@ -61,5 +62,18 @@ describe("when the Look step is the chat", () => {
     const { sides, comparison } = sidesOf(twoQuestions, current, "storybook")
     expect(comparison).toBe(false)
     expect(sides.map((s) => s.strategy).sort()).toEqual(["llm", "two_column_story"])
+  })
+})
+
+describe("the questions' words", () => {
+  it("label every answer, on screen and for the AI", () => {
+    for (const [q, options] of Object.entries(QUESTIONS) as [keyof typeof QUESTIONS, (typeof QUESTIONS)["page"]][]) {
+      expect(Object.keys(QUESTION_WORDS[q].labels).sort()).toEqual(options.map((o) => o.value).sort())
+      for (const o of options) {
+        expect(QUESTION_WORDS[q].labels[o.value]!.ui.id).toBeTruthy()
+        expect(QUESTION_WORDS[q].labels[o.value]!.en).toBeTruthy()
+      }
+      expect(QUESTION_WORDS[q].en(7)).toBeTruthy()
+    }
   })
 })

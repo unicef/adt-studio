@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react"
 import type { SetupBookFactId, SetupChatAnswer, SetupFact, SetupRecommendation, SetupSettingId } from "@adt/types"
+import type { ChatAnswer } from "../check/screens/LookDecision/decide"
 import { askedFacts, fitPreset, genreFor, proposedAnswers, settingsChangedBy, settingsFor, type FactAnswers } from "../../engine/answers"
 
 export type Source = "ai" | "asked" | "changed"
 /** Where the Look chat is: its answers (question and answer ids) and whether the person chose a layout themselves. */
-export type LookChatState = { answers: { q: "page" | "phone" | "design" | "cost"; value: string }[]; choosing: boolean }
+export type LookChatState = { answers: ChatAnswer[]; choosing: boolean }
 const EMPTY_LOOK_CHAT: LookChatState = { answers: [], choosing: false }
 const NO_TURNS: LookTurn[] = []
 /** One free question to the assistant in the Look chat, asked after `position` answers, and its reply once it came. */
