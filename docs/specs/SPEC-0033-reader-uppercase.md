@@ -123,6 +123,9 @@ width check; the Cuaderno 4 numbers are from #1213 and were not re-run.
 - **No general reader-settings API for page scripts.** Custom activities get one
   documented signal for this setting, nothing more.
 - **No "small capitals", "sentence case" or other case options.** One switch.
+- **No effect in scripts without letter case.** Arabic, Hebrew, Chinese, Japanese, Thai,
+  Amharic and other scripts have no capitals; the switch is still shown and translated,
+  and changes nothing there.
 - **No Studio control for the default.** As in SPEC-0028, the value chosen in the Studio
   preview travels to the export; the Studio surface for reader settings is being built
   on `feature/reader-source-customization`.
@@ -158,6 +161,11 @@ mounted beside `useThemeSync` (`app/ChromeRoot.tsx:35`) sets `data-uppercase` on
   reveals the page (`:261`, `:280`), so the text is never seen in mixed case first. The
   hook keeps them in step with later changes.
 - In embed mode (`embedModeAtom`, the Storyboard previews) the attribute is never set.
+- `ChromeRoot` mounts before boot loads the config, so the hook acts only once boot has
+  applied it (`configAppliedAtom`); a fixed-layout flag or a lock never loses to the
+  stored value, even briefly.
+- A lock with no configured value turns the setting off, so a stored "on" the reader
+  can no longer change never survives a lock.
 - After a change the hook dispatches one `resize` event, so the glossary popover, the
   audio badges and the comment pins re-measure the wider text (as SPEC-0028 §3).
 - In a fixed-layout book the attribute is never set, whatever the default or lock says.
@@ -196,6 +204,9 @@ html[data-uppercase] body :is(math, svg, code, pre, kbd, samp) {
   in maths. Each excluded element is reset to `none`, because it would otherwise inherit
   uppercase from its paragraph and pass it to its children (`<mtext>`, SVG `<text>`).
   MathML's single-letter `<mi>` keeps Chromium's `math-auto` italics.
+- The selectors need Selectors Level 4 (`:not()` with complex arguments, `:is()`):
+  Chromium 88+, Safari 14+. An older WebView drops the rule and the setting has no
+  effect there.
 - The rule is not in `globals.css`, so no compiled book stylesheet changes. A
   stylesheet rule would ship, inert, into the WebPub, PNLD and EPUB copies, which
   SPEC-0028 keeps byte-identical. The reader's other attribute rules (`body[icon-size]`,
@@ -232,7 +243,9 @@ inside `validate()`. The custom-activity section of
 text the learner typed, and the attribute is set at that moment, compare without regard
 to case, and still check accents and punctuation. With the attribute absent, the
 activity compares exactly as it would without this rule, so grading in every book with
-the setting off is unchanged.
+the setting off is unchanged. The prompt's list of what the script may do gains reading
+that attribute. The guide for outside editors (`assets/AGENTS.md.liquid`) carries the
+same rule in one line, for custom activities written outside Studio.
 
 **6. Default and lock.** `default_settings.uppercase` (boolean) and the lock key
 `uppercase` are added wherever `reduceMotion` travels today, in the same places as
@@ -280,11 +293,12 @@ D7, and screen readers (non-goals above).
 
 - **Packages and files.** `apps/adt-runtime` (`ui.atoms.ts`, a new module and sync
   hook, `ChromeRoot.tsx`, `SettingsTab.tsx` and a new "Text" section component,
-  `persist.ts`, `config.atoms.ts`, `lifecycle.ts`), `packages/agents`
+  `persist.ts`, `config.atoms.ts`, `lifecycle.ts`), `assets/AGENTS.md.liquid`,
+  `packages/agents`
   (`activity-generation.ts`), `packages/types` (`config.ts`), `packages/pipeline`
   (`reader-settings.ts`, `packaging/web.ts`), `apps/api` (`export-service.ts`,
   `adt-import/reader-settings.ts`), `apps/studio` (two type declarations), `config.yaml`,
-  `docs/WEBPUB_EXPORT.md` (settings examples), and the reader locale files
+  and the reader locale files
   `assets/adt/interface_translations/*` (69 files). Expected size: about 250 lines
   without the locale files.
 - **Invariants.** None of the rows in `docs/INVARIANTS.md` is affected. No entity, ID,
@@ -322,14 +336,16 @@ Reader
 - [ ] AC-5: With the setting on and off, fill-in-the-blank, fill-in-a-table and the
       stepper's typed blanks grade an answer that differs from the expected one only in
       case as correct.
-- [ ] AC-6: The switch is a `switch` named "Uppercase", described by its description,
-      exposing its checked state, and operable from the keyboard. A change is tracked as
-      `Uppercase`.
+- [ ] AC-6: The switch is a `switch` named by its label followed by its description, as
+      the other switch rows are ("Uppercase Show all text in capital letters."). It
+      exposes its checked state and Space toggles it. A change is tracked as `Uppercase`.
 - [ ] AC-7: A locked `uppercase` hides the row and applies the configured value on every
       boot. An unlocked default applies only when the reader has no stored value. The
-      "Text" section is not rendered when it has no row.
+      "Text" section is not rendered when it has no row. A lock with no configured value
+      turns the setting off.
 - [ ] AC-8: In a fixed-layout book the row is not rendered and the attribute is never
-      set, including when the book's config sets or locks the value.
+      set, including when the book's config sets or locks the value. Before boot has
+      applied the config, the reader does not set it either.
 - [ ] AC-9: In embed mode the attribute is never set, whatever the stored value, the
       default or the lock.
 - [ ] AC-10: A change of the setting dispatches one `resize` event.
@@ -375,23 +391,23 @@ Measured (acceptance run by the owner in Chromium, results recorded in the PR)
 
 | AC | Level | Test file | Test title |
 |----|-------|-----------|------------|
-| AC-1 | unit | `apps/adt-runtime/src/features/settings/lib/uppercase.test.ts` (new), `features/navigation/lib/page-swap.test.ts` | `AC-1: the uppercase attribute follows the setting and survives a page turn` |
+| AC-1 | unit | `apps/adt-runtime/src/features/settings/lib/uppercase.test.tsx` (new), `features/navigation/lib/page-swap.test.ts`, `app/reader-settings-seed.test.ts` (new) | `AC-1: …` (attribute follows the setting, kept across a page turn, set before reveal) |
 | AC-2 | unit | `apps/adt-runtime/src/shared/state/persist.test.ts` | `AC-2: a preview stores uppercase per book` |
-| AC-3 | unit | `uppercase.test.ts` (new) | `AC-3: the uppercase rule covers the body and spares maths, SVG and code` |
-| AC-4 | unit | `features/activity/runtime/activity-fill-in-the-blank.test.ts`, `uppercase.test.ts` (new) | `AC-4: uppercase leaves text, values and saved answers unchanged` |
-| AC-5 | unit | `activity-fill-in-the-blank.test.ts`, `features/activity/runtime/stepper-logic.test.ts` | `AC-5: grading ignores case` |
-| AC-6 | component | `features/settings/components/TextSection.test.tsx` (new) | `AC-6: the uppercase switch has a name, description and state` |
-| AC-7 | unit / component | `apps/adt-runtime/src/app/reader-settings-seed.test.ts` (new), `TextSection.test.tsx` (new) | `AC-7: a lock forces uppercase and a default seeds it once` |
-| AC-8 | unit / component | `uppercase.test.ts` (new), `TextSection.test.tsx` (new) | `AC-8: fixed-layout books get no uppercase` |
-| AC-9 | unit | `uppercase.test.ts` (new) | `AC-9: embed mode never sets uppercase` |
-| AC-10 | unit | `uppercase.test.ts` (new) | `AC-10: dispatches resize after a change` |
-| AC-11 | unit | `reader-settings-seed.test.ts` (new) | `AC-11: the preview reports uppercase` |
-| AC-12 | unit | `apps/adt-runtime/src/features/language/interface-catalogs.test.ts` (new, shared with SPEC-0028) | `AC-12: every locale has the uppercase strings` |
-| AC-13 | unit | `packages/agents/src/prompts/__tests__/activity-generation.test.ts` (new) | `AC-13: the custom-activity contract limits the case rule to the uppercase setting` |
-| AC-14 | unit | `packages/types/src/__tests__/config.test.ts` | `AC-14: the config accepts a boolean uppercase default and lock` |
-| AC-15 | unit / API | `packages/pipeline/src/__tests__/reader-settings.test.ts`, `apps/api/src/services/export-service.test.ts` | `AC-15: the export writes the uppercase default and lock` |
-| AC-16 | unit / integration | `apps/api/src/services/adt-import/__tests__/reader-settings.test.ts`, `reexport.integration.test.ts` | `AC-16: import keeps a valid uppercase setting and drops an invalid one` |
-| AC-17 | unit | `packages/types/src/__tests__/config.test.ts` | `AC-17: the default config does not lock uppercase` |
+| AC-3 | unit | `uppercase.test.tsx` (new) | `AC-3: covers the body, placeholders and pseudo-elements with !important`, `AC-3: spares maths, SVG and code…`, `AC-3: adds the reader's rule once…` |
+| AC-4 | unit | `uppercase.test.tsx` (new), `features/activity/runtime/activity-fill-in-the-blank.test.ts` | `AC-4: leaves page text and typed values unchanged`, `AC-4: with uppercase on, the typed value and the saved answer keep the learner's case` |
+| AC-5 | unit | `activity-fill-in-the-blank.test.ts` (fill-in-a-table runs through the same grader), `features/activity/runtime/stepper-logic.test.ts` | `AC-5: grading ignores case…` |
+| AC-6 | component | `features/settings/components/TextSection.test.tsx` (new); Space key in the Chromium run | `AC-6: the uppercase switch has a name, description and state, and is tracked` |
+| AC-7 | unit / component | `app/reader-settings-seed.test.ts` (new), `TextSection.test.tsx` (new) | `AC-7: …` (default seeds once, lock applies, lock with no value turns it off, section hidden) |
+| AC-8 | unit / component | `uppercase.test.tsx`, `reader-settings-seed.test.ts`, `TextSection.test.tsx` (all new) | `AC-8: …` (fixed layout, before the config is applied) |
+| AC-9 | unit | `uppercase.test.tsx`, `reader-settings-seed.test.ts` (new) | `AC-9: …` (embed mode) |
+| AC-10 | unit | `uppercase.test.tsx` (new) | `AC-10: dispatches one resize per change, none when boot already applied it` |
+| AC-11 | unit | `reader-settings-seed.test.ts` (new) | `AC-11: the preview reports uppercase, initially and after a change` |
+| AC-12 | unit | `apps/adt-runtime/src/features/language/interface-catalogs.test.ts` (new) | `AC-12: every locale has the uppercase string …` |
+| AC-13 | unit | `packages/agents/src/__tests__/activity-generation-prompt.test.ts` (new) | `AC-13: limits case-insensitive grading to while the reader's uppercase setting is on` |
+| AC-14 | unit | `packages/types/src/__tests__/config.test.ts` | `AC-14: …` (accepts a boolean default and lock, rejects a non-boolean) |
+| AC-15 | unit | `packages/pipeline/src/__tests__/reader-settings.test.ts` (new), `package-web.test.ts` | `AC-15: maps the uppercase default and lock…`, `AC-15: the export writes the uppercase default and lock` |
+| AC-16 | unit | `apps/api/src/services/adt-import/__tests__/reader-settings.test.ts` | `AC-16: import keeps a valid uppercase setting and drops an invalid one` |
+| AC-17 | unit | `packages/pipeline/src/__tests__/reader-settings.test.ts` (new) | `AC-17: the default config does not lock uppercase` |
 | AC-18 – AC-21 | measured | acceptance run, recorded in the PR that closes them | — |
 
 The measured criteria reuse SPEC-0028's method: load every packaged page in Chromium,
@@ -406,7 +422,11 @@ Two PRs, each revertable alone in reverse order:
    strings and the prompt sentence. It reads a default and a lock from
    `assets/config.json` if present. It merges after SPEC-0028's reader PR.
 2. **Default and lock** (AC-14 to AC-17): schema, export, import, Studio types, and the
-   `config.yaml` and `docs/WEBPUB_EXPORT.md` examples.
+   `config.yaml` example.
+
+The preview override in AC-15 travels through the export service's generic merge of
+captured settings (`export-service.ts`), which needs no uppercase-specific code; the
+re-export half of AC-16 relies on the existing round-trip path for `defaultSettings`.
 
 No flag and no migration. A book exported earlier gains the setting when it is exported
 again.
