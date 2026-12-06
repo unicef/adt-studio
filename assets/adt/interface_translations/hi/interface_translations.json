@@ -86,7 +86,7 @@
     "tutorial-step-1-content": "इस बटन के माध्यम से आप पुस्तक के अध्यायों और अभ्यासों तक पहुँच सकते हैं।",
     "tutorial-step-2-content": "पुस्तक के विभिन्न पृष्ठों के माध्यम से नेविगेट करने के लिए तीरों का उपयोग करें।",
     "tutorial-step-3-content": "आप यहां सीखने के उपकरण सक्रिय कर सकते हैं जैसे:<br><br>🤓 आसान पढ़ाई<br>🔊 पाठ से वाणी<br>✋ संकेत भाषा<br>🤖 एआई व्याख्याएँ<br>🔤 शब्दावली",
-    "tutorial-step-announcement": "ट्यूटोरियल चरण {{currentStep}} का {{totalSteps}}: {{stepContent}}",
+    "tutorial-step-announcement": "ट्यूटोरियल, {{totalSteps}} में से चरण {{currentStep}}: {{stepContent}}",
     "tutorial-welcome-announcement": "इस पुस्तक के सुलभ प्रारूप में आपका स्वागत है। कीबोर्ड शॉर्टकट उपलब्ध हैं: पृष्ठों के बीच नेविगेट करने के लिए Alt प्लस Shift प्लस तीर, सुलभता मेनू खोलने और बंद करने के लिए Alt प्लस Shift प्लस A, नेविगेशन खोलने और बंद करने के लिए Alt प्लस Shift प्लस X। एक संक्षिप्त ट्यूटोरियल आपको उपलब्ध कार्यों के माध्यम से मार्गदर्शन करेगा।",
     "tutorial-welcome-content": "इसके नए सुलभ प्रारूप में!",
     "tutorial-welcome-emoji-label": "हाथ हिलाते हुए इमोजी",

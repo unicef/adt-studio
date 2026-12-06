@@ -14,8 +14,8 @@ import { describe, expect, it } from "vitest"
  *
  * It also fails when the runtime reads a literal key that `en` lacks: those
  * keys exist in no catalog, so every language shows the code's English
- * fallback. This checks mechanics only (keys, empties, `${placeholders}`). It
- * never judges or produces translations.
+ * fallback. This checks mechanics only (keys, empties, `${…}` and `{{…}}`
+ * placeholders). It never judges or produces translations.
  */
 const CATALOG_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -37,8 +37,12 @@ function readCatalog(locale: string): Record<string, unknown> {
   return JSON.parse(fs.readFileSync(file, "utf-8")) as Record<string, unknown>
 }
 
+/** Both placeholder styles the catalogs use: `${name}` (runtime `t()`) and
+ *  `{{name}}` (the tutorial announcements). */
 function placeholders(value: string): string[] {
-  return [...value.matchAll(/\$\{(.*?)\}/g)].map((match) => match[1]).sort()
+  return [...value.matchAll(/\$\{(.*?)\}|\{\{(.*?)\}\}/g)]
+    .map((match) => (match[1] !== undefined ? `\${${match[1]}}` : `{{${match[2]}}}`))
+    .sort()
 }
 
 const en = readCatalog("en") as Record<string, string>
@@ -91,7 +95,7 @@ describe("reader interface catalogs", () => {
     expect([...missing].sort(), "add these keys to en and every catalog").toEqual([])
   })
 
-  it.each(locales)("%s keeps every ${placeholder} of en", (locale) => {
+  it.each(locales)("%s keeps every ${…} and {{…}} placeholder of en", (locale) => {
     const catalog = readCatalog(locale)
     const mismatched = Object.keys(en).filter((key) => {
       const value = catalog[key]
