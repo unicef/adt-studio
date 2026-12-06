@@ -25,17 +25,20 @@ already holds its number — check both before taking one
 
 SPEC-0002 was approved by @elasticsounds on 2026-11-01 within its agreed scope and
 explicit deferrals; see its [approval and follow-up record](SPEC-0002-manual-edit-preservation.md#approval-and-follow-up--2026-11-01).
-Live checkpoint on 2026-12-02: PR #880 merged on 2026-11-02 and PR #884 merged on
+Live checkpoint on 2026-12-06: PR #880 merged on 2026-11-02 and PR #884 merged on
 2026-11-23. Earlier pending-review and #884-before-#880 ordering statements are
 historical, not the current PR state or evidence that their order was followed.
 This is not release verification.
 
-The [#1204 Storyboard rerun amendment](SPEC-0002-manual-edit-preservation.md#storyboard-rerun-amendment--draft-2026-12-02)
+The [#1204 Storyboard rerun amendment](SPEC-0002-manual-edit-preservation.md#storyboard-rerun-amendment--draft-2026-12-06)
 is separately **draft**, as recorded in SPEC-0002's `amendments` front matter.
-The original approved status/approvers do not approve this proposal. It adds
-proposed authorship/consent rules and SB-AC-1–12; no new acceptance is completed.
-It depends on the reviewed contract before implementation and coordinates with
-#1205 selection/cache work without changing SPEC-0001.
+The original approved status/approvers do not approve this proposal. It records
+[Elias's A1–A4 decisions supplied by Kemal on 6 December](SPEC-0002-storyboard-product-decisions-2026-12-06.md),
+with proposed technical reconciliation and unchecked SB-AC-1–12. Alexey
+(@rechkunov) reviews the technical contract; Elias (@elasticsounds) gives amendment
+product sign-off before implementation. Preservation can ship before #1205;
+ordinary AI/missing work keeps current runner semantics until that separate
+selection/cache delivery. SPEC-0001 remains unchanged.
 
 SPEC-0001 product clarifications were ratified in October 16 review Note 7; its
 status remains `in-review` pending integration approval and final historical-book
