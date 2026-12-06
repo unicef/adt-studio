@@ -176,18 +176,23 @@ Sandboxed API, no app data touched.
     containing `url(` (a network request) or `content-` (text shown on the page) are
     refused.
   - **Studio's own framing or an edit.**
-    - **New exports.** Export records a fingerprint of each page's framing in the manifest
-      (`frozen.contentFrameFingerprints`, keyed by page href, next to
-      `pageHtmlFingerprints`). On import, framing that matches its fingerprint is Studio's.
+    - **New exports.** Export records each page's sanitized framing in the manifest
+      (`frozen.contentFrames`, keyed by page href, `null` for none, next to
+      `pageHtmlFingerprints`). On import, framing that matches the record is Studio's.
+      The record holds the framing itself, not a hash, so a page whose edit isn't kept
+      can go back to the framing Studio exported.
     - **Older exports, without that record.** The framing counts as Studio's when the
       whole page matches its `pageHtmlFingerprints` entry.
     - **Anything else counts as edited.** That covers a page edited in any way on an older
       export, and an export with no fingerprints at all.
   - **What is kept.**
     - **Studio's own framing** is always kept.
-    - **Edited framing** is kept only when the author ticks "Keep page layouts edited
+    - **Edited framing** is kept only when the author turns on "Keep page layouts edited
       outside Studio (N pages)" in the import review. The choice is off by default, and
       the review lists the pages.
+    - **Edited framing not kept.** The page goes back to the framing Studio exported,
+      from the manifest record. On an older export without the record that framing is
+      unknown, so the page gets Studio's bare wrapper, as before this spec.
     - The choice is recorded with the import. A later projection replay keeps or drops
       the same edits.
   - **Flipping OQ-1.** If OQ-1 is decided the other way, a single constant
@@ -198,12 +203,15 @@ Sandboxed API, no app data touched.
       `<section>`, in the page's `web-rendering` HTML. That is the shape Studio's own
       renders have, so export, Preview, the editor and screenshots use it unchanged.
     - **Step-by-step activities:** they replace the stored HTML when the page renders
-      (`web.ts:647-656`, and the same in `adt-preview.ts`). The renderer then wraps
-      their output in the stored wrapper.
+      (`web.ts:647-656`, and the same in `adt-preview.ts`), and Studio exports them with
+      a bare wrapper. So an unedited round trip has nothing to keep. Phase 1 doesn't
+      keep edited framing on them: rendering them inside a stored wrapper would also
+      change books that were never imported.
     - **Quiz pages:** an optional `contentFrame` on the quiz (`Quiz` in `@adt/types`).
       `renderQuizHtml` uses it in place of the template's `#content` classes. Studio's own
-      quiz framing is the template, so it is never stored. Only edited, opted-in framing
-      is.
+      quiz framing is the template, so it is never stored, and an older export never
+      freezes an older template. Only edited, opted-in framing is stored. Framing equal
+      to the current template never counts as edited.
     - A framing left with no attributes isn't stored, because the editor treats a bare
       wrapper as scaffolding (`iframe-html.ts:56`).
   - **Unchanged pages.** Pages with no `<section>` (`html.ts:432`) and fixed-layout pages
@@ -257,13 +265,14 @@ Sandboxed API, no app data touched.
 ## Impact map (phase 1)
 
 - **Packages and files:**
-  - `packages/pipeline/src/adt-round-trip/html.ts`: reading the framing, sanitizing it,
-    the fingerprint, and the wrapper.
-  - `packages/pipeline/src/adt-round-trip/manifest.ts`: `contentFrameFingerprints`.
-  - `packages/pipeline/src/packaging/web.ts`: the wrapper around step-by-step output, and
-    `contentFrame` in `renderQuizHtml`.
+  - `packages/pipeline/src/adt-round-trip/content-frame.ts` *(new)*: reading the framing,
+    sanitizing it, the fingerprint, and the wrapper.
+  - `packages/pipeline/src/adt-round-trip/manifest.ts`: `contentFrames`.
+  - `packages/pipeline/src/packaging/web.ts`: `contentFrame` in `renderQuizHtml`.
   - `packages/types`: `ContentFrame`, `Quiz.contentFrame`, and the manifest field.
   - `apps/api/src/services/adt-import/`:
+    - `content-frames.ts` *(new)*: which framing is Studio's, which was edited, what is
+      kept;
     - the seed (`storyboard.ts`, `features.ts`, `seedImportedAdtProject.ts`);
     - `quiz.ts`, `projection.ts` (version 7), `project-import.ts`, `preview.ts`;
     - the import record (`source.ts`).
@@ -276,7 +285,8 @@ Sandboxed API, no app data touched.
   - Layer rule: Studio sends the choice through the API.
 - **Manifest compatibility:**
   - `frozen` is strict, so an older Studio rejects a manifest with the new field.
-    `imageAltFingerprints` was added the same way.
+    `imageAltFingerprints` was added the same way. The record is small: one class list
+    per page.
   - Exports from before this change have no record and use the page-fingerprint rule.
 - **Docs:**
   - The bundle's `AGENTS.md` template (`assets/AGENTS.md.liquid`) says that `#content`
@@ -299,8 +309,7 @@ Phase 1:
 
 - [ ] AC-1: Importing an unedited Studio export and exporting it again gives every reading,
   activity and quiz page the same `#content` class list (transient classes aside),
-  `style` and `data-background-color` as the original export. That includes a
-  step-by-step activity page.
+  `style` and `data-background-color` as the original export.
 - [ ] AC-2: For that round trip, at 1280×860, each page's `#content` box (x and width) is
   within 1 px of the original page's.
 - [ ] AC-3: The framing is sanitized. These are dropped:
@@ -311,14 +320,15 @@ Phase 1:
 
   A `<main id="content">` becomes a `<div>` wrapper with its classes. A framing with
   nothing left isn't stored. No framing attribute makes the import fail.
-- [ ] AC-4: Export records `frozen.contentFrameFingerprints` for every page. Import tells
+- [ ] AC-4: Export records `frozen.contentFrames` for every page. Import tells
   Studio's framing from an edited one:
   - by that record;
   - without the record, by the page fingerprint;
   - with no fingerprints at all, the framing counts as edited.
-- [ ] AC-5: Without the opt-in, an edited `#content` framing isn't kept: reading pages
-  export Studio's bare wrapper and quiz pages the template's, as before this spec. The
-  page's unedited content still imports.
+- [ ] AC-5: Without the opt-in, an edited `#content` framing isn't kept. A reading page
+  goes back to the framing Studio exported, or to Studio's bare wrapper when the export
+  didn't record it. A quiz page goes back to the template. The page's content still
+  imports.
 - [ ] AC-6: With the opt-in, an edited framing is kept on reading, activity and quiz pages,
   and survives export.
 - [ ] AC-7: The import review offers the choice only when at least one page's framing was
@@ -327,7 +337,8 @@ Phase 1:
   and `sq`.
 - [ ] AC-8: An older import nobody changed is projected again (projection version 7), as
   new versions. It gets Studio's own framing back and no edited framing.
-- [ ] AC-9: A quiz's `contentFrame` survives a quiz edit saved through the quizzes route.
+- [ ] AC-9: A quiz's `contentFrame` is part of the quiz schema that the quizzes route
+  validates on save, so an edit doesn't strip it.
 - [ ] AC-10 (pins #1198): An imported book keeps the archive's reader defaults and locks.
   Both a later change to the book's `default_settings`/`locked_settings` and a default
   chosen at export time override them in `assets/config.json`.
@@ -339,15 +350,15 @@ Phase 2 (D2) and phase 3 (D3–D8) add their criteria when they are amended in.
 
 | AC | Level | Test file | Test title |
 |----|-------|-----------|------------|
-| AC-1, AC-5, AC-6 | API integration | `apps/api/src/services/adt-import/__tests__/page-framing.test.ts` *(new)* | `AC-1: …`, `AC-5: …`, `AC-6: …` |
+| AC-1, AC-5, AC-6 | API integration | `apps/api/src/services/adt-import/__tests__/page-framing.test.ts` *(new)*; AC-1 also in `reexport.integration.test.ts` (runs against `develop` too) | `AC-1: …`, `AC-5: …`, `AC-6: …` |
 | AC-2 | sandbox reproduction, Playwright at 1280×860; the SPEC-0029 suite once it lands | report evidence | — |
 | AC-3 | unit | `packages/pipeline/src/__tests__/imported-content-frame.test.ts` *(new)* | `AC-3: …` |
 | AC-4 | unit + API integration | `imported-content-frame.test.ts`, `page-framing.test.ts` | `AC-4: …` |
 | AC-7 | API integration + component | `page-framing.test.ts`, `apps/studio/src/components/import/ImportReview/EditedLayoutChoice.test.tsx` *(new)* | `AC-7: …` |
 | AC-8 | API integration | `page-framing.test.ts` | `AC-8: …` |
-| AC-9 | API integration | `page-framing.test.ts` | `AC-9: …` |
+| AC-9 | schema | `page-framing.test.ts` | `AC-9: …` |
 | AC-10 | API integration | `page-framing.test.ts` | `AC-10: …` |
-| AC-11 | API integration | the existing fixed-layout round-trip tests | `AC-11: …` |
+| AC-11 | API integration | the existing fixed-layout round-trip tests (unchanged, still green) | — |
 
 ## Rollout
 
