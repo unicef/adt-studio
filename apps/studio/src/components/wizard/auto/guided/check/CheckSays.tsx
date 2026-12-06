@@ -11,7 +11,7 @@ import { useBookCreation } from "../../../core/useBookCreation"
 import type { Derived } from "../shared/useAnswers"
 import { Chip } from "../shared/bubbles"
 import { ASK_WHY, KIND_SAYS, QUESTION_SHORT } from "../shared/words"
-import { confirmedVariety, LARGE_BOOK, screenFacts, type ScreenId } from "./screens"
+import { activitiesQuestions, confirmedVariety, LARGE_BOOK, screenFacts, type ScreenId } from "./screens"
 import { useBookLanguage } from "./screens/LanguageScreen"
 import { sampleRange, sampleWhy, useFirstBook } from "./sample"
 import { orderedRange } from "./screens/pageRange"
@@ -164,11 +164,10 @@ function Says({ rec, derived, screen, file, pageCount }: Props) {
   if (screen === "spreads") return <SpreadsSays derived={derived} />
   if (screen === "pages") return <PagesSays rec={rec} pageCount={pageCount} />
   if (screen === "activities") {
-    const facts = screenFacts(rec, derived.current, "activities").map((f) => f.id)
-    const rule = facts.includes("exercises") ? derived.fromAnswers.activitiesGenerator?.rule : derived.fromAnswers.figureExtraction?.rule
+    const { facts, stacked } = activitiesQuestions(rec, derived.current)
+    const rule = facts.some((f) => f.id === "exercises") ? derived.fromAnswers.activitiesGenerator?.rule : derived.fromAnswers.figureExtraction?.rule
     // Several questions on the screen: say which one is asked.
-    const several = facts.length > 1 || derived.fromAnswers.preset?.value === "textbook"
-    const which = ask && asked && several ? i18n._(QUESTION_SHORT[asked.id]!) : null
+    const which = ask && asked && stacked ? i18n._(QUESTION_SHORT[asked.id]!) : null
     return <p>{ask ? i18n._(ask) : why(rule)}{which && <> {t`It's this question: “${which}”.`}</>}</p>
   }
   return <NameSays />

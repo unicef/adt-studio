@@ -63,11 +63,6 @@ export function SectioningPick({ rec, chat, file }: { rec: SetupRecommendation; 
   )
 }
 
-/** Whether Activities asks how pages are split: school books (the only kind split into parts). */
-export function asksSectioning(chat: Answers): boolean {
-  return chat.derived?.fromAnswers.preset?.value === "textbook"
-}
-
 /** The mode's picture (public/add-book/sectioning-*.png), with the stage's diagram until it loads. */
 function ModeArt({ mode }: { mode: (typeof MODES)[number] }) {
   return <Illustration name={`sectioning-${mode}`} fallback={<ModeDiagram mode={mode} />} />

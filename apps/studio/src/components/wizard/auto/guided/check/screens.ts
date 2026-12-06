@@ -52,6 +52,17 @@ export function screenFacts(rec: SetupRecommendation, answers: FactAnswers, scre
   return ids.map(fact).filter((f): f is SetupFact => !!f)
 }
 
+/**
+ * What the Activities screen asks: its facts, and for a school book (the only kind split into parts)
+ * how each page is split. With more than one question they're `stacked`: the screen's name is its
+ * title, the assistant speaks once under it, and each question is a sub-heading.
+ */
+export function activitiesQuestions(rec: SetupRecommendation, answers: FactAnswers): { facts: SetupFact[]; sectioning: boolean; stacked: boolean } {
+  const facts = screenFacts(rec, answers, "activities")
+  const sectioning = settingsFor(rec, answers).preset?.value === "textbook"
+  return { facts, sectioning, stacked: facts.length + (sectioning ? 1 : 0) > 1 }
+}
+
 /** Sure: the engine asked nothing on this screen, so it opens on its pick with "Looks right". */
 export function screenSure(rec: SetupRecommendation, answers: FactAnswers, screen: ScreenId): boolean {
   return !screenFacts(rec, answers, screen).some((f) => f.ask)

@@ -22,14 +22,13 @@ import { ErrorDetails } from "../../errors/ErrorState"
 import type { CreateRun } from "../shared/useCreateRun"
 import { PagesScreen } from "./screens/PagesScreen"
 import { SpreadsScreen } from "./screens/SpreadsScreen"
-import { activityFacts, bookLanguage, confirmedVariety, screenFacts, screenSure, type ScreenId } from "./screens"
+import { activitiesQuestions, activityFacts, bookLanguage, confirmedVariety, screenFacts, screenSure, type ScreenId } from "./screens"
 import { focusVariety, varietyMissing } from "./screens/LanguageChoice"
 import { layoutAsked } from "./screens/LookDecision/decide"
 import { useStore } from "@tanstack/react-form"
 import { useWizardForm } from "../../../core/wizardForm"
 import type { Check } from "./useCheck"
 import { screenTitle } from "./words"
-import { asksSectioning } from "./SectioningPick"
 
 const HEADING = "gd-check-title"
 
@@ -203,7 +202,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
   // Thinking only while it is being set up; set up with something left to do, it is back to its hello pose.
   const cheer = kind === "started" || kind === "split"
   // Two questions on Activities: the screen's name is its title, the assistant speaks once under it, and each question is a sub-heading.
-  const titled = at === "pages" || (at === "activities" && facts.length + (asksSectioning(chat) ? 1 : 0) > 1)
+  const titled = at === "pages" || (at === "activities" && activitiesQuestions(rec, derived.current).stacked)
   let body: ReactNode = null
   if (at === "kind") body = <KindScreen rec={rec} chat={chat} file={file} />
   else if (at === "language") body = <LanguageScreen rec={rec} missing={noVariety} />

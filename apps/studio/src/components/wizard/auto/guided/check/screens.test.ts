@@ -5,7 +5,7 @@ import spread from "../../engine/fixtures/spread-no-questions.json"
 import textbook from "../../engine/fixtures/textbook.json"
 import twoQuestions from "../../engine/fixtures/two-questions.json"
 import { proposedAnswers } from "../../engine/answers"
-import { bookLanguage, CHECK_START, checkScreens, moveCheck, screenFacts, screenOf, screenSure, shownScreen, type CheckState, type ScreenId, confirmedVariety } from "./screens"
+import { activitiesQuestions, bookLanguage, CHECK_START, checkScreens, moveCheck, screenFacts, screenOf, screenSure, shownScreen, type CheckState, type ScreenId, confirmedVariety } from "./screens"
 
 // The macros aren't compiled under vitest; the preset constants use them.
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings.join("") }) }))
@@ -141,5 +141,26 @@ describe("the found variety", () => {
     expect(confirmedVariety(withLang("es-UY", "ai", null))).toBeNull()
     expect(confirmedVariety(withLang("en-US", "pdf-tag", "en-US"))).toBeNull()
     expect(confirmedVariety(withLang("es", "ai", "es"))).toBeNull()
+  })
+})
+
+describe("what Activities asks", () => {
+  const ask = (rec: SetupRecommendation) => activitiesQuestions(rec, proposedAnswers(rec))
+  it("stacks a school book's one fact with how each page is split", () => {
+    // Only the exercises question left on the screen (no labelled-pictures fact in this reading).
+    const rec = as({ ...textbook, facts: textbook.facts.filter((f) => f.id !== "diagrams") })
+    const q = activitiesQuestions(rec, proposedAnswers(as(textbook)))
+    expect(q.facts.map((f) => f.id)).toEqual(["exercises"])
+    expect(q.sectioning).toBe(true)
+    expect(q.stacked).toBe(true)
+  })
+  it("stacks a school book's two facts and its split question", () => {
+    expect(ask(as(textbook))).toMatchObject({ sectioning: true, stacked: true })
+  })
+  it("doesn't stack a story asked only about labelled pictures", () => {
+    const q = ask(as(twoQuestions))
+    expect(q.facts.map((f) => f.id)).toEqual(["diagrams"])
+    expect(q.sectioning).toBe(false)
+    expect(q.stacked).toBe(false)
   })
 })
