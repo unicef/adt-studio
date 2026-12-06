@@ -962,7 +962,7 @@ separate action after saving. #619 and #626 remain background/deferred.
 
 The [SPEC-0001 amendment](specs/SPEC-0001-per-section-staleness.md#1205-storyboard-amendment)
 records Elias's decision supplied by Kemal on 6 December 2026 (no public comment
-URL supplied). The concrete amendment is prepared for a separate draft PR: Alexey
+URL supplied). The concrete amendment is in review in [draft PR #1309](https://github.com/unicef/adt-studio/pull/1309): Alexey
 (@rechkunov) reviews the technical contract and Elias (@elasticsounds) gives product
 sign-off. Supplied product direction is not approval of this document.
 

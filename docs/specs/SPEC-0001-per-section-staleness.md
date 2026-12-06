@@ -11,7 +11,8 @@ created: 2026-09-10
 updated: 2026-12-06
 amendments:
   - issue: "#1205"
-    status: draft
+    status: in-review
+    prs: ["#1309"]
     approvers: []
     technical_reviewer: "@rechkunov"
     product_reviewer: "@elasticsounds"
@@ -21,7 +22,7 @@ amendments:
 ## Decision under review
 
 **Current amendment:** [#1205 Storyboard reuse and fresh section Re-render](#1205-storyboard-amendment)
-is prepared for a draft PR with no amendment approvers. Elias's product decisions,
+is in review in [draft PR #1309](https://github.com/unicef/adt-studio/pull/1309), with no amendment approvers. Elias's product decisions,
 supplied by Kemal on 6 December 2026, are recorded below; review of this concrete
 amendment and implementation authorization remain pending. PR #879 merged
 on 2026-10-22; its inherited `in-review` metadata and dated acceptance limitations
@@ -578,8 +579,9 @@ This supersedes the unpublished 2 December amendment proposal, including its
 AC-17–38 and S1–S9 plan. Original AC-1–16 and the delivered catalog contract above
 are unchanged. The immediate contract is **Storyboard B1/B3/B4/B5**; the later-work
 ledger below preserves the rest of [#1205](https://github.com/unicef/adt-studio/issues/1205).
-This is a documentation-only draft prepared for a separate PR, not implementation
-or acceptance evidence. Publication is held at Kemal's request.
+This is a documentation-only amendment in [draft PR #1309](https://github.com/unicef/adt-studio/pull/1309),
+not implementation or acceptance evidence. Its lifecycle status is `in-review`;
+the GitHub PR remains draft and requires the named human reviews.
 
 ### A1. Decision source, review and delivery order
 

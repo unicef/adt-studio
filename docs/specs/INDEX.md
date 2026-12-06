@@ -10,7 +10,7 @@ already holds its number — check both before taking one
 
 | Spec      | Title                                                           | Status | Owner       | Needed by |
 |-----------|-----------------------------------------------------------------|--------|-------------|-----------|
-| [SPEC-0001](SPEC-0001-per-section-staleness.md) | Catalog-based freshness and scoped regeneration | in-review | @ksokolovic | Block 1; #1205 amendment draft |
+| [SPEC-0001](SPEC-0001-per-section-staleness.md) | Catalog-based freshness and scoped regeneration | in-review | @ksokolovic | Block 1; #1205 amendment in-review (draft #1309) |
 | [SPEC-0002](SPEC-0002-manual-edit-preservation.md) | Manual-edit preservation for translation, quiz, sectioning, TOC | approved | @ksokolovic | Block 1   |
 | [SPEC-0003](SPEC-0003-sectioning-modes.md) | Sectioning modes — B1 generation preferences and safe publication | approved | @ksokolovic | Approver: @gbergengruen; Block 1; fresh CLI only; PR acceptance pending; B2 deferred |
 | SPEC-0004 | Style guide, Styles panel, token-enforced rendering             | draft  | TBD         | Block 2   |
@@ -33,7 +33,8 @@ status remains `in-review` pending integration approval and final historical-boo
 acceptance. Development verification is not release verification.
 PR #879 is merged; those statements preserve its recorded acceptance limits.
 The [#1205 Storyboard amendment](SPEC-0001-per-section-staleness.md#1205-storyboard-amendment)
-is **draft, prepared for a separate PR**, with no amendment approvers or implementation.
+is **in-review in [draft PR #1309](https://github.com/unicef/adt-studio/pull/1309)**, with no amendment
+approvers or implementation.
 It records Elias's decisions supplied by Kemal on 6 December 2026 and limits
 immediate work to B1/B3/B4/B5 after #1204 Storyboard preservation. Alexey
 (@rechkunov) reviews the technical contract; Elias (@elasticsounds) gives product

@@ -1,9 +1,11 @@
 # SPEC-0001 / #1205 design review — 6 December 2026
 
 This is documentation/source inspection, not implementation or acceptance evidence.
-The amendment is **draft**, has **no approvers**, and has no application changes.
-Kemal's latest instruction holds publication until later review: no push, PR
-creation/edit, review request, comment or merge was performed by this continuation.
+The amendment is **in-review in [draft PR #1309](https://github.com/unicef/adt-studio/pull/1309)**,
+has **no approvers**, and has no application changes. Kemal lifted the earlier
+publication hold on 6 December and authorized this draft PR and review requests.
+Alexey (@rechkunov) and Elias (@elasticsounds) were requested for technical review
+and product sign-off respectively. No merge or release is authorized.
 
 ## Checkout and baseline
 
@@ -136,9 +138,12 @@ completed a read-only consultation; this worker read its full actual output:
 and successful result JSONL all identify **`claude-fable-5-2`**, session
 `7bcc0f97-d9de-46b1-858f-2a25c6335a4d`, exit 0. No substitute model or new consultation
 was invoked here. Original outputs remain in the coordinator's
-`consultation-20261206/authenticated-reviews/` evidence. This is advisory source
-review, not runtime verification or human approval; focused recheck of the amended
-local candidates remains pending.
+`consultation-20261206/authenticated-reviews/` evidence. Focused recheck
+`recheck-planning-20261206T114550597359Z.review.md` completed successfully against
+`8ba5876daf3f8ab458066007f4e6d8ea7739a1f1`; initialization/result metadata confirmed
+`claude-fable-5-2`, session `99772b43-c2f3-4602-b552-26488c0dfe90`. It found no
+material remaining #1205 contradiction; F2/F3/F7(b)/F8/F10/F11 are resolved. This
+is advisory source review, not runtime verification or human approval.
 
 ## Fable review reconciliation
 
@@ -182,7 +187,19 @@ placeholder. Local output: `20261206/documentation-check.json` in the worker's
 source-review evidence directory; no check marks an implementation AC complete.
 
 No runtime tests, build/typecheck, UI/Lingui commands, benchmark or live-provider
-checks are claimed for this documentation-only change. Hosted CI has not run for
-this unpublished branch. Technical approval, product sign-off and release
-acceptance remain pending and distinct. Publication and reviewer requests are
-held by Kemal's latest instruction; the proposed PR body is prepared locally.
+checks are claimed for this documentation-only change. Hosted CI results for the
+final published head must be inspected separately from this source-check record.
+Technical approval, product sign-off and release acceptance remain
+pending and distinct.
+
+## Publication lifecycle follow-up
+
+Published the reviewed contract head
+`8ba5876daf3f8ab458066007f4e6d8ea7739a1f1` as draft PR #1309 targeting `develop`
+at `3fef211880b89ce42c23abc5502a809f900b730e`; requested both named reviewers.
+SDD §4 defines `in-review` as an open PR. The metadata-only follow-up therefore
+updates the amendment status/PR link, INDEX/context/ADR references and this review
+record, and removes the superseded publication hold. It preserves the original
+SPEC-0001 metadata separately, every contract paragraph in A1–A7, original
+AC-1–16 and unchecked AC-17–28. The PR remains draft; no application code,
+implementation acceptance, issue closure, human approval or release is implied.

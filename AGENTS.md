@@ -40,7 +40,7 @@ for every PR. Resolve an uncertain lane at triage before implementation.
 | If the task touches…        | Read first                                                                          |
 |-----------------------------|-------------------------------------------------------------------------------------|
 | an entity, save, regenerate | docs/ARCHITECTURE.md#book-directory-structure (an `#entities` section is planned), docs/INVARIANTS.md |
-| staleness, re-render, cache | docs/specs/SPEC-0001-per-section-staleness.md (merged #879; #1205 Storyboard amendment is draft, not implementation approval) |
+| staleness, re-render, cache | docs/specs/SPEC-0001-per-section-staleness.md (merged #879; #1205 Storyboard amendment is in-review in draft #1309, not implementation approval) |
 | sectioning, reading order   | docs/specs/SPEC-0003-sectioning-modes.md (approved), #834                            |
 | a prompt under prompts/     | docs/PROMPTS.md (planned; prompt contracts), the prompt validator                   |
 | the reader (adt-runtime)    | docs/ARCHITECTURE.md#runtime (planned), docs/SECURITY_MODEL.md (planned)            |
