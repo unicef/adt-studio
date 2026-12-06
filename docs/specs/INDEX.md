@@ -35,9 +35,15 @@ is separately **in-review**, as recorded in SPEC-0002's `amendments` front matte
 Its GitHub PR remains draft and the amendment is unapproved.
 The original approved status/approvers do not approve this proposal. It records
 [Elias's A1–A4 decisions supplied by Kemal on 6 December](SPEC-0002-storyboard-product-decisions-2026-12-06.md),
-with proposed technical reconciliation and unchecked SB-AC-1–12. Alexey
+with concrete proposed API/storage/delivery rules and unchecked SB-AC-1–12
+(including separately checkable children of 6/8/10). Alexey
 (@rechkunov) reviews the technical contract; Elias (@elasticsounds) gives amendment
-product sign-off before implementation. Preservation can ship before #1205;
+product sign-off before application publication/promotion. Kemal explicitly authorized local
+prototyping while review is pending; this scoped exception supplies no approval,
+acceptance or blanket implementation authorization to other implementers. PR
+[#1310](https://github.com/unicef/adt-studio/pull/1310) remains draft with technical
+changes requested; explicit agreement on feature-branch promotion is pending.
+Preservation can ship before #1205;
 ordinary AI/missing work keeps current runner semantics until that separate
 selection/cache delivery. SPEC-0001 remains unchanged.
 

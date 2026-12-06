@@ -6,7 +6,14 @@ owner: "@ksokolovic"
 approvers: ["@elasticsounds"]
 issues: ["#736", "#144", "#1204"]
 prs: ["#880"]
-amendments: [{ issue: "#1204", status: in-review, approvers: [] }]
+amendments:
+  - issue: "#1204"
+    status: in-review
+    prs: ["#1310"]
+    approvers: []
+    technical_reviewer: "@rechkunov"
+    product_reviewer: "@elasticsounds"
+    implementation: local-prototype
 adr: ""
 created: 2026-09-21
 updated: 2026-12-06
@@ -438,20 +445,14 @@ spec, ADR-024, the prerequisite PR or a release.
 
 ## Storyboard rerun amendment — DRAFT, 2026-12-06
 
-**Owner:** @ksokolovic. **Issue:** [#1204](https://github.com/unicef/adt-studio/issues/1204),
-starting with [#144](https://github.com/unicef/adt-studio/issues/144).
-**Lane:** spec amendment: saved authorship and replacement semantics affect
-invariants 2, 3, 5, 8 and 9. This uses ADR-024's protection/freshness separation
-and ADR-025's publication boundaries, with no history-deletion exception.
-**Reviewers:** Alexey (@rechkunov), technical; Elias (@elasticsounds), product.
-
-[Elias's A1–A4 decisions, supplied by Kemal on 6 December](SPEC-0002-storyboard-product-decisions-2026-12-06.md),
-supersede conflicting recommendations in the 2 December draft and November PDF.
-They are recorded product decisions, not fabricated public comments or approval
-of this complete amendment. The amendment remains an **unapproved draft** pending
-the named reviews; original SPEC-0002 approval is separate. Its lifecycle is
-`in-review` for the open PR under the SDD process; the GitHub PR remains draft. Merge the reviewed contract
-before implementing it. The historical #880 sequencing override does not apply.
+**Lane:** spec amendment for [#1204](https://github.com/unicef/adt-studio/issues/1204),
+starting with #144: authorship/replacement affect invariants 2, 3, 5, 8 and 9.
+Apply ADR-024 protection/freshness separation and ADR-025 publication; no
+history-deletion exception. [Supplied A1–A4 decisions](SPEC-0002-storyboard-product-decisions-2026-12-06.md)
+supersede conflicting older recommendations. [INDEX](INDEX.md) records reviewers
+and lifecycle; original approval does not approve this amendment. The local-development
+exception and review gates are recorded there; application publication/promotion
+still require the reviewed contract and the delivery gate below.
 
 Preservation is the first independent delivery. Ordinary generated/missing work
 continues through the current runner until #1205 changes its eligibility/cache
@@ -493,8 +494,7 @@ workstream; this amendment adds no timecode authorship policy.
 The supplied reply settles the four original product questions. Technical review
 must check merge invalidation evidence, generated-version restore eligibility and
 all existing UI/API entry points. Auxiliary copy below is concrete draft wording
-for review; exact Elias quotations are identified. Neither an automated review nor
-this ledger substitutes for Alexey's review or Elias's amendment sign-off.
+for review; exact Elias quotations are identified. Reviewer gates remain in [INDEX](INDEX.md); this ledger is not approval.
 
 ### Existing controls and exact wording
 
@@ -526,6 +526,8 @@ existing badge, button, loading/error and no-baseline strings are reused.
 | Same dialog via `handleMergeSection` for a same-page merge | Scope-specific draft wording: **“Page {pageNumber} has manual edits. Edits in the sections being merged will be lost.”** Unknown: **“Page {pageNumber} may have manual edits. Edits in the sections being merged will be lost.”** Add **“Other sections keep their edits. Previous versions stay in history.”** These are the scoped adaptations of Elias's merge sentence; do not imply the rest of the page is replaced |
 | Same-page merge without an automatic render, existing consequence line; failed automatic rerender, existing error surface | **Only for targets that support section Re-render**, replace the ordinary-stage-run guidance with **“The sections will be combined locally. When a provider is available, use Re-render on the combined section.”** On a failed automatic rerender show **“The sections were combined, but re-rendering failed. Use Re-render on the combined section to try again. Previous versions stay in history.”** Retain the combined result, siblings and page protection; do not silently swallow failure or send the user to a stage run that keeps this page |
 | Same-page merge with section Re-render unsupported; existing consequence/error surface, HTML control and `VersionPicker` | For a custom activity **with retained editable HTML**, use **“Re-render is unavailable for this custom activity. Use ‘View HTML source’ to edit the combined content. Previous versions stay in history.”** For fixed layout, use **“This page uses fixed layout. To replace it, review the full-page choices in the Storyboard re-run dialog. Previous versions stay in history.”** If neither recovery action is supported, use **“Section Re-render is unavailable for this content. Review saved versions in version history.”** Do not offer an absent HTML editor, enable unsupported rendering, auto-select replacement boxes or imply a guaranteed compatible history restore |
+| Same-page merge while a previous cross-page operation already left this page merge-invalidated | With supported automatic rendering: **“This page has no rendering and will be re-rendered automatically.”** Otherwise/on failure: **“This page has no rendering. Run Storyboard to render it again. Previous versions stay in history.”** Returned page-scope continuation replaces only this already-invalidated page, not a protected sibling page; no unsupported custom/fixed bypass |
+| Existing `VersionPicker` error toast for unsafe manual/unknown/generated history | **“This saved Storyboard version cannot be safely restored with this page’s current sections and layout.”** under `STORYBOARD_RESTORE_UNSAFE`; this is auxiliary copy, distinct from generated Revert’s exact unavailable messages |
 | Same merge dialog, existing “cannot be undone” sentence | Replace the overbroad text with **“Are you sure you want to {mergeAction}?”** followed by the existing structural consequence, scoped authorship disclosure and history sentence. Retained version history is not a promise of one-click atomic undo of both pages |
 | [`SectioningOverview`](../../apps/studio/src/components/pipeline/stages/storyboard/components/SectioningOverview.tsx) `onConfirmMerge` → `onConfirmAction` / `confirmDialog` → local `ConfirmDialog` (**“Cancel”** / **“Continue”**) | Apply the same exact same-page/cross-page disclosures, history sentence and “Are you sure you want to {mergeAction}?” replacement above. This is its existing merge confirmation, with no new title/dialog. Bind both participants and fail closed on unavailable protection data; the generic delete confirmation is outside this copy change. Overview currently merges and invalidates queries without automatically rerendering: same-page uses the supported/unsupported recovery copy above; cross-page uses **“Both pages lose their rendering. Run Storyboard to render them again. Previous versions stay in history.”** Do not promise an automatic render this caller does not request |
 | Existing whole-stage rerun dialog on an actual fixed/reflowable switch | No checkboxes. **“Switching layout rebuilds every page in this book's active page range. All pages are replaced only after the complete rebuild succeeds.”** **“Pages edited manually: {pageNumbers}”** when any; **“Pages made before edits were tracked: {count}”** (including zero). Keep **“Cancel”** / **“Re-run”**. The same button confirms the entire required replacement window |
@@ -597,7 +599,13 @@ generated Revert baseline. Preserve imported source bytes/history; record the
 protected classification in the current version/projection, without rewriting
 history. This includes [`seedImportedStoryboard`](../../apps/api/src/services/adt-import/seed/storyboard.ts)
 and replay/projection paths. Opening or reopening the same intact book is not a
-new import and must not relabel or regenerate its stored pages. Later deliberate
+new import and must not relabel or regenerate its stored pages. An intact Project
+backup/archive copying the complete database, selected versions, project identity,
+history and media is this portable-book reopen case; copied transient receipts
+are invalid in the new book instance/path. Exported ADT seeding and intentional
+part/page projection are import boundaries even when they originated in this app.
+This compatibility distinction is a concrete technical proposal for normal review,
+not permission to trust a projected incoming `ai` claim. Later deliberate
 editing, Revert to a locally eligible baseline or confirmed whole-page generation
 follows the transitions above; importing does not create a permanent global lock.
 
@@ -627,12 +635,88 @@ does not silently save/discard drafts.
 
 #### B. Ordinary reruns and frozen consent
 
+##### Named schemas and transport contract
+
+Define the additive Zod schemas in `packages/types/src/storyboard-preservation.ts`.
+Existing [`AuthoredReplacement`](../../packages/types/src/content-authorship.ts)
+and `protectedReplacements` keep their Sectioning/TOC semantics unchanged.
+Do **not** widen that reset contract to `web-rendering`: Storyboard has two
+protection groups, section-owner replacement, merge continuations, history restore
+and all-window layout consent. A separate `StoryboardConsent` expresses those
+scopes without turning Sectioning's reset/`replaceManual` choice into a general
+Storyboard overwrite permission. All fields below are proposed API additions;
+local prototype code is not approval or delivered API behavior.
+
+| Schema/export | Fields and meaning |
+|---|---|
+| `StoryboardClassification` | `ai`, `manual`, `unknown`, `merge-invalidated`; missing is separate `exists: false`, not a fifth authorship |
+| `StoryboardPageProtection` | `pageId`, display `pageNumber`, `exists`, effective `classification`; nonnegative selected `renderingVersion`, `sourceVersion` (semantic Sectioning), `treeVersion`, `activityVersion`; stable `sectionIds`; `contentReceipt` and complete page `receipt` |
+| `StoryboardProtectionSnapshot` | `targetLayout: fixed \| reflowable`, `layoutSwitch`, `inputReceipt`, `configurationReceipt`, ordered active `pages`, `workCount` from the same protection/work planner |
+| `StoryboardConsent` | `action: stage \| layout-switch \| section \| merge \| unprune \| merge-render \| restore`, `inputReceipt`, optional `configurationReceipt`, selected `pages`, `sectionIds` (default `[]`), optional UUID `operationId` for the matching merge |
+| `StoryboardRenderOrigin` | `kind: stage \| editor \| assistant \| page-rerender \| section-rerender \| activity-regenerate \| unprune \| merge-render \| automatic`; `scope: page \| section`; optional trimmed `userInstruction` and separate `automaticInstruction` |
+| `StoryboardRenderRequest` | Internal/server-returned continuation `{pageId, origin, sectionIds, consent?}`; no client-created merge exemption |
+| `StoryboardRevertStatus` | `generatedVersion: positive integer \| null`, `unavailable: none \| unsafe \| null`, optional `protection` only on an explicit receipt read |
+
+Receipts are SHA-256 hex digests, re-derived by the server, never bearer authority
+from a supplied classification or version alone. Bind book instance/path/identity,
+actual and target layout, persisted window, source/content/settings and relevant
+prompt/template/style/font inputs. `configurationReceipt` supports the prospective
+Settings→acknowledged Save transition. A page guard's `treeVersion: 0` means no
+selected tree; it is **not** a persisted matching tree (see §C). Exact replay of
+unchanged state is not a standing preference; a successor version/scope/input
+invalidates the receipt. Duplicate or broadened scopes fail closed.
+
+All paths below are relative to `/books/:label`. The **same** consent schema uses
+`storyboardConsent` on stage/config/merge/restore and `consent` on render requests.
+The checkbox selections are the chosen server-classified page receipts: selecting
+the legacy group cannot authorize manual pages or vice versa. No replace-all flag.
+
+| Existing/new route | Request/response addition and compatibility |
+|---|---|
+| `GET /step-status?storyboardProtection=true` | Explicit action reads return `storyboardProtection`; routine status polling omits the expensive snapshot. Page-detail reads expose cheap `storyboardClassification` and `storyboardExists`, never replacement permission |
+| `POST /stages/run` | Optional `storyboardConsent`, action `stage` or `layout-switch`; existing run and Sectioning/TOC fields unchanged. Reject a Storyboard receipt attached to a combined run starting upstream; it cannot survive assumed future source writes |
+| `POST /pages/:pageId/re-render?sectionIndex=…` | Body `{origin?, consent?, targetSectionId?, prompt?}`. Index addresses the UI section; stable `targetSectionId` plus receipt/source versions prove its owner. Supported section replacement requires action `section`; missing-only unprune requires its exact owner and server-captured absence receipt, without another dialog |
+| `POST /pages/re-render` | `{pageIds, requests?: StoryboardRenderRequest[], consent?: StoryboardConsent}`. Requests must name exactly the distinct requested pages; returned cross-page merge continuations carry each operation-bound `consent`. Batch scope cannot bypass single-page admission |
+| `POST /pages/:pageId/sections/:sectionIndex/merge` and `/merge-cross-page` | Existing direction and `baseVersion` (plus neighbor `targetBaseVersion`) with required `storyboardConsent`, action `merge`; response adds `continuations: StoryboardRenderRequest[]` for committed operation only |
+| `GET /pages/:pageId/storyboard-revert` | Cheap generated-baseline availability by default; `?storyboardProtection=true` obtains the fresh restore snapshot on deliberate Revert/history opening |
+| `POST /versions/web-rendering/:itemId/restore` | Existing `version`/`baseVersion` plus `storyboardConsent`, action `restore`; use the same owner/layout checks for Revert and version list |
+| `POST /storyboard-protection` | Prospective `{config}` read using the existing config schema/part window; returns target snapshot without saving settings/prompts/templates |
+| `PUT /config` | Existing config request plus optional `storyboardConsent` and `includeEffectiveConfig`; `BookConfigSaveReceipt.storyboardProtection` acknowledges the saved snapshot before queueing the confirmed layout run. This is not a general settings rollback contract |
+
+`origin` describes intent, not permission. With no origin and no nonempty legacy
+`prompt`, whole-page work defaults to ordinary `stage/page`; an indexed request
+defaults to `section-rerender/section` and still requires its scoped receipt.
+Nonempty legacy `prompt` without explicit origin is refused, never guessed manual
+or automatic. When origin is supplied, its instruction fields are authoritative;
+legacy `prompt` is not combined into them or used to classify authorship. Updated
+callers send typed text only as `userInstruction`, system/edit-diff carry-over only
+as `automaticInstruction`, and omit `prompt`. Ordinary `stage` rejects instruction
+text. Whitespace-only typed input is uninstructed. Caller `editor`/`assistant`
+labels do not bypass the dedicated guarded save/edit paths or replacement policy.
+A stable target mismatch refuses before provider work. No origin field can
+request a custom/fixed scope that the existing renderer does not support.
+
+Old whole-stage requests without consent may perform current ordinary AI/missing
+work while keeping protected pages. Old targeted replacements/layout switches
+without the required receipt fail safely. Keep read-only legacy access; do not
+silently introduce a permanent import lock or use missing metadata as consent.
+#1205 consumes this origin vocabulary and defines only its freshness allowlist;
+it does not create a second typed-action protocol.
+
+
 Default same-layout full reruns keep manual/unknown/imported pages, including
 intentionally saved empty rendering. No generation/refinement request, content
 version, identity retirement or activity/media replacement is performed for a
 kept page. Unreadable or ambiguous existing output stays retained with the current
 diagnostic; it is not silently treated as missing/generated. The narrow recorded
 merge-invalidation state in §C is eligible missing work, not protected emptiness.
+
+**Existing-book first run:** pre-tracking saved pages have no trusted source and
+appear in “Pages made before edits were tracked”, by page number. If all saved
+pages are legacy and no missing/merge-invalidated work exists, defaults select
+zero work and the exact zero-work message is shown. The legacy box explicitly
+opts those pages in; do not backfill AI origin or silently preselect it. This
+visible first-run effect is included in normal product sign-off under A1.
 
 Unprotected generated and genuinely missing pages follow **the current runner**.
 Preservation does not wait for a new freshness planner, stale-only reuse or fresh
@@ -726,13 +810,38 @@ It does not undo the committed semantic merge or pretend old HTML matches it.
 The UI retains the existing provider/no-provider consequence: without a usable
 provider it leaves the pages needing an explicit later run.
 
-Record merge invalidation durably in a **new versioned, server-owned rendering
-state**, tied to the structural operation/pages. It denotes missing output, not
-fabricated AI authorship. Only this recorded operation grants the empty-output
-exception; `sections.length === 0`, an absent tag or a client flag does not.
-An effective editor change intentionally clearing a page makes it manual and
-removes obsolete pending-merge state; saving an untouched merge placeholder is
-still a no-op and cannot invent an edit. Successful rendering consumes that state.
+##### Versioned storage and compatibility
+
+All records remain in the book database through existing entity versioning; no
+new storage service, schema migration, telemetry inference or history deletion.
+
+| Record/export | Proposed persistence and lifecycle |
+|---|---|
+| `WebRenderingOutput.source` / `imported` | Optional `ai \| manual`; optional `imported: true` makes incoming AI claims effectively unknown. Effective saves/approved publication control transitions; no relabeling on open |
+| `WebRenderingOutput.mergeState: StoryboardMergeState` | Strict `{operationId: UUID, pageIds: one or two unique stable page IDs, scope: page \| section, sectionIds: stable affected owners}`. Only the guarded merge writer creates it on new rendering versions in the structural transaction; cross-page scope identifies both participants and empty output. Same-page scope retains joined HTML, sibling output and prior origin |
+| `WebRenderingOutput.renderTreeVersion` | Optional **positive** selected `fixed-layout-sectioning` version, recorded on the rendering in the same successful publication transaction as its fixed tree. No inferred timestamp/index/count pairing |
+| Node `storyboard-deactivation`, item `pageId`, data `StoryboardDeactivation` | `{reason: sectioning-reset, renderingVersion: positive integer}` versions proof of the exact selected null rendering created by the existing confirmed Sectioning reset, in that transaction. Only that null is genuine missing Storyboard output. It grants no Sectioning replacement eligibility; old unproven null/empty rows remain protected |
+
+A matching successful merge continuation (or supported explicit retry of exactly
+the merged owners) consumes `mergeState` through a new rendering version. A
+failed render leaves the marker/history intact. A cross-page invalidation followed
+by another same-page structural merge remains page-scope missing output until a
+complete render succeeds; it must not become a protected empty dead end. An
+effective editor clear becomes manual and removes obsolete merge state; untouched
+placeholder Save is still a no-op. A marker is not a completed generated baseline.
+
+Intentional ADT/part/page imports strip incoming merge/deactivation authority and
+foreign `renderTreeVersion`; preserve trustworthy manual origin or stamp protected
+unknown. Replay cannot mint a new local operation from copied flags. Intact book
+copies preserve versioned history/pairs, but never transplant transient consent.
+An older build's plain `z.object` parser may drop `source`, `imported`, `mergeState`
+and `renderTreeVersion` on a subsequent Save. The resulting untagged version is
+unknown/protected; a retained side record only applies to its exact bound version.
+No pairing or later #1205 recipe evidence may be borrowed for a different version.
+Missing merge/reset evidence never turns arbitrary empty output into runnable work.
+Safe downgrade **edits/reruns** are not certified by the original read-compatibility
+requirement. These compatibility cases need explicit tests, not migration guesses.
+
 **Compatibility limit:** pre-tracking merges may have left unmarked empty
 rendering indistinguishable from intentional or imported empty output. Those
 records remain unknown/protected under A1, including after reopening; the legacy
@@ -775,8 +884,12 @@ that an untagged old version is generated. Bind the selected target and current
 page pair; block during dirty drafts/mutations and preserve drafts on conflict.
 A merge-invalidated placeholder is not completed generated output, even if it
 carries a malformed/imported `ai` claim, and cannot be selected as the baseline.
-Require the same layout kind, a safe matching positioned-tree pair when fixed,
-and no contradictory stable owner; do not reinterpret historical HTML as a new
+For fixed history require positive `renderTreeVersion`, the retained tree at that
+exact version, compatible current stable owners/layout, and atomic selection of
+both versions. Older unpaired fixed output cannot be guessed into a baseline.
+**Known-AI unpaired output keeps its AI classification and ordinary-run eligibility**;
+missing pairing only disqualifies it as a fixed Revert baseline. Unknown authorship
+remains protected independently. Require the same layout kind and no contradictory stable owner; do not reinterpret historical HTML as a new
 owner’s rendering. A source text/input/version freshness mismatch alone does
 **not** make Revert unavailable: restore a safe stale baseline, remove the badge
 and keep SPEC-0001’s existing out-of-date/coverage warnings so ordinary rerun can
@@ -867,6 +980,23 @@ writing it. Staleness, cache misses, retry or force-fresh cannot remove protecti
 No new SPEC-0001 selection design, forced-fresh UI or provider cache mechanism is
 required here. New-book runs with no edits retain current behavior.
 
+Shared producer seam: `planStoryboardWork(snapshot, consent?, eligibleAi?)`
+returns `{work, manual, unknown, workCount}`; each work item is `{pageId,
+sectionIds?}`. A later recipe predicate may narrow **only known AI** to a stable
+owner subset, never protected/missing/merge-invalidated work or an all-window
+layout switch. The same plan supplies server counts and execution; no independent
+client eligibility implementation. `createStoryboardPublication` owns protection,
+owner-subset and atomicity checks. Its `accept(storage, accepted)` hook runs
+**inside** the guarded transaction with `StoryboardPublicationAcceptance`
+`{pageId, renderingVersion, sectionIds, contentChanged}`. #1205's typed version-bound
+evidence must commit there, with its own documented durable cache recovery; a
+post-commit callback alone proves neither acceptance nor crash safety.
+`requiresOutputVersion(pageId)` may request an honest classification/evidence
+version; it never turns no-op editor Save or repeated identical manual rendering
+into content churn. This amendment owns authorship/consent/no-op rules; #1205
+owns recipe/cache records and fresh-call eligibility, subject to its separate
+technical review. No raw origin flag or cache result bypasses this seam.
+
 No-op comparison overlaps [D4/#1042](https://github.com/unicef/adt-studio/issues/1042)
 at Ask AI. Share its changed-only Sectioning comparison and retain its required
 source stamping; adding a rendering tag must not erase that existing behavior.
@@ -884,18 +1014,10 @@ not fresh reproductions here. Do not import persistent exclusions/completion rul
 into this amendment or assume #956 is approved/required. Future resume/restore
 must re-admit against this preservation policy and cannot revive stale consent.
 
-Technical review focus (concrete recommendations, not reopened product questions):
-
-1. Place the versioned merge-invalidation evidence in the shared rendering schema;
-   ensure every merge/import/save/restore path distinguishes it from intentional or
-   untracked emptiness. Prove the exception cannot make arbitrary Sectioning empty
-   records regeneratable. No new source-alignment subsystem is needed.
-2. Confirm generated Revert eligibility and the paired fixed-tree restoration guard
-   can use existing history/projection evidence without reconstructing untrusted
-   ownership or inventing whole-window undo.
-3. Review same-page merge copy's scoped adaptation and enumerate all existing
-   Storyboard/Sectioning confirmations and automatic merge-rerender callers. Carry
-   operation-bound authority to those callers without adding another dialog.
+Technical sign-off covers the named additive API, storage/import/older-parser
+rules, positive fixed pairs, all existing callers and the delivery mechanism
+below. The recorded product decisions are unchanged; implementation presence is
+not evidence of approval.
 
 ### Acceptance criteria for this amendment
 
@@ -907,13 +1029,55 @@ tag implementing tests `SB-AC-n:`. Recorded product direction is not a test resu
 - [ ] **SB-AC-3:** Ordinary full reruns in both layouts retain manual/unknown/imported and intentionally empty protected output, without rendering/refinement calls or versions for kept pages. Malformed output is retained/diagnosed. Other generated/missing work uses current runner semantics without requiring #1205. An intentional import with an incoming `ai` claim is still protected; replay cannot bypass protection. Dialogs, publication and the #1205 handoff consume server effective classification, not raw origin flags. Reopening an intact book preserves its classification.
 - [ ] **SB-AC-4:** Existing whole-stage dialog displays page numbers and the two exact independently default-off boxes; each affects only its own group. Choices reset on open/book/scope change. Zero-work copy reflects the server eligibility and claims no regeneration/provider work when none is eligible; no new button-disable policy is required. No new dialog/screen or unsaved-draft loss occurs.
 - [ ] **SB-AC-5:** Admission, queued execution and publication enforce book/page/stable-section/version/input/protection-bound consent. Missing, duplicate, foreign, outside-window, stale/broadened or replayed requests fail without destructive writes; changed saved settings require current consent in the existing flow.
-- [ ] **SB-AC-6:** Existing section Re-render box shows the exact manual/legacy warning; its button is consent with no second dialog. Sibling content/answers and prior page protection survive uninstructed replacement; typed instructions make the page manual. ClassicActivityPanel’s supported protected Regenerate routes through that same box. SectioningOverview unprune reuses retained HTML; a server-proven missing-only fill targets the exact stable owner, needs no replacement consent, uses ordinary cache and retains classification/siblings. Intentional empty output is protected; admission/queued/publication owner/version/absence rechecks refuse a fill if output now exists. Unsupported fixed/custom targets fail without scope expansion. Failed/cancelled rendering leaves the previous output.
+
+<a id="sb-ac-6"></a>
+**SB-AC-6 — complete only when every child below has passing evidence:**
+
+- [ ] **SB-AC-6.1:** Existing section Re-render box shows the exact manual/legacy warning and its button supplies consent without a second dialog.
+- [ ] **SB-AC-6.2:** Uninstructed targeted replacement retains sibling HTML/answers and prior page protection.
+- [ ] **SB-AC-6.3:** Typed instructions set manual, including the first identical-output classification transition; automatic prompt text alone does not.
+- [ ] **SB-AC-6.4:** Supported ClassicActivityPanel Regenerate routes through that existing section box.
+- [ ] **SB-AC-6.5:** SectioningOverview unprune reuses retained HTML by its stable owner without a rendering call.
+- [ ] **SB-AC-6.6:** Server-proven genuinely missing HTML may be filled for exactly that owner without replacement consent, using ordinary cache and retaining classification/siblings.
+- [ ] **SB-AC-6.7:** Intentional empty, malformed and ambiguous output cannot authorize a missing-only fill.
+- [ ] **SB-AC-6.8:** Admission, queued start and publication recheck absence, owner and versions; a fill is refused if output now exists.
+- [ ] **SB-AC-6.9:** Unsupported fixed/custom targets refuse without broadening scope.
+- [ ] **SB-AC-6.10:** Failed/cancelled rendering retains previous selected output; a committed unprune source change is not silently rolled back.
 - [ ] **SB-AC-7:** Revert uses the existing Sectioning pattern to restore the newest earlier eligible explicit generated page, removes the badge and allows ordinary regeneration. Version-list generated restore agrees. Merge-empty/imported placeholders are not generated baselines. Safe source-stale baselines remain restorable with existing freshness warnings; conflicting owners/layout pairs cannot be reassigned. Absent versus existing-but-unsafe generated history shows the respective exact unavailable copy; conflicts/dirty drafts/unsafe layout pairs are handled without losing saved edits/history/media.
-- [ ] **SB-AC-8:** Both cross-page participants are disclosed and guarded in the existing merge confirmation; unavailable neighbor protection data fails closed without omitting its warning. Structural commit invalidates both active renderings by new versioned merge state, commits the disclosed source change, retains surviving identities/history/assets, and rerenders only those pages when supported. Post-commit failure leaves missing eligible rendering, not a protected empty dead end or silently resurrected old HTML. Same-page merge changes only merged sections, preserves siblings/badge and limits its disclosure accordingly; no-provider/failed automatic render directs only supported targets to section Re-render and uses the exact custom/fixed/unavailable fallback otherwise. SectioningOverview’s existing ConfirmDialog applies the same disclosures/guards.
+
+<a id="sb-ac-8"></a>
+**SB-AC-8 — complete only when every child below has passing evidence:**
+
+- [ ] **SB-AC-8.1:** The existing cross-page confirmation discloses both participants and guards their source/render/tree/activity versions and stable owners.
+- [ ] **SB-AC-8.2:** Unavailable neighbor protection fails closed without omitting its warning or permitting Continue.
+- [ ] **SB-AC-8.3:** The structural transaction commits both new versioned invalidations and the disclosed source change while retaining surviving identities, prior history and referenced assets.
+- [ ] **SB-AC-8.4:** Supported automatic continuation rerenders only the affected page scopes under operation-bound admission/publication.
+- [ ] **SB-AC-8.5:** Post-commit render failure leaves eligible missing output and committed structure, without protected-empty dead ends or silently resurrected old HTML.
+- [ ] **SB-AC-8.6:** Same-page merge and its continuation replace only merged owners, retaining siblings/answers and page protection; an already page-invalidated continuation retains its page scope.
+- [ ] **SB-AC-8.7:** No-provider/immediate/late failure guidance uses the exact supported Re-render or custom/fixed/unavailable recovery variant; no swallowed failure or unsupported action is introduced.
+- [ ] **SB-AC-8.8:** SectioningOverview’s existing ConfirmDialog applies the same disclosures and guards, and promises no automatic render it does not submit.
 - [ ] **SB-AC-9:** A recorded merge-invalidated empty Storyboard page is in neither protection group, counts as work and is filled from current source on the next run. Intentional or untracked empty rendering, including unprovable historical merge emptiness, remains protected without migration heuristics; arbitrary empty Sectioning stays retained by ordinary Sectioning. No inferred history deletion, moved-source duplication or client-authored exception marker is allowed.
-- [ ] **SB-AC-10:** Same-layout successful page pairs are immediately readable; later failure/Skip/cancel/stale/crash retains unpublished old pairs and committed successes. Layout switching uses the existing dialog with no boxes, complete-window disclosure/consent and atomic publication; any required-page failure retains all old pairs. Actual switch from Settings shows the existing dialog before saving any pending content/config; Cancel persists nothing and retains the draft. Same-layout Save & Re-run keeps save-then-queue without a new dialog. First generation stays incremental. Ordinary reruns never inherit merge/Sectioning pre-generation reset semantics.
+
+<a id="sb-ac-10"></a>
+**SB-AC-10 — complete only when every child below has passing evidence:**
+
+- [ ] **SB-AC-10.1:** Same-layout successful HTML/tree pairs become immediately readable before progress announces publication.
+- [ ] **SB-AC-10.2:** Later failure, Skip, cancellation, stale result or crash retains unpublished old pairs and already committed successes.
+- [ ] **SB-AC-10.3:** An actual layout switch uses the existing rerun dialog with no boxes and complete active-window disclosure/consent.
+- [ ] **SB-AC-10.4:** Layout-switch publication is atomic: any required-page failure or commit/guard failure retains the whole old window and its pairs.
+- [ ] **SB-AC-10.5:** Settings actual switch displays that confirmation before any pending settings/prompt/template/content save; Cancel persists nothing and keeps the draft.
+- [ ] **SB-AC-10.6:** Ordinary same-layout Save & Re-run remains save then queue without a new dialog or general #1254 rollback promise.
+- [ ] **SB-AC-10.7:** First generation remains incremental.
+- [ ] **SB-AC-10.8:** Ordinary reruns and their replacement choices never perform the merge/Sectioning pre-generation reset.
 - [ ] **SB-AC-11:** All prior versions and referenced media remain restorable after disposable cache removal. Unaffected identities, output, activities and files remain; SPEC-0001 source freshness and SPEC-0003 coverage/owner-omission rules hold. Protected pages gain no automatic freshness acceptance. Fresh API/CLI generation stamps known origin, without asserting existing-book CLI resume safety.
 - [ ] **SB-AC-12:** Existing controls use the precise wording above, including scoped merge warnings, Revert and layout switch. All added/changed copy is translated in en/pt-BR/es/fr/sq. UI/API paths, including alternative save/merge entry points, share protection/consent. Future #1205/#956 work cannot bypass this gate; neither is a prerequisite.
+
+Stable mapping for earlier tests, slices and #1205 references: `SB-AC-6` →
+`SB-AC-6.1–6.10`; `SB-AC-8` → `SB-AC-8.1–8.8`; `SB-AC-10` → `SB-AC-10.1–10.8`.
+The parent anchors and original meaning remain; they are roll-ups, not checkboxes.
+Record child IDs in new evidence; old parent-tagged tests must identify which
+children they cover. All other SB IDs and original AC-1–19/D1–D6 remain unchanged.
+No local test or code-review result checks off this draft's future implementation.
 
 ### Test matrix and scoped implementation slices
 
@@ -954,6 +1118,25 @@ slices (split again above the repository's ~1,000-line / 25-file budget):
    both-page protection reads/guards, consume the foundational merge state,
    visible same-page recovery and cross-page refill, identity/media/history
    matrix; SB-AC-8/9 and full SB-AC-1–12 integration evidence.
+
+**Delivery mechanism proposed for technical agreement:** keep the complete #1204
+application set on `feature/1204-storyboard-rerun-preservation` (or its dedicated
+integration branch). Review bounded logical slices, normally about 1,000 changed
+lines / 25 files excluding generated catalogs, as commit ranges or review PRs
+**targeting that feature branch**, not `develop`. The repository's pull-request
+CI is not restricted to a develop base. Record exact reviewed base/head, child AC
+evidence and human approval per slice. Split larger slices again as needed.
+
+Promote the combined #1204 head to `develop` only after slices 2–4 and their shared
+foundation pass together, the amendment has technical/product sign-off and the
+final combined head has human review and green CI. A larger final promotion must
+link the approved bounded ranges, separately review any conflict/develop-sync
+changes, and repeat combined-head checks. **Alexey must explicitly agree to this
+review/promotion packaging**; no review-size waiver or approval is inferred.
+`develop` ships betas, so no partial slice 2–4 application merge is allowed there.
+No runtime feature flag is proposed. The documentation-only amendment can merge
+independently first. #1205 is a separate successor and is excluded from #1204's
+promotion; it neither joins nor blocks this preservation delivery.
 
 These are planning slices of the one preservation delivery, not permission to
 ship an overwrite bypass between them. **Slices 2–4 reach users together** with
