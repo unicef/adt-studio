@@ -1,4 +1,3 @@
-import type { ReactNode } from "react"
 import type { MessageDescriptor } from "@lingui/core"
 import { msg } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
@@ -16,10 +15,10 @@ const NAME: Record<StepId, MessageDescriptor> = {
  * Upload · Reading · Check · Set up, as one quiet line: "Step 3 of 4 · Check", with four dots on the
  * right. The steps already done open again from their dot (unless the book is being created).
  * `failed` marks the current step when something went wrong there, `complete` fills every dot once
- * the book is made, and on Check `checkBars` shows its screens next to the name. `ahead` is a step
+ * the book is made. (Check's own screens are counted in its bar at the bottom.) `ahead` is a step
  * past the current one that opens too (Set up, once every Check screen is passed).
  */
-export function Stepper({ at, shown, failed, locked, complete, ahead = null, onGo, checkBars }: { at: StepId; shown: StepId; failed: boolean; locked: boolean; complete: boolean; ahead?: StepId | null; onGo: (step: StepId) => void; checkBars?: ReactNode }) {
+export function Stepper({ at, shown, failed, locked, complete, ahead = null, onGo }: { at: StepId; shown: StepId; failed: boolean; locked: boolean; complete: boolean; ahead?: StepId | null; onGo: (step: StepId) => void }) {
   const { t, i18n } = useLingui()
   const atIndex = STEPS.indexOf(at)
   const n = STEPS.indexOf(shown) + 1
@@ -32,7 +31,6 @@ export function Stepper({ at, shown, failed, locked, complete, ahead = null, onG
         </Trans>
       </span>
       <span className="text-[15px] font-semibold lg:text-[16.5px]">{i18n._(NAME[shown])}</span>
-      {shown === "check" && checkBars}
       <ol className="ml-auto flex items-center gap-1.5">
         {STEPS.map((step, i) => {
           const done = i < atIndex || complete

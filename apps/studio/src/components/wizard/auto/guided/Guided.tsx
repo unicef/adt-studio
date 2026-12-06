@@ -19,7 +19,6 @@ import { useCreateRun } from "./shared/useCreateRun"
 import { Bubble } from "./Bubble"
 import { CheckFlow } from "./check/CheckFlow"
 import { confirmedVariety } from "./check/screens"
-import { CheckBars } from "./check/CheckBars"
 import { CheckSays } from "./check/CheckSays"
 import { CheckSaysContext } from "./check/WizardReply"
 import { useCheck } from "./check/useCheck"
@@ -52,7 +51,7 @@ const READY_MS = 1100
  * Guided: Add Book as four steps (Upload · Reading · Check · Set up). On Upload and Reading the
  * ADT Assistant's one bubble sits under the stepper, its words replaced at every step; on Check each
  * screen asks its question and the assistant answers under it. Check is small screens (one
- * decision each, with bars beside the stepper); its last screen, the summary, is step 4: the book
+ * decision each, counted in the bar at the bottom); its last screen, the summary, is step 4: the book
  * as a card to name, which stays on screen, read-only, once Set up book is pressed. The steps
  * already done open again from the stepper until the book is set up.
  */
@@ -179,7 +178,6 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
   let says: ReactNode
   let swap: string = shown
   let panel: ReactNode = null
-  let bars: ReactNode = null
   if (shown === "upload") {
     says = <UploadSays flow={flow} rejected={!!rejectedAt && !validFile} />
     swap = `upload-${rejectedAt}-${flow.error ?? ""}-${validFile}-${!!flow.file}`
@@ -202,7 +200,6 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
     says = atEnd && lastRun ? <CreateSays run={lastRun} onRetry={() => retry.current()} onRename={onRename} /> : <CheckSays rec={rec} derived={chat.derived} screen={check.at} file={flow.file} pageCount={flow.pageCount} />
     const ended = made && atEnd ? { run: made, onOpen: () => made.label && create.open(made.label) } : null
     panel = revealed && <CheckFlow rec={rec} chat={chat} check={check} values={values} file={flow.file} pageCount={flow.pageCount} locked={create.locked} ended={ended} cover={flow.cover} active={active} onCreate={onCreate} pressRef={retry} />
-    bars = <CheckBars screens={check.screens.filter((s) => s !== "name")} at={check.at} done={check.done} />
   }
 
   const busy = (shown === "reading" && !failure && !rec) || (shown === "create" && !!lastRun && (lastRun.status === "saving" || lastRun.status === "extracting"))
@@ -263,7 +260,6 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
                       setView(s === "check" || s === "create" || s === at ? null : s)
                     })
                   }
-                  checkBars={bars}
                 />
               </div>
               <div className={cn("gd-col mx-auto mt-7 w-full lg:mt-9 [@media(max-height:800px)]:mt-3", column, (shown === "check" || shown === "create") && "mt-6 lg:mt-8 [@media(max-height:820px)]:mt-2 lg:[@media(max-height:820px)]:mt-2")}>
