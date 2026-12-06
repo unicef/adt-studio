@@ -243,6 +243,7 @@ export {
 export {
   recoverImportedActivityAnswers,
   recoverImportedQuiz,
+  hasImportedQuizContextLabel,
   type ImportedQuizRecovery,
 } from "./adt-round-trip/quiz.js"
 export {

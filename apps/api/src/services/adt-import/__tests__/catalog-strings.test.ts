@@ -34,7 +34,7 @@ describe("SPEC-0031: strings the import does not keep", () => {
     expect(notKept).toEqual([
       { id: "qz001_que_easy_read", languages: ["en", "es"], reason: "easy-read-not-supported" },
       { id: "multiple-choice-correct-answer", languages: ["en", "es"], reason: "not-in-book" },
-      { id: "qz001_ctx", languages: ["en", "es"], reason: "quiz-extra-text" },
+      // The context label is kept (D2); the status line is not.
       { id: "qz001_fb", languages: ["en", "es"], reason: "quiz-extra-text" },
     ])
   })
@@ -81,6 +81,22 @@ describe("SPEC-0031: strings the import does not keep", () => {
   })
 })
 
+describe("SPEC-0031: quiz context label currency", () => {
+  it("AC-10: does not recover a stale label translation", () => {
+    // The label existed at export ("Old label" / its Spanish), then only the
+    // English label was edited.
+    const files = unzipSync(makeBundleWithAddedCatalogStrings())
+    const manifest = JSON.parse(new TextDecoder().decode(files["manifest.json"]))
+    manifest.frozen.textFingerprints.en.qz001_ctx = adtTextFingerprint("Old label")
+    manifest.frozen.textFingerprints.es.qz001_ctx = adtTextFingerprint("Preguntas sobre la página 1")
+    files["manifest.json"] = strToU8(JSON.stringify(manifest))
+    const bundle = readAdtBundle(Buffer.from(zipSync(files)))
+    const plan = planImportedCatalogStrings(bundle)
+    expect(plan.catalog.entries.find((entry) => entry.id === "qz001_ctx")?.text).toBe("Questions about page 1")
+    expect(plan.isCurrent("es", "qz001_ctx", bundle.texts.es.qz001_ctx)).toBe(false)
+    expect(plan.isCurrent("es", "qz001_ctx", "Preguntas sobre la página 1, editada")).toBe(true)
+  })
+})
 
 // Findings of the independent code review of the fix.
 describe("SPEC-0031: not-kept edge cases", () => {

@@ -313,6 +313,7 @@ function buildQuizEntries(storage: Storage, pageIds?: ReadonlySet<string>): Text
     const quiz = data.quizzes[i]
     if (pageIds && !pageIds.has(quiz.afterPageId)) continue
     const qid = resolveQuizId(quiz, i)
+    if (quiz.context?.trim()) entries.push({ id: `${qid}_ctx`, text: quiz.context, locations: [{ group: "quizzes", role: "context" }] })
     entries.push({ id: `${qid}_que`, text: quiz.question, locations: [{ group: "quizzes", role: "question" }] })
 
     for (let j = 0; j < quiz.options.length; j++) {

@@ -493,6 +493,22 @@ export function QuizzesView({
     });
   };
 
+  // SPEC-0031 D2: the optional label above the question. Clearing it removes
+  // the label from the quiz page and its catalog entries.
+  const updateContext = (idx: number, context: string) => {
+    if (mutationRef.current || restoringRef.current) return;
+    const base = pending ?? data?.quizzes;
+    if (!base) return;
+    setPending({
+      ...base,
+      quizzes: base.quizzes.map((q, i) => {
+        if (i !== idx) return q;
+        const { context: _previous, ...rest } = q;
+        return context.trim() ? { ...rest, context } : rest;
+      }),
+    });
+  };
+
   const updateOptionText = (quizIdx: number, optIdx: number, text: string) => {
     if (mutationRef.current || restoringRef.current) return;
     const base = pending ?? data?.quizzes;
@@ -688,6 +704,14 @@ export function QuizzesView({
                 </div>
                 <div className="px-4 py-3">
                   <AuthorshipBadge source={quiz.source} />
+                  <input
+                    type="text"
+                    value={quiz.context ?? ""}
+                    onChange={(e) => updateContext(idx, e.target.value)}
+                    aria-label={t`Label above the question`}
+                    placeholder={t`Add a label above the question (optional)`}
+                    className="block w-full text-xs text-muted-foreground rounded border border-transparent bg-transparent p-1.5 -ml-1.5 placeholder:text-muted-foreground/60 hover:border-border hover:bg-muted/30 focus:border-ring focus:bg-white focus:text-foreground focus:outline-none focus:ring-1 focus:ring-ring transition-colors"
+                  />
                   <textarea
                     value={quiz.question}
                     onChange={(e) => updateQuestion(idx, e.target.value)}

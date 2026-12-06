@@ -1748,6 +1748,9 @@ msgstr "Adicionar uma definição…"
 msgid "Add a Google Fonts family"
 msgstr "Adicionar uma família do Google Fonts"
 
+msgid "Add a label above the question (optional)"
+msgstr "Adicionar um rótulo acima da pergunta (opcional)"
+
 msgid "Add a language to see translations appear here."
 msgstr "Adicione um idioma para ver as traduções aparecerem aqui."
 
@@ -7413,6 +7416,9 @@ msgstr "N{level}"
 
 msgid "Label"
 msgstr "Rótulo"
+
+msgid "Label above the question"
+msgstr "Rótulo acima da pergunta"
 
 msgid "labeled {printedLabel}"
 msgstr "numerada {printedLabel}"

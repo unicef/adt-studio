@@ -211,10 +211,63 @@ describe("SPEC-0031: imported catalog strings through export", () => {
     expect(es).not.toHaveProperty("pg001_n003_easy_read")
   })
 
+  it("AC-9: keeps a quiz context label in every language", async () => {
+    const { files, en, es } = await roundTrip()
+    expect(en.qz001_ctx).toBe("Questions about page 1")
+    expect(es.qz001_ctx).toBe("Preguntas sobre la página 1")
+    const quizPage = new TextDecoder().decode(files["qz001.html"])
+    expect(quizPage).toMatch(/data-id="qz001_ctx"[^>]*>\s*Questions about page 1/)
+    expect(quizPage.indexOf('data-id="qz001_ctx"')).toBeLessThan(quizPage.indexOf('data-id="qz001_que"'))
+    // The status line is not a label, and stays out (listed as not kept).
+    expect(quizPage).not.toContain("qz001_fb")
+    expect(en).not.toHaveProperty("qz001_fb")
+  })
+
   it("AC-19: reader wording keys are not in the export", async () => {
     const { en, es } = await roundTrip()
     expect(en).not.toHaveProperty("multiple-choice-correct-answer")
     expect(es).not.toHaveProperty("multiple-choice-correct-answer")
+  })
+
+  it("AC-12: exports an edited or cleared quiz context label", async () => {
+    const exportWith = async (context: string | undefined) => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "adt-0031-label-"))
+      temporaryRoots.push(root)
+      const booksDir = path.join(root, "books")
+      const webAssetsDir = path.join(root, "web-assets")
+      fs.mkdirSync(booksDir)
+      createWebAssets(webAssetsDir)
+      const archive = makeBundleWithAddedCatalogStrings()
+      const session = seedFromArchive(archive, booksDir)
+      const storage = createBookStorage(session.label, booksDir)
+      try {
+        const row = storage.getLatestNodeData("quiz-generation", "book")!
+        const data = row.data as { quizzes: Array<{ context?: string }> }
+        const [first, ...rest] = data.quizzes
+        const { context: _old, ...withoutContext } = first
+        storage.putNodeData("quiz-generation", "book", { ...data, quizzes: [context ? { ...withoutContext, context } : withoutContext, ...rest] })
+        await packageAdtWeb(storage, {
+          bookDir: path.join(booksDir, session.label),
+          label: session.label,
+          language: "en",
+          outputLanguages: ["en", "es"],
+          title: "Pip and the Sun",
+          webAssetsDir,
+        })
+      } finally {
+        storage.close()
+      }
+      const files = unzipSync(Buffer.from(await new Response((await exportAdt(session.label, booksDir)).stream).arrayBuffer()))
+      const read = (filePath: string) => JSON.parse(new TextDecoder().decode(files[filePath]))
+      return { page: new TextDecoder().decode(files["qz001.html"]), en: read("content/i18n/en/texts.json"), es: read("content/i18n/es/texts.json") }
+    }
+    const edited = await exportWith("Questions about the first page")
+    expect(edited.en.qz001_ctx).toBe("Questions about the first page")
+    expect(edited.page).toMatch(/data-id="qz001_ctx"[^>]*>\s*Questions about the first page/)
+    const cleared = await exportWith(undefined)
+    expect(cleared.page).not.toContain("qz001_ctx")
+    expect(cleared.en).not.toHaveProperty("qz001_ctx")
+    expect(cleared.es).not.toHaveProperty("qz001_ctx")
   })
 
   it("AC-14: keeps catalogs, fingerprints, audio maps and preloader consistent", async () => {

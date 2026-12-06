@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { recoverImportedActivityAnswers, recoverImportedQuiz } from "../adt-round-trip/quiz.js"
+import { hasImportedQuizContextLabel, recoverImportedActivityAnswers, recoverImportedQuiz } from "../adt-round-trip/quiz.js"
+import { renderQuizHtml } from "../packaging/web.js"
 
 const TEXTS = {
   qz001_que: "Who was coming to visit The COPE Academy?",
@@ -100,5 +101,57 @@ describe("recoverImportedActivityAnswers", () => {
     expect(recoverImportedActivityAnswers(page('{"item-1":["4"]}'), "pg002_sec001")).toBeNull()
     expect(recoverImportedActivityAnswers(page("{}"), "pg002_sec001")).toBeNull()
     expect(recoverImportedActivityAnswers("<section></section>", "pg002_sec001")).toBeNull()
+  })
+})
+
+// SPEC-0031 D2: a quiz keeps one context label above its question.
+describe("SPEC-0031: quiz context label", () => {
+  const withHeader = (header: string) => page().replace(
+    '<p data-id="qz001_que">',
+    `${header}\n      <p data-id="qz001_que">`,
+  )
+  const texts = { ...TEXTS, qz001_ctx: "Questions about pages 1 to 4" }
+
+  it("AC-9: keeps a quiz context label", () => {
+    const html = withHeader('<p class="quiz-context" data-id="qz001_ctx">Questions about pages 1 to 4</p>')
+    expect(hasImportedQuizContextLabel(html, "qz001")).toBe(true)
+    expect(recoverImportedQuiz(html, "qz001", texts)?.context).toBe("Questions about pages 1 to 4")
+  })
+
+  it("AC-11: never takes a live region or extra text as the label", () => {
+    const cases = [
+      '<p role="status" data-id="qz001_ctx">Questions about pages 1 to 4</p>',
+      '<p aria-live="polite" data-id="qz001_ctx">Questions about pages 1 to 4</p>',
+      '<p data-id="qz001_ctx">One</p><p data-id="qz001_ctx">Two</p>',
+      '<label data-activity-item="qz001_o0"><span data-id="qz001_ctx">Inside an answer</span></label>',
+      '<p data-id="qz001_note">Questions about pages 1 to 4</p>',
+    ]
+    for (const header of cases) {
+      expect(hasImportedQuizContextLabel(withHeader(header), "qz001"), header).toBe(false)
+      expect(recoverImportedQuiz(withHeader(header), "qz001", texts)?.context, header).toBeUndefined()
+    }
+    // A label outside the quiz section isn't the quiz's.
+    expect(hasImportedQuizContextLabel(`${page()}<p data-id="qz001_ctx">Outside</p>`, "qz001")).toBe(false)
+  })
+
+  it("AC-12: renders the label above the question only when it is set", () => {
+    const quiz = {
+      quizId: "qz001", quizIndex: 0, afterPageId: "pg001", pageIds: ["pg001"],
+      question: "Where was the sun?", context: "Questions about page 1",
+      options: [
+        { text: "a", explanation: "" },
+        { text: "b", explanation: "" },
+        { text: "c", explanation: "" },
+      ],
+      answerIndex: 0, reasoning: "",
+    }
+    const withLabel = renderQuizHtml(quiz, "qz001", { entries: [{ id: "qz001_ctx", text: "Preguntas sobre la página 1" }], generatedAt: "" })
+    expect(withLabel).toMatch(/data-id="qz001_ctx"[^>]*>\s*Preguntas sobre la página 1/)
+    expect(withLabel.indexOf('data-id="qz001_ctx"')).toBeLessThan(withLabel.indexOf('data-id="qz001_que"'))
+    // On the book theme's coloured header the label takes the header text colour.
+    const themed = renderQuizHtml(quiz, "qz001", undefined, { palette: { accent: "#000080", accentSoft: "#ddf", headerText: "#ffffff", body: "#fff", optionFill: "#fff", submit: "#000080", submitText: "#fff", optionText: "#000", selectedText: "#000" } } as never)
+    expect(themed).toContain("#simple-main .quiz-context { color: var(--quiz-header-text); }")
+    const { context: _cleared, ...cleared } = quiz
+    expect(renderQuizHtml(cleared, "qz001", undefined)).not.toContain("qz001_ctx")
   })
 })

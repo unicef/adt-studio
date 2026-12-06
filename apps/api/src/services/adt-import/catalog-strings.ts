@@ -1,4 +1,4 @@
-import { adtTextFingerprint, easyReadEligibleDataIds, htmlDataIds, normalizeLocale, recoverImportedQuiz } from "@adt/pipeline"
+import { adtTextFingerprint, easyReadEligibleDataIds, hasImportedQuizContextLabel, htmlDataIds, normalizeLocale, recoverImportedQuiz } from "@adt/pipeline"
 import { TextCatalogOutput, type AdtImportNotKeptReason, type AdtImportNotKeptString } from "@adt/types"
 
 import type { ReadAdtBundle } from "./bundle-reader.js"
@@ -107,6 +107,8 @@ function findNotKeptStrings(
       for (const id of Object.keys(sourceTexts)) {
         if (isQuizTextId(id, page.section_id)) owned.add(id)
       }
+      // D2: the quiz keeps one context label, never a live region.
+      if (hasImportedQuizContextLabel(html, page.section_id)) owned.add(`${page.section_id}_ctx`)
       return
     }
     contentPageIds.add(pageId)

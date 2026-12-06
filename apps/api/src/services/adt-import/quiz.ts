@@ -55,6 +55,7 @@ export function recoverImportedQuizzes(
       afterPageId: lastContentPageId,
       pageIds: covered.length > 0 ? [...covered] : [lastContentPageId],
       question: recovered.question,
+      ...(recovered.context ? { context: recovered.context } : {}),
       options: recovered.options,
       answerIndex: recovered.answerIndex,
       reasoning: "Recovered from the exported ADT quiz page and its text catalog.",

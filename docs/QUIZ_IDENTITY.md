@@ -4,7 +4,9 @@ A quiz owns a book-local `quizId`: `qz001`, `qz002`, …, `qz999`, `qz1000`, and
 onward up to `qz9007199254740991` (JavaScript's maximum safe integer). Padding
 has a minimum width of three digits; existing IDs never change. The ID names
 its HTML page and its question/answer catalog keys, which also identify
-translations and audio files. `quizIndex` is a compatibility position field;
+translations and audio files. Those keys are `<quizId>_que`, each answer's
+option id and its `_exp`, and `<quizId>_ctx` for the optional label above the
+question (SPEC-0031). `quizIndex` is a compatibility position field;
 it is normalized on save and never determines identity after allocation.
 
 ## Allocation and regeneration

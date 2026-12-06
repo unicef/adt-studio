@@ -45,7 +45,7 @@ function contentKey(quiz: Quiz): string {
   return JSON.stringify([
     quiz.afterPageId, quiz.pageIds, quiz.question,
     quiz.options.map((option) => [option.text, option.explanation]),
-    quiz.answerIndex, quiz.reasoning,
+    quiz.answerIndex, quiz.reasoning, quiz.context ?? null,
   ])
 }
 

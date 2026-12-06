@@ -24,6 +24,8 @@ import { parseDocument, DomUtils } from "htmlparser2"
 export interface ImportedQuizRecovery {
   sectionId: string
   question: string
+  /** The label above the question, when the page carries one (SPEC-0031 D2). */
+  context?: string
   options: Array<{ text: string; explanation: string; optionId?: string }>
   answerIndex: number
 }
@@ -139,6 +141,30 @@ function exportedOptionIds(sectionId: string, keys: string[]): string[] | null {
 }
 
 /**
+ * Whether a quiz page carries a context label Studio can keep (SPEC-0031 D2):
+ * exactly one element with `data-id="<quizId>_ctx"`, inside the quiz section,
+ * outside every answer, and not a live region. A status line or any other text
+ * is never taken as the label, even when it sits where a label would.
+ */
+export function hasImportedQuizContextLabel(html: string, sectionId: string): boolean {
+  const id = `${sectionId}_ctx`
+  const elements = DomUtils.findAll(
+    (el) => el.type === "tag" && el.attribs?.["data-id"] === id,
+    parseDocument(html).children,
+  )
+  if (elements.length !== 1) return false
+  const [label] = elements
+  const role = (label.attribs.role ?? "").toLowerCase()
+  if (role === "status" || role === "alert" || label.attribs["aria-live"] !== undefined) return false
+  let inSection = false
+  for (let node = label.parent as typeof label | null; node; node = node.parent as typeof label | null) {
+    if (node.attribs?.["data-activity-item"] !== undefined) return false
+    if (node.attribs?.["data-section-id"] === sectionId || node.attribs?.["data-id"] === sectionId) inSection = true
+  }
+  return inSection
+}
+
+/**
  * Rebuild one exported quiz from its page and the source text catalog, or
  * return null when anything about it is ambiguous.
  */
@@ -173,5 +199,6 @@ export function recoverImportedQuiz(
   // (multi-select, say) than the three-option quiz entity can hold.
   if (correct.length !== 1) return null
 
-  return { sectionId, question, options, answerIndex: correct[0] }
+  const context = hasImportedQuizContextLabel(html, sectionId) ? texts[`${sectionId}_ctx`]?.trim() : undefined
+  return { sectionId, question, ...(context ? { context } : {}), options, answerIndex: correct[0] }
 }

@@ -1880,6 +1880,8 @@ interface QuizTheme {
   bodyOpen: string
   bodyClose: string
   questionClass: string
+  /** The optional context label above the question (SPEC-0031 D2). */
+  contextClass: string
   optionLabelClass: string
   optionTextClass: string
   feedbackClass: string
@@ -1911,6 +1913,7 @@ const LEGACY_QUIZ_THEME: QuizTheme = {
   bodyOpen: "",
   bodyClose: "",
   questionClass: "text-3xl font-bold text-gray-900 tracking-tight",
+  contextClass: "mb-2 text-base text-gray-700",
   optionLabelClass:
     "activity-option w-[34rem] max-w-full cursor-pointer rounded-2xl border-2 border-gray-900 bg-[#FFFAF5] px-8 py-6 text-center text-xl font-medium text-gray-900 shadow-[0_6px_0_0_rgba(0,0,0,0.65)] transition-all duration-200 hover:translate-y-[-2px] hover:shadow-[0_8px_0_0_rgba(0,0,0,0.55)]",
   optionTextClass: "option-text block text-lg md:text-2xl text-gray-900",
@@ -1939,6 +1942,7 @@ function bookQuizTheme(palette: QuizPalette): QuizTheme {
     #simple-main .quiz-card { background-color: var(--quiz-body); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.10); }
     #simple-main .quiz-header { background-color: var(--quiz-accent); }
     #simple-main .quiz-question { color: var(--quiz-header-text); }
+    #simple-main .quiz-context { color: var(--quiz-header-text); }
     #simple-main .activity-option {
         background-color: var(--quiz-option);
         border-color: var(--quiz-accent);
@@ -1981,6 +1985,7 @@ function bookQuizTheme(palette: QuizPalette): QuizTheme {
     bodyOpen: `<div class="quiz-body px-6 py-10 md:px-10">`,
     bodyClose: `</div>`,
     questionClass: "quiz-question adt-h2 font-bold tracking-tight",
+    contextClass: "mb-2 adt-caption",
     optionLabelClass:
       "activity-option w-[34rem] max-w-full cursor-pointer rounded-2xl border-2 px-8 py-6 text-center adt-body font-medium transition-all duration-200",
     optionTextClass: "option-text block adt-body",
@@ -2056,6 +2061,19 @@ export function renderQuizHtml(
   }
 
   const questionText = texts.get(questionId) ?? quiz.question
+  // SPEC-0031 D2: the optional label above the question, as its own catalog
+  // entry so it is translated and swapped like the question.
+  const contextId = `${quizId}_ctx`
+  const contextText = quiz.context?.trim() ? texts.get(contextId) ?? quiz.context : ""
+  const contextHtml = contextText
+    ? `<p
+                        class="quiz-context ${theme.contextClass}"
+                        data-id="${escapeAttr(contextId)}"
+                    >
+                        ${escapeHtml(contextText)}
+                    </p>
+                    `
+    : ""
 
   return `${theme.styleBlock}
 
@@ -2072,7 +2090,7 @@ export function renderQuizHtml(
         <div class="flex w-full flex-col items-center gap-10 px-6 py-10">
             <div class="${theme.cardClass}">
                 <header class="${theme.headerClass}">
-                    <p
+                    ${contextHtml}<p
                         id="${escapeAttr(quizId)}-question-label"
                         class="${theme.questionClass}"
                         data-id="${escapeAttr(questionId)}"

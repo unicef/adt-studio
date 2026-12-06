@@ -113,8 +113,8 @@ describe("projection replay", () => {
 // import wrote, and nobody changed since, in line with the current rules.
 describe("SPEC-0031: projection upgrade", () => {
   /** As an import under the older rules left it: the same archive, without the
-   * companions those rules dropped (text added after export). The stored source
-   * archive is the full one. */
+   * companions those rules dropped (text added after export) and without the
+   * quiz label. The stored source archive is the full one. */
   function importedWithNewerCompanions() {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "adt-0031-upgrade-"))
     temporaryRoots.push(dir)
@@ -124,6 +124,7 @@ describe("SPEC-0031: projection upgrade", () => {
     const texts = (language: string) => JSON.parse(new TextDecoder().decode(files[`content/i18n/${language}/texts.json`]))
     const en = texts("en"); const es = texts("es")
     delete en.pg001_n004_easy_read; delete es.pg001_n004_easy_read; delete es.pg001_n004
+    delete en.qz001_ctx; delete es.qz001_ctx
     older["content/i18n/en/texts.json"] = strToU8(JSON.stringify(en))
     older["content/i18n/es/texts.json"] = strToU8(JSON.stringify(es))
     const session = seedFromArchive(Buffer.from(zipSync(older)), dir)
@@ -142,7 +143,9 @@ describe("SPEC-0031: projection upgrade", () => {
       const easyRead = storage.getLatestNodeData("easy-read", "book")!
       const entries = (es.data as { entries: Array<{ id: string; text: string }> }).entries
       const blocks = (easyRead.data as { blocks: Array<{ entries: Array<{ easyReadId: string; text: string }> }> }).blocks
+      const quiz = (storage.getLatestNodeData("quiz-generation", "book")!.data as { quizzes: Array<{ context?: string }> }).quizzes[0]
       return {
+        quizContext: quiz.context,
         esVersion: es.version,
         es: entries.find((entry) => entry.id === "pg001_n004")?.text,
         easyReadVersion: easyRead.version,
@@ -155,9 +158,9 @@ describe("SPEC-0031: projection upgrade", () => {
 
   it("AC-16: replays an unchanged imported book after the projection bump", () => {
     const { dir, label } = importedWithNewerCompanions()
-    expect(read(dir, label)).toEqual({ esVersion: 1, es: undefined, easyReadVersion: 1, easyRead: undefined })
+    expect(read(dir, label)).toEqual({ quizContext: undefined, esVersion: 1, es: undefined, easyReadVersion: 1, easyRead: undefined })
     expect(ensureImportedAdtProjectProjection(label, dir)).toBe(true)
-    expect(read(dir, label)).toEqual({ esVersion: 2, es: "Los pájaros cantaron.", easyReadVersion: 2, easyRead: "Birds sang softly." })
+    expect(read(dir, label)).toEqual({ quizContext: "Questions about page 1", esVersion: 2, es: "Los pájaros cantaron.", easyReadVersion: 2, easyRead: "Birds sang softly." })
   })
 
   it("AC-16: leaves Easy Read a pipeline run wrote alone, even as its first version", () => {

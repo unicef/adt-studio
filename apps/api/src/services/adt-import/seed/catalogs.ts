@@ -1,10 +1,11 @@
 import { normalizeLocale } from "@adt/pipeline"
 import { createBookStorage } from "@adt/storage"
-import { TextCatalogOutput } from "@adt/types"
+import { QuizGenerationOutput, TextCatalogOutput } from "@adt/types"
 import { canonicalJson } from "@adt/types/fingerprint"
 
 import type { ReadAdtBundle } from "../bundle-reader.js"
 import { planImportedCatalogStrings, type ImportedCompanionCheck } from "../catalog-strings.js"
+import { recoverImportedQuizzes } from "../quiz.js"
 
 /** The book's output languages other than its source, as the import names them. */
 export function importedOutputLanguages(bundle: ReadAdtBundle): string[] {
@@ -42,8 +43,8 @@ export function importedTranslations(
 }
 
 /**
- * SPEC-0031 D7: on a projection upgrade, bring the source catalog and the
- * translations in line with the current import rules — but
+ * SPEC-0031 D7: on a projection upgrade, bring the source catalog, the
+ * translations and the quizzes in line with the current import rules — but
  * only a node the import wrote and nobody changed since: its first version,
  * holding only text the archive itself carries. A node the user or a pipeline
  * run wrote or changed is left alone. Writes a new version only when the
@@ -77,6 +78,26 @@ export function refreshImportedCatalogs(
     ))
     for (const { language, archiveLanguage, catalog } of importedTranslations(bundle, plan.isCurrent, generatedAt)) {
       refresh("text-catalog-translation", language, catalog, (id, text) => text === bundle.texts[archiveLanguage]?.[id])
+    }
+    // D2: quizzes the import wrote gain the context label they carried.
+    const quizzes = storage.getLatestNodeData("quiz-generation", "book")
+    const stored = quizzes?.version === 1 ? QuizGenerationOutput.safeParse(quizzes.data) : null
+    const recovered = new Map(recoverImportedQuizzes(bundle, plan.sourceTexts).quizzes
+      .flatMap((quiz) => (quiz.quizId ? [[quiz.quizId, quiz] as const] : [])))
+    // Only quizzes the import recovered: generated ones are not the archive's.
+    const importWritten = stored?.success && stored.data.quizzes.every((quiz) => (
+      quiz.quizId !== undefined && recovered.get(quiz.quizId)?.question === quiz.question
+    ))
+    if (stored?.success && importWritten) {
+      const contexts = new Map([...recovered]
+        .flatMap(([quizId, quiz]) => (quiz.context ? [[quizId, quiz.context] as const] : [])))
+      const next = stored.data.quizzes.map((quiz) => {
+        const context = quiz.quizId ? contexts.get(quiz.quizId) : undefined
+        return context && quiz.context !== context ? { ...quiz, context } : quiz
+      })
+      if (next.some((quiz, index) => quiz !== stored.data.quizzes[index])) {
+        storage.putNodeData("quiz-generation", "book", { ...stored.data, quizzes: next })
+      }
     }
   } finally {
     storage.close()

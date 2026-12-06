@@ -1748,6 +1748,9 @@ msgstr "Add a definition…"
 msgid "Add a Google Fonts family"
 msgstr "Add a Google Fonts family"
 
+msgid "Add a label above the question (optional)"
+msgstr "Add a label above the question (optional)"
+
 msgid "Add a language to see translations appear here."
 msgstr "Add a language to see translations appear here."
 
@@ -7413,6 +7416,9 @@ msgstr "L{level}"
 
 msgid "Label"
 msgstr "Label"
+
+msgid "Label above the question"
+msgstr "Label above the question"
 
 msgid "labeled {printedLabel}"
 msgstr "labeled {printedLabel}"

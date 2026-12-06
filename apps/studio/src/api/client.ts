@@ -787,6 +787,8 @@ export interface QuizItem {
   afterPageId: string
   pageIds: string[]
   question: string
+  /** Optional label above the question; catalog id `${quizId}_ctx` (SPEC-0031). */
+  context?: string
   options: QuizOption[]
   answerIndex: number
   reasoning: string

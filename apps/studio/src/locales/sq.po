@@ -1750,6 +1750,9 @@ msgstr "Shto një përkufizim…"
 msgid "Add a Google Fonts family"
 msgstr "Shto një familje nga Google Fonts"
 
+msgid "Add a label above the question (optional)"
+msgstr "Shto një etiketë mbi pyetjen (opsionale)"
+
 msgid "Add a language to see translations appear here."
 msgstr "Shto një gjuhë për të parë përkthimet këtu."
 
@@ -7415,6 +7418,9 @@ msgstr "N{level}"
 
 msgid "Label"
 msgstr "Etiketë"
+
+msgid "Label above the question"
+msgstr "Etiketa mbi pyetjen"
 
 msgid "labeled {printedLabel}"
 msgstr "etiketuar {printedLabel}"

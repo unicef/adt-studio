@@ -55,6 +55,11 @@ export const Quiz = AuthoredContent.extend({
   afterPageId: z.string(),
   pageIds: z.array(z.string()),
   question: z.string(),
+  /**
+   * Optional label shown above the question, such as "Questions about pages 1
+   * to 4". Its catalog id is `${quizId}_ctx` (SPEC-0031 D2).
+   */
+  context: z.string().optional(),
   options: z.array(QuizOption).length(3),
   answerIndex: z.number().int().min(0).max(2),
   reasoning: z.string(),

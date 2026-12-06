@@ -174,6 +174,17 @@ describe("PUT /api/books/:label/quizzes", () => {
   })
 })
 
+describe("SPEC-0031: quiz context label", () => {
+  it("AC-12: exports an edited or cleared quiz context label", async () => {
+    expect((await putQuizzes(output([quiz("Where was the sun?", { context: "Questions about page 1" })]))).status).toBe(200)
+    expect(storedQuizzes()[0].context).toBe("Questions about page 1")
+    const [stored] = storedQuizzes()
+    const { context: _cleared, ...cleared } = stored
+    expect((await putQuizzes(output([cleared]))).status).toBe(200)
+    expect(storedQuizzes()[0]).not.toHaveProperty("context")
+  })
+})
+
 describe("GET /api/books/:label/quizzes", () => {
   it("resolves ids for a book stored before quizId existed", async () => {
     seedQuizzes(output([quiz("one"), quiz("two")]))
