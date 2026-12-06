@@ -971,9 +971,12 @@ or classifier is introduced.
 <a id="storyboard-accepted-cache"></a>
 #### Proposed accepted-cache storage and transaction
 
-Both ordinary and fresh Storyboard operations use the chosen **private per-page
-candidate session plus a versioned,
-book-local exact-key accepted overlay**. Alexey reviews this design in #1309;
+Fresh Storyboard results and updates to already governed keys use a **private
+per-page candidate session plus a versioned, book-local exact-key accepted overlay**.
+Ordinary ungoverned keys retain immediate raw caching through the same injected
+port. This preserves partial-call reuse and limits versioned response duplication
+to keys introduced or superseded by accepted fresh actions. Alexey reviews this
+narrowed design in #1309;
 prototype code is not approval. The schema is in `@adt/types`, orchestration and
 publication in `@adt/pipeline`/API, persistence through existing `@adt/storage`.
 `@adt/llm` receives an injected `AcceptedCacheReader` and cache-access port; it
@@ -985,17 +988,21 @@ rerender, batch and CLI) consume the same session/acceptance contract.
 |---|---|
 | `storyboard-generation-evidence` | Versioned node keyed by `JSON.stringify([pageId, selectedWebRenderingVersion])`; [A3](specs/SPEC-0001-per-section-staleness.md#storyboard-recipe-storage) defines page/owner digests and compatibility. |
 | `accepted-llm-cache` | Versioned node keyed by the exact 64-character SHA-256 request key; `{version:1, operationId, state:'accepted', value}` or `{version:1, operationId, state:'superseded'}`. Operation ID is a UUID; value is the inspectable provider result already represented in call history. |
-| Private operation candidates | In-memory exact-key results and expected prior-record digests, shared across that page's render/retry/answer/review chain. They have no reusable visibility before acceptance. |
+| Private operation candidates | In-memory exact-key results/markers and expected prior-record digests for fresh requests or changes to already governed keys, shared across the page's render/retry/answer/review chain. They have no reusable visibility before acceptance. Ungoverned ordinary values are not staged. |
 
 Lookup order and `.cache` meaning:
 
 1. Ordinary current output/fresh-owner reuse happens **before** cache lookup.
 2. If work is necessary, ordinary lookup checks the accepted exact key first.
    A valid accepted value wins over raw files. A superseded, malformed or explicit
-   SQL-null overlay is a miss that suppresses raw fallback for that key.
+   SQL-null overlay is a miss that suppresses raw fallback. A governed current-format
+   key miss blocks all legacy fallback for that request, including unprobed legacy
+   variants with different ignored caller options but the same effective key.
 3. Only absence of an overlay permits existing exact/legacy raw `.cache` lookup.
-   A candidate obtained from raw files still undergoes normal validation and guarded
-   acceptance. Raw files are request results, never proof of published output.
+   Normal validation still applies. New ordinary values and legacy promotions are
+   written immediately under their exact key; invalid values are removed immediately.
+   These writes are not staged or copied into versioned cache history. Raw files
+   are request results, never proof of published output or permission to publish it.
 4. Fresh sessions return misses for both current and legacy keys, including render,
    answers, visual review and retries, even with empty/repeated instructions.
    Consulted old keys are tracked for supersession; private results are never made
@@ -1007,9 +1014,11 @@ Lookup order and `.cache` meaning:
    its same-key candidate. Validation failure explicitly stages markers for its
    current key and permitted legacy aliases. Invalid review revisions invalidate
    their own exact result. No marker or value reaches durable storage unless the
-   complete operation is accepted. Ordinary misses also stage full result values,
-   not write-then-delete raw files; ordinary legacy hits stage promotion to the
-   current exact key. Existing exact hits need no duplicate value write.
+   complete operation is accepted. Ordinary invalidation/writes stage only for
+   already governed keys; ungoverned retry keys retain immediate raw caching.
+   A fresh record appearing during an ordinary transport is observed before write;
+   the first observed expected signature remains the compare-and-swap baseline.
+   Existing exact hits need no duplicate value write.
 
 Acceptance order is one guarded SQLite transaction: revalidate frozen producer
 and consumed-input guards; append the new output/tree/classification only when
@@ -1017,22 +1026,33 @@ required; obtain the actual selected output version; append deduplicated recipe
 proof and accepted/superseded exact-key records. Compare expected prior digests
 for output evidence and each affected cache key. An incompatible concurrent write
 rejects the complete transaction; an identical already-accepted value is idempotent.
-Both ordinary and fresh acceptance persist the full JSON values of their staged
-valid results (not merely supersession metadata); these versioned responses increase
-book-database/archive size. Existing exact hits and unchanged records are deduplicated.
+Acceptance persists the full JSON values of staged fresh results and changes to
+already governed keys, not merely supersession metadata. It excludes ungoverned
+ordinary file-cache writes, which occurred at individual-call completion. Only
+accepted fresh actions introduce new overlay keys; versioned growth is bounded to
+those keys. Existing exact hits and unchanged records are deduplicated. Independent
+call logs remain inspectable; this does not promise a limit on log/history size.
 The same-layout boundary is a page; a layout switch retains #1204/SPEC-0003's
 complete-window transaction. An output acceptance callback runs **inside** it.
 
 There is no post-commit file-promotion step. The accepted overlay itself is the
-canonical write-through for Storyboard: once accepted, later supported lookups
+canonical write-through for governed keys: once accepted, later supported lookups
 cannot prefer older raw files. Failure, abort, stale consent/input or conflict
-before commit publishes neither candidates nor new output/evidence. The previous
-accepted output and reusable cache remain. Crash before commit rolls back; crash
-after commit reopens the accepted output/recipe/cache together. Test both sides
+before commit publishes neither staged candidates nor new output/evidence. The
+prior accepted output/overlay remain; successful ungoverned ordinary calls
+intentionally remain reusable from raw files even after later page failure/cancel.
+Cancellation after a valid raw response or cache hit preserves that completed work;
+existing validation/invalidation rules still remove invalid responses. Crash before
+commit rolls back staged acceptance; crash after commit reopens the accepted
+output/recipe/overlay together. Test both sides
 with real persisted SQLite/reopen and appropriate interruption injection. Invalid
 review responses are discarded/superseded, not accepted because another revision
 was valid. Logs retain real attempts, keys, validation, cancellation, spent cost
-and acceptance/conflict disposition without logging credentials.
+and acceptance/conflict disposition without logging credentials. Distinguish raw
+hit/write/invalidation, prior accepted-overlay hit and staged work. Current page
+failure cannot relabel a previously accepted hit as unconfirmed. Retry-backoff
+cancellation uses the existing skipped event (no provider call, zero usage),
+excluded from call/error/latency totals; scheduling/retry defaults are unchanged.
 
 #### Copy, import, cleanup and compatibility
 
@@ -1052,12 +1072,20 @@ Ordinary output invalidation leaves old-version recipe history, never proving
 current output through an invalidated selection. Page retirement tombstones its
 recipe-key current selections without
 erasing evidence versions; recreated page IDs cannot reuse old-life proof.
-Ordinary `.cache` deletion leaves published output/recipes/overlay intact; it does
-not promise an all-cache purge. Explicit overlay invalidation retains a null or
+Deleting `.cache` releases ungoverned ordinary response copies, forcing those
+requests to run again when current output cannot be reused. Published output,
+recipes, fresh-governed overlay history and independent call logs remain; this
+does not promise an all-cache purge. Explicit overlay invalidation retains a null or
 superseded marker while corresponding legacy files can exist. A complete purge
 must remove both files and overlay under the writer boundary; deleting only masks
 while keeping old files is not a supported cleanup operation. Cache growth/retention
 policy beyond these existing cleanup paths is not added here.
+
+Existing overlay records, including malformed/tombstoned or unreleased prototype
+records, remain authoritative. Their v1 shape cannot prove operation origin, so
+do not heuristically delete or reclassify them. New ordinary sessions never expand
+the overlay to ungoverned keys. This compatibility rule preserves existing masks;
+it does not adopt all-ordinary versioned caching for new work.
 
 **No-cache boundary:** inspected Studio/API Storyboard routes and the pipeline CLI
 expose no general `--no-cache`/request-cache-disable option. This amendment adds
@@ -1084,13 +1112,17 @@ accepted-output reuse, not a promise of zero cost for every replay.
   binds selected rendering versions and partial fresh owners independently, while
   keeping existing catalog/source-warning contracts unchanged. A parallel full
   source document copy is unnecessary; persist digests and retain inspectable inputs.
-- In-place raw-file overwrite exposes a response before output acceptance and can
-  destroy the prior accepted entry on failure. Staged files plus post-commit promotion
+- For fresh or governed keys, in-place raw-file overwrite exposes a response before
+  output acceptance and can destroy the prior accepted entry on failure. Ordinary
+  ungoverned calls deliberately retain immediate caching so completed calls survive
+  later failure/cancel without duplicating every response into versioned storage.
+  Staged files plus post-commit promotion
   leave a database/file crash gap requiring a durable journal and replay. Generation
   pointers can solve that gap but add file-generation lifecycle/cleanup machinery.
   The chosen SQLite overlay shares the existing output transaction, makes recovery
   atomic and keeps raw fallback explicit. Its tradeoff is duplicated response data
-  in book history/archives and no guarantee for older direct-file readers.
+  for fresh-governed keys in book history/archives and no guarantee for older
+  direct-file readers.
 
 The proposal settles storage semantics in this amendment rather than leaving a
 mechanism menu to implementation. If it cannot obtain technical agreement here,

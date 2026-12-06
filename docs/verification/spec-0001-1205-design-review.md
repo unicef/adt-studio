@@ -4,10 +4,10 @@ This record covers documentation/source review. Amendment lifecycle, reviewer ro
 and local-prototype status live in [INDEX](../specs/INDEX.md); original #879
 acceptance is separate. No runtime or release result is asserted by this PR.
 
-## Exact baseline and review response
+## Initial revision baseline and review response
 
-Published #1309 head before this revision: `464962828c90df59e7e7fc4d6cfb297eb136db51`.
-Read-only refresh confirms develop `3fef211880b89ce42c23abc5502a809f900b730e`,
+Published #1309 head before the initial response: `464962828c90df59e7e7fc4d6cfb297eb136db51`.
+That read-only refresh confirmed develop `3fef211880b89ce42c23abc5502a809f900b730e`,
 open draft #1309 and Alexey's [changes-requested review](https://github.com/unicef/adt-studio/pull/1309#pullrequestreview-6210883550).
 The response uses a separate docs-only checkout at that published head;
 application integration and producer commits are excluded. Primary checkout and
@@ -46,7 +46,8 @@ that this amendment is implemented.
 | [#1206](https://github.com/unicef/adt-studio/issues/1206) | Actionable source alignment stays separate; accepted-source evidence is reused, not a competing sync design. |
 
 Historical #1085/#837 counts in the amendment come from those issue records. No
-benchmark, paid provider run or real-book modification occurred in this task.
+benchmark, paid provider run or real-book modification occurred in that documentation
+source pass.
 The earlier assignment PDF is historical context; the 6 December product reply
 and latest coordinator instructions supersede its broader implementation plan.
 
@@ -111,3 +112,34 @@ separately from mixed AC-20d, and defers to #1310's definitive action/instructio
 mapping. Recipe retirement tombstones current selection without deleting history.
 INDEX responds to review requests without claiming human closure. The subsequent
 focused cross-delta review is a separate coordinator checkpoint.
+
+## Follow-up to the 16:13 UTC technical review
+
+Read-only refresh for this follow-up confirms draft #1309 at
+`7b5d9283bb27e56fb95edd6ae48f4a84007c9ffe`, develop still `3fef211880b89ce42c23abc5502a809f900b730e`,
+and green published-head CI. Alexey's [latest review](https://github.com/unicef/adt-studio/pull/1309#pullrequestreview-6211747362)
+resolves requests 1/3/4/5 and asks to narrow request 2. Elias's product review
+remains pending. The earlier planning reviews do not approve this new delta.
+
+| Remaining point | Concrete response |
+|---|---|
+| Ordinary partial-call reuse | A4/ADR-024 preserve immediate raw `.cache` writes, legacy promotion and invalidation when no exact-key overlay exists. Completed calls survive later page failure/cancel/reopen without new versioned cache rows. |
+| Bounded accepted-cache history | Only accepted fresh actions introduce overlay keys. Fresh candidates and later ordinary changes to those keys share output/evidence acceptance and expected-record CAS; ungoverned ordinary retry keys stay raw. |
+| Governed fallback and recovery | A governed current-key miss blocks all legacy fallback, including unprobed variants. Failed/conflicting staged acceptance retains prior output/overlay; raw ordinary successes remain. Existing masks, including malformed/prototype records, cannot be heuristically removed. `.cache` cleanup frees raw ordinary copies, not independent logs or governed history. |
+| Independent verification | AC-22f/22i/24 distinguish staged acceptance from immediate ordinary caching. New unchecked AC-24a/24b isolate partial-failure reuse/history growth and cleanup/masked-fallback behavior. Original AC-1–16 and all existing amendment anchors remain. |
+| Delivery agreement | A7 records direct slice PRs to a `feat/1205-…` integration branch, non-author approval and green CI for each slice, merge-develop/no-rebase history, and promotion review of otherwise unreviewed merges/conflict resolutions plus combined-head CI. #1204 remains independent and precedes #1205. |
+
+The source basis for the ordinary-cache boundary is develop's
+`packages/llm/src/client.ts` and `cache.ts`: individual request caching precedes
+page publication. The narrowed overlay is a technical proposal submitted for
+Alexey's review, not approval inferred from the separately authorized local
+prototype. This docs-only revision includes no application or producer commits,
+no new UI copy/controls, and no runtime acceptance claim. The exact B1–B8/C1
+companion excerpt and deferred B2/B6/B7 scope are unchanged; B8 retry-key correctness
+remains existing behavior pinned by regression.
+
+Documentation QA checks the complete committed revision ranges, original contract,
+verbatim excerpt, 12 unchecked parent criteria and 35 unchecked children, links and
+docs-only scope. The coordinator's bounded Fable 5.2 cross-check is a separate
+publication checkpoint; human technical/product review and implementation checks
+remain separate.

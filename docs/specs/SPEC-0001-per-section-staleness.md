@@ -883,20 +883,27 @@ original key. Retain prompts/responses, parent-attempt/key lineage, validation,
 cost and publication disposition with existing key redaction.
 
 <a id="storyboard-cache-proposal"></a>
-**Chosen technical proposal: private candidates plus a transactional accepted
-cache overlay.** Each page operation shares one private session across render,
-answers, review and retries. Ordinary lookup consults the exact-key accepted
-record first, then raw `.cache`/legacy fallback only if no overlay record exists.
-Fresh lookup bypasses both. In-flight results never replace reusable cache.
+**Chosen technical proposal: private fresh candidates plus a transactional
+accepted-cache overlay.** Each page operation shares one cache-access port across
+render, answers, review and retries. Ordinary lookup consults the exact-key overlay
+first. An accepted value wins; superseded, malformed or explicit SQL-null records
+suppress raw fallback. A governed current-format key miss also blocks all legacy
+fallback for that request, including legacy variants not previously probed. With
+no overlay record, ordinary calls retain immediate `.cache` read/write/invalidation
+and legacy promotion. Successful individual calls remain reusable after later page
+failure/cancel and create no versioned cache rows.
 
-Inside #1204's guarded publication transaction, append output/classification when
-changed, then atomically append recipe evidence and exact-key
-`accepted-llm-cache` records. Accepted values supersede older values for the same
-key; superseded markers prevent old original/legacy fallback. Compare-and-swap
-rejects concurrent incompatible acceptance. There is no later filesystem promotion:
-the transaction is the output/evidence/cache visibility boundary. Failure/cancel,
-stale rejection or crash before commit retains prior accepted state; restart after
-commit exposes the new pair and cannot resurrect masked raw files.
+Fresh requests bypass current and legacy reads and stage candidates privately.
+Only accepted fresh actions introduce overlay keys; later ordinary changes to
+already governed keys also stage privately. Inside #1204's guarded publication
+transaction, append changed output/classification, recipe evidence and staged
+exact-key values/markers together. Accepted values supersede older same-key values;
+markers prevent obsolete original/legacy fallback. Expected-record comparison
+rejects incompatible concurrent acceptance, including a fresh record appearing
+during an ordinary transport. There is no later filesystem promotion.
+Failure/cancel/conflict before commit retains prior output/evidence and accepted
+overlay; completed ungoverned ordinary calls remain in the file cache. Restart
+after commit exposes the accepted pair and cannot resurrect masked raw files.
 
 [ADR-024](../DECISIONS.md#storyboard-accepted-cache) specifies record shapes, layer
 ports, lookup order and copy/import/reset/cleanup limits. This is the concrete
@@ -914,8 +921,12 @@ may incur calls. Deliberate fresh actions always incur fresh model work. “Neve
 pays twice” describes avoiding repeat work for accepted current output, not a
 promise that intentional fresh trials or every missing/changed-output replay is free.
 
-Log reuse, cache hit, fresh transport, retry, validation failure, accepted fallback,
-cancellation, spent cost and publication conflict honestly. This is observability
+Log raw hit/write/invalidation, accepted-overlay hit, staged work, fresh transport,
+retry, validation failure, cancellation, spent cost and publication conflict
+honestly. A prior accepted hit remains accepted if the current page later fails;
+cancellation after a valid raw result retains that completed cache work. Retry
+backoff cancellation uses the existing skipped event with no provider call or
+usage, excluded from call/error/latency counts. This is observability
 through existing logs, not a new UI vocabulary. A successful fresh action alone
 cannot claim coverage for unselected or missing output.
 
@@ -950,12 +961,14 @@ real SQLite/filesystem and recording transports through the actual public routes
 - [ ] <a id="ac-22c"></a>**AC-22c** Selected source/output version changes preserve newer output and drafts. **Planned check:** Delayed publication/version race.
 - [ ] <a id="ac-22d"></a>**AC-22d** Changed prompt/settings/assets/model inputs reject delayed output. **Planned check:** Consumed-input race.
 - [ ] <a id="ac-22e"></a>**AC-22e** Stale consent or operation identity cannot replace output. **Planned check:** Producer receipt regression.
-- [ ] <a id="ac-22f"></a>**AC-22f** Output/tree/recipe/cache acceptance shares the guarded same-layout page or complete layout-window transaction. **Planned check:** SQLite rollback/reopen boundaries.
+- [ ] <a id="ac-22f"></a>**AC-22f** Output/tree/recipe and staged fresh or already-governed cache acceptance share the guarded same-layout page or complete layout-window transaction; ungoverned ordinary file caching remains immediate. **Planned check:** SQLite rollback/reopen boundaries and concurrent fresh/ordinary exact-key CAS.
 - [ ] <a id="ac-22g"></a>**AC-22g** Partial success cannot certify untouched owners or missing page coverage. **Planned check:** Mixed-evidence and completed-attempt counterexamples.
 - [ ] <a id="ac-22h"></a>**AC-22h** Failed B completion retains accepted A and prior page/history. **Planned check:** Provider/answer/review failure; success is AC-20d.
-- [ ] <a id="ac-22i"></a>**AC-22i** Cancellation and delayed completion retain prior output/cache and cannot stamp accepted evidence. **Planned check:** Abort before/after response and acceptance.
+- [ ] <a id="ac-22i"></a>**AC-22i** Cancellation and delayed completion retain prior output/accepted overlay and cannot stamp accepted evidence; completed ungoverned ordinary file-cache work remains reusable. **Planned check:** Abort before/after response, queued admission, retry backoff and acceptance.
 - [ ] <a id="ac-23"></a>**AC-23** Fresh render/answer/review/retry reads bypass current/legacy caches; accepted exact requests write through in agreement with guarded publication; unaccepted candidates cannot replace prior accepted cache. Pin existing retry-key behavior: history has its real key, never an original-key alias; old fallback cannot return. **Planned check:** Real cache/filesystem transport fixtures, raw request-key/log assertions and first-request-versus-retry success cases. (B3/B8)
-- [ ] <a id="ac-24"></a>**AC-24** Failure/cancel/rejection retains prior output/cache; recovery across acceptance/publication/cache-write boundaries is idempotent and cannot revive superseded keys or admit unaccepted candidates. **Planned check:** Persisted-state interruption/restart and fault-injection tests before/after the SQLite acceptance commit; prove both pre-acceptance retention and post-acceptance recovery. Child-process probes are optional where suitable. (B3)
+- [ ] <a id="ac-24"></a>**AC-24** Failure/cancel/rejection retains prior output/accepted overlay; recovery across acceptance/publication/cache-write boundaries is idempotent and cannot revive superseded keys or admit unaccepted staged candidates. Completed ungoverned ordinary calls remain reusable. **Planned check:** Persisted-state interruption/restart and fault injection before/after SQLite acceptance, plus both children below; prove pre-acceptance retention and post-acceptance recovery. Child-process probes are optional where suitable. (B3)
+- [ ] <a id="ac-24a"></a>**AC-24a** Successful ungoverned ordinary calls survive later page failure/cancel and are reused after reopening without versioned cache rows/history growth. **Planned check:** Partial render/answer/review completion, exact retry keys and valid-response cancellation; compare raw files, provider calls and overlay rows.
+- [ ] <a id="ac-24b"></a>**AC-24b** Raw-cache deletion releases ungoverned response copies while accepted fresh masks remain authoritative through reopen/import/reset. **Planned check:** File deletion and governed current-key miss with an unprobed legacy variant; no stale fallback or heuristic overlay retirement.
 - [ ] <a id="ac-25"></a>**AC-25** Current/kept pages retain existing refinement result/status; invalid refinements never publish, valid last-revision behavior stays, no repeat review costs or new label. **Planned check:** Render/review integration including invalid first/later revision, screenshot failure, answer failure and valid-unapproved result. (B5/B8)
 - [ ] <a id="ac-26"></a>**AC-26** Required work returning identical publishable content does not duplicate content versions or invalidate packaging; evidence/classification transitions remain honest and versioned where needed. **Planned check:** Publication tests including HTML, answers/scripts/tree, changed recipe and generated→manual transition; next ordinary repeat writes nothing. (B1/B4)
 - [ ] <a id="ac-27"></a>**AC-27** Umbrella retained for existing references; complete only when every AC-27 child below is verified.
@@ -1031,12 +1044,18 @@ gate is reopened.
 | 3 | Existing section action/alias wiring; consume and regress #1204's typed-origin/effective-classification and consent interface through settings/revert and mixed-owner reuse | AC-20f–m/21/26/27a–j; #1204 interface and 2b; no second classifier or new controls |
 | 4 | Cross-route regression fixtures and measured repeat-run evidence | AC-28 plus remaining complete subcases; no policy experiments enabled |
 
-Use bounded reviewed slices on a feature integration branch; do not expose partial
-fresh acceptance on develop. Before promotion, document slice ranges, separately
-reviewed conflict/develop-sync changes and combined-head checks, and obtain Alexey's
-agreement on review-size handling. No automatic waiver of the approximately
-1000-line review budget is implied. #1204's complete promotion excludes #1205 and
-remains independently deliverable. Refresh shared-path heads before work: #956 affects
+Alexey [agreed to this delivery plan with conditions](https://github.com/unicef/adt-studio/pull/1309#pullrequestreview-6211747362).
+Use the SDD `feat/1205-…` convention for the integration branch (for example,
+`feat/1205-storyboard-reuse-cache`) and bounded slice branches. Slice PRs target
+that integration branch directly; every slice needs non-author approval and green
+CI before merge. Merge develop into the integration branch without rebasing or
+rewriting handed-off commits. Before promotion, record slice ranges and approvals;
+promotion review covers the otherwise unreviewed develop merges/conflict resolutions
+and CI on the combined head. The approximately 1000-line review budget still guides
+individual slices; do not expose partial fresh acceptance on develop. This delivery
+agreement does not approve the cache proposal or unchecked implementation criteria.
+#1204's complete promotion excludes #1205 and remains independently deliverable;
+#1205 follows it. Refresh shared-path heads before work: #956 affects
 skip/cancel/resume and publication identity; #964 affects resolved model/settings
 and cache keys. Their full branches are not dependencies. #888 is read-only
 reference, not a branch to restore or merge; its original-key retry alias must not

@@ -35,8 +35,11 @@ acceptance. Development verification is not release verification.
 PR #879 is merged; those statements preserve its recorded acceptance limits.
 The [#1205 Storyboard amendment](SPEC-0001-per-section-staleness.md#1205-storyboard-amendment)
 is **in-review in [draft PR #1309](https://github.com/unicef/adt-studio/pull/1309)**, with no amendment
-approvers. Alexey requested changes at `46496282`; the documentation revision
-responds to the storage/API requests. Local implementation is authorized and in progress,
+approvers. Alexey's [review at `7b5d9283`](https://github.com/unicef/adt-studio/pull/1309#pullrequestreview-6211747362)
+resolved requests 1/3/4/5 and agreed to bounded delivery with conditions; this
+follow-up responds to request 2 by limiting versioned cache records to keys governed
+by accepted fresh actions. The design still awaits technical acceptance.
+Local implementation is authorized and developed separately,
 with no application changes in this PR or acceptance claim.
 It records Elias's decisions supplied by Kemal on 6 December 2026 and limits
 immediate work to B1/B3/B4/B5 after #1204 Storyboard preservation. Alexey
