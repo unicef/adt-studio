@@ -7,6 +7,7 @@ import { lookOf } from "../shared/screens/look"
 import type { Answers } from "../shared/useAnswers"
 import { CompactOptionsContext } from "../shared/optionsLayout"
 import { QUESTION_STACKED } from "./SurePick"
+import { Illustration } from "../../../core/Illustration"
 import { DynamicModeDiagram, PageModeDiagram } from "@/components/pipeline/stages/sectioning/components/SectioningModeVisual"
 
 /** The Sectioning stage's own drawings of the two modes, in the add-book blue. */
@@ -67,7 +68,12 @@ export function asksSectioning(chat: Answers): boolean {
   return chat.derived?.fromAnswers.preset?.value === "textbook"
 }
 
+/** The mode's picture (public/add-book/sectioning-*.png), with the stage's diagram until it loads. */
 function ModeArt({ mode }: { mode: (typeof MODES)[number] }) {
+  return <Illustration name={`sectioning-${mode}`} fallback={<ModeDiagram mode={mode} />} />
+}
+
+function ModeDiagram({ mode }: { mode: (typeof MODES)[number] }) {
   const Art = MODE_ART[mode]
   return (
     <span className="absolute inset-0 flex items-center justify-center" style={ART_STYLE}>
