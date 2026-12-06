@@ -17,7 +17,7 @@ let service: ReturnType<typeof createStageService>
 let bus: ReturnType<typeof createBookEventBus>
 let releaseAll: boolean, active: number, peak: number
 const transport = vi.fn<typeof fetch>()
-const requests: Array<{ language: string; texts: string[]; release: () => void }> = []
+const requests: Array<{ language: string; texts: string[]; release: () => void; fail: () => void }> = []
 const events: ProgressEvent[] = []
 const label = "translation-fixture"
 const book = () => createBookStorage(label, path.join(root, "books"))
@@ -62,11 +62,12 @@ beforeEach(() => {
     const language = /LANG\|([^\n]+)/.exec(prompt)![1]
     const source = [...prompt.matchAll(/TEXT\|([^\n]+)/g)].map(([, text]) => text)
     peak = Math.max(peak, ++active)
-    await new Promise<void>(resolve => {
-      requests.push({ language, texts: source, release: resolve })
-      if (releaseAll) resolve()
+    const success = await new Promise<boolean>(resolve => {
+      requests.push({ language, texts: source, release: () => resolve(true), fail: () => resolve(false) })
+      if (releaseAll) resolve(true)
     })
     active--
+    if (!success) return Response.json({ error: { message: "Fixture provider rejected this language", type: "invalid_request_error" } }, { status: 400 })
     return Response.json({ id: "fixture", object: "chat.completion", created: 0, model: "fixture", choices: [{ index: 0, message: { role: "assistant", content: JSON.stringify({ translations: source.map(text => `${language} ${text}`) }) }, finish_reason: "stop" }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } })
   })
   vi.stubGlobal("fetch", transport)
@@ -147,6 +148,10 @@ it.each(["source", "target"])("#1201: rejects a concurrent %s change at the exis
   expect(await run.finished).toBe("stage-run-error")
   expect(history("fr")).toEqual(changedHistory)
   if (changed === "source") expect(history("es")).toHaveLength(0)
+  else {
+    expect(history("es")).toHaveLength(1)
+    expect((history("es")[0].data as TextCatalogOutput).entries.map(entry => entry.id)).toEqual(texts.map(entry => entry.id))
+  }
   expect(events.some(event => event.type === "step-complete" && event.step === "catalog-translation")).toBe(false)
   expect(active).toBe(0)
 })
@@ -172,4 +177,47 @@ it("#1201: a completed language publishes once and survives cancellation of the 
   expect(after[0]).toEqual(before[0])
   expect((after[1].data as TextCatalogOutput).entries.slice(0, 70)).toEqual(protectedEntries)
   expect(history("es")).toHaveLength(0)
+})
+
+it("#1201: a non-cancellation language failure drains the other admitted language before reporting stage error", async () => {
+  const seed = book()
+  const protectedEntries = texts.slice(50).map((entry, i) => ({ ...entry, text: `Kept ${entry.id}`, ...(i % 2 ? { source: "manual" as const } : {}) }))
+  seed.putNodeData("text-catalog-translation", "fr", { entries: protectedEntries, generatedAt: "old" })
+  seed.close()
+  const before = history("fr")
+  const run = await start()
+  let settled = false
+  void run.finished.then(() => { settled = true })
+  try {
+    await vi.waitFor(() => expect(requests).toHaveLength(2))
+    expect(requests.map(request => request.language)).toEqual(["fr", "es"])
+    expect(batchEvents()[0].message).toBe("0/4")
+    requests[0].fail()
+    // A provider failure does not cancel the independently admitted language.
+    // Its waiting second request starts, and its third window is still queued.
+    await vi.waitFor(() => expect(requests).toHaveLength(3))
+    expect(requests.filter(request => request.language === "es")).toHaveLength(2)
+    expect(settled).toBe(false)
+    expect(history("fr")).toEqual(before)
+    expect(history("es")).toHaveLength(0)
+    requests[1].release()
+    await vi.waitFor(() => expect(requests).toHaveLength(4))
+    expect(requests[3].language).toBe("es")
+    expect(batchEvents().at(-1)?.message).toBe("1/4")
+    expect(settled).toBe(false)
+    expect(history("es")).toHaveLength(0)
+  } finally { release(); await run.finished }
+  expect(await run.finished).toBe("stage-run-error")
+  expect(active).toBe(0)
+  expect(peak).toBe(2)
+  expect(requests.filter(request => request.language === "fr")).toHaveLength(1)
+  expect(requests.filter(request => request.language === "es")).toHaveLength(3)
+  expect(history("fr")).toEqual(before)
+  const completed = history("es")
+  expect(completed).toHaveLength(1)
+  expect((completed[0].data as TextCatalogOutput).entries.map(entry => entry.id)).toEqual(texts.map(entry => entry.id))
+  expect(batchEvents().map(event => event.message)).toEqual(["0/4", "1/4", "2/4", "3/4"])
+  expect(events.some(event => event.type === "step-complete" && event.step === "catalog-translation")).toBe(false)
+  const status = await app.request(`/books/${label}/step-status`)
+  expect(await status.json()).toMatchObject({ steps: { "catalog-translation": "error" } })
 })

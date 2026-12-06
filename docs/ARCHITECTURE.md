@@ -353,6 +353,11 @@ also complete a window, while provider calls remain separately visible in the LL
 log. API and CLI share the configured concurrency budget across all languages.
 Progress describes completed computation; each language is still published only
 after all its windows finish and its existing publication checks pass.
+A non-cancellation failure stops new windows in that language and retains its
+previous version. Other admitted languages may finish their remaining windows
+and publish before the stage reports the error; progress can continue during
+that drain without reaching the total. Run cancellation instead stops queued
+work across languages and prevents late publication.
 
 SSE events patch the TanStack Query cache directly (`setQueryData`), keeping the UI in sync without a separate local state machine:
 
