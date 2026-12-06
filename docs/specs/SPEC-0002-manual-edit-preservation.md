@@ -685,7 +685,10 @@ the legacy group cannot authorize manual pages or vice versa. No replace-all fla
 
 `origin` describes intent, not permission. With no origin and no nonempty legacy
 `prompt`, whole-page work defaults to ordinary `stage/page`; an indexed request
-defaults to `section-rerender/section` and still requires its scoped receipt.
+defaults to `automatic/section` and still requires its scoped receipt. Absence
+must never normalize into the explicit-user `section-rerender` or
+`activity-regenerate` kinds consumed by #1205's fresh allowlist; those are supplied
+only by deliberate UI actions.
 Nonempty legacy `prompt` without explicit origin is refused, never guessed manual
 or automatic. When origin is supplied, its instruction fields are authoritative;
 legacy `prompt` is not combined into them or used to classify authorship. Updated
