@@ -65,6 +65,30 @@ describe("when the Look step is the chat", () => {
   })
 })
 
+describe("when both readings lead to the same layout", () => {
+  // The second reading agrees on where the words sit, so both lead to one layout: the chat compares it with another.
+  const fact = twoQuestions.facts.find((f) => f.id === "composition")!
+  const agreeing = { ...twoQuestions, facts: twoQuestions.facts.map((f) => (f.id === "composition" ? { ...f, secondOpinion: f.value } : f)) }
+  const current = proposedAnswers(agreeing)
+  it("compares it with the closest layout on the other side of the printed-page question", () => {
+    const { sides, comparison } = sidesOf(agreeing, current, "storybook")
+    expect(comparison).toBe(true)
+    expect(sides[0].comp).toBe(fact.value)
+    expect(sides[0].strategy).toBe("llm")
+    // The rebuilt layout keeps no printed page; the other side is the first allowed layout that does
+    // (the printed page with its words rebuilt on top), and no pages were read as it.
+    expect(sides[1].strategy).toBe("llm-overlay")
+    expect(sides[1].count).toBe(0)
+  })
+  it("doesn't ask about the page, which can't tell them apart", () => {
+    expect(questionsFor("llm", "fixed_layout", true)).not.toContain("page")
+    expect(questionsFor("llm", "fixed_layout", false)).toContain("page")
+  })
+  it("has heard enough at once when no question splits them", () => {
+    expect(decided([], [], beside, printed)).toBe(true)
+  })
+})
+
 describe("the questions' words", () => {
   it("label every answer, on screen and for the AI", () => {
     for (const [q, options] of Object.entries(QUESTIONS) as [keyof typeof QUESTIONS, (typeof QUESTIONS)["page"]][]) {

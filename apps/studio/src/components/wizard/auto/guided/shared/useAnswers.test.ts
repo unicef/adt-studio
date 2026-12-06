@@ -68,6 +68,20 @@ describe("useAnswers", () => {
     expect(value(result, "preset")).toBe("textbook")
   })
 
+  it("drops a hand-picked split when a new kind of book moves it, and keeps it when the answer doesn't", () => {
+    const { result } = renderHook(() => useAnswers(rec))
+    act(() => result.current.override("sectioningMode", "page"))
+    expect(value(result, "sectioningMode")).toBe("page")
+    // Another answer that leaves the split alone keeps the hand pick.
+    act(() => result.current.answer("diagrams", "none"))
+    expect(result.current.overrides.sectioningMode).toBe("page")
+    // A story book splits by page itself; back to a school book, the rulebook's split returns, not the old hand pick.
+    act(() => result.current.answer("genre", "story"))
+    expect(result.current.overrides.sectioningMode).toBeUndefined()
+    act(() => result.current.answer("genre", "textbook"))
+    expect(value(result, "sectioningMode")).toBe("dynamic")
+  })
+
   it("counts a confirmed layout only while it is the one the book gets", () => {
     const { result } = renderHook(() => useAnswers(rec))
     act(() => {

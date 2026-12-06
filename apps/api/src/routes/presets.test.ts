@@ -195,6 +195,13 @@ describe("the Add Book assistant's model", () => {
   it("rejects invalid model ids", async () => {
     expect((await put(app(), "../invalid")).status).toBe(400)
   })
+
+  it("clearing removes only the key's own top-level line, not a comment, a longer key or a nested one", async () => {
+    const kept = '# setup_assistant_model: a note\nsetup_assistant_model_x: "keep"\nnested:\n  setup_assistant_model: "keep too"\n'
+    fs.writeFileSync(configPath, `${kept}setup_assistant_model: "anthropic:claude-sonnet-4-6"\nstructure_types: {}\n`, "utf-8")
+    expect((await put(app(), null)).status).toBe(200)
+    expect(fs.readFileSync(configPath, "utf-8")).toBe(`${kept}structure_types: {}\n`)
+  })
 })
 
 describe("global specialized model defaults", () => {

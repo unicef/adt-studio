@@ -41,6 +41,13 @@ describe("exercisesYesNo", () => {
     expect(exercisesYesNo(rec(true), fact("many"), { ...base, exercises: "none" })).toEqual({ order: ["many", "none"], chosen: "none", guess: "many" })
   })
 
+  it("switching Yes back to No when the engine said 'many': No is picked, the guess stays Yes, the order stays put", () => {
+    const yes = exercisesYesNo(rec(true), fact("many"), { ...base, exercises: "many" })
+    const no = exercisesYesNo(rec(true), fact("many"), { ...base, exercises: "none" })
+    expect(yes).toEqual({ order: ["many", "none"], chosen: "many", guess: "many" })
+    expect(no).toEqual({ order: ["many", "none"], chosen: "none", guess: "many" })
+  })
+
   it("for a kind of book that makes no activities, Yes and No only say whether there are exercises", () => {
     const r = exercisesYesNo(rec(false, "storybook"), fact("some"), { ...base, exercises: "some" })
     expect(r).toEqual({ order: ["some", "none"], chosen: "some", guess: "some" })

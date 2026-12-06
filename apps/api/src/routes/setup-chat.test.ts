@@ -117,4 +117,21 @@ describe("the chat route's limits", () => {
     expect(heldRecommendation("failing")!.questions()).toBe(0)
     expect((await ask("failing")).status).toBe(429)
   })
+
+  it("gives back a question cut short (the person left Look)", async () => {
+    held("aborted")
+    const controller = new AbortController()
+    const createModel = () =>
+      ({
+        renderPrompt: async () => [],
+        generateObject: async () => {
+          controller.abort()
+          throw new Error("aborted")
+        },
+      }) as unknown as LLMModel
+    const app = new Hono().route("/api", createSetupChatRoutes("/tmp/adt-setup-chat-test-books", "/tmp/adt-setup-chat-test-prompts", undefined, { createModel: createModel as never }))
+    const res = await app.request("/api/setup-recommendation/aborted/chat", { method: "POST", body: JSON.stringify(input), headers: { "Content-Type": "application/json" }, signal: controller.signal })
+    expect(res.status).not.toBe(200)
+    expect(heldRecommendation("aborted")!.questions()).toBe(0)
+  })
 })
