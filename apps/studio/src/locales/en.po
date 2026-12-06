@@ -1185,9 +1185,6 @@ msgstr "A few maps, charts or diagrams."
 msgid "A few maps, charts, diagrams or labelled drawings."
 msgstr "A few maps, charts, diagrams or labelled drawings."
 
-msgid "A few pages have questions, blanks, matching or tick boxes."
-msgstr "A few pages have questions, blanks, matching or tick boxes."
-
 msgid "A few quick choices, one at a time: the kind of book, its language, how the pages look, which pages to convert."
 msgstr "A few quick choices, one at a time: the kind of book, its language, how the pages look, which pages to convert."
 
@@ -1328,9 +1325,6 @@ msgstr "A specific URL where an API can be accessed and a request submitted."
 
 msgid "A story"
 msgstr "A story"
-
-msgid "A story with a quiz at the end, a guide with a short check."
-msgstr "A story with a quiz at the end, a guide with a short check."
 
 msgid "A story with characters and events that stand for a deeper, often moral, meaning."
 msgstr "A story with characters and events that stand for a deeper, often moral, meaning."
@@ -2116,9 +2110,6 @@ msgstr "Allow"
 msgid "Almost done…"
 msgstr "Almost done…"
 
-msgid "Almost every page has a task."
-msgstr "Almost every page has a task."
-
 msgid "Alphabetical"
 msgstr "Alphabetical"
 
@@ -2233,11 +2224,8 @@ msgstr "Answers"
 msgid "Answers revealed in activities."
 msgstr "Answers revealed in activities."
 
-msgid "Answers to write on a few pages."
-msgstr "Answers to write on a few pages."
-
-msgid "Answers to write on most pages."
-msgstr "Answers to write on most pages."
+msgid "Answers to write or mark in the book."
+msgstr "Answers to write or mark in the book."
 
 msgid "Answers your questions when the assistant can't pick a page layout on its own. Leave empty to use the default LLM."
 msgstr "Answers your questions when the assistant can't pick a page layout on its own. Leave empty to use the default LLM."
@@ -4819,11 +4807,11 @@ msgstr "Each page has its own picture, or only words."
 msgid "Each page is kept as it is printed, without the AI, so it is quick and costs nothing extra."
 msgstr "Each page is kept as it is printed, without the AI, so it is quick and costs nothing extra."
 
-msgid "Each page is one part"
-msgstr "Each page is one part"
-
 msgid "Each page is split into parts, so reading and exercises can be handled on their own."
 msgstr "Each page is split into parts, so reading and exercises can be handled on their own."
+
+msgid "Each page kept whole"
+msgstr "Each page kept whole"
 
 msgid "Each page looks exactly like the printed book."
 msgstr "Each page looks exactly like the printed book."
@@ -4833,6 +4821,12 @@ msgstr "Each page reads as one piece."
 
 msgid "Each page shows the picture on one side and its words on the other."
 msgstr "Each page shows the picture on one side and its words on the other."
+
+msgid "Each page stays one part."
+msgstr "Each page stays one part."
+
+msgid "Each page stays one part. An exercise becomes an activity only when it fills its page."
+msgstr "Each page stays one part. An exercise becomes an activity only when it fills its page."
 
 msgid "Each pair of facing pages becomes one wide screen, so pictures stay whole."
 msgstr "Each pair of facing pages becomes one wide screen, so pictures stay whole."
@@ -6390,6 +6384,9 @@ msgstr "How much of this book do you want to process?"
 msgid "How quizzes work"
 msgstr "How quizzes work"
 
+msgid "How should each page be split?"
+msgstr "How should each page be split?"
+
 msgid "How should the pages look on screen?"
 msgstr "How should the pages look on screen?"
 
@@ -6452,6 +6449,9 @@ msgstr "I read your PDF. The words and pictures are arranged differently across 
 
 msgid "I reviewed this book and the affected versions, and explicitly confirm this operation."
 msgstr "I reviewed this book and the affected versions, and explicitly confirm this operation."
+
+msgid "I saw a few tasks, but few places to write answers, so I picked No. Choose Yes if readers answer in the book."
+msgstr "I saw a few tasks, but few places to write answers, so I picked No. Choose Yes if readers answer in the book."
 
 msgid "I set the book up here without converting any page."
 msgstr "I set the book up here without converting any page."
@@ -8134,14 +8134,8 @@ msgstr "Most of the pages we read tell a story."
 msgid "Most open feedback"
 msgstr "Most open feedback"
 
-msgid "Most pages are for reading."
-msgstr "Most pages are for reading."
-
 msgid "Most pages are part of one tale, even with a few colouring pages."
 msgstr "Most pages are part of one tale, even with a few colouring pages."
-
-msgid "Most pages ask the reader to write, match, circle or tick."
-msgstr "Most pages ask the reader to write, match, circle or tick."
 
 msgid "Most pages stand on their own, each with its own picture."
 msgstr "Most pages stand on their own, each with its own picture."
@@ -9179,9 +9173,6 @@ msgstr "One text scale for the whole book. It starts from the book's own detecte
 msgid "One ZIP, up to 1 GiB"
 msgstr "One ZIP, up to 1 GiB"
 
-msgid "Only a few pages have tasks."
-msgstr "Only a few pages have tasks."
-
 msgid "Only a handful of pages have them."
 msgstr "Only a handful of pages have them."
 
@@ -9886,8 +9877,8 @@ msgstr "Pages {start}–{end} are selected."
 msgid "Pages {start}–{end} of {numPages}"
 msgstr "Pages {start}–{end} of {numPages}"
 
-msgid "Pages are kept whole."
-msgstr "Pages are kept whole."
+msgid "Pages have questions, blanks, matching or tick boxes for the reader."
+msgstr "Pages have questions, blanks, matching or tick boxes for the reader."
 
 msgid "Pages in the full book"
 msgstr "Pages in the full book"
@@ -10579,11 +10570,8 @@ msgstr "Questions"
 msgid "Questions are asked in the text, but there is no place on the page to answer them."
 msgstr "Questions are asked in the text, but there is no place on the page to answer them."
 
-msgid "Questions to answer, blanks to fill, things to match, circle or tick, on a few pages."
-msgstr "Questions to answer, blanks to fill, things to match, circle or tick, on a few pages."
-
-msgid "Questions, blanks or matching on most pages."
-msgstr "Questions, blanks or matching on most pages."
+msgid "Questions to answer, blanks to fill, things to match, circle or tick, on a few pages or on most."
+msgstr "Questions to answer, blanks to fill, things to match, circle or tick, on a few pages or on most."
 
 msgid "queued"
 msgstr "queued"
@@ -10857,6 +10845,9 @@ msgstr "Readers will see this once an account is connected."
 
 msgid "Reading"
 msgstr "Reading"
+
+msgid "Reading and exercises on a page become separate parts, so each exercise can become an activity."
+msgstr "Reading and exercises on a page become separate parts, so each exercise can become an activity."
 
 msgid "Reading order"
 msgstr "Reading order"
@@ -13700,9 +13691,6 @@ msgstr "The book is written in {langName}."
 msgid "The book keeps using the current font above until you attach and assign new ones."
 msgstr "The book keeps using the current font above until you attach and assign new ones."
 
-msgid "The book sets tasks, but few pages have places to write answers, so no activities are made."
-msgstr "The book sets tasks, but few pages have places to write answers, so no activities are made."
-
 msgid "The book stays in {found}, the language I found in your PDF, so nothing is translated."
 msgstr "The book stays in {found}, the language I found in your PDF, so nothing is translated."
 
@@ -14284,8 +14272,8 @@ msgstr "theme appearance dark light mode"
 msgid "theme appearance system automatic"
 msgstr "theme appearance system automatic"
 
-msgid "There are lines or boxes to write answers in."
-msgstr "There are lines or boxes to write answers in."
+msgid "There are lines or boxes to write answers in, on a few pages or on most."
+msgstr "There are lines or boxes to write answers in, on a few pages or on most."
 
 msgid "There are maps, charts or drawings with labels."
 msgstr "There are maps, charts or drawings with labels."
@@ -15996,8 +15984,8 @@ msgstr "Words drawn inside the picture stay part of the picture."
 msgid "Work on these pages on their own, then export the project to merge it back into the full book."
 msgstr "Work on these pages on their own, then export the project to merge it back into the full book."
 
-msgid "Workbooks, exercise books, practice sheets."
-msgstr "Workbooks, exercise books, practice sheets."
+msgid "Workbooks, school books with exercises, a story with a quiz at the end."
+msgstr "Workbooks, school books with exercises, a story with a quiz at the end."
 
 msgid "Workers Scripts"
 msgstr "Workers Scripts"
@@ -16048,12 +16036,6 @@ msgstr "Yes, many"
 
 msgid "Yes, mostly phones"
 msgstr "Yes, mostly phones"
-
-msgid "Yes, on a few pages"
-msgstr "Yes, on a few pages"
-
-msgid "Yes, on most pages"
-msgstr "Yes, on most pages"
 
 msgid "Yes, that's fine"
 msgstr "Yes, that's fine"

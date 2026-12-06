@@ -1187,9 +1187,6 @@ msgstr "Disa harta, grafikë ose diagrame."
 msgid "A few maps, charts, diagrams or labelled drawings."
 msgstr "Disa harta, grafikë, diagrame ose vizatime me etiketa."
 
-msgid "A few pages have questions, blanks, matching or tick boxes."
-msgstr "Disa faqe kanë pyetje, vende bosh, lidhje ose kuti për të shënuar."
-
 msgid "A few quick choices, one at a time: the kind of book, its language, how the pages look, which pages to convert."
 msgstr "Disa zgjedhje të shpejta, një nga një: lloji i librit, gjuha e tij, si duken faqet, cilat faqe të konvertohen."
 
@@ -1330,9 +1327,6 @@ msgstr "Një URL specifike ku mund të aksesohet një API dhe të dërgohet një
 
 msgid "A story"
 msgstr "Një histori"
-
-msgid "A story with a quiz at the end, a guide with a short check."
-msgstr "Një histori me kuiz në fund, një udhëzues me një kontroll të shkurtër."
 
 msgid "A story with characters and events that stand for a deeper, often moral, meaning."
 msgstr "Një histori me personazhe dhe ngjarje që simbolizojnë një kuptim më të thellë, shpesh moral."
@@ -2118,9 +2112,6 @@ msgstr "Lejo"
 msgid "Almost done…"
 msgstr "Gati mbaroi…"
 
-msgid "Almost every page has a task."
-msgstr "Pothuajse çdo faqe ka një detyrë."
-
 msgid "Alphabetical"
 msgstr "Alfabetik"
 
@@ -2235,11 +2226,8 @@ msgstr "Përgjigjet"
 msgid "Answers revealed in activities."
 msgstr "Përgjigjet që shfaqen në aktivitete."
 
-msgid "Answers to write on a few pages."
-msgstr "Përgjigje për t'u shkruar në disa faqe."
-
-msgid "Answers to write on most pages."
-msgstr "Përgjigje për t'u shkruar në shumicën e faqeve."
+msgid "Answers to write or mark in the book."
+msgstr "Përgjigje për t'u shkruar ose shënuar në libër."
 
 msgid "Answers your questions when the assistant can't pick a page layout on its own. Leave empty to use the default LLM."
 msgstr "U përgjigjet pyetjeve tuaja kur asistenti nuk mund ta zgjedhë vetë paraqitjen e faqeve. Lëreni bosh për të përdorur LLM-në e parazgjedhur."
@@ -4821,11 +4809,11 @@ msgstr "Çdo faqe ka figurën e vet, ose vetëm tekst."
 msgid "Each page is kept as it is printed, without the AI, so it is quick and costs nothing extra."
 msgstr "Çdo faqe mbahet siç është shtypur, pa AI, ndaj është e shpejtë dhe nuk kushton asgjë shtesë."
 
-msgid "Each page is one part"
-msgstr "Çdo faqe është një pjesë"
-
 msgid "Each page is split into parts, so reading and exercises can be handled on their own."
 msgstr "Çdo faqe ndahet në pjesë, që leximi dhe ushtrimet të trajtohen veçmas."
+
+msgid "Each page kept whole"
+msgstr "Çdo faqe e plotë"
 
 msgid "Each page looks exactly like the printed book."
 msgstr "Çdo faqe duket njësoj si libri i shtypur."
@@ -4835,6 +4823,12 @@ msgstr "Çdo faqe lexohet si një e tërë."
 
 msgid "Each page shows the picture on one side and its words on the other."
 msgstr "Çdo faqe tregon figurën në njërën anë dhe tekstin e saj në anën tjetër."
+
+msgid "Each page stays one part."
+msgstr "Çdo faqe mbetet një pjesë e vetme."
+
+msgid "Each page stays one part. An exercise becomes an activity only when it fills its page."
+msgstr "Çdo faqe mbetet një pjesë e vetme. Një ushtrim bëhet aktivitet vetëm kur zë gjithë faqen."
 
 msgid "Each pair of facing pages becomes one wide screen, so pictures stay whole."
 msgstr "Çdo palë faqesh përballë bëhet një ekran i gjerë, që figurat të mbeten të plota."
@@ -6392,6 +6386,9 @@ msgstr "Sa nga ky libër dëshironi të përpunoni?"
 msgid "How quizzes work"
 msgstr "Si funksionojnë kuizet"
 
+msgid "How should each page be split?"
+msgstr "Si të ndahet çdo faqe?"
+
 msgid "How should the pages look on screen?"
 msgstr "Si duhet të duken faqet në ekran?"
 
@@ -6454,6 +6451,9 @@ msgstr "E lexova PDF-në tënde. Teksti dhe figurat janë vendosur ndryshe nga n
 
 msgid "I reviewed this book and the affected versions, and explicitly confirm this operation."
 msgstr "E shqyrtova këtë libër dhe versionet e prekura dhe e konfirmoj shprehimisht këtë veprim."
+
+msgid "I saw a few tasks, but few places to write answers, so I picked No. Choose Yes if readers answer in the book."
+msgstr "Pashë disa detyra, por pak vende për të shkruar përgjigje, prandaj zgjodha Jo. Zgjidh Po nëse lexuesit përgjigjen në libër."
 
 msgid "I set the book up here without converting any page."
 msgstr "Unë e konfiguroj librin këtu pa konvertuar asnjë faqe."
@@ -8136,14 +8136,8 @@ msgstr "Shumica e faqeve që lexuam tregojnë një histori."
 msgid "Most open feedback"
 msgstr "Më shumë komente të hapura"
 
-msgid "Most pages are for reading."
-msgstr "Shumica e faqeve janë për lexim."
-
 msgid "Most pages are part of one tale, even with a few colouring pages."
 msgstr "Shumica e faqeve janë pjesë e një historie, edhe me disa faqe për ngjyrosje."
-
-msgid "Most pages ask the reader to write, match, circle or tick."
-msgstr "Shumica e faqeve i kërkojnë lexuesit të shkruajë, të lidhë, të rrethojë ose të shënojë."
 
 msgid "Most pages stand on their own, each with its own picture."
 msgstr "Shumica e faqeve qëndrojnë më vete, secila me figurën e vet."
@@ -9181,9 +9175,6 @@ msgstr "Një shkallë e vetme teksti për të gjithë librin. Nis nga madhësit�
 msgid "One ZIP, up to 1 GiB"
 msgstr "Një ZIP, deri në 1 GiB"
 
-msgid "Only a few pages have tasks."
-msgstr "Vetëm pak faqe kanë detyra."
-
 msgid "Only a handful of pages have them."
 msgstr "Vetëm pak faqe i kanë."
 
@@ -9888,8 +9879,8 @@ msgstr "Faqet {start}–{end} janë të zgjedhura."
 msgid "Pages {start}–{end} of {numPages}"
 msgstr "Faqet {start}–{end} nga {numPages}"
 
-msgid "Pages are kept whole."
-msgstr "Faqet mbahen të plota."
+msgid "Pages have questions, blanks, matching or tick boxes for the reader."
+msgstr "Faqet kanë pyetje, vende bosh, ushtrime përputhjeje ose kuti për t'u shënuar nga lexuesi."
 
 msgid "Pages in the full book"
 msgstr "Faqe në librin e plotë"
@@ -10581,11 +10572,8 @@ msgstr "Pyetjet"
 msgid "Questions are asked in the text, but there is no place on the page to answer them."
 msgstr "Teksti bën pyetje, por në faqe nuk ka vend për t'iu përgjigjur."
 
-msgid "Questions to answer, blanks to fill, things to match, circle or tick, on a few pages."
-msgstr "Pyetje për t'u përgjigjur, vende bosh për t'u plotësuar, gjëra për t'u lidhur, rrethuar ose shënuar, në disa faqe."
-
-msgid "Questions, blanks or matching on most pages."
-msgstr "Pyetje, vende bosh ose lidhje në shumicën e faqeve."
+msgid "Questions to answer, blanks to fill, things to match, circle or tick, on a few pages or on most."
+msgstr "Pyetje për t'u përgjigjur, vende bosh për t'u plotësuar, gjëra për t'u përputhur, rrethuar ose shënuar, në disa faqe ose në shumicën."
 
 msgid "queued"
 msgstr "në radhë"
@@ -10859,6 +10847,9 @@ msgstr "Lexuesit do ta shohin këtë sapo të lidhet një llogari."
 
 msgid "Reading"
 msgstr "Leximi"
+
+msgid "Reading and exercises on a page become separate parts, so each exercise can become an activity."
+msgstr "Leximi dhe ushtrimet e një faqeje bëhen pjesë të veçanta, që çdo ushtrim të bëhet aktivitet."
 
 msgid "Reading order"
 msgstr "Rendi i leximit"
@@ -13702,9 +13693,6 @@ msgstr "Libri është shkruar në {langName}."
 msgid "The book keeps using the current font above until you attach and assign new ones."
 msgstr "Libri vazhdon të përdorë fontin aktual më lart derisa të bashkëngjitni dhe caktoni fonte të reja."
 
-msgid "The book sets tasks, but few pages have places to write answers, so no activities are made."
-msgstr "Libri jep detyra, por pak faqe kanë vend për të shkruar përgjigje, ndaj nuk krijohen aktivitete."
-
 msgid "The book stays in {found}, the language I found in your PDF, so nothing is translated."
 msgstr "Libri mbetet në {found}, gjuha që gjeta në PDF-në tuaj, ndaj nuk përkthehet asgjë."
 
@@ -14286,8 +14274,8 @@ msgstr "tema pamja e errët e ndritshme mënyra"
 msgid "theme appearance system automatic"
 msgstr "tema pamja sistemi automatik"
 
-msgid "There are lines or boxes to write answers in."
-msgstr "Ka rreshta ose kuti për të shkruar përgjigje."
+msgid "There are lines or boxes to write answers in, on a few pages or on most."
+msgstr "Ka rreshta ose kuti për të shkruar përgjigje, në disa faqe ose në shumicën."
 
 msgid "There are maps, charts or drawings with labels."
 msgstr "Ka harta, grafikë ose vizatime me etiketa."
@@ -15998,8 +15986,8 @@ msgstr "Fjalët e vizatuara brenda figurës mbeten pjesë e figurës."
 msgid "Work on these pages on their own, then export the project to merge it back into the full book."
 msgstr "Punoni me këto faqe veçmas, pastaj eksportoni projektin për ta bashkuar me librin e plotë."
 
-msgid "Workbooks, exercise books, practice sheets."
-msgstr "Fletore pune, fletore ushtrimesh, fletë praktike."
+msgid "Workbooks, school books with exercises, a story with a quiz at the end."
+msgstr "Fletore pune, libra shkollorë me ushtrime, një tregim me një kuiz në fund."
 
 msgid "Workers Scripts"
 msgstr "Skriptet e Punëtorëve"
@@ -16050,12 +16038,6 @@ msgstr "Po, shumë"
 
 msgid "Yes, mostly phones"
 msgstr "Po, kryesisht në telefona"
-
-msgid "Yes, on a few pages"
-msgstr "Po, në disa faqe"
-
-msgid "Yes, on most pages"
-msgstr "Po, në shumicën e faqeve"
 
 msgid "Yes, that's fine"
 msgstr "Po, është në rregull"

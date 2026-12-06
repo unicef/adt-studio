@@ -9,7 +9,8 @@ import type { SetupBookFactId, SetupRuleId, SetupSettingId } from "@adt/types"
 
 export const FACT_SHORT: Record<SetupBookFactId, Record<string, MessageDescriptor>> = {
   genre: { story: msg`A story`, textbook: msg`A school book`, reference: msg`Information` },
-  exercises: { none: msg`No`, some: msg`Yes, on a few pages`, many: msg`Yes, on most pages` },
+  // Asked as Yes or No: "some" and "many" differ only in how sure the engine is, so both say Yes.
+  exercises: { none: msg`No`, some: msg`Yes`, many: msg`Yes` },
   composition: {
     "text-in-art": msg`On the picture`,
     "text-beside-art": msg`Beside the picture`,
@@ -26,8 +27,8 @@ export const FACT_LONG: Record<SetupBookFactId, Record<string, MessageDescriptor
   },
   exercises: {
     none: msg`The reader only reads, or colours and draws.`,
-    some: msg`Questions to answer, blanks to fill, things to match, circle or tick, on a few pages.`,
-    many: msg`Questions, blanks or matching on most pages.`,
+    some: msg`Questions to answer, blanks to fill, things to match, circle or tick, on a few pages or on most.`,
+    many: msg`Questions to answer, blanks to fill, things to match, circle or tick, on a few pages or on most.`,
   },
   composition: {
     "text-in-art": msg`The words sit inside the picture, even on a calm part of it like the sky, the sea or a coloured band. The picture may continue onto the facing page.`,
@@ -92,7 +93,7 @@ export const SETTING_VALUE: Record<SetupSettingId, Record<string, { name: Messag
     spread: { name: msg`Two facing pages joined`, means: msg`Each pair of facing pages becomes one wide screen, so pictures stay whole.` },
   },
   sectioningMode: {
-    page: { name: msg`Each page is one part`, means: msg`Pages are kept whole.` },
+    page: { name: msg`Each page kept whole`, means: msg`Each page stays one part.` },
     dynamic: { name: msg`Split into reading and tasks`, means: msg`Each page is split into parts, so reading and exercises can be handled on their own.` },
   },
   activitiesGenerator: {
@@ -122,7 +123,7 @@ export const RULE_WHY: Partial<Record<string, MessageDescriptor>> = {
   "group-wide-pages": msg`Your PDF already has both pages side by side on one wide page.`,
   "group-single": msg`Pictures don't run across facing pages.`,
   "activities-on": msg`The book asks the reader to write or mark answers.`,
-  "activities-few-cues": msg`The book sets tasks, but few pages have places to write answers, so no activities are made.`,
+  "activities-few-cues": msg`I saw a few tasks, but few places to write answers, so I picked No. Choose Yes if readers answer in the book.`,
   "activities-not-in-preset": msg`There are tasks, but this kind of book doesn't turn them into activities.`,
   "activities-none": msg`The book has no tasks for the reader.`,
   "sections-split": msg`Pages mix reading and exercises.`,

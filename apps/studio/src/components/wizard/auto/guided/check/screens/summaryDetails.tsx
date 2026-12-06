@@ -69,6 +69,6 @@ export function useSummaryDetails(rec: SetupRecommendation, settings: SetupDecid
         <Trans>Every page is converted.</Trans>
       ),
     // eslint-disable-next-line lingui/no-unlocalized-strings -- fact and setting ids, and the separator also used for the values
-    activities: [facts.includes("exercises") ? named("activitiesGenerator") : null, facts.includes("diagrams") ? named("figureExtraction") : null].filter(Boolean).join(" · "),
+    activities: [facts.includes("exercises") ? named("activitiesGenerator") : null, facts.includes("diagrams") ? named("figureExtraction") : null, value("preset") === "textbook" ? named("sectioningMode") : null].filter(Boolean).join(" · "),
   }
 }

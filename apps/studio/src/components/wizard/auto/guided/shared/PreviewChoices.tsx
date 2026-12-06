@@ -236,7 +236,7 @@ export function LookChoices({ rec, options, page, chosen, guessing, onPick, file
  * up, on the page that shows the fact, with what you'd get in plain words ("Picture beside the
  * words"), or the answer's own hint when that wouldn't tell the answers apart.
  */
-export function PreviewChoices({ rec, fact, order, answers, chosen, guessing, onAnswer, file, labelId }: { rec: SetupRecommendation; fact: SetupFact; order: string[]; answers: FactAnswers; chosen?: string; guessing?: boolean; onAnswer: (value: string, card: HTMLElement | null) => void; file: File | null | undefined; labelId: string }) {
+export function PreviewChoices({ rec, fact, order, answers, chosen, guessing, onAnswer, file, labelId, guessValue = fact.value }: { rec: SetupRecommendation; fact: SetupFact; order: string[]; answers: FactAnswers; chosen?: string; guessing?: boolean; /** The option the engine recommends (its own answer, unless the screen shows that answer as another option). */ guessValue?: string; onAnswer: (value: string, card: HTMLElement | null) => void; file: File | null | undefined; labelId: string }) {
   const { i18n } = useLingui()
   const touched = settingsTouchedBy(rec, answers, fact.id)
   // The setting the answers differ on most visibly comes first.
@@ -251,13 +251,18 @@ export function PreviewChoices({ rec, fact, order, answers, chosen, guessing, on
     label: i18n._(FACT_SHORT[fact.id][value]!),
     line: i18n._(distinct && !factArt(fact.id, value) ? plain[i]! : FACT_HINT[fact.id]![value]!),
     look: lookOf(decided[i]!),
-    guess: value === fact.value,
+    guess: value === guessValue,
     art: factArt(fact.id, value) ?? undefined,
     more: FACT_LONG[fact.id][value] ? i18n._(FACT_LONG[fact.id][value]!) : undefined,
     guide: FACT_GUIDE[fact.id]?.[value],
-    why: value === fact.value ? <FactWhy fact={fact} file={file} /> : fact.secondOpinion === value && fact.secondOpinion !== fact.value ? <SecondWhy fact={fact} /> : undefined,
+    why: value === guessValue ? <FactWhy fact={fact} file={file} /> : fact.secondOpinion === value && fact.secondOpinion !== fact.value ? <SecondWhy fact={fact} /> : undefined,
   }))
   return <LookChoices rec={rec} options={options} page={fact.evidencePages[0] ?? rec.previewPage} chosen={chosen} guessing={guessing} onPick={onAnswer} file={file} labelId={labelId} />
+}
+
+/** Whether two answers to a fact read the same on screen (exercises: "some" and "many" are both Yes). */
+export function sameAnswer(fact: string, a: string, b: string): boolean {
+  return fact === "exercises" ? (a === "none") === (b === "none") : a === b
 }
 
 /**
@@ -268,7 +273,7 @@ export function PreviewChoices({ rec, fact, order, answers, chosen, guessing, on
  */
 function FactWhy({ fact, file }: { fact: SetupFact; file: File | null | undefined }) {
   const { i18n } = useLingui()
-  const other = fact.secondOpinion && fact.secondOpinion !== fact.value ? FACT_SHORT[fact.id][fact.secondOpinion] : undefined
+  const other = fact.secondOpinion && !sameAnswer(fact.id, fact.secondOpinion, fact.value) ? FACT_SHORT[fact.id][fact.secondOpinion] : undefined
   return (
     <>
       {other ? (

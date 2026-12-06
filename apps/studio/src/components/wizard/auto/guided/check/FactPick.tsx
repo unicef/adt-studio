@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { useLingui } from "@lingui/react/macro"
 import type { SetupFact, SetupRecommendation } from "@adt/types"
 import { FACT_OPTIONS, settingsTouchedBy } from "../../engine/answers"
+import { exercisesYesNo } from "./exercises"
 import { FACT_SHORT, SETTING_NAME } from "../../engine/words"
 import { PreviewChoices } from "../shared/PreviewChoices"
 import { lookOf } from "../shared/screens/look"
@@ -25,10 +26,13 @@ export function FactPick({ rec, fact, chat, file, sets, stacked }: { rec: SetupR
   const labelId = `gd-fact-${fact.id}`
   const page = fact.evidencePages[0] ?? rec.previewPage
   const question = i18n._(QUESTION_SHORT[fact.id]!)
+  const yesNo = fact.id === "exercises" ? exercisesYesNo(rec, fact, derived.current) : null
+  // What the cards show as picked: for exercises, Yes when activities are on.
+  const shown = yesNo ? yesNo.chosen : value
 
   if (fact.ask) {
     const other = fact.secondOpinion && fact.secondOpinion !== fact.value ? fact.secondOpinion : null
-    const order = [fact.value, ...(other ? [other] : []), ...FACT_OPTIONS[fact.id].filter((v) => v !== fact.value && v !== other)]
+    const order = yesNo?.order ?? [fact.value, ...(other ? [other] : []), ...FACT_OPTIONS[fact.id].filter((v) => v !== fact.value && v !== other)]
     return (
       <div className="flex flex-col gap-2">
         <Question id={labelId} stacked={stacked}>
@@ -36,14 +40,14 @@ export function FactPick({ rec, fact, chat, file, sets, stacked }: { rec: SetupR
         </Question>
         {says != null && !stacked && <WizardReply says={says} className="mb-2 mt-1" />}
         <CompactOptionsContext.Provider value="all">
-          <PreviewChoices rec={rec} fact={fact} order={order} answers={derived.current} chosen={value} guessing={!(fact.id in chat.answers)} onAnswer={(v) => chat.answer(fact.id, v)} file={file} labelId={labelId} />
+          <PreviewChoices rec={rec} fact={fact} order={order} answers={derived.current} chosen={shown} guessValue={yesNo?.guess} guessing={!(fact.id in chat.answers)} onAnswer={(v) => chat.answer(fact.id, v)} file={file} labelId={labelId} />
         </CompactOptionsContext.Provider>
       </div>
     )
   }
 
   // The engine's pick first; the order stays put while the user tries the others.
-  const order = [fact.value, ...FACT_OPTIONS[fact.id].filter((v) => v !== fact.value)]
+  const order = yesNo?.order ?? [fact.value, ...FACT_OPTIONS[fact.id].filter((v) => v !== fact.value)]
   const applies = settingsTouchedBy(rec, derived.current, fact.id)
   const touched = sets ? applies : []
   const result = touched
@@ -61,7 +65,7 @@ export function FactPick({ rec, fact, chat, file, sets, stacked }: { rec: SetupR
           {question}
         </Question>
         <CompactOptionsContext.Provider value="all">
-          <PreviewChoices rec={rec} fact={fact} order={order} answers={derived.current} chosen={value} onAnswer={(v) => chat.answer(fact.id, v)} file={file} labelId={labelId} />
+          <PreviewChoices rec={rec} fact={fact} order={order} answers={derived.current} chosen={shown} guessValue={yesNo?.guess} onAnswer={(v) => chat.answer(fact.id, v)} file={file} labelId={labelId} />
         </CompactOptionsContext.Provider>
         {result && <p className="px-1 text-[12.5px] leading-snug text-muted-foreground">{result}</p>}
       </div>
@@ -69,17 +73,17 @@ export function FactPick({ rec, fact, chat, file, sets, stacked }: { rec: SetupR
   return (
     <SurePick
       picture={
-        factArt(fact.id, value) ? (
-          <span className={`grid shrink-0 place-items-center p-3 ${PICTURE}`}>{factArt(fact.id, value)}</span>
+        factArt(fact.id, shown) ? (
+          <span className={`grid shrink-0 place-items-center p-3 ${PICTURE}`}>{factArt(fact.id, shown)}</span>
         ) : (
           <Picture rec={rec} look={lookOf(derived.effective)} page={page} file={file} className={PICTURE} />
         )
       }
       label={question}
-      title={i18n._(FACT_SHORT[fact.id][value]!)}
-      hint={i18n._(FACT_HINT[fact.id]![value]!)}
+      title={i18n._(FACT_SHORT[fact.id][shown]!)}
+      hint={i18n._(FACT_HINT[fact.id]![shown]!)}
       result={result || undefined}
-      changed={value !== fact.value}
+      changed={yesNo ? shown !== yesNo.guess : value !== fact.value}
       labelId={labelId}
       others
     >
@@ -88,7 +92,8 @@ export function FactPick({ rec, fact, chat, file, sets, stacked }: { rec: SetupR
         fact={fact}
         order={order}
         answers={derived.current}
-        chosen={value}
+        chosen={shown}
+        guessValue={yesNo?.guess}
         onAnswer={(v) => chat.answer(fact.id, v)}
         file={file}
         labelId={labelId}
@@ -109,3 +114,4 @@ function Question({ id, stacked = false, children }: { id: string; stacked?: boo
     </h2>
   )
 }
+

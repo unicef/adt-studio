@@ -1185,9 +1185,6 @@ msgstr "Alguns mapas, gráficos ou diagramas."
 msgid "A few maps, charts, diagrams or labelled drawings."
 msgstr "Alguns mapas, gráficos, diagramas ou desenhos com rótulos."
 
-msgid "A few pages have questions, blanks, matching or tick boxes."
-msgstr "Algumas páginas têm perguntas, lacunas, exercícios de ligar ou quadradinhos para marcar."
-
 msgid "A few quick choices, one at a time: the kind of book, its language, how the pages look, which pages to convert."
 msgstr "Algumas escolhas rápidas, uma de cada vez: o tipo de livro, o idioma, como as páginas ficam e quais páginas converter."
 
@@ -1328,9 +1325,6 @@ msgstr "Uma URL específica em que uma API pode ser acessada e uma solicitação
 
 msgid "A story"
 msgstr "Livro literário"
-
-msgid "A story with a quiz at the end, a guide with a short check."
-msgstr "Um livro literário com um questionário no final, um guia com uma breve revisão."
 
 msgid "A story with characters and events that stand for a deeper, often moral, meaning."
 msgstr "Uma história com personagens e eventos que representam um significado mais profundo, muitas vezes moral."
@@ -2116,9 +2110,6 @@ msgstr "Permitir"
 msgid "Almost done…"
 msgstr "Quase pronto…"
 
-msgid "Almost every page has a task."
-msgstr "Quase toda página tem uma tarefa."
-
 msgid "Alphabetical"
 msgstr "Alfabético"
 
@@ -2233,11 +2224,8 @@ msgstr "Respostas"
 msgid "Answers revealed in activities."
 msgstr "Respostas reveladas nas atividades."
 
-msgid "Answers to write on a few pages."
-msgstr "Respostas para escrever em algumas páginas."
-
-msgid "Answers to write on most pages."
-msgstr "Respostas para escrever na maioria das páginas."
+msgid "Answers to write or mark in the book."
+msgstr "Respostas para escrever ou marcar no livro."
 
 msgid "Answers your questions when the assistant can't pick a page layout on its own. Leave empty to use the default LLM."
 msgstr "Responde às suas perguntas quando o assistente não consegue escolher sozinho o layout das páginas. Deixe vazio para usar o LLM padrão."
@@ -4819,11 +4807,11 @@ msgstr "Cada página tem sua própria imagem, ou só texto."
 msgid "Each page is kept as it is printed, without the AI, so it is quick and costs nothing extra."
 msgstr "Cada página fica como foi impressa, sem a IA, então é rápido e não tem custo extra."
 
-msgid "Each page is one part"
-msgstr "Uma parte por página"
-
 msgid "Each page is split into parts, so reading and exercises can be handled on their own."
 msgstr "Cada página é dividida em partes, para que a leitura e os exercícios sejam tratados separadamente."
+
+msgid "Each page kept whole"
+msgstr "Cada página inteira"
 
 msgid "Each page looks exactly like the printed book."
 msgstr "Cada página fica exatamente como no livro impresso."
@@ -4833,6 +4821,12 @@ msgstr "Cada página é lida como um todo."
 
 msgid "Each page shows the picture on one side and its words on the other."
 msgstr "Cada página mostra a ilustração de um lado e o texto do outro."
+
+msgid "Each page stays one part."
+msgstr "Cada página fica como uma parte só."
+
+msgid "Each page stays one part. An exercise becomes an activity only when it fills its page."
+msgstr "Cada página fica como uma parte só. Um exercício vira atividade só quando ocupa a página inteira."
 
 msgid "Each pair of facing pages becomes one wide screen, so pictures stay whole."
 msgstr "Cada página dupla vira uma tela larga, para que as ilustrações fiquem inteiras."
@@ -6390,6 +6384,9 @@ msgstr "Quanto deste livro você quer processar?"
 msgid "How quizzes work"
 msgstr "Como funcionam os questionários"
 
+msgid "How should each page be split?"
+msgstr "Como cada página deve ser dividida?"
+
 msgid "How should the pages look on screen?"
 msgstr "Como as páginas devem ficar na tela?"
 
@@ -6452,6 +6449,9 @@ msgstr "Li seu PDF. O texto e as imagens aparecem em posições diferentes ao lo
 
 msgid "I reviewed this book and the affected versions, and explicitly confirm this operation."
 msgstr "Revisei este livro e as versões afetadas e confirmo explicitamente esta operação."
+
+msgid "I saw a few tasks, but few places to write answers, so I picked No. Choose Yes if readers answer in the book."
+msgstr "Vi algumas tarefas, mas poucos lugares para escrever respostas, então escolhi Não. Escolha Sim se os leitores respondem no livro."
 
 msgid "I set the book up here without converting any page."
 msgstr "Eu configuro o livro aqui sem converter nenhuma página."
@@ -8134,14 +8134,8 @@ msgstr "A maioria das páginas que lemos conta uma história."
 msgid "Most open feedback"
 msgstr "Mais feedback aberto"
 
-msgid "Most pages are for reading."
-msgstr "A maioria das páginas é para ler."
-
 msgid "Most pages are part of one tale, even with a few colouring pages."
 msgstr "A maioria das páginas faz parte de uma mesma história, mesmo que haja algumas páginas para colorir."
-
-msgid "Most pages ask the reader to write, match, circle or tick."
-msgstr "A maioria das páginas pede que o leitor escreva, ligue, circule ou marque."
 
 msgid "Most pages stand on their own, each with its own picture."
 msgstr "A maioria das páginas é independente, cada uma com sua própria ilustração."
@@ -9179,9 +9173,6 @@ msgstr "Uma única escala de texto para todo o livro. Ela parte dos tamanhos det
 msgid "One ZIP, up to 1 GiB"
 msgstr "Um ZIP, de até 1 GiB"
 
-msgid "Only a few pages have tasks."
-msgstr "Só algumas páginas têm tarefas."
-
 msgid "Only a handful of pages have them."
 msgstr "Aparecem em pouquíssimas páginas."
 
@@ -9886,8 +9877,8 @@ msgstr "As páginas {start}–{end} estão selecionadas."
 msgid "Pages {start}–{end} of {numPages}"
 msgstr "Páginas {start}–{end} de {numPages}"
 
-msgid "Pages are kept whole."
-msgstr "As páginas ficam inteiras."
+msgid "Pages have questions, blanks, matching or tick boxes for the reader."
+msgstr "As páginas têm perguntas, lacunas, exercícios de ligar ou caixas de marcar para o leitor."
 
 msgid "Pages in the full book"
 msgstr "Páginas do livro completo"
@@ -10579,11 +10570,8 @@ msgstr "Perguntas"
 msgid "Questions are asked in the text, but there is no place on the page to answer them."
 msgstr "Há perguntas no texto, mas não há espaço na página para responder."
 
-msgid "Questions to answer, blanks to fill, things to match, circle or tick, on a few pages."
-msgstr "Perguntas para responder, lacunas para completar, coisas para ligar, circular ou marcar, em algumas páginas."
-
-msgid "Questions, blanks or matching on most pages."
-msgstr "Perguntas, lacunas ou exercícios de ligar na maioria das páginas."
+msgid "Questions to answer, blanks to fill, things to match, circle or tick, on a few pages or on most."
+msgstr "Perguntas para responder, lacunas para preencher, coisas para ligar, circular ou marcar, em algumas páginas ou na maioria."
 
 msgid "queued"
 msgstr "na fila"
@@ -10857,6 +10845,9 @@ msgstr "Os leitores verão isto quando uma conta estiver conectada."
 
 msgid "Reading"
 msgstr "Ler"
+
+msgid "Reading and exercises on a page become separate parts, so each exercise can become an activity."
+msgstr "A leitura e os exercícios de uma página viram partes separadas, assim cada exercício pode virar uma atividade."
 
 msgid "Reading order"
 msgstr "Ordem de leitura"
@@ -13700,9 +13691,6 @@ msgstr "O livro está escrito em {langName}."
 msgid "The book keeps using the current font above until you attach and assign new ones."
 msgstr "O livro continua usando a fonte atual acima até você anexar e atribuir novas fontes."
 
-msgid "The book sets tasks, but few pages have places to write answers, so no activities are made."
-msgstr "O livro propõe tarefas, mas poucas páginas têm espaço para escrever as respostas, então nenhuma atividade é criada."
-
 msgid "The book stays in {found}, the language I found in your PDF, so nothing is translated."
 msgstr "O livro continua em {found}, o idioma que encontrei no seu PDF, então nada é traduzido."
 
@@ -14284,8 +14272,8 @@ msgstr "tema aparência escuro claro modo"
 msgid "theme appearance system automatic"
 msgstr "tema aparência sistema automático"
 
-msgid "There are lines or boxes to write answers in."
-msgstr "Há linhas ou caixas para escrever as respostas."
+msgid "There are lines or boxes to write answers in, on a few pages or on most."
+msgstr "Há linhas ou caixas para escrever respostas, em algumas páginas ou na maioria."
 
 msgid "There are maps, charts or drawings with labels."
 msgstr "Há mapas, gráficos ou desenhos com rótulos."
@@ -15996,8 +15984,8 @@ msgstr "Palavras desenhadas dentro da ilustração continuam fazendo parte da il
 msgid "Work on these pages on their own, then export the project to merge it back into the full book."
 msgstr "Trabalhe nestas páginas separadamente e depois exporte o projeto para mesclá-lo ao livro completo."
 
-msgid "Workbooks, exercise books, practice sheets."
-msgstr "Cadernos de atividades, cadernos de exercícios, folhas de exercícios."
+msgid "Workbooks, school books with exercises, a story with a quiz at the end."
+msgstr "Cadernos de exercícios, livros escolares com exercícios, uma história com um quiz no final."
 
 msgid "Workers Scripts"
 msgstr "Scripts dos Workers"
@@ -16048,12 +16036,6 @@ msgstr "Sim, muitas"
 
 msgid "Yes, mostly phones"
 msgstr "Sim, principalmente em celulares"
-
-msgid "Yes, on a few pages"
-msgstr "Sim, em algumas páginas"
-
-msgid "Yes, on most pages"
-msgstr "Sim, na maioria das páginas"
 
 msgid "Yes, that's fine"
 msgstr "Sim, tudo bem"
