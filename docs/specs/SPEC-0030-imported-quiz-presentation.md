@@ -247,7 +247,7 @@ can't happen.
      allowlist grammar, about 80 lines, with no new dependency.
      - **Start.** Each selector starts with exactly `#simple-main`, or
        `[data-section-id="<quizId>"]`, followed by a descendant or child combinator, or
-       by nothing.
+       by nothing. The root itself takes no classes or states.
      - **Compound selectors.** After that come only type selectors, class selectors and
        these pseudo-classes: `:hover`, `:focus`, `:focus-visible`, `:focus-within`,
        `:active`, `:checked` and `:disabled`, plus `::before` and `::after`.
@@ -266,7 +266,19 @@ can't happen.
      - no string token, apart from `content: ""`;
      - no `attr()`, `url()`, `image-set()`, `expression()`, `behavior` or
        `-moz-binding`;
-     - no `@import`, `@font-face`, `@counter-style`, `@keyframes` or `@property`.
+     - no `@import`, `@font-face`, `@counter-style`, `@keyframes` or `@property`;
+     - `content` only `""`, `none` or `normal` (no counters, which can print a number);
+     - no `position: fixed` or `sticky`, which would take the quiz out of its frame and
+       could cover the reader's controls.
+  5. **Class names can't do what the CSS can't.** Tailwind compiles every class name on
+     the page, so a kept class may use only the responsive and state variants (`sm:` to
+     `2xl:`, `hover:`, `focus:`, `focus-visible:`, `focus-within:`, `active:`,
+     `disabled:`, `before:`, `after:`). Arbitrary variants (`[&_…]:`), `data-*:`,
+     `has-*:`, `group-*:`, `first:` and other position variants, arbitrary properties
+     (`[prop:value]`), `content-*` and counter utilities, `fixed`, `sticky`, quotes and
+     every function refused in D4.4 are refused. An arbitrary variant such as
+     `[&[data-explanation*=Correct]]:underline` would otherwise mark the correct answer
+     (found by the code review of the implementation).
 - **D5 — one renderer, with Studio's markup.** `renderQuizHtml` gains an optional
   `presentation` argument.
   - **Where.** All three places that call it pass it:
@@ -456,6 +468,9 @@ can't happen.
       - `content: attr(…)`, a `list-style-type` string or `url()`;
       - `@import`, `@keyframes` or `@counter-style`;
       - the same values in an inline style.
+      - a class with an arbitrary variant, a `data-*:`, `has-*:` or `first:` variant, an
+        arbitrary property, `content-*`, `fixed`, or a refused function;
+      - `content: counter(…)` and `position: fixed`;
 
       And one case is accepted: a design whose header has the SPEC-0031 context label
       (`data-id="<quizId>_ctx"`) keeps the label's classes as the `context` slot.
