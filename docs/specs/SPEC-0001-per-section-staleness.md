@@ -727,8 +727,11 @@ a stale or missing recipe takes the ordinary known-AI fallback. Restore itself
 performs no generation and cannot refresh stale proof. A compatibility writer
 that creates a new output version without a new receipt gets the same fallback. Intentional part/ADT import does not confer
 recipe authority on imported output; #1204's effective import protection applies.
-Output reset tombstones the current selection of affected recipes while retaining
-receipt history. Page retirement likewise tombstones that page's recipe-key current
+Invalidating the selected output cannot make it current through an older receipt;
+old-version recipe history remains available for supported history restore. Full
+extraction cleanup uses the existing checkpoint-before-retirement boundary before
+clearing live output/recipe rows; narrow Extract reset keeps its existing owned-node
+boundary. Page retirement tombstones that page's recipe-key current
 selections, so a recreated ID/version cannot borrow or collide with old-life proof.
 It does not delete the evidence history. Older parsers may drop unfamiliar metadata on Save; the new
 output cannot borrow another version's proof. Safe editing by older binaries is

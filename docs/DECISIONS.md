@@ -1045,9 +1045,12 @@ conservatively retain/write supersession. Imported recipes are not accepted as
 local output authority, and #1204's import protection is unchanged. A cache record
 never proves authorship, owner identity or freshness by itself.
 
-Supported extraction reset keeps overlay masks with the retained request cache,
-while tombstoning current output-bound recipe selections and retaining history.
-Page retirement similarly tombstones its recipe-key current selections without
+Supported destructive extraction cleanup keeps overlay masks with retained request
+cache and uses existing checkpoint-before-retirement history before clearing live
+output/recipe rows. Narrow Extract reset keeps its existing owned-node boundary.
+Ordinary output invalidation leaves old-version recipe history, never proving
+current output through an invalidated selection. Page retirement tombstones its
+recipe-key current selections without
 erasing evidence versions; recreated page IDs cannot reuse old-life proof.
 Ordinary `.cache` deletion leaves published output/recipes/overlay intact; it does
 not promise an all-cache purge. Explicit overlay invalidation retains a null or
