@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { ArrowUp, Check } from "lucide-react"
-import { api } from "@/api/client"
+import { api, ApiError } from "@/api/client"
 import { cn } from "@/lib/utils"
 import type { Answers, LookTurn } from "../../../shared/useAnswers"
 import { USER_BUBBLE, WIZARD_TYPING_MS, WizardTyping } from "./ChatParts"
@@ -19,9 +19,14 @@ type Input = Parameters<typeof api.askSetupChat>[1]
 /** At most this many free questions per reading. */
 const QUESTION_LIMIT = 4
 
-export function useLookChat(chat: Answers, recommendationId: string, context: Omit<Input, "history" | "question" | "language">, position: number, wizardTyping: boolean) {
+/** Questions kept to a sane height (no wall of blank lines) and within the API's limit. */
+const tidy = (question: string) => question.replace(/\n{3,}/g, "\n\n").slice(0, 500)
+
+export function useLookChat(chat: Answers, recommendationId: string, context: Omit<Input, "history" | "question" | "locale">, position: number, wizardTyping: boolean) {
   const { i18n } = useLingui()
   const [draft, setDraft] = useState("")
+  // What the server said stops the chat: its question limit, or a reading it no longer holds.
+  const [stopped, setStopped] = useState<"limit" | "expired" | null>(null)
   const turns = chat.lookTurns
   const availability = useQuery({
     queryKey: ["setup-chat-availability", recommendationId],
@@ -30,9 +35,14 @@ export function useLookChat(chat: Answers, recommendationId: string, context: Om
     retry: false,
   })
   const inFlight = useRef<AbortController | null>(null)
-  // Leaving Look cancels a question still waiting; one cut short then is dropped on the way back.
+  // Leaving Look cancels a question still waiting. On the way back it's dropped, doesn't count (the
+  // server only counts answered ones), and its words come back in the box.
   useEffect(() => {
-    chat.updateLookTurns((list) => list.filter((turn) => turn.response))
+    const cut = chat.lookTurns.filter((turn) => !turn.response)
+    if (cut.length) {
+      chat.updateLookTurns((list) => list.filter((turn) => turn.response), { asked: -cut.length })
+      setDraft((current) => current || cut[cut.length - 1]!.question)
+    }
     return () => inFlight.current?.abort()
     // Once per visit to Look.
   }, [])
@@ -45,29 +55,31 @@ export function useLookChat(chat: Answers, recommendationId: string, context: Om
       return response
     },
   })
-  const limitReached = chat.lookQuestionsAsked >= QUESTION_LIMIT
+  const limitReached = chat.lookQuestionsAsked >= QUESTION_LIMIT || stopped === "limit"
   const requestPending = useRef(false)
 
-  function submit(question: string) {
-    if (!question || wizardTyping || requestPending.current || limitReached) return
+  function submit(asked: string) {
+    const question = tidy(asked)
+    if (!question.trim() || wizardTyping || requestPending.current || limitReached || stopped) return
     requestPending.current = true
     const pending: LookTurn = { question, position }
-    const language = new Intl.DisplayNames(["en"], { type: "language" }).of(i18n.locale) ?? i18n.locale
     const controller = new AbortController()
     inFlight.current = controller
     setDraft("")
     chat.updateLookTurns((list) => [...list, pending], { asked: 1 })
     ask.mutate(
       {
-        input: { ...context, question, language, history: turns.slice(-3).flatMap((turn) => (turn.response ? [{ question: turn.question, reply: turn.response.reply }] : [])) },
+        input: { ...context, question, locale: i18n.locale, history: turns.slice(-3).flatMap((turn) => (turn.response ? [{ question: tidy(turn.question), reply: turn.response.reply.slice(0, 1200) }] : [])) },
         signal: controller.signal,
       },
       {
         onSuccess: (response) => chat.updateLookTurns((list) => list.map((turn) => (turn === pending ? { ...pending, response } : turn))),
-        onError: () => {
+        onError: (error) => {
           // A question that got no answer doesn't count.
           chat.updateLookTurns((list) => list.filter((turn) => turn !== pending), { asked: -1 })
-          setDraft((current) => current || question)
+          const code = error instanceof ApiError ? error.code : null
+          if (code === "limit" || code === "expired") setStopped(code)
+          else setDraft((current) => current || question)
         },
         onSettled: () => {
           requestPending.current = false
@@ -85,7 +97,9 @@ export function useLookChat(chat: Answers, recommendationId: string, context: Om
   return {
     available: !!availability.data?.available,
     busy: ask.isPending || wizardTyping,
-    failed: ask.isError,
+    failed: ask.isError && !stopped,
+    expired: stopped === "expired",
+    left: Math.max(0, QUESTION_LIMIT - chat.lookQuestionsAsked),
     limitReached,
     draft,
     setDraft,
@@ -113,14 +127,15 @@ export function LookChatTurns({ index, chat, name, selected, onSelect, allowed, 
     const suggestion = turn.response?.suggestion
     return (
       <div key={order} className="flex min-w-0 flex-col gap-3">
-        <p className={cn(USER_BUBBLE, "whitespace-pre-wrap break-words")}>
+        <p dir="auto" className={cn(USER_BUBBLE, "whitespace-pre-wrap break-words")}>
           <span className="sr-only">{t`You asked:`} </span>
           {turn.question}
         </p>
         {assistant(turn.response ? (
           <>
-            <p className="whitespace-pre-wrap break-words">{turn.response.reply}</p>
-            {suggestion && allowed.includes(suggestion) && !locked && (
+            <p dir="auto" className="whitespace-pre-wrap break-words">{turn.response.reply}</p>
+            {/* One "Use …" per layout: on the latest reply that suggests it. */}
+            {suggestion && allowed.includes(suggestion) && !locked && !chat.turns.slice(order + 1).some((later) => later.response?.suggestion === suggestion) && (
               <button type="button" aria-pressed={selected === suggestion} onClick={() => onSelect(suggestion)}
                 className="mt-3 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium hover:bg-muted aria-pressed:border-[var(--lc-accent)]">
                 {selected === suggestion && <Check aria-hidden className="size-4 shrink-0" />}
@@ -130,8 +145,8 @@ export function LookChatTurns({ index, chat, name, selected, onSelect, allowed, 
             {!chat.limitReached && order === chat.turns.length - 1 && (
               <div className="mt-2 flex flex-wrap gap-2">
                 {turn.response.followUps.map((question, chip) => (
-                  <button key={chip} type="button" disabled={chat.busy} onClick={() => chat.submit(question)}
-                    className="rounded-full border px-3 py-1 text-sm hover:bg-muted disabled:opacity-60">
+                  <button key={chip} type="button" dir="auto" disabled={chat.busy} onClick={() => chat.submit(question)}
+                    className="max-w-full break-words rounded-full border px-3 py-1 text-left text-sm hover:bg-muted disabled:opacity-60">
                     {question}
                   </button>
                 ))}
@@ -164,11 +179,13 @@ export function LookChatComposer({ chat, onSend }: { chat: LookChat; onSend: () 
       {chat.failed && (
         <p role="alert" className="mb-2 text-sm text-destructive"><Trans>Couldn’t answer. Check your AI provider and try again.</Trans></p>
       )}
-      {chat.limitReached ? (
+      {chat.expired ? (
+        <p className="text-sm text-muted-foreground"><Trans>This reading of the PDF has expired, so I can’t answer more questions. Upload the PDF again to ask more.</Trans></p>
+      ) : chat.limitReached ? (
         <p className="text-sm text-muted-foreground"><Trans>You’ve reached the question limit for this chat.</Trans></p>
       ) : (
         <form onSubmit={submit} className="flex min-h-14 items-end gap-2 rounded-[26px] border border-border bg-background p-2 shadow-sm transition-colors focus-within:border-ring">
-          <textarea aria-label={t`Ask something else…`} placeholder={t`Ask something else…`}
+          <textarea dir="auto" aria-label={t`Ask something else…`} placeholder={chat.left === 1 ? t`Ask something else… (1 question left)` : t`Ask something else… (${chat.left} questions left)`}
             value={chat.draft} onChange={(event) => chat.setDraft(event.target.value)} maxLength={500} rows={1}
             onKeyDown={(event) => {
               if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return

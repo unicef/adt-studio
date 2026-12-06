@@ -2396,6 +2396,13 @@ msgstr "Demander à l'IA de modifier..."
 msgid "Ask something else…"
 msgstr "Posez une autre question…"
 
+#. placeholder {0}: chat.left
+msgid "Ask something else… ({0} questions left)"
+msgstr "Posez une autre question… ({0} questions restantes)"
+
+msgid "Ask something else… (1 question left)"
+msgstr "Posez une autre question… (1 question restante)"
+
 msgid "Ask the person who sent you this link to share it again."
 msgstr "Demandez à la personne qui vous a envoyé ce lien de le partager à nouveau."
 
@@ -13657,6 +13664,9 @@ msgstr "L'archive doit contenir une base de données de projet et son PDF. Réex
 msgid "The assistant is new and can get a suggestion wrong, so look over each one."
 msgstr "L'assistant est nouveau et peut se tromper sur une suggestion, alors vérifiez chacune."
 
+msgid "The assistant's answer couldn't be read."
+msgstr "La réponse de l’assistant n’a pas pu être lue."
+
 msgid "The back cover of the book."
 msgstr "La quatrième de couverture du livre."
 
@@ -14695,6 +14705,9 @@ msgstr "Ce quiz n'est plus dans le livre — il a peut-être été supprimé dep
 
 msgid "This quiz will be removed from the book. You can still restore it from the version history."
 msgstr "Ce quiz sera retiré du livre. Vous pourrez toujours le restaurer depuis l'historique des versions."
+
+msgid "This reading of the PDF has expired, so I can’t answer more questions. Upload the PDF again to ask more."
+msgstr "Cette lecture du PDF a expiré, je ne peux donc plus répondre aux questions. Importez à nouveau le PDF pour en poser d’autres."
 
 msgid "This record was changed or recreated; older evidence cannot restore it"
 msgstr "Cet enregistrement a été modifié ou recréé ; les anciennes preuves ne peuvent pas le restaurer"

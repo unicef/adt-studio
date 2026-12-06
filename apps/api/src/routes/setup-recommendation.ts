@@ -148,7 +148,7 @@ export function attachSetupRecommendation(
  * made about it to its log, so they are saved into the book's LLM log with the rest. Used by the
  * Look step's chat (setup-chat.ts). Null when the id is unknown or expired.
  */
-export function heldRecommendation(id: string): { recommendation: SetupRecommendation; log: (entry: LlmLogEntry) => void; questions: () => number; countQuestion: () => void } | null {
+export function heldRecommendation(id: string): { recommendation: SetupRecommendation; log: (entry: LlmLogEntry) => void; questions: () => number; countQuestion: () => void; uncountQuestion: () => void } | null {
   prune()
   const h = held.get(id)
   return h
@@ -157,6 +157,7 @@ export function heldRecommendation(id: string): { recommendation: SetupRecommend
         log: (entry) => h.llmLog.push(entry),
         questions: () => h.chatQuestions ?? 0,
         countQuestion: () => void (h.chatQuestions = (h.chatQuestions ?? 0) + 1),
+        uncountQuestion: () => void (h.chatQuestions = Math.max(0, (h.chatQuestions ?? 0) - 1)),
       }
     : null
 }

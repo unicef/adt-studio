@@ -1464,16 +1464,23 @@ export const api = {
       answers: { question: string; answer: string }[]
       history: { question: string; reply: string }[]
       question: string
-      language: string
+      /** The app's locale ("pt-BR"); the API names the language for the AI. */
+      locale: string
     },
     signal?: AbortSignal,
-  ) =>
-    request<{ reply: string; suggestion: string | null; followUps: string[] }>(`/setup-recommendation/${encodeURIComponent(recommendationId)}/chat`, {
+  ) => {
+    const reply = await request<unknown>(`/setup-recommendation/${encodeURIComponent(recommendationId)}/chat`, {
       method: "POST",
       headers: await buildApiHeaders(""),
       body: JSON.stringify(payload),
       signal,
-    }),
+    })
+    // A reply of the wrong shape is a failed answer, not a crash.
+    const r = reply as { reply?: unknown; suggestion?: unknown; followUps?: unknown } | null
+    if (!r || typeof r.reply !== "string" || !r.reply.trim() || !(r.suggestion === null || typeof r.suggestion === "string") || !Array.isArray(r.followUps) || !r.followUps.every((f) => typeof f === "string"))
+      throw new ApiError(i18n._(msg`The assistant's answer couldn't be read.`), 502, "bad-reply")
+    return { reply: r.reply, suggestion: r.suggestion as string | null, followUps: r.followUps as string[] }
+  },
 
   createBook: (label: string, pdf: File, config?: Record<string, unknown>, setupRecommendationId?: string) => {
     const formData = new FormData()

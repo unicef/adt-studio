@@ -2394,6 +2394,13 @@ msgstr "Ask AI to edit..."
 msgid "Ask something else…"
 msgstr "Ask something else…"
 
+#. placeholder {0}: chat.left
+msgid "Ask something else… ({0} questions left)"
+msgstr "Ask something else… ({0} questions left)"
+
+msgid "Ask something else… (1 question left)"
+msgstr "Ask something else… (1 question left)"
+
 msgid "Ask the person who sent you this link to share it again."
 msgstr "Ask the person who sent you this link to share it again."
 
@@ -13655,6 +13662,9 @@ msgstr "The archive must contain a project database and its PDF. Re-export it fr
 msgid "The assistant is new and can get a suggestion wrong, so look over each one."
 msgstr "The assistant is new and can get a suggestion wrong, so look over each one."
 
+msgid "The assistant's answer couldn't be read."
+msgstr "The assistant's answer couldn't be read."
+
 msgid "The back cover of the book."
 msgstr "The back cover of the book."
 
@@ -14693,6 +14703,9 @@ msgstr "This quiz isn't in the book anymore — it may have been removed since t
 
 msgid "This quiz will be removed from the book. You can still restore it from the version history."
 msgstr "This quiz will be removed from the book. You can still restore it from the version history."
+
+msgid "This reading of the PDF has expired, so I can’t answer more questions. Upload the PDF again to ask more."
+msgstr "This reading of the PDF has expired, so I can’t answer more questions. Upload the PDF again to ask more."
 
 msgid "This record was changed or recreated; older evidence cannot restore it"
 msgstr "This record was changed or recreated; older evidence cannot restore it"

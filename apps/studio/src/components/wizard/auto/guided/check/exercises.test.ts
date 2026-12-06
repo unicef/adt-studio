@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { setupFactsKey, type SetupFact, type SetupRecommendation } from "@adt/types"
-import { exercisesYesNo } from "./exercises"
+
+// The macros aren't compiled under vitest; the engine's modules use them.
+vi.mock("@lingui/core/macro", () => ({ msg: (s: TemplateStringsArray) => ({ id: s.join("") }) }))
+const { exercisesYesNo } = await import("./exercises")
 
 const base = { genre: "textbook", composition: "text-mostly", diagrams: "none" }
 const row = (activities: boolean) => ({ activitiesGenerator: { value: activities, rule: "x" } })

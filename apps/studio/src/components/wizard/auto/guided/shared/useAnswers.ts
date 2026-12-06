@@ -69,8 +69,8 @@ export function useAnswers(rec: SetupRecommendation | null) {
     lookTurns: lookTurns && lookTurns.recommendationId === rec?.id ? lookTurns.turns : NO_TURNS,
     /** How many free questions were asked about this reading, including any cleared off screen since. */
     lookQuestionsAsked: lookTurns && lookTurns.recommendationId === rec?.id ? lookTurns.asked : 0,
-    /** `asked`: +1 for a question sent, -1 for one that failed (it got no answer, so it doesn't count). */
-    updateLookTurns: (update: (turns: LookTurn[]) => LookTurn[], { asked = 0 }: { asked?: 1 | -1 | 0 } = {}) => {
+    /** `asked`: +1 for a question sent, minus the questions that got no answer (failed, or cut short by leaving Look): they don't count. */
+    updateLookTurns: (update: (turns: LookTurn[]) => LookTurn[], { asked = 0 }: { asked?: number } = {}) => {
       if (!rec) return
       const id = rec.id
       setLookTurns((previous) => {

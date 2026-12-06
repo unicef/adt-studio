@@ -26,10 +26,11 @@ export const SETUP_CHAT_PROMPT = "setup_look_chat"
 export const LAYOUT_IDS = ["fixed_layout", "two_column_story", "single_column", "llm", "llm-overlay"] as const
 const LayoutId = z.enum(LAYOUT_IDS)
 
+/** Bounded so a reply always fits back into the chat's history (`SetupChatInput.history`): one too long is retried. */
 const Reply = z.object({
-  reply: z.string(),
+  reply: z.string().trim().min(1).max(900),
   suggestion: LayoutId.nullable(),
-  followUps: z.array(z.string()),
+  followUps: z.array(z.string().trim().min(1).max(120)).max(2),
 })
 type Reply = z.infer<typeof Reply>
 
@@ -45,8 +46,8 @@ export const SetupChatInput = z.object({
   answers: z.array(z.object({ question: Text(300), answer: Text(120) })).max(4).default([]),
   history: z.array(z.object({ question: Text(500), reply: Text(1200) })).max(3).default([]),
   question: Text(500),
-  /** The app's language, as a name the model knows ("English", "Portuguese (Brazil)"). */
-  language: z.string().trim().regex(/^[\p{L} ()-]{2,40}$/u).default("English"),
+  /** The app's locale ("en", "pt-BR"): a code, never free text, so nothing but a language reaches the prompt. */
+  locale: z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/).default("en"),
 })
 export type SetupChatInput = z.infer<typeof SetupChatInput>
 
@@ -67,6 +68,15 @@ export function nameLayouts(text: string, names: Partial<Record<string, string>>
   return text.replace(new RegExp(String.raw`(?<![\w-])(?:${ids.join("|")})(?![\w-])`, "g"), (id) => names[id] ?? id)
 }
 
+/** The locale's language in English ("Brazilian Portuguese"), the way the prompt names it. */
+export function languageName(locale: string): string {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(locale) ?? "English"
+  } catch {
+    return "English"
+  }
+}
+
 function contextOf(rec: SetupRecommendation, input: SetupChatInput) {
   const labels = rec.readings?.labels
   const placement = labels ? Object.entries(labels.counts.placement).map(([k, n]) => `${n} ${k.replace("-", " ")}`).join(", ") : "unknown"
@@ -74,7 +84,7 @@ function contextOf(rec: SetupRecommendation, input: SetupChatInput) {
   const genre = rec.facts.find((f) => f.id === "genre")?.value ?? "unknown"
   const name = (id: string) => input.layoutNames[id as keyof typeof input.layoutNames] ?? id
   return {
-    language: input.language,
+    language: languageName(input.locale),
     layouts: LAYOUT_IDS.map((id) => ({ id, name: name(id) })),
     book: {
       genre: genre === "story" ? "a story book" : genre === "textbook" ? "a school book" : genre === "reference" ? "a reference book" : "a book",
@@ -166,12 +176,14 @@ export function createSetupChatRoutes(booksDir: string, promptsDir: string, conf
       const held = heldRecommendation(c.req.param("id"))
       if (!held) return c.json({ error: "This reading has expired; read the PDF again.", code: "expired" }, 404)
       if (held.questions() >= CHAT_QUESTION_LIMIT) return c.json({ error: "You've reached the question limit for this book.", code: "limit" }, 429)
+      // Counted before the AI call, so questions sent at once can't pass the limit; one that fails is given back.
+      held.countQuestion()
       try {
         const model = createChatModel({ modelId: setupChatModelId(configPath), booksDir, promptsDir, configPath, providerCredentials: readProviderCredentials(c), onLog: held.log })
         const answer = await askSetupChat(model, held.recommendation, parsed.data, c.req.raw.signal)
-        held.countQuestion()
         return c.json(answer)
       } catch (err) {
+        held.uncountQuestion()
         if (c.req.raw.signal.aborted) throw err
         return c.json({ error: formatProviderError(err) }, 502)
       }

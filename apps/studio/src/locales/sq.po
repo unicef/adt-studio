@@ -2396,6 +2396,13 @@ msgstr "Kërko nga AI të redaktojë..."
 msgid "Ask something else…"
 msgstr "Pyet diçka tjetër…"
 
+#. placeholder {0}: chat.left
+msgid "Ask something else… ({0} questions left)"
+msgstr "Pyet diçka tjetër… (kanë mbetur {0} pyetje)"
+
+msgid "Ask something else… (1 question left)"
+msgstr "Pyet diçka tjetër… (ka mbetur 1 pyetje)"
+
 msgid "Ask the person who sent you this link to share it again."
 msgstr "Kërkojini personit që ju dërgoi këtë lidhje ta ndajë përsëri."
 
@@ -13657,6 +13664,9 @@ msgstr "Arkivi duhet të përmbajë një bazë të dhënash projekti dhe PDF-në
 msgid "The assistant is new and can get a suggestion wrong, so look over each one."
 msgstr "Asistenti është i ri dhe mund të gabojë në ndonjë sugjerim, ndaj kontrolloni secilin."
 
+msgid "The assistant's answer couldn't be read."
+msgstr "Përgjigja e asistentit nuk u lexua dot."
+
 msgid "The back cover of the book."
 msgstr "Kapaku i pasëm i librit."
 
@@ -14695,6 +14705,9 @@ msgstr "Ky kuiz nuk është më në libër — mund të jetë hequr pasi lexuesi
 
 msgid "This quiz will be removed from the book. You can still restore it from the version history."
 msgstr "Ky test do të hiqet nga libri. Mund ta rikthesh nga historia e versioneve."
+
+msgid "This reading of the PDF has expired, so I can’t answer more questions. Upload the PDF again to ask more."
+msgstr "Ky lexim i PDF-së ka skaduar, ndaj nuk mund t’u përgjigjem më pyetjeve. Ngarko sërish PDF-në për të pyetur më shumë."
 
 msgid "This record was changed or recreated; older evidence cannot restore it"
 msgstr "Ky regjistrim është ndryshuar ose rikrijuar; provat më të vjetra nuk mund ta rikthejnë"
