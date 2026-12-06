@@ -699,10 +699,10 @@ refuse before provider calls or destructive writes.
 |---|---|---|---|
 | `stage` / `page` | Same layout: optional `stage` receipt; without it only ordinary known-AI/missing/merge-invalidated work. Real switch: `layout-switch`, complete active window | Neither accepts nonempty text | Ordinary full run; successful generated publication is AI. Missing whole-page origin resolves here |
 | `page-rerender` / `page` | Same-layout whole-page admission uses `stage`, including explicit selected-page replacement when protected; no separate `page-rerender` consent action | Both allowed, kept separate | Typed text makes successful output manual; uninstructed permitted whole-page generation is AI. A layout switch must use the whole-window `stage` operation, not this targeted action |
-| `section-rerender` / `section` | `section`, exact page/owners/versions, existing box button | Both allowed, kept separate | Explicit deliberate section action; typed output is manual, uninstructed output retains classification/siblings |
+| `section-rerender` / `section` | `section`, exact page/owners/versions, existing box button | Both allowed, kept separate | Explicit deliberate section action; typed output is manual, uninstructed output retains existing classification/siblings; missing-output initialization follows §C |
 | `activity-regenerate` / `section` | `section`, same receipt and existing box as section Re-render | Both allowed, kept separate | Supported Classic Regenerate alias for a deliberate action; same authorship rules and custom/fixed restrictions |
-| `automatic` / `section` on render routes | `section`, same scoped receipt and sibling/owner restrictions; no implied replacement permission | No typed text; automatic carry-over text allowed | Ordinary internal/carry-over action; retains classification. Missing indexed origin resolves here, never to a deliberate fresh kind |
-| `unprune` / `section` | Request `consent` is optional; the server captures an `unprune` **absence/admission receipt** at admission for exact `targetSectionId`, revalidating absence/owner/version even when a client receipt is supplied | Neither accepts nonempty text | No user replacement consent or dialog because no saved output is replaced. Server authority is still required; genuine missing-only fill retains classification/siblings and ordinary cache |
+| `automatic` / `section` on render routes | `section`, same scoped receipt and sibling/owner restrictions; no implied replacement permission | No typed text; automatic carry-over text allowed | Ordinary internal/carry-over action; retains existing classification; missing-output initialization follows §C. Missing indexed origin resolves here, never to a deliberate fresh kind |
+| `unprune` / `section` | Request `consent` is optional; the server captures an `unprune` **absence/admission receipt** at admission for exact `targetSectionId`, revalidating absence/owner/version even when a client receipt is supplied | Neither accepts nonempty text | No user replacement consent or dialog because no saved output is replaced. Server authority is still required; genuine missing-only fill retains existing classification/siblings and ordinary cache; missing-output initialization follows §C |
 | `merge-render` / `page` or `section` | `merge-render` plus matching server-written operationId, page/owner scope and current versions from committed merge continuation | Neither accepts nonempty text | No second user confirmation. Page-scope completion becomes AI; section-scope retains page protection. Invalid/unproven marker refuses |
 | `editor`, `assistant` / internal saved-edit scope | Not accepted on re-render routes; existing guarded editor/Ask AI/assistant save transaction and selected-version/source guards apply, not a fabricated Storyboard replacement receipt | Typed edit request uses its existing dedicated save/AI interface, not these render transport fields | Effective saved delta is manual; no-op remains unchanged. Server owns the internal origin stamp |
 
@@ -798,7 +798,8 @@ behavior for the explicit section Re-render action, not every internal caller.
 currently computes `needsRerender` with `sectionIndex` and truthy `html`, then
 calls `reRenderPage`. Retained HTML must be reused without a rendering call.
 Only **genuinely missing HTML for the exact stable section owner** may be filled,
-using ordinary cache semantics, retaining page classification and every sibling.
+using ordinary cache semantics, retaining an existing non-null page’s classification
+and every sibling; initialization from missing output follows §C.
 That missing-only fill needs no **user replacement consent/dialog** because it
 replaces nothing; the server still captures and enforces its `unprune`
 absence/admission receipt as specified in the origin mapping.
@@ -854,7 +855,9 @@ new storage service, schema migration, telemetry inference or history deletion.
 | `WebRenderingOutput.renderTreeVersion` | Optional **positive** selected `fixed-layout-sectioning` version, recorded on the rendering in the same successful publication transaction as its fixed tree. No inferred timestamp/index/count pairing |
 
 A selected `null` `web-rendering` is **missing work**, including a reset made
-before this amendment and a historical null version selected by restore. The
+before this amendment and a historical null version selected by restore. It is
+reported as `exists: false`, appears in neither protection group and counts in
+`workCount`. The
 current non-test writer is the existing confirmed Sectioning reset; no supported
 editor action uses null to represent intentional blank content. No additional
 reset-proof record is required or written. Keep the reset's existing transaction,
@@ -863,6 +866,11 @@ eligibility. Distinguish null from a **non-null** empty rendering object: manual
 unknown and imported empty objects stay protected under A1 unless they carry the
 valid server-created merge invalidation described here. Unreadable selected bytes
 also remain protected, never converted into missing work by a parse failure.
+An admitted automatic/uninstructed section fill starting from genuinely missing
+output writes known generated origin; it must not strand remaining missing
+content as protected unknown output. This does not widen the admitted section
+scope, relabel an existing non-null protected object, or weaken the manual
+classification of deliberate typed edits.
 
 A matching successful merge continuation (or supported explicit retry of exactly
 the merged owners) consumes `mergeState` through a new rendering version. A
@@ -1082,7 +1090,7 @@ tag implementing tests `SB-AC-n:`. Recorded product direction is not a test resu
 - [ ] **SB-AC-6.3:** Typed instructions set manual, including the first identical-output classification transition; automatic prompt text alone does not.
 - [ ] **SB-AC-6.4:** Supported ClassicActivityPanel Regenerate routes through that existing section box.
 - [ ] **SB-AC-6.5:** SectioningOverview unprune reuses retained HTML by its stable owner without a rendering call.
-- [ ] **SB-AC-6.6:** Server-proven genuinely missing HTML may be filled for exactly that owner without replacement consent, using ordinary cache and retaining classification/siblings.
+- [ ] **SB-AC-6.6:** Server-proven genuinely missing HTML may be filled for exactly that owner without replacement consent, using ordinary cache and retaining existing classification/siblings; initialization from genuinely missing output follows §C without leaving protected unknown partial output.
 - [ ] **SB-AC-6.7:** Intentional empty, malformed and ambiguous output cannot authorize a missing-only fill.
 - [ ] **SB-AC-6.8:** Admission, queued start and publication recheck absence, owner and versions; a fill is refused if output now exists.
 - [ ] **SB-AC-6.9:** Unsupported fixed/custom targets refuse without broadening scope.
@@ -1101,7 +1109,7 @@ tag implementing tests `SB-AC-n:`. Recorded product direction is not a test resu
   to the merged sections; an already page-invalidated continuation retains its page scope.
 - [ ] **SB-AC-8.7:** No-provider/immediate/late failure guidance uses the exact supported Re-render or custom/fixed/unavailable recovery variant; no swallowed failure or unsupported action is introduced.
 - [ ] **SB-AC-8.8:** SectioningOverview’s existing ConfirmDialog applies the same disclosures and guards, and promises no automatic render it does not submit.
-- [ ] **SB-AC-9:** A recorded merge-invalidated empty Storyboard page is in neither protection group, counts as work and is filled from current source on the next run. Selected null rendering, including historical reset output and a null selected by restore, is also missing work without extra reset evidence. Intentional or untracked non-null empty rendering, including unprovable historical merge emptiness, remains protected without migration heuristics; malformed selected bytes remain protected, and arbitrary empty Sectioning stays retained by ordinary Sectioning. No inferred history deletion, moved-source duplication or client-authored exception marker is allowed.
+- [ ] **SB-AC-9:** A recorded merge-invalidated empty Storyboard page is in neither protection group, counts as work and is filled from current source on the next run. Selected null rendering, including historical reset output and a null selected by restore, is also missing work without extra reset evidence, reported as `exists: false`, in neither protection group and counted in `workCount`. Automatic/uninstructed section fill from missing output does not strand remaining missing content as protected unknown output. Intentional or untracked non-null empty rendering, including unprovable historical merge emptiness, remains protected without migration heuristics; malformed selected bytes remain protected, and arbitrary empty Sectioning stays retained by ordinary Sectioning. No inferred history deletion, moved-source duplication or client-authored exception marker is allowed.
 
 <a id="sb-ac-10"></a>
 **SB-AC-10 — complete only when every child below has passing evidence:**
