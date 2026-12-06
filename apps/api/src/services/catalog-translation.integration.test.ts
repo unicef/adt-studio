@@ -79,7 +79,9 @@ beforeEach(() => {
 })
 afterEach(() => { vi.unstubAllGlobals(); fs.rmSync(root, { recursive: true, force: true }) })
 
-it("#1201: HTTP Translate shares its bound across languages and exposes live completed/total through step-status", async () => {
+it.each(["[fr, es]", "[fr, fr, es, es]"])("#1201: HTTP Translate shares its bound and exposes live progress with configured languages %s", async languages => {
+  const configPath = path.join(root, "config.yaml")
+  fs.writeFileSync(configPath, fs.readFileSync(configPath, "utf8").replace("[fr, es]", languages))
   const run = await start()
   try {
     await vi.waitFor(() => expect(requests).toHaveLength(2))

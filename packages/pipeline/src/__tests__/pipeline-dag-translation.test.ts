@@ -45,7 +45,13 @@ beforeEach(() => {
 })
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
-it.each([1, 2])("#1201: CLI respects the shared --concurrency=%i override and emits batch progress before completion", async concurrency => {
+it.each([
+  { concurrency: 1, languages: "[fr, es]" },
+  { concurrency: 2, languages: "[fr, es]" },
+  { concurrency: 2, languages: "[fr, fr, es, es]" },
+])("#1201: CLI shares --concurrency=$concurrency with configured languages $languages and emits live progress", async ({ concurrency, languages }) => {
+  const configPath = path.join(root, "config.yaml")
+  fs.writeFileSync(configPath, fs.readFileSync(configPath, "utf8").replace("[fr, es]", languages))
   const running = run(undefined, concurrency)
   try {
     await vi.waitFor(() => expect(generateObject).toHaveBeenCalledTimes(concurrency))
