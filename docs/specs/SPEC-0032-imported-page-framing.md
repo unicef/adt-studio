@@ -32,26 +32,31 @@ Sandboxed API, no app data touched.
 
 1. Export the ADT (`1-original.zip`).
 2. Import it untouched and export again (`2-reexport.zip`).
-   - The reader settings survive. #1198 fixed them (`reader-settings.ts`), and a
-     default chosen at export time still overrides the recovered one.
-   - **Every reading and activity page loses its `#content` classes.** On `pg019_sec001`,
-     `container mx-auto max-w-5xl bg-white rounded-lg px-24 max-lg:px-12 max-sm:px-6
-     pt-12 pb-12` becomes `opacity-0`. At 1280×860 the page's box goes from 1024 px
-     wide and centred to 1265 px wide at the left edge. Text runs to the window edges and
-     the card background and padding are gone. This happens to all 20 content pages,
-     with no edit outside Studio. Quiz pages are unchanged: Studio rebuilds them from its
-     template either way.
+   - The reader settings survive. #1198 fixed them (`reader-settings.ts`), and a default
+     chosen at export time still overrides the recovered one.
+   - **Every reading and activity page loses its `#content` classes.** On
+     `pg019_sec001`, `container mx-auto max-w-5xl bg-white rounded-lg px-24 max-lg:px-12
+     max-sm:px-6 pt-12 pb-12` becomes `opacity-0`.
+     - At 1280×860 the page's box goes from 1024 px wide and centred to 1265 px wide at
+       the left edge.
+     - Text runs to the window edges, and the card background and padding are gone.
+     - This happens to all 20 content pages, with no edit outside Studio.
+   - Quiz pages are unchanged: Studio rebuilds them from its template either way.
 3. Edit the export the way an external agent would (`3-edited.zip`):
-   - `pg013` (the full-bleed opening map): `<body class="min-h-screen">` (no vertical
-     centring) and `<main class="w-full pt-4">`;
+   - `pg013`, the opening map page: `<body class="min-h-screen">` (no vertical centring)
+     and `<main class="w-full pt-4">`. The page is a centred map image about 610 px wide,
+     inside an 896 px `#content` column (`max-w-4xl`);
    - `pg015`: the `#content` classes `max-w-4xl p-6 bg-white` become `max-w-2xl px-10
      py-16 bg-amber-50`. `container content mx-auto` is kept.
 
-   Then import and export again (`4-edited-reexport.zip`). Every edit is reverted. The
-   import review shows its general "Changed since it was exported" notice
-   (`use-review-model.ts:275`), because the edited pages fail their export fingerprints
-   (`bundle-reader.ts:495-499`). It says nothing about framing. The compatibility check
-   reports no issue.
+   Then import and export again (`4-edited-reexport.zip`). Every edit is reverted.
+   - On `pg013` the visible change is the width: the 896 px column becomes 1265 px. Both
+     the edited page and the round-tripped one are taller than the window, so vertical
+     centring makes no visible difference at 1280×860.
+   - The import review shows its general "Changed since it was exported" notice
+     (`use-review-model.ts:275`), because the edited pages fail their export fingerprints
+     (`bundle-reader.ts:495-499`). It says nothing about framing. The compatibility check
+     reports no issue.
 
 **Where it is dropped.**
 
@@ -69,6 +74,9 @@ Sandboxed API, no app data touched.
   - section screenshots (`packages/pipeline/src/screenshot-html.ts:78`).
 
   So an imported page is the only kind of page whose stored rendering has no wrapper.
+- Quiz pages are rebuilt from quiz data (`web.ts:607`, `skipContentWrapper: true`), with
+  the template's fixed `#content` classes (`web.ts:2062`). Nothing an outside edit
+  changes on a quiz page's `#content` can survive.
 - #803 added a partial workaround. `getImportedAdtPresentationAssets`
   (`apps/api/src/services/adt-import/presentation.ts:45`) collects the `#content`
   classes of **every** archive page into one set. The editor and screenshots wrap each
@@ -86,9 +94,9 @@ Sandboxed API, no app data touched.
   The issue's "Related" note says this restore re-adds `#content` classes. It doesn't:
   it only collects them.
 - The import already re-projects older imports. `ADT_IMPORT_PROJECTION_VERSION`
-  (`apps/api/src/services/adt-import/projection.ts:43`, now 6) re-runs the projection, as
-  new versions, for imported books the author hasn't changed since. It keeps the content
-  of a book changed after import (`projection.ts:168`).
+  (`apps/api/src/services/adt-import/projection.ts:43`, 6 before this spec) re-runs the
+  projection, as new versions, for imported books the author hasn't changed since. It
+  keeps the content of a book changed after import (`projection.ts:168`).
 - Restoring classes after packaging isn't enough. Export builds the reader's CSS by
   scanning the HTML it has written (`packages/pipeline/src/tailwind.ts:50`, called at
   `web.ts:1253`). `finalizePresentation`, where the restore runs, comes later
@@ -96,55 +104,42 @@ Sandboxed API, no app data touched.
 
 ## Goals
 
-- A book exported by Studio and imported again, unedited, exports every reading and
-  activity page with the same `#content` framing it had.
-- The Storyboard editor, the packaged Preview, section screenshots and export frame an
-  imported page in that page's own `#content`, never classes taken from other pages.
-- An author can choose to keep the `<body>` and `<main>` framing of imported pages where
-  it differs from what Studio writes. The choice is off by default, and turning it off
-  later is a new version that can be rolled back.
-- Studio stays in charge: its runtime scripts, navigation containers, `<head>` and the
-  fade-in class are always Studio's, and a page Studio renders again gets Studio's
-  framing.
+- A book exported by Studio and imported again, unedited, exports every reading,
+  activity and quiz page with the same `#content` framing it had.
+- `#content` framing edited outside Studio survives only when the author asks for it at
+  import (OQ-1).
+- Studio stays in charge:
+  - its runtime scripts, navigation containers, `<head>`, `<body>`, `<main>` and the
+    fade-in class are always Studio's in this phase;
+  - a page Studio renders again gets Studio's framing.
 - The reader-settings part of #1051 (theme, navigation placement, icon size, locks) stays
-  fixed. This spec pins the #1198 behaviour with acceptance tests and doesn't change it.
+  fixed. This spec pins the #1198 behaviour with an acceptance test and doesn't change it.
+- Later phases, each gated on its own question:
+  - frame older imports that were edited after projection (D2);
+  - an opt-in for the `<body>`/`<main>` shell, only if the 5B check (OQ-2) shows a real
+    book needs it (D3–D8).
 
 ## Non-goals
 
-- **The quiz page's `<section>` and its `<style>` blocks.** SPEC-0030 (#1050, draft)
-  owns them.
-- **The quiz page's `#content`.** SPEC-0030 hands it to this spec. This spec leaves it
-  as Studio's template.
-  - **No evidence.** The reproduction shows no quiz framing lost: quiz pages are
-    identical from `x1` to `x2`. Quiz pages are treated as frozen output
-    (`activity-reconciliation.ts:109`).
-  - **Studio's own template has changed over time.** The test fixture at
-    `__tests__/fixtures.ts:316` lacks `flex items-center justify-center`. Comparing
-    against today's template would offer to keep an old Studio frame on every older
-    export, which SPEC-0030 rejects for its theme blocks.
-
-  If a book needs it, it is a follow-up on the same `page-frame` node. Both spec owners
-  must agree on this hand-back (OQ-4).
-- **`<head>`.** SPEC-0030 hands `<head>` to this spec too. This spec keeps nothing from
-  it, and that is a decision, not a gap.
+- **The quiz `<section>` and its `<style>` blocks.** SPEC-0030 (#1050) owns what is inside
+  the quiz `<section>`. This spec owns the quiz page's `#content` (D1), and SPEC-0030
+  doesn't touch it.
+- **`<head>`.** Nothing from an imported page's `<head>` is kept.
   - Linked stylesheets are already refused by the compatibility check (`html.ts:282`).
   - An inline `<style>` in `<head>` is dropped today. Keeping it would mean keeping
-    unscoped CSS that can restyle the reader.
-
-  The import review lists `<head>` styles as not kept (AC-13). Keeping them needs a later
-  spec (OQ-2).
-- **Inline `style` on `<body>` and `<main>`.** Only class lists are kept there (D3). The
-  body background keeps coming from Studio's `data-background-color` path (`web.ts:1772`).
+    unscoped CSS that can restyle the reader. If a book needs it, that is a later spec
+    (OQ-2).
+- **`<body>` and `<main>` in this phase.** They stay Studio's until phase 3 (D3–D8), which
+  waits on OQ-2.
 - **Fixed-layout pages.** Their `#content` already carries the pixel viewport and is
   imported by `projectImportedFixedLayoutPage`. Nothing changes for them.
 - **EPUB.** It has its own packager (`packages/pipeline/src/packaging/epub.ts`). This spec
   covers the ADT web bundle and the formats built from it (WebPub, SCORM, PNLD).
 - **Reader settings beyond #1198's mapping.** Text size (SPEC-0028), per-book reader
-  design (#1288) and any setting `assets/config.json` gains later aren't covered here.
+  design (#1288) and any setting `assets/config.json` gains later aren't covered.
 - **Root pages outside the reading order** (SPEC-0026, #1244), **catalog strings**
-  (#1054) and **grading keys** (#1049).
-- **A general page-shell editor.** Studio doesn't gain controls for editing body or main
-  classes. The only new controls keep or drop the imported framing.
+  (SPEC-0031, #1054) and **grading keys** (SPEC-0034, #1049).
+- **A general page-shell editor.** Studio gains no controls for editing framing.
 
 ## Proposed design
 
@@ -152,356 +147,239 @@ Sandboxed API, no app data touched.
 
 | Option | Cost (estimated from the code, no prototype) | Verdict |
 |---|---|---|
-| **A — Keep each page's `#content` wrapper in its stored rendering**, as Studio's own renders do, and raise the projection version | ~100–150 lines in `html.ts`, the seed, the step-by-step render path and `projection.ts`, plus tests | **Chosen, as D1.** It ships value alone: it fixes the unedited round trip, older unedited imports included |
-| **B — A, plus a narrow render-time fallback for imports changed since they were projected, plus an opt-in `page-frame` entity for `<body>` and `<main>`** | A, plus ~300–400 lines in ~11 files: a Zod type, the seed, `renderPageHtml`, the two Preview paths, the editor frame, the import review, one route, i18n, tests. One new node, no data migration | **Chosen, as D2–D8.** It covers the external-edit case in #1051 |
-| C — Keep the archive's whole page HTML and put Studio's regenerated section into it at export | ~200 lines, but it keeps stale `<head>` assets, old runtime script tags and navigation markup, and it bypasses the Tailwind scan | Rejected. It conflicts with "keep Studio-generated runtime scripts" in #1051, and with SPEC-0024's direction rewrite |
-| D — One book-level framing setting in `config.yaml` (body, main and content classes) | ~150 lines | Rejected. Framing differs per page (the full-bleed cover and the reading pages in the reproduction), and `config.yaml` isn't versioned per page |
-| E — Fix the restore step after packaging (`restoreImportedAdtPresentation`) to add the classes | ~80 lines | Rejected. The classes would have no CSS (the Tailwind scan has already run), and the editor would still differ from the export |
+| **A — Keep each page's `#content` framing with the page, as Studio's own renders do. Edited framing needs an opt-in. Raise the projection version** | ~300–400 lines: framing extraction and fingerprint in `html.ts`, the manifest, the seed, the quiz renderer, the import route and the review's choice, plus tests | **Chosen, as D1. Phase 1.** It ships value alone: it fixes the unedited round trip, older unedited imports included |
+| B — A, plus a render-time fallback for imports edited after projection | ~150 lines more | **Phase 2, as D2.** It is useful but separate, and its trigger must not catch Studio's own renders |
+| C — A, plus an opt-in `page-frame` entity for `<body>`/`<main>` and a "Use Studio's page layout" action | ~300–400 lines more, one new node | **Phase 3, as D3–D8, gated on OQ-2.** The only evidence is a synthetic edit |
+| D — Keep the archive's whole page HTML and put Studio's regenerated section into it | ~200 lines, but it keeps stale `<head>` assets and old runtime scripts, and it bypasses the Tailwind scan | Rejected. It conflicts with "keep Studio-generated runtime scripts" in #1051 |
+| E — One book-level framing setting | ~150 lines | Rejected. Framing differs per page, and the book config isn't versioned per page |
+| F — Add the classes back after packaging (`restoreImportedAdtPresentation`) | ~80 lines | Rejected. The classes would have no CSS, and the editor would still differ from the export |
 
 ### Decisions to ratify
 
-- **D1 — An imported page keeps its own `#content` wrapper, always.**
-  - **What is stored.** `projectImportedHtmlSection` returns a `<div id="content">`
-    around the projected `<section>`, and the seed stores it as the page's
-    `web-rendering` HTML. That is the shape Studio's own renders have.
-  - **Always a `<div>`.** Every renderer recognises only a `<div>` wrapper (`web.ts:1749`,
-    `screenshot-html.ts:78`, `BookPreviewFrame.tsx:658`), so D1 writes one even when the
-    archive's `#content` is another element:
-    - for `<main id="content">` (seen in outside bundles, `__tests__/fixtures.ts:123`),
-      its classes go on the `<div>`;
-    - elements between `#content` and the `<section>` are not kept, as today.
-  - **Step-by-step activities.** An enabled step-by-step activity replaces the stored
-    HTML when the page renders (`web.ts:647-656`, and the same in `adt-preview.ts`). The
-    renderer then wraps the activity's output in the stored wrapper, so the frame stays.
-  - **Why no opt-in.** This is how Studio itself stores pages. Making it opt-in would
-    mean an unedited Studio export loses its layout by default. The opt-in that #1051
-    asks for covers the page shell Studio regenerates (D3–D7), not page content Studio
-    already stores (OQ-1).
-  - **Attributes kept on the wrapper:**
-    - `id="content"`;
-    - `class`, after the class rules in D4. The transient `opacity-0`, `invisible` and
-      `hidden` are removed as `extractImportedHtmlPresentationAssets` does today
-      (`html.ts:356`), and export adds `opacity-0` back (`web.ts:1650`);
+- **D1 — An imported page keeps its `#content` framing. Studio's own framing is kept
+  always; edited framing needs an opt-in.**
+  - **What the framing is.** The attributes of the archive page's `#content` element,
+    whatever element it is (`<div>`, or `<main id="content">` in outside bundles,
+    `__tests__/fixtures.ts:123`). Kept attributes:
+    - `class`, after the class rules below. The transient `opacity-0`, `invisible`,
+      `hidden`, `opacity-100` and `visible` are removed, since export or the reader adds
+      them;
     - `style`, only if it passes the existing unsafe-style check (`html.ts:405`) and
       references no URL;
     - `data-background-color`.
 
     Everything else is dropped: `on*` handlers, other `data-*`, `dir` and `lang` (the
     page direction belongs to SPEC-0024's rewrite at render time), and any other
-    attribute. Dropping never fails the import.
-  - **A bare wrapper isn't stored.** A wrapper left with only `id` isn't stored, because
-    the editor treats a bare wrapper as scaffolding (`iframe-html.ts:56`).
+    attribute. Elements between `#content` and the `<section>` aren't kept, as today.
+    Dropping never fails the import.
+  - **Class rules.** Besides the existing token filter (`html.ts:359`), arbitrary values
+    containing `url(` (a network request) or `content-` (text shown on the page) are
+    refused.
+  - **Studio's own framing or an edit.**
+    - **New exports.** Export records a fingerprint of each page's framing in the manifest
+      (`frozen.contentFrameFingerprints`, keyed by page href, next to
+      `pageHtmlFingerprints`). On import, framing that matches its fingerprint is Studio's.
+    - **Older exports, without that record.** The framing counts as Studio's when the
+      whole page matches its `pageHtmlFingerprints` entry.
+    - **Anything else counts as edited.** That covers a page edited in any way on an older
+      export, and an export with no fingerprints at all.
+  - **What is kept.**
+    - **Studio's own framing** is always kept.
+    - **Edited framing** is kept only when the author ticks "Keep page layouts edited
+      outside Studio (N pages)" in the import review. The choice is off by default, and
+      the review lists the pages.
+    - The choice is recorded with the import. A later projection replay keeps or drops
+      the same edits.
+  - **Flipping OQ-1.** If OQ-1 is decided the other way, a single constant
+    (`EDITED_CONTENT_FRAMES_NEED_OPT_IN` in the import) keeps edited framing without
+    asking, and the review choice disappears.
+  - **Where it is stored.**
+    - **Reading and activity pages:** as a `<div id="content">` around the projected
+      `<section>`, in the page's `web-rendering` HTML. That is the shape Studio's own
+      renders have, so export, Preview, the editor and screenshots use it unchanged.
+    - **Step-by-step activities:** they replace the stored HTML when the page renders
+      (`web.ts:647-656`, and the same in `adt-preview.ts`). The renderer then wraps
+      their output in the stored wrapper.
+    - **Quiz pages:** an optional `contentFrame` on the quiz (`Quiz` in `@adt/types`).
+      `renderQuizHtml` uses it in place of the template's `#content` classes. Studio's own
+      quiz framing is the template, so it is never stored. Only edited, opted-in framing
+      is.
+    - A framing left with no attributes isn't stored, because the editor treats a bare
+      wrapper as scaffolding (`iframe-html.ts:56`).
   - **Unchanged pages.** Pages with no `<section>` (`html.ts:432`) and fixed-layout pages
     are unchanged.
-  - **Older imports.** PR 1 raises `ADT_IMPORT_PROJECTION_VERSION`. Older imports nobody
-    has changed are projected again through the existing path, as new versions, and get
-    their wrappers.
-- **D2 — Older imports changed since projection: a narrow fallback at render time.**
-  - **When it applies.** All three must hold:
-    - the book is imported;
-    - its projection version is older than D1's;
-    - a page's selected `web-rendering` version is still one the import wrote (its
-      `reasoning` is the seed's "Imported HTML is the canonical storyboard source.").
+  - **Older imports.** Phase 1 raises `ADT_IMPORT_PROJECTION_VERSION` to 7. Older imports
+    nobody has changed are projected again through the existing path, as new versions.
+    They get Studio's own framing back, and no edited framing, because they have no
+    recorded opt-in.
+  - **Known limit until phase 2.** A page stored without a wrapper is still shown in the
+    Storyboard editor with #803's merged class set. That happens to edited framing the
+    author didn't keep, and to older imports changed since projection. Export doesn't
+    use that set.
+- **D2 — Phase 2: older imports changed since projection.**
+  - **What.** Export, the packaged Preview, the editor and screenshots frame those pages
+    in their own archive framing, sanitized as in D1. The merged class set is removed.
+    Nothing is written.
+  - **Trigger.** It doesn't read `reasoning`: editor saves copy that field forward
+    (`pages.ts:516`). A page qualifies only when both hold:
+    - its selected `web-rendering` version is the one the import wrote, as recorded in
+      the import record's `projectedVersions`;
+    - its HTML has no wrapper, or exactly #803's merged set.
 
-    Then the page has either no wrapper or exactly the merged set from #803 (an editor
-    save, see Problem).
-  - **What happens.** Export, the packaged Preview, the Storyboard editor and screenshots
-    frame that page in its own archive page's wrapper. The wrapper is read from the stored
-    source archive (`readImportedAdtSourceArchive`) and sanitized as in D1.
-  - **Studio's own renders don't get it.** A page Studio has rendered again doesn't meet
-    the third condition, so it keeps Studio's framing even when its rendering has no
-    wrapper (the LLM wrapper is optional, `web.ts:1746`).
-  - **No more merged set.** The editor and screenshots stop using the merged class set.
-    The preview endpoint returns wrappers keyed by section id.
-  - **Nothing is written.** Export and preview create no versions. When the author saves
-    the page in the editor, its wrapper is stored as a normal new version.
-  - **Caches.** When D2 applies, the archive's revision id goes into two places:
-    - the packaging input hash;
-    - the Preview CSS key (`stateKey`, `adt-preview.ts:749`).
+    A Studio re-render is a newer version, so it never qualifies.
+  - **Caches.** The packaging hash and the Preview CSS key (`stateKey`,
+    `adt-preview.ts:749`) include the source archive's revision id. The fallback wrappers
+    go into the Preview CSS input (`allHtml`, `adt-preview.ts:796-818`).
+- **D3–D8 — Phase 3, gated on OQ-2: an opt-in for the `<body>`/`<main>` shell.**
+  - **Gate.** Built only if the 5B check shows a real book loses framing there.
+  - **The design, kept for that phase:**
+    - a versioned `page-frame` node per page holding the `<body>`/`<main>` class lists;
+    - an import-review opt-in, and a `data-adt-page-frame` marker that remembers it on a
+      later round trip;
+    - extra class rules for `<body>`/`<main>`: no `hidden`, `invisible`, `sr-only`,
+      `fixed`, `absolute` or `z-*`;
+    - the frame applied while rendering, through the right-to-left rewrite, in export and
+      both Preview paths;
+    - "Use Studio's page layout" as a new version that can be rolled back;
+    - the frame shown in the editor.
 
-    The fallback wrappers also go into the Preview CSS input (`allHtml`,
-    `adt-preview.ts:796-818`), so their classes get CSS in Preview.
-- **D3 — The page frame, an opt-in entity for what Studio regenerates.**
-  - **What it holds.** The class lists of `<body>` and `<main>` of a reading-order page.
-    Quiz pages get no frame (see Non-goals).
-  - **Where.** A `page-frame` node per page, with the item id set to the page's section
-    id. Zod, in `@adt/types`:
-    ```ts
-    {
-      mode: "imported" | "studio",
-      body: { classes: string[] },
-      main: { classes: string[] },
-      source: { revisionId: string, href: string, sha256: string },
-    }
-    ```
-    `sha256` is the hash of the archive page file's bytes, and `revisionId` names the
-    stored source archive (`source.ts`).
-  - **Kept by stage reruns.** Like `element-audio` (SPEC-0014, invariant row 11), it is
-    the author's choice. Stage reruns, invalidation and import projection replays never
-    clear it.
-  - **Orphans.** A frame whose section id is no longer in the reading order is ignored,
-    not deleted. If the section comes back, so does its frame.
-  - **What it can change.** It carries only class lists, filtered by D4. It adds no
-    elements, ids, scripts or text.
-- **D4 — Which pages get a frame, and which classes are allowed.**
-  - **Differs.** A page differs when its `<body>` or `<main>` class set differs from what
-    Studio writes: `min-h-screen flex items-center justify-center` (`web.ts:1846`) and
-    `w-full` (`web.ts:1768`). Both have been the same in every Studio version this spec
-    found. Pages that don't differ get no node, and fixed-layout pages are never framed.
-  - **Transient classes.** These are removed before comparing, because Studio or the
-    reader runtime always adds them:
-    - `opacity-0` (added by export, `web.ts:1650`);
-    - `opacity-100` and `visible` (added by the reader when it loads, as measured in the
-      reproduction).
-  - **Class rules**, applied to the D1 wrapper and to frames:
-    - the existing token filter (`html.ts:362`);
-    - no arbitrary value containing `url(` (a network request) or `content-` (text
-      shown on the page);
-    - on `<body>` and `<main>` only, none of `hidden`, `invisible`, `sr-only`, `fixed`,
-      `absolute` or `z-*`. These can hide the page or cover the reader's navigation.
+    These are not ratified by this spec's approval. Phase 3 amends the spec with the
+    decisions and acceptance criteria once OQ-2 is answered.
 
-    A refused class is dropped and listed in the import review (AC-13).
-- **D5 — Opt-in at import.**
-  - **The choice.** The import review offers "Keep the imported page layout (N pages)"
-    when at least one page differs (D4). It is off by default, as #1051 asks.
-  - **On a later round trip.** It starts on when the archive's differing pages carry
-    `data-adt-page-frame="imported"` on `<body>`, which Studio writes when it exports a
-    kept frame (D6). Without that marker, a second round trip would ask again for a
-    choice the author already made.
-  - **What isn't kept.** The review lists, per page, the framing it can't keep:
-    - inline `style` on `<body>` or `<main>`;
-    - `<style>` in `<head>`;
-    - classes refused by D4.
-  - **The same group as SPEC-0030.** It sits next to SPEC-0030's "Keep the imported quiz
-    design" choice, in one "Imported design" group (OQ-4).
-- **D6 — Applied while rendering, never after packaging.**
-  - **Export.** `renderPageHtml` takes an optional `frame` (body and main classes). For a
-    page whose frame is in `imported` mode, it writes those classes and
-    `data-adt-page-frame="imported"` on `<body>`.
-  - **Preview.** Both Preview calls to `renderPageHtml` (`adt-preview.ts:1293`, `:1376`)
-    pass the same `frame`.
-  - **Right-to-left books.** The frame classes go through SPEC-0024's direction rewrite,
-    like the content (`web.ts:1727`). On a right-to-left book, `pl-4` on `<main>` is then
-    rewritten as the content's classes are.
-  - **CSS.**
-    - The Tailwind scan sees the classes (`tailwind.ts:50`).
-    - The Preview CSS input (`allHtml`) and its key (`stateKey`) include them.
-    - The packaging hash covers the node like every selected node (`web.ts:260`).
-  - **Not in the restore step.** `restoreImportedAdtPresentation` gains nothing for
-    framing.
-- **D7 — Studio always wins.**
-  - **Always Studio's.** `#content`'s id and its fade-in class, the
-    `#interface-container` and `#nav-container` elements, every runtime script and the
-    whole `<head>` (`web.ts:1846`ff.), whatever the frame says.
-  - **Rendering a page again.** A page Studio renders again (AI re-render or edit) gets
-    the new rendering's wrapper, because D1 data is ordinary rendering data. Its body and
-    main frame stays until the author turns it off.
-  - **Turning it off.** "Use Studio's page layout" (one action for the book) saves a new
-    version of each framed page with `mode: "studio"`. Restoring the earlier versions
-    brings the frame back.
-  - **Reader settings.** They stay as #1198 left them. The book config holds the
-    recovered defaults and locks. A later change to the book's reader settings, or a
-    default chosen at export time, overrides them.
-- **D8 — The editor shows the frame.** The Storyboard editor's page shell applies the
-  page's `<body>` and `<main>` classes when the frame is on, so what the author edits
-  matches the export.
+### Import review (phase 1)
 
-### Import review
-
-- The "Imported design" group shows the D5 choice with the count of differing pages, and
-  a "What changes" disclosure that lists them.
+- When at least one page's framing was edited outside Studio, the "Import will" panel
+  shows "Keep page layouts edited outside Studio (N pages)". It is off by default.
+- A "Which pages" disclosure lists those pages.
+- Nothing is shown for an unedited Studio export.
 - New strings go through Lingui in all five locales.
-- Nothing is shown for a book whose pages all match Studio's frame. That includes every
-  unedited Studio export, whose `#content` framing D1 keeps without asking.
 
-## Impact map
+## Impact map (phase 1)
 
-- **Packages and files (expected):**
-  - `packages/pipeline/src/adt-round-trip/html.ts`: wrapper projection, class rules (D1,
-    D4), and frame extraction.
-  - `packages/pipeline/src/packaging/web.ts`:
-    - the `frame` option in `renderPageHtml`;
-    - the wrapper around step-by-step output;
-    - the D2 fallback;
-    - frame classes through the direction rewrite.
-  - `packages/types`: the `page-frame` schema and node name.
+- **Packages and files:**
+  - `packages/pipeline/src/adt-round-trip/html.ts`: reading the framing, sanitizing it,
+    the fingerprint, and the wrapper.
+  - `packages/pipeline/src/adt-round-trip/manifest.ts`: `contentFrameFingerprints`.
+  - `packages/pipeline/src/packaging/web.ts`: the wrapper around step-by-step output, and
+    `contentFrame` in `renderQuizHtml`.
+  - `packages/types`: `ContentFrame`, `Quiz.contentFrame`, and the manifest field.
   - `apps/api/src/services/adt-import/`:
-    - `seed/storyboard.ts` and `projection.ts` (the version bump);
-    - `presentation.ts` and `preview.ts`;
-    - a new `page-frame.ts`.
-  - `apps/api/src/routes/pages.ts` and `adt-preview.ts`: per-page wrappers in place of the
-    merged set, both `renderPageHtml` calls, the CSS input and its key.
-  - `apps/studio`:
-    - `BookPreviewFrame.tsx` (D2, D8);
-    - the import review (D5) and the Storyboard action (D7);
-    - the `.po` catalogs.
+    - the seed (`storyboard.ts`, `features.ts`, `seedImportedAdtProject.ts`);
+    - `quiz.ts`, `projection.ts` (version 7), `project-import.ts`, `preview.ts`;
+    - the import record (`source.ts`).
+  - `apps/api/src/routes/books.ts`: the `keepEditedLayouts` form field.
+  - `apps/studio`: the import review choice, its plumbing, and the `.po` catalogs.
 - **Invariants:**
-  - Entity versioning: every frame change is a new `page-frame` version. D1 wrappers are
-    ordinary `web-rendering` versions, written by the existing projection upgrade.
-  - A new row in `docs/INVARIANTS.md`: stage reruns and invalidation never clear
-    `page-frame`. A source-scan test checks it, like row 11's.
-  - Stable ids: the frame is bound to the section id and allocates no ids.
-  - Layer rule: Studio reaches the frame through the API only.
-- **Migration:** no data migration. Older unedited imports are projected again by the
-  existing upgrade (D1). Older imports changed since then use the D2 fallback.
+  - Entity versioning: framing is ordinary `web-rendering` or `quiz-generation` data, and
+    every write is a new version.
+  - Stable ids: nothing new allocates ids.
+  - Layer rule: Studio sends the choice through the API.
+- **Manifest compatibility:**
+  - `frozen` is strict, so an older Studio rejects a manifest with the new field.
+    `imageAltFingerprints` was added the same way.
+  - Exports from before this change have no record and use the page-fingerprint rule.
 - **Docs:**
-  - `docs/ARCHITECTURE.md#book-directory-structure` gains the node.
-  - The bundle's `AGENTS.md` template (`assets/AGENTS.md.liquid`) says two things: edits
-    to `#content` classes survive re-import, and `<body>`/`<main>` edits survive only when
-    the author keeps the imported layout.
-  - Issue #1051's "Related" note is corrected (operating rule 7): the restore doesn't
-    re-add `#content` classes.
+  - The bundle's `AGENTS.md` template (`assets/AGENTS.md.liquid`) says that `#content`
+    edits survive re-import only when the author keeps them, and that `<body>`/`<main>`
+    edits don't survive.
+  - Issue #1051's "Related" note is corrected (operating rule 7).
 - **Collides with:**
-  - **SPEC-0030 (#1050).** SPEC-0030 owns the quiz `<section>` and its `<style>`. This
-    spec owns `<body>` and `<main>`, and it declines the quiz `#content` and `<head>`
-    that SPEC-0030 hands it (Non-goals). Both add an opt-in to the import review, so they
-    share one group (OQ-4). SPEC-0030's number is also claimed by a second local draft
-    (#1213), so references to it may need renumbering.
-  - **SPEC-0029 (#1308)** adds an import/export fidelity suite. AC-2, AC-8 and AC-10 use
-    it where it fits, rather than a separate harness.
-  - **SPEC-0026 (#1244)** writes kept root pages. It doesn't touch reading-order pages.
-  - **SPEC-0024** rewrites direction markup at render time. D1 drops `dir`/`lang` from
-    the wrapper, and D6 runs frame classes through the same rewrite.
-  - **#1054 and #1049** don't touch the page shell.
+  - **SPEC-0030 (#1050).** It owns what is inside the quiz `<section>`. This spec owns
+    the quiz page's `#content`. Both pass data to `renderQuizHtml`: SPEC-0030 the
+    section design, this spec `contentFrame`.
+  - **SPEC-0029 (#1308)** adds an import/export fidelity suite. The layout checks use it
+    once it lands.
+  - **SPEC-0026 (#1244)** writes kept root pages and doesn't touch reading-order pages.
+  - **SPEC-0024** rewrites direction markup at render time. D1 drops `dir`/`lang`.
+  - **#1054 and #1049** don't touch framing.
 
 ## Acceptance criteria
 
-- [ ] AC-1: Importing an unedited Studio export and exporting it again gives every reading
-  and activity page the same `#content` class list (transient classes aside), `style` and
-  `data-background-color` as the original export. This includes a step-by-step activity
-  page.
-- [ ] AC-2: For that round trip, at 375 and 1280 px wide, each page's `#content` box (x and
-  width) is within 1 px of the original page's. This includes the full-bleed cover page.
-- [ ] AC-3: The Storyboard editor, the packaged Preview and section screenshots frame an
-  imported page in that page's own wrapper. No class from another page's wrapper appears
-  in it.
-- [ ] AC-4: Saving an imported page in the editor keeps its wrapper. An AI re-render
-  replaces it with the new rendering's wrapper, or with none. The archive wrapper doesn't
-  come back.
-- [ ] AC-5: The wrapper is sanitized. Dropped: `on*` attributes, `javascript:` and
-  `expression()` styles, styles with a URL, `dir`, `lang`, unknown attributes, the
-  transient classes, and arbitrary-value classes containing `url(` or `content-`. A
-  `<main id="content">` becomes a `<div>` wrapper with its classes. A wrapper with nothing
-  left isn't stored. No wrapper attribute makes the import fail.
-- [ ] AC-6: An older import nobody changed is projected again with wrappers, as new
-  versions.
-- [ ] AC-7: An older import changed since projection is framed by the D2 fallback, in
-  export, Preview (with CSS for the wrapper classes) and screenshots. It applies only to
-  pages whose selected rendering the import wrote, including a page saved with the merged
-  set. Export and Preview create no versions. Replacing the stored source archive
-  invalidates both caches.
-- [ ] AC-8: Without the opt-in, an imported book's `<body>` and `<main>` are exported
-  exactly as Studio writes them for a book that isn't imported.
-- [ ] AC-9: With the opt-in, the differing pages are framed:
-  - each exports its imported `<body>` and `<main>` classes, and `<body>` carries
-    `data-adt-page-frame="imported"`;
-  - at 375 and 1280 px, each page's `#content` box (x, y and width) is within 1 px of the
-    imported page's, including the cover page whose vertical centring was removed;
-  - pages that don't differ are unchanged.
-- [ ] AC-10: Every kept class has a rule in `content/tailwind_output.css` and in the
-  Preview CSS. The fixture uses an arbitrary-value class found nowhere else, such as
-  `pt-[13px]`.
-- [ ] AC-11: Framed pages keep everything the reader needs:
-  - `#content`'s id and its fade-in class;
-  - the interface and navigation containers, and every Studio runtime script;
-  - in the reader, the page loads, navigation moves to the next page, and read-aloud
-    finds the page's text.
+Phase 1:
 
-  D4's refused classes on `<body>`/`<main>` (`fixed`, `hidden`, `z-*` and the rest) are
-  never written.
-- [ ] AC-12: Importing an export from an opted-in book starts with the choice on (D5), and
-  exporting again gives the same frame.
-- [ ] AC-13: The import review shows the choice only when at least one page differs, with
-  the count. It lists what it can't keep: inline `style` on `<body>`/`<main>`, `<head>`
-  styles and refused classes. All strings exist in `en`, `pt-BR`, `es`, `fr` and `sq`.
-- [ ] AC-14: "Use Studio's page layout" saves a `mode: "studio"` version for each framed
-  page, and the next export uses Studio's frame. Restoring the earlier versions brings the
-  frame back. Each change invalidates the packaging cache.
-- [ ] AC-15: Stage reruns, invalidation and import projection replays never clear
-  `page-frame` (invariant source scan). A frame whose section left the reading order is
-  ignored and comes back with the section.
-- [ ] AC-16: With the frame on, the Storyboard editor's page shell shows the frame's
-  `<body>` and `<main>` classes.
-- [ ] AC-17: On a right-to-left book, the frame's directional classes are rewritten like
-  the content's.
-- [ ] AC-18 (pins #1198): An imported book keeps the archive's reader defaults and locks:
-  theme, dock position, width and alignment, icon size, reduce motion. Both a later change
-  to the book's `default_settings`/`locked_settings` and a default chosen at export time
-  override the recovered values in `assets/config.json`.
-- [ ] AC-19: Fixed-layout imported pages export as they do today.
+- [ ] AC-1: Importing an unedited Studio export and exporting it again gives every reading,
+  activity and quiz page the same `#content` class list (transient classes aside),
+  `style` and `data-background-color` as the original export. That includes a
+  step-by-step activity page.
+- [ ] AC-2: For that round trip, at 1280×860, each page's `#content` box (x and width) is
+  within 1 px of the original page's.
+- [ ] AC-3: The framing is sanitized. These are dropped:
+  - `on*` attributes;
+  - `javascript:` and `expression()` styles, and styles with a URL;
+  - `dir`, `lang` and unknown attributes;
+  - the transient classes, and arbitrary-value classes containing `url(` or `content-`.
+
+  A `<main id="content">` becomes a `<div>` wrapper with its classes. A framing with
+  nothing left isn't stored. No framing attribute makes the import fail.
+- [ ] AC-4: Export records `frozen.contentFrameFingerprints` for every page. Import tells
+  Studio's framing from an edited one:
+  - by that record;
+  - without the record, by the page fingerprint;
+  - with no fingerprints at all, the framing counts as edited.
+- [ ] AC-5: Without the opt-in, an edited `#content` framing isn't kept: reading pages
+  export Studio's bare wrapper and quiz pages the template's, as before this spec. The
+  page's unedited content still imports.
+- [ ] AC-6: With the opt-in, an edited framing is kept on reading, activity and quiz pages,
+  and survives export.
+- [ ] AC-7: The import review offers the choice only when at least one page's framing was
+  edited, with the count and the pages. The import route accepts `keepEditedLayouts`, and
+  the choice is recorded with the import. All strings exist in `en`, `pt-BR`, `es`, `fr`
+  and `sq`.
+- [ ] AC-8: An older import nobody changed is projected again (projection version 7), as
+  new versions. It gets Studio's own framing back and no edited framing.
+- [ ] AC-9: A quiz's `contentFrame` survives a quiz edit saved through the quizzes route.
+- [ ] AC-10 (pins #1198): An imported book keeps the archive's reader defaults and locks.
+  Both a later change to the book's `default_settings`/`locked_settings` and a default
+  chosen at export time override them in `assets/config.json`.
+- [ ] AC-11: Fixed-layout imported pages export as they do today.
+
+Phase 2 (D2) and phase 3 (D3–D8) add their criteria when they are amended in.
 
 ## Test plan
 
-New test files are marked *(new)*.
-
 | AC | Level | Test file | Test title |
 |----|-------|-----------|------------|
-| AC-1 | API integration | `apps/api/src/services/adt-import/__tests__/page-framing.integration.test.ts` *(new)* | `AC-1: keeps each page's #content framing through an unedited round trip` |
-| AC-2 | e2e, SPEC-0029 fidelity suite (#1308) | the suite's import/export test, or `page-framing.layout.test.ts` *(new)* if it hasn't landed | `AC-2: matches the imported page's content box at 375 and 1280 px` |
-| AC-3 | API + component | `apps/api/src/routes/pages.test.ts`, `apps/api/src/routes/adt-preview.test.ts`, `BookPreviewFrame.test.tsx` *(new)* | `AC-3: frames an imported page in its own wrapper` |
-| AC-4 | unit | `apps/studio/src/components/pipeline/stages/storyboard/components/iframe-html.test.ts` | `AC-4: keeps an imported wrapper on save` |
-| AC-5 | unit | `packages/pipeline/src/__tests__/imported-html.test.ts` | `AC-5: sanitizes the imported #content wrapper` |
-| AC-6 | API integration | `page-framing.integration.test.ts` | `AC-6: re-projects an older unchanged import with wrappers` |
-| AC-7 | API integration | `page-framing.integration.test.ts` | `AC-7: frames an older changed import from the stored archive without writing versions` |
-| AC-8 | API integration | `page-framing.integration.test.ts` | `AC-8: exports Studio's frame without the opt-in` |
-| AC-9 | API integration + e2e | `page-framing.integration.test.ts`, the AC-2 suite | `AC-9: exports and lays out the kept body and main framing` |
-| AC-10 | pipeline integration | `packages/pipeline/src/__tests__/package-web.test.ts` | `AC-10: builds CSS for kept frame classes` |
-| AC-11 | e2e | the AC-2 suite | `AC-11: framed pages keep the reader runtime` |
-| AC-12 | API integration | `page-framing.integration.test.ts` | `AC-12: preselects the kept layout on a second round trip` |
-| AC-13 | component | `apps/studio/src/components/import/ImportReview/ImportedDesignGroup.test.tsx` *(new)* | `AC-13: offers the page layout choice only when a page differs` |
-| AC-14 | API integration | `page-framing.integration.test.ts` | `AC-14: turning the frame off is a new version that can be rolled back` |
-| AC-15 | invariant scan + unit | `apps/api/src/services/adt-import/__tests__/page-frame.invariant.test.ts` *(new)* | `AC-15: no clear list contains page-frame` |
-| AC-16 | component | `BookPreviewFrame.test.tsx` *(new)* | `AC-16: the editor shell shows the kept frame` |
-| AC-17 | unit | `packages/pipeline/src/__tests__/package-web.test.ts` | `AC-17: rewrites frame classes for right-to-left books` |
-| AC-18 | API integration | `page-framing.integration.test.ts` | `AC-18: keeps reader defaults and lets later Studio settings win` |
-| AC-19 | API integration | the existing fixed-layout round-trip tests, extended | `AC-19: fixed-layout pages are unchanged` |
-
-**Fixture.** A small exported bundle, generated by the test from a seeded book with no LLM
-call. It has:
-- a full-bleed cover page;
-- two reading pages with different `#content` wrappers;
-- an activity page and a step-by-step activity page;
-- a quiz;
-- a page whose `#content` is a `<main>`;
-- a page edited the way the reproduction edits `pg013` and `pg015`, including a
-  `pt-[13px]` class (AC-10) and a refused `fixed` class (AC-11).
+| AC-1, AC-5, AC-6 | API integration | `apps/api/src/services/adt-import/__tests__/page-framing.test.ts` *(new)* | `AC-1: …`, `AC-5: …`, `AC-6: …` |
+| AC-2 | sandbox reproduction, Playwright at 1280×860; the SPEC-0029 suite once it lands | report evidence | — |
+| AC-3 | unit | `packages/pipeline/src/__tests__/imported-content-frame.test.ts` *(new)* | `AC-3: …` |
+| AC-4 | unit + API integration | `imported-content-frame.test.ts`, `page-framing.test.ts` | `AC-4: …` |
+| AC-7 | API integration + component | `page-framing.test.ts`, `apps/studio/src/components/import/ImportReview/EditedLayoutChoice.test.tsx` *(new)* | `AC-7: …` |
+| AC-8 | API integration | `page-framing.test.ts` | `AC-8: …` |
+| AC-9 | API integration | `page-framing.test.ts` | `AC-9: …` |
+| AC-10 | API integration | `page-framing.test.ts` | `AC-10: …` |
+| AC-11 | API integration | the existing fixed-layout round-trip tests | `AC-11: …` |
 
 ## Rollout
 
-Three PRs, each revertable alone:
+1. **Phase 1, D1** (AC-1 to AC-11). One implementation PR after the spec is approved.
+   - Reverting it returns new imports to today's behaviour.
+   - Books projected while it was in keep their stored wrappers and quiz frames, which
+     are ordinary data that the old code renders.
+2. **Phase 2, D2.** A spec amendment, then its own PR.
+3. **Phase 3, D3–D8.** Only if OQ-2 shows a real book needs it: a spec amendment, then
+   its own PR.
 
-1. **D1** (AC-1, AC-2, AC-3 for new imports, AC-4, AC-5, AC-6, AC-18, AC-19).
-   - It ships value alone: unedited round trips keep their layout, including older
-     unedited imports, through the projection bump.
-   - Reverting it returns new imports to today's behaviour. Books projected while it was
-     in keep their stored wrappers, which are ordinary renderings.
-2. **D2** (AC-3 for older changed imports, AC-7). It replaces the merged class set.
-3. **D3–D8** (AC-8 to AC-17).
-   - It adds the node, the opt-in and the editor frame.
-   - Reverting it leaves `page-frame` rows that nothing reads, and exports go back to
-     Studio's frame.
-
-There is no flag: the opt-in is the switch.
+There is no flag. The opt-in is the switch, and `EDITED_CONTENT_FRAMES_NEED_OPT_IN`
+flips OQ-1.
 
 ## Open questions
 
-- **OQ-1 — What #1051's "explicitly opted-in" covers.**
-  - This spec reads it as covering the shell Studio regenerates (D3–D7). The `#content`
-    wrapper (D1) is kept without asking, because Studio stores it as page content.
-  - The reader settings are also restored without asking: #1198 shipped that, and a
-    later change in Studio still wins.
-
-  Owner: reviewer of this spec, by 2026-12-12. Default: keep both as written.
-- **OQ-2 — Does the 5B bundle carry framing in a `<head>` `<style>` or in inline styles on
-  `<body>`?** If so, the icon-guide shift in #1051 isn't covered here.
-  Owner: whoever holds the 5B pilot bundle (#803 round trip), by 2026-12-12. Default:
-  non-goal; the review lists the framing it can't keep (AC-13).
-- **OQ-3 — Where "Use Studio's page layout" lives.** Owner: @Eliezir, by 2026-12-12.
-  Default: the Storyboard stage, next to SPEC-0030's per-quiz action.
-- **OQ-4 — The boundary with SPEC-0030.** Two things to agree:
-  - one "Imported design" group in the import review;
-  - this spec declining the quiz `#content` and `<head>` that SPEC-0030's Non-goals hand
-    it.
-
-  Owner: the owners of both specs, before either reaches `approved`. Default: one group;
-  the quiz `#content` and `<head>` stay Studio's until a book needs them.
+- **OQ-1 — Is edited `#content` framing kept without asking?**
+  - **Reading A (recommended, built):** only Studio's own framing is kept without asking.
+    - Edited framing needs the import-review opt-in. That matches #1051's "explicitly
+      opted-in", and an outside agent's layout change never ships unnoticed.
+    - The cost is one more choice in the review, which appears only when a page's
+      framing was edited.
+  - **Reading B:** all `#content` framing is kept, because Studio stores it as page
+    content.
+    - That is one switch less, but a careless outside edit to a page's width ships
+      silently.
+    - Flipping the constant gives reading B.
+  - **Reader settings.** They are restored without asking under either reading: #1198
+    shipped that, and a later change in Studio still wins.
+  - Owner: @Eliezir, by 2026-12-12.
+- **OQ-2 — Does the 5B bundle carry framing on `<body>`/`<main>`, in a `<head>`
+  `<style>`, or in inline styles?** The answer gates phase 3. Owner: whoever holds the 5B
+  pilot bundle (#803 round trip), by 2026-12-12. Default: no phase 3.
+- **OQ-3 — Phase 2's priority.** Older imports changed since projection keep losing their
+  framing until D2 ships. Owner: @Eliezir, by 2026-12-12. Default: after phase 1 merges.
