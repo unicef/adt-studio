@@ -82,10 +82,10 @@ They identify reuse and gaps; they do not assert that the proposed code exists.
 | `apps/api/src/services/stage-runner.ts`, `runStoryboardStep` | Currently renders pages without complete accepted-recipe skip; B1 requires pre-render eligibility/reuse. |
 | `apps/api/src/services/page-edit-service.ts`, `reRenderPages` | Current section rerender uses positional request plus stable owner/version checks and ordinary cache. Fixed/positioned section/instruction requests are refused; preserve that boundary. |
 | `packages/pipeline/src/web-rendering.ts`, `render-llm.ts`, `visual-review.ts` | Serial sections; renderer → refinement → final-HTML answers. Deterministic template/answer cases exist. Keep bounded last-valid behavior and distinguish valid output from review approval. |
-| `packages/llm/src/client.ts`, `cache.ts` | Exact v2/legacy lookups, retry feedback and logs exist; writes precede full caller validation/publication. Fresh operation needs staged exact-key acceptance/supersession, not an original-key alias. |
+| `packages/llm/src/client.ts`, `cache.ts` | Exact v2/legacy lookups, retry feedback and logs exist; writes precede full caller validation/publication. Fresh operation needs exact-key acceptance/supersession outcomes coordinated with publication, not an original-key alias; mechanism is not prescribed. |
 | `apps/studio/src/components/pipeline/stages/storyboard/components/SectionEditPanel.tsx` | Existing Re-render section box, optional instructions, Cancel/Re-render. Custom-activity action disabled. No new control is needed. |
 | `apps/studio/src/components/pipeline/stages/storyboard/components/StoryboardSectionDetail.tsx`, `handleRerender` | Automatic edit-diff instructions and typed prompt are combined before API submission. Nonempty downstream prompt is not proof of typed authorship; preserve explicit origin through the operation. |
-| `apps/studio/src/components/pipeline/stages/storyboard/StoryboardLandingPage.tsx`; shared `LandingPageShell` | Existing Run Storyboard/Re-run and confirmation. #1204 owns preservation copy/options. |
+| `apps/studio/src/components/pipeline/stages/storyboard/StoryboardLandingPage.tsx`; shared `LandingPageShell` | Existing Run Storyboard/Re-run; current shared protected-stage gate covers Sectioning/TOC. #1204 owns Storyboard integration and preservation copy/options; #1205 consumes it. |
 | `StoryboardSettings.tsx`, `use-stage-settings-bar.ts`, `FloatingSaveBar.tsx`, `AuthorshipBadge.tsx` | Prompt tabs already use plain Save; existing Save & Re-run remains; shared badge wording is Edited manually / Legacy · protected. |
 | Existing catalog/output services and `source-generation-state.ts` | Later B2/B6/B7 reuse candidates only; no generator policy implementation is approved by this draft. |
 
@@ -130,11 +130,42 @@ prerequisite or approval of this amendment.
    within a changed page was removed to satisfy B3 without new selection UI.
 
 These are engineering checks, not unanswered product-decision gates.
-The coordinator's first Fable 5.2 invocation failed authentication before review;
-no model review or verdict occurred. No retry, substituted model or local Claude
-consultation was performed here. Fable 5.2 planning triangulation remains pending
-restored sign-in; Fable 5.1/Opus code reviews apply when implementation exists.
-Actual outputs/model identity must be recorded when those consultations run.
+The initial authentication failure produced no review. The coordinator subsequently
+completed a read-only consultation; this worker read its full actual output:
+`planning-20261206T113200161743Z.review.md`. The accompanying request, initialization
+and successful result JSONL all identify **`claude-fable-5-2`**, session
+`7bcc0f97-d9de-46b1-858f-2a25c6335a4d`, exit 0. No substitute model or new consultation
+was invoked here. Original outputs remain in the coordinator's
+`consultation-20261206/authenticated-reviews/` evidence. This is advisory source
+review, not runtime verification or human approval; focused recheck of the amended
+local candidates remains pending.
+
+## Fable review reconciliation
+
+The recommendations were checked against current source and the supplied product
+decisions. The review's original snapshot predates these local changes.
+
+| Finding | Disposition and source-backed change |
+|---|---|
+| F2 | Accepted. #1204's import contract protects incoming AI claims; A3/AC-19 now consume only server-derived effective classification/consent. Added imported-AI-claim plus absent-recipe zero-call/work-count fixture; known-generated fallback applies only after that classification. |
+| F3 | Accepted for #1205's integration. Existing #1204 zero-work sentence and any count derive from the same B1 work set and consent as execution. Current-only, missing-recipe, import and checkbox-change cases are explicit. No new copy or button behavior here; #1204 owns its dialog wording/behavior reconciliation. |
+| F7(b) | Accepted and extended to an actual additional caller. `handleRerender` and supported activity-panel Regenerate alias are explicit fresh actions; `executeMergeSection`, `executeMergeCrossPage`, `SectioningOverview` unprune fill, singular whole-page and batch/service callers use ordinary cache. `sectionIndex` and a common service cannot identify intent. #1204 owns F7(a) alias consent routing; consume it. |
+| F8 | Partly accepted. Removed prescribed candidate-staging architecture and mandatory child-process technique. Kept acceptance-coordinated exact-key write-through, previous accepted output/cache on failure/cancel, honest retry lineage, supersession and crash/restart outcomes. Relaxing to same-key writes alone would let an older original/legacy result return after an accepted retry, contradicting B3/#731. Accepted-output reuse precedes lookup; intentional fresh calls and required misses are not promised free. |
+| F10 | Accepted. Typed-origin propagation/classification is implemented by #1204; #1205 consumes and regression-tests it through fresh/reuse paths, not a second classifier. |
+| F11 | Accepted. Required owner-level evidence is bounded to accepted fresh-section output/recipe/identity so A can survive ordinary completion of B. Elsewhere page evidence may remain page-granular; no universal section cache or selection UI required. |
+| #964 order suggestion | Not adopted as a blanket prerequisite. Bind actual resolved inputs and refresh/coordinate overlapping paths; a genuine model/settings change can invalidate generated output under B1. The separate PR need not land first. |
+| #1201 provider gate | Stale in the advisory report. Coordinator reports the real-provider Translate run already passed; not repeated or independently certified by this worker. No new pending gate is added here. |
+| F1/F4/F5/F6/F7(a)/F9/F12 | Owned by #1204 and coordinator reconciliation, not reimplemented in this amendment. #1205 must consume the resulting effective-classification, consent/count, alias and layout interfaces. |
+
+Known-generated/no-recipe compatibility remains explicit and conservative, now
+bounded by effective classification at import. The source confirms
+`use-stage-settings-bar` and `use-stage-run-confirmation` protect only Sectioning/TOC
+at the inspected base; do not describe Storyboard integration as already delivered.
+#1205 adds no Save & Re-run ordering beyond #1204 A4: same-layout settings retain
+save-then-queue without a dialog; actual switches use the existing dialog before
+save. Cancel preserves persisted settings/content and unsaved draft; Confirm saves
+acknowledged captured inputs then queues. C1/A2/AC-27 consume this contract rather
+than contradicting the adaptation or promising general #1254 rollback.
 
 ## Documentation verification and limits
 
@@ -142,7 +173,10 @@ Passed `git diff --check` against the recorded base and a one-off Python contrac
 check: seven added local links/anchors, unchanged historical contract body, twelve
 distinct unchecked ACs with planned checks, B1–B8/C1 coverage, six original
 source-issue rows, metadata/registry agreement, explicit known-AI missing-recipe
-fallback and exactly five documentation files. The checker scopes links to
+fallback and exactly five documentation files. The Fable reconciliation check also
+covers effective import classification, shared count/execution eligibility, explicit
+vs automatic callers, bounded owner evidence and retained cache outcomes with no
+mandatory staging architecture. The checker scopes links to
 additions because the existing ADR template contains an intentional SPEC-NNNN
 placeholder. Local output: `20261206/documentation-check.json` in the worker's
 source-review evidence directory; no check marks an implementation AC complete.

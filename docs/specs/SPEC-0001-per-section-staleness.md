@@ -593,8 +593,9 @@ Automated review cannot replace either review.
 
 Delivery order is #1201 / PR #1286, then **#1204 Storyboard preservation A1–A4**, then
 this amendment's Storyboard B1/B3/B4/B5. Preparation and review can run in parallel.
-**#1204 has no dependency on #1205.** #1205 consumes its page authorship, consent and
-revert interface after that preservation work lands. Remaining #1204 work
+**#1204 has no dependency on #1205.** #1205 consumes its server-derived effective
+page classification, typed-origin, consent and revert interface after that
+preservation work lands; it does not implement a second classifier. Remaining #1204 work
 (#736/#747/#649) precedes broader B2/B6/B7. Source alignment remains the independent
 #1206 / SPEC-0012 stream; no old #888 stack is a prerequisite.
 
@@ -608,7 +609,7 @@ revert interface after that preservation work lands. Remaining #1204 work
 | B6 | Generator reuse approved **in direction**, with its own later amendment. This draft does not approve quiz/glossary/TOC policy implementation. |
 | B7 | Save starts no generation. Existing needs-update markers and each stage's own update action are the offer; no downstream prompt after Save. Speech never implicitly starts Translate. Broad integration is later. |
 | B8 | Section parallelism, reviewer sampling and stopping-policy changes await measurement. A retry response is never stored under the original request's key. |
-| C1 | Prompt Save and a later trial are separate; cancelling the trial retains the saved prompt. Existing Save & Re-run stays unchanged. #1254 is separate. |
+| C1 | Prompt Save and a later trial are separate; cancelling the trial retains the saved prompt. This amendment adds nothing to Save & Re-run beyond #1204's A4 contract: same-layout settings retain save-then-queue without a dialog; an actual layout switch confirms before any save. #1254 is separate. |
 
 ### A2. Existing surfaces and precise scope
 
@@ -619,11 +620,30 @@ replacement boxes and Storyboard revert affordance; do not duplicate that work.
 
 | Existing surface at the inspected base | Behavior in this amendment |
 |---|---|
-| `StoryboardLandingPage` → `LandingPageShell`: **Run Storyboard**, **Re-run**, existing stage-run confirmation | Ordinary same-layout work considers pages in the existing active window, protects manual/unknown output first, then renders only eligible missing/outdated pages. Existing #1204 explicit replacement/layout-switch consent remains authoritative. |
+| `StoryboardLandingPage` → `LandingPageShell`: **Run Storyboard**, **Re-run**; #1204 integrates Storyboard protection into the shared confirmation | Ordinary same-layout work considers pages in the existing active window, protects manual/unknown output first, then renders only eligible missing/outdated pages. #1204 explicit replacement/layout-switch consent remains authoritative. Its existing zero-work sentence and any work count use exactly this eligible set. |
 | `SectionEditPanel`: **Re-render section**, **Optional instructions for the LLM...**, **Cancel**, **Re-render** | The existing supported LLM section action bypasses cache reads. Clicking this Re-render uses #1204's existing-box consent; it is not a second dialog. Other sections' content and identities stay unchanged. |
 | `AuthorshipBadge`: **Edited manually**, **Legacy · protected** | Reuse #1204's page classification. Accepted typed instructions set manual protection, including identical HTML. Empty instructions leave classification as it was. |
-| Storyboard Settings prompt tabs and `FloatingSaveBar`: **Save**; settings that already offer **Save & Re-run** | Plain Save persists only. A later existing section Re-render is a trial; cancelling it leaves the saved prompt. Do not introduce a prompt-trial selector or alter existing Save & Re-run behavior. |
+| Storyboard Settings prompt tabs and `FloatingSaveBar`: **Save**; settings that already offer **Save & Re-run** | Plain Save persists only. A later existing section Re-render is a trial; cancelling it leaves the saved prompt. Consume #1204's A4 settings/layout contract below; no additional selector, UI or save policy is introduced by #1205. |
 | Existing review/log and downstream status surfaces | Preserve existing visual-review result/status, inspectable calls and needs-update markers. Existing stage update actions remain the only downstream offer; no new label or dialog. |
+
+#1204's A4 owns the Settings distinction: same-layout Save & Re-run keeps the
+existing save-then-queue path without a dialog. An actual layout switch uses the
+existing rerun dialog before any save; Cancel preserves persisted settings/content
+and the unsaved draft, while Confirm saves acknowledged captured inputs then
+queues. #1205 consumes this contract without further UI/policy or a promise of
+general #1254 rollback. This is separate from cancelling a later trial after an
+already acknowledged plain prompt Save, which keeps that saved prompt.
+
+Reuse #1204's exact zero-work sentence, **“No pages will be regenerated with these
+choices.”**, without changing copy or button behavior here. The displayed work
+count/zero-work state and execution must derive from the same server-computed B1
+work set and #1204 consent snapshot: effective protection, selected replacement,
+missing/outdated evidence, actual output, active window and layout. Current-only
+ordinary work counts zero; eligible known-generated pages missing usable recipes
+count as work; an imported page claiming AI origin stays excluded without valid
+replacement consent. A page retaining fresh section A while completing B counts
+once. Recompute for consent choices; revalidate changed inputs at admission instead
+of silently executing a different set. Do not add a new count control or copy.
 
 The immediate capability map is deliberately only Storyboard:
 
@@ -643,8 +663,13 @@ from `PIPELINE`; this table is a contract, not a second stage registry.
 
 ### A3. Ordinary reuse, authorship and publication
 
-**Reuse before work.** Determine eligibility from #1204 protection, then compare
-accepted page evidence with actual persistent content and effective generation
+**Reuse before work.** Determine eligibility only from #1204's server-derived
+effective classification and consent, including its import boundary and trusted
+merge-invalidation handling. Never read a raw `source: "ai"` flag as replacement
+authority or infer authorship from recipe evidence. In particular, imported bytes
+claiming AI origin remain effectively protected, even with no usable recipe.
+Consume the same classification for status, planning, execution and publication.
+Then compare accepted page evidence with actual persistent content and effective generation
 inputs. Include ordered source owners/content, relevant images/assets and shared
 context, layout/template or prompt contents, resolved render/answer/review
 models/provider options, settings and a versioned recipe definition. Include only
@@ -664,7 +689,8 @@ Store optional, versioned acceptance evidence with the book using existing
 source/publication conventions, binding actual output identity/content and inputs.
 Keep it through reopen/archive/restore. Missing/corrupt recipe evidence means
 unknown freshness, not unknown authorship: never infer one from the other.
-An explicitly known-generated AI page without usable recipe evidence is eligible
+An effectively known-generated AI page, as classified by #1204's server interface,
+without usable recipe evidence is eligible
 for a conservative rebuild on the next explicitly requested ordinary run; it
 cannot take the current-output shortcut. Successful publication records the recipe
 so subsequent unchanged runs reuse it. Failure/cancel keeps prior output and its
@@ -692,8 +718,18 @@ context it actually used) can make unprotected A eligible again; B's missing
 evidence alone cannot. This adds neither selection UI nor a broad section-cache
 feature. Typed-instruction A instead makes the page protected under #1204.
 
-**Authorship has a separate cause.** Preserve the typed field's deliberate origin
-through UI → client → API → queued operation → accepted publication. Today
+The required owner-level evidence is bounded to accepted fresh-section results:
+stable owner/output identity, its consumed-input recipe and accepted final result.
+Ordinary page evidence may remain page-granular elsewhere; this amendment does not
+require a universal per-section cache or reuse engine. The owner evidence is still
+required to retain A inside an outdated page, and cannot mark unrelated owners
+current. Share existing source/publication evidence rather than duplicate ownership.
+
+**Consume and regress #1204's authored-intent interface.** #1204 owns preserving
+the typed field's deliberate origin through UI → client → API → queued operation
+→ accepted publication and deriving effective classification. This amendment
+consumes that interface through fresh/reuse paths; it does not restamp provenance
+with an independent rule or add a second typed-origin implementation. Today
 `StoryboardSectionDetail.handleRerender` joins automatic edit-diff instructions
 with the typed prompt before calling `api.reRenderPage`. A nonempty combined prompt
 is therefore insufficient to assign manual authorship. Automatic instructions,
@@ -701,8 +737,8 @@ Sectioning carryover and repair leave classification unchanged; accepted nonblan
 typed instructions set the whole page manual under A2. Whitespace-only instructions
 count as empty. Existing mixed manual edits remain manual.
 
-Typed instructions set protection even when the accepted HTML equals the old HTML.
-If classification changes, persist that accepted transition without overwriting
+Consume #1204's accepted typed-instruction transition even when the HTML equals
+the old HTML. If classification changes, preserve that transition without overwriting
 history, retaining the newest earlier generated version for #1204's revert. This
 is distinct from a no-op ordinary Save or duplicate content publication. An
 already-manual page does not acquire duplicate content versions merely because
@@ -731,7 +767,23 @@ entity overwrite, destructive clearing or blanket invalidation is authorized.
 
 ### A4. Fresh section requests and exact-request cache history
 
-For the supported LLM section action, bypass current and legacy cache reads for
+Freshness is an explicit action policy, not a property of the shared rerender
+service or the presence of `sectionIndex`/prompt text. Preserve the validated action
+identity through queued work. The existing callers have these boundaries:
+
+| Current caller | Cache policy under this amendment |
+|---|---|
+| `SectionEditPanel` → `StoryboardSectionDetail.handleRerender` → singular page rerender route/service | Explicit supported LLM section Re-render is fresh. |
+| Activity panel **Regenerate**, currently `onRegenerate={() => handleRerender()}` | Supported alias of that explicit section action is fresh; consume #1204's routing through the same consent/action boundary, including the existing box on protected pages. No new alias UI. |
+| `executeMergeSection` automatic `api.reRenderPage(...mergedSectionIndex)` | Ordinary request-cache policy; merge confirmation is not a fresh-attempt request. |
+| `executeMergeCrossPage` → batch `api.reRenderPages(...)` | Ordinary request-cache policy for affected whole pages. |
+| `SectioningOverview` automatic missing-HTML fill after unprune | Ordinary request-cache policy, despite its section index. |
+| `useReRenderPage`, singular route without section, batch `/pages/re-render`, stage runner/layout replacement and other whole-page/service callers | Ordinary request-cache policy; sharing `reRenderPage`/`reRenderPages` does not confer fresh behavior. |
+
+These policies do not change #1204's replacement authority or disabled-action
+guards. Only a supported explicit section action/alias receives fresh policy;
+automatic, whole-page and ambiguous legacy calls cannot accidentally opt in.
+For that supported explicit action, bypass current and legacy cache reads for
 all render, retry, LLM answer and visual-review calls in that operation. Empty or
 repeated instructions still make a fresh model call. Deterministically derived
 answers and template rendering do not acquire artificial provider calls. Reuse
@@ -746,22 +798,36 @@ existing key redaction. Never alias a retry answer under the original request's
 key. “Fresh” cannot mean merely omitting the cache directory: accepted results
 must write through so older cached output cannot silently return later.
 
-Stage exact-key candidates for this operation until all required validation and
-guarded page publication accept the result. On acceptance, promote those exact
-results and supersede older eligible original/legacy entries for that operation
-without inventing a false original-key hit. If the original request itself
-succeeded, its replacement under the same exact key is valid. If a retry succeeded,
-keep its own key and invalidate/suppress the superseded original fallback. Later
-ordinary runs retain the accepted output before any request-cache lookup.
+Required outcomes, with the storage mechanism left to technical design:
 
-Bind durable acceptance/supersession evidence to publication; recovery after a
-crash between publication and file promotion must finish idempotently without
-reviving the old key. Before accepted publication, failure/cancel/stale rejection
-keeps prior output and prior accepted cache. Failed or rejected candidates never
-become reusable merely because one call succeeded. Cache deletion never deletes
-output history. Reuse existing storage/atomic-file mechanisms; add no service or
-new dependency. Generic ordinary-client policy outside this operation stays out
-of scope. Previously proven-invalid responses do not become valid through retention.
+- Acceptance means all required validation and guarded page publication succeeded;
+  individual call success cannot replace the previous accepted result early.
+- Accepted exact-request results write through and supersede older accepted results
+  for those exact keys. An original-request success may replace its same-key entry.
+  A retry success retains its own key, never masquerading as an original-key hit.
+  Original/legacy fallback cannot silently resurrect output superseded by that
+  accepted fresh operation; explicit accepted-output lineage is not a false cache hit.
+- Failure/cancel/stale rejection keeps previous accepted output and reusable
+  accepted cache. Failed/rejected intermediate results cannot become reusable
+  merely because a transport call succeeded; their history/cost remains inspectable.
+- Recovery after interruption at acceptance/publication/cache-write boundaries is
+  idempotent and cannot resurrect superseded output or admit unaccepted candidates.
+  Cache deletion never deletes output history. Preserve existing book-local storage
+  and add no service/dependency. Already-invalid responses do not become valid.
+
+Staged candidate files, acceptance receipts or generation pointers are possible
+implementations, not prescribed architecture. The implementation review must show
+how its chosen boundaries satisfy every outcome, including restart/crash tests
+appropriate to that mechanism. Generic ordinary-client policy outside this action
+remains out of scope.
+
+Accepted-output reuse and exact-request lookup are different paths. An ordinary
+current page or retained current fresh owner is skipped before any request-cache
+lookup, even if a retry produced its final result or request caches were deleted.
+If regeneration is required and no valid exact-request result can be reused, it
+may incur calls. Deliberate fresh actions always incur fresh model work. “Never
+pays twice” describes avoiding repeat work for accepted current output, not a
+promise that intentional fresh trials or every missing/changed-output replay is free.
 
 Log reuse, cache hit, fresh transport, retry, validation failure, accepted fallback,
 cancellation, spent cost and publication conflict honestly. This is observability
@@ -775,16 +841,16 @@ checks performed by this draft. Test names start `AC-n:`; use disposable books,
 real SQLite/filesystem and recording transports through the actual public routes.
 
 - [ ] <a id="ac-17"></a>**AC-17** Ordinary current Storyboard pages make zero render/answer/review/provider calls and write no duplicate content/evidence versions, including after request-cache deletion and attempt cleanup. **Planned check:** Stage runner + publication integration; two repeats and missing-output/completed-attempt counterexample. (B1/B5)
-- [ ] <a id="ac-18"></a>**AC-18** Content/effective-input equality determines currentness; version-only/no-op saves do not trigger work. Changed relevant source/prompt/model/settings regenerate only eligible missing/outdated pages in the active window. **Planned check:** Recipe fixtures for equal versions' content, changed values, shared inputs, layout/template and part boundaries. (B1)
-- [ ] <a id="ac-19"></a>**AC-19** Manual/unknown/imported protection consumes #1204's interface; missing/corrupt recipe never invents authorship/currentness. Known-AI pages without usable recipes rebuild conservatively only on a requested run, then reuse after acceptance. Reopen/archive/restore retain evidence and history. **Planned check:** Real storage lifecycle and #1204 route tests, including pre-#1205 known-AI pages, missing output, protected stale content and no mutation on open. (B1/B4)
-- [ ] <a id="ac-20"></a>**AC-20** Existing supported LLM section Re-render is fresh with empty/repeated instructions; only the target changes, and ordinary runs retain its accepted result while its relevant inputs remain current, including within an otherwise outdated page. **Planned check:** Studio→API operation and actual client/transport tests; fresh empty-instruction A plus missing/outdated-evidence B yields zero calls/changes for A while B completes; changed relevant A inputs permit regeneration. Keep fixed/positioned refusal, deterministic template and disabled custom-activity cases. (B3/B2)
-- [ ] <a id="ac-21"></a>**AC-21** Accepted typed instructions set page manual protection even for identical HTML and after later settings changes; automatic-only instructions do not. Empty instructions preserve classification; failure/cancel never confers acceptance. **Planned check:** Separate typed-origin vs automatic edit-diff fixtures through the handler/API; generated baseline survives for revert, repeated identical manual result avoids duplicate content. (B4/A2)
+- [ ] <a id="ac-18"></a>**AC-18** Content/effective-input equality determines currentness; version-only/no-op saves do not trigger work. Changed relevant source/prompt/model/settings regenerate only eligible missing/outdated pages in the active window. **Planned check:** Recipe fixtures for equal versions' content, changed values, shared inputs, layout/template and part boundaries; current-only zero work and missing-recipe work counts match execution and consent. (B1)
+- [ ] <a id="ac-19"></a>**AC-19** Eligibility consumes only #1204's server-derived effective classification/consent, never raw source flags; missing/corrupt recipe never invents authorship/currentness. Effectively known-generated pages without usable recipes rebuild on a requested run, then reuse after acceptance. **Planned check:** Imported page with an AI claim and absent recipe makes zero calls and is excluded from work without replacement consent; compare pre-#1205 effectively generated pages counted as work, protected stale content, missing output, reopen/archive/restore and no mutation on open. (B1/B4)
+- [ ] <a id="ac-20"></a>**AC-20** Existing supported LLM section Re-render is fresh with empty/repeated instructions; only the target changes, and ordinary runs retain its accepted result while its relevant inputs remain current, including within an otherwise outdated page. **Planned check:** Studio→API operation and actual client/transport tests; fresh empty-instruction A plus missing/outdated-evidence B yields zero calls/changes for A while B completes; changed relevant A inputs permit regeneration. Exercise explicit Re-render and supported Regenerate alias as fresh; automatic same/cross-page merge, unprune and whole-page callers retain ordinary cache policy. Keep fixed/positioned refusal, deterministic template and disabled custom-activity cases. (B3/B2)
+- [ ] <a id="ac-21"></a>**AC-21** Consume and regress #1204's typed-origin/effective-classification interface: accepted typed instructions set page manual protection even for identical HTML and after later settings changes; automatic-only instructions do not. Empty instructions preserve classification; failure/cancel never confers acceptance. **Planned check:** #1204 interface regression through fresh/reuse handler/API paths, separating typed origin from automatic edit-diff without a second classifier; generated baseline survives for revert, repeated identical manual result avoids duplicate content. (B4/A2)
 - [ ] <a id="ac-22"></a>**AC-22** Admission/start/publication reject stale book/window/owner/version/input/consent/operation captures, preserving newer drafts and other sections. Page pairs remain atomic; partial publication never certifies neighbors. **Planned check:** Publication tests for mixed-evidence A/B retention and honest coverage, failed/cancelled B completion, reorder/split/merge/delete, prompt/settings races and delayed cancel results. (B1/B3/B4)
-- [ ] <a id="ac-23"></a>**AC-23** Fresh render/answer/review/retry reads bypass current/legacy caches; accepted exact requests write through only after publication. Retry history has its real key, never an original-key alias; old fallback cannot return. **Planned check:** Real cache/filesystem transport fixtures, raw request-key/log assertions and first-request-versus-retry success cases. (B3/B8)
-- [ ] <a id="ac-24"></a>**AC-24** Failure/cancel/rejection retains prior output/cache; crash recovery around publication/promotion is idempotent and cannot revive superseded keys. **Planned check:** Fault injection and child-process crash probes before/after receipt and file promotion. (B3)
+- [ ] <a id="ac-23"></a>**AC-23** Fresh render/answer/review/retry reads bypass current/legacy caches; accepted exact requests write through in agreement with guarded publication; unaccepted candidates cannot replace prior accepted cache. Retry history has its real key, never an original-key alias; old fallback cannot return. **Planned check:** Real cache/filesystem transport fixtures, raw request-key/log assertions and first-request-versus-retry success cases. (B3/B8)
+- [ ] <a id="ac-24"></a>**AC-24** Failure/cancel/rejection retains prior output/cache; recovery across acceptance/publication/cache-write boundaries is idempotent and cannot revive superseded keys or admit unaccepted candidates. **Planned check:** Persisted-state interruption/restart and fault-injection tests at the chosen mechanism's boundaries; prove both pre-acceptance retention and post-acceptance recovery. Child-process probes are optional where suitable. (B3)
 - [ ] <a id="ac-25"></a>**AC-25** Current/kept pages retain existing refinement result/status; invalid refinements never publish, valid last-revision behavior stays, no repeat review costs or new label. **Planned check:** Render/review integration including invalid first/later revision, screenshot failure, answer failure and valid-unapproved result. (B5/B8)
 - [ ] <a id="ac-26"></a>**AC-26** Required work returning identical publishable content does not duplicate content versions or invalidate packaging; evidence/classification transitions remain honest and versioned where needed. **Planned check:** Publication tests including HTML, answers/scripts/tree, changed recipe and generated→manual transition; next ordinary repeat writes nothing. (B1/B4)
-- [ ] <a id="ac-27"></a>**AC-27** Plain prompt Save causes no generation; a cancelled later trial retains the prompt; existing Save & Re-run is unchanged. No new controls/copy, widened unsupported action or post-Save prompt is introduced. **Planned check:** Existing settings/save/section UI tests and interaction review, including #1204 consent and no implicit Translate from Speech. (C1/B2/B7 boundary)
+- [ ] <a id="ac-27"></a>**AC-27** Plain prompt Save causes no generation; a cancelled later trial retains the prompt. Consume #1204 A4 without additional Save & Re-run behavior: same-layout save-then-queue; actual layout switch confirms before save, Cancel retains persisted state/draft, Confirm saves acknowledged captured inputs then queues. No new controls/copy, general #1254 rollback, widened unsupported action or post-Save prompt is introduced. **Planned check:** Regress these #1204 settings/save/consent paths and count/zero-work agreement for current-only, missing-recipe and checkbox-change cases; no implicit Translate from Speech. (C1/B2/B7 boundary)
 - [ ] <a id="ac-28"></a>**AC-28** Repeat-run fixtures show unchanged pages retain exact output/versions with zero calls; render/refinement/answer retry counts, cache disposition and cost remain inspectable. Parallel-section, sampling and stopping defaults remain unchanged. **Planned check:** #1085/#837-shaped fixtures and protocol below, source/diff inspection for deferred changes. (B1/B3/B5/B8)
 
 Extend `apps/api/src/services/storyboard-publication.test.ts`, actual rerender/run
@@ -840,9 +906,9 @@ product-question gate. Concrete contract review, tests and delivery remain pendi
 | Sequence | Reviewable implementation slice | Criteria / prerequisite |
 |---|---|---|
 | 1 | Page recipe/accepted evidence and ordinary pre-render reuse through existing source/publication paths, retaining accepted current fresh-section results within pages needing other work | AC-17–19/22/26; #1204 Storyboard interface landed first |
-| 2a | Operation-scoped fresh read bypass, exact request/retry candidates and inspectable logs, behind existing action wiring | AC-23; no partial public behavior |
-| 2b | Publication-bound cache acceptance/supersession and recovery, including render/answer/review chain | AC-20/22–25; 2a, no exposure before failure/cancel/recovery guarantees |
-| 3 | Existing section action wiring, typed-origin propagation, page manual classification and settings/revert interaction | AC-20/21/26/27; #1204 interface and 2b; no new controls |
+| 2a | Explicit-action fresh read bypass, truthful exact request/retry history and inspectable logs, behind existing action wiring | AC-23; enumerate automatic/whole-page callers; no partial public behavior |
+| 2b | Accepted-cache write-through/supersession and recovery coordinated with publication, including render/answer/review chain | AC-20/22–25; 2a, mechanism selected in technical design; no exposure before failure/cancel/recovery guarantees |
+| 3 | Existing section action/alias wiring; consume and regress #1204's typed-origin/effective-classification and consent interface through settings/revert and mixed-owner reuse | AC-20/21/26/27; #1204 interface and 2b; no second classifier or new controls |
 | 4 | Cross-route regression fixtures and measured repeat-run evidence | AC-28 plus remaining complete subcases; no policy experiments enabled |
 
 Keep each implementation PR within the repository's approximately 1000-line review

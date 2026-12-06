@@ -969,20 +969,28 @@ sign-off. Supplied product direction is not approval of this document.
 Immediate work is Storyboard B1/B3/B4/B5 after #1204's independent preservation
 work: reuse current pages before render/answer/review work, compare actual content
 and effective generation inputs, and create no duplicate content versions. The
-existing supported LLM section Re-render is fresh with empty/repeated instructions;
-no new control or copy. Typed instructions confer page-level manual protection
+existing supported explicit LLM section Re-render (and its supported alias) is
+fresh with empty/repeated instructions; automatic merge/unprune and whole-page
+callers retain ordinary cache policy. No new control or copy is added.
+Typed instructions confer page-level manual protection
 even for identical HTML and after settings changes, until revert/explicit
-replacement. Automatic prompt text alone cannot establish deliberate authorship.
+replacement. Consume #1204's server-derived effective classification and typed-origin
+interface; raw AI claims cannot bypass import protection, and automatic prompt text
+alone cannot establish deliberate authorship. Work counts/zero-work display share
+the execution eligibility/consent set without new copy.
 Kept output retains its existing visual-review result/status.
 An accepted current fresh-section result also survives an ordinary run needed to
 complete another section's missing/outdated evidence; partial success never
 certifies untouched owners. Changed inputs can still invalidate unprotected output.
 
-Fresh calls bypass current/legacy reads and promote accepted exact-key results
-only after guarded page publication. Retry responses are never aliased under the
-original key. Durable supersession/recovery prevents old cached output returning;
+Fresh calls bypass current/legacy reads and make accepted exact-key results
+reusable in agreement with guarded page publication. Retry responses are never
+aliased under the original key. Durable supersession/recovery prevents old cached output returning;
 failure/cancel/rejection preserves prior output/cache. Accepted classification or
-recipe transitions remain inspectable without duplicate content publication.
+recipe transitions remain inspectable without duplicate content publication. These
+are outcome requirements; staging/receipt/pointer architecture and suitable crash
+verification techniques are technical-design choices. Current accepted-output reuse
+precedes cache lookup; deliberate fresh work and required cache misses can cost.
 
 SPEC-0003 retains source/page-pair/layout publication ownership; #1204 owns
 preservation/consent/revert, without a dependency on #1205. #1206 source alignment
@@ -993,8 +1001,11 @@ later ledger; generator reuse is approved in direction and needs its own later
 amendment. Wider-scope notice applies only when requested scope is narrower than
 actual work, not normal whole-stage Glossary/TOC/Packaging. Save never generates;
 existing needs-update markers/stage actions are the offer, with no post-Save prompt
-and no implicit Translate from Speech. Prompt Save and later trial stay separate;
-existing Save & Re-run is unchanged and #1254 remains separate.
+and no implicit Translate from Speech. Prompt Save and later trial stay separate.
+#1205 adds no Save & Re-run policy beyond #1204 A4: same-layout save-then-queue stays;
+actual layout switches confirm before save, Cancel retains persisted state/draft,
+and Confirm saves acknowledged captured inputs then queues. No general #1254
+rollback is promised; that work remains separate.
 
 ### Alternatives Considered
 
