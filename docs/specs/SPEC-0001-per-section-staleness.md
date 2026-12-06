@@ -720,8 +720,9 @@ must still refresh when evidence changes on an otherwise cached bundle.
 
 Intact same-label book copy/archive and SQLite checkpoint preserve the records;
 relabelled image URLs can legitimately change consumed inputs. #1204 Revert/history
-restore selects the saved rendering version (and its paired fixed tree where
-applicable), retaining all recipe history. Read that selected version's own key
+restore uses the existing restore API and `setCurrentNodeVersion` pointer selection
+for the saved rendering version (and its paired fixed tree where applicable),
+retaining all recipe history; it does not append a copy of the restored output. Read that selected version's own key
 and compare current inputs/output/owners again: an equal accepted recipe can reuse;
 a stale or missing recipe takes the ordinary known-AI fallback. Restore itself
 performs no generation and cannot refresh stale proof. A compatibility writer
@@ -854,7 +855,7 @@ or another authorship classifier.
 | `POST /books/:label/pages/:pageId/re-render?sectionIndex=n` | Body `{origin?, consent?, targetSectionId?, prompt?}`. `origin` is `{kind, scope, userInstruction?, automaticInstruction?}`. |
 | Explicit section Re-render / supported Regenerate | Fresh allowlist is `origin.kind` is `section-rerender` or `activity-regenerate` with `scope: 'section'`, one supported stable `targetSectionId` and valid #1310 consent. |
 | Missing `origin`; automatic/page/stage callers | Ordinary cache policy. Absent indexed origin is `automatic/section`; absent whole-page origin is `stage/page`. #1310 still enforces its scoped receipt and instruction rules. Server-proven missing-only unprune uses its own producer-owned absence receipt, not user replacement consent. |
-| Instruction fields | `userInstruction` carries deliberate typed text and `automaticInstruction` generated edit-diff/repair text. Consume #1310's definitive kind → action → allowed instruction/legacy-prompt table; do not infer authorship from the combined execution prompt or accept a conflicting legacy `prompt`. |
+| Instruction fields | `userInstruction` carries deliberate typed text and `automaticInstruction` generated edit-diff/repair text. Consume #1310's definitive kind → action → allowed instruction/legacy-prompt table; do not infer authorship from the combined execution prompt or accept any nonempty legacy `prompt`. |
 | Stable target and consent | `sectionIndex` addresses the route; `targetSectionId` and frozen version/owner receipts identify the replacement. Stale/mismatched target refuses. Intent never grants replacement permission. |
 | Batch `POST /books/:label/pages/re-render` | `pageIds`, optional `requests: StoryboardRenderRequest[]` or `consent`; automatic post-merge continuations retain ordinary policy. |
 | Other consent transports | The same `StoryboardConsent` travels as `storyboardConsent` on stage/config/merge/restore, and as `consent` on rerender/internal requests. Existing `AuthoredReplacement` / `protectedReplacements` remains Sectioning/TOC only. |
