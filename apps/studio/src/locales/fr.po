@@ -7691,9 +7691,6 @@ msgstr "Faible"
 msgid "Lower values produce more consistent styling across pages."
 msgstr "Les valeurs plus basses produisent un style plus cohérent entre les pages."
 
-msgid "Made by the AI · takes longer, the AI service may charge"
-msgstr "Créé par l'IA · plus long, le service d'IA peut facturer"
-
 msgid "Made outside ADT Studio and kept as it is."
 msgstr "Créée en dehors d’ADT Studio et conservée telle quelle."
 
@@ -8399,9 +8396,6 @@ msgstr "Aucun autre identifiant de page affiché"
 
 msgid "No AI edits yet for this section."
 msgstr "Aucune modification IA pour cette section pour l'instant."
-
-msgid "No AI needed · quick, costs nothing extra"
-msgstr "Pas besoin d'IA · rapide, sans frais supplémentaires"
 
 msgid "No AI provider"
 msgstr "Aucun fournisseur d'IA"

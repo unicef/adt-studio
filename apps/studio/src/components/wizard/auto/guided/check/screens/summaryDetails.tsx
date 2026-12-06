@@ -1,12 +1,11 @@
 import type { ReactNode } from "react"
 import { useStore } from "@tanstack/react-form"
 import { Plural, Trans, useLingui } from "@lingui/react/macro"
-import { LayoutTemplate, Lock, Sparkles } from "lucide-react"
+import { Lock } from "lucide-react"
 import type { SetupBookFactId, SetupDecided, SetupRecommendation, SetupSettingId } from "@adt/types"
 import { useWizardForm } from "../../../../core/wizardForm"
 import { SETTING_NAME, SETTING_VALUE } from "../../../engine/words"
 import { plainTitle } from "../../shared/words"
-import { usesAI } from "../../shared/usesAI"
 import type { ScreenId } from "../screens"
 import { useBookLanguage } from "./LanguageScreen"
 import { orderedRange } from "./pageRange"
@@ -42,8 +41,6 @@ export function useSummaryDetails(rec: SetupRecommendation, settings: SetupDecid
   }
   const count = Math.max(0, end - start + 1)
   const ranged = scope === "range" && (start > 1 || end < pageCount)
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id
-  const ai = usesAI(String(value("renderStrategy") ?? ""))
 
   return {
     kind: means("preset"),
@@ -54,17 +51,9 @@ export function useSummaryDetails(rec: SetupRecommendation, settings: SetupDecid
     ) : (
       <Trans>I couldn&apos;t tell from the PDF. It&apos;s found when the pages are read.</Trans>
     ),
-    look: ai ? (
-      <>
-        <Sparkles aria-hidden className={`${icon} text-brand-600`} />
-        <Trans>Made by the AI · takes longer, the AI service may charge</Trans>
-      </>
-    ) : (
-      <>
-        <LayoutTemplate aria-hidden className={icon} />
-        <Trans>No AI needed · quick, costs nothing extra</Trans>
-      </>
-    ),
+    // What the layout does; whether the AI makes it is in its tag ("Template" / "Made with AI").
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id
+    look: means("renderStrategy"),
     spreads: (
       <>
         <Lock aria-hidden className={icon} />

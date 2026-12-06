@@ -252,8 +252,15 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
       <>
       <div aria-hidden style={{ height: barH }} />
       <div ref={bar} className="gd-bar fixed inset-x-0 bottom-0 z-20 border-t border-border bg-[var(--lc-bg)]">
-        <div className="mx-auto flex w-full max-w-[760px] flex-wrap items-center justify-end gap-x-6 lg:max-w-[880px] gap-y-3 px-4 py-4 sm:px-6">
-          <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="mx-auto flex w-full max-w-[760px] flex-wrap items-center justify-between gap-x-6 lg:max-w-[880px] gap-y-3 px-4 py-4 sm:px-6">
+          {/* Back on its own at the left, away from the button that goes on; the forward actions on the right. */}
+          {index > 0 && (
+            <button type="button" onClick={() => (settle(), check.back())} className="gd-bar-in inline-flex min-h-11 items-center gap-1.5 rounded-[12px] px-3.5 text-[14.5px] font-medium ring-1 ring-border transition-colors hover:bg-[var(--lc-bubble)]">
+              <ArrowLeft className="size-4" />
+              <Trans>Back</Trans>
+            </button>
+          )}
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             {/* On the summary, why the button goes back: next to it, where the eye goes to continue. */}
             {leads && last && (
               <span id="gd-blocked" className="text-[13.5px] font-medium text-[var(--lc-accent-text)]">
@@ -263,12 +270,6 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
             {!last && !check.returning && !leads && (
               <button type="button" onClick={() => (settle(), check.end())} className="hidden min-h-11 items-center rounded-full px-3 text-[13.5px] text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-foreground sm:inline-flex">
                 <Trans>Skip to the end</Trans>
-              </button>
-            )}
-            {index > 0 && (
-              <button type="button" onClick={() => (settle(), check.back())} className="gd-bar-in inline-flex min-h-11 items-center gap-1.5 rounded-[12px] px-3.5 text-[14.5px] font-medium ring-1 ring-border transition-colors hover:bg-[var(--lc-bubble)]">
-                <ArrowLeft className="size-4" />
-                <Trans>Back</Trans>
               </button>
             )}
             <PrimaryButton

@@ -7689,9 +7689,6 @@ msgstr "Low"
 msgid "Lower values produce more consistent styling across pages."
 msgstr "Lower values produce more consistent styling across pages."
 
-msgid "Made by the AI · takes longer, the AI service may charge"
-msgstr "Made by the AI · takes longer, the AI service may charge"
-
 msgid "Made outside ADT Studio and kept as it is."
 msgstr "Made outside ADT Studio and kept as it is."
 
@@ -8397,9 +8394,6 @@ msgstr "No additional page IDs shown"
 
 msgid "No AI edits yet for this section."
 msgstr "No AI edits yet for this section."
-
-msgid "No AI needed · quick, costs nothing extra"
-msgstr "No AI needed · quick, costs nothing extra"
 
 msgid "No AI provider"
 msgstr "No AI provider"

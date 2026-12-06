@@ -7691,9 +7691,6 @@ msgstr "I ulët"
 msgid "Lower values produce more consistent styling across pages."
 msgstr "Vlerat më të ulëta prodhojnë stil më konsistent nëpër faqe."
 
-msgid "Made by the AI · takes longer, the AI service may charge"
-msgstr "Bërë nga AI · zgjat më shumë, shërbimi i AI-së mund të kërkojë pagesë"
-
 msgid "Made outside ADT Studio and kept as it is."
 msgstr "E bërë jashtë ADT Studio dhe e mbajtur siç është."
 
@@ -8399,9 +8396,6 @@ msgstr "Nuk shfaqen ID të tjera faqesh"
 
 msgid "No AI edits yet for this section."
 msgstr "Nuk ka redaktime të AI ende për këtë seksion."
-
-msgid "No AI needed · quick, costs nothing extra"
-msgstr "Pa nevojë për AI · i shpejtë, pa kosto shtesë"
 
 msgid "No AI provider"
 msgstr "Pa ofrues IA"
