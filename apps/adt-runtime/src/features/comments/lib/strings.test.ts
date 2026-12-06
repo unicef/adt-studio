@@ -18,9 +18,9 @@ const REPO_ROOT = path.resolve(
 
 const CATALOG_DIR = path.join(REPO_ROOT, "assets/adt/interface_translations")
 
-/** The locales the project actively maintains (the Studio's Lingui set). The
- *  long tail of shipped catalogs already trails `en` by dozens of keys and is
- *  filled in one pass before merge — see M7. */
+/** The locales the project actively maintains (the Studio's Lingui set). Key
+ *  completeness for every shipped catalog is checked in
+ *  `features/language/interface-catalogs.test.ts`. */
 const MAINTAINED_LOCALES = ["en", "es", "fr", "pt", "pt-br", "sq"]
 
 function catalog(locale: string): Record<string, string> {

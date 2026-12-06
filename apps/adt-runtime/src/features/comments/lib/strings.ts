@@ -3,11 +3,11 @@
  * of the runtime keys its chrome: flat kebab-case ids resolved out of
  * `assets/interface_translations/<lang>/interface_translations.json`.
  *
- * The runtime's own `t()` returns the *key* when a catalog is missing it, and
- * the shipped catalogs are demonstrably not key-complete (most locales trail
- * `en` by dozens of keys), so this table carries the English source text and
- * `useCommentsText()` falls back to it. A locale that has not been translated
- * yet reads English instead of leaking `comments-post-label` onto the page.
+ * The runtime's own `t()` returns the *key* when a catalog is missing it, so
+ * this table carries the English source text and `useCommentsText()` falls
+ * back to it: a key that has not reached a catalog yet reads English instead
+ * of leaking `comments-post-label` onto the page. Every shipped catalog is
+ * kept key-complete against `en` by `features/language/interface-catalogs.test.ts`.
  */
 export const COMMENT_STRINGS = {
   "comments-label": "Comments",

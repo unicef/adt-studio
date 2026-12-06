@@ -7,82 +7,44 @@ Vite for dev iteration with HMR.
 ## Running the dev preview
 
 The Vite dev server (`pnpm --filter @adt/runtime dev`, port `5174`) renders
-the chrome on top of a **self-contained sample book** that lives inside
-this package at `apps/adt-runtime/sample/`. The sample is a frozen copy
-of a real packaged book — same directory layout as `books/<book>/adt/`,
-with every page HTML, every static asset, every i18n catalog, and every
-audio file in production-identical paths. TTS, glossary, navigation,
-language switching, and the full i18n catalog all work end-to-end with
-zero API or proxy.
-
-The sample is **gitignored** (≈ 41 MB of audio + assets). Populate it
-once with the sync script before running dev:
-
-```bash
-# Populate from the default book (pinheiros-jsx)
-pnpm --filter @adt/runtime sample:sync
-
-# Or from a different packaged book:
-pnpm --filter @adt/runtime sample:sync my-other-book
-```
-
-Then start the dev server:
-
-```bash
-pnpm --filter @adt/runtime dev
-```
-
-Open `http://localhost:5174/`. You'll see the sample's `pg004005_sec001`
-page (default) with the live chrome on top. Editing any chrome component
-HMR-replaces it without losing playback / glossary state.
+the chrome on top of packaged books read from the repo's `books/` folder:
+any `books/<label>/adt/index.html` is listed. Package a book in Studio (or
+copy a packaged one there), then start the server and open
+`http://localhost:5174/`, which lists the books found. Editing any chrome
+component HMR-replaces it without losing playback or glossary state.
 
 ### Configuration
 
 | Variable | Default | What it controls |
 |---|---|---|
-| `ADT_PREVIEW_PAGE` | `pg004005_sec001` | Page served at the root URL `/` |
-
-The sample's source book is whatever was last passed to `pnpm sample:sync`.
-The sync script's first argument is the book label under `books/`.
-
-You can also navigate by URL — `http://localhost:5174/pg006007_sec001.html`
-serves whatever page exists in the sample. The runtime's BackForwardBar /
-NavMenu use `window.location.href`, so they navigate the same way they
-would in a shipped book.
+| `ADT_PREVIEW_BOOK` | unset | Book label to open directly instead of the chooser |
+| `ADT_PREVIEW_PAGE` | `index` | Page opened for a book (`<page>.html`, falls back to `index.html`) |
 
 ### How it works
 
 | URL | Source |
 |---|---|
-| `/` and `/index.html` | `sample/<ADT_PREVIEW_PAGE>.html`, transformed (Vite dev runtime injected) |
-| `/<page>.html` | `sample/<page>.html`, transformed |
-| `/assets/sounds/*`, `/assets/fonts/*`, `/assets/favicon_io/*`, `/assets/libs/*`, `/assets/interface_translations/*`, `/assets/config.json`, etc. | `sample/assets/*` (Vite static) |
-| `/content/pages.json`, `/content/toc.json`, `/content/i18n/<lang>/{texts,audios,videos,images,glossary}.json`, `/content/i18n/<lang>/timecode/timecode_output.json`, `/content/i18n/<lang>/audio/*` | `sample/content/*` (Vite static) |
-| `/images/<file>` | `sample/images/<file>` (Vite static) |
+| `/` | Book chooser, or a redirect to `ADT_PREVIEW_BOOK` |
+| `/<label>/<page>.html` | `books/<label>/adt/<page>.html`, with the production bundle scripts stripped and Vite's dev runtime injected |
+| `/<label>/<any other file>` | Served as-is from `books/<label>/adt/` (assets, `assets/interface_translations/*`, `content/*`, images, audio) |
 | `/src/*`, `/@vite/*` | Vite dev runtime |
 
-The `bookHtmlPlugin` middleware in `vite.config.ts` is what makes this
-all work — it intercepts every `*.html` request, reads the file off disk,
-strips the production bundle scripts, injects Vite's dev runtime, and
-runs the result through `server.transformIndexHtml(...)` so plugins like
-`@vitejs/plugin-react` get to inject their HMR preamble.
+The `bookDevServerPlugin` middleware in `book-html.plugin.ts` does this.
+Interface catalogs are served from the book's own copy
+(`books/<label>/adt/assets/interface_translations/`), made when the book was
+packaged; re-package the book (or copy the catalogs in) to see catalog edits.
 
-### Refreshing the sample
+### Interface catalogs
 
-The sample is a snapshot — re-run `pnpm sample:sync [book-label]`
-whenever you want to pull new content from a freshly packaged book.
-
-```bash
-# Refresh from default book (pinheiros-jsx)
-pnpm --filter @adt/runtime sample:sync
-
-# Pull a different book in
-pnpm --filter @adt/runtime sample:sync my-book
-```
-
-If the sample directory is missing when dev starts, Vite prints a warning
-and falls back to the bundled `apps/adt-runtime/public/` + the static
-`index.html` shell. The runtime still boots, just without book content.
+The chrome's strings live in
+`assets/adt/interface_translations/<lang>/interface_translations.json`, one
+flat `{ key: text }` file per language, with `${name}` placeholders. `en` is
+the source. `t(key, vars, fallback)` shows the locale's value, else the
+caller's English `fallback`, else the raw key; there is no fallback to the
+`en` catalog. So a key added to `en` must be added, translated, to every
+catalog in the same change: `src/features/language/interface-catalogs.test.ts`
+fails when a catalog is missing a key, has one `en` no longer has, leaves a
+value empty, or changes a placeholder.
 
 ## Production build
 
