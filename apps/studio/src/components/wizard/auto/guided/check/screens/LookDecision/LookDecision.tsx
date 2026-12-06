@@ -9,7 +9,8 @@ import { LAYOUT_AT_A_GLANCE } from "../../../shared/optionGuide"
 import { useLayoutName } from "../../../shared/layoutName"
 import type { Answers } from "../../../shared/useAnswers"
 import { LookChatComposer, LookChatTurns, useLookChat } from "./AskBox"
-import { Chip, Reply, Says, Thumb, WIZARD_TYPING_MS, WizardTyping } from "./ChatParts"
+import { Chip } from "../../../shared/bubbles"
+import { Reply, Says, Thumb, WIZARD_TYPING_MS, WizardTyping } from "./ChatParts"
 import { chatLayouts, decided, isChatLayout, fits, QUESTIONS, questionsFor, sidesOf, winnerOf, type ChatAnswer, type QuestionId, type Side } from "./decide"
 import { useThreadScroll } from "./useThreadScroll"
 import { ANSWER_EN, QUESTION_EN } from "./forAI"
@@ -192,12 +193,13 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
                   {qd.picture}
                   <div role="group" aria-label={t`Your answer`} className="mt-3 flex flex-wrap gap-2">
                     {QUESTIONS[next].map((o, i) => (
-                      <Chip key={o.value} next={i === 0} ref={i === 0 ? (el) => void (nextFocus.current = el) : undefined} disabled={live.busy} onClick={() => answer(next, o.value)}>
+                      // The first answer carries `data-look-next`, where "Pick the layout" sends focus.
+                      <Chip key={o.value} size="sm" data-look-next={i === 0 || undefined} ref={i === 0 ? (el) => void (nextFocus.current = el) : undefined} disabled={live.busy} onClick={() => answer(next, o.value)}>
                         {qd.labels[o.value]}
                       </Chip>
                     ))}
                     {!locked && (
-                      <Chip disabled={live.busy} onClick={choose}>
+                      <Chip size="sm" disabled={live.busy} onClick={choose}>
                         <Trans>I know which one I want</Trans>
                       </Chip>
                     )}

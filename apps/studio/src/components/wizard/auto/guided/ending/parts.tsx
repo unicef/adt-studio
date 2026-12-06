@@ -4,6 +4,7 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { AlertTriangle, BookOpen, Check, FileText, GitMerge, KeyRound, Loader2, Play, Scissors, SlidersHorizontal, Users } from "lucide-react"
 import { cn, prefersReducedMotion } from "@/lib/utils"
 import type { CreateRun } from "../shared/useCreateRun"
+import { SpeechBubble } from "../shared/SpeechBubble"
 import { WizardPose } from "../shared/WizardPose"
 
 /** Where the ending is: still working, or set up (four ways). A failed run has no ending: step 4 stays editable. */
@@ -161,12 +162,9 @@ export function AssistantSays({ pose, hop = false, children }: { pose: "celebrat
   // A smaller picture on short windows, so step 4 still fits above the bottom bar.
   const short = useShortWindow()
   return (
-    <div className="flex items-end gap-3">
-      <WizardPose pose={pose} size={short ? 68 : 88} className={cn("-mb-1 shrink-0", hop && "gd-end-hop")} />
-      <div role="status" className="relative mb-3 min-w-0 flex-1 rounded-[20px] bg-[var(--lc-bubble)] px-5 py-4 text-[16px] leading-[1.5] shadow-[var(--lc-shadow-bubble)] before:absolute before:-left-[8px] before:bottom-[18px] before:size-[18px] before:rotate-45 before:rounded-[3px] before:bg-[var(--lc-bubble)] before:content-[''] lg:text-[17px]">
-        <div className="relative">{children}</div>
-      </div>
-    </div>
+    <SpeechBubble avatar={<WizardPose pose={pose} size={short ? 68 : 88} className={cn("-mb-1 shrink-0", hop && "gd-end-hop")} />} tail="bottom" role="status" bubbleClassName="mb-3">
+      <div className="relative">{children}</div>
+    </SpeechBubble>
   )
 }
 
