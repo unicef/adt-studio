@@ -829,7 +829,7 @@ or another authorship classifier.
 | Transport | Fields and default |
 |---|---|
 | `POST /books/:label/pages/:pageId/re-render?sectionIndex=n` | Body `{origin?, consent?, targetSectionId?, prompt?}`. `origin` is `{kind, scope, userInstruction?, automaticInstruction?}`. |
-| Explicit section Re-render / supported Regenerate | Fresh allowlist is `origin.kind: 'section-rerender' | 'activity-regenerate'` with `scope: 'section'`, one supported stable `targetSectionId` and valid #1310 consent. |
+| Explicit section Re-render / supported Regenerate | Fresh allowlist is `origin.kind` is `section-rerender` or `activity-regenerate` with `scope: 'section'`, one supported stable `targetSectionId` and valid #1310 consent. |
 | Missing `origin`; automatic/page/stage callers | Ordinary cache policy. A positional index or nonempty combined prompt cannot opt into fresh. #1310 may refuse an unproven targeted request or derive missing-only unprune authority from server state. |
 | Typed vs automatic instructions | `userInstruction` is deliberate typed text; `automaticInstruction` is generated edit-diff/repair text. Whitespace-only typed text is empty. #1310 owns combination, legacy `prompt` validation and authorship; nonempty legacy prompt without explicit origin is refused, not silently classified. |
 | Stable target and consent | `sectionIndex` addresses the route; `targetSectionId` and frozen version/owner receipts identify the replacement. Stale/mismatched target refuses. Intent never grants replacement permission. |
