@@ -55,7 +55,13 @@ function styleTextOf(element: Element): string {
 
 /** The two theme blocks Studio writes on quiz pages, normalized for matching.
  * The book block varies by palette, so its `--quiz-*` values are blanked. */
+let themeBlocks: { legacy: string; book: string } | null = null
 function studioThemeBlocks(): { legacy: string; book: string } {
+  themeBlocks ??= computeStudioThemeBlocks()
+  return themeBlocks
+}
+
+function computeStudioThemeBlocks(): { legacy: string; book: string } {
   const dummy = dummyQuiz("qz001")
   const styleOf = (html: string) => {
     const doc = parseDocument(html)
@@ -219,6 +225,7 @@ export function captureQuizPresentation(
     if (!css.trim() || isStudioThemeBlock(css, blocks)) continue
     const checked = checkQuizCss(css, quizId)
     if (!checked.ok) return fail(checked.reason, checked.detail)
+    // Comments are dropped: one could carry old question or answer text.
     styles.push(normalizeQuizCssScope(css, quizId).trim())
   }
 

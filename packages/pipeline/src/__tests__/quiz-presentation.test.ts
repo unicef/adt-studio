@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { describe, expect, it } from "vitest"
 import type { Quiz, QuizPresentation } from "@adt/types"
 
@@ -26,6 +27,10 @@ const quiz = {
   answerIndex: 1,
   reasoning: "",
 } as Quiz
+
+// sha256 of develop's renderQuizHtml output (3fef21188) for `quiz` below.
+const GOLDEN_LEGACY = "f7f8b27701183a4a4d5d1f66c5fd8d050b6e1a02ea2f26bf8c5e1ef8a2ff8570"
+const GOLDEN_BOOK = "0c4c036e5cba4888e5427b02c4a36164f9990680d6933142b6980c8980047afe"
 
 const DESIGN_CSS = `#simple-main .quiz-frame { border: 6px double #0f766e; }
 @media (min-width: 768px) { #simple-main .quiz-answers { grid-template-columns: repeat(3, 1fr); } }`
@@ -126,11 +131,34 @@ describe("SPEC-0030 capture (D2, D4)", () => {
     if (!result.ok) expect(result.reason).toBe("inline-style-not-allowed")
   })
 
-  it("AC-5: refuses Tailwind utilities that show text or load files", () => {
-    expect(isAllowedQuizClass("before:content-['Lava']")).toBe(false)
-    expect(isAllowedQuizClass("bg-[url(x.png)]")).toBe(false)
-    expect(isAllowedQuizClass("w-[34rem]")).toBe(true)
-    expect(isAllowedQuizClass("md:grid-cols-3")).toBe(true)
+  it.each([
+    "before:content-['Lava']",
+    "bg-[url(x.png)]",
+    "[&[data-explanation*=Correct]]:underline",
+    "has-[[data-explanation*=Correct]]:outline",
+    "[&+*]:hidden",
+    "[[data-activity-item=qz001_o1]_&]:font-bold",
+    "first:font-bold",
+    "odd:bg-red-500",
+    "data-[checked]:hidden",
+    "group-hover:hidden",
+    "bg-[element(#simple-main)]",
+    "[mask:image(x.png)]",
+    "!content-[counter(a)]",
+    "before:[content:counter(k)]",
+    "fixed",
+    "[position:fixed]",
+  ])("AC-5: refuses the Tailwind class %s", (name) => {
+    expect(isAllowedQuizClass(name)).toBe(false)
+  })
+
+  it.each(["w-[34rem]", "md:grid-cols-3", "hover:translate-y-[-2px]", "shadow-[0_6px_0_0_rgba(0,0,0,0.65)]", "bg-[#FFFAF5]", "-mt-2", "md:!text-base"])("AC-5: accepts the Tailwind class %s", (name) => {
+    expect(isAllowedQuizClass(name)).toBe(true)
+  })
+
+  it("AC-3: drops CSS comments, which could carry old text", () => {
+    const presentation = captured(page({ css: `/* Lava is the answer */ ${DESIGN_CSS}` }))
+    expect(presentation.styles.join("")).not.toContain("Lava")
   })
 
   it("reads whether the page asks to keep its design", () => {
@@ -144,7 +172,7 @@ describe("SPEC-0030 selector grammar (D4.3)", () => {
     "#simple-main",
     "#simple-main .a > .b span",
     "#simple-main .activity-option:hover",
-    "#simple-main:focus-within .x::before",
+    "#simple-main .x:focus-within::before",
     '[data-section-id="qz001"] .x',
   ])("accepts %s", (selector) => {
     expect(checkQuizSelector(selector, "qz001").ok).toBe(true)
@@ -156,19 +184,31 @@ describe("SPEC-0030 selector grammar (D4.3)", () => {
     "#simple-main #other",
     "#simple-main .x:first-child",
     "#simple-main .x:not(.y)",
+    "#simple-main:hover .x",
+    "#simple-main.foo",
   ])("refuses %s", (selector) => {
     expect(checkQuizSelector(selector, "qz001").ok).toBe(false)
   })
 
-  it("allows content only empty or a counter", () => {
+  it("allows content only empty, and no fixed or sticky position", () => {
     expect(checkQuizCss('#simple-main p::before { content: "" }', "qz001").ok).toBe(true)
     expect(checkQuizCss('#simple-main p::before { content: "Lava" }', "qz001").ok).toBe(false)
+    expect(checkQuizCss("#simple-main header::after { content: counter(k); counter-reset: k 2 }", "qz001").ok).toBe(false)
+    expect(checkQuizCss("#simple-main .x { position: fixed; inset: 0 }", "qz001").ok).toBe(false)
+    expect(checkInlineStyle("position: sticky").ok).toBe(false)
     expect(checkInlineStyle("color: red; padding: 4px").ok).toBe(true)
     expect(checkInlineStyle("color: red } body { color: blue").ok).toBe(false)
   })
 })
 
 describe("SPEC-0030 render (D5, D7, D10)", () => {
+  it("AC-1: renders the default quiz byte-identical to develop (golden)", () => {
+    // Hashes of develop's output at 3fef21188 for this quiz, legacy and book theme.
+    const hash = (text: string) => createHash("sha256").update(text).digest("hex")
+    expect(hash(renderQuizHtml(quiz, "qz001", undefined, null))).toBe(GOLDEN_LEGACY)
+    expect(hash(renderQuizHtml(quiz, "qz001", undefined, { palette: DEFAULT_QUIZ_PALETTE }))).toBe(GOLDEN_BOOK)
+  })
+
   it("AC-1: renders exactly as before without a design", () => {
     expect(renderQuizHtml(quiz, "qz001", undefined, null, null)).toBe(renderQuizHtml(quiz, "qz001", undefined, null))
     const style = { palette: DEFAULT_QUIZ_PALETTE }

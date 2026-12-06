@@ -51,7 +51,6 @@ export function QuizDesignPanel({ bookLabel }: { bookLabel: string }) {
   })
   const onDone = (next: QuizDesignsResponse) => {
     queryClient.setQueryData(queryKey, next)
-    void queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "adt-preview"] })
   }
   const setKeep = useMutation({
     mutationFn: (args: { keep: boolean; quizIds?: string[] }) => api.setQuizDesigns(bookLabel, args.keep, args.quizIds),
@@ -193,7 +192,7 @@ export function QuizDesignPanel({ bookLabel }: { bookLabel: string }) {
           )}
           {error && (
             <p role="alert" className="text-[12px] text-destructive">
-              {error instanceof Error ? error.message : t`The quiz design couldn't be changed.`}
+              {t`The quiz design couldn't be changed.`}
             </p>
           )}
         </div>

@@ -61,7 +61,9 @@ const ALLOWED_PSEUDO_ELEMENTS = new Set(["before", "after"])
 const FORBIDDEN_PROPERTIES = new Set(["behavior", "-moz-binding"])
 /** Functions that load a resource or read text from the page. */
 const FORBIDDEN_FUNCTION = /(?:^|[^\w-])(?:attr|url|image-set|-webkit-image-set|image|element|cross-fade|expression|src|paint)\s*\(/i
-const CONTENT_ALLOWED = /^\s*(?:""|''|none|normal|counter\([\w-]+\)|counters\([\w-]+\s*,\s*""\))\s*(?:!important)?\s*$/i
+const CONTENT_ALLOWED = /^\s*(?:""|''|none|normal)\s*(?:!important)?\s*$/i
+/** Positions that take the quiz out of its frame and can cover the reader. */
+const FORBIDDEN_POSITION = /^\s*(?:fixed|sticky)\b/i
 const SCOPE_ROOT = /^(?:#simple-main(?![\w-])|\[\s*data-section-id\s*=\s*(?:"([^"]*)"|'([^']*)'|([\w-]+))\s*\])/
 
 /** A value may not hold strings, escapes or markup, nor any loading function. */
@@ -70,6 +72,7 @@ function checkValue(prop: string, value: string): QuizPresentationCheck {
   if (FORBIDDEN_PROPERTIES.has(name)) return refuse("css-value-not-allowed", prop)
   if (/[\\<>]/.test(value)) return refuse("css-value-not-allowed", `${prop}: ${value}`)
   if (FORBIDDEN_FUNCTION.test(value)) return refuse("css-value-not-allowed", `${prop}: ${value}`)
+  if (name === "position" && FORBIDDEN_POSITION.test(value)) return refuse("css-value-not-allowed", `${prop}: ${value}`)
   if (name === "content") {
     return CONTENT_ALLOWED.test(value) ? OK : refuse("css-value-not-allowed", `${prop}: ${value}`)
   }
@@ -108,6 +111,10 @@ export function checkQuizSelector(selector: string, quizId: string): QuizPresent
       continue
     }
     const tail = /^((?:\.-?[_a-zA-Z][\w-]*)*)((?::{1,2}[a-z-]+)*)/.exec(rest)
+    // Classes and states belong to the elements after the root, not the root.
+    if (tail && tail[0].length > 0 && rest.length === selector.trim().length - root[0].length) {
+      return refuse("css-selector-not-allowed", selector)
+    }
     if (tail && tail[0].length > 0) {
       for (const part of tail[2].match(/::?[a-z-]+/g) ?? []) {
         if (part.startsWith("::") ? !ALLOWED_PSEUDO_ELEMENTS.has(part.slice(2)) : !ALLOWED_PSEUDO_CLASSES.has(part.slice(1))) {
@@ -195,10 +202,26 @@ export function checkInlineStyle(style: string): QuizPresentationCheck {
  * page holds, so this also refuses utilities that would show text or load a
  * resource: `content-[…]`, arbitrary values with quotes, `url(` or `attr(`.
  */
+const ALLOWED_CLASS_VARIANTS = new Set([
+  "sm", "md", "lg", "xl", "2xl",
+  "hover", "focus", "focus-visible", "focus-within", "active", "disabled",
+  "before", "after",
+])
+
 export function isAllowedQuizClass(name: string): boolean {
-  if (!/^[\w:\-/[\].#%(),!@&>*+=]+$/.test(name) || name.length > 200) return false
-  if (/(?:^|:)content-/.test(name)) return false
-  if (/url\(|attr\(|image-set\(|expression\(/i.test(name)) return false
+  if (name.length > 200 || !/^[\w:\-/[\].#%(),!]+$/.test(name)) return false
+  const parts = name.split(":")
+  const utility = parts.pop()!.replace(/^!/, "").replace(/!$/, "")
+  // Only plain responsive and state variants: an arbitrary variant (`[&_…]:`)
+  // or `data-*:`, `has-*:`, `first:`, `group-*:` … compiles to the attribute,
+  // sibling and position selectors the CSS rules refuse (D4.3).
+  if (!parts.every((variant) => ALLOWED_CLASS_VARIANTS.has(variant))) return false
+  // Arbitrary properties (`[content:…]`, `[position:fixed]`) escape every value check.
+  if (utility.startsWith("[") || utility.startsWith("-[")) return false
+  if (/^-?content-|counter/i.test(utility)) return false
+  if (/^(?:fixed|sticky)$/.test(utility)) return false
+  if (FORBIDDEN_FUNCTION.test(utility.replace(/\[/g, " ["))) return false
+  if (/["'\\]/.test(utility)) return false
   return true
 }
 
@@ -206,6 +229,7 @@ export function isAllowedQuizClass(name: string): boolean {
  * kept design names no quiz id and can move to a regenerated quiz unchanged. */
 export function normalizeQuizCssScope(css: string, quizId: string): string {
   const root = postcss.parse(css)
+  root.walkComments((comment) => { comment.remove() })
   root.walkRules((rule) => {
     rule.selectors = rule.selectors.map((selector) => {
       const trimmed = selector.trim()

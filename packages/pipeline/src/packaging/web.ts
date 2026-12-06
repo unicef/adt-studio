@@ -1889,6 +1889,9 @@ interface QuizTheme {
   feedbackClass: string
 }
 
+/** The book theme's body wrapper, the one element the two quiz markups differ by. */
+const QUIZ_BODY_CLASS = "quiz-body px-6 py-10 md:px-10"
+
 const LEGACY_QUIZ_THEME: QuizTheme = {
   styleBlock: `<style>
     .activity-option:focus,
@@ -1982,7 +1985,7 @@ function bookQuizTheme(palette: QuizPalette): QuizTheme {
 </style>`,
     cardClass: "quiz-card w-full max-w-3xl overflow-hidden rounded-3xl",
     headerClass: "quiz-header px-8 py-8 text-center",
-    bodyOpen: `<div class="quiz-body px-6 py-10 md:px-10">`,
+    bodyOpen: `<div class="${QUIZ_BODY_CLASS}">`,
     bodyClose: `</div>`,
     questionClass: "quiz-question adt-h2 font-bold tracking-tight",
     optionLabelClass:
@@ -2010,7 +2013,7 @@ export function renderQuizHtml(
   const theme: QuizTheme = design ? designedQuizTheme(baseTheme, design) : baseTheme
   /** The class attribute value of a slot: Studio's default, or with a design
    *  Studio's functional classes plus the kept ones. */
-  const cls = (slot: QuizSlot, studio: string): string => design ? designClasses(studio, design.slots[slot]?.classes) : studio
+  const cls = (slot: QuizSlot, studio: string): string => design ? escapeAttr(designClasses(studio, design.slots[slot]?.classes)) : studio
   const sty = (slot: QuizSlot): string => {
     const value = design?.slots[slot]?.style
     return value ? ` style="${escapeAttr(value)}"` : ""
@@ -2143,11 +2146,18 @@ export function quizDesignReplacedWarnings(storage: Storage, quizData: QuizGener
     if (!design) continue
     for (const [quizId, quiz] of current) {
       if (quiz.afterPageId !== design.anchor.afterPageId) continue
+      // A regenerated quiz gets a newer id; an older neighbour didn't replace it.
+      if (!isNewerQuizId(quizId, designId)) continue
       if (storage.getLatestNodeData(QUIZ_PRESENTATION_NODE, quizId)) continue
       warnings.push({ kind: "quiz-design-not-used", pageId: quizId, reference: designId })
     }
   }
   return warnings
+}
+
+function isNewerQuizId(candidate: string, than: string): boolean {
+  const number = (id: string) => Number(/^qz(\d+)$/.exec(id)?.[1] ?? NaN)
+  return number(candidate) > number(than)
 }
 
 function designClasses(studio: string, kept: readonly string[] | undefined): string {
@@ -2158,7 +2168,7 @@ function designClasses(studio: string, kept: readonly string[] | undefined): str
 /** The theme for a quiz with a kept design: the design's CSS after Studio's
  *  base focus and selection rules, and the variant's wrapper for the body. */
 function designedQuizTheme(base: QuizTheme, design: QuizPresentation): QuizTheme {
-  const bodyClass = designClasses("quiz-body px-6 py-10 md:px-10", design.slots.body?.classes)
+  const bodyClass = designClasses(QUIZ_BODY_CLASS, design.slots.body?.classes)
   const bodyStyle = design.slots.body?.style ? ` style="${escapeAttr(design.slots.body.style)}"` : ""
   return {
     ...base,

@@ -567,6 +567,8 @@ export function studioQuizPage(options: { custom?: boolean; keep?: boolean; edit
     content = content.replace(/<style>[\s\S]*?<\/style>/, `<style>${CUSTOM_QUIZ_CSS}</style>`)
       .replace('class="w-full max-w-3xl rounded-3xl p-10"', 'class="quiz-frame w-full"')
       .replace('class="mt-8 flex flex-col items-center gap-6"', 'class="quiz-answers"')
+      // A Tailwind class no Studio template uses, so its compilation is visible.
+      .replace('<header class="text-center">', '<header class="text-center tracking-[0.3em]">')
   }
   if (options.keep) content = content.replace('id="simple-main"', 'id="simple-main" data-adt-presentation="keep"')
   if (options.edit) content = options.edit(content)

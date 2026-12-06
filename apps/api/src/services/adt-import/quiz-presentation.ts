@@ -192,11 +192,7 @@ export function setQuizDesigns(label: string, booksDir: string, keep: boolean, q
       const { state, design } = stateOf(storage, quiz.quizId)
       if (keep) {
         if (state === "kept") continue
-        // Turning a design back on restores the version that was turned off.
-        if (state === "studio" && design && resolveQuizPresentation({ ...design, mode: "imported" }).presentation) {
-          storage.putNodeData(QUIZ_PRESENTATION_NODE, quiz.quizId, { ...design, mode: "imported" })
-          continue
-        }
+        // Read again from the current source archive, never an older revision.
         const captured = captureFromBundle(source.bundle, source.revisionId, quiz.quizId, quiz.afterPageId)
         if (!captured?.ok) {
           if (quizIds) throw new QuizDesignError(`Quiz ${quiz.quizId}'s design can't be kept.`)

@@ -4,6 +4,7 @@ import path from "node:path"
 
 import { afterEach, describe, expect, it } from "vitest"
 import { Hono } from "hono"
+import { unzipSync } from "fflate"
 import { createBookStorage } from "@adt/storage"
 import { saveQuizOutput } from "@adt/pipeline"
 import { QUIZ_PRESENTATION_NODE, QuizGenerationOutput, withResolvedQuizIds } from "@adt/types"
@@ -11,6 +12,7 @@ import { QUIZ_PRESENTATION_NODE, QuizGenerationOutput, withResolvedQuizIds } fro
 import { errorHandler } from "../../../middleware/error-handler.js"
 import { createPackageRoutes } from "../../../routes/package.js"
 import { createQuizPresentationRoutes } from "../../../routes/quiz-presentations.js"
+import { createAdtPreviewRoutes } from "../../../routes/adt-preview.js"
 import { exportAdt } from "../../export-service.js"
 import { readAdtBundle } from "../bundle-reader.js"
 import { importAdtProject } from "../project-import.js"
@@ -43,6 +45,7 @@ function workspace() {
   const app = new Hono().onError(errorHandler)
     .route("/api", createPackageRoutes(root, webAssetsDir))
     .route("/api", createQuizPresentationRoutes(root))
+    .route("/api", createAdtPreviewRoutes(root, webAssetsDir))
   return { root, app }
 }
 
@@ -108,6 +111,24 @@ describe("SPEC-0030: an imported quiz's design", () => {
     // Functional classes are Studio's.
     expect(quizPage).toMatch(/class="activity-option [^"]*"/)
     expect(quizPage).toContain("2) Lava")
+  })
+
+  it("AC-11, AC-12: Preview renders a kept quiz as the export does, and both compile its classes", async () => {
+    const ws = workspace()
+    const { label } = importAdtProject(makeBundleWithQuizDesign({ custom: true }), ws.root)
+    setQuizDesigns(label, ws.root, true)
+    const { archive, quizPage } = await packageAndExport(ws, label)
+    const section = (html: string) => /<section[\s\S]*?<\/section>/.exec(html)?.[0]
+    const preview = await ws.app.request(`/api/books/${label}/adt-preview/qz001.html`)
+    expect(preview.status, await preview.clone().text()).toBe(200)
+    const previewSection = section(await preview.text())
+    expect(previewSection).toContain("tracking-[0.3em]")
+    expect(previewSection).toBe(section(quizPage))
+
+    const exportedCss = new TextDecoder().decode(unzipSync(archive)["content/tailwind_output.css"])
+    expect(exportedCss).toContain("tracking-\\[0\\.3em\\]")
+    const previewCss = await (await ws.app.request(`/api/books/${label}/adt-preview/content/tailwind_output.css`)).text()
+    expect(previewCss).toContain("tracking-\\[0\\.3em\\]")
   })
 
   it("AC-20: returns the kept design read-only", () => {
