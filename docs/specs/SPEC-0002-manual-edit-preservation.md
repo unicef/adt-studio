@@ -508,15 +508,17 @@ application changes ship in this documentation PR.
 |---|---|
 | [`AuthorshipBadge`](../../apps/studio/src/components/pipeline/components/AuthorshipBadge.tsx), used by Sectioning, TOC and Quizzes; add beside the Storyboard page controls in `StoryboardSectionDetail` | Reuse **“Edited manually”** and **“Legacy · protected”** unchanged. Generated pages show no badge; manual edits are not a new warning status |
 | [`StoryboardLandingPage`](../../apps/studio/src/components/pipeline/stages/storyboard/StoryboardLandingPage.tsx) Run/Re-run → [`useStageRunConfirmation`](../../apps/studio/src/components/pipeline/components/use-stage-run-confirmation.tsx) → existing [`CascadeResetDialog`](../../apps/studio/src/components/pipeline/components/CascadeResetDialog.tsx) | Title **“Re-run Storyboard?”**. Description **“Pages edited manually and pages made before edits were tracked are kept unless you choose to regenerate them.”** Show two page-number groups: **“Pages made before edits were tracked”**, **“Pages edited manually”**. Independently default-off boxes, Elias's exact labels: **“Also regenerate pages made before edits were tracked”** and **“Also regenerate pages edited manually”**. A group with no pages needs no active checkbox |
-| Same dialog, zero eligible work | **“No pages will be regenerated with these choices.”** Recompute after either checkbox changes; do not claim provider work, regeneration, cache reuse or freshness acceptance. Disable its run button when there is no work |
+| Same dialog, zero eligible work | **“No pages will be regenerated with these choices.”** Recompute after either checkbox changes; do not claim provider work, regeneration, cache reuse or freshness acceptance. Derive the count from the same server eligibility used by the run, including merge-invalidated pages; this amendment adds no button-disable policy |
 | [`SectionEditPanel`](../../apps/studio/src/components/pipeline/stages/storyboard/components/SectionEditPanel.tsx), existing **“Re-render section”** box with **“Optional instructions for the LLM...”**, **“Cancel”** / **“Re-render”** | Add Elias's exact manual line: **“This page has manual edits. Only this section will be replaced. The current version stays in history.”** Legacy variant: **“This page may have manual edits. Only this section will be replaced. The current version stays in history.”** The existing Re-render button submits the frozen scoped consent; no second dialog. Use **“Re-render this section”** for the trigger tooltip, removing the old promise **“Re-render (your edits will be preserved)”** where it could contradict replacement |
-| `StoryboardSectionDetail` header beside its existing `VersionPicker` for `web-rendering`; reuse [`RevertSectioningEdits`](../../apps/studio/src/components/pipeline/stages/sectioning/RevertSectioningEdits.tsx) pattern and `CascadeResetDialog` | **“Revert manual edits”**. Existing confirmation title **“Revert manual edits on page {pageNumber}?”**; adapted description **“This restores the newest earlier generated Storyboard version of this page. Your edited version stays in history. Other pages keep their edits. This page can be regenerated again.”** Reuse unavailable message **“No earlier AI-generated version is available for this page.”**, loading/error/toast behavior and the existing Revert confirm label. Reuse the established confirmation component/pattern, not a new dialog type or history screen |
+| [`ClassicActivityPanel`](../../apps/studio/src/components/pipeline/stages/storyboard/components/ClassicActivityPanel.tsx) **“Regenerate”** → `StoryboardSectionDetail.handleRerender` | For a supported protected section, open the existing `SectionEditPanel` Re-render box and use its exact warning/button above. Keep the Regenerate label; no extra dialog or new copy. Retain unsupported-action guards |
+| `StoryboardSectionDetail` header beside its existing `VersionPicker` for `web-rendering`; reuse [`RevertSectioningEdits`](../../apps/studio/src/components/pipeline/stages/sectioning/RevertSectioningEdits.tsx) pattern and `CascadeResetDialog` | **“Revert manual edits”**. Existing confirmation title **“Revert manual edits on page {pageNumber}?”**; adapted description **“This restores the newest earlier generated Storyboard version of this page. Your edited version stays in history. Other pages keep their edits. This page can be regenerated again.”** When no earlier generated baseline exists, reuse **“No earlier AI-generated version is available for this page.”** If generated history exists but none is safe to restore, use **“Earlier generated versions exist, but none can be safely restored with this page’s current sections and layout.”** Reuse loading/error/toast behavior and the existing Revert confirm label. Reuse the established confirmation component/pattern, not a new dialog type or history screen |
 | `StoryboardSectionDetail` `handleMergeCrossPage` → existing **“Confirm merge”** dialog / **“Continue”** | For each affected manual page, Elias's exact sentence with its page number: **“Page {pageNumber} has manual edits. They will be lost.”** Unknown variant: **“Page {pageNumber} may have manual edits. They will be lost.”** Keep the existing whole-two-page consequence; add **“Previous versions stay in history.”** Do not describe history as deleted |
 | Same dialog via `handleMergeSection` for a same-page merge | Scope-specific draft wording: **“Page {pageNumber} has manual edits. Edits in the sections being merged will be lost.”** Unknown: **“Page {pageNumber} may have manual edits. Edits in the sections being merged will be lost.”** Add **“Other sections keep their edits. Previous versions stay in history.”** These are the scoped adaptations of Elias's merge sentence; do not imply the rest of the page is replaced |
+| Same-page merge without a provider, existing consequence line; failed automatic rerender, existing error surface | For a protected page, replace the ordinary-stage-run guidance with **“The sections will be combined locally. When a provider is available, use Re-render on the combined section.”** On a failed automatic rerender show **“The sections were combined, but re-rendering failed. Use Re-render on the combined section to try again. Previous versions stay in history.”** Retain the combined result, siblings and page protection; do not silently swallow failure or send the user to a stage run that keeps this page |
 | Same merge dialog, existing “cannot be undone” sentence | Replace the overbroad text with **“Are you sure you want to {mergeAction}?”** followed by the existing structural consequence, scoped authorship disclosure and history sentence. Retained version history is not a promise of one-click atomic undo of both pages |
 | Existing whole-stage rerun dialog on an actual fixed/reflowable switch | No checkboxes. **“Switching layout rebuilds every page in this book's active page range. All pages are replaced only after the complete rebuild succeeds.”** **“Pages edited manually: {pageNumbers}”** when any; **“Pages made before edits were tracked: {count}”** (including zero). Keep **“Cancel”** / **“Re-run”**. The same button confirms the entire required replacement window |
 | Existing Sectioning replacement dialog | **“Replace these pages and reset their Storyboard”** and its existing manual-edit disclosure stay unchanged. This amendment adds no second consent popup to that action |
-| Existing settings **Save & Re-run**, via [`useStageSettingsBar`](../../apps/studio/src/hooks/use-stage-settings-bar.tsx) and the shared run-confirmation path | Keep the control and its existing save/admission ordering. Place the same Storyboard disclosure/choices in that confirmation path; changed receipts cannot silently broaden consent. No new prompt after ordinary Save, new settings-persistence guarantee or #1254 refusal/atomicity change |
+| Existing settings **Save & Re-run**, [`StoryboardSettings`](../../apps/studio/src/components/pipeline/stages/storyboard/StoryboardSettings.tsx) → [`useStageSettingsBar`](../../apps/studio/src/hooks/use-stage-settings-bar.tsx) | Same-layout Save & Re-run keeps today’s save-then-queue flow and adds no dialog; server default-keep protection applies. For an actual layout switch, wire and render the existing rerun dialog with the A4 copy above **before saving**; Cancel saves nothing and keeps the draft. Confirm then saves the captured settings and queues the bound full-window run. This is the narrow A4 adaptation, not current delivered behavior or a general #1254 refusal/atomicity redesign |
 
 The existing merge action menu is
 [`SectionActionsDropdown`](../../apps/studio/src/components/pipeline/stages/storyboard/components/SectionActionsDropdown.tsx).
@@ -525,7 +527,12 @@ Use the same scoped disclosure in
 `requestSectionMerge` / `requestStructuralOp` → `CascadeResetDialog` when its
 structural merge affects protected Storyboard. Keep the existing “Confirm merge”
 / “Continue” surface; no extra confirmation.
-Warnings must be computed for both cross-page participants, not only the open page.
+Warnings must be computed from fresh protection data for both cross-page
+participants, not only the open page. While either participant cannot be verified,
+keep Continue unavailable using existing **“Loading saved content…”** /
+**“Saved content could not be verified. Try again.”** wording and retry behavior.
+A failed/missing neighbor read is not proof of no protected work; a successfully
+loaded page with unknown authorship is valid legacy data, not a read failure.
 API callers must provide equivalent named consent; bypassing Studio is not an
 exception. No new warning screen is needed for a new book with no saved edits.
 
@@ -539,6 +546,19 @@ generated page (including deterministic/template/fixed generation), not necessar
 a model call. It cannot be inferred from Sectioning's tag, version numbers, cache
 hits, matching HTML or completed attempts. Opening/importing never fabricates AI
 origin or retroactively labels old pages. Keep all evidence inside the book.
+
+Define one **server-derived effective classification** for stored rendering:
+`ai`, `manual`, `unknown` or `merge-invalidated`; genuinely missing output is a
+separate existence state. This is the shared policy result, not an extra user
+badge or a client-settable override. Derive it from admitted authorship, import
+protection and valid versioned merge evidence. Raw `source: "ai"` alone is never
+sufficient across an import boundary. Import/replay must preserve manual origin
+or select protected unknown; incoming merge markers cannot grant the exception.
+The server exposes this result with the frozen scope receipt to dialogs,
+publication and later #1205 selection. Those consumers must not independently
+read raw `source` to bypass protection. A missing recipe/freshness record cannot
+turn an unknown/imported page into known AI. Tests cover imported AI claims with
+zero generation/refinement calls, including the later #1205 handoff.
 
 The server derives transitions from the admitted operation and saved delta:
 
@@ -606,6 +626,10 @@ Unprotected generated and genuinely missing pages follow **the current runner**.
 Preservation does not wait for a new freshness planner, stale-only reuse or fresh
 cache behavior. Existing AI pages may still rerender until #1205 lands. Keeping
 protected pages never clears unresolved source warnings or certifies freshness.
+Valid merge-invalidated pages appear in neither protection group and count as
+work. Dialog counts use this same effective-classification/eligibility result;
+later #1205 replaces AI-work eligibility and must update counts from that plan,
+without changing protected groups or claiming current pages will regenerate.
 
 The two boxes authorize independent frozen target sets; selecting unknown pages
 does not authorize manual pages, and vice versa. On every open/book/scope/layout
@@ -632,6 +656,17 @@ manual if it was generated/unknown. Existing custom-activity and fixed-layout
 target restrictions remain: refuse unsupported scoped work rather than expanding
 to a whole page/window. The warning is in the existing instructions box, never
 a second modal. A prompt saying “preserve edits” is not a retention guarantee.
+
+Enumerate the actual callers: `SectionEditPanel.onRerender` supplies this box;
+`ClassicActivityPanel.onRegenerate` currently calls `handleRerender()` directly.
+For a supported protected target, that Regenerate action must open the existing
+section Re-render box with its warning and optional-instructions field, then use
+that box’s button as consent. Do not create another dialog or bypass dirty, busy,
+custom-activity or fixed-layout guards. Unsupported actions stay unavailable or
+refused. `executeMergeSection` and `executeMergeCrossPage` instead use the existing
+merge confirmation and its operation-bound scope; they do not need a second box.
+Their automatic renders retain ordinary cache semantics here. #1205 owns fresh
+behavior for the explicit section Re-render action, not every internal caller.
 
 #### C. Structural merges, versioned emptiness and Revert
 
@@ -669,14 +704,23 @@ exception; `sections.length === 0`, an absent tag or a client flag does not.
 An effective editor change intentionally clearing a page makes it manual and
 removes obsolete pending-merge state; saving an untouched merge placeholder is
 still a no-op and cannot invent an edit. Successful rendering consumes that state.
-Legacy unmarked empty rendering remains unknown/protected absent reliable evidence
-of the operation; explicit unknown-page replacement remains available. Never
-rewrite historical payloads to invent that evidence.
+**Compatibility limit:** pre-tracking merges may have left unmarked empty
+rendering indistinguishable from intentional or imported empty output. Those
+records remain unknown/protected under A1, including after reopening; the legacy
+replacement box remains available. A3’s automatic refill applies to proven
+versioned merge invalidation, not guessed historical operations. No migration
+heuristic or history rewrite may invent that evidence. This follows A1’s settled
+conservative policy, not a new unresolved product question.
 
 **Same-page merge** affects the merged sections only; its uninstructed rerender
 keeps the prior page classification. A later provider failure retains the committed
 joined result, siblings and all pre-merge history. It cannot clear the whole page
-badge merely because the target section was regenerated. Where existing fixed-
+badge merely because the target section was regenerated. With no provider or a
+failed automatic rerender, the existing consequence/error surface directs the
+user to **Re-render on the combined section** once supported/provider-available.
+An ordinary stage rerun keeps this protected page, so it is not the recovery
+instruction. Replace the current swallowed `executeMergeSection` rejection with
+that visible existing error state; no structural rollback or extra dialog. Where existing fixed-
 layout rules cannot render that scope, refuse unsupported work or leave the
 disclosed source operation needing rendering; never silently broaden the render
 scope or perform a layout switch.
@@ -690,20 +734,28 @@ cross-page merge must not be repopulated by re-sectioning the PDF; render only i
 current included source, possibly a legitimately empty result. “Next run fills
 it” restores rendering coverage, not moved/deleted source content.
 
-**Revert manual edits** restores the highest earlier explicitly generated
+**Revert manual edits** restores the highest earlier effectively `ai` generated
 `web-rendering` page version eligible under current ownership/layout guards, using
 the existing version history/restore API and Sectioning's button/confirmation
-pattern. No eligible version means the existing unavailable message. Do not guess
+pattern. No earlier generated history means the existing unavailable message;
+existing but unsafe generated history uses the distinct copy above. Do not guess
 that an untagged old version is generated. Bind the selected target and current
 page pair; block during dirty drafts/mutations and preserve drafts on conflict.
 A merge-invalidated placeholder is not completed generated output, even if it
 carries a malformed/imported `ai` claim, and cannot be selected as the baseline.
-Require current owner/layout/source compatibility; do not reinterpret historical
-HTML as a new owner's rendering. The version-list restore of generated content
-has the same badge effect. Restore
-manual/unknown history with its original protection; retain every edited version.
-Existing owner-omission rules remain; no index-based reassignment, whole-window
-history-restore feature or implicit fixed/reflowable switch is introduced.
+Require the same layout kind, a safe matching positioned-tree pair when fixed,
+and no contradictory stable owner; do not reinterpret historical HTML as a new
+owner’s rendering. A source text/input/version freshness mismatch alone does
+**not** make Revert unavailable: restore a safe stale baseline, remove the badge
+and keep SPEC-0001’s existing out-of-date/coverage warnings so ordinary rerun can
+update it. Source versions still guard against concurrent changes during restore,
+not against historical staleness. A split/retirement must use existing safe owner
+projection/omission rules; never reassign history by section index or silently
+restore old Sectioning to force compatibility. If no earlier generated version
+can be projected safely with the current owners/layout, retain current output and
+show the unsafe-baseline copy. Version-list restore applies the same safety and
+badge rules. Manual/unknown history retains its protection and every edited
+version stays. No whole-window undo or implicit fixed/reflowable switch is added.
 
 #### D. Success-only rendering and layout publication
 
@@ -722,15 +774,40 @@ succeeds and all guards match may one transaction replace the entire window,
 including positioned-tree deactivation for reflowable output. Missing/failed/
 skipped/cancelled/stale pages, partial targeting or a commit failure keep the whole
 old window. No previous output means first generation, still incremental.
-Cancel before execution changes no content or active output layout. C1
-separately says cancelling a rerender choice after an explicit prompt Save keeps
-that prompt saved. It does not redefine **Save & Re-run**: current
-`useStageSettingsBar` has different paths (protected Sectioning/TOC confirmation
-before Save, ordinary Storyboard Save before queueing, and explicit rerun
-admission callbacks). Initial protected-confirmation cancellation does not save;
-a second confirmation after an acknowledged settings save does not undo that
-save. Add Storyboard disclosure in the existing shared confirmation path without
-changing save/admission ordering or #1254's refusal/atomicity policy.
+The current UI wiring does **not** already enforce A4 everywhere:
+
+- `StoryboardLandingPage` → [`LandingPageShell`](../../apps/studio/src/components/pipeline/components/LandingPageShell.tsx) calls `useStageRunConfirmation`
+  and renders its returned dialog; that hook currently reads protection only for
+  Sectioning/TOC and can bypass confirmation when no downstream confirmation is
+  required. Extend the same component to detect an actual switch and force the
+  A4 variant even when no manual pages or downstream outputs exist.
+- `StoryboardSettings` calls `useStageSettingsBar` and discards its returned
+  `{ content, busy }`. The hook’s non-protected Storyboard branch calls `apply()`
+  directly: `save()` persists prompt/template edits then configuration, followed
+  by queue/navigation. There is no Storyboard settings confirmation to reuse as
+  an already-wired path. Capture/render the hook’s existing dialog/notice content
+  and wire its busy state so the switch confirmation is visible and cannot race.
+- For **actual layout-switch Save & Re-run only**, resolve the target layout and
+  active window against the captured pending settings and current published
+  layout before any `save()` call. Show the existing A4 dialog first, with no
+  boxes. Cancel leaves persisted settings, prompts/templates, output and history
+  untouched and retains the unsaved draft. Confirm admits that exact snapshot,
+  then calls the existing save callback and queues only after acknowledgement
+  and matching receipt checks. A changed draft/scope before confirmation refreshes
+  the same dialog; mismatched acknowledged inputs refuse execution rather than
+  silently broaden consent. General post-save refusal/failure atomicity stays
+  under #1254; this amendment does not promise a new settings transaction/rollback.
+- **Ordinary same-layout Save & Re-run remains save then queue, with no new
+  dialog.** It uses default-keep server protection; explicit replacement remains
+  in the stage rerun dialog. First generation remains the current no-edit flow.
+
+Cancel at the layout-switch confirmation changes nothing; cancellation after an
+already-confirmed run starts retains prior output under the publication rules
+above. A separately completed explicit prompt Save remains saved when a later
+rerender choice is cancelled (C1). That is distinct from the unsaved switch draft.
+This narrow A4 wiring/ordering is proposed for the normal technical/product
+sign-off, not a newly reopened product question or a change to #1254's
+refusal/atomicity policy.
 
 **No pre-generation deactivation for ordinary Storyboard reruns or their whole-
 page replacement choices.** Sectioning's separately confirmed reset stays exactly
@@ -750,7 +827,9 @@ omission/coverage warnings. A failed package publication keeps the last director
 
 This delivery adds a protection/consent gate to the current runner. Later #1205
 supplies narrowed candidate selection, read-context expansion and cache policy;
-those candidates pass the same gate and carry the same frozen receipt. Reading
+those candidates consume §A’s server-derived effective classification, pass the
+same gate and carry the same frozen receipt. It must not substitute raw `source`
+for that result, including known-AI-without-recipe fallback. Reading
 protected content as context or receiving extra provider results never authorizes
 writing it. Staleness, cache misses, retry or force-fresh cannot remove protection.
 No new SPEC-0001 selection design, forced-fresh UI or provider cache mechanism is
@@ -793,14 +872,14 @@ tag implementing tests `SB-AC-n:`. Recorded product direction is not a test resu
 
 - [ ] **SB-AC-1:** Effective saved direct and Ask AI/assistant edits set server-owned page `manual`, including element font/style and mixed edits. Successful typed-instruction rerender sets manual even with identical HTML; automatic prompt text alone does not. Uninstructed section rerender, book-wide typography, carry-over and repair retain classification. Spoofed client origin cannot downgrade it; existing badges are reused.
 - [ ] **SB-AC-2:** Valid no-op saves and unchanged/unsupported Ask AI results retain selected versions/classification without content churn or freshness mutation. Save makes no provider call. Identical stale saves still conflict; canonical responses preserve successor drafts and Save & leave behavior.
-- [ ] **SB-AC-3:** Ordinary full reruns in both layouts retain manual/unknown/imported and intentionally empty protected output, without rendering/refinement calls or versions for kept pages. Malformed output is retained/diagnosed. Other generated/missing work uses current runner semantics without requiring #1205. An intentional import with an incoming `ai` claim is still protected; replay cannot bypass protection. Reopening an intact book preserves its classification.
-- [ ] **SB-AC-4:** Existing whole-stage dialog displays page numbers and the two exact independently default-off boxes; each affects only its own group. Choices reset on open/book/scope change. Zero-work copy is honest and starts no empty run. No new dialog/screen or unsaved-draft loss occurs.
+- [ ] **SB-AC-3:** Ordinary full reruns in both layouts retain manual/unknown/imported and intentionally empty protected output, without rendering/refinement calls or versions for kept pages. Malformed output is retained/diagnosed. Other generated/missing work uses current runner semantics without requiring #1205. An intentional import with an incoming `ai` claim is still protected; replay cannot bypass protection. Dialogs, publication and the #1205 handoff consume server effective classification, not raw origin flags. Reopening an intact book preserves its classification.
+- [ ] **SB-AC-4:** Existing whole-stage dialog displays page numbers and the two exact independently default-off boxes; each affects only its own group. Choices reset on open/book/scope change. Zero-work copy reflects the server eligibility and claims no regeneration/provider work when none is eligible; no new button-disable policy is required. No new dialog/screen or unsaved-draft loss occurs.
 - [ ] **SB-AC-5:** Admission, queued execution and publication enforce book/page/stable-section/version/input/protection-bound consent. Missing, duplicate, foreign, outside-window, stale/broadened or replayed requests fail without destructive writes; changed saved settings require current consent in the existing flow.
-- [ ] **SB-AC-6:** Existing section Re-render box shows the exact manual/legacy warning; its button is consent with no second dialog. Sibling content/answers and prior page protection survive uninstructed replacement; typed instructions make the page manual. Unsupported fixed/custom targets fail without scope expansion. Failed/cancelled rendering leaves the previous output.
-- [ ] **SB-AC-7:** Revert uses the existing Sectioning pattern to restore the newest earlier eligible explicit generated page, removes the badge and allows ordinary regeneration. Version-list generated restore agrees. Merge-empty/imported placeholders are not generated baselines; current source/owner/layout compatibility is required without index reassignment. No baseline shows the existing unavailable message; conflicts/dirty drafts/unsafe layout pairs are handled without losing saved edits/history/media.
-- [ ] **SB-AC-8:** Both cross-page participants are disclosed and guarded in the existing merge confirmation. Structural commit invalidates both active renderings by new versioned merge state, commits the disclosed source change, retains surviving identities/history/assets, and rerenders only those pages when supported. Post-commit failure leaves missing eligible rendering, not a protected empty dead end or silently resurrected old HTML. Same-page merge changes only merged sections, preserves siblings/badge and limits its disclosure accordingly.
-- [ ] **SB-AC-9:** A recorded merge-invalidated empty Storyboard page is filled from current source on the next run. Intentional or untracked empty rendering remains protected; arbitrary empty Sectioning stays retained by ordinary Sectioning. No inferred history deletion, moved-source duplication or client-authored exception marker is allowed.
-- [ ] **SB-AC-10:** Same-layout successful page pairs are immediately readable; later failure/Skip/cancel/stale/crash retains unpublished old pairs and committed successes. Layout switching uses the existing dialog with no boxes, complete-window disclosure/consent and atomic publication; any required-page failure retains all old pairs. First generation stays incremental. Ordinary reruns never inherit merge/Sectioning pre-generation reset semantics.
+- [ ] **SB-AC-6:** Existing section Re-render box shows the exact manual/legacy warning; its button is consent with no second dialog. Sibling content/answers and prior page protection survive uninstructed replacement; typed instructions make the page manual. ClassicActivityPanel’s supported protected Regenerate routes through that same box. Unsupported fixed/custom targets fail without scope expansion. Failed/cancelled rendering leaves the previous output.
+- [ ] **SB-AC-7:** Revert uses the existing Sectioning pattern to restore the newest earlier eligible explicit generated page, removes the badge and allows ordinary regeneration. Version-list generated restore agrees. Merge-empty/imported placeholders are not generated baselines. Safe source-stale baselines remain restorable with existing freshness warnings; conflicting owners/layout pairs cannot be reassigned. Absent versus existing-but-unsafe generated history shows the respective exact unavailable copy; conflicts/dirty drafts/unsafe layout pairs are handled without losing saved edits/history/media.
+- [ ] **SB-AC-8:** Both cross-page participants are disclosed and guarded in the existing merge confirmation; unavailable neighbor protection data fails closed without omitting its warning. Structural commit invalidates both active renderings by new versioned merge state, commits the disclosed source change, retains surviving identities/history/assets, and rerenders only those pages when supported. Post-commit failure leaves missing eligible rendering, not a protected empty dead end or silently resurrected old HTML. Same-page merge changes only merged sections, preserves siblings/badge and limits its disclosure accordingly; no-provider/failed automatic render visibly directs protected pages to section Re-render.
+- [ ] **SB-AC-9:** A recorded merge-invalidated empty Storyboard page is in neither protection group, counts as work and is filled from current source on the next run. Intentional or untracked empty rendering, including unprovable historical merge emptiness, remains protected without migration heuristics; arbitrary empty Sectioning stays retained by ordinary Sectioning. No inferred history deletion, moved-source duplication or client-authored exception marker is allowed.
+- [ ] **SB-AC-10:** Same-layout successful page pairs are immediately readable; later failure/Skip/cancel/stale/crash retains unpublished old pairs and committed successes. Layout switching uses the existing dialog with no boxes, complete-window disclosure/consent and atomic publication; any required-page failure retains all old pairs. Actual switch from Settings shows the existing dialog before saving any pending content/config; Cancel persists nothing and retains the draft. Same-layout Save & Re-run keeps save-then-queue without a new dialog. First generation stays incremental. Ordinary reruns never inherit merge/Sectioning pre-generation reset semantics.
 - [ ] **SB-AC-11:** All prior versions and referenced media remain restorable after disposable cache removal. Unaffected identities, output, activities and files remain; SPEC-0001 source freshness and SPEC-0003 coverage/owner-omission rules hold. Protected pages gain no automatic freshness acceptance. Fresh API/CLI generation stamps known origin, without asserting existing-book CLI resume safety.
 - [ ] **SB-AC-12:** Existing controls use the precise wording above, including scoped merge warnings, Revert and layout switch. All added/changed copy is translated in en/pt-BR/es/fr/sq. UI/API paths, including alternative save/merge entry points, share protection/consent. Future #1205/#956 work cannot bypass this gate; neither is a prerequisite.
 
@@ -816,29 +895,33 @@ retained history, physical assets and reader output independently.
 |---|---|---|
 | `web-rendering.test.ts`, API `pages.test.ts`, save/Ask AI/assistant and targeted service tests | SB-AC-1/2/3/6 | Element font/style versus book typography; mixed edits; no-op normalization; unsupported AI; typed/empty/whitespace/repeated instructions; identical instructed result; forged source/operation; typed versus automatically combined prompt; sibling retention |
 | `manual-edit-survival.test.ts`, stage/fixed-render and queued-task tests | SB-AC-3/4/5/11 | Both checkbox combinations independently; protected-only no-work; imports claiming AI or merge invalidation, intact-book reopen; current-runner AI/missing behavior without #1205; page/window/config/version/activity race; equal version numbers in different books; replay |
-| Storyboard `SectionEditPanel` / `StoryboardSectionDetail`, shared confirmation and badge tests | SB-AC-1/4/5/6/12 | Exact labels; one existing Re-render box/button; no stacked modal; book A→B→A, reopen, existing Save & Re-run save/cancel/admission ordering, draft races, manual versus legacy groups, no user-facing version numbers |
-| Revert/VersionPicker/guarded restore and immutable-media tests | SB-AC-7/11 | Highest earlier eligible AI version, later AI versions ignored, absent baseline/legacy, generated/manual/unknown history restores, merge placeholders excluded, current source/owner/layout/tree safety, busy/stale and successor drafts, cache cleanup |
-| Same/cross-page merge route and UI tests; Sectioning structural/ID tests | SB-AC-5/8/9/12 | Manual and unknown on either/both participants, only merged sections on same page, sibling IDs/answers, stale second page, no provider, provider failure/cancel after structural commit, restart, exact disclosure, versioned empty reason, forged/legacy empty marker, no-op Save of a merge placeholder, no PDF source refill |
+| Storyboard `SectionEditPanel` / `StoryboardSectionDetail`, shared confirmation and badge tests | SB-AC-1/4/5/6/12 | Exact labels; one existing Re-render box/button; no stacked modal; book A→B→A, reopen, actual switch confirm-before-save with Settings dialog rendered, same-layout save-then-queue without dialog, ClassicActivityPanel Regenerate, draft races, manual versus legacy groups, no user-facing version numbers |
+| Revert/VersionPicker/guarded restore and immutable-media tests | SB-AC-7/11 | Highest earlier eligible AI version, later AI versions ignored, absent baseline/legacy, generated/manual/unknown history restores, merge placeholders excluded, safe source-stale restore versus contradictory owner/layout/tree, absent versus unsafe baseline copy, busy/current-version races and successor drafts, cache cleanup |
+| Same/cross-page merge route and UI tests; Sectioning structural/ID tests | SB-AC-5/8/9/12 | Manual and unknown on either/both participants, only merged sections on same page, sibling IDs/answers, stale/unreadable second-page protection, no provider/failed same-page recovery copy, provider failure/cancel after structural commit, restart, exact disclosure, versioned empty reason excluded from both groups and counted as work, forged/legacy empty marker, no-op Save of a merge placeholder, no PDF source refill |
 | `storyboard-publication.test.ts`, Sectioning lifecycle and package/preview coverage tests | SB-AC-9/10/11 | First page visible while next slow; transaction rollback/crash/reopen/late result; both layout directions and part windows; all-window failure retention; no ordinary reset; merge exception separate from Sectioning reset; retained media and prior package |
 | Five-locale extract/compile/lint plus existing Studio walkthrough | SB-AC-4/6/7/8/10/12 | Actual existing controls, quoted/adapted copy, no new screens/dialog types, badge states after each action, imported book, zero work and layout switch |
 
 After technical/product approval, use independently reviewable implementation
 slices (split again above the repository's ~1,000-line / 25-file budget):
 
-1. **Classification and effective saves:** schema/shared write transitions,
-   no-op comparison, fresh generator stamps and existing badge; SB-AC-1/2/11.
-   Coordinate D4/#1042's shared Ask AI comparison; no legacy backfill.
-2. **Whole-stage preservation and existing dialog consent:** current runner
-   protection filter in both layouts, separate legacy/manual choices, guarded
-   full-page replacement and complete-window layout variant; SB-AC-3/4/5/10/12.
-   Works with current AI/missing selection; no #1205 dependency.
-3. **Targeted edits and Revert:** existing Re-render warning/button consent,
-   instruction classification, sibling retention, shared Revert/history controls
-   and locale copy; SB-AC-6/7/11/12. No new fresh-run behavior in this slice.
-4. **Merge reconciliation and cross-path acceptance:** scoped existing merge
-   confirmations, operation-bound two-page guard, durable versioned invalidation,
-   failed/no-provider continuation, identity/media/history matrix; SB-AC-8/9 and
-   full SB-AC-1–12 integration evidence.
+1. **Classification, merge state and effective saves:** shared server effective
+   classification/import guards, no-op comparison, fresh generator stamps and
+   durable merge-invalidation state in the same foundational slice;
+   SB-AC-1/2/3/9/11. Coordinate D4/#1042; no legacy backfill. Do not expose a badge
+   or enable new replacement paths before the whole-stage gate is integrated.
+2. **Whole-stage protection and existing dialog:** filter both layouts, consume
+   classification for groups/work counts, independent choices, guarded full-page
+   replacement and complete-window layout variant including the narrow Settings
+   confirm-before-save wiring; SB-AC-3/4/5/10/12. Enable the existing badge only
+   together with these guards. Current AI/missing selection needs no #1205.
+3. **Targeted edits and Revert:** existing section box/button and activity caller
+   routing, typed intent, sibling retention, safe stale restore versus unsafe
+   ownership/layout, shared Revert/history controls and localized copy;
+   SB-AC-6/7/11/12. No new fresh-run cache behavior in this slice.
+4. **Merge consent and cross-path acceptance:** scoped existing confirmations,
+   both-page protection reads/guards, consume the foundational merge state,
+   visible same-page recovery and cross-page refill, identity/media/history
+   matrix; SB-AC-8/9 and full SB-AC-1–12 integration evidence.
 
 These are planning slices of the one preservation delivery, not permission to
 ship an overwrite bypass between them. Until each action has its guard/disclosure,
