@@ -6,7 +6,7 @@ import type { SetupBookFactId, SetupDecided, SetupRecommendation, SetupSettingId
 import { useWizardForm } from "../../../../core/wizardForm"
 import { SETTING_NAME, SETTING_VALUE } from "../../../engine/words"
 import { plainTitle } from "../../shared/words"
-import { usesAI } from "../../shared/MethodTag"
+import { usesAI } from "../../shared/usesAI"
 import type { ScreenId } from "../screens"
 import { useBookLanguage } from "./LanguageScreen"
 import { orderedRange } from "./pageRange"

@@ -4,7 +4,7 @@ import { ArrowLeftRight, Check } from "lucide-react"
 import type { SetupRecommendation } from "@adt/types"
 import { cn } from "@/lib/utils"
 import { layoutArt } from "../../../shared/art/ConceptArt"
-import { MethodTag } from "../../../shared/MethodTag"
+import { TermTag, useTerm } from "../../../shared/TermTag"
 import { LAYOUT_AT_A_GLANCE } from "../../../shared/optionGuide"
 import { useLayoutName } from "../../../shared/layoutName"
 import type { Answers } from "../../../shared/useAnswers"
@@ -26,6 +26,9 @@ import { ANSWER_EN, QUESTION_EN } from "./forAI"
 export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; chat: Answers; file: File | null | undefined }) {
   const { i18n, t } = useLingui()
   const name = useLayoutName()
+  const termOf = useTerm()
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
+  const RENDER = "renderStrategy"
   const derived = chat.derived!
   const preset = derived.effective.preset?.value
   const { sides, body, comparison } = sidesOf(rec, derived.current, preset)
@@ -220,7 +223,7 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
               <span className="flex min-w-0 flex-col gap-1">
                 <span className="text-[15.5px] font-semibold leading-tight">{name(shown.strategy)}</span>
                 <span className="flex flex-wrap items-center gap-2 text-[12.5px] text-[var(--lc-muted)]">
-                  <MethodTag strategy={shown.strategy} />
+                  {termOf(RENDER, shown.strategy) && <TermTag>{termOf(RENDER, shown.strategy)}</TermTag>}
                   <Trans>You can change it later</Trans>
                 </span>
               </span>

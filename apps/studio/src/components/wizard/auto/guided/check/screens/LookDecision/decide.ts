@@ -1,6 +1,6 @@
 import type { SetupRecommendation, SetupTextPlacement } from "@adt/types"
 import { factsThatMatter, settingsFor, strategiesFor, type FactAnswers } from "../../../../engine/answers"
-import { usesAI } from "../../../shared/MethodTag"
+import { usesAI } from "../../../shared/usesAI"
 
 /**
  * The Look chat's rules, kept pure so they can be tested: which two layouts it is between, which

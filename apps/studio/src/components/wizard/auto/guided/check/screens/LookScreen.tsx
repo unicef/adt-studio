@@ -7,7 +7,7 @@ import { RULE_WHY, SETTING_NAME, SETTING_VALUE } from "../../../engine/words"
 import { LookChoices, type LookOption } from "../../shared/PreviewChoices"
 import { lookOf } from "../../shared/screens/look"
 import { layoutArt } from "../../shared/art/ConceptArt"
-import { MethodTag, usesAI } from "../../shared/MethodTag"
+import { usesAI } from "../../shared/usesAI"
 import { LAYOUT_AT_A_GLANCE, LAYOUT_GUIDE } from "../../shared/optionGuide"
 import { Citation } from "../../shared/Citation"
 import type { Answers } from "../../shared/useAnswers"
@@ -63,7 +63,6 @@ function LayoutPick({ rec, chat, file }: Props) {
           </>
         ) : undefined,
       art: layoutArt(v) ?? undefined,
-      tag: <MethodTag strategy={v} />,
       look: lookOf({ ...derived.effective, renderStrategy: { value: v, rule: "user" } }),
       guess: v === derived.fromAnswers.renderStrategy?.value,
     }),
@@ -93,7 +92,7 @@ function LayoutPick({ rec, chat, file }: Props) {
   )
 }
 
-/** Under the picked layout: the books it suits, how it reads on a phone, its downside, and how it's made. */
+/** Under the picked layout: the books it suits, how it reads on a phone, and its downside. */
 function AtAGlance({ strategy }: { strategy: string }) {
   const { i18n } = useLingui()
   const at = LAYOUT_AT_A_GLANCE[strategy]
@@ -131,7 +130,6 @@ function AtAGlance({ strategy }: { strategy: string }) {
           </span>
         </>
       )}
-      <MethodTag strategy={strategy} className="mt-1" />
     </span>
   )
 }

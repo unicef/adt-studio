@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
-// The macros aren't compiled under vitest; MethodTag's module uses them.
+// The macros aren't compiled under vitest; the engine's modules use them.
 vi.mock("@lingui/react/macro", () => ({ Trans: () => null, useLingui: () => ({ t: (s: TemplateStringsArray) => s.join("") }) }))
 vi.mock("@lingui/core/macro", () => ({ msg: (s: TemplateStringsArray) => ({ id: s.join("") }) }))
 
