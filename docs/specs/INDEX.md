@@ -11,7 +11,7 @@ already holds its number — check both before taking one
 | Spec      | Title                                                           | Status | Owner       | Needed by |
 |-----------|-----------------------------------------------------------------|--------|-------------|-----------|
 | SPEC-0001 | Catalog-based freshness and scoped regeneration | in-review | @ksokolovic | Block 1 |
-| [SPEC-0002](SPEC-0002-manual-edit-preservation.md) | Manual-edit preservation for translation, quiz, sectioning, TOC | approved | @ksokolovic | Block 1; #1204 Storyboard amendment: draft |
+| [SPEC-0002](SPEC-0002-manual-edit-preservation.md) | Manual-edit preservation for translation, quiz, sectioning, TOC | approved | @ksokolovic | Block 1; #1204 Storyboard amendment: in-review |
 | [SPEC-0003](SPEC-0003-sectioning-modes.md) | Sectioning modes — B1 generation preferences and safe publication | approved | @ksokolovic | Approver: @gbergengruen; Block 1; fresh CLI only; PR acceptance pending; B2 deferred |
 | SPEC-0004 | Style guide, Styles panel, token-enforced rendering             | draft  | TBD         | Block 2   |
 | SPEC-0005 | Acceptance harness over the acceptance set                      | draft  | TBD         | Block 1   |
@@ -31,7 +31,8 @@ historical, not the current PR state or evidence that their order was followed.
 This is not release verification.
 
 The [#1204 Storyboard rerun amendment](SPEC-0002-manual-edit-preservation.md#storyboard-rerun-amendment--draft-2026-12-06)
-is separately **draft**, as recorded in SPEC-0002's `amendments` front matter.
+is separately **in-review**, as recorded in SPEC-0002's `amendments` front matter.
+Its GitHub PR remains draft and the amendment is unapproved.
 The original approved status/approvers do not approve this proposal. It records
 [Elias's A1–A4 decisions supplied by Kemal on 6 December](SPEC-0002-storyboard-product-decisions-2026-12-06.md),
 with proposed technical reconciliation and unchecked SB-AC-1–12. Alexey

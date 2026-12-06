@@ -6,7 +6,7 @@ owner: "@ksokolovic"
 approvers: ["@elasticsounds"]
 issues: ["#736", "#144", "#1204"]
 prs: ["#880"]
-amendments: [{ issue: "#1204", status: draft, approvers: [] }]
+amendments: [{ issue: "#1204", status: in-review, approvers: [] }]
 adr: ""
 created: 2026-09-21
 updated: 2026-12-06
@@ -448,8 +448,9 @@ and ADR-025's publication boundaries, with no history-deletion exception.
 [Elias's A1–A4 decisions, supplied by Kemal on 6 December](SPEC-0002-storyboard-product-decisions-2026-12-06.md),
 supersede conflicting recommendations in the 2 December draft and November PDF.
 They are recorded product decisions, not fabricated public comments or approval
-of this complete amendment. The amendment remains **draft** pending the named
-reviews; original SPEC-0002 approval is separate. Merge the reviewed contract
+of this complete amendment. The amendment remains an **unapproved draft** pending
+the named reviews; original SPEC-0002 approval is separate. Its lifecycle is
+`in-review` for the open PR under the SDD process; the GitHub PR remains draft. Merge the reviewed contract
 before implementing it. The historical #880 sequencing override does not apply.
 
 Preservation is the first independent delivery. Ordinary generated/missing work
