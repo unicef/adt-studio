@@ -30,24 +30,23 @@ export function FactPick({ rec, fact, chat, file, sets, stacked }: { rec: SetupR
   // What the cards show as picked: for exercises, Yes when activities are on.
   const shown = yesNo ? yesNo.chosen : value
 
-  if (fact.ask) {
-    const other = fact.secondOpinion && fact.secondOpinion !== fact.value ? fact.secondOpinion : null
-    const order = yesNo?.order ?? [fact.value, ...(other ? [other] : []), ...FACT_OPTIONS[fact.id].filter((v) => v !== fact.value && v !== other)]
+  // The guess first (and, when asked, the second reading's answer next), then the rest; the order
+  // stays put while the user tries the others.
+  const other = fact.ask && fact.secondOpinion && fact.secondOpinion !== fact.value ? fact.secondOpinion : null
+  const order = yesNo?.order ?? [fact.value, ...(other ? [other] : []), ...FACT_OPTIONS[fact.id].filter((v) => v !== fact.value && v !== other)]
+  const choices = <PreviewChoices rec={rec} fact={fact} order={order} answers={derived.current} chosen={shown} guessValue={yesNo?.guess} onAnswer={(v) => chat.answer(fact.id, v)} file={file} labelId={labelId} />
+
+  if (fact.ask)
     return (
       <div className="flex flex-col gap-2">
         <Question id={labelId} stacked={stacked}>
           {question}
         </Question>
         {says != null && !stacked && <WizardReply says={says} className="mb-2 mt-1" />}
-        <CompactOptionsContext.Provider value="all">
-          <PreviewChoices rec={rec} fact={fact} order={order} answers={derived.current} chosen={shown} guessValue={yesNo?.guess} onAnswer={(v) => chat.answer(fact.id, v)} file={file} labelId={labelId} />
-        </CompactOptionsContext.Provider>
+        <CompactOptionsContext.Provider value="all">{choices}</CompactOptionsContext.Provider>
       </div>
     )
-  }
 
-  // The engine's pick first; the order stays put while the user tries the others.
-  const order = yesNo?.order ?? [fact.value, ...FACT_OPTIONS[fact.id].filter((v) => v !== fact.value)]
   const applies = settingsTouchedBy(rec, derived.current, fact.id)
   const touched = sets ? applies : []
   const result = touched
@@ -64,9 +63,7 @@ export function FactPick({ rec, fact, chat, file, sets, stacked }: { rec: SetupR
         <Question id={labelId} stacked={stacked}>
           {question}
         </Question>
-        <CompactOptionsContext.Provider value="all">
-          <PreviewChoices rec={rec} fact={fact} order={order} answers={derived.current} chosen={shown} guessValue={yesNo?.guess} onAnswer={(v) => chat.answer(fact.id, v)} file={file} labelId={labelId} />
-        </CompactOptionsContext.Provider>
+        <CompactOptionsContext.Provider value="all">{choices}</CompactOptionsContext.Provider>
         {result && <p className="px-1 text-[12.5px] leading-snug text-muted-foreground">{result}</p>}
       </div>
     )
@@ -87,17 +84,7 @@ export function FactPick({ rec, fact, chat, file, sets, stacked }: { rec: SetupR
       labelId={labelId}
       others
     >
-      <PreviewChoices
-        rec={rec}
-        fact={fact}
-        order={order}
-        answers={derived.current}
-        chosen={shown}
-        guessValue={yesNo?.guess}
-        onAnswer={(v) => chat.answer(fact.id, v)}
-        file={file}
-        labelId={labelId}
-      />
+      {choices}
     </SurePick>
   )
 }
