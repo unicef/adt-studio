@@ -15,6 +15,7 @@ import { createPageRoutes } from "./routes/pages.js"
 import { createDebugRoutes } from "./routes/debug.js"
 import { createGlossaryRoutes } from "./routes/glossary.js"
 import { createQuizRoutes } from "./routes/quizzes.js"
+import { createQuizPresentationRoutes } from "./routes/quiz-presentations.js"
 import { createPackageRoutes } from "./routes/package.js"
 import { createPromptRoutes } from "./routes/prompts.js"
 import { createTextCatalogRoutes } from "./routes/text-catalog.js"
@@ -123,6 +124,7 @@ app.route("/api", createGlossaryRoutes(booksDir, promptsDir, configPath))
 app.route("/api", createTocRoutes(booksDir))
 app.route("/api", createDebugRoutes(booksDir, promptsDir, configPath))
 app.route("/api", createQuizRoutes(booksDir, promptsDir, configPath))
+app.route("/api", createQuizPresentationRoutes(booksDir))
 app.route("/api", createPackageRoutes(booksDir, webAssetsDir, configPath, taskService, promptsDir))
 app.route("/api", createPromptRoutes(promptsDir, booksDir, configPath))
 app.route("/api", createTextCatalogRoutes(booksDir, promptsDir, configPath))

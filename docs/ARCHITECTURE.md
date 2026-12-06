@@ -315,6 +315,8 @@ books/
 
 The `.db` file uses entity versioning: `putNodeData()` inserts a new row with `version = MAX(version) + 1`. The sole physical-recovery exception is explicitly confirmed restoration of a damaged historical tuple to proven exact bytes with an immutable damage audit; the selected repaired entity also receives a fresh version. Arbitrary historical edits remain forbidden.
 
+An imported book's kept quiz designs (SPEC-0030) are `quiz-presentation` node rows, one item per quiz id: CSS scoped to the quiz and per-element classes, rendered on Studio's own quiz markup. They are authored content that no clear list may name (docs/INVARIANTS.md row 12).
+
 Additional book-local persistence used by SPEC-0003:
 
 | Record | Purpose and ownership |

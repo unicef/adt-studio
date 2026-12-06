@@ -24,6 +24,7 @@ import { stampImportedSpeechEvidence, type ImportedSpeechEvidenceOptions } from 
 import { getBook, listBooks } from "../book-service.js"
 import { ensureProjectIdentity } from "../project-identity.js"
 import { importedAdtRevisionDir, writeImportedAdtCurrent } from "./source.js"
+import { keepRequestedQuizDesigns } from "./quiz-presentation.js"
 
 export class AdtProjectImportError extends Error {
   constructor(message: string) {
@@ -148,6 +149,9 @@ export function importAdtProject(
       seededFeatures: readSeededImportedAdtFeatures(label, resolvedBooksDir, bundle),
       signLanguageVideoIds: readSignLanguageVideoIds(label, resolvedBooksDir),
     })
+    // A quiz page that asks to keep its design (SPEC-0030, D9) keeps it. Written
+    // after the projection record, so a replay never treats it as projected.
+    keepRequestedQuizDesigns(label, resolvedBooksDir, bundle, archive.revisionId)
     // Last write: until this marker is gone the directory stays hidden from
     // `listBooks`, so an interrupted import never leaves a usable-looking book.
     fs.rmSync(path.join(bookDir, ADT_IMPORT_IN_PROGRESS_MARKER), { force: true })

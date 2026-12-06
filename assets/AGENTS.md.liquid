@@ -80,6 +80,18 @@ To classify the whole book, read every entry in `content/pages.json` and its can
 
 A user can ask: "Audit every page for learning activities using AGENTS.md, without changing the learning content."
 
+{% if hasQuiz %}
+### Quiz pages
+
+ADT Studio rebuilds each quiz page (`qz*.html`) from its quiz data on export, so a change to a quiz page's look is dropped unless the page asks to keep it:
+
+- Change only classes and inline `style` attributes on the existing elements of the quiz `<section>`, or put CSS in a `<style>` element in `<main>`. Start every CSS selector with `#simple-main`, and use only type and class selectors, descendant or child (`>`) combinators, and `:hover`, `:focus`, `:focus-visible`, `:focus-within`, `:active`, `:checked`, `:disabled`, `::before` and `::after`.
+- Don't add, remove or move elements, change other attributes, or give one answer a different look from the others. Don't use quotes, `url()`, `attr()`, `@import`, `@font-face` or `@keyframes` in that CSS.
+- Add `data-adt-presentation="keep"` to the quiz `<section>`.
+
+Edit the question and answers in `texts.json` as for any other text: the kept design follows the current text.
+
+{% endif %}
 ## Canonical structure
 
 ```text

@@ -5,7 +5,7 @@ import { createHash } from "node:crypto"
 
 import { afterEach } from "vitest"
 import { strToU8, unzipSync, zipSync } from "fflate"
-import { adtTextFingerprint } from "@adt/pipeline"
+import { adtTextFingerprint, renderQuizHtml } from "@adt/pipeline"
 import { canonicalJson } from "@adt/types/fingerprint"
 
 import { extractAdtBundleArchiveFiles, readAdtBundle } from "../bundle-reader.js"
@@ -534,5 +534,58 @@ export function makeBundleWithFillInTheBlankAnswers(): Buffer {
   const texts = JSON.parse(new TextDecoder().decode(files["content/i18n/en/texts.json"]))
   texts.pg002_p000 = "2 + 2 = [[blank:item-1]] and 3 + 4 = [[blank:item-2]]"
   files["content/i18n/en/texts.json"] = json(texts)
+  return Buffer.from(zipSync(files))
+}
+
+/** A quiz design made only of CSS and classes on Studio's quiz markup, as the
+ * ADT Agent might repair it (SPEC-0030): a framed card, dashed answers at 16px
+ * and three answers in a row from 768px up. */
+export const CUSTOM_QUIZ_CSS = `#simple-main .quiz-frame { border: 6px double #0f766e; padding: 20px 16px; }
+#simple-main .quiz-answers { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@media (min-width: 768px) { #simple-main .quiz-answers { grid-template-columns: repeat(3, 1fr); } }
+#simple-main .activity-option { width: 100%; border: 3px dashed #0f766e; font-size: 16px; }
+#simple-main .activity-option .option-text { font-size: 16px; }`
+
+/** Studio's own quiz page for the fixed-layout bundle's qz001. */
+export function studioQuizPage(options: { custom?: boolean; keep?: boolean; edit?: (section: string) => string } = {}): string {
+  const quiz = {
+    quizId: "qz001",
+    quizIndex: 0,
+    afterPageId: "pg002",
+    pageIds: ["pg002"],
+    question: "Which rock is molten?",
+    options: [
+      { text: "1) Granite", explanation: "Not quite." },
+      { text: "2) Lava", explanation: "Correct!" },
+      { text: "3) Slate", explanation: "Try again." },
+    ],
+    answerIndex: 1,
+    reasoning: "",
+  }
+  let content = renderQuizHtml(quiz as Parameters<typeof renderQuizHtml>[0], "qz001", undefined, null)
+  if (options.custom) {
+    content = content.replace(/<style>[\s\S]*?<\/style>/, `<style>${CUSTOM_QUIZ_CSS}</style>`)
+      .replace('class="w-full max-w-3xl rounded-3xl p-10"', 'class="quiz-frame w-full"')
+      .replace('class="mt-8 flex flex-col items-center gap-6"', 'class="quiz-answers"')
+  }
+  if (options.keep) content = content.replace('id="simple-main"', 'id="simple-main" data-adt-presentation="keep"')
+  if (options.edit) content = options.edit(content)
+  return `<!doctype html><html><head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link href="./content/tailwind_output.css" rel="stylesheet">
+  </head><body><main>
+${content}
+  </main><script>window.correctAnswers = JSON.parse('{"qz001_o0":false,"qz001_o1":true,"qz001_o2":false}')</script></body></html>`
+}
+
+/** The fixed-layout export with its quiz page in Studio's markup, optionally
+ * given its own design (SPEC-0030). */
+export function makeBundleWithQuizDesign(options: Parameters<typeof studioQuizPage>[0] = {}): Buffer {
+  const files = unzipSync(makeFixedLayoutBundle())
+  files["qz001.html"] = strToU8(studioQuizPage(options))
+  // The runtime files its pages link, so the archive imports as it is.
+  files["content/tailwind_output.css"] = strToU8("/* compiled */")
+  files["assets/auto-fit.js"] = strToU8("window.__ADT_AUTO_FIT__ = true;")
+  files["assets/base.bundle.local.js"] = strToU8("window.__ADT_TEST__ = true;")
   return Buffer.from(zipSync(files))
 }

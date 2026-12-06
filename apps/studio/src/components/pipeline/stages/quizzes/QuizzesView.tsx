@@ -39,6 +39,7 @@ import {
   getQuizImageRenderState,
 } from "./lib/quizzes-image-state";
 import { QuizzesHintBanner } from "./components/QuizzesHintBanner";
+import { QuizDesignPanel } from "./components/QuizDesignPanel";
 import { QuizJumper, type QuizJumperEntry } from "./components/QuizJumper";
 import { PageLightbox } from "../../components/PageLightbox";
 import { AddQuizDialog } from "./AddQuizDialog";
@@ -570,6 +571,7 @@ export function QuizzesView({
       ) : (
         <fieldset disabled={saving || restoring || deleting} className="flex min-w-0 flex-1 flex-col border-0 p-0">
           <QuizzesHintBanner />
+          <QuizDesignPanel bookLabel={bookLabel} />
           <div className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/60 bg-background/95 px-4 py-3 backdrop-blur-md">
             <div className="relative max-w-md flex-1">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/70" />

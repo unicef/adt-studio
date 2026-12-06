@@ -924,3 +924,14 @@ export {
   SetupChatInput,
   SetupChatAnswer,
 } from "./setup-chat.js"
+
+export {
+  QUIZ_PRESENTATION_NODE,
+  QUIZ_SLOTS,
+  QuizSlot,
+  QuizMarkup,
+  QuizSlotDesign,
+  QuizPresentation,
+  QuizPresentationRefusal,
+  QUIZ_PRESENTATION_KEEP_ATTRIBUTE,
+} from "./quiz-presentation.js"

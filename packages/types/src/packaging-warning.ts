@@ -24,9 +24,13 @@ import { z } from "zod"
  * - `unreadable-page` — the exported EPUB page is not valid XHTML after the
  *   format's repairs. Its bytes are retained; `document` names the page the
  *   user should review before sharing the publication.
+ * - `quiz-design-not-used` — a quiz's kept imported design (SPEC-0030) was not
+ *   used and the quiz has Studio's design. `pageId` is the quiz id. `reference`
+ *   is the id of the quiz whose design it replaced when the quiz was
+ *   regenerated, or empty when the stored design failed its checks.
  */
 export const PackagingWarning = z.object({
-  kind: z.enum(["orphaned-rendering", "missing-storyboard", "storyboard-source-changed", "missing-asset", "unreadable-page"]),
+  kind: z.enum(["orphaned-rendering", "missing-storyboard", "storyboard-source-changed", "missing-asset", "unreadable-page", "quiz-design-not-used"]),
   pageId: z.string(),
   sectionIndex: z.number().int().optional(),
   document: z.string().max(512).optional(),

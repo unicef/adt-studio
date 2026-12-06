@@ -472,6 +472,11 @@ msgstr "{0} texts"
 msgid "{0} translations"
 msgstr "{0} translations"
 
+#. placeholder {0}: quiz.quizId
+#. placeholder {1}: quiz.replacedDesignOf ?? ""
+msgid "{0} was regenerated and replaced {1}, which had the imported design. It uses Studio's design now."
+msgstr "{0} was regenerated and replaced {1}, which had the imported design. It uses Studio's design now."
+
 #. placeholder {0}: newest.root.author_name
 #. placeholder {1}: newest.root.body
 msgid "{0}: “{1}”"
@@ -2296,6 +2301,9 @@ msgstr "An HTML page at the top of the archive isn’t in the book’s reading o
 msgid "An image is missing its data-id."
 msgstr "An image is missing its data-id."
 
+msgid "An inline style shows text or loads a file."
+msgstr "An inline style shows text or loads a file."
+
 msgid "An input needs review."
 msgstr "An input needs review."
 
@@ -2467,6 +2475,9 @@ msgstr "Apply Segmentation"
 
 msgid "Apply suggestion"
 msgstr "Apply suggestion"
+
+msgid "Apply the imported design"
+msgstr "Apply the imported design"
 
 msgid "Apply to all errors in this run"
 msgstr "Apply to all errors in this run"
@@ -6452,6 +6463,9 @@ msgstr "Hide error details"
 msgid "Hide reviewer comments"
 msgstr "Hide reviewer comments"
 
+msgid "Hide the kept design"
+msgstr "Hide the kept design"
+
 msgid "Hide toasts automatically after a delay."
 msgstr "Hide toasts automatically after a delay."
 
@@ -6884,6 +6898,9 @@ msgstr "Imported ADT project"
 msgid "Imported as its own project"
 msgstr "Imported as its own project"
 
+msgid "Imported design"
+msgstr "Imported design"
+
 msgid "Imported HTML already provides this stage's output"
 msgstr "Imported HTML already provides this stage's output"
 
@@ -6894,6 +6911,9 @@ msgstr "Imported HTML already provides this stage's output. Open it to learn mor
 #. placeholder {1}: partInfo.range.endPage
 msgid "Imported part · pages {0}–{1}"
 msgstr "Imported part · pages {0}–{1}"
+
+msgid "Imported quiz design"
+msgstr "Imported quiz design"
 
 msgid "Imported:"
 msgstr "Imported:"
@@ -7325,6 +7345,9 @@ msgstr "Keep pages whole by default, but split when distinct activity types are 
 msgid "Keep sharing"
 msgstr "Keep sharing"
 
+msgid "Keep the imported quiz design"
+msgstr "Keep the imported quiz design"
+
 msgid "Keep the printed page"
 msgstr "Keep the printed page"
 
@@ -7357,6 +7380,10 @@ msgstr "Keeps track of your shared books."
 
 msgid "Kept"
 msgstr "Kept"
+
+#. placeholder {0}: quiz.quizId
+msgid "Kept design of {0}, read-only"
+msgstr "Kept design of {0}, read-only"
 
 msgid "Kept together with their labels"
 msgstr "Kept together with their labels"
@@ -9155,6 +9182,9 @@ msgstr "Not generated"
 msgid "Not included"
 msgstr "Not included"
 
+msgid "Not kept"
+msgstr "Not kept"
+
 msgid "Not needed"
 msgstr "Not needed"
 
@@ -10843,6 +10873,11 @@ msgstr "Quiz"
 #. placeholder {0}: quiz.number
 msgid "Quiz {0}"
 msgstr "Quiz {0}"
+
+#. placeholder {0}: warning.pageId
+#. placeholder {1}: warning.reference ?? ""
+msgid "Quiz {0} replaced {1}, which had the imported design, so it uses Studio's design. You can apply the imported design to it in Quizzes."
+msgstr "Quiz {0} replaced {1}, which had the imported design, so it uses Studio's design. You can apply the imported design to it in Quizzes."
 
 #. placeholder {0}: page.pageNumber
 msgid "Quiz after page {0}"
@@ -12869,6 +12904,9 @@ msgstr "Show reviewer comments, and only the pages that have them"
 msgid "Show reviewer validation"
 msgstr "Show reviewer validation"
 
+msgid "Show the kept design"
+msgstr "Show the kept design"
+
 msgid "Show unchanged"
 msgstr "Show unchanged"
 
@@ -13536,6 +13574,9 @@ msgstr "Studio can't reach your AI provider. We'll try again as soon as you're b
 msgid "Studio couldn't open this page right now. Open it in the Storyboard to see it."
 msgstr "Studio couldn't open this page right now. Open it in the Storyboard to see it."
 
+msgid "Studio's design"
+msgstr "Studio's design"
+
 msgid "Style"
 msgstr "Style"
 
@@ -13919,6 +13960,9 @@ msgstr "The AI retypes the words, so check them for mistakes. It's slower, and o
 msgid "The AI will preserve the original style while applying your changes."
 msgstr "The AI will preserve the original style while applying your changes."
 
+msgid "The answers don't all look the same."
+msgstr "The answers don't all look the same."
+
 msgid "The application ran into an unexpected error. You can try reloading — your work in progress is saved on disk."
 msgstr "The application ran into an unexpected error. You can try reloading — your work in progress is saved on disk."
 
@@ -14123,11 +14167,21 @@ msgstr "The ideal choice for novels, focused on a clean and continuous reading e
 msgid "The import didn’t finish"
 msgstr "The import didn’t finish"
 
+msgid "The imported book has no page for this quiz."
+msgstr "The imported book has no page for this quiz."
+
 msgid "The imported HTML is the source of truth, so Extract and Sectioning are not needed. Open Storyboard to review or edit the book, then run any enhancement, localization, validation, or export feature normally."
 msgstr "The imported HTML is the source of truth, so Extract and Sectioning are not needed. Open Storyboard to review or edit the book, then run any enhancement, localization, validation, or export feature normally."
 
+msgid "The imported page uses Studio's own design."
+msgstr "The imported page uses Studio's own design."
+
 msgid "The inside cover of the book."
 msgstr "The inside cover of the book."
+
+#. placeholder {0}: refusedDesigns.map(warning => warning.pageId).join(", ")
+msgid "The kept design of {0} failed Studio's checks, so Studio's design was used."
+msgstr "The kept design of {0} failed Studio's checks, so Studio's design was used."
 
 msgid "The last date this computer knows. It can be changed once the service is back."
 msgstr "The last date this computer knows. It can be changed once the service is back."
@@ -14394,6 +14448,33 @@ msgstr "The quick brown fox jumps over the lazy dog 0123456789"
 
 msgid "The quick brown fox jumps over the lazy dog."
 msgstr "The quick brown fox jumps over the lazy dog."
+
+msgid "The quiz design couldn't be changed."
+msgstr "The quiz design couldn't be changed."
+
+msgid "The quiz page has text outside the question and answers."
+msgstr "The quiz page has text outside the question and answers."
+
+msgid "The quiz's CSS can't be read."
+msgstr "The quiz's CSS can't be read."
+
+msgid "The quiz's CSS shows text or loads a file."
+msgstr "The quiz's CSS shows text or loads a file."
+
+msgid "The quiz's CSS styles things outside the quiz."
+msgstr "The quiz's CSS styles things outside the quiz."
+
+msgid "The quiz's CSS uses a selector Studio can't keep."
+msgstr "The quiz's CSS uses a selector Studio can't keep."
+
+msgid "The quiz's CSS uses an at-rule Studio can't keep."
+msgstr "The quiz's CSS uses an at-rule Studio can't keep."
+
+msgid "The quiz's elements have attributes Studio doesn't write."
+msgstr "The quiz's elements have attributes Studio doesn't write."
+
+msgid "The quiz's elements were changed, so only Studio's structure can be used."
+msgstr "The quiz's elements were changed, so only Studio's structure can be used."
 
 msgid "The reader experience"
 msgstr "The reader experience"
@@ -14732,6 +14813,9 @@ msgstr "This book renders fixed-layout, so it keeps the original PDF fonts. Atta
 
 msgid "This book was already shared — another window may have done it. Use \"Update site\" to push your latest changes to the link you already have."
 msgstr "This book was already shared — another window may have done it. Use \"Update site\" to push your latest changes to the link you already have."
+
+msgid "This book was imported with its own quiz design. When it's kept, exported quizzes use that design, with the questions, answers and answer key from Studio. Each change is saved as a new version."
+msgstr "This book was imported with its own quiz design. When it's kept, exported quizzes use that design, with the questions, answers and answer key from Studio. Each change is saved as a new version."
 
 msgid "This book was not created from a PDF, so there is nothing to extract again."
 msgstr "This book was not created from a PDF, so there is nothing to extract again."
@@ -15727,6 +15811,9 @@ msgstr "Use section headings verbatim. Fast, deterministic, and preserves the or
 msgid "Use Spread for printed books with facing-page layouts (covers stay solo, then 2+3, 4+5, …). Use Single when each PDF page should be processed on its own."
 msgstr "Use Spread for printed books with facing-page layouts (covers stay solo, then 2+3, 4+5, …). Use Single when each PDF page should be processed on its own."
 
+msgid "Use Studio's design"
+msgstr "Use Studio's design"
+
 msgid "Use the + between pages to place the quiz"
 msgstr "Use the + between pages to place the quiz"
 
@@ -15741,6 +15828,9 @@ msgstr "Use the entire latest saved activity instead of this draft."
 
 msgid "Use the exported pages"
 msgstr "Use the exported pages"
+
+msgid "Use the imported design"
+msgstr "Use the imported design"
 
 msgid "Use the sidebar on the left to open any stage of the pipeline. Each stage has its own page where you can review its content, configure its settings, and start a run. The cards below mirror that navigation — click a card to jump straight to that stage's page."
 msgstr "Use the sidebar on the left to open any stage of the pipeline. Each stage has its own page where you can review its content, configure its settings, and start a run. The cards below mirror that navigation — click a card to jump straight to that stage's page."

@@ -135,3 +135,12 @@ it("shows unreadable EPUB pages through both completion channels without hiding 
   expect(mixed).toContain("no verified section owner")
   expect(mixed).toContain("23 page(s) may not open")
 })
+
+it("AC-9: says which regenerated quiz lost the imported design, and which kept design failed its checks (SPEC-0030)", () => {
+  const message = describePackagingWarnings([
+    { kind: "quiz-design-not-used", pageId: "qz004", reference: "qz001" },
+    { kind: "quiz-design-not-used", pageId: "qz002" },
+  ], i18n)!
+  expect(message).toContain("Quiz qz004 replaced qz001")
+  expect(message).toContain("The kept design of qz002 failed Studio's checks")
+})

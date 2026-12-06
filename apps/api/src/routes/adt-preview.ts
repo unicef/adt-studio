@@ -20,6 +20,7 @@ import {
   parseQuizId,
   resolveQuizId,
   withResolvedQuizIds,
+  QUIZ_PRESENTATION_NODE,
 } from "@adt/types"
 import {
   WebRenderingOutput,
@@ -57,6 +58,7 @@ import {
   getBaseLanguage,
   normalizeLocale,
   renderQuizHtml,
+  resolveQuizPresentation,
   buildQuizAnswers,
   buildTextCatalog,
   flattenEasyReadEntries,
@@ -810,7 +812,8 @@ export function createAdtPreviewRoutes(
       if (quizData?.quizzes) {
         for (let i = 0; i < quizData.quizzes.length; i++) {
           const quizId = resolveQuizId(quizData.quizzes[i], i)
-          allHtml += asServed(renderQuizHtml(quizData.quizzes[i], quizId, catalog)) + "\n"
+          const design = resolveQuizPresentation(storage.getLatestNodeData(QUIZ_PRESENTATION_NODE, quizId)?.data).presentation
+          allHtml += asServed(renderQuizHtml(quizData.quizzes[i], quizId, catalog, null, design)) + "\n"
         }
       }
 
@@ -1284,7 +1287,8 @@ export function createAdtPreviewRoutes(
           ? resolveQuizPalette(storage)
           : null
         const quizStyle = quizPalette ? { palette: quizPalette } : null
-        const quizHtmlContent = renderQuizHtml(quiz, pageId, catalog, quizStyle)
+        const quizDesign = resolveQuizPresentation(storage.getLatestNodeData(QUIZ_PRESENTATION_NODE, pageId)?.data).presentation
+        const quizHtmlContent = renderQuizHtml(quiz, pageId, catalog, quizStyle, quizDesign)
         // Determine page index from the manifest
       const manifest = buildPagesManifest(storage)
       const manifestIndex = manifest.findIndex((e) => e.section_id === pageId)

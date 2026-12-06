@@ -30,6 +30,7 @@ vi.mock("../../components/floating-save", () => ({
   PendingChip: ({ children }: { children: ReactNode }) => <>{children}</>,
 }))
 vi.mock("./components/QuizzesHintBanner", () => ({ QuizzesHintBanner: () => null }))
+vi.mock("./components/QuizDesignPanel", () => ({ QuizDesignPanel: () => null }))
 vi.mock("./components/QuizJumper", () => ({ QuizJumper: () => null }))
 vi.mock("./AddQuizDialog", () => ({ AddQuizDialog: () => null }))
 vi.mock("../../components/PageLightbox", () => ({ PageLightbox: () => null }))

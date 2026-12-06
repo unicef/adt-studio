@@ -474,6 +474,11 @@ msgstr "{0} tekste"
 msgid "{0} translations"
 msgstr "{0} përkthime"
 
+#. placeholder {0}: quiz.quizId
+#. placeholder {1}: quiz.replacedDesignOf ?? ""
+msgid "{0} was regenerated and replaced {1}, which had the imported design. It uses Studio's design now."
+msgstr "{0} u rikrijua dhe zëvendësoi {1}, që kishte dizajnin e importuar. Tani përdor dizajnin e Studio-s."
+
 #. placeholder {0}: newest.root.author_name
 #. placeholder {1}: newest.root.body
 msgid "{0}: “{1}”"
@@ -2298,6 +2303,9 @@ msgstr "Një faqe HTML në rrënjën e arkivit nuk është në rendin e leximit 
 msgid "An image is missing its data-id."
 msgstr "Një imazhi i mungon data-id."
 
+msgid "An inline style shows text or loads a file."
+msgstr "Një stil brenda elementit shfaq tekst ose ngarkon një skedar."
+
 msgid "An input needs review."
 msgstr "Një e dhënë hyrëse ka nevojë për rishikim."
 
@@ -2469,6 +2477,9 @@ msgstr "Apliko segmentimin"
 
 msgid "Apply suggestion"
 msgstr "Zbato sugjerimin"
+
+msgid "Apply the imported design"
+msgstr "Zbato dizajnin e importuar"
 
 msgid "Apply to all errors in this run"
 msgstr "Zbato për të gjitha gabimet e këtij ekzekutimi"
@@ -6454,6 +6465,9 @@ msgstr "Fshih detajet e gabimit"
 msgid "Hide reviewer comments"
 msgstr "Fshih komentet e rishikuesve"
 
+msgid "Hide the kept design"
+msgstr "Fshih dizajnin e ruajtur"
+
 msgid "Hide toasts automatically after a delay."
 msgstr "Fshih njoftimet automatikisht pas një vonese."
 
@@ -6886,6 +6900,9 @@ msgstr "Projekt ADT i importuar"
 msgid "Imported as its own project"
 msgstr "Importohet si projekt më vete"
 
+msgid "Imported design"
+msgstr "Dizajni i importuar"
+
 msgid "Imported HTML already provides this stage's output"
 msgstr "HTML-ja e importuar tashmë ofron rezultatin e kësaj faze"
 
@@ -6896,6 +6913,9 @@ msgstr "HTML-ja e importuar tashmë ofron rezultatin e kësaj faze. Hapeni për 
 #. placeholder {1}: partInfo.range.endPage
 msgid "Imported part · pages {0}–{1}"
 msgstr "Pjesë e importuar · faqet {0}–{1}"
+
+msgid "Imported quiz design"
+msgstr "Dizajni i importuar i kuizit"
 
 msgid "Imported:"
 msgstr "Importuar:"
@@ -7327,6 +7347,9 @@ msgstr "Mbaji faqet të plota si parazgjedhje, por ndaji kur zbulohen lloje të 
 msgid "Keep sharing"
 msgstr "Vazhdo ndarjen"
 
+msgid "Keep the imported quiz design"
+msgstr "Ruaj dizajnin e importuar të kuizit"
+
 msgid "Keep the printed page"
 msgstr "Mbaj faqen e shtypur"
 
@@ -7359,6 +7382,10 @@ msgstr "Mban shënim librat tuaj të ndarë."
 
 msgid "Kept"
 msgstr "Mbajtur"
+
+#. placeholder {0}: quiz.quizId
+msgid "Kept design of {0}, read-only"
+msgstr "Dizajni i ruajtur i {0}, vetëm për lexim"
 
 msgid "Kept together with their labels"
 msgstr "Mbahen bashkë me etiketat"
@@ -9157,6 +9184,9 @@ msgstr "Nuk u gjenerua"
 msgid "Not included"
 msgstr "Nuk përfshihet"
 
+msgid "Not kept"
+msgstr "Të paruajtura"
+
 msgid "Not needed"
 msgstr "Nuk nevojitet"
 
@@ -10845,6 +10875,11 @@ msgstr "Kuiz"
 #. placeholder {0}: quiz.number
 msgid "Quiz {0}"
 msgstr "Kuiz {0}"
+
+#. placeholder {0}: warning.pageId
+#. placeholder {1}: warning.reference ?? ""
+msgid "Quiz {0} replaced {1}, which had the imported design, so it uses Studio's design. You can apply the imported design to it in Quizzes."
+msgstr "Kuizi {0} zëvendësoi {1}, që kishte dizajnin e importuar, prandaj përdor dizajnin e Studio-s. Mund t'i zbatoni dizajnin e importuar te Kuizet."
 
 #. placeholder {0}: page.pageNumber
 msgid "Quiz after page {0}"
@@ -12871,6 +12906,9 @@ msgstr "Shfaq komentet e rishikuesve dhe vetëm faqet që i kanë"
 msgid "Show reviewer validation"
 msgstr "Shfaq validimin e rishikuesit"
 
+msgid "Show the kept design"
+msgstr "Shfaq dizajnin e ruajtur"
+
 msgid "Show unchanged"
 msgstr "Shfaq të pandryshuarat"
 
@@ -13538,6 +13576,9 @@ msgstr "Studio nuk mund të lidhet me ofruesin tuaj të AI. Do të provojmë së
 msgid "Studio couldn't open this page right now. Open it in the Storyboard to see it."
 msgstr "Studio nuk mundi ta hapë këtë faqe tani. Hapeni në Storyboard për ta parë."
 
+msgid "Studio's design"
+msgstr "Dizajni i Studio-s"
+
 msgid "Style"
 msgstr "Stili"
 
@@ -13921,6 +13962,9 @@ msgstr "IA-ja e rishkruan tekstin, ndaj kontrollojeni për gabime. Është më e
 msgid "The AI will preserve the original style while applying your changes."
 msgstr "AI do të ruajë stilin origjinal ndërkohë që aplikon ndryshimet tuaja."
 
+msgid "The answers don't all look the same."
+msgstr "Përgjigjet nuk duken të gjitha njësoj."
+
 msgid "The application ran into an unexpected error. You can try reloading — your work in progress is saved on disk."
 msgstr "Aplikacioni ndeshi një gabim të papritur. Mund të provosh të ringarkosh — puna juaj në vazhdim është ruajtur në disk."
 
@@ -14125,11 +14169,21 @@ msgstr "Zgjedhja ideale për romane, e fokusuar në një përvojë leximi të pa
 msgid "The import didn’t finish"
 msgstr "Importimi nuk përfundoi"
 
+msgid "The imported book has no page for this quiz."
+msgstr "Libri i importuar nuk ka faqe për këtë kuiz."
+
 msgid "The imported HTML is the source of truth, so Extract and Sectioning are not needed. Open Storyboard to review or edit the book, then run any enhancement, localization, validation, or export feature normally."
 msgstr "HTML-ja e importuar është burimi i së vërtetës, prandaj Nxjerrja dhe Ndarja në seksione nuk nevojiten. Hapni Storyboard për të shqyrtuar ose redaktuar librin, pastaj ekzekutoni normalisht çdo veçori përmirësimi, lokalizimi, vlefshmërimi ose eksportimi."
 
+msgid "The imported page uses Studio's own design."
+msgstr "Faqja e importuar përdor vetë dizajnin e Studio-s."
+
 msgid "The inside cover of the book."
 msgstr "Kapaku i brendshëm i librit."
+
+#. placeholder {0}: refusedDesigns.map(warning => warning.pageId).join(", ")
+msgid "The kept design of {0} failed Studio's checks, so Studio's design was used."
+msgstr "Dizajni i ruajtur i {0} nuk kaloi kontrollet e Studio-s, prandaj u përdor dizajni i Studio-s."
 
 msgid "The last date this computer knows. It can be changed once the service is back."
 msgstr "Data e fundit që njeh ky kompjuter. Mund të ndryshohet sapo shërbimi të rikthehet."
@@ -14396,6 +14450,33 @@ msgstr "Dhelpra e shpejtë kafe kërcen mbi qenin përtac 0123456789"
 
 msgid "The quick brown fox jumps over the lazy dog."
 msgstr "Dhelpra e shpejtë kafe kërcen mbi qenin dembel."
+
+msgid "The quiz design couldn't be changed."
+msgstr "Dizajni i kuizit nuk mund të ndryshohej."
+
+msgid "The quiz page has text outside the question and answers."
+msgstr "Faqja e kuizit ka tekst jashtë pyetjes dhe përgjigjeve."
+
+msgid "The quiz's CSS can't be read."
+msgstr "CSS-ja e kuizit nuk mund të lexohet."
+
+msgid "The quiz's CSS shows text or loads a file."
+msgstr "CSS-ja e kuizit shfaq tekst ose ngarkon një skedar."
+
+msgid "The quiz's CSS styles things outside the quiz."
+msgstr "CSS-ja e kuizit stilizon elemente jashtë kuizit."
+
+msgid "The quiz's CSS uses a selector Studio can't keep."
+msgstr "CSS-ja e kuizit përdor një përzgjedhës që Studio nuk mund ta ruajë."
+
+msgid "The quiz's CSS uses an at-rule Studio can't keep."
+msgstr "CSS-ja e kuizit përdor një rregull @ që Studio nuk mund ta ruajë."
+
+msgid "The quiz's elements have attributes Studio doesn't write."
+msgstr "Elementet e kuizit kanë atribute që Studio nuk i shkruan."
+
+msgid "The quiz's elements were changed, so only Studio's structure can be used."
+msgstr "Elementet e kuizit u ndryshuan, prandaj mund të përdoret vetëm struktura e Studio-s."
 
 msgid "The reader experience"
 msgstr "Përvoja e lexuesit"
@@ -14734,6 +14815,9 @@ msgstr "Ky libër shfaqet me strukturë fikse, kështu që ruan fontet origjinal
 
 msgid "This book was already shared — another window may have done it. Use \"Update site\" to push your latest changes to the link you already have."
 msgstr "Ky libër ishte tashmë i ndarë — mund ta ketë bërë një dritare tjetër. Përdorni \"Përditëso faqen\" për të dërguar ndryshimet tuaja të fundit te lidhja që keni tashmë."
+
+msgid "This book was imported with its own quiz design. When it's kept, exported quizzes use that design, with the questions, answers and answer key from Studio. Each change is saved as a new version."
+msgstr "Ky libër u importua me dizajnin e vet të kuizeve. Kur ruhet, kuizet e eksportuara përdorin atë dizajn, me pyetjet, përgjigjet dhe çelësin e përgjigjeve nga Studio. Çdo ndryshim ruhet si version i ri."
 
 msgid "This book was not created from a PDF, so there is nothing to extract again."
 msgstr "Ky libër nuk është krijuar nga një PDF, prandaj nuk ka asgjë për të nxjerrë përsëri."
@@ -15729,6 +15813,9 @@ msgstr "Përdor titujt e seksioneve fjalë për fjalë. I shpejtë, deterministi
 msgid "Use Spread for printed books with facing-page layouts (covers stay solo, then 2+3, 4+5, …). Use Single when each PDF page should be processed on its own."
 msgstr "Përdor Spread për libra të shtypur me paraqitje faqesh ballë për ballë (kopertina mbetet vetëm, pastaj 2+3, 4+5, …). Përdor Single kur çdo faqe PDF duhet të përpunohet veçmas."
 
+msgid "Use Studio's design"
+msgstr "Përdor dizajnin e Studio-s"
+
 msgid "Use the + between pages to place the quiz"
 msgstr "Përdor + ndërmjet faqeve për të vendosur kuizin"
 
@@ -15743,6 +15830,9 @@ msgstr "Përdorni të gjithë aktivitetin e fundit të ruajtur në vend të kët
 
 msgid "Use the exported pages"
 msgstr "Përdorni faqet e eksportuara"
+
+msgid "Use the imported design"
+msgstr "Përdor dizajnin e importuar"
 
 msgid "Use the sidebar on the left to open any stage of the pipeline. Each stage has its own page where you can review its content, configure its settings, and start a run. The cards below mirror that navigation — click a card to jump straight to that stage's page."
 msgstr "Përdor shiritin anësor majtas për të hapur çdo fazë të linjës. Çdo fazë ka faqen e saj ku mund të shqyrtosh përmbajtjen, të konfigurosh cilësimet dhe të nisësh një ekzekutim. Kartat më poshtë pasqyrojnë atë navigim — kliko një kartë për të kaluar direkt te faqja e asaj faze."

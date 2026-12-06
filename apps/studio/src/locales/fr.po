@@ -474,6 +474,11 @@ msgstr "{0} textes"
 msgid "{0} translations"
 msgstr "{0} traductions"
 
+#. placeholder {0}: quiz.quizId
+#. placeholder {1}: quiz.replacedDesignOf ?? ""
+msgid "{0} was regenerated and replaced {1}, which had the imported design. It uses Studio's design now."
+msgstr "{0} a été régénéré et a remplacé {1}, qui avait le design importé. Il utilise maintenant le design de Studio."
+
 #. placeholder {0}: newest.root.author_name
 #. placeholder {1}: newest.root.body
 msgid "{0}: “{1}”"
@@ -2298,6 +2303,9 @@ msgstr "Une page HTML à la racine de l’archive ne figure pas dans l’ordre d
 msgid "An image is missing its data-id."
 msgstr "Il manque le data-id d’une image."
 
+msgid "An inline style shows text or loads a file."
+msgstr "Un style en ligne affiche du texte ou charge un fichier."
+
 msgid "An input needs review."
 msgstr "Une donnée d’entrée doit être vérifiée."
 
@@ -2469,6 +2477,9 @@ msgstr "Appliquer Segmentation"
 
 msgid "Apply suggestion"
 msgstr "Appliquer la suggestion"
+
+msgid "Apply the imported design"
+msgstr "Appliquer le design importé"
 
 msgid "Apply to all errors in this run"
 msgstr "Appliquer à toutes les erreurs de cette exécution"
@@ -6454,6 +6465,9 @@ msgstr "Masquer les détails de l'erreur"
 msgid "Hide reviewer comments"
 msgstr "Masquer les commentaires des relecteurs"
 
+msgid "Hide the kept design"
+msgstr "Masquer le design conservé"
+
 msgid "Hide toasts automatically after a delay."
 msgstr "Masquer les notifications automatiquement après un délai."
 
@@ -6886,6 +6900,9 @@ msgstr "Projet ADT importé"
 msgid "Imported as its own project"
 msgstr "Importé comme un projet à part"
 
+msgid "Imported design"
+msgstr "Design importé"
+
 msgid "Imported HTML already provides this stage's output"
 msgstr "Le HTML importé fournit déjà la sortie de cette étape"
 
@@ -6896,6 +6913,9 @@ msgstr "Le HTML importé fournit déjà la sortie de cette étape. Ouvrez-le pou
 #. placeholder {1}: partInfo.range.endPage
 msgid "Imported part · pages {0}–{1}"
 msgstr "Partie importée · pages {0}–{1}"
+
+msgid "Imported quiz design"
+msgstr "Design de quiz importé"
 
 msgid "Imported:"
 msgstr "Importé :"
@@ -7327,6 +7347,9 @@ msgstr "Gardez les pages entières par défaut, mais divisez-les lorsque des typ
 msgid "Keep sharing"
 msgstr "Continuer à partager"
 
+msgid "Keep the imported quiz design"
+msgstr "Conserver le design de quiz importé"
+
 msgid "Keep the printed page"
 msgstr "Garder la page imprimée"
 
@@ -7359,6 +7382,10 @@ msgstr "Garde la trace de vos livres partagés."
 
 msgid "Kept"
 msgstr "Conservé"
+
+#. placeholder {0}: quiz.quizId
+msgid "Kept design of {0}, read-only"
+msgstr "Design conservé de {0}, en lecture seule"
 
 msgid "Kept together with their labels"
 msgstr "Gardés avec leurs légendes"
@@ -9157,6 +9184,9 @@ msgstr "Non généré"
 msgid "Not included"
 msgstr "Non inclus"
 
+msgid "Not kept"
+msgstr "Non conservés"
+
 msgid "Not needed"
 msgstr "Non requis"
 
@@ -10845,6 +10875,11 @@ msgstr "Quiz"
 #. placeholder {0}: quiz.number
 msgid "Quiz {0}"
 msgstr "Quiz {0}"
+
+#. placeholder {0}: warning.pageId
+#. placeholder {1}: warning.reference ?? ""
+msgid "Quiz {0} replaced {1}, which had the imported design, so it uses Studio's design. You can apply the imported design to it in Quizzes."
+msgstr "Le quiz {0} a remplacé {1}, qui avait le design importé : il utilise donc le design de Studio. Vous pouvez lui appliquer le design importé dans Quiz."
 
 #. placeholder {0}: page.pageNumber
 msgid "Quiz after page {0}"
@@ -12871,6 +12906,9 @@ msgstr "Afficher les commentaires des relecteurs, et uniquement les pages qui en
 msgid "Show reviewer validation"
 msgstr "Afficher la validation du réviseur"
 
+msgid "Show the kept design"
+msgstr "Afficher le design conservé"
+
 msgid "Show unchanged"
 msgstr "Afficher les inchangés"
 
@@ -13538,6 +13576,9 @@ msgstr "Studio ne parvient pas à joindre votre fournisseur d'IA. Nous réessaie
 msgid "Studio couldn't open this page right now. Open it in the Storyboard to see it."
 msgstr "Le Studio n’a pas pu ouvrir cette page pour le moment. Ouvrez-la dans le Storyboard pour la voir."
 
+msgid "Studio's design"
+msgstr "Design de Studio"
+
 msgid "Style"
 msgstr "Style"
 
@@ -13921,6 +13962,9 @@ msgstr "L'IA retape le texte, alors vérifiez qu'il n'y a pas d'erreurs. C'est p
 msgid "The AI will preserve the original style while applying your changes."
 msgstr "L'IA conservera le style original tout en appliquant vos modifications."
 
+msgid "The answers don't all look the same."
+msgstr "Les réponses n'ont pas toutes le même aspect."
+
 msgid "The application ran into an unexpected error. You can try reloading — your work in progress is saved on disk."
 msgstr "L'application a rencontré une erreur inattendue. Vous pouvez essayer de recharger — votre travail en cours est enregistré sur le disque."
 
@@ -14125,11 +14169,21 @@ msgstr "Le choix idéal pour les romans, axé sur une expérience de lecture flu
 msgid "The import didn’t finish"
 msgstr "L’import n’a pas abouti"
 
+msgid "The imported book has no page for this quiz."
+msgstr "Le livre importé n'a pas de page pour ce quiz."
+
 msgid "The imported HTML is the source of truth, so Extract and Sectioning are not needed. Open Storyboard to review or edit the book, then run any enhancement, localization, validation, or export feature normally."
 msgstr "Le HTML importé fait référence, l'extraction et le découpage en sections ne sont donc pas nécessaires. Ouvrez le scénarimage pour vérifier ou modifier le livre, puis exécutez normalement toute fonctionnalité d'amélioration, de localisation, de validation ou d'export."
 
+msgid "The imported page uses Studio's own design."
+msgstr "La page importée utilise le design de Studio."
+
 msgid "The inside cover of the book."
 msgstr "La page de garde du livre."
+
+#. placeholder {0}: refusedDesigns.map(warning => warning.pageId).join(", ")
+msgid "The kept design of {0} failed Studio's checks, so Studio's design was used."
+msgstr "Le design conservé de {0} n'a pas passé les vérifications de Studio : le design de Studio a été utilisé."
 
 msgid "The last date this computer knows. It can be changed once the service is back."
 msgstr "La dernière date connue de cet ordinateur. Elle pourra être modifiée dès que le service sera de retour."
@@ -14396,6 +14450,33 @@ msgstr "Portez ce vieux whisky au juge blond qui fume 0123456789"
 
 msgid "The quick brown fox jumps over the lazy dog."
 msgstr "Le vif renard brun saute par-dessus le chien paresseux."
+
+msgid "The quiz design couldn't be changed."
+msgstr "Le design du quiz n'a pas pu être modifié."
+
+msgid "The quiz page has text outside the question and answers."
+msgstr "La page du quiz contient du texte en dehors de la question et des réponses."
+
+msgid "The quiz's CSS can't be read."
+msgstr "Le CSS du quiz est illisible."
+
+msgid "The quiz's CSS shows text or loads a file."
+msgstr "Le CSS du quiz affiche du texte ou charge un fichier."
+
+msgid "The quiz's CSS styles things outside the quiz."
+msgstr "Le CSS du quiz met en forme des éléments hors du quiz."
+
+msgid "The quiz's CSS uses a selector Studio can't keep."
+msgstr "Le CSS du quiz utilise un sélecteur que Studio ne peut pas conserver."
+
+msgid "The quiz's CSS uses an at-rule Studio can't keep."
+msgstr "Le CSS du quiz utilise une règle @ que Studio ne peut pas conserver."
+
+msgid "The quiz's elements have attributes Studio doesn't write."
+msgstr "Les éléments du quiz ont des attributs que Studio n'écrit pas."
+
+msgid "The quiz's elements were changed, so only Studio's structure can be used."
+msgstr "Les éléments du quiz ont été modifiés : seule la structure de Studio peut être utilisée."
 
 msgid "The reader experience"
 msgstr "L'expérience du lecteur"
@@ -14734,6 +14815,9 @@ msgstr "Ce livre est rendu en mise en page fixe, il conserve donc les polices d'
 
 msgid "This book was already shared — another window may have done it. Use \"Update site\" to push your latest changes to the link you already have."
 msgstr "Ce livre était déjà partagé — une autre fenêtre l'a peut-être fait. Utilisez \"Mettre à jour le site\" pour envoyer vos dernières modifications au lien que vous avez déjà."
+
+msgid "This book was imported with its own quiz design. When it's kept, exported quizzes use that design, with the questions, answers and answer key from Studio. Each change is saved as a new version."
+msgstr "Ce livre a été importé avec son propre design de quiz. S'il est conservé, les quiz exportés utilisent ce design, avec les questions, les réponses et le corrigé de Studio. Chaque modification est enregistrée comme une nouvelle version."
 
 msgid "This book was not created from a PDF, so there is nothing to extract again."
 msgstr "Ce livre n’a pas été créé à partir d’un PDF ; il n’y a donc rien à extraire à nouveau."
@@ -15729,6 +15813,9 @@ msgstr "Utilisez les titres de section textuellement. Rapide, déterministe et p
 msgid "Use Spread for printed books with facing-page layouts (covers stay solo, then 2+3, 4+5, …). Use Single when each PDF page should be processed on its own."
 msgstr "Utilisez l'étalement pour les livres imprimés avec des mises en page en vis-à-vis (les couvertures restent seules, puis 2+3, 4+5, …). Utilisez Simple lorsque chaque page PDF doit être traitée individuellement."
 
+msgid "Use Studio's design"
+msgstr "Utiliser le design de Studio"
+
 msgid "Use the + between pages to place the quiz"
 msgstr "Utilisez le + entre les pages pour placer le quiz"
 
@@ -15743,6 +15830,9 @@ msgstr "Utilisez la dernière activité enregistrée complète à la place de ce
 
 msgid "Use the exported pages"
 msgstr "Utiliser les pages exportées"
+
+msgid "Use the imported design"
+msgstr "Utiliser le design importé"
 
 msgid "Use the sidebar on the left to open any stage of the pipeline. Each stage has its own page where you can review its content, configure its settings, and start a run. The cards below mirror that navigation — click a card to jump straight to that stage's page."
 msgstr "Utilisez la barre latérale à gauche pour ouvrir n'importe quelle étape du pipeline. Chaque étape a sa propre page où vous pouvez examiner son contenu, configurer ses paramètres et lancer une exécution. Les cartes ci-dessous reflètent cette navigation — cliquez sur une carte pour accéder directement à la page de cette étape."

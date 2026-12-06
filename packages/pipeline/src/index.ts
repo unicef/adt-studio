@@ -246,6 +246,20 @@ export {
   type ImportedQuizRecovery,
 } from "./adt-round-trip/quiz.js"
 export {
+  FUNCTIONAL_QUIZ_CLASSES,
+  QUIZ_PRESENTATION_BASE_CSS,
+  checkInlineStyle,
+  checkQuizCss,
+  checkQuizSelector,
+  isAllowedQuizClass,
+  resolveQuizPresentation,
+} from "./adt-round-trip/quiz-presentation.js"
+export {
+  captureQuizPresentation,
+  quizPresentationDiffersFromStudio,
+  type QuizPresentationCapture,
+} from "./adt-round-trip/quiz-presentation-capture.js"
+export {
   inspectImportedActivity,
   restoreImportedCustomActivityScripts,
   KNOWN_ACTIVITY_SECTION_TYPES,

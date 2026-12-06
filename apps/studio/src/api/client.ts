@@ -799,6 +799,22 @@ export interface QuizGenerationOutput {
   quizzes: QuizItem[]
 }
 
+/** An imported quiz's kept design (SPEC-0030). */
+export interface QuizDesignItem {
+  quizId: string
+  afterPageId: string
+  state: "kept" | "studio" | "none"
+  keepable: boolean
+  reason: string | null
+  replacedDesignOf: string | null
+  design: { markup: string; styles: string[]; slots: Record<string, { classes: string[]; style?: string }> } | null
+}
+
+export interface QuizDesignsResponse {
+  available: boolean
+  quizzes: QuizDesignItem[]
+}
+
 export interface QuizzesResponse {
   /** Selected history version, including an inactive quiz version. */
   historyVersion: number | null
@@ -2161,6 +2177,21 @@ export const api = {
 
   getQuizzes: (label: string) =>
     request<QuizzesResponse>(`/books/${label}/quizzes`),
+
+  getQuizDesigns: (label: string) =>
+    request<QuizDesignsResponse>(`/books/${label}/quiz-presentations`),
+
+  setQuizDesigns: (label: string, keep: boolean, quizIds?: string[]) =>
+    request<QuizDesignsResponse>(`/books/${label}/quiz-presentations`, {
+      method: "PUT",
+      body: JSON.stringify({ keep, ...(quizIds ? { quizIds } : {}) }),
+    }),
+
+  applyQuizDesign: (label: string, quizId: string, fromQuizId: string) =>
+    request<QuizDesignsResponse>(`/books/${label}/quiz-presentations/apply`, {
+      method: "POST",
+      body: JSON.stringify({ quizId, fromQuizId }),
+    }),
 
   updateQuizzes: (label: string, data: unknown) =>
     request<{ version: number }>(`/books/${label}/quizzes`, {

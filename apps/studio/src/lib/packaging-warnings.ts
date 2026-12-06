@@ -55,13 +55,21 @@ export function describePackagingWarnings(
   const unreadableTotal = unreadable.length
   const unreadableList = unreadable.slice(0, 20).join(", ")
   const unreadableMessage = unreadableTotal ? i18n._(msg`The export was built, but ${unreadableTotal} page(s) may not open in an EPUB reader. Documents affected (showing up to 20): ${unreadableList}. Review those pages before sharing.`) : ""
-  if (!ownership.length) return [coverageMessage, sourceMessage, assetMessage, unreadableMessage].filter(Boolean).join(" ") || null
+  // A kept imported quiz design (SPEC-0030) that wasn't used.
+  const designs = warnings.filter(warning => warning.kind === "quiz-design-not-used")
+  const replacedDesigns = designs.filter(warning => warning.reference)
+  const refusedDesigns = designs.filter(warning => !warning.reference)
+  const designMessage = [
+    ...replacedDesigns.map(warning => i18n._(msg`Quiz ${warning.pageId} replaced ${warning.reference ?? ""}, which had the imported design, so it uses Studio's design. You can apply the imported design to it in Quizzes.`)),
+    ...(refusedDesigns.length ? [i18n._(msg`The kept design of ${refusedDesigns.map(warning => warning.pageId).join(", ")} failed Studio's checks, so Studio's design was used.`)] : []),
+  ].join(" ")
+  if (!ownership.length) return [coverageMessage, sourceMessage, assetMessage, unreadableMessage, designMessage].filter(Boolean).join(" ") || null
   const pages = [...new Set(ownership.map((w) => w.pageId))].sort()
   const pageTotal = pages.length
   const pageList = pages.filter(page => !shownMissing.includes(page)).slice(0, 20 - shownMissing.length).join(", ") || i18n._(msg`No additional page IDs shown`)
   return [coverageMessage, sourceMessage, i18n._(
     msg`Some content was left out of the bundle: ${ownership.length} rendered section(s) on ${pageTotal} page(s) (showing up to 20): ${pageList} have no verified section owner, so they could not be included. Their content and history are retained. Review their section identities in Storyboard, then package again.`,
-  ), assetMessage, unreadableMessage].filter(Boolean).join(" ")
+  ), assetMessage, unreadableMessage, designMessage].filter(Boolean).join(" ")
 }
 
 /**

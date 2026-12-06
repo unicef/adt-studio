@@ -9,7 +9,7 @@ import { BookConfigError } from "../config.js"
 import { buildImageInventory } from "../catalog-reconciliation.js"
 import { reflowableBodyFontStyle } from "../adt-round-trip/font.js"
 import { collectElementAudioTextIds } from "../element-audio-ids.js"
-import { answerTextId, resolveQuizOptionId } from "@adt/types"
+import { answerTextId, resolveQuizOptionId, QUIZ_PRESENTATION_KEEP_ATTRIBUTE, QUIZ_PRESENTATION_NODE, type QuizPresentation, type QuizSlot } from "@adt/types"
 import { scopeLegacyActivityIds } from "../catalog-reconciliation.js"
 import { reconcileSpeechInputs } from "../speech-inputs.js"
 import { loadCoreTtsProfiles } from "../core-tts.js"
@@ -72,6 +72,7 @@ import {
 } from "../fonts-bundle.js"
 import { resolveTypographyCss } from "../typography.js"
 import { resolveQuizPalette, DEFAULT_QUIZ_PALETTE, type QuizPalette } from "../quiz-palette.js"
+import { FUNCTIONAL_QUIZ_CLASSES, QUIZ_PRESENTATION_BASE_CSS, resolveQuizPresentation } from "../adt-round-trip/quiz-presentation.js"
 import {
   readEditableActivities,
   enabledEditableActivity,
@@ -593,6 +594,7 @@ async function buildWebPackage(
     return editableActivitiesByPage.get(pageId)!
   }
 
+  const quizDesignWarnings: PackagingWarning[] = quizDesignReplacedWarnings(storage, quizData)
   for (const item of readingOrder.items) {
     await yieldToEventLoop()
     options.signal?.throwIfAborted()
@@ -605,7 +607,9 @@ async function buildWebPackage(
     const pageIndex = pageList.length + 1
 
     if (item.kind === "quiz") {
-      const quizHtmlContent = renderQuizHtml(item.quiz, item.id, catalog, quizStyle)
+      const design = resolveQuizPresentation(storage.getLatestNodeData(QUIZ_PRESENTATION_NODE, item.id)?.data)
+      if (design.refusal) quizDesignWarnings.push({ kind: "quiz-design-not-used", pageId: item.id })
+      const quizHtmlContent = renderQuizHtml(item.quiz, item.id, catalog, quizStyle, design.presentation)
       const quizPageHtml = renderPageHtml({
         content: quizHtmlContent,
         language,
@@ -1366,7 +1370,7 @@ async function buildWebPackage(
   // name a document. Quiz pages and shared files belong to no single page.
   const pageOfDocument = new Map(readingOrder.items.flatMap(item => item.kind === "quiz" ? [] : [[`${item.id}.html`, item.pageId] as const]))
   return {
-    warnings: [...orphanedRenderings, ...storyboardSourceWarnings(storage, pageIds), ...missing.map((pageId) => ({ kind: "missing-storyboard" as const, pageId }))],
+    warnings: [...orphanedRenderings, ...storyboardSourceWarnings(storage, pageIds), ...missing.map((pageId) => ({ kind: "missing-storyboard" as const, pageId })), ...quizDesignWarnings],
     pageOfDocument,
   }
 }
@@ -1994,8 +1998,26 @@ export function renderQuizHtml(
   quizId: string,
   catalog: TextCatalogOutput | undefined,
   style?: QuizStyle | null,
+  presentation?: QuizPresentation | null,
 ): string {
-  const theme = style ? bookQuizTheme(style.palette) : LEGACY_QUIZ_THEME
+  // A kept imported design (SPEC-0030) renders Studio's own markup for the
+  // design's variant, with the design's classes, inline styles and CSS in
+  // place of Studio's theme. Text, identities and the answer key are Studio's.
+  const design = presentation && resolveQuizPresentation(presentation).presentation
+  const baseTheme = design
+    ? design.markup === "book" ? bookQuizTheme(style?.palette ?? DEFAULT_QUIZ_PALETTE) : LEGACY_QUIZ_THEME
+    : style ? bookQuizTheme(style.palette) : LEGACY_QUIZ_THEME
+  const theme: QuizTheme = design ? designedQuizTheme(baseTheme, design) : baseTheme
+  /** The class attribute value of a slot: Studio's default, or with a design
+   *  Studio's functional classes plus the kept ones. */
+  const cls = (slot: QuizSlot, studio: string): string => design ? designClasses(studio, design.slots[slot]?.classes) : studio
+  const sty = (slot: QuizSlot): string => {
+    const value = design?.slots[slot]?.style
+    return value ? ` style="${escapeAttr(value)}"` : ""
+  }
+  const sectionDesign = design
+    ? `${design.slots.section?.classes.length ? `\n        class="${escapeAttr(design.slots.section.classes.join(" "))}"` : ""}${design.slots.section?.style ? `\n        style="${escapeAttr(design.slots.section.style)}"` : ""}\n        ${QUIZ_PRESENTATION_KEEP_ATTRIBUTE}="keep"`
+    : ""
   const questionId = `${quizId}_que`
   const texts = new Map<string, string>()
   if (catalog?.entries) {
@@ -2025,7 +2047,7 @@ export function renderQuizHtml(
 
     optionsHtml += `
                     <label
-                        class="${theme.optionLabelClass}"
+                        class="${cls("answer", theme.optionLabelClass)}"${sty("answer")}
                         data-activity-item="${escapeAttr(optionId)}"
                         data-explanation="${escapeAttr(expText)}"${expIdAttr}
                         tabindex="0"
@@ -2040,18 +2062,18 @@ export function renderQuizHtml(
                         />
                         <span
                             id="${escapeAttr(optionId)}-option-label"
-                            class="${theme.optionTextClass}"
+                            class="${cls("answerText", theme.optionTextClass)}"${sty("answerText")}
                             data-id="${escapeAttr(optionId)}"
                         >
                             ${escapeHtml(optionText)}
                         </span>
 
-                        <div class="${theme.feedbackClass}" aria-live="polite">
-                            <span aria-hidden="true" class="feedback-icon mr-2"></span>
-                            <span class="feedback-text"></span>
+                        <div class="${cls("feedback", theme.feedbackClass)}"${sty("feedback")} aria-live="polite">
+                            <span aria-hidden="true" class="${cls("feedbackIcon", "feedback-icon mr-2")}"${sty("feedbackIcon")}></span>
+                            <span class="${cls("feedbackText", "feedback-text")}"${sty("feedbackText")}></span>
                         </div>
 
-                        <span class="validation-mark hidden"></span>
+                        <span class="${cls("validationMark", "validation-mark hidden")}"${sty("validationMark")}></span>
                     </label>`
   }
 
@@ -2061,7 +2083,7 @@ export function renderQuizHtml(
 
 <div id="content" class="container content mx-auto w-full min-h-screen px-8 py-8 flex items-center justify-center opacity-0">
     <section
-        id="simple-main"
+        id="simple-main"${sectionDesign}
         data-section-type="activity_quiz"
         data-section-id="${escapeAttr(quizId)}"
         data-id="${escapeAttr(quizId)}"
@@ -2069,12 +2091,12 @@ export function renderQuizHtml(
         data-correct-answers='${escapeAttr(JSON.stringify(correctAnswers))}'
         data-option-explanations='${escapeAttr(JSON.stringify(explanationMapping))}'
     >
-        <div class="flex w-full flex-col items-center gap-10 px-6 py-10">
-            <div class="${theme.cardClass}">
-                <header class="${theme.headerClass}">
+        <div class="${cls("outer", "flex w-full flex-col items-center gap-10 px-6 py-10")}"${sty("outer")}>
+            <div class="${cls("card", theme.cardClass)}"${sty("card")}>
+                <header class="${cls("header", theme.headerClass)}"${sty("header")}>
                     <p
                         id="${escapeAttr(quizId)}-question-label"
-                        class="${theme.questionClass}"
+                        class="${cls("question", theme.questionClass)}"${sty("question")}
                         data-id="${escapeAttr(questionId)}"
                     >
                         ${escapeHtml(questionText)}
@@ -2082,15 +2104,15 @@ export function renderQuizHtml(
                 </header>
                 ${theme.bodyOpen}
                 <div
-                    class="mt-8 flex flex-col items-center gap-6"
+                    class="${cls("group", "mt-8 flex flex-col items-center gap-6")}"${sty("group")}
                     role="group"
                     aria-labelledby="${escapeAttr(quizId)}-question-label"
                 >
 ${optionsHtml}
                 </div>
 
-                <div class="mt-10 flex flex-col items-center gap-4">
-                    <div data-submit-target class="flex flex-wrap items-center justify-center gap-4"></div>
+                <div class="${cls("submitArea", "mt-10 flex flex-col items-center gap-4")}"${sty("submitArea")}>
+                    <div data-submit-target class="${cls("submitTarget", "flex flex-wrap items-center justify-center gap-4")}"${sty("submitTarget")}></div>
                 </div>
                 ${theme.bodyClose}
             </div>
@@ -2104,6 +2126,48 @@ ${JSON.stringify(correctAnswers)}
 <script type="application/json" id="quiz-explanations">
 ${JSON.stringify(explanationMapping)}
 </script>`
+}
+
+/**
+ * Quizzes that replaced a quiz with a kept imported design (SPEC-0030, D6): the
+ * design's quiz is no longer in the book and a quiz without a design sits where
+ * it was. The new quiz has Studio's design until "Apply the imported design".
+ */
+export function quizDesignReplacedWarnings(storage: Storage, quizData: QuizGenerationOutput | undefined): PackagingWarning[] {
+  if (!quizData) return []
+  const current = new Map(quizData.quizzes.map((quiz, index) => [resolveQuizId(quiz, index), quiz]))
+  const warnings: PackagingWarning[] = []
+  for (const designId of storage.getNodeItemIds(QUIZ_PRESENTATION_NODE)) {
+    if (current.has(designId)) continue
+    const design = resolveQuizPresentation(storage.getLatestNodeData(QUIZ_PRESENTATION_NODE, designId)?.data).presentation
+    if (!design) continue
+    for (const [quizId, quiz] of current) {
+      if (quiz.afterPageId !== design.anchor.afterPageId) continue
+      if (storage.getLatestNodeData(QUIZ_PRESENTATION_NODE, quizId)) continue
+      warnings.push({ kind: "quiz-design-not-used", pageId: quizId, reference: designId })
+    }
+  }
+  return warnings
+}
+
+function designClasses(studio: string, kept: readonly string[] | undefined): string {
+  const functional = studio.split(/\s+/).filter((name) => FUNCTIONAL_QUIZ_CLASSES.has(name))
+  return [...functional, ...(kept ?? []).filter((name) => !FUNCTIONAL_QUIZ_CLASSES.has(name))].join(" ")
+}
+
+/** The theme for a quiz with a kept design: the design's CSS after Studio's
+ *  base focus and selection rules, and the variant's wrapper for the body. */
+function designedQuizTheme(base: QuizTheme, design: QuizPresentation): QuizTheme {
+  const bodyClass = designClasses("quiz-body px-6 py-10 md:px-10", design.slots.body?.classes)
+  const bodyStyle = design.slots.body?.style ? ` style="${escapeAttr(design.slots.body.style)}"` : ""
+  return {
+    ...base,
+    styleBlock: `<style data-adt-imported-quiz-presentation>
+${QUIZ_PRESENTATION_BASE_CSS}
+${design.styles.join("\n")}
+</style>`,
+    bodyOpen: base.bodyOpen ? `<div class="${escapeAttr(bodyClass)}"${bodyStyle}>` : "",
+  }
 }
 
 export function buildQuizAnswers(quiz: Quiz, quizId: string): Record<string, boolean> {

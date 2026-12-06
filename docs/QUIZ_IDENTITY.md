@@ -106,3 +106,11 @@ bytes across web, WebPub, and EPUB output. Storage tests additionally cover
 invalidation transaction rollback and both current-row readers. A Studio
 component test exercises the real quiz view and version picker through restore,
 restore failure, and selection of an invalidation version.
+
+## Kept imported design
+
+An imported quiz's kept design (SPEC-0030, the `quiz-presentation` node) follows
+the quiz id, like its translations and recordings. A regenerated quiz with a new
+id has Studio's design; Studio warns and offers to apply the old quiz's design
+to it. New answer ids under the same quiz id keep the design, because a design
+holds nothing specific to one answer.
