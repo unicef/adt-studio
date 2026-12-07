@@ -178,6 +178,15 @@ export type SourceFinding = z.infer<typeof SourceFinding>
 export const SourcePageRollup = z.object({
   pageId: z.string(),
   pageNumber: z.number().int(),
+  /**
+   * Fingerprint of what extraction stored for this page when the version was
+   * written: the page row, the image rows extraction wrote, and the page's
+   * `positioned-text` and `extraction-debug` data. Later crops, uploads and
+   * classification decisions are not part of it. Readers compare it with storage:
+   * when a page's fingerprint differs, or the page set does, the version is out of
+   * date and is not shown as current.
+   */
+  evidenceHash: z.string(),
   textChars: z.number().int(),
   imageCount: z.number().int(),
   pageType: SourcePageType,
@@ -290,3 +299,14 @@ export const SourceAssessmentStepWarning = z.object({
   incompletePages: z.number().int(),
 })
 export type SourceAssessmentStepWarning = z.infer<typeof SourceAssessmentStepWarning>
+
+/**
+ * The Extract step's warning when the book's pages are no longer the pages the
+ * latest assessment describes. Derived on read in place of
+ * `SourceAssessmentStepWarning` and never written to `step_runs`. It carries no
+ * counts, so an out-of-date grade cannot travel with it.
+ */
+export const SourceAssessmentOutdatedStepWarning = z.object({
+  kind: z.literal("source-assessment-outdated"),
+})
+export type SourceAssessmentOutdatedStepWarning = z.infer<typeof SourceAssessmentOutdatedStepWarning>

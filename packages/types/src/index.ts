@@ -310,6 +310,7 @@ export {
   SourcePageRollup,
   SourceAssessment,
   SourceAssessmentStepWarning,
+  SourceAssessmentOutdatedStepWarning,
 } from "./source-assessment.js"
 
 export {

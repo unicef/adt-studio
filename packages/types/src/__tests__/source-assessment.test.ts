@@ -4,6 +4,7 @@ import {
   SOURCE_FINDING_KINDS,
   SOURCE_SEVERITY_ORDER,
   SourceAssessment,
+  SourceAssessmentOutdatedStepWarning,
   SourceAssessmentStepWarning,
   SourceFinding,
   SourceFindingKind,
@@ -114,6 +115,7 @@ describe("SourceAssessment", () => {
         {
           pageId: "pg001",
           pageNumber: 1,
+          evidenceHash: "3f1c0a",
           textChars: 0,
           imageCount: 1,
           pageType: "scanned",
@@ -125,6 +127,7 @@ describe("SourceAssessment", () => {
         {
           pageId: "pg002",
           pageNumber: 2,
+          evidenceHash: "9b77e2",
           textChars: 900,
           imageCount: 0,
           pageType: "digital",
@@ -169,7 +172,7 @@ describe("SourceAssessment", () => {
     expect(SourceAssessment.safeParse(without("source", "structure")).success).toBe(false)
     expect(SourceAssessment.safeParse(without("settings", "startPage")).success).toBe(false)
     expect(SourceAssessment.safeParse(without("settings", "editingLanguage")).success).toBe(false)
-    const rollup = { pageId: "pg001", pageNumber: 1, textChars: 0, imageCount: 0, pageType: "digital", kinds: [], unevaluated: [] }
+    const rollup = { pageId: "pg001", pageNumber: 1, evidenceHash: "3f1c0a", textChars: 0, imageCount: 0, pageType: "digital", kinds: [], unevaluated: [] }
     expect(SourcePageRollup.safeParse({ ...rollup, severity: null, signals: null }).success).toBe(true)
     expect(SourcePageRollup.safeParse({ ...rollup, signals: null }).success).toBe(false)
     expect(SourcePageRollup.safeParse({ ...rollup, severity: null }).success).toBe(false)
@@ -280,6 +283,54 @@ describe("source assessment constants", () => {
   })
 })
 
+describe("SourcePageRollup", () => {
+  const rollup = {
+    pageId: "pg004",
+    pageNumber: 4,
+    evidenceHash: "3f1c0a",
+    textChars: 120,
+    imageCount: 2,
+    pageType: "digital",
+    kinds: [],
+    severity: null,
+    unevaluated: [],
+    signals: null,
+  }
+
+  it("AC-43: a page rollup records the fingerprint of the page's stored extraction output", () => {
+    expect(SourcePageRollup.parse(rollup).evidenceHash).toBe("3f1c0a")
+  })
+
+  it("AC-43: a page rollup without a fingerprint, or with one that is not text, is rejected", () => {
+    const { evidenceHash: _omitted, ...withoutHash } = rollup
+    expect(SourcePageRollup.safeParse(withoutHash).success).toBe(false)
+    expect(SourcePageRollup.safeParse({ ...rollup, evidenceHash: null }).success).toBe(false)
+    expect(SourcePageRollup.safeParse({ ...rollup, evidenceHash: 42 }).success).toBe(false)
+  })
+
+  it("AC-43: an assessment whose page has no fingerprint does not parse", () => {
+    const { evidenceHash: _omitted, ...withoutHash } = rollup
+    expect(SourceAssessment.safeParse({ ...minimalAssessment(), pages: [rollup] }).success).toBe(true)
+    expect(SourceAssessment.safeParse({ ...minimalAssessment(), pages: [withoutHash] }).success).toBe(false)
+  })
+})
+
+describe("SourceAssessmentOutdatedStepWarning", () => {
+  it("AC-43: parses the warning that stands in when the pages changed after the assessment", () => {
+    expect(SourceAssessmentOutdatedStepWarning.parse({ kind: "source-assessment-outdated" })).toEqual({ kind: "source-assessment-outdated" })
+  })
+
+  it("AC-43: carries no counts, so an out-of-date grade cannot travel with it", () => {
+    const parsed = SourceAssessmentOutdatedStepWarning.parse({ kind: "source-assessment-outdated", warning: 2, critical: 1, incompletePages: 0 })
+    expect(parsed).toEqual({ kind: "source-assessment-outdated" })
+  })
+
+  it("AC-43: is a different member from the source-assessment warning", () => {
+    expect(SourceAssessmentOutdatedStepWarning.safeParse({ kind: "source-assessment", warning: 2, critical: 1, incompletePages: 0 }).success).toBe(false)
+    expect(SourceAssessmentStepWarning.safeParse({ kind: "source-assessment-outdated", warning: 2, critical: 1, incompletePages: 0 }).success).toBe(false)
+  })
+})
+
 describe("SourceAssessmentStepWarning", () => {
   it("parses the extract step's warning member", () => {
     const warning = { kind: "source-assessment", warning: 2, critical: 1, incompletePages: 0 }
@@ -297,6 +348,8 @@ describe("index exports", () => {
   it("re-exports the source assessment contract", () => {
     expect(barrel.SourceAssessment).toBe(SourceAssessment)
     expect(barrel.SourceAssessmentStepWarning).toBe(SourceAssessmentStepWarning)
+    expect(barrel.SourceAssessmentOutdatedStepWarning).toBe(SourceAssessmentOutdatedStepWarning)
+    expect(barrel.SourcePageRollup).toBe(SourcePageRollup)
     expect(barrel.SOURCE_FINDING_KINDS).toBe(SOURCE_FINDING_KINDS)
     expect(barrel.SOURCE_SEVERITY_ORDER).toBe(SOURCE_SEVERITY_ORDER)
     expect(barrel.MIN_TEXT_LAYER_CHARS).toBe(MIN_TEXT_LAYER_CHARS)
