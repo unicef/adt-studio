@@ -16,7 +16,7 @@ type Mode = "choose" | "auto" | "manual"
  * screens in `check/` and the parts in `shared/`, on the look in `core/look.css`. Its "Set it up myself" opens
  * the wizard with the PDF (and the setup so far) kept, and the wizard's back returns to Guided; a
  * wizard opened from the choice starts at its presets, and its back returns to the choice.
- * Leaving the choice is a morph (start/start.css): the assistant's option becomes its bubble, the
+ * Leaving the choice is a morph (its timing in auto/guided/guided.css): the assistant's option becomes its bubble, the
  * wizard's option grows into the wizard's page under the top bar, which stays still.
  */
 export function AddBookFlow() {
@@ -71,8 +71,8 @@ export function AddBookFlow() {
         </div>
       )}
       {mode === "manual" && (
-        // While the wizard's option grows into it, its top bar and its page are the morph's other ends (start.css).
-        <div className="flex h-full min-h-0 flex-1 flex-col" data-st-grow={growing || undefined}>
+        // While the wizard's option grows into it, its top bar and its page are the morph's other ends (guided.css).
+        <div className={cn("flex h-full min-h-0 flex-1 flex-col", growing && "[&>div>header]:[view-transition-name:st-topbar] [&>div>header+div]:[view-transition-name:st-grow]")}>
           <BookCreationWizard
             onBackFromPresets={() => {
               const back = () => {

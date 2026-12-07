@@ -15,7 +15,7 @@ export function Cover({ src, done, width, className }: { src: string | null | un
         )}
       </span>
       {done && (
-        <span aria-hidden className="gd-end-pop absolute -right-2.5 -top-2.5 grid size-8 place-items-center rounded-full bg-emerald-600 text-white shadow-md ring-[3px] ring-[var(--lc-bubble)]">
+        <span aria-hidden className="absolute -right-2.5 -top-2.5 grid size-8 place-items-center rounded-full bg-emerald-600 text-white shadow-md ring-[3px] ring-[var(--lc-bubble)] animate-gd-end-pop motion-reduce:animate-none">
           <Check className="size-4 stroke-[3]" />
         </span>
       )}

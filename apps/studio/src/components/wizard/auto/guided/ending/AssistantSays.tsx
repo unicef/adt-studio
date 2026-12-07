@@ -13,7 +13,7 @@ export function AssistantSays({ pose, hop = false, children }: { pose: "celebrat
   // A smaller picture on short windows, so step 4 still fits above the bottom bar.
   const short = useShortWindow()
   return (
-    <SpeechBubble avatar={<WizardPose pose={pose} size={short ? 68 : 88} className={cn("-mb-1 shrink-0", hop && "gd-end-hop")} />} tail="bottom" role="status" bubbleClassName="mb-3">
+    <SpeechBubble avatar={<WizardPose pose={pose} size={short ? 68 : 88} className={cn("-mb-1 shrink-0", hop && "animate-gd-end-hop motion-reduce:animate-none")} />} tail="bottom" role="status" bubbleClassName="mb-3">
       <div className="relative">{children}</div>
     </SpeechBubble>
   )

@@ -20,7 +20,7 @@ export function Confetti({ on, count = 18, spread = 110 }: { on: boolean; count?
         return (
           <span
             key={i}
-            className="gd-end-confetti absolute block rounded-[2px]"
+            className="absolute left-0 top-0 block rounded-[2px] opacity-0 animate-gd-end-confetti motion-reduce:hidden"
             style={{ width: i % 2 ? 7 : 5, height: i % 2 ? 11 : 8, background: COLORS[i % COLORS.length], "--x": `${Math.cos(a) * d}px`, "--y": `${Math.sin(a) * d * 0.7 - 40}px`, "--r": `${(i * 47) % 360}deg`, animationDelay: `${(i % 5) * 25}ms` } as CSSProperties}
           />
         )

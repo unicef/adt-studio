@@ -119,7 +119,23 @@
   --animate-finale-aurora-in: finale-aurora-in 1.4s cubic-bezier(0.19, 1, 0.22, 1) both;
   --animate-finale-sheen: finale-sheen 1.15s cubic-bezier(0.4, 0, 0.2, 1) 0.85s both;
   --animate-finale-glow: finale-glow 4.5s ease-in-out infinite;
+  /* Add Book: the start screen comes in staggered (delay per item, set inline); at Set up, a confetti
+     burst, the assistant's hop and the tick badge popping in, once. */
+  --animate-st-in: st-in 0.55s var(--lc-out) backwards;
+  --animate-gd-end-confetti: gd-end-confetti 1.25s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  --animate-gd-end-hop: gd-end-hop 0.9s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+  --animate-gd-end-pop: gd-end-pop 0.45s cubic-bezier(0.3, 0.7, 0.4, 1.4) 0.15s both;
 }
+
+@keyframes st-in { from { opacity: 0; transform: translateY(10px); } }
+/* Each bit flies to its own --x / --y / --r (set inline by Confetti). */
+@keyframes gd-end-confetti {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(0.6); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 60px)) rotate(var(--r)) scale(1); }
+}
+@keyframes gd-end-hop { 0%, 100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-16px) rotate(-4deg); } 55% { transform: translateY(0) rotate(2deg); } 70% { transform: translateY(-5px); } }
+@keyframes gd-end-pop { 0% { transform: scale(0); } 60% { transform: scale(1.2); } 100% { transform: scale(1); } }
 
 @keyframes accordion-down {
   from {

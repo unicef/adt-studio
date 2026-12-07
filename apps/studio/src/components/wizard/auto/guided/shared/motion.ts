@@ -31,7 +31,7 @@ let morphing = 0
  * Runs `update` as a morph: the old and new states are snapshotted around it and animated between.
  * While a dialog is on screen the change just happens (close the dialog first, then morph).
  * `tag` is the value of <html>'s data-gd-morph while it runs, so a morph can carry its own timing
- * (the start screen's, `start`, in start/start.css). Resolves once the morph has finished (at once
+ * (the start screen's, `start`, also in guided.css). Resolves once the morph has finished (at once
  * when it just happened).
  */
 export function morph(update: () => void, tag = ""): Promise<void> {
