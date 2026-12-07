@@ -1,4 +1,3 @@
-/** Used when a PDF's name has nothing a book name can keep (e.g. only non-Latin letters). */
 const FALLBACK_LABEL = "book"
 
 /** A book name from the PDF's name: accents dropped (ção → cao), anything else not allowed becomes a dash. */
@@ -11,6 +10,8 @@ export function suggestLabel(file: File) {
     .replace(/[^a-zA-Z0-9._-]/g, "-")
     .replace(/^[^a-zA-Z0-9]+/, "")
     .slice(0, 64)
+    // Windows drops trailing dots from folder names, so "story." would be the folder "story".
+    .replace(/\.+$/, "")
 }
 
 /** Names are unique ignoring case, as the name field checks them. */

@@ -15495,7 +15495,7 @@ msgid "Use as template"
 msgstr "Përdor si shabllon"
 
 msgid "Use at most 255 characters."
-msgstr "Përdor jo më shumë se 255 karaktere."
+msgstr "Përdorni jo më shumë se 255 karaktere."
 
 msgid "Use Liquid syntax to interpolate variables, loop over arrays, and conditionally include instructions in this prompt."
 msgstr "Përdor sintaksën Liquid për të interpoluar variabla, për të iteruar mbi array dhe për të përfshirë udhëzime me kusht në këtë prompt."

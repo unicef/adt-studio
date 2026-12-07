@@ -13,6 +13,9 @@ export function useSuggestedLabel() {
   const form = useWizardForm()
   const { data: books } = useBooks()
   const pending = useRef<{ file: File; label: string } | null>(null)
+  // Read at call time: a pick confirmed later (e.g. from the replace-PDF dialog) sees the loaded library.
+  const latest = useRef(books)
+  latest.current = books
 
   useEffect(() => {
     const picked = pending.current
@@ -26,10 +29,11 @@ export function useSuggestedLabel() {
 
   return useCallback(
     (file: File) => {
-      const label = suggestUniqueLabel(file, books ? labelsOf(books) : [])
-      pending.current = books ? null : { file, label }
+      const loaded = latest.current
+      const label = suggestUniqueLabel(file, loaded ? labelsOf(loaded) : [])
+      pending.current = loaded ? null : { file, label }
       form.setFieldValue("label", label)
     },
-    [books, form],
+    [form],
   )
 }

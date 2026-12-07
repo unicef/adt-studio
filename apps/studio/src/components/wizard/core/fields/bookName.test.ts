@@ -38,3 +38,9 @@ describe("the name field's check", () => {
     expect(createProjectLabelSchema([]).safeParse("a".repeat(256)).success).toBe(false)
   })
 })
+
+describe("a filled-in name ending in dots", () => {
+  it("drops them, so it can't be another book's folder on Windows", () => {
+    expect(suggestLabel(pdf("story..pdf"))).toBe("story")
+  })
+})

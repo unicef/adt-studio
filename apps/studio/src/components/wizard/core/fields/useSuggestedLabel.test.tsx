@@ -50,6 +50,20 @@ describe("useSuggestedLabel", () => {
     expect(form.state.values.label).toBe("my-story")
   })
 
+  it("checks a pick against the library loaded since the hook last rendered", () => {
+    books = undefined
+    const { rerender } = render(<Host />)
+    const stale = suggest
+    books = [{ label: "story" }]
+    rerender(<Host />)
+    act(() => {
+      const file = pdf("story.pdf")
+      form.setFieldValue("file", file)
+      stale(file)
+    })
+    expect(form.state.values.label).toBe("story-2")
+  })
+
   it("doesn't rename once the library is loaded, even when the book itself joins it", () => {
     books = []
     const { rerender } = render(<Host />)

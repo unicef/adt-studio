@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom"
 import { useStore } from "@tanstack/react-form"
 import { Trans } from "@lingui/react/macro"
 import { ProjectNameField } from "@/components/wizard/core/fields/ProjectNameField"
@@ -17,18 +18,18 @@ export function NameField({ onEnter, readOnly = false }: { onEnter?: () => void;
   )
 }
 
-/** Whether the book can be created (a valid, unique Project Name); when it can't, `create` shows why under the name field and focuses it. */
 export function useCreate(onCreate: () => void) {
   const form = useWizardForm()
-  const { data: books } = useBooks()
+  const { data: books, isError } = useBooks()
   const label = useStore(form.store, (s) => s.values.label)
   const ok = createProjectLabelSchema(books?.map((b: { label: string }) => b.label) ?? []).safeParse(label).success
   return () => {
-    if (ok) onCreate()
-    else {
-      // The field's check runs on typing only, so a filled-in name nobody edited shows no error until this.
-      void form.validateField("label", "change")
-      document.getElementById(PROJECT_NAME_INPUT_ID)?.focus()
-    }
+    // Not before the library has loaded: the name couldn't be checked against it (unless it failed; the server still refuses a taken name).
+    if (!books && !isError) return
+    if (ok) return onCreate()
+    // The field's check runs on typing only, so a filled-in name nobody edited shows no error until this.
+    // Rendered before focusing, so a screen reader reads the error with the field.
+    flushSync(() => void form.validateField("label", "change"))
+    document.getElementById(PROJECT_NAME_INPUT_ID)?.focus()
   }
 }
