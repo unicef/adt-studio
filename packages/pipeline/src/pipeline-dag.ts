@@ -136,7 +136,7 @@ import { runAccessibilityAssessment } from "./accessibility-assessment.js"
 import { sectioningConfigInputs } from "./generation-config.js"
 import { loadBookConfig, loadBookConfigOverrides } from "./config.js"
 import { nullProgress, type Progress } from "./progress.js"
-import { processWithConcurrency } from "./concurrency.js"
+import { processWithConcurrency, createSemaphore } from "./concurrency.js"
 import { runPipelineDAG, type StepExecutor, type PipelineDAGResult } from "./dag.js"
 
 const DEFAULT_METADATA_PAGES = 3
@@ -1001,10 +1001,27 @@ async function runAdmittedFullPipeline(
       if (translationEntries.length === 0) return
       const translationConfig = buildCatalogTranslationConfig(config, language)
       const model = getModel(translationConfig.modelId)
+      const slots = createSemaphore(effectiveConcurrency)
+      const translationModel: LLMModel = {
+        ...model,
+        generateObject: request => slots.run(() => model.generateObject(request), options.signal),
+      }
+      const batchProgress = new Map<string, { completed: number; total: number }>()
       translationConfig.promptSignature = promptEngine.fingerprint(translationConfig.promptName, { modelId: translationConfig.modelId })
-      await processItems(targetLanguages, effectiveConcurrency, async (lang) => {
+      await processItems(targetLanguages, targetLanguages.length, async (lang) => {
         const previous = storage.getLatestNodeData("text-catalog-translation", lang)?.data as TextCatalogOutput | undefined
-        const output = await translateCatalog({ entries: translationEntries, language: lang, config: translationConfig, llmModel: model, previous, references: captureOutputReferences(storage, "translation", lang) })
+        const output = await translateCatalog({ entries: translationEntries, language: lang, config: translationConfig, llmModel: translationModel, previous, references: captureOutputReferences(storage, "translation", lang),
+          concurrency: effectiveConcurrency, signal: options.signal,
+          onProgress(completed, total) {
+            batchProgress.set(lang, { completed, total })
+            if (batchProgress.size !== targetLanguages.length) return
+            const counts = [...batchProgress.values()]
+            const done = counts.reduce((sum, count) => sum + count.completed, 0)
+            const all = counts.reduce((sum, count) => sum + count.total, 0)
+            p.emit({ type: "step-progress", step: "catalog-translation", message: `${done}/${all}`, page: done, totalPages: all })
+          },
+        })
+        options.signal?.throwIfAborted()
         if (output !== previous) storage.putNodeData("text-catalog-translation", lang, output)
       })
     })
