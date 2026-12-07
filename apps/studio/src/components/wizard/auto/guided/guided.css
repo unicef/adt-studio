@@ -92,6 +92,8 @@
    lines that are also in the card's hover and in Explain the options give way, and a pick's long
    name takes a smaller size. */
 [data-gd-tight] .gd-optional { display: none !important; }
+/* Laid out at a change's end sizes for a moment, to fit them before it animates (check/SurePick.tsx). */
+[data-gd-measuring], [data-gd-measuring] * { transition: none !important; }
 @media (min-width: 1024px) { [data-gd-tight] .gd-pick-title { font-size: 26px; } }
 
 /* Between Check screens: the new screen slides in from the side the flow went (data-dir), and in

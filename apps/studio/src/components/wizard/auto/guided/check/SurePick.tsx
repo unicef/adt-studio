@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { flushSync } from "react-dom"
 import { Trans } from "@lingui/react/macro"
 import { Check } from "lucide-react"
 import type { SetupRecommendation } from "@adt/types"
@@ -13,6 +14,7 @@ import type { Look } from "../shared/screens/look"
 import { TermLabel } from "../shared/TermTag"
 import { Fold, OthersToggle, RESCALE, RESCALE_MS } from "./OtherOptions"
 import { UNDER_REPLY, useCheckSays, WizardReply } from "./WizardReply"
+import { PAGE, REFIT, RESCALING, SQUEEZE, TIGHT } from "../layout/useSqueeze"
 
 /** The book as it would come out with the current picks, on one of the user's pages. */
 export function Picture({ rec, look, page, file, className }: { rec: SetupRecommendation; look: Look; page: number; file: File | null | undefined; className?: string }) {
@@ -59,9 +61,38 @@ export function SurePick({ picture, pictureKey, label, title, term, hint, result
   // The picture's height eases only while the options open or close: easing it while useSqueeze
   // fits the page to the window would make the two chase each other forever.
   const [rescaling, setRescaling] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
   const toggle = () => {
-    setRescaling(true)
-    setOpen((o) => !o)
+    const next = !open
+    const page = root.current?.closest<HTMLElement>(PAGE)
+    if (!page) {
+      setRescaling(true)
+      setOpen(next)
+      return
+    }
+    // The page fits the window by shrinking its pictures (useSqueeze), and the open and closed
+    // layouts need different amounts. Fit the end layout first, unpainted, then animate to it, so
+    // the pictures and the options reach their final places together instead of snapping after.
+    const squeeze = () => [page.style.getPropertyValue(SQUEEZE), page.hasAttribute(TIGHT)] as const
+    const restore = ([v, tight]: readonly [string, boolean]) => {
+      page.style.setProperty(SQUEEZE, v)
+      page.toggleAttribute(TIGHT, tight)
+    }
+    const from = squeeze()
+    page.setAttribute("data-gd-measuring", "")
+    flushSync(() => setOpen(next))
+    page.dispatchEvent(new Event(REFIT))
+    const to = squeeze()
+    flushSync(() => setOpen(!next))
+    restore(from)
+    void page.offsetHeight
+    page.removeAttribute("data-gd-measuring")
+    void page.offsetHeight
+    flushSync(() => {
+      setRescaling(true)
+      setOpen(next)
+    })
+    restore(to)
   }
   useEffect(() => {
     if (!rescaling) return
@@ -111,7 +142,7 @@ export function SurePick({ picture, pictureKey, label, title, term, hint, result
       </section>
   )
   return (
-    <div data-pick className="flex flex-col gap-5">
+    <div ref={root} data-pick {...{ [RESCALING]: rescaling || undefined }} className="flex flex-col gap-5">
       {label && (
         <h2 id={labelId} className={QUESTION}>
           {label}
