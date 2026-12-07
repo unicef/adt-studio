@@ -1310,7 +1310,7 @@ export function StoryboardSectionDetail({
   const handleMergeSection = async (direction: "next" | "prev") => {
     if (restoringRef.current || merging || dirty || renderingDirty || saving || storyboardRunning) return
     try {
-      const prepared = await prepareMerge(pageId, sectionIndex, direction, false, page.versions.sectioning ?? 0)
+      const prepared = await prepareMerge(pageId, sectionIndex, direction, false, page)
       const neighbor = sectioningData?.sections[sectionIndex + (direction === "next" ? 1 : -1)]
       const custom = [section?.sectionType, neighbor?.sectionType].some(type => type?.startsWith("activity_custom"))
       const supported = !isFixedLayout && !custom
@@ -1330,7 +1330,7 @@ export function StoryboardSectionDetail({
   const handleMergeCrossPage = async (direction: "next" | "prev") => {
     if (restoringRef.current || merging || dirty || renderingDirty || saving || storyboardRunning) return
     try {
-      const prepared = await prepareMerge(pageId, sectionIndex, direction, true, page.versions.sectioning ?? 0)
+      const prepared = await prepareMerge(pageId, sectionIndex, direction, true, page)
       setConfirmMerge({
         action: () => executeMergeCrossPage(direction, prepared.consent, prepared.targetBaseVersion),
         label: direction === "prev" ? t`merge this section into the last section of the previous page` : t`merge this section into the first section of the next page`,

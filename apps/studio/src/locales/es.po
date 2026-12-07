@@ -10628,6 +10628,18 @@ msgstr "Re-renderizar sección"
 msgid "Re-render this section"
 msgstr "Re-renderizar esta sección"
 
+msgid "Re-rendering both pages may change the activities' layouts and answer keys."
+msgstr "Volver a renderizar ambas páginas puede cambiar la disposición y las claves de respuestas de las actividades."
+
+msgid "Re-rendering both pages will discard custom activities' interactive grading scripts. To keep them, edit via \"View HTML source\" instead of merging."
+msgstr "Volver a renderizar ambas páginas eliminará los scripts de evaluación interactiva de las actividades personalizadas. Para conservarlos, edita mediante \"Ver código fuente HTML\" en lugar de combinar."
+
+msgid "Re-rendering the combined section may change the activity's layout and answer key."
+msgstr "Volver a renderizar la sección combinada puede cambiar la disposición y la clave de respuestas de la actividad."
+
+msgid "Re-rendering the combined section will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
+msgstr "Volver a renderizar la sección combinada eliminará el script de evaluación interactiva de la actividad personalizada. Para conservarlo, edita mediante \"Ver código fuente HTML\" en lugar de combinar."
+
 msgid "Re-rendering..."
 msgstr "Volviendo a renderizar..."
 
@@ -14064,6 +14076,9 @@ msgstr "El contenido guardado cambió. Tu borrador se conserva. Actualiza y revi
 
 msgid "The saved translation review is stale. Run Review again for the visible translations."
 msgstr "La revisión de traducción guardada está obsoleta. Vuelve a ejecutar Revisar para las traducciones visibles."
+
+msgid "The section could not be updated or rendered. Reload the page and try again. Saved content stays in history."
+msgstr "No se pudo actualizar ni renderizar la sección. Recarga la página e inténtalo de nuevo. El contenido guardado permanece en el historial."
 
 msgid "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 msgstr "La sección se editó después de la conversión: usa «Reconstruir desde la página» para actualizar los pasos."

@@ -187,14 +187,12 @@ export function assertStoryboardRenderRequest(storage: Storage, snapshot: Storyb
   }
   if (origin.kind === "unprune" && origin.scope === "section") {
     if (page.exists && (!prior.success || !prior.data.sections.length)) throw refuse()
-    // A saved empty entry is intentional output. Missing entries may be filled
-    // only when no retained version ever supplied output for that stable owner.
-    const history = storage.getAllNodeVersions("web-rendering", page.pageId)
-    for (const row of history) {
-      if (row.data === null) continue // A historical reset is not retained HTML.
-      const parsed = WebRenderingOutput.safeParse(row.data)
-      if (!parsed.success || parsed.data.sections.some(s => !renderedSectionId(s) || sectionIds.includes(renderedSectionId(s)!))) throw refuse()
-    }
+    // Only selected output is replacement authority. An older version may
+    // contain HTML intentionally omitted by a later run while this owner was
+    // pruned. Keep that history, but do not mistake it for selected content.
+    // A selected blank entry or ambiguous owner still cannot prove absence.
+    const owners = prior.success ? prior.data.sections.map(renderedSectionId) : []
+    if (owners.some(id => !id || sectionIds.includes(id)) || new Set(owners).size !== owners.length) throw refuse()
     return
   }
   throw refuse()

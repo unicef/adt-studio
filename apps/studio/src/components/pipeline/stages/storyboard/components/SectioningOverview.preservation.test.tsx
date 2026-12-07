@@ -16,11 +16,13 @@ vi.mock("./ImageCropDialog", () => ({ ImageCropDialog: () => null, pageBoundsToC
 vi.mock("./AiImageDialog", () => ({ AiImageDialog: () => null }))
 import { SectioningOverview } from "./SectioningOverview"
 afterEach(() => { cleanup(); vi.resetAllMocks() })
-function mount(html: string | undefined) {
+function mount(html: string | undefined, activity?: { page: "p1" | "p2"; index: number; type: string }) {
   const sections = [1, 2].map(n => ({ sectionId: `p1_sec00${n}`, sectionType: "text_only", isPruned: n === 1, pageNumber: 1, nodes: [], backgroundColor: "white", textColor: "black" }))
   const page = { pageId: "p1", pageNumber: 1, versions: { sectioning: 1, rendering: 1 }, sectioningTree: { source: "manual", sections }, rendering: { source: "manual", sections: html === undefined ? [] : [{ sectionId: "p1_sec001", sectionIndex: 99, sectionType: "text_only", html, reasoning: "" }] } } as PageDetail
-  calls.page.mockResolvedValue(page); calls.save.mockResolvedValue({ sectioningVersion: 2 }); calls.render.mockResolvedValue({ taskId: "fill" }); calls.merge.mockResolvedValue({}); calls.cross.mockResolvedValue({ sourcePageId: "p1", targetPageId: "p2" })
-  calls.protection.mockResolvedValue({ storyboardProtection: { inputReceipt: "snapshot", layoutSwitch: false, pages: [{ pageId: "p1", pageNumber: 1, exists: true, classification: "manual", sourceVersion: 1, sectionIds: sections.map(s => s.sectionId) }, { pageId: "p2", pageNumber: 2, exists: true, classification: "unknown", sourceVersion: 1, sectionIds: ["p2_sec001"] }] } })
+  const neighbor = { ...page, pageId: "p2", pageNumber: 2, sectioningTree: { ...page.sectioningTree!, sections: [1, 2].map(n => ({ ...sections[0], sectionId: `p2_sec00${n}`, isPruned: false })) }, rendering: { sections: [] } } as PageDetail
+  if (activity) (activity.page === "p1" ? page : neighbor).sectioningTree!.sections[activity.index].sectionType = activity.type
+  calls.page.mockImplementation(async (_book, id) => id === "p1" ? page : neighbor); calls.save.mockResolvedValue({ sectioningVersion: 2 }); calls.render.mockResolvedValue({ taskId: "fill" }); calls.merge.mockResolvedValue({}); calls.cross.mockResolvedValue({ sourcePageId: "p1", targetPageId: "p2" })
+  calls.protection.mockResolvedValue({ storyboardProtection: { inputReceipt: "snapshot", layoutSwitch: false, pages: [{ pageId: "p1", pageNumber: 1, exists: true, classification: "manual", sourceVersion: 1, renderingVersion: 1, sectionIds: sections.map(s => s.sectionId) }, { pageId: "p2", pageNumber: 2, exists: true, classification: "unknown", sourceVersion: 1, renderingVersion: 1, sectionIds: ["p2_sec001", "p2_sec002"] }] } })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   render(<QueryClientProvider client={client}><SectioningOverview bookLabel="book" pages={[{ pageId: "p1", pageNumber: 1, sectionCount: 2 }, { pageId: "p2", pageNumber: 2, sectionCount: 0 }] as PageSummaryItem[]} /></QueryClientProvider>)
   return client
@@ -81,5 +83,25 @@ it("SB-AC-6.10: a rejected missing-only fill retains the committed unprune and m
     expect(recovered).toMatchObject({ sectioning: admitted.sectioning, renderingInSync: false, baseVersion: 2 })
     expect(recovered).not.toHaveProperty("rendering")
     expect(calls.render).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(calls.error).toHaveBeenCalledWith(expect.stringContaining("Reload the page and try again")))
+  } finally { client.clear() }
+})
+
+it.each(["p1", "p2"] as const)("SB-AC-8.1: Overview warns about a custom sibling on %s before cross-page merge", async page => {
+  const client = mount("retained", { page, index: page === "p1" ? 0 : 1, type: "activity_custom" })
+  try {
+    fireEvent.click(await screen.findByText("Cross 1"))
+    await screen.findByText("Continue")
+    expect(screen.getByText(/Page 1 has manual edits/).textContent).toContain("will discard custom activities' interactive grading scripts")
+    expect(calls.cross).not.toHaveBeenCalled()
+  } finally { client.clear() }
+})
+it.each(["activity_multiple_choice", "activity_custom"])("SB-AC-8.6: Overview warns only for supported same-page activity replacement (%s)", async type => {
+  const client = mount("retained", { page: "p1", index: 1, type })
+  try {
+    fireEvent.click(await screen.findByText("Merge 0"))
+    await screen.findByText("Continue")
+    expect(screen.getByText(/Page 1 has manual edits/).textContent?.includes("activity's layout and answer key")).toBe(type === "activity_multiple_choice")
+    expect(calls.merge).not.toHaveBeenCalled()
   } finally { client.clear() }
 })

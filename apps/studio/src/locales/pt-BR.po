@@ -10628,6 +10628,18 @@ msgstr "Rerrenderizar seção"
 msgid "Re-render this section"
 msgstr "Rerrenderizar esta seção"
 
+msgid "Re-rendering both pages may change the activities' layouts and answer keys."
+msgstr "Renderizar novamente as duas páginas pode alterar os layouts e os gabaritos das atividades."
+
+msgid "Re-rendering both pages will discard custom activities' interactive grading scripts. To keep them, edit via \"View HTML source\" instead of merging."
+msgstr "Renderizar novamente as duas páginas descartará os scripts de avaliação interativa das atividades personalizadas. Para mantê-los, edite em \"Ver código-fonte HTML\" em vez de mesclar."
+
+msgid "Re-rendering the combined section may change the activity's layout and answer key."
+msgstr "Renderizar novamente a seção mesclada pode alterar o layout e o gabarito da atividade."
+
+msgid "Re-rendering the combined section will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
+msgstr "Renderizar novamente a seção mesclada descartará o script de avaliação interativa da atividade personalizada. Para mantê-lo, edite em \"Ver código-fonte HTML\" em vez de mesclar."
+
 msgid "Re-rendering..."
 msgstr "Rerrenderizando..."
 
@@ -14064,6 +14076,9 @@ msgstr "O conteúdo salvo mudou. Seu rascunho foi mantido. Atualize e revise as 
 
 msgid "The saved translation review is stale. Run Review again for the visible translations."
 msgstr "A revisão de tradução salva está desatualizada. Execute a revisão novamente para as traduções visíveis."
+
+msgid "The section could not be updated or rendered. Reload the page and try again. Saved content stays in history."
+msgstr "Não foi possível atualizar ou renderizar a seção. Recarregue a página e tente novamente. O conteúdo salvo permanece no histórico."
 
 msgid "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 msgstr "A seção foi editada após a conversão — use “Reconstruir a partir da página” para atualizar os passos."

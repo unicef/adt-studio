@@ -347,7 +347,7 @@ function SectioningPageSession({
 
   const requestGuardedMerge = async (sectionIndex: number, direction: "next" | "prev", crossPage: boolean) => {
     try {
-      const prepared = await prepareMerge(pageId, sectionIndex, direction, crossPage, page.versions.sectioning ?? 0)
+      const prepared = await prepareMerge(pageId, sectionIndex, direction, crossPage, page)
       const mergeAction = crossPage ? direction === "prev" ? t`merge this section into the last section of the previous page` : t`merge this section into the first section of the next page` : direction === "prev" ? t`merge with previous section` : t`merge with next section`
       const entries = page.rendering?.sections.filter(s => s.sectionIndex === sectionIndex || s.sectionIndex === sectionIndex + (direction === "next" ? 1 : -1)) ?? []
       const sourceTypes = page.sectioningTree?.sections.filter((_s, i) => i === sectionIndex || i === sectionIndex + (direction === "next" ? 1 : -1)).map(s => s.sectionType) ?? []

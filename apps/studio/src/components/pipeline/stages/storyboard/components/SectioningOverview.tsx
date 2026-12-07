@@ -122,7 +122,7 @@ export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: Se
 
   const requestMerge = async (page: PageDetail, sectionIndex: number, direction: "prev" | "next", crossPage: boolean) => {
     try {
-      const prepared = await prepareMerge(page.pageId, sectionIndex, direction, crossPage, page.versions.sectioning ?? 0)
+      const prepared = await prepareMerge(page.pageId, sectionIndex, direction, crossPage, page)
       const mergeAction = crossPage ? direction === "prev" ? t`merge this section into the last section of the previous page` : t`merge this section into the first section of the next page` : direction === "prev" ? t`merge with previous section` : t`merge with next section`
       const entries = page.rendering?.sections.filter(s => s.sectionIndex === sectionIndex || s.sectionIndex === sectionIndex + (direction === "next" ? 1 : -1)) ?? []
       const sourceTypes = page.sectioningTree?.sections.filter((_s, i) => i === sectionIndex || i === sectionIndex + (direction === "next" ? 1 : -1)).map(s => s.sectionType) ?? []
@@ -205,6 +205,10 @@ export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: Se
         })
     },
     onSuccess: (_data, vars) => invalidatePages(vars.pageId),
+    onError: (_error, vars) => {
+      invalidatePages(vars.pageId)
+      toast.error(t`The section could not be updated or rendered. Reload the page and try again. Saved content stays in history.`)
+    },
   })
 
   const isMutating = storyboardRunning || mergeMutation.isPending || mergeCrossPageMutation.isPending || cloneMutation.isPending || deleteMutation.isPending || togglePruneMutation.isPending

@@ -10630,6 +10630,18 @@ msgstr "Ri-renderizo seksionin"
 msgid "Re-render this section"
 msgstr "Ri-renderizo këtë seksion"
 
+msgid "Re-rendering both pages may change the activities' layouts and answer keys."
+msgstr "Rirenderimi i të dyja faqeve mund të ndryshojë paraqitjen dhe përgjigjet e sakta të aktiviteteve."
+
+msgid "Re-rendering both pages will discard custom activities' interactive grading scripts. To keep them, edit via \"View HTML source\" instead of merging."
+msgstr "Rirenderimi i të dyja faqeve do të heqë skriptet interaktive të vlerësimit të aktiviteteve të personalizuara. Për t’i ruajtur, redaktoni përmes \"Shiko burimin HTML\" në vend që t’i bashkoni."
+
+msgid "Re-rendering the combined section may change the activity's layout and answer key."
+msgstr "Rirenderimi i seksionit të bashkuar mund të ndryshojë paraqitjen dhe përgjigjet e sakta të aktivitetit."
+
+msgid "Re-rendering the combined section will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
+msgstr "Rirenderimi i seksionit të bashkuar do të heqë skriptin interaktiv të vlerësimit të aktivitetit të personalizuar. Për ta ruajtur, redaktoni përmes \"Shiko burimin HTML\" në vend që t’i bashkoni."
+
 msgid "Re-rendering..."
 msgstr "Po ri-renderizohet..."
 
@@ -14066,6 +14078,9 @@ msgstr "Përmbajtja e ruajtur ka ndryshuar. Drafti juaj ruhet. Rifreskoni dhe sh
 
 msgid "The saved translation review is stale. Run Review again for the visible translations."
 msgstr "Rishikimi i ruajtur i përkthimit është i vjetëruar. Ekzekutoni Rishikimin përsëri për përkthimet e dukshme."
+
+msgid "The section could not be updated or rendered. Reload the page and try again. Saved content stays in history."
+msgstr "Seksioni nuk mund të përditësohej ose të renderohej. Ringarkoni faqen dhe provoni përsëri. Përmbajtja e ruajtur mbetet në historik."
 
 msgid "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 msgstr "Seksioni u ndryshua pas konvertimit — përdor «Rindërto nga faqja» për të rifreskuar hapat."
