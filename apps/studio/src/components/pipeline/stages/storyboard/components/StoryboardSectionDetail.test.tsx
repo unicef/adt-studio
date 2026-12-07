@@ -905,7 +905,7 @@ it.each([[false, 7], [true, 7], [false, 1], [true, 1]] as const)("reconciles act
   } finally { mounted.unmount(); client.clear() }
 })
 
-it.each([undefined, "Make this shorter"])("SB-AC-6.3; SB-AC-6.4: Classic Regenerate uses the existing box and sends typed text only as explicit intent (%s)", async instruction => {
+it.each([undefined, "Make this shorter"])("AC-20f: SB-AC-6.3; SB-AC-6.4: Classic Regenerate uses the existing box and sends typed text only as explicit intent (%s)", async instruction => {
   state.realQuery = true
   state.editableQuery = { data: { activities: { "0": { ...savedStepper, enabled: false } }, version: 1, paletteAccent: "#2563EB" } }
   const page = activityPage()

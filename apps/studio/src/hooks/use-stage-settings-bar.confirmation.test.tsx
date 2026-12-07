@@ -351,7 +351,7 @@ function mountStoryboard(settings = true) {
   const tree = (book = "a") => <QueryClientProvider client={client}><TooltipProvider><SettingsDirtyTabsProvider><FloatingSaveProvider>{settings ? <StoryboardSettingsHarness book={book} /> : <StoryboardRunHarness />}</FloatingSaveProvider></SettingsDirtyTabsProvider></TooltipProvider></QueryClientProvider>
   const view = render(tree()); return (book: string) => view.rerender(tree(book))
 }
-it("SB-AC-10.3; SB-AC-10.5: Storyboard layout Settings confirms before any Save, Cancel is inert, then queues only its acknowledged receipt", async () => {
+it("AC-27d: AC-27e: SB-AC-10.3; SB-AC-10.5: Storyboard layout Settings confirms before any Save, Cancel is inert, then queues only its acknowledged receipt", async () => {
   const preview = storyboardSnapshot()
   previewStoryboard.mockResolvedValue(preview)
   vi.mocked(api.getStepStatus).mockResolvedValue({ storyboardProtection: preview } as never)
@@ -368,7 +368,7 @@ it("SB-AC-10.3; SB-AC-10.5: Storyboard layout Settings confirms before any Save,
   expect(state.save).toHaveBeenCalledWith(expect.objectContaining({ action: "layout-switch", pages: preview.pages }))
   expect(state.queue).toHaveBeenCalledWith(expect.objectContaining({ storyboardConsent: expect.objectContaining({ inputReceipt: "c".repeat(64), pages: preview.pages }) }))
 })
-it("SB-AC-10.6: Storyboard same-layout Save & Re-run retains its existing Save then queue behavior", async () => {
+it("AC-27c: SB-AC-10.6: Storyboard same-layout Save & Re-run retains its existing Save then queue behavior", async () => {
   const snapshot = storyboardSnapshot(false)
   previewStoryboard.mockResolvedValue(snapshot)
   vi.mocked(api.getStepStatus).mockResolvedValue({ storyboardProtection: snapshot } as never)
@@ -393,7 +393,7 @@ it("SB-AC-5; SB-AC-10.5: Storyboard refuses a changed Save acknowledgment and do
   await act(async () => waiting.resolve({ storyboardProtection: snapshot }))
   expect(state.queue).not.toHaveBeenCalled()
 })
-it("SB-AC-4; SB-AC-5: Storyboard offers independent default-off page groups, honest zero work, and frozen page receipts", async () => {
+it("AC-27f: AC-27h: SB-AC-4; SB-AC-5: Storyboard offers independent default-off page groups, honest zero work, and frozen page receipts", async () => {
   const snapshot = storyboardSnapshot(false)
   vi.mocked(api.getStepStatus).mockResolvedValue({ storyboardProtection: snapshot } as never)
   mountStoryboard(false)

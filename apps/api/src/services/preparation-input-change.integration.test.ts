@@ -9,7 +9,7 @@ import { createStageRunner } from "./stage-runner.js"
 let root: string
 afterEach(() => { vi.unstubAllGlobals(); if (root) fs.rmSync(root, { recursive: true, force: true }) })
 
-it.each(["prompt", "model", "profile", "neighbor"])("Speech preserves the next Language attempt after failed preparation and changed %s inputs", async change => {
+it.each(["prompt", "model", "profile", "neighbor"])("AC-27j: Speech preserves the next Language attempt after failed preparation and changed %s inputs", async change => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "adt-preparation-change-"))
   const booksDir = path.join(root, "books")
   const promptsDir = path.join(root, "prompts")

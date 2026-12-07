@@ -36,7 +36,7 @@ it("SB-AC-3; SB-AC-9: protects intentional blanks/imported AI, counts generated/
     expect(s.getAllNodeVersions("web-rendering", "p1")).toEqual(before)
   } finally { s.close() }
 })
-it("SB-AC-5: rejects consent after book, selected activity, prompts, or window changes", () => {
+it("AC-22a: AC-22b: AC-22e: SB-AC-5: rejects consent after book, selected activity, prompts, or window changes", () => {
   const s = seed("book"), other = seed("other")
   try {
     const snapshot = readStoryboardProtection(s, "book", root, config)

@@ -37,7 +37,7 @@ it("SB-AC-3; SB-AC-10.8: never exposes manual output to an ordinary generator, a
   expect(s.getLatestNodeData("web-rendering", "p1")?.data).toMatchObject({ source: "ai" })
   expect(s.getAllNodeVersions("web-rendering", "p2")).toEqual(before)
 })
-it("SB-AC-5: binds explicit replacement to the selected versions at publication", () => {
+it("AC-22b: AC-22c: SB-AC-5: binds explicit replacement to the selected versions at publication", () => {
   const pub = createStoryboardPublication(s, "book", root, config, { consent: consent("stage", "p2") })
   pub.storage.putNodeData("web-rendering", "p2", { sections: [] })
   const v = s.putNodeData("editable-activity", "p2", { activities: {} })
@@ -58,7 +58,7 @@ it("SB-AC-1; SB-AC-6.3: versions a first identical instructed classification tra
   render()
   expect(s.getAllNodeVersions("web-rendering", "p1")).toHaveLength(2)
 })
-it("SB-AC-6.2; SB-AC-6.10; SB-AC-10.2: refuses sibling replacement and rolls back accepted evidence with failed publication", () => {
+it("AC-20c: SB-AC-6.2; SB-AC-6.10; SB-AC-10.2: refuses sibling replacement and rolls back accepted evidence with failed publication", () => {
   const request: StoryboardRenderRequest = { pageId: "p1", origin: { kind: "section-rerender", scope: "section" }, sectionIds: ["p1_sec001"], consent: consent("section", "p1", ["p1_sec001"]) }
   const pub = createStoryboardPublication(s, "book", root, config, { requests: [request] })
   const changed = page("new")
