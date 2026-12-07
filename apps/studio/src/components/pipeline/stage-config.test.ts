@@ -28,7 +28,7 @@ describe("stage-config", () => {
     ])
   })
 
-  it("returns book overview stages including validation before preview and export", () => {
+  it("returns book overview stages including validation and reader before preview and export", () => {
     const overviewSlugs = getBookOverviewStages().map((stage) => stage.slug)
     expect(overviewSlugs).toEqual([
       "extract",
@@ -43,6 +43,7 @@ describe("stage-config", () => {
       "translate",
       "speech",
       "validation",
+      "reader",
       "preview",
       "publish",
       "export",

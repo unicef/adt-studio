@@ -7,7 +7,7 @@ import { cn } from "@/shared/lib/utils"
 import { ScrollArea } from "@/shared/ui/scroll-area"
 import { DockContent } from "@/features/dock/components/DockLayout"
 import { ToggleRow } from "@/features/settings/components/ToggleRow"
-import { appConfigAtom } from "@/shared/state/config.atoms"
+import { appFeaturesAtom } from "@/shared/state/config.atoms"
 import { easyReadModeAtom } from "@/shared/state/ui.atoms"
 import { trackToggleEvent } from "@/shared/lib/analytics"
 
@@ -20,7 +20,7 @@ export function LanguageContent({ onSelect }: LanguageContentProps) {
   const { languages, names } = useAvailableLanguages()
   const { t } = useTranslation()
   const [query, setQuery] = useState("")
-  const features = useAtomValue(appConfigAtom).features
+  const features = useAtomValue(appFeaturesAtom)
   const [easyRead, setEasyRead] = useAtom(easyReadModeAtom)
 
   const filtered = useMemo(() => {

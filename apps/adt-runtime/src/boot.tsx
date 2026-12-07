@@ -7,6 +7,7 @@ import { createRoot, type Root } from "react-dom/client"
 import { Provider as JotaiProvider, getDefaultStore } from "jotai"
 import { ChromeRoot } from "@/app/ChromeRoot"
 import { NavRoot } from "@/app/NavRoot"
+import { ChromeErrorBoundary } from "@/app/ChromeErrorBoundary"
 import {
   bootRuntime,
   subscribeLanguageChanges,
@@ -14,6 +15,7 @@ import {
 } from "@/app/lifecycle"
 import { subscribePreviewBridge } from "@/app/preview-bridge"
 import { subscribeSoftNavHistory } from "@/features/navigation/lib/page-swap"
+import { subscribeReaderUiPreview } from "@/features/reader-ui/runtime/reader-ui"
 import { describeInitError, showErrorToast, showMainContent } from "@/shared/lib/errors"
 
 const sharedStore = getDefaultStore()
@@ -56,7 +58,9 @@ function mount(): void {
   chromeRoot.render(
     <React.StrictMode>
       <JotaiProvider store={sharedStore}>
-        <ChromeRoot />
+        <ChromeErrorBoundary>
+          <ChromeRoot />
+        </ChromeErrorBoundary>
       </JotaiProvider>
     </React.StrictMode>,
   )
@@ -65,7 +69,9 @@ function mount(): void {
   navRoot.render(
     <React.StrictMode>
       <JotaiProvider store={sharedStore}>
-        <NavRoot />
+        <ChromeErrorBoundary>
+          <NavRoot />
+        </ChromeErrorBoundary>
       </JotaiProvider>
     </React.StrictMode>,
   )
@@ -89,10 +95,14 @@ function mount(): void {
       if (window.__adtRuntime !== runtime) return
       const unsubLanguage = subscribeLanguageChanges()
       const unsubPreview = subscribePreviewSettings()
+      // After boot, so a live draft from the Studio Reader step lands on top
+      // of the packaged config instead of being overwritten by it.
+      const unsubReaderUi = subscribeReaderUiPreview()
       runtime.unsubscribe = () => {
         unsubPreviewBridge()
         unsubLanguage()
         unsubPreview()
+        unsubReaderUi()
         unsubSoftNav()
       }
     })
