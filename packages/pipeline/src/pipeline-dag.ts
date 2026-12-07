@@ -23,6 +23,7 @@ import fs from "node:fs"
 import path from "node:path"
 import yaml from "js-yaml"
 import { createBookStorage } from "@adt/storage"
+import { persistStepCompletion } from "./step-warnings.js"
 import type { Storage, PageData } from "@adt/storage"
 import {
   createLLMModel,
@@ -1452,7 +1453,7 @@ async function runAdmittedFullPipeline(
 
     const persistedProgress: Progress = { emit(event) {
       if (event.type === "step-start" && event.step !== "extract") storage.markStepStarted(event.step)
-      if (event.type === "step-complete") storage.markStepCompleted(event.step)
+      if (event.type === "step-complete") persistStepCompletion(storage, event)
       if (event.type === "step-error") storage.recordStepError(event.step, event.error)
       progress.emit(event)
     } }

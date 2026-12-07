@@ -18,7 +18,7 @@ vi.mock("@lingui/core/macro", () => ({
   },
 }))
 
-const { describeStepWarning, legacyCompletionNote } = await import("./step-warnings")
+const { describeStepWarning, legacyCompletionNote, mixedCompletionNote } = await import("./step-warnings")
 
 const i18n = { _: (d: { id?: string }) => d.id ?? "" } as never
 
@@ -26,7 +26,9 @@ const SAMPLES: Record<StepWarningKind | "unrecognized", StepWarningView> = {
   "pages-skipped": { kind: "pages-skipped", count: 2 },
   "pages-unchanged": { kind: "pages-unchanged", pages: [{ pageId: "pg002", error: "HTTP 500" }] },
   "summary-missing": { kind: "summary-missing", error: "The model does not exist" },
+  "sectioning-unreadable": { kind: "sectioning-unreadable", pageIds: ["pg004", "pg007"], total: 2 },
   "source-assessment": { kind: "source-assessment", warning: 2, critical: 1, incompletePages: 0 },
+  "source-assessment-outdated": { kind: "source-assessment-outdated" },
   unrecognized: { kind: "unrecognized", count: 2 },
 }
 
@@ -67,6 +69,35 @@ describe("describeStepWarning", () => {
       summary: "Not fully assessed on 1 page.",
       details: [],
     })
+  })
+
+  it("AC-39: unreadable sectioning input shows the total and names up to five pages", () => {
+    expect(describeStepWarning({ kind: "sectioning-unreadable", pageIds: ["pg004"], total: 1 }, i18n)).toEqual({
+      summary: "1 page could not be read, so it was not sectioned.",
+      details: ["pg004"],
+      technical: [],
+    })
+    // The warning holds at most 20 ids; "more" counts from the total, not from the ids it holds.
+    const twenty = Array.from({ length: 20 }, (_, i) => `pg${String(i + 1).padStart(3, "0")}`)
+    expect(describeStepWarning({ kind: "sectioning-unreadable", pageIds: twenty, total: 23 }, i18n)).toEqual({
+      summary: "23 pages could not be read, so they were not sectioned.",
+      details: ["pg001", "pg002", "pg003", "pg004", "pg005", "… and 18 more"],
+      technical: [],
+    })
+  })
+
+  it("AC-43: an outdated source assessment asks for a Reassess and shows no counts", () => {
+    expect(describeStepWarning({ kind: "source-assessment-outdated" }, i18n)).toEqual({
+      summary: "The pages changed after the source assessment. Reassess to update it.",
+      details: [],
+      technical: [],
+    })
+  })
+
+  it("AC-36: a book assembled with parts from an older version says so", () => {
+    expect(mixedCompletionNote(i18n)).toBe(
+      "Some parts of this book were completed by an older version of ADT Studio; they may not have recorded every warning.",
+    )
   })
 
   it("explains warnings this version cannot show, and a completion by an older version", () => {

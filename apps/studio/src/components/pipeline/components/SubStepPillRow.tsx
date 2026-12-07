@@ -12,7 +12,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
-import { describeStepWarning, legacyCompletionNote } from "@/lib/step-warnings"
+import { describeStepWarning, legacyCompletionNote, mixedCompletionNote } from "@/lib/step-warnings"
 import type { StepWarningSource, StepWarningView } from "@adt/types"
 
 export function SubStepPillRow({
@@ -158,6 +158,8 @@ export function SubStepPopoverCard({
   const hasWarning = isDone && warnings.length > 0
   // Completed by an app that does not record warnings: say so, without turning the pill amber.
   const isLegacy = isDone && warningSource === "legacy"
+  // An assembled book with parts an older app completed: the same kind of disclosure.
+  const isMixed = isDone && warningSource === "mixed"
   const isSkipped = state === "skipped"
   const isError = state === "error"
   const isRunning = state === "running"
@@ -274,7 +276,7 @@ export function SubStepPopoverCard({
           )}
         </div>
       </div>
-      {(hasPages || (isError && errorMessage) || hasWarning || isLegacy || isSkipped) && (
+      {(hasPages || (isError && errorMessage) || hasWarning || isLegacy || isMixed || isSkipped) && (
         <div className="flex flex-col gap-2 border-t border-border/70 bg-muted/30 px-3.5 py-2.5">
           {hasPages && (
             <div className="flex flex-col gap-1.5">
@@ -321,6 +323,11 @@ export function SubStepPopoverCard({
           {isLegacy && (
             <p className="text-[10.5px] italic leading-relaxed text-muted-foreground">
               {legacyCompletionNote(i18n)}
+            </p>
+          )}
+          {isMixed && (
+            <p className="text-[10.5px] italic leading-relaxed text-muted-foreground">
+              {mixedCompletionNote(i18n)}
             </p>
           )}
           {isError && errorMessage && (

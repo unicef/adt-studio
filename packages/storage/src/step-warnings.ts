@@ -1,19 +1,52 @@
 import {
+  DERIVED_STEP_WARNING_KINDS,
   LEGACY_SKIP_MESSAGE,
+  LEGACY_UNREADABLE_SECTIONING_MESSAGE,
   StepWarning,
   StoredStepWarnings,
   type StepWarningSource,
   type StepWarningView,
 } from "@adt/types"
 
+const DERIVED_KINDS: ReadonlySet<string> = new Set(DERIVED_STEP_WARNING_KINDS)
+
 /**
- * The envelope `step_runs.warnings` holds for one completion (SPEC-0021,
- * §Step warnings), stamped with that completion's `completed_at`. The derived
- * `source-assessment` warning is never persisted: it is computed from the
- * latest assessment on read, so a stored copy could only go stale.
+ * The warnings of a completion that are written to `step_runs` (SPEC-0021,
+ * §Step warnings). The derived source-assessment kinds are left out: they are
+ * computed from the latest assessment on read, so a stored copy could only go
+ * stale. The CLI and the API runner both persist through this filter.
  */
+export function persistedStepWarnings(warnings: StepWarning[] | undefined): StepWarning[] {
+  return (warnings ?? []).filter((warning) => !DERIVED_KINDS.has(warning.kind))
+}
+
+/** The envelope `step_runs.warnings` holds for one completion, stamped with that completion's `completed_at`. */
 export function stepWarningsEnvelope(completedAt: string, warnings: StepWarning[] = []): StoredStepWarnings {
-  return { completedAt, items: warnings.filter((warning) => warning.kind !== "source-assessment") }
+  return { completedAt, items: persistedStepWarnings(warnings) }
+}
+
+const MAX_LEGACY_UNREADABLE_IDS = 20
+
+/**
+ * The bounded adapter for a legacy completion: the two warning-bearing
+ * messages released apps store on a done row, and nothing else. Frozen to
+ * these literals; it is a compatibility reading, not a message parser.
+ */
+function adaptLegacyMessage(step: string, message: string | null): StepWarning[] {
+  if (message === null) return []
+  const skip = message.match(LEGACY_SKIP_MESSAGE)
+  if (skip) return [{ kind: "pages-skipped", count: Number(skip[1]) }]
+  if (step !== "page-sectioning") return []
+  const unreadable = message.match(LEGACY_UNREADABLE_SECTIONING_MESSAGE)
+  if (!unreadable) return []
+  const pageIds = unreadable[1].split(", ")
+  const total = Number(unreadable[2])
+  const bounded =
+    pageIds.length <= MAX_LEGACY_UNREADABLE_IDS &&
+    pageIds.every((pageId) => pageId.length > 0 && !/[\s,;]/.test(pageId)) &&
+    Number.isSafeInteger(total) &&
+    total >= pageIds.length
+  return bounded ? [{ kind: "sectioning-unreadable", pageIds, total }] : []
 }
 
 export interface StepWarningsRead {
@@ -26,11 +59,13 @@ export interface StepWarningsRead {
 /**
  * Read a step's warnings. A done step whose envelope carries its own
  * `completed_at` is `recorded`: each element is parsed on its own, and the ones
- * this app cannot parse are counted into one `unrecognized`. Anything else was
- * completed by an app that does not write the column (`legacy`): a stale
- * envelope is never revived, and only the frozen skip message is adapted.
+ * this app cannot parse are counted into one `unrecognized`. With `legacyParts`
+ * on that envelope the step is `mixed`. Anything else was completed by an app
+ * that does not write the column (`legacy`): a stale envelope is never
+ * revived, and only the two frozen messages are adapted.
  */
 export function readStepWarnings(row: {
+  step: string
   status: string
   completedAt: string | null
   message: string | null
@@ -57,14 +92,14 @@ export function readStepWarnings(row: {
       else unrecognized++
     }
     const warnings: StepWarningView[] = unrecognized > 0 ? [...known, { kind: "unrecognized", count: unrecognized }] : known
-    return { warnings: warnings.length > 0 ? warnings : null, warningSource: "recorded" }
+    return {
+      warnings: warnings.length > 0 ? warnings : null,
+      warningSource: parsed.data.legacyParts ? "mixed" : "recorded",
+    }
   }
 
-  const skip = row.message?.match(LEGACY_SKIP_MESSAGE)
-  return {
-    warnings: skip ? [{ kind: "pages-skipped", count: Number(skip[1]) }] : null,
-    warningSource: "legacy",
-  }
+  const adapted = adaptLegacyMessage(row.step, row.message)
+  return { warnings: adapted.length > 0 ? adapted : null, warningSource: "legacy" }
 }
 
 /** The completion columns of a `step_runs` row, as stored. */
@@ -76,39 +111,41 @@ export type StoredCompletion = {
 
 /**
  * The completion an assembled book keeps when a part's done step is merged
- * into a target row (SPEC-0021, §Step warnings). With no earlier completion,
- * or an identical one, the part's columns are copied together, so a recorded
- * part stays recorded. When both are recorded but differ, their stored items
- * are combined under a fresh stamp. When either side reads as legacy, the
- * merged row is legacy: no envelope, and the legacy side's message is kept for
- * the skip adapter. `render` gives the English message for combined warnings.
+ * into a target row (SPEC-0021, §Step warnings, decision 24). With no earlier
+ * completion, or an identical recorded one, the part's columns are copied
+ * together, so a recorded part stays recorded. Otherwise the two are combined
+ * under a fresh stamp. `items` holds each side's warnings as the reader would
+ * return them: a recorded side's stored items, and a legacy side's adapted
+ * warnings. `legacyParts` counts the sides that read as legacy, so a legacy
+ * part neither discards a recorded part's warnings nor lets the merged row
+ * pass as fully recorded. `render` gives the English message for the items.
  */
 export function mergeStepCompletion(
+  step: string,
   target: StoredCompletion | undefined,
   part: StoredCompletion,
   now: string,
   render: (warnings: StepWarning[]) => string | undefined,
 ): StoredCompletion {
   if (!target) return part
-  const read = (row: StoredCompletion) =>
-    readStepWarnings({ status: "done", completedAt: row.completed_at, message: row.message, stored: row.warnings })
-  const targetRead = read(target)
-  const partRead = read(part)
-  if (partRead.warningSource === "legacy") return { completed_at: now, message: part.message, warnings: null }
-  if (targetRead.warningSource === "legacy") return { completed_at: now, message: target.message, warnings: null }
+  const sides = [target, part].map((row) => {
+    const read = readStepWarnings({ step, status: "done", completedAt: row.completed_at, message: row.message, stored: row.warnings })
+    if (read.warningSource === "legacy") return { items: adaptLegacyMessage(step, row.message) as unknown[], legacyParts: 1 }
+    const envelope = StoredStepWarnings.safeParse(safeJson(row.warnings)).data
+    // An envelope of ours that does not parse stays one element the reader counts as unrecognized.
+    return { items: envelope?.items ?? [row.warnings], legacyParts: envelope?.legacyParts ?? 0 }
+  })
+  const [targetSide, partSide] = sides
+  const legacyParts = targetSide.legacyParts + partSide.legacyParts
+  if (legacyParts === 0 && JSON.stringify(targetSide.items) === JSON.stringify(partSide.items)) return part
 
-  const items = (row: StoredCompletion) => StoredStepWarnings.safeParse(safeJson(row.warnings)).data?.items ?? []
-  const combined = [...items(target), ...items(part)]
-  if (JSON.stringify(items(target)) === JSON.stringify(items(part))) return part
-  const known = combined.flatMap((item) => {
+  const items = [...targetSide.items, ...partSide.items]
+  const known = items.flatMap((item) => {
     const warning = StepWarning.safeParse(item)
     return warning.success ? [warning.data] : []
   })
-  return {
-    completed_at: now,
-    message: render(known) ?? null,
-    warnings: JSON.stringify({ completedAt: now, items: combined } satisfies StoredStepWarnings),
-  }
+  const envelope: StoredStepWarnings = { completedAt: now, items, ...(legacyParts > 0 ? { legacyParts } : {}) }
+  return { completed_at: now, message: render(known) ?? null, warnings: JSON.stringify(envelope) }
 }
 
 function safeJson(text: string | null): unknown {

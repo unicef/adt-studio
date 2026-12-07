@@ -9,7 +9,7 @@ export { isCorruptBookDatabase } from "./database-admission.js"
 export { recoverBookCopy, BookRecoveryCopyError } from "./book-recovery-copy.js"
 export { readCurrentNodeRow, readCurrentNodeRows, CURRENT_VERSION_ORDER } from "./node-current.js"
 export { HistoryIntegrityError } from "./history-integrity.js"
-export { mergeStepCompletion, type StoredCompletion } from "./step-warnings.js"
+export { mergeStepCompletion, persistedStepWarnings, type StoredCompletion } from "./step-warnings.js"
 
 export { storeImmutableAsset, readBookAsset, UnsafeAssetPathError } from "./immutable-assets.js"
 export { withBookWriter, withNewBookWriter, ownsBookWriter, assertBookWriter, isBookWriterArtifact, BookBusyError } from "./book-writer.js"

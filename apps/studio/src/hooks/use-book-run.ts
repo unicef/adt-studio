@@ -789,6 +789,9 @@ export function useBookRunStatus(label: string): BookRunContextValue {
         const stages = { ...base.stages }
         const steps = { ...base.steps }
         const stepMessages = base.stepMessages ? { ...base.stepMessages } : null
+        // A step that is reset has no completion, so it has no warnings either.
+        const stepWarnings = base.stepWarnings ? { ...base.stepWarnings } : null
+        const stepWarningSources = base.stepWarningSources ? { ...base.stepWarningSources } : null
 
         for (const stage of stagesToClear) {
           const stageDef = PIPELINE.find((s) => s.name === stage)
@@ -799,6 +802,8 @@ export function useBookRunStatus(label: string): BookRunContextValue {
               if (resume && (steps[step.name] === "done" || steps[step.name] === "skipped")) continue
               steps[step.name] = "idle"
               delete stepMessages?.[step.name]
+              delete stepWarnings?.[step.name]
+              delete stepWarningSources?.[step.name]
             }
           }
           stages[stage] = "idle"
@@ -812,6 +817,8 @@ export function useBookRunStatus(label: string): BookRunContextValue {
           stages,
           steps,
           stepMessages: stepMessages && Object.keys(stepMessages).length > 0 ? stepMessages : null,
+          stepWarnings: stepWarnings && Object.keys(stepWarnings).length > 0 ? stepWarnings : null,
+          stepWarningSources: stepWarningSources && Object.keys(stepWarningSources).length > 0 ? stepWarningSources : null,
           error: null,
         }
       })

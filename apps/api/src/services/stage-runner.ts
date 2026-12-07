@@ -142,6 +142,8 @@ import {
   settleHashDedup,
   formatStepWarnings,
   pagesSkippedWarning,
+  persistStepCompletion,
+  sectioningUnreadableWarning,
   buildMeaningfulnessConfig,
   buildMeaningfulnessImages,
   dedupAutoFigureCandidatesInStorage,
@@ -409,13 +411,13 @@ function completeStep(
 }
 
 /** Finalize one page-processing step: throw if it accumulated real failures
- *  ("stop" policy), otherwise emit step-complete (with a skip message if the
- *  user chose to skip pages). */
+ *  ("stop" policy), otherwise emit step-complete with its typed warnings: the
+ *  pages the user chose to skip, and any `extra` warning the step found. */
 function finishPageStep(
   progress: StageRunProgress,
   step: StepName,
   deps: Pick<PageFailureDeps, "failedPages" | "skippedByStep">,
-  warning?: string,
+  extra?: StepWarning,
 ): void {
   const failures = deps.failedPages.filter((f) => f.step === step)
   if (failures.length > 0) {
@@ -427,13 +429,7 @@ function finishPageStep(
       `PIPELINE_PAGES_FAILED: ${failures.slice(0, 20).map(f => f.pageId).join(", ")}; total=${failures.length}; causes=${causes.join(",")}`
     )
   }
-  // Unreadable sectioning input kept from an earlier run: still the text
-  // develop writes. It becomes the typed `sectioning-unreadable` warning next.
-  if (warning) {
-    progress.emit({ type: "step-complete", step, message: warning })
-    return
-  }
-  completeStep(progress, step, [skipWarning(deps.skippedByStep, step)])
+  completeStep(progress, step, [skipWarning(deps.skippedByStep, step), extra])
 }
 
 /**
@@ -1031,7 +1027,7 @@ function createAdmittedStageRunner(): StageRunner {
                 event = { ...event, outputComplete: storyboardCoverage(completionStorage, activeSectioningPages(completionStorage, loadBookConfig(label, booksDir, options.configPath), bookDir).map((page) => page.pageId)).complete }
               }
               runningSteps.delete(event.step)
-              completionStorage.markStepCompleted(event.step, event.message, event.warnings)
+              persistStepCompletion(completionStorage, event)
             } else if (event.type === "step-skip") {
               runningSteps.delete(event.step)
               completionStorage.markStepSkipped(event.step, event.message)
@@ -1789,7 +1785,9 @@ async function runSectioningStep(
       throw new StepError("page-sectioning", "Stopped by a page-error decision")
     }
 
-    finishPageStep(progress, "page-sectioning", pageFailureDeps, retainedWarning)
+    // A completed step carries the unreadable pages typed (AC-39); only a skipped
+    // step keeps the free text above.
+    finishPageStep(progress, "page-sectioning", pageFailureDeps, sectioningUnreadableWarning(retainedUnreadable))
     if (translationConfig) {
       finishPageStep(progress, "translation", pageFailureDeps)
     } else {

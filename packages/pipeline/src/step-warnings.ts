@@ -1,4 +1,5 @@
 import type { StepWarning } from "@adt/types"
+import { persistedStepWarnings } from "@adt/storage"
 
 /**
  * English rendering of a step's warnings (SPEC-0021, §Step warnings) for the
@@ -9,6 +10,7 @@ import type { StepWarning } from "@adt/types"
 // legacy skip message, which only an older app's text may match.
 const COMPLETED_PREFIX = "Completed with "
 const MAX_LISTED_PAGES = 5
+const MAX_UNREADABLE_PAGE_IDS = 20
 
 function clause(warning: StepWarning): string {
   switch (warning.kind) {
@@ -21,10 +23,15 @@ function clause(warning: StepWarning): string {
     }
     case "summary-missing":
       return `no book summary after a failure: ${warning.error}`
+    case "sectioning-unreadable":
+      // The page ids follow the sentence, in the text released apps wrote (`releasedUnreadableText`).
+      return "unreadable sectioning input"
     case "source-assessment": {
       const partial = warning.incompletePages > 0 ? `, not fully assessed on ${warning.incompletePages} page(s)` : ""
       return `source assessment: ${warning.warning} warning(s), ${warning.critical} critical${partial}`
     }
+    case "source-assessment-outdated":
+      return "an outdated source assessment (the pages changed after it)"
   }
 }
 
@@ -33,14 +40,58 @@ function listPages(pageIds: string[]): string {
   return `${pageIds.slice(0, MAX_LISTED_PAGES).join(", ")}${more}`
 }
 
+/** Page ids carry the page number (`pg004`), so numeric order is page order, past 999 pages too. */
+function inPageOrder(pageIds: Iterable<string>): string[] {
+  return [...pageIds].sort((a, b) => a.localeCompare(b, "en", { numeric: true }))
+}
+
+/**
+ * The text v0.11.0 wrote as the whole message of a `page-sectioning` step with
+ * unreadable input. Scripts and an older Studio find it by searching for the
+ * code, so the rendering below still contains it, after a leading sentence
+ * that keeps it from matching the anchored legacy pattern.
+ */
+function releasedUnreadableText(warning: Extract<StepWarning, { kind: "sectioning-unreadable" }>): string {
+  return `SECTIONING_INPUT_UNREADABLE: ${warning.pageIds.join(", ")}; total=${warning.total}`
+}
+
 /** The warning for a page step that finished after skipping pages, naming them in page order (AC-30). */
 export function pagesSkippedWarning(skipped: Iterable<string> | undefined): StepWarning | undefined {
-  const pageIds = [...(skipped ?? [])].sort()
+  const pageIds = inPageOrder(skipped ?? [])
   return pageIds.length > 0 ? { kind: "pages-skipped", count: pageIds.length, pageIds } : undefined
+}
+
+/**
+ * The warning for a Page Sectioning step that finished with input pages it
+ * could not read (AC-39): at most 20 ids in page order, and the full count.
+ */
+export function sectioningUnreadableWarning(unreadable: Iterable<string>): StepWarning | undefined {
+  const pageIds = inPageOrder(unreadable)
+  return pageIds.length > 0
+    ? { kind: "sectioning-unreadable", pageIds: pageIds.slice(0, MAX_UNREADABLE_PAGE_IDS), total: pageIds.length }
+    : undefined
 }
 
 /** One line for all of a step's warnings, or undefined when it has none. */
 export function formatStepWarnings(warnings: StepWarning[] | undefined): string | undefined {
   if (!warnings || warnings.length === 0) return undefined
-  return `${COMPLETED_PREFIX}${warnings.map(clause).join("; ")}.`
+  const sentence = `${COMPLETED_PREFIX}${warnings.map(clause).join("; ")}.`
+  const released = warnings.flatMap((warning) => (warning.kind === "sectioning-unreadable" ? [releasedUnreadableText(warning)] : []))
+  return [sentence, ...released].join(" ")
+}
+
+/**
+ * Record a step's completion in `step_runs`. The CLI DAG and the API runner
+ * both persist through this helper, so a completion is stored the same way
+ * whoever ran the step: the envelope holds the persisted warnings only, and
+ * the stored message renders only those. A derived warning travels on the
+ * event and is computed again on read; no stored text carries its counts.
+ */
+export function persistStepCompletion(
+  storage: { markStepCompleted(step: string, message?: string, warnings?: StepWarning[]): void },
+  event: { step: string; message?: string; warnings?: StepWarning[] },
+): void {
+  const persisted = persistedStepWarnings(event.warnings)
+  const message = event.warnings?.length ? formatStepWarnings(persisted) : event.message
+  storage.markStepCompleted(event.step, message, persisted)
 }

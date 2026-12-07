@@ -5,6 +5,8 @@ import sqlite from "node-sqlite3-wasm"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { SCHEMA_VERSION, type StepWarning } from "@adt/types"
 import { createBookStorage } from "../book-storage.js"
+import { readBookContentIdentity } from "../book-content-identity.js"
+import { mergeStepCompletion, type StoredCompletion } from "../step-warnings.js"
 
 let root: string
 beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), "adt-step-warnings-")) })
@@ -19,7 +21,7 @@ const dbPath = () => path.join(root, "book", "book.db")
 /**
  * An app that predates `step_runs.warnings`: the statements are copied verbatim
  * from develop's `markStepStarted`, `markStepCompleted`, `markStepSkipped` and
- * `recordStepError` (before SPEC-0021). The completion time is passed in so it
+ * `recordStepError` as v0.11.0 ships them (before SPEC-0021's column). The completion time is passed in so it
  * never collides with this app's stamp.
  */
 function olderApp() {
@@ -48,11 +50,11 @@ function olderApp() {
         [step, at]
       )
     },
-    markStepSkipped(step: string) {
+    markStepSkipped(step: string, message?: string) {
       db.run(
-        `INSERT INTO step_runs (step, status, completed_at) VALUES (?, 'skipped', ?)
-         ON CONFLICT (step) DO UPDATE SET status='skipped', completed_at=excluded.completed_at`,
-        [step, at]
+        `INSERT INTO step_runs (step, status, completed_at, message) VALUES (?, 'skipped', ?, ?)
+         ON CONFLICT (step) DO UPDATE SET status='skipped', completed_at=excluded.completed_at, message=excluded.message`,
+        [step, at, message ?? null]
       )
     },
     recordStepError(step: string, error: string) {
@@ -249,5 +251,186 @@ describe("step warnings in step_runs (SPEC-0021 §Step warnings)", () => {
     } finally {
       reopened.close()
     }
+  })
+
+  const RELEASED_UNREADABLE = "SECTIONING_INPUT_UNREADABLE: pg004, pg007; total=2"
+  const OWN_UNREADABLE = `Completed with unreadable sectioning input. ${RELEASED_UNREADABLE}`
+  const unreadable: StepWarning = { kind: "sectioning-unreadable", pageIds: ["pg004", "pg007"], total: 2 }
+
+  it("AC-27(a): the released unreadable-input text on a done page-sectioning row reads as sectioning-unreadable", () => {
+    const twenty = Array.from({ length: 20 }, (_, i) => `pg${String(i + 1).padStart(3, "0")}`)
+    const storage = roundTrip(() => {}, (older) => older.markStepCompleted("page-sectioning", RELEASED_UNREADABLE))
+    try {
+      expect(runOf(storage, "page-sectioning")).toMatchObject({ status: "done", message: RELEASED_UNREADABLE, warnings: [unreadable], warningSource: "legacy" })
+    } finally {
+      storage.close()
+    }
+    fs.rmSync(path.join(root, "book"), { recursive: true, force: true })
+    const capped = roundTrip(() => {}, (older) => older.markStepCompleted("page-sectioning", `SECTIONING_INPUT_UNREADABLE: ${twenty.join(", ")}; total=23`))
+    try {
+      expect(runOf(capped, "page-sectioning")).toMatchObject({
+        warnings: [{ kind: "sectioning-unreadable", pageIds: twenty, total: 23 }], warningSource: "legacy",
+      })
+    } finally {
+      capped.close()
+    }
+  })
+
+  it("AC-27(a): the unreadable-input text adapts to nothing outside its bounds", () => {
+    const ids = (count: number) => Array.from({ length: count }, (_, i) => `pg${String(i + 1).padStart(3, "0")}`).join(", ")
+    const refused: Array<[step: string, message: string]> = [
+      ["image-filtering", RELEASED_UNREADABLE],
+      ["page-sectioning", `SECTIONING_INPUT_UNREADABLE: ${ids(21)}; total=21`],
+      ["page-sectioning", "SECTIONING_INPUT_UNREADABLE: pg004, , pg007; total=3"],
+      ["page-sectioning", "SECTIONING_INPUT_UNREADABLE: pg004,pg007; total=2"],
+      ["page-sectioning", "SECTIONING_INPUT_UNREADABLE: pg004 pg007; total=2"],
+      ["page-sectioning", "SECTIONING_INPUT_UNREADABLE: pg004; pg007; total=2"],
+      ["page-sectioning", "SECTIONING_INPUT_UNREADABLE: pg004, pg007; total=0"],
+      ["page-sectioning", "SECTIONING_INPUT_UNREADABLE: pg004, pg007; total=1"],
+      ["page-sectioning", `Note: ${RELEASED_UNREADABLE}`],
+      ["page-sectioning", `${RELEASED_UNREADABLE}.`],
+      ["page-sectioning", `${RELEASED_UNREADABLE}\nmore`],
+    ]
+    for (const [step, message] of refused) {
+      fs.rmSync(path.join(root, "book"), { recursive: true, force: true })
+      const storage = roundTrip(() => {}, (older) => older.markStepCompleted(step, message))
+      try {
+        expect(runOf(storage, step), message).toMatchObject({ status: "done", message, warnings: null, warningSource: "legacy" })
+      } finally {
+        storage.close()
+      }
+    }
+  })
+
+  it("AC-27(b): after this app records sectioning-unreadable, an older complete without a message revives nothing", () => {
+    const storage = roundTrip(
+      (s) => s.markStepCompleted("page-sectioning", OWN_UNREADABLE, [unreadable]),
+      (older) => older.markStepCompleted("page-sectioning"),
+    )
+    try {
+      expect(runOf(storage, "page-sectioning")).toMatchObject({ status: "done", message: OWN_UNREADABLE, warnings: null, warningSource: "legacy" })
+    } finally {
+      storage.close()
+    }
+  })
+
+  it("AC-39: this app persists sectioning-unreadable typed, next to a skip", () => {
+    const storage = createBookStorage("book", root)
+    try {
+      storage.markStepCompleted("page-sectioning", OWN_UNREADABLE, [skipped, unreadable])
+      expect(runOf(storage, "page-sectioning")).toMatchObject({ warnings: [skipped, unreadable], warningSource: "recorded" })
+    } finally {
+      storage.close()
+    }
+  })
+
+  it("AC-39: a page-sectioning step skipped for unreadable input has no warnings and keeps its message", () => {
+    const own = createBookStorage("book", root)
+    try {
+      own.markStepSkipped("page-sectioning", RELEASED_UNREADABLE)
+      expect(runOf(own, "page-sectioning")).toMatchObject({ status: "skipped", message: RELEASED_UNREADABLE, warnings: null, warningSource: null })
+    } finally {
+      own.close()
+    }
+    fs.rmSync(path.join(root, "book"), { recursive: true, force: true })
+    const upgraded = roundTrip(() => {}, (older) => older.markStepSkipped("page-sectioning", RELEASED_UNREADABLE))
+    try {
+      expect(runOf(upgraded, "page-sectioning")).toMatchObject({ status: "skipped", message: RELEASED_UNREADABLE, warnings: null, warningSource: null })
+    } finally {
+      upgraded.close()
+    }
+  })
+
+  it("AC-25: the derived source-assessment-outdated warning is never persisted", () => {
+    const storage = createBookStorage("book", root)
+    try {
+      storage.markStepCompleted("extract", undefined, [{ kind: "source-assessment-outdated" }])
+      expect(runOf(storage, "extract")).toMatchObject({ warnings: null, warningSource: "recorded" })
+    } finally {
+      storage.close()
+    }
+    const raw = new sqlite.Database(dbPath())
+    try {
+      const [row] = raw.all("SELECT warnings FROM step_runs WHERE step = 'extract'") as Array<{ warnings: string }>
+      expect(JSON.parse(row.warnings).items).toEqual([])
+    } finally {
+      raw.close()
+    }
+  })
+
+  it("AC-25: every step_runs write of this app leaves the book's content identity alone", () => {
+    const storage = createBookStorage("book", root)
+    try {
+      const before = readBookContentIdentity(dbPath())
+      storage.markStepStarted("image-cropping")
+      storage.markStepCompleted("image-cropping", "note", [unchanged])
+      storage.markStepSkipped("image-cropping", "why")
+      storage.recordStepError("image-cropping", "boom")
+      expect(readBookContentIdentity(dbPath())).toBe(before)
+      // A content write still changes it, so the equality above is not vacuous.
+      storage.putNodeData("metadata", "book", { title: "Changed" })
+      expect(readBookContentIdentity(dbPath())).not.toBe(before)
+    } finally {
+      storage.close()
+    }
+  })
+})
+
+describe("mergeStepCompletion (SPEC-0021 §Step warnings, AC-36)", () => {
+  const NOW = "2026-12-07T12:00:00.000Z"
+  const render = (warnings: StepWarning[]) => (warnings.length ? `rendered ${warnings.map((w) => w.kind).join("+")}` : undefined)
+  const recorded = (completedAt: string, items: unknown[], legacyParts?: number): StoredCompletion => ({
+    completed_at: completedAt,
+    message: null,
+    warnings: JSON.stringify({ completedAt, items, ...(legacyParts ? { legacyParts } : {}) }),
+  })
+  const older = (message: string | null): StoredCompletion => ({ completed_at: "2026-11-20T00:00:00.000Z", message, warnings: null })
+  const unchangedA: StepWarning = { kind: "pages-unchanged", pages: [{ pageId: "pg002", error: "HTTP 500" }] }
+  const partA = recorded("2026-12-01T00:00:00.000Z", [unchangedA])
+  const envelope = (row: StoredCompletion) => JSON.parse(row.warnings ?? "null")
+
+  it("AC-36 (i): a legacy part's skip is combined with a recorded part's warnings", () => {
+    for (const [target, part] of [[partA, older("Completed — 2 page(s) skipped")], [older("Completed — 2 page(s) skipped"), partA]]) {
+      const merged = mergeStepCompletion("image-cropping", target, part, NOW, render)
+      expect(merged.completed_at).toBe(NOW)
+      expect(envelope(merged)).toMatchObject({ completedAt: NOW, legacyParts: 1 })
+      expect(envelope(merged).items).toEqual(expect.arrayContaining([unchangedA, { kind: "pages-skipped", count: 2 }]))
+      expect(envelope(merged).items).toHaveLength(2)
+      expect(merged.message).toMatch(/^rendered /)
+    }
+  })
+
+  it("AC-36 (ii): a legacy part with any other message adds no warning and is still counted", () => {
+    const merged = mergeStepCompletion("image-cropping", partA, older("13 images"), NOW, render)
+    expect(envelope(merged)).toEqual({ completedAt: NOW, items: [unchangedA], legacyParts: 1 })
+    expect(merged.message).toBe("rendered pages-unchanged")
+  })
+
+  it("AC-36 (iii): on page-sectioning a legacy part's unreadable-input text is combined typed", () => {
+    const merged = mergeStepCompletion("page-sectioning", partA, older("SECTIONING_INPUT_UNREADABLE: pg004, pg007; total=2"), NOW, render)
+    expect(envelope(merged)).toEqual({
+      completedAt: NOW,
+      items: [unchangedA, { kind: "sectioning-unreadable", pageIds: ["pg004", "pg007"], total: 2 }],
+      legacyParts: 1,
+    })
+    // The same text on another step is not adapted.
+    expect(envelope(mergeStepCompletion("image-cropping", partA, older("SECTIONING_INPUT_UNREADABLE: pg004, pg007; total=2"), NOW, render)).items).toEqual([unchangedA])
+  })
+
+  it("AC-36: clean legacy parts and clean recorded parts give an empty envelope that still counts the legacy parts", () => {
+    const first = mergeStepCompletion("image-cropping", recorded("2026-12-01T00:00:00.000Z", []), older(null), NOW, render)
+    expect(envelope(first)).toEqual({ completedAt: NOW, items: [], legacyParts: 1 })
+    expect(first.message).toBeNull()
+    // A third part, legacy too: the count accumulates, and a recorded part after it keeps it.
+    const second = mergeStepCompletion("image-cropping", first, older("13 images"), "2026-12-07T12:00:01.000Z", render)
+    expect(envelope(second)).toEqual({ completedAt: "2026-12-07T12:00:01.000Z", items: [], legacyParts: 2 })
+    const third = mergeStepCompletion("image-cropping", second, recorded("2026-12-02T00:00:00.000Z", []), "2026-12-07T12:00:02.000Z", render)
+    expect(envelope(third)).toEqual({ completedAt: "2026-12-07T12:00:02.000Z", items: [], legacyParts: 2 })
+  })
+
+  it("AC-36: recorded parts alone stay recorded, with no legacyParts", () => {
+    expect(mergeStepCompletion("image-cropping", undefined, partA, NOW, render)).toBe(partA)
+    const merged = mergeStepCompletion("image-cropping", recorded("2026-12-02T00:00:00.000Z", [{ kind: "pages-skipped", count: 1 }]), partA, NOW, render)
+    expect(envelope(merged)).toEqual({ completedAt: NOW, items: [{ kind: "pages-skipped", count: 1 }, unchangedA] })
   })
 })

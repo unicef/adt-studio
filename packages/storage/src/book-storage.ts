@@ -562,7 +562,7 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
       }>
       return rows.map(({ completed_at, warnings, ...row }) => ({
         ...row,
-        ...readStepWarnings({ status: row.status, completedAt: completed_at, message: row.message, stored: warnings }),
+        ...readStepWarnings({ step: row.step, status: row.status, completedAt: completed_at, message: row.message, stored: warnings }),
       }))
     },
 

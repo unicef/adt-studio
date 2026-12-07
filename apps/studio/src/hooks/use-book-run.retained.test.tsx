@@ -97,3 +97,22 @@ it("#1201: exposes live translation batch progress and restores its saved messag
   act(() => listeners.get("progress")!({ data: JSON.stringify({ type: "step-complete", step: "catalog-translation" }) }))
   await waitFor(() => expect(reconnected.result.current.stepProgress("catalog-translation")).toBeUndefined())
 })
+
+it("AC-25: queuing a stage clears the warnings of the steps it resets, and keeps the others", async () => {
+  const unchanged = [{ kind: "pages-unchanged", pages: [{ pageId: "pg002", error: "HTTP 500" }] }]
+  const skipped = [{ kind: "pages-skipped", count: 1 }]
+  client.setQueryData(["books", "retained", "step-status"], {
+    stages: { extract: "done", sectioning: "done", storyboard: "done" },
+    steps: { "image-cropping": "done", "page-sectioning": "done" },
+    stepWarnings: { "image-cropping": unchanged, "page-sectioning": skipped },
+    stepWarningSources: { "image-cropping": "recorded", "page-sectioning": "legacy" },
+    error: null,
+  })
+  const hook = renderHook(() => useBookRunStatus("retained"), { wrapper })
+  act(() => hook.result.current.queueRun({ fromStage: "sectioning", toStage: "sectioning", apiKey: "" }))
+  const status = client.getQueryData<{ steps: Record<string, string>; stepWarnings: unknown; stepWarningSources: unknown }>(["books", "retained", "step-status"])!
+  expect(status.steps["page-sectioning"]).toBe("idle")
+  expect(status.stepWarnings).toEqual({ "image-cropping": unchanged })
+  expect(status.stepWarningSources).toEqual({ "image-cropping": "recorded" })
+  await waitFor(() => expect(mocked.run).toHaveBeenCalledTimes(1))
+})

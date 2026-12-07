@@ -81,6 +81,60 @@ it("AC-27: a step completed by an older version says so in the popover and stays
   expect(screen.getByText("Completed")).toBeTruthy()
 })
 
+it("AC-36: a step of a book assembled with older parts lists its typed warnings and the older-parts line", () => {
+  render(
+    <SubStepPopoverCard
+      stepKey="image-cropping"
+      state="done"
+      warnings={[
+        { kind: "pages-unchanged", pages: [{ pageId: "pg002", error: "HTTP 500" }] },
+        { kind: "pages-skipped", count: 2 },
+      ]}
+      warningSource="mixed"
+    />,
+  )
+  expect(screen.getByText("1 page kept its extracted images unchanged because the model call failed.")).toBeTruthy()
+  expect(screen.getByText("2 pages were skipped after they failed.")).toBeTruthy()
+  expect(screen.getByText("Some parts of this book were completed by an older version of ADT Studio; they may not have recorded every warning.")).toBeTruthy()
+  expect(screen.queryByText("Completed by an older version of ADT Studio; it may not have recorded every warning.")).toBeNull()
+})
+
+it("AC-36: older parts without warnings add the line and leave the pill green", () => {
+  render(
+    <TooltipProvider>
+      <SubStepPillRow
+        subSteps={[{ key: "image-cropping", label: "" }]}
+        stepState={() => "done"}
+        stepProgress={() => undefined}
+        stepError={() => undefined}
+        stepWarnings={() => []}
+        stepWarningSource={() => "mixed"}
+      />
+    </TooltipProvider>,
+  )
+  expect(screen.queryByLabelText("Completed with a warning")).toBeNull()
+  cleanup()
+  render(<SubStepPopoverCard stepKey="image-cropping" state="done" warnings={[]} warningSource="mixed" />)
+  expect(screen.getByText("Some parts of this book were completed by an older version of ADT Studio; they may not have recorded every warning.")).toBeTruthy()
+  expect(screen.getByText("Completed")).toBeTruthy()
+})
+
+it("AC-39: unreadable sectioning input turns the pill's popover into a warning that names the pages and the total", () => {
+  render(
+    <SubStepPopoverCard
+      stepKey="page-sectioning"
+      state="done"
+      warnings={[{ kind: "sectioning-unreadable", pageIds: ["pg004", "pg007"], total: 2 }]}
+      warningSource="legacy"
+    />,
+  )
+  expect(screen.getByText("2 pages could not be read, so they were not sectioned.")).toBeTruthy()
+  expect(screen.getByText("pg004")).toBeTruthy()
+  expect(screen.getByText("pg007")).toBeTruthy()
+  // Adapted from an older version's message, so the older-version line is there too.
+  expect(screen.getByText("Completed by an older version of ADT Studio; it may not have recorded every warning.")).toBeTruthy()
+})
+
 it("AC-30: the skipped-pages popover names the skipped pages, from data that survives a reload", () => {
   render(
     <SubStepPopoverCard

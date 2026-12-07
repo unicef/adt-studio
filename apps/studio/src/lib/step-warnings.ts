@@ -23,10 +23,10 @@ export interface StepWarningText {
 const MAX_LISTED_PAGES = 5
 const MAX_TECHNICAL_CHARS = 120
 
-/** Up to five page ids, then how many more. */
-function listPages(pageIds: string[], i18n: I18n): string[] {
+/** Up to five page ids, then how many more. `total` counts pages the list itself does not hold. */
+function listPages(pageIds: string[], i18n: I18n, total = pageIds.length): string[] {
   const listed = pageIds.slice(0, MAX_LISTED_PAGES)
-  const more = pageIds.length - MAX_LISTED_PAGES
+  const more = total - listed.length
   return more > 0 ? [...listed, i18n._(msg`… and ${more} more`)] : listed
 }
 
@@ -62,6 +62,23 @@ export function describeStepWarning(warning: StepWarningView, i18n: I18n): StepW
         summary: i18n._(msg`No book summary was created because the model call failed. Later steps run without it.`),
         details: [],
         technical: [technicalText(warning.error)],
+      }
+    case "sectioning-unreadable":
+      return {
+        summary: i18n._(msg({
+          message: plural(warning.total, {
+            one: "# page could not be read, so it was not sectioned.",
+            other: "# pages could not be read, so they were not sectioned.",
+          }),
+        })),
+        details: listPages(warning.pageIds, i18n, warning.total),
+        technical: [],
+      }
+    case "source-assessment-outdated":
+      return {
+        summary: i18n._(msg`The pages changed after the source assessment. Reassess to update it.`),
+        details: [],
+        technical: [],
       }
     case "source-assessment": {
       const issues = warning.warning + warning.critical
@@ -102,4 +119,12 @@ export function describeStepWarning(warning: StepWarningView, i18n: I18n): StepW
 /** The popover line for a step last completed by an app that did not record its warnings. */
 export function legacyCompletionNote(i18n: I18n): string {
   return i18n._(msg`Completed by an older version of ADT Studio; it may not have recorded every warning.`)
+}
+
+/**
+ * The popover line for a step of a book assembled from parts, when an older
+ * version completed some of them. The typed warnings next to it are current.
+ */
+export function mixedCompletionNote(i18n: I18n): string {
+  return i18n._(msg`Some parts of this book were completed by an older version of ADT Studio; they may not have recorded every warning.`)
 }

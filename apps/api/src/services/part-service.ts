@@ -920,7 +920,7 @@ function mergeAdmittedPart(
             "SELECT completed_at, message, warnings FROM step_runs WHERE step = ? AND status = 'done'",
             [sr.step],
           ) as StoredCompletion[]
-          const merged = mergeStepCompletion(existing, sr, mergedAt, formatStepWarnings)
+          const merged = mergeStepCompletion(sr.step, existing, sr, mergedAt, formatStepWarnings)
           targetDb.run(
             `INSERT INTO step_runs (step, status, completed_at, message, warnings) VALUES (?, 'done', ?, ?, ?)
              ON CONFLICT (step) DO UPDATE SET status = 'done', completed_at = excluded.completed_at,
