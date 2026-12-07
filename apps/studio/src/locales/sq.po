@@ -2123,6 +2123,12 @@ msgstr "tashmë aty"
 msgid "Also delete the sharing service and every shared book from my Cloudflare account"
 msgstr "Fshi gjithashtu shërbimin e ndarjes dhe çdo libër të ndarë nga llogaria ime Cloudflare"
 
+msgid "Also regenerate pages edited manually"
+msgstr "Rigjenero edhe faqet e redaktuara manualisht"
+
+msgid "Also regenerate pages made before edits were tracked"
+msgstr "Rigjenero edhe faqet e krijuara para se të gjurmoheshin ndryshimet"
+
 msgid "Also used by {readerNames} unless that provider has its own key."
 msgstr "Përdoret edhe nga {readerNames}, përveç nëse ai ofrues ka çelësin e vet."
 
@@ -8565,6 +8571,9 @@ msgstr "Nuk u gjetën faqe"
 msgid "No pages in this book yet."
 msgstr "Ky libër ende nuk ka faqe."
 
+msgid "No pages will be regenerated with these choices."
+msgstr "Asnjë faqe nuk do të rigjenerohet me këto zgjedhje."
+
 msgid "No parts shared with you"
 msgstr "Asnjë pjesë nuk është ndarë me ju"
 
@@ -9773,6 +9782,15 @@ msgstr "Faqet {start}–{end} nga {numPages}"
 msgid "Pages are kept whole."
 msgstr "Faqet mbahen të plota."
 
+msgid "Pages edited manually"
+msgstr "Faqe të redaktuara manualisht"
+
+msgid "Pages edited manually and pages made before edits were tracked are kept unless you choose to regenerate them."
+msgstr "Faqet e redaktuara manualisht dhe ato të krijuara para se të gjurmoheshin ndryshimet ruhen, përveç nëse zgjidhni t’i rigjeneroni."
+
+msgid "Pages edited manually: {pageNumbers}"
+msgstr "Faqe të redaktuara manualisht: {pageNumbers}"
+
 msgid "Pages in the full book"
 msgstr "Faqe në librin e plotë"
 
@@ -9781,6 +9799,12 @@ msgstr "Faqet në intervalin e zgjedhur"
 
 msgid "Pages in this part"
 msgstr "Faqe në këtë pjesë"
+
+msgid "Pages made before edits were tracked"
+msgstr "Faqe të krijuara para se të gjurmoheshin ndryshimet"
+
+msgid "Pages made before edits were tracked: {count}"
+msgstr "Faqe të krijuara para se të gjurmoheshin ndryshimet: {count}"
 
 msgid "Pages mix reading and exercises."
 msgstr "Faqet përziejnë leximin dhe ushtrimet."
@@ -13229,6 +13253,9 @@ msgstr "Kalo në temën e errët"
 msgid "Switch to light theme"
 msgstr "Kalo në temën e ndritshme"
 
+msgid "Switching layout rebuilds every page in this book's active page range. All pages are replaced only after the complete rebuild succeeds."
+msgstr "Ndërrimi i paraqitjes rindërton çdo faqe në intervalin aktiv të këtij libri. Të gjitha faqet zëvendësohen vetëm pasi të përfundojë me sukses rindërtimi i plotë."
+
 msgid "Switching presentation failed"
 msgstr "Ndryshimi i prezantimit dështoi"
 
@@ -14177,8 +14204,8 @@ msgstr "Këto veçori përmirësojnë aksesin për personat me aftësi të kufiz
 msgid "These keys are shared with Settings → AI providers and apply to every book."
 msgstr "Këta çelësa ndahen me Cilësime → Ofruesit e AI dhe vlejnë për çdo libër."
 
-msgid "These pages come from an imported ADT export. Edit them here; regenerating Storyboard is off so it can’t overwrite them."
-msgstr "Këto faqe vijnë nga një eksport ADT i importuar. Redaktojini këtu; rigjenerimi i Storyboard-it është i çaktivizuar që të mos i mbishkruajë."
+#~ msgid "These pages come from an imported ADT export. Edit them here; regenerating Storyboard is off so it can’t overwrite them."
+#~ msgstr "Këto faqe vijnë nga një eksport ADT i importuar. Redaktojini këtu; rigjenerimi i Storyboard-it është i çaktivizuar që të mos i mbishkruajë."
 
 msgid "These pages have controls a learner can use. Tell ADT Studio what each one is."
 msgstr "Këto faqe kanë kontrolle që nxënësi mund t’i përdorë. Tregojini ADT Studio çfarë është secila."

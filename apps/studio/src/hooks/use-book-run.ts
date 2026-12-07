@@ -50,6 +50,7 @@ export interface StepProgress {
 }
 
 export interface QueueRunOptions {
+  storyboardConsent?: import("@adt/types").StoryboardConsent
   replaceManual?: boolean
   protectedReplacements?: import("@adt/types").AuthoredReplacement[]
   fromStage: string
@@ -861,7 +862,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
       runChainRef.current = runChainRef.current.then(async () => {
         try {
           // The Studio always opts into interactive page-error handling.
-          await api.runStages(label, apiKey, { fromStage, toStage, renderOnly, pageErrorPolicy: "ask", replaceManual: options.replaceManual, protectedReplacements: options.protectedReplacements, extraction: options.extraction }, providerCredentials)
+          await api.runStages(label, apiKey, { fromStage, toStage, renderOnly, pageErrorPolicy: "ask", storyboardConsent: options.storyboardConsent, replaceManual: options.replaceManual, protectedReplacements: options.protectedReplacements, extraction: options.extraction }, providerCredentials)
           if (options.viewAfterStart && window.location.pathname === startedOn) navigate({ to: "/books/$label/$step", params: { label, step: toStage } })
         } catch (error) {
           // The server refused to start (e.g. a model in the run's range has no

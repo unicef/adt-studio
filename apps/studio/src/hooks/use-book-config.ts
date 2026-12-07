@@ -26,10 +26,12 @@ export function useUpdateBookConfig({ withReceipt = false } = {}) {
     mutationFn: ({
       label,
       config,
+      storyboardConsent,
     }: {
       label: string
       config: Record<string, unknown>
-    }) => withReceipt ? api.updateBookConfigWithReceipt(label, config) : api.updateBookConfig(label, config),
+      storyboardConsent?: import("@adt/types").StoryboardConsent
+    }) => withReceipt ? api.updateBookConfigWithReceipt(label, config, storyboardConsent) : api.updateBookConfig(label, config),
     onSuccess: async (data, { label }) => {
       if ("activeConfig" in data) {
         // Stop pre-Save reads before publishing the receipt to both caches.

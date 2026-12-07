@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router"
 import { useRef } from "react"
-import type { StageName } from "@adt/types"
+import type { StageName, StoryboardConsent, StoryboardProtectionSnapshot } from "@adt/types"
 import { useFloatingSave } from "@/components/pipeline/components/floating-save"
 import { useSettingsRemount } from "./use-settings-remount"
 import { useRegisterDirtyTabs } from "./use-settings-dirty-tabs"
@@ -19,13 +19,17 @@ export function useStageSettingsBar({
   showSaveOnly = false,
   disabledReason,
   rerun,
+  storyboardPreview,
+  storyboardCanRunWithoutProvider = false,
 }: {
   stage: StageName
   bookLabel: string
   dirty: boolean
   dirtyTabs: string[]
   saving: boolean
-  save: () => Promise<void>
+  save: (consent?: StoryboardConsent) => Promise<void | { storyboardProtection?: StoryboardProtectionSnapshot }>
+  storyboardCanRunWithoutProvider?: boolean
+  storyboardPreview?: () => Promise<StoryboardProtectionSnapshot>
   showSaveOnly?: boolean
   disabledReason?: string
   /**
@@ -47,24 +51,25 @@ export function useStageSettingsBar({
   const { queueRun, isRunning } = useBookRun()
   const { apiKey } = useApiKey()
   const hasStructuredTextProvider = useBookStructuredTextAvailability(bookLabel)
+  const canRun = hasStructuredTextProvider || (stage === "storyboard" && storyboardCanRunWithoutProvider)
   const saveRef = useRef(save)
   saveRef.current = save
   const navigate = useNavigate()
   const protectedStage = stage === "toc" || stage === "sectioning"
   const confirmation = useStageRunConfirmation({
     bookLabel, stage,
-    available: hasStructuredTextProvider && !isRunning && !disabledReason,
+    available: canRun && !isRunning && !disabledReason,
     colorClass: "bg-amber-600 hover:bg-amber-700",
   })
   const saveAndRun = async (leave: boolean) => {
     // A run with its own confirmation saves the settings when it is confirmed:
     // cancelling it must leave the saved settings as they were.
-    if (rerun?.manual) { rerun.start({ follow: leave, save: () => saveRef.current() }); return true }
-    const apply = async (options = {}, stillCurrent = () => true) => {
+    if (rerun?.manual) { rerun.start({ follow: leave, save: async () => { await saveRef.current() } }); return true }
+    const apply = async (options = {}, stillCurrent = () => true, alreadySaved = false) => {
       if (rerun?.admit && !await rerun.admit()) return false
       // The protected versions stay frozen, but untouched settings may have
       // refreshed while confirmation was open. Apply the current form draft.
-      if (!protectedStage) await saveRef.current()
+      if (!protectedStage && !alreadySaved) await saveRef.current()
       // Settings may finish saving after navigation. Never queue the old
       // consent through a new book's run context or navigate back to it.
       if (!stillCurrent()) return false
@@ -73,9 +78,25 @@ export function useStageSettingsBar({
       if (leave) navigate({ to: "/books/$label/$step", params: { label: bookLabel, step: stage }, ignoreBlocker: true })
       return true
     }
+    if (stage === "storyboard" && storyboardPreview) {
+      // Capture both form closures before the prospective read. Cancel calls
+      // neither Save nor any prompt/template endpoint, and keeps the draft.
+      const capturedSave = saveRef.current
+      const preview = await storyboardPreview()
+      if (preview.layoutSwitch) return confirmation.requestRun(async (options, stillCurrent) => {
+        if (!options.storyboardConsent) return false
+        const acknowledged = await capturedSave(options.storyboardConsent)
+        if (!stillCurrent()) return false
+        const state = acknowledged?.storyboardProtection
+        if (!state || state.configurationReceipt !== preview.configurationReceipt || state.pages.length !== preview.pages.length || state.pages.some(page => preview.pages.find(p => p.pageId === page.pageId)?.contentReceipt !== page.contentReceipt)) throw new Error(t`Saved content could not be verified. Try again.`)
+        // This is the receipt of this acknowledged Save under writer admission,
+        // never a later GET that could quietly accept another window's edits.
+        return apply({ storyboardConsent: { action: "layout-switch", inputReceipt: state.inputReceipt, configurationReceipt: state.configurationReceipt, pages: state.pages, sectionIds: [] } }, stillCurrent, true)
+      }, undefined, preview)
+    }
     if (!protectedStage) return apply()
     if (saving) return false
-    return confirmation.requestRun(apply, () => saveRef.current())
+    return confirmation.requestRun(apply, async () => { await saveRef.current() })
   }
 
   const rerunOnLeave = rerun?.manual || rerun?.disabledReason ? false : undefined
@@ -85,14 +106,14 @@ export function useStageSettingsBar({
   useFloatingSave({
     id: `settings:${stage}`,
     dirty,
-    saving: saving || (protectedStage && confirmation.busy),
-    onSave: showSaveOnly ? save : undefined,
+    saving: saving || confirmation.busy,
+    onSave: showSaveOnly ? async () => { await save() } : undefined,
     onSaveAndRerun: async () => {
       await saveAndRun(true)
     },
     onSaveStay: async () => {
       // A run that cannot start from here must not be queued just to be refused.
-      if (rerunOnLeave === false) return save()
+      if (rerunOnLeave === false) { await save(); return }
       if (!await saveAndRun(false)) throw new Error("Run not confirmed")
     },
     rerunOnLeave,
@@ -100,7 +121,7 @@ export function useStageSettingsBar({
     onDiscard: remount,
     saveDisabledReason: disabledReason,
     rerunDisabledReason:
-      disabledReason ?? rerun?.disabledReason ?? (hasStructuredTextProvider ? protectedStage ? confirmation.disabledReason : undefined : t`Add an API key to re-run`),
+      disabledReason ?? rerun?.disabledReason ?? (canRun ? protectedStage ? confirmation.disabledReason : undefined : t`Add an API key to re-run`),
   })
   return { content: <>{confirmation.notice}{confirmation.dialog}</>, busy: saving || confirmation.busy }
 }

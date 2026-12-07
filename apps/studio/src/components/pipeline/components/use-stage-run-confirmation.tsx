@@ -2,6 +2,8 @@ import { runConfirmationQueryKey } from "@/hooks/run-confirmation-query"
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Trans, useLingui } from "@lingui/react/macro"
+import { StoryboardRunChoices } from "./StoryboardRunChoices"
+import type { StoryboardProtectionSnapshot } from "@adt/types"
 import type { StageName } from "@adt/types"
 import { api, type RunStagesOptions } from "@/api/client"
 import { Button } from "@/components/ui/button"
@@ -9,7 +11,7 @@ import { CascadeResetDialog } from "./CascadeResetDialog"
 import { HistoryRecoveryLink } from "./HistoryRecoveryLink"
 import { getStageLabelI18n } from "../pipeline-i18n"
 
-type RunConsent = Pick<RunStagesOptions, "replaceManual" | "protectedReplacements">
+type RunConsent = Pick<RunStagesOptions, "replaceManual" | "protectedReplacements" | "storyboardConsent">
 type ProtectedWork = NonNullable<Awaited<ReturnType<typeof api.getStepStatus>>["protectedWork"]>
 
 /** Shared confirmation for the existing whole-stage run entry points. Consent
@@ -27,7 +29,7 @@ export function useStageRunConfirmation({ bookLabel, stage, available, affectedS
   const queryClient = useQueryClient()
   const instanceId = useId()
   const protectionRead = useRef(0)
-  const protectedStage = stage === "sectioning" || stage === "toc"
+  const protectedStage = stage === "sectioning" || stage === "toc" || stage === "storyboard"
   const status = useQuery({
     queryKey: ["books", bookLabel, "step-status"],
     queryFn: () => api.getStepStatus(bookLabel),
@@ -43,8 +45,9 @@ export function useStageRunConfirmation({ bookLabel, stage, available, affectedS
   const pending = useRef<{ scope: typeof scope; resolve: (value: RunConsent | null) => void } | null>(null)
   const executing = useRef(false)
   const [busy, setBusy] = useState(false)
-  const [snapshot, setSnapshot] = useState<{ scope: typeof scope; work: ProtectedWork; settingsSaved?: boolean } | null>(null)
+  const [snapshot, setSnapshot] = useState<{ scope: typeof scope; work: ProtectedWork; storyboard?: StoryboardProtectionSnapshot; settingsSaved?: boolean } | null>(null)
   const [replaceManual, setReplaceManual] = useState(false)
+  const [replaceLegacy, setReplaceLegacy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   useLayoutEffect(() => {
     scope.active = true
@@ -68,8 +71,8 @@ export function useStageRunConfirmation({ bookLabel, stage, available, affectedS
     pending.current = null
     setSnapshot(null)
   }
-  const readWork = async (): Promise<ProtectedWork> => {
-    if (!protectedStage) return []
+  const readWork = async (): Promise<{ work: ProtectedWork; storyboard?: StoryboardProtectionSnapshot }> => {
+    if (!protectedStage) return { work: [] }
     // Only this request's completed, non-aborted read can define consent;
     // cancelled/deduplicated queries cannot authorize warm cached records.
     let completed: { data: Awaited<ReturnType<typeof api.getStepStatus>>; signal: AbortSignal } | undefined
@@ -81,37 +84,44 @@ export function useStageRunConfirmation({ bookLabel, stage, available, affectedS
       await queryClient.fetchQuery({
         queryKey, staleTime: 0, gcTime: 0,
         queryFn: async ({ signal }) => {
-          const data = await api.getStepStatus(bookLabel, signal)
+          const data = await api.getStepStatus(bookLabel, signal, stage === "storyboard")
           completed = { data, signal }
           return data
         },
       })
       if (!completed || completed.signal.aborted) throw new Error(t`Saved content could not be verified. Try again.`)
-      return (completed.data.protectedWork ?? [])
+      if (stage === "storyboard") {
+        if (!completed.data.storyboardProtection) throw new Error(t`Saved content could not be verified. Try again.`)
+        return { work: [], storyboard: structuredClone(completed.data.storyboardProtection) }
+      }
+      return { work: (completed.data.protectedWork ?? [])
         .filter(record => record.node === (stage === "toc" ? "toc-generation" : "page-sectioning"))
-        .map(record => ({ ...record }))
+        .map(record => ({ ...record })) }
     } finally {
       queryClient.removeQueries({ queryKey, exact: true })
       if (protectionQuery.current?.key === queryKey) protectionQuery.current = null
     }
   }
-  const confirm = (work: ProtectedWork, settingsSaved = false): Promise<RunConsent | null> => new Promise(resolve => {
+  const confirm = (work: ProtectedWork, settingsSaved = false, storyboard?: StoryboardProtectionSnapshot): Promise<RunConsent | null> => new Promise(resolve => {
     pending.current = { scope, resolve }
     setReplaceManual(false)
-    setSnapshot({ scope, work, settingsSaved })
+    setReplaceLegacy(false)
+    setSnapshot({ scope, work, settingsSaved, storyboard })
   })
   const requestRun = async (
     run: (options: RunConsent, stillCurrent: () => boolean) => void | boolean | Promise<void | boolean>,
     beforeRun?: () => Promise<void>,
+    preview?: StoryboardProtectionSnapshot,
   ): Promise<boolean> => {
     if (!isCurrent() || executing.current) return false
     executing.current = true
     setBusy(true)
     setError(null)
     try {
-      const work = await readWork()
+      const { work, storyboard } = preview ? { work: [], storyboard: preview } : await readWork()
       if (!isCurrent()) return false
-      let consent: RunConsent | null = work.length || confirmDownstream ? await confirm(work) : {}
+      const needsStoryboardConfirmation = storyboard?.layoutSwitch || storyboard?.pages.some(page => page.exists && (page.classification === "manual" || page.classification === "unknown"))
+      let consent: RunConsent | null = work.length || needsStoryboardConfirmation || confirmDownstream ? await confirm(work, false, storyboard) : {}
       if (!consent || !isCurrent()) return false
       // Settings still confirm before saving, so first-dialog Cancel is inert.
       // An acknowledged Save can change the generation inputs. Replacement
@@ -120,7 +130,7 @@ export function useStageRunConfirmation({ bookLabel, stage, available, affectedS
         await beforeRun()
         if (!isCurrent()) return false
         if (stage === "sectioning" && consent.replaceManual) {
-          const refreshed = await readWork()
+          const { work: refreshed } = await readWork()
           if (!isCurrent()) return false
           const changedInputs = work.some(record => !record.sectioningInputSignature ||
             refreshed.find(next => next.itemId === record.itemId)?.sectioningInputSignature !== record.sectioningInputSignature)
@@ -160,7 +170,9 @@ export function useStageRunConfirmation({ bookLabel, stage, available, affectedS
     affectedStages={stage === "sectioning" && !replaceManual ? [] : affectedStages}
     headerStageSlug={stage}
     title={<Trans>Re-run {stageLabel}?</Trans>}
-    description={stage === "sectioning" && work.length > 0
+    description={snapshot?.storyboard?.layoutSwitch ? undefined : stage === "storyboard"
+      ? <Trans>Pages edited manually and pages made before edits were tracked are kept unless you choose to regenerate them.</Trans>
+      : stage === "sectioning" && work.length > 0
       ? <Trans>Existing pages stay unchanged. This run fills missing Sectioning only unless you explicitly choose replacement.</Trans>
       : <Trans>Review the affected stages after this change.</Trans>}
     confirmLabel={confirmLabel ?? <Trans>Re-run</Trans>}
@@ -168,11 +180,18 @@ export function useStageRunConfirmation({ bookLabel, stage, available, affectedS
     confirmDisabledReason={!available ? t`Please wait for the current operation to finish` : undefined}
     onConfirm={() => {
       if (!isCurrent() || snapshot?.scope !== scope) return
+      if (snapshot.storyboard) {
+        const state = snapshot.storyboard
+        const pages = state.layoutSwitch ? state.pages : state.pages.filter(p => p.exists && ((replaceManual && p.classification === "manual") || (replaceLegacy && p.classification === "unknown")))
+        finish(pages.length ? { storyboardConsent: { action: state.layoutSwitch ? "layout-switch" : "stage", inputReceipt: state.inputReceipt, configurationReceipt: state.configurationReceipt, pages: structuredClone(pages), sectionIds: [] } } : {})
+        return
+      }
       const replace = work.length > 0 && (stage === "toc" || replaceManual)
       if (replace && replacementUnavailable) return
       finish({ replaceManual: replace, protectedReplacements: replace ? work.map(({ pageNumber: _pageNumber, ...record }) => record) : [] })
     }}
   >
+    {snapshot?.scope === scope && snapshot.storyboard && <StoryboardRunChoices snapshot={snapshot.storyboard} manual={replaceManual} legacy={replaceLegacy} onManual={setReplaceManual} onLegacy={setReplaceLegacy} />}
     {snapshot?.settingsSaved && <p className="text-sm"><Trans>Settings were saved. Review replacement again using the updated configuration and page window.</Trans></p>}
     {work.length > 0 && (stage === "toc"
       ? <p className="text-sm"><Trans>This replaces the manually edited or legacy table of contents. Its saved version remains in history.</Trans></p>

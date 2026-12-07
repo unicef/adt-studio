@@ -31,6 +31,8 @@ vi.mock("./components/StoryboardSectionDetail", () => ({ StoryboardSectionDetail
 vi.mock("./components/StoryboardQuizDetail", () => ({ StoryboardQuizDetail: () => null }))
 vi.mock("./components/SectioningOverview", () => ({ SectioningOverview: () => null }))
 vi.mock("./components/BookOutlineAudit", () => ({ BookOutlineAudit: () => null }))
+// Consent behavior is covered by SectioningView.confirmation.test.tsx and use-stage-settings-bar.confirmation.test.tsx.
+vi.mock("../../components/use-stage-run-confirmation", () => ({ useStageRunConfirmation: () => ({ requestRun: (run: (consent: object, current: () => boolean) => void) => run({}, () => true), dialog: null, busy: false }) }))
 vi.mock("../../components/StageRunCard", () => ({ StageRunCard: () => null }))
 vi.mock("../../components/LoadingState", () => ({ LoadingState: () => <div>Loading</div> }))
 import { StoryboardView } from "./StoryboardView"

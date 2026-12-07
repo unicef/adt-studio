@@ -2121,6 +2121,12 @@ msgstr "já está lá"
 msgid "Also delete the sharing service and every shared book from my Cloudflare account"
 msgstr "Excluir também o serviço de compartilhamento e todos os livros compartilhados da minha conta Cloudflare"
 
+msgid "Also regenerate pages edited manually"
+msgstr "Regenerar também as páginas editadas manualmente"
+
+msgid "Also regenerate pages made before edits were tracked"
+msgstr "Regenerar também as páginas criadas antes do rastreamento de edições"
+
 msgid "Also used by {readerNames} unless that provider has its own key."
 msgstr "Também usada por {readerNames}, a menos que esse provedor tenha a própria chave."
 
@@ -8563,6 +8569,9 @@ msgstr "Nenhuma página encontrada"
 msgid "No pages in this book yet."
 msgstr "Este livro ainda não tem páginas."
 
+msgid "No pages will be regenerated with these choices."
+msgstr "Nenhuma página será regenerada com estas opções."
+
 msgid "No parts shared with you"
 msgstr "Nenhuma parte compartilhada com você"
 
@@ -9771,6 +9780,15 @@ msgstr "Páginas {start}–{end} de {numPages}"
 msgid "Pages are kept whole."
 msgstr "As páginas ficam inteiras."
 
+msgid "Pages edited manually"
+msgstr "Páginas editadas manualmente"
+
+msgid "Pages edited manually and pages made before edits were tracked are kept unless you choose to regenerate them."
+msgstr "As páginas editadas manualmente e as criadas antes do rastreamento de edições são mantidas, a menos que você escolha regenerá-las."
+
+msgid "Pages edited manually: {pageNumbers}"
+msgstr "Páginas editadas manualmente: {pageNumbers}"
+
 msgid "Pages in the full book"
 msgstr "Páginas do livro completo"
 
@@ -9779,6 +9797,12 @@ msgstr "Páginas no intervalo selecionado"
 
 msgid "Pages in this part"
 msgstr "Páginas desta parte"
+
+msgid "Pages made before edits were tracked"
+msgstr "Páginas criadas antes do rastreamento de edições"
+
+msgid "Pages made before edits were tracked: {count}"
+msgstr "Páginas criadas antes do rastreamento de edições: {count}"
 
 msgid "Pages mix reading and exercises."
 msgstr "As páginas misturam leitura e exercícios."
@@ -13227,6 +13251,9 @@ msgstr "Mudar para o tema escuro"
 msgid "Switch to light theme"
 msgstr "Mudar para o tema claro"
 
+msgid "Switching layout rebuilds every page in this book's active page range. All pages are replaced only after the complete rebuild succeeds."
+msgstr "A troca de layout reconstrói todas as páginas no intervalo ativo deste livro. Todas as páginas são substituídas somente após a conclusão bem-sucedida da reconstrução completa."
+
 msgid "Switching presentation failed"
 msgstr "Falha ao mudar a apresentação"
 
@@ -14175,8 +14202,8 @@ msgstr "Esses recursos melhoram o acesso para pessoas com deficiência. Executá
 msgid "These keys are shared with Settings → AI providers and apply to every book."
 msgstr "Estas chaves são compartilhadas com Configurações → Provedores de IA e valem para todos os livros."
 
-msgid "These pages come from an imported ADT export. Edit them here; regenerating Storyboard is off so it can’t overwrite them."
-msgstr "Estas páginas vêm de uma exportação ADT importada. Edite-as aqui; a regeneração do Storyboard está desativada para que ela não possa sobrescrevê-las."
+#~ msgid "These pages come from an imported ADT export. Edit them here; regenerating Storyboard is off so it can’t overwrite them."
+#~ msgstr "Estas páginas vêm de uma exportação ADT importada. Edite-as aqui; a regeneração do Storyboard está desativada para que ela não possa sobrescrevê-las."
 
 msgid "These pages have controls a learner can use. Tell ADT Studio what each one is."
 msgstr "Estas páginas têm controles que o estudante pode usar. Diga ao ADT Studio o que é cada uma."

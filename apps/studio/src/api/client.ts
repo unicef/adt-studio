@@ -400,6 +400,7 @@ export interface StageRunProviderCredentials {
 }
 
 export interface RunStagesOptions {
+  storyboardConsent?: import("@adt/types").StoryboardConsent
   replaceManual?: boolean
   protectedReplacements?: import("@adt/types").AuthoredReplacement[]
   outputScope?: OutputRunScope
@@ -644,6 +645,8 @@ export type AiEditResult =
     }
 
 export interface PageDetail {
+  storyboardClassification: import("@adt/types").StoryboardClassification
+  storyboardExists: boolean
   sectioningSynchronization?: import("@adt/types").SectioningSynchronization | null
   captionSourceSignature: string
   pageId: string
@@ -1675,15 +1678,17 @@ export const api = {
     sectionIndex: number,
     direction: "next" | "prev" = "next",
     renderingInSync: boolean,
-    baseVersion: number
+    baseVersion: number,
+    storyboardConsent?: import("@adt/types").StoryboardConsent
   ) =>
     request<{
+      continuations: import("@adt/types").StoryboardRenderRequest[]
       mergedSectionIndex: number
       sectioningVersion: number
       renderingVersion: number | null
     }>(
       `/books/${label}/pages/${pageId}/sections/${sectionIndex}/merge?direction=${direction}${renderingInSync ? "&renderingInSync=1" : ""}`,
-      { method: "POST", body: JSON.stringify({ baseVersion }) }
+      { method: "POST", body: JSON.stringify({ baseVersion, storyboardConsent }) }
     ),
 
   /** Moves a section across a page boundary and empties both renderings. The
@@ -1694,7 +1699,8 @@ export const api = {
     sectionIndex: number,
     direction: "next" | "prev",
     baseVersion: number,
-    targetBaseVersion?: number
+    targetBaseVersion?: number,
+    storyboardConsent?: import("@adt/types").StoryboardConsent
   ) => {
     // The source guard is the displayed version. Load the adjacent page before
     // this immediate structural action if it is not already visible/cached.
@@ -1706,6 +1712,7 @@ export const api = {
       targetBaseVersion = (await api.getPage(label, target.pageId)).versions.sectioning ?? 0
     }
     return request<{
+      continuations: import("@adt/types").StoryboardRenderRequest[]
       sourcePageId: string
       targetPageId: string
       targetSectionIndex: number
@@ -1715,7 +1722,7 @@ export const api = {
       targetRenderingVersion: number | null
     }>(
       `/books/${label}/pages/${pageId}/sections/${sectionIndex}/merge-cross-page?direction=${direction}`,
-      { method: "POST", body: JSON.stringify({ baseVersion, targetBaseVersion }) }
+      { method: "POST", body: JSON.stringify({ baseVersion, targetBaseVersion, storyboardConsent }) }
     )
   },
 
@@ -1729,24 +1736,24 @@ export const api = {
       body: JSON.stringify({ baseVersion }),
     }),
 
-  reRenderPage: async (label: string, pageId: string, apiKey: string, sectionIndex?: number, prompt?: string) =>
+  reRenderPage: async (label: string, pageId: string, apiKey: string, sectionIndex?: number, prompt?: string, preservation?: { origin: import("@adt/types").StoryboardRenderOrigin; consent?: import("@adt/types").StoryboardConsent; targetSectionId?: string }) =>
     request<{ taskId?: string; status?: string; version?: number; rendering?: { sections: SectionRendering[] } }>(
       `/books/${label}/pages/${pageId}/re-render${sectionIndex !== undefined ? `?sectionIndex=${sectionIndex}` : ""}`,
       {
         method: "POST",
         headers: await buildApiHeaders(apiKey),
-        ...(prompt ? { body: JSON.stringify({ prompt }) } : {}),
+        body: JSON.stringify({ prompt, origin: preservation?.origin, consent: preservation?.consent, targetSectionId: preservation?.targetSectionId }),
         signal: AbortSignal.timeout(30_000), // Just submitting a task now
       }
     ),
 
-  reRenderPages: async (label: string, pageIds: string[], apiKey: string) =>
+  reRenderPages: async (label: string, pageIds: string[], apiKey: string, preservation?: { requests?: import("@adt/types").StoryboardRenderRequest[]; consent?: import("@adt/types").StoryboardConsent }) =>
     request<{ taskId?: string; status?: string; results?: unknown[] }>(
       `/books/${label}/pages/re-render`,
       {
         method: "POST",
         headers: await buildApiHeaders(apiKey),
-        body: JSON.stringify({ pageIds }),
+        body: JSON.stringify({ pageIds, ...preservation }),
         signal: AbortSignal.timeout(30_000),
       }
     ),
@@ -2003,15 +2010,17 @@ export const api = {
       `/books/${label}/debug/versions/${node}/${itemId}${includeData ? `?includeData=true${resolveQuizIds ? "&resolveQuizIds=true" : ""}` : ""}`
     ),
 
+  getStoryboardRevert: (label: string, pageId: string, protection = false) => request<import("@adt/types").StoryboardRevertStatus>(`/books/${label}/pages/${pageId}/storyboard-revert${protection ? "?storyboardProtection=true" : ""}`),
+
   getBookOutline: (label: string) =>
     request<BookOutlineAuditResponse | null>(`/books/${label}/book-outline`),
 
   /** Roll an entity back to an existing version (moves the current-version
    *  pointer; does not create a new version). */
-  restoreVersion: (label: string, node: string, itemId: string, version: number, baseVersion: number) =>
+  restoreVersion: (label: string, node: string, itemId: string, version: number, baseVersion: number, storyboardConsent?: import("@adt/types").StoryboardConsent) =>
     request<{ node: string; itemId: string; version: number }>(
       `/books/${label}/versions/${node}/${itemId}/restore`,
-      { method: "POST", body: JSON.stringify({ version, baseVersion }) }
+      { method: "POST", body: JSON.stringify({ version, baseVersion, storyboardConsent }) }
     ),
 
   inspectHistoryRecovery: (label: string, signal?: AbortSignal) =>
@@ -2038,10 +2047,12 @@ export const api = {
       body: JSON.stringify({ config }),
     }),
 
-  updateBookConfigWithReceipt: (label: string, config: Record<string, unknown>) =>
+  previewStoryboardSettings: (label: string, config: Record<string, unknown>) => request<import("@adt/types").StoryboardProtectionSnapshot>(`/books/${label}/storyboard-protection`, { method: "POST", body: JSON.stringify({ config }) }),
+
+  updateBookConfigWithReceipt: (label: string, config: Record<string, unknown>, storyboardConsent?: import("@adt/types").StoryboardConsent) =>
     request<import("@adt/types").BookConfigSaveReceipt>(`/books/${label}/config`, {
       method: "PUT",
-      body: JSON.stringify({ config, includeEffectiveConfig: true }),
+      body: JSON.stringify({ config, includeEffectiveConfig: true, storyboardConsent }),
     }),
 
   listPrompts: () => request<PromptListResponse>("/prompts"),
@@ -2275,7 +2286,7 @@ export const api = {
       { method: "POST" },
     ),
 
-  getStepStatus: (label: string, signal?: AbortSignal) =>
+  getStepStatus: (label: string, signal?: AbortSignal, storyboardProtection = false) =>
     request<{
       sourceUpdateStages: string[]
       stages: Record<string, string>
@@ -2288,12 +2299,13 @@ export const api = {
       runStatus: "idle" | "running" | "cancelling" | "cancelled" | "completed" | "failed"
       pendingDecisions: PendingDecision[]
       coverage?: import("@adt/types").StoryboardCoverage
+      storyboardProtection?: import("@adt/types").StoryboardProtectionSnapshot | null
       protectedWork?: Array<import("@adt/types").AuthoredReplacement & { pageNumber?: number }>
       /** Which Extract re-run actions the book allows (SPEC-0003 RAC-24). */
       extractRerun?: import("@adt/types").ExtractRerunStatus
       /** What a replace would discard; null unless `replace` is offered. */
       extractRerunDiscards?: import("@adt/types").ExtractRerunDiscards | null
-    }>(`/books/${label}/step-status`, { signal }),
+    }>(`/books/${label}/step-status${storyboardProtection ? "?storyboardProtection=true" : ""}`, { signal }),
 
   getTTS: (label: string) =>
     request<TTSResponse>(`/books/${label}/tts`),

@@ -2121,6 +2121,12 @@ msgstr "already there"
 msgid "Also delete the sharing service and every shared book from my Cloudflare account"
 msgstr "Also delete the sharing service and every shared book from my Cloudflare account"
 
+msgid "Also regenerate pages edited manually"
+msgstr "Also regenerate pages edited manually"
+
+msgid "Also regenerate pages made before edits were tracked"
+msgstr "Also regenerate pages made before edits were tracked"
+
 msgid "Also used by {readerNames} unless that provider has its own key."
 msgstr "Also used by {readerNames} unless that provider has its own key."
 
@@ -8563,6 +8569,9 @@ msgstr "No pages found"
 msgid "No pages in this book yet."
 msgstr "No pages in this book yet."
 
+msgid "No pages will be regenerated with these choices."
+msgstr "No pages will be regenerated with these choices."
+
 msgid "No parts shared with you"
 msgstr "No parts shared with you"
 
@@ -9771,6 +9780,15 @@ msgstr "Pages {start}–{end} of {numPages}"
 msgid "Pages are kept whole."
 msgstr "Pages are kept whole."
 
+msgid "Pages edited manually"
+msgstr "Pages edited manually"
+
+msgid "Pages edited manually and pages made before edits were tracked are kept unless you choose to regenerate them."
+msgstr "Pages edited manually and pages made before edits were tracked are kept unless you choose to regenerate them."
+
+msgid "Pages edited manually: {pageNumbers}"
+msgstr "Pages edited manually: {pageNumbers}"
+
 msgid "Pages in the full book"
 msgstr "Pages in the full book"
 
@@ -9779,6 +9797,12 @@ msgstr "Pages in the selected range"
 
 msgid "Pages in this part"
 msgstr "Pages in this part"
+
+msgid "Pages made before edits were tracked"
+msgstr "Pages made before edits were tracked"
+
+msgid "Pages made before edits were tracked: {count}"
+msgstr "Pages made before edits were tracked: {count}"
 
 msgid "Pages mix reading and exercises."
 msgstr "Pages mix reading and exercises."
@@ -13227,6 +13251,9 @@ msgstr "Switch to dark theme"
 msgid "Switch to light theme"
 msgstr "Switch to light theme"
 
+msgid "Switching layout rebuilds every page in this book's active page range. All pages are replaced only after the complete rebuild succeeds."
+msgstr "Switching layout rebuilds every page in this book's active page range. All pages are replaced only after the complete rebuild succeeds."
+
 msgid "Switching presentation failed"
 msgstr "Switching presentation failed"
 
@@ -14175,8 +14202,8 @@ msgstr "These features improve access for people with disabilities. Running them
 msgid "These keys are shared with Settings → AI providers and apply to every book."
 msgstr "These keys are shared with Settings → AI providers and apply to every book."
 
-msgid "These pages come from an imported ADT export. Edit them here; regenerating Storyboard is off so it can’t overwrite them."
-msgstr "These pages come from an imported ADT export. Edit them here; regenerating Storyboard is off so it can’t overwrite them."
+#~ msgid "These pages come from an imported ADT export. Edit them here; regenerating Storyboard is off so it can’t overwrite them."
+#~ msgstr "These pages come from an imported ADT export. Edit them here; regenerating Storyboard is off so it can’t overwrite them."
 
 msgid "These pages have controls a learner can use. Tell ADT Studio what each one is."
 msgstr "These pages have controls a learner can use. Tell ADT Studio what each one is."
