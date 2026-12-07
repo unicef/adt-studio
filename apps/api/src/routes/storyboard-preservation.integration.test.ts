@@ -1,0 +1,484 @@
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { Hono } from "hono"
+import { beforeEach, afterEach, expect, it, vi } from "vitest"
+import { createBookStorage, openBookDb } from "@adt/storage"
+import { readStoryboardProtection, classifyStoryboardRendering, selectStoryboardPages } from "@adt/pipeline"
+import type { PageSectioningOutput, StoryboardConsent, StoryboardRenderOrigin, WebRenderingOutput } from "@adt/types"
+import { createPageRoutes } from "./pages.js"
+import { createStageRoutes } from "./stages.js"
+import { createStageRunner } from "../services/stage-runner.js"
+import { createStageService } from "../services/stage-service.js"
+import { createBookEventBus } from "../services/book-event-bus.js"
+import { createPageErrorDecisions } from "../services/page-error-decisions.js"
+import { errorHandler } from "../middleware/error-handler.js"
+import type { TaskExecutor, TaskService } from "../services/task-service.js"
+
+const { renderPage } = vi.hoisted(() => ({ renderPage: vi.fn() }))
+vi.mock("@adt/pipeline", async original => ({ ...await original<typeof import("@adt/pipeline")>(), renderPage }))
+let root: string, config: string, prompts: string, app: Hono
+let service: ReturnType<typeof createStageService>
+let bus: ReturnType<typeof createBookEventBus>
+const label = "preservation"
+const store = () => createBookStorage(label, root)
+const source = (id: string, n: number): PageSectioningOutput => ({ source: "ai", reasoning: "", sections: [1, 2, 3].map(i => ({ sectionId: `${id}_sec00${i}`, sectionType: "text_only", pageNumber: n, isPruned: false, nodes: [], backgroundColor: "white", textColor: "black" })) })
+const output = (id: string, n: number, text: string): WebRenderingOutput => ({ sections: source(id, n).sections.map((s, i) => ({ sectionId: s.sectionId, sectionIndex: i, sectionType: s.sectionType, reasoning: "", html: `<section data-section-id="${s.sectionId}">${text}</section>` })) })
+function state() { const s = store(); try { return readStoryboardProtection(s, label, root, config, prompts) } finally { s.close() } }
+function history(id: string) { const s = store(); try { return s.getAllNodeVersions("web-rendering", id) } finally { s.close() } }
+function consent(action: StoryboardConsent["action"], ids: string[], sectionIds: string[] = []): StoryboardConsent {
+  const snapshot = state()
+  return { action, inputReceipt: snapshot.inputReceipt, pages: snapshot.pages.filter(p => ids.includes(p.pageId)), sectionIds }
+}
+const post = (route: string, body: unknown) => app.request(`/books/${label}/${route}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+async function merge(id: string, index: number, cross = false) {
+  const current = state(), own = current.pages.find(p => p.pageId === id)!, other = cross ? current.pages[current.pages.indexOf(own) + 1] : own
+  const response = await post(`pages/${id}/sections/${index}/${cross ? "merge-cross-page" : "merge"}?direction=next`, {
+    baseVersion: own.sourceVersion, ...(cross ? { targetBaseVersion: other.sourceVersion } : {}),
+    storyboardConsent: consent("merge", cross ? [id, other.pageId] : [id], [own.sectionIds[index], other.sectionIds[cross ? 0 : index + 1]]),
+  })
+  expect(response.status, await response.clone().text()).toBe(200)
+  return response.json()
+}
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), "storyboard-preservation-http-")); prompts = path.join(root, "prompts"); fs.mkdirSync(prompts)
+  config = path.join(root, "config.yaml"); fs.writeFileSync(config, "default_model: ollama:tinyllama\nstructure_types: {}\nrole_types: {}\nconcurrency: 1\n")
+  const s = store()
+  for (let n = 1; n <= 3; n++) {
+    const id = `p${n}`
+    s.putExtractedPage({ pageId: id, pageNumber: n, text: "Source", images: [], pageImage: { imageId: `${id}_page`, buffer: Buffer.from("fixture"), format: "png", hash: "fixture", width: 1, height: 1 } })
+    s.putNodeData("page-sectioning", id, source(id, n))
+    s.putNodeData("image-filtering", id, { images: [] })
+    s.putNodeData("web-rendering", id, { ...output(id, n, "Retained"), ...(n === 1 ? { source: "manual" } : n === 3 ? { source: "ai" } : {}) })
+  }
+  s.close()
+  renderPage.mockReset().mockImplementation(async ({ sectioning }: { sectioning: PageSectioningOutput }) => ({ sections: sectioning.sections.map((s, i) => ({ sectionId: s.sectionId, sectionIndex: i, sectionType: s.sectionType, reasoning: "", html: `<section data-section-id="${s.sectionId}">Generated</section>` })) }))
+  bus = createBookEventBus()
+  const decisions = createPageErrorDecisions(bus)
+  service = createStageService(createStageRunner(), bus, decisions)
+  app = new Hono().onError(errorHandler).route("/", createPageRoutes(root, prompts, undefined, config)).route("/", createStageRoutes(service, bus, decisions, root, prompts, undefined, config))
+})
+afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
+
+it.each(["reflowable", "fixed"].flatMap(layout => [[false, false], [true, false], [false, true], [true, true]].map(([manual, legacy]) => ({ layout, manual, legacy }))))("SB-AC-3; SB-AC-4: real $layout runner replaces only each selected protection group (manual=$manual legacy=$legacy)", async ({ layout, manual, legacy }) => {
+  if (layout === "fixed") {
+    fs.appendFileSync(config, "default_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n")
+    const s = store()
+    for (let n = 1; n <= 3; n++) {
+      const id = `p${n}`
+      const treeVersion = s.putNodeData("fixed-layout-sectioning", id, { reasoning: "previous", sections: [{ ...source(id, n).sections[0], sectionType: "fixed-layout-page", viewport: { width: 1, height: 1 }, placement: {} }] })
+      s.putNodeData("positioned-text", id, { drawItems: [], pageWidth: 2, pageHeight: 3, renderWidth: 4, renderHeight: 6 })
+      s.putNodeData("web-rendering", id, { ...(history(id).at(-1)!.data as WebRenderingOutput), renderTreeVersion: treeVersion, sections: [{ ...output(id, n, "Old fixed").sections[0], sectionType: "fixed-layout-page" }] })
+    }
+    s.close()
+  }
+  const before = [history("p1"), history("p2")]
+  const generatedBefore = history("p3").length
+  const selected = [...(manual ? ["p1"] : []), ...(legacy ? ["p2"] : [])]
+  const response = await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", ...(selected.length ? { storyboardConsent: consent("stage", selected) } : {}), pageErrorPolicy: "stop" })
+  expect(response.status, await response.clone().text()).toBe(200)
+  await vi.waitFor(() => expect(service.getStatus(label).active).toBeNull(), { timeout: 10_000 })
+  expect(renderPage.mock.calls.map(([input]) => input.pageId).sort()).toEqual(layout === "fixed" ? [] : [...selected, "p3"].sort())
+  expect(history("p3")).toHaveLength(generatedBefore + 1)
+  for (const [i, replace] of [manual, legacy].entries()) {
+    expect(history(`p${i + 1}`).length).toBe(before[i].length + Number(replace))
+    if (!replace) expect(history(`p${i + 1}`)).toEqual(before[i])
+  }
+})
+
+it("SB-AC-8.3; SB-AC-8.4; SB-AC-9: cross-page merge, chained same-page merge, then continuation fills both pages from committed source", async () => {
+  const before = [history("p1"), history("p2")]
+  const cross = await merge("p1", 2, true)
+  expect(cross.continuations).toHaveLength(2)
+  const invalidated = history("p1")
+  for (const instruction of [{ userInstruction: "Typed" }, { automaticInstruction: "Automatic" }]) {
+    expect((await post("pages/p1/re-render", { origin: { ...cross.continuations[0].origin, ...instruction }, consent: cross.continuations[0].consent })).status).toBe(409)
+    expect(history("p1")).toEqual(invalidated)
+    expect(renderPage).not.toHaveBeenCalled()
+  }
+  const same = await merge("p1", 0)
+  expect(state().pages.slice(0, 2).map(p => p.classification)).toEqual(["merge-invalidated", "merge-invalidated"])
+  expect(selectStoryboardPages(state())).toEqual(["p1", "p2", "p3"])
+  expect(same.continuations[0].origin).toEqual({ kind: "merge-render", scope: "page" })
+  // First cross-page receipt is stale after the additional structural change.
+  expect((await post("pages/re-render", { pageIds: ["p1", "p2"], requests: cross.continuations })).status).toBe(409)
+  // The section-detail caller uses the single-page route for a returned page scope.
+  const response = await post("pages/p1/re-render", { origin: same.continuations[0].origin, consent: same.continuations[0].consent })
+  expect(response.status, await response.clone().text()).toBe(200)
+  const neighbor = await post("pages/re-render", { pageIds: ["p2"], requests: [cross.continuations[1]] })
+  expect(neighbor.status, await neighbor.clone().text()).toBe(200)
+  for (const [i, id] of ["p1", "p2"].entries()) {
+    expect(classifyStoryboardRendering(history(id).at(-1)!.data, id)).toBe("ai")
+    expect(history(id).slice(0, before[i].length)).toEqual(before[i])
+    expect((history(id).at(-1)!.data as WebRenderingOutput).mergeState).toBeUndefined()
+  }
+})
+
+it("SB-AC-6.2; SB-AC-8.6: local same-page merge continuation retains imported protection and unrelated siblings", async () => {
+  const s = store(); s.putNodeData("web-rendering", "p2", { ...output("p2", 2, "Imported"), imported: true }); s.close()
+  const response = await merge("p2", 0)
+  const request = response.continuations[0]
+  const rendered = await post(`pages/p2/re-render?sectionIndex=0`, { origin: request.origin, consent: request.consent, targetSectionId: request.sectionIds[0] })
+  expect(rendered.status, await rendered.clone().text()).toBe(200)
+  const final = history("p2").at(-1)!.data as WebRenderingOutput
+  expect(final.imported).toBe(true)
+  expect(classifyStoryboardRendering(final)).toBe("unknown")
+  expect(final.mergeState).toBeUndefined()
+  expect(final.sections.find(s => s.sectionId === "p2_sec003")!.html).toContain("Imported")
+})
+
+it.each(["section-rerender", "activity-regenerate"] as const)("SB-AC-5; SB-AC-6.2: %s cannot replace schema-invalid saved output under section-only consent", async kind => {
+  const s = store(); s.putNodeData("web-rendering", "p1", { source: "manual", sections: "damaged" }); s.close()
+  const before = history("p1")
+  const result = await post("pages/p1/re-render?sectionIndex=0", { origin: { kind, scope: "section" }, targetSectionId: "p1_sec001", consent: consent("section", ["p1"], ["p1_sec001"]) })
+  expect(result.status).toBe(409)
+  expect(renderPage).not.toHaveBeenCalled()
+  expect(history("p1")).toEqual(before)
+})
+
+it("SB-AC-3; SB-AC-11: a complete project backup reopens with its actual saved classifications and history intact", async () => {
+  const { exportProject } = await import("../services/export-service.js")
+  const { importProject } = await import("../services/import-service.js")
+  fs.writeFileSync(path.join(root, label, `${label}.pdf`), "%PDF-1.0 synthetic")
+  const before = ["p1", "p2", "p3"].map(history)
+  const originalConsent = consent("section", ["p1"], ["p1_sec001"])
+  const exported = await exportProject(label, root)
+  const bytes = Buffer.from(await new Response(exported.stream).arrayBuffer())
+  const imported = await importProject(bytes, root)
+  expect(imported.label).not.toBe(label)
+  const reopened = createBookStorage(imported.label, root)
+  try {
+    expect(["p1", "p2", "p3"].map(id => reopened.getAllNodeVersions("web-rendering", id))).toEqual(before)
+    expect(["p1", "p2", "p3"].map(id => classifyStoryboardRendering(reopened.getLatestNodeData("web-rendering", id)?.data, id))).toEqual(["manual", "unknown", "ai"])
+    expect(fs.readFileSync(path.join(root, imported.label, "images/p1_page.png"))).toEqual(fs.readFileSync(path.join(root, label, "images/p1_page.png")))
+  } finally { reopened.close() }
+  const foreign = await app.request(`/books/${imported.label}/pages/p1/re-render?sectionIndex=0`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ origin: { kind: "section-rerender", scope: "section" }, targetSectionId: "p1_sec001", consent: originalConsent }) })
+  expect(foreign.status).toBe(409)
+  expect(renderPage).not.toHaveBeenCalled()
+})
+it("SB-AC-3: exported-ADT projection stays imported-protected after closing and reopening storage", async () => {
+  const { makeBundle, seedFromArchive } = await import("../services/adt-import/__tests__/fixtures.js")
+  seedFromArchive(makeBundle(), root)
+  const importedLabel = "hyena-and-raven"
+  for (let reopen = 0; reopen < 2; reopen++) {
+    const imported = createBookStorage(importedLabel, root)
+    try {
+      const rendering = imported.getLatestNodeData("web-rendering", "pg001")!.data as WebRenderingOutput
+      expect(rendering.imported).toBe(true)
+      expect(classifyStoryboardRendering(rendering)).toBe("unknown")
+    } finally { imported.close() }
+  }
+})
+
+it("SB-AC-7; SB-AC-11: generated history restore survives disposable cache removal without altering versions or referenced media", async () => {
+  const s = store()
+  const data = output("p1", 1, '<img data-id="p1_page" src="/api/books/preservation/images/p1_page.png" />')
+  const generated = s.putNodeData("web-rendering", "p1", { ...data, source: "ai" })
+  const manual = s.putNodeData("web-rendering", "p1", { ...data, source: "manual" })
+  s.close()
+  const before = history("p1"), asset = path.join(root, label, "images/p1_page.png"), bytes = fs.readFileSync(asset)
+  const cache = path.join(root, label, ".cache")
+  fs.mkdirSync(cache, { recursive: true }); fs.writeFileSync(path.join(cache, "disposable.json"), "{}"); fs.rmSync(cache, { recursive: true })
+  const status = await app.request(`/books/${label}/pages/p1/storyboard-revert`)
+  expect(status.status).toBe(200)
+  expect(await status.json()).toEqual({ generatedVersion: generated, unavailable: null })
+  const deliberate = await app.request(`/books/${label}/pages/p1/storyboard-revert?storyboardProtection=true`)
+  expect(await deliberate.json()).toMatchObject({ generatedVersion: generated, protection: { pages: [expect.objectContaining({ pageId: "p1" })] } })
+  const restored = await post("versions/web-rendering/p1/restore", { version: generated, baseVersion: manual, storyboardConsent: consent("restore", ["p1"]) })
+  expect(restored.status, await restored.clone().text()).toBe(200)
+  const reopened = store()
+  try { expect(reopened.getLatestNodeData("web-rendering", "p1")).toMatchObject({ version: generated, data: { source: "ai" } }) } finally { reopened.close() }
+  expect(history("p1")).toEqual(before)
+  expect(fs.readFileSync(asset)).toEqual(bytes)
+})
+
+it("SB-AC-7; SB-AC-12: unsafe fixed history returns its own localizable refusal and keeps the selected pair", async () => {
+  fs.appendFileSync(config, "end_page: 1\ndefault_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n")
+  const s = store(), id = "p1"
+  const tree = s.putNodeData("fixed-layout-sectioning", id, { reasoning: "current", sections: [{ ...source(id, 1).sections[0], sectionType: "fixed-layout-page", viewport: { width: 1, height: 1 }, placement: {} }] })
+  const unpaired = { source: "manual", sections: [{ ...output(id, 1, "Earlier manual fixed").sections[0], sectionType: "fixed-layout-page" }] }
+  const old = s.putNodeData("web-rendering", id, unpaired)
+  const current = s.putNodeData("web-rendering", id, { ...unpaired, renderTreeVersion: tree })
+  s.close()
+  const before = history(id)
+  const response = await post("versions/web-rendering/p1/restore", { version: old, baseVersion: current, storyboardConsent: consent("restore", [id]) })
+  expect(response.status).toBe(409)
+  expect(await response.json()).toMatchObject({ code: "STORYBOARD_RESTORE_UNSAFE" })
+  expect(history(id)).toEqual(before)
+  const after = store()
+  try { expect(after.getSelectedNodeVersion("web-rendering", id)).toBe(current); expect(after.getSelectedNodeVersion("fixed-layout-sectioning", id)).toBe(tree) } finally { after.close() }
+})
+
+
+it("SB-AC-5; SB-AC-6.3: absent indexed origin stays automatic while explicit user intent stays distinct", async () => {
+  const { prepareStoryboardRenderRequests } = await import("../services/page-edit-service.js")
+  const bound = consent("section", ["p1"], ["p1_sec001"])
+  const s = store()
+  const options = { label, booksDir: root, configPath: config, promptsDir: prompts, credentials: {}, pageId: "p1", sectionIndex: 0, targetSectionId: "p1_sec001", consent: bound }
+  try {
+    expect(prepareStoryboardRenderRequests(s, [options])[0].origin).toEqual({ kind: "automatic", scope: "section" })
+    expect(prepareStoryboardRenderRequests(s, [{ ...options, origin: { kind: "section-rerender", scope: "section" } }])[0].origin).toEqual({ kind: "section-rerender", scope: "section" })
+    expect(() => prepareStoryboardRenderRequests(s, [{ ...options, consent: undefined }])).toThrow(/INPUT_CHANGED/)
+    expect(() => prepareStoryboardRenderRequests(s, [{ ...options, prompt: "Typed legacy prompt" }])).toThrow(/INPUT_CHANGED/)
+  } finally { s.close() }
+})
+
+it.each([
+  { kind: "automatic", scope: "section", userInstruction: "Rewrite it" },
+  { kind: "stage", scope: "page", userInstruction: "Rewrite it" },
+  { kind: "stage", scope: "page", automaticInstruction: "Carry over" },
+  { kind: "unprune", scope: "section", userInstruction: "Rewrite it" },
+  { kind: "unprune", scope: "section", automaticInstruction: "Carry over" },
+  { kind: "merge-render", scope: "page", userInstruction: "Rewrite it" },
+  { kind: "merge-render", scope: "section", automaticInstruction: "Carry over" },
+  { kind: "editor", scope: "page" }, { kind: "assistant", scope: "section" },
+  { kind: "automatic", scope: "page" }, { kind: "section-rerender", scope: "page" },
+  { kind: "activity-regenerate", scope: "page" }, { kind: "page-rerender", scope: "section" },
+  { kind: "stage", scope: "section" },
+] satisfies StoryboardRenderOrigin[])("SB-AC-1; SB-AC-5; SB-AC-6.3: refuses inconsistent public rendering origin $kind/$scope before provider or history changes", async origin => {
+  const section = origin.scope === "section", before = history("p1")
+  const response = await post(`pages/p1/re-render${section ? "?sectionIndex=0" : ""}`, {
+    origin, ...(section ? { targetSectionId: "p1_sec001" } : {}),
+    consent: consent(section ? "section" : "stage", ["p1"], section ? ["p1_sec001"] : []),
+  })
+  expect(response.status).toBe(409)
+  expect(renderPage).not.toHaveBeenCalled()
+  expect(history("p1")).toEqual(before)
+})
+
+it.each([undefined, { kind: "section-rerender", scope: "section", userInstruction: "Same typed text" } satisfies StoryboardRenderOrigin])("SB-AC-5; SB-AC-6.3: nonempty legacy prompt is refused even alongside matching explicit intent", async origin => {
+  const before = history("p1")
+  const response = await post("pages/p1/re-render?sectionIndex=0", { prompt: "Same typed text", origin, targetSectionId: "p1_sec001", consent: consent("section", ["p1"], ["p1_sec001"]) })
+  expect(response.status).toBe(409)
+  expect(renderPage).not.toHaveBeenCalled()
+  expect(history("p1")).toEqual(before)
+})
+
+it.each(["automatic", "section-rerender", "activity-regenerate", "page-rerender"] as const)("SB-AC-1; SB-AC-6.3: valid %s intent uses separate instruction fields and honest authorship", async kind => {
+  const whole = kind === "page-rerender", automatic = kind === "automatic"
+  const before = history("p3")
+  const response = await post(`pages/p3/re-render${whole ? "" : "?sectionIndex=0"}`, {
+    prompt: "  ", origin: { kind, scope: whole ? "page" : "section", automaticInstruction: "Carry over saved styles", ...(!automatic ? { userInstruction: "Make the explanation shorter" } : {}) },
+    ...(!whole ? { targetSectionId: "p3_sec001" } : {}), consent: consent(whole ? "stage" : "section", ["p3"], whole ? [] : ["p3_sec001"]),
+  })
+  expect(response.status, await response.clone().text()).toBe(200)
+  expect(renderPage).toHaveBeenCalledTimes(1)
+  expect(renderPage.mock.calls[0][0].userPrompt).toBe(automatic ? "Carry over saved styles" : "Carry over saved styles\n\nMake the explanation shorter")
+  const latest = history("p3").at(-1)!.data as WebRenderingOutput
+  expect(latest.source).toBe(automatic ? "ai" : "manual")
+  if (!whole) expect(latest.sections.slice(1)).toEqual((before.at(-1)!.data as WebRenderingOutput).sections.slice(1))
+})
+
+it.each(["page-rerender", "merge-render", "editor", "automatic"] as const)("SB-AC-5; SB-AC-10.3: %s cannot borrow complete-window layout-switch authority", async kind => {
+  fs.appendFileSync(config, "default_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n")
+  const before = ["p1", "p2", "p3"].map(history)
+  const response = await post("pages/p1/re-render", { origin: { kind, scope: "page" }, consent: consent("layout-switch", ["p1", "p2", "p3"]) })
+  expect(response.status).toBe(409)
+  expect(renderPage).not.toHaveBeenCalled()
+  expect(["p1", "p2", "p3"].map(history)).toEqual(before)
+})
+
+it.each(["legacy prompt", "ignored owner subset", "typed automatic", "duplicate pages"])("SB-AC-5: batch route refuses %s rather than dropping request intent", async kind => {
+  const before = history("p1")
+  const response = await post("pages/re-render", {
+    pageIds: kind === "duplicate pages" ? ["p1", "p1"] : ["p1"], ...(kind === "legacy prompt" ? { prompt: "Do not silently ignore" } : {}),
+    requests: [{ pageId: "p1", origin: { kind: kind === "typed automatic" ? "automatic" : "stage", scope: "page", ...(kind === "typed automatic" ? { userInstruction: "Rewrite" } : {}) }, sectionIds: kind === "ignored owner subset" ? ["p1_sec001"] : [], consent: consent("stage", ["p1"]) }],
+  })
+  expect(response.status).toBe(kind === "typed automatic" ? 409 : 400)
+  expect(renderPage).not.toHaveBeenCalled()
+  expect(history("p1")).toEqual(before)
+})
+
+it("SB-AC-7: an empty current page cannot restore an old-layout baseline after target settings change", async () => {
+  const s = store()
+  const baseline = s.putNodeData("web-rendering", "p1", { ...output("p1", 1, "Generated reflowable"), source: "ai" })
+  const current = s.putNodeData("web-rendering", "p1", null)
+  s.close()
+  fs.appendFileSync(config, "default_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n")
+  const before = history("p1")
+  const status = await app.request(`/books/${label}/pages/p1/storyboard-revert?storyboardProtection=true`)
+  const result = await status.json()
+  expect(result).toMatchObject({ generatedVersion: null, unavailable: "unsafe" })
+  const response = await post("versions/web-rendering/p1/restore", { version: baseline, baseVersion: current, storyboardConsent: { action: "restore", inputReceipt: result.protection.inputReceipt, pages: result.protection.pages, sectionIds: [] } })
+  expect(response.status).toBe(409)
+  expect(await response.json()).toMatchObject({ code: "STORYBOARD_RESTORE_UNSAFE" })
+  expect(history("p1")).toEqual(before)
+  const after = store(); try { expect(after.getSelectedNodeVersion("web-rendering", "p1")).toBe(current) } finally { after.close() }
+})
+
+it("SB-AC-6.8: queued missing-only fill refuses content saved after its server admission receipt", async () => {
+  const s = store(), id = "p4"
+  s.putExtractedPage({ pageId: id, pageNumber: 4, text: "Source", images: [], pageImage: { imageId: id + "_page", buffer: Buffer.from("fixture"), format: "png", hash: "fixture", width: 1, height: 1 } })
+  s.putNodeData("page-sectioning", id, source(id, 4))
+  s.putNodeData("image-filtering", id, { images: [] })
+  s.close()
+  let queued: TaskExecutor | undefined
+  const tasks: TaskService = { submitTask(_label, _kind, _description, execute) { queued = execute; return { taskId: "held-for-admission-test" } }, getActiveTasks() { return [] } }
+  const queuedApp = new Hono().onError(errorHandler).route("/", createPageRoutes(root, prompts, undefined, config, tasks))
+  const submitted = await queuedApp.request(`/books/${label}/pages/${id}/re-render?sectionIndex=0`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ origin: { kind: "unprune", scope: "section" }, targetSectionId: id + "_sec001" }) })
+  expect(submitted.status).toBe(200)
+  expect(queued).toBeDefined()
+  expect(renderPage).not.toHaveBeenCalled()
+  const external = store(); external.putNodeData("web-rendering", id, { ...output(id, 4, "Saved while queued"), source: "manual" }); external.close()
+  const before = history(id)
+  await expect(queued!(() => {})).rejects.toThrow(/INPUT_CHANGED/)
+  expect(renderPage).not.toHaveBeenCalled()
+  expect(history(id)).toEqual(before)
+})
+
+it("SB-AC-6.8: a stale optional unprune receipt refuses even while output remains genuinely missing", async () => {
+  const s = store(), id = "p4"
+  s.putExtractedPage({ pageId: id, pageNumber: 4, text: "Source", images: [], pageImage: { imageId: id + "_page", buffer: Buffer.from("fixture"), format: "png", hash: "fixture", width: 1, height: 1 } })
+  s.putNodeData("page-sectioning", id, source(id, 4))
+  s.putNodeData("image-filtering", id, { images: [] }); s.close()
+  const old = consent("unprune", [id], [id + "_sec001"])
+  const external = store(); external.putNodeData("page-sectioning", id, { ...source(id, 4), reasoning: "Updated source version" }); external.close()
+  const request = { origin: { kind: "unprune", scope: "section" }, targetSectionId: id + "_sec001" }
+  expect((await post(`pages/${id}/re-render?sectionIndex=0`, { ...request, consent: old })).status).toBe(409)
+  expect(renderPage).not.toHaveBeenCalled()
+  expect(history(id)).toEqual([])
+  const fresh = await post(`pages/${id}/re-render?sectionIndex=0`, request)
+  expect(fresh.status, await fresh.clone().text()).toBe(200)
+  expect(renderPage).toHaveBeenCalledTimes(1)
+})
+
+it.each(["missing", "intentional blank", "changed during render"].flatMap(kind => [false, true].map(supplied => ({ kind, supplied }))))("SB-AC-6.6; SB-AC-6.7; SB-AC-6.8: unprune $kind validates optional client receipt=$supplied and preserves actual siblings", async ({ kind, supplied }) => {
+  const s = store(), id = "p4"
+  s.putExtractedPage({ pageId: id, pageNumber: 4, text: "Source", images: [], pageImage: { imageId: id + "_page", buffer: Buffer.from("fixture"), format: "png", hash: "fixture", width: 1, height: 1 } })
+  s.putNodeData("page-sectioning", id, source(id, 4))
+  s.putNodeData("image-filtering", id, { images: [] })
+  const siblings = output(id, 4, "Retained sibling").sections.slice(1)
+  const prior: WebRenderingOutput = { source: "manual", sections: kind === "intentional blank" ? [{ ...output(id, 4, "").sections[0], html: "" }, ...siblings] : siblings }
+  s.putNodeData("web-rendering", id, prior); s.close()
+  const before = history(id)
+  renderPage.mockImplementation(async ({ sectioning }: { sectioning: PageSectioningOutput }) => {
+    if (kind === "changed during render") {
+      const external = store()
+      try { external.putNodeData("web-rendering", id, { source: "manual", sections: [{ ...output(id, 4, "Concurrent manual").sections[0] }, ...siblings] }) } finally { external.close() }
+    }
+    return { sections: sectioning.sections.flatMap((section, index) => section.isPruned ? [] : [{ sectionId: section.sectionId, sectionIndex: index, sectionType: section.sectionType, reasoning: "", html: `<section data-section-id="${section.sectionId}">Filled missing owner</section>` }]) }
+  })
+  const receipt = supplied ? consent("unprune", [id], [id + "_sec001"]) : undefined
+  if (kind === "missing") {
+    for (const instruction of [{ userInstruction: "Typed" }, { automaticInstruction: "Automatic" }]) {
+      const invalid = await post(`pages/${id}/re-render?sectionIndex=0`, { origin: { kind: "unprune", scope: "section", ...instruction }, targetSectionId: id + "_sec001", consent: receipt })
+      expect(invalid.status).toBe(409)
+    }
+    if (supplied) expect((await post(`pages/${id}/re-render?sectionIndex=0`, { origin: { kind: "unprune", scope: "section" }, consent: receipt })).status).toBe(409)
+    expect(renderPage).not.toHaveBeenCalled()
+    expect(history(id)).toEqual(before)
+  }
+  const response = await post(`pages/${id}/re-render?sectionIndex=0`, { origin: { kind: "unprune", scope: "section" }, targetSectionId: id + "_sec001", consent: receipt })
+  expect(response.status, await response.clone().text()).toBe(kind === "missing" ? 200 : 409)
+  expect(history(id).slice(0, before.length)).toEqual(before)
+  const latest = history(id).at(-1)!.data as WebRenderingOutput
+  expect(latest.source).toBe("manual")
+  expect(latest.sections.filter(section => section.sectionId !== id + "_sec001")).toEqual(siblings)
+  if (kind === "intentional blank") { expect(renderPage).not.toHaveBeenCalled(); expect(history(id)).toEqual(before) }
+  else if (kind === "changed during render") expect(latest.sections[0].html).toContain("Concurrent manual")
+  else {
+    expect(renderPage).toHaveBeenCalledTimes(1)
+    expect(latest.sections[0].html).toContain("Filled missing owner")
+    expect((await post(`pages/${id}/re-render?sectionIndex=0`, { origin: { kind: "unprune", scope: "section" }, targetSectionId: id + "_sec001" })).status).toBe(409)
+    expect(renderPage).toHaveBeenCalledTimes(1)
+  }
+})
+
+
+it.each(["reflowable", "fixed"].flatMap(layout => ["historical", "restored", "sql"].map(selected => ({ layout, selected }))))("SB-AC-9: default $layout run fills $selected selected null while keeping non-null unknown/imported empties", async ({ layout, selected }) => {
+  if (layout === "fixed") fs.appendFileSync(config, "default_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n")
+  const s = store()
+  const nullVersion = s.putNodeData("web-rendering", "p1", null)
+  if (selected === "restored") {
+    s.putNodeData("web-rendering", "p1", { source: "manual", sections: [] })
+    s.setCurrentNodeVersion("web-rendering", "p1", nullVersion)
+  }
+  s.putNodeData("web-rendering", "p2", { sections: [] })
+  s.putNodeData("web-rendering", "p3", { source: "ai", imported: true, sections: [] })
+  if (layout === "fixed") s.putNodeData("positioned-text", "p1", { drawItems: [], pageWidth: 2, pageHeight: 3, renderWidth: 4, renderHeight: 6 })
+  s.close()
+  if (selected === "sql") {
+    const db = openBookDb(path.join(root, label, `${label}.db`))
+    db.run("UPDATE node_data SET data = NULL WHERE node = 'web-rendering' AND item_id = 'p1' AND version = ?", [nullVersion])
+    db.close()
+  }
+  const before = [history("p1"), history("p2"), history("p3")]
+  const snapshot = state()
+  expect(snapshot.pages.map(p => [p.pageId, p.exists])).toEqual([["p1", false], ["p2", true], ["p3", true]])
+  expect(snapshot.workCount).toBe(1)
+  expect(selectStoryboardPages(snapshot)).toEqual(["p1"])
+  const detail = await app.request(`/books/${label}/pages/p1`)
+  expect(detail.status).toBe(200)
+  expect(await detail.json()).toMatchObject({ storyboardExists: false, rendering: null, versions: { rendering: selected === "sql" ? null : nullVersion } })
+  const response = await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", pageErrorPolicy: "stop" })
+  expect(response.status, await response.clone().text()).toBe(200)
+  await vi.waitFor(() => expect(service.getStatus(label).active).toBeNull(), { timeout: 10_000 })
+  expect(history("p1").slice(0, -1)).toEqual(before[0])
+  expect(history("p1").at(-1)?.data).toMatchObject({ source: "ai", sections: expect.any(Array) })
+  expect(history("p1").at(-1)?.data).not.toBeNull()
+  expect(history("p2")).toEqual(before[1])
+  expect(history("p3")).toEqual(before[2])
+  expect(renderPage.mock.calls.map(([input]) => input.pageId)).toEqual(layout === "fixed" ? [] : ["p1"])
+})
+
+it("SB-AC-9: malformed selected rendering stays protected rather than becoming null missing work", async () => {
+  const s = store()
+  s.putNodeData("web-rendering", "p2", { sections: [] })
+  s.putNodeData("web-rendering", "p3", { source: "manual", sections: [] })
+  s.close()
+  const db = openBookDb(path.join(root, label, `${label}.db`))
+  db.run("UPDATE node_data SET data = ? WHERE node = 'web-rendering' AND item_id = 'p1'", ["{broken json"])
+  const before = db.all("SELECT * FROM node_data WHERE node = 'web-rendering' ORDER BY item_id, version")
+  db.close()
+  const snapshot = state()
+  expect(snapshot.pages[0]).toMatchObject({ exists: true, classification: "unknown" })
+  expect(snapshot.workCount).toBe(0)
+  let outcome: string | undefined
+  const dispose = bus.addListener(label, event => { if (["stage-run-complete", "stage-run-error", "stage-run-cancelled"].includes(event.type)) outcome = event.type })
+  try {
+    const response = await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", pageErrorPolicy: "stop" })
+    expect(response.status, await response.clone().text()).toBe(200)
+    await vi.waitFor(() => expect(outcome).toBeDefined(), { timeout: 10_000 })
+    expect(outcome).toBe("stage-run-complete")
+  } finally { dispose() }
+  expect(renderPage).not.toHaveBeenCalled()
+  const after = openBookDb(path.join(root, label, `${label}.db`))
+  try { expect(after.all("SELECT * FROM node_data WHERE node = 'web-rendering' ORDER BY item_id, version")).toEqual(before) }
+  finally { after.close() }
+})
+
+
+it.each(["null", "absent"].flatMap(missing => ["automatic", "unprune", "typed"].map(action => ({ missing, action }))))("SB-AC-6.6; SB-AC-9: $action fill from $missing output stays scoped and does not strand remaining content unless deliberately manual", async ({ missing, action }) => {
+  const s = store(), id = "p4"
+  s.putExtractedPage({ pageId: id, pageNumber: 4, text: "Source", images: [], pageImage: { imageId: id + "_page", buffer: Buffer.from("fixture"), format: "png", hash: "fixture", width: 1, height: 1 } })
+  s.putNodeData("page-sectioning", id, source(id, 4))
+  s.putNodeData("image-filtering", id, { images: [] })
+  if (missing === "null") s.putNodeData("web-rendering", id, null)
+  s.putNodeData("web-rendering", "p3", { source: "manual", sections: [] })
+  s.close()
+  const prior = history(id), neighbors = [history("p1"), history("p2"), history("p3")]
+  renderPage.mockImplementation(async ({ sectioning }: { sectioning: PageSectioningOutput }) => ({ sections: sectioning.sections.flatMap((section, index) => section.isPruned ? [] : [{ sectionId: section.sectionId, sectionIndex: index, sectionType: section.sectionType, reasoning: "", html: `<section data-section-id="${section.sectionId}">Generated owner</section>` }]) }))
+  const request = action === "unprune"
+    ? { origin: { kind: "unprune", scope: "section" }, targetSectionId: id + "_sec001" }
+    : { ...(action === "typed" ? { origin: { kind: "section-rerender", scope: "section", userInstruction: "My wording" } } : {}), targetSectionId: id + "_sec001", consent: consent("section", [id], [id + "_sec001"]) }
+  const response = await post(`pages/${id}/re-render?sectionIndex=0`, request)
+  expect(response.status, await response.clone().text()).toBe(200)
+  const partialHistory = history(id), partial = partialHistory.at(-1)!.data as WebRenderingOutput
+  expect(partialHistory.slice(0, -1)).toEqual(prior)
+  expect(partial.source).toBe(action === "typed" ? "manual" : "ai")
+  expect(partial.sections.map(section => section.sectionId)).toEqual([id + "_sec001"])
+  expect(renderPage).toHaveBeenCalledTimes(1)
+  expect(selectStoryboardPages(state())).toEqual(action === "typed" ? [] : [id])
+  const run = await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", pageErrorPolicy: "stop" })
+  expect(run.status, await run.clone().text()).toBe(200)
+  await vi.waitFor(() => expect(service.getStatus(label).active).toBeNull(), { timeout: 10_000 })
+  expect([history("p1"), history("p2"), history("p3")]).toEqual(neighbors)
+  if (action === "typed") {
+    expect(history(id)).toEqual(partialHistory)
+    expect(renderPage).toHaveBeenCalledTimes(1)
+  } else {
+    expect(history(id).slice(0, -1)).toEqual(partialHistory)
+    expect((history(id).at(-1)!.data as WebRenderingOutput).sections.map(section => section.sectionId)).toEqual(source(id, 4).sections.map(section => section.sectionId))
+    expect(renderPage).toHaveBeenCalledTimes(2)
+  }
+})
