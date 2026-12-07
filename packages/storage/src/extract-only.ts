@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import type sqlite from "node-sqlite3-wasm"
-import { EXTRACT_OWNED_NODES, EXTRACT_RETAINED_CONFIG_NODES, PROJECT_IDENTITY_FILE, ProjectIdentity, STEP_TO_STAGE, type ExtractRerunBlockedReason } from "@adt/types"
+import { EXTRACT_CONTENT_TOKEN_NODES, EXTRACT_OWNED_NODES, EXTRACT_RETAINED_CONFIG_NODES, PROJECT_IDENTITY_FILE, ProjectIdentity, STEP_TO_STAGE, type ExtractRerunBlockedReason } from "@adt/types"
 import { isBookWriterArtifact } from "./book-writer.js"
 import { BOOK_TABLES } from "./db.js"
 import { EXTRACTION_MANIFEST_FILE, extractionHash, isInitialRecoveryEvidence, registeredUploadFontFiles } from "./extraction-manifest.js"
@@ -149,7 +149,8 @@ export function inspectExtractOnly(bookDir: string, db: sqlite.Database): Extrac
  *   current (a metadata edit or an image decision adds a version; a rollback
  *   moves the current one). The data is hashed, not just the version number:
  *   deleting a page removes its whole node history, so a re-created page starts
- *   again at version 1 with different content;
+ *   again at version 1 with different content. The source assessment is the
+ *   one Extract node left out (SPEC-0021 decision 34);
  * - every page and image row (an upload, crop or segment adds an image);
  * - the bytes of the extraction record, or its absence, so a book extracted
  *   before the record existed is bound too.
@@ -157,12 +158,12 @@ export function inspectExtractOnly(bookDir: string, db: sqlite.Database): Extrac
  * Retained configuration, the LLM log and the step records are left out: a
  * reset keeps them, and a run writes them before the reset checks the token. */
 export function readExtractContentToken(bookDir: string, db: sqlite.Database): string {
-  const owned = EXTRACT_OWNED_NODES.map(() => "?").join(", ")
+  const bound = EXTRACT_CONTENT_TOKEN_NODES.map(() => "?").join(", ")
   const record = path.join(bookDir, EXTRACTION_MANIFEST_FILE)
   return extractionHash(JSON.stringify([
     fs.existsSync(record) ? extractionHash(fs.readFileSync(record)) : null,
-    db.all(`SELECT node, item_id, version, data FROM node_data WHERE node IN (${owned}) ORDER BY node, item_id, version`, [...EXTRACT_OWNED_NODES]),
-    db.all(`SELECT node, item_id, version FROM node_current WHERE node IN (${owned}) ORDER BY node, item_id`, [...EXTRACT_OWNED_NODES]),
+    db.all(`SELECT node, item_id, version, data FROM node_data WHERE node IN (${bound}) ORDER BY node, item_id, version`, [...EXTRACT_CONTENT_TOKEN_NODES]),
+    db.all(`SELECT node, item_id, version FROM node_current WHERE node IN (${bound}) ORDER BY node, item_id`, [...EXTRACT_CONTENT_TOKEN_NODES]),
     db.all("SELECT * FROM pages ORDER BY page_id"),
     db.all("SELECT * FROM images ORDER BY image_id"),
   ]))
