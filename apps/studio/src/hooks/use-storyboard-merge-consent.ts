@@ -66,6 +66,6 @@ export function useStoryboardMergeConsent(bookLabel: string, scopeKey = bookLabe
     if (!crossPage && supportsSectionRender && custom) lines.push(t`Re-rendering the combined section will discard the custom activity's interactive grading script. To keep it, edit via "View HTML source" instead of merging.`)
     if (!crossPage && supportsSectionRender && ordinaryActivity) lines.push(t`Re-rendering the combined section may change the activity's layout and answer key.`)
     lines.push(crossPage ? t`Previous versions stay in history.` : t`Other sections keep their edits. Previous versions stay in history.`)
-    return { consent, targetPageId: target.pageId, targetBaseVersion: target.sourceVersion, disclosure: lines.join(" ") }
+    return { consent, targetLayout: state.targetLayout, targetPageId: target.pageId, targetBaseVersion: target.sourceVersion, disclosure: lines.join(" ") }
   }
 }
