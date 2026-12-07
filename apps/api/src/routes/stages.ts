@@ -7,8 +7,8 @@ import { streamSSE } from "hono/streaming"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { createBookStorage, openBookDb, withBookWriter, ExtractionAdmissionError } from "@adt/storage"
-import type { Storage } from "@adt/storage"
-import type { ExtractRerunDiscards, ExtractRerunStatus } from "@adt/types"
+import type { Storage, StepRunRow } from "@adt/storage"
+import type { ExtractRerunDiscards, ExtractRerunStatus, StepWarningSource, StepWarningView } from "@adt/types"
 import { ExtractRerunRequest, AuthoredRunOptions, OUTPUT_KIND_TO_STAGE, SourceGeneratorStep, OutputSkipRequest, OutputRunScope, StageName, STAGE_ORDER, STEP_TO_STAGE, PIPELINE, IMPORTED_ADT_LOCKED_STAGES, parseBookLabel, getStageRerunClearNodes, getStageClearOrder, PageErrorPolicy, DecisionBody, TTSOutput, WordTimestampOutput, parseVoiceSlotEntryId, sectionIdOfAnswerTextId } from "@adt/types"
 import { assertStageRunModelCredentials } from "@adt/llm"
 import {
@@ -442,7 +442,7 @@ export function createStageRoutes(
     const storage = fs.existsSync(dbPath) ? createBookStorage(safeLabel, booksDir) : undefined
     try {
       // Read step_runs from DB (or empty if no DB)
-      let stepRunRows: Array<{ step: string; status: string; error: string | null; message: string | null }> = []
+      let stepRunRows: StepRunRow[] = []
       let sourceUpdateStages: string[] = []
       if (storage) {
         stepRunRows = storage.getStepRuns()
@@ -455,6 +455,8 @@ export function createStageRoutes(
       const steps: Record<string, string> = {}
       const stepErrors: Record<string, string> = {}
       const stepMessages: Record<string, string> = {}
+      const stepWarnings: Record<string, StepWarningView[]> = {}
+      const stepWarningSources: Record<string, StepWarningSource> = {}
       for (const stage of PIPELINE) {
         for (const step of stage.steps) {
           const row = stepRunMap.get(step.name)
@@ -471,6 +473,12 @@ export function createStageRoutes(
           // (e.g. "Completed — 2 page(s) skipped") so a skip note survives refetch.
           if ((status === "running" || status === "done" || status === "skipped") && row?.message) {
             stepMessages[step.name] = row.message
+          }
+          // Typed warnings of a finished step, for Studio to translate, and who
+          // recorded them: this app, or an older one (SPEC-0021, §Step warnings).
+          if (status === "done" && row?.warningSource) {
+            stepWarningSources[step.name] = row.warningSource
+            if (row.warnings) stepWarnings[step.name] = row.warnings
           }
         }
       }
@@ -574,6 +582,8 @@ export function createStageRoutes(
         error,
         stepErrors: hasStepErrors ? stepErrors : null,
         stepMessages: hasStepMessages ? stepMessages : null,
+        stepWarnings: Object.keys(stepWarnings).length > 0 ? stepWarnings : null,
+        stepWarningSources: Object.keys(stepWarningSources).length > 0 ? stepWarningSources : null,
         runStatus,
         runRevision,
         publicationAgeMs,

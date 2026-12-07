@@ -16,6 +16,7 @@ import {
   getStepLabelI18n,
 } from "../pipeline-i18n"
 import { useBookRun } from "@/hooks/use-book-run"
+import { describeStepWarning } from "@/lib/step-warnings"
 import { useLingui } from "@lingui/react/macro"
 
 export interface StageSubStep {
@@ -72,9 +73,9 @@ export function StageRunCard({
   runLabel,
   children,
 }: StageRunCardProps) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const stage = STAGES.find((s) => s.slug === stageSlug) ?? STAGES[0]
-  const { bookLabel: runBookLabel, stageState, stepState, stepProgress, stepError, error, isCancelling, cancelRun } = useBookRun()
+  const { bookLabel: runBookLabel, stageState, stepState, stepProgress, stepError, stepWarnings, error, isCancelling, cancelRun } = useBookRun()
   const stageStatus = stageState(stageSlug)
   const subSteps = STAGE_SUB_STEPS[stageSlug as StageName] ?? []
   const Icon = stage.icon
@@ -146,6 +147,8 @@ export function StageRunCard({
               const state = stepState(key)
               const progress = stepProgress(key)
               const errorMsg = stepError(key)
+              const [firstWarning] = stepWarnings(key)
+              const warningText = firstWarning ? describeStepWarning(firstWarning, i18n).summary : undefined
               const isDone = state === "done"
               const isSkipped = state === "skipped"
               const isError = state === "error"
@@ -210,6 +213,9 @@ export function StageRunCard({
                   )}
                   {isError && errorMsg && (
                     <p className="text-[10px] text-red-400 pl-6 truncate" title={errorMsg}>{errorMsg}</p>
+                  )}
+                  {isDone && warningText && (
+                    <p className="text-[10px] text-amber-600 pl-6 truncate" title={warningText}>{warningText}</p>
                   )}
                 </div>
               )
