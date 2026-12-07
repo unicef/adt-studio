@@ -688,16 +688,28 @@ It is never added to `ExtractionInputs`, so it cannot change the extraction fing
   - **No record (a first extraction).** Admission reaches the page count
     (`extraction-admission.ts:172`) and the run fails with `EXTRACTION_PASSWORD_REQUIRED`.
     No manifest and no node are written.
-  - **A readable record (a run on an extracted book, a retry or a replace).** The shared
-    resolver compares the source hash with the record before it opens the PDF
-    (`extraction-admission.ts:170-171`), so the run fails with `EXTRACTION_SOURCE_CHANGED`,
-    as it does today for any replaced PDF. That precedence is kept. For a retry or a replace
-    this happens before the reset (SPEC-0003, reset step 2), so the run makes no extraction
-    write: the existing manifest, pages, images, Extract nodes and assessment history stay
-    as they were (AC-31).
-  - **A record that cannot be read (a retry or a replace only).** There is no hash to
-    compare, so the resolver reaches the page count and the run fails with
-    `EXTRACTION_PASSWORD_REQUIRED`, also before the reset.
+  - **A readable record (a retry or a replace).** The shared resolver compares the source
+    hash with the record before it opens the PDF (`extraction-admission.ts:170-171`), so the
+    run fails with `EXTRACTION_SOURCE_CHANGED`, as it does today for any replaced PDF. That
+    precedence is kept. This happens before the reset (SPEC-0003, reset step 2), so the run
+    makes no extraction write: the existing manifest, pages, images, Extract nodes and
+    assessment history stay as they were (AC-31).
+  - **A record that cannot be read (a retry).** There is no hash to compare, so the
+    resolver reaches the page count and the run fails with `EXTRACTION_PASSWORD_REQUIRED`,
+    also before the reset.
+
+  These outcomes exist only for a request that passed the guards in front of the worker,
+  and this spec changes none of them. Over HTTP the worker is reached by a first extraction
+  or by an action that step status offers and that is bound to the book: a retry for a
+  record that is not complete, readable or not, and a replace for a complete record
+  (`packages/pipeline/src/extraction-rerun.ts:49`, `:59`). A replace on an unreadable
+  record is not offered and is refused as `EXTRACTION_RERUN_STALE`. A run from Extract
+  without an `extraction` action on a book that has pages is refused by
+  `prepareSectioningRun` with 409 `SECTIONING_REGENERATION_BLOCKED`
+  (`packages/pipeline/src/sectioning-lifecycle.ts:35-41`, `:58`). Neither request reaches
+  the resolver. The source-hash precedence for an ordinary extraction, with no action, is
+  therefore reached only at the pipeline boundary, by a direct `extractPDF` call on a book
+  with a complete record. No test loosens a guard to reach the resolver.
 
   In all three cases the run was accepted and then failed. Admission runs before the
   `extract` step is started (`pdf-extraction.ts:55`, `:95`; `step-start` is emitted later, in
@@ -1519,13 +1531,21 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   replaced by a password-required one after the route's check, the worker's admission refuses
   it, and the outcome follows the book's extraction record. (i) A book without a record (a
   first extraction): the run fails with `EXTRACTION_PASSWORD_REQUIRED`, and no manifest and
-  no node are written. (ii) A book with a readable record, for a run from Extract, a retry
-  and a replace: the run fails with `EXTRACTION_SOURCE_CHANGED`, the existing precedence. It
-  makes no extraction write, and `extraction.json`, the pages, the images, the Extract nodes
-  and every assessment version are byte for byte as before the request (AC-31). (iii) A retry
-  or a replace on a book whose record cannot be read: the run fails with
-  `EXTRACTION_PASSWORD_REQUIRED`, and the book is equally untouched. None of the three cases
-  asserts an `extract` step row for the failed run.
+  no node are written. (ii) A book with a readable record, for a retry (the record is not
+  complete) and for a replace (the record is complete): the run fails with
+  `EXTRACTION_SOURCE_CHANGED`, the existing precedence. It makes no extraction write, and
+  `extraction.json`, the pages, the images, the Extract nodes and every assessment version
+  are byte for byte as before the request (AC-31). (iii) A retry on a book whose record
+  cannot be read: the run fails with `EXTRACTION_PASSWORD_REQUIRED`, and the book is equally
+  untouched. None of the three cases asserts an `extract` step row for the failed run.
+  Every HTTP case uses an action that step status offers for that book, with its
+  `attemptId` and content token. The guards in front of the worker stay as they are: a run
+  from Extract without an `extraction` action on a book that has pages still answers 409
+  `SECTIONING_REGENERATION_BLOCKED`, and a replace on an unreadable record still answers
+  `EXTRACTION_RERUN_STALE`, and neither is one of these cases. (iv) At the pipeline
+  boundary, a direct `extractPDF` call on a book with a complete record and a
+  password-required PDF in place of the recorded one fails with `EXTRACTION_SOURCE_CHANGED`,
+  and the book is untouched.
   A fixture with an owner password
   and restricted permissions extracts normally and yields `pdf-encrypted` info with
   `params.copy`, `params.accessibility`, `params.print`.
@@ -1852,7 +1872,7 @@ findings are asserted in `packages/pipeline` tests.
 | AC-7 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rule), `packages/pdf/src/__tests__/source-signals.test.ts` (box and rotate signals only) | `AC-7: reports page-geometry beyond 2 % deviation, rotation or differing page boxes` |
 | AC-8 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-8: reports spreads-unmarked only with suggestions and spread mode off` |
 | AC-9 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (counters), `packages/pipeline/src/__tests__/source-assessment.test.ts` (finding) | `AC-9: counts image decode failures without aborting extraction` |
-| AC-10 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (typed error, permissions read), `packages/pipeline/src/__tests__/extraction-admission.test.ts` and `cli-invalid-pdf.test.ts` (the admission code and `assertSourcePdfNotLocked`), `apps/api/src/routes/stages.test.ts` (`POST stages/run`: the 409, no run, no `extract` row, nothing cleared; the file replaced after the check on a fresh book, on a book with a readable record for a run, a retry and a replace, and on a reset with an unreadable record) and `apps/api/src/routes/books.test.ts` (`GET source-pdf/info`: the 409), `apps/studio/src/lib/sectioning-error.test.ts` (the message), `packages/pipeline/src/__tests__/source-assessment.test.ts` (`pdf-encrypted` finding) | `AC-10: fails clearly on a password-required PDF and reports pdf-encrypted on restricted permissions` |
+| AC-10 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (typed error, permissions read), `packages/pipeline/src/__tests__/extraction-admission.test.ts` and `cli-invalid-pdf.test.ts` (the admission code, `assertSourcePdfNotLocked`, and the direct `extractPDF` call on a book with a complete record: source hash before page count), `apps/api/src/routes/stages.test.ts` (`POST stages/run`: the 409, no run, no `extract` row, nothing cleared; the file replaced after the check on a fresh book, for an offered and bound retry and replace on a book with a readable record, and for an offered and bound retry on a book with an unreadable record; the two guard refusals unchanged) and `apps/api/src/routes/books.test.ts` (`GET source-pdf/info`: the 409), `apps/studio/src/lib/sectioning-error.test.ts` (the message), `packages/pipeline/src/__tests__/source-assessment.test.ts` (`pdf-encrypted` finding) | `AC-10: fails clearly on a password-required PDF and reports pdf-encrypted on restricted permissions` |
 | AC-11 | unit + integration + browser | `packages/pipeline/src/__tests__/source-assessment.test.ts` (`sourceAssessmentWarning`, PR 2c), `apps/api/src/services/stage-runner.test.ts` (PR 4c), `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (PR 5b, after #1013) | `AC-11: extract step warning appears only with warning or critical findings or partial coverage` |
 | AC-12 | integration | `apps/api/src/routes/source-assessment.test.ts`, `apps/api/src/routes/pages.test.ts` | `AC-12: returns the latest assessment, nulls when absent, and page rollups` |
 | AC-13 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-13: assessment is deterministic and provider-free` |
