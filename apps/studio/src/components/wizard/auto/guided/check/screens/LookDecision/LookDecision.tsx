@@ -21,7 +21,8 @@ import { QUESTION_WORDS } from "./questionWords"
  * layouts it's between, then asks up to four set questions that split them (the page itself,
  * phones, the printed design, the AI's cost; rules in decide.ts). The result says why, from the
  * answers, and the person confirms a layout; Check's button waits for that (CheckFlow). Where the API
- * offers it (staging builds only), an "Ask something else…" box answers free questions with the AI (AskBox).
+ * offers it (a provider that can answer is set up), an "Ask something else…" box answers free questions
+ * with the AI (AskBox).
  * Its answers live in `chat.lookChat`, so going back to Look picks the chat up where it was.
  */
 export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; chat: Answers; file: File | null | undefined }) {
