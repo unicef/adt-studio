@@ -1,13 +1,14 @@
 name: Staging cleanup
 
 on:
-  pull_request_target:
-    types: [closed]
+  schedule:
+    # Every hour at 17 past, outside GitHub's top-of-the-hour load spike.
+    - cron: "17 * * * *"
   workflow_dispatch:
     inputs:
       pr:
         description: "Pull request number whose staging release to delete"
-        required: true
+        required: false
         type: string
 
 permissions:
@@ -15,63 +16,75 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: staging-cleanup-pr-${{ github.event.pull_request.number || inputs.pr }}
+  group: staging-cleanup-sweep
   cancel-in-progress: false
 
 jobs:
   cleanup:
-    if: >-
-      ${{ github.event_name == 'workflow_dispatch'
-          || github.event.pull_request.base.ref == 'develop' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Delete staging pre-release and branch
+      - name: Delete staging pre-releases and branches of closed PRs
         id: cleanup
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number || inputs.pr }}
+          PR: ${{ inputs.pr }}
         run: |
           echo "removed=false" >> "$GITHUB_OUTPUT"
-          if [[ ! "$PR" =~ ^[0-9]+$ ]]; then
-            echo "No valid PR number ('$PR'); nothing to clean up."
-            exit 0
-          fi
-          SLUG="pr-$PR"
-          STAGING_BRANCH="staging/$SLUG"
 
-          RELEASES=$(gh release list --repo "$REPO" --limit 200 --json tagName \
-            --jq '.[].tagName' | { grep -E -- "-beta-${SLUG}$" || true; })
-          if [[ -z "$RELEASES" ]]; then
-            echo "No staging pre-release found for '$SLUG'; skipping."
+          if [[ -n "$PR" ]]; then
+            if [[ ! "$PR" =~ ^[0-9]+$ ]]; then
+              echo "No valid PR number ('$PR'); nothing to clean up."
+              exit 0
+            fi
+            PRS="$PR"
           else
-            for release in $RELEASES; do
-              echo "Deleting staging pre-release $release"
-              gh release delete "$release" --repo "$REPO" --yes --cleanup-tag || true
-            done
-            echo "removed=true" >> "$GITHUB_OUTPUT"
+            # Closed PRs whose base is develop: the staging contract's scope.
+            # --limit covers the sweep window of a few hundred closed PRs;
+            # anything older is long since cleaned.
+            PRS=$(gh pr list --repo "$REPO" --state closed --base develop \
+              --limit 300 --json number --jq '.[].number')
+            if [[ -z "$PRS" ]]; then
+              echo "No closed PR targeting develop; nothing to sweep."
+              exit 0
+            fi
           fi
 
-          if gh api "repos/$REPO/git/refs/heads/$STAGING_BRANCH" >/dev/null 2>&1; then
-            echo "Deleting staging branch $STAGING_BRANCH"
-            gh api -X DELETE "repos/$REPO/git/refs/heads/$STAGING_BRANCH" >/dev/null || true
-            echo "removed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "No staging branch '$STAGING_BRANCH' found; skipping."
-          fi
+          for PR_NUMBER in $PRS; do
+            SLUG="pr-$PR_NUMBER"
+            STAGING_BRANCH="staging/$SLUG"
+            PR_REMOVED=false
 
-      - name: Comment staging removal on PR
-        if: steps.cleanup.outputs.removed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number || inputs.pr }}
-        run: |
-          {
-            echo "### 🧹 Staging removed"
-            echo
-            echo "The beta pre-release and staging branch for this PR have been deleted."
-          } > staging-comment.md
-          gh pr comment "$PR" --repo "$REPO" --body-file staging-comment.md
+            RELEASES=$(gh release list --repo "$REPO" --limit 200 --json tagName \
+              --jq '.[].tagName' | { grep -E -- "-beta-${SLUG}$" || true; })
+            if [[ -n "$RELEASES" ]]; then
+              for release in $RELEASES; do
+                echo "Deleting staging pre-release $release"
+                gh release delete "$release" --repo "$REPO" --yes --cleanup-tag || true
+              done
+              PR_REMOVED=true
+            fi
+
+            if gh api "repos/$REPO/git/refs/heads/$STAGING_BRANCH" >/dev/null 2>&1; then
+              echo "Deleting staging branch $STAGING_BRANCH"
+              gh api -X DELETE "repos/$REPO/git/refs/heads/$STAGING_BRANCH" >/dev/null || true
+              PR_REMOVED=true
+            fi
+
+            if [[ "$PR_REMOVED" == true ]]; then
+              echo "Staging footprint removed for $SLUG"
+              echo "removed=true" >> "$GITHUB_OUTPUT"
+              if [[ -n "$PR" ]]; then
+                {
+                  echo "### 🧹 Staging removed"
+                  echo
+                  echo "The beta pre-release and staging branch for this PR have been deleted."
+                } > staging-comment.md
+                gh pr comment "$PR_NUMBER" --repo "$REPO" --body-file staging-comment.md || true
+              fi
+            else
+              echo "No staging footprint for '$SLUG'; skipping."
+            fi
+          done
