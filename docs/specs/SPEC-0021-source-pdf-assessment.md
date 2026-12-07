@@ -8,7 +8,7 @@ issues: ["#1016", "#1008", "#1012", "#901", "#676", "#985", "#326", "#749", "#95
 prs: ["#1009", "#1013", "#1141", "#1015"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing
 adr: ""
 created: 2026-10-27
-updated: 2026-12-04
+updated: 2026-12-07
 ---
 
 **After the `extract` step, every book gets one persisted, deterministic, LLM-free
@@ -118,6 +118,18 @@ it assessed. A reader can therefore tell that the pages changed after the assess
 whatever failed in between, and a Reassess reuses signals only for the pages that are still
 the same (decision 35, AC-43). The password refusal names its synchronous check in the API
 (decision 29, AC-10). The prerequisites table and AC-40's test row now follow the rollout.
+Revised again on 2026-12-07 after @ksokolovic's second review of #1255, with one change and
+two corrections. The per-page identity is no longer the render hash. It is a fingerprint of
+everything extraction stored for the page (`SourcePageRollup.evidenceHash`): the page row,
+the image rows extraction wrote, the positioned text and the extraction debug record. A page
+extracted again under the same id with the same render and other images is therefore out of
+date too, and the exception that the previous revision accepted for that case is removed.
+A Reassess reuses a page's signals only when that fingerprint is unchanged (decision 35,
+AC-43). The password refusal now separates a first extraction from a book that already has
+an extraction record: when the PDF is replaced after the route's check, such a book is
+refused as `EXTRACTION_SOURCE_CHANGED`, as it is today, and nothing it holds is touched
+(decision 29, AC-10). The statement that an `extract` step row exists when the worker's
+admission runs was wrong and is removed.
 
 ## Problem (with evidence)
 
@@ -307,15 +319,19 @@ version, whatever its trigger, makes a re-run request stale. The edit behind a t
 does where it changes the book: a metadata edit and a spreads re-apply change the token
 through the nodes, pages and images they write (§Lifecycle, §Snapshot and current settings,
 AC-42); (35) an assessment is current only while the book still holds the pages it assessed.
-Every version records the render hash of each page (`SourcePageRollup.renderHash`). Every
-reader compares those pairs of page id and render hash with the pages in storage. When they
+Every version records, for each page, a fingerprint of what extraction stored for it
+(`SourcePageRollup.evidenceHash`): the page row, the image rows extraction wrote with their
+hashes and geometry, the positioned text and the extraction debug record. Crops, segments,
+uploads, translated images and every classification decision are left out. Every reader
+compares those pairs of page id and fingerprint with the pages in storage. When they
 differ, the version is out of date: no surface presents its grade, counts, findings, page
 badges or derived step warning as current, the panel says that the pages changed after the
 assessment and offers Reassess, and the history is kept. The comparison is made on read from
 data the book already holds, so it needs no flag written at the moment of a failure, and it
 holds after a failed `spreads-reapply` append, after a spread splice that stopped half way,
-and after any other writer that changes pages without assessing them. A Reassess reuses a
-page's `signals` only when its render hash is unchanged (§Lifecycle, AC-43).
+and after any other writer that changes pages without assessing them. It also holds when a
+page comes back under its old id with the same render and other extracted images. A Reassess
+reuses a page's `signals` only when its fingerprint is unchanged (§Lifecycle, AC-43).
 
 ### Data contract
 
@@ -401,7 +417,7 @@ export const SourceFinding = z.object({
 })
 export const SourcePageRollup = z.object({
   pageId: z.string(), pageNumber: z.number().int(),
-  renderHash: z.string(),     // `images.hash` of the page's render (image id `<pageId>_page`) when this version was written; readers compare it with storage (decision 35)
+  evidenceHash: z.string(),   // fingerprint of what extraction stored for this page when the version was written: page row, extraction-written image rows, `positioned-text`, `extraction-debug` (§Lifecycle); readers compare it with storage (decision 35)
   textChars: z.number().int(), imageCount: z.number().int(),
   pageType: SourcePageType,   // §Page type
   kinds: z.array(SourceFindingKind), severity: SourceSeverity.nullable(),
@@ -537,8 +553,12 @@ suggestions, settings). `pageInputFromExtractedPage(page)` builds it from memory
 `extractPDF`; `pageInputFromStorage(storage, pageId, previousSignals)` builds the same shape
 from the `pages` and `images` tables, `positioned-text` and `extraction-debug`, so the
 spreads re-apply route (`pages.ts:1407`) and `extract-report` recompute without re-extracting.
-Both builders record the page's render hash. A caller passes `previousSignals` only for a
-page whose render hash in storage equals the one the latest version recorded for that page
+Neither builder computes the page's fingerprint (`evidenceHash`). It is always read from
+storage, by the one function `pageEvidenceHashes(storage)` that the readers use too, and
+passed in with the page input, so the value a version records and the value a reader
+compares come from the same code. The `extract` write can do this because it runs after the
+manifest is complete, when the pages are stored. A caller passes `previousSignals` only for
+a page whose fingerprint in storage equals the one the latest version recorded for that page
 id. One function, `reusableSignals(latest, storage)`, decides that for every writer that
 builds from storage (§Lifecycle, Pages changed after the assessment).
 It reads only the rows extraction wrote, `images.source IN ('page', 'extract')`
@@ -652,19 +672,37 @@ It is never added to `ExtractionInputs`, so it cannot change the extraction fing
   In the API, admission runs in the worker: `extractPDF` and `reextractPDF` call it
   (`pdf-extraction.ts:55`, `:95`) after the run route has answered
   (`apps/api/src/routes/stages.ts:288-326`), so mapping the error there cannot give an HTTP
-  status, and the `extract` step row already exists by then. The run route therefore makes
-  the check itself, before it creates anything. A new `assertSourcePdfNotLocked(pdfPath)`,
-  exported beside the admission, opens the PDF and throws
+  status. The run route therefore makes the check itself, before it creates anything. A new
+  `assertSourcePdfNotLocked(pdfPath)`, exported beside the admission, opens the PDF and throws
   `ExtractionAdmissionError("EXTRACTION_PASSWORD_REQUIRED")` for a `PdfPasswordRequiredError`.
   It reports nothing else: every other unreadable input stays with admission. `POST
   /books/:label/stages/run` calls it for a request that starts at Extract and does not name
   `resume`, before the queue check, `prepareSectioningRun`, `makeBeforeRun` and
   `startStageRun`. The error handler already answers an `ExtractionAdmissionError` with 409
   (`apps/api/src/middleware/error-handler.ts:29`). No run is created or queued, no step row is
-  written and nothing is cleared. The worker's admission stays the authority. If the file is
-  replaced between the check and the worker, admission refuses it and the run fails with the
-  same code; that run has an `extract` error row, and still no manifest and no node. Studio
-  localises the code with the other admission errors
+  written and nothing is cleared. The route's check comes before every other check, so a
+  password-required PDF is reported as such at the HTTP boundary whatever else is true of the
+  book. The worker's admission stays the authority, and its order is not changed. If the file
+  is replaced by a password-required one between the check and the worker, the outcome
+  depends on whether the book has an extraction record:
+  - **No record (a first extraction).** Admission reaches the page count
+    (`extraction-admission.ts:172`) and the run fails with `EXTRACTION_PASSWORD_REQUIRED`.
+    No manifest and no node are written.
+  - **A readable record (a run on an extracted book, a retry or a replace).** The shared
+    resolver compares the source hash with the record before it opens the PDF
+    (`extraction-admission.ts:170-171`), so the run fails with `EXTRACTION_SOURCE_CHANGED`,
+    as it does today for any replaced PDF. That precedence is kept. For a retry or a replace
+    this happens before the reset (SPEC-0003, reset step 2), so the run makes no extraction
+    write: the existing manifest, pages, images, Extract nodes and assessment history stay
+    as they were (AC-31).
+  - **A record that cannot be read (a retry or a replace only).** There is no hash to
+    compare, so the resolver reaches the page count and the run fails with
+    `EXTRACTION_PASSWORD_REQUIRED`, also before the reset.
+
+  In all three cases the run was accepted and then failed. Admission runs before the
+  `extract` step is started (`pdf-extraction.ts:55`, `:95`; `step-start` is emitted later, in
+  `extractInitialPDF`, `:168`), so this spec does not require an `extract` step row for that
+  run. Studio localises the code with the other admission errors
   (`apps/studio/src/lib/sectioning-error.ts`). `GET /books/:label/source-pdf/info`
   (`books.ts:217`), the earliest place Studio opens the file, calls the same function and
   answers 409 with the same code, where today it answers 500 for every read error
@@ -845,10 +883,10 @@ can still clear the node, which a newer app cannot detect afterwards. AC-31 cove
 point and each action.
 
 **Reassess** builds the input with `pageInputFromStorage` and appends a version. It reuses a
-page's `signals` from the latest version only when that version recorded the same render
-hash for that page id as storage holds now (`reusableSignals`, below). A book that has no
-node, a page whose render changed or that the latest version did not assess, and a page whose
-`signals` are null are assessed without the signal-fed kinds, which land in
+page's `signals` from the latest version only when that version recorded the same
+fingerprint for that page id as storage holds now (`reusableSignals`, below). A book that
+has no node, a page whose fingerprint changed or that the latest version did not assess, and
+a page whose `signals` are null are assessed without the signal-fed kinds, which land in
 `summary.incomplete` with `reason: "no-signals"`. It re-extracts nothing and calls no
 provider. Surfaces: `POST /books/:label/source-assessment/reassess` (a Reassess button on the
 panel) and a new `pnpm pipeline assess-source <books-dir> --label <label>` subcommand.
@@ -888,20 +926,47 @@ the failing process may be the one that would write it.
 
 The state is therefore derived on read, from data the book already holds:
 
-- **What is compared.** Each `SourcePageRollup` records `renderHash`, the `images.hash` of the
-  page's render (image id `<pageId>_page`) when the version was written. The pure function
-  `sourceAssessmentFreshness(latest.pages, storagePages)` in `packages/pipeline` returns
-  `"current"` when the version's pairs of page id and render hash equal the pairs in
-  storage, as sets, and `"pages-changed"` otherwise. A page added, a page removed and a page
-  whose render is different under the same id all give `"pages-changed"`. Storage is read
-  with one query over `pages` and their render rows.
-- **Why the render hash.** The spreads route gives a merged pair a new page id
+- **What is compared.** Each `SourcePageRollup` records `evidenceHash`, a fingerprint of
+  what extraction stored for the page when the version was written. It is the hash of these
+  values, in this order:
+  1. the page row: `page_number` and `text`;
+  2. the page's `images` rows with `source IN ('page', 'extract')`, ordered by `image_id`:
+     `image_id`, `source`, `hash`, `width`, `height`, `render_method` and the four bounds.
+     The page render (`<pageId>_page`) is one of these rows, so a changed render changes the
+     fingerprint;
+  3. the data of the page's `positioned-text` version and of its `extraction-debug` version,
+     the versions `pageInputFromStorage` reads, or a marker for a node the page does not
+     have.
+
+  These are the stored inputs `pageInputFromStorage` builds a page from, and nothing else.
+  Left out, as AC-34 requires: image rows with any other source (crops, segments, uploads,
+  translated images), every classification node (`image-filtering`, `image-meaningfulness`
+  and the later passes), and the node's own `signals`. Only extraction and the spreads route
+  write the included rows and nodes (`pdf-extraction.ts:221-233`, `pages.ts:1469-1472`); no
+  later step updates them. One function, `pageEvidenceHashes(storage)` in
+  `packages/pipeline`, computes the fingerprints for writers and readers alike. The pure
+  function `sourceAssessmentFreshness(latest.pages, storagePages)` returns `"current"` when
+  the version's pairs of page id and fingerprint equal the pairs in storage, as sets, and
+  `"pages-changed"` otherwise. A page added, a page removed and a page with another
+  fingerprint under the same id all give `"pages-changed"`.
+- **Why not the render hash alone.** The spreads route gives a merged pair a new page id
   (`pg004005`), so most changes show in the ids alone. Un-applying a spread brings the pages
   back under their old ids, and they are extracted again with the settings saved at that
-  time. The render hash tells whether such a page is still the page that was assessed. It is
-  also the right identity for `signals`: they describe the PDF page and its render (ink,
-  glyph counters, page boxes, occlusion), not the figure grouping, and the rest of a page's
-  input is read from storage on every build.
+  time. The page render is produced and hashed before figure grouping and before the covered
+  rasters are filtered out (`packages/pdf/src/extract.ts:1016-1076`), so the same render can
+  come with another image inventory, other figure geometry and another debug record, for
+  example after `figure_extraction_mode` was saved without an extraction. An equal render
+  hash therefore does not show that the assessed evidence is still there, and the
+  fingerprint covers every stored input instead. The same holds for `signals`: `rasters` and
+  `occludedRasters` name image ids, so they depend on the inventory and not only on the PDF
+  page. The rule for reuse is the conservative one: any change of the fingerprint drops the
+  page's `signals`. No signal is tracked against the part of the evidence it depends on.
+  Nothing is lost by this, because such a page was extracted again and its signals were
+  produced, and lost, in that request.
+- **Same settings, same page.** A page extracted again with unchanged settings is expected
+  to store the same rows and so to keep its fingerprint. This spec does not depend on that.
+  Where two extractions of one page differ in any stored input, the version reads as
+  `"pages-changed"`, which is the accurate answer.
 - **What readers do.** Every surface reads the state through that one function, so they
   agree. When it is `"pages-changed"`:
   - `GET source-assessment` still returns the version and the node, with `freshness:
@@ -924,24 +989,34 @@ The state is therefore derived on read, from data the book already holds:
   So does every other writer that builds from storage: the next successful spreads
   re-apply, and a settings-change hook, which also appends when the latest version is
   `"pages-changed"`. All of them use `reusableSignals(latest, storage)`: a page keeps its
-  `signals` only when its render hash is unchanged, the spreads route adds the fresh signals
+  `signals` only when its fingerprint is unchanged, the spreads route adds the fresh signals
   of the pages it extracted in that request, and every other page gets `signals: null`,
   which reads as `no-signals` (decision 20). A repaired book may therefore be partially
   assessed. That is accurate: the signals of a re-extracted page were lost with the failed
   request, and only an extraction can produce them again.
 - **History.** No version is deleted, rewritten or marked. The out-of-date version stays in
   the node's history exactly as it was written, and the new version follows it.
-- **What it does not cover.** A page extracted again under the same id with a byte-identical
-  render reads as the same page. With unchanged settings that is correct, because extraction
-  is deterministic. It is wrong only when a different `figure_extraction_mode` was saved
-  without an extraction, a spread was then un-applied, and that append failed too: the
-  render is the same and the page's images are not. This spec accepts that case. Closing it
-  belongs with the spreads route's manifest update, which is SPEC-0010's decision (§Snapshot
-  and current settings).
-- **Cost.** One query and a set comparison per read. `BookSummary.sourceReadiness` makes it
-  per book in the list, under the same benchmark condition as the field itself (OQ5, #996).
+- **The round trip.** Pages `pg004` and `pg005` are assessed, merged with a failed append,
+  `figure_extraction_mode` is saved without an extraction and without a successful append,
+  and the spread is un-applied with another failed append. The assessed version is still the
+  latest one. The page ids and the render hashes are its own again, and the extracted images
+  are not. The fingerprints differ, so every reader
+  reports `"pages-changed"`, the old version stays in the history, and a Reassess gives both
+  pages `signals: null` (AC-43 (g)). The extraction manifest and the spreads route are not
+  changed for this: the comparison uses the rows the book already holds.
+- **Cost.** A read no longer costs one query and a set comparison. It reads each page's
+  row, its extraction-written image rows and its two nodes, and hashes them, so the cost
+  grows with the stored size of `positioned-text` and `extraction-debug`. No measurement
+  exists yet. `GET step-status` already makes a read of this kind for an Extract-only book,
+  the content token over every Extract node (`packages/storage/src/extract-only.ts:159-169`),
+  and skips it while a run is active (`packages/pipeline/src/extraction-rerun.ts:87-89`).
+  PR 4a measures the freshness read on qa784 and on the largest corpus book, for `GET
+  source-assessment`, `GET step-status` and the books list (OQ11). If a surface cannot afford
+  it, that surface may compute it less often or drop its field, as
+  `BookSummary.sourceReadiness` already may (OQ5, #996). No surface may compare less than
+  the fingerprint and call the result current.
 
-No released app writes this node, so `renderHash` is required from the first version and
+No released app writes this node, so `evidenceHash` is required from the first version and
 `schemaVersion` stays 1.
 
 ### Snapshot and current settings
@@ -1298,7 +1373,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   page's `SourceFinding[]`. Both are absent when `freshness` is `"pages-changed"`.
 - The spreads re-apply route (`pages.ts:1407-1529`) reads the previous node before it splices
   the pages, rebuilds the input with `pageInputFromStorage` (previous `signals` for the pages
-  whose render hash is unchanged, fresh ones from `extractPages` for the pages extracted in
+  whose fingerprint is unchanged, fresh ones from `extractPages` for the pages extracted in
   this request, null for any other page) and appends a version with
   `trigger: "spreads-reapply"`, after the delete loop and before the response, best-effort
   (§Lifecycle, Writers). When the append fails, or the route stops before it, the book reads
@@ -1435,7 +1510,15 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   the images and `extraction.json` are as they were before the request. `GET
   /books/:label/source-pdf/info` answers 409 with the same code, not 500. When the PDF is
   replaced by a password-required one after the route's check, the worker's admission refuses
-  it and the run fails with the same code, with no manifest and no node.
+  it, and the outcome follows the book's extraction record. (i) A book without a record (a
+  first extraction): the run fails with `EXTRACTION_PASSWORD_REQUIRED`, and no manifest and
+  no node are written. (ii) A book with a readable record, for a run from Extract, a retry
+  and a replace: the run fails with `EXTRACTION_SOURCE_CHANGED`, the existing precedence. It
+  makes no extraction write, and `extraction.json`, the pages, the images, the Extract nodes
+  and every assessment version are byte for byte as before the request (AC-31). (iii) A retry
+  or a replace on a book whose record cannot be read: the run fails with
+  `EXTRACTION_PASSWORD_REQUIRED`, and the book is equally untouched. None of the three cases
+  asserts an `extract` step row for the failed run.
   A fixture with an owner password
   and restricted permissions extracts normally and yields `pdf-encrypted` info with
   `params.copy`, `params.accessibility`, `params.print`.
@@ -1718,17 +1801,32 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   deleted `pg004`, and, as a second case, after it deleted `pg004` and before `pg005`. Each
   gives the same reads as (a).
   (c) Reassess after (a) and after each case of (b) appends v2 for the pages now in storage.
-  A page whose render hash is unchanged keeps its `signals`. `pg004005`, which v1 did not
+  A page whose fingerprint is unchanged keeps its `signals`. `pg004005`, which v1 did not
   assess, has `signals: null`, and its signal-fed kinds are listed with `reason:
   "no-signals"`. `freshness` is `"current"`, every surface of (a) shows v2, and v1 is still
   in the history, byte for byte.
-  (d) Same id, other page. A page whose render row has another hash than the one v1 recorded
-  for that page id gives `"pages-changed"`, and a Reassess does not reuse its `signals`.
+  (d) Same id, other evidence. A page gives `"pages-changed"`, and a Reassess does not reuse
+  its `signals`, when any one stored input differs from what v1 recorded for that page id,
+  each tested alone with the others equal: the page text, the render row's hash, an
+  extraction-written image row added, removed, or changed in hash, size, render method or
+  bounds, the `positioned-text` data, and the `extraction-debug` data.
   (e) No false alarm. After a successful spreads re-apply the new version reads as
-  `"current"`. Adding a crop or an upload to a page, pruning an image, and a Reassess leave
+  `"current"`. Adding a crop, a segment, an upload or a translated image to a page, pruning
+  an image, a new `image-filtering` or `image-meaningfulness` version, and a Reassess leave
   it `"current"` (AC-34).
   (f) A `PUT config` that changes `editing_language` on the book of (a) appends a version
   built from storage, which reads as `"current"`.
+  (g) Round trip with the same ids and renders. From v1 with `figure_extraction_mode: off`:
+  the spreads route merges `pg004` and `pg005` and the append is made to throw;
+  `figure_extraction_mode: auto` is saved without an extraction, and the hook of that save
+  is made to throw too, so v1 stays the latest version; the spread is un-applied and the
+  append is made to throw again. The fixture is a pair of pages whose extracted images
+  differ between the two modes. `pg004` and `pg005` are back, and their render rows have the
+  hashes v1 recorded. Every surface of (a) still reports `"pages-changed"`, and none shows
+  v1's grade, counts, findings or page badges. v1 is still in the history, byte for byte. A
+  Reassess appends v2 in which `pg004` and `pg005` have `signals: null` and their signal-fed
+  kinds are listed with `reason: "no-signals"`, every other page keeps its `signals`, and no
+  evidence reference in v2 names an image id that storage does not hold.
 
 ## Test plan
 
@@ -1747,7 +1845,7 @@ findings are asserted in `packages/pipeline` tests.
 | AC-7 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rule), `packages/pdf/src/__tests__/source-signals.test.ts` (box and rotate signals only) | `AC-7: reports page-geometry beyond 2 % deviation, rotation or differing page boxes` |
 | AC-8 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-8: reports spreads-unmarked only with suggestions and spread mode off` |
 | AC-9 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (counters), `packages/pipeline/src/__tests__/source-assessment.test.ts` (finding) | `AC-9: counts image decode failures without aborting extraction` |
-| AC-10 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (typed error, permissions read), `packages/pipeline/src/__tests__/extraction-admission.test.ts` and `cli-invalid-pdf.test.ts` (the admission code and `assertSourcePdfNotLocked`), `apps/api/src/routes/stages.test.ts` (`POST stages/run`: the 409, no run, no `extract` row, nothing cleared; the file replaced after the check) and `apps/api/src/routes/books.test.ts` (`GET source-pdf/info`: the 409), `apps/studio/src/lib/sectioning-error.test.ts` (the message), `packages/pipeline/src/__tests__/source-assessment.test.ts` (`pdf-encrypted` finding) | `AC-10: fails clearly on a password-required PDF and reports pdf-encrypted on restricted permissions` |
+| AC-10 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (typed error, permissions read), `packages/pipeline/src/__tests__/extraction-admission.test.ts` and `cli-invalid-pdf.test.ts` (the admission code and `assertSourcePdfNotLocked`), `apps/api/src/routes/stages.test.ts` (`POST stages/run`: the 409, no run, no `extract` row, nothing cleared; the file replaced after the check on a fresh book, on a book with a readable record for a run, a retry and a replace, and on a reset with an unreadable record) and `apps/api/src/routes/books.test.ts` (`GET source-pdf/info`: the 409), `apps/studio/src/lib/sectioning-error.test.ts` (the message), `packages/pipeline/src/__tests__/source-assessment.test.ts` (`pdf-encrypted` finding) | `AC-10: fails clearly on a password-required PDF and reports pdf-encrypted on restricted permissions` |
 | AC-11 | unit + integration + browser | `packages/pipeline/src/__tests__/source-assessment.test.ts` (`sourceAssessmentWarning`, PR 2c), `apps/api/src/services/stage-runner.test.ts` (PR 4c), `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (PR 5b, after #1013) | `AC-11: extract step warning appears only with warning or critical findings or partial coverage` |
 | AC-12 | integration | `apps/api/src/routes/source-assessment.test.ts`, `apps/api/src/routes/pages.test.ts` | `AC-12: returns the latest assessment, nulls when absent, and page rollups` |
 | AC-13 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-13: assessment is deterministic and provider-free` |
@@ -1780,7 +1878,7 @@ findings are asserted in `packages/pipeline` tests.
 | AC-40 | integration | `apps/api/src/services/stage-runner.test.ts` (the API runner) and `packages/pipeline/src/__tests__/pipeline-dag-source-assessment.test.ts` (the CLI DAG runner), both PR 4b | `AC-40: the metadata step appends a settings-change version`, once per runner |
 | AC-41 | component | `apps/studio/src/components/pipeline/stages/extract/components/SourceQualityPanel.test.tsx` (PR 5b) | `AC-41: an extraction setting names Replace, the part's book or a new book`, `AC-41: a downstream setting is saved in place on every book`, `AC-41: an active run is a wait, not a new book`; the save half of (b) in `apps/api/src/routes/source-assessment.test.ts` (PR 4b) |
 | AC-42 | integration | `apps/api/src/routes/step-status-extract-rerun.test.ts` (PR 1: the token ignores the node), `apps/api/src/routes/source-assessment.test.ts` and `apps/api/src/services/extract-replace.test.ts` (PR 4b: Reassess, the `PUT config` hook, and the save-then-replace order) | `AC-42: a new assessment version does not change the content token`, `AC-42: a replace sent after the settings save it was built before is accepted` |
-| AC-43 | unit + integration + component | `packages/types/src/__tests__/source-assessment.test.ts` (`renderHash`, the `source-assessment-outdated` kind, PR 1), `packages/pipeline/src/__tests__/source-assessment.test.ts` (`sourceAssessmentFreshness`, PR 2a; `reusableSignals`, PR 2d), `apps/api/src/routes/pages.test.ts` (fault injection in the spreads route: the failed append and both partial splices, PR 4b), `apps/api/src/routes/source-assessment.test.ts` (the reads after reopening the book, Reassess, the config hook, PRs 4a and 4b), `apps/api/src/routes/stages.test.ts` (the derived step warning, PR 4c), `SourceQualityPanel.test.tsx` and `StageSidebar.test.tsx` (PR 5b), `packages/pipeline/src/__tests__/extract-report.test.ts` (PR 6) | `AC-43: an assessment of pages the book no longer has is never shown as current`, `AC-43: a Reassess reuses signals only for unchanged pages` |
+| AC-43 | unit + integration + component | `packages/types/src/__tests__/source-assessment.test.ts` (`evidenceHash`, the `source-assessment-outdated` kind, PR 1), `packages/pipeline/src/__tests__/source-assessment.test.ts` (`sourceAssessmentFreshness` and `pageEvidenceHashes` with each input of (d) and each exclusion of (e), PR 2a; `reusableSignals`, PR 2d), `apps/api/src/routes/pages.test.ts` (fault injection in the spreads route: the failed append, both partial splices and the round trip of (g), PR 4b), `apps/api/src/routes/source-assessment.test.ts` (the reads after reopening the book, Reassess, the config hook, PRs 4a and 4b), `apps/api/src/routes/stages.test.ts` (the derived step warning, PR 4c), `SourceQualityPanel.test.tsx` and `StageSidebar.test.tsx` (PR 5b), `packages/pipeline/src/__tests__/extract-report.test.ts` (PR 6) | `AC-43: an assessment of pages the book no longer has is never shown as current`, `AC-43: a Reassess reuses signals only for unchanged pages`, `AC-43: a page back under its id with the same render and other images is out of date` |
 
 Fixtures: cuaderno4 pages 1, 6 and 12 and cuaderno3 page 9 extracted in the test (the
 PDFs are local corpus files, listed in `docs/verification/spec-0021.md`, not committed);
@@ -1830,13 +1928,13 @@ on develop.
 1. `packages/types`: schema, constants (moving `MIN_TEXT_LAYER_CHARS` and `TextProfile` from
    PR 0), registry rows, `BookSummary` field, and the node left out of the content token
    (`readExtractContentToken`, one list and one test; the token half of AC-42). Also
-   `renderHash` on the page rollup and the `source-assessment-outdated` warning, typed beside
+   `evidenceHash` on the page rollup and the `source-assessment-outdated` warning, typed beside
    `SourceAssessmentStepWarning` (the schema half of AC-43) (≈ 240).
    Builds on #1216 (merged), which added that function.
 2. `packages/pipeline`:
    a) the skeleton that both later rule PRs register into (`PageAssessmentInput`,
    `SourceAssessmentInput`, `assessSource` with its rule registry, aggregation, readiness,
-   `summary.incomplete`, `coverage` and `incompletePages`) and the pure
+   `summary.incomplete`, `coverage` and `incompletePages`), `pageEvidenceHashes` and the pure
    `sourceAssessmentFreshness`, which the read side needs (the comparison half of AC-43),
    then the text and page-type rules:
    `text-layer-empty`, `script-mismatch`, `pageType`,
@@ -2065,3 +2163,8 @@ Optimisations the assessment enables:
 10. `mixed-page-types` threshold (minority ≥ 5 % of pages for a warning) and the 50 %
     scanned-book corroboration are first guesses, frozen with the corpus matrix run in PR 3a.
     Owner: product reviewer, with OQ2.
+11. Cost of the freshness read (decision 35). It hashes each page's stored extraction
+    output, and no measurement exists. PR 4a measures it on qa784 and on the largest corpus
+    book for `GET source-assessment`, `GET step-status` and the books list. A surface that
+    cannot afford it computes it less often or drops its field; none compares less than the
+    fingerprint. Owner: @gbergengruen, decided in PR 4a.
