@@ -34,9 +34,9 @@ export function useStoryboardMergeConsent(bookLabel: string, scopeKey = bookLabe
     let details: PageDetail[]
     try {
       details = crossPage ? [sourcePage, await api.getPage(bookLabel, target.pageId)] : [sourcePage]
-    } catch (error) {
+    } catch {
       assertCurrent()
-      throw error
+      throw new Error(t`Saved content could not be verified. Try again.`)
     }
     assertCurrent()
     if (details.some((detail, i) => detail.pageId !== pages[i].pageId
@@ -58,7 +58,7 @@ export function useStoryboardMergeConsent(bookLabel: string, scopeKey = bookLabe
     const renderingTypes = details.flatMap(detail => detail.rendering?.sections
       .filter(section => crossPage || mergedOwners.has(section.sectionId ?? detail.sectioningTree?.sections[section.sectionIndex]?.sectionId ?? "")).map(section => section.sectionType) ?? [])
     const types = [...sourceTypes, ...renderingTypes]
-    const supportsSectionRender = !sourceTypes.some(type => type.startsWith("activity_custom")) && !types.includes("fixed-layout-page")
+    const supportsSectionRender = state.targetLayout !== "fixed" && !sourceTypes.some(type => type.startsWith("activity_custom")) && !types.includes("fixed-layout-page")
     const custom = types.some(type => type.startsWith("activity_custom"))
     const ordinaryActivity = types.some(type => type.startsWith("activity_") && !type.startsWith("activity_custom"))
     if (crossPage && custom) lines.push(t`Re-rendering both pages will discard custom activities' interactive grading scripts. To keep them, edit via "View HTML source" instead of merging.`)

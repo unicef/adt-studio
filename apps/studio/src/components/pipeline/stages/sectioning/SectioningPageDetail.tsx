@@ -353,7 +353,7 @@ function SectioningPageSession({
       const sourceTypes = page.sectioningTree?.sections.filter((_s, i) => i === sectionIndex || i === sectionIndex + (direction === "next" ? 1 : -1)).map(s => s.sectionType) ?? []
       const types = [...entries.map(s => s.sectionType), ...sourceTypes]
       const fixed = types.includes("fixed-layout-page")
-      const custom = types.some(type => type.startsWith("activity_custom"))
+      const custom = sourceTypes.some(type => type.startsWith("activity_custom"))
       const recovery = crossPage ? t`Both pages lose their rendering. Run Storyboard to render them again. Previous versions stay in history.`
         : prepared.consent.pages[0].classification === "merge-invalidated" ? t`This page has no rendering. Run Storyboard to render it again. Previous versions stay in history.`
         : fixed ? t`This page uses fixed layout. To replace it, review the full-page choices in the Storyboard re-run dialog. Previous versions stay in history.`

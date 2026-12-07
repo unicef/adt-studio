@@ -73,7 +73,7 @@ it.each(["source", "rendering", "owner", "unavailable"])("SB-AC-8.2: cross-page 
   getPage.mockResolvedValue(other)
   if (kind === "unavailable") getPage.mockRejectedValue(new Error("offline"))
   const hook = renderHook(() => useStoryboardMergeConsent("book"))
-  await expect(hook.result.current("p1", 1, "next", true, detail())).rejects.toThrow()
+  await expect(hook.result.current("p1", 1, "next", true, detail())).rejects.toThrow("Saved content could not be verified. Try again.")
 })
 it("SB-AC-8.8: a late neighbor read after unmount is cancelled", async () => {
   let finish!: (page: PageDetail) => void
@@ -92,4 +92,41 @@ it("SB-AC-8.6: a formerly custom rendering still warns when current ordinary sou
   const hook = renderHook(() => useStoryboardMergeConsent("book"))
   const result = await hook.result.current("p1", 0, "next", false, own)
   expect(result.disclosure).toContain("will discard the custom activity's interactive grading script")
+})
+
+it("SB-AC-8.1: ordinary activity sibling on the target page discloses both-page layout/answer loss", async () => {
+  const other = detail("p2")
+  other.sectioningTree!.sections[1].sectionType = "activity_multiple_choice"
+  getPage.mockResolvedValue(other)
+  const hook = renderHook(() => useStoryboardMergeConsent("book"))
+  const result = await hook.result.current("p1", 1, "next", true, detail())
+  expect(result.disclosure).toContain("Re-rendering both pages may change the activities' layouts and answer keys.")
+})
+it.each(["activity_custom", "activity_multiple_choice"])("SB-AC-8.6: same-page warning excludes unmerged %s sibling", async type => {
+  snapshot.pages[0].sectionIds.push("p1_sec003")
+  const own = detail()
+  own.sectioningTree!.sections[2].sectionType = type
+  const hook = renderHook(() => useStoryboardMergeConsent("book"))
+  const result = await hook.result.current("p1", 0, "next", false, own)
+  expect(result.disclosure).not.toContain("grading script")
+  expect(result.disclosure).not.toContain("answer key")
+})
+it("SB-AC-6.9; SB-AC-8.6: fixed target layout never advertises a section activity rerender", async () => {
+  snapshot.targetLayout = "fixed"
+  const own = detail()
+  own.sectioningTree!.sections[1].sectionType = "activity_multiple_choice"
+  const hook = renderHook(() => useStoryboardMergeConsent("book"))
+  const result = await hook.result.current("p1", 0, "next", false, own)
+  expect(result.disclosure).not.toContain("answer key")
+})
+it.each(["book", "newer request"])("SB-AC-8.8: late neighbor response after %s cannot open old confirmation", async change => {
+  let finish!: (page: PageDetail) => void
+  getPage.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  const hook = renderHook(({ book }) => useStoryboardMergeConsent(book), { initialProps: { book: "first" } })
+  const old = hook.result.current("p1", 1, "next", true, detail()).catch(error => error)
+  await Promise.resolve()
+  if (change === "book") hook.rerender({ book: "second" })
+  else await hook.result.current("p1", 0, "next", false, detail())
+  finish(detail("p2"))
+  expect(await old).toMatchObject({ name: "AbortError" })
 })

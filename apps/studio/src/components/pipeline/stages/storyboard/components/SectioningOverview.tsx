@@ -128,7 +128,7 @@ export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: Se
       const sourceTypes = page.sectioningTree?.sections.filter((_s, i) => i === sectionIndex || i === sectionIndex + (direction === "next" ? 1 : -1)).map(s => s.sectionType) ?? []
       const types = [...entries.map(s => s.sectionType), ...sourceTypes]
       const fixed = types.includes("fixed-layout-page")
-      const custom = types.some(type => type.startsWith("activity_custom"))
+      const custom = sourceTypes.some(type => type.startsWith("activity_custom"))
       const recovery = crossPage ? t`Both pages lose their rendering. Run Storyboard to render them again. Previous versions stay in history.`
         : prepared.consent.pages[0].classification === "merge-invalidated" ? t`This page has no rendering. Run Storyboard to render it again. Previous versions stay in history.`
         : fixed ? t`This page uses fixed layout. To replace it, review the full-page choices in the Storyboard re-run dialog. Previous versions stay in history.`
@@ -207,7 +207,7 @@ export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: Se
     onSuccess: (_data, vars) => invalidatePages(vars.pageId),
     onError: (_error, vars) => {
       invalidatePages(vars.pageId)
-      toast.error(t`The section could not be updated or rendered. Reload the page and try again. Saved content stays in history.`)
+      toast.error(t`The section update did not finish. Reload the page to review its saved content and version history.`)
     },
   })
 

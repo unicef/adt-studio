@@ -484,7 +484,7 @@ it.each(["null", "absent"].flatMap(missing => ["automatic", "unprune", "typed"].
 })
 
 
-it.each([false, true])("SB-AC-6.6; SB-AC-6.10: prune, ordinary rerun, unprune fills selected missing owner despite old HTML (legacy=%s)", async legacy => {
+it.each([{ legacy: false, allPruned: false }, { legacy: true, allPruned: false }, { legacy: false, allPruned: true }])("SB-AC-6.6; SB-AC-6.10: prune, ordinary rerun, unprune fills selected missing owner despite old HTML (legacy=$legacy allPruned=$allPruned)", async ({ legacy, allPruned }) => {
   const id = "p3"
   if (legacy) {
     const s = store()
@@ -494,14 +494,16 @@ it.each([false, true])("SB-AC-6.6; SB-AC-6.10: prune, ordinary rerun, unprune fi
   const initial = history(id)
   const save = (tree: PageSectioningOutput, baseVersion: number) => app.request(`/books/${label}/pages/${id}/storyboard`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sectioning: tree, baseVersion, renderingInSync: true }) })
   const pruned = source(id, 3)
-  pruned.sections[1].isPruned = true
+  pruned.sections.forEach((section, i) => { section.isPruned = allPruned || i === 1 })
   expect((await save(pruned, 1)).status).toBe(200)
   renderPage.mockImplementation(async ({ sectioning }: { sectioning: PageSectioningOutput }) => ({ sections: sectioning.sections.flatMap((section, index) => section.isPruned ? [] : [{ sectionId: section.sectionId, sectionIndex: index, sectionType: section.sectionType, reasoning: "", html: `<section data-section-id="${section.sectionId}">Generated ${section.sectionId}</section>` }]) }))
   expect((await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", pageErrorPolicy: "stop" })).status).toBe(200)
   await vi.waitFor(() => expect(service.getStatus(label).active).toBeNull(), { timeout: 10_000 })
   const selected = history(id).at(-1)!.data as WebRenderingOutput
-  expect(selected.sections.map(s => s.sectionId)).toEqual(["p3_sec001", "p3_sec003"])
-  const unpruned = source(id, 3)
+  expect(selected.sections.map(s => s.sectionId)).toEqual(allPruned ? [] : ["p3_sec001", "p3_sec003"])
+  expect(selected.source).toBe("ai")
+  const unpruned = structuredClone(pruned)
+  unpruned.sections[1].isPruned = false
   expect((await save(unpruned, state().pages.find(p => p.pageId === id)!.sourceVersion)).status).toBe(200)
   const beforeFill = history(id)
   renderPage.mockClear()
@@ -540,13 +542,13 @@ it.each([false, true].flatMap(cross => ["baseVersion", "storyboardConsent"].map(
   expect([history("p1"), history("p2")]).toEqual(before)
 })
 
-it.each(["ownerless", "duplicate", "malformed", "blank"])("SB-AC-6.7: selected %s output refuses unprune without provider or history changes", async kind => {
+it.each(["ownerless", "duplicate", "malformed", "blank", "manual page blank", "unknown page blank", "imported AI page blank"])("SB-AC-6.7: selected %s output refuses unprune without provider or history changes", async kind => {
   const s = store()
   const sibling = output("p3", 3, "Retained").sections[0]
   const sections = kind === "ownerless" ? [{ ...sibling, sectionId: undefined, html: "<section>Unowned</section>" }]
     : kind === "duplicate" ? [sibling, sibling]
     : kind === "blank" ? [sibling, { ...output("p3", 3, "").sections[1], html: "" }] : []
-  s.putNodeData("web-rendering", "p3", kind === "malformed" ? { invalid: true } : { source: "manual", sections })
+  s.putNodeData("web-rendering", "p3", kind === "malformed" ? { invalid: true } : { source: kind === "unknown page blank" ? undefined : kind === "imported AI page blank" ? "ai" : "manual", ...(kind === "imported AI page blank" ? { imported: true } : {}), sections })
   s.close()
   const before = history("p3")
   const response = await post("pages/p3/re-render?sectionIndex=1", { origin: { kind: "unprune", scope: "section" }, targetSectionId: "p3_sec002" })
