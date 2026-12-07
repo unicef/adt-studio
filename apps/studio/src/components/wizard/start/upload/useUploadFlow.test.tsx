@@ -9,7 +9,7 @@ vi.mock("@/hooks/use-books", () => ({ useBooks: () => ({ data: [] }) }))
 vi.mock("@/components/ui/file-drop-overlay", () => ({ useFileDropZone: () => ({ overlay: null }) }))
 vi.mock("@/components/wizard/core/pdf/usePageThumb", () => ({ usePageThumb: () => null }))
 vi.mock("@/components/wizard/core/pdf/pdfMetadata", () => ({ getCachedPdfPageCount: () => 12, getPdfPageCount: async () => 12 }))
-vi.mock("@/components/wizard/core/fields/PdfField", () => ({ suggestLabel: () => "book", suggestUniqueLabel: () => "book" }))
+vi.mock("@/components/wizard/core/fields/bookName", () => ({ suggestLabel: () => "book", suggestUniqueLabel: () => "book" }))
 
 afterEach(cleanup)
 

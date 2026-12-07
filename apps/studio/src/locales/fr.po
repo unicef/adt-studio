@@ -15494,6 +15494,9 @@ msgstr "Utiliser comme actuelle"
 msgid "Use as template"
 msgstr "Utiliser comme modèle"
 
+msgid "Use at most 255 characters."
+msgstr "Utilisez 255 caractères au maximum."
+
 msgid "Use Liquid syntax to interpolate variables, loop over arrays, and conditionally include instructions in this prompt."
 msgstr "Utilisez la syntaxe Liquid pour interpoler des variables, parcourir des tableaux et inclure des instructions conditionnelles dans ce prompt."
 

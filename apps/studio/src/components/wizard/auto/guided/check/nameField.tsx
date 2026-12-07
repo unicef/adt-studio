@@ -17,7 +17,7 @@ export function NameField({ onEnter, readOnly = false }: { onEnter?: () => void;
   )
 }
 
-/** Whether the book can be created (a valid, unique Project Name); `create` focuses the name field when it can't. */
+/** Whether the book can be created (a valid, unique Project Name); when it can't, `create` shows why under the name field and focuses it. */
 export function useCreate(onCreate: () => void) {
   const form = useWizardForm()
   const { data: books } = useBooks()
@@ -25,6 +25,10 @@ export function useCreate(onCreate: () => void) {
   const ok = createProjectLabelSchema(books?.map((b: { label: string }) => b.label) ?? []).safeParse(label).success
   return () => {
     if (ok) onCreate()
-    else document.getElementById(PROJECT_NAME_INPUT_ID)?.focus()
+    else {
+      // The field's check runs on typing only, so a filled-in name nobody edited shows no error until this.
+      void form.validateField("label", "change")
+      document.getElementById(PROJECT_NAME_INPUT_ID)?.focus()
+    }
   }
 }

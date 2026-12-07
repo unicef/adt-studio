@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "reac
 import { useStore } from "@tanstack/react-form"
 import { useFileDropZone } from "@/components/ui/file-drop-overlay"
 import { fitPageRange, useWizardForm } from "@/components/wizard/core/wizardForm"
-import { suggestLabel, suggestUniqueLabel } from "@/components/wizard/core/fields/PdfField"
+import { suggestLabel } from "@/components/wizard/core/fields/bookName"
+import { useSuggestedLabel } from "@/components/wizard/core/fields/useSuggestedLabel"
 import { getCachedPdfPageCount, getPdfPageCount } from "@/components/wizard/core/pdf/pdfMetadata"
 import { usePageThumb } from "@/components/wizard/core/pdf/usePageThumb"
-import { useBooks } from "@/hooks/use-books"
 
 /** Why a PDF can't be used: it's locked with a password, or pdf.js can't read it. */
 type UploadError = "password" | "damaged"
@@ -29,7 +29,7 @@ function isPdfFile(f: File) {
  */
 export function useUploadFlow({ active = true, guard }: { active?: boolean; /** Asks before a new PDF replaces the current one (the picker, or a dropped file); calls `go` to go ahead. */ guard?: (go: () => void) => void } = {}) {
   const form = useWizardForm()
-  const { data: books } = useBooks()
+  const suggest = useSuggestedLabel()
   const file = useStore(form.store, (s) => s.values.file)
   const inputRef = useRef<HTMLInputElement>(null)
   // The count is kept with the file it was read from, so for the render where a new PDF replaces the
@@ -41,11 +41,10 @@ export function useUploadFlow({ active = true, guard }: { active?: boolean; /** 
 
   const accept = useCallback(
     (f: File) => {
-      const existing = books?.map((b: { label: string }) => b.label) ?? []
       form.setFieldValue("file", f)
-      form.setFieldValue("label", suggestUniqueLabel(f, existing))
+      suggest(f)
     },
-    [form, books],
+    [form, suggest],
   )
 
   const pick = useCallback(
