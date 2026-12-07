@@ -129,6 +129,23 @@ describe("runAgentLoop", () => {
     expect(result.finishReason).toBe("stop")
   })
 
+  it("drops a reasoning effort the provider has no setting for", async () => {
+    const { registry, requests } = makeRegistry([textTurn("done")])
+
+    const result = await runAgentLoop({
+      modelId: "fake:fake-1",
+      system: "sys",
+      prompt: "go",
+      tools: {},
+      registry,
+      logLevel: "silent",
+      reasoningEffort: "high",
+    })
+
+    expect(result.text).toBe("done")
+    expect(requests[0].providerOptions).toBeUndefined()
+  })
+
   it("executes tool calls and feeds results back into the transcript", async () => {
     const execute = vi.fn(async (args: { value: number }) => ({ doubled: args.value * 2 }))
     const tools: AgentToolSet = {
