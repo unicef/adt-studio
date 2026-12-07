@@ -10,7 +10,6 @@ import {
   DEFAULT_LLM_MODEL_ID,
   DEFAULT_OPENAI_TTS_MODEL_ID,
   DefaultModelConfig,
-  SetupAssistantModelConfig,
   SpecializedModelDefaultsConfig,
   StyleguideName,
   type AiModality,
@@ -54,10 +53,6 @@ function setTopLevelYamlValue(
   return matcher.test(content)
     ? content.replace(matcher, line)
     : `${line}\n${content}`
-}
-
-function removeTopLevelYamlValue(content: string, key: string): string {
-  return content.replace(new RegExp(`^${key}:\\s*.*(?:\\r?\\n|$)`, "m"), "")
 }
 
 function optionalBookLabel(value: string | undefined): string | undefined {
@@ -180,17 +175,6 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
     return c.json({ config: normalizePersistedSectioningMode(parsed) })
   })
 
-  /** Validates before writing and edits config.yaml in place to keep its formatting; null removes the key. */
-  function writeModelKey(key: "default_model" | "setup_assistant_model", model: string | null) {
-    if (model) assertModelSupported(registry, model, "structured-text")
-    const content = fs.readFileSync(configPath, "utf-8")
-    if (model) {
-      const parsed = yaml.load(content) as Record<string, unknown>
-      AppConfig.parse(normalizePersistedSectioningMode({ ...parsed, [key]: model }))
-    }
-    fs.writeFileSync(configPath, model ? setTopLevelYamlValue(content, key, model) : removeTopLevelYamlValue(content, key), "utf-8")
-  }
-
   // Return the global fallback text-generation model.
   app.get("/config/default-model", (c) => {
     if (!fs.existsSync(configPath)) {
@@ -212,29 +196,20 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
       throw new HTTPException(400, { message: "Invalid default model id" })
     }
 
-    writeModelKey("default_model", result.data.model)
+    assertModelSupported(registry, result.data.model, "structured-text")
+
+    const content = fs.readFileSync(configPath, "utf-8")
+    const parsed = yaml.load(content) as Record<string, unknown>
+    AppConfig.parse(normalizePersistedSectioningMode({ ...parsed, default_model: result.data.model }))
+
+    const updated = setTopLevelYamlValue(
+      content,
+      "default_model",
+      result.data.model,
+    )
+    fs.writeFileSync(configPath, updated, "utf-8")
+
     return c.json(result.data)
-  })
-
-  app.get("/config/setup-assistant-model", (c) => {
-    if (!fs.existsSync(configPath)) {
-      throw new HTTPException(404, { message: "Global config not found" })
-    }
-    const parsed = loadConfig(configPath)
-    return c.json({ model: parsed.setup_assistant_model ?? null, defaultModel: parsed.default_model ?? DEFAULT_LLM_MODEL_ID })
-  })
-
-  app.put("/config/setup-assistant-model", async (c) => {
-    if (!fs.existsSync(configPath)) {
-      throw new HTTPException(404, { message: "Global config not found" })
-    }
-    const result = SetupAssistantModelConfig.safeParse(await c.req.json())
-    if (!result.success) {
-      throw new HTTPException(400, { message: "Invalid model id" })
-    }
-    const model = result.data.model
-    writeModelKey("setup_assistant_model", model)
-    return c.json({ model })
   })
 
   // Return the global defaults used by image and OpenAI speech generation.

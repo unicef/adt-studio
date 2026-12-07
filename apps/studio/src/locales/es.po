@@ -162,8 +162,8 @@ msgid "{0, plural, one {# problem found} other {# problems found}}"
 msgstr "{0, plural, one {# problema encontrado} other {# problemas encontrados}}"
 
 #. placeholder {0}: chat.left
-msgid "{0, plural, one {# question left} other {# questions left}}"
-msgstr "{0, plural, one {queda # pregunta} other {quedan # preguntas}}"
+#~ msgid "{0, plural, one {# question left} other {# questions left}}"
+#~ msgstr "{0, plural, one {queda # pregunta} other {quedan # preguntas}}"
 
 #. placeholder {0}: thread.replyCount
 msgid "{0, plural, one {# reply} other {# replies}}"
@@ -2297,9 +2297,6 @@ msgstr "Respuestas reveladas en las actividades."
 msgid "Answers to write or mark in the book."
 msgstr "Respuestas para escribir o marcar en el libro."
 
-msgid "Answers your questions when the assistant can't pick a page layout on its own. Leave empty to use the default LLM."
-msgstr "Responde a tus preguntas cuando el asistente no puede elegir por sí solo el diseño de las páginas. Déjalo vacío para usar el LLM predeterminado."
-
 msgid "Any content type"
 msgstr "Cualquier tipo de contenido"
 
@@ -2452,21 +2449,12 @@ msgstr "Inteligencia artificial"
 msgid "Aside"
 msgstr "Aparte"
 
-msgid "Ask"
-msgstr "Preguntar"
-
 msgid "Ask AI to edit..."
 msgstr "Pide a la IA que edite..."
-
-msgid "Ask something else…"
-msgstr "Pregunta otra cosa…"
 
 #. placeholder {0}: chat.left
 #~ msgid "Ask something else… ({0} questions left)"
 #~ msgstr "Pregunta otra cosa… (quedan {0} preguntas)"
-
-msgid "Ask something else… ({left})"
-msgstr "Pregunta otra cosa… ({left})"
 
 #~ msgid "Ask something else… (1 question left)"
 #~ msgstr "Pregunta otra cosa… (queda 1 pregunta)"
@@ -2494,9 +2482,6 @@ msgstr "Asignado"
 
 msgid "Assignment evidence"
 msgstr "Evidencia de asignación"
-
-msgid "Assistant model saved"
-msgstr "Modelo del asistente guardado"
 
 msgid "at least {storage}"
 msgstr "al menos {storage}"
@@ -4039,9 +4024,6 @@ msgstr "No se pudo iniciar {0}: {detail}"
 msgid "Could not start {0}."
 msgstr "No se pudo iniciar {0}."
 
-msgid "Couldn’t answer. Check your AI provider and try again."
-msgstr "No se pudo responder. Revisa tu proveedor de IA e inténtalo de nuevo."
-
 msgid "Couldn't apply the spreads — please try again."
 msgstr "No se pudieron aplicar las dobles páginas — por favor, inténtalo de nuevo."
 
@@ -4084,17 +4066,11 @@ msgstr "No se pudo contactar con tu servicio para compartir"
 msgid "Couldn't restore v{version}. Please try again."
 msgstr "No se pudo restaurar la v{version}. Inténtalo de nuevo."
 
-msgid "Couldn't save the assistant model"
-msgstr "No se pudo guardar el modelo del asistente"
-
 msgid "Couldn't save the credentials in this browser. Check that site storage is allowed, then try again."
 msgstr "No se pudieron guardar las credenciales en este navegador. Comprueba que el almacenamiento del sitio esté permitido e inténtalo de nuevo."
 
 msgid "Couldn't save the glossary. Your draft is kept; check for newer changes before trying again."
 msgstr "No se pudo guardar el glosario. Tu borrador se conserva; comprueba si hay cambios más recientes antes de volver a intentarlo."
-
-msgid "Couldn’t take that question. Shorten it and try again."
-msgstr "No pude aceptar esa pregunta. Acórtala e inténtalo de nuevo."
 
 msgid "Counting occurrences…"
 msgstr "Contando ocurrencias…"
@@ -4362,8 +4338,8 @@ msgid "Default LLM"
 msgstr "LLM predeterminado"
 
 #. placeholder {0}: query.data.defaultModel
-msgid "Default LLM ({0})"
-msgstr "LLM predeterminado ({0})"
+#~ msgid "Default LLM ({0})"
+#~ msgstr "LLM predeterminado ({0})"
 
 msgid "Default LLM updated."
 msgstr "LLM predeterminado actualizado."
@@ -13760,9 +13736,6 @@ msgstr "El archivo debe contener una base de datos de proyecto y su PDF. Vuelve 
 msgid "The assistant is new and can get a suggestion wrong, so look over each one."
 msgstr "El asistente es nuevo y puede equivocarse en alguna sugerencia, así que revisa cada una."
 
-msgid "The assistant's answer couldn't be read."
-msgstr "No se pudo leer la respuesta del asistente."
-
 msgid "The back cover of the book."
 msgstr "La contraportada del libro."
 
@@ -14805,9 +14778,6 @@ msgstr "Este cuestionario ya no está en el libro; puede que se haya eliminado d
 msgid "This quiz will be removed from the book. You can still restore it from the version history."
 msgstr "Este cuestionario se quitará del libro. Aún podrás restaurarlo desde el historial de versiones."
 
-msgid "This reading of the PDF has expired, so I can’t answer more questions. Upload the PDF again to ask more."
-msgstr "Esta lectura del PDF ha caducado, así que no puedo responder más preguntas. Vuelve a subir el PDF para preguntar más."
-
 msgid "This record was changed or recreated; older evidence cannot restore it"
 msgstr "Este registro se modificó o se volvió a crear; las evidencias anteriores no pueden restaurarlo"
 
@@ -15210,9 +15180,6 @@ msgstr "No se pueden cargar las páginas. Actualiza e inténtalo de nuevo."
 msgid "Unable to load reviewer checklist settings."
 msgstr "No se pudo cargar la configuración de la lista de verificación del revisor."
 
-msgid "Unable to load the assistant model."
-msgstr "No se pudo cargar el modelo del asistente."
-
 msgid "Unable to load the default LLM."
 msgstr "No se puede cargar el LLM predeterminado."
 
@@ -15492,9 +15459,7 @@ msgid "Use \"{trimmedQuery}\""
 msgstr "Usar \"{trimmedQuery}\""
 
 #. {0} is a page layout's name, as the screen shows it
-#. {0} is a page layout's name, as the screen shows it
 #. placeholder {0}: name(shown.strategy)
-#. placeholder {0}: name(suggestion)
 msgid "Use {0}"
 msgstr "Usar {0}"
 
@@ -16182,9 +16147,6 @@ msgstr "ayer"
 msgid "You are about to install {0}. Books or settings edited with a newer version may not work as expected. Back up your books before continuing."
 msgstr "Estás a punto de instalar {0}. Es posible que los libros o ajustes editados con una versión más reciente no funcionen según lo esperado. Haz una copia de seguridad de tus libros antes de continuar."
 
-msgid "You asked:"
-msgstr "Preguntaste:"
-
 msgid "You can change it later"
 msgstr "Puedes cambiarlo más adelante"
 
@@ -16263,9 +16225,6 @@ msgstr "Estás probando una versión temprana."
 
 msgid "You've edited since this version — update once the service is back."
 msgstr "Has hecho cambios desde esta versión: actualiza cuando el servicio vuelva."
-
-msgid "You’ve reached the question limit for this chat."
-msgstr "Has alcanzado el límite de preguntas de esta conversación."
 
 msgid "You've told me enough."
 msgstr "Ya tengo lo que necesito para elegir."

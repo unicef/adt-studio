@@ -184,7 +184,6 @@ export {
   SpeechGenerationModelId,
   DefaultModelConfig,
   SpecializedModelDefaultsConfig,
-  SetupAssistantModelConfig,
   StepConfig,
   QuizGenerationConfig,
   EasyReadConfig,
@@ -852,15 +851,3 @@ export {
   type SetupRecommendationErrorCode,
   SetupRecommendationWarning,
 } from "./setup-recommendation.js"
-
-export {
-  SETUP_CHAT_LAYOUT_IDS,
-  SetupChatLayoutId,
-  SETUP_CHAT_QUESTION_LIMIT,
-  SETUP_CHAT_CALL_LIMIT,
-  SETUP_CHAT_HISTORY_LIMIT,
-  SETUP_CHAT_QUESTION_MAX,
-  SETUP_CHAT_REPLY_MAX,
-  SetupChatInput,
-  SetupChatAnswer,
-} from "./setup-chat.js"

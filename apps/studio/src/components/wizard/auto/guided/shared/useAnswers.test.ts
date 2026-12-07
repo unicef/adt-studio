@@ -91,34 +91,16 @@ describe("useAnswers", () => {
     expect(result.current.confirmedRenderStrategy).toBeNull()
   })
 
-  it("keeps the Look chat's answers and free questions for its reading, and forgets them on reset or another reading", () => {
+  it("keeps the Look chat's answers for its reading, and forgets them on reset or another reading", () => {
     const { result, rerender } = renderHook(({ r }) => useAnswers(r), { initialProps: { r: rec } })
-    act(() => {
-      result.current.setLookChat({ answers: [{ q: "phone", value: "phone" }], choosing: false })
-      result.current.updateLookTurns((turns) => [...turns, { question: "Is it slower?", position: 1, response: { reply: "No.", suggestion: null, followUps: [] } }])
-    })
+    act(() => result.current.setLookChat({ answers: [{ q: "phone", value: "phone" }], choosing: false }))
     expect(result.current.lookChat.answers).toEqual([{ q: "phone", value: "phone" }])
-    expect(result.current.lookTurns).toHaveLength(1)
     rerender({ r: { ...rec, id: "another-reading" } })
     expect(result.current.lookChat.answers).toEqual([])
-    expect(result.current.lookTurns).toEqual([])
     rerender({ r: rec })
-    expect(result.current.lookTurns).toHaveLength(1)
+    expect(result.current.lookChat.answers).toHaveLength(1)
     act(() => result.current.reset())
     expect(result.current.lookChat.answers).toEqual([])
-    expect(result.current.lookTurns).toEqual([])
   })
 
-  it("counts every free question asked toward the limit, even once cleared off screen; a failed one doesn't count", () => {
-    const { result } = renderHook(() => useAnswers(rec))
-    const turn = (question: string, position: number) => ({ question, position })
-    act(() => result.current.updateLookTurns((t) => [...t, turn("a", 1)], { asked: 1 }))
-    act(() => result.current.updateLookTurns((t) => [...t, turn("b", 2)], { asked: 1 }))
-    act(() => result.current.updateLookTurns((t) => t.filter((x) => x.position <= 1)))
-    expect(result.current.lookTurns).toHaveLength(1)
-    expect(result.current.lookQuestionsAsked).toBe(2)
-    act(() => result.current.updateLookTurns((t) => [...t, turn("c", 1)], { asked: 1 }))
-    act(() => result.current.updateLookTurns((t) => t.filter((x) => x.question !== "c"), { asked: -1 }))
-    expect(result.current.lookQuestionsAsked).toBe(2)
-  })
 })

@@ -83,14 +83,12 @@ describe("when both readings lead to the same layout", () => {
 })
 
 describe("the questions' words", () => {
-  it("label every answer, on screen and for the AI", () => {
+  it("label every answer", () => {
     for (const [q, options] of Object.entries(QUESTIONS) as [keyof typeof QUESTIONS, (typeof QUESTIONS)["page"]][]) {
       expect(Object.keys(QUESTION_WORDS[q].labels).sort()).toEqual(options.map((o) => o.value).sort())
       for (const o of options) {
         expect(QUESTION_WORDS[q].labels[o.value]!.ui.id).toBeTruthy()
-        expect(QUESTION_WORDS[q].labels[o.value]!.en).toBeTruthy()
       }
-      expect(QUESTION_WORDS[q].en(7)).toBeTruthy()
     }
   })
 })

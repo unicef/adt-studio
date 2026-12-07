@@ -12,10 +12,7 @@ import {
   CLOUDFLARE_ACCOUNT_ID_HEADER,
   CLOUDFLARE_TOKEN_HEADER,
   PUBLISH_AUTHOR_NAME_HEADER,
-  SetupChatAnswer,
-  type SetupChatInput,
 } from "@adt/types"
-import type { z } from "zod"
 import type {
   AccessibilityAssessmentOutput,
   AdtBundleImportPreview,
@@ -1453,25 +1450,6 @@ export const api = {
     })
   },
 
-  getSetupChatAvailability: async (recommendationId: string) =>
-    request<{ available: boolean }>(`/setup-recommendation/${encodeURIComponent(recommendationId)}/chat`, { headers: await buildApiHeaders("") }),
-
-  askSetupChat: async (
-    recommendationId: string,
-    payload: z.input<typeof SetupChatInput>,
-    signal?: AbortSignal,
-  ): Promise<SetupChatAnswer> => {
-    const reply = await request<unknown>(`/setup-recommendation/${encodeURIComponent(recommendationId)}/chat`, {
-      method: "POST",
-      headers: await buildApiHeaders(""),
-      body: JSON.stringify(payload),
-      signal,
-    })
-    const parsed = SetupChatAnswer.safeParse(reply)
-    if (!parsed.success) throw new ApiError(i18n._(msg`The assistant's answer couldn't be read.`), 502, "bad-reply")
-    return parsed.data
-  },
-
   createBook: (label: string, pdf: File, config?: Record<string, unknown>, setupRecommendationId?: string) => {
     const formData = new FormData()
     formData.append("label", label)
@@ -2474,14 +2452,6 @@ export const api = {
 
   updateDefaultModel: (model: string) =>
     request<{ model: string }>(`/config/default-model`, {
-      method: "PUT",
-      body: JSON.stringify({ model }),
-    }),
-
-  getSetupAssistantModel: () => request<{ model: string | null; defaultModel: string }>(`/config/setup-assistant-model`),
-
-  updateSetupAssistantModel: (model: string | null) =>
-    request<{ model: string | null }>(`/config/setup-assistant-model`, {
       method: "PUT",
       body: JSON.stringify({ model }),
     }),

@@ -38,8 +38,6 @@ interface Held {
   createdAt: number
   /** sha256 of the PDF it was made from: it is saved only into a book made from that same PDF. */
   pdfHash: string
-  chatQuestions?: number
-  chatCalls?: number
 }
 
 /** The largest PDF read here (the same cap as a project ZIP import). */
@@ -143,48 +141,6 @@ export function attachSetupRecommendation(
   return "attached"
 }
 
-/** Calls logged here are saved into the book's LLM log with the rest. Null when the id is unknown or expired. */
-export function heldRecommendation(id: string): HeldRecommendation | null {
-  prune()
-  const h = held.get(id)
-  return h
-    ? {
-        recommendation: h.recommendation,
-        log: (entry) => {
-          h.llmLog.push(entry)
-          if (!entry.cacheHit) h.chatCalls = (h.chatCalls ?? 0) + 1
-        },
-        questions: () => h.chatQuestions ?? 0,
-        calls: () => h.chatCalls ?? 0,
-        takeQuestion: (limit) => {
-          if ((h.chatQuestions ?? 0) >= limit) return false
-          h.chatQuestions = (h.chatQuestions ?? 0) + 1
-          return true
-        },
-        giveBackQuestion: () => void (h.chatQuestions = Math.max(0, (h.chatQuestions ?? 0) - 1)),
-      }
-    : null
-}
-
-export interface HeldRecommendation {
-  recommendation: SetupRecommendation
-  log: (entry: LlmLogEntry) => void
-  questions: () => number
-  calls: () => number
-  /** Check and count are one step, so concurrent questions can't pass `limit`. */
-  takeQuestion: (limit: number) => boolean
-  /** For a failed or cut-short question; the calls it made stay counted. */
-  giveBackQuestion: () => void
-}
-
-export function holdRecommendationForTest(recommendation: SetupRecommendation): void {
-  held.set(recommendation.id, { recommendation, llmLog: [], images: new Map(), createdAt: Date.now(), pdfHash: "" })
-}
-
-export function setupCacheDir(booksDir: string): string {
-  return path.join(path.resolve(booksDir), ".cache", "setup-recommender")
-}
-
 export function createSetupRecommendationRoutes(booksDir: string, promptsDir: string, configPath?: string): Hono {
   const app = new Hono()
 
@@ -209,7 +165,7 @@ export function createSetupRecommendationRoutes(booksDir: string, promptsDir: st
     const images = new Map<string, Uint8Array>()
     // No book yet, so no book prompts: the global prompts/setup_recommender_*.liquid.
     const promptEngine = createPromptEngine([promptsDir], { basePromptModelId: config.base_prompt_model })
-    const cacheDir = setupCacheDir(booksDir)
+    const cacheDir = path.join(path.resolve(booksDir), ".cache", "setup-recommender")
     if (Date.now() - cachePrunedAt > SETUP_CACHE_PRUNE_EVERY_MS) {
       cachePrunedAt = Date.now()
       pruneSetupCache(cacheDir)

@@ -42,7 +42,7 @@ export function Says({ children }: { children: ReactNode }) {
 
 export const USER_BUBBLE = "ml-auto max-w-[85%] rounded-[18px] rounded-br-[6px] bg-[var(--lc-accent)] px-4 py-2 text-[15px] text-[var(--lc-accent-ink)]"
 
-export function Reply({ children, onEdit, disabled, label }: { children: ReactNode; onEdit: () => void; disabled: boolean; label: string }) {
+export function Reply({ children, onEdit, disabled, label }: { children: ReactNode; onEdit: () => void; disabled?: boolean; label: string }) {
   const { t } = useLingui()
   return (
     <div className="flex justify-end animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none">
