@@ -1,3 +1,4 @@
+import { readStoryboardProtection } from "@adt/pipeline"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -336,8 +337,13 @@ it.each(["clone", "split", "merge", "delete"])("legacy custom content no longer 
     { ...rendering.sections[1], sectionIndex: 2, sectionId: "pg001_sec003", html: '<section data-section-id="pg001_sec003"><p data-id="text-B">Question B</p></section>' },
   ] })
   db.close()
+  const protection = operation === "merge" ? (() => {
+    const s = storage()
+    try { return readStoryboardProtection(s, label, root, undefined, path.resolve("prompts")) } finally { s.close() }
+  })() : null
+  const storyboardConsent = protection ? { action: "merge", inputReceipt: protection.inputReceipt, pages: protection.pages.filter(p => p.pageId === "pg001"), sectionIds: ["pg001_sec002", "pg001_sec003"] } : undefined
   const response = await createPageRoutes(root, path.resolve("prompts"), path.resolve("assets")).request(`/books/${label}/pages/pg001/sections/1${operation === "delete" ? "" : `/${operation}`}`, {
-    method: operation === "delete" ? "DELETE" : "POST", headers: { "Content-Type": "application/json" }, ...editBody(operation === "split" ? { beforeNodeIndex: 1 } : {}),
+    method: operation === "delete" ? "DELETE" : "POST", headers: { "Content-Type": "application/json" }, ...editBody(operation === "split" ? { beforeNodeIndex: 1 } : { storyboardConsent }),
   })
   expect(response.status).toBe(200)
   const updated = storage()

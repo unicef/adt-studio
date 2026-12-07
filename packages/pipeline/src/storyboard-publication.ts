@@ -1,3 +1,8 @@
+import { WebRenderingOutput, type StoryboardConsent, type StoryboardRenderRequest, type StoryboardPublicationAcceptance, type StoryboardPageProtection } from "@adt/types"
+import { canonicalJson } from "@adt/types/fingerprint"
+import { readStoryboardProtection, selectStoryboardPages, assertStoryboardRenderRequest } from "./storyboard-admission.js"
+import { stampStoryboardRendering, storyboardContentEqual, planStoryboardWork } from "./storyboard-preservation.js"
+import { renderedSectionId, withLegacyRenderingOwnership } from "./render-sectioning.js"
 import {
   recoverSectioningTransition, assertExtractionReadable, resolveBookPaths,
   configHash, type Storage,
@@ -18,17 +23,35 @@ const incompletePublication = (pageIds: readonly string[]) => new SectioningSafe
 
 /** Buffer one page until its HTML/tree pair is ready. Only a real layout switch
  * buffers the full active window; ordinary publication is incremental. */
-export function createStoryboardPublication(storage: Storage, label: string, booksRoot: string, configPath?: string) {
+export function createStoryboardPublication(storage: Storage, label: string, booksRoot: string, configPath?: string, options: {
+  promptsDir?: string
+  consent?: StoryboardConsent
+  requests?: readonly StoryboardRenderRequest[]
+  eligibleAi?: (page: StoryboardPageProtection) => boolean | readonly string[]
+  /** Runs inside the guarded publication transaction, after the selected output
+   * version is known. Persist typed evidence here; post-commit cache delivery
+   * needs the consumer's own durable acceptance/recovery journal. */
+  accept?: (storage: Storage, accepted: StoryboardPublicationAcceptance) => void
+  requiresOutputVersion?: (pageId: string) => boolean
+} = {}) {
   const { bookDir } = resolveBookPaths(label, booksRoot)
   recoverSectioningTransition(bookDir)
   assertExtractionReadable(bookDir)
   const config = loadBookConfig(label, booksRoot, configPath)
-  const pages = activeSectioningPages(storage, config, bookDir)
+  const snapshot = readStoryboardProtection(storage, label, booksRoot, configPath, options.promptsDir)
+  const requests = options.requests ? structuredClone(options.requests) : undefined
+  if (requests && new Set(requests.map(r => r.pageId)).size !== requests.length) throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Duplicate rendering scope.")
+  for (const request of requests ?? []) assertStoryboardRenderRequest(storage, snapshot, request)
+  const plan = requests ? { work: requests.map(r => ({ pageId: r.pageId, ...(r.origin.scope === "section" ? { sectionIds: r.sectionIds } : {}) })) }
+    : planStoryboardWork(snapshot, options.consent, options.eligibleAi)
+  if (!requests) selectStoryboardPages(snapshot, options.consent)
+  const admitted = new Set(plan.work.map(p => p.pageId))
+  const pages = activeSectioningPages(storage, config, bookDir).filter(p => admitted.has(p.pageId))
   // Also covers targeted rendering and the fresh CLI DAG. Publication retains
   // its transactional witness validation if damage occurs after admission.
   if (pages.length) storage.assertHistoryEvidence?.()
   const fixed = isFixedLayoutBook(config)
-  const layoutSwitch = pages.some(({ pageId }) => {
+  const layoutSwitch = snapshot.layoutSwitch || pages.some(({ pageId }) => {
     try {
       return [...publishedPageLayouts(storage, pageId)].some(layout => (layout === "fixed") !== fixed)
     } catch (error) {
@@ -84,6 +107,10 @@ export function createStoryboardPublication(storage: Storage, label: string, boo
       if (changed.length) {
         throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", `${pageDiagnostic(changed)}; Storyboard inputs changed during rendering. Retry using the current saved content.`)
       }
+      const current = readStoryboardProtection(storage, label, booksRoot, configPath, options.promptsDir, undefined, pageIds)
+      if (current.inputReceipt !== snapshot.inputReceipt || current.pages.some(page => page.receipt !== snapshot.pages.find(p => p.pageId === page.pageId)?.receipt)) {
+        throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Saved content or replacement permission changed during rendering.")
+      }
       const missing = pageIds.filter(pageId => !pending.get(pageId)?.has("web-rendering"))
       if (missing.length) throw incompletePublication(missing)
       for (const pageId of pageIds) {
@@ -93,8 +120,51 @@ export function createStoryboardPublication(storage: Storage, label: string, boo
         if (!writes.has(FIXED_LAYOUT_SECTIONING_NODE) && hasFixedLayoutSectioning(storage, pageId)) {
           storage.putNodeData(FIXED_LAYOUT_SECTIONING_NODE, pageId, null)
         }
-        for (const [node, data] of writes) storage.putNodeData(node, pageId, data)
+        const request = requests?.find(r => r.pageId === pageId)
+        const previousRow = storage.getLatestNodeData("web-rendering", pageId)
+        const previous = WebRenderingOutput.safeParse(previousRow?.data)
+        const normalized = previous.success ? withLegacyRenderingOwnership(storage, pageId, previous.data) : previousRow?.data
+        const generated = WebRenderingOutput.parse(writes.get("web-rendering"))
+        const scopedOwners = request?.origin.scope === "section" ? request.sectionIds : plan.work.find(p => p.pageId === pageId)?.sectionIds
+        const origin = request?.origin ?? (scopedOwners ? { kind: "automatic" as const, scope: "section" as const } : { kind: "stage" as const, scope: "page" as const })
+        let next = stampStoryboardRendering(normalized, generated, origin)
+        if (origin.scope === "section") {
+          const targets = new Set(scopedOwners)
+          const siblings = (data: WebRenderingOutput) => data.sections.filter(s => !targets.has(renderedSectionId(s) ?? "")).map(({ sectionIndex: _index, ...section }) => section).sort((a, b) => (renderedSectionId(a as WebRenderingOutput["sections"][number]) ?? "").localeCompare(renderedSectionId(b as WebRenderingOutput["sections"][number]) ?? ""))
+          if (canonicalJson(siblings(previous.success ? normalized as WebRenderingOutput : { sections: [] })) !== canonicalJson(siblings(next))) {
+            throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "A section render cannot replace sibling content.")
+          }
+        }
+        // A supported manual retry through the existing section box completes
+        // that same pending merge too; never let a sibling render consume it.
+        if (next.mergeState?.scope === "section" && scopedOwners
+          && canonicalJson([...next.mergeState.sectionIds].sort()) === canonicalJson([...scopedOwners].sort())) {
+          const { mergeState: _completed, ...completed } = next
+          next = completed
+        }
+        // Persist the tree first, then bind HTML to that exact selected partner.
+        // Revert can restore this pair without inferring a historical owner.
+        if (writes.has(FIXED_LAYOUT_SECTIONING_NODE)) {
+          const tree = writes.get(FIXED_LAYOUT_SECTIONING_NODE)
+          if (canonicalJson(storage.getLatestNodeData(FIXED_LAYOUT_SECTIONING_NODE, pageId)?.data) !== canonicalJson(tree)) storage.putNodeData(FIXED_LAYOUT_SECTIONING_NODE, pageId, tree)
+          const treeVersion = storage.getSelectedNodeVersion(FIXED_LAYOUT_SECTIONING_NODE, pageId)
+          if (treeVersion) next = { ...next, renderTreeVersion: treeVersion }
+        }
+        const contentChanged = !storyboardContentEqual(normalized, next)
+        const metadata = (data: unknown) => {
+          const parsed = WebRenderingOutput.safeParse(data)
+          return parsed.success ? [parsed.data.source, parsed.data.imported, parsed.data.mergeState, parsed.data.renderTreeVersion] : null
+        }
+        let renderingVersion = previousRow?.version ?? 0
+        for (const [node, data] of writes) {
+          if (node === "web-rendering") {
+            if (contentChanged || canonicalJson(metadata(normalized)) !== canonicalJson(metadata(next)) || options.requiresOutputVersion?.(pageId)) {
+              renderingVersion = storage.putNodeData(node, pageId, next)
+            }
+          } else if (canonicalJson(storage.getLatestNodeData(node, pageId)?.data) !== canonicalJson(data)) storage.putNodeData(node, pageId, data)
+        }
         publishStoryboardSource(storage, pageId, priorSource, refreshedOwners.get(pageId))
+        options.accept?.(storage, { pageId, renderingVersion, sectionIds: next.sections.flatMap(s => renderedSectionId(s) ?? []), contentChanged })
       }
       storage.clearNodesByType(["accessibility-assessment"])
       // The shared source-input comparison invalidates only affected source
@@ -110,9 +180,11 @@ export function createStoryboardPublication(storage: Storage, label: string, boo
   return {
     storage: staged,
     layoutSwitch,
+    work: plan.work,
+    activePages: activeSectioningPages(storage, config, bookDir),
     assertScope(pageIds: readonly string[]) {
-      if (layoutSwitch && (pageIds.length !== pages.length || pages.some((page) => !pageIds.includes(page.pageId)))) {
-        throw incompletePublication(pages.filter(page => !pageIds.includes(page.pageId)).map(page => page.pageId))
+      if (layoutSwitch && (pageIds.length !== snapshot.pages.length || snapshot.pages.some((page) => !pageIds.includes(page.pageId)))) {
+        throw incompletePublication(snapshot.pages.filter(page => !pageIds.includes(page.pageId)).map(page => page.pageId))
       }
     },
     discardPage(pageId: string) { pending.delete(pageId) },
@@ -122,7 +194,7 @@ export function createStoryboardPublication(storage: Storage, label: string, boo
     },
     publish(expectedPageIds: readonly string[] = [...pending.keys()]) {
       if (layoutSwitch) {
-        const missing = pages.filter(page => !pending.get(page.pageId)?.has("web-rendering")).map(page => page.pageId)
+        const missing = snapshot.pages.filter(page => !pending.get(page.pageId)?.has("web-rendering")).map(page => page.pageId)
         if (missing.length) throw incompletePublication(missing)
         commit(pages.map((page) => page.pageId))
       } else {

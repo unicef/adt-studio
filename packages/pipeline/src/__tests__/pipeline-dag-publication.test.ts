@@ -30,6 +30,6 @@ it("fresh CLI reflowable executor publishes a completed first page before the ne
  const pdf=path.join(root,"fixture.pdf");fs.writeFileSync(pdf,"stub pdf; extraction not exercised by this executor probe")
  let observed:unknown
  render.mockImplementation(async(input)=>{if(input.pageId==="p7"){const s=store();try{observed=s.getLatestNodeData("web-rendering","p2")}finally{s.close()}}return html(input)})
- await runFullPipeline({label,booksRoot:root,pdfPath:pdf,promptsDir:root,templatesDir:root,configPath:cfg},{emit(){}})
+ await runFullPipeline({label,booksRoot:root,pdfPath:pdf,promptsDir:path.join(root,"prompts"),templatesDir:path.join(root,"templates"),configPath:cfg},{emit(){}})
  expect(observed).toMatchObject({data:{sections:[{sectionId:"p2_sec001"}]}})
 })

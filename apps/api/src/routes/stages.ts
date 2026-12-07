@@ -12,7 +12,7 @@ import type { ExtractRerunDiscards, ExtractRerunStatus } from "@adt/types"
 import { ExtractRerunRequest, AuthoredRunOptions, OUTPUT_KIND_TO_STAGE, SourceGeneratorStep, OutputSkipRequest, OutputRunScope, StageName, STAGE_ORDER, STEP_TO_STAGE, PIPELINE, IMPORTED_ADT_LOCKED_STAGES, parseBookLabel, getStageRerunClearNodes, getStageClearOrder, PageErrorPolicy, DecisionBody, TTSOutput, WordTimestampOutput, parseVoiceSlotEntryId, sectionIdOfAnswerTextId } from "@adt/types"
 import { assertStageRunModelCredentials } from "@adt/llm"
 import {
-  loadBookConfig, AuthoredReplacementError,
+  loadBookConfig, AuthoredReplacementError, readStoryboardProtection, selectStoryboardPages,
   getSourceGenerationUpdates,
   keepSourceGeneration,
   withSourceGenerationTracking,
@@ -243,7 +243,8 @@ export function createStageRoutes(
       })
     }
 
-    const { fromStage, toStage, renderOnly, pageErrorPolicy, outputScope, replaceManual, protectedReplacements, extraction } = parsed.data
+    const { fromStage, toStage, renderOnly, pageErrorPolicy, outputScope, replaceManual, protectedReplacements, storyboardConsent, extraction } = parsed.data
+    if (storyboardConsent && fromStage !== "storyboard") throw new HTTPException(400, { message: "STORYBOARD_REQUEST_INVALID: Storyboard replacement consent requires a run starting at Storyboard." })
     const credentials = readProviderCredentials(c)
 
     const fromIndex = STAGE_ORDER.indexOf(fromStage)
@@ -255,7 +256,7 @@ export function createStageRoutes(
         .some((stage) => IMPORTED_ADT_LOCKED_STAGES.has(stage))
       if (includesLockedStage) {
         throw new HTTPException(409, {
-          message: "Extract, Sectioning, and Storyboard regeneration are not available while imported HTML is the source. Open Storyboard to edit the imported HTML, or run an enhancement stage.",
+          message: "Extract and Sectioning regeneration are not available while imported HTML is the source. Open Storyboard to edit the imported HTML, or run an enhancement stage.",
         })
       }
     }
@@ -291,6 +292,7 @@ export function createStageRoutes(
         const storage = createBookStorage(label, booksDir)
         try {
           admitSectioningRun(storage, label, booksDir, { fromStage, toStage, replaceManual, protectedReplacements, outputScope }, configPath, promptsDir)
+          if (requestedStages.includes("storyboard")) selectStoryboardPages(readStoryboardProtection(storage, label, booksDir, configPath, promptsDir), storyboardConsent)
         }
         finally { storage.close() }
       })
@@ -300,6 +302,7 @@ export function createStageRoutes(
       const storage = createBookStorage(label, booksDir)
       try {
         admitSectioningRun(storage, label, booksDir, { fromStage, toStage, replaceManual, protectedReplacements, outputScope }, configPath, promptsDir)
+        if (requestedStages.includes("storyboard")) selectStoryboardPages(readStoryboardProtection(storage, label, booksDir, configPath, promptsDir), storyboardConsent)
       }
       finally { storage.close() }
       prepare()
@@ -316,6 +319,7 @@ export function createStageRoutes(
       outputScope,
       replaceManual,
       protectedReplacements,
+      storyboardConsent,
       renderOnly,
       pageErrorPolicy,
       extraction,
@@ -563,7 +567,13 @@ export function createStageRoutes(
           console.error(`[stages] ${safeLabel}: what an Extract replace discards could not be counted: ${error instanceof Error ? error.message : String(error)}`)
         }
       }
+      let storyboardProtection: ReturnType<typeof readStoryboardProtection> | null = null
+      if (storage && c.req.query("storyboardProtection") === "true") {
+        try { storyboardProtection = readStoryboardProtection(storage, safeLabel, booksDir, configPath, promptsDir) }
+        catch (error) { if (!(error instanceof AuthoredReplacementError)) throw error }
+      }
       return c.json({
+        storyboardProtection,
         protectedWork,
         coverage,
         stages,

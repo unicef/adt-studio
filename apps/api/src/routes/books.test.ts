@@ -1131,8 +1131,8 @@ describe("POST /books/:label/stages/run", () => {
       },
       body: JSON.stringify({ fromStage: "storyboard", toStage: "storyboard" }),
     })
-    expect(storyboardRes.status).toBe(409)
-    expect(started).toBe(false)
+    expect(storyboardRes.status).toBe(200)
+    expect(started).toBe(true)
 
     const packageRes = await app.request(`/books/${label}/stages/run`, {
       method: "POST",

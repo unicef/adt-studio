@@ -54,6 +54,7 @@ export interface BookRunStatus {
 }
 
 export interface StageRunOptions {
+  storyboardConsent?: import("@adt/types").StoryboardConsent
   replaceManual?: boolean
   protectedReplacements?: import("@adt/types").AuthoredReplacement[]
   outputScope?: OutputRunScope

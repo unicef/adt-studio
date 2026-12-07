@@ -1,3 +1,5 @@
+import { SectioningSafetyError, readStoryboardProtection, assertStoryboardSettingsConsent } from "@adt/pipeline"
+import { StoryboardConsent } from "@adt/types"
 import { createHistoryRecoveryRoutes } from "./history-recovery.js"
 import { readSectioningLifecycle, recoverSectioningTransition } from "@adt/storage"
 import { BookConfigError, effectiveSectioningMode, publishedAdtDirectory } from "@adt/pipeline"
@@ -111,6 +113,7 @@ function assertModelSupported(
 }
 
 const BookConfigUpdateRequest = z.object({
+  storyboardConsent: StoryboardConsent.optional(),
   includeEffectiveConfig: z.boolean().optional(),
   config: z
     .object({
@@ -202,7 +205,7 @@ export function createBookRoutes(
       const book = getBook(label, booksDir, configPath)
       return c.json(book)
     } catch (err) {
-      if (err instanceof BookBusyError) throw err
+      if (err instanceof BookBusyError || err instanceof SectioningSafetyError) throw err
       const message = err instanceof Error ? err.message : String(err)
       if (message.includes("not found")) {
         throw new HTTPException(404, { message })
@@ -517,6 +520,17 @@ export function createBookRoutes(
   })
 
   // PUT /books/:label/config — Update book-level config overrides
+  app.post("/books/:label/storyboard-protection", async c => {
+    const label = parseBookLabel(c.req.param("label"))
+    const body = BookConfigUpdateRequest.parse(await c.req.json())
+    const part = getPartInfo(label, booksDir)
+    const overrides = part ? { ...body.config, start_page: part.range.startPage, end_page: part.range.endPage } : body.config
+    const target = AppConfig.parse(deepMerge(loadConfig(configPath), overrides))
+    const storage = createBookStorage(label, booksDir)
+    try { return c.json(readStoryboardProtection(storage, label, booksDir, configPath, promptsDir, target)) }
+    finally { storage.close() }
+  })
+
   app.put("/books/:label/config", async (c) => {
     const { label } = c.req.param()
     const parsed = BookConfigUpdateRequest.safeParse(await c.req.json())
@@ -540,14 +554,26 @@ export function createBookRoutes(
       const merged = body.includeEffectiveConfig
         ? AppConfig.parse(deepMerge(loadConfig(configPath), config))
         : undefined
+      if (body.storyboardConsent) {
+        const storage = createBookStorage(label, booksDir)
+        try { assertStoryboardSettingsConsent(readStoryboardProtection(storage, label, booksDir, configPath, promptsDir, AppConfig.parse(deepMerge(loadConfig(configPath), config))), body.storyboardConsent) }
+        finally { storage.close() }
+      }
       updateBookConfig(label, booksDir, config, configPath)
       const updated = getBookConfig(label, booksDir)
+      let storyboardProtection: ReturnType<typeof readStoryboardProtection> | undefined
+      if (body.storyboardConsent) {
+        const storage = createBookStorage(label, booksDir)
+        try { storyboardProtection = readStoryboardProtection(storage, label, booksDir, configPath, promptsDir) }
+        finally { storage.close() }
+      }
       if (merged) return c.json({
+        storyboardProtection,
         config: updated ?? {}, activeConfig: { merged, hasBookOverride: updated !== null },
       } satisfies BookConfigSaveReceipt)
       return c.json({ config: updated ?? {} })
     } catch (err) {
-      if (err instanceof BookBusyError) throw err
+      if (err instanceof BookBusyError || err instanceof SectioningSafetyError) throw err
       const message = err instanceof Error ? err.message : String(err)
       if (message.includes("not found")) {
         throw new HTTPException(404, { message })

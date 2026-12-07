@@ -693,7 +693,7 @@ async function runAdmittedFullPipeline(
 
     executors.set("web-rendering", async (p) => {
       options.signal?.throwIfAborted()
-      const publication = createStoryboardPublication(storage, label, booksRoot, configPath)
+      const publication = createStoryboardPublication(storage, label, booksRoot, configPath, { promptsDir })
       const renderingStorage = publication.storage
       if (isFixedLayout) {
         // Fixed-layout: build the positioned tree (into `fixed-layout-sectioning`)
@@ -701,7 +701,7 @@ async function runAdmittedFullPipeline(
         // LLM call. `page-sectioning` (semantic) is left intact.
         const imageUrlPrefix = `/api/books/${label}/images`
         const unavailable: string[] = []
-        await processFixedLayoutPages(renderingStorage, imageUrlPrefix, undefined, {
+        await processFixedLayoutPages({ ...renderingStorage, getPages: () => publication.activePages }, imageUrlPrefix, publication.work.map(p => p.pageId), {
           signal: options.signal,
           onPage: (id) => { options.signal?.throwIfAborted(); publication.publishPage(id) },
           onUnavailable: (id) => { unavailable.push(id); p.emit({ type: "step-progress", step: "web-rendering", message: missingStoryboardInputMessage([id]) }) },

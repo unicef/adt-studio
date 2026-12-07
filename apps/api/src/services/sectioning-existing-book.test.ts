@@ -8,7 +8,7 @@ import { serve } from "@hono/node-server"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { PIPELINE } from "@adt/types"
 import { createBookStorage, openBookDb, readSectioningLifecycle, writeSectioningLifecycle } from "@adt/storage"
-import { storyboardCoverage, getRenderSectioning, loadBookConfig } from "@adt/pipeline"
+import { storyboardCoverage, getRenderSectioning, loadBookConfig, readStoryboardProtection } from "@adt/pipeline"
 import { createBookRoutes } from "../routes/books.js"
 import { createStageRoutes } from "../routes/stages.js"
 import { createPageRoutes } from "../routes/pages.js"
@@ -47,6 +47,17 @@ const tree = (id: string, n = 1, source?: "ai" | "manual") => ({ source, reasoni
 })) })
 function history(node: string, id: string) { const s = store(); try { return s.getAllNodeVersions(node, id) } finally { s.close() } }
 const send = (route: string, body: unknown, method = "POST") => app.request(`/books/${label}/${route}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(route === "config" ? { config: body } : body) })
+// Existing-book regeneration scenarios use known generated renderings. Unknown
+// authorship preservation is covered by the dedicated Storyboard policy tests.
+function renderingConsent(pageId?: string, sectionIndex?: number) {
+  const s = store()
+  try {
+    const snapshot = readStoryboardProtection(s, label, root, configPath, path.join(root, "prompts"))
+    const pages = pageId ? snapshot.pages.filter(p => p.pageId === pageId) : snapshot.pages
+    return { action: snapshot.layoutSwitch ? "layout-switch" as const : sectionIndex !== undefined ? "section" as const : "stage" as const,
+      inputReceipt: snapshot.inputReceipt, pages, sectionIds: sectionIndex === undefined ? [] : [pages[0].sectionIds[sectionIndex]] }
+  } finally { s.close() }
+}
 async function replacement(ids?: string[]) {
   const response = await app.request(`/books/${label}/step-status`)
   expect(response.status).toBe(200)
@@ -87,7 +98,11 @@ it.each([["dynamic", "page"], ["page", "dynamic"]])("RAC-8: %s to %s regeneratio
   expect((await run({ toStage: "sectioning", ...await replacement(["p2"]) })).status).toBe("completed")
   const version = () => history("page-sectioning", "p2").at(-1)!.version
   const edit = async (suffix: string, fields = {}, method = "POST") => {
-    const response = await send(`pages/p2/${suffix}`, { baseVersion: version(), ...fields }, method)
+    const status = suffix.includes("merge") ? await (await app.request(`/books/${label}/step-status?storyboardProtection=true`)).json() : null
+    const snapshot = status?.storyboardProtection
+    const page = snapshot?.pages.find((p: { pageId: string }) => p.pageId === "p2")
+    const storyboardConsent = snapshot ? { action: "merge", inputReceipt: snapshot.inputReceipt, pages: [page], sectionIds: page.sectionIds.slice(0, 2) } : undefined
+    const response = await send(`pages/p2/${suffix}`, { baseVersion: version(), storyboardConsent, ...fields }, method)
     expect(response.status, await response.clone().text()).toBe(200)
   }
   await edit("sections/0/split", { beforeNodeIndex: 1 })
@@ -112,7 +127,7 @@ it.each([["dynamic", "page"], ["page", "dynamic"]])("RAC-8: %s to %s regeneratio
 })
 
 it("rejects a changed effective Sectioning prompt before reset and accepts a freshly reviewed receipt", async () => {
-  const prompt = path.join(root, "page_sectioning.liquid")
+  const prompt = path.join(root, "prompts", "page_sectioning.liquid")
   fs.writeFileSync(prompt, "Reviewed prompt")
   const receipt = await replacement(["p2"])
   const before = history("web-rendering", "p2")
@@ -152,7 +167,9 @@ async function run(extra = {}) {
     if (event.type === "stage-run-complete") result = { status: "completed" }
     if (event.type === "stage-run-error") result = { status: "failed", error: event.error }
   })
-  const response = await send("stages/run", { fromStage: "sectioning", toStage: "storyboard", ...extra })
+  const options = { fromStage: "sectioning", toStage: "storyboard", ...extra }
+  const consent = options.fromStage === "storyboard" ? renderingConsent() : undefined
+  const response = await send("stages/run", { ...options, ...(consent?.action === "layout-switch" ? { storyboardConsent: consent } : {}) })
   expect(response.status, await response.clone().text()).toBe(200)
   await vi.waitFor(() => expect(result).toBeDefined(), { timeout: 10_000 })
   dispose()
@@ -160,6 +177,7 @@ async function run(extra = {}) {
 }
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "sectioning-existing-"))
+  fs.mkdirSync(path.join(root, "prompts"))
   dir = path.join(root, label)
   configPath = path.join(root, "global.yaml")
   fs.writeFileSync(configPath, "default_model: ollama:llama3\nstructure_types: {}\nrole_types: {}\nconcurrency: 1\npage_sectioning:\n  mode: dynamic\n")
@@ -170,7 +188,7 @@ beforeEach(() => {
     s.putNodeData("page-sectioning", id, tree(id, 2, n === 2 ? "manual" : undefined))
     s.putNodeData("positioned-text", id, { drawItems: [], pageWidth: 4, pageHeight: 6, renderWidth: 8, renderHeight: 12 })
     s.putNodeData("image-filtering", id, { images: [] })
-    s.putNodeData("web-rendering", id, { sections: [{ sectionIndex: 0, sectionType: "text_only", reasoning: "old", sectionId: `${id}_sec001`, html: `<section data-section-id="${id}_sec001">Retained HTML</section>` }] })
+    s.putNodeData("web-rendering", id, { source: "ai", sections: [{ sectionIndex: 0, sectionType: "text_only", reasoning: "old", sectionId: `${id}_sec001`, html: `<section data-section-id="${id}_sec001">Retained HTML</section>` }] })
   }
   s.putNodeData("book-outline", "book", { entries: [], styleClusters: [], reasoning: "fixture" })
   s.putNodeData("metadata", "book", { title: "Fixture", language_code: "en" })
@@ -185,8 +203,8 @@ beforeEach(() => {
   app = new Hono().onError(errorHandler)
     .route("/", createBookRoutes(root, undefined, configPath))
     .route("/", createPackageRoutes(root, path.resolve("assets/adt"), configPath))
-    .route("/", createStageRoutes(service, bus, decisions, root, root, undefined, configPath))
-    .route("/", createPageRoutes(root, root, undefined, configPath))
+    .route("/", createStageRoutes(service, bus, decisions, root, path.join(root, "prompts"), undefined, configPath))
+    .route("/", createPageRoutes(root, path.join(root, "prompts"), undefined, configPath))
     .route("/", createAdtPreviewRoutes(root, path.resolve("assets/adt"), configPath, path.resolve("prompts")))
 })
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
@@ -257,7 +275,7 @@ it("history admission also protects a direct runner before reset", async () => {
   damageNeighborHistory()
   const before = rawHistoryState()
   await expect(createStageRunner().run(label, {
-    booksDir: root, promptsDir: root, configPath,
+    booksDir: root, promptsDir: path.join(root, "prompts"), configPath,
     fromStage: "sectioning", toStage: "sectioning", ...consent,
   }, { emit: () => undefined })).rejects.toThrow("HISTORY_REPAIR_REQUIRED")
   expect(sectionPage).not.toHaveBeenCalled()
@@ -476,7 +494,7 @@ it("queues Storyboard behind explicit reset and then permits a targeted rerender
   release()
   await vi.waitFor(() => expect(completions).toHaveLength(2), { timeout: 10_000 })
   expect((await send("pages/p2/re-render", {})).status).toBe(200)
-  expect(history("web-rendering", "p2")).toHaveLength(4)
+  expect(history("web-rendering", "p2")).toHaveLength(3) // identical generated retry is a no-op
   expect(history("web-rendering", "p7")).toHaveLength(3)
 })
 
@@ -576,8 +594,10 @@ it.each([null, "null", "{broken json", JSON.stringify({ sections: "invalid" })])
 })
 
 it("RAC-12 RAC-13: partial section rendering stays usable but incomplete across page, library, stage and export disclosure", async () => {
-  const s = store(); s.putNodeData("web-rendering", "p2", null); s.close()
-  const result = await app.request(`/books/${label}/pages/p2/re-render?sectionIndex=0`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+  const s = store()
+  s.putNodeData("web-rendering", "p2", null)
+  s.close()
+  const result = await app.request(`/books/${label}/pages/p2/re-render?sectionIndex=0`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ consent: renderingConsent("p2", 0), targetSectionId: "p2_sec001" }) })
   expect(result.status, await result.clone().text()).toBe(200)
   const status = await (await app.request(`/books/${label}/step-status`)).json()
   expect(status.coverage.complete).toBe(false)
@@ -683,7 +703,7 @@ it.each(["configuration", "outline", "image-filtering", "prompt", "page window"]
   const queued = await send("stages/run", { fromStage: "sectioning", toStage: "sectioning", pageErrorPolicy: "stop", ...consent })
   expect(await queued.json()).toMatchObject({ status: "queued" })
   if (change === "configuration") fs.appendFileSync(configPath, "editing_language: fr\n")
-  else if (change === "prompt") fs.writeFileSync(path.join(root, "page_sectioning.liquid"), "Changed while queued")
+  else if (change === "prompt") fs.writeFileSync(path.join(root, "prompts", "page_sectioning.liquid"), "Changed while queued")
   // Membership is unchanged: the persisted window itself binds consent.
   else if (change === "page window") fs.writeFileSync(path.join(dir, "config.yaml"), "start_page: 2\nend_page: 7\n")
   else {
@@ -705,7 +725,7 @@ it("direct runner refuses a replacement receipt from another book namespace", as
   const otherLabel = "other-book"
   fs.cpSync(dir, path.join(root, otherLabel), { recursive: true })
   fs.renameSync(path.join(root, otherLabel, `${label}.db`), path.join(root, otherLabel, `${otherLabel}.db`))
-  await expect(createStageRunner().run(otherLabel, { booksDir: root, promptsDir: root, configPath,
+  await expect(createStageRunner().run(otherLabel, { booksDir: root, promptsDir: path.join(root, "prompts"), configPath,
     fromStage: "sectioning", toStage: "sectioning", ...consent }, { emit() {} })).rejects.toThrow("REPLACEMENT_CONFIRMATION_INVALID")
   expect(sectionPage).not.toHaveBeenCalled()
   const other = createBookStorage(otherLabel, root)
@@ -741,7 +761,7 @@ it.each(["sync", "task"].flatMap(entry => ["missing", "json-null", "unreadable"]
   raw.close()
   const retained = history("web-rendering", "p2")
   const tasks = createTaskService(bus, root)
-  const target = new Hono().onError(errorHandler).route("/", createPageRoutes(root, root, undefined, configPath, entry === "task" ? tasks : undefined))
+  const target = new Hono().onError(errorHandler).route("/", createPageRoutes(root, path.join(root, "prompts"), undefined, configPath, entry === "task" ? tasks : undefined))
   const response = await target.request(`/books/${label}/pages/re-render`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pageIds: ["p2", "p7"] }) })
   if (entry === "task") {
     expect(response.status).toBe(200)
@@ -762,7 +782,7 @@ it.each(["sync", "task"].flatMap(entry => ["missing", "json-null", "unreadable"]
 it("fixed batch HTTP rendering uses valid positioned input without requiring semantic Sectioning", async () => {
   fs.appendFileSync(configPath, "default_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n")
   const s = store(); s.putNodeData("page-sectioning", "p2", null); s.close()
-  const response = await send("pages/re-render", { pageIds: ["p2", "p7"] })
+  const response = await send("pages/re-render", { pageIds: ["p2", "p7"], consent: renderingConsent() })
   expect(response.status, await response.clone().text()).toBe(200)
   expect(renderPage).not.toHaveBeenCalled()
   expect(history("fixed-layout-sectioning", "p2")).toHaveLength(1)
@@ -771,15 +791,23 @@ it("fixed batch HTTP rendering uses valid positioned input without requiring sem
 })
 
 
-it.each(["first generation", "same-layout rerun"].flatMap(runKind => [false, true].map(cancel => ({ runKind, cancel }))))(
+it.each(["confirmed reset", "same-layout rerun"].flatMap(runKind => [false, true].map(cancel => ({ runKind, cancel }))))(
   "fixed $runKind exposes the first committed page through real HTTP before the slow next page (cancel=$cancel)",
   async ({ runKind, cancel }) => {
     fs.appendFileSync(configPath, "default_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n")
     if (runKind === "same-layout rerun") {
       expect((await run({ fromStage: "storyboard" })).status).toBe("completed")
+      // Change actual geometry so publication creates a new pair. Identical
+      // generated output is now correctly deduplicated rather than versioned.
+      const s = store()
+      for (const id of ["p2", "p7"]) s.putNodeData("positioned-text", id, { drawItems: [], pageWidth: 5, pageHeight: 7, renderWidth: 10, renderHeight: 14 })
+      s.close()
     } else {
       const s = store()
-      for (const id of ["p2", "p7"]) s.putNodeData("web-rendering", id, null)
+      for (const id of ["p2", "p7"]) {
+        // Existing confirmed Sectioning reset; historical resets use the same null.
+        s.putNodeData("web-rendering", id, null)
+      }
       s.close()
     }
     const beforeFirst = history("web-rendering", "p2")
@@ -1060,7 +1088,7 @@ it.each(["captions", "glossary"] as const)("admits immediate and queued %s work 
   // the real service's queued beforeRun callback still execute on actual SQLite.
   const runner = { run: vi.fn(async () => undefined) }
   const staged = createStageService(runner, bus, createPageErrorDecisions(bus))
-  const routes = new Hono().onError(errorHandler).route("/", createStageRoutes(staged, bus, createPageErrorDecisions(bus), root, root, undefined, configPath))
+  const routes = new Hono().onError(errorHandler).route("/", createStageRoutes(staged, bus, createPageErrorDecisions(bus), root, path.join(root, "prompts"), undefined, configPath))
   const request = (fromStage: typeof stage | "storyboard") => routes.request(`/books/${label}/stages/run`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fromStage, toStage: fromStage }),
   })

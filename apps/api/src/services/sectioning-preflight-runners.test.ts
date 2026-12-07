@@ -24,8 +24,8 @@ const section = { sectionId: "p2_sec009", sectionType: "text", backgroundColor: 
 const output = (n = 1) => ({ reasoning: "retained", sections: Array.from({ length: n }, (_, index) => ({ ...section, sectionId: `p2_sec00${index + 1}` })) })
 function store() { return createBookStorage(label, root) }
 function history() { const s = store(); try { return s.getPages().map((p) => s.getAllNodeVersions("web-rendering", p.pageId)) } finally { s.close() } }
-const options = () => ({ booksDir: root, promptsDir: root, configPath, fromStage: "storyboard", toStage: "storyboard", credentials: {} })
-beforeEach(() => {
+const options = () => ({ booksDir: root, promptsDir: path.join(root, "prompts"), configPath, fromStage: "storyboard", toStage: "storyboard", credentials: {} })
+beforeEach(({ task }) => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "sectioning-runners-"))
   dir = path.join(root, label)
   configPath = path.join(root, "global.yaml")
@@ -36,7 +36,7 @@ beforeEach(() => {
     const tree = output(n === 7 ? 2 : 1)
     for (const section of tree.sections) section.sectionId = section.sectionId.replace("p2_", `p${n}_`)
     s.putNodeData("page-sectioning", `p${n}`, tree)
-    s.putNodeData("web-rendering", `p${n}`, rendered({ sectioning: tree }))
+    if (!task.name.endsWith("first generation")) s.putNodeData("web-rendering", `p${n}`, { ...rendered({ sectioning: tree }), source: "ai" })
   }
   s.close()
   writeSectioningLifecycle(dir, "page", true)
@@ -48,15 +48,14 @@ afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 function rendered(input: { sectioning: ReturnType<typeof output> }) {
   return { sections: input.sectioning.sections.map((section, sectionIndex) => ({ sectionId: section.sectionId, sectionIndex, sectionType: section.sectionType, reasoning: "fixture", html: `<section data-section-id="${section.sectionId}">Current output</section>` })) }
 }
-function app() { return new Hono().onError(errorHandler).route("/", createPageRoutes(root, root, undefined, configPath)) }
+function app() { return new Hono().onError(errorHandler).route("/", createPageRoutes(root, path.join(root, "prompts"), undefined, configPath)) }
 
 describe("revised saved-content and per-page publication boundaries", () => {
   it.each(["first generation", "same-layout rerun"])("RAC-9: an early page is available through the real page API during a slow second page: %s", async (kind) => {
-    if (kind === "first generation") { const s = store(); for (const id of ["p2", "p7"]) s.putNodeData("web-rendering", id, null); s.close() }
     let finish!: () => void
     render.mockImplementation(async (input) => {
       if (input.pageId === "p7") await new Promise<void>((resolve) => { finish = resolve })
-      return rendered(input)
+      return { ...rendered(input), sections: rendered(input).sections.map(section => ({ ...section, html: section.html.replace("Current output", "New output") })) }
     })
     const running = createStageRunner().run(label, options(), { emit() {} })
     try {
@@ -65,7 +64,7 @@ describe("revised saved-content and per-page publication boundaries", () => {
       expect(response.status).toBe(200)
       const pages = await response.json()
       expect(pages.find((p: { pageId: string }) => p.pageId === "p2")).toMatchObject({ hasRendering: true })
-      const row = store(); try { expect(row.getLatestNodeData("web-rendering", "p2")?.data).toEqual(rendered({ sectioning: output(1) })) } finally { row.close() }
+      const row = store(); try { expect(row.getLatestNodeData("web-rendering", "p2")?.data).toMatchObject({ source: "ai", sections: [expect.objectContaining({ html: expect.stringContaining("New output") })] }) } finally { row.close() }
     } finally { finish?.(); await running }
     expect(render).toHaveBeenCalledTimes(2)
   })
@@ -75,7 +74,7 @@ describe("revised saved-content and per-page publication boundaries", () => {
     const controller = new AbortController()
     render.mockImplementation(async (input) => {
       if (input.pageId === "p7") { if (outcome === "cancel") controller.abort(); throw new Error("second page unavailable") }
-      return rendered(input)
+      return { ...rendered(input), sections: rendered(input).sections.map(section => ({ ...section, html: section.html.replace("Current output", "New output") })) }
     })
     const running = createStageRunner().run(label, { ...options(), signal: controller.signal,
       ...(outcome === "skip" ? { pageErrorPolicy: "ask" as const, requestPageDecision: async () => "skip" as const } : {}),
@@ -101,7 +100,7 @@ describe("revised saved-content and per-page publication boundaries", () => {
   it("a targeted layout switch refuses a subset before provider calls", async () => {
     fs.appendFileSync(configPath, '\ndefault_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n')
     const before = history()
-    await expect(reRenderPages([{ ...options(), label, pageId: "p2" }])).rejects.toThrow("STORYBOARD_PUBLICATION_INCOMPLETE")
+    await expect(reRenderPages([{ ...options(), label, pageId: "p2" }])).rejects.toThrow("STORYBOARD_INPUT_CHANGED")
     expect(history()).toEqual(before)
     expect(render).not.toHaveBeenCalled()
   })
@@ -112,7 +111,7 @@ describe("revised saved-content and per-page publication boundaries", () => {
     s.putNodeData("web-rendering", "p2", { sections: [] })
     s.setCurrentNodeVersion("web-rendering", "p2", 1)
     s.close()
-    render.mockImplementation(async (input) => rendered(input))
+    render.mockImplementation(async (input) => ({ ...rendered(input), sections: rendered(input).sections.map(section => ({ ...section, html: section.html.replace("Current output", "After rollback") })) }))
     const [result] = await reRenderPages([{ ...options(), label, pageId: "p2" }])
     expect(result.version).toBe(4)
     const check = store(); try { expect(check.getLatestNodeData("web-rendering", "p2")?.version).toBe(result.version) } finally { check.close() }
@@ -122,7 +121,7 @@ describe("revised saved-content and per-page publication boundaries", () => {
     fs.writeFileSync(path.join(dir, `${label}.pdf`), "original PDF")
     const incoming = path.join(root, "incoming.pdf"); fs.copyFileSync(path.resolve("tests/fixtures/raven.pdf"), incoming)
     const before = history()
-    await expect(runFullPipeline({ label, booksRoot: root, pdfPath: incoming, promptsDir: root, templatesDir: root, configPath })).rejects.toThrow(/EXTRACTION_LEGACY/)
+    await expect(runFullPipeline({ label, booksRoot: root, pdfPath: incoming, promptsDir: path.join(root, "prompts"), templatesDir: root, configPath })).rejects.toThrow(/EXTRACTION_LEGACY/)
     expect(fs.readFileSync(path.join(dir, `${label}.pdf`), "utf8")).toBe("original PDF")
     expect(history()).toEqual(before)
   })

@@ -194,7 +194,7 @@ describe("catalog freshness through real API/storage boundaries", () => {
     expect(rejected.status).toBe(409)
     expect(await rejected.text()).toContain("pg001_t002")
     const verify = storage()
-    expect(verify.getLatestNodeData("web-rendering", "pg001")?.data).toEqual({ sections: [{ ...legacy.sections[0], sectionId: "pg001_sec001" }, legacy.sections[1]] })
+    expect(verify.getLatestNodeData("web-rendering", "pg001")?.data).toEqual(legacy)
     expect(verify.getLatestNodeData("text-catalog-translation", "fr")).toEqual(retained)
     verify.close()
   })

@@ -980,7 +980,7 @@ function createAdmittedStageRunner(): StageRunner {
       if (!ownsBookWriter(bookDir)) return withBookWriter(bookDir, () => createStageRunner().run(label, options, progress))
       // Consent belongs to this invocation. Only an exact, committed retirement
       // below can advance it; never mutate the caller's queued request snapshot.
-      options = { ...options, protectedReplacements: options.protectedReplacements?.map((record) => ({ ...record })) }
+      options = { ...options, storyboardConsent: options.storyboardConsent ? structuredClone(options.storyboardConsent) : undefined, protectedReplacements: options.protectedReplacements?.map((record) => ({ ...record })) }
       const { fromStage, toStage, booksDir } = options
       console.log(`[stage-run] ${label}: starting ${fromStage}→${toStage}`)
 
@@ -1791,7 +1791,7 @@ async function runStoryboardStep(
 
   const baseStorage = createBookStorage(label, booksDir)
   let publication: ReturnType<typeof createStoryboardPublication>
-  try { publication = createStoryboardPublication(baseStorage, label, booksDir, configPath) } catch (err) { baseStorage.close(); throw err }
+  try { publication = createStoryboardPublication(baseStorage, label, booksDir, configPath, { promptsDir, consent: options.storyboardConsent }) } catch (err) { baseStorage.close(); throw err }
   const finishPublication = () => {
     try { publication.publish() }
     catch (error) {
@@ -1823,7 +1823,7 @@ async function runStoryboardStep(
       if (options.signal?.aborted) throw new RunCancelledError()
       const imageUrlPrefix = `/api/books/${label}/images`
       const unavailable: string[] = []
-      await processFixedLayoutPages(storage, imageUrlPrefix, undefined, {
+      await processFixedLayoutPages({ ...storage, getPages: () => publication.activePages }, imageUrlPrefix, publication.work.map(p => p.pageId), {
         signal: options.signal,
         onPage: (id) => {
           if (options.signal?.aborted) throw new RunCancelledError()

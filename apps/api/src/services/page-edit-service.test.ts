@@ -27,7 +27,20 @@ vi.mock("@adt/pipeline", async (importOriginal) => ({
   buildScreenshotHtml: screenshotMocks.buildScreenshotHtml,
 }))
 
+import { readStoryboardProtection } from "@adt/pipeline"
 import { reRenderPage, aiEditSection, findInventedImages } from "./page-edit-service.js"
+
+// Positive rendering regressions explicitly emulate opening the existing box.
+async function confirmedSection(options: Parameters<typeof reRenderPage>[0]) {
+  const storage = createBookStorage(options.label, options.booksDir)
+  let consent
+  try {
+    const snapshot = readStoryboardProtection(storage, options.label, options.booksDir, options.configPath, options.promptsDir)
+    const page = snapshot.pages.find(p => p.pageId === options.pageId)!
+    consent = { action: "section" as const, inputReceipt: snapshot.inputReceipt, pages: [page], sectionIds: [page.sectionIds[options.sectionIndex!]] }
+  } finally { storage.close() }
+  return reRenderPage({ ...options, prompt: undefined, origin: { kind: "section-rerender", scope: "section", userInstruction: options.prompt }, consent })
+}
 
 describe("page-edit-service", () => {
   let tmpDir: string
@@ -235,12 +248,12 @@ describe("page-edit-service", () => {
         } as never
       })
 
-      const result = await reRenderPage({
+      const result = await confirmedSection({
         label,
         pageId,
         sectionIndex: 1,
         booksDir: tmpDir,
-        promptsDir: tmpDir,
+        promptsDir: path.join(tmpDir, "prompts"),
         configPath: path.resolve(process.cwd(), "config.yaml"),
         apiKey: "test-key",
       })
@@ -757,7 +770,7 @@ it.each([false, true])("section re-render after source reorder retains the other
     object: { reasoning: "new B", content: `<section data-section-id="${options.context.section_id}"><p data-id="B">B</p></section>` },
   }))
   try {
-    const result = await reRenderPage({ label, pageId, sectionIndex: 0, booksDir, promptsDir: path.resolve("prompts"), configPath: path.resolve("config.yaml"), credentials: {} })
+    const result = await confirmedSection({ label, pageId, sectionIndex: 0, booksDir, promptsDir: path.resolve("prompts"), configPath: path.resolve("config.yaml"), credentials: {} })
     const rows = (result.rendering as import("@adt/types").WebRenderingOutput).sections
     expect(rows.map((row) => row.sectionId).sort()).toEqual(["pg001_sec001", "pg001_sec002"])
     expect(rows.find((row) => row.sectionId === "pg001_sec001")?.html).toBe(legacy ? '<section><p data-id="A">A</p></section>' : '<section data-section-id="pg001_sec001"><p data-id="A">A</p></section>')
