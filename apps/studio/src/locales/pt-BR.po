@@ -14516,6 +14516,9 @@ msgstr "Esta página não tem saída de seccionamento"
 msgid "This page has no simplified text blocks"
 msgstr "Esta página não tem blocos de texto simplificados"
 
+msgid "This page has no Storyboard output yet. Restore it, or re-run Storyboard to try it again."
+msgstr "Esta página ainda não tem resultado do Storyboard. Restaure-a ou execute o Storyboard novamente para tentar outra vez."
+
 msgid "This page has no storyboard sections"
 msgstr "Esta página não tem seções de storyboard"
 
@@ -14525,14 +14528,17 @@ msgstr "Esta página não tem entradas de texto traduzíveis"
 msgid "This page has not been reviewed yet"
 msgstr "Esta página ainda não foi revisada"
 
-msgid "This page is left out of the next steps until you restore it"
-msgstr "Esta página fica de fora das próximas etapas até você restaurá-la"
+#~ msgid "This page is left out of the next steps until you restore it"
+#~ msgstr "Esta página fica de fora das próximas etapas até você restaurá-la"
 
 msgid "This page is unavailable in the imported archive."
 msgstr "Esta página não está disponível no arquivo importado."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Esta página foi alterada depois que você começou a editar, então alguns valores não estão mais sincronizados. Suas alterações não foram salvas."
+
+msgid "This page was skipped in its last run. Its previous rendering is kept until it renders again."
+msgstr "Esta página foi pulada na última execução. A renderização anterior é mantida até que ela seja renderizada novamente."
 
 msgid "This page will not be rendered in this run"
 msgstr "Esta página não será renderizada nesta execução"

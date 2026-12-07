@@ -535,7 +535,7 @@ describe("Storyboard page skip window", () => {
 })
 
 describe("saved page skips", () => {
-  it("reports saved skips and restores them outside a run with the stages to catch up", async () => {
+  it("reports saved skips and plans their restore without changing the book until the run starts", async () => {
     const label = "saved-skips-restore"
     makeBook(label)
     const storage = createBookStorage(label, tmpDir)
@@ -562,15 +562,24 @@ describe("saved page skips", () => {
     expect(restored.status).toBe(200)
     const plan = await restored.json()
     expect(plan).toEqual({ ok: true, restored: ["pg001"], fromStage: "sectioning", toStage: "captions", stages: ["sectioning", "storyboard", "captions"] })
-    const afterRestore = await (await app.request(`/books/${label}/step-status`)).json()
-    expect(afterRestore.skippedPages).toEqual(["pg002"])
-    expect(afterRestore.steps["image-captioning"]).toBe("idle")
-    expect((await resume(["pg001"])).status).toBe(409)
+    const afterPlan = await (await app.request(`/books/${label}/step-status`)).json()
+    expect(afterPlan.skippedPages).toEqual(["pg001", "pg002"])
+    expect(afterPlan.steps["image-captioning"]).toBe("done")
+    expect((await resume(["pg001"])).status).toBe(200)
+    expect((await resume(["pg003"])).status).toBe(409)
 
-    service.startStageRun(label, { ...baseOptions(label), fromStage: plan.fromStage, toStage: plan.toStage, restorePageIds: plan.restored, restoreStages: plan.stages })
+    const restoreRun = { ...baseOptions(label), fromStage: plan.fromStage, toStage: plan.toStage, restorePageIds: plan.restored, restoreStages: plan.stages }
+    service.startStageRun(label, restoreRun)
     const during = await (await app.request(`/books/${label}/step-status`)).json()
-    expect(during.stages.captions).toBe("queued")
+    expect(during.skippedPages).toEqual(["pg002"])
+    expect(during.stages.storyboard).toBe("queued")
     expect(during.stages.quizzes).toBe("idle")
+    expect((await resume(["pg002"])).status).toBe(409)
+
+    service.startStageRun(label, restoreRun)
+    expect(service.getQueuedStages(label)).toEqual(["sectioning", "storyboard", "captions"])
+    runner.finish()
+    await tick()
     runner.finish()
     await tick()
   })

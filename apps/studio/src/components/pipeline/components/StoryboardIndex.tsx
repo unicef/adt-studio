@@ -342,7 +342,7 @@ function SectionRow({
   // A blank page can have a saved result with no rendered sections. Only an
   // absent active result is still waiting for its first publication in this run.
   const sectionPending = stageRunning && page.renderingVersion == null
-  const sectionSkipped = skipped && page.renderingVersion == null && !section.isPruned
+  const sectionSkipped = skipped && !section.isPruned
 
   const previewLabel = section.textPreview?.trim() || i18n._(msg`Section ${section.sectionIndex + 1}`)
 

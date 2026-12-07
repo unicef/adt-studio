@@ -14516,6 +14516,9 @@ msgstr "This page has no sectioning output"
 msgid "This page has no simplified text blocks"
 msgstr "This page has no simplified text blocks"
 
+msgid "This page has no Storyboard output yet. Restore it, or re-run Storyboard to try it again."
+msgstr "This page has no Storyboard output yet. Restore it, or re-run Storyboard to try it again."
+
 msgid "This page has no storyboard sections"
 msgstr "This page has no storyboard sections"
 
@@ -14525,14 +14528,17 @@ msgstr "This page has no translatable text entries"
 msgid "This page has not been reviewed yet"
 msgstr "This page has not been reviewed yet"
 
-msgid "This page is left out of the next steps until you restore it"
-msgstr "This page is left out of the next steps until you restore it"
+#~ msgid "This page is left out of the next steps until you restore it"
+#~ msgstr "This page is left out of the next steps until you restore it"
 
 msgid "This page is unavailable in the imported archive."
 msgstr "This page is unavailable in the imported archive."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
+
+msgid "This page was skipped in its last run. Its previous rendering is kept until it renders again."
+msgstr "This page was skipped in its last run. Its previous rendering is kept until it renders again."
 
 msgid "This page will not be rendered in this run"
 msgstr "This page will not be rendered in this run"

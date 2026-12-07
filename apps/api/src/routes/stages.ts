@@ -33,7 +33,7 @@ import type { BookEventBus, BookSSEEvent } from "../services/book-event-bus.js"
 import type { PageErrorDecisions } from "../services/page-error-decisions.js"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
 import { protectedAuthoredRecords } from "../services/authored-output-service.js"
-import { includedStoryboardPageIds, readSkippedPageIds, restoreRunPlan, writeSkippedPageIds } from "../services/page-skips.js"
+import { onlySkippedPagesMissing, readSkippedPageIds, restoreRunPlan } from "../services/page-skips.js"
 import { retireWithPreservedRecordings, DETACHED_AUDIO_DIR } from "../services/detached-audio.js"
 
 const StageRunBody = z
@@ -434,21 +434,16 @@ export function createStageRoutes(
     if (active?.status === "running" || active?.status === "cancelling") {
       throw new HTTPException(409, { message: "Pages can be restored once the current run ends" })
     }
-    const restore = withBookWriter(requireExistingBook(label, booksDir), () => {
-      const storage = createBookStorage(label, booksDir)
-      try {
-        const saved = readSkippedPageIds(storage)
-        const requested = new Set(parsed.data.pageIds)
-        const restored = saved.filter((pageId) => requested.has(pageId))
-        if (restored.length === 0) return undefined
-        writeSkippedPageIds(storage, saved.filter((pageId) => !requested.has(pageId)))
-        return { restored, ...restoreRunPlan(storage, restored) }
-      } finally {
-        storage.close()
-      }
-    })
-    if (!restore) throw new HTTPException(409, { message: "None of these pages are skipped" })
-    return c.json({ ok: true, ...restore })
+    requireExistingBook(label, booksDir)
+    const storage = createBookStorage(label, booksDir)
+    try {
+      const requested = new Set(parsed.data.pageIds)
+      const restored = readSkippedPageIds(storage).filter((pageId) => requested.has(pageId))
+      if (restored.length === 0) throw new HTTPException(409, { message: "None of these pages are skipped" })
+      return c.json({ ok: true, restored, ...restoreRunPlan(storage, restored) })
+    } finally {
+      storage.close()
+    }
   })
 
   // GET /books/:label/step-status — Unified stage + step status
@@ -536,15 +531,18 @@ export function createStageRoutes(
         }
       }
 
+      const retrying = new Set(active?.status === "running" ? active.restorePageIds : [])
+      const allSkippedPages = [...new Set([...(storage ? readSkippedPageIds(storage) : []), ...decisions.getSkippedPages(label)])]
+      const skippedPages = allSkippedPages.filter((pageId) => !retrying.has(pageId))
       let coverage: ReturnType<typeof storyboardCoverage> | undefined
       let packagedComplete = false
       if (storage) {
         const config = loadBookConfig(safeLabel, booksDir, configPath)
-        const pageIds = includedStoryboardPageIds(storage, config, path.dirname(dbPath))
+        const pageIds = activeSectioningPages(storage, config, path.dirname(dbPath)).map(page => page.pageId)
         coverage = currentStoryboardCoverage(storage, path.dirname(dbPath), pageIds)
         if (currentStoryboardSourceWarnings(storage, path.dirname(dbPath), pageIds).length) sourceUpdateStages.push("storyboard")
         packagedComplete = storyboardPackageComplete(storage, path.dirname(dbPath), pageIds, config)
-        if (!coverage.complete && ["done", "skipped"].includes(steps["web-rendering"])) steps["web-rendering"] = "idle"
+        if (!onlySkippedPagesMissing(coverage, allSkippedPages) && ["done", "skipped"].includes(steps["web-rendering"])) steps["web-rendering"] = "idle"
       }
 
       // Derive stage state from steps.
@@ -584,7 +582,6 @@ export function createStageRoutes(
       // decision dialog can be recovered via polling after a reconnect/F5.
       const runStatus = active?.status ?? "idle"
       const pendingDecisions = decisions.getPendingDecisions(label)
-      const skippedPages = [...new Set([...(storage ? readSkippedPageIds(storage) : []), ...decisions.getSkippedPages(label)])]
 
       let protectedWork: Array<import("@adt/types").AuthoredReplacement & { pageNumber?: number }> = []
       if (storage) {

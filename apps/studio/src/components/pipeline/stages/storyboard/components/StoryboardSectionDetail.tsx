@@ -2956,6 +2956,22 @@ export function StoryboardSectionDetail({
         </div>
       )}
 
+      {renderedSection?.html && !section?.isPruned && skippedPageIds.has(pageId) && (
+        <div role="status" className="mx-4 mt-2 flex shrink-0 items-center justify-between gap-3 rounded-md border border-violet-200 bg-violet-50 px-3 py-2 text-xs text-violet-900">
+          <span>{t`This page was skipped in its last run. Its previous rendering is kept until it renders again.`}</span>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 shrink-0"
+            onClick={() => resumePages([pageId])}
+            disabled={!storyboardRunning && (hasActiveTask || !hasStructuredTextProvider)}
+          >
+            {storyboardRunning ? <Play className="mr-2 h-3.5 w-3.5" /> : <RotateCcw className="mr-2 h-3.5 w-3.5" />}
+            {storyboardRunning ? t`Resume this page` : t`Restore this page`}
+          </Button>
+        </div>
+      )}
+
       {/* Preview — fills remaining space, scrolls independently */}
       <div
         className="flex-1 overflow-auto px-4 py-4 relative [scrollbar-gutter:stable]"
@@ -3149,7 +3165,7 @@ export function StoryboardSectionDetail({
               subtitle={
                 storyboardRunning
                   ? t`This page will not be rendered in this run`
-                  : t`This page is left out of the next steps until you restore it`
+                  : t`This page has no Storyboard output yet. Restore it, or re-run Storyboard to try it again.`
               }
               cta={
                 storyboardRunning ? (

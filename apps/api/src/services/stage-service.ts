@@ -29,6 +29,7 @@ export interface StageRunJob {
   controller: AbortController
   outputScope: OutputRunScope
   stages?: StageName[]
+  restorePageIds?: string[]
 }
 
 export interface QueuedStageRun {
@@ -92,7 +93,6 @@ export interface StageRunOptions {
     isSkipped(pageId: string): boolean
     onSkip(listener: (pageId: string) => void): () => void
     onResume?(listener: (pageId: string) => void): () => void
-    seed?(pageIds: string[]): void
     close?(): void
   }
 }
@@ -178,7 +178,6 @@ export function createStageService(
             isSkipped: (pageId) => decisions.isPageSkipped(label, pageId),
             onSkip: (listener) => decisions.onPageSkip(label, listener),
             onResume: (listener) => decisions.onPageResume(label, listener),
-            seed: (pageIds) => decisions.seedPageSkips(label, pageIds),
             close: () => decisions.closePageSkips(label),
           }
         : undefined,
@@ -266,6 +265,7 @@ export function createStageService(
       controller: new AbortController(),
       outputScope: structuredClone(next.options.outputScope ?? {}),
       stages: next.options.restoreStages,
+      restorePageIds: next.options.restorePageIds,
     }
     state.active = job
 
@@ -350,6 +350,7 @@ export function createStageService(
         controller: new AbortController(),
         outputScope: structuredClone(options.outputScope ?? {}),
         stages: options.restoreStages,
+        restorePageIds: options.restorePageIds,
       }
       // Admission precedes the success response. Retain that
       // same lease across deferred execution; no competing writer can enter

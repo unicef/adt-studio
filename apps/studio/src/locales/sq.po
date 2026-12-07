@@ -14518,6 +14518,9 @@ msgstr "Kjo faqe nuk ka dalje seksionimi"
 msgid "This page has no simplified text blocks"
 msgstr "Kjo faqe nuk ka blloqe teksti të thjeshtuara"
 
+msgid "This page has no Storyboard output yet. Restore it, or re-run Storyboard to try it again."
+msgstr "Kjo faqe nuk ka ende rezultat Storyboard. Rikthejeni ose ekzekutoni përsëri Storyboard për ta provuar sërish."
+
 msgid "This page has no storyboard sections"
 msgstr "Kjo faqe nuk ka seksione storyboard"
 
@@ -14527,14 +14530,17 @@ msgstr "Kjo faqe nuk ka hyrje teksti të përkthyeshme"
 msgid "This page has not been reviewed yet"
 msgstr "Kjo faqe nuk është rishikuar akoma"
 
-msgid "This page is left out of the next steps until you restore it"
-msgstr "Kjo faqe lihet jashtë hapave të ardhshëm derisa ta rikthesh"
+#~ msgid "This page is left out of the next steps until you restore it"
+#~ msgstr "Kjo faqe lihet jashtë hapave të ardhshëm derisa ta rikthesh"
 
 msgid "This page is unavailable in the imported archive."
 msgstr "Kjo faqe nuk është e disponueshme në arkivin e importuar."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Kjo faqe u ndryshua pasi filluat redaktimin, prandaj disa vlera tani nuk përputhen. Ndryshimet tuaja nuk janë ruajtur."
+
+msgid "This page was skipped in its last run. Its previous rendering is kept until it renders again."
+msgstr "Kjo faqe u anashkalua në ekzekutimin e saj të fundit. Paraqitja e mëparshme ruhet derisa të paraqitet përsëri."
 
 msgid "This page will not be rendered in this run"
 msgstr "Kjo faqe nuk do të paraqitet në këtë ekzekutim"
