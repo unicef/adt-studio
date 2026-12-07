@@ -1,3 +1,5 @@
+import { createAcceptedCacheSession, writeCache } from "@adt/llm"
+import { readAcceptedLLMCache, readStoryboardProtection, selectStoryboardPages } from "@adt/pipeline"
 import { describe, it, expect, beforeEach, afterEach } from "vitest"
 import { damageNodePayload } from "../../../../packages/storage/src/__tests__/helpers/physical-damage.js"
 import fs from "node:fs"
@@ -197,6 +199,37 @@ describe("previewMerge", () => {
 })
 
 describe("mergePart", () => {
+  it.each(["json", "sql"])("imports %s null rendering as missing without protecting an empty projection", async encoding => {
+    makeBook("raven"); addProcessedPage("raven", 1)
+    const prior = createBookStorage("raven", tmpDir)
+    prior.putNodeData("web-rendering", "pg001", { source: "manual", sections: [] })
+    const priorHistory = prior.getAllNodeVersions("web-rendering", "pg001"); prior.close()
+    makeBook("raven-part"); addProcessedPage("raven-part", 3); writePartManifest("raven-part", 3, 3)
+    const source = createBookStorage("raven-part", tmpDir)
+    const nullVersion = source.putNodeData("web-rendering", "pg003", null); source.close()
+    if (encoding === "sql") {
+      const db = openBookDb(path.join(tmpDir, "raven-part", "raven-part.db"))
+      try { db.run("UPDATE node_data SET data = NULL WHERE node = ? AND item_id = ? AND version = ?", ["web-rendering", "pg003", nullVersion]) }
+      finally { db.close() }
+    }
+    const zip = await streamToBuffer((await exportProject("raven-part", tmpDir)).stream)
+    expect(mergePart("raven", tmpDir, zip, {}, configPath).addedPages).toBe(1)
+    for (let reopen = 0; reopen < 2; reopen++) {
+      const target = createBookStorage("raven", tmpDir)
+      try {
+        const before = target.getNodeVersionFingerprint()
+        const state = readStoryboardProtection(target, "raven", tmpDir, configPath)
+        expect(state.pages.find(page => page.pageId === "pg003")).toMatchObject({ exists: false })
+        expect(state.pages.find(page => page.pageId === "pg001")).toMatchObject({ exists: true, classification: "manual" })
+        expect(state.workCount).toBe(1)
+        expect(selectStoryboardPages(state)).toEqual(["pg003"])
+        expect(target.getSelectedNodeVersion("web-rendering", "pg003")).toBeGreaterThan(0)
+        expect(target.getLatestNodeData("web-rendering", "pg003")?.data ?? null).toBeNull()
+        expect(target.getAllNodeVersions("web-rendering", "pg001")).toEqual(priorHistory)
+        expect(target.getNodeVersionFingerprint()).toEqual(before)
+      } finally { target.close() }
+    }
+  })
   it("refuses contradictory incoming proof before touching target versions or assets", async () => {
     makeBook("raven"); addProcessedPage("raven", 1)
     makeBook("raven-part"); addProcessedPage("raven-part", 3); writePartManifest("raven-part", 3, 3)
@@ -524,4 +557,35 @@ describe("split tracking range math", () => {
     expect(contiguousRanges([])).toEqual([])
     expect(contiguousRanges([5, 5, 4])).toEqual([{ startPage: 4, endPage: 5 }])
   })
+})
+
+
+it("AC-24: part merge keeps superseded request masks and refuses conflicting accepted results", async () => {
+  makeBook("raven")
+  const original = "a".repeat(64), conflicting = "b".repeat(64), accepted = "c".repeat(64)
+  const target = createBookStorage("raven", tmpDir)
+  try {
+    target.putNodeData("accepted-llm-cache", conflicting, { version: 1, operationId: "11111111-1111-4111-8111-111111111111", state: "accepted", value: { old: true } })
+  } finally { target.close() }
+  const zip = await buildCompletedPart("raven-p003-003", 3, 3, "concurrency: 4\n", undefined, partLabel => {
+    const s = createBookStorage(partLabel, tmpDir)
+    try {
+      const operationId = "22222222-2222-4222-8222-222222222222"
+      s.putNodeData("accepted-llm-cache", original, { version: 1, operationId, state: "superseded" })
+      s.putNodeData("accepted-llm-cache", conflicting, { version: 1, operationId, state: "accepted", value: { new: true } })
+      s.putNodeData("accepted-llm-cache", accepted, { version: 1, operationId, state: "accepted", value: { accepted: true } })
+      const cacheDir = path.join(tmpDir, partLabel, ".cache")
+      writeCache(cacheDir, original, { stale: true }); writeCache(cacheDir, conflicting, { stale: true })
+    } finally { s.close() }
+  })
+  mergePart("raven", tmpDir, zip, {}, configPath)
+  const reopened = createBookStorage("raven", tmpDir)
+  try {
+    const session = createAcceptedCacheSession({ policy: "ordinary", cacheDir: path.join(tmpDir, "raven", ".cache"), accepted: { read: key => readAcceptedLLMCache(reopened, key) } })
+    expect(session.cache.read(original)).toBeNull()
+    expect(session.cache.read(conflicting)).toBeNull()
+    expect(session.cache.read(accepted)).toEqual({ accepted: true })
+    expect(reopened.getAllNodeVersions("accepted-llm-cache", conflicting)).toHaveLength(2)
+    session.discard()
+  } finally { reopened.close() }
 })

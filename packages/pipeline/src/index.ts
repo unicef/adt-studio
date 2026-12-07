@@ -626,6 +626,9 @@ export { assertDerivedPackageFilesAvailable } from "./packaging/derived-bundle-f
 // Auto mode (issue #333): the setup recommender.
 export { recommendSetup, type RecommendSetupOptions } from "./setup-recommender/index.js"
 export * from "./storyboard-generation.js"
+export * from "./storyboard-generation-state.js"
+export * from "./storyboard-reuse.js"
 
 export { captureReflowableStoryboardGeneration, captureFixedStoryboardGeneration, fingerprintStoryboardTemplate, fingerprintStoryboardReviewAssets } from "./storyboard-generation-inputs.js"
+export { createStoryboardGenerationRun, readStoryboardGenerationPlan } from "./storyboard-generation-run.js"
 export { assertStoryboardRestorable, storyboardGeneratedRevert } from "./storyboard-restore.js"

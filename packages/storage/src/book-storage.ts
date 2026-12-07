@@ -6,7 +6,7 @@ import path from "node:path"
 import type sqlite from "node-sqlite3-wasm"
 import type { ExtractedPage, ExtractedImage } from "@adt/pdf"
 import type { LlmLogEntry } from "@adt/llm"
-import { TranslatedImageAsset, imageFileExtension, parseBookLabel, CATALOG_OUTPUT_NODES, ELEMENT_AUDIO_NODE, STAGE_OUTPUT_NODES, PIPELINE, EXTRACT_OWNED_NODES } from "@adt/types"
+import { ACCEPTED_LLM_CACHE_NODE, STORYBOARD_GENERATION_EVIDENCE_NODE, TranslatedImageAsset, imageFileExtension, parseBookLabel, CATALOG_OUTPUT_NODES, ELEMENT_AUDIO_NODE, STAGE_OUTPUT_NODES, PIPELINE, EXTRACT_OWNED_NODES } from "@adt/types"
 import type { Storage, PageData, ImageData, NodeDataRow, CroppedImageInput, SegmentedImageInput, SignLanguageVideoData, TranslatedImageInput } from "./storage.js"
 import { assertRecoveryCopyReady, openBookDb } from "./db.js"
 import { readCurrentNodeRow } from "./node-current.js"
@@ -200,10 +200,21 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
           // Best effort — the DB rows are removed regardless.
         }
       }
-      db.run("DELETE FROM images WHERE page_id = ?", [pageId])
-      db.run("DELETE FROM pages WHERE page_id = ?", [pageId])
-      db.run("DELETE FROM node_data WHERE item_id = ?", [pageId])
-      db.run("DELETE FROM node_current WHERE item_id = ?", [pageId])
+      transaction(() => {
+        // This existing destructive page retirement may later recreate the same
+        // ID with version 1. Tombstone current receipts, retaining history,
+        // so a different page incarnation cannot borrow them or fail their CAS.
+        // Book-level exact-request cache responses/masks remain untouched.
+        const retiredEvidence = db.all(
+          "SELECT DISTINCT item_id FROM node_data WHERE node = ? AND CASE WHEN json_valid(item_id) THEN json_extract(item_id, '$[0]') END = ?",
+          [STORYBOARD_GENERATION_EVIDENCE_NODE, pageId],
+        ) as Array<{ item_id: string }>
+        for (const row of retiredEvidence) this.clearNodesByType([STORYBOARD_GENERATION_EVIDENCE_NODE], row.item_id)
+        db.run("DELETE FROM images WHERE page_id = ?", [pageId])
+        db.run("DELETE FROM pages WHERE page_id = ?", [pageId])
+        db.run("DELETE FROM node_data WHERE item_id = ?", [pageId])
+        db.run("DELETE FROM node_current WHERE item_id = ?", [pageId])
+      })
     },
 
     getPages(): PageData[] {
@@ -738,8 +749,10 @@ function clearExtractedRows(db: sqlite.Database): void {
   try {
     checkpointBeforeRetirement(db)
     invalidateQuizOutput(db)
-    db.run("DELETE FROM node_data WHERE node NOT IN ('font-registry', 'font-assignment', 'quiz-generation')")
-    db.run("DELETE FROM node_current WHERE node NOT IN ('font-registry', 'font-assignment', 'quiz-generation')")
+    // Accepted exact-key responses/tombstones survive extraction reset just as
+    // .cache does. Dropping only the overlay would revive superseded file hits.
+    db.run("DELETE FROM node_data WHERE node NOT IN ('font-registry', 'font-assignment', 'quiz-generation', ?)", [ACCEPTED_LLM_CACHE_NODE])
+    db.run("DELETE FROM node_current WHERE node NOT IN ('font-registry', 'font-assignment', 'quiz-generation', ?)", [ACCEPTED_LLM_CACHE_NODE])
     db.run("DELETE FROM images")
     db.run("DELETE FROM pages")
     db.run("DELETE FROM step_runs")

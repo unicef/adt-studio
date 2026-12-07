@@ -4,7 +4,7 @@ import path from "node:path"
 import { Hono } from "hono"
 import { getBookConfig } from "../services/book-service.js"
 import { HTTPException } from "hono/http-exception"
-import { AccessibilityAssessmentOutput, parseBookLabel, withResolvedQuizIds, type QuizGenerationOutput } from "@adt/types"
+import { AccessibilityAssessmentOutput, StoryboardGenerationEvidence, STORYBOARD_GENERATION_EVIDENCE_NODE, parseBookLabel, withResolvedQuizIds, type QuizGenerationOutput } from "@adt/types"
 import { openBookDb, readCurrentNodeRow } from "@adt/storage"
 
 function getDbPath(label: string, booksDir: string): string {
@@ -84,6 +84,32 @@ export function createDebugRoutes(
         data: JSON.parse(row.data),
       }))
 
+      // Attempt records remain immutable. The transaction's version-bound
+      // receipt proves acceptance even after restart or a later selected version.
+      // This confirms the operation, not each rejected response within its retries.
+      const operations = [...new Set(logs.flatMap(log => {
+        const id = log.data?.params?.cache?.operationId
+        return typeof id === "string" ? [id] : []
+      }))]
+      if (operations.length) {
+        const receipts = db.all(`SELECT data FROM node_data WHERE node = ? AND json_valid(data)
+          AND json_extract(data, '$.operationId') IN (${operations.map(() => "?").join(",")})`,
+        [STORYBOARD_GENERATION_EVIDENCE_NODE, ...operations]) as Array<{ data: string }>
+        const accepted = new Map(receipts.flatMap(row => {
+          const parsed = StoryboardGenerationEvidence.safeParse(JSON.parse(row.data))
+          return parsed.success && parsed.data.operationId ? [[parsed.data.operationId, parsed.data] as const] : []
+        }))
+        for (const log of logs) {
+          const cache = log.data?.params?.cache
+          if (!cache?.operationId) continue
+          const receipt = accepted.get(cache.operationId)
+          // Ordinary ungoverned keys are reusable immediately, even when the
+          // owning page failed. Publication does not control those file entries.
+          if (cache.acceptance !== "file-cache" && cache.acceptance !== "accepted-overlay" && cache.acceptance !== "not-cached") cache.acceptance = receipt ? "operation-accepted" : "unconfirmed"
+          if (receipt && log.data.params.publication !== "cancelled") log.data.params.publication = { pageId: receipt.pageId, renderingVersion: receipt.renderingVersion }
+        }
+      }
+
       return c.json({ logs, total })
     } finally {
       db.close()
@@ -114,6 +140,7 @@ export function createDebugRoutes(
           COALESCE(SUM(json_extract(data, '$.usage.outputTokens')), 0) as outputTokens,
           COALESCE(ROUND(AVG(CASE WHEN ${notSkipped} THEN json_extract(data, '$.durationMs') END), 0), 0) as avgDurationMs,
           SUM(CASE
+            WHEN NOT (${notSkipped}) THEN 0
             WHEN json_extract(data, '$.success') = 0 THEN 1
             WHEN json_extract(data, '$.success') IS NULL
               AND json_array_length(json_extract(data, '$.validationErrors')) > 0 THEN 1

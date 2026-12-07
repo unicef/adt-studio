@@ -1,3 +1,5 @@
+import { isStoryboardSourceReceipt, storyboardOutputSignature } from "@adt/pipeline"
+import { ACCEPTED_LLM_CACHE_NODE, STORYBOARD_GENERATION_EVIDENCE_NODE } from "@adt/types"
 import { catalogOutputs } from "../services/catalog-output-service.js"
 import { bookStateKey } from "../services/book-state-memo.js"
 import { partScopedPages, requiredPartRange, buildTextCatalogSnapshot, reconcileSpeechInputs, loadCoreTtsProfiles, scopeLegacyActivityIds, activeEasyRead, buildEasyReadSourceBlocks, collectElementAudioTextIds } from "@adt/pipeline"
@@ -161,7 +163,8 @@ function getPreviewContentVersion(storage: Storage, webAssetsDir: string): strin
     range: storage.bookDir ? requiredPartRange(storage.bookDir) : null,
     pages: storage.getPages().map(({ pageId, pageNumber }) => ({ pageId, pageNumber })),
   }
-  const fingerprint = storage.getNodeVersionFingerprint(["accessibility-assessment"])
+  const fingerprint = storage.getNodeVersionFingerprint(["accessibility-assessment", ACCEPTED_LLM_CACHE_NODE, STORYBOARD_GENERATION_EVIDENCE_NODE])
+    .filter(entry => !isStoryboardSourceReceipt(entry.node, entry.itemId))
     .map((entry) => {
       let data: unknown
       try { data = storage.getLatestNodeData(entry.node, entry.itemId)?.data ?? null }
@@ -173,6 +176,10 @@ function getPreviewContentVersion(storage: Storage, webAssetsDir: string): strin
           return { ...entry, dataHash: "unreadable-sectioning" }
         }
         throw error
+      }
+      if (entry.node === "web-rendering") {
+        const rendering = WebRenderingOutput.safeParse(data)
+        if (rendering.success) return { node: entry.node, itemId: entry.itemId, dataHash: storyboardOutputSignature(rendering.data) }
       }
       return {
         ...entry,
@@ -579,7 +586,7 @@ export function createAdtPreviewRoutes(
           try { return storage.getLatestNodeData(node, itemId) }
           catch (error) {
             if (node !== "web-rendering" || !(error instanceof SyntaxError)) throw error
-            const selected = storage.getNodeVersionFingerprint().find(entry => entry.node === node && entry.itemId === itemId)
+            const selected = storage.getNodeVersionFingerprint([ACCEPTED_LLM_CACHE_NODE, STORYBOARD_GENERATION_EVIDENCE_NODE]).find(entry => entry.node === node && entry.itemId === itemId)
             if (!selected) throw error
             // Preserve presence/version with invalid data. Returning no row
             // could revive a stale legacy text catalog when every page is bad.

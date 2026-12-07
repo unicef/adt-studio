@@ -80,7 +80,14 @@ function readState(storage: Storage, pageId: string, version: number) {
 }
 function writeState(storage: Storage, pageId: string, version: number, sections: Map<string, StoryboardSourceState["sections"][number]>) {
   if (!sections.size) return
-  storage.putNodeData(SOURCE_GENERATION_STATE_NODE, stateKey(pageId, version), { version: 1, sections: [...sections.values()] } satisfies StoryboardSourceState)
+  const key = stateKey(pageId, version)
+  const next = { version: 1, sections: [...sections.values()] } satisfies StoryboardSourceState
+  // A required rerender can accept identical output at the selected version.
+  // Reaffirming the same source receipt is not a new content/package change.
+  let previous: unknown
+  try { previous = storage.getLatestNodeData(SOURCE_GENERATION_STATE_NODE, key)?.data }
+  catch (error) { if (!(error instanceof SyntaxError)) throw error }
+  if (inputSignature(previous) !== inputSignature(next)) storage.putNodeData(SOURCE_GENERATION_STATE_NODE, key, next)
 }
 
 function positionedImages(storage: Storage, pageId: string) {
