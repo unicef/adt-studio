@@ -283,22 +283,24 @@ describe("SectioningPageDetail — save confirmation", () => {
 
 describe("Sectioning merge disclosure integration", () => {
   afterEach(cleanup)
-  it.each([{ cross: false, formerlyCustom: false }, { cross: true, formerlyCustom: false }, { cross: false, formerlyCustom: true }])("SB-AC-8.1; SB-AC-8.6: selected page detail reaches the guarded activity confirmation (cross=$cross formerlyCustom=$formerlyCustom)", async ({ cross, formerlyCustom }) => {
+  it.each([{ cross: false, formerlyCustom: false }, { cross: true, formerlyCustom: false }, { cross: false, formerlyCustom: true }, { cross: false, formerlyCustom: false, fixed: true }])("SB-AC-8.1; SB-AC-8.6: selected page detail reaches the guarded activity confirmation (cross=$cross formerlyCustom=$formerlyCustom fixed=$fixed)", async ({ cross, formerlyCustom, fixed }) => {
     const own = structuredClone(page), neighbor = structuredClone(page)
     for (const [item, id] of [[own, "bk_p1"], [neighbor, "bk_p2"]] as const) {
       item.pageId = id
       item.versions = { ...item.versions, rendering: 1 }
-      item.sectioningTree!.sections = [1, 2].map(n => ({ ...item.sectioningTree!.sections[0], sectionId: `${id}_sec00${n}` }))
+      item.sectioningTree!.sections = (fixed ? [1, 2, 3] : [1, 2]).map(n => ({ ...item.sectioningTree!.sections[0], sectionId: `${id}_sec00${n}` }))
     }
     ;(cross ? neighbor : own).sectioningTree!.sections[1].sectionType = cross ? "activity_custom" : "activity_multiple_choice"
+    if (fixed) own.rendering = { sections: [{ sectionId: "bk_p1_sec001", sectionIndex: 0, sectionType: "fixed-layout-page", reasoning: "", html: "Fixed page" }] }
     if (formerlyCustom) own.rendering = { sections: [{ sectionId: "bk_p1_sec002", sectionIndex: 1, sectionType: "activity_custom", reasoning: "", html: "retained custom" }] }
     getPage.mockResolvedValue(neighbor)
-    protection.mockResolvedValue({ inputReceipt: "receipt", layoutSwitch: false, pages: [own, neighbor].map((item, i) => ({ pageId: item.pageId, pageNumber: i + 1, exists: true, classification: "manual", sourceVersion: 1, renderingVersion: 1, sectionIds: item.sectioningTree!.sections.map(section => section.sectionId) })) })
+    protection.mockResolvedValue({ inputReceipt: "receipt", targetLayout: fixed ? "fixed" : "reflowable", layoutSwitch: false, pages: [own, neighbor].map((item, i) => ({ pageId: item.pageId, pageNumber: i + 1, exists: true, classification: "manual", sourceVersion: 1, renderingVersion: 1, sectionIds: item.sectioningTree!.sections.map(section => section.sectionId) })) })
     render(<SectioningPageDetail bookLabel="bk" pageId="bk_p1" page={own} navigationExtra={null} navigationArrows={null} hasNextPage />)
-    fireEvent.click(screen.getAllByText(cross ? "merge pages" : "merge section")[cross ? 1 : 0])
+    fireEvent.click(screen.getAllByText(cross ? "merge pages" : "merge section")[cross || fixed ? 1 : 0])
     const dialog = await screen.findByTestId("cascade-dialog")
     expect(dialog.textContent).toContain("Page 1 has manual edits")
-    expect(dialog.textContent).toContain(cross ? "will discard custom activities' interactive grading scripts" : formerlyCustom ? "will discard the custom activity's interactive grading script" : "activity's layout and answer key")
+    expect(dialog.textContent).toContain(fixed ? "This page uses fixed layout. To replace it, review the full-page choices" : cross ? "will discard custom activities' interactive grading scripts" : formerlyCustom ? "will discard the custom activity's interactive grading script" : "activity's layout and answer key")
+    if (fixed) expect(dialog.textContent).not.toContain("use Re-render on the combined section")
     if (formerlyCustom) expect(dialog.textContent).not.toContain("Re-render is unavailable")
   })
 })

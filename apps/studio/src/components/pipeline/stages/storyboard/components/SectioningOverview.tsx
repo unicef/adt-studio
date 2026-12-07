@@ -127,7 +127,7 @@ export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: Se
       const entries = page.rendering?.sections.filter(s => s.sectionIndex === sectionIndex || s.sectionIndex === sectionIndex + (direction === "next" ? 1 : -1)) ?? []
       const sourceTypes = page.sectioningTree?.sections.filter((_s, i) => i === sectionIndex || i === sectionIndex + (direction === "next" ? 1 : -1)).map(s => s.sectionType) ?? []
       const types = [...entries.map(s => s.sectionType), ...sourceTypes]
-      const fixed = types.includes("fixed-layout-page")
+      const fixed = prepared.targetLayout === "fixed" || types.includes("fixed-layout-page")
       const custom = sourceTypes.some(type => type.startsWith("activity_custom"))
       const recovery = crossPage ? t`Both pages lose their rendering. Run Storyboard to render them again. Previous versions stay in history.`
         : prepared.consent.pages[0].classification === "merge-invalidated" ? t`This page has no rendering. Run Storyboard to render it again. Previous versions stay in history.`
