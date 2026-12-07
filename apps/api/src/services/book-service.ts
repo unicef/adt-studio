@@ -20,10 +20,10 @@ import {
   type PartRange,
 } from "@adt/types"
 import { assertRecoveryCopyReady, createBookStorage, openBookDb, withBookWriter, BookBusyError, recoverSectioningTransition, publishSectioningTransition, retainInvalidBookConfig, atomicBookFile, SECTIONING_JOURNAL } from "@adt/storage"
-import { BookConfigError, SectioningSafetyError, publishedAdtDirectory, readReadingOrderQuizzes, activeSectioningPages, loadBookConfig, loadBookConfigOverrides, loadConfig, deepMerge, effectiveSectioningMode, normalizeLocale } from "@adt/pipeline"
+import { BookConfigError, SectioningSafetyError, publishedAdtDirectory, readReadingOrderQuizzes, activeSectioningPages, loadBookConfig, loadBookConfigOverrides, loadConfig, deepMerge, effectiveSectioningMode } from "@adt/pipeline"
 import { AppConfig } from "@adt/types"
 import { ADT_IMPORT_IN_PROGRESS_MARKER } from "./adt-import/marker.js"
-import { pickedLanguageFromYaml } from "./picked-language.js"
+import { pickedLanguage } from "./picked-language.js"
 import { ensureProjectIdentity, projectIdentityForListing } from "./project-identity.js"
 import { isImportedAdtProject } from "./adt-import/source.js"
 
@@ -92,27 +92,14 @@ export function readSplitSummary(
   }
 }
 
-/**
- * The language picked for the book: its own config's editing_language (e.g. "es-UY"), else the
- * global config's, as the pipeline merges them; the one the conversion uses. Null when neither
- * sets one, so the language read from the pages at extraction (metadata) names it instead.
- * Read-only, no recovery side effects.
- */
-function pickedLanguage(bookDir: string, configPath?: string): string | null {
+function bookPickedLanguage(bookDir: string, configPath?: string): string | null {
   let text: string | null = null
   try {
     text = fs.readFileSync(path.join(bookDir, "config.yaml"), "utf-8")
   } catch {
     text = null
   }
-  const own = pickedLanguageFromYaml(text)
-  if (own) return own
-  try {
-    const global = loadConfig(configPath).editing_language
-    return global?.trim() ? normalizeLocale(global) : null
-  } catch {
-    return null
-  }
+  return pickedLanguage(text, configPath)
 }
 
 function computeCompletedStages(db: BookDb, bookDir: string, configPath?: string, cachedPackageOnly = false) {
@@ -220,7 +207,7 @@ function* scanBookSummaries(booksDir: string, configPath?: string): Generator<Bo
     let title: string | null = null
     let authors: string[] = []
     let publisher: string | null = null
-    let languageCode: string | null = pickedLanguage(bookDir, configPath)
+    let languageCode: string | null = bookPickedLanguage(bookDir, configPath)
     let pageCount = 0
     let needsRebuild = false
     let rebuildReason: string | null = null
@@ -347,7 +334,7 @@ export function getBook(label: string, booksDir: string, configPath?: string): B
   let title: string | null = null
   let authors: string[] = []
   let publisher: string | null = null
-  let languageCode: string | null = pickedLanguage(bookDir, configPath)
+  let languageCode: string | null = bookPickedLanguage(bookDir, configPath)
   let pageCount = 0
   let metadata: BookMetadata | null = null
   let bookSummary: BookSummaryOutput | null = null

@@ -125,8 +125,6 @@ export function BookHeader({
   const displayTitle = book.title ?? metadata?.title ?? bookLabel
   const displayAuthors = metadata?.authors?.filter(Boolean).join(", ")
   const displayPublisher = book.publisher ?? metadata?.publisher
-  // The language read from the pages, as the editor below edits it; the book's own language (the
-  // variety or translation picked at setup) follows it when it differs.
   const displayLanguage = metadata?.language_code ?? book.languageCode
   const madeIn = metadata?.language_code && book.languageCode && normalizeLocale(book.languageCode) !== normalizeLocale(metadata.language_code) ? book.languageCode : null
   const summary = book.bookSummary?.summary

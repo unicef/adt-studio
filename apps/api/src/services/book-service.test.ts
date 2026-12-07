@@ -438,8 +438,6 @@ describe("listBooks", () => {
 })
 
 describe("the book's language", () => {
-  // The variety picked when the book was set up (config editing_language) is the one the conversion
-  // uses; the language read from the pages at extraction (metadata) only names its base language.
   function variedBook(label: string, editing: string | null, detected: string) {
     createTestDb(label)
     addTestPages(label, 1)
@@ -472,13 +470,19 @@ describe("the book's language", () => {
 
   it("falls back to the global config's language, as the conversion does; the book's own wins", () => {
     const global = path.join(tmpDir, "global.yaml")
-    // The shipped global config, with a language set for every book.
     fs.writeFileSync(global, fs.readFileSync(new URL("../../../../config.yaml", import.meta.url), "utf-8") + "\nediting_language: fr_ca\n")
     variedBook("inherits", null, "fr")
     variedBook("own", "es-UY", "es")
     expect(listBooks(tmpDir, global).find((b) => b.label === "inherits")?.languageCode).toBe("fr-CA")
     expect(getBook("inherits", tmpDir, global).languageCode).toBe("fr-CA")
     expect(getBook("own", tmpDir, global).languageCode).toBe("es-UY")
+  })
+
+  it("uses the language read from the pages when the book's config removes the global one with null", () => {
+    const global = path.join(tmpDir, "global.yaml")
+    fs.writeFileSync(global, fs.readFileSync(new URL("../../../../config.yaml", import.meta.url), "utf-8") + "\nediting_language: fr_ca\n")
+    variedBook("cleared", "null", "es")
+    expect(getBook("cleared", tmpDir, global).languageCode).toBe("es")
   })
 })
 

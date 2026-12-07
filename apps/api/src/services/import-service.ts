@@ -7,7 +7,7 @@ import { renderPdfCover } from "@adt/pdf"
 import { openBookDb } from "@adt/storage"
 import { getBook, type BookSummary } from "./book-service.js"
 import { PROJECT_IDENTITY_FILE } from "./project-identity.js"
-import { pickedLanguageFromYaml } from "./picked-language.js"
+import { pickedLanguage } from "./picked-language.js"
 import { ADT_IMPORT_CURRENT_FILE } from "./adt-import/source.js"
 import {
   ArchiveSafetyError,
@@ -190,7 +190,7 @@ function readDbMetadata(dbPath: string): DbMetadata {
   return { title, authors, publisher, languageCode, pageCount, validationError, validationCorrupt, stages }
 }
 
-export function previewImport(zipBuffer: Buffer): ImportPreview {
+export function previewImport(zipBuffer: Buffer, configPath?: string): ImportPreview {
   const filePaths = listArchivePaths(zipBuffer)
 
   const dbEntry = findEntry(filePaths, ".db")
@@ -200,7 +200,6 @@ export function previewImport(zipBuffer: Buffer): ImportPreview {
 
   const pdfEntry = findEntry(filePaths, ".pdf")
   // Only the database and the source PDF are needed for the preview.
-  // The book's config, when the archive has one: its picked language names the book, as in the library.
   const configEntry = filePaths.includes("config.yaml") ? "config.yaml" : null
   const entries = asInvalidArchive(() =>
     readArchiveEntries(zipBuffer, [dbEntry, ...(pdfEntry ? [pdfEntry] : []), ...(configEntry ? [configEntry] : [])]),
@@ -222,7 +221,7 @@ export function previewImport(zipBuffer: Buffer): ImportPreview {
   try {
     fs.writeFileSync(tmpDbPath, entries[dbEntry])
     const { validationCorrupt: _, ...meta } = readDbMetadata(tmpDbPath)
-    const picked = configEntry ? pickedLanguageFromYaml(new TextDecoder().decode(entries[configEntry])) : null
+    const picked = pickedLanguage(configEntry ? new TextDecoder().decode(entries[configEntry]) : null, configPath)
     if (picked) meta.languageCode = picked
 
     return {

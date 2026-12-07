@@ -4,22 +4,40 @@ import os from "node:os"
 import path from "node:path"
 import { strToU8, zipSync } from "fflate"
 import { openBookDb } from "@adt/storage"
-import { pickedLanguageFromYaml } from "./picked-language.js"
+import { pickedLanguage } from "./picked-language.js"
 import { previewImport } from "./import-service.js"
 
-describe("pickedLanguageFromYaml", () => {
+function globalConfig(dir: string, editing: string): string {
+  const file = path.join(dir, "global.yaml")
+  fs.writeFileSync(file, fs.readFileSync(new URL("../../../../config.yaml", import.meta.url), "utf-8") + `\nediting_language: ${editing}\n`)
+  return file
+}
+
+describe("pickedLanguage", () => {
   it("reads and normalises editing_language, or gives null", () => {
-    expect(pickedLanguageFromYaml("editing_language: es-UY\n")).toBe("es-UY")
-    expect(pickedLanguageFromYaml("editing_language: pt_pt\n")).toBe("pt-PT")
-    expect(pickedLanguageFromYaml("concurrency: 4\n")).toBeNull()
-    expect(pickedLanguageFromYaml("editing_language: '  '\n")).toBeNull()
-    expect(pickedLanguageFromYaml("editing_language: [")).toBeNull()
-    expect(pickedLanguageFromYaml(null)).toBeNull()
+    expect(pickedLanguage("editing_language: es-UY\n")).toBe("es-UY")
+    expect(pickedLanguage("editing_language: pt_pt\n")).toBe("pt-PT")
+    expect(pickedLanguage("concurrency: 4\n")).toBeNull()
+    expect(pickedLanguage("editing_language: '  '\n")).toBeNull()
+    expect(pickedLanguage("editing_language: [")).toBeNull()
+    expect(pickedLanguage(null)).toBeNull()
+  })
+
+  it("falls back to the global config's, unless the book's config removes it with null", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "adt-picked-language-"))
+    try {
+      const global = globalConfig(dir, "fr_ca")
+      expect(pickedLanguage(null, global)).toBe("fr-CA")
+      expect(pickedLanguage("concurrency: 4\n", global)).toBe("fr-CA")
+      expect(pickedLanguage("editing_language: es-UY\n", global)).toBe("es-UY")
+      expect(pickedLanguage("editing_language: null\n", global)).toBeNull()
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 
 describe("the import review's language", () => {
-  // A project archive: the book's database (its pages read as Spanish), and its config when it has one.
   function archive(config: string | null): Buffer {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "adt-picked-language-"))
     try {
@@ -43,5 +61,16 @@ describe("the import review's language", () => {
   it("keeps the language read from the pages when none was picked", () => {
     expect(previewImport(archive(null)).languageCode).toBe("es")
     expect(previewImport(archive("concurrency: 4\n")).languageCode).toBe("es")
+  })
+
+  it("falls back to the global config's language, as the library does", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "adt-picked-language-"))
+    try {
+      const global = globalConfig(dir, "es-UY")
+      expect(previewImport(archive(null), global).languageCode).toBe("es-UY")
+      expect(previewImport(archive("editing_language: null\n"), global).languageCode).toBe("es")
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

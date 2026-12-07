@@ -1,17 +1,25 @@
 import yaml from "js-yaml"
-import { normalizeLocale } from "@adt/pipeline"
+import { loadConfig, normalizeLocale } from "@adt/pipeline"
+
+function normalized(code: unknown): string | null {
+  return typeof code === "string" && code.trim() ? normalizeLocale(code) : null
+}
 
 /**
- * The language picked for a book: its config's `editing_language` (e.g. "es-UY"), the one the
- * conversion uses, normalised ("pt_pt" -> "pt-PT"). Null when the text has none or isn't valid
- * YAML, so the language read from the pages (metadata) names the book instead. Pure: the library,
- * the book detail and the import review read it the same way.
+ * The book's `editing_language` merged over the global config's, as the pipeline merges them:
+ * an explicit `null` in the book's config removes the global one.
  */
-export function pickedLanguageFromYaml(text: string | null | undefined): string | null {
-  if (!text) return null
+export function pickedLanguage(bookYaml: string | null | undefined, configPath?: string): string | null {
+  let own: Record<string, unknown> | null = null
   try {
-    const code = (yaml.load(text) as { editing_language?: unknown } | null)?.editing_language
-    return typeof code === "string" && code.trim() ? normalizeLocale(code) : null
+    const parsed = bookYaml ? yaml.load(bookYaml) : null
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) own = parsed as Record<string, unknown>
+  } catch {
+    own = null
+  }
+  if (own && "editing_language" in own) return normalized(own.editing_language)
+  try {
+    return normalized(loadConfig(configPath).editing_language)
   } catch {
     return null
   }

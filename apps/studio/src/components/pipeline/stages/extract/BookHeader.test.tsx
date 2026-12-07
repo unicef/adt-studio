@@ -11,7 +11,6 @@ vi.mock("@lingui/react/macro", () => ({
     i18n: { _: (value: { id?: string }) => value.id ?? "" },
   }),
 }))
-// The book's own language (the variety or translation picked at setup), when a test sets one.
 const book = vi.hoisted(() => ({ languageCode: undefined as string | undefined }))
 vi.mock("@/hooks/use-books", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/hooks/use-books")>(),
@@ -70,7 +69,6 @@ describe("BookHeader language", () => {
   it("shows the language its editor edits, then the language the book is made in", () => {
     book.languageCode = "fr-CA"
     render(<QueryClientProvider client={queryClient}><BookHeader bookLabel="retained" pages={[]} /></QueryClientProvider>)
-    // The pages were read as English (what "Original language" edits); the book is made in French (Canada).
     const shown = screen.getByTitle("Made in fr-CA").parentElement!
     expect(shown.textContent).toContain("en")
     expect(shown.textContent).toContain("fr-CA")
