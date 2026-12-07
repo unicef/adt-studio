@@ -69,6 +69,7 @@ export function BookView({ bookLabel }: ViewProps) {
     stepError,
     stepWarnings,
     stepWarningSource,
+    stepLegacyParts,
     error: runError,
   } = useBookRun()
   const { data: accessibilityAssessment } = useAccessibilityAssessment(bookLabel)
@@ -142,6 +143,7 @@ export function BookView({ bookLabel }: ViewProps) {
       stepError,
       stepWarnings,
       stepWarningSource,
+      stepLegacyParts,
       runError,
     }
   }
@@ -285,6 +287,7 @@ interface HomeStageCardProps {
   stepError: (key: string) => string | undefined
   stepWarnings: (key: string) => StepWarningView[]
   stepWarningSource: (key: string) => StepWarningSource | undefined
+  stepLegacyParts: (key: string) => number | undefined
   runError: string | null
 }
 
@@ -302,6 +305,7 @@ function HomeStageCard({
   stepError,
   stepWarnings,
   stepWarningSource,
+  stepLegacyParts,
   runError,
 }: HomeStageCardProps) {
   const navigate = useNavigate()
@@ -408,6 +412,7 @@ function HomeStageCard({
               stepError={stepError}
               stepWarnings={stepWarnings}
               stepWarningSource={stepWarningSource}
+              stepLegacyParts={stepLegacyParts}
             />
           )}
         </div>

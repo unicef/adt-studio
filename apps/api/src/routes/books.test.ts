@@ -1410,6 +1410,7 @@ describe("GET /books/:label/step-status", () => {
     const body = await (await app.request("/books/step-warning-test/step-status")).json()
     expect(body.stepWarnings).toEqual({ "image-segmentation": [warning] })
     expect(body.stepWarningSources).toEqual({ "image-segmentation": "recorded", "image-filtering": "recorded" })
+    expect(body.stepWarningLegacyParts).toBeNull()
   })
 
   it("AC-27: a step completed by an older app reads as legacy, with only its skip message adapted", async () => {
@@ -1516,6 +1517,8 @@ describe("GET /books/:label/step-status", () => {
     const body = await (await app.request("/books/mixed-step-test/step-status")).json()
     expect(body.stepWarnings).toEqual({ "image-cropping": [warning] })
     expect(body.stepWarningSources).toEqual({ "image-cropping": "mixed", "image-filtering": "mixed" })
+    // The number of parts an older version completed, for the popover line.
+    expect(body.stepWarningLegacyParts).toEqual({ "image-cropping": 1, "image-filtering": 1 })
   })
 
   it("shows active run range: running extract, queued storyboard", async () => {

@@ -91,11 +91,12 @@ it("AC-36: a step of a book assembled with older parts lists its typed warnings 
         { kind: "pages-skipped", count: 2 },
       ]}
       warningSource="mixed"
+      legacyParts={1}
     />,
   )
   expect(screen.getByText("1 page kept its extracted images unchanged because the model call failed.")).toBeTruthy()
   expect(screen.getByText("2 pages were skipped after they failed.")).toBeTruthy()
-  expect(screen.getByText("Some parts of this book were completed by an older version of ADT Studio; they may not have recorded every warning.")).toBeTruthy()
+  expect(screen.getByText("1 part of this book was completed by an older version of ADT Studio; it may not have recorded every warning.")).toBeTruthy()
   expect(screen.queryByText("Completed by an older version of ADT Studio; it may not have recorded every warning.")).toBeNull()
 })
 
@@ -109,13 +110,14 @@ it("AC-36: older parts without warnings add the line and leave the pill green", 
         stepError={() => undefined}
         stepWarnings={() => []}
         stepWarningSource={() => "mixed"}
+        stepLegacyParts={() => 2}
       />
     </TooltipProvider>,
   )
   expect(screen.queryByLabelText("Completed with a warning")).toBeNull()
   cleanup()
-  render(<SubStepPopoverCard stepKey="image-cropping" state="done" warnings={[]} warningSource="mixed" />)
-  expect(screen.getByText("Some parts of this book were completed by an older version of ADT Studio; they may not have recorded every warning.")).toBeTruthy()
+  render(<SubStepPopoverCard stepKey="image-cropping" state="done" warnings={[]} warningSource="mixed" legacyParts={2} />)
+  expect(screen.getByText("2 parts of this book were completed by an older version of ADT Studio; they may not have recorded every warning.")).toBeTruthy()
   expect(screen.getByText("Completed")).toBeTruthy()
 })
 

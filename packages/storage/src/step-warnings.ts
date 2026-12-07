@@ -57,6 +57,8 @@ export interface StepWarningsRead {
   warnings: StepWarningView[] | null
   /** Who recorded them; null when the step is not done. */
   warningSource: StepWarningSource | null
+  /** For a `mixed` step, the number of parts an older app completed; null otherwise. */
+  legacyParts: number | null
 }
 
 /**
@@ -74,7 +76,7 @@ export function readStepWarnings(row: {
   message: string | null
   stored: string | null
 }): StepWarningsRead {
-  if (row.status !== "done") return { warnings: null, warningSource: null }
+  if (row.status !== "done") return { warnings: null, warningSource: null, legacyParts: null }
 
   let envelope: unknown
   if (row.stored !== null) {
@@ -82,7 +84,7 @@ export function readStepWarnings(row: {
       envelope = JSON.parse(row.stored)
     } catch {
       // Ours, but unreadable: never read it as "no warnings".
-      return { warnings: [{ kind: "unrecognized", count: 1 }], warningSource: "recorded" }
+      return { warnings: [{ kind: "unrecognized", count: 1 }], warningSource: "recorded", legacyParts: null }
     }
   }
   const parsed = StoredStepWarnings.safeParse(envelope)
@@ -98,11 +100,12 @@ export function readStepWarnings(row: {
     return {
       warnings: warnings.length > 0 ? warnings : null,
       warningSource: parsed.data.legacyParts ? "mixed" : "recorded",
+      legacyParts: parsed.data.legacyParts ?? null,
     }
   }
 
   const adapted = adaptLegacyMessage(row.step, row.message)
-  return { warnings: adapted.length > 0 ? adapted : null, warningSource: "legacy" }
+  return { warnings: adapted.length > 0 ? adapted : null, warningSource: "legacy", legacyParts: null }
 }
 
 /** The completion columns of a `step_runs` row, as stored. */

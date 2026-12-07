@@ -22,6 +22,7 @@ export function SubStepPillRow({
   stepError,
   stepWarnings,
   stepWarningSource,
+  stepLegacyParts,
 }: {
   subSteps: StageSubStep[]
   stepState: (key: string) => string
@@ -33,6 +34,8 @@ export function SubStepPillRow({
   stepWarnings?: (key: string) => StepWarningView[]
   /** Who recorded a finished step's warnings: this app, or an older one (`legacy`). */
   stepWarningSource?: (key: string) => StepWarningSource | undefined
+  /** For a `mixed` step: the number of parts an older version completed. */
+  stepLegacyParts?: (key: string) => number | undefined
 }) {
   return (
     <div className="mt-1 flex flex-wrap gap-1.5">
@@ -67,6 +70,7 @@ export function SubStepPillRow({
                 errorMessage={stepError(subStep.key)}
                 warnings={warnings}
                 warningSource={stepWarningSource?.(subStep.key)}
+                legacyParts={stepLegacyParts?.(subStep.key)}
               />
             </TooltipContent>
           </Tooltip>
@@ -145,6 +149,7 @@ export function SubStepPopoverCard({
   errorMessage,
   warnings = [],
   warningSource,
+  legacyParts,
 }: {
   stepKey: string
   state: string
@@ -152,6 +157,7 @@ export function SubStepPopoverCard({
   errorMessage?: string
   warnings?: StepWarningView[]
   warningSource?: StepWarningSource
+  legacyParts?: number
 }) {
   const { t, i18n } = useLingui()
   const isDone = state === "done"
@@ -159,7 +165,7 @@ export function SubStepPopoverCard({
   // Completed by an app that does not record warnings: say so, without turning the pill amber.
   const isLegacy = isDone && warningSource === "legacy"
   // An assembled book with parts an older app completed: the same kind of disclosure.
-  const isMixed = isDone && warningSource === "mixed"
+  const isMixed = isDone && warningSource === "mixed" && legacyParts !== undefined && legacyParts > 0
   const isSkipped = state === "skipped"
   const isError = state === "error"
   const isRunning = state === "running"
@@ -327,7 +333,7 @@ export function SubStepPopoverCard({
           )}
           {isMixed && (
             <p className="text-[10.5px] italic leading-relaxed text-muted-foreground">
-              {mixedCompletionNote(i18n)}
+              {mixedCompletionNote(i18n, legacyParts ?? 0)}
             </p>
           )}
           {isError && errorMessage && (

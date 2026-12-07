@@ -377,6 +377,27 @@ describe("step warnings in step_runs (SPEC-0021 §Step warnings)", () => {
   })
 })
 
+describe("legacyParts on a read step (SPEC-0021 §Step warnings, AC-36)", () => {
+  it("AC-36: a mixed step reads with the number of legacy parts; a recorded or legacy step has none", () => {
+    const storage = createBookStorage("book", root)
+    storage.markStepCompleted("image-filtering", undefined, [])
+    storage.close()
+    const at = "2026-12-07T00:00:00.000Z"
+    const raw = new sqlite.Database(dbPath())
+    raw.run("INSERT INTO step_runs (step, status, completed_at, warnings) VALUES ('image-cropping', 'done', ?, ?)", [at, JSON.stringify({ completedAt: at, items: [unchanged], legacyParts: 2 })])
+    raw.run("INSERT INTO step_runs (step, status, completed_at, message) VALUES ('glossary', 'done', ?, '13 terms')", [at])
+    raw.close()
+    const reopened = createBookStorage("book", root)
+    try {
+      expect(runOf(reopened, "image-cropping")).toMatchObject({ warnings: [unchanged], warningSource: "mixed", legacyParts: 2 })
+      expect(runOf(reopened, "image-filtering")).toMatchObject({ warningSource: "recorded", legacyParts: null })
+      expect(runOf(reopened, "glossary")).toMatchObject({ warningSource: "legacy", legacyParts: null })
+    } finally {
+      reopened.close()
+    }
+  })
+})
+
 describe("mergeStepCompletion (SPEC-0021 §Step warnings, AC-36)", () => {
   const NOW = "2026-12-07T12:00:00.000Z"
   const render = (warnings: StepWarning[]) => (warnings.length ? `rendered ${warnings.map((w) => w.kind).join("+")}` : undefined)

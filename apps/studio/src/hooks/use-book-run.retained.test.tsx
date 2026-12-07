@@ -105,14 +105,19 @@ it("AC-25: queuing a stage clears the warnings of the steps it resets, and keeps
     stages: { extract: "done", sectioning: "done", storyboard: "done" },
     steps: { "image-cropping": "done", "page-sectioning": "done" },
     stepWarnings: { "image-cropping": unchanged, "page-sectioning": skipped },
-    stepWarningSources: { "image-cropping": "recorded", "page-sectioning": "legacy" },
+    stepWarningSources: { "image-cropping": "mixed", "page-sectioning": "mixed" },
+    stepWarningLegacyParts: { "image-cropping": 2, "page-sectioning": 1 },
     error: null,
   })
   const hook = renderHook(() => useBookRunStatus("retained"), { wrapper })
+  // A done step exposes the count of parts an older version completed; any other step does not.
+  expect(hook.result.current.stepLegacyParts("image-cropping")).toBe(2)
+  expect(hook.result.current.stepLegacyParts("glossary")).toBeUndefined()
   act(() => hook.result.current.queueRun({ fromStage: "sectioning", toStage: "sectioning", apiKey: "" }))
-  const status = client.getQueryData<{ steps: Record<string, string>; stepWarnings: unknown; stepWarningSources: unknown }>(["books", "retained", "step-status"])!
+  const status = client.getQueryData<{ steps: Record<string, string>; stepWarnings: unknown; stepWarningSources: unknown; stepWarningLegacyParts: unknown }>(["books", "retained", "step-status"])!
   expect(status.steps["page-sectioning"]).toBe("idle")
   expect(status.stepWarnings).toEqual({ "image-cropping": unchanged })
-  expect(status.stepWarningSources).toEqual({ "image-cropping": "recorded" })
+  expect(status.stepWarningSources).toEqual({ "image-cropping": "mixed" })
+  expect(status.stepWarningLegacyParts).toEqual({ "image-cropping": 2 })
   await waitFor(() => expect(mocked.run).toHaveBeenCalledTimes(1))
 })

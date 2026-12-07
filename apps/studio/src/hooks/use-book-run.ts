@@ -87,6 +87,8 @@ interface StepStatusResponse {
   stepWarnings?: Record<string, StepWarningView[]> | null
   /** Who recorded a done step's warnings: this app, or an older one (`legacy`). */
   stepWarningSources?: Record<string, StepWarningSource> | null
+  /** For a "mixed" step of an assembled book: how many parts an older version completed. */
+  stepWarningLegacyParts?: Record<string, number> | null
   runStatus?: "idle" | "running" | "cancelling" | "cancelled" | "completed" | "failed"
   runRevision?: string
   publicationAgeMs?: number
@@ -127,6 +129,8 @@ export interface BookRunContextValue {
   stepWarnings(step: string): StepWarningView[]
   /** `legacy` when a finished step was completed by an app that does not record warnings. */
   stepWarningSource(step: string): StepWarningSource | undefined
+  /** For a done step that reads as "mixed": the number of parts an older version completed. */
+  stepLegacyParts(step: string): number | undefined
   /** Run error message */
   error: string | null
   /** Is any stage running or queued? */
@@ -305,6 +309,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
             stepMessages: removeStepMessage(old.stepMessages, pipelineStep),
             stepWarnings: removeStepWarnings(old.stepWarnings, pipelineStep),
             stepWarningSources: removeStepWarnings(old.stepWarningSources, pipelineStep),
+            stepWarningLegacyParts: removeStepWarnings(old.stepWarningLegacyParts, pipelineStep),
             stepErrors: removeStepError(old.stepErrors, pipelineStep),
           }
         })
@@ -434,6 +439,8 @@ export function useBookRunStatus(label: string): BookRunContextValue {
             stepMessages,
             stepWarnings,
             stepWarningSources,
+            // A live completion or failure is this app's own: no legacy parts.
+            stepWarningLegacyParts: removeStepWarnings(old.stepWarningLegacyParts, pipelineStep),
             error,
           }
         })
@@ -462,6 +469,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
             stepMessages: removeStepMessage(old.stepMessages, pipelineStep),
             stepWarnings: removeStepWarnings(old.stepWarnings, pipelineStep),
             stepWarningSources: removeStepWarnings(old.stepWarningSources, pipelineStep),
+            stepWarningLegacyParts: removeStepWarnings(old.stepWarningLegacyParts, pipelineStep),
             error: d.error ?? i18n._(msg`Step failed`),
           }
         })
@@ -792,6 +800,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
         // A step that is reset has no completion, so it has no warnings either.
         const stepWarnings = base.stepWarnings ? { ...base.stepWarnings } : null
         const stepWarningSources = base.stepWarningSources ? { ...base.stepWarningSources } : null
+        const stepWarningLegacyParts = base.stepWarningLegacyParts ? { ...base.stepWarningLegacyParts } : null
 
         for (const stage of stagesToClear) {
           const stageDef = PIPELINE.find((s) => s.name === stage)
@@ -804,6 +813,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
               delete stepMessages?.[step.name]
               delete stepWarnings?.[step.name]
               delete stepWarningSources?.[step.name]
+              delete stepWarningLegacyParts?.[step.name]
             }
           }
           stages[stage] = "idle"
@@ -819,6 +829,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
           stepMessages: stepMessages && Object.keys(stepMessages).length > 0 ? stepMessages : null,
           stepWarnings: stepWarnings && Object.keys(stepWarnings).length > 0 ? stepWarnings : null,
           stepWarningSources: stepWarningSources && Object.keys(stepWarningSources).length > 0 ? stepWarningSources : null,
+          stepWarningLegacyParts: stepWarningLegacyParts && Object.keys(stepWarningLegacyParts).length > 0 ? stepWarningLegacyParts : null,
           error: null,
         }
       })
@@ -986,6 +997,14 @@ export function useBookRunStatus(label: string): BookRunContextValue {
     [data?.stepWarningSources, data?.steps]
   )
 
+  const stepLegacyPartsAccessor = useCallback(
+    (step: string): number | undefined => {
+      if (data?.steps?.[step] !== "done") return undefined
+      return data?.stepWarningLegacyParts?.[step]
+    },
+    [data?.stepWarningLegacyParts, data?.steps]
+  )
+
   const isRunning = data?.runStatus === "running" || data?.runStatus === "cancelling" || Object.values(data?.stages ?? {}).some(
     (s) => s === "running" || s === "queued"
   )
@@ -1067,6 +1086,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
     stepError: stepErrorAccessor,
     stepWarnings: stepWarningsAccessor,
     stepWarningSource: stepWarningSourceAccessor,
+    stepLegacyParts: stepLegacyPartsAccessor,
     error: sectioningErrorMessage(data?.error ?? undefined) ?? null,
     isRunning,
     isCancelling,

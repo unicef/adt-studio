@@ -574,6 +574,9 @@ msgstr "{count, plural, one {# koment i hapur} other {# komente të hapura}}"
 msgid "{count, plural, one {# page} other {# pages}}"
 msgstr "{count, plural, one {# faqe} other {# faqe}}"
 
+msgid "{count, plural, one {# part of this book was completed by an older version of ADT Studio; it may not have recorded every warning.} other {# parts of this book were completed by an older version of ADT Studio; they may not have recorded every warning.}}"
+msgstr "{count, plural, one {# pjesë e këtij libri u përfundua nga një version i mëparshëm i ADT Studio; mund të mos i ketë regjistruar të gjitha paralajmërimet.} other {# pjesë të këtij libri u përfunduan nga një version i mëparshëm i ADT Studio; mund të mos i kenë regjistruar të gjitha paralajmërimet.}}"
+
 msgid "{count, plural, one {a button} other {# buttons}}"
 msgstr "{count, plural, one {një buton} other {# butona}}"
 
@@ -12794,9 +12797,6 @@ msgstr "Disa faqe kanë nevojë për një lloj aktiviteti, dhe të tjerat nuk ka
 
 msgid "Some pages or sections are missing Storyboard output. Existing pages remain available."
 msgstr "Disa faqe ose seksione nuk kanë përmbajtje Storyboard. Faqet ekzistuese mbeten të disponueshme."
-
-msgid "Some parts of this book were completed by an older version of ADT Studio; they may not have recorded every warning."
-msgstr "Disa pjesë të këtij libri u përfunduan nga një version i mëparshëm i ADT Studio; mund të mos i kenë regjistruar të gjitha paralajmërimet."
 
 msgid "Some permissions are missing"
 msgstr "Disa leje mungojnë"

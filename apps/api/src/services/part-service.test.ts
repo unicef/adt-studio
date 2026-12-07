@@ -548,7 +548,7 @@ describe("mergePart step warnings (SPEC-0021 §Step warnings, AC-27 and AC-36)",
 
     // The older part's stale envelope ([skipped], count 1) is not revived: only its message is adapted.
     expect(cropping("raven")).toMatchObject({
-      status: "done", warnings: [unchanged, { kind: "pages-skipped", count: 2 }], warningSource: "mixed",
+      status: "done", warnings: [unchanged, { kind: "pages-skipped", count: 2 }], warningSource: "mixed", legacyParts: 1,
     })
     const row = stored("raven")
     expect(row.envelope).toMatchObject({ completedAt: row.completed_at, legacyParts: 1 })

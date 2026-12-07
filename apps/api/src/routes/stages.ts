@@ -457,6 +457,7 @@ export function createStageRoutes(
       const stepMessages: Record<string, string> = {}
       const stepWarnings: Record<string, StepWarningView[]> = {}
       const stepWarningSources: Record<string, StepWarningSource> = {}
+      const stepWarningLegacyParts: Record<string, number> = {}
       for (const stage of PIPELINE) {
         for (const step of stage.steps) {
           const row = stepRunMap.get(step.name)
@@ -478,6 +479,8 @@ export function createStageRoutes(
           // recorded them: this app, or an older one (SPEC-0021, §Step warnings).
           if (status === "done" && row?.warningSource) {
             stepWarningSources[step.name] = row.warningSource
+            // For a "mixed" step: how many parts an older version completed.
+            if (row.legacyParts) stepWarningLegacyParts[step.name] = row.legacyParts
             if (row.warnings) stepWarnings[step.name] = row.warnings
           }
         }
@@ -584,6 +587,7 @@ export function createStageRoutes(
         stepMessages: hasStepMessages ? stepMessages : null,
         stepWarnings: Object.keys(stepWarnings).length > 0 ? stepWarnings : null,
         stepWarningSources: Object.keys(stepWarningSources).length > 0 ? stepWarningSources : null,
+        stepWarningLegacyParts: Object.keys(stepWarningLegacyParts).length > 0 ? stepWarningLegacyParts : null,
         runStatus,
         runRevision,
         publicationAgeMs,

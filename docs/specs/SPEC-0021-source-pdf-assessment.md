@@ -1194,11 +1194,11 @@ Adding a kind is a change to this contract and goes through this spec.
   For a done step the reader tells two cases apart:
   - **Recorded**: `envelope.completedAt` equals the row's `completed_at`. The warnings are the
     envelope's items. When `legacyParts` is set, the step reads as `"mixed"`: the typed
-    warnings are current, and Studio adds "Some parts of this book were completed by an older
-    version of ADT Studio; they may not have recorded every warning" to the popover. The line
-    gives no number: `stepWarningSources` carries only `"mixed"`, and the count stays in the
-    envelope. Like the legacy line, that disclosure does not turn the pill amber; the typed
-    warnings do.
+    warnings are current, and Studio adds "N part(s) of this book were completed by an older
+    version of ADT Studio; they may not have recorded every warning" to the popover. N is the
+    envelope's `legacyParts`, which the API returns in `stepWarningLegacyParts` (API, below).
+    Like the legacy line, that disclosure does not turn the pill amber; the typed warnings
+    do.
   - **Legacy completion**: there is no envelope, or its stamp does not match. The step was
     last completed by an app that does not write the column, so there is no current
     structured evidence. A stale envelope is never revived. A bounded adapter reads the two
@@ -1243,7 +1243,9 @@ Adding a kind is a change to this contract and goes through this spec.
 - **API.** `GET /books/:label/step-status` adds `stepWarnings: Record<string, StepWarningView[]> |
   null` for done steps, as storage parsed them (adapted for a legacy completion), and
   `stepWarningSources: Record<string, "recorded" | "legacy" | "mixed">` for the same steps
-  (`"mixed"`: a recorded envelope with `legacyParts`). For a done `extract` step it appends
+  (`"mixed"`: a recorded envelope with `legacyParts`). For each `"mixed"` step it also returns
+  the envelope's count in `stepWarningLegacyParts: Record<string, number> | null`, so Studio
+  can state the number of parts; a step that is not `"mixed"` has no entry. For a done `extract` step it appends
   `sourceAssessmentWarning(latest node)`, computed on read, so the pill, the panel, the page
   badges, the sidebar, `GET source-assessment` and `extract-report` all count from one node,
   whichever trigger wrote it (§Lifecycle). When the book's pages are no longer the pages that
@@ -1755,8 +1757,9 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   `book-outline` (`MERGE_AUTHORITATIVE_STEPS`, `part-service.ts`), so `page-sectioning` does
   not pass through it today, and (iii) is asserted on `mergeStepCompletion`, the function the
   merge calls for each step. In all three cases the envelope's `completedAt` matches the fresh
-  `completed_at`, `legacyParts` is 1, `stepWarningSources` is `"mixed"`, the pill is amber, and
-  the popover lists the typed warnings and the older-version disclosure line. A book assembled
+  `completed_at`, `legacyParts` is 1, `stepWarningSources` is `"mixed"`,
+  `stepWarningLegacyParts` is 1, the pill is amber, and the popover lists the typed warnings
+  and the older-version disclosure line with that number. A book assembled
   only from clean legacy parts and recorded parts with no warnings reads as `"mixed"` with no
   warnings and a pill that is not amber.
 - [ ] AC-37: The source duplicate count does not follow later pruning. A synthetic book has

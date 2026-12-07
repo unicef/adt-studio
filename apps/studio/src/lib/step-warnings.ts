@@ -123,8 +123,13 @@ export function legacyCompletionNote(i18n: I18n): string {
 
 /**
  * The popover line for a step of a book assembled from parts, when an older
- * version completed some of them. The typed warnings next to it are current.
+ * version completed `count` of them. The typed warnings next to it are current.
  */
-export function mixedCompletionNote(i18n: I18n): string {
-  return i18n._(msg`Some parts of this book were completed by an older version of ADT Studio; they may not have recorded every warning.`)
+export function mixedCompletionNote(i18n: I18n, count: number): string {
+  return i18n._(msg({
+    message: plural(count, {
+      one: "# part of this book was completed by an older version of ADT Studio; it may not have recorded every warning.",
+      other: "# parts of this book were completed by an older version of ADT Studio; they may not have recorded every warning.",
+    }),
+  }))
 }

@@ -95,8 +95,11 @@ describe("describeStepWarning", () => {
   })
 
   it("AC-36: a book assembled with parts from an older version says so", () => {
-    expect(mixedCompletionNote(i18n)).toBe(
-      "Some parts of this book were completed by an older version of ADT Studio; they may not have recorded every warning.",
+    expect(mixedCompletionNote(i18n, 1)).toBe(
+      "1 part of this book was completed by an older version of ADT Studio; it may not have recorded every warning.",
+    )
+    expect(mixedCompletionNote(i18n, 3)).toBe(
+      "3 parts of this book were completed by an older version of ADT Studio; they may not have recorded every warning.",
     )
   })
 

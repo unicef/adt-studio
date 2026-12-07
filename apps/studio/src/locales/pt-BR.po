@@ -572,6 +572,9 @@ msgstr "{count, plural, one {# comentário aberto} other {# comentários abertos
 msgid "{count, plural, one {# page} other {# pages}}"
 msgstr "{count, plural, one {# página} other {# páginas}}"
 
+msgid "{count, plural, one {# part of this book was completed by an older version of ADT Studio; it may not have recorded every warning.} other {# parts of this book were completed by an older version of ADT Studio; they may not have recorded every warning.}}"
+msgstr "{count, plural, one {# parte deste livro foi concluída por uma versão anterior do ADT Studio; talvez não tenha registrado todos os avisos.} other {# partes deste livro foram concluídas por uma versão anterior do ADT Studio; talvez não tenham registrado todos os avisos.}}"
+
 msgid "{count, plural, one {a button} other {# buttons}}"
 msgstr "{count, plural, one {um botão} other {# botões}}"
 
@@ -12792,9 +12795,6 @@ msgstr "Algumas páginas precisam de um tipo de atividade e outras não passam n
 
 msgid "Some pages or sections are missing Storyboard output. Existing pages remain available."
 msgstr "Algumas páginas ou seções não têm conteúdo de Storyboard. As páginas existentes continuam disponíveis."
-
-msgid "Some parts of this book were completed by an older version of ADT Studio; they may not have recorded every warning."
-msgstr "Algumas partes deste livro foram concluídas por uma versão anterior do ADT Studio; talvez não tenham registrado todos os avisos."
 
 msgid "Some permissions are missing"
 msgstr "Algumas permissões estão faltando"

@@ -82,8 +82,10 @@ export interface StepRunRow {
   message: string | null
   /** A done step's warnings (SPEC-0021, §Step warnings); null when it has none or is not done. */
   warnings: StepWarningView[] | null
-  /** `recorded` by this app or a `legacy` completion by an older one; null when the step is not done. */
+  /** `recorded` by this app, a `legacy` completion by an older one, or `mixed` (an assembled book with legacy parts); null when the step is not done. */
   warningSource: StepWarningSource | null
+  /** For a `mixed` step of an assembled book, the number of parts an older app completed; null otherwise. */
+  legacyParts: number | null
 }
 
 export interface Storage {
