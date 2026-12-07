@@ -67,11 +67,19 @@ export class BookConfigError extends Error {
 }
 
 /** Persisted overrides for settings, with known legacy aliases normalized in
- * memory. Preserve unknown fields and never write during a read. */
+ * memory. Preserve unknown fields. An unfinished Sectioning transition is
+ * recovered first, which writes to the book; read-only callers use
+ * `loadBookConfigReadOnly`. */
 export function loadBookConfigOverrides(label: string, booksRoot: string): Record<string, unknown> | null {
+  const dir = path.join(path.resolve(booksRoot), parseBookLabel(label))
+  if (fs.existsSync(dir)) recoverSectioningTransition(dir)
+  return readBookConfigOverrides(label, booksRoot)
+}
+
+/** `config.yaml` as it is on disk. Reads only: never recovers, never writes. */
+function readBookConfigOverrides(label: string, booksRoot: string): Record<string, unknown> | null {
   const safeLabel = parseBookLabel(label)
   const dir = path.join(path.resolve(booksRoot), safeLabel)
-  if (fs.existsSync(dir)) recoverSectioningTransition(dir)
   let text: string
   try { text = fs.readFileSync(path.join(dir, "config.yaml"), "utf-8") }
   catch (error) {
@@ -93,7 +101,25 @@ export function loadBookConfig(
   booksRoot: string,
   configPath?: string
 ): AppConfig {
-  const overrides = loadBookConfigOverrides(label, booksRoot)
+  return mergeBookConfig(label, loadBookConfigOverrides(label, booksRoot), configPath)
+}
+
+/**
+ * The book's effective config for a caller that must leave the book as it is
+ * (`extract-report`). Unlike `loadBookConfig` it does not finish or roll back
+ * an unfinished Sectioning transition, so while one is waiting the Sectioning
+ * mode it returns may be the proposed one. Nothing that runs or serves a book
+ * may use it.
+ */
+export function loadBookConfigReadOnly(
+  label: string,
+  booksRoot: string,
+  configPath?: string
+): AppConfig {
+  return mergeBookConfig(label, readBookConfigOverrides(label, booksRoot), configPath)
+}
+
+function mergeBookConfig(label: string, overrides: Record<string, unknown> | null, configPath?: string): AppConfig {
   const base = loadConfig(configPath)
   if (!overrides) return base
   const parsed = AppConfig.safeParse(deepMerge(base, overrides))
