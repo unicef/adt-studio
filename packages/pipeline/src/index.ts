@@ -489,7 +489,7 @@ export {
   type BuildBrowserAccessibilityRecheckPlanOptions,
 } from "./browser-accessibility-assessment.js"
 export { mergeAccessibilityResults } from "./accessibility-assessment-shared.js"
-export { processFixedLayoutPages, isFixedLayoutBook } from "./fixed-layout-rendering.js"
+export { processFixedLayoutPages, isFixedLayoutBook, sectionFixedLayoutPage } from "./fixed-layout-rendering.js"
 export {
   getRenderSectioning,
   getRenderSectioningRow,
@@ -625,4 +625,7 @@ export { storyboardSourceWarnings, captureStoryboardSource, publishSynchronizedS
 export { assertDerivedPackageFilesAvailable } from "./packaging/derived-bundle-files.js"
 // Auto mode (issue #333): the setup recommender.
 export { recommendSetup, type RecommendSetupOptions } from "./setup-recommender/index.js"
+export * from "./storyboard-generation.js"
+
+export { captureReflowableStoryboardGeneration, captureFixedStoryboardGeneration, fingerprintStoryboardTemplate, fingerprintStoryboardReviewAssets } from "./storyboard-generation-inputs.js"
 export { assertStoryboardRestorable, storyboardGeneratedRevert } from "./storyboard-restore.js"
