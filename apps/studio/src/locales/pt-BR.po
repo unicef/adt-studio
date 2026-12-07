@@ -173,10 +173,6 @@ msgstr "{0, plural, one {# livro compartilhado usa um leitor antigo} other {# li
 msgid "{0, plural, one {# stage} other {# stages}}"
 msgstr "{0, plural, one {# etapa} other {# etapas}}"
 
-#. placeholder {0}: llmSteps.length
-msgid "{0, plural, one {# task inherits this model} other {# tasks inherit this model}}"
-msgstr "{0, plural, one {# tarefa herda este modelo} other {# tarefas herdam este modelo}}"
-
 #. placeholder {0}: reader.commentCount
 msgid "{0, plural, one {comment} other {comments}}"
 msgstr "{0, plural, one {comentário} other {comentários}}"
@@ -200,10 +196,6 @@ msgstr "{0, plural, one {O tipo de atividade da página é aceito, mas ela não 
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Revisar # comentário} other {Revisar # comentários}}"
-
-#. placeholder {0}: steps.length
-msgid "{0, plural, one {Used by # task} other {Used by # tasks}}"
-msgstr "{0, plural, one {Usado por # tarefa} other {Usado por # tarefas}}"
 
 #. placeholder {0}: lockedLang.name
 msgid "{0} — type country or Enter for base"
@@ -519,6 +511,9 @@ msgstr "{activityTotal} encontradas, nenhuma para classificar"
 msgid "{availableCount} more you can generate after import:"
 msgstr "Mais {availableCount} que você pode gerar depois de importar:"
 
+msgid "{changeCount, plural, one {# model change} other {# model changes}}"
+msgstr "{changeCount, plural, one {# alteração de modelo} other {# alterações de modelo}}"
+
 #. placeholder {0}: items.length
 msgid "{classifiedCount} of {0} classified"
 msgstr "{classifiedCount} de {0} classificadas"
@@ -651,6 +646,9 @@ msgstr "{imageCount, plural, one {# imagem será traduzida} other {# imagens ser
 msgid "{imageCount} images"
 msgstr "{imageCount} imagens"
 
+msgid "{inheritCount, plural, one {# task inherits it} other {# tasks inherit it}}"
+msgstr "{inheritCount, plural, one {# tarefa herda} other {# tarefas herdam}}"
+
 msgid "{inProgress, plural, one {# in progress} other {# in progress}}"
 msgstr "{inProgress, plural, one {# em andamento} other {# em andamento}}"
 
@@ -695,6 +693,12 @@ msgstr "Faltam {missingForCurrentStage} resultados de idioma. Execute novamente 
 
 msgid "{missingForCurrentStage} speech outputs are missing. Re-run to generate the missing items."
 msgstr "Faltam {missingForCurrentStage} resultados de fala. Execute novamente para gerar os itens ausentes."
+
+msgid "{model} does not support a reasoning effort setting. Use the default."
+msgstr "{model} não aceita configuração de esforço de raciocínio. Use o padrão."
+
+msgid "{model} does not support the {level} effort. Choose another level."
+msgstr "{model} não aceita o esforço {level}. Escolha outro nível."
 
 msgid "{name}: {setTo}"
 msgstr "{name}: {setTo}"
@@ -814,6 +818,9 @@ msgstr "{set} de {total}"
 msgid "{settled} of {total}"
 msgstr "{settled} de {total}"
 
+msgid "{shown} of {total}"
+msgstr "{shown} de {total}"
+
 msgid "{source} + {outputs} {outputs, plural, one {translation} other {translations}}"
 msgstr "{source} + {outputs} {outputs, plural, one {tradução} other {traduções}}"
 
@@ -896,6 +903,9 @@ msgstr "{toggleShortcut} para alternar"
 
 msgid "{total, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{total, plural, one {# comentário esperando} other {# comentários esperando}}"
+
+msgid "{total, plural, one {# model setting} other {# model settings}}"
+msgstr "{total, plural, one {# configuração de modelo} other {# configurações de modelo}}"
 
 msgid "{total} here"
 msgstr "{total} aqui"
@@ -3268,6 +3278,12 @@ msgstr "alternativa"
 msgid "Choose a beta release to install."
 msgstr "Escolha uma versão beta para instalar."
 
+msgid "Choose a different model for each text task."
+msgstr "Escolha um modelo diferente para cada tarefa de texto."
+
+msgid "Choose a model from a registered provider before saving."
+msgstr "Escolha um modelo de um provedor cadastrado antes de salvar."
+
 msgid "Choose a new name"
 msgstr "Escolha um novo nome"
 
@@ -4290,6 +4306,10 @@ msgstr "padrão"
 msgid "Default"
 msgstr "Padrão"
 
+#. placeholder {0}: effortLabel(inherited)
+msgid "Default · {0}"
+msgstr "Padrão · {0}"
+
 msgid "Default (from prompt)"
 msgstr "Padrão (do prompt)"
 
@@ -4328,6 +4348,9 @@ msgstr "As pastas de prompt padrão não podem ser excluídas."
 
 msgid "Default Provider"
 msgstr "Provedor padrão"
+
+msgid "Default reasoning effort"
+msgstr "Esforço de raciocínio padrão"
 
 msgid "Default Render Strategy"
 msgstr "Estratégia de renderização padrão"
@@ -5386,6 +5409,9 @@ msgstr "Vozes de TTS expressivas para narração."
 msgid "Extend"
 msgstr "Prorrogar"
 
+msgid "Extra high"
+msgstr "Muito alto"
+
 msgid "Extract"
 msgstr "Extração"
 
@@ -5733,8 +5759,8 @@ msgstr "Fonte"
 msgid "Font Analysis"
 msgstr "Análise de fontes"
 
-msgid "Font assignment, styleguide generation, and visual review also use this default unless overridden."
-msgstr "A atribuição de fontes, a geração do guia de estilo e a revisão visual também usam esse padrão, a menos que ele seja substituído."
+msgid "Font Assignment"
+msgstr "Atribuição de fontes"
 
 msgid "Fonts"
 msgstr "Fontes"
@@ -6767,8 +6793,14 @@ msgstr "Texto informativo fica melhor em uma única coluna."
 msgid "Information to look up, no tasks."
 msgstr "Informação para consultar, sem tarefas."
 
+msgid "Inherited from {sourceLabel}"
+msgstr "Herdado de {sourceLabel}"
+
 msgid "Inherited from a parent element. Choose a value here to override on this element."
 msgstr "Herdado de um elemento pai. Escolha um valor aqui para substituir neste elemento."
+
+msgid "Inherited from Settings → Models"
+msgstr "Herdado de Configurações → Modelos"
 
 msgid "Initial Page"
 msgstr "Página inicial"
@@ -7439,9 +7471,6 @@ msgstr "Segmentação de imagem por LLM"
 msgid "LLM meaningfulness filter"
 msgstr "Filtro de relevância por LLM"
 
-msgid "LLM model"
-msgstr "Modelo de LLM"
-
 msgid "LLM positions text over background images"
 msgstr "LLM posiciona texto sobre imagens de fundo"
 
@@ -7778,6 +7807,9 @@ msgstr "Correspondência"
 msgid "Math read aloud"
 msgstr "Leitura de matemática em voz alta"
 
+msgid "Max"
+msgstr "Máximo"
+
 msgid "Max height"
 msgstr "Altura máx."
 
@@ -7958,6 +7990,9 @@ msgstr "Tamanho mín. (px)"
 msgid "Min width"
 msgstr "Largura mín."
 
+msgid "Minimal"
+msgstr "Mínimo"
+
 msgid "Minimise onboarding and list-reorder animations."
 msgstr "Reduz as animações da apresentação inicial e da reordenação de listas."
 
@@ -8033,8 +8068,14 @@ msgstr "Celular"
 msgid "Model"
 msgstr "Modelo"
 
+msgid "Model default"
+msgstr "Padrão do modelo"
+
 msgid "Model overrides"
 msgstr "Substituições de modelos"
+
+msgid "Model per task"
+msgstr "Modelo por tarefa"
 
 msgid "Model reasoning"
 msgstr "Raciocínio do modelo"
@@ -8753,6 +8794,9 @@ msgstr "Nenhuma seção do Storyboard encontrada. Execute o Storyboard para gera
 msgid "No suggestions are pending save in this view."
 msgstr "Nenhuma sugestão está pendente de salvamento nesta visualização."
 
+msgid "No tasks, prompts or models match “{search}”."
+msgstr "Nenhuma tarefa, prompt ou modelo corresponde a “{search}”."
+
 msgid "No terms match your search"
 msgstr "Nenhum termo corresponde à sua busca"
 
@@ -8917,6 +8961,9 @@ msgstr "Não iniciado"
 
 msgid "Not started yet"
 msgstr "Ainda não iniciado"
+
+msgid "Not supported"
+msgstr "Não suportado"
 
 msgid "Not sure"
 msgstr "Não sei"
@@ -9535,8 +9582,8 @@ msgstr "As saídas aparecerão aqui à medida que você as gerar."
 msgid "Overall page note"
 msgstr "Nota geral da página"
 
-msgid "Override the default LLM and specialized models for this book. Empty fields inherit the platform defaults."
-msgstr "Substitua o LLM padrão e os modelos especializados para este livro. Campos vazios herdam os padrões da plataforma."
+msgid "Override the models and reasoning effort for this book, task by task. Empty fields inherit Settings → Models; a value set here wins over it, even when the global setting changes later."
+msgstr "Substitua os modelos e o esforço de raciocínio deste livro, tarefa por tarefa. Campos vazios herdam Configurações → Modelos; um valor definido aqui prevalece, mesmo quando a configuração global mudar depois."
 
 msgid "Overview"
 msgstr "Visão geral"
@@ -10147,18 +10194,6 @@ msgstr "Posicionando os pins…"
 
 msgid "Platform"
 msgstr "Plataforma"
-
-msgid "Platform default"
-msgstr "Padrão da plataforma"
-
-msgid "Platform default: {platformImageModel}"
-msgstr "Padrão da plataforma: {platformImageModel}"
-
-msgid "Platform default: {platformLlmModel}"
-msgstr "Padrão da plataforma: {platformLlmModel}"
-
-msgid "Platform default: {platformSpeechModel}"
-msgstr "Padrão da plataforma: {platformSpeechModel}"
 
 msgid "Play a sound"
 msgstr "Tocar um som"
@@ -10847,6 +10882,12 @@ msgstr "Realista / Foto"
 
 msgid "Rearranging atoms of HTML..."
 msgstr "Reorganizando os átomos de HTML..."
+
+msgid "Reasoning effort"
+msgstr "Esforço de raciocínio"
+
+msgid "Reasoning effort for {label}"
+msgstr "Esforço de raciocínio de {label}"
 
 msgid "Rebuild"
 msgstr "Reconstruir"
@@ -11947,6 +11988,12 @@ msgstr "Buscar livros compartilhados"
 
 msgid "Search style guides..."
 msgstr "Buscar guias de estilo..."
+
+msgid "Search tasks, prompts or models"
+msgstr "Pesquisar tarefas, prompts ou modelos"
+
+msgid "Search tasks, prompts or models…"
+msgstr "Pesquisar tarefas, prompts ou modelos…"
 
 msgid "Search terms or definitions…"
 msgstr "Buscar termos ou definições…"
@@ -13235,6 +13282,9 @@ msgstr "Estilo:"
 msgid "Styleguide"
 msgstr "Guia de estilo"
 
+msgid "Styleguide Generation"
+msgstr "Geração do guia de estilo"
+
 msgid "Styleguide Preview"
 msgstr "Prévia do guia de estilo"
 
@@ -13368,6 +13418,9 @@ msgstr "Idioma de destino"
 msgid "Target model"
 msgstr "Modelo de destino"
 
+msgid "Task"
+msgstr "Tarefa"
+
 msgid "Task complete"
 msgstr "Tarefa concluída"
 
@@ -13376,6 +13429,9 @@ msgstr "A tarefa falhou"
 
 msgid "Task failed: {taskError}"
 msgstr "Falha na tarefa: {taskError}"
+
+msgid "Task models updated."
+msgstr "Modelos por tarefa atualizados."
 
 msgid "Task Running"
 msgstr "Tarefa em execução"
@@ -13391,6 +13447,9 @@ msgstr "Padrões de modelos específicos por tarefa atualizados."
 
 msgid "Tasks Running"
 msgstr "Tarefas em execução"
+
+msgid "Tasks set to GPT-6.1 Sol use this model instead while it isn't an OpenAI model."
+msgstr "Tarefas configuradas com GPT-6.1 Sol usam este modelo enquanto ele não for um modelo da OpenAI."
 
 msgid "Teaching the pixels new tricks..."
 msgstr "Ensinando novos truques aos pixels..."
@@ -14277,12 +14336,6 @@ msgstr "Estas páginas do PDF já mostram uma página dupla inteira, então cada
 msgid "These stages are optional. They don't depend on each other — run any of them in any order once the core pipeline is complete."
 msgstr "Essas etapas são opcionais. Elas não dependem umas das outras — execute qualquer uma em qualquer ordem após a conclusão do pipeline principal."
 
-msgid "These tasks inherit the default LLM unless their own settings specify another model."
-msgstr "Essas tarefas herdam o LLM padrão, a menos que suas próprias configurações especifiquem outro modelo."
-
-msgid "These tasks require specialized models and do not inherit the default LLM above."
-msgstr "Essas tarefas exigem modelos especializados e não herdam o LLM padrão acima."
-
 msgid "These values reflect either the saved book override or the latest packaged defaults."
 msgstr "Estes valores refletem a substituição salva do livro ou os padrões do último empacotamento."
 
@@ -15050,11 +15103,11 @@ msgstr "Não foi possível carregar as configurações da lista de verificação
 msgid "Unable to load the default LLM."
 msgstr "Não foi possível carregar o LLM padrão."
 
-msgid "Unable to load the model settings."
-msgstr "Não foi possível carregar as configurações de modelos."
-
 msgid "Unable to load the provider list. Check that the local API is running, then refresh."
 msgstr "Não foi possível carregar a lista de provedores. Verifique se a API local está em execução e atualize."
+
+msgid "Unable to load the task models."
+msgstr "Não foi possível carregar os modelos por tarefa."
 
 msgid "Unable to load the task-specific model defaults."
 msgstr "Não foi possível carregar os padrões de modelos específicos por tarefa."
@@ -15085,6 +15138,9 @@ msgstr "Não foi possível atualizar as substituições de modelos do livro."
 
 msgid "Unable to update the default LLM."
 msgstr "Não foi possível atualizar o LLM padrão."
+
+msgid "Unable to update the task models."
+msgstr "Não foi possível atualizar os modelos por tarefa."
 
 msgid "Unable to update the task-specific model defaults."
 msgstr "Não foi possível atualizar os padrões de modelos específicos por tarefa."
@@ -15364,6 +15420,12 @@ msgstr "Use “Página dupla” para livros impressos diagramados em páginas du
 
 msgid "Use the + between pages to place the quiz"
 msgstr "Use o + entre as páginas para posicionar o questionário"
+
+msgid "Use the default LLM"
+msgstr "Usar o LLM padrão"
+
+msgid "Use the default LLM for {label}"
+msgstr "Usar o LLM padrão em {label}"
 
 msgid "Use the entire latest saved activity instead of this draft."
 msgstr "Use toda a última atividade salva em vez deste rascunho."
@@ -15703,6 +15765,9 @@ msgstr "Publicação web"
 
 msgid "Web Rendering"
 msgstr "Renderização web"
+
+msgid "Web Rendering (overlay)"
+msgstr "Renderização web (sobreposição)"
 
 msgid "WebPub"
 msgstr "WebPub"

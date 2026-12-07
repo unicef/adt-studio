@@ -281,7 +281,7 @@ render_strategies:
 ```
 
 Notes:
-- The visual-review model is currently fixed in code (`DEFAULT_VISUAL_REVIEW_MODEL_ID` in `packages/pipeline/src/visual-review.ts`).
+- The visual-review model comes from `visual_review.model`, then `default_model`, then `DEFAULT_VISUAL_REVIEW_MODEL_ID` (`resolveVisualReviewModelId` in `packages/pipeline/src/visual-review.ts`). Its effort comes from `visual_review.reasoning_effort`, then the strategy's `visual_refinement.reasoning_effort`, then `default_reasoning_effort`.
 - Debug screenshots referenced from LLM logs are stored as files in `books/{label}/.debug-images/`.
 
 ### LLM Prompt Templates (`prompts/*.liquid`)
