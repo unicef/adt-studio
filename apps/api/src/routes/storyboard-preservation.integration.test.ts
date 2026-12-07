@@ -483,3 +483,75 @@ it.each(["null", "absent"].flatMap(missing => ["automatic", "unprune", "typed"].
     expect(renderPage).toHaveBeenCalledTimes(2)
   }
 })
+
+
+it.each([false, true])("SB-AC-6.6; SB-AC-6.10: prune, ordinary rerun, unprune fills selected missing owner despite old HTML (legacy=%s)", async legacy => {
+  const id = "p3"
+  if (legacy) {
+    const s = store()
+    s.putNodeData("web-rendering", id, { source: "ai", sections: output(id, 3, "Historical ownerless").sections.map(({ sectionId: _id, ...section }) => ({ ...section, html: "<section>Historical</section>" })) })
+    s.close()
+  }
+  const initial = history(id)
+  const save = (tree: PageSectioningOutput, baseVersion: number) => app.request(`/books/${label}/pages/${id}/storyboard`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sectioning: tree, baseVersion, renderingInSync: true }) })
+  const pruned = source(id, 3)
+  pruned.sections[1].isPruned = true
+  expect((await save(pruned, 1)).status).toBe(200)
+  renderPage.mockImplementation(async ({ sectioning }: { sectioning: PageSectioningOutput }) => ({ sections: sectioning.sections.flatMap((section, index) => section.isPruned ? [] : [{ sectionId: section.sectionId, sectionIndex: index, sectionType: section.sectionType, reasoning: "", html: `<section data-section-id="${section.sectionId}">Generated ${section.sectionId}</section>` }]) }))
+  expect((await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", pageErrorPolicy: "stop" })).status).toBe(200)
+  await vi.waitFor(() => expect(service.getStatus(label).active).toBeNull(), { timeout: 10_000 })
+  const selected = history(id).at(-1)!.data as WebRenderingOutput
+  expect(selected.sections.map(s => s.sectionId)).toEqual(["p3_sec001", "p3_sec003"])
+  const unpruned = source(id, 3)
+  expect((await save(unpruned, state().pages.find(p => p.pageId === id)!.sourceVersion)).status).toBe(200)
+  const beforeFill = history(id)
+  renderPage.mockClear()
+  const response = await post(`pages/${id}/re-render?sectionIndex=1`, { origin: { kind: "unprune", scope: "section" }, targetSectionId: "p3_sec002" })
+  expect(response.status, await response.clone().text()).toBe(200)
+  expect(renderPage).toHaveBeenCalledTimes(1)
+  const final = history(id).at(-1)!.data as WebRenderingOutput
+  expect(final.sections.find(s => s.sectionId === "p3_sec002")!.html).toContain("Generated p3_sec002")
+  expect(final.sections.filter(s => s.sectionId !== "p3_sec002")).toEqual(selected.sections)
+  expect(final.source).toBe(selected.source)
+  expect(history(id).slice(0, beforeFill.length)).toEqual(beforeFill)
+  expect(history(id).slice(0, initial.length)).toEqual(initial)
+})
+
+it("SB-AC-5; SB-AC-7: restore without storyboardConsent refuses before changing the selected output or history", async () => {
+  const s = store()
+  const generated = s.putNodeData("web-rendering", "p1", { ...output("p1", 1, "Generated"), source: "ai" })
+  const manual = s.putNodeData("web-rendering", "p1", { ...output("p1", 1, "Manual"), source: "manual" })
+  s.close()
+  const before = history("p1")
+  const response = await post("versions/web-rendering/p1/restore", { version: generated, baseVersion: manual })
+  expect(response.status).toBe(409)
+  expect(await response.json()).toMatchObject({ error: expect.stringContaining("STORYBOARD_INPUT_CHANGED") })
+  const reopened = store()
+  try { expect(reopened.getSelectedNodeVersion("web-rendering", "p1")).toBe(manual) } finally { reopened.close() }
+  expect(history("p1")).toEqual(before)
+})
+
+it.each([false, true].flatMap(cross => ["baseVersion", "storyboardConsent"].map(field => ({ cross, field }))))("SB-AC-5: $cross merge names missing $field without mutating output", async ({ cross, field }) => {
+  const before = [history("p1"), history("p2")]
+  const payload: Record<string, unknown> = { baseVersion: 1, targetBaseVersion: 1, storyboardConsent: consent("merge", cross ? ["p1", "p2"] : ["p1"], cross ? ["p1_sec003", "p2_sec001"] : ["p1_sec001", "p1_sec002"]) }
+  delete payload[field]
+  const response = await post(`pages/p1/sections/${cross ? 2 : 0}/${cross ? "merge-cross-page" : "merge"}?direction=next`, payload)
+  expect(response.status).toBe(400)
+  expect(await response.json()).toMatchObject({ error: expect.stringContaining(field) })
+  expect([history("p1"), history("p2")]).toEqual(before)
+})
+
+it.each(["ownerless", "duplicate", "malformed", "blank"])("SB-AC-6.7: selected %s output refuses unprune without provider or history changes", async kind => {
+  const s = store()
+  const sibling = output("p3", 3, "Retained").sections[0]
+  const sections = kind === "ownerless" ? [{ ...sibling, sectionId: undefined, html: "<section>Unowned</section>" }]
+    : kind === "duplicate" ? [sibling, sibling]
+    : kind === "blank" ? [sibling, { ...output("p3", 3, "").sections[1], html: "" }] : []
+  s.putNodeData("web-rendering", "p3", kind === "malformed" ? { invalid: true } : { source: "manual", sections })
+  s.close()
+  const before = history("p3")
+  const response = await post("pages/p3/re-render?sectionIndex=1", { origin: { kind: "unprune", scope: "section" }, targetSectionId: "p3_sec002" })
+  expect(response.status).toBe(409)
+  expect(renderPage).not.toHaveBeenCalled()
+  expect(history("p3")).toEqual(before)
+})

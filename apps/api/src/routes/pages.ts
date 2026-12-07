@@ -2755,7 +2755,7 @@ export function createPageRoutes(
     const renderingInSync = c.req.query("renderingInSync") === "1"
 
     const guard = AuthoredSaveGuard.extend({ storyboardConsent: StoryboardConsent }).safeParse(await c.req.json().catch(() => ({})))
-    if (!guard.success) throw new HTTPException(400, { message: "baseVersion is required for structural edits" })
+    if (!guard.success) throw new HTTPException(400, { message: `Invalid merge request: ${guard.error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join("; ")}` })
     const storage = createBookStorage(safeLabel, booksDir)
     try {
       assertNoActivePipelineRun(storage)
@@ -2932,7 +2932,7 @@ export function createPageRoutes(
     }
     const { direction } = parsedQuery.data
     const guard = AuthoredSaveGuard.extend({ storyboardConsent: StoryboardConsent, targetBaseVersion: z.number().int().nonnegative().optional() }).safeParse(await c.req.raw.clone().json().catch(() => ({})))
-    if (!guard.success) throw new HTTPException(400, { message: "baseVersion is required for structural edits" })
+    if (!guard.success) throw new HTTPException(400, { message: `Invalid merge request: ${guard.error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`).join("; ")}` })
     const storage = createBookStorage(safeLabel, booksDir)
     try {
       assertNoActivePipelineRun(storage)

@@ -37,6 +37,7 @@ const state = vi.hoisted(() => ({
   protection: vi.fn(),
   merge: vi.fn(),
   mergeCross: vi.fn(),
+  page: vi.fn(),
   generateBatch: vi.fn(),
   tasks: [] as import("@/api/client").TaskInfoResponse[],
   aiEdit: vi.fn(),
@@ -64,7 +65,7 @@ vi.mock("@lingui/core/macro", () => ({
 }))
 vi.mock("@/api/client", () => ({
   BASE_URL: "/api",
-  api: { mergeSectionCrossPage: state.mergeCross, reRenderPages: state.generateBatch, mergeSection: state.merge, getStepStatus: state.protection, getActiveConfig: async () => ({}), saveStoryboard: state.save, cloneSection: state.clone, reRenderPage: state.generate, aiEditSection: state.aiEdit },
+  api: { getPage: state.page, mergeSectionCrossPage: state.mergeCross, reRenderPages: state.generateBatch, mergeSection: state.merge, getStepStatus: state.protection, getActiveConfig: async () => ({}), saveStoryboard: state.save, cloneSection: state.clone, reRenderPage: state.generate, aiEditSection: state.aiEdit },
 }))
 vi.mock("@tanstack/react-query", async importOriginal => {
   const actual = await importOriginal<typeof import("@tanstack/react-query")>()
@@ -1021,6 +1022,7 @@ it("SB-AC-8.5; SB-AC-8.7: a later cross-page task failure shows whole-page recov
   const page = fixture()
   state.protection.mockResolvedValue({ storyboardProtection: { inputReceipt: "a".repeat(64), layoutSwitch: false,
     pages: ["pg001", "pg002"].map((pageId, index) => ({ pageId, pageNumber: index + 1, exists: true, classification: "manual", renderingVersion: 1, sourceVersion: 1, treeVersion: 0, activityVersion: 0, sectionIds: [`${pageId}_sec001`] })) } })
+  state.page.mockResolvedValue({ ...page, pageId: "pg002", sectioningTree: { ...page.sectioningTree!, sections: [{ ...page.sectioningTree!.sections[0], sectionId: "pg002_sec001" }] } })
   state.mergeCross.mockResolvedValue({ sourcePageId: "pg001", targetPageId: "pg002", continuations: [] })
   state.generateBatch.mockResolvedValue({ taskId: "cross-late" })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -1037,5 +1039,29 @@ it("SB-AC-8.5; SB-AC-8.7: a later cross-page task failure shows whole-page recov
     state.storyboardRunning = true
     mounted.rerender(view())
     await waitFor(() => expect(screen.queryByText(recovery)).toBeNull())
+  } finally { cleanup(); client.clear() }
+})
+
+it.each(["source-sibling", "target-sibling", "ordinary-same", "custom-same"])("SB-AC-8.1; SB-AC-8.6: detail merge includes applicable activity loss (%s)", async kind => {
+  state.realQuery = true
+  const page = fixture(), neighbor = fixture()
+  neighbor.pageId = "pg002"
+  for (const [item, id] of [[page, "pg001"], [neighbor, "pg002"]] as const) item.sectioningTree!.sections = [1, 2, 3].map(n => ({ ...item.sectioningTree!.sections[0], sectionId: `${id}_sec00${n}`, sectionType: "text_only" }))
+  const cross = kind.endsWith("sibling")
+  if (cross) (kind === "source-sibling" ? page : neighbor).sectioningTree!.sections[1].sectionType = "activity_custom"
+  else page.sectioningTree!.sections[1].sectionType = kind === "custom-same" ? "activity_custom" : "activity_multiple_choice"
+  for (const item of [page, neighbor]) item.rendering!.sections = item.sectioningTree!.sections.map((section, sectionIndex) => ({ sectionId: section.sectionId, sectionIndex, sectionType: section.sectionType, reasoning: "fixture", html: "<section>Saved</section>" }))
+  state.page.mockResolvedValue(neighbor)
+  state.protection.mockResolvedValue({ storyboardProtection: { inputReceipt: "a".repeat(64), layoutSwitch: false,
+    pages: [page, neighbor].map((item, index) => ({ pageId: item.pageId, pageNumber: index + 1, exists: true, classification: "manual", renderingVersion: 1, sourceVersion: 1, treeVersion: 0, activityVersion: 0, sectionIds: item.sectioningTree!.sections.map(s => s.sectionId) })) } })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  try {
+    render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={cross ? 2 : 0} page={page} /></FloatingSaveProvider></QueryClientProvider>)
+    await act(async () => { if (cross) state.panel.onMergeCrossPage("next"); else state.panel.onMergeSection("next") })
+    const dialog = await screen.findByRole("dialog")
+    expect(dialog.textContent).toContain("Page 1 has manual edits")
+    expect(dialog.textContent?.includes("will discard custom activities' interactive grading scripts")).toBe(cross)
+    expect(dialog.textContent?.includes("activity's layout and answer key")).toBe(kind === "ordinary-same")
+    expect(state.merge).not.toHaveBeenCalled(); expect(state.mergeCross).not.toHaveBeenCalled()
   } finally { cleanup(); client.clear() }
 })

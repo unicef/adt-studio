@@ -10628,6 +10628,18 @@ msgstr "Re-render section"
 msgid "Re-render this section"
 msgstr "Re-render this section"
 
+msgid "Re-rendering both pages may change the activities' layouts and answer keys."
+msgstr "Re-rendering both pages may change the activities' layouts and answer keys."
+
+msgid "Re-rendering both pages will discard custom activities' interactive grading scripts. To keep them, edit via \"View HTML source\" instead of merging."
+msgstr "Re-rendering both pages will discard custom activities' interactive grading scripts. To keep them, edit via \"View HTML source\" instead of merging."
+
+msgid "Re-rendering the combined section may change the activity's layout and answer key."
+msgstr "Re-rendering the combined section may change the activity's layout and answer key."
+
+msgid "Re-rendering the combined section will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
+msgstr "Re-rendering the combined section will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
+
 msgid "Re-rendering..."
 msgstr "Re-rendering..."
 
@@ -14064,6 +14076,9 @@ msgstr "The saved content changed. Your draft is retained. Refresh and review th
 
 msgid "The saved translation review is stale. Run Review again for the visible translations."
 msgstr "The saved translation review is stale. Run Review again for the visible translations."
+
+msgid "The section could not be updated or rendered. Reload the page and try again. Saved content stays in history."
+msgstr "The section could not be updated or rendered. Reload the page and try again. Saved content stays in history."
 
 msgid "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 msgstr "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."

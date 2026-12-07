@@ -16,6 +16,8 @@ vi.mock("@lingui/react/macro", () => ({
 const updateSectioning = vi.fn(async () => ({ version: 2 }))
 const cloneSection = vi.fn(async () => ({ version: 2 }))
 const getPage = vi.fn()
+const protection = vi.fn()
+vi.mock("@/hooks/use-storyboard-protection", () => ({ useStoryboardProtection: () => protection }))
 const queryClient = { invalidateQueries: vi.fn(async () => {}), setQueryData: vi.fn() }
 vi.mock("@/api/client", async (original) => ({
   ...await original<typeof import("@/api/client")>(),
@@ -101,13 +103,15 @@ vi.mock("@/hooks/use-fixed-layout", () => ({
 vi.mock("../../components/CascadeResetDialog", () => ({
   CascadeResetDialog: ({
     title,
+    description,
     onConfirm,
   }: {
     title: React.ReactNode
+    description?: React.ReactNode
     onConfirm: () => void
   }) => (
     <div data-testid="cascade-dialog">
-      {title}
+      {title}{description}
       <button type="button" onClick={onConfirm}>confirm operation</button>
     </div>
   ),
@@ -136,8 +140,8 @@ vi.mock("@/components/section-tree-editor/SectionTreeEditor", () => ({
 }))
 
 vi.mock("@/components/pipeline/stages/storyboard/components/SectionActionsDropdown", () => ({
-  SectionActionsDropdown: ({ onClone }: { onClone: () => void }) => (
-    <button type="button" onClick={onClone}>duplicate section</button>
+  SectionActionsDropdown: ({ onClone, onMerge, onMergeCrossPage }: { onClone: () => void; onMerge: (direction: "next") => void; onMergeCrossPage: (direction: "next") => void }) => (
+    <><button type="button" onClick={onClone}>duplicate section</button><button onClick={() => onMerge("next")}>merge section</button><button onClick={() => onMergeCrossPage("next")}>merge pages</button></>
   ),
 }))
 
@@ -274,5 +278,25 @@ describe("SectioningPageDetail — save confirmation", () => {
 
     expect(editButton.disabled).toBe(false)
     expect(typeSelect.getAttribute("data-disabled")).toBe("false")
+  })
+})
+
+describe("Sectioning merge disclosure integration", () => {
+  afterEach(cleanup)
+  it.each([false, true])("SB-AC-8.1; SB-AC-8.6: selected page detail reaches the guarded activity confirmation (cross=%s)", async cross => {
+    const own = structuredClone(page), neighbor = structuredClone(page)
+    for (const [item, id] of [[own, "bk_p1"], [neighbor, "bk_p2"]] as const) {
+      item.pageId = id
+      item.versions = { ...item.versions, rendering: 1 }
+      item.sectioningTree!.sections = [1, 2].map(n => ({ ...item.sectioningTree!.sections[0], sectionId: `${id}_sec00${n}` }))
+    }
+    ;(cross ? neighbor : own).sectioningTree!.sections[1].sectionType = cross ? "activity_custom" : "activity_multiple_choice"
+    getPage.mockResolvedValue(neighbor)
+    protection.mockResolvedValue({ inputReceipt: "receipt", layoutSwitch: false, pages: [own, neighbor].map((item, i) => ({ pageId: item.pageId, pageNumber: i + 1, exists: true, classification: "manual", sourceVersion: 1, renderingVersion: 1, sectionIds: item.sectioningTree!.sections.map(section => section.sectionId) })) })
+    render(<SectioningPageDetail bookLabel="bk" pageId="bk_p1" page={own} navigationExtra={null} navigationArrows={null} hasNextPage />)
+    fireEvent.click(screen.getAllByText(cross ? "merge pages" : "merge section")[cross ? 1 : 0])
+    const dialog = await screen.findByTestId("cascade-dialog")
+    expect(dialog.textContent).toContain("Page 1 has manual edits")
+    expect(dialog.textContent).toContain(cross ? "will discard custom activities' interactive grading scripts" : "activity's layout and answer key")
   })
 })

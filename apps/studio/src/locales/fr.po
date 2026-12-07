@@ -10630,6 +10630,18 @@ msgstr "Re-rendre la section"
 msgid "Re-render this section"
 msgstr "Re-rendre cette section"
 
+msgid "Re-rendering both pages may change the activities' layouts and answer keys."
+msgstr "Un nouveau rendu des deux pages peut modifier la mise en page et les corrigés des activités."
+
+msgid "Re-rendering both pages will discard custom activities' interactive grading scripts. To keep them, edit via \"View HTML source\" instead of merging."
+msgstr "Un nouveau rendu des deux pages supprimera les scripts de notation interactive des activités personnalisées. Pour les conserver, modifiez le contenu via « Voir le code source HTML » au lieu de fusionner."
+
+msgid "Re-rendering the combined section may change the activity's layout and answer key."
+msgstr "Un nouveau rendu de la section fusionnée peut modifier la mise en page et le corrigé de l’activité."
+
+msgid "Re-rendering the combined section will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
+msgstr "Un nouveau rendu de la section fusionnée supprimera le script de notation interactive de l’activité personnalisée. Pour le conserver, modifiez le contenu via « Voir le code source HTML » au lieu de fusionner."
+
 msgid "Re-rendering..."
 msgstr "Re-rendu en cours..."
 
@@ -14066,6 +14078,9 @@ msgstr "Le contenu enregistré a changé. Votre brouillon est conservé. Actuali
 
 msgid "The saved translation review is stale. Run Review again for the visible translations."
 msgstr "La révision de traduction enregistrée est obsolète. Relancez Réviser pour les traductions visibles."
+
+msgid "The section could not be updated or rendered. Reload the page and try again. Saved content stays in history."
+msgstr "La section n’a pas pu être mise à jour ou rendue. Rechargez la page et réessayez. Le contenu enregistré reste dans l’historique."
 
 msgid "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 msgstr "La section a été modifiée après la conversion — utilisez « Reconstruire depuis la page » pour actualiser les étapes."
