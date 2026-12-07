@@ -39,6 +39,7 @@ it("requires an explicit publication-guard decision for every new application se
     "rate_limit",
     "remove_watermarks",
     "reviewer_validation",
+    "setup_assistant_model",
     "speech",
     "split_mode",
     "spread_mode",
