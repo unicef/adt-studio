@@ -1,5 +1,6 @@
 export { indexPreservedEntries, isProtectedContent, stampManualEdits, mergePreservingManual } from "./manual-edits.js"
 export { classifyStoryboardRendering, storyboardRenderingExists, storyboardContentEqual, stampStoryboardRendering, protectImportedStoryboard, markStoryboardMerge, assertStoryboardSnapshotConsent, planStoryboardWork } from "./storyboard-preservation.js"
+export { readStoryboardProtection, assertStoryboardConsent, selectStoryboardPages, assertStoryboardRenderRequest, assertStoryboardSettingsConsent } from "./storyboard-admission.js"
 
 export {
   type Progress,
@@ -624,3 +625,4 @@ export { storyboardSourceWarnings, captureStoryboardSource, publishSynchronizedS
 export { assertDerivedPackageFilesAvailable } from "./packaging/derived-bundle-files.js"
 // Auto mode (issue #333): the setup recommender.
 export { recommendSetup, type RecommendSetupOptions } from "./setup-recommender/index.js"
+export { assertStoryboardRestorable, storyboardGeneratedRevert } from "./storyboard-restore.js"
