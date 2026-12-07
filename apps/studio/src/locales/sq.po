@@ -164,8 +164,8 @@ msgid "{0, plural, one {# problem found} other {# problems found}}"
 msgstr "{0, plural, one {# problem u gjet} other {# probleme u gjetën}}"
 
 #. placeholder {0}: chat.left
-#~ msgid "{0, plural, one {# question left} other {# questions left}}"
-#~ msgstr "{0, plural, one {ka mbetur # pyetje} other {kanë mbetur # pyetje}}"
+msgid "{0, plural, one {# question left} other {# questions left}}"
+msgstr "{0, plural, one {ka mbetur # pyetje} other {kanë mbetur # pyetje}}"
 
 #. placeholder {0}: thread.replyCount
 msgid "{0, plural, one {# reply} other {# replies}}"
@@ -1723,8 +1723,8 @@ msgstr "Shto libër"
 msgid "Add Book"
 msgstr "Shto Libër"
 
-#~ msgid "Add Book assistant"
-#~ msgstr "Asistenti i Shto libër"
+msgid "Add Book assistant"
+msgstr "Asistenti i Shto libër"
 
 msgid "Add Book steps"
 msgstr "Hapat e shtimit të librit"
@@ -2309,6 +2309,9 @@ msgstr "Përgjigjet që shfaqen në aktivitete."
 msgid "Answers to write or mark in the book."
 msgstr "Përgjigje për t'u shkruar ose shënuar në libër."
 
+msgid "Answers your questions when the assistant can't pick a page layout on its own. Leave empty to use the default LLM."
+msgstr "U përgjigjet pyetjeve tuaja kur asistenti nuk mund ta zgjedhë vetë paraqitjen e faqeve. Lëreni bosh për të përdorur LLM-në e parazgjedhur."
+
 msgid "Any content type"
 msgstr "Çdo lloj përmbajtjeje"
 
@@ -2461,12 +2464,21 @@ msgstr "Inteligjenca artificiale"
 msgid "Aside"
 msgstr "Shënim anësor"
 
+msgid "Ask"
+msgstr "Pyet"
+
 msgid "Ask AI to edit..."
 msgstr "Kërko nga AI të redaktojë..."
+
+msgid "Ask something else…"
+msgstr "Pyetni diçka tjetër…"
 
 #. placeholder {0}: chat.left
 #~ msgid "Ask something else… ({0} questions left)"
 #~ msgstr "Pyet diçka tjetër… (kanë mbetur {0} pyetje)"
+
+msgid "Ask something else… ({left})"
+msgstr "Pyetni diçka tjetër… ({left})"
 
 #~ msgid "Ask something else… (1 question left)"
 #~ msgstr "Pyet diçka tjetër… (ka mbetur 1 pyetje)"
@@ -2494,6 +2506,9 @@ msgstr "I caktuar"
 
 msgid "Assignment evidence"
 msgstr "Dëshmitë e caktimit"
+
+msgid "Assistant model saved"
+msgstr "Modeli i asistentit u ruajt"
 
 msgid "at least {storage}"
 msgstr "të paktën {storage}"
@@ -4048,6 +4063,9 @@ msgstr "Nuk u arrit të niset {0}: {detail}"
 msgid "Could not start {0}."
 msgstr "Nuk u arrit të niset {0}."
 
+msgid "Couldn’t answer. Check your AI provider and try again."
+msgstr "Përgjigjja dështoi. Kontrolloni ofruesin e IA-së dhe provoni përsëri."
+
 msgid "Couldn't apply the spreads — please try again."
 msgstr "Nuk mund të aplikohej faqet e përbashkëta — ju lutem provoni përsëri."
 
@@ -4090,11 +4108,17 @@ msgstr "Nuk u arrit shërbimi juaj i ndarjes"
 msgid "Couldn't restore v{version}. Please try again."
 msgstr "Nuk u rikthye dot v{version}. Ju lutemi provoni përsëri."
 
+msgid "Couldn't save the assistant model"
+msgstr "Modeli i asistentit nuk u ruajt dot"
+
 msgid "Couldn't save the credentials in this browser. Check that site storage is allowed, then try again."
 msgstr "Kredencialet nuk u ruajtën në këtë shfletues. Kontrolloni që ruajtja e sajtit të jetë e lejuar dhe provoni sërish."
 
 msgid "Couldn't save the glossary. Your draft is kept; check for newer changes before trying again."
 msgstr "Fjalorthi nuk mund të ruhej. Drafti juaj është ruajtur; kontrolloni nëse ka ndryshime më të reja përpara se të provoni përsëri."
+
+msgid "Couldn’t take that question. Shorten it and try again."
+msgstr "Kjo pyetje nuk u pranua. Shkurtojeni dhe provoni përsëri."
 
 msgid "Counting occurrences…"
 msgstr "Po numërohen ndodhitë…"
@@ -4366,8 +4390,8 @@ msgid "Default LLM"
 msgstr "LLM-ja e parazgjedhur"
 
 #. placeholder {0}: query.data.defaultModel
-#~ msgid "Default LLM ({0})"
-#~ msgstr "LLM-ja e parazgjedhur ({0})"
+msgid "Default LLM ({0})"
+msgstr "LLM-ja e parazgjedhur ({0})"
 
 msgid "Default LLM updated."
 msgstr "LLM-ja e parazgjedhur u përditësua."
@@ -13842,6 +13866,9 @@ msgstr "Arkivi duhet të përmbajë një bazë të dhënash projekti dhe PDF-në
 msgid "The assistant is new and can get a suggestion wrong, so look over each one."
 msgstr "Asistenti është i ri dhe mund të gabojë në ndonjë sugjerim, ndaj kontrolloni secilin."
 
+msgid "The assistant's answer couldn't be read."
+msgstr "Përgjigja e asistentit nuk u lexua dot."
+
 msgid "The back cover of the book."
 msgstr "Kapaku i pasëm i librit."
 
@@ -14120,8 +14147,8 @@ msgstr "Mesazhi përmban titullin, lidhjen dhe kodin."
 msgid "The model detects bounding boxes so each visual element can be stored and laid out separately."
 msgstr "Modeli zbulон kufijtë e elementeve vizualë që çdo element mund të ruhet dhe të vendoset veçmas."
 
-#~ msgid "The model that answers your questions when the assistant can't pick a page layout."
-#~ msgstr "Modeli që u përgjigjet pyetjeve tuaja kur asistenti nuk mund të zgjedhë paraqitjen e faqeve."
+msgid "The model that answers your questions when the assistant can't pick a page layout."
+msgstr "Modeli që u përgjigjet pyetjeve tuaja kur asistenti nuk mund të zgjedhë paraqitjen e faqeve."
 
 msgid "The name of this book in your library. Use letters, numbers, dots, dashes and underscores, with no spaces."
 msgstr "Emri i këtij libri në bibliotekën tuaj. Përdorni shkronja, numra, pika, viza dhe nënvizime, pa hapësira."
@@ -14890,6 +14917,9 @@ msgstr "Ky kuiz nuk është më në libër — mund të jetë hequr pasi lexuesi
 msgid "This quiz will be removed from the book. You can still restore it from the version history."
 msgstr "Ky test do të hiqet nga libri. Mund ta rikthesh nga historia e versioneve."
 
+msgid "This reading of the PDF has expired, so I can’t answer more questions. Upload the PDF again to ask more."
+msgstr "Ky lexim i PDF-së ka skaduar, ndaj nuk mund t’u përgjigjem më pyetjeve. Ngarko sërish PDF-në për të pyetur më shumë."
+
 msgid "This record was changed or recreated; older evidence cannot restore it"
 msgstr "Ky regjistrim është ndryshuar ose rikrijuar; provat më të vjetra nuk mund ta rikthejnë"
 
@@ -15292,6 +15322,9 @@ msgstr "Faqet nuk mund të ngarkohen. Rifreskoni dhe provoni përsëri."
 msgid "Unable to load reviewer checklist settings."
 msgstr "Nuk mund të ngarkohen cilësimet e listës së kontrollit të rishikuesit."
 
+msgid "Unable to load the assistant model."
+msgstr "Modeli i asistentit nuk u ngarkua dot."
+
 msgid "Unable to load the default LLM."
 msgstr "LLM-ja e parazgjedhur nuk mund të ngarkohej."
 
@@ -15574,7 +15607,9 @@ msgid "Use \"{trimmedQuery}\""
 msgstr "Përdor \"{trimmedQuery}\""
 
 #. {0} is a page layout's name, as the screen shows it
+#. {0} is a page layout's name, as the screen shows it
 #. placeholder {0}: name(shown.strategy)
+#. placeholder {0}: name(suggestion)
 msgid "Use {0}"
 msgstr "Përdor {0}"
 
@@ -16274,6 +16309,9 @@ msgstr "dje"
 msgid "You are about to install {0}. Books or settings edited with a newer version may not work as expected. Back up your books before continuing."
 msgstr "Jeni gati të instaloni {0}. Librat ose cilësimet e redaktuara me një version më të ri mund të mos funksionojnë siç pritet. Bëni kopje rezervë të librave para se të vazhdoni."
 
+msgid "You asked:"
+msgstr "Ju pyetët:"
+
 msgid "You can change it later"
 msgstr "Mund ta ndryshosh më vonë"
 
@@ -16352,6 +16390,9 @@ msgstr "Po testoni një version të hershëm."
 
 msgid "You've edited since this version — update once the service is back."
 msgstr "Keni bërë ndryshime që nga ky version — përditësoni sapo shërbimi të rikthehet."
+
+msgid "You’ve reached the question limit for this chat."
+msgstr "Keni arritur kufirin e pyetjeve për këtë bisedë."
 
 msgid "You've told me enough."
 msgstr "Tani kam mjaft informacion për të zgjedhur."
