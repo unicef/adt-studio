@@ -307,6 +307,10 @@ export async function runVisualReviewLoop(
       seenRevisions.add(fingerprint)
       html = cleaned
     } else {
+      // A successful provider transport is not an accepted HTML revision. Keep
+      // the attempt in logs, but prevent this candidate from becoming the
+      // accepted exact-key response if the page later publishes last-valid HTML.
+      reviewResult.discardCache?.()
       pendingValidationFeedback =
         "Your previous revision failed structural validation with these errors:\n" +
         check.errors.map((e) => `- ${e}`).join("\n") +

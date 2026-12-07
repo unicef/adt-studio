@@ -26,14 +26,16 @@ export interface FontsCacheFetchers {
   fetchBytes?: FetchBytes
 }
 
-async function defaultFetchText(url: string): Promise<string> {
-  const res = await fetch(url, { headers: { "User-Agent": WOFF2_UA } })
+async function defaultFetchText(url: string, signal?: AbortSignal): Promise<string> {
+  signal?.throwIfAborted()
+  const res = await fetch(url, { headers: { "User-Agent": WOFF2_UA }, signal })
   if (!res.ok) throw new Error(`GET ${url} → ${res.status}`)
   return res.text()
 }
 
-async function defaultFetchBytes(url: string): Promise<Buffer> {
-  const res = await fetch(url, { headers: { "User-Agent": WOFF2_UA } })
+async function defaultFetchBytes(url: string, signal?: AbortSignal): Promise<Buffer> {
+  signal?.throwIfAborted()
+  const res = await fetch(url, { headers: { "User-Agent": WOFF2_UA }, signal })
   if (!res.ok) throw new Error(`GET ${url} → ${res.status}`)
   return Buffer.from(await res.arrayBuffer())
 }
@@ -307,12 +309,19 @@ export async function ensureBookGoogleFontsCached(
   storage: Storage,
   cacheDir: string,
   fetchers: FontsCacheFetchers = {},
+  signal?: AbortSignal,
 ): Promise<EnsureCachedResult> {
+  signal?.throwIfAborted()
   const registry = readBookFontRegistry(storage)
   const googleFamilies = registry.fonts.filter((f) => f.source === "google").map((f) => f.family)
   if (googleFamilies.length === 0) return { cached: [], failed: [] }
 
-  const result = await ensureGoogleFontsCached(googleFamilies, cacheDir, fetchers)
+  const result = await ensureGoogleFontsCached(googleFamilies, cacheDir, {
+    fetchText: fetchers.fetchText ?? (url => defaultFetchText(url, signal)),
+    fetchBytes: fetchers.fetchBytes ?? (url => defaultFetchBytes(url, signal)),
+  })
+  // Download failure is optional; cancellation must not become a registry write.
+  signal?.throwIfAborted()
 
   let changed = false
   for (const font of registry.fonts) {

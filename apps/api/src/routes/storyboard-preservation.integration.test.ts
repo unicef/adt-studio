@@ -16,13 +16,13 @@ import { errorHandler } from "../middleware/error-handler.js"
 import type { TaskExecutor, TaskService } from "../services/task-service.js"
 
 const { renderPage } = vi.hoisted(() => ({ renderPage: vi.fn() }))
-vi.mock("@adt/pipeline", async original => ({ ...await original<typeof import("@adt/pipeline")>(), renderPage }))
+vi.mock("@adt/pipeline", async original => ({ ...await original<typeof import("@adt/pipeline")>(), renderPage, renderOrdinaryStoryboardPage: async (_state: unknown, ...args: Parameters<typeof import("@adt/pipeline")["renderPage"]>) => ({ rendering: await renderPage(...args), reused: false, retainedSectionIds: [] }) }))
 let root: string, config: string, prompts: string, app: Hono
 let service: ReturnType<typeof createStageService>
 let bus: ReturnType<typeof createBookEventBus>
 const label = "preservation"
 const store = () => createBookStorage(label, root)
-const source = (id: string, n: number): PageSectioningOutput => ({ source: "ai", reasoning: "", sections: [1, 2, 3].map(i => ({ sectionId: `${id}_sec00${i}`, sectionType: "text_only", pageNumber: n, isPruned: false, nodes: [], backgroundColor: "white", textColor: "black" })) })
+const source = (id: string, n: number): PageSectioningOutput => ({ source: "ai", reasoning: "", sections: [1, 2, 3].map(i => ({ sectionId: `${id}_sec00${i}`, sectionType: "text_only", pageNumber: n, isPruned: false, nodes: [{ nodeId: `${id}_t${i}`, role: "text", text: `Text ${i}`, isPruned: false }], backgroundColor: "white", textColor: "black" })) })
 const output = (id: string, n: number, text: string): WebRenderingOutput => ({ sections: source(id, n).sections.map((s, i) => ({ sectionId: s.sectionId, sectionIndex: i, sectionType: s.sectionType, reasoning: "", html: `<section data-section-id="${s.sectionId}">${text}</section>` })) })
 function state() { const s = store(); try { return readStoryboardProtection(s, label, root, config, prompts) } finally { s.close() } }
 function history(id: string) { const s = store(); try { return s.getAllNodeVersions("web-rendering", id) } finally { s.close() } }
@@ -42,6 +42,7 @@ async function merge(id: string, index: number, cross = false) {
 }
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "storyboard-preservation-http-")); prompts = path.join(root, "prompts"); fs.mkdirSync(prompts)
+  fs.writeFileSync(path.join(prompts, "web_generation_html.liquid"), "fixture prompt")
   config = path.join(root, "config.yaml"); fs.writeFileSync(config, "default_model: ollama:tinyllama\nstructure_types: {}\nrole_types: {}\nconcurrency: 1\n")
   const s = store()
   for (let n = 1; n <= 3; n++) {
@@ -86,7 +87,7 @@ it.each(["reflowable", "fixed"].flatMap(layout => [[false, false], [true, false]
   }
 })
 
-it("SB-AC-8.3; SB-AC-8.4; SB-AC-9: cross-page merge, chained same-page merge, then continuation fills both pages from committed source", async () => {
+it("AC-20h: SB-AC-8.3; SB-AC-8.4; SB-AC-9: cross-page merge, chained same-page merge, then continuation fills both pages from committed source", async () => {
   const before = [history("p1"), history("p2")]
   const cross = await merge("p1", 2, true)
   expect(cross.continuations).toHaveLength(2)
@@ -114,7 +115,7 @@ it("SB-AC-8.3; SB-AC-8.4; SB-AC-9: cross-page merge, chained same-page merge, th
   }
 })
 
-it("SB-AC-6.2; SB-AC-8.6: local same-page merge continuation retains imported protection and unrelated siblings", async () => {
+it("AC-20g: SB-AC-6.2; SB-AC-8.6: local same-page merge continuation retains imported protection and unrelated siblings", async () => {
   const s = store(); s.putNodeData("web-rendering", "p2", { ...output("p2", 2, "Imported"), imported: true }); s.close()
   const response = await merge("p2", 0)
   const request = response.continuations[0]
@@ -210,7 +211,7 @@ it("SB-AC-7; SB-AC-12: unsafe fixed history returns its own localizable refusal 
 })
 
 
-it("SB-AC-5; SB-AC-6.3: absent indexed origin stays automatic while explicit user intent stays distinct", async () => {
+it("AC-21: AC-22e: SB-AC-5; SB-AC-6.3: absent indexed origin stays automatic while explicit user intent stays distinct", async () => {
   const { prepareStoryboardRenderRequests } = await import("../services/page-edit-service.js")
   const bound = consent("section", ["p1"], ["p1_sec001"])
   const s = store()

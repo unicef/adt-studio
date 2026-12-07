@@ -1,3 +1,6 @@
+import { createStoryboardGenerationRun } from "./storyboard-generation-run.js"
+import { readStoryboardProtection, selectStoryboardPages, renderOrdinaryStoryboardPage } from "@adt/pipeline"
+import type { LLMCacheAccess } from "@adt/llm"
 import { collectQuizPages } from "@adt/pipeline"
 import { OUTPUT_KIND_TO_STAGE, type OutputIdentity } from "@adt/types"
 import { outputRunReview } from "./output-run-review.js"
@@ -40,8 +43,6 @@ import {
   figureExtractionFlags,
   resolveFigureExtractionMode,
   resolveFontsCacheDir,
-  buildBookFontsPromptContext,
-  readTypography,
   ensureBookGoogleFontsCached,
   extractMetadata,
   buildMetadataConfig,
@@ -57,9 +58,6 @@ import {
   resolvePageDirection,
   loadBookConfig,
   renderPage,
-  buildRenderStrategyResolver,
-  collectReferencedImageIds,
-  collectSourcePageImages,
   createTemplateEngine,
   // Proof step imports
   captionPageImages,
@@ -158,7 +156,6 @@ import {
 } from "@adt/pipeline"
 import type { BookOutlineConfig, PageSectioningConfig, TranslationConfig, ProviderRouting, MeaningfulnessConfig, CroppingConfig, SegmentationConfig, VisualRefinementDeps } from "@adt/pipeline"
 import type { ElevenLabsVoiceSettingsOverrides } from "@adt/llm"
-import { loadStyleguideContent } from "./styleguide.js"
 import { createTTSSynthesizer, createAzureTTSSynthesizer, createGeminiTTSSynthesizer, createElevenLabsTTSSynthesizer } from "@adt/llm"
 import type { TTSSynthesizer } from "@adt/llm"
 import { PIPELINE, STAGE_ORDER, PositionedTextOutput, ImageClassificationOutput, isTtsExcluded, voiceSlotEntryId, resolveEntryVoiceSlot, sortSpeechEntries } from "@adt/types"
@@ -1791,7 +1788,31 @@ async function runStoryboardStep(
 
   const baseStorage = createBookStorage(label, booksDir)
   let publication: ReturnType<typeof createStoryboardPublication>
-  try { publication = createStoryboardPublication(baseStorage, label, booksDir, configPath, { promptsDir, consent: options.storyboardConsent }) } catch (err) { baseStorage.close(); throw err }
+  let generation: ReturnType<typeof createStoryboardGenerationRun>
+  let snapshot: ReturnType<typeof readStoryboardProtection>
+  let renderingStarted = false
+  const startRendering = () => {
+    if (!renderingStarted) progress.emit({ type: "step-start", step: "web-rendering" })
+    renderingStarted = true
+  }
+  try {
+    snapshot = readStoryboardProtection(baseStorage, label, booksDir, configPath, promptsDir)
+    // Retry optional font downloads even when the last accepted rendering is
+    // current. Admit first, then select rendering work. This maintenance
+    // neither renders nor makes model calls.
+    if (snapshot.targetLayout === "reflowable" && selectStoryboardPages(snapshot, options.storyboardConsent).length) {
+      baseStorage.assertHistoryEvidence?.()
+      // The stage service already exposes the active job. Leave the prior
+      // step completion intact until actual rendering work is selected.
+      await ensureBookGoogleFontsCached(baseStorage, resolveFontsCacheDir(booksDir), {}, options.signal)
+      options.signal?.throwIfAborted()
+      snapshot = readStoryboardProtection(baseStorage, label, booksDir, configPath, promptsDir)
+    }
+    generation = createStoryboardGenerationRun({ storage: baseStorage, label, booksDir, promptsDir, configPath,
+      webAssetsDir, credentials: buildLLMCredentials(options), signal: options.signal, snapshot })
+    publication = createStoryboardPublication(baseStorage, label, booksDir, configPath, { promptsDir,
+      consent: options.storyboardConsent, eligibleAi: generation.eligibleAi, accept: generation.accept })
+  } catch (err) { baseStorage.close(); throw err }
   const finishPublication = () => {
     try { publication.publish() }
     catch (error) {
@@ -1807,6 +1828,12 @@ async function runStoryboardStep(
 
   try {
     const config = loadBookConfig(label, booksDir, configPath)
+    if (!publication.work.length) {
+      startRendering()
+      finishPublication()
+      progress.emit({ type: "step-complete", step: "web-rendering" })
+      return
+    }
 
     if (isFixedLayoutBook(config)) {
       const pages = storage.getPages()
@@ -1818,12 +1845,21 @@ async function runStoryboardStep(
       // already produced by the sectioning stage, so we don't re-emit its
       // progress here (that would wrongly re-mark the sectioning stage running).
       console.log(`[stage-run] ${label}: fixed-layout rendering for ${totalPages} pages`)
-      progress.emit({ type: "step-start", step: "web-rendering" })
+      startRendering()
       const { processFixedLayoutPages } = await import("@adt/pipeline")
       if (options.signal?.aborted) throw new RunCancelledError()
       const imageUrlPrefix = `/api/books/${label}/images`
       const unavailable: string[] = []
-      await processFixedLayoutPages({ ...storage, getPages: () => publication.activePages }, imageUrlPrefix, publication.work.map(p => p.pageId), {
+      const preparedIds: string[] = []
+      for (const page of pages) {
+        if (options.signal?.aborted) throw new RunCancelledError()
+        try { generation.prepare(page.pageId); preparedIds.push(page.pageId) }
+        catch {
+          unavailable.push(page.pageId)
+          progress.emit({ type: "step-progress", step: "web-rendering", message: `STORYBOARD_PAGE_INPUT_MISSING: ${page.pageId}` })
+        }
+      }
+      await processFixedLayoutPages({ ...storage, getPages: () => publication.activePages }, imageUrlPrefix, preparedIds, {
         signal: options.signal,
         onPage: (id) => {
           if (options.signal?.aborted) throw new RunCancelledError()
@@ -1842,17 +1878,6 @@ async function runStoryboardStep(
       console.log(`[stage-run] ${label}: fixed-layout rendering complete`)
       return
     }
-
-    const styleguideContent = loadStyleguideContent(
-      config.styleguide,
-      configPath,
-      booksDir,
-      label,
-    )
-
-    // Render config is always needed
-    const resolveRenderConfig = buildRenderStrategyResolver(config)
-    const pageDirection = resolvePageDirection(resolveBookLanguage(storage, config), config.output_languages)
 
     // Shared infrastructure for LLM calls
     const cacheDir = path.join(path.resolve(booksDir), label, ".cache")
@@ -1886,19 +1911,21 @@ async function runStoryboardStep(
 
     // Create render model resolver (cached factory)
     const renderModels = new Map<string, LLMModel>()
-    const resolveRenderModel = (modelId: string): LLMModel => {
-      const existing = renderModels.get(modelId)
+    const resolveRenderModel = (modelId: string, cacheAccess?: LLMCacheAccess, engine = promptEngine): LLMModel => {
+      const key = `${cacheAccess?.operationId ?? "infrastructure"}:${modelId}`
+      const existing = renderModels.get(key)
       if (existing) return existing
       const model = createLLMModel({
         modelId,
         cacheDir,
-        promptEngine,
+        promptEngine: engine,
+        cacheAccess,
         rateLimiter,
         onLog: onLlmLog,
         providerCredentials: llmCredentials,
         signal: options.signal,
       })
-      renderModels.set(modelId, model)
+      renderModels.set(key, model)
       return model
     }
 
@@ -1928,9 +1955,6 @@ async function runStoryboardStep(
     const pages = storage.getPages()
     const totalPages = pages.length
     const effectiveConcurrency = config.concurrency ?? 32
-    // Book typography (editable size-per-role map) — resolve once, share with all pages.
-    const typography = readTypography(storage)
-
     console.log(
       `[stage-run] ${label}: rendering storyboard for ${totalPages} pages (concurrency=${effectiveConcurrency})`
     )
@@ -1940,11 +1964,7 @@ async function runStoryboardStep(
     // step-progress event, i.e. after the first page has completed its full
     // render + visual-refinement loop — which reads as a minutes-long
     // "Starting…" on slow or retry-heavy models.
-    progress.emit({ type: "step-start", step: "web-rendering" })
-
-    // Font registry maintenance is an admitted book write, not staged page
-    // output. Keep the publication wrapper restricted to HTML/tree pairs.
-    await ensureBookGoogleFontsCached(baseStorage, resolveFontsCacheDir(booksDir))
+    startRendering()
 
     let completedRendering = 0
     const failedPages: FailedPage[] = []
@@ -1978,73 +1998,27 @@ async function runStoryboardStep(
           const sectioning = parsedSectioning.data
           assertReflowableSectioning(sectioning)
 
-          const imageClassificationRow = storage.getLatestNodeData(
-            "image-filtering",
-            page.pageId
-          )
-          const imageClassification = (imageClassificationRow?.data as ImageClassificationOutput) ?? { images: [] }
-          const unprunedImageIds = imageClassificationRow
-            ? imageClassification.images.filter((img) => !img.isPruned).map((img) => img.imageId)
-            : storage.getPageImages(page.pageId).map((img) => img.imageId)
-
-          const pageDims = new Map(
-            storage.getPageImages(page.pageId).map((img) => [img.imageId, { width: img.width, height: img.height }])
-          )
-          const renderImages = new Map<string, { base64: string; width?: number; height?: number }>()
-          for (const imageId of unprunedImageIds) {
-            if (options.signal?.aborted) throw new RunCancelledError()
-            // Images added to this page in Extract from another page keep
-            // their own page_id, so they are not in pageDims.
-            const dims = pageDims.get(imageId) ?? storage.getImageDimensions(imageId)
-            renderImages.set(imageId, { base64: storage.getImageBase64(imageId), width: dims?.width, height: dims?.height })
-          }
-          // Sections can reference images extracted on other pages (cross-page
-          // merges, images added from another page) — those are not in this
-          // page's image-filtering output, so pull them in by walking the tree.
-          for (const imageId of collectReferencedImageIds(sectioning.sections)) {
-            if (renderImages.has(imageId)) continue
-            try {
-              const dims = storage.getImageDimensions(imageId)
-              renderImages.set(imageId, { base64: storage.getImageBase64(imageId), width: dims?.width ?? undefined, height: dims?.height ?? undefined })
-            } catch {
-              // Image file no longer exists — leave it out; the renderer emits
-              // the URL reference without pixels.
-            }
-          }
-
-          if (options.signal?.aborted) throw new RunCancelledError()
-          const pageImageBase64 = storage.getPageImageBase64(page.pageId)
-          // Page images for content merged in from other pages (cross-page
-          // merges) — per-section provenance recorded in sourcePageIds.
-          const sourcePageImages = collectSourcePageImages(
-            sectioning.sections,
-            (id) => storage.getPageImageBase64(id)
-          )
-
-          console.log(`[stage-run] ${label}: rendering ${page.pageId}`)
-          const renderResult = await renderPage(
-            {
-              label,
-              pageId: page.pageId,
-              pageImageBase64,
-              sectioning: sectioning,
-              images: renderImages,
-              sourcePageImages,
-              styleguide: styleguideContent,
-              bookFonts: buildBookFontsPromptContext(storage),
-              typography,
-              pageDirection,
-            },
-            resolveRenderConfig,
-            resolveRenderModel,
-            templateEngine,
-            visualRefinement,
-            { signal: options.signal },
-          )
+          const prepared = generation.prepare(page.pageId)
+          if (prepared.captured.kind !== "reflowable") throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Rendering layout changed.")
+          const captured = prepared.captured
+          const scopedModel = (modelId: string) => resolveRenderModel(modelId, prepared.session.cache, captured.promptEngine)
+          const refinement = visualRefinement ? { ...visualRefinement,
+            llmModel: scopedModel(config.default_model ?? DEFAULT_VISUAL_REVIEW_MODEL_ID) } : undefined
+          const mayReuse = !snapshot.layoutSwitch && snapshot.pages.find(item => item.pageId === page.pageId)?.classification === "ai" &&
+            !options.storyboardConsent?.pages.some(item => item.pageId === page.pageId)
+          const result = mayReuse
+            ? await renderOrdinaryStoryboardPage({ recipe: captured.recipe, rendering: prepared.rendering,
+              renderingVersion: prepared.renderingVersion, evidence: prepared.evidence },
+              captured.input, captured.resolveConfig, scopedModel, templateEngine, refinement, { signal: options.signal })
+            : { rendering: await renderPage(captured.input, captured.resolveConfig, scopedModel, templateEngine, refinement, { signal: options.signal }),
+              reused: false, retainedSectionIds: [] }
+          const renderResult = result.rendering
           if (options.signal?.aborted) throw new RunCancelledError()
           // Publication retires the positioned tree atomically with this HTML.
           storage.putNodeData("web-rendering", page.pageId, renderResult)
-          publication.publishPage(page.pageId)
+          generation.releaseInputs(page.pageId)
+          publication.publishPage(page.pageId, renderResult.sections.flatMap(section =>
+            section.sectionId && !result.retainedSectionIds.includes(section.sectionId) ? [section.sectionId] : []))
           completedRendering++
           progress.emit({
             type: "step-progress",
@@ -2061,6 +2035,7 @@ async function runStoryboardStep(
             )
           }
           publication.discardPage(page.pageId)
+          generation.discard(page.pageId)
           await reportPageFailure(pageFailureDeps, progress, "web-rendering", page.pageId, err)
         }
       },
@@ -2078,6 +2053,7 @@ async function runStoryboardStep(
     finishPageStep(progress, "web-rendering", pageFailureDeps)
     console.log(`[stage-run] ${label}: storyboard complete`)
   } finally {
+    generation.discard()
     if (visualRefinement) {
       await visualRefinement.screenshotRenderer.close()
     }

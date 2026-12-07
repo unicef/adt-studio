@@ -106,6 +106,7 @@ describe("runVisualReviewLoop", () => {
 
   it("keeps current html when revision fails validation", async () => {
     let call = 0
+    const discardInvalidCandidate = vi.fn()
     const fakeModel: LLMModel = {
       renderPrompt: async () => [{ role: "system", content: "You are a reviewer." }],
       generateObject: async <T>() => {
@@ -117,6 +118,7 @@ describe("runVisualReviewLoop", () => {
               reasoning: "bad structure",
               content: "<div>Not a section</div>",
             } as T,
+            discardCache: discardInvalidCandidate,
           } as GenerateObjectResult<T>
         }
         return {
@@ -157,6 +159,7 @@ describe("runVisualReviewLoop", () => {
 
     expect(result.approved).toBe(true)
     expect(result.html).toBe(initialHtml)
+    expect(discardInvalidCandidate).toHaveBeenCalledOnce()
   })
 
   it("keeps original turn and latest two turns in conversation history", async () => {

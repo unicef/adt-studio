@@ -1,3 +1,6 @@
+import { createStoryboardGenerationRun } from "./storyboard-generation-run.js"
+import { readStoryboardProtection, selectStoryboardPages } from "./storyboard-admission.js"
+import { renderOrdinaryStoryboardPage } from "./storyboard-reuse.js"
 import { setTimeout as sleep } from "node:timers/promises"
 import { collectQuizPages } from "./quiz-generation.js"
 import { putSourceNodeData, withSourceGenerationTracking, captureSourceGeneration, publishSourceGeneration } from "./source-generation-state.js"
@@ -52,10 +55,8 @@ import { ImageClassificationOutput, PageSectioningOutput, isTtsExcluded, voiceSl
 import { extractPDF, figureExtractionFlags, resolveFigureExtractionMode } from "./pdf-extraction.js"
 import {
   resolveFontsCacheDir,
-  buildBookFontsPromptContext,
   ensureBookGoogleFontsCached,
 } from "./fonts-bundle.js"
-import { readTypography } from "./typography.js"
 import { extractMetadata, buildMetadataConfig } from "./metadata-extraction.js"
 import { generateBookSummary, buildBookSummaryConfig } from "./book-summary.js"
 import {
@@ -85,7 +86,7 @@ import {
 } from "./image-meaningfulness.js"
 import { cropPageImages, applyCrops, buildCroppingConfig, getCroppedImageId } from "./image-cropping.js"
 import { segmentPageImages, applySegmentation, segmentBoundsOnPage, buildSegmentationConfig, getSegmentedImageId } from "./image-segmentation.js"
-import { renderPage, buildRenderStrategyResolver, collectReferencedImageIds, collectSourcePageImages } from "./web-rendering.js"
+import { renderPage } from "./web-rendering.js"
 import { translatePageTree, buildTranslationConfig } from "./translation.js"
 import { createTemplateEngine } from "./render-template.js"
 import { captionPageImages, buildCaptionConfig, collectCaptionImageIds, groupGlossaryImageIdsByPage } from "./image-captioning.js"
@@ -306,7 +307,6 @@ async function runAdmittedFullPipeline(
     const meaningfulnessConfig = buildMeaningfulnessConfig(config)
     const segmentationConfig = buildSegmentationConfig(config)
     const croppingConfig = buildCroppingConfig(config)
-    const resolveRenderConfig = buildRenderStrategyResolver(config)
     const captionConfig = buildCaptionConfig(config)
 
     // Build executors
@@ -693,126 +693,81 @@ async function runAdmittedFullPipeline(
 
     executors.set("web-rendering", async (p) => {
       options.signal?.throwIfAborted()
-      const publication = createStoryboardPublication(storage, label, booksRoot, configPath, { promptsDir })
-      const renderingStorage = publication.storage
-      if (isFixedLayout) {
-        // Fixed-layout: build the positioned tree (into `fixed-layout-sectioning`)
-        // and render from it. Driven off positioned-text + image-filtering; no
-        // LLM call. `page-sectioning` (semantic) is left intact.
-        const imageUrlPrefix = `/api/books/${label}/images`
+      let snapshot = readStoryboardProtection(storage, label, booksRoot, configPath, promptsDir)
+      if (!isFixedLayout && selectStoryboardPages(snapshot).length) {
+        storage.assertHistoryEvidence?.()
+        await ensureBookGoogleFontsCached(storage, resolveFontsCacheDir(booksRoot), {}, options.signal)
+        options.signal?.throwIfAborted()
+        snapshot = readStoryboardProtection(storage, label, booksRoot, configPath, promptsDir)
+      }
+      // CLI fresh extraction has no section-trial action. It still reads the
+      // durable accepted overlay and uses the same input/publication contract.
+      const generation = createStoryboardGenerationRun({ storage, label, booksDir: booksRoot, configPath,
+        promptsDir, templatesDir, cacheDir, signal: options.signal, snapshot })
+      try {
+        const publication = createStoryboardPublication(storage, label, booksRoot, configPath, { promptsDir,
+          eligibleAi: generation.eligibleAi, accept: generation.accept })
+        const renderingStorage = publication.storage
+        if (!publication.work.length) return
         const unavailable: string[] = []
-        await processFixedLayoutPages({ ...renderingStorage, getPages: () => publication.activePages }, imageUrlPrefix, publication.work.map(p => p.pageId), {
-          signal: options.signal,
-          onPage: (id) => { options.signal?.throwIfAborted(); publication.publishPage(id) },
-          onUnavailable: (id) => { unavailable.push(id); p.emit({ type: "step-progress", step: "web-rendering", message: missingStoryboardInputMessage([id]) }) },
-        })
+        if (isFixedLayout) {
+          const targets: string[] = []
+          for (const page of renderingStorage.getPages()) {
+            options.signal?.throwIfAborted()
+            try { generation.prepare(page.pageId); targets.push(page.pageId) } catch {
+              unavailable.push(page.pageId)
+              p.emit({ type: "step-progress", step: "web-rendering", message: missingStoryboardInputMessage([page.pageId]) })
+            }
+          }
+            await processFixedLayoutPages({ ...renderingStorage, getPages: () => publication.activePages },
+            `/api/books/${label}/images`, targets, {
+              signal: options.signal,
+              onPage: id => { options.signal?.throwIfAborted(); publication.publishPage(id) },
+              onUnavailable: id => { unavailable.push(id); p.emit({ type: "step-progress", step: "web-rendering", message: missingStoryboardInputMessage([id]) }) },
+            })
+        } else {
+          const pages = renderingStorage.getPages()
+          await processItems(pages, effectiveConcurrency, async page => {
+            options.signal?.throwIfAborted()
+            const tree = PageSectioningOutput.safeParse(renderingStorage.getLatestNodeData("page-sectioning", page.pageId)?.data)
+            if (!tree.success) {
+              unavailable.push(page.pageId)
+              p.emit({ type: "step-progress", step: "web-rendering", message: missingStoryboardInputMessage([page.pageId]) })
+              return
+            }
+            assertReflowableSectioning(tree.data)
+            const prepared = generation.prepare(page.pageId)
+            if (prepared.captured.kind !== "reflowable") throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Rendering layout changed.")
+            const captured = prepared.captured
+            const models = new Map<string, LLMModel>()
+            const model = (modelId: string) => {
+              let value = models.get(modelId)
+              if (!value) {
+                value = createLLMModel({ modelId, cacheDir, cacheAccess: prepared.session.cache, promptEngine: captured.promptEngine,
+                  rateLimiter, logLevel, onLog: onLlmLog, signal: options.signal })
+                models.set(modelId, value)
+              }
+              return value
+            }
+            const mayReuse = !snapshot.layoutSwitch && snapshot.pages.find(item => item.pageId === page.pageId)?.classification === "ai"
+            const result = mayReuse
+              ? await renderOrdinaryStoryboardPage({ recipe: captured.recipe, rendering: prepared.rendering,
+                renderingVersion: prepared.renderingVersion, evidence: prepared.evidence }, captured.input, captured.resolveConfig, model,
+                templateEngine, undefined, { signal: options.signal })
+              : { rendering: await renderPage(captured.input, captured.resolveConfig, model, templateEngine, undefined, { signal: options.signal }),
+                retainedSectionIds: [] as string[] }
+            options.signal?.throwIfAborted()
+            renderingStorage.putNodeData("web-rendering", page.pageId, result.rendering)
+            generation.releaseInputs(page.pageId)
+            publication.publishPage(page.pageId, result.rendering.sections.flatMap(section =>
+              section.sectionId && !result.retainedSectionIds.includes(section.sectionId) ? [section.sectionId] : []))
+            p.emit({ type: "step-progress", step: "web-rendering", message: page.pageId, page: pages.indexOf(page) + 1, totalPages: pages.length })
+          })
+        }
         options.signal?.throwIfAborted()
         publication.publish()
         if (unavailable.length) throw new Error(missingStoryboardInputMessage(unavailable))
-        p.emit({ type: "step-progress", step: "web-rendering", message: "fixed-layout pages" })
-        return
-      }
-
-      await ensureBookGoogleFontsCached(storage, resolveFontsCacheDir(booksRoot))
-
-      const renderModels = new Map<string, LLMModel>()
-      const resolveRenderModel = (modelId: string): LLMModel => {
-        let model = renderModels.get(modelId)
-        if (!model) {
-          model = getModel(modelId)
-          renderModels.set(modelId, model)
-        }
-        return model
-      }
-      const pages = renderingStorage.getPages()
-      const totalPages = pages.length
-      // Resolve once per book — every page shares the same typography.
-      const typography = readTypography(renderingStorage)
-      const unavailable: string[] = []
-      await processItems(pages, effectiveConcurrency, async (page) => {
-        options.signal?.throwIfAborted()
-        let sectioning: PageSectioningOutput
-        let imageClassification: ImageClassificationOutput
-        try {
-          const tree = PageSectioningOutput.safeParse(renderingStorage.getLatestNodeData("page-sectioning", page.pageId)?.data)
-          const images = ImageClassificationOutput.safeParse(renderingStorage.getLatestNodeData("image-filtering", page.pageId)?.data)
-          if (!tree.success || !images.success) {
-            unavailable.push(page.pageId)
-            p.emit({ type: "step-progress", step: "web-rendering", message: missingStoryboardInputMessage([page.pageId]) })
-            return
-          }
-          sectioning = tree.data
-          imageClassification = images.data
-        } catch (error) {
-          if (!(error instanceof SyntaxError)) throw error
-          unavailable.push(page.pageId)
-          p.emit({ type: "step-progress", step: "web-rendering", message: missingStoryboardInputMessage([page.pageId]) })
-          return
-        }
-        assertReflowableSectioning(sectioning)
-        const unprunedImageIds = imageClassification.images
-          .filter((img) => !img.isPruned)
-          .map((img) => img.imageId)
-        const pageDims = new Map(renderingStorage.getPageImages(page.pageId).map((img) => [img.imageId, { width: img.width, height: img.height }]))
-        const renderImages = new Map<string, { base64: string; width?: number; height?: number }>()
-        for (const imageId of unprunedImageIds) {
-          // Images added to this page in Extract from another page keep
-          // their own page_id, so they are not in pageDims.
-          const dims = pageDims.get(imageId) ?? renderingStorage.getImageDimensions(imageId)
-          renderImages.set(imageId, { base64: renderingStorage.getImageBase64(imageId), width: dims?.width, height: dims?.height })
-        }
-        // Sections can reference images extracted on other pages (cross-page
-        // merges, images added from another page) — those are not in this
-        // page's image-filtering output, so pull them in by walking the tree.
-        for (const imageId of collectReferencedImageIds(sectioning.sections)) {
-          if (renderImages.has(imageId)) continue
-          try {
-            const dims = renderingStorage.getImageDimensions(imageId)
-            renderImages.set(imageId, { base64: renderingStorage.getImageBase64(imageId), width: dims?.width ?? undefined, height: dims?.height ?? undefined })
-          } catch {
-            // Image file no longer exists — leave it out; the renderer emits
-            // the URL reference without pixels.
-          }
-        }
-        const pageImageBase64 = renderingStorage.getPageImageBase64(page.pageId)
-        // Page images for content merged in from other pages (cross-page
-        // merges) — per-section provenance recorded in sourcePageIds.
-        const sourcePageImages = collectSourcePageImages(
-          sectioning.sections,
-          (id) => renderingStorage.getPageImageBase64(id)
-        )
-        const result = await renderPage(
-          {
-            label,
-            pageId: page.pageId,
-            pageImageBase64,
-            sectioning: sectioning,
-            images: renderImages,
-            sourcePageImages,
-            bookFonts: buildBookFontsPromptContext(renderingStorage),
-            typography,
-            pageDirection: resolvePageDirection(getLanguage(storage, config), config.output_languages),
-          },
-          resolveRenderConfig,
-          resolveRenderModel,
-          templateEngine,
-          undefined,
-          { signal: options.signal },
-        )
-        options.signal?.throwIfAborted()
-        renderingStorage.putNodeData("web-rendering", page.pageId, result)
-        publication.publishPage(page.pageId)
-        p.emit({
-          type: "step-progress",
-          step: "web-rendering",
-          message: page.pageId,
-          page: pages.indexOf(page) + 1,
-          totalPages,
-        })
-      })
-      options.signal?.throwIfAborted()
-      publication.publish()
-      if (unavailable.length) throw new Error(missingStoryboardInputMessage(unavailable))
+      } finally { generation.discard() }
     })
 
     // ── Quizzes stage ───────────────────────────────────────────
