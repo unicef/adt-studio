@@ -126,6 +126,12 @@ export const DefaultModelConfig = z.object({
 })
 export type DefaultModelConfig = z.infer<typeof DefaultModelConfig>
 
+/** The Add Book assistant's model (PUT /config/setup-assistant-model): a model id, or null to use the default model. */
+export const SetupAssistantModelConfig = z.object({
+  model: LLMModelId.nullable(),
+})
+export type SetupAssistantModelConfig = z.infer<typeof SetupAssistantModelConfig>
+
 export const SpecializedModelDefaultsConfig = z.object({
   imageGeneration: LLMModelId,
   speechGeneration: SpeechGenerationModelId,
@@ -282,6 +288,8 @@ export const AppConfig = z
     default_model: LLMModelId.optional(),
     default_image_generation_model: LLMModelId.optional(),
     default_speech_generation_model: SpeechGenerationModelId.optional(),
+    /** Model the Add Book assistant answers free questions with (the Look step's chat). Unset: default_model. */
+    setup_assistant_model: LLMModelId.optional(),
     /** Model the base (un-suffixed) prompt templates target. Defaults to
      *  DEFAULT_BASE_PROMPT_MODEL_ID. Steps on this model skip variant lookup. */
     base_prompt_model: LLMModelId.optional(),

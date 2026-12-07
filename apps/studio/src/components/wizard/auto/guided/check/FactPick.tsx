@@ -1,14 +1,17 @@
+import type { ReactNode } from "react"
 import { useLingui } from "@lingui/react/macro"
 import type { SetupFact, SetupRecommendation } from "@adt/types"
 import { FACT_OPTIONS, settingsTouchedBy } from "../../engine/answers"
+import { exercisesYesNo } from "./exercises"
 import { FACT_SHORT, SETTING_NAME } from "../../engine/words"
 import { PreviewChoices } from "../shared/PreviewChoices"
 import { lookOf } from "../shared/screens/look"
 import type { Answers } from "../shared/useAnswers"
 import { factArt } from "../shared/art/ConceptArt"
 import { FACT_HINT, plainTitle, QUESTION_SHORT } from "../shared/words"
-import { Picture, PICTURE, SurePick } from "./SurePick"
+import { Picture, PICTURE, QUESTION, QUESTION_STACKED, SurePick } from "./SurePick"
 import { CompactOptionsContext } from "../shared/optionsLayout"
+import { useCheckSays, WizardReply } from "./WizardReply"
 
 /**
  * One fact on a Check screen. Sure (the engine didn't ask): its pick highlighted, the others under
@@ -17,29 +20,33 @@ import { CompactOptionsContext } from "../shared/optionsLayout"
  */
 export function FactPick({ rec, fact, chat, file, sets, stacked }: { rec: SetupRecommendation; fact: SetupFact; chat: Answers; file: File | null | undefined; sets?: boolean; /** One of several questions on the screen: the question, every answer as a compact card (the picked one marked) and what it sets, without the large picture. */ stacked?: boolean }) {
   const { i18n, t } = useLingui()
+  const says = useCheckSays()
   const derived = chat.derived!
   const value = derived.current[fact.id]
   const labelId = `gd-fact-${fact.id}`
   const page = fact.evidencePages[0] ?? rec.previewPage
   const question = i18n._(QUESTION_SHORT[fact.id]!)
+  const yesNo = fact.id === "exercises" ? exercisesYesNo(rec, fact, derived.current) : null
+  // What the cards show as picked: for exercises, Yes when activities are on.
+  const shown = yesNo ? yesNo.chosen : value
 
-  if (fact.ask) {
-    const other = fact.secondOpinion && fact.secondOpinion !== fact.value ? fact.secondOpinion : null
-    const order = [fact.value, ...(other ? [other] : []), ...FACT_OPTIONS[fact.id].filter((v) => v !== fact.value && v !== other)]
+  // The guess first (and, when asked, the second reading's answer next), then the rest; the order
+  // stays put while the user tries the others.
+  const other = fact.ask && fact.secondOpinion && fact.secondOpinion !== fact.value ? fact.secondOpinion : null
+  const order = yesNo?.order ?? [fact.value, ...(other ? [other] : []), ...FACT_OPTIONS[fact.id].filter((v) => v !== fact.value && v !== other)]
+  const choices = <PreviewChoices rec={rec} fact={fact} order={order} answers={derived.current} chosen={shown} guessValue={yesNo?.guess} onAnswer={(v) => chat.answer(fact.id, v)} file={file} labelId={labelId} />
+
+  if (fact.ask)
     return (
       <div className="flex flex-col gap-2">
-        <p id={labelId} className="px-1 text-[15px] font-medium">
+        <Question id={labelId} stacked={stacked}>
           {question}
-        </p>
-        <CompactOptionsContext.Provider value={stacked ? "all" : false}>
-          <PreviewChoices rec={rec} fact={fact} order={order} answers={derived.current} chosen={value} guessing={!(fact.id in chat.answers)} onAnswer={(v) => chat.answer(fact.id, v)} file={file} labelId={labelId} />
-        </CompactOptionsContext.Provider>
+        </Question>
+        {says != null && !stacked && <WizardReply says={says} className="mb-2 mt-1" />}
+        <CompactOptionsContext.Provider value="all">{choices}</CompactOptionsContext.Provider>
       </div>
     )
-  }
 
-  // The engine's pick first; the order stays put while the user tries the others.
-  const order = [fact.value, ...FACT_OPTIONS[fact.id].filter((v) => v !== fact.value)]
   const applies = settingsTouchedBy(rec, derived.current, fact.id)
   const touched = sets ? applies : []
   const result = touched
@@ -53,42 +60,45 @@ export function FactPick({ rec, fact, chat, file, sets, stacked }: { rec: SetupR
   if (stacked)
     return (
       <div className="flex flex-col gap-2">
-        <p id={labelId} className="px-1 text-[15px] font-medium">
+        <Question id={labelId} stacked={stacked}>
           {question}
-        </p>
-        <CompactOptionsContext.Provider value="all">
-          <PreviewChoices rec={rec} fact={fact} order={order} answers={derived.current} chosen={value} onAnswer={(v) => chat.answer(fact.id, v)} file={file} labelId={labelId} />
-        </CompactOptionsContext.Provider>
-        {result && <p className="px-1 text-[13.5px] leading-snug text-foreground/85">{result}</p>}
+        </Question>
+        <CompactOptionsContext.Provider value="all">{choices}</CompactOptionsContext.Provider>
+        {result && <p className="px-1 text-[12.5px] leading-snug text-muted-foreground">{result}</p>}
       </div>
     )
   return (
     <SurePick
       picture={
-        factArt(fact.id, value) ? (
-          <span className={`grid shrink-0 place-items-center p-3 ${PICTURE}`}>{factArt(fact.id, value)}</span>
+        factArt(fact.id, shown) ? (
+          <span className={`grid shrink-0 place-items-center p-3 ${PICTURE}`}>{factArt(fact.id, shown)}</span>
         ) : (
           <Picture rec={rec} look={lookOf(derived.effective)} page={page} file={file} className={PICTURE} />
         )
       }
       label={question}
-      title={i18n._(FACT_SHORT[fact.id][value]!)}
-      hint={i18n._(FACT_HINT[fact.id]![value]!)}
+      title={i18n._(FACT_SHORT[fact.id][shown]!)}
+      hint={i18n._(FACT_HINT[fact.id]![shown]!)}
       result={result || undefined}
-      changed={value !== fact.value}
+      changed={yesNo ? shown !== yesNo.guess : value !== fact.value}
       labelId={labelId}
       others
     >
-      <PreviewChoices
-        rec={rec}
-        fact={fact}
-        order={order}
-        answers={derived.current}
-        chosen={value}
-        onAnswer={(v) => chat.answer(fact.id, v)}
-        file={file}
-        labelId={labelId}
-      />
+      {choices}
     </SurePick>
   )
 }
+
+/** A fact's question: the screen's title (H2), or, one of two under the screen's name, a sub-heading (H3). */
+function Question({ id, stacked = false, children }: { id: string; stacked?: boolean; children: ReactNode }) {
+  return stacked ? (
+    <h3 id={id} className={QUESTION_STACKED}>
+      {children}
+    </h3>
+  ) : (
+    <h2 id={id} className={QUESTION}>
+      {children}
+    </h2>
+  )
+}
+

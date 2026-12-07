@@ -1,20 +1,22 @@
 import { Trans, useLingui } from "@lingui/react/macro"
-import { Smartphone, ThumbsUp, TriangleAlert } from "lucide-react"
 import type { SetupRecommendation } from "@adt/types"
 import { cn } from "@/lib/utils"
-import { RENDER_STRATEGIES } from "@/components/wizard/core/constants"
 import { strategiesFor } from "../../../engine/answers"
 import { RULE_WHY, SETTING_NAME, SETTING_VALUE } from "../../../engine/words"
-import { LookChoices, type LookOption } from "../../shared/PreviewChoices"
-import { lookOf } from "../../shared/screens/look"
+import { LookChoices } from "../../shared/PreviewChoices"
+import { GlanceRows } from "../../shared/GlanceRows"
+import { settingOptions } from "../settingOptions"
 import { layoutArt } from "../../shared/art/ConceptArt"
-import { MethodTag, usesAI } from "../../shared/MethodTag"
+import { usesAI } from "../../shared/usesAI"
 import { LAYOUT_AT_A_GLANCE, LAYOUT_GUIDE } from "../../shared/optionGuide"
 import { Citation } from "../../shared/Citation"
 import type { Answers } from "../../shared/useAnswers"
-import { plainTitle, SETTING_OPTIONS } from "../../shared/words"
-import { screenFacts } from "../screens"
+import { SETTING_OPTIONS } from "../../shared/words"
 import { PICTURE, SurePick } from "../SurePick"
+import { useTerm } from "../../shared/TermTag"
+import { LookDecision } from "./LookDecision/LookDecision"
+import { layoutAsked } from "./LookDecision/decide"
+import { useLayoutName } from "../../shared/layoutName"
 
 type Props = { rec: SetupRecommendation; chat: Answers; file: File | null | undefined }
 
@@ -22,76 +24,58 @@ type Props = { rec: SetupRecommendation; chat: Answers; file: File | null | unde
  * The page layout itself: how each page comes out on screen. The layout is the pick (where the
  * words sit only explains the guess), each shown as an illustration of a printed page becoming the
  * screen, and tagged with how it's made: by the AI (slower, uses credits) or from a template.
- * When the engine asked (its readings disagree on where the words sit), the options start open.
+ * When the engine is unsure (its readings disagree on where the words sit), LookDecision asks instead.
  */
-function LayoutPick({ rec, chat, file, asked, guessing }: Props & { asked: boolean; /** Asked, and not answered yet. */ guessing: boolean }) {
-  const { i18n, t } = useLingui()
+function LayoutPick({ rec, chat, file }: Props) {
+  const { i18n } = useLingui()
+  const termOf = useTerm()
   const derived = chat.derived!
   const value = String(derived.effective.renderStrategy?.value)
   const shown = new Set(SETTING_OPTIONS.renderStrategy.map((o) => String(o.value)))
   const allowed = strategiesFor(derived.effective.preset?.value).filter((s) => shown.has(s))
-  // Every layout has a name (a hidden one, the wizard's own title), so a setting id is never shown.
-  const name = (v: string) => {
-    // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
-    const words = plainTitle("renderStrategy", v) ?? RENDER_STRATEGIES.find((r) => r.id === v)?.title
-    return words ? i18n._(words) : t`Page layout`
-  }
+  const name = useLayoutName()
   // The engine's pick first; the order stays put while the user tries the others.
   const first = String(derived.fromAnswers.renderStrategy?.value ?? value)
   // The guess first, then the template layouts, then the AI ones.
   const rest = allowed.filter((v) => v !== first).sort((a, b) => Number(usesAI(a)) - Number(usesAI(b)))
-  const options = [...(allowed.includes(first) ? [first] : []), ...rest].map(
-    (v): LookOption => ({
-      value: v,
-      label: name(v),
-      // The card: its name, one line on what you get, and how it's made.
-      line: LAYOUT_AT_A_GLANCE[v] ? i18n._(LAYOUT_AT_A_GLANCE[v]!.line) : "",
-      more: SETTING_VALUE.renderStrategy[v] ? i18n._(SETTING_VALUE.renderStrategy[v]!.means) : undefined,
-      guide: LAYOUT_GUIDE[v],
-      phone: LAYOUT_AT_A_GLANCE[v] ? i18n._(LAYOUT_AT_A_GLANCE[v]!.phone) : undefined,
-      best: LAYOUT_AT_A_GLANCE[v] ? i18n._(LAYOUT_AT_A_GLANCE[v]!.best) : undefined,
-      watch: LAYOUT_AT_A_GLANCE[v] ? i18n._(LAYOUT_AT_A_GLANCE[v]!.watch) : undefined,
-      why:
-        v === first && RULE_WHY[derived.fromAnswers.renderStrategy?.rule ?? ""] ? (
-          <>
-            {i18n._(RULE_WHY[derived.fromAnswers.renderStrategy!.rule]!)}
-            {(rec.settingEvidence.renderStrategy ?? []).length > 0 && (
-              <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <Trans>Where I read it:</Trans> <Citation file={file} pages={rec.settingEvidence.renderStrategy ?? []} />
-              </span>
-            )}
-          </>
-        ) : undefined,
-      art: layoutArt(v) ?? undefined,
-      tag: <MethodTag strategy={v} />,
-      look: lookOf({ ...derived.effective, renderStrategy: { value: v, rule: "user" } }),
-      guess: v === derived.fromAnswers.renderStrategy?.value,
-    }),
-  )
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
+  const { options, onPick } = settingOptions(chat, "renderStrategy", [...(allowed.includes(first) ? [first] : []), ...rest], String(derived.fromAnswers.renderStrategy?.value), (v) => ({
+    label: name(v),
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
+    term: termOf("renderStrategy", v),
+    // The card: its name, one line on what you get, and how it's made.
+    line: LAYOUT_AT_A_GLANCE[v] ? i18n._(LAYOUT_AT_A_GLANCE[v]!.line) : "",
+    more: SETTING_VALUE.renderStrategy[v] ? i18n._(SETTING_VALUE.renderStrategy[v]!.means) : undefined,
+    guide: LAYOUT_GUIDE[v],
+    glance: LAYOUT_AT_A_GLANCE[v],
+    why:
+      v === first && RULE_WHY[derived.fromAnswers.renderStrategy?.rule ?? ""] ? (
+        <>
+          {i18n._(RULE_WHY[derived.fromAnswers.renderStrategy!.rule]!)}
+          {(rec.settingEvidence.renderStrategy ?? []).length > 0 && (
+            <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <Trans>Where I read it:</Trans> <Citation file={file} pages={rec.settingEvidence.renderStrategy ?? []} />
+            </span>
+          )}
+        </>
+      ) : undefined,
+    art: layoutArt(v) ?? undefined,
+  }))
   const labelId = "gd-layout"
   // eslint-disable-next-line lingui/no-unlocalized-strings -- a source id, never shown
   const changed = derived.source("renderStrategy") === "changed"
   const means = SETTING_VALUE.renderStrategy[value]?.means
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
-  const choices = <LookChoices rec={rec} options={options} page={rec.previewPage} chosen={value} guessing={guessing && !changed} onPick={(v) => chat.override("renderStrategy", v)} file={file} labelId={labelId} />
-  // Asked: the options are the question, side by side, as on any asked fact.
-  if (asked)
-    return (
-      <div className="flex flex-col gap-2">
-        <p id={labelId} className="px-1 text-[15px] font-medium">
-          <Trans>How the pages look on screen</Trans>
-        </p>
-        {choices}
-      </div>
-    )
+  const choices = <LookChoices rec={rec} options={options} page={rec.previewPage} chosen={value} onPick={onPick} file={file} labelId={labelId} />
   return (
     <SurePick
       picture={<span className={`grid shrink-0 place-items-center p-3 ${PICTURE}`}>{layoutArt(value)}</span>}
-      label={<Trans>How the pages look on screen</Trans>}
+      label={<Trans>How should the pages look on screen?</Trans>}
       title={name(value)}
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
+      term={termOf("renderStrategy", value)}
       hint={means ? i18n._(means) : undefined}
       result={<AtAGlance strategy={value} />}
-      badge={!asked}
+      badge
       changed={changed}
       labelId={labelId}
       others={options.length > 1}
@@ -101,53 +85,16 @@ function LayoutPick({ rec, chat, file, asked, guessing }: Props & { asked: boole
   )
 }
 
-/** Under the picked layout: the books it suits, how it reads on a phone, its downside, and how it's made. */
+/** Under the picked layout: the books it suits, how it reads on a phone, and its downside. */
 function AtAGlance({ strategy }: { strategy: string }) {
   const { i18n } = useLingui()
   const at = LAYOUT_AT_A_GLANCE[strategy]
-  return (
-    <span className="mt-1 flex flex-col gap-1.5">
-      {at && (
-        <>
-          {/* On a short window the books it suits (and, shorter still, how it reads on a phone) give way: they're in each card's hover and in Explain the options. */}
-          <span className="gd-optional flex items-start gap-2 [@media(max-height:820px)]:hidden">
-            <ThumbsUp aria-hidden className="mt-[3px] size-4 shrink-0 text-brand-500" />
-            <span>
-              <span className="font-medium">
-                <Trans>Best for:</Trans>
-              </span>{" "}
-              <span className="text-muted-foreground">{i18n._(at.best)}</span>
-            </span>
-          </span>
-          <span className="gd-optional flex items-start gap-2 [@media(max-height:780px)]:hidden">
-            <Smartphone aria-hidden className="mt-[3px] size-4 shrink-0 text-brand-500" />
-            <span>
-              <span className="font-medium">
-                <Trans>On a phone:</Trans>
-              </span>{" "}
-              <span className="text-muted-foreground">{i18n._(at.phone)}</span>
-            </span>
-          </span>
-          <span className="gd-optional flex items-start gap-2">
-            <TriangleAlert aria-hidden className="mt-[3px] size-4 shrink-0 text-amber-500" />
-            <span>
-              <span className="font-medium">
-                <Trans>Keep in mind:</Trans>
-              </span>{" "}
-              <span className="text-muted-foreground">{i18n._(at.watch)}</span>
-            </span>
-          </span>
-        </>
-      )}
-      <MethodTag strategy={strategy} className="mt-1" />
-    </span>
-  )
+  return <span className="mt-1 flex flex-col gap-1.5">{at && <GlanceRows size="md" hideOnShort best={i18n._(at.best)} phone={i18n._(at.phone)} watch={i18n._(at.watch)} />}</span>
 }
 
-/** Screen 3 · How the pages look: the page layout (its options shown at once when the engine asked). Joining facing pages has its own screen (SpreadsScreen). */
+/** Screen 3 · How the pages look: the page layout (a short chat when the engine is unsure, LookDecision). Joining facing pages has its own screen (SpreadsScreen). */
 export function LookScreen({ rec, chat, file }: Props) {
-  const fact = screenFacts(rec, chat.derived!.current, "look")[0]
-  return (
-    <LayoutPick rec={rec} chat={chat} file={file} asked={!!fact?.ask} guessing={!!fact?.ask && !(fact.id in chat.answers)} />
-  )
+  // Unsure of the layout, and it still depends on where the words sit: the chat helps pick it.
+  if (layoutAsked(rec, chat.derived!.current)) return <LookDecision key={rec.id} rec={rec} chat={chat} file={file} />
+  return <LayoutPick rec={rec} chat={chat} file={file} />
 }

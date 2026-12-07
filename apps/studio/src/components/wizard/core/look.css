@@ -8,7 +8,7 @@
  *   --lc-bg        page: the app background with a faint muted tint (light) / the app background (dark)
  *   --lc-bubble    the one message surface (card)    --lc-stage  quiet inner fill (chips, thumbs, hovers)
  *   --lc-line      hairlines (border)                --lc-ink / --lc-muted  text
- *   --lc-accent    brand-600 fill, --lc-accent-ink its text, --lc-accent-hover
+ *   --lc-accent    brand-700 fill, --lc-accent-ink its text, --lc-accent-hover
  *   --lc-accent-text  brand-700 for links and words  --lc-accent-soft  brand-50 tint (selected, tags)
  *   --lc-shadow (cards) / --lc-shadow-bubble (bubbles)
  *   --lc-spring / --lc-pop / --lc-out / --lc-drawer   the flow's easings
@@ -24,7 +24,10 @@
   --lc-bg: var(--background);
   --lc-bubble: var(--card); --lc-stage: var(--muted); --lc-line: var(--border);
   --lc-ink: var(--foreground); --lc-muted: var(--muted-foreground);
-  --lc-accent: var(--brand-600); --lc-accent-hover: var(--brand-700); --lc-accent-ink: var(--primary-foreground);
+  /* Fills are brand-700 (not 600) so their text reaches 4.5:1 in light and dark; grey text is a
+     step darker than the app's on this tinted page, for the same reason. */
+  --muted-foreground: oklch(0.52 0 0);
+  --lc-accent: var(--brand-700); --lc-accent-hover: var(--brand-800); --lc-accent-ink: var(--primary-foreground);
   --lc-accent-text: var(--brand-700); --lc-accent-soft: var(--brand-50);
   --lc-shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 4px 14px rgb(15 23 42 / 0.05);
   --lc-shadow-bubble: 0 1px 1px rgb(15 23 42 / 0.06), 0 1px 3px rgb(15 23 42 / 0.04);
@@ -35,6 +38,8 @@
 }
 .dark .lc-root {
   --background: inherit;
+  /* Light enough for 4.5:1 on the stepped-up surfaces (--lc-stage is the darkest grey text sits on). */
+  --muted-foreground: oklch(0.72 0.03 250);
   /* The dark card sits too close to the page, so surfaces step up toward muted. */
   --lc-bubble: color-mix(in oklab, var(--muted) 80%, var(--border));
   --lc-stage: color-mix(in oklab, var(--muted) 25%, var(--border));

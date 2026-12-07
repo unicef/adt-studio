@@ -21,6 +21,18 @@ export function Assistant({ mood = "idle", size = 36, className }: { mood?: Assi
   )
 }
 
+/**
+ * The assistant beside its speech bubble (the step's Bubble, Check's WizardReply). It carries the
+ * assistant's morph name, so it moves from one bubble to the next as the flow goes on.
+ */
+export function AssistantOrb({ mood = "idle" }: { mood?: AssistantMood }) {
+  return (
+    <span className="lc-avatar mt-1 flex shrink-0" style={{ viewTransitionName: "gd-orb" }}>
+      <Assistant mood={mood} size={40} />
+    </span>
+  )
+}
+
 /** The assistant's name ("ADT Wizard"). */
 export function useAssistantName(): string {
   const { i18n } = useLingui()

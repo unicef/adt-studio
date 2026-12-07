@@ -6,7 +6,7 @@ import { openCoordinatedDatabase } from "./database-admission.js"
 import { BookRecoveryCopyAudit, BookFontRegistry, FONT_REGISTRY_NODE, FONT_REGISTRY_ITEM_ID, ExtractionManifest, PROJECT_IDENTITY_FILE, ProjectIdentity, type ExtractionInputs } from "@adt/types"
 import { assertBookWriter, BookBusyError, isBookWriterArtifact } from "./book-writer.js"
 import { ExtractionAdmissionError } from "./extraction-error.js"
-import { SETUP_RECOMMENDATION_FILE, SETUP_RECOMMENDER_LOG_STEP, setupNoteImageHashes } from "./setup-notes.js"
+import { SETUP_LOG_STEPS, SETUP_RECOMMENDATION_FILE, setupNoteImageHashes } from "./setup-notes.js"
 import { isConfigRecoveryEvidence, readSectioningLifecycle, SECTIONING_LIFECYCLE } from "./sectioning-transition.js"
 
 export const EXTRACTION_MANIFEST_FILE = "extraction.json"
@@ -187,8 +187,8 @@ function assertInitialDestination(bookDir: string, sourceHash: string): void {
       for (const { name } of tables) {
         if (name === "schema_version") continue
         if (name === "llm_log" && setupNotes) {
-          // Only the setup notes' own AI calls, and every image left in .debug-images named by one of them.
-          if (db.get("SELECT 1 FROM llm_log WHERE step IS NOT ? LIMIT 1", [SETUP_RECOMMENDER_LOG_STEP])) throw new ExtractionAdmissionError("EXTRACTION_LEGACY")
+          // Only the setup notes' own AI calls (the recommender's and the Look chat's), and every image left in .debug-images named by one of them.
+          if (db.get(`SELECT 1 FROM llm_log WHERE step IS NULL OR step NOT IN (${SETUP_LOG_STEPS.map(() => "?").join(", ")}) LIMIT 1`, [...SETUP_LOG_STEPS])) throw new ExtractionAdmissionError("EXTRACTION_LEGACY")
           const named = setupNoteImageHashes(db)
           if ([...debugImages].some((hash) => !named.has(hash))) throw new ExtractionAdmissionError("EXTRACTION_LEGACY")
           debugImages.clear()

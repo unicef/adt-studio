@@ -8,10 +8,16 @@ import { usePageThumb } from "@/components/wizard/core/pdf/usePageThumb"
 import { useBooks } from "@/hooks/use-books"
 
 /** Why a PDF can't be used: it's locked with a password, or pdf.js can't read it. */
-export type UploadError = "password" | "damaged"
+type UploadError = "password" | "damaged"
 
 /** The cover's width in CSS px (drawn at twice that: 960 px, as before). */
 const COVER_WIDTH = 480
+
+/** The book's language picks (its variety, or a translation) belong to the PDF they were made for. */
+function clearLanguage(form: ReturnType<typeof useWizardForm>) {
+  form.setFieldValue("editingLanguage", "")
+  form.setFieldValue("outputLanguages", [])
+}
 
 function isPdfFile(f: File) {
   return f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf")
@@ -57,8 +63,10 @@ export function useUploadFlow({ active = true, guard }: { active?: boolean; /** 
   const clear = useCallback(() => {
     form.setFieldValue("file", null)
     form.setFieldValue("label", "")
+    form.setFieldValue("scope", "whole")
     form.setFieldValue("startPage", "")
     form.setFieldValue("endPage", "")
+    clearLanguage(form)
     setCounted({ file: null, count: 0 })
     setError(null)
     setRejected(0)
@@ -72,16 +80,20 @@ export function useUploadFlow({ active = true, guard }: { active?: boolean; /** 
       setError(null)
       return
     }
-    // A new PDF starts clean: no error left from the last one, and every page chosen (a PDF that
-    // was already here when this mounted keeps the pages picked for it while they fit, as in the
-    // wizard's PDF field).
+    // A new PDF starts clean: no error left from the last one, and every page chosen, not split (a
+    // PDF that was already here when this mounted keeps the pages picked for it while they fit, as
+    // in the wizard's PDF field). The pages and split picked for another PDF never carry over.
     const fresh = seen.current !== file
+    // The language picked for the PDF this one replaces (its variety, or a translation) is not this book's.
+    const replaced = fresh && seen.current !== null
     seen.current = file
     setError(null)
     if (fresh) {
+      form.setFieldValue("scope", "whole")
       form.setFieldValue("startPage", "")
       form.setFieldValue("endPage", "")
     }
+    if (replaced) clearLanguage(form)
     const counted = (count: number) => {
       setCounted({ file, count })
       fitPageRange(form, count)

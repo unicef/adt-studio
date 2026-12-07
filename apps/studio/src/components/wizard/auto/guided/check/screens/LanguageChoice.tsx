@@ -11,6 +11,18 @@ import { inItself, ownName } from "../../shared/art/LanguageBook"
 
 export const region = (code: string | null) => (code && code.includes("-") ? code.split("-")[1]!.toLowerCase() : null)
 
+/**
+ * Does the book's language still need its variety? A language spoken in several countries
+ * ("Português": Brasil, Portugal…) must have one picked: it sets the spelling and the voices.
+ * `picked` is the user's pick (the editing language, empty when none); `found`, the book's.
+ */
+export function varietyMissing(picked: string, found: string | null): boolean {
+  const code = picked || found
+  if (!code) return false
+  if (getCountriesForLanguage(getBaseLanguage(code)).suggested.length < 2) return false
+  return !region(picked || null)
+}
+
 /** The language's name in itself ("Português (Brasil)"), the way a speaker would know it. */
 export function endonym(code: string): string {
   const [lang = "", country] = code.split("-")
@@ -36,7 +48,7 @@ function VarietyChip({ label, on, tabbable = on, note, onPick }: { label: ReactN
       onClick={onPick}
       className={cn(
         "inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-medium ring-1 transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 motion-reduce:transition-none",
-        on ? "bg-brand-600 text-white shadow-[0_4px_12px_-6px_rgba(43,127,255,0.7)] ring-brand-600" : "bg-card text-foreground ring-foreground/15 hover:bg-brand-50 hover:ring-brand-300",
+        on ? "bg-brand-700 text-primary-foreground shadow-[0_4px_12px_-6px_rgba(43,127,255,0.7)] ring-brand-700" : "bg-card text-foreground ring-foreground/15 hover:bg-brand-50 hover:ring-brand-300",
       )}
     >
       {on && <Check aria-hidden className="size-3.5 stroke-[3] animate-in zoom-in-50 duration-200 motion-reduce:animate-none" />}
@@ -160,16 +172,6 @@ function LanguagePanel({ start, current, found, foundNote, onPick, onDone }: { s
       </div>
       {varieties.length > 8 && <SearchBox ref={search} value={query} onChange={setQuery} placeholder={t`Search for a country`} />}
       <ul className="-mx-1 h-[min(52vh,400px)] overflow-y-auto px-1">
-        {!q && (
-          <li>
-            <button type="button" className={ROW} onClick={() => pick(lang)}>
-              <span className="flex-1 font-medium">
-                <Trans>Not sure</Trans>
-              </span>
-              {!now && current && getBaseLanguage(current) === lang && <Check aria-hidden className="size-4 text-brand-600" />}
-            </button>
-          </li>
-        )}
         {list.map((c) => (
           <li key={c.code}>
             <button type="button" className={ROW} onClick={() => pick(`${lang}-${c.code.toUpperCase()}`)}>
@@ -201,11 +203,11 @@ function SearchBox({ ref, value, onChange, placeholder }: { ref: React.Ref<HTMLI
 
 /**
  * The language choice under the book's language: its varieties as one choice (the one found in
- * the book first, then the usual ones; "Not sure" when the book didn't tell), More for the rest,
+ * the book first, then the usual ones), required when there are several, More for the rest,
  * and Another language. Both open the language dialog (language first, then variety), so the page
  * never grows or scrolls. A variety sets the spelling and the voices; another language translates.
  */
-export function LanguageChoice({ code, found, source, onPick }: { code: string | null; found: string | null; source: string | null | undefined; onPick: (code: string) => void }) {
+export function LanguageChoice({ code, picked, found, source, missing, onPick }: { code: string | null; /** The user's pick, or the variety the book confirms (empty when neither): only that variety shows as chosen. */ picked: string; found: string | null; source: string | null | undefined; /** No variety picked yet: the choice is marked as required (the screen's button waits for it). */ missing: boolean; onPick: (code: string) => void }) {
   const { i18n } = useLingui()
   const [panel, setPanel] = useState<"language" | "variety" | null>(null)
   const returnFocus = useReturnFocus(panel !== null)
@@ -214,7 +216,8 @@ export function LanguageChoice({ code, found, source, onPick }: { code: string |
   const foundNote = source === "ai" ? <Trans>from the pages</Trans> : <Trans>from the PDF</Trans>
   const base = code ? getBaseLanguage(code) : null
   const varieties = base ? getCountriesForLanguage(base).suggested : []
-  const now = region(code)
+  // Only a picked (or confirmed) variety is chosen: one found by a single signal is marked, and the user confirms it.
+  const now = picked && base && getBaseLanguage(picked) === base ? region(picked) : null
   const fromBook = found && base && getBaseLanguage(found) === base ? region(found) : null
   // A fixed order (the one found first, then the usual ones, then a pick from More), so nothing moves under the pointer.
   const shown = [...new Set([fromBook, ...varieties.slice(0, 5).map((c) => c.code), now].filter((c): c is string => !!c))]
@@ -228,17 +231,23 @@ export function LanguageChoice({ code, found, source, onPick }: { code: string |
         {varieties.length >= 2 && base && (
           <>
             <div>
-              <p id="gd-variety" className="text-[14px] font-semibold">
-                <Trans>Which variety?</Trans>
+              <p className="flex items-center gap-2">
+                <span id="gd-variety" className="text-[14px] font-semibold">
+                  <Trans>Which variety?</Trans>
+                </span>
+                {missing && (
+                  <span className="rounded-full bg-brand-700 px-2 py-0.5 text-[11.5px] font-semibold text-primary-foreground">
+                    <Trans>Required</Trans>
+                  </span>
+                )}
               </p>
               <p className="text-[13px] text-muted-foreground">
                 {translates ? <Trans>Sets the spelling and the voices.</Trans> : <Trans>Sets the spelling and the voices. The book isn&apos;t translated.</Trans>}
               </p>
             </div>
-            <div ref={chips} role="radiogroup" aria-labelledby="gd-variety" onKeyDown={onRadioKeys} className="flex flex-wrap items-center gap-1.5">
-              {!fromBook && <VarietyChip label={<Trans>Not sure</Trans>} on={!now} onPick={() => onPick(base)} />}
+            <div ref={chips} role="radiogroup" aria-labelledby="gd-variety" aria-required="true" onKeyDown={onRadioKeys} className="flex flex-wrap items-center gap-1.5">
               {shown.map((c, i) => (
-                <VarietyChip key={c} label={regionName(c, i18n.locale)} on={c === now} tabbable={c === now || (!now && !!fromBook && i === 0)} note={c === fromBook ? foundNote : undefined} onPick={() => pickVariety(c)} />
+                <VarietyChip key={c} label={regionName(c, i18n.locale)} on={c === now} tabbable={c === now || (!now && i === 0)} note={c === fromBook ? foundNote : undefined} onPick={() => pickVariety(c)} />
               ))}
               {hidden > 0 && (
                 <button type="button" aria-haspopup="dialog" aria-expanded={panel === "variety"} onClick={() => setPanel("variety")} className="lc-link h-9 px-2 text-[13.5px] font-medium">
@@ -260,3 +269,23 @@ export function LanguageChoice({ code, found, source, onPick }: { code: string |
     </>
   )
 }
+
+/**
+ * The Language screen's button while no variety is picked: bring the varieties into view, focus
+ * the first (or the picked) chip, and flash the box holding them, so the button never just waits.
+ */
+/* eslint-disable lingui/no-unlocalized-strings -- selectors and CSS values, never shown */
+export function focusVariety(): boolean {
+  const group = document.querySelector<HTMLElement>('[role="radiogroup"][aria-labelledby="gd-variety"]')
+  if (!group) return false
+  const chip = group.querySelector<HTMLElement>('[role="radio"][tabindex="0"]') ?? group.querySelector<HTMLElement>('[role="radio"]')
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  group.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" })
+  chip?.focus({ preventScroll: true })
+  // A ring in the step colour that swells out twice from the box (once and in place, without motion).
+  const box = group.closest<HTMLElement>("[data-variety-box]") ?? group
+  const color = getComputedStyle(box).getPropertyValue("--gd-step").trim() || "currentColor"
+  box.animate([{ outline: `3px solid ${color}`, outlineOffset: "2px" }, { outline: "3px solid transparent", outlineOffset: reduce ? "2px" : "12px" }], { duration: 800, iterations: reduce ? 1 : 2, easing: "ease-out" })
+  return true
+}
+/* eslint-enable lingui/no-unlocalized-strings */

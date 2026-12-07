@@ -27,6 +27,8 @@ export interface ProjectNameFieldProps {
   label?: ReactNode
   /** Enter in the field (the guided flow sets the book up). */
   onEnter?: () => void
+  /** The book exists: the name stays on view as plain text, no longer editable (out of the tab order, without the hint). */
+  readOnly?: boolean
 }
 
 export function ProjectNameField({
@@ -37,6 +39,7 @@ export function ProjectNameField({
   hint,
   label,
   onEnter,
+  readOnly = false,
 }: ProjectNameFieldProps) {
   const { i18n } = useLingui()
   const inputId = PROJECT_NAME_INPUT_ID
@@ -46,12 +49,12 @@ export function ProjectNameField({
   const errorMessage = firstFieldErrorMessage(errors)
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={cn("flex flex-col", readOnly ? "gap-0.5" : "gap-2")}>
       <Label
         htmlFor={inputId}
-        className="cursor-pointer text-sm font-medium text-foreground"
+        className={cn("text-sm font-medium text-foreground", !readOnly && "cursor-pointer")}
       >
-        {label ?? <Trans>Project Name</Trans>} <span className="text-destructive">*</span>
+        {label ?? <Trans>Project Name</Trans>} {!readOnly && <span className="text-destructive">*</span>}
       </Label>
       <Input
         id={inputId}
@@ -64,11 +67,17 @@ export function ProjectNameField({
           onEnter()
         }}
         placeholder={i18n._(msg`my-book-slug`)}
-        className={hasError ? "border-destructive" : ""}
+        readOnly={readOnly}
+        tabIndex={readOnly ? -1 : undefined}
+        className={cn(
+          "transition-[background-color,border-color,padding,box-shadow] duration-300 ease-out motion-reduce:transition-none",
+          hasError && "border-destructive",
+          readOnly && "h-auto cursor-default border-transparent bg-transparent px-0 py-0 text-[17px] font-semibold shadow-none focus-visible:ring-0",
+        )}
         aria-invalid={hasError}
-        aria-describedby={hasError ? errorId : hintId}
+        aria-describedby={readOnly ? undefined : hasError ? errorId : hintId}
       />
-      <div className="grid grid-cols-1">
+      <div className={cn("grid grid-cols-1", readOnly && "hidden")}>
         <p
           id={hintId}
           aria-hidden={hasError}

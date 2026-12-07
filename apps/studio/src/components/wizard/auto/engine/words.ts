@@ -9,7 +9,8 @@ import type { SetupBookFactId, SetupRuleId, SetupSettingId } from "@adt/types"
 
 export const FACT_SHORT: Record<SetupBookFactId, Record<string, MessageDescriptor>> = {
   genre: { story: msg`A story`, textbook: msg`A school book`, reference: msg`Information` },
-  exercises: { none: msg`No`, some: msg`Yes, on a few pages`, many: msg`Yes, on most pages` },
+  // Asked as Yes or No: "some" and "many" differ only in how sure the engine is, so both say Yes.
+  exercises: { none: msg`No`, some: msg`Yes`, many: msg`Yes` },
   composition: {
     "text-in-art": msg`On the picture`,
     "text-beside-art": msg`Beside the picture`,
@@ -26,8 +27,8 @@ export const FACT_LONG: Record<SetupBookFactId, Record<string, MessageDescriptor
   },
   exercises: {
     none: msg`The reader only reads, or colours and draws.`,
-    some: msg`Questions to answer, blanks to fill, things to match, circle or tick, on a few pages.`,
-    many: msg`Questions, blanks or matching on most pages.`,
+    some: msg`Questions to answer, blanks to fill, things to match, circle or tick, on a few pages or on most.`,
+    many: msg`Questions to answer, blanks to fill, things to match, circle or tick, on a few pages or on most.`,
   },
   composition: {
     "text-in-art": msg`The words sit inside the picture, even on a calm part of it like the sky, the sea or a coloured band. The picture may continue onto the facing page.`,
@@ -48,6 +49,26 @@ export const SETTING_NAME: Record<SetupSettingId, MessageDescriptor> = {
   sectioningMode: msg`How each page is split`,
   activitiesGenerator: msg`Interactive activities`,
   figureExtraction: msg`Maps and labelled drawings`,
+}
+
+/**
+ * A short tag shown beside a value's plain name: for facing pages, the publishing industry's own
+ * word ("Two facing pages joined" · Spread); for a page layout, how it is made (from a template, or
+ * by the AI page by page).
+ */
+export const SETTING_TERM: Partial<Record<SetupSettingId, Record<string, MessageDescriptor>>> = {
+  renderStrategy: {
+    llm: msg`Made with AI`,
+    "llm-overlay": msg`Made with AI`,
+    fixed_layout: msg`Template`,
+    single_column: msg`Template`,
+    two_column: msg`Template`,
+    two_column_story: msg`Template`,
+  },
+  pageGrouping: {
+    single: msg`Single page`,
+    spread: msg`Spread`,
+  },
 }
 
 /** What the picked value means for the finished book. */
@@ -72,7 +93,7 @@ export const SETTING_VALUE: Record<SetupSettingId, Record<string, { name: Messag
     spread: { name: msg`Two facing pages joined`, means: msg`Each pair of facing pages becomes one wide screen, so pictures stay whole.` },
   },
   sectioningMode: {
-    page: { name: msg`Each page is one part`, means: msg`Pages are kept whole.` },
+    page: { name: msg`Each page kept whole`, means: msg`Each page stays one part.` },
     dynamic: { name: msg`Split into reading and tasks`, means: msg`Each page is split into parts, so reading and exercises can be handled on their own.` },
   },
   activitiesGenerator: {
@@ -95,14 +116,14 @@ export const RULE_WHY: Partial<Record<string, MessageDescriptor>> = {
   "render-keep-page": msg`The words sit on the pictures, so we keep your page as it is.`,
   "render-overlay-no-text-layer": msg`The words sit on the pictures, but your PDF is a scan (its words can't be selected), so the AI types them again over the page.`,
   "render-overlay-no-text-beside": msg`The words sit beside the pictures, but your PDF is a scan (its words can't be selected), so the AI types them again over the page.`,
-  "render-side-by-side": msg`The words sit beside the pictures, so they can go side by side.`,
+  "render-side-by-side": msg`The words have their own space next to or below the pictures, so each screen shows the picture with its words beside it.`,
   "render-reflow": msg`The book is mostly words, so they can flow to fit the screen.`,
   "group-joined-spreads": msg`Pictures run across two facing pages.`,
   "group-facing-pages": msg`The book is laid out in two-page openings: a page of text faces a page of picture.`,
   "group-wide-pages": msg`Your PDF already has both pages side by side on one wide page.`,
   "group-single": msg`Pictures don't run across facing pages.`,
   "activities-on": msg`The book asks the reader to write or mark answers.`,
-  "activities-few-cues": msg`The book sets tasks, but few pages have places to write answers, so no activities are made.`,
+  "activities-few-cues": msg`I saw a few tasks, but few places to write answers, so I picked No. Choose Yes if readers answer in the book.`,
   "activities-not-in-preset": msg`There are tasks, but this kind of book doesn't turn them into activities.`,
   "activities-none": msg`The book has no tasks for the reader.`,
   "sections-split": msg`Pages mix reading and exercises.`,

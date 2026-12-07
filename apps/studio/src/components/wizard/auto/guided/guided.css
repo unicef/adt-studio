@@ -42,8 +42,6 @@
 :root[data-gd-morph]::view-transition-new(.gd-swap):only-child { animation: gd-swap-in 0.45s cubic-bezier(0.32, 0.72, 0, 1) 0.08s both; }
 @keyframes gd-swap-out { to { opacity: 0; transform: translateY(-6px) scale(0.96); filter: blur(3px); } }
 @keyframes gd-swap-in { from { opacity: 0; transform: translateY(8px) scale(0.96); filter: blur(3px); } }
-/* An element that must not fly in a morph (a card picked from under a pick, PreviewChoices) loses its name. */
-[data-vt-off] { view-transition-name: none !important; }
 @media (prefers-reduced-motion: reduce) {
   :root[data-gd-morph]::view-transition-group(*), :root[data-gd-morph]::view-transition-old(*), :root[data-gd-morph]::view-transition-new(*) { animation: none !important; }
 }
@@ -76,33 +74,6 @@
 .gd-pop { animation: gd-pop 0.45s var(--lc-pop, cubic-bezier(0.34, 1.56, 0.64, 1)) both; }
 @media (prefers-reduced-motion: reduce) { .gd-breathe, .gd-pop { animation: none; } }
 
-/* The first-run tour (TourCoach): a dark veil over the page with the lit item cut out of it, and the assistant beside it. */
-.gd-tour-hole {
-  position: fixed; z-index: 40; pointer-events: none; border-radius: 24px;
-  box-shadow: 0 0 0 3px var(--brand-400), 0 0 0 200vmax rgb(8 12 24 / 0.66);
-  transition: left 0.5s var(--lc-drawer), top 0.5s var(--lc-drawer), width 0.5s var(--lc-drawer), height 0.5s var(--lc-drawer);
-}
-/* The veil fades in when the tour starts. */
-@keyframes gd-veil-in { from { opacity: 0; } }
-.gd-tour-hole { animation: gd-veil-in 0.35s ease-out both; }
-.dark .gd-tour-hole { box-shadow: 0 0 0 3px var(--brand-400), 0 0 0 200vmax rgb(0 0 0 / 0.72); }
-.gd-tour-glide { transition: left 0.6s var(--lc-out), top 0.6s var(--lc-out); }
-/* The speech bubble points back at the assistant, and pops out of it. */
-.gd-speech { box-shadow: 0 22px 50px -16px rgb(0 0 0 / 0.5); animation: gd-speech-in 0.3s var(--lc-out) both; }
-.gd-speech-tail { position: absolute; width: 18px; height: 18px; background: inherit; border-radius: 3px; transform: rotate(45deg); }
-.gd-speech[data-side="right"] { transform-origin: left center; }
-.gd-speech[data-side="right"] .gd-speech-tail { left: -6px; top: calc(50% - 9px); }
-.gd-speech[data-side="left"] { transform-origin: right center; }
-.gd-speech[data-side="left"] .gd-speech-tail { right: -6px; top: calc(50% - 9px); }
-.gd-speech[data-side="below"] { transform-origin: 28px top; }
-.gd-speech[data-side="below"] .gd-speech-tail { top: -6px; left: 19px; }
-.gd-speech[data-side="above"] { transform-origin: 28px bottom; }
-.gd-speech[data-side="above"] .gd-speech-tail { bottom: -6px; left: 19px; }
-.gd-speech[data-side="center"] { transform-origin: center top; }
-.gd-speech[data-side="center"] .gd-speech-tail { top: -6px; left: calc(50% - 9px); }
-@keyframes gd-speech-in { from { opacity: 0; transform: translateY(4px) scale(0.98); } }
-@media (prefers-reduced-motion: reduce) { .gd-tour-hole, .gd-tour-glide { transition: none; } .gd-speech { animation: none; } }
-
 /* A new pick: its picture and words fade in where the old ones were. */
 @keyframes gd-pick-in { from { opacity: 0; transform: scale(0.985); } }
 .gd-pick-in > * { animation: gd-pick-in 0.35s var(--lc-out, ease-out) both; }
@@ -134,10 +105,8 @@
 .gd-bar-in[data-dir="back"] { animation-name: gd-bar-back; }
 @keyframes gd-bar-next { from { opacity: 0; transform: translateY(6px); } }
 @keyframes gd-bar-back { from { opacity: 0; transform: translateY(-6px); } }
-.gd-seg { transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease; }
 @media (prefers-reduced-motion: reduce) {
   .gd-screen-in, .gd-bar-in { animation: none; }
-  .gd-seg { transition: none; }
 }
 
 /* The assistant's words on a new screen come in softly (the bubble stays put). */
@@ -159,3 +128,51 @@
 .gd-sheet[data-state="open"] { animation: gd-sheet-in 0.28s cubic-bezier(0.32, 0.72, 0, 1) both !important; }
 .gd-sheet[data-state="closed"] { animation: gd-sheet-out 0.16s ease-in both !important; }
 @media (prefers-reduced-motion: reduce) { .gd-sheet[data-state] { animation: none !important; } }
+
+/*
+ * Leaving the start screen (ModeChoice; motion.ts's morph tagged "start"). These rules style the
+ * page's view-transition layer, which no element can carry as Tailwind classes; they come after the
+ * base timings above, so they win. Into the assistant: the chosen card becomes the assistant's
+ * bubble (gd-bubble) and its picture the avatar beside it (gd-orb). Into the classic wizard: the
+ * card grows into the page under the top bar (st-grow, below). The card's surface (its colour and
+ * corners) is drawn on the moving snapshot pair, so its shape morphs while the words crossfade.
+ */
+:root[data-gd-morph="start"]::view-transition-group(*) { animation-duration: 0.5s; animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1); }
+:root[data-gd-morph="start"]::view-transition-image-pair(gd-bubble),
+:root[data-gd-morph="start"]::view-transition-image-pair(st-grow) { --st-card: var(--card); background: var(--st-card); border-radius: 20px; overflow: clip; }
+:root.dark[data-gd-morph="start"]::view-transition-image-pair(gd-bubble),
+:root.dark[data-gd-morph="start"]::view-transition-image-pair(st-grow) { --st-card: color-mix(in oklab, var(--muted) 80%, var(--border)); }
+/*
+ * Growing into the wizard: the top bar stays put (st-topbar; ModeChoice and AddBookFlow name it and
+ * the page): its words just crossfade, and the card grows into the page under it (st-grow), taking on the page's colour and losing its corners. The card's
+ * words leave at once at their own size; the wizard is revealed at its own size as the shape opens
+ * (never stretched or squeezed), then settles in.
+ */
+:root[data-gd-morph="start"]::view-transition-group(st-topbar) { animation: none; }
+:root[data-gd-morph="start"]::view-transition-old(st-topbar) { animation: st-fade-out 0.14s ease-in both; }
+:root[data-gd-morph="start"]::view-transition-new(st-topbar) { animation: st-fade-in 0.22s ease-out 0.06s both; }
+:root[data-gd-morph="start"]::view-transition-group(st-grow) { animation-duration: 0.55s; }
+:root[data-gd-morph="start"]::view-transition-image-pair(st-grow) { animation: st-grow 0.55s cubic-bezier(0.32, 0.72, 0, 1) both; }
+@keyframes st-grow { from { background: var(--st-card); border-radius: 20px; } 60% { border-radius: 12px; } to { background: var(--background); border-radius: 0; } }
+:root[data-gd-morph="start"]::view-transition-old(st-grow),
+:root[data-gd-morph="start"]::view-transition-new(st-grow) { width: 100%; height: 100%; object-fit: none; object-position: center top; }
+:root[data-gd-morph="start"]::view-transition-old(st-grow) { animation: st-fade-out 0.12s ease-in both; }
+:root[data-gd-morph="start"]::view-transition-new(st-grow) { animation: st-rise-in 0.42s cubic-bezier(0.32, 0.72, 0, 1) 0.07s both; }
+@keyframes st-rise-in { from { opacity: 0; transform: translateY(14px); } }
+:root[data-gd-morph="start"]::view-transition-old(gd-bubble) { animation: st-fade-out 0.16s ease-in both; }
+:root[data-gd-morph="start"]::view-transition-new(gd-bubble) { animation: st-fade-in 0.3s ease-out 0.2s both; }
+/* The picture shrinks whole into the avatar (not cropped like the other snapshots). */
+:root[data-gd-morph="start"]::view-transition-old(gd-orb),
+:root[data-gd-morph="start"]::view-transition-new(gd-orb) { width: 100%; height: 100%; object-fit: contain; object-position: center; }
+:root[data-gd-morph="start"]::view-transition-old(gd-orb) { animation: st-fade-out 0.35s ease-in both; }
+:root[data-gd-morph="start"]::view-transition-new(gd-orb) { animation: st-fade-in 0.35s ease-out 0.1s both; }
+/* The rest of the page: the start screen leaves at once, the next one settles in behind the card. */
+:root[data-gd-morph="start"]::view-transition-old(root) { animation: st-fade-out 0.18s ease-in both; }
+:root[data-gd-morph="start"]::view-transition-new(root) { animation: st-fade-in 0.35s ease-out 0.12s both; }
+@keyframes st-fade-out { to { opacity: 0; } }
+@keyframes st-fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-gd-morph="start"]::view-transition-group(*),
+  :root[data-gd-morph="start"]::view-transition-old(*),
+  :root[data-gd-morph="start"]::view-transition-new(*) { animation: none !important; }
+}

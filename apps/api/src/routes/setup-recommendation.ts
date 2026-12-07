@@ -38,6 +38,10 @@ interface Held {
   createdAt: number
   /** sha256 of the PDF it was made from: it is saved only into a book made from that same PDF. */
   pdfHash: string
+  /** Free questions answered about it by the assistant (setup-chat.ts caps them). */
+  chatQuestions?: number
+  /** AI calls the provider ran (not cache hits) for those questions: never given back. */
+  chatCalls?: number
 }
 
 /** The largest PDF read here (the same cap as a project ZIP import). */
@@ -141,6 +145,59 @@ export function attachSetupRecommendation(
   return "attached"
 }
 
+/**
+ * A recommendation still held (not expired, no book made from it yet), with a way to add AI calls
+ * made about it to its log, so they are saved into the book's LLM log with the rest. Used by the
+ * Look step's chat (setup-chat.ts). Null when the id is unknown or expired.
+ */
+export function heldRecommendation(id: string): HeldRecommendation | null {
+  prune()
+  const h = held.get(id)
+  return h
+    ? {
+        recommendation: h.recommendation,
+        // A call the provider ran (not a cache hit) counts toward the call cap.
+        log: (entry) => {
+          h.llmLog.push(entry)
+          if (!entry.cacheHit) h.chatCalls = (h.chatCalls ?? 0) + 1
+        },
+        questions: () => h.chatQuestions ?? 0,
+        calls: () => h.chatCalls ?? 0,
+        takeQuestion: (limit) => {
+          if ((h.chatQuestions ?? 0) >= limit) return false
+          h.chatQuestions = (h.chatQuestions ?? 0) + 1
+          return true
+        },
+        giveBackQuestion: () => void (h.chatQuestions = Math.max(0, (h.chatQuestions ?? 0) - 1)),
+      }
+    : null
+}
+
+/** What the Look step's chat may do with a held recommendation (see `heldRecommendation`). */
+export interface HeldRecommendation {
+  recommendation: SetupRecommendation
+  /** Adds an AI call made about it to its log (saved into the book's LLM log). */
+  log: (entry: LlmLogEntry) => void
+  /** Free questions counted so far. */
+  questions: () => number
+  /** AI calls the provider ran for them (cache hits excluded). */
+  calls: () => number
+  /** Counts one question unless `limit` is reached; false when it is. Check and count are one step. */
+  takeQuestion: (limit: number) => boolean
+  /** Gives a question back (it failed or was cut short); the calls it made stay counted. */
+  giveBackQuestion: () => void
+}
+
+/** Holds a recommendation for the chat, as a reading does. For tests of routes that read one. */
+export function holdRecommendationForTest(recommendation: SetupRecommendation): void {
+  held.set(recommendation.id, { recommendation, llmLog: [], images: new Map(), createdAt: Date.now(), pdfHash: "" })
+}
+
+/** Where the setup recommender's AI answers are cached (shared by every PDF; pruned by age). */
+export function setupCacheDir(booksDir: string): string {
+  return path.join(path.resolve(booksDir), ".cache", "setup-recommender")
+}
+
 export function createSetupRecommendationRoutes(booksDir: string, promptsDir: string, configPath?: string): Hono {
   const app = new Hono()
 
@@ -165,7 +222,7 @@ export function createSetupRecommendationRoutes(booksDir: string, promptsDir: st
     const images = new Map<string, Uint8Array>()
     // No book yet, so no book prompts: the global prompts/setup_recommender_*.liquid.
     const promptEngine = createPromptEngine([promptsDir], { basePromptModelId: config.base_prompt_model })
-    const cacheDir = path.join(path.resolve(booksDir), ".cache", "setup-recommender")
+    const cacheDir = setupCacheDir(booksDir)
     if (Date.now() - cachePrunedAt > SETUP_CACHE_PRUNE_EVERY_MS) {
       cachePrunedAt = Date.now()
       pruneSetupCache(cacheDir)

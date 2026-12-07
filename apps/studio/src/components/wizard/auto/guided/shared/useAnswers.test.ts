@@ -67,4 +67,62 @@ describe("useAnswers", () => {
     expect(result.current.overrides).toEqual({})
     expect(value(result, "preset")).toBe("textbook")
   })
+
+  it("drops a hand-picked split when a new kind of book moves it, and keeps it when the answer doesn't", () => {
+    const { result } = renderHook(() => useAnswers(rec))
+    act(() => result.current.override("sectioningMode", "page"))
+    expect(value(result, "sectioningMode")).toBe("page")
+    // Another answer that leaves the split alone keeps the hand pick.
+    act(() => result.current.answer("diagrams", "none"))
+    expect(result.current.overrides.sectioningMode).toBe("page")
+    // A story book splits by page itself; back to a school book, the rulebook's split returns, not the old hand pick.
+    act(() => result.current.answer("genre", "story"))
+    expect(result.current.overrides.sectioningMode).toBeUndefined()
+    act(() => result.current.answer("genre", "textbook"))
+    expect(value(result, "sectioningMode")).toBe("dynamic")
+  })
+
+  it("counts a confirmed layout only while it is the one the book gets", () => {
+    const { result } = renderHook(() => useAnswers(rec))
+    act(() => {
+      result.current.override("renderStrategy", "two_column_story")
+      result.current.confirmRenderStrategy("two_column_story")
+    })
+    expect(result.current.confirmedRenderStrategy).toBe("two_column_story")
+    // A Kind change that moves the layout drops the hand pick, so the confirmation no longer counts.
+    act(() => result.current.answer("genre", "reference"))
+    expect(result.current.confirmedRenderStrategy).toBeNull()
+  })
+
+  it("keeps the Look chat's answers and free questions for its reading, and forgets them on reset or another reading", () => {
+    const { result, rerender } = renderHook(({ r }) => useAnswers(r), { initialProps: { r: rec } })
+    act(() => {
+      result.current.setLookChat({ answers: [{ q: "phone", value: "phone" }], choosing: false })
+      result.current.updateLookTurns((turns) => [...turns, { question: "Is it slower?", position: 1, response: { reply: "No.", suggestion: null, followUps: [] } }])
+    })
+    expect(result.current.lookChat.answers).toEqual([{ q: "phone", value: "phone" }])
+    expect(result.current.lookTurns).toHaveLength(1)
+    rerender({ r: { ...rec, id: "another-reading" } })
+    expect(result.current.lookChat.answers).toEqual([])
+    expect(result.current.lookTurns).toEqual([])
+    rerender({ r: rec })
+    expect(result.current.lookTurns).toHaveLength(1)
+    act(() => result.current.reset())
+    expect(result.current.lookChat.answers).toEqual([])
+    expect(result.current.lookTurns).toEqual([])
+  })
+
+  it("counts every free question asked toward the limit, even once cleared off screen; a failed one doesn't count", () => {
+    const { result } = renderHook(() => useAnswers(rec))
+    const turn = (question: string, position: number) => ({ question, position })
+    act(() => result.current.updateLookTurns((t) => [...t, turn("a", 1)], { asked: 1 }))
+    act(() => result.current.updateLookTurns((t) => [...t, turn("b", 2)], { asked: 1 }))
+    // Editing the first answer clears the questions asked after it, but they were still asked.
+    act(() => result.current.updateLookTurns((t) => t.filter((x) => x.position <= 1)))
+    expect(result.current.lookTurns).toHaveLength(1)
+    expect(result.current.lookQuestionsAsked).toBe(2)
+    act(() => result.current.updateLookTurns((t) => [...t, turn("c", 1)], { asked: 1 }))
+    act(() => result.current.updateLookTurns((t) => t.filter((x) => x.question !== "c"), { asked: -1 }))
+    expect(result.current.lookQuestionsAsked).toBe(2)
+  })
 })
