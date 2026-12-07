@@ -15,6 +15,7 @@ import { TermLabel } from "../shared/TermTag"
 import { Fold, OthersToggle, RESCALE, RESCALE_MS } from "./OtherOptions"
 import { UNDER_REPLY, useCheckSays, WizardReply } from "./WizardReply"
 import { PAGE, REFIT, RESCALING, SQUEEZE, TIGHT } from "../layout/useSqueeze"
+import { WIDE } from "../layout/useWide"
 
 /** The book as it would come out with the current picks, on one of the user's pages. */
 export function Picture({ rec, look, page, file, className }: { rec: SetupRecommendation; look: Look; page: number; file: File | null | undefined; className?: string }) {
@@ -65,7 +66,8 @@ export function SurePick({ picture, pictureKey, label, title, term, hint, result
   const toggle = () => {
     const next = !open
     const page = root.current?.closest<HTMLElement>(PAGE)
-    if (!page) {
+    // Mid-animation, a click reverses it where it is; a narrow window scrolls and is never squeezed.
+    if (!page || rescaling || !window.matchMedia(WIDE).matches) {
       setRescaling(true)
       setOpen(next)
       return
@@ -78,15 +80,23 @@ export function SurePick({ picture, pictureKey, label, title, term, hint, result
       page.style.setProperty(SQUEEZE, v)
       page.toggleAttribute(TIGHT, tight)
     }
+    const scroller = page.closest<HTMLElement>("[data-gd-scroller]")
+    const top = scroller?.scrollTop ?? 0
     const from = squeeze()
+    let to = from
     page.setAttribute("data-gd-measuring", "")
-    flushSync(() => setOpen(next))
-    page.dispatchEvent(new Event(REFIT))
-    const to = squeeze()
-    flushSync(() => setOpen(!next))
-    restore(from)
-    void page.offsetHeight
-    page.removeAttribute("data-gd-measuring")
+    try {
+      flushSync(() => setOpen(next))
+      page.dispatchEvent(new Event(REFIT))
+      to = squeeze()
+      flushSync(() => setOpen(!next))
+      restore(from)
+      // The shorter end layout may have pulled the scroll position up.
+      if (scroller) scroller.scrollTop = top
+      void page.offsetHeight
+    } finally {
+      page.removeAttribute("data-gd-measuring")
+    }
     void page.offsetHeight
     flushSync(() => {
       setRescaling(true)
