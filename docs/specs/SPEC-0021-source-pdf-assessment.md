@@ -1006,15 +1006,22 @@ The state is therefore derived on read, from data the book already holds:
   changed for this: the comparison uses the rows the book already holds.
 - **Cost.** A read no longer costs one query and a set comparison. It reads each page's
   row, its extraction-written image rows and its two nodes, and hashes them, so the cost
-  grows with the stored size of `positioned-text` and `extraction-debug`. No measurement
-  exists yet. `GET step-status` already makes a read of this kind for an Extract-only book,
-  the content token over every Extract node (`packages/storage/src/extract-only.ts:159-169`),
-  and skips it while a run is active (`packages/pipeline/src/extraction-rerun.ts:87-89`).
-  PR 4a measures the freshness read on qa784 and on the largest corpus book, for `GET
-  source-assessment`, `GET step-status` and the books list (OQ11). If a surface cannot afford
-  it, that surface may compute it less often or drop its field, as
+  grows with the stored size of `positioned-text` and `extraction-debug`. A prototype of the
+  read (plain SQL and SHA-256 on copies of 11 local books, 1,404 pages, 2026-12-07, one
+  machine, warm file cache) took 0.06 to 0.18 ms per page: 8 ms for qa784 (100 pages) and
+  56 ms for a 364-page text book, where the render-hash query took under 0.5 ms. Computed
+  once after a fresh extraction, it was 0.02 to 0.04 % of the extraction time (1.3 ms of
+  3.6 s on raven, 11 ms of 48 s on qa784, 69 ms of 195 s on the 364-page book), far inside
+  AC-18's bound. `GET step-status` already makes a read of this kind for an Extract-only
+  book, the content token over every Extract node
+  (`packages/storage/src/extract-only.ts:159-169`), which took about twice as long on the
+  same books, and skips it while a run is active
+  (`packages/pipeline/src/extraction-rerun.ts:87-89`). The books list is the surface where
+  it adds up: 170 ms for those 11 books together. PR 4a repeats the measurement through the
+  API for `GET source-assessment`, `GET step-status` and the books list (OQ11). If a surface
+  cannot afford it, that surface may compute it less often or drop its field, as
   `BookSummary.sourceReadiness` already may (OQ5, #996). No surface may compare less than
-  the fingerprint and call the result current.
+  the fingerprint and call the result current. The read calls no provider.
 
 No released app writes this node, so `evidenceHash` is required from the first version and
 `schemaVersion` stays 1.
@@ -2164,7 +2171,8 @@ Optimisations the assessment enables:
     scanned-book corroboration are first guesses, frozen with the corpus matrix run in PR 3a.
     Owner: product reviewer, with OQ2.
 11. Cost of the freshness read (decision 35). It hashes each page's stored extraction
-    output, and no measurement exists. PR 4a measures it on qa784 and on the largest corpus
-    book for `GET source-assessment`, `GET step-status` and the books list. A surface that
-    cannot afford it computes it less often or drops its field; none compares less than the
-    fingerprint. Owner: @gbergengruen, decided in PR 4a.
+    output. A prototype measured 0.06 to 0.18 ms per page (§Lifecycle, Cost), not through
+    the API. PR 4a repeats it on qa784 and on the largest corpus book for `GET
+    source-assessment`, `GET step-status` and the books list. A surface that cannot afford
+    it computes it less often or drops its field; none compares less than the fingerprint.
+    Owner: @gbergengruen, decided in PR 4a.
