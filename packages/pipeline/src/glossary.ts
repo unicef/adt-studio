@@ -34,7 +34,6 @@ export function buildGlossaryConfig(
     promptName: appConfig.glossary?.prompt ?? "glossary",
     modelId:
       appConfig.glossary?.model ??
-      appConfig.page_sectioning?.model ??
       appConfig.default_model ??
       "openai:gpt-4.1",
     maxRetries: appConfig.glossary?.max_retries ?? DEFAULT_LLM_MAX_RETRIES,

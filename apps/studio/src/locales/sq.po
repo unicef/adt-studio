@@ -179,10 +179,6 @@ msgstr "{0, plural, one {# libër i ndarë përdor një lexues të vjetër} othe
 msgid "{0, plural, one {# stage} other {# stages}}"
 msgstr "{0, plural, one {# fazë} other {# faza}}"
 
-#. placeholder {0}: llmSteps.length
-msgid "{0, plural, one {# task inherits this model} other {# tasks inherit this model}}"
-msgstr "{0, plural, one {# detyrë trashëgon këtë model} other {# detyra trashëgojnë këtë model}}"
-
 #. placeholder {0}: reader.commentCount
 msgid "{0, plural, one {comment} other {comments}}"
 msgstr "{0, plural, one {koment} other {komente}}"
@@ -206,10 +202,6 @@ msgstr "{0, plural, one {Lloji i aktivitetit të faqes pranohet, por ajo nuk i k
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Shqyrto # koment} other {Shqyrto # komente}}"
-
-#. placeholder {0}: steps.length
-msgid "{0, plural, one {Used by # task} other {Used by # tasks}}"
-msgstr "{0, plural, one {Përdorur nga # detyrë} other {Përdorur nga # detyra}}"
 
 #. placeholder {0}: lockedLang.name
 msgid "{0} — type country or Enter for base"
@@ -520,6 +512,9 @@ msgstr "{activityTotal} të gjetura, asnjë për t’u klasifikuar"
 msgid "{availableCount} more you can generate after import:"
 msgstr "Edhe {availableCount} që mund t’i gjeneroni pas importimit:"
 
+msgid "{changeCount, plural, one {# model change} other {# model changes}}"
+msgstr "{changeCount, plural, one {# ndryshim modeli} other {# ndryshime modeli}}"
+
 #. placeholder {0}: items.length
 msgid "{classifiedCount} of {0} classified"
 msgstr "{classifiedCount} nga {0} të klasifikuara"
@@ -652,6 +647,9 @@ msgstr "{imageCount, plural, one {# imazh do të përkthehet} other {# imazhe do
 msgid "{imageCount} images"
 msgstr "{imageCount} imazhe"
 
+msgid "{inheritCount, plural, one {# task inherits it} other {# tasks inherit it}}"
+msgstr "{inheritCount, plural, one {# detyrë e trashëgon} other {# detyra e trashëgojnë}}"
+
 msgid "{inProgress, plural, one {# in progress} other {# in progress}}"
 msgstr "{inProgress, plural, one {# në progres} other {# në progres}}"
 
@@ -696,6 +694,12 @@ msgstr "Mungojnë {missingForCurrentStage} rezultate gjuhësore. Ekzekutojeni s�
 
 msgid "{missingForCurrentStage} speech outputs are missing. Re-run to generate the missing items."
 msgstr "Mungojnë {missingForCurrentStage} rezultate të të folurit. Ekzekutojeni sërish për të gjeneruar elementet që mungojnë."
+
+msgid "{model} does not support a reasoning effort setting. Use the default."
+msgstr "{model} nuk mbështet cilësimin e përpjekjes së arsyetimit. Përdorni të parazgjedhurin."
+
+msgid "{model} does not support the {level} effort. Choose another level."
+msgstr "{model} nuk mbështet përpjekjen {level}. Zgjidhni një nivel tjetër."
 
 #. placeholder {0}: i18n._(term)
 msgid "{name} ({0})"
@@ -830,6 +834,9 @@ msgstr "{set} nga {total}"
 msgid "{settled} of {total}"
 msgstr "{settled} nga {total}"
 
+msgid "{shown} of {total}"
+msgstr "{shown} nga {total}"
+
 msgid "{source} + {outputs} {outputs, plural, one {translation} other {translations}}"
 msgstr "{source} + {outputs} {outputs, plural, one {përkthim} other {përkthime}}"
 
@@ -912,6 +919,9 @@ msgstr "{toggleShortcut} për të ndërruar"
 
 msgid "{total, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{total, plural, one {# koment në pritje} other {# komente në pritje}}"
+
+msgid "{total, plural, one {# model setting} other {# model settings}}"
+msgstr "{total, plural, one {# cilësim modeli} other {# cilësime modeli}}"
 
 msgid "{total} here"
 msgstr "{total} këtu"
@@ -3299,6 +3309,12 @@ msgstr "zgjedhje"
 msgid "Choose a beta release to install."
 msgstr "Zgjidhni një version beta për ta instaluar."
 
+msgid "Choose a different model for each text task."
+msgstr "Zgjidhni një model tjetër për çdo detyrë teksti."
+
+msgid "Choose a model from a registered provider before saving."
+msgstr "Zgjidhni një model nga një ofrues i regjistruar para se të ruani."
+
 msgid "Choose a new name"
 msgstr "Zgjidhni një emër të ri"
 
@@ -4324,6 +4340,10 @@ msgstr "parazgjedhje"
 msgid "Default"
 msgstr "Parazgjedhje"
 
+#. placeholder {0}: effortLabel(inherited)
+msgid "Default · {0}"
+msgstr "E parazgjedhur · {0}"
+
 msgid "Default (from prompt)"
 msgstr "Parazgjedhje (nga prompt-i)"
 
@@ -4366,6 +4386,9 @@ msgstr "Dosjet e parazgjedhura të prompteve nuk mund të fshihen."
 
 msgid "Default Provider"
 msgstr "Ofruesi parazgjedhës"
+
+msgid "Default reasoning effort"
+msgstr "Përpjekja e parazgjedhur e arsyetimit"
 
 msgid "Default Render Strategy"
 msgstr "Strategjia parazgjedhëse e renderimit"
@@ -5439,6 +5462,9 @@ msgstr "Zëra TTS shprehës për rrëfimin."
 msgid "Extend"
 msgstr "Zgjat"
 
+msgid "Extra high"
+msgstr "Shumë e lartë"
+
 msgid "Extract"
 msgstr "Nxjerr"
 
@@ -5789,8 +5815,8 @@ msgstr "Font"
 msgid "Font Analysis"
 msgstr "Analiza e fonteve"
 
-msgid "Font assignment, styleguide generation, and visual review also use this default unless overridden."
-msgstr "Caktimi i fonteve, gjenerimi i udhëzuesit të stilit dhe shqyrtimi vizual e përdorin gjithashtu këtë model të parazgjedhur, përveç nëse zëvendësohet."
+msgid "Font Assignment"
+msgstr "Caktimi i shkronjave"
 
 msgid "Fonts"
 msgstr "Fontet"
@@ -6859,8 +6885,14 @@ msgstr "Informacioni lexohet më mirë në një kolonë të vetme e të pastër.
 msgid "Information to look up, no tasks."
 msgstr "Informacion për t'u kërkuar, pa detyra."
 
+msgid "Inherited from {sourceLabel}"
+msgstr "Trashëguar nga {sourceLabel}"
+
 msgid "Inherited from a parent element. Choose a value here to override on this element."
 msgstr "Trashëguar nga një element prind. Zgjidhni një vlerë këtu për ta anuluar në këtë element."
+
+msgid "Inherited from Settings → Models"
+msgstr "Trashëguar nga Cilësimet → Modelet"
 
 msgid "Initial Page"
 msgstr "Faqja fillestare"
@@ -7547,9 +7579,6 @@ msgstr "Segmentim i imazhit me LLM"
 msgid "LLM meaningfulness filter"
 msgstr "Filtër kuptimësie LLM"
 
-msgid "LLM model"
-msgstr "Modeli LLM"
-
 msgid "LLM positions text over background images"
 msgstr "LLM pozicionon tekstin mbi imazhet e sfondit"
 
@@ -7883,6 +7912,9 @@ msgstr "Përputhje"
 msgid "Math read aloud"
 msgstr "Leximi me zë i matematikës"
 
+msgid "Max"
+msgstr "Maksimale"
+
 msgid "Max height"
 msgstr "Lartësia maksimale"
 
@@ -8066,6 +8098,9 @@ msgstr "Madhësia Minimale (px)"
 msgid "Min width"
 msgstr "Gjerësia minimale"
 
+msgid "Minimal"
+msgstr "Minimale"
+
 msgid "Minimise onboarding and list-reorder animations."
 msgstr "Minimizo animacionet e hyrjes dhe riorganizimit të listës."
 
@@ -8141,8 +8176,14 @@ msgstr "Celular"
 msgid "Model"
 msgstr "Model"
 
+msgid "Model default"
+msgstr "E parazgjedhura e modelit"
+
 msgid "Model overrides"
 msgstr "Mbivendosjet e modeleve"
+
+msgid "Model per task"
+msgstr "Modeli për detyrë"
 
 msgid "Model reasoning"
 msgstr "Arsyetimi i modelit"
@@ -8858,6 +8899,9 @@ msgstr "Nuk u gjetën seksione storyboard. Ekzekutoni Storyboard-in për të gje
 msgid "No suggestions are pending save in this view."
 msgstr "Nuk ka sugjerime në pritje të ruajtjes në këtë pamje."
 
+msgid "No tasks, prompts or models match “{search}”."
+msgstr "Asnjë detyrë, prompt apo model nuk përputhet me “{search}”."
+
 msgid "No terms match your search"
 msgstr "Asnjë term nuk përputhet me kërkimin tuaj"
 
@@ -9028,6 +9072,9 @@ msgstr "Nuk ka filluar"
 
 msgid "Not started yet"
 msgstr "Nuk ka filluar ende"
+
+msgid "Not supported"
+msgstr "Nuk mbështetet"
 
 msgid "Not sure"
 msgstr "Nuk jam i sigurt"
@@ -9658,8 +9705,8 @@ msgstr "Rezultatet do të shfaqen këtu ndërsa i gjeneroni ato."
 msgid "Overall page note"
 msgstr "Shënim i përgjithshëm i faqes"
 
-msgid "Override the default LLM and specialized models for this book. Empty fields inherit the platform defaults."
-msgstr "Mbivendosni LLM-në e parazgjedhur dhe modelet e specializuara për këtë libër. Fushat bosh trashëgojnë parazgjedhjet e platformës."
+msgid "Override the models and reasoning effort for this book, task by task. Empty fields inherit Settings → Models; a value set here wins over it, even when the global setting changes later."
+msgstr "Zëvendëso modelet dhe përpjekjen e arsyetimit për këtë libër, detyrë pas detyre. Fushat bosh trashëgojnë Cilësimet → Modelet; një vlerë e vendosur këtu ka përparësi, edhe kur cilësimi global ndryshon më vonë."
 
 msgid "Overview"
 msgstr "Përmbledhje"
@@ -10282,18 +10329,6 @@ msgstr "Po vendosen pinet…"
 
 msgid "Platform"
 msgstr "Platforma"
-
-msgid "Platform default"
-msgstr "Parazgjedhja e platformës"
-
-msgid "Platform default: {platformImageModel}"
-msgstr "Parazgjedhja e platformës: {platformImageModel}"
-
-msgid "Platform default: {platformLlmModel}"
-msgstr "Parazgjedhja e platformës: {platformLlmModel}"
-
-msgid "Platform default: {platformSpeechModel}"
-msgstr "Parazgjedhja e platformës: {platformSpeechModel}"
 
 msgid "Play a sound"
 msgstr "Luaj një tingull"
@@ -10982,6 +11017,12 @@ msgstr "Realist / Foto"
 
 msgid "Rearranging atoms of HTML..."
 msgstr "Duke riorganizuar atomet e HTML-it..."
+
+msgid "Reasoning effort"
+msgstr "Përpjekja e arsyetimit"
+
+msgid "Reasoning effort for {label}"
+msgstr "Përpjekja e arsyetimit për {label}"
 
 msgid "Rebuild"
 msgstr "Rindërto"
@@ -12085,6 +12126,12 @@ msgstr "Kërko te librat e ndarë"
 
 msgid "Search style guides..."
 msgstr "Kërko udhëzues stili..."
+
+msgid "Search tasks, prompts or models"
+msgstr "Kërko detyra, prompte ose modele"
+
+msgid "Search tasks, prompts or models…"
+msgstr "Kërko detyra, prompte ose modele…"
 
 msgid "Search terms or definitions…"
 msgstr "Kërko terma ose përkufizime…"
@@ -13385,6 +13432,9 @@ msgstr "Stili:"
 msgid "Styleguide"
 msgstr "Udhëzues Stili"
 
+msgid "Styleguide Generation"
+msgstr "Gjenerimi i udhëzuesit të stilit"
+
 msgid "Styleguide Preview"
 msgstr "Parashikim i Udhëzuesit të Stilit"
 
@@ -13515,6 +13565,9 @@ msgstr "Gjuha e synuar"
 msgid "Target model"
 msgstr "Modeli i synuar"
 
+msgid "Task"
+msgstr "Detyrë"
+
 msgid "Task complete"
 msgstr "Detyra u krye"
 
@@ -13523,6 +13576,9 @@ msgstr "Detyra dështoi"
 
 msgid "Task failed: {taskError}"
 msgstr "Detyra dështoi: {taskError}"
+
+msgid "Task models updated."
+msgstr "Modelet për detyrë u përditësuan."
 
 msgid "Task Running"
 msgstr "Detyra po Ekzekutohet"
@@ -13538,6 +13594,9 @@ msgstr "Parazgjedhjet e modeleve sipas detyrës u përditësuan."
 
 msgid "Tasks Running"
 msgstr "Detyrat po Ekzekutohen"
+
+msgid "Tasks set to GPT-6.1 Sol use this model instead while it isn't an OpenAI model."
+msgstr "Detyrat e caktuara me GPT-6.1 Sol përdorin këtë model për sa kohë që ai nuk është model OpenAI."
 
 msgid "Teaching the pixels new tricks..."
 msgstr "Duke i mësuar pikselëve truke të reja..."
@@ -14418,12 +14477,6 @@ msgstr "Këto faqe të PDF-së tregojnë tashmë dy faqe përballë krah për kr
 msgid "These stages are optional. They don't depend on each other — run any of them in any order once the core pipeline is complete."
 msgstr "Këto faza janë opsionale. Ato nuk varen nga njëra-tjetra — ekzekuto cilëndo prej tyre në çfarëdo rendi pasi të jetë plotësuar tubi kryesor."
 
-msgid "These tasks inherit the default LLM unless their own settings specify another model."
-msgstr "Këto detyra trashëgojnë LLM-në e parazgjedhur, përveç nëse cilësimet e tyre përcaktojnë një model tjetër."
-
-msgid "These tasks require specialized models and do not inherit the default LLM above."
-msgstr "Këto detyra kërkojnë modele të specializuara dhe nuk e trashëgojnë LLM-në e parazgjedhur më sipër."
-
 msgid "These values reflect either the saved book override or the latest packaged defaults."
 msgstr "Këto vlera pasqyrojnë ose anashkalimin e ruajtur të librit ose parazgjedhjeve më të fundit të paketuara."
 
@@ -15185,11 +15238,11 @@ msgstr "Nuk mund të ngarkohen cilësimet e listës së kontrollit të rishikues
 msgid "Unable to load the default LLM."
 msgstr "LLM-ja e parazgjedhur nuk mund të ngarkohej."
 
-msgid "Unable to load the model settings."
-msgstr "Cilësimet e modeleve nuk mund të ngarkoheshin."
-
 msgid "Unable to load the provider list. Check that the local API is running, then refresh."
 msgstr "Lista e ofruesve nuk u ngarkua dot. Kontrollo që API-ja lokale po funksionon, pastaj rifresko."
+
+msgid "Unable to load the task models."
+msgstr "Modelet për detyrë nuk mund të ngarkoheshin."
 
 msgid "Unable to load the task-specific model defaults."
 msgstr "Parazgjedhjet e modeleve sipas detyrës nuk mund të ngarkoheshin."
@@ -15220,6 +15273,9 @@ msgstr "Mbivendosjet e modeleve të librit nuk mund të përditësoheshin."
 
 msgid "Unable to update the default LLM."
 msgstr "LLM-ja e parazgjedhur nuk mund të përditësohej."
+
+msgid "Unable to update the task models."
+msgstr "Modelet për detyrë nuk mund të përditësoheshin."
 
 msgid "Unable to update the task-specific model defaults."
 msgstr "Parazgjedhjet e modeleve sipas detyrës nuk mund të përditësoheshin."
@@ -15512,6 +15568,12 @@ msgstr "Përdor Spread për libra të shtypur me paraqitje faqesh ballë për ba
 
 msgid "Use the + between pages to place the quiz"
 msgstr "Përdor + ndërmjet faqeve për të vendosur kuizin"
+
+msgid "Use the default LLM"
+msgstr "Përdor LLM-në e parazgjedhur"
+
+msgid "Use the default LLM for {label}"
+msgstr "Përdor LLM-në e parazgjedhur për {label}"
 
 msgid "Use the entire latest saved activity instead of this draft."
 msgstr "Përdorni të gjithë aktivitetin e fundit të ruajtur në vend të këtij drafti."
@@ -15851,6 +15913,9 @@ msgstr "Publikim web"
 
 msgid "Web Rendering"
 msgstr "Renderim web"
+
+msgid "Web Rendering (overlay)"
+msgstr "Paraqitja në ueb (mbivendosje)"
 
 msgid "WebPub"
 msgstr "WebPub"
