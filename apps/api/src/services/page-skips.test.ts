@@ -53,15 +53,15 @@ describe("page skips", () => {
     expect(onlySkippedPagesMissing({ ...coverage, missingPages: [], missingSections: [] }, [])).toBe(true)
   })
 
-  it("plans a restore from Sectioning when a page has no sectioning, catching up only the later stages the book ran, without changing the book", () => {
+  it("plans a retry from Sectioning when a page has no sectioning, through Storyboard only, without changing the book", () => {
     const storage = bookWithPages(2)
     try {
       storage.putNodeData("page-sectioning", "pg001", { reasoning: "", sections: [] })
       storage.markStepStarted("image-captioning")
       storage.markStepCompleted("image-captioning")
-      expect(restoreRunPlan(storage, ["pg001"])).toEqual({ fromStage: "storyboard", toStage: "captions", stages: ["storyboard", "captions"] })
+      expect(restoreRunPlan(storage, ["pg001"])).toEqual({ fromStage: "storyboard", toStage: "storyboard" })
       expect(storage.getStepRuns().find((run) => run.step === "image-captioning")?.status).toBe("done")
-      expect(restoreRunPlan(storage, ["pg001", "pg002"])).toEqual({ fromStage: "sectioning", toStage: "captions", stages: ["sectioning", "storyboard", "captions"] })
+      expect(restoreRunPlan(storage, ["pg001", "pg002"])).toEqual({ fromStage: "sectioning", toStage: "storyboard" })
     } finally {
       storage.close()
     }

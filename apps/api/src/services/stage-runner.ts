@@ -1038,8 +1038,6 @@ function createAdmittedStageRunner(): StageRunner {
           // Exact catalog selections never run unrelated source generators in
           // the interval (e.g. Glossary between Captions and Language).
           if (options.outputScope?.selection?.identities && !options.outputScope.selection.identities.some(identity => OUTPUT_KIND_TO_STAGE[identity.kind] === stage)) continue
-          // A restored page only catches up the stages the book already ran.
-          if (options.restoreStages && !options.restoreStages.includes(stage)) continue
           try {
             await STAGE_RUNNERS[stage](label, options, trackingProgress)
             progress.emit({ type: "stage-complete", stage })
@@ -1774,8 +1772,8 @@ async function runSectioningStep(
       { runSignal: options.signal, stopSignal: stepController.signal, gate },
     )
 
-    const sectioningSkips = [...(skippedByStep.get("page-sectioning") ?? []), ...(skippedByStep.get("translation") ?? [])]
-    if (sectioningSkips.length) writeSkippedPageIds(storage, [...readSkippedPageIds(storage), ...sectioningSkips])
+    const sectioningSkips = skippedByStep.get("page-sectioning")
+    if (sectioningSkips?.size) writeSkippedPageIds(storage, [...readSkippedPageIds(storage), ...sectioningSkips])
 
     if (stepController.signal.aborted) {
       throw new StepError("page-sectioning", "Stopped by a page-error decision")

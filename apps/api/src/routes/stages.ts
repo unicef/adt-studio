@@ -46,7 +46,6 @@ const StageRunBody = z
     outputScope: OutputRunScope.optional(),
     extraction: ExtractRerunRequest.optional(),
     restorePageIds: SkipPagesBody.shape.pageIds.optional(),
-    restoreStages: z.array(StageName).optional(),
   })
   .strict()
   // SPEC-0003 RAC-21: an Extract re-run never extends into later stages.
@@ -145,6 +144,11 @@ export function retireSectionIdsForClearedSectioning(
 /** Invalidate downstream execution status while retaining authored output.
  *  The returned function is idempotent — only runs once even if called multiple times.
  *  Exported so tests can pin the preserve-retirement-clear boundary. */
+function runIncludesStoryboard(run: { fromStage: string; toStage: string }): boolean {
+  const storyboard = STAGE_ORDER.indexOf("storyboard")
+  return STAGE_ORDER.indexOf(run.fromStage as StageName) <= storyboard && storyboard <= STAGE_ORDER.indexOf(run.toStage as StageName)
+}
+
 export function makeBeforeRun(label: string, fromStage: StageName, toStage: StageName, booksDir: string, outputScope?: OutputRunScope, configPath?: string, extraction?: ExtractRerunRequest): () => void {
   let ran = false
   return () => {
@@ -246,7 +250,7 @@ export function createStageRoutes(
       })
     }
 
-    const { fromStage, toStage, renderOnly, pageErrorPolicy, outputScope, replaceManual, protectedReplacements, extraction, restorePageIds, restoreStages } = parsed.data
+    const { fromStage, toStage, renderOnly, pageErrorPolicy, outputScope, replaceManual, protectedReplacements, extraction, restorePageIds } = parsed.data
     const credentials = readProviderCredentials(c)
 
     const fromIndex = STAGE_ORDER.indexOf(fromStage)
@@ -323,7 +327,6 @@ export function createStageRoutes(
       pageErrorPolicy,
       extraction,
       restorePageIds,
-      restoreStages,
       // Queued jobs clear data when they start executing
       beforeRun: clearData,
     })
@@ -432,7 +435,7 @@ export function createStageRoutes(
     if (decisions.resumePages(label, parsed.data.pageIds)) return c.json({ ok: true })
     const active = stageService.getStatus(label).active
     if (active?.status === "running" || active?.status === "cancelling") {
-      throw new HTTPException(409, { message: "Pages can be restored once the current run ends" })
+      throw new HTTPException(409, { message: "Pages can be retried once the current run ends" })
     }
     requireExistingBook(label, booksDir)
     const storage = createBookStorage(label, booksDir)
@@ -473,7 +476,7 @@ export function createStageRoutes(
       const to = STAGE_ORDER.indexOf(active.toStage as StageName)
       if (from !== -1 && to !== -1) {
         for (let i = from; i <= to; i++) {
-          if (!active.stages || active.stages.includes(STAGE_ORDER[i])) activeRunRange.add(STAGE_ORDER[i])
+          activeRunRange.add(STAGE_ORDER[i])
         }
       }
     }
@@ -531,9 +534,10 @@ export function createStageRoutes(
         }
       }
 
-      const retrying = new Set(active?.status === "running" ? active.restorePageIds : [])
-      const allSkippedPages = [...new Set([...(storage ? readSkippedPageIds(storage) : []), ...decisions.getSkippedPages(label)])]
-      const skippedPages = allSkippedPages.filter((pageId) => !retrying.has(pageId))
+      const savedSkips = storage ? readSkippedPageIds(storage) : []
+      const allSkippedPages = [...new Set([...savedSkips, ...decisions.getSkippedPages(label)])]
+      const retrying = new Set(active?.status === "running" && runIncludesStoryboard(active) ? active.restorePageIds ?? savedSkips : [])
+      const skippedPages = allSkippedPages.filter((pageId) => !retrying.has(pageId) || decisions.isPageSkipped(label, pageId))
       let coverage: ReturnType<typeof storyboardCoverage> | undefined
       let packagedComplete = false
       if (storage) {

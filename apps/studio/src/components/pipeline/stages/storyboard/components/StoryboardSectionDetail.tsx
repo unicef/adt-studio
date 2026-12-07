@@ -2967,7 +2967,7 @@ export function StoryboardSectionDetail({
             disabled={!storyboardRunning && (hasActiveTask || !hasStructuredTextProvider)}
           >
             {storyboardRunning ? <Play className="mr-2 h-3.5 w-3.5" /> : <RotateCcw className="mr-2 h-3.5 w-3.5" />}
-            {storyboardRunning ? t`Resume this page` : t`Restore this page`}
+            {storyboardRunning ? t`Resume this page` : t`Retry this page`}
           </Button>
         </div>
       )}
@@ -3165,7 +3165,7 @@ export function StoryboardSectionDetail({
               subtitle={
                 storyboardRunning
                   ? t`This page will not be rendered in this run`
-                  : t`This page has no Storyboard output yet. Restore it, or re-run Storyboard to try it again.`
+                  : t`This page has no Storyboard output yet. Retry it, or re-run Storyboard.`
               }
               cta={
                 storyboardRunning ? (
@@ -3181,7 +3181,7 @@ export function StoryboardSectionDetail({
                     disabled={hasActiveTask || !hasStructuredTextProvider}
                   >
                     <RotateCcw className="mr-2 h-4 w-4" />
-                    {t`Restore this page`}
+                    {t`Retry this page`}
                   </Button>
                 )
               }

@@ -3911,8 +3911,8 @@ msgstr "Could not read this PDF. The file may be corrupted or password-protected
 msgid "Could not remove {failed} of {total} videos. Please try again."
 msgstr "Could not remove {failed} of {total} videos. Please try again."
 
-msgid "Could not restore the page."
-msgstr "Could not restore the page."
+msgid "Could not retry the page."
+msgstr "Could not retry the page."
 
 msgid "Could not revert this page. Your edits were kept. Try again."
 msgstr "Could not revert this page. Your edits were kept. Try again."
@@ -11244,9 +11244,6 @@ msgstr "Restore section to flow"
 msgid "Restore the listed recoverable versions exactly. A selected version receives a new version number so old edit drafts cannot overwrite it. Review new replacement consent before running Sectioning."
 msgstr "Restore the listed recoverable versions exactly. A selected version receives a new version number so old edit drafts cannot overwrite it. Review new replacement consent before running Sectioning."
 
-msgid "Restore this page"
-msgstr "Restore this page"
-
 msgid "Restore this term — it will be eligible again on the next regeneration."
 msgstr "Restore this term — it will be eligible again on the next regeneration."
 
@@ -11301,6 +11298,9 @@ msgstr "Retry Extract"
 
 msgid "Retry preparation"
 msgstr "Retry preparation"
+
+msgid "Retry this page"
+msgstr "Retry this page"
 
 msgid "Return to coordinator"
 msgstr "Return to coordinator"
@@ -14516,8 +14516,8 @@ msgstr "This page has no sectioning output"
 msgid "This page has no simplified text blocks"
 msgstr "This page has no simplified text blocks"
 
-msgid "This page has no Storyboard output yet. Restore it, or re-run Storyboard to try it again."
-msgstr "This page has no Storyboard output yet. Restore it, or re-run Storyboard to try it again."
+msgid "This page has no Storyboard output yet. Retry it, or re-run Storyboard."
+msgstr "This page has no Storyboard output yet. Retry it, or re-run Storyboard."
 
 msgid "This page has no storyboard sections"
 msgstr "This page has no storyboard sections"

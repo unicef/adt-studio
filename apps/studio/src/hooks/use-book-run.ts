@@ -61,7 +61,6 @@ export interface QueueRunOptions {
   /** Extract re-run action offered by step-status' `extractRerun` (SPEC-0003 RAC-21). */
   extraction?: import("@adt/types").ExtractRerunRequest
   restorePageIds?: string[]
-  restoreStages?: StageName[]
   /**
    * When true, navigate to the `toStage` step view after queueing. A no-op from
    * the step index (it already swaps to the view once running); a real switch
@@ -763,7 +762,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
       const resume = fromStage === "extract" && toStage === "extract" && options.extraction?.action === "resume"
 
       // Optimistically mark target stage(s) as queued and clear downstream
-      const stagesToClear = new Set<StageName>(resume ? ["extract"] : options.restoreStages ?? getStageClearOrder(fromStage as StageName))
+      const stagesToClear = new Set<StageName>(resume ? ["extract"] : options.restorePageIds ? STAGE_ORDER.slice(STAGE_ORDER.indexOf(fromStage as StageName), STAGE_ORDER.indexOf(toStage as StageName) + 1) : getStageClearOrder(fromStage as StageName))
       queryClient.setQueryData<StepStatusResponse>(stepStatusKey(label), (old) => {
         // Seed a base when the initial step-status fetch hasn't resolved yet
         // (e.g. a run kicked off right after landing on the book). Bailing out
@@ -869,7 +868,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
       runChainRef.current = runChainRef.current.then(async () => {
         try {
           // The Studio always opts into interactive page-error handling.
-          await api.runStages(label, apiKey, { fromStage, toStage, renderOnly, pageErrorPolicy: "ask", replaceManual: options.replaceManual, protectedReplacements: options.protectedReplacements, extraction: options.extraction, restorePageIds: options.restorePageIds, restoreStages: options.restoreStages }, providerCredentials)
+          await api.runStages(label, apiKey, { fromStage, toStage, renderOnly, pageErrorPolicy: "ask", replaceManual: options.replaceManual, protectedReplacements: options.protectedReplacements, extraction: options.extraction, restorePageIds: options.restorePageIds }, providerCredentials)
           if (options.viewAfterStart && window.location.pathname === startedOn) navigate({ to: "/books/$label/$step", params: { label, step: toStage } })
         } catch (error) {
           // The server refused to start (e.g. a model in the run's range has no
@@ -999,12 +998,12 @@ export function useBookRunStatus(label: string): BookRunContextValue {
       void api.resumePages(label, pageIds).then(
         (restore) => {
           if (restore.restored?.length && restore.fromStage && restore.toStage) {
-            queueRun({ fromStage: restore.fromStage, toStage: restore.toStage, apiKey, restorePageIds: restore.restored, restoreStages: restore.stages })
+            queueRun({ fromStage: restore.fromStage, toStage: restore.toStage, apiKey, restorePageIds: restore.restored })
           }
         },
         (error) => {
           queryClient.invalidateQueries({ queryKey: stepStatusKey(label) })
-          toast.error(error instanceof Error && error.message ? error.message : i18n._(msg`Could not restore the page.`))
+          toast.error(error instanceof Error && error.message ? error.message : i18n._(msg`Could not retry the page.`))
         },
       )
     },

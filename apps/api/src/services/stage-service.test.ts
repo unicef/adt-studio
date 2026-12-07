@@ -535,7 +535,7 @@ describe("Storyboard page skip window", () => {
 })
 
 describe("saved page skips", () => {
-  it("reports saved skips and plans their restore without changing the book until the run starts", async () => {
+  it("reports saved skips and plans their retry without changing the book until the run starts", async () => {
     const label = "saved-skips-restore"
     makeBook(label)
     const storage = createBookStorage(label, tmpDir)
@@ -561,25 +561,45 @@ describe("saved page skips", () => {
     const restored = await resume(["pg001"])
     expect(restored.status).toBe(200)
     const plan = await restored.json()
-    expect(plan).toEqual({ ok: true, restored: ["pg001"], fromStage: "sectioning", toStage: "captions", stages: ["sectioning", "storyboard", "captions"] })
+    expect(plan).toEqual({ ok: true, restored: ["pg001"], fromStage: "sectioning", toStage: "storyboard" })
     const afterPlan = await (await app.request(`/books/${label}/step-status`)).json()
     expect(afterPlan.skippedPages).toEqual(["pg001", "pg002"])
     expect(afterPlan.steps["image-captioning"]).toBe("done")
     expect((await resume(["pg001"])).status).toBe(200)
     expect((await resume(["pg003"])).status).toBe(409)
 
-    const restoreRun = { ...baseOptions(label), fromStage: plan.fromStage, toStage: plan.toStage, restorePageIds: plan.restored, restoreStages: plan.stages }
-    service.startStageRun(label, restoreRun)
+    service.startStageRun(label, { ...baseOptions(label), fromStage: plan.fromStage, toStage: plan.toStage, restorePageIds: plan.restored })
     const during = await (await app.request(`/books/${label}/step-status`)).json()
     expect(during.skippedPages).toEqual(["pg002"])
-    expect(during.stages.storyboard).toBe("queued")
-    expect(during.stages.quizzes).toBe("idle")
+    expect(during.steps["image-captioning"]).toBe("done")
     expect((await resume(["pg002"])).status).toBe(409)
-
-    service.startStageRun(label, restoreRun)
-    expect(service.getQueuedStages(label)).toEqual(["sectioning", "storyboard", "captions"])
     runner.finish()
     await tick()
+  })
+
+  it("does not show saved skips as skipped while a Storyboard run retries them", async () => {
+    const label = "saved-skips-rerun"
+    makeBook(label)
+    const storage = createBookStorage(label, tmpDir)
+    try {
+      writeSkippedPageIds(storage, ["pg001"])
+    } finally {
+      storage.close()
+    }
+    const bus = createBookEventBus()
+    const decisions = createPageErrorDecisions(bus)
+    const runner = controllableRunner()
+    const service = createStageService(runner.runner, bus, decisions)
+    const app = createStageRoutes(service, bus, decisions, tmpDir, "", "")
+
+    service.startStageRun(label, { ...baseOptions(label), fromStage: "quizzes", toStage: "quizzes" })
+    expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).toEqual(["pg001"])
+    await vi.waitFor(() => expect(runner.hasStarted()).toBe(true))
+    runner.finish()
+    await vi.waitFor(() => expect(service.getStatus(label).active).toBeNull())
+
+    service.startStageRun(label, baseOptions(label))
+    expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).toEqual([])
     runner.finish()
     await tick()
   })

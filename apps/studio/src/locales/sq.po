@@ -3913,8 +3913,8 @@ msgstr "Nuk u mund të lexohet ky PDF. Skedari mund të jetë i dëmtuar ose i m
 msgid "Could not remove {failed} of {total} videos. Please try again."
 msgstr "Nuk u hoqën dot {failed} nga {total} video — ju lutem provoni përsëri."
 
-msgid "Could not restore the page."
-msgstr "Faqja nuk mund të rikthehej."
+msgid "Could not retry the page."
+msgstr "Faqja nuk mund të riprovohej."
 
 msgid "Could not revert this page. Your edits were kept. Try again."
 msgstr "Ndryshimet e kësaj faqeje nuk mund të zhbëheshin. Ndryshimet tuaja u ruajtën. Provoni përsëri."
@@ -11246,9 +11246,6 @@ msgstr "Rikthe seksionin në rrjedhë"
 msgid "Restore the listed recoverable versions exactly. A selected version receives a new version number so old edit drafts cannot overwrite it. Review new replacement consent before running Sectioning."
 msgstr "Riktheni saktësisht versionet e rikuperueshme të listuara. Një version i përzgjedhur merr një numër të ri versioni që draftet e vjetra të redaktimit të mos mund ta mbishkruajnë. Shqyrtoni një konfirmim të ri zëvendësimi para se të nisni Seksionimin."
 
-msgid "Restore this page"
-msgstr "Rikthe këtë faqe"
-
 msgid "Restore this term — it will be eligible again on the next regeneration."
 msgstr "Riktheje këtë term — do të jetë i pranueshëm përsëri në rigjenerimin tjetër."
 
@@ -11303,6 +11300,9 @@ msgstr "Riprovo nxjerrjen"
 
 msgid "Retry preparation"
 msgstr "Provo përsëri përgatitjen"
+
+msgid "Retry this page"
+msgstr "Riprovo këtë faqe"
 
 msgid "Return to coordinator"
 msgstr "Kthejeni te koordinatori"
@@ -14518,8 +14518,8 @@ msgstr "Kjo faqe nuk ka dalje seksionimi"
 msgid "This page has no simplified text blocks"
 msgstr "Kjo faqe nuk ka blloqe teksti të thjeshtuara"
 
-msgid "This page has no Storyboard output yet. Restore it, or re-run Storyboard to try it again."
-msgstr "Kjo faqe nuk ka ende rezultat Storyboard. Rikthejeni ose ekzekutoni përsëri Storyboard për ta provuar sërish."
+msgid "This page has no Storyboard output yet. Retry it, or re-run Storyboard."
+msgstr "Kjo faqe nuk ka ende rezultat Storyboard. Riprovojeni ose ekzekutoni përsëri Storyboard."
 
 msgid "This page has no storyboard sections"
 msgstr "Kjo faqe nuk ka seksione storyboard"

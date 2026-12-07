@@ -3913,8 +3913,8 @@ msgstr "Impossible de lire ce PDF. Le fichier est peut-être corrompu ou protég
 msgid "Could not remove {failed} of {total} videos. Please try again."
 msgstr "Impossible de supprimer {failed} vidéos sur {total} — veuillez réessayer."
 
-msgid "Could not restore the page."
-msgstr "Impossible de restaurer la page."
+msgid "Could not retry the page."
+msgstr "Impossible de réessayer la page."
 
 msgid "Could not revert this page. Your edits were kept. Try again."
 msgstr "Impossible d’annuler les modifications de cette page. Vos modifications ont été conservées. Réessayez."
@@ -11246,9 +11246,6 @@ msgstr "Restaurer la section dans le flux"
 msgid "Restore the listed recoverable versions exactly. A selected version receives a new version number so old edit drafts cannot overwrite it. Review new replacement consent before running Sectioning."
 msgstr "Restaurez à l’identique les versions récupérables indiquées. Une version sélectionnée reçoit un nouveau numéro de version pour empêcher les anciens brouillons de la remplacer. Examinez une nouvelle confirmation de remplacement avant de lancer le Sectionnement."
 
-msgid "Restore this page"
-msgstr "Restaurer cette page"
-
 msgid "Restore this term — it will be eligible again on the next regeneration."
 msgstr "Restaurer ce terme — il sera à nouveau éligible lors de la prochaine régénération."
 
@@ -11303,6 +11300,9 @@ msgstr "Réessayer l’extraction"
 
 msgid "Retry preparation"
 msgstr "Réessayer la préparation"
+
+msgid "Retry this page"
+msgstr "Réessayer cette page"
 
 msgid "Return to coordinator"
 msgstr "Renvoyer au coordinateur"
@@ -14518,8 +14518,8 @@ msgstr "Cette page n'a pas de sortie de sectionnement"
 msgid "This page has no simplified text blocks"
 msgstr "Cette page n'a pas de blocs de texte simplifiés"
 
-msgid "This page has no Storyboard output yet. Restore it, or re-run Storyboard to try it again."
-msgstr "Cette page n’a pas encore de rendu Storyboard. Restaurez-la ou relancez Storyboard pour réessayer."
+msgid "This page has no Storyboard output yet. Retry it, or re-run Storyboard."
+msgstr "Cette page n’a pas encore de rendu Storyboard. Réessayez-la ou relancez Storyboard."
 
 msgid "This page has no storyboard sections"
 msgstr "Cette page n'a pas de sections de scénarimage"

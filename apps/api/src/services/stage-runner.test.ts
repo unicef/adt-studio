@@ -1241,7 +1241,7 @@ describe("createStageRunner storyboard render-only", () => {
     }
   })
 
-  it("renders only the restored page and runs only the stages the restore names", async () => {
+  it("renders only the retried page in a retry run and clears its saved skip", async () => {
     const skips = createPageSkips()
     skips.skip("pg002")
     const first = await runStoryboard("restore-stages", skips.pageSkips, {}, 2)
@@ -1257,31 +1257,19 @@ describe("createStageRunner storyboard render-only", () => {
         promptsDir: first.promptsDir,
         configPath: first.configPath,
         fromStage: "storyboard",
-        toStage: "captions",
+        toStage: "storyboard",
         restorePageIds: ["pg002"],
-        restoreStages: ["storyboard"],
       },
       { emit: (event) => events.push(event) },
     )
 
     expect(renderPageMock.mock.calls.map((call) => (call[0] as { pageId: string }).pageId)).toEqual(["pg002"])
-    expect(events.filter((event) => event.type === "step-start").map((event) => event.step)).toEqual(["web-rendering"])
     const storage = createBookStorage("restore-stages", first.booksDir)
     try {
       expect(readSkippedPageIds(storage)).toEqual([])
     } finally {
       storage.close()
     }
-  })
-
-  it("renders only the restored pages in a restore run", async () => {
-    renderPageMock.mockClear()
-
-    const { skippedPageIds } = await runStoryboard("restore-run", createPageSkips().pageSkips, { restorePageIds: ["pg002"] }, 2)
-
-    expect(renderPageMock).toHaveBeenCalledTimes(1)
-    expect((renderPageMock.mock.calls[0] as unknown as Array<{ pageId: string }>)[0].pageId).toBe("pg002")
-    expect(skippedPageIds).toEqual([])
   })
 
   it("never starts a page skipped before its turn", async () => {

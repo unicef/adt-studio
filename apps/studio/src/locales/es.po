@@ -3911,8 +3911,8 @@ msgstr "No se pudo leer este PDF. El archivo puede estar dañado o protegido con
 msgid "Could not remove {failed} of {total} videos. Please try again."
 msgstr "No se pudieron eliminar {failed} de {total} videos — por favor, inténtalo de nuevo."
 
-msgid "Could not restore the page."
-msgstr "No se pudo restaurar la página."
+msgid "Could not retry the page."
+msgstr "No se pudo reintentar la página."
 
 msgid "Could not revert this page. Your edits were kept. Try again."
 msgstr "No se pudieron deshacer los cambios de esta página. Se conservaron tus cambios. Inténtalo de nuevo."
@@ -11244,9 +11244,6 @@ msgstr "Restaurar sección al flujo"
 msgid "Restore the listed recoverable versions exactly. A selected version receives a new version number so old edit drafts cannot overwrite it. Review new replacement consent before running Sectioning."
 msgstr "Restaura exactamente las versiones recuperables indicadas. Una versión seleccionada recibe un nuevo número de versión para que los borradores de edición antiguos no puedan sobrescribirla. Revisa una nueva confirmación de sustitución antes de ejecutar Seccionamiento."
 
-msgid "Restore this page"
-msgstr "Restaurar esta página"
-
 msgid "Restore this term — it will be eligible again on the next regeneration."
 msgstr "Restaurar este término — será elegible nuevamente en la próxima regeneración."
 
@@ -11301,6 +11298,9 @@ msgstr "Reintentar la extracción"
 
 msgid "Retry preparation"
 msgstr "Reintentar la preparación"
+
+msgid "Retry this page"
+msgstr "Reintentar esta página"
 
 msgid "Return to coordinator"
 msgstr "Devolver al coordinador"
@@ -14516,8 +14516,8 @@ msgstr "Esta página no tiene salida de seccionamiento"
 msgid "This page has no simplified text blocks"
 msgstr "Esta página no tiene bloques de texto simplificados"
 
-msgid "This page has no Storyboard output yet. Restore it, or re-run Storyboard to try it again."
-msgstr "Esta página aún no tiene resultado de Storyboard. Restáurala o vuelve a ejecutar Storyboard para intentarlo de nuevo."
+msgid "This page has no Storyboard output yet. Retry it, or re-run Storyboard."
+msgstr "Esta página aún no tiene resultado de Storyboard. Reinténtala o vuelve a ejecutar Storyboard."
 
 msgid "This page has no storyboard sections"
 msgstr "Esta página no tiene secciones de storyboard"

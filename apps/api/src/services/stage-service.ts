@@ -28,7 +28,6 @@ export interface StageRunJob {
   /** Per-job cancellation. abort() is called by cancelStageRun. */
   controller: AbortController
   outputScope: OutputRunScope
-  stages?: StageName[]
   restorePageIds?: string[]
 }
 
@@ -74,7 +73,6 @@ export interface StageRunOptions {
   /** Extract re-run request (SPEC-0003 RAC-21), re-checked at every admission. */
   extraction?: import("@adt/types").ExtractRerunRequest
   restorePageIds?: string[]
-  restoreStages?: StageName[]
   beforeRun?: () => void
   /** Cancellation signal for the run. Aborts in-flight LLM calls and stops the
    *  runner at the next checkpoint. Set by the service per job. */
@@ -264,7 +262,6 @@ export function createStageService(
       startedAt: Date.now(),
       controller: new AbortController(),
       outputScope: structuredClone(next.options.outputScope ?? {}),
-      stages: next.options.restoreStages,
       restorePageIds: next.options.restorePageIds,
     }
     state.active = job
@@ -305,7 +302,7 @@ export function createStageService(
         const to = STAGE_ORDER.indexOf(q.toStage as StageName)
         if (from !== -1 && to !== -1) {
           for (let i = from; i <= to; i++) {
-            if (!q.options.restoreStages || q.options.restoreStages.includes(STAGE_ORDER[i])) queued.add(STAGE_ORDER[i])
+            queued.add(STAGE_ORDER[i])
           }
         }
       }
@@ -349,7 +346,6 @@ export function createStageService(
         startedAt: Date.now(),
         controller: new AbortController(),
         outputScope: structuredClone(options.outputScope ?? {}),
-        stages: options.restoreStages,
         restorePageIds: options.restorePageIds,
       }
       // Admission precedes the success response. Retain that
