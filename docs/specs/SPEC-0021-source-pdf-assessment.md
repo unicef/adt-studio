@@ -1633,7 +1633,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   `pages-unchanged` warning reads in Spanish apart from the page ids and the provider error
   text behind the disclosure. A step whose warnings are only `unrecognized` is amber, and its
   popover shows the "can't show" line.
-- [ ] AC-27: Compatibility, as semantic round trips through an older writer. The older
+- [x] AC-27: Compatibility, as semantic round trips through an older writer. The older
   writer's statements are copied verbatim from develop's `markStepStarted`,
   `markStepCompleted`, `markStepSkipped` and `recordStepError` into the test.
   (a) A book whose `step_runs` lacks the column opens and gains the column with
@@ -1742,7 +1742,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   assessment: null, freshness: null }`, `POST …/reassess` and `pnpm pipeline assess-source` are refused (409 /
   non-zero exit) and write nothing, `BookSummary.sourceReadiness` is absent, and `PUT config` or
   `PUT metadata` writes no version.
-- [ ] AC-36: Mixed parts keep their typed warnings. A book is assembled from part A, which this
+- [x] AC-36: Mixed parts keep their typed warnings. A book is assembled from part A, which this
   app completed with a `pages-unchanged` warning, and part B, which an older writer completed
   (statements copied as in AC-27). (i) When B's message is the skip literal
   (`"Completed — 2 page(s) skipped"`), the assembled step reads as `pages-unchanged` plus
@@ -1768,7 +1768,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   returns nulls). The same holds for the attempt that a retry or a replace starts.
   (iii) Extracting the same PDF with and without PRs 3a to 3c gives identical
   page, image and asset hashes in the manifest.
-- [ ] AC-39: Unreadable sectioning input is a typed warning. A `page-sectioning` step that
+- [x] AC-39: Unreadable sectioning input is a typed warning. A `page-sectioning` step that
   completes with unreadable input pages persists `{ kind: "sectioning-unreadable", pageIds,
   total }`. `GET step-status` returns it, the pill is amber, the popover names up to five
   pages, and `message` still contains `SECTIONING_INPUT_UNREADABLE: …; total=N`. When pages
