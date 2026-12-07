@@ -119,8 +119,6 @@
   --animate-finale-aurora-in: finale-aurora-in 1.4s cubic-bezier(0.19, 1, 0.22, 1) both;
   --animate-finale-sheen: finale-sheen 1.15s cubic-bezier(0.4, 0, 0.2, 1) 0.85s both;
   --animate-finale-glow: finale-glow 4.5s ease-in-out infinite;
-  /* Add Book: the start screen comes in staggered (delay per item, set inline); at Set up, a confetti
-     burst, the assistant's hop and the tick badge popping in, once. */
   --animate-st-in: st-in 0.55s var(--lc-out) backwards;
   --animate-gd-end-confetti: gd-end-confetti 1.25s cubic-bezier(0.2, 0.7, 0.3, 1) both;
   --animate-gd-end-hop: gd-end-hop 0.9s cubic-bezier(0.3, 0.7, 0.4, 1) both;
@@ -128,7 +126,7 @@
 }
 
 @keyframes st-in { from { opacity: 0; transform: translateY(10px); } }
-/* Each bit flies to its own --x / --y / --r (set inline by Confetti). */
+/* --x / --y / --r are set inline per bit by Confetti. */
 @keyframes gd-end-confetti {
   0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(0.6); }
   70% { opacity: 1; }

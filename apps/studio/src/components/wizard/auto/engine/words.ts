@@ -9,7 +9,7 @@ import type { SetupBookFactId, SetupRuleId, SetupSettingId } from "@adt/types"
 
 export const FACT_SHORT: Record<SetupBookFactId, Record<string, MessageDescriptor>> = {
   genre: { story: msg`A story`, textbook: msg`A school book`, reference: msg`Information` },
-  // Asked as Yes or No: "some" and "many" differ only in how sure the engine is, so both say Yes.
+  // "some" and "many" differ only in how sure the engine is, so both say Yes.
   exercises: { none: msg`No`, some: msg`Yes`, many: msg`Yes` },
   composition: {
     "text-in-art": msg`On the picture`,
@@ -51,11 +51,7 @@ export const SETTING_NAME: Record<SetupSettingId, MessageDescriptor> = {
   figureExtraction: msg`Maps and labelled drawings`,
 }
 
-/**
- * A short tag shown beside a value's plain name: for facing pages, the publishing industry's own
- * word ("Two facing pages joined" · Spread); for a page layout, how it is made (from a template, or
- * by the AI page by page).
- */
+/** A short tag shown beside a value's plain name. */
 export const SETTING_TERM: Partial<Record<SetupSettingId, Record<string, MessageDescriptor>>> = {
   renderStrategy: {
     llm: msg`Made with AI`,

@@ -11,21 +11,12 @@ import { useWide } from "../auto/guided/layout/useWide"
 import "../core/look.css"
 
 
-/**
- * Where the chosen option goes in the morph out of the start screen (its timing is in guided.css): the assistant's
- * becomes its bubble and its picture the avatar; the wizard's grows into the wizard. Only the
- * chosen one is named, so the other leaves with the rest of the page.
- */
+/** View-transition names for the morph out (timing in guided.css); only the chosen option is named, so the other leaves with the page. */
 const NAMES = { auto: { card: "gd-bubble", art: "gd-orb" }, manual: { card: "st-grow", art: undefined } } as const
 
-/** The start screen comes in with the page: the title, then each option, then the note (`enterDelay` by position). */
 const ENTER = "animate-st-in motion-reduce:animate-none"
 const enterDelay = (i: number) => `${i * 70 + 40}ms`
 
-/**
- * One way to set the book up: a single soft card (a button) with its picture, its name and one
- * line. `suggested` keeps its arrow in view, a quiet nudge; the other's arrow comes in on hover.
- */
 function Option({ way, picked, art, fallback, title, tag, text, suggested, index, onPick }: { way: "auto" | "manual"; picked: boolean; art: string; fallback: ReactNode; title: ReactNode; tag?: ReactNode; text: ReactNode; suggested?: boolean; index: number; onPick: () => void }) {
   const id = useId()
   const names = picked ? NAMES[way] : null
@@ -39,7 +30,6 @@ function Option({ way, picked, art, fallback, title, tag, text, suggested, index
       aria-describedby={`${id}-text`}
       className={cn(
         "group relative flex min-w-0 rounded-[20px] bg-[var(--lc-bubble)] text-left focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[3px] focus-visible:outline-brand-500",
-        // A soft card that lifts a little on hover and gives a little when pressed.
         "shadow-[var(--lc-shadow)] motion-safe:[transition:box-shadow_0.25s_var(--lc-out),translate_0.25s_var(--lc-out),scale_0.25s_var(--lc-out),background-color_0.2s_ease] motion-safe:active:duration-100",
         "hover:shadow-[0_1px_2px_rgb(15_23_42/0.05),0_14px_32px_-12px_rgb(15_23_42/0.16)] dark:hover:shadow-[0_1px_2px_rgb(0_0_0/0.45),0_16px_36px_-14px_rgb(0_0_0/0.6)]",
         "motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0 motion-safe:active:scale-[0.99]",
@@ -69,7 +59,6 @@ function Option({ way, picked, art, fallback, title, tag, text, suggested, index
         aria-hidden
         className={cn(
           "grid size-9 shrink-0 place-items-center rounded-full",
-          // Always there, softly, on the suggested option; on the other it slides in on hover or focus.
           "motion-safe:[transition:opacity_0.2s_ease,translate_0.25s_var(--lc-out),background-color_0.2s_ease,color_0.2s_ease]",
           !suggested && "-translate-x-1.5 opacity-0",
           "group-hover:translate-x-0 group-hover:bg-[var(--lc-accent)] group-hover:text-[var(--lc-accent-ink)] group-hover:opacity-100",
@@ -84,22 +73,15 @@ function Option({ way, picked, art, fallback, title, tag, text, suggested, index
   )
 }
 
-/**
- * Before the first step: how to set up the book. With the assistant (Beta), gently suggested: it
- * reads the PDF and suggests every setting. Or step by step, in the classic wizard. The two
- * options are buttons (Tab or the arrow keys move between them, Enter picks); leaving morphs the
- * chosen one into the next screen (AddBookFlow; timing in guided.css). `entrance`: the page comes in
- * staggered (off when coming back to it).
- */
+/** Before the first step: set the book up with the assistant (Beta) or step by step in the classic wizard. */
 export function ModeChoice({ onAuto, onManual, entrance = true }: { onAuto: () => void; onManual: () => void; entrance?: boolean }) {
   const { t } = useLingui()
-  // Like the assistant's pages: centred in the window, scaled up on big windows, and the same
-  // column as the assistant's, so the top bar doesn't move on the way in.
+  // Same column and scale as the assistant's pages, so the top bar doesn't move on the way in.
   const scroller = useRef<HTMLDivElement>(null)
   const { scale } = usePageScale(scroller)
   const wide = useWide()
   const headingId = useId()
-  // The chosen option is named for the morph before it starts (its snapshot is taken right after).
+  // flushSync: the chosen option must be named before the morph snapshots the page.
   const [picked, setPicked] = useState<"auto" | "manual" | null>(null)
   const pick = (way: "auto" | "manual", go: () => void) => () => {
     flushSync(() => setPicked(way))
@@ -117,7 +99,7 @@ export function ModeChoice({ onAuto, onManual, entrance = true }: { onAuto: () =
   }
 
   return (
-    // Picking step by step keeps the top bar still in the morph (st-topbar, guided.css).
+    // st-topbar keeps the top bar still when step by step is picked (guided.css).
     <div className={cn("lc-root flex h-full min-h-0 flex-1 flex-col", !entrance && "[&_[data-st-in]]:animate-none", picked === "manual" && "[&>header]:[view-transition-name:st-topbar]")}>
       <FlowTopBar title={t`Add Book`} contentWidth={(wide ? 880 : 760) * scale} />
       <div ref={scroller} className="flex flex-1 flex-col overflow-y-auto">

@@ -3,7 +3,7 @@ import * as SliderPrimitive from "@radix-ui/react-slider"
 
 type SliderProps = React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root> & {
   color?: string
-  /** Names for the thumbs, for screen readers (a range's two ends); otherwise Radix says "Minimum" / "Maximum" in English. */
+  /** Thumb names for screen readers; otherwise Radix says "Minimum" / "Maximum" in English. */
   thumbLabels?: [string, string?]
 }
 

@@ -11,7 +11,7 @@ export const LC_PRIMARY = "rounded-[12px] shadow-none hover:shadow-none"
 /** Creating failed: nothing was saved. A taken name goes back to the name; anything else can be tried again. */
 export function CreateFailed({ run, current, onRetry, onRename }: { run: CreateRun; current: boolean; onRetry: () => void; onRename: () => void }) {
   const taken = run.failure?.kind === "taken"
-  // Set up book's button is gone with the failure: its way forward (Try again, or Choose a new name) takes focus.
+  // Set up book's button is gone with the failure, so its way forward takes focus.
   const next = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (current) next.current?.focus({ preventScroll: true })

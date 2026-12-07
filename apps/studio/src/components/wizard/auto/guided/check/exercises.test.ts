@@ -8,7 +8,6 @@ const { exercisesYesNo } = await import("./exercises")
 const base = { genre: "textbook", composition: "text-mostly", diagrams: "none" }
 const row = (activities: boolean) => ({ activitiesGenerator: { value: activities, rule: "x" } })
 
-/** A school book whose "some" keeps activities off (few places to answer), unless `someOn`. */
 function rec(someOn: boolean, preset = "textbook"): SetupRecommendation {
   const on = (v: boolean) => (preset === "textbook" ? v : false)
   return {

@@ -7,8 +7,7 @@ import { withBookWriter } from "../book-writer.js"
 import { extractionHash, inspectExtractionDestination } from "../extraction-manifest.js"
 import { SETUP_CHAT_LOG_STEP, SETUP_RECOMMENDATION_FILE, SETUP_RECOMMENDER_LOG_STEP } from "../setup-notes.js"
 
-// A new book from Add Book carries the assistant's notes: its recommendation and its AI calls,
-// the recommender's and the Look chat's free questions (#333). Neither blocks the first Extract.
+// The setup notes' AI calls (recommender and Look chat) must not block the first Extract.
 const dirs: string[] = []
 afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }) })
 

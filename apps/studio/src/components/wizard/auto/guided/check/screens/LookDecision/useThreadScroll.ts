@@ -1,11 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react"
 
-/**
- * Keeps the Look chat like a chat: the thread fills the room down to the bottom bar, and new turns
- * scroll into view while the person is at the bottom (not after they scrolled up to read).
- * `follow()` marks that the next turn should be followed, e.g. after the person answers. `changes`
- * are the things that add turns.
- */
+/** New turns scroll into view only while the person is at the bottom, not after they scrolled up to read. */
 export function useThreadScroll(thread: RefObject<HTMLElement | null>, started: boolean, changes: unknown[]) {
   const followLatest = useRef(true)
 
@@ -38,7 +33,6 @@ export function useThreadScroll(thread: RefObject<HTMLElement | null>, started: 
   }, [thread])
 
   useLayoutEffect(() => {
-    // Before the first answer the screen stays at its top (the assistant's opening first).
     if (!followLatest.current || !started) return
     const scroller = thread.current?.closest<HTMLElement>("[data-gd-scroller]")
     if (scroller) scroller.scrollTop = scroller.scrollHeight

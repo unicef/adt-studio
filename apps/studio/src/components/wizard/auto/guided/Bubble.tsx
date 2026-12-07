@@ -18,8 +18,7 @@ export function Bubble({ swap, busy, children }: { swap: string; busy?: boolean;
   return (
     <div className="flex items-start gap-3">
       <AssistantOrb mood={talking ? "talking" : busy ? "thinking" : "idle"} />
-      {/* Drawn like the reply on Check (check/WizardReply): a white bubble whose tail points at the
-          avatar. The tail sits on the wrapper, over the bubble, since the bubble morphs as its words change. */}
+      {/* The tail sits on the wrapper, not the bubble, since the bubble morphs as its words change. */}
       <div className={cn("relative min-w-0 flex-1 before:z-[1]", TAIL.top)}>
         <span className="sr-only">
           {name}:

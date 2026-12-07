@@ -81,11 +81,9 @@ describe("moving through Check", () => {
   })
 
   it("opens the summary once every screen before it is passed", () => {
-    // Back from the summary to a screen, then the summary again (the stepper's Set up dot, Choose a new name).
     const s = run([{ type: "end" }, { type: "go", to: "pages" }])
     expect(s.at).toBe("pages")
     expect(run([{ type: "go", to: "name" }], s).at).toBe("name")
-    // Not before: a screen still to see.
     expect(run([{ type: "next" }, { type: "go", to: "name" }]).at).toBe("look")
   })
 
@@ -96,7 +94,6 @@ describe("moving through Check", () => {
   })
 
   it("an Edit from the summary opens a screen that came in after the rest were passed", () => {
-    // The kind of book changed to a school book: Activities is new, so it was never passed.
     const before: ScreenId[] = ["kind", "look", "pages", "name"]
     const atEnd = moveCheck(CHECK_START, { type: "end" }, before)
     const s = moveCheck(atEnd, { type: "go", to: "activities", edit: true }, screens)
@@ -107,7 +104,6 @@ describe("moving through Check", () => {
   it("on the way back to the summary, stops first at a screen not seen yet", () => {
     const before: ScreenId[] = ["kind", "look", "pages", "name"]
     const editKind = moveCheck(moveCheck(CHECK_START, { type: "end" }, before), { type: "go", to: "kind", edit: true }, before)
-    // The answer on Kind brings in Activities.
     const s = moveCheck(editKind, { type: "next" }, screens)
     expect(s.at).toBe("activities")
     expect(moveCheck(s, { type: "next" }, screens).at).toBe("name")
@@ -147,7 +143,6 @@ describe("the found variety", () => {
 describe("what Activities asks", () => {
   const ask = (rec: SetupRecommendation) => activitiesQuestions(rec, proposedAnswers(rec))
   it("stacks a school book's one fact with how each page is split", () => {
-    // Only the exercises question left on the screen (no labelled-pictures fact in this reading).
     const rec = as({ ...textbook, facts: textbook.facts.filter((f) => f.id !== "diagrams") })
     const q = activitiesQuestions(rec, proposedAnswers(as(textbook)))
     expect(q.facts.map((f) => f.id)).toEqual(["exercises"])

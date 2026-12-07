@@ -31,7 +31,6 @@ export function OptionsHelp({ open, onOpenChange, rec, options, page, chosen, fi
   const o = options[at]!
   const go = (d: number) => setAt((i) => (i + d + options.length) % options.length)
   const show = (value: string) => setAt(Math.max(0, options.findIndex((x) => x.value === value)))
-  // The selected option is "my guess" while it is the assistant's suggestion, "your pick" once the person chose another.
   const picked = chosen === o.value
   const returnFocus = useReturnFocus(open)
   const ids = useId()

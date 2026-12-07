@@ -15,14 +15,12 @@ export function useScreenValues(rec: SetupRecommendation | null, derived: Derive
   const { t, i18n } = useLingui()
   const form = useWizardForm()
   const scope = useStore(form.store, (s) => s.values.scope)
-  // The range the book gets (the ends in order), even while From has been typed past To.
   const { start, end } = orderedRange(useStore(form.store, (s) => s.values.startPage), useStore(form.store, (s) => s.values.endPage), pageCount)
   const editing = useStore(form.store, (s) => s.values.editingLanguage).trim()
   if (!rec || !derived) return null
   const plain = (id: Parameters<typeof plainTitle>[0]) => {
     const words = plainTitle(id, derived.effective[id]?.value)
     const name = words ? i18n._(words) : String(derived.effective[id]?.value ?? "")
-    // The industry term after the plain name ("Two facing pages joined (Spread)"), so publishers recognise it.
     const term = SETTING_TERM[id]?.[String(derived.effective[id]?.value)]
     return term ? t`${name} (${i18n._(term)})` : name
   }
@@ -43,7 +41,6 @@ export function useScreenValues(rec: SetupRecommendation | null, derived: Derive
     .join(" · ")
   const found = bookLanguage(rec)
   const language = editing ? languageName(editing, i18n.locale, true) : found ? languageName(found, i18n.locale, true) : t`The book's own`
-  // The kind as the Kind screen names it ("A story"), the answer picked there; the preset's own name only without one.
   const genre = derived.current.genre
   const kindWords = genre ? FACT_SHORT.genre[String(genre)] : undefined
   const kind = kindWords ? i18n._(kindWords) : plain("preset")

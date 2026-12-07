@@ -13,11 +13,7 @@ interface PageRangeFieldProps {
   /** Marks both inputs invalid and wires aria-describedby to the error. */
   invalid?: boolean
   errorId?: string
-  /**
-   * Focus left the range (not just moved from From to To), or Enter was pressed in a field: the
-   * moment to settle the typed range, e.g. put its ends in order. Settling when From alone is left
-   * would reorder a half-typed range (From 40, then To still 11, becomes 11–40).
-   */
+  /** On Enter or when focus leaves the whole range, not From alone, which would reorder a half-typed range. */
   onCommit?: () => void
 }
 

@@ -15,16 +15,6 @@ import { ChooseTurn } from "./ChooseTurn"
 import { ResultTurn } from "./ResultTurn"
 import { QUESTION_WORDS } from "./questionWords"
 
-/**
- * The Look screen when the engine is unsure of the layout (its two readings disagree, and where the
- * words sit still decides it): a short chat. The assistant says it couldn't pick and shows the two
- * layouts it's between, then asks up to four set questions that split them (the page itself,
- * phones, the printed design, the AI's cost; rules in decide.ts). The result says why, from the
- * answers, and the person confirms a layout; Check's button waits for that (CheckFlow). Where the API
- * offers it (a provider that can answer is set up), an "Ask something else…" box answers free questions
- * with the AI (AskBox).
- * Its answers live in `chat.lookChat`, so going back to Look picks the chat up where it was.
- */
 export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; chat: Answers; file: File | null | undefined }) {
   const { i18n, t } = useLingui()
   const name = useLayoutName()
@@ -68,7 +58,7 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
       allowed,
       layoutNames: Object.fromEntries(allowed.map((id) => [id, name(id)])),
       candidates: candidates.flatMap((side) => (isChatLayout(side.strategy) ? [{ id: side.strategy, pages: comparison || !rec.readings?.labels ? null : side.count }] : [])),
-      // The AI gets the question and answer the person saw, in plain English, not their ids.
+      // The AI gets the question and answer the person saw, in English, not their ids.
       answers: answers.map(({ q, value }) => ({ question: QUESTION_WORDS[q].en(b.page), answer: QUESTION_WORDS[q].labels[value]?.en ?? value })),
     },
     answers.length + Number(choosing),
@@ -76,8 +66,7 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
   )
   const scroll = useThreadScroll(thread, answers.length > 0 || choosing || live.turns.length > 0, [answers.length, choosing, live.turns, typing])
 
-  // Focus follows the chat: a picked chip or an edited answer goes away, so focus goes to what
-  // comes next (the next question's first answer, the recommendation's button, or the layouts to choose from).
+  // The picked chip or edited answer unmounts, so focus moves to what comes next.
   const nextFocus = useRef<HTMLElement | null>(null)
   useEffect(() => {
     if (typing) return
@@ -95,7 +84,6 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
     setAnswers(answers.slice(0, i))
     live.clearAfter(i)
   }
-  // Back to the questions: the layouts list goes, with any free question asked while it was open.
   const unchoose = () => {
     chat.setLookChat({ answers, choosing: false })
     live.clearAfter(answers.length)
@@ -106,13 +94,12 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
     chat.setLookChat({ answers, choosing: true })
   }
 
-  // The page to look at: one of the kind the second reading saw (the one in doubt).
+  // A page of the kind the second (doubtful) reading saw.
   const askPage = b.page
   const label = (q: QuestionId, value: string) => {
     const words = QUESTION_WORDS[q].labels[value]
     return words ? i18n._(words.ui) : value
   }
-  // The question as the assistant asks it, with the page to look at for the page question.
   const asks = (q: QuestionId) => (
     <>
       <p>{i18n._(QUESTION_WORDS[q].says(askPage))}</p>
@@ -120,7 +107,6 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
     </>
   )
 
-  // Why the result: the answers that pointed to it, in the person's own words, as one sentence.
   const because = shown ? answers.filter((x) => fits(shown.strategy, x.q, x.value) && (QUESTIONS[x.q].find((o) => o.value === x.value)?.weight ?? 0) > 0).map((x) => t`“${label(x.q, x.value)}”`) : []
   const list = new Intl.ListFormat(i18n.locale, { type: "conjunction" }).format(because)
   const best = (s: Side) => (LAYOUT_AT_A_GLANCE[s.strategy] ? i18n._(LAYOUT_AT_A_GLANCE[s.strategy]!.best) : "")
@@ -140,7 +126,7 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
       <h2 id="gd-layout" className="sr-only">
         <Trans>How should the pages look on screen?</Trans>
       </h2>
-      {/* The thread; "Pick the layout" focuses it when nothing in it can take focus yet (the assistant is typing). */}
+      {/* "Pick the layout" focuses this log when nothing in it can take focus yet. */}
       <div role="log" tabIndex={-1} data-look-log aria-label={t`How should the pages look on screen?`} className="flex flex-col gap-3 outline-none">
         <Says>
           <p>{comparison ? <Trans>I read your PDF and found two ways to show the pages. Here’s how they compare.</Trans> : <Trans>I read your PDF. The words and pictures are arranged differently across the book, so I’m weighing these two layouts.</Trans>}</p>
@@ -200,7 +186,6 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
         {shown && turnsAfter(answers.length)}
         {choosing && (
           <>
-            {/* Free questions asked before choosing stay where they were asked. */}
             {turnsAfter(answers.length)}
             <Reply disabled={live.busy} onEdit={unchoose} label={t`I know which one I want`}>
               <Trans>I know which one I want</Trans>

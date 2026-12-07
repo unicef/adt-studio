@@ -9,24 +9,14 @@ import { cn } from "@/lib/utils"
 import type { Answers, LookTurn } from "../../../shared/useAnswers"
 import { USER_BUBBLE, WIZARD_TYPING_MS, WizardTyping } from "./ChatParts"
 
-/**
- * The Look chat's "Ask something else…" box: a free question answered by the AI (the API's
- * setup-recommendation chat) from facts the app controls, with an optional layout to confirm. It
- * shows whenever the assistant's model can answer. Its questions are kept with the chat's answers
- * (`chat.lookTurns`), so leaving Look neither loses them nor resets the limit; a question still
- * waiting when Look is left is cancelled.
- */
 type Input = Parameters<typeof api.askSetupChat>[1]
 
-/** Questions kept to a sane height (no wall of blank lines) and within the API's limit. */
 const tidy = (question: string) => question.replace(/\n{3,}/g, "\n\n").slice(0, SETUP_CHAT_QUESTION_MAX)
 
 export function useLookChat(chat: Answers, recommendationId: string, context: Omit<Input, "history" | "question" | "locale">, position: number, wizardTyping: boolean) {
   const { i18n } = useLingui()
   const [draft, setDraft] = useState("")
-  // What the server said stops the chat: its question limit, or a reading it no longer holds.
   const [stopped, setStopped] = useState<"limit" | "expired" | null>(null)
-  // Why the last question failed: the question itself (too long, rejected) or the AI provider.
   const [failedOn, setFailedOn] = useState<"question" | "provider">("provider")
   const turns = chat.lookTurns
   const availability = useQuery({
@@ -36,10 +26,9 @@ export function useLookChat(chat: Answers, recommendationId: string, context: Om
     retry: false,
   })
   const inFlight = useRef<AbortController | null>(null)
-  // Once per visit, even when React runs the effect twice (StrictMode): the give-back below must not repeat.
+  // StrictMode runs the effect twice; the give-back must not repeat.
   const gaveBack = useRef(false)
-  // Leaving Look cancels a question still waiting. On the way back it's dropped, doesn't count (the
-  // server only counts answered ones), and its words come back in the box.
+  // A question aborted on leaving Look is dropped on return and uncounted (the server counts only answered ones).
   useEffect(() => {
     const cut = chat.lookTurns.filter((turn) => !turn.response)
     if (cut.length && !gaveBack.current) {
@@ -48,7 +37,6 @@ export function useLookChat(chat: Answers, recommendationId: string, context: Om
       setDraft((current) => current || cut[cut.length - 1]!.question)
     }
     return () => inFlight.current?.abort()
-    // Once per visit to Look.
   }, [])
   const ask = useMutation({
     mutationFn: async ({ input, signal }: { input: Input; signal: AbortSignal }) => {
@@ -79,7 +67,6 @@ export function useLookChat(chat: Answers, recommendationId: string, context: Om
       {
         onSuccess: (response) => chat.updateLookTurns((list) => list.map((turn) => (turn === pending ? { ...pending, response } : turn))),
         onError: (error) => {
-          // A question that got no answer doesn't count.
           chat.updateLookTurns((list) => list.filter((turn) => turn !== pending), { asked: -1 })
           const code = error instanceof ApiError ? error.code : null
           if (code === "limit" || code === "expired") setStopped(code)
@@ -142,7 +129,7 @@ export function LookChatTurns({ index, chat, name, selected, onSelect, allowed, 
         {assistant(turn.response ? (
           <>
             <p dir="auto" className="whitespace-pre-wrap break-words">{turn.response.reply}</p>
-            {/* One "Use …" per layout: on the latest reply that suggests it. */}
+            {/* Only the latest reply suggesting a layout gets its "Use …" button. */}
             {suggestion && allowed.includes(suggestion) && !locked && !chat.turns.slice(order + 1).some((later) => later.response?.suggestion === suggestion) && (
               <button type="button" aria-pressed={selected === suggestion} onClick={() => onSelect(suggestion)}
                 className="mt-3 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium hover:bg-muted aria-pressed:border-[var(--lc-accent)]">
@@ -171,7 +158,7 @@ export function LookChatTurns({ index, chat, name, selected, onSelect, allowed, 
 
 export function LookChatComposer({ chat, onSend }: { chat: LookChat; onSend: () => void }) {
   const { t } = useLingui()
-  // Whether the box had focus: when it's replaced by the limit or expired note, focus moves to that note.
+  // When the limit or expired note replaces a focused box, focus moves to the note instead of being lost.
   const boxFocused = useRef(false)
   const left = plural(chat.left, { one: "# question left", other: "# questions left" })
 
@@ -217,12 +204,10 @@ export function LookChatComposer({ chat, onSend }: { chat: LookChat; onSend: () 
   )
 }
 
-/** The note that replaces the box: announced, and given focus when the box had it (so focus isn't lost). */
 function ChatNote({ focus, children }: { focus: boolean; children: ReactNode }) {
   const ref = useRef<HTMLParagraphElement>(null)
   useEffect(() => {
     if (focus) ref.current?.focus()
-    // Only when it appears.
   }, [])
   return (
     <p ref={ref} role="status" tabIndex={-1} className="-mx-2 rounded-md px-2 py-1 text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">

@@ -27,11 +27,9 @@ export function FactPick({ rec, fact, chat, file, sets, stacked }: { rec: SetupR
   const page = fact.evidencePages[0] ?? rec.previewPage
   const question = i18n._(QUESTION_SHORT[fact.id]!)
   const yesNo = fact.id === "exercises" ? exercisesYesNo(rec, fact, derived.current) : null
-  // What the cards show as picked: for exercises, Yes when activities are on.
   const shown = yesNo ? yesNo.chosen : value
 
-  // The guess first (and, when asked, the second reading's answer next), then the rest; the order
-  // stays put while the user tries the others.
+  // The guess first (then the second reading's, when asked); the order stays put while the user tries the others.
   const other = fact.ask && fact.secondOpinion && fact.secondOpinion !== fact.value ? fact.secondOpinion : null
   const order = yesNo?.order ?? [fact.value, ...(other ? [other] : []), ...FACT_OPTIONS[fact.id].filter((v) => v !== fact.value && v !== other)]
   const choices = <PreviewChoices rec={rec} fact={fact} order={order} answers={derived.current} chosen={shown} guessValue={yesNo?.guess} onAnswer={(v) => chat.answer(fact.id, v)} file={file} labelId={labelId} />
@@ -89,7 +87,6 @@ export function FactPick({ rec, fact, chat, file, sets, stacked }: { rec: SetupR
   )
 }
 
-/** A fact's question: the screen's title (H2), or, one of two under the screen's name, a sub-heading (H3). */
 function Question({ id, stacked = false, children }: { id: string; stacked?: boolean; children: ReactNode }) {
   return stacked ? (
     <h3 id={id} className={QUESTION_STACKED}>

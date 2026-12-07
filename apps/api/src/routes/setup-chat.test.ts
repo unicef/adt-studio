@@ -13,7 +13,6 @@ const input = SetupChatInput.parse({
   locale: "pt-BR",
 })
 
-/** A model that returns `answer` as the AI's structured reply, after running the screen's validation on it. */
 function fakeModel(answer: unknown): LLMModel {
   return {
     renderPrompt: async () => [],
@@ -77,7 +76,6 @@ describe("the chat route", () => {
 describe("the chat route's limits", () => {
   const reply = { reply: "Picture beside the words keeps the words readable.", suggestion: null, followUps: [] }
   const logEntry = { requestId: "r", timestamp: "t", taskType: "setup-chat", promptName: "p", modelId: "m", cacheHit: false, success: true, errorCount: 0, attempt: 0, durationMs: 1, messages: [], validationErrors: [] }
-  /** A route whose model logs one paid call per question, then answers (or fails when `fail` says so). */
   function routeWith(fail: () => boolean) {
     const createModel = (opts: { onLog: (e: typeof logEntry) => void }) =>
       ({

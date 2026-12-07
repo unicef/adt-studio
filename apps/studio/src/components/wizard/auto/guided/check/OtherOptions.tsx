@@ -3,16 +3,10 @@ import { Trans } from "@lingui/react/macro"
 import { ChevronDown } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-/** How long the re-scale takes (RESCALE's duration). */
 export const RESCALE_MS = 450
 
-/** The easing shared by everything that re-scales when the other options open or close. */
 export const RESCALE = "duration-[450ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
 
-/**
- * Opens and closes smoothly (grid rows 0fr ↔ 1fr), so whatever sits around it re-scales
- * instead of jumping. Closed, its content is out of the tab order and hidden from screen readers.
- */
 export function Fold({ open, id, children, className }: { open: boolean; id?: string; children: ReactNode; className?: string }) {
   return (
     <div id={id} className={cn("grid transition-[grid-template-rows,opacity]", RESCALE, open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0", className)} aria-hidden={!open || undefined} inert={!open || undefined}>
@@ -21,7 +15,6 @@ export function Fold({ open, id, children, className }: { open: boolean; id?: st
   )
 }
 
-/** The "Other options" row under a recommended answer: a section header that opens the other answers below it. */
 export function OthersToggle({ ref, open, onToggle, controls }: { ref?: Ref<HTMLButtonElement>; open: boolean; onToggle: () => void; controls: string }) {
   return (
     <div className="border-t border-border pt-2">

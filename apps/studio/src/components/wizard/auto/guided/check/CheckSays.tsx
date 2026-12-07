@@ -75,7 +75,6 @@ function LanguageSays({ rec }: { rec: SetupRecommendation }) {
       </p>
     )
   }
-  // Spoken in several countries, no variety picked and none confirmed by the book: the user has to say which.
   if (varietyMissing(picked ?? confirmedVariety(rec) ?? "", found))
     return (
       <p>
@@ -150,7 +149,6 @@ function Says({ rec, derived, screen, file, pageCount }: Props) {
       )
     }
     if (ask || !layout) return <p>{ask ? i18n._(ask) : why(derived.fromAnswers.renderStrategy?.rule)}</p>
-    // Sure: lead with the pick in bold, as the other screens lead with what was found.
     const picked = i18n._(layout.name)
     return (
       <p>
@@ -166,14 +164,13 @@ function Says({ rec, derived, screen, file, pageCount }: Props) {
   if (screen === "activities") {
     const { facts, stacked } = activitiesQuestions(rec, derived.current)
     const rule = facts.some((f) => f.id === "exercises") ? derived.fromAnswers.activitiesGenerator?.rule : derived.fromAnswers.figureExtraction?.rule
-    // Several questions on the screen: say which one is asked.
     const which = ask && asked && stacked ? i18n._(QUESTION_SHORT[asked.id]!) : null
     return <p>{ask ? i18n._(ask) : why(rule)}{which && <> {t`It's this question: “${which}”.`}</>}</p>
   }
   return <NameSays />
 }
 
-/** Name and set up: what happens after (set up only; the conversion is always started from the book page). */
+/** Name and set up: what happens after (the conversion is always started from the book page). */
 function NameSays() {
   const form = useWizardForm()
   const values = useStore(form.store, (s) => s.values)
@@ -203,7 +200,6 @@ function PagesSays({ rec, pageCount }: { rec: SetupRecommendation; pageCount: nu
   const firstBook = useFirstBook()
   const sample = sampleRange(rec, pageCount)
   const scope = useStore(form.store, (s) => s.values.scope)
-  // The range the book gets (the ends in order), even while From has been typed past To.
   const { start, end } = orderedRange(useStore(form.store, (s) => s.values.startPage), useStore(form.store, (s) => s.values.endPage), pageCount)
   if (scope === "split")
     return (
@@ -213,7 +209,6 @@ function PagesSays({ rec, pageCount }: { rec: SetupRecommendation; pageCount: nu
         </Trans>
       </p>
     )
-  // The sample this screen started on (the user's first book): say why.
   if (startsOnSample(pageCount, firstBook) && scope === "range" && start === sample[0] && end === sample[1])
     return (
       <p>

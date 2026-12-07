@@ -13,7 +13,6 @@ type UploadError = "password" | "damaged"
 /** The cover's width in CSS px (drawn at twice that: 960 px, as before). */
 const COVER_WIDTH = 480
 
-/** The book's language picks (its variety, or a translation) belong to the PDF they were made for. */
 function clearLanguage(form: ReturnType<typeof useWizardForm>) {
   form.setFieldValue("editingLanguage", "")
   form.setFieldValue("outputLanguages", [])
@@ -80,11 +79,11 @@ export function useUploadFlow({ active = true, guard }: { active?: boolean; /** 
       setError(null)
       return
     }
-    // A new PDF starts clean: no error left from the last one, and every page chosen, not split (a
-    // PDF that was already here when this mounted keeps the pages picked for it while they fit, as
-    // in the wizard's PDF field). The pages and split picked for another PDF never carry over.
+    // A new PDF starts clean: no error left from the last one, and every page chosen (a PDF that
+    // was already here when this mounted keeps the pages picked for it while they fit, as in the
+    // wizard's PDF field).
     const fresh = seen.current !== file
-    // The language picked for the PDF this one replaces (its variety, or a translation) is not this book's.
+    // Only a replaced PDF drops its language picks; ones made before the first PDF stay.
     const replaced = fresh && seen.current !== null
     seen.current = file
     setError(null)

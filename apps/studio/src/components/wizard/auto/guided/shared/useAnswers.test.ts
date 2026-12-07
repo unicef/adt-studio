@@ -72,10 +72,8 @@ describe("useAnswers", () => {
     const { result } = renderHook(() => useAnswers(rec))
     act(() => result.current.override("sectioningMode", "page"))
     expect(value(result, "sectioningMode")).toBe("page")
-    // Another answer that leaves the split alone keeps the hand pick.
     act(() => result.current.answer("diagrams", "none"))
     expect(result.current.overrides.sectioningMode).toBe("page")
-    // A story book splits by page itself; back to a school book, the rulebook's split returns, not the old hand pick.
     act(() => result.current.answer("genre", "story"))
     expect(result.current.overrides.sectioningMode).toBeUndefined()
     act(() => result.current.answer("genre", "textbook"))
@@ -89,7 +87,6 @@ describe("useAnswers", () => {
       result.current.confirmRenderStrategy("two_column_story")
     })
     expect(result.current.confirmedRenderStrategy).toBe("two_column_story")
-    // A Kind change that moves the layout drops the hand pick, so the confirmation no longer counts.
     act(() => result.current.answer("genre", "reference"))
     expect(result.current.confirmedRenderStrategy).toBeNull()
   })
@@ -117,7 +114,6 @@ describe("useAnswers", () => {
     const turn = (question: string, position: number) => ({ question, position })
     act(() => result.current.updateLookTurns((t) => [...t, turn("a", 1)], { asked: 1 }))
     act(() => result.current.updateLookTurns((t) => [...t, turn("b", 2)], { asked: 1 }))
-    // Editing the first answer clears the questions asked after it, but they were still asked.
     act(() => result.current.updateLookTurns((t) => t.filter((x) => x.position <= 1)))
     expect(result.current.lookTurns).toHaveLength(1)
     expect(result.current.lookQuestionsAsked).toBe(2)

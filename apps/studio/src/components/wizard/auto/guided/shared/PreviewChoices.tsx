@@ -24,9 +24,8 @@ import { factArt } from "./art/ConceptArt"
 import "./question.css"
 
 /**
- * After a pick another card lands under the pointer (the old pick takes the clicked card's place);
- * its details stay closed until the pointer has moved away from where it clicked, so they don't
- * pop open over the change.
+ * After a pick another card lands under the pointer; its details stay closed until the pointer
+ * moves away from where it clicked, so they don't pop open over the change.
  */
 let hoverHeld = false
 function holdHover(x: number, y: number) {
@@ -48,7 +47,7 @@ const NARROW = 520
  * One card: a label and a line, with the book as it would come out (`look`) or a drawing (`art`)
  * when the user's pages wouldn't tell the options apart.
  */
-export type LookOption = { value: string; label: string; /** The industry term ("Spread", "Fixed layout"), shown beside the label. */ term?: string; line: string; look: Look; guess: boolean; art?: ReactNode; more?: string; /** A page layout at a glance: the books it suits, how it reads on a phone, and its downside. */ glance?: LayoutGlance; tag?: ReactNode; guide?: OptionGuide; why?: ReactNode }
+export type LookOption = { value: string; label: string; term?: string; line: string; look: Look; guess: boolean; art?: ReactNode; more?: string; glance?: LayoutGlance; tag?: ReactNode; guide?: OptionGuide; why?: ReactNode }
 
 /** The room a card's details can take: the page between the top bar and the bottom bar (or the window). */
 function roomAround(el: HTMLElement): { top: number; bottom: number } {
@@ -194,8 +193,7 @@ export function LookChoices({ rec, options, page, chosen, onPick, file, labelId 
     <div className="flex flex-col gap-2 pt-1">
       <div ref={ref} role="group" aria-labelledby={labelId} className="grid gap-3" style={{ gridTemplateColumns: narrow ? "minmax(0, 1fr)" : `repeat(${cols}, minmax(0, 1fr))` }}>
         {box.w > 0 && shown.map((o, i) => <LookCard key={o.value} rec={rec} option={o} page={page} narrow={narrow} compact={!!compact} chosen={chosen === o.value} first={i === 0} onPick={(card, at) => {
-              // A pick swaps in place: the cards keep their places (no sliding), the words and
-              // pictures crossfade, and the card now under the pointer keeps its details closed.
+              // A pick swaps in place; the card now under the pointer keeps its details closed.
               holdHover(at.x, at.y)
               morph(() => onPick(o.value, card))
             }} file={file} />)}
@@ -210,7 +208,7 @@ export function LookChoices({ rec, options, page, chosen, onPick, file, labelId 
  * up, on the page that shows the fact, with what you'd get in plain words ("Picture beside the
  * words"), or the answer's own hint when that wouldn't tell the answers apart.
  */
-export function PreviewChoices({ rec, fact, order, answers, chosen, onAnswer, file, labelId, guessValue = fact.value }: { rec: SetupRecommendation; fact: SetupFact; order: string[]; answers: FactAnswers; chosen?: string; /** The option the engine recommends (its own answer, unless the screen shows that answer as another option). */ guessValue?: string; onAnswer: (value: string, card: HTMLElement | null) => void; file: File | null | undefined; labelId: string }) {
+export function PreviewChoices({ rec, fact, order, answers, chosen, onAnswer, file, labelId, guessValue = fact.value }: { rec: SetupRecommendation; fact: SetupFact; order: string[]; answers: FactAnswers; chosen?: string; guessValue?: string; onAnswer: (value: string, card: HTMLElement | null) => void; file: File | null | undefined; labelId: string }) {
   const { i18n } = useLingui()
   const touched = settingsTouchedBy(rec, answers, fact.id)
   // The setting the answers differ on most visibly comes first.
@@ -234,7 +232,6 @@ export function PreviewChoices({ rec, fact, order, answers, chosen, onAnswer, fi
   return <LookChoices rec={rec} options={options} page={fact.evidencePages[0] ?? rec.previewPage} chosen={chosen} onPick={onAnswer} file={file} labelId={labelId} />
 }
 
-/** Whether two answers to a fact read the same on screen (exercises: "some" and "many" are both Yes). */
 function sameAnswer(fact: string, a: string, b: string): boolean {
   return fact === "exercises" ? (a === "none") === (b === "none") : a === b
 }

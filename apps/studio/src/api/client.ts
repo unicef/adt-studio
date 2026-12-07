@@ -1453,11 +1453,9 @@ export const api = {
     })
   },
 
-  /** Whether the Add Book assistant can answer free questions about this reading (its model has credentials). */
   getSetupChatAvailability: async (recommendationId: string) =>
     request<{ available: boolean }>(`/setup-recommendation/${encodeURIComponent(recommendationId)}/chat`, { headers: await buildApiHeaders("") }),
 
-  /** One free question to the Add Book assistant about a held reading (the Look step's chat). */
   askSetupChat: async (
     recommendationId: string,
     payload: z.input<typeof SetupChatInput>,
@@ -1469,7 +1467,6 @@ export const api = {
       body: JSON.stringify(payload),
       signal,
     })
-    // A reply of the wrong shape is a failed answer, not a crash.
     const parsed = SetupChatAnswer.safeParse(reply)
     if (!parsed.success) throw new ApiError(i18n._(msg`The assistant's answer couldn't be read.`), 502, "bad-reply")
     return parsed.data
@@ -2481,7 +2478,6 @@ export const api = {
       body: JSON.stringify({ model }),
     }),
 
-  /** The Add Book assistant's own model (null: it uses the default model). */
   getSetupAssistantModel: () => request<{ model: string | null; defaultModel: string }>(`/config/setup-assistant-model`),
 
   updateSetupAssistantModel: (model: string | null) =>

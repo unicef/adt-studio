@@ -52,11 +52,6 @@ export function screenFacts(rec: SetupRecommendation, answers: FactAnswers, scre
   return ids.map(fact).filter((f): f is SetupFact => !!f)
 }
 
-/**
- * What the Activities screen asks: its facts, and for a school book (the only kind split into parts)
- * how each page is split. With more than one question they're `stacked`: the screen's name is its
- * title, the assistant speaks once under it, and each question is a sub-heading.
- */
 export function activitiesQuestions(rec: SetupRecommendation, answers: FactAnswers): { facts: SetupFact[]; sectioning: boolean; stacked: boolean } {
   const facts = screenFacts(rec, answers, "activities")
   const sectioning = settingsFor(rec, answers).preset?.value === "textbook"
@@ -125,8 +120,7 @@ export function moveCheck(state: CheckState, action: CheckAction, screens: Scree
     case "next": {
       const done = add(state.done, at)
       if (state.back && state.back !== at) {
-        // Back to the summary, unless an answer brought in a screen not seen yet (a school book's
-        // Activities, after the kind of book changed): that one first, then the summary.
+        // An answer may have brought in a screen not seen yet (a school book's Activities): that one first, then the summary.
         const unseen = screens.find((s) => s !== last && !done.includes(s))
         return unseen ? { at: unseen, done, back: state.back } : { at: state.back, done, back: null }
       }
@@ -144,17 +138,7 @@ export function moveCheck(state: CheckState, action: CheckAction, screens: Scree
   }
 }
 
-/**
- * What Check's bottom bar does on this screen, in the order the rules win:
- * - `open`: Set up book was pressed; the summary's button opens the book.
- * - `variety` / `variety-back`: the book's language needs its variety picked first (on Language:
- *   the button takes focus there; on the summary: back to Language). This comes before the layout.
- * - `layout` / `layout-back`: the Look chat's layout isn't confirmed yet (on Look: into the chat; on
- *   the summary: back to Look).
- * - `create`: the summary's Set up book.
- * - `return`: back to the summary after an Edit from it.
- * - `sure` ("Looks right") or `go` ("Continue").
- */
+/** What Check's bottom bar does; a `-back` mode sends the summary back to the screen whose pick is missing. */
 export type BarMode = "open" | "variety" | "variety-back" | "layout" | "layout-back" | "create" | "return" | "sure" | "go"
 
 export function barMode(s: { at: ScreenId; noVariety: boolean; noLayout: boolean; returning: boolean; sure: boolean; ended: boolean }): BarMode {
@@ -167,5 +151,4 @@ export function barMode(s: { at: ScreenId; noVariety: boolean; noLayout: boolean
   return s.sure ? "sure" : "go"
 }
 
-/** Whether the bar's button leads to a pick that's missing instead of going on. */
 export const barLeads = (mode: BarMode) => mode === "variety" || mode === "variety-back" || mode === "layout" || mode === "layout-back"

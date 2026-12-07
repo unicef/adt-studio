@@ -3,13 +3,8 @@ import { Trans } from "@lingui/react/macro"
 import { Smartphone, ThumbsUp, TriangleAlert, type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-/**
- * An option at a glance, one icon row each: the books it suits, how it reads on a phone, and what
- * to keep in mind. `sm`: list items in a card's hover details (inside a `ul`). `md`: lines under the
- * picked layout on Look, where `hideOnShort` lets the first two give way on a short window (they're
- * in each card's hover and in Explain the options).
- */
-export function GlanceRows({ best, bestLabel, phone, watch, size, hideOnShort = false }: { best?: string; /** "Best for:" unless said otherwise. */ bestLabel?: ReactNode; phone?: string; watch?: string; size: "sm" | "md"; hideOnShort?: boolean }) {
+/** `hideOnShort` lets the first two rows give way on a short window (they're also in each card's hover and in Explain the options). */
+export function GlanceRows({ best, bestLabel, phone, watch, size, hideOnShort = false }: { best?: string; bestLabel?: ReactNode; phone?: string; watch?: string; size: "sm" | "md"; hideOnShort?: boolean }) {
   const rows: { key: string; Icon: LucideIcon; tone: string; label: ReactNode; text: string; short?: string }[] = []
   // eslint-disable-next-line lingui/no-unlocalized-strings -- a media-query class, never shown
   if (best) rows.push({ key: "best", Icon: ThumbsUp, tone: "text-brand-500", label: bestLabel ?? <Trans>Best for:</Trans>, text: best, short: "[@media(max-height:820px)]:hidden" })

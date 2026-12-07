@@ -5,13 +5,10 @@ import { cn } from "@/lib/utils"
 import type { CreateRun } from "../shared/useCreateRun"
 import { Confetti } from "./Confetti"
 
-/** The bottom bar once the book is set up: where it stands, and Open the book where Set up book was (no Back: the book exists). */
 export function EndBar({ run, status, onOpen, cheer }: { run: CreateRun; status: { text: string; tone: "busy" | "ok" | "warn" | "idle" }; onOpen: () => void; cheer: boolean }) {
   const done = run.status === "done"
   const open = useRef<HTMLButtonElement>(null)
-  // Set up book was just pressed (its button is gone, or focus was in the name, now read-only):
-  // this button takes focus, waits (aria-disabled, with a spinner) while saving, and Enter opens
-  // the book once it is set up.
+  // Set up book's button is gone (or focus was in the now read-only name), so this button takes focus.
   useEffect(() => {
     open.current?.focus({ preventScroll: true })
   }, [])

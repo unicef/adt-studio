@@ -1,7 +1,6 @@
 import { Check, FileText } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-/** The PDF's first page as the book's cover, with a tick once it's set up with nothing left to do here. */
 export function Cover({ src, done, width, className }: { src: string | null | undefined; done: boolean; width: number; className?: string }) {
   return (
     <span className={cn("relative block shrink-0", className)} style={{ width }}>

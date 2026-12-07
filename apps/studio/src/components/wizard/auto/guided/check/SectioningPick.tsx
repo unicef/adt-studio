@@ -10,25 +10,17 @@ import { QUESTION_STACKED } from "./SurePick"
 import { Illustration } from "../../../core/Illustration"
 import { DynamicModeDiagram, PageModeDiagram } from "@/components/pipeline/stages/sectioning/components/SectioningModeVisual"
 
-/** The Sectioning stage's own drawings of the two modes, in the add-book blue. */
 const MODE_ART = { dynamic: DynamicModeDiagram, page: PageModeDiagram } as const
 const ART_STYLE = { "--accent-color": "#2B7FFF" } as CSSProperties
 
 const MODES = ["dynamic", "page"] as const
 
-/**
- * School books on Activities: whether each page is split into parts (reading and tasks, so a
- * page's exercises can become activities on their own) or kept whole (one part per page; an
- * exercise becomes an activity only when its page is one). The engine's pick comes first and is
- * marked; another pick is a hand change (`chat.override`), cleared when the kind of book changes.
- */
 export function SectioningPick({ rec, chat, file }: { rec: SetupRecommendation; chat: Answers; file: File | null | undefined }) {
   const { i18n, t } = useLingui()
   const derived = chat.derived!
   const guess = String(derived.fromAnswers.sectioningMode?.value ?? "dynamic")
   const chosen = String(derived.effective.sectioningMode?.value ?? guess)
   const labelId = "gd-sectioning"
-  // With activities on, the split decides which exercises can become activities; with them off, only how the page reads.
   const activities = derived.effective.activitiesGenerator?.value === true
   const line: Record<(typeof MODES)[number], string> = activities
     ? {
@@ -58,7 +50,6 @@ export function SectioningPick({ rec, chat, file }: { rec: SetupRecommendation; 
   )
 }
 
-/** The mode's picture (public/add-book/sectioning-*.png), with the stage's diagram until it loads. */
 function ModeArt({ mode }: { mode: (typeof MODES)[number] }) {
   return <Illustration name={`sectioning-${mode}`} fallback={<ModeDiagram mode={mode} />} />
 }

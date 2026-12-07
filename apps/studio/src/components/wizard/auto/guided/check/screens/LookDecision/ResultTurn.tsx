@@ -10,16 +10,11 @@ import type { Side } from "./decide"
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
 const RENDER = "renderStrategy"
 
-/**
- * The Look chat's result: the layout the answers lead to, why (`why`, from the answers), how it reads
- * on a phone, and "Use …" for it or for the other one. The first button is where "Pick the layout"
- * sends focus (`focusRef`, `data-look-next`).
- */
+/** The first button carries `data-look-next`: where "Pick the layout" sends focus. */
 export function ResultTurn({ shown, other, why, enough, locked, selected, onSelect, focusRef, name }: {
   shown: Side
   other: Side
   why: ReactNode
-  /** The answers settled it before every question was asked. */
   enough: boolean
   locked: boolean
   selected: string | null

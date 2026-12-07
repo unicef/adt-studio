@@ -27,7 +27,6 @@ export interface ProjectNameFieldProps {
   label?: ReactNode
   /** Enter in the field (the guided flow sets the book up). */
   onEnter?: () => void
-  /** The book exists: the name stays on view as plain text, no longer editable (out of the tab order, without the hint). */
   readOnly?: boolean
 }
 

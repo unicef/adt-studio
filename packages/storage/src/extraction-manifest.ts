@@ -187,7 +187,7 @@ function assertInitialDestination(bookDir: string, sourceHash: string): void {
       for (const { name } of tables) {
         if (name === "schema_version") continue
         if (name === "llm_log" && setupNotes) {
-          // Only the setup notes' own AI calls (the recommender's and the Look chat's), and every image left in .debug-images named by one of them.
+          // Only the setup notes' own AI calls, and every image left in .debug-images named by one of them.
           if (db.get(`SELECT 1 FROM llm_log WHERE step IS NULL OR step NOT IN (${SETUP_LOG_STEPS.map(() => "?").join(", ")}) LIMIT 1`, [...SETUP_LOG_STEPS])) throw new ExtractionAdmissionError("EXTRACTION_LEGACY")
           const named = setupNoteImageHashes(db)
           if ([...debugImages].some((hash) => !named.has(hash))) throw new ExtractionAdmissionError("EXTRACTION_LEGACY")

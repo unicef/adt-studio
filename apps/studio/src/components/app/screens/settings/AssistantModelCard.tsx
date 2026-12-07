@@ -9,10 +9,6 @@ import { toast } from "@/components/ui/sonner"
 import { normalizeQualifiedModelInput } from "@/lib/model-id"
 import { SETTINGS_ANCHORS } from "./nav"
 
-/**
- * The model the Add Book assistant answers free questions with (the "Ask something else…" box when
- * it can't pick a page layout). Empty: the default LLM, which is where it starts.
- */
 export function AssistantModelCard({ groups }: { groups: ModelGroup[] }) {
   const { t } = useLingui()
   const queryClient = useQueryClient()

@@ -28,7 +28,6 @@ export function useScreenImages(file: File | null | undefined, pages: number[]):
 /** The text equivalent of a preview, for screen readers. */
 export function useDescribe() {
   const { t } = useLingui()
-  // The layout as this wizard names it ("Rebuilt to fit the screen"), not the full setup's name.
   const layoutName = useLayoutName()
   return (shown: Shown, device: Device, pages: number[]) => {
     // Whole sentences per case (not "your {where}" fragments), so every language can make the words agree.

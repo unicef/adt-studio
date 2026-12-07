@@ -2,16 +2,14 @@ import type sqlite from "node-sqlite3-wasm"
 
 /**
  * The Add Book assistant's notes on a new book (#333): the recommendation it made from the PDF
- * (`setup-recommendation.json`), its AI calls in the LLM log (steps `setup-recommender` and, for the
- * Look step's free questions, `setup-chat`), and the
+ * (`setup-recommendation.json`), its AI calls in the LLM log (steps `setup-recommender`, `setup-chat`), and the
  * page images those calls were sent, in `.debug-images` under the hash the log names them by.
  * They describe how the book was set up: not extraction output, and kept when Extract runs.
  */
 export const SETUP_RECOMMENDATION_FILE = "setup-recommendation.json"
 export const SETUP_RECOMMENDER_LOG_STEP = "setup-recommender"
-/** The Look step's free questions (the API's setup-chat route), saved with the notes. */
 export const SETUP_CHAT_LOG_STEP = "setup-chat"
-/** Every LLM log step that belongs to the setup notes. */
+/** Log steps Extract admission treats as setup notes, not prior extraction output. */
 export const SETUP_LOG_STEPS = [SETUP_RECOMMENDER_LOG_STEP, SETUP_CHAT_LOG_STEP] as const
 
 /** The image hashes the assistant's LLM log rows name. */

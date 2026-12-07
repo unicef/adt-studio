@@ -10,7 +10,6 @@ vi.mock("@lingui/react/macro", () => ({
 
 afterEach(cleanup)
 
-/** The field as the Pages screen uses it: settling puts the range's ends in order. */
 function Range({ onCommit }: { onCommit: () => void }) {
   const [value, setValue] = useState<[number, number]>([2, 11])
   return (

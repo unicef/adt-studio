@@ -67,9 +67,8 @@ export function PagesScreen({ pageCount }: { pageCount: number }) {
   const ranged = scope === "range"
   const startPage = useStore(form.store, (s) => s.values.startPage)
   const endPage = useStore(form.store, (s) => s.values.endPage)
-  // What the fields show: each end as typed, within the PDF (From may pass To while the user types).
+  // The fields show the ends as typed (From may pass To mid-typing); everything else uses the ordered `range`.
   const typed: [number, number] = ranged ? [toPage(startPage, 1, total), toPage(endPage, total, total)] : [1, total]
-  // Everything else (heading, slider, thumbnails, count) shows the range the book gets: the ends in order.
   const range = ranged ? orderedRange(startPage, endPage, total) : { start: 1, end: total }
   const { start, end } = range
   const count = end - start + 1
@@ -84,8 +83,7 @@ export function PagesScreen({ pageCount }: { pageCount: number }) {
     form.setFieldValue("endPage", String(hi))
     form.setFieldValue("scope", lo === 1 && hi === total ? "whole" : "range")
   }
-  // Typing in From or To changes only that end, keystroke by keystroke ("4" on the way to "40"
-  // must not move From); the ends are put in order when the field is left (settleRange).
+  // Only the typed end changes ("4" on the way to "40" must not move From); settleRange orders them on blur.
   const setEnd = (key: "startPage" | "endPage", n: number) => {
     const v = Math.min(total, Math.max(1, n))
     const [a, b] = key === "startPage" ? [v, typed[1]] : [typed[0], v]
@@ -111,8 +109,7 @@ export function PagesScreen({ pageCount }: { pageCount: number }) {
     if (grab.current === 0) return setRange(Math.min(end, b === end ? a : b), end)
     setRange(a, b)
   }
-  // The button pressed for Split, Convert it here or Use all pages goes away with the change: focus
-  // goes to what takes its place (the other of Split / Convert it here, or the pages now chosen).
+  // The pressed button unmounts with the scope change, so focus moves to what replaces it.
   const splitButton = useRef<HTMLButtonElement>(null)
   const hereButton = useRef<HTMLButtonElement>(null)
   const chosenText = useRef<HTMLSpanElement>(null)
@@ -154,7 +151,6 @@ export function PagesScreen({ pageCount }: { pageCount: number }) {
             )}
           </span>
         </div>
-        {/* From / To, as in the wizard. An end typed past the other swaps with it once the field is left. */}
         {!split && (
           <div className="w-full sm:w-[340px]">
             {/* eslint-disable-next-line lingui/no-unlocalized-strings -- form field names, never shown */}
@@ -179,7 +175,6 @@ export function PagesScreen({ pageCount }: { pageCount: number }) {
         </div>
       </Collapsible>
 
-      {/* Split into parts: offered as its own card, and once chosen, what happens, step by step. */}
       {split ? (
         <div className="rounded-2xl bg-muted/50 p-4">
           <p className="flex items-center gap-2 text-[14.5px] font-semibold">

@@ -15,9 +15,7 @@ const printed = side("fixed_layout", 3)
 
 describe("questionsFor", () => {
   it("asks only what splits the two layouts", () => {
-    // Both made without the AI: no cost question.
     expect(questionsFor("two_column_story", "fixed_layout", false)).toEqual(["page", "phone", "design"])
-    // Both adapt to phones and keep no printed page: only where the words sit and the AI's cost split them.
     expect(questionsFor("llm", "two_column_story", false)).toEqual(["page", "cost"])
   })
   it("skips the page question when both readings led to the same layout", () => {
@@ -35,10 +33,8 @@ describe("scoring", () => {
   it("two answers that agree end it, toward either layout", () => {
     const pool = questionsFor(beside.strategy, printed.strategy, false)
     expect(decided([{ q: "page", value: "beside" }, { q: "phone", value: "phone" }], pool, beside, printed)).toBe(true)
-    // Toward the side with fewer pages too (the book's lean doesn't hold it back).
     expect(decided([{ q: "page", value: "in-art" }, { q: "phone", value: "big" }], pool, beside, printed)).toBe(true)
     expect(winnerOf([{ q: "page", value: "in-art" }, { q: "phone", value: "big" }], beside, printed)).toBe(printed)
-    // Answers that split don't.
     expect(decided([{ q: "page", value: "beside" }, { q: "phone", value: "big" }], pool, beside, printed)).toBe(false)
   })
   it("with nothing to tell them apart, the side with more pages wins", () => {
@@ -49,7 +45,7 @@ describe("scoring", () => {
 })
 
 describe("when the Look step is the chat", () => {
-  // A story whose readings split on where the words sit: mostly words (rebuilt by the AI) or beside the picture.
+  // The fixture's readings split on where the words sit: mostly words or beside the picture.
   const current = proposedAnswers(twoQuestions)
   it("asks while where the words sit decides the layout", () => {
     expect(layoutAsked(twoQuestions, current)).toBe(true)
@@ -66,7 +62,6 @@ describe("when the Look step is the chat", () => {
 })
 
 describe("when both readings lead to the same layout", () => {
-  // The second reading agrees on where the words sit, so both lead to one layout: the chat compares it with another.
   const fact = twoQuestions.facts.find((f) => f.id === "composition")!
   const agreeing = { ...twoQuestions, facts: twoQuestions.facts.map((f) => (f.id === "composition" ? { ...f, secondOpinion: f.value } : f)) }
   const current = proposedAnswers(agreeing)
@@ -75,8 +70,6 @@ describe("when both readings lead to the same layout", () => {
     expect(comparison).toBe(true)
     expect(sides[0].comp).toBe(fact.value)
     expect(sides[0].strategy).toBe("llm")
-    // The rebuilt layout keeps no printed page; the other side is the first allowed layout that does
-    // (the printed page with its words rebuilt on top), and no pages were read as it.
     expect(sides[1].strategy).toBe("llm-overlay")
     expect(sides[1].count).toBe(0)
   })

@@ -1,14 +1,6 @@
 /**
- * The Add Book assistant's free questions (issue #333): the "Ask something else…" box in the Look
- * step's chat (Studio's LookDecision/AskBox), shown when the engine is unsure of the layout. A
- * question about choosing between two page layouts goes to the AI with facts the app controls (the
- * layouts, what the engine read in this book, the person's answers so far) and comes back as a short
- * reply, an optional suggested layout from the allowed list, and up to two follow-ups.
- *
- * It asks about a recommendation the server still holds (setup-recommendation.ts), read by id, not
- * a copy sent by the browser. Its AI calls are cached with the setup recommender's (pruned by age)
- * and added to that recommendation's log, so they are saved into the book's LLM log with the rest
- * (principle 4). The model is the config's `setup_assistant_model`, else `default_model`.
+ * Reads the held recommendation by id, not a browser copy, and logs its calls into that
+ * recommendation's log so they reach the book's LLM log (principle 4).
  */
 import path from "node:path"
 import { Hono } from "hono"
@@ -32,7 +24,7 @@ import { heldRecommendation, setupCacheDir } from "./setup-recommendation.js"
 
 export const SETUP_CHAT_PROMPT = "setup_look_chat"
 
-/** Bounded so a reply always fits back into the chat's history (`SetupChatInput.history`): one too long is retried. */
+/** Bounded so a reply fits back into `SetupChatInput.history`; a longer one is retried. */
 const Reply = z.object({
   reply: z.string().trim().min(1).max(900),
   suggestion: SetupChatLayoutId.nullable(),
@@ -43,19 +35,14 @@ type Reply = z.infer<typeof Reply>
 /** Room for the JSON reply plus a thinking model's reasoning, which comes out of the same budget. */
 const CHAT_MAX_TOKENS = 2048
 
-/** The request body is a few kilobytes of text at most. */
 const CHAT_BODY_MAX_BYTES = 16 * 1024
 
-/**
- * The reply names layouts as the screen does: an id the model let slip ("two_column_story", matched
- * exactly, so a word like "LLM" in the prose stays) becomes the layout's name.
- */
+/** Swaps a layout id the model let slip for its name; whole ids only, so a word like "LLM" in prose stays. */
 export function nameLayouts(text: string, names: Partial<Record<string, string>>): string {
   const ids = [...SETUP_CHAT_LAYOUT_IDS].sort((a, b) => b.length - a.length)
   return text.replace(new RegExp(String.raw`(?<![\w-])(?:${ids.join("|")})(?![\w-])`, "g"), (id) => names[id] ?? id)
 }
 
-/** The locale's language in English ("Brazilian Portuguese"), the way the prompt names it. */
 export function languageName(locale: string): string {
   try {
     return new Intl.DisplayNames(["en"], { type: "language" }).of(locale) ?? "English"
@@ -64,7 +51,6 @@ export function languageName(locale: string): string {
   }
 }
 
-/** The book's kind as the prompt says it. */
 const GENRE_WORDS: Partial<Record<string, string>> = { story: "a story book", textbook: "a school book", reference: "a reference book" }
 
 function contextOf(rec: SetupRecommendation, input: SetupChatInput) {
@@ -99,7 +85,6 @@ function contextOf(rec: SetupRecommendation, input: SetupChatInput) {
   }
 }
 
-/** Asks once. The reply is trimmed to the shape the screen shows; a suggestion outside the allowed list is dropped. */
 export async function askSetupChat(model: LLMModel, rec: SetupRecommendation, input: SetupChatInput, signal?: AbortSignal): Promise<SetupChatAnswer> {
   const res = await model.generateObject<Reply>({
     schema: Reply,
@@ -126,7 +111,6 @@ export async function askSetupChat(model: LLMModel, rec: SetupRecommendation, in
 
 type Config = ReturnType<typeof loadConfig>
 
-/** The model the assistant answers with: the config's setup_assistant_model, else its default model. */
 const chatModelOf = (config: Config) => config.setup_assistant_model || config.default_model || DEFAULT_LLM_MODEL_ID
 
 export function setupChatModelId(configPath?: string): string {
@@ -145,10 +129,6 @@ function createChatModel(opts: { config: Config; booksDir: string; promptsDir: s
   })
 }
 
-/**
- * GET  /setup-recommendation/:id/chat — whether the assistant can answer (its model has credentials).
- * POST /setup-recommendation/:id/chat — one question; 404 "expired" when the recommendation is gone.
- */
 export function createSetupChatRoutes(booksDir: string, promptsDir: string, configPath?: string, deps: { createModel?: typeof createChatModel } = {}) {
   const makeModel = deps.createModel ?? createChatModel
   const app = new Hono()
@@ -169,7 +149,7 @@ export function createSetupChatRoutes(booksDir: string, promptsDir: string, conf
       if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "bad input" }, 400)
       const held = heldRecommendation(c.req.param("id"))
       if (!held) return c.json({ error: "This reading has expired; read the PDF again.", code: "expired" }, 404)
-      // Counted before the AI call, so questions sent at once can't pass the limit; one that fails is given back.
+      // Counted before the AI call so concurrent questions can't pass the limit; a failed one is given back.
       if (held.calls() >= SETUP_CHAT_CALL_LIMIT || !held.takeQuestion(SETUP_CHAT_QUESTION_LIMIT)) return c.json({ error: "You've reached the question limit for this reading.", code: "limit" }, 429)
       try {
         const model = makeModel({ config: loadConfig(configPath), booksDir, promptsDir, providerCredentials: readProviderCredentials(c), onLog: held.log })

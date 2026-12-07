@@ -11,11 +11,6 @@ import { inItself, ownName } from "../../shared/art/LanguageBook"
 
 export const region = (code: string | null) => (code && code.includes("-") ? code.split("-")[1]!.toLowerCase() : null)
 
-/**
- * Does the book's language still need its variety? A language spoken in several countries
- * ("Português": Brasil, Portugal…) must have one picked: it sets the spelling and the voices.
- * `picked` is the user's pick (the editing language, empty when none); `found`, the book's.
- */
 export function varietyMissing(picked: string, found: string | null): boolean {
   const code = picked || found
   if (!code) return false
@@ -207,7 +202,7 @@ function SearchBox({ ref, value, onChange, placeholder }: { ref: React.Ref<HTMLI
  * and Another language. Both open the language dialog (language first, then variety), so the page
  * never grows or scrolls. A variety sets the spelling and the voices; another language translates.
  */
-export function LanguageChoice({ code, picked, found, source, missing, onPick }: { code: string | null; /** The user's pick, or the variety the book confirms (empty when neither): only that variety shows as chosen. */ picked: string; found: string | null; source: string | null | undefined; /** No variety picked yet: the choice is marked as required (the screen's button waits for it). */ missing: boolean; onPick: (code: string) => void }) {
+export function LanguageChoice({ code, picked, found, source, missing, onPick }: { code: string | null; picked: string; found: string | null; source: string | null | undefined; missing: boolean; onPick: (code: string) => void }) {
   const { i18n } = useLingui()
   const [panel, setPanel] = useState<"language" | "variety" | null>(null)
   const returnFocus = useReturnFocus(panel !== null)
@@ -216,7 +211,7 @@ export function LanguageChoice({ code, picked, found, source, missing, onPick }:
   const foundNote = source === "ai" ? <Trans>from the pages</Trans> : <Trans>from the PDF</Trans>
   const base = code ? getBaseLanguage(code) : null
   const varieties = base ? getCountriesForLanguage(base).suggested : []
-  // Only a picked (or confirmed) variety is chosen: one found by a single signal is marked, and the user confirms it.
+  // Only a picked or confirmed variety counts as chosen; one found by a single signal waits for the user to confirm it.
   const now = picked && base && getBaseLanguage(picked) === base ? region(picked) : null
   const fromBook = found && base && getBaseLanguage(found) === base ? region(found) : null
   // A fixed order (the one found first, then the usual ones, then a pick from More), so nothing moves under the pointer.
@@ -270,10 +265,6 @@ export function LanguageChoice({ code, picked, found, source, missing, onPick }:
   )
 }
 
-/**
- * The Language screen's button while no variety is picked: bring the varieties into view, focus
- * the first (or the picked) chip, and flash the box holding them, so the button never just waits.
- */
 /* eslint-disable lingui/no-unlocalized-strings -- selectors and CSS values, never shown */
 export function focusVariety(): boolean {
   const group = document.querySelector<HTMLElement>('[role="radiogroup"][aria-labelledby="gd-variety"]')
@@ -282,7 +273,6 @@ export function focusVariety(): boolean {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
   group.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" })
   chip?.focus({ preventScroll: true })
-  // A ring in the step colour that swells out twice from the box (once and in place, without motion).
   const box = group.closest<HTMLElement>("[data-variety-box]") ?? group
   const color = getComputedStyle(box).getPropertyValue("--gd-step").trim() || "currentColor"
   box.animate([{ outline: `3px solid ${color}`, outlineOffset: "2px" }, { outline: "3px solid transparent", outlineOffset: reduce ? "2px" : "12px" }], { duration: 800, iterations: reduce ? 1 : 2, easing: "ease-out" })

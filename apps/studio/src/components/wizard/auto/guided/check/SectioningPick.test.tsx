@@ -8,7 +8,6 @@ import textbook from "../../engine/fixtures/textbook.json"
 const text = vi.hoisted(() => (s: TemplateStringsArray, ...v: unknown[]) => s.reduce((out, part, i) => out + part + (i < v.length ? String(v[i]) : ""), ""))
 vi.mock("@lingui/react/macro", () => ({ useLingui: () => ({ t: text, i18n: { _: (m: { id: string }) => m.id } }) }))
 vi.mock("@lingui/core/macro", () => ({ msg: (s: TemplateStringsArray) => ({ id: s.join("") }) }))
-// The cards as plain rows: value, whether it's the guess, and its line.
 vi.mock("../shared/PreviewChoices", () => ({
   LookChoices: ({ options }: { options: { value: string; guess: boolean; line: string }[] }) => (
     <ul>
@@ -26,7 +25,6 @@ const { SectioningPick } = await import("./SectioningPick")
 afterEach(cleanup)
 
 const rec = textbook as unknown as SetupRecommendation
-/** Just what SectioningPick reads: the rulebook's split (the guess), the split in effect, and whether activities are on. */
 function chat(guess: string, chosen: string, activities: boolean): Answers {
   const decided = (value: unknown) => ({ value, rule: "x" })
   return {

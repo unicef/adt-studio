@@ -8,7 +8,6 @@ import { PagesScreen } from "./PagesScreen"
 const text = vi.hoisted(() => (s: TemplateStringsArray | string, ...v: unknown[]) => (typeof s === "string" ? s : s.reduce((out, part, i) => out + part + (i < v.length ? String(v[i]) : ""), "")))
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({ t: text, i18n: { _: () => "", locale: "en" } }),
-  // The screen's heading and counts as plain text: <Trans>Pages {start}–{end}</Trans> renders its children.
   Trans: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   Plural: ({ value, other }: { value: number; other: string }) => <>{other.replace("#", String(value))}</>,
 }))
@@ -18,7 +17,6 @@ globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {
 
 afterEach(cleanup)
 
-/** The Pages screen in the wizard form, starting on the big-book sample (pages 2–11 of 120). */
 function Harness() {
   const form = useAppForm({ defaultValues: { ...defaultWizardValues, scope: "range" as const, startPage: "2", endPage: "11" } })
   return (
@@ -46,11 +44,9 @@ describe("PagesScreen", () => {
     const to = screen.getByLabelText("To page") as HTMLInputElement
     fireEvent.focus(from)
     fireEvent.change(from, { target: { value: "40" } })
-    // The fields keep what was typed; the heading already shows the ordered range.
     expect(from.value).toBe("40")
     expect(to.value).toBe("11")
     expect(screen.getByText(/Pages 11/).textContent).toContain("Pages 11–40")
-    // Leaving the range puts the form in the same order the screen showed.
     fireEvent.blur(from, { relatedTarget: screen.getByText("Next") })
     expect(screen.getByTestId("form").textContent).toBe("11-40")
     expect(screen.getByText(/Pages 11/).textContent).toContain("Pages 11–40")

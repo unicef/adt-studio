@@ -3,7 +3,6 @@ import { sampleDecision } from "./sample"
 
 // The macros aren't compiled under vitest; the preset constants use them.
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings.join("") }) }))
-// The library query isn't used by the pure rules.
 vi.mock("@/hooks/use-books", () => ({ useBooks: () => ({}) }))
 
 describe("sampleDecision", () => {

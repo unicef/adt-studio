@@ -1,10 +1,7 @@
 import { Trans } from "@lingui/react/macro"
 import { cn } from "@/lib/utils"
 
-/**
- * The Beta mark for the assistant's setup: on the mode choice and in the assistant's own top bar.
- * `quiet`: a thin outlined label in the page's muted ink, for a screen where Beta is a footnote.
- */
+/** The Beta mark for the assistant's setup: on the mode choice and in the assistant's own top bar. */
 export function BetaTag({ className, quiet }: { className?: string; quiet?: boolean }) {
   return (
     <span

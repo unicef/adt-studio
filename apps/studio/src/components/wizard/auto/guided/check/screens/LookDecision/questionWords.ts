@@ -2,12 +2,7 @@ import type { MessageDescriptor } from "@lingui/core"
 import { msg } from "@lingui/core/macro"
 import type { QuestionId } from "./decide"
 
-/**
- * The Look chat's set questions in words, one table: what the assistant asks and each answer's
- * label, as the screen shows them (`says`, `labels[value].ui`), and the same in plain English for
- * the AI box (`en`), so the AI hears the question and answer the person saw. The answer values are
- * decide.ts's `QUESTIONS`.
- */
+/** `en` mirrors the on-screen words in English for the AI box, so the AI hears what the person saw. */
 export const QUESTION_WORDS: Record<QuestionId, { says: (askPage: number) => MessageDescriptor; en: (page: number) => string; labels: Record<string, { ui: MessageDescriptor; en: string }> }> = {
   /* eslint-disable lingui/no-unlocalized-strings -- the `en` words go to the AI box's prompt, never shown */
   page: {

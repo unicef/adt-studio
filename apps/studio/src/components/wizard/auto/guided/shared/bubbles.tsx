@@ -1,10 +1,7 @@
 import type { ReactNode, Ref } from "react"
 import { cn } from "@/lib/utils"
 
-/**
- * A reply the user can tap. `size="sm"`: the Look chat's answers, smaller and outlined, that wrap
- * when long. `data-*` props pass through (the chat's `data-look-next`).
- */
+/** A reply the user can tap. */
 export function Chip({ ref, onClick, children, icon, primary, pressed, disabled, size = "md", className, ...data }: { ref?: Ref<HTMLButtonElement>; onClick: () => void; children: ReactNode; icon?: ReactNode; primary?: boolean; pressed?: boolean; disabled?: boolean; size?: "md" | "sm"; className?: string; [data: `data-${string}`]: string | boolean | undefined }) {
   return (
     <button

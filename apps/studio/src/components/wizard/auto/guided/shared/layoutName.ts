@@ -2,10 +2,6 @@ import { useLingui } from "@lingui/react/macro"
 import { RENDER_STRATEGIES } from "@/components/wizard/core/constants"
 import { plainTitle } from "./words"
 
-/**
- * A page layout's name in plain words ("Picture beside the words"), so a setting id is never shown:
- * the plain title, else the wizard's own title, else "Page layout".
- */
 export function useLayoutName(): (strategy: string) => string {
   const { i18n, t } = useLingui()
   return (strategy) => {

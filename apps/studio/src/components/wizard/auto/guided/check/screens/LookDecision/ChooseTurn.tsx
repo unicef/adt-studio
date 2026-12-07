@@ -5,10 +5,7 @@ import { LAYOUT_AT_A_GLANCE } from "../../../shared/optionGuide"
 import { Says } from "./ChatParts"
 import type { Side } from "./decide"
 
-/**
- * "I know which one I want": the assistant asks which layout, with the two as cards to pick. The
- * first card is where "Pick the layout" sends focus (`focusRef`, `data-look-next`).
- */
+/** The first card carries `data-look-next`: where "Pick the layout" sends focus. */
 export function ChooseTurn({ candidates, selected, onSelect, focusRef, name }: { candidates: Side[]; selected: string | null; onSelect: (id: string) => void; focusRef: Ref<HTMLButtonElement>; name: (id: string) => string }) {
   const { i18n } = useLingui()
   const best = (s: Side) => (LAYOUT_AT_A_GLANCE[s.strategy] ? i18n._(LAYOUT_AT_A_GLANCE[s.strategy]!.best) : "")

@@ -11,16 +11,11 @@ import { useSummaryDetails } from "./summaryDetails"
 
 type Summary = { rec: SetupRecommendation; facts: SetupBookFactId[]; screens: ScreenId[]; values: Record<ScreenId, string>; settings: SetupDecided; pageCount: number }
 
-/**
- * The choices in short, each with what it means for the book; with `onEdit`, each has an Edit
- * button that opens its screen and comes back here. Read-only (no `onEdit`) once the book exists.
- */
-function SettingsList({ rec, facts, screens, values, settings, pageCount, onEdit, compact = false }: Summary & { onEdit?: (screen: ScreenId) => void; /** One line each, without what each means (once the book is set up, so the screen still fits). */ compact?: boolean }) {
+function SettingsList({ rec, facts, screens, values, settings, pageCount, onEdit, compact = false }: Summary & { onEdit?: (screen: ScreenId) => void; compact?: boolean }) {
   const { i18n, t } = useLingui()
   const details = useSummaryDetails(rec, settings, facts, pageCount)
   const shown = screens.filter((s) => s !== "name")
   return (
-    // Before Set up, two columns on wide windows (each choice with what it means), so step 4 fits; once set up, one line each.
     <ul className={cn("flex flex-col", !compact && "lg:grid lg:grid-cols-2 lg:gap-x-6")}>
       {shown.map((s, i) => {
         const title = i18n._(screenTitle(s, facts))
@@ -37,7 +32,6 @@ function SettingsList({ rec, facts, screens, values, settings, pageCount, onEdit
             {onEdit && (
               <button type="button" onClick={() => onEdit(s)} aria-label={t`Edit ${title}`} className="lc-link -mr-2 -mt-1 inline-flex min-h-9 shrink-0 items-center gap-1 px-2.5 text-[13.5px] font-medium">
                 <Pencil aria-hidden className="size-3.5" />
-                {/* In two columns the pencil alone: its name says what it edits. */}
                 <span className={cn(!compact && "lg:sr-only")}>
                   <Trans>Edit</Trans>
                 </span>
@@ -50,11 +44,6 @@ function SettingsList({ rec, facts, screens, values, settings, pageCount, onEdit
   )
 }
 
-/**
- * Step 4's book card: the PDF's first page as its cover, the book's name and the choices, each with
- * Edit. Once Set up book is pressed (`readOnly`) the same card stays: the name locks, the Edit
- * buttons go, and `children` (what happens next) comes in under the choices. `status` is the line above.
- */
 export function BookCard({ cover, status, onCreate, onEdit, readOnly = false, done = false, children, ...summary }: Summary & { cover: string | null | undefined; status: ReactNode; onCreate?: () => void; onEdit?: (screen: ScreenId) => void; readOnly?: boolean; done?: boolean; children?: ReactNode }) {
   return (
     <div className="lc-surface flex gap-6 p-5 lg:gap-8 lg:p-6 [@media(max-height:820px)]:py-4">

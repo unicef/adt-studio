@@ -8,7 +8,6 @@ import { endKind } from "./status"
 
 type Step = { key: string; icon: ReactNode; title: ReactNode; text: ReactNode; warn?: boolean }
 
-/** Only what the user does next: setting up converts nothing, the conversion is started from the book page. */
 function useSteps(run: CreateRun): Step[] {
   const k = endKind(run)
   const later: Step = { key: "later", icon: <SlidersHorizontal className="size-4" />, title: <Trans>Change your mind later</Trans>, text: <Trans>Most settings can still change in the editor.</Trans> }
@@ -49,11 +48,9 @@ function useSteps(run: CreateRun): Step[] {
   ]
 }
 
-/** What happens next, as a short list. */
 export function NextSteps({ run, className }: { run: CreateRun; className?: string }) {
   const steps = useSteps(run)
   const waiting = endKind(run) === "saving"
-  // Side by side, so the whole step stays in the window with the book card above.
   return (
     <ol className={cn("grid gap-3 transition-opacity duration-300 sm:grid-cols-3", waiting && "opacity-70", className)}>
       {steps.map((s) => (

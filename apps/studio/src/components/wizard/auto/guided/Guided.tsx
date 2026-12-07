@@ -48,12 +48,8 @@ const REVEAL_MS = 650
 const READY_MS = 1100
 
 /**
- * Guided: Add Book as four steps (Upload · Reading · Check · Set up). On Upload and Reading the
- * ADT Assistant's one bubble sits under the stepper, its words replaced at every step; on Check each
- * screen asks its question and the assistant answers under it. Check is small screens (one
- * decision each, counted in the stepper's Check pill); its last screen, the summary, is step 4: the book
- * as a card to name, which stays on screen, read-only, once Set up book is pressed. The steps
- * already done open again from the stepper until the book is set up.
+ * Guided: Add Book as four steps (Upload · Reading · Check · Set up). Check's last screen, the
+ * summary, is step 4 and stays on screen, read-only, once the book is set up.
  */
 export function Guided({ onManual, active = true }: { onManual: () => void; active?: boolean }) {
   const { t } = useLingui()
@@ -85,12 +81,8 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
   const lastRun = create.runs[create.runs.length - 1]
   const values = useScreenValues(rec, chat.derived, flow.pageCount)
 
-  // The user's first book (unless it's short): Pages starts on a sample of the pages (once per PDF,
-  // only while every page is still chosen); "Use all pages" is one click away. It waits for the
-  // library to load. Any other book keeps all its pages; a big one only gets a warning.
   const firstBook = useFirstBook()
-  // Keyed on the reading itself, not the file: right after Change PDF the old book's reading is
-  // still here for a render, and keying on the file would mark the new PDF as sampled with it.
+  // Keyed on the reading, not the file: right after Change PDF the old reading is still here for a render.
   const sampled = useRef<unknown>(null)
   useEffect(() => {
     if (!rec || sampled.current === rec) return
@@ -134,9 +126,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
     const id = window.setTimeout(() => setReady(true), READY_MS)
     return () => window.clearTimeout(id)
   }, [validFile, flow.fileKey])
-  // The summary is step 4, Set up: reaching it (or setting up) leaves Check; a failed set-up is like none.
   const atNow = stepAt({ ready: validFile && ready, read: !!rec, run: lastRun?.status ?? null, checkAt: check.at })
-  // The last Check screen before the summary (where Back from step 4 goes).
   const beforeEnd = check.screens[check.screens.indexOf("name") - 1] ?? check.screens[0]
   const [at, setAt] = useState<StepId>(atNow)
   useEffect(() => {
@@ -144,8 +134,6 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
   }, [atNow])
 
   const shown = stepShown(view, at)
-  // Set up opens from the stepper while on Check once every Check screen is passed (it is the summary).
-  // How far into Check: the screens passed, out of those before the summary (the stepper's Check pill fills with it).
   const checkScreens = check.screens.filter((s) => s !== "name")
   const checkIndex = check.screens.indexOf(check.at)
   const checkPassed = checkScreens.filter((s, i) => i < checkIndex || check.done.includes(s)).length
@@ -167,7 +155,6 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
     if (variety) form.setFieldValue("editingLanguage", variety)
     void create.start(chat.derived.effective, rec.id)
   }
-  // "Try again" after a failed set-up goes through the summary's own button (name check, variety, settle time).
   const retry = useRef<() => void>(onCreate)
   const onRename = () => {
     flushSync(() => {
@@ -197,8 +184,6 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
       panel = <ReadingCard file={flow.file} pageCount={flow.pageCount} done={!!rec} />
     }
   } else if ((shown === "check" || shown === "create") && rec && chat.derived && values) {
-    // Check, then step 4 (Set up): the same screen before and after Set up book, so it changes in
-    // place: the name and choices lock, the assistant cheers, and the bar becomes Open the book.
     swap = `check-${check.at}`
     const made = lastRun && lastRun.status !== "failed" ? lastRun : null
     const atEnd = shown === "create"
@@ -248,7 +233,6 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
                 floating small in the middle; on short ones the spacing tightens. */}
             <div ref={page} className="mx-auto flex w-full flex-col px-4 pb-6 pt-6 sm:px-6 sm:pt-8 [@media(max-height:800px)]:pt-4" style={{ zoom: scale, "--gd-vh": `${vh}px` } as CSSProperties}>
               <div className={cn("gd-col mx-auto w-full", column)}>
-                {/* Once Set up book is pressed, the PDF's row (See pages, Change PDF) goes: the PDF can't change any more. A failed set-up brings it back. */}
                 {(!lastRun || lastRun.status === "failed") && <PdfRow flow={flow} locked={creating} />}
                 <Stepper
                   at={at}
@@ -260,7 +244,6 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
                   checkPlace={shown === "check" ? checkPlace : null}
                   onGo={(s) =>
                     morph(() => {
-                      // Check and Set up are where the flow is (moving between them moves Check's screen), so no step is left on view.
                       if (s === "check" && check.at === "name") check.go(beforeEnd)
                       if (s === "create") check.go("name")
                       setView(s === "check" || s === "create" || s === at ? null : s)
@@ -270,8 +253,6 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
               </div>
               <div className={cn("gd-col mx-auto mt-7 w-full lg:mt-9 [@media(max-height:800px)]:mt-3", column, (shown === "check" || shown === "create") && "mt-6 lg:mt-8 [@media(max-height:820px)]:mt-2 lg:[@media(max-height:820px)]:mt-2")}>
                 <div className="min-w-0">
-                  {/* On Check each screen asks its question first and the assistant answers under it
-                      (check/WizardReply), so its words go to the screen instead of a line above it. */}
                   {shown !== "check" && shown !== "create" && (
                     <Bubble swap={swap} busy={busy}>
                       {says}

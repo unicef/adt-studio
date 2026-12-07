@@ -3,7 +3,6 @@ import { prefersReducedMotion } from "@/lib/utils"
 
 const COLORS = ["var(--brand-400)", "var(--brand-600)", "#fbbf24", "#34d399", "#f472b6", "#a78bfa"]
 
-/** A short burst of paper bits from the middle of its box, once, the moment `on` turns true. Nothing with reduced motion. */
 export function Confetti({ on, count = 18, spread = 110 }: { on: boolean; count?: number; spread?: number }) {
   const was = useRef(on)
   const [burst, setBurst] = useState(0)

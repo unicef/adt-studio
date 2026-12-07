@@ -41,7 +41,6 @@ describe("useUploadFlow", () => {
   it("drops the language picked for one PDF when another replaces it", () => {
     render(<Harness />)
     act(() => form.setFieldValue("file", pdf("a.pdf")))
-    // Picked on Check for the first PDF: its variety, and a translation.
     act(() => {
       form.setFieldValue("editingLanguage", "pt-BR")
       form.setFieldValue("outputLanguages", ["pt-BR"])

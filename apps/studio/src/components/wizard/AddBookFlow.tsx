@@ -16,8 +16,7 @@ type Mode = "choose" | "auto" | "manual"
  * screens in `check/` and the parts in `shared/`, on the look in `core/look.css`. Its "Set it up myself" opens
  * the wizard with the PDF (and the setup so far) kept, and the wizard's back returns to Guided; a
  * wizard opened from the choice starts at its presets, and its back returns to the choice.
- * Leaving the choice is a morph (its timing in auto/guided/guided.css): the assistant's option becomes its bubble, the
- * wizard's option grows into the wizard's page under the top bar, which stays still.
+ * Leaving the choice is a view-transition morph; its timing lives in auto/guided/guided.css.
  */
 export function AddBookFlow() {
   const { setPhase, setCurrentStep } = useWizard()
@@ -25,9 +24,7 @@ export function AddBookFlow() {
   // Guided stays mounted (hidden) under a wizard opened from it, so coming back keeps its state.
   const [guided, setGuided] = useState(false)
   const [manualFrom, setManualFrom] = useState<"choose" | "auto">("choose")
-  // While the wizard's option grows into it, the wizard is the morph's other end (st-grow).
   const [growing, setGrowing] = useState(false)
-  // The choice comes in staggered the first time only, not when the wizard's back returns to it.
   const choseOnce = useRef(false)
   // The PDF's pages are drawn from one open document; leaving Add Book releases it.
   useEffect(() => releasePageThumbs, [])
@@ -71,7 +68,7 @@ export function AddBookFlow() {
         </div>
       )}
       {mode === "manual" && (
-        // While the wizard's option grows into it, its top bar and its page are the morph's other ends (guided.css).
+        // Names the wizard's top bar and page as the morph's other ends (guided.css).
         <div className={cn("flex h-full min-h-0 flex-1 flex-col", growing && "[&>div>header]:[view-transition-name:st-topbar] [&>div>header+div]:[view-transition-name:st-grow]")}>
           <BookCreationWizard
             onBackFromPresets={() => {

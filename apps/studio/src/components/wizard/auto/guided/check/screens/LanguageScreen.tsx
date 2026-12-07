@@ -51,7 +51,7 @@ function LanguageStamp({ code }: { code: string | null }) {
  * (language first, then variety). The editing language stays empty unless the user picks, so a
  * wrong guess can never translate the book; a variety of the same language never translates.
  */
-export function LanguageScreen({ rec, missing = false }: { rec: SetupRecommendation; /** No variety picked yet: the choice is highlighted as what to do next. */ missing?: boolean }) {
+export function LanguageScreen({ rec, missing = false }: { rec: SetupRecommendation; missing?: boolean }) {
   const form = useWizardForm()
   const [help, setHelp] = useState(false)
   // The assistant's bubble offers this explanation ("Not sure? I can explain ...").
@@ -60,7 +60,6 @@ export function LanguageScreen({ rec, missing = false }: { rec: SetupRecommendat
   const nameOf = useLanguageName()
   const shown = picked ?? found
   const source = rec.language?.source
-  // A variety the book confirms (its region, with two signals agreeing) shows as chosen; any other needs a pick.
   const confirmed = confirmedVariety(rec)
   // The change morphs: the picture stays, its bubbles, stamp and the name move to the new words.
   const pick = (code: string) => morph(() => form.setFieldValue("editingLanguage", code))

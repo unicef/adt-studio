@@ -38,9 +38,7 @@ interface Held {
   createdAt: number
   /** sha256 of the PDF it was made from: it is saved only into a book made from that same PDF. */
   pdfHash: string
-  /** Free questions answered about it by the assistant (setup-chat.ts caps them). */
   chatQuestions?: number
-  /** AI calls the provider ran (not cache hits) for those questions: never given back. */
   chatCalls?: number
 }
 
@@ -145,18 +143,13 @@ export function attachSetupRecommendation(
   return "attached"
 }
 
-/**
- * A recommendation still held (not expired, no book made from it yet), with a way to add AI calls
- * made about it to its log, so they are saved into the book's LLM log with the rest. Used by the
- * Look step's chat (setup-chat.ts). Null when the id is unknown or expired.
- */
+/** Calls logged here are saved into the book's LLM log with the rest. Null when the id is unknown or expired. */
 export function heldRecommendation(id: string): HeldRecommendation | null {
   prune()
   const h = held.get(id)
   return h
     ? {
         recommendation: h.recommendation,
-        // A call the provider ran (not a cache hit) counts toward the call cap.
         log: (entry) => {
           h.llmLog.push(entry)
           if (!entry.cacheHit) h.chatCalls = (h.chatCalls ?? 0) + 1
@@ -173,27 +166,21 @@ export function heldRecommendation(id: string): HeldRecommendation | null {
     : null
 }
 
-/** What the Look step's chat may do with a held recommendation (see `heldRecommendation`). */
 export interface HeldRecommendation {
   recommendation: SetupRecommendation
-  /** Adds an AI call made about it to its log (saved into the book's LLM log). */
   log: (entry: LlmLogEntry) => void
-  /** Free questions counted so far. */
   questions: () => number
-  /** AI calls the provider ran for them (cache hits excluded). */
   calls: () => number
-  /** Counts one question unless `limit` is reached; false when it is. Check and count are one step. */
+  /** Check and count are one step, so concurrent questions can't pass `limit`. */
   takeQuestion: (limit: number) => boolean
-  /** Gives a question back (it failed or was cut short); the calls it made stay counted. */
+  /** For a failed or cut-short question; the calls it made stay counted. */
   giveBackQuestion: () => void
 }
 
-/** Holds a recommendation for the chat, as a reading does. For tests of routes that read one. */
 export function holdRecommendationForTest(recommendation: SetupRecommendation): void {
   held.set(recommendation.id, { recommendation, llmLog: [], images: new Map(), createdAt: Date.now(), pdfHash: "" })
 }
 
-/** Where the setup recommender's AI answers are cached (shared by every PDF; pruned by age). */
 export function setupCacheDir(booksDir: string): string {
   return path.join(path.resolve(booksDir), ".cache", "setup-recommender")
 }

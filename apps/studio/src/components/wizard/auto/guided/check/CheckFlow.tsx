@@ -38,10 +38,6 @@ const HEADING = "gd-check-title"
 /** How long a new screen ignores its button, so a double-click never presses the next screen's (or creates the book). */
 const SETTLE_MS = 500
 
-/**
- * The bar's button per mode (barMode): its icon, its label, and the key that replays the label's
- * entrance when it changes. "Back to the summary" has the screen's own icon (a check when it's sure).
- */
 const BAR: Record<Exclude<BarMode, "open">, { icon?: ReactNode; label: ReactNode; key: string }> = {
   variety: { icon: <Languages className="size-4" />, label: <Trans>Pick the variety</Trans>, key: "leads" },
   "variety-back": { icon: <ArrowLeft className="size-4" />, label: <Trans>Pick the variety</Trans>, key: "leads" },
@@ -67,9 +63,7 @@ type Props = {
   file: File | null | undefined
   pageCount: number
   locked: boolean
-  /** The PDF's first page: the book's cover on the summary. */
   cover?: string | null
-  /** Set up book was pressed (saving, or set up): the summary stays, read-only, and its bar becomes Open the book. */
   ended?: { run: CreateRun; onOpen: () => void } | null
   /** False while the manual wizard is open over this (hidden) flow: its keys are not ours. */
   active: boolean
@@ -93,19 +87,14 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
   const index = screens.indexOf(at)
   const last = at === "name"
   // Pages is the user's own pick, so it just continues; the others are sure unless the engine asked.
-  // A language spoken in several countries needs its variety picked before the flow goes on.
   const form = useWizardForm()
   const editing = useStore(form.store, (st) => st.values.editingLanguage).trim()
-  // A variety the book itself confirms (pt-BR read on the pages and in its text) needs no pick.
   const noVariety = varietyMissing(editing || confirmedVariety(rec) || "", bookLanguage(rec))
-  // The same for the page layout when the engine was unsure of it (the Look chat): until one is
-  // confirmed, the button leads to the chat. Until a missing pick is made, the button leads there
-  // instead of going on (barMode); it never sits disabled.
+  // Until a missing pick (variety, or a layout the engine was unsure of) is made, the button leads to it; it never sits disabled.
   const noLayout = layoutAsked(rec, derived.current) && !chat.confirmedRenderStrategy
   const sure = at !== "pages" && !(at === "language" && noVariety) && screenSure(rec, derived.current, at)
   const mode = barMode({ at, noVariety, noLayout, returning: check.returning, sure, ended: !!ended })
   const leads = barLeads(mode)
-  // The moment the variety is picked, the button that just woke up pulses once.
   const [woke, setWoke] = useState(false)
   const wasBlocked = useRef(leads)
   useEffect(() => {
@@ -121,8 +110,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
   const heading = useRef<HTMLHeadingElement>(null)
   const moved = useRef(false)
   // The space kept under the content is the bar's own height (less the page's own bottom padding, 24px), so a page that fits never scrolls.
-  // A callback ref, so a bar that comes back (Set up book failed after EndBar replaced it) is measured
-  // again, and the observer of one that left is let go (a removed element would measure 0).
+  // A callback ref, so a bar that comes back after a failed set-up is measured again and a removed one is let go.
   const [barH, setBarH] = useState(88)
   const barObserver = useRef<ResizeObserver | null>(null)
   const bar = useCallback((el: HTMLDivElement | null) => {
@@ -132,7 +120,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
     const fit = () => {
       if (!el.isConnected) return
       setBarH(Math.max(0, el.offsetHeight - 12))
-      // The scroller keeps the same room at its bottom when it scrolls a focused control into view (Guided's scroll-padding).
+      // Feeds Guided's scroll-padding, so a keyboard-focused control scrolls clear of the bar.
       el.closest<HTMLElement>("[data-gd-scroller]")?.style.setProperty("--gd-bar-h", `${el.offsetHeight + 8}px`)
     }
     fit()
@@ -161,7 +149,6 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
       case "variety-back":
         return check.go("language", true)
       case "layout": {
-        // The chat's next step; while the assistant is typing or an answer is on its way, the thread itself.
         const step = document.querySelector<HTMLElement>("[data-look-next]:not(:disabled)") ?? document.querySelector<HTMLElement>("[data-look-log]")
         step?.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" })
         step?.focus({ preventScroll: true })
@@ -212,15 +199,11 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
   }, [active])
 
   const says = useCheckSays()
-  // Step 4 after Set up book (saving, or set up; a failed run stays editable).
   const run = last && ended ? ended.run : null
   const status = useEndStatus(run)
   const became = useBecameDone(run)
   const kind = run ? endKind(run) : null
-  // Cheer only when the book is fully set up: its conversion can start, or it is split for sharing.
-  // Thinking only while it is being set up; set up with something left to do, it is back to its hello pose.
   const cheer = kind === "started" || kind === "split"
-  // Two questions on Activities: the screen's name is its title, the assistant speaks once under it, and each question is a sub-heading.
   const titled = at === "pages" || (at === "activities" && activitiesQuestions(rec, derived.current).stacked)
   let body: ReactNode = null
   if (at === "kind") body = <KindScreen rec={rec} chat={chat} file={file} />
@@ -230,8 +213,6 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
   else if (at === "pages") body = <PagesScreen pageCount={pageCount} />
   else if (at === "activities") body = <ActivitiesScreen rec={rec} chat={chat} file={file} />
   else
-    // Step 4, Set up: the assistant, then the book as a card to name, with the choices to edit. Set up
-    // book keeps it on screen: the name and the choices lock, the assistant cheers, and what happens next comes in.
     body = (
       <div className="flex flex-col gap-4 [@media(max-height:820px)]:gap-2">
         {says != null && (
@@ -258,9 +239,7 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
   return (
     <section ref={section} aria-labelledby={HEADING} inert={locked && !run} className="flex flex-col">
       <div key={at} data-dir={dir} className="gd-screen-in -mx-2 flex flex-col gap-3 px-2 pb-2 pt-1 lg:gap-4">
-        {/* The decision leads: a screen that asks a question shows it as its title (and the assistant
-            answers under it), so its name here is for screen readers; Pages and the summary ask none,
-            so their name is their title, with the assistant's words under it. The count lives in the bottom bar. */}
+        {/* A screen that asks one question shows it as its own title, so this name is sr-only there. */}
         <h2 id={HEADING} ref={heading} tabIndex={-1} className={titled ? cn(QUESTION, "outline-none") : "sr-only"}>
           {at === "pages" ? <Trans>Which pages should I convert?</Trans> : i18n._(screenTitle(at, facts))}
         </h2>
@@ -275,7 +254,6 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
       <div aria-hidden style={{ height: barH }} />
       <div ref={bar} className="gd-bar fixed inset-x-0 bottom-0 z-20 border-t border-border bg-[var(--lc-bg)]">
         <div className="mx-auto flex w-full max-w-[760px] flex-wrap items-center justify-between gap-x-6 lg:max-w-[880px] gap-y-3 px-4 py-4 sm:px-6">
-          {/* Back on its own at the left, away from the button that goes on; the forward actions on the right. */}
           {index > 0 && (
             <button type="button" onClick={() => (settle(), check.back())} className="gd-bar-in inline-flex min-h-11 items-center gap-1.5 rounded-[12px] px-3.5 text-[14.5px] font-medium ring-1 ring-border transition-colors hover:bg-[var(--lc-bubble)]">
               <ArrowLeft className="size-4" />
@@ -283,7 +261,6 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
             </button>
           )}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-            {/* On the summary, why the button goes back: next to it, where the eye goes to continue. */}
             {leads && last && (
               <span id="gd-blocked" className="text-[13.5px] font-medium text-[var(--lc-accent-text)]">
                 {mode === "variety-back" ? <Trans>The book&apos;s language needs its variety.</Trans> : <Trans>The page layout needs your pick.</Trans>}
@@ -302,7 +279,6 @@ export function CheckFlow({ rec, chat, check, values, file, pageCount, locked, c
               icon={mode === "return" ? (sure ? BAR.sure.icon : undefined) : BAR[mode].icon}
               className={cn(LC_PRIMARY, "min-w-[148px] lg:h-12 lg:min-w-[168px] lg:px-7 lg:text-[15.5px]")}
             >
-              {/* A missing pick keeps its label (and its key) whether it's asked for here or from the summary. */}
               <span key={BAR[mode].key} className="gd-bar-in">
                 {BAR[mode].label}
               </span>

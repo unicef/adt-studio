@@ -94,7 +94,6 @@ function AtAGlance({ strategy }: { strategy: string }) {
 
 /** Screen 3 · How the pages look: the page layout (a short chat when the engine is unsure, LookDecision). Joining facing pages has its own screen (SpreadsScreen). */
 export function LookScreen({ rec, chat, file }: Props) {
-  // Unsure of the layout, and it still depends on where the words sit: the chat helps pick it.
   if (layoutAsked(rec, chat.derived!.current)) return <LookDecision key={rec.id} rec={rec} chat={chat} file={file} />
   return <LayoutPick rec={rec} chat={chat} file={file} />
 }

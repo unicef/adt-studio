@@ -4,18 +4,12 @@ import type { ChatAnswer } from "../check/screens/LookDecision/decide"
 import { askedFacts, fitPreset, genreFor, proposedAnswers, settingsChangedBy, settingsFor, type FactAnswers } from "../../engine/answers"
 
 export type Source = "ai" | "asked" | "changed"
-/** Where the Look chat is: its answers (question and answer ids) and whether the person chose a layout themselves. */
 type LookChatState = { answers: ChatAnswer[]; choosing: boolean }
 const EMPTY_LOOK_CHAT: LookChatState = { answers: [], choosing: false }
 const NO_TURNS: LookTurn[] = []
-/** One free question to the assistant in the Look chat, asked after `position` answers, and its reply once it came. */
 export type LookTurn = { question: string; position: number; response?: SetupChatAnswer }
 type SettingValue = string | boolean
-/**
- * The Look chat for one reading: the layout the person confirmed, where the chat was (its answers,
- * and whether they chose a layout themselves), and its free questions. `asked` only grows: questions
- * cleared off screen (an answer edited) still count toward the limit.
- */
+/** `asked` only grows: questions cleared off screen (an answer edited) still count toward the limit. */
 type LookState = { recommendationId: string; confirmed: string | null; chat: LookChatState; turns: LookTurn[]; asked: number }
 
 /**
@@ -25,7 +19,6 @@ type LookState = { recommendationId: string; confirmed: string | null; chat: Loo
  */
 export function useAnswers(rec: SetupRecommendation | null) {
   const [answers, setAnswers] = useState<Partial<FactAnswers>>({})
-  // The Look chat, kept so going back to Look picks it up again; it belongs to one reading.
   const [look, setLook] = useState<LookState | null>(null)
   const [skipped, setSkipped] = useState<SetupBookFactId[]>([])
   const [overrides, setOverrides] = useState<Partial<Record<SetupSettingId, SettingValue>>>({})
@@ -65,16 +58,13 @@ export function useAnswers(rec: SetupRecommendation | null) {
 
   return {
     derived,
-    /** The layout confirmed in the Look chat, while it is still the one the book gets. */
     confirmedRenderStrategy: forRec?.confirmed != null && forRec.confirmed === derived?.effective.renderStrategy?.value ? forRec.confirmed : null,
     confirmRenderStrategy: (strategy: string) => updateLook((current) => ({ ...current, confirmed: strategy })),
     lookChat: forRec?.chat ?? EMPTY_LOOK_CHAT,
     setLookChat: (chat: LookChatState) => updateLook((current) => ({ ...current, chat })),
-    /** The free questions asked in the Look chat (they count toward its limit, so they outlive leaving Look). */
     lookTurns: forRec?.turns ?? NO_TURNS,
-    /** How many free questions were asked about this reading, including any cleared off screen since. */
     lookQuestionsAsked: forRec?.asked ?? 0,
-    /** `asked`: +1 for a question sent, minus the questions that got no answer (failed, or cut short by leaving Look): they don't count. */
+    /** `asked`: +1 per question sent, minus those that got no answer; they don't count toward the limit. */
     updateLookTurns: (update: (turns: LookTurn[]) => LookTurn[], { asked = 0 }: { asked?: number } = {}) =>
       updateLook((current) => ({ ...current, turns: update(current.turns), asked: Math.max(0, current.asked + asked) })),
     answers,
