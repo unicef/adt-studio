@@ -1786,7 +1786,7 @@ async function runSectioningStep(
     }
 
     // A completed step carries the unreadable pages typed (AC-39); only a skipped
-    // step keeps the free text above.
+    // step keeps the free text above. Both name the pages in `allPages` order.
     finishPageStep(progress, "page-sectioning", pageFailureDeps, sectioningUnreadableWarning(retainedUnreadable))
     if (translationConfig) {
       finishPageStep(progress, "translation", pageFailureDeps)

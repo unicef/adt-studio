@@ -40,11 +40,6 @@ function listPages(pageIds: string[]): string {
   return `${pageIds.slice(0, MAX_LISTED_PAGES).join(", ")}${more}`
 }
 
-/** Page ids carry the page number (`pg004`), so numeric order is page order, past 999 pages too. */
-function inPageOrder(pageIds: Iterable<string>): string[] {
-  return [...pageIds].sort((a, b) => a.localeCompare(b, "en", { numeric: true }))
-}
-
 /**
  * The text v0.11.0 wrote as the whole message of a `page-sectioning` step with
  * unreadable input. Scripts and an older Studio find it by searching for the
@@ -55,18 +50,25 @@ function releasedUnreadableText(warning: Extract<StepWarning, { kind: "sectionin
   return `SECTIONING_INPUT_UNREADABLE: ${warning.pageIds.join(", ")}; total=${warning.total}`
 }
 
-/** The warning for a page step that finished after skipping pages, naming them in page order (AC-30). */
+/**
+ * The warning for a page step that finished after skipping pages, naming them
+ * in page order (AC-30). Pages are skipped in the order they fail, so the ids
+ * are sorted as text: ids are zero-padded (`pg004`, and `pg002003` for a
+ * spread), which makes text order page order below 1,000 pages. A numeric
+ * sort would put a spread after every single page.
+ */
 export function pagesSkippedWarning(skipped: Iterable<string> | undefined): StepWarning | undefined {
-  const pageIds = inPageOrder(skipped ?? [])
+  const pageIds = [...(skipped ?? [])].sort()
   return pageIds.length > 0 ? { kind: "pages-skipped", count: pageIds.length, pageIds } : undefined
 }
 
 /**
  * The warning for a Page Sectioning step that finished with input pages it
- * could not read (AC-39): at most 20 ids in page order, and the full count.
+ * could not read (AC-39): the first 20 ids and the full count. The caller
+ * passes the ids in the book's page order, which is the order kept.
  */
-export function sectioningUnreadableWarning(unreadable: Iterable<string>): StepWarning | undefined {
-  const pageIds = inPageOrder(unreadable)
+export function sectioningUnreadableWarning(unreadableInPageOrder: Iterable<string>): StepWarning | undefined {
+  const pageIds = [...unreadableInPageOrder]
   return pageIds.length > 0
     ? { kind: "sectioning-unreadable", pageIds: pageIds.slice(0, MAX_UNREADABLE_PAGE_IDS), total: pageIds.length }
     : undefined

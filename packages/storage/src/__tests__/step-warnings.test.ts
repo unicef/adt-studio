@@ -189,7 +189,8 @@ describe("step warnings in step_runs (SPEC-0021 §Step warnings)", () => {
   })
 
   it("AC-27(b): only the exact legacy skip literal adapts", () => {
-    for (const message of ["Completed — 0 page(s) skipped", "Note: Completed — 3 page(s) skipped", "13 headings"]) {
+    const tooLarge = `Completed — 1${"0".repeat(400)} page(s) skipped`
+    for (const message of ["Completed — 0 page(s) skipped", "Note: Completed — 3 page(s) skipped", "13 headings", tooLarge]) {
       fs.rmSync(path.join(root, "book"), { recursive: true, force: true })
       const storage = roundTrip(() => {}, (older) => older.markStepCompleted("glossary", message))
       try {

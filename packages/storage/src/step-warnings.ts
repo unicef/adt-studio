@@ -35,7 +35,10 @@ const MAX_LEGACY_UNREADABLE_IDS = 20
 function adaptLegacyMessage(step: string, message: string | null): StepWarning[] {
   if (message === null) return []
   const skip = message.match(LEGACY_SKIP_MESSAGE)
-  if (skip) return [{ kind: "pages-skipped", count: Number(skip[1]) }]
+  if (skip) {
+    const count = Number(skip[1])
+    return Number.isSafeInteger(count) ? [{ kind: "pages-skipped", count }] : []
+  }
   if (step !== "page-sectioning") return []
   const unreadable = message.match(LEGACY_UNREADABLE_SECTIONING_MESSAGE)
   if (!unreadable) return []

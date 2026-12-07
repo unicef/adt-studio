@@ -13989,7 +13989,7 @@ msgid "The pages are mostly text."
 msgstr "Las páginas son casi todo texto."
 
 msgid "The pages changed after the source assessment. Reassess to update it."
-msgstr "Las páginas cambiaron después de la evaluación del PDF de origen. Vuelve a evaluarlo para actualizarla."
+msgstr "Las páginas cambiaron después de la evaluación del PDF de origen. Vuelve a evaluar el PDF para actualizarla."
 
 msgid "The pages go into a ready-made layout without the AI, so it is quick and costs nothing extra."
 msgstr "Las páginas van a un diseño ya hecho sin la IA, así que es rápido y no cuesta nada extra."

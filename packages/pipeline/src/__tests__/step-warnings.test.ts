@@ -17,19 +17,21 @@ describe("pagesSkippedWarning (SPEC-0021 §Step warnings, AC-30)", () => {
     expect(pagesSkippedWarning(new Set())).toBeUndefined()
     expect(pagesSkippedWarning(undefined)).toBeUndefined()
     expect(pagesSkippedWarning(new Set(["pg010", "pg002"]))).toEqual({ kind: "pages-skipped", count: 2, pageIds: ["pg002", "pg010"] })
-    // Page order, not text order, once a book passes 999 pages.
-    expect(pagesSkippedWarning(["pg1000", "pg999"])?.pageIds).toEqual(["pg999", "pg1000"])
+    // A spread's id joins both page numbers (pg002003): it sorts between its neighbours.
+    expect(pagesSkippedWarning(["pg010", "pg002003", "pg001"])?.pageIds).toEqual(["pg001", "pg002003", "pg010"])
   })
 })
 
 describe("sectioningUnreadableWarning (SPEC-0021 §Step warnings, AC-39)", () => {
-  it("AC-39: names at most 20 unreadable pages in page order and counts them all", () => {
+  it("AC-39: names the first 20 unreadable pages, in the page order it is given, and counts them all", () => {
     expect(sectioningUnreadableWarning([])).toBeUndefined()
-    expect(sectioningUnreadableWarning(["pg007", "pg004"])).toEqual({ kind: "sectioning-unreadable", pageIds: ["pg004", "pg007"], total: 2 })
-    const many = Array.from({ length: 23 }, (_, i) => `pg${String(23 - i).padStart(3, "0")}`)
+    expect(sectioningUnreadableWarning(["pg004", "pg007"])).toEqual({ kind: "sectioning-unreadable", pageIds: ["pg004", "pg007"], total: 2 })
+    // The caller's order is the book's page order; ids are not sorted (a spread is pg002003).
+    expect(sectioningUnreadableWarning(["pg001", "pg002003", "pg010"])).toMatchObject({ pageIds: ["pg001", "pg002003", "pg010"] })
+    const many = Array.from({ length: 23 }, (_, i) => `pg${String(i + 1).padStart(3, "0")}`)
     const warning = sectioningUnreadableWarning(many)
     expect(warning).toMatchObject({ kind: "sectioning-unreadable", total: 23 })
-    expect(warning?.kind === "sectioning-unreadable" && warning.pageIds).toEqual(many.slice().reverse().slice(0, 20))
+    expect(warning?.kind === "sectioning-unreadable" && warning.pageIds).toEqual(many.slice(0, 20))
   })
 })
 
