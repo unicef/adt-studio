@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { SourceAssessmentOutdatedStepWarning, SourceAssessmentStepWarning } from "./source-assessment.js"
 
 /**
  * Something a step that completed leaves for the user to check (SPEC-0021,
@@ -40,13 +41,9 @@ export const StepWarning = z.discriminatedUnion("kind", [
     pageIds: z.array(z.string()).max(20),
     total: z.number().int().positive(),
   }),
-  z.object({
-    kind: z.literal("source-assessment"),
-    warning: z.number().int().nonnegative(),
-    critical: z.number().int().nonnegative(),
-    incompletePages: z.number().int().nonnegative(),
-  }),
-  z.object({ kind: z.literal("source-assessment-outdated") }),
+  // The two derived kinds, defined with the assessment contract (`source-assessment.ts`).
+  SourceAssessmentStepWarning,
+  SourceAssessmentOutdatedStepWarning,
 ])
 export type StepWarning = z.infer<typeof StepWarning>
 
