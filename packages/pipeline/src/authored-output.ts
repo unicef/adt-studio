@@ -130,7 +130,9 @@ export function resetSectioningStoryboard(storage: Storage, options: {
     assertSectioningIdentityHistory(storage, options, records.map(record => ({ pageId: record.itemId })))
     for (const record of records) {
       for (const node of ["web-rendering", "fixed-layout-sectioning", EDITABLE_ACTIVITY_NODE]) {
-        if (storage.getSelectedNodeVersion(node, record.itemId) !== null) storage.putNodeData(node, record.itemId, null)
+        if (storage.getSelectedNodeVersion(node, record.itemId) !== null) {
+          storage.putNodeData(node, record.itemId, null)
+        }
       }
     }
     const affected = getStageClearOrder("sectioning")

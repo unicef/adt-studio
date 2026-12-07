@@ -75,6 +75,7 @@ it("mirrors the section displayed by the editor after source reorder, retaining 
   const result = await mirrorLayout({ storage: db, bookLabel: "book", booksDir: root, source: { pageId: "pg001", sectionIndex: 1 }, targets: [{ pageId: "pg001", sectionIndex: 0 }], modelId: "fixture" })
   expect(result.results[0].ok).toBe(true)
   const saved = db.getLatestNodeData("web-rendering", "pg001")!.data as import("@adt/types").WebRenderingOutput
+  expect(saved.source).toBe("manual")
   expect(saved.sections.find(entry => entry.sectionId === owner)?.html).toBe(oldA.html)
   expect(saved.sections.find(entry => entry.sectionId === other.sectionId)?.html).toContain('style="color:red"')
 })

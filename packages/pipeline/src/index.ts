@@ -1,4 +1,5 @@
 export { indexPreservedEntries, isProtectedContent, stampManualEdits, mergePreservingManual } from "./manual-edits.js"
+export { classifyStoryboardRendering, storyboardRenderingExists, storyboardContentEqual, stampStoryboardRendering, protectImportedStoryboard, markStoryboardMerge, assertStoryboardSnapshotConsent, planStoryboardWork } from "./storyboard-preservation.js"
 
 export {
   type Progress,

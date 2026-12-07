@@ -311,6 +311,21 @@ describe("POST /books/:label/fonts/apply", () => {
     }
   }
 
+  it.each(["ai", "manual", undefined] as const)("whole-book typography retains %s authorship and import provenance", async source => {
+    createTestBook("origin")
+    seedRenderedPage("origin", '<p style="font-family:serif">Saved</p>')
+    const before = createBookStorage("origin", tmpDir)
+    const original = before.getLatestNodeData("web-rendering", "pg001")!.data as object
+    before.putNodeData("web-rendering", "pg001", { ...original, ...(source ? { source } : {}), imported: true })
+    before.close()
+    const app = createFontRoutes(tmpDir, promptsDir)
+    const response = await app.request("/books/origin/fonts/apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scope: "whole", font: { kind: "reflowable", id: "lexend" } }) })
+    expect(response.status).toBe(200)
+    const after = createBookStorage("origin", tmpDir)
+    try { expect(after.getLatestNodeData("web-rendering", "pg001")?.data).toMatchObject({ ...(source ? { source } : {}), imported: true }) }
+    finally { after.close() }
+  })
+
   it("removes every inline font-family for a whole-book reset", async () => {
     createTestBook("recolor")
     seedRenderedPage(

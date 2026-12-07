@@ -1,4 +1,5 @@
 import { withSourceGenerationTracking, putSourceNodeData, buildTextCatalogSnapshot, findIntroducedCatalogConflict } from "@adt/pipeline"
+import { stampStoryboardRendering, storyboardContentEqual, inputSignature } from "@adt/pipeline"
 import { stampRenderedOwner } from "@adt/pipeline"
 import { z } from "zod"
 import { parseDocument, DomUtils } from "htmlparser2"
@@ -417,8 +418,14 @@ export function createBookTools(ctx: BookToolsContext): BookToolsResult {
             ),
           }
           const version = publishSourceEdit(ctx.storage, () => {
-            putSourceNodeData(ctx.storage, "page-sectioning", pageId, updatedSectioning)
-            return putSourceNodeData(ctx.storage, "web-rendering", pageId, updatedRendering)
+            const previousSource = PageSectioningOutput.safeParse(ctx.storage.getLatestNodeData("page-sectioning", pageId)?.data)
+            if (!previousSource.success || inputSignature(previousSource.data.sections) !== inputSignature(updatedSectioning.sections)) {
+              putSourceNodeData(ctx.storage, "page-sectioning", pageId, updatedSectioning)
+            }
+            const prior = ctx.storage.getLatestNodeData("web-rendering", pageId)
+            const normalized = prior ? withLegacyRenderingOwnership(ctx.storage, pageId, WebRenderingOutput.parse(prior.data)) : undefined
+            if (prior && storyboardContentEqual(normalized, updatedRendering)) return prior.version
+            return putSourceNodeData(ctx.storage, "web-rendering", pageId, stampStoryboardRendering(normalized, updatedRendering, { kind: "assistant", scope: "section" }))
           })
           touchedPageIds.add(pageId)
           return { ok: true, version, sectionIndex }
@@ -555,8 +562,14 @@ export function createBookTools(ctx: BookToolsContext): BookToolsResult {
             sections: [...existingSectioning.sections, section],
           }
           const version = publishSourceEdit(ctx.storage, () => {
-            putSourceNodeData(ctx.storage, "page-sectioning", pageId, updatedSectioning)
-            return putSourceNodeData(ctx.storage, "web-rendering", pageId, updatedRendering)
+            const previousSource = PageSectioningOutput.safeParse(ctx.storage.getLatestNodeData("page-sectioning", pageId)?.data)
+            if (!previousSource.success || inputSignature(previousSource.data.sections) !== inputSignature(updatedSectioning.sections)) {
+              putSourceNodeData(ctx.storage, "page-sectioning", pageId, updatedSectioning)
+            }
+            const prior = ctx.storage.getLatestNodeData("web-rendering", pageId)
+            const normalized = prior ? withLegacyRenderingOwnership(ctx.storage, pageId, WebRenderingOutput.parse(prior.data)) : undefined
+            if (prior && storyboardContentEqual(normalized, updatedRendering)) return prior.version
+            return putSourceNodeData(ctx.storage, "web-rendering", pageId, stampStoryboardRendering(normalized, updatedRendering, { kind: "assistant", scope: "section" }))
           })
           touchedPageIds.add(pageId)
           return {
@@ -681,8 +694,14 @@ export function createBookTools(ctx: BookToolsContext): BookToolsResult {
             sections: [...sectioning.sections, newSectioningSection],
           }
           const version = publishSourceEdit(ctx.storage, () => {
-            putSourceNodeData(ctx.storage, "page-sectioning", pageId, updatedSectioning)
-            return putSourceNodeData(ctx.storage, "web-rendering", pageId, updatedRendering)
+            const previousSource = PageSectioningOutput.safeParse(ctx.storage.getLatestNodeData("page-sectioning", pageId)?.data)
+            if (!previousSource.success || inputSignature(previousSource.data.sections) !== inputSignature(updatedSectioning.sections)) {
+              putSourceNodeData(ctx.storage, "page-sectioning", pageId, updatedSectioning)
+            }
+            const prior = ctx.storage.getLatestNodeData("web-rendering", pageId)
+            const normalized = prior ? withLegacyRenderingOwnership(ctx.storage, pageId, WebRenderingOutput.parse(prior.data)) : undefined
+            if (prior && storyboardContentEqual(normalized, updatedRendering)) return prior.version
+            return putSourceNodeData(ctx.storage, "web-rendering", pageId, stampStoryboardRendering(normalized, updatedRendering, { kind: "assistant", scope: "section" }))
           })
           touchedPageIds.add(pageId)
           return {
