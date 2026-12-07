@@ -45,7 +45,8 @@ for every PR. Resolve an uncertain lane at triage before implementation.
 | a prompt under prompts/     | docs/PROMPTS.md (planned; prompt contracts), the prompt validator                   |
 | the reader (adt-runtime)    | docs/ARCHITECTURE.md#runtime (planned), docs/SECURITY_MODEL.md (planned)            |
 | exports or publishing       | docs/PRODUCT.md#registry (planned), docs/specs/SPEC-0006-publishing (planned)       |
-| anything user-facing        | docs/PRODUCT.md#critical-path (planned)                                             |
+| anything user-facing        | docs/UX_GOALS.md, docs/PRODUCT.md#critical-path (planned)                            |
+| a stage run, a status or read endpoint, save, preview, export, or a new safeguard | docs/UX_GOALS.md               |
 | deleting or pruning branches | docs/BRANCH_HYGIENE.md                                                             |
 
 ## Architecture
@@ -154,6 +155,7 @@ pnpm typecheck     # TypeScript strict check (tsc --build; excludes apps/adt-run
 pnpm lint          # Lint apps/studio — the only package with an eslint config
 pnpm build         # Build all packages
 pnpm pipeline doctor [books-dir]   # Read-only compatibility check (schema, locks, ownership, duplicate or re-keyed IDs). A connection held by another process returns BOOK_BUSY; retry after it closes.
+pnpm pipeline extract-report [books-dir] [--label <l>] [--compare <l2>] [--json] [--csv pages|tasks]   # Read-only Extract metrics per book: text layer, images and duplicates, pruning, per-task calls/cache/tokens/cost; --compare diffs two books of the same PDF
 ```
 
 ESLint is configured for `apps/studio` only (`apps/studio/eslint.config.js`), so
