@@ -14079,8 +14079,11 @@ msgstr "Le contenu enregistré a changé. Votre brouillon est conservé. Actuali
 msgid "The saved translation review is stale. Run Review again for the visible translations."
 msgstr "La révision de traduction enregistrée est obsolète. Relancez Réviser pour les traductions visibles."
 
-msgid "The section could not be updated or rendered. Reload the page and try again. Saved content stays in history."
-msgstr "La section n’a pas pu être mise à jour ou rendue. Rechargez la page et réessayez. Le contenu enregistré reste dans l’historique."
+#~ msgid "The section could not be updated or rendered. Reload the page and try again. Saved content stays in history."
+#~ msgstr "La section n’a pas pu être mise à jour ou rendue. Rechargez la page et réessayez. Le contenu enregistré reste dans l’historique."
+
+msgid "The section update did not finish. Reload the page to review its saved content and version history."
+msgstr "La mise à jour de la section n’est pas terminée. Rechargez la page pour consulter son contenu enregistré et l’historique des versions."
 
 msgid "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 msgstr "La section a été modifiée après la conversion — utilisez « Reconstruire depuis la page » pour actualiser les étapes."

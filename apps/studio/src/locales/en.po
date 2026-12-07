@@ -14077,8 +14077,11 @@ msgstr "The saved content changed. Your draft is retained. Refresh and review th
 msgid "The saved translation review is stale. Run Review again for the visible translations."
 msgstr "The saved translation review is stale. Run Review again for the visible translations."
 
-msgid "The section could not be updated or rendered. Reload the page and try again. Saved content stays in history."
-msgstr "The section could not be updated or rendered. Reload the page and try again. Saved content stays in history."
+#~ msgid "The section could not be updated or rendered. Reload the page and try again. Saved content stays in history."
+#~ msgstr "The section could not be updated or rendered. Reload the page and try again. Saved content stays in history."
+
+msgid "The section update did not finish. Reload the page to review its saved content and version history."
+msgstr "The section update did not finish. Reload the page to review its saved content and version history."
 
 msgid "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 msgstr "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."

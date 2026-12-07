@@ -14079,8 +14079,11 @@ msgstr "Përmbajtja e ruajtur ka ndryshuar. Drafti juaj ruhet. Rifreskoni dhe sh
 msgid "The saved translation review is stale. Run Review again for the visible translations."
 msgstr "Rishikimi i ruajtur i përkthimit është i vjetëruar. Ekzekutoni Rishikimin përsëri për përkthimet e dukshme."
 
-msgid "The section could not be updated or rendered. Reload the page and try again. Saved content stays in history."
-msgstr "Seksioni nuk mund të përditësohej ose të renderohej. Ringarkoni faqen dhe provoni përsëri. Përmbajtja e ruajtur mbetet në historik."
+#~ msgid "The section could not be updated or rendered. Reload the page and try again. Saved content stays in history."
+#~ msgstr "Seksioni nuk mund të përditësohej ose të renderohej. Ringarkoni faqen dhe provoni përsëri. Përmbajtja e ruajtur mbetet në historik."
+
+msgid "The section update did not finish. Reload the page to review its saved content and version history."
+msgstr "Përditësimi i seksionit nuk përfundoi. Ringarkoni faqen për të shqyrtuar përmbajtjen e ruajtur dhe historikun e versioneve."
 
 msgid "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 msgstr "Seksioni u ndryshua pas konvertimit — përdor «Rindërto nga faqja» për të rifreskuar hapat."

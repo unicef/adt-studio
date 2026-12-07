@@ -186,7 +186,7 @@ export function assertStoryboardRenderRequest(storage: Storage, snapshot: Storyb
     return
   }
   if (origin.kind === "unprune" && origin.scope === "section") {
-    if (page.exists && (!prior.success || !prior.data.sections.length)) throw refuse()
+    if (page.exists && (!prior.success || (!prior.data.sections.length && page.classification !== "ai"))) throw refuse()
     // Only selected output is replacement authority. An older version may
     // contain HTML intentionally omitted by a later run while this owner was
     // pruned. Keep that history, but do not mistake it for selected content.
