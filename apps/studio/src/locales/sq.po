@@ -1713,8 +1713,8 @@ msgstr "Shto libër"
 msgid "Add Book"
 msgstr "Shto Libër"
 
-msgid "Add Book assistant"
-msgstr "Asistenti i Shto libër"
+#~ msgid "Add Book assistant"
+#~ msgstr "Asistenti i Shto libër"
 
 msgid "Add Book steps"
 msgstr "Hapat e shtimit të librit"
@@ -14016,8 +14016,8 @@ msgstr "Mesazhi përmban titullin, lidhjen dhe kodin."
 msgid "The model detects bounding boxes so each visual element can be stored and laid out separately."
 msgstr "Modeli zbulон kufijtë e elementeve vizualë që çdo element mund të ruhet dhe të vendoset veçmas."
 
-msgid "The model that answers your questions when the assistant can't pick a page layout."
-msgstr "Modeli që u përgjigjet pyetjeve tuaja kur asistenti nuk mund të zgjedhë paraqitjen e faqeve."
+#~ msgid "The model that answers your questions when the assistant can't pick a page layout."
+#~ msgstr "Modeli që u përgjigjet pyetjeve tuaja kur asistenti nuk mund të zgjedhë paraqitjen e faqeve."
 
 msgid "The name of this book in your library. Use letters, numbers, dots, dashes and underscores, with no spaces."
 msgstr "Emri i këtij libri në bibliotekën tuaj. Përdorni shkronja, numra, pika, viza dhe nënvizime, pa hapësira."

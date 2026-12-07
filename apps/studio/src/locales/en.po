@@ -1711,8 +1711,8 @@ msgstr "Add book"
 msgid "Add Book"
 msgstr "Add Book"
 
-msgid "Add Book assistant"
-msgstr "Add Book assistant"
+#~ msgid "Add Book assistant"
+#~ msgstr "Add Book assistant"
 
 msgid "Add Book steps"
 msgstr "Add Book steps"
@@ -14014,8 +14014,8 @@ msgstr "The message carries the title, the link and the code."
 msgid "The model detects bounding boxes so each visual element can be stored and laid out separately."
 msgstr "The model detects bounding boxes so each visual element can be stored and laid out separately."
 
-msgid "The model that answers your questions when the assistant can't pick a page layout."
-msgstr "The model that answers your questions when the assistant can't pick a page layout."
+#~ msgid "The model that answers your questions when the assistant can't pick a page layout."
+#~ msgstr "The model that answers your questions when the assistant can't pick a page layout."
 
 msgid "The name of this book in your library. Use letters, numbers, dots, dashes and underscores, with no spaces."
 msgstr "The name of this book in your library. Use letters, numbers, dots, dashes and underscores, with no spaces."

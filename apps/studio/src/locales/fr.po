@@ -1713,8 +1713,8 @@ msgstr "Ajouter un livre"
 msgid "Add Book"
 msgstr "Ajouter un livre"
 
-msgid "Add Book assistant"
-msgstr "Assistant d'ajout de livre"
+#~ msgid "Add Book assistant"
+#~ msgstr "Assistant d'ajout de livre"
 
 msgid "Add Book steps"
 msgstr "Étapes d'ajout du livre"
@@ -14016,8 +14016,8 @@ msgstr "Le message contient le titre, le lien et le code."
 msgid "The model detects bounding boxes so each visual element can be stored and laid out separately."
 msgstr "Le modèle détecte les zones de délimitation afin que chaque élément visuel puisse être stocké et disposé séparément."
 
-msgid "The model that answers your questions when the assistant can't pick a page layout."
-msgstr "Le modèle qui répond à vos questions quand l'assistant ne peut pas choisir la mise en page."
+#~ msgid "The model that answers your questions when the assistant can't pick a page layout."
+#~ msgstr "Le modèle qui répond à vos questions quand l'assistant ne peut pas choisir la mise en page."
 
 msgid "The name of this book in your library. Use letters, numbers, dots, dashes and underscores, with no spaces."
 msgstr "Le nom de ce livre dans votre bibliothèque. Utilisez des lettres, des chiffres, des points, des tirets et des tirets bas, sans espaces."
