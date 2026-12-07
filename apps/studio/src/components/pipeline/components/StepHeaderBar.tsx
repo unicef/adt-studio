@@ -12,11 +12,14 @@ import { WindowsControls } from "@/components/title-bar/WindowsControls"
 export function StepHeaderBar({
   color,
   className,
+  wrapContent = false,
   children,
 }: {
   /** Stage accent background color class (e.g. `stage.color`). */
   color: string
   className?: string
+  /** Let content wrap without moving desktop window controls out of the top row. */
+  wrapContent?: boolean
   children: ReactNode
 }) {
   const { available: hasWindowControls } = useWindowControls()
@@ -27,13 +30,14 @@ export function StepHeaderBar({
       className={cn(
         "shrink-0 h-10 px-4 flex items-center gap-3 text-white drag-region",
         color,
+        wrapContent && "h-auto min-h-10 items-start",
         hasWindowControls && platform !== "macos" && "pr-0",
         className,
       )}
     >
-      {children}
-      <LinuxControls className="self-stretch" />
-      <WindowsControls variant="dark" className="self-stretch" />
+      {wrapContent ? <div className="drag-region flex min-h-10 min-w-0 flex-1 flex-wrap items-center gap-3 py-1">{children}</div> : children}
+      <LinuxControls className={wrapContent ? "h-10 shrink-0 self-start" : "self-stretch"} />
+      <WindowsControls variant="dark" className={wrapContent ? "h-10 shrink-0 self-start" : "self-stretch"} />
     </div>
   )
 }

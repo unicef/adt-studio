@@ -1,3 +1,4 @@
+import { useStoryboardMergeConsent } from "@/hooks/use-storyboard-merge-consent"
 import { useGuardedDraft } from "@/hooks/use-guarded-draft"
 import { DraftConflict } from "../../components/DraftConflict"
 import { AuthorshipBadge } from "../../components/AuthorshipBadge"
@@ -64,6 +65,7 @@ function SectioningPageSession({
 }) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
+  const prepareMerge = useStoryboardMergeConsent(bookLabel, JSON.stringify([bookLabel, pageId]))
   const active = useRef(true)
   useLayoutEffect(() => {
     active.current = true
@@ -343,23 +345,34 @@ function SectioningPageSession({
     [saving, structuralBusy, queryClient, bookLabel, pageId, t, draft]
   )
 
-  const handleMergeSection = (sectionIndex: number, direction: "next" | "prev") =>
-    runStructural(async () => {
-      await api.mergeSection(bookLabel, pageId, sectionIndex, direction, false, page.versions.sectioning ?? 0)
-      return null
-    })
-
-  const handleMergeCrossPage = (sectionIndex: number, direction: "next" | "prev") =>
-    runStructural(async () => {
-      const result = await api.mergeSectionCrossPage(
-        bookLabel,
-        pageId,
-        sectionIndex,
-        direction,
-        page.versions.sectioning ?? 0
-      )
-      return result.targetPageId
-    })
+  const requestGuardedMerge = async (sectionIndex: number, direction: "next" | "prev", crossPage: boolean) => {
+    try {
+      const prepared = await prepareMerge(pageId, sectionIndex, direction, crossPage, page.versions.sectioning ?? 0)
+      const mergeAction = crossPage ? direction === "prev" ? t`merge this section into the last section of the previous page` : t`merge this section into the first section of the next page` : direction === "prev" ? t`merge with previous section` : t`merge with next section`
+      const entries = page.rendering?.sections.filter(s => s.sectionIndex === sectionIndex || s.sectionIndex === sectionIndex + (direction === "next" ? 1 : -1)) ?? []
+      const sourceTypes = page.sectioningTree?.sections.filter((_s, i) => i === sectionIndex || i === sectionIndex + (direction === "next" ? 1 : -1)).map(s => s.sectionType) ?? []
+      const types = [...entries.map(s => s.sectionType), ...sourceTypes]
+      const fixed = types.includes("fixed-layout-page")
+      const custom = types.some(type => type.startsWith("activity_custom"))
+      const recovery = crossPage ? t`Both pages lose their rendering. Run Storyboard to render them again. Previous versions stay in history.`
+        : prepared.consent.pages[0].classification === "merge-invalidated" ? t`This page has no rendering. Run Storyboard to render it again. Previous versions stay in history.`
+        : fixed ? t`This page uses fixed layout. To replace it, review the full-page choices in the Storyboard re-run dialog. Previous versions stay in history.`
+        : custom ? entries.some(s => s.html) ? t`Re-render is unavailable for this custom activity. Use ‘View HTML source’ to edit the combined content. Previous versions stay in history.` : t`Section Re-render is unavailable for this content. Review saved versions in version history.`
+        : t`The sections will be combined locally. When a provider is available, use Re-render on the combined section.`
+      requestStructuralOp({ title: t`Confirm merge`, description: [t`Are you sure you want to ${mergeAction}?`, prepared.disclosure, recovery].join(" "), confirmLabel: t`Continue`, icon: Merge, colorClass: "bg-sky-600 hover:bg-sky-700", run: () => {
+        void runStructural(async () => {
+          if (!crossPage) {
+            await api.mergeSection(bookLabel, pageId, sectionIndex, direction, false, prepared.consent.pages[0].sourceVersion, prepared.consent)
+            return null
+          }
+          const result = await api.mergeSectionCrossPage(bookLabel, pageId, sectionIndex, direction, prepared.consent.pages.find(p => p.pageId === pageId)!.sourceVersion, prepared.targetBaseVersion, prepared.consent)
+          return result.targetPageId
+        })
+      } })
+    } catch (error) { if (!(error instanceof DOMException && error.name === "AbortError")) setSaveError(error instanceof Error ? error.message : t`Saved content could not be verified. Try again.`) }
+  }
+  const handleMergeSection = (sectionIndex: number, direction: "next" | "prev") => requestGuardedMerge(sectionIndex, direction, false)
+  const handleMergeCrossPage = (sectionIndex: number, direction: "next" | "prev") => requestGuardedMerge(sectionIndex, direction, true)
 
   const handleCloneSection = (sectionIndex: number) =>
     runStructural(async () => {
@@ -375,15 +388,7 @@ function SectioningPageSession({
 
   // Entry point for the footer "Merge" menu — the dropdown supplies the action
   // phrase ("merge with next section") used in the confirmation sentence.
-  const requestSectionMerge = (label: string, action: () => void) =>
-    requestStructuralOp({
-      title: t`Confirm merge`,
-      description: t`Are you sure you want to ${label}? This action cannot be undone.`,
-      confirmLabel: t`Continue`,
-      icon: Merge,
-      colorClass: "bg-sky-600 hover:bg-sky-700",
-      run: action,
-    })
+  const requestSectionMerge = (_label: string, action: () => void) => action()
 
   const requestSplitSection = (
     sectionIndex: number,

@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   editableQuery: {} as { data?: { activities: Record<string, EditableActivity>; version: number; paletteAccent: string } },
   realActivityPanel: false,
   realQuery: false,
+  storyboardRunning: false,
   activitySave: vi.fn().mockResolvedValue({ version: 3 }),
   presentation: vi.fn(),
   convert: vi.fn(),
@@ -33,6 +34,11 @@ const state = vi.hoisted(() => ({
   save: vi.fn().mockResolvedValue({}),
   clone: vi.fn(),
   generate: vi.fn(),
+  protection: vi.fn(),
+  merge: vi.fn(),
+  mergeCross: vi.fn(),
+  generateBatch: vi.fn(),
+  tasks: [] as import("@/api/client").TaskInfoResponse[],
   aiEdit: vi.fn(),
   invalidate: vi.fn().mockResolvedValue(undefined),
   cancel: vi.fn().mockResolvedValue(undefined),
@@ -58,7 +64,7 @@ vi.mock("@lingui/core/macro", () => ({
 }))
 vi.mock("@/api/client", () => ({
   BASE_URL: "/api",
-  api: { getActiveConfig: async () => ({}), saveStoryboard: state.save, cloneSection: state.clone, reRenderPage: state.generate, aiEditSection: state.aiEdit },
+  api: { mergeSectionCrossPage: state.mergeCross, reRenderPages: state.generateBatch, mergeSection: state.merge, getStepStatus: state.protection, getActiveConfig: async () => ({}), saveStoryboard: state.save, cloneSection: state.clone, reRenderPage: state.generate, aiEditSection: state.aiEdit },
 }))
 vi.mock("@tanstack/react-query", async importOriginal => {
   const actual = await importOriginal<typeof import("@tanstack/react-query")>()
@@ -75,10 +81,10 @@ vi.mock("@/hooks/use-api-key", () => ({
 vi.mock("@/hooks/use-debug", () => ({ useActiveConfig: () => ({}) }))
 vi.mock("@/hooks/use-pages", () => ({ usePage: () => ({}) }))
 vi.mock("@/hooks/use-book-tasks", () => ({
-  useBookTasks: () => ({ tasks: [] }),
+  useBookTasks: () => ({ tasks: state.tasks }),
 }))
 vi.mock("@/hooks/use-book-run", () => ({
-  useBookRun: () => ({ stageState: () => "done" }),
+  useBookRun: () => ({ stageState: () => state.storyboardRunning ? "running" : "done" }),
 }))
 vi.mock("@/hooks/use-page-mutations", () => ({
   invalidateStoryboardDependents: vi.fn(),
@@ -161,7 +167,7 @@ vi.mock("./EditableActivityPanel", async (original) => {
     ? <div data-testid="stepper-panel-host" data-open={String(props.open)}><actual.EditableActivityPanel {...props} /></div>
     : null }
 })
-vi.mock("./ClassicActivityPanel", () => ({ ClassicActivityPanel: ({ open }: { open: boolean }) => <div data-testid="classic-panel-host" data-open={String(open)} /> }))
+vi.mock("./ClassicActivityPanel", () => ({ ClassicActivityPanel: ({ open, onRegenerate, canRegenerate }: { open: boolean; onRegenerate: () => void; canRegenerate: boolean }) => <div data-testid="classic-panel-host" data-open={String(open)}>{open && <button disabled={!canRegenerate} onClick={onRegenerate}>Regenerate</button>}</div> }))
 vi.mock("./style-editor/controls/ColorPicker", () => ({ ColorPicker: () => null }))
 vi.mock("./style-editor/controls/Select", () => ({ Select: () => null }))
 vi.mock("@tanstack/react-router", async () => ({
@@ -244,13 +250,14 @@ function fixture(): PageDetail {
   } as PageDetail
 }
 beforeEach(() => {
-  state.editableQuery = {}; state.realActivityPanel = false; state.realQuery = false
+  state.editableQuery = {}; state.realActivityPanel = false; state.realQuery = false; state.storyboardRunning = false
   state.activitySave.mockReset().mockResolvedValue({ version: 3 })
   HTMLElement.prototype.scrollTo = vi.fn()
   i18n.load("en", {})
   i18n.activate("en")
   vi.clearAllMocks()
   state.headerSlot = null
+  state.tasks = []
   state.pickers = {}
   state.save.mockResolvedValue({})
   state.invalidate.mockReset().mockResolvedValue(undefined)
@@ -358,7 +365,7 @@ it.each([false, true])("preserves successor source and inspector drafts after an
   await waitFor(() => expect(screen.queryByRole("button", { name: "Save", exact: true })).toBeNull())
 })
 
-it("keeps the captured rendering version and cosmetic draft when a reset arrives through refetch", async () => {
+it("SB-AC-2: keeps the captured rendering version and cosmetic draft when a reset arrives through refetch", async () => {
   const page = fixture()
   state.save.mockRejectedValue(new Error("VERSION_CONFLICT: rendering changed"))
   const editor = (value: PageDetail) => <FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={value} /><LeaveProbe /></FloatingSaveProvider>
@@ -376,7 +383,7 @@ it("keeps the captured rendering version and cosmetic draft when a reset arrives
   expect(state.save.mock.calls[1][2]).toEqual(payload)
 })
 
-it("Save & leave rejects if a successor inspector draft is created during the request", async () => {
+it("SB-AC-2: Save & leave rejects if a successor inspector draft is created during the request", async () => {
   let acknowledge!: (value: object) => void
   state.save.mockImplementationOnce(() => new Promise(resolve => { acknowledge = resolve }))
   render(<FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={fixture()} /><LeaveProbe /></FloatingSaveProvider>)
@@ -711,7 +718,7 @@ it.each(["style", "source"])("AI edit requires saving or discarding a %s draft b
   } finally { header.remove() }
 })
 
-it("AI edit from a clean page retains its instruction after a concurrent version refusal", async () => {
+it("SB-AC-1; SB-AC-2: AI edit from a clean page retains its instruction after a concurrent version refusal", async () => {
   const header = document.createElement("div"); document.body.appendChild(header); state.headerSlot = header
   state.aiEdit.mockRejectedValueOnce(new Error("Content changed"))
   render(<FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={fixture()} /></FloatingSaveProvider>)
@@ -896,4 +903,139 @@ it.each([[false, 7], [true, 7], [false, 1], [true, 1]] as const)("reconciles act
     const third = state.save.mock.calls[2][2]
     expect(sourceEdit ? third.baseVersion : third.renderingBaseVersion).toBe(restoredVersion)
   } finally { mounted.unmount(); client.clear() }
+})
+
+it.each([undefined, "Make this shorter"])("SB-AC-6.3; SB-AC-6.4: Classic Regenerate uses the existing box and sends typed text only as explicit intent (%s)", async instruction => {
+  state.realQuery = true
+  state.editableQuery = { data: { activities: { "0": { ...savedStepper, enabled: false } }, version: 1, paletteAccent: "#2563EB" } }
+  const page = activityPage()
+  const protection = { inputReceipt: "a".repeat(64), configurationReceipt: "b".repeat(64), targetLayout: "reflowable", layoutSwitch: false, workCount: 0,
+    pages: [{ pageId: "pg001", pageNumber: 1, exists: true, classification: "manual", renderingVersion: 1, sourceVersion: 1, treeVersion: 0, activityVersion: 0, sectionIds: ["pg001_sec001"], receipt: "c".repeat(64), contentReceipt: "d".repeat(64) }] }
+  state.protection.mockResolvedValue({ storyboardProtection: protection })
+  state.generate.mockResolvedValue({ taskId: "render" })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  try {
+    render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider></QueryClientProvider>)
+    fireEvent.click(screen.getByRole("button", { name: "Edit activity" }))
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate" }))
+    await waitFor(() => expect(state.panel.replacementReady).toBe(true))
+    expect(state.panel.storyboardClassification).toBe("manual")
+    expect(state.generate).not.toHaveBeenCalled()
+    expect(screen.queryByRole("dialog")).toBeNull()
+    await act(async () => { await state.panel.onRerender(instruction) })
+    expect(state.generate).toHaveBeenCalledWith("fixture", "pg001", undefined, 0, undefined, expect.objectContaining({ origin: { kind: "section-rerender", scope: "section", userInstruction: instruction, automaticInstruction: undefined }, targetSectionId: "pg001_sec001", consent: expect.objectContaining({ action: "section", pages: protection.pages }) }))
+  } finally { cleanup(); client.clear() }
+})
+
+it("SB-AC-8.5; SB-AC-8.7: a later automatic merge task failure shows supported section recovery in the existing error area", async () => {
+  state.realQuery = true
+  const page = fixture()
+  page.sectioningTree!.sections.push({ ...page.sectioningTree!.sections[0], sectionId: "pg001_sec002", nodes: [] })
+  const protection = { inputReceipt: "a".repeat(64), configurationReceipt: "b".repeat(64), targetLayout: "reflowable", layoutSwitch: false, workCount: 0,
+    pages: [{ pageId: "pg001", pageNumber: 1, exists: true, classification: "manual", renderingVersion: 1, sourceVersion: 1, treeVersion: 0, activityVersion: 0, sectionIds: ["pg001_sec001", "pg001_sec002"], receipt: "c".repeat(64), contentReceipt: "d".repeat(64) }] }
+  state.protection.mockResolvedValue({ storyboardProtection: protection })
+  state.merge.mockResolvedValue({ mergedSectionIndex: 0, continuations: [{ origin: { kind: "merge-render", scope: "section" }, sectionIds: ["pg001_sec001"] }] })
+  state.generate.mockResolvedValue({ taskId: "merge-late" })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const view = () => <QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider></QueryClientProvider>
+  try {
+    const mounted = render(view())
+    await act(async () => { state.panel.onMergeSection("next") })
+    const dialog = await screen.findByRole("dialog")
+    expect(dialog.textContent).toContain("Edits in the sections being merged will be lost")
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }))
+    await waitFor(() => expect(state.generate).toHaveBeenCalled())
+    state.protection.mockRejectedValueOnce(new Error("Earlier verification failed"))
+    await act(async () => { await state.panel.onRerenderBoxChange?.(true) })
+    await screen.findByText("Earlier verification failed")
+    state.tasks = [{ taskId: "merge-late", kind: "re-render", pageId: "pg001", status: "failed" } as import("@/api/client").TaskInfoResponse]
+    mounted.rerender(view())
+    await screen.findByText("The sections were combined, but re-rendering failed. Use Re-render on the combined section to try again. Previous versions stay in history.")
+    expect(screen.queryByText("Earlier verification failed")).toBeNull()
+    expect(screen.queryByRole("dialog")).toBeNull()
+  } finally { cleanup(); client.clear() }
+})
+
+
+it.each(["immediate", "delayed"].flatMap(timing => ["book", "page"].map(scopeChange => ({ timing, scopeChange }))))("SB-AC-8.7: merge with previous retains $timing failure through section navigation but not $scopeChange ABA", async ({ timing, scopeChange }) => {
+  state.realQuery = true
+  const page = fixture()
+  page.sectioningTree!.sections.push({ ...page.sectioningTree!.sections[0], sectionId: "pg001_sec002", nodes: [] })
+  state.protection.mockResolvedValue({ storyboardProtection: { inputReceipt: "a".repeat(64), layoutSwitch: false,
+    pages: [{ pageId: "pg001", pageNumber: 1, exists: true, classification: "manual", renderingVersion: 1, sourceVersion: 1, treeVersion: 0, activityVersion: 0, sectionIds: ["pg001_sec001", "pg001_sec002"] }] } })
+  state.merge.mockResolvedValue({ mergedSectionIndex: 0, continuations: [{ origin: { kind: "merge-render", scope: "section" }, sectionIds: ["pg001_sec001"] }] })
+  let reject!: (reason: Error) => void
+  state.generate.mockImplementationOnce(() => timing === "immediate" ? Promise.reject(new Error("receipt changed")) : new Promise((_resolve, fail) => { reject = fail }))
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  function NavigatingPage({ book = "fixture", pageKey = "pg001" }: { book?: string; pageKey?: string }) {
+    const [index, setIndex] = React.useState(1)
+    return <><button onClick={() => setIndex(index === 0 ? 1 : 0)}>Move section</button><StoryboardSectionDetail bookLabel={book} pageId={pageKey} sectionIndex={index} page={page} onNavigateSection={setIndex} /></>
+  }
+  const view = (book = "fixture", pageKey = "pg001") => <QueryClientProvider client={client}><FloatingSaveProvider><NavigatingPage book={book} pageKey={pageKey} /></FloatingSaveProvider></QueryClientProvider>
+  try {
+    const mounted = render(view())
+    await act(async () => { state.panel.onMergeSection("prev") })
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }))
+    await waitFor(() => expect(state.generate).toHaveBeenCalled())
+    if (timing === "delayed") await act(async () => { reject(new Error("receipt changed")) })
+    const recovery = "The sections were combined, but re-rendering failed. Use Re-render on the combined section to try again. Previous versions stay in history."
+    await screen.findByText(recovery)
+    state.storyboardRunning = true
+    mounted.rerender(view())
+    expect(screen.getByText(recovery)).toBeTruthy()
+    state.storyboardRunning = false
+    mounted.rerender(view())
+    // A new verification failure must supersede the retained recovery message.
+    await act(async () => { state.panel.onRerender() })
+    expect(screen.getByText("Saved content could not be verified. Try again.")).toBeTruthy()
+    expect(screen.queryByText(recovery)).toBeNull()
+    // Remove the newer error first so it cannot mask a broken ABA scope check.
+    fireEvent.click(screen.getByRole("button", { name: "Move section" }))
+    await screen.findByText(recovery)
+    expect(screen.queryByText("Saved content could not be verified. Try again.")).toBeNull()
+    mounted.rerender(scopeChange === "book" ? view("another-book") : view("fixture", "pg002"))
+    expect(screen.queryByText(recovery)).toBeNull()
+    mounted.rerender(view())
+    expect(screen.queryByText(recovery)).toBeNull()
+  } finally { cleanup(); client.clear() }
+})
+
+it("SB-AC-5; SB-AC-6.1: cancelling a pending section confirmation does not report a verification error", async () => {
+  state.realQuery = true
+  let resolve!: (value: unknown) => void
+  state.protection.mockImplementationOnce(() => new Promise(done => { resolve = done }))
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  try {
+    render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={fixture()} /></FloatingSaveProvider></QueryClientProvider>)
+    act(() => { state.panel.onRerenderBoxChange!(true) })
+    await act(async () => { state.panel.onRerenderBoxChange!(false); resolve({ storyboardProtection: { pages: [] } }); await Promise.resolve() })
+    expect(screen.queryByText("Saved content could not be verified. Try again.")).toBeNull()
+    expect(state.panel.replacementReady).toBe(false)
+    expect(state.generate).not.toHaveBeenCalled()
+  } finally { cleanup(); client.clear() }
+})
+
+
+it("SB-AC-8.5; SB-AC-8.7: a later cross-page task failure shows whole-page recovery in the existing error area", async () => {
+  state.realQuery = true
+  const page = fixture()
+  state.protection.mockResolvedValue({ storyboardProtection: { inputReceipt: "a".repeat(64), layoutSwitch: false,
+    pages: ["pg001", "pg002"].map((pageId, index) => ({ pageId, pageNumber: index + 1, exists: true, classification: "manual", renderingVersion: 1, sourceVersion: 1, treeVersion: 0, activityVersion: 0, sectionIds: [`${pageId}_sec001`] })) } })
+  state.mergeCross.mockResolvedValue({ sourcePageId: "pg001", targetPageId: "pg002", continuations: [] })
+  state.generateBatch.mockResolvedValue({ taskId: "cross-late" })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const view = () => <QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider></QueryClientProvider>
+  try {
+    const mounted = render(view())
+    await act(async () => { state.panel.onMergeCrossPage("next") })
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }))
+    await waitFor(() => expect(state.generateBatch).toHaveBeenCalled())
+    state.tasks = [{ taskId: "cross-late", kind: "re-render", status: "failed" } as import("@/api/client").TaskInfoResponse]
+    mounted.rerender(view())
+    const recovery = "Both pages lose their rendering. Run Storyboard to render them again. Previous versions stay in history."
+    await screen.findByText(recovery)
+    state.storyboardRunning = true
+    mounted.rerender(view())
+    await waitFor(() => expect(screen.queryByText(recovery)).toBeNull())
+  } finally { cleanup(); client.clear() }
 })

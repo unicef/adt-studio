@@ -1,3 +1,5 @@
+import { useStoryboardMergeConsent } from "@/hooks/use-storyboard-merge-consent"
+import type { StoryboardConsent } from "@adt/types"
 import { useState, useEffect, useRef, useCallback } from "react"
 import { useQueries, useQuery, useQueryClient, useMutation } from "@tanstack/react-query"
 import { api, BASE_URL, type PageSummaryItem, type PageDetail } from "@/api/client"
@@ -38,6 +40,7 @@ interface SectioningOverviewProps {
 export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: SectioningOverviewProps) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
+  const prepareMerge = useStoryboardMergeConsent(bookLabel)
   const { apiKey } = useApiKey()
   const hasStructuredTextProvider = useBookStructuredTextAvailability(bookLabel)
   const { stageState } = useBookRun()
@@ -106,16 +109,38 @@ export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: Se
   const sectionVersion = (pageId: string) => pageDetails.find((p) => p.pageId === pageId)?.versions.sectioning ?? 0
 
   const mergeMutation = useMutation({
-    mutationFn: ({ pageId, sectionIndex, direction }: { pageId: string; sectionIndex: number; direction: "prev" | "next" }) =>
-      api.mergeSection(bookLabel, pageId, sectionIndex, direction, false, sectionVersion(pageId)),
+    mutationFn: ({ pageId, sectionIndex, direction, consent }: { pageId: string; sectionIndex: number; direction: "prev" | "next"; consent: StoryboardConsent }) =>
+      api.mergeSection(bookLabel, pageId, sectionIndex, direction, false, consent.pages[0].sourceVersion, consent),
     onSuccess: (_data, vars) => invalidatePages(vars.pageId),
   })
 
   const mergeCrossPageMutation = useMutation({
-    mutationFn: ({ pageId, sectionIndex, direction }: { pageId: string; sectionIndex: number; direction: "prev" | "next" }) =>
-      api.mergeSectionCrossPage(bookLabel, pageId, sectionIndex, direction, sectionVersion(pageId)),
+    mutationFn: ({ pageId, sectionIndex, direction, consent, targetBaseVersion }: { pageId: string; sectionIndex: number; direction: "prev" | "next"; consent: StoryboardConsent; targetBaseVersion: number }) =>
+      api.mergeSectionCrossPage(bookLabel, pageId, sectionIndex, direction, consent.pages.find(p => p.pageId === pageId)!.sourceVersion, targetBaseVersion, consent),
     onSuccess: (data) => invalidatePages(data.sourcePageId, data.targetPageId),
   })
+
+  const requestMerge = async (page: PageDetail, sectionIndex: number, direction: "prev" | "next", crossPage: boolean) => {
+    try {
+      const prepared = await prepareMerge(page.pageId, sectionIndex, direction, crossPage, page.versions.sectioning ?? 0)
+      const mergeAction = crossPage ? direction === "prev" ? t`merge this section into the last section of the previous page` : t`merge this section into the first section of the next page` : direction === "prev" ? t`merge with previous section` : t`merge with next section`
+      const entries = page.rendering?.sections.filter(s => s.sectionIndex === sectionIndex || s.sectionIndex === sectionIndex + (direction === "next" ? 1 : -1)) ?? []
+      const sourceTypes = page.sectioningTree?.sections.filter((_s, i) => i === sectionIndex || i === sectionIndex + (direction === "next" ? 1 : -1)).map(s => s.sectionType) ?? []
+      const types = [...entries.map(s => s.sectionType), ...sourceTypes]
+      const fixed = types.includes("fixed-layout-page")
+      const custom = types.some(type => type.startsWith("activity_custom"))
+      const recovery = crossPage ? t`Both pages lose their rendering. Run Storyboard to render them again. Previous versions stay in history.`
+        : prepared.consent.pages[0].classification === "merge-invalidated" ? t`This page has no rendering. Run Storyboard to render it again. Previous versions stay in history.`
+        : fixed ? t`This page uses fixed layout. To replace it, review the full-page choices in the Storyboard re-run dialog. Previous versions stay in history.`
+        : custom ? entries.some(s => s.html) ? t`Re-render is unavailable for this custom activity. Use ‘View HTML source’ to edit the combined content. Previous versions stay in history.` : t`Section Re-render is unavailable for this content. Review saved versions in version history.`
+        : t`The sections will be combined locally. When a provider is available, use Re-render on the combined section.`
+      setConfirmDialog({ message: [t`Are you sure you want to ${mergeAction}?`, prepared.disclosure, recovery].join(" "), onConfirm: () => {
+        const variables = { pageId: page.pageId, sectionIndex, direction, consent: prepared.consent }
+        const action = crossPage ? mergeCrossPageMutation.mutateAsync({ ...variables, targetBaseVersion: prepared.targetBaseVersion }) : mergeMutation.mutateAsync(variables)
+        void action.catch(error => toast.error(error instanceof Error ? error.message : t`Saved content could not be verified. Try again.`))
+      } })
+    } catch (error) { if (!(error instanceof DOMException && error.name === "AbortError")) toast.error(error instanceof Error ? error.message : t`Saved content could not be verified. Try again.`) }
+  }
 
   const cloneMutation = useMutation({
     mutationFn: ({ pageId, sectionIndex }: { pageId: string; sectionIndex: number }) =>
@@ -152,7 +177,7 @@ export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: Se
       // this is the normal way content gets brought in, one section at a time.
       const wasPruned = page.sectioningTree.sections[sectionIndex]?.isPruned ?? false
       const hasHtml = (page.rendering?.sections ?? []).some(
-        (s) => s.sectionIndex === sectionIndex && !!s.html
+        (s) => s.sectionId === updated.sections[sectionIndex].sectionId && !!s.html
       )
       const needsRerender = wasPruned && !hasHtml
       return api
@@ -169,7 +194,7 @@ export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: Se
           // never reaches the runner, so take the completion mark back here.
           if (!needsRerender || !hasStructuredTextProvider) return result
           try {
-            await api.reRenderPage(bookLabel, pageId, apiKey, sectionIndex)
+            await api.reRenderPage(bookLabel, pageId, apiKey, sectionIndex, undefined, { origin: { kind: "unprune", scope: "section" }, targetSectionId: updated.sections[sectionIndex].sectionId })
           } catch (err) {
             await api
               .saveStoryboard(bookLabel, pageId, { sectioning: updated, renderingInSync: false, baseVersion: result.sectioningVersion ?? 0 })
@@ -280,10 +305,10 @@ export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: Se
                     hasNextPage={hasNextPage}
                     onNavigateToSection={onNavigateToSection}
                     onMerge={(sectionIndex, direction) =>
-                      mergeMutation.mutate({ pageId: page.pageId, sectionIndex, direction })
+                      void requestMerge(page, sectionIndex, direction, false)
                     }
                     onMergeCrossPage={(sectionIndex, direction) =>
-                      mergeCrossPageMutation.mutate({ pageId: page.pageId, sectionIndex, direction })
+                      void requestMerge(page, sectionIndex, direction, true)
                     }
                     onClone={(sectionIndex) =>
                       cloneMutation.mutate({ pageId: page.pageId, sectionIndex })
@@ -689,12 +714,7 @@ function SectionRow({
               })
             }}
             onTogglePrune={onTogglePrune}
-            onConfirmMerge={(label, action) => {
-              onConfirmAction({
-                message: t`Are you sure you want to ${label}? This action cannot be undone.`,
-                onConfirm: action,
-              })
-            }}
+            onConfirmMerge={(_label, action) => action()}
             disabled={isMutating}
           />
         </td>

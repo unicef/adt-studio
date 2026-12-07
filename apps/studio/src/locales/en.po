@@ -2345,11 +2345,18 @@ msgid "Are there labelled pictures, like maps or diagrams?"
 msgstr "Are there labelled pictures, like maps or diagrams?"
 
 #. placeholder {0}: confirmMerge?.label ?? ""
-msgid "Are you sure you want to {0}? This action cannot be undone."
-msgstr "Are you sure you want to {0}? This action cannot be undone."
+msgid "Are you sure you want to {0}?"
+msgstr "Are you sure you want to {0}?"
+
+#. placeholder {0}: confirmMerge?.label ?? ""
+#~ msgid "Are you sure you want to {0}? This action cannot be undone."
+#~ msgstr "Are you sure you want to {0}? This action cannot be undone."
 
 msgid "Are you sure you want to {label}? This action cannot be undone."
 msgstr "Are you sure you want to {label}? This action cannot be undone."
+
+msgid "Are you sure you want to {mergeAction}?"
+msgstr "Are you sure you want to {mergeAction}?"
 
 msgid "Are you sure you want to delete"
 msgstr "Are you sure you want to delete"
@@ -2793,8 +2800,11 @@ msgstr "Both"
 msgid "Both pages lose their rendering and will be re-rendered automatically."
 msgstr "Both pages lose their rendering and will be re-rendered automatically."
 
-msgid "Both pages lose their rendering. Without an API key they cannot be re-rendered, so the Storyboard will need re-running."
-msgstr "Both pages lose their rendering. Without an API key they cannot be re-rendered, so the Storyboard will need re-running."
+msgid "Both pages lose their rendering. Run Storyboard to render them again. Previous versions stay in history."
+msgstr "Both pages lose their rendering. Run Storyboard to render them again. Previous versions stay in history."
+
+#~ msgid "Both pages lose their rendering. Without an API key they cannot be re-rendered, so the Storyboard will need re-running."
+#~ msgstr "Both pages lose their rendering. Without an API key they cannot be re-rendered, so the Storyboard will need re-running."
 
 msgid "Both times I read the book, I came to this answer."
 msgstr "Both times I read the book, I came to this answer."
@@ -4806,6 +4816,9 @@ msgstr "Each stage runs in your library — fully transparent, easy to rerun."
 
 msgid "Earlier"
 msgstr "Earlier"
+
+msgid "Earlier generated versions exist, but none can be safely restored with this page’s current sections and layout."
+msgstr "Earlier generated versions exist, but none can be safely restored with this page’s current sections and layout."
 
 msgid "Earlier stages haven't run yet"
 msgstr "Earlier stages haven't run yet"
@@ -9431,6 +9444,9 @@ msgstr "Other items"
 msgid "Other options"
 msgstr "Other options"
 
+msgid "Other sections keep their edits. Previous versions stay in history."
+msgstr "Other sections keep their edits. Previous versions stay in history."
+
 msgid "Other stages may need attention"
 msgstr "Other stages may need attention"
 
@@ -9624,6 +9640,18 @@ msgstr "Page {pageNum}"
 
 msgid "Page {pageNumber} · Section {sectionNumber}"
 msgstr "Page {pageNumber} · Section {sectionNumber}"
+
+msgid "Page {pageNumber} has manual edits. Edits in the sections being merged will be lost."
+msgstr "Page {pageNumber} has manual edits. Edits in the sections being merged will be lost."
+
+msgid "Page {pageNumber} has manual edits. They will be lost."
+msgstr "Page {pageNumber} has manual edits. They will be lost."
+
+msgid "Page {pageNumber} may have manual edits. Edits in the sections being merged will be lost."
+msgstr "Page {pageNumber} may have manual edits. Edits in the sections being merged will be lost."
+
+msgid "Page {pageNumber} may have manual edits. They will be lost."
+msgstr "Page {pageNumber} may have manual edits. They will be lost."
 
 msgid "page {shownStr}"
 msgstr "page {shownStr}"
@@ -10277,6 +10305,9 @@ msgstr "Previous pages"
 msgid "Previous slide"
 msgstr "Previous slide"
 
+msgid "Previous versions stay in history."
+msgstr "Previous versions stay in history."
+
 msgid "Previously uploaded videos"
 msgstr "Previously uploaded videos"
 
@@ -10579,14 +10610,17 @@ msgstr "Re-package ADT"
 msgid "Re-render"
 msgstr "Re-render"
 
-msgid "Re-render (your edits will be preserved)"
-msgstr "Re-render (your edits will be preserved)"
+#~ msgid "Re-render (your edits will be preserved)"
+#~ msgstr "Re-render (your edits will be preserved)"
 
 msgid "Re-render failed"
 msgstr "Re-render failed"
 
 msgid "Re-render is disabled for custom activities — it would discard the interactive script. Use \"View HTML source\" or AI edit instead."
 msgstr "Re-render is disabled for custom activities — it would discard the interactive script. Use \"View HTML source\" or AI edit instead."
+
+msgid "Re-render is unavailable for this custom activity. Use ‘View HTML source’ to edit the combined content. Previous versions stay in history."
+msgstr "Re-render is unavailable for this custom activity. Use ‘View HTML source’ to edit the combined content. Previous versions stay in history."
 
 msgid "Re-render section"
 msgstr "Re-render section"
@@ -11993,6 +12027,9 @@ msgstr "Section preview"
 
 msgid "Section pruned from flow"
 msgstr "Section pruned from flow"
+
+msgid "Section Re-render is unavailable for this content. Review saved versions in version history."
+msgstr "Section Re-render is unavailable for this content. Review saved versions in version history."
 
 msgid "Section Types"
 msgstr "Section Types"
@@ -14031,8 +14068,14 @@ msgstr "The saved translation review is stale. Run Review again for the visible 
 msgid "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 msgstr "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 
-msgid "The sections will be combined locally. Without an API key, the Storyboard will need re-running to regenerate the combined section."
-msgstr "The sections will be combined locally. Without an API key, the Storyboard will need re-running to regenerate the combined section."
+msgid "The sections were combined, but re-rendering failed. Use Re-render on the combined section to try again. Previous versions stay in history."
+msgstr "The sections were combined, but re-rendering failed. Use Re-render on the combined section to try again. Previous versions stay in history."
+
+msgid "The sections will be combined locally. When a provider is available, use Re-render on the combined section."
+msgstr "The sections will be combined locally. When a provider is available, use Re-render on the combined section."
+
+#~ msgid "The sections will be combined locally. Without an API key, the Storyboard will need re-running to regenerate the combined section."
+#~ msgstr "The sections will be combined locally. Without an API key, the Storyboard will need re-running to regenerate the combined section."
 
 msgid "The setup stopped before it finished. Nothing was lost — trying again continues from where it stopped."
 msgstr "The setup stopped before it finished. Nothing was lost — trying again continues from where it stopped."
@@ -14477,11 +14520,11 @@ msgstr "This legacy ADT export is incomplete"
 msgid "This login has no account the Studio can use. Create an account in Cloudflare, then connect again."
 msgstr "This login has no account the Studio can use. Create an account in Cloudflare, then connect again."
 
-msgid "This merges a custom activity. The combined section is re-rendered, which will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
-msgstr "This merges a custom activity. The combined section is re-rendered, which will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
+#~ msgid "This merges a custom activity. The combined section is re-rendered, which will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
+#~ msgstr "This merges a custom activity. The combined section is re-rendered, which will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
 
-msgid "This merges an activity. The combined section is re-rendered, so the activity's layout and answer key may change."
-msgstr "This merges an activity. The combined section is re-rendered, so the activity's layout and answer key may change."
+#~ msgid "This merges an activity. The combined section is re-rendered, so the activity's layout and answer key may change."
+#~ msgstr "This merges an activity. The combined section is re-rendered, so the activity's layout and answer key may change."
 
 msgid "This model already has prompt files for every base prompt."
 msgstr "This model already has prompt files for every base prompt."
@@ -14501,6 +14544,9 @@ msgstr "This option has no answer key entry"
 msgid "This page changed or a run started. Your edits were kept. Try again."
 msgstr "This page changed or a run started. Your edits were kept. Try again."
 
+msgid "This page has manual edits. Only this section will be replaced. The current version stays in history."
+msgstr "This page has manual edits. Only this section will be replaced. The current version stays in history."
+
 msgid "This page has no captioned images"
 msgstr "This page has no captioned images"
 
@@ -14509,6 +14555,12 @@ msgstr "This page has no embedded text layer — the text below was recovered fr
 
 msgid "This page has no entries to synthesize"
 msgstr "This page has no entries to synthesize"
+
+msgid "This page has no rendering and will be re-rendered automatically."
+msgstr "This page has no rendering and will be re-rendered automatically."
+
+msgid "This page has no rendering. Run Storyboard to render it again. Previous versions stay in history."
+msgstr "This page has no rendering. Run Storyboard to render it again. Previous versions stay in history."
 
 msgid "This page has no sectioning output"
 msgstr "This page has no sectioning output"
@@ -14527,6 +14579,12 @@ msgstr "This page has not been reviewed yet"
 
 msgid "This page is unavailable in the imported archive."
 msgstr "This page is unavailable in the imported archive."
+
+msgid "This page may have manual edits. Only this section will be replaced. The current version stays in history."
+msgstr "This page may have manual edits. Only this section will be replaced. The current version stays in history."
+
+msgid "This page uses fixed layout. To replace it, review the full-page choices in the Storyboard re-run dialog. Previous versions stay in history."
+msgstr "This page uses fixed layout. To replace it, review the full-page choices in the Storyboard re-run dialog. Previous versions stay in history."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
@@ -14614,6 +14672,12 @@ msgstr "This restores the default fallback font across every page and clears per
 
 msgid "This restores the last generated sectioning for this page. Your edited version stays in history. Other pages keep their edits. Replacing this page later requires a separate confirmation."
 msgstr "This restores the last generated sectioning for this page. Your edited version stays in history. Other pages keep their edits. Replacing this page later requires a separate confirmation."
+
+msgid "This restores the newest earlier generated Storyboard version of this page. Your edited version stays in history. Other pages keep their edits. This page can be regenerated again."
+msgstr "This restores the newest earlier generated Storyboard version of this page. Your edited version stays in history. Other pages keep their edits. This page can be regenerated again."
+
+msgid "This saved Storyboard version cannot be safely restored with this page’s current sections and layout."
+msgstr "This saved Storyboard version cannot be safely restored with this page’s current sections and layout."
 
 msgid "This screen couldn’t load"
 msgstr "This screen couldn’t load"
