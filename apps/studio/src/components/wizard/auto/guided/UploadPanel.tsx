@@ -7,9 +7,16 @@ import type { UploadFlow } from "../../start/upload/useUploadFlow"
 import { Attachment } from "./shared/Attachment"
 import { LC_PRIMARY } from "./shared/Create"
 import { Illustration } from "../../core/Illustration"
+import { StepArt, type StepArtName } from "./shared/StepArt"
+import { useAssistantId } from "./shared/useSerious"
+import { assistantScene } from "./shared/assistants"
+import { StillBuddy, type BuddyMood } from "./shared/live/StillBuddy"
+
+/** A picked character without its own step scenes yet shows a pose for each step. */
+const STEP_POSE: Record<StepArtName, BuddyMood> = { "step-read": "reading", "step-check": "thinking", "step-create": "celebrate" }
 
 /** The three steps ahead, shown above the drop zone. */
-const STEPS: { image: string; icon: ReactNode; title: ReactNode; text: ReactNode }[] = [
+const STEPS: { image: StepArtName; icon: ReactNode; title: ReactNode; text: ReactNode }[] = [
   {
     image: "step-read",
     icon: <ScanSearch className="size-5" />,
@@ -181,6 +188,7 @@ function Again() {
  * is checked (opening, then OK or why not). Back on this step later: the PDF with its page choice.
  */
 export function UploadPanel({ flow, rejected, onContinue }: { flow: UploadFlow; rejected: boolean; onContinue: (() => void) | null }) {
+  const assistant = useAssistantId()
   if (flow.file && flow.pageCount > 0 && !flow.error && onContinue)
     return (
       <div className="flex flex-col items-start gap-4">
@@ -196,7 +204,21 @@ export function UploadPanel({ flow, rejected, onContinue }: { flow: UploadFlow; 
         {STEPS.map((s, i) => (
           <li key={s.image} className={cn("lc-surface flex flex-row items-center gap-4 p-3 sm:flex-col sm:items-stretch sm:gap-3 lg:p-4")}>
             <span className="grid h-[84px] w-[112px] shrink-0 place-items-center overflow-hidden rounded-[14px] bg-[var(--lc-stage,var(--muted))] p-1.5 sm:h-[max(80px,calc(clamp(96px,calc(var(--gd-vh,1vh)*15),210px)-var(--gd-squeeze,0px)))] sm:w-auto sm:p-3">
-              <Illustration key={s.image} name={`${s.image}-wizard`} fallback={<span className="grid size-12 place-items-center rounded-full bg-[var(--lc-accent-soft)] text-[var(--lc-accent-text)]">{s.icon}</span>} />
+              {/* The step pictures follow the picked assistant, in the same box: the classic wizard's
+                  scenes, another character's own scene (a different prop for each step) or its pose, or (serious mode) plain drawings. */}
+              {assistant === "orb" ? (
+                <StepArt name={s.image} />
+              ) : assistant !== "wizard" ? (
+                <span className="relative h-full w-full">
+                  {assistantScene(assistant, s.image) ? (
+                    <img src={assistantScene(assistant, s.image) ?? undefined} alt="" aria-hidden draggable={false} className="absolute inset-0 h-full w-full select-none object-contain" />
+                  ) : (
+                    <StillBuddy id={assistant} mood={STEP_POSE[s.image]} className="absolute inset-0" />
+                  )}
+                </span>
+              ) : (
+                <Illustration key={s.image} name={`${s.image}-wizard`} fallback={<span className="grid size-12 place-items-center rounded-full bg-[var(--lc-accent-soft)] text-[var(--lc-accent-text)]">{s.icon}</span>} />
+              )}
             </span>
             <span className="flex min-w-0 flex-col gap-1 sm:px-1 sm:pb-1">
               <span className="flex items-center gap-2 text-[15.5px] font-semibold leading-tight lg:text-[17px]">

@@ -1,8 +1,8 @@
 /* The reading loader: the wizard's beam, then real pages with a thin scan line. Everything stops under reduced motion, leaving the wizard, a still beam and the pages. */
 
 /* The beam: a cone from the wand tip (left, middle) to the pages' height, fading out before the first page. It never overlaps a page. */
-.scan-beam { --scan-beam: var(--brand-400); }
-.dark .scan-beam { --scan-beam: var(--brand-700); }
+.scan-beam { --scan-beam: var(--scan-c, var(--brand-400)); }
+.dark .scan-beam { --scan-beam: var(--scan-c-dark, var(--brand-700)); }
 .scan-beam-cone {
   position: absolute; inset: 0; pointer-events: none;
   clip-path: polygon(0 45%, 100% 0, 100% 100%, 0 55%);
@@ -18,6 +18,20 @@
 }
 @keyframes scan-spark-drift { 0% { left: 0; opacity: 0; } 20% { opacity: 1; } 75% { opacity: 0; } 100% { left: 80%; opacity: 0; } }
 
+/* A picked character's own effect, in its colour (--scan-beam): a dotted sight line, or floating bubbles. */
+.scan-dot {
+  position: absolute; left: 0; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 9999px; pointer-events: none;
+  background: var(--scan-beam); opacity: 0;
+  animation: scan-dot-walk 1.2s linear infinite;
+}
+@keyframes scan-dot-walk { 0% { left: 0; opacity: 0; } 15% { opacity: 1; } 80% { opacity: 0.9; } 100% { left: 85%; opacity: 0; } }
+.scan-bubble {
+  position: absolute; left: 0; width: 10px; height: 10px; margin-top: -5px; border-radius: 9999px; pointer-events: none;
+  border: 1.5px solid var(--scan-beam); background: color-mix(in oklab, var(--scan-beam) 18%, transparent); opacity: 0;
+  animation: scan-bubble-float 2.2s var(--lc-out, cubic-bezier(0.23, 1, 0.32, 1)) infinite;
+}
+@keyframes scan-bubble-float { 0% { left: 0; opacity: 0; transform: translateY(0) scale(0.6); } 20% { opacity: 1; } 80% { opacity: 0.8; } 100% { left: 80%; opacity: 0; transform: translateY(-8px) scale(1); } }
+
 /* Scan line: a thin glowing line walks down each page, page after page. Only 2px, so the page stays readable. */
 @keyframes scan-line-walk { 0% { top: 0; opacity: 0; } 8% { opacity: 1; } 70% { top: calc(100% - 2px); opacity: 1; } 76%, 100% { top: calc(100% - 2px); opacity: 0; } }
 .scan-line {
@@ -30,4 +44,9 @@
 @media (prefers-reduced-motion: reduce) {
   .scan-beam-cone { animation: none; opacity: 0.8; }
   .scan-spark, .scan-line { animation: none; opacity: 0; }
+  /* Still: the dots stand in a line and the bubbles hold their place, so the effect still reads. */
+  .scan-dot { animation: none; opacity: 0.85; }
+  .scan-dot:nth-child(1) { left: 6%; } .scan-dot:nth-child(2) { left: 28%; } .scan-dot:nth-child(3) { left: 50%; } .scan-dot:nth-child(4) { left: 72%; }
+  .scan-bubble { animation: none; opacity: 0.8; }
+  .scan-bubble:nth-child(1) { left: 8%; } .scan-bubble:nth-child(2) { left: 30%; } .scan-bubble:nth-child(3) { left: 52%; } .scan-bubble:nth-child(4) { left: 70%; }
 }

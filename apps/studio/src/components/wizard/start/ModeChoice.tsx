@@ -8,6 +8,9 @@ import { BetaTag } from "../core/BetaTag"
 import { Illustration } from "../core/Illustration"
 import { usePageScale } from "../core/usePageScale"
 import { useWide } from "../auto/guided/layout/useWide"
+import { Orb } from "../auto/guided/shared/Orb"
+import { useAssistantId } from "../auto/guided/shared/useSerious"
+import { StillBuddy } from "../auto/guided/shared/live/StillBuddy"
 import "../core/look.css"
 
 
@@ -17,7 +20,7 @@ const NAMES = { auto: { card: "gd-bubble", art: "gd-orb" }, manual: { card: "st-
 const ENTER = "animate-st-in motion-reduce:animate-none"
 const enterDelay = (i: number) => `${i * 70 + 40}ms`
 
-function Option({ way, picked, art, fallback, title, tag, text, suggested, index, onPick }: { way: "auto" | "manual"; picked: boolean; art: string; fallback: ReactNode; title: ReactNode; tag?: ReactNode; text: ReactNode; suggested?: boolean; index: number; onPick: () => void }) {
+function Option({ artNode, way, picked, art, fallback, title, tag, text, suggested, index, onPick }: { /** Drawn instead of the `art` picture (the picked assistant). */ artNode?: ReactNode; way: "auto" | "manual"; picked: boolean; art?: string; fallback: ReactNode; title: ReactNode; tag?: ReactNode; text: ReactNode; suggested?: boolean; index: number; onPick: () => void }) {
   const id = useId()
   const names = picked ? NAMES[way] : null
   return (
@@ -43,7 +46,7 @@ function Option({ way, picked, art, fallback, title, tag, text, suggested, index
         className="grid h-[clamp(140px,22vh,210px)] shrink-0 place-items-center overflow-hidden px-6 pt-5"
       >
         <span className="block h-full w-full motion-safe:[transition:scale_0.45s_var(--lc-out),rotate_0.45s_var(--lc-out)] motion-safe:group-hover:-rotate-1 motion-safe:group-hover:scale-[1.04]" style={names?.art ? { viewTransitionName: names.art } : undefined}>
-          <Illustration name={art} fallback={fallback} />
+          {artNode ?? (art ? <Illustration name={art} fallback={fallback} /> : fallback)}
         </span>
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1.5 px-3 pr-16 pt-4 lg:px-4 lg:pr-[68px] lg:pt-5">
@@ -76,6 +79,7 @@ function Option({ way, picked, art, fallback, title, tag, text, suggested, index
 /** Before the first step: set the book up with the assistant (Beta) or step by step in the classic wizard. */
 export function ModeChoice({ onAuto, onManual, entrance = true }: { onAuto: () => void; onManual: () => void; entrance?: boolean }) {
   const { t } = useLingui()
+  const assistant = useAssistantId()
   // Same column and scale as the assistant's pages, so the top bar doesn't move on the way in.
   const scroller = useRef<HTMLDivElement>(null)
   const { scale } = usePageScale(scroller)
@@ -118,7 +122,7 @@ export function ModeChoice({ onAuto, onManual, entrance = true }: { onAuto: () =
               picked={picked === "auto"}
               index={1}
               suggested
-              art="wizard-hello"
+              artNode={assistant === "orb" ? <span className="grid h-full w-full place-items-center"><Orb size={104} /></span> : <StillBuddy id={assistant} className="h-full w-full" />}
               fallback={<Sparkles className="size-10 text-brand-500" />}
               title={<Trans>With the assistant</Trans>}
               tag={<BetaTag quiet />}

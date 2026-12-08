@@ -1,0 +1,71 @@
+/*
+ * Serious mode's assistant (shared/Orb.tsx): an orb of soft light. A blurred halo, a glassy core
+ * with a slow drifting sheen and a highlight. It breathes when idle, pulses (with a ripple) while
+ * it talks or thinks, and brightens once when the book is set up. Static with reduced motion.
+ *   --orb      the box's size (the orb fills it; the core is --orb-core of it)
+ *   --orb-hi / --orb-mid / --orb-deep   its light, body and edge colours (lighter in dark theme)
+ */
+.gd-orb {
+  --orb-hi: var(--brand-200); --orb-mid: var(--brand-400); --orb-deep: var(--brand-600); --orb-glow: var(--brand-400);
+  --orb-core: 72%;
+  position: relative; display: inline-grid; place-items: center; flex-shrink: 0;
+  width: var(--orb, 40px); height: var(--orb, 40px);
+  pointer-events: none; user-select: none;
+}
+/* The dark ramp is flipped (low steps are dark), so the light comes from the high steps. */
+.dark .gd-orb { --orb-hi: var(--brand-900); --orb-mid: var(--brand-600); --orb-deep: var(--brand-400); --orb-glow: var(--brand-500); }
+.gd-orb > span { position: absolute; border-radius: 9999px; }
+.gd-orb-halo {
+  width: var(--orb-core); height: var(--orb-core);
+  background: radial-gradient(circle, color-mix(in oklab, var(--orb-glow) 70%, transparent) 0%, color-mix(in oklab, var(--orb-glow) 25%, transparent) 50%, transparent 72%);
+  filter: blur(calc(var(--orb, 40px) * 0.07));
+  transform: scale(1.35); opacity: 0.75;
+}
+.gd-orb-ring { width: var(--orb-core); height: var(--orb-core); opacity: 0; box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--orb-mid) 60%, transparent); }
+.gd-orb-core {
+  width: var(--orb-core); height: var(--orb-core); overflow: hidden;
+  /* Lit from inside (a light, not a lit ball): bright in the middle, deeper toward a soft edge. */
+  background: radial-gradient(circle at 46% 44%, color-mix(in oklab, white 85%, var(--orb-hi)) 0%, var(--orb-hi) 22%, var(--orb-mid) 58%, var(--orb-deep) 100%);
+  box-shadow: inset 0 calc(var(--orb, 40px) * -0.05) calc(var(--orb, 40px) * 0.12) color-mix(in oklab, var(--orb-deep) 55%, transparent),
+    inset 0 0 0 1px color-mix(in oklab, white 30%, transparent),
+    0 0 calc(var(--orb, 40px) * 0.18) color-mix(in oklab, var(--orb-glow) 45%, transparent);
+}
+/* A slow sheen drifting through the core, and a soft highlight on top. */
+.gd-orb-core::before {
+  content: ""; position: absolute; inset: -30%; border-radius: inherit;
+  background: conic-gradient(from 0deg, transparent 0deg, color-mix(in oklab, white 55%, transparent) 70deg, transparent 150deg, color-mix(in oklab, var(--orb-hi) 70%, transparent) 240deg, transparent 320deg);
+  filter: blur(calc(var(--orb, 40px) * 0.06)); mix-blend-mode: soft-light;
+  animation: gd-orb-drift 16s linear infinite;
+}
+.gd-orb-core::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: radial-gradient(circle at 36% 30%, color-mix(in oklab, white 45%, transparent) 0%, color-mix(in oklab, white 0%, transparent) 32%);
+}
+
+/* Idle: a slow breath. */
+.gd-orb .gd-orb-core { animation: gd-orb-breathe 5.5s ease-in-out infinite; }
+.gd-orb .gd-orb-halo { animation: gd-orb-glow 5.5s ease-in-out infinite; }
+/* Talking or thinking: a quicker, gentle pulse and a ripple. */
+.gd-orb[data-mood="talking"] .gd-orb-core { animation-duration: 1.6s; }
+.gd-orb[data-mood="talking"] .gd-orb-halo { animation-duration: 1.6s; }
+.gd-orb[data-mood="talking"] .gd-orb-ring { animation: gd-orb-ripple 1.6s ease-out infinite; }
+.gd-orb[data-mood="thinking"] .gd-orb-core { animation-duration: 2.4s; }
+.gd-orb[data-mood="thinking"] .gd-orb-halo { animation-duration: 2.4s; }
+.gd-orb[data-mood="thinking"] .gd-orb-ring { animation: gd-orb-ripple 2.4s ease-out infinite; }
+/* The book set up: one brief brighten, then back to breathing. */
+.gd-orb[data-mood="bright"] .gd-orb-core { animation: gd-orb-brighten 1.3s cubic-bezier(0.23, 1, 0.32, 1) both, gd-orb-breathe 5.5s ease-in-out 1.3s infinite; }
+.gd-orb[data-mood="bright"] .gd-orb-halo { animation: gd-orb-flare 1.3s cubic-bezier(0.23, 1, 0.32, 1) both, gd-orb-glow 5.5s ease-in-out 1.3s infinite; }
+.gd-orb[data-mood="bright"] .gd-orb-ring { animation: gd-orb-ripple 1.3s ease-out 1 both; }
+
+@keyframes gd-orb-drift { to { transform: rotate(360deg); } }
+@keyframes gd-orb-breathe { 0%, 100% { transform: scale(0.97); } 50% { transform: scale(1.03); } }
+@keyframes gd-orb-glow { 0%, 100% { transform: scale(1.25); opacity: 0.6; } 50% { transform: scale(1.45); opacity: 0.9; } }
+@keyframes gd-orb-ripple { 0% { transform: scale(1); opacity: 0.45; } 100% { transform: scale(1.45); opacity: 0; } }
+@keyframes gd-orb-brighten { 0% { transform: scale(0.97); filter: brightness(1); } 35% { transform: scale(1.06); filter: brightness(1.35) saturate(1.1); } 100% { transform: scale(0.97); filter: brightness(1); } }
+@keyframes gd-orb-flare { 0% { transform: scale(1.25); opacity: 0.6; } 35% { transform: scale(1.8); opacity: 1; } 100% { transform: scale(1.25); opacity: 0.6; } }
+
+/* Still: in chrome (the top bar's toggle) and with reduced motion. */
+.gd-orb[data-still] *, .gd-orb[data-still] *::before { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .gd-orb *, .gd-orb *::before { animation: none !important; }
+}
