@@ -4,12 +4,12 @@ import { createRequire } from "node:module"
 import type { Storage } from "@adt/storage"
 import { createPromptEngine, fingerprintStructuredTextRequest, type ProviderRegistry, type ResolvedCredentials } from "@adt/llm"
 import { ImageClassificationOutput, PageSectioningOutput, PositionedTextOutput, activityAnswersLLMSchema, visualReviewLLMSchema,
-  webRenderingLLMSchema, type AppConfig, type StoryboardRenderResources } from "@adt/types"
+  webRenderingLLMSchema, type AppConfig, type ReasoningEffort, type StoryboardRenderResources } from "@adt/types"
 import { buildStoryboardGenerationRecipe, buildFixedStoryboardGenerationRecipe } from "./storyboard-generation.js"
 import { sectionFixedLayoutPage } from "./fixed-layout-rendering.js"
 import { buildBookFontsPromptContext } from "./fonts-bundle.js"
 import { buildRenderStrategyResolver, collectReferencedImageIds, collectSourcePageImages, type RenderConfig, type RenderPageInput } from "./web-rendering.js"
-import { DEFAULT_VISUAL_REVIEW_MODEL_ID } from "./visual-review.js"
+import { resolveVisualReviewModelId } from "./visual-review.js"
 import { inputSignature } from "./output-freshness.js"
 import { readTypography } from "./typography.js"
 import { resolveBookLanguage, resolvePageDirection } from "./language-context.js"
@@ -189,23 +189,23 @@ export function captureReflowableStoryboardGeneration(options: {
     }
   }
   const model = (modelId: string, schema: typeof webRenderingLLMSchema | typeof activityAnswersLLMSchema | typeof visualReviewLLMSchema,
-    temperature: number, maxTokens: number, timeoutMs: number, looseSchema = false) => fingerprintStructuredTextRequest({ modelId, registry: options.registry,
-      providerCredentials: options.credentials }, { schema, temperature, maxTokens, timeoutMs, looseSchema })
+    temperature: number, maxTokens: number, timeoutMs: number, reasoningEffort?: ReasoningEffort, looseSchema = false) => fingerprintStructuredTextRequest({ modelId, registry: options.registry,
+      providerCredentials: options.credentials }, { schema, temperature, maxTokens, timeoutMs, reasoningEffort, looseSchema })
   let reviewAssets: string | undefined
   const resolveResources = (render: RenderConfig, sectionType: string, sectionId: string): StoryboardRenderResources => {
     if (render.renderType === "template") return { template: fingerprintStoryboardTemplate(options.templatesDir ?? path.join(path.dirname(options.promptsDir), "templates"), render.templateName) }
     const resources: StoryboardRenderResources = {
       prompt: promptFingerprint(render.promptName, render.modelId),
-      model: model(render.modelId, webRenderingLLMSchema, render.temperature, 32768, render.timeoutMs),
+      model: model(render.modelId, webRenderingLLMSchema, render.temperature, 32768, render.timeoutMs, render.reasoningEffort),
     }
     if (render.renderType === "activity" && render.answerPromptName && sectionType !== "activity_ordering") {
       resources.answerPrompt = promptFingerprint(render.answerPromptName, render.modelId)
-      resources.answerModel = model(render.modelId, activityAnswersLLMSchema, render.temperature, 4096, render.timeoutMs, true)
+      resources.answerModel = model(render.modelId, activityAnswersLLMSchema, render.temperature, 4096, render.timeoutMs, render.reasoningEffort, true)
     }
     if (render.visualRefinement?.enabled && options.webAssetsDir) {
-      const reviewModel = config.default_model ?? DEFAULT_VISUAL_REVIEW_MODEL_ID
+      const reviewModel = resolveVisualReviewModelId(config)
       resources.reviewPrompt = promptFingerprint(render.visualRefinement.promptName, reviewModel)
-      resources.reviewModel = model(reviewModel, visualReviewLLMSchema, render.visualRefinement.temperature, 16384, render.visualRefinement.timeoutMs)
+      resources.reviewModel = model(reviewModel, visualReviewLLMSchema, render.visualRefinement.temperature, 16384, render.visualRefinement.timeoutMs, render.visualRefinement.reasoningEffort)
       resources.screenshotRuntime = reviewAssets ??= (options.fingerprintReviewAssets ?? fingerprintStoryboardReviewAssets)(options.webAssetsDir, language)
       const instructed = options.instructedSectionIds?.includes(sectionId)
       const selected = instructed ? resolveVisualReviewPrompt(render.visualRefinement.promptName, true) : options.freshReviewPrompts?.get(sectionId)

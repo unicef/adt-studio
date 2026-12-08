@@ -1829,7 +1829,7 @@ async function runStoryboardStep(
       snapshot = readStoryboardProtection(baseStorage, label, booksDir, configPath, promptsDir)
     }
     generation = createStoryboardGenerationRun({ storage: baseStorage, label, booksDir, promptsDir, configPath,
-      webAssetsDir, credentials: buildLLMCredentials(options), signal: options.signal, snapshot, requests })
+      webAssetsDir, credentials: buildLLMCredentials(options), signal: options.signal, snapshot, requests, consent: options.storyboardConsent })
     publication = createStoryboardPublication(baseStorage, label, booksDir, configPath, {
       promptsDir, consent: options.storyboardConsent, requests, eligibleAi: generation.eligibleAi,
       accept: (storage, accepted) => {
@@ -1861,6 +1861,24 @@ async function runStoryboardStep(
 
   try {
     const config = loadBookConfig(label, booksDir, configPath)
+    // A saved skip is an attempt diagnostic. Explicit ordinary runs can resolve
+    // it by retaining complete current output, without manufacturing a render
+    // or new recipe version. Recheck admission and bytes at the write boundary.
+    if (!publication.layoutSwitch) {
+      const saved = new Set(readSkippedPageIds(baseStorage))
+      const work = new Set(publication.work.map(page => page.pageId))
+      const scope = options.restorePageIds ? new Set(options.restorePageIds) : undefined
+      const retained = publication.admittedPageIds.filter(id => saved.has(id) && !work.has(id) && (!scope || scope.has(id)))
+      if (retained.length) baseStorage.transaction(() => {
+        options.signal?.throwIfAborted()
+        publication.assertPageAdmission(retained)
+        if (retained.some(id => !generation.verifyCurrent(id))) throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Saved content could not be verified. Try again.")
+        options.signal?.throwIfAborted()
+        baseStorage.assertHistoryEvidence?.()
+        const resolved = new Set(retained)
+        writeSkippedPageIds(baseStorage, readSkippedPageIds(baseStorage).filter(id => !resolved.has(id)))
+      })
+    }
     if (!publication.work.length) {
       startRendering()
       finishPublication()

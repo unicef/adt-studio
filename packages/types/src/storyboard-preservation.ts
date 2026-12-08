@@ -48,6 +48,8 @@ export const StoryboardProtectionSnapshot = z.object({
   configurationReceipt: Receipt,
   pages: z.array(StoryboardPageProtection),
   workCount: z.number().int().nonnegative(),
+  /** Read-only reuse-plan projection for scoped counts, never permission. */
+  workPageIds: z.array(z.string().min(1)).optional(),
 })
 export type StoryboardProtectionSnapshot = z.infer<typeof StoryboardProtectionSnapshot>
 

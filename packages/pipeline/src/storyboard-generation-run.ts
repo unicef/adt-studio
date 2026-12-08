@@ -20,7 +20,7 @@ function createStoryboardGenerationRunInternal(options: {
   credentials?: ResolvedCredentials; registry?: ProviderRegistry; signal?: AbortSignal
   templatesDir?: string; cacheDir?: string
   readStyleguide?: (config: AppConfig) => string | undefined
-  snapshot: StoryboardProtectionSnapshot; requests?: readonly StoryboardRenderRequest[]
+  snapshot: StoryboardProtectionSnapshot; requests?: readonly StoryboardRenderRequest[]; consent?: StoryboardConsent
 }, targetConfig?: AppConfig, reportExecution = false) {
   const { storage, label, booksDir, promptsDir, configPath, snapshot } = options
   // The producer plans synchronously. Share only asset digests within that
@@ -91,8 +91,8 @@ function createStoryboardGenerationRunInternal(options: {
   }
   return {
     prepare,
-    /** Read-only proof for an ordinary run's diagnostic acknowledgement. The
-     * caller must also assert the producer's original admission, then perform
+    /** Proof for an ordinary run's diagnostic acknowledgement. The caller owns
+     * the book writer and must assert the producer's original admission, then perform
      * this check and the diagnostic write in one synchronous transaction.
      * Planning eligibility or attempt completion is not acceptance evidence. */
     verifyCurrent(pageId: string): boolean {
@@ -100,7 +100,10 @@ function createStoryboardGenerationRunInternal(options: {
       const admitted = snapshot.pages.find(page => page.pageId === pageId)
       const request = options.requests?.find(request => request.pageId === pageId)
       if (snapshot.layoutSwitch || !admitted?.exists || admitted.classification !== "ai" ||
-        (request && (request.origin.kind !== "stage" || request.origin.scope !== "page"))) return false
+        options.consent?.pages.some(page => page.pageId === pageId) ||
+        (options.requests && !request) || request?.consent?.pages.some(page => page.pageId === pageId) ||
+        (request && (request.origin.kind !== "stage" || request.origin.scope !== "page" ||
+          request.origin.userInstruction?.trim() || request.origin.automaticInstruction?.trim()))) return false
       try {
         const current = readStoryboardProtection(storage, label, booksDir, configPath, promptsDir, undefined, [pageId])
         const page = current.pages.find(page => page.pageId === pageId)
@@ -189,6 +192,6 @@ export function readStoryboardGenerationPlan(options: Omit<Parameters<typeof cre
   const generation = createStoryboardGenerationRunInternal({ ...options, snapshot }, options.targetConfig)
   try {
     const plan = planStoryboardWork(snapshot, options.consent, generation.eligibleAi)
-    return { snapshot: { ...snapshot, workCount: plan.workCount }, plan }
+    return { snapshot: { ...snapshot, workCount: plan.workCount, workPageIds: plan.work.map(page => page.pageId) }, plan }
   } finally { generation.discard() }
 }

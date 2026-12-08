@@ -42,11 +42,22 @@ export function createStoryboardPublication(storage: Storage, label: string, boo
   const requests = options.requests ? structuredClone(options.requests) : undefined
   if (requests && new Set(requests.map(r => r.pageId)).size !== requests.length) throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Duplicate rendering scope.")
   for (const request of requests ?? []) assertStoryboardRenderRequest(storage, snapshot, request)
-  const plan = requests ? { work: requests.map(r => ({ pageId: r.pageId, ...(r.origin.scope === "section" ? { sectionIds: r.sectionIds } : {}) })) }
-    : planStoryboardWork(snapshot, options.consent, options.eligibleAi)
+  const requestedWork = requests?.map(r => ({ pageId: r.pageId, ...(r.origin.scope === "section" ? { sectionIds: r.sectionIds } : {}) }))
+  const ordinaryRequests = new Set(requests?.filter(request => request.origin.kind === "stage" && request.origin.scope === "page" && !snapshot.layoutSwitch &&
+    !request.consent?.pages.some(page => page.pageId === request.pageId) &&
+    !options.consent?.pages.some(page => page.pageId === request.pageId)).map(request => request.pageId))
+  const ordinaryPlan = planStoryboardWork(snapshot, options.consent, page =>
+    requests && !ordinaryRequests.has(page.pageId) ? false : options.eligibleAi?.(page) ?? true)
+  const plan = requests ? { work: requests.flatMap((request, index) => {
+    // A restored page is ordinary stage work. Keep current-output reuse and
+    // mixed-page section retention after the producer has admitted its scope.
+    return ordinaryRequests.has(request.pageId) ? ordinaryPlan.work.filter(page => page.pageId === request.pageId) : [requestedWork![index]]
+  }) } : ordinaryPlan
   if (!requests) selectStoryboardPages(snapshot, options.consent)
-  const admitted = new Set(plan.work.map(p => p.pageId))
-  const pages = activeSectioningPages(storage, config, bookDir).filter(p => admitted.has(p.pageId))
+  const admitted = new Set((requestedWork ?? planStoryboardWork(snapshot, options.consent).work).map(p => p.pageId))
+  const workIds = new Set(plan.work.map(p => p.pageId))
+  const admittedPages = activeSectioningPages(storage, config, bookDir).filter(p => admitted.has(p.pageId))
+  const pages = admittedPages.filter(p => workIds.has(p.pageId))
   // Also covers targeted rendering and the fresh CLI DAG. Publication retains
   // its transactional witness validation if damage occurs after admission.
   if (pages.length) storage.assertHistoryEvidence?.()
@@ -71,12 +82,12 @@ export function createStoryboardPublication(storage: Storage, label: string, boo
     storage.getSelectedNodeVersion("image-filtering", pageId), storage.getPageImages(pageId),
   ]))
   const capturedShared = sharedInputs()
-  const capturedPages = new Map(pages.map(page => [page.pageId, pageInputs(page.pageId)]))
+  const capturedPages = new Map(admittedPages.map(page => [page.pageId, pageInputs(page.pageId)]))
   const outputVersion = (pageId: string) => configHash(JSON.stringify([
     storage.getSelectedNodeVersion("web-rendering", pageId),
     storage.getSelectedNodeVersion(FIXED_LAYOUT_SECTIONING_NODE, pageId),
   ]))
-  const outputs = new Map(pages.map(({ pageId }) => [pageId, outputVersion(pageId)]))
+  const outputs = new Map(admittedPages.map(({ pageId }) => [pageId, outputVersion(pageId)]))
   const pending = new Map<string, Map<string, unknown>>()
   const published = new Set<string>()
   const refreshedOwners = new Map<string, readonly string[]>()
@@ -84,7 +95,7 @@ export function createStoryboardPublication(storage: Storage, label: string, boo
     ...storage,
     getPages: () => pages,
     putNodeData(node, itemId, data) {
-      if (!outputs.has(itemId) || !["web-rendering", FIXED_LAYOUT_SECTIONING_NODE].includes(node)) {
+      if (!workIds.has(itemId) || !["web-rendering", FIXED_LAYOUT_SECTIONING_NODE].includes(node)) {
         throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Invalid Storyboard publication scope.")
       }
       const writes = pending.get(itemId) ?? new Map<string, unknown>()
@@ -188,6 +199,7 @@ export function createStoryboardPublication(storage: Storage, label: string, boo
     assertPageAdmission,
     layoutSwitch,
     work: plan.work,
+    admittedPageIds: [...admitted],
     activePages: activeSectioningPages(storage, config, bookDir),
     assertScope(pageIds: readonly string[]) {
       if (layoutSwitch && (pageIds.length !== snapshot.pages.length || snapshot.pages.some((page) => !pageIds.includes(page.pageId)))) {

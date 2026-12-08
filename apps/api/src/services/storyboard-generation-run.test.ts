@@ -18,6 +18,7 @@ import { exportProject } from "./export-service.js"
 import { importProject } from "./import-service.js"
 import { reRenderPage } from "./page-edit-service.js"
 import { createStoryboardGenerationRun, readStoryboardGenerationPlan } from "./storyboard-generation-run.js"
+import { readSkippedPageIds, writeSkippedPageIds } from "./page-skips.js"
 
 let root: string, promptsDir: string, configPath: string
 let variant = ""
@@ -140,6 +141,29 @@ it("AC-17: AC-20: diagnostic proof rejects changed selection, cancellation and d
       controller.abort(new Error("run cancelled"))
       expect(() => run.verifyCurrent(pageId)).toThrow("run cancelled")
     } finally { run.discard(); trial.discard() }
+  })
+  expect(calls).toHaveLength(2)
+})
+
+it("AC-17: AC-20: ordinary scoped proof is eligible but explicit replacement consent is never acknowledged as reuse", async () => {
+  await reRenderPage(options())
+  read(storage => {
+    const snapshot = readStoryboardProtection(storage, label, root, configPath, promptsDir)
+    const consent = { action: "stage" as const, inputReceipt: snapshot.inputReceipt, pages: [snapshot.pages[0]], sectionIds: [] }
+    const request = { pageId, origin: { kind: "stage" as const, scope: "page" as const }, sectionIds: [] }
+    const make = (extra: Partial<Parameters<typeof createStoryboardGenerationRun>[0]>) => createStoryboardGenerationRun({ ...options(), storage, snapshot, ...extra })
+    const ordinary = make({ requests: [request] })
+    const targeted = make({ requests: [{ ...request, consent }] })
+    const whole = make({ consent })
+    const outside = make({ requests: [] })
+    const switching = make({ snapshot: { ...snapshot, layoutSwitch: true } })
+    try {
+      expect(ordinary.verifyCurrent(pageId)).toBe(true)
+      expect(targeted.verifyCurrent(pageId)).toBe(false)
+      expect(whole.verifyCurrent(pageId)).toBe(false)
+      expect(outside.verifyCurrent(pageId)).toBe(false)
+      expect(switching.verifyCurrent(pageId)).toBe(false)
+    } finally { for (const run of [ordinary, targeted, whole, outside, switching]) run.discard() }
   })
   expect(calls).toHaveLength(2)
 })
@@ -516,8 +540,8 @@ it("AC-17: AC-20a: AC-20c: AC-20f: AC-28: HTTP section actions use fresh transpo
     })
     expect(response.status, await response.text()).toBe(200)
   }
-  const runStage = () => createStageRunner().run(label, { booksDir: root, promptsDir, configPath,
-    credentials: { custom: { baseUrl } }, fromStage: "storyboard", toStage: "storyboard" }, { emit: () => {} })
+  const runStage = (restorePageIds?: string[]) => createStageRunner().run(label, { booksDir: root, promptsDir, configPath,
+    credentials: { custom: { baseUrl } }, fromStage: "storyboard", toStage: "storyboard", restorePageIds }, { emit: () => {} })
   try {
     await requestFresh("section-rerender")
     await requestFresh("activity-regenerate")
@@ -535,6 +559,19 @@ it("AC-17: AC-20a: AC-20c: AC-20f: AC-28: HTTP section actions use fresh transpo
     expect(requestedSections).toHaveLength(3)
     expect(output()).toEqual(accepted)
     expect(read(storage => storage.getNodeVersionFingerprint())).toEqual(versions)
+    // Metadata-only retry acknowledgement must work even though B1 selects no
+    // render work. It cannot manufacture another rendering/evidence/cache row.
+    read(storage => writeSkippedPageIds(storage, [pageId, "outside-window"]))
+    const beforeRetry = read(storage => storage.getNodeVersionFingerprint(["page-skips"]))
+    const skipVersion = read(storage => storage.getSelectedNodeVersion("page-skips", "book"))!
+    await runStage([pageId])
+    expect(requestedSections).toHaveLength(3)
+    expect(output()).toEqual(accepted)
+    expect(read(storage => readSkippedPageIds(storage))).toEqual(["outside-window"])
+    expect(read(storage => storage.getSelectedNodeVersion("page-skips", "book"))).toBe(skipVersion + 1)
+    expect(read(storage => storage.getNodeVersionFingerprint(["page-skips"]))).toEqual(beforeRetry)
+    await runStage([pageId])
+    expect(read(storage => storage.getSelectedNodeVersion("page-skips", "book"))).toBe(skipVersion + 1)
   } finally {
     server.closeAllConnections()
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))

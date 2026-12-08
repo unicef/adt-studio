@@ -476,7 +476,6 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
               )
               if (opts.log && onLog) {
                 onLog({
-                  params: { ...callParams },
                   requestId,
                   params: cacheParams(),
                   timestamp: new Date().toISOString(),

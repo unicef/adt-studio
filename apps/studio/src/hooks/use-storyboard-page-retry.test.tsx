@@ -23,7 +23,7 @@ function mount(id = "p1", running = false) {
 beforeEach(() => {
   vi.resetAllMocks()
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  calls.status.mockResolvedValue({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [page("p1", "manual"), page("p2", "unknown"), page("p3", "ai")], workCount: 1 } })
+  calls.status.mockResolvedValue({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [page("p1", "manual"), page("p2", "unknown"), page("p3", "ai")], workCount: 1, workPageIds: ["p3"] } })
 })
 afterEach(() => { cleanup(); client.clear() })
 it.each(["p1", "p2"])("SB-AC-3; SB-AC-4: retry %s uses only its default-off group and frozen consent", async id => {
@@ -70,6 +70,14 @@ it("SB-AC-5: same-run resume supplies no new consent; server retains the origina
 it("SB-AC-3: AI retry requires no replacement dialog", async () => {
   mount("p3"); fireEvent.click(screen.getByText("Retry page"))
   await waitFor(() => expect(calls.resume).toHaveBeenCalledExactlyOnceWith(["p3"], undefined))
+  expect(screen.queryByRole("dialog")).toBeNull()
+})
+
+it("AC-17: AC-27g: current AI retry acknowledges zero generation work without replacement permission", async () => {
+  calls.status.mockResolvedValue({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [page("p3", "ai")], workCount: 0, workPageIds: [] } })
+  mount("p3"); fireEvent.click(screen.getByText("Retry page"))
+  await waitFor(() => expect(calls.resume).toHaveBeenCalledExactlyOnceWith(["p3"], undefined))
+  expect(calls.error).not.toHaveBeenCalled()
   expect(screen.queryByRole("dialog")).toBeNull()
 })
 

@@ -2,6 +2,8 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { z } from "zod"
+import { createProviderRegistry } from "@adt/llm"
 import { createBookStorage } from "@adt/storage"
 import { PageSectioningOutput, type AppConfig } from "@adt/types"
 import { captureFixedStoryboardGeneration, captureReflowableStoryboardGeneration, fingerprintStoryboardReviewAssets, fingerprintStoryboardTemplate } from "./storyboard-generation-service.js"
@@ -54,6 +56,40 @@ it("AC-18: selected prompt contents override paths/history; effective model sett
   expect(capture(temperature).recipe.signature).not.toBe(first.signature)
   const model = config(); model.default_model = "openai:gpt-4.1"
   expect(capture(model).recipe.signature).not.toBe(first.signature)
+})
+
+it("AC-18: recipes bind effective render, answer and independent review inference settings without transport", () => {
+  const transport = vi.fn(() => { throw new Error("Recipe must not generate") })
+  const registry = createProviderRegistry().register({ manifest: {
+    id: "fixture", displayName: "Fixture", modalities: ["structured-text"], credentialFields: [],
+    capabilities: { "structured-text": { strategies: ["native-schema"], recursiveSchemas: true, imageInput: true, temperature: true,
+      reasoningEfforts: [{ models: ".*", efforts: ["low", "high"], default: "low" }] } },
+  }, credentialSchema: z.object({}), cacheFingerprint: () => ({ adapterVersion: "fixture" }),
+  createStructuredTextBackend: () => ({ generateStructured: transport }) }).freeze()
+  const webAssetsDir = path.join(root, "assets"); fs.mkdirSync(webAssetsDir)
+  fs.writeFileSync(path.join(promptsDir, "answer.liquid"), "Answer")
+  fs.writeFileSync(path.join(promptsDir, "review.liquid"), "Review")
+  const configured: AppConfig = { ...config(), default_model: "fixture:render", default_reasoning_effort: "low",
+    visual_review: { model: "fixture:review", reasoning_effort: "low" },
+    render_strategies: { llm: { render_type: "activity", config: { prompt: "render", answer_prompt: "answer",
+      visual_refinement: { enabled: true, prompt: "review" } } } } }
+  const recipe = (appConfig: AppConfig) => captureReflowableStoryboardGeneration({ storage, label: "book", pageId: "p1",
+    config: appConfig, booksDir: root, promptsDir, webAssetsDir, registry }).recipe
+  const original = recipe(configured)
+  const renderEffort = structuredClone(configured); renderEffort.default_reasoning_effort = "high"
+  expect(recipe(renderEffort).signature).not.toBe(original.signature)
+  const clamped = structuredClone(renderEffort); clamped.default_reasoning_effort = "max"
+  expect(recipe(clamped)).toEqual(recipe(renderEffort))
+  const strategy = structuredClone(configured); strategy.render_strategies!.llm.config!.reasoning_effort = "high"
+  expect(recipe(strategy)).toEqual(recipe(renderEffort))
+  const reviewEffort = structuredClone(configured); reviewEffort.visual_review!.reasoning_effort = "high"
+  expect(recipe(reviewEffort).signature).not.toBe(original.signature)
+  const reviewModel = structuredClone(configured); reviewModel.visual_review!.model = "fixture:other-review"
+  expect(recipe(reviewModel).signature).not.toBe(original.signature)
+  const disabledReview = structuredClone(reviewModel); disabledReview.render_strategies!.llm.config!.visual_refinement!.enabled = false
+  const sameDisabled = structuredClone(disabledReview); sameDisabled.visual_review = configured.visual_review
+  expect(recipe(disabledReview)).toEqual(recipe(sameDisabled))
+  expect(transport).not.toHaveBeenCalled(); expect(fetch).not.toHaveBeenCalled()
 })
 
 it("AC-18: actual image bytes and shared page references participate without version-only invalidation", () => {
