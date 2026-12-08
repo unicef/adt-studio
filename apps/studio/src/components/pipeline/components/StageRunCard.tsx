@@ -1,6 +1,6 @@
 import { type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import { ArrowRight, Check, Loader2, Minus, Play, RotateCcw, X, XCircle } from "lucide-react"
+import { AlertTriangle, ArrowRight, Check, Loader2, Minus, Play, RotateCcw, X, XCircle } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -150,6 +150,8 @@ export function StageRunCard({
               const [firstWarning] = stepWarnings(key)
               const warningText = firstWarning ? describeStepWarning(firstWarning, i18n).summary : undefined
               const isDone = state === "done"
+              // Finished, but something is left to check: the row must not read as a clean success.
+              const hasWarning = isDone && warningText !== undefined
               const isSkipped = state === "skipped"
               const isError = state === "error"
               const hasPages = progress?.page != null && progress?.totalPages != null && progress.totalPages > 0
@@ -169,7 +171,7 @@ export function StageRunCard({
               )
 
               return (
-                <div key={key}>
+                <div key={key} data-step={key}>
                   <div
                     className={cn(
                       "flex items-center gap-2.5 text-xs whitespace-nowrap min-w-0",
@@ -184,7 +186,12 @@ export function StageRunCard({
                               : "text-muted-foreground/50",
                     )}
                   >
-                    {isDone ? (
+                    {hasWarning ? (
+                      <AlertTriangle
+                        className="w-4 h-4 text-amber-500 shrink-0"
+                        aria-label={t`Completed with a warning`}
+                      />
+                    ) : isDone ? (
                       <Check className="w-4 h-4 text-green-500 shrink-0" />
                     ) : isSkipped ? (
                       <Minus
@@ -214,8 +221,8 @@ export function StageRunCard({
                   {isError && errorMsg && (
                     <p className="text-[10px] text-red-400 pl-6 truncate" title={errorMsg}>{errorMsg}</p>
                   )}
-                  {isDone && warningText && (
-                    <p className="text-[10px] text-amber-600 pl-6 truncate" title={warningText}>{warningText}</p>
+                  {hasWarning && (
+                    <p className="text-[10px] leading-snug text-amber-600 pl-6 break-words">{warningText}</p>
                   )}
                 </div>
               )
