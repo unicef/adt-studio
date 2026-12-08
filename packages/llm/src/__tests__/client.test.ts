@@ -159,6 +159,28 @@ describe("effective inference recipe parity", () => {
     expect(supported.generate).not.toHaveBeenCalled()
   })
 
+  it.each<Partial<GenerateObjectOptions>>([{ recursiveSchema: true }, { looseSchema: true }, { mode: "json" }])(
+    "AC-18: binds supported temperature and executed schema strategy for %j", async traits => {
+      const fake = makeRegistry({ recursiveSchemas: false, temperature: true,
+        inferenceOptionsFor: (_operation, _model, _options, strategy) => ({ providerOptions: { strategy } }) })
+      const options = { modelId: "fake:fake-1", registry: fake.registry }
+      const input = { schema, messages, temperature: 0.2, ...traits }
+      const fingerprint = fingerprintStructuredTextRequest(options, input)
+      expect(fingerprint).not.toBe(fingerprintStructuredTextRequest(options, { ...input, temperature: 0.7 }))
+      expect(fingerprint).not.toBe(fingerprintStructuredTextRequest(options, { schema, temperature: 0.2 }))
+      expect(fake.generate).not.toHaveBeenCalled()
+      await createLLMModel({ ...options, logLevel: "silent" }).generateObject(input)
+      const actual = fake.requests[0]!
+      expect(actual.strategy).toBe("json-mode")
+      expect(actual.temperature).toBe(0.2)
+      expect(actual.providerOptions).toEqual({ strategy: "json-mode" })
+      expect(fingerprint).toBe(computeCacheHash({ identity: computeCacheKeyV2({ providerId: "fake", modelId: "fake-1",
+        fingerprint: { adapterVersion: "fake-1" }, operation: "structured-text", messages: [], schema,
+        structuredOutputStrategy: actual.strategy, temperature: actual.temperature, providerOptions: actual.providerOptions }),
+      timeoutMs: actual.timeoutMs }))
+    },
+  )
+
   it("AC-18: includes adapter-normalized options in both recipe and executed cache identity", async () => {
     const fake = makeRegistry({
       reasoningEfforts,
