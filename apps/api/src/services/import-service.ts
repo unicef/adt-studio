@@ -7,6 +7,7 @@ import { renderPdfCover } from "@adt/pdf"
 import { openBookDb } from "@adt/storage"
 import { getBook, type BookSummary } from "./book-service.js"
 import { PROJECT_IDENTITY_FILE } from "./project-identity.js"
+import { pickedLanguage } from "./picked-language.js"
 import { ADT_IMPORT_CURRENT_FILE } from "./adt-import/source.js"
 import {
   ArchiveSafetyError,
@@ -189,7 +190,7 @@ function readDbMetadata(dbPath: string): DbMetadata {
   return { title, authors, publisher, languageCode, pageCount, validationError, validationCorrupt, stages }
 }
 
-export function previewImport(zipBuffer: Buffer): ImportPreview {
+export function previewImport(zipBuffer: Buffer, configPath?: string): ImportPreview {
   const filePaths = listArchivePaths(zipBuffer)
 
   const dbEntry = findEntry(filePaths, ".db")
@@ -199,8 +200,9 @@ export function previewImport(zipBuffer: Buffer): ImportPreview {
 
   const pdfEntry = findEntry(filePaths, ".pdf")
   // Only the database and the source PDF are needed for the preview.
+  const configEntry = filePaths.includes("config.yaml") ? "config.yaml" : null
   const entries = asInvalidArchive(() =>
-    readArchiveEntries(zipBuffer, pdfEntry ? [dbEntry, pdfEntry] : [dbEntry]),
+    readArchiveEntries(zipBuffer, [dbEntry, ...(pdfEntry ? [pdfEntry] : []), ...(configEntry ? [configEntry] : [])]),
   )
   const imageCount = filePaths.filter((p) => p.startsWith("images/") && !p.endsWith("/")).length
   const videoCount = filePaths.filter((p) => p.startsWith("videos/") && !p.endsWith("/")).length
@@ -219,6 +221,8 @@ export function previewImport(zipBuffer: Buffer): ImportPreview {
   try {
     fs.writeFileSync(tmpDbPath, entries[dbEntry])
     const { validationCorrupt: _, ...meta } = readDbMetadata(tmpDbPath)
+    const picked = pickedLanguage(configEntry ? new TextDecoder().decode(entries[configEntry]) : null, configPath)
+    if (picked) meta.languageCode = picked
 
     return {
       label: safeLabel,

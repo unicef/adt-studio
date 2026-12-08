@@ -47,6 +47,10 @@ msgstr "? Усі видобуті дані буде видалено, і цю д
 msgid ".zip → added as-is"
 msgstr ".zip → додається без змін"
 
+#. placeholder {0}: label(x.q, x.value)
+msgid "“{0}”"
+msgstr "«{0}»"
+
 msgid "“{title}” is shared"
 msgstr "Книга «{title}» тепер у спільному доступі"
 
@@ -76,8 +80,8 @@ msgstr "(типово)"
 msgid "(empty)"
 msgstr "(порожньо)"
 
-msgid "(my guess)"
-msgstr "(моє припущення)"
+msgid "(my guess, selected)"
+msgstr "(моє припущення, вибрано)"
 
 msgid "(no instruction text)"
 msgstr "(немає тексту вказівки)"
@@ -97,6 +101,10 @@ msgstr "(ця секція)"
 
 msgid "(your pick)"
 msgstr "(ваш вибір)"
+
+#. placeholder {0}: group.count
+msgid "{0, plural, one {(# time)} other {(# times)}}"
+msgstr "{0, plural, one {(# раз)} few {(# рази)} many {(# разів)} other {(# раза)}}"
 
 #. placeholder {0}: books.length
 msgid "{0, plural, one {# book in your library} other {# books in your library}}"
@@ -172,10 +180,6 @@ msgstr "{0, plural, one {# книга у спільному доступі ви�
 msgid "{0, plural, one {# stage} other {# stages}}"
 msgstr "{0, plural, one {# етап} few {# етапи} many {# етапів} other {# етапу}}"
 
-#. placeholder {0}: llmSteps.length
-msgid "{0, plural, one {# task inherits this model} other {# tasks inherit this model}}"
-msgstr "{0, plural, one {# задача успадковує цю модель} few {# задачі успадковують цю модель} many {# задач успадковують цю модель} other {# задачі успадковує цю модель}}"
-
 #. placeholder {0}: reader.commentCount
 msgid "{0, plural, one {comment} other {comments}}"
 msgstr "{0, plural, one {коментар} few {коментарі} many {коментарів} other {коментаря}}"
@@ -199,10 +203,6 @@ msgstr "{0, plural, =1 {Тип завдання цієї сторінки при
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Переглянути # коментар} few {Переглянути # коментарі} many {Переглянути # коментарів} other {Переглянути # коментаря}}"
-
-#. placeholder {0}: steps.length
-msgid "{0, plural, one {Used by # task} other {Used by # tasks}}"
-msgstr "{0, plural, one {Використовується в # задачі} few {Використовується в # задачах} many {Використовується в # задачах} other {Використовується в # задачі}}"
 
 #. placeholder {0}: lockedLang.name
 msgid "{0} — type country or Enter for base"
@@ -326,10 +326,6 @@ msgstr "{0} зобр."
 msgid "{0} is ready to read."
 msgstr "Книга «{0}» готова до читання."
 
-#. placeholder {0}: run.name
-msgid "{0} is set up"
-msgstr "Книгу «{0}» налаштовано"
-
 #. placeholder {0}: reviewCounts.needsAttention
 msgid "{0} issue/issues"
 msgstr "Проблем: {0}"
@@ -364,7 +360,6 @@ msgstr "Нових коментарів: {0}"
 
 #. placeholder {0}: String(filteredQuizzes.length)
 #. placeholder {0}: at + 1
-#. placeholder {0}: index + 1
 #. placeholder {1}: String(displayQuizzes.length)
 #. placeholder {1}: options.length
 #. placeholder {1}: pages.length
@@ -518,9 +513,20 @@ msgstr "Знайдено: {activityTotal}, класифікувати не по�
 msgid "{availableCount} more you can generate after import:"
 msgstr "Ще {availableCount} можна згенерувати після імпорту:"
 
+msgid "{changeCount, plural, one {# model change} other {# model changes}}"
+msgstr "{changeCount, plural, one {# зміна моделей} few {# зміни моделей} many {# змін моделей} other {# зміни моделей}}"
+
 #. placeholder {0}: items.length
 msgid "{classifiedCount} of {0} classified"
 msgstr "Класифіковано {classifiedCount} із {0}"
+
+#. placeholder {0}: items.length
+msgid "{classifiedCount} of {0} confirmed"
+msgstr "Підтверджено: {classifiedCount} із {0}"
+
+#. placeholder {0}: items.length
+msgid "{classifiedCount} of {0} reviewed"
+msgstr "Переглянуто: {classifiedCount} із {0}"
 
 msgid "{clock} elapsed · usually 1 to 5 minutes"
 msgstr "Минуло {clock} · зазвичай від 1 до 5 хвилин"
@@ -642,6 +648,9 @@ msgstr "{imageCount, plural, one {Буде перекладено # зображ
 msgid "{imageCount} images"
 msgstr "Зображень: {imageCount}"
 
+msgid "{inheritCount, plural, one {# task inherits it} other {# tasks inherit it}}"
+msgstr "{inheritCount, plural, one {Успадковує # завдання} few {Успадковують # завдання} many {Успадковують # завдань} other {Успадковують # завдання}}"
+
 msgid "{inProgress, plural, one {# in progress} other {# in progress}}"
 msgstr "{inProgress, plural, one {# у роботі} few {# у роботі} many {# у роботі} other {# у роботі}}"
 
@@ -687,6 +696,12 @@ msgstr "Бракує результатів перекладу: {missingForCurre
 msgid "{missingForCurrentStage} speech outputs are missing. Re-run to generate the missing items."
 msgstr "Бракує результатів озвучення: {missingForCurrentStage}. Запустіть знову, щоб згенерувати відсутні."
 
+msgid "{model} does not support a reasoning effort setting. Use the default."
+msgstr "{model} не підтримує налаштування рівня міркувань. Використовуйте типовий."
+
+msgid "{model} does not support the {level} effort. Choose another level."
+msgstr "{model} не підтримує рівень міркувань «{level}». Виберіть інший рівень."
+
 msgctxt "pending changes"
 msgid "{n, plural, one {# entry} other {# entries}}"
 msgstr "{n, plural, one {# пункт} few {# пункти} many {# пунктів} other {# пункту}}"
@@ -711,6 +726,21 @@ msgctxt "pending changes"
 msgid "{n, plural, one {# translation} other {# translations}}"
 msgstr "{n, plural, one {# переклад} few {# переклади} many {# перекладів} other {# перекладу}}"
 
+#. placeholder {0}: i18n._(term)
+msgid "{name} ({0})"
+msgstr "{name} ({0})"
+
+msgid "{name} ({term})"
+msgstr "{name} ({term})"
+
+msgid "{name} says:"
+msgstr "{name} каже:"
+
+#. placeholder {0}: fill.n
+#. placeholder {1}: fill.total
+msgid "{name}, screen {0} of {1}"
+msgstr "{name}, екран {0} із {1}"
+
 msgid "{name}: {setTo}"
 msgstr "{name}: {setTo}"
 
@@ -729,8 +759,8 @@ msgstr "{pageCount, plural, one {# сторінка · прочитано} few {
 msgid "{pageCount, plural, one {# page · reading} other {# pages · reading}}"
 msgstr "{pageCount, plural, one {# сторінка · читаю} few {# сторінки · читаю} many {# сторінок · читаю} other {# сторінки · читаю}}"
 
-msgid "{pageCount, plural, one {Pick the pages to convert. The only page is selected.} other {Pick the pages to convert. All # are selected.}}"
-msgstr "{pageCount, plural, =1 {Виберіть сторінки для конвертування. Вибрано єдину сторінку.} one {Виберіть сторінки для конвертування. Вибрано всі #.} few {Виберіть сторінки для конвертування. Вибрано всі #.} many {Виберіть сторінки для конвертування. Вибрано всі #.} other {Виберіть сторінки для конвертування. Вибрано всі #.}}"
+msgid "{pageCount, plural, one {The only page is selected.} other {All # pages are selected.}}"
+msgstr "{pageCount, plural, =1 {Вибрано єдину сторінку.} one {Вибрано всі сторінки: #.} few {Вибрано всі # сторінки.} many {Вибрано всі # сторінок.} other {Вибрано всі сторінки: #.}}"
 
 msgid "{pageCount, plural, one {The only page} other {All # pages}}"
 msgstr "{pageCount, plural, =1 {Єдина сторінка} one {Усі сторінки (#)} few {Усі # сторінки} many {Усі # сторінок} other {Усі # сторінки}}"
@@ -829,6 +859,9 @@ msgstr "{set} із {total}"
 msgid "{settled} of {total}"
 msgstr "{settled} із {total}"
 
+msgid "{shown} of {total}"
+msgstr "{shown} із {total}"
+
 msgid "{source} + {outputs} {outputs, plural, one {translation} other {translations}}"
 msgstr "Мова: {source} + {outputs} {outputs, plural, one {переклад} few {переклади} many {перекладів} other {перекладу}}"
 
@@ -912,6 +945,9 @@ msgstr "{toggleShortcut} — відкрити/закрити"
 msgid "{total, plural, one {# comment waiting} other {# comments waiting}}"
 msgstr "{total, plural, one {# коментар чекає} few {# коментарі чекають} many {# коментарів чекає} other {# коментаря чекає}}"
 
+msgid "{total, plural, one {# model setting} other {# model settings}}"
+msgstr "{total, plural, one {# налаштування моделі} few {# налаштування моделей} many {# налаштувань моделей} other {# налаштування моделей}}"
+
 msgid "{total} here"
 msgstr "Тут: {total}"
 
@@ -992,17 +1028,17 @@ msgstr "<0>Книга з назвою «{0}» вже є.</0> <1>Виберіть
 msgid "<0>Done.</0> “{name}” is set up and split into parts. Open it to share the parts; each person converts their own pages."
 msgstr "<0>Готово.</0> Книгу «{name}» налаштовано й розділено на частини. Відкрийте її, щоб поділитися частинами; кожен конвертує свої сторінки."
 
-msgid "<0>Done.</0> “{name}” is set up, but I couldn't start the conversion. Start it from the book page."
-msgstr "<0>Готово.</0> Книгу «{name}» налаштовано, але запустити конвертування не вдалося. Запустіть його зі сторінки книги."
+msgid "<0>Done.</0> “{name}” is set up, but I couldn't get its pages ready. You can do it from the book page."
+msgstr "<0>Готово.</0> Книгу «{name}» налаштовано, але підготувати її сторінки не вдалося. Це можна зробити зі сторінки книги."
 
-msgid "<0>Done.</0> “{name}” is set up. I've started making its first pages; open the book to follow along."
-msgstr "<0>Готово.</0> Книгу «{name}» налаштовано. Я вже створюю її перші сторінки; відкрийте книгу, щоб стежити за перебігом."
+msgid "<0>Done.</0> “{name}” is set up. Open it to start the conversion."
+msgstr "<0>Готово.</0> Книгу «{name}» налаштовано. Відкрийте її, щоб запустити конвертування."
 
 msgid "<0>Done.</0> “{name}” is set up. Set up an AI provider in Settings, then start the conversion from the book page."
 msgstr "<0>Готово.</0> Книгу «{name}» налаштовано. Підключіть постачальника ШІ в налаштуваннях, а потім запустіть конвертування зі сторінки книги."
 
-msgid "<0>Drop a PDF and I'll read it.</0> Together we pick the best settings for this book; the conversion starts only after you set it up."
-msgstr "<0>Перетягніть сюди PDF, і я його прочитаю.</0> Разом ми виберемо найкращі налаштування для цієї книги; конвертування почнеться лише після того, як ви її налаштуєте."
+msgid "<0>Drop a PDF and I'll read it.</0> Together we pick the best settings for this book; nothing is converted until you start it from the book page."
+msgstr "<0>Перетягніть сюди PDF, і я його прочитаю.</0> Разом ми виберемо найкращі налаштування для цієї книги; нічого не буде конвертовано, доки ви не запустите це зі сторінки книги."
 
 msgid "<0>Each page stands on its own.</0> I didn't find pictures running across two pages, so every PDF page becomes one screen."
 msgstr "<0>Кожна сторінка самостійна.</0> Я не бачу зображень, що займають дві сторінки, тож кожна сторінка PDF стає одним екраном."
@@ -1010,23 +1046,23 @@ msgstr "<0>Кожна сторінка самостійна.</0> Я не бач�
 msgid "<0>Got it.</0> The PDF opens fine, so let's set it up."
 msgstr "<0>Файл отримано.</0> PDF відкривається без проблем, тож налаштуймо книгу."
 
-msgid "<0>Hi! I'm the {name}.</0> Before a book is converted, I help you set it up: I read your PDF and we pick the best settings for it together. For now I help only here, when you add a book; later I'll help in other parts of ADT Studio too."
-msgstr "<0>Вітаю! Я — {name}.</0> Перш ніж книгу буде конвертовано, я допомагаю її налаштувати: читаю ваш PDF, і ми разом вибираємо для неї найкращі налаштування. Поки що я допомагаю лише тут, коли ви додаєте книгу; згодом допомагатиму і в інших частинах ADT Studio."
-
 msgid "<0>I couldn't open this PDF.</0> It may be damaged. Export it again, or choose another file."
 msgstr "<0>Не вдалося відкрити цей PDF.</0> Можливо, його пошкоджено. Експортуйте його ще раз або виберіть інший файл."
 
 msgid "<0>I couldn't set up the book.</0> <1>Nothing was saved and your choices are kept.</1>"
 msgstr "<0>Не вдалося налаштувати книгу.</0> <1>Нічого не збережено, але вибрані вами налаштування залишилися.</1>"
 
-msgid "<0>I start by reading.</0> Even a long book stays quick, because I only look at a sample of its pages."
-msgstr "<0>Я починаю з читання.</0> Навіть велика книга не забере багато часу, бо я переглядаю лише частину її сторінок."
+msgid "<0>I'd go with {layout}.</0>"
+msgstr "<0>Раджу макет «{layout}».</0>"
 
-msgid "<0>Nothing here is final.</0> You can change the settings later in the editor, except the few I mark as fixed once the book is set up."
-msgstr "<0>Тут немає нічого остаточного.</0> Налаштування можна змінити пізніше в редакторі — крім кількох, які я позначаю як незмінні після налаштування книги."
+msgid "<0>I'd go with {layout}.</0> Both fit your book about as well; this one is my default."
+msgstr "<0>Раджу макет «{layout}».</0> Обидва підходять вашій книзі приблизно однаково; цей я пропоную типово."
 
-msgid "<0>Ready when you are.</0> I check the PDF opens before we start, so a damaged or password-protected file is caught right away."
-msgstr "<0>Почнемо, коли будете готові.</0> Перед початком я перевіряю, чи відкривається PDF, тож пошкоджений або захищений паролем файл буде виявлено одразу."
+msgid "<0>I'd go with {layout}</0> because you said {list}."
+msgstr "<0>Раджу макет «{layout}»,</0> бо ви відповіли: {list}."
+
+msgid "<0>I'd go with {layout}</0> since it fits more of your pages ({count} of {body})."
+msgstr "<0>Раджу макет «{layout}»,</0> бо він підходить більшій кількості ваших сторінок ({count} із {body})."
 
 msgid "<0>Some pictures run across two pages.</0> So I'll join each pair of facing pages into one screen, and those pictures stay whole."
 msgstr "<0>Деякі зображення займають дві сторінки.</0> Тому я об'єднаю сторінки кожного розвороту в один екран, і ці зображення залишаться цілими."
@@ -1037,14 +1073,14 @@ msgstr "<0>Розділення на частини.</0> Книгу буде н�
 msgid "<0>That file isn't a PDF.</0> Choose a PDF and I'll read it."
 msgstr "<0>Цей файл — не PDF.</0> Виберіть PDF, і я його прочитаю."
 
-msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; the conversion starts after that."
-msgstr "<0>Ось і всі налаштування.</0> Дайте книзі назву, і я її налаштую; після цього почнеться конвертування."
-
 msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; with Split, each person converts their own pages."
 msgstr "<0>Ось і всі налаштування.</0> Дайте книзі назву, і я її налаштую; у режимі розділення кожен конвертує свої сторінки."
 
 msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; you start the conversion from the book page once an AI provider is set up."
 msgstr "<0>Ось і всі налаштування.</0> Дайте книзі назву, і я її налаштую; конвертування ви запустите зі сторінки книги, коли буде налаштовано постачальника ШІ."
+
+msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; you start the conversion from the book page."
+msgstr "<0>Ось і всі налаштування.</0> Дайте книзі назву, і я її налаштую; конвертування ви запустите зі сторінки книги."
 
 msgid "<0>The sharing service isn't answering.</0> Readers may not reach the link, and new feedback shows up once it's back."
 msgstr "<0>Служба спільного доступу не відповідає.</0> Можливо, читачі не можуть відкрити посилання, а нові відгуки з'являться, коли служба знову запрацює."
@@ -1055,14 +1091,14 @@ msgstr "<0>Це велика книга (сторінок: {pageCount}).</0> К�
 msgid "<0>This PDF is password-protected.</0> Remove the password, or choose another file."
 msgstr "<0>Цей PDF захищено паролем.</0> Зніміть пароль або виберіть інший файл."
 
-msgid "<0>You stay in charge.</0> I read your book twice, looking at it a different way each time: when both readings agree I'm sure and you just confirm; when they don't, I ask you instead of guessing."
-msgstr "<0>Вирішуєте ви.</0> Я читаю вашу книгу двічі, щоразу дивлячись на неї по-іншому: коли обидва прочитання збігаються, сумнівів немає, і вам залишається лише підтвердити; коли ні — я запитую вас, а не вгадую."
-
 msgid "<0>Your book is in {name}.</0> I'll keep it in {name}."
 msgstr "<0>Мова вашої книги — {name}.</0> Я залишу її без змін."
 
 msgid "<0>Your book is in {name}.</0> I'll make it in {chosen}, without translating it."
 msgstr "<0>Мова вашої книги — {name}.</0> Я підготую її у варіанті «{chosen}», не перекладаючи."
+
+msgid "<0>Your book is in {name}.</0> Which variety is it? Pick one below: it sets the spelling and the voices."
+msgstr "<0>Мова вашої книги: {name}.</0> Який це варіант? Виберіть нижче: від нього залежать правопис і голоси."
 
 msgid "<0>Your book is laid out in pairs:</0> a page of words faces a page of picture. So I'll keep each pair together on one screen."
 msgstr "<0>Сторінки вашої книги утворюють пари:</0> сторінка з текстом навпроти сторінки із зображенням. Тому я залишу кожну пару разом на одному екрані."
@@ -1175,6 +1211,9 @@ msgstr "А → Я"
 msgid "A balanced glossary for most books."
 msgstr "Збалансований глосарій для більшості книг."
 
+msgid "A blank is written in the wrong format"
+msgstr "Пропуск записано в неправильному форматі"
+
 msgid "A book is still being shared, or sharing is still being set up. Quitting stops it partway — you can start it again next time."
 msgstr "Ще триває надання спільного доступу до книги або його налаштування. Якщо вийти зараз, процес зупиниться на півдорозі — наступного разу його можна буде почати знову."
 
@@ -1183,6 +1222,21 @@ msgstr "Книга з такою назвою вже існує."
 
 msgid "A caption under a photo doesn't count."
 msgstr "Підпис під фотографією не рахується."
+
+msgid "A card has no accessible name or can’t be used with a keyboard"
+msgstr "Картка не має доступної назви або не працює з клавіатури"
+
+msgid "A checkbox has no group name"
+msgstr "Прапорець не має назви групи"
+
+msgid "A checkbox isn’t inside its label"
+msgstr "Прапорець не розміщено всередині його підпису"
+
+msgid "A choice button has no group name"
+msgstr "Перемикач вибору не має назви групи"
+
+msgid "A choice button isn’t inside its label"
+msgstr "Перемикач вибору не розміщено всередині його підпису"
 
 msgid "A close, long-term relationship between two different species, often benefiting both."
 msgstr "Тісний і тривалий зв'язок між двома різними видами, часто корисний для обох."
@@ -1196,26 +1250,29 @@ msgstr "Код задано, але не на цьому комп'ютері. С
 msgid "A comment you pick opens here, next to its page."
 msgstr "Вибраний коментар відкриється тут, поруч зі своєю сторінкою."
 
+msgid "A drop zone has no accessible name"
+msgstr "Зона перетягування не має доступної назви"
+
 msgid "A few maps, charts or diagrams."
 msgstr "Кілька карт, діаграм чи схем."
 
 msgid "A few maps, charts, diagrams or labelled drawings."
 msgstr "Кілька карт, діаграм, схем чи малюнків із підписами."
 
-msgid "A few pages have questions, blanks, matching or tick boxes."
-msgstr "На кількох сторінках є запитання, пропуски, завдання на відповідність або клітинки для позначок."
-
 msgid "A few quick choices, one at a time: the kind of book, its language, how the pages look, which pages to convert."
 msgstr "Кілька швидких рішень, одне за одним: тип книги, її мова, вигляд сторінок, які сторінки конвертувати."
 
-msgid "A few seconds of reading, then one choice at a time"
-msgstr "Кілька секунд читання, а далі — рішення одне за одним"
+msgid "A few quick questions and I'll pick."
+msgstr "Кілька швидких запитань — і я виберу."
 
 msgid "A few seconds. I look at some pages to understand what kind of book it is. Nothing is converted yet."
 msgstr "Кілька секунд. Я переглядаю деякі сторінки, щоб зрозуміти, що це за книга. Поки що нічого не конвертується."
 
 msgid "A few spreads in a single book"
 msgstr "Кілька розворотів у книзі з окремими сторінками"
+
+msgid "A field has no accessible name"
+msgstr "Поле не має доступної назви"
 
 msgid "A figure of speech that describes one thing as if it were another to draw a comparison."
 msgstr "Художній засіб, який описує одну річ так, ніби вона є іншою, щоб їх порівняти."
@@ -1322,6 +1379,9 @@ msgstr "Секція з текстом у виділеній рамці."
 msgid "A select-all-that-apply activity where the learner can choose more than one option per question."
 msgstr "Завдання «виберіть усе, що підходить», у якому на кожне запитання можна вибрати кілька варіантів."
 
+msgid "A sentence isn’t fully split into selectable words"
+msgstr "Речення не повністю поділено на слова, які можна вибрати"
+
 msgid "A separator page between sections."
 msgstr "Сторінка-розділювач між розділами книги."
 
@@ -1346,9 +1406,6 @@ msgstr "Конкретна URL-адреса, за якою можна зверн
 msgid "A story"
 msgstr "Художня книга"
 
-msgid "A story with a quiz at the end, a guide with a short check."
-msgstr "Художня книга з тестом наприкінці, посібник із короткою перевіркою знань."
-
 msgid "A story with characters and events that stand for a deeper, often moral, meaning."
 msgstr "Розповідь, у якій персонажі й події уособлюють глибший, часто моральний, зміст."
 
@@ -1370,8 +1427,17 @@ msgstr "Системне сповіщення, коли вікно перебу�
 msgid "A table-filling activity."
 msgstr "Завдання на заповнення таблиці."
 
+msgid "A text box has no accessible name"
+msgstr "Текстове поле не має доступної назви"
+
 msgid "A true or false activity."
 msgstr "Завдання «Правда чи неправда»."
+
+msgid "A true-or-false answer has no mark to show the result"
+msgstr "Відповідь «правда чи неправда» не має позначки, що показує результат"
+
+msgid "A true-or-false question doesn’t have exactly two answers"
+msgstr "Запитання «правда чи неправда» не має рівно двох відповідей"
 
 msgid "A unique identifier used as the book folder name."
 msgstr "Унікальний ідентифікатор, який використовується як назва папки книги."
@@ -2072,6 +2138,9 @@ msgstr "Об'єднано всі сторінки: {0}"
 msgid "All {count} books in Library"
 msgstr "Усі книги в бібліотеці ({count})"
 
+msgid "All {pageCount} pages are converted. That takes a while and uses more of your AI credit."
+msgstr "Буде конвертовано всі сторінки ({pageCount}). Це займе час і витратить більше ваших кредитів ШІ."
+
 msgid "All categories"
 msgstr "Усі категорії"
 
@@ -2135,8 +2204,8 @@ msgstr "Алегорія"
 msgid "Allow"
 msgstr "Allow"
 
-msgid "Almost every page has a task."
-msgstr "Завдання є майже на кожній сторінці."
+msgid "Almost done…"
+msgstr "Майже готово…"
 
 msgid "Alphabetical"
 msgstr "За алфавітом"
@@ -2177,6 +2246,12 @@ msgstr "Завдання, у якому потрібно підкреслити 
 msgid "An AI image is being generated. Cancel it and navigate?"
 msgstr "Зараз генерується зображення за допомогою ШІ. Скасувати генерування й перейти?"
 
+msgid "An answer field has no item id"
+msgstr "Поле відповіді не має ідентифікатора елемента"
+
+msgid "An answer option’s label is missing the class the reader needs"
+msgstr "У підписі варіанта відповіді немає класу, потрібного програмі для читання"
+
 msgid "An API key set in the server environment takes precedence over this sign-in. Remove it there to run on the signed-in account."
 msgstr "Ключ API, заданий у середовищі сервера, має пріоритет над цим входом. Приберіть його звідти, щоб працювати через обліковий запис, у який виконано вхід."
 
@@ -2191,6 +2266,15 @@ msgstr "Вхідні дані потребують перевірки."
 
 msgid "An open-ended answer activity."
 msgstr "Завдання з відкритою відповіддю."
+
+msgid "An underline option has no item id"
+msgstr "Варіант для підкреслення не має ідентифікатора елемента"
+
+msgid "An underline option has no text"
+msgstr "Варіант для підкреслення не має тексту"
+
+msgid "An underline option isn’t in a question group"
+msgstr "Варіант для підкреслення не входить до групи запитання"
 
 msgid "An update is going out. These can be changed once it's done."
 msgstr "Триває надсилання оновлення. Ці параметри можна буде змінити, коли воно завершиться."
@@ -2252,11 +2336,8 @@ msgstr "Відповіді"
 msgid "Answers revealed in activities."
 msgstr "Відповіді, що показуються в завданнях."
 
-msgid "Answers to write on a few pages."
-msgstr "Відповіді треба записувати на кількох сторінках."
-
-msgid "Answers to write on most pages."
-msgstr "Відповіді треба записувати на більшості сторінок."
+msgid "Answers to write or mark in the book."
+msgstr "Відповіді, які треба записати або позначити в книзі."
 
 msgid "Any content type"
 msgstr "Будь-який тип вмісту"
@@ -2654,6 +2735,11 @@ msgstr "Найкраще для вашого набору налаштувань
 msgid "Best for:"
 msgstr "Найкраще підходять:"
 
+#. {0} is a list of the kinds of book the layout suits
+#. placeholder {0}: best(s)
+msgid "Best for: {0}"
+msgstr "Найкраще для: {0}"
+
 msgid "Beta"
 msgstr "Бета"
 
@@ -2770,6 +2856,9 @@ msgstr "Перегляд книги"
 
 msgid "Book Preview"
 msgstr "Перегляд книги"
+
+msgid "Book set up"
+msgstr "Книгу налаштовано"
 
 msgid "Book setup"
 msgstr "Налаштування книги"
@@ -3099,6 +3188,12 @@ msgstr "Замінити PDF?"
 msgid "Change the picture for this term"
 msgstr "Змінити зображення для цього терміна"
 
+msgid "Change this answer"
+msgstr "Змінити цю відповідь"
+
+msgid "Change your mind later"
+msgstr "Можна передумати пізніше"
+
 msgid "Changed since it was exported"
 msgstr "Змінено після експорту"
 
@@ -3186,6 +3281,9 @@ msgstr "Перевірити наявність оновлень"
 msgid "Check that the Account ID belongs to the same Cloudflare account you created the token in. Nothing was created in your account."
 msgstr "Перевірте, чи ID облікового запису належить тому самому обліковому запису Cloudflare, у якому ви створили токен. У вашому обліковому записі нічого не створено."
 
+msgid "Check the pages in the editor and fix what you want."
+msgstr "Перегляньте сторінки в редакторі й виправте, що потрібно."
+
 msgid "Checked"
 msgstr "Перевірено"
 
@@ -3213,6 +3311,9 @@ msgstr "Перевірка з'єднання…"
 msgid "Checking the latest saved version…"
 msgstr "Перевірка останньої збереженої версії…"
 
+msgid "Checking the name…"
+msgstr "Перевірка назви…"
+
 msgid "Checking the PDF…"
 msgstr "Перевіряю PDF…"
 
@@ -3233,6 +3334,12 @@ msgstr "варіант"
 
 msgid "Choose a beta release to install."
 msgstr "Виберіть бета-випуск, який потрібно встановити."
+
+msgid "Choose a different model for each text task."
+msgstr "Виберіть окрему модель для кожного текстового завдання."
+
+msgid "Choose a model from a registered provider before saving."
+msgstr "Перед збереженням виберіть модель від зареєстрованого постачальника."
 
 msgid "Choose a new name"
 msgstr "Вибрати іншу назву"
@@ -3610,6 +3717,9 @@ msgstr "Налаштувати голоси й акценти"
 msgid "Confirm activity pages"
 msgstr "Підтвердити сторінки із завданнями"
 
+msgid "Confirm every page"
+msgstr "Підтвердити кожну сторінку"
+
 msgid "Confirm merge"
 msgstr "Підтвердження об'єднання"
 
@@ -3836,6 +3946,9 @@ msgstr "Конвертовано"
 msgid "Converted to a step-by-step activity"
 msgstr "Перетворено на покрокове завдання"
 
+msgid "Converting pages needs one."
+msgstr "Без нього сторінки не конвертуються."
+
 msgid "Converting…"
 msgstr "Перетворення…"
 
@@ -3936,6 +4049,9 @@ msgstr "Не вдалося прочитати цей PDF. Можливо, фа�
 
 msgid "Could not remove {failed} of {total} videos. Please try again."
 msgstr "Не вдалося видалити відео: {failed} із {total}. Спробуйте ще раз."
+
+msgid "Could not retry the page."
+msgstr "Не вдалося повторити сторінку."
 
 msgid "Could not revert this page. Your edits were kept. Try again."
 msgstr "Не вдалося повернути попередню версію цієї сторінки. Ваші зміни залишено. Спробуйте ще раз."
@@ -4250,6 +4366,10 @@ msgstr "типовий"
 msgid "Default"
 msgstr "Типово"
 
+#. placeholder {0}: effortLabel(inherited)
+msgid "Default · {0}"
+msgstr "Типовий · {0}"
+
 msgid "Default (from prompt)"
 msgstr "Типовий (із промпту)"
 
@@ -4288,6 +4408,9 @@ msgstr "Типові папки промптів не можна видалит�
 
 msgid "Default Provider"
 msgstr "Типовий постачальник"
+
+msgid "Default reasoning effort"
+msgstr "Типовий рівень міркувань"
 
 msgid "Default Render Strategy"
 msgstr "Типова стратегія верстки"
@@ -4599,6 +4722,9 @@ msgstr "Розповсюджуйте через застосунки для чи
 msgid "Divide the book into equal windows, then export each to hand out."
 msgstr "Розділіть книгу на рівні діапазони, а потім експортуйте кожен, щоб роздати."
 
+msgid "Do pictures run across two pages?"
+msgstr "Чи є зображення на дві сторінки?"
+
 msgid "Does the reader write or mark answers?"
 msgstr "Чи записує або позначає читач відповіді?"
 
@@ -4791,11 +4917,11 @@ msgstr "На кожній сторінці своє зображення або 
 msgid "Each page is kept as it is printed, without the AI, so it is quick and costs nothing extra."
 msgstr "Кожна сторінка залишається такою, як надрукована, без участі ШІ, тож це швидко й без додаткових витрат."
 
-msgid "Each page is one part"
-msgstr "Кожна сторінка — одна частина"
-
 msgid "Each page is split into parts, so reading and exercises can be handled on their own."
 msgstr "Кожну сторінку поділено на частини, тож текст для читання і вправи можна опрацьовувати окремо."
+
+msgid "Each page kept whole"
+msgstr "Кожна сторінка ціла"
 
 msgid "Each page looks exactly like the printed book."
 msgstr "Кожна сторінка виглядає точно як у друкованій книзі."
@@ -4806,11 +4932,26 @@ msgstr "Кожна сторінка читається як одне ціле."
 msgid "Each page shows the picture on one side and its words on the other."
 msgstr "На кожній сторінці зображення з одного боку, а текст до нього — з іншого."
 
+msgid "Each page stays one part, laid out as a whole."
+msgstr "Кожна сторінка залишається однією частиною й верстається цілою."
+
+msgid "Each page stays one part."
+msgstr "Кожна сторінка залишається однією частиною."
+
+msgid "Each page stays one part. An exercise becomes an activity only when it fills its page."
+msgstr "Кожна сторінка залишається однією частиною. Вправа стає завданням, лише коли займає всю сторінку."
+
 msgid "Each pair of facing pages becomes one wide screen, so pictures stay whole."
 msgstr "Кожен розворот стає одним широким екраном, тож зображення залишаються цілими."
 
 msgid "Each pair of facing pages becomes one wide screen, the way the book lies open, so a picture drawn across both pages stays whole. Pages that don't belong together are joined too."
 msgstr "Кожен розворот стає одним широким екраном, як у розгорнутій книзі, тож зображення, намальоване на обидві сторінки, залишається цілим. Сторінки, не пов'язані між собою, теж об'єднуються."
+
+msgid "Each person converts their part in ADT Studio; you merge the finished parts back into this book."
+msgstr "Кожен конвертує свою частину в ADT Studio, а ви об'єднуєте готові частини в цій книзі."
+
+msgid "Each person converts theirs"
+msgstr "Кожен конвертує свою"
 
 msgid "Each polyp secretes a hard calcium carbonate skeleton. Over hundreds of years, millions of these skeletons build up into the massive reef structures we see today."
 msgstr "Кожен поліп виділяє твердий скелет із карбонату кальцію. За сотні років мільйони таких скелетів утворюють величезні рифи, які ми бачимо сьогодні."
@@ -4847,6 +4988,9 @@ msgstr "Промпт легкого читання"
 
 msgid "Easy Read text"
 msgstr "Текст для легкого читання"
+
+msgid "Easy reading matters more"
+msgstr "Легкість читання важливіша"
 
 msgid "Easy-read"
 msgstr "Легке читання"
@@ -4948,8 +5092,8 @@ msgstr "Зміни, внесені на етапі «Видобування», �
 msgid "Effort"
 msgstr "Рівень зусиль"
 
-msgid "Either way you choose the PDF next, and nothing is converted until you set the book up."
-msgstr "В обох випадках далі ви вибираєте PDF, і нічого не конвертується, доки ви не налаштуєте книгу."
+msgid "Either way, you choose the PDF next."
+msgstr "У будь-якому разі далі ви виберете PDF."
 
 msgid "Element audio"
 msgstr "Аудіо елемента"
@@ -5163,17 +5307,11 @@ msgstr "Кожна сторінка — вголос."
 msgid "Every section has a video"
 msgstr "Кожна секція має відео"
 
-msgid "Every setting in view"
-msgstr "Усі налаштування перед очима"
-
 msgid "Every shared version keeps its files"
 msgstr "Кожна версія у спільному доступі зберігає свої файли"
 
 msgid "Every Storyboard section has a sign-language video assigned. You can switch to Covered or All to review or replace them."
 msgstr "Кожній секції розкадрування призначено відео жестовою мовою. Щоб переглянути або замінити відео, перейдіть на вкладку «З відео» чи «Усі»."
-
-msgid "Every suggestion says why, and you can change it"
-msgstr "Кожну пропозицію пояснено, і її можна змінити"
 
 msgid "Every text task falls back to this model unless it overrides it."
 msgstr "Усі текстові задачі використовують цю модель, якщо для них не задано іншу."
@@ -5340,6 +5478,9 @@ msgstr "Виразні голоси TTS для озвучення."
 msgid "Extend"
 msgstr "Подовжити"
 
+msgid "Extra high"
+msgstr "Дуже високий"
+
 msgid "Extract"
 msgstr "Видобування"
 
@@ -5436,6 +5577,9 @@ msgstr "помилка"
 
 msgid "Failed"
 msgstr "Помилка"
+
+msgid "Failed checks"
+msgstr "Непройдені перевірки"
 
 msgid "Failed to create book."
 msgstr "Не вдалося створити книгу."
@@ -5609,6 +5753,12 @@ msgstr "Перші знімки з телескопа глибокого кос�
 msgid "First language is the default"
 msgstr "Перша мова — типова"
 
+msgid "First page"
+msgstr "Перша сторінка"
+
+msgid "First, look at page {askPage} of your book. Are its words part of the picture?"
+msgstr "Спершу погляньте на сторінку {askPage} вашої книги. Її текст є частиною зображення?"
+
 msgid "Fit"
 msgstr "Вписування"
 
@@ -5681,8 +5831,8 @@ msgstr "Шрифт"
 msgid "Font Analysis"
 msgstr "Аналіз шрифтів"
 
-msgid "Font assignment, styleguide generation, and visual review also use this default unless overridden."
-msgstr "Призначення шрифтів, генерування посібника зі стилю та візуальна перевірка також використовують цю типову модель, якщо не задано іншу."
+msgid "Font Assignment"
+msgstr "Призначення шрифтів"
 
 msgid "Fonts"
 msgstr "Шрифти"
@@ -5770,6 +5920,12 @@ msgstr "Від сторінки"
 
 msgid "From reference image..."
 msgstr "Із зображення-зразка..."
+
+msgid "From the book's page, once a provider is set up."
+msgstr "Зі сторінки книги, коли буде підключено постачальника."
+
+msgid "From the book's page, once the pages are ready."
+msgstr "Зі сторінки книги, коли сторінки будуть готові."
 
 msgid "from the pages"
 msgstr "зі сторінок"
@@ -6010,6 +6166,9 @@ msgstr "Генерування використовує потрібний ко�
 msgid "Get a key"
 msgstr "Отримати ключ"
 
+msgid "Get the pages ready"
+msgstr "Підготуйте сторінки"
+
 msgid "Getting your link ready…"
 msgstr "Підготовка посилання…"
 
@@ -6179,6 +6338,9 @@ msgstr "Заголовки"
 msgid "Headings like Lesson, Unit or Activity."
 msgstr "Заголовки на кшталт «Урок», «Тема» чи «Завдання»."
 
+msgid "Headings, text and pictures on a page become separate parts, each laid out on its own."
+msgstr "Заголовки, текст і зображення на сторінці стають окремими частинами, і кожна верстається окремо."
+
 msgid "Heads up"
 msgstr "Увага"
 
@@ -6332,11 +6494,23 @@ msgstr "Як працюють мови"
 msgid "How many eligible pages go into each quiz. A lower number means more quizzes across the book. Only pages with the section types chosen in <0>Quiz settings</0> count; covers, the table of contents and pruned sections are skipped."
 msgstr "Скільки придатних сторінок припадає на кожен тест. Що менше число, то більше тестів буде в книзі. Враховуються лише сторінки із секціями тих типів, які вибрано в <0>налаштуваннях тестів</0>; обкладинки, зміст і вилучені секції пропускаються."
 
+msgid "How much does the printed design matter?"
+msgstr "Наскільки важливий друкований дизайн?"
+
 msgid "How much of this book do you want to process?"
 msgstr "Яку частину цієї книги потрібно обробити?"
 
 msgid "How quizzes work"
 msgstr "Як працюють тести"
+
+msgid "How should each page be split?"
+msgstr "Як ділити кожну сторінку?"
+
+msgid "How should the pages look on screen?"
+msgstr "Який вигляд мають мати сторінки на екрані?"
+
+msgid "How splitting works"
+msgstr "Як працює поділ"
 
 msgid "How the beta works"
 msgstr "Як працює бета-версія"
@@ -6346,9 +6520,6 @@ msgstr "Як працює глосарій"
 
 msgid "How the pages look"
 msgstr "Вигляд сторінок"
-
-msgid "How the pages look on screen"
-msgstr "Вигляд сторінок на екрані"
 
 msgid "How the table of contents works"
 msgstr "Як працює зміст"
@@ -6380,17 +6551,38 @@ msgstr "З PDF визначити не вдалося. Мову буде виз�
 msgid "I couldn't tell the book's language from the PDF, so I'll keep whatever language it's in."
 msgstr "Визначити мову книги з PDF не вдалося, тож я залишу ту мову, якою її написано."
 
+msgid "I know which one I want"
+msgstr "Я знаю, що мені потрібно"
+
+msgid "I picked pages {start}–{end} to try first."
+msgstr "Для першої спроби пропоную сторінки {start}–{end}."
+
 msgid "I read your PDF"
 msgstr "Я читаю ваш PDF"
 
+msgid "I read your PDF and found two ways to show the pages. Here’s how they compare."
+msgstr "Ваш PDF прочитано: є два способи показати сторінки. Ось їх порівняння."
+
+msgid "I read your PDF. The words and pictures are arranged differently across the book, so I’m weighing these two layouts."
+msgstr "Ваш PDF прочитано. Текст і зображення розташовано по-різному в різних частинах книги, тому я порівнюю ці два макети."
+
 msgid "I reviewed this book and the affected versions, and explicitly confirm this operation."
 msgstr "Книгу та версії, яких це стосується, переглянуто — я свідомо підтверджую цю операцію."
+
+msgid "I saw a few tasks, but few places to write answers, so I picked No. Choose Yes if readers answer in the book."
+msgstr "У книзі є кілька завдань, але мало місця для відповідей, тож вибрано «Ні». Виберіть «Так», якщо читачі відповідають у книзі."
+
+msgid "I set the book up here without converting any page."
+msgstr "Я налаштую книгу тут, не конвертуючи жодної сторінки."
 
 msgid "I set up the book"
 msgstr "Я налаштовую книгу"
 
 msgid "I understand the part was processed with different prompts/models and want to merge it anyway."
 msgstr "Я розумію, що цю частину оброблено з іншими промптами чи моделями, і все одно хочу її об'єднати."
+
+msgid "I'd rather keep it quick and free"
+msgstr "Краще швидко й безкоштовно"
 
 msgid "I'll translate the text into {name}."
 msgstr "Я перекладу текст. Мова перекладу — {name}."
@@ -6400,9 +6592,6 @@ msgstr "Я спробую ще раз, щойно відновиться з'єд
 
 msgid "I'm reading some pages to suggest the best settings. This takes a few seconds."
 msgstr "Я читаю кілька сторінок, щоб запропонувати найкращі налаштування. Це займе кілька секунд."
-
-msgid "I'm sure"
-msgstr "Сумнівів немає"
 
 msgid "I've read your book."
 msgstr "Вашу книгу прочитано."
@@ -6709,8 +6898,14 @@ msgstr "Довідкову інформацію найзручніше чита�
 msgid "Information to look up, no tasks."
 msgstr "Довідкова інформація, без завдань."
 
+msgid "Inherited from {sourceLabel}"
+msgstr "Успадковано з: {sourceLabel}"
+
 msgid "Inherited from a parent element. Choose a value here to override on this element."
 msgstr "Успадковано від батьківського елемента. Виберіть значення тут, щоб задати інше для цього елемента."
+
+msgid "Inherited from Settings → Models"
+msgstr "Успадковано з «Налаштування → Моделі»"
 
 msgid "Initial Page"
 msgstr "Початкова сторінка"
@@ -6837,6 +7032,9 @@ msgstr "Недійсне значення."
 msgid "Invalidated"
 msgstr "Недійсна"
 
+msgid "Is it fine if the AI takes longer and the AI service may charge for it?"
+msgstr "Чи згодні ви, що ШІ працюватиме довше, а сервіс ШІ може за це стягнути плату?"
+
 msgid "Isolated asset"
 msgstr "Окремий ресурс"
 
@@ -6858,6 +7056,9 @@ msgstr "Його не вдається відкрити. Можливо, фай�
 msgid "It contains unexpected file paths. Use a .zip exported from ADT Studio."
 msgstr "Він містить неочікувані шляхи до файлів. Використайте .zip, експортований з ADT Studio."
 
+msgid "It didn't run here. Open the book and run it from its page."
+msgstr "Тут це не запустилося. Відкрийте книгу й запустіть зі сторінки книги."
+
 msgid "It has an interactive activity."
 msgstr "Є інтерактивне завдання."
 
@@ -6870,8 +7071,14 @@ msgstr "Тут переважно текст. Зображень мало, аб�
 msgid "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
 msgstr "Можливо, файл пошкоджено, у ньому немає сторінок або він завеликий. Спробуйте інший файл або налаштуйте цю книгу самостійно."
 
+msgid "It must look the same"
+msgstr "Має виглядати так само"
+
 msgid "It no longer opens. Sharing again makes a new one."
 msgstr "Воно більше не відкривається. Якщо поділитися знову, буде створено нове."
+
+msgid "It reads your PDF and suggests each setting for you to check."
+msgstr "Він читає ваш PDF і пропонує кожне налаштування, а ви його перевіряєте."
 
 msgid "It sets tasks for a learner."
 msgstr "Книга дає учневі завдання."
@@ -6904,8 +7111,17 @@ msgstr "Це художня книга."
 msgid "It's an information book."
 msgstr "Це довідкова книга."
 
+msgid "It's mostly words"
+msgstr "Переважно текст"
+
 msgid "It's password-protected."
 msgstr "Файл захищено паролем."
+
+msgid "It's this question: “{which}”."
+msgstr "Ось це запитання: «{which}»."
+
+msgid "It's your first book: try a few pages to see the result before converting all {pageCount}."
+msgstr "Це ваша перша книга: спробуйте кілька сторінок, щоб побачити результат, перш ніж конвертувати всі ({pageCount})."
 
 msgid "italic"
 msgstr "курсив"
@@ -7135,9 +7351,6 @@ msgstr "мова локаль переклад інтерфейс"
 msgid "language locale translation region"
 msgstr "мова локаль переклад регіон"
 
-msgid "Language of the book"
-msgstr "Мова книги"
-
 msgid "Language profiles"
 msgstr "Мовні профілі"
 
@@ -7174,6 +7387,9 @@ msgstr "Остання зміна"
 
 msgid "Last edited"
 msgstr "Остання зміна"
+
+msgid "Last page"
+msgstr "Остання сторінка"
 
 msgid "last shared <0/>"
 msgstr "востаннє — <0/>"
@@ -7392,9 +7608,6 @@ msgstr "Сегментація зображень за допомогою LLM"
 
 msgid "LLM meaningfulness filter"
 msgstr "Фільтр значущості за допомогою LLM"
-
-msgid "LLM model"
-msgstr "Модель LLM"
 
 msgid "LLM positions text over background images"
 msgstr "LLM розміщує текст поверх фонових зображень"
@@ -7618,14 +7831,17 @@ msgstr "Низький"
 msgid "Lower values produce more consistent styling across pages."
 msgstr "За менших значень стиль сторінок узгодженіший."
 
-msgid "Made by the AI"
-msgstr "Створює ШІ"
+msgid "made in"
+msgstr "створено мовою:"
 
-msgid "Made by the AI · takes longer, the AI service may charge"
-msgstr "Створює ШІ · триває довше, сервіс ШІ може стягувати плату"
+msgid "Made in {madeIn}"
+msgstr "Створено мовою: {madeIn}"
 
 msgid "Made outside ADT Studio and kept as it is."
 msgstr "Створено поза ADT Studio й залишено без змін."
+
+msgid "Made with AI"
+msgstr "Створено ШІ"
 
 msgid "Make sure you're uploading a .zip file exported from ADT Studio."
 msgstr "Переконайтеся, що ви завантажуєте файл .zip, експортований з ADT Studio."
@@ -7732,6 +7948,9 @@ msgstr "Встановлення відповідності"
 msgid "Math read aloud"
 msgstr "Читання математичних виразів уголос"
 
+msgid "Max"
+msgstr "Максимальний"
+
 msgid "Max height"
 msgstr "Макс. висота"
 
@@ -7818,6 +8037,9 @@ msgstr "Об'єднати сторінки {0} і {1} в розворот"
 
 msgid "Merge part"
 msgstr "Об'єднати частину"
+
+msgid "Merge them back"
+msgstr "Об'єднайте частини"
 
 msgid "merge this section into the first section of the next page"
 msgstr "об'єднати цю секцію з першою секцією наступної сторінки"
@@ -7912,6 +8134,9 @@ msgstr "Мін. розмір (px)"
 msgid "Min width"
 msgstr "Мін. ширина"
 
+msgid "Minimal"
+msgstr "Мінімальний"
+
 msgid "Minimise onboarding and list-reorder animations."
 msgstr "Зменшити анімації під час ознайомлення та перевпорядкування списків."
 
@@ -7991,8 +8216,14 @@ msgstr "Телефон"
 msgid "Model"
 msgstr "Модель"
 
+msgid "Model default"
+msgstr "Типовий для моделі"
+
 msgid "Model overrides"
 msgstr "Власні моделі книги"
+
+msgid "Model per task"
+msgstr "Модель для кожного завдання"
 
 msgid "Model reasoning"
 msgstr "Обґрунтування моделі"
@@ -8043,6 +8274,9 @@ msgstr "Більше однієї головної секції"
 msgid "Most books are read one page at a time. If yours has an illustration that spans two facing pages, link those pages so they're processed together as a single spread instead of being split down the middle. Nothing changes until you press Apply."
 msgstr "Більшість книг читають по одній сторінці. Якщо у вашій книзі є ілюстрація на дві сторінки розвороту, пов'яжіть ці сторінки, щоб вони оброблялися разом як один розворот, а не розрізалися посередині. Нічого не зміниться, доки ви не натиснете «Застосувати»."
 
+msgid "Most books keep the recommended one."
+msgstr "Більшість книг залишають рекомендований варіант."
+
 msgid "Most common"
 msgstr "Найпоширеніше"
 
@@ -8064,17 +8298,14 @@ msgstr "Більшість прочитаних сторінок розпові�
 msgid "Most open feedback"
 msgstr "Найбільше відкритих відгуків"
 
-msgid "Most pages are for reading."
-msgstr "Більшість сторінок — для читання."
-
 msgid "Most pages are part of one tale, even with a few colouring pages."
 msgstr "Більшість сторінок — частина однієї історії, навіть якщо є кілька сторінок-розмальовок."
 
-msgid "Most pages ask the reader to write, match, circle or tick."
-msgstr "На більшості сторінок читач має щось записати, з'єднати, обвести чи позначити."
-
 msgid "Most pages stand on their own, each with its own picture."
 msgstr "Більшість сторінок самостійні, кожна має своє зображення."
+
+msgid "Most settings can still change in the editor."
+msgstr "Більшість налаштувань можна змінити пізніше в редакторі."
 
 msgid "Most used"
 msgstr "Найуживаніші"
@@ -8136,6 +8367,9 @@ msgstr "Моє припущення: {label}. {line}."
 
 msgid "My guess: {label}. {line}. {looks}"
 msgstr "Моє припущення: {label}. {line}. {looks}"
+
+msgid "My pick: {picked}."
+msgstr "Мій вибір: {picked}."
 
 msgid "My second reading picked this one."
 msgstr "Моє друге прочитання вказує на цей варіант."
@@ -8318,12 +8552,6 @@ msgstr "інших ID сторінок не показано"
 
 msgid "No AI edits yet for this section."
 msgstr "Цю секцію ще не редагували за допомогою ШІ."
-
-msgid "No AI needed"
-msgstr "Без ШІ"
-
-msgid "No AI needed · quick, costs nothing extra"
-msgstr "Без ШІ · швидко, без додаткових витрат"
 
 msgid "No AI provider"
 msgstr "Немає постачальника ШІ"
@@ -8711,6 +8939,9 @@ msgstr "Секцій розкадрування не знайдено. Запу�
 msgid "No suggestions are pending save in this view."
 msgstr "Тут немає пропозицій, що очікують збереження."
 
+msgid "No tasks, prompts or models match “{search}”."
+msgstr "Немає завдань, промптів або моделей, що відповідають запиту «{search}»."
+
 msgid "No terms match your search"
 msgstr "Жоден термін не відповідає вашому запиту"
 
@@ -8758,6 +8989,12 @@ msgstr "Призначення голосів не налаштовано."
 
 msgid "No voices found"
 msgstr "Голосів не знайдено"
+
+msgid "No, bigger screens"
+msgstr "Ні, на більших екранах"
+
+msgid "No, they sit beside it"
+msgstr "Ні, він поруч із зображенням"
 
 msgid "Nobody has given a name yet. Readers appear here the moment they sign in at the access code or write their first comment."
 msgstr "Ще ніхто не вказав імені. Читачі з'являються тут, щойно введуть ім'я на екрані введення коду доступу або напишуть перший коментар."
@@ -8876,6 +9113,9 @@ msgstr "Не розпочато"
 msgid "Not started yet"
 msgstr "Ще не розпочато"
 
+msgid "Not supported"
+msgstr "Не підтримується"
+
 msgid "Not sure"
 msgstr "Не знаю"
 
@@ -8914,6 +9154,9 @@ msgstr "Нічого не пропущено й не додано"
 
 msgid "Nothing is broken and nothing was lost. Trying again continues from where it stopped."
 msgstr "Нічого не зламалося й нічого не втрачено. Повторна спроба продовжить із того місця, де все зупинилося."
+
+msgid "Nothing is converted here."
+msgstr "Тут нічого не конвертується."
 
 msgid "Nothing is waiting for you — every thread is resolved."
 msgstr "На вас нічого не чекає — усі обговорення вирішено."
@@ -9100,9 +9343,6 @@ msgstr "Єдина шкала розмірів тексту для всієї к
 msgid "One ZIP, up to 1 GiB"
 msgstr "Один ZIP, до 1 ГіБ"
 
-msgid "Only a few pages have tasks."
-msgstr "Завдання є лише на кількох сторінках."
-
 msgid "Only a handful of pages have them."
 msgstr "Вони є лише на кількох сторінках."
 
@@ -9248,6 +9488,9 @@ msgstr "Відкрити тест у тестах"
 msgid "Open recovered copy"
 msgstr "Відкрити відновлену копію"
 
+msgid "Open Settings"
+msgstr "Відкрити налаштування"
+
 msgid "Open Sharing"
 msgstr "Відкрити «Спільний доступ»"
 
@@ -9262,6 +9505,15 @@ msgstr "Відкрити етап «Розкадрування»"
 
 msgid "Open the book"
 msgstr "Відкрити книгу"
+
+msgid "Open the book and export page-range parts from Split & merge."
+msgstr "Відкрийте книгу й експортуйте частини за діапазонами сторінок у розділі «Поділ і об'єднання»."
+
+msgid "Open the book and start it from its page."
+msgstr "Відкрийте книгу й запустіть це зі сторінки книги."
+
+msgid "Open the book any time"
+msgstr "Відкривайте книгу будь-коли"
 
 msgid "Open the book to verify Preview"
 msgstr "Відкрийте книгу, щоб перевірити «Перегляд»"
@@ -9493,8 +9745,8 @@ msgstr "Результати з'являтимуться тут, щойно ви
 msgid "Overall page note"
 msgstr "Загальна примітка до сторінки"
 
-msgid "Override the default LLM and specialized models for this book. Empty fields inherit the platform defaults."
-msgstr "Задайте для цієї книги власну LLM і спеціалізовані моделі замість типових. Порожні поля успадковують типові значення платформи."
+msgid "Override the models and reasoning effort for this book, task by task. Empty fields inherit Settings → Models; a value set here wins over it, even when the global setting changes later."
+msgstr "Задайте для цієї книги інші моделі й рівень міркувань, окремо для кожного завдання. Порожні поля успадковують значення з «Налаштування → Моделі»; значення, задане тут, має перевагу, навіть якщо загальне налаштування згодом зміниться."
 
 msgid "Overview"
 msgstr "Огляд"
@@ -9733,6 +9985,9 @@ msgstr "Промпт уточнення поділу сторінок на се�
 msgid "Page sections split apart"
 msgstr "Секції сторінки роз'єднано"
 
+msgid "Page skipped"
+msgstr "Сторінку пропущено"
+
 msgid "Page structure and element ids"
 msgstr "Структура сторінок та ID елементів"
 
@@ -9795,8 +10050,8 @@ msgstr "Вибрано сторінки {start}–{end}."
 msgid "Pages {start}–{end} of {numPages}"
 msgstr "Сторінки {start}–{end} із {numPages}"
 
-msgid "Pages are kept whole."
-msgstr "Сторінки залишаються цілими."
+msgid "Pages have questions, blanks, matching or tick boxes for the reader."
+msgstr "На сторінках є запитання, пропуски, завдання на відповідність або прапорці для читача."
 
 msgid "Pages in the full book"
 msgstr "Сторінок у повній книзі"
@@ -9989,11 +10244,14 @@ msgstr "Виберіть шрифт, щоб додати його до книг�
 msgid "Pick a page to see its sections."
 msgstr "Виберіть сторінку, щоб побачити її секції."
 
-msgid "Pick a preset and choose every setting yourself, in the classic wizard."
-msgstr "Виберіть набір налаштувань і самостійно задайте кожен параметр у класичному майстрі."
+msgid "Pick a preset and choose every setting yourself."
+msgstr "Виберіть набір налаштувань і задайте кожне налаштування самостійно."
 
 msgid "Pick a provider to connect — or skip and add one later."
 msgstr "Виберіть постачальника для підключення — або пропустіть і додайте його пізніше."
+
+msgid "Pick a range if you only need some of them."
+msgstr "Виберіть діапазон, якщо потрібні лише деякі з них."
 
 msgid "Pick a source section. Its layout will be applied to this section while keeping this section's content and data-ids."
 msgstr "Виберіть секцію-джерело. Її макет буде застосовано до цієї секції, а вміст і data-id цієї секції збережуться."
@@ -10010,6 +10268,9 @@ msgstr "Вибрати з книги"
 msgid "Pick from Book"
 msgstr "Вибрати з книги"
 
+msgid "Pick one if it fits your book better."
+msgstr "Виберіть інший, якщо він краще підходить вашій книзі."
+
 msgid "Pick one layout approach."
 msgstr "Виберіть один підхід до макета."
 
@@ -10021,6 +10282,12 @@ msgstr "Виберіть тут «Окремі сторінки». Пізніш�
 
 msgid "Pick the languages you want to translate to. The book's original language stays as-is."
 msgstr "Виберіть мови, якими потрібно перекласти книгу. Мова оригіналу книги залишається без змін."
+
+msgid "Pick the layout"
+msgstr "Вибрати макет"
+
+msgid "Pick the variety"
+msgstr "Вибрати варіант"
 
 msgid "Pick this one"
 msgstr "Вибрати цей варіант"
@@ -10113,18 +10380,6 @@ msgstr "Розміщення міток…"
 
 msgid "Platform"
 msgstr "Платформа"
-
-msgid "Platform default"
-msgstr "Типова модель платформи"
-
-msgid "Platform default: {platformImageModel}"
-msgstr "Типова модель платформи: {platformImageModel}"
-
-msgid "Platform default: {platformLlmModel}"
-msgstr "Типова модель платформи: {platformLlmModel}"
-
-msgid "Platform default: {platformSpeechModel}"
-msgstr "Типова модель платформи: {platformSpeechModel}"
 
 msgid "Play a sound"
 msgstr "Відтворювати звук"
@@ -10484,11 +10739,8 @@ msgstr "Запитання"
 msgid "Questions are asked in the text, but there is no place on the page to answer them."
 msgstr "У тексті є запитання, але на сторінці немає місця для відповідей."
 
-msgid "Questions to answer, blanks to fill, things to match, circle or tick, on a few pages."
-msgstr "На кількох сторінках треба відповідати на запитання, заповнювати пропуски, щось з'єднувати, обводити чи позначати."
-
-msgid "Questions, blanks or matching on most pages."
-msgstr "Запитання, пропуски чи завдання на відповідність — на більшості сторінок."
+msgid "Questions to answer, blanks to fill, things to match, circle or tick, on a few pages or on most."
+msgstr "Запитання, пропуски для заповнення, завдання на відповідність, обведення чи позначення — на кількох сторінках або на більшості."
 
 msgid "queued"
 msgstr "у черзі"
@@ -10757,6 +11009,9 @@ msgstr "Читачі побачать це, коли буде підключен
 msgid "Reading"
 msgstr "Читання"
 
+msgid "Reading and exercises on a page become separate parts, so each exercise can become an activity."
+msgstr "Текст для читання і вправи на сторінці стають окремими частинами, тож кожна вправа може стати завданням."
+
 msgid "Reading order"
 msgstr "Порядок читання"
 
@@ -10796,6 +11051,9 @@ msgstr "Готово до імпорту"
 msgid "Ready to install"
 msgstr "Готово до встановлення"
 
+msgid "Ready to set up"
+msgstr "Готово до налаштування"
+
 msgid "Real books processed with this preset — before and after."
 msgstr "Справжні книги, оброблені з цим набором налаштувань, — до і після."
 
@@ -10804,6 +11062,12 @@ msgstr "Реалістичний / фото"
 
 msgid "Rearranging atoms of HTML..."
 msgstr "Переставляємо атоми HTML..."
+
+msgid "Reasoning effort"
+msgstr "Рівень міркувань"
+
+msgid "Reasoning effort for {label}"
+msgstr "Рівень міркувань для: {label}"
 
 msgid "Rebuild"
 msgstr "Перебудувати"
@@ -11282,6 +11546,9 @@ msgstr "Обмежена ліцензія"
 msgid "Results"
 msgstr "Результати"
 
+msgid "Results aren’t announced to screen readers"
+msgstr "Програми зчитування з екрана не оголошують результати"
+
 msgid "Resume sharing"
 msgstr "Відновити спільний доступ"
 
@@ -11291,6 +11558,9 @@ msgstr "Місце продовження"
 #. placeholder {0}: resumeTarget.pageNumber ?? resumeTarget.pageId
 msgid "Resume target: page {0}"
 msgstr "Місце продовження: сторінка {0}"
+
+msgid "Resume this page"
+msgstr "Відновити цю сторінку"
 
 msgid "Resuming brings readers back to this same link."
 msgstr "Після відновлення доступу читачі знову відкриватимуть книгу за цим самим посиланням."
@@ -11315,6 +11585,9 @@ msgstr "Повторити видобування"
 
 msgid "Retry preparation"
 msgstr "Повторити підготовку"
+
+msgid "Retry this page"
+msgstr "Повторити цю сторінку"
 
 msgid "Return to coordinator"
 msgstr "Повернути координатору"
@@ -11374,6 +11647,12 @@ msgstr "Перевірку завершено: усі перевірені пе�
 
 msgid "Review each heading’s level, page, confidence, style cluster, and storyboard assignment."
 msgstr "Перевірте для кожного заголовка рівень, сторінку, впевненість, кластер стилю та призначення в розкадруванні."
+
+msgid "Review each page"
+msgstr "Перегляньте кожну сторінку"
+
+msgid "Review every page"
+msgstr "Переглянути кожну сторінку"
 
 msgid "Review items"
 msgstr "Переглянути елементи"
@@ -11746,8 +12025,8 @@ msgstr "Сторінок, на яких не вдається прочитати
 msgid "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 msgstr "Збережені секції змінилися. Редактор із вашими незбереженими змінами й далі спирається на свою початкову версію. Відхиліть зміни, щоб завантажити поточну секцію."
 
-msgid "Saved. Now I'm starting on the first pages."
-msgstr "Збережено. Тепер починаю з перших сторінок."
+msgid "Saved. Almost done."
+msgstr "Збережено. Майже готово."
 
 msgid "Saved. Re-package Preview to apply."
 msgstr "Збережено. Щоб застосувати, запакуйте книгу знову на етапі «Перегляд»."
@@ -11898,6 +12177,12 @@ msgstr "Пошук книг у спільному доступі"
 
 msgid "Search style guides..."
 msgstr "Пошук посібників зі стилю..."
+
+msgid "Search tasks, prompts or models"
+msgstr "Пошук завдань, промптів або моделей"
+
+msgid "Search tasks, prompts or models…"
+msgstr "Пошук завдань, промптів або моделей…"
 
 msgid "Search terms or definitions…"
 msgstr "Пошук термінів…"
@@ -12171,6 +12456,9 @@ msgstr "Вибрано сторінки {0}."
 msgid "Selected: {styleImageId}"
 msgstr "Вибрано: {styleImageId}"
 
+msgid "Selected: my guess"
+msgstr "Вибрано: моє припущення"
+
 msgid "Selecting \"None\" lets the LLM choose its own styling for each page."
 msgstr "Якщо вибрати «Немає», LLM сама добиратиме стиль для кожної сторінки."
 
@@ -12259,6 +12547,15 @@ msgstr "Задайте мову редагування та виберіть м�
 msgid "Set up"
 msgstr "Налаштування"
 
+msgid "Set up · needs an AI provider"
+msgstr "Налаштовано · потрібен постачальник ШІ"
+
+msgid "Set up · one thing left"
+msgstr "Налаштовано · залишився один крок"
+
+msgid "Set up an AI provider"
+msgstr "Підключіть постачальника ШІ"
+
 msgid "Set up book"
 msgstr "Налаштувати книгу"
 
@@ -12332,8 +12629,8 @@ msgstr "Налаштування зупинено"
 msgid "Setup stopped partway"
 msgstr "Налаштування зупинилося на півдорозі"
 
-msgid "Several people converting this book together? <0>Split it into parts</0> so each person converts some of the pages."
-msgstr "Конвертуєте цю книгу разом із колегами? <0>Розділіть її на частини</0>, щоб кожен конвертував частину сторінок."
+msgid "Several people converting this book?"
+msgstr "Цю книгу конвертуватимуть кілька людей?"
 
 msgid "Shadow"
 msgstr "Тінь"
@@ -12346,6 +12643,9 @@ msgstr "Поділитися й отримати посилання"
 
 msgid "Share for review"
 msgstr "Поділитися для перевірки"
+
+msgid "Share the parts"
+msgstr "Роздайте частини"
 
 msgid "Shared"
 msgstr "У спільному доступі"
@@ -12476,9 +12776,6 @@ msgstr "Показати відомості про помилку"
 msgid "Show fewer"
 msgstr "Показати менше"
 
-msgid "Show me"
-msgstr "Показати"
-
 msgid "Show only entries missing audio"
 msgstr "Показати лише записи без аудіо"
 
@@ -12603,6 +12900,9 @@ msgstr "Одне складене зображення"
 msgid "Single Mode"
 msgstr "Режим окремих сторінок"
 
+msgid "Single page"
+msgstr "Одна сторінка"
+
 msgid "Single Page"
 msgstr "Окремі сторінки"
 
@@ -12618,6 +12918,12 @@ msgstr "Розмір"
 msgid "Sizing"
 msgstr "Розміри"
 
+msgid "Skip all failed pages"
+msgstr "Пропустити всі сторінки з помилками"
+
+msgid "Skip all failed pages ({failedCount})"
+msgstr "Пропустити всі сторінки з помилками ({failedCount})"
+
 msgid "Skip for now"
 msgstr "Поки що пропустити"
 
@@ -12627,8 +12933,8 @@ msgstr "Пропустити сторінку й продовжити"
 msgid "Skip segmentation for images whose shortest side is below this threshold."
 msgstr "Не сегментувати зображення, у яких найкоротша сторона менша за цей поріг."
 
-msgid "Skip the tour"
-msgstr "Пропустити тур"
+msgid "Skip this page"
+msgstr "Пропустити цю сторінку"
 
 msgid "Skip this page and continue the step, or stop the step entirely."
 msgstr "Пропустіть цю сторінку й продовжте крок або повністю зупиніть його."
@@ -12892,6 +13198,9 @@ msgstr "Поділ на читання і завдання"
 msgid "Split into two sections at this point"
 msgstr "Розділити на дві секції в цьому місці"
 
+msgid "Split it into parts: each person converts some of the pages, and the parts come back together in this book."
+msgstr "Розділіть її на частини: кожен конвертує кілька сторінок, а потім частини знову об'єднуються в цій книзі."
+
 #. placeholder {0}: part.range.startPage
 #. placeholder {1}: part.range.endPage
 msgid "Split part · pages {0}–{1}"
@@ -12982,17 +13291,14 @@ msgstr "Початкова сторінка"
 msgid "Start reviewer validation"
 msgstr "Почніть перевірку рецензентом"
 
+msgid "Start the conversion"
+msgstr "Запустіть конвертування"
+
 msgid "Start typing to see words from the book…"
 msgstr "Почніть вводити, щоб побачити слова з книги…"
 
-msgid "Start with the assistant"
-msgstr "Почати з помічником"
-
 msgid "Starting from a PDF?"
 msgstr "Починаєте з PDF?"
-
-msgid "Starting on the first pages…"
-msgstr "Починаю з перших сторінок…"
 
 msgid "Starting…"
 msgstr "Запуск…"
@@ -13188,6 +13494,9 @@ msgstr "Стиль:"
 msgid "Styleguide"
 msgstr "Посібник зі стилю"
 
+msgid "Styleguide Generation"
+msgstr "Створення посібника зі стилю"
+
 msgid "Styleguide Preview"
 msgstr "Перегляд посібника зі стилю"
 
@@ -13288,9 +13597,6 @@ msgstr "Планшет"
 msgid "Tailwind classes"
 msgstr "Класи Tailwind"
 
-msgid "Take the tour again"
-msgstr "Пройти тур ще раз"
-
 msgid "Takes about a minute, and it's free."
 msgstr "Це займе близько хвилини й нічого не коштує."
 
@@ -13321,6 +13627,9 @@ msgstr "Мова перекладу"
 msgid "Target model"
 msgstr "Цільова модель"
 
+msgid "Task"
+msgstr "Завдання"
+
 msgid "Task complete"
 msgstr "Задачу виконано"
 
@@ -13329,6 +13638,9 @@ msgstr "Не вдалося виконати задачу"
 
 msgid "Task failed: {taskError}"
 msgstr "Не вдалося виконати задачу: {taskError}"
+
+msgid "Task models updated."
+msgstr "Моделі для завдань оновлено."
 
 msgid "Task Running"
 msgstr "Виконується задача"
@@ -13344,6 +13656,9 @@ msgstr "Типові моделі для окремих задач оновле�
 
 msgid "Tasks Running"
 msgstr "Виконуються задачі"
+
+msgid "Tasks set to GPT-6.1 Sol use this model instead while it isn't an OpenAI model."
+msgstr "Завдання з моделлю GPT-6.1 Sol використовують натомість цю модель, поки вона не є моделлю OpenAI."
 
 msgid "Teaching the pixels new tricks..."
 msgstr "Вчимо пікселі нових трюків..."
@@ -13493,6 +13808,12 @@ msgstr "{assistant} читає вашу книгу…"
 msgid "The activity changed while feedback was being generated. Review your draft and try again."
 msgstr "Поки генерувалися відгуки, завдання змінилося. Перегляньте чернетку та спробуйте ще раз."
 
+msgid "The activity has no accessible name"
+msgstr "Завдання не має доступної назви"
+
+msgid "The activity has no words or phrases to underline"
+msgstr "У завданні немає слів або фраз для підкреслення"
+
 msgid "The activity structure needs confirmation."
 msgstr "Структуру завдання потрібно підтвердити."
 
@@ -13529,11 +13850,8 @@ msgstr "В архіві є папка або файл поза стандарт�
 msgid "The archive must contain a project database and its PDF. Re-export it from ADT Studio."
 msgstr "Архів має містити базу даних проєкту та його PDF. Експортуйте його з ADT Studio ще раз."
 
-msgid "The assistant is new. It can get a suggestion wrong, so look over each one before you set the book up."
-msgstr "Помічник — нова функція. Він може помилитися в пропозиції, тож перегляньте кожну, перш ніж налаштовувати книгу."
-
-msgid "The assistant reads your PDF and suggests every setting. You check them in a few quick screens."
-msgstr "Помічник читає ваш PDF і пропонує всі налаштування. Ви перевіряєте їх на кількох коротких екранах."
+msgid "The assistant is new and can get a suggestion wrong, so look over each one."
+msgstr "Помічник новий і може помилитися в пропозиції, тож перевірте кожну."
 
 msgid "The back cover of the book."
 msgstr "Задня обкладинка книги."
@@ -13586,9 +13904,6 @@ msgstr "Мова книги: {langName}."
 msgid "The book keeps using the current font above until you attach and assign new ones."
 msgstr "Книга використовуватиме поточний шрифт, зазначений вище, доки ви не додасте й не призначите нові."
 
-msgid "The book sets tasks, but few pages have places to write answers, so no activities are made."
-msgstr "У книзі є завдання, але місце для запису відповідей є лише на небагатьох сторінках, тож інтерактивні завдання не створюються."
-
 msgid "The book stays in {found}, the language I found in your PDF, so nothing is translated."
 msgstr "Мова книги залишається тією, яку знайдено у вашому PDF ({found}), тож нічого не перекладається."
 
@@ -13603,6 +13918,9 @@ msgstr "Вправи з книги стають завданнями, які ч�
 
 msgid "The book's language"
 msgstr "Мова книги"
+
+msgid "The book's language needs its variety."
+msgstr "Для мови книги потрібно вибрати варіант."
 
 msgid "The book's language, and what changing it does."
 msgstr "Мова книги та що буде, якщо її змінити."
@@ -13699,6 +14017,9 @@ msgstr "Можливо, файл пошкоджено або він неповн
 
 msgid "The file you uploaded and the options you picked won't be kept."
 msgstr "Файл, який ви додали, і параметри, які ви вибрали, не збережуться."
+
+msgid "The finished parts come back together in this book."
+msgstr "Готові частини знову об'єднуються в цій книзі."
 
 msgid "The following terms are used throughout this manual. Familiarity with these definitions is required before proceeding to the implementation chapters."
 msgstr "У цьому посібнику використовуються наведені нижче терміни. Перш ніж переходити до розділів про впровадження, слід ознайомитися з цими визначеннями."
@@ -13822,6 +14143,9 @@ msgstr "Єдині завдання — розфарбовування чи ма
 msgid "The options, in detail"
 msgstr "Докладно про варіанти"
 
+msgid "The ordering list or its items aren’t marked up as the reader expects"
+msgstr "Список для впорядкування або його елементи розмічено не так, як очікує програма для читання"
+
 msgid "The original history could not be verified. Existing records and assets have been retained. Recovery requires trustworthy evidence for these exact versions."
 msgstr "Не вдалося перевірити початкову історію. Наявні записи й ресурси збережено. Для відновлення потрібні надійні дані саме про ці версії."
 
@@ -13851,6 +14175,9 @@ msgstr "На сторінці немає елемента #content."
 
 msgid "The page is missing its main section."
 msgstr "На сторінці немає головної секції."
+
+msgid "The page layout needs your pick."
+msgstr "Потрібно вибрати макет сторінок."
 
 msgid "The page loads a file from the internet."
 msgstr "Сторінка завантажує файл з інтернету."
@@ -14080,9 +14407,6 @@ msgstr "У змісті перелічено типізовані секції, 
 msgid "The Water Cycle"
 msgstr "Кругообіг води"
 
-msgid "The way books were set up before"
-msgstr "Так книги налаштовували раніше"
-
 msgid "The weather was very bad."
 msgstr "Погода була дуже погана."
 
@@ -14113,6 +14437,9 @@ msgstr "Текст іде однією акуратною колонкою, а �
 msgid "The words have their own area outside the picture: above, below or next to it, or on the facing page."
 msgstr "Текст має окрему ділянку поза зображенням: над ним, під ним, поруч або на сусідній сторінці."
 
+msgid "The words have their own space next to or below the pictures, so each screen shows the picture with its words beside it."
+msgstr "Текст має власне місце поруч або під зображеннями, тож кожен екран показує зображення разом із текстом поруч."
+
 msgid "The words have their own white area."
 msgstr "Текст має окрему білу ділянку."
 
@@ -14124,9 +14451,6 @@ msgstr "Текст розміщено над зображенням, під ни
 
 msgid "The words sit beside the pictures, but your PDF is a scan (its words can't be selected), so the AI types them again over the page."
 msgstr "Текст розміщено поруч із зображеннями, але ваш PDF — це скан (текст у ньому не можна виділити), тож ШІ заново набирає його поверх сторінки."
-
-msgid "The words sit beside the pictures, so they can go side by side."
-msgstr "Текст розміщено поруч із зображеннями, тож їх можна показати одне біля одного."
 
 msgid "The words sit inside the picture, even on a calm part of it like the sky, the sea or a coloured band. The picture may continue onto the facing page."
 msgstr "Текст розміщено всередині зображення — навіть якщо на ділянці без деталей, як-от небо, море чи кольорова смуга. Зображення може продовжуватися на сусідній сторінці."
@@ -14161,8 +14485,8 @@ msgstr "тема вигляд оформлення темна світла ре�
 msgid "theme appearance system automatic"
 msgstr "тема вигляд оформлення системна автоматично"
 
-msgid "There are lines or boxes to write answers in."
-msgstr "Є рядки чи клітинки для запису відповідей."
+msgid "There are lines or boxes to write answers in, on a few pages or on most."
+msgstr "Є рядки або клітинки для запису відповідей — на кількох сторінках або на більшості."
 
 msgid "There are maps, charts or drawings with labels."
 msgstr "Є карти, діаграми чи малюнки з підписами."
@@ -14206,12 +14530,6 @@ msgstr "На цих сторінках PDF уже видно дві сторін
 msgid "These stages are optional. They don't depend on each other — run any of them in any order once the core pipeline is complete."
 msgstr "Ці етапи необов'язкові. Вони не залежать один від одного — запускайте будь-які з них у довільному порядку, щойно завершиться основний конвеєр."
 
-msgid "These tasks inherit the default LLM unless their own settings specify another model."
-msgstr "Ці задачі успадковують типову LLM, якщо в їхніх власних налаштуваннях не вказано іншу модель."
-
-msgid "These tasks require specialized models and do not inherit the default LLM above."
-msgstr "Ці задачі потребують спеціалізованих моделей і не успадковують типову LLM, указану вище."
-
 msgid "These values reflect either the saved book override or the latest packaged defaults."
 msgstr "Ці значення відповідають або збереженим власним налаштуванням книги, або типовим значенням з останнього пакування."
 
@@ -14238,6 +14556,9 @@ msgstr "Вони виділяють кисень безпосередньо в �
 
 msgid "They sit on a calm part of it: the sky, the sea or a coloured band."
 msgstr "Його розміщено на ділянці без деталей: небо, море чи кольорова смуга."
+
+msgid "Thinking…"
+msgstr "Обмірковую…"
 
 msgid "This activity has no addressable text or answers. Regenerate it, or use \"Edit layout\" to change the page directly."
 msgstr "У цьому завданні немає тексту чи відповідей, які можна редагувати тут. Згенеруйте його знову або виберіть «Редагувати макет», щоб змінити сторінку безпосередньо."
@@ -14496,6 +14817,9 @@ msgstr "Для цієї сторінки немає результату под�
 msgid "This page has no simplified text blocks"
 msgstr "На цій сторінці немає спрощених блоків тексту"
 
+msgid "This page has no Storyboard output yet. Retry it, or re-run Storyboard."
+msgstr "Для цієї сторінки ще немає результату розкадрування. Повторіть її або запустіть розкадрування знову."
+
 msgid "This page has no storyboard sections"
 msgstr "На цій сторінці немає секцій розкадрування"
 
@@ -14510,6 +14834,12 @@ msgstr "Цієї сторінки немає в імпортованому ар�
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Цю сторінку було змінено після того, як ви почали редагувати, тож деякі значення тепер не синхронізовано. Ваші зміни не збережено."
+
+msgid "This page was skipped in its last run. Its previous rendering is kept until it renders again."
+msgstr "Цю сторінку пропущено під час останнього запуску. Її попередню верстку збережено, доки сторінку не буде зверстано знову."
+
+msgid "This page will not be rendered in this run"
+msgstr "Цю сторінку не буде зверстано під час цього запуску"
 
 msgid "This page's embedded text layer is empty, but the Sectioning step recovered text from the page image — so it looks like a scanned or image-only page. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."
 msgstr "Вбудований текстовий шар цієї сторінки порожній, але на етапі «Поділ на секції» текст відновлено із зображення сторінки — тож це, схоже, сканована сторінка або сторінка, що складається лише із зображення. Конвеєр може працювати й з відновленим текстом, але щоб отримати кращі короткі виклади, метадані та переклади, спробуйте знайти текстову версію цього PDF (зі справжнім текстовим шаром), а не скановану копію."
@@ -14913,6 +15243,9 @@ msgstr "Два елементи мають однаковий data-id, але р
 msgid "Two facing pages joined"
 msgstr "Розворот на одному екрані"
 
+msgid "Two items share the same activity id"
+msgstr "Два елементи мають однаковий ідентифікатор завдання"
+
 msgid "Two ways to start — from a source PDF, or from a project that already exists."
 msgstr "Почати можна двома способами: з оригінального PDF або з проєкту, який уже існує."
 
@@ -14967,11 +15300,11 @@ msgstr "Не вдалося завантажити налаштування ко
 msgid "Unable to load the default LLM."
 msgstr "Не вдалося завантажити типову LLM."
 
-msgid "Unable to load the model settings."
-msgstr "Не вдалося завантажити налаштування моделей."
-
 msgid "Unable to load the provider list. Check that the local API is running, then refresh."
 msgstr "Не вдалося завантажити список постачальників. Перевірте, чи працює локальний API, а потім оновіть список."
+
+msgid "Unable to load the task models."
+msgstr "Не вдалося завантажити моделі для завдань."
 
 msgid "Unable to load the task-specific model defaults."
 msgstr "Не вдалося завантажити типові моделі для окремих задач."
@@ -15002,6 +15335,9 @@ msgstr "Не вдалося оновити власні моделі книги.
 
 msgid "Unable to update the default LLM."
 msgstr "Не вдалося оновити типову LLM."
+
+msgid "Unable to update the task models."
+msgstr "Не вдалося оновити моделі для завдань."
 
 msgid "Unable to update the task-specific model defaults."
 msgstr "Не вдалося оновити типові моделі для окремих задач."
@@ -15246,6 +15582,16 @@ msgstr "Дані про використання та керування спі�
 msgid "Use \"{trimmedQuery}\""
 msgstr "Використати «{trimmedQuery}»"
 
+#. {0} is a page layout's name, as the screen shows it
+#. placeholder {0}: name(shown.strategy)
+msgid "Use {0}"
+msgstr "Використати {0}"
+
+#. {0} is a page layout's name, as the screen shows it
+#. placeholder {0}: name(other.strategy)
+msgid "Use {0} instead"
+msgstr "Використати натомість {0}"
+
 msgid "Use 4 to 12 characters, with no spaces."
 msgstr "Використовуйте від 4 до 12 символів без пробілів."
 
@@ -15270,6 +15616,9 @@ msgstr "Зробити поточною"
 msgid "Use as template"
 msgstr "Використати як шаблон"
 
+msgid "Use at most 255 characters."
+msgstr "Використайте не більше 255 символів."
+
 msgid "Use Liquid syntax to interpolate variables, loop over arrays, and conditionally include instructions in this prompt."
 msgstr "Використовуйте синтаксис Liquid, щоб підставляти змінні, перебирати масиви й додавати інструкції за умови в цьому промпті."
 
@@ -15285,6 +15634,12 @@ msgstr "Вибирайте «Розворот» для друкованих кн
 
 msgid "Use the + between pages to place the quiz"
 msgstr "Натисніть + між сторінками, щоб розмістити тест"
+
+msgid "Use the default LLM"
+msgstr "Використовувати типову LLM"
+
+msgid "Use the default LLM for {label}"
+msgstr "Використовувати типову LLM для: {label}"
 
 msgid "Use the entire latest saved activity instead of this draft."
 msgstr "Використати останнє збережене завдання повністю замість цієї чернетки."
@@ -15625,6 +15980,9 @@ msgstr "Вебпублікація"
 msgid "Web Rendering"
 msgstr "Вебверстка"
 
+msgid "Web Rendering (overlay)"
+msgstr "Вебверстка (накладання)"
+
 msgid "WebPub"
 msgstr "WebPub"
 
@@ -15652,11 +16010,17 @@ msgstr "Що бачить читач"
 msgid "What ADT Studio does"
 msgstr "Що робить ADT Studio"
 
+msgid "What happens next"
+msgstr "Що буде далі"
+
 msgid "What is the main role of a plant's roots?"
 msgstr "Яка головна функція коренів рослини?"
 
 msgid "What is this book mostly?"
 msgstr "Що це переважно за книга?"
+
+msgid "What language is the book in?"
+msgstr "Якою мовою написано книгу?"
 
 msgid "What readers leave on a shared book lands here"
 msgstr "Сюди потрапляє все, що читачі залишають у книзі, якою ви поділилися"
@@ -15757,8 +16121,14 @@ msgstr "Які коментарі показувати"
 msgid "Which engine runs the extraction and generation pipeline."
 msgstr "Який рушій виконує конвеєр видобування та генерування."
 
+msgid "Which layout would you like to use?"
+msgstr "Який макет ви хочете використати?"
+
 msgid "Which pages"
 msgstr "Які сторінки показувати"
+
+msgid "Which pages should I convert?"
+msgstr "Які сторінки конвертувати?"
 
 msgid "Which process releases oxygen?"
 msgstr "Під час якого процесу виділяється кисень?"
@@ -15802,6 +16172,9 @@ msgstr "Ширина"
 msgid "Will be discarded"
 msgstr "Буде видалено"
 
+msgid "Will most people read it on a phone?"
+msgstr "Більшість людей читатиме її на телефоні?"
+
 msgid "Windows"
 msgstr "Діапазони"
 
@@ -15811,8 +16184,8 @@ msgstr "За кодом"
 msgid "With the assistant"
 msgstr "З помічником"
 
-msgid "With those settings. That's when the conversion starts, and you follow and review it in the editor."
-msgstr "Із цими налаштуваннями. Саме тоді починається конвертування, а ви стежите за ним і перевіряєте результат у редакторі."
+msgid "With those settings. Then you open it and start the conversion from the book page, and review it in the editor."
+msgstr "З цими налаштуваннями. Потім ви відкриваєте її, запускаєте конвертування зі сторінки книги й переглядаєте результат у редакторі."
 
 msgid "Within range"
 msgstr "У межах діапазону"
@@ -15847,8 +16220,8 @@ msgstr "Слова, намальовані всередині зображенн
 msgid "Work on these pages on their own, then export the project to merge it back into the full book."
 msgstr "Працюйте над цими сторінками окремо, а потім експортуйте проєкт, щоб об'єднати його з повною книгою."
 
-msgid "Workbooks, exercise books, practice sheets."
-msgstr "Робочі зошити, збірники вправ, аркуші з вправами."
+msgid "Workbooks, school books with exercises, a story with a quiz at the end."
+msgstr "Робочі зошити, підручники з вправами, оповідання з тестом наприкінці."
 
 msgid "Workers Scripts"
 msgstr "Workers Scripts"
@@ -15891,14 +16264,17 @@ msgstr "Так"
 msgid "Yes, a few"
 msgstr "Так, кілька"
 
+msgid "Yes, drawn into it"
+msgstr "Так, він намальований на зображенні"
+
 msgid "Yes, many"
 msgstr "Так, багато"
 
-msgid "Yes, on a few pages"
-msgstr "Так, на кількох сторінках"
+msgid "Yes, mostly phones"
+msgstr "Так, переважно на телефонах"
 
-msgid "Yes, on most pages"
-msgstr "Так, на більшості сторінок"
+msgid "Yes, that's fine"
+msgstr "Так, це нормально"
 
 msgid "yesterday"
 msgstr "вчора"
@@ -15906,6 +16282,9 @@ msgstr "вчора"
 #. placeholder {0}: formatVersion(release.version)
 msgid "You are about to install {0}. Books or settings edited with a newer version may not work as expected. Back up your books before continuing."
 msgstr "Ви збираєтеся встановити версію {0}. Книги або налаштування, змінені в новішій версії, можуть працювати не так, як очікується. Перш ніж продовжити, створіть резервну копію своїх книг."
+
+msgid "You can change it later"
+msgstr "Це можна змінити пізніше"
 
 msgid "You can change it until you set up the book. To have the finished book in more languages, add them later from the book's Translate step."
 msgstr "Мову можна змінити, доки ви не налаштуєте книгу. Щоб мати готову книгу ще й іншими мовами, додайте їх пізніше на етапі «Мова»."
@@ -15939,6 +16318,12 @@ msgstr "Ви ще не розділили жодної книги"
 
 msgid "You only had to do that once. To share a book, open it and go to its Sharing step."
 msgstr "Це потрібно було зробити лише один раз. Щоб поділитися книгою, відкрийте її та перейдіть до етапу «Спільний доступ»."
+
+msgid "You open the book and, in Split & merge, export one part per person: a range of pages each."
+msgstr "Ви відкриваєте книгу й у розділі «Поділ і об'єднання» експортуєте по одній частині на людину: кожна — діапазон сторінок."
+
+msgid "You said: {label}. Change your answer"
+msgstr "Ваша відповідь: {label}. Змінити відповідь"
 
 msgid "You stopped this before it finished. Nothing was sent, and sharing again starts a fresh copy — it does not resume this one."
 msgstr "Ви зупинили процес до завершення. Нічого не надіслано, а якщо поділитися знову, все почнеться з нової копії — цей процес не продовжиться."
@@ -15977,6 +16362,9 @@ msgstr "Ви тестуєте ранню збірку."
 msgid "You've edited since this version — update once the service is back."
 msgstr "Після цієї версії ви вносили правки — оновіть посилання, коли служба знову запрацює."
 
+msgid "You've told me enough."
+msgstr "Цього досить, щоб вибрати."
+
 msgid "you@example.com"
 msgstr "you@example.com"
 
@@ -16006,6 +16394,9 @@ msgstr "Ваш постачальник ШІ відхилив запит чер�
 
 msgid "Your AI, your keys."
 msgstr "Ваш ШІ, ваші ключі."
+
+msgid "Your answer"
+msgstr "Ваша відповідь"
 
 msgid "Your book"
 msgstr "Ваша книга"
@@ -16093,6 +16484,9 @@ msgstr "Ваш вибір. Текст буде перекладено цією �
 
 msgid "Your service isn't answering yet"
 msgstr "Ваша служба ще не відповідає"
+
+msgid "Your settings are saved with it."
+msgstr "Ваші налаштування зберігаються разом із нею."
 
 msgid "Your shared books are still online on the old version. Trying again picks up where it left off."
 msgstr "Ваші книги у спільному доступі й далі доступні онлайн на старій версії. Повторна спроба продовжить із того місця, де оновлення зупинилося."

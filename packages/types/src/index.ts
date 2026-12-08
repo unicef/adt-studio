@@ -1,4 +1,5 @@
 export { SectionSyncStatus, SectionSyncResult, SectioningSynchronization } from "./sectioning-sync.js"
+export { InferenceOptions, ProviderContinuation, ReasoningEffort, SolReasoningEffort, LunaReasoningEffort, OpenAiResponse } from "./llm-inference.js"
 export { AuthoredContent, AuthoredSaveGuard, AuthoredReplacement, AuthoredRunOptions } from "./content-authorship.js"
 
 export {
@@ -154,6 +155,8 @@ export {
   PageErrorAction,
   PendingDecision,
   DecisionBody,
+  SkipPagesBody,
+  PageSkips,
 } from "./page-error.js"
 
 export {
@@ -292,6 +295,26 @@ export {
 export { ExtractionWarning } from "./extraction-warning.js"
 export { PackagingWarning } from "./packaging-warning.js"
 export { PackagingStatus } from "./packaging-status.js"
+
+export {
+  MIN_TEXT_LAYER_CHARS,
+  TextProfile,
+  SourceFindingKind,
+  SOURCE_FINDING_KINDS,
+  SourceParam,
+  SourceSeverity,
+  SOURCE_SEVERITY_ORDER,
+  SourceReadiness,
+  SourceRecommendation,
+  SourcePageSignals,
+  SourcePageType,
+  SourceEvidenceRef,
+  SourceFinding,
+  SourcePageRollup,
+  SourceAssessment,
+  SourceAssessmentStepWarning,
+  SourceAssessmentOutdatedStepWarning,
+} from "./source-assessment.js"
 
 export {
   FIXED_LAYOUT_MAX_SCALE,
@@ -794,11 +817,34 @@ export {
 } from "./ai-provider.js"
 export { GOOGLE_IMAGE_MODELS, GoogleImageModelId, DEFAULT_GOOGLE_IMAGE_MODEL, GoogleImageResponse } from "./google-image.js"
 export { imageFileExtension, ImageAspectRatio, GeneratedImagePayload, ValidatedGeneratedImage } from "./image.js"
+export {
+  STEP_TASK_MODEL_TARGETS,
+  type StepTaskModelTarget,
+  TaskModelKind,
+  TaskModelEntry,
+  TaskModelsResponse,
+  UpdateTaskModelRequest,
+  UpdateDefaultReasoningEffortRequest,
+  resolveInheritedTaskModel,
+  taskConfigPath,
+  taskModelApplies,
+  withApplicableTaskModels,
+  SHIPPED_TASK_MODEL_IDS,
+  type InheritedModelSource,
+} from "./task-models.js"
+
+export {
+  REASONING_EFFORT_ORDER,
+  SELECTABLE_REASONING_EFFORTS,
+  ReasoningEffortSupport,
+  findReasoningEffortSupport,
+  fitReasoningEffort,
+} from "./reasoning-effort.js"
 
 export { OutputSource, OutputReference, OutputInputEvidence, OutputReview, OutputMetadata, OutputKind, OutputIdentity, OutputWarning, OutputLocation, OutputStatus, OutputSelection, OutputReviewRequest, OutputSummary, OutputScopeSummary, OutputSummaries, OutputStageSummaryResponse, BookWriterOwner, BookWriterReservation } from "./output-freshness.js"
 
 export { CATALOG_OUTPUT_NODES } from "./pipeline-effects.js"
-export { EXTRACT_OWNED_NODES, EXTRACT_RETAINED_CONFIG_NODES, LEGACY_OUTPUT_BASELINE_NODE } from "./pipeline-effects.js"
+export { EXTRACT_OWNED_NODES, EXTRACT_CONTENT_TOKEN_NODES, EXTRACT_RETAINED_CONFIG_NODES, LEGACY_OUTPUT_BASELINE_NODE } from "./pipeline-effects.js"
 export { ExtractRerunAction, ExtractRerunBlockedReason, ExtractRerunRequest, ExtractRerunStatus, ExtractRerunDiscards } from "./extraction-rerun.js"
 export { ExtractContentToken } from "./extraction-rerun.js"
 
