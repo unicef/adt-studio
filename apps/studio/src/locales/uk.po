@@ -163,6 +163,10 @@ msgstr "Прочитано {0, plural, one {# сторінку} few {# стор�
 msgid "{0, plural, one {# problem found} other {# problems found}}"
 msgstr "{0, plural, one {Знайдено # проблему} few {Знайдено # проблеми} many {Знайдено # проблем} other {Знайдено # проблеми}}"
 
+#. placeholder {0}: chat.left
+msgid "{0, plural, one {# question left} other {# questions left}}"
+msgstr "{0, plural, one {Залишилося # запитання} few {Залишилося # запитання} many {Залишилося # запитань} other {Залишилося # запитання}}"
+
 #. placeholder {0}: thread.replyCount
 msgid "{0, plural, one {# reply} other {# replies}}"
 msgstr "{0, plural, one {# відповідь} few {# відповіді} many {# відповідей} other {# відповіді}}"
@@ -1748,6 +1752,9 @@ msgstr "Додати книгу"
 msgid "Add Book"
 msgstr "Додавання книги"
 
+msgid "Add Book assistant"
+msgstr "Помічник додавання книги"
+
 msgid "Add Book steps"
 msgstr "Кроки додавання книги"
 
@@ -2339,6 +2346,9 @@ msgstr "Відповіді, що показуються в завданнях."
 msgid "Answers to write or mark in the book."
 msgstr "Відповіді, які треба записати або позначити в книзі."
 
+msgid "Answers your questions when the assistant can't pick a page layout on its own. Leave empty to use the default LLM."
+msgstr "Відповідає на ваші запитання, коли помічник не може сам вибрати макет сторінок. Залиште порожнім, щоб використовувати типову LLM."
+
 msgid "Any content type"
 msgstr "Будь-який тип вмісту"
 
@@ -2491,8 +2501,17 @@ msgstr "Штучний інтелект"
 msgid "Aside"
 msgstr "Бічний блок"
 
+msgid "Ask"
+msgstr "Запитати"
+
 msgid "Ask AI to edit..."
 msgstr "Попросіть ШІ відредагувати..."
+
+msgid "Ask something else…"
+msgstr "Запитайте щось інше…"
+
+msgid "Ask something else… ({left})"
+msgstr "Запитайте щось інше… ({left})"
 
 msgid "Ask the person who sent you this link to share it again."
 msgstr "Попросіть людину, яка надіслала вам це посилання, поділитися книгою ще раз."
@@ -2517,6 +2536,9 @@ msgstr "Призначено"
 
 msgid "Assignment evidence"
 msgstr "Дані про призначення"
+
+msgid "Assistant model saved"
+msgstr "Модель помічника збережено"
 
 msgid "at least {storage}"
 msgstr "щонайменше {storage}"
@@ -3075,6 +3097,9 @@ msgstr "Скасувати завантаження"
 
 msgid "Cancel run"
 msgstr "Скасувати запуск"
+
+msgid "Cancelled"
+msgstr "Скасовано"
 
 msgid "Cancelling {stageLabel}"
 msgstr "Скасування етапу «{stageLabel}»"
@@ -4068,6 +4093,9 @@ msgstr "Не вдалося запустити етап «{0}»: {detail}"
 msgid "Could not start {0}."
 msgstr "Не вдалося запустити етап «{0}»."
 
+msgid "Couldn’t answer. Check your AI provider and try again."
+msgstr "Не вдалося відповісти. Перевірте постачальника ШІ й спробуйте ще раз."
+
 msgid "Couldn't apply the spreads — please try again."
 msgstr "Не вдалося застосувати розвороти — спробуйте ще раз."
 
@@ -4110,11 +4138,17 @@ msgstr "Не вдалося зв'язатися з вашою службою с�
 msgid "Couldn't restore v{version}. Please try again."
 msgstr "Не вдалося відновити v{version}. Спробуйте ще раз."
 
+msgid "Couldn't save the assistant model"
+msgstr "Не вдалося зберегти модель помічника"
+
 msgid "Couldn't save the credentials in this browser. Check that site storage is allowed, then try again."
 msgstr "Не вдалося зберегти облікові дані в цьому браузері. Перевірте, чи дозволено сайту зберігати дані, і спробуйте ще раз."
 
 msgid "Couldn't save the glossary. Your draft is kept; check for newer changes before trying again."
 msgstr "Не вдалося зберегти глосарій. Вашу чернетку збережено; перевірте, чи немає новіших змін, перш ніж пробувати ще раз."
+
+msgid "Couldn’t take that question. Shorten it and try again."
+msgstr "Не вдалося прийняти це запитання. Скоротіть його й спробуйте ще раз."
 
 msgid "Counting occurrences…"
 msgstr "Підрахунок згадок…"
@@ -4384,6 +4418,10 @@ msgstr "Типові вказівки"
 
 msgid "Default LLM"
 msgstr "Типова LLM"
+
+#. placeholder {0}: query.data.defaultModel
+msgid "Default LLM ({0})"
+msgstr "Типова LLM ({0})"
 
 msgid "Default LLM updated."
 msgstr "Типову LLM оновлено."
@@ -13853,6 +13891,9 @@ msgstr "Архів має містити базу даних проєкту та
 msgid "The assistant is new and can get a suggestion wrong, so look over each one."
 msgstr "Помічник новий і може помилитися в пропозиції, тож перевірте кожну."
 
+msgid "The assistant's answer couldn't be read."
+msgstr "Не вдалося прочитати відповідь помічника."
+
 msgid "The back cover of the book."
 msgstr "Задня обкладинка книги."
 
@@ -14130,6 +14171,9 @@ msgstr "У повідомленні є назва, посилання й код.
 
 msgid "The model detects bounding boxes so each visual element can be stored and laid out separately."
 msgstr "Модель визначає межі кожного візуального елемента, щоб його можна було зберігати й розміщувати окремо."
+
+msgid "The model that answers your questions when the assistant can't pick a page layout."
+msgstr "Модель, що відповідає на ваші запитання, коли помічник не може вибрати макет сторінок."
 
 msgid "The name of this book in your library. Use letters, numbers, dots, dashes and underscores, with no spaces."
 msgstr "Назва цієї книги у вашій бібліотеці. Використовуйте латинські літери, цифри, крапки, дефіси та підкреслення, без пробілів."
@@ -14895,6 +14939,9 @@ msgstr "Цього тесту в книзі вже немає — можливо
 msgid "This quiz will be removed from the book. You can still restore it from the version history."
 msgstr "Цей тест буде видалено з книги. Його можна буде відновити з історії версій."
 
+msgid "This reading of the PDF has expired, so I can’t answer more questions. Upload the PDF again to ask more."
+msgstr "Термін дії цього прочитання PDF минув, тож відповісти на нові запитання не вийде. Завантажте PDF ще раз, щоб поставити більше запитань."
+
 msgid "This record was changed or recreated; older evidence cannot restore it"
 msgstr "Цей запис було змінено або створено заново; за старішими даними відновити його неможливо"
 
@@ -15297,6 +15344,9 @@ msgstr "Не вдалося завантажити сторінки. Онові�
 msgid "Unable to load reviewer checklist settings."
 msgstr "Не вдалося завантажити налаштування контрольного списку рецензента."
 
+msgid "Unable to load the assistant model."
+msgstr "Не вдалося завантажити модель помічника."
+
 msgid "Unable to load the default LLM."
 msgstr "Не вдалося завантажити типову LLM."
 
@@ -15583,7 +15633,9 @@ msgid "Use \"{trimmedQuery}\""
 msgstr "Використати «{trimmedQuery}»"
 
 #. {0} is a page layout's name, as the screen shows it
+#. {0} is a page layout's name, as the screen shows it
 #. placeholder {0}: name(shown.strategy)
+#. placeholder {0}: name(suggestion)
 msgid "Use {0}"
 msgstr "Використати {0}"
 
@@ -16283,6 +16335,9 @@ msgstr "вчора"
 msgid "You are about to install {0}. Books or settings edited with a newer version may not work as expected. Back up your books before continuing."
 msgstr "Ви збираєтеся встановити версію {0}. Книги або налаштування, змінені в новішій версії, можуть працювати не так, як очікується. Перш ніж продовжити, створіть резервну копію своїх книг."
 
+msgid "You asked:"
+msgstr "Ваше запитання:"
+
 msgid "You can change it later"
 msgstr "Це можна змінити пізніше"
 
@@ -16361,6 +16416,9 @@ msgstr "Ви тестуєте ранню збірку."
 
 msgid "You've edited since this version — update once the service is back."
 msgstr "Після цієї версії ви вносили правки — оновіть посилання, коли служба знову запрацює."
+
+msgid "You’ve reached the question limit for this chat."
+msgstr "Ви досягли ліміту запитань у цьому чаті."
 
 msgid "You've told me enough."
 msgstr "Цього досить, щоб вибрати."

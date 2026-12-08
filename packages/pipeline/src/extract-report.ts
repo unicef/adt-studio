@@ -214,7 +214,7 @@ function readTasks(rows: LogRow[], runStarts: Map<string, number>, report: Extra
     if (entry.cacheHit) stats.cacheHits++
     else stats.misses[attributeMiss(entry, at, earlier, runStarts.get(row.step) ?? NaN)]++
     earlier.push({ entry, at })
-    if (!entry.success || entry.error) stats.failures++
+    if ((!entry.success || entry.error) && !entry.cancelled) stats.failures++
     if (entry.validationErrors?.length) stats.validationErrorRows++
     stats.inputTokens += entry.usage?.inputTokens ?? 0
     stats.outputTokens += entry.usage?.outputTokens ?? 0

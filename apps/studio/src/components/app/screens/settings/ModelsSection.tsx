@@ -4,6 +4,7 @@ import { useDefaultLlmSetting, useSpecializedDefaults } from "./modelDefaults"
 import { useTaskModelDrafts } from "./taskModels/useTaskModelDrafts"
 import { useTaskModels } from "./taskModels/useTaskModels"
 import { ModelsTable } from "./models/ModelsTable"
+import { AssistantModelCard } from "./AssistantModelCard"
 
 export function ModelsSection() {
   const llm = useDefaultLlmSetting()
@@ -20,6 +21,7 @@ export function ModelsSection() {
         <Trans>Each kind of pipeline task uses a compatible model. Image generation and speech use their own task-specific defaults.</Trans>
       </SettingsLead>
       <ModelsTable llm={llm} specialized={specialized} tasks={tasks} />
+      <AssistantModelCard groups={llm.modelGroups} />
     </>
   )
 }
