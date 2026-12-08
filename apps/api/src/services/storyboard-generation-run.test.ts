@@ -604,6 +604,18 @@ it.each([false, true])("AC-17: AC-20a: AC-20c: AC-20f: AC-28: HTTP section actio
         nodes: section.nodes.map(node => ({ ...node, nodeId: node.nodeId.replace("p1", "p2") })),
       })) })
     })
+    const retainedEvidence = evidence()
+    read(storage => writeSkippedPageIds(storage, [pageId, "p2", "outside-window"]))
+    await runStage()
+    expect(requestedSections).toEqual(["p1_sec001", "p1_sec001", "p1_sec002", "p2_sec001", "p2_sec002"])
+    expect(output()).toEqual(accepted); expect(evidence()).toEqual(retainedEvidence)
+    expect(read(storage => readSkippedPageIds(storage))).toEqual(["outside-window"])
+    read(storage => {
+      writeSkippedPageIds(storage, [pageId, "p2", "outside-window"])
+      const source = PageSectioningOutput.parse(storage.getLatestNodeData("page-sectioning", "p2")!.data)
+      source.sections[0].nodes[0].text = "Changed second-page input"
+      storage.putNodeData("page-sectioning", "p2", source)
+    })
     const beforeConflict = read(storage => storage.getNodeVersionFingerprint())
     const imagePath = read(storage => path.join(root, label, storage.getImageMeta(`${pageId}_page`)!.relativePath))
     await expect(runStage(undefined, { pageSkips: {
@@ -612,8 +624,8 @@ it.each([false, true])("AC-17: AC-20a: AC-20c: AC-20f: AC-28: HTTP section actio
     } })).rejects.toThrow(/STORYBOARD_INPUT_CHANGED/)
     expect(output()).toEqual(accepted)
     expect(read(storage => storage.getNodeVersionFingerprint())).toEqual(beforeConflict)
-    expect(read(storage => readSkippedPageIds(storage))).toEqual(["outside-window", pageId])
-    expect(requestedSections).toHaveLength(3)
+    expect(read(storage => readSkippedPageIds(storage))).toEqual(["outside-window", pageId, "p2"])
+    expect(requestedSections).toHaveLength(5)
   } finally {
     server.closeAllConnections()
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
