@@ -1929,6 +1929,9 @@ msgstr "Додає потрібні таблиці. Те, що вже є, зал
 msgid "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 msgstr "Додає настанови універсального дизайну навчання (проста мова, клавіатура й клацання як альтернатива перетягуванню, оцінювання з aria-live, відгук не лише кольором). Вимкніть, щоб порівняти результат без цих настанов."
 
+msgid "ADT Assistant"
+msgstr ""
+
 msgid "ADT Book"
 msgstr "Книга ADT"
 
@@ -1997,6 +2000,12 @@ msgstr "Помічник ADT"
 msgid "ADT_DEBUG=1"
 msgstr "ADT_DEBUG=1"
 
+msgid "ADT's personality"
+msgstr ""
+
+msgid "ADT's personality is now {picked}."
+msgstr ""
+
 msgid "Advanced"
 msgstr "Поглиблений"
 
@@ -2050,6 +2059,9 @@ msgstr "Агент"
 
 msgid "Agent task failed"
 msgstr "Не вдалося виконати задачу агента"
+
+msgid "Ahoy! ADT at yer service. Got a PDF? Let's find the treasure."
+msgstr ""
 
 msgid "AI"
 msgstr "ШІ"
@@ -2540,6 +2552,9 @@ msgstr "Дані про призначення"
 msgid "Assistant model saved"
 msgstr "Модель помічника збережено"
 
+msgid "assistant personality character classic nerdy emo rocker pop singer skater painter pirate calm light orb add book"
+msgstr ""
+
 msgid "at least {storage}"
 msgstr "щонайменше {storage}"
 
@@ -2643,6 +2658,9 @@ msgstr "Голоси Azure TTS · ключ підписки + регіон."
 
 msgid "Azure Voice"
 msgstr "Голос Azure"
+
+msgid "Baby blue, with a big bow, heart sunglasses and a microphone"
+msgstr ""
 
 msgid "Back"
 msgstr "Назад"
@@ -2816,6 +2834,9 @@ msgstr "Для основного тексту використовується 
 msgid "Body text uses this font today. Attach a font below and assign it the “Body text” role to replace it in generated pages."
 msgstr "Зараз для основного тексту використовується цей шрифт. Додайте шрифт нижче й призначте йому роль «Основний текст», щоб замінити його на згенерованих сторінках."
 
+msgid "Bold treasure hunter"
+msgstr ""
+
 msgid "Book"
 msgstr "Книга"
 
@@ -2915,6 +2936,9 @@ msgstr "Книги, де переважає текст, і навчальні к
 msgid "Books you've split"
 msgstr "Книги, які ви розділили"
 
+msgid "Boop!"
+msgstr ""
+
 msgid "Boosts similarity to the original speaker, at some cost in latency."
 msgstr "Підвищує схожість з оригінальним диктором, але трохи збільшує затримку."
 
@@ -2962,6 +2986,9 @@ msgstr "Заварюємо свіжу порцію HTML..."
 
 msgid "Bring in a project, a book part, or an ADT Web export."
 msgstr "Імпортуйте проєкт, частину книги або експорт ADT Web."
+
+msgid "Brown and gold, with a parrot and a peg leg"
+msgstr ""
 
 msgid "Browse all Google Fonts…"
 msgstr "Переглянути всі Google Fonts…"
@@ -3064,6 +3091,9 @@ msgstr "Врізка"
 
 msgid "Calls"
 msgstr "Виклики"
+
+msgid "Calm light"
+msgstr ""
 
 msgid "Can I change it later?"
 msgstr "Чи можна змінити це пізніше?"
@@ -3354,6 +3384,9 @@ msgstr "Перевірка налаштувань спільного досту�
 msgid "Checklist item"
 msgstr "Пункт контрольного списку"
 
+msgid "Chill, a little moody"
+msgstr ""
+
 msgid "choice"
 msgstr "варіант"
 
@@ -3464,6 +3497,12 @@ msgstr "Виберіть постачальника ШІ"
 
 msgid "Ciências da Natureza - Ensino Fundamental"
 msgstr "Ciências da Natureza - Ensino Fundamental"
+
+msgid "Classic"
+msgstr ""
+
+msgid "Classic and cheerful"
+msgstr ""
 
 msgid "Classic Storybook"
 msgstr "Класична ілюстрована книжка"
@@ -4247,6 +4286,9 @@ msgstr "Створення посилання для спільного дост
 msgid "Creating..."
 msgstr "Створення..."
 
+msgid "Creative and colourful"
+msgstr ""
+
 msgid "Credentials are kept in this machine's local storage and sent only to the provider you configure."
 msgstr "Облікові дані зберігаються в локальному сховищі цього комп'ютера й надсилаються лише тому постачальнику, якого ви налаштуєте."
 
@@ -4294,6 +4336,9 @@ msgstr "Промпт обрізання"
 
 msgid "Crops each image to its visible bounding box."
 msgstr "Обрізає кожне зображення до меж його видимої частини."
+
+msgid "Curious, loves the details"
+msgstr ""
 
 msgid "current"
 msgstr "поточна"
@@ -5159,6 +5204,9 @@ msgstr "Налаштування ElevenLabs"
 
 msgid "ElevenLabs Voice"
 msgstr "Голос ElevenLabs"
+
+msgid "Emo"
+msgstr ""
 
 msgid "emoji"
 msgstr "емодзі"
@@ -6306,6 +6354,9 @@ msgstr "Рівень навчання"
 msgid "Grammar and fluency"
 msgstr "Граматика та природність мови"
 
+msgid "Green, with round glasses and a test tube"
+msgstr ""
+
 msgid "Grid view"
 msgstr "У вигляді сітки"
 
@@ -6388,11 +6439,32 @@ msgstr "Увага: повторне генерування зображень �
 msgid "Health check interval"
 msgstr "Інтервал перевірки доступності"
 
+msgid "Hehe, that tickles!"
+msgstr ""
+
 msgid "Height"
 msgstr "Висота"
 
+msgid "Hello, I'm ADT. Drop a PDF and I'll read it with you."
+msgstr ""
+
+msgid "Hello! I'm ADT. Hand me a PDF and I'll bring it to life."
+msgstr ""
+
 msgid "Help"
 msgstr "Довідка"
+
+msgid "Hey. I'm ADT. Got a PDF? I'm in."
+msgstr ""
+
+msgid "Hi again!"
+msgstr ""
+
+msgid "Hi, hi! It's ADT! Drop a PDF and let's make it a hit."
+msgstr ""
+
+msgid "Hi! I'm ADT. Drop a PDF and I'll read it with you."
+msgstr ""
 
 msgid "Hidden because its group is hidden"
 msgstr "Приховано, бо приховано його групу"
@@ -6498,6 +6570,9 @@ msgstr "Наведіть курсор на параметр, щоб побачи
 
 msgid "How activities are rendered in each section."
 msgstr "Як верстаються завдання в кожній секції."
+
+msgid "How ADT looks and talks in Add Book. It helps the same way whichever you pick."
+msgstr ""
 
 msgid "How ADT Studio looks on this machine."
 msgstr "Як ADT Studio виглядає на цьому комп'ютері."
@@ -7377,6 +7452,9 @@ msgstr "номер у книзі: {printedLabel}"
 msgid "Labels point at parts of a picture."
 msgstr "Підписи вказують на частини зображення."
 
+msgid "Laid-back and fearless"
+msgstr ""
+
 msgid "Lang"
 msgstr "Мова"
 
@@ -7863,6 +7941,9 @@ msgstr "Визначення ключових термінів"
 msgid "Loop over an array"
 msgstr "Перебрати масив"
 
+msgid "Loud, bold, all in"
+msgstr ""
+
 msgid "Low"
 msgstr "Низький"
 
@@ -8046,6 +8127,9 @@ msgstr "Медичні довідники"
 
 msgid "Medium"
 msgstr "Середній"
+
+msgid "Meet ADT"
+msgstr ""
 
 msgid "Merge"
 msgstr "Об'єднати"
@@ -8487,6 +8571,9 @@ msgstr "потребує оновлення"
 msgid "Needs your attention"
 msgstr "Потребує вашої уваги"
 
+msgid "Nerdy"
+msgstr ""
+
 msgid "Never"
 msgstr "Безстроково"
 
@@ -8651,6 +8738,9 @@ msgstr "без змін"
 
 msgid "No changes flagged on this page"
 msgstr "На цій сторінці немає пунктів, що потребують змін"
+
+msgid "No character: a soft light and a neutral name"
+msgstr ""
 
 msgid "No Cloudflare account to share from"
 msgstr "Немає облікового запису Cloudflare, з якого можна ділитися"
@@ -9286,6 +9376,9 @@ msgstr "Ніколи"
 
 msgid "Offset"
 msgstr "Зсув"
+
+msgid "Oh, hello! ADT here. I love a good PDF. Shall we study one?"
+msgstr ""
 
 msgid "OK"
 msgstr "OK"
@@ -10127,6 +10220,9 @@ msgstr "Сторінки для перевірки"
 msgid "Pages, edits and generated features"
 msgstr "Сторінки, правки та згенеровані функції"
 
+msgid "Painter"
+msgstr ""
+
 msgid "Pair related items from two groups."
 msgstr "Поєднати пов'язані елементи з двох груп."
 
@@ -10188,6 +10284,9 @@ msgstr "Вставте ключ, щоб підключити цього пост
 
 msgid "Patterns in the noise"
 msgstr "Закономірності серед шуму"
+
+msgid "Pause"
+msgstr ""
 
 msgid "Payload"
 msgstr "Корисне навантаження"
@@ -10252,6 +10351,9 @@ msgstr "За словами"
 msgid "Perfect for children's books, pairing large images with minimal text."
 msgstr "Чудово підходить для дитячих книжок: поєднує великі зображення з мінімумом тексту."
 
+msgid "Periwinkle, with a beanie and a skateboard"
+msgstr ""
+
 #. placeholder {0}: String(page.pageNumber)
 msgid "pg {0}"
 msgstr "с. {0}"
@@ -10294,6 +10396,9 @@ msgstr "Виберіть діапазон, якщо потрібні лише д
 msgid "Pick a source section. Its layout will be applied to this section while keeping this section's content and data-ids."
 msgstr "Виберіть секцію-джерело. Її макет буде застосовано до цієї секції, а вміст і data-id цієї секції збережуться."
 
+msgid "Pick ADT's personality"
+msgstr ""
+
 msgid "Pick another language only if you want the whole book translated into it."
 msgstr "Вибирайте іншу мову, лише якщо хочете перекласти нею всю книгу."
 
@@ -10305,6 +10410,9 @@ msgstr "Вибрати з книги"
 
 msgid "Pick from Book"
 msgstr "Вибрати з книги"
+
+msgid "Pick its personality. ADT helps the same way whichever you pick."
+msgstr ""
 
 msgid "Pick one if it fits your book better."
 msgstr "Виберіть інший, якщо він краще підходить вашій книзі."
@@ -10410,6 +10518,9 @@ msgstr "Функції конвеєра"
 msgid "Pipeline stages"
 msgstr "Етапи конвеєра"
 
+msgid "Pirate"
+msgstr ""
+
 msgid "Pixel Art"
 msgstr "Піксель-арт"
 
@@ -10445,6 +10556,9 @@ msgstr "Шліфуємо абзаци до досконалості..."
 
 msgid "Polygon"
 msgstr "Багатокутник"
+
+msgid "Pop singer"
+msgstr ""
 
 msgid "Pop-up definitions"
 msgstr "Спливні визначення"
@@ -10740,6 +10854,9 @@ msgstr "Видобування тексту, зображень і структ�
 msgid "Pulls the book's metadata — title, author, language — from the PDF."
 msgstr "Отримує з PDF метадані книги — назву, автора, мову."
 
+msgid "Purple, with a fringe over one eye"
+msgstr ""
+
 msgid "Put a private copy online. Readers open it in their browser — nothing to install."
 msgstr "Розмістіть приватну копію онлайн. Читачі відкривають її у браузері — нічого встановлювати не потрібно."
 
@@ -10788,6 +10905,9 @@ msgstr "У черзі"
 
 msgid "Quick fill"
 msgstr "Швидке заповнення"
+
+msgid "Quiet and neutral"
+msgstr ""
 
 msgid "Quit anyway"
 msgstr "Усе одно вийти"
@@ -11185,6 +11305,9 @@ msgstr "Обрізати знову зі сторінки"
 
 msgid "Rectangle"
 msgstr "Прямокутник"
+
+msgid "Red, with flames and a guitar on its back"
+msgstr ""
 
 msgid "Reduce motion"
 msgstr "Зменшити рух"
@@ -11787,6 +11910,9 @@ msgstr "Одразу після імпорту"
 
 msgid "Rising ocean temperatures cause coral bleaching - when stressed corals expel the colorful algae living inside them and turn white. Without these algae, corals slowly starve. Protecting reefs means reducing pollution, overfishing, and greenhouse gas emissions."
 msgstr "Підвищення температури океану спричиняє знебарвлення коралів: під дією стресу корали позбуваються барвистих водоростей, що живуть у них, і біліють. Без цих водоростей корали повільно гинуть від голоду. Щоб захистити рифи, потрібно зменшити забруднення, надмірний вилов риби та викиди парникових газів."
+
+msgid "Rocker"
+msgstr ""
 
 msgid "Role"
 msgstr "Роль"
@@ -12956,6 +13082,9 @@ msgstr "Розмір"
 msgid "Sizing"
 msgstr "Розміри"
 
+msgid "Skater"
+msgstr ""
+
 msgid "Skip all failed pages"
 msgstr "Пропустити всі сторінки з помилками"
 
@@ -13141,6 +13270,9 @@ msgstr "Відступи"
 
 msgid "Spanish"
 msgstr "Іспанська"
+
+msgid "Sparkly and sweet"
+msgstr ""
 
 msgid "Speaker boost"
 msgstr "Підсилення мовця"
@@ -13593,6 +13725,9 @@ msgstr "Промпт короткого викладу"
 msgid "Sun"
 msgstr "Сонце"
 
+msgid "Surprise me"
+msgstr ""
+
 msgid "Switch languages in a tap."
 msgstr "Перемикайте мову одним дотиком."
 
@@ -13896,6 +14031,9 @@ msgstr "Не вдалося прочитати відповідь помічни
 
 msgid "The back cover of the book."
 msgstr "Задня обкладинка книги."
+
+msgid "The blue book with the star wand"
+msgstr ""
 
 msgid "The book asks the reader to write or mark answers."
 msgstr "У книзі читач має записувати або позначати відповіді."
@@ -16310,6 +16448,12 @@ msgstr "Напишіть речення з маркером {0}."
 msgid "Written on version {0} of this book"
 msgstr "Написано для версії {0} цієї книги"
 
+msgid "Yeah! ADT in the house! Let's turn your PDF up to eleven."
+msgstr ""
+
+msgid "Yellow, with a paint-splashed apron and a palette"
+msgstr ""
+
 msgid "Yes"
 msgstr "Так"
 
@@ -16331,6 +16475,9 @@ msgstr "Так, це нормально"
 msgid "yesterday"
 msgstr "вчора"
 
+msgid "Yo, ADT here. Roll in a PDF and let's ride."
+msgstr ""
+
 #. placeholder {0}: formatVersion(release.version)
 msgid "You are about to install {0}. Books or settings edited with a newer version may not work as expected. Back up your books before continuing."
 msgstr "Ви збираєтеся встановити версію {0}. Книги або налаштування, змінені в новішій версії, можуть працювати не так, як очікується. Перш ніж продовжити, створіть резервну копію своїх книг."
@@ -16340,6 +16487,9 @@ msgstr "Ваше запитання:"
 
 msgid "You can change it later"
 msgstr "Це можна змінити пізніше"
+
+msgid "You can change it later in Settings → Appearance."
+msgstr ""
 
 msgid "You can change it until you set up the book. To have the finished book in more languages, add them later from the book's Translate step."
 msgstr "Мову можна змінити, доки ви не налаштуєте книгу. Щоб мати готову книгу ще й іншими мовами, додайте їх пізніше на етапі «Мова»."
@@ -16432,6 +16582,10 @@ msgstr "Художня література для підлітків"
 msgid "Your account needs a web address first"
 msgstr "Спершу вашому обліковому запису потрібна вебадреса"
 
+#. Above the personality's name plate: this is your ADT, in the picked personality
+msgid "Your ADT"
+msgstr ""
+
 msgid "Your AI provider didn't accept the API key."
 msgstr "Ваш постачальник ШІ відхилив ключ API."
 
@@ -16455,6 +16609,9 @@ msgstr "Ваш ШІ, ваші ключі."
 
 msgid "Your answer"
 msgstr "Ваша відповідь"
+
+msgid "Your assistant"
+msgstr ""
 
 msgid "Your book"
 msgstr "Ваша книга"

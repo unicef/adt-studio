@@ -10350,12 +10350,12 @@ msgstr "Por palavra"
 msgid "Perfect for children's books, pairing large images with minimal text."
 msgstr "Perfeito para livros infantis, combinando imagens grandes com texto mínimo."
 
+msgid "Periwinkle, with a beanie and a skateboard"
+msgstr "Lavanda, com gorro e skate"
+
 #. placeholder {0}: String(page.pageNumber)
 msgid "pg {0}"
 msgstr "pg {0}"
-
-msgid "Periwinkle, with a beanie and a skateboard"
-msgstr "Lavanda, com gorro e skate"
 
 #. placeholder {0}: part.range.startPage
 #. placeholder {1}: part.range.endPage
@@ -13080,12 +13080,6 @@ msgstr "Tamanho"
 
 msgid "Sizing"
 msgstr "Dimensionamento"
-
-#~ msgid "sk-..."
-#~ msgstr "sk-..."
-
-#~ msgid "sk-ant-..."
-#~ msgstr "sk-ant-..."
 
 msgid "Skater"
 msgstr "Skatista"

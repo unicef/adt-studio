@@ -10352,12 +10352,12 @@ msgstr "Për-Fjalë"
 msgid "Perfect for children's books, pairing large images with minimal text."
 msgstr "E përsosur për librat e fëmijëve, duke çiftëzuar imazhe të mëdha me tekst minimal."
 
+msgid "Periwinkle, with a beanie and a skateboard"
+msgstr "Lejla, me kësulë leshi dhe skejtbord"
+
 #. placeholder {0}: String(page.pageNumber)
 msgid "pg {0}"
 msgstr "pg {0}"
-
-msgid "Periwinkle, with a beanie and a skateboard"
-msgstr "Lejla, me kësulë leshi dhe skejtbord"
 
 #. placeholder {0}: part.range.startPage
 #. placeholder {1}: part.range.endPage
@@ -13082,12 +13082,6 @@ msgstr "Madhësia"
 
 msgid "Sizing"
 msgstr "Dimensionimi"
-
-#~ msgid "sk-..."
-#~ msgstr "sk-..."
-
-#~ msgid "sk-ant-..."
-#~ msgstr "sk-ant-..."
 
 msgid "Skater"
 msgstr "Skejtbordist"
