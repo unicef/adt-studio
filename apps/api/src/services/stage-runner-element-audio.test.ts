@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createBookStorage } from "@adt/storage"
 import { createStageRunner } from "./stage-runner.js"
 
-const { generateSpeechFileMock, generatePageSpeechFilesMock } = vi.hoisted(() => ({
+const { generateSpeechFileMock, generatePageSpeechFilesMock, translateCatalogMock } = vi.hoisted(() => ({
   generateSpeechFileMock: vi.fn(),
   generatePageSpeechFilesMock: vi.fn(),
+  translateCatalogMock: vi.fn(),
 }))
 
 vi.mock("@adt/pipeline", async () => {
@@ -16,6 +17,7 @@ vi.mock("@adt/pipeline", async () => {
     ...actual,
     generatePageSpeechFiles: generatePageSpeechFilesMock,
     generateSpeechFile: generateSpeechFileMock,
+    translateCatalog: translateCatalogMock,
   }
 })
 
@@ -129,6 +131,7 @@ beforeEach(() => {
   }
   generateSpeechFileMock.mockReset()
   generatePageSpeechFilesMock.mockReset()
+  translateCatalogMock.mockReset()
 })
 
 afterEach(() => {
@@ -136,7 +139,7 @@ afterEach(() => {
 })
 
 describe("createStageRunner element-audio wiring", () => {
-  it("keeps authored audio out of a Gemini page batch and a legacy _audio caption in", async () => {
+  it("AC-17: keeps authored audio out of a Gemini page batch and a legacy _audio caption in", async () => {
     writeConfig(`  default_provider: gemini
   batch_by_page: true
   providers:
@@ -179,9 +182,16 @@ describe("createStageRunner element-audio wiring", () => {
     expect(batchedIds).toContain("pg001_t001")
     expect(batchedIds).toContain("pg003_im007_audio")
     expect(batchedIds).not.toContain("pg001_im001_audio")
+
+    // Out of the page batch does not mean out of speech generation: the
+    // authored script takes the per-entry path and still gets audio.
+    const singleIds = generateSpeechFileMock.mock.calls.map(
+      ([options]) => (options as { textId: string }).textId,
+    )
+    expect(singleIds).toContain("pg001_im001_audio")
   })
 
-  it("skips authored audio in ElevenLabs neighbour context but keeps a legacy _audio caption", async () => {
+  it("AC-15/AC-17: skips authored audio in ElevenLabs neighbour context but keeps a legacy _audio caption", async () => {
     writeConfig(`  default_provider: elevenlabs
   elevenlabs_use_context: true
   providers:
@@ -229,5 +239,52 @@ describe("createStageRunner element-audio wiring", () => {
     const legacy = calls.find((call) => call.textId === "pg003_im007_audio")
     expect(real?.elevenLabsNextText).toBe("Legacy caption")
     expect(legacy?.elevenLabsPreviousText).toBe("Hello world")
+    // The authored entry still reaches speech generation, without context.
+    const authored = calls.find((call) => call.textId === "pg001_im001_audio")
+    expect(authored).toBeDefined()
+    expect(authored?.elevenLabsPreviousText).toBeUndefined()
+    expect(authored?.elevenLabsNextText).toBeUndefined()
+  })
+
+  it("AC-12: a source-only book makes no translation call for an authored script", async () => {
+    fs.writeFileSync(
+      configPath,
+      `editing_language: en
+output_languages: [en]
+role_types:
+  section_text: Main body text
+structure_types:
+  paragraph: Paragraph
+speech:
+  default_provider: gemini
+  providers:
+    gemini:
+      languages:
+        - en
+`,
+    )
+    seedBook("element-audio-source-only")
+
+    const runner = createStageRunner()
+    await runner.run(
+      "element-audio-source-only",
+      {
+        booksDir,
+        credentials: { openai: { apiKey: "sk-test" }, gemini: { apiKey: "gm-test" } },
+        promptsDir,
+        configPath,
+        fromStage: "translate",
+        toStage: "translate",
+      },
+      { emit: () => undefined },
+    )
+
+    expect(translateCatalogMock).not.toHaveBeenCalled()
+    const storage = createBookStorage("element-audio-source-only", booksDir)
+    try {
+      expect(storage.getLatestNodeData("text-catalog-translation", "en")).toBeNull()
+    } finally {
+      storage.close()
+    }
   })
 })

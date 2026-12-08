@@ -4,12 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
-const join = (strings: TemplateStringsArray, ...values: unknown[]) =>
+const join = (strings: TemplateStringsArray | { message: string }, ...values: unknown[]): string =>
+  "message" in strings ? strings.message :
   strings.reduce((text, part, index) => text + part + (index < values.length ? String(values[index]) : ""), "")
 const saveActions = vi.hoisted(() => ({ stay: async () => {}, restoring: (_next: boolean) => {} }))
 
 // Vitest does not compile Lingui macros.
-vi.mock("@lingui/core/macro", () => ({
+vi.mock("@lingui/core/macro", () => ({ plural: (n: number, forms: { one: string; other: string }) => (n === 1 ? forms.one : forms.other).replace("#", String(n)), 
   msg: (strings: TemplateStringsArray, ...values: unknown[]) => ({ message: join(strings, ...values) }),
 }))
 vi.mock("@lingui/react/macro", () => ({

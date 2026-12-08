@@ -4,7 +4,7 @@ import type sqlite from "node-sqlite3-wasm"
 import { SCHEMA_VERSION, BOOK_RECOVERY_PENDING_FILE } from "@adt/types"
 import { BookBusyError, ownsBookWriter, withBookWriter } from "./book-writer.js"
 
-import { initHistoryEvidence } from "./history-schema.js"
+import { HISTORY_EVIDENCE_SQL, initHistoryEvidence } from "./history-schema.js"
 import { captureLegacyHistory } from "./history-evidence.js"
 import { openCoordinatedDatabase } from "./database-admission.js"
 
@@ -86,6 +86,9 @@ CREATE TABLE IF NOT EXISTS sign_language_videos (
 );
 `
 
+/** Every table a book database has today: the base schema plus history evidence. */
+export const BOOK_TABLES: readonly string[] = [...`${SCHEMA_SQL}${HISTORY_EVIDENCE_SQL}`.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g)].map(match => match[1])
+
 export function assertRecoveryCopyReady(bookDir: string): void {
   if (fs.existsSync(path.join(bookDir, BOOK_RECOVERY_PENDING_FILE))) {
     throw new BookBusyError("This recovery copy has not been validated. Use the preserved original book to start a new recovery copy.")
@@ -109,6 +112,15 @@ export function openBookDb(dbPath: string): sqlite.Database {
     try { db.close() } catch { /* best-effort */ }
     throw err
   }
+}
+
+/** Open a book database read-only: no schema init, no migrations, no writes.
+ * It goes through the coordinated constructor like every other open, so the
+ * connection holds the shared process lease until it is closed. Throws when
+ * the file does not exist, and BOOK_BUSY for an unvalidated recovery copy. */
+export function openBookDbReadOnly(dbPath: string): sqlite.Database {
+  assertRecoveryCopyReady(path.dirname(dbPath))
+  return openCoordinatedDatabase(dbPath, { readOnly: true, fileMustExist: true })
 }
 
 /** Read a book database's schema version without opening it for writing and

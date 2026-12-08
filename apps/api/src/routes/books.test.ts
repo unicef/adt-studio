@@ -271,6 +271,33 @@ describe("DELETE /books/:label", () => {
 })
 
 describe("GET /books/:label/config", () => {
+  it("AC-3: opening a book under Sol preserves saved selections, IDs, edits, versions and completions", async () => {
+    const label = "sol-upgrade"
+    createTestBook(label)
+    fs.writeFileSync(globalConfigPath, 'structure_types: {}\nrole_types: {}\ndefault_model: "openai:gpt-6.1-sol"\n')
+    const configPath = path.join(tmpDir, label, "config.yaml")
+    const savedConfig = 'default_model: "openai:gpt-5.4"\npage_sectioning:\n  model: "anthropic:claude-sonnet-4-6"\nagents:\n  model: "openai:gpt-5.5"\n'
+    fs.writeFileSync(configPath, savedConfig)
+    const seed = createBookStorage(label, tmpDir)
+    seed.putNodeData("page-sectioning", "pg001", { sections: [{ section_id: "pg001_s001", text: "Original" }] })
+    seed.putNodeData("page-sectioning", "pg001", { sections: [{ section_id: "pg001_s001", text: "User edit" }] })
+    seed.putNodeData("web-rendering", "pg001", { html: '<p data-id="pg001_s001">User edit</p>' })
+    seed.markStepCompleted("page-sectioning")
+    seed.markStepCompleted("web-rendering")
+    const snapshot = { versions: seed.getAllNodeVersions("page-sectioning", "pg001"), rendering: seed.getLatestNodeData("web-rendering", "pg001"), runs: seed.getStepRuns(), fingerprint: seed.getNodeVersionFingerprint() }
+    seed.close()
+    const routes = createBookRoutes(tmpDir, undefined, globalConfigPath)
+    expect((await routes.request(`/books/${label}`)).status).toBe(200)
+    const readConfig = await routes.request(`/books/${label}/config`)
+    expect(readConfig.status).toBe(200)
+    expect((await readConfig.json()).config).toMatchObject({ default_model: "openai:gpt-5.4", page_sectioning: { model: "anthropic:claude-sonnet-4-6" }, agents: { model: "openai:gpt-5.5" } })
+    const reloaded = createBookStorage(label, tmpDir)
+    try {
+      expect({ versions: reloaded.getAllNodeVersions("page-sectioning", "pg001"), rendering: reloaded.getLatestNodeData("web-rendering", "pg001"), runs: reloaded.getStepRuns(), fingerprint: reloaded.getNodeVersionFingerprint() }).toEqual(snapshot)
+      expect(fs.readFileSync(configPath, "utf8")).toBe(savedConfig)
+    } finally { reloaded.close() }
+  })
+
   it("returns empty config when no overrides exist", async () => {
     createTestBook("config-test")
     const app = createBookRoutes(tmpDir)
@@ -331,6 +358,18 @@ describe("PUT /books/:label/config", () => {
     expect((await cleared.json()).activeConfig).toMatchObject({ hasBookOverride: false, merged: { toc_generation: { max_retries: 3 } } })
     expect((await (await app.request("/books/receipt/debug/config")).json()).hasBookOverride).toBe(false)
     expect((await (await app.request("/books/receipt/config")).json()).config).toEqual({})
+  })
+
+  it("returns an effective config that follows the book's default LLM for shipped task pins", async () => {
+    createTestBook("pins")
+    fs.writeFileSync(globalConfigPath, 'structure_types: {}\nrole_types: {}\ndefault_model: "anthropic:claude-sonnet-4-5"\npage_sectioning:\n  model: "openai:gpt-6.1-sol"\n  reasoning_effort: medium\n')
+    const app = createBookRoutes(tmpDir, undefined, globalConfigPath)
+    const save = async (config: Record<string, unknown>) => (await app.request("/books/pins/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ config, includeEffectiveConfig: true }) })).json()
+    const onClaude = await save({ concurrency: 4 })
+    expect(onClaude.activeConfig.merged.page_sectioning.model).toBeUndefined()
+    expect(onClaude.activeConfig.merged.page_sectioning.reasoning_effort).toBeUndefined()
+    const onOpenAi = await save({ default_model: "openai:gpt-6-luna" })
+    expect(onOpenAi.activeConfig.merged.page_sectioning).toMatchObject({ model: "openai:gpt-6.1-sol", reasoning_effort: "medium" })
   })
 
   it("writes config overrides and returns them", async () => {
@@ -1875,7 +1914,14 @@ describe("POST /books/preview-import", () => {
     expect(body.activityReview.items[0].previewHtml).toContain(
       "data:image/png;base64,iVBORw==",
     )
-    expect(body.agentGuide.activityPrompt).toContain("<activity_review_candidates_json>")
+    // #1155: each failed check's rule id comes with its message.
+    expect(body.activityReview.items[0].failedChecks).toHaveLength(body.activityReview.items[0].validationErrors.length)
+    // The compact page list replaces the pretty-printed JSON (#1185), and the
+    // assistant fixes the failed checks as well as classifying.
+    expect(body.agentGuide.activityPrompt).toContain("<activity_pages>")
+    expect(body.agentGuide.activityPrompt).not.toContain("<activity_review_candidates_json>")
+    expect(body.agentGuide.activityPrompt).toContain("make the markup change each failed check describes")
+    expect(body.agentGuide.activityPrompt).toContain("keep its type")
     expect(body.agentGuide.activityPrompt).toContain("pg001_sec001")
     expect(body.agentGuide.activityPrompt).toContain("data-adt-non-activity")
     // Classifying is a move between the two lists. Saying only "update" let an

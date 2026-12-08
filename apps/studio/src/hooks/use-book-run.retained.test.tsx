@@ -77,3 +77,23 @@ it("maps a persisted run error after reconnect instead of exposing a raw contrac
   expect(result.current.error).toContain("saved Sectioning is unreadable")
   expect(result.current.error).not.toContain("SECTIONING_INPUT_UNREADABLE")
 })
+
+it("#1201: exposes live translation batch progress and restores its saved message after reconnect", async () => {
+  const listeners = new Map<string, (event: { data: string }) => void>()
+  vi.stubGlobal("EventSource", class {
+    addEventListener(name: string, handler: (event: { data: string }) => void) { listeners.set(name, handler) }
+    close() {}
+  })
+  const hook = renderHook(() => useBookRunStatus("retained"), { wrapper })
+  await waitFor(() => expect(listeners.has("progress")).toBe(true))
+  act(() => listeners.get("progress")!({ data: JSON.stringify({ type: "step-start", step: "catalog-translation" }) }))
+  act(() => listeners.get("progress")!({ data: JSON.stringify({ type: "step-progress", step: "catalog-translation", message: "2/6", page: 2, totalPages: 6 }) }))
+  expect(hook.result.current.stepState("catalog-translation")).toBe("running")
+  expect(hook.result.current.stepProgress("catalog-translation")).toEqual({ message: "2/6", page: 2, totalPages: 6 })
+  expect(client.getQueryData(["books", "retained", "step-status"])).toMatchObject({ stepMessages: { "catalog-translation": "2/6" } })
+  hook.unmount()
+  const reconnected = renderHook(() => useBookRunStatus("retained"), { wrapper })
+  expect(reconnected.result.current.stepProgress("catalog-translation")).toEqual({ message: "2/6" })
+  act(() => listeners.get("progress")!({ data: JSON.stringify({ type: "step-complete", step: "catalog-translation" }) }))
+  await waitFor(() => expect(reconnected.result.current.stepProgress("catalog-translation")).toBeUndefined())
+})

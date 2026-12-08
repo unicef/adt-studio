@@ -75,14 +75,15 @@ describe("buildGlossaryConfig", () => {
     expect(config.language).toBe("French")
   })
 
-  it("falls back to page_sectioning model when glossary model not set", () => {
+  it("follows default_model, not page_sectioning's model, when glossary model not set", () => {
     const appConfig: AppConfig = {
       structure_types: { paragraph: "Para" },
       role_types: { text: "Main" },
-      page_sectioning: { model: "openai:gpt-4.1-mini" },
+      default_model: "openai:gpt-5.4",
+      page_sectioning: { model: "openai:gpt-6.1-sol" },
     }
     const config = buildGlossaryConfig(appConfig, "en")
-    expect(config.modelId).toBe("openai:gpt-4.1-mini")
+    expect(config.modelId).toBe("openai:gpt-5.4")
   })
 
   it("reads amount, user prompt, and seed terms from app config", () => {

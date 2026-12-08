@@ -28,6 +28,7 @@ export interface StageRunJob {
   /** Per-job cancellation. abort() is called by cancelStageRun. */
   controller: AbortController
   outputScope: OutputRunScope
+  restorePageIds?: string[]
 }
 
 export interface QueuedStageRun {
@@ -69,6 +70,9 @@ export interface StageRunOptions {
   toStage: string
   /** When true, skip page-sectioning and only re-render from existing section data. */
   renderOnly?: boolean
+  /** Extract re-run request (SPEC-0003 RAC-21), re-checked at every admission. */
+  extraction?: import("@adt/types").ExtractRerunRequest
+  restorePageIds?: string[]
   beforeRun?: () => void
   /** Cancellation signal for the run. Aborts in-flight LLM calls and stops the
    *  runner at the next checkpoint. Set by the service per job. */
@@ -83,6 +87,12 @@ export interface StageRunOptions {
     pageId: string
     error: string
   }) => Promise<PageErrorAction>
+  pageSkips?: {
+    isSkipped(pageId: string): boolean
+    onSkip(listener: (pageId: string) => void): () => void
+    onResume?(listener: (pageId: string) => void): () => void
+    close?(): void
+  }
 }
 
 export interface StageRunProgress {
@@ -113,6 +123,14 @@ export interface StageService {
   skipStageOutputs(label: string, identities: OutputIdentity[]): boolean
 }
 
+
+function runIncludesStage(options: Pick<StageRunOptions, "fromStage" | "toStage">, stage: StageName): boolean {
+  const index = STAGE_ORDER.indexOf(stage)
+  return (
+    STAGE_ORDER.indexOf(options.fromStage as StageName) <= index &&
+    index <= STAGE_ORDER.indexOf(options.toStage as StageName)
+  )
+}
 
 export function createStageService(
   runner: StageRunner,
@@ -153,13 +171,23 @@ export function createStageService(
       requestPageDecision: decisions
         ? (input) => decisions.requestDecision({ label, ...input })
         : undefined,
+      pageSkips: decisions
+        ? {
+            isSkipped: (pageId) => decisions.isPageSkipped(label, pageId),
+            onSkip: (listener) => decisions.onPageSkip(label, listener),
+            onResume: (listener) => decisions.onPageResume(label, listener),
+            close: () => decisions.closePageSkips(label),
+          }
+        : undefined,
     }
+
+    if (runIncludesStage(options, "storyboard")) decisions?.openPageSkips(label)
 
     try {
       await withBookWriter(requireExistingBook(label, options.booksDir), async () => {
         try {
           job.controller.signal.throwIfAborted()
-          prepareSectioningRun(label, options.booksDir, options.fromStage as StageName, options.toStage as StageName, options.configPath)
+          prepareSectioningRun(label, options.booksDir, options.fromStage as StageName, options.toStage as StageName, options.configPath, options.extraction)
           options.beforeRun?.()
           await runner.run(label, effectiveOptions, progress)
         } catch (err) {
@@ -204,6 +232,7 @@ export function createStageService(
       // Clear any per-run page-error policy / pending decisions so they never
       // leak into the next run of this book.
       decisions?.clearForRun(label)
+      decisions?.closePageSkips(label)
     }
 
     drainQueue(label)
@@ -233,6 +262,7 @@ export function createStageService(
       startedAt: Date.now(),
       controller: new AbortController(),
       outputScope: structuredClone(next.options.outputScope ?? {}),
+      restorePageIds: next.options.restorePageIds,
     }
     state.active = job
 
@@ -316,6 +346,7 @@ export function createStageService(
         startedAt: Date.now(),
         controller: new AbortController(),
         outputScope: structuredClone(options.outputScope ?? {}),
+        restorePageIds: options.restorePageIds,
       }
       // Admission precedes the success response. Retain that
       // same lease across deferred execution; no competing writer can enter

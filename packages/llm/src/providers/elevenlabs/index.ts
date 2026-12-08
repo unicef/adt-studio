@@ -61,6 +61,7 @@ export const elevenLabsManifest: ProviderManifest = {
     es: "Voces multilingües mediante la API REST de ElevenLabs. La voz es un id de voz en lugar de un nombre, y la entrega se controla con ajustes por voz en vez de instrucciones de texto libre.",
     fr: "Voix multilingues via l'API REST ElevenLabs. La voix est un identifiant de voix plutôt qu'un nom, et le rendu est piloté par des réglages par voix au lieu d'instructions en texte libre.",
     sq: "Zëra shumëgjuhësh përmes API-t REST të ElevenLabs. Zëri është një id zëri dhe nuk është emër, dhe paraqitja drejtohet nga cilësimet për çdo zë në vend të udhëzimeve me tekst të lirë.",
+    uk: "Багатомовні голоси через REST API ElevenLabs. Голос задається ідентифікатором, а не назвою, а манерою читання керують налаштування кожного голосу, а не інструкції у вільній формі.",
   },
   docsUrl: "https://elevenlabs.io/docs/api-reference/text-to-speech/convert",
 }
