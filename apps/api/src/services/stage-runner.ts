@@ -1954,22 +1954,22 @@ async function runStoryboardStep(
           }
         }
         await processFixedLayoutPages({ ...storage, getPages: () => publication.activePages }, imageUrlPrefix, preparedIds, {
-        signal: options.signal,
-        onPage: (id) => {
-          if (options.signal?.aborted) throw new RunCancelledError()
-          if (options.pageSkips?.isSkipped(id)) { settleSkip(id); return }
-          // A resumed target is rerendered below from its new preparation, not
-          // accepted using work computed before the interrupted yield.
-          if (resumed.has(id)) { publication.discardPage(id); return }
-          publication.publishPage(id)
-          if (!publication.layoutSwitch) acceptedPages.add(id)
-          progress.emit({ type: "step-progress", step: "web-rendering", message: id, publishedPageId: publication.layoutSwitch ? undefined : id })
-        },
-        onUnavailable: (id) => {
-          if (options.pageSkips?.isSkipped(id)) { settleSkip(id); return }
-          unavailable.add(id)
-          progress.emit({ type: "step-progress", step: "web-rendering", message: `STORYBOARD_PAGE_INPUT_MISSING: ${id}` })
-        },
+          signal: options.signal,
+          onPage: (id) => {
+            if (options.signal?.aborted) throw new RunCancelledError()
+            if (options.pageSkips?.isSkipped(id)) { settleSkip(id); return }
+            // A resumed target is rerendered below from its new preparation, not
+            // accepted using work computed before the interrupted yield.
+            if (resumed.has(id)) { publication.discardPage(id); return }
+            publication.publishPage(id)
+            if (!publication.layoutSwitch) acceptedPages.add(id)
+            progress.emit({ type: "step-progress", step: "web-rendering", message: id, publishedPageId: publication.layoutSwitch ? undefined : id })
+          },
+          onUnavailable: (id) => {
+            if (options.pageSkips?.isSkipped(id)) { settleSkip(id); return }
+            unavailable.add(id)
+            progress.emit({ type: "step-progress", step: "web-rendering", message: `STORYBOARD_PAGE_INPUT_MISSING: ${id}` })
+          },
         })
       }
       await renderFixed([...admittedIds])
