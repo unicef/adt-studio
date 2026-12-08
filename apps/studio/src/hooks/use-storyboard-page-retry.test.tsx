@@ -133,3 +133,12 @@ it("SB-AC-10.2; SB-AC-10.3: a sibling missing reflowable source refuses whole-wi
   await waitFor(() => expect(calls.error).toHaveBeenCalledWith("Sectioning source is missing for pages 2. Run Sectioning first, then re-run Storyboard. Saved Storyboard stays unchanged."))
   expect(calls.resume).not.toHaveBeenCalled(); expect(screen.queryByRole("dialog")).toBeNull()
 })
+
+it("SB-AC-10.3: fixed-target retry may confirm the full window when a sibling lacks semantic Sectioning", async () => {
+  const pages = [page("p1", "ai"), { ...page("p2", "ai"), sourceVersion: 0 }]
+  calls.status.mockResolvedValue({ storyboardProtection: { targetLayout: "fixed", layoutSwitch: true, inputReceipt: "input", configurationReceipt: "config", pages, workCount: 2 } })
+  mount(); fireEvent.click(screen.getByText("Retry page"))
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Re-run" }))
+  await waitFor(() => expect(calls.resume).toHaveBeenCalledWith(["p1"], expect.objectContaining({ action: "layout-switch", pages })))
+  expect(calls.error).not.toHaveBeenCalled()
+})

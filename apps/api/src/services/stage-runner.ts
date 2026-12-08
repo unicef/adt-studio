@@ -1848,8 +1848,37 @@ async function runStoryboardStep(
   let unsubscribeResumes: (() => void) | undefined
   let skipsClosed = false
   const closeSkips = () => { if (!skipsClosed) { skipsClosed = true; options.pageSkips?.close?.() } }
+  const admittedIds = new Set(publication.work.map(page => page.pageId))
+  const skippedByStep = new Map<string, Set<string>>()
+  const acceptedPages = new Set<string>()
+  const pageControllers = new Map<string, AbortController>()
+  let resumePage: ((pageId: string) => void) | undefined
+  const settleSkip = (pageId: string): void => {
+    // A stale Skip click cannot turn an already accepted page back into
+    // unfinished work. Layout-switch staging is not accepted publication.
+    if (acceptedPages.has(pageId)) {
+      options.pageSkips?.clearSkipped?.(pageId)
+      return
+    }
+    // Any unaccepted staged result must be discarded. In a layout switch,
+    // that keeps the whole old window until every page can commit together.
+    publication.discardPage(pageId)
+    recordSkippedPage(skippedByStep, "web-rendering", pageId)
+    writeSkippedPageIds(baseStorage, [...readSkippedPageIds(baseStorage), pageId])
+  }
 
   try {
+    // Both renderers yield to HTTP. Register skip bookkeeping before either
+    // starts preparing pages; a queued resume may undo only transient state.
+    unsubscribeSkips = options.pageSkips?.onSkip((pageId) => {
+      if (admittedIds.has(pageId)) settleSkip(pageId)
+      pageControllers.get(pageId)?.abort()
+    })
+    unsubscribeResumes = options.pageSkips?.onResume?.((pageId) => {
+      if (options.signal?.aborted || resumeStopSignal?.aborted) return
+      const wasSkipped = skippedByStep.get("web-rendering")?.delete(pageId) ?? false
+      if (wasSkipped) resumePage?.(pageId)
+    })
     const config = loadBookConfig(label, booksDir, configPath)
 
     if (isFixedLayoutBook(config)) {
@@ -1866,23 +1895,41 @@ async function runStoryboardStep(
       const { processFixedLayoutPages } = await import("@adt/pipeline")
       if (options.signal?.aborted) throw new RunCancelledError()
       const imageUrlPrefix = `/api/books/${label}/images`
-      const unavailable: string[] = []
-      await processFixedLayoutPages({ ...storage, getPages: () => publication.activePages }, imageUrlPrefix, publication.work.map(p => p.pageId), {
+      const unavailable = new Set<string>()
+      const processed = new Set<string>()
+      const resumed = new Set<string>()
+      resumePage = (id) => { if (processed.has(id)) resumed.add(id) }
+      for (const id of admittedIds) if (options.pageSkips?.isSkipped(id)) settleSkip(id)
+      const renderFixed = (ids: string[]) => processFixedLayoutPages({ ...storage, getPages: () => publication.activePages }, imageUrlPrefix, ids, {
         signal: options.signal,
         onPage: (id) => {
           if (options.signal?.aborted) throw new RunCancelledError()
+          processed.add(id)
+          if (options.pageSkips?.isSkipped(id)) { settleSkip(id); return }
           publication.publishPage(id)
+          if (!publication.layoutSwitch) acceptedPages.add(id)
           progress.emit({ type: "step-progress", step: "web-rendering", message: id, publishedPageId: publication.layoutSwitch ? undefined : id })
         },
         onUnavailable: (id) => {
-          unavailable.push(id)
+          processed.add(id)
+          if (options.pageSkips?.isSkipped(id)) { settleSkip(id); return }
+          unavailable.add(id)
           progress.emit({ type: "step-progress", step: "web-rendering", message: `STORYBOARD_PAGE_INPUT_MISSING: ${id}` })
         },
       })
+      await renderFixed([...admittedIds])
+      while (resumed.size) {
+        if (options.signal?.aborted) throw new RunCancelledError()
+        const ids = [...resumed]; resumed.clear()
+        publication.assertPageAdmission(ids)
+        await renderFixed(ids)
+      }
+      unsubscribeResumes?.(); unsubscribeResumes = undefined
+      closeSkips()
       if (options.signal?.aborted) throw new RunCancelledError()
       finishPublication()
-      if (unavailable.length) throw new StepError("web-rendering", missingStoryboardInputMessage(unavailable))
-      progress.emit({ type: "step-complete", step: "web-rendering" })
+      if (unavailable.size) throw new StepError("web-rendering", missingStoryboardInputMessage([...unavailable]))
+      progress.emit({ type: "step-complete", step: "web-rendering", message: skipMessage(skippedByStep, "web-rendering") })
       console.log(`[stage-run] ${label}: fixed-layout rendering complete`)
       return
     }
@@ -1990,7 +2037,6 @@ async function runStoryboardStep(
 
     let completedRendering = 0
     const failedPages: FailedPage[] = []
-    const skippedByStep = new Map<string, Set<string>>()
     const gate = new AdmissionGate()
     const stepController = new AbortController()
     resumeStopSignal = stepController.signal
@@ -2000,37 +2046,16 @@ async function runStoryboardStep(
       gate,
       stepController,
     })
-    const pageControllers = new Map<string, AbortController>()
     const pagesById = new Map(pages.map((page) => [page.pageId, page]))
     const resumedRenders: Promise<void>[] = []
     const missingInputPages = new Set<string>()
-    const acceptedPages = new Set<string>()
-    const settleSkip = (pageId: string): void => {
-      // A stale Skip click cannot turn an already accepted page back into
-      // unfinished work. Layout-switch staging is not accepted publication.
-      if (acceptedPages.has(pageId)) {
-        options.pageSkips?.clearSkipped?.(pageId)
-        return
-      }
-      // A layout switch has no accepted pages until the whole window commits.
-      // Skipping even a completed staged render must keep its old selected pair.
-      if (publication.layoutSwitch) publication.discardPage(pageId)
-      recordSkippedPage(skippedByStep, "web-rendering", pageId)
-      writeSkippedPageIds(baseStorage, [...readSkippedPageIds(baseStorage), pageId])
-    }
-    unsubscribeSkips = options.pageSkips?.onSkip((pageId) => {
-      if (pagesById.has(pageId)) settleSkip(pageId)
-      pageControllers.get(pageId)?.abort()
-    })
-    unsubscribeResumes = options.pageSkips?.onResume?.((pageId) => {
-      if (options.signal?.aborted || stepController.signal.aborted) return
-      const wasSkipped = skippedByStep.get("web-rendering")?.delete(pageId) ?? false
-      if (!wasSkipped || pageControllers.has(pageId) || stepController.signal.aborted) return
+    resumePage = (pageId) => {
+      if (pageControllers.has(pageId) || stepController.signal.aborted) return
       const page = pagesById.get(pageId)
       if (!page) return
       console.log(`[stage-run] ${label}: ${pageId} resumed by user at web-rendering`)
       resumedRenders.push(renderOne(page, true))
-    })
+    }
 
     const renderOne = async (page: PageData, resumed = false): Promise<void> => {
       // Resume may precede a slow skip-abort settlement. A subsequent Stop

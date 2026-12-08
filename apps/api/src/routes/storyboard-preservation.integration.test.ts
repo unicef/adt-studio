@@ -17,6 +17,14 @@ import type { TaskExecutor, TaskService } from "../services/task-service.js"
 
 const { renderPage } = vi.hoisted(() => ({ renderPage: vi.fn() }))
 vi.mock("@adt/pipeline", async original => ({ ...await original<typeof import("@adt/pipeline")>(), renderPage }))
+const fixedScheduling = vi.hoisted(() => ({ pause: false, release: undefined as (() => void) | undefined }))
+vi.mock("node:timers/promises", async original => {
+  const timers = await original<typeof import("node:timers/promises")>()
+  return { ...timers, setImmediate: async (...args: Parameters<typeof timers.setImmediate>) => {
+    await timers.setImmediate(...args)
+    if (fixedScheduling.pause && !fixedScheduling.release) await new Promise<void>(resolve => { fixedScheduling.release = resolve })
+  } }
+})
 let root: string, config: string, prompts: string, app: Hono
 let service: ReturnType<typeof createStageService>
 let bus: ReturnType<typeof createBookEventBus>
@@ -41,6 +49,7 @@ async function merge(id: string, index: number, cross = false) {
   return response.json()
 }
 beforeEach(() => {
+  fixedScheduling.pause = false; fixedScheduling.release = undefined
   root = fs.mkdtempSync(path.join(os.tmpdir(), "storyboard-preservation-http-")); prompts = path.join(root, "prompts"); fs.mkdirSync(prompts)
   config = path.join(root, "config.yaml"); fs.writeFileSync(config, "default_model: ollama:tinyllama\nstructure_types: {}\nrole_types: {}\nconcurrency: 1\n")
   const s = store()
@@ -659,6 +668,7 @@ it("SB-AC-5: a late skip after accepted publication cannot mark fresh output dur
     const s = store(); try { expect((s.getLatestNodeData("page-skips", "book")?.data as { pageIds: string[] } | undefined)?.pageIds ?? []).not.toContain("p1") } finally { s.close() }
   } finally { release(); await vi.waitFor(() => expect(service.getStatus(label).active).toBeNull(), { timeout: 10_000 }) }
   expect(history("p1")).toHaveLength(before.length + 1); expect(history("p2")).toEqual(sibling)
+  expect(renderPage).toHaveBeenCalledTimes(2)
   expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).not.toContain("p1")
   const s = store(); try { expect((s.getLatestNodeData("page-skips", "book")?.data as { pageIds: string[] } | undefined)?.pageIds ?? []).not.toContain("p1") } finally { s.close() }
 })
@@ -726,6 +736,7 @@ it.each([false, true])("SB-AC-10.2; SB-AC-10.4: skip after layout staging retain
     off()
   }
   expect(service.getStatus(label).active?.status).toBe(resume ? undefined : "failed")
+  expect(renderPage).toHaveBeenCalledTimes(3 + Number(resume))
   const after = store()
   try {
     for (let n = 1; n <= 3; n++) {
@@ -736,4 +747,41 @@ it.each([false, true])("SB-AC-10.2; SB-AC-10.4: skip after layout staging retain
     expect((after.getLatestNodeData("page-skips", "book")?.data as { pageIds: string[] }).pageIds).toEqual(resume ? [] : ["p1"])
     if (!resume) expect(service.getStatus(label).active?.error).toContain("STORYBOARD_PUBLICATION_INCOMPLETE")
   } finally { after.close() }
+})
+
+
+it.each([false, true].flatMap(switching => [false, true].map(resume => ({ switching, resume }))))("SB-AC-5; SB-AC-10.4: real fixed renderer honors Skip/Resume at its yield boundary (switch=$switching resume=$resume)", async ({ switching, resume }) => {
+  fs.appendFileSync(config, "default_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n")
+  const s = store()
+  for (let n = 1; n <= 3; n++) {
+    const id = `p${n}`
+    s.putNodeData("positioned-text", id, { drawItems: [], pageWidth: 2, pageHeight: 3, renderWidth: 4, renderHeight: 6 })
+    const treeVersion = switching ? undefined : s.putNodeData("fixed-layout-sectioning", id, { reasoning: "old", sections: [{ ...source(id, n).sections[0], sectionType: "fixed-layout-page", viewport: { width: 1, height: 1 }, placement: {} }] })
+    s.putNodeData("web-rendering", id, { source: "ai", ...(treeVersion ? { renderTreeVersion: treeVersion } : {}), sections: [{ ...output(id, n, "Old output").sections[0], sectionType: switching ? "text" : "fixed-layout-page" }] })
+  }
+  const before = [1, 2, 3].map(n => [s.getAllNodeVersions("web-rendering", `p${n}`), s.getAllNodeVersions("fixed-layout-sectioning", `p${n}`)]); s.close()
+  const off = bus.addListener(label, event => { if (event.type === "progress" && event.data.type === "step-progress" && event.data.step === "web-rendering" && event.data.message === "p1") fixedScheduling.pause = true })
+  const skipped = switching ? "p1" : "p2"
+  try {
+    expect((await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", ...(switching ? { storyboardConsent: consent("layout-switch", ["p1", "p2", "p3"]) } : {}) })).status).toBe(200)
+    await vi.waitFor(() => expect(fixedScheduling.release).toBeTypeOf("function"))
+    expect((await post("stages/skip-pages", { pageIds: [skipped] })).status).toBe(200)
+    if (resume) expect((await post("stages/resume-pages", { pageIds: [skipped] })).status).toBe(200)
+  } finally {
+    fixedScheduling.release?.()
+    await vi.waitFor(() => expect(["running", "cancelling"]).not.toContain(service.getStatus(label).active?.status), { timeout: 10_000 })
+    off()
+  }
+  expect(service.getStatus(label).active?.status).toBe(switching && !resume ? "failed" : undefined)
+  const after = store()
+  try {
+    for (let n = 1; n <= 3; n++) {
+      const rows = [after.getAllNodeVersions("web-rendering", `p${n}`), after.getAllNodeVersions("fixed-layout-sectioning", `p${n}`)]
+      if (!resume && (switching || `p${n}` === skipped)) expect(rows).toEqual(before[n - 1])
+      else for (let i = 0; i < 2; i++) expect(rows[i]).toHaveLength(before[n - 1][i].length + 1)
+    }
+    expect(after.getLatestNodeData("page-skips", "book")?.data).toEqual({ pageIds: resume ? [] : [skipped] })
+  } finally { after.close() }
+  expect(renderPage).not.toHaveBeenCalled()
+  expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).toEqual(resume ? [] : [skipped])
 })
