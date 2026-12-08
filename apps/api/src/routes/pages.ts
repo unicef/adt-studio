@@ -609,6 +609,7 @@ const RestorableNode = z.enum([
   "image-captioning",
   "page-sectioning",
   "web-rendering",
+  "element-audio",
 ])
 type RestorableNode = z.infer<typeof RestorableNode>
 
@@ -3452,7 +3453,7 @@ export function createPageRoutes(
       const modelId =
         config.image_segmentation?.model
         || config.default_model
-        || "openai:gpt-5.4"
+        || DEFAULT_LLM_MODEL_ID
       const promptName = config.image_segmentation?.prompt ?? "image_segmentation"
       const maxRetries =
         config.image_segmentation?.max_retries ?? DEFAULT_LLM_MAX_RETRIES
@@ -3466,6 +3467,7 @@ export function createPageRoutes(
         promptEngine,
         onLog: (entry) => storage.appendLlmLog(entry),
         providerCredentials: credentials,
+        reasoningEffort: config.image_segmentation?.reasoning_effort ?? config.default_reasoning_effort,
       })
 
       const imageBase64 = storage.getImageBase64(imageId)
@@ -3661,7 +3663,7 @@ export function createPageRoutes(
     const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: appConfig.base_prompt_model })
     const cacheDir = path.join(bookDir, ".cache")
     const config = buildStyleguideGenerationConfig(
-      undefined,
+      appConfig.styleguide_generation,
       appConfig.default_model,
     )
     const llmModel = createLLMModel({
@@ -3669,6 +3671,7 @@ export function createPageRoutes(
       cacheDir,
       promptEngine,
       providerCredentials: credentials,
+      reasoningEffort: appConfig.styleguide_generation?.reasoning_effort ?? appConfig.default_reasoning_effort,
     })
 
     const result = await generateStyleguide(

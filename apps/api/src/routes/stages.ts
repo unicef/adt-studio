@@ -6,9 +6,10 @@ import { Hono } from "hono"
 import { streamSSE } from "hono/streaming"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import { createBookStorage, openBookDb, withBookWriter } from "@adt/storage"
+import { createBookStorage, openBookDb, withBookWriter, ExtractionAdmissionError } from "@adt/storage"
 import type { Storage } from "@adt/storage"
-import { AuthoredRunOptions, OUTPUT_KIND_TO_STAGE, SourceGeneratorStep, OutputSkipRequest, OutputRunScope, StageName, STAGE_ORDER, STEP_TO_STAGE, PIPELINE, IMPORTED_ADT_LOCKED_STAGES, parseBookLabel, getStageRerunClearNodes, getStageClearOrder, PageErrorPolicy, DecisionBody, TTSOutput, WordTimestampOutput, parseVoiceSlotEntryId, sectionIdOfAnswerTextId } from "@adt/types"
+import type { ExtractRerunDiscards, ExtractRerunStatus } from "@adt/types"
+import { ExtractRerunRequest, AuthoredRunOptions, OUTPUT_KIND_TO_STAGE, SourceGeneratorStep, OutputSkipRequest, OutputRunScope, StageName, STAGE_ORDER, STEP_TO_STAGE, PIPELINE, IMPORTED_ADT_LOCKED_STAGES, parseBookLabel, getStageRerunClearNodes, getStageClearOrder, PageErrorPolicy, DecisionBody, SkipPagesBody, TTSOutput, WordTimestampOutput, parseVoiceSlotEntryId, sectionIdOfAnswerTextId } from "@adt/types"
 import { assertStageRunModelCredentials } from "@adt/llm"
 import {
   loadBookConfig, AuthoredReplacementError,
@@ -18,6 +19,8 @@ import {
   activeSectioningPages, sectioningReplacementSignature, admitSectioningRun, storyboardCoverage,
   isFixedLayoutBook,
   prepareSectioningRun,
+  readExtractRerunStatus,
+  currentExtractionInputs,
   collectSpentSectionIds,
   retireSectionIds,
   NOTHING_RETIRED,
@@ -30,6 +33,7 @@ import type { BookEventBus, BookSSEEvent } from "../services/book-event-bus.js"
 import type { PageErrorDecisions } from "../services/page-error-decisions.js"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
 import { protectedAuthoredRecords } from "../services/authored-output-service.js"
+import { onlySkippedPagesMissing, readSkippedPageIds, restoreRunPlan } from "../services/page-skips.js"
 import { retireWithPreservedRecordings, DETACHED_AUDIO_DIR } from "../services/detached-audio.js"
 
 const StageRunBody = z
@@ -40,8 +44,15 @@ const StageRunBody = z
     renderOnly: z.boolean().optional(),
     pageErrorPolicy: PageErrorPolicy.optional(),
     outputScope: OutputRunScope.optional(),
+    extraction: ExtractRerunRequest.optional(),
+    restorePageIds: SkipPagesBody.shape.pageIds.optional(),
   })
   .strict()
+  // SPEC-0003 RAC-21: an Extract re-run never extends into later stages.
+  .refine((body) => !body.extraction || (body.fromStage === "extract" && body.toStage === "extract"), {
+    message: "extraction is accepted only on a run from extract to extract",
+    path: ["extraction"],
+  })
 
 /**
  * Does this rerun delete the `page-sectioning` history that section ids are
@@ -133,12 +144,24 @@ export function retireSectionIdsForClearedSectioning(
 /** Invalidate downstream execution status while retaining authored output.
  *  The returned function is idempotent — only runs once even if called multiple times.
  *  Exported so tests can pin the preserve-retirement-clear boundary. */
-export function makeBeforeRun(label: string, fromStage: StageName, toStage: StageName, booksDir: string, outputScope?: OutputRunScope, configPath?: string): () => void {
+function runIncludesStoryboard(run: { fromStage: string; toStage: string }): boolean {
+  const storyboard = STAGE_ORDER.indexOf("storyboard")
+  return STAGE_ORDER.indexOf(run.fromStage as StageName) <= storyboard && storyboard <= STAGE_ORDER.indexOf(run.toStage as StageName)
+}
+
+export function makeBeforeRun(label: string, fromStage: StageName, toStage: StageName, booksDir: string, outputScope?: OutputRunScope, configPath?: string, extraction?: ExtractRerunRequest): () => void {
   let ran = false
   return () => {
     if (ran) return
     requireExistingBook(label, booksDir)
-    prepareSectioningRun(label, booksDir, fromStage, toStage, configPath)
+    prepareSectioningRun(label, booksDir, fromStage, toStage, configPath, extraction)
+    // A resume that passed admission (RAC-21) runs on the book as it is: no
+    // data, section id or step record is cleared. An admitted retry or replace
+    // (RAC-22/23) is validated only: the reset in the runner owns every change.
+    if (fromStage === "extract" && extraction) {
+      ran = true
+      return
+    }
     const storage = createBookStorage(label, booksDir)
     try {
       if (fromStage === "extract" && storage.getPages().length) {
@@ -227,7 +250,7 @@ export function createStageRoutes(
       })
     }
 
-    const { fromStage, toStage, renderOnly, pageErrorPolicy, outputScope, replaceManual, protectedReplacements } = parsed.data
+    const { fromStage, toStage, renderOnly, pageErrorPolicy, outputScope, replaceManual, protectedReplacements, extraction, restorePageIds } = parsed.data
     const credentials = readProviderCredentials(c)
 
     const fromIndex = STAGE_ORDER.indexOf(fromStage)
@@ -263,10 +286,15 @@ export function createStageRoutes(
       `credentialProviders=${Object.keys(credentials).join(",") || "(none)"}`,
     )
 
-    const activeRun = stageService.getStatus(label).active
+    const { active: activeRun, queue } = stageService.getStatus(label)
+    // SPEC-0003 RAC-22/23: a retry or replace is never queued. It is bound to
+    // the book as it is now, which the run ahead of it may change.
+    if (extraction && extraction.action !== "resume" && (activeRun?.status === "running" || activeRun?.status === "cancelling" || queue.length > 0)) {
+      throw new ExtractionAdmissionError("EXTRACTION_RERUN_STALE")
+    }
     if (activeRun?.status !== "running" && activeRun?.status !== "cancelling") {
       withBookWriter(path.join(path.resolve(booksDir), parseBookLabel(label)), () => {
-        prepareSectioningRun(label, booksDir, fromStage, toStage, configPath)
+        prepareSectioningRun(label, booksDir, fromStage, toStage, configPath, extraction)
         const storage = createBookStorage(label, booksDir)
         try {
           admitSectioningRun(storage, label, booksDir, { fromStage, toStage, replaceManual, protectedReplacements, outputScope }, configPath, promptsDir)
@@ -274,7 +302,7 @@ export function createStageRoutes(
         finally { storage.close() }
       })
     }
-    const prepare = makeBeforeRun(label, fromStage, toStage, booksDir, outputScope, configPath)
+    const prepare = makeBeforeRun(label, fromStage, toStage, booksDir, outputScope, configPath, extraction)
     const clearData = () => {
       const storage = createBookStorage(label, booksDir)
       try {
@@ -297,6 +325,8 @@ export function createStageRoutes(
       protectedReplacements,
       renderOnly,
       pageErrorPolicy,
+      extraction,
+      restorePageIds,
       // Queued jobs clear data when they start executing
       beforeRun: clearData,
     })
@@ -366,6 +396,57 @@ export function createStageRoutes(
       throw new HTTPException(409, { message: "Decision already resolved" })
     }
     return c.json({ ok: true })
+  })
+
+  app.post("/books/:label/stages/skip-pages", async (c) => {
+    const { label } = c.req.param()
+    let body: unknown
+    try {
+      body = await c.req.json()
+    } catch {
+      throw new HTTPException(400, { message: "Invalid JSON body" })
+    }
+    const parsed = SkipPagesBody.safeParse(body)
+    if (!parsed.success) {
+      throw new HTTPException(400, {
+        message: `Invalid skip request: ${parsed.error.message}`,
+      })
+    }
+    if (!decisions.skipPages(label, parsed.data.pageIds)) {
+      throw new HTTPException(409, { message: "No Storyboard rendering to skip pages in" })
+    }
+    return c.json({ ok: true })
+  })
+
+  app.post("/books/:label/stages/resume-pages", async (c) => {
+    const { label } = c.req.param()
+    let body: unknown
+    try {
+      body = await c.req.json()
+    } catch {
+      throw new HTTPException(400, { message: "Invalid JSON body" })
+    }
+    const parsed = SkipPagesBody.safeParse(body)
+    if (!parsed.success) {
+      throw new HTTPException(400, {
+        message: `Invalid resume request: ${parsed.error.message}`,
+      })
+    }
+    if (decisions.resumePages(label, parsed.data.pageIds)) return c.json({ ok: true })
+    const active = stageService.getStatus(label).active
+    if (active?.status === "running" || active?.status === "cancelling") {
+      throw new HTTPException(409, { message: "Pages can be retried once the current run ends" })
+    }
+    requireExistingBook(label, booksDir)
+    const storage = createBookStorage(label, booksDir)
+    try {
+      const requested = new Set(parsed.data.pageIds)
+      const restored = readSkippedPageIds(storage).filter((pageId) => requested.has(pageId))
+      if (restored.length === 0) throw new HTTPException(409, { message: "None of these pages are skipped" })
+      return c.json({ ok: true, restored, ...restoreRunPlan(storage, restored) })
+    } finally {
+      storage.close()
+    }
   })
 
   // GET /books/:label/step-status — Unified stage + step status
@@ -453,6 +534,10 @@ export function createStageRoutes(
         }
       }
 
+      const savedSkips = storage ? readSkippedPageIds(storage) : []
+      const allSkippedPages = [...new Set([...savedSkips, ...decisions.getSkippedPages(label)])]
+      const retrying = new Set(active?.status === "running" && runIncludesStoryboard(active) ? active.restorePageIds ?? savedSkips : [])
+      const skippedPages = allSkippedPages.filter((pageId) => !retrying.has(pageId) || decisions.isPageSkipped(label, pageId))
       let coverage: ReturnType<typeof storyboardCoverage> | undefined
       let packagedComplete = false
       if (storage) {
@@ -461,7 +546,7 @@ export function createStageRoutes(
         coverage = currentStoryboardCoverage(storage, path.dirname(dbPath), pageIds)
         if (currentStoryboardSourceWarnings(storage, path.dirname(dbPath), pageIds).length) sourceUpdateStages.push("storyboard")
         packagedComplete = storyboardPackageComplete(storage, path.dirname(dbPath), pageIds, config)
-        if (!coverage.complete && ["done", "skipped"].includes(steps["web-rendering"])) steps["web-rendering"] = "idle"
+        if (!onlySkippedPagesMissing(coverage, allSkippedPages) && ["done", "skipped"].includes(steps["web-rendering"])) steps["web-rendering"] = "idle"
       }
 
       // Derive stage state from steps.
@@ -518,11 +603,36 @@ export function createStageRoutes(
         protectedWork = records.filter(record => record.node !== "page-sectioning" || numbers.has(record.itemId))
           .map(record => ({ ...record, ...(record.node === "page-sectioning" ? { sectioningInputSignature: signature } : {}), pageNumber: numbers.get(record.itemId) }))
       }
+      // SPEC-0003 RAC-24: which Extract re-run actions this book allows. Read
+      // in the same admission; a failure here must not hide the rest of status.
+      let extractRerun: ExtractRerunStatus = { actions: [], attemptId: null, contentToken: null, blockedReason: null }
+      if (storage) {
+        const runActive = active?.status === "running" || active?.status === "cancelling" || queuedStages.size > 0
+        try { extractRerun = readExtractRerunStatus(storage, runActive, () => currentExtractionInputs(safeLabel, booksDir, configPath)) }
+        catch (error) {
+          console.error(`[stages] ${safeLabel}: Extract re-run availability could not be read: ${error instanceof Error ? error.message : String(error)}`)
+          extractRerun = { actions: [], attemptId: null, contentToken: null, blockedReason: "unrecognized-content" }
+        }
+      }
+      // What the confirmation of a replace must state (RAC-23/24). Read after
+      // the content token above: a write between the two reads leaves a token
+      // older than these counts, so confirming them is refused, never accepted.
+      // A failure to count must not hide the rest of status either: the
+      // replace stays offered and its confirmation is shown without counts.
+      let extractRerunDiscards: ExtractRerunDiscards | null = null
+      if (extractRerun.actions.includes("replace")) {
+        try { extractRerunDiscards = storage?.countExtractDiscards?.() ?? null }
+        catch (error) {
+          console.error(`[stages] ${safeLabel}: what an Extract replace discards could not be counted: ${error instanceof Error ? error.message : String(error)}`)
+        }
+      }
       return c.json({
         protectedWork,
         coverage,
         stages,
         steps,
+        extractRerun,
+        extractRerunDiscards,
         sourceUpdateStages,
         error,
         stepErrors: hasStepErrors ? stepErrors : null,
@@ -531,6 +641,7 @@ export function createStageRoutes(
         runRevision,
         publicationAgeMs,
         pendingDecisions,
+        skippedPages,
       })
     } finally { storage?.close() }
   })

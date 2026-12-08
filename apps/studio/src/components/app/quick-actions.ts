@@ -45,6 +45,7 @@ const LOCALE_LABELS: Record<AppLocale, string> = {
   es: "Español",
   fr: "Français",
   sq: "Shqip",
+  uk: "Українська",
 }
 
 const SORT_LABELS: Record<LibrarySort, MessageDescriptor> = {

@@ -42,6 +42,8 @@ interface StageRunCardProps {
   disabled: boolean
   /** Why the run button is disabled, shown beside it. */
   disabledReason?: ReactNode
+  /** The run button's name, when the stage names what it will do (Extract re-runs). */
+  runLabel?: string
   children?: ReactNode
 }
 
@@ -67,6 +69,7 @@ export function StageRunCard({
   onRun,
   disabled,
   disabledReason,
+  runLabel,
   children,
 }: StageRunCardProps) {
   const { t } = useLingui()
@@ -263,18 +266,18 @@ export function StageRunCard({
                 disabled={disabled}
                 onClick={(e) => { e.stopPropagation(); e.preventDefault(); onRun() }}
                 aria-label={
-                  hasError
+                  runLabel ?? (hasError
                     ? t`Retry ${stageLabel}`
                     : isCompleted
                       ? t`Re-run ${stageLabel}`
-                      : t`Run ${stageLabel}`
+                      : t`Run ${stageLabel}`)
                 }
                 title={
-                  hasError
+                  runLabel ?? (hasError
                     ? t`Retry`
                     : isCompleted
                       ? t`Re-run ${stageLabel}`
-                      : t`Run ${stageLabel}`
+                      : t`Run ${stageLabel}`)
                 }
               >
                 {hasError || isCompleted ? <RotateCcw className="w-5 h-5" /> : <Play className="w-5 h-5 ml-0.5" />}

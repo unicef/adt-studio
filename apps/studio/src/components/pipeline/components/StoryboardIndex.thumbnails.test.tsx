@@ -18,6 +18,7 @@ vi.mock("@tanstack/react-virtual", () => ({ useVirtualizer: () => ({
 vi.mock("@/hooks/use-pages", () => ({ usePages: () => ({ data: mocks.pages }), usePageImage: mocks.image }))
 vi.mock("@/hooks/use-books", () => ({ useBook: () => ({ data: { hasSourcePdf: true } }) }))
 vi.mock("@/hooks/use-quizzes", () => ({ useQuizzes: () => ({}) }))
+vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ skippedPageIds: new Set() }) }))
 vi.mock("../stages/storyboard/components/feedback/use-book-comments", () => ({ useBookComments: () => ({ total: 0, bySection: new Map() }) }))
 vi.mock("../stages/storyboard/components/feedback/use-comments-mode", () => ({ useCommentsMode: () => ({ on: false }) }))
 import { StoryboardThumbnailProvider } from "./storyboard-thumbnails"

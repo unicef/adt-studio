@@ -1,5 +1,6 @@
 import { PIPELINE, STAGE_ORDER } from "./pipeline.js"
 import type { StageName, StepName } from "./pipeline.js"
+import { FONT_ASSIGNMENT_NODE, FONT_REGISTRY_NODE } from "./book-fonts.js"
 
 /** Content-addressed downstream outputs are retained until validated
  * publication. Invalidating completion never authorizes deleting their data. */
@@ -14,6 +15,13 @@ export type PipelineNodeName =
   // Sub-product of the `extract` step — written alongside the main
   // page data, not its own pipeline step.
   | "positioned-text"
+  // Sub-product of the `extract` step — the source PDF assessment
+  // (SPEC-0021), derived from the extraction inventory and never part of it:
+  // no extraction manifest lists it and writing one never invalidates reuse.
+  // It is Extract-owned (`EXTRACT_OWNED_NODES`), so a retry or a replace
+  // deletes its history with the extraction it describes, but it is left out
+  // of the content token (`EXTRACT_CONTENT_TOKEN_NODES`).
+  | "source-assessment"
   // Sub-product of the `storyboard` step for fixed-layout books — the
   // positioned section tree used for fixed-layout rendering and the content
   // pipeline. Kept separate from `page-sectioning` (which always holds the
@@ -41,7 +49,7 @@ export type PipelineCacheResource =
 
 const EXTRA_STAGE_OUTPUT_NODES: Partial<Record<StageName, readonly PipelineNodeName[]>> = {
   "translate": ["text-catalog-translation"],
-  "extract": ["positioned-text"],
+  "extract": ["positioned-text", "source-assessment"],
   "storyboard": ["fixed-layout-sectioning"],
 }
 
@@ -123,6 +131,31 @@ for (const stage of PIPELINE) {
     .map((candidate) => candidate.name)
 }
 
+/** Written once per book when its retained outputs are first reviewed. */
+export const LEGACY_OUTPUT_BASELINE_NODE = "legacy-output-baseline"
+
+/** Every node_data node written by the Extract stage, by PDF extraction itself
+ * and by the Extract editing routes. With the retained configuration below it
+ * is all an Extract-only book may hold (SPEC-0003 RAC-20). `type-scale` and
+ * `typography` mirror the pipeline's node constants; a pipeline test pins them. */
+export const EXTRACT_OWNED_NODES: readonly string[] = [
+  ...STAGE_OUTPUT_NODES.extract,
+  "extraction-debug", "spread-suggestions", "font-profile", "type-scale",
+]
+
+/** The Extract-owned nodes a retry or a replace is bound to (SPEC-0003
+ * "Consent and binding"). The source assessment is left out (SPEC-0021
+ * decision 34): it is derived from the extraction, never edited, and written
+ * again by every attempt, so a new version of it (a Reassess, a settings
+ * change) must not make a re-run request stale. */
+export const EXTRACT_CONTENT_TOKEN_NODES: readonly string[] =
+  EXTRACT_OWNED_NODES.filter(node => node !== "source-assessment")
+
+/** Configuration and bookkeeping an Extract re-run keeps. */
+export const EXTRACT_RETAINED_CONFIG_NODES: readonly string[] = [
+  FONT_REGISTRY_NODE, FONT_ASSIGNMENT_NODE, "typography", LEGACY_OUTPUT_BASELINE_NODE,
+]
+
 /** Canonical invalidation/resource tags for each node type. */
 const NODE_CACHE_RESOURCES: Record<PipelineNodeName, readonly PipelineCacheResource[]> = {
   "extract": ["books", "book", "pages"],
@@ -151,6 +184,8 @@ const NODE_CACHE_RESOURCES: Record<PipelineNodeName, readonly PipelineCacheResou
   "accessibility-assessment": ["debug"],
   "text-catalog-translation": ["text-catalog"],
   "positioned-text": ["pages"],
+  // As for `extract`: the Library's BookSummary.sourceReadiness reads it.
+  "source-assessment": ["books", "book", "pages"],
   "fixed-layout-sectioning": ["pages"],
   "element-audio": [],
 }

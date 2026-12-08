@@ -15,6 +15,7 @@ import {
   WebRenderingOutput,
   parseBookLabel,
   DEFAULT_LLM_MAX_RETRIES,
+  DEFAULT_LLM_MODEL_ID,
 } from "@adt/types"
 import { createBookStorage } from "@adt/storage"
 import {
@@ -346,13 +347,13 @@ export function createEditableActivitiesRoutes(
         const llmModel = createLLMModel({
           modelId:
             appConfig.quiz_generation?.model ??
-            appConfig.page_sectioning?.model ??
             appConfig.default_model ??
-            "openai:gpt-5.4",
+            DEFAULT_LLM_MODEL_ID,
           cacheDir,
           promptEngine,
           onLog: (entry) => storage.appendLlmLog(entry),
           providerCredentials: credentials,
+          reasoningEffort: appConfig.quiz_generation?.reasoning_effort ?? appConfig.default_reasoning_effort,
         })
 
         const feedback = await generateActivityFeedback(

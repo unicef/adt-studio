@@ -1,7 +1,8 @@
 import { z } from "zod"
 import { AiModality, ProviderId, StructuredOutputStrategy } from "./model-id.js"
+import { ReasoningEffortSupport } from "./reasoning-effort.js"
 
-export const SUPPORTED_PROVIDER_LOCALES = ["en", "pt-BR", "es", "fr", "sq"] as const
+export const SUPPORTED_PROVIDER_LOCALES = ["en", "pt-BR", "es", "fr", "sq", "uk"] as const
 export const SupportedProviderLocale = z.enum(SUPPORTED_PROVIDER_LOCALES)
 export type SupportedProviderLocale = z.infer<typeof SupportedProviderLocale>
 
@@ -11,6 +12,7 @@ export const LocalizedText = z.object({
   es: z.string().min(1),
   fr: z.string().min(1),
   sq: z.string().min(1),
+  uk: z.string().min(1),
 })
 export type LocalizedText = z.infer<typeof LocalizedText>
 
@@ -122,6 +124,7 @@ export const StructuredTextCapabilities = z.object({
   imageInput: z.boolean(),
   temperature: z.boolean(),
   maxOutputTokens: z.number().int().positive().optional(),
+  reasoningEfforts: z.array(ReasoningEffortSupport).optional(),
 })
 export type StructuredTextCapabilities = z.infer<typeof StructuredTextCapabilities>
 

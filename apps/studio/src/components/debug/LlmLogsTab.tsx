@@ -31,13 +31,14 @@ interface LlmLogsTabProps {
   isRunning: boolean
 }
 
-type RowStatus = "success" | "cached" | "error" | "skipped"
+type RowStatus = "success" | "cached" | "error" | "skipped" | "cancelled"
 
 const STATUS_DOT: Record<RowStatus, string> = {
   success: "bg-green-500",
   cached: "bg-yellow-400",
   error: "bg-red-500",
   skipped: "bg-slate-400",
+  cancelled: "bg-slate-400",
 }
 
 function formatSeconds(ms: number): string {
@@ -51,6 +52,7 @@ function formatSeconds(ms: number): string {
  * cache hit is the part worth pinning down.
  */
 export function getStatus(entry: LlmLogEntry): RowStatus {
+  if (entry.data.cancelled) return "cancelled"
   if (entry.data.success === false) return "error"
   if (
     entry.data.success === undefined &&
@@ -309,6 +311,7 @@ function HistoryLogRow({ entry, label }: { entry: LlmLogEntry; label: string }) 
     cached: t`Cached`,
     error: t`Error`,
     skipped: t`No audio`,
+    cancelled: t`Cancelled`,
   }
 
   function formatTimestamp(iso: string): string {

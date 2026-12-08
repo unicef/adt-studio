@@ -194,7 +194,7 @@ export function QuizzesView({
       a.question === b.question &&
       a.answerIndex === b.answerIndex &&
       JSON.stringify(a.options) === JSON.stringify(b.options),
-    noun: { one: t`quiz`, other: t`quizzes` },
+    noun: "quiz",
   });
 
   const displayQuizzes = selectedPageId
