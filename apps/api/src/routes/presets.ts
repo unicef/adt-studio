@@ -10,9 +10,19 @@ import {
   DEFAULT_LLM_MODEL_ID,
   DEFAULT_OPENAI_TTS_MODEL_ID,
   DefaultModelConfig,
+  SetupAssistantModelConfig,
   SpecializedModelDefaultsConfig,
   StyleguideName,
+  UpdateDefaultReasoningEffortRequest,
+  UpdateTaskModelRequest,
+  findReasoningEffortSupport,
+  resolveInheritedTaskModel,
+  taskConfigPath,
+  withApplicableTaskModels,
   type AiModality,
+  type ReasoningEffort,
+  type ReasoningEffortSupport,
+  type TaskModelsResponse,
 } from "@adt/types"
 import {
   AiProviderError,
@@ -27,6 +37,8 @@ import {
   StyleguideWriteError,
   writeStyleguideFiles,
 } from "../services/styleguide.js"
+import { ConfigYamlEditError, setYamlPathValue } from "../services/config-yaml.js"
+import { listTaskModels } from "../services/task-models.js"
 
 function assertModelSupported(
   registry: ProviderRegistry,
@@ -43,16 +55,41 @@ function assertModelSupported(
   }
 }
 
+function reasoningEffortSupportOf(registry: ProviderRegistry, modelId: string): ReasoningEffortSupport | null {
+  const parsed = resolveModelIdFor(registry, modelId, "structured-text")
+  const capabilities = registry.get(parsed.providerId).manifest.capabilities["structured-text"]
+  return findReasoningEffortSupport(capabilities?.reasoningEfforts, parsed.modelId)
+}
+
+function assertReasoningEffortSupported(
+  modelId: string,
+  support: ReasoningEffortSupport | null,
+  effort: ReasoningEffort,
+): void {
+  if (!support) {
+    throw new HTTPException(400, { message: `${modelId} does not support a reasoning effort setting` })
+  }
+  if (!support.efforts.includes(effort)) {
+    throw new HTTPException(400, {
+      message: `${modelId} does not support reasoning effort "${effort}" (supported: ${support.efforts.join(", ")})`,
+    })
+  }
+}
+
 function setTopLevelYamlValue(
   content: string,
   key: string,
   value: string,
 ): string {
   const line = `${key}: ${JSON.stringify(value)}`
-  const matcher = new RegExp(`^${key}:\\s*.*$`, "m")
+  const matcher = new RegExp(`^${key}:[ \\t]*.*$`, "m")
   return matcher.test(content)
     ? content.replace(matcher, line)
     : `${line}\n${content}`
+}
+
+function removeTopLevelYamlValue(content: string, key: string): string {
+  return content.replace(new RegExp(`^${key}:[ \\t]*.*(?:\\r?\\n|$)`, "m"), "")
 }
 
 function optionalBookLabel(value: string | undefined): string | undefined {
@@ -175,6 +212,17 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
     return c.json({ config: normalizePersistedSectioningMode(parsed) })
   })
 
+  /** Validates before writing and edits config.yaml in place to keep its formatting; null removes the key. */
+  function writeModelKey(key: "default_model" | "setup_assistant_model", model: string | null) {
+    if (model) assertModelSupported(registry, model, "structured-text")
+    const content = fs.readFileSync(configPath, "utf-8")
+    if (model) {
+      const parsed = yaml.load(content) as Record<string, unknown>
+      AppConfig.parse(normalizePersistedSectioningMode({ ...parsed, [key]: model }))
+    }
+    fs.writeFileSync(configPath, model ? setTopLevelYamlValue(content, key, model) : removeTopLevelYamlValue(content, key), "utf-8")
+  }
+
   // Return the global fallback text-generation model.
   app.get("/config/default-model", (c) => {
     if (!fs.existsSync(configPath)) {
@@ -196,20 +244,29 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
       throw new HTTPException(400, { message: "Invalid default model id" })
     }
 
-    assertModelSupported(registry, result.data.model, "structured-text")
-
-    const content = fs.readFileSync(configPath, "utf-8")
-    const parsed = yaml.load(content) as Record<string, unknown>
-    AppConfig.parse(normalizePersistedSectioningMode({ ...parsed, default_model: result.data.model }))
-
-    const updated = setTopLevelYamlValue(
-      content,
-      "default_model",
-      result.data.model,
-    )
-    fs.writeFileSync(configPath, updated, "utf-8")
-
+    writeModelKey("default_model", result.data.model)
     return c.json(result.data)
+  })
+
+  app.get("/config/setup-assistant-model", (c) => {
+    if (!fs.existsSync(configPath)) {
+      throw new HTTPException(404, { message: "Global config not found" })
+    }
+    const parsed = loadConfig(configPath)
+    return c.json({ model: parsed.setup_assistant_model ?? null, defaultModel: parsed.default_model ?? DEFAULT_LLM_MODEL_ID })
+  })
+
+  app.put("/config/setup-assistant-model", async (c) => {
+    if (!fs.existsSync(configPath)) {
+      throw new HTTPException(404, { message: "Global config not found" })
+    }
+    const result = SetupAssistantModelConfig.safeParse(await c.req.json())
+    if (!result.success) {
+      throw new HTTPException(400, { message: "Invalid model id" })
+    }
+    const model = result.data.model
+    writeModelKey("setup_assistant_model", model)
+    return c.json({ model })
   })
 
   // Return the global defaults used by image and OpenAI speech generation.
@@ -265,6 +322,112 @@ table{border-collapse:collapse;width:100%;margin:0.75rem 0;}th,td{border:1px sol
     fs.writeFileSync(configPath, updated, "utf-8")
 
     return c.json(result.data)
+  })
+
+  const readTaskModels = (content: string): TaskModelsResponse => {
+    // Show what runs: OpenAI task pins don't apply under another provider's default.
+    const configured = AppConfig.parse(normalizePersistedSectioningMode(yaml.load(content)))
+    const parsed = withApplicableTaskModels(configured)
+    return {
+      defaultModel: parsed.default_model ?? DEFAULT_LLM_MODEL_ID,
+      defaultReasoningEffort: parsed.default_reasoning_effort ?? null,
+      tasks: listTaskModels(parsed),
+      // A book may set its own default LLM, so its screen needs the pins as written.
+      configuredTasks: listTaskModels(configured),
+    }
+  }
+
+  app.get("/config/task-models", (c) => {
+    if (!fs.existsSync(configPath)) {
+      throw new HTTPException(404, { message: "Global config not found" })
+    }
+    return c.json(readTaskModels(fs.readFileSync(configPath, "utf-8")))
+  })
+
+  app.put("/config/task-models", async (c) => {
+    if (!fs.existsSync(configPath)) {
+      throw new HTTPException(404, { message: "Global config not found" })
+    }
+
+    const result = UpdateTaskModelRequest.safeParse(await c.req.json())
+    if (!result.success) {
+      throw new HTTPException(400, { message: "Invalid task model" })
+    }
+
+    const content = fs.readFileSync(configPath, "utf-8")
+    const current = readTaskModels(content)
+    const task = current.tasks.find((entry) => entry.id === result.data.id)
+    if (!task) {
+      throw new HTTPException(404, { message: `Unknown task: ${result.data.id}` })
+    }
+    const { model, reasoningEffort } = result.data
+    if (model) {
+      assertModelSupported(registry, model, "structured-text")
+    }
+    const effectiveModel =
+      (model === undefined ? task.model : model) ??
+      resolveInheritedTaskModel(
+        task,
+        (taskId) => current.tasks.find((entry) => entry.id === taskId)?.model,
+        current.defaultModel,
+      ).model
+    const effectiveEffort = reasoningEffort === undefined ? task.reasoningEffort : reasoningEffort
+    if (effectiveEffort) {
+      const support = reasoningEffortSupportOf(registry, effectiveModel)
+      // A saved effort may stay on a model with no effort setting: the pipeline
+      // ignores it there, and it applies again under a model that has one. An
+      // effort this request sets must still be one the model accepts.
+      const keepsSavedEffort = reasoningEffort === undefined && !support
+      if (!keepsSavedEffort) assertReasoningEffortSupported(effectiveModel, support, effectiveEffort)
+    }
+
+    let updated = content
+    try {
+      if (model !== undefined) {
+        updated = setYamlPathValue(updated, taskConfigPath(task, "model"), model)
+      }
+      if (reasoningEffort !== undefined) {
+        updated = setYamlPathValue(updated, taskConfigPath(task, "reasoning_effort"), reasoningEffort)
+      }
+    } catch (error) {
+      if (error instanceof ConfigYamlEditError) {
+        throw new HTTPException(409, { message: error.message })
+      }
+      throw error
+    }
+    const response = readTaskModels(updated)
+    fs.writeFileSync(configPath, updated, "utf-8")
+
+    return c.json(response)
+  })
+
+  app.put("/config/default-reasoning-effort", async (c) => {
+    if (!fs.existsSync(configPath)) {
+      throw new HTTPException(404, { message: "Global config not found" })
+    }
+
+    const result = UpdateDefaultReasoningEffortRequest.safeParse(await c.req.json())
+    if (!result.success) {
+      throw new HTTPException(400, { message: "Invalid reasoning effort" })
+    }
+
+    let updated: string
+    try {
+      updated = setYamlPathValue(
+        fs.readFileSync(configPath, "utf-8"),
+        ["default_reasoning_effort"],
+        result.data.reasoningEffort,
+      )
+    } catch (error) {
+      if (error instanceof ConfigYamlEditError) {
+        throw new HTTPException(409, { message: error.message })
+      }
+      throw error
+    }
+    const response = readTaskModels(updated)
+    fs.writeFileSync(configPath, updated, "utf-8")
+
+    return c.json(response)
   })
 
   return app

@@ -141,6 +141,7 @@ export function createDebugRoutes(
           COALESCE(ROUND(AVG(CASE WHEN ${notSkipped} THEN json_extract(data, '$.durationMs') END), 0), 0) as avgDurationMs,
           SUM(CASE
             WHEN NOT (${notSkipped}) THEN 0
+            WHEN json_extract(data, '$.cancelled') = 1 THEN 0
             WHEN json_extract(data, '$.success') = 0 THEN 1
             WHEN json_extract(data, '$.success') IS NULL
               AND json_array_length(json_extract(data, '$.validationErrors')) > 0 THEN 1

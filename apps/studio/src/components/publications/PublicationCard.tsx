@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Trans, useLingui } from "@lingui/react/macro"
+import { Plural, Trans, useLingui } from "@lingui/react/macro"
 import { Link, useNavigate } from "@tanstack/react-router"
 import {
   Copy,
@@ -205,8 +205,17 @@ export function PublicationCard({
         {waiting && (
           <span className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-[11px] font-semibold tabular-nums text-primary-foreground shadow-sm">
             <MessagesSquare className="size-3" aria-hidden="true" />
-            {publication.unresolved_count > 99 ? t`99+` : publication.unresolved_count}
-            <span className="sr-only">{t`comments waiting for you`}</span>
+            <span aria-hidden="true">
+              {publication.unresolved_count > 99 ? t`99+` : publication.unresolved_count}
+            </span>
+            {/* The full count is spoken in one plural message, so each language picks its own form. */}
+            <span className="sr-only">
+              <Plural
+                value={publication.unresolved_count}
+                one="# comment waiting on you"
+                other="# comments waiting on you"
+              />
+            </span>
           </span>
         )}
       </div>

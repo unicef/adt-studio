@@ -97,20 +97,26 @@ export function createStoryboardPublication(storage: Storage, label: string, boo
       return writes?.has(node) ? { version: 0, data: writes.get(node) } : storage.getLatestNodeData(node, itemId)
     },
   }
+  // A same-run resume is still the original admission, never a fresh grant.
+  // Recheck it before retrying provider work as well as inside publication.
+  function assertPageAdmission(pageIds: readonly string[]) {
+    if (pageIds.some(id => !admitted.has(id))) throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Invalid Storyboard publication scope.")
+    const changed = sharedInputs() !== capturedShared ? pageIds : pageIds.filter((id) =>
+      pageInputs(id) !== capturedPages.get(id) || outputVersion(id) !== outputs.get(id))
+    if (changed.length) {
+      throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", `${pageDiagnostic(changed)}; Storyboard inputs changed during rendering. Retry using the current saved content.`)
+    }
+    const current = readStoryboardProtection(storage, label, booksRoot, configPath, options.promptsDir, undefined, pageIds)
+    if (current.inputReceipt !== snapshot.inputReceipt || current.pages.some(page => page.receipt !== snapshot.pages.find(p => p.pageId === page.pageId)?.receipt)) {
+      throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Saved content or replacement permission changed during rendering.")
+    }
+  }
   function commit(pageIds: readonly string[]) {
     withSourceGenerationTracking(storage, () => {
       // Every publication checks shared configuration/window plus its own page
       // inputs and output version. A layout switch still checks all pages in
       // one transaction; an incremental run does not rescan unrelated images.
-      const changed = sharedInputs() !== capturedShared ? pageIds : pageIds.filter((id) =>
-        pageInputs(id) !== capturedPages.get(id) || outputVersion(id) !== outputs.get(id))
-      if (changed.length) {
-        throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", `${pageDiagnostic(changed)}; Storyboard inputs changed during rendering. Retry using the current saved content.`)
-      }
-      const current = readStoryboardProtection(storage, label, booksRoot, configPath, options.promptsDir, undefined, pageIds)
-      if (current.inputReceipt !== snapshot.inputReceipt || current.pages.some(page => page.receipt !== snapshot.pages.find(p => p.pageId === page.pageId)?.receipt)) {
-        throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Saved content or replacement permission changed during rendering.")
-      }
+      assertPageAdmission(pageIds)
       const missing = pageIds.filter(pageId => !pending.get(pageId)?.has("web-rendering"))
       if (missing.length) throw incompletePublication(missing)
       for (const pageId of pageIds) {
@@ -179,6 +185,7 @@ export function createStoryboardPublication(storage: Storage, label: string, boo
   }
   return {
     storage: staged,
+    assertPageAdmission,
     layoutSwitch,
     work: plan.work,
     activePages: activeSectioningPages(storage, config, bookDir),

@@ -139,7 +139,7 @@ export function GlossaryView({ bookLabel }: { bookLabel: string }) {
       !!a.pruned === !!b.pruned,
     classifyChanged: (before, after) =>
       !!after.pruned && !before.pruned ? "pruned" : "edited",
-    noun: { one: t`term`, other: t`terms` },
+    noun: "term",
   })
   const currentVersion = data?.version ?? null
   const prunedCount = useMemo(() => items.filter((item) => item.pruned).length, [items])

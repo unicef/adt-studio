@@ -1,0 +1,37 @@
+import { useLingui } from "@lingui/react/macro"
+import { toast } from "sonner"
+import { useBookRun } from "./use-book-run"
+import { useStoryboardProtection } from "./use-storyboard-protection"
+import { useStageRunConfirmation } from "@/components/pipeline/components/use-stage-run-confirmation"
+
+/** Retry uses the existing rerun choices. A live resume retains the original
+ * run's admission; the server rechecks it before waking the page. */
+export function useStoryboardPageRetry(bookLabel: string, pageId: string, running: boolean, available: boolean) {
+  const { t } = useLingui()
+  const { resumePages } = useBookRun()
+  const scopeKey = JSON.stringify([bookLabel, pageId, running])
+  const readProtection = useStoryboardProtection(bookLabel, scopeKey)
+  const confirmation = useStageRunConfirmation({ bookLabel, stage: "storyboard", scopeKey, available, colorClass: "bg-violet-600 hover:bg-violet-700" })
+  const retry = async () => {
+    if (!available || confirmation.busy) return
+    if (running) { resumePages([pageId]); return }
+    try {
+      const snapshot = await readProtection()
+      const page = snapshot.pages.find(page => page.pageId === pageId)
+      if (!page) throw new Error(t`Saved content could not be verified. Try again.`)
+      const protectedPage = page.exists && (page.classification === "manual" || page.classification === "unknown")
+      if (protectedPage && page.sourceVersion === 0 && snapshot.targetLayout !== "fixed") throw new Error(t`This page has no Sectioning source. Run Sectioning first, then retry the page. Its saved Storyboard stays unchanged.`)
+      // A real layout switch must keep its complete window and disclosure.
+      // Otherwise the existing groups name only this retry's page.
+      const preview = snapshot.layoutSwitch ? snapshot : { ...snapshot, pages: [page], workCount: protectedPage ? 0 : 1 }
+      await confirmation.requestRun(options => {
+        if (protectedPage && !options.storyboardConsent) return false
+        resumePages([pageId], options.storyboardConsent)
+      }, undefined, preview)
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return
+      toast.error(error instanceof Error ? error.message : t`Saved content could not be verified. Try again.`)
+    }
+  }
+  return { retry, busy: confirmation.busy, notice: confirmation.notice, dialog: confirmation.dialog }
+}

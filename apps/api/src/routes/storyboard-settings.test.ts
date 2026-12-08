@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it } from "vitest"
 import { Hono } from "hono"
 import { createBookStorage, writeSectioningLifecycle } from "@adt/storage"
 import type { StoryboardProtectionSnapshot } from "@adt/types"
+import { loadBookConfig, readStoryboardProtection } from "@adt/pipeline"
 import { createBookRoutes } from "./books.js"
 import { errorHandler } from "../middleware/error-handler.js"
 let root: string, config: string, prompts: string, app: Hono
@@ -50,4 +51,26 @@ it("SB-AC-5; SB-AC-10.5: refuses changed page or prospective settings before sav
   const stale = await request("config", { config: target, includeEffectiveConfig: true, storyboardConsent: consent }, "PUT")
   expect(stale.status).toBe(409)
   expect(fs.existsSync(path.join(root, "book", "config.yaml"))).toBe(false)
+})
+
+it("SB-AC-10.5: prospective task pins and acknowledged Save match runtime with a book OpenAI default over a non-OpenAI global", async () => {
+  fs.appendFileSync(config, "default_model: ollama:tinyllama\nvisual_review:\n  model: openai:gpt-6.1-sol\n")
+  const overrides = { ...target, default_model: "openai:gpt-6.1-sol" }
+  const response = await request("storyboard-protection", { config: overrides })
+  expect(response.status).toBe(200)
+  const snapshot = await response.json() as StoryboardProtectionSnapshot
+  const consent = { action: "layout-switch", inputReceipt: snapshot.inputReceipt, configurationReceipt: snapshot.configurationReceipt, pages: snapshot.pages, sectionIds: [] }
+  const saved = await request("config", { config: overrides, includeEffectiveConfig: true, storyboardConsent: consent }, "PUT")
+  expect(saved.status).toBe(200)
+  const receipt = await saved.json()
+  const runtime = loadBookConfig("book", root, config)
+  expect(runtime.visual_review?.model).toBe("openai:gpt-6.1-sol")
+  expect(receipt.activeConfig.merged).toEqual(runtime)
+  const storage = createBookStorage("book", root)
+  try {
+    const execution = readStoryboardProtection(storage, "book", root, config, prompts)
+    expect(snapshot.configurationReceipt).toBe(execution.configurationReceipt)
+    expect(receipt.storyboardProtection).toEqual(execution)
+    expect(storage.getAllNodeVersions("web-rendering", "p1")).toHaveLength(1)
+  } finally { storage.close() }
 })

@@ -85,7 +85,7 @@ vi.mock("@/hooks/use-book-tasks", () => ({
   useBookTasks: () => ({ tasks: state.tasks }),
 }))
 vi.mock("@/hooks/use-book-run", () => ({
-  useBookRun: () => ({ stageState: () => state.storyboardRunning ? "running" : "done" }),
+  useBookRun: () => ({ stageState: () => state.storyboardRunning ? "running" : "done", skippedPageIds: new Set(), skipPages: vi.fn(), resumePages: vi.fn() }),
 }))
 vi.mock("@/hooks/use-page-mutations", () => ({
   invalidateStoryboardDependents: vi.fn(),

@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto"
 import type {
   ProviderManifest,
+  ReasoningEffort,
   StructuredOutputStrategy,
   StructuredTextCapabilities,
 } from "@adt/types"
+import { findReasoningEffortSupport, fitReasoningEffort } from "@adt/types"
 import type {
   LLMModel,
   GenerateObjectOptions,
@@ -36,8 +38,23 @@ import { getDefaultProviderRegistry } from "./providers/index.js"
 import type { ProviderRegistry, ResolvedBackend } from "./registry.js"
 import type { StructuredTextBackend } from "./ports/index.js"
 import type { LLMCacheAccess } from "./accepted-cache.js"
+import { StructuredTextError } from "./ports/structured-text-backend.js"
 
 export type { LLMProviderCredentials }
+
+const EFFORT_TIMEOUT_FACTOR: Partial<Record<ReasoningEffort, number>> = {
+  high: 1.5,
+  xhigh: 2,
+  max: 2.5,
+}
+
+const TIMEOUT_RETRY_FACTOR = 2
+
+// The budget the shared AI SDK adapter applies when a call carries none
+// (`DEFAULT_TIMEOUT_MS` in providers/shared/ai-sdk/structured-text.ts). Owning
+// it here lets the retry-once-at-double-budget rule cover providers with no
+// minimum request timeout, instead of failing on their first timeout.
+const DEFAULT_REQUEST_TIMEOUT_MS = 90_000
 
 /** Resolve the same backend/schema/effective parameters used by generateObject,
  * without provider transport or cache access. Only non-secret cache identity is
@@ -53,19 +70,32 @@ export function fingerprintStructuredTextRequest(
     fingerprint: resolved.fingerprint, operation: "structured-text", messages: [], schema: request.schema,
     structuredOutputStrategy: selectStrategy(resolved.capabilities, request, request.mode),
     temperature: resolved.capabilities.temperature ? request.temperature : undefined, maxTokens: request.maxTokens })
-  return computeCacheHash({ identity, timeoutMs: resolveEffectiveTimeoutMs(registry.get(resolved.providerId).manifest, request.timeoutMs) })
+  return computeCacheHash({ identity, timeoutMs: resolveEffectiveTimeoutMs(registry.get(resolved.providerId).manifest, request.timeoutMs, undefined) })
 }
 
 function resolveEffectiveTimeoutMs(
   manifest: ProviderManifest,
   requestedTimeoutMs: number | undefined,
+  effort: ReasoningEffort | undefined,
 ): number | undefined {
-  if (manifest.minimumRequestTimeoutMs === undefined) return requestedTimeoutMs
-  return Math.max(requestedTimeoutMs ?? 0, manifest.minimumRequestTimeoutMs)
+  const budgetMs = requestedTimeoutMs === undefined
+    ? undefined
+    : Math.round(requestedTimeoutMs * (effort ? EFFORT_TIMEOUT_FACTOR[effort] ?? 1 : 1))
+  if (manifest.minimumRequestTimeoutMs === undefined) return budgetMs ?? DEFAULT_REQUEST_TIMEOUT_MS
+  return Math.max(budgetMs ?? 0, manifest.minimumRequestTimeoutMs)
+}
+
+function isTimeoutError(err: unknown): boolean {
+  let current = err
+  for (let depth = 0; current instanceof Error && depth < 5; depth++) {
+    if (current.name === "TimeoutError") return true
+    current = current.cause
+  }
+  return false
 }
 
 export interface CreateLLMModelOptions {
-  modelId: string // "openai:gpt-5.4" format
+  modelId: string // Qualified "provider:model" format
   cacheDir?: string
   /** Explicit operation-scoped cache acceptance. The output publisher owns its
    * commit; sharing a model/service alone never opts an action into fresh mode. */
@@ -83,6 +113,18 @@ export interface CreateLLMModelOptions {
    *  Combined with each request's internal timeout; when it aborts, in-flight
    *  calls abort and the retry loop stops (a run cancel, not a timeout). */
   signal?: AbortSignal
+  reasoningEffort?: ReasoningEffort
+}
+
+export function withReasoningEffort(
+  providerOptions: Record<string, unknown> | undefined,
+  effort: ReasoningEffort | undefined,
+): Record<string, unknown> | undefined {
+  if (!effort) return providerOptions
+  const raw = providerOptions?.openai
+  const openai = raw && typeof raw === "object" ? raw as Record<string, unknown> : {}
+  if (openai.reasoningEffort !== undefined) return providerOptions
+  return { ...providerOptions, openai: { ...openai, reasoningEffort: effort } }
 }
 
 /**
@@ -121,6 +163,7 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
       let system = opts.system
       let messages = opts.messages ?? []
       let resolvedPromptName = opts.prompt
+      let resolvedPromptPath: string | undefined
 
       const context = opts.context ?? {}
       // Per-call signal wins over the model-level signal; either one cancels.
@@ -131,7 +174,9 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
         if (!promptEngine) {
           throw new Error("promptEngine required when using prompt option")
         }
-        resolvedPromptName = promptEngine.resolvePrompt(opts.prompt, { modelId }).resolvedName
+        const promptResolution = promptEngine.resolvePrompt(opts.prompt, { modelId })
+        resolvedPromptName = promptResolution.resolvedName
+        resolvedPromptPath = promptResolution.filePath
         const allMessages = await promptEngine.renderPrompt(
           opts.prompt,
           context,
@@ -212,11 +257,37 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
         )
       }
       const effectiveTemperature = supportsTemperature ? opts.temperature : undefined
+      const requestedEffort = opts.reasoningEffort ?? options.reasoningEffort
+      const appliedEffort = fitReasoningEffort(
+        findReasoningEffortSupport(resolved.capabilities.reasoningEfforts, resolved.modelId),
+        requestedEffort,
+      )
+      if (requestedEffort && appliedEffort !== requestedEffort) {
+        log.info(
+          `[LLM] ${label} | reasoning effort ${requestedEffort} ${appliedEffort ? `adjusted to ${appliedEffort}` : "ignored"} | ${resolved.qualifiedModelId} does not support it`,
+        )
+      }
+      const providerOptions = withReasoningEffort(opts.providerOptions, appliedEffort)
+      const effective = registry.get(resolved.providerId).inferenceOptionsFor?.(
+        "structured-text", resolved.modelId, providerOptions, strategy,
+      ) ?? { providerOptions }
+      let callParams: Record<string, unknown> = {
+        requestedModel: modelId, ...effective, strategy,
+        resolvedPromptPath,
+        adapterVersion: resolved.fingerprint.adapterVersion,
+        temperature: effectiveTemperature, maxTokens: opts.maxTokens,
+        ...(requestedEffort && appliedEffort !== requestedEffort
+          ? { reasoningEffortAdjustment: { requested: requestedEffort, applied: appliedEffort ?? null } }
+          : {}),
+      }
       const effectiveTimeoutMs = resolveEffectiveTimeoutMs(
         registry.get(resolved.providerId).manifest,
         opts.timeoutMs,
+        appliedEffort,
       )
-      const legacyReadable = isLegacyCacheReadable(resolved.fingerprint)
+      let attemptTimeoutMs = effectiveTimeoutMs
+      let timedOutOnce = false
+      const legacyReadable = isLegacyCacheReadable(resolved.fingerprint) && !effective.providerOptions
 
       const generate = async (
         current: Message[],
@@ -229,9 +300,11 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
           strategy,
           temperature: effectiveTemperature,
           maxTokens: opts.maxTokens,
-          timeoutMs: effectiveTimeoutMs,
+          timeoutMs: attemptTimeoutMs,
           signal: externalSignal,
+          providerOptions: effective.providerOptions,
         })
+        callParams = { ...callParams, ...generated.params }
         return { object: generated.object, usage: generated.usage }
       }
 
@@ -239,6 +312,14 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
         if (attempt > 0 && options.cacheAccess && externalSignal?.aborted) throw externalSignal.reason ?? new Error("Operation cancelled")
         lastCacheHit = false
         const attemptedMessages = currentMessages
+        // A cache entry contains only validated output, not a provider response.
+        // Never attribute the preceding attempt's returned model to a cache hit.
+        delete callParams.returnedModel
+        delete callParams.remoteCachedInputTokens
+        delete callParams.reasoningTokens
+        delete callParams.attempts
+        delete callParams.inferenceAttempts
+        if (attemptTimeoutMs !== undefined) callParams.timeoutMs = attemptTimeoutMs
         const attemptStartedAt = Date.now()
         const attemptUsage: TokenUsage = { inputTokens: 0, outputTokens: 0 }
         const hash = computeCacheKeyV2({
@@ -252,6 +333,7 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
           structuredOutputStrategy: strategy,
           temperature: effectiveTemperature,
           maxTokens: opts.maxTokens,
+          providerOptions: effective.providerOptions,
         })
         // Reproduce the exact v1 key so a legacy entry from an unambiguous
         // backend still counts as a hit; configurable-origin providers skip it.
@@ -274,9 +356,10 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
         )
         const previousKey = previousCacheKey
         const cacheParams = () => {
-          if (!options.cacheAccess) return undefined
+          if (!options.cacheAccess) return { ...callParams }
           const disposition = options.cacheAccess.disposition(hash)
           return {
+            ...callParams,
             cache: {
               policy: options.cacheAccess.policy,
               operationId: options.cacheAccess.operationId,
@@ -306,6 +389,7 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
             modelId,
             cacheHit: lastCacheHit,
             success: false,
+            cancelled: true,
             errorCount: afterBackoff ? 0 : Math.max(1, cancellationValidationErrors?.length ?? 0),
             validationErrors: cancellationValidationErrors,
             attempt,
@@ -387,6 +471,7 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
               )
               if (opts.log && onLog) {
                 onLog({
+                  params: { ...callParams },
                   requestId,
                   params: cacheParams(),
                   timestamp: new Date().toISOString(),
@@ -468,6 +553,13 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
             } } : {}),
           }
         } catch (err) {
+          if (err instanceof StructuredTextError) {
+            attemptUsage.inputTokens += err.usage.inputTokens
+            attemptUsage.outputTokens += err.usage.outputTokens
+            totalUsage.inputTokens += err.usage.inputTokens
+            totalUsage.outputTokens += err.usage.outputTokens
+            callParams = { ...callParams, ...err.params }
+          }
           const errMsg = formatProviderError(err)
           allErrors.push(errMsg)
           // Cancellation is not evidence that a response is invalid. Retain
@@ -478,23 +570,7 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
             for (const legacyHash of legacyHashes) cache.invalidate(legacyHash)
           }
 
-          // A deliberate external cancel never retries — detected by the signal,
-          // not the error name (the SDK may wrap the AbortError). The internal
-          // timeout also aborts the call but leaves the signal intact, so those
-          // keep retrying as before.
-          if (externalSignal?.aborted) {
-            log.error(`[LLM] ${label} | cancelled | ${errMsg}`)
-            logCancelled(errMsg)
-            throw err
-          }
-
-          // Provider/credential/model errors are configuration failures, not
-          // transient ones — retrying them only delays the real message.
-          if (attempt < maxRetries && !AiProviderError.is(err)) {
-            const delayMs = backoffDelay(attempt)
-            log.error(
-              `[LLM] ${label} | error (attempt ${attempt + 1}/${maxRetries + 1}) | ${errMsg} | retrying in ${delayMs}ms`
-            )
+          const logFailedAttempt = (message: string, cancelled = false) => {
             if (opts.log && onLog) {
               onLog({
                 requestId,
@@ -507,7 +583,7 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
                 sectionIndex: opts.log.sectionIndex,
                 correlationId: opts.log.correlationId,
                 modelId,
-                cacheHit: false,
+                cacheHit: lastCacheHit,
                 success: false,
                 errorCount: 1,
                 attempt,
@@ -516,12 +592,42 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
                   attemptUsage.inputTokens > 0 || attemptUsage.outputTokens > 0
                     ? attemptUsage
                     : undefined,
-                validationErrors: [errMsg],
+                validationErrors: [message],
+                ...(cancelled ? { cancelled: true as const } : {}),
                 messages: sanitizeMessages(
                   buildLogMessages(system, currentMessages, null)
                 ),
               })
             }
+          }
+          // A deliberate external cancel never retries — detected by the signal,
+          // not the error name (the SDK may wrap the AbortError). The internal
+          // timeout leaves the signal intact; it gets one retry with a doubled
+          // budget, never a repeat of the request that just ran out of time.
+          if (externalSignal?.aborted) {
+            log.error(`[LLM] ${label} | cancelled | ${errMsg}`)
+            // The provider may already have received (and billed) the call, so it stays inspectable.
+            if (options.cacheAccess) logCancelled(errMsg)
+            else logFailedAttempt(`Cancelled: ${errMsg}`, true)
+            throw err
+          }
+
+          // Provider/credential/model errors are configuration failures, not
+          // transient ones — retrying them only delays the real message.
+          const configurationError = AiProviderError.is(err) ||
+            err instanceof StructuredTextError && AiProviderError.is(err.cause)
+          const timedOut = isTimeoutError(err)
+          const timeoutExhausted = timedOut && (timedOutOnce || attemptTimeoutMs === undefined)
+          if (attempt < maxRetries && !configurationError && !timeoutExhausted) {
+            if (timedOut && attemptTimeoutMs !== undefined) {
+              timedOutOnce = true
+              attemptTimeoutMs = Math.round(attemptTimeoutMs * TIMEOUT_RETRY_FACTOR)
+            }
+            const delayMs = backoffDelay(attempt)
+            log.error(
+              `[LLM] ${label} | error (attempt ${attempt + 1}/${maxRetries + 1}) | ${errMsg} | retrying in ${delayMs}ms`
+            )
+            logFailedAttempt(errMsg)
             await sleep(delayMs, externalSignal)
             // Cancelled during backoff — stop instead of firing one more attempt.
             if (externalSignal?.aborted) {
@@ -536,33 +642,7 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
             `[LLM] ${label} | error (attempt ${attempt + 1}/${maxRetries + 1}) | ${errMsg}`
           )
 
-          if (opts.log && onLog) {
-            onLog({
-              requestId,
-              params: cacheParams(),
-              timestamp: new Date().toISOString(),
-              taskType: opts.log.taskType,
-              pageId: opts.log.pageId,
-              promptName: logPromptName ?? opts.log.promptName,
-              requestedPromptName,
-              sectionIndex: opts.log.sectionIndex,
-              correlationId: opts.log.correlationId,
-              modelId,
-              cacheHit: false,
-              success: false,
-              errorCount: 1,
-              attempt,
-              durationMs: Date.now() - attemptStartedAt,
-              usage:
-                attemptUsage.inputTokens > 0 || attemptUsage.outputTokens > 0
-                  ? attemptUsage
-                  : undefined,
-              validationErrors: [errMsg],
-              messages: sanitizeMessages(
-                buildLogMessages(system, currentMessages, null)
-              ),
-            })
-          }
+          logFailedAttempt(errMsg)
           throw err
         }
       }

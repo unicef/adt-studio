@@ -557,3 +557,91 @@ it.each(["ownerless", "duplicate", "malformed", "blank", "manual page blank", "u
   expect(renderPage).not.toHaveBeenCalled()
   expect(history("p3")).toEqual(before)
 })
+
+it.each(["p1", "p2"])("SB-AC-3; SB-AC-4: explicit skipped-page retry admits %s only with frozen replacement consent and retains siblings", async id => {
+  const s = store(); s.putNodeData("page-skips", "book", { pageIds: [id] }); s.close()
+  const before = [history("p1"), history("p2"), history("p3")]
+  const plan = await post("stages/resume-pages", { pageIds: [id] })
+  expect(plan.status).toBe(200)
+  const retry = await plan.json()
+  const response = await post("stages/run", { fromStage: retry.fromStage, toStage: retry.toStage, restorePageIds: retry.restored, storyboardConsent: consent("stage", [id]) })
+  expect(response.status).toBe(200)
+  await vi.waitFor(() => expect(service.getStatus(label).active).toBeNull(), { timeout: 10_000 })
+  expect(renderPage.mock.calls.map(([input]) => input.pageId)).toEqual([id])
+  for (let n = 1; n <= 3; n++) expect(history(`p${n}`)).toHaveLength(before[n - 1].length + Number(`p${n}` === id))
+  const after = store(); expect(after.getLatestNodeData("page-skips", "book")?.data).toEqual({ pageIds: [] }); after.close()
+})
+
+it("SB-AC-3; SB-AC-5: ordinary run does not hide a protected saved skip while unrelated AI work runs", async () => {
+  const s = store(); s.putNodeData("page-skips", "book", { pageIds: ["p1"] }); s.close()
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  renderPage.mockImplementationOnce(async () => { await held; return output("p3", 3, "Generated") })
+  try {
+    expect((await post("stages/run", { fromStage: "storyboard", toStage: "storyboard" })).status).toBe(200)
+    await vi.waitFor(() => expect(renderPage).toHaveBeenCalledOnce())
+    const status = await (await app.request(`/books/${label}/step-status`)).json()
+    expect(status.skippedPages).toContain("p1")
+  } finally { release(); await vi.waitFor(() => expect(service.getStatus(label).active).toBeNull(), { timeout: 10_000 }) }
+})
+
+it("SB-AC-10.4: failed all-window layout replacement retains durable skips and every old rendering", async () => {
+  const s = store()
+  s.putNodeData("page-skips", "book", { pageIds: ["p1", "p2"] })
+  for (let n = 1; n <= 3; n++) {
+    const id = `p${n}`
+    const version = s.putNodeData("fixed-layout-sectioning", id, { reasoning: "old", sections: [{ ...source(id, n).sections[0], sectionType: "fixed-layout-page", viewport: { width: 1, height: 1 }, placement: {} }] })
+    s.putNodeData("web-rendering", id, { source: "ai", renderTreeVersion: version, sections: [{ ...output(id, n, "Old fixed").sections[0], sectionType: "fixed-layout-page" }] })
+  }
+  s.close()
+  const before = [history("p1"), history("p2"), history("p3")]
+  renderPage.mockImplementation(async ({ pageId }) => { if (pageId === "p2") throw new Error("fixture failure"); return output(pageId, Number(pageId.slice(1)), "replacement") })
+  expect((await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", storyboardConsent: consent("layout-switch", ["p1", "p2", "p3"]) })).status).toBe(200)
+  await vi.waitFor(() => expect(service.getStatus(label).active?.status).toBe("failed"), { timeout: 10_000 })
+  for (let n = 1; n <= 3; n++) expect(history(`p${n}`)).toEqual(before[n - 1])
+  const after = store(); expect(after.getLatestNodeData("page-skips", "book")?.data).toEqual({ pageIds: ["p1", "p2"] }); after.close()
+})
+
+it("SB-AC-3; SB-AC-5: direct protected retry without consent is refused before a run starts", async () => {
+  const s = store(); s.putNodeData("page-skips", "book", { pageIds: ["p1"] }); s.close()
+  const before = history("p1")
+  expect((await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", restorePageIds: ["p1"] })).status).toBe(409)
+  expect(service.getStatus(label).active).toBeNull(); expect(renderPage).not.toHaveBeenCalled()
+  expect(history("p1")).toEqual(before)
+  const after = store(); expect(after.getLatestNodeData("page-skips", "book")?.data).toEqual({ pageIds: ["p1"] }); after.close()
+})
+
+it.each(["same", "stale", "cancel", "unadmitted"])("SB-AC-5: same-run resume revalidates original admission (%s) and clears skip only at accepted publication", async mode => {
+  fs.writeFileSync(config, fs.readFileSync(config, "utf8").replace("concurrency: 1", "concurrency: 2"))
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  let firstAttempts = 0
+  renderPage.mockImplementation(async ({ pageId }, _strategy, _models, _templates, _visual, { signal }) => {
+    if (pageId === "p1" && ++firstAttempts === 1) await new Promise<void>((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }))
+    if (pageId === "p3") await held
+    return output(pageId, Number(pageId.slice(1)), "Retried")
+  })
+  const before = history("p1"), neighbor = history("p2")
+  try {
+    expect((await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", storyboardConsent: consent("stage", ["p1"]) })).status).toBe(200)
+    await vi.waitFor(() => expect(renderPage).toHaveBeenCalledTimes(2))
+    expect((await post("stages/skip-pages", { pageIds: ["p1"] })).status).toBe(200)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    const skipped = store(); expect(skipped.getLatestNodeData("page-skips", "book")?.data).toEqual({ pageIds: ["p1"] }); skipped.close()
+    if (mode === "stale") { const s = store(); s.putNodeData("web-rendering", "p1", { ...output("p1", 1, "Concurrent manual"), source: "manual" }); s.close() }
+    if (mode === "cancel") expect((await post("stages/cancel", {})).status).toBe(202)
+    if (mode === "unadmitted") expect((await post("stages/skip-pages", { pageIds: ["p2"] })).status).toBe(200)
+    const response = await post("stages/resume-pages", { pageIds: [mode === "unadmitted" ? "p2" : "p1"] })
+    expect(response.status).toBe(mode === "same" ? 200 : 409)
+    if (mode === "same") {
+      await vi.waitFor(() => expect(firstAttempts).toBe(2))
+      await vi.waitFor(() => { const s = store(); try { expect(s.getLatestNodeData("page-skips", "book")?.data).toEqual({ pageIds: [] }) } finally { s.close() } })
+    } else expect(firstAttempts).toBe(1)
+  } finally {
+    release()
+    await vi.waitFor(() => expect(["running", "cancelling"]).not.toContain(service.getStatus(label).active?.status), { timeout: 10_000 })
+  }
+  expect(history("p2")).toEqual(neighbor)
+  expect(history("p1")).toHaveLength(before.length + Number(mode === "same" || mode === "stale"))
+  const after = store(); expect(after.getLatestNodeData("page-skips", "book")?.data).toEqual({ pageIds: mode === "same" ? [] : ["p1"] }); after.close()
+})

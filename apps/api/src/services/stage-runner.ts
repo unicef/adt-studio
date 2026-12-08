@@ -4,6 +4,7 @@ import type { LLMCacheAccess } from "@adt/llm"
 import { collectQuizPages } from "@adt/pipeline"
 import { OUTPUT_KIND_TO_STAGE, type OutputIdentity } from "@adt/types"
 import { outputRunReview } from "./output-run-review.js"
+import { readSkippedPageIds, writeSkippedPageIds, onlySkippedPagesMissing } from "./page-skips.js"
 import { withSourceGenerationTracking, putSourceNodeData, putReflowableRendering, assertReflowableSectioning, captureSourceGeneration, publishSourceGeneration } from "@adt/pipeline"
 import { bookAssetExists, readBookAsset } from "@adt/storage"
 import { reconcileSectioningIdentities } from "@adt/pipeline"
@@ -151,7 +152,7 @@ import {
   buildSegmentationConfig,
   getSegmentedImageId,
   createScreenshotRenderer,
-  DEFAULT_VISUAL_REVIEW_MODEL_ID,
+  resolveVisualReviewModelId,
   isFixedLayoutBook,
 } from "@adt/pipeline"
 import type { BookOutlineConfig, PageSectioningConfig, TranslationConfig, ProviderRouting, MeaningfulnessConfig, CroppingConfig, SegmentationConfig, VisualRefinementDeps } from "@adt/pipeline"
@@ -288,6 +289,16 @@ interface PageFailureContext {
   }) => Promise<PageErrorAction>
 }
 
+function recordSkippedPage(
+  skippedByStep: Map<string, Set<string>>,
+  step: StepName,
+  pageId: string
+): void {
+  const set = skippedByStep.get(step) ?? new Set<string>()
+  skippedByStep.set(step, set)
+  set.add(pageId)
+}
+
 /** Shared handling for a page failure inside a per-page step. Covers all six
  *  emission points. Returns after recording/handling; throws only to unwind a
  *  run cancel (an aborted page is not a failure — it re-runs cheaply via cache). */
@@ -324,12 +335,7 @@ async function handlePageFailure(ctx: PageFailureContext): Promise<void> {
       ctx.gate.open()
     }
     if (action === "skip") {
-      let set = ctx.skippedByStep.get(ctx.step)
-      if (!set) {
-        set = new Set()
-        ctx.skippedByStep.set(ctx.step, set)
-      }
-      set.add(ctx.pageId)
+      recordSkippedPage(ctx.skippedByStep, ctx.step, ctx.pageId)
       return
     }
     // "stop": abort the step. processWithConcurrency stops admitting new items;
@@ -1005,7 +1011,8 @@ function createAdmittedStageRunner(): StageRunner {
               completionStorage.markStepStarted(event.step)
             } else if (event.type === "step-complete") {
               if (event.step === "web-rendering") {
-                event = { ...event, outputComplete: storyboardCoverage(completionStorage, activeSectioningPages(completionStorage, loadBookConfig(label, booksDir, options.configPath), bookDir).map((page) => page.pageId)).complete }
+                const coverage = storyboardCoverage(completionStorage, activeSectioningPages(completionStorage, loadBookConfig(label, booksDir, options.configPath), bookDir).map((page) => page.pageId))
+                event = { ...event, outputComplete: coverage.complete || onlySkippedPagesMissing(coverage, readSkippedPageIds(completionStorage)) }
               }
               runningSteps.delete(event.step)
               completionStorage.markStepCompleted(event.step, event.message)
@@ -1288,6 +1295,7 @@ async function runExtractStep(
 
     const metadataModel = createLLMModel({
       modelId: metadataConfig.modelId,
+      reasoningEffort: config.metadata?.reasoning_effort ?? config.default_reasoning_effort,
       cacheDir,
       promptEngine,
       rateLimiter,
@@ -1332,6 +1340,7 @@ async function runExtractStep(
         const bookSummaryConfig = buildBookSummaryConfig(config, summaryLanguage)
         const summaryModel = createLLMModel({
           modelId: bookSummaryConfig.modelId,
+          reasoningEffort: config.book_summary?.reasoning_effort ?? config.default_reasoning_effort,
           cacheDir,
           promptEngine,
           rateLimiter,
@@ -1363,6 +1372,7 @@ async function runExtractStep(
     const outlineConfig = buildBookOutlineConfig(config)
     const outlineModel = createLLMModel({
       modelId: outlineConfig.modelId,
+      reasoningEffort: config.book_outline?.reasoning_effort ?? config.default_reasoning_effort,
       cacheDir,
       promptEngine,
       rateLimiter,
@@ -1392,6 +1402,7 @@ async function runExtractStep(
     const meaningfulnessModel = meaningfulnessConfig
       ? createLLMModel({
           modelId: meaningfulnessConfig.modelId,
+          reasoningEffort: config.image_meaningfulness?.reasoning_effort ?? config.default_reasoning_effort,
           cacheDir,
           promptEngine,
           rateLimiter,
@@ -1404,6 +1415,7 @@ async function runExtractStep(
     const segmentationModel = segmentationConfig
       ? createLLMModel({
           modelId: segmentationConfig.modelId,
+          reasoningEffort: config.image_segmentation?.reasoning_effort ?? config.default_reasoning_effort,
           cacheDir,
           promptEngine,
           rateLimiter,
@@ -1416,6 +1428,7 @@ async function runExtractStep(
     const croppingModel = croppingConfig
       ? createLLMModel({
           modelId: croppingConfig.modelId,
+          reasoningEffort: config.image_cropping?.reasoning_effort ?? config.default_reasoning_effort,
           cacheDir,
           promptEngine,
           rateLimiter,
@@ -1509,7 +1522,8 @@ async function runSectioningStep(
   const storage = createBookStorage(label, booksDir)
 
   try {
-    const { config, allPages, pages, inputSignature: admittedSignature } = admitSectioningRun(storage, label, booksDir, options, configPath, promptsDir)
+    const { config, allPages, pages: admittedPages, inputSignature: admittedSignature } = admitSectioningRun(storage, label, booksDir, options, configPath, promptsDir)
+    const pages = options.restorePageIds ? admittedPages.filter(page => options.restorePageIds!.includes(page.pageId)) : admittedPages
     const inputSignature = () => sectioningReplacementSignature(storage, label, booksDir, configPath, promptsDir)
     let runInputSignature = admittedSignature
     const assertRunInputs = () => {
@@ -1602,6 +1616,7 @@ async function runSectioningStep(
 
     const structuringModel = createLLMModel({
       modelId: pageSectioningConfig.modelId,
+      reasoningEffort: config.page_sectioning?.reasoning_effort ?? config.default_reasoning_effort,
       cacheDir,
       promptEngine,
       rateLimiter,
@@ -1613,6 +1628,7 @@ async function runSectioningStep(
     const translationModel = translationConfig
       ? createLLMModel({
           modelId: translationConfig.modelId,
+          reasoningEffort: config.translation?.reasoning_effort ?? config.default_reasoning_effort,
           cacheDir,
           promptEngine,
           rateLimiter,
@@ -1626,6 +1642,7 @@ async function runSectioningStep(
       const outlineConfig = buildBookOutlineConfig(config)
       const outlineModel = createLLMModel({
         modelId: outlineConfig.modelId,
+        reasoningEffort: config.book_outline?.reasoning_effort ?? config.default_reasoning_effort,
         cacheDir,
         promptEngine,
         rateLimiter,
@@ -1762,6 +1779,9 @@ async function runSectioningStep(
       { runSignal: options.signal, stopSignal: stepController.signal, gate },
     )
 
+    const sectioningSkips = skippedByStep.get("page-sectioning")
+    if (sectioningSkips?.size) writeSkippedPageIds(storage, [...readSkippedPageIds(storage), ...sectioningSkips])
+
     if (stepController.signal.aborted) {
       throw new StepError("page-sectioning", "Stopped by a page-error decision")
     }
@@ -1787,6 +1807,7 @@ async function runStoryboardStep(
   const { booksDir, promptsDir, webAssetsDir, configPath } = options
 
   const baseStorage = createBookStorage(label, booksDir)
+  let resumeStopSignal: AbortSignal | undefined
   let publication: ReturnType<typeof createStoryboardPublication>
   let generation: ReturnType<typeof createStoryboardGenerationRun>
   let snapshot: ReturnType<typeof readStoryboardProtection>
@@ -1796,22 +1817,30 @@ async function runStoryboardStep(
     renderingStarted = true
   }
   try {
+    // A retry is page-scoped stage work, with the same protection gate. Only
+    // a confirmed layout switch may widen it to the complete active window.
+    const requests = options.restorePageIds && options.storyboardConsent?.action !== "layout-switch"
+      ? options.restorePageIds.map(pageId => ({ pageId, origin: { kind: "stage" as const, scope: "page" as const }, sectionIds: [], consent: options.storyboardConsent })) : undefined
     snapshot = readStoryboardProtection(baseStorage, label, booksDir, configPath, promptsDir)
-    // Retry optional font downloads even when the last accepted rendering is
-    // current. Admit first, then select rendering work. This maintenance
-    // neither renders nor makes model calls.
     if (snapshot.targetLayout === "reflowable" && selectStoryboardPages(snapshot, options.storyboardConsent).length) {
       baseStorage.assertHistoryEvidence?.()
-      // The stage service already exposes the active job. Leave the prior
-      // step completion intact until actual rendering work is selected.
       await ensureBookGoogleFontsCached(baseStorage, resolveFontsCacheDir(booksDir), {}, options.signal)
       options.signal?.throwIfAborted()
       snapshot = readStoryboardProtection(baseStorage, label, booksDir, configPath, promptsDir)
     }
     generation = createStoryboardGenerationRun({ storage: baseStorage, label, booksDir, promptsDir, configPath,
-      webAssetsDir, credentials: buildLLMCredentials(options), signal: options.signal, snapshot })
-    publication = createStoryboardPublication(baseStorage, label, booksDir, configPath, { promptsDir,
-      consent: options.storyboardConsent, eligibleAi: generation.eligibleAi, accept: generation.accept })
+      webAssetsDir, credentials: buildLLMCredentials(options), signal: options.signal, snapshot, requests })
+    publication = createStoryboardPublication(baseStorage, label, booksDir, configPath, {
+      promptsDir, consent: options.storyboardConsent, requests, eligibleAi: generation.eligibleAi,
+      accept: (storage, accepted) => {
+        generation.accept(storage, accepted)
+        writeSkippedPageIds(storage, readSkippedPageIds(storage).filter(id => id !== accepted.pageId))
+      },
+    })
+    options.pageSkips?.admit?.(publication.work.map(page => page.pageId), pageIds => {
+      if (options.signal?.aborted || resumeStopSignal?.aborted) throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Review the current pages before retrying.")
+      publication.assertPageAdmission(pageIds)
+    })
   } catch (err) { baseStorage.close(); throw err }
   const finishPublication = () => {
     try { publication.publish() }
@@ -1825,6 +1854,10 @@ async function runStoryboardStep(
   }
   const storage = publication.storage
   let visualRefinement: VisualRefinementDeps | undefined
+  let unsubscribeSkips: (() => void) | undefined
+  let unsubscribeResumes: (() => void) | undefined
+  let skipsClosed = false
+  const closeSkips = () => { if (!skipsClosed) { skipsClosed = true; options.pageSkips?.close?.() } }
 
   try {
     const config = loadBookConfig(label, booksDir, configPath)
@@ -1939,9 +1972,7 @@ async function runStoryboardStep(
         visualRefinement = {
           screenshotRenderer,
           webAssetsDir,
-          llmModel: resolveRenderModel(
-            config.default_model ?? DEFAULT_VISUAL_REVIEW_MODEL_ID,
-          ),
+          llmModel: resolveRenderModel(resolveVisualReviewModelId(config)),
           storeScreenshot: (base64: string) => {
             const hash = crypto.createHash("sha256").update(base64).digest("hex").slice(0, 16)
             storage.putDebugImage(hash, Buffer.from(base64, "base64"))
@@ -1951,10 +1982,11 @@ async function runStoryboardStep(
       }
     }
 
-    // Get all pages
-    const pages = storage.getPages()
+    const restoring = options.restorePageIds && !publication.layoutSwitch ? new Set(options.restorePageIds) : undefined
+    const pages = storage.getPages().filter((page) => !restoring || restoring.has(page.pageId))
     const totalPages = pages.length
     const effectiveConcurrency = config.concurrency ?? 32
+
     console.log(
       `[stage-run] ${label}: rendering storyboard for ${totalPages} pages (concurrency=${effectiveConcurrency})`
     )
@@ -1971,76 +2003,131 @@ async function runStoryboardStep(
     const skippedByStep = new Map<string, Set<string>>()
     const gate = new AdmissionGate()
     const stepController = new AbortController()
+    resumeStopSignal = stepController.signal
     const pageFailureDeps = buildPageFailureDeps(options, {
       failedPages,
       skippedByStep,
       gate,
       stepController,
     })
+    const pageControllers = new Map<string, AbortController>()
+    const pagesById = new Map(pages.map((page) => [page.pageId, page]))
+    const resumedRenders: Promise<void>[] = []
+    const missingInputPages = new Set<string>()
+    const settleSkip = (pageId: string): void => {
+      recordSkippedPage(skippedByStep, "web-rendering", pageId)
+      writeSkippedPageIds(baseStorage, [...readSkippedPageIds(baseStorage), pageId])
+    }
+    unsubscribeSkips = options.pageSkips?.onSkip((pageId) => {
+      if (pagesById.has(pageId)) settleSkip(pageId)
+      pageControllers.get(pageId)?.abort()
+    })
+    unsubscribeResumes = options.pageSkips?.onResume?.((pageId) => {
+      if (options.signal?.aborted || stepController.signal.aborted) return
+      const wasSkipped = skippedByStep.get("web-rendering")?.delete(pageId) ?? false
+      if (!wasSkipped || pageControllers.has(pageId) || stepController.signal.aborted) return
+      const page = pagesById.get(pageId)
+      if (!page) return
+      console.log(`[stage-run] ${label}: ${pageId} resumed by user at web-rendering`)
+      resumedRenders.push(renderOne(page, true))
+    })
 
-    await processWithConcurrency(
-      pages,
-      effectiveConcurrency,
-      async (page: PageData) => {
-        try {
-          if (options.signal?.aborted) throw new RunCancelledError()
+    const renderOne = async (page: PageData, resumed = false): Promise<void> => {
+      if (options.pageSkips?.isSkipped(page.pageId)) {
+        settleSkip(page.pageId)
+        return
+      }
+      const pageController = new AbortController()
+      pageControllers.set(page.pageId, pageController)
+      const pageSignal = options.signal
+        ? AbortSignal.any([options.signal, pageController.signal])
+        : pageController.signal
+      try {
+        if (options.signal?.aborted) throw new RunCancelledError()
 
-          let structuringRow: ReturnType<Storage["getLatestNodeData"]> = null
-          try { structuringRow = storage.getLatestNodeData("page-sectioning", page.pageId) } catch (error) { if (!(error instanceof SyntaxError)) throw error }
-          const parsedSectioning = PageSectioningOutput.safeParse(structuringRow?.data)
-          if (!parsedSectioning.success) {
-            const skipped = skippedByStep.get("web-rendering") ?? new Set<string>()
-            skipped.add(page.pageId)
-            skippedByStep.set("web-rendering", skipped)
-            progress.emit({ type: "step-progress", step: "web-rendering", message: `STORYBOARD_PAGE_INPUT_MISSING: ${page.pageId}`, page: ++completedRendering, totalPages })
-            return
-          }
-          const sectioning = parsedSectioning.data
-          assertReflowableSectioning(sectioning)
-
-          const prepared = generation.prepare(page.pageId)
-          if (prepared.captured.kind !== "reflowable") throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Rendering layout changed.")
-          const captured = prepared.captured
-          const scopedModel = (modelId: string) => resolveRenderModel(modelId, prepared.session.cache, captured.promptEngine)
-          const refinement = visualRefinement ? { ...visualRefinement,
-            llmModel: scopedModel(config.default_model ?? DEFAULT_VISUAL_REVIEW_MODEL_ID) } : undefined
-          const mayReuse = !snapshot.layoutSwitch && snapshot.pages.find(item => item.pageId === page.pageId)?.classification === "ai" &&
-            !options.storyboardConsent?.pages.some(item => item.pageId === page.pageId)
-          const result = mayReuse
-            ? await renderOrdinaryStoryboardPage({ recipe: captured.recipe, rendering: prepared.rendering,
-              renderingVersion: prepared.renderingVersion, evidence: prepared.evidence },
-              captured.input, captured.resolveConfig, scopedModel, templateEngine, refinement, { signal: options.signal })
-            : { rendering: await renderPage(captured.input, captured.resolveConfig, scopedModel, templateEngine, refinement, { signal: options.signal }),
-              reused: false, retainedSectionIds: [] }
-          const renderResult = result.rendering
-          if (options.signal?.aborted) throw new RunCancelledError()
-          // Publication retires the positioned tree atomically with this HTML.
-          storage.putNodeData("web-rendering", page.pageId, renderResult)
-          generation.releaseInputs(page.pageId)
-          publication.publishPage(page.pageId, renderResult.sections.flatMap(section =>
-            section.sectionId && !result.retainedSectionIds.includes(section.sectionId) ? [section.sectionId] : []))
-          completedRendering++
-          progress.emit({
-            type: "step-progress",
-            step: "web-rendering",
-            publishedPageId: publication.layoutSwitch ? undefined : page.pageId,
-            message: `${completedRendering}/${totalPages}`,
-            page: completedRendering,
-            totalPages,
-          })
-        } catch (err) {
-          if (!isCancellation(err, [options.signal])) {
-            console.error(
-              `[stage-run] ${label}: ${page.pageId} failed at web-rendering: ${toErrorMessage(err)}`
-            )
-          }
-          publication.discardPage(page.pageId)
-          generation.discard(page.pageId)
-          await reportPageFailure(pageFailureDeps, progress, "web-rendering", page.pageId, err)
+        if (resumed) publication.assertPageAdmission([page.pageId])
+        let structuringRow: ReturnType<Storage["getLatestNodeData"]> = null
+        try { structuringRow = storage.getLatestNodeData("page-sectioning", page.pageId) } catch (error) { if (!(error instanceof SyntaxError)) throw error }
+        const parsedSectioning = PageSectioningOutput.safeParse(structuringRow?.data)
+        if (!parsedSectioning.success) {
+          missingInputPages.add(page.pageId)
+          recordSkippedPage(skippedByStep, "web-rendering", page.pageId)
+          progress.emit({ type: "step-progress", step: "web-rendering", message: `STORYBOARD_PAGE_INPUT_MISSING: ${page.pageId}`, page: ++completedRendering, totalPages })
+          return
         }
-      },
-      { runSignal: options.signal, stopSignal: stepController.signal, gate },
-    )
+        const sectioning = parsedSectioning.data
+        assertReflowableSectioning(sectioning)
+
+        const prepared = generation.prepare(page.pageId)
+        if (prepared.captured.kind !== "reflowable") throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Rendering layout changed.")
+        const captured = prepared.captured
+        const scopedModel = (modelId: string) => resolveRenderModel(modelId, prepared.session.cache, captured.promptEngine)
+        const refinement = visualRefinement ? { ...visualRefinement,
+          llmModel: scopedModel(resolveVisualReviewModelId(config)) } : undefined
+        const mayReuse = !snapshot.layoutSwitch && snapshot.pages.find(item => item.pageId === page.pageId)?.classification === "ai" &&
+          !options.storyboardConsent?.pages.some(item => item.pageId === page.pageId)
+        const result = mayReuse
+          ? await renderOrdinaryStoryboardPage({ recipe: captured.recipe, rendering: prepared.rendering,
+            renderingVersion: prepared.renderingVersion, evidence: prepared.evidence },
+            captured.input, captured.resolveConfig, scopedModel, templateEngine, refinement, { signal: pageSignal })
+          : { rendering: await renderPage(captured.input, captured.resolveConfig, scopedModel, templateEngine, refinement, { signal: pageSignal }),
+            reused: false, retainedSectionIds: [] }
+        const renderResult = result.rendering
+        if (options.signal?.aborted) throw new RunCancelledError()
+        pageController.signal.throwIfAborted()
+        // Publication retires the positioned tree atomically with this HTML.
+        storage.putNodeData("web-rendering", page.pageId, renderResult)
+        generation.releaseInputs(page.pageId)
+        publication.publishPage(page.pageId, renderResult.sections.flatMap(section =>
+          section.sectionId && !result.retainedSectionIds.includes(section.sectionId) ? [section.sectionId] : []))
+        completedRendering++
+        progress.emit({
+          type: "step-progress",
+          step: "web-rendering",
+          publishedPageId: publication.layoutSwitch ? undefined : page.pageId,
+          message: `${completedRendering}/${totalPages}`,
+          page: completedRendering,
+          totalPages,
+        })
+      } catch (err) {
+        publication.discardPage(page.pageId)
+        generation.discard(page.pageId)
+        if (pageController.signal.aborted && !options.signal?.aborted) {
+          if (options.pageSkips?.isSkipped(page.pageId)) {
+            console.log(`[stage-run] ${label}: ${page.pageId} skipped by user at web-rendering`)
+            settleSkip(page.pageId)
+          } else {
+            resumedRenders.push(renderOne(page, true))
+          }
+          return
+        }
+        if (!isCancellation(err, [options.signal])) {
+          console.error(
+            `[stage-run] ${label}: ${page.pageId} failed at web-rendering: ${toErrorMessage(err)}`
+          )
+        }
+        await reportPageFailure(pageFailureDeps, progress, "web-rendering", page.pageId, err)
+        if (skippedByStep.get("web-rendering")?.has(page.pageId)) settleSkip(page.pageId)
+      } finally {
+        if (pageControllers.get(page.pageId) === pageController) pageControllers.delete(page.pageId)
+      }
+    }
+
+    await processWithConcurrency(pages, effectiveConcurrency, page => renderOne(page), {
+      runSignal: options.signal,
+      stopSignal: stepController.signal,
+      gate,
+    })
+    while (resumedRenders.length > 0) {
+      await Promise.all(resumedRenders.splice(0))
+    }
+    unsubscribeResumes?.()
+    unsubscribeResumes = undefined
+    closeSkips()
+    writeSkippedPageIds(baseStorage, [
+      ...readSkippedPageIds(baseStorage),
+      ...[...(skippedByStep.get("web-rendering") ?? [])].filter((pageId) => !missingInputPages.has(pageId)),
+    ])
 
     if (stepController.signal.aborted) {
       throw new StepError("web-rendering", "Stopped by a page-error decision")
@@ -2054,6 +2141,9 @@ async function runStoryboardStep(
     console.log(`[stage-run] ${label}: storyboard complete`)
   } finally {
     generation.discard()
+    unsubscribeSkips?.()
+    unsubscribeResumes?.()
+    closeSkips()
     if (visualRefinement) {
       await visualRefinement.screenshotRenderer.close()
     }
@@ -2124,6 +2214,7 @@ async function runQuizzesStep(
 
     const quizModel = createLLMModel({
       modelId: quizConfig.modelId,
+      reasoningEffort: config.quiz_generation?.reasoning_effort ?? config.default_reasoning_effort,
       cacheDir,
       promptEngine,
       rateLimiter,
@@ -2253,6 +2344,7 @@ async function runCaptionsStep(
     const captionConfig = buildCaptionConfig(config)
     const captionModel = createLLMModel({
       modelId: captionConfig.modelId,
+      reasoningEffort: config.image_captioning?.reasoning_effort ?? config.default_reasoning_effort,
       cacheDir,
       promptEngine,
       rateLimiter,
@@ -2418,6 +2510,7 @@ async function runGlossaryStep(
     const glossaryConfig = buildGlossaryConfig(config, language)
     const glossaryModel = createLLMModel({
       modelId: glossaryConfig.modelId,
+      reasoningEffort: config.glossary?.reasoning_effort ?? config.default_reasoning_effort,
       cacheDir,
       promptEngine,
       rateLimiter,
@@ -2521,6 +2614,7 @@ async function runTocStep(
     const tocConfig = buildTocGenerationConfig(config, language)
     const tocModel = createLLMModel({
       modelId: tocConfig.modelId,
+      reasoningEffort: config.toc_generation?.reasoning_effort ?? config.default_reasoning_effort,
       cacheDir,
       promptEngine,
       rateLimiter,
@@ -2668,6 +2762,7 @@ async function runEasyReadStep(
       } else {
         const easyReadModel = createLLMModel({
           modelId: easyReadConfig.modelId,
+          reasoningEffort: config.easy_read?.reasoning_effort ?? config.default_reasoning_effort,
           cacheDir,
           promptEngine,
           rateLimiter,
@@ -2829,6 +2924,7 @@ async function runTranslateStep(
       const translationConfig = buildCatalogTranslationConfig(config, language)
       const model = createLLMModel({
         modelId: translationConfig.modelId,
+        reasoningEffort: config.translation?.reasoning_effort ?? config.default_reasoning_effort,
         cacheDir,
         promptEngine,
         rateLimiter,
@@ -2887,6 +2983,7 @@ async function runTranslateStep(
     coreTtsConfig.promptSignature = promptEngine.fingerprint(coreTtsConfig.promptName, { modelId: coreTtsConfig.modelId })
     const coreTtsModel = createLLMModel({
       modelId: coreTtsConfig.modelId,
+      reasoningEffort: config.core_tts?.reasoning_effort ?? config.default_reasoning_effort,
       cacheDir,
       promptEngine,
       rateLimiter,
