@@ -27,8 +27,8 @@ describe("assistant pictures", () => {
     expect(missing).toEqual([])
   })
 
-  it("the characters with scan art have scenes, the others do not yet", () => {
-    for (const id of ["wizard", "nerdy", "emo", "rocker", "pirate", "skater", "painter"] as const) expect(assistantScene(id, "scan")).not.toBeNull()
-    for (const id of ["singer", "orb"] as const) expect(assistantScene(id, "step-read")).toBeNull()
+  it("every character has scenes, the calm light does not", () => {
+    for (const id of ["wizard", "nerdy", "emo", "rocker", "pirate", "singer", "skater", "painter"] as const) expect(assistantScene(id, "scan")).not.toBeNull()
+    for (const id of ["orb"] as const) expect(assistantScene(id, "step-read")).toBeNull()
   })
 })

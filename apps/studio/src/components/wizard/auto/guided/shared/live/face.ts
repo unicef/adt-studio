@@ -78,7 +78,7 @@ export const LIVE: Record<Exclude<AssistantId, "orb">, LiveChar> = {
   },
   emo: { lashes: true, hideEye: 1, eyes: EYES, front: true, hello: { size: 768, x: 454.5, y: 457.5, s: 1.494, r: 4.2, eye: [16, 20.5] } },
   rocker: { eyes: EYES, front: true, hello: { size: 768, x: 381.5, y: 376.6, s: 1.365, r: 0.7, eye: [17.4, 21.4] } },
-  singer: { eyes: EYES, front: true, hello: { size: 768, x: 412.9, y: 351.2, s: 1.274, r: -8.5, eye: [16.3, 21.6] } },
+  singer: { eyes: EYES, hello: { size: 768, x: 414.1, y: 341.4, s: 1.269, r: -8.5, eye: [16.3, 21.3] } },
   skater: { eyes: EYES, hello: { size: 768, x: 399.9, y: 346.7, s: 1.141, r: -4.8, eye: [19.7, 23.4] } },
   painter: { eyes: EYES, front: true, hello: { size: 768, x: 413.5, y: 358.6, s: 1.354, r: -4.2, eye: [19.2, 22.9] } },
   pirate: { eyes: EYES, hello: { size: 768, x: 421.2, y: 376.5, s: 1.038, r: -4.5, eye: [18.1, 23.8] } },

@@ -40,7 +40,7 @@ export interface AssistantScan {
   darkColor: string
 }
 
-/** The characters that have their own scan and step scenes (the others show their live face instead). */
+/** Each character's scan and step scenes (a character left out shows its live face instead). */
 const SCANS: Partial<Record<Exclude<AssistantId, "orb">, AssistantScan>> = {
   wizard: { effect: "cone", color: "var(--brand-400)", darkColor: "var(--brand-700)" },
   nerdy: { effect: "dots", color: "#3fbf5a", darkColor: "#5fd47a" },
@@ -48,6 +48,7 @@ const SCANS: Partial<Record<Exclude<AssistantId, "orb">, AssistantScan>> = {
   rocker: { effect: "dots", color: "#e8453c", darkColor: "#ff6b5e" },
   pirate: { effect: "dots", color: "#d9a43a", darkColor: "#e8b84f" },
   skater: { effect: "dots", color: "#7f7cf0", darkColor: "#9d9bff" },
+  singer: { effect: "bubbles", color: "#7cc3e8", darkColor: "#9fd6f2" },
   painter: { effect: "bubbles", color: "#f2b705", darkColor: "#ffc93a" },
 }
 
