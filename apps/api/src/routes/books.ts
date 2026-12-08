@@ -341,14 +341,14 @@ export function createBookRoutes(
     // A project backup carries its database at the root. Decide that from the
     // entry names alone, so ADT bundle limits never apply to a backup.
     if (isProjectBackupArchive(zipBuffer)) {
-      return c.json(previewImport(zipBuffer))
+      return c.json(previewImport(zipBuffer, configPath))
     }
     try {
       const guideTemplate = readAdtAgentGuideTemplate(webAssetsDir) ?? undefined
       return c.json(previewAdtRecoveryImport(zipBuffer, guideTemplate, zip.name))
     } catch (error) {
       if (error instanceof AdtBundleNotDetectedError) {
-        return c.json(previewImport(zipBuffer))
+        return c.json(previewImport(zipBuffer, configPath))
       }
       if (error instanceof AdtBundleReadError || error instanceof AdtImportError) {
         // The archive is refused either way; the details only let the screen

@@ -7702,6 +7702,12 @@ msgstr "Hecho por la IA"
 msgid "Made by the AI · takes longer, the AI service may charge"
 msgstr "Hecho por la IA · tarda más, el servicio de IA puede cobrar"
 
+msgid "made in"
+msgstr "hecho en"
+
+msgid "Made in {madeIn}"
+msgstr "Hecho en {madeIn}"
+
 msgid "Made outside ADT Studio and kept as it is."
 msgstr "Hecha fuera de ADT Studio y conservada tal cual."
 
