@@ -225,6 +225,6 @@ describe("same-run page resume error mapping", () => {
   it("uses the existing localized preservation message for a refused admission", async () => {
     vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => new Response(JSON.stringify({ code: "STORYBOARD_INPUT_CHANGED", error: "STORYBOARD_INPUT_CHANGED: Saved content changed" }), { status: 409, headers: { "Content-Type": "application/json" } })))
     await expect(api.resumePages("fixture", ["p1"])).rejects.toMatchObject({ status: 409, code: "STORYBOARD_INPUT_CHANGED" })
-    await expect(api.resumePages("fixture", ["p1"])).rejects.not.toThrow('"error"')
+    await expect(api.resumePages("fixture", ["p1"])).rejects.toThrow("Storyboard inputs changed or the requested scope is incompatible with this layout. Refresh the saved content and render the affected pages again.")
   })
 })

@@ -93,6 +93,8 @@ export interface StageRunOptions {
   }) => Promise<PageErrorAction>
   pageSkips?: {
     admit?(pageIds: readonly string[], validate: (pageIds: readonly string[]) => void): void
+    /** Clear transient state only; does not resume or change saved markers. */
+    clearSkipped?(pageId: string): void
     isSkipped(pageId: string): boolean
     onSkip(listener: (pageId: string) => void): () => void
     onResume?(listener: (pageId: string) => void): () => void
@@ -179,6 +181,7 @@ export function createStageService(
       pageSkips: decisions
         ? {
             isSkipped: (pageId) => decisions.isPageSkipped(label, pageId),
+            clearSkipped: (pageId) => decisions.clearSkippedPage(label, pageId),
             onSkip: (listener) => decisions.onPageSkip(label, listener),
             onResume: (listener) => decisions.onPageResume(label, listener),
             admit: (pageIds, validate) => { job.storyboardPageIds = [...pageIds]; job.storyboardResumeAdmission = validate },

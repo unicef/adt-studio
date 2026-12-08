@@ -12416,6 +12416,9 @@ msgstr "Промпт поділу на секції"
 msgid "Sectioning Reasoning"
 msgstr "Обґрунтування поділу на секції"
 
+msgid "Sectioning source is missing for pages {pages}. Run Sectioning first, then re-run Storyboard. Saved Storyboard stays unchanged."
+msgstr "Для сторінок {pages} немає вихідного вмісту поділу на секції. Спочатку виконайте поділ на секції, а потім повторно запустіть розкадрування. Збережене розкадрування залишиться незмінним."
+
 msgid "Sectioning starts from extracted PDF pages"
 msgstr "Етап «Поділ на секції» починається з видобутих сторінок PDF"
 

@@ -2008,7 +2008,13 @@ async function runStoryboardStep(
     const settleSkip = (pageId: string): void => {
       // A stale Skip click cannot turn an already accepted page back into
       // unfinished work. Layout-switch staging is not accepted publication.
-      if (acceptedPages.has(pageId)) return
+      if (acceptedPages.has(pageId)) {
+        options.pageSkips?.clearSkipped?.(pageId)
+        return
+      }
+      // A layout switch has no accepted pages until the whole window commits.
+      // Skipping even a completed staged render must keep its old selected pair.
+      if (publication.layoutSwitch) publication.discardPage(pageId)
       recordSkippedPage(skippedByStep, "web-rendering", pageId)
       writeSkippedPageIds(baseStorage, [...readSkippedPageIds(baseStorage), pageId])
     }
@@ -2027,6 +2033,9 @@ async function runStoryboardStep(
     })
 
     const renderOne = async (page: PageData, resumed = false): Promise<void> => {
+      // Resume may precede a slow skip-abort settlement. A subsequent Stop
+      // still wins before that settlement can restart provider work.
+      if (resumed && stepController.signal.aborted) return
       if (options.pageSkips?.isSkipped(page.pageId)) {
         settleSkip(page.pageId)
         return

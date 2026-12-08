@@ -111,7 +111,7 @@ it.each(["page", "book", "running"])("SB-AC-5: %s ABA during a delayed protectio
 it("SB-AC-10.3: missing source on an AI page under a layout switch gives recovery instead of doomed consent", async () => {
   calls.status.mockResolvedValue({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: true, inputReceipt: "input", configurationReceipt: "config", pages: [{ ...page("p1", "ai"), sourceVersion: 0 }], workCount: 1 } })
   mount(); fireEvent.click(screen.getByText("Retry page"))
-  await waitFor(() => expect(calls.error).toHaveBeenCalledWith("This page has no Sectioning source. Run Sectioning first, then retry the page. Its saved Storyboard stays unchanged."))
+  await waitFor(() => expect(calls.error).toHaveBeenCalledWith("Sectioning source is missing for pages 1. Run Sectioning first, then re-run Storyboard. Saved Storyboard stays unchanged."))
   expect(calls.resume).not.toHaveBeenCalled(); expect(screen.queryByRole("dialog")).toBeNull()
 })
 it("retry does not mount an incidental status query or show a polling loading notice", async () => {
@@ -125,4 +125,11 @@ it("retry does not mount an incidental status query or show a polling loading no
   expect(screen.queryByText("Loading saved content…")).toBeNull()
   expect(calls.status).not.toHaveBeenCalled()
   await act(async () => { complete({}); await polled })
+})
+
+it("SB-AC-10.2; SB-AC-10.3: a sibling missing reflowable source refuses whole-window retry consent", async () => {
+  calls.status.mockResolvedValue({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: true, inputReceipt: "input", configurationReceipt: "config", pages: [page("p1", "ai"), { ...page("p2", "ai"), sourceVersion: 0 }], workCount: 2 } })
+  mount(); fireEvent.click(screen.getByText("Retry page"))
+  await waitFor(() => expect(calls.error).toHaveBeenCalledWith("Sectioning source is missing for pages 2. Run Sectioning first, then re-run Storyboard. Saved Storyboard stays unchanged."))
+  expect(calls.resume).not.toHaveBeenCalled(); expect(screen.queryByRole("dialog")).toBeNull()
 })

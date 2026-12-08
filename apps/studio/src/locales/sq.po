@@ -12417,6 +12417,9 @@ msgstr "Prompt i Seksionimit"
 msgid "Sectioning Reasoning"
 msgstr "Arsyetimi i Seksionimit"
 
+msgid "Sectioning source is missing for pages {pages}. Run Sectioning first, then re-run Storyboard. Saved Storyboard stays unchanged."
+msgstr "Mungon burimi i Seksionimit për faqet {pages}. Ekzekutoni fillimisht Seksionimin, pastaj riekzekutoni Storyboard-in. Storyboard-i i ruajtur mbetet i pandryshuar."
+
 msgid "Sectioning starts from extracted PDF pages"
 msgstr "Ndarja në seksione fillon nga faqet e nxjerra të PDF-së"
 
