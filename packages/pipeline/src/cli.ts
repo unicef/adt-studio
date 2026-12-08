@@ -8,6 +8,7 @@ import { configureOutboundConnections } from "@adt/llm"
 import { parseCliArgs, USAGE } from "./cli-args.js"
 import { runFullPipeline } from "./pipeline-dag.js"
 import { diagnoseBook, diagnoseBooks, formatDiagnosis, hasFindings } from "./book-doctor.js"
+import { runExtractReport } from "./extract-report.js"
 import type { Progress } from "./progress.js"
 import { ExtractionAdmissionError, BookBusyError } from "@adt/storage"
 
@@ -142,6 +143,11 @@ async function main(): Promise<void> {
 
   if (args[0] === "doctor") {
     runDoctor(args.slice(1))
+    return
+  }
+
+  if (args[0] === "extract-report") {
+    process.exitCode = runExtractReport(args.slice(1), (text) => process.stdout.write(text))
     return
   }
 

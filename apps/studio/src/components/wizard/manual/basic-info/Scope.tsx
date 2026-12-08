@@ -47,7 +47,7 @@ export function Scope() {
           accent={accent.bg}
           onSelect={() => form.setFieldValue("scope", "split")}
           icon={<Scissors className="h-4 w-4" />}
-          title={<Trans>Split into parts</Trans>}
+          title={<Trans context="scope card">Split into parts</Trans>}
           description={<Trans>Hand out page-range parts and merge them back later.</Trans>}
         />
       </div>

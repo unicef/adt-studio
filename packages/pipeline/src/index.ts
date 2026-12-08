@@ -130,6 +130,7 @@ export {
 } from "./ordering-contract.js"
 export {
   DEFAULT_VISUAL_REVIEW_MODEL_ID,
+  resolveVisualReviewModelId,
   runVisualReviewLoop,
   type VisualReviewDeps,
   type RunVisualReviewLoopOptions,
@@ -387,7 +388,7 @@ export {
   type FontAssignmentInput,
 } from "./font-assignment.js"
 export { applyFontToHtml, type FontScope } from "./font-apply.js"
-export { loadConfig, loadBookConfig, loadBookConfigOverrides, normalizePersistedSectioningMode, BookConfigError, deepMerge } from "./config.js"
+export { loadConfig, loadConfigAsWritten, loadBookConfig, loadBookConfigOverrides, normalizePersistedSectioningMode, BookConfigError, deepMerge } from "./config.js"
 export { runFullPipeline, type FullPipelineOptions } from "./pipeline-dag.js"
 export {
   runDAG,
@@ -593,6 +594,7 @@ export { cloneRenderedIdentities, rewriteRenderedIdentityReferences, stampRender
 export { indexEasyReadEntries } from "./easy-read.js"
 
 export { diagnoseBook, diagnoseBooks, formatDiagnosis, hasFindings, type BookDiagnosis, type UnownedRendering, type OwnerCandidate } from "./book-doctor.js"
+export { reportExtract, reportExtracts, formatExtractReport, hasExtractFindings, diffExtractReports, formatExtractReportDiff, extractReportCsv, type ExtractReport, type ExtractReportDiff, type TaskStats, type PageRow } from "./extract-report.js"
 export { sourceGenerationBasis, putSourceNodeData, preserveRenderedOwnership, putReflowableRendering, withSourceGenerationTracking, captureSourceGeneration, publishSourceGeneration, getSourceGenerationUpdates, markSourceGenerationNeedsUpdate, keepSourceGeneration, currentSourceInputSignature } from "./source-generation-state.js"
 
 export { collectQuizPages } from "./quiz-generation.js"

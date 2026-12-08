@@ -68,6 +68,7 @@ export const customManifest: ProviderManifest = {
     es: "Cualquier servidor compatible con OpenAI (LM Studio, vLLM, llama.cpp). No se asume que existan endpoints de imagen, voz o transcripción.",
     fr: "Tout serveur compatible OpenAI (LM Studio, vLLM, llama.cpp). Les points d'accès image, voix et transcription ne sont pas supposés exister.",
     sq: "Çdo server i përputhshëm me OpenAI (LM Studio, vLLM, llama.cpp). Endpointet e imazhit, të zërit dhe të transkriptimit nuk supozohen se ekzistojnë.",
+    uk: "Будь-який сервер, сумісний з OpenAI (LM Studio, vLLM, llama.cpp). Наявність кінцевих точок для зображень, мовлення та транскрибування не передбачається.",
   },
 }
 
