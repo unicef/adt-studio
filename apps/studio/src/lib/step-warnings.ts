@@ -38,8 +38,8 @@ export function describeStepWarning(warning: StepWarningView, i18n: I18n): StepW
       return {
         summary: i18n._(msg({
           message: plural(warning.count, {
-            one: "# page was skipped after it failed.",
-            other: "# pages were skipped after they failed.",
+            one: "# page was skipped.",
+            other: "# pages were skipped.",
           }),
         })),
         details: listPages(warning.pageIds ?? [], i18n),

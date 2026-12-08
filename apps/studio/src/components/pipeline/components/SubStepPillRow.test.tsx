@@ -95,7 +95,7 @@ it("AC-36: a step of a book assembled with older parts lists its typed warnings 
     />,
   )
   expect(screen.getByText("1 page kept its extracted images unchanged because the model call failed.")).toBeTruthy()
-  expect(screen.getByText("2 pages were skipped after they failed.")).toBeTruthy()
+  expect(screen.getByText("2 pages were skipped.")).toBeTruthy()
   expect(screen.getByText("1 part of this book was completed by an older version of ADT Studio; it may not have recorded every warning.")).toBeTruthy()
   expect(screen.queryByText("Completed by an older version of ADT Studio; it may not have recorded every warning.")).toBeNull()
 })
@@ -146,7 +146,7 @@ it("AC-30: the skipped-pages popover names the skipped pages, from data that sur
       warningSource="recorded"
     />,
   )
-  expect(screen.getByText("2 pages were skipped after they failed.")).toBeTruthy()
+  expect(screen.getByText("2 pages were skipped.")).toBeTruthy()
   expect(screen.getByText("pg002")).toBeTruthy()
   expect(screen.getByText("pg010")).toBeTruthy()
 })

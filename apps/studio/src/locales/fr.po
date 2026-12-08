@@ -162,8 +162,8 @@ msgid "{0, plural, one {# page replaced} other {# pages replaced}}"
 msgstr "{0, plural, one {# page remplacée} other {# pages remplacées}}"
 
 #. placeholder {0}: warning.count
-msgid "{0, plural, one {# page was skipped after it failed.} other {# pages were skipped after they failed.}}"
-msgstr "{0, plural, one {# page a été ignorée après un échec.} other {# pages ont été ignorées après un échec.}}"
+msgid "{0, plural, one {# page was skipped.} other {# pages were skipped.}}"
+msgstr "{0, plural, one {# page a été ignorée.} other {# pages ont été ignorées.}}"
 
 #. placeholder {0}: Math.max(0, endPage - startPage + 1)
 #. placeholder {0}: book.pageCount
