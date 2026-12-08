@@ -540,8 +540,8 @@ it("AC-17: AC-20a: AC-20c: AC-20f: AC-28: HTTP section actions use fresh transpo
     })
     expect(response.status, await response.text()).toBe(200)
   }
-  const runStage = (restorePageIds?: string[]) => createStageRunner().run(label, { booksDir: root, promptsDir, configPath,
-    credentials: { custom: { baseUrl } }, fromStage: "storyboard", toStage: "storyboard", restorePageIds }, { emit: () => {} })
+  const runStage = (restorePageIds?: string[], extra: Partial<Parameters<ReturnType<typeof createStageRunner>["run"]>[1]> = {}) => createStageRunner().run(label, { booksDir: root, promptsDir, configPath,
+    credentials: { custom: { baseUrl } }, fromStage: "storyboard", toStage: "storyboard", restorePageIds, ...extra }, { emit: () => {} })
   try {
     await requestFresh("section-rerender")
     await requestFresh("activity-regenerate")
@@ -572,6 +572,29 @@ it("AC-17: AC-20a: AC-20c: AC-20f: AC-28: HTTP section actions use fresh transpo
     expect(read(storage => storage.getNodeVersionFingerprint(["page-skips"]))).toEqual(beforeRetry)
     await runStage([pageId])
     expect(read(storage => storage.getSelectedNodeVersion("page-skips", "book"))).toBe(skipVersion + 1)
+    read(storage => writeSkippedPageIds(storage, [pageId, "outside-window"]))
+    const cancelled = new AbortController(); cancelled.abort()
+    await expect(runStage([pageId], { signal: cancelled.signal })).rejects.toThrow()
+    expect(read(storage => readSkippedPageIds(storage))).toEqual(["outside-window", pageId])
+    expect(read(storage => storage.getNodeVersionFingerprint(["page-skips"]))).toEqual(beforeRetry)
+
+    read(storage => storage.putNodeData("web-rendering", pageId, { ...WebRenderingOutput.parse(accepted.data), source: "manual" }))
+    const manual = output(), protectedVersions = read(storage => storage.getNodeVersionFingerprint())
+    await expect(runStage([pageId])).rejects.toThrow(/STORYBOARD_INPUT_CHANGED/)
+    expect(output()).toEqual(manual)
+    expect(read(storage => storage.getNodeVersionFingerprint())).toEqual(protectedVersions)
+    read(storage => expect(storage.setCurrentNodeVersion("web-rendering", pageId, accepted.version)).toBe(true))
+
+    const beforeConflict = read(storage => storage.getNodeVersionFingerprint())
+    const imagePath = read(storage => path.join(root, label, storage.getImageMeta(`${pageId}_page`)!.relativePath))
+    await expect(runStage([pageId], { pageSkips: {
+      isSkipped: () => false, onSkip: () => () => {},
+      admit: () => { fs.writeFileSync(imagePath, "changed between planning and diagnostic acceptance") },
+    } })).rejects.toThrow(/STORYBOARD_INPUT_CHANGED/)
+    expect(output()).toEqual(accepted)
+    expect(read(storage => storage.getNodeVersionFingerprint())).toEqual(beforeConflict)
+    expect(read(storage => readSkippedPageIds(storage))).toEqual(["outside-window", pageId])
+    expect(requestedSections).toHaveLength(3)
   } finally {
     server.closeAllConnections()
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
