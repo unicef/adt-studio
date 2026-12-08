@@ -107,7 +107,7 @@ describe("provider credential headers", () => {
     const field = (id: string, header: string) => ({
       key: "apiKey",
       kind: "secret" as const,
-      label: { en: "API key", "pt-BR": "k", es: "k", fr: "k", sq: "k" },
+      label: { en: "API key", "pt-BR": "k", es: "k", fr: "k", sq: "k", uk: "k" },
       required: true,
       header,
       legacyHeaders: [],

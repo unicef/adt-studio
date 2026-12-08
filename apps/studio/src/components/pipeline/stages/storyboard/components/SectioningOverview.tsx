@@ -23,7 +23,7 @@ import { AiImageDialog } from "./AiImageDialog"
 import { SectionTreeEditor } from "@/components/section-tree-editor/SectionTreeEditor"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
 import { useBookRun } from "@/hooks/use-book-run"
-import { Trans } from "@lingui/react/macro"
+import { Plural, Trans } from "@lingui/react/macro"
 import { useLingui } from "@lingui/react/macro"
 import { toast } from "@/components/ui/sonner"
 import { cn } from "@/lib/utils"
@@ -483,7 +483,7 @@ function PageSectionRows({
               )}
             </span>
             <span className="text-muted-foreground text-[10px] ml-1">
-              — {sections.length} {sections.length === 1 ? t`section` : t`sections`}
+              — <Plural value={sections.length} one="# section" other="# sections" />
             </span>
             {page.extractionWarning && (
               <span

@@ -9,10 +9,10 @@ import { z } from "zod"
 import { createBookStorage, openBookDb, withBookWriter, ExtractionAdmissionError } from "@adt/storage"
 import type { Storage } from "@adt/storage"
 import type { ExtractRerunDiscards, ExtractRerunStatus } from "@adt/types"
-import { ExtractRerunRequest, AuthoredRunOptions, OUTPUT_KIND_TO_STAGE, SourceGeneratorStep, OutputSkipRequest, OutputRunScope, StageName, STAGE_ORDER, STEP_TO_STAGE, PIPELINE, IMPORTED_ADT_LOCKED_STAGES, parseBookLabel, getStageRerunClearNodes, getStageClearOrder, PageErrorPolicy, DecisionBody, TTSOutput, WordTimestampOutput, parseVoiceSlotEntryId, sectionIdOfAnswerTextId } from "@adt/types"
+import { ExtractRerunRequest, AuthoredRunOptions, OUTPUT_KIND_TO_STAGE, SourceGeneratorStep, OutputSkipRequest, OutputRunScope, StageName, STAGE_ORDER, STEP_TO_STAGE, PIPELINE, IMPORTED_ADT_LOCKED_STAGES, parseBookLabel, getStageRerunClearNodes, getStageClearOrder, PageErrorPolicy, DecisionBody, SkipPagesBody, TTSOutput, WordTimestampOutput, parseVoiceSlotEntryId, sectionIdOfAnswerTextId } from "@adt/types"
 import { assertStageRunModelCredentials } from "@adt/llm"
 import {
-  loadBookConfig, AuthoredReplacementError, readStoryboardProtection, selectStoryboardPages,
+  loadBookConfig, AuthoredReplacementError, readStoryboardProtection, selectStoryboardPages, assertStoryboardRenderRequest,
   getSourceGenerationUpdates,
   keepSourceGeneration,
   withSourceGenerationTracking,
@@ -33,6 +33,7 @@ import type { BookEventBus, BookSSEEvent } from "../services/book-event-bus.js"
 import type { PageErrorDecisions } from "../services/page-error-decisions.js"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
 import { protectedAuthoredRecords } from "../services/authored-output-service.js"
+import { onlySkippedPagesMissing, readSkippedPageIds, restoreRunPlan } from "../services/page-skips.js"
 import { retireWithPreservedRecordings, DETACHED_AUDIO_DIR } from "../services/detached-audio.js"
 
 const StageRunBody = z
@@ -44,6 +45,7 @@ const StageRunBody = z
     pageErrorPolicy: PageErrorPolicy.optional(),
     outputScope: OutputRunScope.optional(),
     extraction: ExtractRerunRequest.optional(),
+    restorePageIds: SkipPagesBody.shape.pageIds.optional(),
   })
   .strict()
   // SPEC-0003 RAC-21: an Extract re-run never extends into later stages.
@@ -142,6 +144,11 @@ export function retireSectionIdsForClearedSectioning(
 /** Invalidate downstream execution status while retaining authored output.
  *  The returned function is idempotent — only runs once even if called multiple times.
  *  Exported so tests can pin the preserve-retirement-clear boundary. */
+function runIncludesStoryboard(run: { fromStage: string; toStage: string }): boolean {
+  const storyboard = STAGE_ORDER.indexOf("storyboard")
+  return STAGE_ORDER.indexOf(run.fromStage as StageName) <= storyboard && storyboard <= STAGE_ORDER.indexOf(run.toStage as StageName)
+}
+
 export function makeBeforeRun(label: string, fromStage: StageName, toStage: StageName, booksDir: string, outputScope?: OutputRunScope, configPath?: string, extraction?: ExtractRerunRequest): () => void {
   let ran = false
   return () => {
@@ -243,7 +250,7 @@ export function createStageRoutes(
       })
     }
 
-    const { fromStage, toStage, renderOnly, pageErrorPolicy, outputScope, replaceManual, protectedReplacements, storyboardConsent, extraction } = parsed.data
+    const { fromStage, toStage, renderOnly, pageErrorPolicy, outputScope, replaceManual, protectedReplacements, storyboardConsent, extraction, restorePageIds } = parsed.data
     if (storyboardConsent && fromStage !== "storyboard") throw new HTTPException(400, { message: "STORYBOARD_REQUEST_INVALID: Storyboard replacement consent requires a run starting at Storyboard." })
     const credentials = readProviderCredentials(c)
 
@@ -292,7 +299,11 @@ export function createStageRoutes(
         const storage = createBookStorage(label, booksDir)
         try {
           admitSectioningRun(storage, label, booksDir, { fromStage, toStage, replaceManual, protectedReplacements, outputScope }, configPath, promptsDir)
-          if (requestedStages.includes("storyboard")) selectStoryboardPages(readStoryboardProtection(storage, label, booksDir, configPath, promptsDir), storyboardConsent)
+          if (requestedStages.includes("storyboard")) {
+            const snapshot = readStoryboardProtection(storage, label, booksDir, configPath, promptsDir)
+            selectStoryboardPages(snapshot, storyboardConsent)
+            for (const pageId of restorePageIds ?? []) assertStoryboardRenderRequest(storage, snapshot, { pageId, origin: { kind: "stage", scope: "page" }, sectionIds: [], consent: storyboardConsent })
+          }
         }
         finally { storage.close() }
       })
@@ -302,7 +313,11 @@ export function createStageRoutes(
       const storage = createBookStorage(label, booksDir)
       try {
         admitSectioningRun(storage, label, booksDir, { fromStage, toStage, replaceManual, protectedReplacements, outputScope }, configPath, promptsDir)
-        if (requestedStages.includes("storyboard")) selectStoryboardPages(readStoryboardProtection(storage, label, booksDir, configPath, promptsDir), storyboardConsent)
+        if (requestedStages.includes("storyboard")) {
+            const snapshot = readStoryboardProtection(storage, label, booksDir, configPath, promptsDir)
+            selectStoryboardPages(snapshot, storyboardConsent)
+            for (const pageId of restorePageIds ?? []) assertStoryboardRenderRequest(storage, snapshot, { pageId, origin: { kind: "stage", scope: "page" }, sectionIds: [], consent: storyboardConsent })
+          }
       }
       finally { storage.close() }
       prepare()
@@ -323,6 +338,7 @@ export function createStageRoutes(
       renderOnly,
       pageErrorPolicy,
       extraction,
+      restorePageIds,
       // Queued jobs clear data when they start executing
       beforeRun: clearData,
     })
@@ -392,6 +408,62 @@ export function createStageRoutes(
       throw new HTTPException(409, { message: "Decision already resolved" })
     }
     return c.json({ ok: true })
+  })
+
+  app.post("/books/:label/stages/skip-pages", async (c) => {
+    const { label } = c.req.param()
+    let body: unknown
+    try {
+      body = await c.req.json()
+    } catch {
+      throw new HTTPException(400, { message: "Invalid JSON body" })
+    }
+    const parsed = SkipPagesBody.safeParse(body)
+    if (!parsed.success) {
+      throw new HTTPException(400, {
+        message: `Invalid skip request: ${parsed.error.message}`,
+      })
+    }
+    if (!decisions.skipPages(label, parsed.data.pageIds)) {
+      throw new HTTPException(409, { message: "No Storyboard rendering to skip pages in" })
+    }
+    return c.json({ ok: true })
+  })
+
+  app.post("/books/:label/stages/resume-pages", async (c) => {
+    const { label } = c.req.param()
+    let body: unknown
+    try {
+      body = await c.req.json()
+    } catch {
+      throw new HTTPException(400, { message: "Invalid JSON body" })
+    }
+    const parsed = SkipPagesBody.safeParse(body)
+    if (!parsed.success) {
+      throw new HTTPException(400, {
+        message: `Invalid resume request: ${parsed.error.message}`,
+      })
+    }
+    const active = stageService.getStatus(label).active
+    if (active?.status === "running" && active.storyboardResumeAdmission) {
+      active.storyboardResumeAdmission(parsed.data.pageIds)
+      if (decisions.resumePages(label, parsed.data.pageIds)) return c.json({ ok: true })
+    }
+    if (active?.status === "running" || active?.status === "cancelling") {
+      throw new HTTPException(409, { message: "Pages can be retried once the current run ends" })
+    }
+    requireExistingBook(label, booksDir)
+    const storage = createBookStorage(label, booksDir)
+    try {
+      const requested = new Set(parsed.data.pageIds)
+      const restored = readSkippedPageIds(storage).filter((pageId) => requested.has(pageId))
+      if (restored.length === 0) throw new HTTPException(409, { message: "None of these pages are skipped" })
+      const plan = isFixedLayoutBook(loadBookConfig(label, booksDir, configPath))
+        ? { fromStage: "storyboard", toStage: "storyboard" } : restoreRunPlan(storage, restored)
+      return c.json({ ok: true, restored, ...plan })
+    } finally {
+      storage.close()
+    }
   })
 
   // GET /books/:label/step-status — Unified stage + step status
@@ -479,6 +551,10 @@ export function createStageRoutes(
         }
       }
 
+      const savedSkips = storage ? readSkippedPageIds(storage) : []
+      const allSkippedPages = [...new Set([...savedSkips, ...decisions.getSkippedPages(label)])]
+      const retrying = new Set(active?.status === "running" && runIncludesStoryboard(active) ? active.storyboardPageIds ?? [] : [])
+      const skippedPages = allSkippedPages.filter((pageId) => !retrying.has(pageId) || decisions.isPageSkipped(label, pageId))
       let coverage: ReturnType<typeof storyboardCoverage> | undefined
       let packagedComplete = false
       if (storage) {
@@ -487,7 +563,7 @@ export function createStageRoutes(
         coverage = currentStoryboardCoverage(storage, path.dirname(dbPath), pageIds)
         if (currentStoryboardSourceWarnings(storage, path.dirname(dbPath), pageIds).length) sourceUpdateStages.push("storyboard")
         packagedComplete = storyboardPackageComplete(storage, path.dirname(dbPath), pageIds, config)
-        if (!coverage.complete && ["done", "skipped"].includes(steps["web-rendering"])) steps["web-rendering"] = "idle"
+        if (!onlySkippedPagesMissing(coverage, allSkippedPages) && ["done", "skipped"].includes(steps["web-rendering"])) steps["web-rendering"] = "idle"
       }
 
       // Derive stage state from steps.
@@ -588,6 +664,7 @@ export function createStageRoutes(
         runRevision,
         publicationAgeMs,
         pendingDecisions,
+        skippedPages,
       })
     } finally { storage?.close() }
   })

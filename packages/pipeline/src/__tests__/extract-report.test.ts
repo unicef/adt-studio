@@ -247,6 +247,14 @@ it.each([[1, "text-rich"], [2, "text-rich"], [3, "weak"], [7, "weak"], [8, "imag
   expect(report.findings).toEqual(profile === "text-rich" ? [] : [`${profile} source: ${empty}/10 pages have no text layer, so metadata, book summary and book outline run without text`])
 })
 
+it("counts a cancelled call as a call, not a failure", () => {
+  seed("cancelled", (db) => {
+    db.putExtractedPage(page("pg001", 1, TEXT))
+    db.appendLlmLog(outline(CHUNK, "2026-05-01T10:00:00.000Z", "chunk prompt", [], { success: false, cancelled: true, validationErrors: ["Cancelled: aborted"] }))
+  })
+  expect(reportExtract(root, "cancelled").tasks[0]).toMatchObject({ calls: 1, failures: 0 })
+})
+
 it("ignores skipped log rows, keeps a failure of an unfinished step out of the findings, and reports a long book-summary input", () => {
   seed("long", (db) => {
     db.putExtractedPage(page("pg001", 1, "x".repeat(30_000)))

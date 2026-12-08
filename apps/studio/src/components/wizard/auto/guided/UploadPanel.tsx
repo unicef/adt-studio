@@ -1,55 +1,32 @@
-import { useRef, type ReactNode } from "react"
+import type { ReactNode } from "react"
 import { Plural, Trans } from "@lingui/react/macro"
-import { AlertTriangle, ArrowRight, PlayCircle, BookOpenCheck, Check, FileText, FileUp, ListChecks, ScanSearch } from "lucide-react"
+import { AlertTriangle, ArrowRight, BookOpenCheck, Check, FileText, FileUp, ListChecks, ScanSearch } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { PrimaryButton } from "../../core/ui"
 import type { UploadFlow } from "../../start/upload/useUploadFlow"
 import { Attachment } from "./shared/Attachment"
 import { LC_PRIMARY } from "./shared/Create"
-import { useAssistantName } from "./shared/Assistant"
-import type { Pose } from "./shared/WizardPose"
 import { Illustration } from "../../core/Illustration"
-import { TourCoach, type CoachStop, type Side } from "./TourCoach"
 
-/** Where the assistant stands for each card, so the tour moves around instead of down a line. */
-const SIDES: Side[] = ["right", "below", "left"]
-/** The book wizard's pose at each card. */
-const POSES: Pose[] = ["reading", "thinking", "celebrate"]
-
-/** The three steps ahead, shown above the drop zone (and walked through on a first run). */
-const STEPS: { image: string; icon: ReactNode; title: ReactNode; text: ReactNode; says: ReactNode }[] = [
+/** The three steps ahead, shown above the drop zone. */
+const STEPS: { image: string; icon: ReactNode; title: ReactNode; text: ReactNode }[] = [
   {
     image: "step-read",
     icon: <ScanSearch className="size-5" />,
     title: <Trans>I read your PDF</Trans>,
     text: <Trans>A few seconds. I look at some pages to understand what kind of book it is. Nothing is converted yet.</Trans>,
-    says: (
-      <Trans>
-        <strong className="font-semibold">I start by reading.</strong> Even a long book stays quick, because I only look at a sample of its pages.
-      </Trans>
-    ),
   },
   {
     image: "step-check",
     icon: <ListChecks className="size-5" />,
     title: <Trans>We pick the settings together</Trans>,
     text: <Trans>A few quick choices, one at a time: the kind of book, its language, how the pages look, which pages to convert.</Trans>,
-    says: (
-      <Trans>
-        <strong className="font-semibold">You stay in charge.</strong> I read your book twice, looking at it a different way each time: when both readings agree I&apos;m sure and you just confirm; when they don&apos;t, I ask you instead of guessing.
-      </Trans>
-    ),
   },
   {
     image: "step-create",
     icon: <BookOpenCheck className="size-5" />,
     title: <Trans>I set up the book</Trans>,
-    text: <Trans>With those settings. That&apos;s when the conversion starts, and you follow and review it in the editor.</Trans>,
-    says: (
-      <Trans>
-        <strong className="font-semibold">Nothing here is final.</strong> You can change the settings later in the editor, except the few I mark as fixed once the book is set up.
-      </Trans>
-    ),
+    text: <Trans>With those settings. Then you open it and start the conversion from the book page, and review it in the editor.</Trans>,
   },
 ]
 
@@ -83,7 +60,7 @@ export function UploadSays({ flow, rejected }: { flow: UploadFlow; rejected: boo
   if (flow.file) return <Trans>Let me check that this PDF opens…</Trans>
   return (
     <Trans>
-      <strong className="font-semibold">Drop a PDF and I&apos;ll read it.</strong> Together we pick the best settings for this book; the conversion starts only after you set it up.
+      <strong className="font-semibold">Drop a PDF and I&apos;ll read it.</strong> Together we pick the best settings for this book; nothing is converted until you start it from the book page.
     </Trans>
   )
 }
@@ -201,36 +178,9 @@ function Again() {
 
 /**
  * Under the Upload bubble: the three steps and the drop zone, which stays put while the PDF in it
- * is checked (opening, then OK or why not). A first run walks through the page with a spotlight
- * (`tour`). Back on this step later: the PDF with its page choice.
+ * is checked (opening, then OK or why not). Back on this step later: the PDF with its page choice.
  */
-export function UploadPanel({ flow, rejected, onContinue, tour, onTour, onTourDone, onTourAgain }: { flow: UploadFlow; rejected: boolean; onContinue: (() => void) | null; tour: number | null; onTour: (i: number) => void; onTourDone: () => void; onTourAgain: () => void }) {
-  const cards = [useRef<HTMLLIElement>(null), useRef<HTMLLIElement>(null), useRef<HTMLLIElement>(null)]
-  const drop = useRef<HTMLDivElement>(null)
-  const name = useAssistantName()
-  const stops: CoachStop[] = [
-    {
-      target: null,
-      side: "center",
-      pose: "hello",
-      says: (
-        <Trans>
-          <strong className="font-semibold">Hi! I&apos;m the {name}.</strong> Before a book is converted, I help you set it up: I read your PDF and we pick the best settings for it together. For now I help only here, when you add a book; later I&apos;ll help in other parts of ADT Studio too.
-        </Trans>
-      ),
-    },
-    ...STEPS.map((s, i): CoachStop => ({ target: cards[i]!, side: SIDES[i]!, says: s.says, pose: POSES[i] })),
-    {
-      target: drop,
-      side: "above",
-      pose: "hello",
-      says: (
-        <Trans>
-          <strong className="font-semibold">Ready when you are.</strong> I check the PDF opens before we start, so a damaged or password-protected file is caught right away.
-        </Trans>
-      ),
-    },
-  ]
+export function UploadPanel({ flow, rejected, onContinue }: { flow: UploadFlow; rejected: boolean; onContinue: (() => void) | null }) {
   if (flow.file && flow.pageCount > 0 && !flow.error && onContinue)
     return (
       <div className="flex flex-col items-start gap-4">
@@ -244,7 +194,7 @@ export function UploadPanel({ flow, rejected, onContinue, tour, onTour, onTourDo
     <div className="relative flex flex-col gap-4 lg:gap-5">
       <ol className="grid gap-3 sm:grid-cols-3 lg:gap-4">
         {STEPS.map((s, i) => (
-          <li key={s.image} ref={cards[i]} className={cn("lc-surface flex flex-row items-center gap-4 p-3 sm:flex-col sm:items-stretch sm:gap-3 lg:p-4")}>
+          <li key={s.image} className={cn("lc-surface flex flex-row items-center gap-4 p-3 sm:flex-col sm:items-stretch sm:gap-3 lg:p-4")}>
             <span className="grid h-[84px] w-[112px] shrink-0 place-items-center overflow-hidden rounded-[14px] bg-[var(--lc-stage,var(--muted))] p-1.5 sm:h-[max(80px,calc(clamp(96px,calc(var(--gd-vh,1vh)*15),210px)-var(--gd-squeeze,0px)))] sm:w-auto sm:p-3">
               <Illustration key={s.image} name={`${s.image}-wizard`} fallback={<span className="grid size-12 place-items-center rounded-full bg-[var(--lc-accent-soft)] text-[var(--lc-accent-text)]">{s.icon}</span>} />
             </span>
@@ -258,18 +208,7 @@ export function UploadPanel({ flow, rejected, onContinue, tour, onTour, onTourDo
           </li>
         ))}
       </ol>
-      <div ref={drop} className="rounded-[22px]">
-        <DropZone flow={flow} rejected={rejected} />
-      </div>
-      {tour === null && (!flow.file || !!flow.error) && (
-        <div className="flex justify-center">
-          <button type="button" onClick={onTourAgain} className="lc-link inline-flex min-h-10 items-center gap-1.5 px-3 text-[13.5px] font-medium">
-            <PlayCircle className="size-4" />
-            <Trans>Take the tour again</Trans>
-          </button>
-        </div>
-      )}
-      {tour !== null && <TourCoach stops={stops} at={tour} onNext={() => onTour(tour + 1)} onBack={() => onTour(tour - 1)} onDone={onTourDone} />}
+      <DropZone flow={flow} rejected={rejected} />
     </div>
   )
 }

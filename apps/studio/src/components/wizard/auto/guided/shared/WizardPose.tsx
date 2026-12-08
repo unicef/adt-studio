@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils"
 export type Pose = "hello" | "reading" | "thinking" | "celebrate"
 
 /**
- * The book wizard in full (arms, wand, sparkles), for places with room: the tour, reading the
+ * The book wizard in full (arms, wand, sparkles), for places with room: reading the
  * book, the book created. A picture from public/add-book; it bobs gently while it talks.
  * Decoration only.
  */

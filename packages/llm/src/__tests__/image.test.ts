@@ -18,6 +18,7 @@ const label: LocalizedText = {
   es: "Clave de API",
   fr: "Clé d'API",
   sq: "Kyçi API",
+  uk: "Ключ API",
 }
 
 function makeImageProvider(options: {

@@ -26,6 +26,7 @@ import {
   SpeechGenerationModelId,
   AdtActivityImportDecision,
   AppConfig,
+  withApplicableTaskModels,
   type BookConfigSaveReceipt,
   type AiModality,
 } from "@adt/types"
@@ -37,7 +38,7 @@ import {
 } from "@adt/llm"
 import { CURRENT_VERSION_ORDER, openBookDb, createBookStorage } from "@adt/storage"
 import { countPdfPages, renderPdfCover } from "@adt/pdf"
-import { normalizeLocale, getBaseLanguage, loadBookConfig, loadConfig, deepMerge, markSourceGenerationNeedsUpdate } from "@adt/pipeline"
+import { normalizeLocale, getBaseLanguage, loadBookConfig, loadConfigAsWritten, deepMerge, markSourceGenerationNeedsUpdate } from "@adt/pipeline"
 import {
   listBooksAsync,
   getBook,
@@ -343,14 +344,14 @@ export function createBookRoutes(
     // A project backup carries its database at the root. Decide that from the
     // entry names alone, so ADT bundle limits never apply to a backup.
     if (isProjectBackupArchive(zipBuffer)) {
-      return c.json(previewImport(zipBuffer))
+      return c.json(previewImport(zipBuffer, configPath))
     }
     try {
       const guideTemplate = readAdtAgentGuideTemplate(webAssetsDir) ?? undefined
       return c.json(previewAdtRecoveryImport(zipBuffer, guideTemplate, zip.name))
     } catch (error) {
       if (error instanceof AdtBundleNotDetectedError) {
-        return c.json(previewImport(zipBuffer))
+        return c.json(previewImport(zipBuffer, configPath))
       }
       if (error instanceof AdtBundleReadError || error instanceof AdtImportError) {
         // The archive is refused either way; the details only let the screen
@@ -525,7 +526,7 @@ export function createBookRoutes(
     const body = BookConfigUpdateRequest.parse(await c.req.json())
     const part = getPartInfo(label, booksDir)
     const overrides = part ? { ...body.config, start_page: part.range.startPage, end_page: part.range.endPage } : body.config
-    const target = AppConfig.parse(deepMerge(loadConfig(configPath), overrides))
+    const target = withApplicableTaskModels(AppConfig.parse(deepMerge(loadConfigAsWritten(configPath), overrides)))
     const storage = createBookStorage(label, booksDir)
     try { return c.json(readStoryboardProtection(storage, label, booksDir, configPath, promptsDir, target)) }
     finally { storage.close() }
@@ -552,11 +553,11 @@ export function createBookRoutes(
       // turn a successful disk write into an error response. Use the same
       // preset merge/validation as the run and debug readers, not a UI merge.
       const merged = body.includeEffectiveConfig
-        ? AppConfig.parse(deepMerge(loadConfig(configPath), config))
+        ? withApplicableTaskModels(AppConfig.parse(deepMerge(loadConfigAsWritten(configPath), config)))
         : undefined
       if (body.storyboardConsent) {
         const storage = createBookStorage(label, booksDir)
-        try { assertStoryboardSettingsConsent(readStoryboardProtection(storage, label, booksDir, configPath, promptsDir, AppConfig.parse(deepMerge(loadConfig(configPath), config))), body.storyboardConsent) }
+        try { assertStoryboardSettingsConsent(readStoryboardProtection(storage, label, booksDir, configPath, promptsDir, withApplicableTaskModels(AppConfig.parse(deepMerge(loadConfigAsWritten(configPath), config)))), body.storyboardConsent) }
         finally { storage.close() }
       }
       updateBookConfig(label, booksDir, config, configPath)

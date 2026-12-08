@@ -65,6 +65,7 @@ import { useActiveConfig } from "@/hooks/use-debug"
 import { usePage } from "@/hooks/use-pages"
 import { useBookTasks } from "@/hooks/use-book-tasks"
 import { useBookRun } from "@/hooks/use-book-run"
+import { useStoryboardPageRetry } from "@/hooks/use-storyboard-page-retry"
 import { invalidateStoryboardDependents } from "@/hooks/use-page-mutations"
 import { useStepHeader } from "../../../components/StepViewRouter"
 import { LoadingState } from "../../../components/LoadingState"
@@ -101,7 +102,8 @@ import {
   useSetEditableActivityPresentation,
 } from "@/hooks/use-editable-activities"
 import { toast } from "sonner"
-import { Puzzle, ListChecks, MessagesSquare } from "lucide-react"
+import { Puzzle, ListChecks, MessagesSquare, SkipForward } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { StyleEditorPanel } from "./style-editor"
 import { FitScaleIndicator } from "./FitScaleIndicator"
 import { ViewportToggle } from "./style-editor/ViewportToggle"
@@ -432,7 +434,7 @@ export function StoryboardSectionDetail({
   const hasStructuredTextProvider = useBookStructuredTextAvailability(bookLabel)
   const hasAgentProvider = useBookAgentAvailability(bookLabel)
   const { headerSlotEl } = useStepHeader()
-  const { stageState } = useBookRun()
+  const { stageState, skippedPageIds, skipPages } = useBookRun()
   const storyboardRunning = stageState("storyboard") === "running" || stageState("storyboard") === "queued"
   const { data: activeConfigData } = useActiveConfig(bookLabel)
   // Resolved reflowable base font (gated server-side; null for fixed-layout /
@@ -991,6 +993,7 @@ export function StoryboardSectionDetail({
   // class-based style controls for these pages until inline-style editing
   // lands; image actions, prune/delete, and inline text edits still work.
   const isFixedLayout = renderedSection?.sectionType === "fixed-layout-page"
+  const pageRetry = useStoryboardPageRetry(bookLabel, pageId, storyboardRunning, storyboardRunning || (!hasActiveTask && (hasStructuredTextProvider || isFixedLayout)))
   const renderingDirty = pendingRendering != null || hasUnflushedEdits
 
   // When server-delivered HTML for the current section changes to something we
@@ -2991,6 +2994,22 @@ export function StoryboardSectionDetail({
         </div>
       )}
 
+      {renderedSection?.html && !section?.isPruned && skippedPageIds.has(pageId) && (
+        <div role="status" className="mx-4 mt-2 flex shrink-0 items-center justify-between gap-3 rounded-md border border-violet-200 bg-violet-50 px-3 py-2 text-xs text-violet-900">
+          <span>{t`This page was skipped in its last run. Its previous rendering is kept until it renders again.`}</span>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 shrink-0"
+            onClick={() => void pageRetry.retry()}
+            disabled={pageRetry.busy || (!storyboardRunning && (hasActiveTask || (!hasStructuredTextProvider && !isFixedLayout)))}
+          >
+            {storyboardRunning ? <Play className="mr-2 h-3.5 w-3.5" /> : <RotateCcw className="mr-2 h-3.5 w-3.5" />}
+            {storyboardRunning ? t`Resume this page` : t`Retry this page`}
+          </Button>
+        </div>
+      )}
+
       {/* Preview — fills remaining space, scrolls independently */}
       <div
         className="flex-1 overflow-auto px-4 py-4 relative [scrollbar-gutter:stable]"
@@ -3175,8 +3194,45 @@ export function StoryboardSectionDetail({
               </div>
             )}
           </>
+        ) : !section?.isPruned && skippedPageIds.has(pageId) ? (
+          <div className="flex h-full w-full flex-col">
+            <StageEmptyState
+              icon={SkipForward}
+              color="violet"
+              title={t`Page skipped`}
+              subtitle={
+                storyboardRunning
+                  ? t`This page will not be rendered in this run`
+                  : t`This page has no Storyboard output yet. Retry it, or re-run Storyboard.`
+              }
+              cta={
+                storyboardRunning ? (
+                  <Button variant="outline" size="sm" onClick={() => void pageRetry.retry()}>
+                    <Play className="mr-2 h-4 w-4" />
+                    {t`Resume this page`}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void pageRetry.retry()}
+                    disabled={pageRetry.busy || hasActiveTask || (!hasStructuredTextProvider && !isFixedLayout)}
+                  >
+                    <RotateCcw className="mr-2 h-4 w-4" />
+                    {t`Retry this page`}
+                  </Button>
+                )
+              }
+            />
+          </div>
         ) : storyboardRunning && !section?.isPruned ? (
-          <LoadingState stageSlug="storyboard" label={t`Rendering this section...`} />
+          <div className="flex h-full w-full flex-col items-center pb-8">
+            <LoadingState stageSlug="storyboard" label={t`Rendering this section...`} />
+            <Button variant="outline" size="sm" onClick={() => skipPages([pageId])}>
+              <SkipForward className="mr-2 h-4 w-4" />
+              {t`Skip this page`}
+            </Button>
+          </div>
         ) : (
           <StageEmptyState
             icon={LayoutGrid}
@@ -3565,6 +3621,9 @@ export function StoryboardSectionDetail({
         pageId={pageId}
       />
     </div>
+
+    {pageRetry.notice}
+    {pageRetry.dialog}
 
     {/* Hidden file input for image replace */}
     <input

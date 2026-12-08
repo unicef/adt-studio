@@ -14,18 +14,15 @@ import fs from "node:fs"
 import path from "node:path"
 import { openBookDbReadOnly, readCurrentNodeRow, SECTIONING_JOURNAL } from "@adt/storage"
 import { estimateCost, type LlmLogEntry, type LlmLogImagePlaceholder } from "@adt/llm"
-import { SCHEMA_VERSION, STAGE_BY_NAME, ImageClassificationOutput } from "@adt/types"
+import { MIN_TEXT_LAYER_CHARS, SCHEMA_VERSION, STAGE_BY_NAME, ImageClassificationOutput, type TextProfile } from "@adt/types"
 import { loadBookConfigReadOnly } from "./config.js"
 import { inspectBookFile, listBookLabels, type SchemaStatus } from "./book-inspection.js"
 
 type BookDb = ReturnType<typeof openBookDbReadOnly>
 
-/** Pages with fewer non-whitespace characters than this count as having no text layer. */
-export const MIN_TEXT_LAYER_CHARS = 20
 /** The report's own threshold: a book whose text exceeds it is reported. The pipeline sets no limit on the book-summary input. */
 export const SUMMARY_INPUT_CHARS_THRESHOLD = 60_000
 
-export type TextProfile = "image-only" | "weak" | "text-rich"
 /**
  * Why a call missed the cache.
  * - `firstRun`: no earlier call of this step, item and prompt, or none before the step's latest start.
@@ -217,7 +214,7 @@ function readTasks(rows: LogRow[], runStarts: Map<string, number>, report: Extra
     if (entry.cacheHit) stats.cacheHits++
     else stats.misses[attributeMiss(entry, at, earlier, runStarts.get(row.step) ?? NaN)]++
     earlier.push({ entry, at })
-    if (!entry.success || entry.error) stats.failures++
+    if ((!entry.success || entry.error) && !entry.cancelled) stats.failures++
     if (entry.validationErrors?.length) stats.validationErrorRows++
     stats.inputTokens += entry.usage?.inputTokens ?? 0
     stats.outputTokens += entry.usage?.outputTokens ?? 0

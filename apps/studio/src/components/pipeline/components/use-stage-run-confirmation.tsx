@@ -16,8 +16,9 @@ type ProtectedWork = NonNullable<Awaited<ReturnType<typeof api.getStepStatus>>["
 
 /** Shared confirmation for the existing whole-stage run entry points. Consent
  * names a frozen version, never whatever a later status refresh happens to show. */
-export function useStageRunConfirmation({ bookLabel, stage, available, affectedStages = [], confirmDownstream = false, confirmLabel, colorClass }: {
+export function useStageRunConfirmation({ bookLabel, stage, available, affectedStages = [], confirmDownstream = false, confirmLabel, colorClass, scopeKey = bookLabel }: {
   bookLabel: string
+  scopeKey?: string
   stage: string
   available: boolean
   affectedStages?: StageName[]
@@ -36,7 +37,7 @@ export function useStageRunConfirmation({ bookLabel, stage, available, affectedS
     enabled: protectedStage,
     refetchOnMount: "always",
   })
-  const scope = useMemo(() => ({ active: true }), [bookLabel, stage])
+  const scope = useMemo(() => ({ active: true }), [bookLabel, stage, scopeKey])
   const protectionQuery = useRef<{ scope: typeof scope; key: ReturnType<typeof runConfirmationQueryKey> } | null>(null)
   const currentScope = useRef(scope)
   currentScope.current = scope

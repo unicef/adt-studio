@@ -6,12 +6,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { QuizzesResponse } from "@/api/client"
 
 const actions = vi.hoisted(() => ({ stay: async () => {} }))
-const join = (strings: TemplateStringsArray, ...values: unknown[]) =>
+const join = (strings: TemplateStringsArray | { message: string }, ...values: unknown[]): string =>
+  "message" in strings ? strings.message :
   strings.reduce((text, part, index) => text + part + (index < values.length ? String(values[index]) : ""), "")
 
 // Vitest does not compile Lingui macros. Production compilation and extraction
 // separately verify that these labels reach every locale.
-vi.mock("@lingui/core/macro", () => ({
+vi.mock("@lingui/core/macro", () => ({ plural: (n: number, forms: { one: string; other: string }) => (n === 1 ? forms.one : forms.other).replace("#", String(n)), 
   msg: (strings: TemplateStringsArray, ...values: unknown[]) => ({ message: join(strings, ...values) }),
 }))
 vi.mock("@lingui/react/macro", () => ({

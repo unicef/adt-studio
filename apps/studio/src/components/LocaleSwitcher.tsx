@@ -18,6 +18,7 @@ const LOCALE_LABEL_MESSAGES: Record<AppLocale, MessageDescriptor> = {
   es: msg`Spanish`,
   fr: msg`French`,
   sq: msg`Albanian`,
+  uk: msg`Ukrainian`,
 };
 
 function localeCode(loc: AppLocale): string {
