@@ -50,22 +50,28 @@ export function StillBuddy({ id, mood = "hello", head = false, talking, blink = 
       last = performance.now()
       raf = requestAnimationFrame(loop)
     }
+    return () => {
+      cancelAnimationFrame(raf)
+      faceRef.current = null
+    }
+  }, [live])
+
+  // Blink now and then (its own effect, so turning it on or off keeps the face as it is).
+  useEffect(() => {
+    if (!blink || prefersReducedMotion()) return
     let timer = 0
     const nextBlink = () => {
       timer = window.setTimeout(() => {
-        if (!document.hidden) {
+        const f = faceRef.current
+        if (f && !document.hidden) {
           f.blink(performance.now())
           runRef.current()
         }
         nextBlink()
       }, 2600 + Math.random() * 3400)
     }
-    if (!still && blink) nextBlink()
-    return () => {
-      window.clearTimeout(timer)
-      cancelAnimationFrame(raf)
-      faceRef.current = null
-    }
+    nextBlink()
+    return () => window.clearTimeout(timer)
   }, [live, blink])
 
   // The mood: the first one is drawn at once, later ones ease in (or snap, under reduced motion).
