@@ -146,7 +146,7 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
       className={cn("ap-root flex flex-col items-stretch gap-4 sm:flex-row sm:gap-6", className)}
     >
       {/* The picked one */}
-      <section aria-label={t`ADT's personality`} className="ap-card relative flex w-full min-w-0 flex-col sm:w-[45%] items-center overflow-hidden rounded-2xl px-5 pb-4 pt-4">
+      <section aria-label={t`ADT's personality`} className="ap-card relative flex w-full min-w-0 shrink-0 flex-col sm:shrink sm:w-[45%] items-center overflow-hidden rounded-2xl px-5 pb-4 pt-4">
         {fx > 0 && <span key={`wipe-${fx}`} aria-hidden className="ap-wipe" />}
         <div className="relative flex min-h-0 w-full flex-1 flex-col items-center justify-center">
           <SpotBubble key={greet.n} words={greet.words} shown={greet.shown} className="mb-2 max-w-[290px]" />
@@ -181,7 +181,7 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
       </section>
 
       {/* The roster */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 shrink-0 flex-col sm:flex-1 sm:shrink">
         <div className="mb-3.5 flex flex-col items-start gap-2 md:flex-row md:items-center md:justify-between md:gap-3">
           <div id={`${group}-label`} className="min-w-0">
             {heading ?? (
@@ -218,9 +218,9 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
                 <span aria-hidden className="ap-tile-edge" />
                 <span aria-hidden className="ap-tile-fill" />
                 <span aria-hidden className="relative grid min-h-0 w-full flex-1 place-items-center">
-                  {id === "orb" ? <Orb size={44} still /> : <StillBuddy id={id} blink={on} className="aspect-square h-full max-h-[78px] self-end" />}
+                  {id === "orb" ? <span className="grid aspect-square h-full max-h-[78px] place-items-center self-end [--orb:min(44px,80%)]"><Orb still /></span> : <StillBuddy id={id} blink={on} className="aspect-square h-full max-h-[78px] self-end" />}
                 </span>
-                <span aria-hidden className="ap-tile-name relative mt-1 line-clamp-2 w-full text-center text-[11.5px] leading-tight text-[var(--ap-fg)] md:text-[12px]">
+                <span aria-hidden className="ap-tile-name relative mt-1 line-clamp-2 h-[2lh] w-full text-center text-[11.5px] leading-tight text-[var(--ap-fg)] md:text-[12px]">
                   {name(id)}
                 </span>
               </label>
