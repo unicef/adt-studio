@@ -1126,3 +1126,13 @@ it("RAC-5: finishes confirmed Sectioning despite unrelated global settings chang
   expect(result.status).toBe("completed")
   expect(history("page-sectioning", "p2").at(-1)?.data).toMatchObject({ source: "ai" })
 })
+
+
+it("SB-AC-5: targeted retry cannot reset a sibling through broader Sectioning replacement records", async () => {
+  const sibling = [history("page-sectioning", "p7"), history("web-rendering", "p7")]
+  const consent = await replacement()
+  expect(consent.protectedReplacements.map((r: { itemId: string }) => r.itemId)).toEqual(["p2", "p7"])
+  expect((await run({ toStage: "sectioning", restorePageIds: ["p2"], ...consent })).status).toBe("completed")
+  expect(sectionPage.mock.calls.map(([input]) => input.pageId)).toEqual(["p2"])
+  expect([history("page-sectioning", "p7"), history("web-rendering", "p7")]).toEqual(sibling)
+})

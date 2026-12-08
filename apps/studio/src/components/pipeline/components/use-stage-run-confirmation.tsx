@@ -16,9 +16,11 @@ type ProtectedWork = NonNullable<Awaited<ReturnType<typeof api.getStepStatus>>["
 
 /** Shared confirmation for the existing whole-stage run entry points. Consent
  * names a frozen version, never whatever a later status refresh happens to show. */
-export function useStageRunConfirmation({ bookLabel, stage, available, affectedStages = [], confirmDownstream = false, confirmLabel, colorClass, scopeKey = bookLabel }: {
+export function useStageRunConfirmation({ bookLabel, stage, available, affectedStages = [], confirmDownstream = false, confirmLabel, colorClass, scopeKey = bookLabel, observeStatus = true }: {
   bookLabel: string
   scopeKey?: string
+  /** Request-owned previews already read their own admission snapshot. */
+  observeStatus?: boolean
   stage: string
   available: boolean
   affectedStages?: StageName[]
@@ -34,7 +36,7 @@ export function useStageRunConfirmation({ bookLabel, stage, available, affectedS
   const status = useQuery({
     queryKey: ["books", bookLabel, "step-status"],
     queryFn: () => api.getStepStatus(bookLabel),
-    enabled: protectedStage,
+    enabled: protectedStage && observeStatus,
     refetchOnMount: "always",
   })
   const scope = useMemo(() => ({ active: true }), [bookLabel, stage, scopeKey])
@@ -153,16 +155,16 @@ export function useStageRunConfirmation({ bookLabel, stage, available, affectedS
       }
     }
   }
-  const loading = protectedStage && (status.isPending || status.isFetching)
-  const disabledReason = busy || loading ? t`Loading saved content…` : protectedStage && status.isError ? status.error.message : undefined
+  const loading = observeStatus && protectedStage && (status.isPending || status.isFetching)
+  const disabledReason = busy || loading ? t`Loading saved content…` : observeStatus && protectedStage && status.isError ? status.error.message : undefined
   const work = snapshot?.scope === scope ? snapshot.work : []
   const replacementUnavailable = stage === "sectioning" && work.some(record => !record.sectioningInputSignature)
   const stageLabel = getStageLabelI18n(stage)
   const notice = <>
     {loading && <p className="text-xs text-muted-foreground"><Trans>Loading saved content…</Trans></p>}
-    {(error || (protectedStage && status.isError)) && <div role="alert" className="space-y-1 text-sm text-red-700">
+    {(error || (observeStatus && protectedStage && status.isError)) && <div role="alert" className="space-y-1 text-sm text-red-700">
       <p>{error ?? status.error?.message} <HistoryRecoveryLink bookLabel={bookLabel} error={error ?? status.error?.message} /></p>
-      {protectedStage && <Button variant="outline" size="sm" disabled={loading || busy} onClick={() => { setError(null); void status.refetch() }}><Trans>Retry</Trans></Button>}
+      {observeStatus && protectedStage && <Button variant="outline" size="sm" disabled={loading || busy} onClick={() => { setError(null); void status.refetch() }}><Trans>Retry</Trans></Button>}
     </div>}
   </>
   const dialog = <CascadeResetDialog

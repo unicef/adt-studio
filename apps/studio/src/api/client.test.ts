@@ -218,3 +218,13 @@ it("SB-AC-6.3: serializes typed and automatic rendering instructions separately 
     expect(JSON.parse(String(call[1]?.body))).toEqual({ origin, targetSectionId: "p1_sec001" })
   } finally { fetchSpy.mockRestore() }
 })
+
+
+describe("same-run page resume error mapping", () => {
+  afterEach(() => vi.unstubAllGlobals())
+  it("uses the existing localized preservation message for a refused admission", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => new Response(JSON.stringify({ code: "STORYBOARD_INPUT_CHANGED", error: "STORYBOARD_INPUT_CHANGED: Saved content changed" }), { status: 409, headers: { "Content-Type": "application/json" } })))
+    await expect(api.resumePages("fixture", ["p1"])).rejects.toMatchObject({ status: 409, code: "STORYBOARD_INPUT_CHANGED" })
+    await expect(api.resumePages("fixture", ["p1"])).rejects.not.toThrow('"error"')
+  })
+})

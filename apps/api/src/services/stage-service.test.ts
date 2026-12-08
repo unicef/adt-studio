@@ -503,7 +503,14 @@ describe("Storyboard page skip window", () => {
 
     service.startStageRun(label, baseOptions(label))
     await tick()
+    const saved = createBookStorage(label, tmpDir)
+    writeSkippedPageIds(saved, ["pg001"]); saved.close()
     expect(await postPages(app, label, "skip-pages")).toBe(200)
+    expect(await postPages(app, label, "resume-pages")).toBe(200)
+    expect(decisions.isPageSkipped(label, "pg001")).toBe(false)
+    expect(service.getStatus(label).active?.storyboardPageIds).toBeUndefined()
+    const unchanged = createBookStorage(label, tmpDir)
+    expect(unchanged.getLatestNodeData("page-skips", "book")?.data).toEqual({ pageIds: ["pg001"] }); unchanged.close()
     expect(await postPages(app, label, "resume-pages")).toBe(409)
     rc.admit(["pg001"])
     expect(await postPages(app, label, "resume-pages")).toBe(200)
@@ -519,7 +526,9 @@ describe("Storyboard page skip window", () => {
     rc.finish()
     await tick()
     expect(await postPages(app, label, "skip-pages")).toBe(409)
-    expect(await postPages(app, label, "resume-pages")).toBe(409)
+    // The saved marker was never cleared by undoing the transient skip. Idle
+    // retry still returns its ordinary read-only plan after the run ends.
+    expect(await postPages(app, label, "resume-pages")).toBe(200)
   })
 
   it("stays closed for a run that does not include Storyboard", async () => {

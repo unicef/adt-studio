@@ -23,6 +23,10 @@ const state = vi.hoisted(() => ({
   realActivityPanel: false,
   realQuery: false,
   storyboardRunning: false,
+  structuredProvider: true,
+  activeConfig: {} as { data?: { merged: Record<string, unknown> } },
+  skipped: new Set<string>(),
+  resume: vi.fn(),
   activitySave: vi.fn().mockResolvedValue({ version: 3 }),
   presentation: vi.fn(),
   convert: vi.fn(),
@@ -76,16 +80,16 @@ vi.mock("@tanstack/react-query", async importOriginal => {
 })
 vi.mock("@/hooks/use-api-key", () => ({
   useApiKey: () => ({}),
-  useBookStructuredTextAvailability: () => true,
+  useBookStructuredTextAvailability: () => state.structuredProvider,
   useBookAgentAvailability: () => false,
 }))
-vi.mock("@/hooks/use-debug", () => ({ useActiveConfig: () => ({}) }))
+vi.mock("@/hooks/use-debug", () => ({ useActiveConfig: () => state.activeConfig }))
 vi.mock("@/hooks/use-pages", () => ({ usePage: () => ({}) }))
 vi.mock("@/hooks/use-book-tasks", () => ({
   useBookTasks: () => ({ tasks: state.tasks }),
 }))
 vi.mock("@/hooks/use-book-run", () => ({
-  useBookRun: () => ({ stageState: () => state.storyboardRunning ? "running" : "done", skippedPageIds: new Set(), skipPages: vi.fn(), resumePages: vi.fn() }),
+  useBookRun: () => ({ stageState: () => state.storyboardRunning ? "running" : "done", skippedPageIds: state.skipped, skipPages: vi.fn(), resumePages: state.resume }),
 }))
 vi.mock("@/hooks/use-page-mutations", () => ({
   invalidateStoryboardDependents: vi.fn(),
@@ -252,6 +256,7 @@ function fixture(): PageDetail {
 }
 beforeEach(() => {
   state.editableQuery = {}; state.realActivityPanel = false; state.realQuery = false; state.storyboardRunning = false
+  state.structuredProvider = true; state.activeConfig = {}; state.skipped = new Set(); state.resume.mockReset()
   state.activitySave.mockReset().mockResolvedValue({ version: 3 })
   HTMLElement.prototype.scrollTo = vi.fn()
   i18n.load("en", {})
@@ -1064,4 +1069,32 @@ it.each(["source-sibling", "target-sibling", "ordinary-same", "custom-same"])("S
     expect(dialog.textContent?.includes("activity's layout and answer key")).toBe(kind === "ordinary-same")
     expect(state.merge).not.toHaveBeenCalled(); expect(state.mergeCross).not.toHaveBeenCalled()
   } finally { cleanup(); client.clear() }
+})
+
+
+it.each([false, true])("SB-AC-5; SB-AC-10.3: fixed retry needs no structured-text key even with old reflowable output=%s", async retained => {
+  state.structuredProvider = false
+  state.activeConfig = { data: { merged: { default_render_strategy: "fixed", render_strategies: { fixed: { render_type: "fixed_layout" } } } } }
+  state.skipped = new Set(["pg001"])
+  const page = fixture()
+  if (!retained) page.rendering = null
+  render(<FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider>)
+  const button = screen.getByRole("button", { name: "Retry this page" }) as HTMLButtonElement
+  expect(button.disabled).toBe(false)
+})
+
+it("SB-AC-5: the visible Retry control acknowledges a delayed protection read immediately", async () => {
+  state.skipped = new Set(["pg001"])
+  state.realQuery = true
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  let release!: (value: unknown) => void
+  state.protection.mockImplementation(() => new Promise(resolve => { release = resolve }))
+  render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={fixture()} /></FloatingSaveProvider></QueryClientProvider>)
+  const button = screen.getByRole("button", { name: "Retry this page" }) as HTMLButtonElement
+  fireEvent.click(button)
+  expect(button.disabled).toBe(true)
+  fireEvent.click(button)
+  await waitFor(() => expect(state.protection).toHaveBeenCalledTimes(1))
+  await act(async () => release({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [{ pageId: "pg001", exists: true, classification: "ai", sourceVersion: 1 }], workCount: 1 } }))
+  await waitFor(() => expect(state.resume).toHaveBeenCalledExactlyOnceWith(["pg001"], undefined))
 })

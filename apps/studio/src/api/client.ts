@@ -1628,16 +1628,11 @@ export const api = {
     throw new Error(text || `Skip failed: ${res.status}`)
   },
 
-  resumePages: async (label: string, pageIds: string[]): Promise<{ restored?: string[]; fromStage?: string; toStage?: string }> => {
-    const res = await fetch(`${BASE_URL}/books/${label}/stages/resume-pages`, {
+  resumePages: (label: string, pageIds: string[]) =>
+    request<{ restored?: string[]; fromStage?: string; toStage?: string }>(`/books/${label}/stages/resume-pages`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pageIds }),
-    })
-    if (res.ok) return res.json()
-    const text = await res.text().catch(() => "")
-    throw new Error(text || `Resume failed: ${res.status}`)
-  },
+    }),
 
   getPages: (label: string) =>
     request<PageSummaryItem[]>(`/books/${label}/pages`),

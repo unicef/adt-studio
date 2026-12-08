@@ -445,6 +445,12 @@ export function createStageRoutes(
       })
     }
     const active = stageService.getStatus(label).active
+    // Before Storyboard starts, undo only an in-memory skip. This grants no
+    // admission and never removes a saved skip; the eventual planner still
+    // applies protection and the original run's consent.
+    if (active?.status === "running" && active.storyboardPageIds === undefined
+      && parsed.data.pageIds.every(pageId => decisions.isPageSkipped(label, pageId))
+      && decisions.resumePages(label, parsed.data.pageIds)) return c.json({ ok: true })
     if (active?.status === "running" && active.storyboardResumeAdmission) {
       active.storyboardResumeAdmission(parsed.data.pageIds)
       if (decisions.resumePages(label, parsed.data.pageIds)) return c.json({ ok: true })

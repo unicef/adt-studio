@@ -1579,7 +1579,13 @@ async function runSectioningStep(
     }
     const previousVersions = new Map(pages.map((page) => [page.pageId, storage.getSelectedNodeVersion("page-sectioning", page.pageId)]))
     options.signal?.throwIfAborted()
-    resetSectioningStoryboard(storage, options, sectioningReplacementSignature(storage, label, booksDir, configPath, promptsDir))
+    // Retry scope limits the confirmed reset as well as generation. A broader
+    // submitted receipt cannot reset a sibling that this run will not rebuild.
+    const resetOptions = options.restorePageIds ? {
+      ...options,
+      protectedReplacements: options.protectedReplacements?.filter(record => record.node !== "page-sectioning" || selectedIds.has(record.itemId)),
+    } : options
+    resetSectioningStoryboard(storage, resetOptions, sectioningReplacementSignature(storage, label, booksDir, configPath, promptsDir))
     const outputVersions = new Map(pages.map(({ pageId }) => [pageId, [
       storage.getSelectedNodeVersion("web-rendering", pageId),
       storage.getSelectedNodeVersion("fixed-layout-sectioning", pageId),
@@ -1998,7 +2004,11 @@ async function runStoryboardStep(
     const pagesById = new Map(pages.map((page) => [page.pageId, page]))
     const resumedRenders: Promise<void>[] = []
     const missingInputPages = new Set<string>()
+    const acceptedPages = new Set<string>()
     const settleSkip = (pageId: string): void => {
+      // A stale Skip click cannot turn an already accepted page back into
+      // unfinished work. Layout-switch staging is not accepted publication.
+      if (acceptedPages.has(pageId)) return
       recordSkippedPage(skippedByStep, "web-rendering", pageId)
       writeSkippedPageIds(baseStorage, [...readSkippedPageIds(baseStorage), pageId])
     }
@@ -2110,6 +2120,7 @@ async function runStoryboardStep(
         // Publication retires the positioned tree atomically with this HTML.
         storage.putNodeData("web-rendering", page.pageId, renderResult)
         publication.publishPage(page.pageId)
+        if (!publication.layoutSwitch) acceptedPages.add(page.pageId)
         completedRendering++
         progress.emit({
           type: "step-progress",
