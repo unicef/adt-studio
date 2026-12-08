@@ -1,0 +1,918 @@
+{
+  "scope": "8 December Storyboard reuse integration; selected local checks, not hosted CI or release certification",
+  "runtime_head": "95e58379250d3e4549f30d8fe959c43fd3cfd6a5",
+  "producer_runtime": "58414a7984eb1f96be6d04051f01e08b2a40f86d",
+  "develop": "fea67630edd5416a23e763ca6d8e8df1cda7dad2",
+  "previous_published": "4191bab31b150078a76aca54c5efac2910c5ff75",
+  "checks": [
+    {
+      "command": [
+        "pnpm",
+        "exec",
+        "tsc",
+        "--build"
+      ],
+      "cwd": "repository checkout",
+      "head": "40500846e1481655b8b37d742b52ded9d38b4471",
+      "diff_sha256": "8e9f5dd07ed09ae01776f39f22d5dcda1d405520739abab1b2596d3a46a3d331",
+      "started_at": "2026-12-08T09:04:25.349207+00:00",
+      "exit_code": 2,
+      "duration_seconds": 28.323865175247192,
+      "label": "initial-integration-types",
+      "result_lines": []
+    },
+    {
+      "command": [
+        "pnpm",
+        "exec",
+        "tsc",
+        "--build"
+      ],
+      "cwd": "repository checkout",
+      "head": "40500846e1481655b8b37d742b52ded9d38b4471",
+      "diff_sha256": "f8d8354a22dae6959c1aa62b0207d31056d025dbb6a52e8c35e7b4b7701eb2b1",
+      "started_at": "2026-12-08T09:06:54.777166+00:00",
+      "exit_code": 0,
+      "duration_seconds": 1.2984278202056885,
+      "label": "integration-types-after-compose",
+      "result_lines": []
+    },
+    {
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "packages/llm/src/__tests__/client.test.ts",
+        "packages/llm/src/__tests__/cache.test.ts",
+        "apps/api/src/routes/debug.test.ts",
+        "apps/api/src/services/storyboard-generation-service.test.ts",
+        "apps/api/src/services/storyboard-generation-run.test.ts",
+        "apps/api/src/services/storyboard-publication.test.ts",
+        "apps/studio/src/hooks/use-storyboard-page-retry.test.tsx",
+        "--maxWorkers",
+        "2"
+      ],
+      "cwd": "repository checkout",
+      "head": "1653c1e39f2d33bb88c379a0acd7ee5c3011aeb4",
+      "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "started_at": "2026-12-08T09:07:38.624712+00:00",
+      "exit_code": 0,
+      "duration_seconds": 83.40012502670288,
+      "label": "integration-focused",
+      "result_lines": [
+        "Test Files  7 passed (7)",
+        "Tests  208 passed (208)",
+        "Duration  80.05s (transform 3.63s, setup 0ms, import 7.10s, tests 149.04s, environment 269ms)"
+      ]
+    },
+    {
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "apps/api/src/services/storyboard-generation-run.test.ts",
+        "-t",
+        "HTTP section actions",
+        "--maxWorkers",
+        "2"
+      ],
+      "cwd": "repository checkout",
+      "head": "1653c1e39f2d33bb88c379a0acd7ee5c3011aeb4",
+      "diff_sha256": "baa488ced7b1746dea68a3252ee75f7cb7e7f7079dfd912304e1caec71c0a5a1",
+      "started_at": "2026-12-08T09:10:18.779013+00:00",
+      "exit_code": 0,
+      "duration_seconds": 5.4201531410217285,
+      "label": "retry-ack-failure-regression",
+      "result_lines": [
+        "Test Files  1 passed (1)",
+        "Tests  1 passed | 43 skipped (44)",
+        "Duration  4.23s (transform 1.26s, setup 0ms, import 1.80s, tests 2.35s, environment 0ms)"
+      ]
+    },
+    {
+      "command": [
+        "pnpm",
+        "exec",
+        "tsc",
+        "--build"
+      ],
+      "cwd": "repository checkout",
+      "head": "91ac920c9812659033dad412179f2f5972e380a3",
+      "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "started_at": "2026-12-08T09:14:55.230018+00:00",
+      "exit_code": 0,
+      "duration_seconds": 10.45137882232666,
+      "label": "combined-types",
+      "result_lines": []
+    },
+    {
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "apps/api/src/services/stage-runner.test.ts",
+        "apps/api/src/services/stage-service.test.ts",
+        "apps/api/src/services/page-skips.test.ts",
+        "apps/api/src/services/page-error-decisions.test.ts",
+        "apps/api/src/services/sectioning-existing-book.test.ts",
+        "apps/api/src/services/storyboard-generation-service.test.ts",
+        "apps/api/src/services/storyboard-generation-run.test.ts",
+        "apps/api/src/services/storyboard-generation-review.test.ts",
+        "apps/api/src/services/storyboard-publication.test.ts",
+        "apps/api/src/services/storyboard-read-model.test.ts",
+        "apps/api/src/routes/stages.test.ts",
+        "apps/api/src/routes/debug.test.ts",
+        "apps/api/src/routes/storyboard-preservation.integration.test.ts",
+        "apps/api/src/routes/storyboard-settings.test.ts",
+        "apps/api/src/routes/storyboard-source-inputs.integration.test.ts",
+        "apps/api/src/routes/storyboard-source-review.test.ts",
+        "packages/llm/src/__tests__/client.test.ts",
+        "packages/llm/src/__tests__/cache.test.ts",
+        "packages/pipeline/src/__tests__/generation-config.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-reuse.test.ts",
+        "packages/pipeline/src/__tests__/web-rendering.test.ts",
+        "packages/pipeline/src/__tests__/web-rendering-prompts.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-content-coverage.test.ts",
+        "packages/pipeline/src/__tests__/visual-review.test.ts",
+        "packages/pipeline/src/__tests__/render-llm.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-publication-preservation.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-generation-state.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-preservation.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-admission.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-generation.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-source-state.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-restore.test.ts",
+        "apps/studio/src/api/client.test.ts",
+        "apps/studio/src/hooks/use-book-run-refresh.test.tsx",
+        "apps/studio/src/hooks/use-book-run.retained.test.tsx",
+        "apps/studio/src/hooks/use-book-run-credentials.test.tsx",
+        "apps/studio/src/hooks/use-book-run.extract-resume.test.tsx",
+        "apps/studio/src/hooks/use-storyboard-page-retry.test.tsx",
+        "apps/studio/src/hooks/use-storyboard-protection.test.tsx",
+        "apps/studio/src/hooks/use-storyboard-merge-consent.test.tsx",
+        "apps/studio/src/components/pipeline/stages/storyboard/components/StoryboardSectionDetail.test.tsx",
+        "apps/studio/src/components/pipeline/stages/storyboard/components/SectioningOverview.preservation.test.tsx",
+        "apps/studio/src/components/pipeline/stages/storyboard/StoryboardLandingPage.confirmation.test.tsx",
+        "apps/studio/src/components/pipeline/stages/sectioning/SectioningPageDetail.test.tsx",
+        "apps/studio/src/components/pipeline/stages/sectioning/SectioningPageDetail.scope.test.tsx",
+        "apps/studio/src/components/pipeline/stages/sectioning/SectioningView.confirmation.test.tsx",
+        "apps/studio/src/components/pipeline/stages/storyboard/lib/storyboard-rerun-policy.test.ts",
+        "--maxWorkers",
+        "2"
+      ],
+      "cwd": "repository checkout",
+      "head": "91ac920c9812659033dad412179f2f5972e380a3",
+      "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "started_at": "2026-12-08T09:15:29.938077+00:00",
+      "exit_code": 1,
+      "duration_seconds": 376.6110351085663,
+      "label": "combined-47-files",
+      "result_lines": [
+        "Test Files  4 failed | 43 passed (47)",
+        "Tests  12 failed | 893 passed (905)",
+        "Duration  375.18s (transform 5.78s, setup 0ms, import 19.68s, tests 713.69s, environment 3.14s)"
+      ]
+    },
+    {
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "apps/api/src/services/stage-runner.test.ts",
+        "apps/api/src/routes/storyboard-settings.test.ts",
+        "apps/studio/src/hooks/use-storyboard-page-retry.test.tsx",
+        "apps/studio/src/components/pipeline/stages/storyboard/components/StoryboardSectionDetail.test.tsx",
+        "--maxWorkers",
+        "2"
+      ],
+      "cwd": "repository checkout",
+      "head": "91ac920c9812659033dad412179f2f5972e380a3",
+      "diff_sha256": "ca0e61c0550172f2b2d11346d5d782bc1063fa5bb9416a1066d2f1bb918fddc0",
+      "started_at": "2026-12-08T09:22:30.106360+00:00",
+      "exit_code": 0,
+      "duration_seconds": 42.16702318191528,
+      "label": "corrected-fixtures",
+      "result_lines": [
+        "Test Files  4 passed (4)",
+        "Tests  128 passed (128)",
+        "Duration  41.03s (transform 4.77s, setup 0ms, import 6.77s, tests 61.39s, environment 462ms)"
+      ]
+    },
+    {
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "apps/api/src/services/storyboard-generation-run.test.ts",
+        "-t",
+        "a live page skip",
+        "--maxWorkers",
+        "2"
+      ],
+      "cwd": "repository checkout",
+      "head": "91ac920c9812659033dad412179f2f5972e380a3",
+      "diff_sha256": "ca0e61c0550172f2b2d11346d5d782bc1063fa5bb9416a1066d2f1bb918fddc0",
+      "started_at": "2026-12-08T09:22:09.633608+00:00",
+      "exit_code": 0,
+      "duration_seconds": 3.932819366455078,
+      "label": "live-skip-session",
+      "result_lines": [
+        "Test Files  1 passed (1)",
+        "Tests  1 passed | 44 skipped (45)",
+        "Duration  2.76s (transform 1.21s, setup 0ms, import 1.73s, tests 951ms, environment 0ms)"
+      ]
+    },
+    {
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "apps/api/src/services/storyboard-generation-run.test.ts",
+        "-t",
+        "HTTP section actions",
+        "--maxWorkers",
+        "2"
+      ],
+      "cwd": "repository checkout",
+      "head": "f2056bea1589545411fdbbdc702ba22eba84a381",
+      "diff_sha256": "efb2a4750de1e7dfffc89ff682d8c0b700475e9ad47944dd753ebf8397da4450",
+      "started_at": "2026-12-08T09:25:33.681165+00:00",
+      "exit_code": 0,
+      "duration_seconds": 22.40859889984131,
+      "label": "mixed-retry-race",
+      "result_lines": [
+        "Test Files  1 passed (1)",
+        "Tests  2 passed | 44 skipped (46)",
+        "Duration  20.99s (transform 2.87s, setup 0ms, import 3.48s, tests 17.42s, environment 0ms)"
+      ]
+    },
+    {
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "apps/api/src/services/storyboard-generation-run.test.ts",
+        "-t",
+        "HTTP section actions",
+        "--maxWorkers",
+        "2"
+      ],
+      "cwd": "repository checkout",
+      "head": "8377556b20d4d06a6576115279aa40c044d394e5",
+      "diff_sha256": "37c5532a807f3ccfeef7e5f8a07bdd5e9d9a58248e070c9db3202da6c754ba51",
+      "started_at": "2026-12-08T09:28:10.045652+00:00",
+      "exit_code": 0,
+      "duration_seconds": 9.18698787689209,
+      "label": "full-mixed-ack",
+      "result_lines": [
+        "Test Files  1 passed (1)",
+        "Tests  2 passed | 44 skipped (46)",
+        "Duration  8.06s (transform 1.19s, setup 0ms, import 1.73s, tests 6.26s, environment 0ms)"
+      ]
+    },
+    {
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "apps/api/src/services/storyboard-generation-run.test.ts",
+        "-t",
+        "fixed current-output retry",
+        "--maxWorkers",
+        "2"
+      ],
+      "cwd": "repository checkout",
+      "head": "e1b2d2b1c3f14d87e5065f5f3ad63454ba44391d",
+      "diff_sha256": "ed763d499e87ed19b1650607e437097fa2366bddf96b476e3eab91d7df7b84a9",
+      "started_at": "2026-12-08T09:31:09.549529+00:00",
+      "exit_code": 0,
+      "duration_seconds": 4.03295373916626,
+      "label": "fixed-current-retry",
+      "result_lines": [
+        "Test Files  1 passed (1)",
+        "Tests  1 passed | 46 skipped (47)",
+        "Duration  2.87s (transform 1.18s, setup 0ms, import 1.72s, tests 1.07s, environment 0ms)"
+      ]
+    },
+    {
+      "command": [
+        "pnpm",
+        "build"
+      ],
+      "cwd": "repository checkout",
+      "head": "f2056bea1589545411fdbbdc702ba22eba84a381",
+      "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "started_at": "2026-12-08T09:23:39.706283+00:00",
+      "exit_code": 0,
+      "duration_seconds": 1.3160860538482666,
+      "label": "integrated-build",
+      "result_lines": []
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@adt/studio",
+        "build"
+      ],
+      "cwd": "repository checkout",
+      "head": "f2056bea1589545411fdbbdc702ba22eba84a381",
+      "diff_sha256": "efb2a4750de1e7dfffc89ff682d8c0b700475e9ad47944dd753ebf8397da4450",
+      "started_at": "2026-12-08T09:25:47.238359+00:00",
+      "exit_code": 0,
+      "duration_seconds": 12.892400979995728,
+      "label": "integrated-studio-build",
+      "result_lines": []
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@adt/runtime",
+        "typecheck"
+      ],
+      "cwd": "repository checkout",
+      "head": "91ac920c9812659033dad412179f2f5972e380a3",
+      "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "started_at": "2026-12-08T09:20:32.851599+00:00",
+      "exit_code": 0,
+      "duration_seconds": 3.6677749156951904,
+      "label": "integrated-runtime-types",
+      "result_lines": []
+    },
+    {
+      "command": [
+        "pnpm",
+        "lint"
+      ],
+      "cwd": "repository checkout",
+      "head": "91ac920c9812659033dad412179f2f5972e380a3",
+      "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "started_at": "2026-12-08T09:20:31.805535+00:00",
+      "exit_code": 0,
+      "duration_seconds": 7.945868968963623,
+      "label": "integrated-lint",
+      "result_lines": []
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@adt/studio",
+        "extract"
+      ],
+      "cwd": "repository checkout",
+      "head": "91ac920c9812659033dad412179f2f5972e380a3",
+      "diff_sha256": "ca0e61c0550172f2b2d11346d5d782bc1063fa5bb9416a1066d2f1bb918fddc0",
+      "started_at": "2026-12-08T09:22:31.256121+00:00",
+      "exit_code": 0,
+      "duration_seconds": 2.926362991333008,
+      "label": "six-locale-extract",
+      "result_lines": []
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@adt/studio",
+        "exec",
+        "lingui",
+        "compile",
+        "--strict"
+      ],
+      "cwd": "repository checkout",
+      "head": "91ac920c9812659033dad412179f2f5972e380a3",
+      "diff_sha256": "ca0e61c0550172f2b2d11346d5d782bc1063fa5bb9416a1066d2f1bb918fddc0",
+      "started_at": "2026-12-08T09:23:02.941097+00:00",
+      "exit_code": 0,
+      "duration_seconds": 0.8950598239898682,
+      "label": "six-locale-strict",
+      "result_lines": []
+    },
+    {
+      "command": [
+        "pnpm",
+        "exec",
+        "tsc",
+        "--build"
+      ],
+      "cwd": "repository checkout",
+      "head": "8a18be4ba2585ad20ca27be0defebd4d9fb74e8a",
+      "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "started_at": "2026-12-08T09:35:34.804186+00:00",
+      "exit_code": 0,
+      "duration_seconds": 5.668851852416992,
+      "label": "final-tail-types",
+      "result_lines": []
+    },
+    {
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "apps/api/src/routes/storyboard-preservation.integration.test.ts",
+        "--testNamePattern",
+        "real fixed renderer|skip after layout staging|step Stop",
+        "--maxWorkers",
+        "2"
+      ],
+      "cwd": "repository checkout",
+      "head": "8a18be4ba2585ad20ca27be0defebd4d9fb74e8a",
+      "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "started_at": "2026-12-08T09:35:45.404817+00:00",
+      "exit_code": 0,
+      "duration_seconds": 26.0369770526886,
+      "label": "fixed-skip-composition",
+      "result_lines": [
+        "Test Files  1 passed (1)",
+        "Tests  7 passed | 92 skipped (99)",
+        "Duration  24.62s (transform 2.97s, setup 0ms, import 3.86s, tests 20.66s, environment 0ms)"
+      ]
+    },
+    {
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "apps/api/src/routes/storyboard-preservation.integration.test.ts",
+        "apps/api/src/services/stage-runner.test.ts",
+        "apps/api/src/services/storyboard-generation-run.test.ts",
+        "apps/api/src/services/page-error-decisions.test.ts",
+        "apps/studio/src/hooks/use-storyboard-page-retry.test.tsx",
+        "--maxWorkers",
+        "2"
+      ],
+      "cwd": "repository checkout",
+      "head": "fad0ea2b96b88dae8f4220e9f4f3a0b072afa464",
+      "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "started_at": "2026-12-08T09:36:54.991076+00:00",
+      "exit_code": 0,
+      "duration_seconds": 146.6087441444397,
+      "label": "final-tail-affected",
+      "result_lines": [
+        "Test Files  5 passed (5)",
+        "Tests  232 passed (232)",
+        "Duration  145.29s (transform 3.76s, setup 0ms, import 6.37s, tests 274.29s, environment 233ms)"
+      ]
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@adt/studio",
+        "extract"
+      ],
+      "cwd": "repository checkout",
+      "head": "fad0ea2b96b88dae8f4220e9f4f3a0b072afa464",
+      "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "started_at": "2026-12-08T09:37:27.427705+00:00",
+      "exit_code": 0,
+      "duration_seconds": 2.4698991775512695,
+      "label": "final-six-extract",
+      "result_lines": []
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@adt/studio",
+        "exec",
+        "lingui",
+        "compile",
+        "--strict"
+      ],
+      "cwd": "repository checkout",
+      "head": "fad0ea2b96b88dae8f4220e9f4f3a0b072afa464",
+      "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "started_at": "2026-12-08T09:37:29.933213+00:00",
+      "exit_code": 0,
+      "duration_seconds": 0.8628232479095459,
+      "label": "final-six-strict",
+      "result_lines": []
+    },
+    {
+      "command": [
+        "pnpm",
+        "build"
+      ],
+      "cwd": "repository checkout",
+      "head": "fad0ea2b96b88dae8f4220e9f4f3a0b072afa464",
+      "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "started_at": "2026-12-08T09:37:30.829064+00:00",
+      "exit_code": 0,
+      "duration_seconds": 2.8709349632263184,
+      "label": "final-build",
+      "result_lines": []
+    },
+    {
+      "command": [
+        "pnpm",
+        "typecheck"
+      ],
+      "cwd": "repository checkout",
+      "head": "fad0ea2b96b88dae8f4220e9f4f3a0b072afa464",
+      "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "started_at": "2026-12-08T09:37:33.758813+00:00",
+      "exit_code": 0,
+      "duration_seconds": 0.41475701332092285,
+      "label": "final-typecheck",
+      "result_lines": []
+    },
+    {
+      "command": [
+        "pnpm",
+        "lint"
+      ],
+      "cwd": "repository checkout",
+      "head": "fad0ea2b96b88dae8f4220e9f4f3a0b072afa464",
+      "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "started_at": "2026-12-08T09:37:34.191627+00:00",
+      "exit_code": 0,
+      "duration_seconds": 4.919723033905029,
+      "label": "final-lint",
+      "result_lines": []
+    },
+    {
+      "command": [
+        "pnpm",
+        "--filter",
+        "@adt/studio",
+        "build"
+      ],
+      "cwd": "repository checkout",
+      "head": "fad0ea2b96b88dae8f4220e9f4f3a0b072afa464",
+      "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "started_at": "2026-12-08T09:37:39.152944+00:00",
+      "exit_code": 0,
+      "duration_seconds": 5.654738903045654,
+      "label": "final-studio-build",
+      "result_lines": []
+    },
+    {
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "apps/api/src/routes/storyboard-preservation.integration.test.ts",
+        "apps/api/src/services/storyboard-generation-run.test.ts",
+        "--maxWorkers",
+        "2",
+        "-t",
+        "queued Skip|real fixed renderer|Stop|skip after layout staging|live HTTP|live skip|AC-22i"
+      ],
+      "cwd": "repository checkout",
+      "head": "95e58379250d3e4549f30d8fe959c43fd3cfd6a5",
+      "diff_sha256": "436e63d2d6965f916cd21085107afd9596873293391163e5f57a660cf22f4047",
+      "started_at": "2026-12-08T09:51:32.759274+00:00",
+      "exit_code": 0,
+      "duration_seconds": 19.675469875335693,
+      "label": "queued-fixed-live-regressions",
+      "result_summary": "2 files:19passed/133filtered; queued, fixed, Stop, staged Skip and live HTTP"
+    },
+    {
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "apps/studio/src/components/pipeline/stages/storyboard/components/StoryboardSectionDetail.test.tsx",
+        "--maxWorkers",
+        "2"
+      ],
+      "cwd": "repository checkout",
+      "head": "95e58379250d3e4549f30d8fe959c43fd3cfd6a5",
+      "diff_sha256": "436e63d2d6965f916cd21085107afd9596873293391163e5f57a660cf22f4047",
+      "started_at": "2026-12-08T09:51:32.759283+00:00",
+      "exit_code": 0,
+      "duration_seconds": 22.15403389930725,
+      "label": "retry-host-closeout",
+      "result_summary": "1 file:54passed; entire StoryboardSectionDetail host file"
+    },
+    {
+      "command": [
+        "pnpm",
+        "build"
+      ],
+      "cwd": "repository checkout",
+      "head": "95e58379250d3e4549f30d8fe959c43fd3cfd6a5",
+      "diff_sha256": "436e63d2d6965f916cd21085107afd9596873293391163e5f57a660cf22f4047",
+      "started_at": "2026-12-08T09:52:28.630157+00:00",
+      "exit_code": 0,
+      "duration_seconds": 2.3176331520080566,
+      "label": "queued-build",
+      "result_summary": "passed"
+    },
+    {
+      "command": [
+        "pnpm",
+        "typecheck"
+      ],
+      "cwd": "repository checkout",
+      "head": "95e58379250d3e4549f30d8fe959c43fd3cfd6a5",
+      "diff_sha256": "436e63d2d6965f916cd21085107afd9596873293391163e5f57a660cf22f4047",
+      "started_at": "2026-12-08T09:52:30.984700+00:00",
+      "exit_code": 0,
+      "duration_seconds": 0.3820641040802002,
+      "label": "queued-typecheck",
+      "result_summary": "passed"
+    },
+    {
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "apps/api/src/routes/storyboard-preservation.integration.test.ts",
+        "--maxWorkers",
+        "2",
+        "-t",
+        "queued Skip|real fixed renderer"
+      ],
+      "cwd": "repository checkout",
+      "head": "a8ffdb032be22a272b7488419e34bb9640f8a81a",
+      "diff_sha256": "436e63d2d6965f916cd21085107afd9596873293391163e5f57a660cf22f4047",
+      "started_at": "2026-12-08T09:56:11.077334+00:00",
+      "exit_code": 0,
+      "duration_seconds": 13.4741849899292,
+      "label": "producer-assertion-closeout",
+      "result_summary": "10passed/95filtered: strengthened fixed/queued route assertions"
+    }
+  ],
+  "tested_patch_to_commit": [
+    {
+      "base": "91ac920c9812659033dad412179f2f5972e380a3",
+      "head": "f2056bea1589545411fdbbdc702ba22eba84a381",
+      "expected_patch_sha256": "ca0e61c0550172f2b2d11346d5d782bc1063fa5bb9416a1066d2f1bb918fddc0",
+      "actual_patch_sha256": "ca0e61c0550172f2b2d11346d5d782bc1063fa5bb9416a1066d2f1bb918fddc0",
+      "match": true
+    },
+    {
+      "base": "f2056bea1589545411fdbbdc702ba22eba84a381",
+      "head": "8377556b20d4d06a6576115279aa40c044d394e5",
+      "expected_patch_sha256": "efb2a4750de1e7dfffc89ff682d8c0b700475e9ad47944dd753ebf8397da4450",
+      "actual_patch_sha256": "efb2a4750de1e7dfffc89ff682d8c0b700475e9ad47944dd753ebf8397da4450",
+      "match": true
+    },
+    {
+      "base": "8377556b20d4d06a6576115279aa40c044d394e5",
+      "head": "e1b2d2b1c3f14d87e5065f5f3ad63454ba44391d",
+      "expected_patch_sha256": "37c5532a807f3ccfeef7e5f8a07bdd5e9d9a58248e070c9db3202da6c754ba51",
+      "actual_patch_sha256": "37c5532a807f3ccfeef7e5f8a07bdd5e9d9a58248e070c9db3202da6c754ba51",
+      "match": true
+    },
+    {
+      "base": "e1b2d2b1c3f14d87e5065f5f3ad63454ba44391d",
+      "head": "31f03e616b2786e35e258a21e2f81e4f8d9b6c37",
+      "expected_patch_sha256": "ed763d499e87ed19b1650607e437097fa2366bddf96b476e3eab91d7df7b84a9",
+      "actual_patch_sha256": "ed763d499e87ed19b1650607e437097fa2366bddf96b476e3eab91d7df7b84a9",
+      "match": true
+    }
+  ],
+  "source_audit": {
+    "consumer_head": "95e58379250d3e4549f30d8fe959c43fd3cfd6a5",
+    "producer_base": "58414a7984eb1f96be6d04051f01e08b2a40f86d",
+    "develop": "fea67630edd5416a23e763ca6d8e8df1cda7dad2",
+    "producer_is_ancestor": true,
+    "consumer_paths": [
+      "apps/api/src/routes/adt-preview.test.ts",
+      "apps/api/src/routes/adt-preview.ts",
+      "apps/api/src/routes/books.ts",
+      "apps/api/src/routes/debug.test.ts",
+      "apps/api/src/routes/debug.ts",
+      "apps/api/src/routes/manual-edit-survival.test.ts",
+      "apps/api/src/routes/package.test.ts",
+      "apps/api/src/routes/package.ts",
+      "apps/api/src/routes/stages.ts",
+      "apps/api/src/routes/storyboard-preservation.integration.test.ts",
+      "apps/api/src/routes/storyboard-settings.test.ts",
+      "apps/api/src/services/book-state-memo.ts",
+      "apps/api/src/services/page-edit-service.test.ts",
+      "apps/api/src/services/page-edit-service.ts",
+      "apps/api/src/services/part-service.test.ts",
+      "apps/api/src/services/part-service.ts",
+      "apps/api/src/services/preparation-input-change.integration.test.ts",
+      "apps/api/src/services/publish-service.test.ts",
+      "apps/api/src/services/publish-service.ts",
+      "apps/api/src/services/retained-package-reader.ts",
+      "apps/api/src/services/sectioning-existing-book.test.ts",
+      "apps/api/src/services/sectioning-preflight-runners.test.ts",
+      "apps/api/src/services/shared-speech-sources.integration.test.ts",
+      "apps/api/src/services/stage-runner.test.ts",
+      "apps/api/src/services/stage-runner.ts",
+      "apps/api/src/services/storyboard-generation-measurement.test.ts",
+      "apps/api/src/services/storyboard-generation-review.test.ts",
+      "apps/api/src/services/storyboard-generation-run.test.ts",
+      "apps/api/src/services/storyboard-generation-run.ts",
+      "apps/api/src/services/storyboard-generation-service.test.ts",
+      "apps/api/src/services/storyboard-generation-service.ts",
+      "apps/api/src/services/storyboard-publication.test.ts",
+      "apps/studio/src/api/client.test.ts",
+      "apps/studio/src/api/client.ts",
+      "apps/studio/src/components/pipeline/stages/storyboard/components/SectioningOverview.preservation.test.tsx",
+      "apps/studio/src/components/pipeline/stages/storyboard/components/StoryboardSectionDetail.test.tsx",
+      "apps/studio/src/hooks/use-stage-settings-bar.confirmation.test.tsx",
+      "apps/studio/src/hooks/use-storyboard-page-retry.test.tsx",
+      "apps/studio/src/hooks/use-storyboard-page-retry.tsx",
+      "packages/llm/src/__tests__/client.test.ts",
+      "packages/llm/src/accepted-cache.ts",
+      "packages/llm/src/client.ts",
+      "packages/llm/src/index.ts",
+      "packages/llm/src/types.ts",
+      "packages/pipeline/src/__tests__/pipeline-dag-publication.test.ts",
+      "packages/pipeline/src/__tests__/storyboard-admission.test.ts",
+      "packages/pipeline/src/__tests__/storyboard-generation-state.test.ts",
+      "packages/pipeline/src/__tests__/storyboard-generation.test.ts",
+      "packages/pipeline/src/__tests__/storyboard-publication-preservation.test.ts",
+      "packages/pipeline/src/__tests__/storyboard-reuse.test.ts",
+      "packages/pipeline/src/__tests__/visual-review.test.ts",
+      "packages/pipeline/src/fonts-bundle.ts",
+      "packages/pipeline/src/index.ts",
+      "packages/pipeline/src/packaging/web.ts",
+      "packages/pipeline/src/pipeline-dag.ts",
+      "packages/pipeline/src/render-llm.ts",
+      "packages/pipeline/src/storyboard-generation-inputs.ts",
+      "packages/pipeline/src/storyboard-generation-run.ts",
+      "packages/pipeline/src/storyboard-generation-state.ts",
+      "packages/pipeline/src/storyboard-generation.ts",
+      "packages/pipeline/src/storyboard-publication.ts",
+      "packages/pipeline/src/storyboard-reuse.ts",
+      "packages/pipeline/src/storyboard-source-state.ts",
+      "packages/pipeline/src/visual-review.ts",
+      "packages/storage/src/book-storage.ts",
+      "packages/types/src/accepted-llm-cache.ts",
+      "packages/types/src/index.ts",
+      "packages/types/src/storyboard-generation.ts",
+      "packages/types/src/storyboard-preservation.ts"
+    ],
+    "consumer_patch_sha256": "12bd0b7ec69690be1bb36c9434094e667a1e81689fd1fe525a3b0ec864a1cb28",
+    "consumer_numstat": "8\t0\tapps/api/src/routes/adt-preview.test.ts\n9\t2\tapps/api/src/routes/adt-preview.ts\n6\t2\tapps/api/src/routes/books.ts\n4\t3\tapps/api/src/routes/debug.test.ts\n28\t1\tapps/api/src/routes/debug.ts\n6\t2\tapps/api/src/routes/manual-edit-survival.test.ts\n34\t1\tapps/api/src/routes/package.test.ts\n13\t2\tapps/api/src/routes/package.ts\n3\t1\tapps/api/src/routes/stages.ts\n6\t5\tapps/api/src/routes/storyboard-preservation.integration.test.ts\n1\t1\tapps/api/src/routes/storyboard-settings.test.ts\n2\t1\tapps/api/src/services/book-state-memo.ts\n19\t18\tapps/api/src/services/page-edit-service.test.ts\n61\t70\tapps/api/src/services/page-edit-service.ts\n64\t0\tapps/api/src/services/part-service.test.ts\n21\t0\tapps/api/src/services/part-service.ts\n1\t1\tapps/api/src/services/preparation-input-change.integration.test.ts\n4\t0\tapps/api/src/services/publish-service.test.ts\n4\t0\tapps/api/src/services/publish-service.ts\n2\t1\tapps/api/src/services/retained-package-reader.ts\n9\t3\tapps/api/src/services/sectioning-existing-book.test.ts\n16\t5\tapps/api/src/services/sectioning-preflight-runners.test.ts\n1\t1\tapps/api/src/services/shared-speech-sources.integration.test.ts\n50\t37\tapps/api/src/services/stage-runner.test.ts\n109\t113\tapps/api/src/services/stage-runner.ts\n145\t0\tapps/api/src/services/storyboard-generation-measurement.test.ts\n199\t0\tapps/api/src/services/storyboard-generation-review.test.ts\n776\t0\tapps/api/src/services/storyboard-generation-run.test.ts\n6\t0\tapps/api/src/services/storyboard-generation-run.ts\n157\t0\tapps/api/src/services/storyboard-generation-service.test.ts\n9\t0\tapps/api/src/services/storyboard-generation-service.ts\n62\t11\tapps/api/src/services/storyboard-publication.test.ts\n26\t0\tapps/studio/src/api/client.test.ts\n6\t4\tapps/studio/src/api/client.ts\n1\t1\tapps/studio/src/components/pipeline/stages/storyboard/components/SectioningOverview.preservation.test.tsx\n3\t3\tapps/studio/src/components/pipeline/stages/storyboard/components/StoryboardSectionDetail.test.tsx\n3\t3\tapps/studio/src/hooks/use-stage-settings-bar.confirmation.test.tsx\n11\t3\tapps/studio/src/hooks/use-storyboard-page-retry.test.tsx\n2\t1\tapps/studio/src/hooks/use-storyboard-page-retry.tsx\n472\t3\tpackages/llm/src/__tests__/client.test.ts\n145\t0\tpackages/llm/src/accepted-cache.ts\n146\t44\tpackages/llm/src/client.ts\n2\t1\tpackages/llm/src/index.ts\n4\t0\tpackages/llm/src/types.ts\n2\t0\tpackages/pipeline/src/__tests__/pipeline-dag-publication.test.ts\n1\t1\tpackages/pipeline/src/__tests__/storyboard-admission.test.ts\n234\t0\tpackages/pipeline/src/__tests__/storyboard-generation-state.test.ts\n167\t0\tpackages/pipeline/src/__tests__/storyboard-generation.test.ts\n2\t2\tpackages/pipeline/src/__tests__/storyboard-publication-preservation.test.ts\n109\t0\tpackages/pipeline/src/__tests__/storyboard-reuse.test.ts\n3\t0\tpackages/pipeline/src/__tests__/visual-review.test.ts\n14\t5\tpackages/pipeline/src/fonts-bundle.ts\n7\t1\tpackages/pipeline/src/index.ts\n10\t2\tpackages/pipeline/src/packaging/web.ts\n74\t119\tpackages/pipeline/src/pipeline-dag.ts\n5\t4\tpackages/pipeline/src/render-llm.ts\n225\t0\tpackages/pipeline/src/storyboard-generation-inputs.ts\n197\t0\tpackages/pipeline/src/storyboard-generation-run.ts\n61\t0\tpackages/pipeline/src/storyboard-generation-state.ts\n201\t0\tpackages/pipeline/src/storyboard-generation.ts\n19\t7\tpackages/pipeline/src/storyboard-publication.ts\n28\t0\tpackages/pipeline/src/storyboard-reuse.ts\n8\t1\tpackages/pipeline/src/storyboard-source-state.ts\n4\t0\tpackages/pipeline/src/visual-review.ts\n20\t7\tpackages/storage/src/book-storage.ts\n35\t0\tpackages/types/src/accepted-llm-cache.ts\n2\t0\tpackages/types/src/index.ts\n48\t0\tpackages/types/src/storyboard-generation.ts\n2\t0\tpackages/types/src/storyboard-preservation.ts",
+    "spec_contract_diff": "",
+    "locale_owned_diff": "",
+    "indentation_tail_no_semantic_diff": true,
+    "published": {
+      "head": "4191bab31b150078a76aca54c5efac2910c5ff75",
+      "expected": "4191bab31b150078a76aca54c5efac2910c5ff75",
+      "unchanged": true,
+      "clean": true
+    },
+    "old_rehearsal": {
+      "head": "55818fe858f48414b07b4f1ce31971171bea8fa4",
+      "expected": "55818fe858f48414b07b4f1ce31971171bea8fa4",
+      "unchanged": true,
+      "clean": true
+    },
+    "queued_delta": {
+      "from": "fad0ea2b96b88dae8f4220e9f4f3a0b072afa464",
+      "to": "95e58379250d3e4549f30d8fe959c43fd3cfd6a5",
+      "paths": [
+        "apps/api/src/routes/storyboard-preservation.integration.test.ts",
+        "apps/api/src/services/stage-runner.ts",
+        "apps/studio/src/components/pipeline/stages/storyboard/components/StoryboardSectionDetail.test.tsx"
+      ],
+      "runtime_paths": [
+        "apps/api/src/services/stage-runner.ts"
+      ],
+      "scope": "Producer queue guard plus route test matrix; consumer host fixture projection only."
+    },
+    "source_equivalent_checks": {
+      "final-lint": "Studio runtime unchanged from fad0; test-only projection is not UI copy",
+      "final-studio-build": "Studio runtime unchanged from fad0",
+      "final-six-extract": "All locale and Studio runtime bytes unchanged from fad0; 5426 messages/0 missing in6 locales",
+      "final-six-strict": "All catalogs unchanged from fad0",
+      "integrated-runtime-types": "apps/adt-runtime unchanged from91ac"
+    }
+  },
+  "review_status": "Independent bounded Fable5.1/Opus5.5 rechecks complete; no remaining correction defect; source/test/QA evidence is not human approval",
+  "source_equivalent_checks": {
+    "final-lint": "Studio runtime unchanged from fad0; test-only projection is not UI copy",
+    "final-studio-build": "Studio runtime unchanged from fad0",
+    "final-six-extract": "All locale and Studio runtime bytes unchanged from fad0; 5426 messages/0 missing in6 locales",
+    "final-six-strict": "All catalogs unchanged from fad0",
+    "integrated-runtime-types": "apps/adt-runtime unchanged from91ac"
+  },
+  "producer_publication_head": "9a6fad58cc385fed2d194c12eba86b6142f6fccc",
+  "integration_head": "a8ffdb032be22a272b7488419e34bb9640f8a81a",
+  "publication_source_audit": {
+    "head": "a8ffdb032be22a272b7488419e34bb9640f8a81a",
+    "producer_publication_base": "9a6fad58cc385fed2d194c12eba86b6142f6fccc",
+    "runtime_tested_head": "95e58379250d3e4549f30d8fe959c43fd3cfd6a5",
+    "paths_since_runtime_head": [
+      "apps/api/src/routes/storyboard-preservation.integration.test.ts",
+      "docs/verification/1204-storyboard-preservation.md"
+    ],
+    "production_source_equal": true,
+    "consumer_adapter_retained": true,
+    "producer_test_tail": "exact additional phase marker, durable skip and queued resume assertions; no assertion removed",
+    "consumer_paths": [
+      "apps/api/src/routes/adt-preview.test.ts",
+      "apps/api/src/routes/adt-preview.ts",
+      "apps/api/src/routes/books.ts",
+      "apps/api/src/routes/debug.test.ts",
+      "apps/api/src/routes/debug.ts",
+      "apps/api/src/routes/manual-edit-survival.test.ts",
+      "apps/api/src/routes/package.test.ts",
+      "apps/api/src/routes/package.ts",
+      "apps/api/src/routes/stages.ts",
+      "apps/api/src/routes/storyboard-preservation.integration.test.ts",
+      "apps/api/src/routes/storyboard-settings.test.ts",
+      "apps/api/src/services/book-state-memo.ts",
+      "apps/api/src/services/page-edit-service.test.ts",
+      "apps/api/src/services/page-edit-service.ts",
+      "apps/api/src/services/part-service.test.ts",
+      "apps/api/src/services/part-service.ts",
+      "apps/api/src/services/preparation-input-change.integration.test.ts",
+      "apps/api/src/services/publish-service.test.ts",
+      "apps/api/src/services/publish-service.ts",
+      "apps/api/src/services/retained-package-reader.ts",
+      "apps/api/src/services/sectioning-existing-book.test.ts",
+      "apps/api/src/services/sectioning-preflight-runners.test.ts",
+      "apps/api/src/services/shared-speech-sources.integration.test.ts",
+      "apps/api/src/services/stage-runner.test.ts",
+      "apps/api/src/services/stage-runner.ts",
+      "apps/api/src/services/storyboard-generation-measurement.test.ts",
+      "apps/api/src/services/storyboard-generation-review.test.ts",
+      "apps/api/src/services/storyboard-generation-run.test.ts",
+      "apps/api/src/services/storyboard-generation-run.ts",
+      "apps/api/src/services/storyboard-generation-service.test.ts",
+      "apps/api/src/services/storyboard-generation-service.ts",
+      "apps/api/src/services/storyboard-publication.test.ts",
+      "apps/studio/src/api/client.test.ts",
+      "apps/studio/src/api/client.ts",
+      "apps/studio/src/components/pipeline/stages/storyboard/components/SectioningOverview.preservation.test.tsx",
+      "apps/studio/src/components/pipeline/stages/storyboard/components/StoryboardSectionDetail.test.tsx",
+      "apps/studio/src/hooks/use-stage-settings-bar.confirmation.test.tsx",
+      "apps/studio/src/hooks/use-storyboard-page-retry.test.tsx",
+      "apps/studio/src/hooks/use-storyboard-page-retry.tsx",
+      "packages/llm/src/__tests__/client.test.ts",
+      "packages/llm/src/accepted-cache.ts",
+      "packages/llm/src/client.ts",
+      "packages/llm/src/index.ts",
+      "packages/llm/src/types.ts",
+      "packages/pipeline/src/__tests__/pipeline-dag-publication.test.ts",
+      "packages/pipeline/src/__tests__/storyboard-admission.test.ts",
+      "packages/pipeline/src/__tests__/storyboard-generation-state.test.ts",
+      "packages/pipeline/src/__tests__/storyboard-generation.test.ts",
+      "packages/pipeline/src/__tests__/storyboard-publication-preservation.test.ts",
+      "packages/pipeline/src/__tests__/storyboard-reuse.test.ts",
+      "packages/pipeline/src/__tests__/visual-review.test.ts",
+      "packages/pipeline/src/fonts-bundle.ts",
+      "packages/pipeline/src/index.ts",
+      "packages/pipeline/src/packaging/web.ts",
+      "packages/pipeline/src/pipeline-dag.ts",
+      "packages/pipeline/src/render-llm.ts",
+      "packages/pipeline/src/storyboard-generation-inputs.ts",
+      "packages/pipeline/src/storyboard-generation-run.ts",
+      "packages/pipeline/src/storyboard-generation-state.ts",
+      "packages/pipeline/src/storyboard-generation.ts",
+      "packages/pipeline/src/storyboard-publication.ts",
+      "packages/pipeline/src/storyboard-reuse.ts",
+      "packages/pipeline/src/storyboard-source-state.ts",
+      "packages/pipeline/src/visual-review.ts",
+      "packages/storage/src/book-storage.ts",
+      "packages/types/src/accepted-llm-cache.ts",
+      "packages/types/src/index.ts",
+      "packages/types/src/storyboard-generation.ts",
+      "packages/types/src/storyboard-preservation.ts"
+    ],
+    "consumer_patch_sha256": "f4bd8cfff2cec33aa61ae1455f44bc5f8342ef68d0042125d0ba1c211620e70b",
+    "producer_is_ancestor": true
+  },
+  "final_reviews": [
+    {
+      "actual_model": "claude-fable-5-1",
+      "session_id": "be9086f7-84a2-4b0c-a5e2-073879b68aca",
+      "subtype": "success",
+      "is_error": false,
+      "permission_denials": [],
+      "duration_ms": 295842,
+      "num_turns": 18,
+      "reviewed_head": "95e58379250d3e4549f30d8fe959c43fd3cfd6a5",
+      "scope": "Three-file queued guard, fixed/queued regression and retry fixture delta; source only, independent"
+    },
+    {
+      "actual_model": "claude-opus-5-5",
+      "session_id": "fa22021b-7d9d-40ed-a7d5-6e631cdc5e1a",
+      "subtype": "success",
+      "is_error": false,
+      "permission_denials": [],
+      "duration_ms": 75237,
+      "num_turns": 12,
+      "reviewed_head": "95e58379250d3e4549f30d8fe959c43fd3cfd6a5",
+      "scope": "Three-file queued guard, fixed/queued regression and retry fixture delta; source only, independent",
+      "scope_limit": "Read-only plan mode lacked write-plan/ExitPlanMode tools; no edit attempted or needed. Fixture membership independently checked against source and actual tests."
+    }
+  ],
+  "post_review_tail": "95e\u2192a8: producer-only strengthened test assertions and verification note; runtime source identical,10affectedcases pass at a8.",
+  "historical_attempts_note": "Initial TypeScript merge error,47-file12fixture failures and transient conflict-marked24f merge preserved; repaired95e is verified. Four inherited whitespace warnings in4191\u2192current develop/producer delta; current consumer-only diff passes."
+}
