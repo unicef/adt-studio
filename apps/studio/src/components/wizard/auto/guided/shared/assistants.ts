@@ -45,6 +45,10 @@ const SCANS: Partial<Record<Exclude<AssistantId, "orb">, AssistantScan>> = {
   wizard: { effect: "cone", color: "var(--brand-400)", darkColor: "var(--brand-700)" },
   nerdy: { effect: "dots", color: "#3fbf5a", darkColor: "#5fd47a" },
   emo: { effect: "cone", color: "#9b6bff", darkColor: "#8a5cf0" },
+  rocker: { effect: "dots", color: "#e8453c", darkColor: "#ff6b5e" },
+  pirate: { effect: "dots", color: "#d9a43a", darkColor: "#e8b84f" },
+  skater: { effect: "dots", color: "#7f7cf0", darkColor: "#9d9bff" },
+  painter: { effect: "bubbles", color: "#f2b705", darkColor: "#ffc93a" },
 }
 
 /** How `id` scans, or null when it has no scan scene. */
