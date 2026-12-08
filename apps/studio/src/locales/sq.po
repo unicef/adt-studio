@@ -4027,6 +4027,9 @@ msgstr "Nuk u mund të lexohet ky PDF. Skedari mund të jetë i dëmtuar ose i m
 msgid "Could not remove {failed} of {total} videos. Please try again."
 msgstr "Nuk u hoqën dot {failed} nga {total} video — ju lutem provoni përsëri."
 
+msgid "Could not retry the page."
+msgstr "Faqja nuk mund të riprovohej."
+
 msgid "Could not revert this page. Your edits were kept. Try again."
 msgstr "Ndryshimet e kësaj faqeje nuk mund të zhbëheshin. Ndryshimet tuaja u ruajtën. Provoni përsëri."
 
@@ -9945,6 +9948,9 @@ msgstr "Prompt i Rafinimit të Ndarjes së Faqeve"
 msgid "Page sections split apart"
 msgstr "Seksione të një faqeje të ndara"
 
+msgid "Page skipped"
+msgstr "Faqja u anashkalua"
+
 msgid "Page structure and element ids"
 msgstr "Struktura e faqeve dhe id-të e elementeve"
 
@@ -11514,6 +11520,9 @@ msgstr "Rimerr synimin"
 msgid "Resume target: page {0}"
 msgstr "Rimerr synimin: faqja {0}"
 
+msgid "Resume this page"
+msgstr "Rifillo këtë faqe"
+
 msgid "Resuming brings readers back to this same link."
 msgstr "Rifillimi i kthen lexuesit te e njëjta lidhje."
 
@@ -11537,6 +11546,9 @@ msgstr "Riprovo nxjerrjen"
 
 msgid "Retry preparation"
 msgstr "Provo përsëri përgatitjen"
+
+msgid "Retry this page"
+msgstr "Riprovo këtë faqe"
 
 msgid "Return to coordinator"
 msgstr "Kthejeni te koordinatori"
@@ -12869,6 +12881,18 @@ msgstr "Madhësia"
 msgid "Sizing"
 msgstr "Dimensionimi"
 
+#~ msgid "sk-..."
+#~ msgstr "sk-..."
+
+#~ msgid "sk-ant-..."
+#~ msgstr "sk-ant-..."
+
+msgid "Skip all failed pages"
+msgstr "Anashkalo të gjitha faqet me gabime"
+
+msgid "Skip all failed pages ({failedCount})"
+msgstr "Anashkalo të gjitha faqet me gabime ({failedCount})"
+
 msgid "Skip for now"
 msgstr "Kalo tani"
 
@@ -12877,6 +12901,12 @@ msgstr "Kapërce faqen dhe vazhdo"
 
 msgid "Skip segmentation for images whose shortest side is below this threshold."
 msgstr "Kalo segmentimin për imazhet çdofaqja më e shkurtër e të cilave është nën këtë prag."
+
+#~ msgid "Skip the tour"
+#~ msgstr "Kapërce turin"
+
+msgid "Skip this page"
+msgstr "Anashkalo këtë faqe"
 
 msgid "Skip this page and continue the step, or stop the step entirely."
 msgstr "Kapërce këtë faqe dhe vazhdo hapin, ose ndale hapin plotësisht."
@@ -14764,6 +14794,9 @@ msgstr "Kjo faqe nuk ka dalje seksionimi"
 msgid "This page has no simplified text blocks"
 msgstr "Kjo faqe nuk ka blloqe teksti të thjeshtuara"
 
+msgid "This page has no Storyboard output yet. Retry it, or re-run Storyboard."
+msgstr "Kjo faqe nuk ka ende rezultat Storyboard. Riprovojeni ose ekzekutoni përsëri Storyboard."
+
 msgid "This page has no storyboard sections"
 msgstr "Kjo faqe nuk ka seksione storyboard"
 
@@ -14773,11 +14806,20 @@ msgstr "Kjo faqe nuk ka hyrje teksti të përkthyeshme"
 msgid "This page has not been reviewed yet"
 msgstr "Kjo faqe nuk është rishikuar akoma"
 
+#~ msgid "This page is left out of the next steps until you restore it"
+#~ msgstr "Kjo faqe lihet jashtë hapave të ardhshëm derisa ta rikthesh"
+
 msgid "This page is unavailable in the imported archive."
 msgstr "Kjo faqe nuk është e disponueshme në arkivin e importuar."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Kjo faqe u ndryshua pasi filluat redaktimin, prandaj disa vlera tani nuk përputhen. Ndryshimet tuaja nuk janë ruajtur."
+
+msgid "This page was skipped in its last run. Its previous rendering is kept until it renders again."
+msgstr "Kjo faqe u anashkalua në ekzekutimin e saj të fundit. Paraqitja e mëparshme ruhet derisa të paraqitet përsëri."
+
+msgid "This page will not be rendered in this run"
+msgstr "Kjo faqe nuk do të paraqitet në këtë ekzekutim"
 
 msgid "This page's embedded text layer is empty, but the Sectioning step recovered text from the page image — so it looks like a scanned or image-only page. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."
 msgstr "Shtresa e tekstit të integruar e kësaj faqeje është bosh, por hapi i Seksionimit rikuperoi tekst nga imazhi i faqes — pra duket si një faqe e skanuar ose vetëm me imazhe. Procesi ende mund të punojë me tekstin e rikuperuar, por për përmbledhje, metadata dhe përkthime më të mira, provoni të siguroni një version të këtij PDF-je të bazuar në tekst (me një shtresë teksti reale) në vend të një kopjeje të skanuar."

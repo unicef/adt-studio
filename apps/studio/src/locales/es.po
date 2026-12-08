@@ -4025,6 +4025,9 @@ msgstr "No se pudo leer este PDF. El archivo puede estar dañado o protegido con
 msgid "Could not remove {failed} of {total} videos. Please try again."
 msgstr "No se pudieron eliminar {failed} de {total} videos — por favor, inténtalo de nuevo."
 
+msgid "Could not retry the page."
+msgstr "No se pudo reintentar la página."
+
 msgid "Could not revert this page. Your edits were kept. Try again."
 msgstr "No se pudieron deshacer los cambios de esta página. Se conservaron tus cambios. Inténtalo de nuevo."
 
@@ -9943,6 +9946,9 @@ msgstr "Prompt de refinamiento de sección"
 msgid "Page sections split apart"
 msgstr "Secciones de una página separadas"
 
+msgid "Page skipped"
+msgstr "Página omitida"
+
 msgid "Page structure and element ids"
 msgstr "Estructura de páginas e ids de elementos"
 
@@ -11512,6 +11518,9 @@ msgstr "Punto de reanudación"
 msgid "Resume target: page {0}"
 msgstr "Punto de reanudación: página {0}"
 
+msgid "Resume this page"
+msgstr "Reanudar esta página"
+
 msgid "Resuming brings readers back to this same link."
 msgstr "Al reanudar, los lectores vuelven a este mismo enlace."
 
@@ -11535,6 +11544,9 @@ msgstr "Reintentar la extracción"
 
 msgid "Retry preparation"
 msgstr "Reintentar la preparación"
+
+msgid "Retry this page"
+msgstr "Reintentar esta página"
 
 msgid "Return to coordinator"
 msgstr "Devolver al coordinador"
@@ -12867,6 +12879,18 @@ msgstr "Tamaño"
 msgid "Sizing"
 msgstr "Dimensionamiento"
 
+#~ msgid "sk-..."
+#~ msgstr "sk-..."
+
+#~ msgid "sk-ant-..."
+#~ msgstr "sk-ant-..."
+
+msgid "Skip all failed pages"
+msgstr "Omitir todas las páginas con error"
+
+msgid "Skip all failed pages ({failedCount})"
+msgstr "Omitir todas las páginas con error ({failedCount})"
+
 msgid "Skip for now"
 msgstr "Omitir por ahora"
 
@@ -12875,6 +12899,12 @@ msgstr "Omitir página y continuar"
 
 msgid "Skip segmentation for images whose shortest side is below this threshold."
 msgstr "Omitir segmentación para imágenes cuyo lado más corto esté por debajo de este umbral."
+
+#~ msgid "Skip the tour"
+#~ msgstr "Saltar el recorrido"
+
+msgid "Skip this page"
+msgstr "Omitir esta página"
 
 msgid "Skip this page and continue the step, or stop the step entirely."
 msgstr "Omite esta página y continúa el paso, o detén el paso por completo."
@@ -14762,6 +14792,9 @@ msgstr "Esta página no tiene salida de seccionamiento"
 msgid "This page has no simplified text blocks"
 msgstr "Esta página no tiene bloques de texto simplificados"
 
+msgid "This page has no Storyboard output yet. Retry it, or re-run Storyboard."
+msgstr "Esta página aún no tiene resultado de Storyboard. Reinténtala o vuelve a ejecutar Storyboard."
+
 msgid "This page has no storyboard sections"
 msgstr "Esta página no tiene secciones de storyboard"
 
@@ -14771,11 +14804,20 @@ msgstr "Esta página no tiene entradas de texto traducibles"
 msgid "This page has not been reviewed yet"
 msgstr "Esta página aún no ha sido revisada"
 
+#~ msgid "This page is left out of the next steps until you restore it"
+#~ msgstr "Esta página queda fuera de los siguientes pasos hasta que la restaures"
+
 msgid "This page is unavailable in the imported archive."
 msgstr "Esta página no está disponible en el archivo importado."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Esta página cambió después de que empezaras a editarla, por lo que algunos valores ya no coinciden. Tus cambios no se han guardado."
+
+msgid "This page was skipped in its last run. Its previous rendering is kept until it renders again."
+msgstr "Esta página se omitió en su última ejecución. Su renderizado anterior se conserva hasta que se renderice de nuevo."
+
+msgid "This page will not be rendered in this run"
+msgstr "Esta página no se renderizará en esta ejecución"
 
 msgid "This page's embedded text layer is empty, but the Sectioning step recovered text from the page image — so it looks like a scanned or image-only page. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."
 msgstr "La capa de texto incrustado de esta página está vacía, pero el paso de Seccionamiento recuperó texto a partir de la imagen de la página, por lo que parece una página escaneada o solo de imagen. La canalización aún puede funcionar con el texto recuperado, pero para obtener mejores resúmenes, metadatos y traducciones, intenta conseguir una versión de este PDF basada en texto (con una capa de texto real) en lugar de una copia escaneada."

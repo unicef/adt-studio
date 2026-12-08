@@ -1,6 +1,7 @@
 import { collectQuizPages } from "@adt/pipeline"
 import { OUTPUT_KIND_TO_STAGE, type OutputIdentity } from "@adt/types"
 import { outputRunReview } from "./output-run-review.js"
+import { readSkippedPageIds, writeSkippedPageIds, onlySkippedPagesMissing } from "./page-skips.js"
 import { withSourceGenerationTracking, putSourceNodeData, putReflowableRendering, assertReflowableSectioning, captureSourceGeneration, publishSourceGeneration } from "@adt/pipeline"
 import { bookAssetExists, readBookAsset } from "@adt/storage"
 import { reconcileSectioningIdentities } from "@adt/pipeline"
@@ -291,6 +292,16 @@ interface PageFailureContext {
   }) => Promise<PageErrorAction>
 }
 
+function recordSkippedPage(
+  skippedByStep: Map<string, Set<string>>,
+  step: StepName,
+  pageId: string
+): void {
+  const set = skippedByStep.get(step) ?? new Set<string>()
+  skippedByStep.set(step, set)
+  set.add(pageId)
+}
+
 /** Shared handling for a page failure inside a per-page step. Covers all six
  *  emission points. Returns after recording/handling; throws only to unwind a
  *  run cancel (an aborted page is not a failure — it re-runs cheaply via cache). */
@@ -327,12 +338,7 @@ async function handlePageFailure(ctx: PageFailureContext): Promise<void> {
       ctx.gate.open()
     }
     if (action === "skip") {
-      let set = ctx.skippedByStep.get(ctx.step)
-      if (!set) {
-        set = new Set()
-        ctx.skippedByStep.set(ctx.step, set)
-      }
-      set.add(ctx.pageId)
+      recordSkippedPage(ctx.skippedByStep, ctx.step, ctx.pageId)
       return
     }
     // "stop": abort the step. processWithConcurrency stops admitting new items;
@@ -1008,7 +1014,8 @@ function createAdmittedStageRunner(): StageRunner {
               completionStorage.markStepStarted(event.step)
             } else if (event.type === "step-complete") {
               if (event.step === "web-rendering") {
-                event = { ...event, outputComplete: storyboardCoverage(completionStorage, activeSectioningPages(completionStorage, loadBookConfig(label, booksDir, options.configPath), bookDir).map((page) => page.pageId)).complete }
+                const coverage = storyboardCoverage(completionStorage, activeSectioningPages(completionStorage, loadBookConfig(label, booksDir, options.configPath), bookDir).map((page) => page.pageId))
+                event = { ...event, outputComplete: coverage.complete || onlySkippedPagesMissing(coverage, readSkippedPageIds(completionStorage)) }
               }
               runningSteps.delete(event.step)
               completionStorage.markStepCompleted(event.step, event.message)
@@ -1774,6 +1781,9 @@ async function runSectioningStep(
       { runSignal: options.signal, stopSignal: stepController.signal, gate },
     )
 
+    const sectioningSkips = skippedByStep.get("page-sectioning")
+    if (sectioningSkips?.size) writeSkippedPageIds(storage, [...readSkippedPageIds(storage), ...sectioningSkips])
+
     if (stepController.signal.aborted) {
       throw new StepError("page-sectioning", "Stopped by a page-error decision")
     }
@@ -1813,6 +1823,8 @@ async function runStoryboardStep(
   }
   const storage = publication.storage
   let visualRefinement: VisualRefinementDeps | undefined
+  let unsubscribeSkips: (() => void) | undefined
+  let unsubscribeResumes: (() => void) | undefined
 
   try {
     const config = loadBookConfig(label, booksDir, configPath)
@@ -1931,9 +1943,10 @@ async function runStoryboardStep(
       }
     }
 
-    // Get all pages
-    const pages = storage.getPages()
+    const restoring = options.restorePageIds && !publication.layoutSwitch ? new Set(options.restorePageIds) : undefined
+    const pages = storage.getPages().filter((page) => !restoring || restoring.has(page.pageId))
     const totalPages = pages.length
+    const savedSkips = readSkippedPageIds(baseStorage)
     const effectiveConcurrency = config.concurrency ?? 32
     // Book typography (editable size-per-role map) — resolve once, share with all pages.
     const typography = readTypography(storage)
@@ -1964,115 +1977,164 @@ async function runStoryboardStep(
       gate,
       stepController,
     })
+    const pageControllers = new Map<string, AbortController>()
+    const pagesById = new Map(pages.map((page) => [page.pageId, page]))
+    const resumedRenders: Promise<void>[] = []
+    const renderedPages = new Set<string>()
+    const missingInputPages = new Set<string>()
+    const settleSkip = (pageId: string): void => recordSkippedPage(skippedByStep, "web-rendering", pageId)
+    unsubscribeSkips = options.pageSkips?.onSkip((pageId) => {
+      pageControllers.get(pageId)?.abort()
+    })
+    unsubscribeResumes = options.pageSkips?.onResume?.((pageId) => {
+      const wasSkipped = skippedByStep.get("web-rendering")?.delete(pageId) ?? false
+      if (!wasSkipped || pageControllers.has(pageId) || stepController.signal.aborted) return
+      const page = pagesById.get(pageId)
+      if (!page) return
+      console.log(`[stage-run] ${label}: ${pageId} resumed by user at web-rendering`)
+      resumedRenders.push(renderOne(page))
+    })
 
-    await processWithConcurrency(
-      pages,
-      effectiveConcurrency,
-      async (page: PageData) => {
-        try {
-          if (options.signal?.aborted) throw new RunCancelledError()
+    const renderOne = async (page: PageData): Promise<void> => {
+      if (options.pageSkips?.isSkipped(page.pageId)) {
+        settleSkip(page.pageId)
+        return
+      }
+      const pageController = new AbortController()
+      pageControllers.set(page.pageId, pageController)
+      const pageSignal = options.signal
+        ? AbortSignal.any([options.signal, pageController.signal])
+        : pageController.signal
+      try {
+        if (options.signal?.aborted) throw new RunCancelledError()
 
-          let structuringRow: ReturnType<Storage["getLatestNodeData"]> = null
-          try { structuringRow = storage.getLatestNodeData("page-sectioning", page.pageId) } catch (error) { if (!(error instanceof SyntaxError)) throw error }
-          const parsedSectioning = PageSectioningOutput.safeParse(structuringRow?.data)
-          if (!parsedSectioning.success) {
-            const skipped = skippedByStep.get("web-rendering") ?? new Set<string>()
-            skipped.add(page.pageId)
-            skippedByStep.set("web-rendering", skipped)
-            progress.emit({ type: "step-progress", step: "web-rendering", message: `STORYBOARD_PAGE_INPUT_MISSING: ${page.pageId}`, page: ++completedRendering, totalPages })
-            return
-          }
-          const sectioning = parsedSectioning.data
-          assertReflowableSectioning(sectioning)
-
-          const imageClassificationRow = storage.getLatestNodeData(
-            "image-filtering",
-            page.pageId
-          )
-          const imageClassification = (imageClassificationRow?.data as ImageClassificationOutput) ?? { images: [] }
-          const unprunedImageIds = imageClassificationRow
-            ? imageClassification.images.filter((img) => !img.isPruned).map((img) => img.imageId)
-            : storage.getPageImages(page.pageId).map((img) => img.imageId)
-
-          const pageDims = new Map(
-            storage.getPageImages(page.pageId).map((img) => [img.imageId, { width: img.width, height: img.height }])
-          )
-          const renderImages = new Map<string, { base64: string; width?: number; height?: number }>()
-          for (const imageId of unprunedImageIds) {
-            if (options.signal?.aborted) throw new RunCancelledError()
-            // Images added to this page in Extract from another page keep
-            // their own page_id, so they are not in pageDims.
-            const dims = pageDims.get(imageId) ?? storage.getImageDimensions(imageId)
-            renderImages.set(imageId, { base64: storage.getImageBase64(imageId), width: dims?.width, height: dims?.height })
-          }
-          // Sections can reference images extracted on other pages (cross-page
-          // merges, images added from another page) — those are not in this
-          // page's image-filtering output, so pull them in by walking the tree.
-          for (const imageId of collectReferencedImageIds(sectioning.sections)) {
-            if (renderImages.has(imageId)) continue
-            try {
-              const dims = storage.getImageDimensions(imageId)
-              renderImages.set(imageId, { base64: storage.getImageBase64(imageId), width: dims?.width ?? undefined, height: dims?.height ?? undefined })
-            } catch {
-              // Image file no longer exists — leave it out; the renderer emits
-              // the URL reference without pixels.
-            }
-          }
-
-          if (options.signal?.aborted) throw new RunCancelledError()
-          const pageImageBase64 = storage.getPageImageBase64(page.pageId)
-          // Page images for content merged in from other pages (cross-page
-          // merges) — per-section provenance recorded in sourcePageIds.
-          const sourcePageImages = collectSourcePageImages(
-            sectioning.sections,
-            (id) => storage.getPageImageBase64(id)
-          )
-
-          console.log(`[stage-run] ${label}: rendering ${page.pageId}`)
-          const renderResult = await renderPage(
-            {
-              label,
-              pageId: page.pageId,
-              pageImageBase64,
-              sectioning: sectioning,
-              images: renderImages,
-              sourcePageImages,
-              styleguide: styleguideContent,
-              bookFonts: buildBookFontsPromptContext(storage),
-              typography,
-              pageDirection,
-            },
-            resolveRenderConfig,
-            resolveRenderModel,
-            templateEngine,
-            visualRefinement,
-            { signal: options.signal },
-          )
-          if (options.signal?.aborted) throw new RunCancelledError()
-          // Publication retires the positioned tree atomically with this HTML.
-          storage.putNodeData("web-rendering", page.pageId, renderResult)
-          publication.publishPage(page.pageId)
-          completedRendering++
-          progress.emit({
-            type: "step-progress",
-            step: "web-rendering",
-            publishedPageId: publication.layoutSwitch ? undefined : page.pageId,
-            message: `${completedRendering}/${totalPages}`,
-            page: completedRendering,
-            totalPages,
-          })
-        } catch (err) {
-          if (!isCancellation(err, [options.signal])) {
-            console.error(
-              `[stage-run] ${label}: ${page.pageId} failed at web-rendering: ${toErrorMessage(err)}`
-            )
-          }
-          publication.discardPage(page.pageId)
-          await reportPageFailure(pageFailureDeps, progress, "web-rendering", page.pageId, err)
+        let structuringRow: ReturnType<Storage["getLatestNodeData"]> = null
+        try { structuringRow = storage.getLatestNodeData("page-sectioning", page.pageId) } catch (error) { if (!(error instanceof SyntaxError)) throw error }
+        const parsedSectioning = PageSectioningOutput.safeParse(structuringRow?.data)
+        if (!parsedSectioning.success) {
+          missingInputPages.add(page.pageId)
+          recordSkippedPage(skippedByStep, "web-rendering", page.pageId)
+          progress.emit({ type: "step-progress", step: "web-rendering", message: `STORYBOARD_PAGE_INPUT_MISSING: ${page.pageId}`, page: ++completedRendering, totalPages })
+          return
         }
-      },
-      { runSignal: options.signal, stopSignal: stepController.signal, gate },
-    )
+        const sectioning = parsedSectioning.data
+        assertReflowableSectioning(sectioning)
+
+        const imageClassificationRow = storage.getLatestNodeData(
+          "image-filtering",
+          page.pageId
+        )
+        const imageClassification = (imageClassificationRow?.data as ImageClassificationOutput) ?? { images: [] }
+        const unprunedImageIds = imageClassificationRow
+          ? imageClassification.images.filter((img) => !img.isPruned).map((img) => img.imageId)
+          : storage.getPageImages(page.pageId).map((img) => img.imageId)
+
+        const pageDims = new Map(
+          storage.getPageImages(page.pageId).map((img) => [img.imageId, { width: img.width, height: img.height }])
+        )
+        const renderImages = new Map<string, { base64: string; width?: number; height?: number }>()
+        for (const imageId of unprunedImageIds) {
+          if (options.signal?.aborted) throw new RunCancelledError()
+          // Images added to this page in Extract from another page keep
+          // their own page_id, so they are not in pageDims.
+          const dims = pageDims.get(imageId) ?? storage.getImageDimensions(imageId)
+          renderImages.set(imageId, { base64: storage.getImageBase64(imageId), width: dims?.width, height: dims?.height })
+        }
+        // Sections can reference images extracted on other pages (cross-page
+        // merges, images added from another page) — those are not in this
+        // page's image-filtering output, so pull them in by walking the tree.
+        for (const imageId of collectReferencedImageIds(sectioning.sections)) {
+          if (renderImages.has(imageId)) continue
+          try {
+            const dims = storage.getImageDimensions(imageId)
+            renderImages.set(imageId, { base64: storage.getImageBase64(imageId), width: dims?.width ?? undefined, height: dims?.height ?? undefined })
+          } catch {
+            // Image file no longer exists — leave it out; the renderer emits
+            // the URL reference without pixels.
+          }
+        }
+
+        if (options.signal?.aborted) throw new RunCancelledError()
+        const pageImageBase64 = storage.getPageImageBase64(page.pageId)
+        // Page images for content merged in from other pages (cross-page
+        // merges) — per-section provenance recorded in sourcePageIds.
+        const sourcePageImages = collectSourcePageImages(
+          sectioning.sections,
+          (id) => storage.getPageImageBase64(id)
+        )
+
+        console.log(`[stage-run] ${label}: rendering ${page.pageId}`)
+        const renderResult = await renderPage(
+          {
+            label,
+            pageId: page.pageId,
+            pageImageBase64,
+            sectioning: sectioning,
+            images: renderImages,
+            sourcePageImages,
+            styleguide: styleguideContent,
+            bookFonts: buildBookFontsPromptContext(storage),
+            typography,
+            pageDirection,
+          },
+          resolveRenderConfig,
+          resolveRenderModel,
+          templateEngine,
+          visualRefinement,
+          { signal: pageSignal },
+        )
+        if (options.signal?.aborted) throw new RunCancelledError()
+        pageController.signal.throwIfAborted()
+        // Publication retires the positioned tree atomically with this HTML.
+        storage.putNodeData("web-rendering", page.pageId, renderResult)
+        publication.publishPage(page.pageId)
+        renderedPages.add(page.pageId)
+        completedRendering++
+        progress.emit({
+          type: "step-progress",
+          step: "web-rendering",
+          publishedPageId: publication.layoutSwitch ? undefined : page.pageId,
+          message: `${completedRendering}/${totalPages}`,
+          page: completedRendering,
+          totalPages,
+        })
+      } catch (err) {
+        publication.discardPage(page.pageId)
+        if (pageController.signal.aborted && !options.signal?.aborted) {
+          if (options.pageSkips?.isSkipped(page.pageId)) {
+            console.log(`[stage-run] ${label}: ${page.pageId} skipped by user at web-rendering`)
+            settleSkip(page.pageId)
+          } else {
+            resumedRenders.push(renderOne(page))
+          }
+          return
+        }
+        if (!isCancellation(err, [options.signal])) {
+          console.error(
+            `[stage-run] ${label}: ${page.pageId} failed at web-rendering: ${toErrorMessage(err)}`
+          )
+        }
+        await reportPageFailure(pageFailureDeps, progress, "web-rendering", page.pageId, err)
+      } finally {
+        if (pageControllers.get(page.pageId) === pageController) pageControllers.delete(page.pageId)
+      }
+    }
+
+    await processWithConcurrency(pages, effectiveConcurrency, renderOne, {
+      runSignal: options.signal,
+      stopSignal: stepController.signal,
+      gate,
+    })
+    while (resumedRenders.length > 0) {
+      await Promise.all(resumedRenders.splice(0))
+    }
+    unsubscribeResumes?.()
+    unsubscribeResumes = undefined
+    options.pageSkips?.close?.()
+    writeSkippedPageIds(baseStorage, [
+      ...savedSkips.filter((pageId) => !renderedPages.has(pageId)),
+      ...[...(skippedByStep.get("web-rendering") ?? [])].filter((pageId) => !missingInputPages.has(pageId)),
+    ])
 
     if (stepController.signal.aborted) {
       throw new StepError("web-rendering", "Stopped by a page-error decision")
@@ -2085,6 +2147,8 @@ async function runStoryboardStep(
     finishPageStep(progress, "web-rendering", pageFailureDeps)
     console.log(`[stage-run] ${label}: storyboard complete`)
   } finally {
+    unsubscribeSkips?.()
+    unsubscribeResumes?.()
     if (visualRefinement) {
       await visualRefinement.screenshotRenderer.close()
     }
