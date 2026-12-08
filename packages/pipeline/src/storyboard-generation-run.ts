@@ -91,6 +91,35 @@ function createStoryboardGenerationRunInternal(options: {
   }
   return {
     prepare,
+    /** Read-only proof for an ordinary run's diagnostic acknowledgement. The
+     * caller must also assert the producer's original admission, then perform
+     * this check and the diagnostic write in one synchronous transaction.
+     * Planning eligibility or attempt completion is not acceptance evidence. */
+    verifyCurrent(pageId: string): boolean {
+      options.signal?.throwIfAborted()
+      const admitted = snapshot.pages.find(page => page.pageId === pageId)
+      const request = options.requests?.find(request => request.pageId === pageId)
+      if (snapshot.layoutSwitch || !admitted?.exists || admitted.classification !== "ai" ||
+        (request && (request.origin.kind !== "stage" || request.origin.scope !== "page"))) return false
+      try {
+        const current = readStoryboardProtection(storage, label, booksDir, configPath, promptsDir, undefined, [pageId])
+        const page = current.pages.find(page => page.pageId === pageId)
+        if (current.layoutSwitch || current.inputReceipt !== snapshot.inputReceipt ||
+          !page?.exists || page.classification !== "ai" || page.receipt !== admitted.receipt) return false
+        // Never use a previously prepared session or a planning asset digest:
+        // changed bytes can invalidate evidence without changing node versions.
+        const captured = capture(pageId)
+        const row = storage.getLatestNodeData("web-rendering", pageId)
+        if (row?.version !== page.renderingVersion) return false
+        const result = inspectStoryboardGeneration({ recipe: captured.recipe, rendering: row.data,
+          renderingVersion: row.version, evidence: readStoryboardGenerationEvidence(storage, pageId, row.version) })
+        options.signal?.throwIfAborted()
+        return result.current
+      } catch {
+        options.signal?.throwIfAborted()
+        return false
+      }
+    },
     /** Only the producer planner may call this, and only for effective AI pages. */
     eligibleAi(page: StoryboardPageProtection): boolean | readonly string[] {
       const previouslyPrepared = pages.has(page.pageId)

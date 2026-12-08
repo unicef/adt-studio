@@ -64,6 +64,86 @@ beforeEach(() => {
 })
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
 
+it("AC-17: AC-19: current-output diagnostic proof rereads selected evidence without content, cache or evidence writes", async () => {
+  await reRenderPage(options())
+  read(storage => {
+    const snapshot = readStoryboardProtection(storage, label, root, configPath, promptsDir)
+    const run = createStoryboardGenerationRun({ ...options(), storage, snapshot })
+    const versions = storage.getNodeVersionFingerprint(), rendering = storage.getLatestNodeData("web-rendering", pageId)
+    try {
+      expect(run.verifyCurrent(pageId)).toBe(true)
+      expect(run.verifyCurrent("outside-window")).toBe(false)
+      expect(storage.getNodeVersionFingerprint()).toEqual(versions)
+      expect(storage.getLatestNodeData("web-rendering", pageId)).toEqual(rendering)
+      fs.appendFileSync(path.join(promptsDir, "render.liquid"), "changed since admission")
+      expect(run.verifyCurrent(pageId)).toBe(false)
+      expect(storage.getNodeVersionFingerprint()).toEqual(versions)
+    } finally { run.discard() }
+  })
+  expect(calls).toHaveLength(2)
+})
+
+it.each(["manual", "unknown", "imported", "missing", "incomplete", "absent-evidence"] as const)(
+  "AC-17: AC-19: diagnostic proof does not accept %s output", async state => {
+    if (state !== "absent-evidence") await reRenderPage(options())
+    read(storage => {
+      const original = WebRenderingOutput.parse(storage.getLatestNodeData("web-rendering", pageId)!.data)
+      if (state === "missing") storage.putNodeData("web-rendering", pageId, null)
+      else if (state === "manual") storage.putNodeData("web-rendering", pageId, { ...original, source: "manual" })
+      else if (state === "unknown") { const { source: _source, ...legacy } = original; storage.putNodeData("web-rendering", pageId, legacy) }
+      else if (state === "imported") storage.putNodeData("web-rendering", pageId, { ...original, imported: true })
+      else if (state === "incomplete") storage.putNodeData("web-rendering", pageId, { ...original, sections: original.sections.slice(0, 1) })
+      const snapshot = readStoryboardProtection(storage, label, root, configPath, promptsDir)
+      const run = createStoryboardGenerationRun({ ...options(), storage, snapshot })
+      const versions = storage.getNodeVersionFingerprint()
+      try { expect(run.verifyCurrent(pageId)).toBe(false); expect(storage.getNodeVersionFingerprint()).toEqual(versions) }
+      finally { run.discard() }
+    })
+    expect(calls).toHaveLength(state === "absent-evidence" ? 0 : 2)
+  },
+)
+
+it("AC-17: AC-18: diagnostic proof rereads physical image bytes even when selected version and admission receipt match", async () => {
+  await reRenderPage(options())
+  read(storage => {
+    const snapshot = readStoryboardProtection(storage, label, root, configPath, promptsDir)
+    const run = createStoryboardGenerationRun({ ...options(), storage, snapshot })
+    const versions = storage.getNodeVersionFingerprint()
+    try {
+      expect(run.verifyCurrent(pageId)).toBe(true)
+      const image = storage.getImageMeta(`${pageId}_page`)!
+      fs.writeFileSync(path.join(root, label, image.relativePath), "changed actual pixels")
+      const current = readStoryboardProtection(storage, label, root, configPath, promptsDir)
+      expect(current.pages[0].receipt).toBe(snapshot.pages[0].receipt)
+      expect(run.verifyCurrent(pageId)).toBe(false)
+      expect(storage.getNodeVersionFingerprint()).toEqual(versions)
+    } finally { run.discard() }
+  })
+  expect(calls).toHaveLength(2)
+})
+
+it("AC-17: AC-20: diagnostic proof rejects changed selection, cancellation and deliberate fresh actions", async () => {
+  await reRenderPage(options())
+  read(storage => {
+    const snapshot = readStoryboardProtection(storage, label, root, configPath, promptsDir)
+    const controller = new AbortController()
+    const run = createStoryboardGenerationRun({ ...options(), storage, snapshot, signal: controller.signal })
+    const trial = createStoryboardGenerationRun({ ...options(), storage, snapshot, requests: [{ pageId,
+      origin: { kind: "section-rerender", scope: "section" }, sectionIds: ["p1_sec001"],
+      consent: { action: "section", inputReceipt: snapshot.inputReceipt, pages: [snapshot.pages[0]], sectionIds: ["p1_sec001"] } }] })
+    try {
+      expect(run.verifyCurrent(pageId)).toBe(true)
+      expect(trial.verifyCurrent(pageId)).toBe(false)
+      const original = storage.getLatestNodeData("web-rendering", pageId)!
+      storage.putNodeData("web-rendering", pageId, original.data)
+      expect(run.verifyCurrent(pageId)).toBe(false)
+      controller.abort(new Error("run cancelled"))
+      expect(() => run.verifyCurrent(pageId)).toThrow("run cancelled")
+    } finally { run.discard(); trial.discard() }
+  })
+  expect(calls).toHaveLength(2)
+})
+
 it("AC-17: AC-19: AC-27f: AC-27g: the same planner excludes imported AI claims, handles absent recipe, then counts current output as zero", async () => {
   const before = output()
   read(storage => storage.putNodeData("web-rendering", pageId, { ...WebRenderingOutput.parse(before.data), imported: true }))
