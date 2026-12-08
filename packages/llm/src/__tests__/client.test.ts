@@ -5,6 +5,7 @@ import path from "node:path"
 import { z } from "zod"
 import type { LocalizedText, ProviderManifest, ReasoningEffortSupport, StructuredOutputStrategy } from "@adt/types"
 import { createLLMModel, fingerprintStructuredTextRequest } from "../client.js"
+import type { GenerateObjectOptions } from "../types.js"
 import { computeHash, computeCacheHash, computeCacheKeyV2, readCache, writeCache } from "../cache.js"
 import { createProviderRegistry, type ProviderRegistry } from "../registry.js"
 import { AiProviderError } from "../ports/errors.js"
@@ -40,6 +41,7 @@ interface FakeProviderOptions {
   fingerprint?: CacheFingerprint
   minimumRequestTimeoutMs?: number
   reasoningEfforts?: ReasoningEffortSupport[]
+  inferenceOptionsFor?: ProviderModule<{ apiKey?: string }>["inferenceOptionsFor"]
 }
 
 function makeManifest(options: FakeProviderOptions): ProviderManifest {
@@ -91,6 +93,7 @@ function makeRegistry(options: FakeProviderOptions = {}): {
 
   const module: ProviderModule<{ apiKey?: string }> = {
     manifest: makeManifest(options),
+    inferenceOptionsFor: options.inferenceOptionsFor,
     credentialSchema: options.requiredCredential
       ? z.object({ apiKey: z.string().min(1) })
       : z.object({ apiKey: z.string().min(1).optional() }),
@@ -125,7 +128,7 @@ describe("resolved request recipes", () => {
     expect(first).not.toBe(fingerprintStructuredTextRequest(options, { schema, temperature: 0.3, maxTokens: 200 }))
     expect(first).not.toBe(fingerprintStructuredTextRequest(options, { schema, temperature: 0.3, maxTokens: 100, looseSchema: true }))
     expect(first).toBe(computeCacheHash({ identity: computeCacheKeyV2({ providerId: "fake", modelId: "fake-1", fingerprint: { adapterVersion: "fake-1" },
-      operation: "structured-text", messages: [], schema, structuredOutputStrategy: "native-schema", maxTokens: 100 }) }))
+      operation: "structured-text", messages: [], schema, structuredOutputStrategy: "native-schema", maxTokens: 100 }), timeoutMs: 90_000 }))
     expect(fake.generate).not.toHaveBeenCalled()
   })
   it("AC-18: secrets do not enter evidence; configurable endpoint identity does", () => {
@@ -483,6 +486,99 @@ describe("publication-bound cache operations", () => {
       accepted: { read: () => ({ version: 1, operationId: "bad", state: "accepted" }) } })
     expect(session.cache.read(key)).toBeNull()
     expect(() => session.cache.read("../outside")).toThrow("Invalid LLM cache key")
+  })
+})
+
+describe("effective inference recipe parity", () => {
+  const reasoningEfforts: ReasoningEffortSupport[] = [
+    { models: "fake-1", efforts: ["low", "high"], default: "low" },
+  ]
+  const cases: Array<{ name: string; defaults?: "high"; request: Partial<GenerateObjectOptions>; applied?: string; timeout: number }> = [
+    { name: "unset effort", request: {}, timeout: 120_000 },
+    { name: "model default effort", defaults: "high", request: {}, applied: "high", timeout: 180_000 },
+    { name: "request overrides model default", defaults: "high", request: { reasoningEffort: "low" }, applied: "low", timeout: 120_000 },
+    { name: "supported effort", request: { reasoningEffort: "high" }, applied: "high", timeout: 180_000 },
+    { name: "capability-clamped effort", request: { reasoningEffort: "max" }, applied: "high", timeout: 180_000 },
+    { name: "explicit provider options win", request: { reasoningEffort: "high", providerOptions: { openai: { reasoningEffort: "low" } } }, applied: "low", timeout: 180_000 },
+  ]
+  it.each(cases)("AC-18: fingerprints the executed request for $name", async ({ defaults, request, applied, timeout }) => {
+    const fake = makeRegistry({ reasoningEfforts, temperature: false })
+    const options = { modelId: "fake:fake-1", registry: fake.registry, reasoningEffort: defaults }
+    const input = { schema, messages, temperature: 0.7, maxTokens: 100, timeoutMs: 120_000, ...request }
+    const fingerprint = fingerprintStructuredTextRequest(options, input)
+    expect(fake.generate).not.toHaveBeenCalled()
+    await createLLMModel({ ...options, logLevel: "silent" }).generateObject(input)
+    const actual = fake.requests[0]!
+    expect(actual.temperature).toBeUndefined()
+    expect(actual.timeoutMs).toBe(timeout)
+    expect(actual.providerOptions).toEqual(applied ? { openai: { reasoningEffort: applied } } : undefined)
+    expect(fingerprint).toBe(computeCacheHash({ identity: computeCacheKeyV2({
+      providerId: "fake", modelId: "fake-1", fingerprint: { adapterVersion: "fake-1" },
+      operation: "structured-text", messages: [], schema: actual.schema,
+      structuredOutputStrategy: actual.strategy, temperature: actual.temperature,
+      maxTokens: actual.maxTokens, providerOptions: actual.providerOptions,
+    }), timeoutMs: actual.timeoutMs }))
+  })
+
+  it("AC-18: compares fitted inference settings and timeout floors, not unsupported raw preferences", () => {
+    const supported = makeRegistry({ reasoningEfforts, minimumRequestTimeoutMs: 600_000 })
+    const options = { modelId: "fake:fake-1", registry: supported.registry }
+    const fingerprint = (request: Partial<GenerateObjectOptions>) => fingerprintStructuredTextRequest(options, { schema, ...request })
+    expect(fingerprint({ reasoningEffort: "max", timeoutMs: 1000 })).toBe(fingerprint({ reasoningEffort: "high", timeoutMs: 5000 }))
+    expect(fingerprint({ reasoningEffort: "high" })).not.toBe(fingerprint({ reasoningEffort: "low" }))
+    expect(fingerprint({ reasoningEffort: "high", timeoutMs: 500_000 })).not.toBe(fingerprint({ reasoningEffort: "high", timeoutMs: 5000 }))
+    const unsupported = { modelId: "fake:fake-1", registry: makeRegistry().registry }
+    expect(fingerprintStructuredTextRequest(unsupported, { schema, reasoningEffort: "high" })).toBe(fingerprintStructuredTextRequest(unsupported, { schema }))
+    expect(supported.generate).not.toHaveBeenCalled()
+  })
+
+  it.each<Partial<GenerateObjectOptions>>([{ recursiveSchema: true }, { looseSchema: true }, { mode: "json" }])(
+    "AC-18: binds supported temperature and executed schema strategy for %j", async traits => {
+      const fake = makeRegistry({ recursiveSchemas: false, temperature: true,
+        inferenceOptionsFor: (_operation, _model, _options, strategy) => ({ providerOptions: { strategy } }) })
+      const options = { modelId: "fake:fake-1", registry: fake.registry }
+      const input = { schema, messages, temperature: 0.2, ...traits }
+      const fingerprint = fingerprintStructuredTextRequest(options, input)
+      expect(fingerprint).not.toBe(fingerprintStructuredTextRequest(options, { ...input, temperature: 0.7 }))
+      expect(fingerprint).not.toBe(fingerprintStructuredTextRequest(options, { schema, temperature: 0.2 }))
+      expect(fake.generate).not.toHaveBeenCalled()
+      await createLLMModel({ ...options, logLevel: "silent" }).generateObject(input)
+      const actual = fake.requests[0]!
+      expect(actual.strategy).toBe("json-mode")
+      expect(actual.temperature).toBe(0.2)
+      expect(actual.providerOptions).toEqual({ strategy: "json-mode" })
+      expect(fingerprint).toBe(computeCacheHash({ identity: computeCacheKeyV2({ providerId: "fake", modelId: "fake-1",
+        fingerprint: { adapterVersion: "fake-1" }, operation: "structured-text", messages: [], schema,
+        structuredOutputStrategy: actual.strategy, temperature: actual.temperature, providerOptions: actual.providerOptions }),
+      timeoutMs: actual.timeoutMs }))
+    },
+  )
+
+  it("AC-18: includes adapter-normalized options in both recipe and executed cache identity", async () => {
+    const fake = makeRegistry({
+      reasoningEfforts,
+      inferenceOptionsFor: (_operation, _model, options) => ({ providerOptions: { normalized: options?.openai } }),
+    })
+    const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "adt-inference-parity-"))
+    try {
+      const options = { modelId: "fake:fake-1", registry: fake.registry }
+      const input = { schema, messages, reasoningEffort: "high" as const }
+      const fingerprint = fingerprintStructuredTextRequest(options, input)
+      expect(fake.requests).toHaveLength(0)
+      const llm = createLLMModel({ ...options, cacheDir, logLevel: "silent" })
+      await llm.generateObject(input)
+      const actual = fake.requests[0]!
+      const keyInput = { providerId: "fake", modelId: "fake-1", fingerprint: { adapterVersion: "fake-1" },
+        operation: "structured-text", messages, schema, structuredOutputStrategy: actual.strategy,
+        providerOptions: actual.providerOptions }
+      expect(actual.providerOptions).toEqual({ normalized: { reasoningEffort: "high" } })
+      expect(readCache(cacheDir, computeCacheKeyV2(keyInput))).toEqual({ ok: true })
+      expect(fingerprint).toBe(computeCacheHash({ identity: computeCacheKeyV2({ ...keyInput, messages: [] }), timeoutMs: actual.timeoutMs }))
+      expect(await llm.generateObject({ ...input, reasoningEffort: "max" })).toMatchObject({ cached: true })
+      expect(fake.generate).toHaveBeenCalledTimes(1)
+      await llm.generateObject({ ...input, reasoningEffort: "low" })
+      expect(fake.generate).toHaveBeenCalledTimes(2)
+    } finally { fs.rmSync(cacheDir, { recursive: true, force: true }) }
   })
 })
 

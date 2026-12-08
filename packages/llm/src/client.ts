@@ -56,23 +56,6 @@ const TIMEOUT_RETRY_FACTOR = 2
 // minimum request timeout, instead of failing on their first timeout.
 const DEFAULT_REQUEST_TIMEOUT_MS = 90_000
 
-/** Resolve the same backend/schema/effective parameters used by generateObject,
- * without provider transport or cache access. Only non-secret cache identity is
- * hashed; credentials are used for normal backend configuration resolution. */
-export function fingerprintStructuredTextRequest(
-  options: Pick<CreateLLMModelOptions, "modelId" | "registry" | "credentials" | "providerCredentials">,
-  request: Pick<GenerateObjectOptions, "schema" | "recursiveSchema" | "looseSchema" | "mode" | "temperature" | "maxTokens" | "timeoutMs">,
-): string {
-  const registry = options.registry ?? getDefaultProviderRegistry()
-  const resolved = registry.resolveStructuredText(options.modelId, { credentials:
-    mergeResolvedCredentials(toResolvedCredentials(options.credentials), options.providerCredentials) })
-  const identity = computeCacheKeyV2({ providerId: resolved.providerId, modelId: resolved.modelId,
-    fingerprint: resolved.fingerprint, operation: "structured-text", messages: [], schema: request.schema,
-    structuredOutputStrategy: selectStrategy(resolved.capabilities, request, request.mode),
-    temperature: resolved.capabilities.temperature ? request.temperature : undefined, maxTokens: request.maxTokens })
-  return computeCacheHash({ identity, timeoutMs: resolveEffectiveTimeoutMs(registry.get(resolved.providerId).manifest, request.timeoutMs, undefined) })
-}
-
 function resolveEffectiveTimeoutMs(
   manifest: ProviderManifest,
   requestedTimeoutMs: number | undefined,
@@ -125,6 +108,46 @@ export function withReasoningEffort(
   const openai = raw && typeof raw === "object" ? raw as Record<string, unknown> : {}
   if (openai.reasoningEffort !== undefined) return providerOptions
   return { ...providerOptions, openai: { ...openai, reasoningEffort: effort } }
+}
+
+/** Normalize once for both execution and read-only generation evidence. */
+function resolveStructuredTextInference(
+  resolved: ResolvedBackend<StructuredTextBackend, "structured-text">,
+  registry: ProviderRegistry,
+  request: Pick<GenerateObjectOptions, "recursiveSchema" | "looseSchema" | "mode" | "temperature" | "timeoutMs" | "reasoningEffort" | "providerOptions">,
+  defaultEffort?: ReasoningEffort,
+) {
+  const strategy = selectStrategy(resolved.capabilities, request, request.mode)
+  const effectiveTemperature = resolved.capabilities.temperature ? request.temperature : undefined
+  const requestedEffort = request.reasoningEffort ?? defaultEffort
+  const appliedEffort = fitReasoningEffort(
+    findReasoningEffortSupport(resolved.capabilities.reasoningEfforts, resolved.modelId), requestedEffort,
+  )
+  const providerOptions = withReasoningEffort(request.providerOptions, appliedEffort)
+  const provider = registry.get(resolved.providerId)
+  const effective = provider.inferenceOptionsFor?.(
+    "structured-text", resolved.modelId, providerOptions, strategy,
+  ) ?? { providerOptions }
+  const effectiveTimeoutMs = resolveEffectiveTimeoutMs(provider.manifest, request.timeoutMs, appliedEffort)
+  return { strategy, effectiveTemperature, requestedEffort, appliedEffort, effective, effectiveTimeoutMs }
+}
+
+/** Same backend, schema, effective inference options and initial timeout as a
+ * real call, without transport/cache access or secret-bearing evidence. */
+export function fingerprintStructuredTextRequest(
+  options: Pick<CreateLLMModelOptions, "modelId" | "registry" | "credentials" | "providerCredentials" | "reasoningEffort">,
+  request: Pick<GenerateObjectOptions, "schema" | "recursiveSchema" | "looseSchema" | "mode" | "temperature" | "maxTokens" | "timeoutMs" | "reasoningEffort" | "providerOptions">,
+): string {
+  const registry = options.registry ?? getDefaultProviderRegistry()
+  const resolved = registry.resolveStructuredText(options.modelId, { credentials:
+    mergeResolvedCredentials(toResolvedCredentials(options.credentials), options.providerCredentials) })
+  const { strategy, effectiveTemperature, effective, effectiveTimeoutMs } =
+    resolveStructuredTextInference(resolved, registry, request, options.reasoningEffort)
+  const identity = computeCacheKeyV2({ providerId: resolved.providerId, modelId: resolved.modelId,
+    fingerprint: resolved.fingerprint, operation: "structured-text", messages: [], schema: request.schema,
+    structuredOutputStrategy: strategy, temperature: effectiveTemperature, maxTokens: request.maxTokens,
+    providerOptions: effective.providerOptions })
+  return computeCacheHash({ identity, timeoutMs: effectiveTimeoutMs })
 }
 
 /**
@@ -245,32 +268,19 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
         throw err
       }
 
-      const strategy = selectStrategy(
-        resolved.capabilities,
-        { recursiveSchema: opts.recursiveSchema, looseSchema: opts.looseSchema },
-        opts.mode,
-      )
+      const { strategy, effectiveTemperature, requestedEffort, appliedEffort, effective, effectiveTimeoutMs } =
+        resolveStructuredTextInference(resolved, registry, opts, options.reasoningEffort)
       const supportsTemperature = resolved.capabilities.temperature
       if (opts.temperature !== undefined && !supportsTemperature) {
         log.info(
           `[LLM] ${label} | temperature ignored | ${resolved.qualifiedModelId} does not accept it`,
         )
       }
-      const effectiveTemperature = supportsTemperature ? opts.temperature : undefined
-      const requestedEffort = opts.reasoningEffort ?? options.reasoningEffort
-      const appliedEffort = fitReasoningEffort(
-        findReasoningEffortSupport(resolved.capabilities.reasoningEfforts, resolved.modelId),
-        requestedEffort,
-      )
       if (requestedEffort && appliedEffort !== requestedEffort) {
         log.info(
           `[LLM] ${label} | reasoning effort ${requestedEffort} ${appliedEffort ? `adjusted to ${appliedEffort}` : "ignored"} | ${resolved.qualifiedModelId} does not support it`,
         )
       }
-      const providerOptions = withReasoningEffort(opts.providerOptions, appliedEffort)
-      const effective = registry.get(resolved.providerId).inferenceOptionsFor?.(
-        "structured-text", resolved.modelId, providerOptions, strategy,
-      ) ?? { providerOptions }
       let callParams: Record<string, unknown> = {
         requestedModel: modelId, ...effective, strategy,
         resolvedPromptPath,
@@ -280,11 +290,6 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
           ? { reasoningEffortAdjustment: { requested: requestedEffort, applied: appliedEffort ?? null } }
           : {}),
       }
-      const effectiveTimeoutMs = resolveEffectiveTimeoutMs(
-        registry.get(resolved.providerId).manifest,
-        opts.timeoutMs,
-        appliedEffort,
-      )
       let attemptTimeoutMs = effectiveTimeoutMs
       let timedOutOnce = false
       const legacyReadable = isLegacyCacheReadable(resolved.fingerprint) && !effective.providerOptions
