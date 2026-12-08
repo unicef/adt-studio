@@ -16,13 +16,8 @@ import { errorHandler } from "../middleware/error-handler.js"
 import type { TaskExecutor, TaskService } from "../services/task-service.js"
 
 const { renderPage } = vi.hoisted(() => ({ renderPage: vi.fn() }))
-<<<<<<< HEAD
 vi.mock("@adt/pipeline", async original => ({ ...await original<typeof import("@adt/pipeline")>(), renderPage, renderOrdinaryStoryboardPage: async (_state: unknown, ...args: Parameters<typeof import("@adt/pipeline")["renderPage"]>) => ({ rendering: await renderPage(...args), reused: false, retainedSectionIds: [] }) }))
-const fixedScheduling = vi.hoisted(() => ({ pause: false, release: undefined as (() => void) | undefined }))
-=======
-vi.mock("@adt/pipeline", async original => ({ ...await original<typeof import("@adt/pipeline")>(), renderPage }))
 const fixedScheduling = vi.hoisted(() => ({ pause: false, count: 0, pauseAt: 0, release: undefined as (() => void) | undefined }))
->>>>>>> 58414a7984eb1f96be6d04051f01e08b2a40f86d
 vi.mock("node:timers/promises", async original => {
   const timers = await original<typeof import("node:timers/promises")>()
   return { ...timers, setImmediate: async (...args: Parameters<typeof timers.setImmediate>) => {

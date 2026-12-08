@@ -1081,7 +1081,7 @@ it.each([false, true])("SB-AC-5; SB-AC-10.3: fixed retry needs no structured-tex
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const page = fixture()
   if (!retained) page.rendering = null
-  state.protection.mockResolvedValue({ storyboardProtection: { targetLayout: "fixed", layoutSwitch: retained, inputReceipt: "input", configurationReceipt: "config", pages: [{ pageId: "pg001", pageNumber: 1, exists: retained, classification: "ai", sourceVersion: 1 }], workCount: 1 } })
+  state.protection.mockResolvedValue({ storyboardProtection: { targetLayout: "fixed", layoutSwitch: retained, inputReceipt: "input", configurationReceipt: "config", pages: [{ pageId: "pg001", pageNumber: 1, exists: retained, classification: "ai", sourceVersion: 1 }], workCount: 1, workPageIds: ["pg001"] } })
   render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider></QueryClientProvider>)
   const button = screen.getByRole("button", { name: "Retry this page" }) as HTMLButtonElement
   expect(button.disabled).toBe(false)
