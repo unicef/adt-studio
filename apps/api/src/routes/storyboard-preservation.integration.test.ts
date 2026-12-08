@@ -767,12 +767,19 @@ it.each([
   }
   const before = [1, 2, 3].map(n => [s.getAllNodeVersions("web-rendering", `p${n}`), s.getAllNodeVersions("fixed-layout-sectioning", `p${n}`)]); s.close()
   fixedScheduling.pause = phase === "prepare"
-  const off = bus.addListener(label, event => { if (phase !== "prepare" && event.type === "progress" && event.data.type === "step-progress" && event.data.step === "web-rendering" && event.data.message === "p1") fixedScheduling.pause = true })
+  let renderedFirst = false
+  const off = bus.addListener(label, event => {
+    if (event.type === "progress" && event.data.type === "step-progress" && event.data.step === "web-rendering" && event.data.message === "p1") {
+      renderedFirst = true
+      if (phase !== "prepare") fixedScheduling.pause = true
+    }
+  })
   const skipped = phase === "accepted" || (switching && phase !== "prepare") ? "p1" : "p2"
   const retainsSkip = !resume && phase !== "accepted"
   try {
     expect((await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", ...(switching ? { storyboardConsent: consent("layout-switch", ["p1", "p2", "p3"]) } : {}) })).status).toBe(200)
     await vi.waitFor(() => expect(fixedScheduling.release).toBeTypeOf("function"))
+    if (phase === "prepare") expect(renderedFirst).toBe(false)
     expect((await post("stages/skip-pages", { pageIds: [skipped] })).status).toBe(200)
     if (phase === "processed") {
       // Advance exactly one renderer yield: p2 has now been skipped by onPage,
