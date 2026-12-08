@@ -746,3 +746,31 @@ it("AC-22i: AC-23: a live page skip discards its generation session and resume r
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
   }
 })
+
+it("AC-17: AC-19: fixed current-output retry acknowledges only its diagnostic with no provider or content versions", async () => {
+  fs.writeFileSync(configPath, fs.readFileSync(configPath, "utf8").replace("render_type: llm", "render_type: fixed_layout") + "page_sectioning:\n  mode: page\n")
+  writeSectioningLifecycle(path.join(root, label), "page", true)
+  read(storage => {
+    storage.putNodeData("web-rendering", pageId, null)
+    storage.putNodeData("positioned-text", pageId, { drawItems: [], pageWidth: 100, pageHeight: 100, renderWidth: 100, renderHeight: 100 })
+    storage.putNodeData("image-filtering", pageId, { images: [] })
+  })
+  const run = (restorePageIds?: string[], signal?: AbortSignal) => createStageRunner().run(label, {
+    booksDir: root, promptsDir, configPath, credentials: {}, fromStage: "storyboard", toStage: "storyboard", restorePageIds, signal,
+  }, { emit: () => {} })
+  await run()
+  const accepted = output(), acceptedEvidence = evidence()
+  expect(plan().snapshot.workPageIds).toEqual([])
+  read(storage => writeSkippedPageIds(storage, [pageId, "outside-window"]))
+  const versions = read(storage => storage.getNodeVersionFingerprint(["page-skips"]))
+  await run([pageId])
+  expect(read(storage => readSkippedPageIds(storage))).toEqual(["outside-window"])
+  expect(output()).toEqual(accepted); expect(evidence()).toEqual(acceptedEvidence)
+  expect(read(storage => storage.getNodeVersionFingerprint(["page-skips"]))).toEqual(versions)
+  read(storage => writeSkippedPageIds(storage, [pageId]))
+  const cancelled = new AbortController(); cancelled.abort()
+  await expect(run([pageId], cancelled.signal)).rejects.toThrow()
+  expect(read(storage => readSkippedPageIds(storage))).toEqual([pageId])
+  expect(output()).toEqual(accepted); expect(evidence()).toEqual(acceptedEvidence)
+  expect(calls).toHaveLength(0)
+})
