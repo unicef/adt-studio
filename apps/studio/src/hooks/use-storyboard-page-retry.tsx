@@ -1,3 +1,4 @@
+import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { toast } from "sonner"
 import { useBookRun } from "./use-book-run"
@@ -10,17 +11,29 @@ export function useStoryboardPageRetry(bookLabel: string, pageId: string, runnin
   const { t } = useLingui()
   const { resumePages } = useBookRun()
   const scopeKey = JSON.stringify([bookLabel, pageId, running])
+  const scope = useMemo(() => ({ active: true, preparing: false }), [scopeKey])
+  const currentScope = useRef(scope)
+  currentScope.current = scope
+  const [preparing, setPreparing] = useState(false)
+  useLayoutEffect(() => {
+    scope.active = true
+    setPreparing(false)
+    return () => { scope.active = false }
+  }, [scope])
   const readProtection = useStoryboardProtection(bookLabel, scopeKey)
-  const confirmation = useStageRunConfirmation({ bookLabel, stage: "storyboard", scopeKey, available, colorClass: "bg-violet-600 hover:bg-violet-700" })
+  const confirmation = useStageRunConfirmation({ bookLabel, stage: "storyboard", scopeKey, available, observeStatus: false, colorClass: "bg-violet-600 hover:bg-violet-700" })
   const retry = async () => {
-    if (!available || confirmation.busy) return
+    if (!available || confirmation.busy || scope.preparing) return
     if (running) { resumePages([pageId]); return }
+    scope.preparing = true
+    setPreparing(true)
     try {
       const snapshot = await readProtection()
+      if (!scope.active || currentScope.current !== scope) return
       const page = snapshot.pages.find(page => page.pageId === pageId)
       if (!page) throw new Error(t`Saved content could not be verified. Try again.`)
       const protectedPage = page.exists && (page.classification === "manual" || page.classification === "unknown")
-      if (protectedPage && page.sourceVersion === 0 && snapshot.targetLayout !== "fixed") throw new Error(t`This page has no Sectioning source. Run Sectioning first, then retry the page. Its saved Storyboard stays unchanged.`)
+      if ((protectedPage || snapshot.layoutSwitch) && page.sourceVersion === 0 && snapshot.targetLayout !== "fixed") throw new Error(t`This page has no Sectioning source. Run Sectioning first, then retry the page. Its saved Storyboard stays unchanged.`)
       // A real layout switch must keep its complete window and disclosure.
       // Otherwise the existing groups name only this retry's page.
       if (!snapshot.layoutSwitch && !snapshot.workPageIds) throw new Error(t`Saved content could not be verified. Try again.`)
@@ -30,9 +43,13 @@ export function useStoryboardPageRetry(bookLabel: string, pageId: string, runnin
         resumePages([pageId], options.storyboardConsent)
       }, undefined, preview)
     } catch (error) {
+      if (!scope.active || currentScope.current !== scope) return
       if (error instanceof DOMException && error.name === "AbortError") return
       toast.error(error instanceof Error ? error.message : t`Saved content could not be verified. Try again.`)
+    } finally {
+      scope.preparing = false
+      if (scope.active && currentScope.current === scope) setPreparing(false)
     }
   }
-  return { retry, busy: confirmation.busy, notice: confirmation.notice, dialog: confirmation.dialog }
+  return { retry, busy: preparing || confirmation.busy, notice: confirmation.notice, dialog: confirmation.dialog }
 }

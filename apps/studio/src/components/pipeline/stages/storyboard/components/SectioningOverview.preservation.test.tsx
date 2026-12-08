@@ -7,7 +7,7 @@ import type { PageDetail, PageSummaryItem } from "@/api/client"
 const calls = vi.hoisted(() => ({ page: vi.fn(), save: vi.fn(), render: vi.fn(), protection: vi.fn(), merge: vi.fn(), cross: vi.fn(), error: vi.fn() }))
 vi.mock("@/components/ui/sonner", () => ({ toast: { error: calls.error, info: vi.fn() } }))
 vi.mock("@/api/client", () => ({ BASE_URL: "/api", api: { getPage: calls.page, saveStoryboard: calls.save, reRenderPage: calls.render, getActiveConfig: async () => ({}), getStepStatus: calls.protection, mergeSection: calls.merge, mergeSectionCrossPage: calls.cross } }))
-vi.mock("@lingui/react/macro", () => ({ Trans: ({ children }: { children: React.ReactNode }) => <>{children}</>, useLingui: () => ({ t: (s: TemplateStringsArray, ...v: unknown[]) => s.reduce((a, x, i) => a + x + (v[i] ?? ""), "") }) }))
+vi.mock("@lingui/react/macro", () => ({ Plural: ({ value, one, other }: { value: number; one: string; other: string }) => <>{(value === 1 ? one : other).replace("#", String(value))}</>, Trans: ({ children }: { children: React.ReactNode }) => <>{children}</>, useLingui: () => ({ t: (s: TemplateStringsArray, ...v: unknown[]) => s.reduce((a, x, i) => a + x + (v[i] ?? ""), "") }) }))
 vi.mock("@/hooks/use-api-key", () => ({ useApiKey: () => ({}), useBookStructuredTextAvailability: () => true }))
 vi.mock("@/hooks/use-book-run", () => ({ useBookRun: () => ({ stageState: () => "done" }) }))
 vi.mock("@/hooks/use-page-mutations", () => ({ invalidateStoryboardDependents: vi.fn() }))

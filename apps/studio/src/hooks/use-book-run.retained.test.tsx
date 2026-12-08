@@ -13,8 +13,8 @@ vi.mock("@/hooks/use-page-mutations", () => ({ invalidateStoryboardDependents: v
 vi.mock("@/hooks/use-book-tasks", () => ({ bookTasksKey: (label: string) => ["tasks", label] }))
 vi.mock("@/lib/completion-sound", () => ({ playCompletionSound: vi.fn(), playErrorSound: vi.fn() }))
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }))
-const mocked = vi.hoisted(() => ({ run: vi.fn(), status: vi.fn() }))
-vi.mock("@/api/client", () => ({ BASE_URL: "http://unused", api: { getStepStatus: mocked.status, runStages: mocked.run } }))
+const mocked = vi.hoisted(() => ({ run: vi.fn(), status: vi.fn(), resume: vi.fn() }))
+vi.mock("@/api/client", () => ({ BASE_URL: "http://unused", api: { getStepStatus: mocked.status, runStages: mocked.run, resumePages: mocked.resume } }))
 const { useBookRunStatus } = await import("@/hooks/use-book-run")
 let client: QueryClient
 const pages = [{ pageId: "pg001", sectionCount: 1, hasRendering: true, renderingVersion: 3, sectioningVersion: 4, sections: [{ sectionId: "pg001_sec001" }], prunedSections: [] }]
@@ -22,6 +22,7 @@ const detail = { pageId: "pg001", sectioningTree: { source: "manual", sections: 
 function wrapper({children}: {children: ReactNode}) { return <QueryClientProvider client={client}>{children}</QueryClientProvider> }
 beforeEach(() => {
   vi.stubGlobal("EventSource", class { addEventListener() {} close() {} })
+  mocked.resume.mockReset()
   mocked.run.mockReset().mockRejectedValue(new Error("BOOK_BUSY"))
   mocked.status.mockReset().mockImplementation(() => new Promise(() => {}))
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -96,4 +97,27 @@ it("#1201: exposes live translation batch progress and restores its saved messag
   expect(reconnected.result.current.stepProgress("catalog-translation")).toEqual({ message: "2/6" })
   act(() => listeners.get("progress")!({ data: JSON.stringify({ type: "step-complete", step: "catalog-translation" }) }))
   await waitFor(() => expect(reconnected.result.current.stepProgress("catalog-translation")).toBeUndefined())
+})
+
+
+it("SB-AC-5: saved retry transports its frozen consent without optimistic skip removal", async () => {
+  const consent = { action: "stage", inputReceipt: "frozen", configurationReceipt: "config", pages: [], sectionIds: [] } as import("@adt/types").StoryboardConsent
+  client.setQueryData(["books", "retained", "step-status"], { stages: { storyboard: "done" }, steps: {}, skippedPages: ["pg001"], error: null })
+  let release!: (value: object) => void
+  mocked.resume.mockImplementation(() => new Promise(resolve => { release = resolve }))
+  const { result } = renderHook(() => useBookRunStatus("retained"), { wrapper })
+  act(() => result.current.resumePages(["pg001"], consent))
+  expect(result.current.skippedPageIds.has("pg001")).toBe(true)
+  await act(async () => release({ restored: ["pg001"], fromStage: "storyboard", toStage: "storyboard" }))
+  await waitFor(() => expect(mocked.run).toHaveBeenCalledWith("retained", undefined, expect.objectContaining({ restorePageIds: ["pg001"], storyboardConsent: consent }), expect.any(Object)))
+  expect(result.current.skippedPageIds.has("pg001")).toBe(true)
+})
+it("SB-AC-5: a late retry plan cannot queue work after a book ABA", async () => {
+  let release!: (value: object) => void
+  mocked.resume.mockImplementation(() => new Promise(resolve => { release = resolve }))
+  const hook = renderHook(({ label }) => useBookRunStatus(label), { wrapper, initialProps: { label: "retained" } })
+  act(() => hook.result.current.resumePages(["pg001"]))
+  hook.rerender({ label: "other" }); hook.rerender({ label: "retained" })
+  await act(async () => release({ restored: ["pg001"], fromStage: "storyboard", toStage: "storyboard" }))
+  expect(mocked.run).not.toHaveBeenCalled()
 })

@@ -14467,6 +14467,9 @@ msgstr "Збережений вміст змінився. Вашу чернет�
 msgid "The saved translation review is stale. Run Review again for the visible translations."
 msgstr "Збережена перевірка перекладу застаріла. Знову запустіть перевірку видимих перекладів."
 
+#~ msgid "The section could not be updated or rendered. Reload the page and try again. Saved content stays in history."
+#~ msgstr "Не вдалося оновити або зверстати розділ. Перезавантажте сторінку й спробуйте ще раз. Збережений вміст залишається в історії."
+
 msgid "The section update did not finish. Reload the page to review its saved content and version history."
 msgstr "Оновлення розділу не завершено. Перезавантажте сторінку, щоб переглянути збережений вміст та історію версій."
 
@@ -16686,6 +16689,3 @@ msgstr "Збільшити"
 
 msgid "Zoom out"
 msgstr "Зменшити"
-
-#~ msgid "The section could not be updated or rendered. Reload the page and try again. Saved content stays in history."
-#~ msgstr "Не вдалося оновити або зверстати розділ. Перезавантажте сторінку й спробуйте ще раз. Збережений вміст залишається в історії."

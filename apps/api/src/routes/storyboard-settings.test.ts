@@ -53,9 +53,10 @@ it("SB-AC-5; SB-AC-10.5: refuses changed page or prospective settings before sav
   expect(fs.existsSync(path.join(root, "book", "config.yaml"))).toBe(false)
 })
 
-it("SB-AC-10.5: prospective task pins and acknowledged Save match runtime with a book OpenAI default over a non-OpenAI global", async () => {
-  fs.appendFileSync(config, "default_model: ollama:tinyllama\nvisual_review:\n  model: openai:gpt-6.1-sol\n")
-  const overrides = { ...target, default_model: "openai:gpt-6.1-sol" }
+it.each([false, true])("SB-AC-10.5: prospective task pins and acknowledged Save match runtime in both provider directions (OpenAI global=%s)", async openAIGlobal => {
+  const openAI = "openai:gpt-6.1-sol", local = "ollama:tinyllama"
+  fs.appendFileSync(config, `default_model: ${openAIGlobal ? openAI : local}\nvisual_review:\n  model: ${openAI}\n`)
+  const overrides = { ...target, default_model: openAIGlobal ? local : openAI }
   const response = await request("storyboard-protection", { config: overrides })
   expect(response.status).toBe(200)
   const snapshot = await response.json() as StoryboardProtectionSnapshot
@@ -64,7 +65,7 @@ it("SB-AC-10.5: prospective task pins and acknowledged Save match runtime with a
   expect(saved.status).toBe(200)
   const receipt = await saved.json()
   const runtime = loadBookConfig("book", root, config)
-  expect(runtime.visual_review?.model).toBe("openai:gpt-6.1-sol")
+  expect(runtime.visual_review?.model).toBe(openAIGlobal ? undefined : openAI)
   expect(receipt.activeConfig.merged).toEqual(runtime)
   const storage = createBookStorage("book", root)
   try {

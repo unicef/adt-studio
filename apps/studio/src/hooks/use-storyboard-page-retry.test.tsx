@@ -13,8 +13,8 @@ vi.mock("sonner", () => ({ toast: { error: calls.error } }))
 import { useStoryboardPageRetry } from "./use-storyboard-page-retry"
 let client: QueryClient
 const page = (id: string, classification: string) => ({ pageId: id, pageNumber: Number(id.slice(1)), exists: true, classification, receipt: `receipt-${id}`, contentReceipt: `content-${id}`, sourceVersion: 1, renderingVersion: 2, treeVersion: 0, activityVersion: 0, sectionIds: [`${id}_sec001`] })
-function Harness({ id = "p1", running = false }: { id?: string; running?: boolean }) {
-  const retry = useStoryboardPageRetry("book", id, running, true)
+function Harness({ id = "p1", running = false, book = "book" }: { id?: string; running?: boolean; book?: string }) {
+  const retry = useStoryboardPageRetry(book, id, running, true)
   return <><button disabled={retry.busy} onClick={() => void retry.retry()}>Retry page</button>{retry.notice}{retry.dialog}</>
 }
 function mount(id = "p1", running = false) {
@@ -86,4 +86,51 @@ it("SB-AC-5: a protected retry missing Sectioning uses existing recovery guidanc
   mount(); fireEvent.click(screen.getByText("Retry page"))
   await waitFor(() => expect(calls.error).toHaveBeenCalledWith("This page has no Sectioning source. Run Sectioning first, then retry the page. Its saved Storyboard stays unchanged."))
   expect(calls.resume).not.toHaveBeenCalled(); expect(screen.queryByRole("dialog")).toBeNull()
+})
+
+it("SB-AC-5: protection read immediately disables Retry and duplicate clicks share no extra admission", async () => {
+  let release!: (value: unknown) => void
+  const held = new Promise(resolve => { release = resolve })
+  const snapshot = { storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [page("p1", "manual")], workCount: 0 } }
+  calls.status.mockImplementation((_book, _signal, protection) => protection ? held : Promise.resolve(snapshot))
+  mount(); const button = screen.getByText("Retry page") as HTMLButtonElement
+  fireEvent.click(button)
+  expect(button.disabled).toBe(true)
+  fireEvent.click(button)
+  expect(calls.status.mock.calls.filter(call => call[2] === true)).toHaveLength(1)
+  expect(calls.resume).not.toHaveBeenCalled()
+  await act(async () => release(snapshot))
+  await screen.findByRole("dialog")
+  expect(button.disabled).toBe(true)
+})
+it.each(["page", "book", "running"])("SB-AC-5: %s ABA during a delayed protection read cannot reopen the old retry dialog", async dimension => {
+  let release!: (value: unknown) => void
+  const held = new Promise(resolve => { release = resolve })
+  const snapshot = { storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [page("p1", "manual")], workCount: 0 } }
+  calls.status.mockImplementation((_book, _signal, protection) => protection ? held : Promise.resolve(snapshot))
+  const view = mount(); fireEvent.click(screen.getByText("Retry page"))
+  view.rerender(<QueryClientProvider client={client}><Harness id={dimension === "page" ? "p2" : "p1"} book={dimension === "book" ? "other" : "book"} running={dimension === "running"} /></QueryClientProvider>)
+  view.rerender(<QueryClientProvider client={client}><Harness id="p1" /></QueryClientProvider>)
+  await act(async () => release(snapshot))
+  expect(screen.queryByRole("dialog")).toBeNull(); expect(calls.resume).not.toHaveBeenCalled()
+  expect((screen.getByText("Retry page") as HTMLButtonElement).disabled).toBe(false)
+})
+
+it("SB-AC-10.3: missing source on an AI page under a layout switch gives recovery instead of doomed consent", async () => {
+  calls.status.mockResolvedValue({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: true, inputReceipt: "input", configurationReceipt: "config", pages: [{ ...page("p1", "ai"), sourceVersion: 0 }], workCount: 1 } })
+  mount(); fireEvent.click(screen.getByText("Retry page"))
+  await waitFor(() => expect(calls.error).toHaveBeenCalledWith("This page has no Sectioning source. Run Sectioning first, then retry the page. Its saved Storyboard stays unchanged."))
+  expect(calls.resume).not.toHaveBeenCalled(); expect(screen.queryByRole("dialog")).toBeNull()
+})
+it("retry does not mount an incidental status query or show a polling loading notice", async () => {
+  calls.status.mockImplementation(() => new Promise(() => {}))
+  mount()
+  await act(async () => { await Promise.resolve() })
+  expect(calls.status).not.toHaveBeenCalled()
+  let complete!: (value: object) => void
+  const polled = client.fetchQuery({ queryKey: ["books", "book", "step-status"], queryFn: () => new Promise<object>(resolve => { complete = resolve }) })
+  await waitFor(() => expect(client.isFetching({ queryKey: ["books", "book", "step-status"] })).toBe(1))
+  expect(screen.queryByText("Loading saved content…")).toBeNull()
+  expect(calls.status).not.toHaveBeenCalled()
+  await act(async () => { complete({}); await polled })
 })

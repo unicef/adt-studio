@@ -66,6 +66,7 @@ import { usePage } from "@/hooks/use-pages"
 import { useBookTasks } from "@/hooks/use-book-tasks"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useStoryboardPageRetry } from "@/hooks/use-storyboard-page-retry"
+import { useIsFixedLayout } from "@/hooks/use-fixed-layout"
 import { invalidateStoryboardDependents } from "@/hooks/use-page-mutations"
 import { useStepHeader } from "../../../components/StepViewRouter"
 import { LoadingState } from "../../../components/LoadingState"
@@ -993,7 +994,8 @@ export function StoryboardSectionDetail({
   // class-based style controls for these pages until inline-style editing
   // lands; image actions, prune/delete, and inline text edits still work.
   const isFixedLayout = renderedSection?.sectionType === "fixed-layout-page"
-  const pageRetry = useStoryboardPageRetry(bookLabel, pageId, storyboardRunning, storyboardRunning || (!hasActiveTask && (hasStructuredTextProvider || isFixedLayout)))
+  const retryUsesFixedLayout = useIsFixedLayout(bookLabel)
+  const pageRetry = useStoryboardPageRetry(bookLabel, pageId, storyboardRunning, storyboardRunning || (!hasActiveTask && (hasStructuredTextProvider || retryUsesFixedLayout)))
   const renderingDirty = pendingRendering != null || hasUnflushedEdits
 
   // When server-delivered HTML for the current section changes to something we
@@ -3002,7 +3004,7 @@ export function StoryboardSectionDetail({
             size="sm"
             className="h-7 shrink-0"
             onClick={() => void pageRetry.retry()}
-            disabled={pageRetry.busy || (!storyboardRunning && (hasActiveTask || (!hasStructuredTextProvider && !isFixedLayout)))}
+            disabled={pageRetry.busy || (!storyboardRunning && (hasActiveTask || (!hasStructuredTextProvider && !retryUsesFixedLayout)))}
           >
             {storyboardRunning ? <Play className="mr-2 h-3.5 w-3.5" /> : <RotateCcw className="mr-2 h-3.5 w-3.5" />}
             {storyboardRunning ? t`Resume this page` : t`Retry this page`}
@@ -3216,7 +3218,7 @@ export function StoryboardSectionDetail({
                     variant="outline"
                     size="sm"
                     onClick={() => void pageRetry.retry()}
-                    disabled={pageRetry.busy || hasActiveTask || (!hasStructuredTextProvider && !isFixedLayout)}
+                    disabled={pageRetry.busy || hasActiveTask || (!hasStructuredTextProvider && !retryUsesFixedLayout)}
                   >
                     <RotateCcw className="mr-2 h-4 w-4" />
                     {t`Retry this page`}

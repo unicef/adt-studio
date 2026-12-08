@@ -645,3 +645,19 @@ it.each(["same", "stale", "cancel", "unadmitted"])("SB-AC-5: same-run resume rev
   expect(history("p1")).toHaveLength(before.length + Number(mode === "same" || mode === "stale"))
   const after = store(); expect(after.getLatestNodeData("page-skips", "book")?.data).toEqual({ pageIds: mode === "same" ? [] : ["p1"] }); after.close()
 })
+
+it("SB-AC-5: a late skip after accepted publication cannot mark fresh output durably skipped", async () => {
+  fs.writeFileSync(config, fs.readFileSync(config, "utf8").replace("concurrency: 1", "concurrency: 2"))
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  renderPage.mockImplementation(async ({ pageId }) => { if (pageId === "p3") await held; return output(pageId, Number(pageId.slice(1)), "Accepted") })
+  const before = history("p1"), sibling = history("p2")
+  try {
+    expect((await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", storyboardConsent: consent("stage", ["p1"]) })).status).toBe(200)
+    await vi.waitFor(() => expect(history("p1")).toHaveLength(before.length + 1))
+    expect((await post("stages/skip-pages", { pageIds: ["p1"] })).status).toBe(200)
+    const s = store(); try { expect((s.getLatestNodeData("page-skips", "book")?.data as { pageIds: string[] } | undefined)?.pageIds ?? []).not.toContain("p1") } finally { s.close() }
+  } finally { release(); await vi.waitFor(() => expect(service.getStatus(label).active).toBeNull(), { timeout: 10_000 }) }
+  expect(history("p1")).toHaveLength(before.length + 1); expect(history("p2")).toEqual(sibling)
+  const s = store(); try { expect((s.getLatestNodeData("page-skips", "book")?.data as { pageIds: string[] } | undefined)?.pageIds ?? []).not.toContain("p1") } finally { s.close() }
+})
