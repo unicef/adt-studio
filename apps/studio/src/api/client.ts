@@ -981,6 +981,8 @@ export interface LlmLogEntry {
      *  it). Present only on deliberately skipped calls, which produced no
      *  output at all — unlike a cache hit, which has one. */
     skippedReason?: string
+    /** The call was cancelled; the provider may still have billed it. Not a failure. */
+    cancelled?: boolean
     durationMs: number
     usage?: { inputTokens: number; outputTokens: number }
     validationErrors?: string[]

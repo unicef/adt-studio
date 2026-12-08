@@ -3066,6 +3066,9 @@ msgstr "Cancelar descarga"
 msgid "Cancel run"
 msgstr "Cancelar ejecución"
 
+msgid "Cancelled"
+msgstr "Cancelada"
+
 msgid "Cancelling {stageLabel}"
 msgstr "Cancelando {stageLabel}"
 

@@ -469,7 +469,7 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
           }
           const errMsg = formatProviderError(err)
           allErrors.push(errMsg)
-          const logFailedAttempt = (message: string) => {
+          const logFailedAttempt = (message: string, cancelled = false) => {
             if (opts.log && onLog) {
               onLog({
                 params: { ...callParams },
@@ -492,6 +492,7 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
                     ? attemptUsage
                     : undefined,
                 validationErrors: [message],
+                ...(cancelled ? { cancelled: true as const } : {}),
                 messages: sanitizeMessages(
                   buildLogMessages(system, currentMessages, null)
                 ),
@@ -510,7 +511,7 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
           if (externalSignal?.aborted) {
             log.error(`[LLM] ${label} | cancelled | ${errMsg}`)
             // The provider may already have received (and billed) the call, so it stays inspectable.
-            logFailedAttempt(`Cancelled: ${errMsg}`)
+            logFailedAttempt(`Cancelled: ${errMsg}`, true)
             throw err
           }
 

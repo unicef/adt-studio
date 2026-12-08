@@ -3068,6 +3068,9 @@ msgstr "Anulo shkarkimin"
 msgid "Cancel run"
 msgstr "Anulo ekzekutimin"
 
+msgid "Cancelled"
+msgstr "Anuluar"
+
 msgid "Cancelling {stageLabel}"
 msgstr "Duke anuluar {stageLabel}"
 

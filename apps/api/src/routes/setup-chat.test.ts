@@ -86,7 +86,7 @@ describe("the chat route's limits", () => {
           return { object: reply }
         },
       }) as unknown as LLMModel
-    const app = new Hono().route("/api", createSetupChatRoutes("/tmp/adt-setup-chat-test-books", "/tmp/adt-setup-chat-test-prompts", undefined, { createModel: createModel as never }))
+    const app = new Hono().route("/api", createSetupChatRoutes("/tmp/adt-setup-chat-test-books", "/tmp/adt-setup-chat-test-prompts", undefined, { createModel: createModel as never, assertModel: () => {} }))
     return (id: string) => app.request(`/api/setup-recommendation/${id}/chat`, { method: "POST", body: JSON.stringify(input), headers: { "Content-Type": "application/json" } })
   }
   const held = (id: string) => holdRecommendationForTest({ ...rec, id } as SetupRecommendation)
@@ -119,7 +119,7 @@ describe("the chat route's limits", () => {
           throw new Error("aborted")
         },
       }) as unknown as LLMModel
-    const app = new Hono().route("/api", createSetupChatRoutes("/tmp/adt-setup-chat-test-books", "/tmp/adt-setup-chat-test-prompts", undefined, { createModel: createModel as never }))
+    const app = new Hono().route("/api", createSetupChatRoutes("/tmp/adt-setup-chat-test-books", "/tmp/adt-setup-chat-test-prompts", undefined, { createModel: createModel as never, assertModel: () => {} }))
     const res = await app.request("/api/setup-recommendation/aborted/chat", { method: "POST", body: JSON.stringify(input), headers: { "Content-Type": "application/json" }, signal: controller.signal })
     expect(res.status).not.toBe(200)
     expect(heldRecommendation("aborted")!.questions()).toBe(0)
@@ -150,7 +150,7 @@ describe("the chat route's paid-call cap", () => {
           throw new Error("provider failed")
         },
       }) as unknown as LLMModel
-    const app = new Hono().route("/api", createSetupChatRoutes("/tmp/adt-setup-chat-test-books", "/tmp/adt-setup-chat-test-prompts", undefined, { createModel: createModel as never }))
+    const app = new Hono().route("/api", createSetupChatRoutes("/tmp/adt-setup-chat-test-books", "/tmp/adt-setup-chat-test-prompts", undefined, { createModel: createModel as never, assertModel: () => {} }))
     const ask = (id: string) => {
       request = new AbortController()
       return app.request(`/api/setup-recommendation/${id}/chat`, { method: "POST", body: JSON.stringify(input), headers: { "Content-Type": "application/json" }, signal: request.signal }).catch(() => null)
@@ -191,5 +191,27 @@ describe("the chat route's paid-call cap", () => {
     expect(billed.calls).toBeLessThanOrEqual(CHAT_CALL_LIMIT)
     expect(heldRecommendation("cap-cancel")!.questions()).toBe(0)
     expect(heldRecommendation("cap-cancel")!.calls()).toBe(billed.calls)
+  })
+
+  it("refuses a question whose model can't be used (no key) before it counts, so setup errors never use the cap", async () => {
+    held("no-key")
+    let made = 0
+    const createModel = () => {
+      made++
+      return {} as LLMModel
+    }
+    const app = new Hono().route("/api", createSetupChatRoutes("/tmp/adt-setup-chat-test-books", "/tmp/adt-setup-chat-test-prompts", undefined, {
+      createModel: createModel as never,
+      assertModel: () => {
+        throw new Error("No API key for OpenAI")
+      },
+    }))
+    for (let i = 0; i < CHAT_CALL_LIMIT + 2; i++) {
+      const res = await app.request("/api/setup-recommendation/no-key/chat", { method: "POST", body: JSON.stringify(input), headers: { "Content-Type": "application/json" } })
+      expect(res.status).toBe(502)
+    }
+    expect(made).toBe(0)
+    expect(heldRecommendation("no-key")!.calls()).toBe(0)
+    expect(heldRecommendation("no-key")!.questions()).toBe(0)
   })
 })

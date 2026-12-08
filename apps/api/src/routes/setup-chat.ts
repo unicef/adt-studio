@@ -111,6 +111,7 @@ export async function askSetupChat(model: LLMModel, rec: SetupRecommendation, in
 }
 
 type Config = ReturnType<typeof loadConfig>
+type Credentials = ReturnType<typeof readProviderCredentials>
 
 const chatModelOf = (config: Config) => config.setup_assistant_model || config.default_model || DEFAULT_LLM_MODEL_ID
 
@@ -118,7 +119,7 @@ export function setupChatModelId(configPath?: string): string {
   return chatModelOf(loadConfig(configPath))
 }
 
-function createChatModel(opts: { config: Config; booksDir: string; promptsDir: string; providerCredentials?: ReturnType<typeof readProviderCredentials>; onLog: (e: LlmLogEntry) => void }) {
+function createChatModel(opts: { config: Config; booksDir: string; promptsDir: string; providerCredentials?: Credentials; onLog: (e: LlmLogEntry) => void }) {
   const { config } = opts
   return createLLMModel({
     modelId: chatModelOf(config),
@@ -130,13 +131,19 @@ function createChatModel(opts: { config: Config; booksDir: string; promptsDir: s
   })
 }
 
-export function createSetupChatRoutes(booksDir: string, promptsDir: string, configPath?: string, deps: { createModel?: typeof createChatModel } = {}) {
+export function createSetupChatRoutes(
+  booksDir: string,
+  promptsDir: string,
+  configPath?: string,
+  deps: { createModel?: typeof createChatModel; assertModel?: (credentials: Credentials) => void } = {},
+) {
   const makeModel = deps.createModel ?? createChatModel
+  const assertModel = deps.assertModel ?? ((credentials: Credentials) => assertModelCredentials("structured-text", setupChatModelId(configPath), credentials))
   const app = new Hono()
   app.get("/setup-recommendation/:id/chat", (c) => {
     if (!heldRecommendation(c.req.param("id"))) return c.json({ available: false })
     try {
-      assertModelCredentials("structured-text", setupChatModelId(configPath), readProviderCredentials(c))
+      assertModel(readProviderCredentials(c))
       return c.json({ available: true })
     } catch {
       return c.json({ available: false })
@@ -150,6 +157,12 @@ export function createSetupChatRoutes(booksDir: string, promptsDir: string, conf
       if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "bad input" }, 400)
       const held = heldRecommendation(c.req.param("id"))
       if (!held) return c.json({ error: "This reading has expired; read the PDF again.", code: "expired" }, 404)
+      // A model that can't be used (no key) is refused before a question is taken: nothing was billed.
+      try {
+        assertModel(readProviderCredentials(c))
+      } catch (err) {
+        return c.json({ error: formatProviderError(err) }, 502)
+      }
       const question = held.startQuestion({ questions: SETUP_CHAT_QUESTION_LIMIT, calls: SETUP_CHAT_CALL_LIMIT, callsPerQuestion: SETUP_CHAT_CALLS_PER_QUESTION })
       if (!question) return c.json({ error: "You've reached the question limit for this reading.", code: "limit" }, 429)
       try {

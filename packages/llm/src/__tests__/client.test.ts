@@ -362,7 +362,7 @@ describe("createLLMModel cancellation", () => {
 
     await expect(llm.generateObject({ schema, messages, maxRetries: 1, log: { taskType: "test", promptName: "p" } })).rejects.toThrow()
     expect(entries).toHaveLength(1)
-    expect(entries[0]).toMatchObject({ success: false, cacheHit: false, attempt: 0 })
+    expect(entries[0]).toMatchObject({ success: false, cancelled: true, cacheHit: false, attempt: 0 })
     expect(entries[0]!.validationErrors[0]).toMatch(/^Cancelled: /)
   })
 
