@@ -29,7 +29,7 @@ const { StoryboardLandingPage } = await import("./StoryboardLandingPage")
 const { TooltipProvider } = await import("@/components/ui/tooltip")
 const protectedPage = { node: "page-sectioning", itemId: "pg003", version: 7, pageNumber: 3, renderingVersion: 9, renderTreeVersion: 2, sectioningInputSignature: "a".repeat(64) }
 let client: QueryClient
-beforeEach(() => { vi.clearAllMocks(); state.provider = true; state.config.merged.default_render_strategy = ""; state.completed = false; state.running = false; state.pages = [{ pageId: "pg003" }]; vi.mocked(api.getStepStatus).mockResolvedValue({ protectedWork: [protectedPage] } as never); client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }) })
+beforeEach(() => { vi.clearAllMocks(); state.provider = true; state.config.merged.default_render_strategy = ""; state.completed = false; state.running = false; state.pages = [{ pageId: "pg003" }]; vi.mocked(api.getStepStatus).mockResolvedValue({ protectedWork: [protectedPage], storyboardProtection: { pages: [], layoutSwitch: false, workCount: 0, inputReceipt: "a".repeat(64), configurationReceipt: "b".repeat(64), targetLayout: "fixed" } } as never); client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }) })
 afterEach(() => { cleanup(); client.clear() })
 function mount() {
   const tree = (book: string) => <QueryClientProvider client={client}><TooltipProvider><StoryboardLandingPage bookLabel={book} /></TooltipProvider></QueryClientProvider>
@@ -51,6 +51,7 @@ it("allows a credential-free fixed Storyboard click only when Sectioning is alre
   show()
   await waitFor(() => expect(button().disabled).toBe(false))
   fireEvent.click(button())
+  expect(screen.queryByRole("dialog")).toBeNull() // no new warning for first generation
   await waitFor(() => expect(state.queue).toHaveBeenCalledWith(expect.objectContaining({ fromStage: "storyboard", toStage: "storyboard" })))
   state.config.merged.default_render_strategy = ""
   show()
@@ -82,7 +83,7 @@ it.each(["book", "range"])("drops combined-run consent if its %s changes", async
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
   expect(state.queue).not.toHaveBeenCalled()
 })
-it("does not run on a failed protected-work read; ordinary Storyboard-only remains available", async () => {
+it("does not run when protection is unavailable, including Storyboard-only", async () => {
   vi.mocked(api.getStepStatus).mockRejectedValue(new Error("Status unavailable"))
   const show = mount()
   await screen.findByText("Status unavailable")
@@ -90,5 +91,5 @@ it("does not run on a failed protected-work read; ordinary Storyboard-only remai
   expect(state.queue).not.toHaveBeenCalled()
   state.completed = true; show()
   fireEvent.click(screen.getByRole("button", { name: "Run Storyboard" }))
-  await waitFor(() => expect(state.queue).toHaveBeenCalledWith(expect.objectContaining({ fromStage: "storyboard", toStage: "storyboard" })))
+  expect(state.queue).not.toHaveBeenCalled()
 })

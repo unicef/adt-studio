@@ -1,3 +1,5 @@
+import { protectImportedStoryboard } from "@adt/pipeline"
+import { WebRenderingOutput } from "@adt/types"
 import { insertNodeVersion, readIdentityHistory, importHistoryReservations, historyBookId } from "@adt/storage"
 import fs from "node:fs"
 import os from "node:os"
@@ -842,13 +844,18 @@ function mergeAdmittedPart(
       for (const r of targetDb.all(
         "SELECT node, item_id, MAX(version) AS mv FROM node_data GROUP BY node, item_id",
       ) as Array<{ node: string; item_id: string; mv: number | null }>) {
-        maxVersions.set(`${r.node} ${r.item_id}`, r.mv ?? 0)
+        maxVersions.set(`${r.node}\0${r.item_id}`, r.mv ?? 0)
       }
       for (const row of perPageNodes) {
-        const key = `${row.node} ${row.item_id}`
+        const key = `${row.node}\0${row.item_id}`
         const nextVersion = (maxVersions.get(key) ?? 0) + 1
         maxVersions.set(key, nextVersion)
-        insertNodeVersion(targetDb, row.node, row.item_id, nextVersion, row.data, "part-import")
+        // Intentional page import is a trust boundary. Keep the source archive
+        // and history intact; only the newly accepted current projection gets
+        // conservative provenance, even if incoming bytes claim AI/merge.
+        const importedRendering = row.node === "web-rendering" && row.data !== null ? WebRenderingOutput.safeParse(JSON.parse(row.data)) : null
+        const data = importedRendering?.success ? JSON.stringify(protectImportedStoryboard(importedRendering.data)) : row.data
+        insertNodeVersion(targetDb, row.node, row.item_id, nextVersion, data, "part-import")
         targetDb.run(
           `INSERT INTO node_current (node, item_id, version) VALUES (?, ?, ?)
            ON CONFLICT (node, item_id) DO UPDATE SET version = excluded.version`,

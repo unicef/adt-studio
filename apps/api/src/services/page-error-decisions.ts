@@ -34,6 +34,8 @@ export interface PageErrorDecisions {
    *  policy. Called at run end (success/error) and cancel. Defaults to "stop". */
   clearForRun(label: string, action?: PageErrorAction): void
   skipPages(label: string, pageIds: string[]): boolean
+  /** Forget an already accepted page without waking any render listener. */
+  clearSkippedPage(label: string, pageId: string): void
   isPageSkipped(label: string, pageId: string): boolean
   getSkippedPages(label: string): string[]
   openPageSkips(label: string): void
@@ -211,6 +213,10 @@ export function createPageErrorDecisions(
         for (const pageId of requested) listener(pageId)
       }
       return true
+    },
+
+    clearSkippedPage(label: string, pageId: string): void {
+      skippedPages.get(label)?.delete(pageId)
     },
 
     isPageSkipped(label: string, pageId: string): boolean {

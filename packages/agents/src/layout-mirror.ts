@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto"
 import { z } from "zod"
 import type { Storage } from "@adt/storage"
 import { WebRenderingOutput, PageSectioningOutput } from "@adt/types"
-import { withSourceGenerationTracking, putSourceNodeData, stampRenderedOwner, resolveRenderedSection, withLegacyRenderingOwnership } from "@adt/pipeline"
+import { withSourceGenerationTracking, putSourceNodeData, stampStoryboardRendering, storyboardContentEqual, inputSignature, stampRenderedOwner, resolveRenderedSection, withLegacyRenderingOwnership } from "@adt/pipeline"
 import { createLLMModel } from "@adt/llm"
 import type { AgentCredentials } from "./credentials.js"
 import { buildSectioningSectionFromHtml } from "./tools/build-sectioning.js"
@@ -260,8 +260,9 @@ export async function mirrorLayout(
         if (storage.getLatestNodeData("web-rendering", target.pageId)?.version !== renderingVersion || storage.getLatestNodeData("page-sectioning", target.pageId)?.version !== sectioningVersion) {
           throw new Error("Section changed while mirroring. Refresh before trying again.")
         }
-        putSourceNodeData(storage, "page-sectioning", target.pageId, updatedSectioning)
-        return putSourceNodeData(storage, "web-rendering", target.pageId, updated)
+        if (inputSignature(sectioning.sections) !== inputSignature(updatedSectioning.sections)) putSourceNodeData(storage, "page-sectioning", target.pageId, updatedSectioning)
+        if (storyboardContentEqual(rendering, updated)) return renderingVersion
+        return putSourceNodeData(storage, "web-rendering", target.pageId, stampStoryboardRendering(rendering, updated, { kind: "assistant", scope: "section" }))
       })
       results.push({
         ...target,

@@ -198,3 +198,33 @@ it("replaces an HTML error page with the status message and keeps the status", a
     expect(error.message).not.toContain("<html")
   } finally { vi.unstubAllGlobals() }
 })
+
+
+it("sends only the admitted endpoint fields from a merge continuation", async () => {
+  const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async url => new Response(JSON.stringify(String(url).endsWith("/providers") ? { providers: [], defaults: {} } : { taskId: "test", status: "submitted" }), { status: 200, headers: { "Content-Type": "application/json" } }))
+  const continuation = { pageId: "p1", sectionIds: ["p1_sec001"], origin: { kind: "merge-render" as const, scope: "section" as const }, consent: { action: "merge-render" as const, inputReceipt: "a".repeat(64), pages: [], sectionIds: ["p1_sec001"], operationId: "99bec1b9-9598-4f6a-8e29-46a7fbf67773" } }
+  await api.reRenderPage("book", "p1", "", 0, undefined, continuation)
+  const call = fetchSpy.mock.calls.find(([url]) => String(url).includes("/re-render"))!
+  expect(JSON.parse(String(call[1]?.body))).toEqual({ origin: continuation.origin, consent: continuation.consent })
+  fetchSpy.mockRestore()
+})
+
+it("SB-AC-6.3: serializes typed and automatic rendering instructions separately without a legacy prompt", async () => {
+  const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async url => new Response(JSON.stringify(String(url).endsWith("/providers") ? { providers: [], defaults: {} } : { taskId: "test", status: "submitted" }), { status: 200, headers: { "Content-Type": "application/json" } }))
+  try {
+    const origin = { kind: "section-rerender" as const, scope: "section" as const, userInstruction: "Make this shorter", automaticInstruction: "Keep saved styles" }
+    await api.reRenderPage("book", "p1", "", 0, undefined, { origin, targetSectionId: "p1_sec001" })
+    const call = fetchSpy.mock.calls.find(([url]) => String(url).includes("/re-render"))!
+    expect(JSON.parse(String(call[1]?.body))).toEqual({ origin, targetSectionId: "p1_sec001" })
+  } finally { fetchSpy.mockRestore() }
+})
+
+
+describe("same-run page resume error mapping", () => {
+  afterEach(() => vi.unstubAllGlobals())
+  it("uses the existing localized preservation message for a refused admission", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => new Response(JSON.stringify({ code: "STORYBOARD_INPUT_CHANGED", error: "STORYBOARD_INPUT_CHANGED: Saved content changed" }), { status: 409, headers: { "Content-Type": "application/json" } })))
+    await expect(api.resumePages("fixture", ["p1"])).rejects.toMatchObject({ status: 409, code: "STORYBOARD_INPUT_CHANGED" })
+    await expect(api.resumePages("fixture", ["p1"])).rejects.toThrow("Storyboard inputs changed or the requested scope is incompatible with this layout. Refresh the saved content and render the affected pages again.")
+  })
+})

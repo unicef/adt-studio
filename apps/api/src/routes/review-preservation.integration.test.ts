@@ -313,6 +313,13 @@ it("migrates repeated legacy activity IDs only on the saved page", async () => {
   const previousOther = storage.getLatestNodeData("web-rendering", "pg002")
   storage.close()
   expect((await send("pages/pg001/rendering", legacy)).status).toBe(200)
+  const unchanged = db()
+  expect(unchanged.getLatestNodeData("web-rendering", "pg001")!.data).toEqual(legacy)
+  unchanged.close()
+  // Normalization is persisted with an effective edit, never as no-op churn.
+  const edited = structuredClone(legacy)
+  edited.sections[0].html = edited.sections[0].html.replace("<section ", '<section style="color:blue" ')
+  expect((await send("pages/pg001/rendering", edited)).status).toBe(200)
   const reopened = db()
   const saved = reopened.getLatestNodeData("web-rendering", "pg001")!.data as WebRenderingOutput
   expect(saved.sections[0].html.match(/data-id="pg001_sec001__activity_gen_1"/g)).toHaveLength(2)

@@ -9,7 +9,7 @@ import {
   readSectioningLifecycle, writeSectioningLifecycle, SECTIONING_JOURNAL,
 } from "@adt/storage"
 import { PIPELINE } from "@adt/types"
-import { createStoryboardPublication, sectioningInvalidationSteps, loadBookConfig, activeSectioningPages, prepareSectioningRun } from "@adt/pipeline"
+import { readStoryboardProtection, createStoryboardPublication, sectioningInvalidationSteps, loadBookConfig, activeSectioningPages, prepareSectioningRun } from "@adt/pipeline"
 import { getBook, getBookConfig, updateBookConfig } from "./book-service.js"
 import { createBookRoutes } from "../routes/books.js"
 import { errorHandler } from "../middleware/error-handler.js"
@@ -25,6 +25,14 @@ let globalConfig: string
 const label = "sample"
 const value = (count = 1) => ({ reasoning: "manual", sections: Array.from({ length: count }, (_, n) => ({ sectionId: `pg002_sec${n + 8}`, sectionType: "text", backgroundColor: "white", textColor: "black", pageNumber: 2, isPruned: false, nodes: [] })) })
 const config = (mode: string) => ({ page_sectioning: { mode } })
+// These publication/rollback tests intentionally replace protected fixtures;
+// obtain real consent and stage valid owned output rather than bypassing A1.
+const publicationFor = (s: ReturnType<typeof createBookStorage>) => {
+  const state = readStoryboardProtection(s, label, root, globalConfig)
+  return createStoryboardPublication(s, label, root, globalConfig, { consent: { action: "stage", inputReceipt: state.inputReceipt, pages: state.pages.filter(p => p.exists), sectionIds: [] } })
+}
+const generated = (s: ReturnType<typeof createBookStorage>, pageId: string, text: string) => ({ sections: (s.getLatestNodeData("page-sectioning", pageId)!.data as ReturnType<typeof value>).sections.map((section, sectionIndex) => ({ sectionIndex, sectionType: section.sectionType, sectionId: section.sectionId, reasoning: "generated", html: `<section data-section-id="${section.sectionId}">${text}</section>` })) })
+
 const snapshot = () => {
   const db = openBookDb(path.join(dir, `${label}.db`))
   try { return ["pages", "node_data", "node_current", "images", "sign_language_videos"].map((table) => db.all(`SELECT * FROM ${table}`)) } finally { db.close() }
@@ -346,8 +354,8 @@ describe("SPEC-0003 persisted data and publication", () => {
     const s = createBookStorage(label, root)
     s.setCurrentNodeVersion("page-sectioning", "pg002", 2)
     writeSectioningLifecycle(dir, "dynamic", true)
-    const publication = createStoryboardPublication(s, label, root, globalConfig)
-    publication.storage.putNodeData("web-rendering", "pg002", { sections: [{ html: "new" }] })
+    const publication = publicationFor(s)
+    publication.storage.putNodeData("web-rendering", "pg002", generated(s, "pg002", "new"))
     if (target === "config") fs.writeFileSync(globalConfig, "structure_types: {}\nrole_types: {}\nediting_language: fr\n")
     else if (target === "sectioning") s.putNodeData("page-sectioning", "pg002", value())
     else if (target === "rollback") s.setCurrentNodeVersion("page-sectioning", "pg002", 1)
@@ -373,9 +381,9 @@ describe("SPEC-0003 persisted data and publication", () => {
     writeSectioningLifecycle(dir, "dynamic", true)
     const before = snapshot()
     const oldRuns = runs()
-    const publication = createStoryboardPublication(s, label, root, globalConfig)
-    publication.storage.putNodeData("web-rendering", "pg002", { sections: [{ html: "first staged page" }] })
-    publication.storage.putNodeData("web-rendering", "pg007", { sections: [{ html: "second staged page" }] })
+    const publication = publicationFor(s)
+    publication.storage.putNodeData("web-rendering", "pg002", generated(s, "pg002", "first staged page"))
+    publication.storage.putNodeData("web-rendering", "pg007", generated(s, "pg007", "second staged page"))
     db.exec("CREATE TRIGGER fail_render_publication BEFORE INSERT ON node_data WHEN NEW.node = 'web-rendering' AND NEW.item_id = 'pg007' BEGIN SELECT RAISE(ABORT, 'injected render failure'); END")
     try {
       expect(() => publication.publish()).toThrow("injected render failure")
@@ -392,13 +400,18 @@ describe("SPEC-0003 persisted data and publication", () => {
     const packaged = await createPackageRoutes(root, path.resolve("assets/adt"), globalConfig).request(`/books/${label}/package-adt`, { method: "POST" })
     expect(packaged.status, await packaged.clone().text()).toBe(200)
     expect(getBook(label, root).completedStages).toContain("preview")
-    const publication = createStoryboardPublication(s, label, root, globalConfig)
-    publication.storage.putNodeData("web-rendering", "pg002", { sections: [{ html: "new" }] })
+    const retainedPackage = fs.readFileSync(path.join(dir, "adt", "pg002_sec8.html"))
+    const publication = publicationFor(s)
+    publication.storage.putNodeData("web-rendering", "pg002", generated(s, "pg002", "new"))
     publication.publish()
     expect(s.getAllNodeVersions("web-rendering", "pg002")).toHaveLength(2)
     expect(s.getLatestNodeData("image-captioning", "book")?.data).toEqual({ manual: "retained" })
     expect(s.getStepRuns().some((run) => run.step === "image-captioning")).toBe(true)
-    expect(getBook(label, root).completedStages).not.toContain("preview")
+    // Preview completeness is owned-page membership, separately from freshness.
+    // This valid replacement keeps that membership and the retained bundle.
+    expect(getBook(label, root).completedStages).toContain("preview")
+    expect(fs.readFileSync(path.join(dir, "adt", "pg002_sec8.html"))).toEqual(retainedPackage)
+    expect(s.getLatestNodeData("web-rendering", "pg002")?.data).toMatchObject({ sections: [expect.objectContaining({ html: expect.stringContaining(">new</section>") }), expect.anything()] })
     expect(fs.existsSync(path.join(dir, "adt"))).toBe(true)
     s.close()
   })

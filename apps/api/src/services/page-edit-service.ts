@@ -1,3 +1,5 @@
+import { readStoryboardProtection, assertStoryboardRenderRequest } from "@adt/pipeline"
+import type { StoryboardRenderOrigin, StoryboardConsent, StoryboardRenderRequest } from "@adt/types"
 import { isFixedLayoutBook } from "@adt/pipeline"
 import { HTTPException } from "hono/http-exception"
 import { renderedSectionId, resolveRenderedSection, withLegacyRenderingOwnership } from "@adt/pipeline"
@@ -19,6 +21,9 @@ import { loadStyleguideContent } from "./styleguide.js"
 export interface ReRenderOptions {
   label: string
   pageId: string
+  targetSectionId?: string
+  origin?: StoryboardRenderOrigin
+  consent?: StoryboardConsent
   sectionIndex?: number
   /** Optional user prompt/instructions to guide the LLM during re-render */
   prompt?: string
@@ -176,6 +181,42 @@ export function findInventedImages(originalHtml: string, editedHtml: string): st
   return [...invented]
 }
 
+/** Capture/validate before enqueue; the worker repeats this against the frozen
+ * client consent, and the publication transaction compares the same receipts. */
+export function prepareStoryboardRenderRequests(storage: ReturnType<typeof createBookStorage>, options: ReRenderOptions[]): StoryboardRenderRequest[] {
+  if (!options.length) return []
+  const { label, booksDir, configPath } = options[0]
+  const snapshot = readStoryboardProtection(storage, label, booksDir, configPath, options[0].promptsDir)
+  const outside = options.filter(item => !snapshot.pages.some(p => p.pageId === item.pageId)).map(item => item.pageId)
+  if (outside.length) throw new SectioningSafetyError("STORYBOARD_PAGE_OUTSIDE_WINDOW", `${outside.slice(0, 20).join(", ")}; total=${outside.length}`)
+  const requests: StoryboardRenderRequest[] = options.map(item => {
+    if (item.prompt?.trim()) throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Legacy prompt is not accepted; send instructions on an explicit rendering operation.")
+    let sourceData: unknown
+    try { sourceData = storage.getLatestNodeData("page-sectioning", item.pageId)?.data }
+    catch (error) { if (!(error instanceof SyntaxError)) throw error }
+    const source = PageSectioningOutput.safeParse(sourceData)
+    const owner = item.sectionIndex === undefined ? undefined : source.success ? source.data.sections[item.sectionIndex]?.sectionId : undefined
+    if (item.sectionIndex !== undefined && !owner) throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Section ownership is unavailable.")
+    const request = { pageId: item.pageId, origin: item.origin ?? { kind: item.sectionIndex === undefined ? "stage" as const : "automatic" as const, scope: item.sectionIndex === undefined ? "page" as const : "section" as const }, sectionIds: owner ? [owner] : [], consent: item.consent }
+    if (item.targetSectionId && owner !== item.targetSectionId) throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "The section owner changed.")
+    if (request.origin.kind === "unprune" && (!item.targetSectionId || !owner)) throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "A missing-section fill requires its stable owner.")
+    if (request.origin.kind === "unprune" && !request.consent) {
+      if (!owner) throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "A missing-section fill requires its stable owner.")
+      const page = snapshot.pages.find(p => p.pageId === item.pageId)
+      if (!page) throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "The page is unavailable.")
+      request.consent = { action: "unprune", inputReceipt: snapshot.inputReceipt, pages: [page], sectionIds: [owner] }
+    }
+    assertStoryboardRenderRequest(storage, snapshot, request)
+    if (request.origin.kind === "unprune") {
+      // Optional client evidence must match before using freshly captured
+      // server state. This does not turn stale consent into new authority.
+      request.consent = { action: "unprune", inputReceipt: snapshot.inputReceipt, pages: [snapshot.pages.find(p => p.pageId === item.pageId)!], sectionIds: request.sectionIds }
+    }
+    return request
+  })
+  return requests
+}
+
 export async function reRenderPage(options: ReRenderOptions): Promise<ReRenderResult> {
   return (await reRenderPages([options]))[0]
 }
@@ -187,7 +228,8 @@ export async function reRenderPages(options: ReRenderOptions[]): Promise<ReRende
   return withBookWriter(resolveBookPaths(label, booksDir).bookDir, async () => {
     const storage = createBookStorage(label, booksDir)
     try {
-      const publication = createStoryboardPublication(storage, label, booksDir, configPath)
+      const requests = prepareStoryboardRenderRequests(storage, options)
+      const publication = createStoryboardPublication(storage, label, booksDir, configPath, { promptsDir: options[0].promptsDir, requests })
       const pages = new Set(publication.storage.getPages().map((page) => page.pageId))
       const outside = options.filter(item => !pages.has(item.pageId)).map(item => item.pageId)
       if (outside.length) throw new SectioningSafetyError("STORYBOARD_PAGE_OUTSIDE_WINDOW", `${outside.slice(0, 20).join(", ")}; total=${outside.length}`)
@@ -196,12 +238,12 @@ export async function reRenderPages(options: ReRenderOptions[]): Promise<ReRende
         if (options.some((item) => item.sectionIndex !== undefined)) {
           throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "A fixed-layout page must be re-rendered as a whole. Existing output is kept.")
         }
-        if (options.some((item) => item.prompt?.trim())) {
+        if (options.some((item) => (item.prompt?.trim() || item.origin?.userInstruction?.trim() || item.origin?.automaticInstruction?.trim()))) {
           throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Fixed-layout rendering uses extracted positioned content and cannot apply an LLM prompt. Existing output is kept.")
         }
         const pageIds = options.map((item) => item.pageId)
         const unavailable: string[] = []
-        await processFixedLayoutPages(publication.storage, `/api/books/${label}/images`, pageIds, {
+        await processFixedLayoutPages({ ...publication.storage, getPages: () => publication.activePages }, `/api/books/${label}/images`, pageIds, {
           onPage: (id) => publication.publishPage(id),
           onUnavailable: (id) => unavailable.push(id),
         })
@@ -236,7 +278,8 @@ export async function reRenderPages(options: ReRenderOptions[]): Promise<ReRende
 async function reRenderAdmittedPage(
   options: ReRenderOptions, publication: ReturnType<typeof createStoryboardPublication>,
 ): Promise<string[]> {
-  const { label, pageId, sectionIndex, prompt, booksDir, promptsDir, webAssetsDir, configPath, credentials } = options
+  const { label, pageId, sectionIndex, booksDir, promptsDir, webAssetsDir, configPath, credentials } = options
+  const prompt = [options.origin?.automaticInstruction, options.origin?.userInstruction].map(text => text?.trim()).filter(Boolean).join("\n\n") || undefined
 
   const storage = publication.storage
   let visualRefinement: VisualRefinementDeps | undefined

@@ -2226,6 +2226,12 @@ msgstr "уже є"
 msgid "Also delete the sharing service and every shared book from my Cloudflare account"
 msgstr "Також видалити службу спільного доступу та всі книги у спільному доступі з мого облікового запису Cloudflare"
 
+msgid "Also regenerate pages edited manually"
+msgstr "Також згенерувати заново сторінки, відредаговані вручну"
+
+msgid "Also regenerate pages made before edits were tracked"
+msgstr "Також згенерувати заново сторінки, створені до початку відстеження змін"
+
 msgid "Also used by {readerNames} unless that provider has its own key."
 msgstr "Також використовується для {readerNames}, якщо для цього постачальника не задано власного ключа."
 
@@ -2459,11 +2465,18 @@ msgid "Are there labelled pictures, like maps or diagrams?"
 msgstr "Чи є зображення з підписами, як-от карти чи схеми?"
 
 #. placeholder {0}: confirmMerge?.label ?? ""
-msgid "Are you sure you want to {0}? This action cannot be undone."
-msgstr "Ви впевнені, що хочете {0}? Цю дію неможливо скасувати."
+msgid "Are you sure you want to {0}?"
+msgstr "Ви впевнені, що хочете {0}?"
+
+#. placeholder {0}: confirmMerge?.label ?? ""
+#~ msgid "Are you sure you want to {0}? This action cannot be undone."
+#~ msgstr "Ви впевнені, що хочете {0}? Цю дію неможливо скасувати."
 
 msgid "Are you sure you want to {label}? This action cannot be undone."
 msgstr "Ви впевнені, що хочете {label}? Цю дію неможливо скасувати."
+
+msgid "Are you sure you want to {mergeAction}?"
+msgstr "Ви впевнені, що хочете {mergeAction}?"
 
 msgid "Are you sure you want to delete"
 msgstr "Ви впевнені, що хочете видалити книгу"
@@ -2927,8 +2940,11 @@ msgstr "І те, й інше"
 msgid "Both pages lose their rendering and will be re-rendered automatically."
 msgstr "Обидві сторінки втратять верстку, і їх буде автоматично зверстано знову."
 
-msgid "Both pages lose their rendering. Without an API key they cannot be re-rendered, so the Storyboard will need re-running."
-msgstr "Обидві сторінки втратять верстку. Без ключа API зверстати їх знову неможливо, тож доведеться знову запустити етап «Розкадрування»."
+msgid "Both pages lose their rendering. Run Storyboard to render them again. Previous versions stay in history."
+msgstr "Обидві сторінки втратять своє відображення. Запустіть розкадрування, щоб створити його знову. Попередні версії залишаться в історії."
+
+#~ msgid "Both pages lose their rendering. Without an API key they cannot be re-rendered, so the Storyboard will need re-running."
+#~ msgstr "Обидві сторінки втратять верстку. Без ключа API зверстати їх знову неможливо, тож доведеться знову запустити етап «Розкадрування»."
 
 msgid "Both times I read the book, I came to this answer."
 msgstr "Обидва мої прочитання книги привели до цієї відповіді."
@@ -5005,6 +5021,9 @@ msgstr "Кожен етап виконується у вашій бібліот�
 
 msgid "Earlier"
 msgstr "Раніша"
+
+msgid "Earlier generated versions exist, but none can be safely restored with this page’s current sections and layout."
+msgstr "Існують раніше згенеровані версії, але жодну з них не можна безпечно відновити з поточними розділами й макетом цієї сторінки."
 
 msgid "Earlier stages haven't run yet"
 msgstr "Попередні етапи ще не виконано"
@@ -8856,6 +8875,9 @@ msgstr "Сторінок не знайдено"
 msgid "No pages in this book yet."
 msgstr "У цій книзі ще немає сторінок."
 
+msgid "No pages will be regenerated with these choices."
+msgstr "З цими параметрами жодну сторінку не буде згенеровано заново."
+
 msgid "No parts shared with you"
 msgstr "З вами не поділилися жодною частиною"
 
@@ -9739,6 +9761,9 @@ msgstr "Інші елементи"
 msgid "Other options"
 msgstr "Інші варіанти"
 
+msgid "Other sections keep their edits. Previous versions stay in history."
+msgstr "Зміни в інших розділах зберігаються. Попередні версії залишаються в історії."
+
 msgid "Other stages may need attention"
 msgstr "Інші етапи можуть потребувати уваги"
 
@@ -9933,6 +9958,18 @@ msgstr "Сторінка {pageNum}"
 msgid "Page {pageNumber} · Section {sectionNumber}"
 msgstr "Сторінка {pageNumber} · Секція {sectionNumber}"
 
+msgid "Page {pageNumber} has manual edits. Edits in the sections being merged will be lost."
+msgstr "Сторінка {pageNumber} містить ручні зміни. Зміни в розділах, що об’єднуються, буде втрачено."
+
+msgid "Page {pageNumber} has manual edits. They will be lost."
+msgstr "Сторінка {pageNumber} містить ручні зміни. Їх буде втрачено."
+
+msgid "Page {pageNumber} may have manual edits. Edits in the sections being merged will be lost."
+msgstr "Сторінка {pageNumber} може містити ручні зміни. Зміни в розділах, що об’єднуються, буде втрачено."
+
+msgid "Page {pageNumber} may have manual edits. They will be lost."
+msgstr "Сторінка {pageNumber} може містити ручні зміни. Їх буде втрачено."
+
 msgid "page {shownStr}"
 msgstr "с. {shownStr}"
 
@@ -10088,6 +10125,15 @@ msgstr "Вибрано сторінки {start}–{end}."
 msgid "Pages {start}–{end} of {numPages}"
 msgstr "Сторінки {start}–{end} із {numPages}"
 
+msgid "Pages edited manually"
+msgstr "Сторінки, відредаговані вручну"
+
+msgid "Pages edited manually and pages made before edits were tracked are kept unless you choose to regenerate them."
+msgstr "Сторінки, відредаговані вручну, і сторінки, створені до початку відстеження змін, зберігаються, якщо ви не виберете їх повторну генерацію."
+
+msgid "Pages edited manually: {pageNumbers}"
+msgstr "Сторінки, відредаговані вручну: {pageNumbers}"
+
 msgid "Pages have questions, blanks, matching or tick boxes for the reader."
 msgstr "На сторінках є запитання, пропуски, завдання на відповідність або прапорці для читача."
 
@@ -10099,6 +10145,12 @@ msgstr "Сторінки у вибраному діапазоні"
 
 msgid "Pages in this part"
 msgstr "Сторінок у цій частині"
+
+msgid "Pages made before edits were tracked"
+msgstr "Сторінки, створені до початку відстеження змін"
+
+msgid "Pages made before edits were tracked: {count}"
+msgstr "Сторінки, створені до початку відстеження змін: {count}"
 
 msgid "Pages mix reading and exercises."
 msgstr "На сторінках поєднано текст для читання і вправи."
@@ -10581,6 +10633,9 @@ msgstr "Попередні сторінки"
 msgid "Previous slide"
 msgstr "Попередній слайд"
 
+msgid "Previous versions stay in history."
+msgstr "Попередні версії залишаються в історії."
+
 msgid "Previously uploaded videos"
 msgstr "Раніше завантажені відео"
 
@@ -10871,8 +10926,8 @@ msgstr "Запакувати ADT знову"
 msgid "Re-render"
 msgstr "Зверстати знову"
 
-msgid "Re-render (your edits will be preserved)"
-msgstr "Зверстати знову (ваші зміни буде збережено)"
+#~ msgid "Re-render (your edits will be preserved)"
+#~ msgstr "Зверстати знову (ваші зміни буде збережено)"
 
 msgid "Re-render failed"
 msgstr "Не вдалося зверстати знову"
@@ -10880,11 +10935,26 @@ msgstr "Не вдалося зверстати знову"
 msgid "Re-render is disabled for custom activities — it would discard the interactive script. Use \"View HTML source\" or AI edit instead."
 msgstr "Повторна верстка недоступна для власних завдань — вона знищила б інтерактивний скрипт. Натомість скористайтеся пунктом «Переглянути HTML-код» або редагуванням з ШІ."
 
+msgid "Re-render is unavailable for this custom activity. Use ‘View HTML source’ to edit the combined content. Previous versions stay in history."
+msgstr "Повторне відображення недоступне для цієї власної вправи. Скористайтеся «Переглянути HTML-код», щоб редагувати об’єднаний вміст. Попередні версії залишаються в історії."
+
 msgid "Re-render section"
 msgstr "Зверстати секцію знову"
 
 msgid "Re-render this section"
 msgstr "Зверстати цю секцію знову"
+
+msgid "Re-rendering both pages may change the activities' layouts and answer keys."
+msgstr "Повторне відображення обох сторінок може змінити макети вправ і правильні відповіді."
+
+msgid "Re-rendering both pages will discard custom activities' interactive grading scripts. To keep them, edit via \"View HTML source\" instead of merging."
+msgstr "Повторне відображення обох сторінок видалить сценарії інтерактивного оцінювання власних вправ. Щоб зберегти їх, редагуйте через «Переглянути HTML-код» замість об’єднання."
+
+msgid "Re-rendering the combined section may change the activity's layout and answer key."
+msgstr "Повторне відображення об’єднаного розділу може змінити макет вправи й правильні відповіді."
+
+msgid "Re-rendering the combined section will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
+msgstr "Повторне відображення об’єднаного розділу видалить сценарій інтерактивного оцінювання власної вправи. Щоб зберегти його, редагуйте через «Переглянути HTML-код» замість об’єднання."
 
 msgid "Re-rendering..."
 msgstr "Повторна верстка..."
@@ -12316,6 +12386,9 @@ msgstr "Перегляд секції"
 msgid "Section pruned from flow"
 msgstr "Секцію вилучено з книги"
 
+msgid "Section Re-render is unavailable for this content. Review saved versions in version history."
+msgstr "Повторне відображення розділу недоступне для цього вмісту. Перегляньте збережені версії в історії версій."
+
 msgid "Section Types"
 msgstr "Типи секцій"
 
@@ -12342,6 +12415,9 @@ msgstr "Промпт поділу на секції"
 
 msgid "Sectioning Reasoning"
 msgstr "Обґрунтування поділу на секції"
+
+msgid "Sectioning source is missing for pages {pages}. Run Sectioning first, then re-run Storyboard. Saved Storyboard stays unchanged."
+msgstr "Для сторінок {pages} немає вихідного вмісту поділу на секції. Спочатку виконайте поділ на секції, а потім повторно запустіть розкадрування. Збережене розкадрування залишиться незмінним."
 
 msgid "Sectioning starts from extracted PDF pages"
 msgstr "Етап «Поділ на секції» починається з видобутих сторінок PDF"
@@ -13602,6 +13678,9 @@ msgstr "Увімкнути темну тему"
 msgid "Switch to light theme"
 msgstr "Увімкнути світлу тему"
 
+msgid "Switching layout rebuilds every page in this book's active page range. All pages are replaced only after the complete rebuild succeeds."
+msgstr "Зміна макета перебудовує кожну сторінку в активному діапазоні цієї книги. Усі сторінки замінюються лише після успішного завершення повної перебудови."
+
 msgid "Switching presentation failed"
 msgstr "Не вдалося перемкнути подання"
 
@@ -14391,11 +14470,23 @@ msgstr "Збережений вміст змінився. Вашу чернет�
 msgid "The saved translation review is stale. Run Review again for the visible translations."
 msgstr "Збережена перевірка перекладу застаріла. Знову запустіть перевірку видимих перекладів."
 
+#~ msgid "The section could not be updated or rendered. Reload the page and try again. Saved content stays in history."
+#~ msgstr "Не вдалося оновити або зверстати розділ. Перезавантажте сторінку й спробуйте ще раз. Збережений вміст залишається в історії."
+
+msgid "The section update did not finish. Reload the page to review its saved content and version history."
+msgstr "Оновлення розділу не завершено. Перезавантажте сторінку, щоб переглянути збережений вміст та історію версій."
+
 msgid "The section was edited after conversion — use \"Rebuild from page\" to refresh the steps."
 msgstr "Секцію змінено після перетворення — натисніть «Перебудувати зі сторінки», щоб оновити кроки."
 
-msgid "The sections will be combined locally. Without an API key, the Storyboard will need re-running to regenerate the combined section."
-msgstr "Секції буде об'єднано локально. Без ключа API доведеться знову запустити етап «Розкадрування», щоб згенерувати об'єднану секцію знову."
+msgid "The sections were combined, but re-rendering failed. Use Re-render on the combined section to try again. Previous versions stay in history."
+msgstr "Розділи об’єднано, але повторне відображення не вдалося. Скористайтеся повторним відображенням об’єднаного розділу, щоб спробувати знову. Попередні версії залишаються в історії."
+
+msgid "The sections will be combined locally. When a provider is available, use Re-render on the combined section."
+msgstr "Розділи буде об’єднано локально. Коли постачальник буде доступний, скористайтеся повторним відображенням об’єднаного розділу."
+
+#~ msgid "The sections will be combined locally. Without an API key, the Storyboard will need re-running to regenerate the combined section."
+#~ msgstr "Секції буде об'єднано локально. Без ключа API доведеться знову запустити етап «Розкадрування», щоб згенерувати об'єднану секцію знову."
 
 msgid "The setup stopped before it finished. Nothing was lost — trying again continues from where it stopped."
 msgstr "Налаштування зупинилося до завершення. Нічого не втрачено — повторна спроба продовжить із того місця, де воно зупинилося."
@@ -14556,8 +14647,8 @@ msgstr "Ці функції покращують доступ для людей 
 msgid "These keys are shared with Settings → AI providers and apply to every book."
 msgstr "Ці ключі спільні з розділом «Налаштування → Постачальники ШІ» й застосовуються до всіх книг."
 
-msgid "These pages come from an imported ADT export. Edit them here; regenerating Storyboard is off so it can’t overwrite them."
-msgstr "Ці сторінки взято з імпортованого експорту ADT. Редагуйте їх тут; повторне генерування розкадрування вимкнено, щоб воно не перезаписало їх."
+#~ msgid "These pages come from an imported ADT export. Edit them here; regenerating Storyboard is off so it can’t overwrite them."
+#~ msgstr "Ці сторінки взято з імпортованого експорту ADT. Редагуйте їх тут; повторне генерування розкадрування вимкнено, щоб воно не перезаписало їх."
 
 msgid "These pages have controls a learner can use. Tell ADT Studio what each one is."
 msgstr "На цих сторінках є елементи керування, якими може користуватися учень. Підкажіть ADT Studio, що це за сторінки."
@@ -14822,11 +14913,11 @@ msgstr "Цей експорт ADT зі старої версії неповни�
 msgid "This login has no account the Studio can use. Create an account in Cloudflare, then connect again."
 msgstr "З цим входом не пов'язано жодного облікового запису, який може використовувати Studio. Створіть обліковий запис у Cloudflare, а потім підключіться знову."
 
-msgid "This merges a custom activity. The combined section is re-rendered, which will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
-msgstr "Ви об'єднуєте власне завдання. Об'єднану секцію буде зверстано знову, тому інтерактивний скрипт перевірки відповідей цього завдання буде втрачено. Щоб зберегти його, не об'єднуйте секції, а редагуйте через «Переглянути HTML-код»."
+#~ msgid "This merges a custom activity. The combined section is re-rendered, which will discard the custom activity's interactive grading script. To keep it, edit via \"View HTML source\" instead of merging."
+#~ msgstr "Ви об'єднуєте власне завдання. Об'єднану секцію буде зверстано знову, тому інтерактивний скрипт перевірки відповідей цього завдання буде втрачено. Щоб зберегти його, не об'єднуйте секції, а редагуйте через «Переглянути HTML-код»."
 
-msgid "This merges an activity. The combined section is re-rendered, so the activity's layout and answer key may change."
-msgstr "Ви об'єднуєте завдання. Об'єднану секцію буде зверстано знову, тому макет завдання і ключ відповідей можуть змінитися."
+#~ msgid "This merges an activity. The combined section is re-rendered, so the activity's layout and answer key may change."
+#~ msgstr "Ви об'єднуєте завдання. Об'єднану секцію буде зверстано знову, тому макет завдання і ключ відповідей можуть змінитися."
 
 msgid "This model already has prompt files for every base prompt."
 msgstr "Ця модель уже має файли промптів для кожного базового промпту."
@@ -14846,6 +14937,9 @@ msgstr "Для цього варіанта немає запису в ключі
 msgid "This page changed or a run started. Your edits were kept. Try again."
 msgstr "Ця сторінка змінилася або розпочався запуск. Ваші зміни залишено. Спробуйте ще раз."
 
+msgid "This page has manual edits. Only this section will be replaced. The current version stays in history."
+msgstr "Ця сторінка містить ручні зміни. Буде замінено лише цей розділ. Поточна версія залишиться в історії."
+
 msgid "This page has no captioned images"
 msgstr "На цій сторінці немає зображень з описами"
 
@@ -14855,8 +14949,17 @@ msgstr "Ця сторінка не має вбудованого текстов�
 msgid "This page has no entries to synthesize"
 msgstr "На цій сторінці немає записів для озвучення"
 
+msgid "This page has no rendering and will be re-rendered automatically."
+msgstr "Ця сторінка не має відображення, і його буде створено автоматично."
+
+msgid "This page has no rendering. Run Storyboard to render it again. Previous versions stay in history."
+msgstr "Ця сторінка не має відображення. Запустіть розкадрування, щоб створити його знову. Попередні версії залишаються в історії."
+
 msgid "This page has no sectioning output"
 msgstr "Для цієї сторінки немає результату поділу на секції"
+
+msgid "This page has no Sectioning source. Run Sectioning first, then retry the page. Its saved Storyboard stays unchanged."
+msgstr "Ця сторінка не має вихідного вмісту поділу на секції. Спочатку виконайте поділ на секції, а потім повторіть спробу для сторінки. Її збережене розкадрування залишиться незмінним."
 
 msgid "This page has no simplified text blocks"
 msgstr "На цій сторінці немає спрощених блоків тексту"
@@ -14875,6 +14978,12 @@ msgstr "Цю сторінку ще не перевірено"
 
 msgid "This page is unavailable in the imported archive."
 msgstr "Цієї сторінки немає в імпортованому архіві."
+
+msgid "This page may have manual edits. Only this section will be replaced. The current version stays in history."
+msgstr "Ця сторінка може містити ручні зміни. Буде замінено лише цей розділ. Поточна версія залишиться в історії."
+
+msgid "This page uses fixed layout. To replace it, review the full-page choices in the Storyboard re-run dialog. Previous versions stay in history."
+msgstr "Ця сторінка використовує фіксований макет. Щоб замінити її, перегляньте параметри цілих сторінок у діалозі повторного запуску розкадрування. Попередні версії залишаються в історії."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Цю сторінку було змінено після того, як ви почали редагувати, тож деякі значення тепер не синхронізовано. Ваші зміни не збережено."
@@ -14971,6 +15080,12 @@ msgstr "На всіх сторінках буде відновлено типо�
 
 msgid "This restores the last generated sectioning for this page. Your edited version stays in history. Other pages keep their edits. Replacing this page later requires a separate confirmation."
 msgstr "Буде відновлено останній згенерований поділ цієї сторінки на секції. Ваша відредагована версія залишиться в історії. Зміни на інших сторінках збережуться. Щоб пізніше замінити цю сторінку, знадобиться окреме підтвердження."
+
+msgid "This restores the newest earlier generated Storyboard version of this page. Your edited version stays in history. Other pages keep their edits. This page can be regenerated again."
+msgstr "Це відновлює найновішу з попередніх згенерованих версій розкадрування цієї сторінки. Ваша відредагована версія залишиться в історії. Зміни на інших сторінках зберігаються. Цю сторінку знову можна згенерувати заново."
+
+msgid "This saved Storyboard version cannot be safely restored with this page’s current sections and layout."
+msgstr "Цю збережену версію розкадрування не можна безпечно відновити з поточними розділами й макетом сторінки."
 
 msgid "This screen couldn’t load"
 msgstr "Не вдалося завантажити цей екран"

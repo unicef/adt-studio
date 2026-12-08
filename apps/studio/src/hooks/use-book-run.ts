@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useMemo, useRef, createContext, useContext, useState } from "react"
+import { useEffect, useLayoutEffect, useCallback, useMemo, useRef, createContext, useContext, useState } from "react"
 import { createPagePublicationRefresh } from "./page-publication-refresh"
 import { refreshRunStatus, reconcileRunPublication } from "./run-query-invalidation"
 import { sectioningErrorMessage, needsHistoryRecovery } from "@/lib/sectioning-error"
@@ -50,6 +50,7 @@ export interface StepProgress {
 }
 
 export interface QueueRunOptions {
+  storyboardConsent?: import("@adt/types").StoryboardConsent
   replaceManual?: boolean
   protectedReplacements?: import("@adt/types").AuthoredReplacement[]
   fromStage: string
@@ -139,7 +140,7 @@ export interface BookRunContextValue {
   resolveDecision(decisionId: string, action: "skip" | "stop", applyToAll?: boolean): void
   skippedPageIds: ReadonlySet<string>
   skipPages(pageIds: string[]): void
-  resumePages(pageIds: string[]): void
+  resumePages(pageIds: string[], storyboardConsent?: import("@adt/types").StoryboardConsent): void
 }
 
 const BookRunContext = createContext<BookRunContextValue | null>(null)
@@ -868,7 +869,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
       runChainRef.current = runChainRef.current.then(async () => {
         try {
           // The Studio always opts into interactive page-error handling.
-          await api.runStages(label, apiKey, { fromStage, toStage, renderOnly, pageErrorPolicy: "ask", replaceManual: options.replaceManual, protectedReplacements: options.protectedReplacements, extraction: options.extraction, restorePageIds: options.restorePageIds }, providerCredentials)
+          await api.runStages(label, apiKey, { fromStage, toStage, renderOnly, pageErrorPolicy: "ask", storyboardConsent: options.storyboardConsent, replaceManual: options.replaceManual, protectedReplacements: options.protectedReplacements, extraction: options.extraction, restorePageIds: options.restorePageIds }, providerCredentials)
           if (options.viewAfterStart && window.location.pathname === startedOn) navigate({ to: "/books/$label/$step", params: { label, step: toStage } })
         } catch (error) {
           // The server refused to start (e.g. a model in the run's range has no
@@ -988,26 +989,29 @@ export function useBookRunStatus(label: string): BookRunContextValue {
     [label, queryClient]
   )
 
+  const retryScope = useMemo(() => ({ active: true }), [label])
+  useLayoutEffect(() => { retryScope.active = true; return () => { retryScope.active = false } }, [retryScope])
   const resumePages = useCallback(
-    (pageIds: string[]) => {
+    (pageIds: string[], storyboardConsent?: import("@adt/types").StoryboardConsent) => {
       if (pageIds.length === 0) return
-      const resuming = new Set(pageIds)
-      queryClient.setQueryData<StepStatusResponse>(stepStatusKey(label), (old) =>
-        old ? { ...old, skippedPages: (old.skippedPages ?? []).filter((id) => !resuming.has(id)) } : old
-      )
+      // The saved skip is not cleared optimistically: admission/publication,
+      // rather than the click or the returned plan, determines its state.
       void api.resumePages(label, pageIds).then(
         (restore) => {
+          if (!retryScope.active) return
           if (restore.restored?.length && restore.fromStage && restore.toStage) {
-            queueRun({ fromStage: restore.fromStage, toStage: restore.toStage, apiKey, restorePageIds: restore.restored })
+            queueRun({ fromStage: restore.fromStage, toStage: restore.toStage, apiKey, restorePageIds: restore.restored, storyboardConsent })
           }
+          void queryClient.invalidateQueries({ queryKey: stepStatusKey(label) })
         },
         (error) => {
+          if (!retryScope.active) return
           queryClient.invalidateQueries({ queryKey: stepStatusKey(label) })
           toast.error(error instanceof Error && error.message ? error.message : i18n._(msg`Could not retry the page.`))
         },
       )
     },
-    [label, queryClient, queueRun, apiKey]
+    [label, queryClient, queueRun, apiKey, retryScope]
   )
 
   const polledSkippedPages = data?.skippedPages

@@ -216,6 +216,7 @@ describe("mergePart", () => {
     const source = createBookStorage("raven-part", tmpDir)
     source.putNodeData("page-sectioning", "pg003", { source: "manual", sections: [{ sectionId: "pg003_sec078", nodes: [{ nodeId: "retired_answer" }] }] })
     source.putNodeData("page-sectioning", "pg003", { source: "manual", sections: [{ sectionId: "pg003_sec002", nodes: [] }] })
+    source.putNodeData("web-rendering", "pg003", { source: "ai", renderTreeVersion: 1, sections: [], mergeState: { operationId: "99bec1b9-9598-4f6a-8e29-46a7fbf67773", pageIds: ["pg003", "pg004"], scope: "page", sectionIds: [] } })
     source.putNodeData("quiz-generation", "book", { quizzes: [{ quizId: "q099", options: [{ optionId: "retired_option" }] }] })
     source.putNodeData("page-sectioning", "pg004", { sections: [{ sectionId: "pg004_sec088", nodes: [{ nodeId: "retired_page_answer" }] }] })
     source.deletePage("pg004")
@@ -230,6 +231,7 @@ describe("mergePart", () => {
       expect(collectSpentContentIds(target).has("retired_page_answer")).toBe(true)
       expect(collectSpentSectionIds(target, "pg004")).toContain("pg004_sec088")
       expect(target.getLatestNodeData("page-sectioning", "pg004")).toBeNull()
+      expect(target.getLatestNodeData("web-rendering", "pg003")?.data).toEqual({ imported: true, sections: [] })
       expect(target.getLatestNodeData("quiz-generation", "book")).toBeNull()
       expect(target.getLatestNodeData("page-sectioning", "pg003")?.data).toEqual({ source: "manual", sections: [{ sectionId: "pg003_sec002", nodes: [] }] })
     } finally { target.close() }

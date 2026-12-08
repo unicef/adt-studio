@@ -1,3 +1,4 @@
+import { putSourceNodeData } from "@adt/pipeline"
 import fs from "node:fs"
 import path from "node:path"
 import { Hono } from "hono"
@@ -547,7 +548,7 @@ export function createFontRoutes(
           return { ...s, html }
         })
         if (changed) {
-          storage.putNodeData("web-rendering", page.pageId, { sections })
+          putSourceNodeData(storage, "web-rendering", page.pageId, { ...parsed.data, sections })
           pagesUpdated++
         }
       }

@@ -32,6 +32,8 @@ vi.mock("./components/BookOutlineAudit", () => ({BookOutlineAudit:()=>null}))
 vi.mock("./components/StoryboardPreview", () => ({StoryboardPreview:()=>null}))
 vi.mock("@/components/pipeline/components/CascadeWarning", () => ({CascadeWarning:()=>null}))
 vi.mock("@/components/pipeline/components/LandingPageShell", () => ({LandingPageShell:({onRun,extraDisabled}: {onRun:()=>void;extraDisabled:boolean})=><button disabled={extraDisabled} onClick={() => onRun()}>Start storyboard</button>}))
+// Consent behavior is covered by SectioningView.confirmation.test.tsx and use-stage-settings-bar.confirmation.test.tsx.
+vi.mock("../../components/use-stage-run-confirmation", () => ({ useStageRunConfirmation: () => ({ requestRun: (run: (consent: object, current: () => boolean) => void) => run({}, () => true), dialog: null, busy: false }) }))
 vi.mock("../../components/StageRunCard", () => ({StageRunCard:()=> <p>Storyboard run card</p>}))
 const {StoryboardView}=await import("./StoryboardView")
 const {StoryboardIndex}=await import("./StoryboardIndex")

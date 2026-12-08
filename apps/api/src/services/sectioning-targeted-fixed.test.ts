@@ -4,7 +4,7 @@ import path from "node:path"
 import { Hono } from "hono"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage, readSectioningLifecycle, writeSectioningLifecycle } from "@adt/storage"
-import { extractPDF, getRenderSectioning } from "@adt/pipeline"
+import { readStoryboardProtection, extractPDF, getRenderSectioning } from "@adt/pipeline"
 import { createPageRoutes } from "../routes/pages.js"
 import { createStageRoutes } from "../routes/stages.js"
 import { errorHandler } from "../middleware/error-handler.js"
@@ -64,12 +64,12 @@ it.each([false, true])("publishes an actual targeted fixed page through HTTP (ba
   const response = await request(routes(tasks), "pg001/re-render")
   expect(response.status, await response.clone().text()).toBe(200)
   if (tasks) await vi.waitFor(() => expect(tasks.getActiveTasks(label)[0]?.status).toBe("completed"))
-  else expect(await response.json()).toMatchObject({ version: 2 })
+  else expect(await response.json()).toMatchObject({ version: 1 })
   const after = history()
   expect(after[1]).toEqual(before[1])
   expect(after[0]["page-sectioning"]).toEqual(before[0]["page-sectioning"])
   for (const node of ["fixed-layout-sectioning", "web-rendering"]) {
-    expect(after[0][node]).toEqual([before[0][node][0], { ...before[0][node][0], version: 2 }])
+    expect(after[0][node]).toEqual(before[0][node])
   }
   const s = store()
   try { expect(getRenderSectioning(s, "pg001")?.sections[0].sectionType).toBe("fixed-layout-page") }
@@ -93,7 +93,7 @@ it("runs fixed Storyboard through HTTP without requiring the unused LLM or visua
   expect((await send("storyboard")).status).toBe(200)
   await vi.waitFor(() => expect(terminal, JSON.stringify(service.getStatus(label))).toBeDefined(), { timeout: 10_000 })
   expect(terminal).toBe("stage-run-complete")
-  expect(history()[0]["web-rendering"]).toHaveLength(2)
+  expect(history()[0]["web-rendering"]).toHaveLength(1)
   expect(transport).not.toHaveBeenCalled()
 })
 
@@ -135,7 +135,7 @@ it("manual section counts on an unselected page do not block targeted fixed rend
   const response = await request(routes(), "pg001/re-render")
   expect(response.status).toBe(200)
   expect(history()[1]).toEqual(before[1])
-  expect(history()[0]["web-rendering"]).toHaveLength(2)
+  expect(history()[0]["web-rendering"]).toHaveLength(1)
   expect(transport).not.toHaveBeenCalled()
 })
 
@@ -159,7 +159,7 @@ it("uses the active part window for targeted fixed publication and retains the o
   const before = history()
   expect((await request(routes(), "pg002/re-render")).status).toBe(200)
   expect(history()[0]).toEqual(before[0])
-  expect(history()[1]["web-rendering"]).toHaveLength(2)
+  expect(history()[1]["web-rendering"]).toHaveLength(1)
   expect(readSectioningLifecycle(dir)?.storyboardPending).toBe(true)
   expect(transport).not.toHaveBeenCalled()
 })
@@ -183,9 +183,15 @@ it.each(["clone", "split", "merge", "delete"] as const)("active fixed output per
   const before = history()
   const originalImages = Object.fromEntries(fs.readdirSync(path.join(dir, "images")).map(file => [file, fs.readFileSync(path.join(dir, "images", file))]))
   const app = routes()
+  const protectedState = store()
+  let storyboardConsent
+  try {
+    const snapshot = readStoryboardProtection(protectedState, label, root, configPath, path.join(repository, "prompts"))
+    storyboardConsent = { action: "merge", inputReceipt: snapshot.inputReceipt, pages: snapshot.pages.filter(p => p.pageId === "pg001"), sectionIds: ["pg001_sec009", "pg001_sec010"] }
+  } finally { protectedState.close() }
   const act = (index: number, version: number) => app.request(`/books/${label}/pages/pg001/sections/${index}${operation === "delete" ? "" : `/${operation}`}`, {
     method: operation === "delete" ? "DELETE" : "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ baseVersion: version, ...(operation === "split" ? { beforeNodeIndex: 1 } : {}) }),
+    body: JSON.stringify({ baseVersion: version, ...(operation === "merge" ? { storyboardConsent } : {}), ...(operation === "split" ? { beforeNodeIndex: 1 } : {}) }),
   })
   // Existing version and bounds protections remain effective.
   expect((await act(0, baseVersion! - 1)).status).toBe(409)

@@ -8,7 +8,7 @@ import * as storageModule from "@adt/storage"
 import { errorHandler } from "../middleware/error-handler.js"
 import { createPageRoutes } from "./pages.js"
 import type { TaskExecutor, TaskService } from "../services/task-service.js"
-import { resolveReadingOrder, storyboardCoverage, renderingOwnershipWarnings } from "@adt/pipeline"
+import { readStoryboardProtection, resolveReadingOrder, storyboardCoverage, renderingOwnershipWarnings } from "@adt/pipeline"
 import { aiEditSection } from "../services/page-edit-service.js"
 
 vi.mock("../services/page-edit-service.js", async (importOriginal) => {
@@ -21,6 +21,31 @@ describe("Page routes", () => {
   let globalConfigPath: string
   let app: Hono
   const label = "test-book"
+
+  it("preserves both versions on no-op Save, rejects stale no-op, and marks saved element style edits manual", async () => {
+    const pageId = `${label}_p1`
+    const s = createBookStorage(label, tmpDir)
+    const source = s.getLatestNodeData("page-sectioning", pageId)!
+    const before = s.getLatestNodeData("web-rendering", pageId)!
+    const baseVersion = s.putNodeData("web-rendering", pageId, { ...(before.data as object), source: "ai" })
+    const rendering = s.getLatestNodeData("web-rendering", pageId)!.data as { sections: Array<{ html: string }> }
+    s.close()
+    const save = (body: unknown) => app.request(`/api/books/${label}/pages/${pageId}/storyboard`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    const payload = { sectioning: source.data, rendering, baseVersion: source.version, renderingBaseVersion: baseVersion, renderingInSync: true }
+    const unchanged = await save(payload)
+    expect(unchanged.status).toBe(200)
+    expect(await unchanged.json()).toMatchObject({ sectioningVersion: source.version, renderingVersion: baseVersion, rendering: { source: "ai" } })
+    const styled = { ...rendering, source: "ai", sections: rendering.sections.map(section => ({ ...section, html: section.html.replace("<p ", '<p style="font-family:serif" ') })) }
+    // The seeded markup may use div/span, so append an explicit saved style.
+    styled.sections[0].html += "<style>p { font-family: serif; }</style>"
+    const changed = await save({ ...payload, rendering: styled })
+    expect(changed.status).toBe(200)
+    expect(await changed.json()).toMatchObject({ rendering: { source: "manual" } })
+    expect((await save(payload)).status).toBe(409)
+    const after = createBookStorage(label, tmpDir)
+    try { expect(after.getAllNodeVersions("web-rendering", pageId)).toHaveLength(baseVersion + 1) }
+    finally { after.close() }
+  })
 
   it.each(["latest", "restored", "legacy", "dangling", "SQL-null", "JSON-null", "malformed", "raw-update"])(
     "keeps page summaries identical to historical bulk selection for %s rows", async state => {
@@ -217,6 +242,16 @@ describe("Page routes", () => {
       const node = restore?.[1] ?? (page?.[2] === "rendering" ? "web-rendering" : "page-sectioning"), id = restore?.[2] ?? page![1]
       body.baseVersion ??= storage?.getSelectedNodeVersion(node, id) ?? 0
       if ((page?.[2] === "storyboard" && body.rendering) || url.includes("/ai-edit")) body.renderingBaseVersion ??= storage?.getSelectedNodeVersion("web-rendering", id) ?? 0
+      if (storage && (url.includes("/merge") || restore?.[1] === "web-rendering")) {
+        const snapshot = readStoryboardProtection(storage, requestLabel, tmpDir, globalConfigPath, path.join(tmpDir, "prompts"))
+        const own = snapshot.pages.find(p => p.pageId === id)!
+        const index = Number(url.match(/sections\/(\d+)/)?.[1] ?? 0)
+        const prev = url.includes("direction=prev")
+        const cross = url.includes("merge-cross-page")
+        const target = cross ? snapshot.pages[snapshot.pages.indexOf(own) + (prev ? -1 : 1)] : own
+        const targetIndex = cross ? prev ? (target?.sectionIds.length ?? 0) - 1 : 0 : index + (prev ? -1 : 1)
+        body.storyboardConsent ??= { action: restore ? "restore" : "merge", inputReceipt: snapshot.inputReceipt, pages: cross && target ? [own, target] : [own], sectionIds: restore ? [] : [own?.sectionIds[index], target?.sectionIds[targetIndex]].filter(Boolean) }
+      }
       if (url.includes("merge-cross-page") && storage) {
         const pages = storage.getPages()
         const index = pages.findIndex((p) => p.pageId === id)
@@ -311,7 +346,7 @@ describe("Page routes", () => {
       storage.close()
     }
 
-    const routes = createPageRoutes(tmpDir, tmpDir, tmpDir, globalConfigPath)
+    const routes = createPageRoutes(tmpDir, path.join(tmpDir, "prompts"), tmpDir, globalConfigPath)
     app = new Hono()
     app.onError(errorHandler)
     app.route("/api", routes)
@@ -2526,7 +2561,7 @@ describe("Page routes", () => {
         },
         getActiveTasks: () => [],
       }
-      const routes = createPageRoutes(tmpDir, tmpDir, tmpDir, globalConfigPath, taskService)
+      const routes = createPageRoutes(tmpDir, path.join(tmpDir, "prompts"), tmpDir, globalConfigPath, taskService)
       const taskApp = new Hono()
       taskApp.onError(errorHandler)
       taskApp.route("/api", routes)
@@ -2675,18 +2710,22 @@ describe("Page routes", () => {
         },
         getActiveTasks: () => [],
       }
-      const routes = createPageRoutes(tmpDir, tmpDir, tmpDir, globalConfigPath, taskService)
+      const routes = createPageRoutes(tmpDir, path.join(tmpDir, "prompts"), tmpDir, globalConfigPath, taskService)
       const taskApp = new Hono()
       taskApp.onError(errorHandler)
       taskApp.route("/api", routes)
 
+      const viewed = createBookStorage(label, tmpDir)
+      const snapshot = readStoryboardProtection(viewed, label, tmpDir, globalConfigPath, path.join(tmpDir, "prompts"))
+      viewed.close()
+      const requests = snapshot.pages.map(page => ({ pageId: page.pageId, origin: { kind: "stage", scope: "page" }, sectionIds: [], consent: { action: "stage", inputReceipt: snapshot.inputReceipt, pages: snapshot.pages, sectionIds: [] } }))
       const res = await taskApp.request(`/api/books/${label}/pages/re-render`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "X-OpenAI-Key": "sk-test",
         },
-        body: JSON.stringify({ pageIds: [`${label}_p1`, `${label}_p2`] }),
+        body: JSON.stringify({ pageIds: [`${label}_p1`, `${label}_p2`], requests }),
       })
 
       expect(res.status).toBe(200)

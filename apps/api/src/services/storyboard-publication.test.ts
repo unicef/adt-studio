@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { Hono } from "hono"
 import { createBookStorage, openBookDb, writeSectioningLifecycle } from "@adt/storage"
-import { createStoryboardPublication, getRenderSectioning } from "@adt/pipeline"
+import { createStoryboardPublication as createGuardedStoryboardPublication, readStoryboardProtection, getRenderSectioning } from "@adt/pipeline"
 import { createStageRunner } from "./stage-runner.js"
 import { reRenderPages } from "./page-edit-service.js"
 import { createBookEventBus } from "./book-event-bus.js"
@@ -25,7 +25,24 @@ const label = "book"
 const config = "structure_types: {}\nrole_types: {}\ndefault_model: ollama:llama3\npage_sectioning:\n  mode: page\n"
 const fixedConfig = "default_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n"
 const store = () => createBookStorage(label, root)
-const options = () => ({ booksDir: root, promptsDir: root, configPath, fromStage: "storyboard", toStage: "storyboard", credentials: {} })
+// These existing atomicity tests deliberately replace their selected output.
+// Emulate the newly required dialog read; preservation refusal has separate tests.
+function replacementConsent(s = store()) {
+  try {
+    const state = readStoryboardProtection(s, label, root, configPath, path.join(root, "prompts"))
+    if (!state.layoutSwitch && !state.pages.some(p => p.exists && ["manual", "unknown"].includes(p.classification))) return undefined
+    return { action: state.layoutSwitch ? "layout-switch" as const : "stage" as const, inputReceipt: state.inputReceipt, pages: state.pages, sectionIds: [] }
+  } finally { s.close() }
+}
+const options = () => {
+  const consent = replacementConsent()
+  return { booksDir: root, promptsDir: path.join(root, "prompts"), configPath, fromStage: "storyboard", toStage: "storyboard", credentials: {}, storyboardConsent: consent, consent }
+}
+const createStoryboardPublication: typeof createGuardedStoryboardPublication = (s, name, books, file, extra = {}) => {
+  const state = readStoryboardProtection(s, name, books, file, extra.promptsDir)
+  const consent = { action: state.layoutSwitch ? "layout-switch" as const : "stage" as const, inputReceipt: state.inputReceipt, pages: state.pages, sectionIds: [] }
+  return createGuardedStoryboardPublication(s, name, books, file, { consent, ...extra })
+}
 const run = () => createStageRunner().run(label, options(), { emit() {} })
 const semantic = (pageNumber: number) => ({
   reasoning: "semantic", sections: [{
@@ -36,6 +53,7 @@ const semantic = (pageNumber: number) => ({
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "storyboard-publication-"))
+  fs.mkdirSync(path.join(root, "prompts"))
   configPath = path.join(root, "global.yaml")
   fs.writeFileSync(configPath, config + fixedConfig)
   const s = store()
@@ -55,7 +73,7 @@ beforeEach(() => {
 })
 afterEach(() => { vi.unstubAllGlobals(); fs.rmSync(root, { recursive: true, force: true }) })
 
-it("checks only the publishing page's inputs in a 150-page incremental run", () => {
+it("SB-AC-10.1: checks only the publishing page's inputs in a 150-page incremental run", () => {
   fs.writeFileSync(configPath, config)
   const s = store()
   try {
@@ -80,7 +98,7 @@ it("checks only the publishing page's inputs in a 150-page incremental run", () 
   } finally { s.close() }
 })
 
-it("allows a completed independent page but refuses the page changed during rendering", () => {
+it("SB-AC-10.1; SB-AC-10.2: allows a completed independent page but refuses the page changed during rendering", () => {
   fs.writeFileSync(configPath, config)
   const s = store()
   try {
@@ -107,7 +125,7 @@ it.each(["direct", "targeted", "http"])("refuses lost history objects before %s 
   if (entry === "http") {
     const bus = createBookEventBus(), decisions = createPageErrorDecisions(bus)
     const service = createStageService(createStageRunner(), bus, decisions)
-    const app = new Hono().onError(errorHandler).route("/", createStageRoutes(service, bus, decisions, root, root, root, configPath))
+    const app = new Hono().onError(errorHandler).route("/", createStageRoutes(service, bus, decisions, root, path.join(root, "prompts"), root, configPath))
     const response = await app.request(`/books/${label}/stages/run`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fromStage: "storyboard", toStage: "storyboard", pageErrorPolicy: "stop" }) })
     // Let the negative baseline settle before fixture disposal.
     if (response.status === 200) await vi.waitFor(() => expect(service.getStatus(label).active?.status).toBe("failed"), { timeout: 10_000 })
@@ -127,7 +145,7 @@ it("rechecks lost history objects when queued Storyboard work reaches admission"
   let release!: () => void
   const runner = { run: vi.fn(async () => { await new Promise<void>(resolve => { release = resolve }) }) }
   const service = createStageService(runner, bus, decisions)
-  const app = new Hono().onError(errorHandler).route("/", createStageRoutes(service, bus, decisions, root, root, root, configPath))
+  const app = new Hono().onError(errorHandler).route("/", createStageRoutes(service, bus, decisions, root, path.join(root, "prompts"), root, configPath))
   const request = () => app.request(`/books/${label}/stages/run`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fromStage: "storyboard", toStage: "storyboard" }) })
   const errors: string[] = []
   bus.addListener(label, event => { if (event.type === "stage-run-error") errors.push(event.error) })
@@ -269,7 +287,7 @@ describe("Storyboard layout publication", () => {
     const bus = createBookEventBus()
     const decisions = createPageErrorDecisions(bus)
     const service = createStageService(createStageRunner(), bus, decisions)
-    const app = new Hono().onError(errorHandler).route("/", createStageRoutes(service, bus, decisions, root, root, root, configPath))
+    const app = new Hono().onError(errorHandler).route("/", createStageRoutes(service, bus, decisions, root, path.join(root, "prompts"), root, configPath))
     const response = await app.request(`/books/${label}/stages/status`, { headers: { accept: "text/event-stream" } })
     const reader = response.body!.getReader()
     try {
@@ -300,9 +318,9 @@ describe("Storyboard layout publication", () => {
     const after = store()
     try {
       expect(getRenderSectioning(after, "p2")?.sections[0].sectionType).toBe("fixed-layout-page")
-      expect(after.getAllNodeVersions("fixed-layout-sectioning", "p2")).toEqual([targetTree, { ...targetTree, version: 2 }])
-      expect(after.getLatestNodeData("web-rendering", "p2")).toEqual({ ...targetRendering, version: 2 })
-      expect(result.version).toBe(2)
+      expect(after.getAllNodeVersions("fixed-layout-sectioning", "p2")).toEqual([targetTree])
+      expect(after.getLatestNodeData("web-rendering", "p2")).toEqual(targetRendering)
+      expect(result.version).toBe(targetRendering?.version)
       expect(result.rendering).toEqual(targetRendering?.data)
       expect([after.getAllNodeVersions("fixed-layout-sectioning", "p7"), after.getAllNodeVersions("web-rendering", "p7")]).toEqual(other)
     } finally { after.close() }
@@ -356,7 +374,7 @@ describe("Storyboard layout publication", () => {
     const oldRendering = before.getAllNodeVersions("web-rendering", "p2")
     before.close()
     fs.writeFileSync(configPath, config)
-    await expect(reRenderPages([{ ...options(), label, pageId: "p2", sectionIndex: 0 }])).rejects.toThrow(/every active page/)
+    await expect(reRenderPages([{ ...options(), label, pageId: "p2", sectionIndex: 0 }])).rejects.toThrow(/STORYBOARD_INPUT_CHANGED/)
     expect(render).not.toHaveBeenCalled()
     const after = store()
     try {
@@ -365,7 +383,7 @@ describe("Storyboard layout publication", () => {
     } finally { after.close() }
   })
 
-  it("RAC-11: keeps both the positioned tree and rendering on cancellation during a layout switch", async () => {
+  it("SB-AC-10.4: RAC-11: keeps both the positioned tree and rendering on cancellation during a layout switch", async () => {
     await run()
     const before = store()
     const oldTree = before.getAllNodeVersions("fixed-layout-sectioning", "p2")
@@ -382,7 +400,7 @@ describe("Storyboard layout publication", () => {
     } finally { after.close() }
   })
 
-  it("rolls back the tree switch and earlier pages when a later HTML insert fails", async () => {
+  it("SB-AC-10.4: rolls back the tree switch and earlier pages when a later HTML insert fails", async () => {
     await run()
     const before = store()
     const histories = ["p2", "p7"].map((id) => [
@@ -422,13 +440,13 @@ describe("Storyboard layout publication", () => {
     const after = store()
     try {
       expect([after.getAllNodeVersions("web-rendering", "p2"), after.getAllNodeVersions("fixed-layout-sectioning", "p2")]).toEqual(outside)
-      expect(after.getAllNodeVersions("web-rendering", "p7")).toHaveLength(2)
+      expect(after.getAllNodeVersions("web-rendering", "p7")).toHaveLength(layout === "fixed" ? 1 : 2)
       expect(getRenderSectioning(after, "p7")?.sections[0].sectionType).toBe(layout === "fixed" ? "fixed-layout-page" : "text")
     } finally { after.close() }
     expect(render).toHaveBeenCalledTimes(layout === "fixed" ? 0 : 1)
   })
 
-  it("does not publish a partial fixed layout when a requested page has no viewport", async () => {
+  it("SB-AC-10.4: does not publish a partial fixed layout when a requested page has no viewport", async () => {
     fs.writeFileSync(configPath, config)
     render.mockImplementation(async (input) => {
       const source = (input as { sectioning: ReturnType<typeof semantic> }).sectioning
@@ -458,7 +476,7 @@ describe("Storyboard layout publication", () => {
     bus.addListener(label, (event) => { if (event.type === "stage-run-complete") completed() })
     const decisions = createPageErrorDecisions(bus)
     const service = createStageService(createStageRunner(), bus, decisions)
-    const app = new Hono().onError(errorHandler).route("/", createStageRoutes(service, bus, decisions, root, root, root, configPath))
+    const app = new Hono().onError(errorHandler).route("/", createStageRoutes(service, bus, decisions, root, path.join(root, "prompts"), root, configPath))
     let finish!: () => void
     render.mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve({ sections: [] }) }))
     const request = () => app.request(`/books/${label}/stages/run`, {
@@ -480,7 +498,7 @@ describe("Storyboard layout publication", () => {
     }, { timeout: 10000 })
     const after = store()
     try {
-      for (const id of ["p2", "p7"]) expect(after.getAllNodeVersions("web-rendering", id)).toHaveLength(2)
+      for (const id of ["p2", "p7"]) expect(after.getAllNodeVersions("web-rendering", id)).toHaveLength(1)
       expect(after.getStepRuns()).toContainEqual(expect.objectContaining({ step: "web-rendering", status: "done" }))
     } finally { after.close() }
     expect(render).toHaveBeenCalledTimes(4)
@@ -541,12 +559,12 @@ it.each(["positioned-text", "image-filtering"])("missing %s keeps old fixed outp
   try {
     expect(after.getLatestNodeData("web-rendering", "p2")).toEqual(before)
     expect(after.getLatestNodeData("fixed-layout-sectioning", "p2")).toEqual(tree)
-    expect(after.getSelectedNodeVersion("web-rendering", "p7")).toBe(neighborVersion + 1)
+    expect(after.getSelectedNodeVersion("web-rendering", "p7")).toBe(neighborVersion)
   } finally { after.close() }
   expect(fs.readFileSync(path.join(root, label, "images", "p2_page.png"))).toEqual(image)
 })
 
-it("a reflowable-to-fixed switch cannot replace readable output with absent extraction", async () => {
+it("SB-AC-10.4: a reflowable-to-fixed switch cannot replace readable output with absent extraction", async () => {
   const s = store()
   for (const n of [2, 7]) s.putNodeData("web-rendering", `p${n}`, { sections: [{ sectionIndex: 0, sectionId: `p${n}_sec009`, sectionType: "text", reasoning: "retained", html: `<section data-section-id="p${n}_sec009">Retained</section>` }] })
   const before = [2, 7].map((n) => s.getAllNodeVersions("web-rendering", `p${n}`))
@@ -580,7 +598,7 @@ it("names the failed page in a fixed-to-reflowable switch and keeps the diagnost
   } finally { reopened.close() }
   const bus = createBookEventBus(), decisions = createPageErrorDecisions(bus)
   const service = createStageService(createStageRunner(), bus, decisions)
-  const app = new Hono().onError(errorHandler).route("/", createStageRoutes(service, bus, decisions, root, root, root, configPath))
+  const app = new Hono().onError(errorHandler).route("/", createStageRoutes(service, bus, decisions, root, path.join(root, "prompts"), root, configPath))
   const status = await app.request(`/books/${label}/step-status`)
   expect(status.status).toBe(200)
   expect(await status.json()).toMatchObject({ stepErrors: { "web-rendering": expect.stringContaining("STORYBOARD_PUBLICATION_INCOMPLETE: p7; total=1") } })

@@ -1,3 +1,4 @@
+import { HTTPException } from "hono/http-exception"
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import fs from "node:fs"
 import os from "node:os"
@@ -55,11 +56,13 @@ function controllableRunner() {
   let resolveRun: (() => void) | undefined
   let rejectRun: ((err: unknown) => void) | undefined
   let capturedSignal: AbortSignal | undefined
+  let capturedPageSkips: StageRunOptions["pageSkips"]
   let started = false
   const runner: StageRunner = {
     run(_label: string, options: StageRunOptions, _progress: StageRunProgress) {
       started = true
       capturedSignal = options.signal
+      capturedPageSkips = options.pageSkips
       return new Promise<void>((resolve, reject) => {
         resolveRun = resolve
         rejectRun = reject
@@ -68,6 +71,7 @@ function controllableRunner() {
   }
   return {
     runner,
+    admit: (pageIds: string[]) => capturedPageSkips?.admit?.(pageIds, requested => { if (requested.some(id => !pageIds.includes(id))) throw new HTTPException(409, { message: "Not admitted" }) }),
     finish: () => resolveRun?.(),
     fail: (err: unknown) => rejectRun?.(err),
     signal: () => capturedSignal,
@@ -499,7 +503,16 @@ describe("Storyboard page skip window", () => {
 
     service.startStageRun(label, baseOptions(label))
     await tick()
+    const saved = createBookStorage(label, tmpDir)
+    writeSkippedPageIds(saved, ["pg001"]); saved.close()
     expect(await postPages(app, label, "skip-pages")).toBe(200)
+    expect(await postPages(app, label, "resume-pages")).toBe(200)
+    expect(decisions.isPageSkipped(label, "pg001")).toBe(false)
+    expect(service.getStatus(label).active?.storyboardPageIds).toBeUndefined()
+    const unchanged = createBookStorage(label, tmpDir)
+    expect(unchanged.getLatestNodeData("page-skips", "book")?.data).toEqual({ pageIds: ["pg001"] }); unchanged.close()
+    expect(await postPages(app, label, "resume-pages")).toBe(409)
+    rc.admit(["pg001"])
     expect(await postPages(app, label, "resume-pages")).toBe(200)
     const skipIds = async (pageIds: string[]) => (await app.request(`/books/${label}/stages/skip-pages`, {
       method: "POST",
@@ -513,7 +526,9 @@ describe("Storyboard page skip window", () => {
     rc.finish()
     await tick()
     expect(await postPages(app, label, "skip-pages")).toBe(409)
-    expect(await postPages(app, label, "resume-pages")).toBe(409)
+    // The saved marker was never cleared by undoing the transient skip. Idle
+    // retry still returns its ordinary read-only plan after the run ends.
+    expect(await postPages(app, label, "resume-pages")).toBe(200)
   })
 
   it("stays closed for a run that does not include Storyboard", async () => {
@@ -569,6 +584,8 @@ describe("saved page skips", () => {
     expect((await resume(["pg003"])).status).toBe(409)
 
     service.startStageRun(label, { ...baseOptions(label), fromStage: plan.fromStage, toStage: plan.toStage, restorePageIds: plan.restored })
+    await tick()
+    runner.admit(["pg001"])
     const during = await (await app.request(`/books/${label}/step-status`)).json()
     expect(during.skippedPages).toEqual(["pg002"])
     expect(during.steps["image-captioning"]).toBe("done")
@@ -599,6 +616,9 @@ describe("saved page skips", () => {
     await vi.waitFor(() => expect(service.getStatus(label).active).toBeNull())
 
     service.startStageRun(label, baseOptions(label))
+    expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).toEqual(["pg001"])
+    await tick()
+    runner.admit(["pg001"])
     expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).toEqual([])
     runner.finish()
     await tick()

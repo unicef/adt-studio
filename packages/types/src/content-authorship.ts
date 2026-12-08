@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { StoryboardConsent } from "./storyboard-preservation.js"
 import { OutputMetadata, OutputEditGuard } from "./output-freshness.js"
 
 /** Authorship only: reuse SPEC-0001's source schema without its lineage/review
@@ -24,6 +25,7 @@ export const AuthoredReplacement = z.object({
 export type AuthoredReplacement = z.infer<typeof AuthoredReplacement>
 export const AuthoredRunOptions = z.object({
   replaceManual: z.boolean().default(false),
+  storyboardConsent: StoryboardConsent.optional(),
   protectedReplacements: z.array(AuthoredReplacement).default([]),
 })
 export type AuthoredRunOptions = z.infer<typeof AuthoredRunOptions>

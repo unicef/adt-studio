@@ -8,12 +8,12 @@ vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({ t: (parts: TemplateStringsArray, ...values: unknown[]) => parts.map((part, i) => part + (values[i] ?? "")).join("") }),
   Trans: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))
-const { getVersionHistory, restoreVersion, success, error } = vi.hoisted(() => ({
-  getVersionHistory: vi.fn(), restoreVersion: vi.fn(), success: vi.fn(), error: vi.fn(),
+const { getVersionHistory, getStoryboardRevert, restoreVersion, success, error } = vi.hoisted(() => ({
+  getVersionHistory: vi.fn(), getStoryboardRevert: vi.fn(), restoreVersion: vi.fn(), success: vi.fn(), error: vi.fn(),
 }))
 vi.mock("@/api/client", async (original) => ({
   ...await original<typeof import("@/api/client")>(),
-  api: { getVersionHistory, restoreVersion },
+  api: { getVersionHistory, getStoryboardRevert, restoreVersion },
 }))
 vi.mock("sonner", () => ({ toast: { success, error } }))
 vi.mock("@/hooks/use-downstream-with-output", () => ({ useDownstreamWithOutput: () => [] }))
@@ -56,7 +56,7 @@ async function open() {
   const button = screen.getByRole("button", { name: "Revert manual edits" }) as HTMLButtonElement
   await waitFor(() => expect(button.disabled).toBe(false))
   fireEvent.click(button)
-  return within(screen.getByRole("dialog"))
+  return within(await screen.findByRole("dialog"))
 }
 
 it("AC-12: cancels without a write, then restores only this page's nearest earlier AI version with a guard", async () => {
@@ -107,4 +107,30 @@ it("lets the user retry a failed history read without writing anything", async (
   fireEvent.click(await screen.findByText("Could not load saved content. Retry"))
   await open()
   expect(restoreVersion).not.toHaveBeenCalled()
+})
+
+it.each(["none", "unsafe"])("SB-AC-7: Storyboard Revert explains an unavailable %s baseline without a write", async unavailable => {
+  getStoryboardRevert.mockResolvedValue({ generatedVersion: null, unavailable, protection: { inputReceipt: "snapshot", pages: [] } })
+  render(<QueryClientProvider client={client}><RevertSectioningEdits bookLabel="book" node="web-rendering" pageId="pg005" pageNumber={5} currentVersion={4} onBusyChange={busy} /></QueryClientProvider>)
+  await screen.findByText(unavailable === "unsafe" ? "Earlier generated versions exist, but none can be safely restored with this page’s current sections and layout." : "No earlier AI-generated version is available for this page.")
+  expect((screen.getByRole("button", { name: "Revert manual edits" }) as HTMLButtonElement).disabled).toBe(true)
+  expect(restoreVersion).not.toHaveBeenCalled()
+})
+it("SB-AC-7: Storyboard Revert sends the server-selected baseline and frozen receipt through the existing confirmation", async () => {
+  const protection = { inputReceipt: "snapshot", pages: [{ pageId: "pg005", renderingVersion: 4 }] }
+  getStoryboardRevert.mockResolvedValueOnce({ generatedVersion: 1, unavailable: null }).mockResolvedValue({ generatedVersion: 2, unavailable: null, protection })
+  render(<QueryClientProvider client={client}><RevertSectioningEdits bookLabel="book" node="web-rendering" pageId="pg005" pageNumber={5} currentVersion={4} onBusyChange={busy} /></QueryClientProvider>)
+  fireEvent.click((await open()).getByText("Confirm"))
+  expect(getStoryboardRevert.mock.calls).toEqual([["book", "pg005"], ["book", "pg005", true]])
+  await waitFor(() => expect(restoreVersion).toHaveBeenCalledWith("book", "web-rendering", "pg005", 2, 4, { action: "restore", inputReceipt: protection.inputReceipt, pages: protection.pages, sectionIds: [] }))
+})
+
+
+it("SB-AC-7: an out-of-window explicit receipt never opens Revert confirmation", async () => {
+  getStoryboardRevert.mockResolvedValueOnce({ generatedVersion: 1, unavailable: null }).mockResolvedValue({ generatedVersion: 1, unavailable: null, protection: { inputReceipt: "snapshot", pages: [] } })
+  render(<QueryClientProvider client={client}><RevertSectioningEdits bookLabel="book" node="web-rendering" pageId="pg005" pageNumber={5} currentVersion={4} onBusyChange={busy} /></QueryClientProvider>)
+  const button = screen.getByRole("button", { name: "Revert manual edits" }) as HTMLButtonElement
+  await waitFor(() => expect(button.disabled).toBe(false)); fireEvent.click(button)
+  await waitFor(() => expect(error).toHaveBeenCalledWith("Could not load saved content."))
+  expect(screen.queryByRole("dialog")).toBeNull(); expect(restoreVersion).not.toHaveBeenCalled()
 })

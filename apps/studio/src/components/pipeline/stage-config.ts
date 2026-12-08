@@ -116,9 +116,8 @@ export function isImportedAdtStageAvailable(slug: StageSlug): boolean {
   return !IMPORTED_ADT_UNAVAILABLE_STAGES.has(slug as StageName)
 }
 
-/** Whether an imported-ADT project may re-run this stage. Stricter than
- * `isImportedAdtStageAvailable` — Storyboard stays viewable but regenerating it
- * would overwrite the imported HTML, and the API rejects the run with 409. */
+/** Imported Storyboard pages use the ordinary protected-page consent gate;
+ * source-dependent stages remain unavailable without extraction inputs. */
 export function isImportedAdtStageRerunnable(slug: StageSlug): boolean {
   return !IMPORTED_ADT_LOCKED_STAGES.has(slug as StageName)
 }

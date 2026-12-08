@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { ImagePlus, Loader2, RefreshCw, X } from "lucide-react"
 import { SectionActionsDropdown } from "./SectionActionsDropdown"
 import { ActivityAnswersEditor } from "./ActivityAnswersEditor"
@@ -56,6 +56,11 @@ interface SectionEditPanelProps {
   onCloneSection: () => void
   onDeleteSection: () => void
   onRerender: (prompt?: string) => void
+  rerenderBoxOpen?: boolean
+  onRerenderBoxChange?: (open: boolean) => void
+  storyboardClassification?: import("@adt/types").StoryboardClassification
+  replacementReady?: boolean
+  fixedLayout?: boolean
   onAddImage: () => void
   onUpdateAnswer: (itemKey: string, value: string) => void
   versionPickerNode: ReactNode
@@ -96,6 +101,11 @@ export function SectionEditPanel({
   onCloneSection,
   onDeleteSection,
   onRerender,
+  rerenderBoxOpen,
+  onRerenderBoxChange,
+  storyboardClassification,
+  replacementReady = true,
+  fixedLayout = false,
   onAddImage,
   onUpdateAnswer,
   versionPickerNode,
@@ -110,8 +120,11 @@ export function SectionEditPanel({
   hasStructuredTextProvider,
 }: SectionEditPanelProps) {
   const { t } = useLingui()
-  const [rerenderOpen, setRerenderOpen] = useState(false)
+  const [localRerenderOpen, setLocalRerenderOpen] = useState(false)
+  const rerenderOpen = rerenderBoxOpen ?? localRerenderOpen
+  const setRerenderOpen = onRerenderBoxChange ?? setLocalRerenderOpen
   const [rerenderPrompt, setRerenderPrompt] = useState("")
+  useEffect(() => { setRerenderPrompt(""); setLocalRerenderOpen(false) }, [bookLabel, section.sectionId])
 
   // Custom activities are raw HTML + an inline grading <script>. Re-render
   // regenerates from the (flat, script-less) sectioning tree, which would
@@ -171,11 +184,13 @@ export function SectionEditPanel({
                 renderingDirty ||
                 saving ||
                 !hasStructuredTextProvider ||
-                isCustomActivity
+                isCustomActivity || fixedLayout
               }
               className="p-0.5 rounded hover:bg-accent transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-default"
               title={
-                isCustomActivity
+                fixedLayout
+                  ? t`This page uses fixed layout. To replace it, review the full-page choices in the Storyboard re-run dialog. Previous versions stay in history.`
+                  : isCustomActivity
                   ? t`Re-render is disabled for custom activities — it would discard the interactive script. Use "View HTML source" or AI edit instead.`
                   : pipelineRunning
                     ? t`Wait for storyboard to complete`
@@ -184,7 +199,7 @@ export function SectionEditPanel({
                       : dirty
                         ? t`Save changes before re-rendering`
                         : renderingDirty
-                          ? t`Re-render (your edits will be preserved)`
+                          ? t`Re-render this section`
                           : t`Re-render this section`
               }
             >
@@ -197,6 +212,8 @@ export function SectionEditPanel({
             {rerenderOpen && (
               <div className="absolute left-0 top-full mt-1 z-50 w-72 rounded-lg border bg-popover p-3 shadow-lg">
                 <p className="text-xs font-medium mb-2">{t`Re-render section`}</p>
+                {storyboardClassification === "manual" && <p className="mb-2 text-xs">{t`This page has manual edits. Only this section will be replaced. The current version stays in history.`}</p>}
+                {storyboardClassification === "unknown" && <p className="mb-2 text-xs">{t`This page may have manual edits. Only this section will be replaced. The current version stays in history.`}</p>}
                 <textarea
                   value={rerenderPrompt}
                   onChange={(e) => setRerenderPrompt(e.target.value)}
@@ -218,10 +235,12 @@ export function SectionEditPanel({
                   <button
                     type="button"
                     onClick={() => {
+                      if (!replacementReady) return
                       onRerender(rerenderPrompt.trim() || undefined)
                       setRerenderOpen(false)
                       setRerenderPrompt("")
                     }}
+                    disabled={!replacementReady || fixedLayout || isCustomActivity || dirty || renderingDirty || saving || pipelineRunning || rerendering || !hasStructuredTextProvider}
                     className="text-xs px-2.5 py-1 rounded bg-primary text-primary-foreground hover:bg-primary/90 transition-colors cursor-pointer"
                   >
                     {t`Re-render`}

@@ -4,7 +4,7 @@ import path from "node:path"
 import { Hono } from "hono"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage, openBookDb, withBookWriter } from "@adt/storage"
-import { reconcileTextCatalog, packageAdtWeb, loadBookConfig } from "@adt/pipeline"
+import { readStoryboardProtection, reconcileTextCatalog, packageAdtWeb, loadBookConfig } from "@adt/pipeline"
 import { PIPELINE } from "@adt/types"
 import { createPageRoutes } from "./pages.js"
 import { createTextCatalogRoutes } from "./text-catalog.js"
@@ -43,6 +43,19 @@ async function send(url: string, body: unknown, method = "PUT") {
     try { body = { baseVersion: db.getSelectedNodeVersion("web-rendering", page[1]) ?? 0, ...(body as object) } }
     finally { db.close() }
   }
+  // Existing structural/history cases emulate the now-required reviewed page
+  // snapshot. Missing base-version and stale-version guards stay explicit.
+  const merge = /^pages\/([^/]+)\/sections\/(\d+)\/merge/.exec(url)
+  const restore = /^versions\/web-rendering\/([^/]+)\/restore/.exec(url)
+  if ((merge || restore) && body && typeof body === "object" && "baseVersion" in body && !("storyboardConsent" in body)) {
+    const s = book()
+    try {
+      const snapshot = readStoryboardProtection(s, label, root, configPath, prompts)
+      const id = merge?.[1] ?? restore![1], index = Number(merge?.[2] ?? 0), prev = url.includes("direction=prev"), cross = url.includes("merge-cross-page")
+      const own = snapshot.pages.find(p => p.pageId === id)!, other = cross ? snapshot.pages[snapshot.pages.indexOf(own) + (prev ? -1 : 1)] : own
+      body = { ...body, storyboardConsent: { action: restore ? "restore" : "merge", inputReceipt: snapshot.inputReceipt, pages: cross ? [own, other] : [own], sectionIds: restore ? [] : [own?.sectionIds[index], other?.sectionIds[cross ? prev ? other.sectionIds.length - 1 : 0 : index + (prev ? -1 : 1)]].filter(Boolean) } }
+    } finally { s.close() }
+  }
   return app.request(`/books/${label}/${url}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
 }
 async function json(url: string) { const response = await app.request(`/books/${label}/${url}`); expect(response.status, await response.clone().text()).toBe(200); return response.json() }
@@ -75,7 +88,7 @@ beforeEach(() => {
     const id = `pg00${n}`
     db.putExtractedPage({ pageId: id, pageNumber: n, text: "Source", images: n === 1 ? [{ imageId: "pg001_im001", buffer: Buffer.from("image"), format: "png", hash: "image", width: 1, height: 1 }] : [], pageImage: { imageId: `${id}_page`, buffer: Buffer.from("image"), format: "png", hash: "image", width: 1, height: 1 } })
     db.putNodeData("page-sectioning", id, { source: "ai", reasoning: "", sections: [section(id, "Saved page text")] })
-    db.putNodeData("web-rendering", id, { sections: [{ sectionIndex: 0, sectionType: "text_only", reasoning: "", html: `<section data-section-id="${id}_sec001"><p data-id="${id}_t001">Saved page text</p>${n === 1 ? '<img data-id="pg001_im001" />' : ""}</section>` }] })
+    db.putNodeData("web-rendering", id, { source: "ai", sections: [{ sectionIndex: 0, sectionType: "text_only", reasoning: "", html: `<section data-section-id="${id}_sec001"><p data-id="${id}_t001">Saved page text</p>${n === 1 ? '<img data-id="pg001_im001" />' : ""}</section>` }] })
   }
   db.putNodeData("metadata", "book", { language_code: "en", title: "Fixture" })
   db.putNodeData("toc-generation", "book", { source: "ai", entries: [{ id: "toc1", title: "AI TOC", sectionId: "pg001_sec001", href: "pg001_sec001.html", chapterId: "ch1", level: 1 }], pageCount: 3, generatedAt: "before" })

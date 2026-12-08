@@ -1,3 +1,8 @@
+import { useStoryboardMergeConsent } from "@/hooks/use-storyboard-merge-consent"
+import { RevertSectioningEdits } from "../../sectioning/RevertSectioningEdits"
+import type { StoryboardConsent } from "@adt/types"
+import { AuthorshipBadge } from "../../../components/AuthorshipBadge"
+import { useStoryboardProtection } from "@/hooks/use-storyboard-protection"
 import { useStoryboardPreviewReady } from "../../../components/storyboard-thumbnails"
 import { rebaseDraft } from "@/lib/rebase-draft"
 import { applyStoryboardSave, useStoryboardSaveReceipt } from "./use-storyboard-save-receipt"
@@ -60,6 +65,8 @@ import { useActiveConfig } from "@/hooks/use-debug"
 import { usePage } from "@/hooks/use-pages"
 import { useBookTasks } from "@/hooks/use-book-tasks"
 import { useBookRun } from "@/hooks/use-book-run"
+import { useStoryboardPageRetry } from "@/hooks/use-storyboard-page-retry"
+import { useIsFixedLayout } from "@/hooks/use-fixed-layout"
 import { invalidateStoryboardDependents } from "@/hooks/use-page-mutations"
 import { useStepHeader } from "../../../components/StepViewRouter"
 import { LoadingState } from "../../../components/LoadingState"
@@ -428,7 +435,7 @@ export function StoryboardSectionDetail({
   const hasStructuredTextProvider = useBookStructuredTextAvailability(bookLabel)
   const hasAgentProvider = useBookAgentAvailability(bookLabel)
   const { headerSlotEl } = useStepHeader()
-  const { stageState, skippedPageIds, skipPages, resumePages } = useBookRun()
+  const { stageState, skippedPageIds, skipPages } = useBookRun()
   const storyboardRunning = stageState("storyboard") === "running" || stageState("storyboard") === "queued"
   const { data: activeConfigData } = useActiveConfig(bookLabel)
   // Resolved reflowable base font (gated server-side; null for fixed-layout /
@@ -482,6 +489,9 @@ export function StoryboardSectionDetail({
   // Tracks whether saved sectioning will still require an explicit LLM re-render.
   // Pure prune/delete can be resolved locally; unprune/type change/reorder need LLM.
   const needsRerenderRef = useRef(false)
+  const pageScope = useMemo(() => ({}), [bookLabel, pageId])
+  const latestPageScope = useRef(pageScope)
+  latestPageScope.current = pageScope
   const draftScope = useMemo(() => ({ bookLabel, pageId, sectionIndex }), [bookLabel, pageId, sectionIndex])
   const latestDraftRef = useRef({ scope: draftScope, sectioning: pendingSectioning, rendering: pendingRendering })
   latestDraftRef.current.scope = draftScope
@@ -633,6 +643,20 @@ export function StoryboardSectionDetail({
 
   // Section data panel state
   const [panelOpen, setPanelOpen] = useState(false)
+  const readProtection = useStoryboardProtection(bookLabel, JSON.stringify([bookLabel, pageId, sectionIndex]))
+  const prepareMerge = useStoryboardMergeConsent(bookLabel, JSON.stringify([bookLabel, pageId, sectionIndex]))
+  const [rerenderConsent, setRerenderConsent] = useState<StoryboardConsent | null>(null)
+  const openRerenderBox = async (open: boolean) => {
+    if (!open) { readProtection.cancel(); setRerenderConsent(null); return }
+    try {
+      const state = await readProtection()
+      const current = state.pages.find(p => p.pageId === pageId)
+      const owner = sectioningData?.sections[sectionIndex]?.sectionId
+      if (!current || !owner || current.renderingVersion !== (page.versions.rendering ?? 0) || current.sourceVersion !== (page.versions.sectioning ?? 0) || !current.sectionIds.includes(owner) || state.layoutSwitch) throw new Error(t`Saved content could not be verified. Try again.`)
+      setRerenderConsent({ action: "section", inputReceipt: state.inputReceipt, pages: [current], sectionIds: [owner] })
+    } catch (error) { if (!(error instanceof DOMException && error.name === "AbortError")) setAiError(error instanceof Error ? error.message : t`Saved content could not be verified. Try again.`) }
+  }
+  useEffect(() => { setRerenderConsent(null) }, [bookLabel, pageId, sectionIndex])
   const openSectionPanel = useCallback(() => {
     setPanelOpen((v) => !v)
   }, [])
@@ -698,6 +722,22 @@ export function StoryboardSectionDetail({
     () => bookTasks.some((t) => t.kind === "re-render" && t.pageId === pageId && t.status === "running"),
     [bookTasks, pageId]
   )
+
+  const [mergeRenderTask, setMergeRenderTask] = useState<{ taskId: string; bookLabel: string; pageId: string; recovery: string; renderScope: "page" | "section" } | null>(null)
+  // A merge may navigate to its surviving section before submission fails.
+  // Keep its page-scoped recovery outside the section editor's error reset.
+  const [mergeRecovery, setMergeRecovery] = useState<{ scope: typeof pageScope; message: string; renderScope: "page" | "section" } | null>(null)
+  useEffect(() => {
+    if (!mergeRenderTask || mergeRenderTask.bookLabel !== bookLabel || mergeRenderTask.pageId !== pageId) return
+    const task = bookTasks.find(task => task.taskId === mergeRenderTask.taskId)
+    if (task?.status === "failed") { setAiError(null); setMergeRecovery({ scope: pageScope, message: mergeRenderTask.recovery, renderScope: mergeRenderTask.renderScope }); setMergeRenderTask(null) }
+    else if (task?.status === "completed") setMergeRenderTask(null)
+  }, [bookTasks, mergeRenderTask, bookLabel, pageId, pageScope])
+  useEffect(() => {
+    // Page invalidation is retried by Run Storyboard. Protected section-only
+    // recovery stays visible because an ordinary stage run may skip that page.
+    if (storyboardRunning && mergeRecovery?.scope === pageScope && mergeRecovery.renderScope === "page") setMergeRecovery(null)
+  }, [storyboardRunning, mergeRecovery, pageScope])
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const replaceTargetRef = useRef<string | null>(null)
@@ -769,6 +809,7 @@ export function StoryboardSectionDetail({
   // AI edit state
   const [aiInstruction, setAiInstruction] = useState("")
   const [aiError, setAiError] = useState<string | null>(null)
+  const visibleAiError = aiError ?? (mergeRecovery?.scope === pageScope ? mergeRecovery.message : null)
   const [aiMessageIdx, setAiMessageIdx] = useState(0)
   const [showAiHistory, setShowAiHistory] = useState(false)
   const [layoutMirrorOpen, setLayoutMirrorOpen] = useState(false)
@@ -953,6 +994,8 @@ export function StoryboardSectionDetail({
   // class-based style controls for these pages until inline-style editing
   // lands; image actions, prune/delete, and inline text edits still work.
   const isFixedLayout = renderedSection?.sectionType === "fixed-layout-page"
+  const retryUsesFixedLayout = useIsFixedLayout(bookLabel)
+  const pageRetry = useStoryboardPageRetry(bookLabel, pageId, storyboardRunning, storyboardRunning || (!hasActiveTask && (hasStructuredTextProvider || retryUsesFixedLayout)))
   const renderingDirty = pendingRendering != null || hasUnflushedEdits
 
   // When server-delivered HTML for the current section changes to something we
@@ -1179,7 +1222,9 @@ export function StoryboardSectionDetail({
   }
 
   // Merge current section with next or previous (actual execution)
-  const executeMergeSection = async (direction: "next" | "prev") => {
+  const executeMergeSection = async (direction: "next" | "prev", consent: StoryboardConsent, supported: boolean) => {
+    setAiError(null)
+    setMergeRecovery(null)
     setMerging(true)
     try {
       // The merge concatenates both sections' HTML into the kept entry, so no
@@ -1190,8 +1235,9 @@ export function StoryboardSectionDetail({
         pageId,
         sectionIndex,
         direction,
-        hasStructuredTextProvider,
-        page.versions.sectioning ?? 0,
+        hasStructuredTextProvider && supported,
+        consent.pages[0].sourceVersion,
+        consent,
       )
       await queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "pages", pageId] })
       await queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "pages"] })
@@ -1200,8 +1246,15 @@ export function StoryboardSectionDetail({
       onNavigateSection?.(result.mergedSectionIndex)
 
       // Auto re-render the merged section so the LLM generates proper HTML for the combined content
-      if (hasStructuredTextProvider) {
-        api.reRenderPage(bookLabel, pageId, apiKey, result.mergedSectionIndex).catch(() => {})
+      if (hasStructuredTextProvider && supported && result.continuations[0]) {
+        const continuation = result.continuations[0]
+        const recovery = continuation.origin.scope === "page"
+          ? t`This page has no rendering. Run Storyboard to render it again. Previous versions stay in history.`
+          : t`The sections were combined, but re-rendering failed. Use Re-render on the combined section to try again. Previous versions stay in history.`
+        try {
+          const submitted = await api.reRenderPage(bookLabel, pageId, apiKey, continuation.origin.scope === "page" ? undefined : result.mergedSectionIndex, undefined, continuation)
+          if (submitted.taskId) setMergeRenderTask({ taskId: submitted.taskId, bookLabel, pageId, recovery, renderScope: continuation.origin.scope })
+        } catch { if (latestPageScope.current === pageScope) { setAiError(null); setMergeRecovery({ scope: pageScope, message: recovery, renderScope: continuation.origin.scope }) } }
       }
     } catch (err) {
       setAiError(err instanceof Error ? err.message : t`Merge failed`)
@@ -1211,7 +1264,9 @@ export function StoryboardSectionDetail({
   }
 
   // Merge current section across page boundary (actual execution)
-  const executeMergeCrossPage = async (direction: "next" | "prev") => {
+  const executeMergeCrossPage = async (direction: "next" | "prev", consent: StoryboardConsent, targetBaseVersion: number) => {
+    setAiError(null)
+    setMergeRecovery(null)
     setMerging(true)
     try {
       // This empties both pages' renderings outright — every section on them
@@ -1223,7 +1278,9 @@ export function StoryboardSectionDetail({
         pageId,
         sectionIndex,
         direction,
-        page.versions.sectioning ?? 0,
+        consent.pages.find(p => p.pageId === pageId)!.sourceVersion,
+        targetBaseVersion,
+        consent,
       )
       await queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "pages", result.sourcePageId] })
       await queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "pages", result.targetPageId] })
@@ -1235,14 +1292,17 @@ export function StoryboardSectionDetail({
       onNavigateSection?.(Math.max(0, sectionIndex - 1))
 
       if (hasStructuredTextProvider) {
+        const recovery = t`Both pages lose their rendering. Run Storyboard to render them again. Previous versions stay in history.`
         try {
-          await api.reRenderPages(
+          const submitted = await api.reRenderPages(
             bookLabel,
             [result.sourcePageId, result.targetPageId],
             apiKey,
+            { requests: result.continuations },
           )
-        } catch (err) {
-          setAiError(err instanceof Error ? err.message : t`Re-render failed`)
+          if (submitted.taskId) setMergeRenderTask({ taskId: submitted.taskId, bookLabel, pageId, recovery, renderScope: "page" })
+        } catch {
+          if (latestPageScope.current === pageScope) { setAiError(null); setMergeRecovery({ scope: pageScope, message: recovery, renderScope: "page" }) }
         }
       }
     } catch (err) {
@@ -1252,61 +1312,39 @@ export function StoryboardSectionDetail({
     }
   }
 
-  // Merging re-renders the combined section, which restructures activities and,
-  // for a custom activity, discards its inline grading script. Warn when either
-  // the current section or the section it's merging into is an activity.
-  const buildMergeWarning = (otherSectionType?: string): string | undefined => {
-    const types = [section?.sectionType, otherSectionType]
-    const isActivity = (st?: string) => !!st && st.startsWith("activity_")
-    const isCustom = (st?: string) => !!st && st.startsWith("activity_custom")
-    if (types.some(isCustom)) {
-      return t`This merges a custom activity. The combined section is re-rendered, which will discard the custom activity's interactive grading script. To keep it, edit via "View HTML source" instead of merging.`
-    }
-    if (types.some(isActivity)) {
-      return t`This merges an activity. The combined section is re-rendered, so the activity's layout and answer key may change.`
-    }
-    return undefined
+  const handleMergeSection = async (direction: "next" | "prev") => {
+    if (restoringRef.current || merging || dirty || renderingDirty || saving || storyboardRunning) return
+    try {
+      const prepared = await prepareMerge(pageId, sectionIndex, direction, false, page)
+      const neighbor = sectioningData?.sections[sectionIndex + (direction === "next" ? 1 : -1)]
+      const custom = [section?.sectionType, neighbor?.sectionType].some(type => type?.startsWith("activity_custom"))
+      const supported = !isFixedLayout && !custom
+      setConfirmMerge({
+        action: () => executeMergeSection(direction, prepared.consent, supported),
+        label: direction === "prev" ? t`merge with previous` : t`merge with next`,
+        warning: prepared.disclosure,
+        consequence: prepared.consent.pages[0].classification === "merge-invalidated"
+          ? hasStructuredTextProvider && supported ? t`This page has no rendering and will be re-rendered automatically.` : t`This page has no rendering. Run Storyboard to render it again. Previous versions stay in history.`
+          : isFixedLayout ? t`This page uses fixed layout. To replace it, review the full-page choices in the Storyboard re-run dialog. Previous versions stay in history.`
+          : custom ? renderedSection?.html ? t`Re-render is unavailable for this custom activity. Use ‘View HTML source’ to edit the combined content. Previous versions stay in history.` : t`Section Re-render is unavailable for this content. Review saved versions in version history.`
+          : hasStructuredTextProvider ? t`The combined section will be re-rendered.` : t`The sections will be combined locally. When a provider is available, use Re-render on the combined section.`,
+      })
+    } catch (error) { if (!(error instanceof DOMException && error.name === "AbortError")) setAiError(error instanceof Error ? error.message : t`Saved content could not be verified. Try again.`) }
   }
 
-  // Confirmation wrappers for merge actions
-  const handleMergeSection = (direction: "next" | "prev") => {
-    if (restoringRef.current) return
-    if (merging || dirty || renderingDirty || saving || storyboardRunning) return
-    const label = direction === "prev" ? t`merge with previous` : t`merge with next`
-    // Look up the same-page neighbor's type so the warning also fires when
-    // merging a plain section into an adjacent activity.
-    const ordered = [...(page.rendering?.sections ?? [])].sort(
-      (a, b) => a.sectionIndex - b.sectionIndex,
-    )
-    const pos = ordered.findIndex((s) => s.sectionIndex === sectionIndex)
-    const neighbor =
-      pos >= 0 ? ordered[direction === "next" ? pos + 1 : pos - 1] : undefined
-    setConfirmMerge({
-      action: () => executeMergeSection(direction),
-      label,
-      warning: buildMergeWarning(neighbor?.sectionType),
-      consequence: hasStructuredTextProvider
-        ? t`The combined section will be re-rendered.`
-        : t`The sections will be combined locally. Without an API key, the Storyboard will need re-running to regenerate the combined section.`,
-    })
-  }
-
-  const handleMergeCrossPage = (direction: "next" | "prev") => {
-    if (restoringRef.current) return
-    if (merging || dirty || renderingDirty || saving || storyboardRunning) return
-    const label = direction === "prev" ? t`merge this section into the last section of the previous page` : t`merge this section into the first section of the next page`
-    // The cross-page neighbor lives on another page we don't have loaded here,
-    // so the warning is based on the current section's type only.
-    setConfirmMerge({
-      action: () => executeMergeCrossPage(direction),
-      label,
-      warning: buildMergeWarning(),
-      // Unlike a same-page merge this clears both pages' renderings entirely,
-      // so say which pages go and who puts them back.
-      consequence: hasStructuredTextProvider
-        ? t`Both pages lose their rendering and will be re-rendered automatically.`
-        : t`Both pages lose their rendering. Without an API key they cannot be re-rendered, so the Storyboard will need re-running.`,
-    })
+  const handleMergeCrossPage = async (direction: "next" | "prev") => {
+    if (restoringRef.current || merging || dirty || renderingDirty || saving || storyboardRunning) return
+    try {
+      const prepared = await prepareMerge(pageId, sectionIndex, direction, true, page)
+      setConfirmMerge({
+        action: () => executeMergeCrossPage(direction, prepared.consent, prepared.targetBaseVersion),
+        label: direction === "prev" ? t`merge this section into the last section of the previous page` : t`merge this section into the first section of the next page`,
+        warning: prepared.disclosure,
+        consequence: hasStructuredTextProvider
+          ? t`Both pages lose their rendering and will be re-rendered automatically.`
+          : t`Both pages lose their rendering. Run Storyboard to render them again. Previous versions stay in history.`,
+      })
+    } catch (error) { if (!(error instanceof DOMException && error.name === "AbortError")) setAiError(error instanceof Error ? error.message : t`Saved content could not be verified. Try again.`) }
   }
 
   // Delete current section
@@ -1339,7 +1377,7 @@ export function StoryboardSectionDetail({
   // and inject structured instructions so the LLM preserves the user's changes.
   const handleRerender = (prompt?: string) => {
     if (restoringRef.current) return
-    if (hasActiveTask || storyboardRunning || dirty || renderingDirty || saving || !hasStructuredTextProvider) return
+    if (hasActiveTask || storyboardRunning || dirty || renderingDirty || saving || isFixedLayout || !hasStructuredTextProvider) return
     // Custom activities can't be re-rendered: the renderer rebuilds from the
     // flat, script-less sectioning tree and would discard the inline grading
     // script and bespoke markup. The button is disabled for them, but guard
@@ -1350,6 +1388,8 @@ export function StoryboardSectionDetail({
       )
       return
     }
+    if (!rerenderConsent) { setAiError(t`Saved content could not be verified. Try again.`); return }
+    setMergeRecovery(null)
     setPanelOpen(false)
 
     // Build edit instructions from pending changes
@@ -1360,19 +1400,13 @@ export function StoryboardSectionDetail({
       editInstructions = buildEditInstructions(savedHtml, pendingHtml)
     }
 
-    // Combine edit instructions with any user prompt
-    const parts: string[] = []
-    if (editInstructions) parts.push(editInstructions)
-    if (prompt) parts.push(prompt)
-    const combinedPrompt = parts.join("\n\n") || undefined
-
     // Save pending state so we can restore on failure
     const savedPending = pendingRendering
     if (pendingRendering) {
       setPendingRendering(null)
     }
 
-    api.reRenderPage(bookLabel, pageId, apiKey, sectionIndex, combinedPrompt)
+    api.reRenderPage(bookLabel, pageId, apiKey, sectionIndex, undefined, { origin: { kind: "section-rerender", scope: "section", userInstruction: prompt, automaticInstruction: editInstructions || undefined }, consent: rerenderConsent, targetSectionId: rerenderConsent.sectionIds[0] })
       .catch((err) => {
         // Restore pending edits so the user doesn't lose their work
         if (savedPending) setPendingRendering(savedPending)
@@ -2678,6 +2712,7 @@ export function StoryboardSectionDetail({
   const headerControls = (
     <>
       {navigationExtra}
+      {page.versions.rendering != null && page.storyboardExists !== false && (page.storyboardClassification === "manual" || page.storyboardClassification === "unknown") && <AuthorshipBadge source={page.storyboardClassification === "manual" ? "manual" : undefined} />}
       <button
         type="button"
         onClick={toggleSectionPruned}
@@ -2694,6 +2729,11 @@ export function StoryboardSectionDetail({
           <Eye className="h-3.5 w-3.5" />
         )}
       </button>
+      {page.versions.rendering != null && page.storyboardExists !== false && (page.storyboardClassification === "manual" || page.storyboardClassification === "unknown") && <RevertSectioningEdits
+        node="web-rendering" bookLabel={bookLabel} pageId={pageId} pageNumber={page.pageNumber} currentVersion={page.versions.rendering}
+        disabledReason={dirty || renderingDirty ? t`Save changes before re-rendering` : saving || restoring || hasActiveTask || storyboardRunning ? t`Please wait for the current operation to finish` : undefined}
+        onBusyChange={onRestoringChange}
+      />}
       <VersionPicker
         step="web-rendering"
         itemId={pageId}
@@ -2895,9 +2935,9 @@ export function StoryboardSectionDetail({
     <div className="h-full flex overflow-hidden">
     <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
       {/* Error bar below header */}
-      {aiError && (
+      {visibleAiError && (
         <div className="px-4 py-1.5 border-b shrink-0 text-xs bg-muted/30">
-          <p className="text-[10px] text-destructive">{aiError}</p>
+          <p className="text-[10px] text-destructive">{visibleAiError}</p>
         </div>
       )}
 
@@ -2963,8 +3003,8 @@ export function StoryboardSectionDetail({
             variant="outline"
             size="sm"
             className="h-7 shrink-0"
-            onClick={() => resumePages([pageId])}
-            disabled={!storyboardRunning && (hasActiveTask || !hasStructuredTextProvider)}
+            onClick={() => void pageRetry.retry()}
+            disabled={pageRetry.busy || (!storyboardRunning && (hasActiveTask || (!hasStructuredTextProvider && !retryUsesFixedLayout)))}
           >
             {storyboardRunning ? <Play className="mr-2 h-3.5 w-3.5" /> : <RotateCcw className="mr-2 h-3.5 w-3.5" />}
             {storyboardRunning ? t`Resume this page` : t`Retry this page`}
@@ -3169,7 +3209,7 @@ export function StoryboardSectionDetail({
               }
               cta={
                 storyboardRunning ? (
-                  <Button variant="outline" size="sm" onClick={() => resumePages([pageId])}>
+                  <Button variant="outline" size="sm" onClick={() => void pageRetry.retry()}>
                     <Play className="mr-2 h-4 w-4" />
                     {t`Resume this page`}
                   </Button>
@@ -3177,8 +3217,8 @@ export function StoryboardSectionDetail({
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => resumePages([pageId])}
-                    disabled={hasActiveTask || !hasStructuredTextProvider}
+                    onClick={() => void pageRetry.retry()}
+                    disabled={pageRetry.busy || hasActiveTask || (!hasStructuredTextProvider && !retryUsesFixedLayout)}
                   >
                     <RotateCcw className="mr-2 h-4 w-4" />
                     {t`Retry this page`}
@@ -3420,9 +3460,9 @@ export function StoryboardSectionDetail({
               : undefined
           }
           onChangeType={changeSectionType}
-          onRegenerate={() => handleRerender()}
+          onRegenerate={() => { setActivityEditorKind(null); setPanelOpen(true); void openRerenderBox(true) }}
           canRegenerate={
-            hasStructuredTextProvider && !hasActiveTask && !storyboardRunning && !saving && !renderingDirty && !dirty
+            hasStructuredTextProvider && !hasActiveTask && !storyboardRunning && !saving && !renderingDirty && !dirty && !isFixedLayout && !section?.sectionType.startsWith("activity_custom")
           }
           onTextEdited={handleActivityPanelTextEdited}
           onAnswerEdited={updateAnswer}
@@ -3448,7 +3488,7 @@ export function StoryboardSectionDetail({
       {section && (
       <SectionEditPanel
         open={panelOpen}
-        onClose={() => setPanelOpen(false)}
+        onClose={() => { readProtection.cancel(); setRerenderConsent(null); setPanelOpen(false) }}
         section={section}
         sectionIndex={sectionIndex}
         sectionCount={sectioningData?.sections.length ?? 0}
@@ -3472,6 +3512,11 @@ export function StoryboardSectionDetail({
         onCloneSection={handleCloneSection}
         onDeleteSection={handleDeleteSection}
         onRerender={handleRerender}
+        rerenderBoxOpen={rerenderConsent !== null}
+        onRerenderBoxChange={open => { void openRerenderBox(open) }}
+        replacementReady={rerenderConsent !== null}
+        fixedLayout={isFixedLayout}
+        storyboardClassification={rerenderConsent?.pages[0].classification ?? page.storyboardClassification}
         onAddImage={() => setAddImageDialogOpen(true)}
         onUpdateAnswer={updateAnswer}
         versionPickerNode={
@@ -3579,6 +3624,9 @@ export function StoryboardSectionDetail({
       />
     </div>
 
+    {pageRetry.notice}
+    {pageRetry.dialog}
+
     {/* Hidden file input for image replace */}
     <input
       ref={fileInputRef}
@@ -3676,7 +3724,7 @@ export function StoryboardSectionDetail({
         <DialogHeader>
           <DialogTitle>{t`Confirm merge`}</DialogTitle>
           <DialogDescription>
-            {t`Are you sure you want to ${confirmMerge?.label ?? ""}? This action cannot be undone.`}
+            {t`Are you sure you want to ${confirmMerge?.label ?? ""}?`}
             {confirmMerge?.consequence ? ` ${confirmMerge.consequence}` : null}
           </DialogDescription>
         </DialogHeader>

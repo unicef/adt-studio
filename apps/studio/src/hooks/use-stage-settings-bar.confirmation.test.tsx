@@ -330,3 +330,84 @@ it.each(["toc", "sectioning"] as const)("%s confirmation survives a concurrent b
   await confirm()
   await waitFor(() => expect(state.queue).toHaveBeenCalledWith(expect.objectContaining({ protectedReplacements: [expect.objectContaining({ version: 11 })] })))
 })
+
+
+const { useStageSettingsBar } = await import("./use-stage-settings-bar")
+const { useStageRunConfirmation } = await import("@/components/pipeline/components/use-stage-run-confirmation")
+const previewStoryboard = vi.fn()
+function storyboardSnapshot(layoutSwitch = true) {
+  return { targetLayout: "fixed" as const, layoutSwitch, inputReceipt: "a".repeat(64), configurationReceipt: "b".repeat(64), workCount: layoutSwitch ? 2 : 0,
+    pages: ["manual", "unknown"].map((classification, i) => ({ pageId: `p${i + 1}`, pageNumber: i + 10, exists: true, classification: classification as "manual" | "unknown", renderingVersion: 5, sourceVersion: 3, treeVersion: 0, activityVersion: 0, sectionIds: [`p${i + 1}_sec001`], receipt: String(i).repeat(64), contentReceipt: String(i + 2).repeat(64) })) }
+}
+function StoryboardSettingsHarness({ book = "a" }: { book?: string }) {
+  const bar = useStageSettingsBar({ bookLabel: book, stage: "storyboard", dirty: true, dirtyTabs: ["rendering"], saving: false, save: state.save, storyboardPreview: previewStoryboard })
+  return bar.content
+}
+function StoryboardRunHarness() {
+  const confirmation = useStageRunConfirmation({ bookLabel: "a", stage: "storyboard", available: true, colorClass: "" })
+  return <>{confirmation.notice}{confirmation.dialog}<button onClick={() => void confirmation.requestRun(state.queue)}>Run</button></>
+}
+function mountStoryboard(settings = true) {
+  const tree = (book = "a") => <QueryClientProvider client={client}><TooltipProvider><SettingsDirtyTabsProvider><FloatingSaveProvider>{settings ? <StoryboardSettingsHarness book={book} /> : <StoryboardRunHarness />}</FloatingSaveProvider></SettingsDirtyTabsProvider></TooltipProvider></QueryClientProvider>
+  const view = render(tree()); return (book: string) => view.rerender(tree(book))
+}
+it("SB-AC-10.3; SB-AC-10.5: Storyboard layout Settings confirms before any Save, Cancel is inert, then queues only its acknowledged receipt", async () => {
+  const preview = storyboardSnapshot()
+  previewStoryboard.mockResolvedValue(preview)
+  vi.mocked(api.getStepStatus).mockResolvedValue({ storyboardProtection: preview } as never)
+  state.save.mockResolvedValue({ storyboardProtection: { ...preview, inputReceipt: "c".repeat(64) } })
+  mountStoryboard()
+  await open()
+  expect(screen.queryByRole("checkbox")).toBeNull()
+  expect(screen.getByText(/Switching layout rebuilds every page/)).toBeTruthy()
+  expect(state.save).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+  expect(state.save).not.toHaveBeenCalled(); expect(state.queue).not.toHaveBeenCalled()
+  await open(); await confirm()
+  await waitFor(() => expect(state.queue).toHaveBeenCalledTimes(1))
+  expect(state.save).toHaveBeenCalledWith(expect.objectContaining({ action: "layout-switch", pages: preview.pages }))
+  expect(state.queue).toHaveBeenCalledWith(expect.objectContaining({ storyboardConsent: expect.objectContaining({ inputReceipt: "c".repeat(64), pages: preview.pages }) }))
+})
+it("SB-AC-10.6: Storyboard same-layout Save & Re-run retains its existing Save then queue behavior", async () => {
+  const snapshot = storyboardSnapshot(false)
+  previewStoryboard.mockResolvedValue(snapshot)
+  vi.mocked(api.getStepStatus).mockResolvedValue({ storyboardProtection: snapshot } as never)
+  mountStoryboard()
+  await waitFor(() => expect((screen.getByRole("button", { name: "Save & Re-run" }) as HTMLButtonElement).disabled).toBe(false))
+  fireEvent.click(screen.getByRole("button", { name: "Save & Re-run" }))
+  await waitFor(() => expect(state.queue).toHaveBeenCalledTimes(1))
+  expect(state.save).toHaveBeenCalledTimes(1); expect(screen.queryByRole("dialog")).toBeNull()
+  expect(state.queue).toHaveBeenCalledWith({ fromStage: "storyboard", toStage: "storyboard", apiKey: "test-only" })
+})
+it("SB-AC-5; SB-AC-10.5: Storyboard refuses a changed Save acknowledgment and does not carry consent across book scopes", async () => {
+  const snapshot = storyboardSnapshot()
+  previewStoryboard.mockResolvedValue(snapshot)
+  vi.mocked(api.getStepStatus).mockResolvedValue({ storyboardProtection: snapshot } as never)
+  state.save.mockResolvedValue({ storyboardProtection: { ...snapshot, pages: [] } })
+  const show = mountStoryboard(); await open(); await confirm()
+  expect(await screen.findByRole("alert")).toHaveProperty("textContent", expect.stringContaining("Saved content could not be verified"))
+  expect(state.queue).not.toHaveBeenCalled()
+  const waiting = deferred<object>(); state.save.mockReturnValueOnce(waiting.promise)
+  await open(); await confirm(); await waitFor(() => expect(state.save).toHaveBeenCalledTimes(2))
+  show("b"); show("a")
+  await act(async () => waiting.resolve({ storyboardProtection: snapshot }))
+  expect(state.queue).not.toHaveBeenCalled()
+})
+it("SB-AC-4; SB-AC-5: Storyboard offers independent default-off page groups, honest zero work, and frozen page receipts", async () => {
+  const snapshot = storyboardSnapshot(false)
+  vi.mocked(api.getStepStatus).mockResolvedValue({ storyboardProtection: snapshot } as never)
+  mountStoryboard(false)
+  fireEvent.click(screen.getByRole("button", { name: "Run" }))
+  await screen.findByRole("dialog")
+  expect(screen.getByText("No pages will be regenerated with these choices.")).toBeTruthy()
+  const legacy = screen.getByRole("checkbox", { name: "Also regenerate pages made before edits were tracked" }) as HTMLInputElement
+  const manual = screen.getByRole("checkbox", { name: "Also regenerate pages edited manually" }) as HTMLInputElement
+  expect(legacy.checked).toBe(false); expect(manual.checked).toBe(false)
+  fireEvent.click(manual)
+  expect(legacy.checked).toBe(false)
+  act(() => client.setQueryData(["books", "a", "step-status"], { storyboardProtection: { ...snapshot, pages: [] } }))
+  await confirm()
+  await waitFor(() => expect(state.queue).toHaveBeenCalledWith(expect.objectContaining({ storyboardConsent: expect.objectContaining({ pages: [snapshot.pages[0]] }) }), expect.any(Function)))
+  fireEvent.click(screen.getByRole("button", { name: "Run" })); await screen.findByRole("dialog")
+  for (const box of screen.getAllByRole("checkbox") as HTMLInputElement[]) expect(box.checked).toBe(false)
+})

@@ -18,7 +18,7 @@ import type { MessageDescriptor } from "@lingui/core"
 import { useLingui } from "@lingui/react/macro"
 import { useQueryClient } from "@tanstack/react-query"
 import { STEP_TO_STAGE, type StageName } from "@adt/types"
-import { api } from "@/api/client"
+import { api, ApiError } from "@/api/client"
 import { toast } from "@/components/ui/sonner"
 import type { VersionEntry } from "@/api/client"
 import {
@@ -196,6 +196,7 @@ export function VersionPicker({
   const styling = STEP_STYLING[step]
   const [open, setOpen] = useState(false)
   const [versions, setVersions] = useState<VersionEntry[] | null>(null)
+  const [storyboardConsent, setStoryboardConsent] = useState<import("@adt/types").StoryboardConsent | undefined>()
   const [loadingVersions, setLoadingVersions] = useState(false)
   const [hoverCandidate, setHoverCandidate] = useState<number | null>(null)
   const [hovered, setHovered] = useState<number | null>(null)
@@ -207,6 +208,7 @@ export function VersionPicker({
   useEffect(() => {
     setRestoring(false)
     setVersions(null)
+    setStoryboardConsent(undefined)
     setLoadingVersions(false)
     setLoadError(false)
     setOpen(false)
@@ -300,11 +302,19 @@ export function VersionPicker({
     setHoverCandidate(null) // don't carry a stale hover-preview across open/close
     setHovered(null)
     if (next) {
-      if (versions == null) setLoadingVersions(true)
+      if (versions == null || step === "web-rendering") setLoadingVersions(true)
+      setStoryboardConsent(undefined)
       setLoadError(false)
       try {
-        const res = await api.getVersionHistory(bookLabel, step, itemId, true, step === "quiz-generation")
-        if (scopeRef.current === scope) setVersions(res.versions)
+        const [res, restore] = await Promise.all([
+          api.getVersionHistory(bookLabel, step, itemId, true, step === "quiz-generation"),
+          step === "web-rendering" ? api.getStoryboardRevert(bookLabel, itemId, true) : undefined,
+        ])
+        if (scopeRef.current === scope) {
+          if (step === "web-rendering" && (!restore?.protection || restore.protection.pages.length !== 1 || restore.protection.pages[0].pageId !== itemId)) throw new Error("STORYBOARD_INPUT_CHANGED")
+          setVersions(res.versions)
+          setStoryboardConsent(restore?.protection ? { action: "restore", inputReceipt: restore.protection.inputReceipt, pages: restore.protection.pages, sectionIds: [] } : undefined)
+        }
       } catch {
         if (scopeRef.current === scope) setLoadError(true)
       } finally {
@@ -316,12 +326,13 @@ export function VersionPicker({
   // Roll back to an existing version: move the pointer (no new version) and
   // refresh. Shared by the list rows and the compare dialog.
   const restoreTo = async (version: number) => {
-    if (saving || operationRef.current || onRestoringChange?.(true) === false) return
+    if (saving || operationRef.current || (step === "web-rendering" && (!storyboardConsent || loadError)) || onRestoringChange?.(true) === false) return
     const operation = { scope, unlock: () => onRestoringChange?.(false) }
     operationRef.current = operation
     setRestoring(true)
     try {
-      await api.restoreVersion(bookLabel, step, itemId, version, currentVersion)
+      if (step === "web-rendering") await api.restoreVersion(bookLabel, step, itemId, version, currentVersion, storyboardConsent)
+      else await api.restoreVersion(bookLabel, step, itemId, version, currentVersion)
       const invalidations = [
         queryClient.invalidateQueries({ queryKey: ["books", bookLabel] }),
       ]
@@ -341,10 +352,10 @@ export function VersionPicker({
           toast.success(t`Restored to v${version}`)
         }
       }
-    } catch {
+    } catch (error) {
       // Never throw to callers (they close popovers/dialogs after this) — a
       // failed restore surfaces as a toast, not an unhandled rejection.
-      if (scopeRef.current === scope && operationRef.current === operation) toast.error(t`Couldn't restore v${version}. Please try again.`)
+      if (scopeRef.current === scope && operationRef.current === operation) toast.error(step === "web-rendering" && error instanceof ApiError ? error.message : t`Couldn't restore v${version}. Please try again.`)
     } finally {
       if (operationRef.current === operation) {
         operationRef.current = null
@@ -621,7 +632,7 @@ export function VersionPicker({
         >
           {loadingVersions ? (
             loadingState
-          ) : loadError && !versions ? (
+          ) : loadError && (!versions || step === "web-rendering") ? (
             <div className="flex flex-col items-center gap-1.5 px-3 py-3 text-center">
               <span className="text-xs text-muted-foreground">
                 {t`Couldn't load versions.`}

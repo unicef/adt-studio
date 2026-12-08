@@ -36,6 +36,7 @@ import { msg } from "@lingui/core/macro"
 import { useLingui } from "@lingui/react/macro"
 import { i18n } from "@lingui/core"
 import {
+  isFixedLayoutConfig,
   listDefaultRenderStrategies,
   normalizeDefaultRenderStrategy,
 } from "@/lib/render-strategy"
@@ -143,7 +144,7 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
   const { t } = useLingui()
   const { data: bookConfigData } = useBookConfig(bookLabel)
   const { data: activeConfigData } = useActiveConfig(bookLabel)
-  const updateConfig = useUpdateBookConfig()
+  const updateConfig = useUpdateBookConfig({ withReceipt: true })
   const queryClient = useQueryClient()
   const { apiKey } = useApiKey()
   const hasStructuredTextProvider = useBookStructuredTextAvailability(bookLabel)
@@ -388,7 +389,7 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     return overrides
   }
 
-  const save = async () => {
+  const save = async (storyboardConsent?: import("@adt/types").StoryboardConsent) => {
     // Save any edited prompts/templates first
     const contentSaves: Promise<unknown>[] = []
     if (renderingPromptDraft != null) {
@@ -410,7 +411,7 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     }
     if (contentSaves.length > 0) await Promise.all(contentSaves)
 
-    await updateConfig.mutateAsync({ label: bookLabel, config: buildOverrides() })
+    const receipt = await updateConfig.mutateAsync({ label: bookLabel, config: buildOverrides(), storyboardConsent })
     setDirty({})
     setRenderingPromptDraft(null)
     setRenderingTemplateDraft(null)
@@ -420,6 +421,7 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     setImageGenPromptDraft(null)
     setImageEditPromptDraft(null)
     resetMarkedTabs()
+    return { storyboardProtection: (receipt as import("@adt/types").BookConfigSaveReceipt).storyboardProtection }
   }
 
   const dirtyTabs = [
@@ -430,7 +432,7 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     ...(imageGenPromptDraft != null || imageEditPromptDraft != null ? ["image-generation"] : []),
   ].filter((tabKey, i, all) => all.indexOf(tabKey) === i)
 
-  useStageSettingsBar({
+  const settingsBar = useStageSettingsBar({
     stage: "storyboard",
     bookLabel,
     dirty: dirtyTabs.length > 0,
@@ -438,10 +440,13 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     saving: updateConfig.isPending,
     save,
     showSaveOnly: PROMPT_TABS.includes(tab),
+    storyboardCanRunWithoutProvider: isFixedLayoutConfig({ ...merged, default_render_strategy: normalizeDefaultRenderStrategy(defaultRenderStrategy, (merged?.render_strategies ?? {}) as Record<string, { render_type?: string }>) }),
+    storyboardPreview: () => api.previewStoryboardSettings(bookLabel, buildOverrides()),
   })
 
   return (
     <div className={tab === "rendering-prompt" || tab === "rendering-template" || tab === "activity-prompts" || tab === "image-generation" || tab === "visual-review-prompt" ? "h-full" : "p-4 space-y-6"}>
+      {settingsBar.content}
       {tab === "general" && (
         <div>
           <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">

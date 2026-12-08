@@ -44,9 +44,11 @@ it("restores one page in a 150-page book without hydrating unrelated Storyboard 
   const app = new Hono().onError(errorHandler).route("/", createPageRoutes(root, "prompts"))
   for (const node of ["page-sectioning", "web-rendering", "image-filtering", "image-captioning"]) {
     for (const [version, baseVersion] of [[1, 2], [2, 1]]) {
+      const status = node === "web-rendering" ? await (await app.request("/books/book/pages/pg001/storyboard-revert?storyboardProtection=true")).json() : undefined
+      const storyboardConsent = status ? { action: "restore", inputReceipt: status.protection.inputReceipt, pages: status.protection.pages, sectionIds: [] } : undefined
       reads.length = 0
       const started = performance.now()
-      const response = await app.request(`/books/book/versions/${node}/pg001/restore`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version, baseVersion }) })
+      const response = await app.request(`/books/book/versions/${node}/pg001/restore`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version, baseVersion, storyboardConsent }) })
       expect(response.status, await response.clone().text()).toBe(200)
       const unrelated = reads.filter(([readNode, id]) => readNode === "web-rendering" && id !== "pg001")
       process.stdout.write(JSON.stringify({ node, version, pages: 150, durationMs: performance.now() - started, unrelatedRenderingReads: unrelated.length }) + "\n")

@@ -158,6 +158,7 @@ export function seedImportedStoryboard(
         })
       }
       storage.putNodeData("web-rendering", pageId, {
+        imported: true,
         sections: positioned
           ? positioned.map((section, sectionIndex) => ({
               sectionIndex,

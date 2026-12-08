@@ -7,10 +7,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
 const translate = (strings: TemplateStringsArray, ...values: unknown[]) =>
   strings.reduce((text, part, index) => text + part + (values[index] ?? ""), "")
-const calls = vi.hoisted(() => ({ restore: vi.fn(), history: vi.fn(), restored: vi.fn(), portal: vi.fn() }))
+const calls = vi.hoisted(() => ({ restore: vi.fn(), history: vi.fn(), restored: vi.fn(), portal: vi.fn(), protection: vi.fn() }))
 vi.mock("@lingui/core/macro", () => ({ msg: (s: TemplateStringsArray, ...v: unknown[]) => ({ message: translate(s, ...v) }) }))
 vi.mock("@lingui/react/macro", () => ({ Trans: ({ children }: { children: ReactNode }) => <>{children}</>, useLingui: () => ({ t: translate, i18n: { locale: "en", _: (d: { message: string }) => d.message } }) }))
-vi.mock("@/api/client", () => ({ api: { restoreVersion: calls.restore, getVersionHistory: calls.history } }))
+vi.mock("@/api/client", () => ({ ApiError: class extends Error {}, api: { restoreVersion: calls.restore, getVersionHistory: calls.history, getStoryboardRevert: calls.protection } }))
 vi.mock("@/components/ui/sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock("./floating-save", () => ({ useFloatingSave: () => {}, PendingChip: ({ children }: { children: ReactNode }) => <>{children}</> }))
 const { VersionPicker } = await import("./VersionPicker")
@@ -19,6 +19,7 @@ const { TooltipProvider } = await import("@/components/ui/tooltip")
 let client: QueryClient
 beforeEach(() => {
   vi.clearAllMocks()
+  calls.protection.mockResolvedValue({ protection: { inputReceipt: "current-book-input", pages: [{ pageId: "pg001" }] } })
   calls.history.mockResolvedValue({ versions: [{ version: 2, data: {} }, { version: 1, data: {} }] })
 })
 afterEach(() => { cleanup(); client?.clear() })
@@ -45,7 +46,7 @@ async function startRestore() {
   expect(calls.restore).toHaveBeenCalledTimes(1)
 }
 
-it("does not clear a new draft after same-page owner A to B to A while an old restore settles", async () => {
+it("SB-AC-7: does not clear a new draft after same-page owner A to B to A while an old restore settles", async () => {
   let finish!: (value: object) => void
   calls.restore.mockImplementation(() => new Promise(resolve => { finish = resolve }))
   const view = render(<Owner scope="A" />, { wrapper: setup() })
@@ -69,7 +70,7 @@ it.each(["owner change", "unmount"])("does not acknowledge a restore after %s", 
   expect(calls.restored).not.toHaveBeenCalled()
 })
 
-it("blocks portal controls and forced input during restore, retaining the old draft after rejection", async () => {
+it("SB-AC-7: blocks portal controls and forced input during restore, retaining the old draft after rejection", async () => {
   let fail!: () => void
   calls.restore.mockImplementation(() => new Promise((_resolve, reject) => { fail = () => reject(new Error("Failed restore")) }))
   render(<Owner scope="A" />, { wrapper: setup() })
@@ -104,4 +105,14 @@ it.each(["success", "failure"])("ignores stale history %s after a book switch", 
   expect(screen.getByRole("button", { name: /^v\s*1/ })).toBeTruthy()
   expect(screen.queryByRole("button", { name: /^v\s*99/ })).toBeNull()
   expect(screen.queryByText(/Couldn't load/)).toBeNull()
+})
+
+
+it("SB-AC-7: an unavailable active-window receipt cannot enable a historical restore", async () => {
+  calls.protection.mockResolvedValue({ protection: { inputReceipt: "other-window", pages: [] } })
+  render(<Owner scope="A" />, { wrapper: setup() })
+  fireEvent.click(screen.getByRole("button", { name: /^v\s*2$/ }))
+  await screen.findByText("Couldn't load versions.")
+  expect(screen.queryByRole("button", { name: /^v\s*1/ })).toBeNull()
+  expect(calls.restore).not.toHaveBeenCalled()
 })
