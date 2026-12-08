@@ -128,8 +128,8 @@ describe("the chat route's limits", () => {
 
 describe("the chat route's paid-call cap", () => {
   type Attempt = "ok" | "fail" | "cancel"
-  // Mirrors createLLMModel: every attempt reaches the provider (billed); a failed one is logged and
-  // retried once; a cancelled one throws without a log entry.
+  // Mirrors createLLMModel: every attempt reaches the provider (billed) and is logged; a failed one
+  // is retried once, a cancelled one is not.
   function billedRoute(plan: () => Attempt[]) {
     const billed = { calls: 0 }
     let request = new AbortController()
@@ -142,12 +142,10 @@ describe("the chat route's paid-call cap", () => {
             await new Promise((r) => setTimeout(r, 1))
             billed.calls++
             const outcome = attempts[attempt] ?? "fail"
-            if (outcome === "cancel") {
-              request.abort()
-              throw new Error("aborted")
-            }
+            if (outcome === "cancel") request.abort()
             opts.onLog({ requestId: "r", timestamp: "t", taskType: "setup-chat", promptName: "p", modelId: "m", cacheHit: false, success: outcome === "ok", errorCount: outcome === "ok" ? 0 : 1, attempt, durationMs: 1, messages: [], validationErrors: [] })
             if (outcome === "ok") return { object: { reply: "Fine.", suggestion: null, followUps: [] } }
+            if (outcome === "cancel") throw new Error("aborted")
           }
           throw new Error("provider failed")
         },
@@ -186,11 +184,12 @@ describe("the chat route's paid-call cap", () => {
     expect(billed.calls).toBeLessThanOrEqual(CHAT_CALL_LIMIT)
   })
 
-  it("a cancelled attempt counts as a paid call, so cancelling can't repeat forever", async () => {
+  it("a cancelled attempt is logged and counts as a paid call, so cancelling can't repeat forever", async () => {
     held("cap-cancel")
     const { billed, ask } = billedRoute(() => ["cancel"])
     for (let i = 0; i < 20; i++) await ask("cap-cancel")
     expect(billed.calls).toBeLessThanOrEqual(CHAT_CALL_LIMIT)
     expect(heldRecommendation("cap-cancel")!.questions()).toBe(0)
+    expect(heldRecommendation("cap-cancel")!.calls()).toBe(billed.calls)
   })
 })

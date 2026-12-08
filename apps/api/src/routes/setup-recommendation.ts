@@ -176,8 +176,6 @@ export function heldRecommendation(id: string): HeldRecommendation | null {
             end: (outcome) => {
               if (ended) return
               ended = true
-              // The client logs no entry for an attempt cut short, but the provider may already bill it.
-              if (outcome === "cancelled" && left > 0) spend()
               h.chatReserved = (h.chatReserved ?? 0) - left
               left = 0
               if (outcome !== "answered") h.chatQuestions = Math.max(0, (h.chatQuestions ?? 0) - 1)

@@ -469,35 +469,7 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
           }
           const errMsg = formatProviderError(err)
           allErrors.push(errMsg)
-          if (cacheDir) {
-            bustCache(cacheDir, hash)
-            for (const legacyHash of legacyHashes) bustCache(cacheDir, legacyHash)
-          }
-
-          // A deliberate external cancel never retries — detected by the signal,
-          // not the error name (the SDK may wrap the AbortError). The internal
-          // timeout leaves the signal intact; it gets one retry with a doubled
-          // budget, never a repeat of the request that just ran out of time.
-          if (externalSignal?.aborted) {
-            log.error(`[LLM] ${label} | cancelled | ${errMsg}`)
-            throw err
-          }
-
-          // Provider/credential/model errors are configuration failures, not
-          // transient ones — retrying them only delays the real message.
-          const configurationError = AiProviderError.is(err) ||
-            err instanceof StructuredTextError && AiProviderError.is(err.cause)
-          const timedOut = isTimeoutError(err)
-          const timeoutExhausted = timedOut && (timedOutOnce || attemptTimeoutMs === undefined)
-          if (attempt < maxRetries && !configurationError && !timeoutExhausted) {
-            if (timedOut && attemptTimeoutMs !== undefined) {
-              timedOutOnce = true
-              attemptTimeoutMs = Math.round(attemptTimeoutMs * TIMEOUT_RETRY_FACTOR)
-            }
-            const delayMs = backoffDelay(attempt)
-            log.error(
-              `[LLM] ${label} | error (attempt ${attempt + 1}/${maxRetries + 1}) | ${errMsg} | retrying in ${delayMs}ms`
-            )
+          const logFailedAttempt = (message: string) => {
             if (opts.log && onLog) {
               onLog({
                 params: { ...callParams },
@@ -519,12 +491,45 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
                   attemptUsage.inputTokens > 0 || attemptUsage.outputTokens > 0
                     ? attemptUsage
                     : undefined,
-                validationErrors: [errMsg],
+                validationErrors: [message],
                 messages: sanitizeMessages(
                   buildLogMessages(system, currentMessages, null)
                 ),
               })
             }
+          }
+          if (cacheDir) {
+            bustCache(cacheDir, hash)
+            for (const legacyHash of legacyHashes) bustCache(cacheDir, legacyHash)
+          }
+
+          // A deliberate external cancel never retries — detected by the signal,
+          // not the error name (the SDK may wrap the AbortError). The internal
+          // timeout leaves the signal intact; it gets one retry with a doubled
+          // budget, never a repeat of the request that just ran out of time.
+          if (externalSignal?.aborted) {
+            log.error(`[LLM] ${label} | cancelled | ${errMsg}`)
+            // The provider may already have received (and billed) the call, so it stays inspectable.
+            logFailedAttempt(`Cancelled: ${errMsg}`)
+            throw err
+          }
+
+          // Provider/credential/model errors are configuration failures, not
+          // transient ones — retrying them only delays the real message.
+          const configurationError = AiProviderError.is(err) ||
+            err instanceof StructuredTextError && AiProviderError.is(err.cause)
+          const timedOut = isTimeoutError(err)
+          const timeoutExhausted = timedOut && (timedOutOnce || attemptTimeoutMs === undefined)
+          if (attempt < maxRetries && !configurationError && !timeoutExhausted) {
+            if (timedOut && attemptTimeoutMs !== undefined) {
+              timedOutOnce = true
+              attemptTimeoutMs = Math.round(attemptTimeoutMs * TIMEOUT_RETRY_FACTOR)
+            }
+            const delayMs = backoffDelay(attempt)
+            log.error(
+              `[LLM] ${label} | error (attempt ${attempt + 1}/${maxRetries + 1}) | ${errMsg} | retrying in ${delayMs}ms`
+            )
+            logFailedAttempt(errMsg)
             await sleep(delayMs, externalSignal)
             // Cancelled during backoff — stop instead of firing one more attempt.
             if (externalSignal?.aborted) {
@@ -538,33 +543,7 @@ export function createLLMModel(options: CreateLLMModelOptions): LLMModel {
             `[LLM] ${label} | error (attempt ${attempt + 1}/${maxRetries + 1}) | ${errMsg}`
           )
 
-          if (opts.log && onLog) {
-            onLog({
-              params: { ...callParams },
-              requestId,
-              timestamp: new Date().toISOString(),
-              taskType: opts.log.taskType,
-              pageId: opts.log.pageId,
-              promptName: logPromptName ?? opts.log.promptName,
-              requestedPromptName,
-              sectionIndex: opts.log.sectionIndex,
-              correlationId: opts.log.correlationId,
-              modelId,
-              cacheHit: false,
-              success: false,
-              errorCount: 1,
-              attempt,
-              durationMs: Date.now() - attemptStartedAt,
-              usage:
-                attemptUsage.inputTokens > 0 || attemptUsage.outputTokens > 0
-                  ? attemptUsage
-                  : undefined,
-              validationErrors: [errMsg],
-              messages: sanitizeMessages(
-                buildLogMessages(system, currentMessages, null)
-              ),
-            })
-          }
+          logFailedAttempt(errMsg)
           throw err
         }
       }
