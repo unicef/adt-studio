@@ -53,6 +53,7 @@ export const ollamaManifest: ProviderManifest = {
         es: "Predeterminado http://127.0.0.1:11434/v1. En Docker, localhost es el contenedor — use host.docker.internal o la IP del host.",
         fr: "Par défaut http://127.0.0.1:11434/v1. Dans Docker, localhost désigne le conteneur — utilisez host.docker.internal ou l'IP de l'hôte.",
         sq: "Parazgjedhja http://127.0.0.1:11434/v1. Në Docker, localhost është kontejneri — përdorni host.docker.internal ose IP-në e hostit.",
+        uk: "За замовчуванням http://127.0.0.1:11434/v1. У Docker localhost означає сам контейнер — використовуйте host.docker.internal або IP-адресу хоста.",
       },
     },
   ],
@@ -74,6 +75,7 @@ export const ollamaManifest: ProviderManifest = {
     es: "Ejecuta modelos localmente sin clave de API. La salida estructurada recurre al análisis en el cliente cuando el modelo no tiene un modo JSON fiable.",
     fr: "Exécute des modèles en local sans clé d'API. La sortie structurée bascule vers une analyse côté client quand le modèle n'a pas de mode JSON fiable.",
     sq: "Ekzekuton modele lokalisht pa kyç API. Dalja e strukturuar kthehet në analizë në klient kur modeli nuk ka një mode JSON të besueshëm.",
+    uk: "Запускає моделі локально без ключа API. Якщо модель не має надійного режиму JSON, структурований результат розбирається на боці клієнта.",
   },
   docsUrl: "https://ollama.com/library",
 }

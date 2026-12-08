@@ -235,7 +235,7 @@ describe("GET /providers", () => {
     for (const provider of body.providers) {
       for (const field of provider.manifest.credentialFields) {
         expect(Object.keys(field.label).sort()).toEqual(
-          ["en", "es", "fr", "pt-BR", "sq"].sort(),
+          ["en", "es", "fr", "pt-BR", "sq", "uk"].sort(),
         )
       }
     }
@@ -339,7 +339,7 @@ describe("GET /providers/:id/health", () => {
 })
 
 describe("CLI sign-in routes", () => {
-  const localized = (en: string) => ({ en, "pt-BR": en, es: en, fr: en, sq: en })
+  const localized = (en: string) => ({ en, "pt-BR": en, es: en, fr: en, sq: en, uk: en })
 
   function deferred() {
     let resolve!: () => void

@@ -218,7 +218,7 @@ version-calculation flow.
 
 ## Internationalization (i18n)
 
-The Studio app uses **Lingui v5** for i18n. All user-visible text in `apps/studio/` must be translated to all supported locales: **`en`, `pt-BR`, `es`, `fr`, `sq`**.
+The Studio app uses **Lingui v6** for i18n. All user-visible text in `apps/studio/` must be translated to all supported locales: **`en`, `pt-BR`, `es`, `fr`, `sq`, `uk`**.
 
 ### Rules
 - **Every user-visible string must be wrapped** in a Lingui macro — no raw string literals in JSX or component output
@@ -226,7 +226,7 @@ The Studio app uses **Lingui v5** for i18n. All user-visible text in `apps/studi
   - In JSX content: `<Trans>Your string</Trans>`
   - In non-React code (utils, constants): `msg\`Your string\`` + `i18n._()` at runtime
 - **After adding or changing any string**, run `pnpm --filter @adt/studio extract` to update all `.po` catalog files and commit them alongside the code change
-- **All locales must be fully translated** — no empty `msgstr` entries in `es.po`, `pt-BR.po`, `fr.po`, or `sq.po`
+- **All locales must be fully translated** — no empty `msgstr` entries in `es.po`, `pt-BR.po`, `fr.po`, `sq.po`, or `uk.po`
 - CI enforces both rules automatically via the `i18n` job in `.github/workflows/ci.yml`
 
 ### Available locales
@@ -236,6 +236,7 @@ Defined in `apps/studio/src/i18n/locales.ts` (single source of truth for locale 
 - `es` — Spanish
 - `fr` — French
 - `sq` — Albanian (Kosovo)
+- `uk` — Ukrainian
 
 ### ESLint — hardcoded string detection
 The `lingui/no-unlocalized-strings` rule in `apps/studio/eslint.config.js` flags raw strings that should be wrapped in a macro. It has an `ignoreNames` list for prop names whose values are never user-visible (e.g. `variant`, `className`, `href`).

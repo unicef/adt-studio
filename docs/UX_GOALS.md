@@ -352,7 +352,7 @@ and what everyone else sees.
 - Ask for confirmation only when the user's work would be replaced or lost. Name what
   will be lost, default to the safe choice and ask once. Ordinary runs show no dialogs.
 - Write the text in the user's terms: what happened and what they can do. Internal
-  vocabulary stays out of the UI. Every string exists in all five locales.
+  vocabulary stays out of the UI. Every string exists in every supported locale.
 - Propose new UI before building it. Describe or sketch it in the spec or issue, get the
   product owner's agreement, and attach a screenshot to the PR.
 
@@ -599,7 +599,7 @@ Existing-book check (book from the previous release opens, renders, previews, ex
 - [ ] A rerun with nothing changed makes no provider calls and changes no output
 - [ ] Preview, export and the reader show the same content; nothing is dropped silently
 - [ ] Bug fixes: a regression test fails before the fix, and sibling cases were checked
-- [ ] Every new message is in plain words, names a next step, and is in all five locales
+- [ ] Every new message is in plain words, names a next step, and is in every supported locale
 - [ ] A failure tells the user what failed, why and what to do; the raw cause is in the log
 - [ ] No new always-visible element, or the product owner agreed to it
 - [ ] The change does what its issue asks; wider protections were raised first

@@ -108,7 +108,7 @@ export function LayoutSection() {
               ))}
             </ToggleGroup>
           </StyleLabel>
-          <StyleLabel label={<Trans>Justify</Trans>} override={justify.override}>
+          <StyleLabel label={<Trans context="CSS justify-content">Justify</Trans>} override={justify.override}>
             <ToggleGroup
               type="single"
               size="xs"

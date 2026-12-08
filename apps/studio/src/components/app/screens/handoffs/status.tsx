@@ -21,7 +21,7 @@ export function StatusBadge({ status }: { status: PartStatus }) {
     case "in-progress":
       return <Badge variant="warning" className="min-w-[124px] justify-center gap-1 px-2 text-[10.5px]"><Pencil className="size-3" /> <Trans>In progress</Trans></Badge>
     case "shared":
-      return <Badge variant="secondary" className="min-w-[124px] justify-center gap-1 bg-brand-600/12 px-2 text-[10.5px] text-brand-700"><Send className="size-3" /> <Trans>Shared</Trans></Badge>
+      return <Badge variant="secondary" className="min-w-[124px] justify-center gap-1 bg-brand-600/12 px-2 text-[10.5px] text-brand-700"><Send className="size-3" /> <Trans context="handoff status">Shared</Trans></Badge>
     case "not-started":
       return <Badge variant="secondary" className="min-w-[124px] justify-center gap-1 px-2 text-[10.5px]"><CircleDashed className="size-3" /> <Trans>Not started</Trans></Badge>
   }
