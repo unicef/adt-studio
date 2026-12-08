@@ -12415,6 +12415,9 @@ msgstr "Sectioning Prompt"
 msgid "Sectioning Reasoning"
 msgstr "Sectioning Reasoning"
 
+msgid "Sectioning source is missing for pages {pages}. Run Sectioning first, then re-run Storyboard. Saved Storyboard stays unchanged."
+msgstr "Sectioning source is missing for pages {pages}. Run Sectioning first, then re-run Storyboard. Saved Storyboard stays unchanged."
+
 msgid "Sectioning starts from extracted PDF pages"
 msgstr "Sectioning starts from extracted PDF pages"
 

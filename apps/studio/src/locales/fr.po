@@ -12417,6 +12417,9 @@ msgstr "Prompt de sectionnement"
 msgid "Sectioning Reasoning"
 msgstr "Raisonnement du sectionnement"
 
+msgid "Sectioning source is missing for pages {pages}. Run Sectioning first, then re-run Storyboard. Saved Storyboard stays unchanged."
+msgstr "Le contenu de sectionnement manque pour les pages {pages}. Lancez d’abord le sectionnement, puis relancez le scénarimage. Le scénarimage enregistré reste inchangé."
+
 msgid "Sectioning starts from extracted PDF pages"
 msgstr "Le découpage en sections part des pages PDF extraites"
 

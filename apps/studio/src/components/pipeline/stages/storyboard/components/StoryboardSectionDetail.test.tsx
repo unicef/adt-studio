@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { i18n } from "@lingui/core"
@@ -1076,11 +1077,23 @@ it.each([false, true])("SB-AC-5; SB-AC-10.3: fixed retry needs no structured-tex
   state.structuredProvider = false
   state.activeConfig = { data: { merged: { default_render_strategy: "fixed", render_strategies: { fixed: { render_type: "fixed_layout" } } } } }
   state.skipped = new Set(["pg001"])
+  state.realQuery = true
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const page = fixture()
   if (!retained) page.rendering = null
-  render(<FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider>)
+  state.protection.mockResolvedValue({ storyboardProtection: { targetLayout: "fixed", layoutSwitch: retained, inputReceipt: "input", configurationReceipt: "config", pages: [{ pageId: "pg001", pageNumber: 1, exists: retained, classification: "ai", sourceVersion: 1 }], workCount: 1 } })
+  render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider></QueryClientProvider>)
   const button = screen.getByRole("button", { name: "Retry this page" }) as HTMLButtonElement
   expect(button.disabled).toBe(false)
+  fireEvent.click(button)
+  if (retained) fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Re-run" }))
+  await waitFor(() => expect(state.resume).toHaveBeenCalledWith(["pg001"], retained ? expect.objectContaining({ action: "layout-switch" }) : undefined))
+})
+it("SB-AC-5: a reflowable target still requires a text provider when retained output is fixed", () => {
+  state.structuredProvider = false; state.skipped = new Set(["pg001"])
+  const page = fixture(); page.rendering!.sections[0].sectionType = "fixed-layout-page"
+  render(<FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider>)
+  expect((screen.getByRole("button", { name: "Retry this page" }) as HTMLButtonElement).disabled).toBe(true)
 })
 
 it("SB-AC-5: the visible Retry control acknowledges a delayed protection read immediately", async () => {

@@ -33,7 +33,11 @@ export function useStoryboardPageRetry(bookLabel: string, pageId: string, runnin
       const page = snapshot.pages.find(page => page.pageId === pageId)
       if (!page) throw new Error(t`Saved content could not be verified. Try again.`)
       const protectedPage = page.exists && (page.classification === "manual" || page.classification === "unknown")
-      if ((protectedPage || snapshot.layoutSwitch) && page.sourceVersion === 0 && snapshot.targetLayout !== "fixed") throw new Error(t`This page has no Sectioning source. Run Sectioning first, then retry the page. Its saved Storyboard stays unchanged.`)
+      if (snapshot.layoutSwitch && snapshot.targetLayout !== "fixed") {
+        const pages = snapshot.pages.filter(page => page.sourceVersion === 0).map(page => page.pageNumber).join(", ")
+        if (pages) throw new Error(t`Sectioning source is missing for pages ${pages}. Run Sectioning first, then re-run Storyboard. Saved Storyboard stays unchanged.`)
+      }
+      if (protectedPage && page.sourceVersion === 0 && snapshot.targetLayout !== "fixed") throw new Error(t`This page has no Sectioning source. Run Sectioning first, then retry the page. Its saved Storyboard stays unchanged.`)
       // A real layout switch must keep its complete window and disclosure.
       // Otherwise the existing groups name only this retry's page.
       if (!snapshot.layoutSwitch && !snapshot.workPageIds) throw new Error(t`Saved content could not be verified. Try again.`)
