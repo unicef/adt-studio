@@ -178,6 +178,43 @@ describe("global default model", () => {
   })
 })
 
+describe("the Add Book assistant's model", () => {
+  const put = (routes: ReturnType<typeof app>, model: string | null) =>
+    routes.request("/config/setup-assistant-model", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model }) })
+
+  it("uses the default model until one is set, and goes back to it when cleared", async () => {
+    const routes = app()
+    expect(await (await routes.request("/config/setup-assistant-model")).json()).toEqual({ model: null, defaultModel: DEFAULT_LLM_MODEL_ID })
+    expect((await put(routes, "anthropic:claude-sonnet-4-6")).status).toBe(200)
+    expect(await (await routes.request("/config/setup-assistant-model")).json()).toEqual({ model: "anthropic:claude-sonnet-4-6", defaultModel: DEFAULT_LLM_MODEL_ID })
+    expect(fs.readFileSync(configPath, "utf-8")).toContain("# keep this comment")
+    expect((await put(routes, null)).status).toBe(200)
+    expect(fs.readFileSync(configPath, "utf-8")).not.toContain("setup_assistant_model")
+    expect(await (await routes.request("/config/setup-assistant-model")).json()).toEqual({ model: null, defaultModel: DEFAULT_LLM_MODEL_ID })
+  })
+
+  it("rejects invalid model ids", async () => {
+    expect((await put(app(), "../invalid")).status).toBe(400)
+  })
+
+  it("clearing removes only the key's own top-level line, not a comment, a longer key or a nested one", async () => {
+    const kept = '# setup_assistant_model: a note\nsetup_assistant_model_x: "keep"\nnested:\n  setup_assistant_model: "keep too"\n'
+    fs.writeFileSync(configPath, `${kept}setup_assistant_model: "anthropic:claude-sonnet-4-6"\nstructure_types: {}\n`, "utf-8")
+    expect((await put(app(), null)).status).toBe(200)
+    expect(fs.readFileSync(configPath, "utf-8")).toBe(`${kept}structure_types: {}\n`)
+  })
+
+  it("setting or clearing a key with no value leaves the next line alone", async () => {
+    const rest = fs.readFileSync(configPath, "utf-8")
+    fs.writeFileSync(configPath, `setup_assistant_model:\n${rest}`, "utf-8")
+    expect((await put(app(), "anthropic:claude-sonnet-4-6")).status).toBe(200)
+    expect(fs.readFileSync(configPath, "utf-8")).toBe(`setup_assistant_model: "anthropic:claude-sonnet-4-6"\n${rest}`)
+    fs.writeFileSync(configPath, `setup_assistant_model:\n${rest}`, "utf-8")
+    expect((await put(app(), null)).status).toBe(200)
+    expect(fs.readFileSync(configPath, "utf-8")).toBe(rest)
+  })
+})
+
 describe("global specialized model defaults", () => {
   it("persists the Nano Banana 2 default across route instances", async () => {
     const defaults = { imageGeneration: "google:gemini-3.1-flash-image", speechGeneration: "tts-1-hd" }

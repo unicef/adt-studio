@@ -7,7 +7,7 @@ import type { ProviderDescriptor } from "@adt/types"
 const SAVED_LLM = "openai:gpt-5.3"
 const SAVED_IMAGE = "openai:gpt-image-2"
 
-const localized = (en: string) => ({ en, "pt-BR": en, es: en, fr: en, sq: en })
+const localized = (en: string) => ({ en, "pt-BR": en, es: en, fr: en, sq: en, uk: en })
 
 function descriptor(
   id: string,

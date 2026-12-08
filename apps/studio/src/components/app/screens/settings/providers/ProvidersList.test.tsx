@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { ProviderDescriptor, ProviderHealthResponse } from "@adt/types"
 
-const localized = (en: string) => ({ en, "pt-BR": en, es: en, fr: en, sq: en })
+const localized = (en: string) => ({ en, "pt-BR": en, es: en, fr: en, sq: en, uk: en })
 
 function descriptor(
   id: string,

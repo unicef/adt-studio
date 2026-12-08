@@ -125,7 +125,8 @@ export function BookHeader({
   const displayTitle = book.title ?? metadata?.title ?? bookLabel
   const displayAuthors = metadata?.authors?.filter(Boolean).join(", ")
   const displayPublisher = book.publisher ?? metadata?.publisher
-  const displayLanguage = book.languageCode ?? metadata?.language_code
+  const displayLanguage = metadata?.language_code ?? book.languageCode
+  const madeIn = metadata?.language_code && book.languageCode && normalizeLocale(book.languageCode) !== normalizeLocale(metadata.language_code) ? book.languageCode : null
   const summary = book.bookSummary?.summary
 
   const languageChanged = original
@@ -221,6 +222,15 @@ export function BookHeader({
                 <span className="flex items-center gap-1.5">
                   <Globe className="h-3 w-3" />
                   {displayLanguage}
+                  {madeIn && (
+                    <span title={t`Made in ${madeIn}`}>
+                      <span aria-hidden>→ </span>
+                      <span className="sr-only">
+                        <Trans>made in</Trans>{" "}
+                      </span>
+                      {madeIn}
+                    </span>
+                  )}
                 </span>
               )}
               {book.pageCount > 0 && (

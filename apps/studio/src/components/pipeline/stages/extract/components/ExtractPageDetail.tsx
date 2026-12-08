@@ -367,7 +367,7 @@ export function ExtractPageDetail({
     classifyChanged: (before, after) =>
       after.isPruned && !before.isPruned ? "pruned" : "restored",
     includeAddRemove: false,
-    noun: { one: t`image`, other: t`images` },
+    noun: "image",
   })
 
   // Lookup for per-image page-placement bounds (when available from extract)

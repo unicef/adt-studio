@@ -12,7 +12,10 @@ import {
   CLOUDFLARE_ACCOUNT_ID_HEADER,
   CLOUDFLARE_TOKEN_HEADER,
   PUBLISH_AUTHOR_NAME_HEADER,
+  SetupChatAnswer,
+  type SetupChatInput,
 } from "@adt/types"
+import type { z } from "zod"
 import type {
   AccessibilityAssessmentOutput,
   AdtBundleImportPreview,
@@ -414,6 +417,7 @@ export interface RunStagesOptions {
   pageErrorPolicy?: "ask" | "stop"
   /** Extract re-run action, only on a run from Extract to Extract (SPEC-0003 RAC-21). */
   extraction?: import("@adt/types").ExtractRerunRequest
+  restorePageIds?: string[]
 }
 
 export function getProviders(): Promise<ProvidersResponse> {
@@ -977,6 +981,8 @@ export interface LlmLogEntry {
      *  it). Present only on deliberately skipped calls, which produced no
      *  output at all — unlike a cache hit, which has one. */
     skippedReason?: string
+    /** The call was cancelled; the provider may still have billed it. Not a failure. */
+    cancelled?: boolean
     durationMs: number
     usage?: { inputTokens: number; outputTokens: number }
     validationErrors?: string[]
@@ -1452,6 +1458,25 @@ export const api = {
     })
   },
 
+  getSetupChatAvailability: async (recommendationId: string) =>
+    request<{ available: boolean }>(`/setup-recommendation/${encodeURIComponent(recommendationId)}/chat`, { headers: await buildApiHeaders("") }),
+
+  askSetupChat: async (
+    recommendationId: string,
+    payload: z.input<typeof SetupChatInput>,
+    signal?: AbortSignal,
+  ): Promise<SetupChatAnswer> => {
+    const reply = await request<unknown>(`/setup-recommendation/${encodeURIComponent(recommendationId)}/chat`, {
+      method: "POST",
+      headers: await buildApiHeaders(""),
+      body: JSON.stringify(payload),
+      signal,
+    })
+    const parsed = SetupChatAnswer.safeParse(reply)
+    if (!parsed.success) throw new ApiError(i18n._(msg`The assistant's answer couldn't be read.`), 502, "bad-reply")
+    return parsed.data
+  },
+
   createBook: (label: string, pdf: File, config?: Record<string, unknown>, setupRecommendationId?: string) => {
     const formData = new FormData()
     formData.append("label", label)
@@ -1587,6 +1612,28 @@ export const api = {
     if (res.ok || res.status === 409) return
     const text = await res.text().catch(() => "")
     throw new Error(text || `Decision failed: ${res.status}`)
+  },
+
+  skipPages: async (label: string, pageIds: string[]): Promise<void> => {
+    const res = await fetch(`${BASE_URL}/books/${label}/stages/skip-pages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pageIds }),
+    })
+    if (res.ok) return
+    const text = await res.text().catch(() => "")
+    throw new Error(text || `Skip failed: ${res.status}`)
+  },
+
+  resumePages: async (label: string, pageIds: string[]): Promise<{ restored?: string[]; fromStage?: string; toStage?: string }> => {
+    const res = await fetch(`${BASE_URL}/books/${label}/stages/resume-pages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pageIds }),
+    })
+    if (res.ok) return res.json()
+    const text = await res.text().catch(() => "")
+    throw new Error(text || `Resume failed: ${res.status}`)
   },
 
   getPages: (label: string) =>
@@ -2289,6 +2336,7 @@ export const api = {
       publicationAgeMs?: number
       runStatus: "idle" | "running" | "cancelling" | "cancelled" | "completed" | "failed"
       pendingDecisions: PendingDecision[]
+      skippedPages: string[]
       coverage?: import("@adt/types").StoryboardCoverage
       protectedWork?: Array<import("@adt/types").AuthoredReplacement & { pageNumber?: number }>
       /** Which Extract re-run actions the book allows (SPEC-0003 RAC-24). */
@@ -2454,6 +2502,14 @@ export const api = {
 
   updateDefaultModel: (model: string) =>
     request<{ model: string }>(`/config/default-model`, {
+      method: "PUT",
+      body: JSON.stringify({ model }),
+    }),
+
+  getSetupAssistantModel: () => request<{ model: string | null; defaultModel: string }>(`/config/setup-assistant-model`),
+
+  updateSetupAssistantModel: (model: string | null) =>
+    request<{ model: string | null }>(`/config/setup-assistant-model`, {
       method: "PUT",
       body: JSON.stringify({ model }),
     }),

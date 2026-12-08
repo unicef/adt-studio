@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { ProviderManifest, applySharedCredentialFallbacks } from "../ai-provider.js"
 
-const label = { en: "API key", "pt-BR": "Chave", es: "Clave", fr: "Clé", sq: "Çelës" }
+const label = { en: "API key", "pt-BR": "Chave", es: "Clave", fr: "Clé", sq: "Çelës", uk: "Ключ" }
 
 function rawManifest(id: string, sharedWith?: { providerId: string; fieldKey: string }) {
   return {
