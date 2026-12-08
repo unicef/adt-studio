@@ -7805,6 +7805,18 @@ msgstr "Low"
 msgid "Lower values produce more consistent styling across pages."
 msgstr "Lower values produce more consistent styling across pages."
 
+#~ msgid "Made by the AI"
+#~ msgstr "Made by the AI"
+
+#~ msgid "Made by the AI · takes longer, the AI service may charge"
+#~ msgstr "Made by the AI · takes longer, the AI service may charge"
+
+msgid "made in"
+msgstr "made in"
+
+msgid "Made in {madeIn}"
+msgstr "Made in {madeIn}"
+
 msgid "Made outside ADT Studio and kept as it is."
 msgstr "Made outside ADT Studio and kept as it is."
 

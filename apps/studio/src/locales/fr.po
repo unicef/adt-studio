@@ -7807,6 +7807,18 @@ msgstr "Faible"
 msgid "Lower values produce more consistent styling across pages."
 msgstr "Les valeurs plus basses produisent un style plus cohérent entre les pages."
 
+#~ msgid "Made by the AI"
+#~ msgstr "Créé par l'IA"
+
+#~ msgid "Made by the AI · takes longer, the AI service may charge"
+#~ msgstr "Créé par l'IA · plus long, le service d'IA peut facturer"
+
+msgid "made in"
+msgstr "réalisé en"
+
+msgid "Made in {madeIn}"
+msgstr "Réalisé en {madeIn}"
+
 msgid "Made outside ADT Studio and kept as it is."
 msgstr "Créée en dehors d’ADT Studio et conservée telle quelle."
 
