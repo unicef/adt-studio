@@ -802,7 +802,8 @@ it.each([
       if (retainsSkip && (switching || `p${n}` === skipped)) expect(rows).toEqual(before[n - 1])
       else for (let i = 0; i < 2; i++) expect(rows[i]).toHaveLength(before[n - 1][i].length + 1)
     }
-    expect(after.getLatestNodeData("page-skips", "book")?.data ?? { pageIds: [] }).toEqual({ pageIds: retainsSkip ? [skipped] : [] })
+    const savedSkips = after.getLatestNodeData("page-skips", "book")?.data
+    expect(phase === "accepted" ? savedSkips ?? { pageIds: [] } : savedSkips).toEqual({ pageIds: retainsSkip ? [skipped] : [] })
   } finally { after.close() }
   expect(renderPage).not.toHaveBeenCalled()
   expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).toEqual(retainsSkip ? [skipped] : [])
@@ -824,6 +825,8 @@ it.each([false, true])("SB-AC-5: queued Skip then Resume waits for its original 
     await vi.waitFor(() => expect(renderPage.mock.calls.map(([input]) => input.pageId)).toEqual(["p1"]))
     expect((await post("stages/skip-pages", { pageIds: ["p3"] })).status).toBe(200)
     expect((await post("stages/resume-pages", { pageIds: ["p3"] })).status).toBe(200)
+    const resumed = store()
+    try { expect(resumed.getLatestNodeData("page-skips", "book")?.data).toEqual({ pageIds: ["p3"] }) } finally { resumed.close() }
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(renderPage.mock.calls.map(([input]) => input.pageId)).toEqual(["p1"])
     releaseFirst()
