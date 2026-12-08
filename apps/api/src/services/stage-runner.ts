@@ -2049,8 +2049,11 @@ async function runStoryboardStep(
     const pagesById = new Map(pages.map((page) => [page.pageId, page]))
     const resumedRenders: Promise<void>[] = []
     const missingInputPages = new Set<string>()
+    const startedPages = new Set<string>()
     resumePage = (pageId) => {
-      if (pageControllers.has(pageId) || stepController.signal.aborted) return
+      // A queued page is still owned by the original concurrency queue. Resume
+      // only undoes its skip; starting it here would render it twice.
+      if (!startedPages.has(pageId) || pageControllers.has(pageId) || stepController.signal.aborted) return
       const page = pagesById.get(pageId)
       if (!page) return
       console.log(`[stage-run] ${label}: ${pageId} resumed by user at web-rendering`)
@@ -2187,7 +2190,10 @@ async function runStoryboardStep(
       }
     }
 
-    await processWithConcurrency(pages, effectiveConcurrency, page => renderOne(page), {
+    await processWithConcurrency(pages, effectiveConcurrency, page => {
+      startedPages.add(page.pageId)
+      return renderOne(page)
+    }, {
       runSignal: options.signal,
       stopSignal: stepController.signal,
       gate,
