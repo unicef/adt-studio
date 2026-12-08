@@ -20,6 +20,8 @@ const html = (input: any) => ({ sections: input.sectioning.sections.map((s: any,
 beforeEach(()=>{
  root=fs.mkdtempSync(path.join(os.tmpdir(),"independent-spec3-")); cfg=path.join(root,"global.yaml")
  fs.writeFileSync(cfg,"structure_types: {}\nrole_types: {}\ndefault_model: ollama:llama3\nconcurrency: 1\npage_sectioning:\n  mode: page\n")
+ fs.mkdirSync(path.join(root,"prompts"))
+ fs.writeFileSync(path.join(root,"prompts","web_generation_html.liquid"),"Fixture render prompt")
  const s=store(); for(const n of [2,7]) { const id=`p${n}`;s.putExtractedPage({pageId:id,pageNumber:n,text:"source",images:[],pageImage:{imageId:`${id}_page`,buffer:Buffer.from("pixels"),hash:"test",format:"png",width:4,height:6}});s.putNodeData("page-sectioning",id,tree(id)); } s.putNodeData("book-outline","book",{entries:[],styleClusters:[],reasoning:"fixture"}); s.markStepCompleted("book-outline"); s.close()
  writeSectioningLifecycle(path.join(root,label),"page",true)
  render.mockReset().mockImplementation(async(input)=>html(input))

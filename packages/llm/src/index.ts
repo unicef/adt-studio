@@ -10,7 +10,7 @@ export type {
   ValidationResult,
 } from "./types.js"
 
-export { createLLMModel, type CreateLLMModelOptions } from "./client.js"
+export { createLLMModel, fingerprintStructuredTextRequest, type CreateLLMModelOptions } from "./client.js"
 
 export {
   mergeResolvedCredentials,
@@ -204,3 +204,4 @@ export {
 } from "./providers/shared/endpoint.js"
 
 export { CONNECTION_ATTEMPT_TIMEOUT_MS, configureOutboundConnections } from "./network.js"
+export { createAcceptedCacheSession, acceptedCacheSignature, reconcileImportedAcceptedCache, type LLMCacheAccess, type AcceptedCacheReader } from "./accepted-cache.js"

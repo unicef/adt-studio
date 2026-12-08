@@ -12,7 +12,10 @@ import { exportAdt, exportScorm, exportWebpub, exportEpub, exportPnld, exportPro
 import { spawnSync } from "node:child_process"
 import { pathToFileURL } from "node:url"
 import { unzipSync } from "fflate"
-import { packageAdtWeb, packageWebpub, packageFilesAvailable, loadBookConfig, processFixedLayoutPages } from "@adt/pipeline"
+import { packageAdtWeb, packageWebpub, packageFilesAvailable, loadBookConfig, processFixedLayoutPages, captureStoryboardSource, storyboardSourceWarnings } from "@adt/pipeline"
+// Stateless fixture setup only; keep this internal helper out of the public
+// pipeline API. The actual package/cache behavior below uses the package port.
+import { publishStoryboardSource } from "../../../../packages/pipeline/src/storyboard-source-state.js"
 import { createBookRoutes } from "./books.js"
 import { listBooks, getBook } from "../services/book-service.js"
 import type { TaskService } from "../services/task-service.js"
@@ -90,6 +93,36 @@ describe("Package routes", () => {
     })
     storage.close()
   }
+
+  it("refreshes live source warnings on a cached identical-content package without rebuilding", async () => {
+    const label = "source-warning-cache"
+    createRenderedBook(label); createWebAssets()
+    const storage = createBookStorage(label, tmpDir)
+    const original = storage.getLatestNodeData("page-sectioning", "pg001")!.data as { sections: Array<{ nodes: unknown[] }> }
+    original.sections[0].nodes = [{ nodeId: "pg001_n0001", role: "text", text: "Original text", isPruned: false }]
+    storage.putNodeData("page-sectioning", "pg001", original)
+    publishStoryboardSource(storage, "pg001", captureStoryboardSource(storage, "pg001"))
+    original.sections[0].nodes = [{ nodeId: "pg001_n0001", role: "text", text: "Updated source", isPruned: false }]
+    storage.putNodeData("page-sectioning", "pg001", original)
+    expect(storyboardSourceWarnings(storage)).toHaveLength(1)
+    storage.close()
+    const built = await app.request(`/api/books/${label}/package-adt`, { method: "POST" })
+    expect(built.status, await built.clone().text()).toBe(200)
+    const first = await built.json()
+    expect(first.warnings).toContainEqual({ kind: "storyboard-source-changed", pageId: "pg001" })
+    const hashPath = path.join(tmpDir, label, "adt", ".build-hash")
+    const hashTime = fs.statSync(hashPath).mtimeMs
+    const accepted = createBookStorage(label, tmpDir)
+    // Simulates the publisher accepting the same HTML under current source.
+    publishStoryboardSource(accepted, "pg001", captureStoryboardSource(accepted, "pg001"))
+    expect(storyboardSourceWarnings(accepted)).toEqual([]); accepted.close()
+    const cached = await app.request(`/api/books/${label}/package-adt`, { method: "POST" })
+    expect(cached.status).toBe(200)
+    const next = await cached.json()
+    expect(next.version).toBe(first.version)
+    expect(next.warnings).toEqual(first.warnings.filter((warning: { kind: string }) => warning.kind !== "storyboard-source-changed"))
+    expect(fs.statSync(hashPath).mtimeMs).toBe(hashTime)
+  })
 
   function createWebAssets(): void {
     for (const bundle of ["base.bundle.min.js", "base.bundle.local.js"]) fs.writeFileSync(path.join(webAssetsDir, bundle), "window.__ADT_BUNDLE_TEST__ = true;")

@@ -1,3 +1,5 @@
+import { readStoryboardGenerationPlan } from "../services/storyboard-generation-run.js"
+import { readProviderCredentials } from "../middleware/provider-credentials.js"
 import { SectioningSafetyError, readStoryboardProtection, assertStoryboardSettingsConsent } from "@adt/pipeline"
 import { StoryboardConsent } from "@adt/types"
 import { createHistoryRecoveryRoutes } from "./history-recovery.js"
@@ -528,7 +530,8 @@ export function createBookRoutes(
     const overrides = part ? { ...body.config, start_page: part.range.startPage, end_page: part.range.endPage } : body.config
     const target = withApplicableTaskModels(AppConfig.parse(deepMerge(loadConfigAsWritten(configPath), overrides)))
     const storage = createBookStorage(label, booksDir)
-    try { return c.json(readStoryboardProtection(storage, label, booksDir, configPath, promptsDir, target)) }
+    try { return c.json(readStoryboardGenerationPlan({ storage, label, booksDir, configPath, promptsDir, webAssetsDir, registry,
+      credentials: readProviderCredentials(c, registry), targetConfig: target }).snapshot) }
     finally { storage.close() }
   })
 
@@ -565,7 +568,8 @@ export function createBookRoutes(
       let storyboardProtection: ReturnType<typeof readStoryboardProtection> | undefined
       if (body.storyboardConsent) {
         const storage = createBookStorage(label, booksDir)
-        try { storyboardProtection = readStoryboardProtection(storage, label, booksDir, configPath, promptsDir) }
+        try { storyboardProtection = readStoryboardGenerationPlan({ storage, label, booksDir, configPath, promptsDir, webAssetsDir, registry,
+          credentials: readProviderCredentials(c, registry) }).snapshot }
         finally { storage.close() }
       }
       if (merged) return c.json({

@@ -24,7 +24,12 @@ import { createBookEventBus } from "./book-event-bus.js"
 import { createPageErrorDecisions } from "./page-error-decisions.js"
 
 const { sectionPage, renderPage } = vi.hoisted(() => ({ sectionPage: vi.fn(), renderPage: vi.fn() }))
-vi.mock("@adt/pipeline", async (original) => ({ ...await original<typeof import("@adt/pipeline")>(), sectionPage, renderPage }))
+// These admission/publication fixtures replace the renderer, including the
+// ordinary wrapper's render port. Reuse itself has separate real-chain tests.
+vi.mock("@adt/pipeline", async (original) => ({ ...await original<typeof import("@adt/pipeline")>(), sectionPage, renderPage,
+  renderOrdinaryStoryboardPage: async (_state: unknown, ...args: Parameters<typeof import("@adt/pipeline")["renderPage"]>) =>
+    ({ rendering: await renderPage(...args), retainedSectionIds: [], reused: false }),
+}))
 // Pause at an actual cooperative scheduling boundary, never inside a
 // publication callback: real HTTP reads/cancellation must run during the pause.
 const scheduling = vi.hoisted(() => ({ afterFirstPage: false, release: undefined as (() => void) | undefined }))
@@ -178,6 +183,7 @@ async function run(extra = {}) {
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "sectioning-existing-"))
   fs.mkdirSync(path.join(root, "prompts"))
+  fs.writeFileSync(path.join(root, "prompts", "web_generation_html.liquid"), "Renderer fixture prompt")
   dir = path.join(root, label)
   configPath = path.join(root, "global.yaml")
   fs.writeFileSync(configPath, "default_model: ollama:llama3\nstructure_types: {}\nrole_types: {}\nconcurrency: 1\npage_sectioning:\n  mode: dynamic\n")
@@ -196,7 +202,7 @@ beforeEach(() => {
   s.close()
   writeSectioningLifecycle(dir, "dynamic", true)
   sectionPage.mockReset().mockImplementation(async ({ pageId }: { pageId: string }) => tree(pageId))
-  renderPage.mockReset().mockImplementation(async ({ sectioning }: { sectioning: ReturnType<typeof tree> }) => ({ sections: sectioning.sections.map((section, sectionIndex) => ({ sectionIndex, sectionType: section.sectionType, reasoning: "new", html: `<section data-section-id="${section.sectionId}">New HTML</section>` })) }))
+  renderPage.mockReset().mockImplementation(async ({ sectioning }: { sectioning: ReturnType<typeof tree> }) => ({ sections: sectioning.sections.map((section, sectionIndex) => ({ sectionId: section.sectionId, sectionIndex, sectionType: section.sectionType, reasoning: "new", html: `<section data-section-id="${section.sectionId}">New HTML</section>` })) }))
   bus = createBookEventBus()
   const decisions = createPageErrorDecisions(bus)
   service = createStageService(createStageRunner(), bus, decisions)
@@ -597,7 +603,7 @@ it("RAC-12 RAC-13: partial section rendering stays usable but incomplete across 
   const s = store()
   s.putNodeData("web-rendering", "p2", null)
   s.close()
-  const result = await app.request(`/books/${label}/pages/p2/re-render?sectionIndex=0`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ consent: renderingConsent("p2", 0), targetSectionId: "p2_sec001" }) })
+  const result = await app.request(`/books/${label}/pages/p2/re-render?sectionIndex=0`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ origin: { kind: "section-rerender", scope: "section" }, consent: renderingConsent("p2", 0), targetSectionId: "p2_sec001" }) })
   expect(result.status, await result.clone().text()).toBe(200)
   const status = await (await app.request(`/books/${label}/step-status`)).json()
   expect(status.coverage.complete).toBe(false)

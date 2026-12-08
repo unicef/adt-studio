@@ -4,11 +4,15 @@ import os from "node:os"
 import path from "node:path"
 import { z } from "zod"
 import type { LocalizedText, ProviderManifest, ReasoningEffortSupport, StructuredOutputStrategy } from "@adt/types"
-import { createLLMModel } from "../client.js"
-import type { LlmLogEntry } from "../log.js"
-import { computeHash, computeCacheKeyV2, readCache, writeCache } from "../cache.js"
+import { createLLMModel, fingerprintStructuredTextRequest } from "../client.js"
+import type { GenerateObjectOptions } from "../types.js"
+import { computeHash, computeCacheHash, computeCacheKeyV2, readCache, writeCache } from "../cache.js"
 import { createProviderRegistry, type ProviderRegistry } from "../registry.js"
 import { AiProviderError } from "../ports/errors.js"
+import { createAcceptedCacheSession } from "../accepted-cache.js"
+import type { AcceptedLLMCacheEntry } from "@adt/types"
+import type { LlmLogEntry } from "../log.js"
+import type { PromptEngine } from "../prompt.js"
 import { StructuredTextError } from "../ports/structured-text-backend.js"
 import type {
   AnyProviderModule,
@@ -37,6 +41,7 @@ interface FakeProviderOptions {
   fingerprint?: CacheFingerprint
   minimumRequestTimeoutMs?: number
   reasoningEfforts?: ReasoningEffortSupport[]
+  inferenceOptionsFor?: ProviderModule<{ apiKey?: string }>["inferenceOptionsFor"]
 }
 
 function makeManifest(options: FakeProviderOptions): ProviderManifest {
@@ -88,6 +93,7 @@ function makeRegistry(options: FakeProviderOptions = {}): {
 
   const module: ProviderModule<{ apiKey?: string }> = {
     manifest: makeManifest(options),
+    inferenceOptionsFor: options.inferenceOptionsFor,
     credentialSchema: options.requiredCredential
       ? z.object({ apiKey: z.string().min(1) })
       : z.object({ apiKey: z.string().min(1).optional() }),
@@ -112,6 +118,469 @@ function makeRegistry(options: FakeProviderOptions = {}): {
 
 const schema = z.object({ ok: z.boolean() })
 const messages = [{ role: "user" as const, content: "hello" }]
+
+describe("resolved request recipes", () => {
+  it("AC-18: fingerprints the actual transport identity and effective schema strategy without making a call", () => {
+    const fake = makeRegistry({ temperature: false, recursiveSchemas: false })
+    const options = { modelId: "fake:fake-1", registry: fake.registry }
+    const first = fingerprintStructuredTextRequest(options, { schema, temperature: 0.3, maxTokens: 100 })
+    expect(first).toBe(fingerprintStructuredTextRequest(options, { schema, temperature: 0.8, maxTokens: 100 }))
+    expect(first).not.toBe(fingerprintStructuredTextRequest(options, { schema, temperature: 0.3, maxTokens: 200 }))
+    expect(first).not.toBe(fingerprintStructuredTextRequest(options, { schema, temperature: 0.3, maxTokens: 100, looseSchema: true }))
+    expect(first).toBe(computeCacheHash({ identity: computeCacheKeyV2({ providerId: "fake", modelId: "fake-1", fingerprint: { adapterVersion: "fake-1" },
+      operation: "structured-text", messages: [], schema, structuredOutputStrategy: "native-schema", maxTokens: 100 }), timeoutMs: 90_000 }))
+    expect(fake.generate).not.toHaveBeenCalled()
+  })
+  it("AC-18: secrets do not enter evidence; configurable endpoint identity does", () => {
+    const fake = makeRegistry({ requiredCredential: true })
+    const fingerprint = (apiKey: string) => fingerprintStructuredTextRequest({ modelId: "fake:fake-1", registry: fake.registry,
+      providerCredentials: { fake: { apiKey } } }, { schema })
+    expect(fingerprint("first-secret")).toBe(fingerprint("second-secret"))
+    const endpoint = makeRegistry({ fingerprint: { adapterVersion: "fake-1", origin: "http://other.invalid", configurableOrigin: true } })
+    expect(fingerprint("first-secret")).not.toBe(fingerprintStructuredTextRequest({ modelId: "fake:fake-1", registry: endpoint.registry }, { schema }))
+  })
+  it("AC-18: provider-enforced timeout floors are compared as effective inputs", () => {
+    const fake = makeRegistry({ minimumRequestTimeoutMs: 60000 })
+    const options = { modelId: "fake:fake-1", registry: fake.registry }
+    expect(fingerprintStructuredTextRequest(options, { schema, timeoutMs: 1000 })).toBe(fingerprintStructuredTextRequest(options, { schema, timeoutMs: 5000 }))
+    expect(fingerprintStructuredTextRequest(options, { schema, timeoutMs: 1000 })).not.toBe(fingerprintStructuredTextRequest(options, { schema, timeoutMs: 90000 }))
+  })
+})
+
+describe("publication-bound cache operations", () => {
+  const dirs: string[] = []
+  afterEach(() => { for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true }) })
+  function setup(options: FakeProviderOptions = {}) {
+    const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "adt-accepted-cache-"))
+    dirs.push(cacheDir)
+    const fake = makeRegistry(options)
+    const accepted = new Map<string, AcceptedLLMCacheEntry>()
+    const logs: LlmLogEntry[] = []
+    const create = (policy: "ordinary" | "fresh", promptEngine?: PromptEngine) => {
+      const session = createAcceptedCacheSession({ policy, cacheDir, accepted: { read: key => accepted.get(key) } })
+      const model = createLLMModel({ modelId: "fake:fake-1", registry: fake.registry, cacheDir,
+        cacheAccess: session.cache, promptEngine, logLevel: "silent", onLog: entry => logs.push(entry) })
+      return { session, model }
+    }
+    const warm = createLLMModel({ modelId: "fake:fake-1", registry: fake.registry, cacheDir, logLevel: "silent" })
+    return { ...fake, cacheDir, accepted, logs, create, warm }
+  }
+
+  it("ordinary cancellation after a valid paid response preserves its immediate cache write", async () => {
+    const f = setup(), controller = new AbortController(), ordinary = f.create("ordinary")
+    f.generate.mockImplementationOnce(async () => {
+      controller.abort(new Error("cancel after response"))
+      return { object: { ok: true }, usage: { inputTokens: 4, outputTokens: 6 } }
+    })
+    await expect(ordinary.model.generateObject({ schema, messages, signal: controller.signal,
+      log: { taskType: "render", promptName: "fixture" } })).rejects.toThrow("cancel after response")
+    ordinary.session.discard()
+    expect(f.logs.at(-1)?.params?.cache).toMatchObject({ disposition: "raw-write", acceptance: "file-cache" })
+    expect(f.logs.at(-1)?.messages?.at(-1)).toEqual({ role: "assistant", content: [{ type: "text", text: JSON.stringify({ ok: true }, null, 2) }] })
+    expect(f.logs.at(-1)?.usage).toEqual({ inputTokens: 4, outputTokens: 6 })
+    expect((await f.create("ordinary").model.generateObject({ schema, messages })).cached).toBe(true)
+    expect(f.generate).toHaveBeenCalledTimes(1)
+  })
+
+  it("legacy-only promotion survives cancellation with truthful hit/write history", async () => {
+    const f = setup(), controller = new AbortController(), ordinary = f.create("ordinary")
+    const legacy = computeHash({ modelId: "fake:fake-1", messages, schema })
+    writeCache(f.cacheDir, legacy, { ok: true })
+    await expect(ordinary.model.generateObject({ schema, messages, signal: controller.signal,
+      validate: () => { controller.abort(new Error("cancel promoted hit")); return { valid: true, errors: [] } },
+      log: { taskType: "render", promptName: "fixture" } })).rejects.toThrow("cancel promoted hit")
+    ordinary.session.discard()
+    const cache = f.logs.at(-1)?.params?.cache as { key: string }
+    expect(readCache(f.cacheDir, cache.key)).toEqual({ ok: true })
+    expect(readCache(f.cacheDir, legacy)).toEqual({ ok: true })
+    expect(f.logs.at(-1)).toMatchObject({ cacheHit: true, params: { cache: { disposition: "raw-write", acceptance: "file-cache" } } })
+    expect(f.generate).not.toHaveBeenCalled()
+  })
+
+  it("cancel during failed validation invalidates the bad entry without starting a retry", async () => {
+    const f = setup(), controller = new AbortController(), ordinary = f.create("ordinary")
+    await expect(ordinary.model.generateObject({ schema, messages, maxRetries: 1, signal: controller.signal,
+      validate: () => { controller.abort(new Error("stop invalid retry")); return { valid: false, errors: ["invalid"] } },
+      log: { taskType: "render", promptName: "fixture" } })).rejects.toThrow("stop invalid retry")
+    expect(f.generate).toHaveBeenCalledTimes(1)
+    expect(f.logs).toHaveLength(1)
+    expect(f.logs[0].validationErrors).toEqual(["invalid"])
+    expect(f.logs[0].params).toMatchObject({ publication: "cancelled", cache: { disposition: "raw-invalidation", acceptance: "not-cached" } })
+    expect(fs.readdirSync(f.cacheDir)).toEqual([])
+  })
+
+  it.each(["reject", "grant"])("cancellation at limiter %s prevents provider admission", async outcome => {
+    const f = setup(), controller = new AbortController(), session = f.create("ordinary").session
+    const acquire = vi.fn(async (signal?: AbortSignal) => {
+      expect(signal).toBe(controller.signal)
+      controller.abort(new Error("stop queued request"))
+      if (outcome === "reject") throw controller.signal.reason
+    })
+    const model = createLLMModel({ modelId: "fake:fake-1", registry: f.registry, cacheAccess: session.cache,
+      rateLimiter: { acquire }, logLevel: "silent" })
+    await expect(model.generateObject({ schema, messages, signal: controller.signal })).rejects.toThrow("stop queued request")
+    expect(f.generate).not.toHaveBeenCalled()
+    expect(acquire).toHaveBeenCalledOnce()
+  })
+
+  it("a prior invalid cache hit does not leak into a cancelled retry's cacheHit flag", async () => {
+    const f = setup(), controller = new AbortController()
+    await f.warm.generateObject({ schema, messages })
+    const session = f.create("ordinary").session
+    const model = createLLMModel({ modelId: "fake:fake-1", registry: f.registry, cacheAccess: session.cache, logLevel: "silent",
+      onLog: entry => f.logs.push(entry), rateLimiter: { acquire: async () => {
+        controller.abort(new Error("cancel retry queue")); throw controller.signal.reason
+      } } })
+    await expect(model.generateObject({ schema, messages, signal: controller.signal, maxRetries: 1,
+      validate: () => ({ valid: false, errors: ["invalid cached response"] }),
+      log: { taskType: "render", promptName: "fixture" } })).rejects.toThrow("cancel retry queue")
+    expect(f.logs.map(entry => entry.cacheHit)).toEqual([true, false])
+    expect(f.logs.at(-1)?.params?.publication).toBe("cancelled")
+    expect(f.generate).toHaveBeenCalledTimes(1)
+  })
+
+  it("backoff cancellation is an inspectable skipped event with no extra calls or cost", async () => {
+    const f = setup(), controller = new AbortController(), ordinary = f.create("ordinary")
+    f.generate.mockImplementationOnce(async () => {
+      setTimeout(() => controller.abort(new Error("stop backoff")), 10)
+      throw new Error("transient transport failure")
+    })
+    await expect(ordinary.model.generateObject({ schema, messages, signal: controller.signal, maxRetries: 1,
+      log: { taskType: "render", promptName: "fixture" } })).rejects.toThrow("stop backoff")
+    expect(f.generate).toHaveBeenCalledTimes(1)
+    expect(f.logs).toHaveLength(2)
+    expect(f.logs.filter(entry => !entry.skippedReason)).toHaveLength(1)
+    expect(f.logs[0]).toMatchObject({ success: false, validationErrors: [expect.stringContaining("transient transport failure")] })
+    expect(f.logs[0].skippedReason).toBeUndefined()
+    expect(f.logs.at(-1)).toMatchObject({ skippedReason: "cancelled-before-retry", errorCount: 0, usage: { inputTokens: 0, outputTokens: 0 },
+      params: { publication: "cancelled", providerCall: false } })
+  })
+
+  it("ordinary cancellation during prompt preparation preserves prior exact and legacy hits", async () => {
+    const f = setup(), controller = new AbortController()
+    await f.warm.generateObject({ schema, messages })
+    const exact = fs.readdirSync(f.cacheDir)[0].replace(/\.json$/, "")
+    const legacy = computeHash({ modelId: "fake:fake-1", messages, schema })
+    writeCache(f.cacheDir, legacy, { ok: true })
+    const engine: PromptEngine = {
+      fingerprint: () => "fixture", renderText: async () => "",
+      resolvePrompt: requestedName => ({ requestedName, resolvedName: requestedName, modelId: null, filePath: "fixture" }),
+      renderPrompt: async () => { controller.abort(new Error("cancel during prompt")); return messages },
+    }
+    const ordinary = f.create("ordinary", engine)
+    await expect(ordinary.model.generateObject({ schema, prompt: "fixture", signal: controller.signal,
+      log: { taskType: "render", promptName: "fixture" } })).rejects.toThrow("cancel during prompt")
+    ordinary.session.discard()
+    expect(readCache(f.cacheDir, exact)).toEqual({ ok: true })
+    expect(readCache(f.cacheDir, legacy)).toEqual({ ok: true })
+    expect(f.logs.at(-1)?.params?.cache).toMatchObject({ disposition: "raw-hit", acceptance: "file-cache" })
+    expect((await f.create("ordinary").model.generateObject({ schema, messages })).cached).toBe(true)
+    expect(f.generate).toHaveBeenCalledTimes(1)
+  })
+
+  it("a governed v2 miss blocks unprobed legacy variants with the same effective request", async () => {
+    const f = setup({ temperature: false }), fresh = f.create("fresh")
+    f.generate.mockResolvedValueOnce({ object: { ok: false }, usage: { inputTokens: 1, outputTokens: 1 } })
+    await fresh.model.generateObject({ schema, messages, temperature: 0, maxRetries: 1,
+      validate: value => ({ valid: (value as { ok: boolean }).ok, errors: ["need ok"] }),
+      log: { taskType: "render", promptName: "fixture" } })
+    for (const { key, entry } of fresh.session.snapshot()) f.accepted.set(key, entry)
+    const original = (f.logs[0].params!.cache as { key: string }).key
+    expect(f.accepted.get(original)?.state).toBe("superseded")
+    const legacy = computeHash({ modelId: "fake:fake-1", messages, schema, temperature: 1 })
+    expect(f.accepted.has(legacy)).toBe(false)
+    writeCache(f.cacheDir, legacy, { ok: true, obsolete: true })
+    const ordinary = f.create("ordinary")
+    f.generate.mockResolvedValueOnce({ object: { ok: true, latest: true }, usage: { inputTokens: 1, outputTokens: 1 } })
+    const result = await ordinary.model.generateObject({ schema, messages, temperature: 1 })
+    expect(result).toMatchObject({ cached: false, object: { ok: true, latest: true } })
+    expect(f.generate).toHaveBeenCalledTimes(3)
+    expect(ordinary.session.snapshot()).toEqual([expect.objectContaining({ key: original, entry: expect.objectContaining({ state: "accepted", value: { ok: true, latest: true } }) })])
+  })
+
+  it("overlay hits retain their durable disposition even if the new page is discarded", async () => {
+    const f = setup(), fresh = f.create("fresh")
+    await fresh.model.generateObject({ schema, messages })
+    for (const { key, entry } of fresh.session.snapshot()) f.accepted.set(key, entry)
+    const ordinary = f.create("ordinary")
+    await ordinary.model.generateObject({ schema, messages, log: { taskType: "render", promptName: "fixture" } })
+    ordinary.session.discard()
+    expect(f.logs.at(-1)?.params?.cache).toMatchObject({ disposition: "overlay-hit", acceptance: "accepted-overlay" })
+  })
+
+  it.each(["failure", "cancel"])("ordinary partial successes survive later %s without overlay rows", async failure => {
+    const f = setup(), first = f.create("ordinary")
+    const log = { taskType: "render", promptName: "fixture" }
+    await first.model.generateObject({ schema, messages, log })
+    const controller = new AbortController()
+    f.generate.mockImplementationOnce(async () => {
+      if (failure === "cancel") controller.abort(new Error("later call cancelled"))
+      throw new Error("later call failed")
+    })
+    await expect(first.model.generateObject({ schema, messages: [{ role: "user", content: "later" }],
+      signal: controller.signal, maxRetries: 0, log })).rejects.toThrow()
+    first.session.discard()
+    expect(first.session.snapshot()).toEqual([])
+    expect(f.accepted.size).toBe(0)
+    expect(f.logs[0].params?.cache).toMatchObject({ policy: "ordinary", acceptance: "file-cache" })
+    const retry = f.create("ordinary")
+    expect((await retry.model.generateObject({ schema, messages })).cached).toBe(true)
+    expect(f.generate).toHaveBeenCalledTimes(2)
+    expect(retry.session.snapshot()).toEqual([])
+    fs.rmSync(f.cacheDir, { recursive: true })
+    const cleared = f.create("ordinary")
+    expect((await cleared.model.generateObject({ schema, messages })).cached).toBe(false)
+    expect(f.generate).toHaveBeenCalledTimes(3)
+    expect(cleared.session.snapshot()).toEqual([])
+  })
+
+  it("ordinary validation retries remove invalid raw entries and keep only the exact successful retry", async () => {
+    const f = setup(), ordinary = f.create("ordinary")
+    f.generate.mockResolvedValueOnce({ object: { ok: false }, usage: { inputTokens: 1, outputTokens: 1 } })
+    await ordinary.model.generateObject({ schema, messages, maxRetries: 1,
+      validate: value => ({ valid: (value as { ok: boolean }).ok, errors: ["need ok"] }),
+      log: { taskType: "render", promptName: "fixture" } })
+    const [first, second] = f.logs.map(log => log.params!.cache as { key: string })
+    expect(readCache(f.cacheDir, first.key)).toBeNull()
+    expect(readCache(f.cacheDir, second.key)).toEqual({ ok: true })
+    expect(first.key).not.toBe(second.key)
+    expect(f.logs[0].params?.cache).toMatchObject({ disposition: "raw-invalidation" })
+    expect(f.logs[1].params?.cache).toMatchObject({ disposition: "raw-write" })
+    expect(ordinary.session.snapshot()).toEqual([])
+  })
+
+  it("ordinary governed keys stay staged while unrelated exact keys retain immediate caching", async () => {
+    const f = setup()
+    const fresh = f.create("fresh")
+    await fresh.model.generateObject({ schema, messages })
+    for (const { key, entry } of fresh.session.snapshot()) f.accepted.set(key, entry)
+    const ordinary = f.create("ordinary")
+    f.generate.mockResolvedValueOnce({ object: { ok: false }, usage: { inputTokens: 1, outputTokens: 1 } })
+    const request = { schema, messages, validate: (value: unknown) => ({ valid: !(value as { ok: boolean }).ok, errors: ["need false"] }), maxRetries: 1 }
+    const result = await ordinary.model.generateObject({ ...request, log: { taskType: "render", promptName: "fixture" } })
+    expect(result.cached).toBe(false)
+    // Original key remains accepted until the page commits its invalidation;
+    // the newly successful retry key was never governed by a fresh action.
+    const [original, retry] = f.logs.map(log => log.params!.cache as { key: string; acceptance: string })
+    expect(original.acceptance).toBe("pending-publication")
+    expect(retry.acceptance).toBe("file-cache")
+    expect(f.accepted.get(original.key)).toMatchObject({ state: "accepted", value: { ok: true } })
+    expect(readCache(f.cacheDir, retry.key)).toEqual({ ok: false })
+    const entries = ordinary.session.snapshot()
+    expect(entries.every(entry => f.accepted.has(entry.key))).toBe(true)
+    expect(entries.some(entry => entry.key === original.key && entry.entry.state === "superseded")).toBe(true)
+    expect(entries.some(entry => entry.key === retry.key)).toBe(false)
+  })
+
+  it("AC-23: fresh bypasses exact and legacy hits; writes become visible only on acceptance", async () => {
+    const f = setup()
+    await f.warm.generateObject({ schema, messages })
+    const originalKey = fs.readdirSync(f.cacheDir)[0].replace(/\.json$/, "")
+    const legacy = computeHash({ modelId: "fake:fake-1", messages, schema })
+    writeCache(f.cacheDir, legacy, { ok: true })
+    for (let trial = 0; trial < 2; trial++) {
+      f.generate.mockResolvedValueOnce({ object: { ok: false, trial }, usage: { inputTokens: 1, outputTokens: 2 } })
+      const { model, session } = f.create("fresh")
+      const result = await model.generateObject({ schema, messages })
+      expect(result.cached).toBe(false)
+      expect(result.object).toEqual({ ok: false, trial })
+      // Transport success cannot overwrite a shared key before page acceptance.
+      expect(readCache(f.cacheDir, originalKey)).toEqual({ ok: true })
+      for (const { key, entry } of session.snapshot()) f.accepted.set(key, entry)
+      const ordinary = f.create("ordinary")
+      expect((await ordinary.model.generateObject({ schema, messages })).object).toEqual({ ok: false, trial })
+      expect(f.accepted.get(legacy)?.state).toBe("superseded")
+      ordinary.session.discard()
+    }
+    expect(f.generate).toHaveBeenCalledTimes(3) // warm + two deliberate fresh trials
+  })
+
+  it("AC-23: retry responses retain their exact request keys and truthful attempt messages", async () => {
+    const f = setup()
+    await f.warm.generateObject({ schema, messages })
+    const originalKey = fs.readdirSync(f.cacheDir)[0].replace(/\.json$/, "")
+    f.generate.mockResolvedValueOnce({ object: { ok: false }, usage: { inputTokens: 2, outputTokens: 3 } })
+    f.generate.mockResolvedValueOnce({ object: { ok: true, revised: true }, usage: { inputTokens: 5, outputTokens: 7 } })
+    const { model, session } = f.create("fresh")
+    const result = await model.generateObject({ schema, messages, maxRetries: 1,
+      validate: value => ({ valid: (value as { ok: boolean }).ok, errors: ["need ok"] }),
+      log: { taskType: "render", promptName: "fixture", pageId: "p1" } })
+    expect(result.usage).toEqual({ inputTokens: 7, outputTokens: 10 })
+    const entries = session.snapshot()
+    expect(entries.find(x => x.key === originalKey)?.entry.state).toBe("superseded")
+    const success = entries.filter(x => x.entry.state === "accepted")
+    expect(success).toHaveLength(1)
+    const retry = f.requests[2]
+    const retryKey = computeCacheKeyV2({ providerId: "fake", modelId: "fake-1", fingerprint: { adapterVersion: "fake-1" },
+      operation: "structured-text", system: retry.system, messages: retry.messages, schema, structuredOutputStrategy: retry.strategy })
+    expect(success[0].key).toBe(retryKey)
+    expect(retryKey).not.toBe(originalKey)
+    expect((f.logs[0].params?.cache as { key: string }).key).toBe(originalKey)
+    expect(f.logs[0].messages).toHaveLength(2) // actual first user + invalid response, not invented retry request
+    expect((f.logs[1].params?.cache as { previousKey: string }).previousKey).toBe(originalKey)
+    expect(readCache(f.cacheDir, originalKey)).toEqual({ ok: true })
+  })
+
+  it("AC-24: rejected publication can discard successful calls without changing accepted cache", async () => {
+    const f = setup()
+    await f.warm.generateObject({ schema, messages })
+    const key = fs.readdirSync(f.cacheDir)[0].replace(/\.json$/, "")
+    const { model, session } = f.create("fresh")
+    f.generate.mockResolvedValueOnce({ object: { ok: false }, usage: { inputTokens: 1, outputTokens: 2 } })
+    await model.generateObject({ schema, messages })
+    session.discard() // owning output failed validation/consent or its transaction rolled back
+    expect(f.accepted.size).toBe(0)
+    expect(readCache(f.cacheDir, key)).toEqual({ ok: true })
+    const ordinary = f.create("ordinary")
+    expect((await ordinary.model.generateObject({ schema, messages })).cached).toBe(true)
+    expect(f.generate).toHaveBeenCalledTimes(2)
+    expect(session.snapshot()).toEqual([])
+  })
+
+  it("AC-24: failed validation preserves prior entries and never publishes candidates", async () => {
+    const f = setup()
+    await f.warm.generateObject({ schema, messages })
+    const before = fs.readdirSync(f.cacheDir).map(name => [name, fs.readFileSync(path.join(f.cacheDir, name), "utf8")])
+    const { model, session } = f.create("fresh")
+    await expect(model.generateObject({ schema, messages, validate: () => ({ valid: false, errors: ["invalid"] }) })).rejects.toThrow("Failed after")
+    session.discard()
+    expect(fs.readdirSync(f.cacheDir).map(name => [name, fs.readFileSync(path.join(f.cacheDir, name), "utf8")])).toEqual(before)
+    expect(f.accepted.size).toBe(0)
+  })
+
+  it("AC-22i: AC-24: cancellation after transport retains old cache and records spent usage", async () => {
+    const f = setup()
+    await f.warm.generateObject({ schema, messages })
+    const controller = new AbortController()
+    f.generate.mockImplementationOnce(async () => {
+      controller.abort(new Error("cancelled by owner"))
+      return { object: { ok: false }, usage: { inputTokens: 4, outputTokens: 6 } }
+    })
+    const { model, session } = f.create("fresh")
+    await expect(model.generateObject({ schema, messages, signal: controller.signal,
+      log: { taskType: "render", promptName: "fixture" } })).rejects.toThrow("cancelled by owner")
+    session.discard()
+    expect(f.logs.at(-1)?.usage).toEqual({ inputTokens: 4, outputTokens: 6 })
+    expect(f.logs.at(-1)?.params?.publication).toBe("cancelled")
+    expect((await f.create("ordinary").model.generateObject({ schema, messages })).object).toEqual({ ok: true })
+    expect(f.generate).toHaveBeenCalledTimes(2)
+  })
+
+  it("AC-25: downstream structural rejection excludes only its candidate before accepted fallback", async () => {
+    const f = setup()
+    const { model, session } = f.create("fresh")
+    const valid = await model.generateObject({ schema, messages })
+    const review = await model.generateObject({ schema, messages: [{ role: "user", content: "review" }] })
+    review.discardCache?.()
+    const entries = session.snapshot()
+    expect(entries.filter(x => x.entry.state === "accepted")).toHaveLength(1)
+    expect(valid.object).toEqual({ ok: true })
+    expect(() => valid.discardCache?.()).toThrow("closed")
+  })
+
+  it("AC-23: malformed durable records fail closed instead of reviving an old exact file", () => {
+    const f = setup()
+    const key = "a".repeat(64)
+    writeCache(f.cacheDir, key, { old: true })
+    const session = createAcceptedCacheSession({ policy: "ordinary", cacheDir: f.cacheDir,
+      accepted: { read: () => ({ version: 1, operationId: "bad", state: "accepted" }) } })
+    expect(session.cache.read(key)).toBeNull()
+    expect(() => session.cache.read("../outside")).toThrow("Invalid LLM cache key")
+  })
+})
+
+describe("effective inference recipe parity", () => {
+  const reasoningEfforts: ReasoningEffortSupport[] = [
+    { models: "fake-1", efforts: ["low", "high"], default: "low" },
+  ]
+  const cases: Array<{ name: string; defaults?: "high"; request: Partial<GenerateObjectOptions>; applied?: string; timeout: number }> = [
+    { name: "unset effort", request: {}, timeout: 120_000 },
+    { name: "model default effort", defaults: "high", request: {}, applied: "high", timeout: 180_000 },
+    { name: "request overrides model default", defaults: "high", request: { reasoningEffort: "low" }, applied: "low", timeout: 120_000 },
+    { name: "supported effort", request: { reasoningEffort: "high" }, applied: "high", timeout: 180_000 },
+    { name: "capability-clamped effort", request: { reasoningEffort: "max" }, applied: "high", timeout: 180_000 },
+    { name: "explicit provider options win", request: { reasoningEffort: "high", providerOptions: { openai: { reasoningEffort: "low" } } }, applied: "low", timeout: 180_000 },
+  ]
+  it.each(cases)("AC-18: fingerprints the executed request for $name", async ({ defaults, request, applied, timeout }) => {
+    const fake = makeRegistry({ reasoningEfforts, temperature: false })
+    const options = { modelId: "fake:fake-1", registry: fake.registry, reasoningEffort: defaults }
+    const input = { schema, messages, temperature: 0.7, maxTokens: 100, timeoutMs: 120_000, ...request }
+    const fingerprint = fingerprintStructuredTextRequest(options, input)
+    expect(fake.generate).not.toHaveBeenCalled()
+    await createLLMModel({ ...options, logLevel: "silent" }).generateObject(input)
+    const actual = fake.requests[0]!
+    expect(actual.temperature).toBeUndefined()
+    expect(actual.timeoutMs).toBe(timeout)
+    expect(actual.providerOptions).toEqual(applied ? { openai: { reasoningEffort: applied } } : undefined)
+    expect(fingerprint).toBe(computeCacheHash({ identity: computeCacheKeyV2({
+      providerId: "fake", modelId: "fake-1", fingerprint: { adapterVersion: "fake-1" },
+      operation: "structured-text", messages: [], schema: actual.schema,
+      structuredOutputStrategy: actual.strategy, temperature: actual.temperature,
+      maxTokens: actual.maxTokens, providerOptions: actual.providerOptions,
+    }), timeoutMs: actual.timeoutMs }))
+  })
+
+  it("AC-18: compares fitted inference settings and timeout floors, not unsupported raw preferences", () => {
+    const supported = makeRegistry({ reasoningEfforts, minimumRequestTimeoutMs: 600_000 })
+    const options = { modelId: "fake:fake-1", registry: supported.registry }
+    const fingerprint = (request: Partial<GenerateObjectOptions>) => fingerprintStructuredTextRequest(options, { schema, ...request })
+    expect(fingerprint({ reasoningEffort: "max", timeoutMs: 1000 })).toBe(fingerprint({ reasoningEffort: "high", timeoutMs: 5000 }))
+    expect(fingerprint({ reasoningEffort: "high" })).not.toBe(fingerprint({ reasoningEffort: "low" }))
+    expect(fingerprint({ reasoningEffort: "high", timeoutMs: 500_000 })).not.toBe(fingerprint({ reasoningEffort: "high", timeoutMs: 5000 }))
+    const unsupported = { modelId: "fake:fake-1", registry: makeRegistry().registry }
+    expect(fingerprintStructuredTextRequest(unsupported, { schema, reasoningEffort: "high" })).toBe(fingerprintStructuredTextRequest(unsupported, { schema }))
+    expect(supported.generate).not.toHaveBeenCalled()
+  })
+
+  it.each<Partial<GenerateObjectOptions>>([{ recursiveSchema: true }, { looseSchema: true }, { mode: "json" }])(
+    "AC-18: binds supported temperature and executed schema strategy for %j", async traits => {
+      const fake = makeRegistry({ recursiveSchemas: false, temperature: true,
+        inferenceOptionsFor: (_operation, _model, _options, strategy) => ({ providerOptions: { strategy } }) })
+      const options = { modelId: "fake:fake-1", registry: fake.registry }
+      const input = { schema, messages, temperature: 0.2, ...traits }
+      const fingerprint = fingerprintStructuredTextRequest(options, input)
+      expect(fingerprint).not.toBe(fingerprintStructuredTextRequest(options, { ...input, temperature: 0.7 }))
+      expect(fingerprint).not.toBe(fingerprintStructuredTextRequest(options, { schema, temperature: 0.2 }))
+      expect(fake.generate).not.toHaveBeenCalled()
+      await createLLMModel({ ...options, logLevel: "silent" }).generateObject(input)
+      const actual = fake.requests[0]!
+      expect(actual.strategy).toBe("json-mode")
+      expect(actual.temperature).toBe(0.2)
+      expect(actual.providerOptions).toEqual({ strategy: "json-mode" })
+      expect(fingerprint).toBe(computeCacheHash({ identity: computeCacheKeyV2({ providerId: "fake", modelId: "fake-1",
+        fingerprint: { adapterVersion: "fake-1" }, operation: "structured-text", messages: [], schema,
+        structuredOutputStrategy: actual.strategy, temperature: actual.temperature, providerOptions: actual.providerOptions }),
+      timeoutMs: actual.timeoutMs }))
+    },
+  )
+
+  it("AC-18: includes adapter-normalized options in both recipe and executed cache identity", async () => {
+    const fake = makeRegistry({
+      reasoningEfforts,
+      inferenceOptionsFor: (_operation, _model, options) => ({ providerOptions: { normalized: options?.openai } }),
+    })
+    const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "adt-inference-parity-"))
+    try {
+      const options = { modelId: "fake:fake-1", registry: fake.registry }
+      const input = { schema, messages, reasoningEffort: "high" as const }
+      const fingerprint = fingerprintStructuredTextRequest(options, input)
+      expect(fake.requests).toHaveLength(0)
+      const llm = createLLMModel({ ...options, cacheDir, logLevel: "silent" })
+      await llm.generateObject(input)
+      const actual = fake.requests[0]!
+      const keyInput = { providerId: "fake", modelId: "fake-1", fingerprint: { adapterVersion: "fake-1" },
+        operation: "structured-text", messages, schema, structuredOutputStrategy: actual.strategy,
+        providerOptions: actual.providerOptions }
+      expect(actual.providerOptions).toEqual({ normalized: { reasoningEffort: "high" } })
+      expect(readCache(cacheDir, computeCacheKeyV2(keyInput))).toEqual({ ok: true })
+      expect(fingerprint).toBe(computeCacheHash({ identity: computeCacheKeyV2({ ...keyInput, messages: [] }), timeoutMs: actual.timeoutMs }))
+      expect(await llm.generateObject({ ...input, reasoningEffort: "max" })).toMatchObject({ cached: true })
+      expect(fake.generate).toHaveBeenCalledTimes(1)
+      await llm.generateObject({ ...input, reasoningEffort: "low" })
+      expect(fake.generate).toHaveBeenCalledTimes(2)
+    } finally { fs.rmSync(cacheDir, { recursive: true, force: true }) }
+  })
+})
 
 describe("createLLMModel provider resolution", () => {
   afterEach(() => {

@@ -912,7 +912,7 @@ it.each([[false, 7], [true, 7], [false, 1], [true, 1]] as const)("reconciles act
   } finally { mounted.unmount(); client.clear() }
 })
 
-it.each([undefined, "Make this shorter"])("SB-AC-6.3; SB-AC-6.4: Classic Regenerate uses the existing box and sends typed text only as explicit intent (%s)", async instruction => {
+it.each([undefined, "Make this shorter"])("AC-20f: SB-AC-6.3; SB-AC-6.4: Classic Regenerate uses the existing box and sends typed text only as explicit intent (%s)", async instruction => {
   state.realQuery = true
   state.editableQuery = { data: { activities: { "0": { ...savedStepper, enabled: false } }, version: 1, paletteAccent: "#2563EB" } }
   const page = activityPage()
@@ -1081,7 +1081,7 @@ it.each([false, true])("SB-AC-5; SB-AC-10.3: fixed retry needs no structured-tex
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const page = fixture()
   if (!retained) page.rendering = null
-  state.protection.mockResolvedValue({ storyboardProtection: { targetLayout: "fixed", layoutSwitch: retained, inputReceipt: "input", configurationReceipt: "config", pages: [{ pageId: "pg001", pageNumber: 1, exists: retained, classification: "ai", sourceVersion: 1 }], workCount: 1 } })
+  state.protection.mockResolvedValue({ storyboardProtection: { targetLayout: "fixed", layoutSwitch: retained, inputReceipt: "input", configurationReceipt: "config", pages: [{ pageId: "pg001", pageNumber: 1, exists: retained, classification: "ai", sourceVersion: 1 }], workCount: 1, workPageIds: ["pg001"] } })
   render(<QueryClientProvider client={client}><FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={page} /></FloatingSaveProvider></QueryClientProvider>)
   const button = screen.getByRole("button", { name: "Retry this page" }) as HTMLButtonElement
   expect(button.disabled).toBe(false)
@@ -1108,6 +1108,6 @@ it("SB-AC-5: the visible Retry control acknowledges a delayed protection read im
   expect(button.disabled).toBe(true)
   fireEvent.click(button)
   await waitFor(() => expect(state.protection).toHaveBeenCalledTimes(1))
-  await act(async () => release({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [{ pageId: "pg001", exists: true, classification: "ai", sourceVersion: 1 }], workCount: 1 } }))
+  await act(async () => release({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [{ pageId: "pg001", exists: true, classification: "ai", sourceVersion: 1 }], workCount: 1, workPageIds: ["pg001"] } }))
   await waitFor(() => expect(state.resume).toHaveBeenCalledExactlyOnceWith(["pg001"], undefined))
 })

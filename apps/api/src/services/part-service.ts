@@ -1,3 +1,7 @@
+import { randomUUID } from "node:crypto"
+import { reconcileImportedAcceptedCache } from "@adt/llm"
+import { ACCEPTED_LLM_CACHE_NODE } from "@adt/types"
+import { readCurrentNodeRow } from "@adt/storage"
 import { protectImportedStoryboard } from "@adt/pipeline"
 import { WebRenderingOutput } from "@adt/types"
 import { insertNodeVersion, readIdentityHistory, importHistoryReservations, historyBookId } from "@adt/storage"
@@ -861,6 +865,23 @@ function mergeAdmittedPart(
            ON CONFLICT (node, item_id) DO UPDATE SET version = excluded.version`,
           [row.node, row.item_id, nextVersion],
         )
+      }
+      // Raw .cache files travel with a part, so their accepted/superseded overlay
+      // must travel in the same transaction. Imported generation recipes do not:
+      // target page versions/provenance have their own conservative import policy.
+      const cacheImportId = randomUUID()
+      const parseCache = (data: string | null) => { try { return data === null ? null : JSON.parse(data) } catch { return null } }
+      for (const row of currentNodes.filter(row => row.node === ACCEPTED_LLM_CACHE_NODE && /^[a-f0-9]{64}$/.test(row.item_id))) {
+        const previous = readCurrentNodeRow(targetDb, row.node, row.item_id)
+        const before = previous ? parseCache(previous.data) : undefined
+        const next = reconcileImportedAcceptedCache(before, parseCache(row.data), cacheImportId)
+        if (canonicalJson(before) === canonicalJson(next)) continue
+        const key = `${row.node}\0${row.item_id}`
+        const version = (maxVersions.get(key) ?? 0) + 1
+        insertNodeVersion(targetDb, row.node, row.item_id, version, JSON.stringify(next), "part-import")
+        targetDb.run(`INSERT INTO node_current (node, item_id, version) VALUES (?, ?, ?)
+          ON CONFLICT (node, item_id) DO UPDATE SET version = excluded.version`, [row.node, row.item_id, version])
+        maxVersions.set(key, version)
       }
       importHistoryReservations(targetDb, incomingHistory, incomingHistoryBookId)
 

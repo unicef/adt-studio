@@ -1179,6 +1179,14 @@ describe("ADT preview routes", () => {
       expect(config.bundleVersion).toMatch(new RegExp(`^${Math.trunc(expectedVersion.getTime())}-[a-f0-9]{12}$`))
       expect(html).toContain(`./assets/base.bundle.min.js?v=${config.bundleVersion}`)
 
+      const cacheStorage = createBookStorage(label, monorepoBooks)
+      try {
+        cacheStorage.putNodeData("accepted-llm-cache", "request-key", { accepted: "large response" })
+        cacheStorage.putNodeData("storyboard-generation-evidence", "page-version", { recipe: "metadata only" })
+      } finally { cacheStorage.close() }
+      const metadataConfig = await (await app.request(`/books/${label}/adt-preview/assets/config.json`)).json() as { bundleVersion: string }
+      expect(metadataConfig.bundleVersion).toBe(config.bundleVersion)
+
       const beforeEasyReadVersion = config.bundleVersion
       const updatedStorage = createBookStorage(label, monorepoBooks)
       try {

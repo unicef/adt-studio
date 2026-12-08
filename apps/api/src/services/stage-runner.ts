@@ -1,3 +1,6 @@
+import { createStoryboardGenerationRun } from "./storyboard-generation-run.js"
+import { readStoryboardProtection, selectStoryboardPages, renderOrdinaryStoryboardPage } from "@adt/pipeline"
+import type { LLMCacheAccess } from "@adt/llm"
 import { collectQuizPages } from "@adt/pipeline"
 import { OUTPUT_KIND_TO_STAGE, type OutputIdentity } from "@adt/types"
 import { outputRunReview } from "./output-run-review.js"
@@ -41,8 +44,6 @@ import {
   figureExtractionFlags,
   resolveFigureExtractionMode,
   resolveFontsCacheDir,
-  buildBookFontsPromptContext,
-  readTypography,
   ensureBookGoogleFontsCached,
   extractMetadata,
   buildMetadataConfig,
@@ -58,9 +59,6 @@ import {
   resolvePageDirection,
   loadBookConfig,
   renderPage,
-  buildRenderStrategyResolver,
-  collectReferencedImageIds,
-  collectSourcePageImages,
   createTemplateEngine,
   // Proof step imports
   captionPageImages,
@@ -159,7 +157,6 @@ import {
 } from "@adt/pipeline"
 import type { BookOutlineConfig, PageSectioningConfig, TranslationConfig, ProviderRouting, MeaningfulnessConfig, CroppingConfig, SegmentationConfig, VisualRefinementDeps } from "@adt/pipeline"
 import type { ElevenLabsVoiceSettingsOverrides } from "@adt/llm"
-import { loadStyleguideContent } from "./styleguide.js"
 import { createTTSSynthesizer, createAzureTTSSynthesizer, createGeminiTTSSynthesizer, createElevenLabsTTSSynthesizer } from "@adt/llm"
 import type { TTSSynthesizer } from "@adt/llm"
 import { PIPELINE, STAGE_ORDER, PositionedTextOutput, ImageClassificationOutput, isTtsExcluded, voiceSlotEntryId, resolveEntryVoiceSlot, sortSpeechEntries } from "@adt/types"
@@ -1818,14 +1815,33 @@ async function runStoryboardStep(
   const baseStorage = createBookStorage(label, booksDir)
   let resumeStopSignal: AbortSignal | undefined
   let publication: ReturnType<typeof createStoryboardPublication>
+  let generation: ReturnType<typeof createStoryboardGenerationRun>
+  let snapshot: ReturnType<typeof readStoryboardProtection>
+  let renderingStarted = false
+  const startRendering = () => {
+    if (!renderingStarted) progress.emit({ type: "step-start", step: "web-rendering" })
+    renderingStarted = true
+  }
   try {
     // A retry is page-scoped stage work, with the same protection gate. Only
     // a confirmed layout switch may widen it to the complete active window.
     const requests = options.restorePageIds && options.storyboardConsent?.action !== "layout-switch"
       ? options.restorePageIds.map(pageId => ({ pageId, origin: { kind: "stage" as const, scope: "page" as const }, sectionIds: [], consent: options.storyboardConsent })) : undefined
+    snapshot = readStoryboardProtection(baseStorage, label, booksDir, configPath, promptsDir)
+    if (snapshot.targetLayout === "reflowable" && selectStoryboardPages(snapshot, options.storyboardConsent).length) {
+      baseStorage.assertHistoryEvidence?.()
+      await ensureBookGoogleFontsCached(baseStorage, resolveFontsCacheDir(booksDir), {}, options.signal)
+      options.signal?.throwIfAborted()
+      snapshot = readStoryboardProtection(baseStorage, label, booksDir, configPath, promptsDir)
+    }
+    generation = createStoryboardGenerationRun({ storage: baseStorage, label, booksDir, promptsDir, configPath,
+      webAssetsDir, credentials: buildLLMCredentials(options), signal: options.signal, snapshot, requests, consent: options.storyboardConsent })
     publication = createStoryboardPublication(baseStorage, label, booksDir, configPath, {
-      promptsDir, consent: options.storyboardConsent, requests,
-      accept: (storage, { pageId }) => writeSkippedPageIds(storage, readSkippedPageIds(storage).filter(id => id !== pageId)),
+      promptsDir, consent: options.storyboardConsent, requests, eligibleAi: generation.eligibleAi,
+      accept: (storage, accepted) => {
+        generation.accept(storage, accepted)
+        writeSkippedPageIds(storage, readSkippedPageIds(storage).filter(id => id !== accepted.pageId))
+      },
     })
     options.pageSkips?.admit?.(publication.work.map(page => page.pageId), pageIds => {
       if (options.signal?.aborted || resumeStopSignal?.aborted) throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Review the current pages before retrying.")
@@ -1863,6 +1879,7 @@ async function runStoryboardStep(
     // Any unaccepted staged result must be discarded. In a layout switch,
     // that keeps the whole old window until every page can commit together.
     publication.discardPage(pageId)
+    generation.discard(pageId)
     recordSkippedPage(skippedByStep, "web-rendering", pageId)
     writeSkippedPageIds(baseStorage, [...readSkippedPageIds(baseStorage), pageId])
   }
@@ -1880,6 +1897,30 @@ async function runStoryboardStep(
       if (wasSkipped) resumePage?.(pageId)
     })
     const config = loadBookConfig(label, booksDir, configPath)
+    // A saved skip is an attempt diagnostic. Explicit ordinary runs can resolve
+    // it by retaining complete current output, without manufacturing a render
+    // or new recipe version. Recheck admission and bytes at the write boundary.
+    if (!publication.layoutSwitch) {
+      const saved = new Set(readSkippedPageIds(baseStorage))
+      const work = new Set(publication.work.map(page => page.pageId))
+      const scope = options.restorePageIds ? new Set(options.restorePageIds) : undefined
+      const retained = publication.admittedPageIds.filter(id => saved.has(id) && !work.has(id) && (!scope || scope.has(id)))
+      if (retained.length) baseStorage.transaction(() => {
+        options.signal?.throwIfAborted()
+        publication.assertPageAdmission(retained)
+        if (retained.some(id => !generation.verifyCurrent(id))) throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Saved content could not be verified. Try again.")
+        options.signal?.throwIfAborted()
+        baseStorage.assertHistoryEvidence?.()
+        const resolved = new Set(retained)
+        writeSkippedPageIds(baseStorage, readSkippedPageIds(baseStorage).filter(id => !resolved.has(id)))
+      })
+    }
+    if (!publication.work.length) {
+      startRendering()
+      finishPublication()
+      progress.emit({ type: "step-complete", step: "web-rendering" })
+      return
+    }
 
     if (isFixedLayoutBook(config)) {
       const pages = storage.getPages()
@@ -1891,32 +1932,46 @@ async function runStoryboardStep(
       // already produced by the sectioning stage, so we don't re-emit its
       // progress here (that would wrongly re-mark the sectioning stage running).
       console.log(`[stage-run] ${label}: fixed-layout rendering for ${totalPages} pages`)
-      progress.emit({ type: "step-start", step: "web-rendering" })
+      startRendering()
       const { processFixedLayoutPages } = await import("@adt/pipeline")
       if (options.signal?.aborted) throw new RunCancelledError()
       const imageUrlPrefix = `/api/books/${label}/images`
       const unavailable = new Set<string>()
-      const processed = new Set<string>()
       const resumed = new Set<string>()
-      resumePage = (id) => { if (processed.has(id)) resumed.add(id) }
+      // Even a Resume before the first onPage must recapture generation inputs:
+      // Skip discarded the initial session while the fixed renderer was yielding.
+      resumePage = (id) => { resumed.add(id) }
       for (const id of admittedIds) if (options.pageSkips?.isSkipped(id)) settleSkip(id)
-      const renderFixed = (ids: string[]) => processFixedLayoutPages({ ...storage, getPages: () => publication.activePages }, imageUrlPrefix, ids, {
-        signal: options.signal,
-        onPage: (id) => {
+      const renderFixed = async (ids: string[]) => {
+        const preparedIds: string[] = []
+        for (const id of ids) {
           if (options.signal?.aborted) throw new RunCancelledError()
-          processed.add(id)
-          if (options.pageSkips?.isSkipped(id)) { settleSkip(id); return }
-          publication.publishPage(id)
-          if (!publication.layoutSwitch) acceptedPages.add(id)
-          progress.emit({ type: "step-progress", step: "web-rendering", message: id, publishedPageId: publication.layoutSwitch ? undefined : id })
-        },
-        onUnavailable: (id) => {
-          processed.add(id)
-          if (options.pageSkips?.isSkipped(id)) { settleSkip(id); return }
-          unavailable.add(id)
-          progress.emit({ type: "step-progress", step: "web-rendering", message: `STORYBOARD_PAGE_INPUT_MISSING: ${id}` })
-        },
-      })
+          if (options.pageSkips?.isSkipped(id)) { settleSkip(id); continue }
+          try { generation.prepare(id); preparedIds.push(id) }
+          catch {
+            unavailable.add(id)
+            progress.emit({ type: "step-progress", step: "web-rendering", message: `STORYBOARD_PAGE_INPUT_MISSING: ${id}` })
+          }
+        }
+        await processFixedLayoutPages({ ...storage, getPages: () => publication.activePages }, imageUrlPrefix, preparedIds, {
+          signal: options.signal,
+          onPage: (id) => {
+            if (options.signal?.aborted) throw new RunCancelledError()
+            if (options.pageSkips?.isSkipped(id)) { settleSkip(id); return }
+            // A resumed target is rerendered below from its new preparation, not
+            // accepted using work computed before the interrupted yield.
+            if (resumed.has(id)) { publication.discardPage(id); return }
+            publication.publishPage(id)
+            if (!publication.layoutSwitch) acceptedPages.add(id)
+            progress.emit({ type: "step-progress", step: "web-rendering", message: id, publishedPageId: publication.layoutSwitch ? undefined : id })
+          },
+          onUnavailable: (id) => {
+            if (options.pageSkips?.isSkipped(id)) { settleSkip(id); return }
+            unavailable.add(id)
+            progress.emit({ type: "step-progress", step: "web-rendering", message: `STORYBOARD_PAGE_INPUT_MISSING: ${id}` })
+          },
+        })
+      }
       await renderFixed([...admittedIds])
       while (resumed.size) {
         if (options.signal?.aborted) throw new RunCancelledError()
@@ -1933,17 +1988,6 @@ async function runStoryboardStep(
       console.log(`[stage-run] ${label}: fixed-layout rendering complete`)
       return
     }
-
-    const styleguideContent = loadStyleguideContent(
-      config.styleguide,
-      configPath,
-      booksDir,
-      label,
-    )
-
-    // Render config is always needed
-    const resolveRenderConfig = buildRenderStrategyResolver(config)
-    const pageDirection = resolvePageDirection(resolveBookLanguage(storage, config), config.output_languages)
 
     // Shared infrastructure for LLM calls
     const cacheDir = path.join(path.resolve(booksDir), label, ".cache")
@@ -1977,19 +2021,21 @@ async function runStoryboardStep(
 
     // Create render model resolver (cached factory)
     const renderModels = new Map<string, LLMModel>()
-    const resolveRenderModel = (modelId: string): LLMModel => {
-      const existing = renderModels.get(modelId)
+    const resolveRenderModel = (modelId: string, cacheAccess?: LLMCacheAccess, engine = promptEngine): LLMModel => {
+      const key = `${cacheAccess?.operationId ?? "infrastructure"}:${modelId}`
+      const existing = renderModels.get(key)
       if (existing) return existing
       const model = createLLMModel({
         modelId,
         cacheDir,
-        promptEngine,
+        promptEngine: engine,
+        cacheAccess,
         rateLimiter,
         onLog: onLlmLog,
         providerCredentials: llmCredentials,
         signal: options.signal,
       })
-      renderModels.set(modelId, model)
+      renderModels.set(key, model)
       return model
     }
 
@@ -2017,8 +2063,6 @@ async function runStoryboardStep(
     const pages = storage.getPages().filter((page) => !restoring || restoring.has(page.pageId))
     const totalPages = pages.length
     const effectiveConcurrency = config.concurrency ?? 32
-    // Book typography (editable size-per-role map) — resolve once, share with all pages.
-    const typography = readTypography(storage)
 
     console.log(
       `[stage-run] ${label}: rendering storyboard for ${totalPages} pages (concurrency=${effectiveConcurrency})`
@@ -2029,11 +2073,7 @@ async function runStoryboardStep(
     // step-progress event, i.e. after the first page has completed its full
     // render + visual-refinement loop — which reads as a minutes-long
     // "Starting…" on slow or retry-heavy models.
-    progress.emit({ type: "step-start", step: "web-rendering" })
-
-    // Font registry maintenance is an admitted book write, not staged page
-    // output. Keep the publication wrapper restricted to HTML/tree pairs.
-    await ensureBookGoogleFontsCached(baseStorage, resolveFontsCacheDir(booksDir))
+    startRendering()
 
     let completedRendering = 0
     const failedPages: FailedPage[] = []
@@ -2089,74 +2129,28 @@ async function runStoryboardStep(
         const sectioning = parsedSectioning.data
         assertReflowableSectioning(sectioning)
 
-        const imageClassificationRow = storage.getLatestNodeData(
-          "image-filtering",
-          page.pageId
-        )
-        const imageClassification = (imageClassificationRow?.data as ImageClassificationOutput) ?? { images: [] }
-        const unprunedImageIds = imageClassificationRow
-          ? imageClassification.images.filter((img) => !img.isPruned).map((img) => img.imageId)
-          : storage.getPageImages(page.pageId).map((img) => img.imageId)
-
-        const pageDims = new Map(
-          storage.getPageImages(page.pageId).map((img) => [img.imageId, { width: img.width, height: img.height }])
-        )
-        const renderImages = new Map<string, { base64: string; width?: number; height?: number }>()
-        for (const imageId of unprunedImageIds) {
-          if (options.signal?.aborted) throw new RunCancelledError()
-          // Images added to this page in Extract from another page keep
-          // their own page_id, so they are not in pageDims.
-          const dims = pageDims.get(imageId) ?? storage.getImageDimensions(imageId)
-          renderImages.set(imageId, { base64: storage.getImageBase64(imageId), width: dims?.width, height: dims?.height })
-        }
-        // Sections can reference images extracted on other pages (cross-page
-        // merges, images added from another page) — those are not in this
-        // page's image-filtering output, so pull them in by walking the tree.
-        for (const imageId of collectReferencedImageIds(sectioning.sections)) {
-          if (renderImages.has(imageId)) continue
-          try {
-            const dims = storage.getImageDimensions(imageId)
-            renderImages.set(imageId, { base64: storage.getImageBase64(imageId), width: dims?.width ?? undefined, height: dims?.height ?? undefined })
-          } catch {
-            // Image file no longer exists — leave it out; the renderer emits
-            // the URL reference without pixels.
-          }
-        }
-
-        if (options.signal?.aborted) throw new RunCancelledError()
-        const pageImageBase64 = storage.getPageImageBase64(page.pageId)
-        // Page images for content merged in from other pages (cross-page
-        // merges) — per-section provenance recorded in sourcePageIds.
-        const sourcePageImages = collectSourcePageImages(
-          sectioning.sections,
-          (id) => storage.getPageImageBase64(id)
-        )
-
-        console.log(`[stage-run] ${label}: rendering ${page.pageId}`)
-        const renderResult = await renderPage(
-          {
-            label,
-            pageId: page.pageId,
-            pageImageBase64,
-            sectioning: sectioning,
-            images: renderImages,
-            sourcePageImages,
-            styleguide: styleguideContent,
-            bookFonts: buildBookFontsPromptContext(storage),
-            typography,
-            pageDirection,
-          },
-          resolveRenderConfig,
-          resolveRenderModel,
-          templateEngine,
-          visualRefinement,
-          { signal: pageSignal },
-        )
+        const prepared = generation.prepare(page.pageId)
+        if (prepared.captured.kind !== "reflowable") throw new SectioningSafetyError("STORYBOARD_INPUT_CHANGED", "Rendering layout changed.")
+        const captured = prepared.captured
+        const scopedModel = (modelId: string) => resolveRenderModel(modelId, prepared.session.cache, captured.promptEngine)
+        const refinement = visualRefinement ? { ...visualRefinement,
+          llmModel: scopedModel(resolveVisualReviewModelId(config)) } : undefined
+        const mayReuse = !snapshot.layoutSwitch && snapshot.pages.find(item => item.pageId === page.pageId)?.classification === "ai" &&
+          !options.storyboardConsent?.pages.some(item => item.pageId === page.pageId)
+        const result = mayReuse
+          ? await renderOrdinaryStoryboardPage({ recipe: captured.recipe, rendering: prepared.rendering,
+            renderingVersion: prepared.renderingVersion, evidence: prepared.evidence },
+            captured.input, captured.resolveConfig, scopedModel, templateEngine, refinement, { signal: pageSignal })
+          : { rendering: await renderPage(captured.input, captured.resolveConfig, scopedModel, templateEngine, refinement, { signal: pageSignal }),
+            reused: false, retainedSectionIds: [] }
+        const renderResult = result.rendering
         if (options.signal?.aborted) throw new RunCancelledError()
         pageController.signal.throwIfAborted()
         // Publication retires the positioned tree atomically with this HTML.
         storage.putNodeData("web-rendering", page.pageId, renderResult)
-        publication.publishPage(page.pageId)
+        generation.releaseInputs(page.pageId)
+        publication.publishPage(page.pageId, renderResult.sections.flatMap(section =>
+          section.sectionId && !result.retainedSectionIds.includes(section.sectionId) ? [section.sectionId] : []))
         if (!publication.layoutSwitch) acceptedPages.add(page.pageId)
         completedRendering++
         progress.emit({
@@ -2169,6 +2163,7 @@ async function runStoryboardStep(
         })
       } catch (err) {
         publication.discardPage(page.pageId)
+        generation.discard(page.pageId)
         if (pageController.signal.aborted && !options.signal?.aborted) {
           if (options.pageSkips?.isSkipped(page.pageId)) {
             console.log(`[stage-run] ${label}: ${page.pageId} skipped by user at web-rendering`)
@@ -2220,6 +2215,7 @@ async function runStoryboardStep(
     finishPageStep(progress, "web-rendering", pageFailureDeps)
     console.log(`[stage-run] ${label}: storyboard complete`)
   } finally {
+    generation.discard()
     unsubscribeSkips?.()
     unsubscribeResumes?.()
     closeSkips()

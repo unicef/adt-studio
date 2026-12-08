@@ -71,7 +71,7 @@ it.each([false, true])("SB-AC-10.5: prospective task pins and acknowledged Save 
   try {
     const execution = readStoryboardProtection(storage, "book", root, config, prompts)
     expect(snapshot.configurationReceipt).toBe(execution.configurationReceipt)
-    expect(receipt.storyboardProtection).toEqual(execution)
+    expect(receipt.storyboardProtection).toEqual({ ...execution, workPageIds: ["p1"] })
     expect(storage.getAllNodeVersions("web-rendering", "p1")).toHaveLength(1)
   } finally { storage.close() }
 })

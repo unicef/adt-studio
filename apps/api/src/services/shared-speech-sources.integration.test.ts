@@ -9,7 +9,7 @@ import { createStageRunner } from "./stage-runner.js"
 let root: string
 afterEach(() => { vi.unstubAllGlobals(); if (root) fs.rmSync(root, { recursive: true, force: true }) })
 
-it.each(["partial-easy-read", "missing-caption", "complete"])("Language and Speech reuse unchanged preparation with %s sources in both languages", async (scenario) => {
+it.each(["partial-easy-read", "missing-caption", "complete"])("AC-27j: Language and Speech reuse unchanged preparation with %s sources in both languages", async (scenario) => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "adt-shared-speech-"))
   const booksDir = path.join(root, "books")
   const promptsDir = path.join(root, "prompts")

@@ -23,7 +23,7 @@ function mount(id = "p1", running = false) {
 beforeEach(() => {
   vi.resetAllMocks()
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  calls.status.mockResolvedValue({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [page("p1", "manual"), page("p2", "unknown"), page("p3", "ai")], workCount: 1 } })
+  calls.status.mockResolvedValue({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [page("p1", "manual"), page("p2", "unknown"), page("p3", "ai")], workCount: 1, workPageIds: ["p3"] } })
 })
 afterEach(() => { cleanup(); client.clear() })
 it.each(["p1", "p2"])("SB-AC-3; SB-AC-4: retry %s uses only its default-off group and frozen consent", async id => {
@@ -73,6 +73,14 @@ it("SB-AC-3: AI retry requires no replacement dialog", async () => {
   expect(screen.queryByRole("dialog")).toBeNull()
 })
 
+it("AC-17: AC-27g: current AI retry acknowledges zero generation work without replacement permission", async () => {
+  calls.status.mockResolvedValue({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [page("p3", "ai")], workCount: 0, workPageIds: [] } })
+  mount("p3"); fireEvent.click(screen.getByText("Retry page"))
+  await waitFor(() => expect(calls.resume).toHaveBeenCalledExactlyOnceWith(["p3"], undefined))
+  expect(calls.error).not.toHaveBeenCalled()
+  expect(screen.queryByRole("dialog")).toBeNull()
+})
+
 it("SB-AC-5: a protected retry missing Sectioning uses existing recovery guidance without offering invalid consent", async () => {
   calls.status.mockResolvedValue({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [{ ...page("p1", "manual"), sourceVersion: 0 }], workCount: 0 } })
   mount(); fireEvent.click(screen.getByText("Retry page"))
@@ -83,7 +91,7 @@ it("SB-AC-5: a protected retry missing Sectioning uses existing recovery guidanc
 it("SB-AC-5: protection read immediately disables Retry and duplicate clicks share no extra admission", async () => {
   let release!: (value: unknown) => void
   const held = new Promise(resolve => { release = resolve })
-  const snapshot = { storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [page("p1", "manual")], workCount: 0 } }
+  const snapshot = { storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [page("p1", "manual")], workCount: 0, workPageIds: [] } }
   calls.status.mockImplementation((_book, _signal, protection) => protection ? held : Promise.resolve(snapshot))
   mount(); const button = screen.getByText("Retry page") as HTMLButtonElement
   fireEvent.click(button)
@@ -98,7 +106,7 @@ it("SB-AC-5: protection read immediately disables Retry and duplicate clicks sha
 it.each(["page", "book", "running"])("SB-AC-5: %s ABA during a delayed protection read cannot reopen the old retry dialog", async dimension => {
   let release!: (value: unknown) => void
   const held = new Promise(resolve => { release = resolve })
-  const snapshot = { storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [page("p1", "manual")], workCount: 0 } }
+  const snapshot = { storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [page("p1", "manual")], workCount: 0, workPageIds: [] } }
   calls.status.mockImplementation((_book, _signal, protection) => protection ? held : Promise.resolve(snapshot))
   const view = mount(); fireEvent.click(screen.getByText("Retry page"))
   view.rerender(<QueryClientProvider client={client}><Harness id={dimension === "page" ? "p2" : "p1"} book={dimension === "book" ? "other" : "book"} running={dimension === "running"} /></QueryClientProvider>)

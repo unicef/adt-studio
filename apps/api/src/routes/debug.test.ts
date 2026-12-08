@@ -277,7 +277,7 @@ describe("Debug routes", () => {
       expect(body.totals.errorCount).toBe(0)
     })
 
-    it("does not count no-audio TTS rows as calls, cache misses, or latency samples", async () => {
+    it.each(["no-speakable-text", "cancelled-before-retry"])("does not count %s skipped rows as calls, errors, cache misses, or latency", async skippedReason => {
       // A punctuation-only entry never reaches the provider, so counting it
       // would understate the tts cache-hit rate and skew average latency.
       const skippedLabel = "tts-skipped"
@@ -287,7 +287,7 @@ describe("Debug routes", () => {
       try {
         const rows = [
           { promptName: "tts-azure", modelId: "azure/azure-tts", cacheHit: false, success: true, durationMs: 900 },
-          { promptName: "tts-azure", modelId: "azure/azure-tts", cacheHit: false, success: true, durationMs: 0, skippedReason: "no-speakable-text" },
+          { promptName: "tts-azure", modelId: "azure/azure-tts", cacheHit: false, success: skippedReason !== "cancelled-before-retry", durationMs: 0, skippedReason },
         ]
         for (const data of rows) {
           db.run(
@@ -307,6 +307,7 @@ describe("Debug routes", () => {
       expect(ttsStep.cacheMisses).toBe(1)
       expect(ttsStep.avgDurationMs).toBe(900)
       expect(body.totals.calls).toBe(1)
+      expect(body.totals.errorCount).toBe(0)
 
       // The row still has to be inspectable — it explains the missing audio.
       const logsRes = await app.request(`/api/books/${skippedLabel}/debug/llm-logs`)
@@ -315,7 +316,7 @@ describe("Debug routes", () => {
       expect(
         logs.logs.some(
           (row: { data: { skippedReason?: string } }) =>
-            row.data.skippedReason === "no-speakable-text"
+            row.data.skippedReason === skippedReason
         )
       ).toBe(true)
     })

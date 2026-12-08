@@ -98,7 +98,7 @@ it("SB-AC-10.1: checks only the publishing page's inputs in a 150-page increment
   } finally { s.close() }
 })
 
-it("SB-AC-10.1; SB-AC-10.2: allows a completed independent page but refuses the page changed during rendering", () => {
+it("AC-22c: SB-AC-10.1; SB-AC-10.2: allows a completed independent page but refuses the page changed during rendering", () => {
   fs.writeFileSync(configPath, config)
   const s = store()
   try {
@@ -214,6 +214,43 @@ describe("Storyboard font-cache maintenance", () => {
     try { expect(after.getLatestNodeData("font-registry", "book")?.version).toBe(2) }
     finally { after.close() }
   })
+  it("allows cancellation during a current-page font retry without losing output or prior completion", async () => {
+    fs.writeFileSync(configPath, config)
+    seed(false)
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")))
+    await run()
+    const before = store()
+    const outputs = ["p2", "p7"].map(id => before.getLatestNodeData("web-rendering", id))
+    const registry = before.getLatestNodeData("font-registry", "book")
+    const steps = before.getStepRuns()
+    expect(steps).toContainEqual(expect.objectContaining({ step: "web-rendering", status: "done" }))
+    before.close()
+    let fetchSignal: AbortSignal | undefined
+    const stalled = vi.fn((_url: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      fetchSignal = init?.signal ?? undefined
+      init?.signal?.addEventListener("abort", () => reject(init.signal!.reason), { once: true })
+    }))
+    vi.stubGlobal("fetch", stalled)
+    render.mockClear()
+    const bus = createBookEventBus(), events: string[] = []
+    bus.addListener(label, event => { events.push(event.type) })
+    const service = createStageService(createStageRunner(), bus)
+    expect(service.startStageRun(label, options()).status).toBe("started")
+    await vi.waitFor(() => expect(stalled).toHaveBeenCalledTimes(1))
+    expect(service.getStatus(label).active?.status).toBe("running")
+    expect(fetchSignal).toBe(service.getStatus(label).active?.controller.signal)
+    service.cancelStageRun(label)
+    await vi.waitFor(() => expect(service.getStatus(label).active).toBeNull())
+    expect(events).toContain("stage-run-cancelled")
+    const after = store()
+    try {
+      expect(["p2", "p7"].map(id => after.getLatestNodeData("web-rendering", id))).toEqual(outputs)
+      expect(after.getLatestNodeData("font-registry", "book")).toEqual(registry)
+      expect(after.getStepRuns()).toEqual(steps)
+    } finally { after.close() }
+    expect(render).not.toHaveBeenCalled()
+    expect(stalled).toHaveBeenCalledTimes(1)
+  })
   it("keeps positioned fixed-layout rendering independent of optional Google font maintenance", async () => {
     seed(false)
     const fetch = fontFetch()
@@ -266,10 +303,22 @@ describe("Storyboard layout publication", () => {
     const retained = store()
     expect(retained.getLatestNodeData("web-rendering", "p2")).toEqual(before)
     expect(retained.getLatestNodeData("web-rendering", "p7")?.data).toBeNull()
+    const history = retained.getAllNodeVersions("web-rendering", "p2")
     retained.close()
     fs.writeFileSync(configPath, config + fixedConfig)
     const [next] = await reRenderPages([{ ...options(), label, pageId: "p2" }])
-    expect(next.version).toBe(before.version + 1)
+    // The selected null neighbor is missing, not replacement consent or a reason
+    // to duplicate this current page. Legacy tree placement is not a new input.
+    expect(next.version).toBe(before.version)
+    const current = store()
+    expect(current.getLatestNodeData("web-rendering", "p2")).toEqual(before)
+    expect(current.getAllNodeVersions("web-rendering", "p2")).toEqual(history)
+    expect(getRenderSectioning(current, "p2")).toEqual(legacy.data)
+    current.putNodeData("positioned-text", "p2", { drawItems: [], pageWidth: 5, pageHeight: 6, renderWidth: 8, renderHeight: 12 })
+    current.close()
+    // A real fixed-layout input change still permits the ordinary target to run.
+    const [changed] = await reRenderPages([{ ...options(), label, pageId: "p2" }])
+    expect(changed.version).toBe(before.version + 1)
   })
 
   it("does not treat a saved empty rendering as prior reflowable output", async () => {
@@ -296,7 +345,7 @@ describe("Storyboard layout publication", () => {
     } finally { await reader.cancel() }
   })
 
-  it("reports an outside-window target with a typed bounded diagnostic and no render call", async () => {
+  it("AC-22a: reports an outside-window target with a typed bounded diagnostic and no render call", async () => {
     fs.writeFileSync(configPath, config + "start_page: 7\nend_page: 7\n")
     await expect(reRenderPages([{ ...options(), label, pageId: "p2" }])).rejects.toThrow("STORYBOARD_PAGE_OUTSIDE_WINDOW: p2; total=1")
     expect(render).not.toHaveBeenCalled()
@@ -400,7 +449,7 @@ describe("Storyboard layout publication", () => {
     } finally { after.close() }
   })
 
-  it("SB-AC-10.4: rolls back the tree switch and earlier pages when a later HTML insert fails", async () => {
+  it("AC-22f: SB-AC-10.4: rolls back the tree switch and earlier pages when a later HTML insert fails", async () => {
     await run()
     const before = store()
     const histories = ["p2", "p7"].map((id) => [
@@ -448,13 +497,14 @@ describe("Storyboard layout publication", () => {
 
   it("SB-AC-10.4: does not publish a partial fixed layout when a requested page has no viewport", async () => {
     fs.writeFileSync(configPath, config)
-    render.mockImplementation(async (input) => {
-      const source = (input as { sectioning: ReturnType<typeof semantic> }).sectioning
-      return { sections: source.sections.map((section, sectionIndex) => ({ sectionId: section.sectionId, sectionIndex, sectionType: section.sectionType, reasoning: "published", html: `<main data-section-id="${section.sectionId}">Retained output</main>` })) }
-    })
-    await run()
+    // Seed an existing publication; this fixture tests atomic layout switching,
+    // not a mock renderer inventing output for an empty source owner set.
     const before = store()
+    for (const n of [2, 7]) before.putNodeData("web-rendering", `p${n}`, {
+      source: "ai", sections: [{ sectionId: `p${n}_sec009`, sectionIndex: 0, sectionType: "text", reasoning: "published", html: `<main data-section-id="p${n}_sec009">Retained output</main>` }],
+    })
     const old = ["p2", "p7"].map((id) => before.getAllNodeVersions("web-rendering", id))
+    before.markStepCompleted("web-rendering")
     before.close()
     const db = openBookDb(path.join(root, label, `${label}.db`))
     db.run("UPDATE node_data SET data = NULL WHERE node = 'positioned-text' AND item_id = ?", ["p7"])
@@ -501,10 +551,11 @@ describe("Storyboard layout publication", () => {
       for (const id of ["p2", "p7"]) expect(after.getAllNodeVersions("web-rendering", id)).toHaveLength(1)
       expect(after.getStepRuns()).toContainEqual(expect.objectContaining({ step: "web-rendering", status: "done" }))
     } finally { after.close() }
-    expect(render).toHaveBeenCalledTimes(4)
+    // The queued ordinary run sees the accepted receipt and skips both pages.
+    expect(render).toHaveBeenCalledTimes(2)
   })
 
-  it("keeps the real CLI's existing-book fallback non-destructive", () => {
+  it("AC-20j: keeps the real CLI's existing-book fallback non-destructive", () => {
     const source = path.join(root, label, `${label}.pdf`)
     const incoming = path.join(root, "incoming.pdf")
     fs.writeFileSync(source, "retained source bytes")

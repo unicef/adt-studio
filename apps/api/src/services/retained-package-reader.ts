@@ -1,3 +1,4 @@
+import { ACCEPTED_LLM_CACHE_NODE, STORYBOARD_GENERATION_EVIDENCE_NODE } from "@adt/types"
 import fs from "node:fs"
 import path from "node:path"
 import { readBookContentIdentity, type Storage } from "@adt/storage"
@@ -20,7 +21,7 @@ export function createRetainedPackageReader() {
     requiredPartRange(path.dirname(bookDb))
     const key = JSON.stringify([
       stamp(path.join(path.dirname(bookDb), "part.json")),
-      db.getNodeVersionFingerprint(), readBookContentIdentity(bookDb), ...[root,
+      db.getNodeVersionFingerprint([ACCEPTED_LLM_CACHE_NODE, STORYBOARD_GENERATION_EVIDENCE_NODE]), readBookContentIdentity(bookDb), ...[root,
         path.join(root, "content"), path.join(root, "content/pages.json"), path.join(root, ".build-owners"),
         path.join(root, "index.html"), path.join(root, "assets/offline-preloader.js")].map(stamp),
     ])

@@ -62,6 +62,10 @@ export interface GenerateObjectResult<T> {
   object: T
   usage?: TokenUsage
   cached?: boolean
+  /** Reject a candidate that fails downstream validation before its page is
+   * accepted. Present only for operation-scoped acceptance; never mutates the
+   * prior shared accepted cache. */
+  discardCache?: () => void
 }
 
 export interface Message {

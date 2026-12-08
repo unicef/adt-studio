@@ -209,6 +209,31 @@ it("sends only the admitted endpoint fields from a merge continuation", async ()
   fetchSpy.mockRestore()
 })
 
+
+it("AC-27h: deliberate Storyboard counts carry provider configuration while background polling stays unchanged", async () => {
+  vi.resetModules()
+  const { api: isolatedApi } = await import("./client.js")
+  window.localStorage.setItem("adt-studio-google-key", "fixture-count-only")
+  const providers = [{ manifest: { id: "google", credentialFields: [{ key: "apiKey", kind: "secret", header: "X-Google-API-Key",
+    legacyHeaders: [], storageKey: "adt-studio-google-key", legacyStorageKeys: [] }] } }]
+  const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async input => new Response(JSON.stringify(
+    String(input).endsWith("/providers") ? { providers, defaults: {} } : { storyboardProtection: null }),
+  { status: 200, headers: { "Content-Type": "application/json" } }))
+  try {
+    await isolatedApi.getStepStatus("count-fixture")
+    const polled = fetchSpy.mock.calls.find(([url]) => String(url).endsWith("/step-status"))!
+    expect(new Headers(polled[1]?.headers).get("X-Google-API-Key")).toBeNull()
+    await isolatedApi.getStepStatus("count-fixture", undefined, true)
+    const deliberate = fetchSpy.mock.calls.find(([url]) => String(url).endsWith("/step-status?storyboardProtection=true"))!
+    expect(new Headers(deliberate[1]?.headers).get("X-Google-API-Key")).toBe("fixture-count-only")
+    expect(String(deliberate[0])).not.toContain("fixture-count-only")
+    expect(deliberate[1]?.body).toBeUndefined()
+    await isolatedApi.previewStoryboardSettings("count-fixture", {})
+    const preview = fetchSpy.mock.calls.find(([url]) => String(url).endsWith("/storyboard-protection"))!
+    expect(new Headers(preview[1]?.headers).get("X-Google-API-Key")).toBe("fixture-count-only")
+  } finally { fetchSpy.mockRestore(); window.localStorage.removeItem("adt-studio-google-key") }
+})
+
 it("SB-AC-6.3: serializes typed and automatic rendering instructions separately without a legacy prompt", async () => {
   const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async url => new Response(JSON.stringify(String(url).endsWith("/providers") ? { providers: [], defaults: {} } : { taskId: "test", status: "submitted" }), { status: 200, headers: { "Content-Type": "application/json" } }))
   try {
@@ -217,6 +242,7 @@ it("SB-AC-6.3: serializes typed and automatic rendering instructions separately 
     const call = fetchSpy.mock.calls.find(([url]) => String(url).includes("/re-render"))!
     expect(JSON.parse(String(call[1]?.body))).toEqual({ origin, targetSectionId: "p1_sec001" })
   } finally { fetchSpy.mockRestore() }
+
 })
 
 

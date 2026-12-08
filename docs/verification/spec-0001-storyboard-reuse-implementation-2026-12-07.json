@@ -1,0 +1,554 @@
+{
+  "application_head": "85b3100622eb0b7289d269d735c9acfe835a5f29",
+  "producer_application_base": "40d3d0ff0b962ac1eda08161e47f5c033e3f44e4",
+  "develop_reference": "18a53b356b5f7f50122fa193fb9746cf1bc3caa1",
+  "checks": [
+    {
+      "scope": "slice-1",
+      "head": "d7334481eca7fc44aa60429349b79baef0f80819",
+      "label": "clean",
+      "command": [
+        "pnpm",
+        "clean"
+      ],
+      "exit_code": 0,
+      "seconds": 0.79
+    },
+    {
+      "scope": "slice-1",
+      "head": "d7334481eca7fc44aa60429349b79baef0f80819",
+      "label": "build",
+      "command": [
+        "pnpm",
+        "build"
+      ],
+      "exit_code": 0,
+      "seconds": 24.72
+    },
+    {
+      "scope": "slice-1",
+      "head": "d7334481eca7fc44aa60429349b79baef0f80819",
+      "label": "typecheck",
+      "command": [
+        "pnpm",
+        "typecheck"
+      ],
+      "exit_code": 0,
+      "seconds": 0.36
+    },
+    {
+      "scope": "slice-1",
+      "head": "d7334481eca7fc44aa60429349b79baef0f80819",
+      "label": "affected",
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--maxWorkers",
+        "2",
+        "packages/llm/src/__tests__"
+      ],
+      "exit_code": 0,
+      "seconds": 4.57,
+      "tests_summary": "Tests  501 passed (501)",
+      "files_summary": "Test Files  29 passed (29)"
+    },
+    {
+      "scope": "slice-2",
+      "head": "7a1e0c390e6e5056a8dcf2a99cf2875f40d91d18",
+      "label": "clean",
+      "command": [
+        "pnpm",
+        "clean"
+      ],
+      "exit_code": 0,
+      "seconds": 0.78
+    },
+    {
+      "scope": "slice-2",
+      "head": "7a1e0c390e6e5056a8dcf2a99cf2875f40d91d18",
+      "label": "build",
+      "command": [
+        "pnpm",
+        "build"
+      ],
+      "exit_code": 0,
+      "seconds": 25.01
+    },
+    {
+      "scope": "slice-2",
+      "head": "7a1e0c390e6e5056a8dcf2a99cf2875f40d91d18",
+      "label": "typecheck",
+      "command": [
+        "pnpm",
+        "typecheck"
+      ],
+      "exit_code": 0,
+      "seconds": 0.37
+    },
+    {
+      "scope": "slice-2",
+      "head": "7a1e0c390e6e5056a8dcf2a99cf2875f40d91d18",
+      "label": "affected",
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--maxWorkers",
+        "2",
+        "apps/api/src/services/storyboard-generation-service.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-generation.test.ts"
+      ],
+      "exit_code": 0,
+      "seconds": 4.86,
+      "tests_summary": "Tests  19 passed (19)",
+      "files_summary": "Test Files  2 passed (2)"
+    },
+    {
+      "scope": "slice-3",
+      "head": "bc862a032d0cb812978ed43fe3a5d0cfc31f0438",
+      "label": "clean",
+      "command": [
+        "pnpm",
+        "clean"
+      ],
+      "exit_code": 0,
+      "seconds": 0.73
+    },
+    {
+      "scope": "slice-3",
+      "head": "bc862a032d0cb812978ed43fe3a5d0cfc31f0438",
+      "label": "build",
+      "command": [
+        "pnpm",
+        "build"
+      ],
+      "exit_code": 0,
+      "seconds": 25.54
+    },
+    {
+      "scope": "slice-3",
+      "head": "bc862a032d0cb812978ed43fe3a5d0cfc31f0438",
+      "label": "typecheck",
+      "command": [
+        "pnpm",
+        "typecheck"
+      ],
+      "exit_code": 0,
+      "seconds": 0.39
+    },
+    {
+      "scope": "slice-3",
+      "head": "bc862a032d0cb812978ed43fe3a5d0cfc31f0438",
+      "label": "affected",
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--maxWorkers",
+        "2",
+        "packages/pipeline/src/__tests__/storyboard-generation-state.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-reuse.test.ts",
+        "packages/pipeline/src/__tests__/package-web.test.ts",
+        "apps/api/src/routes/catalog-freshness.test.ts"
+      ],
+      "exit_code": 0,
+      "seconds": 31.88,
+      "tests_summary": "Tests  212 passed (212)",
+      "files_summary": "Test Files  4 passed (4)"
+    },
+    {
+      "scope": "slice-3",
+      "head": "bc862a032d0cb812978ed43fe3a5d0cfc31f0438",
+      "label": "cached-warning",
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--maxWorkers",
+        "2",
+        "apps/api/src/routes/package.test.ts",
+        "-t",
+        "refreshes live source warnings"
+      ],
+      "exit_code": 0,
+      "seconds": 4.9,
+      "tests_summary": "Tests  1 passed | 93 skipped (94)",
+      "files_summary": "Test Files  1 passed (1)"
+    },
+    {
+      "scope": "slice-4",
+      "head": "6dfb783b4f6ac381b3da13968d5b6c2e4f192340",
+      "label": "clean",
+      "command": [
+        "pnpm",
+        "clean"
+      ],
+      "exit_code": 0,
+      "seconds": 0.73
+    },
+    {
+      "scope": "slice-4",
+      "head": "6dfb783b4f6ac381b3da13968d5b6c2e4f192340",
+      "label": "build",
+      "command": [
+        "pnpm",
+        "build"
+      ],
+      "exit_code": 0,
+      "seconds": 25.56
+    },
+    {
+      "scope": "slice-4",
+      "head": "6dfb783b4f6ac381b3da13968d5b6c2e4f192340",
+      "label": "typecheck",
+      "command": [
+        "pnpm",
+        "typecheck"
+      ],
+      "exit_code": 0,
+      "seconds": 0.36
+    },
+    {
+      "scope": "slice-4",
+      "head": "6dfb783b4f6ac381b3da13968d5b6c2e4f192340",
+      "label": "affected",
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--maxWorkers",
+        "2",
+        "apps/studio/src/api/client.test.ts",
+        "apps/api/src/routes/storyboard-preservation.integration.test.ts",
+        "apps/studio/src/hooks/use-stage-settings-bar.confirmation.test.tsx"
+      ],
+      "exit_code": 0,
+      "seconds": 60.46,
+      "tests_summary": "Tests  113 passed (113)",
+      "files_summary": "Test Files  3 passed (3)"
+    },
+    {
+      "scope": "slice-6",
+      "head": "41a5862a4c0e81297aabf5845c9c502aa08a028a",
+      "label": "clean",
+      "command": [
+        "pnpm",
+        "clean"
+      ],
+      "exit_code": 0,
+      "seconds": 0.73
+    },
+    {
+      "scope": "slice-6",
+      "head": "41a5862a4c0e81297aabf5845c9c502aa08a028a",
+      "label": "build",
+      "command": [
+        "pnpm",
+        "build"
+      ],
+      "exit_code": 0,
+      "seconds": 25.6
+    },
+    {
+      "scope": "slice-6",
+      "head": "41a5862a4c0e81297aabf5845c9c502aa08a028a",
+      "label": "typecheck",
+      "command": [
+        "pnpm",
+        "typecheck"
+      ],
+      "exit_code": 0,
+      "seconds": 0.36
+    },
+    {
+      "scope": "slice-6",
+      "head": "41a5862a4c0e81297aabf5845c9c502aa08a028a",
+      "label": "affected",
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--maxWorkers",
+        "2",
+        "-t",
+        "^(?!.*cold 40-book).*",
+        "apps/api/src/routes/debug.test.ts",
+        "apps/api/src/routes/storyboard-preservation.integration.test.ts",
+        "apps/api/src/routes/storyboard-settings.test.ts",
+        "apps/api/src/routes/storyboard-source-inputs.integration.test.ts",
+        "apps/api/src/routes/storyboard-source-review.test.ts",
+        "apps/api/src/services/catalog-translation.integration.test.ts",
+        "apps/api/src/services/page-edit-service.test.ts",
+        "apps/api/src/services/part-service.test.ts",
+        "apps/api/src/services/preparation-input-change.integration.test.ts",
+        "apps/api/src/services/sectioning-existing-book.test.ts",
+        "apps/api/src/services/sectioning-preflight-runners.test.ts",
+        "apps/api/src/services/shared-speech-sources.integration.test.ts",
+        "apps/api/src/services/stage-runner.test.ts",
+        "apps/api/src/services/storyboard-generation-measurement.test.ts",
+        "apps/api/src/services/storyboard-generation-review.test.ts",
+        "apps/api/src/services/storyboard-generation-run.test.ts",
+        "apps/api/src/services/storyboard-generation-service.test.ts",
+        "apps/api/src/services/storyboard-publication.test.ts",
+        "apps/api/src/services/storyboard-read-model.test.ts",
+        "apps/studio/src/api/client.test.ts",
+        "apps/studio/src/components/pipeline/stages/storyboard/StoryboardLandingPage.confirmation.test.tsx",
+        "apps/studio/src/components/pipeline/stages/storyboard/StoryboardView.feedback.test.tsx",
+        "apps/studio/src/components/pipeline/stages/storyboard/components/SectionEditPanel.preservation.test.tsx",
+        "apps/studio/src/components/pipeline/stages/storyboard/components/SectioningOverview.preservation.test.tsx",
+        "apps/studio/src/components/pipeline/stages/storyboard/components/StoryboardSectionDetail.test.tsx",
+        "apps/studio/src/hooks/use-book-run.retained.test.tsx",
+        "apps/studio/src/hooks/use-stage-settings-bar.confirmation.test.tsx",
+        "apps/studio/src/hooks/use-storyboard-merge-consent.test.tsx",
+        "apps/studio/src/hooks/use-storyboard-protection.test.tsx",
+        "packages/llm/src/__tests__/agent-loop.test.ts",
+        "packages/llm/src/__tests__/ai-sdk-parse-repair.test.ts",
+        "packages/llm/src/__tests__/cache.test.ts",
+        "packages/llm/src/__tests__/claude-agent.test.ts",
+        "packages/llm/src/__tests__/client.test.ts",
+        "packages/llm/src/__tests__/codex-login.test.ts",
+        "packages/llm/src/__tests__/codex.test.ts",
+        "packages/llm/src/__tests__/config-validation.test.ts",
+        "packages/llm/src/__tests__/credential-patterns.test.ts",
+        "packages/llm/src/__tests__/credentials.test.ts",
+        "packages/llm/src/__tests__/google-discovery.test.ts",
+        "packages/llm/src/__tests__/google-image.test.ts",
+        "packages/llm/src/__tests__/image-validation.test.ts",
+        "packages/llm/src/__tests__/image.test.ts",
+        "packages/llm/src/__tests__/json-schema.test.ts",
+        "packages/llm/src/__tests__/local-cli-auth.test.ts",
+        "packages/llm/src/__tests__/log.test.ts",
+        "packages/llm/src/__tests__/model-discovery.test.ts",
+        "packages/llm/src/__tests__/model-id.test.ts",
+        "packages/llm/src/__tests__/network.test.ts",
+        "packages/llm/src/__tests__/ollama-reasoning.test.ts",
+        "packages/llm/src/__tests__/openai-rest-models.test.ts",
+        "packages/llm/src/__tests__/prompt.test.ts",
+        "packages/llm/src/__tests__/provider-credentials.test.ts",
+        "packages/llm/src/__tests__/provider-health.test.ts",
+        "packages/llm/src/__tests__/provider-speech-adapters.test.ts",
+        "packages/llm/src/__tests__/rate-limiter.test.ts",
+        "packages/llm/src/__tests__/registry.test.ts",
+        "packages/llm/src/__tests__/speech.test.ts",
+        "packages/pipeline/src/__tests__/catalog-execution.test.ts",
+        "packages/pipeline/src/__tests__/catalog-translation-concurrency.test.ts",
+        "packages/pipeline/src/__tests__/pipeline-dag-publication.test.ts",
+        "packages/pipeline/src/__tests__/pipeline-dag-translation.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-admission.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-content-coverage.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-generation-state.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-generation.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-preservation.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-publication-preservation.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-restore.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-reuse.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-source-state.test.ts"
+      ],
+      "exit_code": 0,
+      "seconds": 398.88,
+      "tests_summary": "Tests  1127 passed (1127)",
+      "files_summary": "Test Files  71 passed (71)",
+      "environment": {
+        "ADT_STORYBOARD_MEASUREMENT_DIR": "<evidence-directory>/measurements",
+        "ADT_MEASUREMENT_ASSETS_DIR": "<checkout>/assets/adt",
+        "ADT_MEASUREMENT_HEAD": "41a5862a4c0e81297aabf5845c9c502aa08a028a"
+      }
+    },
+    {
+      "scope": "runtime-closeout",
+      "head": "a408607e50e6f2285ac0d9aaef15bd5f67763264",
+      "label": "measurement-paths",
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--maxWorkers",
+        "2",
+        "apps/api/src/services/storyboard-generation-measurement.test.ts"
+      ],
+      "exit_code": 0,
+      "seconds": 56.8,
+      "tests_summary": "Tests  2 passed (2)",
+      "files_summary": "Test Files  1 passed (1)",
+      "environment": {
+        "ADT_STORYBOARD_MEASUREMENT_DIR": "<evidence-directory>/measurements",
+        "ADT_MEASUREMENT_ASSETS_DIR": "assets/adt/",
+        "ADT_MEASUREMENT_HEAD": "a408607e50e6f2285ac0d9aaef15bd5f67763264"
+      }
+    },
+    {
+      "scope": "runtime-closeout",
+      "head": "a408607e50e6f2285ac0d9aaef15bd5f67763264",
+      "label": "build",
+      "command": [
+        "pnpm",
+        "build"
+      ],
+      "exit_code": 0,
+      "seconds": 2.65
+    },
+    {
+      "scope": "runtime-closeout",
+      "head": "a408607e50e6f2285ac0d9aaef15bd5f67763264",
+      "label": "typecheck",
+      "command": [
+        "pnpm",
+        "typecheck"
+      ],
+      "exit_code": 0,
+      "seconds": 0.35
+    },
+    {
+      "scope": "runtime-closeout",
+      "head": "a408607e50e6f2285ac0d9aaef15bd5f67763264",
+      "label": "producer-tail",
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--maxWorkers",
+        "2",
+        "apps/api/src/routes/storyboard-preservation.integration.test.ts",
+        "apps/studio/src/hooks/use-storyboard-merge-consent.test.tsx"
+      ],
+      "exit_code": 0,
+      "seconds": 59.51,
+      "tests_summary": "Tests  72 passed (72)",
+      "files_summary": "Test Files  2 passed (2)"
+    },
+    {
+      "scope": "runtime-closeout",
+      "head": "a408607e50e6f2285ac0d9aaef15bd5f67763264",
+      "label": "lint",
+      "command": [
+        "pnpm",
+        "lint"
+      ],
+      "exit_code": 0,
+      "seconds": 4.57
+    },
+    {
+      "scope": "runtime-closeout",
+      "head": "a408607e50e6f2285ac0d9aaef15bd5f67763264",
+      "label": "locales",
+      "command": [
+        "pnpm",
+        "--filter",
+        "@adt/studio",
+        "exec",
+        "lingui",
+        "compile",
+        "--strict"
+      ],
+      "exit_code": 0,
+      "seconds": 0.85
+    },
+    {
+      "scope": "runtime-closeout",
+      "head": "a408607e50e6f2285ac0d9aaef15bd5f67763264",
+      "label": "studio-build",
+      "command": [
+        "pnpm",
+        "--filter",
+        "@adt/studio",
+        "build"
+      ],
+      "exit_code": 0,
+      "seconds": 5.88
+    },
+    {
+      "scope": "runtime-closeout",
+      "head": "a408607e50e6f2285ac0d9aaef15bd5f67763264",
+      "label": "runtime-types",
+      "command": [
+        "pnpm",
+        "--filter",
+        "@adt/runtime",
+        "typecheck"
+      ],
+      "exit_code": 0,
+      "seconds": 2.77
+    },
+    {
+      "scope": "runtime-closeout",
+      "head": "a408607e50e6f2285ac0d9aaef15bd5f67763264",
+      "label": "copied-book",
+      "command": [
+        "node",
+        ".local-docs/1205-publication-prep/copied-book-smoke.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 9.45,
+      "environment": {
+        "ADT_PREP_EVIDENCE": "<evidence-directory>",
+        "ADT_MEASUREMENT_HEAD": "a408607e50e6f2285ac0d9aaef15bd5f67763264",
+        "ADT_PREPARE_COPY": "1"
+      }
+    },
+    {
+      "scope": "runtime-closeout",
+      "head": "a408607e50e6f2285ac0d9aaef15bd5f67763264",
+      "label": "responsiveness",
+      "command": [
+        "node",
+        ".local-docs/1205-publication-prep/responsiveness-smoke.mjs"
+      ],
+      "exit_code": 0,
+      "seconds": 10.82,
+      "environment": {
+        "ADT_PREP_EVIDENCE": "<evidence-directory>",
+        "ADT_MEASUREMENT_HEAD": "a408607e50e6f2285ac0d9aaef15bd5f67763264",
+        "ADT_PREPARE_COPY": "1"
+      }
+    },
+    {
+      "scope": "title-enumeration",
+      "head": "85b3100622eb0b7289d269d735c9acfe835a5f29",
+      "label": "enumerate",
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "list",
+        "--maxWorkers",
+        "2",
+        "--json=<evidence-directory>/vitest-list.json",
+        "apps/api/src/routes/storyboard-preservation.integration.test.ts",
+        "apps/api/src/services/preparation-input-change.integration.test.ts",
+        "apps/api/src/services/shared-speech-sources.integration.test.ts",
+        "apps/api/src/services/storyboard-generation-measurement.test.ts",
+        "apps/api/src/services/storyboard-generation-review.test.ts",
+        "apps/api/src/services/storyboard-generation-run.test.ts",
+        "apps/api/src/services/storyboard-generation-service.test.ts",
+        "apps/api/src/services/storyboard-publication.test.ts",
+        "apps/studio/src/api/client.test.ts",
+        "apps/studio/src/components/pipeline/stages/storyboard/components/SectioningOverview.preservation.test.tsx",
+        "apps/studio/src/components/pipeline/stages/storyboard/components/StoryboardSectionDetail.test.tsx",
+        "apps/studio/src/hooks/use-stage-settings-bar.confirmation.test.tsx",
+        "packages/llm/src/__tests__/client.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-admission.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-generation-state.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-generation.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-publication-preservation.test.ts",
+        "packages/pipeline/src/__tests__/storyboard-reuse.test.ts"
+      ],
+      "output_path_note": "Only the host-specific --json output destination is generalized; selection and arguments are unchanged.",
+      "exit_code": 0,
+      "seconds": 7.44,
+      "environment": {
+        "ADT_STORYBOARD_MEASUREMENT_DIR": "<evidence-directory>/enumeration-only"
+      }
+    }
+  ],
+  "limits": "Commands/results are historical exact-head evidence, not hosted CI or tests rerun after documentation commits. node .local-docs smoke commands used private disposable fixture harnesses; portable regressions and all selected Vitest paths are tracked. No API keys or real book data included.",
+  "environment_note": "Run from repository root. Only host-specific checkout/evidence destinations are generalized; all source/test selections and behavior-changing controls are preserved. Opt-in measurement environment is required to execute the two protocol cases."
+}

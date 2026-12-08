@@ -3,7 +3,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { PIPELINE, type AppConfig, type ProgressEvent } from "@adt/types"
-import { computeSpeechCacheKey, stripEmojis, retireSectionIds, outputEvidence } from "@adt/pipeline"
+import { computeSpeechCacheKey, stripEmojis, retireSectionIds, outputEvidence, type RenderPageInput } from "@adt/pipeline"
 import { createBookStorage, openBookDb, writeSectioningLifecycle } from "@adt/storage"
 import {
   buildStageRunnerImageClassifyConfig,
@@ -35,7 +35,8 @@ const {
     easyReadGenerateObjectMock: vi.fn(),
     generateBookOutlineMock: vi.fn(),
     generateSpeechFileMock: vi.fn(),
-    renderPageMock: vi.fn(async () => ({ sections: [] })),
+    renderPageMock: vi.fn(async () => ({ sections: [{ sectionId: "pg001_sec001", sectionIndex: 0,
+      sectionType: "text_only", reasoning: "fixture", html: '<section data-section-id="pg001_sec001" data-section-type="text_only"><p data-id="pg001_tx001">Original text</p></section>' }] })),
     sectionPageMock: vi.fn(async () => ({ reasoning: "", sections: [] })),
     transcribeWithWhisperMock: vi.fn(),
   }
@@ -66,7 +67,18 @@ vi.mock("@adt/llm", async () => {
   }
 })
 
+function renderFixture(input: RenderPageInput) {
+  return { sections: input.sectioning.sections.filter(section => !section.isPruned).map((section, sectionIndex) => ({
+    sectionId: section.sectionId, sectionIndex, sectionType: section.sectionType, reasoning: "fixture",
+    html: `<section data-section-id="${section.sectionId}" data-section-type="${section.sectionType}">${section.nodes.map(node => `<p data-id="${node.nodeId}">${node.text ?? ""}</p>`).join("")}</section>`,
+  })) }
+}
+
 beforeEach(() => {
+  // Real recipe/publication validation needs the mock output to own the seeded
+  // source sections. Empty/phantom outputs cannot stand in for successful work.
+  renderPageMock.mockReset()
+  renderPageMock.mockImplementation(async (...args: unknown[]) => renderFixture(args[0] as RenderPageInput))
   easyReadGenerateObjectMock.mockReset()
   generateBookOutlineMock.mockReset()
   easyReadGenerateObjectMock.mockImplementation(async (options: {
@@ -398,7 +410,7 @@ describe("createStageRunner assembled-book hierarchy rebuild", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -514,7 +526,7 @@ section_types:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -585,7 +597,7 @@ describe("createStageRunner page direction", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
     fs.appendFileSync(configPath, `section_types:\n  content: Content\n${languages}`)
     return { booksDir, promptsDir, configPath }
@@ -805,7 +817,7 @@ describe("createStageRunner captions step", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
 
     seedCaptionBook(
@@ -841,7 +853,7 @@ describe("createStageRunner captions step", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
 
     seedCaptionBook(booksDir, "without-summary")
@@ -871,7 +883,7 @@ describe("createStageRunner captions step", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
 
     seedCaptionBook(booksDir, "rerun-manual")
@@ -928,7 +940,7 @@ describe("createStageRunner captions step", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
 
     seedCaptionBook(booksDir, "rerun-ai")
@@ -992,7 +1004,7 @@ describe("createStageRunner storyboard render-only", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
     seedStoryboardBook(booksDir, "render-only")
     writeSectioningLifecycle(path.join(booksDir, "render-only"), "dynamic", true)
@@ -1093,6 +1105,7 @@ describe("createStageRunner storyboard render-only", () => {
     fs.mkdirSync(promptsDir, { recursive: true })
     writeBaseConfig(configPath)
     seedStoryboardBook(booksDir, label, pageCount)
+    fs.writeFileSync(path.join(promptsDir, "web_generation_html.liquid"), "Test prompt")
     const events: ProgressEvent[] = []
     await createStageRunner().run(
       label,
@@ -1170,7 +1183,7 @@ describe("createStageRunner storyboard render-only", () => {
       const { pageId } = args[0] as { pageId: string }
       if (pageId === "pg001" && ++firstPageAttempts === 1) throw new Error("render failed")
       if (pageId === "pg002") await secondPageHeld
-      return { sections: [] }
+      return renderFixture(args[0] as RenderPageInput)
     })
 
     try {
@@ -1206,7 +1219,7 @@ describe("createStageRunner storyboard render-only", () => {
       expect(events).toContainEqual(expect.objectContaining({ type: "step-complete", step: "web-rendering", message: undefined }))
     } finally {
       releaseSecondPage()
-      renderPageMock.mockImplementation(async () => ({ sections: [] }))
+      renderPageMock.mockImplementation(async (...args: unknown[]) => renderFixture(args[0] as RenderPageInput))
     }
   })
 
@@ -1346,7 +1359,7 @@ describe("createStageRunner easy read step", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
     seedEasyReadBook(booksDir, "explicit-easy-read")
 
@@ -1416,7 +1429,7 @@ describe("createStageRunner translate without a prebuilt text-catalog", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1527,7 +1540,7 @@ output_languages:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1642,7 +1655,7 @@ output_languages:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1799,7 +1812,7 @@ describe("createStageRunner speech Gemini partial failures", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1868,7 +1881,7 @@ output_languages:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1939,7 +1952,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -2009,7 +2022,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -2089,7 +2102,7 @@ speech:
       const promptsDir = path.join(tmpDir, "prompts")
       const configPath = path.join(tmpDir, "config.yaml")
       fs.mkdirSync(promptsDir, { recursive: true })
-      for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+      for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
       fs.writeFileSync(configPath, openAiConfig)
       seedTextAndSpeechBook(booksDir, label)
       return { booksDir, promptsDir, configPath }
@@ -2144,7 +2157,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -2211,7 +2224,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     // The primary narrator routes to OpenAI (key present); only the secondary
     // routes to ElevenLabs. A secondary voice carries its own provider, so
     // deriving the pre-flight set from the language's routing would miss it
@@ -2259,7 +2272,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     // batch_by_page routes page-scoped Gemini entries into pageGroups, which
     // deliberately skip the per-entry reuse check — so this is the path that
     // reaches the pre-flight via the pageGroups half of its provider set.
@@ -2315,7 +2328,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -2389,7 +2402,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -2472,7 +2485,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
     seedTextAndSpeechBook(booksDir, "speech-word-timestamps")
     fs.writeFileSync(
@@ -2555,7 +2568,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
     seedTextAndSpeechBook(booksDir, "speech-word-timestamps-fail")
     fs.writeFileSync(
@@ -2640,7 +2653,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
     seedTextAndSpeechBook(booksDir, "speech-empty-slice")
     fs.writeFileSync(
@@ -2729,7 +2742,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
     seedTextAndSpeechBook(booksDir, "speech-word-highlight-disabled")
     fs.writeFileSync(
@@ -2815,7 +2828,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -2921,7 +2934,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -3013,7 +3026,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeSecondarySpeechConfig(configPath, {
       provider: "gemini",
       model: "gemini-2.5-flash-preview-tts",
@@ -3121,7 +3134,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeSecondarySpeechConfig(configPath, {
       provider: "openai",
       voice: "shimmer",
@@ -3331,7 +3344,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -3633,7 +3646,7 @@ structure_types:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -3790,7 +3803,7 @@ describe("createStageRunner element-audio TTS", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
-    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read", "web_generation_html"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:

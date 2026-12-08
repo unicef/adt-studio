@@ -1,4 +1,5 @@
 import { requireExistingBook } from "../utils/book-exists.js"
+import { readStoryboardGenerationPlan } from "../services/storyboard-generation-run.js"
 import { storyboardPackageComplete, currentStoryboardCoverage, currentStoryboardSourceWarnings } from "../services/storyboard-package-coverage.js"
 import fs from "node:fs"
 import path from "node:path"
@@ -651,7 +652,8 @@ export function createStageRoutes(
       }
       let storyboardProtection: ReturnType<typeof readStoryboardProtection> | null = null
       if (storage && c.req.query("storyboardProtection") === "true") {
-        try { storyboardProtection = readStoryboardProtection(storage, safeLabel, booksDir, configPath, promptsDir) }
+        try { storyboardProtection = readStoryboardGenerationPlan({ storage, label: safeLabel, booksDir, configPath, promptsDir,
+          webAssetsDir, credentials: readProviderCredentials(c) }).snapshot }
         catch (error) { if (!(error instanceof AuthoredReplacementError)) throw error }
       }
       return c.json({

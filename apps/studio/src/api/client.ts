@@ -2091,11 +2091,12 @@ export const api = {
       body: JSON.stringify({ config }),
     }),
 
-  previewStoryboardSettings: (label: string, config: Record<string, unknown>) => request<import("@adt/types").StoryboardProtectionSnapshot>(`/books/${label}/storyboard-protection`, { method: "POST", body: JSON.stringify({ config }) }),
+  previewStoryboardSettings: async (label: string, config: Record<string, unknown>) => request<import("@adt/types").StoryboardProtectionSnapshot>(`/books/${label}/storyboard-protection`, { method: "POST", headers: await buildApiHeaders(""), body: JSON.stringify({ config }) }),
 
-  updateBookConfigWithReceipt: (label: string, config: Record<string, unknown>, storyboardConsent?: import("@adt/types").StoryboardConsent) =>
+  updateBookConfigWithReceipt: async (label: string, config: Record<string, unknown>, storyboardConsent?: import("@adt/types").StoryboardConsent) =>
     request<import("@adt/types").BookConfigSaveReceipt>(`/books/${label}/config`, {
       method: "PUT",
+      headers: storyboardConsent ? await buildApiHeaders("") : undefined,
       body: JSON.stringify({ config, includeEffectiveConfig: true, storyboardConsent }),
     }),
 
@@ -2330,7 +2331,7 @@ export const api = {
       { method: "POST" },
     ),
 
-  getStepStatus: (label: string, signal?: AbortSignal, storyboardProtection = false) =>
+  getStepStatus: async (label: string, signal?: AbortSignal, storyboardProtection = false) =>
     request<{
       sourceUpdateStages: string[]
       stages: Record<string, string>
@@ -2350,7 +2351,8 @@ export const api = {
       extractRerun?: import("@adt/types").ExtractRerunStatus
       /** What a replace would discard; null unless `replace` is offered. */
       extractRerunDiscards?: import("@adt/types").ExtractRerunDiscards | null
-    }>(`/books/${label}/step-status${storyboardProtection ? "?storyboardProtection=true" : ""}`, { signal }),
+    }>(`/books/${label}/step-status${storyboardProtection ? "?storyboardProtection=true" : ""}`, { signal,
+      headers: storyboardProtection ? await buildApiHeaders("") : undefined }),
 
   getTTS: (label: string) =>
     request<TTSResponse>(`/books/${label}/tts`),

@@ -15,12 +15,18 @@ import { createPageRoutes } from "../routes/pages.js"
 import { errorHandler } from "../middleware/error-handler.js"
 
 const render = vi.hoisted(() => vi.fn(async () => ({ sections: [] })))
-vi.mock("@adt/pipeline", async (original) => ({ ...await original<typeof import("@adt/pipeline")>(), renderPage: render }))
+vi.mock("@adt/pipeline", async (original) => ({
+  ...await original<typeof import("@adt/pipeline")>(), renderPage: render,
+  // Keep the existing controlled renderer pause/failure port while exercising
+  // the real eligibility, recipe, consent and publication implementations.
+  renderOrdinaryStoryboardPage: async (_state: unknown, ...args: Parameters<typeof import("@adt/pipeline")["renderPage"]>) =>
+    ({ rendering: await render(...args), retainedSectionIds: [] }),
+}))
 let root: string
 let dir: string
 let configPath: string
 const label = "book"
-const section = { sectionId: "p2_sec009", sectionType: "text", backgroundColor: "white", textColor: "black", pageNumber: 2, isPruned: false, nodes: [] }
+const section = { sectionId: "p2_sec009", sectionType: "text", backgroundColor: "white", textColor: "black", pageNumber: 2, isPruned: false, nodes: [{ nodeId: "p2_text", role: "text", text: "Source", isPruned: false }] }
 const output = (n = 1) => ({ reasoning: "retained", sections: Array.from({ length: n }, (_, index) => ({ ...section, sectionId: `p2_sec00${index + 1}` })) })
 function store() { return createBookStorage(label, root) }
 function history() { const s = store(); try { return s.getPages().map((p) => s.getAllNodeVersions("web-rendering", p.pageId)) } finally { s.close() } }
@@ -29,12 +35,17 @@ beforeEach(({ task }) => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "sectioning-runners-"))
   dir = path.join(root, label)
   configPath = path.join(root, "global.yaml")
-  fs.writeFileSync(configPath, 'structure_types: {}\nrole_types: {}\ndefault_model: "ollama:llama3"\nconcurrency: 1\npage_sectioning:\n  mode: page\n')
+  fs.writeFileSync(configPath, 'structure_types: {}\nrole_types: {}\ndefault_model: "ollama:llama3"\nconcurrency: 1\npage_sectioning:\n  mode: page\ndefault_render_strategy: llm\nrender_strategies:\n  llm:\n    render_type: llm\n    config:\n      prompt: render\n')
+  fs.mkdirSync(path.join(root, "prompts"))
+  fs.writeFileSync(path.join(root, "prompts", "render.liquid"), '{% chat role: "user" %}Fixture {{ section_id }}{% endchat %}')
   const s = store()
   for (const n of [2, 7]) {
     s.putExtractedPage({ pageId: `p${n}`, pageNumber: n, text: "text", pageImage: { imageId: `p${n}_page`, buffer: Buffer.from("image"), hash: "test", width: 4, height: 6, format: "png" }, images: [] })
     const tree = output(n === 7 ? 2 : 1)
-    for (const section of tree.sections) section.sectionId = section.sectionId.replace("p2_", `p${n}_`)
+    for (const section of tree.sections) {
+      section.sectionId = section.sectionId.replace("p2_", `p${n}_`)
+      section.nodes = section.nodes.map(node => ({ ...node, nodeId: `${section.sectionId}_text` }))
+    }
     s.putNodeData("page-sectioning", `p${n}`, tree)
     if (!task.name.endsWith("first generation")) s.putNodeData("web-rendering", `p${n}`, { ...rendered({ sectioning: tree }), source: "ai" })
   }
@@ -94,7 +105,7 @@ describe("revised saved-content and per-page publication boundaries", () => {
     }
     expect(history()[1]).toEqual(before)
     await reRenderPages([{ ...options(), label, pageId: "p2" }])
-    expect(render).toHaveBeenCalledTimes(3)
+    expect(render).toHaveBeenCalledTimes(1)
   })
 
   it("a targeted layout switch refuses a subset before provider calls", async () => {

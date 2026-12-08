@@ -138,6 +138,10 @@ describe("content revision", () => {
     save(REVIEWER_PAGE_VALIDATION_NODE)
     expect(readContentRevision(LABEL, tmpDir)).toBe(before)
 
+    save("storyboard-generation-evidence")
+    save("accepted-llm-cache")
+    expect(readContentRevision(LABEL, tmpDir)).toBe(before)
+
     save("web-rendering")
     expect(readContentRevision(LABEL, tmpDir)).toBeGreaterThan(before!)
   })

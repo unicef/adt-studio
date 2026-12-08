@@ -5,6 +5,8 @@ import { HTTPException } from "hono/http-exception"
 import { createBookStorage } from "@adt/storage"
 import {
   BookPublicationRecord as BookPublicationRecordSchema,
+  ACCEPTED_LLM_CACHE_NODE,
+  STORYBOARD_GENERATION_EVIDENCE_NODE,
   PendingPublicationCommit as PendingPublicationCommitSchema,
   PUBLICATION_TOKEN_LENGTH,
   PUBLISH_STEPS,
@@ -327,6 +329,8 @@ export function readContentRevision(label: string, booksDir: string): number | n
       PENDING_COMMIT_NODE,
       REVIEWER_VALIDATION_SESSION_NODE,
       REVIEWER_PAGE_VALIDATION_NODE,
+      ACCEPTED_LLM_CACHE_NODE,
+      STORYBOARD_GENERATION_EVIDENCE_NODE,
     )
   } catch {
     return null

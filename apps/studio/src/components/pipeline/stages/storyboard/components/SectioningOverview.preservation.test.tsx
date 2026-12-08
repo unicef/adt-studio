@@ -39,7 +39,7 @@ it("SB-AC-6.5: unprune reuses retained HTML by stable owner even when its histor
     expect(calls.render).not.toHaveBeenCalled()
   } finally { client.clear() }
 })
-it("SB-AC-6.6: missing-only unprune submits the exact stable owner without replacement consent", async () => {
+it("AC-20i: SB-AC-6.6: missing-only unprune submits the exact stable owner without replacement consent", async () => {
   const client = mount(undefined)
   try {
     fireEvent.click(await screen.findByText("Unprune 0"))

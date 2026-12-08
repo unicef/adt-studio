@@ -11,7 +11,8 @@ const llmMocks = vi.hoisted(() => ({
   createPromptEngine: vi.fn(),
 }))
 
-vi.mock("@adt/llm", () => ({
+vi.mock("@adt/llm", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@adt/llm")>()),
   createLLMModel: llmMocks.createLLMModel,
   createPromptEngine: llmMocks.createPromptEngine,
 }))
@@ -39,7 +40,7 @@ async function confirmedSection(options: Parameters<typeof reRenderPage>[0]) {
     const page = snapshot.pages.find(p => p.pageId === options.pageId)!
     consent = { action: "section" as const, inputReceipt: snapshot.inputReceipt, pages: [page], sectionIds: [page.sectionIds[options.sectionIndex!]] }
   } finally { storage.close() }
-  return reRenderPage({ ...options, prompt: undefined, origin: { kind: "section-rerender", scope: "section", userInstruction: options.prompt }, consent })
+  return reRenderPage({ ...options, prompt: undefined, credentials: { openai: { apiKey: "fixture-never-sent" }, ...options.credentials }, origin: { kind: "section-rerender", scope: "section", userInstruction: options.prompt }, consent })
 }
 
 describe("page-edit-service", () => {
@@ -51,7 +52,7 @@ describe("page-edit-service", () => {
     llmMocks.generateObject.mockReset()
     llmMocks.createLLMModel.mockReset()
     llmMocks.createPromptEngine.mockReset()
-    llmMocks.createPromptEngine.mockReturnValue({} as never)
+    llmMocks.createPromptEngine.mockReturnValue({ fingerprint: () => "a".repeat(64) } as never)
     llmMocks.createLLMModel.mockReturnValue({
       generateObject: llmMocks.generateObject,
     } as never)
@@ -115,8 +116,8 @@ describe("page-edit-service", () => {
           label,
           pageId: `${label}_p1`,
           booksDir: tmpDir,
-          promptsDir: tmpDir,
-          apiKey: "test-key",
+          promptsDir: path.join(tmpDir, "prompts"),
+          credentials: { openai: { apiKey: "test-key" } },
         })
       ).rejects.toThrow(
         "STORYBOARD_PAGE_INPUT_MISSING"
@@ -255,7 +256,7 @@ describe("page-edit-service", () => {
         booksDir: tmpDir,
         promptsDir: path.join(tmpDir, "prompts"),
         configPath: path.resolve(process.cwd(), "config.yaml"),
-        apiKey: "test-key",
+        credentials: { openai: { apiKey: "test-key" } },
       })
 
       expect(llmMocks.generateObject).toHaveBeenCalledTimes(1)
@@ -377,10 +378,10 @@ describe("page-edit-service", () => {
         instruction,
         currentHtml: imageHtml,
         booksDir: tmpDir,
-        promptsDir: tmpDir,
+        promptsDir: path.join(tmpDir, "prompts"),
         webAssetsDir,
         configPath: path.resolve(process.cwd(), "config.yaml"),
-        apiKey: "test-key",
+        credentials: { openai: { apiKey: "test-key" } },
       } as Parameters<typeof aiEditSection>[0])
 
     it("reports an instruction AI editing cannot do without verifying it", async () => {
@@ -515,9 +516,9 @@ describe("page-edit-service", () => {
         sectionIndex: 2,
         instruction: "Keep layout and wording",
         booksDir: tmpDir,
-        promptsDir: tmpDir,
+        promptsDir: path.join(tmpDir, "prompts"),
         configPath: path.resolve(process.cwd(), "config.yaml"),
-        apiKey: "test-key",
+        credentials: { openai: { apiKey: "test-key" } },
       })
 
       expect(capturedHtml).toContain("img-dup")
@@ -549,9 +550,9 @@ describe("page-edit-service", () => {
         instruction: "Reverse the correct order",
         currentHtml,
         booksDir: tmpDir,
-        promptsDir: tmpDir,
+        promptsDir: path.join(tmpDir, "prompts"),
         configPath: path.resolve(process.cwd(), "config.yaml"),
-        apiKey: "test-key",
+        credentials: { openai: { apiKey: "test-key" } },
       })
 
       expect(result.activityAnswers).toEqual({
@@ -612,9 +613,9 @@ describe("page-edit-service", () => {
         instruction: "Change the background color and add spacing",
         currentHtml,
         booksDir: tmpDir,
-        promptsDir: tmpDir,
+        promptsDir: path.join(tmpDir, "prompts"),
         configPath: path.resolve(process.cwd(), "config.yaml"),
-        apiKey: "test-key",
+        credentials: { openai: { apiKey: "test-key" } },
       })
 
       expect(rejectionErrors).toContainEqual(expect.stringContaining("Sectioning"))
@@ -697,9 +698,9 @@ describe("page-edit-service", () => {
         sectionIndex: 0,
         instruction: "Keep layout and wording",
         booksDir: tmpDir,
-        promptsDir: tmpDir,
+        promptsDir: path.join(tmpDir, "prompts"),
         configPath,
-        apiKey: "test-key",
+        credentials: { openai: { apiKey: "test-key" } },
       })
 
       expect(llmMocks.createLLMModel).toHaveBeenCalledWith(
@@ -737,7 +738,7 @@ describe("page-edit-service", () => {
         },
       } as never
     })
-    await aiEditSection({ label, pageId, sectionIndex: 0, instruction: "Keep it", booksDir: tmpDir, promptsDir: tmpDir, configPath, apiKey: "test-key" })
+    await aiEditSection({ label, pageId, sectionIndex: 0, instruction: "Keep it", booksDir: tmpDir, promptsDir: path.join(tmpDir, "prompts"), configPath, credentials: { openai: { apiKey: "test-key" } } })
     expect(promptHtml).toContain("Canción ¡Hola!")
   })
 })
@@ -764,7 +765,7 @@ it.each([false, true])("section re-render after source reorder retains the other
     })
     fs.writeFileSync(path.join(storage.bookDir!, "config.yaml"), "default_render_strategy: llm\n")
   } finally { storage.close() }
-  llmMocks.createPromptEngine.mockReturnValue({} as never)
+  llmMocks.createPromptEngine.mockReturnValue({ fingerprint: () => "a".repeat(64) } as never)
   llmMocks.createLLMModel.mockReturnValue({ generateObject: llmMocks.generateObject } as never)
   llmMocks.generateObject.mockImplementation(async (options: { context: { section_id: string } }) => ({
     object: { reasoning: "new B", content: `<section data-section-id="${options.context.section_id}"><p data-id="B">B</p></section>` },

@@ -1,4 +1,5 @@
 import { serializeHtml } from "../html-serialize.js"
+import { isStoryboardSourceReceipt, storyboardOutputSignature } from "../storyboard-generation.js"
 import { setImmediate as yieldToEventLoop } from "node:timers/promises"
 import { storyboardSourceWarnings } from "../storyboard-source-state.js"
 import { recordPackagedOwners } from "./bundle-ownership.js"
@@ -9,7 +10,7 @@ import { BookConfigError } from "../config.js"
 import { buildImageInventory } from "../catalog-reconciliation.js"
 import { reflowableBodyFontStyle } from "../adt-round-trip/font.js"
 import { collectElementAudioTextIds } from "../element-audio-ids.js"
-import { answerTextId, resolveQuizOptionId } from "@adt/types"
+import { answerTextId, resolveQuizOptionId, ACCEPTED_LLM_CACHE_NODE, STORYBOARD_GENERATION_EVIDENCE_NODE } from "@adt/types"
 import { scopeLegacyActivityIds } from "../catalog-reconciliation.js"
 import { reconcileSpeechInputs } from "../speech-inputs.js"
 import { loadCoreTtsProfiles } from "../core-tts.js"
@@ -261,11 +262,18 @@ export function computePackagingInputHash(options: ComputePackagingInputHashOpti
   const hash = createHash("sha256")
 
   // 1. Storage entity versions and content (exclude outputs like accessibility-assessment)
-  const fingerprint = options.storage.getNodeVersionFingerprint(["accessibility-assessment"])
+  const fingerprint = options.storage.getNodeVersionFingerprint(["accessibility-assessment", ACCEPTED_LLM_CACHE_NODE, STORYBOARD_GENERATION_EVIDENCE_NODE])
+    .filter(entry => !isStoryboardSourceReceipt(entry.node, entry.itemId))
     .map((entry) => {
       let dataHash: string
       try {
         const row = options.storage.getLatestNodeData(entry.node, entry.itemId)
+        // Classification/evidence transitions still get honest entity versions,
+        // but identical reader content does not invalidate the package.
+        if (entry.node === "web-rendering") {
+          const rendering = WebRenderingOutputSchema.safeParse(row?.data)
+          if (rendering.success) return { node: entry.node, itemId: entry.itemId, dataHash: storyboardOutputSignature(rendering.data) }
+        }
         dataHash = hashValue(row?.data ?? null)
       } catch (error) {
         if (!(error instanceof SyntaxError)) throw error

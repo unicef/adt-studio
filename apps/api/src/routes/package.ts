@@ -18,6 +18,7 @@ import {
   mergeAccessibilityResults,
   isFixedLayoutBook,
   prepareSectioningRun,
+  storyboardSourceWarnings,
 
 } from "@adt/pipeline"
 import type { Storage } from "@adt/storage"
@@ -77,6 +78,16 @@ function readBuildWarnings(bookDir: string): PackagingWarning[] {
     // the warning is diagnostic, and the next real build rewrites it.
     return []
   }
+}
+
+/** Bundle omissions belong to the cached artifact. Source-change warnings are
+ * live evidence and may clear after identical-output acceptance without a new
+ * bundle hash or content version. */
+function currentBuildWarnings(storage: Storage, bookDir: string, config: ReturnType<typeof loadBookConfig>): PackagingWarning[] {
+  return [
+    ...readBuildWarnings(bookDir).filter(warning => warning.kind !== "storyboard-source-changed"),
+    ...storyboardSourceWarnings(storage, activeSectioningPages(storage, config, bookDir).map(page => page.pageId)),
+  ]
 }
 
 /**
@@ -234,7 +245,7 @@ export function createPackageRoutes(
           status: "completed",
           label: safeLabel,
           version: cacheState.version,
-          warnings: readBuildWarnings(bookDir),
+          warnings: currentBuildWarnings(storage, bookDir, loadBookConfig(safeLabel, booksDir, configPath)),
         })
       }
     } finally {
@@ -352,7 +363,7 @@ async function runPackaging(
     if (isBuildCacheValid(storage, bookDir, preHash, outputLanguages)) {
       return {
         version: readBuildVersion(bookDir, preHash),
-        warnings: readBuildWarnings(bookDir),
+        warnings: currentBuildWarnings(storage, bookDir, config),
       }
     }
 
