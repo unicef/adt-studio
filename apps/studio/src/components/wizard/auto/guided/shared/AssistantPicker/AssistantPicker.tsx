@@ -220,7 +220,7 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
                 <span aria-hidden className="relative grid min-h-0 w-full flex-1 place-items-center">
                   {id === "orb" ? <span className="grid aspect-square h-full max-h-[78px] place-items-center self-end [--orb:min(44px,80%)]"><Orb still /></span> : <StillBuddy id={id} blink={on} className="aspect-square h-full max-h-[78px] self-end" />}
                 </span>
-                <span aria-hidden className="ap-tile-name relative mt-1 line-clamp-2 h-[2lh] w-full text-center text-[11.5px] leading-tight text-[var(--ap-fg)] md:text-[12px]">
+                <span aria-hidden className="ap-tile-name relative mt-1 line-clamp-2 h-[2lh] w-full lg:h-auto text-center text-[11.5px] leading-tight text-[var(--ap-fg)] md:text-[12px]">
                   {name(id)}
                 </span>
               </label>
