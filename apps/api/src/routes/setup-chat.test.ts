@@ -108,14 +108,6 @@ describe("the chat route's limits", () => {
     expect(statuses.filter((s) => s === 429)).toHaveLength(2)
   })
 
-  it("gives a failed question back, but its paid calls stay counted, so failures can't repeat forever", async () => {
-    held("failing")
-    const ask = routeWith(() => true)
-    for (let i = 0; i < CHAT_CALL_LIMIT; i++) expect((await ask("failing")).status).toBe(502)
-    expect(heldRecommendation("failing")!.questions()).toBe(0)
-    expect((await ask("failing")).status).toBe(429)
-  })
-
   it("gives back a question cut short (the person left Look)", async () => {
     held("aborted")
     const controller = new AbortController()
@@ -131,5 +123,74 @@ describe("the chat route's limits", () => {
     const res = await app.request("/api/setup-recommendation/aborted/chat", { method: "POST", body: JSON.stringify(input), headers: { "Content-Type": "application/json" }, signal: controller.signal })
     expect(res.status).not.toBe(200)
     expect(heldRecommendation("aborted")!.questions()).toBe(0)
+  })
+})
+
+describe("the chat route's paid-call cap", () => {
+  type Attempt = "ok" | "fail" | "cancel"
+  // Mirrors createLLMModel: every attempt reaches the provider (billed); a failed one is logged and
+  // retried once; a cancelled one throws without a log entry.
+  function billedRoute(plan: () => Attempt[]) {
+    const billed = { calls: 0 }
+    let request = new AbortController()
+    const createModel = (opts: { onLog: (e: unknown) => void }) =>
+      ({
+        renderPrompt: async () => [],
+        generateObject: async () => {
+          const attempts = plan()
+          for (let attempt = 0; attempt <= 1; attempt++) {
+            await new Promise((r) => setTimeout(r, 1))
+            billed.calls++
+            const outcome = attempts[attempt] ?? "fail"
+            if (outcome === "cancel") {
+              request.abort()
+              throw new Error("aborted")
+            }
+            opts.onLog({ requestId: "r", timestamp: "t", taskType: "setup-chat", promptName: "p", modelId: "m", cacheHit: false, success: outcome === "ok", errorCount: outcome === "ok" ? 0 : 1, attempt, durationMs: 1, messages: [], validationErrors: [] })
+            if (outcome === "ok") return { object: { reply: "Fine.", suggestion: null, followUps: [] } }
+          }
+          throw new Error("provider failed")
+        },
+      }) as unknown as LLMModel
+    const app = new Hono().route("/api", createSetupChatRoutes("/tmp/adt-setup-chat-test-books", "/tmp/adt-setup-chat-test-prompts", undefined, { createModel: createModel as never }))
+    const ask = (id: string) => {
+      request = new AbortController()
+      return app.request(`/api/setup-recommendation/${id}/chat`, { method: "POST", body: JSON.stringify(input), headers: { "Content-Type": "application/json" }, signal: request.signal }).catch(() => null)
+    }
+    return { billed, ask }
+  }
+  const held = (id: string) => holdRecommendationForTest({ ...rec, id } as SetupRecommendation)
+
+  it("gives a failed question back, but its calls stay counted, so failures stop at the cap", async () => {
+    held("failing")
+    const { billed, ask } = billedRoute(() => ["fail", "fail"])
+    for (let i = 0; i < CHAT_QUESTION_LIMIT; i++) expect((await ask("failing"))?.status).toBe(502)
+    expect(heldRecommendation("failing")!.questions()).toBe(0)
+    expect((await ask("failing"))?.status).toBe(429)
+    expect(billed.calls).toBe(CHAT_CALL_LIMIT)
+  })
+
+  it("one after another: a question that retries can't take the count past the cap", async () => {
+    held("cap-seq")
+    const plans: Attempt[][] = [["fail", "fail"], ["fail", "fail"], ["fail", "fail"], ["ok"], ["fail", "fail"], ["fail", "fail"]]
+    const { billed, ask } = billedRoute(() => plans.shift() ?? ["fail", "fail"])
+    for (let i = 0; i < 6; i++) await ask("cap-seq")
+    expect(billed.calls).toBeLessThanOrEqual(CHAT_CALL_LIMIT)
+  })
+
+  it("at the same time: questions sent at once after failures can't pass the cap", async () => {
+    held("cap-par")
+    const { billed, ask } = billedRoute(() => ["fail", "fail"])
+    for (let i = 0; i < 3; i++) await ask("cap-par")
+    await Promise.all(Array.from({ length: 4 }, () => ask("cap-par")))
+    expect(billed.calls).toBeLessThanOrEqual(CHAT_CALL_LIMIT)
+  })
+
+  it("a cancelled attempt counts as a paid call, so cancelling can't repeat forever", async () => {
+    held("cap-cancel")
+    const { billed, ask } = billedRoute(() => ["cancel"])
+    for (let i = 0; i < 20; i++) await ask("cap-cancel")
+    expect(billed.calls).toBeLessThanOrEqual(CHAT_CALL_LIMIT)
+    expect(heldRecommendation("cap-cancel")!.questions()).toBe(0)
   })
 })

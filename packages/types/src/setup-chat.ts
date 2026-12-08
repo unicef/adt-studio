@@ -8,8 +8,10 @@ export type SetupChatLayoutId = z.infer<typeof SetupChatLayoutId>
 
 /** Free questions per reading. */
 export const SETUP_CHAT_QUESTION_LIMIT = 4
-/** Paid AI calls per reading (one retry per question). Failed questions are given back but their calls aren't, so failures can't repeat forever. */
-export const SETUP_CHAT_CALL_LIMIT = SETUP_CHAT_QUESTION_LIMIT * 2
+/** The most paid AI calls one question can make: the call and one retry. */
+export const SETUP_CHAT_CALLS_PER_QUESTION = 2
+/** Paid AI calls per reading. Failed questions are given back but their calls aren't, so failures can't repeat forever. */
+export const SETUP_CHAT_CALL_LIMIT = SETUP_CHAT_QUESTION_LIMIT * SETUP_CHAT_CALLS_PER_QUESTION
 /** Earlier question/reply pairs sent along with a new question. */
 export const SETUP_CHAT_HISTORY_LIMIT = 3
 export const SETUP_CHAT_QUESTION_MAX = 500

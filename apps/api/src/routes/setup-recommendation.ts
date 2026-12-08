@@ -40,6 +40,8 @@ interface Held {
   pdfHash: string
   chatQuestions?: number
   chatCalls?: number
+  /** Calls the questions still running may yet make. */
+  chatReserved?: number
 }
 
 /** The largest PDF read here (the same cap as a project ZIP import). */
@@ -150,31 +152,57 @@ export function heldRecommendation(id: string): HeldRecommendation | null {
   return h
     ? {
         recommendation: h.recommendation,
-        log: (entry) => {
-          h.llmLog.push(entry)
-          if (!entry.cacheHit) h.chatCalls = (h.chatCalls ?? 0) + 1
-        },
         questions: () => h.chatQuestions ?? 0,
         calls: () => h.chatCalls ?? 0,
-        takeQuestion: (limit) => {
-          if ((h.chatQuestions ?? 0) >= limit) return false
+        startQuestion: (limits) => {
+          const reserved = h.chatReserved ?? 0
+          if ((h.chatQuestions ?? 0) >= limits.questions || (h.chatCalls ?? 0) + reserved + limits.callsPerQuestion > limits.calls) return null
           h.chatQuestions = (h.chatQuestions ?? 0) + 1
-          return true
+          h.chatReserved = reserved + limits.callsPerQuestion
+          let left = limits.callsPerQuestion
+          const spend = () => {
+            h.chatCalls = (h.chatCalls ?? 0) + 1
+            if (left > 0) {
+              left--
+              h.chatReserved = (h.chatReserved ?? 0) - 1
+            }
+          }
+          let ended = false
+          return {
+            log: (entry) => {
+              h.llmLog.push(entry)
+              if (!entry.cacheHit) spend()
+            },
+            end: (outcome) => {
+              if (ended) return
+              ended = true
+              // The client logs no entry for an attempt cut short, but the provider may already bill it.
+              if (outcome === "cancelled" && left > 0) spend()
+              h.chatReserved = (h.chatReserved ?? 0) - left
+              left = 0
+              if (outcome !== "answered") h.chatQuestions = Math.max(0, (h.chatQuestions ?? 0) - 1)
+            },
+          }
         },
-        giveBackQuestion: () => void (h.chatQuestions = Math.max(0, (h.chatQuestions ?? 0) - 1)),
       }
     : null
 }
 
 export interface HeldRecommendation {
   recommendation: SetupRecommendation
-  log: (entry: LlmLogEntry) => void
   questions: () => number
   calls: () => number
-  /** Check and count are one step, so concurrent questions can't pass `limit`. */
-  takeQuestion: (limit: number) => boolean
-  /** For a failed or cut-short question; the calls it made stay counted. */
-  giveBackQuestion: () => void
+  /**
+   * Takes a question and holds the most calls it can make in one step, so questions sent at once
+   * can't pass either limit. Null when one would be passed.
+   */
+  startQuestion: (limits: { questions: number; calls: number; callsPerQuestion: number }) => HeldQuestion | null
+}
+
+export interface HeldQuestion {
+  log: (entry: LlmLogEntry) => void
+  /** A failed or cancelled question is given back; the calls it made stay counted. */
+  end: (outcome: "answered" | "failed" | "cancelled") => void
 }
 
 export function holdRecommendationForTest(recommendation: SetupRecommendation): void {

@@ -82,14 +82,14 @@ function setTopLevelYamlValue(
   value: string,
 ): string {
   const line = `${key}: ${JSON.stringify(value)}`
-  const matcher = new RegExp(`^${key}:\\s*.*$`, "m")
+  const matcher = new RegExp(`^${key}:[ \\t]*.*$`, "m")
   return matcher.test(content)
     ? content.replace(matcher, line)
     : `${line}\n${content}`
 }
 
 function removeTopLevelYamlValue(content: string, key: string): string {
-  return content.replace(new RegExp(`^${key}:\\s*.*(?:\\r?\\n|$)`, "m"), "")
+  return content.replace(new RegExp(`^${key}:[ \\t]*.*(?:\\r?\\n|$)`, "m"), "")
 }
 
 function optionalBookLabel(value: string | undefined): string | undefined {

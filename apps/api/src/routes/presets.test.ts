@@ -203,6 +203,16 @@ describe("the Add Book assistant's model", () => {
     expect((await put(app(), null)).status).toBe(200)
     expect(fs.readFileSync(configPath, "utf-8")).toBe(`${kept}structure_types: {}\n`)
   })
+
+  it("setting or clearing a key with no value leaves the next line alone", async () => {
+    const rest = fs.readFileSync(configPath, "utf-8")
+    fs.writeFileSync(configPath, `setup_assistant_model:\n${rest}`, "utf-8")
+    expect((await put(app(), "anthropic:claude-sonnet-4-6")).status).toBe(200)
+    expect(fs.readFileSync(configPath, "utf-8")).toBe(`setup_assistant_model: "anthropic:claude-sonnet-4-6"\n${rest}`)
+    fs.writeFileSync(configPath, `setup_assistant_model:\n${rest}`, "utf-8")
+    expect((await put(app(), null)).status).toBe(200)
+    expect(fs.readFileSync(configPath, "utf-8")).toBe(rest)
+  })
 })
 
 describe("global specialized model defaults", () => {

@@ -12,6 +12,7 @@ import { SETUP_CHAT_LOG_STEP } from "@adt/storage"
 import {
   DEFAULT_LLM_MODEL_ID,
   SETUP_CHAT_CALL_LIMIT,
+  SETUP_CHAT_CALLS_PER_QUESTION,
   SETUP_CHAT_LAYOUT_IDS,
   SETUP_CHAT_QUESTION_LIMIT,
   SetupChatInput,
@@ -90,7 +91,7 @@ export async function askSetupChat(model: LLMModel, rec: SetupRecommendation, in
     schema: Reply,
     prompt: SETUP_CHAT_PROMPT,
     context: contextOf(rec, input),
-    maxRetries: 1,
+    maxRetries: SETUP_CHAT_CALLS_PER_QUESTION - 1,
     maxTokens: CHAT_MAX_TOKENS,
     signal,
     validate: (raw) => {
@@ -149,15 +150,17 @@ export function createSetupChatRoutes(booksDir: string, promptsDir: string, conf
       if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "bad input" }, 400)
       const held = heldRecommendation(c.req.param("id"))
       if (!held) return c.json({ error: "This reading has expired; read the PDF again.", code: "expired" }, 404)
-      // Counted before the AI call so concurrent questions can't pass the limit; a failed one is given back.
-      if (held.calls() >= SETUP_CHAT_CALL_LIMIT || !held.takeQuestion(SETUP_CHAT_QUESTION_LIMIT)) return c.json({ error: "You've reached the question limit for this reading.", code: "limit" }, 429)
+      const question = held.startQuestion({ questions: SETUP_CHAT_QUESTION_LIMIT, calls: SETUP_CHAT_CALL_LIMIT, callsPerQuestion: SETUP_CHAT_CALLS_PER_QUESTION })
+      if (!question) return c.json({ error: "You've reached the question limit for this reading.", code: "limit" }, 429)
       try {
-        const model = makeModel({ config: loadConfig(configPath), booksDir, promptsDir, providerCredentials: readProviderCredentials(c), onLog: held.log })
+        const model = makeModel({ config: loadConfig(configPath), booksDir, promptsDir, providerCredentials: readProviderCredentials(c), onLog: question.log })
         const answer = await askSetupChat(model, held.recommendation, parsed.data, c.req.raw.signal)
+        question.end("answered")
         return c.json(answer)
       } catch (err) {
-        held.giveBackQuestion()
-        if (c.req.raw.signal.aborted) throw err
+        const cancelled = c.req.raw.signal.aborted
+        question.end(cancelled ? "cancelled" : "failed")
+        if (cancelled) throw err
         return c.json({ error: formatProviderError(err) }, 502)
       }
     },
