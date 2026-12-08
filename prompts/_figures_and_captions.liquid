@@ -1,0 +1,10 @@
+{%- comment -%}
+  Shared accessibility rules for captioned images, included by the page render
+  prompt. They state structure only: no rule here asks for text that was not
+  provided as a leaf.
+    - #495: an image and its printed caption are one <figure>, so the pipeline
+      can tell when the caption already describes the image.
+{%- endcomment -%}
+## FIGURES AND CAPTIONS
+- When an image has a printed caption (a `caption` leaf in the same `image_group`, or the caption shown directly beside or under the image), wrap both in ONE `<figure>` and render the caption leaf as its `<figcaption data-id="...">`. Do not put a caption in a `<p>` or `<div>` next to the image.
+- Never copy a printed caption into the image's `alt` attribute. The image description is supplied separately from the image's saved description; an `alt` that repeats the visible caption is read twice by a screen reader.
