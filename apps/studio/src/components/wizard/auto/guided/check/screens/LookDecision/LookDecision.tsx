@@ -37,11 +37,10 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
   const winner = winnerOf(answers, a, b)
   const other = winner === a ? b : a
   const shown = done && !typing && !choosing ? winner : null
-  const locked = rec.lockedSettings.includes("renderStrategy")
   const selected = chat.confirmedRenderStrategy
 
   function confirmLayout(id: string) {
-    if (locked || selected === id) return
+    if (selected === id) return
     // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
     chat.override("renderStrategy", id)
     chat.confirmRenderStrategy(id)
@@ -149,17 +148,15 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
                     {label(next, o.value)}
                   </Chip>
                 ))}
-                {!locked && (
-                  <Chip size="sm" onClick={choose}>
-                    <Trans>I know which one I want</Trans>
-                  </Chip>
-                )}
+                <Chip size="sm" onClick={choose}>
+                  <Trans>I know which one I want</Trans>
+                </Chip>
               </div>
             </Says>
           </>
         )}
 
-        {shown && <ResultTurn key={shown.strategy} shown={shown} other={other} why={why(shown)} enough={answers.length >= 2 && answers.length < pool.length} locked={locked} selected={selected} onSelect={confirmLayout} focusRef={(el) => void (nextFocus.current = el)} name={name} />}
+        {shown && <ResultTurn key={shown.strategy} shown={shown} other={other} why={why(shown)} enough={answers.length >= 2 && answers.length < pool.length} selected={selected} onSelect={confirmLayout} focusRef={(el) => void (nextFocus.current = el)} name={name} />}
         {choosing && (
           <>
             <Reply onEdit={unchoose} label={t`I know which one I want`}>

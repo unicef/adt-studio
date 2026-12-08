@@ -71,6 +71,8 @@ export function useUploadFlow({ active = true, guard }: { active?: boolean; /** 
   }, [form])
 
   const seen = useRef(file)
+  const activeRef = useRef(active)
+  activeRef.current = active
   useEffect(() => {
     if (!file) {
       seen.current = null
@@ -81,7 +83,8 @@ export function useUploadFlow({ active = true, guard }: { active?: boolean; /** 
     // A new PDF starts clean: no error left from the last one, and every page chosen (a PDF that
     // was already here when this mounted keeps the pages picked for it while they fit, as in the
     // wizard's PDF field).
-    const fresh = seen.current !== file
+    // A PDF changed in the wizard opened over this flow keeps its picks, as in a wizard opened from the start screen.
+    const fresh = seen.current !== file && activeRef.current
     // Only a replaced PDF drops its language picks; ones made before the first PDF stay.
     const replaced = fresh && seen.current !== null
     seen.current = file

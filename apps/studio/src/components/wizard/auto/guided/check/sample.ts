@@ -14,8 +14,9 @@ export function startsOnSample(pageCount: number, firstBook: boolean | null): bo
   return !!firstBook && pageCount > SMALL_BOOK
 }
 
-export function sampleDecision(pageCount: number, firstBook: boolean | null): boolean | "wait" {
-  if (pageCount <= SMALL_BOOK) return false
+/** Once the person has passed Pages, what they chose there stands. */
+export function sampleDecision(pageCount: number, firstBook: boolean | null, pagesPassed = false): boolean | "wait" {
+  if (pagesPassed || pageCount <= SMALL_BOOK) return false
   return firstBook === null ? "wait" : startsOnSample(pageCount, firstBook)
 }
 

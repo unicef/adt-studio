@@ -27,7 +27,10 @@ export function useAnswers(rec: SetupRecommendation | null) {
     const current: FactAnswers = { ...proposed, ...answers }
     const pending = asked.find((f) => !(f.id in answers)) ?? null
     const fromAnswers = settingsFor(rec, current)
-    const effective = fitPreset({ ...fromAnswers, ...Object.fromEntries(Object.entries(overrides).map(([id, value]) => [id, { value, rule: "user" }])) })
+    // The split is asked only for a School book, so a pick made there doesn't follow the book into another kind.
+    const { sectioningMode: _, ...rest } = overrides
+    const kept = (overrides.preset ?? fromAnswers.preset?.value) === "textbook" ? overrides : rest
+    const effective = fitPreset({ ...fromAnswers, ...Object.fromEntries(Object.entries(kept).map(([id, value]) => [id, { value, rule: "user" }])) })
     const source = (id: SetupSettingId): Source => {
       if (effective[id]?.value !== fromAnswers[id]?.value) return "changed"
       if (fromAnswers[id]?.value !== rec.settings[id]?.value) return "asked"

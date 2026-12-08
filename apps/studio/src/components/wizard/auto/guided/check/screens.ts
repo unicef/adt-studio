@@ -128,11 +128,12 @@ export function moveCheck(state: CheckState, action: CheckAction, screens: Scree
     }
     case "back":
       return { ...state, at: screens[Math.max(0, i - 1)]!, back: null }
-    case "go":
+    case "go": {
       // An Edit from the summary opens any screen on it, even one that came in after it was passed.
       const editable = action.edit && screens.includes(action.to)
       if (!editable && action.to !== at && !state.done.includes(action.to) && !(action.to === last && screens.every((s) => s === last || state.done.includes(s)))) return state
       return { ...state, at: action.to, back: action.edit ? at : null }
+    }
     case "end":
       return { at: last, done: add(state.done, ...screens.filter((s) => s !== last)), back: null }
   }

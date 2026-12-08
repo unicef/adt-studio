@@ -19,4 +19,8 @@ describe("sampleDecision", () => {
     expect(sampleDecision(30, true)).toBe(true)
     expect(sampleDecision(30, false)).toBe(false)
   })
+  it("never samples once the person has passed Pages, even if the library loads after", () => {
+    expect(sampleDecision(120, null, true)).toBe(false)
+    expect(sampleDecision(120, true, true)).toBe(false)
+  })
 })

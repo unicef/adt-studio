@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { useStore } from "@tanstack/react-form"
 import { Trans } from "@lingui/react/macro"
@@ -23,13 +24,25 @@ export function useCreate(onCreate: () => void) {
   const { data: books, isError } = useBooks()
   const label = useStore(form.store, (s) => s.values.label)
   const ok = createProjectLabelSchema(books?.map((b: { label: string }) => b.label) ?? []).safeParse(label).success
-  return () => {
-    // Not before the library has loaded: the name couldn't be checked against it (unless it failed; the server still refuses a taken name).
-    if (!books && !isError) return
+  // A press before the library has loaded waits for it: the name can't be checked against it until then
+  // (unless loading failed; the server still refuses a taken name).
+  const [waiting, setWaiting] = useState(false)
+  const press = () => {
+    if (!books && !isError) return setWaiting(true)
     if (ok) return onCreate()
     // The field's check runs on typing only, so a filled-in name nobody edited shows no error until this.
     // Rendered before focusing, so a screen reader reads the error with the field.
     flushSync(() => void form.validateField("label", "change"))
     document.getElementById(PROJECT_NAME_INPUT_ID)?.focus()
   }
+  const latest = useRef(press)
+  latest.current = press
+  const loaded = !!books || isError
+  useEffect(() => {
+    if (!waiting || !loaded) return
+    setWaiting(false)
+    // After the effect, so a name error can still be rendered synchronously before the field takes focus.
+    queueMicrotask(() => latest.current())
+  }, [waiting, loaded])
+  return press
 }

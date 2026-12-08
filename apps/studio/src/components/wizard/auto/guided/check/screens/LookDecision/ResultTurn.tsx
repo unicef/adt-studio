@@ -11,12 +11,11 @@ import type { Side } from "./decide"
 const RENDER = "renderStrategy"
 
 /** The first button carries `data-look-next`: where "Pick the layout" sends focus. */
-export function ResultTurn({ shown, other, why, enough, locked, selected, onSelect, focusRef, name }: {
+export function ResultTurn({ shown, other, why, enough, selected, onSelect, focusRef, name }: {
   shown: Side
   other: Side
   why: ReactNode
   enough: boolean
-  locked: boolean
   selected: string | null
   onSelect: (id: string) => void
   focusRef: Ref<HTMLButtonElement>
@@ -45,22 +44,20 @@ export function ResultTurn({ shown, other, why, enough, locked, selected, onSele
           </span>
         </span>
       </div>
-      {!locked && (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button ref={focusRef} data-look-next type="button" aria-pressed={selected === shown.strategy} onClick={() => onSelect(shown.strategy)} className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--lc-accent)] px-3 py-2 text-sm font-semibold text-[var(--lc-accent-ink)] aria-pressed:ring-2 aria-pressed:ring-[var(--lc-accent)] aria-pressed:ring-offset-2 aria-pressed:ring-offset-[var(--lc-bubble)]">
-            {selected === shown.strategy && <Check aria-hidden className="size-4 shrink-0" />}
-            <span>
-              <Trans comment="{0} is a page layout's name, as the screen shows it">Use {name(shown.strategy)}</Trans>
-            </span>
-          </button>
-          <button type="button" aria-pressed={selected === other.strategy} onClick={() => onSelect(other.strategy)} className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium hover:bg-muted aria-pressed:border-[var(--lc-accent)]">
-            {selected === other.strategy ? <Check aria-hidden className="size-4 shrink-0" /> : <ArrowLeftRight aria-hidden className="size-4 shrink-0" />}
-            <span>
-              <Trans comment="{0} is a page layout's name, as the screen shows it">Use {name(other.strategy)} instead</Trans>
-            </span>
-          </button>
-        </div>
-      )}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button ref={focusRef} data-look-next type="button" aria-pressed={selected === shown.strategy} onClick={() => onSelect(shown.strategy)} className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--lc-accent)] px-3 py-2 text-sm font-semibold text-[var(--lc-accent-ink)] aria-pressed:ring-2 aria-pressed:ring-[var(--lc-accent)] aria-pressed:ring-offset-2 aria-pressed:ring-offset-[var(--lc-bubble)]">
+          {selected === shown.strategy && <Check aria-hidden className="size-4 shrink-0" />}
+          <span>
+            <Trans comment="{0} is a page layout's name, as the screen shows it">Use {name(shown.strategy)}</Trans>
+          </span>
+        </button>
+        <button type="button" aria-pressed={selected === other.strategy} onClick={() => onSelect(other.strategy)} className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium hover:bg-muted aria-pressed:border-[var(--lc-accent)]">
+          {selected === other.strategy ? <Check aria-hidden className="size-4 shrink-0" /> : <ArrowLeftRight aria-hidden className="size-4 shrink-0" />}
+          <span>
+            <Trans comment="{0} is a page layout's name, as the screen shows it">Use {name(other.strategy)} instead</Trans>
+          </span>
+        </button>
+      </div>
     </Says>
   )
 }

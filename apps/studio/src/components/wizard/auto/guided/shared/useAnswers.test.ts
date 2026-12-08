@@ -80,6 +80,19 @@ describe("useAnswers", () => {
     expect(value(result, "sectioningMode")).toBe("dynamic")
   })
 
+  it("applies a hand-picked split only to a School book, where the question shows", () => {
+    const { result } = renderHook(() => useAnswers(rec))
+    // A School book with no exercises splits by page, like a storybook, so the new genre doesn't move the split.
+    act(() => result.current.answer("exercises", "none"))
+    expect(value(result, "sectioningMode")).toBe("page")
+    act(() => result.current.override("sectioningMode", "dynamic"))
+    expect(value(result, "sectioningMode")).toBe("dynamic")
+    act(() => result.current.answer("genre", "story"))
+    expect(value(result, "preset")).toBe("storybook")
+    expect(value(result, "sectioningMode")).toBe("page")
+    expect(result.current.derived!.source("sectioningMode")).not.toBe("changed")
+  })
+
   it("counts a confirmed layout only while it is the one the book gets", () => {
     const { result } = renderHook(() => useAnswers(rec))
     act(() => {

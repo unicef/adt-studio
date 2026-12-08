@@ -16,8 +16,8 @@ afterEach(cleanup)
 const pdf = (name: string) => new File(["%PDF"], name, { type: "application/pdf" })
 
 let form: ReturnType<typeof useWizardForm>
-function Flow() {
-  useUploadFlow()
+function Flow({ active = true }: { active?: boolean }) {
+  useUploadFlow({ active })
   form = useWizardForm()
   const [v, setV] = React.useState("")
   useEffect(() => {
@@ -28,11 +28,11 @@ function Flow() {
   }, [])
   return <output data-testid="lang">{v}</output>
 }
-function Harness() {
+function Harness({ active = true }: { active?: boolean }) {
   const f = useAppForm({ defaultValues: { ...defaultWizardValues } })
   return (
     <f.AppForm>
-      <Flow />
+      <Flow active={active} />
     </f.AppForm>
   )
 }
@@ -55,5 +55,24 @@ describe("useUploadFlow", () => {
     act(() => form.setFieldValue("editingLanguage", "fr"))
     act(() => form.setFieldValue("file", pdf("a.pdf")))
     expect(screen.getByTestId("lang").textContent).toBe("fr|")
+  })
+
+  it("leaves the picks alone while the wizard is open over it, so a PDF changed there keeps them, as from the start screen", () => {
+    const { rerender } = render(<Harness />)
+    act(() => form.setFieldValue("file", pdf("a.pdf")))
+    act(() => {
+      form.setFieldValue("editingLanguage", "pt-BR")
+      form.setFieldValue("outputLanguages", ["pt-BR"])
+      form.setFieldValue("scope", "range")
+      form.setFieldValue("startPage", "2")
+      form.setFieldValue("endPage", "5")
+    })
+    rerender(<Harness active={false} />)
+    act(() => form.setFieldValue("file", pdf("b.pdf")))
+    expect(screen.getByTestId("lang").textContent).toBe("pt-BR|pt-BR")
+    expect(form.state.values.scope).toBe("range")
+    rerender(<Harness />)
+    expect(screen.getByTestId("lang").textContent).toBe("pt-BR|pt-BR")
+    expect(form.state.values.scope).toBe("range")
   })
 })
