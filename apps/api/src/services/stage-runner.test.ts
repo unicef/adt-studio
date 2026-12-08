@@ -3,7 +3,7 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { PIPELINE, type AppConfig, type ProgressEvent } from "@adt/types"
-import { computeSpeechCacheKey, stripEmojis, retireSectionIds, outputEvidence } from "@adt/pipeline"
+import { computeSpeechCacheKey, stripEmojis, retireSectionIds, outputEvidence, type RenderPageInput } from "@adt/pipeline"
 import { createBookStorage, openBookDb, writeSectioningLifecycle } from "@adt/storage"
 import {
   buildStageRunnerImageClassifyConfig,
@@ -67,7 +67,18 @@ vi.mock("@adt/llm", async () => {
   }
 })
 
+function renderFixture(input: RenderPageInput) {
+  return { sections: input.sectioning.sections.filter(section => !section.isPruned).map((section, sectionIndex) => ({
+    sectionId: section.sectionId, sectionIndex, sectionType: section.sectionType, reasoning: "fixture",
+    html: `<section data-section-id="${section.sectionId}" data-section-type="${section.sectionType}">${section.nodes.map(node => `<p data-id="${node.nodeId}">${node.text ?? ""}</p>`).join("")}</section>`,
+  })) }
+}
+
 beforeEach(() => {
+  // Real recipe/publication validation needs the mock output to own the seeded
+  // source sections. Empty/phantom outputs cannot stand in for successful work.
+  renderPageMock.mockReset()
+  renderPageMock.mockImplementation(async (...args: unknown[]) => renderFixture(args[0] as RenderPageInput))
   easyReadGenerateObjectMock.mockReset()
   generateBookOutlineMock.mockReset()
   easyReadGenerateObjectMock.mockImplementation(async (options: {
@@ -1094,6 +1105,7 @@ describe("createStageRunner storyboard render-only", () => {
     fs.mkdirSync(promptsDir, { recursive: true })
     writeBaseConfig(configPath)
     seedStoryboardBook(booksDir, label, pageCount)
+    fs.writeFileSync(path.join(promptsDir, "web_generation_html.liquid"), "Test prompt")
     const events: ProgressEvent[] = []
     await createStageRunner().run(
       label,
@@ -1171,7 +1183,7 @@ describe("createStageRunner storyboard render-only", () => {
       const { pageId } = args[0] as { pageId: string }
       if (pageId === "pg001" && ++firstPageAttempts === 1) throw new Error("render failed")
       if (pageId === "pg002") await secondPageHeld
-      return { sections: [] }
+      return renderFixture(args[0] as RenderPageInput)
     })
 
     try {
@@ -1207,7 +1219,7 @@ describe("createStageRunner storyboard render-only", () => {
       expect(events).toContainEqual(expect.objectContaining({ type: "step-complete", step: "web-rendering", message: undefined }))
     } finally {
       releaseSecondPage()
-      renderPageMock.mockImplementation(async () => ({ sections: [] }))
+      renderPageMock.mockImplementation(async (...args: unknown[]) => renderFixture(args[0] as RenderPageInput))
     }
   })
 

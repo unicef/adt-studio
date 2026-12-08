@@ -1095,6 +1095,6 @@ it("SB-AC-5: the visible Retry control acknowledges a delayed protection read im
   expect(button.disabled).toBe(true)
   fireEvent.click(button)
   await waitFor(() => expect(state.protection).toHaveBeenCalledTimes(1))
-  await act(async () => release({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [{ pageId: "pg001", exists: true, classification: "ai", sourceVersion: 1 }], workCount: 1 } }))
+  await act(async () => release({ storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [{ pageId: "pg001", exists: true, classification: "ai", sourceVersion: 1 }], workCount: 1, workPageIds: ["pg001"] } }))
   await waitFor(() => expect(state.resume).toHaveBeenCalledExactlyOnceWith(["pg001"], undefined))
 })

@@ -654,3 +654,64 @@ it("AC-20n: AC-24: fresh A on a current page carries sibling proof and selected 
   read(storage => expect(storage.setCurrentNodeVersion("web-rendering", pageId, accepted.version)).toBe(true))
   expect(plan().snapshot.workCount).toBe(0)
 })
+
+it("AC-22i: AC-23: a live page skip discards its generation session and resume reuses only completed ordinary raw calls", async () => {
+  fs.writeFileSync(configPath, fs.readFileSync(configPath, "utf8").replace("fixture:render", "custom:fixture") + "page_sectioning:\n  mode: page\n")
+  writeSectioningLifecycle(path.join(root, label), "page", true)
+  const requested: string[] = []
+  let skipped = false, assertAdmission: ((pageIds: string[]) => void) | undefined
+  const skipListeners = new Set<(id: string) => void>(), resumeListeners = new Set<(id: string) => void>()
+  const server = createServer(async (request, response) => {
+    try {
+      const chunks: Buffer[] = []; for await (const chunk of request) chunks.push(Buffer.from(chunk))
+      const body = JSON.parse(Buffer.concat(chunks).toString()) as { messages: Array<{ role: string; content: string }> }
+      const context = JSON.parse(body.messages.find(message => message.role === "user")!.content) as {
+        section_id: string; leaf_texts: Array<{ text_id: string; text: string }>
+      }
+      requested.push(context.section_id)
+      const abandoned = requested.length === 2
+      if (abandoned) {
+        skipped = true; for (const listener of skipListeners) listener(pageId)
+        assertAdmission!([pageId])
+        skipped = false; for (const listener of resumeListeners) listener(pageId)
+      }
+      response.writeHead(200, { "Content-Type": "application/json" })
+      response.end(JSON.stringify({ id: "fixture", object: "chat.completion", created: 0, model: "fixture",
+        choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: JSON.stringify({ reasoning: "transport fixture",
+          content: `<section data-section-id="${context.section_id}" data-section-type="text" data-attempt="${abandoned ? "abandoned" : "accepted"}">${context.leaf_texts.map(leaf => `<p data-id="${leaf.text_id}">${leaf.text}</p>`).join("")}</section>`,
+        }) } }], usage: { prompt_tokens: 5, completion_tokens: 8, total_tokens: 13 } }))
+    } catch (error) { response.writeHead(500); response.end(String(error)) }
+  })
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve))
+  const address = server.address(); if (!address || typeof address === "string") throw new Error("Missing fixture listener")
+  const run = () => createStageRunner().run(label, { booksDir: root, promptsDir, configPath,
+    credentials: { custom: { baseUrl: `http://127.0.0.1:${address.port}/v1` } }, fromStage: "storyboard", toStage: "storyboard",
+    pageSkips: {
+      isSkipped: () => skipped,
+      admit: (_ids, guard) => { assertAdmission = guard },
+      onSkip: listener => { skipListeners.add(listener); return () => { skipListeners.delete(listener) } },
+      onResume: listener => { resumeListeners.add(listener); return () => { resumeListeners.delete(listener) } },
+    },
+  }, { emit: () => {} })
+  try {
+    const before = output()
+    await run()
+    expect(requested).toEqual(["p1_sec001", "p1_sec002", "p1_sec002"])
+    expect(output().version).toBe(before.version + 1)
+    expect(JSON.stringify(output().data)).not.toContain("abandoned")
+    expect(read(storage => readSkippedPageIds(storage))).toEqual([])
+    expect(skipListeners.size).toBe(0); expect(resumeListeners.size).toBe(0)
+    const response = await createDebugRoutes(root, promptsDir, configPath).request(`/books/${label}/debug/llm-logs`)
+    const logs = (await response.json() as { logs: Array<{ data: { cancelled?: boolean; cacheHit: boolean; params: { cache: { operationId: string } } } }> }).logs.map(log => log.data)
+    expect(logs.filter(log => log.cancelled)).toHaveLength(1)
+    expect(logs.filter(log => log.cacheHit)).toHaveLength(1)
+    expect(new Set(logs.map(log => log.params.cache.operationId)).size).toBe(2)
+    const accepted = output(), versions = read(storage => storage.getNodeVersionFingerprint())
+    await run()
+    expect(requested).toHaveLength(3); expect(output()).toEqual(accepted)
+    expect(read(storage => storage.getNodeVersionFingerprint())).toEqual(versions)
+  } finally {
+    server.closeAllConnections()
+    await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
+  }
+})

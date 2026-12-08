@@ -91,7 +91,7 @@ it("SB-AC-5: a protected retry missing Sectioning uses existing recovery guidanc
 it("SB-AC-5: protection read immediately disables Retry and duplicate clicks share no extra admission", async () => {
   let release!: (value: unknown) => void
   const held = new Promise(resolve => { release = resolve })
-  const snapshot = { storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [page("p1", "manual")], workCount: 0 } }
+  const snapshot = { storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [page("p1", "manual")], workCount: 0, workPageIds: [] } }
   calls.status.mockImplementation((_book, _signal, protection) => protection ? held : Promise.resolve(snapshot))
   mount(); const button = screen.getByText("Retry page") as HTMLButtonElement
   fireEvent.click(button)
@@ -106,7 +106,7 @@ it("SB-AC-5: protection read immediately disables Retry and duplicate clicks sha
 it.each(["page", "book", "running"])("SB-AC-5: %s ABA during a delayed protection read cannot reopen the old retry dialog", async dimension => {
   let release!: (value: unknown) => void
   const held = new Promise(resolve => { release = resolve })
-  const snapshot = { storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [page("p1", "manual")], workCount: 0 } }
+  const snapshot = { storyboardProtection: { targetLayout: "reflowable", layoutSwitch: false, inputReceipt: "input", configurationReceipt: "config", pages: [page("p1", "manual")], workCount: 0, workPageIds: [] } }
   calls.status.mockImplementation((_book, _signal, protection) => protection ? held : Promise.resolve(snapshot))
   const view = mount(); fireEvent.click(screen.getByText("Retry page"))
   view.rerender(<QueryClientProvider client={client}><Harness id={dimension === "page" ? "p2" : "p1"} book={dimension === "book" ? "other" : "book"} running={dimension === "running"} /></QueryClientProvider>)
