@@ -19,16 +19,21 @@ export function NameField({ onEnter, readOnly = false }: { onEnter?: () => void;
   )
 }
 
-export function useCreate(onCreate: () => void) {
+/**
+ * Set up book's press. One made before the library has loaded waits for it (the name can't be checked
+ * against it until then; if loading fails, the server still refuses a taken name), and only while
+ * `armed`: leaving the name screen drops it.
+ */
+export function useCreate(onCreate: () => void, armed: boolean) {
   const form = useWizardForm()
   const { data: books, isError } = useBooks()
   const label = useStore(form.store, (s) => s.values.label)
   const ok = createProjectLabelSchema(books?.map((b: { label: string }) => b.label) ?? []).safeParse(label).success
-  // A press before the library has loaded waits for it: the name can't be checked against it until then
-  // (unless loading failed; the server still refuses a taken name).
-  const [waiting, setWaiting] = useState(false)
+  const loaded = !!books || isError
+  const [held, setHeld] = useState(false)
+  const waiting = held && armed
   const press = () => {
-    if (!books && !isError) return setWaiting(true)
+    if (!loaded) return setHeld(true)
     if (ok) return onCreate()
     // The field's check runs on typing only, so a filled-in name nobody edited shows no error until this.
     // Rendered before focusing, so a screen reader reads the error with the field.
@@ -37,12 +42,13 @@ export function useCreate(onCreate: () => void) {
   }
   const latest = useRef(press)
   latest.current = press
-  const loaded = !!books || isError
   useEffect(() => {
-    if (!waiting || !loaded) return
-    setWaiting(false)
+    if (!held) return
+    if (!armed) return setHeld(false)
+    if (!loaded) return
+    setHeld(false)
     // After the effect, so a name error can still be rendered synchronously before the field takes focus.
     queueMicrotask(() => latest.current())
-  }, [waiting, loaded])
-  return press
+  }, [held, armed, loaded])
+  return { press, waiting }
 }
