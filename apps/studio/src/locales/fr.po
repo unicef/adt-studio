@@ -48,6 +48,10 @@ msgstr "? Cela supprimera toutes les données extraites et est irréversible."
 msgid ".zip → added as-is"
 msgstr ".zip → ajouté tel quel"
 
+#. placeholder {0}: label(x.q, x.value)
+msgid "“{0}”"
+msgstr "« {0} »"
+
 msgid "“{title}” is shared"
 msgstr "« {title} » est partagé"
 
@@ -77,8 +81,8 @@ msgstr "(par défaut)"
 msgid "(empty)"
 msgstr "(vide)"
 
-msgid "(my guess)"
-msgstr "(mon hypothèse)"
+msgid "(my guess, selected)"
+msgstr "(ma suggestion, sélectionnée)"
 
 msgid "(no instruction text)"
 msgstr "(aucun texte d'instruction)"
@@ -110,10 +114,6 @@ msgstr "{0, plural, one {# livre dans votre bibliothèque} other {# livres dans 
 #. placeholder {0}: books.length
 msgid "{0, plural, one {# book} other {# books}}"
 msgstr "{0, plural, one {# livre} other {# livres}}"
-
-#. placeholder {0}: item.validationErrors.length
-#~ msgid "{0, plural, one {# check failed} other {# checks failed}}"
-#~ msgstr "{0, plural, one {# vérification échouée} other {# vérifications échouées}}"
 
 #. placeholder {0}: threads.length
 msgid "{0, plural, one {# comment waiting on you} other {# comments waiting on you}}"
@@ -162,6 +162,10 @@ msgstr "{0, plural, one {# page lue} other {# pages lues}} et {imageCount, plura
 #. placeholder {0}: item.validationErrors.length
 msgid "{0, plural, one {# problem found} other {# problems found}}"
 msgstr "{0, plural, one {# problème trouvé} other {# problèmes trouvés}}"
+
+#. placeholder {0}: chat.left
+#~ msgid "{0, plural, one {# question left} other {# questions left}}"
+#~ msgstr "{0, plural, one {# question restante} other {# questions restantes}}"
 
 #. placeholder {0}: thread.replyCount
 msgid "{0, plural, one {# reply} other {# replies}}"
@@ -321,10 +325,6 @@ msgstr "{0} img"
 msgid "{0} is ready to read."
 msgstr "{0} est prêt à être lu."
 
-#. placeholder {0}: run.name
-msgid "{0} is set up"
-msgstr "{0} est prêt"
-
 #. placeholder {0}: reviewCounts.needsAttention
 msgid "{0} issue/issues"
 msgstr "{0} problème(s)"
@@ -359,7 +359,6 @@ msgstr "{0} nouveaux commentaires"
 
 #. placeholder {0}: String(filteredQuizzes.length)
 #. placeholder {0}: at + 1
-#. placeholder {0}: index + 1
 #. placeholder {1}: String(displayQuizzes.length)
 #. placeholder {1}: options.length
 #. placeholder {1}: pages.length
@@ -702,6 +701,21 @@ msgstr "{model} ne prend pas en charge le réglage de l'effort de raisonnement. 
 msgid "{model} does not support the {level} effort. Choose another level."
 msgstr "{model} ne prend pas en charge l'effort {level}. Choisissez un autre niveau."
 
+#. placeholder {0}: i18n._(term)
+msgid "{name} ({0})"
+msgstr "{name} ({0})"
+
+msgid "{name} ({term})"
+msgstr "{name} ({term})"
+
+msgid "{name} says:"
+msgstr "{name} dit :"
+
+#. placeholder {0}: fill.n
+#. placeholder {1}: fill.total
+msgid "{name}, screen {0} of {1}"
+msgstr "{name}, écran {0} sur {1}"
+
 msgid "{name}: {setTo}"
 msgstr "{name} : {setTo}"
 
@@ -720,8 +734,8 @@ msgstr "{pageCount, plural, one {# page · lue} other {# pages · lues}}"
 msgid "{pageCount, plural, one {# page · reading} other {# pages · reading}}"
 msgstr "{pageCount, plural, one {# page · lecture en cours} other {# pages · lecture en cours}}"
 
-msgid "{pageCount, plural, one {Pick the pages to convert. The only page is selected.} other {Pick the pages to convert. All # are selected.}}"
-msgstr "{pageCount, plural, one {Choisissez les pages à convertir. La seule page est sélectionnée.} other {Choisissez les pages à convertir. Les # pages sont sélectionnées.}}"
+msgid "{pageCount, plural, one {The only page is selected.} other {All # pages are selected.}}"
+msgstr "{pageCount, plural, one {La seule page est sélectionnée.} other {Les # pages sont sélectionnées.}}"
 
 msgid "{pageCount, plural, one {The only page} other {All # pages}}"
 msgstr "{pageCount, plural, one {La seule page} other {Les # pages}}"
@@ -973,9 +987,6 @@ msgstr "×4"
 msgid "<0>{name}</0> has {controls}"
 msgstr "<0>{name}</0> contient {controls}"
 
-#~ msgid "<0>{name}</0>: {failed, plural, one {# accessibility check failed} other {# accessibility checks failed}}"
-#~ msgstr "<0>{name}</0> : {failed, plural, one {# vérification d’accessibilité échouée} other {# vérifications d’accessibilité échouées}}"
-
 msgid "<0>{name}</0>: {problems, plural, one {# accessibility problem found} other {# accessibility problems found}}"
 msgstr "<0>{name}</0> : {problems, plural, one {# problème d’accessibilité trouvé} other {# problèmes d’accessibilité trouvés}}"
 
@@ -992,17 +1003,17 @@ msgstr "<0>Un livre s'appelle déjà {0}.</0> <1>Choisissez un nouveau nom et re
 msgid "<0>Done.</0> “{name}” is set up and split into parts. Open it to share the parts; each person converts their own pages."
 msgstr "<0>C'est fait.</0> « {name} » est créé et divisé en parties. Ouvrez-le pour partager les parties ; chaque personne convertit ses propres pages."
 
-msgid "<0>Done.</0> “{name}” is set up, but I couldn't start the conversion. Start it from the book page."
-msgstr "<0>C'est fait.</0> « {name} » est créé, mais je n'ai pas pu lancer la conversion. Lancez-la depuis la page du livre."
+msgid "<0>Done.</0> “{name}” is set up, but I couldn't get its pages ready. You can do it from the book page."
+msgstr "<0>C'est fait.</0> « {name} » est créé, mais je n'ai pas pu préparer ses pages. Vous pouvez le faire depuis la page du livre."
 
-msgid "<0>Done.</0> “{name}” is set up. I've started making its first pages; open the book to follow along."
-msgstr "<0>C'est fait.</0> « {name} » est prêt. J'ai commencé à convertir ses premières pages ; ouvrez le livre pour suivre l'avancement."
+msgid "<0>Done.</0> “{name}” is set up. Open it to start the conversion."
+msgstr "<0>C'est fait.</0> « {name} » est créé. Ouvrez-le pour lancer la conversion."
 
 msgid "<0>Done.</0> “{name}” is set up. Set up an AI provider in Settings, then start the conversion from the book page."
 msgstr "<0>C'est fait.</0> « {name} » est créé. Configurez un fournisseur d'IA dans les Réglages, puis lancez la conversion depuis la page du livre."
 
-msgid "<0>Drop a PDF and I'll read it.</0> Together we pick the best settings for this book; the conversion starts only after you set it up."
-msgstr "<0>Déposez un PDF et je le lirai.</0> Ensemble, nous choisissons les meilleurs paramètres pour ce livre ; la conversion ne commence qu'une fois le livre créé."
+msgid "<0>Drop a PDF and I'll read it.</0> Together we pick the best settings for this book; nothing is converted until you start it from the book page."
+msgstr "<0>Déposez un PDF et je le lis.</0> Ensemble, nous choisissons les meilleurs réglages pour ce livre ; rien n'est converti avant que vous lanciez la conversion depuis la page du livre."
 
 msgid "<0>Each page stands on its own.</0> I didn't find pictures running across two pages, so every PDF page becomes one screen."
 msgstr "<0>Chaque page est indépendante.</0> Je n'ai pas trouvé d'images sur deux pages, donc chaque page du PDF devient un écran."
@@ -1010,23 +1021,23 @@ msgstr "<0>Chaque page est indépendante.</0> Je n'ai pas trouvé d'images sur d
 msgid "<0>Got it.</0> The PDF opens fine, so let's set it up."
 msgstr "<0>C'est bon.</0> Le PDF s'ouvre bien, passons aux paramètres."
 
-msgid "<0>Hi! I'm the {name}.</0> Before a book is converted, I help you set it up: I read your PDF and we pick the best settings for it together. For now I help only here, when you add a book; later I'll help in other parts of ADT Studio too."
-msgstr "<0>Bonjour ! Je suis {name}.</0> Avant la conversion d'un livre, je vous aide à le préparer : je lis votre PDF et nous choisissons ensemble les meilleurs paramètres. Pour l'instant, j'aide seulement ici, quand vous ajoutez un livre ; plus tard, j'aiderai aussi ailleurs dans ADT Studio."
-
 msgid "<0>I couldn't open this PDF.</0> It may be damaged. Export it again, or choose another file."
 msgstr "<0>Je n'ai pas pu ouvrir ce PDF.</0> Il est peut-être endommagé. Exportez-le à nouveau ou choisissez un autre fichier."
 
 msgid "<0>I couldn't set up the book.</0> <1>Nothing was saved and your choices are kept.</1>"
 msgstr "<0>Je n'ai pas pu créer le livre.</0> <1>Rien n'a été enregistré et vos choix sont conservés.</1>"
 
-msgid "<0>I start by reading.</0> Even a long book stays quick, because I only look at a sample of its pages."
-msgstr "<0>Je commence par lire.</0> Même un long livre reste rapide, car je ne regarde qu'un échantillon de ses pages."
+msgid "<0>I'd go with {layout}.</0>"
+msgstr "<0>Je choisirais {layout}.</0>"
 
-msgid "<0>Nothing here is final.</0> You can change the settings later in the editor, except the few I mark as fixed once the book is set up."
-msgstr "<0>Rien n'est définitif.</0> Vous pourrez modifier les paramètres plus tard dans l'éditeur, sauf les quelques-uns que j'indique comme fixes une fois le livre créé."
+msgid "<0>I'd go with {layout}.</0> Both fit your book about as well; this one is my default."
+msgstr "<0>Je choisirais {layout}.</0> Les deux conviennent à peu près autant à votre livre ; celle-ci est mon choix par défaut."
 
-msgid "<0>Ready when you are.</0> I check the PDF opens before we start, so a damaged or password-protected file is caught right away."
-msgstr "<0>Quand vous voulez.</0> Je vérifie d'abord que le PDF s'ouvre, pour repérer tout de suite un fichier endommagé ou protégé par mot de passe."
+msgid "<0>I'd go with {layout}</0> because you said {list}."
+msgstr "<0>Je choisirais {layout}</0> parce que vous avez dit {list}."
+
+msgid "<0>I'd go with {layout}</0> since it fits more of your pages ({count} of {body})."
+msgstr "<0>Je choisirais {layout}</0> car cette option convient à davantage de pages ({count} sur {body})."
 
 msgid "<0>Some pictures run across two pages.</0> So I'll join each pair of facing pages into one screen, and those pictures stay whole."
 msgstr "<0>Certaines images s'étendent sur deux pages.</0> Je vais donc réunir chaque paire de pages en vis-à-vis sur un écran, et ces images resteront entières."
@@ -1037,14 +1048,14 @@ msgstr "<0>Diviser en parties.</0> Le livre est créé sans être converti, pour
 msgid "<0>That file isn't a PDF.</0> Choose a PDF and I'll read it."
 msgstr "<0>Ce fichier n'est pas un PDF.</0> Choisissez un PDF et je le lirai."
 
-msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; the conversion starts after that."
-msgstr "<0>Les paramètres sont prêts.</0> Donnez un nom au livre et je le crée ; la conversion commence ensuite."
-
 msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; with Split, each person converts their own pages."
 msgstr "<0>Voilà les réglages.</0> Donnez un nom au livre et je le crée ; avec Diviser, chaque personne convertit ses propres pages."
 
 msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; you start the conversion from the book page once an AI provider is set up."
 msgstr "<0>Voilà les réglages.</0> Donnez un nom au livre et je le crée ; vous lancerez la conversion depuis la page du livre une fois un fournisseur d'IA configuré."
+
+msgid "<0>That's the setup.</0> Give the book a name and I'll set it up; you start the conversion from the book page."
+msgstr "<0>Voilà les réglages.</0> Donnez un nom au livre et je le crée ; vous lancez la conversion depuis la page du livre."
 
 msgid "<0>The sharing service isn't answering.</0> Readers may not reach the link, and new feedback shows up once it's back."
 msgstr "<0>Le service de partage ne répond pas.</0> Les lecteurs risquent de ne pas pouvoir ouvrir le lien, et les nouveaux retours apparaîtront dès qu’il sera de retour."
@@ -1055,14 +1066,14 @@ msgstr "<0>C'est un gros livre : {pageCount} pages.</0> Tout convertir prend du 
 msgid "<0>This PDF is password-protected.</0> Remove the password, or choose another file."
 msgstr "<0>Ce PDF est protégé par mot de passe.</0> Retirez le mot de passe ou choisissez un autre fichier."
 
-msgid "<0>You stay in charge.</0> I read your book twice, looking at it a different way each time: when both readings agree I'm sure and you just confirm; when they don't, I ask you instead of guessing."
-msgstr "<0>C'est vous qui décidez.</0> Je lis votre livre deux fois, d'une manière différente à chaque fois : quand les deux lectures concordent, je suis sûr et vous n'avez qu'à confirmer ; sinon, je vous pose la question au lieu de deviner."
-
 msgid "<0>Your book is in {name}.</0> I'll keep it in {name}."
 msgstr "<0>Votre livre est en {name}.</0> Je le garde en {name}."
 
 msgid "<0>Your book is in {name}.</0> I'll make it in {chosen}, without translating it."
 msgstr "<0>Votre livre est en {name}.</0> Je le ferai en {chosen}, sans le traduire."
+
+msgid "<0>Your book is in {name}.</0> Which variety is it? Pick one below: it sets the spelling and the voices."
+msgstr "<0>Votre livre est en {name}.</0> De quelle variante s’agit-il ? Choisissez-en une ci-dessous : elle définit l’orthographe et les voix."
 
 msgid "<0>Your book is laid out in pairs:</0> a page of words faces a page of picture. So I'll keep each pair together on one screen."
 msgstr "<0>Votre livre est organisé par paires :</0> une page de texte fait face à une page d'image. Je vais donc garder chaque paire ensemble sur un écran."
@@ -1223,14 +1234,11 @@ msgstr "Quelques cartes, graphiques ou schémas."
 msgid "A few maps, charts, diagrams or labelled drawings."
 msgstr "Quelques cartes, graphiques, schémas ou dessins légendés."
 
-msgid "A few pages have questions, blanks, matching or tick boxes."
-msgstr "Quelques pages ont des questions, des blancs, des éléments à relier ou des cases à cocher."
-
 msgid "A few quick choices, one at a time: the kind of book, its language, how the pages look, which pages to convert."
 msgstr "Quelques choix rapides, un à la fois : le type de livre, sa langue, l'aspect des pages, les pages à convertir."
 
-msgid "A few seconds of reading, then one choice at a time"
-msgstr "Quelques secondes de lecture, puis un choix à la fois"
+msgid "A few quick questions and I'll pick."
+msgstr "Quelques questions rapides m’aideront à choisir."
 
 msgid "A few seconds. I look at some pages to understand what kind of book it is. Nothing is converted yet."
 msgstr "Quelques secondes. Je regarde certaines pages pour comprendre de quel type de livre il s'agit. Rien n'est encore converti."
@@ -1372,9 +1380,6 @@ msgstr "Une URL spécifique où une API peut être consultée et une requête so
 
 msgid "A story"
 msgstr "Une histoire"
-
-msgid "A story with a quiz at the end, a guide with a short check."
-msgstr "Une histoire avec un quiz à la fin, un guide avec un petit test."
 
 msgid "A story with characters and events that stand for a deeper, often moral, meaning."
 msgstr "Une histoire avec des personnages et des événements qui représentent un sens plus profond, souvent moral."
@@ -1627,9 +1632,6 @@ msgstr "Types d’activité"
 msgid "Activity Types"
 msgstr "Types d'activité"
 
-#~ msgid "Activity types to choose"
-#~ msgstr "Types d’activité à choisir"
-
 msgid "Activity: Fill in a Table"
 msgstr "Activité : Remplir un tableau"
 
@@ -1720,6 +1722,9 @@ msgstr "Ajouter un livre"
 
 msgid "Add Book"
 msgstr "Ajouter un livre"
+
+#~ msgid "Add Book assistant"
+#~ msgstr "Assistant d'ajout de livre"
 
 msgid "Add Book steps"
 msgstr "Étapes d'ajout du livre"
@@ -2103,6 +2108,9 @@ msgstr "Les {0} pages sont fusionnées"
 msgid "All {count} books in Library"
 msgstr "Tous les {count} livres dans la bibliothèque"
 
+msgid "All {pageCount} pages are converted. That takes a while and uses more of your AI credit."
+msgstr "Les {pageCount} pages sont converties. Cela prend du temps et utilise davantage votre crédit d’IA."
+
 msgid "All categories"
 msgstr "Toutes les catégories"
 
@@ -2166,8 +2174,8 @@ msgstr "Allégorie"
 msgid "Allow"
 msgstr "Autoriser"
 
-msgid "Almost every page has a task."
-msgstr "Presque chaque page a une tâche."
+msgid "Almost done…"
+msgstr "Presque terminé…"
 
 msgid "Alphabetical"
 msgstr "Alphabétique"
@@ -2298,11 +2306,8 @@ msgstr "Réponses"
 msgid "Answers revealed in activities."
 msgstr "Réponses révélées dans les activités."
 
-msgid "Answers to write on a few pages."
-msgstr "Des réponses à écrire sur quelques pages."
-
-msgid "Answers to write on most pages."
-msgstr "Des réponses à écrire sur la plupart des pages."
+msgid "Answers to write or mark in the book."
+msgstr "Des réponses à écrire ou à cocher dans le livre."
 
 msgid "Any content type"
 msgstr "Tout type de contenu"
@@ -2458,6 +2463,13 @@ msgstr "Aparté"
 
 msgid "Ask AI to edit..."
 msgstr "Demander à l'IA de modifier..."
+
+#. placeholder {0}: chat.left
+#~ msgid "Ask something else… ({0} questions left)"
+#~ msgstr "Posez une autre question… ({0} questions restantes)"
+
+#~ msgid "Ask something else… (1 question left)"
+#~ msgstr "Posez une autre question… (1 question restante)"
 
 msgid "Ask the person who sent you this link to share it again."
 msgstr "Demandez à la personne qui vous a envoyé ce lien de le partager à nouveau."
@@ -2700,6 +2712,11 @@ msgstr "Idéal pour votre préréglage"
 msgid "Best for:"
 msgstr "Idéal pour :"
 
+#. {0} is a list of the kinds of book the layout suits
+#. placeholder {0}: best(s)
+msgid "Best for: {0}"
+msgstr "Idéal pour : {0}"
+
 msgid "Beta"
 msgstr "Beta"
 
@@ -2816,6 +2833,9 @@ msgstr "Livre aperçu"
 
 msgid "Book Preview"
 msgstr "Livre Aperçu"
+
+msgid "Book set up"
+msgstr "Livre créé"
 
 msgid "Book setup"
 msgstr "Configuration du livre"
@@ -3145,6 +3165,12 @@ msgstr "Changer le PDF ?"
 msgid "Change the picture for this term"
 msgstr "Changer l'image de ce terme"
 
+msgid "Change this answer"
+msgstr "Modifier cette réponse"
+
+msgid "Change your mind later"
+msgstr "Changer d'avis plus tard"
+
 msgid "Changed since it was exported"
 msgstr "Modifié depuis l’export"
 
@@ -3232,6 +3258,9 @@ msgstr "Vérifier les mises à jour"
 msgid "Check that the Account ID belongs to the same Cloudflare account you created the token in. Nothing was created in your account."
 msgstr "Vérifiez que l'ID de compte appartient au même compte Cloudflare dans lequel vous avez créé le jeton. Rien n'a été créé dans votre compte."
 
+msgid "Check the pages in the editor and fix what you want."
+msgstr "Vérifiez les pages dans l'éditeur et corrigez ce que vous voulez."
+
 msgid "Checked"
 msgstr "Vérifié"
 
@@ -3258,6 +3287,9 @@ msgstr "Vérification de la connexion…"
 
 msgid "Checking the latest saved version…"
 msgstr "Vérification de la dernière version enregistrée…"
+
+msgid "Checking the name…"
+msgstr "Vérification du nom…"
 
 msgid "Checking the PDF…"
 msgstr "Vérification du PDF…"
@@ -3894,6 +3926,9 @@ msgstr "Converti"
 msgid "Converted to a step-by-step activity"
 msgstr "Convertie en activité pas à pas"
 
+msgid "Converting pages needs one."
+msgstr "Il en faut un pour convertir les pages."
+
 msgid "Converting…"
 msgstr "Conversion…"
 
@@ -4330,6 +4365,10 @@ msgstr "Consignes par défaut"
 msgid "Default LLM"
 msgstr "LLM par défaut"
 
+#. placeholder {0}: query.data.defaultModel
+#~ msgid "Default LLM ({0})"
+#~ msgstr "LLM par défaut ({0})"
+
 msgid "Default LLM updated."
 msgstr "Le LLM par défaut a été mis à jour."
 
@@ -4667,6 +4706,9 @@ msgstr "Distribuez via des applications et bibliothèques de lecture compatibles
 msgid "Divide the book into equal windows, then export each to hand out."
 msgstr "Divisez le livre en fenêtres égales, puis exportez chacune pour les distribuer."
 
+msgid "Do pictures run across two pages?"
+msgstr "Des images s'étendent-elles sur deux pages ?"
+
 msgid "Does the reader write or mark answers?"
 msgstr "Le lecteur écrit-il ou coche-t-il des réponses ?"
 
@@ -4859,11 +4901,11 @@ msgstr "Chaque page a sa propre image, ou seulement du texte."
 msgid "Each page is kept as it is printed, without the AI, so it is quick and costs nothing extra."
 msgstr "Chaque page est gardée telle qu'imprimée, sans l'IA : c'est rapide et sans frais supplémentaires."
 
-msgid "Each page is one part"
-msgstr "Chaque page forme une partie"
-
 msgid "Each page is split into parts, so reading and exercises can be handled on their own."
 msgstr "Chaque page est découpée en parties, pour que la lecture et les exercices soient traités séparément."
+
+msgid "Each page kept whole"
+msgstr "Chaque page entière"
 
 msgid "Each page looks exactly like the printed book."
 msgstr "Chaque page ressemble exactement au livre imprimé."
@@ -4874,11 +4916,26 @@ msgstr "Chaque page se lit d'un seul tenant."
 msgid "Each page shows the picture on one side and its words on the other."
 msgstr "Chaque page montre l'image d'un côté et son texte de l'autre."
 
+msgid "Each page stays one part, laid out as a whole."
+msgstr "Chaque page reste une seule partie, mise en page en entier."
+
+msgid "Each page stays one part."
+msgstr "Chaque page reste une seule partie."
+
+msgid "Each page stays one part. An exercise becomes an activity only when it fills its page."
+msgstr "Chaque page reste une seule partie. Un exercice devient une activité seulement s'il occupe toute sa page."
+
 msgid "Each pair of facing pages becomes one wide screen, so pictures stay whole."
 msgstr "Chaque double page devient un seul écran large, pour que les images restent entières."
 
 msgid "Each pair of facing pages becomes one wide screen, the way the book lies open, so a picture drawn across both pages stays whole. Pages that don't belong together are joined too."
 msgstr "Chaque paire de pages en vis-à-vis devient un écran large, comme le livre ouvert, donc une image dessinée sur les deux pages reste entière. Les pages qui ne vont pas ensemble sont aussi réunies."
+
+msgid "Each person converts their part in ADT Studio; you merge the finished parts back into this book."
+msgstr "Chacun convertit sa partie dans ADT Studio ; vous rassemblez les parties terminées dans ce livre."
+
+msgid "Each person converts theirs"
+msgstr "Chacun convertit la sienne"
 
 msgid "Each polyp secretes a hard calcium carbonate skeleton. Over hundreds of years, millions of these skeletons build up into the massive reef structures we see today."
 msgstr "Chaque polype sécrète un squelette rigide de carbonate de calcium. Au fil de centaines d'années, des millions de ces squelettes s'accumulent pour former les immenses structures récifales que nous voyons aujourd'hui."
@@ -4915,6 +4972,9 @@ msgstr "Invite Lecture Facile"
 
 msgid "Easy Read text"
 msgstr "Texte en lecture facile"
+
+msgid "Easy reading matters more"
+msgstr "La lisibilité compte davantage"
 
 msgid "Easy-read"
 msgstr "Lecture facile"
@@ -5016,8 +5076,8 @@ msgstr "Les modifications faites dans Extraire sont perdues : décisions sur les
 msgid "Effort"
 msgstr "Effort"
 
-msgid "Either way you choose the PDF next, and nothing is converted until you set the book up."
-msgstr "Dans les deux cas, vous choisissez ensuite le PDF, et rien n'est converti avant que vous configuriez le livre."
+msgid "Either way, you choose the PDF next."
+msgstr "Dans les deux cas, vous choisissez ensuite le PDF."
 
 msgid "Element audio"
 msgstr "Audio de l'élément"
@@ -5237,17 +5297,11 @@ msgstr "Chaque page, lue à voix haute."
 msgid "Every section has a video"
 msgstr "Chaque section a une vidéo"
 
-msgid "Every setting in view"
-msgstr "Tous les réglages sous les yeux"
-
 msgid "Every shared version keeps its files"
 msgstr "Chaque version partagée conserve ses fichiers"
 
 msgid "Every Storyboard section has a sign-language video assigned. You can switch to Covered or All to review or replace them."
 msgstr "Chaque section du Storyboard a une vidéo en langue des signes assignée. Vous pouvez passer à Couvert ou Tout pour les revoir ou les remplacer."
-
-msgid "Every suggestion says why, and you can change it"
-msgstr "Chaque suggestion dit pourquoi, et vous pouvez la changer"
 
 msgid "Every text task falls back to this model unless it overrides it."
 msgstr "Chaque tâche textuelle revient à ce modèle sauf si elle le remplace."
@@ -5478,9 +5532,6 @@ msgstr "L'extraction et les autres étapes d'IA s'exécutent avec votre propre f
 msgid "Extraction did not finish. Open Extract and retry it."
 msgstr "L’extraction ne s’est pas terminée. Ouvrez Extraire et réessayez."
 
-#~ msgid "Extraction did not finish. Partial data is retained. Start extraction in a new book."
-#~ msgstr "L’extraction ne s’est pas terminée. Les données partielles sont conservées. Lancez l’extraction dans un nouveau livre."
-
 msgid "Extraction is running — you can review spreads once it finishes."
 msgstr "L'extraction est en cours — vous pouvez revoir les fusions une fois terminée."
 
@@ -5692,6 +5743,12 @@ msgstr "Premières images du télescope à champ profond."
 msgid "First language is the default"
 msgstr "La première langue est la langue par défaut"
 
+msgid "First page"
+msgstr "Première page"
+
+msgid "First, look at page {askPage} of your book. Are its words part of the picture?"
+msgstr "Regardez d’abord la page {askPage} de votre livre. Le texte fait-il partie de l’image ?"
+
 msgid "Fit"
 msgstr "Ajuster"
 
@@ -5853,6 +5910,12 @@ msgstr "De la page"
 
 msgid "From reference image..."
 msgstr "À partir de l'image de référence..."
+
+msgid "From the book's page, once a provider is set up."
+msgstr "Depuis la page du livre, une fois un fournisseur configuré."
+
+msgid "From the book's page, once the pages are ready."
+msgstr "Depuis la page du livre, une fois les pages prêtes."
 
 msgid "from the pages"
 msgstr "d'après les pages"
@@ -6093,6 +6156,9 @@ msgstr "La génération utilise le contexte nécessaire de la section ou de la p
 msgid "Get a key"
 msgstr "Obtenir une clé"
 
+msgid "Get the pages ready"
+msgstr "Préparer les pages"
+
 msgid "Getting your link ready…"
 msgstr "Préparation de votre lien…"
 
@@ -6262,6 +6328,9 @@ msgstr "Titres"
 msgid "Headings like Lesson, Unit or Activity."
 msgstr "Des titres comme Leçon, Unité ou Activité."
 
+msgid "Headings, text and pictures on a page become separate parts, each laid out on its own."
+msgstr "Les titres, le texte et les images d’une page deviennent des parties séparées, chacune mise en page seule."
+
 msgid "Heads up"
 msgstr "Attention"
 
@@ -6415,11 +6484,23 @@ msgstr "Comment fonctionnent les langues"
 msgid "How many eligible pages go into each quiz. A lower number means more quizzes across the book. Only pages with the section types chosen in <0>Quiz settings</0> count; covers, the table of contents and pruned sections are skipped."
 msgstr "Combien de pages éligibles composent chaque quiz. Un nombre plus bas signifie plus de quiz dans le livre. Seules les pages contenant les types de section choisis dans <0>Paramètres des quiz</0> comptent ; les couvertures, la table des matières et les sections élaguées sont ignorées."
 
+msgid "How much does the printed design matter?"
+msgstr "Dans quelle mesure souhaitez-vous préserver la mise en page imprimée ?"
+
 msgid "How much of this book do you want to process?"
 msgstr "Quelle partie de ce livre souhaitez-vous traiter ?"
 
 msgid "How quizzes work"
 msgstr "Comment fonctionnent les quiz"
+
+msgid "How should each page be split?"
+msgstr "Comment découper chaque page ?"
+
+msgid "How should the pages look on screen?"
+msgstr "À quoi doivent ressembler les pages à l'écran ?"
+
+msgid "How splitting works"
+msgstr "Comment fonctionne la division"
 
 msgid "How the beta works"
 msgstr "Comment fonctionne la bêta"
@@ -6429,9 +6510,6 @@ msgstr "Comment fonctionne le glossaire"
 
 msgid "How the pages look"
 msgstr "Aspect des pages"
-
-msgid "How the pages look on screen"
-msgstr "Aspect des pages à l'écran"
 
 msgid "How the table of contents works"
 msgstr "Comment fonctionne la table des matières"
@@ -6463,17 +6541,38 @@ msgstr "Je n'ai pas pu la trouver dans le PDF. Elle sera détectée à la lectur
 msgid "I couldn't tell the book's language from the PDF, so I'll keep whatever language it's in."
 msgstr "Je n'ai pas pu reconnaître la langue du livre dans le PDF, je garderai donc sa langue d'origine, quelle qu'elle soit."
 
+msgid "I know which one I want"
+msgstr "Je sais quelle option je veux"
+
+msgid "I picked pages {start}–{end} to try first."
+msgstr "J'ai choisi les pages {start}–{end} pour un premier essai."
+
 msgid "I read your PDF"
 msgstr "Je lis votre PDF"
 
+msgid "I read your PDF and found two ways to show the pages. Here’s how they compare."
+msgstr "J’ai lu votre PDF et trouvé deux façons de présenter les pages. Voici leurs différences."
+
+msgid "I read your PDF. The words and pictures are arranged differently across the book, so I’m weighing these two layouts."
+msgstr "J’ai lu votre PDF. Le texte et les images sont disposés différemment au fil du livre. J’hésite donc entre ces deux mises en page."
+
 msgid "I reviewed this book and the affected versions, and explicitly confirm this operation."
 msgstr "J’ai examiné ce livre et les versions concernées et je confirme explicitement cette opération."
+
+msgid "I saw a few tasks, but few places to write answers, so I picked No. Choose Yes if readers answer in the book."
+msgstr "J'ai vu quelques tâches, mais peu d'endroits où écrire les réponses, j'ai donc choisi Non. Choisissez Oui si les lecteurs répondent dans le livre."
+
+msgid "I set the book up here without converting any page."
+msgstr "Je crée le livre ici sans convertir aucune page."
 
 msgid "I set up the book"
 msgstr "Je crée le livre"
 
 msgid "I understand the part was processed with different prompts/models and want to merge it anyway."
 msgstr "Je comprends que la partie a été traitée avec des prompts/modèles différents et je veux la fusionner quand même."
+
+msgid "I'd rather keep it quick and free"
+msgstr "Je préfère que ce soit rapide et gratuit"
 
 msgid "I'll translate the text into {name}."
 msgstr "Je traduirai le texte en {name}."
@@ -6483,9 +6582,6 @@ msgstr "Je réessaierai dès que vous serez de nouveau en ligne."
 
 msgid "I'm reading some pages to suggest the best settings. This takes a few seconds."
 msgstr "Je lis quelques pages pour proposer les meilleurs paramètres. Cela prend quelques secondes."
-
-msgid "I'm sure"
-msgstr "Je suis sûr"
 
 msgid "I've read your book."
 msgstr "J'ai lu votre livre."
@@ -6684,9 +6780,6 @@ msgstr "Importer un projet existant"
 
 msgid "Import it with this type. The accessibility problems stay as they are."
 msgstr "L’importer avec ce type. Les problèmes d’accessibilité restent en l’état."
-
-#~ msgid "Import it with this type. The failed checks stay as they are."
-#~ msgstr "L’importer avec ce type. Les vérifications échouées restent en l’état."
 
 msgid "Import progress"
 msgstr "Progression de l'import"
@@ -6924,6 +7017,9 @@ msgstr "Valeur non valide."
 msgid "Invalidated"
 msgstr "Invalidé"
 
+msgid "Is it fine if the AI takes longer and the AI service may charge for it?"
+msgstr "Cela vous convient-il si l’IA prend plus de temps et que le service peut être payant ?"
+
 msgid "Isolated asset"
 msgstr "Ressource isolée"
 
@@ -6945,6 +7041,9 @@ msgstr "Impossible de l'ouvrir. Il est peut-être endommagé."
 msgid "It contains unexpected file paths. Use a .zip exported from ADT Studio."
 msgstr "Il contient des chemins de fichiers inattendus. Utilisez un fichier .zip exporté depuis ADT Studio."
 
+msgid "It didn't run here. Open the book and run it from its page."
+msgstr "Cela n'a pas tourné ici. Ouvrez le livre et lancez-le depuis sa page."
+
 msgid "It has an interactive activity."
 msgstr "La page contient une activité interactive."
 
@@ -6957,8 +7056,14 @@ msgstr "C'est surtout du texte. Les images sont rares ou petites."
 msgid "It may be damaged, have no pages, or be too large. Try another file, or set this book up yourself."
 msgstr "Il est peut-être endommagé, sans pages ou trop volumineux. Essayez un autre fichier ou configurez ce livre vous-même."
 
+msgid "It must look the same"
+msgstr "La mise en page doit rester identique"
+
 msgid "It no longer opens. Sharing again makes a new one."
 msgstr "Il ne s’ouvre plus. Partager à nouveau en crée un nouveau."
+
+msgid "It reads your PDF and suggests each setting for you to check."
+msgstr "Il lit votre PDF et suggère chaque réglage, que vous vérifiez."
 
 msgid "It sets tasks for a learner."
 msgstr "Il donne des tâches à un élève."
@@ -6991,8 +7096,17 @@ msgstr "C'est une histoire."
 msgid "It's an information book."
 msgstr "C'est un livre documentaire."
 
+msgid "It's mostly words"
+msgstr "C’est surtout du texte"
+
 msgid "It's password-protected."
 msgstr "Il est protégé par mot de passe."
+
+msgid "It's this question: “{which}”."
+msgstr "C’est cette question : « {which} »."
+
+msgid "It's your first book: try a few pages to see the result before converting all {pageCount}."
+msgstr "C'est votre premier livre : essayez quelques pages pour voir le résultat avant de convertir les {pageCount}."
 
 msgid "italic"
 msgstr "italique"
@@ -7027,11 +7141,6 @@ msgstr "sa langue originale"
 
 msgid "Its page on one side, the conversation and a reply box on the other."
 msgstr "Sa page d’un côté, la conversation et une zone de réponse de l’autre."
-
-#. placeholder {0}: activityTypeLabel(keepType(activeItem))
-#. placeholder {1}: activeItem.validationErrors.length
-#~ msgid "Its type, {0}, is accepted, but {1, plural, one {# accessibility check failed} other {# accessibility checks failed}} for it. Keeping the type imports the page as it is."
-#~ msgstr "Son type, {0}, est accepté, mais {1, plural, one {# vérification d’accessibilité a échoué} other {# vérifications d’accessibilité ont échoué}} pour ce type. Garder le type importe la page telle quelle."
 
 #. placeholder {0}: activityTypeLabel(keepType(activeItem))
 #. placeholder {1}: activeItem.validationErrors.length
@@ -7222,9 +7331,6 @@ msgstr "langue paramètres régionaux traduction"
 msgid "language locale translation region"
 msgstr "langue locale traduction région"
 
-msgid "Language of the book"
-msgstr "Langue du livre"
-
 msgid "Language profiles"
 msgstr "Profils linguistiques"
 
@@ -7257,6 +7363,9 @@ msgstr "Dernière modification"
 
 msgid "Last edited"
 msgstr "Dernière modification"
+
+msgid "Last page"
+msgstr "Dernière page"
 
 msgid "last shared <0/>"
 msgstr "dernier partage <0/>"
@@ -7698,11 +7807,11 @@ msgstr "Faible"
 msgid "Lower values produce more consistent styling across pages."
 msgstr "Les valeurs plus basses produisent un style plus cohérent entre les pages."
 
-msgid "Made by the AI"
-msgstr "Créé par l'IA"
+#~ msgid "Made by the AI"
+#~ msgstr "Créé par l'IA"
 
-msgid "Made by the AI · takes longer, the AI service may charge"
-msgstr "Créé par l'IA · plus long, le service d'IA peut facturer"
+#~ msgid "Made by the AI · takes longer, the AI service may charge"
+#~ msgstr "Créé par l'IA · plus long, le service d'IA peut facturer"
 
 msgid "made in"
 msgstr "réalisé en"
@@ -7712,6 +7821,9 @@ msgstr "Réalisé en {madeIn}"
 
 msgid "Made outside ADT Studio and kept as it is."
 msgstr "Créée en dehors d’ADT Studio et conservée telle quelle."
+
+msgid "Made with AI"
+msgstr "Réalisé avec l’IA"
 
 msgid "Make sure you're uploading a .zip file exported from ADT Studio."
 msgstr "Assurez-vous de télécharger un fichier .zip exporté depuis ADT Studio."
@@ -7907,6 +8019,9 @@ msgstr "Fusionner les pages {0} et {1} en une fusion"
 
 msgid "Merge part"
 msgstr "Fusionner la partie"
+
+msgid "Merge them back"
+msgstr "Les rassembler"
 
 msgid "merge this section into the first section of the next page"
 msgstr "fusionner cette section avec la première section de la page suivante"
@@ -8137,6 +8252,9 @@ msgstr "Plusieurs sections principales"
 msgid "Most books are read one page at a time. If yours has an illustration that spans two facing pages, link those pages so they're processed together as a single spread instead of being split down the middle. Nothing changes until you press Apply."
 msgstr "La plupart des livres se lisent une page à la fois. Si le vôtre comporte une illustration qui s'étend sur deux pages en vis-à-vis, liez ces pages pour qu'elles soient traitées ensemble comme une seule double page au lieu d'être coupées au milieu. Rien ne change tant que vous n'appuyez pas sur Appliquer."
 
+msgid "Most books keep the recommended one."
+msgstr "La plupart des livres gardent l’option recommandée."
+
 msgid "Most common"
 msgstr "Le plus courant"
 
@@ -8158,17 +8276,14 @@ msgstr "La plupart des pages que nous avons lues racontent une histoire."
 msgid "Most open feedback"
 msgstr "La plupart des retours ouverts"
 
-msgid "Most pages are for reading."
-msgstr "La plupart des pages sont faites pour être lues."
-
 msgid "Most pages are part of one tale, even with a few colouring pages."
 msgstr "La plupart des pages font partie d'une même histoire, même avec quelques pages de coloriage."
 
-msgid "Most pages ask the reader to write, match, circle or tick."
-msgstr "La plupart des pages demandent au lecteur d'écrire, de relier, d'entourer ou de cocher."
-
 msgid "Most pages stand on their own, each with its own picture."
 msgstr "La plupart des pages sont indépendantes, chacune avec sa propre image."
+
+msgid "Most settings can still change in the editor."
+msgstr "La plupart des réglages peuvent encore changer dans l'éditeur."
 
 msgid "Most used"
 msgstr "Le plus utilisé"
@@ -8230,6 +8345,9 @@ msgstr "Mon hypothèse : {label}. {line}."
 
 msgid "My guess: {label}. {line}. {looks}"
 msgstr "Mon hypothèse : {label}. {line}. {looks}"
+
+msgid "My pick: {picked}."
+msgstr "Mon choix : {picked}."
 
 msgid "My second reading picked this one."
 msgstr "Ma deuxième lecture a choisi cette option."
@@ -8412,12 +8530,6 @@ msgstr "Aucun autre identifiant de page affiché"
 
 msgid "No AI edits yet for this section."
 msgstr "Aucune modification IA pour cette section pour l'instant."
-
-msgid "No AI needed"
-msgstr "Pas besoin d'IA"
-
-msgid "No AI needed · quick, costs nothing extra"
-msgstr "Pas besoin d'IA · rapide, sans frais supplémentaires"
 
 msgid "No AI provider"
 msgstr "Aucun fournisseur d'IA"
@@ -8856,6 +8968,12 @@ msgstr "Aucune correspondance de voix configurée."
 msgid "No voices found"
 msgstr "Aucune voix trouvée"
 
+msgid "No, bigger screens"
+msgstr "Non, sur des écrans plus grands"
+
+msgid "No, they sit beside it"
+msgstr "Non, il est à côté de l’image"
+
 msgid "Nobody has given a name yet. Readers appear here the moment they sign in at the access code or write their first comment."
 msgstr "Personne n'a encore donné de nom. Les lecteurs apparaissent ici dès qu'ils se connectent avec le code d'accès ou écrivent leur premier commentaire."
 
@@ -9014,6 +9132,9 @@ msgstr "Rien d'important n'est manquant ou ajouté"
 
 msgid "Nothing is broken and nothing was lost. Trying again continues from where it stopped."
 msgstr "Rien n'est cassé et rien n'a été perdu. Réessayer continue là où cela s'est arrêté."
+
+msgid "Nothing is converted here."
+msgstr "Rien n'est converti ici."
 
 msgid "Nothing is waiting for you — every thread is resolved."
 msgstr "Rien ne vous attend — chaque fil est résolu."
@@ -9200,9 +9321,6 @@ msgstr "Une seule échelle de texte pour tout le livre. Elle part des tailles d�
 msgid "One ZIP, up to 1 GiB"
 msgstr "Un ZIP, jusqu’à 1 Gio"
 
-msgid "Only a few pages have tasks."
-msgstr "Seules quelques pages ont des tâches."
-
 msgid "Only a handful of pages have them."
 msgstr "Seule une poignée de pages en ont."
 
@@ -9348,6 +9466,9 @@ msgstr "Ouvrir le quiz dans Quiz"
 msgid "Open recovered copy"
 msgstr "Ouvrir la copie récupérée"
 
+msgid "Open Settings"
+msgstr "Ouvrir les Réglages"
+
 msgid "Open Sharing"
 msgstr "Ouvrir Partage"
 
@@ -9362,6 +9483,15 @@ msgstr "Ouvrir le scénarimage"
 
 msgid "Open the book"
 msgstr "Ouvrir le livre"
+
+msgid "Open the book and export page-range parts from Split & merge."
+msgstr "Ouvrez le livre et exportez les parties par plage de pages dans Diviser et fusionner."
+
+msgid "Open the book and start it from its page."
+msgstr "Ouvrez le livre et lancez-la depuis sa page."
+
+msgid "Open the book any time"
+msgstr "Ouvrir le livre à tout moment"
 
 msgid "Open the book to verify Preview"
 msgstr "Ouvrez le livre pour vérifier l’aperçu"
@@ -9898,8 +10028,8 @@ msgstr "Les pages {start} à {end} sont sélectionnées."
 msgid "Pages {start}–{end} of {numPages}"
 msgstr "Pages {start}–{end} sur {numPages}"
 
-msgid "Pages are kept whole."
-msgstr "Les pages restent entières."
+msgid "Pages have questions, blanks, matching or tick boxes for the reader."
+msgstr "Les pages ont des questions, des blancs, des exercices à relier ou des cases à cocher pour le lecteur."
 
 msgid "Pages in the full book"
 msgstr "Pages du livre complet"
@@ -10088,11 +10218,14 @@ msgstr "Choisissez une famille à joindre au livre. Elle est téléchargée lors
 msgid "Pick a page to see its sections."
 msgstr "Choisissez une page pour voir ses sections."
 
-msgid "Pick a preset and choose every setting yourself, in the classic wizard."
-msgstr "Choisissez un préréglage et chaque réglage vous-même, dans l'assistant classique."
+msgid "Pick a preset and choose every setting yourself."
+msgstr "Choisissez un préréglage et chaque réglage vous-même."
 
 msgid "Pick a provider to connect — or skip and add one later."
 msgstr "Choisissez un fournisseur à connecter — ou passez et ajoutez-en un plus tard."
+
+msgid "Pick a range if you only need some of them."
+msgstr "Choisissez une plage si vous n'en voulez que certaines."
 
 msgid "Pick a source section. Its layout will be applied to this section while keeping this section's content and data-ids."
 msgstr "Choisissez une section source. Sa mise en page sera appliquée à cette section tout en conservant le contenu et les data-ids de cette section."
@@ -10109,6 +10242,9 @@ msgstr "Choisir dans le livre"
 msgid "Pick from Book"
 msgstr "Choisir dans le livre"
 
+msgid "Pick one if it fits your book better."
+msgstr "Choisissez-en une autre si elle convient mieux à votre livre."
+
 msgid "Pick one layout approach."
 msgstr "Choisissez une approche de mise en page."
 
@@ -10120,6 +10256,12 @@ msgstr "Choisissez Simple ici. Plus tard, à l’étape d’extraction, fusionne
 
 msgid "Pick the languages you want to translate to. The book's original language stays as-is."
 msgstr "Choisissez les langues vers lesquelles vous souhaitez traduire. La langue originale du livre reste inchangée."
+
+msgid "Pick the layout"
+msgstr "Choisir la mise en page"
+
+msgid "Pick the variety"
+msgstr "Choisir la variante"
 
 msgid "Pick this one"
 msgstr "Choisir celle-ci"
@@ -10567,11 +10709,8 @@ msgstr "Questions"
 msgid "Questions are asked in the text, but there is no place on the page to answer them."
 msgstr "Le texte pose des questions, mais la page n'a pas d'espace pour y répondre."
 
-msgid "Questions to answer, blanks to fill, things to match, circle or tick, on a few pages."
-msgstr "Des questions auxquelles répondre, des blancs à remplir, des éléments à relier, entourer ou cocher, sur quelques pages."
-
-msgid "Questions, blanks or matching on most pages."
-msgstr "Des questions, des blancs ou des éléments à relier sur la plupart des pages."
+msgid "Questions to answer, blanks to fill, things to match, circle or tick, on a few pages or on most."
+msgstr "Des questions, des blancs à remplir, des choses à relier, entourer ou cocher, sur quelques pages ou sur la plupart."
 
 msgid "queued"
 msgstr "en file d’attente"
@@ -10663,9 +10802,6 @@ msgstr "Rayon"
 
 msgid "Re-enable type"
 msgstr "Réactiver le type"
-
-#~ msgid "Re-extraction is not available in this version"
-#~ msgstr "La réextraction n'est pas disponible dans cette version"
 
 msgid "Re-package ADT"
 msgstr "Réempaqueter l'ADT"
@@ -10849,6 +10985,9 @@ msgstr "Les lecteurs verront ceci une fois un compte connecté."
 msgid "Reading"
 msgstr "Lecture"
 
+msgid "Reading and exercises on a page become separate parts, so each exercise can become an activity."
+msgstr "La lecture et les exercices d'une page deviennent des parties séparées, pour que chaque exercice puisse devenir une activité."
+
 msgid "Reading order"
 msgstr "Ordre de lecture"
 
@@ -10887,6 +11026,9 @@ msgstr "Prêt à importer"
 
 msgid "Ready to install"
 msgstr "Prêt à installer"
+
+msgid "Ready to set up"
+msgstr "Prêt à créer"
 
 msgid "Real books processed with this preset — before and after."
 msgstr "De vrais livres traités avec ce préréglage — avant et après."
@@ -11482,6 +11624,9 @@ msgstr "Révision terminée : les {0} traductions révisées sont acceptables."
 msgid "Review each heading’s level, page, confidence, style cluster, and storyboard assignment."
 msgstr "Vérifiez le niveau, la page, le degré de confiance, le groupe de styles et l’attribution dans le storyboard de chaque titre."
 
+msgid "Review each page"
+msgstr "Relire chaque page"
+
 msgid "Review every page"
 msgstr "Vérifier chaque page"
 
@@ -11856,8 +12001,8 @@ msgstr "Le Sectionnement enregistré est illisible pour {total} page(s) (20 au m
 msgid "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 msgstr "Les sections enregistrées ont changé. L’éditeur contenant vos modifications non enregistrées conserve sa version d’origine comme référence. Abandonnez vos modifications pour charger la section actuelle."
 
-msgid "Saved. Now I'm starting on the first pages."
-msgstr "Enregistré. Je commence maintenant les premières pages."
+msgid "Saved. Almost done."
+msgstr "Enregistré. Presque terminé."
 
 msgid "Saved. Re-package Preview to apply."
 msgstr "Enregistré. Ré-empaquetez l'aperçu pour appliquer."
@@ -12293,6 +12438,9 @@ msgstr "Pages sélectionnées {0}."
 msgid "Selected: {styleImageId}"
 msgstr "Sélectionné(s): {styleImageId}"
 
+msgid "Selected: my guess"
+msgstr "Sélectionnée : ma suggestion"
+
 msgid "Selecting \"None\" lets the LLM choose its own styling for each page."
 msgstr "Sélectionner \\\"Aucun\\\" laisse le LLM choisir son propre style pour chaque page."
 
@@ -12381,6 +12529,15 @@ msgstr "Définissez la langue d'édition et choisissez les langues de sortie pou
 msgid "Set up"
 msgstr "Création"
 
+msgid "Set up · needs an AI provider"
+msgstr "Créé · il faut un fournisseur d'IA"
+
+msgid "Set up · one thing left"
+msgstr "Créé · il reste une chose"
+
+msgid "Set up an AI provider"
+msgstr "Configurer un fournisseur d'IA"
+
 msgid "Set up book"
 msgstr "Créer le livre"
 
@@ -12454,8 +12611,8 @@ msgstr "Configuration arrêtée"
 msgid "Setup stopped partway"
 msgstr "Configuration arrêtée en cours de route"
 
-msgid "Several people converting this book together? <0>Split it into parts</0> so each person converts some of the pages."
-msgstr "Plusieurs personnes convertissent ce livre ensemble ? <0>Divisez-le en parties</0> pour que chacune convertisse une partie des pages."
+msgid "Several people converting this book?"
+msgstr "Plusieurs personnes convertissent ce livre ?"
 
 msgid "Shadow"
 msgstr "Ombre"
@@ -12468,6 +12625,9 @@ msgstr "Partagez et obtenez un lien"
 
 msgid "Share for review"
 msgstr "Partager pour relecture"
+
+msgid "Share the parts"
+msgstr "Partager les parties"
 
 msgid "Shared"
 msgstr "Partagé"
@@ -12594,9 +12754,6 @@ msgstr "Afficher les détails de l'erreur"
 msgid "Show fewer"
 msgstr "Afficher moins"
 
-msgid "Show me"
-msgstr "Montrez-moi"
-
 msgid "Show only entries missing audio"
 msgstr "Afficher uniquement les entrées sans audio"
 
@@ -12721,6 +12878,9 @@ msgstr "Image composite unique"
 msgid "Single Mode"
 msgstr "Mode simple"
 
+msgid "Single page"
+msgstr "Page simple"
+
 msgid "Single Page"
 msgstr "Page unique"
 
@@ -12757,8 +12917,8 @@ msgstr "Ignorer la page et continuer"
 msgid "Skip segmentation for images whose shortest side is below this threshold."
 msgstr "Ignorer la segmentation pour les images dont le côté le plus court est inférieur à ce seuil."
 
-msgid "Skip the tour"
-msgstr "Passer la visite"
+#~ msgid "Skip the tour"
+#~ msgstr "Passer la visite"
 
 msgid "Skip this page"
 msgstr "Ignorer cette page"
@@ -13021,6 +13181,9 @@ msgstr "Découpée en lecture et tâches"
 msgid "Split into two sections at this point"
 msgstr "Diviser en deux sections à cet endroit"
 
+msgid "Split it into parts: each person converts some of the pages, and the parts come back together in this book."
+msgstr "Divisez-le en parties : chacun convertit quelques pages, et les parties se rassemblent dans ce livre."
+
 #. placeholder {0}: part.range.startPage
 #. placeholder {1}: part.range.endPage
 msgid "Split part · pages {0}–{1}"
@@ -13111,17 +13274,14 @@ msgstr "Page de début"
 msgid "Start reviewer validation"
 msgstr "Démarrer la validation du réviseur"
 
+msgid "Start the conversion"
+msgstr "Lancer la conversion"
+
 msgid "Start typing to see words from the book…"
 msgstr "Commencez à taper pour voir les mots du livre…"
 
-msgid "Start with the assistant"
-msgstr "Commencer avec l'assistant"
-
 msgid "Starting from a PDF?"
 msgstr "Vous partez d'un PDF ?"
-
-msgid "Starting on the first pages…"
-msgstr "Démarrage des premières pages…"
 
 msgid "Starting…"
 msgstr "Démarrage…"
@@ -13420,9 +13580,6 @@ msgstr "Tablette"
 msgid "Tailwind classes"
 msgstr "Classes Tailwind"
 
-msgid "Take the tour again"
-msgstr "Refaire la visite"
-
 msgid "Takes about a minute, and it's free."
 msgstr "Cela prend environ une minute, et c’est gratuit."
 
@@ -13682,11 +13839,8 @@ msgstr "L’archive contient un dossier ou un fichier hors de la structure ADT s
 msgid "The archive must contain a project database and its PDF. Re-export it from ADT Studio."
 msgstr "L'archive doit contenir une base de données de projet et son PDF. Réexportez-la depuis ADT Studio."
 
-msgid "The assistant is new. It can get a suggestion wrong, so look over each one before you set the book up."
-msgstr "L'assistant est nouveau. Il peut se tromper sur une suggestion, alors vérifiez chacune avant de configurer le livre."
-
-msgid "The assistant reads your PDF and suggests every setting. You check them in a few quick screens."
-msgstr "L'assistant lit votre PDF et suggère chaque réglage. Vous les vérifiez en quelques écrans rapides."
+msgid "The assistant is new and can get a suggestion wrong, so look over each one."
+msgstr "L'assistant est nouveau et peut se tromper sur une suggestion, alors vérifiez chacune."
 
 msgid "The back cover of the book."
 msgstr "La quatrième de couverture du livre."
@@ -13739,9 +13893,6 @@ msgstr "Le livre est écrit en {langName}."
 msgid "The book keeps using the current font above until you attach and assign new ones."
 msgstr "Le livre continue d'utiliser la police actuelle ci-dessus jusqu'à ce que vous en joigniez et attribuiez de nouvelles."
 
-msgid "The book sets tasks, but few pages have places to write answers, so no activities are made."
-msgstr "Le livre donne des tâches, mais peu de pages ont de la place pour écrire les réponses, donc aucune activité n'est créée."
-
 msgid "The book stays in {found}, the language I found in your PDF, so nothing is translated."
 msgstr "Le livre reste en {found}, la langue que j'ai trouvée dans votre PDF : rien n'est traduit."
 
@@ -13756,6 +13907,9 @@ msgstr "Les exercices du livre deviennent des activités auxquelles le lecteur p
 
 msgid "The book's language"
 msgstr "La langue du livre"
+
+msgid "The book's language needs its variety."
+msgstr "La langue du livre a besoin de sa variante."
 
 msgid "The book's language, and what changing it does."
 msgstr "La langue du livre, et ce que change le fait de la modifier."
@@ -13798,9 +13952,6 @@ msgstr "La communauté des organismes vivants dans un lieu et la façon dont ils
 
 msgid "The connection to Cloudflare dropped or timed out. Check your internet, then try again — anything already set up is kept."
 msgstr "La connexion à Cloudflare a été coupée ou a expiré. Vérifiez votre connexion Internet, puis réessayez — ce qui est déjà configuré est conservé."
-
-#~ msgid "The copy also includes the current guide, because this archive’s guide is missing or outdated."
-#~ msgstr "La copie inclut aussi le guide actuel, car le guide de cette archive est absent ou obsolète."
 
 msgid "The copy and the download also include the current guide, because this archive’s guide is missing or outdated."
 msgstr "La copie et le téléchargement incluent aussi le guide actuel, car le guide de cette archive est absent ou obsolète."
@@ -13855,6 +14006,9 @@ msgstr "Le fichier peut être endommagé ou incomplet. Essayez de le télécharg
 
 msgid "The file you uploaded and the options you picked won't be kept."
 msgstr "Le fichier que vous avez importé et les options que vous avez choisies ne seront pas conservés."
+
+msgid "The finished parts come back together in this book."
+msgstr "Les parties terminées se rassemblent dans ce livre."
 
 msgid "The following terms are used throughout this manual. Familiarity with these definitions is required before proceeding to the implementation chapters."
 msgstr "Les termes suivants sont utilisés tout au long de ce manuel. La connaissance de ces définitions est requise avant de passer aux chapitres de mise en œuvre."
@@ -13966,6 +14120,9 @@ msgstr "Le message contient le titre, le lien et le code."
 msgid "The model detects bounding boxes so each visual element can be stored and laid out separately."
 msgstr "Le modèle détecte les zones de délimitation afin que chaque élément visuel puisse être stocké et disposé séparément."
 
+#~ msgid "The model that answers your questions when the assistant can't pick a page layout."
+#~ msgstr "Le modèle qui répond à vos questions quand l'assistant ne peut pas choisir la mise en page."
+
 msgid "The name of this book in your library. Use letters, numbers, dots, dashes and underscores, with no spaces."
 msgstr "Le nom de ce livre dans votre bibliothèque. Utilisez des lettres, des chiffres, des points, des tirets et des tirets bas, sans espaces."
 
@@ -14010,6 +14167,9 @@ msgstr "Il manque l’élément #content de la page."
 
 msgid "The page is missing its main section."
 msgstr "Il manque la section principale de la page."
+
+msgid "The page layout needs your pick."
+msgstr "La mise en page doit être choisie."
 
 msgid "The page loads a file from the internet."
 msgstr "La page charge un fichier depuis Internet."
@@ -14239,9 +14399,6 @@ msgstr "La table des matières liste les sections tapées placées par le Storyb
 msgid "The Water Cycle"
 msgstr "Le cycle de l'eau"
 
-msgid "The way books were set up before"
-msgstr "Comme les livres étaient configurés jusqu'ici"
-
 msgid "The weather was very bad."
 msgstr "Le temps était très mauvais."
 
@@ -14272,6 +14429,9 @@ msgstr "Le texte s'écoule dans une seule colonne claire, avec les images interc
 msgid "The words have their own area outside the picture: above, below or next to it, or on the facing page."
 msgstr "Le texte a sa propre zone hors de l'image : au-dessus, en dessous ou à côté, ou sur la page d'en face."
 
+msgid "The words have their own space next to or below the pictures, so each screen shows the picture with its words beside it."
+msgstr "Les mots ont leur propre espace à côté des images ou en dessous, donc chaque écran montre l’image avec ses mots à côté."
+
 msgid "The words have their own white area."
 msgstr "Le texte a sa propre zone blanche."
 
@@ -14283,9 +14443,6 @@ msgstr "Le texte est au-dessus, en dessous ou à côté de l'image."
 
 msgid "The words sit beside the pictures, but your PDF is a scan (its words can't be selected), so the AI types them again over the page."
 msgstr "Le texte est à côté des images, mais votre PDF est un scan (son texte ne peut pas être sélectionné), donc l'IA le retape par-dessus la page."
-
-msgid "The words sit beside the pictures, so they can go side by side."
-msgstr "Le texte est à côté des images, donc texte et images peuvent être placés côte à côte."
 
 msgid "The words sit inside the picture, even on a calm part of it like the sky, the sea or a coloured band. The picture may continue onto the facing page."
 msgstr "Le texte est dans l'image, même sur une zone calme comme le ciel, la mer ou une bande de couleur. L'image peut continuer sur la page d'en face."
@@ -14301,12 +14458,6 @@ msgstr "Le texte est sur les images, donc nous gardons votre page telle quelle."
 
 msgid "The world before us"
 msgstr "Le monde devant nous"
-
-#~ msgid "Their activity type is accepted, but they fail accessibility checks for it. Import can’t start until you confirm each page: keep its type, or choose another."
-#~ msgstr "Leur type d’activité est accepté, mais elles échouent aux vérifications d’accessibilité de ce type. L’importation ne peut pas commencer tant que vous n’avez pas confirmé chaque page : gardez son type ou choisissez-en un autre."
-
-#~ msgid "Their activity type is accepted, but they fail accessibility checks for it. Keep each type, or choose another."
-#~ msgstr "Leur type d’activité est accepté, mais elles échouent aux vérifications d’accessibilité de ce type. Gardez chaque type ou choisissez-en un autre."
 
 msgid "Their activity type is accepted. Confirm each page to import it as it is, or choose another type."
 msgstr "Leur type d’activité est accepté. Confirmez chaque page pour l’importer telle quelle, ou choisissez un autre type."
@@ -14326,8 +14477,8 @@ msgstr "thème apparence sombre clair mode"
 msgid "theme appearance system automatic"
 msgstr "thème apparence système automatique"
 
-msgid "There are lines or boxes to write answers in."
-msgstr "Il y a des lignes ou des cases pour écrire les réponses."
+msgid "There are lines or boxes to write answers in, on a few pages or on most."
+msgstr "Il y a des lignes ou des cases pour écrire les réponses, sur quelques pages ou sur la plupart."
 
 msgid "There are maps, charts or drawings with labels."
 msgstr "Il y a des cartes, des graphiques ou des dessins avec des légendes."
@@ -14398,6 +14549,9 @@ msgstr "Elles libèrent de l'oxygène directement dans l'air."
 msgid "They sit on a calm part of it: the sky, the sea or a coloured band."
 msgstr "Il se trouve sur une zone calme de l'image : le ciel, la mer ou une bande de couleur."
 
+msgid "Thinking…"
+msgstr "Réflexion en cours…"
+
 msgid "This activity has no addressable text or answers. Regenerate it, or use \"Edit layout\" to change the page directly."
 msgstr "Cette activité ne contient aucun texte ni aucune réponse adressable. Régénérez-la ou utilisez \"Modifier la mise en page\" pour modifier directement la page."
 
@@ -14421,12 +14575,6 @@ msgstr "Cette archive est trop volumineuse"
 
 msgid "This book already has a live link"
 msgstr "Ce livre a déjà un lien actif"
-
-#~ msgid "This book already has extracted pages, so extraction cannot run again here. Its content is preserved. To extract again, create a new book from the PDF."
-#~ msgstr "Ce livre a déjà des pages extraites ; l'extraction ne peut donc pas être relancée ici. Son contenu est conservé. Pour extraire à nouveau, créez un nouveau livre à partir du PDF."
-
-#~ msgid "This book already has extracted pages. Re-extracting an existing book is not available in this version; to extract again, create a new book from the PDF. This book's content is preserved."
-#~ msgstr "Ce livre a déjà des pages extraites. La réextraction d'un livre existant n'est pas disponible dans cette version ; pour extraire à nouveau, créez un nouveau livre à partir du PDF. Le contenu de ce livre est conservé."
 
 msgid "This book already has work from Sectioning or later stages, so Extract cannot run again on it. To extract again, create a new book from the PDF."
 msgstr "Ce livre contient déjà du travail de Sectionnement ou d’étapes ultérieures ; l’extraction ne peut donc pas y être relancée. Pour extraire à nouveau, créez un nouveau livre à partir du PDF."
@@ -14902,9 +15050,6 @@ msgstr "Jetons sortants"
 
 msgid "Too large"
 msgstr "Trop grand"
-
-#~ msgid "Too long to paste? Download it, then give your assistant this line:"
-#~ msgstr "Trop longue à coller ? Téléchargez-la, puis donnez cette ligne à votre assistant :"
 
 msgid "Too small"
 msgstr "Trop petit"
@@ -15428,6 +15573,16 @@ msgstr "Utilisation et commandes de partage des livres hébergés dans ce compte
 msgid "Use \"{trimmedQuery}\""
 msgstr "Utiliser \"{trimmedQuery}\""
 
+#. {0} is a page layout's name, as the screen shows it
+#. placeholder {0}: name(shown.strategy)
+msgid "Use {0}"
+msgstr "Utiliser {0}"
+
+#. {0} is a page layout's name, as the screen shows it
+#. placeholder {0}: name(other.strategy)
+msgid "Use {0} instead"
+msgstr "Utiliser plutôt {0}"
+
 msgid "Use 4 to 12 characters, with no spaces."
 msgstr "Utilisez de 4 à 12 caractères, sans espaces."
 
@@ -15451,6 +15606,9 @@ msgstr "Utiliser comme actuelle"
 
 msgid "Use as template"
 msgstr "Utiliser comme modèle"
+
+msgid "Use at most 255 characters."
+msgstr "Utilisez 255 caractères au maximum."
 
 msgid "Use Liquid syntax to interpolate variables, loop over arrays, and conditionally include instructions in this prompt."
 msgstr "Utilisez la syntaxe Liquid pour interpoler des variables, parcourir des tableaux et inclure des instructions conditionnelles dans ce prompt."
@@ -15843,11 +16001,17 @@ msgstr "Ce que voit un lecteur"
 msgid "What ADT Studio does"
 msgstr "Ce que fait ADT Studio"
 
+msgid "What happens next"
+msgstr "Et ensuite"
+
 msgid "What is the main role of a plant's roots?"
 msgstr "Quel est le rôle principal des racines d'une plante ?"
 
 msgid "What is this book mostly?"
 msgstr "Ce livre est surtout de quel type ?"
+
+msgid "What language is the book in?"
+msgstr "En quelle langue est le livre ?"
 
 msgid "What readers leave on a shared book lands here"
 msgstr "Ce que les lecteurs laissent sur un livre partagé arrive ici"
@@ -15948,8 +16112,14 @@ msgstr "Quels commentaires"
 msgid "Which engine runs the extraction and generation pipeline."
 msgstr "Quel moteur exécute le pipeline d'extraction et de génération."
 
+msgid "Which layout would you like to use?"
+msgstr "Quelle mise en page souhaitez-vous utiliser ?"
+
 msgid "Which pages"
 msgstr "Quelles pages"
+
+msgid "Which pages should I convert?"
+msgstr "Quelles pages dois-je convertir ?"
 
 msgid "Which process releases oxygen?"
 msgstr "Quel processus libère de l'oxygène ?"
@@ -15993,6 +16163,9 @@ msgstr "Largeur"
 msgid "Will be discarded"
 msgstr "Sera supprimé"
 
+msgid "Will most people read it on a phone?"
+msgstr "La plupart des gens le liront-ils sur un téléphone ?"
+
 msgid "Windows"
 msgstr "Fenêtres"
 
@@ -16002,8 +16175,8 @@ msgstr "Avec un code"
 msgid "With the assistant"
 msgstr "Avec l'assistant"
 
-msgid "With those settings. That's when the conversion starts, and you follow and review it in the editor."
-msgstr "Avec ces paramètres. C'est là que la conversion commence, et vous la suivez et la vérifiez dans l'éditeur."
+msgid "With those settings. Then you open it and start the conversion from the book page, and review it in the editor."
+msgstr "Avec ces réglages. Ensuite, vous l'ouvrez, lancez la conversion depuis la page du livre et le relisez dans l'éditeur."
 
 msgid "Within range"
 msgstr "Dans la plage"
@@ -16038,8 +16211,8 @@ msgstr "Les mots dessinés dans l'image restent une partie de l'image."
 msgid "Work on these pages on their own, then export the project to merge it back into the full book."
 msgstr "Travaillez sur ces pages séparément, puis exportez le projet pour le fusionner avec le livre complet."
 
-msgid "Workbooks, exercise books, practice sheets."
-msgstr "Cahiers d'activités, cahiers d'exercices, fiches d'entraînement."
+msgid "Workbooks, school books with exercises, a story with a quiz at the end."
+msgstr "Cahiers d'exercices, manuels scolaires avec exercices, une histoire avec un quiz à la fin."
 
 msgid "Workers Scripts"
 msgstr "Scripts des Workers"
@@ -16082,14 +16255,17 @@ msgstr "Oui"
 msgid "Yes, a few"
 msgstr "Oui, quelques-unes"
 
+msgid "Yes, drawn into it"
+msgstr "Oui, il est dessiné dans l’image"
+
 msgid "Yes, many"
 msgstr "Oui, beaucoup"
 
-msgid "Yes, on a few pages"
-msgstr "Oui, sur quelques pages"
+msgid "Yes, mostly phones"
+msgstr "Oui, surtout sur téléphone"
 
-msgid "Yes, on most pages"
-msgstr "Oui, sur la plupart des pages"
+msgid "Yes, that's fine"
+msgstr "Oui, ça me convient"
 
 msgid "yesterday"
 msgstr "hier"
@@ -16097,6 +16273,9 @@ msgstr "hier"
 #. placeholder {0}: formatVersion(release.version)
 msgid "You are about to install {0}. Books or settings edited with a newer version may not work as expected. Back up your books before continuing."
 msgstr "Vous êtes sur le point d’installer {0}. Les livres ou paramètres modifiés avec une version plus récente risquent de ne pas fonctionner comme prévu. Sauvegardez vos livres avant de continuer."
+
+msgid "You can change it later"
+msgstr "Vous pourrez changer ce choix plus tard"
 
 msgid "You can change it until you set up the book. To have the finished book in more languages, add them later from the book's Translate step."
 msgstr "Vous pouvez la changer jusqu'à la création du livre. Pour avoir le livre final en plusieurs langues, ajoutez-les plus tard depuis l'étape Traduire du livre."
@@ -16130,6 +16309,12 @@ msgstr "Vous n'avez divisé aucun livre"
 
 msgid "You only had to do that once. To share a book, open it and go to its Sharing step."
 msgstr "Vous n'aviez à le faire qu'une seule fois. Pour partager un livre, ouvrez-le et allez à son étape Partage."
+
+msgid "You open the book and, in Split & merge, export one part per person: a range of pages each."
+msgstr "Vous ouvrez le livre et, dans Diviser et fusionner, exportez une partie par personne : une plage de pages chacune."
+
+msgid "You said: {label}. Change your answer"
+msgstr "Vous avez dit : {label}. Modifier votre réponse"
 
 msgid "You stopped this before it finished. Nothing was sent, and sharing again starts a fresh copy — it does not resume this one."
 msgstr "Vous avez arrêté avant la fin. Rien n'a été envoyé, et partager à nouveau démarre une nouvelle copie — cela ne reprend pas celle-ci."
@@ -16168,6 +16353,9 @@ msgstr "Vous testez une version préliminaire."
 msgid "You've edited since this version — update once the service is back."
 msgstr "Vous avez fait des modifications depuis cette version — mettez à jour dès que le service sera de retour."
 
+msgid "You've told me enough."
+msgstr "J’ai assez d’informations pour choisir."
+
 msgid "you@example.com"
 msgstr "vous@exemple.com"
 
@@ -16197,6 +16385,9 @@ msgstr "Votre fournisseur d'IA a refusé la requête en raison d'une limite d'ut
 
 msgid "Your AI, your keys."
 msgstr "Votre IA, vos clés."
+
+msgid "Your answer"
+msgstr "Votre réponse"
 
 msgid "Your book"
 msgstr "Votre livre"
@@ -16284,6 +16475,9 @@ msgstr "Votre choix. Le texte y est traduit."
 
 msgid "Your service isn't answering yet"
 msgstr "Votre service ne répond pas encore"
+
+msgid "Your settings are saved with it."
+msgstr "Vos réglages sont enregistrés avec lui."
 
 msgid "Your shared books are still online on the old version. Trying again picks up where it left off."
 msgstr "Vos livres partagés restent en ligne sur l’ancienne version. Réessayer reprend là où la mise à jour s’est arrêtée."
