@@ -86,7 +86,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
   const sampled = useRef<unknown>(null)
   useEffect(() => {
     if (!rec || sampled.current === rec) return
-    const sample = sampleDecision(flow.pageCount, firstBook, check.done.includes("pages"))
+    const sample = sampleDecision(flow.pageCount, firstBook, check.at === "pages" || check.done.includes("pages"))
     if (sample === "wait") return
     sampled.current = rec
     if (!sample || form.state.values.scope !== "whole") return
@@ -94,7 +94,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
     form.setFieldValue("startPage", String(a))
     form.setFieldValue("endPage", String(b))
     form.setFieldValue("scope", "range")
-  }, [rec, firstBook, flow.pageCount, check.done])
+  }, [rec, firstBook, flow.pageCount, check.at, check.done])
 
   // A new PDF starts again from Reading.
   useEffect(() => {

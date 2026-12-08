@@ -3288,6 +3288,9 @@ msgstr "Po kontrollohet lidhja…"
 msgid "Checking the latest saved version…"
 msgstr "Po kontrollohet versioni i fundit i ruajtur…"
 
+msgid "Checking the name…"
+msgstr "Po kontrollohet emri…"
+
 msgid "Checking the PDF…"
 msgstr "Po kontrolloj PDF-në…"
 

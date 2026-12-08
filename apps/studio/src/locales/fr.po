@@ -3288,6 +3288,9 @@ msgstr "Vérification de la connexion…"
 msgid "Checking the latest saved version…"
 msgstr "Vérification de la dernière version enregistrée…"
 
+msgid "Checking the name…"
+msgstr "Vérification du nom…"
+
 msgid "Checking the PDF…"
 msgstr "Vérification du PDF…"
 
