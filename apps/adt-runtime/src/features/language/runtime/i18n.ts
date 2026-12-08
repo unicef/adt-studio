@@ -401,10 +401,6 @@ export function applyTranslationsToDOM(
       // rewriting their innerHTML here would destroy the inputs.
       if (el.closest("[data-stepper-root]")) return
       if (el.tagName === "IMG") {
-        // Packaging left this alt empty because the figure's visible caption
-        // already states the description; restoring it here would make a
-        // screen reader say it twice (#495).
-        if (el.getAttribute("data-alt-in-figcaption") === "true") return
         el.setAttribute("alt", text)
         return
       }

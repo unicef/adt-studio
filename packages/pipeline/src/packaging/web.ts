@@ -2210,32 +2210,6 @@ export function buildPreferredImageAltMap(
   return section ? applyDuplicateImageAltPolicy(section, captions) : captions
 }
 
-/** Set on an `<img>` whose description is left out because its `<figcaption>` states it. */
-export const ALT_IN_FIGCAPTION_ATTRIBUTE = "data-alt-in-figcaption"
-
-function comparableDescription(text: string): string {
-  return text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim()
-}
-
-/**
- * True when the image sits in a `<figure>` whose `<figcaption>` already carries
- * every word of the description (the same text, or a longer caption containing
- * it), ignoring case, punctuation and spacing. A description that adds anything
- * to the caption is kept: it is the only place that information exists.
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function figcaptionStatesDescription(img: any, description: string): boolean {
-  const wanted = comparableDescription(description)
-  if (!wanted) return false
-  let figure = img.parent
-  while (figure && !(figure.type === "tag" && figure.name === "figure")) figure = figure.parent
-  if (!figure) return false
-  return DomUtils.findAll((el) => el.type === "tag" && el.name === "figcaption", figure.children ?? []).some((caption) => {
-    const said = comparableDescription(DomUtils.textContent(caption))
-    return said === wanted || ` ${said} `.includes(` ${wanted} `)
-  })
-}
-
 /** Rewrite image URLs from /api/books/{label}/images/{id} to images/{filename} */
 export function rewriteImageUrls(
   html: string,
@@ -2288,17 +2262,7 @@ export function rewriteImageUrls(
       const altText = imageIdForAlt ? altTextByImageId?.get(imageIdForAlt)?.trim() ?? "" : ""
       // The caption store is the only source of an image description; the
       // renderer's own alt attribute is never authoritative (decision 2026-10-16).
-      if (altText && figcaptionStatesDescription(img, altText)) {
-        // The visible figcaption already says it: a screen reader would read
-        // the same words twice (#495). The image stays in the figure, named by
-        // its caption; the marker stops the reader runtime restoring the alt
-        // from the text catalog, which still holds the description.
-        img.attribs.alt = ""
-        img.attribs[ALT_IN_FIGCAPTION_ATTRIBUTE] = "true"
-      } else {
-        img.attribs.alt = altText
-        delete img.attribs[ALT_IN_FIGCAPTION_ATTRIBUTE]
-      }
+      img.attribs.alt = altText
     }
   }
 

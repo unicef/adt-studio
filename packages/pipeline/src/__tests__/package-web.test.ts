@@ -4282,49 +4282,6 @@ describe("rewriteImageUrls", () => {
     expect(out).not.toContain("A caption that should be ignored")
   })
 
-  describe("an image whose figcaption already states its description (#495)", () => {
-    const imageMap = new Map([["im1", "photo.jpg"]])
-    const figure = (caption: string) =>
-      `<figure><img data-id="im1" src="/api/books/mybook/images/im1"><figcaption data-id="tx1">${caption}</figcaption></figure>`
-
-    it.each([
-      ["the same text", "Figure 2: The water cycle.", "Figure 2: The water cycle."],
-      ["case, punctuation and spacing only", "Figure 2 — the  WATER cycle", "figure 2: The water cycle."],
-      ["a longer caption that contains it", "Figure 2: The water cycle. Source: UNESCO.", "The water cycle"],
-    ])("leaves the alt empty and marks the image: %s", (_case, caption, description) => {
-      const { html: out } = rewriteImageUrls(figure(caption), "mybook", imageMap, new Map([["im1", description]]))
-      expect(out).toContain('<img data-id="im1" src="images/photo.jpg" alt="" data-alt-in-figcaption="true">')
-      // Not decorative: the image stays exposed and is named by its caption.
-      expect(out).not.toContain("aria-hidden")
-      expect(out).not.toContain('role="presentation"')
-    })
-
-    it("keeps a description that says more than the caption", () => {
-      const description = "Arrows show water rising from the sea, forming clouds and falling as rain."
-      const { html: out } = rewriteImageUrls(figure("Figure 2: The water cycle."), "mybook", imageMap, new Map([["im1", description]]))
-      expect(out).toContain(`alt="${description}"`)
-      expect(out).not.toContain("data-alt-in-figcaption")
-    })
-
-    it("does not match a description that is only part of a caption word", () => {
-      const { html: out } = rewriteImageUrls(figure("Waterfalls"), "mybook", imageMap, new Map([["im1", "Water"]]))
-      expect(out).toContain('alt="Water"')
-    })
-
-    it("ignores caption-like text that is not the image's own figcaption", () => {
-      const html = `<img data-id="im1" src="/api/books/mybook/images/im1"><p data-id="tx1">The water cycle</p><figure><figcaption>The water cycle</figcaption></figure>`
-      const { html: out } = rewriteImageUrls(html, "mybook", imageMap, new Map([["im1", "The water cycle"]]))
-      expect(out).toContain('alt="The water cycle"')
-    })
-
-    it("clears a stale marker once the description no longer repeats the caption", () => {
-      const html = `<figure><img data-id="im1" src="/api/books/mybook/images/im1" alt="" data-alt-in-figcaption="true"><figcaption>The water cycle</figcaption></figure>`
-      const { html: out } = rewriteImageUrls(html, "mybook", imageMap, new Map([["im1", "Rain falling on a hill"]]))
-      expect(out).toContain('alt="Rain falling on a hill"')
-      expect(out).not.toContain("data-alt-in-figcaption")
-    })
-  })
-
   it("leaves the word alt inside other attribute values and scripts untouched (#1109)", () => {
     const html = [
       '<img src="/api/books/mybook/images/abc123" title="press the alt key" aria-label="the alt text">',

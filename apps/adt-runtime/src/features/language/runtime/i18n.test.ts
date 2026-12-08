@@ -15,18 +15,6 @@ describe("applyTranslationsToDOM", () => {
     expect(element.textContent).toBe(`<img src="x" onerror="alert('ADT-XSS')">`)
   })
 
-  it("applies an image description as alt, except where the figcaption already states it (#495)", () => {
-    document.body.innerHTML = `
-      <img data-id="im1" alt="">
-      <figure><img data-id="im2" alt="" data-alt-in-figcaption="true"><figcaption data-id="tx2">The water cycle</figcaption></figure>
-    `
-
-    applyTranslationsToDOM({ im1: "A river", im2: "The water cycle", tx2: "The water cycle" })
-
-    expect(document.querySelector('[data-id="im1"]')!.getAttribute("alt")).toBe("A river")
-    expect(document.querySelector('[data-id="im2"]')!.getAttribute("alt")).toBe("")
-  })
-
   it("preserves line breaks and fixed-layout segment styling", () => {
     document.body.innerHTML = `
       <p data-id="text-1" data-segments='[{"text":"Original","style":{"font-weight":"700"}}]'>Original</p>
