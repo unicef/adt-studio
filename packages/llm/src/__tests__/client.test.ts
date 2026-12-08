@@ -5,6 +5,7 @@ import path from "node:path"
 import { z } from "zod"
 import type { LocalizedText, ProviderManifest, ReasoningEffortSupport, StructuredOutputStrategy } from "@adt/types"
 import { createLLMModel } from "../client.js"
+import type { LlmLogEntry } from "../log.js"
 import { computeHash, computeCacheKeyV2, readCache, writeCache } from "../cache.js"
 import { createProviderRegistry, type ProviderRegistry } from "../registry.js"
 import { AiProviderError } from "../ports/errors.js"
@@ -347,6 +348,22 @@ describe("createLLMModel cancellation", () => {
       llm.generateObject({ schema, messages, maxRetries: 5 }),
     ).rejects.toThrow()
     expect(generate).toHaveBeenCalledTimes(1)
+  })
+
+  it("logs a cancelled attempt, since the provider may already have billed it", async () => {
+    const { registry, generate } = makeRegistry()
+    const controller = new AbortController()
+    generate.mockImplementation(async () => {
+      controller.abort()
+      throw new Error("aborted")
+    })
+    const entries: LlmLogEntry[] = []
+    const llm = createLLMModel({ modelId: "fake:fake-1", registry, signal: controller.signal, onLog: (e) => entries.push(e), logLevel: "silent" })
+
+    await expect(llm.generateObject({ schema, messages, maxRetries: 1, log: { taskType: "test", promptName: "p" } })).rejects.toThrow()
+    expect(entries).toHaveLength(1)
+    expect(entries[0]).toMatchObject({ success: false, cancelled: true, cacheHit: false, attempt: 0 })
+    expect(entries[0]!.validationErrors[0]).toMatch(/^Cancelled: /)
   })
 
   it("still retries a normal failure when no signal is aborted", async () => {

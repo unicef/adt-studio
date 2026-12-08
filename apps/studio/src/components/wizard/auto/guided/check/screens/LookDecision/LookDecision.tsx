@@ -6,6 +6,7 @@ import { layoutArt } from "../../../shared/art/ConceptArt"
 import { LAYOUT_AT_A_GLANCE } from "../../../shared/optionGuide"
 import { useLayoutName } from "../../../shared/layoutName"
 import type { Answers } from "../../../shared/useAnswers"
+import { LookChatComposer, LookChatTurns, useLookChat } from "./AskBox"
 import { Chip } from "../../../shared/bubbles"
 import { Reply, Says, Thumb, WIZARD_TYPING_MS, WizardTyping } from "./ChatParts"
 import { chatLayouts, decided, isChatLayout, fits, QUESTIONS, questionsFor, sidesOf, winnerOf, type ChatAnswer, type QuestionId, type Side } from "./decide"
@@ -49,7 +50,20 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
   const thread = useRef<HTMLDivElement>(null)
   const allowed = chatLayouts(preset)
   const candidates = sides.filter((side, i) => isChatLayout(side.strategy) && allowed.includes(side.strategy) && sides.findIndex((c) => c.strategy === side.strategy) === i)
-  const scroll = useThreadScroll(thread, answers.length > 0 || choosing, [answers.length, choosing, typing])
+  const live = useLookChat(
+    chat,
+    rec.id,
+    {
+      allowed,
+      layoutNames: Object.fromEntries(allowed.map((id) => [id, name(id)])),
+      candidates: candidates.flatMap((side) => (isChatLayout(side.strategy) ? [{ id: side.strategy, pages: comparison || !rec.readings?.labels ? null : side.count }] : [])),
+      // The AI gets the question and answer the person saw, in English, not their ids.
+      answers: answers.map(({ q, value }) => ({ question: QUESTION_WORDS[q].en(b.page), answer: QUESTION_WORDS[q].labels[value]?.en ?? value })),
+    },
+    answers.length + Number(choosing),
+    typing,
+  )
+  const scroll = useThreadScroll(thread, answers.length > 0 || choosing || live.turns.length > 0, [answers.length, choosing, live.turns, typing])
 
   // The picked chip or edited answer unmounts, so focus moves to what comes next.
   const nextFocus = useRef<HTMLElement | null>(null)
@@ -65,8 +79,14 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
     setTyping(true)
     setAnswers([...answers, { q, value }])
   }
-  const editFrom = (i: number) => setAnswers(answers.slice(0, i))
-  const unchoose = () => chat.setLookChat({ answers, choosing: false })
+  const editFrom = (i: number) => {
+    setAnswers(answers.slice(0, i))
+    live.clearAfter(i)
+  }
+  const unchoose = () => {
+    chat.setLookChat({ answers, choosing: false })
+    live.clearAfter(answers.length)
+  }
   const choose = () => {
     scroll.follow()
     setTyping(true)
@@ -89,6 +109,7 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
   const because = shown ? answers.filter((x) => fits(shown.strategy, x.q, x.value) && (QUESTIONS[x.q].find((o) => o.value === x.value)?.weight ?? 0) > 0).map((x) => t`“${label(x.q, x.value)}”`) : []
   const list = new Intl.ListFormat(i18n.locale, { type: "conjunction" }).format(because)
   const best = (s: Side) => (LAYOUT_AT_A_GLANCE[s.strategy] ? i18n._(LAYOUT_AT_A_GLANCE[s.strategy]!.best) : "")
+  const turnsAfter = (index: number) => <LookChatTurns index={index} chat={live} name={name} selected={selected ?? ""} onSelect={confirmLayout} allowed={allowed} assistant={(content) => <Says>{content}</Says>} />
 
   const why = (s: Side) => {
     const layout = name(s.strategy)
@@ -131,7 +152,8 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
         {answers.map((x, i) => (
           <div key={`${x.q}-${i}`} className="flex flex-col gap-3">
             <Says>{asks(x.q)}</Says>
-            <Reply onEdit={() => editFrom(i)} label={label(x.q, x.value)}>
+            {turnsAfter(i)}
+            <Reply disabled={live.busy} onEdit={() => editFrom(i)} label={label(x.q, x.value)}>
               {label(x.q, x.value)}
             </Reply>
           </div>
@@ -144,25 +166,29 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
               <div role="group" aria-label={t`Your answer`} className="mt-3 flex flex-wrap gap-2">
                 {QUESTIONS[next].map((o, i) => (
                   // The first answer carries `data-look-next`, where "Pick the layout" sends focus.
-                  <Chip key={o.value} size="sm" data-look-next={i === 0 || undefined} ref={i === 0 ? (el) => void (nextFocus.current = el) : undefined} onClick={() => answer(next, o.value)}>
+                  <Chip key={o.value} size="sm" data-look-next={i === 0 || undefined} ref={i === 0 ? (el) => void (nextFocus.current = el) : undefined} disabled={live.busy} onClick={() => answer(next, o.value)}>
                     {label(next, o.value)}
                   </Chip>
                 ))}
-                <Chip size="sm" onClick={choose}>
+                <Chip size="sm" disabled={live.busy} onClick={choose}>
                   <Trans>I know which one I want</Trans>
                 </Chip>
               </div>
             </Says>
+            {turnsAfter(answers.length)}
           </>
         )}
 
         {shown && <ResultTurn key={shown.strategy} shown={shown} other={other} why={why(shown)} enough={answers.length >= 2 && answers.length < pool.length} selected={selected} onSelect={confirmLayout} focusRef={(el) => void (nextFocus.current = el)} name={name} />}
+        {shown && turnsAfter(answers.length)}
         {choosing && (
           <>
-            <Reply onEdit={unchoose} label={t`I know which one I want`}>
+            {turnsAfter(answers.length)}
+            <Reply disabled={live.busy} onEdit={unchoose} label={t`I know which one I want`}>
               <Trans>I know which one I want</Trans>
             </Reply>
             {!typing && <ChooseTurn candidates={candidates} selected={selected} onSelect={confirmLayout} focusRef={(el) => void (nextFocus.current = el)} name={name} />}
+            {turnsAfter(answers.length + 1)}
           </>
         )}
         {typing && (
@@ -171,6 +197,7 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
           </Says>
         )}
       </div>
+      <LookChatComposer chat={live} onSend={scroll.follow} />
     </div>
   )
 }

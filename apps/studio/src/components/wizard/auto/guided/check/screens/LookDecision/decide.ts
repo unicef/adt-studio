@@ -1,12 +1,12 @@
-import type { SetupRecommendation, SetupTextPlacement } from "@adt/types"
+import type { SetupChatLayoutId, SetupRecommendation, SetupTextPlacement } from "@adt/types"
 import { factsThatMatter, settingsFor, strategiesFor, type FactAnswers } from "../../../../engine/answers"
 import { usesAI } from "../../../shared/usesAI"
 
 const PLACEMENT: Record<string, SetupTextPlacement> = { "text-in-art": "on-art", "text-beside-art": "beside-art", "text-mostly": "text-only" }
 
 type Words = "in-art" | "beside" | "text"
-type ChatLayoutId = "fixed_layout" | "llm-overlay" | "two_column_story" | "single_column" | "llm"
-const TRAITS: Record<ChatLayoutId, { print: boolean; phone: boolean; words: Words }> = {
+/** Keyed by the chat's layout ids: a layout added to the chat's contract must be described here too. */
+const TRAITS: Record<SetupChatLayoutId, { print: boolean; phone: boolean; words: Words }> = {
   fixed_layout: { print: true, phone: false, words: "in-art" },
   "llm-overlay": { print: true, phone: false, words: "in-art" },
   two_column_story: { print: false, phone: true, words: "beside" },
@@ -14,13 +14,13 @@ const TRAITS: Record<ChatLayoutId, { print: boolean; phone: boolean; words: Word
   llm: { print: false, phone: true, words: "text" },
 }
 
-export function isChatLayout(id: string): id is ChatLayoutId {
+export function isChatLayout(id: string): id is SetupChatLayoutId {
   return Object.hasOwn(TRAITS, id)
 }
 
 const traitsOf = (id: string) => (isChatLayout(id) ? TRAITS[id] : undefined)
 
-export function chatLayouts(preset: unknown): ChatLayoutId[] {
+export function chatLayouts(preset: unknown): SetupChatLayoutId[] {
   return strategiesFor(preset).filter(isChatLayout)
 }
 
