@@ -16,13 +16,19 @@ import { errorHandler } from "../middleware/error-handler.js"
 import type { TaskExecutor, TaskService } from "../services/task-service.js"
 
 const { renderPage } = vi.hoisted(() => ({ renderPage: vi.fn() }))
+<<<<<<< HEAD
 vi.mock("@adt/pipeline", async original => ({ ...await original<typeof import("@adt/pipeline")>(), renderPage, renderOrdinaryStoryboardPage: async (_state: unknown, ...args: Parameters<typeof import("@adt/pipeline")["renderPage"]>) => ({ rendering: await renderPage(...args), reused: false, retainedSectionIds: [] }) }))
 const fixedScheduling = vi.hoisted(() => ({ pause: false, release: undefined as (() => void) | undefined }))
+=======
+vi.mock("@adt/pipeline", async original => ({ ...await original<typeof import("@adt/pipeline")>(), renderPage }))
+const fixedScheduling = vi.hoisted(() => ({ pause: false, count: 0, pauseAt: 0, release: undefined as (() => void) | undefined }))
+>>>>>>> 58414a7984eb1f96be6d04051f01e08b2a40f86d
 vi.mock("node:timers/promises", async original => {
   const timers = await original<typeof import("node:timers/promises")>()
   return { ...timers, setImmediate: async (...args: Parameters<typeof timers.setImmediate>) => {
     await timers.setImmediate(...args)
-    if (fixedScheduling.pause && !fixedScheduling.release) await new Promise<void>(resolve => { fixedScheduling.release = resolve })
+    fixedScheduling.count++
+    if ((fixedScheduling.pause || fixedScheduling.count === fixedScheduling.pauseAt) && !fixedScheduling.release) await new Promise<void>(resolve => { fixedScheduling.release = resolve })
   } }
 })
 let root: string, config: string, prompts: string, app: Hono
@@ -49,7 +55,7 @@ async function merge(id: string, index: number, cross = false) {
   return response.json()
 }
 beforeEach(() => {
-  fixedScheduling.pause = false; fixedScheduling.release = undefined
+  fixedScheduling.pause = false; fixedScheduling.count = 0; fixedScheduling.pauseAt = 0; fixedScheduling.release = undefined
   root = fs.mkdtempSync(path.join(os.tmpdir(), "storyboard-preservation-http-")); prompts = path.join(root, "prompts"); fs.mkdirSync(prompts)
   fs.writeFileSync(path.join(prompts, "web_generation_html.liquid"), "fixture prompt")
   config = path.join(root, "config.yaml"); fs.writeFileSync(config, "default_model: ollama:tinyllama\nstructure_types: {}\nrole_types: {}\nconcurrency: 1\n")
@@ -751,7 +757,12 @@ it.each([false, true])("SB-AC-10.2; SB-AC-10.4: skip after layout staging retain
 })
 
 
-it.each([false, true].flatMap(switching => [false, true].map(resume => ({ switching, resume }))))("SB-AC-5; SB-AC-10.4: real fixed renderer honors Skip/Resume at its yield boundary (switch=$switching resume=$resume)", async ({ switching, resume }) => {
+it.each([
+  ...[false, true].flatMap(switching => [false, true].map(resume => ({ switching, resume, phase: "render" }))),
+  ...[false, true].map(switching => ({ switching, resume: false, phase: "prepare" })),
+  { switching: false, resume: true, phase: "processed" },
+  { switching: false, resume: false, phase: "accepted" },
+])("SB-AC-5; SB-AC-10.4: real fixed renderer honors Skip/Resume at its yield boundary (switch=$switching resume=$resume phase=$phase)", async ({ switching, resume, phase }) => {
   fs.appendFileSync(config, "default_render_strategy: fixed\nrender_strategies:\n  fixed:\n    render_type: fixed_layout\n")
   const s = store()
   for (let n = 1; n <= 3; n++) {
@@ -761,28 +772,80 @@ it.each([false, true].flatMap(switching => [false, true].map(resume => ({ switch
     s.putNodeData("web-rendering", id, { source: "ai", ...(treeVersion ? { renderTreeVersion: treeVersion } : {}), sections: [{ ...output(id, n, "Old output").sections[0], sectionType: switching ? "text" : "fixed-layout-page" }] })
   }
   const before = [1, 2, 3].map(n => [s.getAllNodeVersions("web-rendering", `p${n}`), s.getAllNodeVersions("fixed-layout-sectioning", `p${n}`)]); s.close()
-  const off = bus.addListener(label, event => { if (event.type === "progress" && event.data.type === "step-progress" && event.data.step === "web-rendering" && event.data.message === "p1") fixedScheduling.pause = true })
-  const skipped = switching ? "p1" : "p2"
+  fixedScheduling.pause = phase === "prepare"
+  const off = bus.addListener(label, event => { if (phase !== "prepare" && event.type === "progress" && event.data.type === "step-progress" && event.data.step === "web-rendering" && event.data.message === "p1") fixedScheduling.pause = true })
+  const skipped = phase === "accepted" || (switching && phase !== "prepare") ? "p1" : "p2"
+  const retainsSkip = !resume && phase !== "accepted"
   try {
     expect((await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", ...(switching ? { storyboardConsent: consent("layout-switch", ["p1", "p2", "p3"]) } : {}) })).status).toBe(200)
     await vi.waitFor(() => expect(fixedScheduling.release).toBeTypeOf("function"))
     expect((await post("stages/skip-pages", { pageIds: [skipped] })).status).toBe(200)
+    if (phase === "processed") {
+      // Advance exactly one renderer yield: p2 has now been skipped by onPage,
+      // so Resume must use the processed-page rerender loop rather than pass 2.
+      const releaseFirst = fixedScheduling.release!
+      fixedScheduling.pause = false; fixedScheduling.release = undefined
+      fixedScheduling.pauseAt = fixedScheduling.count + 1
+      releaseFirst()
+      await vi.waitFor(() => expect(fixedScheduling.release).toBeTypeOf("function"))
+      expect(history(skipped)).toEqual(before[1][0])
+    }
     if (resume) expect((await post("stages/resume-pages", { pageIds: [skipped] })).status).toBe(200)
+    if (phase === "accepted") {
+      expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).not.toContain(skipped)
+    }
   } finally {
+    fixedScheduling.pause = false; fixedScheduling.pauseAt = 0
     fixedScheduling.release?.()
     await vi.waitFor(() => expect(["running", "cancelling"]).not.toContain(service.getStatus(label).active?.status), { timeout: 10_000 })
     off()
   }
-  expect(service.getStatus(label).active?.status).toBe(switching && !resume ? "failed" : undefined)
+  expect(service.getStatus(label).active?.status).toBe(switching && retainsSkip ? "failed" : undefined)
   const after = store()
   try {
     for (let n = 1; n <= 3; n++) {
       const rows = [after.getAllNodeVersions("web-rendering", `p${n}`), after.getAllNodeVersions("fixed-layout-sectioning", `p${n}`)]
-      if (!resume && (switching || `p${n}` === skipped)) expect(rows).toEqual(before[n - 1])
+      if (retainsSkip && (switching || `p${n}` === skipped)) expect(rows).toEqual(before[n - 1])
       else for (let i = 0; i < 2; i++) expect(rows[i]).toHaveLength(before[n - 1][i].length + 1)
     }
-    expect(after.getLatestNodeData("page-skips", "book")?.data).toEqual({ pageIds: resume ? [] : [skipped] })
+    expect(after.getLatestNodeData("page-skips", "book")?.data ?? { pageIds: [] }).toEqual({ pageIds: retainsSkip ? [skipped] : [] })
   } finally { after.close() }
   expect(renderPage).not.toHaveBeenCalled()
-  expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).toEqual(resume ? [] : [skipped])
+  expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).toEqual(retainsSkip ? [skipped] : [])
+})
+
+
+it.each([false, true])("SB-AC-5: queued Skip then Resume waits for its original turn and a later Skip preserves output (skipAgain=%s)", async skipAgain => {
+  let releaseFirst!: () => void, releaseTarget!: () => void
+  const first = new Promise<void>(resolve => { releaseFirst = resolve })
+  const target = new Promise<void>(resolve => { releaseTarget = resolve })
+  renderPage.mockImplementation(async ({ pageId }) => {
+    if (pageId === "p1") await first
+    if (pageId === "p3") await target
+    return output(pageId, Number(pageId.slice(1)), "Queued once")
+  })
+  const before = [history("p1"), history("p2"), history("p3")]
+  try {
+    expect((await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", storyboardConsent: consent("stage", ["p1"]) })).status).toBe(200)
+    await vi.waitFor(() => expect(renderPage.mock.calls.map(([input]) => input.pageId)).toEqual(["p1"]))
+    expect((await post("stages/skip-pages", { pageIds: ["p3"] })).status).toBe(200)
+    expect((await post("stages/resume-pages", { pageIds: ["p3"] })).status).toBe(200)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(renderPage.mock.calls.map(([input]) => input.pageId)).toEqual(["p1"])
+    releaseFirst()
+    await vi.waitFor(() => expect(renderPage.mock.calls.map(([input]) => input.pageId)).toEqual(["p1", "p3"]))
+    if (skipAgain) expect((await post("stages/skip-pages", { pageIds: ["p3"] })).status).toBe(200)
+  } finally {
+    releaseFirst(); releaseTarget()
+    await vi.waitFor(() => expect(["running", "cancelling"]).not.toContain(service.getStatus(label).active?.status), { timeout: 10_000 })
+  }
+  expect(service.getStatus(label).active).toBeNull()
+  expect(renderPage.mock.calls.map(([input]) => input.pageId)).toEqual(["p1", "p3"])
+  expect(history("p1")).toHaveLength(before[0].length + 1)
+  expect(history("p2")).toEqual(before[1])
+  if (skipAgain) expect(history("p3")).toEqual(before[2])
+  else expect(history("p3")).toHaveLength(before[2].length + 1)
+  const after = store()
+  try { expect(after.getLatestNodeData("page-skips", "book")?.data).toEqual({ pageIds: skipAgain ? ["p3"] : [] }) } finally { after.close() }
+  expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).toEqual(skipAgain ? ["p3"] : [])
 })
