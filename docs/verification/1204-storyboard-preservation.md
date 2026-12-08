@@ -34,7 +34,7 @@ The initial application diff was 86 unique files, 3,620 additions and 484 deleti
 | 8.3–8.7 | [Committed merge source, refill, retained imported siblings](../../apps/api/src/routes/storyboard-preservation.integration.test.ts), [immediate/delayed supported recovery](../../apps/studio/src/components/pipeline/stages/storyboard/components/StoryboardSectionDetail.test.tsx) |
 | 10.1–10.4, 10.8 | [Independent pages, cancellation and all-window fixed/reflowable publication](../../apps/api/src/services/storyboard-publication.test.ts), [protected output never reaches ordinary generator](../../packages/pipeline/src/__tests__/storyboard-publication-preservation.test.ts) |
 | 10.5–10.7 | [Prospective settings/acknowledgment](../../apps/api/src/routes/storyboard-settings.test.ts), [Cancel before Save and unchanged same-layout flow](../../apps/studio/src/hooks/use-stage-settings-bar.confirmation.test.tsx), [incremental first-page publication](../../packages/pipeline/src/__tests__/pipeline-dag-publication.test.ts) |
-| 12 | [Localizable restore refusal](../../apps/api/src/routes/storyboard-preservation.integration.test.ts), [recovery messages](../../apps/studio/src/lib/sectioning-error.test.ts), strict compilation of [all five catalogs](../../apps/studio/src/locales/) |
+| 12 | [Localizable restore refusal](../../apps/api/src/routes/storyboard-preservation.integration.test.ts), [recovery messages](../../apps/studio/src/lib/sectioning-error.test.ts), strict compilation of [locale catalogs](../../apps/studio/src/locales/) |
 
 ## Exact-head checks and limits
 
@@ -151,3 +151,87 @@ Claude Code reviews were read-only and used verified actual models `claude-fable
 Independent bounded follow-ups at `65dc1e93` were Fable session `7d993456-99bb-484c-a316-e28d36f7431f` and Opus session `e43acf7f-5ea5-4c71-b9f6-e6adbfd95833`. Both identified the remaining fixed-layout recovery wording issue; the two rendered regressions reproduced it. Opus rechecked only that final correction at `b2a99236`, session `59e0117c-c6a6-4f64-bccf-ce6465d20d9e`, and reported the finding closed with no remaining concrete defect. Fable's review remains attributed to `65dc1e93`; it is not relabeled as a final-head review. All five consultations completed successfully with no permission denials, and their actual outputs are retained locally. Reviewers did not run tests; the execution evidence above is separate. These reviews do not supply human approval.
 
 **Scope limits:** no real books or book-generation providers were used for this correction; route fixtures use a controlled renderer. No new native Electron/browser screenshot or rich-reference performance certification is claimed. Earlier screenshots/metrics keep their original source attribution. Alexey's reported protection-read latency is documented, not treated as our benchmark: shared receipt inputs are recomputed at execution boundaries; publication already scopes page-body inspection with `inspectPageIds`. Broad receipt caching/read optimization is deferred from this correction because admission/publication race checks must remain. The one-page neighbor read above is limited to deliberate cross-page merge confirmation.
+
+## 8 December develop integration
+
+Alexey approved `12e1776b` in [review6229218477](https://github.com/unicef/adt-studio/pull/1312#pullrequestreview-6229218477); that approval does not cover this later integration and does not replace Elias's product sign-off. Pinned develop `fea67630edd5416a23e763ca6d8e8df1cda7dad2` was merged additively (no rebase), including #964, already-landed #956 and Ukrainian #1317. Merge commit `809bbf3cc297d4a27f51062d02452db3df58cf03` has parents `12e1776b` and that exact develop head. Corrections `94abfa6cd44eef7d605bcbf579ac2f49f7c0272e`, `dd04fa0ea869b08b958c4bbcf2cc525a8bb64308`, `665c1f2b44c051650c045052065b055e0fd60c16`, and final queue correction `58414a7984eb1f96be6d04051f01e08b2a40f86d` preserve both. Three actual conflicts retained both preservation and incoming retry behavior: stage route request fields, run transport, and Storyboard detail test state. Incoming setup/accessibility/model/source-contract/release changes remain develop-owned.
+
+Both Settings previews now merge raw global configuration with book overrides, parse and apply applicable task pins exactly as the runtime does. Regressions cover both provider directions with a shipped visual-review pin; preview, acknowledged Save and actual run receipts match. The original missing-loadConfig compile errors were reproduced before correction.
+
+Saved-page Retry uses the existing protection dialog with target-only default-off groups. An actual layout switch instead shows the full-window disclosure and requires explicit full-window consent before the full rebuild; no narrow retry silently expands. A protected page missing Sectioning source receives supported recovery guidance. Missing Sectioning source anywhere in an actual reflowable layout-switch window is named in a new six-locale message in the existing toast; neither path offers invalid replacement consent. Ordinary stage policy remains independent of #1205 reuse. Same-run Resume retains its original admission, validates current receipts before waking work, rejects run/step cancellation, and still supports a page-local skip abort followed by resume.
+
+Durable skips clear inside accepted publication, including the all-window transaction. Refusal, failed/cancelled switch and stale/nonadmitted resume retain saved output, versions and skips; newly skipped pages are persisted before cancellation can unwind. Status hides only admitted live work, not every saved skip. Undoing a transient skip before Storyboard admission changes no saved marker and grants no replacement authority. A late skip on an accepted page changes neither durable markers nor transient status. A Skip after layout staging discards that pending page; without explicit Resume, the entire previous window and saved skip remain.
+
+A delayed skip-abort settlement cannot restart work after a later interactive step Stop. Actual fixed-layout rendering now subscribes to the same Skip/Resume bookkeeping before its cooperative yields. The real fixed-renderer route tests cover same-layout and reflowable-to-fixed Skip/Resume, including preparation yields, processed-page Resume and an accepted-page late Skip, retaining selected HTML/tree pairs and saved markers without LLM calls. Resuming processed fixed pages rechecks the original publisher admission and renders only those targets with the unchanged full-window scale. A queued reflowable page resumed before its original concurrency-queue turn now waits for that turn; it cannot start a second render or lose its abort controller. Two route cases reproduce the prior early call and prove exactly one later attempt, successful acceptance or later Skip preserving output.
+
+Incoming missing-Sectioning retry paths remain scoped; a regression reproduced a sibling reset through broader Sectioning replacement records, and reset now uses the same target scope as generation. The repeated-read optimization is explicitly tracked in [#1328](https://github.com/unicef/adt-studio/issues/1328), not implemented here.
+
+The existing Retry control disables immediately during its request-owned protection read, suppresses duplicate clicks and rejects late book/page/running ABA responses. Its provider requirement uses effective target layout, so fixed retries work without a structured-text key even with absent/old reflowable output. The embedded confirmation no longer subscribes to the polled status query or flashes its loading notice. Resume errors use the existing API error mapper. There is no new dialog or legacy Revert visibility change.
+
+### Checks and source attribution
+
+| Runtime head | Actual checks |
+|---|---|
+| `809bbf3c` | 47-file integration run: **46 files / 1,155 tests passed; 12 tests failed** in Overview's fixture because incoming Lingui `Plural` was absent from its mock. Build, typecheck, extraction, strict six-locale compile, lint and Studio build passed. The mock was corrected and its tests passed at the later heads. |
+| `94abfa6c` | **312 tests / 11 files**, plus **10 focused Sectioning tests**, passed; all common build/type/i18n/lint checks passed. |
+| `dd04fa0e` | **267 tests / 7 files** passed; all common checks passed after the transient skip, staged skip, missing-sibling guidance and Stop-race corrections. |
+| `665c1f2b` | **218 tests / 6 files** passed (133.16 s), including the actual fixed-renderer yield/Skip/Resume cases and incoming runner/broker tests; build, typecheck, extraction, strict six-locale compile, lint and Studio build passed. |
+| `58414a798` | **195 tests / 4 files** passed (126.13 s), including all eight fixed-yield cases and both queued Resume cases; build and typecheck passed after the queued Resume correction. |
+| `dff522614` / `b996c0e42` | Assertion-only tails: **10 tests / 1 file** and typecheck passed at each exact head. Saved-marker assertions remain strict, queued Resume retains its marker before acceptance, and the preparation pause precedes the first rendered page. Production source is identical to `58414a798`. |
+
+Each runtime stayed frozen through its listed run. Later source differs explicitly: `94abfa6c` fixes the original integration findings, `dd04fa0e` fixes the four closeout issues, and `665c1f2b` changes the shared/fixed runner plus two test files only. Between `dd04fa0e` and `665c1f2b`, UI/catalogs and other production files are byte-identical. The final `58414a798` tail changes only the reflowable queue guard in stage-runner plus route tests; UI, catalogs, dependencies and all packages remain byte-identical to `665c1f2b`. The assertion-only commits `dff522614c42e0197c3fe762f0a1dc66d33cb511` and `b996c0e429c82038533942789aa4378ed7a01336` tighten saved-marker and pause-phase assertions without changing production code. Earlier results are carried only for unchanged source; no whole-repository rerun or new-head CI is claimed. Lint retains two existing unused-disable warnings and no errors. The four inherited develop whitespace diagnostics are unchanged; `git diff --check fea67630..665c1f2b` passes for this PR's range.
+
+The failed reproductions remain recorded: config compile failure, protected skipped-page status, immediate-busy/fixed credential cases, sibling reset, phantom skip, both staged layout directions and delayed Stop ordering. One intermediate focused run timed out awaiting stale-case teardown; no timeout was raised, and the unchanged case passed in subsequent focused and full affected runs. A transient broker-edit syntax error and test harness mistakes were corrected before the final passing runs.
+
+Commands at `665c1f2b` (earlier runs retain the exact head/selection in the local handoff):
+
+```sh
+pnpm build
+pnpm typecheck
+pnpm exec vitest run \
+  apps/api/src/services/stage-runner.test.ts \
+  apps/api/src/services/stage-service.test.ts \
+  apps/api/src/services/page-error-decisions.test.ts \
+  apps/api/src/routes/storyboard-preservation.integration.test.ts \
+  apps/api/src/services/sectioning-targeted-fixed.test.ts \
+  apps/studio/src/hooks/use-storyboard-page-retry.test.tsx \
+  --maxWorkers=2
+pnpm --filter @adt/studio extract
+pnpm --filter @adt/studio exec lingui compile --strict
+pnpm lint
+pnpm --filter @adt/studio build
+```
+
+Commands at final runtime `58414a798` (only the queue guard and route tests changed after the preceding checks):
+
+```sh
+pnpm build
+pnpm typecheck
+pnpm exec vitest run \
+  apps/api/src/services/stage-runner.test.ts \
+  apps/api/src/services/stage-service.test.ts \
+  apps/api/src/services/page-error-decisions.test.ts \
+  apps/api/src/routes/storyboard-preservation.integration.test.ts \
+  --maxWorkers=2
+```
+
+Commands at final assertion head `b996c0e42` (also run at `dff522614`):
+
+```sh
+pnpm typecheck
+pnpm exec vitest run apps/api/src/routes/storyboard-preservation.integration.test.ts \
+  --maxWorkers=2 -t 'real fixed renderer|queued Skip then Resume'
+```
+
+The new proofs are in [route preservation](../../apps/api/src/routes/storyboard-preservation.integration.test.ts), [config parity](../../apps/api/src/routes/storyboard-settings.test.ts), [scoped Sectioning reset](../../apps/api/src/services/sectioning-existing-book.test.ts), [runner/broker boundaries](../../apps/api/src/services/stage-service.test.ts), [Retry confirmation](../../apps/studio/src/hooks/use-storyboard-page-retry.test.tsx), [actual Retry controls](../../apps/studio/src/components/pipeline/stages/storyboard/components/StoryboardSectionDetail.test.tsx) and [frozen retry transport](../../apps/studio/src/hooks/use-book-run.retained.test.tsx).
+
+### Independent review closeout
+
+Independent read-only Claude Code reviews used the actual requested models, confirmed from result metadata. The fixed-layout correction at `665c1f2b` was reviewed by `claude-fable-5-1` (session `881f9654-0b29-45a3-8d96-ad73a21ac88a`) and `claude-opus-5-5` (session `19dde3cc-0c02-4bba-b9be-04d82b2a439a`); both found no blocker. The later queued-page race was independently reproduced and corrected, then both models reviewed the bounded runtime delta at `58414a798`: Fable session `e08119bb-34a1-493b-8834-70aec0295a9e`, Opus session `a32f333c-16b4-4ec9-9598-4169e2612892`. Both found no production defect, no remaining duplicate-render path and no suppressed legitimate Resume. All four completed successfully without tool permission denials. They ran no tests and supply no human approval.
+
+The final test-only tails address their assertion-precision comments; runtime remains exactly the reviewed source. Additional queued Stop/layout-switch combinations were advisory proof suggestions, not confirmed failures; current cancellation and atomicity regressions plus the source review remain their bounded evidence. Existing reached-page Resume concurrency and missing-input behavior were not redesigned. The final Opus review deliberately did not re-review publisher internals or reopen UX/INVARIANTS; earlier integration reviews and direct checks retain their own scope.
+
+The initial `809bbf3c` reviews lacked the unmerged amendment in their source snapshot; subsequent reviews were supplied exact `bf40bf57` separately and read the applicable acceptance contract. All model results are advisory, with actual outputs/model/session metadata retained locally. The #1205 consumer must compose `generation.discard(pageId)` with `publication.discardPage(pageId)` at the common `settleSkip` site for both layouts, and at failed-attempt discard sites. Its acceptance evidence and producer saved-skip removal must both remain inside the same guarded publication transaction. It must retain the final `startedPages` queue guard rather than restarting not-yet-reached pages through its resume path. No reuse implementation is included here. Saved skip markers deliberately remain after Resume if the attempt fails, is cancelled or cannot publish the full switch window; the same-run stale/cancel and failed-window route regressions cover that diagnostic policy. Resume alone is not successful recovery. The fixed resume-admission error also reaches the outer running-step catch, which persists and emits the step error; no duplicate error writer was needed. A fixed page already reported unavailable still fails for its missing input if Skip arrives afterward; this bounded correction preserves that diagnostic behavior and does not claim Skip repairs unavailable input.
+
+
+New translations cover all six supported locales: en, pt-BR, es, fr, sq and uk. Earlier five-locale results above retain their historical scope. Fixture renderer calls are controlled; no book-generation providers or original books were used. No new browser/native-desktop/performance certification is claimed. Hosted CI and Alexey re-review must run on the later published head; human/product/merge gates remain separate.

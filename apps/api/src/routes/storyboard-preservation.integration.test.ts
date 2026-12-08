@@ -768,12 +768,19 @@ it.each([
   }
   const before = [1, 2, 3].map(n => [s.getAllNodeVersions("web-rendering", `p${n}`), s.getAllNodeVersions("fixed-layout-sectioning", `p${n}`)]); s.close()
   fixedScheduling.pause = phase === "prepare"
-  const off = bus.addListener(label, event => { if (phase !== "prepare" && event.type === "progress" && event.data.type === "step-progress" && event.data.step === "web-rendering" && event.data.message === "p1") fixedScheduling.pause = true })
+  let renderedFirst = false
+  const off = bus.addListener(label, event => {
+    if (event.type === "progress" && event.data.type === "step-progress" && event.data.step === "web-rendering" && event.data.message === "p1") {
+      renderedFirst = true
+      if (phase !== "prepare") fixedScheduling.pause = true
+    }
+  })
   const skipped = phase === "accepted" || (switching && phase !== "prepare") ? "p1" : "p2"
   const retainsSkip = !resume && phase !== "accepted"
   try {
     expect((await post("stages/run", { fromStage: "storyboard", toStage: "storyboard", ...(switching ? { storyboardConsent: consent("layout-switch", ["p1", "p2", "p3"]) } : {}) })).status).toBe(200)
     await vi.waitFor(() => expect(fixedScheduling.release).toBeTypeOf("function"))
+    if (phase === "prepare") expect(renderedFirst).toBe(false)
     expect((await post("stages/skip-pages", { pageIds: [skipped] })).status).toBe(200)
     if (phase === "processed") {
       // Advance exactly one renderer yield: p2 has now been skipped by onPage,
@@ -803,7 +810,8 @@ it.each([
       if (retainsSkip && (switching || `p${n}` === skipped)) expect(rows).toEqual(before[n - 1])
       else for (let i = 0; i < 2; i++) expect(rows[i]).toHaveLength(before[n - 1][i].length + 1)
     }
-    expect(after.getLatestNodeData("page-skips", "book")?.data ?? { pageIds: [] }).toEqual({ pageIds: retainsSkip ? [skipped] : [] })
+    const savedSkips = after.getLatestNodeData("page-skips", "book")?.data
+    expect(phase === "accepted" ? savedSkips ?? { pageIds: [] } : savedSkips).toEqual({ pageIds: retainsSkip ? [skipped] : [] })
   } finally { after.close() }
   expect(renderPage).not.toHaveBeenCalled()
   expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).toEqual(retainsSkip ? [skipped] : [])
@@ -825,6 +833,8 @@ it.each([false, true])("SB-AC-5: queued Skip then Resume waits for its original 
     await vi.waitFor(() => expect(renderPage.mock.calls.map(([input]) => input.pageId)).toEqual(["p1"]))
     expect((await post("stages/skip-pages", { pageIds: ["p3"] })).status).toBe(200)
     expect((await post("stages/resume-pages", { pageIds: ["p3"] })).status).toBe(200)
+    const resumed = store()
+    try { expect(resumed.getLatestNodeData("page-skips", "book")?.data).toEqual({ pageIds: ["p3"] }) } finally { resumed.close() }
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(renderPage.mock.calls.map(([input]) => input.pageId)).toEqual(["p1"])
     releaseFirst()
