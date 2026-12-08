@@ -19,13 +19,15 @@ const HEAD_TOP = 0.04
  * this, so a fix to a face reaches all of them. `head` zooms in on the hat and face, for small avatars.
  * Fills its box; decoration only (aria-hidden).
  */
-export function StillBuddy({ id, mood = "hello", head = false, talking, className, style }: { id: Exclude<AssistantId, "orb">; mood?: BuddyMood; head?: boolean; /** Sets `data-talking`, for a talking bob in CSS. */ talking?: boolean; className?: string; style?: CSSProperties }) {
+export function StillBuddy({ id, mood = "hello", head = false, talking, blink = true, className, style }: { id: Exclude<AssistantId, "orb">; mood?: BuddyMood; head?: boolean; /** Sets `data-talking`, for a talking bob in CSS. */ talking?: boolean; /** Blink now and then (off where many sit together, like the picker roster). */ blink?: boolean; className?: string; style?: CSSProperties }) {
   const svgRef = useRef<SVGSVGElement>(null)
   const live = LIVE[id]
   const { face, front } = livePictures(id)
 
   const faceRef = useRef<Face | null>(null)
   const runRef = useRef<() => void>(() => {})
+  /** Whether the current face has drawn a mood yet (its first one is drawn at once). */
+  const drawnRef = useRef(false)
 
   // One face per character. It blinks now and then and eases between moods; under reduced motion it holds still.
   useEffect(() => {
@@ -34,6 +36,7 @@ export function StillBuddy({ id, mood = "hello", head = false, talking, classNam
     svg.replaceChildren()
     const f = new Face(svg, live)
     faceRef.current = f
+    drawnRef.current = false
     const still = prefersReducedMotion()
     let raf = 0
     let last = 0
@@ -57,16 +60,15 @@ export function StillBuddy({ id, mood = "hello", head = false, talking, classNam
         nextBlink()
       }, 2600 + Math.random() * 3400)
     }
-    if (!still) nextBlink()
+    if (!still && blink) nextBlink()
     return () => {
       window.clearTimeout(timer)
       cancelAnimationFrame(raf)
       faceRef.current = null
     }
-  }, [live])
+  }, [live, blink])
 
-  // The mood: the first one is drawn at once, later ones ease in.
-  const shownRef = useRef<{ live: unknown } | null>(null)
+  // The mood: the first one is drawn at once, later ones ease in (or snap, under reduced motion).
   useEffect(() => {
     const f = faceRef.current
     if (!f) return
@@ -76,10 +78,10 @@ export function StillBuddy({ id, mood = "hello", head = false, talking, classNam
       if (t.lx) t.lx *= 0.6
       if (t.ly) t.ly *= 0.6
     }
-    const first = shownRef.current?.live !== live
-    shownRef.current = { live }
-    f.set(t, first)
-    if (!first) runRef.current()
+    const snap = !drawnRef.current || prefersReducedMotion()
+    drawnRef.current = true
+    f.set(t, snap)
+    if (!snap) runRef.current()
   }, [live, mood])
 
   const { x, y, size, top } = live.hello
@@ -90,8 +92,8 @@ export function StillBuddy({ id, mood = "hello", head = false, talking, classNam
     : undefined
 
   return (
-    <span aria-hidden data-talking={talking || undefined} className={cn("gd-buddy relative block select-none", head && "overflow-hidden [mask-image:linear-gradient(to_bottom,#000_78%,transparent)]", className)} style={style}>
-      <span className={cn("absolute", !head && "inset-0")} style={layer}>
+    <span aria-hidden data-talking={talking || undefined} className={cn("relative block select-none", head && "gd-buddy-head overflow-hidden", className)} style={style}>
+      <span className={cn("gd-buddy absolute", !head && "inset-0")} style={layer}>
         <img src={face} alt="" draggable={false} className="absolute inset-0 size-full object-contain" />
         <svg ref={svgRef} className="absolute inset-0 size-full" />
         {front && <img src={front} alt="" draggable={false} className="absolute inset-0 size-full object-contain" />}

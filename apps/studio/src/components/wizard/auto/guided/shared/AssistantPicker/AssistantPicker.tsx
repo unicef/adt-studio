@@ -143,10 +143,10 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
       data-still={still || undefined}
       data-rolling={rolling ? true : undefined}
       style={{ "--ap-accent": accent, "--ap-under": fx > 0 ? tint.under : accent } as CSSProperties}
-      className={cn("ap-root flex items-stretch gap-6", className)}
+      className={cn("ap-root flex flex-col items-stretch gap-4 sm:flex-row sm:gap-6", className)}
     >
       {/* The picked one */}
-      <section aria-label={t`ADT's personality`} className="ap-card relative flex w-[45%] min-w-0 flex-col items-center overflow-hidden rounded-2xl px-5 pb-4 pt-4">
+      <section aria-label={t`ADT's personality`} className="ap-card relative flex w-full min-w-0 flex-col sm:w-[45%] items-center overflow-hidden rounded-2xl px-5 pb-4 pt-4">
         {fx > 0 && <span key={`wipe-${fx}`} aria-hidden className="ap-wipe" />}
         <div className="relative flex min-h-0 w-full flex-1 flex-col items-center justify-center">
           <SpotBubble key={greet.n} words={greet.words} shown={greet.shown} className="mb-2 max-w-[290px]" />
@@ -182,7 +182,7 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
 
       {/* The roster */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="mb-3.5 flex items-center justify-between gap-3">
+        <div className="mb-3.5 flex flex-col items-start gap-2 md:flex-row md:items-center md:justify-between md:gap-3">
           <div id={`${group}-label`} className="min-w-0">
             {heading ?? (
               <h2 className="text-[20px] font-semibold tracking-[-0.01em]">
@@ -200,7 +200,7 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
             <Trans>Surprise me</Trans>
           </button>
         </div>
-        <div ref={gridRef} role="radiogroup" aria-labelledby={`${group}-label`} className="relative grid min-h-0 flex-1 grid-cols-3 grid-rows-3 gap-3">
+        <div ref={gridRef} role="radiogroup" aria-labelledby={`${group}-label`} className="relative grid min-h-0 flex-1 auto-rows-[104px] grid-cols-3 gap-3 sm:auto-rows-auto sm:grid-rows-3">
           {all.map((id) => {
             const on = current === id
             return (
@@ -218,9 +218,9 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
                 <span aria-hidden className="ap-tile-edge" />
                 <span aria-hidden className="ap-tile-fill" />
                 <span aria-hidden className="relative grid min-h-0 w-full flex-1 place-items-center">
-                  {id === "orb" ? <Orb size={44} still /> : <StillBuddy id={id} className="aspect-square h-full max-h-[78px] self-end" />}
+                  {id === "orb" ? <Orb size={44} still /> : <StillBuddy id={id} blink={on} className="aspect-square h-full max-h-[78px] self-end" />}
                 </span>
-                <span aria-hidden className="ap-tile-name relative mt-1 w-full truncate text-center text-[12px] leading-tight text-[var(--ap-fg)]">
+                <span aria-hidden className="ap-tile-name relative mt-1 line-clamp-2 w-full text-center text-[11.5px] leading-tight text-[var(--ap-fg)] md:text-[12px]">
                   {name(id)}
                 </span>
               </label>

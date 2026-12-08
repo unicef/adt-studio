@@ -116,7 +116,7 @@ export function AppearanceSection() {
       </div>
       <div id={SETTINGS_ANCHORS.assistant} className="mb-6 scroll-mt-24">
         <AssistantPicker
-          className="h-[440px]"
+          className="sm:h-[440px]"
           heading={
             <p className="text-[13px] text-muted-foreground">
               <Trans>How ADT looks and talks in Add Book. It helps the same way whichever you pick.</Trans>

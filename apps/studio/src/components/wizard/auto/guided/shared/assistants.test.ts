@@ -4,8 +4,9 @@ import { describe, expect, it, vi } from "vitest"
 
 vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray) => ({ id: strings.join("") }) }))
 
-import { ASSISTANT_OPTIONS, assistantScene, type AssistantScene } from "./assistants"
-import { livePictures } from "./live/face"
+import { ASSISTANT_IDS } from "@/hooks/use-assistant-prefs"
+import { ASSISTANT_OPTIONS, assistantScan, assistantScene, type AssistantScene } from "./assistants"
+import { LIVE, livePictures } from "./live/face"
 
 const PUBLIC = join(__dirname, "../../../../../../public")
 
@@ -27,8 +28,24 @@ describe("assistant pictures", () => {
     expect(missing).toEqual([])
   })
 
-  it("every character has scenes, the calm light does not", () => {
-    for (const id of ["wizard", "nerdy", "emo", "rocker", "pirate", "singer", "skater", "painter"] as const) expect(assistantScene(id, "scan")).not.toBeNull()
-    for (const id of ["orb"] as const) expect(assistantScene(id, "step-read")).toBeNull()
+  it("every character has all four scenes and a ray, the calm light has neither", () => {
+    const SCENES: AssistantScene[] = ["scan", "step-read", "step-check", "step-create"]
+    for (const id of ASSISTANT_IDS.filter((id) => id !== "orb")) {
+      for (const scene of SCENES) expect(assistantScene(id, scene), `${id} ${scene}`).not.toBeNull()
+      const scan = assistantScan(id)
+      expect(scan, id).not.toBeNull()
+      // The cone starts at the prop's tip, inside the ray.
+      expect(scan!.tipY, id).toBeGreaterThanOrEqual(0)
+      expect(scan!.tipY, id).toBeLessThanOrEqual(1)
+    }
+    expect(assistantScene("orb", "step-read")).toBeNull()
+    expect(assistantScan("orb")).toBeNull()
+  })
+
+  it("every live face's hat tip sits above its face, so the head crop can keep it in view", () => {
+    for (const [id, live] of Object.entries(LIVE)) {
+      expect(live.hello.top, id).toBeGreaterThanOrEqual(0)
+      expect(live.hello.top, id).toBeLessThan(live.hello.y)
+    }
   })
 })

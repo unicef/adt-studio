@@ -16,7 +16,7 @@ const TOKENS = "[--ap-fg:var(--ob-fg)] [--ap-muted:var(--ob-muted)] [--ap-surfac
 export function AssistantScene(_props: OnboardingStepProps) {
   return (
     <AssistantPicker
-      className={`animate-onboarding-fade-in h-full w-full px-10 pb-5 pt-12 ${TOKENS}`}
+      className={`animate-onboarding-fade-in h-full w-full overflow-y-auto px-5 pb-5 pt-12 sm:overflow-visible sm:px-10 ${TOKENS}`}
       heading={
         <>
           <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ob-accent-strong)]">
