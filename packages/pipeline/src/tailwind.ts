@@ -22,10 +22,13 @@ export async function buildTailwindCss(
   // while element-level text-* utilities (utilities layer) keep priority.
   const suffix = typographyCss ? `\n${typographyCss}\n` : ""
 
-  // In Tauri sidecar mode, postcss/tailwindcss cannot run inside the pkg binary.
-  // bundle.mjs pre-builds tailwind_output.css into webAssetsDir before zipping.
+  // In the Tauri/pkg sidecar, postcss/tailwindcss cannot run inside the pkg
+  // binary. bundle.mjs pre-builds tailwind_output.css into webAssetsDir before
+  // zipping, so only the pkg runtime (which sets process.pkg) copies it.
+  // Everywhere else a leftover file is never copied: it would silently replace
+  // the book's CSS.
   const preBuilt = path.join(webAssetsDir, "tailwind_output.css")
-  if (fs.existsSync(preBuilt)) {
+  if (isPkgRuntime() && fs.existsSync(preBuilt)) {
     fs.copyFileSync(preBuilt, outputPath)
     if (suffix) fs.appendFileSync(outputPath, suffix)
     return
@@ -57,6 +60,11 @@ export async function buildTailwindCss(
   )
 
   fs.writeFileSync(outputPath, result.css + suffix)
+}
+
+/** True inside a @yao-pkg/pkg binary, which sets `process.pkg` at runtime. */
+function isPkgRuntime(): boolean {
+  return "pkg" in process
 }
 
 /** Convert Windows backslashes to forward slashes for `@source` paths. */
