@@ -327,7 +327,7 @@ describe("PublicationsDashboard — populated", () => {
      *  this screen at all, so it cannot be hidden behind a menu. */
     const raven = screen.getByTestId("publication-card-raven")
     expect(within(raven).getByText("3")).toBeTruthy()
-    expect(within(raven).getByText(/comments waiting for you/i)).toBeTruthy()
+    expect(within(raven).getByText(/3 comments waiting on you/i)).toBeTruthy()
 
     clickMenuItem(/^comments/i)
     expect(navigate).toHaveBeenCalledWith({
