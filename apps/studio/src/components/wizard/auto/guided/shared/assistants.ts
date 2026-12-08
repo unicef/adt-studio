@@ -29,27 +29,32 @@ export const ASSISTANT_OPTIONS: AssistantOption[] = ASSISTANT_IDS.map((id) => ({
 export type AssistantScene = "scan" | "step-read" | "step-check" | "step-create"
 
 /**
- * How a character scans the pages on the reading card. The picture holds the character and its prop;
- * the effect between it and the pages is drawn in code, in the character's colour:
- * `cone` a widening light, `dots` a dotted line, `bubbles` floating bubbles.
+ * How a character scans the pages on the reading card. The picture holds the character and its prop; the ray
+ * between it and the pages is drawn in code, like the wizard's: a soft cone in the character's colour, with small
+ * particles drifting along it. `sparks` glints, `pixels` tiny squares, `notes` music notes, `drops` paint drops
+ * in rainbow colours.
  */
 export interface AssistantScan {
-  effect: "cone" | "dots" | "bubbles"
-  /** The effect's colour, light and dark. */
+  particles: "sparks" | "pixels" | "notes" | "drops"
+  /** The ray's colour, light and dark. */
   color: string
   darkColor: string
+  /** The particles' colour (ignored by `drops`, which are rainbow). */
+  glint: string
+  /** Where the prop's tip sits, from the top of the ray (0 to 1): the cone starts there. */
+  tipY: number
 }
 
 /** Each character's scan and step scenes (a character left out shows its live face instead). */
 const SCANS: Partial<Record<Exclude<AssistantId, "orb">, AssistantScan>> = {
-  wizard: { effect: "cone", color: "var(--brand-400)", darkColor: "var(--brand-700)" },
-  nerdy: { effect: "dots", color: "#3fbf5a", darkColor: "#5fd47a" },
-  emo: { effect: "cone", color: "#9b6bff", darkColor: "#8a5cf0" },
-  rocker: { effect: "dots", color: "#e8453c", darkColor: "#ff6b5e" },
-  pirate: { effect: "dots", color: "#d9a43a", darkColor: "#e8b84f" },
-  skater: { effect: "dots", color: "#7f7cf0", darkColor: "#9d9bff" },
-  singer: { effect: "bubbles", color: "#7cc3e8", darkColor: "#9fd6f2" },
-  painter: { effect: "bubbles", color: "#f2b705", darkColor: "#ffc93a" },
+  wizard: { particles: "sparks", color: "var(--brand-400)", darkColor: "var(--brand-700)", glint: "#f5b83d", tipY: 0.5 },
+  nerdy: { particles: "pixels", color: "#3fbf5a", darkColor: "#5fd47a", glint: "#2fa84a", tipY: 0.43 },
+  emo: { particles: "sparks", color: "#9b6bff", darkColor: "#8a5cf0", glint: "#b48cff", tipY: 0.64 },
+  rocker: { particles: "notes", color: "#e8453c", darkColor: "#ff6b5e", glint: "#f0a020", tipY: 0.44 },
+  pirate: { particles: "sparks", color: "#d9a43a", darkColor: "#e8b84f", glint: "#f5b83d", tipY: 0.76 },
+  singer: { particles: "notes", color: "#7cc3e8", darkColor: "#9fd6f2", glint: "#4aa3d6", tipY: 0.36 },
+  skater: { particles: "sparks", color: "#7f7cf0", darkColor: "#9d9bff", glint: "#f5c518", tipY: 0.2 },
+  painter: { particles: "drops", color: "#f2b705", darkColor: "#ffc93a", glint: "#f2b705", tipY: 0.24 },
 }
 
 /** How `id` scans, or null when it has no scan scene. */

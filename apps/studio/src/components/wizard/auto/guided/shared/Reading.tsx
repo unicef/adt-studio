@@ -37,7 +37,7 @@ export function ReadingCard({ file, pageCount, done = false }: { file: File | nu
   const serious = id === "orb"
   const scan = assistantScan(id)
   const scanPicture = id !== "wizard" ? assistantScene(id, "scan") : null
-  const effect = scan?.effect ?? "cone"
+  const particles = scan?.particles ?? "sparks"
   return (
     <div className="gd-reading flex w-full flex-col items-center gap-5 rounded-[22px] border-2 border-[var(--gd-step)] bg-[var(--lc-bubble)] px-6 py-10 text-center lg:py-[clamp(40px,calc(var(--gd-vh,1vh)*7),84px)]" style={{ viewTransitionName: "gd-drop" }}>
       {done ? (
@@ -65,17 +65,19 @@ export function ReadingCard({ file, pageCount, done = false }: { file: File | nu
               <img src="/add-book/wizard-scan.png" alt="" draggable={false} className="absolute left-0 top-0 h-full w-auto max-w-none" />
             </span>
           )}
-          {/* The effect is drawn here, in the character's colour, and fades out before the first page: a cone that
-              widens from the wand (or the orb) to the pages' height, a dotted sight line, or floating bubbles. */}
+          {/* The ray is drawn here, in the character's colour, and fades out before the first page: a cone that
+              widens from the prop (or the orb) to the pages' height, with small particles drifting along it. */}
           <span
             aria-hidden
             className="scan-beam relative -ml-1.5 mr-1.5 h-[76px] w-[26px] shrink-0 sm:mr-2 sm:h-[112px] sm:w-[64px]"
-            style={scan && id !== "wizard" ? ({ "--scan-c": scan.color, "--scan-c-dark": scan.darkColor } as CSSProperties) : undefined}
+            style={scan && id !== "wizard" ? ({ "--scan-c": scan.color, "--scan-c-dark": scan.darkColor, "--scan-glint": scan.glint, "--scan-y": `${scan.tipY * 100}%` } as CSSProperties) : undefined}
           >
-            {(serious || effect === "cone") && <span className="scan-beam-cone" />}
-            {!serious && effect === "cone" && (id === "wizard" || !scan) && [0, 1, 2].map((i) => <span key={i} className="scan-spark" style={{ animationDelay: `${i * 0.6}s`, top: `${44 + (i - 1) * 9}%` }} />)}
-            {!serious && effect === "dots" && [0, 1, 2, 3].map((i) => <span key={i} className="scan-dot" style={{ animationDelay: `${i * 0.3}s` }} />)}
-            {!serious && effect === "bubbles" && [0, 1, 2, 3].map((i) => <span key={i} className="scan-bubble" style={{ animationDelay: `${i * 0.55}s`, top: `${36 + (i % 3) * 12}%` }} />)}
+            <span className="scan-beam-cone" />
+            {!serious && [0, 1, 2].map((i) => (
+              <span key={i} className={`scan-p scan-p-${particles}`} style={{ animationDelay: `${i * 0.6}s`, top: `calc(var(--scan-y, 50%) + ${(i - 1) * 9}%)` }}>
+                {particles === "notes" ? (i % 2 ? "♫" : "♪") : null}
+              </span>
+            ))}
           </span>
           <ScanPages file={file} pageCount={pageCount} />
         </span>

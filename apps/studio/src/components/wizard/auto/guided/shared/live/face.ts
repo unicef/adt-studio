@@ -39,6 +39,8 @@ export const EXPR = {
 interface Glasses { x: number; y: number; r: number; gap: number; lens: number; arm: number }
 export interface PoseAnchor {
   size: number
+  /** The painting's top edge (the hat tip), in px: head crops keep it in view. */
+  top: number
   x: number
   y: number
   s: number
@@ -70,18 +72,18 @@ const EYES: [string, string, string] = ["#3a180c", "#2e1209", "#250d05"]
 
 /** Every character's live face, and where it sits on the 768 px faceless hello painting. */
 export const LIVE: Record<Exclude<AssistantId, "orb">, LiveChar> = {
-  wizard: { eyes: ["#4a2718", "#432316", "#341709"], hello: { size: 768, x: 389.2, y: 454, s: 1.361, r: -8.5, eye: [14.6, 19.3], eyeRot: -3.9 } },
+  wizard: { eyes: ["#4a2718", "#432316", "#341709"], hello: { size: 768, top: 118, x: 389.2, y: 454, s: 1.361, r: -8.5, eye: [14.6, 19.3], eyeRot: -3.9 } },
   nerdy: {
     glasses: true,
     eyes: EYES,
-    hello: { size: 768, x: 448.6, y: 448.6, s: 1.335, r: -1.9, eye: [14.6, 20.2], mouthDy: 12, mouthS: 0.85, browDy: 3, cheekDy: -2.5, glassesAt: { x: 1.9, y: -6.1, r: -0.9, gap: 59.2, lens: 46.9, arm: 9 } },
+    hello: { size: 768, top: 97, x: 448.6, y: 448.6, s: 1.335, r: -1.9, eye: [14.6, 20.2], mouthDy: 12, mouthS: 0.85, browDy: 3, cheekDy: -2.5, glassesAt: { x: 1.9, y: -6.1, r: -0.9, gap: 59.2, lens: 46.9, arm: 9 } },
   },
-  emo: { lashes: true, hideEye: 1, eyes: EYES, front: true, hello: { size: 768, x: 454.5, y: 457.5, s: 1.494, r: 4.2, eye: [16, 20.5] } },
-  rocker: { eyes: EYES, front: true, hello: { size: 768, x: 381.5, y: 376.6, s: 1.365, r: 0.7, eye: [17.4, 21.4] } },
-  singer: { eyes: EYES, hello: { size: 768, x: 414.1, y: 341.4, s: 1.269, r: -8.5, eye: [16.3, 21.3] } },
-  skater: { eyes: EYES, hello: { size: 768, x: 399.9, y: 346.7, s: 1.141, r: -4.8, eye: [19.7, 23.4] } },
-  painter: { eyes: EYES, front: true, hello: { size: 768, x: 413.5, y: 358.6, s: 1.354, r: -4.2, eye: [19.2, 22.9] } },
-  pirate: { eyes: EYES, hello: { size: 768, x: 421.2, y: 376.5, s: 1.038, r: -4.5, eye: [18.1, 23.8] } },
+  emo: { lashes: true, hideEye: 1, eyes: EYES, front: true, hello: { size: 768, top: 102, x: 454.5, y: 457.5, s: 1.494, r: 4.2, eye: [16, 20.5] } },
+  rocker: { eyes: EYES, front: true, hello: { size: 768, top: 60, x: 381.5, y: 376.6, s: 1.365, r: 0.7, eye: [17.4, 21.4] } },
+  singer: { eyes: EYES, hello: { size: 768, top: 47, x: 414.1, y: 341.4, s: 1.269, r: -8.5, eye: [16.3, 21.3] } },
+  skater: { eyes: EYES, hello: { size: 768, top: 58, x: 399.9, y: 346.7, s: 1.141, r: -4.8, eye: [19.7, 23.4] } },
+  painter: { eyes: EYES, front: true, hello: { size: 768, top: 37, x: 413.5, y: 358.6, s: 1.354, r: -4.2, eye: [19.2, 22.9] } },
+  pirate: { eyes: EYES, hello: { size: 768, top: 79, x: 421.2, y: 376.5, s: 1.038, r: -4.5, eye: [18.1, 23.8] } },
 }
 
 const C = { eye: "#432316", pupil: "#2c1309", brow: "#38180d", mouth: "#432316", tongue: "#f98e6a", cheek: "#f5c3a3", hl: "#fffdf6", frame: "#1f1b1a" }
