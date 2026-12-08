@@ -6,9 +6,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { z } from "zod"
 import { createAcceptedCacheSession, writeCache, createProviderRegistry, type StructuredTextRequest } from "@adt/llm"
 import { createBookStorage, writeSectioningLifecycle, type Storage } from "@adt/storage"
-import { PageSectioningOutput, WebRenderingOutput, type StoryboardRenderOrigin } from "@adt/types"
+import { PageSectioningOutput, WebRenderingOutput, StoryboardGenerationEvidence, type StoryboardRenderOrigin } from "@adt/types"
 import { readStoryboardProtection, readStoryboardGenerationEvidence, readAcceptedLLMCache, inspectStoryboardGeneration, loadBookConfig,
-  computePackagingInputHash } from "@adt/pipeline"
+  computePackagingInputHash, captureStoryboardSource } from "@adt/pipeline"
 import { errorHandler } from "../middleware/error-handler.js"
 import { createDebugRoutes } from "../routes/debug.js"
 import { createPageRoutes } from "../routes/pages.js"
@@ -506,7 +506,7 @@ it("AC-17: AC-24: AC-24b: intact project archive/restore preserves current recei
   } finally { restored.close() }
 })
 
-it("AC-17: AC-20a: AC-20c: AC-20f: AC-28: HTTP section actions use fresh transport; the real stage retains A and completes B once", async () => {
+it.each([false, true])("AC-17: AC-20a: AC-20c: AC-20f: AC-28: HTTP section actions use fresh transport; the real stage retains A and completes B once (targeted=%s)", async targeted => {
   fs.writeFileSync(configPath, fs.readFileSync(configPath, "utf8").replace("fixture:render", "custom:fixture") + "page_sectioning:\n  mode: page\n")
   writeSectioningLifecycle(path.join(root, label), "page", true)
   const requestedSections: string[] = []
@@ -551,9 +551,17 @@ it("AC-17: AC-20a: AC-20c: AC-20f: AC-28: HTTP section actions use fresh transpo
     await requestFresh()
     expect(requestedSections).toEqual(["p1_sec001", "p1_sec001"])
     const kept = WebRenderingOutput.parse(output().data).sections[0]
-    await runStage()
+    const keptEvidence = StoryboardGenerationEvidence.parse(evidence()).freshSections.find(owner => owner.sectionId === "p1_sec001")
+    const keptSource = read(storage => captureStoryboardSource(storage, pageId)?.baseline?.get("p1_sec001"))
+    await runStage(targeted ? [pageId] : undefined)
     expect(requestedSections).toEqual(["p1_sec001", "p1_sec001", "p1_sec002"])
     expect(WebRenderingOutput.parse(output().data).sections[0]).toEqual(kept)
+    expect(StoryboardGenerationEvidence.parse(evidence()).freshSections.find(owner => owner.sectionId === "p1_sec001")).toEqual(keptEvidence)
+    read(storage => {
+      const source = captureStoryboardSource(storage, pageId)!
+      expect(source.baseline?.get("p1_sec001")).toEqual(keptSource)
+      expect(source.baseline?.get("p1_sec002")).toEqual(source.sections.get("p1_sec002"))
+    })
     const accepted = output(), versions = read(storage => storage.getNodeVersionFingerprint())
     await runStage(); await runStage()
     expect(requestedSections).toHaveLength(3)
@@ -585,9 +593,20 @@ it("AC-17: AC-20a: AC-20c: AC-20f: AC-28: HTTP section actions use fresh transpo
     expect(read(storage => storage.getNodeVersionFingerprint())).toEqual(protectedVersions)
     read(storage => expect(storage.setCurrentNodeVersion("web-rendering", pageId, accepted.version)).toBe(true))
 
+    // Whole-run refusal is deliberately conservative: a raced current page
+    // must retain its skip and stop before unrelated remaining paid work.
+    read(storage => {
+      storage.putExtractedPage({ pageId: "p2", pageNumber: 2, text: "Second", images: [], pageImage: {
+        imageId: "p2_page", buffer: Buffer.from("pixels2"), hash: "pixels2", width: 100, height: 100, format: "png" } })
+      const source = tree()
+      storage.putNodeData("page-sectioning", "p2", { ...source, sections: source.sections.map((section, i) => ({
+        ...section, sectionId: `p2_sec00${i + 1}`, pageNumber: 2,
+        nodes: section.nodes.map(node => ({ ...node, nodeId: node.nodeId.replace("p1", "p2") })),
+      })) })
+    })
     const beforeConflict = read(storage => storage.getNodeVersionFingerprint())
     const imagePath = read(storage => path.join(root, label, storage.getImageMeta(`${pageId}_page`)!.relativePath))
-    await expect(runStage([pageId], { pageSkips: {
+    await expect(runStage(undefined, { pageSkips: {
       isSkipped: () => false, onSkip: () => () => {},
       admit: () => { fs.writeFileSync(imagePath, "changed between planning and diagnostic acceptance") },
     } })).rejects.toThrow(/STORYBOARD_INPUT_CHANGED/)
