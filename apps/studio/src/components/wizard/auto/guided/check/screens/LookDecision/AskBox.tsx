@@ -106,14 +106,13 @@ export function useLookChat(chat: Answers, recommendationId: string, context: Om
 
 type LookChat = ReturnType<typeof useLookChat>
 
-export function LookChatTurns({ index, chat, name, selected, onSelect, allowed, locked, assistant }: {
+export function LookChatTurns({ index, chat, name, selected, onSelect, allowed, assistant }: {
   index: number
   chat: LookChat
   name: (id: string) => string
   selected: string
   onSelect: (id: string) => void
   allowed: string[]
-  locked: boolean
   assistant: (content: React.ReactNode) => React.ReactNode
 }) {
   const { t } = useLingui()
@@ -130,7 +129,7 @@ export function LookChatTurns({ index, chat, name, selected, onSelect, allowed, 
           <>
             <p dir="auto" className="whitespace-pre-wrap break-words">{turn.response.reply}</p>
             {/* Only the latest reply suggesting a layout gets its "Use …" button. */}
-            {suggestion && allowed.includes(suggestion) && !locked && !chat.turns.slice(order + 1).some((later) => later.response?.suggestion === suggestion) && (
+            {suggestion && allowed.includes(suggestion) && !chat.turns.slice(order + 1).some((later) => later.response?.suggestion === suggestion) && (
               <button type="button" aria-pressed={selected === suggestion} onClick={() => onSelect(suggestion)}
                 className="mt-3 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium hover:bg-muted aria-pressed:border-[var(--lc-accent)]">
                 {selected === suggestion && <Check aria-hidden className="size-4 shrink-0" />}

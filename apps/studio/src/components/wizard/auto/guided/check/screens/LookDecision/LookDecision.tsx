@@ -109,7 +109,7 @@ export function LookDecision({ rec, chat, file }: { rec: SetupRecommendation; ch
   const because = shown ? answers.filter((x) => fits(shown.strategy, x.q, x.value) && (QUESTIONS[x.q].find((o) => o.value === x.value)?.weight ?? 0) > 0).map((x) => t`“${label(x.q, x.value)}”`) : []
   const list = new Intl.ListFormat(i18n.locale, { type: "conjunction" }).format(because)
   const best = (s: Side) => (LAYOUT_AT_A_GLANCE[s.strategy] ? i18n._(LAYOUT_AT_A_GLANCE[s.strategy]!.best) : "")
-  const turnsAfter = (index: number) => <LookChatTurns index={index} chat={live} name={name} selected={selected ?? ""} onSelect={confirmLayout} allowed={allowed} locked={locked} assistant={(content) => <Says>{content}</Says>} />
+  const turnsAfter = (index: number) => <LookChatTurns index={index} chat={live} name={name} selected={selected ?? ""} onSelect={confirmLayout} allowed={allowed} assistant={(content) => <Says>{content}</Says>} />
 
   const why = (s: Side) => {
     const layout = name(s.strategy)
