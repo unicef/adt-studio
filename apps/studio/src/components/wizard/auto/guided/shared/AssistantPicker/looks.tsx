@@ -17,5 +17,5 @@ export const LOOKS: Record<AssistantId, Look> = {
   skater: { accent: "#a9a6ff", vibe: msg`Laid-back and fearless` },
   painter: { accent: "#ffd84a", vibe: msg`Creative and colourful` },
   pirate: { accent: "#ffc45c", vibe: msg`Bold treasure hunter` },
-  orb: { accent: "#9cc2ff", vibe: msg`Quiet and neutral` },
+  karateka: { accent: "#ff9a3c", vibe: msg`Focused and disciplined` },
 }

@@ -16,7 +16,6 @@ export function usePreloadPoses() {
     const load = () => {
       preloaded = true
       for (const id of ASSISTANT_IDS) {
-        if (id === "orb") continue
         const { face, front } = livePictures(id)
         for (const src of front ? [face, front] : [face]) {
           const img = new Image()

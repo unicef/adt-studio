@@ -19,8 +19,13 @@ describe("assistant prefs", () => {
     expect((await load({ assistant: "emo" })).getAssistantPrefs()).toEqual({ assistant: "emo" })
   })
 
-  it("turns the old serious-mode switch into the calm light", async () => {
-    expect((await load({ serious: true })).getAssistantPrefs()).toEqual({ assistant: "orb" })
+  it("keeps a Karateka pick", async () => {
+    expect((await load({ assistant: "karateka" })).getAssistantPrefs()).toEqual({ assistant: "karateka" })
+  })
+
+  it("moves the retired calm light and the old serious-mode switch to the classic wizard", async () => {
+    expect((await load({ assistant: "orb" })).getAssistantPrefs()).toEqual({ assistant: "wizard" })
+    expect((await load({ serious: true })).getAssistantPrefs()).toEqual({ assistant: "wizard" })
     expect((await load({ serious: false })).getAssistantPrefs()).toEqual({ assistant: "wizard" })
   })
 

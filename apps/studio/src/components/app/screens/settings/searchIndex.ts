@@ -113,7 +113,7 @@ const THEME_ENTRIES: SettingsSearchEntry[] = [
     section: "theme",
     label: msg`ADT's personality`,
     hint: msg`How ADT looks and talks in Add Book. It helps the same way whichever you pick.`,
-    keywords: msg`assistant personality character classic nerdy emo rocker pop singer skater painter pirate calm light orb add book`,
+    keywords: msg`assistant personality character classic nerdy emo rocker pop singer skater painter pirate karateka karate add book`,
     anchor: SETTINGS_ANCHORS.assistant,
   },
 ]

@@ -5,8 +5,7 @@ import type { SetupRecommendation } from "@adt/types"
 import type { EngineRun } from "../../engine/useEngineRun"
 import { Chip } from "./bubbles"
 import { ScanPages } from "./ScanPages"
-import { Orb } from "./Orb"
-import { useAssistantId } from "./useSerious"
+import { useAssistantId } from "./useAssistantId"
 import { assistantScan, assistantScene } from "./assistants"
 
 /** The assistant's line while the engine reads, and a way out when it's slow. */
@@ -33,10 +32,8 @@ export function ReadingMessage({ run, rec, onManual }: { run: EngineRun; rec: Se
  */
 export function ReadingCard({ file, pageCount, done = false }: { file: File | null; pageCount: number; /** The reading is over (back here from a later step): no scan, no moving bar. */ done?: boolean }) {
   const id = useAssistantId()
-  const serious = id === "orb"
   const scan = assistantScan(id)
   const scanPicture = assistantScene(id, "scan")
-  const particles = scan?.particles ?? "sparks"
   return (
     <div className="gd-reading flex w-full flex-col items-center gap-5 rounded-[22px] border-2 border-[var(--gd-step)] bg-[var(--lc-bubble)] px-6 py-10 text-center lg:py-[clamp(40px,calc(var(--gd-vh,1vh)*7),84px)]" style={{ viewTransitionName: "gd-drop" }}>
       {done ? (
@@ -45,29 +42,22 @@ export function ReadingCard({ file, pageCount, done = false }: { file: File | nu
         </span>
       ) : file && pageCount > 0 ? (
         <span className="flex max-w-full items-center">
-          {serious ? (
-            // Serious mode: the orb of light, pulsing as it reads, in the wizard's box; the beam leaves from its edge.
-            <span aria-hidden className="relative z-10 grid h-[88px] w-[99px] shrink-0 place-items-center justify-end [--orb:76px] sm:h-[136px] sm:w-[153px] sm:[--orb:118px]">
-              <Orb mood="thinking" className="translate-x-[14%]" />
-            </span>
-          ) : scanPicture ? (
-            // The character and its prop, ending at the prop's tip (the classic wizard too). Every scan shares one canvas with
-            // the character at the same size and on the same baseline, so all of them match here. The ray to the pages is drawn below.
-            <span aria-hidden className="relative z-10 h-[88px] w-[99px] shrink-0 sm:h-[136px] sm:w-[153px]">
-              <img src={scanPicture} alt="" draggable={false} className="size-full object-contain object-right" />
-            </span>
-          ) : null}
+          {/* The character and its prop, ending at the prop's tip (the classic wizard too). Every scan shares one canvas with
+              the character at the same size and on the same baseline, so all of them match here. The ray to the pages is drawn below. */}
+          <span aria-hidden className="relative z-10 h-[88px] w-[99px] shrink-0 sm:h-[136px] sm:w-[153px]">
+            <img src={scanPicture} alt="" draggable={false} className="size-full object-contain object-right" />
+          </span>
           {/* The ray is drawn here, in the character's colour, and fades out before the first page: a cone that
-              widens from the prop (or the orb) to the pages' height, with small particles drifting along it. */}
+              widens from the prop to the pages' height, with small particles drifting along it. */}
           <span
             aria-hidden
             className="scan-beam relative -ml-1.5 mr-1.5 h-[76px] w-[26px] shrink-0 sm:mr-2 sm:h-[112px] sm:w-[64px]"
-            style={scan ? ({ "--scan-c": scan.color, "--scan-c-dark": scan.darkColor, "--scan-glint": scan.glint, "--scan-y": `${scan.tipY * 100}%` } as CSSProperties) : undefined}
+            style={{ "--scan-c": scan.color, "--scan-c-dark": scan.darkColor, "--scan-glint": scan.glint, "--scan-y": `${scan.tipY * 100}%` } as CSSProperties}
           >
             <span className="scan-beam-cone" />
-            {!serious && [0, 1, 2].map((i) => (
-              <span key={i} className={`scan-p scan-p-${particles}`} style={{ animationDelay: `${i * 0.6}s`, top: `calc(var(--scan-y, 50%) + ${(i - 1) * 9}%)` }}>
-                {particles === "notes" ? (i % 2 ? "♫" : "♪") : null}
+            {[0, 1, 2].map((i) => (
+              <span key={i} className={`scan-p scan-p-${scan.particles}`} style={{ animationDelay: `${i * 0.6}s`, top: `calc(var(--scan-y, 50%) + ${(i - 1) * 9}%)` }}>
+                {scan.particles === "notes" ? (i % 2 ? "♫" : "♪") : null}
               </span>
             ))}
           </span>

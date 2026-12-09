@@ -22,7 +22,7 @@ const HEAD_FIT = Math.min(HEAD_ZOOM, ...Object.values(LIVE).map(({ hello: h }) =
  * this, so a fix to a face reaches all of them. `head` zooms in on the hat and face, for small avatars.
  * Fills its box; decoration only (aria-hidden).
  */
-export function StillBuddy({ id, mood = "hello", head = false, talking, blink = true, className, style }: { id: Exclude<AssistantId, "orb">; mood?: BuddyMood; head?: boolean; /** Sets `data-talking`, for a talking bob in CSS. */ talking?: boolean; /** Blink now and then (off where many sit together, like the picker roster). */ blink?: boolean; className?: string; style?: CSSProperties }) {
+export function StillBuddy({ id, mood = "hello", head = false, talking, blink = true, className, style }: { id: AssistantId; mood?: BuddyMood; head?: boolean; /** Sets `data-talking`, for a talking bob in CSS. */ talking?: boolean; /** Blink now and then (off where many sit together, like the picker roster). */ blink?: boolean; className?: string; style?: CSSProperties }) {
   const svgRef = useRef<SVGSVGElement>(null)
   const live = LIVE[id]
   const { face, front } = livePictures(id)

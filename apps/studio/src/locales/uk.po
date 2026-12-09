@@ -1929,9 +1929,6 @@ msgstr "Додає потрібні таблиці. Те, що вже є, зал
 msgid "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 msgstr "Додає настанови універсального дизайну навчання (проста мова, клавіатура й клацання як альтернатива перетягуванню, оцінювання з aria-live, відгук не лише кольором). Вимкніть, щоб порівняти результат без цих настанов."
 
-msgid "ADT Assistant"
-msgstr "Помічник ADT"
-
 msgid "ADT Book"
 msgstr "Книга ADT"
 
@@ -2552,8 +2549,8 @@ msgstr "Дані про призначення"
 msgid "Assistant model saved"
 msgstr "Модель помічника збережено"
 
-msgid "assistant personality character classic nerdy emo rocker pop singer skater painter pirate calm light orb add book"
-msgstr "помічник характер персонаж класичний ботан емо рокер поп-співачка скейтер художник пірат спокійне світло куля додати книгу"
+msgid "assistant personality character classic nerdy emo rocker pop singer skater painter pirate karateka karate add book"
+msgstr "помічник характер персонаж класичний ботан емо рокер поп-співачка скейтер художник пірат каратист карате додати книгу"
 
 msgid "at least {storage}"
 msgstr "щонайменше {storage}"
@@ -3091,9 +3088,6 @@ msgstr "Врізка"
 
 msgid "Calls"
 msgstr "Виклики"
-
-msgid "Calm light"
-msgstr "Спокійне світло"
 
 msgid "Can I change it later?"
 msgstr "Чи можна змінити це пізніше?"
@@ -5908,6 +5902,9 @@ msgstr "Природність"
 msgid "FNDE-ready HTML5 package (.zip)"
 msgstr "Пакет HTML5 для FNDE (.zip)"
 
+msgid "Focused and disciplined"
+msgstr "Зосереджений і дисциплінований"
+
 msgid "Folder actions"
 msgstr "Дії з папкою"
 
@@ -6444,9 +6441,6 @@ msgstr "Хі-хі, лоскотно!"
 
 msgid "Height"
 msgstr "Висота"
-
-msgid "Hello, I'm ADT. Drop a PDF and I'll read it with you."
-msgstr "Вітаю, я ADT. Перетягніть PDF, і я прочитаю його разом з вами."
 
 msgid "Hello! I'm ADT. Hand me a PDF and I'll bring it to life."
 msgstr "Привіт! Я ADT. Дайте мені PDF, і я оживлю його."
@@ -7310,6 +7304,9 @@ msgstr "Розподіл"
 msgctxt "text align"
 msgid "Justify"
 msgstr "Вирівняти за шириною"
+
+msgid "Karateka"
+msgstr "Каратист"
 
 msgid "KB"
 msgstr "КБ"
@@ -8739,9 +8736,6 @@ msgstr "без змін"
 msgid "No changes flagged on this page"
 msgstr "На цій сторінці немає пунктів, що потребують змін"
 
-msgid "No character: a soft light and a neutral name"
-msgstr "Без персонажа: м'яке світло та нейтральна назва"
-
 msgid "No Cloudflare account to share from"
 msgstr "Немає облікового запису Cloudflare, з якого можна ділитися"
 
@@ -9789,6 +9783,9 @@ msgstr "або клацніть, щоб вибрати файли — TTF, OTF, 
 msgid "Or share on a new link with the choices above"
 msgstr "Або поділитися за новим посиланням із вибраними вище параметрами"
 
+msgid "Orange, with a white karate gi, a black belt and a red headband"
+msgstr "Помаранчевий, у білому кімоно для карате, з чорним поясом і червоною пов'язкою на голові"
+
 msgid "Ordering"
 msgstr "Упорядкування"
 
@@ -9816,6 +9813,9 @@ msgstr "Оригінальний PDF — {0}"
 
 msgid "os native system desktop banner background unfocused"
 msgstr "ос системні сповіщення робочий стіл банер фон неактивне вікно"
+
+msgid "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
+msgstr "Осу! Це ADT. Покажіть свій PDF, і пройдемо його рух за рухом."
 
 msgid "Other"
 msgstr "Інше"
@@ -10905,9 +10905,6 @@ msgstr "У черзі"
 
 msgid "Quick fill"
 msgstr "Швидке заповнення"
-
-msgid "Quiet and neutral"
-msgstr "Тихий і нейтральний"
 
 msgid "Quit anyway"
 msgstr "Усе одно вийти"

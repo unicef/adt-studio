@@ -71,7 +71,7 @@ export interface LiveChar {
 const EYES: [string, string, string] = ["#3a180c", "#2e1209", "#250d05"]
 
 /** Every character's live face, and where it sits on the 768 px faceless hello painting. */
-export const LIVE: Record<Exclude<AssistantId, "orb">, LiveChar> = {
+export const LIVE: Record<AssistantId, LiveChar> = {
   wizard: { eyes: ["#4a2718", "#432316", "#341709"], hello: { size: 768, top: 253, x: 398, y: 574.4, s: 1.3, r: -8.5, eye: [14.6, 19.3], eyeRot: -3.9 } },
   nerdy: {
     glasses: true,
@@ -84,6 +84,7 @@ export const LIVE: Record<Exclude<AssistantId, "orb">, LiveChar> = {
   skater: { eyes: EYES, hello: { size: 768, top: 214, x: 416.1, y: 547.9, s: 1.3, r: -8.7, eye: [16.5, 21.5] } },
   painter: { eyes: EYES, hello: { size: 768, top: 247, x: 405.6, y: 527, s: 1.3, r: 0.6, eye: [16.5, 21.5] } },
   pirate: { eyes: EYES, hello: { size: 768, top: 214, x: 415.1, y: 528.0, s: 1.3, r: -4, eye: [16.5, 21.5] } },
+  karateka: { eyes: EYES, hello: { size: 768, top: 192, x: 407.3, y: 476.4, s: 1.3, r: 3.4, eye: [16.5, 21.5] } },
 }
 
 const C = { eye: "#432316", pupil: "#2c1309", brow: "#38180d", mouth: "#432316", tongue: "#f98e6a", cheek: "#f5c3a3", hl: "#fffdf6", frame: "#1f1b1a" }
@@ -333,7 +334,7 @@ export class Face {
 }
 
 /** The faceless painting, and the layer drawn over the face when the character has one (hair, a hat rim). */
-export function livePictures(id: Exclude<AssistantId, "orb">): { face: string; front: string | null } {
+export function livePictures(id: AssistantId): { face: string; front: string | null } {
   const dir = `/add-book/assistants/${id}`
   return { face: `${dir}/hello-face.webp`, front: LIVE[id].front ? `${dir}/hello-front.webp` : null }
 }

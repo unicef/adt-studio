@@ -6,7 +6,6 @@ import { ASSISTANT_IDS, useAssistantPrefs, type AssistantId } from "@/hooks/use-
 import { assistantOption } from "../assistants"
 import { StillBuddy } from "../live/StillBuddy"
 import { LiveBuddy, useGreeting } from "../live/LiveBuddy"
-import { Orb } from "../Orb"
 import { LOOKS } from "./looks"
 import { SpotBubble } from "./SpotBubble"
 import { useJustPicked } from "./useJustPicked"
@@ -43,8 +42,6 @@ function cursorPath(w: number, h: number) {
   return `M${s},${s + r} A${r},${r} 0 0 1 ${s + r},${s} L${w - s - c},${s} L${w - s},${s + c} L${w - s},${h - s - r} A${r},${r} 0 0 1 ${w - s - r},${h - s} L${s + r},${h - s} A${r},${r} 0 0 1 ${s},${h - s - r} Z`
 }
 
-/** The personalities on the roster, the calm light last. */
-const ROSTER: AssistantId[] = [...ASSISTANT_IDS.filter((id) => id !== "orb"), "orb"]
 
 /**
  * Pick ADT's personality: a card on the left with the picked one big and live (greeting, "Your ADT"
@@ -67,7 +64,7 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
   usePreloadPoses()
   const current = prefs.assistant
   const greet = useGreeting(current, `${current}-${pick?.n ?? 0}`)
-  const all = ROSTER
+  const all = ASSISTANT_IDS
   const name = (id: AssistantId) => i18n._(assistantOption(id).label)
   const accent = LOOKS[current].accent
 
@@ -185,13 +182,13 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
           )}
           {leaving && (
             <div key={`out-${leaving.n}`} aria-hidden className="ap-poof-out absolute inset-0 grid place-items-center">
-              {leaving.id === "orb" ? <Orb size={104} still /> : <StillBuddy id={leaving.id} blink={false} className="size-[170px]" />}
+              <StillBuddy id={leaving.id} blink={false} className="size-[170px]" />
             </div>
           )}
           <div key={`in-${fx}`} className={cn("relative z-[1]", fx > 0 && "ap-poof-in")}>
             {paused ? (
               <div aria-hidden className="grid size-[170px] place-items-center">
-                {current === "orb" ? <Orb size={104} still /> : <StillBuddy id={current} className="size-full" />}
+                <StillBuddy id={current} className="size-full" />
               </div>
             ) : (
               <LiveBuddy key={`${current}-${pick?.n ?? 0}`} id={current} size={170} phase={greet.phase} beat={greet.shown} onPoke={greet.poke} />
@@ -258,7 +255,7 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
                 <span aria-hidden className="ap-tile-edge" />
                 <span aria-hidden className="ap-tile-fill" />
                 <span aria-hidden className="relative grid min-h-0 w-full flex-1 place-items-center">
-                  {id === "orb" ? <span className="grid aspect-square h-full max-h-[78px] place-items-center self-end [--orb:min(44px,80%)]"><Orb still /></span> : <StillBuddy id={id} blink={false} className="pointer-events-none aspect-square h-full max-h-[78px] self-end" />}
+                  <StillBuddy id={id} blink={false} className="pointer-events-none aspect-square h-full max-h-[78px] self-end" />
                 </span>
                 <span aria-hidden className="ap-tile-name relative mt-1 line-clamp-2 w-full text-center text-[12px] leading-tight text-[var(--ap-fg)]">
                   {name(id)}

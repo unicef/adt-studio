@@ -19,10 +19,10 @@ const LABELS: Record<AssistantId, Omit<AssistantOption, "id">> = {
   skater: { label: msg`Skater`, look: msg`Periwinkle, with a beanie and a skateboard` },
   painter: { label: msg`Painter`, look: msg`Yellow, with a paint-splashed apron and a palette` },
   pirate: { label: msg`Pirate`, look: msg`Brown and gold, with a parrot and a peg leg` },
-  orb: { label: msg`Calm light`, look: msg`No character: a soft light and a neutral name` },
+  karateka: { label: msg`Karateka`, look: msg`Orange, with a white karate gi, a black belt and a red headband` },
 }
 
-/** The choices, in picker order (the classic wizard first, the calm light last). */
+/** The choices, in picker order (the classic wizard first). */
 export const ASSISTANT_OPTIONS: AssistantOption[] = ASSISTANT_IDS.map((id) => ({ id, ...LABELS[id] }))
 
 /** A scene with a prop: the reading card's scan, or one of Add Book's three step pictures. */
@@ -46,28 +46,28 @@ export interface AssistantScan {
 }
 
 /** Each character's scan and step scenes. */
-const SCANS: Record<Exclude<AssistantId, "orb">, AssistantScan> = {
+const SCANS: Record<AssistantId, AssistantScan> = {
   wizard: { particles: "sparks", color: "var(--brand-400)", darkColor: "var(--brand-700)", glint: "#f5b83d", tipY: 0.641 },
   nerdy: { particles: "pixels", color: "#3fbf5a", darkColor: "#5fd47a", glint: "#2fa84a", tipY: 0.558 },
   emo: { particles: "sparks", color: "#9b6bff", darkColor: "#8a5cf0", glint: "#b48cff", tipY: 0.701 },
   rocker: { particles: "notes", color: "#e8453c", darkColor: "#ff6b5e", glint: "#f0a020", tipY: 0.525 },
-  pirate: { particles: "sparks", color: "#d9a43a", darkColor: "#e8b84f", glint: "#f5b83d", tipY: 0.699 },
-  singer: { particles: "notes", color: "#7cc3e8", darkColor: "#9fd6f2", glint: "#4aa3d6", tipY: 0.566 },
-  skater: { particles: "sparks", color: "#7f7cf0", darkColor: "#9d9bff", glint: "#f5c518", tipY: 0.433 },
-  painter: { particles: "drops", color: "#f2b705", darkColor: "#ffc93a", glint: "#f2b705", tipY: 0.485 },
+  pirate: { particles: "sparks", color: "#d9a43a", darkColor: "#e8b84f", glint: "#f5b83d", tipY: 0.724 },
+  singer: { particles: "notes", color: "#7cc3e8", darkColor: "#9fd6f2", glint: "#4aa3d6", tipY: 0.502 },
+  skater: { particles: "sparks", color: "#7f7cf0", darkColor: "#9d9bff", glint: "#f5c518", tipY: 0.488 },
+  painter: { particles: "drops", color: "#f2b705", darkColor: "#ffc93a", glint: "#f2b705", tipY: 0.53 },
+  karateka: { particles: "sparks", color: "#f58a1f", darkColor: "#ff9d3d", glint: "#e8453c", tipY: 0.658 },
 }
 
-/** How `id` scans, or null when it has no scan scene. */
-export function assistantScan(id: AssistantId): AssistantScan | null {
-  return id === "orb" ? null : SCANS[id]
+/** How `id` scans. */
+export function assistantScan(id: AssistantId): AssistantScan {
+  return SCANS[id]
 }
 
 /**
- * Where a character's scene lives, or null when it has none (screens then show its live face). The classic
- * wizard keeps today's files; the others sit beside their poses. Each step uses a different prop.
+ * Where a character's scene lives. The classic wizard keeps today's files; the others sit beside their poses.
+ * Each step uses a different prop.
  */
-export function assistantScene(id: AssistantId, scene: AssistantScene): string | null {
-  if (id === "orb") return null
+export function assistantScene(id: AssistantId, scene: AssistantScene): string {
   if (id === "wizard") return scene === "scan" ? "/add-book/wizard-scan.png" : `/add-book/${scene}-wizard.png`
   return `/add-book/assistants/${id}/${scene}.webp`
 }

@@ -4,7 +4,6 @@ import { useLingui } from "@lingui/react"
 import type { MessageDescriptor } from "@lingui/core"
 import { cn } from "@/lib/utils"
 import type { AssistantId } from "@/hooks/use-assistant-prefs"
-import { Orb } from "../Orb"
 import { EXPR, Face, LIVE, MOUTHS, livePictures } from "./face"
 import "./live.css"
 
@@ -18,7 +17,7 @@ const GREETINGS: Record<AssistantId, MessageDescriptor> = {
   skater: msg`Yo, ADT here. Roll in a PDF and let's ride.`,
   painter: msg`Hello! I'm ADT. Hand me a PDF and I'll bring it to life.`,
   pirate: msg`Ahoy! ADT at yer service. Got a PDF? Let's find the treasure.`,
-  orb: msg`Hello, I'm ADT. Drop a PDF and I'll read it with you.`,
+  karateka: msg`Osu! ADT here. Show me your PDF and we'll take it one move at a time.`,
 }
 /** What it says when you poke it. */
 const GIGGLES = [msg`Hehe, that tickles!`, msg`Hi again!`, msg`Boop!`]
@@ -93,11 +92,11 @@ if (typeof window !== "undefined") {
 /**
  * A character that feels alive: its hello painting with a live face on top. It eases between
  * expressions, blinks every few seconds, looks toward the pointer, and its mouth moves while
- * `phase` is "talk" (one shape per word, `beat`). The calm light is the orb instead. Decoration (aria-hidden); clicks go to `onPoke`.
+ * `phase` is "talk" (one shape per word, `beat`). Decoration (aria-hidden); clicks go to `onPoke`.
  */
 export function LiveBuddy({ id, size, phase = "idle", beat = 0, onPoke, className }: { id: AssistantId; size: number; phase?: GreetPhase; beat?: number; onPoke?: () => void; className?: string }) {
-  const live = id === "orb" ? null : LIVE[id]
-  const pictures = id === "orb" ? null : livePictures(id)
+  const live = LIVE[id]
+  const pictures = livePictures(id)
   const svgRef = useRef<SVGSVGElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const faceRef = useRef<{ face: Face; update: () => void } | null>(null)
@@ -106,7 +105,7 @@ export function LiveBuddy({ id, size, phase = "idle", beat = 0, onPoke, classNam
 
   useEffect(() => {
     const svg = svgRef.current
-    if (!live || !svg) return
+    if (!svg) return
     svg.replaceChildren()
     const face = new Face(svg, live)
     const entry = {
@@ -172,17 +171,9 @@ export function LiveBuddy({ id, size, phase = "idle", beat = 0, onPoke, classNam
       style={{ width: size, height: size }}
     >
       <div className="lb-body absolute inset-0">
-        {!live || !pictures ? (
-          <div className="grid size-full place-items-center">
-            <Orb mood={phase === "talk" ? "talking" : "idle"} size={Math.round(size * 0.6)} />
-          </div>
-        ) : (
-          <>
-            <img src={pictures.face} alt="" draggable={false} className="absolute inset-0 size-full object-contain" />
-            <svg ref={svgRef} className="absolute inset-0 size-full" />
-            {pictures.front && <img src={pictures.front} alt="" draggable={false} className="absolute inset-0 size-full object-contain" />}
-          </>
-        )}
+        <img src={pictures.face} alt="" draggable={false} className="absolute inset-0 size-full object-contain" />
+        <svg ref={svgRef} className="absolute inset-0 size-full" />
+        {pictures.front && <img src={pictures.front} alt="" draggable={false} className="absolute inset-0 size-full object-contain" />}
       </div>
     </div>
   )

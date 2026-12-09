@@ -1930,9 +1930,6 @@ msgstr "Ajoute les tables nécessaires. Tout ce qui est déjà là est laissé t
 msgid "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 msgstr "Ajoute des recommandations de Conception Universelle de l'Apprentissage (langage clair, alternative au glisser-déposer par clavier et clic, retour de correction via aria-live, pas de retour uniquement par la couleur). Désactivez pour comparer le résultat sans cette orientation."
 
-msgid "ADT Assistant"
-msgstr "Assistant ADT"
-
 msgid "ADT Book"
 msgstr "ADT Livre"
 
@@ -2553,8 +2550,8 @@ msgstr "Preuves d’attribution"
 msgid "Assistant model saved"
 msgstr "Modèle de l'assistant enregistré"
 
-msgid "assistant personality character classic nerdy emo rocker pop singer skater painter pirate calm light orb add book"
-msgstr "assistant personnalité personnage classique geek emo rockeur chanteuse pop skateur peintre pirate lumière calme orbe ajouter un livre"
+msgid "assistant personality character classic nerdy emo rocker pop singer skater painter pirate karateka karate add book"
+msgstr "assistant personnalité personnage classique geek emo rockeur chanteuse pop skateur peintre pirate karatéka karaté ajouter un livre"
 
 msgid "at least {storage}"
 msgstr "au moins {storage}"
@@ -3092,9 +3089,6 @@ msgstr "Encadré"
 
 msgid "Calls"
 msgstr "Appels"
-
-msgid "Calm light"
-msgstr "Lumière calme"
 
 msgid "Can I change it later?"
 msgstr "Puis-je la changer plus tard ?"
@@ -5909,6 +5903,9 @@ msgstr "Fluidité"
 msgid "FNDE-ready HTML5 package (.zip)"
 msgstr "Paquet HTML5 prêt pour le FNDE (.zip)"
 
+msgid "Focused and disciplined"
+msgstr "Concentré et discipliné"
+
 msgid "Folder actions"
 msgstr "Actions du dossier"
 
@@ -6445,9 +6442,6 @@ msgstr "Hihi, ça chatouille !"
 
 msgid "Height"
 msgstr "Hauteur"
-
-msgid "Hello, I'm ADT. Drop a PDF and I'll read it with you."
-msgstr "Bonjour, je suis ADT. Dépose un PDF et je le lirai avec toi."
 
 msgid "Hello! I'm ADT. Hand me a PDF and I'll bring it to life."
 msgstr "Bonjour ! Je suis ADT. Donne-moi un PDF et je lui donnerai vie."
@@ -7311,6 +7305,9 @@ msgstr "Répartition"
 msgctxt "text align"
 msgid "Justify"
 msgstr "Justifier"
+
+msgid "Karateka"
+msgstr "Karatéka"
 
 msgid "KB"
 msgstr "KB"
@@ -8740,9 +8737,6 @@ msgstr "aucune modification"
 msgid "No changes flagged on this page"
 msgstr "Aucune modification signalée sur cette page"
 
-msgid "No character: a soft light and a neutral name"
-msgstr "Pas de personnage : une lumière douce et un nom neutre"
-
 msgid "No Cloudflare account to share from"
 msgstr "Aucun compte Cloudflare depuis lequel partager"
 
@@ -9790,6 +9784,9 @@ msgstr "ou cliquez pour parcourir — TTF, OTF, WOFF, WOFF2 (max 15 Mo)"
 msgid "Or share on a new link with the choices above"
 msgstr "Ou partagez sur un nouveau lien avec les choix ci-dessus"
 
+msgid "Orange, with a white karate gi, a black belt and a red headband"
+msgstr "Orange, avec un kimono de karaté blanc, une ceinture noire et un bandeau rouge"
+
 msgid "Ordering"
 msgstr "Mise en ordre"
 
@@ -9817,6 +9814,9 @@ msgstr "PDF d'origine - {0}"
 
 msgid "os native system desktop banner background unfocused"
 msgstr "os natif système bureau bannière arrière-plan hors focus"
+
+msgid "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
+msgstr "Osu ! Ici ADT. Montre-moi ton PDF et on avance un mouvement à la fois."
 
 msgid "Other"
 msgstr "Autre"
@@ -10906,9 +10906,6 @@ msgstr "En file d'attente"
 
 msgid "Quick fill"
 msgstr "Remplissage rapide"
-
-msgid "Quiet and neutral"
-msgstr "Calme et neutre"
 
 msgid "Quit anyway"
 msgstr "Quitter quand même"

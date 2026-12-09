@@ -18,7 +18,7 @@ const NAMES: Record<AssistantId, string> = {
   skater: "Skater",
   painter: "Painter",
   pirate: "Pirate",
-  orb: "Calm light",
+  karateka: "Karateka",
 }
 
 const CONTROLS: LabControl[] = [

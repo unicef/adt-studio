@@ -8,8 +8,7 @@ import { BetaTag } from "../core/BetaTag"
 import { Illustration } from "../core/Illustration"
 import { usePageScale } from "../core/usePageScale"
 import { useWide } from "../auto/guided/layout/useWide"
-import { Orb } from "../auto/guided/shared/Orb"
-import { useAssistantId } from "../auto/guided/shared/useSerious"
+import { useAssistantId } from "../auto/guided/shared/useAssistantId"
 import { StillBuddy } from "../auto/guided/shared/live/StillBuddy"
 import "../core/look.css"
 
@@ -122,7 +121,7 @@ export function ModeChoice({ onAuto, onManual, entrance = true }: { onAuto: () =
               picked={picked === "auto"}
               index={1}
               suggested
-              artNode={assistant === "orb" ? <span className="grid h-full w-full place-items-center"><Orb size={104} /></span> : <StillBuddy id={assistant} className="h-full w-full" />}
+              artNode={<StillBuddy id={assistant} className="h-full w-full" />}
               fallback={<Sparkles className="size-10 text-brand-500" />}
               title={<Trans>With the assistant</Trans>}
               tag={<BetaTag quiet />}

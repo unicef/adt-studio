@@ -1928,9 +1928,6 @@ msgstr "Adds the tables it needs. Anything already there is left alone."
 msgid "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 msgstr "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 
-msgid "ADT Assistant"
-msgstr "ADT Assistant"
-
 msgid "ADT Book"
 msgstr "ADT Book"
 
@@ -2551,8 +2548,8 @@ msgstr "Assignment evidence"
 msgid "Assistant model saved"
 msgstr "Assistant model saved"
 
-msgid "assistant personality character classic nerdy emo rocker pop singer skater painter pirate calm light orb add book"
-msgstr "assistant personality character classic nerdy emo rocker pop singer skater painter pirate calm light orb add book"
+msgid "assistant personality character classic nerdy emo rocker pop singer skater painter pirate karateka karate add book"
+msgstr "assistant personality character classic nerdy emo rocker pop singer skater painter pirate karateka karate add book"
 
 msgid "at least {storage}"
 msgstr "at least {storage}"
@@ -3090,9 +3087,6 @@ msgstr "Callout"
 
 msgid "Calls"
 msgstr "Calls"
-
-msgid "Calm light"
-msgstr "Calm light"
 
 msgid "Can I change it later?"
 msgstr "Can I change it later?"
@@ -5907,6 +5901,9 @@ msgstr "Fluency"
 msgid "FNDE-ready HTML5 package (.zip)"
 msgstr "FNDE-ready HTML5 package (.zip)"
 
+msgid "Focused and disciplined"
+msgstr "Focused and disciplined"
+
 msgid "Folder actions"
 msgstr "Folder actions"
 
@@ -6443,9 +6440,6 @@ msgstr "Hehe, that tickles!"
 
 msgid "Height"
 msgstr "Height"
-
-msgid "Hello, I'm ADT. Drop a PDF and I'll read it with you."
-msgstr "Hello, I'm ADT. Drop a PDF and I'll read it with you."
 
 msgid "Hello! I'm ADT. Hand me a PDF and I'll bring it to life."
 msgstr "Hello! I'm ADT. Hand me a PDF and I'll bring it to life."
@@ -7309,6 +7303,9 @@ msgstr "Justify"
 msgctxt "text align"
 msgid "Justify"
 msgstr "Justify"
+
+msgid "Karateka"
+msgstr "Karateka"
 
 msgid "KB"
 msgstr "KB"
@@ -8738,9 +8735,6 @@ msgstr "no changes"
 msgid "No changes flagged on this page"
 msgstr "No changes flagged on this page"
 
-msgid "No character: a soft light and a neutral name"
-msgstr "No character: a soft light and a neutral name"
-
 msgid "No Cloudflare account to share from"
 msgstr "No Cloudflare account to share from"
 
@@ -9788,6 +9782,9 @@ msgstr "or click to browse — TTF, OTF, WOFF, WOFF2 (max 15 MB)"
 msgid "Or share on a new link with the choices above"
 msgstr "Or share on a new link with the choices above"
 
+msgid "Orange, with a white karate gi, a black belt and a red headband"
+msgstr "Orange, with a white karate gi, a black belt and a red headband"
+
 msgid "Ordering"
 msgstr "Ordering"
 
@@ -9815,6 +9812,9 @@ msgstr "Original PDF - {0}"
 
 msgid "os native system desktop banner background unfocused"
 msgstr "os native system desktop banner background unfocused"
+
+msgid "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
+msgstr "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
 
 msgid "Other"
 msgstr "Other"
@@ -10904,9 +10904,6 @@ msgstr "Queued"
 
 msgid "Quick fill"
 msgstr "Quick fill"
-
-msgid "Quiet and neutral"
-msgstr "Quiet and neutral"
 
 msgid "Quit anyway"
 msgstr "Quit anyway"

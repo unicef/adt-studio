@@ -3,7 +3,7 @@ import { setAssistantPrefs, useAssistantPrefs, type AssistantId } from "@/hooks/
 
 /**
  * A pick the person just made: which assistant, and a count that goes up with every pick. The
- * tile and the preview key their one-off reaction (a hop, sparkles, the calm light's glow) on
+ * tile and the preview key their one-off reaction (a hop, sparkles) on
  * `n`, so it plays once per real pick and never on a re-render, on mount, or when the assistant
  * changes some other way (another window, Add Book's top bar).
  */

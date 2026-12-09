@@ -1,19 +1,17 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { prefersReducedMotion } from "@/lib/utils"
-import { useSerious } from "../shared/useSerious"
 
 const COLORS = ["var(--brand-400)", "var(--brand-600)", "#fbbf24", "#34d399", "#f472b6", "#a78bfa"]
 
-/** No burst with reduced motion, or in serious mode. */
+/** No burst with reduced motion. */
 export function Confetti({ on, count = 18, spread = 110 }: { on: boolean; count?: number; spread?: number }) {
-  const serious = useSerious()
   const was = useRef(on)
   const [burst, setBurst] = useState(0)
   useEffect(() => {
-    if (on && !was.current && !prefersReducedMotion() && !serious) setBurst((b) => b + 1)
+    if (on && !was.current && !prefersReducedMotion()) setBurst((b) => b + 1)
     was.current = on
-  }, [on, serious])
-  if (!burst || serious) return null
+  }, [on])
+  if (!burst) return null
   return (
     <span key={burst} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-0">
       {Array.from({ length: count }, (_, i) => {

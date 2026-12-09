@@ -89,9 +89,7 @@
 }
 
 /* Idle motion stops after 5 s; Pause stops everything at once. */
-.ap-root[data-still] .lb-body,
-.ap-root[data-still] .gd-orb,
-.ap-root[data-still] .gd-orb * { animation: none !important; }
+.ap-root[data-still] .lb-body { animation: none !important; }
 .ap-root[data-paused] *,
 .ap-root[data-paused] *::before,
 .ap-root[data-paused] *::after { animation: none !important; transition: none !important; }
