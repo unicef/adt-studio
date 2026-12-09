@@ -670,12 +670,15 @@ export function createAdtPreviewRoutes(
 
     // Auto-build the runtime bundle on-the-fly if it's missing OR stale
     // relative to apps/adt-runtime/src (dev mode). Normally pre-built by
-    // `pnpm --filter @adt/api bundle`. Skip in packaged mode
-    // (ADT_RESOURCES_ZIP) where esbuild isn't available inside the pkg'd binary.
-    if (
-      (assetPath === "base.bundle.min.js" || assetPath === "base.bundle.local.js") &&
-      !process.env.ADT_RESOURCES_ZIP
-    ) {
+    // `pnpm --filter @adt/api bundle`.
+    //
+    // The build script decides whether a build is possible at all: packaged
+    // apps do not ship `build.config.mjs`, so this is a no-op there even
+    // though esbuild is unavailable inside the binary. It must not be gated on
+    // ADT_RESOURCES_ZIP — Electron sets that variable on every start, dev
+    // included, where both the script and esbuild are present, so desktop dev
+    // would keep serving a stale bundle (#1319).
+    if (assetPath === "base.bundle.min.js" || assetPath === "base.bundle.local.js") {
       const buildScript = path.resolve(webAssetsDir, "../../apps/adt-runtime/build.config.mjs")
       if (fs.existsSync(buildScript)) {
         const bundleMtime = fs.existsSync(resolved) ? fs.statSync(resolved).mtimeMs : 0
