@@ -597,6 +597,9 @@ msgstr "{count, plural, =1 {багаторядкове поле} one {# бага
 msgid "{count, plural, one {a text field} other {# text fields}}"
 msgstr "{count, plural, =1 {текстове поле} one {# текстове поле} few {# текстові поля} many {# текстових полів} other {# текстового поля}}"
 
+msgid "{count, plural, one {Keep the page layout edited outside Studio (# page)} other {Keep page layouts edited outside Studio (# pages)}}"
+msgstr "{count, plural, one {Зберегти макет сторінки, змінений поза Studio (# сторінка)} few {Зберегти макети сторінок, змінені поза Studio (# сторінки)} many {Зберегти макети сторінок, змінені поза Studio (# сторінок)} other {Зберегти макети сторінок, змінені поза Studio (# сторінки)}}"
+
 msgid "{count, plural, one {Only that page is converted.} other {Only those # pages are converted.}}"
 msgstr "{count, plural, =1 {Буде конвертовано лише цю сторінку.} one {Буде конвертовано лише # сторінку.} few {Буде конвертовано лише ці # сторінки.} many {Буде конвертовано лише ці # сторінок.} other {Буде конвертовано лише ці # сторінки.}}"
 
@@ -16264,6 +16267,9 @@ msgstr "Підтримка багатьох мов і нейронні голо�
 
 msgid "Width"
 msgstr "Ширина"
+
+msgid "Width, padding and background. When off, these edits aren’t kept."
+msgstr "Ширина, відступи й фон. Якщо вимкнено, ці зміни не зберігаються."
 
 msgid "Will be discarded"
 msgstr "Буде видалено"
