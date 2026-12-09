@@ -19,7 +19,7 @@ const LABELS: Record<AssistantId, Omit<AssistantOption, "id">> = {
   skater: { label: msg`Skater`, look: msg`Periwinkle, with a beanie and a skateboard` },
   painter: { label: msg`Painter`, look: msg`Yellow, with a paint-splashed apron and a palette` },
   pirate: { label: msg`Pirate`, look: msg`Brown and gold, with a parrot and a peg leg` },
-  karateka: { label: msg`Karateka`, look: msg`Orange, with a white karate gi, a black belt and a red headband` },
+  karateka: { label: msg`Karateka`, look: msg`Pearl grey, with a black gi trimmed in red, a black belt and a white headband` },
 }
 
 /** The choices, in picker order (the classic wizard first). */
@@ -55,7 +55,7 @@ const SCANS: Record<AssistantId, AssistantScan> = {
   singer: { particles: "notes", color: "#7cc3e8", darkColor: "#9fd6f2", glint: "#4aa3d6", tipY: 0.502 },
   skater: { particles: "sparks", color: "#7f7cf0", darkColor: "#9d9bff", glint: "#f5c518", tipY: 0.488 },
   painter: { particles: "drops", color: "#f2b705", darkColor: "#ffc93a", glint: "#f2b705", tipY: 0.53 },
-  karateka: { particles: "sparks", color: "#f58a1f", darkColor: "#ff9d3d", glint: "#e8453c", tipY: 0.658 },
+  karateka: { particles: "sparks", color: "#d93644", darkColor: "#ff5c66", glint: "#f5c542", tipY: 0.662 },
 }
 
 /** How `id` scans. */

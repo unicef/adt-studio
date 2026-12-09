@@ -9782,9 +9782,6 @@ msgstr "ou clique para procurar — TTF, OTF, WOFF, WOFF2 (máx. 15 MB)"
 msgid "Or share on a new link with the choices above"
 msgstr "Ou compartilhe em um novo link com as opções acima"
 
-msgid "Orange, with a white karate gi, a black belt and a red headband"
-msgstr "Laranja, com quimono branco de caratê, faixa preta e uma bandana vermelha"
-
 msgid "Ordering"
 msgstr "Ordenação"
 
@@ -10307,6 +10304,9 @@ msgstr "Prévia da página {pageLabel} do PDF"
 
 msgid "PDF page {pageNumber} preview"
 msgstr "Prévia da página {pageNumber} do PDF"
+
+msgid "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
+msgstr "Cinza-pérola, com quimono preto com detalhes vermelhos, faixa preta e uma bandana branca"
 
 msgid "Pencil Sketch"
 msgstr "Desenho a lápis"

@@ -9782,9 +9782,6 @@ msgstr "or click to browse — TTF, OTF, WOFF, WOFF2 (max 15 MB)"
 msgid "Or share on a new link with the choices above"
 msgstr "Or share on a new link with the choices above"
 
-msgid "Orange, with a white karate gi, a black belt and a red headband"
-msgstr "Orange, with a white karate gi, a black belt and a red headband"
-
 msgid "Ordering"
 msgstr "Ordering"
 
@@ -10307,6 +10304,9 @@ msgstr "PDF page {pageLabel} preview"
 
 msgid "PDF page {pageNumber} preview"
 msgstr "PDF page {pageNumber} preview"
+
+msgid "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
+msgstr "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
 
 msgid "Pencil Sketch"
 msgstr "Pencil Sketch"

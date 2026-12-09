@@ -9783,9 +9783,6 @@ msgstr "або клацніть, щоб вибрати файли — TTF, OTF, 
 msgid "Or share on a new link with the choices above"
 msgstr "Або поділитися за новим посиланням із вибраними вище параметрами"
 
-msgid "Orange, with a white karate gi, a black belt and a red headband"
-msgstr "Помаранчевий, у білому кімоно для карате, з чорним поясом і червоною пов'язкою на голові"
-
 msgid "Ordering"
 msgstr "Упорядкування"
 
@@ -10308,6 +10305,9 @@ msgstr "Перегляд сторінки {pageLabel} з PDF"
 
 msgid "PDF page {pageNumber} preview"
 msgstr "Перегляд сторінки {pageNumber} з PDF"
+
+msgid "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
+msgstr "Перламутрово-сірий, у чорному кімоно з червоним кантом, з чорним поясом і білою пов'язкою на голові"
 
 msgid "Pencil Sketch"
 msgstr "Ескіз олівцем"

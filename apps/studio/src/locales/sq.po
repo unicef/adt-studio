@@ -9784,9 +9784,6 @@ msgstr "ose kliko për të shfletuar — TTF, OTF, WOFF, WOFF2 (maks. 15 MB)"
 msgid "Or share on a new link with the choices above"
 msgstr "Ose ndajeni në një lidhje të re me zgjedhjet më sipër"
 
-msgid "Orange, with a white karate gi, a black belt and a red headband"
-msgstr "Portokalli, me një kimono të bardhë karateje, rrip të zi dhe shirit të kuq në kokë"
-
 msgid "Ordering"
 msgstr "Radhitje"
 
@@ -10309,6 +10306,9 @@ msgstr "Pamja paraprake e faqes PDF {pageLabel}"
 
 msgid "PDF page {pageNumber} preview"
 msgstr "Pamja paraprake e faqes {pageNumber} të PDF-së"
+
+msgid "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
+msgstr "Gri perle, me një kimono të zezë me buzë të kuqe, rrip të zi dhe shirit të bardhë në kokë"
 
 msgid "Pencil Sketch"
 msgstr "Skicë me Laps"
