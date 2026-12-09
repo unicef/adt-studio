@@ -83,6 +83,14 @@ beforeEach(() => {
   })
 })
 
+/** The step completed and its completion event carries no warning and no message. */
+function expectCompletionWithoutWarnings(events: ProgressEvent[], step: string): void {
+  const completion = events.find((event) => event.type === "step-complete" && event.step === step)
+  expect(completion).toBeDefined()
+  expect(completion).not.toHaveProperty("warnings")
+  expect(completion && "message" in completion ? completion.message : undefined).toBeUndefined()
+}
+
 function pngBuffer(): Buffer {
   return Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAGCAYAAADkOT91AAAAH0lEQVR4AV3BwREAMAiAMMr+O1ufHsmbxSEhISEh8QGPSwQIxMxWxQAAAABJRU5ErkJggg==",
@@ -721,7 +729,8 @@ describe("createStageRunner page direction", () => {
       expect(events).toContainEqual(expect.objectContaining({
         type: "step-complete",
         step: "web-rendering",
-        message: "Completed — 1 page(s) skipped",
+        message: "Completed with 1 page(s) skipped: pg002.",
+        warnings: [{ kind: "pages-skipped", count: 1, pageIds: ["pg002"] }],
         outputComplete: true,
       }))
       const afterStoryboard = createBookStorage("skip-sectioning", booksDir)
@@ -1134,7 +1143,8 @@ describe("createStageRunner storyboard render-only", () => {
     expect(events).toContainEqual(expect.objectContaining({
       type: "step-complete",
       step: "web-rendering",
-      message: "Completed — 1 page(s) skipped",
+      message: "Completed with 1 page(s) skipped: pg001.",
+      warnings: [{ kind: "pages-skipped", count: 1, pageIds: ["pg001"] }],
     }))
     expect(skips.listeners.size).toBe(0)
   })
@@ -1152,7 +1162,8 @@ describe("createStageRunner storyboard render-only", () => {
     expect(events).toContainEqual(expect.objectContaining({
       type: "step-complete",
       step: "web-rendering",
-      message: "Completed — 1 page(s) skipped",
+      message: "Completed with 1 page(s) skipped: pg001.",
+      warnings: [{ kind: "pages-skipped", count: 1, pageIds: ["pg001"] }],
     }))
   })
 
@@ -1203,7 +1214,7 @@ describe("createStageRunner storyboard render-only", () => {
       expect(firstPageAttempts).toBe(2)
       expect(rendering).not.toBeNull()
       expect(decisions.getSkippedPages(label)).toEqual([])
-      expect(events).toContainEqual(expect.objectContaining({ type: "step-complete", step: "web-rendering", message: undefined }))
+      expectCompletionWithoutWarnings(events, "web-rendering")
     } finally {
       releaseSecondPage()
       renderPageMock.mockImplementation(async () => ({ sections: [] }))
@@ -1272,6 +1283,95 @@ describe("createStageRunner storyboard render-only", () => {
     }
   })
 
+  // A retry run renders only the retried pages. Its warning must still name the
+  // pages that stay skipped, or a partial retry hides them (AC-30).
+  async function retrySkippedPage(label: string, retrySkips: RunOptions["pageSkips"]) {
+    const skips = createPageSkips()
+    skips.skip("pg002")
+    skips.skip("pg003")
+    const first = await runStoryboard(label, skips.pageSkips, {}, 3)
+    expect(first.skippedPageIds).toEqual(["pg002", "pg003"])
+
+    renderPageMock.mockClear()
+    const events: ProgressEvent[] = []
+    await createStageRunner().run(
+      label,
+      {
+        booksDir: first.booksDir,
+        credentials: { openai: { apiKey: "sk-test" } },
+        promptsDir: first.promptsDir,
+        configPath: first.configPath,
+        fromStage: "storyboard",
+        toStage: "storyboard",
+        restorePageIds: ["pg003"],
+        pageSkips: retrySkips,
+      },
+      { emit: (event) => events.push(event) },
+    )
+    const storage = createBookStorage(label, first.booksDir)
+    try {
+      return {
+        completion: events.find((event) => event.type === "step-complete" && event.step === "web-rendering"),
+        stored: storage.getStepRuns().find((run) => run.step === "web-rendering"),
+        skippedPageIds: readSkippedPageIds(storage),
+      }
+    } finally {
+      storage.close()
+    }
+  }
+
+  it("AC-30: a retry that skips its page again still names the other skipped page", async () => {
+    const again = createPageSkips()
+    again.skip("pg003")
+
+    const { completion, stored, skippedPageIds } = await retrySkippedPage("retry-skipped-again", again.pageSkips)
+
+    expect(renderPageMock).not.toHaveBeenCalled()
+    expect(skippedPageIds).toEqual(["pg002", "pg003"])
+    const warnings = [{ kind: "pages-skipped", count: 2, pageIds: ["pg002", "pg003"] }]
+    expect(completion).toEqual(expect.objectContaining({ message: "Completed with 2 page(s) skipped: pg002, pg003.", warnings }))
+    expect(stored).toEqual(expect.objectContaining({ status: "done", warnings, warningSource: "recorded" }))
+  })
+
+  it("AC-30: a retry that renders its page still names the page left skipped", async () => {
+    const { completion, stored, skippedPageIds } = await retrySkippedPage("retry-rendered", undefined)
+
+    expect(renderPageMock.mock.calls.map((call) => (call[0] as { pageId: string }).pageId)).toEqual(["pg003"])
+    expect(skippedPageIds).toEqual(["pg002"])
+    const warnings = [{ kind: "pages-skipped", count: 1, pageIds: ["pg002"] }]
+    expect(completion).toEqual(expect.objectContaining({ message: "Completed with 1 page(s) skipped: pg002.", warnings }))
+    expect(stored).toEqual(expect.objectContaining({ status: "done", warnings, warningSource: "recorded" }))
+  })
+
+  it("names no page the book no longer has when a retry carries saved skips forward", async () => {
+    const skips = createPageSkips()
+    skips.skip("pg002")
+    const first = await runStoryboard("retry-stale-skip", skips.pageSkips, {}, 2)
+    const seeded = createBookStorage("retry-stale-skip", first.booksDir)
+    try {
+      writeSkippedPageIds(seeded, ["pg002", "pg009"])
+    } finally {
+      seeded.close()
+    }
+
+    const events: ProgressEvent[] = []
+    await createStageRunner().run(
+      "retry-stale-skip",
+      {
+        booksDir: first.booksDir,
+        credentials: { openai: { apiKey: "sk-test" } },
+        promptsDir: first.promptsDir,
+        configPath: first.configPath,
+        fromStage: "storyboard",
+        toStage: "storyboard",
+        restorePageIds: ["pg002"],
+      },
+      { emit: (event) => events.push(event) },
+    )
+
+    expectCompletionWithoutWarnings(events, "web-rendering")
+  })
+
   it("never starts a page skipped before its turn", async () => {
     const skips = createPageSkips()
     skips.skip("pg001")
@@ -1284,7 +1384,8 @@ describe("createStageRunner storyboard render-only", () => {
     expect(events).toContainEqual(expect.objectContaining({
       type: "step-complete",
       step: "web-rendering",
-      message: "Completed — 1 page(s) skipped",
+      message: "Completed with 1 page(s) skipped: pg001.",
+      warnings: [{ kind: "pages-skipped", count: 1, pageIds: ["pg001"] }],
     }))
   })
 
@@ -1306,7 +1407,7 @@ describe("createStageRunner storyboard render-only", () => {
 
     expect(renderPageMock).toHaveBeenCalledTimes(1)
     expect(rendering).not.toBeNull()
-    expect(events).toContainEqual(expect.objectContaining({ type: "step-complete", step: "web-rendering", message: undefined }))
+    expectCompletionWithoutWarnings(events, "web-rendering")
     expect(skips.resumeListeners.size).toBe(0)
     expect(skips.pageSkips.close).toHaveBeenCalledOnce()
   })
@@ -1326,7 +1427,7 @@ describe("createStageRunner storyboard render-only", () => {
 
     expect(renderPageMock).toHaveBeenCalledTimes(2)
     expect(rendering).not.toBeNull()
-    expect(events).toContainEqual(expect.objectContaining({ type: "step-complete", step: "web-rendering", message: undefined }))
+    expectCompletionWithoutWarnings(events, "web-rendering")
   })
 })
 

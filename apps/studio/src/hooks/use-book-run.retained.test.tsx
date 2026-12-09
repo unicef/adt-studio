@@ -97,3 +97,27 @@ it("#1201: exposes live translation batch progress and restores its saved messag
   act(() => listeners.get("progress")!({ data: JSON.stringify({ type: "step-complete", step: "catalog-translation" }) }))
   await waitFor(() => expect(reconnected.result.current.stepProgress("catalog-translation")).toBeUndefined())
 })
+
+it("AC-25: queuing a stage clears the warnings of the steps it resets, and keeps the others", async () => {
+  const unchanged = [{ kind: "pages-unchanged", pages: [{ pageId: "pg002", error: "HTTP 500" }] }]
+  const skipped = [{ kind: "pages-skipped", count: 1 }]
+  client.setQueryData(["books", "retained", "step-status"], {
+    stages: { extract: "done", sectioning: "done", storyboard: "done" },
+    steps: { "image-cropping": "done", "page-sectioning": "done" },
+    stepWarnings: { "image-cropping": unchanged, "page-sectioning": skipped },
+    stepWarningSources: { "image-cropping": "mixed", "page-sectioning": "mixed" },
+    stepWarningLegacyParts: { "image-cropping": 2, "page-sectioning": 1 },
+    error: null,
+  })
+  const hook = renderHook(() => useBookRunStatus("retained"), { wrapper })
+  // A done step exposes the count of parts an older version completed; any other step does not.
+  expect(hook.result.current.stepLegacyParts("image-cropping")).toBe(2)
+  expect(hook.result.current.stepLegacyParts("glossary")).toBeUndefined()
+  act(() => hook.result.current.queueRun({ fromStage: "sectioning", toStage: "sectioning", apiKey: "" }))
+  const status = client.getQueryData<{ steps: Record<string, string>; stepWarnings: unknown; stepWarningSources: unknown; stepWarningLegacyParts: unknown }>(["books", "retained", "step-status"])!
+  expect(status.steps["page-sectioning"]).toBe("idle")
+  expect(status.stepWarnings).toEqual({ "image-cropping": unchanged })
+  expect(status.stepWarningSources).toEqual({ "image-cropping": "mixed" })
+  expect(status.stepWarningLegacyParts).toEqual({ "image-cropping": 2 })
+  await waitFor(() => expect(mocked.run).toHaveBeenCalledTimes(1))
+})
