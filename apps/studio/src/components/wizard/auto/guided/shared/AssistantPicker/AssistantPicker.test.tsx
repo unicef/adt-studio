@@ -1,0 +1,95 @@
+// @vitest-environment jsdom
+import type { ReactNode } from "react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { getAssistantPrefs, setAssistantPrefs } from "@/hooks/use-assistant-prefs"
+
+// The macros aren't compiled under vitest: a message is its own text.
+const i18n = { _: (d: { id: string }) => d.id }
+const t = (s: TemplateStringsArray, ...v: unknown[]) => s.reduce((out, part, k) => out + part + (k < v.length ? String(v[k]) : ""), "")
+vi.mock("@lingui/core/macro", () => ({ msg: (s: TemplateStringsArray) => ({ id: s.join("") }) }))
+vi.mock("@lingui/react/macro", () => ({ Trans: ({ children }: { children: ReactNode }) => <>{children}</>, useLingui: () => ({ t, i18n }) }))
+// The characters draw SVG faces on a frame loop; the picker's logic doesn't need them.
+vi.mock("../live/StillBuddy", () => ({ StillBuddy: () => null }))
+vi.mock("../live/LiveBuddy", () => ({ LiveBuddy: () => null, useGreeting: () => ({ n: 0, words: [], shown: 0, phase: "idle", poke() {} }) }))
+vi.mock("./usePreloadPoses", () => ({ usePreloadPoses() {} }))
+const { AssistantPicker } = await import("./AssistantPicker")
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} })
+  setAssistantPrefs({ assistant: "wizard" })
+})
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+const surpriseMe = () => screen.getByRole("button", { name: "Surprise me" })
+const live = (container: HTMLElement) => container.querySelector("[aria-live]")?.textContent
+const finish = () => act(() => void vi.runAllTimers())
+
+describe("AssistantPicker", () => {
+  it("keeps focus on Surprise me during the roll, and announces its pick", () => {
+    const { container } = render(<AssistantPicker />)
+    surpriseMe().focus()
+    fireEvent.click(surpriseMe())
+    act(() => void vi.advanceTimersByTime(100))
+    expect(surpriseMe().getAttribute("aria-disabled")).toBe("true")
+    expect(document.activeElement).toBe(surpriseMe())
+    // A second press mid-roll is ignored.
+    fireEvent.click(surpriseMe())
+    finish()
+    const picked = getAssistantPrefs().assistant
+    expect(picked).not.toBe("wizard")
+    expect(surpriseMe().getAttribute("aria-disabled")).toBeNull()
+    expect(document.activeElement).toBe(surpriseMe())
+    finish() // the announcement waits for the pick to render
+    expect(live(container)).toMatch(/^ADT's personality is now .+\.$/)
+  })
+
+  it("doesn't announce a pick made by hand: the radio already reads out as checked", () => {
+    const { container } = render(<AssistantPicker />)
+    fireEvent.click(screen.getByRole("radio", { name: "Pirate" }))
+    finish()
+    expect(getAssistantPrefs().assistant).toBe("pirate")
+    expect(live(container)).toBe("")
+  })
+
+  it("a tile picked mid-roll wins over the roll", () => {
+    render(<AssistantPicker />)
+    fireEvent.click(surpriseMe())
+    act(() => void vi.advanceTimersByTime(100))
+    fireEvent.click(screen.getByRole("radio", { name: "Karateka" }))
+    finish()
+    expect(getAssistantPrefs().assistant).toBe("karateka")
+  })
+
+  it("Pause during a pick's effects ends them, so Play doesn't replay them", () => {
+    const { container } = render(<AssistantPicker />)
+    fireEvent.click(screen.getByRole("radio", { name: "Emo" }))
+    expect(container.querySelector(".ap-wipe")).not.toBeNull()
+    const pause = screen.getByRole("button", { name: "Pause" })
+    fireEvent.click(pause)
+    fireEvent.click(pause)
+    expect(container.querySelector(".ap-wipe")).toBeNull()
+    expect(container.querySelector(".ap-stamp")).toBeNull()
+  })
+
+  it("unmounting mid-roll cancels it", () => {
+    const { unmount } = render(<AssistantPicker />)
+    fireEvent.click(surpriseMe())
+    act(() => void vi.advanceTimersByTime(100))
+    unmount()
+    finish()
+    expect(getAssistantPrefs().assistant).toBe("wizard")
+  })
+
+  it("describes each character to screen readers", () => {
+    render(<AssistantPicker />)
+    const emo = screen.getByRole("radio", { name: "Emo" })
+    const look = document.getElementById(emo.getAttribute("aria-describedby") ?? "")
+    expect(look?.textContent).toBe("Purple, with a fringe over one eye")
+  })
+})

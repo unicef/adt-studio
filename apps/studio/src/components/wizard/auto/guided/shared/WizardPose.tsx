@@ -1,12 +1,15 @@
 import { cn } from "@/lib/utils"
+import { useAssistantId } from "./useAssistantId"
+import { StillBuddy, type BuddyMood } from "./live/StillBuddy"
 
-export type Pose = "hello" | "reading" | "thinking" | "celebrate"
+export type Pose = BuddyMood
 
 /**
- * The book wizard in full (arms, wand, sparkles), for places with room: reading the
- * book, the book created. A picture from public/add-book; it bobs gently while it talks.
+ * The picked character in full, for places with room: reading the book, the book created. Its live
+ * face shows the pose's mood, and it bobs gently while it talks.
  * Decoration only.
  */
 export function WizardPose({ pose, size, talking, className }: { pose: Pose; size: number; talking?: boolean; className?: string }) {
-  return <img src={`/add-book/wizard-${pose}.png`} alt="" aria-hidden draggable={false} data-talking={talking || undefined} className={cn("gd-pose pointer-events-none select-none object-contain", className)} style={{ width: size, height: size }} />
+  const id = useAssistantId()
+  return <StillBuddy id={id} mood={pose} talking={talking} className={cn("gd-pose pointer-events-none", className)} style={{ width: size, height: size }} />
 }

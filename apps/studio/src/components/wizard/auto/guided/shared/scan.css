@@ -1,22 +1,29 @@
-/* The reading loader: the wizard's beam, then real pages with a thin scan line. Everything stops under reduced motion, leaving the wizard, a still beam and the pages. */
+/* The reading loader: the character's ray, then real pages with a thin scan line. Everything stops under reduced motion, leaving the character, a still ray and the pages. */
 
-/* The beam: a cone from the wand tip (left, middle) to the pages' height, fading out before the first page. It never overlaps a page. */
-.scan-beam { --scan-beam: var(--brand-400); }
-.dark .scan-beam { --scan-beam: var(--brand-700); }
+/* The ray: a cone from the prop's tip (left, at the character's tipY) to the pages' height, fading out before the first page. It never overlaps a page. */
+.scan-beam { --scan-beam: var(--scan-c, var(--brand-400)); }
+.dark .scan-beam { --scan-beam: var(--scan-c-dark, var(--brand-700)); }
 .scan-beam-cone {
   position: absolute; inset: 0; pointer-events: none;
-  clip-path: polygon(0 45%, 100% 0, 100% 100%, 0 55%);
-  background: linear-gradient(to right, color-mix(in oklab, var(--scan-beam) 70%, transparent), color-mix(in oklab, var(--scan-beam) 22%, transparent) 75%, transparent);
+  clip-path: polygon(0 calc(var(--scan-y, 50%) - 5%), 100% 0, 100% 100%, 0 calc(var(--scan-y, 50%) + 5%));
+  background: linear-gradient(to right, color-mix(in oklab, var(--scan-beam) var(--scan-start, 70%), transparent), color-mix(in oklab, var(--scan-beam) 70%, transparent) var(--scan-full, 0%), color-mix(in oklab, var(--scan-beam) 22%, transparent) 75%, transparent);
   animation: scan-beam-pulse 2.4s ease-in-out infinite;
 }
 @keyframes scan-beam-pulse { 0%, 100% { opacity: 0.65; } 50% { opacity: 1; } }
-/* Sparkles drift along the beam and fade out before reaching the pages. */
-.scan-spark {
-  position: absolute; left: 0; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 9999px; pointer-events: none;
-  background: #f5b83d; box-shadow: 0 0 6px #f5b83d; opacity: 0;
-  animation: scan-spark-drift 1.8s var(--lc-out, cubic-bezier(0.23, 1, 0.32, 1)) infinite;
+/* Particles drift along the ray and fade out before reaching the pages: small and soft, so the ray stays calm. */
+.scan-beam { --scan-glint-c: var(--scan-glint, #f5b83d); }
+.scan-p {
+  position: absolute; left: 0; pointer-events: none; opacity: 0;
+  animation: scan-p-drift 1.8s linear infinite;
 }
-@keyframes scan-spark-drift { 0% { left: 0; opacity: 0; } 20% { opacity: 1; } 75% { opacity: 0; } 100% { left: 80%; opacity: 0; } }
+@keyframes scan-p-drift { 0% { left: 0; opacity: 0; transform: translateY(0) scale(0.7); } 15% { opacity: 1; } 60% { opacity: 1; } 85% { opacity: 0; } 100% { left: 80%; opacity: 0; transform: translateY(-4px) scale(1); } }
+.scan-p-sparks { width: 5px; height: 5px; margin-top: -2.5px; border-radius: 9999px; background: var(--scan-glint-c); box-shadow: 0 0 6px var(--scan-glint-c); }
+.scan-p-pixels { width: 4px; height: 4px; margin-top: -2px; border-radius: 1px; background: var(--scan-glint-c); box-shadow: 0 0 4px var(--scan-glint-c); }
+.scan-p-notes { margin-top: -0.6em; font-size: 11px; line-height: 1; font-weight: 700; color: var(--scan-glint-c); }
+.scan-p-drops { width: 5px; height: 6px; margin-top: -3px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #e8453c; }
+.scan-p-drops:nth-child(3) { background: #2f9bf0; }
+.scan-p-drops:nth-child(4) { background: #3fbf5a; }
+@media (min-width: 640px) { .scan-p-notes { font-size: 14px; } }
 
 /* Scan line: a thin glowing line walks down each page, page after page. Only 2px, so the page stays readable. */
 @keyframes scan-line-walk { 0% { top: 0; opacity: 0; } 8% { opacity: 1; } 70% { top: calc(100% - 2px); opacity: 1; } 76%, 100% { top: calc(100% - 2px); opacity: 0; } }
@@ -29,5 +36,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .scan-beam-cone { animation: none; opacity: 0.8; }
-  .scan-spark, .scan-line { animation: none; opacity: 0; }
+  .scan-p, .scan-line { animation: none; opacity: 0; }
 }
