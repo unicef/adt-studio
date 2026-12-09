@@ -1195,8 +1195,10 @@ Adding a kind is a change to this contract and goes through this spec.
   - **Recorded**: `envelope.completedAt` equals the row's `completed_at`. The warnings are the
     envelope's items. When `legacyParts` is set, the step reads as `"mixed"`: the typed
     warnings are current, and Studio adds "N part(s) of this book were completed by an older
-    version of ADT Studio; they may not have recorded every warning" to the popover. Like the
-    legacy line, that disclosure does not turn the pill amber; the typed warnings do.
+    version of ADT Studio; they may not have recorded every warning" to the popover. N is the
+    envelope's `legacyParts`, which the API returns in `stepWarningLegacyParts` (API, below).
+    Like the legacy line, that disclosure does not turn the pill amber; the typed warnings
+    do.
   - **Legacy completion**: there is no envelope, or its stamp does not match. The step was
     last completed by an app that does not write the column, so there is no current
     structured evidence. A stale envelope is never revived. A bounded adapter reads the two
@@ -1241,7 +1243,9 @@ Adding a kind is a change to this contract and goes through this spec.
 - **API.** `GET /books/:label/step-status` adds `stepWarnings: Record<string, StepWarningView[]> |
   null` for done steps, as storage parsed them (adapted for a legacy completion), and
   `stepWarningSources: Record<string, "recorded" | "legacy" | "mixed">` for the same steps
-  (`"mixed"`: a recorded envelope with `legacyParts`). For a done `extract` step it appends
+  (`"mixed"`: a recorded envelope with `legacyParts`). For each `"mixed"` step it also returns
+  the envelope's count in `stepWarningLegacyParts: Record<string, number> | null`, so Studio
+  can state the number of parts; a step that is not `"mixed"` has no entry. For a done `extract` step it appends
   `sourceAssessmentWarning(latest node)`, computed on read, so the pill, the panel, the page
   badges, the sidebar, `GET source-assessment` and `extract-report` all count from one node,
   whichever trigger wrote it (§Lifecycle). When the book's pages are no longer the pages that
@@ -1633,7 +1637,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   `pages-unchanged` warning reads in Spanish apart from the page ids and the provider error
   text behind the disclosure. A step whose warnings are only `unrecognized` is amber, and its
   popover shows the "can't show" line.
-- [ ] AC-27: Compatibility, as semantic round trips through an older writer. The older
+- [x] AC-27: Compatibility, as semantic round trips through an older writer. The older
   writer's statements are copied verbatim from develop's `markStepStarted`,
   `markStepCompleted`, `markStepSkipped` and `recordStepError` into the test.
   (a) A book whose `step_runs` lacks the column opens and gains the column with
@@ -1742,16 +1746,20 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   assessment: null, freshness: null }`, `POST …/reassess` and `pnpm pipeline assess-source` are refused (409 /
   non-zero exit) and write nothing, `BookSummary.sourceReadiness` is absent, and `PUT config` or
   `PUT metadata` writes no version.
-- [ ] AC-36: Mixed parts keep their typed warnings. A book is assembled from part A, which this
+- [x] AC-36: Mixed parts keep their typed warnings. A book is assembled from part A, which this
   app completed with a `pages-unchanged` warning, and part B, which an older writer completed
   (statements copied as in AC-27). (i) When B's message is the skip literal
   (`"Completed — 2 page(s) skipped"`), the assembled step reads as `pages-unchanged` plus
   `{ kind: "pages-skipped", count: 2 }`. (ii) When B's message is any other text, it reads as
   `pages-unchanged` alone. (iii) For `page-sectioning`, when B's message is the released
   unreadable-input text, the assembled step also carries B's `sectioning-unreadable` with its
-  page ids and total. In all three cases the envelope's `completedAt` matches the fresh
-  `completed_at`, `legacyParts` is 1, `stepWarningSources` is `"mixed"`, the pill is amber, and
-  the popover lists the typed warnings and the older-version disclosure line. A book assembled
+  page ids and total. The part merge carries only the Extract-stage steps other than
+  `book-outline` (`MERGE_AUTHORITATIVE_STEPS`, `part-service.ts`), so `page-sectioning` does
+  not pass through it today, and (iii) is asserted on `mergeStepCompletion`, the function the
+  merge calls for each step. In all three cases the envelope's `completedAt` matches the fresh
+  `completed_at`, `legacyParts` is 1, `stepWarningSources` is `"mixed"`,
+  `stepWarningLegacyParts` is 1, the pill is amber, and the popover lists the typed warnings
+  and the older-version disclosure line with that number. A book assembled
   only from clean legacy parts and recorded parts with no warnings reads as `"mixed"` with no
   warnings and a pill that is not amber.
 - [ ] AC-37: The source duplicate count does not follow later pruning. A synthetic book has
@@ -1768,7 +1776,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   returns nulls). The same holds for the attempt that a retry or a replace starts.
   (iii) Extracting the same PDF with and without PRs 3a to 3c gives identical
   page, image and asset hashes in the manifest.
-- [ ] AC-39: Unreadable sectioning input is a typed warning. A `page-sectioning` step that
+- [x] AC-39: Unreadable sectioning input is a typed warning. A `page-sectioning` step that
   completes with unreadable input pages persists `{ kind: "sectioning-unreadable", pageIds,
   total }`. `GET step-status` returns it, the pill is amber, the popover names up to five
   pages, and `message` still contains `SECTIONING_INPUT_UNREADABLE: …; total=N`. When pages
@@ -1887,7 +1895,7 @@ findings are asserted in `packages/pipeline` tests.
 | AC-22 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rule, PR 2c), `packages/pdf/src/__tests__/source-signals.test.ts` (`occludedRasters`, PR 3b) | `AC-22: reports raster-occluded for opaque content painted over a raster` |
 | AC-23 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-23: reports mixed-page-types only when digital and scanned pages coexist` |
 | AC-24 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-24: every remaining kind fires at its threshold and not below` |
-| AC-25 | unit + integration | `packages/storage/src/__tests__/step-warnings.test.ts`, `apps/api/src/routes/stages.test.ts`, `apps/api/src/services/stage-runner.test.ts` (#1013); the `extract` event-versus-GET equality and its divergence after a Reassess in `apps/api/src/routes/stages.test.ts` (PR 4c) | `AC-25: step warnings are persisted typed, returned for done steps and cleared on restart` |
+| AC-25 | unit + integration | `packages/storage/src/__tests__/step-warnings.test.ts`, `packages/pipeline/src/__tests__/step-warnings.test.ts` (the shared persist helper), `apps/api/src/routes/books.test.ts` (`GET step-status`), `apps/api/src/services/sectioning-existing-book.test.ts` (the live event) (#1013); the `extract` event-versus-GET equality and its divergence after a Reassess in `apps/api/src/routes/stages.test.ts` (PR 4c) | `AC-25: step warnings are persisted typed, returned for done steps and cleared on restart` |
 | AC-26 | unit + component + browser | `apps/studio/src/lib/step-warnings.test.ts`, `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (#1013); the `es` rendering is checked in a browser, because Studio unit tests stub the Lingui macros, and the CI i18n job enforces complete catalogs | `AC-26: every step warning kind renders a translated summary`; `AC-26: a done pill is amber with a warning only when its step has warnings` |
 | AC-27 | integration + component | `packages/storage/src/__tests__/step-warnings.test.ts`, `apps/api/src/services/part-service.test.ts` (part merge), `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (amber pill and legacy line) (#1013) | `AC-27: older-writer round trips never revive stale warnings, adapt only the two released literals, and unknown kinds stay visible` |
 | AC-28 | integration + browser | `apps/api/src/routes/source-assessment.test.ts` (PR 4b), `apps/studio/src/components/pipeline/stages/extract/ExtractView.source-assessment.test.tsx` (PR 5b), `packages/pipeline/src/__tests__/extract-report.test.ts` (PR 6) | `AC-28: every surface counts from the latest assessment after each trigger` |
@@ -1898,10 +1906,10 @@ findings are asserted in `packages/pipeline` tests.
 | AC-33 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rules, PR 2c), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (extract write equals Reassess, PR 2d) | `AC-33: an extraction without signals reports the missing checks as incomplete` |
 | AC-34 | integration | `apps/api/src/routes/source-assessment.test.ts` (PR 4b) | `AC-34: images added after extraction write no version and do not enter a Reassess` |
 | AC-35 | integration | `apps/api/src/routes/source-assessment.test.ts` (PR 4b), `packages/pipeline/src/__tests__/cli-args.test.ts` (`assess-source`, PR 6) | `AC-35: an imported ADT book is never assessed` |
-| AC-36 | integration + component | `apps/api/src/services/part-service.test.ts` (part merge), `packages/storage/src/__tests__/step-warnings.test.ts`, `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (#1013) | `AC-36: merging recorded and legacy parts keeps typed warnings and reads as mixed` |
+| AC-36 | integration + component | `apps/api/src/services/part-service.test.ts` (part merge, cases (i) and (ii)), `packages/storage/src/__tests__/step-warnings.test.ts` (`mergeStepCompletion`, all three cases), `apps/api/src/routes/books.test.ts` (`"mixed"`), `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (#1013) | `AC-36: merging recorded and legacy parts keeps typed warnings and reads as mixed` |
 | AC-37 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-37: duplicate-images membership ignores later pruning` |
 | AC-38 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (a failing pass, PRs 3a and 3b), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (a failing collect or write, and the manifest hashes, PR 2d) | `AC-38: a failing assessment never fails or changes an extraction` |
-| AC-39 | unit + integration + component | `packages/storage/src/__tests__/step-warnings.test.ts`, `apps/api/src/services/sectioning-existing-book.test.ts`, `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (#1013) | `AC-39: unreadable sectioning input is a typed warning on a done step only`, `AC-39: a v0.11.0 unreadable-input completion reads as the typed warning after upgrade` |
+| AC-39 | unit + integration + component | `packages/storage/src/__tests__/step-warnings.test.ts`, `packages/pipeline/src/__tests__/step-warnings.test.ts` (the rendering), `apps/api/src/services/sectioning-existing-book.test.ts` (a run), `apps/api/src/routes/books.test.ts` (the upgrade), `apps/studio/src/lib/step-warnings.test.ts`, `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (#1013) | `AC-39: unreadable sectioning input is a typed warning on a done step only`, `AC-39: a v0.11.0 unreadable-input completion reads as the typed warning after upgrade` |
 | AC-40 | integration | `apps/api/src/services/stage-runner.test.ts` (the API runner) and `packages/pipeline/src/__tests__/pipeline-dag-source-assessment.test.ts` (the CLI DAG runner), both PR 4b | `AC-40: the metadata step appends a settings-change version`, once per runner |
 | AC-41 | component | `apps/studio/src/components/pipeline/stages/extract/components/SourceQualityPanel.test.tsx` (PR 5b) | `AC-41: an extraction setting names Replace, the part's book or a new book`, `AC-41: a downstream setting is saved in place on every book`, `AC-41: an active run is a wait, not a new book`; the save half of (b) in `apps/api/src/routes/source-assessment.test.ts` (PR 4b) |
 | AC-42 | integration | `apps/api/src/routes/step-status-extract-rerun.test.ts` (PR 1: the token ignores the node), `apps/api/src/routes/source-assessment.test.ts` and `apps/api/src/services/extract-replace.test.ts` (PR 4b: Reassess, the `PUT config` hook, and the save-then-replace order) | `AC-42: a new assessment version does not change the content token`, `AC-42: a replace sent after the settings save it was built before is accepted` |
