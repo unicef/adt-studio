@@ -1962,7 +1962,8 @@ async function runStoryboardStep(
     }
 
     const restoring = options.restorePageIds && !publication.layoutSwitch ? new Set(options.restorePageIds) : undefined
-    const pages = storage.getPages().filter((page) => !restoring || restoring.has(page.pageId))
+    const bookPages = storage.getPages()
+    const pages = bookPages.filter((page) => !restoring || restoring.has(page.pageId))
     const totalPages = pages.length
     const savedSkips = readSkippedPageIds(baseStorage)
     const effectiveConcurrency = config.concurrency ?? 32
@@ -2162,6 +2163,16 @@ async function runStoryboardStep(
     // The publisher names the actual unfinished pages and keeps a layout
     // switch atomic, including failed, skipped and missing-input pages.
     finishPublication()
+    // A retry renders only its own pages, but it completes the step for the
+    // whole book. The skips saved for the pages it left alone still hold, so
+    // the warning names them too: a partial retry must not hide a page that
+    // is still skipped (SPEC-0021, AC-30).
+    if (restoring) {
+      const leftAlone = new Set(bookPages.filter((page) => !restoring.has(page.pageId)).map((page) => page.pageId))
+      for (const pageId of savedSkips) {
+        if (leftAlone.has(pageId)) recordSkippedPage(skippedByStep, "web-rendering", pageId)
+      }
+    }
     finishPageStep(progress, "web-rendering", pageFailureDeps)
     console.log(`[stage-run] ${label}: storyboard complete`)
   } finally {
