@@ -5,7 +5,7 @@ status: in-progress
 owner: "@gbergengruen"
 approvers: ["@ksokolovic"] # maintainer + product sign-off, 2026-11-17 (#1017 comment 6946992457)
 issues: ["#1016", "#1008", "#1012", "#901", "#676", "#985", "#326", "#749", "#957"]
-prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1337", "#1339", "#1341", "#1343"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1337 is PR 2a (the rule skeleton, the first rules and freshness); #1339 is PR 2b (the figure-geometry rules); #1341 is PR 2c (the signal-fed and document rules); #1343 is PR 2d (Extract writes the assessment)
+prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1337", "#1339", "#1341", "#1343", "#1346"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1337 is PR 2a (the rule skeleton, the first rules and freshness); #1339 is PR 2b (the figure-geometry rules); #1341 is PR 2c (the signal-fed and document rules); #1343 is PR 2d (Extract writes the assessment); #1346 is PR 4a (the API read side and the fingerprint in four reads)
 adr: ""
 created: 2026-10-27
 updated: 2026-12-09
@@ -948,7 +948,9 @@ The state is therefore derived on read, from data the book already holds:
      fingerprint;
   3. the data of the page's `positioned-text` version and of its `extraction-debug` version,
      the versions `pageInputFromStorage` reads, or a marker for a node the page does not
-     have.
+     have. The data is hashed as the text storage holds, without parsing it (OQ11).
+     Extraction writes one key order, so equal data is equal text; the same data stored in
+     another key order reads as `"pages-changed"`.
 
   These are the stored inputs `pageInputFromStorage` builds a page from, and nothing else.
   Left out, as AC-34 requires: image rows with any other source (crops, segments, uploads,
@@ -1034,6 +1036,18 @@ The state is therefore derived on read, from data the book already holds:
   cannot afford it, that surface may compute it less often or drop its field, as
   `BookSummary.sourceReadiness` already may (OQ5, #996). No surface may compare less than
   the fingerprint and call the result current. The read calls no provider.
+
+  Measured in PR 4a (OQ11, 2026-12-09, copies of 11 local books, 1,791 pages). Written
+  with the storage's per-page reads (three queries per page, a parse of both nodes and a
+  hash of their canonical form), the read cost 0.8 to 1.4 ms per page, ten times the
+  prototype: 366 to 427 ms for a 364-page book, and 2.9 s instead of 0.3 s for the books
+  list. `pageEvidenceHashes` therefore reads the whole book in four reads (the page rows,
+  the extraction-written image rows, and each of the two nodes' current rows) and hashes
+  the nodes' stored text: 0.15 to 0.2 ms per page, 15 ms for qa784 and 67 ms for the
+  364-page book. The API also remembers the result of the comparison per state of the
+  book's database (`bookStateKey`, the key of the Storyboard read model), so a surface
+  compares once after a write to the book. The books list never compares: it serves
+  `sourceReadiness` from a remembered comparison and leaves the field out until one exists.
 
 No released app writes this node, so `evidenceHash` is required from the first version and
 `schemaVersion` stays 1.
@@ -2198,9 +2212,10 @@ Optimisations the assessment enables:
 10. `mixed-page-types` threshold (minority ≥ 5 % of pages for a warning) and the 50 %
     scanned-book corroboration are first guesses, frozen with the corpus matrix run in PR 3a.
     Owner: product reviewer, with OQ2.
-11. Cost of the freshness read (decision 35). It hashes each page's stored extraction
-    output. A prototype measured 0.06 to 0.18 ms per page (§Lifecycle, Cost), not through
-    the API. PR 4a repeats it on qa784 and on the largest corpus book for `GET
-    source-assessment`, `GET step-status` and the books list. A surface that cannot afford
-    it computes it less often or drops its field; none compares less than the fingerprint.
-    Owner: @gbergengruen, decided in PR 4a.
+11. Resolved 2026-12-09 (PR 4a): the freshness read (decision 35) cost 0.8 to 1.4 ms per
+    page through the storage's per-page reads, ten times the prototype. The owner's
+    decision: make the fingerprint cheap. `pageEvidenceHashes` reads the book in four reads
+    and hashes the two nodes as stored text (0.15 to 0.2 ms per page), and the API remembers
+    the comparison per state of the book's database (§Lifecycle, Cost). No surface compares
+    less than the fingerprint. The books list serves the grade from a remembered comparison
+    only; whether it keeps the field at all stays with OQ5.

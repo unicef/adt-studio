@@ -19,6 +19,7 @@ import {
   type BookDetail,
   type PartRange,
 } from "@adt/types"
+import type { Storage } from "@adt/storage"
 import { assertRecoveryCopyReady, createBookStorage, openBookDb, withBookWriter, BookBusyError, recoverSectioningTransition, publishSectioningTransition, retainInvalidBookConfig, atomicBookFile, SECTIONING_JOURNAL } from "@adt/storage"
 import { BookConfigError, SectioningSafetyError, publishedAdtDirectory, readReadingOrderQuizzes, activeSectioningPages, loadBookConfig, loadBookConfigOverrides, loadConfig, deepMerge, effectiveSectioningMode } from "@adt/pipeline"
 import { AppConfig } from "@adt/types"
@@ -26,12 +27,35 @@ import { ADT_IMPORT_IN_PROGRESS_MARKER } from "./adt-import/marker.js"
 import { pickedLanguage } from "./picked-language.js"
 import { ensureProjectIdentity, projectIdentityForListing } from "./project-identity.js"
 import { isImportedAdtProject } from "./adt-import/source.js"
+import { readCurrentSourceAssessment } from "./source-assessment.js"
 
 function workingSource(bookDir: string, fallback: BookSummary["sourceKind"]): BookSummary["workingSource"] {
   return isImportedAdtProject(bookDir) ? "imported-adt" : fallback
 }
 
 type BookDb = ReturnType<typeof openBookDb>
+
+/**
+ * The grade of the book's source assessment with its coverage (SPEC-0021): absent
+ * unless the latest assessment is valid and still describes the book's pages. A
+ * failure here only leaves the grade out: it never fails the list or the book.
+ * The books list asks for `remembered`: it compares no pages itself, so a book has
+ * its grade there once the book was opened (as with the Storyboard status).
+ */
+function readSourceReadiness(storage: Storage, label: string, mode: "compare" | "remembered"): BookSummary["sourceReadiness"] {
+  try {
+    const summary = readCurrentSourceAssessment(storage, mode)?.summary
+    return summary ? { readiness: summary.readiness, coverage: summary.coverage } : undefined
+  } catch (err) {
+    console.warn(`[books] ${label}: source assessment could not be read (${err instanceof Error ? err.message : String(err)})`)
+    return undefined
+  }
+}
+
+/** The grade is shown only for a book whose working source is a PDF (decision 21). */
+function sourceReadinessField(source: BookSummary["workingSource"], sourceReadiness: BookSummary["sourceReadiness"]): Pick<BookSummary, "sourceReadiness"> {
+  return source === "pdf" && sourceReadiness ? { sourceReadiness } : {}
+}
 
 export type { BookSummary, BookDetail }
 
@@ -124,6 +148,8 @@ function computeCompletedStages(db: BookDb, bookDir: string, configPath?: string
   const storage = createBookStorage(label, booksDir)
   try {
     const config = loadBookConfig(label, booksDir, configPath)
+    // Read here, where the book is already open, so the list opens no book twice.
+    const sourceReadiness = readSourceReadiness(storage, label, cachedPackageOnly ? "remembered" : "compare")
     if (cachedPackageOnly) readReadingOrderQuizzes(storage)
     const pageIds = activeSectioningPages(storage, config, bookDir).map(page => page.pageId)
     const model = cachedPackageOnly ? peekStoryboardModel(storage, bookDir, pageIds) : readStoryboardModel(storage, bookDir, pageIds)
@@ -136,6 +162,7 @@ function computeCompletedStages(db: BookDb, bookDir: string, configPath?: string
         storyboardNeedsReview: false,
         storyboardVerificationPending: completed.includes("storyboard") || completed.includes("package") || hasPackage,
         previewStatus: (hasPackage ? "unverified" : "incomplete") as NonNullable<BookSummary["previewStatus"]>,
+        sourceReadiness,
       }
     }
     const coverage = model.coverage
@@ -146,6 +173,7 @@ function computeCompletedStages(db: BookDb, bookDir: string, configPath?: string
       completedStages: completed.filter(stage => (!storyboardNeedsReview || stage !== "storyboard") && (coverage.complete || (stage !== "storyboard" && stage !== "package"))),
       storyboardNeedsReview,
       previewStatus,
+      sourceReadiness,
     }
   } finally { storage.close() }
 }
@@ -217,6 +245,7 @@ function* scanBookSummaries(booksDir: string, configPath?: string): Generator<Bo
     let storyboardNeedsReview = false
     let readUnavailable = false
     let readUnavailableReason: BookSummary["readUnavailableReason"]
+    let sourceReadiness: BookSummary["sourceReadiness"]
 
     if (fs.existsSync(dbPath)) {
       try {
@@ -245,7 +274,7 @@ function* scanBookSummaries(booksDir: string, configPath?: string): Generator<Bo
             }
           }
 
-          ({ completedStages, storyboardNeedsReview, previewStatus, storyboardVerificationPending = false } = computeCompletedStages(db, bookDir, configPath, true))
+          ({ completedStages, storyboardNeedsReview, previewStatus, sourceReadiness, storyboardVerificationPending = false } = computeCompletedStages(db, bookDir, configPath, true))
         } finally {
           db.close()
         }
@@ -273,6 +302,7 @@ function* scanBookSummaries(booksDir: string, configPath?: string): Generator<Bo
     }
 
     const { createdAt, modifiedAt } = resolveTimestamps(bookDir, dbPath, pdfPath)
+    const source = workingSource(bookDir, identity.sourceKind)
 
     yield {
       label,
@@ -284,12 +314,14 @@ function* scanBookSummaries(booksDir: string, configPath?: string): Generator<Bo
       hasSourcePdf: fs.existsSync(pdfPath),
       projectId: identity.projectId,
       sourceKind: identity.sourceKind,
-      workingSource: workingSource(bookDir, identity.sourceKind),
+      workingSource: source,
       sourceFingerprint: identity.sourceFingerprint,
       needsRebuild,
       rebuildReason,
       completedStages,
       previewStatus,
+      // Never for a book whose data this pass could not read.
+      ...(readUnavailable || needsRebuild ? {} : sourceReadinessField(source, sourceReadiness)),
       ...(storyboardNeedsReview ? { storyboardNeedsReview: true } : {}),
       ...(storyboardVerificationPending ? { storyboardVerificationPending: true } : {}),
       ...(readUnavailable ? { readUnavailable: true, readUnavailableReason } : {}),
@@ -343,6 +375,7 @@ export function getBook(label: string, booksDir: string, configPath?: string): B
   let completedStages: string[] = []
   let previewStatus: BookSummary["previewStatus"] = "incomplete"
   let storyboardNeedsReview = false
+  let sourceReadiness: BookSummary["sourceReadiness"]
 
   if (fs.existsSync(dbPath)) {
     try {
@@ -381,7 +414,7 @@ export function getBook(label: string, booksDir: string, configPath?: string): B
           }
         }
 
-        ({ completedStages, storyboardNeedsReview, previewStatus } = computeCompletedStages(db, bookDir, configPath))
+        ({ completedStages, storyboardNeedsReview, previewStatus, sourceReadiness } = computeCompletedStages(db, bookDir, configPath))
       } finally {
         db.close()
       }
@@ -398,6 +431,7 @@ export function getBook(label: string, booksDir: string, configPath?: string): B
   }
 
   const { createdAt, modifiedAt } = resolveTimestamps(bookDir, dbPath, pdfPath)
+  const source = workingSource(bookDir, identity.sourceKind)
 
   return {
     label: safeLabel,
@@ -409,13 +443,14 @@ export function getBook(label: string, booksDir: string, configPath?: string): B
     hasSourcePdf: fs.existsSync(pdfPath),
     projectId: identity.projectId,
     sourceKind: identity.sourceKind,
-    workingSource: workingSource(bookDir, identity.sourceKind),
+    workingSource: source,
     sourceFingerprint: identity.sourceFingerprint,
     needsRebuild,
     rebuildReason,
     completedStages,
     previewStatus,
     ...(storyboardNeedsReview ? { storyboardNeedsReview: true } : {}),
+    ...(needsRebuild ? {} : sourceReadinessField(source, sourceReadiness)),
     createdAt,
     modifiedAt,
     part: readPartInfo(bookDir),

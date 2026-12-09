@@ -130,6 +130,9 @@ export interface Storage {
   /** Look up basic metadata for an image: its page id and book-relative path on disk. */
   getImageMeta(imageId: string): { pageId: string; relativePath: string; hash?: string; width?: number; height?: number } | null
   getPageImages(pageId: string, includeStoredAsset?: boolean): ImageData[]
+  /** Every image row with one of these sources, for the whole book in one read:
+   *  ordered by page id, then image id, each as `getPageImages(pageId, true)` returns it. */
+  getImagesBySource(sources: readonly string[]): Array<ImageData & { pageId: string }>
 
   /** Write a cropped image to disk as {imageId}_crop_v{version}.png and register it in the DB with source="crop". */
   putCroppedImage(input: CroppedImageInput): void
@@ -148,6 +151,9 @@ export interface Storage {
   latestNodeWriteExcluding(...excluded: string[]): number | null
   /** Current output, or null when absent or explicitly invalidated. */
   getLatestNodeData(node: string, itemId: string): NodeDataRow | null
+  /** The stored text of every item's current version of a node, unparsed, by item id,
+   *  in one read. The version `getLatestNodeData` reads; an invalidated one has no entry. */
+  getCurrentNodeTexts(node: string): Map<string, string>
   /**
    * Every stored version for (node, itemId), oldest first — including versions
    * the current pointer has moved past and null invalidation versions.

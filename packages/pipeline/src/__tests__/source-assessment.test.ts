@@ -1194,12 +1194,69 @@ describe("freshness", () => {
       ["a pruned image in a new image-filtering version", () => withStorage((storage) => storage.putNodeData("image-filtering", "pg004", { images: [{ imageId: "pg004_im001", isPruned: true, reason: "too small" }] }))],
       ["a new image-meaningfulness version", () => withStorage((storage) => storage.putNodeData("image-meaningfulness", "pg004", { images: [{ imageId: "pg004_im001", isPruned: true, reason: "duplicate of pg005_im001" }] }))],
       ["a new assessment version", () => withStorage((storage) => storage.putNodeData("source-assessment", "book", { schemaVersion: 1 }))],
-      ["the same positioned-text data written again", () => withStorage((storage) => storage.putNodeData("positioned-text", "pg004", { renderHeight: 1600, renderWidth: 1200, pageHeight: 800, pageWidth: 600, drawItems: [] }))],
+      ["the same positioned-text data written again", () => withStorage((storage) => storage.putNodeData("positioned-text", "pg004", extracted("pg004", 4, "Text of pg004").positionedText))],
     ])("AC-43: what a later step adds to a page leaves its fingerprint unchanged (%s)", (_name, change) => {
       const before = hashes()
       change()
       expect(hashes()).toEqual(before)
       expect(sourceAssessmentFreshness(before, hashes())).toBe("current")
+    })
+
+    it("fingerprints the node versions a page is built from: a rollback brings the fingerprint back", () => {
+      const before = hashOf("pg004")
+      withStorage((storage) => storage.putNodeData("extraction-debug", "pg004", { pageId: "pg004", totalShapes: 9, groups: [] }))
+      expect(hashOf("pg004")).not.toBe(before)
+
+      withStorage((storage) => storage.setCurrentNodeVersion("extraction-debug", "pg004", 1))
+      expect(hashOf("pg004")).toBe(before)
+    })
+
+    it("compares the two nodes as stored: the same data in another key order reads as changed", () => {
+      const before = hashes()
+      // Extraction writes one key order, so this only happens to a node written by other code.
+      withStorage((storage) => storage.putNodeData("positioned-text", "pg004", { renderHeight: 1600, renderWidth: 1200, pageHeight: 800, pageWidth: 600, drawItems: [] }))
+      expect(sourceAssessmentFreshness(before, hashes())).toBe("pages-changed")
+      expect(hashOf("pg005")).toBe(before[1].evidenceHash)
+    })
+
+    it("tells a node the page does not have from every text a node can hold", () => {
+      const store = (node: string, text: string) => {
+        sql("DELETE FROM node_data WHERE node = ? AND item_id = 'pg004'", [node])
+        sql("INSERT INTO node_data (node, item_id, version, data) VALUES (?, 'pg004', 1, ?)", [node, text])
+      }
+      sql("DELETE FROM node_data WHERE node = 'extraction-debug' AND item_id = 'pg004'")
+      const withoutNode = hashOf("pg004")
+      // Stored text of any kind, valid JSON or not: none of it reads as "no node".
+      for (const text of ["null", "", "absent", "\nabsent\n", "{\"absent\":true}"]) {
+        store("extraction-debug", text)
+        expect(hashOf("pg004")).not.toBe(withoutNode)
+      }
+      // The end of one node's text is not the start of the next one's.
+      const split = (positioned: string, debug: string) => { store("positioned-text", positioned); store("extraction-debug", debug); return hashOf("pg004") }
+      expect(split("ab", "c")).not.toBe(split("a", "bc"))
+      expect(split("a\ndata\nb", "c")).not.toBe(split("a", "b\ndata\nc"))
+      expect(split("ab", "c")).toBe(split("ab", "c"))
+    })
+
+    it("reads the whole book in four storage reads, whatever its page count (open question 11)", () => {
+      const reads = withStorage((storage) => {
+        for (let pageNumber = 6; pageNumber < 40; pageNumber++) {
+          const id = `pg${String(pageNumber).padStart(3, "0")}`
+          storage.putExtractedPage(extracted(id, pageNumber, `Text of ${id}`))
+          storage.putNodeData("positioned-text", id, { pageWidth: pageNumber })
+        }
+        const calls: string[] = []
+        const counted = new Proxy(storage, {
+          get(target, name, receiver) {
+            const value = Reflect.get(target, name, receiver)
+            if (typeof value !== "function" || name === "readSnapshot") return value
+            return (...args: unknown[]) => { calls.push(String(name)); return (value as (...input: unknown[]) => unknown).apply(target, args) }
+          },
+        })
+        expect(pageEvidenceHashes(counted)).toHaveLength(36)
+        return calls.sort()
+      })
+      expect(reads).toEqual(["getCurrentNodeTexts", "getCurrentNodeTexts", "getImagesBySource", "getPages"])
     })
 
     it("reads a merged pair under its new id as changed pages", () => {
