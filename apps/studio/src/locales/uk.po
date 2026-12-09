@@ -12652,6 +12652,9 @@ msgstr "Налаштування для книжок-картинок і каз�
 msgid "Settings made for reports, articles and guides."
 msgstr "Налаштування для звітів, статей і посібників."
 
+msgid "Settings menu"
+msgstr "Меню налаштувань"
+
 msgid "Settings were saved. Review replacement again using the updated configuration and page window."
 msgstr "Налаштування збережено. Перевірте заміну ще раз з урахуванням оновленої конфігурації та діапазону сторінок."
 

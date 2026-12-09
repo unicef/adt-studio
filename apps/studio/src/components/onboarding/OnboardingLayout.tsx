@@ -41,12 +41,12 @@ export function OnboardingLayout({ children }: { children: ReactNode }) {
       style={onboardingThemeVars}
       className={cn(
         "ob-root fixed inset-0 flex items-center justify-center overflow-hidden",
-        inElectron ? "bg-transparent p-0" : "bg-[image:var(--ob-page)] p-6",
+        inElectron ? "bg-transparent p-0" : "bg-[image:var(--ob-page)] p-2 sm:p-6",
       )}
     >
       <div
         className={cn(
-          "relative flex h-full w-full max-h-[620px] max-w-[900px] flex-col overflow-hidden text-[var(--ob-fg)]",
+          "relative flex h-full w-full max-w-[900px] sm:max-h-[620px] flex-col overflow-hidden text-[var(--ob-fg)]",
           "rounded-[18px] border border-[var(--ob-border)] bg-[var(--ob-bg)]",
           "shadow-[var(--ob-card-shadow)]",
           "transition-all duration-[650ms] ease-[cubic-bezier(0.22,1,0.36,1)]",

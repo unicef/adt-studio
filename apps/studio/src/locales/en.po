@@ -12651,6 +12651,9 @@ msgstr "Settings made for picture books and tales."
 msgid "Settings made for reports, articles and guides."
 msgstr "Settings made for reports, articles and guides."
 
+msgid "Settings menu"
+msgstr "Settings menu"
+
 msgid "Settings were saved. Review replacement again using the updated configuration and page window."
 msgstr "Settings were saved. Review replacement again using the updated configuration and page window."
 

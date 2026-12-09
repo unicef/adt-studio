@@ -12653,6 +12653,9 @@ msgstr "Paramètres conçus pour les albums illustrés et les contes."
 msgid "Settings made for reports, articles and guides."
 msgstr "Paramètres conçus pour les rapports, articles et guides."
 
+msgid "Settings menu"
+msgstr "Menu des paramètres"
+
 msgid "Settings were saved. Review replacement again using the updated configuration and page window."
 msgstr "Les paramètres ont été enregistrés. Vérifiez de nouveau le remplacement avec les paramètres et la plage de pages mis à jour."
 

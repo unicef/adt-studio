@@ -67,8 +67,8 @@ export function OnboardingCardBody({
       </OnboardingStepContainer>
 
       {!isLast && !isFirst && (
-        <div className="relative z-20 flex min-h-[56px] items-center justify-between border-t border-[var(--ob-border)] px-6 py-3 animate-onboarding-fade-in [animation-delay:400ms]">
-          <div className="min-w-[120px]">
+        <div className="relative z-20 flex min-h-[56px] items-center justify-between gap-2 border-t border-[var(--ob-border)] px-3 py-3 sm:px-6 animate-onboarding-fade-in [animation-delay:400ms]">
+          <div className="sm:min-w-[120px]">
             <Button
               variant="ghost"
               size="sm"
@@ -82,7 +82,7 @@ export function OnboardingCardBody({
 
           <OnboardingProgress total={ONBOARDING_STEPS.length} current={index} />
 
-          <div className="flex min-w-[120px] items-center justify-end">
+          <div className="flex items-center justify-end sm:min-w-[120px]">
             <Button
               size="sm"
               className={cn(

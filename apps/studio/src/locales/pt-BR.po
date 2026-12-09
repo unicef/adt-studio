@@ -12651,6 +12651,9 @@ msgstr "Configurações pensadas para livros ilustrados e contos."
 msgid "Settings made for reports, articles and guides."
 msgstr "Configurações pensadas para relatórios, artigos e guias."
 
+msgid "Settings menu"
+msgstr "Menu de configurações"
+
 msgid "Settings were saved. Review replacement again using the updated configuration and page window."
 msgstr "As configurações foram salvas. Revise a substituição novamente usando as configurações e o intervalo de páginas atualizados."
 

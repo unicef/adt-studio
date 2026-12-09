@@ -12653,6 +12653,9 @@ msgstr "Cilësime të përgatitura për libra me figura dhe përralla."
 msgid "Settings made for reports, articles and guides."
 msgstr "Cilësime të përgatitura për raporte, artikuj dhe udhëzues."
 
+msgid "Settings menu"
+msgstr "Menyja e cilësimeve"
+
 msgid "Settings were saved. Review replacement again using the updated configuration and page window."
 msgstr "Cilësimet u ruajtën. Rishikoni zëvendësimin me cilësimet dhe intervalin e përditësuar të faqeve."
 

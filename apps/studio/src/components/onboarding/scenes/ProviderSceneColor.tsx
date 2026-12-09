@@ -244,7 +244,7 @@ export function ProviderSceneColor(_props: OnboardingStepProps) {
   ]
 
   return (
-    <div className="animate-onboarding-fade-in flex h-full w-full flex-col px-8 pb-2 pt-6">
+    <div className="animate-onboarding-fade-in flex h-full w-full flex-col overflow-y-auto px-4 pb-2 pt-6 sm:overflow-visible sm:px-8">
       {/* header */}
       <div className="min-w-0">
         <h2 className="text-[21px] font-semibold tracking-[-0.02em] text-[var(--ob-fg)]">
@@ -257,9 +257,9 @@ export function ProviderSceneColor(_props: OnboardingStepProps) {
       </div>
 
       {/* body: fixed columns, no width morph */}
-      <div className="mt-3.5 flex min-h-0 flex-1 gap-4">
+      <div className="mt-3.5 flex min-h-0 flex-1 flex-col gap-4 sm:flex-row">
         {/* left — provider list (fixed) */}
-        <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
+        <div className="min-h-0 space-y-1.5 pr-1 sm:flex-1 sm:overflow-y-auto">
           {providers.map((p) => {
             const sel = p.id === selectedId && p.enabled
             const connected = isConnected(p)
@@ -324,7 +324,7 @@ export function ProviderSceneColor(_props: OnboardingStepProps) {
         </div>
 
         {/* right — fixed-width panel: empty-state gradient crossfades to inputs */}
-        <div className="relative shrink-0" style={{ width: RIGHT_W }}>
+        <div className={cn("relative shrink-0 max-sm:min-h-[380px] max-sm:!w-full", !provider && "max-sm:hidden")} style={{ width: RIGHT_W }}>
           {/* empty-state gradient constellation */}
           <div
             className={cn(

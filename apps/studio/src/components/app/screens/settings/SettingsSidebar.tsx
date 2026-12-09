@@ -12,8 +12,9 @@ import {
 } from "./SettingsResultsList";
 import { SettingsNavList } from "./SettingsNavList";
 import { SettingsRailFooter } from "./SettingsRailFooter";
+import { cn } from "@/lib/utils";
 
-export function SettingsSidebar() {
+export function SettingsSidebar({ className }: { className?: string }) {
   const { pathname } = useLocation();
   const activeKey = activeSettingsTab(pathname).key;
   const {
@@ -28,7 +29,7 @@ export function SettingsSidebar() {
   } = useSettingsSearch({ clearOnSelect: true });
 
   return (
-    <aside className="flex w-64 shrink-0 flex-col border-r bg-sidebar">
+    <aside className={cn("flex w-64 shrink-0 flex-col border-r bg-sidebar", className)}>
       <div className="px-3">
         <SidebarLogo />
       </div>
