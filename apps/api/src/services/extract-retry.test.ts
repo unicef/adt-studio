@@ -302,7 +302,9 @@ describe("SPEC-0003 Extract retry", { timeout: 60_000 }, () => {
     expect(await run(extractRun(b.retry()))).toEqual({ type: "stage-run-complete", label })
     const record = b.record()
     expect(record.status).toBe("complete")
-    expect(assessments(b).map(version => [version.trigger, version.assessedExtraction])).toEqual([["extract", record.attemptId]])
+    // The new attempt's version, and the one its metadata step appends for the book's language (AC-40).
+    expect(assessments(b).map(version => [version.trigger, version.assessedExtraction]))
+      .toEqual([["extract", record.attemptId], ["settings-change", record.attemptId]])
     expect(assessments(b)[0].pages.map(page => page.pageId)).toEqual(["pg001", "pg002"])
   })
 
