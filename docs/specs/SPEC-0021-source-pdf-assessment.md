@@ -5,7 +5,7 @@ status: in-progress
 owner: "@gbergengruen"
 approvers: ["@ksokolovic"] # maintainer + product sign-off, 2026-11-17 (#1017 comment 6946992457)
 issues: ["#1016", "#1008", "#1012", "#901", "#676", "#985", "#326", "#749", "#957"]
-prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1337"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1337 is PR 2a (the rule skeleton, the first rules and freshness)
+prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1337", "#1339"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1337 is PR 2a (the rule skeleton, the first rules and freshness); #1339 is PR 2b (the figure-geometry rules)
 adr: ""
 created: 2026-10-27
 updated: 2026-12-09
@@ -1587,7 +1587,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   through the API, measured from the `extract` row's `step_runs.started_at / completed_at`;
   the CLI does not record the step's start). Spread suggestions on cuaderno3 are deep-equal
   before and after the pixmap pass.
-- [ ] AC-19: `raster-tiles` is reported for a synthetic page whose figure is four abutting
+- [x] AC-19: `raster-tiles` is reported for a synthetic page whose figure is four abutting
   tiles (2 × 2, gaps ≤ 1 pt, equal native ppi) with all four in evidence, `warning`; two
   rasters side by side whose union is not a rectangle, and two abutting rasters with native
   ppi 150 and 300, produce no finding.
