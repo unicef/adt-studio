@@ -438,7 +438,7 @@
         </div>
         <div class="arch-box">
           apps/desktop
-          <div class="tooltip">Electron desktop wrapper<br>Native OS integration<br>Boots the API in the main process and loads the Studio SPA in the renderer</div>
+          <div class="tooltip">Electron desktop wrapper<br>Native OS integration<br>Starts the API in a utility process and loads the Studio SPA in the renderer</div>
         </div>
       </div>
     </div>
@@ -617,7 +617,7 @@
           <li>Faster request handling benchmarks vs Express</li>
           <li>Edge-ready (works on Cloudflare Workers, Deno, Bun)</li>
           <li>Middleware ecosystem: CORS, body parsing, error handling built-in</li>
-          <li>Perfect for embedding in the Electron main process (minimal footprint)</li>
+          <li>Small enough to bundle into the API server that Electron runs in a utility process</li>
         </ul>
       </div>
     </div>

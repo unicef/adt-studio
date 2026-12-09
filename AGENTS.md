@@ -7,7 +7,7 @@ ADT Studio is a desktop-first application for automated book production — extr
 - **Monorepo**: pnpm workspaces
 - **Backend**: Hono (HTTP server), node-sqlite3-wasm (pure WASM SQLite), Zod
 - **Frontend**: React + Vite SPA, TanStack (Router, Query, Table, Form), Tailwind CSS
-- **Desktop**: Electron (electron-vite + electron-builder; API server bundled into the main process)
+- **Desktop**: Electron (electron-vite + electron-builder; API server bundled and run in an Electron utility process)
 - **Language**: TypeScript (strict mode)
 - **Testing**: Vitest
 

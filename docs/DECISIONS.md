@@ -104,7 +104,7 @@ Use Hono as the HTTP server framework for the API.
 
 ### Reasoning
 
-- **Tiny footprint (~14KB)**: Critical for desktop builds — we want the API to add minimal overhead when bundled into the Electron main process.
+- **Tiny footprint (~14KB)**: Critical for desktop builds — we want the API to add minimal overhead when bundled into the API server that the Electron app runs in a utility process.
 - **TypeScript-first**: Typed routes, typed middleware, typed context — no `@types/express` needed.
 - **Faster benchmarks**: Outperforms Express on request throughput.
 - **Edge-portable**: Runs on Node.js, Deno, Bun, Cloudflare Workers — future-proof if we ever move the API.
@@ -239,7 +239,7 @@ The project initially adopted Tauri v2 with a Node.js sidecar binary compiled vi
 - **Rust toolchain dependency**: Every contributor (and every CI job) had to install `rustup`, plus per-OS native build tools (Visual Studio C++ on Windows, Xcode CLT on macOS, `libwebkit2gtk` and friends on Linux). This conflicted with the project principle of minimizing contributor friction.
 - **Webview inconsistencies**: Tauri uses the host OS's system webview (WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux). Behavior diverged enough — especially around large iframes used by the storyboard preview, screenshot capture, and PDF rendering — that platform-specific workarounds began to creep into the SPA.
 - **Sidecar packaging complexity**: Compiling the Node.js API into a standalone binary, copying it plus WASM assets into a Tauri-recognized sidecar slot, and invoking it from Rust added build steps that were brittle and slow to iterate on.
-- **Same-language backend**: The Electron main process runs Node.js, the same runtime as the rest of the stack. This eliminates the Rust glue and lets the API run as an in-process import rather than a spawned binary.
+- **Same-language backend**: The Electron main process runs Node.js, the same runtime as the rest of the stack. This eliminates the Rust glue and lets the main process start the API's esbuild bundle with `utilityProcess.fork` instead of a compiled standalone binary.
 - **Mature ecosystem**: Electron's tooling (electron-vite, electron-builder, code signing for Windows/macOS, auto-update, native dialogs) is well-trodden and matches existing patterns in the codebase.
 
 ### Trade-offs Accepted
