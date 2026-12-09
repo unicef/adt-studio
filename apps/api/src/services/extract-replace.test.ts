@@ -51,6 +51,8 @@ import { createPageErrorDecisions } from "./page-error-decisions.js"
 import { createBook } from "./book-service.js"
 import { createStageRoutes, makeBeforeRun } from "../routes/stages.js"
 import { errorHandler } from "../middleware/error-handler.js"
+import { formatStepWarnings, sourceAssessmentWarning } from "@adt/pipeline"
+import { writeAssessment } from "./__tests__/source-assessment-fixtures.js"
 
 const repo = path.resolve(import.meta.dirname, "../../../..")
 const label = "book"
@@ -228,6 +230,34 @@ describe("SPEC-0003 Extract replace", { timeout: 60_000 }, () => {
     expect(versions[0].pages.map(page => page.pageId)).toEqual(b.read(storage => storage.getPages().map(page => page.pageId)))
     expect(b.rows("SELECT version FROM node_data WHERE node = 'source-assessment'")).toEqual([{ version: 1 }])
   })
+
+  it("AC-25 (SPEC-0021): the extract event carries the derived warning, GET step-status agrees until a later version, and none of it is stored", async () => {
+    const b = book()
+    const { bus, run, app } = server(b.root)
+    const events: BookSSEEvent[] = []
+    bus.addListener(label, event => { events.push(event) })
+    const stepWarnings = async () => ((await (await app.request(`/books/${label}/step-status`)).json()) as { stepWarnings: Record<string, unknown[]> | null }).stepWarnings
+
+    expect(await run(extractRun(b.request()))).toEqual({ type: "stage-run-complete", label })
+
+    // The version this run wrote: no signals are recorded yet, so it is partial on both pages.
+    const [written] = assessments(b)
+    const warning = sourceAssessmentWarning(written)
+    expect(warning).toEqual({ kind: "source-assessment", warning: written.summary.counts.warning, critical: written.summary.counts.critical, incompletePages: 2 })
+    const completion = events.flatMap(event => event.type === "progress" ? [event.data] : []).find(event => event.type === "step-complete" && event.step === "extract")
+    expect(completion).toMatchObject({ warnings: [warning], message: formatStepWarnings([warning!]) })
+    expect((await stepWarnings())?.extract).toEqual([warning])
+
+    // Derived on read and never stored: the step's row holds no warning and no text with the counts.
+    expect(b.read(storage => storage.getStepRuns().find(step => step.step === "extract"))).toMatchObject({ status: "done", warnings: null, warningSource: "recorded" })
+    expect(JSON.stringify(b.rows("SELECT message, warnings FROM step_runs WHERE step = 'extract'"))).not.toMatch(/source-assessment|source assessment/)
+
+    // A later version: the read follows it, and the event of the run stays what it was.
+    const later = b.read(storage => writeAssessment(storage))
+    expect(sourceAssessmentWarning(later.assessment)).not.toEqual(warning)
+    expect((await stepWarnings())?.extract).toEqual(sourceAssessmentWarning(later.assessment) ? [sourceAssessmentWarning(later.assessment)] : undefined)
+    expect(completion).toMatchObject({ warnings: [warning] })
+  }, 120_000)
 
   it("RAC-23: fonts, typography, configuration, LLM log and cache survive a replace", async () => {
     const b = book()
