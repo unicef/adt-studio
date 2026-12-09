@@ -22,6 +22,8 @@ const ROLL_FIRST_MS = 40
 const ROLL_SLOW = 1.2
 /** How long the picked-before character stays while it poofs away. */
 const POOF_MS = 280
+/** How long a pick's one-off effects (wipe, poof, sparkles) play; after that, unpausing never replays them. */
+const FX_MS = 1000
 /** The selection cursor: how far it sits outside the tile, its stroke, corner radius and clipped corner. */
 const PAD = 4
 const STROKE = 3
@@ -105,12 +107,14 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
       choose(target)
       return
     }
-    // Walk back from the target, so the last tile visited is the one picked.
+    // Walk back from the target, so the last tile visited is the one picked. Never a full lap, so
+    // the target is not lit on the way and doesn't give the pick away.
     const end = all.indexOf(target)
+    const steps = Math.min(ROLL_STEPS, all.length - 1)
     let at = 0
     let step = ROLL_FIRST_MS
-    for (let k = 0; k < ROLL_STEPS; k++) {
-      const id = all[(((end - (ROLL_STEPS - 1 - k)) % all.length) + all.length) % all.length]
+    for (let k = 0; k < steps; k++) {
+      const id = all[(((end - (steps - 1 - k)) % all.length) + all.length) % all.length]
       rollTimers.current.push(setTimeout(() => setRolling(id), at))
       at += step
       step *= ROLL_SLOW
@@ -122,7 +126,18 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
         setBurst((b) => b + 1)
         choose(target)
       }, at),
+      // The sparkles go once they've played, so a later pick (or Pause → Play) never replays them.
+      setTimeout(() => setBurst(0), at + FX_MS),
     )
+  }
+  // A tile picked by hand mid-spin wins over the spin.
+  const pickTile = (id: AssistantId) => {
+    if (rolling) {
+      rollTimers.current.forEach(clearTimeout)
+      rollTimers.current = []
+      setRolling(null)
+    }
+    choose(id)
   }
 
   // The cursor follows the rolling tile, else the pick. It is measured from the tile, and re-measured on resize.
@@ -145,20 +160,30 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
     return () => ro.disconnect()
   }, [cursorOn])
 
-  const fx = pick && !paused ? pick.n : 0
+  // A pick's one-off effects run for FX_MS, then settle, so Pause → Play never replays them.
+  const [settled, setSettled] = useState(0)
+  const pickN = pick?.n ?? 0
+  useEffect(() => {
+    if (!pickN) return
+    const timer = setTimeout(() => setSettled(pickN), FX_MS)
+    return () => clearTimeout(timer)
+  }, [pickN])
+  const fx = pickN && pickN !== settled && !paused ? pickN : 0
 
   // The card's character change: the one picked before stays a moment as a still picture and poofs
   // away (blurs, grows, fades) while the new one comes into focus. Off when paused or with reduced motion.
-  const shown = useRef(current)
+  // Worked out during render (like the tint), so no frame shows the stage empty.
+  const [shownId, setShownId] = useState(current)
   const [leaving, setLeaving] = useState<{ id: AssistantId; n: number } | null>(null)
+  if (shownId !== current) {
+    setShownId(current)
+    if (fx && !reducedMotion()) setLeaving({ id: shownId, n: fx })
+  }
   useEffect(() => {
-    const before = shown.current
-    shown.current = current
-    if (before === current || !fx || reducedMotion()) return
-    setLeaving({ id: before, n: fx })
+    if (!leaving) return
     const timer = setTimeout(() => setLeaving(null), POOF_MS + 40)
     return () => clearTimeout(timer)
-  }, [current, fx])
+  }, [leaving])
   return (
     <div
       data-paused={paused || undefined}
@@ -173,7 +198,7 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
         <div className="relative flex min-h-0 w-full flex-1 flex-col items-center justify-center">
           <SpotBubble key={greet.n} words={greet.words} shown={greet.shown} className="mb-2 max-w-[290px]" />
           <div className="ap-stage relative">
-          {burst > 0 && (
+          {burst > 0 && !paused && (
             <span key={`burst-${burst}`} aria-hidden className="ap-burst">
               {Array.from({ length: 10 }, (_, i) => (
                 <i key={i} style={{ "--a": `${i * 36 + 8}deg`, "--r": `${i % 2 ? 78 : 104}px` } as CSSProperties} />
@@ -185,7 +210,7 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
               <StillBuddy id={leaving.id} blink={false} className="size-[170px]" />
             </div>
           )}
-          <div key={`in-${fx}`} className={cn("relative z-[1]", fx > 0 && "ap-poof-in")}>
+          <div key={`in-${pickN}`} className={cn("relative z-[1]", fx > 0 && "ap-poof-in")}>
             {paused ? (
               <div aria-hidden className="grid size-[170px] place-items-center">
                 <StillBuddy id={current} className="size-full" />
@@ -251,7 +276,7 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
                 style={{ "--tile-accent": LOOKS[id].accent } as CSSProperties}
                 className="ap-tile relative flex min-h-0 cursor-pointer flex-col items-center justify-end px-1.5 pb-1.5 pt-2"
               >
-                <input type="radio" name={group} value={id} checked={on} onChange={() => choose(id)} aria-label={name(id)} className="sr-only" />
+                <input type="radio" name={group} value={id} checked={on} onChange={() => pickTile(id)} aria-label={name(id)} className="sr-only" />
                 <span aria-hidden className="ap-tile-edge" />
                 <span aria-hidden className="ap-tile-fill" />
                 <span aria-hidden className="relative grid min-h-0 w-full flex-1 place-items-center">
