@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Dices, Pause, Play } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -11,19 +11,18 @@ import { LOOKS } from "./looks"
 import { SpotBubble } from "./SpotBubble"
 import { useJustPicked } from "./useJustPicked"
 import { usePreloadPoses } from "./usePreloadPoses"
-import { SWAP_OUT_MS, useSwap } from "./swap"
 import "./picker.css"
-
-/** Dev builds only: the bar that switches how the card's character changes (see swap.ts). */
-const AdtSwapLab = import.meta.env.DEV ? lazy(() => import("@/lab/AdtSwapLab")) : null
 
 /** How long after the last pick the live region speaks. */
 const ANNOUNCE_MS = 600
 /** The card's idle motion (the character breathing) stops this long after a pick. */
 const STILL_MS = 5000
-/** The "Surprise me" roulette: total length and one step. */
-const ROLL_MS = 800
-const ROLL_STEP = 80
+/** The "Surprise me" roulette: how many tiles the cursor visits, its first step, and how much each step slows. */
+const ROLL_STEPS = 10
+const ROLL_FIRST_MS = 40
+const ROLL_SLOW = 1.2
+/** How long the picked-before character stays while it poofs away. */
+const POOF_MS = 280
 /** The selection cursor: how far it sits outside the tile, its stroke, corner radius and clipped corner. */
 const PAD = 4
 const STROKE = 3
@@ -52,8 +51,8 @@ const ROSTER: AssistantId[] = [...ASSISTANT_IDS.filter((id) => id !== "orb"), "o
  * over its name on a slanted plate, its vibe, Pause), and a 3×3 roster of clipped-corner tiles on the
  * right, each a native radio, so the arrow keys move between them and pick. Saved on this machine;
  * every Add Book screen follows at once. A thick cursor slides to the pick; the card's colour wipes
- * in, the plate stamps in and the character shakes once. "Surprise me" runs the cursor across the
- * roster before it lands. The one picker for the onboarding's "Meet ADT" step and Settings ->
+ * in, the plate stamps in and the character poofs in. "Surprise me" spins the cursor across the
+ * roster, slowing like a wheel, and the pick lands with a burst of sparkles. The one picker for the onboarding's "Meet ADT" step and Settings ->
  * Appearance.
  *
  * A polite live region says the new personality only after a pick, and only once the person stops
@@ -94,8 +93,11 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
   const [tint, setTint] = useState({ now: accent, under: accent })
   if (tint.now !== accent) setTint({ now: accent, under: tint.now })
 
-  // Surprise me: the cursor runs across the tiles, then a pick (straight to the pick with reduced motion).
+  // Surprise me: the cursor spins across the tiles and slows down like a wheel, landing on the pick,
+  // while the card's character hides in a shaking cloud; the pick then poofs in with a burst of
+  // sparkles. Straight to the pick with reduced motion or when paused.
   const [rolling, setRolling] = useState<AssistantId | null>(null)
+  const [burst, setBurst] = useState(0)
   const rollTimers = useRef<ReturnType<typeof setTimeout>[]>([])
   useEffect(() => () => rollTimers.current.forEach(clearTimeout), [])
   const surprise = () => {
@@ -106,17 +108,23 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
       choose(target)
       return
     }
-    let i = Math.floor(Math.random() * all.length)
-    for (let at = 0; at < ROLL_MS; at += ROLL_STEP) {
-      const id = all[i++ % all.length]
+    // Walk back from the target, so the last tile visited is the one picked.
+    const end = all.indexOf(target)
+    let at = 0
+    let step = ROLL_FIRST_MS
+    for (let k = 0; k < ROLL_STEPS; k++) {
+      const id = all[(((end - (ROLL_STEPS - 1 - k)) % all.length) + all.length) % all.length]
       rollTimers.current.push(setTimeout(() => setRolling(id), at))
+      at += step
+      step *= ROLL_SLOW
     }
     rollTimers.current.push(
       setTimeout(() => {
         rollTimers.current = []
         setRolling(null)
+        setBurst((b) => b + 1)
         choose(target)
-      }, ROLL_MS),
+      }, at),
     )
   }
 
@@ -142,20 +150,18 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
 
   const fx = pick && !paused ? pick.n : 0
 
-  // The card's character change: the one picked before stays a moment as a still picture while it
-  // leaves, and the new one comes in (how depends on the swap). Off when paused or with reduced motion.
-  const swap = useSwap()
+  // The card's character change: the one picked before stays a moment as a still picture and poofs
+  // away (blurs, grows, fades) while the new one comes into focus. Off when paused or with reduced motion.
   const shown = useRef(current)
-  const [leaving, setLeaving] = useState<{ id: AssistantId; n: number; dir: number } | null>(null)
+  const [leaving, setLeaving] = useState<{ id: AssistantId; n: number } | null>(null)
   useEffect(() => {
     const before = shown.current
     shown.current = current
-    if (before === current || !fx || SWAP_OUT_MS[swap] === 0 || reducedMotion()) return
-    setLeaving({ id: before, n: fx, dir: all.indexOf(current) >= all.indexOf(before) ? 1 : -1 })
-    const timer = setTimeout(() => setLeaving(null), SWAP_OUT_MS[swap] + 40)
+    if (before === current || !fx || reducedMotion()) return
+    setLeaving({ id: before, n: fx })
+    const timer = setTimeout(() => setLeaving(null), POOF_MS + 40)
     return () => clearTimeout(timer)
-  }, [current, fx, swap, all])
-  const dir = leaving?.dir ?? 1
+  }, [current, fx])
   return (
     <div
       data-paused={paused || undefined}
@@ -169,13 +175,20 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
         {fx > 0 && <span key={`wipe-${fx}`} aria-hidden className="ap-wipe" />}
         <div className="relative flex min-h-0 w-full flex-1 flex-col items-center justify-center">
           <SpotBubble key={greet.n} words={greet.words} shown={greet.shown} className="mb-2 max-w-[290px]" />
-          <div data-swap={swap} style={{ "--ap-dir": dir } as CSSProperties} className="ap-stage relative">
+          <div className="ap-stage relative">
+          {burst > 0 && (
+            <span key={`burst-${burst}`} aria-hidden className="ap-burst">
+              {Array.from({ length: 10 }, (_, i) => (
+                <i key={i} style={{ "--a": `${i * 36 + 8}deg`, "--r": `${i % 2 ? 78 : 104}px` } as CSSProperties} />
+              ))}
+            </span>
+          )}
           {leaving && (
-            <div key={`out-${leaving.n}`} aria-hidden className="ap-swap-out absolute inset-0 grid place-items-center">
+            <div key={`out-${leaving.n}`} aria-hidden className="ap-poof-out absolute inset-0 grid place-items-center">
               {leaving.id === "orb" ? <Orb size={104} still /> : <StillBuddy id={leaving.id} blink={false} className="size-[170px]" />}
             </div>
           )}
-          <div key={`shake-${fx}`} className={fx > 0 ? (swap === "shake" ? "ap-shake" : "ap-swap-in") : undefined}>
+          <div key={`in-${fx}`} className={cn("relative z-[1]", fx > 0 && "ap-poof-in")}>
             {paused ? (
               <div aria-hidden className="grid size-[170px] place-items-center">
                 {current === "orb" ? <Orb size={104} still /> : <StillBuddy id={current} className="size-full" />}
@@ -222,7 +235,7 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
             disabled={rolling !== null}
             className="ap-btn inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium disabled:opacity-70"
           >
-            <Dices className="h-4 w-4" strokeWidth={2.2} />
+            <Dices className="ap-dice h-4 w-4" strokeWidth={2.2} />
             <Trans>Surprise me</Trans>
           </button>
         </div>
@@ -237,6 +250,7 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
                   else tiles.current.delete(id)
                 }}
                 data-checked={on || undefined}
+                data-lit={rolling === id || undefined}
                 style={{ "--tile-accent": LOOKS[id].accent } as CSSProperties}
                 className="ap-tile relative flex min-h-0 cursor-pointer flex-col items-center justify-end px-1.5 pb-1.5 pt-2"
               >
@@ -276,11 +290,6 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
       <p aria-live="polite" className="sr-only">
         {said}
       </p>
-      {AdtSwapLab && (
-        <Suspense fallback={null}>
-          <AdtSwapLab />
-        </Suspense>
-      )}
     </div>
   )
 }
