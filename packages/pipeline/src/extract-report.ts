@@ -17,6 +17,7 @@ import { estimateCost, type LlmLogEntry, type LlmLogImagePlaceholder } from "@ad
 import { MIN_TEXT_LAYER_CHARS, SCHEMA_VERSION, STAGE_BY_NAME, ImageClassificationOutput, type TextProfile } from "@adt/types"
 import { loadBookConfigReadOnly } from "./config.js"
 import { inspectBookFile, listBookLabels, type SchemaStatus } from "./book-inspection.js"
+import { nonWhitespaceChars } from "./source-assessment.js"
 
 type BookDb = ReturnType<typeof openBookDbReadOnly>
 
@@ -102,10 +103,6 @@ const REASON_BUCKETS: Array<[RegExp, string]> = [
   [/^full-page render/, "full-page render"], [/shortest side/, "min_side"], [/longest side/, "max_side"], [/stddev/, "min_stddev"],
   [/^not meaningful/, "not meaningful"], [/^auto figure filter/, "auto figure filter"], [/^duplicate artwork/, "duplicate artwork"], [/^segmented/, "segmented"],
 ]
-
-function nonWhitespace(text: string): number {
-  return text.replace(/\s+/g, "").length
-}
 
 function percentile(sorted: number[], fraction: number): number {
   if (sorted.length === 0) return 0
@@ -241,7 +238,7 @@ function reportOpenBook(db: BookDb, report: ExtractReport): void {
   })
 
   // Pages and text layer.
-  const chars = pages.map((page) => nonWhitespace(page.text))
+  const chars = pages.map((page) => nonWhitespaceChars(page.text))
   const sortedChars = [...chars].sort((a, b) => a - b)
   const withoutText = chars.filter((count) => count < MIN_TEXT_LAYER_CHARS).length
   const emptyRatio = pages.length ? withoutText / pages.length : 0
@@ -291,7 +288,7 @@ function reportOpenBook(db: BookDb, report: ExtractReport): void {
   let debugPages = 0
   for (const page of pages) {
     const counts = perPage.get(page.page_id) ?? { extracted: 0, duplicates: 0, samePageRepeats: 0 }
-    const row: PageRow = { pageId: page.page_id, pageNumber: page.page_number, textChars: nonWhitespace(page.text), extractedImages: counts.extracted, duplicateImages: counts.duplicates, samePageRepeats: counts.samePageRepeats, pruned: 0, sentToLlm: 0, meaningful: 0, notMeaningful: 0, meaningfulnessInputTokens: 0, meaningfulnessMs: 0 }
+    const row: PageRow = { pageId: page.page_id, pageNumber: page.page_number, textChars: nonWhitespaceChars(page.text), extractedImages: counts.extracted, duplicateImages: counts.duplicates, samePageRepeats: counts.samePageRepeats, pruned: 0, sentToLlm: 0, meaningful: 0, notMeaningful: 0, meaningfulnessInputTokens: 0, meaningfulnessMs: 0 }
     const filtering = readCurrentNodeRow(db, "image-filtering", page.page_id)
     let parsed: ReturnType<typeof ImageClassificationOutput.safeParse> | null = null
     try { parsed = filtering ? ImageClassificationOutput.safeParse(JSON.parse(filtering.data)) : null } catch { /* counted below, not fatal */ }

@@ -1,5 +1,7 @@
+import { z } from "zod"
 import {
   MIN_TEXT_LAYER_CHARS,
+  RenderMethodEnum,
   SOURCE_FINDING_KINDS,
   SOURCE_SEVERITY_ORDER,
   type RenderMethodValue,
@@ -16,7 +18,8 @@ import {
   type SourceSeverity,
   type TextProfile,
 } from "@adt/types"
-import type { Storage } from "@adt/storage"
+import type { ExtractedPage } from "@adt/pdf"
+import type { ImageData, Storage } from "@adt/storage"
 import { MIN_PAGES_TO_SHARE } from "./image-meaningfulness.js"
 import { inputSignature } from "./output-freshness.js"
 import type { SpreadSuggestion } from "./spread-detection.js"
@@ -25,7 +28,8 @@ import type { SpreadSuggestion } from "./spread-detection.js"
  * Source PDF assessment (SPEC-0021): the rules that grade what extraction took
  * from a PDF. Everything here is pure: no provider, no clock, no storage write.
  * The caller builds a `SourceAssessmentInput` (from memory during extraction, or
- * from storage afterwards) and `assessSource` returns the node to store.
+ * from storage afterwards, with the builders at the end of this file) and
+ * `assessSource` returns the node to store.
  */
 
 /** Bumped by any rule, threshold or recommendation change. */
@@ -1403,4 +1407,183 @@ export function sourceAssessmentFreshness(
   const recorded = new Map(assessed.map((page) => [page.pageId, page.evidenceHash]))
   if (recorded.size !== assessed.length) return "pages-changed"
   return stored.every((page) => recorded.get(page.pageId) === page.evidenceHash) ? "current" : "pages-changed"
+}
+
+// ── Building the input ───────────────────────────────────────────────────────
+
+/** A page's input before its fingerprint is added. Neither builder computes the
+ *  fingerprint: `withEvidenceHashes` reads it from storage, for every writer. */
+export type PageInputWithoutFingerprint = Omit<PageAssessmentInput, "evidenceHash">
+
+/** What the page's extraction ran with and no page row or node records. */
+export interface PageExtractionSettings {
+  /** Watermark detection runs only with removal. Without it the page has no watermark record. */
+  removeWatermarks: boolean
+}
+
+/** Non-whitespace characters of a text. */
+export function nonWhitespaceChars(text: string): number {
+  return text.replace(/\s+/g, "").length
+}
+
+/** The part of a page's `positioned-text` data the rules read. A page stored without the node has none of it. */
+const PlacementRecord = z.object({
+  pageWidth: z.number().default(0),
+  pageHeight: z.number().default(0),
+  drawItems: z.array(z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("image"), imageId: z.string(), clipPath: z.string().optional(), blendMode: z.string().optional(), opacity: z.number().optional() }),
+    z.object({ kind: z.literal("paragraph"), left: z.number(), top: z.number(), text: z.string() }),
+  ])).default([]),
+})
+
+/** The part of a page's `extraction-debug` data the rules read. */
+const DebugRecord = z.object({
+  totalVectorShapes: z.number().default(0),
+  totalImageShapes: z.number().default(0),
+  groups: z.array(z.object({
+    imageId: z.string(),
+    groupIndex: z.number().int(),
+    renderMethod: RenderMethodEnum.nullish(),
+    coveredRasterImageIds: z.array(z.string()).optional(),
+  })).default([]),
+  watermarks: z.array(z.unknown()).optional(),
+  rasterWatermark: z.object({ cleanedImageStrengths: z.array(z.unknown()) }).optional(),
+})
+
+/** A page as extraction stores it. Both builders reduce their source to this shape
+ *  and share everything after it, so an Extract write and a Reassess cannot disagree. */
+interface StoredPage {
+  pageId: string
+  pageNumber: number
+  text: string
+  /** The images extraction wrote for the page, without the page render. */
+  images: ReadonlyArray<Pick<ImageData, "imageId" | "hash" | "width" | "height" | "renderMethod" | "bounds">>
+  /** The data of the page's `positioned-text` and `extraction-debug` nodes; null for a page without the node. */
+  positionedText: unknown
+  extractionDebug: unknown
+}
+
+function buildPageInput(stored: StoredPage, signals: SourcePageSignals | null, extraction: PageExtractionSettings): PageInputWithoutFingerprint {
+  const placement = PlacementRecord.parse(stored.positionedText ?? {})
+  const debug = DebugRecord.parse(stored.extractionDebug ?? {})
+
+  // The draw items are in paint order: an item's index is its place in it.
+  type PaintedImage = Extract<(typeof placement.drawItems)[number], { kind: "image" }>
+  const painted = new Map<string, { order: number; item: PaintedImage }>()
+  placement.drawItems.forEach((item, order) => {
+    if (item.kind === "image") painted.set(item.imageId, { order, item })
+  })
+
+  const images = [...stored.images]
+    .sort((a, b) => (a.imageId < b.imageId ? -1 : a.imageId > b.imageId ? 1 : 0))
+    .map((image): AssessmentImage => {
+      const paint = painted.get(image.imageId)
+      return {
+        imageId: image.imageId,
+        hash: image.hash || null,
+        nativeWidth: image.width,
+        nativeHeight: image.height,
+        bounds: image.bounds ?? null,
+        renderMethod: image.renderMethod ?? null,
+        paintOrder: paint?.order ?? null,
+        blendMode: paint?.item.blendMode ?? null,
+        opacity: paint?.item.opacity ?? null,
+        clipped: Boolean(paint?.item.clipPath),
+      }
+    })
+  // A figure's placement is its image's: unlike the group's own box it has the spread offset.
+  const bounds = new Map(images.map((image) => [image.imageId, image.bounds]))
+
+  return {
+    pageId: stored.pageId,
+    pageNumber: stored.pageNumber,
+    textChars: nonWhitespaceChars(stored.text),
+    scripts: scriptHistogram(stored.text),
+    textBlocks: placement.drawItems.flatMap((item) => (
+      item.kind === "paragraph" ? [{ x: item.left, y: item.top, chars: nonWhitespaceChars(item.text) }] : []
+    )),
+    pageWidth: placement.pageWidth,
+    pageHeight: placement.pageHeight,
+    images,
+    figures: debug.groups.map((group) => ({
+      imageId: group.imageId,
+      groupIndex: group.groupIndex,
+      bounds: bounds.get(group.imageId) ?? null,
+      renderMethod: group.renderMethod ?? null,
+      coveredRasterImageIds: group.coveredRasterImageIds ?? [],
+    })),
+    counters: { vectorShapes: debug.totalVectorShapes, imageShapes: debug.totalImageShapes },
+    signals,
+    watermark: extraction.removeWatermarks
+      ? { textSignatures: debug.watermarks?.length ?? 0, cleanedImages: debug.rasterWatermark?.cleanedImageStrengths.length ?? 0 }
+      : null,
+  }
+}
+
+/**
+ * A page's input from memory, while extraction holds the page. It reads what
+ * `pageInputFromStorage` reads once the page is stored, and nothing else. The
+ * extractor records no signals yet, so `signals` is null.
+ */
+export function pageInputFromExtractedPage(page: ExtractedPage, extraction: PageExtractionSettings): PageInputWithoutFingerprint {
+  return buildPageInput({
+    pageId: page.pageId,
+    pageNumber: page.pageNumber,
+    text: page.text,
+    images: page.images,
+    positionedText: page.positionedText,
+    extractionDebug: page.extractionDebug ?? null,
+  }, null, extraction)
+}
+
+/**
+ * A page's input from storage: the page row, the image rows extraction wrote (the
+ * table also holds crops, segments, uploads and translated images added later),
+ * and the page's `positioned-text` and `extraction-debug` data. These are the
+ * inputs `pageEvidenceHashes` fingerprints. `previousSignals` are the page's
+ * signals from an earlier version, when `reusableSignals` allows them.
+ */
+export function pageInputFromStorage(
+  storage: Storage, pageId: string, previousSignals: SourcePageSignals | null, extraction: PageExtractionSettings,
+): PageInputWithoutFingerprint {
+  return storage.readSnapshot(() => {
+    const page = storage.getPages().find((item) => item.pageId === pageId)
+    if (!page) throw new Error(`Source assessment: the book has no page ${pageId}`)
+    const render = `${pageId}_page`
+    return buildPageInput({
+      ...page,
+      images: storage.getPageImages(pageId, true)
+        .filter((image) => EXTRACTION_IMAGE_SOURCES.has(image.storedAsset?.source ?? "") && image.imageId !== render),
+      positionedText: storage.getLatestNodeData("positioned-text", pageId)?.data ?? null,
+      extractionDebug: storage.getLatestNodeData("extraction-debug", pageId)?.data ?? null,
+    }, previousSignals, extraction)
+  })
+}
+
+/** The page inputs with the fingerprint storage gives each page now. A page that
+ *  is not stored cannot be assessed, so it is refused. */
+export function withEvidenceHashes(storage: Storage, pages: ReadonlyArray<PageInputWithoutFingerprint>): PageAssessmentInput[] {
+  const stored = new Map(pageEvidenceHashes(storage).map((page) => [page.pageId, page.evidenceHash]))
+  return pages.map((page) => {
+    const evidenceHash = stored.get(page.pageId)
+    if (evidenceHash === undefined) throw new Error(`Source assessment: the book has no page ${page.pageId}`)
+    return { ...page, evidenceHash }
+  })
+}
+
+/**
+ * The signals a writer that builds from storage may carry over from the latest
+ * version, by page id: only those of a page whose fingerprint in storage is the
+ * one that version recorded. A page that changed, a page that version did not
+ * assess and a page it assessed without signals have none, and their signal-fed
+ * kinds are then reported as not evaluated.
+ */
+export function reusableSignals(latest: Pick<SourceAssessment, "pages"> | null, storage: Storage): Map<string, SourcePageSignals> {
+  const reusable = new Map<string, SourcePageSignals>()
+  if (!latest) return reusable
+  const stored = new Map(pageEvidenceHashes(storage).map((page) => [page.pageId, page.evidenceHash]))
+  for (const page of latest.pages) {
+    if (page.signals !== null && stored.get(page.pageId) === page.evidenceHash) reusable.set(page.pageId, page.signals)
+  }
+  return reusable
 }
