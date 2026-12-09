@@ -473,6 +473,11 @@ msgstr "Текстів: {0}"
 msgid "{0} translations"
 msgstr "Перекладів: {0}"
 
+#. placeholder {0}: quiz.quizId
+#. placeholder {1}: quiz.replacedDesignOf ?? ""
+msgid "{0} was regenerated and replaced {1}, which had the imported design. It uses Studio's design now."
+msgstr "{0} згенеровано знову, і він замінив {1}, який мав імпортований дизайн. Тепер він використовує дизайн Studio."
+
 #. placeholder {0}: newest.root.author_name
 #. placeholder {1}: newest.root.body
 msgid "{0}: “{1}”"
@@ -2297,6 +2302,9 @@ msgstr "HTML-сторінки з верхнього рівня архіву не
 msgid "An image is missing its data-id."
 msgstr "Зображення не має data-id."
 
+msgid "An inline style shows text or loads a file."
+msgstr "Вбудований стиль показує текст або завантажує файл."
+
 msgid "An input needs review."
 msgstr "Вхідні дані потребують перевірки."
 
@@ -2468,6 +2476,9 @@ msgstr "Застосувати сегментацію"
 
 msgid "Apply suggestion"
 msgstr "Застосувати пропозицію"
+
+msgid "Apply the imported design"
+msgstr "Застосувати імпортований дизайн"
 
 msgid "Apply to all errors in this run"
 msgstr "Застосувати до всіх помилок цього запуску"
@@ -6453,6 +6464,9 @@ msgstr "Приховати відомості про помилку"
 msgid "Hide reviewer comments"
 msgstr "Приховати коментарі рецензентів"
 
+msgid "Hide the kept design"
+msgstr "Приховати збережений дизайн"
+
 msgid "Hide toasts automatically after a delay."
 msgstr "Автоматично приховувати спливні сповіщення через певний час."
 
@@ -6885,6 +6899,9 @@ msgstr "Імпортований проєкт ADT"
 msgid "Imported as its own project"
 msgstr "Буде імпортовано як окремий проєкт"
 
+msgid "Imported design"
+msgstr "Імпортований дизайн"
+
 msgid "Imported HTML already provides this stage's output"
 msgstr "Імпортований HTML уже містить результат цього етапу"
 
@@ -6895,6 +6912,9 @@ msgstr "Імпортований HTML уже містить результат �
 #. placeholder {1}: partInfo.range.endPage
 msgid "Imported part · pages {0}–{1}"
 msgstr "Імпортована частина · сторінки {0}–{1}"
+
+msgid "Imported quiz design"
+msgstr "Імпортований дизайн тесту"
 
 msgid "Imported:"
 msgstr "Імпортовано:"
@@ -7326,6 +7346,9 @@ msgstr "Типово сторінки залишаються цілими, ал�
 msgid "Keep sharing"
 msgstr "Залишити спільний доступ"
 
+msgid "Keep the imported quiz design"
+msgstr "Зберегти імпортований дизайн тесту"
+
 msgid "Keep the printed page"
 msgstr "Залишити друковану сторінку"
 
@@ -7358,6 +7381,10 @@ msgstr "Веде облік ваших книг у спільному досту
 
 msgid "Kept"
 msgstr "Залишено"
+
+#. placeholder {0}: quiz.quizId
+msgid "Kept design of {0}, read-only"
+msgstr "Збережений дизайн {0}, лише для читання"
 
 msgid "Kept together with their labels"
 msgstr "Залишаються разом із підписами"
@@ -9156,6 +9183,9 @@ msgstr "Не згенеровано"
 msgid "Not included"
 msgstr "Не включено"
 
+msgid "Not kept"
+msgstr "Не збережено"
+
 msgid "Not needed"
 msgstr "Не потрібно"
 
@@ -10844,6 +10874,11 @@ msgstr "Тест"
 #. placeholder {0}: quiz.number
 msgid "Quiz {0}"
 msgstr "Тест {0}"
+
+#. placeholder {0}: warning.pageId
+#. placeholder {1}: warning.reference ?? ""
+msgid "Quiz {0} replaced {1}, which had the imported design, so it uses Studio's design. You can apply the imported design to it in Quizzes."
+msgstr "Тест {0} замінив {1}, який мав імпортований дизайн, тому він використовує дизайн Studio. Ви можете застосувати до нього імпортований дизайн на етапі «Тести»."
 
 #. placeholder {0}: page.pageNumber
 msgid "Quiz after page {0}"
@@ -12870,6 +12905,9 @@ msgstr "Показати коментарі рецензентів і лише �
 msgid "Show reviewer validation"
 msgstr "Показати перевірку рецензентом"
 
+msgid "Show the kept design"
+msgstr "Показати збережений дизайн"
+
 msgid "Show unchanged"
 msgstr "Показати незмінене"
 
@@ -13537,6 +13575,9 @@ msgstr "Studio не може зв'язатися з вашим постачал�
 msgid "Studio couldn't open this page right now. Open it in the Storyboard to see it."
 msgstr "Зараз Studio не може відкрити цю сторінку. Відкрийте її на етапі «Розкадрування», щоб побачити."
 
+msgid "Studio's design"
+msgstr "Дизайн Studio"
+
 msgid "Style"
 msgstr "Стиль"
 
@@ -13920,6 +13961,9 @@ msgstr "ШІ набирає текст заново, тож перевірте �
 msgid "The AI will preserve the original style while applying your changes."
 msgstr "ШІ збереже оригінальний стиль, вносячи ваші зміни."
 
+msgid "The answers don't all look the same."
+msgstr "Відповіді виглядають не однаково."
+
 msgid "The application ran into an unexpected error. You can try reloading — your work in progress is saved on disk."
 msgstr "У застосунку сталася неочікувана помилка. Спробуйте перезавантажити його — вашу поточну роботу збережено на диску."
 
@@ -14124,11 +14168,21 @@ msgstr "Ідеальний вибір для романів: зручне й б�
 msgid "The import didn’t finish"
 msgstr "Імпорт не завершено"
 
+msgid "The imported book has no page for this quiz."
+msgstr "В імпортованій книзі немає сторінки для цього тесту."
+
 msgid "The imported HTML is the source of truth, so Extract and Sectioning are not needed. Open Storyboard to review or edit the book, then run any enhancement, localization, validation, or export feature normally."
 msgstr "Імпортований HTML — основне джерело вмісту, тому етапи «Видобування» та «Поділ на секції» не потрібні. Відкрийте етап «Розкадрування», щоб переглянути або відредагувати книгу, а потім як зазвичай запускайте будь-які функції покращення, локалізації, перевірки чи експорту."
 
+msgid "The imported page uses Studio's own design."
+msgstr "Імпортована сторінка використовує власний дизайн Studio."
+
 msgid "The inside cover of the book."
 msgstr "Внутрішній бік обкладинки книги."
+
+#. placeholder {0}: refusedDesigns.map(warning => warning.pageId).join(", ")
+msgid "The kept design of {0} failed Studio's checks, so Studio's design was used."
+msgstr "Збережений дизайн {0} не пройшов перевірок Studio, тому використано дизайн Studio."
 
 msgid "The last date this computer knows. It can be changed once the service is back."
 msgstr "Остання дата, відома цьому комп'ютеру. Її можна буде змінити, коли служба знову запрацює."
@@ -14395,6 +14449,33 @@ msgstr "Чуєш їх, доцю, га? Кумедна ж ти, прощайся 
 
 msgid "The quick brown fox jumps over the lazy dog."
 msgstr "Швидка руда лисиця стрибає через ледачого пса."
+
+msgid "The quiz design couldn't be changed."
+msgstr "Не вдалося змінити дизайн тесту."
+
+msgid "The quiz page has text outside the question and answers."
+msgstr "На сторінці тесту є текст поза запитанням і відповідями."
+
+msgid "The quiz's CSS can't be read."
+msgstr "Не вдається прочитати CSS тесту."
+
+msgid "The quiz's CSS shows text or loads a file."
+msgstr "CSS тесту показує текст або завантажує файл."
+
+msgid "The quiz's CSS styles things outside the quiz."
+msgstr "CSS тесту змінює стиль елементів поза тестом."
+
+msgid "The quiz's CSS uses a selector Studio can't keep."
+msgstr "CSS тесту використовує селектор, який Studio не може зберегти."
+
+msgid "The quiz's CSS uses an at-rule Studio can't keep."
+msgstr "CSS тесту використовує at-правило, яке Studio не може зберегти."
+
+msgid "The quiz's elements have attributes Studio doesn't write."
+msgstr "Елементи тесту мають атрибути, яких Studio не записує."
+
+msgid "The quiz's elements were changed, so only Studio's structure can be used."
+msgstr "Елементи тесту було змінено, тому можна використати лише структуру Studio."
 
 msgid "The reader experience"
 msgstr "Можливості для читача"
@@ -14733,6 +14814,9 @@ msgstr "Цю книгу зверстано з фіксованим макето�
 
 msgid "This book was already shared — another window may have done it. Use \"Update site\" to push your latest changes to the link you already have."
 msgstr "Ця книга вже у спільному доступі — можливо, це зроблено в іншому вікні. Натисніть «Оновити сайт», щоб надіслати останні зміни за посиланням, яке у вас уже є."
+
+msgid "This book was imported with its own quiz design. When it's kept, exported quizzes use that design, with the questions, answers and answer key from Studio. Each change is saved as a new version."
+msgstr "Цю книгу імпортовано з власним дизайном тестів. Якщо його збережено, експортовані тести використовують цей дизайн, а запитання, відповіді та ключ відповідей беруться зі Studio. Кожна зміна зберігається як нова версія."
 
 msgid "This book was not created from a PDF, so there is nothing to extract again."
 msgstr "Цю книгу створено не з PDF, тому немає чого видобувати знову."
@@ -15728,6 +15812,9 @@ msgstr "Використовуйте заголовки секцій дослі�
 msgid "Use Spread for printed books with facing-page layouts (covers stay solo, then 2+3, 4+5, …). Use Single when each PDF page should be processed on its own."
 msgstr "Вибирайте «Розворот» для друкованих книг, зверстаних розворотами (обкладинки залишаються окремими сторінками, далі 2+3, 4+5, …). Вибирайте «Окремі сторінки», якщо кожну сторінку PDF слід обробляти окремо."
 
+msgid "Use Studio's design"
+msgstr "Використовувати дизайн Studio"
+
 msgid "Use the + between pages to place the quiz"
 msgstr "Натисніть + між сторінками, щоб розмістити тест"
 
@@ -15742,6 +15829,9 @@ msgstr "Використати останнє збережене завданн�
 
 msgid "Use the exported pages"
 msgstr "Використати експортовані сторінки"
+
+msgid "Use the imported design"
+msgstr "Використовувати імпортований дизайн"
 
 msgid "Use the sidebar on the left to open any stage of the pipeline. Each stage has its own page where you can review its content, configure its settings, and start a run. The cards below mirror that navigation — click a card to jump straight to that stage's page."
 msgstr "Будь-який етап конвеєра можна відкрити з бічної панелі ліворуч. Кожен етап має власну сторінку, де можна переглянути його вміст, змінити налаштування й почати запуск. Картки нижче повторюють цю навігацію — клацніть картку, щоб одразу перейти на сторінку відповідного етапу."
