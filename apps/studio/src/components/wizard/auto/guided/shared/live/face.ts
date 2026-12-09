@@ -84,7 +84,7 @@ export const LIVE: Record<AssistantId, LiveChar> = {
   skater: { eyes: EYES, hello: { size: 768, top: 214, x: 416.1, y: 547.9, s: 1.3, r: -8.7, eye: [16.5, 21.5] } },
   painter: { eyes: EYES, hello: { size: 768, top: 247, x: 405.6, y: 527, s: 1.3, r: 0.6, eye: [16.5, 21.5] } },
   pirate: { eyes: EYES, hello: { size: 768, top: 214, x: 415.1, y: 528.0, s: 1.3, r: -4, eye: [16.5, 21.5] } },
-  karateka: { eyes: EYES, hello: { size: 768, top: 188, x: 378, y: 467.4, s: 1.3, r: 3, eye: [16.5, 21.5] } },
+  karateka: { eyes: EYES, hello: { size: 768, top: 186, x: 428, y: 467.7, s: 1.3, r: 3, eye: [16.5, 21.5] } },
 }
 
 const C = { eye: "#432316", pupil: "#2c1309", brow: "#38180d", mouth: "#432316", tongue: "#f98e6a", cheek: "#f5c3a3", hl: "#fffdf6", frame: "#1f1b1a" }
