@@ -4,7 +4,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { createBookStorage, openBookDb, type Storage } from "@adt/storage"
-import { SourceAssessment, type SourcePageSignals } from "@adt/types"
+import { SourceAssessment, SourceAssessmentStepWarning, type SourcePageSignals } from "@adt/types"
 import {
   SOURCE_RULES_VERSION,
   SOURCE_THRESHOLDS,
@@ -12,6 +12,7 @@ import {
   pageEvidenceHashes,
   scriptHistogram,
   sourceAssessmentFreshness,
+  sourceAssessmentWarning,
   type AssessmentFigure,
   type AssessmentImage,
   type PageAssessmentInput,
@@ -26,6 +27,22 @@ const SIGNALS: SourcePageSignals = {
   imageDecodeFailed: 0, figureRenderFailed: 0, orientationNotApplied: 0, rotate: 0,
   cropBoxDiffers: false, trimBoxDiffers: false, occludedRasters: [], rasters: [], annotations: 0, truncated: [],
 }
+
+/** The kinds that read the extractor's signals page by page, in the contract's order. */
+const SIGNAL_FED_KINDS = [
+  "ink-without-text", "blank-page", "text-unmapped-glyphs", "hidden-text-layer", "mixed-page-types",
+  "raster-occluded", "needs-convert-colorspace", "layered-artwork", "image-decode-failed", "page-geometry",
+]
+
+/** A PDF anyone may copy, read aloud and print. */
+const PERMISSIONS = { copy: true, accessibility: true, print: true }
+/** A plain PDF: no layers, no form, no portfolio, no attachment. */
+const STRUCTURE = {
+  layers: 0, layersOffByDefault: 0, xfa: false, needsRendering: false, portfolio: false, embeddedFiles: 0,
+  tagged: false, repaired: false, layerNames: [] as string[],
+}
+/** Watermark detection ran on the page and found nothing. */
+const NO_WATERMARK = { textSignatures: 0, cleanedImages: 0 }
 
 /** An image painted as it is: no paint order known, normal blend, opaque, no clip. */
 const PLAIN = { paintOrder: null, blendMode: null, opacity: null, clipped: false } as const
@@ -68,7 +85,7 @@ function page(pageNumber: number, overrides: Partial<PageAssessmentInput> = {}):
     textChars: 900, scripts: { Latn: 800 }, textBlocks: [{ x: 50, y: 60, chars: 900 }],
     pageWidth: PAGE_WIDTH, pageHeight: PAGE_HEIGHT,
     images: [], figures: [], counters: { vectorShapes: 0, imageShapes: 0 },
-    signals: SIGNALS,
+    signals: SIGNALS, watermark: NO_WATERMARK,
     ...overrides,
   }
 }
@@ -88,7 +105,7 @@ function input(pages: PageAssessmentInput[], overrides: Partial<SourceAssessment
     assessedExtraction: "attempt-1",
     pdf: {
       producer: null, creator: null, format: "PDF 1.7", encryption: null, totalPagesInPdf: pages.length, bytes: 1000,
-      producerFamily: "other", permissions: null, structure: null,
+      producerFamily: "other", permissions: PERMISSIONS, structure: STRUCTURE,
     },
     settings: {
       figureExtractionMode: "auto", removeWatermarks: false, spreadMode: false, spreadPairs: [],
@@ -153,11 +170,14 @@ describe("assessSource: the skeleton", () => {
     const result = assessSource(book)
 
     expect(result.summary.readiness).toBe("degraded")
-    expect(result.summary.counts).toEqual({ info: 0, warning: 2, critical: 0 })
+    // Each empty page has ink on it: an info finding of its own.
+    expect(result.summary.counts).toEqual({ info: 3, warning: 2, critical: 0 })
     expect(result.summary.pagesWithFindings).toBe(3)
-    expect(result.findings.map((item) => item.id)).toEqual(["text-layer-empty", "shape-flood:pg001"])
-    expect(result.pages[0]).toMatchObject({ kinds: ["text-layer-empty", "shape-flood"], severity: "warning" })
-    expect(result.pages[1]).toMatchObject({ kinds: ["text-layer-empty"], severity: "warning" })
+    expect(result.findings.map((item) => item.id)).toEqual([
+      "text-layer-empty", "ink-without-text:pg001", "ink-without-text:pg002", "ink-without-text:pg003", "shape-flood:pg001",
+    ])
+    expect(result.pages[0]).toMatchObject({ kinds: ["text-layer-empty", "ink-without-text", "shape-flood"], severity: "warning" })
+    expect(result.pages[1]).toMatchObject({ kinds: ["text-layer-empty", "ink-without-text"], severity: "warning" })
     expect(result.pages[3]).toMatchObject({ kinds: [], severity: null })
 
     const poor = assessSource(input(pages(10, (n) => (n <= 8 ? emptyPage(n) : page(n)))))
@@ -172,14 +192,10 @@ describe("assessSource: the skeleton", () => {
     expect(result.findings).toEqual([])
     expect(result.summary.readiness).toBe("ready")
     const unsignalled = ["pg001", "pg002", "pg003"]
-    expect(result.summary.incomplete).toEqual([
-      { kind: "mixed-page-types", reason: "no-signals", pageIds: unsignalled },
-      { kind: "layered-artwork", reason: "no-signals", pageIds: unsignalled },
-    ])
+    expect(result.summary.incomplete).toEqual(SIGNAL_FED_KINDS.map((kind) => ({ kind, reason: "no-signals", pageIds: unsignalled })))
     expect(result.summary.coverage).toBe("partial")
     expect(result.summary.incompletePages).toBe(3)
-    const kinds = ["mixed-page-types", "layered-artwork"]
-    expect(result.pages.map((item) => item.unevaluated)).toEqual([kinds, kinds, kinds, []])
+    expect(result.pages.map((item) => item.unevaluated)).toEqual([SIGNAL_FED_KINDS, SIGNAL_FED_KINDS, SIGNAL_FED_KINDS, []])
   })
 
   it("gives an empty book a clean, complete assessment", () => {
@@ -691,10 +707,7 @@ describe("assessSource: figure-geometry rules", () => {
     expect(legacy.findings).toEqual([])
     expect(legacy.summary).toMatchObject({
       readiness: "ready", coverage: "partial", incompletePages: 4, counts: { info: 0, warning: 0, critical: 0 },
-      incomplete: [
-        { kind: "mixed-page-types", reason: "no-signals", pageIds: everyPage },
-        { kind: "layered-artwork", reason: "no-signals", pageIds: everyPage },
-      ],
+      incomplete: SIGNAL_FED_KINDS.map((kind) => ({ kind, reason: "no-signals", pageIds: everyPage })),
     })
     // The same book with signals is fully assessed.
     const assessed = book(SIGNALS)
@@ -779,6 +792,297 @@ describe("assessSource: figure-geometry rules", () => {
     expect(finding(legacy, "layered-artwork")?.params).not.toHaveProperty("stencil")
     expect(finding(legacy, "layered-artwork")?.params).not.toHaveProperty("softMask")
     expect(legacy.summary.incomplete).toContainEqual({ kind: "layered-artwork", reason: "no-signals", pageIds: ["pg001", "pg002"] })
+  })
+})
+
+describe("assessSource: signal-fed and document rules", () => {
+  const signals = (overrides: Partial<SourcePageSignals> = {}): SourcePageSignals => ({ ...SIGNALS, ...overrides })
+  const withPdf = (overrides: Partial<SourceAssessmentInput["pdf"]>): Partial<SourceAssessmentInput> =>
+    ({ pdf: { ...input([]).pdf, ...overrides } })
+  const withSettings = (overrides: Partial<SourceAssessmentInput["settings"]>): Partial<SourceAssessmentInput> =>
+    ({ settings: { ...input([]).settings, ...overrides } })
+  const NONE = { type: "action", action: "none" }
+  /** The kinds that read the extractor's signals or the watermark record, page by page. */
+  const PAGE_FED = [...SIGNAL_FED_KINDS, "watermark-detected"]
+  /** The kinds that read the document itself. */
+  const DOCUMENT_FED = ["pdf-encrypted", "optional-content", "pdf-container"]
+
+  it("AC-7: reports page-geometry beyond 2 % deviation, rotation or differing page boxes", () => {
+    const geometry = (build: (n: number) => Partial<PageAssessmentInput>, overrides: Partial<SourceAssessmentInput> = {}) =>
+      assessSource(input(pages(10, (n) => page(n, build(n))), overrides))
+    const found = (result: SourceAssessment) => finding(result, "page-geometry")
+
+    expect(found(geometry(() => ({})))).toBeUndefined()
+    // 2 % taller than the other pages is still the same size; a little more is not.
+    expect(found(geometry((n) => (n === 4 ? { pageHeight: 816 } : {})))).toBeUndefined()
+    expect(found(geometry((n) => (n === 4 ? { pageHeight: 817 } : {})))).toEqual({
+      id: "page-geometry", kind: "page-geometry", severity: "warning", pageIds: ["pg004"],
+      params: { size: 1, rotated: 0, boxes: 0, width: PAGE_WIDTH, height: PAGE_HEIGHT },
+      evidence: [{ pageId: "pg004" }],
+      recommendation: { type: "action", action: "normalise-pages" },
+    })
+    // A landscape page among portrait pages.
+    expect(found(geometry((n) => (n === 7 ? { pageWidth: PAGE_HEIGHT, pageHeight: PAGE_WIDTH } : {}))))
+      .toMatchObject({ severity: "warning", pageIds: ["pg007"], params: { size: 1 } })
+    // A rotated page.
+    expect(found(geometry((n) => (n === 2 ? { signals: signals({ rotate: 90 }) } : {}))))
+      .toMatchObject({ severity: "warning", pageIds: ["pg002"], params: { size: 0, rotated: 1, boxes: 0 } })
+    // Only the page boxes differ: bleed and slug, the normal state of a print export.
+    const bleed = found(geometry((n) => ({ signals: signals(n <= 3 ? { trimBoxDiffers: true } : n === 4 ? { cropBoxDiffers: true } : {}) })))
+    expect(bleed).toMatchObject({ severity: "info", pageIds: ["pg001", "pg002", "pg003", "pg004"], params: { size: 0, rotated: 0, boxes: 4 } })
+    // With a deviating size, the pages named are the deviating ones; the boxes are counted.
+    expect(found(geometry((n) => (n === 9 ? { pageWidth: 400 } : { signals: signals({ trimBoxDiffers: n === 1 }) }))))
+      .toMatchObject({ severity: "warning", pageIds: ["pg009"], params: { size: 1, boxes: 1 } })
+
+    // A merged spread is twice the width of a single page: not a deviation once spreads are in use.
+    const spread = (n: number) => (n === 5 ? { pageWidth: PAGE_WIDTH * 2 } : {})
+    expect(found(geometry(spread))).toMatchObject({ severity: "warning", pageIds: ["pg005"] })
+    expect(found(geometry(spread, withSettings({ spreadPairs: [5] })))).toBeUndefined()
+    expect(found(geometry(spread, withSettings({ spreadMode: true })))).toBeUndefined()
+
+    // Without signals the size is still compared; rotation and boxes are reported as not looked at.
+    const legacy = geometry((n) => ({ signals: null, ...(n === 4 ? { pageHeight: 900 } : {}) }))
+    expect(found(legacy)).toMatchObject({ severity: "warning", pageIds: ["pg004"] })
+    expect(legacy.summary.incomplete).toContainEqual({ kind: "page-geometry", reason: "no-signals", pageIds: pages(10, (n) => pageId(n)) })
+  })
+
+  it("AC-9: counts image decode failures without aborting extraction", () => {
+    const failed = (overrides: Partial<SourcePageSignals>) =>
+      finding(assessSource(input([page(1), page(2, { signals: signals(overrides) })])), "image-decode-failed")
+
+    expect(failed({ imageDecodeFailed: 1 })).toEqual({
+      id: "image-decode-failed:pg002", kind: "image-decode-failed", severity: "warning", pageIds: ["pg002"],
+      params: { images: 1, figures: 0 }, evidence: [{ pageId: "pg002" }], recommendation: NONE,
+    })
+    expect(failed({ figureRenderFailed: 2 })).toMatchObject({ params: { images: 0, figures: 2 } })
+    // An orientation that was not applied keeps the original pixels: evidence, not a failure.
+    expect(failed({ orientationNotApplied: 3 })).toBeUndefined()
+  })
+
+  it("reports pdf-encrypted for restricted permissions (AC-10, the rule half)", () => {
+    const encrypted = (permissions: SourceAssessmentInput["pdf"]["permissions"]) =>
+      assessSource(input([page(1)], withPdf({ permissions, encryption: "AES 128-bit" })))
+
+    expect(finding(encrypted({ copy: false, accessibility: true, print: false }), "pdf-encrypted")).toEqual({
+      id: "pdf-encrypted", kind: "pdf-encrypted", severity: "info", pageIds: [],
+      params: { copy: false, accessibility: true, print: false }, evidence: [], recommendation: NONE,
+    })
+    // Encrypted, but nothing restricted.
+    expect(finding(encrypted(PERMISSIONS), "pdf-encrypted")).toBeUndefined()
+    // Permissions nobody read: not looked at, for the whole book.
+    const unread = encrypted(null)
+    expect(finding(unread, "pdf-encrypted")).toBeUndefined()
+    expect(unread.summary.incomplete).toEqual([{ kind: "pdf-encrypted", reason: "no-signals", pageIds: [] }])
+    expect(unread.summary).toMatchObject({ coverage: "partial", incompletePages: 1 })
+    expect(unread.pages[0]?.unevaluated).toEqual([])
+  })
+
+  it("AC-11: extract step warning appears only with warning or critical findings or partial coverage", () => {
+    const clean = assessSource(input(pages(4, (n) => page(n))))
+    expect(clean.summary).toMatchObject({ counts: { info: 0, warning: 0, critical: 0 }, coverage: "complete" })
+    expect(sourceAssessmentWarning(clean)).toBeUndefined()
+    // Info findings alone are no warning.
+    const informed = assessSource(input(pages(10, (n) => (n === 1 ? emptyPage(n, { signals: signals({ inkFraction: 0 }) }) : page(n)))))
+    expect(informed.summary.counts).toMatchObject({ warning: 0, critical: 0 })
+    expect(informed.summary.counts.info).toBeGreaterThan(0)
+    expect(sourceAssessmentWarning(informed)).toBeUndefined()
+
+    const degraded = assessSource(input(pages(10, (n) => (n <= 3 ? emptyPage(n) : page(n)))))
+    expect(sourceAssessmentWarning(degraded)).toEqual({ kind: "source-assessment", warning: 1, critical: 0, incompletePages: 0 })
+    const poor = assessSource(input(pages(10, (n) => (n <= 9 ? emptyPage(n) : page(n, { signals: signals({ imageDecodeFailed: 1 }) })))))
+    expect(sourceAssessmentWarning(poor)).toEqual({ kind: "source-assessment", warning: 1, critical: 1, incompletePages: 0 })
+    // Nothing found, and not everything looked at.
+    const partial = assessSource(input(pages(4, (n) => page(n, { signals: n === 1 ? null : SIGNALS }))))
+    expect(partial.summary.counts).toEqual({ info: 0, warning: 0, critical: 0 })
+    const warning = sourceAssessmentWarning(partial)
+    expect(warning).toEqual({ kind: "source-assessment", warning: 0, critical: 0, incompletePages: 1 })
+    expect(SourceAssessmentStepWarning.parse(warning)).toEqual(warning)
+  })
+
+  it("AC-20: counts invisible glyphs and grades an OCR layer as a scan", () => {
+    // A scan with an OCR layer: a full-page raster, and every glyph drawn invisibly.
+    const ocr = signals({ totalGlyphs: 900, invisibleGlyphs: 900 })
+    const scan = assessSource(input([page(1, { images: [raster("pg001_im001", 1)], signals: ocr }), page(2), page(3)]))
+    expect(finding(scan, "hidden-text-layer")).toEqual({
+      id: "hidden-text-layer:pg001", kind: "hidden-text-layer", severity: "warning", pageIds: ["pg001"],
+      params: { invisible: 900, total: 900, ratio: 1 }, evidence: [{ pageId: "pg001", imageId: "pg001_im001" }],
+      recommendation: { type: "action", action: "get-text-pdf" },
+    })
+    expect(scan.pages[0]).toMatchObject({ pageType: "scanned", textChars: 900 })
+    expect(scan.summary.pagesWithText).toBe(2)
+    expect(finding(scan, "text-layer-empty")).toMatchObject({ pageIds: ["pg001"] })
+
+    // The same hidden text on a digital page with body text and no raster under it.
+    const digital = assessSource(input([page(1, { textChars: 1500, signals: signals({ totalGlyphs: 1500, invisibleGlyphs: 900 }) })]))
+    expect(finding(digital, "hidden-text-layer")).toMatchObject({ severity: "info", params: { invisible: 900, total: 1500, ratio: 0.6 }, evidence: [{ pageId: "pg001" }] })
+    expect(digital.pages[0]?.pageType).toBe("digital")
+    // Under half of the glyphs: no hidden layer.
+    const few = assessSource(input([page(1, { signals: signals({ totalGlyphs: 1000, invisibleGlyphs: 499 }) })]))
+    expect(finding(few, "hidden-text-layer")).toBeUndefined()
+  })
+
+  it("AC-21: reports optional-content layers and pdf-container forms and portfolios", () => {
+    const structured = (overrides: Partial<typeof STRUCTURE>) =>
+      assessSource(input([page(1)], withPdf({ structure: { ...STRUCTURE, ...overrides } })))
+
+    expect(finding(structured({ layers: 2, layersOffByDefault: 1, layerNames: ["English", "Kiswahili"] }), "optional-content")).toEqual({
+      id: "optional-content", kind: "optional-content", severity: "warning", pageIds: [],
+      params: { layers: 2, off: 1, names: ["English", "Kiswahili"] }, evidence: [], recommendation: NONE,
+    })
+    expect(finding(structured({}), "optional-content")).toBeUndefined()
+
+    const container = (overrides: Partial<typeof STRUCTURE>) => finding(structured(overrides), "pdf-container")
+    expect(container({ portfolio: true })).toEqual({
+      id: "pdf-container", kind: "pdf-container", severity: "critical", pageIds: [],
+      params: { form: "none", portfolio: true, attachments: 0 }, evidence: [],
+      recommendation: { type: "action", action: "get-text-pdf" },
+    })
+    // A dynamic form shows a "please wait" page in place of the book.
+    expect(container({ xfa: true, needsRendering: true })).toMatchObject({ severity: "critical", params: { form: "dynamic", portfolio: false } })
+    expect(container({ xfa: true })).toMatchObject({ severity: "warning", params: { form: "static" } })
+    expect(container({ embeddedFiles: 2 })).toMatchObject({ severity: "info", params: { form: "none", attachments: 2 } })
+    expect(container({})).toBeUndefined()
+    expect(structured({ portfolio: true }).summary.readiness).toBe("poor")
+
+    // A structure nobody read: both kinds are not looked at, for the whole book.
+    const unread = assessSource(input([page(1), page(2)], withPdf({ structure: null })))
+    expect(unread.findings).toEqual([])
+    expect(unread.summary.incomplete).toEqual(["optional-content", "pdf-container"].map((kind) => ({ kind, reason: "no-signals", pageIds: [] })))
+    expect(unread.summary.incompletePages).toBe(2)
+  })
+
+  it("AC-22: reports raster-occluded for opaque content painted over a raster", () => {
+    const PHOTO = "pg001_im001"
+    const photo = placed(PHOTO, 100, 100, 300, 300)
+    const occluded = (coveredRatio: number, byKind: "fill" | "image" = "fill", overrides: Partial<PageAssessmentInput> = {}) =>
+      assessSource(input([page(1, { images: [photo], signals: signals({ occludedRasters: [{ imageId: PHOTO, coveredRatio, byKind }] }), ...overrides })]))
+
+    expect(finding(occluded(0.1), "raster-occluded")).toEqual({
+      id: "raster-occluded:pg001", kind: "raster-occluded", severity: "info", pageIds: ["pg001"],
+      params: { rasters: 1, coveredRatio: 0.1, byKind: "fill" }, evidence: [{ pageId: "pg001", imageId: PHOTO }],
+      recommendation: { type: "action", action: "figure-cleanup" },
+    })
+    expect(finding(occluded(0.09), "raster-occluded")).toBeUndefined()
+    // A plate under a white panel is a page background, not a hidden picture.
+    expect(finding(occluded(0.4, "fill", { images: [raster(PHOTO, 0.9)] }), "raster-occluded")).toBeUndefined()
+
+    // The raster over the photo is its overlay: raster-overlay-split already reports the pair.
+    const pair = [photo, placed("pg001_im002", 150, 150, 100, 100)]
+    const overlaid = occluded(0.12, "image", { images: pair })
+    expect(finding(overlaid, "raster-overlay-split")).toBeDefined()
+    expect(finding(overlaid, "raster-occluded")).toBeUndefined()
+    // A fill over the same photo is something else, and is reported.
+    expect(finding(occluded(0.12, "fill", { images: pair }), "raster-occluded")).toBeDefined()
+
+    // Several rasters on a page: one finding, the most covered first.
+    const two = assessSource(input([page(1, {
+      images: [photo, placed("pg001_im003", 100, 500, 200, 200)],
+      signals: signals({ occludedRasters: [{ imageId: PHOTO, coveredRatio: 0.2, byKind: "fill" }, { imageId: "pg001_im003", coveredRatio: 0.55, byKind: "image" }] }),
+    })]))
+    expect(finding(two, "raster-occluded")).toMatchObject({
+      params: { rasters: 2, coveredRatio: 0.55, byKind: "image" },
+      evidence: [{ pageId: "pg001", imageId: "pg001_im003" }, { pageId: "pg001", imageId: PHOTO }],
+    })
+
+    // The extractor's pass ran out of budget on the page: said, not passed over.
+    const truncated = assessSource(input([page(1, { images: [photo], signals: signals({ truncated: ["raster-occluded"] }) }), page(2)]))
+    expect(truncated.summary.incomplete).toEqual([{ kind: "raster-occluded", reason: "budget", pageIds: ["pg001"] }])
+  })
+
+  it("AC-24: every remaining kind fires at its threshold and not below", () => {
+    const book = (...bookPages: PageAssessmentInput[]) => input(bookPages)
+    const inked = (inkFraction: number) => emptyPage(1, { signals: signals({ inkFraction }) })
+    const glyphs = (unmappedGlyphs: number, replacementChars: number) => page(1, { signals: signals({ totalGlyphs: 1000, unmappedGlyphs, replacementChars }) })
+    const photo = (nativeWidth: number, overrides: Partial<AssessmentImage> = {}) =>
+      page(1, { images: [placed("pg001_im001", 100, 100, 144, 144, { nativeWidth, nativeHeight: nativeWidth, ...overrides })] })
+    const coloured = (colorClass: SourcePageSignals["rasters"][number]["colorClass"], masks: { imageMask?: boolean; softMask?: boolean } = {}) =>
+      page(1, { images: [placed("pg001_im001", 100, 100, 144, 144)], signals: signals({ rasters: [{ ...rasterSignal("pg001_im001", masks), colorClass }] }) })
+    const stamped = (watermark: PageAssessmentInput["watermark"]) => pages(4, (n) => page(n, { watermark: n <= 2 ? watermark : NO_WATERMARK }))
+    const removalOn = withSettings({ removeWatermarks: true })
+    const megapixels = (side: number) => page(1, { images: [{ ...raster("pg001_im001", 0.5), nativeWidth: side, nativeHeight: side }] })
+    const latin = (letters: number) => input([page(1, { scripts: { Latn: letters } })], withSettings({ editingLanguage: "ru" }))
+
+    const table: Array<{ name: string; kind: string; fires: SourceAssessmentInput; expect: object; quiet: SourceAssessmentInput; quietExpect?: object }> = [
+      { name: "ink and no text, at 0.5 % ink", kind: "ink-without-text", fires: book(inked(0.005)), expect: { id: "ink-without-text:pg001", severity: "info", params: { ink: 0.005 }, recommendation: NONE }, quiet: book(inked(0.0049)) },
+      { name: "ink over a page with text", kind: "ink-without-text", fires: book(inked(0.3)), expect: { severity: "info" }, quiet: book(page(1, { signals: signals({ inkFraction: 0.3 }) })) },
+      { name: "a blank page, under 0.1 % ink", kind: "blank-page", fires: book(inked(0.0009)), expect: { id: "blank-page:pg001", severity: "info", recommendation: NONE }, quiet: book(inked(0.001)) },
+      { name: "unmapped glyphs above 2 %", kind: "text-unmapped-glyphs", fires: book(glyphs(15, 6)), expect: { id: "text-unmapped-glyphs:pg001", severity: "warning", params: { unmapped: 15, replacement: 6, total: 1000, ratio: 0.021 }, recommendation: { type: "action", action: "get-text-pdf" } }, quiet: book(glyphs(14, 6)), quietExpect: { severity: "info", params: { ratio: 0.02 } } },
+      { name: "one unmapped glyph", kind: "text-unmapped-glyphs", fires: book(glyphs(0, 1)), expect: { severity: "info" }, quiet: book(glyphs(0, 0)) },
+      { name: "Latin text for a Cyrillic language, from 20 letters", kind: "script-mismatch", fires: latin(20), expect: { severity: "warning", params: { textScript: "Latn" } }, quiet: latin(19) },
+      { name: "a raster under 100 dpi", kind: "low-resolution-raster", fires: book(photo(199)), expect: { severity: "info", params: { minDpi: 99.5, uniform: false } }, quiet: book(photo(200)) },
+      { name: "a CMYK raster", kind: "needs-convert-colorspace", fires: book(coloured("cmyk")), expect: { id: "needs-convert-colorspace", severity: "info", pageIds: ["pg001"], params: { count: 1, cmyk: 1, indexed: 0, separation: 0, lab: 0 }, recommendation: NONE }, quiet: book(coloured("rgb")) },
+      { name: "a separation raster", kind: "needs-convert-colorspace", fires: book(coloured("separation")), expect: { params: { count: 1, separation: 1 } }, quiet: book(coloured("gray")) },
+      { name: "an indexed or Lab raster", kind: "needs-convert-colorspace", fires: book(coloured("indexed"), page(2, { images: [placed("pg002_im001", 0, 0, 144, 144)], signals: signals({ rasters: [{ ...rasterSignal("pg002_im001"), colorClass: "lab" }] }) })), expect: { pageIds: ["pg001", "pg002"], params: { count: 2, indexed: 1, lab: 1 } }, quiet: book(coloured("other")) },
+      { name: "a blended raster", kind: "layered-artwork", fires: book(photo(600, { blendMode: "multiply" })), expect: { severity: "info", params: { blend: 1 } }, quiet: book(photo(600, { blendMode: "normal" })) },
+      { name: "a raster under full opacity", kind: "layered-artwork", fires: book(photo(600, { opacity: 0.99 })), expect: { params: { opacity: 1 } }, quiet: book(photo(600, { opacity: 1 })) },
+      { name: "a clipped raster", kind: "layered-artwork", fires: book(photo(600, { clipped: true })), expect: { params: { clip: 1 } }, quiet: book(photo(600)) },
+      { name: "a stencil", kind: "layered-artwork", fires: book(coloured("gray", { imageMask: true })), expect: { params: { stencil: 1, softMask: 0 } }, quiet: book(coloured("gray")) },
+      { name: "a soft-masked raster", kind: "layered-artwork", fires: book(coloured("rgb", { softMask: true })), expect: { params: { stencil: 0, softMask: 1 } }, quiet: book(coloured("rgb")) },
+      { name: "a text stamp, with removal off", kind: "watermark-detected", fires: book(...stamped({ textSignatures: 1, cleanedImages: 0 })), expect: { id: "watermark-detected", severity: "warning", pageIds: ["pg001", "pg002"], params: { pages: 2 }, recommendation: { type: "setting", key: "remove_watermarks", value: true } }, quiet: book(...stamped(NO_WATERMARK)) },
+      { name: "stamps removed, with removal on", kind: "watermark-detected", fires: input(stamped({ textSignatures: 2, cleanedImages: 3 }), removalOn), expect: { severity: "info", pageIds: ["pg001", "pg002"], params: { removedText: 2, removedImage: 2 }, recommendation: NONE }, quiet: input(stamped(NO_WATERMARK), removalOn) },
+      { name: "a stamp removed from images only", kind: "watermark-detected", fires: input(stamped({ textSignatures: 0, cleanedImages: 1 }), removalOn), expect: { severity: "info", params: { removedText: 0, removedImage: 2 } }, quiet: book(...stamped({ textSignatures: 0, cleanedImages: 1 })) },
+      { name: "more than 300 pages", kind: "book-scale", fires: book(...pages(301, (n) => page(n))), expect: { severity: "warning", params: { pages: 301 } }, quiet: book(...pages(300, (n) => page(n))) },
+      { name: "more than 500 megapixels", kind: "book-scale", fires: book(megapixels(22400)), expect: { params: { megapixels: 501.8 } }, quiet: book(megapixels(22360)) },
+      { name: "more than 1,500 vector shapes", kind: "shape-flood", fires: book(page(1, { counters: { vectorShapes: 1501, imageShapes: 0 } })), expect: { severity: "warning" }, quiet: book(page(1, { counters: { vectorShapes: 1500, imageShapes: 60 } })) },
+      { name: "more than 60 rasters", kind: "shape-flood", fires: book(page(1, { counters: { vectorShapes: 0, imageShapes: 61 } })), expect: { params: { rasters: 61 } }, quiet: book(page(1, { counters: { vectorShapes: 0, imageShapes: 60 } })) },
+    ]
+    for (const row of table) {
+      const fired = assessSource(row.fires)
+      expect(SourceAssessment.safeParse(fired).success, `${row.name}: the node is valid`).toBe(true)
+      expect(finding(fired, row.kind), `${row.name}: fires`).toMatchObject({ kind: row.kind, ...row.expect })
+      const quiet = finding(assessSource(row.quiet), row.kind)
+      if (row.quietExpect) expect(quiet, `${row.name}: just below`).toMatchObject(row.quietExpect)
+      else expect(quiet, `${row.name}: just below`).toBeUndefined()
+    }
+  })
+
+  it("recommends trimming the page range for blank pages at either end only", () => {
+    const blank = (n: number) => emptyPage(n, { signals: signals({ inkFraction: 0 }) })
+    const book = (blankPages: number[], total = 8) => assessSource(input(pages(total, (n) => (blankPages.includes(n) ? blank(n) : page(n)))))
+    const blanks = (result: SourceAssessment) => result.findings.filter((item) => item.kind === "blank-page")
+
+    const ends = blanks(book([1, 2, 5, 8]))
+    expect(ends.map((item) => item.id)).toEqual(["blank-page:pg001", "blank-page:pg002", "blank-page:pg005", "blank-page:pg008"])
+    const trim = { type: "action", action: "trim-page-range", params: { start: 3, end: 7 } }
+    expect(ends.map((item) => item.recommendation)).toEqual([trim, trim, { type: "action", action: "none" }, trim])
+    expect(book([1, 2, 5, 8]).pages[0]?.pageType).toBe("blank")
+    // Only the middle: nothing to trim.
+    expect(blanks(book([4])).map((item) => item.recommendation)).toEqual([{ type: "action", action: "none" }])
+    // A cover is a picture, never a blank page.
+    const covered = assessSource(input([imageOnlyPage(1), blank(2), page(3), page(4)]))
+    expect(blanks(covered).map((item) => [item.id, item.recommendation.type === "action" && item.recommendation.action])).toEqual([["blank-page:pg002", "none"]])
+    // A book of blank pages has no range to keep.
+    expect(blanks(book([1, 2, 3], 3)).map((item) => item.recommendation)).toEqual(Array(3).fill({ type: "action", action: "none" }))
+  })
+
+  it("AC-33: an extraction without signals reports the missing checks as incomplete", () => {
+    const unsignalled = (n: number, overrides: Partial<PageAssessmentInput> = {}) => page(n, { signals: null, watermark: null, ...overrides })
+    const book = input([
+      unsignalled(1), unsignalled(2, { pageHeight: 1000 }),
+      unsignalled(3, { images: [placed("pg003_im001", 100, 100, 200, 200, { opacity: 0.5 })] }),
+    ], withPdf({ permissions: null, structure: null }))
+    const result = assessSource(book)
+    const everyPage = ["pg001", "pg002", "pg003"]
+
+    expect(SourceAssessment.parse(result)).toEqual(result)
+    // Every kind that reads a signal, page by page; every document kind, for the whole book.
+    expect(result.summary.incomplete).toEqual([
+      ...PAGE_FED.map((kind) => ({ kind, reason: "no-signals", pageIds: everyPage })),
+      ...DOCUMENT_FED.map((kind) => ({ kind, reason: "no-signals", pageIds: [] })),
+    ])
+    expect(result.summary).toMatchObject({ coverage: "partial", incompletePages: 3 })
+    expect(result.pages.map((item) => item.unevaluated)).toEqual([PAGE_FED, PAGE_FED, PAGE_FED])
+    // The halves that need no signal still run.
+    expect(result.findings.map((item) => item.id)).toEqual(["layered-artwork", "page-geometry"])
+    expect(finding(result, "page-geometry")).toMatchObject({ severity: "warning", pageIds: ["pg002"] })
+    expect(finding(result, "layered-artwork")).toMatchObject({ params: { count: 1, opacity: 1 } })
+    // The trigger changes nothing else: a Reassess of the same input gives the same node.
+    const reassessed = assessSource({ ...book, trigger: "reassess" })
+    expect({ ...reassessed, trigger: "extract" }).toEqual(result)
+
+    // With everything recorded, nothing is left out.
+    const recorded = assessSource(input(pages(3, (n) => page(n))))
+    expect(recorded.summary).toMatchObject({ incomplete: [], coverage: "complete", incompletePages: 0 })
   })
 })
 
