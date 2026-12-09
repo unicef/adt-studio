@@ -334,14 +334,14 @@ export function PublicationCard({
                 yet. Nothing was deleted. Installing the update adds it.
               </Trans>
             ) : signedOut ? (
-              <Trans>Sign in to Cloudflare again in Settings, then try deleting this shared book.</Trans>
+              <Trans>Sign in again above, then try deleting this shared book.</Trans>
             ) : (
               deleteError.message
             )}
           </span>
-          {staleWorker || signedOut ? (
+          {staleWorker ? (
             <PublishingSettingsLink variant="outline" size="sm" className="h-7 text-xs">
-              {staleWorker ? <Trans>Install the update</Trans> : <Trans>Sign in again</Trans>}
+              <Trans>Install the update</Trans>
             </PublishingSettingsLink>
           ) : null}
         </div>

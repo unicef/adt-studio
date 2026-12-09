@@ -12896,6 +12896,9 @@ msgstr "Iniciar sesión"
 msgid "Sign in again"
 msgstr "Volver a iniciar sesión"
 
+msgid "Sign in again above, then try deleting this shared book."
+msgstr "Vuelve a iniciar sesión arriba y luego intenta eliminar este libro compartido."
+
 msgid "Sign in at Cloudflare"
 msgstr "Iniciar sesión en Cloudflare"
 
@@ -12908,11 +12911,8 @@ msgstr "Inicia sesión fuera de la aplicación, luego Actualiza — esta pantall
 msgid "Sign in to Cloudflare again"
 msgstr "Vuelve a iniciar sesión en Cloudflare"
 
-msgid "Sign in to Cloudflare again in Settings, then try deleting this shared book."
-msgstr "Vuelve a iniciar sesión en Cloudflare desde Configuración y luego intenta eliminar este libro compartido."
-
-msgid "Sign in to Cloudflare again in Settings, then try sharing this book."
-msgstr "Vuelve a iniciar sesión en Cloudflare desde Configuración y luego intenta compartir este libro."
+msgid "Sign in to Cloudflare again in Settings, then try again."
+msgstr "Vuelve a iniciar sesión en Cloudflare desde Configuración y luego inténtalo de nuevo."
 
 msgid "Sign in with ChatGPT"
 msgstr "Iniciar sesión con ChatGPT"
@@ -15983,9 +15983,6 @@ msgstr "Espera a que termine la operación actual."
 
 msgid "Wait for the current run to finish before running Extract again."
 msgstr "Espera a que termine la ejecución en curso antes de volver a ejecutar la extracción."
-
-msgid "Wait for the current task to finish, then try sharing again."
-msgstr "Espera a que termine la tarea en curso y vuelve a intentar compartir el libro."
 
 msgid "Waiting"
 msgstr "Pendiente"

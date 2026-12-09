@@ -12898,6 +12898,9 @@ msgstr "Hyni"
 msgid "Sign in again"
 msgstr "Hyni përsëri"
 
+msgid "Sign in again above, then try deleting this shared book."
+msgstr "Hyni përsëri më sipër dhe pastaj provoni ta fshini këtë libër të ndarë."
+
 msgid "Sign in at Cloudflare"
 msgstr "Hyr në Cloudflare"
 
@@ -12910,11 +12913,8 @@ msgstr "Hyni jashtë aplikacionit, pastaj Rifresko — kjo ekran zbulon hyrjen a
 msgid "Sign in to Cloudflare again"
 msgstr "Hyni përsëri në Cloudflare"
 
-msgid "Sign in to Cloudflare again in Settings, then try deleting this shared book."
-msgstr "Hyni përsëri në Cloudflare te Cilësimet, pastaj provoni ta fshini këtë libër të ndarë."
-
-msgid "Sign in to Cloudflare again in Settings, then try sharing this book."
-msgstr "Hyni përsëri në Cloudflare te Cilësimet, pastaj provoni ta ndani këtë libër."
+msgid "Sign in to Cloudflare again in Settings, then try again."
+msgstr "Hyni përsëri në Cloudflare te Cilësimet dhe pastaj provoni përsëri."
 
 msgid "Sign in with ChatGPT"
 msgstr "Hyni me ChatGPT"
@@ -15985,9 +15985,6 @@ msgstr "Prisni derisa të përfundojë veprimi aktual."
 
 msgid "Wait for the current run to finish before running Extract again."
 msgstr "Prisni që ekzekutimi aktual të përfundojë përpara se ta ekzekutoni përsëri nxjerrjen."
-
-msgid "Wait for the current task to finish, then try sharing again."
-msgstr "Prisni derisa të përfundojë detyra në vazhdim, pastaj provoni ta ndani librin përsëri."
 
 msgid "Waiting"
 msgstr "Në pritje"

@@ -1,8 +1,10 @@
 import type { ReactNode } from "react"
+import { useLingui } from "@lingui/react"
 import { Trans } from "@lingui/react/macro"
 import { AlertTriangle } from "lucide-react"
 import { PUBLICATION_SNAPSHOT_MAX_BYTES } from "@adt/types"
 import type { PublishFailure } from "@/hooks/use-book-publication"
+import { sectioningErrorMessage } from "@/lib/sectioning-error"
 import { PublishingSettingsLink } from "./PublishingSettingsLink"
 
 const MAX_MEGABYTES = Math.round(PUBLICATION_SNAPSHOT_MAX_BYTES / (1024 * 1024))
@@ -46,9 +48,10 @@ function body(failure: PublishFailure): ReactNode {
         </Trans>
       )
     case "reconnect_required":
-      return <Trans>Sign in to Cloudflare again in Settings, then try sharing this book.</Trans>
+      return <Trans>Sign in to Cloudflare again in Settings, then try again.</Trans>
     case "book_busy":
-      return <Trans>Wait for the current task to finish, then try sharing again.</Trans>
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- The error code selects localized guidance.
+      return sectioningErrorMessage(undefined, "BOOK_BUSY")
     case "published_already":
       return (
         <Trans>
@@ -159,6 +162,8 @@ interface PublishErrorNoticeProps {
 }
 
 export function PublishErrorNotice({ failure, children }: PublishErrorNoticeProps) {
+  // The BOOK_BUSY guidance is translated outside JSX and needs to update on locale changes.
+  useLingui()
   const showDetail = failure.detail && failure.code !== "book_busy" && failure.code !== "reconnect_required"
   return (
     <div
