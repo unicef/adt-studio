@@ -45,6 +45,9 @@ msgstr ", et "
 msgid "? This will remove all extracted data and cannot be undone."
 msgstr "? Cela supprimera toutes les données extraites et est irréversible."
 
+msgid "… and {more} more"
+msgstr "… et {more} de plus"
+
 msgid ".zip → added as-is"
 msgstr ".zip → ajouté tel quel"
 
@@ -145,10 +148,22 @@ msgstr "{0, plural, one {# page · prête} other {# pages · prêtes}}"
 msgid "{0, plural, one {# page added} other {# pages added}}"
 msgstr "{0, plural, one {# page ajoutée} other {# pages ajoutées}}"
 
+#. placeholder {0}: warning.total
+msgid "{0, plural, one {# page could not be read, so it was not sectioned.} other {# pages could not be read, so they were not sectioned.}}"
+msgstr "{0, plural, one {# page n’a pas pu être lue et n’a donc pas été sectionnée.} other {# pages n’ont pas pu être lues et n’ont donc pas été sectionnées.}}"
+
+#. placeholder {0}: warning.pages.length
+msgid "{0, plural, one {# page kept its extracted images unchanged because the model call failed.} other {# pages kept their extracted images unchanged because the model call failed.}}"
+msgstr "{0, plural, one {# page a conservé ses images extraites inchangées, car l'appel au modèle a échoué.} other {# pages ont conservé leurs images extraites inchangées, car l'appel au modèle a échoué.}}"
+
 #. placeholder {0}: preview.replacedPageNumbers.length
 #. placeholder {0}: result.replacedPages
 msgid "{0, plural, one {# page replaced} other {# pages replaced}}"
 msgstr "{0, plural, one {# page remplacée} other {# pages remplacées}}"
+
+#. placeholder {0}: warning.count
+msgid "{0, plural, one {# page was skipped.} other {# pages were skipped.}}"
+msgstr "{0, plural, one {# page a été ignorée.} other {# pages ont été ignorées.}}"
 
 #. placeholder {0}: Math.max(0, endPage - startPage + 1)
 #. placeholder {0}: book.pageCount
@@ -185,6 +200,10 @@ msgstr "{0, plural, one {# livre partagé utilise un ancien lecteur} other {# li
 msgid "{0, plural, one {# stage} other {# stages}}"
 msgstr "{0, plural, one {# étape} other {# étapes}}"
 
+#. placeholder {0}: warning.count
+msgid "{0, plural, one {# warning this version of ADT Studio can't show; open the book in a newer version.} other {# warnings this version of ADT Studio can't show; open the book in a newer version.}}"
+msgstr "{0, plural, one {# avertissement que cette version d’ADT Studio ne peut pas afficher ; ouvrez le livre dans une version plus récente.} other {# avertissements que cette version d’ADT Studio ne peut pas afficher ; ouvrez le livre dans une version plus récente.}}"
+
 #. placeholder {0}: reader.commentCount
 msgid "{0, plural, one {comment} other {comments}}"
 msgstr "{0, plural, one {commentaire} other {commentaires}}"
@@ -204,6 +223,10 @@ msgstr "{0, plural, one {heure} other {heures}}"
 #. placeholder {0}: items.length
 msgid "{0, plural, one {Its activity type is accepted, but the page fails accessibility checks for it. Keep the type, or choose another.} other {Their activity type is accepted, but they fail accessibility checks for it. Keep each type, or choose another.}}"
 msgstr "{0, plural, one {Le type d’activité de la page est accepté, mais elle échoue aux vérifications d’accessibilité de ce type. Gardez le type ou choisissez-en un autre.} other {Leur type d’activité est accepté, mais elles échouent aux vérifications d’accessibilité de ce type. Gardez chaque type ou choisissez-en un autre.}}"
+
+#. placeholder {0}: warning.incompletePages
+msgid "{0, plural, one {Not fully assessed on # page.} other {Not fully assessed on # pages.}}"
+msgstr "{0, plural, one {Évaluation incomplète sur # page.} other {Évaluation incomplète sur # pages.}}"
 
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
@@ -551,6 +574,9 @@ msgstr "{count, plural, one {# commentaire ouvert} other {# commentaires ouverts
 msgid "{count, plural, one {# page} other {# pages}}"
 msgstr "{count, plural, one {# page} other {# pages}}"
 
+msgid "{count, plural, one {# part of this book was completed by an older version of ADT Studio; it may not have recorded every warning.} other {# parts of this book were completed by an older version of ADT Studio; they may not have recorded every warning.}}"
+msgstr "{count, plural, one {# partie de ce livre a été terminée par une version antérieure d’ADT Studio ; tous les avertissements n’ont peut-être pas été enregistrés.} other {# parties de ce livre ont été terminées par une version antérieure d’ADT Studio ; tous les avertissements n’ont peut-être pas été enregistrés.}}"
+
 msgid "{count, plural, one {a button} other {# buttons}}"
 msgstr "{count, plural, one {un bouton} other {# boutons}}"
 
@@ -661,6 +687,9 @@ msgstr "{inProgress, plural, one {# en cours} other {# en cours}}"
 
 msgid "{issueCount} {issueCount, plural, one {problem} other {problems}} to fix before import"
 msgstr "{issueCount} {issueCount, plural, one {problème à corriger} other {problèmes à corriger}} avant l’import"
+
+msgid "{issues, plural, one {The source PDF assessment found # issue to check.} other {The source PDF assessment found # issues to check.}}"
+msgstr "{issues, plural, one {L'évaluation du PDF source a relevé # point à vérifier.} other {L'évaluation du PDF source a relevé # points à vérifier.}}"
 
 msgid "{issuesLabel}, {reviewLabel}"
 msgstr "{issuesLabel}, {reviewLabel}"
@@ -3683,8 +3712,14 @@ msgstr "Terminé"
 msgid "Completed book part"
 msgstr "Partie de livre terminée"
 
+msgid "Completed by an older version of ADT Studio; it may not have recorded every warning."
+msgstr "Terminé par une version antérieure d’ADT Studio ; tous les avertissements n’ont peut-être pas été enregistrés."
+
 msgid "Completed Part"
 msgstr "Partie terminée"
+
+msgid "Completed with a warning"
+msgstr "Terminé avec un avertissement"
 
 msgid "Completion"
 msgstr "Achèvement"
@@ -8628,6 +8663,9 @@ msgstr "Aucune version bêta trouvée"
 
 msgid "No book outline has been extracted yet."
 msgstr "Aucun plan du livre n’a encore été extrait."
+
+msgid "No book summary was created because the model call failed. Later steps run without it."
+msgstr "Aucun résumé du livre n'a été créé, car l'appel au modèle a échoué. Les étapes suivantes s'exécutent sans lui."
 
 msgid "No books match your search"
 msgstr "Aucun livre ne correspond à votre recherche"
@@ -13702,6 +13740,9 @@ msgstr "Les tâches réglées sur GPT-6.1 Sol utilisent ce modèle tant qu’il 
 msgid "Teaching the pixels new tricks..."
 msgstr "On apprend de nouveaux tours aux pixels..."
 
+msgid "Technical details: {technical}"
+msgstr "Détails techniques : {technical}"
+
 msgid "Technical documentation"
 msgstr "Documentation technique"
 
@@ -14253,6 +14294,9 @@ msgstr "Les pages sont des leçons avec des exercices."
 
 msgid "The pages are mostly text."
 msgstr "Les pages sont surtout du texte."
+
+msgid "The pages changed after the source assessment. Reassess to update it."
+msgstr "Les pages ont changé après l’évaluation du PDF source. Relancez l’évaluation pour la mettre à jour."
 
 msgid "The pages go into a ready-made layout without the AI, so it is quick and costs nothing extra."
 msgstr "Les pages sont placées dans une mise en page toute prête, sans l'IA : c'est rapide et sans frais supplémentaires."
