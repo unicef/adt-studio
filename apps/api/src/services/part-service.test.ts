@@ -570,6 +570,30 @@ describe("mergePart step warnings (SPEC-0021 §Step warnings, AC-27 and AC-36)",
     }
   })
 
+  it("a part that skipped the step leaves no stored warnings behind on the assembled book", async () => {
+    makeBook("raven")
+    addProcessedPage("raven", 1)
+    completeCropping("raven", [unchanged])
+    const zip = await buildCompletedPart("raven-p003-004", 3, 4, undefined, undefined, (label) => {
+      const storage = createBookStorage(label, tmpDir)
+      try {
+        storage.markStepSkipped("image-cropping")
+      } finally {
+        storage.close()
+      }
+    })
+    mergePart("raven", tmpDir, zip, {}, configPath)
+
+    expect(cropping("raven")).toMatchObject({ status: "skipped", warnings: null, warningSource: null })
+    // The column itself is emptied: a skipped row must not keep an envelope a later completion could meet.
+    const db = targetDb("raven")
+    try {
+      expect(db.all("SELECT status, warnings FROM step_runs WHERE step = 'image-cropping'")).toEqual([{ status: "skipped", warnings: null }])
+    } finally {
+      db.close()
+    }
+  })
+
   it("AC-36: clean legacy and clean recorded parts read as mixed with no warnings", async () => {
     makeBook("raven")
     addProcessedPage("raven", 1)

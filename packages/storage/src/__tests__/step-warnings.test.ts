@@ -74,6 +74,11 @@ function roundTrip(thisApp: (storage: Storage) => void, older: (app: OlderApp) =
   const storage = createBookStorage("book", root)
   thisApp(storage)
   storage.close()
+  return afterOlderApp(older)
+}
+
+/** The older app writes to the book as it stands, then this app reopens it. */
+function afterOlderApp(older: (app: OlderApp) => void): Storage {
   const app = olderApp()
   older(app)
   app.close()
@@ -190,9 +195,9 @@ describe("step warnings in step_runs (SPEC-0021 §Step warnings)", () => {
 
   it("AC-27(b): only the exact legacy skip literal adapts", () => {
     const tooLarge = `Completed — 1${"0".repeat(400)} page(s) skipped`
+    createBookStorage("book", root).close()
     for (const message of ["Completed — 0 page(s) skipped", "Note: Completed — 3 page(s) skipped", "13 headings", tooLarge]) {
-      fs.rmSync(path.join(root, "book"), { recursive: true, force: true })
-      const storage = roundTrip(() => {}, (older) => older.markStepCompleted("glossary", message))
+      const storage = afterOlderApp((older) => older.markStepCompleted("glossary", message))
       try {
         expect(runOf(storage, "glossary")).toMatchObject({ warnings: null, warningSource: "legacy" })
       } finally {
@@ -254,6 +259,49 @@ describe("step warnings in step_runs (SPEC-0021 §Step warnings)", () => {
     }
   })
 
+  it("AC-27(d): an envelope that is JSON but not an envelope reads as unrecognized, unless its stamp is another completion's", () => {
+    const steps = ["glossary", "toc-generation", "text-catalog", "book-summary", "image-captioning"]
+    const storage = createBookStorage("book", root)
+    for (const step of steps) storage.markStepCompleted(step, "Completed — 3 page(s) skipped")
+    storage.close()
+    const raw = new sqlite.Database(dbPath())
+    const stampOf = (step: string) =>
+      (raw.all("SELECT completed_at FROM step_runs WHERE step = ?", [step]) as Array<{ completed_at: string }>)[0].completed_at
+    const store = (step: string, value: unknown) => raw.run("UPDATE step_runs SET warnings = ? WHERE step = ?", [JSON.stringify(value), step])
+    // This completion's stamp, but `items` is not an array.
+    store("glossary", { completedAt: stampOf("glossary"), items: { kind: "pages-skipped", count: 2 } })
+    // No stamp to read at all.
+    store("toc-generation", [skipped])
+    store("text-catalog", null)
+    store("book-summary", { items: [skipped] })
+    // Another completion's stamp: stale, whatever its shape. Only the message is adapted.
+    store("image-captioning", { completedAt: "2026-11-20T00:00:00.000Z", items: { kind: "pages-skipped", count: 2 } })
+    raw.close()
+
+    const reopened = createBookStorage("book", root)
+    try {
+      for (const step of ["glossary", "toc-generation", "text-catalog", "book-summary"]) {
+        expect(runOf(reopened, step), step).toMatchObject({ warnings: [{ kind: "unrecognized", count: 1 }], warningSource: "recorded" })
+      }
+      expect(runOf(reopened, "image-captioning")).toMatchObject({ warnings: [{ kind: "pages-skipped", count: 3 }], warningSource: "legacy" })
+    } finally {
+      reopened.close()
+    }
+  })
+
+  it("AC-25: starting a step empties the stored warnings, not only the ones returned", () => {
+    const storage = createBookStorage("book", root)
+    storage.markStepCompleted("image-segmentation", "note", [unchanged])
+    storage.markStepStarted("image-segmentation")
+    storage.close()
+    const raw = new sqlite.Database(dbPath())
+    try {
+      expect(raw.all("SELECT status, warnings FROM step_runs WHERE step = 'image-segmentation'")).toEqual([{ status: "running", warnings: null }])
+    } finally {
+      raw.close()
+    }
+  })
+
   const RELEASED_UNREADABLE = "SECTIONING_INPUT_UNREADABLE: pg004, pg007; total=2"
   const OWN_UNREADABLE = `Completed with unreadable sectioning input. ${RELEASED_UNREADABLE}`
   const unreadable: StepWarning = { kind: "sectioning-unreadable", pageIds: ["pg004", "pg007"], total: 2 }
@@ -292,9 +340,11 @@ describe("step warnings in step_runs (SPEC-0021 §Step warnings)", () => {
       ["page-sectioning", `${RELEASED_UNREADABLE}.`],
       ["page-sectioning", `${RELEASED_UNREADABLE}\nmore`],
     ]
+    // One book for every case: each older completion replaces the row before it.
+    // A new book per case made this the slowest test here, and it timed out under load.
+    createBookStorage("book", root).close()
     for (const [step, message] of refused) {
-      fs.rmSync(path.join(root, "book"), { recursive: true, force: true })
-      const storage = roundTrip(() => {}, (older) => older.markStepCompleted(step, message))
+      const storage = afterOlderApp((older) => older.markStepCompleted(step, message))
       try {
         expect(runOf(storage, step), message).toMatchObject({ status: "done", message, warnings: null, warningSource: "legacy" })
       } finally {

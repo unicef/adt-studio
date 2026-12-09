@@ -65,7 +65,9 @@ export interface StepWarningsRead {
  * Read a step's warnings. A done step whose envelope carries its own
  * `completed_at` is `recorded`: each element is parsed on its own, and the ones
  * this app cannot parse are counted into one `unrecognized`. With `legacyParts`
- * on that envelope the step is `mixed`. Anything else was completed by an app
+ * on that envelope the step is `mixed`. A stored value that is not an envelope
+ * (not JSON, or JSON of another shape) reads as one `unrecognized`, unless it
+ * carries another completion's stamp. Anything else was completed by an app
  * that does not write the column (`legacy`): a stale envelope is never
  * revived, and only the two frozen messages are adapted.
  */
@@ -78,16 +80,12 @@ export function readStepWarnings(row: {
 }): StepWarningsRead {
   if (row.status !== "done") return { warnings: null, warningSource: null, legacyParts: null }
 
-  let envelope: unknown
-  if (row.stored !== null) {
-    try {
-      envelope = JSON.parse(row.stored)
-    } catch {
-      // Ours, but unreadable: never read it as "no warnings".
-      return { warnings: [{ kind: "unrecognized", count: 1 }], warningSource: "recorded", legacyParts: null }
-    }
-  }
+  const envelope = safeJson(row.stored)
   const parsed = StoredStepWarnings.safeParse(envelope)
+  if (row.stored !== null && !parsed.success && !stampedByAnotherCompletion(envelope, row.completedAt)) {
+    // Ours, but unreadable (not JSON, or not an envelope): never read it as "no warnings".
+    return { warnings: [{ kind: "unrecognized", count: 1 }], warningSource: "recorded", legacyParts: null }
+  }
   if (parsed.success && parsed.data.completedAt === row.completedAt) {
     const known: StepWarning[] = []
     let unrecognized = 0
@@ -106,6 +104,17 @@ export function readStepWarnings(row: {
 
   const adapted = adaptLegacyMessage(row.step, row.message)
   return { warnings: adapted.length > 0 ? adapted : null, warningSource: "legacy", legacyParts: null }
+}
+
+/**
+ * True when stored JSON carries a `completedAt` that is not the row's: an
+ * older app completed the step after it was written, so it is stale whatever
+ * its shape, and the completion reads as legacy.
+ */
+function stampedByAnotherCompletion(envelope: unknown, completedAt: string | null): boolean {
+  if (typeof envelope !== "object" || envelope === null) return false
+  const stamp = (envelope as { completedAt?: unknown }).completedAt
+  return typeof stamp === "string" && stamp !== completedAt
 }
 
 /** The completion columns of a `step_runs` row, as stored. */

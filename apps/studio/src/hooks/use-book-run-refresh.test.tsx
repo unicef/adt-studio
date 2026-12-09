@@ -402,10 +402,11 @@ it("exposes a finished step's typed warnings, from a refetch and from the live e
     const warning = { kind: "pages-unchanged", pages: [{ pageId: "pg002", error: "boom" }] }
     const state = client.getQueryData<{ steps: Record<string, string> }>(["books", "book", "step-status"])!
     await act(async () => {
-      client.setQueryData(["books", "book", "step-status"], { ...state, steps: { ...state.steps, "image-cropping": "done", "image-segmentation": "running" }, stepMessages: { "image-cropping": "13 headings", "image-segmentation": "3/12" }, stepWarnings: { "image-cropping": [warning] }, stepWarningSources: { "image-cropping": "recorded", glossary: "legacy" } })
+      client.setQueryData(["books", "book", "step-status"], { ...state, steps: { ...state.steps, "image-cropping": "done", "image-segmentation": "running" }, stepMessages: { "image-cropping": "13 headings", "image-segmentation": "3/12" }, stepWarnings: { "image-cropping": [warning], "image-segmentation": [warning] }, stepWarningSources: { "image-cropping": "recorded", glossary: "legacy" } })
     })
     await waitFor(() => expect(hook.result.current.stepWarnings("image-cropping")).toEqual([warning]))
-    // A running step has progress but no warnings; a done step without warnings has none.
+    // A running step has progress but no warnings, even when the status still lists
+    // some for it; a done step without warnings has none.
     expect(hook.result.current.stepWarnings("image-segmentation")).toEqual([])
     expect(hook.result.current.stepWarnings("glossary")).toEqual([])
     expect(hook.result.current.stepWarningSource("image-cropping")).toBe("recorded")
