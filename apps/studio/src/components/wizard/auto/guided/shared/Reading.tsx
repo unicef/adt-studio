@@ -35,7 +35,7 @@ export function ReadingCard({ file, pageCount, done = false }: { file: File | nu
   const id = useAssistantId()
   const serious = id === "orb"
   const scan = assistantScan(id)
-  const scanPicture = id !== "wizard" ? assistantScene(id, "scan") : null
+  const scanPicture = assistantScene(id, "scan")
   const particles = scan?.particles ?? "sparks"
   return (
     <div className="gd-reading flex w-full flex-col items-center gap-5 rounded-[22px] border-2 border-[var(--gd-step)] bg-[var(--lc-bubble)] px-6 py-10 text-center lg:py-[clamp(40px,calc(var(--gd-vh,1vh)*7),84px)]" style={{ viewTransitionName: "gd-drop" }}>
@@ -51,16 +51,12 @@ export function ReadingCard({ file, pageCount, done = false }: { file: File | nu
               <Orb mood="thinking" className="translate-x-[14%]" />
             </span>
           ) : scanPicture ? (
-            // A book from the cast with its own scan scene: the character and its prop; the effect to the pages is drawn below.
+            // The character and its prop, ending at the prop's tip (the classic wizard too). Every scan shares one canvas with
+            // the character at the same size and on the same baseline, so all of them match here. The ray to the pages is drawn below.
             <span aria-hidden className="relative z-10 h-[88px] w-[99px] shrink-0 sm:h-[136px] sm:w-[153px]">
               <img src={scanPicture} alt="" draggable={false} className="size-full object-contain object-right" />
             </span>
-          ) : (
-            // The wizard, cropped at its wand tip so the picture's own beam never reaches the pages.
-            <span aria-hidden className="relative z-10 h-[88px] w-[99px] shrink-0 overflow-hidden [mask-image:linear-gradient(to_right,#000_90%,transparent)] sm:h-[136px] sm:w-[153px]">
-              <img src="/add-book/wizard-scan.png" alt="" draggable={false} className="absolute left-0 top-0 h-full w-auto max-w-none" />
-            </span>
-          )}
+          ) : null}
           {/* The ray is drawn here, in the character's colour, and fades out before the first page: a cone that
               widens from the prop (or the orb) to the pages' height, with small particles drifting along it. */}
           <span

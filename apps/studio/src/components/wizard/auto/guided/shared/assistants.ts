@@ -41,7 +41,7 @@ export interface AssistantScan {
   darkColor: string
   /** The particles' colour (ignored by `drops`, which are rainbow). */
   glint: string
-  /** Where the prop's tip sits, from the top of the ray (0 to 1): the cone starts there. */
+  /** Where the prop's tip sits, from the top of the ray (0 to 1): the cone starts there. Follows the shared scan canvas (see art/wizard-character.md). */
   tipY: number
   /** The picture already paints a trail past the prop (notes): the cone fades in from it instead of starting at full strength. */
   softStart?: boolean
@@ -49,14 +49,14 @@ export interface AssistantScan {
 
 /** Each character's scan and step scenes. */
 const SCANS: Record<Exclude<AssistantId, "orb">, AssistantScan> = {
-  wizard: { particles: "sparks", color: "var(--brand-400)", darkColor: "var(--brand-700)", glint: "#f5b83d", tipY: 0.5 },
-  nerdy: { particles: "pixels", color: "#3fbf5a", darkColor: "#5fd47a", glint: "#2fa84a", tipY: 0.43 },
-  emo: { particles: "sparks", color: "#9b6bff", darkColor: "#8a5cf0", glint: "#b48cff", tipY: 0.64 },
-  rocker: { particles: "notes", color: "#e8453c", darkColor: "#ff6b5e", glint: "#f0a020", tipY: 0.44, softStart: true },
-  pirate: { particles: "sparks", color: "#d9a43a", darkColor: "#e8b84f", glint: "#f5b83d", tipY: 0.62 },
-  singer: { particles: "notes", color: "#7cc3e8", darkColor: "#9fd6f2", glint: "#4aa3d6", tipY: 0.36, softStart: true },
-  skater: { particles: "sparks", color: "#7f7cf0", darkColor: "#9d9bff", glint: "#f5c518", tipY: 0.2 },
-  painter: { particles: "drops", color: "#f2b705", darkColor: "#ffc93a", glint: "#f2b705", tipY: 0.24 },
+  wizard: { particles: "sparks", color: "var(--brand-400)", darkColor: "var(--brand-700)", glint: "#f5b83d", tipY: 0.641 },
+  nerdy: { particles: "pixels", color: "#3fbf5a", darkColor: "#5fd47a", glint: "#2fa84a", tipY: 0.558 },
+  emo: { particles: "sparks", color: "#9b6bff", darkColor: "#8a5cf0", glint: "#b48cff", tipY: 0.701 },
+  rocker: { particles: "notes", color: "#e8453c", darkColor: "#ff6b5e", glint: "#f0a020", tipY: 0.49, softStart: true },
+  pirate: { particles: "sparks", color: "#d9a43a", darkColor: "#e8b84f", glint: "#f5b83d", tipY: 0.589 },
+  singer: { particles: "notes", color: "#7cc3e8", darkColor: "#9fd6f2", glint: "#4aa3d6", tipY: 0.461, softStart: true },
+  skater: { particles: "sparks", color: "#7f7cf0", darkColor: "#9d9bff", glint: "#f5c518", tipY: 0.293 },
+  painter: { particles: "drops", color: "#f2b705", darkColor: "#ffc93a", glint: "#f2b705", tipY: 0.354 },
 }
 
 /** How `id` scans, or null when it has no scan scene. */

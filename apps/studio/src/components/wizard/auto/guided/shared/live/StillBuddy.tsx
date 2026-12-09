@@ -8,10 +8,13 @@ export type BuddyMood = "hello" | "reading" | "thinking" | "celebrate"
 
 const MOOD_EXPR: Record<BuddyMood, Record<string, number>> = { hello: EXPR.hello, reading: EXPR.focused, thinking: EXPR.thinking, celebrate: EXPR.joy }
 
-/** How far `head` zooms in at most, where the face lands in the box (0 to 1, from the top), and the room kept above the hat tip. */
+/** How far `head` zooms in at most, where the face lands in the box (0 to 1, from the top; at most HEAD_FACE_LOW, for a tall hat), and the room kept above the hat tip. */
 const HEAD_ZOOM = 1.75
 const HEAD_FACE_Y = 0.62
+const HEAD_FACE_LOW = 0.7
 const HEAD_TOP = 0.04
+/** One zoom for every character, so their faces come out the same size: the most that still fits the tallest hat. */
+const HEAD_FIT = Math.min(HEAD_ZOOM, ...Object.values(LIVE).map(({ hello: h }) => (HEAD_FACE_LOW - HEAD_TOP) / ((h.y - h.top) / h.size)))
 
 /**
  * A character standing still: its faceless hello painting with the live face drawn on top, holding
@@ -91,10 +94,11 @@ export function StillBuddy({ id, mood = "hello", head = false, talking, blink = 
   }, [live, mood])
 
   const { x, y, size, top } = live.hello
-  // Zoom in on the face, but never so far that the hat tip leaves the box.
-  const zoom = Math.min(HEAD_ZOOM, (HEAD_FACE_Y - HEAD_TOP) / ((y - top) / size))
+  // Zoom in on the face (the same for everyone); a tall hat moves the face down so its tip stays in the box.
+  const zoom = HEAD_FIT
+  const faceY = Math.max(HEAD_FACE_Y, HEAD_TOP + ((y - top) / size) * zoom)
   const layer: CSSProperties | undefined = head
-    ? { width: `${zoom * 100}%`, height: `${zoom * 100}%`, left: `${(0.5 - (x / size) * zoom) * 100}%`, top: `${(HEAD_FACE_Y - (y / size) * zoom) * 100}%` }
+    ? { width: `${zoom * 100}%`, height: `${zoom * 100}%`, left: `${(0.5 - (x / size) * zoom) * 100}%`, top: `${(faceY - (y / size) * zoom) * 100}%` }
     : undefined
 
   return (

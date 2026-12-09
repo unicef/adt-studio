@@ -199,9 +199,11 @@ export function UploadPanel({ flow, rejected, onContinue }: { flow: UploadFlow; 
       <ol className="grid gap-3 sm:grid-cols-3 lg:gap-4">
         {STEPS.map((s, i) => (
           <li key={s.image} className={cn("lc-surface flex flex-row items-center gap-4 p-3 sm:flex-col sm:items-stretch sm:gap-3 lg:p-4")}>
-            <span className="grid h-[84px] w-[112px] shrink-0 place-items-center overflow-hidden rounded-[14px] bg-[var(--lc-stage,var(--muted))] p-1.5 sm:h-[max(80px,calc(clamp(96px,calc(var(--gd-vh,1vh)*15),210px)-var(--gd-squeeze,0px)))] sm:w-auto sm:p-3">
+            <span className="grid h-[84px] w-[112px] shrink-0 place-items-center overflow-hidden rounded-[14px] bg-[var(--lc-stage,var(--muted))] p-1.5 sm:h-[max(80px,calc(clamp(96px,calc(var(--gd-vh,1vh)*15),210px)-var(--gd-squeeze,0px)))] sm:w-auto sm:px-3 sm:py-1.5">
               {/* The step pictures follow the picked assistant, in the same box: the classic wizard's
-                  scenes, another character's own scene (a different prop for each step), or (serious mode) plain drawings. */}
+                  scenes, another character's own scene (a different prop for each step), or (serious mode) plain drawings.
+                  The character pictures share one canvas (same character size, feet on the same line) that carries its
+                  own margin, so the box keeps only a thin padding above and below. */}
               {assistant === "orb" ? (
                 <StepArt name={s.image} />
               ) : assistant !== "wizard" ? (
