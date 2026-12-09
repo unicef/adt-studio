@@ -48,7 +48,8 @@ import {
   type TTSOutput,
   type WordTimestampOutput,
 } from "@adt/types"
-import type { ContentNodeData, ExtractionWarning } from "@adt/types"
+import type { ContentNodeData, ExtractionWarning, SourceFinding, SourceFindingKind, SourcePageRollup, SourceSeverity } from "@adt/types"
+import { readCurrentSourceAssessment } from "../services/source-assessment.js"
 import { classifyExtractionWarning, flattenVisibleSectioningText } from "../services/extraction-warning.js"
 import { openBookDb } from "@adt/storage"
 import { createBookStorage } from "@adt/storage"
@@ -174,6 +175,10 @@ interface PageSummary {
    *  Sectioning step (vision) recovered text from the page image (a scanned /
    *  image-only page); null otherwise. */
   extractionWarning: ExtractionWarning | null
+  /** The page's rollup in the book's source assessment (SPEC-0021): the kinds found
+   *  on it and the worst severity among them. Absent when the book has no
+   *  assessment, or one that no longer describes its pages. */
+  sourceFindings?: { kinds: SourceFindingKind[]; severity: SourceSeverity | null }
 }
 
 interface PageDetail {
@@ -211,6 +216,9 @@ interface PageDetail {
    *  Sectioning step (vision) recovered text from the page image (a scanned /
    *  image-only page); null otherwise. */
   extractionWarning: ExtractionWarning | null
+  /** The source-assessment findings that name this page (SPEC-0021), whole. Absent
+   *  when the book has no assessment, or one that no longer describes its pages. */
+  sourceFindings?: SourceFinding[]
   versions: {
     sectioning: number | null
     imageClassification: number | null
@@ -218,6 +226,11 @@ interface PageDetail {
     rendering: number | null
     imageCaptioning: number | null
   }
+}
+
+/** A page's source-assessment badge data, from its rollup in a current assessment. */
+function sourceFindingsField(rollup: SourcePageRollup | undefined): Pick<PageSummary, "sourceFindings"> {
+  return rollup ? { sourceFindings: { kinds: rollup.kinds, severity: rollup.severity } } : {}
 }
 
 /**
@@ -1110,6 +1123,9 @@ export function createPageRoutes(
       for (const page of pages) {
         if (coverage.get(page.page_id)!.rendered === 0) rendered.delete(page.page_id)
       }
+      // One node read for the whole list. No badge is served from an assessment
+      // of pages the book no longer has.
+      const sourceRollups = new Map((readCurrentSourceAssessment(storage)?.pages ?? []).map((rollup) => [rollup.pageId, rollup] as const))
       const result: PageSummary[] = pages.map((p) => ({
         pageId: p.page_id,
         pageNumber: p.page_number,
@@ -1127,6 +1143,7 @@ export function createPageRoutes(
         // recovered text from the page image → the PDF isn't exposing this
         // page's text directly (scanned/image-only page).
         extractionWarning: classifyExtractionWarning(p.text, structuredText.get(p.page_id)),
+        ...sourceFindingsField(sourceRollups.get(p.page_id)),
       }))
 
       return c.json(result)
@@ -1280,8 +1297,11 @@ export function createPageRoutes(
 
       const catalogStorage = createBookStorage(safeLabel, booksDir)
       let captionSourceSignature: string
-      try { captionSourceSignature = editSourceSignature(catalogOutputs(catalogStorage, safeLabel, booksDir, promptsDir, configPath, { kinds: ["caption"] }), "caption", undefined, pageId) }
-      finally { catalogStorage.close() }
+      let sourceAssessment: ReturnType<typeof readCurrentSourceAssessment>
+      try {
+        captionSourceSignature = editSourceSignature(catalogOutputs(catalogStorage, safeLabel, booksDir, promptsDir, configPath, { kinds: ["caption"] }), "caption", undefined, pageId)
+        sourceAssessment = readCurrentSourceAssessment(catalogStorage)
+      } finally { catalogStorage.close() }
       const result: PageDetail = {
         sectioningSynchronization,
         captionSourceSignature,
@@ -1298,6 +1318,7 @@ export function createPageRoutes(
         fontProfile,
         reflowableFontFamily,
         extractionWarning: classifyExtractionWarning(page.text, recoveredSectioningText),
+        ...(sourceAssessment ? { sourceFindings: sourceAssessment.findings.filter((finding) => finding.pageIds.includes(pageId)) } : {}),
         versions: {
           sectioning: sectioningNode?.version ?? null,
           imageClassification: imageClassNode?.version ?? null,
