@@ -515,6 +515,9 @@ msgstr "il y a {0} s"
 msgid "{activityTotal} found, none to classify"
 msgstr "{activityTotal} trouvées, aucune à classer"
 
+msgid "{assistant} is reading your book…"
+msgstr "{assistant} lit votre livre…"
+
 msgid "{availableCount} more you can generate after import:"
 msgstr "{availableCount} autres à générer après l’import :"
 
@@ -1930,6 +1933,9 @@ msgstr "Ajoute les tables nécessaires. Tout ce qui est déjà là est laissé t
 msgid "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 msgstr "Ajoute des recommandations de Conception Universelle de l'Apprentissage (langage clair, alternative au glisser-déposer par clavier et clic, retour de correction via aria-live, pas de retour uniquement par la couleur). Désactivez pour comparer le résultat sans cette orientation."
 
+msgid "ADT"
+msgstr "ADT"
+
 msgid "ADT Book"
 msgstr "ADT Livre"
 
@@ -1991,9 +1997,6 @@ msgstr "Le serveur d’ADT Studio n’a pas répondu, le fichier n’a donc pas 
 
 msgid "ADT Web export"
 msgstr "Export ADT Web"
-
-msgid "ADT Wizard"
-msgstr "Magicien ADT"
 
 msgid "ADT_DEBUG=1"
 msgstr "ADT_DEBUG=1"
@@ -13972,9 +13975,6 @@ msgstr "Ce nom de copie récupérée est déjà utilisé. Réessayez pour utilis
 
 msgid "That reply didn't send. Try again."
 msgstr "Cette réponse n’a pas été envoyée. Réessayez."
-
-msgid "The {assistant} is reading your book…"
-msgstr "{assistant} lit votre livre…"
 
 msgid "The activity changed while feedback was being generated. Review your draft and try again."
 msgstr "L’activité a changé pendant la génération des commentaires. Vérifiez votre brouillon et réessayez."

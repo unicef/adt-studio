@@ -52,11 +52,13 @@
 /* The bob's height (--gd-bob, 0 to 1) eases in and out, so the character settles instead of snapping when it stops talking. */
 @property --gd-bob { syntax: "<number>"; inherits: false; initial-value: 0; }
 @keyframes gd-pose-talk { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(calc(var(--gd-bob) * -3px)) rotate(calc(var(--gd-bob) * -1deg)); } }
-/* In the components layer, so a one-off utility (the end hop, animate-gd-end-hop) still replaces it. */
+/* In the components layer, so a one-off utility (the end hop, animate-gd-end-hop) still replaces it.
+   The bob is paused unless it talks, so an idle avatar costs no frames; when it stops, the paused pose
+   eases down with --gd-bob (a paused animation still follows its variables) instead of snapping. */
 @layer components {
-  .gd-pose { animation: gd-pose-talk 0.9s ease-in-out infinite; transition: --gd-bob 220ms var(--lc-out, cubic-bezier(0.23, 1, 0.32, 1)); }
+  .gd-pose { animation: gd-pose-talk 0.9s ease-in-out infinite paused; transition: --gd-bob 220ms var(--lc-out, cubic-bezier(0.23, 1, 0.32, 1)); }
+  .gd-pose[data-talking] { --gd-bob: 1; animation-play-state: running; }
 }
-.gd-pose[data-talking] { --gd-bob: 1; }
 @media (prefers-reduced-motion: reduce) { .gd-pose { animation: none !important; } }
 .gd-ai-ring { position: absolute; inset: 6%; border-radius: 9999px; opacity: 0; box-shadow: 0 0 0 2px color-mix(in oklab, var(--brand-500) 55%, transparent); }
 .gd-ai[data-mood="talking"] .gd-ai-ring { animation: gd-ai-ripple 1.3s ease-out infinite; }

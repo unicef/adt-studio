@@ -515,6 +515,9 @@ msgstr "{0}s më parë"
 msgid "{activityTotal} found, none to classify"
 msgstr "{activityTotal} të gjetura, asnjë për t’u klasifikuar"
 
+msgid "{assistant} is reading your book…"
+msgstr "{assistant} po e lexon librin tuaj…"
+
 msgid "{availableCount} more you can generate after import:"
 msgstr "Edhe {availableCount} që mund t’i gjeneroni pas importimit:"
 
@@ -1930,6 +1933,9 @@ msgstr "Shton tabelat që i duhen. Çdo gjë që është tashmë aty lihet vetë
 msgid "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 msgstr "Shton udhëzime për Dizajnin Universal për të Nxënit (gjuhë e thjeshtë, alternativë me tastierë + klikim për tërheqjen, vlerësim aria-live, pa reagime vetëm me ngjyra). Çaktivizoje për të krahasuar rezultatin pa këto udhëzime."
 
+msgid "ADT"
+msgstr "ADT"
+
 msgid "ADT Book"
 msgstr "Libër ADT"
 
@@ -1991,9 +1997,6 @@ msgstr "Serveri i ADT Studio nuk u përgjigj, prandaj skedari nuk u kontrollua. 
 
 msgid "ADT Web export"
 msgstr "Eksport ADT Web"
-
-msgid "ADT Wizard"
-msgstr "Magjistari ADT"
 
 msgid "ADT_DEBUG=1"
 msgstr "ADT_DEBUG=1"
@@ -13972,9 +13975,6 @@ msgstr "Ky emër i kopjes së rikuperuar është tashmë në përdorim. Provoni 
 
 msgid "That reply didn't send. Try again."
 msgstr "Përgjigjja nuk u dërgua. Provoni përsëri."
-
-msgid "The {assistant} is reading your book…"
-msgstr "{assistant} po e lexon librin tuaj…"
 
 msgid "The activity changed while feedback was being generated. Review your draft and try again."
 msgstr "Aktiviteti ndryshoi gjatë gjenerimit të komenteve. Shqyrtoni draftin tuaj dhe provoni përsëri."

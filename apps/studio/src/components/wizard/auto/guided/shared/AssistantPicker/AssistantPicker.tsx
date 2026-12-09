@@ -51,14 +51,25 @@ function cursorPath(w: number, h: number) {
  * The polite live region speaks only once the person stops picking (ANNOUNCE_MS), so arrowing through
  * the roster isn't read out tile by tile. Looping motion stops after STILL_MS; Pause stops it at once.
  */
-export function AssistantPicker({ heading, footer, className }: { /** Replaces the roster's heading ("Pick ADT's personality"). */ heading?: ReactNode; /** Under the roster. */ footer?: ReactNode; className?: string }) {
+export function AssistantPicker({
+  heading,
+  labelId,
+  footer,
+  className,
+}: {
+  /** Replaces the roster's heading ("Pick ADT's personality"). */ heading?: ReactNode
+  /** The id of a title outside the picker that names the roster; the heading then describes it. Else the heading names it. */ labelId?: string
+  /** Under the roster. */ footer?: ReactNode
+  className?: string
+}) {
   const { t, i18n } = useLingui()
   const group = useId()
   const [prefs] = useAssistantPrefs()
-  const { pick, choose } = useJustPicked()
+  const { pick, made, choose } = useJustPicked()
   usePreloadPoses()
   const current = prefs.assistant
-  const greet = useGreeting(current, `${current}-${pick?.n ?? 0}`)
+  // Keyed on the picks made here alone: a change made elsewhere (another window) swaps the character quietly.
+  const greet = useGreeting(current, made)
   const all = ASSISTANT_IDS
   const name = (id: AssistantId) => i18n._(assistantOption(id).label)
   const accent = LOOKS[current].accent
@@ -87,9 +98,19 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
   const [rolling, setRolling] = useState<AssistantId | null>(null)
   const [burst, setBurst] = useState(0)
   const rollTimers = useRef<ReturnType<typeof setTimeout>[]>([])
-  useEffect(() => () => rollTimers.current.forEach(clearTimeout), [])
+  // Its own timer: a roll's last step empties rollTimers, and a new roll must not have its sparkles cut by the last one's.
+  const burstTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(
+    () => () => {
+      rollTimers.current.forEach(clearTimeout)
+      clearTimeout(burstTimer.current)
+    },
+    [],
+  )
   const surprise = () => {
     if (rolling) return
+    clearTimeout(burstTimer.current)
+    setBurst(0)
     const others = all.filter((id) => id !== current)
     const target = others[Math.floor(Math.random() * others.length)]
     if (reducedMotion() || paused) {
@@ -114,9 +135,9 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
         setRolling(null)
         setBurst((b) => b + 1)
         choose(target)
+        // Clear the sparkles once played, so Pause → Play never replays them.
+        burstTimer.current = setTimeout(() => setBurst(0), FX_MS)
       }, at),
-      // Clear the sparkles once played, so Pause → Play never replays them.
-      setTimeout(() => setBurst(0), at + FX_MS),
     )
   }
   // A tile picked by hand mid-spin wins over the spin.
@@ -198,13 +219,13 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
               <StillBuddy id={leaving.id} blink={false} className="size-[170px]" />
             </div>
           )}
-          <div key={`in-${pickN}`} className={cn("relative z-[1]", fx > 0 && "ap-poof-in")}>
+          <div key={`in-${made}`} className={cn("relative z-[1]", fx > 0 && "ap-poof-in")}>
             {paused ? (
               <div aria-hidden className="grid size-[170px] place-items-center">
                 <StillBuddy id={current} className="size-full" />
               </div>
             ) : (
-              <LiveBuddy key={`${current}-${pick?.n ?? 0}`} id={current} size={170} phase={greet.phase} beat={greet.shown} onPoke={greet.poke} />
+              <LiveBuddy key={made} id={current} size={170} phase={greet.phase} beat={greet.shown} onPoke={greet.poke} />
             )}
           </div>
           </div>
@@ -249,7 +270,7 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
             <Trans>Surprise me</Trans>
           </button>
         </div>
-        <div ref={gridRef} role="radiogroup" aria-labelledby={`${group}-label`} className="relative grid min-h-0 flex-1 grid-cols-3 grid-rows-3 gap-3">
+        <div ref={gridRef} role="radiogroup" aria-labelledby={labelId ?? `${group}-label`} aria-describedby={labelId ? `${group}-label` : undefined} className="relative grid min-h-0 flex-1 grid-cols-3 grid-rows-3 gap-3">
           {all.map((id) => {
             const on = current === id
             return (

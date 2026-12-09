@@ -29,22 +29,41 @@ export type GreetPhase = "arrive" | "talk" | "idle" | "poke"
 
 /**
  * The greeting as it plays: `arrive` (a hop, wide eyes) for a moment, then `talk`, revealing the
- * words one at a time (`shown`), then `idle`. A new `replay` key (a pick) starts it again. Poking
- * says a short giggle line. Reduced motion: all the words at once, straight to idle.
+ * words one at a time (`shown`), then `idle`. It plays on mount and for each new `replay` key (a pick).
+ * A new `id` with the same key (changed in another window) swaps the words quietly: no hop, all words
+ * shown, idle. Poking says a short giggle line; a new pick or character always says its own greeting
+ * again. Reduced motion: all the words at once, straight to idle.
  */
 export function useGreeting(id: AssistantId, replay: unknown) {
   const { i18n } = useLingui()
   const hello = i18n._(GREETINGS[id])
   const [state, setState] = useState({ text: hello, shown: 0, phase: "arrive" as GreetPhase, n: 0 })
   const [poke, setPoke] = useState(0)
+  // A new pick or character drops the poke (set during render, so the giggle never shows for the new one).
+  const [seen, setSeen] = useState({ id, replay })
+  if (seen.id !== id || !Object.is(seen.replay, replay)) {
+    setSeen({ id, replay })
+    if (poke) setPoke(0)
+  }
+  /** The replay key and poke the greeting last played for (null before the first). */
+  const played = useRef<{ replay: unknown; poke: number } | null>(null)
   useEffect(() => {
     const text = poke ? i18n._(GIGGLES[(poke - 1) % GIGGLES.length]) : hello
     const words = text.split(" ")
+    const last = played.current
+    // Same pick, no new poke (a quiet swap, a language change, or a poke dropped): just the words.
+    if (last && Object.is(last.replay, replay) && (poke === last.poke || poke === 0)) {
+      played.current = { replay, poke }
+      setState((s) => (s.text === text ? s : { text, shown: words.length, phase: "idle", n: s.n + 1 }))
+      return
+    }
+    played.current = { replay, poke }
     if (reducedMotion()) {
       setState((s) => ({ text, shown: words.length, phase: "idle", n: s.n + 1 }))
       return
     }
     let alive = true
+    let done = false
     const timers: ReturnType<typeof setTimeout>[] = []
     setState((s) => ({ text, shown: 0, phase: poke ? "poke" : "arrive", n: s.n + 1 }))
     let at = poke ? 250 : 420
@@ -52,10 +71,17 @@ export function useGreeting(id: AssistantId, replay: unknown) {
       timers.push(setTimeout(() => alive && setState((s) => ({ ...s, shown: i + 1, phase: "talk" })), at))
       at += 70 + w.length * 22
     })
-    timers.push(setTimeout(() => alive && setState((s) => ({ ...s, phase: "idle" })), at + 120))
+    timers.push(
+      setTimeout(() => {
+        done = true
+        if (alive) setState((s) => ({ ...s, phase: "idle" }))
+      }, at + 120),
+    )
     return () => {
       alive = false
       timers.forEach(clearTimeout)
+      // Cut off before the end (Strict Mode's second run, or a change mid-greeting): play it again next time.
+      if (!done) played.current = null
     }
   }, [hello, replay, poke, i18n])
   return { ...state, words: state.text.split(" "), poke: () => setPoke((p) => p + 1) }
@@ -127,7 +153,8 @@ export function LiveBuddy({ id, size, phase = "idle", beat = 0, onPoke, classNam
         kick()
       },
     }
-    face.set(EXPR.surprised, true)
+    // A quiet swap (already idle) starts on its hello face; a greeting starts wide-eyed.
+    face.set(phaseRef.current.phase === "idle" ? EXPR.hello : EXPR.surprised, true)
     faces.add(entry)
     faceRef.current = entry
     entry.update()

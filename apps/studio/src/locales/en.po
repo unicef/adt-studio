@@ -513,6 +513,9 @@ msgstr "{0}s ago"
 msgid "{activityTotal} found, none to classify"
 msgstr "{activityTotal} found, none to classify"
 
+msgid "{assistant} is reading your book…"
+msgstr "{assistant} is reading your book…"
+
 msgid "{availableCount} more you can generate after import:"
 msgstr "{availableCount} more you can generate after import:"
 
@@ -1928,6 +1931,9 @@ msgstr "Adds the tables it needs. Anything already there is left alone."
 msgid "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 msgstr "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 
+msgid "ADT"
+msgstr "ADT"
+
 msgid "ADT Book"
 msgstr "ADT Book"
 
@@ -1989,9 +1995,6 @@ msgstr "ADT Studio's server didn't answer, so the file wasn't checked. Try again
 
 msgid "ADT Web export"
 msgstr "ADT Web export"
-
-msgid "ADT Wizard"
-msgstr "ADT Wizard"
 
 msgid "ADT_DEBUG=1"
 msgstr "ADT_DEBUG=1"
@@ -13970,9 +13973,6 @@ msgstr "That recovery copy name is already in use. Retry to use a new name. The 
 
 msgid "That reply didn't send. Try again."
 msgstr "That reply didn't send. Try again."
-
-msgid "The {assistant} is reading your book…"
-msgstr "The {assistant} is reading your book…"
 
 msgid "The activity changed while feedback was being generated. Review your draft and try again."
 msgstr "The activity changed while feedback was being generated. Review your draft and try again."

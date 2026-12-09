@@ -514,6 +514,9 @@ msgstr "{0} с тому"
 msgid "{activityTotal} found, none to classify"
 msgstr "Знайдено: {activityTotal}, класифікувати не потрібно"
 
+msgid "{assistant} is reading your book…"
+msgstr "{assistant} читає вашу книгу…"
+
 msgid "{availableCount} more you can generate after import:"
 msgstr "Ще {availableCount} можна згенерувати після імпорту:"
 
@@ -1929,6 +1932,9 @@ msgstr "Додає потрібні таблиці. Те, що вже є, зал
 msgid "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 msgstr "Додає настанови універсального дизайну навчання (проста мова, клавіатура й клацання як альтернатива перетягуванню, оцінювання з aria-live, відгук не лише кольором). Вимкніть, щоб порівняти результат без цих настанов."
 
+msgid "ADT"
+msgstr "ADT"
+
 msgid "ADT Book"
 msgstr "Книга ADT"
 
@@ -1990,9 +1996,6 @@ msgstr "Сервер ADT Studio не відповів, тому файл не п
 
 msgid "ADT Web export"
 msgstr "Експорт ADT Web"
-
-msgid "ADT Wizard"
-msgstr "Помічник ADT"
 
 msgid "ADT_DEBUG=1"
 msgstr "ADT_DEBUG=1"
@@ -13971,9 +13974,6 @@ msgstr "Така назва відновленої копії вже викор�
 
 msgid "That reply didn't send. Try again."
 msgstr "Відповідь не надіслано. Спробуйте ще раз."
-
-msgid "The {assistant} is reading your book…"
-msgstr "{assistant} читає вашу книгу…"
 
 msgid "The activity changed while feedback was being generated. Review your draft and try again."
 msgstr "Поки генерувалися відгуки, завдання змінилося. Перегляньте чернетку та спробуйте ще раз."

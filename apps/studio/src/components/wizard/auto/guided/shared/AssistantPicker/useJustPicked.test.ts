@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest"
-import { reactsTo, settlePick, type Pick } from "./useJustPicked"
+// @vitest-environment jsdom
+import { act, renderHook } from "@testing-library/react"
+import { afterEach, describe, expect, it } from "vitest"
+import { setAssistantPrefs } from "@/hooks/use-assistant-prefs"
+import { reactsTo, settlePick, useJustPicked, type Pick } from "./useJustPicked"
 
 describe("the pick a reaction plays for", () => {
   it("reacts only for the assistant just picked here", () => {
@@ -17,5 +20,23 @@ describe("the pick a reaction plays for", () => {
     const afterWizard = settlePick(pick, "wizard")
     expect(afterWizard).toBeNull()
     expect(reactsTo(settlePick(afterWizard, "emo"), "emo")).toBe(false)
+  })
+})
+
+afterEach(() => act(() => setAssistantPrefs({ assistant: "wizard" })))
+
+describe("useJustPicked", () => {
+  it("keeps the pick count when the pick is dropped, so a change made elsewhere replays nothing", () => {
+    const { result } = renderHook(() => useJustPicked())
+    expect(result.current.made).toBe(0)
+    act(() => result.current.choose("pirate"))
+    expect(result.current.pick).toEqual({ id: "pirate", n: 1 })
+    expect(result.current.made).toBe(1)
+    // Another window switches to Emo: the pick is dropped, but the count (the replay key) stays.
+    act(() => setAssistantPrefs({ assistant: "emo" }))
+    expect(result.current.pick).toBeNull()
+    expect(result.current.made).toBe(1)
+    act(() => result.current.choose("rocker"))
+    expect(result.current.made).toBe(2)
   })
 })

@@ -513,6 +513,9 @@ msgstr "Há {0}s"
 msgid "{activityTotal} found, none to classify"
 msgstr "{activityTotal} encontradas, nenhuma para classificar"
 
+msgid "{assistant} is reading your book…"
+msgstr "O {assistant} está lendo seu livro…"
+
 msgid "{availableCount} more you can generate after import:"
 msgstr "Mais {availableCount} que você pode gerar depois de importar:"
 
@@ -1928,6 +1931,9 @@ msgstr "Adiciona as tabelas necessárias. Qualquer coisa já existente é deixad
 msgid "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 msgstr "Adiciona orientações do Desenho Universal para a Aprendizagem (linguagem clara, alternativa por teclado e clique para arrastar, correção com aria-live, sem retorno apenas por cor). Desative para comparar a saída sem essa orientação."
 
+msgid "ADT"
+msgstr "ADT"
+
 msgid "ADT Book"
 msgstr "Livro ADT"
 
@@ -1989,9 +1995,6 @@ msgstr "O servidor do ADT Studio não respondeu, então o arquivo não foi verif
 
 msgid "ADT Web export"
 msgstr "Exportação ADT Web"
-
-msgid "ADT Wizard"
-msgstr "Assistente ADT"
 
 msgid "ADT_DEBUG=1"
 msgstr "ADT_DEBUG=1"
@@ -13970,9 +13973,6 @@ msgstr "Esse nome de cópia recuperada já está em uso. Tente novamente para us
 
 msgid "That reply didn't send. Try again."
 msgstr "A resposta não foi enviada. Tente de novo."
-
-msgid "The {assistant} is reading your book…"
-msgstr "O {assistant} está lendo seu livro…"
 
 msgid "The activity changed while feedback was being generated. Review your draft and try again."
 msgstr "A atividade mudou durante a geração do feedback. Revise seu rascunho e tente novamente."

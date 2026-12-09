@@ -48,11 +48,12 @@ export function ReadingCard({ file, pageCount, done = false }: { file: File | nu
             <img src={scanPicture} alt="" draggable={false} className="size-full object-contain object-right" />
           </span>
           {/* The ray is drawn here, in the character's colour, and fades out before the first page: a cone that
-              widens from the prop to the pages' height, with small particles drifting along it. */}
+              widens from the prop to the pages' height, with small particles drifting along it. tipY is measured on the
+              picture, and the beam is shorter and centred on it, so it is mapped by --scan-k (picture height / beam height). */}
           <span
             aria-hidden
-            className="scan-beam relative -ml-1.5 mr-1.5 h-[76px] w-[26px] shrink-0 sm:mr-2 sm:h-[112px] sm:w-[64px]"
-            style={{ "--scan-c": scan.color, "--scan-c-dark": scan.darkColor, "--scan-glint": scan.glint, "--scan-y": `${scan.tipY * 100}%` } as CSSProperties}
+            className="scan-beam relative -ml-1.5 mr-1.5 h-[76px] w-[26px] shrink-0 [--scan-k:calc(88/76)] sm:mr-2 sm:h-[112px] sm:w-[64px] sm:[--scan-k:calc(136/112)]"
+            style={{ "--scan-c": scan.color, "--scan-c-dark": scan.darkColor, "--scan-glint": scan.glint, "--scan-y": `calc(50% + ${((scan.tipY - 0.5) * 100).toFixed(2)}% * var(--scan-k))` } as CSSProperties}
           >
             <span className="scan-beam-cone" />
             {[0, 1, 2].map((i) => (
