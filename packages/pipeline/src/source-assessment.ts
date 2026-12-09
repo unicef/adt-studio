@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { z } from "zod"
 import {
   MIN_TEXT_LAYER_CHARS,
@@ -21,7 +22,6 @@ import {
 import type { ExtractedPage } from "@adt/pdf"
 import type { ImageData, Storage } from "@adt/storage"
 import { MIN_PAGES_TO_SHARE } from "./image-meaningfulness.js"
-import { inputSignature } from "./output-freshness.js"
 import type { SpreadSuggestion } from "./spread-detection.js"
 
 /**
@@ -1370,12 +1370,19 @@ const FINGERPRINTED_NODES = ["positioned-text", "extraction-debug"] as const
  * a later crop, upload, translated image or classification leaves a fingerprint as
  * it was. The one function for writers and readers: the value a version records and
  * the value a reader compares come from the same code.
+ *
+ * Four reads for the whole book, and the two nodes are hashed as the text storage
+ * holds, never parsed (SPEC-0021, open question 11): every reader of an assessment
+ * pays this before it may call the assessment current. Extraction writes one key
+ * order, so equal data is equal text.
  */
 export function pageEvidenceHashes(storage: Storage): PageEvidenceHash[] {
-  return storage.readSnapshot(() => storage.getPages().map((page) => {
-    const images = storage.getPageImages(page.pageId, true)
-      .filter((image) => EXTRACTION_IMAGE_SOURCES.has(image.storedAsset?.source ?? ""))
-      .map((image) => [
+  return storage.readSnapshot(() => {
+    const images = new Map<string, unknown[]>()
+    for (const image of storage.getImagesBySource([...EXTRACTION_IMAGE_SOURCES])) {
+      const rows = images.get(image.pageId) ?? []
+      if (rows.length === 0) images.set(image.pageId, rows)
+      rows.push([
         image.imageId,
         image.storedAsset?.source ?? "",
         image.storedAsset?.hash ?? "",
@@ -1384,13 +1391,19 @@ export function pageEvidenceHashes(storage: Storage): PageEvidenceHash[] {
         image.renderMethod ?? null,
         image.bounds ? [image.bounds.x, image.bounds.y, image.bounds.width, image.bounds.height] : null,
       ])
-    const nodes = FINGERPRINTED_NODES.map((node) => {
-      const row = storage.getLatestNodeData(node, page.pageId)
-      // Wrapped, so that no stored value can read as "this page has no such node".
-      return row ? { data: row.data } : { absent: true }
+    }
+    const nodes = FINGERPRINTED_NODES.map((node) => storage.getCurrentNodeTexts(node))
+    return storage.getPages().map((page) => {
+      const hash = createHash("sha256").update(JSON.stringify([page.pageNumber, page.text, images.get(page.pageId) ?? []]))
+      for (const texts of nodes) {
+        const text = texts.get(page.pageId)
+        // Each part is announced with its length, so that no stored text can read as
+        // "this page has no such node" or as the start of the next part.
+        hash.update(text === undefined ? "\nabsent\n" : `\ndata ${text.length}\n${text}`)
+      }
+      return { pageId: page.pageId, evidenceHash: hash.digest("hex") }
     })
-    return { pageId: page.pageId, evidenceHash: inputSignature([page.pageNumber, page.text, images, ...nodes]) }
-  }))
+  })
 }
 
 /**
