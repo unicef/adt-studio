@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { act, renderHook } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 async function load(saved: unknown) {
@@ -31,6 +32,27 @@ describe("assistant prefs", () => {
 
   it("ignores an unknown assistant", async () => {
     expect((await load({ assistant: "dragon" })).getAssistantPrefs()).toEqual({ assistant: "wizard" })
+  })
+
+  it("ignores a saved value that isn't JSON", async () => {
+    localStorage.setItem("adt.assistant", "not json")
+    vi.resetModules()
+    const prefs = await import("./use-assistant-prefs")
+    expect(prefs.getAssistantPrefs()).toEqual({ assistant: "wizard" })
+  })
+
+  it("follows a pick made in another window, and a clear there", async () => {
+    const prefs = await load(undefined)
+    const { result } = renderHook(() => prefs.useAssistantPrefs()[0])
+    localStorage.setItem("adt.assistant", JSON.stringify({ assistant: "skater" }))
+    act(() => window.dispatchEvent(new StorageEvent("storage", { key: "adt.assistant" })))
+    expect(result.current).toEqual({ assistant: "skater" })
+    // Another app key changing is ignored.
+    act(() => window.dispatchEvent(new StorageEvent("storage", { key: "adt.theme" })))
+    expect(result.current).toEqual({ assistant: "skater" })
+    localStorage.clear()
+    act(() => window.dispatchEvent(new StorageEvent("storage", { key: null })))
+    expect(result.current).toEqual({ assistant: "wizard" })
   })
 
   it("saves a new pick", async () => {

@@ -37,13 +37,16 @@ export const EXPR = {
 } satisfies Record<string, Params>
 
 interface Glasses { x: number; y: number; r: number; gap: number; lens: number; arm: number }
+/** Every hello painting is this square, in px. */
+export const PAINTING_PX = 768
+/** Every character's face scale: the paintings share one build, so one face size fits all (see art/wizard-character.md). */
+const FACE_SCALE = 1.3
+
 export interface PoseAnchor {
-  size: number
   /** The painting's top edge (the hat tip), in px: head crops keep it in view. */
   top: number
   x: number
   y: number
-  s: number
   r: number
   eye: [number, number]
   eyeRot?: number
@@ -52,14 +55,11 @@ export interface PoseAnchor {
   mouthS?: number
   browDy?: number
   cheekDy?: number
-  cheekDx?: number
-  happyS?: number
   glassesAt?: Partial<Glasses>
 }
 export interface LiveChar {
   glasses?: boolean
   lashes?: boolean
-  sparkle?: boolean
   /** 1 or -1: that eye and brow sit under the hair. */
   hideEye?: 1 | -1
   eyes: [string, string, string]
@@ -71,24 +71,24 @@ export interface LiveChar {
 const EYES: [string, string, string] = ["#3a180c", "#2e1209", "#250d05"]
 
 /**
- * Every character's live face on its faceless hello painting. Anchors are in painting px (`size`
- * square): `x`/`y` the face centre, `r` its tilt in degrees, `s` its scale, `eye` the iris radii.
+ * Every character's live face on its faceless hello painting. Anchors are in painting px (PAINTING_PX
+ * square): `x`/`y` the face centre, `r` its tilt in degrees, `eye` the iris radii.
  */
 export const LIVE: Record<AssistantId, LiveChar> = {
-  wizard: { eyes: ["#4a2718", "#432316", "#341709"], hello: { size: 768, top: 253, x: 398, y: 574.4, s: 1.3, r: -8.5, eye: [14.6, 19.3], eyeRot: -3.9 } },
+  wizard: { eyes: ["#4a2718", "#432316", "#341709"], hello: { top: 253, x: 398, y: 574.4, r: -8.5, eye: [14.6, 19.3], eyeRot: -3.9 } },
   nerdy: {
     glasses: true,
     eyes: EYES,
-    hello: { size: 768, top: 208, x: 414.8, y: 550.1, s: 1.3, r: -1.9, eye: [14.6, 20.2], mouthDy: 12, mouthS: 0.85, browDy: 3, cheekDy: -2.5, glassesAt: { x: 1.9, y: -6.1, r: -0.9, gap: 59.2, lens: 46.9, arm: 9 } },
+    hello: { top: 208, x: 414.8, y: 550.1, r: -1.9, eye: [14.6, 20.2], mouthDy: 12, mouthS: 0.85, browDy: 3, cheekDy: -2.5, glassesAt: { x: 1.9, y: -6.1, r: -0.9, gap: 59.2, lens: 46.9, arm: 9 } },
   },
   // Emo: the mouth sits a little left of centre so its corner never runs under the fringe (joy, giggle).
-  emo: { lashes: true, hideEye: 1, eyes: EYES, front: true, hello: { size: 768, top: 268, x: 417.9, y: 576.9, s: 1.3, r: 4.2, eye: [16, 20.5], mouthDx: -6 } },
-  rocker: { eyes: EYES, hello: { size: 768, top: 201, x: 377.3, y: 502.2, s: 1.3, r: 0.7, eye: [17.4, 21.4] } },
-  singer: { eyes: EYES, hello: { size: 768, top: 254, x: 407.2, y: 545.3, s: 1.3, r: -6.4, eye: [16.5, 21.5] } },
-  skater: { eyes: EYES, hello: { size: 768, top: 214, x: 416.1, y: 547.9, s: 1.3, r: -8.7, eye: [16.5, 21.5] } },
-  painter: { eyes: EYES, hello: { size: 768, top: 247, x: 405.6, y: 527, s: 1.3, r: 0.6, eye: [16.5, 21.5] } },
-  pirate: { eyes: EYES, hello: { size: 768, top: 214, x: 415.1, y: 528.0, s: 1.3, r: -4, eye: [16.5, 21.5] } },
-  karateka: { eyes: EYES, hello: { size: 768, top: 186, x: 428, y: 467.7, s: 1.3, r: 3, eye: [16.5, 21.5] } },
+  emo: { lashes: true, hideEye: 1, eyes: EYES, front: true, hello: { top: 268, x: 417.9, y: 576.9, r: 4.2, eye: [16, 20.5], mouthDx: -6 } },
+  rocker: { eyes: EYES, hello: { top: 201, x: 377.3, y: 502.2, r: 0.7, eye: [17.4, 21.4] } },
+  singer: { eyes: EYES, hello: { top: 254, x: 407.2, y: 545.3, r: -6.4, eye: [16.5, 21.5] } },
+  skater: { eyes: EYES, hello: { top: 214, x: 416.1, y: 547.9, r: -8.7, eye: [16.5, 21.5] } },
+  painter: { eyes: EYES, hello: { top: 247, x: 405.6, y: 527, r: 0.6, eye: [16.5, 21.5] } },
+  pirate: { eyes: EYES, hello: { top: 214, x: 415.1, y: 528.0, r: -4, eye: [16.5, 21.5] } },
+  karateka: { eyes: EYES, hello: { top: 186, x: 428, y: 467.7, r: 3, eye: [16.5, 21.5] } },
 }
 
 const C = { eye: "#432316", pupil: "#2c1309", brow: "#38180d", mouth: "#432316", tongue: "#f98e6a", cheek: "#f5c3a3", hl: "#fffdf6", frame: "#1f1b1a" }
@@ -100,9 +100,8 @@ function el(tag: string, attrs: Record<string, string | number>, parent?: Elemen
   return e
 }
 let uid = 0
-const STAR = "M 0 -1 Q 0 0 1 0 Q 0 0 0 1 Q 0 0 -1 0 Q 0 0 0 -1 Z"
 
-interface Eye { s: number; g: SVGElement; rect: SVGElement; clipG: SVGElement; sc: SVGElement; iris: SVGElement; pupil: SVGElement; hl: SVGElement; lid: SVGElement; happy: SVGElement; lash: SVGElement; sp1: SVGElement; sp2: SVGElement; spH: SVGElement }
+interface Eye { s: number; g: SVGElement; rect: SVGElement; clipG: SVGElement; sc: SVGElement; iris: SVGElement; pupil: SVGElement; hl: SVGElement; lid: SVGElement; happy: SVGElement; lash: SVGElement }
 
 export class Face {
   geo: PoseAnchor
@@ -118,7 +117,8 @@ export class Face {
   private irisStops: SVGElement[]
   private glassTop: number | null = null
   private lashes = false
-  private sparkle = false
+  /** How far the eyes may look around: less behind glasses, so they stay inside the lenses. */
+  private lookRoom = 1
   private cur: Params = { ...BASE, blink: 0 }
   private tgt: Params = { ...BASE }
   private blinkStart = -1
@@ -149,10 +149,7 @@ export class Face {
       const lid = el("path", { fill: "none", stroke: C.eye, "stroke-width": 3.4, "stroke-linecap": "round" }, g)
       const happy = el("path", { d: "M -15 5 Q 0 -14 15 5", fill: "none", stroke: C.eye, "stroke-width": 6.4, "stroke-linecap": "round", opacity: 0 }, g)
       const lash = el("path", { fill: "none", stroke: C.eye, "stroke-width": 3.2, "stroke-linecap": "round", opacity: 0 }, g)
-      const sp1 = el("path", { d: STAR, fill: C.hl, display: "none" }, sc)
-      const sp2 = el("path", { d: STAR, fill: C.hl, display: "none" }, sc)
-      const spH = el("path", { d: STAR, fill: C.eye, opacity: 0 }, g)
-      return { s, g, rect, clipG, sc, iris, pupil, hl, lid, happy, lash, sp1, sp2, spH }
+      return { s, g, rect, clipG, sc, iris, pupil, hl, lid, happy, lash }
     })
     this.mouth = el("path", { fill: C.mouth, stroke: C.mouth, "stroke-linejoin": "round" }, this.head)
     const mc = el("clipPath", { id: `${id}mc` }, defs)
@@ -161,19 +158,15 @@ export class Face {
     this.glasses = el("g", { display: "none" }, this.head)
 
     const p = (this.geo = ch.hello)
-    svg.setAttribute("viewBox", `0 0 ${p.size} ${p.size}`)
-    this.root.setAttribute("transform", `translate(${p.x} ${p.y}) rotate(${p.r}) scale(${p.s})`)
+    svg.setAttribute("viewBox", `0 0 ${PAINTING_PX} ${PAINTING_PX}`)
+    this.root.setAttribute("transform", `translate(${p.x} ${p.y}) rotate(${p.r}) scale(${FACE_SCALE})`)
     if (ch.glasses) {
       this.glasses.setAttribute("display", "")
       this.buildGlasses(p.glassesAt)
     }
     this.lashes = !!ch.lashes
-    this.sparkle = !!ch.sparkle
-    for (const e of this.eyes) {
-      e.g.setAttribute("display", ch.hideEye === e.s ? "none" : "")
-      e.sp1.setAttribute("display", this.sparkle ? "" : "none")
-      e.sp2.setAttribute("display", this.sparkle ? "" : "none")
-    }
+    this.lookRoom = ch.glasses ? 0.6 : 1
+    for (const e of this.eyes) e.g.setAttribute("display", ch.hideEye === e.s ? "none" : "")
     this.brows.forEach((br, i) => br.setAttribute("display", ch.hideEye === (i ? 1 : -1) ? "none" : ""))
     this.irisStops.forEach((st, i) => st.setAttribute("stop-color", ch.eyes[i]))
     this.render()
@@ -197,6 +190,8 @@ export class Face {
   /** Ease toward an expression (or jump to it with `instant`). */
   set(t: Params, instant = false) {
     this.tgt = { ...BASE, ...t }
+    this.tgt.lx *= this.lookRoom
+    this.tgt.ly *= this.lookRoom
     if (instant) Object.assign(this.cur, this.tgt)
     this.render()
   }
@@ -243,8 +238,7 @@ export class Face {
     this.head.setAttribute("transform", `translate(${f(p.lx * 2.4)} ${f(p.ly * 1.8)})`)
     this.cheeks.forEach((c, i) => {
       const s = i ? 1 : -1
-      const cx = s * (75 + (g.cheekDx ?? 0))
-      c.setAttribute("transform", `translate(${cx} ${28 + (g.cheekDy ?? 0)}) scale(${(0.9 + 0.1 * p.blush).toFixed(3)})`)
+      c.setAttribute("transform", `translate(${s * 75} ${28 + (g.cheekDy ?? 0)}) scale(${(0.9 + 0.1 * p.blush).toFixed(3)})`)
       c.setAttribute("opacity", Math.min(1, p.blush).toFixed(3))
     })
     this.brows.forEach((b, i) => {
@@ -265,10 +259,7 @@ export class Face {
       e.pupil.setAttribute("cx", f(p.lx * 3))
       e.pupil.setAttribute("cy", f(p.ly * 2.5 + 1))
       e.hl.setAttribute("r", f(rx * 0.37))
-      const hlOn = open > 0.4 ? "1" : "0"
-      e.hl.setAttribute("opacity", hlOn)
-      e.sp1.setAttribute("opacity", hlOn)
-      e.sp2.setAttribute("opacity", hlOn)
+      e.hl.setAttribute("opacity", open > 0.4 ? "1" : "0")
       e.hl.setAttribute("cx", f(rx * 0.24 - p.lx * 1.2))
       e.hl.setAttribute("cy", f(-ry * 0.34 - p.ly))
       const R = ry * sc * open + 2
@@ -285,16 +276,6 @@ export class Face {
         e.lid.setAttribute("opacity", (Math.min(1, p.lidT * 7) * vis).toFixed(3))
       } else e.lid.setAttribute("opacity", "0")
       e.happy.setAttribute("opacity", p.happy.toFixed(3))
-      e.happy.setAttribute("transform", `scale(${g.happyS ?? 1})`)
-      if (this.sparkle) {
-        const ox = -p.lx * 1.2
-        const oy = -p.ly
-        e.sp1.setAttribute("transform", `translate(${f(-rx * 0.38 + ox)} ${f(ry * 0.2 + oy)}) scale(${f(rx * 0.3)})`)
-        e.sp2.setAttribute("transform", `translate(${f(rx * 0.35 + ox)} ${f(ry * 0.52 + oy)}) scale(${f(rx * 0.19)})`)
-        const hs = g.happyS ?? 1
-        e.spH.setAttribute("transform", `translate(${f(e.s * 15 * hs)} ${f(-11 * hs)}) scale(${f(4.2 * hs)})`)
-        e.spH.setAttribute("opacity", p.happy.toFixed(3))
-      } else e.spH.setAttribute("opacity", "0")
       if (!this.lashes) e.lash.setAttribute("opacity", "0")
       else {
         const ox = e.s * rx * 0.78 * sc

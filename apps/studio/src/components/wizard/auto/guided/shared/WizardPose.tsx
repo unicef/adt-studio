@@ -1,12 +1,12 @@
 import { cn } from "@/lib/utils"
 import { useAssistantId } from "./useAssistantId"
-import { StillBuddy } from "./live/StillBuddy"
+import { StillBuddy, type BuddyMood } from "./live/StillBuddy"
 
-export type Pose = "hello" | "reading" | "thinking" | "celebrate"
+export type Pose = BuddyMood
 
 /**
- * The book wizard in full (arms, wand, sparkles), for places with room: reading the
- * book, the book created. The picked character with its live face in the pose's mood; it bobs gently while it talks.
+ * The picked character in full, for places with room: reading the book, the book created. Its live
+ * face shows the pose's mood, and it bobs gently while it talks.
  * Decoration only.
  */
 export function WizardPose({ pose, size, talking, className }: { pose: Pose; size: number; talking?: boolean; className?: string }) {

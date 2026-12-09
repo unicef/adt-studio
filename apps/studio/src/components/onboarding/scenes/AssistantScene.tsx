@@ -1,5 +1,6 @@
 import { Settings2, Sparkles } from "lucide-react"
 import { Trans } from "@lingui/react/macro"
+import { cn } from "@/lib/utils"
 import { AssistantPicker } from "@/components/wizard/auto/guided/shared/AssistantPicker/AssistantPicker"
 import type { OnboardingStepProps } from "../steps"
 
@@ -14,7 +15,7 @@ const TOKENS = "[--ap-fg:var(--ob-fg)] [--ap-muted:var(--ob-muted)] [--ap-surfac
 export function AssistantScene(_props: OnboardingStepProps) {
   return (
     <AssistantPicker
-      className={`animate-onboarding-fade-in h-full w-full px-10 pb-5 pt-12 ${TOKENS}`}
+      className={cn("animate-onboarding-fade-in h-full w-full px-10 pb-5 pt-12", TOKENS)}
       heading={
         <>
           <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ob-accent-strong)]">

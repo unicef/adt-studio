@@ -1,12 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Dices, Pause, Play } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { cn, prefersReducedMotion } from "@/lib/utils"
 import { ASSISTANT_IDS, useAssistantPrefs, type AssistantId } from "@/hooks/use-assistant-prefs"
-import { assistantOption } from "../assistants"
+import { CHARACTERS } from "../assistants"
 import { StillBuddy } from "../live/StillBuddy"
 import { LiveBuddy, useGreeting } from "../live/LiveBuddy"
-import { LOOKS } from "./looks"
 import { SpotBubble } from "./SpotBubble"
 import { useJustPicked } from "./useJustPicked"
 import { usePreloadPoses } from "./usePreloadPoses"
@@ -30,9 +29,6 @@ const STROKE = 3
 const RADIUS = 13
 const CUT = 18
 
-// eslint-disable-next-line lingui/no-unlocalized-strings -- media query
-const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
-
 type Box = { x: number; y: number; w: number; h: number }
 
 /** A rounded rectangle with its top-right corner cut off, inset by half the stroke. */
@@ -48,8 +44,8 @@ function cursorPath(w: number, h: number) {
  * Pick ADT's personality: a live card for the current pick and a 3×3 roster of native radios (arrow
  * keys move and pick). Used by the onboarding's "Meet ADT" step and Settings → Appearance.
  *
- * The polite live region speaks only once the person stops picking (ANNOUNCE_MS), so arrowing through
- * the roster isn't read out tile by tile. Looping motion stops after STILL_MS; Pause stops it at once.
+ * The polite live region speaks only for Surprise me's pick (a radio picked by hand already reads out
+ * as checked), ANNOUNCE_MS after it lands. Looping motion stops after STILL_MS; Pause stops it at once.
  */
 export function AssistantPicker({
   heading,
@@ -70,17 +66,18 @@ export function AssistantPicker({
   const current = prefs.assistant
   // Keyed on the picks made here alone: a change made elsewhere (another window) swaps the character quietly.
   const greet = useGreeting(current, made)
-  const all = ASSISTANT_IDS
-  const name = (id: AssistantId) => i18n._(assistantOption(id).label)
-  const accent = LOOKS[current].accent
+  const name = (id: AssistantId) => i18n._(CHARACTERS[id].label)
+  const accent = CHARACTERS[current].accent
 
-  const picked = pick ? name(pick.id) : null
+  // The pick Surprise me made, so only it is announced.
+  const [surprised, setSurprised] = useState(0)
+  const picked = pick && pick.n === surprised ? name(pick.id) : null
   const [said, setSaid] = useState("")
   useEffect(() => {
     if (!picked) return
     const timer = setTimeout(() => setSaid(t`ADT's personality is now ${picked}.`), ANNOUNCE_MS)
     return () => clearTimeout(timer)
-  }, [picked, pick?.n, t])
+  }, [picked, surprised, t])
 
   const [paused, setPaused] = useState(false)
   const [still, setStill] = useState(false)
@@ -111,20 +108,21 @@ export function AssistantPicker({
     if (rolling) return
     clearTimeout(burstTimer.current)
     setBurst(0)
-    const others = all.filter((id) => id !== current)
+    const others = ASSISTANT_IDS.filter((id) => id !== current)
     const target = others[Math.floor(Math.random() * others.length)]
-    if (reducedMotion() || paused) {
-      choose(target)
+    if (prefersReducedMotion() || paused) {
+      setSurprised(choose(target))
       return
     }
     // Walk back from the target, so the last tile visited is the one picked. Never a full lap, so
     // the target is not lit on the way and doesn't give the pick away.
-    const end = all.indexOf(target)
-    const steps = Math.min(ROLL_STEPS, all.length - 1)
+    const count = ASSISTANT_IDS.length
+    const end = ASSISTANT_IDS.indexOf(target)
+    const steps = Math.min(ROLL_STEPS, count - 1)
     let at = 0
     let step = ROLL_FIRST_MS
     for (let k = 0; k < steps; k++) {
-      const id = all[(((end - (steps - 1 - k)) % all.length) + all.length) % all.length]
+      const id = ASSISTANT_IDS[(((end - (steps - 1 - k)) % count) + count) % count]
       rollTimers.current.push(setTimeout(() => setRolling(id), at))
       at += step
       step *= ROLL_SLOW
@@ -134,7 +132,7 @@ export function AssistantPicker({
         rollTimers.current = []
         setRolling(null)
         setBurst((b) => b + 1)
-        choose(target)
+        setSurprised(choose(target))
         // Clear the sparkles once played, so Pause → Play never replays them.
         burstTimer.current = setTimeout(() => setBurst(0), FX_MS)
       }, at),
@@ -179,6 +177,15 @@ export function AssistantPicker({
     return () => clearTimeout(timer)
   }, [pickN])
   const fx = pickN && pickN !== settled && !paused ? pickN : 0
+  // Pausing ends the pick's one-off effects (and sparkles) for good, so Play doesn't replay them.
+  const togglePause = () => {
+    if (!paused) {
+      setSettled(pickN)
+      clearTimeout(burstTimer.current)
+      setBurst(0)
+    }
+    setPaused((p) => !p)
+  }
 
   // The previous character poofs away while the new one comes in. Set during render (like the tint),
   // so no frame shows the stage empty.
@@ -186,7 +193,7 @@ export function AssistantPicker({
   const [leaving, setLeaving] = useState<{ id: AssistantId; n: number } | null>(null)
   if (shownId !== current) {
     setShownId(current)
-    if (fx && !reducedMotion()) setLeaving({ id: shownId, n: fx })
+    if (fx && !prefersReducedMotion()) setLeaving({ id: shownId, n: fx })
   }
   useEffect(() => {
     if (!leaving) return
@@ -207,42 +214,42 @@ export function AssistantPicker({
         <div className="relative flex min-h-0 w-full flex-1 flex-col items-center justify-center">
           <SpotBubble key={greet.n} words={greet.words} shown={greet.shown} className="mb-2 max-w-[290px]" />
           <div className="ap-stage relative">
-          {burst > 0 && !paused && (
-            <span key={`burst-${burst}`} aria-hidden className="ap-burst">
-              {Array.from({ length: 10 }, (_, i) => (
-                <i key={i} style={{ "--a": `${i * 36 + 8}deg`, "--r": `${i % 2 ? 78 : 104}px` } as CSSProperties} />
-              ))}
-            </span>
-          )}
-          {leaving && (
-            <div key={`out-${leaving.n}`} aria-hidden className="ap-poof-out absolute inset-0 grid place-items-center">
-              <StillBuddy id={leaving.id} blink={false} className="size-[170px]" />
-            </div>
-          )}
-          <div key={`in-${made}`} className={cn("relative z-[1]", fx > 0 && "ap-poof-in")}>
-            {paused ? (
-              <div aria-hidden className="grid size-[170px] place-items-center">
-                <StillBuddy id={current} className="size-full" />
-              </div>
-            ) : (
-              <LiveBuddy key={made} id={current} size={170} phase={greet.phase} beat={greet.shown} onPoke={greet.poke} />
+            {burst > 0 && !paused && (
+              <span key={`burst-${burst}`} aria-hidden className="ap-burst">
+                {Array.from({ length: 10 }, (_, i) => (
+                  <i key={i} style={{ "--a": `${i * 36 + 8}deg`, "--r": `${i % 2 ? 78 : 104}px` } as CSSProperties} />
+                ))}
+              </span>
             )}
-          </div>
+            {leaving && (
+              <div key={`out-${leaving.n}`} aria-hidden className="ap-poof-out absolute inset-0 grid place-items-center">
+                <StillBuddy id={leaving.id} blink={false} className="size-[170px]" />
+              </div>
+            )}
+            <div key={`in-${made}`} className={cn("relative z-[1]", fx > 0 && "ap-poof-in")}>
+              {paused ? (
+                <div aria-hidden className="grid size-[170px] place-items-center">
+                  <StillBuddy id={current} className="size-full" />
+                </div>
+              ) : (
+                <LiveBuddy key={made} id={current} size={170} phase={greet.phase} beat={greet.shown} onPoke={greet.poke} />
+              )}
+            </div>
           </div>
         </div>
         <div className="relative mt-2 flex flex-col items-center text-center">
-          <div aria-hidden className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--ap-muted)]">
+          <div aria-hidden className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--ap-card-muted)]">
             <Trans comment="Above the personality's name plate: this is your ADT, in the picked personality">Your ADT</Trans>
           </div>
-          <div key={`plate-${fx}`} className={`ap-plate mt-1${fx > 0 ? " ap-stamp" : ""}`}>
+          <div key={`plate-${fx}`} className={cn("ap-plate mt-1", fx > 0 && "ap-stamp")}>
             {name(current)}
           </div>
-          <div className="mt-2 text-[13px] text-[var(--ap-muted)]">{i18n._(LOOKS[current].vibe)}</div>
+          <div className="mt-2 text-[13px] text-[var(--ap-card-muted)]">{i18n._(CHARACTERS[current].vibe)}</div>
         </div>
         <button
           type="button"
           aria-pressed={paused}
-          onClick={() => setPaused((p) => !p)}
+          onClick={togglePause}
           className="ap-btn relative mt-2 inline-flex items-center gap-1.5 self-end rounded-lg px-2.5 py-1 text-[12px] font-medium"
         >
           {paused ? <Play className="h-3.5 w-3.5" strokeWidth={2.4} /> : <Pause className="h-3.5 w-3.5" strokeWidth={2.4} />}
@@ -263,15 +270,16 @@ export function AssistantPicker({
           <button
             type="button"
             onClick={surprise}
-            disabled={rolling !== null}
-            className="ap-btn inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium disabled:opacity-70"
+            // Not `disabled`: that would drop keyboard focus to the page mid-roll. `surprise` ignores clicks while rolling.
+            aria-disabled={rolling !== null || undefined}
+            className="ap-btn inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium aria-disabled:opacity-70"
           >
             <Dices className="ap-dice h-4 w-4" strokeWidth={2.2} />
             <Trans>Surprise me</Trans>
           </button>
         </div>
         <div ref={gridRef} role="radiogroup" aria-labelledby={labelId ?? `${group}-label`} aria-describedby={labelId ? `${group}-label` : undefined} className="relative grid min-h-0 flex-1 grid-cols-3 grid-rows-3 gap-3">
-          {all.map((id) => {
+          {ASSISTANT_IDS.map((id) => {
             const on = current === id
             return (
               <label
@@ -282,10 +290,22 @@ export function AssistantPicker({
                 }}
                 data-checked={on || undefined}
                 data-lit={rolling === id || undefined}
-                style={{ "--tile-accent": LOOKS[id].accent } as CSSProperties}
+                style={{ "--tile-accent": CHARACTERS[id].accent } as CSSProperties}
                 className="ap-tile relative flex min-h-0 cursor-pointer flex-col items-center justify-end px-1.5 pb-1.5 pt-2"
               >
-                <input type="radio" name={group} value={id} checked={on} onChange={() => pickTile(id)} aria-label={name(id)} className="sr-only" />
+                <input
+                  type="radio"
+                  name={group}
+                  value={id}
+                  checked={on}
+                  onChange={() => pickTile(id)}
+                  aria-label={name(id)}
+                  aria-describedby={`${group}-${id}-look`}
+                  className="sr-only"
+                />
+                <span id={`${group}-${id}-look`} className="sr-only">
+                  {i18n._(CHARACTERS[id].look)}
+                </span>
                 <span aria-hidden className="ap-tile-edge" />
                 <span aria-hidden className="ap-tile-fill" />
                 <span aria-hidden className="relative grid min-h-0 w-full flex-1 place-items-center">
@@ -303,7 +323,7 @@ export function AssistantPicker({
               className="ap-cursor"
               style={
                 {
-                  "--cur-frame": `color-mix(in oklab, ${LOOKS[cursorOn].accent} 72%, var(--ap-fg))`,
+                  "--ap-accent": CHARACTERS[cursorOn].accent,
                   width: box.w,
                   height: box.h,
                   transform: `translate(${box.x}px, ${box.y}px)`,

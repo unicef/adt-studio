@@ -15,15 +15,11 @@ export function settlePick(pick: Pick | null, saved: AssistantId): Pick | null {
   return pick && pick.id !== saved ? null : pick
 }
 
-/** Whether `pick` is a reaction `id` should play (the person just picked it). */
-export function reactsTo(pick: Pick | null, id: AssistantId): pick is Pick {
-  return pick !== null && pick.id === id
-}
-
 /**
  * The picker's state for one screen (Settings → Appearance, the onboarding step): the last pick
  * made here, `made` (how many picks were made here; unlike `pick`, it stays when the pick is dropped,
- * so it keys what plays per pick), and `choose`, which saves the assistant and records the pick.
+ * so it keys what plays per pick), and `choose`, which saves the assistant, records the pick and
+ * returns its `n`.
  */
 export function useJustPicked() {
   const [prefs] = useAssistantPrefs()
@@ -39,6 +35,7 @@ export function useJustPicked() {
     count.current += 1
     setMade(count.current)
     setPick({ id, n: count.current })
+    return count.current
   }, [])
   return { pick: settled, made, choose }
 }

@@ -1,7 +1,9 @@
 import { useEffect, useRef, type CSSProperties } from "react"
 import { cn, prefersReducedMotion } from "@/lib/utils"
 import type { AssistantId } from "@/hooks/use-assistant-prefs"
-import { EXPR, Face, LIVE, livePictures } from "./face"
+import { EXPR, LIVE, PAINTING_PX } from "./face"
+import { BuddyLayers, useFace } from "./BuddyLayers"
+import { animate, startBlinking } from "./loop"
 
 /** What the character is doing: each mood is an expression on the same live face. */
 export type BuddyMood = "hello" | "reading" | "thinking" | "celebrate"
@@ -14,7 +16,10 @@ const HEAD_FACE_Y = 0.62
 const HEAD_FACE_LOW = 0.7
 const HEAD_TOP = 0.04
 /** One zoom for every character, so their faces come out the same size: the most that still fits the tallest hat. */
-const HEAD_FIT = Math.min(HEAD_ZOOM, ...Object.values(LIVE).map(({ hello: h }) => (HEAD_FACE_LOW - HEAD_TOP) / ((h.y - h.top) / h.size)))
+const HEAD_FIT = Math.min(HEAD_ZOOM, ...Object.values(LIVE).map(({ hello: h }) => (HEAD_FACE_LOW - HEAD_TOP) / ((h.y - h.top) / PAINTING_PX)))
+
+/** The blink group the small head avatars share. */
+const AVATARS = Symbol("avatars")
 
 /**
  * A character holding one mood: its faceless hello painting with the live face on top. Blinks and eases
@@ -23,75 +28,30 @@ const HEAD_FIT = Math.min(HEAD_ZOOM, ...Object.values(LIVE).map(({ hello: h }) =
  */
 export function StillBuddy({ id, mood = "hello", head = false, talking, blink = true, className, style }: { id: AssistantId; mood?: BuddyMood; head?: boolean; /** Sets `data-talking`, for a talking bob in CSS. */ talking?: boolean; /** Blink now and then (off where many sit together, like the picker roster). */ blink?: boolean; className?: string; style?: CSSProperties }) {
   const svgRef = useRef<SVGSVGElement>(null)
-  const live = LIVE[id]
-  const { face, front } = livePictures(id)
+  const faceRef = useFace(svgRef, id)
+  /** The face the last mood was drawn on: a new face draws its first mood at once. */
+  const drawnOn = useRef<unknown>(null)
 
-  const faceRef = useRef<Face | null>(null)
-  const runRef = useRef<() => void>(() => {})
-  /** Whether the current face has drawn a mood yet (its first one is drawn at once). */
-  const drawnRef = useRef(false)
-
+  // Its own effect, so toggling `blink` keeps the face as it is. The small head avatars share one
+  // blink, on the newest (the chat's latest message), so a long chat doesn't blink every avatar.
   useEffect(() => {
-    const svg = svgRef.current
-    if (!svg) return
-    svg.replaceChildren()
-    const f = new Face(svg, live)
-    faceRef.current = f
-    drawnRef.current = false
-    const still = prefersReducedMotion()
-    let raf = 0
-    let last = 0
-    const loop = (now: number) => {
-      const dt = Math.max(0, Math.min(64, now - last))
-      last = now
-      raf = f.tick(dt, now) ? requestAnimationFrame(loop) : 0
-    }
-    runRef.current = () => {
-      if (still || raf) return
-      last = performance.now()
-      raf = requestAnimationFrame(loop)
-    }
-    return () => {
-      cancelAnimationFrame(raf)
-      faceRef.current = null
-    }
-  }, [live])
-
-  // Its own effect, so toggling `blink` keeps the face as it is.
-  useEffect(() => {
-    if (!blink || prefersReducedMotion()) return
-    let timer = 0
-    const nextBlink = () => {
-      timer = window.setTimeout(() => {
-        const f = faceRef.current
-        if (f && !document.hidden) {
-          f.blink(performance.now())
-          runRef.current()
-        }
-        nextBlink()
-      }, 2600 + Math.random() * 3400)
-    }
-    nextBlink()
-    return () => window.clearTimeout(timer)
-  }, [live, blink])
+    const face = faceRef.current
+    if (!blink || !face) return
+    return startBlinking(face, undefined, head ? AVATARS : undefined)
+  }, [faceRef, id, blink, head])
 
   // The first mood is drawn at once; later ones ease in (or snap, under reduced motion).
   useEffect(() => {
-    const f = faceRef.current
-    if (!f) return
-    const t = { ...MOOD_EXPR[mood] }
-    // Glasses: keep the eyes inside the lenses.
-    if (live.glasses) {
-      if (t.lx) t.lx *= 0.6
-      if (t.ly) t.ly *= 0.6
-    }
-    const snap = !drawnRef.current || prefersReducedMotion()
-    drawnRef.current = true
-    f.set(t, snap)
-    if (!snap) runRef.current()
-  }, [live, mood])
+    const face = faceRef.current
+    if (!face) return
+    const snap = drawnOn.current !== face || prefersReducedMotion()
+    drawnOn.current = face
+    face.set(MOOD_EXPR[mood], snap)
+    if (!snap) animate(face)
+  }, [faceRef, id, mood])
 
-  const { x, y, size, top } = live.hello
+  const { x, y, top } = LIVE[id].hello
+  const size = PAINTING_PX
   // A tall hat moves the face down so its tip stays in the box.
   const zoom = HEAD_FIT
   const faceY = Math.max(HEAD_FACE_Y, HEAD_TOP + ((y - top) / size) * zoom)
@@ -102,9 +62,7 @@ export function StillBuddy({ id, mood = "hello", head = false, talking, blink = 
   return (
     <span aria-hidden data-talking={talking || undefined} className={cn("relative block select-none", head && "gd-buddy-head overflow-hidden", className)} style={style}>
       <span className={cn("gd-buddy absolute", !head && "inset-0")} style={layer}>
-        <img src={face} alt="" draggable={false} className="absolute inset-0 size-full object-contain" />
-        <svg ref={svgRef} className="absolute inset-0 size-full" />
-        {front && <img src={front} alt="" draggable={false} className="absolute inset-0 size-full object-contain" />}
+        <BuddyLayers id={id} svgRef={svgRef} />
       </span>
     </span>
   )

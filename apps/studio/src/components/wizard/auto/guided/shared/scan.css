@@ -1,6 +1,6 @@
-/* The reading loader: the wizard's beam, then real pages with a thin scan line. Everything stops under reduced motion, leaving the wizard, a still beam and the pages. */
+/* The reading loader: the character's ray, then real pages with a thin scan line. Everything stops under reduced motion, leaving the character, a still ray and the pages. */
 
-/* The beam: a cone from the wand tip (left, middle) to the pages' height, fading out before the first page. It never overlaps a page. */
+/* The ray: a cone from the prop's tip (left, at the character's tipY) to the pages' height, fading out before the first page. It never overlaps a page. */
 .scan-beam { --scan-beam: var(--scan-c, var(--brand-400)); }
 .dark .scan-beam { --scan-beam: var(--scan-c-dark, var(--brand-700)); }
 .scan-beam-cone {

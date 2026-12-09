@@ -6,7 +6,7 @@ import type { EngineRun } from "../../engine/useEngineRun"
 import { Chip } from "./bubbles"
 import { ScanPages } from "./ScanPages"
 import { useAssistantId } from "./useAssistantId"
-import { assistantScan, assistantScene } from "./assistants"
+import { CHARACTERS, assistantScene } from "./assistants"
 
 /** The assistant's line while the engine reads, and a way out when it's slow. */
 export function ReadingMessage({ run, rec, onManual }: { run: EngineRun; rec: SetupRecommendation | null; onManual: () => void }) {
@@ -32,7 +32,7 @@ export function ReadingMessage({ run, rec, onManual }: { run: EngineRun; rec: Se
  */
 export function ReadingCard({ file, pageCount, done = false }: { file: File | null; pageCount: number; /** The reading is over (back here from a later step): no scan, no moving bar. */ done?: boolean }) {
   const id = useAssistantId()
-  const scan = assistantScan(id)
+  const scan = CHARACTERS[id].scan
   const scanPicture = assistantScene(id, "scan")
   return (
     <div className="gd-reading flex w-full flex-col items-center gap-5 rounded-[22px] border-2 border-[var(--gd-step)] bg-[var(--lc-bubble)] px-6 py-10 text-center lg:py-[clamp(40px,calc(var(--gd-vh,1vh)*7),84px)]" style={{ viewTransitionName: "gd-drop" }}>

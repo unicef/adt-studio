@@ -1,6 +1,6 @@
 /* ADT's personality picker (AssistantPicker.tsx). Colours follow the app's tokens; a screen can set
-   --ap-* to its own (the onboarding does). Accents are mixed toward the text colour so frames read on
-   white. Motion is off with reduced motion; data-paused and data-still stop the rest. */
+   --ap-* to its own (the onboarding does). Accents are mixed toward the text colour so the frame and the name plate keep
+   3:1 in both themes. Motion is off with reduced motion; data-paused and data-still stop the rest. */
 @layer components {
   .ap-root {
     --ap-fg: var(--foreground); --ap-muted: var(--muted-foreground); --ap-surface: var(--card); --ap-row: var(--muted);
@@ -8,7 +8,12 @@
     --ap-focus: var(--ring);
   }
 }
-.ap-root { --ap-frame: color-mix(in oklab, var(--ap-accent) 72%, var(--ap-fg)); color: var(--ap-fg); }
+.ap-root, .ap-cursor { --ap-frame: color-mix(in oklab, var(--ap-accent) 55%, var(--ap-fg)); }
+.ap-root {
+  /* Muted text on the tinted card, pulled toward the text colour so it keeps 4.5:1 on every accent. */
+  --ap-card-muted: color-mix(in oklab, var(--ap-muted), var(--ap-fg) 40%);
+  color: var(--ap-fg);
+}
 .ap-card { background: color-mix(in oklab, var(--ap-under) 24%, var(--ap-surface)); border: 1px solid var(--ap-border); }
 .ap-wipe { position: absolute; inset: 0; background: color-mix(in oklab, var(--ap-accent) 24%, var(--ap-surface)); }
 
@@ -36,9 +41,9 @@
 .ap-tile[data-checked] .ap-tile-fill { background: color-mix(in oklab, var(--tile-accent) 18%, var(--ap-surface)); }
 .ap-tile[data-checked] .ap-tile-name { font-weight: 800; }
 
-/* The cursor: a thick frame in the readable accent. It slides between tiles. */
+/* The cursor: a thick frame in the readable accent of the tile it is on (rolling or picked). It slides between tiles. */
 .ap-cursor { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 2; }
-.ap-cursor-line { stroke: var(--cur-frame); }
+.ap-cursor-line { stroke: var(--ap-frame); }
 
 @media (prefers-reduced-motion: no-preference) {
   .ap-tile:hover { transform: translateY(-3px); }

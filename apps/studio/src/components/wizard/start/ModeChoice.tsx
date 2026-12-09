@@ -14,7 +14,7 @@ import "../core/look.css"
 
 
 /** View-transition names for the morph out (timing in guided.css); only the chosen option is named, so the other leaves with the page. */
-const NAMES = { auto: { card: "gd-bubble", art: "gd-orb" }, manual: { card: "st-grow", art: undefined } } as const
+const NAMES = { auto: { card: "gd-bubble", art: "gd-avatar" }, manual: { card: "st-grow", art: undefined } } as const
 
 const ENTER = "animate-st-in motion-reduce:animate-none"
 const enterDelay = (i: number) => `${i * 70 + 40}ms`

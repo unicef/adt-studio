@@ -11,7 +11,7 @@ export type AssistantMood = "idle" | "talking" | "thinking"
 const NAME = msg`ADT`
 
 /**
- * The assistant, the book wizard, small: its hat and live face in a soft ring. It bobs while it talks
+ * The assistant small: the picked character's head and live face in a soft ring. It bobs while it talks
  * and the ring breathes while it thinks. Decoration only; still with reduced motion. Where there
  * is room, `WizardPose` shows the whole character.
  */
@@ -27,7 +27,7 @@ export function Assistant({ mood = "idle", size = 36, className }: { mood?: Assi
 
 export function AssistantOrb({ mood = "idle" }: { mood?: AssistantMood }) {
   return (
-    <span className="lc-avatar mt-1 flex shrink-0" style={{ viewTransitionName: "gd-orb" }}>
+    <span className="lc-avatar mt-1 flex shrink-0" style={{ viewTransitionName: "gd-avatar" }}>
       <Assistant mood={mood} size={40} />
     </span>
   )
