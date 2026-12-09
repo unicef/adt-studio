@@ -62,6 +62,22 @@ export const SOURCE_THRESHOLDS = {
   shapeFloodVectorShapes: 1500,
   /** More rasters than this on one page is a flood. */
   shapeFloodRasters: 60,
+  /** Share of a raster that lies inside another raster to count as its overlay. */
+  overlayInsideShare: 0.8,
+  /** An overlay has at most this share of the area of the raster it lies on. */
+  overlayMaxAreaShare: 0.5,
+  /** Edges at most this many points apart abut. */
+  tileGapPoints: 1,
+  /** Two rasters within this share of each other's pixels per inch have one resolution. */
+  ppiTolerance: 0.02,
+  /** Share of a raster under a vector figure that does not contain it: a hole in the render. */
+  renderHoleRasterShare: 0.5,
+  /** More rasters than this on one page and the pairwise rules are skipped for it. */
+  pairwiseMaxRasters: 200,
+  /** A raster with fewer pixels per inch than this is low resolution. */
+  lowResolutionDpi: 100,
+  /** A raster smaller than this many square inches is not measured for resolution. */
+  lowResolutionMinSquareInches: 1,
 } as const
 
 /** A box on the page in PDF points, top-left origin. */
@@ -82,6 +98,14 @@ export interface AssessmentImage {
   /** Placement on the page; null when extraction could not place the image. */
   bounds: AssessmentBounds | null
   renderMethod: RenderMethodValue | null
+  /** Position in the page's paint order, a lower number painted first; null when unknown. */
+  paintOrder: number | null
+  /** The blend mode the image is painted with; null for normal. */
+  blendMode: string | null
+  /** The opacity the image is painted with, 0 to 1; null for opaque. */
+  opacity: number | null
+  /** Whether a clip path cuts the placement. */
+  clipped: boolean
 }
 
 /** A figure group from the page's extraction debug, joined to its image by id. */
@@ -555,9 +579,9 @@ const shapeFlood: SourceRule = {
 }
 
 /**
- * The rule registry. A kind is evaluated only once its rule is listed here; the
- * figure-geometry rules and the signal-fed and document rules register their own
- * lists beside this one.
+ * The rule registry. A kind is evaluated only once its rule is listed here, or in
+ * `FIGURE_GEOMETRY_RULES` below; the signal-fed and document rules register their
+ * own list beside these.
  */
 const SOURCE_RULES: readonly SourceRule[] = [
   textLayerEmpty,
@@ -568,6 +592,275 @@ const SOURCE_RULES: readonly SourceRule[] = [
   spreadsUnmarked,
   bookScale,
   shapeFlood,
+]
+
+// ── Figure-geometry rules ────────────────────────────────────────────────────
+
+const POINTS_PER_INCH = 72
+
+/** A raster with a place on the page. */
+type PlacedRaster = AssessmentImage & { bounds: AssessmentBounds }
+
+function area(bounds: AssessmentBounds): number {
+  return bounds.width * bounds.height
+}
+
+function intersectionArea(a: AssessmentBounds, b: AssessmentBounds): number {
+  const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)
+  const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)
+  return width > 0 && height > 0 ? width * height : 0
+}
+
+/** The page's placed rasters in image-id order, so no result depends on the input order. */
+function placedRasters(page: PageAssessmentInput): PlacedRaster[] {
+  return page.images
+    .filter((image): image is PlacedRaster => isRaster(image) && image.bounds !== null && area(image.bounds) > 0)
+    .sort((a, b) => (a.imageId < b.imageId ? -1 : a.imageId > b.imageId ? 1 : 0))
+}
+
+/** Rasters that figure grouping already merged into a figure. */
+function groupedRasterIds(page: PageAssessmentInput): Set<string> {
+  return new Set(page.figures.flatMap((figure) => figure.coveredRasterImageIds))
+}
+
+/** Pixels per inch of the raster as placed, measured across its width. */
+function placedPpi(raster: PlacedRaster): number {
+  return raster.nativeWidth / (raster.bounds.width / POINTS_PER_INCH)
+}
+
+function samePpi(a: number, b: number): boolean {
+  return Math.abs(a - b) <= SOURCE_THRESHOLDS.ppiTolerance * Math.max(a, b)
+}
+
+/** What a pairwise rule found on one page. */
+interface PairwisePageResult {
+  severity: SourceSeverity
+  params: SourceFinding["params"]
+  /** Image ids, with a group index for a figure, in the order to show them. */
+  evidence: Array<{ imageId: string; groupIndex?: number }>
+}
+
+/**
+ * A rule that compares the rasters of a page with each other: one finding per page.
+ * A page with more rasters than the work budget allows is skipped and reported as
+ * such. The fix is the same for every such finding: let figure extraction group
+ * the pieces, or clean the figure up by hand when it already runs.
+ */
+function pairwiseRule(kind: SourceFindingKind, evaluatePage: (page: PageAssessmentInput) => PairwisePageResult | null): SourceRule {
+  return {
+    kind,
+    evaluate({ input, pages }) {
+      const mode = input.settings.figureExtractionMode
+      const recommendation: SourceRecommendation = mode === "off"
+        ? { type: "setting", key: "figure_extraction_mode", value: "auto" }
+        : { type: "action", action: "figure-cleanup" }
+      const findings: SourceFinding[] = []
+      const overBudget: string[] = []
+      for (const { page } of pages) {
+        if (page.images.filter(isRaster).length > SOURCE_THRESHOLDS.pairwiseMaxRasters) {
+          overBudget.push(page.pageId)
+          continue
+        }
+        const found = evaluatePage(page)
+        if (!found) continue
+        findings.push({
+          id: `${kind}:${page.pageId}`, kind, severity: found.severity,
+          pageIds: [page.pageId],
+          params: { ...found.params, mode },
+          evidence: found.evidence.slice(0, MAX_EVIDENCE).map((ref) => ({ pageId: page.pageId, ...ref })),
+          recommendation,
+        })
+      }
+      return { findings, incomplete: overBudget.length ? [{ kind, reason: "budget", pageIds: overBudget }] : [] }
+    },
+  }
+}
+
+/**
+ * Whether the overlay is painted before a body that lets nothing show through.
+ * A pair without a paint order, or a body whose masks the extractor did not
+ * record, is never said to hide anything.
+ */
+function isHiddenUnder(overlay: PlacedRaster, body: PlacedRaster, signals: SourcePageSignals | null): boolean {
+  if (overlay.paintOrder === null || body.paintOrder === null || overlay.paintOrder >= body.paintOrder) return false
+  if (body.opacity !== null && body.opacity < 1) return false
+  if (body.blendMode !== null && body.blendMode.toLowerCase() !== "normal") return false
+  const masks = signals?.rasters.find((raster) => raster.imageId === body.imageId)
+  return masks !== undefined && !masks.softMask && !masks.imageMask
+}
+
+const rasterOverlaySplit = pairwiseRule("raster-overlay-split", (page) => {
+  const pageArea = page.pageWidth * page.pageHeight
+  const grouped = groupedRasterIds(page)
+  const rasters = placedRasters(page).filter((raster) => !grouped.has(raster.imageId))
+  const pairs: Array<{ body: PlacedRaster; overlay: PlacedRaster; hidden: boolean }> = []
+  for (const body of rasters) {
+    // A raster that covers the page is a plate: whole-page-figure reports it.
+    if (pageArea > 0 && clippedArea(body.bounds, page) / pageArea >= SOURCE_THRESHOLDS.wholePageRasterShare) continue
+    for (const overlay of rasters) {
+      if (overlay === body) continue
+      if (area(overlay.bounds) > SOURCE_THRESHOLDS.overlayMaxAreaShare * area(body.bounds)) continue
+      if (intersectionArea(body.bounds, overlay.bounds) < SOURCE_THRESHOLDS.overlayInsideShare * area(overlay.bounds)) continue
+      pairs.push({ body, overlay, hidden: isHiddenUnder(overlay, body, page.signals) })
+    }
+  }
+  if (pairs.length === 0) return null
+  // The hidden pairs first, so the evidence limit never drops the worst of them.
+  pairs.sort((a, b) => Number(b.hidden) - Number(a.hidden))
+  const hidden = pairs.filter((pair) => pair.hidden).length
+  // Body, then overlay, pair after pair; an image two pairs share is listed once.
+  const evidence = [...new Set(pairs.flatMap((pair) => [pair.body.imageId, pair.overlay.imageId]))].map((imageId) => ({ imageId }))
+  return { severity: hidden > 0 ? "critical" : "warning", params: { pairs: pairs.length, hidden }, evidence }
+})
+
+/** Two rasters of one resolution that share a whole edge, at most a gap apart. */
+function abut(a: PlacedRaster, b: PlacedRaster): boolean {
+  if (!samePpi(placedPpi(a), placedPpi(b))) return false
+  const near = (p: number, q: number) => Math.abs(p - q) <= SOURCE_THRESHOLDS.tileGapPoints
+  const [boxA, boxB] = [a.bounds, b.bounds]
+  const sideBySide = near(boxA.y, boxB.y) && near(boxA.height, boxB.height)
+    && (near(boxA.x + boxA.width, boxB.x) || near(boxB.x + boxB.width, boxA.x))
+  const stacked = near(boxA.x, boxB.x) && near(boxA.width, boxB.width)
+    && (near(boxA.y + boxA.height, boxB.y) || near(boxB.y + boxB.height, boxA.y))
+  return sideBySide || stacked
+}
+
+/** Whether the tiles fill their bounding box, but for the gaps between them. */
+function unionIsRectangle(tiles: PlacedRaster[]): boolean {
+  const left = Math.min(...tiles.map((tile) => tile.bounds.x))
+  const top = Math.min(...tiles.map((tile) => tile.bounds.y))
+  const width = Math.max(...tiles.map((tile) => tile.bounds.x + tile.bounds.width)) - left
+  const height = Math.max(...tiles.map((tile) => tile.bounds.y + tile.bounds.height)) - top
+  const covered = tiles.reduce((sum, tile) => sum + area(tile.bounds), 0)
+  // Every seam between two tiles may be a gap, or an overlap, as long as the box's longer side.
+  const slack = SOURCE_THRESHOLDS.tileGapPoints * Math.max(width, height) * (tiles.length - 1)
+  return Math.abs(width * height - covered) <= slack
+}
+
+const rasterTiles = pairwiseRule("raster-tiles", (page) => {
+  const grouped = groupedRasterIds(page)
+  const rasters = placedRasters(page).filter((raster) => !grouped.has(raster.imageId))
+  // Rasters that abut, directly or through others, are one candidate figure.
+  const group = rasters.map((_, index) => index)
+  const groupOf = (index: number): number => (group[index] === index ? index : (group[index] = groupOf(group[index] as number)))
+  for (let i = 0; i < rasters.length; i++) {
+    for (let j = i + 1; j < rasters.length; j++) {
+      if (abut(rasters[i] as PlacedRaster, rasters[j] as PlacedRaster)) group[groupOf(j)] = groupOf(i)
+    }
+  }
+  const members = new Map<number, PlacedRaster[]>()
+  rasters.forEach((raster, index) => members.set(groupOf(index), [...(members.get(groupOf(index)) ?? []), raster]))
+  const tiled = [...members.values()].filter((tiles) => tiles.length >= 2 && unionIsRectangle(tiles))
+  if (tiled.length === 0) return null
+  const tiles = tiled.flat()
+  return { severity: "warning", params: { tiles: tiles.length, groups: tiled.length }, evidence: tiles.map((tile) => ({ imageId: tile.imageId })) }
+})
+
+const figureRenderHoles = pairwiseRule("figure-render-holes", (page) => {
+  const rasters = placedRasters(page)
+  const figures = [...page.figures].sort((a, b) => a.groupIndex - b.groupIndex || (a.imageId < b.imageId ? -1 : a.imageId > b.imageId ? 1 : 0))
+  const holed: Array<{ figure: AssessmentFigure; uncovered: PlacedRaster[] }> = []
+  for (const figure of figures) {
+    // Only a vector render leaves rasters out. The figure's bounds are the ones
+    // of its image, joined by id (the group's own box lacks the spread offset).
+    const bounds = figure.bounds
+    if (figure.renderMethod !== "vector" || !bounds) continue
+    const contained = new Set([figure.imageId, ...figure.coveredRasterImageIds])
+    const uncovered = rasters.filter((raster) => !contained.has(raster.imageId)
+      && intersectionArea(bounds, raster.bounds) >= SOURCE_THRESHOLDS.renderHoleRasterShare * area(raster.bounds))
+    if (uncovered.length > 0) holed.push({ figure, uncovered })
+  }
+  if (holed.length === 0) return null
+  return {
+    severity: "warning",
+    params: { figures: holed.length, rasters: new Set(holed.flatMap(({ uncovered }) => uncovered.map((raster) => raster.imageId))).size },
+    // Each figure, then the rasters its render leaves out.
+    evidence: holed.flatMap(({ figure, uncovered }) => [
+      { imageId: figure.imageId, groupIndex: figure.groupIndex },
+      ...uncovered.map((raster) => ({ imageId: raster.imageId })),
+    ]),
+  }
+})
+
+const lowResolutionRaster: SourceRule = {
+  kind: "low-resolution-raster",
+  evaluate({ pages }) {
+    const minArea = SOURCE_THRESHOLDS.lowResolutionMinSquareInches * POINTS_PER_INCH * POINTS_PER_INCH
+    const measured = pages.flatMap(({ page }) => placedRasters(page)
+      .filter((raster) => area(raster.bounds) >= minArea)
+      .map((raster) => ({ pageId: page.pageId, imageId: raster.imageId, ppi: placedPpi(raster) })))
+    const low = measured.filter((raster) => raster.ppi < SOURCE_THRESHOLDS.lowResolutionDpi)
+    if (low.length === 0) return {}
+    const lowest = measured.reduce((min, raster) => Math.min(min, raster.ppi), Infinity)
+    const highest = measured.reduce((max, raster) => Math.max(max, raster.ppi), 0)
+    return {
+      findings: [{
+        id: "low-resolution-raster", kind: "low-resolution-raster", severity: "info",
+        pageIds: [...new Set(low.map((raster) => raster.pageId))],
+        params: {
+          count: low.length, total: measured.length, minDpi: round(lowest, 1),
+          // Every raster in the book at one resolution: an optimiser downsampled the file.
+          uniform: measured.length > 1 && samePpi(lowest, highest),
+        },
+        evidence: low.slice(0, MAX_EVIDENCE).map(({ pageId, imageId }) => ({ pageId, imageId })),
+        recommendation: NO_ACTION,
+      }],
+    }
+  },
+}
+
+const layeredArtwork: SourceRule = {
+  kind: "layered-artwork",
+  evaluate({ pages }) {
+    // Blend mode, opacity and clip come with the placement. Whether a raster is a
+    // stencil or carries a soft mask is known only from the extractor's signals.
+    const withoutSignals = pages.filter((facts) => facts.page.signals === null)
+    const incomplete: IncompleteEntry[] = withoutSignals.length
+      ? [{ kind: "layered-artwork", reason: "no-signals", pageIds: withoutSignals.map((facts) => facts.page.pageId) }]
+      : []
+
+    const counts = { blend: 0, opacity: 0, clip: 0, stencil: 0, softMask: 0 }
+    const layered: Array<{ pageId: string; imageId: string }> = []
+    for (const { page } of pages) {
+      const masks = new Map((page.signals?.rasters ?? []).map((raster) => [raster.imageId, raster]))
+      const rasters = page.images.filter(isRaster).sort((a, b) => (a.imageId < b.imageId ? -1 : a.imageId > b.imageId ? 1 : 0))
+      for (const raster of rasters) {
+        const mask = masks.get(raster.imageId)
+        const has = {
+          blend: raster.blendMode !== null && raster.blendMode.toLowerCase() !== "normal",
+          opacity: raster.opacity !== null && raster.opacity < 1,
+          clip: raster.clipped,
+          stencil: mask?.imageMask === true,
+          softMask: mask?.softMask === true,
+        }
+        for (const key of Object.keys(counts) as Array<keyof typeof counts>) if (has[key]) counts[key]++
+        if (Object.values(has).some(Boolean)) layered.push({ pageId: page.pageId, imageId: raster.imageId })
+      }
+    }
+    if (layered.length === 0) return { incomplete }
+
+    const { stencil, softMask, ...placement } = counts
+    return {
+      incomplete,
+      findings: [{
+        id: "layered-artwork", kind: "layered-artwork", severity: "info",
+        pageIds: [...new Set(layered.map((raster) => raster.pageId))],
+        // No page with signals: the mask counts are unknown, and a zero would say otherwise.
+        params: { count: layered.length, ...placement, ...(withoutSignals.length < pages.length ? { stencil, softMask } : {}) },
+        evidence: layered.slice(0, MAX_EVIDENCE),
+        recommendation: NO_ACTION,
+      }],
+    }
+  },
+}
+
+/** The rules that read where the rasters and figures of a page lie. */
+const FIGURE_GEOMETRY_RULES: readonly SourceRule[] = [
+  rasterOverlaySplit,
+  rasterTiles,
+  figureRenderHoles,
+  lowResolutionRaster,
+  layeredArtwork,
 ]
 
 // ── Aggregation ──────────────────────────────────────────────────────────────
@@ -614,7 +907,7 @@ export function assessSource(input: SourceAssessmentInput): SourceAssessment {
 
   const findings: SourceFinding[] = []
   const incompleteEntries: IncompleteEntry[] = []
-  for (const rule of SOURCE_RULES) {
+  for (const rule of [...SOURCE_RULES, ...FIGURE_GEOMETRY_RULES]) {
     const result = rule.evaluate(context)
     findings.push(...(result.findings ?? []))
     incompleteEntries.push(...(result.incomplete ?? []))
