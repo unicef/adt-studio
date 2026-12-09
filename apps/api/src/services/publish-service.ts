@@ -25,6 +25,7 @@ import {
 import { BookHostDeployError, deleteBookHost, deployBookHost } from "./cloudflare/book-host-deploy.js"
 import { CloudflareApiError, isRetryableCloudflareError, type CloudflareClient } from "./cloudflare/client.js"
 import type { CloudflareConnectionRecord } from "./cloudflare/connection-store.js"
+import { isCloudflareOAuthError } from "./cloudflare/oauth.js"
 import { staticAssetHash, type RetainedStaticAsset, type StaticAsset } from "./cloudflare/static-assets.js"
 import type { BookHostArtifact } from "./cloudflare/worker-artifact.js"
 import { prepareExport, readBookTitle } from "./export-service.js"
@@ -1143,6 +1144,9 @@ export function toPublishErrorEvent(error: unknown): PublishProgressEvent {
     return { type: "error", code: "account_book_limit", message: error.message, step_id: "upload" }
   }
   const cause = error instanceof BookHostDeployError ? error.cause : error
+  if (isCloudflareOAuthError(cause) && cause.code === "reconnect_required") {
+    return { type: "error", code: cause.code, message: cause.message, step_id: "upload" }
+  }
   if (!(cause instanceof CloudflareApiError) && isRetryableCloudflareError(cause)) {
     return { type: "error", code: "worker_unreachable", message: describe(error), step_id: "upload" }
   }
