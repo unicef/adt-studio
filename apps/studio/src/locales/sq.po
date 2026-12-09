@@ -538,8 +538,14 @@ msgstr "{0}s më parë"
 msgid "{activityTotal} found, none to classify"
 msgstr "{activityTotal} të gjetura, asnjë për t’u klasifikuar"
 
+msgid "{attachments, plural, one {# attached file was not extracted.} other {# attached files were not extracted.}}"
+msgstr "{attachments, plural, one {# skedar i bashkëngjitur nuk u nxor.} other {# skedarë të bashkëngjitur nuk u nxorën.}}"
+
 msgid "{availableCount} more you can generate after import:"
 msgstr "Edhe {availableCount} që mund t’i gjeneroni pas importimit:"
+
+msgid "{boxed, plural, one {# page has a crop or trim box that differs from the full page.} other {# pages have a crop or trim box that differs from the full page.}}"
+msgstr "{boxed, plural, one {# faqe ka një kuti prerjeje që ndryshon nga faqja e plotë.} other {# faqe kanë një kuti prerjeje që ndryshon nga faqja e plotë.}}"
 
 msgid "{changeCount, plural, one {# model change} other {# model changes}}"
 msgstr "{changeCount, plural, one {# ndryshim modeli} other {# ndryshime modeli}}"
@@ -567,6 +573,9 @@ msgstr "{completed} nga {total}"
 
 msgid "{confirmCount} possible {confirmCount, plural, one {spread} other {spreads}} detected"
 msgstr "{confirmCount} {confirmCount, plural, one {fletë e dyfishtë e mundshme e zbuluar} other {fletë të dyfishta të mundshme të zbuluara}}"
+
+msgid "{copies, plural, one {# of {extracted} extracted images is a copy of an image on another page, such as a logo or a decoration.} other {# of {extracted} extracted images are copies of images on other pages, such as logos or decorations.}}"
+msgstr "{copies, plural, one {# nga {extracted} imazhe të nxjerra është kopje e një imazhi në një faqe tjetër, si një logo ose një zbukurim.} other {# nga {extracted} imazhe të nxjerra janë kopje të imazheve në faqe të tjera, si logo ose zbukurime.}}"
 
 msgid "{count, plural, one {# open comment} other {# open comments}}"
 msgstr "{count, plural, one {# koment i hapur} other {# komente të hapura}}"
@@ -670,8 +679,14 @@ msgstr "{first}, {second} e të tjera"
 msgid "{generatedFeatureCount} of 6 features generated"
 msgstr "{generatedFeatureCount} nga 6 veçori të gjeneruara"
 
+msgid "{hidden, plural, one {# of them is hidden behind the larger image on the page.} other {# of them are hidden behind the larger image on the page.}}"
+msgstr "{hidden, plural, one {# prej tyre është i fshehur pas imazhit më të madh në faqe.} other {# prej tyre janë të fshehura pas imazhit më të madh në faqe.}}"
+
 msgid "{hours}h ago"
 msgstr "{hours} orë më parë"
+
+msgid "{image, plural, one {A watermark was cleaned from the images of # page.} other {A watermark was cleaned from the images of # pages.}}"
+msgstr "{image, plural, one {Një filigran u pastrua nga imazhet e # faqeje.} other {Një filigran u pastrua nga imazhet e # faqeve.}}"
 
 msgid "{imageCount, plural, one {# image will be translated} other {# images will be translated}}"
 msgstr "{imageCount, plural, one {# imazh do të përkthehet} other {# imazhe do të përkthehen}}"
@@ -679,11 +694,29 @@ msgstr "{imageCount, plural, one {# imazh do të përkthehet} other {# imazhe do
 msgid "{imageCount} images"
 msgstr "{imageCount} imazhe"
 
+msgid "{images, plural, one {# image on this page is partly covered by other content (up to {covered} of it). The extracted image also shows the covered part.} other {# images on this page are partly covered by other content (up to {covered} of one image). The extracted images also show the covered parts.}}"
+msgstr "{images, plural, one {# imazh në këtë faqe është pjesërisht i mbuluar nga përmbajtje tjetër (deri në {covered}). Imazhi i nxjerrë tregon edhe pjesën e mbuluar.} other {# imazhe në këtë faqe janë pjesërisht të mbuluara nga përmbajtje tjetër (deri në {covered} të një imazhi). Imazhet e nxjerra tregojnë edhe pjesët e mbuluara.}}"
+
+msgid "{images, plural, one {# image that lies under a drawn figure on this page is not part of the figure, so the figure may show a gap.} other {# images that lie under drawn figures on this page are not part of the figures, so the figures may show gaps.}}"
+msgstr "{images, plural, one {# imazh që ndodhet nën një figurë të vizatuar në këtë faqe nuk është pjesë e figurës, ndaj figura mund të ketë një boshllëk.} other {# imazhe që ndodhen nën figura të vizatuara në këtë faqe nuk janë pjesë e figurave, ndaj figurat mund të kenë boshllëqe.}}"
+
+msgid "{images, plural, one {# image uses print colors (CMYK or similar) and was converted for the screen. Its colors may look slightly different.} other {# images use print colors (CMYK or similar) and were converted for the screen. Their colors may look slightly different.}}"
+msgstr "{images, plural, one {# imazh përdor ngjyra shtypi (CMYK ose të ngjashme) dhe u konvertua për ekranin. Ngjyrat e tij mund të duken pak ndryshe.} other {# imazhe përdorin ngjyra shtypi (CMYK ose të ngjashme) dhe u konvertuan për ekranin. Ngjyrat e tyre mund të duken pak ndryshe.}}"
+
+msgid "{images, plural, one {# image uses transparency, blending or clipping. Extracted on its own, it may look different from the page.} other {# images use transparency, blending or clipping. Extracted on their own, they may look different from the page.}}"
+msgstr "{images, plural, one {# imazh përdor transparencë, përzierje ose prerje. I nxjerrë më vete, mund të duket ndryshe nga faqja.} other {# imazhe përdorin transparencë, përzierje ose prerje. Të nxjerra më vete, mund të duken ndryshe nga faqja.}}"
+
+msgid "{images, plural, one {# of {total} images has a low resolution (the lowest has {lowest} pixels per inch). It may look blurred when enlarged.} other {# of {total} images have a low resolution (the lowest has {lowest} pixels per inch). They may look blurred when enlarged.}}"
+msgstr "{images, plural, one {# nga {total} imazhe ka rezolucion të ulët (më i ulëti ka {lowest} pikselë për inç). Mund të duket i turbullt kur zmadhohet.} other {# nga {total} imazhe kanë rezolucion të ulët (më i ulëti ka {lowest} pikselë për inç). Mund të duken të turbullta kur zmadhohen.}}"
+
 msgid "{inheritCount, plural, one {# task inherits it} other {# tasks inherit it}}"
 msgstr "{inheritCount, plural, one {# detyrë e trashëgon} other {# detyra e trashëgojnë}}"
 
 msgid "{inProgress, plural, one {# in progress} other {# in progress}}"
 msgstr "{inProgress, plural, one {# në progres} other {# në progres}}"
+
+msgid "{invisible, plural, one {# of {total} characters on this page is invisible. On a scanned page this is usually text from automatic recognition (OCR), which can contain errors.} other {# of {total} characters on this page are invisible. On a scanned page this is usually text from automatic recognition (OCR), which can contain errors.}}"
+msgstr "{invisible, plural, one {# nga {total} karaktere në këtë faqe është i padukshëm. Në një faqe të skanuar zakonisht është tekst nga njohja automatike (OCR), që mund të ketë gabime.} other {# nga {total} karaktere në këtë faqe janë të padukshme. Në një faqe të skanuar zakonisht është tekst nga njohja automatike (OCR), që mund të ketë gabime.}}"
 
 msgid "{issueCount} {issueCount, plural, one {problem} other {problems}} to fix before import"
 msgstr "{issueCount} {issueCount, plural, one {problem për t’u rregulluar} other {probleme për t’u rregulluar}} para importimit"
@@ -708,6 +741,15 @@ msgstr "{label}. {line}."
 
 msgid "{label}. {line}. {looks}"
 msgstr "{label}. {line}. {looks}"
+
+msgid "{layers, plural, one {The PDF has # layer ({names}).} other {The PDF has # layers ({names}).}}"
+msgstr "{layers, plural, one {PDF-ja ka # shtresë ({names}).} other {PDF-ja ka # shtresa ({names}).}}"
+
+msgid "{layers, plural, one {The PDF has # layer.} other {The PDF has # layers.}}"
+msgstr "{layers, plural, one {PDF-ja ka # shtresë.} other {PDF-ja ka # shtresa.}}"
+
+msgid "{lost, plural, one {# image or figure on this page could not be extracted and is missing.} other {# images or figures on this page could not be extracted and are missing.}}"
+msgstr "{lost, plural, one {# imazh ose figurë në këtë faqe nuk mundi të nxirrej dhe mungon.} other {# imazhe ose figura në këtë faqe nuk mundën të nxirreshin dhe mungojnë.}}"
 
 msgid "{merged, plural, =0 {0 of {total} pages merged} one {# of {total} pages merged} other {# of {total} pages merged}}"
 msgstr "{merged, plural, =0 {0 nga {total} faqe të bashkuara} one {# nga {total} faqe të bashkuara} other {# nga {total} faqe të bashkuara}}"
@@ -787,6 +829,9 @@ msgstr "{numPages, plural, one {# faqe, e ndarë në pjesë} other {# faqe, të 
 msgid "{numPages, plural, one {# page} other {# pages}}"
 msgstr "{numPages, plural, one {# faqe} other {# faqe}}"
 
+msgid "{off, plural, one {# layer is off by default and was not extracted.} other {# layers are off by default and were not extracted.}}"
+msgstr "{off, plural, one {# shtresë është e çaktivizuar si parazgjedhje dhe nuk u nxor.} other {# shtresa janë të çaktivizuara si parazgjedhje dhe nuk u nxorën.}}"
+
 msgid "{pageCount, plural, one {# page · read} other {# pages · read}}"
 msgstr "{pageCount, plural, one {# faqe · e lexuar} other {# faqe · të lexuara}}"
 
@@ -811,8 +856,26 @@ msgstr "{pageCount} faqe"
 msgid "{pageLabel} · left on version {version}"
 msgstr "{pageLabel} · lënë në versionin {version}"
 
+msgid "{pages, plural, one {# of {total} pages has no text in the PDF. Its text can only be read from the page image.} other {# of {total} pages have no text in the PDF. Their text can only be read from the page image.}}"
+msgstr "{pages, plural, one {# nga {total} faqe nuk ka tekst në PDF. Teksti i saj mund të lexohet vetëm nga imazhi i faqes.} other {# nga {total} faqe nuk kanë tekst në PDF. Teksti i tyre mund të lexohet vetëm nga imazhi i faqes.}}"
+
+msgid "{pages, plural, one {# of {total} pages is a single image that covers the page.} other {# of {total} pages are a single image that covers the page.}}"
+msgstr "{pages, plural, one {# nga {total} faqe është një imazh i vetëm që mbulon faqen.} other {# nga {total} faqe janë një imazh i vetëm që mbulon faqen.}}"
+
+msgid "{pages, plural, one {A repeated watermark text was found on # page. Watermark removal is off.} other {A repeated watermark text was found on # pages. Watermark removal is off.}}"
+msgstr "{pages, plural, one {Një tekst filigrani i përsëritur u gjet në # faqe. Heqja e filigranëve është e çaktivizuar.} other {Një tekst filigrani i përsëritur u gjet në # faqe. Heqja e filigranëve është e çaktivizuar.}}"
+
+msgid "{pages, plural, one {The book has # page and about {megapixels} megapixels of images. Runs take longer and cost more.} other {The book has # pages and about {megapixels} megapixels of images. Runs take longer and cost more.}}"
+msgstr "{pages, plural, one {Libri ka # faqe dhe rreth {megapixels} megapikselë imazhesh. Ekzekutimet zgjasin më shumë dhe kushtojnë më shumë.} other {Libri ka # faqe dhe rreth {megapixels} megapikselë imazhesh. Ekzekutimet zgjasin më shumë dhe kushtojnë më shumë.}}"
+
 msgid "{pagesReviewed} {pagesReviewed, plural, one {page} other {pages}} reviewed so far"
 msgstr "{pagesReviewed} {pagesReviewed, plural, one {faqe} other {faqe}} të rishikuara deri tani"
+
+msgid "{pairs, plural, one {# pair of facing pages looks like one picture across two pages (starting at page {pages}). It is not marked as a spread.} other {# pairs of facing pages look like one picture across two pages (starting at pages {pages}). They are not marked as spreads.}}"
+msgstr "{pairs, plural, one {# çift faqesh përballë duket si një pamje e vetme në dy faqe (duke filluar nga faqja {pages}). Nuk është shënuar si faqe e dyfishtë.} other {# çifte faqesh përballë duken si një pamje e vetme në dy faqe (duke filluar nga faqet {pages}). Nuk janë shënuar si faqe të dyfishta.}}"
+
+msgid "{pairs, plural, one {# small image lies on a larger one on this page. They are extracted as separate images.} other {# small images lie on larger ones on this page. They are extracted as separate images.}}"
+msgstr "{pairs, plural, one {# imazh i vogël ndodhet mbi një më të madh në këtë faqe. Ato nxirren si imazhe të veçanta.} other {# imazhe të vogla ndodhen mbi më të mëdha në këtë faqe. Ato nxirren si imazhe të veçanta.}}"
 
 msgid "{pdfFilename} · {pageCount} pages"
 msgstr "{pdfFilename} · {pageCount} faqe"
@@ -864,6 +927,9 @@ msgstr "{providerKey, select, other {Çelësi juaj i {name} u refuzua, prandaj l
 msgid "{providerKey, select, other {Your {name} key was rejected}}"
 msgstr "{providerKey, select, other {Çelësi juaj i {name} u refuzua}}"
 
+msgid "{rasters, plural, one {It also has # image.} other {It also has # images.}}"
+msgstr "{rasters, plural, one {Ka edhe # imazh.} other {Ka edhe # imazhe.}}"
+
 msgid "{regionCount} {regionCount, plural, one {region} other {regions}}"
 msgstr "{regionCount} {regionCount, plural, one {rajon} other {rajone}}"
 
@@ -874,6 +940,9 @@ msgstr "{rejectedProviderKey, select, other {Cilësimet e çelësit API — çel
 #. placeholder {0}: section.criteria.length
 msgid "{reviewed}/{0} checked"
 msgstr "{reviewed}/{0} të kontrolluar"
+
+msgid "{rotated, plural, one {# page is rotated.} other {# pages are rotated.}}"
+msgstr "{rotated, plural, one {# faqe është e rrotulluar.} other {# faqe janë të rrotulluara.}}"
 
 msgid "{sections} sections"
 msgstr "{sections} seksione"
@@ -893,8 +962,14 @@ msgstr "{set} nga {total}"
 msgid "{settled} of {total}"
 msgstr "{settled} nga {total}"
 
+msgid "{shapes, plural, one {This page has # drawing shape.} other {This page has # drawing shapes.}}"
+msgstr "{shapes, plural, one {Kjo faqe ka # formë vizatimi.} other {Kjo faqe ka # forma vizatimi.}}"
+
 msgid "{shown} of {total}"
 msgstr "{shown} nga {total}"
+
+msgid "{sized, plural, one {# page has another size than the usual {width} × {height} pt.} other {# pages have another size than the usual {width} × {height} pt.}}"
+msgstr "{sized, plural, one {# faqe ka madhësi të ndryshme nga e zakonshmja, {width} × {height} pt.} other {# faqe kanë madhësi të ndryshme nga e zakonshmja, {width} × {height} pt.}}"
 
 msgid "{source} + {outputs} {outputs, plural, one {translation} other {translations}}"
 msgstr "{source} + {outputs} {outputs, plural, one {përkthim} other {përkthime}}"
@@ -951,8 +1026,14 @@ msgstr "{target} u shkarkua."
 msgid "{target} is ready to download."
 msgstr "{target} është gati për shkarkim."
 
+msgid "{text, plural, one {Watermark text was removed from # page.} other {Watermark text was removed from # pages.}}"
+msgstr "{text, plural, one {Teksti i filigranit u hoq nga # faqe.} other {Teksti i filigranit u hoq nga # faqe.}}"
+
 msgid "{textCount} text leaves"
 msgstr "{textCount} gjethe teksti"
+
+msgid "{tiles, plural, one {# image on this page is a piece of a larger picture. It is extracted as a separate piece.} other {# images on this page fit together into a larger picture. They are extracted as separate pieces.}}"
+msgstr "{tiles, plural, one {# imazh në këtë faqe është pjesë e një pamjeje më të madhe. Nxirret si pjesë e veçantë.} other {# imazhe në këtë faqe bashkohen në një pamje më të madhe. Nxirren si pjesë të veçanta.}}"
 
 #. placeholder {0}: index + 1
 msgid "{title} - page {0}"
@@ -990,6 +1071,9 @@ msgstr "{totalPages} faqe"
 
 msgid "{totalPages} pages · {totalSections} sections"
 msgstr "{totalPages} faqe · {totalSections} seksione"
+
+msgid "{unreadable, plural, one {# of {total} characters on this page cannot be read as text. Words may be missing or wrong.} other {# of {total} characters on this page cannot be read as text. Words may be missing or wrong.}}"
+msgstr "{unreadable, plural, one {# nga {total} karaktere në këtë faqe nuk mund të lexohet si tekst. Mund të mungojnë fjalë ose të jenë të gabuara.} other {# nga {total} karaktere në këtë faqe nuk mund të lexohen si tekst. Mund të mungojnë fjalë ose të jenë të gabuara.}}"
 
 msgid "{unresolvedActivityCount, plural, one {Review # activity} other {Review # activities}}"
 msgstr "{unresolvedActivityCount, plural, one {Shqyrto # aktivitet} other {Shqyrto # aktivitete}}"
@@ -1029,6 +1113,9 @@ msgstr "{waiting, plural, one {# koment në pritje} other {# komente në pritje}
 
 msgid "{withoutEditor} of them keep their own scripts: Studio’s activity editor can’t edit them"
 msgstr "{withoutEditor} prej tyre ruajnë skriptet e tyre: redaktori i aktiviteteve i Studio-s nuk mund t’i redaktojë"
+
+msgid "{withText, plural, one {# of them has text on top of the image.} other {# of them have text on top of the image.}}"
+msgstr "{withText, plural, one {# prej tyre ka tekst mbi imazh.} other {# prej tyre kanë tekst mbi imazh.}}"
 
 #. placeholder {0}: String(filterSectionIndex + 1)
 msgid "/ Section {0}"
@@ -1545,6 +1632,9 @@ msgstr "Kodi i hyrjes u kopjua në kujtesë"
 #. placeholder {0}: link.accessCode
 msgid "Access code: {0}"
 msgstr "Kodi i qasjes: {0}"
+
+msgid "access for assistive tools"
+msgstr "qasjen për mjetet ndihmëse"
 
 msgid "Access was not granted"
 msgstr "Qasja nuk u dha"
@@ -2190,6 +2280,9 @@ msgstr "Të gjitha ndryshimet u ruajtën"
 msgid "All content"
 msgstr "E gjithë përmbajtja"
 
+msgid "All images have the same resolution, which suggests the PDF was compressed."
+msgstr "Të gjitha imazhet kanë të njëjtin rezolucion, gjë që sugjeron se PDF-ja është kompresuar."
+
 msgid "All issues"
 msgstr "Të gjitha problemet"
 
@@ -2828,6 +2921,9 @@ msgstr "Figura të mëdha në shumicën e faqeve, me tekstin mbi to."
 msgid "Bit Rate"
 msgstr "Shpejtësia e bitit"
 
+msgid "Blank page"
+msgstr "Faqe bosh"
+
 msgid "Blank reference"
 msgstr "Referenca e vendit bosh"
 
@@ -3318,6 +3414,9 @@ msgstr "Personazhe dhe ngjarje, nga fillimi në fund."
 msgid "Characters or events go from a beginning to an end."
 msgstr "Personazhet ose ngjarjet shkojnë nga një fillim drejt një fundi."
 
+msgid "Characters that cannot be read"
+msgstr "Karaktere që nuk mund të lexohen"
+
 msgid "Chart / Graph"
 msgstr "Tabelë / Grafik"
 
@@ -3333,8 +3432,14 @@ msgstr "Kontrollo për komente të reja (kontrolli i fundit: {checkedAt})"
 msgid "Check for updates"
 msgstr "Kontrollo për përditësime"
 
+msgid "Check that no faint decoration was removed with it."
+msgstr "Kontrolloni që të mos jetë hequr bashkë me të ndonjë zbukurim i zbehtë."
+
 msgid "Check that the Account ID belongs to the same Cloudflare account you created the token in. Nothing was created in your account."
 msgstr "Kontrolloni që ID-ja e llogarisë i përket të njëjtës llogari Cloudflare ku krijuat tokenin. Asgjë nuk u krijua në llogarinë tuaj."
+
+msgid "Check the figures on these pages and correct them by hand where needed."
+msgstr "Kontrolloni figurat në këto faqe dhe korrigjojini me dorë aty ku duhet."
 
 msgid "Check the pages in the editor and fix what you want."
 msgstr "Kontrolloni faqet në redaktues dhe rregulloni çfarë të doni."
@@ -3920,6 +4025,9 @@ msgstr "Përditësimet e përmbajtjes"
 msgid "Content without a data-id"
 msgstr "Përmbajtje pa data-id"
 
+msgid "Content without text"
+msgstr "Përmbajtje pa tekst"
+
 msgid "Contents"
 msgstr "Përmbajtja"
 
@@ -4071,6 +4179,9 @@ msgstr "Kopjo lidhjen te {0}"
 
 msgid "Copy the link to send"
 msgstr "Kopjo lidhjen për ta dërguar"
+
+msgid "copying text"
+msgstr "kopjimin e tekstit"
 
 msgid "Coral reefs cover less than 1% of the ocean floor, yet they support roughly 25% of all marine species. Often called the 'rainforests of the sea,' these underwater ecosystems are built by tiny animals called coral polyps."
 msgstr "Rifet koraliere mbulojnë më pak se 1% të dyshemesë së oqeanit, por mbështesin rreth 25% të të gjitha specieve detare. Shpesh të quajtura 'pyjet e shiut të detit', këto ekosisteme nënujore ndërtohen nga kafshë të vogla të quajtura polipe korali."
@@ -5740,6 +5851,9 @@ msgstr "Figura 5.1 - Cikli i ujit: avullim nga oqeanet, kondensim në re, reshje
 msgid "Figure Extraction"
 msgstr "Nxjerrja e figurave"
 
+msgid "Figure with missing images"
+msgstr "Figurë me imazhe që mungojnë"
+
 msgid "File actions"
 msgstr "Veprimet e skedarit"
 
@@ -5932,6 +6046,9 @@ msgstr "Për {0}, rekomandojmë {1}."
 msgid "Foreword"
 msgstr "Parathënie"
 
+msgid "Form or portfolio PDF"
+msgstr "PDF formular ose portofol"
+
 msgid "Format"
 msgstr "Format"
 
@@ -6018,6 +6135,9 @@ msgstr "Kontroll i plotë mbi strategjitë e renderimit, prerjes dhe filtrave."
 
 msgid "Full project backup & transfer"
 msgstr "Kopje rezervë dhe transferim i plotë i projektit"
+
+msgid "Full-page images"
+msgstr "Imazhe në faqe të plotë"
 
 msgid "Full-size source page preview."
 msgstr "Pamje paraprake e faqes burimore në madhësi të plotë."
@@ -6436,6 +6556,9 @@ msgstr "I fshehur sepse grupi i tij është i fshehur"
 msgid "Hidden from screen readers, no caption needed."
 msgstr "I fshehur nga lexuesit e ekranit, nuk nevojitet titull."
 
+msgid "Hidden text layer"
+msgstr "Shtresë teksti e fshehur"
+
 msgid "Hide"
 msgstr "Fshih"
 
@@ -6673,6 +6796,12 @@ msgstr "E lexova librin tuaj."
 msgid "Identify the key idea"
 msgstr "Identifiko idenë kryesore"
 
+msgid "If pages look wrong, get a PDF whose pages all have the same size and orientation."
+msgstr "Nëse faqet duken gabim, merrni një PDF ku të gjitha faqet kanë të njëjtën madhësi dhe orientim."
+
+msgid "If you can, get a PDF exported from the original document, with real text."
+msgstr "Nëse mundeni, merrni një PDF të eksportuar nga dokumenti origjinal, me tekst të vërtetë."
+
 msgid "If you don't run Image Captions, your output will not be accessible to readers who use screen readers or can't see the images."
 msgstr "Nëse nuk ekzekutoni Titujt e Imazheve, dalja juaj nuk do të jetë e aksesueshme për lexuesit që përdorin lexues ekrani ose nuk mund t'i shohin imazhet."
 
@@ -6832,6 +6961,9 @@ msgstr "Imazhet mbeten në gjuhën burimore"
 msgid "Images taken from the PDF"
 msgstr "Imazhe të marra nga PDF-ja"
 
+msgid "Images that could not be extracted"
+msgstr "Imazhe që nuk mundën të nxirreshin"
+
 msgid "Images with shortest side below min or longest side above max are pruned."
 msgstr "Imazhet me anën më të shkurtër nën minimum ose anën më të gjatë mbi maksimum hiqen."
 
@@ -6959,6 +7091,9 @@ msgstr "Rrit intervalin"
 
 msgid "Individual sides"
 msgstr "Anë individuale"
+
+msgid "Info"
+msgstr "Informacion"
 
 msgid "Infographic"
 msgstr "Infografikë"
@@ -7222,6 +7357,9 @@ msgstr "Elementet e shënuara si që kërkojnë ndryshime për këtë sesion ris
 msgid "Items needing attention: {count}"
 msgstr "Elemente që kërkojnë vëmendje: {count}"
 
+msgid "Its figures may be extracted slowly or incompletely."
+msgstr "Figurat e saj mund të nxirren ngadalë ose jo plotësisht."
+
 msgid "Its link is on the book's Sharing page."
 msgstr "Lidhja e tij është te faqja Ndarje e librit."
 
@@ -7441,6 +7579,9 @@ msgctxt "export size badge"
 msgid "Large"
 msgstr "I madh"
 
+msgid "Large book"
+msgstr "Libër i madh"
+
 msgid "Large books can take a minute. Keep this window open."
 msgstr "Librat e mëdhenj mund të zgjasin një minutë. Mbajeni këtë dritare hapur."
 
@@ -7473,6 +7614,12 @@ msgstr "LaTeX i konvertuar"
 
 msgid "Launch the app with"
 msgstr "Hap aplikacionin me"
+
+msgid "Layered artwork"
+msgstr "Ilustrime me shtresa"
+
+msgid "Layers can hold other language versions or print-only content."
+msgstr "Shtresat mund të përmbajnë versione në gjuhë të tjera ose përmbajtje vetëm për shtyp."
 
 msgid "Layout"
 msgstr "Paraqitje"
@@ -7902,6 +8049,9 @@ msgstr "Itero mbi një array"
 msgid "Low"
 msgstr "I ulët"
 
+msgid "Low-resolution images"
+msgstr "Imazhe me rezolucion të ulët"
+
 msgid "Lower values produce more consistent styling across pages."
 msgstr "Vlerat më të ulëta prodhojnë stil më konsistent nëpër faqe."
 
@@ -7997,6 +8147,9 @@ msgstr "Shëno si të kontrolluar"
 
 msgid "Mark spreads"
 msgstr "Shëno faqet e përbashkëta"
+
+msgid "Mark these pages as spreads in the spread review."
+msgstr "Shënojini këto faqe si faqe të dyfishta te shqyrtimi i faqeve të dyfishta."
 
 msgid "Match book style"
 msgstr "Përputh me stilin e librit"
@@ -8368,6 +8521,9 @@ msgstr "Shumica e faqeve që lexuam japin mësime ose caktojnë detyra."
 
 msgid "Most of the pages we read tell a story."
 msgstr "Shumica e faqeve që lexuam tregojnë një histori."
+
+msgid "Most of the text is in {textScript} script, but the editing language ({language}) is written in {languageScript} script."
+msgstr "Pjesa më e madhe e tekstit është në shkrimin {textScript}, por gjuha e redaktimit ({language}) shkruhet me shkrimin {languageScript}."
 
 msgid "Most open feedback"
 msgstr "Më shumë komente të hapura"
@@ -10062,6 +10218,9 @@ msgstr "Prompt i Rafinimit të Ndarjes së Faqeve"
 msgid "Page sections split apart"
 msgstr "Seksione të një faqeje të ndara"
 
+msgid "Page size or orientation varies"
+msgstr "Madhësia ose orientimi i faqeve ndryshon"
+
 msgid "Page skipped"
 msgstr "Faqja u anashkalua"
 
@@ -10163,6 +10322,9 @@ msgstr "Faqet për t'u konvertuar"
 msgid "Pages to review"
 msgstr "Faqet për t'u shqyrtuar"
 
+msgid "Pages without a text layer"
+msgstr "Faqe pa shtresë teksti"
+
 msgid "Pages, edits and generated features"
 msgstr "Faqet, redaktimet dhe veçoritë e gjeneruara"
 
@@ -10197,6 +10359,9 @@ msgstr "Të dhënat e pjesës, PDF-ja dhe cilësimet u gjetën"
 #. placeholder {0}: part.sourceLabel
 msgid "Part of {0}"
 msgstr "Pjesë e {0}"
+
+msgid "Partly covered image"
+msgstr "Imazh pjesërisht i mbuluar"
 
 msgid "Partly included"
 msgstr "I përfshirë pjesërisht"
@@ -10242,6 +10407,9 @@ msgstr "Nxjerrja e PDF"
 
 msgid "PDF File"
 msgstr "Skedar PDF"
+
+msgid "PDF layers"
+msgstr "Shtresat e PDF-së"
 
 msgid "PDF page {pageLabel} preview"
 msgstr "Pamja paraprake e faqes PDF {pageLabel}"
@@ -10400,8 +10568,14 @@ msgstr "Libra me figura, përralla popullore, libra për lexuesit e parë, roman
 msgid "Picture books, posters, designed pages."
 msgstr "Libra me figura, postera, faqe të dizajnuara."
 
+msgid "Picture cut into tiles"
+msgstr "Pamje e prerë në pllaka"
+
 msgid "Picture for {word}"
 msgstr "Figura për {word}"
+
+msgid "Picture split into overlapping images"
+msgstr "Pamje e ndarë në imazhe të mbivendosura"
 
 msgid "Pictures across two pages"
 msgstr "Figura që shtrihen në dy faqe"
@@ -10509,6 +10683,9 @@ msgstr "Pozicioni {0}, {1} → {2}×{3} pt"
 
 msgid "position corner toast placement"
 msgstr "pozicioni qoshe vendosja e njoftimeve"
+
+msgid "Possible two-page spreads"
+msgstr "Faqe të dyfishta të mundshme"
 
 #. placeholder {0}: b.pr
 msgid "PR #{0}"
@@ -10629,8 +10806,14 @@ msgstr "Kryesor"
 msgid "Print a variable"
 msgstr "Shfaq një variabël"
 
+msgid "Print colors converted"
+msgstr "Ngjyrat e shtypit u konvertuan"
+
 msgid "Printed page, words rebuilt on top"
 msgstr "Faqja e shtypur, me tekstin e rindërtuar sipër"
+
+msgid "printing"
+msgstr "printimin"
 
 msgid "Problems to fix"
 msgstr "Problemet për t’u rregulluar"
@@ -11421,6 +11604,9 @@ msgstr "Kërkesë për riparim"
 msgid "Repeated data-id with different content"
 msgstr "data-id i përsëritur me përmbajtje të ndryshme"
 
+msgid "Repeated images"
+msgstr "Imazhe të përsëritura"
+
 msgid "Replace"
 msgstr "Zëvendëso"
 
@@ -11619,6 +11805,9 @@ msgstr "Rikthyer te v{version}"
 
 msgid "Restricted license"
 msgstr "Licencë e kufizuar"
+
+msgid "Restricted PDF"
+msgstr "PDF me kufizime"
 
 msgid "Results"
 msgstr "Rezultatet"
@@ -12123,6 +12312,9 @@ msgstr "Po ruhet…"
 msgid "Scale"
 msgstr "Shkallë"
 
+msgid "Scanned and digital pages mixed"
+msgstr "Faqe të skanuara dhe dixhitale të përziera"
+
 msgid "Scanned picture books: PDFs where you can't select or copy the words."
 msgstr "Libra me figura të skanuar: PDF ku nuk mund ta zgjidhni ose ta kopjoni tekstin."
 
@@ -12620,6 +12812,9 @@ msgstr "Caktuar manualisht"
 
 msgid "Set the editing language and choose output languages for the book."
 msgstr "Vendosni gjuhën e redaktimit dhe zgjidhni gjuhët e daljes për librin."
+
+msgid "Set the page range to {start}–{end} to leave this page out."
+msgstr "Vendoseni intervalin e faqeve në {start}–{end} për ta lënë jashtë këtë faqe."
 
 msgid "Set up"
 msgstr "Konfigurimi"
@@ -13816,6 +14011,9 @@ msgstr "Ngjyra e tekstit"
 msgid "Text color: {0}"
 msgstr "Ngjyra e tekstit: {0}"
 
+msgid "Text in another script"
+msgstr "Tekst në një shkrim tjetër"
+
 msgid "Text normalization"
 msgstr "Normalizimi i tekstit"
 
@@ -13986,6 +14184,9 @@ msgstr "Libri është shkruar në {langName}."
 
 msgid "The book keeps using the current font above until you attach and assign new ones."
 msgstr "Libri vazhdon të përdorë fontin aktual më lart derisa të bashkëngjitni dhe caktoni fonte të reja."
+
+msgid "The book mixes scanned pages ({scanned}) with digital pages ({digital}). The scanned pages have no text of their own."
+msgstr "Libri përzien faqe të skanuara ({scanned}) me faqe dixhitale ({digital}). Faqet e skanuara nuk kanë tekst të tyrin."
 
 msgid "The book stays in {found}, the language I found in your PDF, so nothing is translated."
 msgstr "Libri mbetet në {found}, gjuha që gjeta në PDF-në tuaj, ndaj nuk përkthehet asgjë."
@@ -14310,8 +14511,26 @@ msgstr "Pjesët konvertohen pasi krijohet libri."
 msgid "The PDF and the choices you made for this book will be lost. Nothing has been converted yet."
 msgstr "PDF-ja dhe zgjedhjet që bëtë për këtë libër do të humbasin. Ende nuk është konvertuar asgjë."
 
+msgid "The PDF has restricted permissions. The book was still extracted."
+msgstr "PDF-ja ka leje të kufizuara. Megjithatë, libri u nxor."
+
+msgid "The PDF holds a form (XFA). Its pages may not show what the form contains."
+msgstr "PDF-ja përmban një formular (XFA). Faqet e saj mund të mos shfaqin atë që përmban formulari."
+
+msgid "The PDF is a dynamic form. Its pages show a placeholder instead of the content."
+msgstr "PDF-ja është një formular dinamik. Faqet e saj shfaqin një zëvendësues në vend të përmbajtjes."
+
+msgid "The PDF is a form, a portfolio or has attached files."
+msgstr "PDF-ja është formular, portofol ose ka skedarë të bashkëngjitur."
+
+msgid "The PDF is a portfolio that holds other files. The book may be one of those files."
+msgstr "PDF-ja është një portofol që përmban skedarë të tjerë. Libri mund të jetë njëri prej tyre."
+
 msgid "The PDF or extraction settings are invalid. Check the file and settings before trying again."
 msgstr "PDF-ja ose cilësimet e nxjerrjes janë të pavlefshme. Kontrolloni skedarin dhe cilësimet përpara se të provoni përsëri."
+
+msgid "The PDF restricts {restrictions}. The book was still extracted."
+msgstr "PDF-ja kufizon {restrictions}. Megjithatë, libri u nxor."
 
 msgid "The PDF, settings, fonts and prompts are kept."
 msgstr "PDF-ja, cilësimet, fontet dhe promptet ruhen."
@@ -14918,8 +15137,14 @@ msgstr "Kjo faqe nuk ka hyrje teksti të përkthyeshme"
 msgid "This page has not been reviewed yet"
 msgstr "Kjo faqe nuk është rishikuar akoma"
 
+msgid "This page is blank."
+msgstr "Kjo faqe është bosh."
+
 msgid "This page is unavailable in the imported archive."
 msgstr "Kjo faqe nuk është e disponueshme në arkivin e importuar."
+
+msgid "This page shows content, but the PDF holds no text for it. It may be a scan, or its text may be drawn as shapes."
+msgstr "Kjo faqe shfaq përmbajtje, por PDF-ja nuk ka tekst për të. Mund të jetë një skanim, ose teksti i saj mund të jetë vizatuar si forma."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Kjo faqe u ndryshua pasi filluat redaktimin, prandaj disa vlera tani nuk përputhen. Ndryshimet tuaja nuk janë ruajtur."
@@ -15881,6 +16106,9 @@ msgstr "Me version"
 msgid "Versions"
 msgstr "Versione"
 
+msgid "Very complex page"
+msgstr "Faqe shumë komplekse"
+
 msgid "Videos"
 msgstr "Video"
 
@@ -16018,6 +16246,9 @@ msgstr "Uji lëviz vazhdimisht nëpërmjet avullimit, kondensimit dhe reshjeve. 
 
 msgid "Watercolor"
 msgstr "Akuarel"
+
+msgid "Watermark"
+msgstr "Filigran"
 
 msgid "Watermarks"
 msgstr "Filigranët"
