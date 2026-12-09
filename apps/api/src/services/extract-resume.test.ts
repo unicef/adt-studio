@@ -191,6 +191,21 @@ describe("SPEC-0003 Extract resume", { timeout: 60_000 }, () => {
     expect(b.read(storage => storage.getLatestNodeData("book-summary", "book")?.data)).toEqual({ summary: "A stub summary." })
   })
 
+  it("AC-31 (SPEC-0021): a refused rerun and a resume keep every assessment version (resume)", async () => {
+    const b = book()
+    const assessments = () => b.read(storage => storage.getAllNodeVersions("source-assessment", "book"))
+    // v1 from the extraction, and v2 as a Reassess appends it.
+    b.read(storage => { storage.putNodeData("source-assessment", "book", { ...(storage.getLatestNodeData("source-assessment", "book")!.data as object), trigger: "reassess" }) })
+    const before = assessments()
+    expect(before.map(row => (row.data as { trigger: string }).trigger)).toEqual(["extract", "reassess"])
+
+    await b.resume()
+
+    expect(llm.extractPDF).not.toHaveBeenCalled()
+    expect(statuses(b)).toEqual(Object.fromEntries(extractSteps.map(step => [step, "done"])))
+    expect(assessments()).toEqual(before)
+  })
+
   it("RAC-21: resume keeps existing image lists", async () => {
     const b = book()
     seedImageLists(b, ["image-filtering", "image-meaningfulness"])

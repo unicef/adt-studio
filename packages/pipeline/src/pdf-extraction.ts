@@ -1,10 +1,10 @@
 import fs from "node:fs"
 import path from "node:path"
 import { randomUUID } from "node:crypto"
-import { extractPdfStream, samplePageEdges } from "@adt/pdf"
+import { extractPdfStream, samplePageEdges, type PdfMetadata } from "@adt/pdf"
 import type { Storage } from "@adt/storage"
 import { getStorageBookDir, withBookWriter, extractionHash, readExtractionManifest, writeExtractionManifest, hashExtractionAsset, flushExtractionAsset, syncDirectory, verifyExtractionInventory, ExtractionAdmissionError } from "@adt/storage"
-import type { AppConfig, ExtractionManifest } from "@adt/types"
+import { SourceAssessment, type AppConfig, type ExtractionManifest } from "@adt/types"
 import { prepareExtractionAdmission, prepareExtractionReset } from "./extraction-admission.js"
 import { admitExtractReset, assertExtractResetComplete, type ExtractResetBinding } from "./extraction-rerun.js"
 import { assertFirstExtraction } from "./sectioning-lifecycle.js"
@@ -18,9 +18,14 @@ import {
   TYPE_SCALE_NODE,
   TYPE_SCALE_ITEM,
 } from "./type-scale.js"
-import { detectSpreads, type SpreadEdgeSample } from "./spread-detection.js"
+import { detectSpreads, type SpreadEdgeSample, type SpreadSuggestion } from "./spread-detection.js"
+import { figureExtractionModeFromFlags } from "./figure-extraction-config.js"
+import { assessSource, pageInputFromExtractedPage, withEvidenceHashes, type PageInputWithoutFingerprint } from "./source-assessment.js"
 
 export { resolveFigureExtractionMode, figureExtractionFlags } from "./figure-extraction-config.js"
+
+/** The settings the source assessment records that extraction itself never reads. */
+export type AssessmentSettings = Pick<SourceAssessment["settings"], "editingLanguage" | "segmentationEnabled">
 
 export interface ExtractOptions {
   pdfPath: string
@@ -42,6 +47,9 @@ export interface ExtractOptions {
    *  spacing cleanup. Reflowable books skip all of it. */
   fixedLayout?: boolean
   fontsCacheDir?: string
+  /** Recorded in the source assessment (SPEC-0021) and read by nothing else here:
+   *  not an extraction input, so it cannot change what is extracted or reused. */
+  assessmentSettings?: AssessmentSettings
   signal?: AbortSignal
 }
 
@@ -109,7 +117,78 @@ export async function reextractPDF(
   })
 }
 
-type AttemptAdmission = Pick<ReturnType<typeof prepareExtractionAdmission>, "pdfBuffer" | "sourceHash" | "inputs" | "expectedPages">
+type AttemptAdmission = Pick<ReturnType<typeof prepareExtractionAdmission>, "pdfBuffer" | "sourceHash" | "inputs" | "expectedPages" | "sourcePages">
+
+/** What the source assessment (SPEC-0021) needs from an attempt, gathered while it runs. */
+interface AssessmentCollector {
+  pages: PageInputWithoutFingerprint[]
+  pdfMetadata: PdfMetadata
+  spreadSuggestions: SpreadSuggestion[]
+  /** A page could not be collected: the attempt then writes no assessment. */
+  failed: boolean
+}
+
+/** Gathering for the assessment must never cost the user an extraction: a failure
+ * is logged and the attempt goes on without an assessment. */
+function collectForAssessment(collector: AssessmentCollector, collect: () => void): void {
+  if (collector.failed) return
+  try {
+    collect()
+  } catch (error) {
+    collector.failed = true
+    console.warn(`[extract] source assessment: a page could not be read, so the book gets no assessment: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
+/** Write the book's first source assessment for a complete extraction. Guarded
+ * like the collection: on a failure the extraction stays complete and the book
+ * has no assessment, which reads as "Not assessed". The node is derived from the
+ * extraction and is never part of its record, so it is written with a plain
+ * `putNodeData` and verified reuse never depends on it. */
+function writeSourceAssessment(
+  storage: Storage, manifest: ExtractionManifest, admission: AttemptAdmission,
+  settings: AssessmentSettings | undefined, collector: AssessmentCollector,
+): void {
+  if (collector.failed) return
+  try {
+    const { inputs } = manifest
+    const text = (value: string | undefined) => value?.trim() || null
+    const assessment = assessSource({
+      generatedAt: new Date().toISOString(),
+      trigger: "extract",
+      assessedExtraction: manifest.attemptId,
+      pdf: {
+        producer: text(collector.pdfMetadata.producer),
+        creator: text(collector.pdfMetadata.creator),
+        format: text(collector.pdfMetadata.format),
+        // mupdf answers "None" for a PDF that is not encrypted.
+        encryption: /^none$/i.test(collector.pdfMetadata.encryption?.trim() ?? "") ? null : text(collector.pdfMetadata.encryption),
+        totalPagesInPdf: admission.sourcePages,
+        bytes: admission.pdfBuffer.length,
+        // The extractor does not read the producer family, the permissions or the
+        // document structure yet; their checks are reported as not evaluated.
+        producerFamily: "other",
+        permissions: null,
+        structure: null,
+      },
+      settings: {
+        figureExtractionMode: figureExtractionModeFromFlags(inputs),
+        removeWatermarks: inputs.removeWatermarks,
+        spreadMode: inputs.spreadMode,
+        spreadPairs: inputs.spreadPairs,
+        startPage: inputs.startPage,
+        endPage: inputs.endPage,
+        editingLanguage: settings?.editingLanguage ?? null,
+        segmentationEnabled: settings?.segmentationEnabled ?? false,
+      },
+      spreadSuggestions: collector.spreadSuggestions,
+      pages: withEvidenceHashes(storage, collector.pages),
+    })
+    storage.putNodeData("source-assessment", "book", SourceAssessment.parse(assessment))
+  } catch (error) {
+    console.warn(`[extract] source assessment: it could not be written, so the book has none: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
 
 const newAttempt = (status: ExtractionManifest["status"], admission: AttemptAdmission): ExtractionManifest => ({
   schemaVersion: 1, attemptId: randomUUID(), status,
@@ -120,19 +199,22 @@ const newAttempt = (status: ExtractionManifest["status"], admission: AttemptAdmi
 
 /** One extraction attempt under the caller's writer lease, shared by the first
  * extraction and the reset: record `extracting`, extract, verify the
- * inventory, record `complete`; any failure records `failed`. */
+ * inventory, record `complete`; any failure records `failed`. A complete
+ * attempt then writes the book's source assessment (SPEC-0021), outside the
+ * block whose failure marks the extraction as failed. */
 async function runExtractionAttempt(
   bookDir: string, options: ExtractOptions, storage: Storage, progress: Progress, admission: AttemptAdmission,
 ): Promise<void> {
   const manifest = newAttempt("extracting", admission)
   writeExtractionManifest(bookDir, manifest)
+  const assessment: AssessmentCollector = { pages: [], pdfMetadata: {}, spreadSuggestions: [], failed: false }
   try {
     const sourceName = `${path.basename(bookDir)}.pdf`
     const snapshotPath = path.join(bookDir, sourceName)
     if (!fs.existsSync(snapshotPath)) fs.writeFileSync(snapshotPath, admission.pdfBuffer, { flag: "wx" })
     const snapshot = fs.readFileSync(snapshotPath)
     if (extractionHash(snapshot) !== admission.sourceHash) throw new ExtractionAdmissionError("EXTRACTION_SOURCE_CHANGED")
-    await extractInitialPDF({ ...options, ...admission.inputs, pdfPath: snapshotPath }, storage, progress, snapshot, manifest)
+    await extractInitialPDF({ ...options, ...admission.inputs, pdfPath: snapshotPath }, storage, progress, snapshot, manifest, assessment)
     options.signal?.throwIfAborted()
     if (manifest.pages.length !== admission.expectedPages || manifest.pages.length === 0) throw new ExtractionAdmissionError("EXTRACTION_INCOMPLETE")
     manifest.assets.push({ path: sourceName, hash: admission.sourceHash })
@@ -150,12 +232,13 @@ async function runExtractionAttempt(
     progress.emit({ type: "step-error", step: "extract", error: "EXTRACTION_INCOMPLETE: Extraction did not complete; partial data was retained." })
     throw error
   }
+  writeSourceAssessment(storage, manifest, admission, options.assessmentSettings, assessment)
   progress.emit({ type: "step-complete", step: "extract" })
 }
 
 async function extractInitialPDF(
   options: ExtractOptions, storage: Storage, progress: Progress,
-  pdfBuffer: Buffer, manifest: ExtractionManifest,
+  pdfBuffer: Buffer, manifest: ExtractionManifest, assessment: AssessmentCollector,
 ): Promise<void> {
   const bookDir = getStorageBookDir(storage)
   const putExtractionNode = (node: string, itemId: string, data: unknown) => {
@@ -205,6 +288,7 @@ async function extractInitialPDF(
   )
 
   putExtractionNode("metadata", "book", toBookMetadata(pdfMetadata))
+  assessment.pdfMetadata = pdfMetadata
 
   let serifChars = 0
   let sansChars = 0
@@ -232,6 +316,9 @@ async function extractInitialPDF(
     if (page.extractionDebug) {
       putExtractionNode("extraction-debug", page.pageId, page.extractionDebug)
     }
+    collectForAssessment(assessment, () => {
+      assessment.pages.push(pageInputFromExtractedPage(page, { removeWatermarks: removeWatermarks === true }))
+    })
     serifChars += page.fontStats?.serifChars ?? 0
     sansChars += page.fontStats?.sansChars ?? 0
     mergeTallies(sizeHist, tallyFontSizes(page.positionedText))
@@ -253,9 +340,9 @@ async function extractInitialPDF(
 
   // Store spread suggestions (single-page base only). Empty array clears any
   // stale suggestions from a previous run.
-  putExtractionNode("spread-suggestions", "book", {
-    suggestions: !spreadMode && edgeSamples.length >= 2 ? detectSpreads(edgeSamples) : [],
-  })
+  const suggestions = !spreadMode && edgeSamples.length >= 2 ? detectSpreads(edgeSamples) : []
+  putExtractionNode("spread-suggestions", "book", { suggestions })
+  assessment.spreadSuggestions = suggestions
 
   // Book-level font profile: the dominant body-text category (serif vs sans)
   // across all pages, used to pick a reflowable base font. null when the book

@@ -373,9 +373,18 @@ describe("retireSectionIdsForClearedSectioning", () => {
   it("rejects unsupported full extraction before touching source, references or media", () => {
     const textId = `${formatSectionId(pageId, 3)}_ans_a`
     seedTts("en", [{ textId, manual: true }])
+    // SPEC-0021 AC-31 (a): the book's source assessment versions are among what the refusal keeps.
+    const assessments = () => withStorage((storage) => storage.getAllNodeVersions("source-assessment", "book"))
+    withStorage((storage) => {
+      storage.putNodeData("source-assessment", "book", { trigger: "extract" })
+      storage.putNodeData("source-assessment", "book", { trigger: "reassess" })
+    })
+    const versions = assessments()
+    expect(versions).toHaveLength(2)
     const before = withStorage((storage) => storage.getNodeVersionFingerprint())
     expect(makeBeforeRun(label, "extract", "speech", tmpDir)).toThrow("SECTIONING_REGENERATION_BLOCKED")
     expect(withStorage((storage) => storage.getNodeVersionFingerprint())).toEqual(before)
+    expect(assessments()).toEqual(versions)
     expect(audioExists("en", `${textId}.mp3`)).toBe(true)
   })
 

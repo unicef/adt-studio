@@ -610,15 +610,21 @@ export {
   SOURCE_THRESHOLDS,
   assessSource,
   pageEvidenceHashes,
+  pageInputFromExtractedPage,
+  pageInputFromStorage,
+  reusableSignals,
   scriptHistogram,
   sourceAssessmentFreshness,
   sourceAssessmentWarning,
+  withEvidenceHashes,
   type AssessmentBounds,
   type AssessmentFigure,
   type AssessmentImage,
   type AssessmentTextBlock,
   type PageAssessmentInput,
   type PageEvidenceHash,
+  type PageExtractionSettings,
+  type PageInputWithoutFingerprint,
   type SourceAssessmentFreshness,
   type SourceAssessmentInput,
   type SourcePageFacts,
@@ -632,7 +638,7 @@ export { admitSectioningRun } from "./sectioning-admission.js"
 export { sectioningReplacementSignature } from "./sectioning-replacement-signature.js"
 export { createStoryboardPublication } from "./storyboard-publication.js"
 
-export { extractionOptionsFromConfig, prepareExtractionAdmission, currentExtractionInputs } from "./extraction-admission.js"
+export { extractionOptionsFromConfig, assessmentSettingsFromConfig, prepareExtractionAdmission, currentExtractionInputs } from "./extraction-admission.js"
 
 export { protectedAuthoredRecords, assertAuthoredReplacement, replacementConfirmed, selectSectioningPages, assertSectioningIdentityHistory, resetSectioningStoryboard, AuthoredReplacementError } from "./authored-output.js"
 

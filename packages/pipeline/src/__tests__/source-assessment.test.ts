@@ -10,9 +10,13 @@ import {
   SOURCE_THRESHOLDS,
   assessSource,
   pageEvidenceHashes,
+  pageInputFromExtractedPage,
+  pageInputFromStorage,
+  reusableSignals,
   scriptHistogram,
   sourceAssessmentFreshness,
   sourceAssessmentWarning,
+  withEvidenceHashes,
   type AssessmentFigure,
   type AssessmentImage,
   type PageAssessmentInput,
@@ -1086,6 +1090,38 @@ describe("assessSource: signal-fed and document rules", () => {
   })
 })
 
+/** A stored image as the extractor hands it over. */
+const image = (id: string, index: number) =>
+  ({ imageId: `${id}_im00${index}`, pageId: id, buffer: Buffer.from(`${id}-${index}`), format: "png" as const, hash: `${id}-${index}`, width: 200, height: 100, renderMethod: "raster" as const, bounds: { x: 1, y: 2, width: 30, height: 40 } })
+/** An extracted page with its render and two images. */
+const extracted = (id: string, pageNumber: number, text: string, renderHash = `render-${id}`) => ({
+  pageId: id, pageNumber, text,
+  pageImage: { imageId: `${id}_page`, pageId: id, buffer: Buffer.from(renderHash), format: "png" as const, hash: renderHash, width: 1200, height: 1600 },
+  images: [image(id, 1), image(id, 2)],
+  positionedText: { drawItems: [], pageWidth: 600, pageHeight: 800, renderWidth: 1200, renderHeight: 1600 },
+})
+
+/** A book in a temporary folder for the tests of one `describe`. */
+function storedBook() {
+  let root: string
+  const LABEL = "book"
+  beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), "adt-source-assessment-")) })
+  afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
+
+  const withStorage = <T,>(run: (storage: Storage) => T): T => {
+    const storage = createBookStorage(LABEL, root)
+    try { return run(storage) } finally { storage.close() }
+  }
+  const sql = (statement: string, params: Array<string | number | null> = []) => {
+    const db = openBookDb(path.join(root, LABEL, `${LABEL}.db`))
+    try { db.run(statement, params) } finally { db.close() }
+  }
+  const addImageRow = (imageId: string, id: string, source: string) =>
+    sql("INSERT INTO images (image_id, page_id, path, hash, width, height, source, render_method, bounds_x, bounds_y, bounds_w, bounds_h) VALUES (?, ?, ?, ?, 10, 10, ?, NULL, NULL, NULL, NULL, NULL)",
+      [imageId, id, `images/${imageId}.png`, `hash-${imageId}`, source])
+  return { withStorage, sql, addImageRow }
+}
+
 describe("freshness", () => {
   const pair = (id: string, evidenceHash: string) => ({ pageId: id, evidenceHash })
 
@@ -1104,31 +1140,7 @@ describe("freshness", () => {
   })
 
   describe("pageEvidenceHashes", () => {
-    let root: string
-    const LABEL = "book"
-
-    beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), "adt-source-assessment-")) })
-    afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
-
-    const image = (id: string, index: number) =>
-      ({ imageId: `${id}_im00${index}`, pageId: id, buffer: Buffer.from(`${id}-${index}`), format: "png" as const, hash: `${id}-${index}`, width: 200, height: 100, renderMethod: "raster" as const, bounds: { x: 1, y: 2, width: 30, height: 40 } })
-    const extracted = (id: string, pageNumber: number, text: string, renderHash = `render-${id}`) => ({
-      pageId: id, pageNumber, text,
-      pageImage: { imageId: `${id}_page`, pageId: id, buffer: Buffer.from(renderHash), format: "png" as const, hash: renderHash, width: 1200, height: 1600 },
-      images: [image(id, 1), image(id, 2)],
-      positionedText: { drawItems: [], pageWidth: 600, pageHeight: 800, renderWidth: 1200, renderHeight: 1600 },
-    })
-    const withStorage = <T,>(run: (storage: Storage) => T): T => {
-      const storage = createBookStorage(LABEL, root)
-      try { return run(storage) } finally { storage.close() }
-    }
-    const sql = (statement: string, params: Array<string | number | null> = []) => {
-      const db = openBookDb(path.join(root, LABEL, `${LABEL}.db`))
-      try { db.run(statement, params) } finally { db.close() }
-    }
-    const addImageRow = (imageId: string, id: string, source: string) =>
-      sql("INSERT INTO images (image_id, page_id, path, hash, width, height, source, render_method, bounds_x, bounds_y, bounds_w, bounds_h) VALUES (?, ?, ?, ?, 10, 10, ?, NULL, NULL, NULL, NULL, NULL)",
-        [imageId, id, `images/${imageId}.png`, `hash-${imageId}`, source])
+    const { withStorage, sql, addImageRow } = storedBook()
     const hashes = () => withStorage((storage) => pageEvidenceHashes(storage))
     const hashOf = (id: string) => hashes().find((item) => item.pageId === id)?.evidenceHash
 
@@ -1200,6 +1212,154 @@ describe("freshness", () => {
       expect(hashes().map((item) => item.pageId)).toEqual(["pg004005"])
       expect(sourceAssessmentFreshness(before, hashes())).toBe("pages-changed")
       expect(hashOf("pg004")).toBeUndefined()
+    })
+  })
+})
+
+describe("building the input", () => {
+  const { withStorage, addImageRow } = storedBook()
+  const REMOVAL_OFF = { removeWatermarks: false }
+  const REMOVAL_ON = { removeWatermarks: true }
+  const BOUNDS = { x: 1, y: 2, width: 30, height: 40 }
+
+  /** pg004 as an extraction leaves it: the second image is a figure painted first, under the text and the first image. */
+  const pg004 = () => ({
+    ...extracted("pg004", 4, "Text of pg004"),
+    positionedText: {
+      drawItems: [
+        { kind: "image" as const, imageId: "pg004_im002", bounds: BOUNDS, clipPath: "M0 0H30V40Z", blendMode: "multiply", opacity: 0.5 },
+        { kind: "paragraph" as const, textId: "pg004_p000", top: 60, left: 50, lineHeight: 12, segments: [], text: "Hello  big\nworld" },
+        { kind: "image" as const, imageId: "pg004_im001", bounds: BOUNDS },
+      ],
+      pageWidth: 600, pageHeight: 800, renderWidth: 1200, renderHeight: 1600,
+    },
+    extractionDebug: {
+      pageId: "pg004", totalShapes: 9, totalTextShapes: 0, totalVectorShapes: 7, totalImageShapes: 2, backgroundsFiltered: 0,
+      groupsBeforeMerge: 1, groupsAfterMerge: 1, textOnlyGroupsSkipped: 0, tooSmallGroupsSkipped: 0,
+      groups: [{
+        imageId: "pg004_im002", groupIndex: 3, shapeCount: 7, shapes: [], groupBbox: [0, 0, 30, 40] as [number, number, number, number],
+        hasImages: true, hasText: false, hasNonText: true, renderMethod: "raster" as const, renderReason: "test", coveredRasterImageIds: ["pg004_im001"],
+      }],
+    },
+  })
+  const store = (page: ReturnType<typeof pg004>) => withStorage((storage) => {
+    storage.putExtractedPage(page)
+    storage.putNodeData("positioned-text", page.pageId, page.positionedText)
+    storage.putNodeData("extraction-debug", page.pageId, page.extractionDebug)
+  })
+  const fromStorage = (id = "pg004", signals: SourcePageSignals | null = null, extraction = REMOVAL_OFF) =>
+    withStorage((storage) => pageInputFromStorage(storage, id, signals, extraction))
+
+  beforeEach(() => store(pg004()))
+
+  it("builds a page from the rows and nodes extraction stored", () => {
+    expect(fromStorage()).toEqual({
+      pageId: "pg004", pageNumber: 4,
+      textChars: 11, scripts: scriptHistogram("Text of pg004"),
+      textBlocks: [{ x: 50, y: 60, chars: 13 }],
+      pageWidth: 600, pageHeight: 800,
+      images: [
+        { imageId: "pg004_im001", hash: "pg004-1", nativeWidth: 200, nativeHeight: 100, bounds: BOUNDS, renderMethod: "raster", paintOrder: 2, blendMode: null, opacity: null, clipped: false },
+        { imageId: "pg004_im002", hash: "pg004-2", nativeWidth: 200, nativeHeight: 100, bounds: BOUNDS, renderMethod: "raster", paintOrder: 0, blendMode: "multiply", opacity: 0.5, clipped: true },
+      ],
+      figures: [{ imageId: "pg004_im002", groupIndex: 3, bounds: BOUNDS, renderMethod: "raster", coveredRasterImageIds: ["pg004_im001"] }],
+      counters: { vectorShapes: 7, imageShapes: 2 },
+      signals: null,
+      watermark: null,
+    })
+  })
+
+  it("builds the same page from memory and from storage", () => {
+    // The extractor hands the images over in its own order; the stored rows come back by id.
+    const inMemory = { ...pg004(), images: [...pg004().images].reverse() }
+    expect(pageInputFromExtractedPage(inMemory, REMOVAL_OFF)).toEqual(fromStorage())
+  })
+
+  it("reads only the images extraction wrote, and never the page render", () => {
+    const before = fromStorage()
+    addImageRow("pg004_im001_crop_v1", "pg004", "crop")
+    addImageRow("pg004_im001_seg001_v1", "pg004", "segment")
+    addImageRow("pg004_upload1", "pg004", "upload")
+    addImageRow("pg004_im001_tr_fr", "pg004", "translate")
+
+    expect(fromStorage()).toEqual(before)
+    expect(before.images.map((item) => item.imageId)).toEqual(["pg004_im001", "pg004_im002"])
+  })
+
+  it("carries the signals it is given and adds none of its own", () => {
+    expect(fromStorage("pg004", SIGNALS).signals).toEqual(SIGNALS)
+    expect(pageInputFromExtractedPage(pg004(), REMOVAL_OFF).signals).toBeNull()
+  })
+
+  it("records what watermark removal took from the page, and nothing when removal was off", () => {
+    const signature = { text: "DRAFT", bbox: [0, 0, 10, 10] as [number, number, number, number], rotated: true, pagesSeen: 4, pagesSampled: 4 }
+    const stamp = { bbox: [0, 0, 10, 10] as [number, number, number, number], peakOpacity: 0.3, colourFade: 0, overContent: 0, replacesContent: 0, pagesSampled: 4, cleanedImageStrengths: [1, 0.8, 1] }
+    const cleaned = pg004()
+    store({ ...cleaned, extractionDebug: { ...cleaned.extractionDebug, watermarks: [signature, signature], rasterWatermark: stamp } })
+
+    expect(fromStorage("pg004", null, REMOVAL_ON).watermark).toEqual({ textSignatures: 2, cleanedImages: 3 })
+    // Without removal no detection ran, whatever the record holds.
+    expect(fromStorage("pg004", null, REMOVAL_OFF).watermark).toBeNull()
+
+    store(pg004())
+    expect(fromStorage("pg004", null, REMOVAL_ON).watermark).toEqual({ textSignatures: 0, cleanedImages: 0 })
+  })
+
+  it("builds a page that has no positioned text and no debug record", () => {
+    withStorage((storage) => storage.putExtractedPage(extracted("pg009", 9, "")))
+
+    expect(fromStorage("pg009")).toMatchObject({
+      pageId: "pg009", textChars: 0, textBlocks: [], pageWidth: 0, pageHeight: 0, figures: [],
+      counters: { vectorShapes: 0, imageShapes: 0 },
+      images: [{ imageId: "pg009_im001", paintOrder: null, blendMode: null, opacity: null, clipped: false }, { imageId: "pg009_im002" }],
+    })
+  })
+
+  it("refuses a page the book does not have", () => {
+    expect(() => fromStorage("pg404")).toThrow(/pg404/)
+  })
+
+  it("adds each page's fingerprint from storage, and refuses a page without one", () => {
+    const stored = withStorage((storage) => pageEvidenceHashes(storage))
+    const page = fromStorage()
+
+    expect(withStorage((storage) => withEvidenceHashes(storage, [page]))).toEqual([{ ...page, evidenceHash: stored[0].evidenceHash }])
+    expect(() => withStorage((storage) => withEvidenceHashes(storage, [{ ...page, pageId: "pg404" }]))).toThrow(/pg404/)
+  })
+
+  describe("reusableSignals", () => {
+    const OTHER: SourcePageSignals = { ...SIGNALS, inkFraction: 0.7 }
+    /** The latest version: it assessed pg004 and pg005 as they are stored now, pg005 without signals. */
+    const latest = () => withStorage((storage) => {
+      const hashed = withEvidenceHashes(storage, [
+        pageInputFromStorage(storage, "pg004", OTHER, REMOVAL_OFF),
+        pageInputFromStorage(storage, "pg005", null, REMOVAL_OFF),
+      ])
+      return assessSource(input(hashed))
+    })
+    const reusable = (version: SourceAssessment | null) => withStorage((storage) => [...reusableSignals(version, storage)])
+
+    beforeEach(() => withStorage((storage) => storage.putExtractedPage(extracted("pg005", 5, "Text of pg005"))))
+
+    it("AC-43: a Reassess reuses signals only for unchanged pages", () => {
+      const version = latest()
+      expect(reusable(version)).toEqual([["pg004", OTHER]])
+
+      // The page is back under its id with another text: its signals describe another extraction.
+      withStorage((storage) => storage.putExtractedPage(extracted("pg004", 4, "Other text")))
+      expect(reusable(version)).toEqual([])
+    })
+
+    it("AC-43: a page the latest version did not assess, and a book without a version, have no signals to reuse", () => {
+      const version = latest()
+      withStorage((storage) => {
+        storage.putExtractedPage(extracted("pg004005", 4, "Both pages"))
+        storage.deletePage("pg004")
+        storage.deletePage("pg005")
+      })
+
+      expect(reusable(version)).toEqual([])
+      expect(reusable(null)).toEqual([])
     })
   })
 })

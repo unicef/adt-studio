@@ -6,10 +6,11 @@ import { spawnSync } from "node:child_process"
 import { pathToFileURL } from "node:url"
 import { z } from "zod"
 import { createLLMModel, createProviderRegistry } from "@adt/llm"
-import { AppConfig } from "@adt/types"
+import { AppConfig, SourceAssessment } from "@adt/types"
 import { createBookStorage, extractionHash, readExtractionManifest, withBookWriter, assertExtractionReadable } from "@adt/storage"
 import { extractPDF } from "../pdf-extraction.js"
-import { extractionOptionsFromConfig, prepareExtractionAdmission } from "../extraction-admission.js"
+import { assessmentSettingsFromConfig, extractionOptionsFromConfig, prepareExtractionAdmission } from "../extraction-admission.js"
+import { figureExtractionFlags, figureExtractionModeFromFlags } from "../figure-extraction-config.js"
 import { runFullPipeline } from "../pipeline-dag.js"
 
 const root = path.resolve(import.meta.dirname, "../../../..")
@@ -81,6 +82,8 @@ describe("SPEC-0010 extraction admission", { timeout: 30_000 }, () => {
   it("fresh CLI DAG extraction retains book admission and stops before providers after cancellation", async () => {
     const f = fixture()
     f.storage.close()
+    // SPEC-0021: the settings the CLI run hands to the extraction for its source assessment.
+    fs.writeFileSync(path.join(f.bookDir, "config.yaml"), "editing_language: fr\nimage_filters:\n  segmentation: true\n")
     const abort = new AbortController()
     const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Unexpected provider request"))
     const result = await runFullPipeline({ label: "book", booksRoot: f.booksRoot, ...f.options,
@@ -93,6 +96,11 @@ describe("SPEC-0010 extraction admission", { timeout: 30_000 }, () => {
     expect(readExtractionManifest(f.bookDir)?.status).toBe("complete")
     expect(fetch).not.toHaveBeenCalled()
     expect(fs.existsSync(path.join(f.bookDir, ".book-writer.json"))).toBe(false)
+    const reopened = createBookStorage("book", f.booksRoot)
+    try {
+      const assessment = SourceAssessment.parse(reopened.getLatestNodeData("source-assessment", "book")?.data)
+      expect(assessment.settings).toMatchObject({ editingLanguage: "fr", segmentationEnabled: true, startPage: 1, endPage: 1 })
+    } finally { reopened.close() }
   })
 
   it("publishes complete durable provenance and reuses without changing histories, identities, manual content, media or caches", async () => {
@@ -208,6 +216,24 @@ describe("SPEC-0010 extraction admission", { timeout: 30_000 }, () => {
     } finally { f.storage.close() }
   })
 
+  it("SPEC-0021: the assessment's settings are resolved beside the extraction options and are never an extraction input", () => {
+    const config = (extra: object = {}) => AppConfig.parse({ structure_types: {}, role_types: {}, ...extra })
+    expect(assessmentSettingsFromConfig(config())).toEqual({ editingLanguage: null, segmentationEnabled: false })
+    expect(assessmentSettingsFromConfig(config({ editing_language: "pt-BR", image_filters: { segmentation: true } }))).toEqual({ editingLanguage: "pt-BR", segmentationEnabled: true })
+    // The mode an extraction ran with is read back from the flags it recorded.
+    for (const mode of ["off", "auto", "all"] as const) {
+      expect(figureExtractionModeFromFlags(figureExtractionFlags({ figure_extraction_mode: mode }))).toBe(mode)
+    }
+    const f = fixture()
+    try {
+      withBookWriter(f.bookDir, () => {
+        const plain = prepareExtractionAdmission(f.bookDir, f.options).inputs
+        const withSettings = prepareExtractionAdmission(f.bookDir, { ...f.options, assessmentSettings: { editingLanguage: "fr", segmentationEnabled: true } }).inputs
+        expect(withSettings).toEqual(plain)
+      })
+    } finally { f.storage.close() }
+  })
+
   it("retains a failed/cancelled attempt and refuses restart without clearing partial output", async () => {
     const f = fixture()
     const controller = new AbortController()
@@ -243,10 +269,17 @@ describe("SPEC-0010 extraction admission", { timeout: 30_000 }, () => {
     let storageClosed = false
     try {
       await extractPDF(f.options, f.storage, quiet)
+      // SPEC-0021 AC-31 (b): the book has its source assessment (v1) and a later version, as a
+      // Reassess appends it. The byte comparisons below show that a refused rerun keeps both.
+      f.storage.putNodeData("source-assessment", "book", { ...(f.storage.getLatestNodeData("source-assessment", "book")!.data as object), trigger: "reassess" })
+      expect(f.storage.getAllNodeVersions("source-assessment", "book")).toHaveLength(2)
       const before = bytes(f.bookDir)
       const transport = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Provider transport must not run"))
-      await expect(runFullPipeline({ label: "book", booksRoot: f.booksRoot, ...f.options, configPath: path.join(root, "config.yaml"), promptsDir: path.join(root, "prompts"), templatesDir: path.join(root, "templates") })).rejects.toMatchObject({ code: "UNSAFE_RESUME_UNAVAILABLE" })
+      const dag = { label: "book", booksRoot: f.booksRoot, ...f.options, configPath: path.join(root, "config.yaml"), promptsDir: path.join(root, "prompts"), templatesDir: path.join(root, "templates") }
+      await expect(runFullPipeline(dag)).rejects.toMatchObject({ code: "UNSAFE_RESUME_UNAVAILABLE" })
+      await expect(runFullPipeline({ ...dag, endPage: 2 })).rejects.toMatchObject({ code: "EXTRACTION_INPUTS_CHANGED" })
       expect(transport).not.toHaveBeenCalled()
+      expect(bytes(f.bookDir)).toEqual(before)
       // The independent CLI owns its own database admission. Close this test's
       // reader before handing the book to another process, just as an app must.
       f.storage.close()
