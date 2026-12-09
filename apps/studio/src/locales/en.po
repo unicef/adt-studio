@@ -12896,6 +12896,9 @@ msgstr "Sign in"
 msgid "Sign in again"
 msgstr "Sign in again"
 
+msgid "Sign in again above, then try deleting this shared book."
+msgstr "Sign in again above, then try deleting this shared book."
+
 msgid "Sign in at Cloudflare"
 msgstr "Sign in at Cloudflare"
 
@@ -12907,6 +12910,9 @@ msgstr "Sign in outside the app, then Refresh — this screen detects the login 
 
 msgid "Sign in to Cloudflare again"
 msgstr "Sign in to Cloudflare again"
+
+msgid "Sign in to Cloudflare again in Settings, then try again."
+msgstr "Sign in to Cloudflare again in Settings, then try again."
 
 msgid "Sign in with ChatGPT"
 msgstr "Sign in with ChatGPT"
@@ -14701,6 +14707,9 @@ msgstr "This book is a part of a larger book. Its extraction is complete and sta
 msgid "This book is a part. Export it as a <0>Completed Part</0> and send the file back to the coordinator to merge into the source book."
 msgstr "This book is a part. Export it as a <0>Completed Part</0> and send the file back to the coordinator to merge into the source book."
 
+msgid "This book is busy"
+msgstr "This book is busy"
+
 msgid "This book is fully assembled"
 msgstr "This book is fully assembled"
 
@@ -16431,6 +16440,9 @@ msgstr "You want the printed look, with words that work like normal text."
 
 msgid "You're all set"
 msgstr "You're all set"
+
+msgid "You're no longer signed in to Cloudflare"
+msgstr "You're no longer signed in to Cloudflare"
 
 msgid "You're now running ADT Studio {label}"
 msgstr "You're now running ADT Studio {label}"

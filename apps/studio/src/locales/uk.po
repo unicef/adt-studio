@@ -12897,6 +12897,9 @@ msgstr "Увійти"
 msgid "Sign in again"
 msgstr "Увійти знову"
 
+msgid "Sign in again above, then try deleting this shared book."
+msgstr "Увійдіть знову вище, а потім спробуйте видалити цю книгу у спільному доступі."
+
 msgid "Sign in at Cloudflare"
 msgstr "Увійдіть у Cloudflare"
 
@@ -12908,6 +12911,9 @@ msgstr "Увійдіть поза застосунком, а потім нати
 
 msgid "Sign in to Cloudflare again"
 msgstr "Увійдіть у Cloudflare знову"
+
+msgid "Sign in to Cloudflare again in Settings, then try again."
+msgstr "Увійдіть у Cloudflare знову в налаштуваннях, а потім повторіть спробу."
 
 msgid "Sign in with ChatGPT"
 msgstr "Увійти через ChatGPT"
@@ -14702,6 +14708,9 @@ msgstr "Ця книга — частина більшої книги. Її ви�
 msgid "This book is a part. Export it as a <0>Completed Part</0> and send the file back to the coordinator to merge into the source book."
 msgstr "Ця книга — частина. Експортуйте її у форматі <0>«Готова частина»</0> й надішліть файл координатору, щоб об'єднати її з оригінальною книгою."
 
+msgid "This book is busy"
+msgstr "Ця книга зайнята"
+
 msgid "This book is fully assembled"
 msgstr "Цю книгу зібрано повністю"
 
@@ -16432,6 +16441,9 @@ msgstr "Вам потрібен друкований вигляд, але з т�
 
 msgid "You're all set"
 msgstr "Усе готово"
+
+msgid "You're no longer signed in to Cloudflare"
+msgstr "Ви більше не ввійшли в Cloudflare"
 
 msgid "You're now running ADT Studio {label}"
 msgstr "Тепер ви користуєтеся ADT Studio {label}"
