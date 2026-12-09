@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Dices, Pause, Play } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -11,7 +11,11 @@ import { LOOKS } from "./looks"
 import { SpotBubble } from "./SpotBubble"
 import { useJustPicked } from "./useJustPicked"
 import { usePreloadPoses } from "./usePreloadPoses"
+import { SWAP_OUT_MS, useSwap } from "./swap"
 import "./picker.css"
+
+/** Dev builds only: the bar that switches how the card's character changes (see swap.ts). */
+const AdtSwapLab = import.meta.env.DEV ? lazy(() => import("@/lab/AdtSwapLab")) : null
 
 /** How long after the last pick the live region speaks. */
 const ANNOUNCE_MS = 600
@@ -137,6 +141,21 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
   }, [cursorOn])
 
   const fx = pick && !paused ? pick.n : 0
+
+  // The card's character change: the one picked before stays a moment as a still picture while it
+  // leaves, and the new one comes in (how depends on the swap). Off when paused or with reduced motion.
+  const swap = useSwap()
+  const shown = useRef(current)
+  const [leaving, setLeaving] = useState<{ id: AssistantId; n: number; dir: number } | null>(null)
+  useEffect(() => {
+    const before = shown.current
+    shown.current = current
+    if (before === current || !fx || SWAP_OUT_MS[swap] === 0 || reducedMotion()) return
+    setLeaving({ id: before, n: fx, dir: all.indexOf(current) >= all.indexOf(before) ? 1 : -1 })
+    const timer = setTimeout(() => setLeaving(null), SWAP_OUT_MS[swap] + 40)
+    return () => clearTimeout(timer)
+  }, [current, fx, swap, all])
+  const dir = leaving?.dir ?? 1
   return (
     <div
       data-paused={paused || undefined}
@@ -150,7 +169,13 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
         {fx > 0 && <span key={`wipe-${fx}`} aria-hidden className="ap-wipe" />}
         <div className="relative flex min-h-0 w-full flex-1 flex-col items-center justify-center">
           <SpotBubble key={greet.n} words={greet.words} shown={greet.shown} className="mb-2 max-w-[290px]" />
-          <div key={`shake-${fx}`} className={fx > 0 ? "ap-shake" : undefined}>
+          <div data-swap={swap} style={{ "--ap-dir": dir } as CSSProperties} className="ap-stage relative">
+          {leaving && (
+            <div key={`out-${leaving.n}`} aria-hidden className="ap-swap-out absolute inset-0 grid place-items-center">
+              {leaving.id === "orb" ? <Orb size={104} still /> : <StillBuddy id={leaving.id} blink={false} className="size-[170px]" />}
+            </div>
+          )}
+          <div key={`shake-${fx}`} className={fx > 0 ? (swap === "shake" ? "ap-shake" : "ap-swap-in") : undefined}>
             {paused ? (
               <div aria-hidden className="grid size-[170px] place-items-center">
                 {current === "orb" ? <Orb size={104} still /> : <StillBuddy id={current} className="size-full" />}
@@ -158,6 +183,7 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
             ) : (
               <LiveBuddy key={`${current}-${pick?.n ?? 0}`} id={current} size={170} phase={greet.phase} beat={greet.shown} onPoke={greet.poke} />
             )}
+          </div>
           </div>
         </div>
         <div className="relative mt-2 flex flex-col items-center text-center">
@@ -218,7 +244,7 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
                 <span aria-hidden className="ap-tile-edge" />
                 <span aria-hidden className="ap-tile-fill" />
                 <span aria-hidden className="relative grid min-h-0 w-full flex-1 place-items-center">
-                  {id === "orb" ? <span className="grid aspect-square h-full max-h-[78px] place-items-center self-end [--orb:min(44px,80%)]"><Orb still /></span> : <StillBuddy id={id} blink={on} className="aspect-square h-full max-h-[78px] self-end" />}
+                  {id === "orb" ? <span className="grid aspect-square h-full max-h-[78px] place-items-center self-end [--orb:min(44px,80%)]"><Orb still /></span> : <StillBuddy id={id} blink={false} className="pointer-events-none aspect-square h-full max-h-[78px] self-end" />}
                 </span>
                 <span aria-hidden className="ap-tile-name relative mt-1 line-clamp-2 w-full text-center text-[12px] leading-tight text-[var(--ap-fg)]">
                   {name(id)}
@@ -250,6 +276,11 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
       <p aria-live="polite" className="sr-only">
         {said}
       </p>
+      {AdtSwapLab && (
+        <Suspense fallback={null}>
+          <AdtSwapLab />
+        </Suspense>
+      )}
     </div>
   )
 }

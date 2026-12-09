@@ -62,6 +62,39 @@
   80% { transform: translateX(2px); }
 }
 
+/* How the card's character changes on a pick (swap.ts): the old one leaves as a still picture
+   (.ap-swap-out), the new one comes in (.ap-swap-in). --ap-dir is 1 when the pick is later in the
+   roster, -1 when earlier. "shake" uses .ap-shake above instead. */
+.ap-stage[data-swap="flip"] { perspective: 700px; }
+@media (prefers-reduced-motion: no-preference) {
+  .ap-stage[data-swap="pop"] .ap-swap-out { animation: ap-pop-out 200ms ease-in both; }
+  .ap-stage[data-swap="pop"] .ap-swap-in { animation: ap-pop-in 460ms cubic-bezier(0.2, 0.9, 0.3, 1.45) 110ms both; }
+  .ap-stage[data-swap="slide"] .ap-swap-out { animation: ap-slide-out 260ms cubic-bezier(0.5, 0, 0.75, 0) both; }
+  .ap-stage[data-swap="slide"] .ap-swap-in { animation: ap-slide-in 420ms cubic-bezier(0.2, 0.8, 0.25, 1) 90ms both; }
+  .ap-stage[data-swap="drop"] .ap-swap-out { animation: ap-drop-out 220ms ease-in both; }
+  .ap-stage[data-swap="drop"] .ap-swap-in { animation: ap-drop-in 560ms cubic-bezier(0.3, 0.6, 0.3, 1) 120ms both; transform-origin: 50% 100%; }
+  .ap-stage[data-swap="flip"] .ap-swap-out { animation: ap-flip-out 170ms ease-in both; }
+  .ap-stage[data-swap="flip"] .ap-swap-in { animation: ap-flip-in 260ms ease-out 170ms both; }
+  .ap-stage[data-swap="poof"] .ap-swap-out { animation: ap-poof-out 280ms ease-out both; }
+  .ap-stage[data-swap="poof"] .ap-swap-in { animation: ap-poof-in 380ms cubic-bezier(0.2, 0.8, 0.3, 1.2) 140ms both; }
+}
+@keyframes ap-pop-out { to { opacity: 0; transform: scale(0.5); } }
+@keyframes ap-pop-in { from { opacity: 0; transform: scale(0.3); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes ap-slide-out { to { opacity: 0; transform: translateX(calc(var(--ap-dir) * -70%)) rotate(calc(var(--ap-dir) * -10deg)); } }
+@keyframes ap-slide-in { from { opacity: 0; transform: translateX(calc(var(--ap-dir) * 70%)) rotate(calc(var(--ap-dir) * 10deg)); } to { opacity: 1; transform: none; } }
+@keyframes ap-drop-out { to { opacity: 0; transform: translateY(25%) scale(0.85); } }
+@keyframes ap-drop-in {
+  0% { opacity: 0; transform: translateY(-90%); }
+  20% { opacity: 1; }
+  55% { transform: translateY(0) scale(1.1, 0.88); }
+  75% { transform: translateY(-4%) scale(0.96, 1.05); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes ap-flip-out { to { transform: rotateY(90deg); } }
+@keyframes ap-flip-in { from { transform: rotateY(-90deg); } to { transform: none; } }
+@keyframes ap-poof-out { to { opacity: 0; transform: scale(1.25); filter: blur(8px); } }
+@keyframes ap-poof-in { from { opacity: 0; transform: scale(0.8); filter: blur(10px); } to { opacity: 1; transform: none; filter: none; } }
+
 /* Idle motion stops after 5 s; Pause stops everything at once. */
 .ap-root[data-still] .lb-body,
 .ap-root[data-still] .gd-orb,
