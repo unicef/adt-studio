@@ -1,4 +1,4 @@
-import { StrictMode, Suspense, lazy } from "react"
+import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { RouterProvider, createBrowserHistory, createRouter } from "@tanstack/react-router"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
@@ -93,9 +93,6 @@ function PreviewSettingsListener(): null {
 // Apply the user's stored theme and follow the OS while set to "system".
 initTheme()
 
-// Dev-only floating bar to switch ADT's personality on any screen (never in production builds).
-const AgentLab = import.meta.env.DEV ? lazy(() => import("@/lab/AgentLab")) : null
-
 // Dev server: a change that reaches this file (a .po catalog, a module without its own hot-update
 // boundary) runs it again, and a second createRoot on the same element freezes the tab. The second
 // run reloads the page instead.
@@ -116,11 +113,6 @@ function mount() {
             <LiveRegionAnnouncer>
               <CloseGuardProvider>
                 <RouterProvider router={router} />
-                {AgentLab && (
-                  <Suspense fallback={null}>
-                    <AgentLab />
-                  </Suspense>
-                )}
               </CloseGuardProvider>
             </LiveRegionAnnouncer>
           </TooltipProvider>
