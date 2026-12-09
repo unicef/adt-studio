@@ -198,13 +198,13 @@ msgstr "{0, plural, one {# shared book runs an older reader} other {# shared boo
 msgid "{0, plural, one {# stage} other {# stages}}"
 msgstr "{0, plural, one {# stage} other {# stages}}"
 
-#. placeholder {0}: warning.count
-msgid "{0, plural, one {# warning this version of ADT Studio can't show; open the book in a newer version.} other {# warnings this version of ADT Studio can't show; open the book in a newer version.}}"
-msgstr "{0, plural, one {# warning this version of ADT Studio can't show; open the book in a newer version.} other {# warnings this version of ADT Studio can't show; open the book in a newer version.}}"
-
 #. placeholder {0}: strings.length
 msgid "{0, plural, one {# text} other {# texts}}"
 msgstr "{0, plural, one {# text} other {# texts}}"
+
+#. placeholder {0}: warning.count
+msgid "{0, plural, one {# warning this version of ADT Studio can't show; open the book in a newer version.} other {# warnings this version of ADT Studio can't show; open the book in a newer version.}}"
+msgstr "{0, plural, one {# warning this version of ADT Studio can't show; open the book in a newer version.} other {# warnings this version of ADT Studio can't show; open the book in a newer version.}}"
 
 #. placeholder {0}: reader.commentCount
 msgid "{0, plural, one {comment} other {comments}}"
@@ -5562,6 +5562,7 @@ msgstr "Extend"
 
 msgid "Extra high"
 msgstr "Extra high"
+
 msgid "Extra text on quiz pages"
 msgstr "Extra text on quiz pages"
 

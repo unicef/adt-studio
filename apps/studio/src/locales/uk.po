@@ -199,6 +199,10 @@ msgstr "{0, plural, one {# книга у спільному доступі ви�
 msgid "{0, plural, one {# stage} other {# stages}}"
 msgstr "{0, plural, one {# етап} few {# етапи} many {# етапів} other {# етапу}}"
 
+#. placeholder {0}: strings.length
+msgid "{0, plural, one {# text} other {# texts}}"
+msgstr "{0, plural, one {# текст} few {# тексти} many {# текстів} other {# тексту}}"
+
 #. placeholder {0}: warning.count
 msgid "{0, plural, one {# warning this version of ADT Studio can't show; open the book in a newer version.} other {# warnings this version of ADT Studio can't show; open the book in a newer version.}}"
 msgstr "{0, plural, one {Ця версія ADT Studio не може показати # попередження; відкрийте книгу в новішій версії.} few {Ця версія ADT Studio не може показати # попередження; відкрийте книгу в новішій версії.} many {Ця версія ADT Studio не може показати # попереджень; відкрийте книгу в новішій версії.} other {Ця версія ADT Studio не може показати # попередження; відкрийте книгу в новішій версії.}}"
@@ -1744,6 +1748,9 @@ msgstr "Додайте визначення…"
 
 msgid "Add a Google Fonts family"
 msgstr "Додати шрифт із Google Fonts"
+
+msgid "Add a label above the question (optional)"
+msgstr "Додати підпис над запитанням (необов’язково)"
 
 msgid "Add a language to see translations appear here."
 msgstr "Додайте мову, щоб побачити тут переклади."
@@ -5053,6 +5060,9 @@ msgstr "Легке читання"
 msgid "Easy Read adapts the text placed on each page by Storyboard. Finish Storyboard before running this stage."
 msgstr "«Легке читання» адаптує текст, який етап «Розкадрування» розміщує на кожній сторінці. Завершіть розкадрування, перш ніж запускати цей етап."
 
+msgid "Easy Read for text that Studio has no Easy Read for"
+msgstr "Легке читання для тексту, для якого в Studio немає легкого читання"
+
 msgid "Easy Read Preview"
 msgstr "Перегляд легкого читання"
 
@@ -5553,6 +5563,9 @@ msgstr "Подовжити"
 
 msgid "Extra high"
 msgstr "Дуже високий"
+
+msgid "Extra text on quiz pages"
+msgstr "Додатковий текст на сторінках тестів"
 
 msgid "Extract"
 msgstr "Видобування"
@@ -7406,6 +7419,9 @@ msgstr "Р{level}"
 msgid "Label"
 msgstr "Позначка"
 
+msgid "Label above the question"
+msgstr "Підпис над запитанням"
+
 msgid "labeled {printedLabel}"
 msgstr "номер у книзі: {printedLabel}"
 
@@ -9155,6 +9171,9 @@ msgstr "Не згенеровано"
 
 msgid "Not included"
 msgstr "Не включено"
+
+msgid "Not kept:"
+msgstr "Не збережено:"
 
 msgid "Not needed"
 msgstr "Не потрібно"
@@ -12870,6 +12889,9 @@ msgstr "Показати коментарі рецензентів і лише �
 msgid "Show reviewer validation"
 msgstr "Показати перевірку рецензентом"
 
+msgid "Show the list"
+msgstr "Показати список"
+
 msgid "Show unchanged"
 msgstr "Показати незмінене"
 
@@ -13537,6 +13559,9 @@ msgstr "Studio не може зв'язатися з вашим постачал�
 msgid "Studio couldn't open this page right now. Open it in the Storyboard to see it."
 msgstr "Зараз Studio не може відкрити цю сторінку. Відкрийте її на етапі «Розкадрування», щоб побачити."
 
+msgid "Studio has no place for these, so the next export leaves them out. The import still goes ahead."
+msgstr "У Studio для них немає місця, тому наступний експорт їх не включить. Імпорт усе одно буде виконано."
+
 msgid "Style"
 msgstr "Стиль"
 
@@ -13847,6 +13872,9 @@ msgstr "Тут розміри тексту застосовуються одра
 
 msgid "Text sizes saved."
 msgstr "Розміри тексту збережено."
+
+msgid "Text that no page, quiz or glossary uses"
+msgstr "Текст, який не використовує жодна сторінка, тест чи глосарій"
 
 msgid "Text Types"
 msgstr "Типи тексту"
