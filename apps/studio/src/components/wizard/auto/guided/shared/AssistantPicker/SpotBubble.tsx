@@ -1,11 +1,8 @@
 import { cn } from "@/lib/utils"
 
 /**
- * The picker's speech bubble: a white comic bubble with an ink outline and a hard shadow in the
- * personality's colour (--ap-accent on an ancestor). It pops in with each greeting (remount it with
- * a new key), shows typing dots until the first word, then each word bobs in as it's said; the
- * words' space is kept from the start, so the bubble never changes size. The tail is drawn, so it
- * joins the outline. Reduced motion: no pop, no bob, no dots. Styles in picker.css.
+ * The picker's speech bubble; remount it with a new key per greeting. All words keep their space from
+ * the start, so the bubble never resizes. Shadow colour from --ap-accent on an ancestor; styles in picker.css.
  */
 export function SpotBubble({ words, shown, className }: { words: string[]; shown: number; className?: string }) {
   return (

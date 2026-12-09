@@ -8,7 +8,7 @@ export type BuddyMood = "hello" | "reading" | "thinking" | "celebrate"
 
 const MOOD_EXPR: Record<BuddyMood, Record<string, number>> = { hello: EXPR.hello, reading: EXPR.focused, thinking: EXPR.thinking, celebrate: EXPR.joy }
 
-/** How far `head` zooms in at most, where the face lands in the box (0 to 1, from the top; at most HEAD_FACE_LOW, for a tall hat), and the room kept above the hat tip. */
+/** `head` crop: max zoom, face height in the box (0 to 1 from the top; up to HEAD_FACE_LOW for a tall hat), room above the hat tip. */
 const HEAD_ZOOM = 1.75
 const HEAD_FACE_Y = 0.62
 const HEAD_FACE_LOW = 0.7
@@ -17,10 +17,9 @@ const HEAD_TOP = 0.04
 const HEAD_FIT = Math.min(HEAD_ZOOM, ...Object.values(LIVE).map(({ hello: h }) => (HEAD_FACE_LOW - HEAD_TOP) / ((h.y - h.top) / h.size)))
 
 /**
- * A character standing still: its faceless hello painting with the live face drawn on top, holding
- * one expression. It blinks now and then and eases into a new mood (no eye-follow); under reduced motion it holds still. Every place in Add Book that shows the character uses
- * this, so a fix to a face reaches all of them. `head` zooms in on the hat and face, for small avatars.
- * Fills its box; decoration only (aria-hidden).
+ * A character holding one mood: its faceless hello painting with the live face on top. Blinks and eases
+ * between moods (no eye-follow); holds still under reduced motion. `head` crops to the hat and face for
+ * small avatars. Fills its box; decoration only.
  */
 export function StillBuddy({ id, mood = "hello", head = false, talking, blink = true, className, style }: { id: AssistantId; mood?: BuddyMood; head?: boolean; /** Sets `data-talking`, for a talking bob in CSS. */ talking?: boolean; /** Blink now and then (off where many sit together, like the picker roster). */ blink?: boolean; className?: string; style?: CSSProperties }) {
   const svgRef = useRef<SVGSVGElement>(null)
@@ -32,7 +31,6 @@ export function StillBuddy({ id, mood = "hello", head = false, talking, blink = 
   /** Whether the current face has drawn a mood yet (its first one is drawn at once). */
   const drawnRef = useRef(false)
 
-  // One face per character. It blinks now and then and eases between moods; under reduced motion it holds still.
   useEffect(() => {
     const svg = svgRef.current
     if (!svg) return
@@ -59,7 +57,7 @@ export function StillBuddy({ id, mood = "hello", head = false, talking, blink = 
     }
   }, [live])
 
-  // Blink now and then (its own effect, so turning it on or off keeps the face as it is).
+  // Its own effect, so toggling `blink` keeps the face as it is.
   useEffect(() => {
     if (!blink || prefersReducedMotion()) return
     let timer = 0
@@ -77,7 +75,7 @@ export function StillBuddy({ id, mood = "hello", head = false, talking, blink = 
     return () => window.clearTimeout(timer)
   }, [live, blink])
 
-  // The mood: the first one is drawn at once, later ones ease in (or snap, under reduced motion).
+  // The first mood is drawn at once; later ones ease in (or snap, under reduced motion).
   useEffect(() => {
     const f = faceRef.current
     if (!f) return
@@ -94,7 +92,7 @@ export function StillBuddy({ id, mood = "hello", head = false, talking, blink = 
   }, [live, mood])
 
   const { x, y, size, top } = live.hello
-  // Zoom in on the face (the same for everyone); a tall hat moves the face down so its tip stays in the box.
+  // A tall hat moves the face down so its tip stays in the box.
   const zoom = HEAD_FIT
   const faceY = Math.max(HEAD_FACE_Y, HEAD_TOP + ((y - top) / size) * zoom)
   const layer: CSSProperties | undefined = head

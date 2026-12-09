@@ -2,21 +2,15 @@ import { useCallback, useRef, useState } from "react"
 import { setAssistantPrefs, useAssistantPrefs, type AssistantId } from "@/hooks/use-assistant-prefs"
 
 /**
- * A pick the person just made: which assistant, and a count that goes up with every pick. The
- * tile and the preview key their one-off reaction (a hop, sparkles) on
- * `n`, so it plays once per real pick and never on a re-render, on mount, or when the assistant
- * changes some other way (another window, Add Book's top bar).
+ * A pick the person just made. One-off reactions key on `n`, so they play once per real pick and never
+ * on a re-render, on mount, or when the assistant changes elsewhere (another window, Add Book's top bar).
  */
 export interface Pick {
   id: AssistantId
   n: number
 }
 
-/**
- * The pick still in force once the saved assistant is `saved`: none once it changed some other way
- * (another window, Add Book's top bar), so coming back to the same assistant later never replays
- * the cheer.
- */
+/** Drops the pick once the saved assistant changed elsewhere, so returning to it never replays the cheer. */
 export function settlePick(pick: Pick | null, saved: AssistantId): Pick | null {
   return pick && pick.id !== saved ? null : pick
 }

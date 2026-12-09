@@ -70,7 +70,10 @@ export interface LiveChar {
 
 const EYES: [string, string, string] = ["#3a180c", "#2e1209", "#250d05"]
 
-/** Every character's live face, and where it sits on the 768 px faceless hello painting. */
+/**
+ * Every character's live face on its faceless hello painting. Anchors are in painting px (`size`
+ * square): `x`/`y` the face centre, `r` its tilt in degrees, `s` its scale, `eye` the iris radii.
+ */
 export const LIVE: Record<AssistantId, LiveChar> = {
   wizard: { eyes: ["#4a2718", "#432316", "#341709"], hello: { size: 768, top: 253, x: 398, y: 574.4, s: 1.3, r: -8.5, eye: [14.6, 19.3], eyeRot: -3.9 } },
   nerdy: {

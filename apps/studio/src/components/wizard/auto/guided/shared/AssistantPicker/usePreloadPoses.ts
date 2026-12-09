@@ -2,13 +2,11 @@ import { useEffect } from "react"
 import { ASSISTANT_IDS } from "@/hooks/use-assistant-prefs"
 import { livePictures } from "../live/face"
 
-/** Set once the pictures are on their way, so they load once per page load. */
 let preloaded = false
 
 /**
- * Fetches and decodes every character's live-face layers (the faceless painting, and the layer in
- * front of the face) shortly after the picker appears, so a pick swaps characters without a blank
- * frame. Waits for the browser to be idle (or a moment where it can't say), and only once per page load.
+ * Decodes every character's live-face layers when the browser is idle, once per page load, so a pick
+ * swaps characters without a blank frame.
  */
 export function usePreloadPoses() {
   useEffect(() => {

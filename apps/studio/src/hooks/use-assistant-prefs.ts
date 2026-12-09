@@ -1,9 +1,6 @@
 import { useSyncExternalStore } from "react"
 
-/**
- * Which assistant Add Book shows, on this machine: the classic ADT Wizard or another book from the
- * cast (each wears the wizard hat in its own colours). The classic wizard is the default.
- */
+/** Which assistant Add Book shows, saved on this machine. The classic wizard is the default. */
 export const ASSISTANT_IDS = ["wizard", "nerdy", "emo", "rocker", "singer", "skater", "painter", "pirate", "karateka"] as const
 export type AssistantId = (typeof ASSISTANT_IDS)[number]
 
@@ -24,7 +21,7 @@ function read(): AssistantPrefs {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return DEFAULTS
     const parsed = JSON.parse(raw) as { assistant?: unknown }
-    // Anything else (an unknown id, the retired calm light "orb", or the old `serious` switch) falls back to the wizard.
+    // Unknown or retired values (e.g. "orb", the old `serious` flag) fall back to the wizard.
     return isAssistantId(parsed.assistant) ? { assistant: parsed.assistant } : DEFAULTS
   } catch {
     return DEFAULTS

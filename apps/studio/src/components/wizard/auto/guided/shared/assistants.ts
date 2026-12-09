@@ -29,10 +29,8 @@ export const ASSISTANT_OPTIONS: AssistantOption[] = ASSISTANT_IDS.map((id) => ({
 export type AssistantScene = "scan" | "step-read" | "step-check" | "step-create"
 
 /**
- * How a character scans the pages on the reading card. The picture holds the character and its prop; the ray
- * between it and the pages is drawn in code, like the wizard's: a soft cone in the character's colour, with small
- * particles drifting along it. `sparks` glints, `pixels` tiny squares, `notes` music notes, `drops` paint drops
- * in rainbow colours.
+ * How a character scans the pages on the reading card. The picture holds the character and its prop;
+ * the ray (a soft cone with drifting particles) is drawn in code.
  */
 export interface AssistantScan {
   particles: "sparks" | "pixels" | "notes" | "drops"
@@ -45,7 +43,6 @@ export interface AssistantScan {
   tipY: number
 }
 
-/** Each character's scan and step scenes. */
 const SCANS: Record<AssistantId, AssistantScan> = {
   wizard: { particles: "sparks", color: "var(--brand-400)", darkColor: "var(--brand-700)", glint: "#f5b83d", tipY: 0.641 },
   nerdy: { particles: "pixels", color: "#3fbf5a", darkColor: "#5fd47a", glint: "#2fa84a", tipY: 0.558 },
@@ -58,21 +55,16 @@ const SCANS: Record<AssistantId, AssistantScan> = {
   karateka: { particles: "sparks", color: "#d93644", darkColor: "#ff5c66", glint: "#f5c542", tipY: 0.662 },
 }
 
-/** How `id` scans. */
 export function assistantScan(id: AssistantId): AssistantScan {
   return SCANS[id]
 }
 
-/**
- * Where a character's scene lives. The classic wizard keeps today's files; the others sit beside their poses.
- * Each step uses a different prop.
- */
+/** The image for a character's scene. The wizard's files live at the top of /add-book/. */
 export function assistantScene(id: AssistantId, scene: AssistantScene): string {
   if (id === "wizard") return scene === "scan" ? "/add-book/wizard-scan.png" : `/add-book/${scene}-wizard.png`
   return `/add-book/assistants/${id}/${scene}.webp`
 }
 
-/** The picker's entry for `id` (its label and look). */
 export function assistantOption(id: AssistantId): AssistantOption {
   return ASSISTANT_OPTIONS.find((option) => option.id === id) ?? ASSISTANT_OPTIONS[0]
 }

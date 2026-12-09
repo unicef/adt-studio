@@ -8,10 +8,8 @@ import type { OnboardingStepProps } from "../steps"
 const TOKENS = "[--ap-fg:var(--ob-fg)] [--ap-muted:var(--ob-muted)] [--ap-surface:var(--ob-surface)] [--ap-row:var(--ob-row)] [--ap-bg:var(--ob-bg)] [--ap-border:var(--ob-border)] [--ap-border-strong:var(--ob-border-strong)] [--ap-focus:var(--ob-accent)]"
 
 /**
- * "Meet ADT": pick ADT's personality, with the same picker as Settings -> Appearance (AssistantPicker),
- * where it can be changed later. Nothing is required: Continue keeps the classic one. Enter on a
- * focused tile does nothing (the flow's Enter = Continue skips inputs), so arrowing through the
- * roster never jumps a step.
+ * "Meet ADT": the Settings → Appearance picker. Optional: Continue keeps the classic one. The tiles are
+ * inputs, which the flow's Enter-to-Continue skips, so arrowing through the roster never jumps a step.
  */
 export function AssistantScene(_props: OnboardingStepProps) {
   return (

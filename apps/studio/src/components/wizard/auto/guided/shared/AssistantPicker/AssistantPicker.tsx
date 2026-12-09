@@ -16,15 +16,15 @@ import "./picker.css"
 const ANNOUNCE_MS = 600
 /** The card's idle motion (the character breathing) stops this long after a pick. */
 const STILL_MS = 5000
-/** The "Surprise me" roulette: how many tiles the cursor visits, its first step, and how much each step slows. */
+/** "Surprise me": tiles visited, first step (ms), and how much each step slows. */
 const ROLL_STEPS = 10
 const ROLL_FIRST_MS = 40
 const ROLL_SLOW = 1.2
 /** How long the picked-before character stays while it poofs away. */
 const POOF_MS = 280
-/** How long a pick's one-off effects (wipe, poof, sparkles) play; after that, unpausing never replays them. */
+/** How long a pick's one-off effects (wipe, poof, sparkles) play. */
 const FX_MS = 1000
-/** The selection cursor: how far it sits outside the tile, its stroke, corner radius and clipped corner. */
+/** Selection cursor geometry (px): outset from the tile, stroke, corner radius, clipped corner. */
 const PAD = 4
 const STROKE = 3
 const RADIUS = 13
@@ -44,19 +44,12 @@ function cursorPath(w: number, h: number) {
   return `M${s},${s + r} A${r},${r} 0 0 1 ${s + r},${s} L${w - s - c},${s} L${w - s},${s + c} L${w - s},${h - s - r} A${r},${r} 0 0 1 ${w - s - r},${h - s} L${s + r},${h - s} A${r},${r} 0 0 1 ${s},${h - s - r} Z`
 }
 
-
 /**
- * Pick ADT's personality: a card on the left with the picked one big and live (greeting, "Your ADT"
- * over its name on a slanted plate, its vibe, Pause), and a 3×3 roster of clipped-corner tiles on the
- * right, each a native radio, so the arrow keys move between them and pick. Saved on this machine;
- * every Add Book screen follows at once. A thick cursor slides to the pick; the card's colour wipes
- * in, the plate stamps in and the character poofs in. "Surprise me" spins the cursor across the
- * roster, slowing like a wheel, and the pick lands with a burst of sparkles. The one picker for the onboarding's "Meet ADT" step and Settings ->
- * Appearance.
+ * Pick ADT's personality: a live card for the current pick and a 3×3 roster of native radios (arrow
+ * keys move and pick). Used by the onboarding's "Meet ADT" step and Settings → Appearance.
  *
- * A polite live region says the new personality only after a pick, and only once the person stops
- * (ANNOUNCE_MS), so arrowing through the roster isn't read out tile by tile. Looping motion stops
- * after STILL_MS; Pause stops it at once.
+ * The polite live region speaks only once the person stops picking (ANNOUNCE_MS), so arrowing through
+ * the roster isn't read out tile by tile. Looping motion stops after STILL_MS; Pause stops it at once.
  */
 export function AssistantPicker({ heading, footer, className }: { /** Replaces the roster's heading ("Pick ADT's personality"). */ heading?: ReactNode; /** Under the roster. */ footer?: ReactNode; className?: string }) {
   const { t, i18n } = useLingui()
@@ -70,7 +63,6 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
   const name = (id: AssistantId) => i18n._(assistantOption(id).label)
   const accent = LOOKS[current].accent
 
-  // The live region: who was picked, once the person stops picking.
   const picked = pick ? name(pick.id) : null
   const [said, setSaid] = useState("")
   useEffect(() => {
@@ -79,7 +71,6 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
     return () => clearTimeout(timer)
   }, [picked, pick?.n, t])
 
-  // Paused: the character is a still picture and nothing on the card moves.
   const [paused, setPaused] = useState(false)
   const [still, setStill] = useState(false)
   useEffect(() => {
@@ -88,13 +79,11 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
     return () => clearTimeout(timer)
   }, [current, pick?.n, greet.n])
 
-  // The card's tint: the last colour stays under the new one while it wipes in.
+  // The previous colour stays under the new one while it wipes in.
   const [tint, setTint] = useState({ now: accent, under: accent })
   if (tint.now !== accent) setTint({ now: accent, under: tint.now })
 
-  // Surprise me: the cursor spins across the tiles and slows down like a wheel, landing on the pick,
-  // while the card's character hides in a shaking cloud; the pick then poofs in with a burst of
-  // sparkles. Straight to the pick with reduced motion or when paused.
+  // Surprise me: a slowing roulette over the tiles. Straight to the pick with reduced motion or when paused.
   const [rolling, setRolling] = useState<AssistantId | null>(null)
   const [burst, setBurst] = useState(0)
   const rollTimers = useRef<ReturnType<typeof setTimeout>[]>([])
@@ -126,7 +115,7 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
         setBurst((b) => b + 1)
         choose(target)
       }, at),
-      // The sparkles go once they've played, so a later pick (or Pause → Play) never replays them.
+      // Clear the sparkles once played, so Pause → Play never replays them.
       setTimeout(() => setBurst(0), at + FX_MS),
     )
   }
@@ -140,7 +129,7 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
     choose(id)
   }
 
-  // The cursor follows the rolling tile, else the pick. It is measured from the tile, and re-measured on resize.
+  // Measured from the tile (not computed from the grid), and re-measured on resize.
   const cursorOn = rolling ?? current
   const gridRef = useRef<HTMLDivElement>(null)
   const tiles = useRef(new Map<AssistantId, HTMLLabelElement>())
@@ -170,9 +159,8 @@ export function AssistantPicker({ heading, footer, className }: { /** Replaces t
   }, [pickN])
   const fx = pickN && pickN !== settled && !paused ? pickN : 0
 
-  // The card's character change: the one picked before stays a moment as a still picture and poofs
-  // away (blurs, grows, fades) while the new one comes into focus. Off when paused or with reduced motion.
-  // Worked out during render (like the tint), so no frame shows the stage empty.
+  // The previous character poofs away while the new one comes in. Set during render (like the tint),
+  // so no frame shows the stage empty.
   const [shownId, setShownId] = useState(current)
   const [leaving, setLeaving] = useState<{ id: AssistantId; n: number } | null>(null)
   if (shownId !== current) {
