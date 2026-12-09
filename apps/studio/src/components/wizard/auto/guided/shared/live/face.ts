@@ -78,7 +78,8 @@ export const LIVE: Record<AssistantId, LiveChar> = {
     eyes: EYES,
     hello: { size: 768, top: 208, x: 414.8, y: 550.1, s: 1.3, r: -1.9, eye: [14.6, 20.2], mouthDy: 12, mouthS: 0.85, browDy: 3, cheekDy: -2.5, glassesAt: { x: 1.9, y: -6.1, r: -0.9, gap: 59.2, lens: 46.9, arm: 9 } },
   },
-  emo: { lashes: true, hideEye: 1, eyes: EYES, front: true, hello: { size: 768, top: 268, x: 417.9, y: 576.9, s: 1.3, r: 4.2, eye: [16, 20.5] } },
+  // Emo: the mouth sits a little left of centre so its corner never runs under the fringe (joy, giggle).
+  emo: { lashes: true, hideEye: 1, eyes: EYES, front: true, hello: { size: 768, top: 268, x: 417.9, y: 576.9, s: 1.3, r: 4.2, eye: [16, 20.5], mouthDx: -6 } },
   rocker: { eyes: EYES, front: true, hello: { size: 768, top: 201, x: 377.3, y: 502.2, s: 1.3, r: 0.7, eye: [17.4, 21.4] } },
   singer: { eyes: EYES, hello: { size: 768, top: 254, x: 407.2, y: 545.3, s: 1.3, r: -6.4, eye: [16.5, 21.5] } },
   skater: { eyes: EYES, hello: { size: 768, top: 214, x: 416.1, y: 547.9, s: 1.3, r: -8.7, eye: [16.5, 21.5] } },
