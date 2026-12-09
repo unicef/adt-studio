@@ -41,11 +41,6 @@ export interface PoseAnchor {
   size: number
   /** The painting's top edge (the hat tip), in px: head crops keep it in view. */
   top: number
-  /**
-   * Its own head crop (small avatars), for a character whose hat, raised hand or props are wider than the
-   * shared zoom allows: how far it zooms in, and the x (px) the crop centres on (else the face).
-   */
-  head?: { zoom: number; x?: number }
   x: number
   y: number
   s: number
@@ -85,10 +80,10 @@ export const LIVE: Record<Exclude<AssistantId, "orb">, LiveChar> = {
   },
   emo: { lashes: true, hideEye: 1, eyes: EYES, front: true, hello: { size: 768, top: 268, x: 417.9, y: 576.9, s: 1.3, r: 4.2, eye: [16, 20.5] } },
   rocker: { eyes: EYES, front: true, hello: { size: 768, top: 201, x: 377.3, y: 502.2, s: 1.3, r: 0.7, eye: [17.4, 21.4] } },
-  singer: { eyes: EYES, hello: { size: 768, top: 295, head: { zoom: 1.7, x: 384 }, x: 399.7, y: 519.4, s: 0.968, r: -8.5, eye: [16.3, 21.3] } },
-  skater: { eyes: EYES, hello: { size: 768, top: 297, head: { zoom: 1.75, x: 378 }, x: 397.3, y: 511.4, s: 0.846, r: -4.8, eye: [19.7, 23.4] } },
-  painter: { eyes: EYES, front: true, hello: { size: 768, top: 283, head: { zoom: 1.65, x: 380 }, x: 396.3, y: 515.5, s: 0.977, r: -4.2, eye: [19.2, 22.9] } },
-  pirate: { eyes: EYES, hello: { size: 768, top: 285, head: { zoom: 1.5, x: 380 }, x: 424.9, y: 522.4, s: 0.83, r: -4.5, eye: [18.1, 23.8] } },
+  singer: { eyes: EYES, hello: { size: 768, top: 254, x: 407.2, y: 545.3, s: 1.3, r: -6.4, eye: [16.5, 21.5] } },
+  skater: { eyes: EYES, hello: { size: 768, top: 214, x: 416.1, y: 547.9, s: 1.3, r: -8.7, eye: [16.5, 21.5] } },
+  painter: { eyes: EYES, hello: { size: 768, top: 247, x: 405.6, y: 527, s: 1.3, r: 0.6, eye: [16.5, 21.5] } },
+  pirate: { eyes: EYES, hello: { size: 768, top: 214, x: 415.1, y: 528.0, s: 1.3, r: -4, eye: [16.5, 21.5] } },
 }
 
 const C = { eye: "#432316", pupil: "#2c1309", brow: "#38180d", mouth: "#432316", tongue: "#f98e6a", cheek: "#f5c3a3", hl: "#fffdf6", frame: "#1f1b1a" }
