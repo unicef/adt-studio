@@ -80,7 +80,7 @@ export const LIVE: Record<AssistantId, LiveChar> = {
   },
   // Emo: the mouth sits a little left of centre so its corner never runs under the fringe (joy, giggle).
   emo: { lashes: true, hideEye: 1, eyes: EYES, front: true, hello: { size: 768, top: 268, x: 417.9, y: 576.9, s: 1.3, r: 4.2, eye: [16, 20.5], mouthDx: -6 } },
-  rocker: { eyes: EYES, front: true, hello: { size: 768, top: 201, x: 377.3, y: 502.2, s: 1.3, r: 0.7, eye: [17.4, 21.4] } },
+  rocker: { eyes: EYES, hello: { size: 768, top: 201, x: 377.3, y: 502.2, s: 1.3, r: 0.7, eye: [17.4, 21.4] } },
   singer: { eyes: EYES, hello: { size: 768, top: 254, x: 407.2, y: 545.3, s: 1.3, r: -6.4, eye: [16.5, 21.5] } },
   skater: { eyes: EYES, hello: { size: 768, top: 214, x: 416.1, y: 547.9, s: 1.3, r: -8.7, eye: [16.5, 21.5] } },
   painter: { eyes: EYES, hello: { size: 768, top: 247, x: 405.6, y: 527, s: 1.3, r: 0.6, eye: [16.5, 21.5] } },
