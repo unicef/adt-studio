@@ -62,7 +62,7 @@ export function ReadingCard({ file, pageCount, done = false }: { file: File | nu
           <span
             aria-hidden
             className="scan-beam relative -ml-1.5 mr-1.5 h-[76px] w-[26px] shrink-0 sm:mr-2 sm:h-[112px] sm:w-[64px]"
-            style={scan ? ({ "--scan-c": scan.color, "--scan-c-dark": scan.darkColor, "--scan-glint": scan.glint, "--scan-y": `${scan.tipY * 100}%`, ...(scan.softStart ? { "--scan-start": "0%", "--scan-full": "14%" } : {}) } as CSSProperties) : undefined}
+            style={scan ? ({ "--scan-c": scan.color, "--scan-c-dark": scan.darkColor, "--scan-glint": scan.glint, "--scan-y": `${scan.tipY * 100}%` } as CSSProperties) : undefined}
           >
             <span className="scan-beam-cone" />
             {!serious && [0, 1, 2].map((i) => (
