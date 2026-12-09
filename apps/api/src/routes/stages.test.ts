@@ -3,11 +3,17 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import fs from "node:fs"
 import path from "node:path"
 import os from "node:os"
-import { createBookStorage } from "@adt/storage"
+import { createBookStorage, openBookDb } from "@adt/storage"
 import type { Storage } from "@adt/storage"
 import { formatSectionId, parseVoiceSlotEntryId } from "@adt/types"
-import { retireSectionIdsForClearedSectioning, makeBeforeRun } from "./stages.js"
-import { writeAssessment } from "../services/__tests__/source-assessment-fixtures.js"
+import { Hono } from "hono"
+import { sourceAssessmentWarning } from "@adt/pipeline"
+import { retireSectionIdsForClearedSectioning, makeBeforeRun, createStageRoutes } from "./stages.js"
+import { extractedPage, sourcePageId, writeAssessment } from "../services/__tests__/source-assessment-fixtures.js"
+import { createBookEventBus } from "../services/book-event-bus.js"
+import { createPageErrorDecisions } from "../services/page-error-decisions.js"
+import type { StageService } from "../services/stage-service.js"
+import { ADT_IMPORT_CURRENT_FILE } from "../services/adt-import/source.js"
 
 /** Explicit source retirement retains uploads. Ordinary Sectioning preparation
  * now preserves the selected source and reconciles stable IDs at publication. */
@@ -579,5 +585,147 @@ describe("retireSectionIdsForClearedSectioning", () => {
 
     expect(retired.videos).toBe(1)
     expect(sectionIdsByVideo().get("vid-1")).toBeNull()
+  })
+})
+
+/** SPEC-0021 PR 4c: the `extract` step's warning in `GET step-status` is derived
+ * from the latest source assessment on every read and is never stored. */
+describe("GET step-status: the derived source-assessment warning", () => {
+  let booksDir: string
+  let configPath: string
+  const label = "assessed-book"
+
+  beforeEach(() => {
+    booksDir = fs.mkdtempSync(path.join(os.tmpdir(), "stages-source-assessment-"))
+    configPath = path.join(booksDir, "global-config.yaml")
+    fs.writeFileSync(configPath, "structure_types: {}\nrole_types: {}\n")
+  })
+  afterEach(() => fs.rmSync(booksDir, { recursive: true, force: true }))
+
+  const withStorage = <T,>(run: (storage: Storage) => T): T => {
+    const storage = createBookStorage(label, booksDir)
+    try { return run(storage) } finally { storage.close() }
+  }
+  /** Three stored pages; page 2 has no text layer unless `clean`. */
+  const seed = (options: { clean?: boolean; extract?: "done" | "running" | "none" } = {}) => withStorage((storage) => {
+    storage.putExtractedPage(extractedPage(1))
+    storage.putExtractedPage(options.clean ? extractedPage(2) : extractedPage(2, ""))
+    storage.putExtractedPage(extractedPage(3))
+    if ((options.extract ?? "done") === "done") storage.markStepCompleted("extract")
+    if (options.extract === "running") storage.markStepStarted("extract")
+  })
+  const stepStatus = async () => {
+    const bus = createBookEventBus()
+    const service: StageService = { getStatus: () => ({ active: null, queue: [] }), getQueuedStages: () => [], startStageRun: () => ({ status: "started", id: "unused" }) } as unknown as StageService
+    const app = new Hono().route("/", createStageRoutes(service, bus, createPageErrorDecisions(bus), booksDir, "", "", configPath))
+    const response = await app.request(`/books/${label}/step-status`)
+    expect(response.status).toBe(200)
+    return await response.json() as { steps: Record<string, string>; stepWarnings: Record<string, unknown[]> | null; stepWarningSources: Record<string, string> | null }
+  }
+  const storedExtractRow = () => withStorage((storage) => storage.getStepRuns().find((run) => run.step === "extract"))
+  /** The step's row as the database holds it, completion stamp and envelope included. */
+  const rawExtractRow = () => {
+    const db = openBookDb(path.join(booksDir, label, `${label}.db`))
+    try { return db.all("SELECT status, completed_at, message, warnings FROM step_runs WHERE step = 'extract'")[0] } finally { db.close() }
+  }
+
+  it("AC-11: extract step warning appears only with warning or critical findings or partial coverage", async () => {
+    seed()
+    // No assessment: nothing is derived.
+    expect((await stepStatus()).stepWarnings).toBeNull()
+
+    // Findings: the counts of the latest version.
+    const first = withStorage((storage) => writeAssessment(storage))
+    const expected = sourceAssessmentWarning(first.assessment)
+    expect(expected).toMatchObject({ kind: "source-assessment", incompletePages: 0 })
+    expect(first.assessment.summary.counts.warning + first.assessment.summary.counts.critical).toBeGreaterThan(0)
+    const before = rawExtractRow()
+    const status = await stepStatus()
+    expect(status.stepWarnings).toEqual({ extract: [expected] })
+    // The step itself recorded no warning: this app completed it.
+    expect(status.stepWarningSources).toEqual({ extract: "recorded" })
+    // Never stored: the step's row is as the run left it, completion stamp included.
+    expect(storedExtractRow()).toMatchObject({ status: "done", warnings: null })
+    expect(storedExtractRow()?.message ?? null).toBeNull()
+    expect(rawExtractRow()).toEqual(before)
+  })
+
+  it("AC-32: partial coverage with zero findings is amber everywhere and exits 0 (the step warning)", async () => {
+    seed({ clean: true })
+    withStorage((storage) => writeAssessment(storage, { signals: null }))
+    expect((await stepStatus()).stepWarnings).toEqual({ extract: [{ kind: "source-assessment", warning: 0, critical: 0, incompletePages: 3 }] })
+
+    // The same book assessed in full has nothing to warn about: a plain green pill.
+    withStorage((storage) => writeAssessment(storage))
+    expect((await stepStatus()).stepWarnings).toBeNull()
+  })
+
+  it("AC-25: GET step-status follows the latest assessment version", async () => {
+    seed()
+    const first = withStorage((storage) => writeAssessment(storage))
+    expect((await stepStatus()).stepWarnings).toEqual({ extract: [sourceAssessmentWarning(first.assessment)] })
+
+    const second = withStorage((storage) => writeAssessment(storage, { signals: null }))
+    expect(sourceAssessmentWarning(second.assessment)).not.toEqual(sourceAssessmentWarning(first.assessment))
+    expect((await stepStatus()).stepWarnings).toEqual({ extract: [sourceAssessmentWarning(second.assessment)] })
+  })
+
+  it("AC-43: an assessment of pages the book no longer has is never shown as current (the step warning)", async () => {
+    seed()
+    withStorage((storage) => writeAssessment(storage))
+    withStorage((storage) => storage.deletePage(sourcePageId(3)))
+
+    // The outdated marker in place of the counts, so the pill is amber and names no number from that version.
+    expect((await stepStatus()).stepWarnings).toEqual({ extract: [{ kind: "source-assessment-outdated" }] })
+
+    // A version built from the stored pages brings the counts back.
+    const second = withStorage((storage) => writeAssessment(storage))
+    expect((await stepStatus()).stepWarnings).toEqual({ extract: [sourceAssessmentWarning(second.assessment)] })
+  })
+
+  it("derives nothing for an extract step that is not done, and never fails on a node it cannot use", async () => {
+    seed({ extract: "running" })
+    withStorage((storage) => writeAssessment(storage))
+    expect((await stepStatus())).toMatchObject({ steps: { extract: "running" }, stepWarnings: null })
+
+    withStorage((storage) => {
+      storage.markStepCompleted("extract")
+      storage.putNodeData("source-assessment", "book", { schemaVersion: 1, summary: {} })
+    })
+    expect((await stepStatus())).toMatchObject({ steps: { extract: "done" }, stepWarnings: null })
+  })
+
+  it("derives nothing for a book whose working source is an imported ADT bundle", async () => {
+    seed()
+    const first = withStorage((storage) => writeAssessment(storage))
+    expect((await stepStatus()).stepWarnings).toEqual({ extract: [sourceAssessmentWarning(first.assessment)] })
+
+    // An imported revision drives the book now: no panel, no badge and no pill warning (decision 21).
+    fs.writeFileSync(path.join(booksDir, label, ADT_IMPORT_CURRENT_FILE), "{}")
+    expect((await stepStatus()).stepWarnings).toBeNull()
+  })
+
+  it("adds the derived warning after the warnings the step recorded", async () => {
+    seed({ extract: "none" })
+    const first = withStorage((storage) => writeAssessment(storage))
+    const recorded = { kind: "pages-skipped" as const, count: 1, pageIds: [sourcePageId(2)] }
+    withStorage((storage) => storage.markStepCompleted("extract", "1 page skipped", [recorded]))
+
+    const status = await stepStatus()
+    expect(status.stepWarningSources).toEqual({ extract: "recorded" })
+    expect(status.stepWarnings).toEqual({ extract: [recorded, sourceAssessmentWarning(first.assessment)] })
+  })
+
+  it("adds the derived warning to a step an older app completed", async () => {
+    seed({ extract: "none" })
+    const first = withStorage((storage) => writeAssessment(storage))
+    // An older app's completion: no envelope in the row.
+    withStorage((storage) => storage.markStepCompleted("extract"))
+    const db = openBookDb(path.join(booksDir, label, `${label}.db`))
+    try { db.run("UPDATE step_runs SET warnings = NULL WHERE step = 'extract'") } finally { db.close() }
+
+    const status = await stepStatus()
+    expect(status.stepWarningSources).toEqual({ extract: "legacy" })
+    expect(status.stepWarnings).toEqual({ extract: [sourceAssessmentWarning(first.assessment)] })
   })
 })

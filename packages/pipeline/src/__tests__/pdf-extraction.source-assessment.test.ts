@@ -5,7 +5,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 vi.mock("../source-assessment.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../source-assessment.js")>()
-  return { ...actual, pageInputFromExtractedPage: vi.fn(actual.pageInputFromExtractedPage) }
+  return {
+    ...actual,
+    pageInputFromExtractedPage: vi.fn(actual.pageInputFromExtractedPage),
+    sourceAssessmentWarning: vi.fn(actual.sourceAssessmentWarning),
+  }
 })
 
 // The fixture's first pages are not a spread. One suggestion is planted, so the
@@ -27,8 +31,10 @@ import {
   pageInputFromStorage,
   reusableSignals,
   sourceAssessmentFreshness,
+  sourceAssessmentWarning,
   withEvidenceHashes,
 } from "../source-assessment.js"
+import { formatStepWarnings } from "../step-warnings.js"
 import type { SpreadSuggestion } from "../spread-detection.js"
 
 /**
@@ -48,6 +54,7 @@ afterAll(() => {
   for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true })
 })
 afterEach(() => { collect.mockClear() })
+const completion = (b: Book) => b.events.find((event) => event.type === "step-complete" && event.step === "extract")
 
 interface Book { dir: string; storage: Storage; events: ProgressEvent[]; extract(options?: Partial<ExtractOptions>): Promise<"extracted" | "reused"> }
 /** A new, empty book. `onEvent` sees each progress event as the run emits it. */
@@ -101,6 +108,21 @@ describe("the assessment an Extract run writes", { timeout: 120_000 }, () => {
       // Written inside the attempt, before Extract reports that it completed.
       expect(eventTypes(b)).toEqual(["step-start", "step-complete"])
       expect(writtenBeforeCompletion).toBe(true)
+    })
+
+    it("AC-11: extract step warning appears only with warning or critical findings or partial coverage", async () => {
+      // No extraction records signals yet, so the fixture's assessment is partial and has a warning.
+      const node = latest(b)
+      const warning = { kind: "source-assessment", warning: node.summary.counts.warning, critical: node.summary.counts.critical, incompletePages: 3 }
+      expect(node.summary.coverage).toBe("partial")
+      expect(completion(b)).toEqual({ type: "step-complete", step: "extract", warnings: [warning], message: formatStepWarnings([warning as never]) })
+
+      // An assessment with nothing to warn about: the event is the plain one.
+      vi.mocked(sourceAssessmentWarning).mockReturnValueOnce(undefined)
+      const clean = book()
+      expect(await clean.extract()).toBe("extracted")
+      expect(versions(clean)).toHaveLength(1)
+      expect(completion(clean)).toEqual({ type: "step-complete", step: "extract" })
     })
 
     it("AC-1: records the PDF, the settings the extraction ran with and each page's fingerprint", () => {
@@ -219,6 +241,8 @@ describe("the assessment an Extract run writes", { timeout: 120_000 }, () => {
       expect(manifest.status).toBe("complete")
       expect(manifest).toEqual(expected)
       expect(eventTypes(b)).toEqual(["step-start", "step-complete"])
+      // Without an assessment the step completes without a warning.
+      expect(completion(b)).toEqual({ type: "step-complete", step: "extract" })
       expect(pageIds(b)).toEqual(PAGE_IDS)
       expect(versions(b)).toEqual([])
       expect(b.storage.getLatestNodeData("source-assessment", "book")).toBeNull()
