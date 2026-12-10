@@ -324,6 +324,24 @@ describe("web rendering reading-order prompts", () => {
     })
   }
 
+  it("web_generation_html asks for one figure/figcaption per captioned image (#495)", async () => {
+    const messages = await promptEngine.renderPrompt("web_generation_html", generationContext())
+    const prompt = messages.map(messageText).join("\n")
+
+    expect(prompt).toContain("wrap both in ONE `<figure>`")
+    expect(prompt).toContain("Never copy a printed caption into the image's `alt` attribute")
+  })
+
+  it("image_captioning tells the model not to repeat a printed caption (#495)", async () => {
+    const messages = await promptEngine.renderPrompt("image_captioning", {
+      language: "English", language_code: "en", grade_level: "", user_instructions: "", images: [],
+    })
+    const prompt = messages.map(messageText).join("\n")
+
+    expect(prompt).toContain("Do NOT repeat or paraphrase the printed caption")
+    expect(prompt).toContain("keep your caption minimal")
+  })
+
   it("requires visual review to preserve usable exercise controls", async () => {
     const messages = await promptEngine.renderPrompt("visual_review", {
       nodes: [{ node_id: "q1", role: "activity_question", text: "Name the animal." }],
