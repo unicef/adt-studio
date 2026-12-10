@@ -1,8 +1,8 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { ChevronDown, ChevronRight, Loader2, RefreshCw } from "lucide-react"
 import { Plural, Trans, useLingui } from "@lingui/react/macro"
-import type { SourceAssessment, SourceReadiness, TextProfile } from "@adt/types"
-import { cn } from "@/lib/utils"
+import type { SourceAssessment, SourceReadiness, SourceSeverity, TextProfile } from "@adt/types"
+import { cn, scrollBehavior } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { SummaryCard } from "@/components/validation/shared/SummaryCard"
 import { useBook } from "@/hooks/use-books"
@@ -204,8 +204,24 @@ function Assessed({
   assessment: SourceAssessment
   confirmedNoTextPages: number
 } & Pick<React.ComponentProps<typeof SourceFindingRow>, "extractRerun" | "isPart" | "pageLabel" | "onOpenPage" | "onShowSpreads">) {
-  const { i18n } = useLingui()
+  const { t, i18n } = useLingui()
   const { summary, findings } = assessment
+  const groups = groupFindings(findings)
+  const listRef = useRef<HTMLUListElement>(null)
+  /**
+   * A severity card leads to the rows of its severity: the first of them comes
+   * into view and takes the focus, so the keyboard continues from there. The
+   * rows are sorted by severity, so the others follow it.
+   */
+  const goTo = (severity: SourceSeverity) => {
+    if (!groups.some((group) => group.severity === severity)) return undefined
+    return () => {
+      const row = listRef.current?.querySelector<HTMLElement>(`[data-source-finding-severity="${severity}"]`)
+      row?.scrollIntoView({ behavior: scrollBehavior(), block: "start" })
+      row?.focus({ preventScroll: true })
+    }
+  }
+  const goToTitle = t`Go to these findings`
   const incompleteKinds = [...new Set(summary.incomplete.map((entry) => entry.kind))]
     .map((kind) => describeSourceFinding({ kind, params: {} }, i18n).title)
   return (
@@ -215,9 +231,9 @@ function Assessed({
       </p>
 
       <div className="flex flex-wrap gap-2">
-        <SummaryCard label={<Trans>Critical</Trans>} value={summary.counts.critical} tone={summary.counts.critical > 0 ? "error" : "default"} />
-        <SummaryCard label={<Trans>Warning</Trans>} value={summary.counts.warning} tone={summary.counts.warning > 0 ? "warning" : "default"} />
-        <SummaryCard label={<Trans>Info</Trans>} value={summary.counts.info} />
+        <SummaryCard label={<Trans>Critical</Trans>} value={summary.counts.critical} tone={summary.counts.critical > 0 ? "error" : "default"} onClick={goTo("critical")} title={goToTitle} />
+        <SummaryCard label={<Trans>Warning</Trans>} value={summary.counts.warning} tone={summary.counts.warning > 0 ? "warning" : "default"} onClick={goTo("warning")} title={goToTitle} />
+        <SummaryCard label={<Trans>Info</Trans>} value={summary.counts.info} onClick={goTo("info")} title={goToTitle} />
         <SummaryCard label={<Trans>Pages with text in the PDF</Trans>} value={`${summary.pagesWithText}/${summary.pageCount}`} />
         <div className="min-w-[7rem] rounded-lg border-2 bg-card px-3 py-2">
           <div className="text-[11px] text-muted-foreground"><Trans>Text in the PDF</Trans></div>
@@ -238,8 +254,8 @@ function Assessed({
       {findings.length === 0 ? (
         <p className="text-xs text-muted-foreground"><Trans>The assessment found nothing to report.</Trans></p>
       ) : (
-        <ul className="flex flex-col gap-2">
-          {groupFindings(findings).map((group) => (
+        <ul ref={listRef} className="flex flex-col gap-2">
+          {groups.map((group) => (
             <SourceFindingRow
               key={group.key}
               bookLabel={bookLabel}

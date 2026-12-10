@@ -66,7 +66,13 @@ export function SourceFindingRow({
   const pageCount = group.pageIds.length
 
   return (
-    <li data-source-finding={group.kind} className="overflow-hidden rounded-lg border bg-card">
+    // Focusable from code only: a severity card of the panel moves the focus here.
+    <li
+      data-source-finding={group.kind}
+      data-source-finding-severity={group.severity}
+      tabIndex={-1}
+      className="scroll-mt-4 overflow-hidden rounded-lg border bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
       <div className="border-b bg-muted/50 px-3 py-2.5">
         <div className="flex items-start gap-2">
           <SourceSeverityChip severity={group.severity} />

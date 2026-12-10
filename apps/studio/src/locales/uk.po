@@ -6464,6 +6464,9 @@ msgstr "Перейти до етапу «Розкадрування»"
 msgid "Go to the spread review"
 msgstr "Перейти до перегляду розворотів"
 
+msgid "Go to these findings"
+msgstr "Перейти до цих зауважень"
+
 msgid "Good afternoon"
 msgstr "Добрий день"
 

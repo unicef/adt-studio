@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from "react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { SOURCE_FINDING_KINDS, type ExtractRerunStatus, type SourceAssessment, type SourceFinding, type SourceRecommendation } from "@adt/types"
 import type { SourceAssessmentResponse } from "@/api/client"
@@ -82,6 +82,11 @@ const rerun = (over: Partial<ExtractRerunStatus>): ExtractRerunStatus => ({ acti
 
 const onOpenPage = vi.fn()
 const onShowSpreads = vi.fn()
+// jsdom has neither: a severity card scrolls to its rows, smoothly unless the system asks for less motion.
+const scrollIntoView = vi.fn()
+Element.prototype.scrollIntoView = scrollIntoView
+const reducedMotion = (matches: boolean) => { window.matchMedia = (() => ({ matches })) as unknown as typeof window.matchMedia }
+reducedMotion(false)
 function show(value: SourceAssessmentResponse, props: { confirmedNoTextPages?: number } = {}) {
   state.read = value
   const { container } = render(<SourceQualityPanel bookLabel="my-book" onOpenPage={onOpenPage} onShowSpreads={onShowSpreads} {...props} />)
@@ -177,6 +182,62 @@ describe("SourceQualityPanel", () => {
     ])))
     fireEvent.click(within(bare.row("raster-overlay-split")).getByRole("button", { name: "Open Page 5" }))
     expect(onOpenPage).toHaveBeenLastCalledWith("pg005")
+  })
+
+  describe("the severity cards", () => {
+    const mixed = () => [
+      finding("optional-content", { severity: "info" }),
+      finding("raster-tiles", { pageIds: ["pg004"] }),
+      finding("text-layer-empty", { severity: "critical", pageIds: ["pg004"] }),
+      finding("watermark-detected"),
+    ]
+    const card = (name: RegExp) => screen.queryByRole("button", { name })
+
+    beforeEach(() => reducedMotion(false))
+
+    it("a card with findings is a button that moves the view and the focus to the first row of its severity", () => {
+      const { rows } = show(read(assessment(mixed())))
+      expect(rows().map((row) => row.dataset.sourceFinding)).toEqual(["text-layer-empty", "raster-tiles", "watermark-detected", "optional-content"])
+
+      const warning = card(/^Warning/)!
+      expect(warning.tagName).toBe("BUTTON")
+      expect(warning.getAttribute("title")).toBe("Go to these findings")
+      fireEvent.click(warning)
+      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+      expect(scrollIntoView.mock.contexts[0]).toBe(rows()[1])
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" })
+      expect(document.activeElement).toBe(rows()[1])
+
+      fireEvent.click(card(/^Info/)!)
+      expect(scrollIntoView.mock.contexts[1]).toBe(rows()[3])
+      expect(document.activeElement).toBe(rows()[3])
+
+      fireEvent.click(card(/^Critical/)!)
+      expect(scrollIntoView.mock.contexts[2]).toBe(rows()[0])
+      expect(document.activeElement).toBe(rows()[0])
+    })
+
+    it("the view jumps without animation when the system asks for reduced motion", () => {
+      reducedMotion(true)
+      show(read(assessment(mixed())))
+      fireEvent.click(card(/^Warning/)!)
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "auto", block: "start" })
+    })
+
+    it("a card with no row to go to is not a button, and neither are the other cards", () => {
+      // The default counts say 4 info findings; what counts is whether a row is there.
+      show(read(assessment([finding("raster-tiles")])))
+      expect(card(/^Warning/)).toBeTruthy()
+      expect(card(/^Critical/)).toBeNull()
+      expect(card(/^Info/)).toBeNull()
+      expect(card(/Pages with text/)).toBeNull()
+      expect(screen.getByText("Critical")).toBeTruthy()
+    })
+
+    it("a row is not a tab stop of its own", () => {
+      const { rows } = show(read(assessment(mixed())))
+      expect(rows().map((row) => row.getAttribute("tabindex"))).toEqual(["-1", "-1", "-1", "-1"])
+    })
   })
 
   describe("findings of one kind on many pages", () => {
@@ -419,8 +480,10 @@ describe("SourceQualityPanel", () => {
         state.book = { workingSource: "pdf", part: null }
         state.extractRerun = BOOKS.extractOnly.extractRerun
         const { panel } = show(read(assessment([finding("raster-tiles", { recommendation: { type: "setting", key, value: true } })])))
-        // The only button besides the title's toggle is Reassess; a setting is reached by a link.
-        expect(within(panel!).getAllByRole("button").map((button) => button.textContent)).toEqual(["Source quality", "Reassess"])
+        // Besides the title's toggle and Reassess there is only the Warning card, which moves the view; a setting is reached by a link.
+        expect(within(panel!).getAllByRole("button").map((button) => button.textContent)).toEqual(["Source quality", "Reassess", "Warning2"])
+        fireEvent.click(within(panel!).getByRole("button", { name: /^Warning/ }))
+        expect(state.reassess.mutate).not.toHaveBeenCalled()
         cleanup()
       }
       expect(state.queueRun).not.toHaveBeenCalled()

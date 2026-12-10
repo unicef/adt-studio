@@ -6465,6 +6465,9 @@ msgstr "Aller au Storyboard"
 msgid "Go to the spread review"
 msgstr "Aller à la revue des doubles pages"
 
+msgid "Go to these findings"
+msgstr "Aller à ces constats"
+
 msgid "Good afternoon"
 msgstr "Bon après-midi"
 

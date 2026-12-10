@@ -6463,6 +6463,9 @@ msgstr "Go to Storyboard"
 msgid "Go to the spread review"
 msgstr "Go to the spread review"
 
+msgid "Go to these findings"
+msgstr "Go to these findings"
+
 msgid "Good afternoon"
 msgstr "Good afternoon"
 

@@ -6465,6 +6465,9 @@ msgstr "Shko te Storyboard"
 msgid "Go to the spread review"
 msgstr "Shko te shqyrtimi i faqeve të dyfishta"
 
+msgid "Go to these findings"
+msgstr "Shko te këto gjetje"
+
 msgid "Good afternoon"
 msgstr "Mirëdita"
 
