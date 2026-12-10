@@ -160,7 +160,7 @@ export function GlossaryStep(props: StepProps) {
   })
   const loadingView = useStepLoadingView(props, { shape: "list" })
   const emptyView = useStepEmptyView(props)
-  const runPick = useRunViewPick(plugin.slug)
+  const runPick = useRunViewPick(plugin.slug, activity.isActive && serverCount > 0)
   const phaseView = (activity.isActive && serverCount === 0) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : serverCount === 0 ? emptyView : null
   // Lab `resultsview` a/b: the one results screen (its own skeleton while the words load).
   if (resultsView !== "current" && !((activity.isActive && serverCount === 0) || runPick.held) && (loading || serverCount > 0))

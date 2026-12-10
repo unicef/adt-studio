@@ -225,6 +225,7 @@ export function CaptionsResults({ stepProps, surface, loading }: { stepProps: St
       matches: searchResult.active ? { shown: searchResult.shown, total: stats.total } : undefined,
     },
     status: {
+      streams: true,
       finished: {
         fact: t`${plural(stats.described, { one: "# picture described", other: "# pictures described" })}`,
         hint: t`Check each one says what the picture shows.`,

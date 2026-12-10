@@ -457,6 +457,7 @@ export function LanguagesResults({ stepProps, data, done, loading }: { stepProps
       matches: search.trim() ? { shown: shown.length, total } : undefined,
     },
     status: {
+      streams: true,
       finished: {
         fact: t`${plural(translatedInto, { one: "Translated into # language", other: "Translated into # languages" })}`,
         hint: needsLook > 0 ? t`${languageLabel}: ${plural(needsLook, { one: "# text needs a look before you publish.", other: "# texts need a look before you publish." })}` : t`Read a few translations in each language before you publish.`,

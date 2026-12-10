@@ -147,8 +147,9 @@ export function PipelineWorkspace({
         ? storyboardActivity
         : null
   // The landing stays through the run (it turns live).
-  // A run view holds the screen after the run ends until the user presses a button.
-  const runHeld = useRunHeld("storyboard") !== null
+  // A run view holds the screen after the run ends until the user presses a button. Once the run has built its
+  // first page, the hold lets go and the pages fill in as the run goes.
+  const runHeld = useRunHeld("storyboard") !== null && !(storyboardActivity.isActive && state.hasRendering)
   const runViewOn = ((showEmptyPanel && storyboardActivity.isActive) || runHeld)
   const showLanding = (showEmptyPanel && !foundationRunning) || runViewOn
 

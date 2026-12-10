@@ -69,7 +69,7 @@ export function ValidationStep(props: StepProps) {
     ],
   })
 
-  const runPick = useRunViewPick("validation")
+  const runPick = useRunViewPick("validation", run.active && report !== null)
   const blocked = pruned.allPruned
   const canCheck = !run.active && !blocked
   const openStoryboard = frame.onBack

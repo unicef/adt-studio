@@ -187,7 +187,7 @@ export function SpeechStep(props: StepProps) {
   })
 
   const notRun = !model.hasAudio && state !== "done" && state !== "error"
-  const runPick = useRunViewPick(props.plugin.slug)
+  const runPick = useRunViewPick(props.plugin.slug, activity.isActive && model.hasAudio)
   const resultsView = useResultsView()
   // Lab `resultsview` a/b: the one results screen (its own skeleton while the clips load).
   if (resultsView !== "current" && !((activity.isActive && !model.hasAudio) || runPick.held) && (loading || (!notRun && rows.length > 0)))

@@ -1246,6 +1246,72 @@ output_languages:
     }
   })
 
+  // Languages are saved one by one as they finish, so a finished language shows while others translate
+  // and is kept even when another language fails later in the same run.
+  it("saves each translated language as soon as its batches finish", async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-translate-per-language-"))
+    const booksDir = path.join(tmpDir, "books")
+    const promptsDir = path.join(tmpDir, "prompts")
+    const configPath = path.join(tmpDir, "config.yaml")
+    fs.mkdirSync(promptsDir, { recursive: true })
+    fs.writeFileSync(
+      configPath,
+      `role_types:
+  section_text: Main body text
+structure_types:
+  paragraph: Paragraph
+output_languages:
+  - fr
+  - es
+`
+    )
+    seedTextAndSpeechBook(booksDir, "translate-per-language")
+
+    easyReadGenerateObjectMock.mockImplementation(async (options: {
+      context?: { texts?: Array<{ text: string }>; target_language_code?: string }
+      validate?: (raw: unknown, context: unknown) => { valid: boolean; errors: string[] }
+    }) => {
+      const texts = options.context?.texts ?? []
+      const spanish = (options.context?.target_language_code ?? "").startsWith("es")
+      // Spanish finishes after French and comes back with the wrong count, so the step fails on it.
+      if (spanish) await new Promise((resolve) => setTimeout(resolve, 50))
+      const object = { translations: spanish ? [] : texts.map((t) => `FR: ${t.text}`) }
+      const validation = options.validate?.(object, options.context)
+      if (validation && !validation.valid) {
+        throw new Error(validation.errors.join("\n"))
+      }
+      return { object, usage: { inputTokens: 1, outputTokens: 1 } }
+    })
+
+    const runner = createStageRunner()
+    await expect(
+      runner.run(
+        "translate-per-language",
+        {
+          booksDir,
+          credentials: { openai: { apiKey: "sk-test" } },
+          promptsDir,
+          configPath,
+          fromStage: "translate",
+          toStage: "translate",
+        },
+        { emit: () => {} }
+      )
+    ).rejects.toThrow("Expected 1 translations but got 0")
+
+    const storage = createBookStorage("translate-per-language", booksDir)
+    try {
+      const fr = storage.getLatestNodeData("text-catalog-translation", "fr")?.data as
+        | { entries?: Array<{ text: string }> }
+        | undefined
+      expect(fr?.entries?.length).toBeGreaterThan(0)
+      expect(fr?.entries?.[0]?.text).toMatch(/^FR: /)
+      expect(storage.getLatestNodeData("text-catalog-translation", "es")).toBeNull()
+    } finally {
+      storage.close()
+    }
+  })
+
   it("completes the Gemini TTS step with gaps when some audio items permanently fail", async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
     const booksDir = path.join(tmpDir, "books")

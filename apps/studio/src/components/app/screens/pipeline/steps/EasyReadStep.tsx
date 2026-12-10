@@ -67,7 +67,7 @@ export function EasyReadStep(props: StepProps) {
   })
   const loadingView = useStepLoadingView(props, { shape: "list" })
   const emptyView = useStepEmptyView({ ...props, onRun: () => void runEasyRead(), canRun: hasStructuredTextProvider && !activity.isActive })
-  const runPick = useRunViewPick(plugin.slug)
+  const runPick = useRunViewPick(plugin.slug, activity.isActive && hasOutput)
   const resultsView = useResultsView()
   const phaseView = (activity.isActive && !hasOutput) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : !hasOutput ? emptyView : null
   // Lab `resultsview` a/b: the one results screen (its own skeleton while the document loads).

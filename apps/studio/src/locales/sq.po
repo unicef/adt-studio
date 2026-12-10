@@ -12211,6 +12211,9 @@ msgstr "I ri këtu? Shtyp ? për të parë si funksionon dhe tastet."
 msgid "New picture"
 msgstr "Figurë e re"
 
+msgid "New results appear below as they finish."
+msgstr "Rezultatet e reja shfaqen më poshtë sapo përfundojnë."
+
 msgid "New session"
 msgstr "Sesion i ri"
 

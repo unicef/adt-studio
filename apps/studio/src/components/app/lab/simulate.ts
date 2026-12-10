@@ -37,6 +37,12 @@ export interface RunScenario {
    * its announcement and the focus move can be tested. "busy" ends with a 429 text.
    */
   endWith?: "failed" | "busy"
+  /**
+   * The stage's output route returns its empty shape for the whole run (a first run of a step that saves its
+   * result only at the end: Glossary, Quizzes, Table of contents, Easy Read…), so the screen shows what a real
+   * first run shows instead of the book's old results.
+   */
+  emptyOutput?: string
 }
 
 export interface SlowLoadScenario {
@@ -731,6 +737,10 @@ function simulate(path: string, options: RequestInit | undefined, passthrough: (
   if (runMock) {
     if (path === `/books/${book}/pages`) return captionPagesMock(book, runMock, passthrough)
     if (/^\/books\/[^/]+\/pages\/[^/?]+$/.test(path)) return (passthrough() as Promise<PageDetail>).then((page) => mockCaptionPage(book, page, runMock))
+  }
+  if (scenario.emptyOutput) {
+    const emptied = emptyOutputRoute(book, path, scenario.emptyOutput, passthrough)
+    if (emptied) return emptied
   }
   if (path === `/books/${book}/step-status`) {
     return simulateStepStatus(scenario, runMock?.synthetic ? () => (passthrough() as Promise<StepStatusLike>).then(withCaptionsDone) : passthrough)

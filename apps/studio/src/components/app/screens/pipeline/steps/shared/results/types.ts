@@ -50,6 +50,8 @@ export interface StageResultsDef<T> {
     activity?: RunStageActivity | null
     /** Replaces the finished line (the meter and the outcome still come first): Extract / Sectioning's checks. */
     line?: ReactNode
+    /** Results are saved as the run goes (per page, clip or language), so the meter says they appear as they finish. */
+    streams?: boolean
   }
   /** Toolbar left: scope switch + filter tabs. Right: menus (sort, type). */
   toolbarLeft?: ReactNode

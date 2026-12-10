@@ -191,6 +191,7 @@ export function ReadAloudResults({ stepProps, model, loading, ability, busy, not
     },
     search: { value: search, onChange: setSearch, placeholder: t`Search spoken text…`, matches: search.trim() ? { shown: shown.length, total: rows.length } : undefined },
     status: {
+      streams: true,
       finished: {
         fact: t`${plural(counts.ready, { one: "# clip recorded", other: "# clips recorded" })}`,
         hint: t`Listen to a few before you publish.`,

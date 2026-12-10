@@ -30,7 +30,7 @@ export function TranslateStep(props: StepProps) {
   const loadingView = useStepLoadingView(props, { shape: "list" })
   const emptyView = useStepEmptyView(props)
 
-  const runPick = useRunViewPick(props.plugin.slug)
+  const runPick = useRunViewPick(props.plugin.slug, activity.isActive && data.hasTranslations)
   const resultsView = useResultsView()
   // Lab `resultsview` a/b: the one results screen (its own skeleton while the catalog loads).
   if (resultsView !== "current" && !((activity.isActive && !data.hasTranslations) || runPick.held) && (loading || hasOutput))

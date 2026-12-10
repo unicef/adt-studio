@@ -12209,6 +12209,9 @@ msgstr "Novo aqui? Pressione ? para ver como funciona e as teclas."
 msgid "New picture"
 msgstr "Imagem nova"
 
+msgid "New results appear below as they finish."
+msgstr "Os novos resultados aparecem abaixo à medida que ficam prontos."
+
 msgid "New session"
 msgstr "New session"
 

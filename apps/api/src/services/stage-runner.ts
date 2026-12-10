@@ -2568,8 +2568,25 @@ async function runTranslateStep(
       let completedBatches = 0
 
       const resultsByLang = new Map<string, TextCatalogEntry[]>()
+      // Each language is saved as soon as its last batch finishes, so the Languages screen shows finished
+      // languages while the others are still translating. Still one saved version per language per run.
+      const batchesLeft = new Map<string, number>()
       for (const lang of targetLanguages) {
         resultsByLang.set(lang, [])
+        batchesLeft.set(lang, 0)
+      }
+      for (const item of workItems) {
+        batchesLeft.set(item.language, (batchesLeft.get(item.language) ?? 0) + 1)
+      }
+      const idOrder = new Map(translationEntries.map((e, i) => [e.id, i]))
+      const saveLanguage = (lang: string) => {
+        const entries = resultsByLang.get(lang)!
+        entries.sort((a, b) => (idOrder.get(a.id) ?? 0) - (idOrder.get(b.id) ?? 0))
+        const output: TextCatalogOutput = {
+          entries,
+          generatedAt: new Date().toISOString(),
+        }
+        storage.putNodeData("text-catalog-translation", lang, output)
       }
 
       progress.emit({
@@ -2593,6 +2610,9 @@ async function runTranslateStep(
             translationModel
           )
           resultsByLang.get(item.language)!.push(...translated)
+          const left = (batchesLeft.get(item.language) ?? 1) - 1
+          batchesLeft.set(item.language, left)
+          if (left === 0) saveLanguage(item.language)
           completedBatches++
           progress.emit({
             type: "step-progress",
@@ -2604,17 +2624,9 @@ async function runTranslateStep(
         },
         { runSignal: options.signal },
       )
-
+      // Safety net: a language with batches that never ran is still saved with what it has, as the step did before.
       for (const lang of targetLanguages) {
-        const entries = resultsByLang.get(lang)!
-        const idOrder = new Map(translationEntries.map((e, i) => [e.id, i]))
-        entries.sort((a, b) => (idOrder.get(a.id) ?? 0) - (idOrder.get(b.id) ?? 0))
-
-        const output: TextCatalogOutput = {
-          entries,
-          generatedAt: new Date().toISOString(),
-        }
-        storage.putNodeData("text-catalog-translation", lang, output)
+        if ((batchesLeft.get(lang) ?? 0) > 0) saveLanguage(lang)
       }
 
       progress.emit({ type: "step-complete", step: "catalog-translation" })

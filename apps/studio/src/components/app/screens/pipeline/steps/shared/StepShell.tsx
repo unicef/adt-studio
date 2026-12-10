@@ -230,9 +230,13 @@ export function useStepEmptyView({
 /**
  * Which view a step shows while its stage runs, or while a run view still holds it after the end: the empty
  * view, which renders the live landing. `held` keeps that view up until the user presses a button.
+ *
+ * `streaming`: the run is active and its first results are already saved. The hold lets go then, so the step's
+ * results view fills in as the run goes instead of waiting for the end. A run that ends before any result shows
+ * keeps the landing up until the user presses Review.
  */
-export function useRunViewPick(slug: string) {
-  const held = useRunHeld(slug) !== null
+export function useRunViewPick(slug: string, streaming = false) {
+  const held = useRunHeld(slug) !== null && !streaming
   return {
     held,
     pick: (_runningView: StepView, emptyView: StepView) => emptyView,

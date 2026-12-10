@@ -12209,6 +12209,9 @@ msgstr "New here? Press ? for how it works and the keys."
 msgid "New picture"
 msgstr "New picture"
 
+msgid "New results appear below as they finish."
+msgstr "New results appear below as they finish."
+
 msgid "New session"
 msgstr "New session"
 

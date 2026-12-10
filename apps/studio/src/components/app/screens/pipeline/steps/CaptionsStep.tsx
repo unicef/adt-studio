@@ -137,7 +137,7 @@ export function CaptionsStep(props: StepProps) {
     ...props,
     prerequisites: totalImages === 0 ? [{ key: "images", met: false, label: t`Book has images to describe — none found` }] : undefined,
   })
-  const runPick = useRunViewPick(plugin.slug)
+  const runPick = useRunViewPick(plugin.slug, activity.isActive && hasOutput)
   const phaseView =
     (activity.isActive && !hasOutput) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : !hasOutput ? emptyView : null
   // Lab `resultsview` a/b: the one results screen (its own skeleton while the pages load).

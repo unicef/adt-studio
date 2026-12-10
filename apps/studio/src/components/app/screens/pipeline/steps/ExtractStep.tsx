@@ -254,12 +254,10 @@ export function ExtractStep(props: StepProps) {
       },
     ],
   })
-  // A run shows the live landing until its first page is saved, then the grid fills in page by page. A run that
-  // ends before any page shows keeps the landing up until the user presses Review.
-  const runPick = useRunViewPick("extract")
-  const streaming = extract.isActive && hasPages
+  // A run shows the live landing until its first page is saved, then the grid fills in page by page.
+  const runPick = useRunViewPick("extract", extract.isActive && hasPages)
   const phaseView =
-    ((extract.isActive && !hasPages) || (runPick.held && !streaming))
+    ((extract.isActive && !hasPages) || runPick.held)
       ? emptyView
       : loading && !extract.isActive
         ? loadingView

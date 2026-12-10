@@ -116,6 +116,7 @@ export function ResultsStatusRow({
   oldVersion,
   outcome,
   line,
+  streams = false,
 }: {
   label: string
   slug: string
@@ -128,6 +129,8 @@ export function ResultsStatusRow({
   outcome: Omit<StageOutcomeOptions, "label" | "slug" | "hasOutput" | "always">
   /** Replaces the finished line (setup checks). */
   line?: ReactNode
+  /** Results arrive while the run goes (see the results def's `status.streams`). */
+  streams?: boolean
 }) {
   const { t } = useLingui()
   const { cancelRun } = useBookRun()
@@ -137,7 +140,7 @@ export function ResultsStatusRow({
   const stageOutcome = useStageOutcome({ label, slug, hasOutput: true, always: true, ...outcome, activity: activity === undefined ? undefined : activity })
   const style = { "--run-hex": hex } as CSSProperties
   if (active && progress)
-    return <RunMeter label={label} progress={progress} shape="row" onCancel={cancelRun} hint={t`The results below update when it finishes.`} />
+    return <RunMeter label={label} progress={progress} shape="row" onCancel={cancelRun} hint={streams ? t`New results appear below as they finish.` : t`The results below update when it finishes.`} />
   if (stageOutcome.outcome) return <OutcomeNotice outcome={stageOutcome.outcome} shape="row" hex={hex} others={stageOutcome.others} />
   if (oldVersion) return <OldVersionRow {...oldVersion} hex={hex} />
   if (line) return <div style={style}>{line}</div>

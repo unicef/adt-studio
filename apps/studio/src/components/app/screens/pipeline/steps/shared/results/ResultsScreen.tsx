@@ -132,6 +132,7 @@ export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def
       oldVersion={def.status.oldVersion}
       outcome={def.status.outcome}
       line={def.status.line}
+      streams={def.status.streams}
     />
   )
   const toolbar = pageView ? (

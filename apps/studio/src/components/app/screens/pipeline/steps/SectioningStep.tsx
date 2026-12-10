@@ -125,12 +125,10 @@ export function SectioningStep(props: StepProps) {
   })
   const notes = useSectioningNotes({ pages, sectioning, busy, onOpenPage: openPage })
   const pendingCount = extract.isActive ? Math.max(0, (progressCounts(extract)?.total ?? 0) - pages.length) : 0
-  // A run shows the live landing until its first page has parts, then the grid fills in page by page. A run that
-  // ends before any page shows keeps the landing up until the user presses Review.
-  const runPick = useRunViewPick("sectioning")
-  const streaming = sectioning.isActive && sectionedCount > 0
+  // A run shows the live landing until its first page has parts, then the grid fills in page by page.
+  const runPick = useRunViewPick("sectioning", sectioning.isActive && sectionedCount > 0)
   const phaseView =
-    ((sectioning.isActive && sectionedCount === 0) || (runPick.held && !streaming))
+    ((sectioning.isActive && sectionedCount === 0) || runPick.held)
       ? emptyView
       : busy
         ? null
