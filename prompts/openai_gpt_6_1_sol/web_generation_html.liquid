@@ -21,6 +21,8 @@ Preserve the source's pedagogical intent: reading content stays reading content;
 
 {% include "_learner_response_controls" %}
 
+{% include "_data_tables" %}
+
 ## READER INTEGRATION
 - On mixed reading pages, render native answer controls only for actual exercises, not for rhetorical prose; do not use `[[blank:item-N]]` text for those controls. Marker hydration is available only in `activity_fill_in_the_blank` and `activity_fill_in_a_table` sections, inside `.fitb-sentence` containers. A marker on an ordinary reading page stays visible text, not an input.
 - For word banks, use native buttons with `type="button"`, `data-word-bank-chip="EXACT CHOICE"`, `draggable="true"`, and `aria-pressed="false"`. Put `data-word-bank-target="true"` on the associated native input, textarea, or select, and provide an empty `data-word-bank-status` element with `role="status" aria-live="polite"`. These attributes connect the reader's existing keyboard and drag behavior; do not add scripts or inline event handlers. Keep supplied choice text and IDs intact and retain the native typing/select fallback.

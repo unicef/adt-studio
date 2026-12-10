@@ -338,4 +338,15 @@ describe("web rendering reading-order prompts", () => {
     expect(prompt).toContain("clipped at mobile width")
     expect(prompt).toContain("a visible screenshot/crop used instead of semantic exercise HTML")
   })
+
+  it("web_generation_html asks for named, scoped data tables (#496)", async () => {
+    const messages = await promptEngine.renderPrompt("web_generation_html", generationContext())
+    const prompt = messages.map(messageText).join("\n")
+
+    expect(prompt).toContain("NEVER build tabular data from `<div>`/`<span>` elements")
+    expect(prompt).toContain('`<caption data-id="...">`')
+    expect(prompt).toContain('`<th scope="col">`')
+    expect(prompt).toContain('`<th scope="row">`')
+    expect(prompt).toContain("empty `<td></td>`, never an empty `<th>`")
+  })
 })

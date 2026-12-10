@@ -1,0 +1,13 @@
+{%- comment -%}
+  Shared accessibility rules for data tables, included by the page render
+  prompt. They state structure only: no rule here asks for text that was not
+  provided as a leaf.
+    - #496: tabular data is a real <table> with a name and scoped headers
+      (WAI Tables Tutorial), never a grid of <div>s.
+{%- endcomment -%}
+## DATA TABLES
+- Content with rows and columns (a `table` container, a timetable, a comparison grid, a results or data table) MUST be a real `<table>` with `<tr>`, `<th>` and `<td>`. NEVER build tabular data from `<div>`/`<span>` elements with CSS grid or flex — a screen reader then cannot tell it is a table or which header a cell belongs to. Style the real table with Tailwind instead (`w-full border-collapse`, borders and padding on the cells).
+- Name the table. When a leaf is the table's title, render it as the table's first child: `<caption data-id="...">`. Never put the title in a `<th colspan="...">` row. When the table has no title leaf but a heading or label leaf directly introduces it, give that element an `id` and put `aria-labelledby="that-id"` on the `<table>`. Do not invent a title.
+- Every column header is `<th scope="col">`; put the header row in `<thead>`. Every cell that labels its row (a time, a month, a name, an item in the first column) is `<th scope="row">`, not `<td>`.
+- A corner cell with nothing in it is an empty `<td></td>`, never an empty `<th>`.
+- Each cell's `data-id` goes on the `<th>`/`<td>` itself. Do not use a table for visual layout.
