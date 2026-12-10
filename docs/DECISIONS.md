@@ -31,7 +31,7 @@ ADR 024 belongs to merged [SPEC-0001 / PR #879](https://github.com/unicef/adt-st
 21. [Context-Aware Top Bar Button](#021-context-aware-top-bar-button)
 22. [Unified Stage/Step Status via useBookRun](#022-unified-stagestep-status-via-usebookrun)
 23. [Visual Refinement + File-Based Debug Screenshots](#023-visual-refinement--file-based-debug-screenshots)
-24. [Catalog-Based Freshness from Saved Input Signatures (proposed)](#adr-024)
+24. [Catalog-Based Freshness from Saved Input Signatures (proposed; #1205 Storyboard draft)](#adr-024)
 25. [Sectioning generation preferences, scoped reset and per-page publication](#025-sectioning-mode-changes-preserve-content-and-gate-rendering)
 
 <!-- ADR-025–027 are claimed by the open #884/#886/#887 stack; ADR-028 follows. -->
@@ -958,6 +958,185 @@ physical assets referenced by history independently of disposable caches.
 #735 is partially addressed. #131's inline generation is deferred in favor of a
 separate action after saving. #619 and #626 remain background/deferred.
 
+### #1205 Storyboard extension — concrete technical proposal
+
+The [SPEC-0001 amendment](specs/SPEC-0001-per-section-staleness.md#1205-storyboard-amendment)
+adds Storyboard B1/B3/B4/B5 after independent #1204 preservation. Product source,
+review status and later-work boundaries are linked there. Current output skips
+before render/answer/review; explicit supported section Re-render/Regenerate is
+fresh. Automatic merge/unprune and whole-page callers remain ordinary. Typed
+protection, consent and fixed-tree pairing remain #1204-owned; no new control/copy
+or classifier is introduced.
+
+<a id="storyboard-accepted-cache"></a>
+#### Proposed accepted-cache storage and transaction
+
+Fresh Storyboard results and updates to already governed keys use a **private
+per-page candidate session plus a versioned, book-local exact-key accepted overlay**.
+Ordinary ungoverned keys retain immediate raw caching through the same injected
+port. This preserves partial-call reuse and limits versioned response duplication
+to keys introduced or superseded by accepted fresh actions. Alexey reviews this
+narrowed design in #1309;
+prototype code is not approval. The schema is in `@adt/types`, orchestration and
+publication in `@adt/pipeline`/API, persistence through existing `@adt/storage`.
+`@adt/llm` receives an injected `AcceptedCacheReader` and cache-access port; it
+must not import storage, open the database or bypass publication. No new service
+or dependency is required. All supported Storyboard entry points (stage, targeted
+rerender, batch and CLI) consume the same session/acceptance contract.
+
+| Book-local record | Identity and value |
+|---|---|
+| `storyboard-generation-evidence` | Versioned node keyed by `JSON.stringify([pageId, selectedWebRenderingVersion])`; [A3](specs/SPEC-0001-per-section-staleness.md#storyboard-recipe-storage) defines page/owner digests and compatibility. |
+| `accepted-llm-cache` | Versioned node keyed by the exact 64-character SHA-256 request key; `{version:1, operationId, state:'accepted', value}` or `{version:1, operationId, state:'superseded'}`. Operation ID is a UUID; value is the inspectable provider result already represented in call history. |
+| Private operation candidates | In-memory exact-key results/markers and expected prior-record digests for fresh requests or changes to already governed keys, shared across the page's render/retry/answer/review chain. They have no reusable visibility before acceptance. Ungoverned ordinary values are not staged. |
+
+Lookup order and `.cache` meaning:
+
+1. Ordinary current output/fresh-owner reuse happens **before** cache lookup.
+2. If work is necessary, ordinary lookup checks the accepted exact key first.
+   A valid accepted value wins over raw files. A superseded, malformed or explicit
+   SQL-null overlay is a miss that suppresses raw fallback. A governed current-format
+   key miss blocks all legacy fallback for that request, including unprobed legacy
+   variants with different ignored caller options but the same effective key.
+3. Only absence of an overlay permits existing exact/legacy raw `.cache` lookup.
+   Normal validation still applies. New ordinary values and legacy promotions are
+   written immediately under their exact key; invalid values are removed immediately.
+   These writes are not staged or copied into versioned cache history. Raw files
+   are request results, never proof of published output or permission to publish it.
+4. Fresh sessions return misses for both current and legacy keys, including render,
+   answers, visual review and retries, even with empty/repeated instructions.
+   Consulted old keys are tracked for supersession; private results are never made
+   reusable by an early successful provider call. Deterministic paths stay free.
+5. Existing retry keys already include feedback; failed validation invalidates
+   its attempt. A successful retry stays only under that retry key. The original
+   key never receives the retry response. Each fresh read stages a superseded
+   marker for that exact current/legacy key; a later exact success replaces only
+   its same-key candidate. Validation failure explicitly stages markers for its
+   current key and permitted legacy aliases. Invalid review revisions invalidate
+   their own exact result. No marker or value reaches durable storage unless the
+   complete operation is accepted. Ordinary invalidation/writes stage only for
+   already governed keys; ungoverned retry keys retain immediate raw caching.
+   Cost: an ordinary miss on an already governed key stages for atomic replacement,
+   so that paid call repeats after page failure/cancel. This applies only to keys
+   a fresh action wrote or superseded.
+   A fresh record appearing during an ordinary transport is observed before write;
+   the first observed expected signature remains the compare-and-swap baseline.
+   Existing exact hits need no duplicate value write.
+
+Acceptance order is one guarded SQLite transaction: revalidate frozen producer
+and consumed-input guards; append the new output/tree/classification only when
+required; obtain the actual selected output version; append deduplicated recipe
+proof and accepted/superseded exact-key records. Compare expected prior digests
+for output evidence and each affected cache key. An incompatible concurrent write
+rejects the complete transaction; an identical already-accepted value is idempotent.
+Acceptance persists the full JSON values of staged fresh results and changes to
+already governed keys, not merely supersession metadata. It excludes ungoverned
+ordinary file-cache writes, which occurred at individual-call completion. Locally,
+only accepted fresh actions introduce new overlay keys; copy/part assembly transfers
+existing governed records without creating records for ungoverned keys. Versioned
+growth is bounded to those keys. Existing exact hits and unchanged records are deduplicated. Independent
+call logs remain inspectable; this does not promise a limit on log/history size.
+The same-layout boundary is a page; a layout switch retains #1204/SPEC-0003's
+complete-window transaction. An output acceptance callback runs **inside** it.
+
+There is no post-commit file-promotion step. The accepted overlay itself is the
+canonical write-through for governed keys: once accepted, later supported lookups
+cannot prefer older raw files. Failure, abort, stale consent/input or conflict
+before commit publishes neither staged candidates nor new output/evidence. The
+prior accepted output/overlay remain; successful ungoverned ordinary calls
+intentionally remain reusable from raw files even after later page failure/cancel.
+Cancellation after a valid raw response or cache hit preserves that completed work;
+existing validation/invalidation rules still remove invalid responses. Crash before
+commit rolls back staged acceptance; crash after commit reopens the accepted
+output/recipe/overlay together. Test both sides
+with real persisted SQLite/reopen and appropriate interruption injection. Invalid
+review responses are discarded/superseded, not accepted because another revision
+was valid. Logs retain real attempts, keys, validation, cancellation, spent cost
+and acceptance/conflict disposition without logging credentials. Distinguish raw
+hit/write/invalidation, prior accepted-overlay hit and staged work. Current page
+failure cannot relabel a previously accepted hit as unconfirmed. Retry-backoff
+cancellation uses the existing skipped event (no provider call, zero usage),
+excluded from call/error/latency totals; scheduling/retry defaults are unchanged.
+
+#### Copy, import, cleanup and compatibility
+
+Default `.cache` already lives inside the book. Intact copy/archive/restore and
+SQLite checkpoint retain overlay/evidence along with output; history restore reads
+only the selected output version's recipe. Part assembly carries cache overlay
+records in its import transaction before copying raw request files: equal accepted
+values may remain; differing/malformed values or an existing superseded marker
+conservatively retain/write supersession. Imported recipes are not accepted as
+local output authority, and #1204's import protection is unchanged. A cache record
+never proves authorship, owner identity or freshness by itself. Copy/part assembly
+transfers existing governed records; it does not introduce overlay records for
+otherwise ungoverned keys.
+
+Supported destructive extraction cleanup keeps overlay masks with retained request
+cache and uses existing checkpoint-before-retirement history before clearing live
+output/recipe rows. Narrow Extract reset keeps its existing owned-node boundary.
+Ordinary output invalidation leaves old-version recipe history, never proving
+current output through an invalidated selection. Page retirement tombstones its
+recipe-key current selections without
+erasing evidence versions; recreated page IDs cannot reuse old-life proof.
+Deleting `.cache` releases ungoverned ordinary response copies, forcing those
+requests to run again when current output cannot be reused. Published output,
+recipes, fresh-governed overlay history and independent call logs remain; this
+does not promise an all-cache purge. Explicit overlay invalidation retains a null or
+superseded marker while corresponding legacy files can exist. A complete purge
+must remove both files and overlay under the writer boundary; deleting only masks
+while keeping old files is not a supported cleanup operation. Cache growth/retention
+policy beyond these existing cleanup paths is not added here.
+
+Existing overlay records, including malformed/tombstoned or unreleased prototype
+records, remain authoritative. Their v1 shape cannot prove operation origin, so
+do not heuristically delete or reclassify them. New ordinary sessions never expand
+the overlay to ungoverned keys. This compatibility rule preserves existing masks;
+it does not adopt all-ordinary versioned caching for new work.
+
+**No-cache boundary:** inspected Studio/API Storyboard routes and the pipeline CLI
+expose no general `--no-cache`/request-cache-disable option. This amendment adds
+none. Omitting the pipeline's programmatic `cacheDir` uses the existing book-local
+default; an injected Storyboard cache port still governs lookup. At the low-level
+LLM client only, providing neither `cacheDir` nor `cacheAccess` disables request
+caching; that is not a supported Storyboard fresh-action substitute. Deleting
+`.cache` removes raw files only: ordinary work may still hit the accepted overlay,
+and current output still skips before lookup. Existing explicit section Re-render
+is the supported bypass and retains success-only acceptance. No UI toggle or
+blanket no-cache run is implied.
+
+Older/generic clients that read raw `.cache` directly do not understand the accepted
+overlay. No downgrade editing/lookup guarantee is claimed; supported Storyboard
+callers must all use the port. Neither stale raw files nor an imported cache record
+may silently overwrite an accepted current output. Required changed/missing work
+can still incur calls, and deliberate fresh trials intentionally do. This is
+accepted-output reuse, not a promise of zero cost for every replay.
+
+#### Storyboard alternatives and rationale
+
+- Reusing `OutputMetadata.input` would put catalog-shaped proof on page payloads
+  and require content versions for evidence-only updates. The chosen side node
+  binds selected rendering versions and partial fresh owners independently, while
+  keeping existing catalog/source-warning contracts unchanged. A parallel full
+  source document copy is unnecessary; persist digests and retain inspectable inputs.
+- For fresh or governed keys, in-place raw-file overwrite exposes a response before
+  output acceptance and can destroy the prior accepted entry on failure. Ordinary
+  ungoverned calls deliberately retain immediate caching so completed calls survive
+  later failure/cancel without duplicating every response into versioned storage.
+  Staged files plus post-commit promotion
+  leave a database/file crash gap requiring a durable journal and replay. Generation
+  pointers can solve that gap but add file-generation lifecycle/cleanup machinery.
+  The chosen SQLite overlay shares the existing output transaction, makes recovery
+  atomic and keeps raw fallback explicit. Its tradeoff is duplicated response data
+  for fresh-governed keys in book history/archives and no guarantee for older
+  direct-file readers.
+
+The proposal settles storage semantics in this amendment rather than leaving a
+mechanism menu to implementation. If it cannot obtain technical agreement here,
+slice 2b waits for a reviewed follow-up amendment. Storage location alone adds no
+new product approval question. Broad B2/B6/B7 and B8 concurrency/sampling/stopping
+remain deferred as recorded in SPEC-0001; B8's exact retry-key rule is existing
+behavior pinned by regression.
+
 ### Alternatives Considered
 
 - Whole-stage execution: fallback only with disclosed scope and the same protection,
@@ -1189,7 +1368,7 @@ authoritative store for that input; it is not a generated output, so it does not
 | 021 | Top bar button | Context-aware per stage | Per-stage inline buttons in sidebar |
 | 022 | Stage/step status | Unified `useBookRun()` with SSE cache-patching | Dual-source (local SSE state + query cache) |
 | 023 | Visual QA + debug screenshots | Screenshot-based refinement + file-backed debug images | Structural-only validation, DB BLOB storage |
-| 024 (proposed) | Downstream freshness | Catalog-based input signatures and scoped regeneration with existing caching | Whole-stage clearing, universal section flags, general dependency graph |
+| 024 (proposed; #1205 Storyboard draft) | Freshness and regeneration | Catalog input signatures; supplied Storyboard reuse/fresh decisions under concrete amendment review | Whole-stage clearing, universal stale flags, retry answers aliased under another request |
 | 025 (proposed) | Sectioning generation preferences and publication | Scoped versioned reset; ordinary per-page publication; shared ownership and coverage | Persisted mode gates, automatic replacement, all-run buffering |
 | 028 | Per-element authored fields with no catalog home | Dedicated versioned artifact, never a catalog output | Store in the derived text catalog |
 

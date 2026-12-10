@@ -10,7 +10,7 @@ already holds its number — check both before taking one
 
 | Spec      | Title                                                           | Status | Owner       | Needed by |
 |-----------|-----------------------------------------------------------------|--------|-------------|-----------|
-| SPEC-0001 | Catalog-based freshness and scoped regeneration | in-review | @ksokolovic | Block 1 |
+| [SPEC-0001](SPEC-0001-per-section-staleness.md) | Catalog-based freshness and scoped regeneration | in-review | @ksokolovic | Block 1; #1205 amendment in-review (draft #1309) |
 | [SPEC-0002](SPEC-0002-manual-edit-preservation.md) | Manual-edit preservation for translation, quiz, sectioning, TOC | approved | @ksokolovic | Block 1   |
 | [SPEC-0003](SPEC-0003-sectioning-modes.md) | Sectioning modes — B1 generation preferences and safe publication | approved | @ksokolovic | Approver: @gbergengruen; Block 1; fresh CLI only; PR acceptance pending; B2 deferred |
 | SPEC-0004 | Style guide, Styles panel, token-enforced rendering             | draft  | TBD         | Block 2   |
@@ -25,12 +25,29 @@ already holds its number — check both before taking one
 
 SPEC-0002 was approved by @elasticsounds on 2026-11-01 within its agreed scope and
 explicit deferrals; see its [approval and follow-up record](SPEC-0002-manual-edit-preservation.md#approval-and-follow-up--2026-11-01).
-PR #880 still requires independent non-author human approval, green CI and the
-existing #884-before-#880 merge order. This is not release verification.
+The recorded pre-merge #880 gate required independent non-author human approval,
+green CI and #884-before-#880 ordering; it is historical, not current PR status.
+PR #880 is merged. These records are not release verification.
 
 SPEC-0001 product clarifications were ratified in October 16 review Note 7; its
 status remains `in-review` pending integration approval and final historical-book
 acceptance. Development verification is not release verification.
+PR #879 is merged; those statements preserve its recorded acceptance limits.
+The [#1205 Storyboard amendment](SPEC-0001-per-section-staleness.md#1205-storyboard-amendment)
+is **in-review in [draft PR #1309](https://github.com/unicef/adt-studio/pull/1309)**, with no amendment
+approvers. Alexey's [review at `7b5d9283`](https://github.com/unicef/adt-studio/pull/1309#pullrequestreview-6211747362)
+resolved requests 1/3/4/5 and agreed to bounded delivery with conditions; this
+follow-up responds to request 2 by limiting versioned cache records to keys governed
+by accepted fresh actions. The design still awaits technical acceptance.
+Local implementation is authorized and developed separately,
+with no application changes in this PR or acceptance claim.
+It records Elias's decisions supplied by Kemal on 6 December 2026 and limits
+immediate work to B1/B3/B4/B5 after #1204 Storyboard preservation. Alexey
+(@rechkunov) reviews the technical contract; Elias (@elasticsounds) gives product
+sign-off on the concrete amendment. New AC-17–28 remain unchecked; existing
+approvers/AC-1–16 do not approve it. Broad B2/B6/B7 remain later, with B6 requiring
+its own amendment. The [design review](../verification/spec-0001-1205-design-review.md)
+records source evidence, scope, verification and delivery limits.
 The [October 22 corrective evidence](../verification/spec-0001-oct22-timing-corrections.md)
 records legacy timing/editor fixes and clarifies which acceptance checks remain pending.
 The [develop integration evidence](../verification/spec-0001-develop-integration-2026-10-22.md)
