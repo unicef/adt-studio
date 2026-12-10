@@ -1346,6 +1346,10 @@ describe("building the input", () => {
   it("carries the signals it is given and adds none of its own", () => {
     expect(fromStorage("pg004", SIGNALS).signals).toEqual(SIGNALS)
     expect(pageInputFromExtractedPage(pg004(), REMOVAL_OFF).signals).toBeNull()
+    // In memory they are the extractor's, when its signal pass gave any.
+    expect(pageInputFromExtractedPage({ ...pg004(), sourceSignals: SIGNALS }, REMOVAL_OFF).signals).toEqual(SIGNALS)
+    expect(pageInputFromExtractedPage({ ...pg004(), sourceSignals: null }, REMOVAL_OFF).signals).toBeNull()
+    expect(pageInputFromExtractedPage({ ...pg004(), sourceSignals: SIGNALS }, REMOVAL_OFF)).toEqual(fromStorage("pg004", SIGNALS))
   })
 
   it("records what watermark removal took from the page, and nothing when removal was off", () => {

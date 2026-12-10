@@ -1535,8 +1535,9 @@ function buildPageInput(stored: StoredPage, signals: SourcePageSignals | null, e
 
 /**
  * A page's input from memory, while extraction holds the page. It reads what
- * `pageInputFromStorage` reads once the page is stored, and nothing else. The
- * extractor records no signals yet, so `signals` is null.
+ * `pageInputFromStorage` reads once the page is stored, and the signals the
+ * extractor read from the PDF, which no table holds: null when its signal pass
+ * failed on the page.
  */
 export function pageInputFromExtractedPage(page: ExtractedPage, extraction: PageExtractionSettings): PageInputWithoutFingerprint {
   return buildPageInput({
@@ -1546,7 +1547,7 @@ export function pageInputFromExtractedPage(page: ExtractedPage, extraction: Page
     images: page.images,
     positionedText: page.positionedText,
     extractionDebug: page.extractionDebug ?? null,
-  }, null, extraction)
+  }, page.sourceSignals ?? null, extraction)
 }
 
 /**
