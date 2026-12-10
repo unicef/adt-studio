@@ -5,7 +5,7 @@ status: in-progress
 owner: "@gbergengruen"
 approvers: ["@ksokolovic"] # maintainer + product sign-off, 2026-11-17 (#1017 comment 6946992457)
 issues: ["#1016", "#1008", "#1012", "#901", "#676", "#985", "#326", "#749", "#957"]
-prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1337", "#1339", "#1341", "#1343", "#1346", "#1347", "#1351", "#1352"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1337 is PR 2a (the rule skeleton, the first rules and freshness); #1339 is PR 2b (the figure-geometry rules); #1341 is PR 2c (the signal-fed and document rules); #1343 is PR 2d (Extract writes the assessment); #1346 is PR 4a (the API read side and the fingerprint in four reads); #1347 is PR 4c (the derived Extract step warning)
+prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1337", "#1339", "#1341", "#1343", "#1346", "#1347", "#1351", "#1352", "#1353"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1337 is PR 2a (the rule skeleton, the first rules and freshness); #1339 is PR 2b (the figure-geometry rules); #1341 is PR 2c (the signal-fed and document rules); #1343 is PR 2d (Extract writes the assessment); #1346 is PR 4a (the API read side and the fingerprint in four reads); #1347 is PR 4c (the derived Extract step warning)
 adr: ""
 created: 2026-10-27
 updated: 2026-12-09
@@ -1579,7 +1579,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
 - [x] AC-13: `assessSource` run twice on identical input (including `generatedAt`) yields
   deep-equal output, and
   `packages/pipeline/src/source-assessment.ts` imports nothing from `@adt/llm`.
-- [ ] AC-14: The Source quality panel renders one row per finding with translated title,
+- [x] AC-14: The Source quality panel renders one row per finding with translated title,
   description and recommendation, and page links that open `ExtractPageDetail`; every
   `SourceFindingKind` has a message entry, and all five catalogs contain the ids with no
   empty `msgstr`.
@@ -1808,7 +1808,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   is evaluated against that language, and the panel does not show "Assessed with different
   settings". When the step leaves the effective editing language unchanged, no version is
   written. A failing hook does not fail the step.
-- [ ] AC-41: The note on a `setting` recommendation follows the setting, then the book. Each
+- [x] AC-41: The note on a `setting` recommendation follows the setting, then the book. Each
   of the four keys is rendered on three books: an Extract-only book for which `GET
   step-status` offers `replace`, a book with Sectioning output (`blockedReason:
   "downstream-output"`), and a part book.
