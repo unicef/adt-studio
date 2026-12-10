@@ -150,3 +150,55 @@ it("AC-30: the skipped-pages popover names the skipped pages, from data that sur
   expect(screen.getByText("pg002")).toBeTruthy()
   expect(screen.getByText("pg010")).toBeTruthy()
 })
+
+/** The `extract` pill, with the warning step-status derives from the source assessment (SPEC-0021). */
+function extractPill(warnings: StepWarningView[]) {
+  render(
+    <TooltipProvider>
+      <SubStepPillRow
+        subSteps={[{ key: "extract", label: "" }]}
+        stepState={() => "done"}
+        stepProgress={() => undefined}
+        stepError={() => undefined}
+        stepWarnings={() => warnings}
+      />
+    </TooltipProvider>,
+  )
+  const amber = screen.queryAllByLabelText("Completed with a warning")
+  cleanup()
+  render(<SubStepPopoverCard stepKey="extract" state="done" warnings={warnings} warningSource="recorded" />)
+  return { amber: amber.length === 1 }
+}
+
+it("AC-11: extract step warning appears only with warning or critical findings or partial coverage", () => {
+  // No entry from step-status: a plain green pill.
+  expect(extractPill([]).amber).toBe(false)
+  expect(screen.getByText("Completed")).toBeTruthy()
+  cleanup()
+
+  // Warnings and criticals: amber, and the popover carries the translated count.
+  expect(extractPill([{ kind: "source-assessment", warning: 4, critical: 2, incompletePages: 0 }]).amber).toBe(true)
+  expect(screen.getByText("The source PDF assessment found 6 issues to check.")).toBeTruthy()
+  expect(screen.queryByText(/Not fully assessed/)).toBeNull()
+  cleanup()
+
+  // Both: the count, and the pages that were not fully assessed.
+  expect(extractPill([{ kind: "source-assessment", warning: 1, critical: 0, incompletePages: 3 }]).amber).toBe(true)
+  expect(screen.getByText("The source PDF assessment found 1 issue to check.")).toBeTruthy()
+  expect(screen.getByText("Not fully assessed on 3 pages.")).toBeTruthy()
+})
+
+it("AC-32: partial coverage with zero findings is amber everywhere and exits 0", () => {
+  expect(extractPill([{ kind: "source-assessment", warning: 0, critical: 0, incompletePages: 5 }]).amber).toBe(true)
+  expect(screen.getByText("Not fully assessed on 5 pages.")).toBeTruthy()
+  // It does not claim issues that were not found.
+  expect(screen.queryByText(/issues? to check/)).toBeNull()
+})
+
+it("AC-43: an assessment of pages the book no longer has is never shown as current", () => {
+  expect(extractPill([{ kind: "source-assessment-outdated" }]).amber).toBe(true)
+  expect(screen.getByText("The pages changed after the source assessment. Reassess to update it.")).toBeTruthy()
+  // No count from the version that is out of date.
+  expect(screen.queryByText(/issues? to check/)).toBeNull()
+  expect(screen.queryByText(/Not fully assessed/)).toBeNull()
+})

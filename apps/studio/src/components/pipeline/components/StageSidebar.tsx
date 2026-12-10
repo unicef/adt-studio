@@ -14,7 +14,7 @@ import {
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { cn } from "@/lib/utils"
 import { useLingui } from "@lingui/react"
-import { msg, select } from "@lingui/core/macro"
+import { msg, plural, select } from "@lingui/core/macro"
 import type { MessageDescriptor } from "@lingui/core"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/sonner"
@@ -28,6 +28,8 @@ import { getSettingsTabs } from "../settings-tabs"
 import { OVERVIEW_STAGE_SLUGS } from "../settings-routing"
 import { useBook, usePackageAdtStatus } from "@/hooks/use-books"
 import { useSignLanguageVideos } from "@/hooks/use-sign-language-videos"
+import { useSourceAssessment } from "@/hooks/use-source-assessment"
+import { sourceSidebarMark } from "@/lib/source-assessment-view"
 import { publicationLifecycle, useBookPublication } from "@/hooks/use-book-publication"
 import { useFeedbackBadge } from "../../publication-feedback/use-feedback-badge"
 import { useNewCommentAlerts } from "../../publication-feedback/use-new-comment-alerts"
@@ -119,6 +121,20 @@ export function StageSidebar({
     ? i18n._(msg({ comment: "providerKey: openai, anthropic, google, gemini, azure, elevenlabs, custom, ollama, codex, claude_agent. Use it to pick a gendered article.", message: `${select(rejectedProviderKey, { other: `API Key Settings — the ${rejectedName} key was rejected` })}` }))
     : i18n._(msg`API Key Settings`)
   const hasNoTextLayer = (sidebarPages ?? []).some((p) => p.extractionWarning)
+  // The Extract entry counts what the source assessment asks the user to check
+  // (SPEC-0021). An imported ADT has no PDF to assess, and is not asked about.
+  const { data: sourceAssessment } = useSourceAssessment(bookLabel, { enabled: book !== undefined && !usesImportedHtml })
+  const sourceMark = sourceSidebarMark(sourceAssessment)
+  const sourceMarkLabel = !sourceMark
+    ? ""
+    : sourceMark.pagesChanged
+      ? i18n._(msg`The pages changed after the source assessment`)
+      : [
+          i18n._(msg({ message: plural(sourceMark.count ?? 0, { one: "# source finding to check", other: "# source findings to check" }) })),
+          ...(sourceMark.partialPages === null
+            ? []
+            : [i18n._(msg({ message: plural(sourceMark.partialPages, { one: "Not fully assessed on # page", other: "Not fully assessed on # pages" }) }))]),
+        ].join(". ")
   const noTextLayerLabel = i18n._(
     msg`Some pages have no embedded text layer — text was recovered from the page image. Prefer a text-based PDF.`
   )
@@ -348,6 +364,29 @@ export function StageSidebar({
                   )}
                 >
                   {feedback.unresolvedCount > 99 ? "99+" : feedback.unresolvedCount}
+                </span>
+              ) : step.slug === "extract" && sourceMark && sourceMark.count !== null ? (
+                // Warnings and criticals; the asterisk marks an assessment that does not cover every page.
+                <span
+                  role="img"
+                  data-source-mark={sourceMark.partialPages === null ? "count" : "partial"}
+                  aria-label={sourceMarkLabel}
+                  title={sourceMarkLabel}
+                  className="absolute -top-1.5 -right-1.5 z-20 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-600 px-1 text-[9px] font-bold leading-none tabular-nums text-white ring-2 ring-background"
+                >
+                  {sourceMark.count > 99 ? "99+" : sourceMark.count}
+                  {sourceMark.partialPages === null ? null : <span aria-hidden="true">*</span>}
+                </span>
+              ) : step.slug === "extract" && sourceMark?.pagesChanged ? (
+                // No count of an assessment whose pages are gone: only that it is out of date.
+                <span
+                  role="img"
+                  data-source-mark="pages-changed"
+                  aria-label={sourceMarkLabel}
+                  title={sourceMarkLabel}
+                  className="absolute -top-1 -right-1 z-20 flex items-center justify-center w-3.5 h-3.5 rounded-full bg-amber-600 ring-2 ring-background"
+                >
+                  <TriangleAlert className="w-2 h-2 text-white" aria-hidden="true" />
                 </span>
               ) : step.slug === "extract" && hasNoTextLayer ? (
                 <span

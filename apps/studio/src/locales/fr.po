@@ -196,6 +196,10 @@ msgstr "{0, plural, one {# section} other {# sections}}"
 msgid "{0, plural, one {# shared book runs an older reader} other {# shared books run an older reader}}"
 msgstr "{0, plural, one {# livre partagé utilise un ancien lecteur} other {# livres partagés utilisent un ancien lecteur}}"
 
+#. placeholder {0}: sourceMark.count ?? 0
+msgid "{0, plural, one {# source finding to check} other {# source findings to check}}"
+msgstr "{0, plural, one {# constat sur le PDF source à vérifier} other {# constats sur le PDF source à vérifier}}"
+
 #. placeholder {0}: discs.length
 msgid "{0, plural, one {# stage} other {# stages}}"
 msgstr "{0, plural, one {# étape} other {# étapes}}"
@@ -227,6 +231,11 @@ msgstr "{0, plural, one {Le type d’activité de la page est accepté, mais ell
 #. placeholder {0}: warning.incompletePages
 msgid "{0, plural, one {Not fully assessed on # page.} other {Not fully assessed on # pages.}}"
 msgstr "{0, plural, one {Évaluation incomplète sur # page.} other {Évaluation incomplète sur # pages.}}"
+
+#. placeholder {0}: sourceMark.partialPages
+#. placeholder {0}: summary.incompletePages
+msgid "{0, plural, one {Not fully assessed on # page} other {Not fully assessed on # pages}}"
+msgstr "{0, plural, one {Évaluation incomplète sur # page} other {Évaluation incomplète sur # pages}}"
 
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
@@ -573,6 +582,9 @@ msgstr "{completed} sur {total}"
 
 msgid "{confirmCount} possible {confirmCount, plural, one {spread} other {spreads}} detected"
 msgstr "{confirmCount} {confirmCount, plural, one {double page possible détectée} other {doubles pages possibles détectées}}"
+
+msgid "{confirmedBySectioning, plural, one {Confirmed by Sectioning: # page.} other {Confirmed by Sectioning: # pages.}}"
+msgstr "{confirmedBySectioning, plural, one {Confirmé par le Sectionnement : # page.} other {Confirmé par le Sectionnement : # pages.}}"
 
 msgid "{copies, plural, one {# of {extracted} extracted images is a copy of an image on another page, such as a logo or a decoration.} other {# of {extracted} extracted images are copies of images on other pages, such as logos or decorations.}}"
 msgstr "{copies, plural, one {# des {extracted} images extraites est une copie d'une image d'une autre page, comme un logo ou un ornement.} other {# des {extracted} images extraites sont des copies d'images d'autres pages, comme des logos ou des ornements.}}"
@@ -2645,6 +2657,15 @@ msgstr "L'IA met sa casquette créative..."
 msgid "Assembled"
 msgstr "Assemblé"
 
+msgid "Assessed {assessedAt}"
+msgstr "Évalué le {assessedAt}"
+
+msgid "Assessed with different settings"
+msgstr "Évalué avec d'autres paramètres"
+
+msgid "Assessed with older rules"
+msgstr "Évalué avec d'anciennes règles"
+
 msgid "Asset"
 msgstr "Ressource"
 
@@ -3315,6 +3336,12 @@ msgstr "Modifier et envoyer"
 msgid "Change how you share"
 msgstr "Changer la façon dont vous partagez"
 
+msgid "Change it in the Extract settings. Saving this updates the assessment. It does not segment the images that were already extracted."
+msgstr "Faites la modification dans les paramètres d'extraction. L'enregistrement met à jour l'évaluation. Il ne segmente pas les images déjà extraites."
+
+msgid "Change it in the Extract settings. The assessment updates when you save."
+msgstr "Faites la modification dans les paramètres d'extraction. L'évaluation est mise à jour à l'enregistrement."
+
 msgid "Change language"
 msgstr "Changer de langue"
 
@@ -3422,6 +3449,9 @@ msgstr "Graphique / Diagramme"
 
 msgid "Check"
 msgstr "Vérification"
+
+msgid "Check <0>{label}</0>."
+msgstr "Vérifiez <0>{label}</0>."
 
 msgid "Check for new comments"
 msgstr "Vérifier les nouveaux commentaires"
@@ -3891,6 +3921,9 @@ msgstr "Confirmer la fusion"
 
 msgid "Confirm pages"
 msgstr "Confirmer les pages"
+
+msgid "Confirmed by Sectioning: no embedded text layer. The text was recovered from the page image."
+msgstr "Confirmé par le Sectionnement : pas de couche de texte intégrée. Le texte a été récupéré à partir de l'image de la page."
 
 msgid "Conflicting changes detected"
 msgstr "Modifications en conflit détectées"
@@ -6426,6 +6459,9 @@ msgstr "Aller à la dernière"
 msgid "Go to Storyboard"
 msgstr "Aller au Storyboard"
 
+msgid "Go to the spread review"
+msgstr "Aller à la revue des doubles pages"
+
 msgid "Good afternoon"
 msgstr "Bon après-midi"
 
@@ -6967,6 +7003,9 @@ msgstr "Images qui n'ont pas pu être extraites"
 msgid "Images with shortest side below min or longest side above max are pruned."
 msgstr "Les images dont le côté le plus court est inférieur au minimum ou le côté le plus long supérieur au maximum sont élaguées."
 
+msgid "Images:"
+msgstr "Images :"
+
 msgid "Import"
 msgstr "Importer"
 
@@ -7264,6 +7303,9 @@ msgstr "Impossible de l'ouvrir. Il est peut-être endommagé."
 
 msgid "It contains unexpected file paths. Use a .zip exported from ADT Studio."
 msgstr "Il contient des chemins de fichiers inattendus. Utilisez un fichier .zip exporté depuis ADT Studio."
+
+msgid "It describes pages this book no longer has, so its results are not shown. Reassess to cover the pages the book has now."
+msgstr "Elle décrit des pages que ce livre n'a plus ; ses résultats ne sont donc pas affichés. Réévaluez pour tenir compte des pages que le livre contient maintenant."
 
 msgid "It didn't run here. Open the book and run it from its page."
 msgstr "Cela n'a pas tourné ici. Ouvrez le livre et lancez-le depuis sa page."
@@ -8892,9 +8934,6 @@ msgstr "Aucune version antérieure générée par l’IA n’est disponible pour
 msgid "No Easy Read for this page"
 msgstr "Pas de lecture facile pour cette page"
 
-msgid "No embedded text layer — text was recovered from the page image"
-msgstr "Pas de couche de texte intégrée — le texte a été récupéré à partir de l'image de la page"
-
 msgid "No end date"
 msgstr "Pas de date de fin"
 
@@ -9250,6 +9289,9 @@ msgstr "Aucun"
 msgid "None — anyone with the link can open it."
 msgstr "Aucun — toute personne avec le lien peut l’ouvrir."
 
+msgid "None (page images only)"
+msgstr "Aucun (images de page uniquement)"
+
 msgid "None found"
 msgstr "Aucune trouvée"
 
@@ -9267,6 +9309,9 @@ msgstr "Ne répond pas"
 
 msgid "Not answering right now"
 msgstr "Ne répond pas pour le moment"
+
+msgid "Not assessed"
+msgstr "Non évalué"
 
 msgid "Not available on this server"
 msgstr "Non disponible sur ce serveur"
@@ -9517,6 +9562,15 @@ msgstr "Sur une image"
 msgid "On import"
 msgstr "À l’import"
 
+msgid "On most pages"
+msgstr "Sur la plupart des pages"
+
+msgid "on request"
+msgstr "à la demande"
+
+msgid "On some pages"
+msgstr "Sur certaines pages"
+
 msgid "On the marked spot"
 msgstr "À l’endroit marqué"
 
@@ -9646,6 +9700,9 @@ msgstr "Ouvrir"
 msgid "Open {0}"
 msgstr "Ouvrir {0}"
 
+msgid "Open {page}"
+msgstr "Ouvrir {page}"
+
 msgid "Open a book and go to Sharing. You'll get a link to send to readers, and everything they comment on comes back here."
 msgstr "Ouvrez un livre et allez dans Partage. Vous obtiendrez un lien à envoyer aux lecteurs, et tout ce qu'ils commentent revient ici."
 
@@ -9756,6 +9813,9 @@ msgstr "Ouvrez le livre pour vérifier le Storyboard et l’aperçu"
 
 msgid "Open the Cloudflare page again"
 msgstr "Ouvrez à nouveau la page Cloudflare"
+
+msgid "Open the Extract settings"
+msgstr "Ouvrir les paramètres d'extraction"
 
 msgid "Open the Quizzes stage to edit this quiz"
 msgstr "Ouvrir l'étape des quiz pour modifier ce quiz"
@@ -10321,6 +10381,9 @@ msgstr "Pages à convertir"
 
 msgid "Pages to review"
 msgstr "Pages à vérifier"
+
+msgid "Pages with text in the PDF"
+msgstr "Pages avec du texte dans le PDF"
 
 msgid "Pages without a text layer"
 msgstr "Pages sans couche de texte"
@@ -11328,6 +11391,9 @@ msgstr "Effort de raisonnement"
 
 msgid "Reasoning effort for {label}"
 msgstr "Effort de raisonnement pour {label}"
+
+msgid "Reassess"
+msgstr "Réévaluer"
 
 msgid "Rebuild"
 msgstr "Reconstruire"
@@ -12798,6 +12864,9 @@ msgstr "Sessions"
 msgid "Sessions let different reviewers capture findings independently, including language-specific reviews."
 msgstr "Les sessions permettent à différents réviseurs de capturer leurs résultats indépendamment, y compris les révisions spécifiques à une langue."
 
+msgid "Set <0>{label}</0> to <1>{value}</1>."
+msgstr "Réglez <0>{label}</0> sur <1>{value}</1>."
+
 msgid "Set a Gemini API key to generate audio"
 msgstr "Définissez une clé API Gemini pour générer l'audio"
 
@@ -13245,6 +13314,9 @@ msgstr "Mise à jour logicielle"
 msgid "Software update status"
 msgstr "Statut de la mise à jour logicielle"
 
+msgid "Some checks could not run on every page, so a problem of these kinds may be missing below:"
+msgstr "Certaines vérifications n'ont pas pu être effectuées sur toutes les pages ; un problème de ces types peut donc manquer ci-dessous :"
+
 #. placeholder {0}: ownership.length
 msgid "Some content was left out of the bundle: {0} rendered section(s) on {pageTotal} page(s) (showing up to 20): {pageList} have no verified section owner, so they could not be included. Their content and history are retained. Review their section identities in Storyboard, then package again."
 msgstr "Une partie du contenu a été omise du paquet : {0} section(s) rendue(s) sur {pageTotal} page(s) (20 au maximum affichées) : {pageList} n’ont pas de section propriétaire vérifiée et n’ont pas pu être incluses. Leur contenu et leur historique sont conservés. Vérifiez leurs identités de section dans le Scénarimage, puis recréez le paquet."
@@ -13352,6 +13424,13 @@ msgstr "Le contenu source a changé après l’enregistrement d’une partie du 
 msgid "Source file"
 msgstr "Fichier source"
 
+#. placeholder {0}: String(findings.length)
+msgid "Source findings ({0})"
+msgstr "Constats sur le PDF source ({0})"
+
+msgid "Source findings: {sourceKinds}"
+msgstr "Constats sur le PDF source : {sourceKinds}"
+
 msgid "Source language"
 msgstr "Langue source"
 
@@ -13360,6 +13439,9 @@ msgstr "Source à vérifier : {sources}"
 
 msgid "Source PDF"
 msgstr "PDF source"
+
+msgid "Source quality"
+msgstr "Qualité du PDF source"
 
 msgid "Space around"
 msgstr "Espace autour"
@@ -14014,6 +14096,9 @@ msgstr "Texte couleur: {0}"
 msgid "Text in another script"
 msgstr "Texte dans une autre écriture"
 
+msgid "Text in the PDF"
+msgstr "Texte dans le PDF"
+
 msgid "Text normalization"
 msgstr "Normalisation du texte"
 
@@ -14128,6 +14213,9 @@ msgstr "L’archive contient un dossier ou un fichier hors de la structure ADT s
 msgid "The archive must contain a project database and its PDF. Re-export it from ADT Studio."
 msgstr "L'archive doit contenir une base de données de projet et son PDF. Réexportez-la depuis ADT Studio."
 
+msgid "The assessment found nothing to report."
+msgstr "L'évaluation n'a rien relevé."
+
 msgid "The assistant is new and can get a suggestion wrong, so look over each one."
 msgstr "L'assistant est nouveau et peut se tromper sur une suggestion, alors vérifiez chacune."
 
@@ -14227,6 +14315,9 @@ msgstr "Le paquet a été généré, mais {assetTotal} fichier(s) image ou multi
 msgid "The bundle was built, but {assetTotal} image or media file(s) it refers to were not found and are missing from it. Pages affected (showing up to 20): {assetPageList}. Check the images on those pages, then build again."
 msgstr "Le paquet a été généré, mais {assetTotal} fichier(s) image ou multimédia auxquels il fait référence sont introuvables et en sont absents. Pages concernées (20 au maximum) : {assetPageList}. Vérifiez les images de ces pages, puis générez-le à nouveau."
 
+msgid "The checks have changed since this assessment. Reassess to apply the current ones."
+msgstr "Les vérifications ont changé depuis cette évaluation. Réévaluez pour appliquer les vérifications actuelles."
+
 msgid "The choices you made for this book will be lost, and the new PDF is read again from the start."
 msgstr "Les choix faits pour ce livre seront perdus, et le nouveau PDF sera relu depuis le début."
 
@@ -14274,6 +14365,9 @@ msgstr "La mise en forme de la page imprimée compte."
 
 msgid "The edit request is invalid. Refresh the saved content and try again."
 msgstr "La demande de modification est invalide. Actualisez le contenu enregistré et réessayez."
+
+msgid "The editing language or the image segmentation setting has changed since this assessment, so its advice may no longer fit. Reassess to update it."
+msgstr "La langue d'édition ou le paramètre de segmentation des images a changé depuis cette évaluation ; ses conseils ne sont peut-être plus adaptés. Réévaluez pour la mettre à jour."
 
 msgid "The end date can be changed once the sharing service answers"
 msgstr "La date de fin pourra être modifiée dès que le service de partage répondra"
@@ -14496,8 +14590,14 @@ msgstr "Les pages sont des leçons avec des exercices."
 msgid "The pages are mostly text."
 msgstr "Les pages sont surtout du texte."
 
+msgid "The pages changed after the source assessment"
+msgstr "Les pages ont changé après l'évaluation du PDF source"
+
 msgid "The pages changed after the source assessment. Reassess to update it."
 msgstr "Les pages ont changé après l’évaluation du PDF source. Relancez l’évaluation pour la mettre à jour."
+
+msgid "The pages changed after this assessment"
+msgstr "Les pages ont changé après cette évaluation"
 
 msgid "The pages go into a ready-made layout without the AI, so it is quick and costs nothing extra."
 msgstr "Les pages sont placées dans une mise en page toute prête, sans l'IA : c'est rapide et sans frais supplémentaires."
@@ -14679,8 +14779,14 @@ msgstr "Le service de partage ne répond pas. Tous les commentaires sont en séc
 msgid "The small program that shows your books."
 msgstr "Le petit programme qui affiche vos livres."
 
+msgid "The source could not be reassessed."
+msgstr "Le PDF source n'a pas pu être réévalué."
+
 msgid "The source PDF has changed. Existing content is retained. Import the changed PDF as a new book."
 msgstr "Le PDF source a changé. Le contenu existant est conservé. Importez le PDF modifié en tant que nouveau livre."
+
+msgid "The source PDF of this book has not been assessed. Reassess to check it; nothing is extracted again."
+msgstr "Le PDF source de ce livre n'a pas été évalué. Réévaluez pour le vérifier ; rien n'est extrait à nouveau."
 
 msgid "The storyboard must be completed before generating {stageName}. Run the Storyboard stage first."
 msgstr "Le storyboard doit être complété avant de générer {stageName}. Exécutez d'abord l'étape du storyboard."
@@ -14915,6 +15021,9 @@ msgstr "Ce livre ne possède aucun enregistrement d’extraction vérifié. Le c
 
 msgid "This book is a part — its page range is fixed to the assigned subset and cannot be changed."
 msgstr "Ce livre est une partie : sa plage de pages est fixe, correspond au sous-ensemble assigné et ne peut pas être modifiée."
+
+msgid "This book is a part of a larger book, and this setting is fixed by the book it was split from. Change it there, before the parts are made."
+msgstr "Ce livre est une partie d'un livre plus grand, et ce paramètre est fixé par le livre dont il a été séparé. Faites la modification là-bas, avant de créer les parties."
 
 msgid "This book is a part of a larger book. Its extraction is complete and stays fixed so the parts can be merged."
 msgstr "Ce livre est une partie d’un livre plus grand. Son extraction est terminée et reste figée afin que les parties puissent être fusionnées."
@@ -15170,6 +15279,15 @@ msgstr "Cette partie ne correspond pas à ce livre"
 msgid "This part's extraction settings no longer match the book it was split from, so it could not be merged back. Nothing was changed. Restore the part's spread, figure extraction and watermark settings, then retry."
 msgstr "Les paramètres d’extraction de cette partie ne correspondent plus à ceux du livre dont elle a été séparée ; elle ne pourrait donc plus y être fusionnée. Rien n’a été modifié. Rétablissez les paramètres de double page, d’extraction de figures et de filigranes de la partie, puis réessayez."
 
+msgid "This PDF can be converted, with some issues to check."
+msgstr "Ce PDF peut être converti, avec quelques points à vérifier."
+
+msgid "This PDF has serious issues. Every stage can still run; expect to correct more by hand."
+msgstr "Ce PDF présente des problèmes sérieux. Toutes les étapes peuvent quand même s'exécuter ; attendez-vous à corriger davantage à la main."
+
+msgid "This PDF is a good source for conversion."
+msgstr "Ce PDF est une bonne source pour la conversion."
+
 msgid "This permanently deletes every uploaded video and clears all section assignments. This can't be undone."
 msgstr "Cela supprime définitivement chaque vidéo téléchargée et efface toutes les affectations de sections. Cela ne peut pas être annulé."
 
@@ -15259,6 +15377,15 @@ msgstr "Cette section est élaguée et n'est pas rendue."
 
 msgid "This session is using an older reviewer checklist snapshot. Newer checklist settings will apply only to newly created reviewer sessions."
 msgstr "Cette session utilise un ancien instantané de la liste de contrôle du réviseur. Les nouveaux paramètres de liste de contrôle ne s'appliqueront qu'aux sessions de révision nouvellement créées."
+
+msgid "This setting takes effect when the book is extracted again, and this book can no longer be extracted again. To use the setting, create a new book from the PDF."
+msgstr "Ce paramètre prend effet quand le livre est extrait à nouveau, et ce livre ne peut plus être extrait à nouveau. Pour utiliser ce paramètre, créez un nouveau livre à partir du PDF."
+
+msgid "This setting takes effect when the book is extracted again. A run is in progress; when it finishes, this note will say whether this book can be extracted again."
+msgstr "Ce paramètre prend effet quand le livre est extrait à nouveau. Une exécution est en cours ; quand elle sera terminée, cette note indiquera si ce livre peut être extrait à nouveau."
+
+msgid "This setting takes effect when the book is extracted again. This book can be extracted again: change the setting in the Extract settings and choose “Save & extract again” there."
+msgstr "Ce paramètre prend effet quand le livre est extrait à nouveau. Ce livre peut être extrait à nouveau : modifiez le paramètre dans les paramètres d'extraction et choisissez-y « Enregistrer et extraire à nouveau »."
 
 #. placeholder {0}: pin.thread.version
 msgid "This spot has changed since version {0}, so it can't be pinned."
@@ -16383,6 +16510,9 @@ msgstr "Quoi de neuf"
 msgid "What's new in this release"
 msgstr "Nouveautés de cette version"
 
+msgid "when a setting changed"
+msgstr "lors d'un changement de paramètre"
+
 msgid "When another fits better"
 msgstr "Quand une autre convient mieux"
 
@@ -16410,8 +16540,14 @@ msgstr "Quand les lecteurs laissent un commentaire, il arrive d’abord ici."
 msgid "When someone sends you a part of their book to work on, it shows up here to open, process, and return."
 msgstr "Lorsque quelqu'un vous envoie une partie de son livre à travailler, elle apparaît ici pour être ouverte, traitée et retournée."
 
+msgid "when the book was extracted"
+msgstr "lors de l'extraction du livre"
+
 msgid "When the link should stop working"
 msgstr "Quand le lien doit-il cesser de fonctionner"
+
+msgid "when the spreads were applied"
+msgstr "lors de l'application des doubles pages"
 
 msgid "When to pick it"
 msgstr "Quand la choisir"

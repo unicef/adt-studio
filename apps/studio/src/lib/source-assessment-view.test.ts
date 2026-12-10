@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest"
+import type { SourceAssessment } from "@adt/types"
+import type { SourceAssessmentResponse } from "@/api/client"
+import type { ExtractRerunStatus } from "@adt/types"
+import { bySeverity, settingNote, sourcePanelState, sourceSidebarMark } from "./source-assessment-view"
+
+const assessment = (summary: Partial<SourceAssessment["summary"]> = {}): SourceAssessment => ({
+  summary: { counts: { info: 4, warning: 2, critical: 1 }, coverage: "complete", incompletePages: 0, ...summary },
+}) as unknown as SourceAssessment
+const read = (over: Partial<SourceAssessmentResponse> = {}): SourceAssessmentResponse => ({
+  version: 1, assessment: assessment(), freshness: "current", assessedWith: { olderRules: false, differentSettings: false }, ...over,
+})
+
+describe("sourcePanelState", () => {
+  it("is not-assessed for a book without an assessment", () => {
+    expect(sourcePanelState({ version: null, assessment: null, freshness: null, assessedWith: null })).toEqual({ kind: "not-assessed" })
+  })
+
+  it("AC-43: when the pages changed, that replaces the assessment whatever it was assessed with", () => {
+    const state = sourcePanelState(read({ freshness: "pages-changed", assessedWith: { olderRules: true, differentSettings: true } }))
+    expect(state.kind).toBe("pages-changed")
+    expect(state).not.toHaveProperty("olderRules")
+  })
+
+  it("carries what a current assessment was assessed with", () => {
+    expect(sourcePanelState(read())).toMatchObject({ kind: "assessed", olderRules: false, differentSettings: false })
+    expect(sourcePanelState(read({ assessedWith: { olderRules: true, differentSettings: false } }))).toMatchObject({ olderRules: true, differentSettings: false })
+    expect(sourcePanelState(read({ assessedWith: { olderRules: false, differentSettings: true } }))).toMatchObject({ olderRules: false, differentSettings: true })
+    // An older server does not send the field: nothing is claimed.
+    expect(sourcePanelState(read({ assessedWith: null }))).toMatchObject({ kind: "assessed", olderRules: false, differentSettings: false })
+  })
+})
+
+describe("sourceSidebarMark", () => {
+  it("AC-15: counts the warnings and the criticals, not the info findings", () => {
+    expect(sourceSidebarMark(read())).toEqual({ count: 3, partialPages: null, pagesChanged: false })
+  })
+
+  it("shows nothing while there is no read, no assessment, or nothing to check", () => {
+    expect(sourceSidebarMark(undefined)).toBeNull()
+    expect(sourceSidebarMark(read({ assessment: null, freshness: null, assessedWith: null }))).toBeNull()
+    expect(sourceSidebarMark(read({ assessment: assessment({ counts: { info: 9, warning: 0, critical: 0 } }) }))).toBeNull()
+  })
+
+  it("AC-32: partial coverage is marked with its pages, also with a count of zero", () => {
+    expect(sourceSidebarMark(read({ assessment: assessment({ coverage: "partial", incompletePages: 7 }) })))
+      .toEqual({ count: 3, partialPages: 7, pagesChanged: false })
+    expect(sourceSidebarMark(read({ assessment: assessment({ counts: { info: 0, warning: 0, critical: 0 }, coverage: "partial", incompletePages: 7 }) })))
+      .toEqual({ count: 0, partialPages: 7, pagesChanged: false })
+    // Complete coverage has no marker, whatever the page count says.
+    expect(sourceSidebarMark(read({ assessment: assessment({ coverage: "complete", incompletePages: 7 }) })))
+      .toEqual({ count: 3, partialPages: null, pagesChanged: false })
+  })
+
+  it("AC-43: when the pages changed it shows no count of that version", () => {
+    expect(sourceSidebarMark(read({ freshness: "pages-changed", assessment: assessment({ coverage: "partial", incompletePages: 7 }) })))
+      .toEqual({ count: null, partialPages: null, pagesChanged: true })
+  })
+})
+
+describe("severity order", () => {
+  it("lists the most severe findings first and keeps the given order within a severity", () => {
+    const findings = [
+      { id: "a", severity: "info" }, { id: "b", severity: "critical" }, { id: "c", severity: "warning" },
+      { id: "d", severity: "critical" }, { id: "e", severity: "info" }, { id: "f", severity: "warning" },
+    ] as const
+    expect(bySeverity(findings).map((finding) => finding.id)).toEqual(["b", "d", "c", "f", "a", "e"])
+    expect(findings.map((finding) => finding.id)).toEqual(["a", "b", "c", "d", "e", "f"])
+  })
+})
+
+describe("settingNote", () => {
+  const status = (over: Partial<ExtractRerunStatus>): ExtractRerunStatus => ({ actions: [], attemptId: null, contentToken: null, blockedReason: null, ...over })
+  /** The three books of AC-41, as step status describes them. */
+  const extractOnly = { extractRerun: status({ actions: ["replace"], contentToken: "t" }), isPart: false }
+  const sectioned = { extractRerun: status({ blockedReason: "downstream-output" }), isPart: false }
+  const part = { extractRerun: status({ blockedReason: "part-book" }), isPart: true }
+  const EXTRACTION = ["figure_extraction_mode", "remove_watermarks"] as const
+  const DOWNSTREAM = ["editing_language", "image_filters.segmentation"] as const
+
+  it("AC-41: an extraction setting names Replace, the part's book or a new book", () => {
+    for (const key of EXTRACTION) {
+      expect(settingNote(key, extractOnly), key).toBe("replace")
+      expect(settingNote(key, part), key).toBe("part")
+      expect(settingNote(key, sectioned), key).toBe("new-book")
+      // The other reasons a book cannot be extracted again need a new book too.
+      for (const blockedReason of ["split-coordinator", "unrecognized-content", "extraction-inconsistent", "not-pdf-source"] as const) {
+        expect(settingNote(key, { extractRerun: status({ blockedReason }), isPart: false }), blockedReason).toBe("new-book")
+      }
+      // A part is a part whichever reason step status gives for it, and with unfinished steps.
+      for (const over of [{ blockedReason: "downstream-output" }, { blockedReason: "run-active" }, { actions: ["resume"] }] as const) {
+        expect(settingNote(key, { extractRerun: status(over as Partial<ExtractRerunStatus>), isPart: true }), JSON.stringify(over)).toBe("part")
+      }
+      // A replace offered beside a resume is still a replace.
+      expect(settingNote(key, { extractRerun: status({ actions: ["resume", "replace"], contentToken: "t" }), isPart: false })).toBe("replace")
+    }
+  })
+
+  it("AC-41: a downstream setting is saved in place on every book", () => {
+    const running = { extractRerun: status({ blockedReason: "run-active" }), isPart: false }
+    for (const book of [extractOnly, sectioned, part, running, { extractRerun: undefined, isPart: false }]) {
+      expect(settingNote("editing_language", book)).toBe("in-place")
+      expect(settingNote("image_filters.segmentation", book)).toBe("in-place-segmentation")
+    }
+    expect(DOWNSTREAM).toHaveLength(2)
+  })
+
+  it("AC-41: an active run is a wait, not a new book", () => {
+    for (const key of EXTRACTION) {
+      expect(settingNote(key, { extractRerun: status({ blockedReason: "run-active" }), isPart: false }), key).toBe("run-active")
+      // When the run ends, the note follows the new step status.
+      expect(settingNote(key, extractOnly), key).toBe("replace")
+      expect(settingNote(key, sectioned), key).toBe("new-book")
+    }
+  })
+
+  it("says nothing about an extraction setting until step status is known, except on a part", () => {
+    expect(settingNote("figure_extraction_mode", { extractRerun: undefined, isPart: false })).toBeNull()
+    expect(settingNote("remove_watermarks", { extractRerun: undefined, isPart: true })).toBe("part")
+  })
+})

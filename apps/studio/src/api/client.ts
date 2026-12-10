@@ -1122,12 +1122,14 @@ export interface AccessibilityAssessmentResponse {
   assessment: AccessibilityAssessmentOutput | null
 }
 
-/** `GET /books/:label/source-assessment` (SPEC-0021): the latest version, and whether
- *  it still describes the stored pages. All null for a book without an assessment. */
+/** `GET /books/:label/source-assessment` (SPEC-0021): the latest version, whether
+ *  it still describes the stored pages, and whether it was written with the rules
+ *  and the downstream settings in effect now. All null for a book without an assessment. */
 export interface SourceAssessmentResponse {
   version: number | null
   assessment: SourceAssessment | null
   freshness: "current" | "pages-changed" | null
+  assessedWith: { olderRules: boolean; differentSettings: boolean } | null
 }
 
 export interface ReviewerValidationCatalogResponse {
@@ -2031,6 +2033,10 @@ export const api = {
 
   getSourceAssessment: (label: string, signal?: AbortSignal) =>
     request<SourceAssessmentResponse>(`/books/${label}/source-assessment`, { signal }),
+
+  /** Assess the book again from what it stores (SPEC-0021): appends a version, starts no run, and answers like the read. */
+  reassessSource: (label: string) =>
+    request<SourceAssessmentResponse>(`/books/${label}/source-assessment/reassess`, { method: "POST" }),
 
   getReviewerValidationCatalog: (label: string) =>
     request<ReviewerValidationCatalogResponse>(`/books/${label}/validation/catalog`),

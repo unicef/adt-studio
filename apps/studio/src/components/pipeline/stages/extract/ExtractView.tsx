@@ -6,6 +6,7 @@ import { usePages, usePageImage } from "@/hooks/use-pages"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey, useBookStructuredTextStatus } from "@/hooks/use-api-key"
 import { ExtractPageDetail } from "./components/ExtractPageDetail"
+import { SourceQualityPanel } from "./components/SourceQualityPanel"
 import { SpreadReview } from "./components/SpreadReview"
 import { BookHeader } from "./BookHeader"
 import { LoadingState } from "../../components/LoadingState"
@@ -16,6 +17,11 @@ import { StageEmptyState } from "../../components/StageEmptyState"
 import { LandingPageWarning } from "../../components/LandingPageWarning"
 import type { PageSummaryItem } from "@/api/client"
 import { extractRerunBlockedMessage, extractRerunLabel } from "@/lib/extract-rerun-messages"
+import { describeSourceFinding } from "@/lib/source-assessment-messages"
+import { cn } from "@/lib/utils"
+
+/** The page card's dot for the most severe source finding on the page. */
+const SOURCE_SEVERITY_DOT = { critical: "bg-red-600", warning: "bg-amber-500", info: "bg-slate-400" } as const
 
 /** Returns true once the element has scrolled into view. */
 function useInView(): [React.RefObject<HTMLDivElement | null>, boolean] {
@@ -48,8 +54,15 @@ function PageCard({
   page: PageSummaryItem
   onClick: () => void
 }) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const [ref, inView] = useInView()
+  // What the source assessment found on this page (SPEC-0021): a dot in the colour of
+  // the most severe finding, with the findings named in its tooltip.
+  const sourceFindings = page.sourceFindings?.severity ? page.sourceFindings : null
+  const sourceKinds = sourceFindings
+    ? new Intl.ListFormat(i18n.locale, { style: "long", type: "conjunction" })
+      .format(sourceFindings.kinds.map((kind) => describeSourceFinding({ kind, params: {} }, i18n).title))
+    : ""
   const { data: imageData, isLoading: imageLoading } = usePageImage(
     bookLabel,
     page.pageId,
@@ -87,11 +100,20 @@ function PageCard({
         <div className="flex items-center justify-between mb-0.5">
           <span className="text-xs font-medium"><Trans>Page {String(page.pageNumber)}</Trans></span>
           <div className="flex items-center gap-2">
+            {sourceFindings?.severity && (
+              <span
+                role="img"
+                data-source-severity={sourceFindings.severity}
+                aria-label={t`Source findings: ${sourceKinds}`}
+                title={t`Source findings: ${sourceKinds}`}
+                className={cn("h-2 w-2 rounded-full", SOURCE_SEVERITY_DOT[sourceFindings.severity])}
+              />
+            )}
             {page.extractionWarning && (
               <span
                 role="img"
-                aria-label={t`No embedded text layer — text was recovered from the page image`}
-                title={t`No embedded text layer — text was recovered from the page image`}
+                aria-label={t`Confirmed by Sectioning: no embedded text layer. The text was recovered from the page image.`}
+                title={t`Confirmed by Sectioning: no embedded text layer. The text was recovered from the page image.`}
                 className="flex items-center text-amber-600"
               >
                 <TriangleAlert className="h-2.5 w-2.5" aria-hidden="true" />
@@ -167,6 +189,9 @@ export function ExtractView({ bookLabel, selectedPageId: selectedPageIdProp, onS
       ...(rerunAction ? { extraction: { action: rerunAction, attemptId: rerunAttemptId, ...(rerunContentToken ? { contentToken: rerunContentToken } : {}) } } : {}),
     })
   }, [hasStructuredTextProvider, extractRunning, apiKey, queueRun, rerunAction, rerunAttemptId, rerunContentToken])
+
+  const spreadReviewRef = useRef<HTMLDivElement>(null)
+  const showSpreadReview = useCallback(() => spreadReviewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), [])
 
   const pageList = pages ?? []
   const warnPages = pageList.filter((p) => p.extractionWarning)
@@ -328,7 +353,15 @@ export function ExtractView({ bookLabel, selectedPageId: selectedPageIdProp, onS
               />
             </div>
           )}
-          <SpreadReview bookLabel={bookLabel} />
+          <SourceQualityPanel
+            bookLabel={bookLabel}
+            confirmedNoTextPages={warnPages.length}
+            onOpenPage={setSelectedPageId}
+            onShowSpreads={showSpreadReview}
+          />
+          <div ref={spreadReviewRef}>
+            <SpreadReview bookLabel={bookLabel} />
+          </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
             {pageList.map((page) => (
               <PageCard

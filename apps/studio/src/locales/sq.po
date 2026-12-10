@@ -196,6 +196,10 @@ msgstr "{0, plural, one {# seksion} other {# seksione}}"
 msgid "{0, plural, one {# shared book runs an older reader} other {# shared books run an older reader}}"
 msgstr "{0, plural, one {# libër i ndarë përdor një lexues të vjetër} other {# libra të ndarë përdorin një lexues të vjetër}}"
 
+#. placeholder {0}: sourceMark.count ?? 0
+msgid "{0, plural, one {# source finding to check} other {# source findings to check}}"
+msgstr "{0, plural, one {# gjetje e PDF-së burimore për t'u kontrolluar} other {# gjetje të PDF-së burimore për t'u kontrolluar}}"
+
 #. placeholder {0}: discs.length
 msgid "{0, plural, one {# stage} other {# stages}}"
 msgstr "{0, plural, one {# fazë} other {# faza}}"
@@ -227,6 +231,11 @@ msgstr "{0, plural, one {Lloji i aktivitetit të faqes pranohet, por ajo nuk i k
 #. placeholder {0}: warning.incompletePages
 msgid "{0, plural, one {Not fully assessed on # page.} other {Not fully assessed on # pages.}}"
 msgstr "{0, plural, one {Vlerësim i paplotë në # faqe.} other {Vlerësim i paplotë në # faqe.}}"
+
+#. placeholder {0}: sourceMark.partialPages
+#. placeholder {0}: summary.incompletePages
+msgid "{0, plural, one {Not fully assessed on # page} other {Not fully assessed on # pages}}"
+msgstr "{0, plural, one {Vlerësim i paplotë në # faqe} other {Vlerësim i paplotë në # faqe}}"
 
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
@@ -573,6 +582,9 @@ msgstr "{completed} nga {total}"
 
 msgid "{confirmCount} possible {confirmCount, plural, one {spread} other {spreads}} detected"
 msgstr "{confirmCount} {confirmCount, plural, one {fletë e dyfishtë e mundshme e zbuluar} other {fletë të dyfishta të mundshme të zbuluara}}"
+
+msgid "{confirmedBySectioning, plural, one {Confirmed by Sectioning: # page.} other {Confirmed by Sectioning: # pages.}}"
+msgstr "{confirmedBySectioning, plural, one {Konfirmuar nga Seksionimi: # faqe.} other {Konfirmuar nga Seksionimi: # faqe.}}"
 
 msgid "{copies, plural, one {# of {extracted} extracted images is a copy of an image on another page, such as a logo or a decoration.} other {# of {extracted} extracted images are copies of images on other pages, such as logos or decorations.}}"
 msgstr "{copies, plural, one {# nga {extracted} imazhe të nxjerra është kopje e një imazhi në një faqe tjetër, si një logo ose një zbukurim.} other {# nga {extracted} imazhe të nxjerra janë kopje të imazheve në faqe të tjera, si logo ose zbukurime.}}"
@@ -2645,6 +2657,15 @@ msgstr "Duke i kërkuar AI të bëhet kreativ..."
 msgid "Assembled"
 msgstr "I montuar"
 
+msgid "Assessed {assessedAt}"
+msgstr "Vlerësuar më {assessedAt}"
+
+msgid "Assessed with different settings"
+msgstr "Vlerësuar me cilësime të tjera"
+
+msgid "Assessed with older rules"
+msgstr "Vlerësuar me rregulla më të vjetra"
+
 msgid "Asset"
 msgstr "Burim"
 
@@ -3315,6 +3336,12 @@ msgstr "Ndrysho dhe dërgo"
 msgid "Change how you share"
 msgstr "Ndrysho mënyrën si ndan"
 
+msgid "Change it in the Extract settings. Saving this updates the assessment. It does not segment the images that were already extracted."
+msgstr "Bëjeni ndryshimin te cilësimet e nxjerrjes. Ruajtja përditëson vlerësimin. Ajo nuk i segmenton imazhet që janë nxjerrë tashmë."
+
+msgid "Change it in the Extract settings. The assessment updates when you save."
+msgstr "Bëjeni ndryshimin te cilësimet e nxjerrjes. Vlerësimi përditësohet kur ruani."
+
 msgid "Change language"
 msgstr "Ndrysho gjuhën"
 
@@ -3422,6 +3449,9 @@ msgstr "Tabelë / Grafik"
 
 msgid "Check"
 msgstr "Kontrolli"
+
+msgid "Check <0>{label}</0>."
+msgstr "Kontrolloni <0>{label}</0>."
 
 msgid "Check for new comments"
 msgstr "Kontrollo për komente të reja"
@@ -3891,6 +3921,9 @@ msgstr "Konfirmoni bashkimin"
 
 msgid "Confirm pages"
 msgstr "Konfirmoni faqet"
+
+msgid "Confirmed by Sectioning: no embedded text layer. The text was recovered from the page image."
+msgstr "Konfirmuar nga Seksionimi: pa shtresë teksti të integruar. Teksti u rikuperua nga imazhi i faqes."
 
 msgid "Conflicting changes detected"
 msgstr "U zbuluan ndryshime që bien ndesh"
@@ -6426,6 +6459,9 @@ msgstr "Shko te më i fundit"
 msgid "Go to Storyboard"
 msgstr "Shko te Storyboard"
 
+msgid "Go to the spread review"
+msgstr "Shko te shqyrtimi i faqeve të dyfishta"
+
 msgid "Good afternoon"
 msgstr "Mirëdita"
 
@@ -6967,6 +7003,9 @@ msgstr "Imazhe që nuk mundën të nxirreshin"
 msgid "Images with shortest side below min or longest side above max are pruned."
 msgstr "Imazhet me anën më të shkurtër nën minimum ose anën më të gjatë mbi maksimum hiqen."
 
+msgid "Images:"
+msgstr "Imazhe:"
+
 msgid "Import"
 msgstr "Importo"
 
@@ -7264,6 +7303,9 @@ msgstr "Nuk mund të hapet. Mund të jetë i dëmtuar."
 
 msgid "It contains unexpected file paths. Use a .zip exported from ADT Studio."
 msgstr "Ai përmban shtigje skedarësh të papritura. Përdorni një skedar .zip të eksportuar nga ADT Studio."
+
+msgid "It describes pages this book no longer has, so its results are not shown. Reassess to cover the pages the book has now."
+msgstr "Ai përshkruan faqe që ky libër nuk i ka më, prandaj rezultatet e tij nuk shfaqen. Rivlerësoni për të marrë parasysh faqet që libri ka tani."
 
 msgid "It didn't run here. Open the book and run it from its page."
 msgstr "Nuk u ekzekutua këtu. Hapni librin dhe ekzekutojeni nga faqja e tij."
@@ -8892,9 +8934,6 @@ msgstr "Nuk ka version të mëparshëm të gjeneruar nga IA-ja për këtë faqe.
 msgid "No Easy Read for this page"
 msgstr "Nuk ka Lexim të Lehtë për këtë faqe"
 
-msgid "No embedded text layer — text was recovered from the page image"
-msgstr "Pa shtresë teksti të integruar — teksti u rikuperua nga imazhi i faqes"
-
 msgid "No end date"
 msgstr "Pa datë përfundimi"
 
@@ -9250,6 +9289,9 @@ msgstr "Asnjë"
 msgid "None — anyone with the link can open it."
 msgstr "Asnjë — kushdo me lidhjen mund ta hapë."
 
+msgid "None (page images only)"
+msgstr "Asnjë (vetëm imazhe faqesh)"
+
 msgid "None found"
 msgstr "Asnjë e gjetur"
 
@@ -9267,6 +9309,9 @@ msgstr "Nuk përgjigjet"
 
 msgid "Not answering right now"
 msgstr "Nuk po përgjigjet tani"
+
+msgid "Not assessed"
+msgstr "I pavlerësuar"
 
 msgid "Not available on this server"
 msgstr "Jo i disponueshëm në këtë server"
@@ -9517,6 +9562,15 @@ msgstr "Te një figurë"
 msgid "On import"
 msgstr "Gjatë importimit"
 
+msgid "On most pages"
+msgstr "Në shumicën e faqeve"
+
+msgid "on request"
+msgstr "me kërkesë"
+
+msgid "On some pages"
+msgstr "Në disa faqe"
+
 msgid "On the marked spot"
 msgstr "Te vendi i shënuar"
 
@@ -9646,6 +9700,9 @@ msgstr "Hapni"
 msgid "Open {0}"
 msgstr "Hap {0}"
 
+msgid "Open {page}"
+msgstr "Hap: {page}"
+
 msgid "Open a book and go to Sharing. You'll get a link to send to readers, and everything they comment on comes back here."
 msgstr "Hapni një libër dhe shkoni te Ndarja. Do të merrni një lidhje për t'u dërguar lexuesve, dhe gjithçka që ata komentojnë kthehet këtu."
 
@@ -9756,6 +9813,9 @@ msgstr "Hapeni librin për të verifikuar Storyboard dhe pamjen paraprake"
 
 msgid "Open the Cloudflare page again"
 msgstr "Hap përsëri faqen e Cloudflare"
+
+msgid "Open the Extract settings"
+msgstr "Hap cilësimet e nxjerrjes"
 
 msgid "Open the Quizzes stage to edit this quiz"
 msgstr "Hapni fazën Kuizet për të redaktuar këtë kuiz"
@@ -10321,6 +10381,9 @@ msgstr "Faqet për t'u konvertuar"
 
 msgid "Pages to review"
 msgstr "Faqet për t'u shqyrtuar"
+
+msgid "Pages with text in the PDF"
+msgstr "Faqe me tekst në PDF"
 
 msgid "Pages without a text layer"
 msgstr "Faqe pa shtresë teksti"
@@ -11328,6 +11391,9 @@ msgstr "Përpjekja e arsyetimit"
 
 msgid "Reasoning effort for {label}"
 msgstr "Përpjekja e arsyetimit për {label}"
+
+msgid "Reassess"
+msgstr "Rivlerëso"
 
 msgid "Rebuild"
 msgstr "Rindërto"
@@ -12798,6 +12864,9 @@ msgstr "Sesione"
 msgid "Sessions let different reviewers capture findings independently, including language-specific reviews."
 msgstr "Sesionet u lejojnë rishikuesve të ndryshëm të regjistrojnë gjetjet në mënyrë të pavarur, duke përfshirë rishikimet specifike për gjuhë."
 
+msgid "Set <0>{label}</0> to <1>{value}</1>."
+msgstr "Vendoseni <0>{label}</0> në <1>{value}</1>."
+
 msgid "Set a Gemini API key to generate audio"
 msgstr "Vendosni një çelës API Gemini për të gjeneruar audio"
 
@@ -13245,6 +13314,9 @@ msgstr "Përditësim softueri"
 msgid "Software update status"
 msgstr "Gjendja e përditësimit të softuerit"
 
+msgid "Some checks could not run on every page, so a problem of these kinds may be missing below:"
+msgstr "Disa kontrolle nuk mundën të kryheshin në çdo faqe, prandaj më poshtë mund të mungojë ndonjë problem i këtyre llojeve:"
+
 #. placeholder {0}: ownership.length
 msgid "Some content was left out of the bundle: {0} rendered section(s) on {pageTotal} page(s) (showing up to 20): {pageList} have no verified section owner, so they could not be included. Their content and history are retained. Review their section identities in Storyboard, then package again."
 msgstr "Një pjesë e përmbajtjes u la jashtë paketës: {0} seksione të renderuara në {pageTotal} faqe (shfaqen deri në 20): {pageList} nuk kanë një seksion zotërues të verifikuar, ndaj nuk mund të përfshiheshin. Përmbajtja dhe historiku i tyre ruhen. Shqyrtoni identitetet e seksioneve në Storyboard dhe krijoni paketën përsëri."
@@ -13352,6 +13424,13 @@ msgstr "Përmbajtja burimore ndryshoi pasi u ruajt një pjesë e Storyboard-it. 
 msgid "Source file"
 msgstr "Skedari burim"
 
+#. placeholder {0}: String(findings.length)
+msgid "Source findings ({0})"
+msgstr "Gjetje të PDF-së burimore ({0})"
+
+msgid "Source findings: {sourceKinds}"
+msgstr "Gjetje të PDF-së burimore: {sourceKinds}"
+
 msgid "Source language"
 msgstr "Gjuha burimore"
 
@@ -13360,6 +13439,9 @@ msgstr "Burimi kërkon shqyrtim: {sources}"
 
 msgid "Source PDF"
 msgstr "PDF Burim"
+
+msgid "Source quality"
+msgstr "Cilësia e PDF-së burimore"
 
 msgid "Space around"
 msgstr "Hapësirë rreth"
@@ -14014,6 +14096,9 @@ msgstr "Ngjyra e tekstit: {0}"
 msgid "Text in another script"
 msgstr "Tekst në një shkrim tjetër"
 
+msgid "Text in the PDF"
+msgstr "Tekst në PDF"
+
 msgid "Text normalization"
 msgstr "Normalizimi i tekstit"
 
@@ -14128,6 +14213,9 @@ msgstr "Arkivi përmban një dosje ose skedar jashtë strukturës standarde ADT.
 msgid "The archive must contain a project database and its PDF. Re-export it from ADT Studio."
 msgstr "Arkivi duhet të përmbajë një bazë të dhënash projekti dhe PDF-në e tij. Eksportojeni përsëri nga ADT Studio."
 
+msgid "The assessment found nothing to report."
+msgstr "Vlerësimi nuk gjeti asgjë për të raportuar."
+
 msgid "The assistant is new and can get a suggestion wrong, so look over each one."
 msgstr "Asistenti është i ri dhe mund të gabojë në ndonjë sugjerim, ndaj kontrolloni secilin."
 
@@ -14227,6 +14315,9 @@ msgstr "Paketa u ndërtua, por {assetTotal} skedar(ë) imazhi ose media të cil�
 msgid "The bundle was built, but {assetTotal} image or media file(s) it refers to were not found and are missing from it. Pages affected (showing up to 20): {assetPageList}. Check the images on those pages, then build again."
 msgstr "Paketa u ndërtua, por {assetTotal} skedar(ë) imazhi ose media të cilëve u referohet nuk u gjetën dhe mungojnë në të. Faqet e prekura (shfaqen deri në 20): {assetPageList}. Kontrolloni imazhet në ato faqe dhe ndërtojeni përsëri."
 
+msgid "The checks have changed since this assessment. Reassess to apply the current ones."
+msgstr "Kontrollet kanë ndryshuar që nga ky vlerësim. Rivlerësoni për të zbatuar ato aktuale."
+
 msgid "The choices you made for this book will be lost, and the new PDF is read again from the start."
 msgstr "Zgjedhjet që bëtë për këtë libër do të humbasin dhe PDF-ja e re lexohet nga fillimi."
 
@@ -14274,6 +14365,9 @@ msgstr "Dizajni i faqes së shtypur ka rëndësi."
 
 msgid "The edit request is invalid. Refresh the saved content and try again."
 msgstr "Kërkesa për redaktim është e pavlefshme. Rifreskoni përmbajtjen e ruajtur dhe provoni përsëri."
+
+msgid "The editing language or the image segmentation setting has changed since this assessment, so its advice may no longer fit. Reassess to update it."
+msgstr "Gjuha e redaktimit ose cilësimi i segmentimit të imazheve ka ndryshuar që nga ky vlerësim, prandaj këshillat e tij mund të mos vlejnë më. Rivlerësoni për ta përditësuar."
 
 msgid "The end date can be changed once the sharing service answers"
 msgstr "Data e përfundimit mund të ndryshohet sapo shërbimi i ndarjes të përgjigjet"
@@ -14496,8 +14590,14 @@ msgstr "Faqet janë mësime me ushtrime."
 msgid "The pages are mostly text."
 msgstr "Faqet janë kryesisht tekst."
 
+msgid "The pages changed after the source assessment"
+msgstr "Faqet ndryshuan pas vlerësimit të PDF-së burimore"
+
 msgid "The pages changed after the source assessment. Reassess to update it."
 msgstr "Faqet ndryshuan pas vlerësimit të PDF-së burimore. Rivlerësoni për ta përditësuar."
+
+msgid "The pages changed after this assessment"
+msgstr "Faqet ndryshuan pas këtij vlerësimi"
 
 msgid "The pages go into a ready-made layout without the AI, so it is quick and costs nothing extra."
 msgstr "Faqet vendosen në një paraqitje të gatshme pa AI, ndaj është e shpejtë dhe nuk kushton asgjë shtesë."
@@ -14679,8 +14779,14 @@ msgstr "Shërbimi i ndarjes nuk po përgjigjet. Çdo koment është i sigurt dhe
 msgid "The small program that shows your books."
 msgstr "Programi i vogël që shfaq librat tuaj."
 
+msgid "The source could not be reassessed."
+msgstr "PDF-ja burimore nuk mundi të rivlerësohej."
+
 msgid "The source PDF has changed. Existing content is retained. Import the changed PDF as a new book."
 msgstr "PDF-ja burimore ka ndryshuar. Përmbajtja ekzistuese mbahet. Importojeni PDF-në e ndryshuar si një libër të ri."
+
+msgid "The source PDF of this book has not been assessed. Reassess to check it; nothing is extracted again."
+msgstr "PDF-ja burimore e këtij libri nuk është vlerësuar. Rivlerësoni për ta kontrolluar; asgjë nuk nxirret përsëri."
 
 msgid "The storyboard must be completed before generating {stageName}. Run the Storyboard stage first."
 msgstr "Storyboard duhet të plotësohet para gjenerimit të {stageName}. Ekzekuto fazën Storyboard fillimisht."
@@ -14915,6 +15021,9 @@ msgstr "Ky libër nuk ka një regjistër të verifikuar të nxjerrjes. Përmbajt
 
 msgid "This book is a part — its page range is fixed to the assigned subset and cannot be changed."
 msgstr "Ky libër është një pjesë: intervali i faqeve është fiks, i përket nëngrupit të caktuar dhe nuk mund të ndryshohet."
+
+msgid "This book is a part of a larger book, and this setting is fixed by the book it was split from. Change it there, before the parts are made."
+msgstr "Ky libër është pjesë e një libri më të madh, dhe ky cilësim përcaktohet nga libri prej të cilit u nda. Bëjeni ndryshimin atje, para se të krijohen pjesët."
 
 msgid "This book is a part of a larger book. Its extraction is complete and stays fixed so the parts can be merged."
 msgstr "Ky libër është pjesë e një libri më të madh. Nxjerrja e tij ka përfunduar dhe mbetet e pandryshuar që pjesët të mund të bashkohen."
@@ -15170,6 +15279,15 @@ msgstr "Kjo pjesë nuk përputhet me këtë libër"
 msgid "This part's extraction settings no longer match the book it was split from, so it could not be merged back. Nothing was changed. Restore the part's spread, figure extraction and watermark settings, then retry."
 msgstr "Cilësimet e nxjerrjes së kësaj pjese nuk përputhen më me ato të librit nga i cili u nda, prandaj ajo nuk do të mund të bashkohej përsëri me të. Asgjë nuk u ndryshua. Riktheni cilësimet e pjesës për faqet e përbashkëta, nxjerrjen e figurave dhe filigranët, pastaj provoni përsëri."
 
+msgid "This PDF can be converted, with some issues to check."
+msgstr "Kjo PDF mund të konvertohet, me disa probleme për t'u kontrolluar."
+
+msgid "This PDF has serious issues. Every stage can still run; expect to correct more by hand."
+msgstr "Kjo PDF ka probleme serioze. Çdo fazë mund të ekzekutohet gjithsesi; prisni të korrigjoni më shumë me dorë."
+
+msgid "This PDF is a good source for conversion."
+msgstr "Kjo PDF është një burim i mirë për konvertim."
+
 msgid "This permanently deletes every uploaded video and clears all section assignments. This can't be undone."
 msgstr "Kjo fshin përgjithmonë çdo video të ngarkuar dhe pastron të gjitha caktimet e seksioneve. Ky veprim nuk mund të zhbëhet."
 
@@ -15259,6 +15377,15 @@ msgstr "Ky seksion është prerë dhe nuk renderizohet."
 
 msgid "This session is using an older reviewer checklist snapshot. Newer checklist settings will apply only to newly created reviewer sessions."
 msgstr "Kjo sesion po përdor një fotografi të vjetër të listës së kontrollit të rishikuesit. Cilësimet e reja të listës do të zbatohen vetëm për sesionet e rishikuesit të krijuara rishtazi."
+
+msgid "This setting takes effect when the book is extracted again, and this book can no longer be extracted again. To use the setting, create a new book from the PDF."
+msgstr "Ky cilësim hyn në fuqi kur libri nxirret përsëri, dhe ky libër nuk mund të nxirret më përsëri. Për ta përdorur cilësimin, krijoni një libër të ri nga PDF-ja."
+
+msgid "This setting takes effect when the book is extracted again. A run is in progress; when it finishes, this note will say whether this book can be extracted again."
+msgstr "Ky cilësim hyn në fuqi kur libri nxirret përsëri. Një ekzekutim është në vazhdim; kur të përfundojë, ky shënim do të tregojë nëse ky libër mund të nxirret përsëri."
+
+msgid "This setting takes effect when the book is extracted again. This book can be extracted again: change the setting in the Extract settings and choose “Save & extract again” there."
+msgstr "Ky cilësim hyn në fuqi kur libri nxirret përsëri. Ky libër mund të nxirret përsëri: ndryshojeni cilësimin te cilësimet e nxjerrjes dhe zgjidhni atje “Ruaj dhe nxirr përsëri”."
 
 #. placeholder {0}: pin.thread.version
 msgid "This spot has changed since version {0}, so it can't be pinned."
@@ -16383,6 +16510,9 @@ msgstr "Çfarë është e re"
 msgid "What's new in this release"
 msgstr "Çfarë ka të re në këtë version"
 
+msgid "when a setting changed"
+msgstr "kur ndryshoi një cilësim"
+
 msgid "When another fits better"
 msgstr "Kur përshtatet më mirë një tjetër"
 
@@ -16410,8 +16540,14 @@ msgstr "Kur lexuesit lënë një koment, ai vjen së pari këtu."
 msgid "When someone sends you a part of their book to work on, it shows up here to open, process, and return."
 msgstr "Kur dikush ju dërgon një pjesë të librit të tyre për të punuar, ajo shfaqet këtu për të hapur, përpunuar dhe kthyer."
 
+msgid "when the book was extracted"
+msgstr "kur u nxor libri"
+
 msgid "When the link should stop working"
 msgstr "Kur duhet të ndalojë së funksionuari lidhja"
+
+msgid "when the spreads were applied"
+msgstr "kur u zbatuan faqet e dyfishta"
 
 msgid "When to pick it"
 msgstr "Kur ta zgjidhni"

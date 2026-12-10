@@ -1,0 +1,84 @@
+import { SOURCE_SEVERITY_ORDER, type ExtractRerunStatus, type SourceAssessment, type SourceFinding, type SourceSeverity } from "@adt/types"
+import type { SourceAssessmentResponse } from "@/api/client"
+
+/**
+ * What the Source quality panel shows for a read of the assessment (SPEC-0021,
+ * §Studio). One state replaces the assessment instead of annotating it: when the
+ * pages changed, nothing of the stored version is shown as current.
+ */
+export type SourcePanelState =
+  | { kind: "not-assessed" }
+  | { kind: "pages-changed"; assessment: SourceAssessment }
+  | { kind: "assessed"; assessment: SourceAssessment; olderRules: boolean; differentSettings: boolean }
+
+export function sourcePanelState(read: SourceAssessmentResponse): SourcePanelState {
+  if (!read.assessment) return { kind: "not-assessed" }
+  if (read.freshness === "pages-changed") return { kind: "pages-changed", assessment: read.assessment }
+  return {
+    kind: "assessed",
+    assessment: read.assessment,
+    olderRules: read.assessedWith?.olderRules === true,
+    differentSettings: read.assessedWith?.differentSettings === true,
+  }
+}
+
+/**
+ * What the Extract entry of the sidebar shows: the findings that need attention
+ * (warnings and criticals), how many pages were not fully assessed, or only that
+ * the pages changed. Null while there is nothing to show from the assessment.
+ */
+export interface SourceSidebarMark {
+  /** Null when the pages changed: no count of that version is shown. */
+  count: number | null
+  /** Null unless the coverage is partial; it can be set with a count of zero. */
+  partialPages: number | null
+  pagesChanged: boolean
+}
+
+export function sourceSidebarMark(read: SourceAssessmentResponse | undefined): SourceSidebarMark | null {
+  const state = read ? sourcePanelState(read) : null
+  if (!state || state.kind === "not-assessed") return null
+  if (state.kind === "pages-changed") return { count: null, partialPages: null, pagesChanged: true }
+  const { counts, coverage, incompletePages } = state.assessment.summary
+  const count = counts.warning + counts.critical
+  const partialPages = coverage === "partial" ? incompletePages : null
+  return count === 0 && partialPages === null ? null : { count, partialPages, pagesChanged: false }
+}
+
+const rank = (severity: SourceSeverity) => SOURCE_SEVERITY_ORDER.indexOf(severity)
+
+/** The findings with the most severe first; findings of one severity keep the order the assessment gave them (the sort is stable). */
+export function bySeverity<T extends Pick<SourceFinding, "severity">>(findings: readonly T[]): T[] {
+  return [...findings].sort((a, b) => rank(b.severity) - rank(a.severity))
+}
+
+type SettingKey = Extract<SourceFinding["recommendation"], { type: "setting" }>["key"]
+
+/**
+ * How a recommended setting is applied (decision 33, AC-41):
+ * - `replace`: the book can be extracted again with the new setting;
+ * - `part`: the setting is fixed by the book this part was split from;
+ * - `run-active`: a run is in progress, and what the book allows is known when it ends;
+ * - `new-book`: the book can no longer be extracted again;
+ * - `in-place`, `in-place-segmentation`: the setting is saved on this book, whatever it holds.
+ */
+export type SettingNote = "replace" | "part" | "run-active" | "new-book" | "in-place" | "in-place-segmentation"
+
+/** Settings the rules read that are saved without an extraction. Every other setting takes effect only when the book is extracted again. */
+const IN_PLACE: Partial<Record<SettingKey, SettingNote>> = {
+  editing_language: "in-place",
+  "image_filters.segmentation": "in-place-segmentation",
+}
+
+/**
+ * The note for a `setting` recommendation: chosen by the setting first, and only
+ * then by the book. Null while step status has not said what the book allows.
+ */
+export function settingNote(key: SettingKey, book: { extractRerun: ExtractRerunStatus | undefined; isPart: boolean }): SettingNote | null {
+  const inPlace = IN_PLACE[key]
+  if (inPlace) return inPlace
+  if (book.extractRerun?.actions.includes("replace")) return "replace"
+  if (book.isPart) return "part"
+  if (!book.extractRerun) return null
+  return book.extractRerun.blockedReason === "run-active" ? "run-active" : "new-book"
+}

@@ -70,6 +70,12 @@ vi.mock("@lingui/core/macro", () => ({
     return { id: text }
   },
   select: (_value: string, cases: { other: string }) => cases.other,
+  plural: (count: number, forms: { one: string; other: string }) => (count === 1 ? forms.one : forms.other).replace("#", String(count)),
+}))
+
+const sourceAssessmentMock = vi.fn((_label: string, _options?: { enabled?: boolean }): { data?: import("@/api/client").SourceAssessmentResponse } => ({}))
+vi.mock("@/hooks/use-source-assessment", () => ({
+  useSourceAssessment: (label: string, options?: { enabled?: boolean }) => sourceAssessmentMock(label, options),
 }))
 
 const rejectedProviderMock = vi.fn((): { providerId: string; displayName: string } | null => null)
@@ -213,6 +219,7 @@ afterEach(() => {
   publicationStatusMock.mockReturnValue(undefined)
   feedbackBadgeMock.mockReturnValue({ published: false, unresolvedCount: 0, loaded: false, unavailable: false })
   rejectedProviderMock.mockReturnValue(null)
+  sourceAssessmentMock.mockImplementation(() => ({}))
 })
 
 /** Sharing is not a pipeline stage, so its disc only fills once a link is live, and the count
@@ -572,3 +579,125 @@ it.each(["toc", "quizzes", "glossary"])("shows persisted source update attention
   expect(screen.getByRole("link", { name: complete === false ? "Storyboard: needs update" : "Storyboard: output available" })).toBeTruthy()
   expect(screen.queryByRole("link", { name: "Storyboard: done" })).toBeNull()
  })
+
+/** The Extract entry counts what the source assessment asks the user to check (SPEC-0021). */
+describe("StageSidebar — source assessment", () => {
+  const assessed = (
+    summary: { warning?: number; critical?: number; info?: number; coverage?: "complete" | "partial"; incompletePages?: number } = {},
+    freshness: "current" | "pages-changed" = "current",
+  ): { data: import("@/api/client").SourceAssessmentResponse } => ({
+    data: {
+      version: 1,
+      freshness,
+      assessedWith: { olderRules: false, differentSettings: false },
+      assessment: {
+        summary: {
+          counts: { info: summary.info ?? 0, warning: summary.warning ?? 0, critical: summary.critical ?? 0 },
+          coverage: summary.coverage ?? "complete",
+          incompletePages: summary.incompletePages ?? 0,
+        },
+      } as never,
+    },
+  })
+  const renderSidebar = async () => {
+    const { StageSidebar } = await import("./components/StageSidebar")
+    render(<StageSidebar bookLabel="my-book" activeStep="book" />)
+    // The stage's link; a badge inside it can carry the same label.
+    return screen.getAllByLabelText(/^Extract:/)[0]
+  }
+  const mark = (extract: HTMLElement) => extract.querySelector("[data-source-mark]")
+
+  it("AC-15: page badges and the sidebar count follow the assessment", async () => {
+    sourceAssessmentMock.mockImplementation(() => assessed({ warning: 4, critical: 2, info: 9 }))
+    const badge = mark(await renderSidebar())!
+
+    // Warnings and criticals; the info findings are not counted.
+    expect(badge.textContent).toBe("6")
+    expect(badge.getAttribute("data-source-mark")).toBe("count")
+    expect(badge.getAttribute("title")).toBe("6 source findings to check")
+    expect(badge.getAttribute("aria-label")).toBe("6 source findings to check")
+    expect(sourceAssessmentMock).toHaveBeenCalledWith("my-book", { enabled: true })
+    // On the Extract entry only.
+    expect(document.querySelectorAll("[data-source-mark]")).toHaveLength(1)
+    cleanup()
+
+    // The badge has room for two digits.
+    sourceAssessmentMock.mockImplementation(() => assessed({ warning: 60, critical: 40 }))
+    const many = mark(await renderSidebar())!
+    expect(many.textContent).toBe("99+")
+    expect(many.getAttribute("title")).toBe("100 source findings to check")
+  })
+
+  it("AC-15: the partial marker is there exactly when the coverage is partial", async () => {
+    sourceAssessmentMock.mockImplementation(() => assessed({ warning: 1, coverage: "partial", incompletePages: 12 }))
+    const partial = mark(await renderSidebar())!
+    expect(partial.textContent).toBe("1*")
+    expect(partial.getAttribute("data-source-mark")).toBe("partial")
+    expect(partial.getAttribute("title")).toBe("1 source finding to check. Not fully assessed on 12 pages")
+    cleanup()
+
+    // Complete coverage: the count alone, whatever the page count says.
+    sourceAssessmentMock.mockImplementation(() => assessed({ warning: 1, coverage: "complete", incompletePages: 12 }))
+    const complete = mark(await renderSidebar())!
+    expect(complete.textContent).toBe("1")
+    expect(complete.getAttribute("title")).toBe("1 source finding to check")
+  })
+
+  it("AC-32: partial coverage with zero findings is amber everywhere and exits 0", async () => {
+    sourceAssessmentMock.mockImplementation(() => assessed({ info: 3, coverage: "partial", incompletePages: 1 }))
+    const badge = mark(await renderSidebar())!
+    expect(badge.textContent).toBe("0*")
+    expect(badge.className).toContain("bg-amber-600")
+    expect(badge.getAttribute("title")).toBe("0 source findings to check. Not fully assessed on 1 page")
+    cleanup()
+
+    // The same book fully assessed: no badge and no marker.
+    sourceAssessmentMock.mockImplementation(() => assessed({ info: 3 }))
+    expect(mark(await renderSidebar())).toBeNull()
+  })
+
+  it("AC-43: an assessment of pages the book no longer has is never shown as current", async () => {
+    sourceAssessmentMock.mockImplementation(() => assessed({ warning: 4, critical: 2, coverage: "partial", incompletePages: 3 }, "pages-changed"))
+    const marker = mark(await renderSidebar())!
+    expect(marker.getAttribute("data-source-mark")).toBe("pages-changed")
+    expect(marker.getAttribute("title")).toBe("The pages changed after the source assessment")
+    // No count of that version, and no partial marker from it.
+    expect(marker.textContent).toBe("")
+    expect(document.querySelectorAll("[data-source-mark]")).toHaveLength(1)
+  })
+
+  it("shows nothing for a book that is not assessed, and keeps Sectioning's confirmation of a missing text layer", async () => {
+    sourceAssessmentMock.mockImplementation(() => ({ data: { version: null, assessment: null, freshness: null, assessedWith: null } }))
+    expect(mark(await renderSidebar())).toBeNull()
+    cleanup()
+
+    storyboardMock.pages = [{ hasRendering: false, extractionWarning: { kind: "text-layer-missing" } as never }]
+    const extract = await renderSidebar()
+    expect(mark(extract)).toBeNull()
+    expect(extract.querySelector('[title^="Some pages have no embedded text layer"]')).not.toBeNull()
+    cleanup()
+
+    // Once the assessment has something to count, its count takes the place of that triangle.
+    sourceAssessmentMock.mockImplementation(() => assessed({ critical: 1 }))
+    const counted = await renderSidebar()
+    expect(mark(counted)?.textContent).toBe("1")
+    expect(counted.querySelector('[title^="Some pages have no embedded text layer"]')).toBeNull()
+  })
+
+  it("AC-35: an imported ADT book is never assessed", async () => {
+    workingSource = "imported-adt"
+    sourceAssessmentMock.mockImplementation(() => assessed({ warning: 4, critical: 2 }))
+    const extract = await renderSidebar()
+    // The read is not made, and nothing of an assessment left from before the import is shown.
+    expect(sourceAssessmentMock).toHaveBeenCalledWith("my-book", { enabled: false })
+    expect(mark(extract)).toBeNull()
+  })
+
+  it("an error on the stage keeps its place over the count", async () => {
+    stageStateMock.mockImplementation((slug) => (slug === "extract" ? "error" : "idle"))
+    sourceAssessmentMock.mockImplementation(() => assessed({ critical: 2 }))
+    const extract = await renderSidebar()
+    expect(mark(extract)).toBeNull()
+    expect(extract.querySelector(".bg-red-600")).not.toBeNull()
+  })
+})

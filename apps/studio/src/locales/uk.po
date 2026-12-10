@@ -195,6 +195,10 @@ msgstr "{0, plural, one {# секція} few {# секції} many {# секці
 msgid "{0, plural, one {# shared book runs an older reader} other {# shared books run an older reader}}"
 msgstr "{0, plural, one {# книга у спільному доступі використовує старішу програму для читання} few {# книги у спільному доступі використовують старішу програму для читання} many {# книг у спільному доступі використовують старішу програму для читання} other {# книги у спільному доступі використовує старішу програму для читання}}"
 
+#. placeholder {0}: sourceMark.count ?? 0
+msgid "{0, plural, one {# source finding to check} other {# source findings to check}}"
+msgstr "{0, plural, one {# зауваження до оригінального PDF, яке слід перевірити} few {# зауваження до оригінального PDF, які слід перевірити} many {# зауважень до оригінального PDF, які слід перевірити} other {# зауваження до оригінального PDF, які слід перевірити}}"
+
 #. placeholder {0}: discs.length
 msgid "{0, plural, one {# stage} other {# stages}}"
 msgstr "{0, plural, one {# етап} few {# етапи} many {# етапів} other {# етапу}}"
@@ -226,6 +230,11 @@ msgstr "{0, plural, =1 {Тип завдання цієї сторінки при
 #. placeholder {0}: warning.incompletePages
 msgid "{0, plural, one {Not fully assessed on # page.} other {Not fully assessed on # pages.}}"
 msgstr "{0, plural, one {Не повністю оцінено на # сторінці.} few {Не повністю оцінено на # сторінках.} many {Не повністю оцінено на # сторінках.} other {Не повністю оцінено на # сторінки.}}"
+
+#. placeholder {0}: sourceMark.partialPages
+#. placeholder {0}: summary.incompletePages
+msgid "{0, plural, one {Not fully assessed on # page} other {Not fully assessed on # pages}}"
+msgstr "{0, plural, one {Не повністю оцінено на # сторінці} few {Не повністю оцінено на # сторінках} many {Не повністю оцінено на # сторінках} other {Не повністю оцінено на # сторінки}}"
 
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
@@ -572,6 +581,9 @@ msgstr "{completed} із {total}"
 
 msgid "{confirmCount} possible {confirmCount, plural, one {spread} other {spreads}} detected"
 msgstr "{confirmCount, plural, one {Виявлено # можливий розворот} few {Виявлено # можливі розвороти} many {Виявлено # можливих розворотів} other {Виявлено # можливого розвороту}}"
+
+msgid "{confirmedBySectioning, plural, one {Confirmed by Sectioning: # page.} other {Confirmed by Sectioning: # pages.}}"
+msgstr "{confirmedBySectioning, plural, one {Підтверджено поділом на секції: # сторінка.} few {Підтверджено поділом на секції: # сторінки.} many {Підтверджено поділом на секції: # сторінок.} other {Підтверджено поділом на секції: # сторінки.}}"
 
 msgid "{copies, plural, one {# of {extracted} extracted images is a copy of an image on another page, such as a logo or a decoration.} other {# of {extracted} extracted images are copies of images on other pages, such as logos or decorations.}}"
 msgstr "{copies, plural, one {# із {extracted} видобутих зображень є копією зображення з іншої сторінки, наприклад логотипа чи оздоби.} few {# із {extracted} видобутих зображень є копіями зображень з інших сторінок, наприклад логотипів чи оздоб.} many {# із {extracted} видобутих зображень є копіями зображень з інших сторінок, наприклад логотипів чи оздоб.} other {# із {extracted} видобутих зображень є копіями зображень з інших сторінок, наприклад логотипів чи оздоб.}}"
@@ -2644,6 +2656,15 @@ msgstr "Просимо ШІ вдягнути творчий капелюх..."
 msgid "Assembled"
 msgstr "Зібрано"
 
+msgid "Assessed {assessedAt}"
+msgstr "Оцінено {assessedAt}"
+
+msgid "Assessed with different settings"
+msgstr "Оцінено з іншими налаштуваннями"
+
+msgid "Assessed with older rules"
+msgstr "Оцінено за старішими правилами"
+
 msgid "Asset"
 msgstr "Ресурс"
 
@@ -3314,6 +3335,12 @@ msgstr "Змінити й надіслати"
 msgid "Change how you share"
 msgstr "Змінити параметри спільного доступу"
 
+msgid "Change it in the Extract settings. Saving this updates the assessment. It does not segment the images that were already extracted."
+msgstr "Змініть це в налаштуваннях видобування. Збереження оновлює оцінювання. Воно не сегментує вже видобуті зображення."
+
+msgid "Change it in the Extract settings. The assessment updates when you save."
+msgstr "Змініть це в налаштуваннях видобування. Оцінювання оновиться після збереження."
+
 msgid "Change language"
 msgstr "Змінити мову"
 
@@ -3421,6 +3448,9 @@ msgstr "Діаграма / графік"
 
 msgid "Check"
 msgstr "Перевірка"
+
+msgid "Check <0>{label}</0>."
+msgstr "Перевірте «<0>{label}</0>»."
 
 msgid "Check for new comments"
 msgstr "Перевірити нові коментарі"
@@ -3890,6 +3920,9 @@ msgstr "Підтвердження об'єднання"
 
 msgid "Confirm pages"
 msgstr "Підтвердити сторінки"
+
+msgid "Confirmed by Sectioning: no embedded text layer. The text was recovered from the page image."
+msgstr "Підтверджено поділом на секції: немає вбудованого текстового шару. Текст відновлено із зображення сторінки."
 
 msgid "Conflicting changes detected"
 msgstr "Виявлено суперечливі зміни"
@@ -6425,6 +6458,9 @@ msgstr "Перейти до найновішої"
 msgid "Go to Storyboard"
 msgstr "Перейти до етапу «Розкадрування»"
 
+msgid "Go to the spread review"
+msgstr "Перейти до перегляду розворотів"
+
 msgid "Good afternoon"
 msgstr "Добрий день"
 
@@ -6966,6 +7002,9 @@ msgstr "Зображення, які не вдалося видобути"
 msgid "Images with shortest side below min or longest side above max are pruned."
 msgstr "Зображення, у яких найкоротша сторона менша за мінімум або найдовша більша за максимум, вилучаються."
 
+msgid "Images:"
+msgstr "Зображення:"
+
 msgid "Import"
 msgstr "Імпортувати"
 
@@ -7263,6 +7302,9 @@ msgstr "Його не вдається відкрити. Можливо, фай�
 
 msgid "It contains unexpected file paths. Use a .zip exported from ADT Studio."
 msgstr "Він містить неочікувані шляхи до файлів. Використайте .zip, експортований з ADT Studio."
+
+msgid "It describes pages this book no longer has, so its results are not shown. Reassess to cover the pages the book has now."
+msgstr "Воно описує сторінки, яких у цій книзі вже немає, тому його результати не показано. Оцініть знову, щоб урахувати сторінки, які книга має зараз."
 
 msgid "It didn't run here. Open the book and run it from its page."
 msgstr "Тут це не запустилося. Відкрийте книгу й запустіть зі сторінки книги."
@@ -8891,9 +8933,6 @@ msgstr "Для цієї сторінки немає попередньої ве�
 msgid "No Easy Read for this page"
 msgstr "Для цієї сторінки немає тексту для легкого читання"
 
-msgid "No embedded text layer — text was recovered from the page image"
-msgstr "Немає вбудованого текстового шару — текст відновлено із зображення сторінки"
-
 msgid "No end date"
 msgstr "Без дати завершення"
 
@@ -9249,6 +9288,9 @@ msgstr "Немає"
 msgid "None — anyone with the link can open it."
 msgstr "Немає — будь-хто, хто має посилання, може відкрити книгу."
 
+msgid "None (page images only)"
+msgstr "Немає (лише зображення сторінок)"
+
 msgid "None found"
 msgstr "Не знайдено"
 
@@ -9266,6 +9308,9 @@ msgstr "Не відповідає"
 
 msgid "Not answering right now"
 msgstr "Зараз не відповідає"
+
+msgid "Not assessed"
+msgstr "Не оцінено"
 
 msgid "Not available on this server"
 msgstr "Недоступно на цьому сервері"
@@ -9516,6 +9561,15 @@ msgstr "Щодо зображення"
 msgid "On import"
 msgstr "Під час імпорту"
 
+msgid "On most pages"
+msgstr "На більшості сторінок"
+
+msgid "on request"
+msgstr "на запит"
+
+msgid "On some pages"
+msgstr "На деяких сторінках"
+
 msgid "On the marked spot"
 msgstr "Щодо позначеного місця"
 
@@ -9645,6 +9699,9 @@ msgstr "Відкрити"
 msgid "Open {0}"
 msgstr "Відкрити книгу «{0}»"
 
+msgid "Open {page}"
+msgstr "Відкрити: {page}"
+
 msgid "Open a book and go to Sharing. You'll get a link to send to readers, and everything they comment on comes back here."
 msgstr "Відкрийте книгу й перейдіть до етапу «Спільний доступ». Ви отримаєте посилання, яке можна надіслати читачам, а всі їхні коментарі надходитимуть сюди."
 
@@ -9755,6 +9812,9 @@ msgstr "Відкрийте книгу, щоб перевірити «Розка�
 
 msgid "Open the Cloudflare page again"
 msgstr "Відкрити сторінку Cloudflare знову"
+
+msgid "Open the Extract settings"
+msgstr "Відкрити налаштування видобування"
 
 msgid "Open the Quizzes stage to edit this quiz"
 msgstr "Відкрийте етап «Тести», щоб редагувати цей тест"
@@ -10320,6 +10380,9 @@ msgstr "Сторінки для конвертування"
 
 msgid "Pages to review"
 msgstr "Сторінки для перевірки"
+
+msgid "Pages with text in the PDF"
+msgstr "Сторінки з текстом у PDF"
 
 msgid "Pages without a text layer"
 msgstr "Сторінки без текстового шару"
@@ -11327,6 +11390,9 @@ msgstr "Рівень міркувань"
 
 msgid "Reasoning effort for {label}"
 msgstr "Рівень міркувань для: {label}"
+
+msgid "Reassess"
+msgstr "Оцінити знову"
 
 msgid "Rebuild"
 msgstr "Перебудувати"
@@ -12797,6 +12863,9 @@ msgstr "Сеанси"
 msgid "Sessions let different reviewers capture findings independently, including language-specific reviews."
 msgstr "Сеанси дають змогу різним рецензентам записувати зауваження незалежно одне від одного, зокрема перевіряти окремі мовні версії."
 
+msgid "Set <0>{label}</0> to <1>{value}</1>."
+msgstr "Установіть для «<0>{label}</0>» значення «<1>{value}</1>»."
+
 msgid "Set a Gemini API key to generate audio"
 msgstr "Укажіть ключ API Gemini, щоб згенерувати аудіо"
 
@@ -13244,6 +13313,9 @@ msgstr "Оновлення застосунку"
 msgid "Software update status"
 msgstr "Стан оновлення застосунку"
 
+msgid "Some checks could not run on every page, so a problem of these kinds may be missing below:"
+msgstr "Деякі перевірки не вдалося виконати на всіх сторінках, тому нижче може бракувати проблем таких типів:"
+
 #. placeholder {0}: ownership.length
 msgid "Some content was left out of the bundle: {0} rendered section(s) on {pageTotal} page(s) (showing up to 20): {pageList} have no verified section owner, so they could not be included. Their content and history are retained. Review their section identities in Storyboard, then package again."
 msgstr "Частину вмісту не включено до пакета, бо для неї не підтверджено зв'язок із секцією книги. Зверстаних секцій: {0}; сторінок: {pageTotal} (показано до 20): {pageList}. Їхній вміст та історію збережено. Перевірте на етапі «Розкадрування», до яких секцій вони належать, а потім запустіть пакування знову."
@@ -13351,6 +13423,13 @@ msgstr "Початковий вміст змінився після збереж
 msgid "Source file"
 msgstr "Початковий файл"
 
+#. placeholder {0}: String(findings.length)
+msgid "Source findings ({0})"
+msgstr "Зауваження до оригінального PDF ({0})"
+
+msgid "Source findings: {sourceKinds}"
+msgstr "Зауваження до оригінального PDF: {sourceKinds}"
+
 msgid "Source language"
 msgstr "Мова оригіналу"
 
@@ -13359,6 +13438,9 @@ msgstr "Джерело потребує перевірки: {sources}"
 
 msgid "Source PDF"
 msgstr "Оригінальний PDF"
+
+msgid "Source quality"
+msgstr "Якість оригінального PDF"
 
 msgid "Space around"
 msgstr "Проміжки навколо елементів"
@@ -14013,6 +14095,9 @@ msgstr "Колір тексту: {0}"
 msgid "Text in another script"
 msgstr "Текст іншим письмом"
 
+msgid "Text in the PDF"
+msgstr "Текст у PDF"
+
 msgid "Text normalization"
 msgstr "Нормалізація тексту"
 
@@ -14127,6 +14212,9 @@ msgstr "В архіві є папка або файл поза стандарт�
 msgid "The archive must contain a project database and its PDF. Re-export it from ADT Studio."
 msgstr "Архів має містити базу даних проєкту та його PDF. Експортуйте його з ADT Studio ще раз."
 
+msgid "The assessment found nothing to report."
+msgstr "Оцінювання не виявило нічого, про що слід повідомити."
+
 msgid "The assistant is new and can get a suggestion wrong, so look over each one."
 msgstr "Помічник новий і може помилитися в пропозиції, тож перевірте кожну."
 
@@ -14226,6 +14314,9 @@ msgstr "Пакет створено, але не знайдено файлів �
 msgid "The bundle was built, but {assetTotal} image or media file(s) it refers to were not found and are missing from it. Pages affected (showing up to 20): {assetPageList}. Check the images on those pages, then build again."
 msgstr "Пакет створено, але не знайдено файлів зображень або медіа, на які він посилається (усього: {assetTotal}), тому в пакеті їх немає. Сторінки, яких це стосується (показано до 20): {assetPageList}. Перевірте зображення на цих сторінках і створіть пакет знову."
 
+msgid "The checks have changed since this assessment. Reassess to apply the current ones."
+msgstr "Перевірки змінилися після цього оцінювання. Оцініть знову, щоб застосувати поточні."
+
 msgid "The choices you made for this book will be lost, and the new PDF is read again from the start."
 msgstr "Вибрані для цієї книги налаштування буде втрачено, а новий PDF буде прочитано з самого початку."
 
@@ -14273,6 +14364,9 @@ msgstr "Дизайн друкованої сторінки має значенн
 
 msgid "The edit request is invalid. Refresh the saved content and try again."
 msgstr "Запит на редагування недійсний. Оновіть збережений вміст і спробуйте ще раз."
+
+msgid "The editing language or the image segmentation setting has changed since this assessment, so its advice may no longer fit. Reassess to update it."
+msgstr "Мова редагування або налаштування сегментації зображень змінилися після цього оцінювання, тому його поради можуть уже не підходити. Оцініть знову, щоб оновити його."
 
 msgid "The end date can be changed once the sharing service answers"
 msgstr "Дату завершення можна буде змінити, коли служба спільного доступу відповість"
@@ -14495,8 +14589,14 @@ msgstr "Сторінки — це уроки з вправами."
 msgid "The pages are mostly text."
 msgstr "На сторінках переважно текст."
 
+msgid "The pages changed after the source assessment"
+msgstr "Сторінки змінилися після оцінювання оригінального PDF"
+
 msgid "The pages changed after the source assessment. Reassess to update it."
 msgstr "Сторінки змінилися після оцінювання оригінального PDF. Виконайте оцінювання знову, щоб оновити його."
+
+msgid "The pages changed after this assessment"
+msgstr "Сторінки змінилися після цього оцінювання"
 
 msgid "The pages go into a ready-made layout without the AI, so it is quick and costs nothing extra."
 msgstr "Сторінки розміщуються в готовому макеті без участі ШІ, тож це швидко й без додаткових витрат."
@@ -14678,8 +14778,14 @@ msgstr "Служба спільного доступу не відповідає
 msgid "The small program that shows your books."
 msgstr "Невелика програма, яка показує ваші книги."
 
+msgid "The source could not be reassessed."
+msgstr "Не вдалося оцінити оригінальний PDF знову."
+
 msgid "The source PDF has changed. Existing content is retained. Import the changed PDF as a new book."
 msgstr "Оригінальний PDF змінився. Наявний вміст збережено. Імпортуйте змінений PDF як нову книгу."
+
+msgid "The source PDF of this book has not been assessed. Reassess to check it; nothing is extracted again."
+msgstr "Оригінальний PDF цієї книги не оцінено. Оцініть знову, щоб перевірити його; нічого не видобувається повторно."
 
 msgid "The storyboard must be completed before generating {stageName}. Run the Storyboard stage first."
 msgstr "Перш ніж запускати етап «{stageName}», потрібно завершити розкадрування. Спершу запустіть етап «Розкадрування»."
@@ -14914,6 +15020,9 @@ msgstr "Ця книга не має перевіреного запису про
 
 msgid "This book is a part — its page range is fixed to the assigned subset and cannot be changed."
 msgstr "Ця книга — частина: її діапазон сторінок відповідає призначеним їй сторінкам, і змінити його не можна."
+
+msgid "This book is a part of a larger book, and this setting is fixed by the book it was split from. Change it there, before the parts are made."
+msgstr "Ця книга — частина більшої книги, і це налаштування визначає книга, від якої її відокремлено. Змініть його там, перш ніж створювати частини."
 
 msgid "This book is a part of a larger book. Its extraction is complete and stays fixed so the parts can be merged."
 msgstr "Ця книга — частина більшої книги. Її видобування завершено, і воно залишається незмінним, щоб частини можна було об'єднати."
@@ -15169,6 +15278,15 @@ msgstr "Ця частина не відповідає цій книзі"
 msgid "This part's extraction settings no longer match the book it was split from, so it could not be merged back. Nothing was changed. Restore the part's spread, figure extraction and watermark settings, then retry."
 msgstr "Налаштування видобування цієї частини більше не збігаються з налаштуваннями книги, від якої її відокремлено, тому об'єднати її назад не вдалося. Нічого не змінено. Відновіть налаштування розворотів, видобування рисунків і водяних знаків для цієї частини, а потім повторіть спробу."
 
+msgid "This PDF can be converted, with some issues to check."
+msgstr "Цей PDF можна конвертувати, але є проблеми, які слід перевірити."
+
+msgid "This PDF has serious issues. Every stage can still run; expect to correct more by hand."
+msgstr "Цей PDF має серйозні проблеми. Усі етапи все одно можна запускати; очікуйте, що більше доведеться виправляти вручну."
+
+msgid "This PDF is a good source for conversion."
+msgstr "Цей PDF — добре джерело для конвертування."
+
 msgid "This permanently deletes every uploaded video and clears all section assignments. This can't be undone."
 msgstr "Усі завантажені відео буде остаточно видалено, а всі призначення секціям — знято. Цю дію неможливо скасувати."
 
@@ -15258,6 +15376,15 @@ msgstr "Цю секцію вилучено, тому її не зверстан�
 
 msgid "This session is using an older reviewer checklist snapshot. Newer checklist settings will apply only to newly created reviewer sessions."
 msgstr "Цей сеанс використовує старішу копію контрольного списку рецензента. Новіші налаштування списку застосовуватимуться лише до новостворених сеансів рецензента."
+
+msgid "This setting takes effect when the book is extracted again, and this book can no longer be extracted again. To use the setting, create a new book from the PDF."
+msgstr "Це налаштування набуває чинності, коли книгу видобувають знову, а цю книгу вже не можна видобути знову. Щоб скористатися ним, створіть нову книгу з PDF."
+
+msgid "This setting takes effect when the book is extracted again. A run is in progress; when it finishes, this note will say whether this book can be extracted again."
+msgstr "Це налаштування набуває чинності, коли книгу видобувають знову. Зараз триває запуск; коли він завершиться, ця примітка покаже, чи можна видобути цю книгу знову."
+
+msgid "This setting takes effect when the book is extracted again. This book can be extracted again: change the setting in the Extract settings and choose “Save & extract again” there."
+msgstr "Це налаштування набуває чинності, коли книгу видобувають знову. Цю книгу можна видобути знову: змініть налаштування в налаштуваннях видобування й виберіть там «Зберегти й видобути знову»."
 
 #. placeholder {0}: pin.thread.version
 msgid "This spot has changed since version {0}, so it can't be pinned."
@@ -16382,6 +16509,9 @@ msgstr "Що нового"
 msgid "What's new in this release"
 msgstr "Що нового в цьому випуску"
 
+msgid "when a setting changed"
+msgstr "після зміни налаштування"
+
 msgid "When another fits better"
 msgstr "Коли краще підійде інший"
 
@@ -16409,8 +16539,14 @@ msgstr "Коли читачі залишають коментар, він спе
 msgid "When someone sends you a part of their book to work on, it shows up here to open, process, and return."
 msgstr "Коли хтось надішле вам частину своєї книги для роботи, вона з'явиться тут: її можна буде відкрити, обробити й повернути."
 
+msgid "when the book was extracted"
+msgstr "під час видобування книги"
+
 msgid "When the link should stop working"
 msgstr "Коли посилання має перестати працювати"
+
+msgid "when the spreads were applied"
+msgstr "під час застосування розворотів"
 
 msgid "When to pick it"
 msgstr "Коли вибирати"
