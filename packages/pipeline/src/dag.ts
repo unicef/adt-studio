@@ -1,6 +1,7 @@
 import { PIPELINE, STAGE_BY_NAME } from "@adt/types"
-import type { StepName, StageName } from "@adt/types"
+import type { StepName, StageName, StepWarning } from "@adt/types"
 import type { Progress } from "./progress.js"
+import { formatStepWarnings } from "./step-warnings.js"
 
 // ── Generic DAG runner ──────────────────────────────────────────
 
@@ -79,7 +80,13 @@ export async function runDAG<T extends string>(
 
 // ── Pipeline-specific runner ────────────────────────────────────
 
-export type StepExecutor = (progress: Progress) => Promise<void>
+/** What a step may attach to its `step-complete` event (SPEC-0021, §Step warnings, CLI). */
+export interface StepCompletion {
+  /** English text for the console and the log. Ignored when there are warnings: their rendering takes its place. */
+  message?: string
+  warnings?: StepWarning[]
+}
+export type StepExecutor = (progress: Progress) => Promise<void | StepCompletion>
 
 export interface PipelineDAGResult {
   stages: DAGResult<StageName>
@@ -130,11 +137,14 @@ export async function runPipelineDAG(
           progress.emit({ type: "step-start", step: stepName })
           try {
             const executor = executors.get(stepName)
-            if (executor) {
-              await executor(progress)
-            }
+            const outcome = executor ? await executor(progress) : undefined
             signal?.throwIfAborted()
-            progress.emit({ type: "step-complete", step: stepName })
+            const warnings = outcome?.warnings?.length ? outcome.warnings : undefined
+            progress.emit({
+              type: "step-complete",
+              step: stepName,
+              ...(warnings ? { warnings, message: formatStepWarnings(warnings) } : outcome?.message ? { message: outcome.message } : {}),
+            })
           } catch (err) {
             const message = err instanceof Error ? err.message : String(err)
             progress.emit({ type: "step-error", step: stepName, error: message })

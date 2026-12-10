@@ -670,8 +670,8 @@ export function createAdtPreviewRoutes(
 
     // Auto-build the runtime bundle on-the-fly if it's missing OR stale
     // relative to apps/adt-runtime/src (dev mode). Normally pre-built by
-    // `pnpm --filter @adt/api bundle`. Skip in packaged mode
-    // (ADT_RESOURCES_ZIP) where esbuild isn't available inside the pkg'd binary.
+    // `pnpm --filter @adt/runtime build`. Skipped under Electron, which always
+    // sets ADT_RESOURCES_ZIP and serves the pre-built bundles.
     if (
       (assetPath === "base.bundle.min.js" || assetPath === "base.bundle.local.js") &&
       !process.env.ADT_RESOURCES_ZIP

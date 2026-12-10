@@ -296,6 +296,19 @@ export {
 export { ExtractionWarning } from "./extraction-warning.js"
 export { PackagingWarning } from "./packaging-warning.js"
 export { PackagingStatus } from "./packaging-status.js"
+export {
+  StepWarning,
+  StepWarnings,
+  STEP_WARNING_KINDS,
+  DERIVED_STEP_WARNING_KINDS,
+  type StepWarningKind,
+  UnrecognizedStepWarning,
+  StepWarningView,
+  StoredStepWarnings,
+  StepWarningSource,
+  LEGACY_SKIP_MESSAGE,
+  LEGACY_UNREADABLE_SECTIONING_MESSAGE,
+} from "./step-warning.js"
 
 export {
   MIN_TEXT_LAYER_CHARS,

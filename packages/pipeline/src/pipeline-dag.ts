@@ -23,6 +23,7 @@ import fs from "node:fs"
 import path from "node:path"
 import yaml from "js-yaml"
 import { createBookStorage } from "@adt/storage"
+import { persistStepCompletion } from "./step-warnings.js"
 import type { Storage, PageData } from "@adt/storage"
 import {
   createLLMModel,
@@ -1452,19 +1453,33 @@ async function runAdmittedFullPipeline(
       storage.putNodeData("accessibility-assessment", "book", output)
     })
 
-    const persistedProgress: Progress = { emit(event) {
-      if (event.type === "step-start" && event.step !== "extract") storage.markStepStarted(event.step)
-      if (event.type === "step-complete") storage.markStepCompleted(event.step)
-      if (event.type === "step-error") storage.recordStepError(event.step, event.error)
-      progress.emit(event)
-    } }
-    return await runPipelineDAG(executors, persistedProgress, undefined, options.signal)
+    return await runPipelineDAG(executors, persistingProgress(storage, progress), undefined, options.signal)
   } finally {
     storage.close()
   }
 }
 
 // ── Helpers ─────────────────────────────────────────────────────
+
+/**
+ * The progress a CLI run reports through, which also records each step in
+ * `step_runs`: its start, its completion and its error. A completion goes
+ * through `persistStepCompletion`, so the warnings an executor returns are
+ * stored typed (SPEC-0021, §Step warnings).
+ */
+export function persistingProgress(
+  storage: Pick<Storage, "markStepStarted" | "markStepCompleted" | "recordStepError">,
+  progress: Progress,
+): Progress {
+  return {
+    emit(event) {
+      if (event.type === "step-start" && event.step !== "extract") storage.markStepStarted(event.step)
+      if (event.type === "step-complete") persistStepCompletion(storage, event)
+      if (event.type === "step-error") storage.recordStepError(event.step, event.error)
+      progress.emit(event)
+    },
+  }
+}
 
 function getLanguage(
   storage: Storage,

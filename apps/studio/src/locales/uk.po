@@ -44,6 +44,9 @@ msgstr " і "
 msgid "? This will remove all extracted data and cannot be undone."
 msgstr "? Усі видобуті дані буде видалено, і цю дію не можна буде скасувати."
 
+msgid "… and {more} more"
+msgstr "… і ще {more}"
+
 msgid ".zip → added as-is"
 msgstr ".zip → додається без змін"
 
@@ -144,10 +147,22 @@ msgstr "{0, plural, one {# сторінка · готово} few {# сторін
 msgid "{0, plural, one {# page added} other {# pages added}}"
 msgstr "{0, plural, one {Додано # сторінку} few {Додано # сторінки} many {Додано # сторінок} other {Додано # сторінки}}"
 
+#. placeholder {0}: warning.total
+msgid "{0, plural, one {# page could not be read, so it was not sectioned.} other {# pages could not be read, so they were not sectioned.}}"
+msgstr "{0, plural, one {# сторінку не вдалося прочитати, тому її не поділено на секції.} few {# сторінки не вдалося прочитати, тому їх не поділено на секції.} many {# сторінок не вдалося прочитати, тому їх не поділено на секції.} other {# сторінки не вдалося прочитати, тому їх не поділено на секції.}}"
+
+#. placeholder {0}: warning.pages.length
+msgid "{0, plural, one {# page kept its extracted images unchanged because the model call failed.} other {# pages kept their extracted images unchanged because the model call failed.}}"
+msgstr "{0, plural, one {На # сторінці видобуті зображення залишилися без змін, бо виклик моделі не вдався.} few {На # сторінках видобуті зображення залишилися без змін, бо виклик моделі не вдався.} many {На # сторінках видобуті зображення залишилися без змін, бо виклик моделі не вдався.} other {На # сторінки видобуті зображення залишилися без змін, бо виклик моделі не вдався.}}"
+
 #. placeholder {0}: preview.replacedPageNumbers.length
 #. placeholder {0}: result.replacedPages
 msgid "{0, plural, one {# page replaced} other {# pages replaced}}"
 msgstr "{0, plural, one {Замінено # сторінку} few {Замінено # сторінки} many {Замінено # сторінок} other {Замінено # сторінки}}"
+
+#. placeholder {0}: warning.count
+msgid "{0, plural, one {# page was skipped.} other {# pages were skipped.}}"
+msgstr "{0, plural, one {# сторінку пропущено.} few {# сторінки пропущено.} many {# сторінок пропущено.} other {# сторінки пропущено.}}"
 
 #. placeholder {0}: Math.max(0, endPage - startPage + 1)
 #. placeholder {0}: book.pageCount
@@ -184,6 +199,10 @@ msgstr "{0, plural, one {# книга у спільному доступі ви�
 msgid "{0, plural, one {# stage} other {# stages}}"
 msgstr "{0, plural, one {# етап} few {# етапи} many {# етапів} other {# етапу}}"
 
+#. placeholder {0}: warning.count
+msgid "{0, plural, one {# warning this version of ADT Studio can't show; open the book in a newer version.} other {# warnings this version of ADT Studio can't show; open the book in a newer version.}}"
+msgstr "{0, plural, one {Ця версія ADT Studio не може показати # попередження; відкрийте книгу в новішій версії.} few {Ця версія ADT Studio не може показати # попередження; відкрийте книгу в новішій версії.} many {Ця версія ADT Studio не може показати # попереджень; відкрийте книгу в новішій версії.} other {Ця версія ADT Studio не може показати # попередження; відкрийте книгу в новішій версії.}}"
+
 #. placeholder {0}: reader.commentCount
 msgid "{0, plural, one {comment} other {comments}}"
 msgstr "{0, plural, one {коментар} few {коментарі} many {коментарів} other {коментаря}}"
@@ -203,6 +222,10 @@ msgstr "{0, plural, one {година} few {години} many {годин} othe
 #. placeholder {0}: items.length
 msgid "{0, plural, one {Its activity type is accepted, but the page fails accessibility checks for it. Keep the type, or choose another.} other {Their activity type is accepted, but they fail accessibility checks for it. Keep each type, or choose another.}}"
 msgstr "{0, plural, =1 {Тип завдання цієї сторінки прийнято, але вона не проходить перевірки доступності для цього типу. Залиште тип або виберіть інший.} one {Тип завдання цих сторінок прийнято, але вони не проходять перевірки доступності для свого типу. Залиште кожен тип або виберіть інший.} few {Тип завдання цих сторінок прийнято, але вони не проходять перевірки доступності для свого типу. Залиште кожен тип або виберіть інший.} many {Тип завдання цих сторінок прийнято, але вони не проходять перевірки доступності для свого типу. Залиште кожен тип або виберіть інший.} other {Тип завдання цих сторінок прийнято, але вони не проходять перевірки доступності для свого типу. Залиште кожен тип або виберіть інший.}}"
+
+#. placeholder {0}: warning.incompletePages
+msgid "{0, plural, one {Not fully assessed on # page.} other {Not fully assessed on # pages.}}"
+msgstr "{0, plural, one {Не повністю оцінено на # сторінці.} few {Не повністю оцінено на # сторінках.} many {Не повністю оцінено на # сторінках.} other {Не повністю оцінено на # сторінки.}}"
 
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
@@ -550,6 +573,9 @@ msgstr "{count, plural, one {# відкритий коментар} few {# ві�
 msgid "{count, plural, one {# page} other {# pages}}"
 msgstr "{count, plural, one {# сторінка} few {# сторінки} many {# сторінок} other {# сторінки}}"
 
+msgid "{count, plural, one {# part of this book was completed by an older version of ADT Studio; it may not have recorded every warning.} other {# parts of this book were completed by an older version of ADT Studio; they may not have recorded every warning.}}"
+msgstr "{count, plural, one {# частину цієї книги завершено у старішій версії ADT Studio; можливо, не всі попередження було записано.} few {# частини цієї книги завершено у старішій версії ADT Studio; можливо, не всі попередження було записано.} many {# частин цієї книги завершено у старішій версії ADT Studio; можливо, не всі попередження було записано.} other {# частини цієї книги завершено у старішій версії ADT Studio; можливо, не всі попередження було записано.}}"
+
 msgid "{count, plural, one {a button} other {# buttons}}"
 msgstr "{count, plural, =1 {кнопка} one {# кнопка} few {# кнопки} many {# кнопок} other {# кнопки}}"
 
@@ -660,6 +686,9 @@ msgstr "{inProgress, plural, one {# у роботі} few {# у роботі} man
 
 msgid "{issueCount} {issueCount, plural, one {problem} other {problems}} to fix before import"
 msgstr "Перед імпортом треба виправити {issueCount} {issueCount, plural, one {проблему} few {проблеми} many {проблем} other {проблеми}}"
+
+msgid "{issues, plural, one {The source PDF assessment found # issue to check.} other {The source PDF assessment found # issues to check.}}"
+msgstr "{issues, plural, one {Оцінювання оригінального PDF виявило # проблему, яку слід перевірити.} few {Оцінювання оригінального PDF виявило # проблеми, які слід перевірити.} many {Оцінювання оригінального PDF виявило # проблем, які слід перевірити.} other {Оцінювання оригінального PDF виявило # проблеми, які слід перевірити.}}"
 
 msgid "{issuesLabel}, {reviewLabel}"
 msgstr "{issuesLabel}, {reviewLabel}"
@@ -3682,8 +3711,14 @@ msgstr "Завершено"
 msgid "Completed book part"
 msgstr "Готова частина книги"
 
+msgid "Completed by an older version of ADT Studio; it may not have recorded every warning."
+msgstr "Завершено у старішій версії ADT Studio; можливо, не всі попередження було записано."
+
 msgid "Completed Part"
 msgstr "Готова частина"
+
+msgid "Completed with a warning"
+msgstr "Завершено з попередженням"
 
 msgid "Completion"
 msgstr "Проходження"
@@ -8628,6 +8663,9 @@ msgstr "Бета-версій не знайдено"
 msgid "No book outline has been extracted yet."
 msgstr "Структуру книги ще не видобуто."
 
+msgid "No book summary was created because the model call failed. Later steps run without it."
+msgstr "Короткий виклад книги не створено, бо виклик моделі не вдався. Наступні етапи виконуються без нього."
+
 msgid "No books match your search"
 msgstr "Жодна книга не відповідає вашому запиту"
 
@@ -12859,6 +12897,9 @@ msgstr "Увійти"
 msgid "Sign in again"
 msgstr "Увійти знову"
 
+msgid "Sign in again above, then try deleting this shared book."
+msgstr "Увійдіть знову вище, а потім спробуйте видалити цю книгу у спільному доступі."
+
 msgid "Sign in at Cloudflare"
 msgstr "Увійдіть у Cloudflare"
 
@@ -12870,6 +12911,9 @@ msgstr "Увійдіть поза застосунком, а потім нати
 
 msgid "Sign in to Cloudflare again"
 msgstr "Увійдіть у Cloudflare знову"
+
+msgid "Sign in to Cloudflare again in Settings, then try again."
+msgstr "Увійдіть у Cloudflare знову в налаштуваннях, а потім повторіть спробу."
 
 msgid "Sign in with ChatGPT"
 msgstr "Увійти через ChatGPT"
@@ -13701,6 +13745,9 @@ msgstr "Завдання з моделлю GPT-6.1 Sol використовую�
 msgid "Teaching the pixels new tricks..."
 msgstr "Вчимо пікселі нових трюків..."
 
+msgid "Technical details: {technical}"
+msgstr "Технічні відомості: {technical}"
+
 msgid "Technical documentation"
 msgstr "Технічна документація"
 
@@ -14253,6 +14300,9 @@ msgstr "Сторінки — це уроки з вправами."
 msgid "The pages are mostly text."
 msgstr "На сторінках переважно текст."
 
+msgid "The pages changed after the source assessment. Reassess to update it."
+msgstr "Сторінки змінилися після оцінювання оригінального PDF. Виконайте оцінювання знову, щоб оновити його."
+
 msgid "The pages go into a ready-made layout without the AI, so it is quick and costs nothing extra."
 msgstr "Сторінки розміщуються в готовому макеті без участі ШІ, тож це швидко й без додаткових витрат."
 
@@ -14657,6 +14707,9 @@ msgstr "Ця книга — частина більшої книги. Її ви�
 
 msgid "This book is a part. Export it as a <0>Completed Part</0> and send the file back to the coordinator to merge into the source book."
 msgstr "Ця книга — частина. Експортуйте її у форматі <0>«Готова частина»</0> й надішліть файл координатору, щоб об'єднати її з оригінальною книгою."
+
+msgid "This book is busy"
+msgstr "Ця книга зайнята"
 
 msgid "This book is fully assembled"
 msgstr "Цю книгу зібрано повністю"
@@ -16388,6 +16441,9 @@ msgstr "Вам потрібен друкований вигляд, але з т�
 
 msgid "You're all set"
 msgstr "Усе готово"
+
+msgid "You're no longer signed in to Cloudflare"
+msgstr "Ви більше не ввійшли в Cloudflare"
 
 msgid "You're now running ADT Studio {label}"
 msgstr "Тепер ви користуєтеся ADT Studio {label}"

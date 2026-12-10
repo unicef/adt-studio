@@ -74,9 +74,12 @@ import {
   findIntroducedImageAudioCollision,
   retireSectionIds,
   SectionIdExhaustedError,
+  pagesSkippedWarning,
+  persistStepCompletion,
 } from "@adt/pipeline"
 import { samplePageEdges, extractPages, computeGroups, countPdfPages } from "@adt/pdf"
 import { reRenderPage, reRenderPages, aiEditSection } from "../services/page-edit-service.js"
+import { readSkippedPageIds } from "../services/page-skips.js"
 import {
   getBookStyleguidesDir,
   getGeneratedStyleguideName,
@@ -2004,7 +2007,12 @@ export function createPageRoutes(
 
         const completedStorage = createBookStorage(safeLabel, booksDir)
         try {
-          completedStorage.markStepCompleted("web-rendering")
+          // The batch renders a few pages but completes the step for the
+          // whole book: keep naming the pages whose skip is still saved
+          // (SPEC-0021, AC-30).
+          const bookPageIds = new Set(completedStorage.getPages().map((page) => page.pageId))
+          const stillSkipped = pagesSkippedWarning(readSkippedPageIds(completedStorage).filter((pageId) => bookPageIds.has(pageId)))
+          persistStepCompletion(completedStorage, { step: "web-rendering", warnings: stillSkipped ? [stillSkipped] : undefined })
         } finally {
           completedStorage.close()
         }

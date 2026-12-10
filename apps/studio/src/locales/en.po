@@ -43,6 +43,9 @@ msgstr ", and "
 msgid "? This will remove all extracted data and cannot be undone."
 msgstr "? This will remove all extracted data and cannot be undone."
 
+msgid "… and {more} more"
+msgstr "… and {more} more"
+
 msgid ".zip → added as-is"
 msgstr ".zip → added as-is"
 
@@ -143,10 +146,22 @@ msgstr "{0, plural, one {# page · ready} other {# pages · ready}}"
 msgid "{0, plural, one {# page added} other {# pages added}}"
 msgstr "{0, plural, one {# page added} other {# pages added}}"
 
+#. placeholder {0}: warning.total
+msgid "{0, plural, one {# page could not be read, so it was not sectioned.} other {# pages could not be read, so they were not sectioned.}}"
+msgstr "{0, plural, one {# page could not be read, so it was not sectioned.} other {# pages could not be read, so they were not sectioned.}}"
+
+#. placeholder {0}: warning.pages.length
+msgid "{0, plural, one {# page kept its extracted images unchanged because the model call failed.} other {# pages kept their extracted images unchanged because the model call failed.}}"
+msgstr "{0, plural, one {# page kept its extracted images unchanged because the model call failed.} other {# pages kept their extracted images unchanged because the model call failed.}}"
+
 #. placeholder {0}: preview.replacedPageNumbers.length
 #. placeholder {0}: result.replacedPages
 msgid "{0, plural, one {# page replaced} other {# pages replaced}}"
 msgstr "{0, plural, one {# page replaced} other {# pages replaced}}"
+
+#. placeholder {0}: warning.count
+msgid "{0, plural, one {# page was skipped.} other {# pages were skipped.}}"
+msgstr "{0, plural, one {# page was skipped.} other {# pages were skipped.}}"
 
 #. placeholder {0}: Math.max(0, endPage - startPage + 1)
 #. placeholder {0}: book.pageCount
@@ -183,6 +198,10 @@ msgstr "{0, plural, one {# shared book runs an older reader} other {# shared boo
 msgid "{0, plural, one {# stage} other {# stages}}"
 msgstr "{0, plural, one {# stage} other {# stages}}"
 
+#. placeholder {0}: warning.count
+msgid "{0, plural, one {# warning this version of ADT Studio can't show; open the book in a newer version.} other {# warnings this version of ADT Studio can't show; open the book in a newer version.}}"
+msgstr "{0, plural, one {# warning this version of ADT Studio can't show; open the book in a newer version.} other {# warnings this version of ADT Studio can't show; open the book in a newer version.}}"
+
 #. placeholder {0}: reader.commentCount
 msgid "{0, plural, one {comment} other {comments}}"
 msgstr "{0, plural, one {comment} other {comments}}"
@@ -202,6 +221,10 @@ msgstr "{0, plural, one {hour} other {hours}}"
 #. placeholder {0}: items.length
 msgid "{0, plural, one {Its activity type is accepted, but the page fails accessibility checks for it. Keep the type, or choose another.} other {Their activity type is accepted, but they fail accessibility checks for it. Keep each type, or choose another.}}"
 msgstr "{0, plural, one {Its activity type is accepted, but the page fails accessibility checks for it. Keep the type, or choose another.} other {Their activity type is accepted, but they fail accessibility checks for it. Keep each type, or choose another.}}"
+
+#. placeholder {0}: warning.incompletePages
+msgid "{0, plural, one {Not fully assessed on # page.} other {Not fully assessed on # pages.}}"
+msgstr "{0, plural, one {Not fully assessed on # page.} other {Not fully assessed on # pages.}}"
 
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
@@ -549,6 +572,9 @@ msgstr "{count, plural, one {# open comment} other {# open comments}}"
 msgid "{count, plural, one {# page} other {# pages}}"
 msgstr "{count, plural, one {# page} other {# pages}}"
 
+msgid "{count, plural, one {# part of this book was completed by an older version of ADT Studio; it may not have recorded every warning.} other {# parts of this book were completed by an older version of ADT Studio; they may not have recorded every warning.}}"
+msgstr "{count, plural, one {# part of this book was completed by an older version of ADT Studio; it may not have recorded every warning.} other {# parts of this book were completed by an older version of ADT Studio; they may not have recorded every warning.}}"
+
 msgid "{count, plural, one {a button} other {# buttons}}"
 msgstr "{count, plural, one {a button} other {# buttons}}"
 
@@ -659,6 +685,9 @@ msgstr "{inProgress, plural, one {# in progress} other {# in progress}}"
 
 msgid "{issueCount} {issueCount, plural, one {problem} other {problems}} to fix before import"
 msgstr "{issueCount} {issueCount, plural, one {problem} other {problems}} to fix before import"
+
+msgid "{issues, plural, one {The source PDF assessment found # issue to check.} other {The source PDF assessment found # issues to check.}}"
+msgstr "{issues, plural, one {The source PDF assessment found # issue to check.} other {The source PDF assessment found # issues to check.}}"
 
 msgid "{issuesLabel}, {reviewLabel}"
 msgstr "{issuesLabel}, {reviewLabel}"
@@ -3681,8 +3710,14 @@ msgstr "Completed"
 msgid "Completed book part"
 msgstr "Completed book part"
 
+msgid "Completed by an older version of ADT Studio; it may not have recorded every warning."
+msgstr "Completed by an older version of ADT Studio; it may not have recorded every warning."
+
 msgid "Completed Part"
 msgstr "Completed Part"
+
+msgid "Completed with a warning"
+msgstr "Completed with a warning"
 
 msgid "Completion"
 msgstr "Completion"
@@ -8627,6 +8662,9 @@ msgstr "No beta versions found"
 msgid "No book outline has been extracted yet."
 msgstr "No book outline has been extracted yet."
 
+msgid "No book summary was created because the model call failed. Later steps run without it."
+msgstr "No book summary was created because the model call failed. Later steps run without it."
+
 msgid "No books match your search"
 msgstr "No books match your search"
 
@@ -12858,6 +12896,9 @@ msgstr "Sign in"
 msgid "Sign in again"
 msgstr "Sign in again"
 
+msgid "Sign in again above, then try deleting this shared book."
+msgstr "Sign in again above, then try deleting this shared book."
+
 msgid "Sign in at Cloudflare"
 msgstr "Sign in at Cloudflare"
 
@@ -12869,6 +12910,9 @@ msgstr "Sign in outside the app, then Refresh — this screen detects the login 
 
 msgid "Sign in to Cloudflare again"
 msgstr "Sign in to Cloudflare again"
+
+msgid "Sign in to Cloudflare again in Settings, then try again."
+msgstr "Sign in to Cloudflare again in Settings, then try again."
 
 msgid "Sign in with ChatGPT"
 msgstr "Sign in with ChatGPT"
@@ -13700,6 +13744,9 @@ msgstr "Tasks set to GPT-6.1 Sol use this model instead while it isn't an OpenAI
 msgid "Teaching the pixels new tricks..."
 msgstr "Teaching the pixels new tricks..."
 
+msgid "Technical details: {technical}"
+msgstr "Technical details: {technical}"
+
 msgid "Technical documentation"
 msgstr "Technical documentation"
 
@@ -14252,6 +14299,9 @@ msgstr "The pages are lessons with exercises."
 msgid "The pages are mostly text."
 msgstr "The pages are mostly text."
 
+msgid "The pages changed after the source assessment. Reassess to update it."
+msgstr "The pages changed after the source assessment. Reassess to update it."
+
 msgid "The pages go into a ready-made layout without the AI, so it is quick and costs nothing extra."
 msgstr "The pages go into a ready-made layout without the AI, so it is quick and costs nothing extra."
 
@@ -14656,6 +14706,9 @@ msgstr "This book is a part of a larger book. Its extraction is complete and sta
 
 msgid "This book is a part. Export it as a <0>Completed Part</0> and send the file back to the coordinator to merge into the source book."
 msgstr "This book is a part. Export it as a <0>Completed Part</0> and send the file back to the coordinator to merge into the source book."
+
+msgid "This book is busy"
+msgstr "This book is busy"
 
 msgid "This book is fully assembled"
 msgstr "This book is fully assembled"
@@ -16387,6 +16440,9 @@ msgstr "You want the printed look, with words that work like normal text."
 
 msgid "You're all set"
 msgstr "You're all set"
+
+msgid "You're no longer signed in to Cloudflare"
+msgstr "You're no longer signed in to Cloudflare"
 
 msgid "You're now running ADT Studio {label}"
 msgstr "You're now running ADT Studio {label}"

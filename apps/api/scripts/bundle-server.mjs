@@ -1,9 +1,9 @@
 /**
  * Bundle the API server into a single ESM file using esbuild for Docker/server deployment.
  *
- * Unlike bundle.mjs (which targets the pkg sidecar binary), this script produces
- * a plain Node.js-runnable ESM bundle at dist/api-server.mjs, with WASM files
- * copied alongside it so runtime loaders can find them.
+ * Produces a plain Node.js-runnable ESM bundle at dist/api-server.mjs, with WASM
+ * files copied alongside it so runtime loaders can find them. The desktop app
+ * uses bundle-electron-server.mjs instead.
  */
 import { build } from "esbuild"
 import fs from "node:fs"

@@ -5,8 +5,6 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "bundle": "node scripts/bundle.mjs",
-    "build:sidecar": "pnpm bundle && pnpm compile",
     "build:server": "node scripts/bundle-server.mjs",
     "build:electron-server": "node scripts/bundle-electron-server.mjs && node scripts/install-server-runtime.mjs"
   },

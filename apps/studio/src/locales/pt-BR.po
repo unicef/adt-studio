@@ -43,6 +43,9 @@ msgstr ", e "
 msgid "? This will remove all extracted data and cannot be undone."
 msgstr "? Isso removerá todos os dados extraídos e não poderá ser desfeito."
 
+msgid "… and {more} more"
+msgstr "… e mais {more}"
+
 msgid ".zip → added as-is"
 msgstr ".zip → adicionado como está"
 
@@ -143,10 +146,22 @@ msgstr "{0, plural, one {# página · pronta} other {# páginas · prontas}}"
 msgid "{0, plural, one {# page added} other {# pages added}}"
 msgstr "{0, plural, one {# página adicionada} other {# páginas adicionadas}}"
 
+#. placeholder {0}: warning.total
+msgid "{0, plural, one {# page could not be read, so it was not sectioned.} other {# pages could not be read, so they were not sectioned.}}"
+msgstr "{0, plural, one {Não foi possível ler # página, por isso ela não foi seccionada.} other {Não foi possível ler # páginas, por isso elas não foram seccionadas.}}"
+
+#. placeholder {0}: warning.pages.length
+msgid "{0, plural, one {# page kept its extracted images unchanged because the model call failed.} other {# pages kept their extracted images unchanged because the model call failed.}}"
+msgstr "{0, plural, one {# página manteve suas imagens extraídas sem alterações porque a chamada ao modelo falhou.} other {# páginas mantiveram suas imagens extraídas sem alterações porque a chamada ao modelo falhou.}}"
+
 #. placeholder {0}: preview.replacedPageNumbers.length
 #. placeholder {0}: result.replacedPages
 msgid "{0, plural, one {# page replaced} other {# pages replaced}}"
 msgstr "{0, plural, one {# página substituída} other {# páginas substituídas}}"
+
+#. placeholder {0}: warning.count
+msgid "{0, plural, one {# page was skipped.} other {# pages were skipped.}}"
+msgstr "{0, plural, one {# página foi ignorada.} other {# páginas foram ignoradas.}}"
 
 #. placeholder {0}: Math.max(0, endPage - startPage + 1)
 #. placeholder {0}: book.pageCount
@@ -183,6 +198,10 @@ msgstr "{0, plural, one {# livro compartilhado usa um leitor antigo} other {# li
 msgid "{0, plural, one {# stage} other {# stages}}"
 msgstr "{0, plural, one {# etapa} other {# etapas}}"
 
+#. placeholder {0}: warning.count
+msgid "{0, plural, one {# warning this version of ADT Studio can't show; open the book in a newer version.} other {# warnings this version of ADT Studio can't show; open the book in a newer version.}}"
+msgstr "{0, plural, one {# aviso que esta versão do ADT Studio não consegue mostrar; abra o livro em uma versão mais recente.} other {# avisos que esta versão do ADT Studio não consegue mostrar; abra o livro em uma versão mais recente.}}"
+
 #. placeholder {0}: reader.commentCount
 msgid "{0, plural, one {comment} other {comments}}"
 msgstr "{0, plural, one {comentário} other {comentários}}"
@@ -202,6 +221,10 @@ msgstr "{0, plural, one {hora} other {horas}}"
 #. placeholder {0}: items.length
 msgid "{0, plural, one {Its activity type is accepted, but the page fails accessibility checks for it. Keep the type, or choose another.} other {Their activity type is accepted, but they fail accessibility checks for it. Keep each type, or choose another.}}"
 msgstr "{0, plural, one {O tipo de atividade da página é aceito, mas ela não passa nas verificações de acessibilidade desse tipo. Mantenha o tipo ou escolha outro.} other {O tipo de atividade delas é aceito, mas elas não passam nas verificações de acessibilidade desse tipo. Mantenha cada tipo ou escolha outro.}}"
+
+#. placeholder {0}: warning.incompletePages
+msgid "{0, plural, one {Not fully assessed on # page.} other {Not fully assessed on # pages.}}"
+msgstr "{0, plural, one {Avaliação incompleta em # página.} other {Avaliação incompleta em # páginas.}}"
 
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
@@ -549,6 +572,9 @@ msgstr "{count, plural, one {# comentário aberto} other {# comentários abertos
 msgid "{count, plural, one {# page} other {# pages}}"
 msgstr "{count, plural, one {# página} other {# páginas}}"
 
+msgid "{count, plural, one {# part of this book was completed by an older version of ADT Studio; it may not have recorded every warning.} other {# parts of this book were completed by an older version of ADT Studio; they may not have recorded every warning.}}"
+msgstr "{count, plural, one {# parte deste livro foi concluída por uma versão anterior do ADT Studio; talvez não tenha registrado todos os avisos.} other {# partes deste livro foram concluídas por uma versão anterior do ADT Studio; talvez não tenham registrado todos os avisos.}}"
+
 msgid "{count, plural, one {a button} other {# buttons}}"
 msgstr "{count, plural, one {um botão} other {# botões}}"
 
@@ -659,6 +685,9 @@ msgstr "{inProgress, plural, one {# em andamento} other {# em andamento}}"
 
 msgid "{issueCount} {issueCount, plural, one {problem} other {problems}} to fix before import"
 msgstr "{issueCount} {issueCount, plural, one {problema para corrigir} other {problemas para corrigir}} antes de importar"
+
+msgid "{issues, plural, one {The source PDF assessment found # issue to check.} other {The source PDF assessment found # issues to check.}}"
+msgstr "{issues, plural, one {A avaliação do PDF de origem encontrou # problema a verificar.} other {A avaliação do PDF de origem encontrou # problemas a verificar.}}"
 
 msgid "{issuesLabel}, {reviewLabel}"
 msgstr "{issuesLabel}, {reviewLabel}"
@@ -3681,8 +3710,14 @@ msgstr "Concluído"
 msgid "Completed book part"
 msgstr "Parte de livro concluída"
 
+msgid "Completed by an older version of ADT Studio; it may not have recorded every warning."
+msgstr "Concluído por uma versão anterior do ADT Studio; talvez não tenha registrado todos os avisos."
+
 msgid "Completed Part"
 msgstr "Parte concluída"
+
+msgid "Completed with a warning"
+msgstr "Concluído com um aviso"
 
 msgid "Completion"
 msgstr "Conclusão"
@@ -8627,6 +8662,9 @@ msgstr "Nenhuma versão beta encontrada"
 msgid "No book outline has been extracted yet."
 msgstr "Nenhuma estrutura do livro foi extraída ainda."
 
+msgid "No book summary was created because the model call failed. Later steps run without it."
+msgstr "Nenhum resumo do livro foi criado porque a chamada ao modelo falhou. As etapas seguintes são executadas sem ele."
+
 msgid "No books match your search"
 msgstr "Nenhum livro corresponde à sua busca"
 
@@ -12858,6 +12896,9 @@ msgstr "Entrar"
 msgid "Sign in again"
 msgstr "Entrar novamente"
 
+msgid "Sign in again above, then try deleting this shared book."
+msgstr "Entre novamente acima e tente excluir este livro compartilhado."
+
 msgid "Sign in at Cloudflare"
 msgstr "Entrar no Cloudflare"
 
@@ -12869,6 +12910,9 @@ msgstr "Faça login fora do aplicativo e clique em Atualizar — esta tela detec
 
 msgid "Sign in to Cloudflare again"
 msgstr "Entre no Cloudflare novamente"
+
+msgid "Sign in to Cloudflare again in Settings, then try again."
+msgstr "Entre novamente no Cloudflare em Configurações e tente de novo."
 
 msgid "Sign in with ChatGPT"
 msgstr "Entrar com o ChatGPT"
@@ -13700,6 +13744,9 @@ msgstr "Tarefas configuradas com GPT-6.1 Sol usam este modelo enquanto ele não 
 msgid "Teaching the pixels new tricks..."
 msgstr "Ensinando novos truques aos pixels..."
 
+msgid "Technical details: {technical}"
+msgstr "Detalhes técnicos: {technical}"
+
 msgid "Technical documentation"
 msgstr "Documentação técnica"
 
@@ -14252,6 +14299,9 @@ msgstr "As páginas são lições com exercícios."
 msgid "The pages are mostly text."
 msgstr "As páginas são quase só texto."
 
+msgid "The pages changed after the source assessment. Reassess to update it."
+msgstr "As páginas mudaram depois da avaliação do PDF de origem. Reavalie para atualizá-la."
+
 msgid "The pages go into a ready-made layout without the AI, so it is quick and costs nothing extra."
 msgstr "As páginas entram em um layout pronto, sem a IA, então é rápido e não tem custo extra."
 
@@ -14656,6 +14706,9 @@ msgstr "Este livro é uma parte de um livro maior. Sua extração está concluí
 
 msgid "This book is a part. Export it as a <0>Completed Part</0> and send the file back to the coordinator to merge into the source book."
 msgstr "Este livro é uma parte. Exporte-o como <0>Parte concluída</0> e envie o arquivo de volta ao coordenador para mesclá-lo no livro de origem."
+
+msgid "This book is busy"
+msgstr "Este livro está ocupado"
 
 msgid "This book is fully assembled"
 msgstr "Este livro está totalmente montado"
@@ -16387,6 +16440,9 @@ msgstr "Você quer o visual impresso, com um texto que funcione como texto norma
 
 msgid "You're all set"
 msgstr "Tudo certo"
+
+msgid "You're no longer signed in to Cloudflare"
+msgstr "Você não está mais conectado ao Cloudflare"
 
 msgid "You're now running ADT Studio {label}"
 msgstr "Agora você está usando o ADT Studio {label}"
