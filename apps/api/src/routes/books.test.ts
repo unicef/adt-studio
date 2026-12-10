@@ -22,6 +22,8 @@ import { getBook } from "../services/book-service.js"
 import { errorHandler } from "../middleware/error-handler.js"
 import { bookWriterMiddleware } from "../middleware/book-writer.js"
 import { Hono } from "hono"
+// The PDFs are built by the pdf package's test fixture: a locked PDF cannot be told from its bytes.
+import { createEncryptedPdf, createPlainPdf } from "../../../../packages/pdf/src/__tests__/source-document-pdf.fixture.js"
 
 const mockEventBus = createBookEventBus()
 const mockDecisions = createPageErrorDecisions(mockEventBus)
@@ -140,6 +142,32 @@ describe("GET /books/:label", () => {
     const book = await res.json()
     expect(book.needsRebuild).toBe(true)
     expect(book.rebuildReason).toContain("older storage schema")
+  })
+})
+
+describe("GET /books/:label/source-pdf/info", () => {
+  const app = () => new Hono().onError(errorHandler).route("/", createBookRoutes(tmpDir))
+
+  it("returns the page count", async () => {
+    createTestBook("plain")
+    fs.writeFileSync(path.join(tmpDir, "plain", "plain.pdf"), createPlainPdf())
+    const res = await app().request("/books/plain/source-pdf/info")
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ pageCount: 2 })
+  })
+
+  it("AC-10: answers 409 with the code for a PDF that needs a password, not 500", async () => {
+    createTestBook("locked")
+    fs.writeFileSync(path.join(tmpDir, "locked", "locked.pdf"), createEncryptedPdf({ userPassword: "secret" }))
+    const res = await app().request("/books/locked/source-pdf/info")
+    expect(res.status).toBe(409)
+    expect(await res.json()).toMatchObject({ code: "EXTRACTION_PASSWORD_REQUIRED" })
+  })
+
+  it("still answers 500 for a file that is not a PDF", async () => {
+    createTestBook("broken")
+    const res = await app().request("/books/broken/source-pdf/info")
+    expect(res.status).toBe(500)
   })
 })
 
