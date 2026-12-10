@@ -32,6 +32,7 @@ import mupdf, {
   type StrokeState,
   type Text as MupdfText,
 } from "mupdf";
+import type { ScannablePixmap } from "./pixmap-signals.js";
 
 // DeviceFunctions callbacks type `color` as number[]; Device methods take the
 // Color tuple. The runtime values are identical — narrow at the boundary.
@@ -323,9 +324,10 @@ export function renderPageWithoutWatermarks(
   page: ReturnType<MupdfDocument["loadPage"]>,
   scale: number,
   watermarks: WatermarkSignature[],
+  onPixmap?: FilteredRenderOptions["onPixmap"],
 ): Buffer | null {
   if (watermarks.length === 0) return null;
-  return renderPageFiltered(page, scale, { watermarks });
+  return renderPageFiltered(page, scale, { watermarks, onPixmap });
 }
 
 export interface FilteredRenderOptions {
@@ -338,6 +340,10 @@ export interface FilteredRenderOptions {
    * draw — or null to draw the image unchanged.
    */
   replaceImage?: (image: MupdfImage, ctm: MupdfMatrix) => MupdfImage | null;
+  /** Called with the finished render while it is still a pixmap, just before
+   *  it is encoded. The pixmap is destroyed after the call returns. A throw
+   *  here is swallowed: it never fails or changes the render. */
+  onPixmap?: (pixmap: ScannablePixmap) => void;
 }
 
 /**
@@ -490,6 +496,9 @@ export function renderPageFiltered(
     forward = undefined;
     draw.close();
     draw = undefined;
+    try {
+      options.onPixmap?.(pixmap);
+    } catch { /* signals are best-effort; the render is unaffected */ }
     return Buffer.from(pixmap.asPNG());
   } catch (err) {
     console.warn(
