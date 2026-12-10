@@ -19,7 +19,7 @@ vi.mock("@lingui/core/macro", () => ({
 }))
 
 const {
-  SOURCE_FINDING_MESSAGES, RECOMMENDATION_MESSAGES, describeSourceFinding, describeSourceRecommendation,
+  SOURCE_FINDING_MESSAGES, RECOMMENDATION_MESSAGES, describeSourceFinding, describeSourceFindingGroup, describeSourceRecommendation,
 } = await import("./source-assessment-messages")
 
 const i18n = {
@@ -84,6 +84,24 @@ describe("source finding messages", () => {
       if (name === "none") expect(text).toBeNull()
       else expect(text, name).toMatchObject({ type: "action", action: name, text: expect.stringMatching(/\S/) })
     }
+  })
+
+  it("AC-14: every kind the rules report once per page has a sentence for the whole group", () => {
+    // The kinds of the page-scoped rules in `@adt/pipeline` (signal rules, pairwise rules, blank pages, covered images, shape floods).
+    const perPage = [
+      "ink-without-text", "blank-page", "text-unmapped-glyphs", "hidden-text-layer", "raster-overlay-split",
+      "raster-tiles", "raster-occluded", "figure-render-holes", "image-decode-failed", "shape-flood",
+    ] as const
+    for (const kind of perPage) {
+      const group = describeSourceFindingGroup(kind, i18n)
+      expect(group.title, kind).toBe(describeSourceFinding({ kind, params: {} }, i18n).title)
+      expect(group.summary.length, kind).toBeGreaterThan(15)
+      // It speaks of the pages together: no count of one page, and not "this page".
+      expect(group.summary, kind).not.toMatch(/\d|this page/i)
+    }
+    // A kind reported once for the book has none, and a kind this app does not know keeps its name.
+    expect(describeSourceFindingGroup("book-scale", i18n)).toEqual({ title: describeSourceFinding({ kind: "book-scale", params: {} }, i18n).title, summary: "" })
+    expect(describeSourceFindingGroup("some-new-kind" as never, i18n)).toEqual({ title: "some-new-kind", summary: "" })
   })
 
   it("puts the rule's numbers into the sentence, singular and plural", () => {

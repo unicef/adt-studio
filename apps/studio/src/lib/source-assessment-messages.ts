@@ -21,6 +21,12 @@ export interface SourceFindingMessage {
   title: MessageDescriptor
   /** One or more sentences built from the finding's params. */
   description: (params: Params, i18n: I18n) => string
+  /**
+   * For a kind the rules report once per page: what it means, said of the pages
+   * together and without the numbers of one page. It heads the row that gathers
+   * those findings; each page keeps its own `description`.
+   */
+  summary?: MessageDescriptor
 }
 
 export interface SourceFindingText {
@@ -68,10 +74,12 @@ export const SOURCE_FINDING_MESSAGES: Record<SourceFindingKind, SourceFindingMes
   "ink-without-text": {
     title: msg`Content without text`,
     description: (_params, i18n) => i18n._(msg`This page shows content, but the PDF holds no text for it. It may be a scan, or its text may be drawn as shapes.`),
+    summary: msg`These pages show content, but the PDF holds no text for it. They may be scans, or their text may be drawn as shapes.`,
   },
   "blank-page": {
     title: msg`Blank page`,
     description: (_params, i18n) => i18n._(msg`This page is blank.`),
+    summary: msg`These pages are blank.`,
   },
   "text-unmapped-glyphs": {
     title: msg`Characters that cannot be read`,
@@ -85,6 +93,7 @@ export const SOURCE_FINDING_MESSAGES: Record<SourceFindingKind, SourceFindingMes
         }),
       }))
     },
+    summary: msg`Some characters on these pages cannot be read as text. Words may be missing or wrong.`,
   },
   "script-mismatch": {
     title: msg`Text in another script`,
@@ -107,6 +116,7 @@ export const SOURCE_FINDING_MESSAGES: Record<SourceFindingKind, SourceFindingMes
         }),
       }))
     },
+    summary: msg`These pages have invisible characters. On a scanned page this is usually text from automatic recognition (OCR), which can contain errors.`,
   },
   "mixed-page-types": {
     title: msg`Scanned and digital pages mixed`,
@@ -136,6 +146,7 @@ export const SOURCE_FINDING_MESSAGES: Record<SourceFindingKind, SourceFindingMes
         })),
       )
     },
+    summary: msg`On these pages small images lie on larger ones. They are extracted as separate images.`,
   },
   "raster-tiles": {
     title: msg`Picture cut into tiles`,
@@ -148,6 +159,7 @@ export const SOURCE_FINDING_MESSAGES: Record<SourceFindingKind, SourceFindingMes
         }),
       }))
     },
+    summary: msg`On these pages several images fit together into a larger picture. They are extracted as separate pieces.`,
   },
   "raster-occluded": {
     title: msg`Partly covered image`,
@@ -161,6 +173,7 @@ export const SOURCE_FINDING_MESSAGES: Record<SourceFindingKind, SourceFindingMes
         }),
       }))
     },
+    summary: msg`On these pages images are partly covered by other content. The extracted images also show the covered parts.`,
   },
   "figure-render-holes": {
     title: msg`Figure with missing images`,
@@ -173,6 +186,7 @@ export const SOURCE_FINDING_MESSAGES: Record<SourceFindingKind, SourceFindingMes
         }),
       }))
     },
+    summary: msg`On these pages images that lie under drawn figures are not part of the figures, so the figures may show gaps.`,
   },
   "whole-page-figure": {
     title: msg`Full-page images`,
@@ -248,6 +262,7 @@ export const SOURCE_FINDING_MESSAGES: Record<SourceFindingKind, SourceFindingMes
         }),
       }))
     },
+    summary: msg`On these pages images or figures could not be extracted and are missing.`,
   },
   "duplicate-images": {
     title: msg`Repeated images`,
@@ -416,6 +431,7 @@ export const SOURCE_FINDING_MESSAGES: Record<SourceFindingKind, SourceFindingMes
         i18n._(msg`Its figures may be extracted slowly or incompletely.`),
       )
     },
+    summary: msg`These pages have very many drawing shapes or images. Their figures may be extracted slowly or incompletely.`,
   },
 }
 
@@ -464,6 +480,13 @@ export function describeSourceFinding(finding: Pick<SourceFinding, "kind" | "par
   const message = SOURCE_FINDING_MESSAGES[finding.kind] as SourceFindingMessage | undefined
   if (!message) return { title: finding.kind, description: "" }
   return { title: i18n._(message.title), description: message.description(finding.params, i18n) }
+}
+
+/** The heading of a row that gathers several findings of one kind: the kind's title, and its sentence for the pages together ("" when it has none). */
+export function describeSourceFindingGroup(kind: SourceFindingKind, i18n: I18n): { title: string; summary: string } {
+  const message = SOURCE_FINDING_MESSAGES[kind] as SourceFindingMessage | undefined
+  if (!message) return { title: kind, summary: "" }
+  return { title: i18n._(message.title), summary: message.summary ? i18n._(message.summary) : "" }
 }
 
 /** The recommendation in words, or null when there is nothing to do or this app does not know the setting or action. */

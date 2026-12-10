@@ -203,7 +203,7 @@ describe("source assessment", () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it("reads the assessment of a book from its own route", async () => {
-    const body = { version: 3, assessment: null, freshness: "pages-changed" }
+    const body = { version: 3, assessment: null, freshness: "pages-changed", assessedWith: null }
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } }))
     vi.stubGlobal("fetch", fetchMock)
     const controller = new AbortController()
@@ -213,5 +213,16 @@ describe("source assessment", () => {
     expect(String(url)).toMatch(/\/books\/my-book\/source-assessment$/)
     expect(init.signal).toBe(controller.signal)
     expect(init.method ?? "GET").toBe("GET")
+  })
+
+  it("asks for a reassessment with a POST to the book's reassess route", async () => {
+    const body = { version: 4, assessment: null, freshness: "current", assessedWith: { olderRules: false, differentSettings: false } }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } }))
+    vi.stubGlobal("fetch", fetchMock)
+
+    expect(await api.reassessSource("my-book")).toEqual(body)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toMatch(/\/books\/my-book\/source-assessment\/reassess$/)
+    expect(init.method).toBe("POST")
   })
 })

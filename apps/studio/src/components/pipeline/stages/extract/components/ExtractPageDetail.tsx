@@ -15,6 +15,7 @@ import { AddImageDialog } from "@/components/pipeline/stages/storyboard/componen
 import { VersionPicker } from "@/components/pipeline/components/VersionPicker"
 import { usePendingChanges } from "@/components/pipeline/components/change-summary"
 import { resolveReflowableFont } from "@adt/types"
+import { SourcePageFindings } from "./SourcePageFindings"
 
 function ImageCard({ imageId, bookLabel, isPruned, reason, bounds, onTogglePrune, onRecrop, onSegment, segmenting, cacheBust }: { imageId: string; bookLabel: string; isPruned?: boolean; reason?: string; bounds?: { x: number; y: number; width: number; height: number }; onTogglePrune?: () => void; onRecrop?: () => void; onSegment?: () => void; segmenting?: boolean; cacheBust?: number }) {
   const { t } = useLingui()
@@ -612,6 +613,8 @@ export function ExtractPageDetail({
             </div>
           )
         })()}
+
+        <SourcePageFindings pageId={pageId} findings={page.sourceFindings} />
       </div>
 
       {/* Right: Raw text */}

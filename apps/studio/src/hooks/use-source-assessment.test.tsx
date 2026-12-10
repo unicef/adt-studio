@@ -1,18 +1,23 @@
 // @vitest-environment jsdom
 import React, { type ReactNode } from "react"
 import { afterEach, expect, it, vi } from "vitest"
-import { cleanup, renderHook, waitFor } from "@testing-library/react"
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { api, type SourceAssessmentResponse } from "@/api/client"
 import { invalidateBookQueries } from "./run-query-invalidation"
-import { useSourceAssessment } from "./use-source-assessment"
+import { useReassessSource, useSourceAssessment } from "./use-source-assessment"
 
-vi.mock("@/api/client", () => ({ api: { getSourceAssessment: vi.fn() } }))
+vi.mock("@/api/client", () => ({ api: { getSourceAssessment: vi.fn(), reassessSource: vi.fn() } }))
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
-const NONE: SourceAssessmentResponse = { version: null, assessment: null, freshness: null }
+const NONE: SourceAssessmentResponse = { version: null, assessment: null, freshness: null, assessedWith: null }
 const assessed = (version: number, freshness: SourceAssessmentResponse["freshness"] = "current") =>
-  ({ version, assessment: { schemaVersion: 1 }, freshness }) as unknown as SourceAssessmentResponse
+  ({ version, assessment: { schemaVersion: 1 }, freshness, assessedWith: { olderRules: false, differentSettings: false } }) as unknown as SourceAssessmentResponse
+
+/** Watches a query, so that invalidating it fetches it again. */
+function useQueryObserver(client: QueryClient, queryKey: string[], queryFn: () => Promise<unknown>) {
+  return useQuery({ queryKey, queryFn }, client)
+}
 
 function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: 5 * 60 * 1000, retry: false } } })
@@ -58,5 +63,55 @@ it("asks nothing without a book, or when it is turned off", async () => {
     renderHook(() => useSourceAssessment("book", { enabled: false }), { wrapper })
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(api.getSourceAssessment).not.toHaveBeenCalled()
+  } finally { client.clear() }
+})
+
+it("a Reassess shows its answer at once and has everything that counts from the assessment read again", async () => {
+  vi.mocked(api.getSourceAssessment).mockResolvedValue(assessed(1, "pages-changed"))
+  vi.mocked(api.reassessSource).mockResolvedValue(assessed(2))
+  const { client, wrapper } = setup()
+  const reads = { pages: vi.fn(async () => []), stepStatus: vi.fn(async () => ({})), library: vi.fn(async () => []), otherBook: vi.fn(async () => []) }
+  try {
+    const { result } = renderHook(() => ({ read: useSourceAssessment("book"), reassess: useReassessSource("book") }), { wrapper })
+    await waitFor(() => expect(result.current.read.data).toEqual(assessed(1, "pages-changed")))
+    await client.fetchQuery({ queryKey: ["books", "book", "pages"], queryFn: reads.pages })
+    await client.fetchQuery({ queryKey: ["books", "book", "step-status"], queryFn: reads.stepStatus })
+    await client.fetchQuery({ queryKey: ["books"], queryFn: reads.library })
+    await client.fetchQuery({ queryKey: ["books", "other-book", "pages"], queryFn: reads.otherBook })
+    // The observers that make an invalidated query fetch again.
+    renderHook(() => [
+      useQueryObserver(client, ["books", "book", "pages"], reads.pages),
+      useQueryObserver(client, ["books", "book", "step-status"], reads.stepStatus),
+      useQueryObserver(client, ["books"], reads.library),
+      useQueryObserver(client, ["books", "other-book", "pages"], reads.otherBook),
+    ], { wrapper })
+
+    // The answer is shown before the read that follows it returns.
+    vi.mocked(api.getSourceAssessment).mockReturnValue(new Promise(() => {}))
+    await act(async () => { await result.current.reassess.mutateAsync() })
+
+    expect(api.reassessSource).toHaveBeenCalledWith("book")
+    // The read that follows never returns here, so this is the mutation's own answer.
+    await waitFor(() => expect(result.current.read.data).toEqual(assessed(2)))
+    await waitFor(() => expect(reads.pages).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(reads.stepStatus).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(reads.library).toHaveBeenCalledTimes(2))
+    expect(reads.otherBook).toHaveBeenCalledTimes(1)
+  } finally { client.clear() }
+})
+
+it("a Reassess that is refused leaves the assessment as it was", async () => {
+  vi.mocked(api.getSourceAssessment).mockResolvedValue(assessed(1))
+  vi.mocked(api.reassessSource).mockRejectedValue(new Error("EXTRACTION_INCOMPLETE"))
+  const { client, wrapper } = setup()
+  try {
+    const { result } = renderHook(() => ({ read: useSourceAssessment("book"), reassess: useReassessSource("book") }), { wrapper })
+    await waitFor(() => expect(result.current.read.data).toEqual(assessed(1)))
+
+    await act(async () => { await result.current.reassess.mutateAsync().catch(() => {}) })
+
+    await waitFor(() => expect(result.current.reassess.isError).toBe(true))
+    expect(result.current.read.data).toEqual(assessed(1))
+    expect(api.getSourceAssessment).toHaveBeenCalledTimes(1)
   } finally { client.clear() }
 })
