@@ -536,8 +536,14 @@ msgstr "{0}s ago"
 msgid "{activityTotal} found, none to classify"
 msgstr "{activityTotal} found, none to classify"
 
+msgid "{attachments, plural, one {# attached file was not extracted.} other {# attached files were not extracted.}}"
+msgstr "{attachments, plural, one {# attached file was not extracted.} other {# attached files were not extracted.}}"
+
 msgid "{availableCount} more you can generate after import:"
 msgstr "{availableCount} more you can generate after import:"
+
+msgid "{boxed, plural, one {# page has a crop or trim box that differs from the full page.} other {# pages have a crop or trim box that differs from the full page.}}"
+msgstr "{boxed, plural, one {# page has a crop or trim box that differs from the full page.} other {# pages have a crop or trim box that differs from the full page.}}"
 
 msgid "{changeCount, plural, one {# model change} other {# model changes}}"
 msgstr "{changeCount, plural, one {# model change} other {# model changes}}"
@@ -565,6 +571,9 @@ msgstr "{completed} of {total}"
 
 msgid "{confirmCount} possible {confirmCount, plural, one {spread} other {spreads}} detected"
 msgstr "{confirmCount} possible {confirmCount, plural, one {spread} other {spreads}} detected"
+
+msgid "{copies, plural, one {# of {extracted} extracted images is a copy of an image on another page, such as a logo or a decoration.} other {# of {extracted} extracted images are copies of images on other pages, such as logos or decorations.}}"
+msgstr "{copies, plural, one {# of {extracted} extracted images is a copy of an image on another page, such as a logo or a decoration.} other {# of {extracted} extracted images are copies of images on other pages, such as logos or decorations.}}"
 
 msgid "{count, plural, one {# open comment} other {# open comments}}"
 msgstr "{count, plural, one {# open comment} other {# open comments}}"
@@ -668,8 +677,14 @@ msgstr "{first}, {second} and more"
 msgid "{generatedFeatureCount} of 6 features generated"
 msgstr "{generatedFeatureCount} of 6 features generated"
 
+msgid "{hidden, plural, one {# of them is hidden behind the larger image on the page.} other {# of them are hidden behind the larger image on the page.}}"
+msgstr "{hidden, plural, one {# of them is hidden behind the larger image on the page.} other {# of them are hidden behind the larger image on the page.}}"
+
 msgid "{hours}h ago"
 msgstr "{hours}h ago"
+
+msgid "{image, plural, one {A watermark was cleaned from the images of # page.} other {A watermark was cleaned from the images of # pages.}}"
+msgstr "{image, plural, one {A watermark was cleaned from the images of # page.} other {A watermark was cleaned from the images of # pages.}}"
 
 msgid "{imageCount, plural, one {# image will be translated} other {# images will be translated}}"
 msgstr "{imageCount, plural, one {# image will be translated} other {# images will be translated}}"
@@ -677,11 +692,29 @@ msgstr "{imageCount, plural, one {# image will be translated} other {# images wi
 msgid "{imageCount} images"
 msgstr "{imageCount} images"
 
+msgid "{images, plural, one {# image on this page is partly covered by other content (up to {covered} of it). The extracted image also shows the covered part.} other {# images on this page are partly covered by other content (up to {covered} of one image). The extracted images also show the covered parts.}}"
+msgstr "{images, plural, one {# image on this page is partly covered by other content (up to {covered} of it). The extracted image also shows the covered part.} other {# images on this page are partly covered by other content (up to {covered} of one image). The extracted images also show the covered parts.}}"
+
+msgid "{images, plural, one {# image that lies under a drawn figure on this page is not part of the figure, so the figure may show a gap.} other {# images that lie under drawn figures on this page are not part of the figures, so the figures may show gaps.}}"
+msgstr "{images, plural, one {# image that lies under a drawn figure on this page is not part of the figure, so the figure may show a gap.} other {# images that lie under drawn figures on this page are not part of the figures, so the figures may show gaps.}}"
+
+msgid "{images, plural, one {# image uses print colors (CMYK or similar) and was converted for the screen. Its colors may look slightly different.} other {# images use print colors (CMYK or similar) and were converted for the screen. Their colors may look slightly different.}}"
+msgstr "{images, plural, one {# image uses print colors (CMYK or similar) and was converted for the screen. Its colors may look slightly different.} other {# images use print colors (CMYK or similar) and were converted for the screen. Their colors may look slightly different.}}"
+
+msgid "{images, plural, one {# image uses transparency, blending or clipping. Extracted on its own, it may look different from the page.} other {# images use transparency, blending or clipping. Extracted on their own, they may look different from the page.}}"
+msgstr "{images, plural, one {# image uses transparency, blending or clipping. Extracted on its own, it may look different from the page.} other {# images use transparency, blending or clipping. Extracted on their own, they may look different from the page.}}"
+
+msgid "{images, plural, one {# of {total} images has a low resolution (the lowest has {lowest} pixels per inch). It may look blurred when enlarged.} other {# of {total} images have a low resolution (the lowest has {lowest} pixels per inch). They may look blurred when enlarged.}}"
+msgstr "{images, plural, one {# of {total} images has a low resolution (the lowest has {lowest} pixels per inch). It may look blurred when enlarged.} other {# of {total} images have a low resolution (the lowest has {lowest} pixels per inch). They may look blurred when enlarged.}}"
+
 msgid "{inheritCount, plural, one {# task inherits it} other {# tasks inherit it}}"
 msgstr "{inheritCount, plural, one {# task inherits it} other {# tasks inherit it}}"
 
 msgid "{inProgress, plural, one {# in progress} other {# in progress}}"
 msgstr "{inProgress, plural, one {# in progress} other {# in progress}}"
+
+msgid "{invisible, plural, one {# of {total} characters on this page is invisible. On a scanned page this is usually text from automatic recognition (OCR), which can contain errors.} other {# of {total} characters on this page are invisible. On a scanned page this is usually text from automatic recognition (OCR), which can contain errors.}}"
+msgstr "{invisible, plural, one {# of {total} characters on this page is invisible. On a scanned page this is usually text from automatic recognition (OCR), which can contain errors.} other {# of {total} characters on this page are invisible. On a scanned page this is usually text from automatic recognition (OCR), which can contain errors.}}"
 
 msgid "{issueCount} {issueCount, plural, one {problem} other {problems}} to fix before import"
 msgstr "{issueCount} {issueCount, plural, one {problem} other {problems}} to fix before import"
@@ -706,6 +739,15 @@ msgstr "{label}. {line}."
 
 msgid "{label}. {line}. {looks}"
 msgstr "{label}. {line}. {looks}"
+
+msgid "{layers, plural, one {The PDF has # layer ({names}).} other {The PDF has # layers ({names}).}}"
+msgstr "{layers, plural, one {The PDF has # layer ({names}).} other {The PDF has # layers ({names}).}}"
+
+msgid "{layers, plural, one {The PDF has # layer.} other {The PDF has # layers.}}"
+msgstr "{layers, plural, one {The PDF has # layer.} other {The PDF has # layers.}}"
+
+msgid "{lost, plural, one {# image or figure on this page could not be extracted and is missing.} other {# images or figures on this page could not be extracted and are missing.}}"
+msgstr "{lost, plural, one {# image or figure on this page could not be extracted and is missing.} other {# images or figures on this page could not be extracted and are missing.}}"
 
 msgid "{merged, plural, =0 {0 of {total} pages merged} one {# of {total} pages merged} other {# of {total} pages merged}}"
 msgstr "{merged, plural, =0 {0 of {total} pages merged} one {# of {total} pages merged} other {# of {total} pages merged}}"
@@ -785,6 +827,9 @@ msgstr "{numPages, plural, one {# page, split into parts} other {# pages, split 
 msgid "{numPages, plural, one {# page} other {# pages}}"
 msgstr "{numPages, plural, one {# page} other {# pages}}"
 
+msgid "{off, plural, one {# layer is off by default and was not extracted.} other {# layers are off by default and were not extracted.}}"
+msgstr "{off, plural, one {# layer is off by default and was not extracted.} other {# layers are off by default and were not extracted.}}"
+
 msgid "{pageCount, plural, one {# page · read} other {# pages · read}}"
 msgstr "{pageCount, plural, one {# page · read} other {# pages · read}}"
 
@@ -809,8 +854,26 @@ msgstr "{pageCount} pages"
 msgid "{pageLabel} · left on version {version}"
 msgstr "{pageLabel} · left on version {version}"
 
+msgid "{pages, plural, one {# of {total} pages has no text in the PDF. Its text can only be read from the page image.} other {# of {total} pages have no text in the PDF. Their text can only be read from the page image.}}"
+msgstr "{pages, plural, one {# of {total} pages has no text in the PDF. Its text can only be read from the page image.} other {# of {total} pages have no text in the PDF. Their text can only be read from the page image.}}"
+
+msgid "{pages, plural, one {# of {total} pages is a single image that covers the page.} other {# of {total} pages are a single image that covers the page.}}"
+msgstr "{pages, plural, one {# of {total} pages is a single image that covers the page.} other {# of {total} pages are a single image that covers the page.}}"
+
+msgid "{pages, plural, one {A repeated watermark text was found on # page. Watermark removal is off.} other {A repeated watermark text was found on # pages. Watermark removal is off.}}"
+msgstr "{pages, plural, one {A repeated watermark text was found on # page. Watermark removal is off.} other {A repeated watermark text was found on # pages. Watermark removal is off.}}"
+
+msgid "{pages, plural, one {The book has # page and about {megapixels} megapixels of images. Runs take longer and cost more.} other {The book has # pages and about {megapixels} megapixels of images. Runs take longer and cost more.}}"
+msgstr "{pages, plural, one {The book has # page and about {megapixels} megapixels of images. Runs take longer and cost more.} other {The book has # pages and about {megapixels} megapixels of images. Runs take longer and cost more.}}"
+
 msgid "{pagesReviewed} {pagesReviewed, plural, one {page} other {pages}} reviewed so far"
 msgstr "{pagesReviewed} {pagesReviewed, plural, one {page} other {pages}} reviewed so far"
+
+msgid "{pairs, plural, one {# pair of facing pages looks like one picture across two pages (starting at page {pages}). It is not marked as a spread.} other {# pairs of facing pages look like one picture across two pages (starting at pages {pages}). They are not marked as spreads.}}"
+msgstr "{pairs, plural, one {# pair of facing pages looks like one picture across two pages (starting at page {pages}). It is not marked as a spread.} other {# pairs of facing pages look like one picture across two pages (starting at pages {pages}). They are not marked as spreads.}}"
+
+msgid "{pairs, plural, one {# small image lies on a larger one on this page. They are extracted as separate images.} other {# small images lie on larger ones on this page. They are extracted as separate images.}}"
+msgstr "{pairs, plural, one {# small image lies on a larger one on this page. They are extracted as separate images.} other {# small images lie on larger ones on this page. They are extracted as separate images.}}"
 
 msgid "{pdfFilename} · {pageCount} pages"
 msgstr "{pdfFilename} · {pageCount} pages"
@@ -862,6 +925,9 @@ msgstr "{providerKey, select, other {Your {name} key was rejected, so books can'
 msgid "{providerKey, select, other {Your {name} key was rejected}}"
 msgstr "{providerKey, select, other {Your {name} key was rejected}}"
 
+msgid "{rasters, plural, one {It also has # image.} other {It also has # images.}}"
+msgstr "{rasters, plural, one {It also has # image.} other {It also has # images.}}"
+
 msgid "{regionCount} {regionCount, plural, one {region} other {regions}}"
 msgstr "{regionCount} {regionCount, plural, one {region} other {regions}}"
 
@@ -872,6 +938,9 @@ msgstr "{rejectedProviderKey, select, other {API Key Settings — the {rejectedN
 #. placeholder {0}: section.criteria.length
 msgid "{reviewed}/{0} checked"
 msgstr "{reviewed}/{0} checked"
+
+msgid "{rotated, plural, one {# page is rotated.} other {# pages are rotated.}}"
+msgstr "{rotated, plural, one {# page is rotated.} other {# pages are rotated.}}"
 
 msgid "{sections} sections"
 msgstr "{sections} sections"
@@ -891,8 +960,14 @@ msgstr "{set} of {total}"
 msgid "{settled} of {total}"
 msgstr "{settled} of {total}"
 
+msgid "{shapes, plural, one {This page has # drawing shape.} other {This page has # drawing shapes.}}"
+msgstr "{shapes, plural, one {This page has # drawing shape.} other {This page has # drawing shapes.}}"
+
 msgid "{shown} of {total}"
 msgstr "{shown} of {total}"
+
+msgid "{sized, plural, one {# page has another size than the usual {width} × {height} pt.} other {# pages have another size than the usual {width} × {height} pt.}}"
+msgstr "{sized, plural, one {# page has another size than the usual {width} × {height} pt.} other {# pages have another size than the usual {width} × {height} pt.}}"
 
 msgid "{source} + {outputs} {outputs, plural, one {translation} other {translations}}"
 msgstr "{source} + {outputs} {outputs, plural, one {translation} other {translations}}"
@@ -949,8 +1024,14 @@ msgstr "{target} has been downloaded."
 msgid "{target} is ready to download."
 msgstr "{target} is ready to download."
 
+msgid "{text, plural, one {Watermark text was removed from # page.} other {Watermark text was removed from # pages.}}"
+msgstr "{text, plural, one {Watermark text was removed from # page.} other {Watermark text was removed from # pages.}}"
+
 msgid "{textCount} text leaves"
 msgstr "{textCount} text leaves"
+
+msgid "{tiles, plural, one {# image on this page is a piece of a larger picture. It is extracted as a separate piece.} other {# images on this page fit together into a larger picture. They are extracted as separate pieces.}}"
+msgstr "{tiles, plural, one {# image on this page is a piece of a larger picture. It is extracted as a separate piece.} other {# images on this page fit together into a larger picture. They are extracted as separate pieces.}}"
 
 #. placeholder {0}: index + 1
 msgid "{title} - page {0}"
@@ -988,6 +1069,9 @@ msgstr "{totalPages} pages"
 
 msgid "{totalPages} pages · {totalSections} sections"
 msgstr "{totalPages} pages · {totalSections} sections"
+
+msgid "{unreadable, plural, one {# of {total} characters on this page cannot be read as text. Words may be missing or wrong.} other {# of {total} characters on this page cannot be read as text. Words may be missing or wrong.}}"
+msgstr "{unreadable, plural, one {# of {total} characters on this page cannot be read as text. Words may be missing or wrong.} other {# of {total} characters on this page cannot be read as text. Words may be missing or wrong.}}"
 
 msgid "{unresolvedActivityCount, plural, one {Review # activity} other {Review # activities}}"
 msgstr "{unresolvedActivityCount, plural, one {Review # activity} other {Review # activities}}"
@@ -1027,6 +1111,9 @@ msgstr "{waiting, plural, one {# comment waiting} other {# comments waiting}}"
 
 msgid "{withoutEditor} of them keep their own scripts: Studio’s activity editor can’t edit them"
 msgstr "{withoutEditor} of them keep their own scripts: Studio’s activity editor can’t edit them"
+
+msgid "{withText, plural, one {# of them has text on top of the image.} other {# of them have text on top of the image.}}"
+msgstr "{withText, plural, one {# of them has text on top of the image.} other {# of them have text on top of the image.}}"
 
 #. placeholder {0}: String(filterSectionIndex + 1)
 msgid "/ Section {0}"
@@ -1543,6 +1630,9 @@ msgstr "Access code copied to the clipboard"
 #. placeholder {0}: link.accessCode
 msgid "Access code: {0}"
 msgstr "Access code: {0}"
+
+msgid "access for assistive tools"
+msgstr "access for assistive tools"
 
 msgid "Access was not granted"
 msgstr "Access was not granted"
@@ -2188,6 +2278,9 @@ msgstr "All changes saved"
 msgid "All content"
 msgstr "All content"
 
+msgid "All images have the same resolution, which suggests the PDF was compressed."
+msgstr "All images have the same resolution, which suggests the PDF was compressed."
+
 msgid "All issues"
 msgstr "All issues"
 
@@ -2826,6 +2919,9 @@ msgstr "Big pictures on most pages, with words on them."
 msgid "Bit Rate"
 msgstr "Bit Rate"
 
+msgid "Blank page"
+msgstr "Blank page"
+
 msgid "Blank reference"
 msgstr "Blank reference"
 
@@ -3316,6 +3412,9 @@ msgstr "Characters and events, start to end."
 msgid "Characters or events go from a beginning to an end."
 msgstr "Characters or events go from a beginning to an end."
 
+msgid "Characters that cannot be read"
+msgstr "Characters that cannot be read"
+
 msgid "Chart / Graph"
 msgstr "Chart / Graph"
 
@@ -3331,8 +3430,14 @@ msgstr "Check for new comments (last checked {checkedAt})"
 msgid "Check for updates"
 msgstr "Check for updates"
 
+msgid "Check that no faint decoration was removed with it."
+msgstr "Check that no faint decoration was removed with it."
+
 msgid "Check that the Account ID belongs to the same Cloudflare account you created the token in. Nothing was created in your account."
 msgstr "Check that the Account ID belongs to the same Cloudflare account you created the token in. Nothing was created in your account."
+
+msgid "Check the figures on these pages and correct them by hand where needed."
+msgstr "Check the figures on these pages and correct them by hand where needed."
 
 msgid "Check the pages in the editor and fix what you want."
 msgstr "Check the pages in the editor and fix what you want."
@@ -3918,6 +4023,9 @@ msgstr "Content updates"
 msgid "Content without a data-id"
 msgstr "Content without a data-id"
 
+msgid "Content without text"
+msgstr "Content without text"
+
 msgid "Contents"
 msgstr "Contents"
 
@@ -4069,6 +4177,9 @@ msgstr "Copy the link to {0}"
 
 msgid "Copy the link to send"
 msgstr "Copy the link to send"
+
+msgid "copying text"
+msgstr "copying text"
 
 msgid "Coral reefs cover less than 1% of the ocean floor, yet they support roughly 25% of all marine species. Often called the 'rainforests of the sea,' these underwater ecosystems are built by tiny animals called coral polyps."
 msgstr "Coral reefs cover less than 1% of the ocean floor, yet they support roughly 25% of all marine species. Often called the 'rainforests of the sea,' these underwater ecosystems are built by tiny animals called coral polyps."
@@ -5738,6 +5849,9 @@ msgstr "Figure 5.1 - The water cycle: evaporation from oceans, condensation into
 msgid "Figure Extraction"
 msgstr "Figure Extraction"
 
+msgid "Figure with missing images"
+msgstr "Figure with missing images"
+
 msgid "File actions"
 msgstr "File actions"
 
@@ -5930,6 +6044,9 @@ msgstr "For {0}, we recommend {1}."
 msgid "Foreword"
 msgstr "Foreword"
 
+msgid "Form or portfolio PDF"
+msgstr "Form or portfolio PDF"
+
 msgid "Format"
 msgstr "Format"
 
@@ -6016,6 +6133,9 @@ msgstr "Full control over render strategies, pruning, and filters."
 
 msgid "Full project backup & transfer"
 msgstr "Full project backup & transfer"
+
+msgid "Full-page images"
+msgstr "Full-page images"
 
 msgid "Full-size source page preview."
 msgstr "Full-size source page preview."
@@ -6434,6 +6554,9 @@ msgstr "Hidden because its group is hidden"
 msgid "Hidden from screen readers, no caption needed."
 msgstr "Hidden from screen readers, no caption needed."
 
+msgid "Hidden text layer"
+msgstr "Hidden text layer"
+
 msgid "Hide"
 msgstr "Hide"
 
@@ -6671,6 +6794,12 @@ msgstr "I've read your book."
 msgid "Identify the key idea"
 msgstr "Identify the key idea"
 
+msgid "If pages look wrong, get a PDF whose pages all have the same size and orientation."
+msgstr "If pages look wrong, get a PDF whose pages all have the same size and orientation."
+
+msgid "If you can, get a PDF exported from the original document, with real text."
+msgstr "If you can, get a PDF exported from the original document, with real text."
+
 msgid "If you don't run Image Captions, your output will not be accessible to readers who use screen readers or can't see the images."
 msgstr "If you don't run Image Captions, your output will not be accessible to readers who use screen readers or can't see the images."
 
@@ -6830,6 +6959,9 @@ msgstr "Images stay in the source language"
 msgid "Images taken from the PDF"
 msgstr "Images taken from the PDF"
 
+msgid "Images that could not be extracted"
+msgstr "Images that could not be extracted"
+
 msgid "Images with shortest side below min or longest side above max are pruned."
 msgstr "Images with shortest side below min or longest side above max are pruned."
 
@@ -6957,6 +7089,9 @@ msgstr "Increase interval"
 
 msgid "Individual sides"
 msgstr "Individual sides"
+
+msgid "Info"
+msgstr "Info"
 
 msgid "Infographic"
 msgstr "Infographic"
@@ -7220,6 +7355,9 @@ msgstr "Items marked as needing changes for this reviewer session."
 msgid "Items needing attention: {count}"
 msgstr "Items needing attention: {count}"
 
+msgid "Its figures may be extracted slowly or incompletely."
+msgstr "Its figures may be extracted slowly or incompletely."
+
 msgid "Its link is on the book's Sharing page."
 msgstr "Its link is on the book's Sharing page."
 
@@ -7439,6 +7577,9 @@ msgctxt "export size badge"
 msgid "Large"
 msgstr "Large"
 
+msgid "Large book"
+msgstr "Large book"
+
 msgid "Large books can take a minute. Keep this window open."
 msgstr "Large books can take a minute. Keep this window open."
 
@@ -7471,6 +7612,12 @@ msgstr "LaTeX converted"
 
 msgid "Launch the app with"
 msgstr "Launch the app with"
+
+msgid "Layered artwork"
+msgstr "Layered artwork"
+
+msgid "Layers can hold other language versions or print-only content."
+msgstr "Layers can hold other language versions or print-only content."
 
 msgid "Layout"
 msgstr "Layout"
@@ -7900,6 +8047,9 @@ msgstr "Loop over an array"
 msgid "Low"
 msgstr "Low"
 
+msgid "Low-resolution images"
+msgstr "Low-resolution images"
+
 msgid "Lower values produce more consistent styling across pages."
 msgstr "Lower values produce more consistent styling across pages."
 
@@ -7995,6 +8145,9 @@ msgstr "Mark checked"
 
 msgid "Mark spreads"
 msgstr "Mark spreads"
+
+msgid "Mark these pages as spreads in the spread review."
+msgstr "Mark these pages as spreads in the spread review."
 
 msgid "Match book style"
 msgstr "Match book style"
@@ -8366,6 +8519,9 @@ msgstr "Most of the pages we read teach lessons or set tasks."
 
 msgid "Most of the pages we read tell a story."
 msgstr "Most of the pages we read tell a story."
+
+msgid "Most of the text is in {textScript} script, but the editing language ({language}) is written in {languageScript} script."
+msgstr "Most of the text is in {textScript} script, but the editing language ({language}) is written in {languageScript} script."
 
 msgid "Most open feedback"
 msgstr "Most open feedback"
@@ -10060,6 +10216,9 @@ msgstr "Page Sectioning Refinement Prompt"
 msgid "Page sections split apart"
 msgstr "Page sections split apart"
 
+msgid "Page size or orientation varies"
+msgstr "Page size or orientation varies"
+
 msgid "Page skipped"
 msgstr "Page skipped"
 
@@ -10161,6 +10320,9 @@ msgstr "Pages to convert"
 msgid "Pages to review"
 msgstr "Pages to review"
 
+msgid "Pages without a text layer"
+msgstr "Pages without a text layer"
+
 msgid "Pages, edits and generated features"
 msgstr "Pages, edits and generated features"
 
@@ -10195,6 +10357,9 @@ msgstr "Part details, PDF and settings found"
 #. placeholder {0}: part.sourceLabel
 msgid "Part of {0}"
 msgstr "Part of {0}"
+
+msgid "Partly covered image"
+msgstr "Partly covered image"
 
 msgid "Partly included"
 msgstr "Partly included"
@@ -10240,6 +10405,9 @@ msgstr "PDF Extraction"
 
 msgid "PDF File"
 msgstr "PDF File"
+
+msgid "PDF layers"
+msgstr "PDF layers"
 
 msgid "PDF page {pageLabel} preview"
 msgstr "PDF page {pageLabel} preview"
@@ -10398,8 +10566,14 @@ msgstr "Picture books, folk tales, early readers, novels."
 msgid "Picture books, posters, designed pages."
 msgstr "Picture books, posters, designed pages."
 
+msgid "Picture cut into tiles"
+msgstr "Picture cut into tiles"
+
 msgid "Picture for {word}"
 msgstr "Picture for {word}"
+
+msgid "Picture split into overlapping images"
+msgstr "Picture split into overlapping images"
 
 msgid "Pictures across two pages"
 msgstr "Pictures across two pages"
@@ -10507,6 +10681,9 @@ msgstr "Position {0}, {1} → {2}×{3} pt"
 
 msgid "position corner toast placement"
 msgstr "position corner toast placement"
+
+msgid "Possible two-page spreads"
+msgstr "Possible two-page spreads"
 
 #. placeholder {0}: b.pr
 msgid "PR #{0}"
@@ -10627,8 +10804,14 @@ msgstr "Primary"
 msgid "Print a variable"
 msgstr "Print a variable"
 
+msgid "Print colors converted"
+msgstr "Print colors converted"
+
 msgid "Printed page, words rebuilt on top"
 msgstr "Printed page, words rebuilt on top"
+
+msgid "printing"
+msgstr "printing"
 
 msgid "Problems to fix"
 msgstr "Problems to fix"
@@ -11419,6 +11602,9 @@ msgstr "Repair request"
 msgid "Repeated data-id with different content"
 msgstr "Repeated data-id with different content"
 
+msgid "Repeated images"
+msgstr "Repeated images"
+
 msgid "Replace"
 msgstr "Replace"
 
@@ -11617,6 +11803,9 @@ msgstr "Restored to v{version}"
 
 msgid "Restricted license"
 msgstr "Restricted license"
+
+msgid "Restricted PDF"
+msgstr "Restricted PDF"
 
 msgid "Results"
 msgstr "Results"
@@ -12121,6 +12310,9 @@ msgstr "Saving…"
 msgid "Scale"
 msgstr "Scale"
 
+msgid "Scanned and digital pages mixed"
+msgstr "Scanned and digital pages mixed"
+
 msgid "Scanned picture books: PDFs where you can't select or copy the words."
 msgstr "Scanned picture books: PDFs where you can't select or copy the words."
 
@@ -12618,6 +12810,9 @@ msgstr "Set manually"
 
 msgid "Set the editing language and choose output languages for the book."
 msgstr "Set the editing language and choose output languages for the book."
+
+msgid "Set the page range to {start}–{end} to leave this page out."
+msgstr "Set the page range to {start}–{end} to leave this page out."
 
 msgid "Set up"
 msgstr "Set up"
@@ -13814,6 +14009,9 @@ msgstr "Text color"
 msgid "Text color: {0}"
 msgstr "Text color: {0}"
 
+msgid "Text in another script"
+msgstr "Text in another script"
+
 msgid "Text normalization"
 msgstr "Text normalization"
 
@@ -13984,6 +14182,9 @@ msgstr "The book is written in {langName}."
 
 msgid "The book keeps using the current font above until you attach and assign new ones."
 msgstr "The book keeps using the current font above until you attach and assign new ones."
+
+msgid "The book mixes scanned pages ({scanned}) with digital pages ({digital}). The scanned pages have no text of their own."
+msgstr "The book mixes scanned pages ({scanned}) with digital pages ({digital}). The scanned pages have no text of their own."
 
 msgid "The book stays in {found}, the language I found in your PDF, so nothing is translated."
 msgstr "The book stays in {found}, the language I found in your PDF, so nothing is translated."
@@ -14308,8 +14509,26 @@ msgstr "The parts are converted after the book is created."
 msgid "The PDF and the choices you made for this book will be lost. Nothing has been converted yet."
 msgstr "The PDF and the choices you made for this book will be lost. Nothing has been converted yet."
 
+msgid "The PDF has restricted permissions. The book was still extracted."
+msgstr "The PDF has restricted permissions. The book was still extracted."
+
+msgid "The PDF holds a form (XFA). Its pages may not show what the form contains."
+msgstr "The PDF holds a form (XFA). Its pages may not show what the form contains."
+
+msgid "The PDF is a dynamic form. Its pages show a placeholder instead of the content."
+msgstr "The PDF is a dynamic form. Its pages show a placeholder instead of the content."
+
+msgid "The PDF is a form, a portfolio or has attached files."
+msgstr "The PDF is a form, a portfolio or has attached files."
+
+msgid "The PDF is a portfolio that holds other files. The book may be one of those files."
+msgstr "The PDF is a portfolio that holds other files. The book may be one of those files."
+
 msgid "The PDF or extraction settings are invalid. Check the file and settings before trying again."
 msgstr "The PDF or extraction settings are invalid. Check the file and settings before trying again."
+
+msgid "The PDF restricts {restrictions}. The book was still extracted."
+msgstr "The PDF restricts {restrictions}. The book was still extracted."
 
 msgid "The PDF, settings, fonts and prompts are kept."
 msgstr "The PDF, settings, fonts and prompts are kept."
@@ -14916,8 +15135,14 @@ msgstr "This page has no translatable text entries"
 msgid "This page has not been reviewed yet"
 msgstr "This page has not been reviewed yet"
 
+msgid "This page is blank."
+msgstr "This page is blank."
+
 msgid "This page is unavailable in the imported archive."
 msgstr "This page is unavailable in the imported archive."
+
+msgid "This page shows content, but the PDF holds no text for it. It may be a scan, or its text may be drawn as shapes."
+msgstr "This page shows content, but the PDF holds no text for it. It may be a scan, or its text may be drawn as shapes."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
@@ -15879,6 +16104,9 @@ msgstr "Versioned"
 msgid "Versions"
 msgstr "Versions"
 
+msgid "Very complex page"
+msgstr "Very complex page"
+
 msgid "Videos"
 msgstr "Videos"
 
@@ -16016,6 +16244,9 @@ msgstr "Water moves continuously through evaporation, condensation, and precipit
 
 msgid "Watercolor"
 msgstr "Watercolor"
+
+msgid "Watermark"
+msgstr "Watermark"
 
 msgid "Watermarks"
 msgstr "Watermarks"

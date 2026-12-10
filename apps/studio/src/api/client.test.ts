@@ -198,3 +198,20 @@ it("replaces an HTML error page with the status message and keeps the status", a
     expect(error.message).not.toContain("<html")
   } finally { vi.unstubAllGlobals() }
 })
+
+describe("source assessment", () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("reads the assessment of a book from its own route", async () => {
+    const body = { version: 3, assessment: null, freshness: "pages-changed" }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } }))
+    vi.stubGlobal("fetch", fetchMock)
+    const controller = new AbortController()
+
+    expect(await api.getSourceAssessment("my-book", controller.signal)).toEqual(body)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toMatch(/\/books\/my-book\/source-assessment$/)
+    expect(init.signal).toBe(controller.signal)
+    expect(init.method ?? "GET").toBe("GET")
+  })
+})

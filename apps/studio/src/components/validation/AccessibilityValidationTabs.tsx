@@ -18,6 +18,9 @@ import { useAccessibilityAssessment } from "@/hooks/use-debug"
 import { buildAccessibilityOverview, buildFrequentAccessibilityFindings, getAccessibilityCategoryLabel } from "@/lib/accessibility-summary"
 import { useAxeRuleTranslator } from "@/lib/axe-rule-locale"
 import { cn } from "@/lib/utils"
+import { FindingPageLinks } from "./shared/FindingPageLinks"
+import { SeverityLabel } from "./shared/SeverityLabel"
+import { SummaryCard } from "./shared/SummaryCard"
 
 interface AccessibilityTabProps {
   label: string
@@ -30,74 +33,6 @@ const SEVERITY_RANK: Record<AccessibilitySeverity, number> = {
   moderate: 2,
   minor: 3,
   unknown: 4,
-}
-
-function SeverityLabel({ severity }: { severity: AccessibilitySeverity }) {
-  switch (severity) {
-    case "critical":
-      return <Trans>Critical</Trans>
-    case "serious":
-      return <Trans>Serious</Trans>
-    case "moderate":
-      return <Trans>Moderate</Trans>
-    case "minor":
-      return <Trans>Minor</Trans>
-    default:
-      return <Trans>Unknown</Trans>
-  }
-}
-
-function SummaryCard({
-  label,
-  value,
-  tone = "default",
-  active = false,
-  onClick,
-}: {
-  label: React.ReactNode
-  value: number | string
-  tone?: "default" | "error" | "warning" | "caution" | "success" | "info" | "muted"
-  active?: boolean
-  onClick?: () => void
-}) {
-  const toneClass =
-    tone === "error"
-      ? "border-red-500 bg-muted/40"
-      : tone === "warning"
-        ? "border-orange-500 bg-muted/40"
-        : tone === "caution"
-          ? "border-yellow-500 bg-muted/40"
-          : tone === "success"
-            ? "border-emerald-500 bg-muted/40"
-            : tone === "info"
-              ? "border-blue-500 bg-muted/40"
-              : tone === "muted"
-                ? "border-gray-400 bg-muted/40"
-                : "bg-card"
-
-  const classes = cn(
-    "min-w-[7rem] rounded-lg border-2 px-3 py-2 text-left transition-colors",
-    toneClass,
-    onClick ? "cursor-pointer hover:border-primary/40 hover:bg-muted/60" : "",
-    active ? "ring-2 ring-primary/35 border-primary/40" : "",
-  )
-
-  const content = (
-    <>
-      <div className="text-[11px] text-muted-foreground">{label}</div>
-      <div className="text-lg font-semibold tabular-nums">{value}</div>
-    </>
-  )
-
-  if (onClick) {
-    return (
-      <button type="button" className={classes} onClick={onClick}>
-        {content}
-      </button>
-    )
-  }
-
-  return <div className={classes}>{content}</div>
 }
 
 function SectionHeader({
@@ -141,48 +76,6 @@ function EmptyState({ message }: { message: React.ReactNode }) {
 
 function formatFindingPageLabel(i18n: I18n, page: AccessibilityFindingPageSummary): string {
   return i18n._(msg`Page ${page.position}`)
-}
-
-function FindingPageLinks({
-  pages,
-  onOpenPage,
-}: {
-  pages: AccessibilityFindingPageSummary[]
-  onOpenPage: (href: string) => void
-}) {
-  const { t, i18n } = useLingui()
-  const [expanded, setExpanded] = useState(false)
-  const visiblePages = expanded ? pages : pages.slice(0, 6)
-
-  return (
-    <div className="mt-3 space-y-2">
-      <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground"><Trans>Affected pages</Trans></div>
-      <div className="flex flex-wrap gap-2">
-        {visiblePages.map((page) => (
-          <Button
-            key={page.sectionId}
-            variant="outline"
-            size="sm"
-            className="h-7 px-2.5 text-[11px]"
-            onClick={() => onOpenPage(page.href)}
-          >
-            {formatFindingPageLabel(i18n, page)}
-            {page.count > 1 ? <span className="ml-1 text-muted-foreground">({page.count})</span> : null}
-          </Button>
-        ))}
-        {pages.length > 6 ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 px-2.5 text-[11px]"
-            onClick={() => setExpanded((open) => !open)}
-          >
-            {expanded ? t`Show fewer` : t`Show all ${pages.length}`}
-          </Button>
-        ) : null}
-      </div>
-    </div>
-  )
 }
 
 function FrequentFindingCard({
@@ -269,7 +162,10 @@ function FrequentFindingCard({
         </div>
       </div>
 
-      <FindingPageLinks pages={finding.pages} onOpenPage={onOpenPage} />
+      <FindingPageLinks
+        pages={finding.pages.map((page) => ({ key: page.sectionId, label: formatFindingPageLabel(i18n, page), href: page.href, count: page.count }))}
+        onOpenPage={onOpenPage}
+      />
     </div>
   )
 }

@@ -537,8 +537,14 @@ msgstr "{0} с тому"
 msgid "{activityTotal} found, none to classify"
 msgstr "Знайдено: {activityTotal}, класифікувати не потрібно"
 
+msgid "{attachments, plural, one {# attached file was not extracted.} other {# attached files were not extracted.}}"
+msgstr "{attachments, plural, one {# вкладений файл не видобуто.} few {# вкладені файли не видобуто.} many {# вкладених файлів не видобуто.} other {# вкладеного файлу не видобуто.}}"
+
 msgid "{availableCount} more you can generate after import:"
 msgstr "Ще {availableCount} можна згенерувати після імпорту:"
+
+msgid "{boxed, plural, one {# page has a crop or trim box that differs from the full page.} other {# pages have a crop or trim box that differs from the full page.}}"
+msgstr "{boxed, plural, one {# сторінка має рамку обрізання, що відрізняється від повної сторінки.} few {# сторінки мають рамку обрізання, що відрізняється від повної сторінки.} many {# сторінок мають рамку обрізання, що відрізняється від повної сторінки.} other {# сторінки мають рамку обрізання, що відрізняється від повної сторінки.}}"
 
 msgid "{changeCount, plural, one {# model change} other {# model changes}}"
 msgstr "{changeCount, plural, one {# зміна моделей} few {# зміни моделей} many {# змін моделей} other {# зміни моделей}}"
@@ -566,6 +572,9 @@ msgstr "{completed} із {total}"
 
 msgid "{confirmCount} possible {confirmCount, plural, one {spread} other {spreads}} detected"
 msgstr "{confirmCount, plural, one {Виявлено # можливий розворот} few {Виявлено # можливі розвороти} many {Виявлено # можливих розворотів} other {Виявлено # можливого розвороту}}"
+
+msgid "{copies, plural, one {# of {extracted} extracted images is a copy of an image on another page, such as a logo or a decoration.} other {# of {extracted} extracted images are copies of images on other pages, such as logos or decorations.}}"
+msgstr "{copies, plural, one {# із {extracted} видобутих зображень є копією зображення з іншої сторінки, наприклад логотипа чи оздоби.} few {# із {extracted} видобутих зображень є копіями зображень з інших сторінок, наприклад логотипів чи оздоб.} many {# із {extracted} видобутих зображень є копіями зображень з інших сторінок, наприклад логотипів чи оздоб.} other {# із {extracted} видобутих зображень є копіями зображень з інших сторінок, наприклад логотипів чи оздоб.}}"
 
 msgid "{count, plural, one {# open comment} other {# open comments}}"
 msgstr "{count, plural, one {# відкритий коментар} few {# відкриті коментарі} many {# відкритих коментарів} other {# відкритого коментаря}}"
@@ -669,8 +678,14 @@ msgstr "{first}, {second} тощо"
 msgid "{generatedFeatureCount} of 6 features generated"
 msgstr "Згенеровано функцій: {generatedFeatureCount} із 6"
 
+msgid "{hidden, plural, one {# of them is hidden behind the larger image on the page.} other {# of them are hidden behind the larger image on the page.}}"
+msgstr "{hidden, plural, one {# з них приховане за більшим зображенням на сторінці.} few {# з них приховані за більшим зображенням на сторінці.} many {# з них приховані за більшим зображенням на сторінці.} other {# з них приховані за більшим зображенням на сторінці.}}"
+
 msgid "{hours}h ago"
 msgstr "{hours} год тому"
+
+msgid "{image, plural, one {A watermark was cleaned from the images of # page.} other {A watermark was cleaned from the images of # pages.}}"
+msgstr "{image, plural, one {Водяний знак прибрано із зображень # сторінки.} few {Водяний знак прибрано із зображень # сторінок.} many {Водяний знак прибрано із зображень # сторінок.} other {Водяний знак прибрано із зображень # сторінок.}}"
 
 msgid "{imageCount, plural, one {# image will be translated} other {# images will be translated}}"
 msgstr "{imageCount, plural, one {Буде перекладено # зображення} few {Буде перекладено # зображення} many {Буде перекладено # зображень} other {Буде перекладено # зображення}}"
@@ -678,11 +693,29 @@ msgstr "{imageCount, plural, one {Буде перекладено # зображ
 msgid "{imageCount} images"
 msgstr "Зображень: {imageCount}"
 
+msgid "{images, plural, one {# image on this page is partly covered by other content (up to {covered} of it). The extracted image also shows the covered part.} other {# images on this page are partly covered by other content (up to {covered} of one image). The extracted images also show the covered parts.}}"
+msgstr "{images, plural, one {# зображення на цій сторінці частково закрите іншим вмістом (до {covered}). Видобуте зображення показує й закриту частину.} few {# зображення на цій сторінці частково закриті іншим вмістом (до {covered} одного зображення). Видобуті зображення показують і закриті частини.} many {# зображень на цій сторінці частково закриті іншим вмістом (до {covered} одного зображення). Видобуті зображення показують і закриті частини.} other {# зображення на цій сторінці частково закриті іншим вмістом (до {covered} одного зображення). Видобуті зображення показують і закриті частини.}}"
+
+msgid "{images, plural, one {# image that lies under a drawn figure on this page is not part of the figure, so the figure may show a gap.} other {# images that lie under drawn figures on this page are not part of the figures, so the figures may show gaps.}}"
+msgstr "{images, plural, one {# зображення під намальованим рисунком на цій сторінці не входить до рисунка, тож у рисунку може бути прогалина.} few {# зображення під намальованими рисунками на цій сторінці не входять до рисунків, тож у рисунках можуть бути прогалини.} many {# зображень під намальованими рисунками на цій сторінці не входять до рисунків, тож у рисунках можуть бути прогалини.} other {# зображення під намальованими рисунками на цій сторінці не входять до рисунків, тож у рисунках можуть бути прогалини.}}"
+
+msgid "{images, plural, one {# image uses print colors (CMYK or similar) and was converted for the screen. Its colors may look slightly different.} other {# images use print colors (CMYK or similar) and were converted for the screen. Their colors may look slightly different.}}"
+msgstr "{images, plural, one {# зображення використовує друкарські кольори (CMYK або подібні), і його перетворено для екрана. Його кольори можуть дещо відрізнятися.} few {# зображення використовують друкарські кольори (CMYK або подібні), і їх перетворено для екрана. Їхні кольори можуть дещо відрізнятися.} many {# зображень використовують друкарські кольори (CMYK або подібні), і їх перетворено для екрана. Їхні кольори можуть дещо відрізнятися.} other {# зображення використовують друкарські кольори (CMYK або подібні), і їх перетворено для екрана. Їхні кольори можуть дещо відрізнятися.}}"
+
+msgid "{images, plural, one {# image uses transparency, blending or clipping. Extracted on its own, it may look different from the page.} other {# images use transparency, blending or clipping. Extracted on their own, they may look different from the page.}}"
+msgstr "{images, plural, one {# зображення використовує прозорість, накладання або обтинання. Видобуте окремо, воно може виглядати інакше, ніж на сторінці.} few {# зображення використовують прозорість, накладання або обтинання. Видобуті окремо, вони можуть виглядати інакше, ніж на сторінці.} many {# зображень використовують прозорість, накладання або обтинання. Видобуті окремо, вони можуть виглядати інакше, ніж на сторінці.} other {# зображення використовують прозорість, накладання або обтинання. Видобуті окремо, вони можуть виглядати інакше, ніж на сторінці.}}"
+
+msgid "{images, plural, one {# of {total} images has a low resolution (the lowest has {lowest} pixels per inch). It may look blurred when enlarged.} other {# of {total} images have a low resolution (the lowest has {lowest} pixels per inch). They may look blurred when enlarged.}}"
+msgstr "{images, plural, one {# із {total} зображень має низьку роздільність (найнижча — {lowest} пікселів на дюйм). У збільшеному вигляді воно може бути розмитим.} few {# із {total} зображень мають низьку роздільність (найнижча — {lowest} пікселів на дюйм). У збільшеному вигляді вони можуть бути розмитими.} many {# із {total} зображень мають низьку роздільність (найнижча — {lowest} пікселів на дюйм). У збільшеному вигляді вони можуть бути розмитими.} other {# із {total} зображень мають низьку роздільність (найнижча — {lowest} пікселів на дюйм). У збільшеному вигляді вони можуть бути розмитими.}}"
+
 msgid "{inheritCount, plural, one {# task inherits it} other {# tasks inherit it}}"
 msgstr "{inheritCount, plural, one {Успадковує # завдання} few {Успадковують # завдання} many {Успадковують # завдань} other {Успадковують # завдання}}"
 
 msgid "{inProgress, plural, one {# in progress} other {# in progress}}"
 msgstr "{inProgress, plural, one {# у роботі} few {# у роботі} many {# у роботі} other {# у роботі}}"
+
+msgid "{invisible, plural, one {# of {total} characters on this page is invisible. On a scanned page this is usually text from automatic recognition (OCR), which can contain errors.} other {# of {total} characters on this page are invisible. On a scanned page this is usually text from automatic recognition (OCR), which can contain errors.}}"
+msgstr "{invisible, plural, one {# із {total} символів на цій сторінці невидимий. На сканованій сторінці це зазвичай текст автоматичного розпізнавання (OCR), який може містити помилки.} few {# із {total} символів на цій сторінці невидимі. На сканованій сторінці це зазвичай текст автоматичного розпізнавання (OCR), який може містити помилки.} many {# із {total} символів на цій сторінці невидимі. На сканованій сторінці це зазвичай текст автоматичного розпізнавання (OCR), який може містити помилки.} other {# із {total} символів на цій сторінці невидимі. На сканованій сторінці це зазвичай текст автоматичного розпізнавання (OCR), який може містити помилки.}}"
 
 msgid "{issueCount} {issueCount, plural, one {problem} other {problems}} to fix before import"
 msgstr "Перед імпортом треба виправити {issueCount} {issueCount, plural, one {проблему} few {проблеми} many {проблем} other {проблеми}}"
@@ -707,6 +740,15 @@ msgstr "{label}. {line}."
 
 msgid "{label}. {line}. {looks}"
 msgstr "{label}. {line}. {looks}"
+
+msgid "{layers, plural, one {The PDF has # layer ({names}).} other {The PDF has # layers ({names}).}}"
+msgstr "{layers, plural, one {PDF має # шар ({names}).} few {PDF має # шари ({names}).} many {PDF має # шарів ({names}).} other {PDF має # шару ({names}).}}"
+
+msgid "{layers, plural, one {The PDF has # layer.} other {The PDF has # layers.}}"
+msgstr "{layers, plural, one {PDF має # шар.} few {PDF має # шари.} many {PDF має # шарів.} other {PDF має # шару.}}"
+
+msgid "{lost, plural, one {# image or figure on this page could not be extracted and is missing.} other {# images or figures on this page could not be extracted and are missing.}}"
+msgstr "{lost, plural, one {# зображення або рисунок на цій сторінці не вдалося видобути, і його бракує.} few {# зображення або рисунки на цій сторінці не вдалося видобути, і їх бракує.} many {# зображень або рисунків на цій сторінці не вдалося видобути, і їх бракує.} other {# зображення або рисунки на цій сторінці не вдалося видобути, і їх бракує.}}"
 
 msgid "{merged, plural, =0 {0 of {total} pages merged} one {# of {total} pages merged} other {# of {total} pages merged}}"
 msgstr "{merged, plural, =0 {Об'єднано сторінок: 0 із {total}} one {Об'єднано сторінок: # із {total}} few {Об'єднано сторінок: # із {total}} many {Об'єднано сторінок: # із {total}} other {Об'єднано сторінок: # із {total}}}"
@@ -786,6 +828,9 @@ msgstr "{numPages, plural, one {# сторінка, розділена на ча
 msgid "{numPages, plural, one {# page} other {# pages}}"
 msgstr "{numPages, plural, one {# сторінка} few {# сторінки} many {# сторінок} other {# сторінки}}"
 
+msgid "{off, plural, one {# layer is off by default and was not extracted.} other {# layers are off by default and were not extracted.}}"
+msgstr "{off, plural, one {# шар типово вимкнено, і його не видобуто.} few {# шари типово вимкнено, і їх не видобуто.} many {# шарів типово вимкнено, і їх не видобуто.} other {# шару типово вимкнено, і їх не видобуто.}}"
+
 msgid "{pageCount, plural, one {# page · read} other {# pages · read}}"
 msgstr "{pageCount, plural, one {# сторінка · прочитано} few {# сторінки · прочитано} many {# сторінок · прочитано} other {# сторінки · прочитано}}"
 
@@ -810,8 +855,26 @@ msgstr "Сторінок: {pageCount}"
 msgid "{pageLabel} · left on version {version}"
 msgstr "{pageLabel} · залишено у версії {version}"
 
+msgid "{pages, plural, one {# of {total} pages has no text in the PDF. Its text can only be read from the page image.} other {# of {total} pages have no text in the PDF. Their text can only be read from the page image.}}"
+msgstr "{pages, plural, one {# із {total} сторінок не має тексту в PDF. Її текст можна прочитати лише із зображення сторінки.} few {# із {total} сторінок не мають тексту в PDF. Їхній текст можна прочитати лише із зображення сторінки.} many {# із {total} сторінок не мають тексту в PDF. Їхній текст можна прочитати лише із зображення сторінки.} other {# із {total} сторінок не мають тексту в PDF. Їхній текст можна прочитати лише із зображення сторінки.}}"
+
+msgid "{pages, plural, one {# of {total} pages is a single image that covers the page.} other {# of {total} pages are a single image that covers the page.}}"
+msgstr "{pages, plural, one {# із {total} сторінок — це одне зображення на всю сторінку.} few {# із {total} сторінок — це одне зображення на всю сторінку.} many {# із {total} сторінок — це одне зображення на всю сторінку.} other {# із {total} сторінок — це одне зображення на всю сторінку.}}"
+
+msgid "{pages, plural, one {A repeated watermark text was found on # page. Watermark removal is off.} other {A repeated watermark text was found on # pages. Watermark removal is off.}}"
+msgstr "{pages, plural, one {Повторюваний текст водяного знака знайдено на # сторінці. Прибирання водяних знаків вимкнено.} few {Повторюваний текст водяного знака знайдено на # сторінках. Прибирання водяних знаків вимкнено.} many {Повторюваний текст водяного знака знайдено на # сторінках. Прибирання водяних знаків вимкнено.} other {Повторюваний текст водяного знака знайдено на # сторінках. Прибирання водяних знаків вимкнено.}}"
+
+msgid "{pages, plural, one {The book has # page and about {megapixels} megapixels of images. Runs take longer and cost more.} other {The book has # pages and about {megapixels} megapixels of images. Runs take longer and cost more.}}"
+msgstr "{pages, plural, one {Книга має # сторінку і близько {megapixels} мегапікселів зображень. Запуски тривають довше й коштують більше.} few {Книга має # сторінки і близько {megapixels} мегапікселів зображень. Запуски тривають довше й коштують більше.} many {Книга має # сторінок і близько {megapixels} мегапікселів зображень. Запуски тривають довше й коштують більше.} other {Книга має # сторінки і близько {megapixels} мегапікселів зображень. Запуски тривають довше й коштують більше.}}"
+
 msgid "{pagesReviewed} {pagesReviewed, plural, one {page} other {pages}} reviewed so far"
 msgstr "Поки що перевірено {pagesReviewed} {pagesReviewed, plural, one {сторінку} few {сторінки} many {сторінок} other {сторінки}}"
+
+msgid "{pairs, plural, one {# pair of facing pages looks like one picture across two pages (starting at page {pages}). It is not marked as a spread.} other {# pairs of facing pages look like one picture across two pages (starting at pages {pages}). They are not marked as spreads.}}"
+msgstr "{pairs, plural, one {# пара сусідніх сторінок схожа на одне зображення на дві сторінки (починаючи зі сторінки {pages}). Її не позначено як розворот.} few {# пари сусідніх сторінок схожі на одне зображення на дві сторінки (починаючи зі сторінок {pages}). Їх не позначено як розвороти.} many {# пар сусідніх сторінок схожі на одне зображення на дві сторінки (починаючи зі сторінок {pages}). Їх не позначено як розвороти.} other {# пари сусідніх сторінок схожі на одне зображення на дві сторінки (починаючи зі сторінок {pages}). Їх не позначено як розвороти.}}"
+
+msgid "{pairs, plural, one {# small image lies on a larger one on this page. They are extracted as separate images.} other {# small images lie on larger ones on this page. They are extracted as separate images.}}"
+msgstr "{pairs, plural, one {# мале зображення лежить на більшому на цій сторінці. Їх видобуто як окремі зображення.} few {# малі зображення лежать на більших на цій сторінці. Їх видобуто як окремі зображення.} many {# малих зображень лежать на більших на цій сторінці. Їх видобуто як окремі зображення.} other {# малі зображення лежать на більших на цій сторінці. Їх видобуто як окремі зображення.}}"
 
 msgid "{pdfFilename} · {pageCount} pages"
 msgstr "{pdfFilename} · сторінок: {pageCount}"
@@ -863,6 +926,9 @@ msgstr "{providerKey, select, other {Ваш ключ {name} відхилено, 
 msgid "{providerKey, select, other {Your {name} key was rejected}}"
 msgstr "{providerKey, select, other {Ваш ключ {name} відхилено}}"
 
+msgid "{rasters, plural, one {It also has # image.} other {It also has # images.}}"
+msgstr "{rasters, plural, one {Також на ній # зображення.} few {Також на ній # зображення.} many {Також на ній # зображень.} other {Також на ній # зображення.}}"
+
 msgid "{regionCount} {regionCount, plural, one {region} other {regions}}"
 msgstr "{regionCount} {regionCount, plural, one {область} few {області} many {областей} other {області}}"
 
@@ -873,6 +939,9 @@ msgstr "{rejectedProviderKey, select, other {Налаштування ключа
 #. placeholder {0}: section.criteria.length
 msgid "{reviewed}/{0} checked"
 msgstr "Перевірено: {reviewed}/{0}"
+
+msgid "{rotated, plural, one {# page is rotated.} other {# pages are rotated.}}"
+msgstr "{rotated, plural, one {# сторінку повернуто.} few {# сторінки повернуто.} many {# сторінок повернуто.} other {# сторінки повернуто.}}"
 
 msgid "{sections} sections"
 msgstr "Секцій: {sections}"
@@ -892,8 +961,14 @@ msgstr "{set} із {total}"
 msgid "{settled} of {total}"
 msgstr "{settled} із {total}"
 
+msgid "{shapes, plural, one {This page has # drawing shape.} other {This page has # drawing shapes.}}"
+msgstr "{shapes, plural, one {На цій сторінці # фігура.} few {На цій сторінці # фігури.} many {На цій сторінці # фігур.} other {На цій сторінці # фігури.}}"
+
 msgid "{shown} of {total}"
 msgstr "{shown} із {total}"
+
+msgid "{sized, plural, one {# page has another size than the usual {width} × {height} pt.} other {# pages have another size than the usual {width} × {height} pt.}}"
+msgstr "{sized, plural, one {# сторінка має інший розмір, ніж звичайний ({width} × {height} пт).} few {# сторінки мають інший розмір, ніж звичайний ({width} × {height} пт).} many {# сторінок мають інший розмір, ніж звичайний ({width} × {height} пт).} other {# сторінки мають інший розмір, ніж звичайний ({width} × {height} пт).}}"
 
 msgid "{source} + {outputs} {outputs, plural, one {translation} other {translations}}"
 msgstr "Мова: {source} + {outputs} {outputs, plural, one {переклад} few {переклади} many {перекладів} other {перекладу}}"
@@ -950,8 +1025,14 @@ msgstr "Версію {target} завантажено."
 msgid "{target} is ready to download."
 msgstr "Версія {target} готова до завантаження."
 
+msgid "{text, plural, one {Watermark text was removed from # page.} other {Watermark text was removed from # pages.}}"
+msgstr "{text, plural, one {Текст водяного знака прибрано з # сторінки.} few {Текст водяного знака прибрано з # сторінок.} many {Текст водяного знака прибрано з # сторінок.} other {Текст водяного знака прибрано з # сторінок.}}"
+
 msgid "{textCount} text leaves"
 msgstr "Текстових вузлів: {textCount}"
+
+msgid "{tiles, plural, one {# image on this page is a piece of a larger picture. It is extracted as a separate piece.} other {# images on this page fit together into a larger picture. They are extracted as separate pieces.}}"
+msgstr "{tiles, plural, one {# зображення на цій сторінці є частиною більшого малюнка. Його видобуто як окрему частину.} few {# зображення на цій сторінці складаються в один більший малюнок. Їх видобуто як окремі частини.} many {# зображень на цій сторінці складаються в один більший малюнок. Їх видобуто як окремі частини.} other {# зображення на цій сторінці складаються в один більший малюнок. Їх видобуто як окремі частини.}}"
 
 #. placeholder {0}: index + 1
 msgid "{title} - page {0}"
@@ -989,6 +1070,9 @@ msgstr "Сторінок: {totalPages}"
 
 msgid "{totalPages} pages · {totalSections} sections"
 msgstr "Сторінок: {totalPages} · секцій: {totalSections}"
+
+msgid "{unreadable, plural, one {# of {total} characters on this page cannot be read as text. Words may be missing or wrong.} other {# of {total} characters on this page cannot be read as text. Words may be missing or wrong.}}"
+msgstr "{unreadable, plural, one {# із {total} символів на цій сторінці не можна прочитати як текст. Слова можуть бути пропущені або хибні.} few {# із {total} символів на цій сторінці не можна прочитати як текст. Слова можуть бути пропущені або хибні.} many {# із {total} символів на цій сторінці не можна прочитати як текст. Слова можуть бути пропущені або хибні.} other {# із {total} символів на цій сторінці не можна прочитати як текст. Слова можуть бути пропущені або хибні.}}"
 
 msgid "{unresolvedActivityCount, plural, one {Review # activity} other {Review # activities}}"
 msgstr "{unresolvedActivityCount, plural, one {Перевірити # завдання} few {Перевірити # завдання} many {Перевірити # завдань} other {Перевірити # завдання}}"
@@ -1028,6 +1112,9 @@ msgstr "{waiting, plural, one {# коментар чекає} few {# комен�
 
 msgid "{withoutEditor} of them keep their own scripts: Studio’s activity editor can’t edit them"
 msgstr "Із них зберігають власні скрипти: {withoutEditor}. Редагувати їх у редакторі завдань Studio не можна"
+
+msgid "{withText, plural, one {# of them has text on top of the image.} other {# of them have text on top of the image.}}"
+msgstr "{withText, plural, one {# з них має текст поверх зображення.} few {# з них мають текст поверх зображення.} many {# з них мають текст поверх зображення.} other {# з них мають текст поверх зображення.}}"
 
 #. placeholder {0}: String(filterSectionIndex + 1)
 msgid "/ Section {0}"
@@ -1544,6 +1631,9 @@ msgstr "Код доступу скопійовано в буфер обміну"
 #. placeholder {0}: link.accessCode
 msgid "Access code: {0}"
 msgstr "Код доступу: {0}"
+
+msgid "access for assistive tools"
+msgstr "доступ для допоміжних засобів"
 
 msgid "Access was not granted"
 msgstr "Доступ не надано"
@@ -2189,6 +2279,9 @@ msgstr "Усі зміни збережено"
 msgid "All content"
 msgstr "Увесь вміст"
 
+msgid "All images have the same resolution, which suggests the PDF was compressed."
+msgstr "Усі зображення мають однакову роздільність, тож PDF, імовірно, було стиснено."
+
 msgid "All issues"
 msgstr "Усі проблеми"
 
@@ -2827,6 +2920,9 @@ msgstr "Великі зображення на більшості сторіно
 msgid "Bit Rate"
 msgstr "Бітрейт"
 
+msgid "Blank page"
+msgstr "Порожня сторінка"
+
 msgid "Blank reference"
 msgstr "Ідентифікатор пропуску"
 
@@ -3317,6 +3413,9 @@ msgstr "Герої та події, від початку до кінця."
 msgid "Characters or events go from a beginning to an end."
 msgstr "Розповідь про героїв чи події йде від початку до кінця."
 
+msgid "Characters that cannot be read"
+msgstr "Символи, які не вдається прочитати"
+
 msgid "Chart / Graph"
 msgstr "Діаграма / графік"
 
@@ -3332,8 +3431,14 @@ msgstr "Перевірити нові коментарі (остання пер�
 msgid "Check for updates"
 msgstr "Перевірити наявність оновлень"
 
+msgid "Check that no faint decoration was removed with it."
+msgstr "Перевірте, чи разом із ним не прибрано якусь бліду оздобу."
+
 msgid "Check that the Account ID belongs to the same Cloudflare account you created the token in. Nothing was created in your account."
 msgstr "Перевірте, чи ID облікового запису належить тому самому обліковому запису Cloudflare, у якому ви створили токен. У вашому обліковому записі нічого не створено."
+
+msgid "Check the figures on these pages and correct them by hand where needed."
+msgstr "Перевірте рисунки на цих сторінках і за потреби виправте їх вручну."
 
 msgid "Check the pages in the editor and fix what you want."
 msgstr "Перегляньте сторінки в редакторі й виправте, що потрібно."
@@ -3919,6 +4024,9 @@ msgstr "Оновлення вмісту"
 msgid "Content without a data-id"
 msgstr "Вміст без data-id"
 
+msgid "Content without text"
+msgstr "Вміст без тексту"
+
 msgid "Contents"
 msgstr "Зміст"
 
@@ -4070,6 +4178,9 @@ msgstr "Копіювати посилання на книгу «{0}»"
 
 msgid "Copy the link to send"
 msgstr "Копіювати посилання для надсилання"
+
+msgid "copying text"
+msgstr "копіювання тексту"
 
 msgid "Coral reefs cover less than 1% of the ocean floor, yet they support roughly 25% of all marine species. Often called the 'rainforests of the sea,' these underwater ecosystems are built by tiny animals called coral polyps."
 msgstr "Коралові рифи займають менш ніж 1% океанського дна, проте дають життя приблизно 25% усіх морських видів. Ці підводні екосистеми, які часто називають «тропічними лісами моря», будують крихітні тварини — коралові поліпи."
@@ -5739,6 +5850,9 @@ msgstr "Рис. 5.1 — Кругообіг води: випаровування 
 msgid "Figure Extraction"
 msgstr "Видобування рисунків"
 
+msgid "Figure with missing images"
+msgstr "Рисунок без частини зображень"
+
 msgid "File actions"
 msgstr "Дії з файлом"
 
@@ -5931,6 +6045,9 @@ msgstr "Для набору «{0}» рекомендуємо варіант «{1
 msgid "Foreword"
 msgstr "Передмова"
 
+msgid "Form or portfolio PDF"
+msgstr "PDF-форма або портфоліо"
+
 msgid "Format"
 msgstr "Формат"
 
@@ -6017,6 +6134,9 @@ msgstr "Повний контроль над стратегіями верстк
 
 msgid "Full project backup & transfer"
 msgstr "Повна резервна копія та перенесення проєкту"
+
+msgid "Full-page images"
+msgstr "Зображення на всю сторінку"
 
 msgid "Full-size source page preview."
 msgstr "Перегляд оригінальної сторінки в повному розмірі."
@@ -6435,6 +6555,9 @@ msgstr "Приховано, бо приховано його групу"
 msgid "Hidden from screen readers, no caption needed."
 msgstr "Приховано від програм зчитування з екрана, опис не потрібен."
 
+msgid "Hidden text layer"
+msgstr "Прихований текстовий шар"
+
 msgid "Hide"
 msgstr "Приховати"
 
@@ -6672,6 +6795,12 @@ msgstr "Вашу книгу прочитано."
 msgid "Identify the key idea"
 msgstr "Визначте головну думку"
 
+msgid "If pages look wrong, get a PDF whose pages all have the same size and orientation."
+msgstr "Якщо сторінки виглядають неправильно, отримайте PDF, у якому всі сторінки мають однаковий розмір і орієнтацію."
+
+msgid "If you can, get a PDF exported from the original document, with real text."
+msgstr "Якщо можете, отримайте PDF, експортований з оригінального документа, зі справжнім текстом."
+
 msgid "If you don't run Image Captions, your output will not be accessible to readers who use screen readers or can't see the images."
 msgstr "Якщо не запустити етап «Описи зображень», книга буде недоступною для читачів, які користуються програмами зчитування з екрана або не бачать зображень."
 
@@ -6831,6 +6960,9 @@ msgstr "Зображення залишаються мовою оригінал�
 msgid "Images taken from the PDF"
 msgstr "Зображення, взяті з PDF"
 
+msgid "Images that could not be extracted"
+msgstr "Зображення, які не вдалося видобути"
+
 msgid "Images with shortest side below min or longest side above max are pruned."
 msgstr "Зображення, у яких найкоротша сторона менша за мінімум або найдовша більша за максимум, вилучаються."
 
@@ -6958,6 +7090,9 @@ msgstr "Збільшити інтервал"
 
 msgid "Individual sides"
 msgstr "Окремі сторони"
+
+msgid "Info"
+msgstr "Інформація"
 
 msgid "Infographic"
 msgstr "Інфографіка"
@@ -7221,6 +7356,9 @@ msgstr "Пункти, позначені в цьому сеансі реценз
 msgid "Items needing attention: {count}"
 msgstr "Елементів, що потребують уваги: {count}"
 
+msgid "Its figures may be extracted slowly or incompletely."
+msgstr "Її рисунки можуть видобуватися повільно або неповністю."
+
 msgid "Its link is on the book's Sharing page."
 msgstr "Посилання — на сторінці «Спільний доступ» цієї книги."
 
@@ -7440,6 +7578,9 @@ msgctxt "export size badge"
 msgid "Large"
 msgstr "Великий обсяг"
 
+msgid "Large book"
+msgstr "Велика книга"
+
 msgid "Large books can take a minute. Keep this window open."
 msgstr "Імпорт великих книг може тривати близько хвилини. Не закривайте це вікно."
 
@@ -7472,6 +7613,12 @@ msgstr "LaTeX перетворено"
 
 msgid "Launch the app with"
 msgstr "Запустіть застосунок зі змінною середовища"
+
+msgid "Layered artwork"
+msgstr "Багатошарові ілюстрації"
+
+msgid "Layers can hold other language versions or print-only content."
+msgstr "Шари можуть містити версії іншими мовами або вміст лише для друку."
 
 msgid "Layout"
 msgstr "Макет"
@@ -7901,6 +8048,9 @@ msgstr "Перебрати масив"
 msgid "Low"
 msgstr "Низький"
 
+msgid "Low-resolution images"
+msgstr "Зображення низької роздільності"
+
 msgid "Lower values produce more consistent styling across pages."
 msgstr "За менших значень стиль сторінок узгодженіший."
 
@@ -7996,6 +8146,9 @@ msgstr "Позначити як перевірене"
 
 msgid "Mark spreads"
 msgstr "Позначити розвороти"
+
+msgid "Mark these pages as spreads in the spread review."
+msgstr "Позначте ці сторінки як розвороти в перегляді розворотів."
 
 msgid "Match book style"
 msgstr "Узгодити зі стилем книги"
@@ -8367,6 +8520,9 @@ msgstr "Більшість прочитаних сторінок містить 
 
 msgid "Most of the pages we read tell a story."
 msgstr "Більшість прочитаних сторінок розповідає історію."
+
+msgid "Most of the text is in {textScript} script, but the editing language ({language}) is written in {languageScript} script."
+msgstr "Більшість тексту написано письмом «{textScript}», але мова редагування ({language}) використовує письмо «{languageScript}»."
 
 msgid "Most open feedback"
 msgstr "Найбільше відкритих відгуків"
@@ -10061,6 +10217,9 @@ msgstr "Промпт уточнення поділу сторінок на се�
 msgid "Page sections split apart"
 msgstr "Секції сторінки роз'єднано"
 
+msgid "Page size or orientation varies"
+msgstr "Розмір або орієнтація сторінок різняться"
+
 msgid "Page skipped"
 msgstr "Сторінку пропущено"
 
@@ -10162,6 +10321,9 @@ msgstr "Сторінки для конвертування"
 msgid "Pages to review"
 msgstr "Сторінки для перевірки"
 
+msgid "Pages without a text layer"
+msgstr "Сторінки без текстового шару"
+
 msgid "Pages, edits and generated features"
 msgstr "Сторінки, правки та згенеровані функції"
 
@@ -10196,6 +10358,9 @@ msgstr "Знайдено відомості про частину, PDF і нал
 #. placeholder {0}: part.sourceLabel
 msgid "Part of {0}"
 msgstr "Частина книги «{0}»"
+
+msgid "Partly covered image"
+msgstr "Частково закрите зображення"
 
 msgid "Partly included"
 msgstr "Включено частково"
@@ -10241,6 +10406,9 @@ msgstr "Видобування з PDF"
 
 msgid "PDF File"
 msgstr "Файл PDF"
+
+msgid "PDF layers"
+msgstr "Шари PDF"
 
 msgid "PDF page {pageLabel} preview"
 msgstr "Перегляд сторінки {pageLabel} з PDF"
@@ -10399,8 +10567,14 @@ msgstr "Книжки-картинки, народні казки, книжки �
 msgid "Picture books, posters, designed pages."
 msgstr "Книжки-картинки, плакати, сторінки з авторським дизайном."
 
+msgid "Picture cut into tiles"
+msgstr "Малюнок розрізано на плитки"
+
 msgid "Picture for {word}"
 msgstr "Зображення для терміна «{word}»"
+
+msgid "Picture split into overlapping images"
+msgstr "Малюнок розділено на накладені зображення"
 
 msgid "Pictures across two pages"
 msgstr "Зображення на дві сторінки"
@@ -10508,6 +10682,9 @@ msgstr "Позиція {0}, {1} → {2}×{3} пт"
 
 msgid "position corner toast placement"
 msgstr "розташування позиція кут спливне сповіщення"
+
+msgid "Possible two-page spreads"
+msgstr "Можливі розвороти"
 
 #. placeholder {0}: b.pr
 msgid "PR #{0}"
@@ -10628,8 +10805,14 @@ msgstr "Основний"
 msgid "Print a variable"
 msgstr "Вивести змінну"
 
+msgid "Print colors converted"
+msgstr "Друкарські кольори перетворено"
+
 msgid "Printed page, words rebuilt on top"
 msgstr "Друкована сторінка, текст відтворено поверх"
+
+msgid "printing"
+msgstr "друк"
 
 msgid "Problems to fix"
 msgstr "Проблеми, які треба виправити"
@@ -11420,6 +11603,9 @@ msgstr "Запит на виправлення"
 msgid "Repeated data-id with different content"
 msgstr "Повторюваний data-id з різним вмістом"
 
+msgid "Repeated images"
+msgstr "Повторювані зображення"
+
 msgid "Replace"
 msgstr "Замінити"
 
@@ -11618,6 +11804,9 @@ msgstr "Відновлено версію v{version}"
 
 msgid "Restricted license"
 msgstr "Обмежена ліцензія"
+
+msgid "Restricted PDF"
+msgstr "PDF з обмеженнями"
 
 msgid "Results"
 msgstr "Результати"
@@ -12122,6 +12311,9 @@ msgstr "Збереження…"
 msgid "Scale"
 msgstr "Масштаб"
 
+msgid "Scanned and digital pages mixed"
+msgstr "Змішано скановані та цифрові сторінки"
+
 msgid "Scanned picture books: PDFs where you can't select or copy the words."
 msgstr "Скановані книжки-картинки: PDF, у яких текст не можна виділити чи скопіювати."
 
@@ -12619,6 +12811,9 @@ msgstr "Задано вручну"
 
 msgid "Set the editing language and choose output languages for the book."
 msgstr "Задайте мову редагування та виберіть мови перекладу книги."
+
+msgid "Set the page range to {start}–{end} to leave this page out."
+msgstr "Установіть діапазон сторінок {start}–{end}, щоб не включати цю сторінку."
 
 msgid "Set up"
 msgstr "Налаштування"
@@ -13815,6 +14010,9 @@ msgstr "Колір тексту"
 msgid "Text color: {0}"
 msgstr "Колір тексту: {0}"
 
+msgid "Text in another script"
+msgstr "Текст іншим письмом"
+
 msgid "Text normalization"
 msgstr "Нормалізація тексту"
 
@@ -13985,6 +14183,9 @@ msgstr "Мова книги: {langName}."
 
 msgid "The book keeps using the current font above until you attach and assign new ones."
 msgstr "Книга використовуватиме поточний шрифт, зазначений вище, доки ви не додасте й не призначите нові."
+
+msgid "The book mixes scanned pages ({scanned}) with digital pages ({digital}). The scanned pages have no text of their own."
+msgstr "У книзі змішано скановані сторінки ({scanned}) і цифрові сторінки ({digital}). Скановані сторінки не мають власного тексту."
 
 msgid "The book stays in {found}, the language I found in your PDF, so nothing is translated."
 msgstr "Мова книги залишається тією, яку знайдено у вашому PDF ({found}), тож нічого не перекладається."
@@ -14309,8 +14510,26 @@ msgstr "Частини буде конвертовано після створе
 msgid "The PDF and the choices you made for this book will be lost. Nothing has been converted yet."
 msgstr "PDF і вибрані для цієї книги налаштування буде втрачено. Ще нічого не конвертовано."
 
+msgid "The PDF has restricted permissions. The book was still extracted."
+msgstr "PDF має обмежені дозволи. Книгу все одно видобуто."
+
+msgid "The PDF holds a form (XFA). Its pages may not show what the form contains."
+msgstr "PDF містить форму (XFA). Її сторінки можуть не показувати вміст форми."
+
+msgid "The PDF is a dynamic form. Its pages show a placeholder instead of the content."
+msgstr "PDF є динамічною формою. Її сторінки показують заповнювач замість вмісту."
+
+msgid "The PDF is a form, a portfolio or has attached files."
+msgstr "PDF є формою, портфоліо або має вкладені файли."
+
+msgid "The PDF is a portfolio that holds other files. The book may be one of those files."
+msgstr "PDF є портфоліо, що містить інші файли. Книга може бути одним із цих файлів."
+
 msgid "The PDF or extraction settings are invalid. Check the file and settings before trying again."
 msgstr "PDF або налаштування видобування недійсні. Перевірте файл і налаштування, перш ніж спробувати ще раз."
+
+msgid "The PDF restricts {restrictions}. The book was still extracted."
+msgstr "PDF обмежує {restrictions}. Книгу все одно видобуто."
 
 msgid "The PDF, settings, fonts and prompts are kept."
 msgstr "PDF, налаштування, шрифти та промпти залишаються."
@@ -14917,8 +15136,14 @@ msgstr "На цій сторінці немає текстових записі�
 msgid "This page has not been reviewed yet"
 msgstr "Цю сторінку ще не перевірено"
 
+msgid "This page is blank."
+msgstr "Ця сторінка порожня."
+
 msgid "This page is unavailable in the imported archive."
 msgstr "Цієї сторінки немає в імпортованому архіві."
+
+msgid "This page shows content, but the PDF holds no text for it. It may be a scan, or its text may be drawn as shapes."
+msgstr "На цій сторінці є вміст, але PDF не містить для неї тексту. Це може бути скан, або її текст намальовано як фігури."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Цю сторінку було змінено після того, як ви почали редагувати, тож деякі значення тепер не синхронізовано. Ваші зміни не збережено."
@@ -15880,6 +16105,9 @@ msgstr "Зберігаються версії"
 msgid "Versions"
 msgstr "Версії"
 
+msgid "Very complex page"
+msgstr "Дуже складна сторінка"
+
 msgid "Videos"
 msgstr "Відео"
 
@@ -16017,6 +16245,9 @@ msgstr "Вода безперервно рухається завдяки вип
 
 msgid "Watercolor"
 msgstr "Акварель"
+
+msgid "Watermark"
+msgstr "Водяний знак"
 
 msgid "Watermarks"
 msgstr "Водяні знаки"
