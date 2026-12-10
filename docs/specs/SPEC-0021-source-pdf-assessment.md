@@ -141,6 +141,14 @@ buttons that lead to the rows of that severity, by mouse or keyboard. Only Studi
 (§Studio, AC-14). The assessment node,
 the API and the counts in the summary and the sidebar are as before. This change to an
 approved text needs the spec approver's confirmation.
+Amended on 2026-12-10, while PR 3b (#1356) was in draft, to say what the occlusion pass reads
+where the text left it open. An op that is blended, that shapes a soft mask or is drawn
+through one, or that is a stencil or soft-masked image is not opaque. An op is read inside
+every clip in force, each clip as its bounding box, and inside its own page's area. A
+candidate raster is one with something opaque painted over it (§Where it is computed, §Work
+budget, decision 36, AC-22). The fixture for AC-9 is a corrupt JPEG 2000 image, because mupdf
+does not fail on a truncated DCT image (§Test plan). Only `packages/pdf` is concerned, and no
+contract changes. This change to an approved text needs the spec approver's confirmation.
 
 ## Problem (with evidence)
 
@@ -342,7 +350,16 @@ data the book already holds, so it needs no flag written at the moment of a fail
 holds after a failed `spreads-reapply` append, after a spread splice that stopped half way,
 and after any other writer that changes pages without assessing them. It also holds when a
 page comes back under its old id with the same render and other extracted images. A Reassess
-reuses a page's `signals` only when its fingerprint is unchanged (§Lifecycle, AC-43).
+reuses a page's `signals` only when its fingerprint is unchanged (§Lifecycle, AC-43); (36) the
+occlusion pass reports a raster only when what is painted over it hides it from a reader of
+the page. An op is not opaque, whatever its alpha, when it is a fill inside a blended group,
+when it shapes a soft mask or is drawn through one, or when it is a stencil or soft-masked
+image: a drop shadow or a vignette lets the raster show. An op is read inside every clip in
+force when it is drawn, not the innermost one alone, and each clip is read as its bounding
+box. Each page's ops are read inside that page's own area, so in a spread what one page
+paints past its own edge is not read over the other page's rasters. A raster counts towards
+the page's limit of candidate rasters only when an opaque op is painted over it (§Where it is
+computed, §Work budget, AC-22, AC-29).
 
 ### Data contract
 
@@ -650,7 +667,19 @@ It is never added to `ExtractionInputs`, so it cannot change the extraction fing
   box intersected with the op's active clip, are marked on a coverage grid over its bounds
   (§Work budget); ≥ 10 % coverage lands in `signals.occludedRasters`. Text ops carry no colour
   or alpha in the recorder (`page-stream-recorder.ts:254-270`) and are not occluders. The pass
-  has a fixed work budget; `shape-flood` only warns and bounds nothing.
+  has a fixed work budget; `shape-flood` only warns and bounds nothing. Three points the
+  sentence above leaves open (decision 36):
+  - **Not opaque, whatever its alpha:** a fill inside a blended group (any blend mode but
+    Normal), a fill or image that shapes a soft mask or is drawn through one, and a stencil or
+    soft-masked image. These let the raster under them show (a drop shadow, a vignette).
+  - **The active clip is every clip in force** when the op is drawn, each read as its
+    bounding box, and their intersection is what the op can paint. A placed graphic's own
+    `/BBox` inside the frame that crops it therefore counts with the frame. A clip that is not
+    a rectangle is read as its box, so a fill cropped to a circle counts over the corners of
+    that box too.
+  - **Each page's ops are read inside that page's own area.** A raster that runs off the page
+    is measured on its on-page part. In a spread, what one page paints past its own edge is
+    not read over the other page's rasters.
 - **Dictionary reads, microseconds**: `/Rotate` and MediaBox vs CropBox vs TrimBox from the page
   (`getBounds("MediaBox"|"CropBox"|"TrimBox")`), the `/Annots` count; colour-space class and
   `/ImageMask` / `/SMask` presence for every raster (into `signals.rasters`) by calling
@@ -750,7 +779,8 @@ silently read as "no findings".
   bounds are visited. Coverage is marked on a fixed 32 × 32 grid over the raster's clipped
   bounds instead of an exact union, so one occluder costs at most 1,024 cell marks. A raster
   stops early once its grid reaches the 10 % threshold. Candidate rasters are taken largest
-  first. Per-page budget: at most 60 candidate rasters, 200,000 raster–occluder intersection
+  first; a candidate is a raster that has an opaque op painted after it over its clipped
+  bounds, and a raster nothing is painted over costs only its intersection tests (decision 36). Per-page budget: at most 60 candidate rasters, 200,000 raster–occluder intersection
   tests and 2,000,000 cell marks. These are starting values, frozen by AC-29. When any limit is
   hit, the pass stops for that page and records `signals.truncated: ["raster-occluded"]`.
 - **Pairwise geometry rules (`packages/pipeline`, PR 2b).** `raster-overlay-split`,
@@ -1648,6 +1678,9 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   `params.byKind = "fill"`; the same rectangle painted *before* the raster, at alpha 0.5, or
   clipped to < 10 % produces no finding; live text over the raster, a full-page plate under a
   white panel, and an overlay pair already reported as `raster-overlay-split` produce none.
+  Neither does a fill in a blended group, a fill or image that shapes a soft mask or is drawn
+  through one, a placed graphic that the frame around it crops away from the raster, or, in a
+  spread, what the other page paints past its own edge (decision 36).
   `prac_math_vol2` yields ≤ 3 pages with the finding (recorded with AC-18).
 - [ ] AC-23: `mixed-page-types` is reported on a two-kind synthetic book (text pages plus
   ≥ 50 % image-only pages) with the scanned pages in `pageIds`; it is absent on
@@ -1961,7 +1994,9 @@ Fixtures: cuaderno4 pages 1, 6 and 12 and cuaderno3 page 9 extracted in the test
 PDFs are local corpus files, listed in `docs/verification/spec-0021.md`, not committed);
 synthetic PDFs from `packages/pdf/src/__tests__/create-test-pdf.ts` (which today builds
 fonts, images and clips only) extended with a `/Rotate 90` page, a CropBox ≠ MediaBox page, a
-TrimBox page, a truncated DCT XObject, a 2 × 2 tiled image, an opaque rectangle over a raster,
+TrimBox page, an image XObject with a corrupt JPEG 2000 stream (mupdf decodes a truncated DCT
+or a broken Flate image as a blank image and copies an RGB JPEG without decoding it, so
+neither reaches a counted site), a 2 × 2 tiled image, an opaque rectangle over a raster,
 a render-mode-3 text layer over a full-page image, an `/OCProperties` catalog with two
 layers, a `/Collection` portfolio and a `/NeedsRendering` XFA stub (all raw content streams
 and catalog objects, which `PDFDocument.addObject` builds; the Tr 3 page is already proven by
