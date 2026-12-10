@@ -415,8 +415,8 @@ msgstr "{0, plural, one {# faqe e zëvendësuar} other {# faqe të zëvendësuar
 #~ msgstr ""
 
 #. placeholder {0}: facts.pages
-msgid "{0, plural, one {# page was read, and it has no text or pictures to keep.} other {# pages were read, and none has text or pictures to keep.}}"
-msgstr "{0, plural, one {U lexua # faqe dhe nuk ka tekst as figura për t'u mbajtur.} other {U lexuan # faqe dhe asnjëra nuk ka tekst ose figura për t'u mbajtur.}}"
+#~ msgid "{0, plural, one {# page was read, and it has no text or pictures to keep.} other {# pages were read, and none has text or pictures to keep.}}"
+#~ msgstr "{0, plural, one {U lexua # faqe dhe nuk ka tekst as figura për t'u mbajtur.} other {U lexuan # faqe dhe asnjëra nuk ka tekst ose figura për t'u mbajtur.}}"
 
 #. placeholder {0}: pages.length
 msgid "{0, plural, one {# page, not split yet} other {# pages, not split yet}}"
@@ -676,6 +676,10 @@ msgstr ""
 #. placeholder {0}: keep.length
 msgid "{0, plural, one {The AI thinks # picture should come back} other {The AI thinks # pictures should come back}}"
 msgstr ""
+
+#. placeholder {0}: facts.pages
+msgid "{0, plural, one {The page has nothing to group.} other {The # pages have nothing to group.}}"
+msgstr "{0, plural, one {Faqja nuk ka asgjë për të grupuar.} other {# faqet nuk kanë asgjë për të grupuar.}}"
 
 #. placeholder {0}: steps.length
 msgid "{0, plural, one {Used by # task} other {Used by # tasks}}"
@@ -5374,6 +5378,9 @@ msgstr "Kontrollo për përditësime"
 #~ msgid "Check next · {0} of {1}"
 #~ msgstr ""
 
+msgid "Check pages in Extract"
+msgstr "Kontrollo faqet te Nxjerr"
+
 #. placeholder {0}: item.number
 #. placeholder {1}: leftOut.pageNumber
 msgid "Check picture {0} on page {1}"
@@ -5420,8 +5427,8 @@ msgstr ""
 msgid "Check translations"
 msgstr "Kontrollo përkthimet"
 
-msgid "Check what Extract kept on each page."
-msgstr "Kontrollo çfarë mbajti Nxjerrja në çdo faqe."
+#~ msgid "Check what Extract kept on each page."
+#~ msgstr "Kontrollo çfarë mbajti Nxjerrja në çdo faqe."
 
 msgid "checked"
 msgstr ""
@@ -8254,6 +8261,9 @@ msgstr "Nxjerrja nuk mbajti figura në këtë faqe, kështu që s'ka çfarë të
 
 msgid "Extract Preview"
 msgstr "Pamje paraprake e nxjerrjes"
+
+msgid "Extract read every page in this range and found nothing to keep. Check the page range on the left, then read the PDF again."
+msgstr "Nxjerr lexoi çdo faqe në këtë interval dhe nuk gjeti asgjë për të mbajtur. Kontrollo intervalin e faqeve majtas, pastaj lexo PDF-në sërish."
 
 #~ msgid "Extract read every page of the PDF: its text, its pictures and its fonts. Keep or leave out a picture, recrop it or split it into parts. Every change saves on its own as a new version."
 #~ msgstr "Nxjerrja lexoi çdo faqe të PDF-së: tekstin, figurat dhe fontet. Mbaje ose lëre jashtë një figurë, prije sërish ose ndaje në pjesë. Çdo ndryshim ruhet vetë si version i ri."
@@ -12726,14 +12736,14 @@ msgstr "Asnjë faqe nuk dështoi"
 msgid "No pages found"
 msgstr "Nuk u gjetën faqe"
 
-msgid "No pages found in pages {from}–{to}."
-msgstr "Nuk u gjet asnjë faqe në faqet {from}–{to}."
+#~ msgid "No pages found in pages {from}–{to}."
+#~ msgstr "Nuk u gjet asnjë faqe në faqet {from}–{to}."
 
 msgid "No pages in this book yet."
 msgstr "Ky libër ende nuk ka faqe."
 
-msgid "No pages in this range"
-msgstr "Asnjë faqe në këtë interval"
+#~ msgid "No pages in this range"
+#~ msgstr "Asnjë faqe në këtë interval"
 
 msgid "No pages match"
 msgstr ""
@@ -12770,8 +12780,8 @@ msgid "No parts found"
 msgstr ""
 
 #. placeholder {0}: facts.pages
-msgid "No parts made from {0, plural, one {# page} other {# pages}}."
-msgstr "Asnjë pjesë nuk u krijua nga {0, plural, one {# faqe} other {# faqe}}."
+#~ msgid "No parts made from {0, plural, one {# page} other {# pages}}."
+#~ msgstr "Asnjë pjesë nuk u krijua nga {0, plural, one {# faqe} other {# faqe}}."
 
 msgid "No parts on this page."
 msgstr "Asnjë pjesë në këtë faqe."
@@ -13031,6 +13041,12 @@ msgstr ""
 
 msgid "No text or images were extracted from this page, so there is nothing to section. Blank and decorative pages stay out of the book."
 msgstr "Nga kjo faqe nuk u nxor asnjÃ« tekst apo imazh, ndaj nuk ka Ã§farÃ« tÃ« ndahet nÃ« seksione. Faqet bosh dhe dekorative mbeten jashtÃ« librit."
+
+msgid "No text or pictures found"
+msgstr "Nuk u gjet tekst apo figurë"
+
+msgid "No text or pictures in pages {from}–{to}."
+msgstr "Nuk ka tekst apo figura në faqet {from}–{to}."
 
 msgid "No text to read aloud"
 msgstr "Asnjë tekst për t'u lexuar me zë"
@@ -13501,6 +13517,13 @@ msgstr "Nuk ka asgjë për të shfaqur"
 msgid "Nothing to show yet. Run Storyboard first."
 msgstr "Ende asgjë për t’u shfaqur. Ekzekuto së pari Storyboard."
 
+msgid "Nothing to split into parts"
+msgstr "Asgjë për t'u ndarë në pjesë"
+
+#. placeholder {0}: facts.pages
+msgid "Nothing to split on {0, plural, one {# page} other {# pages}}."
+msgstr "Asgjë për t'u ndarë në {0, plural, one {# faqe} other {# faqe}}."
+
 msgid "Nothing to translate"
 msgstr "Asgjë për t'u përkthyer"
 
@@ -13818,8 +13841,8 @@ msgstr "Hap detajet për {title}"
 msgid "Open edit panel"
 msgstr "Hapni panelin e redaktimit"
 
-msgid "Open Extract"
-msgstr "Hap Nxjerrjen"
+#~ msgid "Open Extract"
+#~ msgstr "Hap Nxjerrjen"
 
 #. placeholder {0}: entry.imageId
 msgid "Open image {0} larger"
@@ -14754,8 +14777,11 @@ msgstr ""
 msgid "Pages {from}–{to}"
 msgstr "Faqet {from}–{to}"
 
-msgid "Pages {from}–{to} of the PDF gave no text and no pictures."
-msgstr "Faqet {from}–{to} të PDF-së nuk dhanë tekst as figura."
+msgid "Pages {from}–{to} have nothing to keep."
+msgstr "Faqet {from}–{to} nuk kanë asgjë për të mbajtur."
+
+#~ msgid "Pages {from}–{to} of the PDF gave no text and no pictures."
+#~ msgstr "Faqet {from}–{to} të PDF-së nuk dhanë tekst as figura."
 
 msgid "pages {shownStr}"
 msgstr "faqet {shownStr}"
@@ -18050,6 +18076,9 @@ msgstr ""
 msgid "Sectioning found nothing to group on them. Open one to check it, or re-run Sectioning."
 msgstr ""
 
+msgid "Sectioning groups the text and pictures Extract keeps on each page, and there were none to group. Check the pages in Extract."
+msgstr "Seksionimi grupon tekstin dhe figurat që Nxjerr mban në çdo faqe, dhe nuk kishte asgjë për të grupuar. Kontrollo faqet te Nxjerr."
+
 msgid "Sectioning has changed since these pages were rendered. Re-run Storyboard to regenerate them."
 msgstr "Seksionimi ka ndryshuar që kur u renderizuan këto faqe. Ekzekuto përsëri Storyboard-in për t'i rigjeneruar ato."
 
@@ -20852,8 +20881,8 @@ msgstr ""
 msgid "The PDF page"
 msgstr "Faqja e PDF-së"
 
-msgid "The PDF pages in this range have no text layer and no pictures Extract could keep."
-msgstr "Faqet e PDF-së në këtë interval nuk kanë shtresë teksti as figura që Nxjerrja të mund t'i mbante."
+#~ msgid "The PDF pages in this range have no text layer and no pictures Extract could keep."
+#~ msgstr "Faqet e PDF-së në këtë interval nuk kanë shtresë teksti as figura që Nxjerrja të mund t'i mbante."
 
 msgid "the picture"
 msgstr ""

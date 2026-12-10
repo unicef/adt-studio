@@ -66,14 +66,14 @@ export function useNothingFound() {
       case "extract": {
         const [from, to] = facts.range ?? [1, Math.max(1, facts.pages)]
         return {
-          title: t`No pages in this range`,
-          body: t`Pages ${from}–${to} of the PDF gave no text and no pictures.`,
+          title: t`No text or pictures found`,
+          body: t`Pages ${from}–${to} have nothing to keep.`,
           countLine: t`${plural(to - from + 1, { one: "# page read", other: "# pages read" })}`,
-          headline: t`No pages found in pages ${from}–${to}.`,
+          headline: t`No text or pictures in pages ${from}–${to}.`,
           sub,
           zeroTag: t`Result · 0 pages`,
           zeroTitle: t`No pages were made`,
-          zeroBody: t`The PDF pages in this range have no text layer and no pictures Extract could keep.`,
+          zeroBody: t`Extract read every page in this range and found nothing to keep. Check the page range on the left, then read the PDF again.`,
           changes: [t`Page range`],
           suggest: "extract.range",
           action: { kind: "run", label: t`Read the PDF again` },
@@ -82,16 +82,16 @@ export function useNothingFound() {
       }
       case "sectioning":
         return {
-          title: t`No parts were made`,
-          body: t`${plural(facts.pages, { one: "# page was read, and it has no text or pictures to keep.", other: "# pages were read, and none has text or pictures to keep." })}`,
+          title: t`Nothing to split into parts`,
+          body: t`${plural(facts.pages, { one: "The page has nothing to group.", other: "The # pages have nothing to group." })}`,
           countLine: t`${plural(facts.pages, { one: "# page read", other: "# pages read" })}`,
-          headline: t`No parts made from ${plural(facts.pages, { one: "# page", other: "# pages" })}.`,
+          headline: t`Nothing to split on ${plural(facts.pages, { one: "# page", other: "# pages" })}.`,
           sub,
           zeroTag: t`Result · 0 parts`,
           zeroTitle: t`No parts were made`,
-          zeroBody: t`Check what Extract kept on each page.`,
+          zeroBody: t`Sectioning groups the text and pictures Extract keeps on each page, and there were none to group. Check the pages in Extract.`,
           changes: [t`Extract`],
-          action: { kind: "open", stage: "extract", label: t`Open Extract` },
+          action: { kind: "open", stage: "extract", label: t`Check pages in Extract` },
           itemTag: t`read · 0 parts`,
         }
       case "storyboard":

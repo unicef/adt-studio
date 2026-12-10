@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react"
+import { useContext, type CSSProperties } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { LandingCanvasFrame } from "../book-canvas/LandingCanvasFrame"
 import type { NrStageModel } from "./model"
@@ -9,7 +9,7 @@ import { PictureCard } from "./PictureCard"
 import { PICTURE_CARDS } from "./pictureFacts"
 import { useLandingStage } from "../landingStage"
 import { useVariant } from "@/components/app/lab/variants"
-import { useOutcomeModel } from "./outcomeModel"
+import { NrOutcomeContext, useOutcomeModel } from "./outcomeModel"
 import { useCanvasSize } from "./useFitGrid"
 
 /** The not-run canvas concept: only A "Spotlight" remains. */
@@ -34,11 +34,14 @@ export function NrCanvas<T extends { key: string }>({ model: raw }: { model: NrS
   // Hands-on before a run; the showcase shows the run and its result.
   const toy = art === "hands" && !!model.toy && !model.live
   const showcase = art !== "today" && !!model.showcase
+  // A run that found nothing: the picture card's words become that result, and so does the summary.
+  const { outcome } = useContext(NrOutcomeContext)
+  const zero = picture && outcome?.kind === "nothing" ? (outcome.canvas?.zero ?? null) : null
   return (
     <LandingCanvasFrame
       fill
-      summary={picture && slug ? i18n._(PICTURE_CARDS[slug]!.headline) : model.status === "loading" || model.status === "empty" ? undefined : (model.live?.headline ?? model.headline)}
-      note={picture && slug ? i18n._(PICTURE_CARDS[slug]!.line) : model.status === "ready" ? (model.live ? model.live.sub : model.sub) : undefined}
+      summary={zero && outcome?.canvas ? outcome.canvas.headline : picture && slug ? i18n._(PICTURE_CARDS[slug]!.headline) : model.status === "loading" || model.status === "empty" ? undefined : (model.live?.headline ?? model.headline)}
+      note={zero ? zero.body : picture && slug ? i18n._(PICTURE_CARDS[slug]!.line) : model.status === "ready" ? (model.live ? model.live.sub : model.sub) : undefined}
     >
       <div
         ref={ref}

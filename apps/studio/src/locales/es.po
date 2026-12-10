@@ -413,8 +413,8 @@ msgstr "{0, plural, one {# página reemplazada} other {# páginas reemplazadas}}
 #~ msgstr ""
 
 #. placeholder {0}: facts.pages
-msgid "{0, plural, one {# page was read, and it has no text or pictures to keep.} other {# pages were read, and none has text or pictures to keep.}}"
-msgstr "{0, plural, one {Se leyó # página y no tiene texto ni imágenes para conservar.} other {Se leyeron # páginas y ninguna tiene texto ni imágenes para conservar.}}"
+#~ msgid "{0, plural, one {# page was read, and it has no text or pictures to keep.} other {# pages were read, and none has text or pictures to keep.}}"
+#~ msgstr "{0, plural, one {Se leyó # página y no tiene texto ni imágenes para conservar.} other {Se leyeron # páginas y ninguna tiene texto ni imágenes para conservar.}}"
 
 #. placeholder {0}: pages.length
 msgid "{0, plural, one {# page, not split yet} other {# pages, not split yet}}"
@@ -674,6 +674,10 @@ msgstr ""
 #. placeholder {0}: keep.length
 msgid "{0, plural, one {The AI thinks # picture should come back} other {The AI thinks # pictures should come back}}"
 msgstr ""
+
+#. placeholder {0}: facts.pages
+msgid "{0, plural, one {The page has nothing to group.} other {The # pages have nothing to group.}}"
+msgstr "{0, plural, one {La página no tiene nada que agrupar.} other {Las # páginas no tienen nada que agrupar.}}"
 
 #. placeholder {0}: steps.length
 msgid "{0, plural, one {Used by # task} other {Used by # tasks}}"
@@ -5372,6 +5376,9 @@ msgstr "Buscar actualizaciones"
 #~ msgid "Check next · {0} of {1}"
 #~ msgstr ""
 
+msgid "Check pages in Extract"
+msgstr "Revisar páginas en Extracción"
+
 #. placeholder {0}: item.number
 #. placeholder {1}: leftOut.pageNumber
 msgid "Check picture {0} on page {1}"
@@ -5418,8 +5425,8 @@ msgstr ""
 msgid "Check translations"
 msgstr "Comprobar traducciones"
 
-msgid "Check what Extract kept on each page."
-msgstr "Revisa lo que Extracción conservó en cada página."
+#~ msgid "Check what Extract kept on each page."
+#~ msgstr "Revisa lo que Extracción conservó en cada página."
 
 msgid "checked"
 msgstr ""
@@ -8252,6 +8259,9 @@ msgstr "Extracción no conservó imágenes en esta página, así que no hay nada
 
 msgid "Extract Preview"
 msgstr "Vista previa de Extracción"
+
+msgid "Extract read every page in this range and found nothing to keep. Check the page range on the left, then read the PDF again."
+msgstr "Extracción leyó todas las páginas de este rango y no encontró nada que conservar. Revisa el rango de páginas a la izquierda y vuelve a leer el PDF."
 
 #~ msgid "Extract read every page of the PDF: its text, its pictures and its fonts. Keep or leave out a picture, recrop it or split it into parts. Every change saves on its own as a new version."
 #~ msgstr "Extracción leyó cada página del PDF: su texto, sus imágenes y sus fuentes. Conserva o deja fuera una imagen, recórtala de nuevo o divídela en partes. Cada cambio se guarda solo como una nueva versión."
@@ -12724,14 +12734,14 @@ msgstr "Ninguna página falló"
 msgid "No pages found"
 msgstr "No se encontraron páginas"
 
-msgid "No pages found in pages {from}–{to}."
-msgstr "No se encontraron páginas en las páginas {from}–{to}."
+#~ msgid "No pages found in pages {from}–{to}."
+#~ msgstr "No se encontraron páginas en las páginas {from}–{to}."
 
 msgid "No pages in this book yet."
 msgstr "Este libro aún no tiene páginas."
 
-msgid "No pages in this range"
-msgstr "No hay páginas en este rango"
+#~ msgid "No pages in this range"
+#~ msgstr "No hay páginas en este rango"
 
 msgid "No pages match"
 msgstr ""
@@ -12768,8 +12778,8 @@ msgid "No parts found"
 msgstr ""
 
 #. placeholder {0}: facts.pages
-msgid "No parts made from {0, plural, one {# page} other {# pages}}."
-msgstr "No se crearon partes de {0, plural, one {# página} other {# páginas}}."
+#~ msgid "No parts made from {0, plural, one {# page} other {# pages}}."
+#~ msgstr "No se crearon partes de {0, plural, one {# página} other {# páginas}}."
 
 msgid "No parts on this page."
 msgstr "No hay partes en esta página."
@@ -13029,6 +13039,12 @@ msgstr ""
 
 msgid "No text or images were extracted from this page, so there is nothing to section. Blank and decorative pages stay out of the book."
 msgstr "No se extrajo texto ni imÃ¡genes de esta pÃ¡gina, asÃ­ que no hay nada que seccionar. Las pÃ¡ginas en blanco y decorativas quedan fuera del libro."
+
+msgid "No text or pictures found"
+msgstr "No se encontró texto ni imágenes"
+
+msgid "No text or pictures in pages {from}–{to}."
+msgstr "No hay texto ni imágenes en las páginas {from}–{to}."
 
 msgid "No text to read aloud"
 msgstr "No hay texto para leer en voz alta"
@@ -13499,6 +13515,13 @@ msgstr "Nada que mostrar"
 msgid "Nothing to show yet. Run Storyboard first."
 msgstr "Aún no hay nada que mostrar. Ejecuta primero Storyboard."
 
+msgid "Nothing to split into parts"
+msgstr "Nada que dividir en partes"
+
+#. placeholder {0}: facts.pages
+msgid "Nothing to split on {0, plural, one {# page} other {# pages}}."
+msgstr "Nada que dividir en {0, plural, one {# página} other {# páginas}}."
+
 msgid "Nothing to translate"
 msgstr "Nada que traducir"
 
@@ -13816,8 +13839,8 @@ msgstr "Abrir detalles de {title}"
 msgid "Open edit panel"
 msgstr "Abrir panel de edición"
 
-msgid "Open Extract"
-msgstr "Abrir Extracción"
+#~ msgid "Open Extract"
+#~ msgstr "Abrir Extracción"
 
 #. placeholder {0}: entry.imageId
 msgid "Open image {0} larger"
@@ -14752,8 +14775,11 @@ msgstr ""
 msgid "Pages {from}–{to}"
 msgstr "Páginas {from}–{to}"
 
-msgid "Pages {from}–{to} of the PDF gave no text and no pictures."
-msgstr "Las páginas {from}–{to} del PDF no dieron texto ni imágenes."
+msgid "Pages {from}–{to} have nothing to keep."
+msgstr "Las páginas {from}–{to} no tienen nada que conservar."
+
+#~ msgid "Pages {from}–{to} of the PDF gave no text and no pictures."
+#~ msgstr "Las páginas {from}–{to} del PDF no dieron texto ni imágenes."
 
 msgid "pages {shownStr}"
 msgstr "páginas {shownStr}"
@@ -18048,6 +18074,9 @@ msgstr ""
 msgid "Sectioning found nothing to group on them. Open one to check it, or re-run Sectioning."
 msgstr ""
 
+msgid "Sectioning groups the text and pictures Extract keeps on each page, and there were none to group. Check the pages in Extract."
+msgstr "Seccionamiento agrupa el texto y las imágenes que Extracción conserva en cada página, y no había nada que agrupar. Revisa las páginas en Extracción."
+
 msgid "Sectioning has changed since these pages were rendered. Re-run Storyboard to regenerate them."
 msgstr "La segmentación ha cambiado desde que se renderizaron estas páginas. Vuelve a ejecutar Storyboard para regenerarlas."
 
@@ -20850,8 +20879,8 @@ msgstr ""
 msgid "The PDF page"
 msgstr "La página del PDF"
 
-msgid "The PDF pages in this range have no text layer and no pictures Extract could keep."
-msgstr "Las páginas del PDF en este rango no tienen capa de texto ni imágenes que Extracción pudiera conservar."
+#~ msgid "The PDF pages in this range have no text layer and no pictures Extract could keep."
+#~ msgstr "Las páginas del PDF en este rango no tienen capa de texto ni imágenes que Extracción pudiera conservar."
 
 msgid "the picture"
 msgstr ""
