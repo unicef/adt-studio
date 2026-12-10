@@ -96,6 +96,5 @@ Emits to `<monorepo>/assets/adt/`:
 - `tailwind_css.css` — Tailwind v4 entry the per-book pipeline uses as input
 - All `public/*` files (sounds, fonts, favicons, etc.)
 
-`apps/api/scripts/bundle.mjs` and
-`packages/pipeline/src/package-web.ts:buildJsBundle` both delegate to this
-script's `build.config.mjs`.
+`packages/pipeline/src/packaging/web.ts:buildJsBundle` runs the same
+`build.config.mjs` when the pre-built bundles are missing.
