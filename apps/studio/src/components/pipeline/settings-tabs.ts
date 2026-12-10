@@ -39,6 +39,14 @@ export const SETTINGS_TAB_MESSAGE: Record<string, MessageDescriptor> = {
   voices: msg`Voices`,
   "toc-prompt": msg`Generation Prompt`,
   "easy-read-prompt": msg`Easy Read Prompt`,
+  // Levels of the step settings dialog that have no tab of their own above.
+  "layout-templates": msg`Layout templates`,
+  "text-sizes": msg`Text sizes`,
+  "what-to-check": msg`What to check`,
+  "more-check-settings": msg`More check settings`,
+  "default-voices": msg`Default voices`,
+  "service-settings": msg`Service settings`,
+  "reviewer-checklist": msg`Checklist`,
 }
 
 export function getSettingsTabs(

@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils"
+import { STRIP_THUMB_FIT } from "./railSizes"
 
 const PULSE = "motion-safe:animate-[rail-pulse_1.2s_ease-in-out_infinite]"
 const BAR = "rounded bg-muted-foreground/20 dark:bg-muted-foreground/25"
@@ -51,7 +52,7 @@ export function RailSkeletonRows({
               ))
             ) : layout === "strip" ? (
               <div className="flex size-full flex-col items-center justify-center gap-1">
-                <div className="h-[var(--rt-h)] w-[var(--rt-w)] rounded-[6px] bg-muted" />
+                <div className={cn("rounded-[6px] bg-muted", STRIP_THUMB_FIT)} />
                 <div className={cn("h-2 w-4", BAR)} />
               </div>
             ) : (

@@ -5,34 +5,20 @@ import {
   Bot,
   DoorOpen,
   PackagePlus,
-  ScanLine,
-  FileDown,
-  Hourglass,
   MousePointerClick,
-  Loader,
   PanelTop,
   Undo2,
   PanelBottom,
-  OctagonAlert,
-  LayoutGrid,
   Rows3,
-  Columns2,
-  Languages,
   Lightbulb,
   Archive,
-  ImageMinus,
-  ListChecks,
-  Signpost,
-  BellRing,
-  MapPin,
-  StepForward,
-  Tally3,
   type LucideIcon,
-  PanelLeft,
+  HelpCircle,
+  Focus,
   PanelsTopLeft,
   SlidersHorizontal,
-  Sparkles,
   Bug,
+  Scissors,
 } from "lucide-react"
 import { useMemo } from "react"
 import { createPersistentStore } from "@/hooks/create-persistent-store"
@@ -45,37 +31,24 @@ export interface VariantOption {
 
 export interface VariantState {
   entry: "current" | "gated"
-  landing: "current" | "action-first" | "compact"
   docklayout: "groups" | "flat" | "path"
   dockpin: "off" | "on"
   sbsim: "real" | "building" | "failed" | "outdated" | "setupfail"
   setupsplit: "single" | "before" | "attached"
   dockfocus: "tiles" | "islands" | "base" | "tray"
-  runview: "current" | "a" | "b"
   return: "current" | "toast"
   ai: "mock" | "hidden" | "wired"
-  export: "current" | "preview-button" | "topbar"
   features: "current" | "add" | "suggested"
-  loaders: "current" | "content"
-  failview: "current" | "a" | "b"
   resultsview: "current" | "a" | "b"
-  railview: "current" | "a" | "b"
-  setupux: "current" | "a" | "b"
+  quizlook: "current" | "a" | "b" | "c"
+  runfocus: "off" | "a" | "b" | "c"
+  sectionpage: "today" | "a" | "b" | "c"
   failsim: "real" | "failed" | "busy" | "partial" | "stopped" | "nothing" | "noai" | "prereq"
   listview: "rows" | "cards" | "pages"
   hints: "note" | "help" | "none"
   pruned: "inline" | "tray"
-  nrwall: "mixed" | "pages"
-  nrcanvas: "current" | "a" | "b"
-  nrcost: "line" | "button" | "off"
-  nrsaved: "both" | "tick" | "off"
   nrmotion: "calm" | "none" | "today"
-  runverb: "outcome" | "run"
-  sbcards: "auto" | "fixed"
-  captile: "context" | "plain"
-  capnext: "quiet" | "bold"
-  capview: "grid" | "feed" | "split"
-  capsave: "bar" | "auto"
+  nrart: "card" | "hands" | "showcase" | "today"
   exbstate: "real" | "loading" | "before-ai" | "open" | "warning" | "ai-intro" | "ai-running" | "ai-background" | "ai-panel-done" | "ai-done" | "ai-other-language" | "checking" | "finished" | "fine"
 }
 
@@ -99,21 +72,10 @@ export const VARIANT_GROUPS = [
     ],
   },
   {
-    key: "landing",
-    icon: PanelTop,
-    label: msg`Stage landing`,
-    options: [
-      { value: "current", label: msg`Current`, hint: msg`Sample preview first; the run button and prerequisites sit below the fold.` },
-      { value: "action-first", label: msg`Action first`, hint: msg`Run button and what is missing come first, above a smaller preview.` },
-      { value: "compact", label: msg`Compact`, hint: msg`One centered column, no preview unless you ask for an example. Locked stages say what they need.` },
-    ],
-  },
-  {
     key: "docklayout",
     icon: PanelBottom,
     label: msg`Dock layout`,
     options: [
-      { value: "groups", label: msg`Groups`, hint: msg`Storyboard, then group icons (Accessibility, Enhancements, Languages & voices) that open a menu.` },
       { value: "flat", label: msg`Every step`, hint: msg`No groups: every step is its own icon in order, steps not in the book are dashed. Hover explains a step; one click opens it.` },
       { value: "path", label: msg`Add button`, hint: msg`Just the Storyboard, the step you're on and an Add button whose menu explains every feature and the order to do them in.` },
     ],
@@ -143,8 +105,6 @@ export const VARIANT_GROUPS = [
     label: msg`Storyboard focus`,
     options: [
       { value: "tiles", label: msg`Two tiles`, hint: msg`Extract and Sectioning as tiles, then Storyboard, then every extra.` },
-      { value: "islands", label: msg`Islands`, hint: msg`The book and the extras are two bars; the extras collapse and Storyboard re-centres.` },
-      { value: "base", label: msg`Base`, hint: msg`Storyboard is a bigger block with the cover and page count; Extract and Sectioning sit inside it.` },
       { value: "tray", label: msg`Tray`, hint: msg`Only the book path stays in the dock; the extras open from one Extras button.` },
     ],
   },
@@ -158,16 +118,6 @@ export const VARIANT_GROUPS = [
       { value: "failed", label: msg`Failed`, hint: msg`Lab books pretend building the storyboard failed.` },
       { value: "outdated", label: msg`Out of date`, hint: msg`Lab books pretend setup changed after the storyboard was built.` },
       { value: "setupfail", label: msg`Setup problem`, hint: msg`Lab books pretend Extract or Sectioning needs attention.` },
-    ],
-  },
-  {
-    key: "runview",
-    icon: Loader,
-    label: msg`Running · View`,
-    options: [
-      { value: "current", label: msg`Today`, hint: msg`A progress card, then placeholder pages, then the results.` },
-      { value: "a", label: msg`Spotlight, live ★`, hint: msg`The not-run screen stays: the button becomes the progress meter and the example turns into the real result.` },
-      { value: "b", label: msg`Fill-in`, hint: msg`Straight to the results screen: every item waits in its place and fills in.` },
     ],
   },
   {
@@ -190,16 +140,6 @@ export const VARIANT_GROUPS = [
     ],
   },
   {
-    key: "export",
-    icon: FileDown,
-    label: msg`Export`,
-    options: [
-      { value: "current", label: msg`Current`, hint: msg`There is no way to export from the new pipeline UI.` },
-      { value: "preview-button", label: msg`From Preview`, hint: msg`Preview gets an Export button that opens a dedicated export screen.` },
-      { value: "topbar", label: msg`Preview + storyboard`, hint: msg`Same export screen, also reachable from an Export button in the storyboard top bar.` },
-    ],
-  },
-  {
     key: "features",
     icon: PackagePlus,
     label: msg`Outputs`,
@@ -207,15 +147,6 @@ export const VARIANT_GROUPS = [
       { value: "current", label: msg`Current`, hint: msg`Every optional output sits in the dock from the start, whether the book uses it or not.` },
       { value: "add", label: msg`Add when needed`, hint: msg`The dock holds the foundation steps and only the outputs you add; the rest wait in an Add popover.` },
       { value: "suggested", label: msg`Add + suggestions`, hint: msg`Like Add when needed, plus a "What do your readers need?" card when setup finishes, and suggested outputs first in the popover.` },
-    ],
-  },
-  {
-    key: "loaders",
-    icon: ScanLine,
-    label: msg`Loading states`,
-    options: [
-      { value: "current", label: msg`Current`, hint: msg`Spinners: a centered loader while a stage loads, a spinning ghost page while a page is built or sectioned.` },
-      { value: "content", label: msg`Show content`, hint: msg`Stage loads show the shape of the stage; a page being built shows your real PDF page with a scan passing over it.` },
     ],
   },
   {
@@ -229,37 +160,36 @@ export const VARIANT_GROUPS = [
     ],
   },
   {
-    key: "setupux",
-    icon: ListChecks,
-    label: msg`Extract and Sectioning`,
+    key: "quizlook",
+    icon: HelpCircle,
+    label: msg`Quizzes · Look`,
     options: [
-      { value: "current", label: msg`Today`, hint: msg`Banner, left-out card and notes above a page grid.` },
-      {
-        value: "a",
-        label: msg`Four lenses ★`,
-        hint: msg`The toolbar names what the stage did (pages, spreads, pictures, text) and marks each fine or to check. One button walks through the checks.`,
-      },
-      { value: "b", label: msg`Setup guide`, hint: msg`Extract and Sectioning as one checklist of seven steps, one question at a time.` },
+      { value: "current", label: msg`Today`, hint: msg`The quiz drawn as a card with one answer already chosen.` },
+      { value: "a", label: msg`Reader pages ★`, hint: msg`The last built page, then the quiz page readers turn to; the board is the book in reading order with its quizzes.` },
+      { value: "b", label: msg`Flip-through`, hint: msg`A filmstrip of the whole book and a big reader page you can page through.` },
+      { value: "c", label: msg`Devices`, hint: msg`The quiz page on a tablet and on a phone.` },
     ],
   },
   {
-    key: "railview",
-    icon: PanelLeft,
-    label: msg`Left rail`,
+    key: "runfocus",
+    icon: Focus,
+    label: msg`Running · Focus`,
     options: [
-      { value: "current", label: msg`Today`, hint: msg`Two lists: Storyboard's pages and the stages' page list.` },
-      { value: "a", label: msg`Index rail ★`, hint: msg`One list of rows everywhere. Drag the edge; collapsed it is a strip of thumbnails.` },
-      { value: "b", label: msg`Contact sheet`, hint: msg`One sheet of thumbnails everywhere. Text is in the hover card.` },
+      { value: "off", label: msg`Off`, hint: msg`The example stays in the big cards while the run goes on.` },
+      { value: "a", label: msg`Latest arrival ★`, hint: msg`The big cards follow the latest finished item, at most every 2.5 seconds, with a Pause button.` },
+      { value: "b", label: msg`Arrivals board`, hint: msg`Each finished item lights up in its own tile with a New chip.` },
+      { value: "c", label: msg`Lens`, hint: msg`A magnifier sits over the latest finished tile.` },
     ],
   },
   {
-    key: "failview",
-    icon: OctagonAlert,
-    label: msg`Failed or empty · View`,
+    key: "sectionpage",
+    icon: Scissors,
+    label: msg`Sectioning · Page view`,
     options: [
-      { value: "current", label: msg`Today`, hint: msg`A notice pushed in above the content; a run that found nothing looks like "never run".` },
-      { value: "a", label: msg`Outcome slot ★`, hint: msg`The outcome takes the place of the progress meter. Failed items are marked. Nothing moves.` },
-      { value: "b", label: msg`In place`, hint: msg`Each failed item says so and has its own retry. An empty result is drawn on the real input.` },
+      { value: "today", label: msg`Today`, hint: msg`The page and its role tree; kind and leave out in small menus, split and join behind a confirmation.` },
+      { value: "a", label: msg`Parts list ★`, hint: msg`The page on the left, its parts as cards on the right: kind, in or out, what is inside. Split and join between the rows, with Undo.` },
+      { value: "b", label: msg`On the page`, hint: msg`The parts drawn on the page where their place is known, each with a label for kind, in or out, split and join.` },
+      { value: "c", label: msg`Book preview`, hint: msg`The book pages this page becomes, between the page before and after; pick what the reader gets. Parts behind Edit parts.` },
     ],
   },
   {
@@ -307,42 +237,14 @@ export const VARIANT_GROUPS = [
     ],
   },
   {
-    key: "nrwall",
-    icon: PanelTop,
-    label: msg`Not run · What the canvas shows`,
+    key: "nrart",
+    icon: PanelsTopLeft,
+    label: msg`Not run · Art`,
     options: [
-      { value: "mixed", label: msg`Stage content ★`, hint: msg`Each stage shows its own input: pictures, text blocks, headings, quiz groups; built pages for Read aloud, Sign language and Accessibility check.` },
-      { value: "pages", label: msg`Built pages`, hint: msg`Every stage shows the book's built pages, with a badge per page about what the stage will do.` },
-    ],
-  },
-  {
-    key: "nrcanvas",
-    icon: Sparkles,
-    label: msg`Not run · Canvas concept`,
-    options: [
-      { value: "current", label: msg`Today's walls`, hint: msg`Each stage shows its input: pictures, text, quiz groups, built pages.` },
-      { value: "a", label: msg`Spotlight ★`, hint: msg`One real item from the book, before and after, with the rest of the book beside it.` },
-      { value: "b", label: msg`Book map`, hint: msg`The whole book fitted to the screen, each item marked; the first one shows the example.` },
-    ],
-  },
-  {
-    key: "nrcost",
-    icon: PanelTop,
-    label: msg`Not run · Cost and time`,
-    options: [
-      { value: "line", label: msg`Line under the description ★`, hint: msg`One muted line: uses AI or not, roughly how long, and that you can edit everything after.` },
-      { value: "button", label: msg`Under the run button`, hint: msg`The same facts as a small line right under the run button.` },
-      { value: "off", label: msg`Hidden`, hint: msg`No cost or time line (the earlier screens).` },
-    ],
-  },
-  {
-    key: "nrsaved",
-    icon: PanelTop,
-    label: msg`Not run · Saved feedback`,
-    options: [
-      { value: "both", label: msg`Highlight + Saved ★`, hint: msg`The words that changed in the summary light up briefly and a Saved tick shows by the title.` },
-      { value: "tick", label: msg`Saved tick only`, hint: msg`Just the Saved tick by the title.` },
-      { value: "off", label: msg`Nothing`, hint: msg`Settings save silently (the earlier screens).` },
+      { value: "card", label: msg`Picture card ★`, hint: msg`The build spec (10 Dec): one picture of what the step makes, with a headline and one line under it.` },
+      { value: "hands", label: msg`Hands-on`, hint: msg`One real page you can play with: each step has one gesture on the same round dot (pull apart, squeeze, tap a word, trace). Let go and it springs back.` },
+      { value: "showcase", label: msg`Showcase`, hint: msg`One real page: marked up for Extract, Sectioning and Accessibility check; as the reader sees it, with the feature on, for the rest. A slim strip of pages fills in as the run goes.` },
+      { value: "today", label: msg`Earlier`, hint: msg`The page before and an example after, with the rest of the book as a grid.` },
     ],
   },
   {
@@ -353,61 +255,6 @@ export const VARIANT_GROUPS = [
       { value: "calm", label: msg`Calm ★`, hint: msg`The frame stays still; the panel crossfades in 150 ms and tiles rise in quickly, a few at a time.` },
       { value: "none", label: msg`No animation`, hint: msg`Everything appears at once.` },
       { value: "today", label: msg`Earlier`, hint: msg`The whole screen fades in and every tile zooms in one after another.` },
-    ],
-  },
-  {
-    key: "runverb",
-    icon: PanelTop,
-    label: msg`Not run · Run button wording`,
-    options: [
-      { value: "outcome", label: msg`Say the outcome ★`, hint: msg`Each button says what you get: Describe pictures, Create quizzes, Translate book…` },
-      { value: "run", label: msg`Run + stage`, hint: msg`Every button reads Run and the stage name.` },
-    ],
-  },
-  {
-    key: "sbcards",
-    icon: PanelTop,
-    label: msg`Storyboard · Not run cards`,
-    options: [
-      { value: "auto", label: msg`Auto height ★`, hint: msg`Cards as tall as their content: a 4:3 picture and up to 6 lines of text.` },
-      { value: "fixed", label: msg`Fixed 3:4`, hint: msg`Every card the same page-like 3:4 shape.` },
-    ],
-  },
-  {
-    key: "captile",
-    icon: PanelTop,
-    label: msg`Image descriptions · Picture tiles`,
-    options: [
-      { value: "context", label: msg`Picture + context ★`, hint: msg`Each picture with two lines of the text around it.` },
-      { value: "plain", label: msg`Picture only`, hint: msg`Just the picture and its page number.` },
-    ],
-  },
-  {
-    key: "capnext",
-    icon: Lightbulb,
-    label: msg`Image descriptions · Top card`,
-    options: [
-      { value: "quiet", label: msg`Quiet when ready`, hint: msg`Today: a bold Next card right after a run, a quiet "is ready" card once only Preview is left.` },
-      { value: "bold", label: msg`Always bold`, hint: msg`Always the bold "Next:" card like Extract, with page errors folded into it.` },
-    ],
-  },
-  {
-    key: "capview",
-    icon: LayoutGrid,
-    label: msg`Image descriptions · Editing`,
-    options: [
-      { value: "grid", label: msg`Grid, then page`, hint: msg`Today: a grid of pages; open one to edit its descriptions.` },
-      { value: "feed", label: msg`One scroll`, hint: msg`The old default: every description in one scroll, editable in place, in the new design.` },
-      { value: "split", label: msg`Grid + editor`, hint: msg`The page grid; clicking a page opens its descriptions on the right without leaving the grid.` },
-    ],
-  },
-  {
-    key: "capsave",
-    icon: Undo2,
-    label: msg`Image descriptions · Saving`,
-    options: [
-      { value: "bar", label: msg`Save bar`, hint: msg`Today: edits wait for Save or Discard on a floating bar.` },
-      { value: "auto", label: msg`Save instantly`, hint: msg`The old behaviour: every edit and decorative switch saves at once, with a Saved tick and Undo for a few seconds.` },
     ],
   },
 
@@ -449,36 +296,23 @@ export const TIERS: { key: VariantTier; label: MessageDescriptor; hint: MessageD
 export const GROUP_META: Record<VariantKey, { tier: VariantTier }> = {
   features: { tier: "layout" },
   ai: { tier: "layout" },
-  export: { tier: "layout" },
   entry: { tier: "flow" },
   return: { tier: "flow" },
-  landing: { tier: "step" },
   docklayout: { tier: "layout" },
   sbsim: { tier: "layout" },
   setupsplit: { tier: "layout" },
   dockfocus: { tier: "layout" },
   dockpin: { tier: "layout" },
-  runview: { tier: "step" },
-  loaders: { tier: "step" },
-  failview: { tier: "step" },
   resultsview: { tier: "step" },
-  railview: { tier: "layout" },
-  setupux: { tier: "step" },
+  quizlook: { tier: "step" },
+  runfocus: { tier: "step" },
+  sectionpage: { tier: "step" },
   failsim: { tier: "step" },
   listview: { tier: "step" },
   hints: { tier: "step" },
   pruned: { tier: "step" },
-  nrwall: { tier: "step" },
-  nrcanvas: { tier: "step" },
-  nrcost: { tier: "step" },
-  nrsaved: { tier: "step" },
   nrmotion: { tier: "step" },
-  runverb: { tier: "step" },
-  sbcards: { tier: "step" },
-  captile: { tier: "step" },
-  capnext: { tier: "step" },
-  capview: { tier: "step" },
-  capsave: { tier: "step" },
+  nrart: { tier: "step" },
   exbstate: { tier: "step" },
 }
 
@@ -486,16 +320,16 @@ export const GROUP_META: Record<VariantKey, { tier: VariantTier }> = {
 export type LabStep = "extract" | "sectioning" | "storyboard" | "output" | "validation" | "preview"
 
 export const STEP_GROUPS: Record<LabStep, VariantKey[]> = {
-  extract: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "exbstate", "setupux", "nrcanvas", "runview", "resultsview", "railview", "failview", "failsim"],
-  sectioning: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "setupux", "nrcanvas", "runview", "resultsview", "railview", "failview", "failsim"],
-  storyboard: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "features", "ai", "loaders", "sbcards", "nrcanvas", "nrcost", "nrsaved", "nrmotion", "runverb", "runview", "railview", "failview", "failsim"],
-  output: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "return", "features", "resultsview", "railview", "failview", "failsim", "listview", "hints", "pruned", "nrwall", "nrcanvas", "captile", "nrcost", "nrsaved", "nrmotion", "runverb", "capnext", "capview", "capsave", "runview"],
-  validation: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "return", "resultsview", "railview", "failview", "failsim", "hints", "nrwall", "nrcanvas", "nrcost", "nrsaved", "nrmotion", "runverb", "runview"],
-  preview: ["export"],
+  extract: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "exbstate", "failsim", "runfocus", "nrart"],
+  sectioning: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "failsim", "runfocus", "sectionpage", "nrart"],
+  storyboard: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "features", "ai", "nrmotion", "failsim", "runfocus", "nrart"],
+  output: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "return", "features", "resultsview", "failsim", "listview", "hints", "pruned", "nrmotion", "runfocus", "quizlook", "nrart"],
+  validation: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "return", "resultsview", "failsim", "hints", "nrmotion", "runfocus", "nrart"],
+  preview: [],
 }
 
 /** Switches the results view (`resultsview` a/b) replaces: hidden and ignored unless it is "current". */
-export const RESULTS_REPLACED: readonly VariantKey[] = ["capview", "capsave", "capnext", "listview", "pruned", "hints"]
+export const RESULTS_REPLACED: readonly VariantKey[] = ["listview", "pruned", "hints"]
 
 export function stepOf(pathname: string): { step: LabStep; slug: string } | null {
   const match = pathname.match(/^\/pipeline\/[^/]+(?:\/([^/]+))?/)
@@ -510,37 +344,24 @@ export function stepOf(pathname: string): { step: LabStep; slug: string } | null
 
 export const DEFAULT_VARIANTS: VariantState = {
   entry: "current",
-  landing: "current",
-  docklayout: "groups",
+  docklayout: "flat",
   sbsim: "real",
-  setupsplit: "single",
+  setupsplit: "before",
   dockfocus: "tiles",
   dockpin: "off",
-  runview: "a",
   return: "current",
   ai: "mock",
-  export: "current",
   features: "current",
-  loaders: "current",
   resultsview: "a",
-  railview: "a",
-  setupux: "current",
-  failview: "a",
+  quizlook: "current",
+  runfocus: "off",
+  sectionpage: "a",
   failsim: "real",
   listview: "rows",
   hints: "note",
   pruned: "tray",
-  nrwall: "mixed",
-  nrcanvas: "a",
-  nrcost: "button",
-  nrsaved: "both",
   nrmotion: "calm",
-  runverb: "outcome",
-  sbcards: "fixed",
-  captile: "context",
-  capnext: "quiet",
-  capview: "grid",
-  capsave: "bar",
+  nrart: "card",
   exbstate: "real",
 }
 

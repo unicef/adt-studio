@@ -1,20 +1,34 @@
 import { useEffect, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { PromptViewer, savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
+import { savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
 import { useStageSettingsBar } from "@/hooks/use-stage-settings-bar"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { useBookConfig, useUpdateBookConfig } from "@/hooks/use-book-config"
 import { useStepConfig } from "@/hooks/use-step-config"
 import { STEP_SETTINGS_ANCHORS } from "@/components/app/screens/pipeline/settings/searchIndex"
 import { useLingui } from "@lingui/react/macro"
+import { useDirtyTabTracker } from "@/hooks/use-settings-dirty-tabs"
+import { cn } from "@/lib/utils"
+import { useSettingsDialog } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/dialogContext"
+import { InstructionPill, InstructionView } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/InstructionView"
+import {
+  NumberRow,
+  OpenRow,
+  SD_INPUT,
+  SettingsGroup,
+  SettingsGroups,
+  SettingsRow,
+} from "@/components/app/screens/pipeline/settings/StepSettingsDialog/SettingsRow"
 
 const DEFAULT_PROMPT = "easy_read"
 const DEFAULT_BATCH_SIZE = "50"
+const OPTIONS_TAB = "general"
+const INSTRUCTION_TAB = "easy-read-prompt"
 
 export function EasyReadSettings({
   bookLabel,
+  tab = OPTIONS_TAB,
 }: {
   bookLabel: string
   headerTarget?: HTMLDivElement | null
@@ -29,8 +43,15 @@ export function EasyReadSettings({
   const [promptName, setPromptName] = useState(DEFAULT_PROMPT)
   const [batchSize, setBatchSize] = useState(DEFAULT_BATCH_SIZE)
 
+  const dialog = useSettingsDialog()
+
+  // Track which levels the user touched (the model and attempts sit on the instruction level).
+  const { markedTabs, markTab, resetMarkedTabs } = useDirtyTabTracker()
   const [dirty, setDirty] = useState<Record<string, boolean>>({})
-  const markDirty = (field: string) => setDirty((prev) => ({ ...prev, [field]: true }))
+  const markDirty = (field: string) => {
+    setDirty((prev) => ({ ...prev, [field]: true }))
+    markTab(tab)
+  }
 
   const merged = activeConfigData?.merged as Record<string, unknown> | undefined
   const easyRead = useStepConfig(merged, "easy_read", markDirty)
@@ -80,66 +101,106 @@ export function EasyReadSettings({
     await updateConfig.mutateAsync({ label: bookLabel, config: buildOverrides() })
     setDirty({})
     setPromptDraft(null)
+    resetMarkedTabs()
   }
 
   const isDirty = Object.keys(dirty).length > 0 || promptDraft != null
+  const dirtyTabs = [...markedTabs, ...(promptDraft != null ? [dialog ? INSTRUCTION_TAB : OPTIONS_TAB] : [])].filter(
+    (tabKey, index, all) => all.indexOf(tabKey) === index,
+  )
   useStageSettingsBar({
     stage: "easy-read",
     bookLabel,
     dirty: isDirty,
-    dirtyTabs: isDirty ? ["general"] : [],
+    dirtyTabs,
     saving: updateConfig.isPending,
     save,
     showSaveOnly: true,
   })
 
   const selectedPrompt = promptName.trim() || DEFAULT_PROMPT
+  const instructionName = t`Easy Read writing`
+  const instructionHelp = t`Rewrites each text in Easy Read.`
+
+  // Outside the settings dialog (the older settings page) there is one tab: options and
+  // the instruction stay on one page, as before.
+  const showOptions = tab === OPTIONS_TAB
+  const showInstruction = dialog ? tab === INSTRUCTION_TAB : true
 
   return (
-    <div className="h-full w-full">
-      <div className="border-b px-4 py-3">
-        <div className="grid gap-3 md:grid-cols-[minmax(180px,260px)_auto] md:items-end">
-          <div id={STEP_SETTINGS_ANCHORS.easyReadTemplate} className="scroll-mt-6">
-            <Label className="text-xs">{t`Prompt template`}</Label>
-            <Input
-              value={promptName}
-              onChange={(event) => {
-                setPromptName(event.target.value)
-                markDirty("easy_read")
-              }}
-              placeholder={DEFAULT_PROMPT}
-              className="mt-1 text-xs"
-            />
-          </div>
-          <div id={STEP_SETTINGS_ANCHORS.easyReadBatchSize} className="scroll-mt-6">
-            <Label className="text-xs">{t`Batch size`}</Label>
-            <Input
-              type="number"
-              min={1}
+    <div className={dialog ? "h-full" : "flex h-full flex-col gap-6 p-4"}>
+      {showOptions && (
+        <SettingsGroups>
+          <SettingsGroup title={t`Easy Read`}>
+            <NumberRow
+              id={STEP_SETTINGS_ANCHORS.easyReadBatchSize}
+              label={t`Texts per request`}
+              help={t`How many texts the AI rewrites at once.`}
               value={batchSize}
-              onChange={(event) => {
-                setBatchSize(event.target.value)
+              onChange={(value) => {
+                setBatchSize(value)
                 markDirty("easy_read")
               }}
+              min={1}
               placeholder={DEFAULT_BATCH_SIZE}
-              className="mt-1 w-24 text-xs"
             />
-          </div>
-        </div>
-      </div>
+            <SettingsRow
+              id={STEP_SETTINGS_ANCHORS.easyReadTemplate}
+              label={t`Instruction to use`}
+              help={t`Pick another instruction file if your project has one.`}
+              control={(ids) => (
+                <Input
+                  id={ids.controlId}
+                  value={promptName}
+                  onChange={(event) => {
+                    setPromptName(event.target.value)
+                    markDirty("easy_read")
+                  }}
+                  placeholder={DEFAULT_PROMPT}
+                  aria-describedby={ids.helpId}
+                  className={cn(SD_INPUT, "w-60")}
+                />
+              )}
+            />
+          </SettingsGroup>
+          {dialog && (
+            <SettingsGroup title={t`AI instructions`} note={t`What the AI is told at each part`}>
+              <OpenRow
+                tab={INSTRUCTION_TAB}
+                label={instructionName}
+                help={instructionHelp}
+                pill={
+                  <InstructionPill
+                    promptName={selectedPrompt}
+                    bookLabel={bookLabel}
+                    model={easyRead.model}
+                    draft={promptDraft}
+                  />
+                }
+              />
+            </SettingsGroup>
+          )}
+        </SettingsGroups>
+      )}
 
-      <PromptViewer
-        promptName={selectedPrompt}
-        bookLabel={bookLabel}
-        title={t`Easy Read Prompt`}
-        description={t`The prompt template used to generate editable Easy Read text blocks.`}
-        draft={promptDraft}
-        model={easyRead.model}
-        onModelChange={easyRead.onModelChange}
-        maxRetries={easyRead.maxRetries}
-        onMaxRetriesChange={easyRead.onMaxRetriesChange}
-        onContentChange={(content, modelId) => setPromptDraft(toPromptDraft(content, modelId))}
-      />
+      {showInstruction && (
+        <div className={dialog ? "h-full" : "min-h-0 flex-1"}>
+          <InstructionView
+            name={instructionName}
+            help={dialog ? undefined : instructionHelp}
+            promptName={selectedPrompt}
+            bookLabel={bookLabel}
+            title={instructionName}
+            description={instructionHelp}
+            draft={promptDraft}
+            model={easyRead.model}
+            onModelChange={easyRead.onModelChange}
+            maxRetries={easyRead.maxRetries}
+            onMaxRetriesChange={easyRead.onMaxRetriesChange}
+            onContentChange={(content, modelId) => setPromptDraft(toPromptDraft(content, modelId))}
+          />
+        </div>
+      )}
     </div>
   )
 }

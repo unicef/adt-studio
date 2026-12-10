@@ -94,19 +94,6 @@ export function TextTile({ text, chip, mark, band, lines = 3, className }: { tex
   )
 }
 
-/** A dashed stage-coloured slot: something the stage will add (a quiz, a part). */
-export function SlotTile({ icon, label, sub, className }: { icon?: ReactNode; label: ReactNode; sub?: ReactNode; className?: string }) {
-  return (
-    <div className={cn("nr-dashed grid size-full min-h-0 place-items-center overflow-hidden rounded-[0.6em] p-[0.4em] text-center", className)}>
-      <span className="flex flex-col items-center gap-[0.25em]">
-        <span className="text-[color:var(--nr-ink)]">{icon}</span>
-        <span className="text-[0.95em] font-semibold text-[color:var(--nr-ink)]">{label}</span>
-        {sub && <span className="text-[0.8em] text-muted-foreground">{sub}</span>}
-      </span>
-    </div>
-  )
-}
-
 /** "+12 more" at the end of a strip that does not fit every item. */
 export function MoreTile({ count }: { count: number }) {
   return (

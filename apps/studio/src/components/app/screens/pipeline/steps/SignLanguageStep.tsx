@@ -14,9 +14,7 @@ import { RemoveAllDialog } from "./sign-language/RemoveAllDialog"
 import { SectionTools } from "./sign-language/SectionTools"
 import { SignLanguageHeaderActions } from "./sign-language/SignLanguageHeaderActions"
 import { SignLanguageManage } from "./sign-language/SignLanguageManage"
-import { VideoFilterEmpty } from "./sign-language/VideoFilterEmpty"
 import { NoMatches } from "./shared/list/NoMatches"
-import { useVariant } from "@/components/app/lab/variants"
 import { VideoGrid } from "./sign-language/VideoGrid"
 import { VideoPlayerDialog } from "./sign-language/VideoPlayerDialog"
 import { ALL_VIDEOS, NOT_PLACED, useSignLanguageModel, type VideoFilter } from "./sign-language/useSignLanguageModel"
@@ -30,7 +28,6 @@ import { SignLanguageResults } from "./sign-language/results/SignLanguageResults
 export function SignLanguageStep(props: StepProps) {
   const { label, plugin, pages } = props
   const { t } = useLingui()
-  const failview = useVariant("failview")
   const model = useSignLanguageModel(label, pages)
   const { videos, sections, covered, total } = model
   const remove = useDeleteSignLanguageVideo(label)
@@ -208,17 +205,13 @@ export function SignLanguageStep(props: StepProps) {
         {actionError && <ProblemNotice level="blocked" icon={TriangleAlert} title={actionError.title} body={actionError.error.message} />}
 
         {shown.length === 0 && pendingShown.length === 0 ? (
-          failview === "current" ? (
-            <VideoFilterEmpty filter={filter} onShowAll={() => setFilter(ALL_VIDEOS)} />
-          ) : (
-            <NoMatches
+<NoMatches
               noun={t`videos`}
               total={videos.length}
               reason={filter === NOT_PLACED ? t`Every video is on a page.` : t`No videos on page ${filter} any more.`}
               onClear={() => setFilter(ALL_VIDEOS)}
               clearLabel={t`Show all videos`}
             />
-          )
         ) : (
           <VideoGrid
             label={label}

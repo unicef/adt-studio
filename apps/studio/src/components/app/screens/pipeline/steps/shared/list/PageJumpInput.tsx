@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react"
 import { CornerDownLeft } from "lucide-react"
 import { useLingui } from "@lingui/react/macro"
+import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import { findPageByNumber } from "./pageJump"
 
@@ -9,11 +10,14 @@ export function PageJumpInput<P extends { pageId: string; pageNumber: number }>(
   onJump,
   current = null,
   className,
+  notFound,
 }: {
   pages: readonly P[]
   onJump: (page: P) => void
   current?: number | null
   className?: string
+  /** The note when no page has that number (defaults to the picture lists' wording). */
+  notFound?: (value: string) => string
 }) {
   const { t } = useLingui()
   const [value, setValue] = useState("")
@@ -40,7 +44,7 @@ export function PageJumpInput<P extends { pageId: string; pageNumber: number }>(
 
   return (
     <div className={cn("relative flex items-center", className)}>
-      <input
+      <Input
         type="text"
         inputMode="numeric"
         value={value}
@@ -56,16 +60,17 @@ export function PageJumpInput<P extends { pageId: string; pageNumber: number }>(
         aria-label={t`Go to page number`}
         aria-describedby={missing ? noteId : undefined}
         aria-invalid={missing ? true : undefined}
-        className="h-9 w-[120px] rounded-[10px] border bg-background pl-2.5 pr-7 text-[12px] text-foreground transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/30"
+        wrapperClassName="w-[120px]"
+        appendIcon={<CornerDownLeft aria-hidden className="pointer-events-none size-3 text-muted-foreground" />}
+        className="h-9 rounded-[10px] pr-7 pl-2.5 text-[12px] transition-[border-color,box-shadow] duration-150 focus-visible:border-ring focus-visible:ring-ring/30 focus-visible:ring-offset-0 md:text-[12px]"
       />
-      <CornerDownLeft aria-hidden className="pointer-events-none absolute right-2 size-3 text-muted-foreground" />
       {missing && (
         <p
           id={noteId}
           role="status"
           className="absolute right-0 top-full z-10 mt-1 whitespace-nowrap rounded-md border bg-popover px-2 py-1 text-[11.5px] text-foreground shadow-sm animate-in fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none"
         >
-          {t`Page ${missing} has no images here.`}
+          {notFound ? notFound(missing) : t`Page ${missing} has no images here.`}
         </p>
       )}
     </div>

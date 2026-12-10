@@ -11,8 +11,8 @@ export type RailThumbSource =
 /** One row of the rail, for every stage and Storyboard (§2.1). */
 export interface RailEntry {
   key: string
-  /** item = no page thumbnail: a quiz in Storyboard, a language, a check. */
-  kind: "page" | "item"
+  /** item = no page thumbnail: a quiz in Storyboard, a language, a check. caption = a group heading ("To check · 2"). */
+  kind: "page" | "item" | "caption"
   title: string
   pageNumber?: number
   thumb?: RailThumbSource
@@ -27,6 +27,10 @@ export interface RailEntry {
   /** Words for the state, when the stage has its own ("Describing…", "Not described"). */
   stateLabel?: string
   leftOut?: boolean
+  /** Extract page view: the page has pictures to check, or they are all checked. */
+  check?: "look" | "done"
+  /** Shown faded (Extract: the pages outside "To check"). */
+  dim?: boolean
   edited?: boolean
   flags?: { icon: LucideIcon; label: string }[]
   /** Free-form marks a stage passed before this model existed (kept for the old entries). */
@@ -49,6 +53,7 @@ export interface RailFilterDef {
 
 export function matchesNeedle(entry: RailEntry, needle: string): boolean {
   if (!needle) return true
+  if (entry.kind === "caption") return false
   if (/^\d+$/.test(needle)) return entry.pageNumber != null && String(entry.pageNumber).startsWith(needle)
   const haystack = (entry.searchText ?? entry.text ?? "").toLowerCase()
   if (entry.kind === "item" && entry.quiz) return haystack.includes(needle)
@@ -91,6 +96,7 @@ export function typeAheadIndex(entries: readonly RailEntry[], typed: string, fro
   for (let step = 0; step < n; step++) {
     const index = (from + step) % n
     const entry = entries[index]
+    if (entry.kind === "caption") continue
     if (/^\d+$/.test(needle) ? entry.pageNumber != null && String(entry.pageNumber) === needle : entry.title.toLowerCase().startsWith(needle)) return index
   }
   if (/^\d+$/.test(needle)) {

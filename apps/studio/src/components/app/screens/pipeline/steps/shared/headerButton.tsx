@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils"
 
 export const HEADER_BUTTON = cn(
   "flex h-9 items-center gap-2 rounded-[10px] border bg-card text-[12.5px] font-semibold shadow-sm",
-  "transition-[background-color,box-shadow,transform,border-color,opacity] duration-150 ease-out motion-reduce:transition-none",
+  "transition-[background-color,box-shadow,transform,translate,scale,border-color,opacity] duration-150 ease-out motion-reduce:transition-none",
   "hover:-translate-y-px hover:border-[color-mix(in_srgb,var(--chrome-hex)_40%,transparent)] hover:shadow-md active:translate-y-0 active:scale-[0.98]",
   "disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none",
   "outline-none focus-visible:border-[color-mix(in_srgb,var(--chrome-hex)_55%,transparent)] focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--chrome-hex)_45%,transparent)] focus-visible:ring-offset-2 focus-visible:ring-offset-background",

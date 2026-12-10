@@ -5,7 +5,7 @@ import { Rail } from "./Rail"
 import { RailShell } from "./RailShell"
 import { StageRailLoading } from "./StageRail"
 
-/** Storyboard's rail while the app boots (lab `railview` a/b): the same shell, head tabs, search and filter line. */
+/** Storyboard's rail while the app boots: the same shell, head tabs, search and filter line. */
 export function StoryboardRailBoot({ label, hex, ratio }: { label: string; hex: string; ratio: number }) {
   const { t } = useLingui()
   const idBase = useId()
@@ -47,7 +47,7 @@ export function StoryboardRailBoot({ label, hex, ratio }: { label: string; hex: 
   )
 }
 
-/** A stage's rail while the app boots (lab `railview` a/b). */
+/** A stage's rail while the app boots. */
 export function StageRailBoot({ label, slug, hex, ratio }: { label: string; slug: string; hex: string; ratio: number }) {
   return (
     <RailShell hex={hex}>

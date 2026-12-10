@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useId, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { ChevronDown, Loader2, Plus, RotateCcw, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -17,18 +17,23 @@ import {
   useBookFonts,
 } from "@/hooks/use-book-fonts"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
+import { plural } from "@lingui/core/macro"
 import { useLingui } from "@lingui/react/macro"
 import { Trans } from "@lingui/react/macro"
 import { FontPreviewStyles, GooglePreviewLink } from "./fonts/FontPreviewAssets"
 import { CurrentFontCard } from "./fonts/CurrentFontCard"
 import { AddFontDialog } from "./fonts/AddFontDialog"
 import { AttachedFontsList } from "./fonts/AttachedFontsList"
-import { TypographySettings } from "./TypographySettings"
+import { LevelIntro } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/SettingsRow"
+import { useLevelHeading, useSettingsDialog } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/dialogContext"
 
 const ANALYZE_POLL_MS = 3000
 
+/** Fonts, one level down in Storyboard settings. Font changes apply at once (no Save). */
 export function FontSettings({ bookLabel }: { bookLabel: string }) {
   const { t } = useLingui()
+  const dialog = useSettingsDialog()
+  const attachedId = useId()
   const navigate = useNavigate()
   const { apiKey } = useApiKey()
   const hasStructuredTextProvider = useBookStructuredTextAvailability(bookLabel)
@@ -97,24 +102,22 @@ export function FontSettings({ bookLabel }: { bookLabel: string }) {
     })
   }
 
+  const count = t`${plural(fonts.length, { one: "# font", other: "# fonts" })}`
+  useLevelHeading(t`Fonts`, t`${dialog?.stepName ?? ""} · ${count}`)
+
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="flex flex-col gap-6">
       <FontPreviewStyles label={bookLabel} fonts={fonts} />
       <GooglePreviewLink current={data?.current} fonts={fonts} />
 
-      <div>
-        <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1.5">
-          <Trans>Book Fonts</Trans>
-        </h3>
-        <p className="text-xs text-muted-foreground">
-          <Trans>
-            Attach font files or pick Google Fonts for this book. The AI assigns where each font
-            is used (headings, body text, captions…) and the fonts are embedded in the final
-            bundle so it works offline. Google Fonts are downloaded when extraction runs. Make
-            sure you have the right to embed any uploaded font.
-          </Trans>
-        </p>
-      </div>
+      <LevelIntro>
+        <Trans>
+          Attach font files or pick Google Fonts for this book. The AI assigns where each font
+          is used (headings, body text, captions…) and the fonts are embedded in the final
+          bundle so it works offline. Google Fonts are downloaded when extraction runs. Make
+          sure you have the right to embed any uploaded font.
+        </Trans>
+      </LevelIntro>
 
       {data?.current && <CurrentFontCard current={data.current} />}
 
@@ -152,55 +155,54 @@ export function FontSettings({ bookLabel }: { bookLabel: string }) {
         </DialogContent>
       </Dialog>
 
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+      <section aria-labelledby={attachedId} className="flex flex-col gap-2">
+        <div className="flex items-center gap-2 px-1">
+          <h3 id={attachedId} className="min-w-0 flex-1 text-[13px] font-semibold text-muted-foreground">
             <Trans>Attached fonts</Trans>
-            {fonts.length > 0 && (
-              <span className="ml-1.5 text-muted-foreground/70">({fonts.length})</span>
+          </h3>
+          <Button
+            variant="ghost"
+            size="compact"
+            className="text-[13px]"
+            disabled={fixedLayout || applyFont.isPending}
+            onClick={() => {
+              clearMessages()
+              setResetOpen(true)
+            }}
+          >
+            {applyFont.isPending ? (
+              <Loader2 className="animate-spin" aria-hidden="true" />
+            ) : (
+              <RotateCcw aria-hidden="true" />
             )}
-          </h4>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={fixedLayout || applyFont.isPending}
-              onClick={() => {
-                clearMessages()
-                setResetOpen(true)
-              }}
-            >
-              {applyFont.isPending ? (
-                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <RotateCcw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              {t`Reset fonts`}
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                clearMessages()
-                setAddOpen(true)
-              }}
-            >
-              <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-              {t`Add new font`}
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleAnalyze}
-              disabled={!hasStructuredTextProvider || fonts.length === 0 || analyzeFonts.isPending || analyzing}
-            >
-              {analyzing || analyzeFonts.isPending ? (
-                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <Sparkles className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              {analyzing ? t`Analyzing...` : t`Analyze with AI`}
-            </Button>
-          </div>
+            {t`Reset fonts`}
+          </Button>
+          <Button
+            variant="outline"
+            size="compact"
+            className="text-[13px]"
+            onClick={() => {
+              clearMessages()
+              setAddOpen(true)
+            }}
+          >
+            <Plus aria-hidden="true" />
+            {t`Add new font`}
+          </Button>
+          <Button
+            variant="outline"
+            size="compact"
+            className="text-[13px]"
+            onClick={handleAnalyze}
+            disabled={!hasStructuredTextProvider || fonts.length === 0 || analyzeFonts.isPending || analyzing}
+          >
+            {analyzing || analyzeFonts.isPending ? (
+              <Loader2 className="animate-spin" aria-hidden="true" />
+            ) : (
+              <Sparkles aria-hidden="true" />
+            )}
+            {analyzing ? t`Analyzing...` : t`Analyze with AI`}
+          </Button>
         </div>
 
         <AttachedFontsList
@@ -211,11 +213,11 @@ export function FontSettings({ bookLabel }: { bookLabel: string }) {
           onError={showError}
           onApplied={showApplied}
         />
-      </div>
+      </section>
 
       {assignment && (
-        <details className="rounded-lg border bg-muted/40 group">
-          <summary className="flex cursor-pointer items-center gap-2 p-3 text-xs font-medium text-muted-foreground uppercase tracking-wider select-none">
+        <details className="group rounded-xl border">
+          <summary className="flex cursor-pointer items-center gap-2 px-5 py-3.5 text-[13px] font-semibold text-muted-foreground select-none">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <Trans>AI analysis reasoning</Trans>
             <ChevronDown
@@ -223,23 +225,20 @@ export function FontSettings({ bookLabel }: { bookLabel: string }) {
               aria-hidden="true"
             />
           </summary>
-          <p className="px-3 pb-3 text-xs text-muted-foreground whitespace-pre-wrap">
+          <p className="px-5 pb-4 text-[13px] text-muted-foreground whitespace-pre-wrap">
             {assignment.reasoning}
           </p>
         </details>
       )}
 
       {fonts.length > 0 && (
-        <p className="text-xs text-muted-foreground">
+        <p className="px-1 text-[13px] text-muted-foreground">
           <Trans>
             Changing fonts affects how pages are rendered — re-run Storyboard and Export to apply
             the new fonts.
           </Trans>
         </p>
       )}
-
-      {/* key by book so editor state resets on book change (no cross-book leak) */}
-      <TypographySettings key={bookLabel} bookLabel={bookLabel} />
     </div>
   )
 }

@@ -11,8 +11,10 @@ import { NrCanvas, type NrConcept } from "../NrCanvas"
 import { Ghost } from "../parts/Ghost"
 import { NrCount } from "../parts/Headline"
 import { Chip } from "../parts/Tags"
-import { Band, TextTile } from "../parts/Tiles"
-import { FootLine, PictureTextBody, pageImage, stageHex, isStorySection, RATIO, EM, TEXT_BOARD_RATIO } from "./shared"
+import { TextTile } from "../parts/Tiles"
+import { FootLine, PictureTextBody, pageImage, stageHex, isStorySection, RATIO, EM, TEXT_BOARD_RATIO, useHeroPicture } from "./shared"
+import { ControlCallout, ReaderAside, ReaderDevice, ReaderPage, ReaderSwitch } from "../parts/ReaderDevice"
+import { useBook } from "@/hooks/use-books"
 
 const MAX_WORDS = 60
 
@@ -45,6 +47,8 @@ export function EasyReadNrCanvas({ bookLabel, concept }: { bookLabel: string; co
   const items = useFrozen(pickedItems, run.on && pickedItems.length > 0)
   const heroText = hero?.textPreview ?? ""
   const heroHasPicture = (kept.pages.find((page) => page.pageId === hero?.pageId)?.imageCount ?? 0) > 0
+  const heroPicture = useHeroPicture(bookLabel, hero?.pageId)
+  const { data: book } = useBook(bookLabel)
   const ghostLines = hero ? Math.min(9, Math.max(2, Math.round(splitSentences(heroText).length * 1.5))) : 3
 
   const promise = (
@@ -99,6 +103,32 @@ export function EasyReadNrCanvas({ bookLabel, concept }: { bookLabel: string; co
     },
     items,
     count: kept.isPending ? null : items.length,
+    showcase: {
+      kind: "reader",
+      stage: ({ width, height }) => (
+        <ReaderDevice
+          width={width}
+          height={height}
+          title={book?.title || bookLabel}
+          note={hero && t`Page ${hero.pageNumber} of your book, as readers will see it`}
+          bar={<ReaderSwitch label={t`Easy Read`} on={false} />}
+        >
+          <ControlCallout>
+            <Trans>Readers turn this on to read each paragraph in simpler words.</Trans>
+          </ControlCallout>
+          <ReaderPage picture={heroHasPicture && heroPicture.hasPicture !== false} src={heroPicture.srcFor(Math.round(width * 0.5))}>
+            <p dir="auto" className="line-clamp-[8] text-[1.45em] leading-[1.55] text-zinc-900">
+              {heroText}
+            </p>
+          </ReaderPage>
+        </ReaderDevice>
+      ),
+      aside: (
+        <ReaderAside title={<Trans>Readers can switch any page to simpler words.</Trans>}>
+          <Trans>Shorter sentences, everyday words. You check each simpler paragraph next to the original before it goes out.</Trans>
+        </ReaderAside>
+      ),
+    },
     itemRatio: TEXT_BOARD_RATIO,
     tileKind: "text",
     restLabel: t`The rest of the text · ${items.length} more`,
@@ -106,14 +136,7 @@ export function EasyReadNrCanvas({ bookLabel, concept }: { bookLabel: string; co
       <TextTile
         text={item.textPreview}
         chip={t`p. ${item.pageNumber}`}
-        lines={where === "fill" ? 2 : where === "map" ? 4 : 3}
-        band={
-          where === "map" ? (
-            <Band>
-              <Ghost widths={[45]} />
-            </Band>
-          ) : undefined
-        }
+        lines={3}
       />
     ),
   }

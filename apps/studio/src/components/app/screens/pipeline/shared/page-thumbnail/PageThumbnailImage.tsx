@@ -25,6 +25,10 @@ export function PageThumbnailImage({
   const { src, srcSet } = pageThumbnailSources(label, pageId, cssWidth)
   const [state, setState] = useState<{ src: string; status: "loading" | "loaded" | "failed" }>({ src, status: "loading" })
   const status = state.src === src ? state.status : "loading"
+  // A new size of a picture already shown (S / M / L, a filter that resizes the cards): the browser keeps the old
+  // image on screen until the new one is decoded, so do not fade it out meanwhile (EP02).
+  const [shownPage, setShownPage] = useState<string | null>(null)
+  const hidden = status !== "loaded" && shownPage !== pageId
 
   if (status === "failed")
     return (
@@ -43,6 +47,7 @@ export function PageThumbnailImage({
       onLoad={(event) => {
         rememberLoadedThumbnail(label, pageId, event.currentTarget.currentSrc || src)
         setState({ src, status: "loaded" })
+        setShownPage(pageId)
         onSettled?.()
       }}
       onError={() => {
@@ -52,7 +57,7 @@ export function PageThumbnailImage({
       style={style}
       className={cn(
         "transition-opacity duration-200 ease-out motion-reduce:transition-none",
-        status !== "loaded" ? "opacity-0" : dimmed ? "opacity-60" : "opacity-100",
+        hidden ? "opacity-0" : dimmed ? "opacity-60" : "opacity-100",
         className,
       )}
     />

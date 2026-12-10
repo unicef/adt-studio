@@ -20,8 +20,6 @@ import { useApiKey } from "@/hooks/use-api-key"
 import { usePersistConfig } from "@/hooks/use-persist-config"
 import { useComposeBookContext } from "@/hooks/use-compose-book-context"
 import type { AmountKey } from "@/components/pipeline/stages/glossary/components/GlossaryPreview"
-import { useVariant } from "@/components/app/lab/variants"
-import { GlossaryCanvas } from "./book-canvas/GlossaryCanvas"
 import { GlossaryNrCanvas } from "./nr-canvas/stages/Glossary"
 import { AmountRow, AMOUNT_OPTIONS } from "@/components/pipeline/stages/glossary/components/AmountRow"
 import { SeedTermRow } from "@/components/pipeline/stages/glossary/components/SeedTermRow"
@@ -137,20 +135,11 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
     queueRun({ fromStage: "glossary", toStage: "glossary", apiKey })
   }
 
-  const pagesWall = useVariant("nrwall") === "pages"
-  const nrcanvas = useVariant("nrcanvas")
   const highlightTerms = useMemo(() => seedTerms.flatMap((term) => [term.word, ...(term.variations ?? [])]), [seedTerms])
-  const canvasNote =
-    amount === "concise"
-      ? t`The AI picks a few words a young reader may not know.`
-      : amount === "comprehensive"
-        ? t`The AI picks many words a young reader may not know.`
-        : t`The AI picks a good number of words a young reader may not know.`
-
   return (
     <StepLandingShell
       title={<Trans>Glossary</Trans>}
-      description={<Trans>Build a glossary of the words in the book a young reader may not know. Choose how many words to include, add your own, and tell the AI which words to include or skip.</Trans>}
+      description={<Trans>Pick how many words to explain. You can edit the list after the run.</Trans>}
       notice={status.hasError ? <RunErrorNotice label={bookLabel} stage="glossary" /> : undefined}
       beforeRun={beforeRun}
       bookLabel={bookLabel}
@@ -165,11 +154,7 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
       rerunLabel={<Trans>Re-run</Trans>}
       onRun={handleRun}
       canvas={
-        nrcanvas === "current" ? (
-          <GlossaryCanvas bookLabel={bookLabel} terms={highlightTerms} note={canvasNote} noteKey={amount} pagesWall={pagesWall} />
-        ) : (
-          <GlossaryNrCanvas bookLabel={bookLabel} concept={nrcanvas} terms={highlightTerms} amount={amount} />
-        )
+        <GlossaryNrCanvas bookLabel={bookLabel} concept="a" terms={highlightTerms} amount={amount} />
       }
     >
 
@@ -185,7 +170,7 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
       />
 
       <SettingsCard>
-        <SettingsField label={<span id={amountLabelId}><Trans>Amount</Trans></span>} suggest="glossary.amount">
+        <SettingsField label={<span id={amountLabelId}><Trans>How many words?</Trans></span>} suggest="glossary.amount">
           <div role="radiogroup" aria-labelledby={amountLabelId} className="flex flex-col gap-2">
             {AMOUNT_OPTIONS.map((opt) => (
               <AmountRow
@@ -201,7 +186,7 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
 
       <SettingsCard>
         <SettingsField
-          label={<Trans>Your own terms</Trans>}
+          label={<Trans>Words that must be in it (optional)</Trans>}
           labelAction={
             seedTerms.length > 0 ? (
               <Button
@@ -260,7 +245,7 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
 
       <SettingsCard>
         <SettingsField
-          label={<Trans>Custom instructions</Trans>}
+          label={<Trans>Notes for the AI (optional)</Trans>}
           hint={
             <Trans>
               Optional. Tell the AI which words to include or skip (e.g.

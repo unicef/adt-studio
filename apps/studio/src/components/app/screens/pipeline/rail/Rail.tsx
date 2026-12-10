@@ -1,25 +1,21 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { Grid2x2, Layers, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react"
+import { Layers, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { createPersistentStore } from "@/hooks/create-persistent-store"
-import { useVariant } from "@/components/app/lab/variants"
 import { cn } from "@/lib/utils"
-import { RailCell } from "./RailCell"
 import { RailFilterLine, type RailFilterOption } from "./RailFilterLine"
 import { RailList, type RailListLayout } from "./RailList"
 import { RailPreviewCard, type RailPreview } from "./RailPreviewCard"
-import { RailMiniRow, RailRow } from "./RailRow"
+import { RailCaption, RailMiniRow, RailRow } from "./RailRow"
 import { RailSearch } from "./RailSearch"
 import { RailSkeletonRows } from "./RailSkeleton"
 import { FILTER_ORDER, filterMatch, matchesNeedle, type RailEntry, type RailFilterKey } from "./railModel"
-import { MINI_ROW, MINI_THUMB, ROW_GAP, fitCells, fitRow, rowHeight, shotWidthFor, thumbBox } from "./railSizes"
+import { MINI_ROW, ROW_GAP, fitRow, miniThumb, rowHeight, shotWidthFor, thumbBox } from "./railSizes"
 import { useRailLayout } from "./useRailWidth"
 import { useRailState } from "./useRailState"
 import { useRailWords } from "./railWords"
 
-const columnsStore = createPersistentStore<1 | 2 | 3 | null>("adt.rail.columns", null, (value): value is 1 | 2 | 3 | null => value === null || value === 1 || value === 2 || value === 3)
 
 /** Set by the shell's overlay (narrow window): this copy of the rail is the full rail, whatever the layout says. */
 export const RailOverlayContext = createContext<{ full: boolean; onPicked?: () => void }>({ full: false })
@@ -103,12 +99,16 @@ function useLiveMessage() {
   return [message, say] as const
 }
 
+/** Group caption heights ("To check · 2"): one line in rows, two short lines in the strip. */
+const CAPTION_ROW = 30
+const CAPTION_MINI = 36
+
 const HEAD_BUTTON =
   "grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 
 /**
  * The one left rail (left-rail design §8.1): Storyboard's pages and every stage's page or item list, in two forms
- * and, by lab `railview`, two looks (a ★ Index rail rows / 72 px strip, b Contact sheet). Head, search and the
+ * (Index rail rows / 72 px strip). Head, search and the
  * filter line are drawn from the first frame in every state; rows never change height.
  */
 export function Rail(props: RailProps) {
@@ -138,11 +138,9 @@ export function Rail(props: RailProps) {
     className,
   } = props
   const { t } = useLingui()
-  const railview = useVariant("railview")
-  const mode: "a" | "b" = railview === "b" ? "b" : "a"
   const overlayCtx = useContext(RailOverlayContext)
-  const layout = useRailLayout(mode)
-  const mini = mode === "a" && layout.mini && !overlayCtx.full
+  const layout = useRailLayout()
+  const mini = layout.mini && !overlayCtx.full
   const embedded = form === "embedded"
   const state = useRailState(label, slug)
   const { stateWord, name, filterLabels } = useRailWords(storyboard)
@@ -161,6 +159,8 @@ export function Rail(props: RailProps) {
     const keys = members.current.keys
     const match = filterMatch(state.filter)
     return all.filter((entry) => {
+      // Group captions ("To check · 2") only head the unfiltered list.
+      if (entry.kind === "caption") return state.filter === "all" && (embedded || !needle)
       const hit = match(entry) && (embedded || matchesNeedle(entry, needle))
       if (hit) keys.add(entry.key)
       return keys.has(entry.key)
@@ -199,23 +199,17 @@ export function Rail(props: RailProps) {
   const landscape = ratio > 1.05
   const hasThumbs = all.some((entry) => entry.kind === "page" || !!entry.quiz) || (loading && slugHasThumbs(slug))
   const base = thumbBox(tier, landscape)
-  const scale = mode === "a" && !mini && hasThumbs ? fitRow(all.length || expectedCount || 0, listSize.height, base.h) : 1
-  const columnsPick = columnsStore.use()
+  const scale = !mini && hasThumbs ? fitRow(all.length || expectedCount || 0, listSize.height, base.h) : 1
   const railWidth = rootSize.width || layout.width
-  const cells = mode === "b" ? fitCells(all.length || expectedCount || 0, railWidth, listSize.height, ratio, columnsPick[0]) : null
   let listLayout: RailListLayout = "rows"
   let thumb = { w: Math.round(base.w * scale), h: Math.round(base.h * scale) }
   let row = hasThumbs ? rowHeight(thumb.h) : Math.round(tier.name * 1.3 + tier.text * 1.4 + 22)
   if (mini) {
     listLayout = "strip"
-    thumb = landscape ? MINI_THUMB.landscape : MINI_THUMB.portrait
+    thumb = miniThumb(ratio)
     row = MINI_ROW
-  } else if (cells && hasThumbs) {
-    listLayout = "grid"
-    thumb = { w: cells.cellWidth, h: cells.thumbHeight }
-    row = cells.cellHeight
   }
-  const pitch = row + (listLayout === "grid" ? 8 : ROW_GAP)
+  const pitch = row + ROW_GAP
   const shotWidth = shotWidthFor(thumb.w, typeof window === "undefined" ? 1 : window.devicePixelRatio)
   const padX = mini ? 6 : 10
 
@@ -223,6 +217,7 @@ export function Rail(props: RailProps) {
     "--rail-hex": hex,
     "--rt-w": `${thumb.w}px`,
     "--rt-h": `${thumb.h}px`,
+    "--rt-ratio": `${thumb.w / thumb.h}`,
     "--rail-name": `${tier.name}px`,
     "--rail-text": `${tier.text}px`,
   } as CSSProperties
@@ -286,8 +281,7 @@ export function Rail(props: RailProps) {
 
   // ── head ──
   const collapseButton =
-    mode === "a" ? (
-      mini ? (
+    mini ? (
         <button type="button" data-panel-toggle="rail-show" onClick={layout.expand} aria-label={t`Show the page list`} title={t`Show the page list`} className={HEAD_BUTTON}>
           <PanelLeftOpen className="size-4" />
         </button>
@@ -300,28 +294,11 @@ export function Rail(props: RailProps) {
           <PanelLeftClose className="size-4" />
         </button>
       )
-    ) : (
-      <button type="button" data-panel-toggle="rail-hide" onClick={layout.collapse} aria-label={t`Hide the page list`} title={t`Hide the page list`} className={HEAD_BUTTON}>
-        <PanelLeftClose className="size-4" />
-      </button>
-    )
   const countNode = loading ? (
     <span aria-hidden className="h-2.5 w-4 rounded bg-muted-foreground/20" />
   ) : (
     <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{pageTotal}</span>
   )
-  const columnsButton =
-    mode === "b" && !embedded ? (
-      <button
-        type="button"
-        onClick={() => columnsPick[1](((cells?.columns ?? 1) % 3) + 1 as 1 | 2 | 3)}
-        aria-label={t`Thumbnail size`}
-        title={t`Thumbnail size`}
-        className={HEAD_BUTTON}
-      >
-        <Grid2x2 className="size-3.5" />
-      </button>
-    ) : null
 
   let head: ReactNode
   if (mini) {
@@ -392,11 +369,10 @@ export function Rail(props: RailProps) {
             </>
           )}
           <span className="flex-1" />
-          {columnsButton}
         </div>
         {!panel && (
           <>
-            <div className="px-2.5 pt-0 pb-2">
+            <div className="px-3 pt-2.5 pb-2">
               <RailSearch
                 inputRef={searchRef}
                 query={state.query}
@@ -407,7 +383,7 @@ export function Rail(props: RailProps) {
                 disabled={loading}
               />
             </div>
-            <RailFilterLine className="mb-1.5 px-2" options={filterOptions} value={state.filter} onChange={state.setFilter} narrow={railWidth < 300} loading={loading} />
+            <RailFilterLine className="mb-1.5 px-2.5" options={filterOptions} value={state.filter} onChange={state.setFilter} narrow={railWidth < 300} loading={loading} />
           </>
         )}
       </>
@@ -442,7 +418,7 @@ export function Rail(props: RailProps) {
   let body: ReactNode
   if (loading) {
     const fit = Math.ceil((listSize.height || 600) / pitch) + 1
-    body = <RailSkeletonRows count={expectedCount ?? fit * (cells?.columns ?? 1)} pitch={pitch} rowHeight={row} layout={listLayout} columns={cells?.columns} padX={padX} />
+    body = <RailSkeletonRows count={expectedCount ?? fit} pitch={pitch} rowHeight={row} layout={listLayout} padX={padX} />
   } else if (shown.length === 0 && (needle || state.filter !== "all")) {
     body = (
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-4 text-center">
@@ -503,7 +479,6 @@ export function Rail(props: RailProps) {
         <RailList
           entries={shown}
           layout={listLayout}
-          columns={cells?.columns}
           pitch={pitch}
           rowHeight={row}
           selectedKey={selectedKey}
@@ -518,10 +493,13 @@ export function Rail(props: RailProps) {
             if (preview && !preview.leaving) closePreview()
           }}
           ariaLabel={title}
-          track={mode === "a" && !mini}
+          // User pick (rail A "without those line markers"): no ticks in the scroll track; row marks and chips stay.
+          track={false}
           padX={padX}
           endLine={endLine}
+          sizeOf={(entry) => (entry.kind === "caption" ? (mini ? CAPTION_MINI : CAPTION_ROW) : null)}
           renderItem={(entry, { selected, focused, index }) => {
+            if (entry.kind === "caption") return <RailCaption entry={entry} mini={mini} />
             const itemProps = {
               entry,
               selected,
@@ -535,7 +513,6 @@ export function Rail(props: RailProps) {
               onClick: () => pick(entry.key),
             }
             if (listLayout === "strip") return <RailMiniRow {...itemProps} />
-            if (listLayout === "grid") return <RailCell {...itemProps} columns={cells?.columns ?? 1} />
             return <RailRow {...itemProps} />
           }}
         />
@@ -548,7 +525,7 @@ export function Rail(props: RailProps) {
       ref={rootRef}
       aria-label={t`Pages`}
       data-rail-form={form}
-      data-rail-mode={mini ? "mini" : mode}
+      data-rail-mode={mini ? "mini" : "rows"}
       style={style}
       className={cn("flex size-full min-h-0 min-w-0 flex-col", className)}
     >

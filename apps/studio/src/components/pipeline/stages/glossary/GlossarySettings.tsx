@@ -2,10 +2,11 @@ import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useUpdateBookConfig, useBookConfig } from "@/hooks/use-book-config"
 import { useActiveConfig } from "@/hooks/use-debug"
-import { PromptViewer, savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
+import { savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
 import { useStageSettingsBar } from "@/hooks/use-stage-settings-bar"
 import { useStepConfig } from "@/hooks/use-step-config"
 import { useLingui } from "@lingui/react/macro"
+import { InstructionView } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/InstructionView"
 
 export function GlossarySettings({ bookLabel }: { bookLabel: string; headerTarget?: HTMLDivElement | null; tab?: string }) {
   const { t } = useLingui()
@@ -55,13 +56,19 @@ export function GlossarySettings({ bookLabel }: { bookLabel: string; headerTarge
     showSaveOnly: true,
   })
 
+  const name = t`Glossary entries`
+  const help = t`Picks the words to explain and writes a simple definition for each.`
+
+  // Opens straight on its one AI instruction (no options level).
   return (
     <div className="h-full w-full">
-      <PromptViewer
+      <InstructionView
+        name={name}
+        help={help}
         promptName="glossary"
         bookLabel={bookLabel}
-        title={t`Glossary Prompt`}
-        description={t`The prompt template used to generate glossary terms from book content.`}
+        title={name}
+        description={help}
         draft={promptDraft}
         model={glossary.model}
         onModelChange={glossary.onModelChange}

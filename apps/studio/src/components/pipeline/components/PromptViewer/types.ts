@@ -25,6 +25,13 @@ export interface PromptViewerBaseProps {
   enabled?: boolean
   /** When true, the prompt is shown as a read-only preview (no editing). */
   readOnly?: boolean
+  /**
+   * "dialog": the step settings dialog layout (model bar on top, the editor fills the rest).
+   * Title, description and Reset move to the dialog's header and footer.
+   */
+  variant?: "page" | "dialog"
+  /** Dialog layout: the model select can't be changed (it follows another instruction's model). */
+  modelReadOnly?: boolean
 }
 
 export type PromptViewerProps =

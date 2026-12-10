@@ -3,7 +3,6 @@ import { Loader2 } from "lucide-react"
 import { useSectionScreenshot } from "@/hooks/use-pages"
 import { cn } from "@/lib/utils"
 import { ThumbSkeleton } from "./PageSkeleton"
-import { useVariant } from "@/components/app/lab/variants"
 import { PageThumbnailImage } from "@/components/app/screens/pipeline/shared/page-thumbnail/PageThumbnailImage"
 import { useRenderedWidth } from "@/components/app/screens/pipeline/shared/page-thumbnail/useRenderedWidth"
 
@@ -56,8 +55,7 @@ export function PageThumb({
   viewport = "mobile",
   shotWidth,
 }: PageThumbProps) {
-  const contentLoaders = useVariant("loaders") === "content"
-  const [ref, inView] = useInView<HTMLDivElement>(contentLoaders ? "800px" : "200px")
+  const [ref, inView] = useInView<HTMLDivElement>("800px")
   const [baseSettled, setBaseSettled] = useState(false)
   const screenshot = useSectionScreenshot(label, pageId, sectionIndex, {
     viewport,
@@ -66,7 +64,7 @@ export function PageThumb({
     enabled: inView && !pruned && (!layered || (baseSettled && !pending)),
   })
   const needsPdf = sectionIndex == null || pruned === true || pending === true || screenshot.isError
-  const awaitingShot = contentLoaders && !needsPdf && !screenshot.data
+  const awaitingShot = !needsPdf && !screenshot.data
   const renderedWidth = useRenderedWidth(ref, inView, fit)
   const showPdf = inView && renderedWidth > 0 && (needsPdf || awaitingShot)
 
@@ -124,7 +122,7 @@ export function PageThumb({
             label={label}
             pageId={pageId}
             cssWidth={renderedWidth}
-            dimmed={awaitingShot || !(contentLoaders && !pending && !pruned)}
+            dimmed={awaitingShot || pending || pruned}
             className={cn(
               "relative size-full object-center",
               fit === "contain" ? "bg-muted object-contain" : "object-cover",
@@ -137,15 +135,10 @@ export function PageThumb({
       )}
 
       {/* One loading language: the scan band means "being built"; a picture that is only loading pulses. */}
-      {pending && contentLoaders && (
+      {pending && (
         <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-transparent via-brand-400/35 to-transparent motion-safe:animate-scan" />
       )}
       {awaitingShot && !pending && <div aria-hidden className="pointer-events-none absolute inset-0 bg-muted/50 motion-safe:animate-pulse" />}
-      {pending && !contentLoaders && (
-        <div className="absolute inset-0 grid place-items-center bg-black/30">
-          <Loader2 className="size-4 animate-spin text-white" />
-        </div>
-      )}
     </div>
   )
 }

@@ -7,15 +7,10 @@ import { CanvasViewportControls } from "./canvas/CanvasViewportControls"
 import { StoryboardTools } from "./canvas/tools/StoryboardTools"
 import { RightPanel } from "./plugins/RightPanel"
 import { usePanelFit } from "./shared/panelFit"
-import { RAIL_WIDTH_CLASS } from "./shared/panelLayout"
 import { PageCanvas } from "./canvas/PageCanvas"
 import { QuizCanvas } from "./canvas/QuizCanvas"
-import { PagesRail } from "./rail/PagesRail"
-import { PagesRailEmpty } from "./rail/PagesRailEmpty"
 import { StoryboardLanding } from "./steps/landing/StoryboardLanding"
-import { StoryboardFillIn } from "./outcome/StoryboardFillIn"
 import { useRunHeld } from "./runs/view/useRunHold"
-import { SideRail } from "./rail/SideRail"
 import { RailShell } from "./rail/RailShell"
 import { StoryboardRail } from "./rail/StoryboardRail"
 import { useChromeRoot } from "@/components/app/lab/chrome"
@@ -26,7 +21,6 @@ import type { SectioningRun } from "./runs/useSectioningRun"
 import type { StoryboardRun } from "./runs/useStoryboardRun"
 import { useStoryboardRerun } from "./runs/useStoryboardRerun"
 import { useStoryboardStaleness } from "./runs/useStoryboardStaleness"
-import { StalePageChip } from "./canvas/stale/StaleNotices"
 import { StoryboardOutcomeFloat } from "./outcome/StoryboardOutcomeFloat"
 import { useStaleNotice } from "./canvas/stale/useStaleNotice"
 import { usePageRebuild } from "./runs/usePageRebuild"
@@ -37,9 +31,7 @@ import {
   useCanvasZoom,
 } from "./shared/workspacePrefs"
 import { STORYBOARD_HEX } from "./shared/plugins"
-import { useVariant } from "@/components/app/lab/variants"
 import { cn } from "@/lib/utils"
-import { useBookRun } from "@/hooks/use-book-run"
 import { CanvasEditingProvider } from "./canvas/editing/CanvasEditing"
 import { LayersTree } from "./canvas/editing/layers/LayersTree"
 import { CanvasSaveBar } from "./canvas/editing/CanvasSaveBar"
@@ -87,9 +79,6 @@ export function PipelineWorkspace({
   const [viewport, setViewport] = useCanvasViewport()
   const [zoom, setZoom] = useCanvasZoom()
   const chrome = useChromeRoot(STORYBOARD_HEX)
-  const contentLoaders = useVariant("loaders") === "content"
-  const failview = useVariant("failview")
-  const railview = useVariant("railview")
   const [railTab, setRailTab] = useState<RailTab>("pages")
   const storyboardRerun = useStoryboardRerun(label)
   const staleness = useStoryboardStaleness(label, state.pages)
@@ -146,7 +135,7 @@ export function PipelineWorkspace({
 
   const empty = !state.hasSections || !state.hasRendering
   const buildingFirstPages =
-    contentLoaders && state.hasSections && !state.hasRendering && storyboardActivity.isActive && state.pages.length > 0
+    state.hasSections && !state.hasRendering && storyboardActivity.isActive && state.pages.length > 0
   const showEmptyPanel = empty && !buildingFirstPages
   const phase: StoryboardPhase = state.hasSections ? "render" : "sections"
   const emptyRun = phase === "render" ? storyboardRun : sectioningRun
@@ -157,11 +146,10 @@ export function PipelineWorkspace({
       : storyboardActivity.isActive
         ? storyboardActivity
         : null
-  // Lab `runview`: "a" keeps the landing through the run (it turns live); "b" swaps in the Fill-in board.
+  // The landing stays through the run (it turns live).
   // A run view holds the screen after the run ends until the user presses a button.
-  const runview = useVariant("runview")
   const runHeld = useRunHeld("storyboard") !== null
-  const runViewOn = runview !== "current" && ((showEmptyPanel && storyboardActivity.isActive) || runHeld)
+  const runViewOn = ((showEmptyPanel && storyboardActivity.isActive) || runHeld)
   const showLanding = (showEmptyPanel && !foundationRunning) || runViewOn
 
   const editingPageId = empty || activeQuiz ? null : activePage?.pageId ?? null
@@ -215,18 +203,17 @@ export function PipelineWorkspace({
       {topChrome}
 
       {showLanding ? (
-        <div data-chrome="row" className="relative flex min-h-0 flex-1 pl-2!">
+        <div data-chrome="row" className="relative flex min-h-0 flex-1">
           <main id="pipeline-canvas" tabIndex={-1} aria-label={t`Storyboard`} className="flex min-h-0 min-w-0 flex-1 flex-col outline-none">
             <div data-chrome="center" className="relative flex min-h-0 flex-1 overflow-hidden">
-              {runViewOn && runview === "b" ? <StoryboardFillIn label={label} running={storyboardActivity.isActive} rerun={storyboardRerun} /> : <StoryboardLanding bookLabel={label} />}
+              <StoryboardLanding bookLabel={label} />
             </div>
           </main>
         </div>
       ) : (
       <div ref={rowRef} data-chrome="row" className="relative flex min-h-0 flex-1">
-        {/* Lab `railview` a/b: the one rail (left-rail design). Nothing to list yet = no rail (no fold, no width jump). */}
-        {railview !== "current" ? (
-          !showEmptyPanel && (
+        {/* The one rail (left-rail design). Nothing to list yet = no rail (no fold, no width jump). */}
+        {!showEmptyPanel && (
             <RailShell hex={STORYBOARD_HEX}>
               <StoryboardRail
                 label={label}
@@ -245,35 +232,7 @@ export function PipelineWorkspace({
                 layers={<LayersTree label={label} pageId={editingPageId} title={activePage ? t`Page ${activePage.pageNumber}` : undefined} sections={activePage?.sections ?? []} />}
               />
             </RailShell>
-          )
-        ) : (
-        <SideRail widthClass={RAIL_WIDTH_CLASS} empty={showEmptyPanel}>
-          {showEmptyPanel ? (
-            <PagesRailEmpty
-              pageCount={state.pages.length}
-              imageCount={state.imageCount}
-              extracting={extractActivity.isActive}
-            />
-          ) : (
-            <PagesRail
-              label={label}
-              pages={state.pages}
-              quizzes={quizzes}
-              activePageId={activePage?.pageId ?? null}
-              activeQuizIndex={activeQuiz?.quizIndex ?? null}
-              onSelect={selectPage}
-              onSelectQuiz={setSelectedQuizIndex}
-              storyboardRunning={storyboardActivity.isActive}
-              outdatedPageIds={staleness.outdatedPageIds}
-              rebuildingPageIds={pageRebuild.rebuilding}
-              tab={activeQuiz ? "pages" : railTab}
-              onTabChange={setRailTab}
-              layersDisabled={!!activeQuiz}
-              layers={<LayersTree label={label} pageId={editingPageId} title={activePage ? t`Page ${activePage.pageNumber}` : undefined} sections={activePage?.sections ?? []} />}
-            />
           )}
-        </SideRail>
-        )}
 
         <main id="pipeline-canvas" tabIndex={-1} aria-label={t`Page canvas`} className="flex min-h-0 min-w-0 flex-1 flex-col outline-none">
         <div
@@ -284,7 +243,7 @@ export function PipelineWorkspace({
           )}
         >
           {/* FE01: the outcome floats over the canvas from the moment it is known, whatever the page is doing. */}
-          {failview !== "current" && !showEmptyPanel && (
+          {!showEmptyPanel && (
             <StoryboardOutcomeFloat label={label} pages={state.pages} page={activeQuiz ? null : activePage} rerun={storyboardRerun} stale={staleNotice} />
           )}
           {showEmptyPanel ? (
@@ -323,7 +282,7 @@ export function PipelineWorkspace({
                       sectioning={sectioningRun}
                       storyboardRunning={storyboardActivity.isActive}
                       onOpenSectioning={() => onOpenStep("sectioning")}
-                      notice={failview === "current" && staleness.isStale ? <StalePageChip notice={staleNotice} /> : undefined}
+                      
                     />
                   )
                 )}

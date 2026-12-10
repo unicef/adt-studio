@@ -105,7 +105,7 @@ export const REVIEW_LABEL: Partial<Record<string, MessageDescriptor>> = {
   validation: msg`See what to fix`,
 }
 
-/** "Not described yet": the label of an item still waiting (Fill-in). */
+/** "Not described yet": the label of an item still waiting. */
 export const WAITING_LABEL: Partial<Record<string, MessageDescriptor>> = {
   extract: msg`Not read yet`,
   sectioning: msg`Not split yet`,

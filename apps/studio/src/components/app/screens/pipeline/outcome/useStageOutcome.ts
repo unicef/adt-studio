@@ -12,7 +12,6 @@ import { usePages } from "@/hooks/use-pages"
 import { useBookConfig } from "@/hooks/use-book-config"
 import { useBook } from "@/hooks/use-books"
 import { useBookStructuredTextAvailability } from "@/hooks/use-api-key"
-import { useVariant } from "@/components/app/lab/variants"
 import { useOptionalStageActivity, type RunStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { useStepPrereq } from "@/components/app/screens/pipeline/runs/useStepPrereq"
 import { isDockSlug } from "@/components/app/screens/pipeline/shared/dockSlugs"
@@ -61,7 +60,7 @@ export interface StageOutcomeOptions {
   error?: string | null
   failed?: boolean
   enabled?: boolean
-  /** Show the outcome whatever lab `failview` says (the results frame's status row always has it). */
+  /** Show the outcome (the results frame's status row always has it). */
   always?: boolean
   /** Read the outcome only (the left rail's marks): never announce it or move focus. */
   silent?: boolean
@@ -109,8 +108,7 @@ function upstreamDone(stage: string, stepState: (step: string) => string): boole
 export function useStageOutcome(options: StageOutcomeOptions): StageOutcomeResult {
   const { label, slug, hasOutput, outputEmpty = false, retry, onShowFailed, onOpenPage, failedItems, enabled = true } = options
   const { t, i18n } = useLingui()
-  const failview = useVariant("failview")
-  const on = enabled && (failview !== "current" || options.always === true)
+  const on = enabled
   const navigate = useNavigate()
   const nav = usePipelineNavigation(label)
   const { stageState, stepState } = useBookRun()
@@ -173,6 +171,7 @@ export function useStageOutcome(options: StageOutcomeOptions): StageOutcomeResul
               onClick: () => (upstream === "storyboard" ? nav.openWorkspace() : nav.openStep(upstream)),
             },
         then: !prereq.upstreamInFlight,
+        need: prereq.upstreamInFlight ? t`Waiting for ${upstreamLabel} to finish` : t`Run ${upstreamLabel} first`,
       })
     } else if (!ran && runnable && !hasAi) {
       // FE02: missing AI access comes first on a results screen too (a stopped or failed stage can't
@@ -190,6 +189,7 @@ export function useStageOutcome(options: StageOutcomeOptions): StageOutcomeResul
           onClick: () => void navigate({ to: "/pipeline/$label/settings/$section", params: { label, section: "api-keys" }, search: settingsLinkFrom(slug) }),
         },
         then: true,
+        need: t`Needs AI access first`,
       })
     }
 

@@ -2,8 +2,6 @@ import { useState, type ReactNode } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { useBookRun } from "@/hooks/use-book-run"
-import { useVariant } from "@/components/app/lab/variants"
-import { CollapsingRunStrip } from "../CollapsingRunStrip"
 import type { RunStageActivity } from "../useRunActivity"
 import { RunMeter } from "./RunMeter"
 import { RunFinishedRow } from "./RunFinished"
@@ -11,8 +9,7 @@ import { useResultLine } from "./useRunHold"
 import { useRunProgress } from "./useRunProgress"
 
 /**
- * The fixed 52 px status row of a results screen during a re-run (lab `runview` a/b; replaces
- * `CollapsingRunStrip`): the meter while the stage runs, then the finished row for a run this screen
+ * The fixed 52 px status row of a results screen during a re-run: the meter while the stage runs, then the finished row for a run this screen
  * watched, until the user leaves. `null` when there is nothing to say, so the screen's own next-step
  * card or notices show as today.
  */
@@ -41,10 +38,8 @@ export function useStatusRow(label: string, slug: string, activity: RunStageActi
   return { showing: null, node: null }
 }
 
-/** `CollapsingRunStrip` under lab `runview` "current"; the fixed status row under a / b. */
+/** The fixed status row of a results screen during a re-run. */
 export function RunStatusSlot({ label, slug, stage, outcome }: { label: string; slug: string; stage: RunStageActivity; outcome?: ReactNode }) {
-  const runRowOn = useVariant("runview") !== "current"
   const row = useStatusRow(label, slug, stage, outcome)
-  if (!runRowOn) return <CollapsingRunStrip stage={stage} outcome={outcome} />
   return <>{row.node}</>
 }

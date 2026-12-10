@@ -127,6 +127,17 @@
   }
 }
 
+/* not-run hands-on toys: the grab-dot breathes twice on a first visit (lab nrart hands) */
+@keyframes nr-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.25);
+  }
+}
+
 @keyframes ai-scan {
   0% {
     top: -33%;
@@ -919,7 +930,9 @@ body:has([data-pipeline-dock="shown"]) [data-sonner-toaster][data-y-position="bo
   padding: 8px 8px 8px 0;
   transition: padding-left 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
-[data-chrome-panels="arc"] [data-chrome="row"]:has([data-chrome="rail"][aria-hidden="true"]) {
+[data-chrome-panels="arc"] [data-chrome="row"]:has([data-chrome="rail"][aria-hidden="true"]),
+[data-chrome-panels="arc"] [data-chrome="row"]:not(:has([data-chrome="rail"])) {
+  /* No rail on the left (folded, or a screen without one such as a not-run landing): the frame keeps the same 8 px gutter as its other sides. */
   padding-left: 8px;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1024,6 +1037,11 @@ body:has([data-pipeline-dock="shown"]) [data-sonner-toaster][data-y-position="bo
 [data-chrome-panels="arc"] :is([data-chrome="rail"], [data-chrome="ai"]) {
   background: transparent;
 }
+/* The frame's own 1 px ring is the edge between the rail and the content: a rail border beside it ran straight past
+   the frame's rounded corners (a double line that stopped short of the curve). */
+[data-chrome-panels="arc"] [data-chrome="rail"] {
+  border-right-width: 0;
+}
 [data-chrome-panels="arc"] [data-chrome="rail"] aside,
 [data-chrome-panels="arc"] [data-chrome="ai"] > div {
   border-left-width: 0;
@@ -1114,7 +1132,7 @@ body:has([data-pipeline-dock="shown"]) [data-sonner-toaster][data-y-position="bo
   .landing-tile-in { animation: none !important; }
 }
 
-/* nr-canvas: not-run canvas concepts (lab `nrcanvas`, steps/landing/nr-canvas). `--nr-hex` is the stage colour. */
+/* nr-canvas: not-run canvas (steps/landing/nr-canvas). `--nr-hex` is the stage colour. */
 .nr-root {
   --nr-ink: color-mix(in oklab, var(--nr-hex) 82%, var(--foreground));
   --nr-pill: color-mix(in oklab, var(--nr-hex) 78%, black);

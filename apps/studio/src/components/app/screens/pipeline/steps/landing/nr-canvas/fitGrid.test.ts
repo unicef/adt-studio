@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { fitCols, mapLayout, spotlightLayout, stripFit, thumbBucket } from "./fitGrid"
+import { fitCols, spotlightLayout, stripFit, thumbBucket } from "./fitGrid"
 
 describe("fitCols", () => {
   it("picks the column count with the largest tile", () => {
@@ -65,19 +65,5 @@ describe("layouts depend only on the canvas size and the count", () => {
     const layout = spotlightLayout(800, 660, 10, 1)
     const used = layout.padT + layout.head.height + layout.gap + layout.hero.height + layout.gap + layout.strip.labelH + layout.strip.tileH + layout.padB
     expect(used).toBeCloseTo(660, 0)
-  })
-
-  it("book map fills every cell: items + lens + closing tile = rows × cols", () => {
-    for (const [W, H, n] of [[580, 630, 11], [800, 660, 11], [2080, 1384, 11], [3360, 2100, 26], [800, 660, 200]] as const) {
-      const layout = mapLayout(W, H, n, 1)
-      expect(layout.cells + layout.leftover).toBe(layout.fit.cols * layout.fit.rows)
-      expect(layout.fit.cols).toBeGreaterThanOrEqual(2)
-    }
-  })
-
-  it("book map with one item shows only the lens", () => {
-    const layout = mapLayout(800, 660, 1, 1)
-    expect(layout.lens).toBe(false)
-    expect(layout.cells).toBe(1)
   })
 })

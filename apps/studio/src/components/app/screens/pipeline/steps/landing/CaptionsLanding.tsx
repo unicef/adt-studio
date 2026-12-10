@@ -7,10 +7,7 @@ import { i18n as linguiI18n } from "@lingui/core"
 import type { MessageDescriptor } from "@lingui/core"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { StepLandingShell } from "./StepLandingShell"
-import { ImageWallCanvas } from "./book-canvas/ImageWallCanvas"
-import { CaptionsPagesWall } from "./book-canvas/CaptionsPagesWall"
 import { CaptionsNrCanvas } from "./nr-canvas/stages/Captions"
-import { useVariant } from "@/components/app/lab/variants"
 import { useLandingRunGate } from "./useLandingRunGate"
 import { RunErrorNotice } from "../shared/RunErrorNotice"
 import { PrereqGuard } from "@/components/pipeline/components/PrereqGuard"
@@ -50,9 +47,6 @@ export function CaptionsLanding({ bookLabel, beforeRun }: { bookLabel: string; b
     t`When describing images, mention any culturally specific objects, locations, or recurring characters by name.`,
   )
 
-  const pagesWall = useVariant("nrwall") === "pages"
-  const nrcanvas = useVariant("nrcanvas")
-  const showContext = useVariant("captile") !== "plain"
 
   const [gradeLevel, setGradeLevel] = useState<GradeLevelKey>("middle")
   const [userPrompt, setUserPrompt] = useState("")
@@ -111,14 +105,10 @@ export function CaptionsLanding({ bookLabel, beforeRun }: { bookLabel: string; b
   )
 
   const gradeLabel = gradeOptions.find((option) => option.value === gradeLevel)?.label
-  const canvasNote = gradeLabel
-    ? t`Each one gets a short description for ${gradeLabel.toLowerCase()} readers.`
-    : t`Each one gets a short description for screen readers.`
-
   return (
     <StepLandingShell
       title={getStageLabelI18n("captions")}
-      description={<Trans>Write a short description of every picture in the book, so screen readers and translations can tell readers what's in it.</Trans>}
+      description={<Trans>Pick the reading level for the descriptions.</Trans>}
       notice={status.hasError ? <RunErrorNotice label={bookLabel} stage="captions" /> : undefined}
       beforeRun={beforeRun}
       bookLabel={bookLabel}
@@ -132,13 +122,7 @@ export function CaptionsLanding({ bookLabel, beforeRun }: { bookLabel: string; b
       rerunLabel={<Trans>Re-run</Trans>}
       onRun={handleRun}
       canvas={
-        nrcanvas !== "current" ? (
-          <CaptionsNrCanvas bookLabel={bookLabel} concept={nrcanvas} gradeLevel={gradeLevel} gradeLabel={gradeLabel ?? ""} />
-        ) : pagesWall ? (
-          <CaptionsPagesWall bookLabel={bookLabel} note={canvasNote} noteKey={gradeLevel} />
-        ) : (
-          <ImageWallCanvas bookLabel={bookLabel} showContext={showContext} note={canvasNote} noteKey={gradeLevel} />
-        )
+        <CaptionsNrCanvas bookLabel={bookLabel} concept="a" gradeLevel={gradeLevel} gradeLabel={gradeLabel ?? ""} />
       }
     >
 

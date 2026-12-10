@@ -1,6 +1,7 @@
 import { isElectron } from "@/lib/utils"
 import type {
   AccessibilityAssessmentOutput,
+  SourcePdfPageLayout,
   BookDetail,
   BookFont,
   BookFontRole,
@@ -1121,6 +1122,10 @@ export const api = {
 
   getSourcePdfInfo: (label: string) =>
     request<{ pageCount: number }>(`/books/${label}/source-pdf/info`),
+
+  /** Where text and pictures sit on one source PDF page (no AI), for Extract's not-run mark-up. */
+  getSourcePdfLayout: (label: string, page: number) =>
+    request<SourcePdfPageLayout>(`/books/${label}/source-pdf/pages/${page}/layout`),
 
   getSpreadSuggestions: (label: string) =>
     request<{ suggestions: { lead: number; confidence: number }[] }>(

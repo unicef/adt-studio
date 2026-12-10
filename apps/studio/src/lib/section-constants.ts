@@ -141,3 +141,85 @@ export function getSectionTypeLabelMsg(value: string): MessageDescriptor | undef
 export function getSectionTypeDescMsg(value: string): MessageDescriptor | undefined {
   return SECTION_TYPE_DESC_MESSAGES[value]
 }
+
+// ── Friendly part kinds (Sectioning, design §1.2) ───────────────────────────────
+// What the user reads everywhere in the Sectioning stage (card, rail, kind menu, grid). The technical labels above
+// stay for Book settings; the key itself is shown in the kind menu's tooltip.
+
+const SECTION_TYPE_FRIENDLY: Record<string, MessageDescriptor> = {
+  text_only: msg`Text`,
+  text_and_single_image: msg`Text with one picture`,
+  text_and_images: msg`Text with pictures`,
+  images_only: msg`Pictures only`,
+  boxed_text: msg`Text in a box`,
+  front_cover: msg`Front cover`,
+  separator: msg`Chapter opener`,
+  table_of_contents: msg`Contents list`,
+  foreword: msg`Introduction`,
+  inside_cover: msg`Publisher details`,
+  credits: msg`Credits and thanks`,
+  back_cover: msg`Back cover`,
+  activity_multiple_choice: msg`Activity · Pick one answer`,
+  activity_multi_select: msg`Activity · Pick all that apply`,
+  activity_true_false: msg`Activity · True or false`,
+  activity_matching: msg`Activity · Match the pairs`,
+  activity_sorting: msg`Activity · Sort into groups`,
+  activity_ordering: msg`Activity · Put in order`,
+  activity_fill_in_the_blank: msg`Activity · Fill in the blanks`,
+  activity_fill_in_a_table: msg`Activity · Fill in a table`,
+  activity_underline_text: msg`Activity · Underline in the text`,
+  activity_open_ended_answer: msg`Activity · Write an answer`,
+  activity_other: msg`Activity · Another kind`,
+  other: msg`Not sure`,
+}
+
+const SECTION_TYPE_LINE: Record<string, MessageDescriptor> = {
+  text_only: msg`Reading text, no pictures.`,
+  text_and_single_image: msg`Text beside or under one picture.`,
+  text_and_images: msg`Text with two or more pictures.`,
+  images_only: msg`One or more pictures, no text to read.`,
+  boxed_text: msg`A tip, fact or note set apart in a box.`,
+  front_cover: msg`The book's cover.`,
+  separator: msg`A title page that starts a chapter or part.`,
+  table_of_contents: msg`The list of chapters and page numbers.`,
+  foreword: msg`A preface or note before the story.`,
+  inside_cover: msg`Copyright, ISBN, edition.`,
+  credits: msg`Who made the book, thanks, photo credits.`,
+  back_cover: msg`The last page of the book.`,
+  other: msg`The AI could not tell. Pick a kind.`,
+}
+
+/** The kind menu's three groups (design §1.2), in menu order; `other` closes the reading group. */
+export const PART_KIND_GROUPS = [
+  { id: "reading" as const, label: msg`Reading pages`, kinds: ["text_only", "text_and_single_image", "text_and_images", "images_only", "boxed_text", "other"] },
+  { id: "book" as const, label: msg`Book pages`, kinds: ["front_cover", "separator", "table_of_contents", "foreword", "inside_cover", "credits", "back_cover"] },
+  {
+    id: "activities" as const,
+    label: msg`Activities`,
+    kinds: [
+      "activity_multiple_choice",
+      "activity_multi_select",
+      "activity_true_false",
+      "activity_matching",
+      "activity_sorting",
+      "activity_ordering",
+      "activity_fill_in_the_blank",
+      "activity_fill_in_a_table",
+      "activity_underline_text",
+      "activity_open_ended_answer",
+      "activity_other",
+    ],
+  },
+] as const
+
+/** The friendly name of a part kind ("Chapter opener"); an unknown key falls back to its words. */
+export function getPartKindLabel(value: string): string {
+  const descriptor = SECTION_TYPE_FRIENDLY[value]
+  return descriptor ? i18n._(descriptor) : value.replace(/_/g, " ")
+}
+
+/** The kind menu's one line under a kind ("Copyright, ISBN, edition."); activities have none. */
+export function getPartKindLine(value: string): string | undefined {
+  const descriptor = SECTION_TYPE_LINE[value]
+  return descriptor ? i18n._(descriptor) : undefined
+}

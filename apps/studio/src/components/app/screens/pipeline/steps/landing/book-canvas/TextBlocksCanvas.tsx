@@ -1,9 +1,7 @@
 import { type CSSProperties, type ReactNode } from "react"
 import { plural } from "@lingui/core/macro"
 import { useLingui } from "@lingui/react/macro"
-import { useVariant } from "@/components/app/lab/variants"
 import { cn } from "@/lib/utils"
-import { BuiltPagesWall } from "./BuiltPagesWall"
 import { LANDING_TILE, LandingCanvasFrame, PAGE_CHIP, tileEntrance } from "./LandingCanvasFrame"
 import type { KeptSection } from "./useKeptSections"
 import type { TextBlock, TextBlocksData } from "./useTextBlocks"
@@ -75,7 +73,6 @@ export function EmptyText() {
 /**
  * The not-run canvas for stages that rework the book's text (Easy Read, Languages): each real text block
  * on the left, and a dashed slot per output on the right showing where the result will go.
- * With the `nrwall=pages` lab variant it shows the built pages wall instead, with a per-page badge.
  */
 export function TextBlocksCanvas({
   bookLabel,
@@ -98,7 +95,6 @@ export function TextBlocksCanvas({
   renderPageBadge?: (section: KeptSection) => ReactNode
 }) {
   const { t } = useLingui()
-  const wall = useVariant("nrwall")
   const empty = !data.isPending && data.total === 0
 
   if (empty) {
@@ -111,13 +107,6 @@ export function TextBlocksCanvas({
 
   const frameProps = data.isPending ? {} : { summary, note, noteKey }
 
-  if (wall === "pages") {
-    return (
-      <LandingCanvasFrame {...frameProps}>
-        <BuiltPagesWall bookLabel={bookLabel} sections={data.sections} renderBadge={renderPageBadge} />
-      </LandingCanvasFrame>
-    )
-  }
 
   const columnCount = Math.max(1, slots.length)
   const columns = rowColumns(columnCount)

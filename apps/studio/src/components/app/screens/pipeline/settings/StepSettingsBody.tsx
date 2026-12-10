@@ -10,11 +10,7 @@ import { SpeechSettings } from "@/components/pipeline/stages/speech/SpeechSettin
 import { StoryboardSettings } from "@/components/pipeline/stages/storyboard/StoryboardSettings"
 import { TocSettings } from "@/components/pipeline/stages/toc/TocSettings"
 import { ValidationSettings } from "@/components/pipeline/stages/ValidationSettings"
-import { StepLanding, hasStepLanding } from "@/components/app/screens/pipeline/steps/shared/StepLanding"
-import type { DockSlug } from "@/components/app/screens/pipeline/shared/plugins"
 import type { StepSettingsSlug } from "./slugs"
-import { useVariant } from "@/components/app/lab/variants"
-import { SettingsRerunBar } from "@/components/app/screens/pipeline/steps/setup/sectioning/SettingsRerunBar"
 
 export interface StepSettingsBodyProps {
   label: string
@@ -23,20 +19,6 @@ export interface StepSettingsBodyProps {
 }
 
 export function StepSettingsBody({ label, slug, tab }: StepSettingsBodyProps) {
-  // Lab `setupux` a/b: Extract and Sectioning settings end with the run-again bar (extract-sectioning design §2.7).
-  const plain = useVariant("setupux") !== "current"
-  if (plain && (slug === "extract" || slug === "sectioning") && tab !== "overview") {
-    return (
-      <>
-        {slug === "extract" ? <ExtractSettings bookLabel={label} tab={tab} /> : <SectioningSettings bookLabel={label} tab={tab} />}
-        <SettingsRerunBar label={label} slug={slug} />
-      </>
-    )
-  }
-  if (tab === "overview" && hasStepLanding(slug)) {
-    return <StepLanding label={label} slug={slug as DockSlug} />
-  }
-
   switch (slug) {
     case "extract":
       return <ExtractSettings bookLabel={label} tab={tab} />

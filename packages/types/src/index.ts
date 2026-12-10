@@ -548,3 +548,9 @@ export {
   ProviderCliLoginStatus,
   ProviderHealthResponse,
 } from "./ai-provider.js"
+
+export {
+  SourcePdfBlockKind,
+  SourcePdfBlock,
+  SourcePdfPageLayout,
+} from "./source-pdf-layout.js"

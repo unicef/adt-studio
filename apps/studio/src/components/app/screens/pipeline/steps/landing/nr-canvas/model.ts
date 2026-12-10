@@ -1,8 +1,9 @@
 import type { ReactNode } from "react"
 import type { TileKind } from "./geometry"
+import type { ToyAmount } from "./Toy"
 
-/** Where an item of "the rest of the book" is drawn: A's strip or rail, or a tile of B's map. */
-export type NrWhere = "strip" | "rail" | "map" | "fill"
+/** Where an item of "the rest of the book" is drawn: the Spotlight's strip or rail. */
+export type NrWhere = "strip" | "rail"
 
 export interface NrTileContext {
   where: NrWhere
@@ -52,7 +53,7 @@ export interface NrStageModel<T extends { key: string } = { key: string }> {
     emHMin?: number
     before: (ctx: NrHeroContext) => NrCardContent
     after: (ctx: NrHeroContext) => NrCardContent
-    /** The after card is a real result, not an example (lab `failview` nothing-found): solid outline. */
+    /** The after card is a real result, not an example (nothing found): solid outline. */
     afterPlain?: boolean
   }
   /** "The rest of the book": every item except the hero's. */
@@ -65,16 +66,81 @@ export interface NrStageModel<T extends { key: string } = { key: string }> {
   tileKind: TileKind
   restLabel: ReactNode
   renderItem: (item: T, ctx: NrTileContext) => ReactNode
-  /** Book map legend ("Written when you run"). */
-  legend?: ReactNode
-  /** The hero's own item, when it is one of the book's items (Fill-in lists it first). */
+  /** The hero's own item, when it is one of the book's items (run focus looks it up). */
   heroItem?: T
-  /** Every item in reading order for Fill-in, when the hero and the rest do not make the list. */
-  fillItems?: readonly T[]
-  /** Set while the stage runs or just ran (lab `runview` a/b): what changes on the same geometry. */
+  /** Set while the stage runs or just ran: what changes on the same geometry. */
   live?: NrLive<T>
-  /** Page ids whose items failed in the last run (lab `failview`): marked, never "done". */
+  /** Page ids whose items failed in the last run: marked, never "done". */
   failedKeys?: ReadonlySet<string>
+  /** Lab `nrart` showcase: one real page, marked up or as the reader sees it (falls back to the Spotlight). */
+  showcase?: NrShowcase<T>
+  /** Lab `nrart` hands-on: one real page with the step's one gesture (shown before a run; the showcase after). */
+  toy?: NrToy
+}
+
+/** Where the grab-dot rests (amount 0) and where its gesture ends (amount 1), in the toy box's px. */
+export interface NrToyTrack {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+}
+
+export interface NrToyContext {
+  width: number
+  height: number
+  dpr: number
+  /** The gesture: `amount` 0 at rest to 1 done; `put`/`animateTo`/`toggle` for toys that drive it themselves. */
+  toy: ToyAmount
+}
+
+/**
+ * Lab `nrart` "hands" (picked 10 Dec): the step's one gesture on one real page. Drag toys give a `track`
+ * and the shared dot rides it; tap toys draw their own `GrabDot`s and call `toy.toggle()`.
+ */
+export interface NrToy {
+  /** The data the page needs has arrived; until then the shared skeleton holds its place. */
+  ready: boolean
+  /** Short verb on the dot ("Pull apart"). */
+  verb: ReactNode
+  /** The slider's accessible name ("Pull page 6 apart to see its layers"). */
+  label: string
+  restText: string
+  doneText: string
+  track?: (width: number, height: number) => NrToyTrack
+  stage: (ctx: NrToyContext) => ReactNode
+  /** Caption before the gesture was played: how to play it. */
+  rest: ReactNode
+  /** Caption once played (stays): what it showed, with the real numbers. */
+  result: ReactNode
+  /** Width / height of the resting page, for the skeleton. */
+  pageRatio?: number
+}
+
+/** The box the showcase stage draws into, in CSS px. */
+export interface NrShowcaseContext {
+  width: number
+  height: number
+  dpr: number
+  /** The run has done the showcased item (or finished): marks turn solid, samples become results. */
+  done: boolean
+}
+
+/**
+ * Lab `nrart` "showcase" (not-run art decision, 10 Dec): the stage shows one real page — marked up for
+ * steps whose result the reader never sees (Extract, Sectioning, Accessibility check), or on a tablet as
+ * the reader will see it, with the step's feature switched on, for the rest. The page is the whole picture:
+ * no headline (screen readers still get it), no strip of the rest of the book.
+ */
+export interface NrShowcase<T> {
+  kind: "reader" | "markup"
+  stage: (ctx: NrShowcaseContext) => ReactNode
+  /** Reader kind: two or three short lines beside the tablet (what the reader gets, the settings in use). */
+  aside?: ReactNode
+  /** Width / height of the page the stage shows, for its loading placeholder (mark-up kind). */
+  pageRatio?: number
+  /** Whether the showcased item is done, when the stage knows better than `heroItem`. */
+  done?: boolean
 }
 
 /** The live layer of a model (running-states spec §3.2). Geometry never depends on it. */
@@ -86,8 +152,19 @@ export interface NrLive<T> {
   result?: (ctx: NrHeroContext) => NrCardContent | null
   /** Per-item stages: whether this item's own saved data says it is done. */
   itemDone?: (item: T) => boolean
-  /** "11 pictures described" (finished slot, Fill-in row, announcement). */
+  /** "11 pictures described" (finished slot, announcement). */
   finishedLine: string
-  /** "Not described yet" for Fill-in items still waiting. */
+  /** "Not described yet" for items still waiting. */
   waitingLabel: string
+  /**
+   * Lab `runfocus` a (quiz-streaming design §3): the pair for any arrived item, not only the frozen hero. Only
+   * stages whose items carry their own done data (itemDone) and whose pair can be drawn for any item give it.
+   */
+  focus?: {
+    heroFor: (item: T, ctx: NrHeroContext) => { before: NrCardContent; after: NrCardContent }
+    /** "Just built · page 7". */
+    tag: (item: T) => string
+    /** "Showing the latest finished page as it arrives." */
+    sub: string
+  }
 }

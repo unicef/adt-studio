@@ -1,56 +1,21 @@
 import { useState, useEffect, useMemo } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { Plus, X } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Switch } from "@/components/ui/switch"
-import { PruneToggle } from "@/components/pipeline/components/PruneToggle"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { useBookConfig, useUpdateBookConfig } from "@/hooks/use-book-config"
-import { useActiveConfig } from "@/hooks/use-debug"
-import { PromptViewer, savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
-import { useStageSettingsBar } from "@/hooks/use-stage-settings-bar"
-import { useDirtyTabTracker } from "@/hooks/use-settings-dirty-tabs"
-import { useStepConfig } from "@/hooks/use-step-config"
-import { Trans } from "@lingui/react/macro"
 import { msg } from "@lingui/core/macro"
 import { useLingui } from "@lingui/react/macro"
 import { i18n } from "@lingui/core"
+import { useBookConfig, useUpdateBookConfig } from "@/hooks/use-book-config"
+import { useActiveConfig } from "@/hooks/use-debug"
+import { savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
+import { InstructionView } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/InstructionView"
+import { useStageSettingsBar } from "@/hooks/use-stage-settings-bar"
+import { useDirtyTabTracker } from "@/hooks/use-settings-dirty-tabs"
+import { useStepConfig } from "@/hooks/use-step-config"
 import { listSelectableRenderStrategies } from "@/lib/render-strategy"
-import { getSectionTypeLabel } from "@/lib/section-constants"
-import { cn } from "@/lib/utils"
-import { useVariant } from "@/components/app/lab/variants"
+import { SectioningOptions } from "./settings/SectioningOptions"
+import { SectionTypesLevel } from "./settings/SectionTypesLevel"
+import { TypeListLevel } from "./settings/TypeListLevel"
 
 const PROMPT_TABS = ["sectioning-prompt", "refinement-prompt"]
-
-function PageModeIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden>
-      <rect x="3" y="2" width="18" height="20" rx="2" stroke="currentColor" strokeWidth="1.5" />
-      <line x1="7" y1="7" x2="17" y2="7" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-      <line x1="7" y1="10.5" x2="14" y2="10.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-      <rect x="7" y="13" width="10" height="5" rx="1" stroke="currentColor" strokeWidth="1" opacity="0.5" />
-    </svg>
-  )
-}
-
-function DynamicModeIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden>
-      <rect x="3" y="2" width="18" height="7" rx="2" stroke="currentColor" strokeWidth="1.5" />
-      <line x1="7" y1="5.5" x2="17" y2="5.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-      <rect x="3" y="11" width="18" height="5" rx="2" stroke="currentColor" strokeWidth="1.5" opacity="0.6" />
-      <rect x="3" y="18" width="18" height="4" rx="2" stroke="currentColor" strokeWidth="1.5" opacity="0.4" />
-    </svg>
-  )
-}
 
 const STRATEGY_LABEL_MSGS: Record<string, ReturnType<typeof msg>> = {
   llm: msg`AI Generated`,
@@ -67,15 +32,8 @@ function strategyDisplayName(slug: string): string {
   return titleCase(slug.replace(/_/g, " "))
 }
 
-function getSectionTypeDisplayLabel(value: string): string {
-  const label = getSectionTypeLabel(value)
-  return label || value.replace(/_/g, " ")
-}
-
-export function SectioningSettings({ bookLabel, tab = "section-types" }: { bookLabel: string; headerTarget?: HTMLDivElement | null; tab?: string }) {
+export function SectioningSettings({ bookLabel, tab = "general" }: { bookLabel: string; headerTarget?: HTMLDivElement | null; tab?: string }) {
   const { t } = useLingui()
-  // Lab `setupux` a/b: plain words for the settings (extract-sectioning design §2.7); config keys never change.
-  const plain = useVariant("setupux") !== "current"
   const { data: bookConfigData } = useBookConfig(bookLabel)
   const { data: activeConfigData } = useActiveConfig(bookLabel)
   const updateConfig = useUpdateBookConfig()
@@ -154,9 +112,6 @@ export function SectioningSettings({ bookLabel, tab = "section-types" }: { bookL
   }, [activeConfigData])
 
   // Section Types handlers
-  const [newTypeKey, setNewTypeKey] = useState("")
-  const [newTypeDesc, setNewTypeDesc] = useState("")
-
   const togglePruned = (key: string) => {
     markDirty("pruned_section_types")
     setPrunedSectionTypes((prev) => {
@@ -194,19 +149,13 @@ export function SectioningSettings({ bookLabel, tab = "section-types" }: { bookL
     })
   }
 
-  const addSectionType = () => {
-    const key = newTypeKey.trim().toLowerCase().replace(/\s+/g, "_")
+  const addSectionType = (key: string, description: string) => {
     if (!key || key in sectionTypes) return
     markDirty("section_types")
-    setSectionTypes((prev) => ({ ...prev, [key]: newTypeDesc.trim() }))
-    setNewTypeKey("")
-    setNewTypeDesc("")
+    setSectionTypes((prev) => ({ ...prev, [key]: description }))
   }
 
-  // Structure Types handlers
-  const [newStructKey, setNewStructKey] = useState("")
-  const [newStructDesc, setNewStructDesc] = useState("")
-
+  // Structure (box) Types handlers
   const updateStructureDescription = (key: string, description: string) => {
     markDirty("structure_types")
     setStructureTypes((prev) => ({ ...prev, [key]: description }))
@@ -221,19 +170,13 @@ export function SectioningSettings({ bookLabel, tab = "section-types" }: { bookL
     })
   }
 
-  const addStructureType = () => {
-    const key = newStructKey.trim().toLowerCase().replace(/\s+/g, "_")
+  const addStructureType = (key: string, description: string) => {
     if (!key || key in structureTypes) return
     markDirty("structure_types")
-    setStructureTypes((prev) => ({ ...prev, [key]: newStructDesc.trim() }))
-    setNewStructKey("")
-    setNewStructDesc("")
+    setStructureTypes((prev) => ({ ...prev, [key]: description }))
   }
 
   // Text (role) Types handlers
-  const [newRoleKey, setNewRoleKey] = useState("")
-  const [newRoleDesc, setNewRoleDesc] = useState("")
-
   const updateRoleDescription = (key: string, description: string) => {
     markDirty("role_types")
     setRoleTypes((prev) => ({ ...prev, [key]: description }))
@@ -258,13 +201,10 @@ export function SectioningSettings({ bookLabel, tab = "section-types" }: { bookL
     })
   }
 
-  const addRoleType = () => {
-    const key = newRoleKey.trim().toLowerCase().replace(/\s+/g, "_")
+  const addRoleType = (key: string, description: string) => {
     if (!key || key in roleTypes) return
     markDirty("role_types")
-    setRoleTypes((prev) => ({ ...prev, [key]: newRoleDesc.trim() }))
-    setNewRoleKey("")
-    setNewRoleDesc("")
+    setRoleTypes((prev) => ({ ...prev, [key]: description }))
   }
 
   const shouldWrite = (field: string) =>
@@ -386,422 +326,114 @@ export function SectioningSettings({ bookLabel, tab = "section-types" }: { bookL
     setGenerateActivities(enabled)
   }
 
-  const orderedStructureEntries = useMemo(
-    () => Object.entries(structureTypes).sort(([a], [b]) => a.localeCompare(b)),
-    [structureTypes]
-  )
+  if (tab === "sectioning-prompt") {
+    return (
+      <InstructionView
+        name={t`Page sectioning`}
+        promptName="page_sectioning"
+        bookLabel={bookLabel}
+        title={t`Page sectioning`}
+        description={t`Splits each page into sections and labels each piece of text.`}
+        draft={sectioningPromptDraft}
+        model={sectioning.model}
+        onModelChange={sectioning.onModelChange}
+        maxRetries={sectioning.maxRetries}
+        onMaxRetriesChange={sectioning.onMaxRetriesChange}
+        onContentChange={(content, modelId) => setSectioningPromptDraft(toPromptDraft(content, modelId))}
+      />
+    )
+  }
 
-  const orderedRoleEntries = useMemo(
-    () => Object.entries(roleTypes).sort(([a], [b]) => a.localeCompare(b)),
-    [roleTypes]
-  )
+  if (tab === "refinement-prompt") {
+    // The review pass runs on the sectioning model and retries: shown here, changed there.
+    return (
+      <InstructionView
+        name={t`Sectioning review`}
+        promptName="page_sectioning_refinement"
+        bookLabel={bookLabel}
+        title={t`Sectioning review`}
+        description={t`Checks the sectioning again when review rounds are above 0.`}
+        draft={refinementPromptDraft}
+        model={sectioning.model}
+        onModelChange={sectioning.onModelChange}
+        maxRetries={sectioning.maxRetries}
+        onMaxRetriesChange={sectioning.onMaxRetriesChange}
+        modelReadOnly
+        onContentChange={(content, modelId) => setRefinementPromptDraft(toPromptDraft(content, modelId))}
+      />
+    )
+  }
+
+  if (tab === "section-types") {
+    return (
+      <SectionTypesLevel
+        sectionTypes={sectionTypes}
+        pruned={prunedSectionTypes}
+        disabled={disabledSectionTypes}
+        generateActivities={generateActivities}
+        renderOverrides={sectionRenderStrategies}
+        strategyNames={allStrategyNames}
+        strategyLabel={strategyDisplayName}
+        onTogglePruned={togglePruned}
+        onToggleDisabled={toggleDisabled}
+        onDescriptionChange={updateSectionDescription}
+        onRenderOverrideChange={updateRenderOverride}
+        onAdd={addSectionType}
+      />
+    )
+  }
+
+  if (tab === "container-types") {
+    return (
+      <TypeListLevel
+        title={t`Box types`}
+        intro={t`Groups the AI can wrap text in, like a list or a table.`}
+        types={structureTypes}
+        onDescriptionChange={updateStructureDescription}
+        onRemove={removeStructureType}
+        onAdd={addStructureType}
+      />
+    )
+  }
+
+  if (tab === "text-types") {
+    return (
+      <TypeListLevel
+        title={t`Text types`}
+        intro={t`The role of each piece of text. Turn a type off to leave that text out of the book.`}
+        types={roleTypes}
+        pruned={prunedRoleTypes}
+        onTogglePruned={togglePrunedRole}
+        onDescriptionChange={updateRoleDescription}
+        onRemove={removeRoleType}
+        onAdd={addRoleType}
+      />
+    )
+  }
 
   return (
-    <div className={tab === "sectioning-prompt" || tab === "refinement-prompt" ? "h-full" : "p-4 space-y-6"}>
-      {tab === "section-types" && (
-        <div className="space-y-6">
-          <div>
-            <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
-              {plain ? <Trans>How to split</Trans> : <Trans>Sectioning Mode</Trans>}
-            </h3>
-            <div
-              role="radiogroup"
-              aria-label={t`Sectioning mode`}
-              className="grid grid-cols-2 gap-3 max-w-xl"
-            >
-              {[
-                {
-                  value: "dynamic",
-                  Icon: DynamicModeIcon,
-                  title: plain ? <Trans>Let AI split busy pages</Trans> : <Trans>Dynamic</Trans>,
-                  description: plain ? (
-                    <Trans>Best for textbooks. A page with a text and an exercise becomes two parts.</Trans>
-                  ) : (
-                    <Trans>Keeps pages whole unless mixed activity types require splitting.</Trans>
-                  ),
-                },
-                {
-                  value: "page",
-                  Icon: PageModeIcon,
-                  title: plain ? <Trans>One part per page</Trans> : <Trans>By Page</Trans>,
-                  description: plain ? (
-                    <Trans>Best for storybooks. Each page of the PDF becomes one page of the digital book.</Trans>
-                  ) : (
-                    <Trans>Treats each page as a single section.</Trans>
-                  ),
-                },
-              ].map(({ value, Icon, title, description }) => {
-                const selected = sectioningMode === value
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => {
-                      setSectioningMode(value)
-                      markDirty("page_sectioning")
-                    }}
-                    className={cn(
-                      "flex items-start gap-3 rounded-md border p-3 text-left transition",
-                      selected
-                        ? "border-primary bg-primary/5 ring-1 ring-primary"
-                        : "border-border hover:border-primary/50 hover:bg-muted/40"
-                    )}
-                  >
-                    <Icon
-                      className={cn(
-                        "size-6 shrink-0 mt-0.5",
-                        selected ? "text-primary" : "text-muted-foreground"
-                      )}
-                    />
-                    <div className="flex flex-col gap-0.5 min-w-0">
-                      <span className="text-sm font-medium">{title}</span>
-                      <span className="text-xs text-muted-foreground leading-snug">
-                        {description}
-                      </span>
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-            <p className="text-xs text-muted-foreground mt-2">
-              {plain ? <Trans>Each part becomes one page in the Storyboard.</Trans> : <Trans>Controls how page content is grouped during the sectioning step.</Trans>}
-            </p>
-          </div>
-
-          <div>
-          <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">
-            {plain ? <Trans>Kinds of parts</Trans> : <Trans>Section Types</Trans>}
-          </h3>
-          <p className="text-xs text-muted-foreground mb-3">
-            {plain ? (
-              <Trans>Each kind is In the book, Left out of the book (found, but not shown to readers) or Never used (the AI will not pick it).</Trans>
-            ) : (
-              <Trans>Types used during page sectioning. Pruned types are classified but excluded from rendering. Disabled types are hidden from the LLM entirely.</Trans>
-            )}
-          </p>
-          {hasActivityTypes && (
-            <div className="flex items-center gap-3 mb-3">
-              <Switch
-                checked={generateActivities}
-                onCheckedChange={toggleAllActivities}
-              />
-              <Label className="text-xs">
-                {generateActivities ? <Trans>Activities enabled</Trans> : <Trans>Activities disabled</Trans>}
-              </Label>
-              <p className="text-xs text-muted-foreground">
-                {generateActivities
-                  ? <Trans>Activity section types are available for classification and rendering.</Trans>
-                  : <Trans>Activity section types are hidden from the classifier and skipped during rendering.</Trans>}
-              </p>
-            </div>
-          )}
-          <div className="rounded-md border divide-y">
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-muted/50">
-              {plain ? <span className="text-xs font-medium text-muted-foreground shrink-0 w-40">{<Trans>In the book?</Trans>}</span> : <span className="h-3.5 w-3.5 shrink-0" />}
-              <span className="text-xs font-medium text-muted-foreground shrink-0 w-40">{plain ? <Trans>Kind</Trans> : <Trans>Type</Trans>}</span>
-              <span className="text-xs font-medium text-muted-foreground flex-1 min-w-0">{<Trans>Description</Trans>}</span>
-              <span className="text-xs font-medium text-muted-foreground shrink-0 w-48 text-left">{plain ? <Trans>Layout in the Storyboard</Trans> : <Trans>Render Strategy</Trans>}</span>
-              {!plain && <span className="shrink-0 w-5" />}
-            </div>
-            {Object.entries(sectionTypes).map(([key, description]) => {
-              const pruned = prunedSectionTypes.has(key)
-              const disabled =
-                disabledSectionTypes.has(key) ||
-                (!generateActivities && key.startsWith("activity_"))
-              const renderOverride = sectionRenderStrategies[key] ?? ""
-              return (
-                <div
-                  key={key}
-                  className={`flex items-center gap-2 px-3 py-1.5 group ${disabled ? "opacity-50" : pruned ? "bg-muted/30" : ""}`}
-                >
-                  {plain ? (
-                    <Select
-                      value={disabledSectionTypes.has(key) ? "never" : pruned ? "out" : "in"}
-                      onValueChange={(value) => {
-                        if ((value === "never") !== disabledSectionTypes.has(key)) toggleDisabled(key)
-                        if (value !== "never" && (value === "out") !== pruned) togglePruned(key)
-                      }}
-                    >
-                      <SelectTrigger aria-label={t`In the book: ${getSectionTypeDisplayLabel(key)}`} className="h-7 w-40 shrink-0 text-xs text-left">
-                        <SelectValue>
-                          {disabledSectionTypes.has(key) ? <Trans>Never used</Trans> : pruned ? <Trans>Left out of the book</Trans> : <Trans>In the book</Trans>}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent align="start">
-                        <SelectItem value="in">{<Trans>In the book</Trans>}</SelectItem>
-                        <SelectItem value="out">{<Trans>Left out of the book</Trans>}</SelectItem>
-                        <SelectItem value="never">{<Trans>Never used</Trans>}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <PruneToggle pruned={pruned} onToggle={() => togglePruned(key)} />
-                  )}
-                  <span className={cn("text-xs shrink-0 w-40 truncate", !plain && "font-mono", disabled ? "text-muted-foreground line-through" : pruned ? (plain ? "text-muted-foreground" : "text-muted-foreground line-through") : "font-medium")}>
-                    {getSectionTypeDisplayLabel(key)}
-                  </span>
-                  <Input
-                    value={description}
-                    onChange={(e) => updateSectionDescription(key, e.target.value)}
-                    className="h-7 text-xs flex-1 min-w-0"
-                    placeholder={t`Description...`}
-                  />
-                  <Select
-                    value={renderOverride || "__default__"}
-                    onValueChange={(v) => updateRenderOverride(key, v === "__default__" ? "" : v)}
-                  >
-                    <SelectTrigger className="h-7 w-48 shrink-0 text-xs text-left">
-                      <SelectValue>
-                        {renderOverride ? strategyDisplayName(renderOverride) : <Trans>Default</Trans>}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent align="start">
-                      <SelectItem value="__default__">
-                        <span className="text-muted-foreground">{<Trans>Default</Trans>}</span>
-                      </SelectItem>
-                      {allStrategyNames.map((name) => (
-                        <SelectItem key={name} value={name}>
-                          {strategyDisplayName(name)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {!plain && <button
-                    type="button"
-                    onClick={() => toggleDisabled(key)}
-                    className={`shrink-0 p-0.5 rounded transition-colors ${disabled ? "text-amber-500 hover:text-amber-600" : "text-muted-foreground/0 group-hover:text-muted-foreground hover:!text-destructive"}`}
-                    title={disabled ? t`Re-enable type` : t`Disable type`}
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>}
-                </div>
-              )
-            })}
-            <div className="flex items-center gap-2 px-3 py-1.5">
-              <Plus className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              <Input
-                value={newTypeKey}
-                onChange={(e) => setNewTypeKey(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addSectionType()}
-                className="h-7 text-xs w-40 shrink-0"
-                placeholder={t`new_type_key`}
-              />
-              <Input
-                value={newTypeDesc}
-                onChange={(e) => setNewTypeDesc(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addSectionType()}
-                className="h-7 text-xs flex-1 min-w-0"
-                placeholder={t`Description...`}
-              />
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 px-2 text-xs shrink-0"
-                onClick={addSectionType}
-                disabled={!newTypeKey.trim() || newTypeKey.trim().toLowerCase().replace(/\s+/g, "_") in sectionTypes}
-              >
-                {<Trans>Add</Trans>}
-              </Button>
-            </div>
-          </div>
-          </div>
-        </div>
-      )}
-
-      {tab === "sectioning-prompt" && (
-        <div className="flex flex-col h-full">
-          <div className="flex-1 min-h-0">
-            <PromptViewer
-              promptName="page_sectioning"
-              bookLabel={bookLabel}
-              title={t`Page Sectioning Prompt`}
-              description={t`The prompt template used to split each page into logical sections. This is a Liquid template processed with page context.`}
-              draft={sectioningPromptDraft}
-              model={sectioning.model}
-              onModelChange={sectioning.onModelChange}
-              maxRetries={sectioning.maxRetries}
-              onMaxRetriesChange={sectioning.onMaxRetriesChange}
-              onContentChange={(content, modelId) => setSectioningPromptDraft(toPromptDraft(content, modelId))}
-            />
-          </div>
-        </div>
-      )}
-
-      {tab === "refinement-prompt" && (
-        <div className="flex flex-col h-full">
-          <div className="shrink-0 p-4 pb-0 space-y-4">
-            <div>
-              <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
-                {<Trans>Max Refinements</Trans>}
-              </h3>
-              <div className="flex items-center gap-2">
-                <Input
-                  type="number"
-                  min={0}
-                  max={10}
-                  step={1}
-                  value={maxRefinements}
-                  onChange={(e) => {
-                    setMaxRefinements(e.target.value)
-                    markDirty("max_refinements")
-                  }}
-                  placeholder="0"
-                  className="h-9 w-24 text-sm"
-                />
-                <Label className="text-xs text-muted-foreground">
-                  {<Trans>0 = single pass, higher values allow iterative LLM refinement</Trans>}
-                </Label>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1.5">
-                {<Trans>Number of refinement iterations performed after the initial sectioning pass.</Trans>}
-              </p>
-            </div>
-          </div>
-          <div className="flex-1 min-h-0">
-            <PromptViewer
-              promptName="page_sectioning_refinement"
-              bookLabel={bookLabel}
-              title={t`Page Sectioning Refinement Prompt`}
-              description={t`The prompt used by the reviewer pass to inspect and correct a candidate sectioning tree. Shares the model and retry settings of the sectioning prompt.`}
-              draft={refinementPromptDraft}
-              hideModel
-              onContentChange={(content, modelId) => setRefinementPromptDraft(toPromptDraft(content, modelId))}
-            />
-          </div>
-        </div>
-      )}
-
-      {tab === "container-types" && (
-        <div>
-          <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">
-            {<Trans>Container Types</Trans>}
-          </h3>
-          <p className="text-xs text-muted-foreground mb-3">
-            {<Trans>Container node types the LLM may produce in the content tree during sectioning.</Trans>}
-          </p>
-          <div className="rounded-md border divide-y">
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-muted/50">
-              <span className="text-xs font-medium text-muted-foreground shrink-0 w-40">{<Trans>Type</Trans>}</span>
-              <span className="text-xs font-medium text-muted-foreground flex-1 min-w-0">{<Trans>Description</Trans>}</span>
-              <span className="shrink-0 w-5" />
-            </div>
-            {orderedStructureEntries.map(([key, description]) => (
-              <div key={key} className="flex items-center gap-2 px-3 py-1.5 group">
-                <span className="text-xs shrink-0 w-40 truncate font-mono font-medium">{key}</span>
-                <Input
-                  value={description}
-                  onChange={(e) => updateStructureDescription(key, e.target.value)}
-                  className="h-7 text-xs flex-1 min-w-0"
-                  placeholder={t`Description...`}
-                />
-                <button
-                  type="button"
-                  onClick={() => removeStructureType(key)}
-                  className="shrink-0 p-0.5 rounded transition-colors text-muted-foreground/0 group-hover:text-muted-foreground hover:!text-destructive"
-                  title={t`Remove type`}
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            ))}
-            <div className="flex items-center gap-2 px-3 py-1.5">
-              <Plus className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              <Input
-                value={newStructKey}
-                onChange={(e) => setNewStructKey(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addStructureType()}
-                className="h-7 text-xs w-36 shrink-0"
-                placeholder={t`new_type_key`}
-              />
-              <Input
-                value={newStructDesc}
-                onChange={(e) => setNewStructDesc(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addStructureType()}
-                className="h-7 text-xs flex-1 min-w-0"
-                placeholder={t`Description...`}
-              />
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 px-2 text-xs shrink-0"
-                onClick={addStructureType}
-                disabled={!newStructKey.trim() || newStructKey.trim().toLowerCase().replace(/\s+/g, "_") in structureTypes}
-              >
-                {<Trans>Add</Trans>}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {tab === "text-types" && (
-        <div>
-          <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">
-            {<Trans>Text Types</Trans>}
-          </h3>
-          <p className="text-xs text-muted-foreground mb-3">
-            {<Trans>Text roles the LLM may assign to text in the content tree. Pruned roles are classified but excluded from rendering.</Trans>}
-          </p>
-          <div className="rounded-md border divide-y">
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-muted/50">
-              <span className="h-3.5 w-3.5 shrink-0" />
-              <span className="text-xs font-medium text-muted-foreground shrink-0 w-40">{<Trans>Type</Trans>}</span>
-              <span className="text-xs font-medium text-muted-foreground flex-1 min-w-0">{<Trans>Description</Trans>}</span>
-              <span className="shrink-0 w-5" />
-            </div>
-            {orderedRoleEntries.map(([key, description]) => {
-              const pruned = prunedRoleTypes.has(key)
-              return (
-              <div key={key} className={`flex items-center gap-2 px-3 py-1.5 group ${pruned ? "bg-muted/30" : ""}`}>
-                <PruneToggle pruned={pruned} onToggle={() => togglePrunedRole(key)} />
-                <span className={`text-xs shrink-0 w-40 truncate font-mono ${pruned ? "text-muted-foreground line-through" : "font-medium"}`}>{key}</span>
-                <Input
-                  value={description}
-                  onChange={(e) => updateRoleDescription(key, e.target.value)}
-                  className="h-7 text-xs flex-1 min-w-0"
-                  placeholder={t`Description...`}
-                />
-                <button
-                  type="button"
-                  onClick={() => removeRoleType(key)}
-                  className="shrink-0 p-0.5 rounded transition-colors text-muted-foreground/0 group-hover:text-muted-foreground hover:!text-destructive"
-                  title={t`Remove type`}
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-              )
-            })}
-            <div className="flex items-center gap-2 px-3 py-1.5">
-              <Plus className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              <Input
-                value={newRoleKey}
-                onChange={(e) => setNewRoleKey(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addRoleType()}
-                className="h-7 text-xs w-36 shrink-0"
-                placeholder={t`new_type_key`}
-              />
-              <Input
-                value={newRoleDesc}
-                onChange={(e) => setNewRoleDesc(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addRoleType()}
-                className="h-7 text-xs flex-1 min-w-0"
-                placeholder={t`Description...`}
-              />
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 px-2 text-xs shrink-0"
-                onClick={addRoleType}
-                disabled={!newRoleKey.trim() || newRoleKey.trim().toLowerCase().replace(/\s+/g, "_") in roleTypes}
-              >
-                {<Trans>Add</Trans>}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+    <SectioningOptions
+      bookLabel={bookLabel}
+      mode={sectioningMode}
+      onModeChange={(mode) => {
+        setSectioningMode(mode)
+        markDirty("page_sectioning")
+      }}
+      generateActivities={generateActivities}
+      onGenerateActivitiesChange={toggleAllActivities}
+      hasActivityTypes={hasActivityTypes}
+      maxRefinements={maxRefinements}
+      onMaxRefinementsChange={(value) => {
+        setMaxRefinements(value)
+        markDirty("max_refinements")
+      }}
+      sectionTypeCount={Object.keys(sectionTypes).length}
+      boxTypeCount={Object.keys(structureTypes).length}
+      textTypeCount={Object.keys(roleTypes).length}
+      textTypesLeftOut={Object.keys(roleTypes).filter((key) => prunedRoleTypes.has(key)).length}
+      model={sectioning.model}
+      sectioningDraft={sectioningPromptDraft}
+      refinementDraft={refinementPromptDraft}
+    />
   )
 }

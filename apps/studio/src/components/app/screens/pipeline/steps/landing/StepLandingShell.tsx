@@ -1,9 +1,11 @@
 import { isValidElement, useId, useRef, useState, type CSSProperties, type ReactNode } from "react"
-import { Check, Loader2, Play, Settings, Sparkles, X } from "lucide-react"
+import { Check, Loader2, Play, Settings, X, type LucideIcon } from "lucide-react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { BOOK_LEVEL_STAGES, type StageName } from "@adt/types"
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { LandingStageContext } from "./landingStage"
 import { PartialMergeNotice } from "@/components/parts/PartialMergeNotice"
 import { CascadeResetDialog } from "@/components/pipeline/components/CascadeResetDialog"
 import { RunWarningDialog } from "@/components/pipeline/components/RunWarningDialog"
@@ -12,24 +14,19 @@ import { STAGES } from "@/components/pipeline/stage-config"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useDownstreamWithOutput } from "@/hooks/use-downstream-with-output"
 import { cn } from "@/lib/utils"
-import { HEADER_BUTTON } from "../shared/headerButton"
 import { tint } from "@/components/app/screens/pipeline/shared/tint"
-import { Link, useNavigate } from "@tanstack/react-router"
+import { Link } from "@tanstack/react-router"
 import { StepLandingLayout } from "./StepLandingLayout"
 import { isStepSettingsSlug } from "@/components/app/screens/pipeline/settings/slugs"
-import { useBookStructuredTextAvailability } from "@/hooks/use-api-key"
 import { useStageError } from "../shared/RunErrorNotice"
 import { useDescribeProblem, type ProblemStage } from "../shared/problems/useDescribeProblem"
 import { TONE_BUTTON } from "@/components/ui/notice-tone"
 import { problemTone } from "../shared/problems/problemTone"
-import { useStageRun } from "@/components/app/screens/pipeline/runs/useStageRun"
-import { useStepPrereq } from "@/components/app/screens/pipeline/runs/useStepPrereq"
-import { isDockSlug } from "@/components/app/screens/pipeline/shared/dockSlugs"
-import { useVariant } from "@/components/app/lab/variants"
 import { useRecentlySaved } from "@/hooks/use-persist-config"
 import { useKeptSections } from "./book-canvas/useKeptSections"
-import { RUN_OUTCOME_LABELS, WHAT_HAPPENS_NEXT, showsCostLine, usesAi } from "./stageFacts"
+import { RUN_OUTCOME_LABELS, showsCostLine, usesAi } from "./stageFacts"
 import { settingsLinkFrom } from "@/components/app/screens/pipeline/book-settings/settingsFrom"
+import { stepSearchOf, validateStepSettingsSearch } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/settingsSearch"
 import type { RunStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { RunMeter } from "@/components/app/screens/pipeline/runs/view/RunMeter"
 import { RunFinishedPanel } from "@/components/app/screens/pipeline/runs/view/RunFinished"
@@ -51,7 +48,7 @@ export interface StepLandingShellProps {
   canRun: boolean
   extraDisabled?: boolean
   disabledReason?: ReactNode
-  /** Defaults to the stage's outcome verb ("Describe pictures") or "Run {stage}" (lab `runverb`). */
+  /** Defaults to the stage's outcome verb ("Describe pictures") or "Run {stage}". */
   runLabel?: ReactNode
   /** Replaces the default cost/time line (e.g. when it depends on a setting). */
   costNote?: ReactNode
@@ -61,6 +58,10 @@ export interface StepLandingShellProps {
   hideRunButton?: boolean
   /** With no run button (Sign language): the one line that says what to do first, in the run slot. */
   leadNote?: ReactNode
+  /** A step that doesn't run (Sign language): its own footer button and status line instead of the run. */
+  footerAction?: { label: ReactNode; icon: LucideIcon; onClick: () => void; disabled?: boolean; status: ReactNode }
+  /** The run button's icon (default Play; Accessibility check uses an arrow). */
+  runIcon?: LucideIcon
   beforeRun?: ReactNode
   title?: ReactNode
   description?: ReactNode
@@ -69,7 +70,7 @@ export interface StepLandingShellProps {
   children: ReactNode
   /** The run's activity when it is not a pipeline stage of the same slug (Accessibility check runs as a task). */
   runActivity?: RunStageActivity | null
-  /** Facts for the "ran, found nothing" copy (lab `failview`): the settings this run used. */
+  /** Facts for the "ran, found nothing" copy: the settings this run used. */
   nothingFacts?: Partial<NothingFacts>
 }
 
@@ -89,6 +90,8 @@ export function StepLandingShell({
   runWarning,
   hideRunButton = false,
   leadNote,
+  footerAction,
+  runIcon: RunIcon = Play,
   beforeRun,
   title,
   description,
@@ -99,9 +102,6 @@ export function StepLandingShell({
   nothingFacts,
 }: StepLandingShellProps) {
   const { t, i18n } = useLingui()
-  const runVerb = useVariant("runverb")
-  const costPlacement = useVariant("nrcost")
-  const savedFeedback = useVariant("nrsaved")
   const justSaved = useRecentlySaved(bookLabel)
   const kept = useKeptSections(bookLabel)
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -109,28 +109,12 @@ export function StepLandingShell({
   const downstreamAffected = useDownstreamWithOutput(stageSlug)
   const needsConfirmation = isCompleted && downstreamAffected.length > 0
   const { isCancelling, cancelRun, stageState } = useBookRun()
-  // Lab `runview` a/b: the run slot keeps one 88 px box through not run → running → done.
-  const runOn = useVariant("runview") !== "current"
+  // The run slot keeps one 88 px box through not run → running → done.
   const progress = useRunProgress(stageSlug, runActivity)
-  const runActive = runOn && ((!!progress && progress.phase !== "idle") || isRunning)
-  const hold = useArmRunHold(stageSlug, runActive, runOn, isCompleted || stageState(stageStateKey(stageSlug)) === "done")
+  const runActive = ((!!progress && progress.phase !== "idle") || isRunning)
+  const hold = useArmRunHold(stageSlug, runActive, true, isCompleted || stageState(stageStateKey(stageSlug)) === "done")
   const slotRef = useRef<HTMLDivElement>(null)
-  const navigate = useNavigate()
-  const hasAi = useBookStructuredTextAvailability(bookLabel)
-  const { isRunnable } = useStageRun(bookLabel, stageSlug)
-  const prereq = useStepPrereq(bookLabel, isDockSlug(stageSlug) ? stageSlug : "extract")
-  const aiLink =
-    isRunnable && !hasAi && prereq.isMet ? (
-      <button
-        type="button"
-        onClick={() => void navigate({ to: "/pipeline/$label/settings/$section", params: { label: bookLabel, section: "api-keys" }, search: settingsLinkFrom(stageSlug) })}
-        className={cn(HEADER_BUTTON, "h-8 px-3 text-[12px] text-foreground")}
-      >
-        <Trans>Set up AI access</Trans>
-      </button>
-    ) : null
   const reasonId = useId()
-  const checklistId = useId()
   const stage = STAGES.find((s) => s.slug === stageSlug)
   const hex = stage?.hex ?? "#4b5563"
   const stageError = useStageError(stageSlug as ProblemStage)
@@ -146,9 +130,6 @@ export function StepLandingShell({
   } as CSSProperties
 
   const isDisabled = isRunning || !canRun || extraDisabled
-  // Lab `failview` a/b: the run's outcome takes the run slot (failed-empty design §3.2).
-  const failview = useVariant("failview")
-  const failOn = failview !== "current"
 
   const startRun = () => {
     markRunStartedHere(runActivity?.slug ?? stageSlug)
@@ -188,20 +169,20 @@ export function StepLandingShell({
     failed: stageSlug === "validation" && hasError ? true : undefined,
     enabled: !hideRunButton && hold.status !== "finished",
   })
-  const shownOutcome = failOn && !runActive ? stageOutcome.outcome : null
-  // Lab `failview` a/b: what a re-run resets goes in the lock line, not in an amber box.
+  const shownOutcome = !runActive ? stageOutcome.outcome : null
+  // What a re-run resets goes in the lock line, not in an amber box.
   const resetNames = needsConfirmation ? listFormat(i18n.locale, downstreamAffected.map((slug) => getStageLabelI18n(slug))) : null
   const publishedLine = useResultLine(stageSlug)
   const resultLine = publishedLine ?? t`${stageName} finished`
   useRunEnd(stageSlug, hold.status, publishedLine, slotRef)
   const outcome = RUN_OUTCOME_LABELS[stageSlug]
-  const defaultRunLabel = runVerb === "outcome" && outcome ? i18n._(outcome) : t`Run ${stageName}`
+  const defaultRunLabel = outcome ? i18n._(outcome) : t`Run ${stageName}`
   const runButton = isRunning ? (
     <Button
       onClick={() => cancelRun()}
       disabled={isCancelling}
       className={cn(
-        "h-10 border-0 px-5 font-medium text-white min-[2400px]:h-11 min-[2400px]:text-[15px]",
+        "h-11 w-full border-0 px-5 text-[14px] font-medium text-white min-[2400px]:h-12 min-[2400px]:text-[15px]",
         pressable,
         "bg-red-500 hover:bg-red-700 disabled:cursor-default disabled:opacity-60",
       )}
@@ -226,13 +207,13 @@ export function StepLandingShell({
       aria-describedby={isDisabled && disabledReason ? reasonId : undefined}
       style={hasError || isDisabled ? undefined : { background: hex }}
       className={cn(
-        "h-10 border-0 px-5 font-medium text-white hover:opacity-90 min-[2400px]:h-11 min-[2400px]:text-[15px]",
+        "h-11 w-full border-0 px-5 text-[14px] font-medium text-white hover:opacity-90 min-[2400px]:h-12 min-[2400px]:text-[15px]",
         pressable,
         "disabled:cursor-default disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none",
         hasError && TONE_BUTTON[errorTone],
       )}
     >
-      <Play className="mr-2 size-4" />
+      <RunIcon className="mr-2 size-4" />
       {hasError ? <Trans>Try again</Trans> : hold.status === "stopped" ? <Trans>Resume</Trans> : isCompleted ? rerunLabel : (runLabel ?? defaultRunLabel)}
     </Button>
   )
@@ -263,26 +244,15 @@ export function StepLandingShell({
   const pageCount = kept.pageCount || kept.pages.length
   const defaultCost = usesAi(stageSlug)
     ? pageCount > 0
-      ? t`Uses AI · Usually a few minutes for ${plural(pageCount, { one: "# page", other: "# pages" })} · You can review and edit everything after`
-      : t`Uses AI · You can review and edit everything after`
-    : stageSlug === "sign-language"
-      ? t`No AI · You add the videos yourself`
-      : t`No AI · Usually under a minute`
+      ? t`Uses AI · a few minutes for ${plural(pageCount, { one: "# page", other: "# pages" })}`
+      : t`Uses AI`
+    : stageSlug === "extract"
+      ? t`No AI for text · usually under a minute`
+      : stageSlug === "sign-language"
+        ? t`No AI · you add the videos yourself`
+        : t`No AI · usually under a minute`
   const costText = costNote ?? (showsCostLine(stageSlug) ? defaultCost : null)
-  const costLine =
-    costText && costPlacement !== "off" ? (
-      <p
-        className={cn(
-          "flex items-center gap-1.5 text-muted-foreground",
-          costPlacement === "line" ? "text-[12px] min-[2400px]:text-[14px]" : "text-[11.5px] min-[2400px]:text-[13px]",
-        )}
-      >
-        {usesAi(stageSlug) && <Sparkles aria-hidden className="size-3 shrink-0" style={{ color: hex }} />}
-        <span>{costText}</span>
-      </p>
-    ) : null
-  const savedTick =
-    savedFeedback !== "off" ? (
+  const savedTick = (
       <span
         role="status"
         className={cn(
@@ -297,10 +267,11 @@ export function StepLandingShell({
           </>
         )}
       </span>
-    ) : null
+    )
+  // Sidebar A (not-run build spec): icon tile and title, one line under them; the gear sits top-right.
   const heading = title ? (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-3.5">
+    <div className="flex flex-col gap-2 pr-11">
+      <div className="flex min-w-0 items-center gap-3.5">
         {StageIcon && (
           <span
             className="grid size-11 shrink-0 place-items-center rounded-xl text-white animate-in fade-in zoom-in-95 duration-300 motion-reduce:animate-none"
@@ -309,70 +280,55 @@ export function StepLandingShell({
             <StageIcon className="size-5.5" strokeWidth={2.1} />
           </span>
         )}
-        <h2 className="text-[26px] font-semibold leading-tight tracking-tight text-foreground min-[2400px]:text-[30px]">{title}</h2>
+        <h2 className="min-w-0 truncate text-[24px] leading-8 font-semibold tracking-tight text-foreground min-[2400px]:text-[28px] min-[2400px]:leading-9">{title}</h2>
         {savedTick}
       </div>
-      {description && <p className="text-[14px] leading-relaxed text-muted-foreground min-[2400px]:text-[16px]">{description}</p>}
-      {costPlacement === "line" && costLine}
+      {description && <p className="line-clamp-2 text-[14px] leading-5 text-muted-foreground min-[2400px]:text-[16px] min-[2400px]:leading-6">{description}</p>}
     </div>
   ) : null
-  const showReason = isDisabled && !isRunning && !!disabledReason
   const notices = (
     <>
       {BOOK_LEVEL_STAGES.has(stageSlug as StageName) && <PartialMergeNotice bookLabel={bookLabel} />}
-      {/* Lab `failview` a/b: no notice pushed in above the run slot; the outcome is in the slot. */}
-      {!failOn && notice}
+      {/* No notice pushed in above the run slot; the outcome is in the slot. */}
     </>
   )
+  const advancedLabel = t`Advanced settings`
   const advancedLink = (
-    <Link
-      to="/pipeline/$label/$step/settings"
-      params={{ label: bookLabel, step: stageSlug }}
-      search={settingsLinkFrom(stageSlug)}
-      className="flex items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-[color:var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-    >
-      <Settings className="size-3.5" />
-      <Trans>Advanced settings</Trans>
-    </Link>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Link
+          to="/pipeline/$label/$step/settings"
+          params={{ label: bookLabel, step: stageSlug }}
+          search={(previous: Record<string, unknown>) => ({
+            ...stepSearchOf(validateStepSettingsSearch(previous)),
+            ...settingsLinkFrom(stageSlug),
+          })}
+          aria-label={advancedLabel}
+          className="grid size-8 place-items-center rounded-lg border bg-background text-muted-foreground transition-colors duration-150 outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-[color:var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        >
+          <Settings aria-hidden className="size-4" />
+        </Link>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" sideOffset={6}>
+        {advancedLabel}
+      </TooltipContent>
+    </Tooltip>
   )
-  // F19: when something before running is missing, say so right under the run button (the full
-  // checklist is at the end of the column, often below the fold); the line jumps to it.
+  // The footer's one status line: what is missing and what comes next, or "Ready" and what the run costs.
   const checklist = checklistItems(beforeRun)
   const unmet = checklist.filter((item) => !item.met)
-  const readyLine =
-    !isRunning && unmet.length > 0 ? (
-      <button
-        type="button"
-        onClick={() => {
-          const target = document.getElementById(checklistId)
-          target?.scrollIntoView({ block: "nearest", behavior: "smooth" })
-          target?.focus({ preventScroll: true })
-        }}
-        className="flex min-w-0 items-center gap-1.5 self-start rounded-sm text-left text-[11.5px] leading-snug text-foreground/80 underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-[color:var(--ring)] focus-visible:outline-none min-[2400px]:text-[13px]"
-      >
-        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-amber-500" />
-        <span className="truncate">
-          {t`${checklist.length - unmet.length} of ${checklist.length} ready`} · <Trans>Not yet:</Trans> {unmet[0].label}
-        </span>
-      </button>
-    ) : null
-  const reasonLine =
-    showReason || readyLine || (costPlacement === "button" && costLine) ? (
-      <div className="flex flex-col gap-1.5">
-        {costPlacement === "button" && costLine}
-        {readyLine}
-        {showReason && (
-          // The reason and the AI-access action are always two rows, whatever the text length.
-          <div className="flex flex-col items-start gap-1.5">
-            <p id={reasonId} className="text-[11.5px] leading-snug text-foreground/75 min-[2400px]:text-[13px]">{disabledReason}</p>
-            {aiLink}
-          </div>
-        )}
-      </div>
-    ) : null
-
+  const showReason = isDisabled && !isRunning && !!disabledReason
+  const statusLine = showReason ? (
+    <span id={reasonId}>{disabledReason}</span>
+  ) : !isRunning && unmet.length > 0 ? (
+    <Trans>Not ready yet: {unmet[0].label}</Trans>
+  ) : costText ? (
+    <Trans>Ready · {costText}</Trans>
+  ) : (
+    <Trans>Ready</Trans>
+  )
   const meterProgress = progress && progress.phase !== "idle" ? progress : null
-  const runSlot = !runOn && !failOn ? undefined : (
+  const runSlot = (
     <div ref={slotRef}>
       {runActive && meterProgress ? (
         <RunMeter label={bookLabel} progress={meterProgress} shape="slot" onCancel={cancelRun} autoFocus />
@@ -388,15 +344,29 @@ export function StepLandingShell({
           runLabel={runLabel ?? defaultRunLabel}
           others={stageOutcome.others}
         />
+      ) : footerAction ? (
+        <div className="flex h-[88px] flex-col gap-2.5">
+          <Button
+            onClick={footerAction.onClick}
+            disabled={footerAction.disabled}
+            style={footerAction.disabled ? undefined : { background: hex }}
+            className={cn(
+              "h-11 w-full border-0 px-5 text-[14px] font-medium text-white hover:opacity-90 min-[2400px]:h-12 min-[2400px]:text-[15px]",
+              pressable,
+              "disabled:cursor-default disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100",
+            )}
+          >
+            <footerAction.icon className="mr-2 size-4" />
+            {footerAction.label}
+          </Button>
+          <p className="truncate text-center text-[13px] leading-[18px] text-muted-foreground min-[2400px]:text-[15px] min-[2400px]:leading-[22px]">{footerAction.status}</p>
+        </div>
       ) : hideRunButton ? (
-        leadNote ? <p className="flex min-h-[88px] items-center text-[13px] leading-relaxed text-foreground/80 min-[2400px]:text-[15px]">{leadNote}</p> : null
+        leadNote ? <p className="flex h-[88px] items-center justify-center text-center text-[13px] leading-[18px] text-muted-foreground min-[2400px]:text-[15px] min-[2400px]:leading-[22px]">{leadNote}</p> : null
       ) : (
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            {runButton}
-            {!runActive && isStepSettingsSlug(stageSlug) ? advancedLink : null}
-          </div>
-          {reasonLine}
+        <div className="flex h-[88px] flex-col gap-2.5">
+          {runButton}
+          <p className="truncate text-center text-[13px] leading-[18px] text-muted-foreground min-[2400px]:text-[15px] min-[2400px]:leading-[22px]">{statusLine}</p>
         </div>
       )}
     </div>
@@ -404,28 +374,20 @@ export function StepLandingShell({
 
   return (
     <div className="@container/landing h-full w-full" style={accentStyle}>
-      <NrOutcomeContext.Provider value={{ outcome: shownOutcome, view: failview }}>
+      <LandingStageContext.Provider value={stageSlug}>
+      <NrOutcomeContext.Provider value={{ outcome: shownOutcome, view: "a" }}>
       <StepLandingLayout
         runSlot={runSlot}
-        lock={runActive ? <Trans>Settings used for this run. They unlock when it finishes.</Trans> : (shownOutcome?.lock ?? (failOn && resetNames ? t`Running again resets ${resetNames}.` : null))}
+        lock={runActive ? <Trans>Settings used for this run. They unlock when it finishes.</Trans> : (shownOutcome?.lock ?? (resetNames ? t`Running again resets ${resetNames}.` : null))}
         settingsLocked={runActive}
         heading={heading}
+        advanced={isStepSettingsSlug(stageSlug) && !runActive ? advancedLink : null}
         notices={notices}
         settings={children}
-        beforeRun={
-          beforeRun ? (
-            <div id={checklistId} tabIndex={-1} className="rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ring)]">
-              {beforeRun}
-            </div>
-          ) : null
-        }
-        footer={<WhatHappensNext stageSlug={stageSlug} />}
-        action={hideRunButton ? (leadNote ? <p className="text-[13px] leading-relaxed text-foreground/80">{leadNote}</p> : null) : runButton}
-        reason={hideRunButton ? null : reasonLine}
-        advanced={isStepSettingsSlug(stageSlug) ? advancedLink : null}
         canvas={canvas}
       />
       </NrOutcomeContext.Provider>
+      </LandingStageContext.Provider>
 
       <CascadeResetDialog
         open={confirmOpen}
@@ -476,21 +438,6 @@ function checklistItems(beforeRun: ReactNode): ChecklistItem[] {
   if (!isValidElement<{ items?: unknown }>(beforeRun)) return []
   const items = beforeRun.props.items
   return Array.isArray(items) ? (items as ChecklistItem[]) : []
-}
-
-/** F18: the quiet footer that ends the settings column — what the stage makes and where to review it. */
-function WhatHappensNext({ stageSlug }: { stageSlug: string }) {
-  const { i18n } = useLingui()
-  const text = WHAT_HAPPENS_NEXT[stageSlug]
-  if (!text) return null
-  return (
-    <section className="flex flex-col gap-1 rounded-xl border border-dashed px-3.5 py-3">
-      <h2 className="text-[12px] font-semibold text-foreground min-[2400px]:text-[14px]">
-        <Trans>What happens next</Trans>
-      </h2>
-      <p className="text-[12px] leading-relaxed text-muted-foreground min-[2400px]:text-[14px]">{i18n._(text)}</p>
-    </section>
-  )
 }
 
 function listFormat(locale: string, names: string[]): string {

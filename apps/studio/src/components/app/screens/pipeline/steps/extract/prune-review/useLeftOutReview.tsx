@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
-import { Trans, useLingui } from "@lingui/react/macro"
-import { Loader2 } from "lucide-react"
+import { useCallback, useMemo } from "react"
+import { useLingui } from "@lingui/react/macro"
 import { useVariant } from "@/components/app/lab/variants"
 import { useBook } from "@/hooks/use-books"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
@@ -8,17 +7,12 @@ import type { BannerModel } from "./banner/bannerModel"
 import { BannerAccordion } from "./banner/BannerAccordion"
 import { useSimulatedBanner } from "./banner/simulateState"
 import type { CardLeftOut, RankedItem } from "./cards/cardModel"
-import type { LeftOutPageApi } from "./LeftOutContext"
 import { extractSignature, useAlertDismissed, useShowAll } from "./leftOutStore"
 import { useJudging } from "./judge/useJudging"
 import { buildSteps, rankItems, sortByTier, tierFrom } from "./ranking"
 import { useSecondOpinion } from "./second-opinion/useSecondOpinion"
 import { useBookOpinions } from "./second-opinion/opinionStore"
 import { AiCheckSurface, AiPill } from "./second-opinion/AiCheck"
-import { ReviewMenu } from "./focus/ReviewMenu"
-import { usePageReview } from "./focus/usePageReview"
-import { PageReviewColumn, type PageReviewState } from "./focus/PageReviewViews"
-import { JudgePanel } from "./judge/JudgePanel"
 import { useReviewSession } from "./step/useReviewSession"
 import { splitTiers, type Tier } from "./tier"
 import type { FilteredImage, FilteredImagesApi, PruneTotals } from "./useFilteredImages"
@@ -57,12 +51,6 @@ export function useLeftOutReview({
 }) {
   const { t } = useLingui()
   const [showAll, setShowAll] = useShowAll(label)
-  const [pageFocus, setPageFocus] = useState<string | null>(null)
-  const [lookAgain, setLookAgain] = useState(false)
-  useEffect(() => {
-    setPageFocus(null)
-    setLookAgain(false)
-  }, [pageId])
   const [dismissed, dismiss] = useAlertDismissed(label, extractSignature(pages))
 
   const { ranks, repeats } = useMemo(() => rankItems(data.items, data.contexts), [data.items, data.contexts])
@@ -92,7 +80,6 @@ export function useLeftOutReview({
 
   const goToPage = useCallback((target: string) => (pageId ? stepPage(target) : openPage(target)), [pageId, stepPage, openPage])
   const session = useReviewSession({ label, steps, pageId, goToPage, data, keys: false })
-  const pageReview = usePageReview({ session, data, pageId, pageNumber: pages.find((page) => page.pageId === pageId)?.pageNumber ?? null, keys: false })
   const askAi = useCallback(() => opinion.setView(opinion.running ? "live" : "intro"), [opinion])
   const { data: book } = useBook(label)
   const judge = useJudging({ label, title: book?.title || label, steps, all: data.items, ranks, totals: counts, loading: data.loading, session, keys: pageId !== null, opinionOf: opinion.opinionOf })
@@ -143,8 +130,11 @@ export function useLeftOutReview({
     onBringBack: (item) => {
       const group = itemsOf(item).filter((entry) => !entry.restored)
       if (group.length === 0 || data.blocked) return
-      void data.bringBack(group)
       for (const entry of group) session.record(entry.key, "back")
+      // A failed save takes the decision back, so the strip, the counts and Next to check still count the page (EP03).
+      void data.bringBack(group).then((saved) => {
+        if (!saved) session.forget(group.map((entry) => entry.key))
+      })
     },
     onLeaveOut: (item) => {
       for (const entry of itemsOf(item)) if (!entry.restored) session.record(entry.key, "kept")
@@ -243,73 +233,6 @@ export function useLeftOutReview({
   }, [data.items, data.contexts, pages, ranks, reviewed, showAll, tierOfItem, reviewFrom, cardOpinion, label])
 
   const askable = opinionScope.some((item) => !opinion.opinionOf(item)) && !opinion.running ? askAi : null
-  const menu = <ReviewMenu session={session} judge={judge} showAll={showAll} onShowAll={setShowAll} total={live.length} onAskAi={askable} onClose={null} />
-  const judgePanel =
-    judge.enabled && session.active && session.current ? (
-      <div className="rounded-xl border bg-card px-3 pt-2.5 pb-3">
-        <JudgePanel label={label} step={session.current} list={session.steps} session={session} judge={judge} />
-      </div>
-    ) : null
-  const verdictRank = (item: FilteredImage) => {
-    const verdict = shownModel.ai.opinion.opinionOf(item)?.verdict
-    return verdict === "keep" ? 0 : verdict === "unsure" ? 1 : verdict === "remove" ? 3 : 2
-  }
-  const pageItems = pageId
-    ? list
-        .filter((item) => item.pageId === pageId)
-        .map((item, index) => ({ item, index }))
-        .sort((a, b) => verdictRank(a.item) - verdictRank(b.item) || a.index - b.index)
-        .map((entry) => entry.item)
-    : []
-  const undecided = pageItems.filter((item) => shownModel.decisionOf(item) === null)
-  const pageCurrent = pageItems.find((item) => item.key === pageFocus) ?? (lookAgain ? pageItems[0] : undecided[0]) ?? pageItems[0] ?? null
-  const reviewState: PageReviewState | null =
-    pageId !== null
-      ? {
-          model: shownModel,
-          items: pageItems,
-          current: pageCurrent,
-          done: pageItems.length === 0 || (!lookAgain && undecided.length === 0),
-          pick: (key) => setPageFocus(key),
-          next: () => {
-            const at = pageCurrent ? pageItems.findIndex((item) => item.key === pageCurrent.key) : -1
-            const after = pageItems.slice(at + 1).find((item) => shownModel.decisionOf(item) === null)
-            const before = pageItems.slice(0, Math.max(0, at)).find((item) => shownModel.decisionOf(item) === null)
-            const target = after ?? before
-            setLookAgain(false)
-            setPageFocus(target ? target.key : null)
-          },
-          review: {
-            ...pageReview,
-            reopen: () => {
-              setLookAgain(true)
-              setPageFocus(pageItems[0]?.key ?? null)
-            },
-          },
-        }
-      : null
-  const reviewRunning = !!reviewState && pageReview.running
-  const reviewTab =
-    reviewState && pageItems.length > 0
-      ? {
-          content: (
-            <>
-              {judgePanel}
-              <PageReviewColumn state={reviewState} menu={menu} />
-            </>
-          ),
-          left: undecided.length,
-          keep: undecided.filter((item) => shownModel.ai.opinion.opinionOf(item)?.verdict === "keep").length,
-          unsure: undecided.filter((item) => shownModel.ai.opinion.opinionOf(item)?.verdict === "unsure").length,
-          asked: pageItems.some((item) => shownModel.ai.opinion.opinionOf(item) !== null),
-          top: undecided[0] ?? null,
-          label,
-          running: reviewRunning,
-          start: pageReview.start,
-          pick: reviewState.pick,
-          opinionOf: shownModel.ai.opinion.opinionOf,
-        }
-      : null
   const aiLayer = (
     <>
       <AiCheckSurface label={label} hex={hex} opinion={shownModel.ai.opinion} items={opinionScope} onReview={(item) => reviewFrom(item.key)} />
@@ -317,19 +240,16 @@ export function useLeftOutReview({
     </>
   )
 
-  const focus = reviewRunning && pageId && pageCurrent ? { pageId, imageId: pageCurrent.imageId } : null
-  const pageApi: LeftOutPageApi | null =
-    reviewTab
-      ? {
-          hex,
-          showAll,
-          focus,
-          ranks,
-          repeats,
-          model: shownModel,
-          reviewTab,
-        }
-      : null
+  // Old grid+: the pages with left-out pictures still open for review (the "Needs a look" tag and filter).
+  const needsLook = useMemo(
+    () => new Set([...cards].filter(([, card]) => card.open.needed.length + card.open.look.length > 0).map(([pageId]) => pageId)),
+    [cards],
+  )
 
-  return { alertCard, cards, pageApi, aiLayer, nextConfirm }
+  // The page view: pages whose pictures to check all have a decision (the rail's ✓).
+  const checkedPages = useMemo(() => new Set([...cards].filter(([, card]) => card.reviewed).map(([pageId]) => pageId)), [cards])
+  // What the page view decides with (same model and session as the banner).
+  const check = { model: shownModel, items: data.items, checkedPages, ready: !data.loading, failed: data.failed }
+
+  return { alertCard, cards, needsLook, aiLayer, nextConfirm, askAi: askable, aiRunning: opinion.running, check }
 }

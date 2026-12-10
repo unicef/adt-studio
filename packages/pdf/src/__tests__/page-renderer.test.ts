@@ -25,4 +25,23 @@ describe("openPdfPageRenderer", () => {
       renderer.destroy();
     }
   });
+
+  it("reports where pictures sit on a page, as page fractions", () => {
+    const renderer = openPdfPageRenderer(createTestPdf());
+    try {
+      const layout = renderer.layout(3);
+      expect(layout.page).toBe(3);
+      expect(layout.ratio).toBeGreaterThan(0);
+      const images = layout.blocks.filter((block) => block.kind === "image");
+      expect(images.length).toBeGreaterThan(0);
+      for (const block of layout.blocks) {
+        expect(block.x).toBeGreaterThanOrEqual(0);
+        expect(block.x + block.w).toBeLessThanOrEqual(1);
+        expect(block.y + block.h).toBeLessThanOrEqual(1);
+      }
+      expect(() => renderer.layout(4)).toThrow(RangeError);
+    } finally {
+      renderer.destroy();
+    }
+  });
 });

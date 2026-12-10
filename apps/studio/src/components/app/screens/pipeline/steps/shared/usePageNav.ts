@@ -19,13 +19,15 @@ export function usePageNav<P extends { pageId: string }>({
   slug,
   pages: navigable,
   allPages,
+  viewTransition = true,
 }: {
   label: string
   slug: string
   pages: readonly P[]
   allPages?: readonly P[]
+  viewTransition?: boolean
 }): PageNav<P> {
-  const { pageParam, openPage, stepPage, closeDetail } = usePageParam(label, slug)
+  const { pageParam, openPage, stepPage, closeDetail } = usePageParam(label, slug, { viewTransition })
   useDetailFocus(pageParam)
 
   const pages = useMemo(() => {

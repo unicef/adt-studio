@@ -6,7 +6,6 @@ import { EmptyState } from "@/components/app/ui/EmptyState"
 import { PageThumb } from "./PageThumb"
 import type { SectioningRun } from "@/components/app/screens/pipeline/runs/useSectioningRun"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
-import { useVariant } from "@/components/app/lab/variants"
 import { BuildingPagePreview } from "./BuildingPagePreview"
 
 export interface PageEmptyStateProps {
@@ -44,7 +43,6 @@ export function PageEmptyState({
   onOpenSectioning,
 }: PageEmptyStateProps) {
   const { t } = useLingui()
-  const contentLoaders = useVariant("loaders") === "content"
   const blank = page.wordCount === 0 && page.imageCount === 0
 
   if (page.isDiscarded) {
@@ -79,11 +77,11 @@ export function PageEmptyState({
     )
   }
 
-  if (storyboardRunning && !page.hasRendering && contentLoaders) {
+  if (storyboardRunning && !page.hasRendering) {
     return <BuildingPagePreview label={label} page={page} mode="building" />
   }
 
-  if (sectioning.isRunning && contentLoaders) {
+  if (sectioning.isRunning) {
     return <BuildingPagePreview label={label} page={page} mode="sectioning" />
   }
 

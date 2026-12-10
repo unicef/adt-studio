@@ -3,7 +3,6 @@ import { useLingui } from "@lingui/react/macro"
 import { EyeOff, ImageOff, LayoutGrid, Puzzle } from "lucide-react"
 import { getImageThumbnailUrl, type PageDetail, type PageSummaryItem } from "@/api/client"
 import { getSectionTypeLabel } from "@/lib/section-constants"
-import { useVariant } from "@/components/app/lab/variants"
 import { tint } from "@/components/app/screens/pipeline/shared/tint"
 import { buildImageSectionMap } from "@/components/app/screens/pipeline/steps/captions/sectionGroups"
 import {
@@ -272,7 +271,6 @@ export function StoryboardSectionsWall({
   /** The book-wide layout; its icon sits in each kept card's footer. */
   layout?: CardLayout
 }) {
-  const shape = useVariant("sbcards")
   return (
     <LandingCanvasFrame summary={summary} note={note} noteKey={noteKey}>
       <LandingGrid>
@@ -280,7 +278,7 @@ export function StoryboardSectionsWall({
           const entrance = tileEntrance(index)
           return (
             <div key={card.key} className={entrance.className} style={entrance.style}>
-              <SectionCard bookLabel={bookLabel} card={card} hex={hex} shape={shape} layout={layout} />
+              <SectionCard bookLabel={bookLabel} card={card} hex={hex} shape="fixed" layout={layout} />
             </div>
           )
         })}

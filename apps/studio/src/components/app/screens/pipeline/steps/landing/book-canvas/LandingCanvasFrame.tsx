@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
-import { useVariant } from "@/components/app/lab/variants"
 import { cn } from "@/lib/utils"
 
 /** Card look shared by every landing canvas tile. */
@@ -61,12 +60,11 @@ export function LandingCanvasFrame({
   noteKey?: string
   children: ReactNode
   className?: string
-  /** The content owns the whole area (no inner scroll or padding): the not-run canvas concepts (lab `nrcanvas`). */
+  /** The content owns the whole area (no inner scroll or padding): the not-run canvas. */
   fill?: boolean
 }) {
-  const feedback = useVariant("nrsaved")
   const hasSummary = !!(summary || note)
-  const flash = useFlashOnChange(`${textOf(summary)}|${noteKey ?? textOf(note)}`, feedback === "both")
+  const flash = useFlashOnChange(`${textOf(summary)}|${noteKey ?? textOf(note)}`, false)
 
   const summaryText = (
     <>
@@ -97,7 +95,7 @@ export function LandingCanvasFrame({
   )
 
   return (
-    <div className="absolute inset-0 overflow-hidden bg-muted/40">
+    <div className="absolute inset-0 overflow-hidden">
       <div className="absolute inset-y-0 right-0 left-(--landing-aside) flex flex-col">
         {/* No visible summary bar (the user removed it); screen readers still hear what the stage will do. */}
         {hasSummary && <p className="sr-only">{summaryText}</p>}

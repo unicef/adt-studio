@@ -1,28 +1,52 @@
 import { useCallback, useEffect } from "react"
 import { useLingui } from "@lingui/react/macro"
-import { Eraser, Link2, PanelBottom, RotateCcw, ShieldCheck } from "lucide-react"
-import { ImageIcon } from "lucide-react"
+import { Eraser, FlaskConical, LayoutTemplate, Link2, PanelBottom, RotateCcw, ShieldCheck } from "lucide-react"
 import { useRouter, useRouterState } from "@tanstack/react-router"
 import { createPersistentStore } from "@/hooks/create-persistent-store"
 import { readThemeMode, setThemeMode } from "@/lib/theme"
+import { IN_LAB_FRAME } from "./frame"
 import { DevToolbar, type LabControl, type LabGroup, type LabValues } from "./DevToolbar"
 import { clearAddedOutputs, clearNeedsDismissed } from "./outputs"
 import { setBookSim, type BookSim } from "./bookSim"
 import { resetNextSkipped } from "@/components/app/screens/pipeline/shared/contentFlow"
 import { stopScenario } from "./simulate"
+import { playRunFocusDemo } from "./runFocusDemo"
 import { clearActiveState } from "./testPlan/states"
 import { RECOMMENDED, TEST_BOOKS } from "./testPlan/tests"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { VerifyPanel } from "./verify/VerifyPanel"
 import { verifyModeStore } from "./verify/stores"
 import { applyStageState, clearStageState, pageKeyFor, useActiveStageState, useStageStates } from "./stageStates"
-import { getVariant, resetVariants, setVariantValue, useVariants, type VariantKey } from "./variants"
+import { getVariant, resetVariants, setVariantValue, stepOf, useVariants, VARIANT_GROUPS, type VariantKey } from "./variants"
 
 export const NAV_LAB_PARAM = "navlab"
 
+/** The dock setups the team still picks from (user decision, 26 Nov): every other dock combination was dropped. */
+const DOCK_SETS = {
+  "path-tiles": { docklayout: "path", dockfocus: "tiles", setupsplit: "before" },
+  "flat-tiles": { docklayout: "flat", dockfocus: "tiles", setupsplit: "before" },
+  "flat-tray": { docklayout: "flat", dockfocus: "tray", setupsplit: "before" },
+} as const
+type DockSet = keyof typeof DOCK_SETS
+
+function dockSetOf(variants: { docklayout: string; dockfocus: string }): DockSet {
+  if (variants.docklayout === "path") return "path-tiles"
+  return variants.dockfocus === "tray" ? "flat-tray" : "flat-tiles"
+}
+
 const DOCK_KEYS = ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin"] as const
 
-const CAPTION_KEYS = ["captile", "runview", "capnext", "capview", "capsave"] as const
+/** The screen choices still open for the team (user, 26 Nov): Screens tab. Decided switches were removed. */
+const SCREEN_KEYS = ["resultsview", "quizlook", "runfocus", "sectionpage"] as const satisfies readonly VariantKey[]
+/** Test tools (Simulate tab). */
+const SIM_KEYS = ["failsim", "sbsim"] as const satisfies readonly VariantKey[]
+/** A screen choice only shows where it applies. */
+function screenKeyApplies(key: (typeof SCREEN_KEYS)[number], slug: string | null): boolean {
+  if (key === "resultsview") return slug !== "extract" && slug !== "sectioning"
+  if (key === "quizlook") return slug === "quizzes"
+  if (key === "sectionpage") return slug === "sectioning"
+  return true
+}
 const EXTRACT_KEYS = ["exbstate"] as const
 const LEFT_OUT_STORES = [
   "adt.extract.left-out.dismissed",
@@ -78,7 +102,8 @@ const store = createPersistentStore<NavLabState>(
 export const useNavLab = store.use
 
 export function setNavLabOn(on: boolean) {
-  if (on) applyRecommended()
+  // A lab link (`?lab-frame=1`) already carries its own choices in `lab-v`; resetting to the recommended set would drop them.
+  if (on && !IN_LAB_FRAME) applyRecommended()
   else setBookSim("real")
   store.set((current) => ({ ...current, on }))
 }
@@ -108,7 +133,7 @@ function pathFor(book: string, screen: string): string {
 }
 
 export function NavLab() {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const router = useRouter()
   const pathname = useRouterState({ select: (routerState) => routerState.location.pathname })
   const stageStates = useStageStates()
@@ -128,6 +153,24 @@ export function NavLab() {
     { value: "error", label: t`Error` },
   ]
 
+  const slug = stepOf(pathname)?.slug ?? null
+  const themeControl: LabControl = {
+    key: "theme",
+    label: t`Theme`,
+    options: [
+      { value: "light", label: t`Light` },
+      { value: "dark", label: t`Dark` },
+    ],
+  }
+  const variantControl = (key: VariantKey): LabControl => {
+    const group = VARIANT_GROUPS.find((entry) => entry.key === key)
+    return {
+      key,
+      label: group ? i18n._(group.label) : key,
+      options: (group?.options ?? []).map((option) => ({ value: option.value, label: i18n._(option.label), hint: i18n._(option.hint) })),
+    }
+  }
+
   const groups: LabGroup[] = [
     {
       key: "dock",
@@ -135,111 +178,43 @@ export function NavLab() {
       icon: <PanelBottom className="size-3.5" />,
       controls: [
         {
-          key: "docklayout",
-          label: t`Layout`,
+          // The three dock setups left for the team to pick from; each sets the layout plus its Extract / Sectioning
+          // arrangement (Add button uses `setupsplit`, Every step uses `dockfocus`).
+          key: "dockset",
+          label: t`Dock`,
           options: [
-            { value: "groups", label: t`Groups` },
-            { value: "flat", label: t`Every step` },
-            { value: "path", label: t`Add button` },
+            { value: "path-tiles", label: t`Add button + two tiles` },
+            { value: "flat-tiles", label: t`Every step + two tiles` },
+            { value: "flat-tray", label: t`Every step + tray` },
           ],
         },
-        variants.docklayout === "flat"
-          ? {
-              key: "dockfocus",
-              label: t`Storyboard focus`,
-              options: [
-                { value: "tiles", label: t`Two tiles` },
-                { value: "islands", label: t`Islands` },
-                { value: "base", label: t`Base` },
-                { value: "tray", label: t`Tray` },
-              ],
-            }
-          : {
-              key: "setupsplit",
-              label: t`Extract and Sectioning`,
-              options: [
-                { value: "single", label: t`One tile` },
-                { value: "before", label: t`Two tiles` },
-                { value: "attached", label: t`Attached` },
-              ],
-            },
-        ...(variants.docklayout === "flat" || variants.docklayout === "path"
-          ? [
-              {
-                key: "dockpin",
-                label: t`Keep menu open`,
-                options: [
-                  { value: "off", label: t`Off` },
-                  { value: "on", label: t`On` },
-                ],
-              },
-            ]
-          : []),
+        {
+          key: "dockpin",
+          label: t`Keep menu open`,
+          options: [
+            { value: "off", label: t`Off` },
+            { value: "on", label: t`On` },
+          ],
+        },
       ],
       note: t`Decided: Storyboard first, Ink · theme, every step as a tile, sheet card, scale highlight, instant screen changes. Outputs join the book once they run.`,
     },
     {
-      key: "captions",
-      label: t`Captions`,
-      icon: <ImageIcon className="size-3.5" />,
-      controls: [
-        {
-          key: "captile",
-          label: t`Not run tiles`,
-          options: [
-            { value: "context", label: t`Picture + context` },
-            { value: "plain", label: t`Picture only` },
-          ],
-        },
-        {
-          key: "runview",
-          label: t`Running`,
-          options: [
-            { value: "current", label: t`Today` },
-            { value: "a", label: t`Spotlight, live` },
-            { value: "b", label: t`Fill-in` },
-          ],
-        },
-        {
-          key: "capnext",
-          label: t`Top card`,
-          options: [
-            { value: "quiet", label: t`Quiet when ready` },
-            { value: "bold", label: t`Always bold` },
-          ],
-        },
-        {
-          key: "capview",
-          label: t`Editing`,
-          options: [
-            { value: "grid", label: t`Grid, then page` },
-            { value: "feed", label: t`One scroll` },
-            { value: "split", label: t`Grid + editor` },
-          ],
-        },
-        {
-          key: "capsave",
-          label: t`Saving`,
-          options: [
-            { value: "bar", label: t`Save bar` },
-            { value: "auto", label: t`Save instantly` },
-          ],
-        },
-      ],
-      note: t`Image descriptions decisions. Open Verify → Testing now for the exact screens to compare.`,
+      key: "screens",
+      label: t`Screens`,
+      icon: <LayoutTemplate className="size-3.5" />,
+      controls: SCREEN_KEYS.filter((key) => screenKeyApplies(key, slug)).map((key) => variantControl(key)),
+      note: t`The screen choices still open for the team. Hover an option for what it does.`,
     },
-  ]
-  const controls: LabControl[] = [
-    { key: "book", label: t`Book`, options: books },
     {
-      key: "theme",
-      label: t`Theme`,
-      options: [
-        { value: "light", label: t`Light` },
-        { value: "dark", label: t`Dark` },
-      ],
+      key: "simulate",
+      label: t`Simulate`,
+      icon: <FlaskConical className="size-3.5" />,
+      controls: [...SIM_KEYS.map((key) => variantControl(key)), { key: "book", label: t`Book state`, options: books }, themeControl],
+      note: t`Test tools, not design choices: fake a failure, a Storyboard state or a book's progress.`,
     },
   ]
+  const controls: LabControl[] = []
 
   const go = useCallback(
     (book: string, screen: string) => {
@@ -283,15 +258,12 @@ export function NavLab() {
   const values: LabValues = {
     stagestate: activeStage && activeStage.page === pageKey ? activeStage.id : "real-data",
     docklayout: variants.docklayout,
+    dockset: dockSetOf(variants),
     sbsim: variants.sbsim,
     setupsplit: variants.setupsplit,
     dockfocus: variants.dockfocus,
     dockpin: variants.dockpin,
-    captile: variants.captile,
-    runview: variants.runview,
-    capnext: variants.capnext,
-    capview: variants.capview,
-    capsave: variants.capsave,
+    ...Object.fromEntries([...SCREEN_KEYS, ...SIM_KEYS].map((key) => [key, variants[key]])),
     book: BOOKS[state.book] ? state.book : "all",
     theme: readThemeMode() === "dark" ? "dark" : "light",
   }
@@ -306,8 +278,17 @@ export function NavLab() {
       if (state && pageKey) applyStageState(pageKey, state)
       return
     }
-    if ((CAPTION_KEYS as readonly string[]).includes(key)) {
+    if (([...SCREEN_KEYS, ...SIM_KEYS] as readonly string[]).includes(key)) {
       setVariantValue(key as VariantKey, value)
+      // Running · Focus only shows during a run: play a looping demo run so each option can be seen.
+      if (key === "runfocus") playRunFocusDemo(pathname, (next) => router.history.push(next))
+      return
+    }
+    if (key === "dockset") {
+      const set = DOCK_SETS[value as DockSet] ?? DOCK_SETS["flat-tiles"]
+      setVariantValue("docklayout", set.docklayout)
+      setVariantValue("dockfocus", set.dockfocus)
+      setVariantValue("setupsplit", set.setupsplit)
       return
     }
     if ((DOCK_KEYS as readonly string[]).includes(key)) {

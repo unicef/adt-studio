@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType }
 import { useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
 import { Copy, Merge, Save, Scissors, Trash2 } from "lucide-react"
+import { pageQueryOptions } from "@/hooks/use-pages"
 import type { PageSectioningOutput, PageSectioningSection, StageName } from "@adt/types"
 import { api, type PageDetail } from "@/api/client"
 import { invalidateStoryboardDependents } from "@/hooks/use-page-mutations"
 import { useDownstreamWithOutput } from "@/hooks/use-downstream-with-output"
 import { usePendingChanges } from "@/components/pipeline/components/change-summary"
 import { useFloatingSave } from "@/components/pipeline/components/floating-save"
+import { SECTIONING_SAVE_MODE, type SaveConsequences, type SaveMode } from "./page/saveModel"
 
 export interface SectioningPendingOp {
   title: string
@@ -16,10 +18,25 @@ export interface SectioningPendingOp {
   icon: ComponentType<{ className?: string }>
   colorClass: string
   run: () => void
+  /** Auto-save's "reset the Storyboard?" question: cancelling drops the unsaved edit instead of asking again. */
+  discardOnCancel?: boolean
+  /** The page view lists what the save costs later stages (SF01): "Storyboard will need to be built again · …". */
+  costly?: boolean
+  /** No Undo for this change (two pages, edited activities, duplicate, delete): the question must not promise one. */
+  noUndo?: boolean
+}
+
+/** Page view, mode "apply": changes waiting on the page for one Apply (free Undo while they wait). */
+export interface SectioningDrafts {
+  count: number
+  apply: () => void
+  undo: () => void
 }
 
 export interface SectioningEdits {
   mergedSections: PageSectioningSection[]
+  /** The parts as the book has them (no waiting change): the page view shows these while a save question is open (NF01). */
+  savedSections: PageSectioningSection[]
   pendingBySectionId: Record<string, PageSectioningSection>
   dirty: boolean
   saving: boolean
@@ -30,7 +47,8 @@ export interface SectioningEdits {
   pendingOp: SectioningPendingOp | null
   cancelPendingOp: () => void
   confirmPendingOp: () => void
-  changeSection: (next: PageSectioningSection) => void
+  /** One part, or several at once (one change, one Undo). `question` names the change in the save question (NF05). */
+  changeSection: (next: PageSectioningSection | PageSectioningSection[], options?: { now?: boolean; question?: string }) => void
   mergeSection: (sectionIndex: number, direction: "prev" | "next") => void
   mergeSectionCrossPage: (sectionIndex: number, direction: "prev" | "next") => void
   requestSectionMerge: (label: string, action: () => void) => void
@@ -40,10 +58,38 @@ export interface SectioningEdits {
   ) => void
   requestCloneSection: (sectionIndex: number) => void
   requestDeleteSection: (sectionIndex: number) => void
+  /** Run at once, no question (the page view asks in its own words through `requestOp`). */
+  splitSection: (sectionIndex: number, at: { beforeNodeIndex: number } | { beforeNodeId: string }) => void
+  cloneSection: (sectionIndex: number) => void
+  deleteSection: (sectionIndex: number) => void
   /** Results view a/b: the last saved change, while Undo is offered (6 s). */
-  lastChange: { at: number; kind: "saved"; undo: () => void } | null
-  /** Save the pending field edits now (the tick's Try again). */
+  lastChange: { at: number; kind: "saved"; undo: (question?: string) => void } | null
+  /** Save the pending field edits now (the tick's Try again); a failed page-view change is tried again. */
   saveNow: () => void
+  /** Page view: forget a failed change (the parts already show the saved state). */
+  dismissError: () => void
+  /** Page view: a failed change can be tried again. */
+  canRetry: boolean
+  /** Page view, mode "apply": the changes waiting for Apply, or null. */
+  drafts: SectioningDrafts | null
+  /** Ask before an operation (the page view's own words), applying waiting changes first. */
+  requestOp: (op: SectioningPendingOp) => void
+  /**
+   * Sectioning page view: split or join on this page at once, no "cannot be undone" dialog. Each route writes a new
+   * `page-sectioning` version (and `web-rendering` when the Storyboard has run); Undo moves both back to the versions
+   * before the change (`…/versions/:node/:pageId/restore`). `then` changes the new second part in the same step
+   * (split → kind / put back), still one Undo. The first change on a page that resets later stages asks once.
+   */
+  splitNow: (
+    sectionIndex: number,
+    at: { beforeNodeIndex: number } | { beforeNodeId: string },
+    then?: { sectionType?: string; isPruned?: boolean },
+    /** The question's words when the split costs later stages' output. */
+    words?: { title: string; confirmLabel: string },
+  ) => void
+  joinNow: (sectionIndex: number, direction: "prev" | "next", words?: { title: string; confirmLabel: string }) => void
+  /** The last split / join, while Undo is offered. */
+  lastStructural: { at: number; kind: "split" | "join"; undo: () => void } | null
 }
 
 /** Field edits are typed in the role tree: save once typing settles. */
@@ -55,9 +101,19 @@ export function useSectioningEdits(
   label: string,
   pageId: string,
   page: PageDetail,
-  options: { autoSave?: boolean } = {},
+  options: {
+    /** The Sectioning page view: changes save on their own (see `page/saveModel.ts`). */
+    autoSave?: boolean
+    /** What a save costs later stages; each costly save asks first (null: nothing to lose, save at once). */
+    consequences?: SaveConsequences | null
+    mode?: SaveMode
+  } = {},
 ): SectioningEdits {
   const autoSave = options.autoSave === true
+  const costly = autoSave && !!options.consequences
+  const mode = options.mode ?? SECTIONING_SAVE_MODE
+  // Mode "apply": costly changes wait on the page until Apply.
+  const drafting = costly && mode === "apply"
   const { t } = useLingui()
   const queryClient = useQueryClient()
 
@@ -67,10 +123,20 @@ export function useSectioningEdits(
   const [saveError, setSaveError] = useState<string | null>(null)
   const [structuralBusy, setStructuralBusy] = useState(false)
   const [pendingOp, setPendingOp] = useState<SectioningPendingOp | null>(null)
+  // Page view: the versions before the last split / join, for Undo.
+  const [lastStructuralState, setLastStructuralState] = useState<{ at: number; kind: "split" | "join"; sectioning: number; rendering: number | null } | null>(null)
   // Results view a/b (auto-save): the sections before the last saved change, for Undo.
   const [lastSnapshot, setLastSnapshot] = useState<{ at: number; before: PageSectioningSection[] } | null>(null)
-  // Saving resets the storyboard chain: with auto-save, that is confirmed once per page, then edits save on their own.
-  const downstreamConfirmed = useRef(false)
+  // Page view: a change that failed to save, kept so "Try again" can send it once more (the parts show the saved state).
+  const [failedPending, setFailedPending] = useState<Record<string, PageSectioningSection> | null>(null)
+  // A click (kind, in / out) saves at once; typing in the role tree waits for it to settle.
+  const immediate = useRef(false)
+  // Try again after a confirmed save: it was already confirmed.
+  const skipConfirm = useRef(false)
+  // The waiting change's own question ("Put pages 4–5 in the book?"), so the save question names it (NF05).
+  const question = useRef<string | null>(null)
+  // Mode "apply": the waiting changes before each change, for Undo.
+  const [draftHistory, setDraftHistory] = useState<Record<string, PageSectioningSection>[]>([])
 
   const downstreamAffected = useDownstreamWithOutput("sectioning")
   // Primitive derivation: the hook returns a fresh array every render, which
@@ -87,6 +153,9 @@ export function useSectioningEdits(
     setSaveError(null)
     setPendingOp(null)
     setLastSnapshot(null)
+    setLastStructuralState(null)
+    setFailedPending(null)
+    setDraftHistory([])
   }
 
   const sectionsFromServer = (page.sectioningTree?.sections ?? NO_SECTIONS) as PageSectioningSection[]
@@ -97,15 +166,28 @@ export function useSectioningEdits(
   )
   const dirty = Object.keys(pendingBySectionId).length > 0
 
-  const changeSection = useCallback((next: PageSectioningSection) => {
-    // Undo stays until the next edit (results review).
-    setLastSnapshot(null)
-    setPendingBySectionId((prev) => ({ ...prev, [next.sectionId]: next }))
-  }, [])
+  const changeSection = useCallback(
+    (next: PageSectioningSection | PageSectioningSection[], changeOptions?: { now?: boolean; question?: string }) => {
+      const list = Array.isArray(next) ? next : [next]
+      if (list.length === 0) return
+      // Undo stays until the next edit (results review); a later edit also ends a split / join's Undo, since moving the
+      // version back would drop it silently.
+      setLastSnapshot(null)
+      setLastStructuralState(null)
+      setFailedPending(null)
+      if (changeOptions?.now) immediate.current = true
+      question.current = changeOptions?.question ?? null
+      if (drafting) setDraftHistory((history) => [...history, pendingBySectionId])
+      setPendingBySectionId((prev) => ({ ...prev, ...Object.fromEntries(list.map((section) => [section.sectionId, section])) }))
+    },
+    [drafting, pendingBySectionId],
+  )
 
   const handleDiscard = useCallback(() => {
+    question.current = null
     setPendingBySectionId({})
     setSaveError(null)
+    setDraftHistory([])
   }, [])
 
   const performSave = useCallback((): Promise<void> => {
@@ -119,7 +201,14 @@ export function useSectioningEdits(
         const payload: PageSectioningOutput = { reasoning, sections: mergedSections }
         const before = sectionsFromServer
         await api.updateSectioning(label, pageId, payload)
+        question.current = null
+        // The page shows the saved parts at once: without this, the stale copy would show the old parts until the
+        // refetch lands (a decided card flickered back to open for a frame).
+        queryClient.setQueryData(pageQueryOptions(label, pageId).queryKey, (old) =>
+          old && old.sectioningTree ? { ...old, sectioningTree: { ...old.sectioningTree, sections: mergedSections } } : old,
+        )
         setPendingBySectionId({})
+        setDraftHistory([])
         setLastSnapshot({ at: Date.now(), before })
         // Refresh in the background: the unsaved-changes guard awaits this
         // function, and `invalidateQueries` only settles once refetches finish.
@@ -128,6 +217,12 @@ export function useSectioningEdits(
         invalidateStoryboardDependents(queryClient, label)
       } catch (err) {
         setSaveError(err instanceof Error ? err.message : t`Save failed`)
+        // Page view (saves on its own): the parts go back to the saved state and the change is kept for "Try again",
+        // so nothing on screen claims a change the book does not have. Waiting changes (mode "apply") stay.
+        if (autoSave && !drafting) {
+          setFailedPending(pendingBySectionId)
+          setPendingBySectionId({})
+        }
         // Rethrow so "Save & leave" does not navigate away after a failed save.
         throw err
       } finally {
@@ -145,7 +240,7 @@ export function useSectioningEdits(
       },
     )
     return savePromise
-  }, [dirty, reasoning, mergedSections, sectionsFromServer, label, pageId, queryClient, t])
+  }, [dirty, reasoning, mergedSections, sectionsFromServer, label, pageId, queryClient, t, autoSave, drafting, pendingBySectionId])
 
   // Saving resets the storyboard chain, so confirm first when completed
   // downstream stages would be lost — cancelling leaves the edits pending.
@@ -169,11 +264,16 @@ export function useSectioningEdits(
   const requestStructuralOp = useCallback(
     (op: SectioningPendingOp) => {
       if (saving || structuralBusy) return
-      // Auto-save: nothing stays dirty, so a structure edit waits for the save in flight (design gap 6).
+      // Page view: waiting changes are saved with the operation, under the same question.
       if (dirty && autoSave) {
-        void performSave()
-          .then(() => setPendingOp(op))
-          .catch(() => {})
+        setPendingOp({
+          ...op,
+          costly: op.costly ?? costly,
+          run: () =>
+            void performSave()
+              .then(op.run)
+              .catch(() => {}),
+        })
         return
       }
       if (dirty) {
@@ -182,7 +282,7 @@ export function useSectioningEdits(
       }
       setPendingOp(op)
     },
-    [saving, structuralBusy, dirty, autoSave, performSave, t],
+    [saving, structuralBusy, dirty, autoSave, performSave, costly, t],
   )
 
   const runStructural = useCallback(
@@ -242,6 +342,31 @@ export function useSectioningEdits(
     [requestStructuralOp, t],
   )
 
+  const splitSection = useCallback(
+    (sectionIndex: number, at: { beforeNodeIndex: number } | { beforeNodeId: string }) =>
+      void runStructural(async () => {
+        await api.splitSection(label, pageId, sectionIndex, at)
+        return null
+      }),
+    [runStructural, label, pageId],
+  )
+  const cloneSection = useCallback(
+    (sectionIndex: number) =>
+      void runStructural(async () => {
+        await api.cloneSection(label, pageId, sectionIndex)
+        return null
+      }),
+    [runStructural, label, pageId],
+  )
+  const deleteSection = useCallback(
+    (sectionIndex: number) =>
+      void runStructural(async () => {
+        await api.deleteSection(label, pageId, sectionIndex)
+        return null
+      }),
+    [runStructural, label, pageId],
+  )
+
   const requestSplitSection = useCallback(
     (sectionIndex: number, at: { beforeNodeIndex: number } | { beforeNodeId: string }) => {
       const opLabel = t`split this section`
@@ -297,7 +422,143 @@ export function useSectioningEdits(
     [requestStructuralOp, runStructural, label, pageId, t],
   )
 
-  const cancelPendingOp = useCallback(() => setPendingOp(null), [])
+  /** Runs a structural op with Undo: the versions it replaces are read from the server right before it. */
+  const runUndoable = useCallback(
+    (kind: "split" | "join", op: (before: PageDetail) => Promise<{ renderingVersion: number | null }>, words?: { title: string; confirmLabel: string }) => {
+      if (saving || structuralBusy) return
+      const go = () =>
+        void runStructural(async () => {
+          if (dirty) await performSave()
+          const before = await queryClient.fetchQuery({ ...pageQueryOptions(label, pageId), staleTime: 0 })
+          const result = await op(before)
+          setLastSnapshot(null)
+          if (before.versions.sectioning != null)
+            setLastStructuralState({
+              at: Date.now(),
+              kind,
+              sectioning: before.versions.sectioning,
+              rendering: result.renderingVersion != null ? before.versions.rendering : null,
+            })
+          return null
+        })
+      // Each split or join that costs later stages' output says so first, every time (SF01).
+      if (costly) {
+        setPendingOp({
+          title: words?.title ?? (kind === "split" ? t`Split this part?` : t`Join these parts?`),
+          description: dirty ? t`Your changes waiting on this page are saved with it.` : undefined,
+          confirmLabel: words?.confirmLabel ?? (kind === "split" ? t`Split` : t`Join`),
+          icon: kind === "split" ? Scissors : Merge,
+          colorClass: "bg-sky-600 hover:bg-sky-700",
+          run: go,
+          costly: true,
+        })
+        return
+      }
+      go()
+    },
+    [saving, structuralBusy, runStructural, dirty, performSave, queryClient, label, pageId, costly, t],
+  )
+
+  const splitNow = useCallback(
+    (
+      sectionIndex: number,
+      at: { beforeNodeIndex: number } | { beforeNodeId: string },
+      then?: { sectionType?: string; isPruned?: boolean },
+      words?: { title: string; confirmLabel: string },
+    ) =>
+      runUndoable(
+        "split",
+        async (before) => {
+          const result = await api.splitSection(label, pageId, sectionIndex, at)
+          if (!then) return result
+          // The second half's kind / in-out is a second write: if it fails, the split is taken back too, so the step
+          // is all or nothing (SF06).
+          try {
+            const fresh = await api.getPage(label, pageId)
+            const sections = (fresh.sectioningTree?.sections ?? []) as PageSectioningSection[]
+            const second = sections[result.splitSectionIndex]
+            if (!second) return result
+            sections[result.splitSectionIndex] = { ...second, ...(then.sectionType ? { sectionType: then.sectionType } : {}), ...(then.isPruned !== undefined ? { isPruned: then.isPruned } : {}) }
+            await api.updateSectioning(label, pageId, { reasoning: fresh.sectioningTree?.reasoning ?? "", sections })
+          } catch (err) {
+            if (before.versions.sectioning != null) await api.restoreVersion(label, "page-sectioning", pageId, before.versions.sectioning).catch(() => {})
+            if (result.renderingVersion != null && before.versions.rendering != null) await api.restoreVersion(label, "web-rendering", pageId, before.versions.rendering).catch(() => {})
+            throw err
+          }
+          return result
+        },
+        words,
+      ),
+    [runUndoable, label, pageId],
+  )
+
+  const joinNow = useCallback(
+    (sectionIndex: number, direction: "prev" | "next", words?: { title: string; confirmLabel: string }) =>
+      runUndoable("join", () => api.mergeSection(label, pageId, sectionIndex, direction), words),
+    [runUndoable, label, pageId],
+  )
+
+  // The check bar keeps this Undo from the moment the split or join finished (still busy then); it must run with the
+  // current state, not that moment's, or the busy guard would swallow the click.
+  const runStructuralRef = useRef(runStructural)
+  useEffect(() => {
+    runStructuralRef.current = runStructural
+  }, [runStructural])
+  const lastStructural = useMemo(
+    () =>
+      lastStructuralState
+        ? {
+            at: lastStructuralState.at,
+            kind: lastStructuralState.kind,
+            undo: () => {
+              const before = lastStructuralState
+              setLastStructuralState(null)
+              void runStructuralRef.current(async () => {
+                await api.restoreVersion(label, "page-sectioning", pageId, before.sectioning)
+                if (before.rendering != null) await api.restoreVersion(label, "web-rendering", pageId, before.rendering)
+                return null
+              })
+            },
+          }
+        : null,
+    [lastStructuralState, label, pageId],
+  )
+
+  const cancelPendingOp = useCallback(() => {
+    if (pendingOp?.discardOnCancel) handleDiscard()
+    setPendingOp(null)
+  }, [pendingOp, handleDiscard])
+
+  const saveNow = useCallback(() => {
+    setSaveError(null)
+    if (failedPending) {
+      // Try the failed change once more: it was already confirmed.
+      skipConfirm.current = true
+      immediate.current = true
+      setPendingBySectionId(failedPending)
+      setFailedPending(null)
+      return
+    }
+    void performSave().catch(() => {})
+  }, [failedPending, performSave])
+  const dismissError = useCallback(() => {
+    setSaveError(null)
+    setFailedPending(null)
+  }, [])
+  const drafts = useMemo<SectioningDrafts | null>(
+    () =>
+      drafting && dirty
+        ? {
+            count: Object.keys(pendingBySectionId).length,
+            apply: () => void performSave().catch(() => {}),
+            undo: () => {
+              setPendingBySectionId(draftHistory[draftHistory.length - 1] ?? {})
+              setDraftHistory(draftHistory.slice(0, -1))
+            },
+          }
+        : null,
+    [drafting, dirty, pendingBySectionId, draftHistory, performSave],
+  )
   const confirmPendingOp = useCallback(() => {
     if (!pendingOp) return
     setPendingOp(null)
@@ -314,31 +575,36 @@ export function useSectioningEdits(
     // Local edits never add or remove sections — that only happens through the
     // server-side structural ops, which reset the pending map.
     includeAddRemove: false,
-    noun: { one: t`section`, other: t`sections` },
+    noun: autoSave ? { one: t`part`, other: t`parts` } : { one: t`section`, other: t`sections` },
   })
 
-  // Auto-save (results view a/b): field edits save once typing settles; the first save on a page that would
-  // reset completed stages asks once. The floating bar only appears for a save that failed.
+  // Page view (see `page/saveModel.ts`): a click saves at once, typing once it settles. A save that would cost later
+  // stages' output asks first, every time (mode "confirm"), or waits for Apply (mode "apply"). Nothing to lose: it
+  // just saves.
   useEffect(() => {
-    if (!autoSave || !dirty || saving || structuralBusy || saveError || pendingOp) return
-    const timer = setTimeout(() => {
-      if (hasDownstream && !downstreamConfirmed.current) {
-        setPendingOp({
-          title: t`Save section changes?`,
-          confirmLabel: t`Save changes`,
-          icon: Save,
-          colorClass: "bg-sky-600 hover:bg-sky-700",
-          run: () => {
-            downstreamConfirmed.current = true
-            void performSave().catch(() => {})
-          },
-        })
-        return
-      }
-      void performSave().catch(() => {})
-    }, AUTO_SAVE_MS)
+    if (!autoSave || !dirty || saving || structuralBusy || saveError || pendingOp || drafting) return
+    const timer = setTimeout(
+      () => {
+        immediate.current = false
+        if (costly && !skipConfirm.current) {
+          setPendingOp({
+            title: question.current ?? t`Save this change?`,
+            confirmLabel: t`Save change`,
+            icon: Save,
+            colorClass: "bg-sky-600 hover:bg-sky-700",
+            run: () => void performSave().catch(() => {}),
+            discardOnCancel: true,
+            costly: true,
+          })
+          return
+        }
+        skipConfirm.current = false
+        void performSave().catch(() => {})
+      },
+      immediate.current ? 0 : AUTO_SAVE_MS,
+    )
     return () => clearTimeout(timer)
-  }, [autoSave, dirty, saving, structuralBusy, saveError, pendingOp, hasDownstream, performSave, mergedSections, t])
+  }, [autoSave, dirty, saving, structuralBusy, saveError, pendingOp, drafting, costly, performSave, mergedSections, t])
 
 
   const lastChange = useMemo(
@@ -347,8 +613,9 @@ export function useSectioningEdits(
         ? {
             at: lastSnapshot.at,
             kind: "saved" as const,
-            undo: () => {
+            undo: (undoQuestion?: string) => {
               setLastSnapshot(null)
+              question.current = undoQuestion ?? null
               setPendingBySectionId(Object.fromEntries(lastSnapshot.before.map((section) => [section.sectionId, section])))
             },
           }
@@ -360,7 +627,9 @@ export function useSectioningEdits(
     id: `sectioning:${pageId}`,
     stage: "sectioning",
     resetStages: downstreamAffected,
-    dirty: autoSave ? dirty && saveError !== null : dirty,
+    // Page view: its own check bar shows the save state; only waiting changes (mode "apply") guard leaving.
+    dirty: autoSave ? drafting && dirty : dirty,
+    bar: autoSave ? false : undefined,
     saving,
     label: pendingLabel,
     labelKey: pendingLabelKey,
@@ -377,6 +646,7 @@ export function useSectioningEdits(
 
   return {
     mergedSections,
+    savedSections: sectionsFromServer,
     pendingBySectionId,
     dirty,
     saving,
@@ -394,10 +664,17 @@ export function useSectioningEdits(
     requestSplitSection,
     requestCloneSection,
     requestDeleteSection,
+    splitSection,
+    cloneSection,
+    deleteSection,
     lastChange,
-    saveNow: () => {
-      setSaveError(null)
-      void performSave().catch(() => {})
-    },
+    splitNow,
+    joinNow,
+    lastStructural,
+    saveNow,
+    dismissError,
+    canRetry: !!failedPending || (dirty && !!saveError),
+    drafts,
+    requestOp: requestStructuralOp,
   }
 }

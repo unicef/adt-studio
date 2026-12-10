@@ -1,18 +1,19 @@
-import { useState } from "react"
-import { ChevronRight } from "lucide-react"
+import { RotateCcw } from "lucide-react"
 import { useLingui } from "@lingui/react/macro"
-import { Label } from "@/components/ui/label"
-import { Slider } from "@/components/ui/slider"
-import { Switch } from "@/components/ui/switch"
-import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
 import { DEFAULT_ELEVENLABS_VOICE_SETTINGS } from "@adt/types"
+import { Slider } from "@/components/ui/slider"
+import { Button } from "@/components/ui/button"
+import {
+  SettingsGroup,
+  SettingsRow,
+  SwitchRow,
+} from "@/components/app/screens/pipeline/settings/StepSettingsDialog/SettingsRow"
+import { useSettingsDialog } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/dialogContext"
 
 interface TuningSliderProps {
-  id: string
   label: string
   help: string
-  /** Empty string means "unset" — the default applies. */
+  /** Empty string means "unset": the default applies. */
   value: string
   onChange: (value: string) => void
   min: number
@@ -22,169 +23,140 @@ interface TuningSliderProps {
   defaultValue?: number
 }
 
-function TuningSlider({
-  id, label, help, value, onChange, min, max, step, defaultValue,
-}: TuningSliderProps) {
+/** One slider row: name and help on the left; slider, value and Reset on the right. */
+function TuningSlider({ label, help, value, onChange, min, max, step, defaultValue }: TuningSliderProps) {
   const { t } = useLingui()
-  const numeric = value === "" ? defaultValue ?? min : Number(value)
+  const dialog = useSettingsDialog()
+  const numeric = value === "" ? (defaultValue ?? min) : Number(value)
 
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between gap-2">
-        <Label htmlFor={id} className="text-xs">{label}</Label>
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-[11px] text-muted-foreground">
-            {value === ""
-              ? t`${String(defaultValue ?? min)} (default)`
-              : numeric.toFixed(2)}
+    <SettingsRow
+      label={label}
+      help={help}
+      control={(ids) => (
+        <div className="flex w-72 items-center gap-2">
+          <Slider
+            id={ids.controlId}
+            aria-labelledby={ids.labelId}
+            aria-describedby={ids.helpId}
+            value={[numeric]}
+            min={min}
+            max={max}
+            step={step}
+            color={dialog?.hex}
+            onValueChange={([next]) => onChange(String(next))}
+            className="min-w-0 flex-1"
+          />
+          <span className="w-12 shrink-0 text-right font-mono text-[12px] text-muted-foreground">
+            {numeric.toFixed(2)}
           </span>
-          {value !== "" && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-5 px-1.5 text-[10px] text-muted-foreground"
-              onClick={() => onChange("")}
-            >
-              {t`Reset`}
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-7 shrink-0 text-muted-foreground"
+            disabled={value === ""}
+            aria-label={t`Reset ${label} to the default`}
+            title={value === "" ? t`Default` : t`Reset to the default`}
+            onClick={() => onChange("")}
+          >
+            <RotateCcw aria-hidden className="size-3.5" />
+          </Button>
         </div>
-      </div>
-      <Slider
-        id={id}
-        value={[numeric]}
-        min={min}
-        max={max}
-        step={step}
-        onValueChange={([next]) => onChange(String(next))}
-      />
-      <p className="text-[11px] text-muted-foreground">{help}</p>
-    </div>
+      )}
+    />
   )
 }
 
 interface ElevenLabsVoiceTuningProps {
-  stability: string; setStability: (v: string) => void
-  similarityBoost: string; setSimilarityBoost: (v: string) => void
-  style: string; setStyle: (v: string) => void
-  useSpeakerBoost: string; setUseSpeakerBoost: (v: string) => void
-  speed: string; setSpeed: (v: string) => void
-  markDirty: (field: string) => void
+  stability: string
+  setStability: (v: string) => void
+  similarityBoost: string
+  setSimilarityBoost: (v: string) => void
+  style: string
+  setStyle: (v: string) => void
+  useSpeakerBoost: string
+  setUseSpeakerBoost: (v: string) => void
+  speed: string
+  setSpeed: (v: string) => void
 }
 
 /**
- * ElevenLabs `voice_settings` controls, collapsed by default.
+ * ElevenLabs `voice_settings` controls, as a group of settings rows.
  *
- * These exist because ElevenLabs applies the *voice's own stored settings* when
- * the request omits `voice_settings`, which for community and cloned voices can
- * mean the model invents filler sounds ("ehm") that aren't in the text. We now
- * always send a resolved block using the narration defaults shown here; these
- * controls let a book deliberately trade that stability for expressiveness.
- *
- * Values are held as strings (empty = unset, so the default applies), matching
- * the Gemini temperature/seed inputs in the same panel.
+ * These exist because ElevenLabs applies the *voice's own stored settings* when the
+ * request omits `voice_settings`, which for community and cloned voices can mean the model
+ * invents filler sounds ("ehm") that aren't in the text. We always send a resolved block
+ * using the narration defaults shown here; these controls let a book deliberately trade
+ * that stability for expressiveness. Values are strings (empty = unset, default applies).
  */
 export function ElevenLabsVoiceTuning({
-  stability, setStability,
-  similarityBoost, setSimilarityBoost,
-  style, setStyle,
-  useSpeakerBoost, setUseSpeakerBoost,
-  speed, setSpeed,
-  markDirty,
+  stability,
+  setStability,
+  similarityBoost,
+  setSimilarityBoost,
+  style,
+  setStyle,
+  useSpeakerBoost,
+  setUseSpeakerBoost,
+  speed,
+  setSpeed,
 }: ElevenLabsVoiceTuningProps) {
   const { t } = useLingui()
-  const [open, setOpen] = useState(false)
-
-  const update = (setter: (v: string) => void) => (value: string) => {
-    setter(value)
-    markDirty("speech")
-  }
-
   const speakerBoostEnabled =
-    useSpeakerBoost === ""
-      ? DEFAULT_ELEVENLABS_VOICE_SETTINGS.use_speaker_boost
-      : useSpeakerBoost === "true"
+    useSpeakerBoost === "" ? DEFAULT_ELEVENLABS_VOICE_SETTINGS.use_speaker_boost : useSpeakerBoost === "true"
 
   return (
-    <div className="pt-1 border-t">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="flex items-center gap-1 pt-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
-      >
-        <ChevronRight className={cn("h-3 w-3 transition-transform", open && "rotate-90")} aria-hidden="true" />
-        {t`Voice tuning (advanced)`}
-      </button>
-
-      {open && (
-        <div className="space-y-3 pt-3">
-          <p className="text-[11px] text-muted-foreground">
-            {t`Defaults follow ElevenLabs' own narration recommendation. Lowering stability or raising style makes delivery more expressive, but also makes ElevenLabs more likely to add sounds that aren't in the text — such as filled pauses like "ehm". Changing any of these regenerates ElevenLabs audio on the next run.`}
-          </p>
-
-          <TuningSlider
-            id="elevenlabs-stability"
-            label={t`Stability`}
-            help={t`Higher keeps tone consistent across sentences. Lower widens emotional range at the cost of hallucinated sounds.`}
-            value={stability}
-            onChange={update(setStability)}
-            min={0}
-            max={1}
-            step={0.05}
-            defaultValue={DEFAULT_ELEVENLABS_VOICE_SETTINGS.stability}
-          />
-
-          <TuningSlider
-            id="elevenlabs-similarity"
-            label={t`Similarity`}
-            help={t`How closely to match the original voice recording. Lower it if you hear audio artifacts.`}
-            value={similarityBoost}
-            onChange={update(setSimilarityBoost)}
-            min={0}
-            max={1}
-            step={0.05}
-            defaultValue={DEFAULT_ELEVENLABS_VOICE_SETTINGS.similarity_boost}
-          />
-
-          <TuningSlider
-            id="elevenlabs-style"
-            label={t`Style exaggeration`}
-            help={t`Amplifies the speaker's style. ElevenLabs recommends leaving this at 0 — raising it can cause inconsistent speed, mispronunciation, and extra sounds.`}
-            value={style}
-            onChange={update(setStyle)}
-            min={0}
-            max={1}
-            step={0.05}
-            defaultValue={DEFAULT_ELEVENLABS_VOICE_SETTINGS.style}
-          />
-
-          <TuningSlider
-            id="elevenlabs-speed"
-            label={t`Speed`}
-            help={t`Leave unset to keep ElevenLabs' own pacing. Extreme values reduce quality.`}
-            value={speed}
-            onChange={update(setSpeed)}
-            min={0.7}
-            max={1.2}
-            step={0.05}
-            defaultValue={1}
-          />
-
-          <div className="flex items-start gap-3">
-            <Switch
-              id="elevenlabs-speaker-boost"
-              checked={speakerBoostEnabled}
-              onCheckedChange={(v) => update(setUseSpeakerBoost)(String(v))}
-            />
-            <div className="space-y-1 flex-1">
-              <Label htmlFor="elevenlabs-speaker-boost" className="text-xs">{t`Speaker boost`}</Label>
-              <p className="text-[11px] text-muted-foreground">
-                {t`Boosts similarity to the original speaker, at some cost in latency.`}
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+    <SettingsGroup
+      title={t`ElevenLabs voice tuning`}
+      note={t`Lower steadiness or more style can add sounds like "ehm".`}
+    >
+      <TuningSlider
+        label={t`Steadiness`}
+        help={t`Higher keeps the tone the same across sentences.`}
+        value={stability}
+        onChange={setStability}
+        min={0}
+        max={1}
+        step={0.05}
+        defaultValue={DEFAULT_ELEVENLABS_VOICE_SETTINGS.stability}
+      />
+      <TuningSlider
+        label={t`Closeness to the voice`}
+        help={t`How closely to match the original recording. Lower it if you hear noise.`}
+        value={similarityBoost}
+        onChange={setSimilarityBoost}
+        min={0}
+        max={1}
+        step={0.05}
+        defaultValue={DEFAULT_ELEVENLABS_VOICE_SETTINGS.similarity_boost}
+      />
+      <TuningSlider
+        label={t`Style`}
+        help={t`Makes the speaker's style stronger. ElevenLabs suggests 0.`}
+        value={style}
+        onChange={setStyle}
+        min={0}
+        max={1}
+        step={0.05}
+        defaultValue={DEFAULT_ELEVENLABS_VOICE_SETTINGS.style}
+      />
+      <TuningSlider
+        label={t`Speed`}
+        help={t`Leave it on the default to keep ElevenLabs' own pace.`}
+        value={speed}
+        onChange={setSpeed}
+        min={0.7}
+        max={1.2}
+        step={0.05}
+        defaultValue={1}
+      />
+      <SwitchRow
+        label={t`Speaker boost`}
+        help={t`Sounds more like the original speaker, but takes a little longer.`}
+        checked={speakerBoostEnabled}
+        onCheckedChange={(value) => setUseSpeakerBoost(String(value))}
+      />
+    </SettingsGroup>
   )
 }

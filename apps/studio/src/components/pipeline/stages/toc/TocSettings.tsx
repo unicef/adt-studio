@@ -2,10 +2,11 @@ import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useBookConfig, useUpdateBookConfig } from "@/hooks/use-book-config"
 import { useActiveConfig } from "@/hooks/use-debug"
-import { PromptViewer, savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
+import { savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
 import { useStageSettingsBar } from "@/hooks/use-stage-settings-bar"
 import { useStepConfig } from "@/hooks/use-step-config"
 import { useLingui } from "@lingui/react/macro"
+import { InstructionView } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/InstructionView"
 
 export function TocSettings({ bookLabel }: { bookLabel: string; headerTarget?: HTMLDivElement | null }) {
   const { t } = useLingui()
@@ -55,13 +56,19 @@ export function TocSettings({ bookLabel }: { bookLabel: string; headerTarget?: H
     showSaveOnly: true,
   })
 
+  const name = t`Building the contents`
+  const help = t`Builds the book's contents from its section headings.`
+
+  // Opens straight on its one AI instruction (no options level).
   return (
     <div className="h-full w-full">
-      <PromptViewer
+      <InstructionView
+        name={name}
+        help={help}
         promptName="toc_generation"
         bookLabel={bookLabel}
-        title={t`TOC Generation Prompt`}
-        description={t`The prompt template used to generate the table of contents from book headings.`}
+        title={name}
+        description={help}
         draft={generationPromptDraft}
         model={tocGen.model}
         onModelChange={tocGen.onModelChange}

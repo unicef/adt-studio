@@ -66,7 +66,7 @@ export function useCountLabel(slug: string): (count: number) => string | undefin
 }
 
 /**
- * A stage's rail in lab `railview` a/b, from the entries the stage already builds for `StepRail` (left-rail design
+ * A stage's rail, from the entries the stage already builds for `StepRail` (left-rail design
  * §2.1): the "All pages" first row goes (it is not a page), thumbnails become page data the rail draws at its own
  * size, failures become the `failed` state, and left-out pages are read from the pipeline state.
  */
@@ -93,6 +93,7 @@ export function StageRail({
     return entries
       .filter((entry) => entry.key)
       .map((entry) => {
+        if (entry.caption) return { key: entry.key as string, kind: "caption", title: entry.title, count: entry.count, check: entry.check } satisfies RailEntry
         const page = (entry.key && byId.get(entry.key)) || (entry.pageNumber != null ? byNumber.get(entry.pageNumber) : undefined)
         const isPage = !!page && (!!entry.thumb || entry.key === page.pageId)
         return {
@@ -103,10 +104,12 @@ export function StageRail({
           thumb: isPage && page ? { pageId: page.pageId, sectionIndex: null } : undefined,
           text: (entry.subtitle || entry.searchText || "").replace(/\n/g, " ") || undefined,
           searchText: [entry.searchText, entry.subtitle].filter(Boolean).join(" "),
-          count: entry.count,
+          count: entry.hideCount ? undefined : entry.count,
           countLabel: countLabel(entry.count),
           state: entry.failed ? "failed" : undefined,
-          leftOut: isPage && page ? page.isDiscarded : false,
+          leftOut: entry.leftOut ?? (isPage && page ? page.isDiscarded : false),
+          check: entry.check,
+          dim: entry.dim,
           meta: entry.meta,
         } satisfies RailEntry
       })

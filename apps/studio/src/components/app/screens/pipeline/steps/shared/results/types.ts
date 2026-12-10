@@ -83,7 +83,7 @@ export interface StageResultsDef<T> {
   /** The pages the page view's rail lists (same order, filter and search as the list). */
   railPages?: readonly RailPage[]
   railThumb?: (pageId: string) => string | null
-  /** Lab `railview` a/b: what the page view's rail row shows for a page (count, text, state); defaults to the page's text. */
+  /** What the page view's rail row shows for a page (count, text, state); defaults to the page's text. */
   railEntry?: (page: RailPage) => Partial<RailEntry>
   onRemove?: (key: string) => void
   /** Shown instead of the list when a filter or search leaves nothing. */
@@ -95,8 +95,4 @@ export interface StageResultsDef<T> {
   extra?: ReactNode
   /** Feeds the header tick when the stage's edits are not reported by a pane. */
   save?: SaveSource | null
-  /** Replaces the list and pane (lab `setupux` b: the How to split and summary steps). */
-  body?: ReactNode
-  /** A full-height column in the workspace's left rail slot (lab `setupux` b: the Setup guide's steps). */
-  sideRail?: ReactNode
 }

@@ -1,8 +1,9 @@
-import { useLayoutEffect, type ReactNode } from "react"
+import { type ReactNode } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { isLandscapeRatio, pageGridClass } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import { cn } from "@/lib/utils"
 import { BODY_WIDTH, type StepBodyWidth } from "./ui"
+import { OldGridSkeleton } from "./oldgrid/OldGridSkeleton"
 
 /**
  * Loading rule for the whole pipeline (one loader language): a loading screen is a plain pulse
@@ -10,9 +11,12 @@ import { BODY_WIDTH, type StepBodyWidth } from "./ui"
  * using the same width tokens (`BODY_WIDTH`, `pageGridClass`). Spinners only for actions in progress;
  * the scan band only for a page that is being built. A stage that never ran gets the not-run frame.
  */
-export type StepLoadingShape = "grid" | "list" | "report" | "video" | "pairs" | "clips" | "textcards" | "rules" | "toc" | "notrun"
+export type StepLoadingShape = "grid" | "list" | "report" | "video" | "pairs" | "clips" | "textcards" | "rules" | "toc" | "notrun" | "oldgrid"
 
 const STEP_SHAPES: Record<string, StepLoadingShape> = {
+  // Old grid+ (user, 2 Dec): status line, toolbar and the S / M / L card grid.
+  extract: "oldgrid",
+  sectioning: "oldgrid",
   quizzes: "list",
   glossary: "list",
   toc: "toc",
@@ -29,7 +33,7 @@ const RAIL_STAGES = new Set(["easy-read", "translate", "speech", "validation"])
 const RAIL_THUMBS = new Set(["easy-read"])
 
 /** The body width each shape's loaded view uses (the same tokens as `StepBody`). */
-const SHAPE_WIDTH: Record<Exclude<StepLoadingShape, "notrun">, StepBodyWidth> = {
+const SHAPE_WIDTH: Record<Exclude<StepLoadingShape, "notrun" | "oldgrid">, StepBodyWidth> = {
   grid: "full",
   list: "reading",
   report: "reading",
@@ -80,10 +84,7 @@ export function StepRailSkeleton({ thumbClassName }: { thumbClassName: string })
   )
 }
 
-const HEADER_ACTIONS: Record<string, number[]> = {
-  extract: [131, 145],
-  sectioning: [131, 145],
-}
+const HEADER_ACTIONS: Record<string, number[]> = {}
 
 function Heading({ slug, search = false }: { slug?: string; search?: boolean }) {
   return (
@@ -121,23 +122,7 @@ function Chips({ widths = [64, 72, 52], right = true }: { widths?: number[]; rig
   )
 }
 
-/**
- * F31: while a results-shaped loader is on screen it isn't known yet whether the stage opens on its results
- * (dock at the window centre) or on its Spotlight (dock at the canvas centre), so the dock stays invisible;
- * the screen that follows shows it in its place (appearing, not jumping).
- */
-function useDockPending() {
-  useLayoutEffect(() => {
-    const html = document.documentElement
-    html.dataset.dockPending = ""
-    return () => {
-      delete html.dataset.dockPending
-    }
-  }, [])
-}
-
-function Body({ shape, slug, done, children }: { shape: Exclude<StepLoadingShape, "notrun">; slug?: string; done: boolean; children: ReactNode }) {
-  useDockPending()
+function Body({ shape, slug, done, children }: { shape: Exclude<StepLoadingShape, "notrun" | "oldgrid">; slug?: string; done: boolean; children: ReactNode }) {
   return (
     <div aria-hidden className={cn("mx-auto flex flex-col gap-4 px-4 pt-7 pb-24 motion-safe:animate-pulse", BODY_WIDTH[SHAPE_WIDTH[shape]])}>
       <Heading slug={slug} search={shape !== "grid" && shape !== "rules"} />
@@ -321,6 +306,7 @@ export function StageContentSkeleton({
   done?: boolean
 }) {
   if (shape === "notrun") return null
+  if (shape === "oldgrid") return <OldGridSkeleton ratio={ratio} slug={slug} />
   const inner =
     shape === "list" ? (
       <ListRows />

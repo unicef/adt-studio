@@ -1,15 +1,13 @@
 import type { ReactNode } from "react"
-import { ShieldCheck } from "lucide-react"
-import { Trans } from "@lingui/react/macro"
+import { ArrowRight, ShieldCheck } from "lucide-react"
+import { Trans, useLingui } from "@lingui/react/macro"
 import { LandingPageWarning } from "@/components/pipeline/components/LandingPageWarning"
 import { useAccessibilityAssessment } from "@/hooks/use-debug"
 import { useBookTasks } from "@/hooks/use-book-tasks"
 import { usePackageAdt } from "@/hooks/use-books"
 import { useStageStatus } from "@/hooks/use-stage-status"
 import { StepLandingShell } from "./StepLandingShell"
-import { ValidationCanvas } from "./book-canvas/ValidationCanvas"
 import { ValidationNrCanvas } from "./nr-canvas/stages/Validation"
-import { useVariant } from "@/components/app/lab/variants"
 import { STAGES } from "@/components/pipeline/stage-config"
 import { useValidationRun } from "../validation/useValidationRun"
 
@@ -24,9 +22,9 @@ export function ValidationLanding({
 }) {
   const assessment = useAccessibilityAssessment(bookLabel)
   const packageAdt = usePackageAdt()
+  const { t } = useLingui()
   const { isTaskRunning } = useBookTasks(bookLabel)
   const storyboard = useStageStatus("storyboard")
-  const nrcanvas = useVariant("nrcanvas")
   const validationRun = useValidationRun(bookLabel, { hex: VALIDATION?.hex ?? "#059669", icon: VALIDATION?.icon ?? ShieldCheck })
 
   const isRunning = packageAdt.isPending || isTaskRunning("package-adt")
@@ -36,7 +34,7 @@ export function ValidationLanding({
   return (
     <StepLandingShell
       title={<Trans>Accessibility check</Trans>}
-      description={<Trans>Builds the book and checks the whole thing for accessibility, so the results match exactly what readers get. Notes you leave in Preview show up here too.</Trans>}
+      description={<Trans>Checks the finished book before you export it.</Trans>}
       beforeRun={beforeRun}
       bookLabel={bookLabel}
       stageSlug="validation"
@@ -50,10 +48,21 @@ export function ValidationLanding({
           <Trans>Finish Storyboard first. The check needs the built book.</Trans>
         ) : undefined
       }
+      runLabel={<Trans>Check the book</Trans>}
+      runIcon={ArrowRight}
+      costNote={t`Storyboard done · under a minute`}
       rerunLabel={<Trans>Check again</Trans>}
       onRun={() => packageAdt.mutate(bookLabel)}
-      canvas={nrcanvas === "current" ? <ValidationCanvas bookLabel={bookLabel} /> : <ValidationNrCanvas bookLabel={bookLabel} concept={nrcanvas} runActivity={validationRun.activity} />}
+      canvas={<ValidationNrCanvas bookLabel={bookLabel} concept="a" runActivity={validationRun.activity} />}
     >
+      <section data-settings-card="" className="flex flex-col gap-2.5">
+        <h3 className="text-sm font-semibold text-foreground">
+          <Trans>What is checked</Trans>
+        </h3>
+        <p className="text-[12.5px] leading-[19px] text-muted-foreground">
+          <Trans>Picture descriptions, contrast, reading order, heading levels and the language of each page.</Trans>
+        </p>
+      </section>
 
       {!storyboardReady && (
         <LandingPageWarning

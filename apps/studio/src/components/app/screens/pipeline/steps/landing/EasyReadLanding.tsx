@@ -14,16 +14,13 @@ import {
 import { useStageStatus } from "@/hooks/use-stage-status"
 import { useIsFixedLayout } from "@/hooks/use-fixed-layout"
 import { useRunEasyRead } from "@/components/pipeline/stages/easy-read/use-run-easy-read"
-import { EasyReadTextCanvas } from "./book-canvas/EasyReadTextCanvas"
 import { EasyReadNrCanvas } from "./nr-canvas/stages/EasyRead"
-import { useVariant } from "@/components/app/lab/variants"
 
 export function EasyReadLanding({ bookLabel, beforeRun }: { bookLabel: string; beforeRun?: ReactNode }) {
   const { runEasyRead } = useRunEasyRead(bookLabel)
   const status = useStageStatus("easy-read")
   const storyboardReady = useStageStatus("storyboard").isCompleted
   const isFixedLayout = useIsFixedLayout(bookLabel)
-  const nrcanvas = useVariant("nrcanvas")
 
   const gate = useLandingRunGate(bookLabel, "easy-read", [
     { ok: storyboardReady, reason: <Trans>Run Storyboard first — Easy Read simplifies the text it places on each page.</Trans> },
@@ -32,7 +29,7 @@ export function EasyReadLanding({ bookLabel, beforeRun }: { bookLabel: string; b
   return (
     <StepLandingShell
       title={<Trans>Easy Read</Trans>}
-      description={<Trans>Write a simpler version of every paragraph. Readers can switch to it in the finished book; you can check and edit each one first.</Trans>}
+      description={<Trans>Choose what readers get with the simpler text.</Trans>}
       notice={status.hasError ? <RunErrorNotice label={bookLabel} stage="easy-read" /> : undefined}
       beforeRun={beforeRun}
       bookLabel={bookLabel}
@@ -45,7 +42,7 @@ export function EasyReadLanding({ bookLabel, beforeRun }: { bookLabel: string; b
       disabledReason={gate.disabledReason}
       rerunLabel={<Trans>Re-run</Trans>}
       onRun={() => void runEasyRead()}
-      canvas={nrcanvas === "current" ? <EasyReadTextCanvas bookLabel={bookLabel} /> : <EasyReadNrCanvas bookLabel={bookLabel} concept={nrcanvas} />}
+      canvas={<EasyReadNrCanvas bookLabel={bookLabel} concept="a" />}
       runWarning={
         isFixedLayout
           ? {

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Check, Clock, Images, X, Search, Maximize2 } from "lucide-react"
 import { api, BASE_URL } from "@/api/client"
@@ -11,6 +11,11 @@ interface SelectImagesDialogProps {
   initialSelected: string[]
   onConfirm: (imageIds: string[]) => void
   onClose: () => void
+  /**
+   * Opened from inside another dialog (the step settings dialog): fills that dialog's box
+   * instead of the window, since a transformed parent turns `fixed` into "fixed to the parent".
+   */
+  contained?: boolean
 }
 
 /**
@@ -23,11 +28,26 @@ export function SelectImagesDialog({
   initialSelected,
   onConfirm,
   onClose,
+  contained = false,
 }: SelectImagesDialogProps) {
   const { t } = useLingui()
   const [filter, setFilter] = useState("")
   const [selected, setSelected] = useState<Set<string>>(new Set(initialSelected))
   const [lightbox, setLightbox] = useState<{ src: string; caption: string; imageId: string } | null>(null)
+
+  // Inside another dialog, Escape must close this picker (or its lightbox) only. The outer
+  // dialog listens on the document in the capture phase, so catch it earlier, on window.
+  useEffect(() => {
+    if (!contained) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      event.stopPropagation()
+      if (lightbox) setLightbox(null)
+      else onClose()
+    }
+    window.addEventListener("keydown", onKeyDown, true)
+    return () => window.removeEventListener("keydown", onKeyDown, true)
+  }, [contained, lightbox, onClose])
 
   const imagesQuery = useQuery({
     queryKey: ["books", bookLabel, "captioned-images"],
@@ -71,8 +91,8 @@ export function SelectImagesDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-8">
-      <div className="bg-background rounded-xl shadow-2xl w-full max-w-3xl flex flex-col overflow-hidden max-h-[85vh]">
+    <div className={`fixed inset-0 z-[100] bg-black/60 flex items-center justify-center ${contained ? "p-4" : "p-8"}`}>
+      <div className={`bg-background rounded-xl shadow-2xl w-full max-w-3xl flex flex-col overflow-hidden ${contained ? "h-full max-h-full" : "max-h-[85vh]"}`}>
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b shrink-0">
           <div className="flex items-center gap-2">

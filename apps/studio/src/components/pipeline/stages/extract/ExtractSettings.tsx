@@ -1,19 +1,15 @@
 import { useState, useEffect } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Switch } from "@/components/ui/switch"
-import { LanguagePicker } from "@/components/LanguagePicker"
 import { useBookConfig, useUpdateBookConfig } from "@/hooks/use-book-config"
 import { useActiveConfig } from "@/hooks/use-debug"
-import { PromptViewer, savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
+import { savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
+import { InstructionPill, InstructionView } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/InstructionView"
 import { useStageSettingsBar } from "@/hooks/use-stage-settings-bar"
 import { useDirtyTabTracker } from "@/hooks/use-settings-dirty-tabs"
 import { useStepConfig } from "@/hooks/use-step-config"
-import { STEP_SETTINGS_ANCHORS } from "@/components/app/screens/pipeline/settings/searchIndex"
 import { normalizeLocale } from "@/lib/languages"
 import { useLingui } from "@lingui/react/macro"
-import { useVariant } from "@/components/app/lab/variants"
+import { ExtractOptions, type ExtractOptionValues } from "./settings/ExtractOptions"
 
 const PROMPT_TABS = [
   "metadata-prompt",
@@ -24,8 +20,6 @@ const PROMPT_TABS = [
 
 export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: string; headerTarget?: HTMLDivElement | null; tab?: string }) {
   const { t } = useLingui()
-  // Lab `setupux` a/b: plain words for the settings (extract-sectioning design §2.7); config keys never change.
-  const plain = useVariant("setupux") !== "current"
   const { data: bookConfigData } = useBookConfig(bookLabel)
   const { data: activeConfigData } = useActiveConfig(bookLabel)
   const updateConfig = useUpdateBookConfig()
@@ -180,213 +174,112 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
     showSaveOnly: PROMPT_TABS.includes(tab),
   })
 
+  const values: ExtractOptionValues = {
+    minSide,
+    maxSide,
+    minStddev,
+    meaningfulness,
+    cropping,
+    segmentation,
+    segmentationMinSide,
+    editingLanguage,
+  }
+
+  const setOption = (patch: Partial<ExtractOptionValues>) => {
+    if (patch.editingLanguage !== undefined) {
+      setEditingLanguage(patch.editingLanguage)
+      markDirty("editing_language")
+    }
+    if (patch.segmentationMinSide !== undefined) {
+      setSegmentationMinSide(patch.segmentationMinSide)
+      markDirty("image_segmentation")
+    }
+    let filters = false
+    if (patch.minSide !== undefined) { setMinSide(patch.minSide); filters = true }
+    if (patch.maxSide !== undefined) { setMaxSide(patch.maxSide); filters = true }
+    if (patch.minStddev !== undefined) { setMinStddev(patch.minStddev); filters = true }
+    if (patch.meaningfulness !== undefined) { setMeaningfulness(patch.meaningfulness); filters = true }
+    if (patch.cropping !== undefined) { setCropping(patch.cropping); filters = true }
+    if (patch.segmentation !== undefined) { setSegmentation(patch.segmentation); filters = true }
+    if (filters) markDirty("image_filters")
+  }
+
+  const instructions = [
+    {
+      tab: "metadata-prompt",
+      promptName: "metadata_extraction",
+      label: t`Book details`,
+      help: t`Reads the title, authors, publisher and language.`,
+      draft: metadataPromptDraft,
+      setDraft: setMetadataPromptDraft,
+      step: metadata,
+    },
+    {
+      tab: "meaningfulness-prompt",
+      promptName: "image_meaningfulness",
+      label: t`Decorative pictures`,
+      help: t`Decides which pictures teach something.`,
+      draft: meaningfulnessPromptDraft,
+      setDraft: setMeaningfulnessPromptDraft,
+      step: imageMeaningfulness,
+    },
+    {
+      tab: "cropping-prompt",
+      promptName: "image_cropping",
+      label: t`Picture trimming`,
+      help: t`Finds the edges to crop around each picture.`,
+      draft: croppingPromptDraft,
+      setDraft: setCroppingPromptDraft,
+      step: imageCropping,
+    },
+    {
+      tab: "segmentation-prompt",
+      promptName: "image_segmentation",
+      label: t`Picture splitting`,
+      help: t`Finds images that hold more than one picture.`,
+      draft: segmentationPromptDraft,
+      setDraft: setSegmentationPromptDraft,
+      step: imageSegmentation,
+    },
+  ]
+
+  const instruction = instructions.find((entry) => entry.tab === tab)
+  if (instruction) {
+    return (
+      <InstructionView
+        key={instruction.tab}
+        name={instruction.label}
+        promptName={instruction.promptName}
+        bookLabel={bookLabel}
+        title={instruction.label}
+        description={instruction.help}
+        draft={instruction.draft}
+        model={instruction.step.model}
+        onModelChange={instruction.step.onModelChange}
+        maxRetries={instruction.step.maxRetries}
+        onMaxRetriesChange={instruction.step.onMaxRetriesChange}
+        onContentChange={(content, modelId) => instruction.setDraft(toPromptDraft(content, modelId))}
+      />
+    )
+  }
+
   return (
-    <div className={tab === "metadata-prompt" || tab === "meaningfulness-prompt" || tab === "cropping-prompt" || tab === "segmentation-prompt" ? "h-full w-full" : "p-4 space-y-6"}>
-      {tab === "general" && (
-        <>
-          {/* Editing Language */}
-          <div id={STEP_SETTINGS_ANCHORS.extractEditingLanguage} className="max-w-sm scroll-mt-6">
-            <LanguagePicker
-              selected={editingLanguage}
-              onSelect={(v) => { setEditingLanguage(v); markDirty("editing_language") }}
-              label={t`Editing Language`}
-              hint={t`Leave empty to use the book language.`}
-            />
-          </div>
-
-          {/* Image Filters */}
-          <div id={STEP_SETTINGS_ANCHORS.extractImageFilters} className="scroll-mt-6">
-            <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-3">
-              {plain ? t`Which pictures to keep` : t`Image Filters`}
-            </h3>
-            <div id={STEP_SETTINGS_ANCHORS.extractImageSize} className="flex items-center gap-2 scroll-mt-6">
-              <div className="space-y-1">
-                <Label className="text-xs">{plain ? t`Smallest picture (px)` : t`Min side (px)`}</Label>
-                <Input
-                  type="number"
-                  min={0}
-                  value={minSide}
-                  onChange={(e) => { setMinSide(e.target.value); markDirty("image_filters") }}
-                  placeholder={t`None`}
-                  className="w-28"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">{plain ? t`Largest picture (px)` : t`Max side (px)`}</Label>
-                <Input
-                  type="number"
-                  min={0}
-                  value={maxSide}
-                  onChange={(e) => { setMaxSide(e.target.value); markDirty("image_filters") }}
-                  placeholder={t`None`}
-                  className="w-28"
-                />
-              </div>
-            </div>
-            <p className="text-xs text-muted-foreground mt-1.5">
-              {plain ? t`Pictures smaller or larger than this are left out. You can bring any of them back after reading.` : t`Images with shortest side below min or longest side above max are pruned.`}
-            </p>
-            <div id={STEP_SETTINGS_ANCHORS.extractMinComplexity} className="space-y-1 mt-3 scroll-mt-6">
-              <Label className="text-xs">{plain ? t`Leave out plain shapes` : t`Min complexity`}</Label>
-              <Input
-                type="number"
-                min={0}
-                step={0.1}
-                value={minStddev}
-                onChange={(e) => { setMinStddev(e.target.value); markDirty("image_filters") }}
-                placeholder="2"
-                className="w-28"
-              />
-            </div>
-            <p className="text-xs text-muted-foreground mt-1.5">
-              {plain ? t`0 keeps everything; higher numbers leave out more plain boxes and lines.` : t`Higher values filter out simple or blank images.`}
-            </p>
-            <div
-              id={STEP_SETTINGS_ANCHORS.extractMeaningfulness}
-              className="flex items-center gap-2 mt-4 scroll-mt-6"
-            >
-              <Switch
-                id="meaningfulness-filter"
-                checked={meaningfulness}
-                onCheckedChange={(v) => {
-                  setMeaningfulness(v)
-                  markDirty("image_filters")
-                }}
-              />
-              <Label htmlFor="meaningfulness-filter" className="text-sm font-normal">
-                {plain ? t`AI leaves out decorative pictures` : t`LLM meaningfulness filter`}
-              </Label>
-            </div>
-            <p className="text-xs text-muted-foreground mt-1.5">
-              {plain ? t`Borders, ornaments and backgrounds are left out. Uses AI.` : t`Use an LLM to filter out decorative or non-educational images.`}
-            </p>
-            <div
-              id={STEP_SETTINGS_ANCHORS.extractCropping}
-              className="flex items-center gap-2 mt-4 scroll-mt-6"
-            >
-              <Switch
-                id="cropping-filter"
-                checked={cropping}
-                onCheckedChange={(v) => {
-                  setCropping(v)
-                  markDirty("image_filters")
-                }}
-              />
-              <Label htmlFor="cropping-filter" className="text-sm font-normal">
-                {plain ? t`AI trims picture edges` : t`LLM image cropping`}
-              </Label>
-            </div>
-            <p className="text-xs text-muted-foreground mt-1.5">
-              {plain ? t`Cuts stray text and white space from the edges. Uses AI.` : t`Use an LLM to crop away stray text, artifacts, and excessive whitespace from image edges.`}
-            </p>
-            <div
-              id={STEP_SETTINGS_ANCHORS.extractSegmentation}
-              className="flex items-center gap-2 mt-4 scroll-mt-6"
-            >
-              <Switch
-                id="segmentation-filter"
-                checked={segmentation}
-                onCheckedChange={(v) => {
-                  setSegmentation(v)
-                  markDirty("image_filters")
-                }}
-              />
-              <Label htmlFor="segmentation-filter" className="text-sm font-normal">
-                {plain ? t`AI separates pictures that are stuck together` : t`LLM image segmentation`}
-              </Label>
-            </div>
-            <p className="text-xs text-muted-foreground mt-1.5">
-              {plain ? t`For PDFs where several photos are one picture. Uses AI; needs a recent model.` : t`Use an LLM to detect and split composited images (e.g., multiple photos in a single image layer) into individual segments. Requires GPT-5.2+.`}
-            </p>
-          </div>
-        </>
-      )}
-
-      {tab === "metadata-prompt" && (
-        <PromptViewer
-          promptName="metadata_extraction"
-          bookLabel={bookLabel}
-          title={t`Metadata Extraction Prompt`}
-          description={t`The prompt template used to extract book metadata (title, author, etc.) from the first few pages. This is a Liquid template processed with page context.`}
-          draft={metadataPromptDraft}
-          model={metadata.model}
-          onModelChange={metadata.onModelChange}
-          maxRetries={metadata.maxRetries}
-          onMaxRetriesChange={metadata.onMaxRetriesChange}
-          onContentChange={(content, modelId) => setMetadataPromptDraft(toPromptDraft(content, modelId))}
-          enabled={tab === "metadata-prompt"}
-        />
-      )}
-
-      {tab === "meaningfulness-prompt" && (
-        <PromptViewer
-          promptName="image_meaningfulness"
-          bookLabel={bookLabel}
-          title={t`Image Meaningfulness Prompt`}
-          description={t`LLM-based filter to determine if extracted images are meaningful.`}
-          draft={meaningfulnessPromptDraft}
-          model={imageMeaningfulness.model}
-          onModelChange={imageMeaningfulness.onModelChange}
-          maxRetries={imageMeaningfulness.maxRetries}
-          onMaxRetriesChange={imageMeaningfulness.onMaxRetriesChange}
-          onContentChange={(content, modelId) => setMeaningfulnessPromptDraft(toPromptDraft(content, modelId))}
-          enabled={tab === "meaningfulness-prompt"}
-        />
-      )}
-
-      {tab === "cropping-prompt" && (
-        <PromptViewer
-          promptName="image_cropping"
-          bookLabel={bookLabel}
-          title={t`Image Cropping Prompt`}
-          description={t`LLM-based cropping to remove stray text, artifacts, and excessive whitespace from extracted images.`}
-          draft={croppingPromptDraft}
-          model={imageCropping.model}
-          onModelChange={imageCropping.onModelChange}
-          maxRetries={imageCropping.maxRetries}
-          onMaxRetriesChange={imageCropping.onMaxRetriesChange}
-          onContentChange={(content, modelId) => setCroppingPromptDraft(toPromptDraft(content, modelId))}
-          enabled={tab === "cropping-prompt"}
-        />
-      )}
-
-      {tab === "segmentation-prompt" && (
-        <div className="flex flex-col h-full">
-          <div
-            id={STEP_SETTINGS_ANCHORS.extractSegmentationMinSide}
-            className="shrink-0 px-4 pt-4 pb-3 space-y-1.5 border-b scroll-mt-6"
-          >
-            <Label className="text-xs">{t`Min image dimension (px)`}</Label>
-            <Input
-              type="number"
-              min={0}
-              value={segmentationMinSide}
-              onChange={(e) => { setSegmentationMinSide(e.target.value); markDirty("image_segmentation") }}
-              placeholder={t`None`}
-              className="w-32"
-            />
-            <p className="text-xs text-muted-foreground">
-              {t`Skip segmentation for images whose shortest side is below this threshold.`}
-            </p>
-          </div>
-          <div className="flex-1 min-h-0">
-            <PromptViewer
-              promptName="image_segmentation"
-              bookLabel={bookLabel}
-              title={t`Image Segmentation Prompt`}
-              description={t`LLM-based segmentation to detect and split composited images into individual segments. Requires GPT-5.2+ for accurate bounding box coordinates.`}
-              draft={segmentationPromptDraft}
-              model={imageSegmentation.model}
-              onModelChange={imageSegmentation.onModelChange}
-              maxRetries={imageSegmentation.maxRetries}
-              onMaxRetriesChange={imageSegmentation.onMaxRetriesChange}
-              onContentChange={(content, modelId) => setSegmentationPromptDraft(toPromptDraft(content, modelId))}
-              enabled={tab === "segmentation-prompt"}
-            />
-          </div>
-        </div>
-      )}
-
-    </div>
+    <ExtractOptions
+      values={values}
+      onChange={setOption}
+      instructions={instructions.map((entry) => ({
+        tab: entry.tab,
+        label: entry.label,
+        help: entry.help,
+        pill: (
+          <InstructionPill
+            promptName={entry.promptName}
+            bookLabel={bookLabel}
+            model={entry.step.model}
+            draft={entry.draft}
+          />
+        ),
+      }))}
+    />
   )
 }

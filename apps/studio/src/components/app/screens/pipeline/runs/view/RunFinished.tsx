@@ -49,7 +49,7 @@ export function RunFinishedPanel({ label, slug, hex, result, onReview }: { label
   )
 }
 
-/** Results / Fill-in: the finished state of the 52 px status row. */
+/** Results: the finished state of the 52 px status row. */
 export function RunFinishedRow({ label, slug, hex, result, onReview }: { label: string; slug: string; hex: string; result: string; onReview?: () => void }) {
   const actions = useFinishedActions(label, slug, onReview ?? (() => {}))
   return (

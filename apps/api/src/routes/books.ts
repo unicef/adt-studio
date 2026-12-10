@@ -19,7 +19,7 @@ import {
 } from "@adt/llm"
 import { CURRENT_VERSION_ORDER, openBookDb, createBookStorage } from "@adt/storage"
 import { countPdfPages, renderPdfCover } from "@adt/pdf"
-import { renderSourcePdfThumbnail, sourcePdfThumbnailTag } from "../services/source-pdf-thumbnails.js"
+import { renderSourcePdfThumbnail, sourcePdfPageLayout, sourcePdfThumbnailTag } from "../services/source-pdf-thumbnails.js"
 import { pageImageThumbnailTag, renderPageImageThumbnail } from "../services/page-image-thumbnails.js"
 import { normalizeLocale, getBaseLanguage } from "@adt/pipeline"
 import {
@@ -81,6 +81,8 @@ const ImageThumbnailQuery = z.object({
     .default(300)
     .transform((width) => Math.ceil(width / 50) * 50),
 })
+
+const SourcePdfPageParam = z.coerce.number().int().min(1)
 
 const SourcePdfThumbnailQuery = z.object({
   page: z.coerce.number().int().min(1),
@@ -172,6 +174,36 @@ export function createBookRoutes(
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       throw new HTTPException(500, { message: `Failed to read source PDF: ${message}` })
+    }
+  })
+
+  // GET /books/:label/source-pdf/pages/:page/layout — Where text and pictures sit
+  // on one source PDF page (page fractions, no AI), so Extract's landing can mark
+  // up a page before extraction has run.
+  app.get("/books/:label/source-pdf/pages/:page/layout", (c) => {
+    const { label } = c.req.param()
+    let safeLabel: string
+    try {
+      safeLabel = parseBookLabel(label)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      throw new HTTPException(400, { message })
+    }
+    const parsed = SourcePdfPageParam.safeParse(c.req.param("page"))
+    if (!parsed.success) {
+      throw new HTTPException(400, { message: "Invalid page" })
+    }
+    const pdfPath = path.join(booksDir, safeLabel, `${safeLabel}.pdf`)
+    if (!fs.existsSync(pdfPath)) {
+      throw new HTTPException(404, { message: "Source PDF not found" })
+    }
+    try {
+      c.header("Cache-Control", "private, max-age=3600")
+      return c.json(sourcePdfPageLayout(pdfPath, parsed.data))
+    } catch (err) {
+      if (err instanceof RangeError) throw new HTTPException(404, { message: err.message })
+      const message = err instanceof Error ? err.message : String(err)
+      throw new HTTPException(500, { message: `Failed to read source PDF page: ${message}` })
     }
   })
 

@@ -24,9 +24,7 @@ import { useStageStatus } from "@/hooks/use-stage-status"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey } from "@/hooks/use-api-key"
 import { usePersistConfig } from "@/hooks/use-persist-config"
-import { QuizzesCanvas } from "./book-canvas/QuizzesCanvas"
 import { QuizzesNrCanvas } from "./nr-canvas/stages/Quizzes"
-import { useVariant } from "@/components/app/lab/variants"
 import { useKeptSections } from "./book-canvas/useKeptSections"
 import { AddQuizDialog } from "@/components/pipeline/stages/quizzes/AddQuizDialog"
 
@@ -67,7 +65,6 @@ export function QuizzesLanding({ bookLabel, beforeRun }: { bookLabel: string; be
   const [pagesPerQuiz, setPagesPerQuiz] = useState(String(DEFAULT_PAGES_PER_QUIZ))
   const lastValidPagesPerQuiz = useRef(DEFAULT_PAGES_PER_QUIZ)
   const { pageCount } = useKeptSections(bookLabel)
-  const nrcanvas = useVariant("nrcanvas")
   // Most pages a quiz can cover: the whole book. Unknown until the pages load.
   const maxPagesPerQuiz = pageCount > 0 ? pageCount : null
 
@@ -141,7 +138,7 @@ export function QuizzesLanding({ bookLabel, beforeRun }: { bookLabel: string; be
   return (
     <StepLandingShell
       title={<Trans>Quizzes</Trans>}
-      description={<Trans>Add multiple-choice questions that check what readers understood. Create them across the whole book, or add one quiz for the pages you pick.</Trans>}
+      description={<Trans>Choose where quizzes go and how many questions.</Trans>}
       notice={
         status.hasError ? (
           <RunErrorNotice label={bookLabel} stage="quizzes" />
@@ -170,11 +167,7 @@ export function QuizzesLanding({ bookLabel, beforeRun }: { bookLabel: string; be
       rerunLabel={mode === "specific" ? <Trans>Add a quiz</Trans> : <Trans>Re-run</Trans>}
       onRun={handleRun}
       canvas={
-        nrcanvas === "current" ? (
-          <QuizzesCanvas bookLabel={bookLabel} pagesPerQuiz={effectivePagesPerQuiz} mode={mode} />
-        ) : (
-          <QuizzesNrCanvas bookLabel={bookLabel} concept={nrcanvas} pagesPerQuiz={effectivePagesPerQuiz} mode={mode} />
-        )
+        <QuizzesNrCanvas bookLabel={bookLabel} concept="a" pagesPerQuiz={effectivePagesPerQuiz} mode={mode} />
       }
     >
 

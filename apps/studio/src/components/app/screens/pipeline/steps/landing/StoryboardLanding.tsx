@@ -18,7 +18,6 @@ import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/
 import { PreRunChecklist } from "@/components/app/screens/pipeline/plugins/PreRunChecklist"
 import { StoryboardLandingCanvas } from "@/components/app/screens/pipeline/canvas/StoryboardLandingCanvas"
 import { StoryboardNrCanvas } from "./nr-canvas/stages/Storyboard"
-import { useVariant } from "@/components/app/lab/variants"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
 import { useBookRun } from "@/hooks/use-book-run"
@@ -41,7 +40,6 @@ export function StoryboardLanding({ bookLabel }: { bookLabel: string }) {
   const sectioningCovered = sectioningStatus.isCompleted || sectioningStatus.isRunning
 
   const [strategy, setStrategy] = useState("")
-  const nrcanvas = useVariant("nrcanvas")
   const [available, setAvailable] = useState<LayoutEntry[]>([])
 
   useEffect(() => {
@@ -88,12 +86,7 @@ export function StoryboardLanding({ bookLabel }: { bookLabel: string }) {
   return (
     <StepLandingShell
       title={<Trans>Storyboard</Trans>}
-      description={
-        <Trans>
-          Turn each part of the book into a page the reader sees. Pick a
-          layout that suits the book.
-        </Trans>
-      }
+      description={<Trans>Pick a layout. You can change any page after the run.</Trans>}
       notice={
         <>
           {status.hasError && <RunErrorNotice label={bookLabel} stage="storyboard" />}
@@ -112,17 +105,13 @@ export function StoryboardLanding({ bookLabel }: { bookLabel: string }) {
       rerunLabel={<Trans>Re-run</Trans>}
       onRun={handleRun}
       canvas={
-        nrcanvas === "current" ? (
-          <StoryboardLandingCanvas bookLabel={bookLabel} strategyName={strategyName} layout={current} />
-        ) : (
-          <StoryboardNrCanvas
+        <StoryboardNrCanvas
             bookLabel={bookLabel}
-            concept={nrcanvas}
+            concept="a"
             strategyName={strategyName}
             layout={current}
             fallback={<StoryboardLandingCanvas bookLabel={bookLabel} strategyName={strategyName} layout={current} />}
           />
-        )
       }
     >
       <SettingsCard>

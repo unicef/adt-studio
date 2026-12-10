@@ -18,7 +18,6 @@ import { GROUP_ORDER, keyOf, type DockLayout, type DockNext, type KeyedGroup } f
 import { EASE_SPRING, PANEL_WIDTH, SKIN, tabFocusClassName } from "./style"
 import { InBookTile } from "./InBookTile"
 import { SetupButtons } from "./SetupButtons"
-import { SetupTileMark } from "@/components/app/screens/pipeline/steps/setup/sectioning/DockSetupFacts"
 import { ISLAND_TOGGLE_KEY, IslandExtras, bookIslandClassName, bookIslandIdleClassName, islandMotionMs, islandShellIdleClassName, useExtrasCollapsed } from "./IslandExtras"
 import { TrayTabs } from "./TrayButton"
 import { SetupLeads, StatusBadge, highlightStyle, useStoryboardStatusCopy, type StoryboardStatus } from "./StoryboardEntry"
@@ -442,7 +441,6 @@ export function DockLeading({
       ) : (
         <InBookTile item={setupItem} attention={false} />
       )}
-      <SetupTileMark done={setupItem.state === "done"} />
     </button>
   )
 

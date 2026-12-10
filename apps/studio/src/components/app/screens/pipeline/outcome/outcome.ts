@@ -54,6 +54,8 @@ export interface StageOutcome {
   runText?: string
   /** Setup: the run label shown greyed beside the setup action ("Then: Create quizzes"). */
   then?: boolean
+  /** Setup: what is missing, for the footer's status line ("Needs AI access first"). */
+  need?: string
   /** The 34 px lock line on the Spotlight screen. */
   lock?: string
   /** The setting worth trying (nothing-found), matched by `TryThis`. */

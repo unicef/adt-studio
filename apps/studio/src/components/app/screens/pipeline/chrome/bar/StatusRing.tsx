@@ -3,21 +3,13 @@ import { useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
 import { StackedRuns, toStageRuns } from "./MultiRun"
 import { Check, RefreshCw, type LucideIcon } from "lucide-react"
-import { StaleRing } from "./StaleRing"
 import { AttentionRing } from "./AttentionRing"
-import { useVariant } from "@/components/app/lab/variants"
-import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
-import { STAGES } from "@/components/pipeline/stage-config"
 import { NO_DRAG_REGION } from "@/constants"
-import { useBookRun } from "@/hooks/use-book-run"
 import { cn } from "@/lib/utils"
 import { PipelineRunIndicator } from "@/components/app/screens/pipeline/runs/PipelineRunIndicator"
 import { progressCounts } from "@/components/app/screens/pipeline/runs/LiveRunPanel"
 import { useRunActivity, type RunStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
-import { usePipelineNavigation } from "@/components/app/screens/pipeline/shared/usePipelineNavigation"
-import { useStageError } from "@/components/app/screens/pipeline/steps/shared/RunErrorNotice"
-import { useDescribeProblem, type ProblemStage } from "@/components/app/screens/pipeline/steps/shared/problems/useDescribeProblem"
-import { problemTone, type ProblemTone } from "@/components/app/screens/pipeline/steps/shared/problems/problemTone"
+import { type ProblemTone } from "@/components/app/screens/pipeline/steps/shared/problems/problemTone"
 
 type Tone = "run" | ProblemTone | "done" | "stale"
 
@@ -134,35 +126,10 @@ function runningModel(stage: RunStageActivity, waiting: number): RingModel {
   }
 }
 
-function FailedRing({ label, slug }: { label: string; slug: string }) {
-  const { t } = useLingui()
-  const nav = usePipelineNavigation(label)
-  const error = useStageError(slug as ProblemStage)
-  const describe = useDescribeProblem()
-  const problem = describe(slug as ProblemStage, error)
-  const stage = STAGES.find((candidate) => candidate.slug === slug)
-  const name = getStageLabelI18n(slug)
-  const model: RingModel = {
-    tone: problemTone(problem.level),
-    icon: stage?.icon ?? Check,
-    hex: stage?.hex ?? "#52525b",
-    name,
-    text: name,
-    fraction: null,
-    waiting: 0,
-  }
-  return (
-    <RingButton label={t`Open ${name} — ${problem.title}`} onClick={() => nav.openStep(slug)}>
-      <Ring model={model} />
-    </RingButton>
-  )
-}
 
 export function StatusRing({ label }: { label: string }) {
   const { t } = useLingui()
   const run = useRunActivity()
-  const { stageState } = useBookRun()
-  const failview = useVariant("failview")
   const [finished, setFinished] = useState<RingModel | null>(null)
   const lastRunning = useRef<RingModel | null>(null)
   const active = run.activeStages.find((stage) => stage.state === "running") ?? run.activeStages[0] ?? null
@@ -216,8 +183,6 @@ export function StatusRing({ label }: { label: string }) {
     )
   }
 
-  // Lab `failview` a/b: one attention ring for failures and out-of-date pages.
-  if (failview !== "current") return <AttentionRing label={label} />
-  const failed = STAGES.find((stage) => stage.slug !== "book" && stageState(stage.slug) === "error")
-  return failed ? <FailedRing label={label} slug={failed.slug} /> : <StaleRing label={label} />
+  // One attention ring for failures and out-of-date pages.
+  return <AttentionRing label={label} />
 }

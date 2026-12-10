@@ -1,6 +1,5 @@
 import { useMemo } from "react"
 import { useLingui } from "@lingui/react/macro"
-import { useVariant } from "@/components/app/lab/variants"
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import { usePipelineState } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import type { RailPage } from "@/components/app/screens/pipeline/steps/shared/results/types"
@@ -12,13 +11,11 @@ import { useCountLabel } from "./StageRail"
 
 /** The page view's column width for the embedded rail (a: stored / tier width, 72 px strip; b: tier width). */
 export function useEmbeddedRailWidth(): number {
-  const mode = useVariant("railview") === "b" ? "b" : "a"
-  const layout = useRailLayout(mode)
-  return mode === "a" ? layout.shown : layout.width
+  return useRailLayout().shown
 }
 
 /**
- * The Review desk page view's rail in lab `railview` a/b (left-rail design §1, §7): the rail in its embedded form,
+ * The Review desk page view's rail (left-rail design §1, §7): the rail in its embedded form,
  * where the list folds to. The header's search drives it (the pages come filtered by it); its filter line has the
  * menu and the attention chips. Esc in the list goes back to all pages.
  */
@@ -49,8 +46,7 @@ export function ResultsPageRail({
   railEntry?: (page: RailPage) => Partial<RailEntry>
 }) {
   const { t } = useLingui()
-  const mode = useVariant("railview") === "b" ? "b" : "a"
-  const layout = useRailLayout(mode)
+  const layout = useRailLayout()
   const { pages: book } = usePipelineState(label)
   const aspect = usePageAspect(label, book)
   const countWords = useCountLabel(slug)
@@ -104,7 +100,7 @@ export function ResultsPageRail({
   return (
     <div className="relative h-full min-h-0 rounded-xl border bg-card" style={{ ["--rail-hex" as string]: hex }}>
       <div className="h-full overflow-hidden rounded-xl">{rail}</div>
-      {mode === "a" && !layout.mini && <RailResizeHandle width={layout.width} onWidth={layout.setWidth} onReset={layout.resetWidth} />}
+      {!layout.mini && <RailResizeHandle width={layout.width} onWidth={layout.setWidth} onReset={layout.resetWidth} />}
       {layout.overlay && (
         <div
           className="absolute top-0 bottom-0 left-0 z-40 overflow-hidden rounded-xl border bg-card shadow-[12px_0_32px_-12px_rgba(15,23,42,0.35)] dark:shadow-[12px_0_32px_-10px_rgba(0,0,0,0.7)]"

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
+import type { SourcePdfPageLayout } from "@adt/types"
 import { useQuery } from "@tanstack/react-query"
-import { getImageThumbnailUrl, getPageThumbnailUrl, type PageDetail, type PageSummaryItem } from "@/api/client"
+import { getImageThumbnailUrl, getPageThumbnailUrl, getSourcePdfThumbnailUrl, type PageDetail, type PageSummaryItem } from "@/api/client"
 import { STAGES } from "@/components/pipeline/stage-config"
 import { pageQueryOptions } from "@/hooks/use-pages"
 import { buildImageSectionMap } from "@/components/app/screens/pipeline/steps/captions/sectionGroups"
@@ -9,6 +10,7 @@ import { NON_STORY_TYPES } from "../../book-canvas/SpeechCanvas.helpers"
 import type { KeptSection } from "../../book-canvas/useKeptSections"
 import { Mat } from "../parts/Mat"
 import { rememberedSingleRatio } from "@/components/app/screens/pipeline/shared/usePageAspect"
+import { pdfPagesOf } from "./sectioningShowcase"
 
 export function stageHex(slug: string, fallback: string): string {
   return STAGES.find((stage) => stage.slug === slug)?.hex ?? fallback
@@ -25,6 +27,18 @@ export function pageImage(bookLabel: string, pageId: string, width: number): str
   return getPageThumbnailUrl(bookLabel, pageId, Math.max(100, width))
 }
 
+/** `useQueries` combine for source PDF layouts: pending until all are in, then the ones that loaded. */
+export function combineLayouts(results: readonly { data?: SourcePdfPageLayout; isPending: boolean }[]) {
+  return { pending: results.some((result) => result.isPending), layouts: results.flatMap((result) => (result.data ? [result.data] : [])) }
+}
+
+const PDF_MAX = 1200
+
+/** A page of the source PDF (1-based), at most 1200 px wide. */
+export function pdfPage(bookLabel: string, page: number, width: number): string {
+  return getSourcePdfThumbnailUrl(bookLabel, page, Math.max(100, Math.min(PDF_MAX, width)))
+}
+
 export function isStorySection(section: Pick<KeptSection, "sectionType">): boolean {
   return !NON_STORY_TYPES.has(section.sectionType)
 }
@@ -38,18 +52,36 @@ export function sortedPages(pages: readonly PageSummaryItem[]): PageSummaryItem[
   return [...pages].sort((a, b) => a.pageNumber - b.pageNumber)
 }
 
+/** A picture covering this share of a page (both ways) is that page's background, not its picture. */
+const BACKGROUND_SHARE = 0.85
+
 /**
- * The first kept picture of one page: a single page-detail request (never one per page). Falls back to
- * the page image while the detail loads or when the page has no separate picture.
+ * A kept picture as big as a whole page (half of a spread) is the page's background (a texture behind
+ * the text, a full-page tint). Sectioning places a real full-page illustration in a part, so this is only
+ * asked of pictures no part uses.
  */
-export function useHeroPicture(bookLabel: string, pageId: string | undefined): { srcFor: (width: number) => string | undefined; imageId?: string; detail?: PageDetail } {
+export function isPageBackground(detail: Pick<PageDetail, "pageId" | "pageNumber" | "imagesMeta">, imageId: string): boolean {
+  const meta = detail.imagesMeta.find((entry) => entry.imageId === imageId)
+  const page = detail.imagesMeta.find((entry) => entry.imageId.endsWith("_page"))
+  if (!meta || !page) return false
+  const halves = pdfPagesOf(detail.pageId, detail.pageNumber).length
+  return meta.width >= (BACKGROUND_SHARE * page.width) / halves && meta.height >= BACKGROUND_SHARE * page.height
+}
+
+/**
+ * The first kept picture of one page: a single page-detail request (never one per page). Pictures a part
+ * uses come first; a page-sized background never counts. `hasPicture` is undefined while the detail loads,
+ * false when the page has no picture of its own (the picture falls back to the page image).
+ */
+export function useHeroPicture(bookLabel: string, pageId: string | undefined): { srcFor: (width: number) => string | undefined; imageId?: string; detail?: PageDetail; hasPicture?: boolean } {
   const detail = useQuery({ ...pageQueryOptions(bookLabel, pageId ?? ""), enabled: !!pageId, staleTime: 60_000 })
   if (!pageId || detail.isPending) return { srcFor: () => undefined }
   const placed = [...buildImageSectionMap(detail.data).keys()]
-  const imageId = placed[0] ?? keptImageIds(detail.data)[0]
+  const imageId = placed[0] ?? keptImageIds(detail.data).find((id) => !detail.data || !isPageBackground(detail.data, id))
   return {
     imageId,
     detail: detail.data,
+    hasPicture: !!imageId,
     srcFor: (width) => (imageId ? getImageThumbnailUrl(bookLabel, imageId, Math.max(100, width)) : pageImage(bookLabel, pageId, width)),
   }
 }

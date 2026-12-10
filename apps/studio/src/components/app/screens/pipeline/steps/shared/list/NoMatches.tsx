@@ -1,8 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { Trans } from "@lingui/react/macro"
 import { SearchX } from "lucide-react"
-import { useVariant } from "@/components/app/lab/variants"
-import { StepEmptyHint } from "../ui"
 
 export interface NoMatchesProps {
   query?: string
@@ -18,31 +16,13 @@ export interface NoMatchesProps {
 }
 
 /**
- * The one "filter or search with no results" (failed-empty design §2.5), used by every list. Lab
- * `failview` a/b draws it as a panel that fills the list area (dashed outline, type scales with the
- * container); "current" keeps today's one-line hint.
+ * The one "filter or search with no results" (failed-empty design §2.5), used by every list: a
+ * panel that fills the list area (dashed outline, type scales with the container).
  */
 export function NoMatches(props: NoMatchesProps) {
-  const view = useVariant("failview")
-  if (view === "current") return <LegacyNoMatches query={props.query ?? ""} noun={props.noun} onClear={props.onClear} />
   return <NoMatchesPanel {...props} />
 }
 
-function LegacyNoMatches({ query, noun, onClear }: { query: string; noun: string; onClear: () => void }) {
-  const text = query.trim()
-  return (
-    <StepEmptyHint>
-      <span className="flex flex-col items-center gap-2">
-        {text ? <Trans>No {noun} match “{text}”</Trans> : <Trans>No {noun} to show</Trans>}
-        {text && (
-          <button type="button" onClick={onClear} className="font-medium text-foreground underline-offset-4 hover:underline">
-            <Trans>Clear search</Trans>
-          </button>
-        )}
-      </span>
-    </StepEmptyHint>
-  )
-}
 
 /** The title, announced once the typing settles (500 ms). */
 function useSettled<T>(value: T, ms = 500): T {

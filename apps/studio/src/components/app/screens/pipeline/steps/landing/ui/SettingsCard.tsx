@@ -52,7 +52,7 @@ export function SettingsField({
   labelAction?: ReactNode
   hint?: ReactNode
   htmlFor?: string
-  /** The key a nothing-found outcome uses to tag this setting "Try this" (lab `failview`). */
+  /** The key a nothing-found outcome uses to tag this setting "Try this". */
   suggest?: string
   children: ReactNode
 }) {

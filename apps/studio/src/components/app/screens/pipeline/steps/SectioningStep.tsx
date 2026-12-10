@@ -1,4 +1,5 @@
-import { useMemo } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
+import { useNavigate, useSearch } from "@tanstack/react-router"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
@@ -6,33 +7,46 @@ import { usePages } from "@/hooks/use-pages"
 import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb"
 import { NextStepCardView } from "@/components/app/screens/pipeline/chrome/NextStepCard"
 import { useStageProblem } from "./shared/problems/useStageProblem"
-import { RunErrorNotice } from "./shared/RunErrorNotice"
-import { RunStatusSlot } from "@/components/app/screens/pipeline/runs/view/StatusRow"
+import { useStatusRow } from "@/components/app/screens/pipeline/runs/view/StatusRow"
 import { progressCounts } from "@/components/app/screens/pipeline/runs/LiveRunPanel"
-import { nextStepFolds, useNextStep } from "@/components/app/screens/pipeline/shared/useNextStep"
-import { FoldedProblem } from "./shared/problems/FoldedProblem"
+import { useNextStep } from "@/components/app/screens/pipeline/shared/useNextStep"
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import { useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { useSectioningRun } from "@/components/app/screens/pipeline/runs/useSectioningRun"
 import { useStageRerun } from "@/components/app/screens/pipeline/runs/useStageRerun"
 import { useRerunConfirm } from "@/components/app/screens/pipeline/runs/useRerunConfirm"
 import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useRunViewPick } from "./shared/StepShell"
-import { StepBody, StepRail } from "./shared/ui"
+import { StepRail } from "./shared/ui"
 import { usePageNav } from "./shared/usePageNav"
+import { usePageParam } from "./shared/usePageParam"
+import { pageQueryMatcher } from "./shared/list/pageJump"
 import { SectioningPageDetail } from "./sectioning/SectioningPageDetail"
-import { SectioningPageGrid } from "./sectioning/SectioningPageGrid"
+import { SectioningPageView } from "./sectioning/page/SectioningPageView"
+import { usePartChecks } from "./sectioning/page/usePartChecks"
+import { usePartWords } from "./sectioning/page/partWords"
+import { kindLine } from "./sectioning/SectioningPageCard"
 import { useVariant } from "@/components/app/lab/variants"
+import { useCheckScope } from "./shared/page-view/useCheckScope"
+import type { CheckNav } from "./shared/page-view/checkNav"
+import { scopeRailEntries } from "./shared/page-view/scopeRail"
+import { largeRailThumbClass } from "./shared/rail/railThumb"
+import { STEP_FILL_VIEWPORT_CLASSNAME, type RailEntry } from "./shared/ui"
+import { SectioningPageGrid } from "./sectioning/SectioningPageGrid"
 import type { StepProps } from "./shared/types"
-import { NotesStrip } from "./shared/notes/NotesStrip"
 import { ExtractHeaderActions } from "./extract/ExtractHeaderActions"
-import { SectioningRunBanner } from "./sectioning/SectioningRunBanner"
-import { StageOutcomeRow, useOutcomeView } from "@/components/app/screens/pipeline/outcome/StageOutcomeRow"
+import { StageOutcomeRow } from "@/components/app/screens/pipeline/outcome/StageOutcomeRow"
 import { SectioningWaitStrip } from "./sectioning/SectioningWaitStrip"
 import { useSectioningNotes } from "./sectioning/useSectioningNotes"
-import { SectioningResults } from "./sectioning/results/SectioningResults"
-import { SectioningSetup } from "./setup/sectioning/SectioningSetup"
-import { SetupGuide } from "./setup/guide/SetupGuide"
-import { useResultsView } from "./shared/results/useResultsView"
+import { cardSizeStore } from "./shared/oldgrid/cardSize"
+import { OLDGRID_VIEWPORT } from "./shared/oldgrid/layout"
+import { jumpToCard } from "./shared/oldgrid/jumpToCard"
+import { useNoteShownPage } from "./shared/oldgrid/pageOpen"
+import { NoPagesMatch, OldGridHeading, OldGridScreen } from "./shared/oldgrid/OldGridScreen"
+import { OldGridStatusLine } from "./shared/oldgrid/OldGridStatusLine"
+import { OldGridToolbar } from "./shared/oldgrid/OldGridToolbar"
+
+type SectioningFilter = "all" | "look" | "left-out" | "activities" | "scanned"
+const FILTERS: readonly SectioningFilter[] = ["all", "look", "left-out", "activities", "scanned"]
 
 export function SectioningStep(props: StepProps) {
   const { label, plugin, pages } = props
@@ -42,14 +56,22 @@ export function SectioningStep(props: StepProps) {
   const sectioningRun = useSectioningRun(label)
   const retry = useRerunConfirm("sectioning", useStageRerun(label, "sectioning"))
   const pagesQuery = usePages(label)
-  const {
-    selected: selectedPage,
-    prevId: prevPageId,
-    nextId: nextPageId,
-    open: openPage,
-    step: stepPage,
-    close: closeDetail,
-  } = usePageNav({ label, slug: plugin.slug, pages })
+  // A page click opens the full page view (user, 3 Dec); Back returns to the grid where you left it.
+  const { pageParam, openPage, closeDetail } = usePageParam(label, plugin.slug, { viewTransition: true })
+  const openPageId = pageParam && pages.some((page) => page.pageId === pageParam) ? pageParam : null
+  const pageView = useVariant("sectionpage")
+  const words = usePartWords()
+  // The filter lives in the URL (`?filter=look`, design G7): a reload or a link keeps "to check".
+  const navigate = useNavigate()
+  const searchParams = useSearch({ strict: false }) as { filter?: string }
+  const filter: SectioningFilter = FILTERS.includes(searchParams.filter as SectioningFilter) ? (searchParams.filter as SectioningFilter) : "all"
+  const setFilter = useCallback(
+    (next: SectioningFilter) =>
+      void navigate({ to: "/pipeline/$label/$step", params: { label, step: plugin.slug }, search: (prev) => ({ ...prev, filter: next === "all" ? undefined : next }), replace: true }),
+    [navigate, label, plugin.slug],
+  )
+  const [search, setSearch] = useState("")
+  const [cardSize] = cardSizeStore.use()
   const stageProblem = useStageProblem({
     stage: "sectioning",
     pages,
@@ -62,9 +84,7 @@ export function SectioningStep(props: StepProps) {
   })
 
   const next = useNextStep(label, plugin.slug, { partial: stageProblem.partial })
-  // Lab `failview` a/b: the outcome is in the status row; today's notices step aside.
-  const outcomeView = useOutcomeView()
-  const foldProblem = !outcomeView && nextStepFolds(next) && stageProblem.partial
+  const runRow = useStatusRow(label, plugin.slug, sectioning)
 
   const sectionedCount = useMemo(
     () => pages.reduce((sum, page) => sum + (page.sectionCount > 0 ? 1 : 0), 0),
@@ -105,13 +125,10 @@ export function SectioningStep(props: StepProps) {
   })
   const notes = useSectioningNotes({ pages, sectioning, busy, onOpenPage: openPage })
   const pendingCount = extract.isActive ? Math.max(0, (progressCounts(extract)?.total ?? 0) - pages.length) : 0
-  // Lab `runview` a / b: a first run stays on the live landing (a) or the Fill-in board (b) until the user presses Review.
-  const spotlight = useVariant("runview") !== "current"
+  // A first run stays on the live landing until the user presses Review.
   const runPick = useRunViewPick("sectioning")
-  const resultsView = useResultsView()
-  const setupux = useVariant("setupux")
   const phaseView =
-    spotlight && ((sectioning.isActive && sectionedCount === 0) || runPick.held)
+    ((sectioning.isActive && sectionedCount === 0) || runPick.held)
       ? emptyView
       : busy
         ? null
@@ -120,69 +137,85 @@ export function SectioningStep(props: StepProps) {
           : sectionedCount === 0
             ? emptyView
             : null
-  // Lab `setupux` a/b (extract-sectioning design): lenses (a), or the Setup guide (b), which also takes the place of
-  // the not-run Spotlight (its step 5, How to split).
-  const setupBusy = spotlight && ((sectioning.isActive && sectionedCount === 0) || runPick.held)
-  if (setupux !== "current" && !setupBusy && (setupux === "b" || loading || sectionedCount > 0)) {
-    const setupProps = {
-      stepProps: props,
-      loading,
-      notes,
-      retry: { run: retry.request, canRun: retry.canRun, reason: retry.disabledReason },
-      resume: { run: sectioningRun.run, canRun: sectioningRun.canRun },
-      dialogs: retry.dialogs,
-      headerActions: <ExtractHeaderActions label={label} />,
-    }
-    return setupux === "a" ? <SectioningSetup {...setupProps} /> : <SetupGuide stage="sectioning" sectioned={sectionedCount > 0} {...setupProps} />
-  }
-  // Lab `resultsview` a/b: the one results screen (its own skeleton while the pages load).
-  if (resultsView !== "current" && !(spotlight && ((sectioning.isActive && sectionedCount === 0) || runPick.held)) && (loading || sectionedCount > 0))
-    return (
-      <SectioningResults
-        stepProps={props}
-        loading={loading}
-        notes={notes}
-        retry={{ run: retry.request, canRun: retry.canRun, reason: retry.disabledReason }}
-        resume={{ run: sectioningRun.run, canRun: sectioningRun.canRun }}
-        dialogs={retry.dialogs}
-        headerActions={<ExtractHeaderActions label={label} />}
-      />
+
+  // Old grid+: "Needs a look" = every part left out of the book, no parts found, or a page the last run couldn't finish.
+  const failedPageIds = useMemo(
+    () => new Set(stageProblem.problem?.level === "partial" ? stageProblem.problem.pages.map((page) => page.pageId) : []),
+    [stageProblem.problem],
+  )
+  // "Needs a look" (design §1.3): a page with a question nobody answered yet — not in the book, no parts, did not
+  // finish, or a part of kind "Not sure". "Keep it out" answers it (kept per browser, like Extract's review).
+  const checks = usePartChecks({ label, pages, busy, failedPageIds })
+  const needsLook = checks.needsLook
+  const withLeftOut = useMemo(() => pages.filter((page) => page.prunedSections.length > 0), [pages])
+  const activities = useMemo(() => pages.filter((page) => page.sections.some((section) => section.isActivity)), [pages])
+  const scanned = useMemo(() => pages.filter((page) => !!page.extractionWarning), [pages])
+  const query = search.trim()
+  const shown = useMemo(() => {
+    const found = pageQueryMatcher(pages, query, (page) => page.textPreview ?? "")
+    return pages.filter(
+        (page) =>
+          (filter === "all" ||
+            (filter === "look"
+              ? needsLook.has(page.pageId)
+              : filter === "left-out"
+                ? page.prunedSections.length > 0
+                : filter === "activities"
+                  ? page.sections.some((section) => section.isActivity)
+                  : !!page.extractionWarning)) &&
+          found(page),
     )
+  }, [pages, filter, needsLook, query])
+  const clearFilters = () => {
+    setFilter("all")
+    setSearch("")
+  }
+  // The page view's "To check" scope (URL `?scope=look`, frozen list), as Extract's. Back from the last check, the
+  // grid shows every page: "Needs a look" would be an empty dead end (SF07).
+  const backToCheckGrid = useCallback(() => setFilter(needsLook.size > 0 ? "look" : "all"), [setFilter, needsLook])
+  const lookEmpty = filter === "look" && !openPageId && !pagesQuery.isPending && needsLook.size === 0
+  useEffect(() => {
+    if (lookEmpty) setFilter("all")
+  }, [lookEmpty, setFilter])
+  const scope = useCheckScope({ label, slug: plugin.slug, pages, needsLook, ready: !pagesQuery.isPending, pageId: openPageId, onBackToGrid: backToCheckGrid })
+  // ← / → and the header's arrows: today's view walks the pages the grid shows; the new views walk the scope.
+  const {
+    selected: selectedPage,
+    prevId: prevPageId,
+    nextId: nextPageId,
+    step: stepShownPage,
+    close: closeShownPage,
+  } = usePageNav({ label, slug: plugin.slug, pages: pageView === "today" ? shown : scope.list, allPages: pages, viewTransition: true })
+  useNoteShownPage(`${label}/sectioning`, selectedPage?.pageId ?? null)
+  const retryAction = { run: retry.request, canRun: retry.canRun, reason: retry.disabledReason }
+
   if (phaseView) return <StepShell {...props} {...phaseView} />
 
-  return (
-    <StepShell
-      {...props}
-      railEmpty={!selectedPage}
-      chips={busy && sectionedCount === 0 ? [] : [t`${plural(total, { one: "# section", other: "# sections" })}`, pruned > 0 ? t`${pruned} dropped` : t`All kept`]}
-      rail={
-        <StepRail
-          heading={<Trans>Sections by page</Trans>}
-          hex={plugin.hex}
-          entries={[
-            { key: "", title: t`All pages`, count: total },
-            ...pages.map((page) => ({
-              key: page.pageId,
-              title: t`Page ${page.pageNumber}`,
-              count: page.sectionCount,
-              subtitle: page.textPreview?.replace(/\n/g, " ") || undefined,
-              thumb: (
-                <PageThumb
-                  label={label}
-                  pageId={page.pageId}
-                  sectionIndex={null}
-                  className={pageAspect.railThumbClassOf(page)}
-                />
-              ),
-            })),
-          ]}
-          activeKey={selectedPage?.pageId ?? ""}
-          onSelect={(key) => (key ? openPage(key) : closeDetail())}
-          footer={<Trans>Dropped sections stay in the book but never reach the reader.</Trans>}
-        />
-      }
-    >
-      {selectedPage ? (
+  // Today's page view (lab `sectionpage` = today): the sections rail and the role tree.
+  if (selectedPage && pageView === "today")
+    return (
+      <StepShell
+        {...props}
+        chips={[t`${plural(total, { one: "# part", other: "# parts" })}`, pruned > 0 ? t`${pruned} left out` : t`All kept`]}
+        rail={
+          <StepRail
+            heading={<Trans>Parts by page</Trans>}
+            hex={plugin.hex}
+            entries={[
+              { key: "", title: t`All pages`, count: total },
+              ...pages.map((page) => ({
+                key: page.pageId,
+                title: t`Page ${page.pageNumber}`,
+                count: page.sectionCount,
+                subtitle: page.textPreview?.replace(/\n/g, " ") || undefined,
+                thumb: <PageThumb label={label} pageId={page.pageId} sectionIndex={null} className={pageAspect.railThumbClassOf(page)} />,
+              })),
+            ]}
+            activeKey={selectedPage.pageId}
+            onSelect={(key) => (key ? openPage(key) : closeDetail())}
+          />
+        }
+      >
         <SectioningPageDetail
           label={label}
           pageId={selectedPage.pageId}
@@ -190,72 +223,187 @@ export function SectioningStep(props: StepProps) {
           accent={plugin.hex}
           prevPageId={prevPageId}
           nextPageId={nextPageId}
-          onStep={stepPage}
-          onClose={closeDetail}
+          onStep={stepShownPage}
+          onClose={closeShownPage}
         />
-      ) : (
-        <StepBody
-          title={getStageLabelI18n("sectioning")}
-          meta={t`${plural(total, { one: "# section", other: "# sections" })}`}
-          actions={<ExtractHeaderActions label={label} />}
-        >
-          {extract.isActive && !sectioning.isActive ? (
-            <SectioningWaitStrip extract={extract} hex={plugin.hex} />
-          ) : (
-            <RunStatusSlot label={label} slug="sectioning" stage={sectioning} />
-          )}
+        {retry.dialogs}
+      </StepShell>
+    )
+
+  // The page view (lab `sectionpage` a / b / c): the page, its parts and the question on it, saved as you go.
+  if (selectedPage) {
+    const inScope = scope.scope === "look"
+    const order = inScope ? scope.list : pages
+    const candidates = order.filter((page) => needsLook.has(page.pageId) && page.pageId !== selectedPage.pageId)
+    const nextToCheck = candidates.find((page) => page.pageNumber > selectedPage.pageNumber) ?? candidates[0] ?? null
+    const markOf = (pageId: string) => (needsLook.has(pageId) ? ("look" as const) : checks.checkedPages.has(pageId) ? ("done" as const) : undefined)
+    const railPage = (page: (typeof pages)[number], dim: boolean): RailEntry => ({
+      key: page.pageId,
+      title: words.page(page),
+      count: page.sectionCount,
+      hideCount: true,
+      leftOut: false,
+      // The kind, "3 parts" or "Not in the book" (design §3): what the page became, not its first words.
+      subtitle: page.sectionCount > 0 && page.prunedSections.length >= page.sectionCount ? words.notInBook : kindLine(page, words),
+      searchText: page.textPreview ?? undefined,
+      pageNumber: page.pageNumber,
+      failed: failedPageIds.has(page.pageId),
+      check: markOf(page.pageId),
+      dim,
+      thumb: <PageThumb label={label} pageId={page.pageId} sectionIndex={null} className={largeRailThumbClass(pageAspect.ratioOf(page))} />,
+    })
+    const railEntries = scopeRailEntries({ inScope, list: scope.list, pages, entryOf: railPage, toCheckTitle: t`To check`, othersTitle: t`Other pages` })
+    const nav: CheckNav = {
+      scope: scope.scope,
+      position: inScope ? scope.position : pages.findIndex((page) => page.pageId === selectedPage.pageId) + 1,
+      total: inScope ? scope.total : pages.length,
+      lookCount: needsLook.size,
+      lookTotal: inScope ? scope.total : new Set([...needsLook, ...checks.checkedPages]).size,
+      remaining: candidates.length,
+      nextToCheck: nextToCheck ? { pageId: nextToCheck.pageId, pageNumber: nextToCheck.pageNumber } : null,
+      prevId: prevPageId,
+      nextId: nextPageId,
+      goTo: scope.openFromRail,
+      enterScope: () => scope.enter(selectedPage),
+      leaveScope: scope.leave,
+      onClose: closeShownPage,
+      next,
+      failed: failedPageIds.has(selectedPage.pageId) ? { run: retry.request, canRun: retry.canRun } : null,
+    }
+    return (
+      <StepShell
+        {...props}
+        bodyViewportClassName={STEP_FILL_VIEWPORT_CLASSNAME}
+        chips={[t`${plural(total, { one: "# part", other: "# parts" })}`, pruned > 0 ? t`${pruned} left out` : t`All kept`]}
+        rail={
+          <StepRail
+            heading={<Trans>Pages</Trans>}
+            hex={plugin.hex}
+            entries={railEntries}
+            activeKey={selectedPage.pageId}
+            onSelect={(key) => (key && !key.startsWith("caption:") ? scope.openFromRail(key) : closeShownPage())}
+          />
+        }
+      >
+        <SectioningPageView
+          key={selectedPage.pageId}
+          variant={pageView}
+          label={label}
+          page={selectedPage}
+          pages={pages}
+          hex={plugin.hex}
+          nav={nav}
+          checks={checks}
+          busy={busy}
+          expectCheck={!pagesQuery.isPending ? needsLook.has(selectedPage.pageId) : null}
+          problem={stageProblem.problem}
+          retry={retryAction}
+        />
+        {retry.dialogs}
+      </StepShell>
+    )
+  }
+
+  const filters = [
+    { value: "all" as const, label: t`All`, count: pages.length },
+    { value: "look" as const, label: t`Needs a look`, count: needsLook.size, tone: needsLook.size > 0 ? ("attention" as const) : undefined, disabled: needsLook.size === 0 },
+    { value: "left-out" as const, label: t`With parts left out`, count: withLeftOut.length, disabled: withLeftOut.length === 0 },
+    { value: "activities" as const, label: t`Activities`, count: activities.length, disabled: activities.length === 0 },
+    { value: "scanned" as const, label: t`Scanned`, count: scanned.length, disabled: scanned.length === 0 },
+  ]
+  // The result in outcome words (design G1): what is in the book and what is not; parts only when they differ from pages.
+  const pagesInBook = pages.filter((page) => page.sectionCount > page.prunedSections.length).length
+  const pagesOut = pages.filter((page) => page.sectionCount > 0 && page.prunedSections.length >= page.sectionCount).length
+  const pagesWord = t`${plural(pages.length, { one: "# page", other: "# pages" })}`
+  const result =
+    total === sectionedCount && pruned === pagesOut
+      ? pagesOut > 0
+        ? t`${pagesWord} · ${pagesInBook} in the book, ${pagesOut} left out`
+        : t`${pagesWord} · all in the book`
+      : pruned > 0
+        ? t`${pagesWord} cut into ${plural(total, { one: "# part", other: "# parts" })} · ${total - pruned} in the book, ${pruned} left out`
+        : t`${pagesWord} cut into ${plural(total, { one: "# part", other: "# parts" })} · all in the book`
+
+  return (
+    <StepShell
+      {...props}
+      railEmpty
+      rail={null}
+      bodyViewportClassName={OLDGRID_VIEWPORT}
+      chips={busy && sectionedCount === 0 ? [] : [t`${plural(total, { one: "# part", other: "# parts" })}`, pruned > 0 ? t`${pruned} left out` : t`All kept`]}
+    >
+      <OldGridScreen
+        heading={<OldGridHeading title={getStageLabelI18n("sectioning")} meta={t`${plural(total, { one: "# part", other: "# parts" })}`} actions={<ExtractHeaderActions label={label} />} />}
+        top={
           <StageOutcomeRow
             label={label}
             slug="sectioning"
             hex={plugin.hex}
             pages={pages}
             hasOutput={sectionedCount > 0}
-            retry={{ run: retry.request, canRun: retry.canRun, reason: retry.disabledReason }}
+            retry={retryAction}
             resume={{ run: sectioningRun.run, canRun: sectioningRun.canRun }}
             onOpenPage={openPage}
             enabled={!extract.isActive}
           />
-          {!outcomeView && stageProblem.failed && !foldProblem && (
-            <RunErrorNotice
-              label={label}
-              stage="sectioning"
-              hex={plugin.hex}
-              pages={pages}
-              onOpenPage={openPage}
-              onRetry={retry.request}
-              canRetry={retry.canRun}
-              retryReason={retry.disabledReason}
-            />
-          )}
-          {!outcomeView && <SectioningRunBanner run={sectioningRun} />}
-          {retry.dialogs}
-          <NextStepCardView
-            next={next}
-            slug={plugin.slug}
-            confirm={stageProblem.partialConfirm}
-            aside={
-              foldProblem ? (
-                <FoldedProblem
-                  label={label}
-                  problem={stageProblem.problem}
-                  retry={{ run: retry.request, canRun: retry.canRun, reason: retry.disabledReason }}
-                  onOpenPage={openPage}
-                />
-              ) : null
-            }
-          />
-          <NotesStrip notes={notes} hex={plugin.hex} />
-          <SectioningPageGrid
-            label={label}
+        }
+        status={
+          extract.isActive && !sectioning.isActive ? (
+            <SectioningWaitStrip extract={extract} hex={plugin.hex} />
+          ) : (
+            runRow.node ?? (
+              <OldGridStatusLine
+                result={result}
+                help={{ label: t`What is a part?`, body: words.about }}
+                hex={plugin.hex}
+                toCheck={{ count: needsLook.size, active: filter === "look", onToggle: () => setFilter(filter === "look" ? "all" : "look") }}
+                notes={notes}
+                next={next}
+                confirm={stageProblem.partialConfirm}
+              />
+            )
+          )
+        }
+        toolbar={
+          <OldGridToolbar
+            search={search}
+            onSearch={setSearch}
+            matches={query ? { shown: shown.length, total: pages.length } : undefined}
+            filters={filters}
+            filter={filter}
+            onFilter={setFilter}
             pages={pages}
-            onOpen={openPage}
-            aspect={pageAspect}
             hex={plugin.hex}
-            pending={busy}
-            pendingCount={pendingCount}
+            onJump={(pageId) => {
+              if (!shown.some((page) => page.pageId === pageId)) clearFilters()
+              jumpToCard(pageId)
+            }}
           />
-        </StepBody>
-      )}
+        }
+        memoryKey={`${label}/sectioning`}
+        ready={pageAspect.known && pages.length > 0}
+      >
+        {(cameFrom) =>
+          shown.length === 0 && pages.length > 0 ? (
+            <NoPagesMatch onClear={clearFilters} />
+          ) : (
+            <SectioningPageGrid
+              label={label}
+              pages={shown}
+              onOpen={(pageId) => (filter === "look" && pageView !== "today" ? scope.openFromGrid(pageId, true) : openPage(pageId))}
+              aspect={pageAspect}
+              size={cardSize}
+              hex={plugin.hex}
+              pending={busy}
+              pendingCount={filter === "all" && !query ? pendingCount : 0}
+              selectedId={cameFrom}
+              needsLook={needsLook}
+              reasonOf={checks.reasonOf}
+            />
+          )
+        }
+      </OldGridScreen>
+      {retry.dialogs}
     </StepShell>
   )
 }

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { EyeOff } from "lucide-react"
+import { Eye, EyeOff } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { RailThumb } from "./RailThumb"
 import { splitMatch, type RailEntry } from "./railModel"
@@ -50,6 +50,38 @@ export interface RailItemProps {
   onClick: () => void
 }
 
+/**
+ * A group caption in the list ("To check · 2", "Other pages"): not an option, the keys step over it. In the 72 px
+ * mini strip the words do not fit, so it is an eye + count ("To check") or a rule + count ("Other pages"), with the
+ * words in the tooltip.
+ */
+export function RailCaption({ entry, mini }: { entry: RailEntry; mini: boolean }) {
+  const look = entry.check === "look"
+  if (mini)
+    return (
+      <div
+        aria-hidden
+        title={entry.count != null ? `${entry.title} · ${entry.count}` : entry.title}
+        data-rail-caption={entry.key}
+        className={cn("flex size-full items-end justify-center gap-1 px-1 pb-2 text-[11px] font-semibold select-none tabular-nums", look ? AMBER_TEXT : "text-muted-foreground")}
+      >
+        {look ? <Eye className="size-3.5 shrink-0" strokeWidth={2.4} /> : <span className="mb-[0.55em] h-px flex-1 bg-border" />}
+        {entry.count != null && <span className="font-mono">{entry.count}</span>}
+        {!look && <span className="mb-[0.55em] h-px flex-1 bg-border" />}
+      </div>
+    )
+  return (
+    <div
+      aria-hidden
+      data-rail-caption={entry.key}
+      className={cn("flex size-full items-end gap-1.5 px-1.5 pb-1.5 text-[10.5px] font-semibold tracking-[0.06em] uppercase select-none", look ? AMBER_TEXT : "text-muted-foreground")}
+    >
+      <span className="truncate">{entry.title}</span>
+      {entry.count != null && <span className="font-mono tabular-nums">{entry.count}</span>}
+    </div>
+  )
+}
+
 /** A ★: thumbnail, name line (name · flags · edited dot · count), state words or text, text (§3.1). */
 export function RailRow({ entry, selected, focused, needle, stateWord, name, setsize, posinset, shotWidth, onClick }: RailItemProps) {
   const hasThumb = entry.kind === "page" || !!entry.quiz || !!entry.thumb
@@ -66,7 +98,8 @@ export function RailRow({ entry, selected, focused, needle, stateWord, name, set
       tabIndex={focused ? 0 : -1}
       onClick={onClick}
       className={cn(
-        "flex size-full cursor-default items-center gap-2.5 rounded-[9px] px-2 text-left select-none",
+        "flex size-full cursor-default items-center gap-2.5 rounded-[9px] px-2 text-left select-none transition-opacity duration-150",
+        entry.dim && !selected && "opacity-[0.42] hover:opacity-80 focus-visible:opacity-100",
         "focus-visible:ring-2 focus-visible:ring-[color-mix(in_oklab,var(--rail-hex)_55%,transparent)]",
         selected ? RAIL_SELECTED : "outline-none hover:bg-muted",
       )}
@@ -109,12 +142,13 @@ export function RailMiniRow({ entry, selected, focused, name, setsize, posinset,
       tabIndex={focused ? 0 : -1}
       onClick={onClick}
       className={cn(
-        "flex size-full cursor-default flex-col items-center justify-center gap-1 rounded-[9px] select-none",
+        "flex size-full cursor-default flex-col items-center justify-center gap-1 rounded-[9px] select-none transition-opacity duration-150",
+        entry.dim && !selected && "opacity-[0.42] hover:opacity-80 focus-visible:opacity-100",
         "focus-visible:ring-2 focus-visible:ring-[color-mix(in_oklab,var(--rail-hex)_55%,transparent)]",
         selected ? RAIL_SELECTED : "outline-none hover:bg-muted",
       )}
     >
-      <RailThumb entry={entry} shotWidth={shotWidth} />
+      <RailThumb entry={entry} shotWidth={shotWidth} strip />
       <span aria-hidden className={cn("font-mono text-[10.5px] leading-none font-semibold text-muted-foreground tabular-nums", selected && RAIL_INK, entry.leftOut && "line-through")}>
         {entry.pageNumber ?? entry.title.slice(0, 4)}
       </span>

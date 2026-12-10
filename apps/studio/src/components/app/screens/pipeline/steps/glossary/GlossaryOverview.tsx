@@ -57,7 +57,6 @@ export interface GlossaryOverviewProps {
 export function GlossaryOverview(props: GlossaryOverviewProps) {
   const { t } = useLingui()
   const prunedMode = useVariant("pruned")
-  const oneNoMatches = useVariant("failview") !== "current"
   const view = useListView("glossary")
   const { list, ctx, expanded, onToggle, flashKey } = props
   const byPage = view === "pages" && !props.showRows
@@ -143,7 +142,7 @@ export function GlossaryOverview(props: GlossaryOverviewProps) {
             }
           }}
         />
-      ) : list.main.length === 0 && list.tray.length === 0 && oneNoMatches ? (
+      ) : list.main.length === 0 && list.tray.length === 0 ? (
         <NoMatches
           query={props.search}
           noun={t`terms`}

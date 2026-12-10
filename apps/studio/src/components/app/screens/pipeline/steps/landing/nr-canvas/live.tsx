@@ -2,7 +2,6 @@ import { useEffect, useRef, type ReactNode } from "react"
 import { Check } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
-import { useVariant } from "@/components/app/lab/variants"
 import type { RunStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { STEP_NO_COUNT_HEADLINE, WAITING_LABEL, countText } from "@/components/app/screens/pipeline/runs/view/stepCopy"
 import { publishResultLine, useRunHeld, type HoldStatus } from "@/components/app/screens/pipeline/runs/view/useRunHold"
@@ -14,14 +13,13 @@ export interface NrRun {
   progress: RunProgress | null
   active: boolean
   held: HoldStatus | null
-  /** Lab `runview` is a or b and the stage runs or a run view still holds it. */
+  /** The stage runs or a run view still holds it. */
   on: boolean
   phase: NrLive<unknown>["phase"]
 }
 
 /** The run state a stage model reads to fill its `live` layer. */
 export function useNrRun(slug: string, override?: RunStageActivity | null): NrRun {
-  const runview = useVariant("runview")
   const progress = useRunProgress(slug, override)
   const held = useRunHeld(slug)
   const active = !!progress && progress.phase !== "idle"
@@ -34,7 +32,7 @@ export function useNrRun(slug: string, override?: RunStageActivity | null): NrRu
       : held === "stopped"
         ? "stopped"
         : "running"
-  return { progress, active, held, on: runview !== "current" && (active || held !== null), phase }
+  return { progress, active, held, on: active || held !== null, phase }
 }
 
 function isEmpty(value: unknown): boolean {

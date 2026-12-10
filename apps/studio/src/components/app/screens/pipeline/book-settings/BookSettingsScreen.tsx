@@ -10,7 +10,6 @@ import { TopBar } from "@/components/title-bar/TopBar";
 import { useSettingsAnchor } from "@/components/app/screens/settings/useSettingsAnchor";
 import { BookSettingsBody } from "./BookSettingsBody";
 import { BookSettingsSidebar } from "./BookSettingsSidebar";
-import { bookSettingsScope } from "./sections";
 import { BOOK_SETTINGS_SECTION_BY_KEY } from "./nav";
 import type { SettingsFromSlug } from "./settingsFrom";
 import { Settings } from "lucide-react";
@@ -51,7 +50,6 @@ function BookSettingsFrame({
     const sectionEntry = BOOK_SETTINGS_SECTION_BY_KEY[section];
     const { data: book, error } = useBook(label);
     useSettingsAnchor();
-    const fullWidth = bookSettingsScope(section) === "storyboard";
 
     const body = (
         <SettingsRemountProvider
@@ -89,23 +87,12 @@ function BookSettingsFrame({
                         item: sectionEntry ? i18n._(sectionEntry.label) : undefined,
                     }}
                 />
-                {fullWidth ? (
-                    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto pb-20 pt-1">
-                        <div className="p-4 pb-0">
-                            <span className="capitalize font-bold text-xl">
-                                {section}
-                            </span>
-                        </div>
+                <ScrollArea className="flex min-h-0 flex-1 flex-col">
+                    <ScrollBar className="z-10" />
+                    <div className="mx-auto w-full max-w-[860px] px-[34px] pb-20 pt-10">
                         {body}
                     </div>
-                ) : (
-                    <ScrollArea className="flex min-h-0 flex-1 flex-col">
-                        <ScrollBar className="z-10" />
-                        <div className="mx-auto w-full max-w-[860px] px-[34px] pb-20 pt-10">
-                            {body}
-                        </div>
-                    </ScrollArea>
-                )}
+                </ScrollArea>
             </div>
         </div>
     );

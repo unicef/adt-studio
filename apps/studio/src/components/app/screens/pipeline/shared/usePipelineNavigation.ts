@@ -1,16 +1,10 @@
 import { useMemo } from "react"
 import { useNavigate, useRouter } from "@tanstack/react-router"
 import { getVariant } from "@/components/app/lab/variants"
-import { i18n } from "@lingui/core"
-import {
-  DEFAULT_BOOK_SETTINGS_SECTION,
-  DEFAULT_STORYBOARD_SETTINGS_SECTION,
-  storyboardTabSection,
-} from "@/components/app/screens/pipeline/book-settings/sections"
-import {
-  defaultStepSettingsTab,
-  isStepSettingsSlug,
-} from "@/components/app/screens/pipeline/settings/slugs"
+import { DEFAULT_BOOK_SETTINGS_SECTION } from "@/components/app/screens/pipeline/book-settings/sections"
+import { isStepSettingsSlug } from "@/components/app/screens/pipeline/settings/slugs"
+import { defaultDialogTab, isDialogTab } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/stepLevels"
+import { stepSearchOf, validateStepSettingsSearch } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/settingsSearch"
 import { isDockSlug } from "./plugins"
 import { skipEntryGateOnce } from "./entryGate"
 import { openPreviewSurface } from "@/components/app/screens/pipeline/preview/surfaces/previewSurface"
@@ -59,17 +53,14 @@ export function usePipelineNavigation(label: string): PipelineNavigation {
       })
     }
 
-    // Storyboard is the workspace itself, so its settings live in the book
-    // settings hub rather than behind a step screen.
+    // Every step's settings, the storyboard's included, open as a dialog over that step.
+    // Tabs that are now rows of the options level open the options level.
     const openSettingsTab = (slug: string, tab: string, anchor?: string) => {
-      if (slug === "storyboard") {
-        openBookSettings(storyboardTabSection(tab))
-        return
-      }
       if (!isStepSettingsSlug(slug)) return
       void navigate({
         to: "/pipeline/$label/$step/settings/$tab",
-        params: { label, step: slug, tab },
+        params: { label, step: slug, tab: isDialogTab(slug, tab) ? tab : defaultDialogTab(slug) },
+        search: (previous: Record<string, unknown>) => stepSearchOf(validateStepSettingsSearch(previous)),
         hash: anchor,
       })
     }
@@ -91,15 +82,11 @@ export function usePipelineNavigation(label: string): PipelineNavigation {
       },
 
       openStepSettings: (slug: string) => {
-        if (slug === "storyboard") {
-          openBookSettings(DEFAULT_STORYBOARD_SETTINGS_SECTION)
-          return
-        }
         if (!isStepSettingsSlug(slug)) {
           openStep(slug)
           return
         }
-        openSettingsTab(slug, defaultStepSettingsTab(slug, i18n))
+        openSettingsTab(slug, defaultDialogTab(slug))
       },
 
       openPreview: (sectionId: string | null) => {

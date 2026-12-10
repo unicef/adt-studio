@@ -23,7 +23,6 @@ import { bookTasksKey } from "./use-book-tasks"
 import { invalidateStoryboardDependents } from "./use-page-mutations"
 import { useApiKey } from "./use-api-key"
 import { useOpenBook } from "@/components/app/use-open-book"
-import { getVariant } from "@/components/app/lab/variants"
 import { isRunWatched } from "@/components/app/screens/pipeline/runs/view/useRunHold"
 import { rememberStageStates } from "@/components/app/screens/pipeline/shared/stageMemory"
 
@@ -367,12 +366,8 @@ export function useBookRunStatus(label: string): BookRunContextValue {
         })
         if (stageJustCompleted) {
           playCompletionSound()
-          if (getVariant("runview") === "current") {
-            // The chime alone tells a sighted user nothing about *which* stage
-            // finished; announce it so screen-reader users know they can proceed.
-            announceRef.current(i18n._(msg`${getStageLabelI18n(uiStage)} complete`))
-          } else if (!isRunWatched(uiStage)) {
-            // Lab `runview` a/b: a run view on the stage announces the finish itself; from
+          if (!isRunWatched(uiStage)) {
+            // A run view on the stage announces the finish itself; from
             // anywhere else, a toast with a way to the results.
             const name = getStageLabelI18n(uiStage)
             announceRef.current(i18n._(msg`${name} finished`))

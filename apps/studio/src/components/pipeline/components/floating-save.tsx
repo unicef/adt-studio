@@ -71,6 +71,11 @@ export interface FloatingSaveEntry {
   labelKey?: string
   scope?: FloatingSaveScope
   accent?: string
+  /**
+   * false: the surface shows its own save state (the Sectioning page view's check bar), so the floating bar stays
+   * hidden; the entry still guards navigation with its unsaved changes.
+   */
+  bar?: boolean
 }
 
 export interface FloatingSaveScope {
@@ -96,6 +101,7 @@ function signature(e: FloatingSaveEntry): string {
     e.scope?.page ?? "",
     e.scope?.language ?? "",
     e.accent ?? "",
+    e.bar === false ? "0" : "1",
   ].join("|")
 }
 
@@ -147,10 +153,13 @@ const FloatingSaveContext = createContext<FloatingSaveStore | null>(null)
 export function FloatingSaveProvider({
   children,
   barClassName,
+  hideBar = false,
 }: {
   children: ReactNode
   /** Overrides the bar's placement — hosts that own the bottom of the screen. */
   barClassName?: string
+  /** The host draws its own save controls (the step settings dialog's footer, see useFloatingSaveFooter). */
+  hideBar?: boolean
 }) {
   const ref = useRef<FloatingSaveStore | null>(null)
   if (!ref.current) ref.current = new FloatingSaveStore()
@@ -158,7 +167,7 @@ export function FloatingSaveProvider({
   return (
     <FloatingSaveContext.Provider value={store}>
       {children}
-      <FloatingSaveHost store={store} className={barClassName} />
+      {!hideBar && <FloatingSaveHost store={store} className={barClassName} />}
     </FloatingSaveContext.Provider>
   )
 }
@@ -188,7 +197,7 @@ function FloatingSaveHost({
   const { t } = useLingui()
   useSyncExternalStore(store.subscribe, store.getVersion, store.getVersion)
 
-  const entries = store.active()
+  const entries = store.active().filter((e) => e.bar !== false)
   const present = entries.length > 0
 
   // Build the bar props while present. Callbacks indirect through the store so
@@ -325,6 +334,42 @@ export function useFloatingSaveLeaveAction(): FloatingSaveLeaveAction {
     store.active().forEach((e) => e.onDiscard?.())
   }
   return { canSave, willRerun, resetStages, saveAndStay, discardAll }
+}
+
+export interface FloatingSaveFooter {
+  dirty: boolean
+  saving: boolean
+  /** Why Save can't run now (the first dirty entry's reason). */
+  saveDisabledReason?: string
+  /** Saves every dirty entry in place. Rejects when a save fails. */
+  save: () => Promise<void>
+  discard: () => void
+}
+
+/**
+ * The provider's pending saves for a host that draws its own Save button (the step
+ * settings dialog footer) instead of the floating bar. Reactive.
+ */
+export function useFloatingSaveFooter(): FloatingSaveFooter {
+  const store = useContext(FloatingSaveContext)
+  useSyncExternalStore(
+    store ? store.subscribe : noopSubscribe,
+    store ? store.getVersion : () => 0,
+    store ? store.getVersion : () => 0,
+  )
+  const entries = store ? store.active() : []
+  return {
+    dirty: entries.length > 0,
+    saving: entries.some((e) => e.saving),
+    saveDisabledReason: entries.find((e) => e.saveDisabledReason)?.saveDisabledReason,
+    save: async () => {
+      if (!store) return
+      await Promise.all(store.active().map((e) => Promise.resolve((e.onSave ?? e.onSaveStay)?.())))
+    },
+    discard: () => {
+      store?.active().forEach((e) => e.onDiscard?.())
+    },
+  }
 }
 
 /**

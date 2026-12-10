@@ -14,6 +14,13 @@ import { useRegisterDirtyTabs } from "@/hooks/use-settings-dirty-tabs"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey } from "@/hooks/use-api-key"
 import { useLingui } from "@lingui/react/macro"
+import {
+  LevelIntro,
+  SD_INPUT,
+} from "@/components/app/screens/pipeline/settings/StepSettingsDialog/SettingsRow"
+import { useSettingsDialog } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/dialogContext"
+import { cn } from "@/lib/utils"
+import { PROVIDER_LABELS } from "../lib/provider-labels"
 import { ProviderVoicePicker } from "./ProviderVoicePicker"
 
 interface VoiceMappingsEditorProps {
@@ -53,6 +60,7 @@ export function VoiceMappingsEditor({ bookLabel }: VoiceMappingsEditorProps) {
   const { queueRun } = useBookRun()
   const { apiKey, hasSpeechProvider } = useApiKey()
   const navigate = useNavigate()
+  const inDialog = useSettingsDialog() != null
   const { data: bookConfigData, isLoading: isBookConfigLoading } = useBookConfig(bookLabel)
   const { data: activeConfigData } = useActiveConfig(bookLabel)
   const updateConfig = useUpdateBookConfig()
@@ -210,95 +218,111 @@ export function VoiceMappingsEditor({ bookLabel }: VoiceMappingsEditorProps) {
   useRegisterDirtyTabs(
     "settings:voice-mappings",
     "speech",
-    dirtyMappings || dirtyDefaultVoice ? ["voices"] : [],
-    true,
+    dirtyMappings || dirtyDefaultVoice ? ["default-voices"] : [],
+    // The dialog keeps this level mounted, so leaving it does not lose the draft.
+    !inDialog,
   )
-  useFloatingSave({
-    id: "settings:voice-mappings",
-    dirty: dirtyMappings || dirtyDefaultVoice,
-    saving: saving || updateConfig.isPending,
-    onSaveAndRerun: async () => {
-      await handleSave()
-      queueRun({ fromStage: "speech", toStage: "speech", apiKey })
-      navigate({
-        to: "/books/$label/$step",
-        params: { label: bookLabel, step: "speech" },
-        ignoreBlocker: true,
-      })
-    },
-    onSaveStay: async () => {
-      await handleSave()
-      queueRun({ fromStage: "speech", toStage: "speech", apiKey })
-    },
-    onDiscard: remount,
-    rerunDisabledReason: !hasSpeechProvider
-      ? t`Add an API key to re-run`
-      : dirtyDefaultVoice && isBookConfigLoading
-        ? t`Loading book config…`
-        : undefined,
-  })
+  // In the step settings dialog the footer saves in place (no re-run, no floating bar).
+  useFloatingSave(
+    inDialog
+      ? {
+          id: "settings:voice-mappings",
+          dirty: dirtyMappings || dirtyDefaultVoice,
+          saving: saving || updateConfig.isPending,
+          onSave: handleSave,
+          onSaveStay: handleSave,
+          onDiscard: remount,
+          bar: false,
+        }
+      : {
+          id: "settings:voice-mappings",
+          dirty: dirtyMappings || dirtyDefaultVoice,
+          saving: saving || updateConfig.isPending,
+          onSaveAndRerun: async () => {
+            await handleSave()
+            queueRun({ fromStage: "speech", toStage: "speech", apiKey })
+            navigate({
+              to: "/books/$label/$step",
+              params: { label: bookLabel, step: "speech" },
+              ignoreBlocker: true,
+            })
+          },
+          onSaveStay: async () => {
+            await handleSave()
+            queueRun({ fromStage: "speech", toStage: "speech", apiKey })
+          },
+          onDiscard: remount,
+          rerunDisabledReason: !hasSpeechProvider
+            ? t`Add an API key to re-run`
+            : dirtyDefaultVoice && isBookConfigLoading
+              ? t`Loading book config…`
+              : undefined,
+        },
+  )
 
   if (isLoading) {
-    return <div className="p-4 text-sm text-muted-foreground">{t`Loading voice mappings...`}</div>
+    return <p className="text-[13px] text-muted-foreground">{t`Loading voices…`}</p>
   }
 
   return (
-    <div className="p-4 space-y-4">
-      <div className="space-y-1.5">
-        <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          {t`Default Voice`}
-        </Label>
-        <Input
-          value={defaultVoice}
-          onChange={(e) => {
-            setDefaultVoice(e.target.value)
-            setDirtyDefaultVoice(true)
-          }}
-          placeholder={t`e.g. alloy`}
-          className="w-72 h-8 text-xs"
-        />
-        <p className="text-xs text-muted-foreground">
-          {t`Default voice used when not specified for a language.`}
-        </p>
-      </div>
-
-      <div className="flex items-center justify-between">
-        <div>
+    <div className="flex flex-col gap-6">
+      {/* The dialog edits the book's fallback voice with the other Read aloud options. */}
+      {!inDialog && (
+        <div className="space-y-1.5">
           <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {t`Voice Mappings`}
+            {t`Default Voice`}
           </Label>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {t`Map language codes to voice names for each TTS provider.`}
+          <Input
+            value={defaultVoice}
+            onChange={(e) => {
+              setDefaultVoice(e.target.value)
+              setDirtyDefaultVoice(true)
+            }}
+            placeholder={t`e.g. alloy`}
+            className="w-72 h-8 text-xs"
+          />
+          <p className="text-xs text-muted-foreground">
+            {t`Default voice used when not specified for a language.`}
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-7 text-xs"
-          onClick={() => setShowAddLang(true)}
-        >
-          <Plus className="mr-1 h-3 w-3" />
-          {t`Add Language`}
-        </Button>
-      </div>
+      )}
+
+      <LevelIntro
+        action={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 gap-1.5 rounded-lg text-[13px]"
+            onClick={() => setShowAddLang(true)}
+          >
+            <Plus aria-hidden className="size-3.5" />
+            {t`Add a language`}
+          </Button>
+        }
+      >
+        {t`The voice each service uses for a language when a book does not pick its own. Shared by every book.`}
+      </LevelIntro>
 
       {showAddLang && (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 rounded-xl border bg-background px-5 py-3">
           <Input
             value={newLangKey}
             onChange={(e) => setNewLangKey(e.target.value)}
             placeholder={t`e.g. fr, es-mx`}
-            className="w-40 h-7 text-xs"
+            aria-label={t`Language code`}
+            className={cn(SD_INPUT, "w-48")}
             onKeyDown={(e) => e.key === "Enter" && addLanguage()}
             autoFocus
           />
-          <Button size="sm" className="h-7 text-xs" onClick={addLanguage}>
+          <Button type="button" size="sm" className="h-9 rounded-lg" onClick={addLanguage}>
             {t`Add`}
           </Button>
           <Button
+            type="button"
             variant="ghost"
             size="sm"
-            className="h-7 text-xs"
+            className="h-9 rounded-lg"
             onClick={() => { setShowAddLang(false); setNewLangKey("") }}
           >
             {t`Cancel`}
@@ -306,71 +330,57 @@ export function VoiceMappingsEditor({ bookLabel }: VoiceMappingsEditorProps) {
         </div>
       )}
 
-      {/* Table. Scrolls horizontally rather than compressing: with six columns
-          a narrow settings pane would otherwise squeeze the voice cells until
-          names like `en-US-JennyNeural` are unreadable. */}
-      <div className="rounded-md border overflow-x-auto">
-        <table className="w-full min-w-[860px] text-xs">
-          <thead>
-            <tr className="bg-muted/50 border-b">
-              <th className="text-left font-medium px-3 py-2 w-28">{t`Language`}</th>
-              {PROVIDER_ORDER.map((key) => (
-                <th key={key} className="text-left font-medium px-3 py-2">
-                  {key === "openai"
-                    ? t`OpenAI Voice`
-                    : key === "azure"
-                      ? t`Azure Voice`
-                      : key === "gemini"
-                        ? t`Gemini Voice`
-                        : t`ElevenLabs Voice`}
-                </th>
-              ))}
-              <th className="w-10 px-2 py-2" />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, i) => (
-              <tr key={row.lang} className="border-b last:border-b-0 hover:bg-muted/30">
-                <td className="px-3 py-2 align-top font-medium text-muted-foreground">
-                  {row.lang}
-                </td>
-                {PROVIDER_ORDER.map((key) => (
-                  <td key={key} className="px-3 py-2 align-top">
-                    {/* The "default" row applies to every language, so its
-                        Azure voices must not be filtered to one locale. */}
-                    <ProviderVoicePicker
-                      provider={key}
-                      language={row.lang === "default" ? undefined : row.lang}
-                      value={row[key].voice}
-                      onChange={(voice, voiceLabel) =>
-                        updateVoice(i, key, voice, voiceLabel)
-                      }
-                    />
-                  </td>
-                ))}
-                <td className="px-2 py-1.5 align-top">
-                  {row.lang !== "default" ? (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                      onClick={() => removeRow(i)}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </Button>
-                  ) : null}
-                </td>
-              </tr>
+      <div role="table" aria-label={t`Default voice per language`} className="flex flex-col rounded-xl border bg-background">
+        <div role="row" className="flex items-center gap-3 rounded-t-[11px] bg-muted px-4 py-2 text-[12px] font-semibold text-muted-foreground">
+          <span role="columnheader" className="w-24 shrink-0">{t`Language`}</span>
+          {PROVIDER_ORDER.map((key) => (
+            <span role="columnheader" key={key} className="min-w-0 flex-1">
+              {PROVIDER_LABELS[key]}
+            </span>
+          ))}
+          <span role="columnheader" className="w-7 shrink-0">
+            <span className="sr-only">{t`Actions`}</span>
+          </span>
+        </div>
+        {rows.map((row, i) => (
+          <div role="row" key={row.lang} className="flex items-center gap-3 border-t px-4 py-2.5">
+            <span role="cell" className="w-24 shrink-0 truncate text-[13px] font-medium">
+              {row.lang === "default" ? t`Default` : row.lang}
+            </span>
+            {PROVIDER_ORDER.map((key) => (
+              <span role="cell" key={key} className="min-w-0 flex-1">
+                {/* The "default" row applies to every language, so its
+                    Azure voices must not be filtered to one locale. */}
+                <ProviderVoicePicker
+                  provider={key}
+                  language={row.lang === "default" ? undefined : row.lang}
+                  value={row[key].voice}
+                  onChange={(voice, voiceLabel) => updateVoice(i, key, voice, voiceLabel)}
+                  className="h-8 rounded-lg px-2.5 text-[13px]"
+                />
+              </span>
             ))}
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={1 + PROVIDER_ORDER.length + 1} className="px-3 py-4 text-center text-muted-foreground italic">
-                  {t`No voice mappings configured.`}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+            <span role="cell" className="w-7 shrink-0">
+              {row.lang !== "default" ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-7 text-muted-foreground hover:text-destructive"
+                  aria-label={t`Remove ${row.lang}`}
+                  onClick={() => removeRow(i)}
+                >
+                  <X className="size-3.5" />
+                </Button>
+              ) : null}
+            </span>
+          </div>
+        ))}
+        {rows.length === 0 && (
+          <p className="border-t px-4 py-4 text-center text-[13px] text-muted-foreground">
+            {t`No voices set yet.`}
+          </p>
+        )}
       </div>
     </div>
   )

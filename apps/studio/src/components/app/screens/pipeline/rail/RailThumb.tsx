@@ -1,8 +1,9 @@
 import { useParams } from "@tanstack/react-router"
-import { AlertTriangle, HelpCircle, Loader2, RefreshCw } from "lucide-react"
+import { AlertTriangle, Check, Eye, HelpCircle, Loader2, RefreshCw } from "lucide-react"
 import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb"
 import { cn } from "@/lib/utils"
 import type { RailEntry } from "./railModel"
+import { STRIP_THUMB_FIT } from "./railSizes"
 
 /** Amber of the neighbour designs: `#f59e0b` disc in light, `#fbbf24` in dark. */
 const AMBER_DISC = "bg-[#f59e0b] dark:bg-[#fbbf24] text-white dark:text-black"
@@ -11,6 +12,19 @@ const AMBER_RING = "outline outline-[1.5px] outline-offset-0 outline-[#f59e0b] d
 /** The 16 px disc on the thumbnail's top-right corner: the one place a row's state is marked (§2.2). */
 export function RailMark({ entry }: { entry: RailEntry }) {
   const state = entry.state
+  if (!state && entry.check)
+    return (
+      <span
+        aria-hidden
+        data-rail-check={entry.check}
+        className={cn(
+          "absolute -top-1.5 -right-1.5 z-10 grid size-4 place-items-center rounded-full ring-2 ring-card",
+          entry.check === "look" ? AMBER_DISC : "bg-emerald-600 text-white dark:bg-emerald-400 dark:text-black",
+        )}
+      >
+        {entry.check === "look" ? <Eye className="size-2.5" strokeWidth={2.75} /> : <Check className="size-2.5" strokeWidth={3} />}
+      </span>
+    )
   if (!state || state === "waiting") return null
   const running = state === "running"
   return (
@@ -60,7 +74,7 @@ function QuizTile({ options, answerIndex }: { options: number; answerIndex: numb
  * Thumbnail box + mark + left-out look. The box size comes from the rail's CSS variables (`--rt-w`, `--rt-h`), so
  * every row of a book has the same box and the text column starts at the same x.
  */
-export function RailThumb({ entry, shotWidth, className }: { entry: RailEntry; shotWidth: number; className?: string }) {
+export function RailThumb({ entry, shotWidth, strip, className }: { entry: RailEntry; shotWidth: number; strip?: boolean; className?: string }) {
   const { label = "" } = useParams({ strict: false }) as { label?: string }
   const thumb = entry.thumb
   const waiting = entry.state === "waiting"
@@ -69,7 +83,8 @@ export function RailThumb({ entry, shotWidth, className }: { entry: RailEntry; s
   return (
     <span
       className={cn(
-        "relative block h-[var(--rt-h)] w-[var(--rt-w)] shrink-0 rounded-[6px]",
+        "relative block shrink-0 rounded-[6px]",
+        strip ? STRIP_THUMB_FIT : "h-[var(--rt-h)] w-[var(--rt-w)]",
         amber && AMBER_RING,
         className,
       )}

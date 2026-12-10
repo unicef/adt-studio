@@ -4,7 +4,6 @@ import { useLingui } from "@lingui/react/macro"
 import { api, type PageDetail } from "@/api/client"
 import { invalidateStoryboardDependents } from "@/hooks/use-page-mutations"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
-import { useVariant } from "@/components/app/lab/variants"
 import type { CaptionEntry, CaptioningData } from "@/components/pipeline/stages/captions/lib/types"
 import type { DraftStore } from "../shared/pageview/draftStore"
 import { useDocumentEdits } from "../shared/useDocumentEdits"
@@ -38,7 +37,7 @@ export function useCaptionEdits(
     invalidateStoryboardDependents(queryClient, label)
   }, [queryClient, label, pageId])
 
-  const autoSave = useVariant("capsave") === "auto"
+  const autoSave = false
   const noun = useMemo(() => ({ one: t`image`, other: t`images` }), [t])
   const scope = useMemo(() => ({ page: pageId }), [pageId])
   const versionKey = `${pageId}:${page?.versions.imageCaptioning ?? "none"}`

@@ -1,10 +1,15 @@
-import { Fragment, useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Loader2, RotateCcw } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { DEFAULT_TYPOGRAPHY, type TypographyStyle } from "@adt/types"
 import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/sonner"
 import { useTypography, useUpdateTypography } from "@/hooks/use-typography"
+import { useRegisterDirtyTabs } from "@/hooks/use-settings-dirty-tabs"
+import { useFloatingSave } from "@/components/pipeline/components/floating-save"
+import { LevelIntro } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/SettingsRow"
+import { useLevelHeading, useSettingsDialog } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/dialogContext"
+import { cn } from "@/lib/utils"
 import { TokenInput } from "./components/style-editor/controls/TokenInput"
 import { FONT_SIZE_TOKEN_LIST } from "./components/style-editor/class-maps"
 
@@ -42,9 +47,19 @@ function useStyleLabel() {
   }
 }
 
-export function TypographySettings({ bookLabel }: { bookLabel: string }) {
+const GRID = "grid grid-cols-[minmax(5.5rem,1fr)_8.5rem_8.5rem_minmax(0,1.1fr)] items-center gap-x-3"
+
+/**
+ * Text sizes, one level down in Storyboard settings. In the settings dialog the sizes
+ * save with the dialog's Save (and count as unsaved changes); elsewhere with their own button.
+ * `active` is false while another level is on screen: the editor stays mounted (hidden)
+ * so its edits survive moving between levels.
+ */
+export function TypographySettings({ bookLabel, active = true }: { bookLabel: string; active?: boolean }) {
   const { t } = useLingui()
   const styleLabel = useStyleLabel()
+  const dialog = useSettingsDialog()
+  const inDialog = dialog != null
   const { data, isLoading } = useTypography(bookLabel)
   const update = useUpdateTypography(bookLabel)
 
@@ -56,7 +71,7 @@ export function TypographySettings({ bookLabel }: { bookLabel: string }) {
   }, [data, styles.length])
 
   const dirty = useMemo(
-    () => data != null && JSON.stringify(styles) !== JSON.stringify(data.data.styles),
+    () => data != null && styles.length > 0 && JSON.stringify(styles) !== JSON.stringify(data.data.styles),
     [styles, data],
   )
 
@@ -67,86 +82,133 @@ export function TypographySettings({ bookLabel }: { bookLabel: string }) {
     setStyles((prev) => prev.map((s) => (s.key === key ? { ...s, desktopPx: clampPx(value) } : s)))
   }
 
-  const handleSave = () => {
+  const save = async () => {
     // Clamp floor can't exceed the ceiling.
     const fixed = styles.map((s) => ({ ...s, mobilePx: Math.min(s.mobilePx, s.desktopPx) }))
-    update.mutate(
-      { styles: fixed },
-      {
-        onSuccess: () => {
-          setStyles(fixed)
-          toast.success(t`Text sizes saved.`)
-        },
-        onError: (err) => toast.error(err.message),
-      },
-    )
+    try {
+      await update.mutateAsync({ styles: fixed })
+      setStyles(fixed)
+      toast.success(t`Text sizes saved.`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err))
+      throw err
+    }
   }
+
+  // In the dialog, the footer's Save, Cancel and the unsaved-changes guard cover text sizes too.
+  useFloatingSave({
+    id: "settings:storyboard:text-sizes",
+    dirty: inDialog && dirty,
+    saving: update.isPending,
+    onSave: save,
+    onSaveStay: save,
+    onDiscard: () => {
+      if (data?.data.styles) setStyles(data.data.styles)
+    },
+    bar: false,
+  })
+  useRegisterDirtyTabs("settings:storyboard:text-sizes", "storyboard", inDialog && dirty ? ["text-sizes"] : [])
+
+  if (!active) return null
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+        {inDialog && <TextSizesHeading isDefault={false} />}
         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
         <Trans>Loading text sizes…</Trans>
       </div>
     )
   }
 
+  const colHead = "text-[13px] font-medium text-muted-foreground"
+
   return (
-    <div className="border-t pt-6">
-      <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1.5">
-        <Trans>Text sizes</Trans>
-      </h3>
-      <p className="text-xs text-muted-foreground mb-4">
+    <div className="flex flex-col gap-6">
+      {inDialog && <TextSizesHeading isDefault={(data?.isDefault ?? false) && !dirty} />}
+      <LevelIntro
+        action={
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              variant="ghost"
+              size="compact"
+              className="text-[13px]"
+              onClick={() => {
+                if (data?.detected.styles) setStyles(data.detected.styles)
+              }}
+            >
+              <RotateCcw aria-hidden="true" />
+              {t`Reset to detected`}
+            </Button>
+            <Button
+              variant="outline"
+              size="compact"
+              className="text-[13px]"
+              onClick={() => setStyles(DEFAULT_TYPOGRAPHY.styles)}
+            >
+              {t`Accessible sizes`}
+            </Button>
+          </div>
+        }
+      >
         <Trans>
           One text scale for the whole book. It starts from the book's own detected sizes (never
           below 16px), so pages stay close to the original. Use “Accessible sizes” to scale the
           book up, or set each role yourself — pick a Tailwind token or type an exact px. These
           override any size the AI picks, so text stays consistent across every page.
         </Trans>
-      </p>
+      </LevelIntro>
 
-      <div className="grid grid-cols-[minmax(5.5rem,1fr)_8.5rem_8.5rem_minmax(0,1.1fr)] items-center gap-x-3 gap-y-3">
-        <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-          <Trans>Style</Trans>
-        </div>
-        <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-          <Trans>Mobile</Trans>
-        </div>
-        <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-          <Trans>Desktop</Trans>
-        </div>
-        <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-          <Trans>Preview</Trans>
+      <div role="table" aria-label={t`Text sizes`} className="flex flex-col divide-y rounded-xl border bg-background">
+        <div role="row" className={cn(GRID, "px-5 py-2.5")}>
+          <div role="columnheader" className={colHead}>
+            <Trans>Style</Trans>
+          </div>
+          <div role="columnheader" className={colHead}>
+            <Trans>Mobile</Trans>
+          </div>
+          <div role="columnheader" className={colHead}>
+            <Trans>Desktop</Trans>
+          </div>
+          <div role="columnheader" className={colHead}>
+            <Trans>Preview</Trans>
+          </div>
         </div>
 
         {styles.map((s) => {
           const label = styleLabel(s)
           return (
-            <Fragment key={s.key}>
-              <div className="text-sm">{label}</div>
-              <div role="group" aria-label={t`${label} mobile size`}>
-                <TokenInput
-                  value={s.mobilePx}
-                  onChange={(v) => setMobile(s.key, v)}
-                  tokens={FONT_SIZE_TOKEN_LIST}
-                  suffix="px"
-                  renderPreview={(tok) => (
-                    <span style={{ fontSize: Math.min(tok.value, 22) }}>{t`Aa`}</span>
-                  )}
-                />
+            <div role="row" key={s.key} className={cn(GRID, "px-5 py-2.5")}>
+              <div role="rowheader" className="text-[14px] font-medium">
+                {label}
               </div>
-              <div role="group" aria-label={t`${label} desktop size`}>
-                <TokenInput
-                  value={s.desktopPx}
-                  onChange={(v) => setDesktop(s.key, v)}
-                  tokens={FONT_SIZE_TOKEN_LIST}
-                  suffix="px"
-                  renderPreview={(tok) => (
-                    <span style={{ fontSize: Math.min(tok.value, 22) }}>{t`Aa`}</span>
-                  )}
-                />
+              <div role="cell">
+                <div role="group" aria-label={t`${label} mobile size`}>
+                  <TokenInput
+                    value={s.mobilePx}
+                    onChange={(v) => setMobile(s.key, v)}
+                    tokens={FONT_SIZE_TOKEN_LIST}
+                    suffix="px"
+                    renderPreview={(tok) => (
+                      <span style={{ fontSize: Math.min(tok.value, 22) }}>{t`Aa`}</span>
+                    )}
+                  />
+                </div>
               </div>
-              <div className="overflow-hidden">
+              <div role="cell">
+                <div role="group" aria-label={t`${label} desktop size`}>
+                  <TokenInput
+                    value={s.desktopPx}
+                    onChange={(v) => setDesktop(s.key, v)}
+                    tokens={FONT_SIZE_TOKEN_LIST}
+                    suffix="px"
+                    renderPreview={(tok) => (
+                      <span style={{ fontSize: Math.min(tok.value, 22) }}>{t`Aa`}</span>
+                    )}
+                  />
+                </div>
+              </div>
+              <div role="cell" className="overflow-hidden">
                 <span
                   className="block truncate leading-tight"
                   style={{ fontSize: `${Math.min(s.desktopPx, PREVIEW_MAX_PX)}px` }}
@@ -154,36 +216,32 @@ export function TypographySettings({ bookLabel }: { bookLabel: string }) {
                   {label}
                 </span>
               </div>
-            </Fragment>
+            </div>
           )
         })}
       </div>
 
-      <div className="mt-5 flex items-center gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            if (data?.detected.styles) setStyles(data.detected.styles)
-          }}
-        >
-          <RotateCcw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-          {t`Reset to detected`}
-        </Button>
-        <Button variant="outline" size="sm" onClick={() => setStyles(DEFAULT_TYPOGRAPHY.styles)}>
-          {t`Accessible sizes`}
-        </Button>
-        <Button size="sm" onClick={handleSave} disabled={!dirty || update.isPending}>
-          {update.isPending ? (
-            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-          ) : null}
-          {t`Save text sizes`}
-        </Button>
-      </div>
+      {!inDialog && (
+        <div className="flex items-center gap-2">
+          <Button size="sm" onClick={() => void save().catch(() => {})} disabled={!dirty || update.isPending}>
+            {update.isPending ? (
+              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : null}
+            {t`Save text sizes`}
+          </Button>
+        </div>
+      )}
 
-      <p className="mt-3 text-xs text-muted-foreground">
+      <p className="px-1 text-[13px] text-muted-foreground">
         <Trans>Text sizes apply immediately here — re-export to include them in a downloaded book.</Trans>
       </p>
     </div>
   )
+}
+
+function TextSizesHeading({ isDefault }: { isDefault: boolean }) {
+  const { t } = useLingui()
+  const dialog = useSettingsDialog()
+  useLevelHeading(t`Text sizes`, isDefault ? t`${dialog?.stepName ?? ""} · Detected` : t`${dialog?.stepName ?? ""} · Edited`)
+  return null
 }

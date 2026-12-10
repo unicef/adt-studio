@@ -25,7 +25,7 @@ export interface RunScenario {
   pauseAtMs?: number
   captionMock?: CaptionMock
   /**
-   * Per-item data follows the count (lab `runview`): the page list says the first pages are done in
+   * Per-item data follows the count: the page list says the first pages are done in
    * proportion to `done / total` (`hasCaptioning`, `hasRendering`, `sectionCount`), and described pages
    * get sample descriptions, so ticks and the Spotlight's Result card move with the simulated run.
    */
@@ -613,7 +613,8 @@ function emptyPage(page: PageLike, slug: string | undefined, noRendering: boolea
   const next: PageLike = { ...page }
   if (noRendering || slug === "storyboard") Object.assign(next, { hasRendering: false, renderingVersion: null })
   if (slug === "sectioning") Object.assign(next, { sectionCount: 0, sections: [], prunedSections: [] })
-  if (slug === "captions") Object.assign(next, { hasCaptioning: false, keptImageCount: 0, captionCount: 0, uncaptionedCount: 0 })
+  // Only Captions' own output: the kept pictures are Extract's and stay (they are what gets described).
+  if (slug === "captions") Object.assign(next, { hasCaptioning: false, captionCount: 0, decorativeCount: 0, uncaptionedCount: next.keptImageCount ?? next.imageCount ?? 0 })
   return next
 }
 
@@ -627,6 +628,9 @@ function emptyOutputRoute(book: string, path: string, slug: string, passthrough:
   if (slug === "easy-read" && path === `/books/${book}/easy-read`) return map((real) => ({ ...real, blocks: [] }))
   if (slug === "translate" && path === `/books/${book}/text-catalog`) return map((real) => ({ ...real, entries: [], translations: {}, speechTexts: {} }))
   if (slug === "speech" && path === `/books/${book}/tts`) return Promise.resolve({ languages: {} })
+  if (slug === "validation" && path === `/books/${book}/debug/accessibility`) return Promise.resolve({ version: null, assessment: null })
+  const pageDetail = path.startsWith(`/books/${book}/pages/`) && !path.slice(`/books/${book}/pages/`.length).includes("/")
+  if (slug === "captions" && pageDetail) return map((real) => ({ ...real, imageCaptioning: null }))
   return null
 }
 

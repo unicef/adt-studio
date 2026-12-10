@@ -11,7 +11,6 @@ export interface BookSettingsNavListProps {
 export function BookSettingsNavList({ section, onSelect }: BookSettingsNavListProps) {
   const { t, i18n } = useLingui()
   const dirtyBook = useDirtyTabsForStage("book")
-  const dirtyStoryboard = useDirtyTabsForStage("storyboard")
 
   return (
     <div className="flex flex-col gap-5">
@@ -24,10 +23,7 @@ export function BookSettingsNavList({ section, onSelect }: BookSettingsNavListPr
             const Icon = entry.icon
             const active = entry.key === section
             const label = i18n._(entry.label)
-            const dirty =
-              entry.scope === "storyboard"
-                ? dirtyStoryboard.has(entry.key)
-                : dirtyBook.has(entry.key)
+            const dirty = dirtyBook.has(entry.key)
             return (
               <button
                 key={entry.key}

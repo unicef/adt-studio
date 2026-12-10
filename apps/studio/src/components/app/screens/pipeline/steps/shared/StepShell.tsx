@@ -10,13 +10,13 @@ import { PreRunChecklist } from "@/components/app/screens/pipeline/plugins/PreRu
 import { PluginRailEmpty } from "@/components/app/screens/pipeline/plugins/PluginRailEmpty"
 import { StepLanding, hasStepLanding } from "./StepLanding"
 import { hasFullHeightLanding } from "../landing/fullHeight"
-import { StageContentSkeleton, StepRailSkeleton, railThumbs, stepHasRail, stepLoadingShape, type StepLoadingShape } from "./StepLoadingSkeleton"
+import { StageContentSkeleton, stepHasRail, stepLoadingShape, type StepLoadingShape } from "./StepLoadingSkeleton"
 import { NotRunSkeleton } from "./NotRunSkeleton"
 import { alwaysLanding, isNotRunState, rememberedStageState, stageStateKey } from "@/components/app/screens/pipeline/shared/stageMemory"
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import { PluginWorkspace } from "@/components/app/screens/pipeline/plugins/PluginWorkspace"
 import { LiveRunPanel, RunChecklist, progressCounts } from "@/components/app/screens/pipeline/runs/LiveRunPanel"
-import { useOptionalStageActivity, useRunActivity, type RunStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
+import { useOptionalStageActivity, type RunStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { useStageRun } from "@/components/app/screens/pipeline/runs/useStageRun"
 import { isStepSettingsSlug } from "@/components/app/screens/pipeline/settings/slugs"
 import { stepPrereqReason } from "@/components/app/screens/pipeline/shared/stepPrereq"
@@ -28,13 +28,10 @@ import { useKeptSections } from "../landing/book-canvas/useKeptSections"
 import { useVariant } from "@/components/app/lab/variants"
 import { StageRailLoading } from "@/components/app/screens/pipeline/rail/StageRail"
 import { ResultsSkeleton, hasResultsSkeleton } from "./results/ResultsSkeleton"
+import { OLDGRID_VIEWPORT } from "./oldgrid/layout"
 import { useRunHeld } from "@/components/app/screens/pipeline/runs/view/useRunHold"
-import { FillInStage, hasFillIn } from "../landing/nr-canvas/FillInStage"
-import { NrOutcomeContext } from "../landing/nr-canvas/outcomeModel"
 import { stageOutputQuery } from "@/components/app/screens/pipeline/shared/stageOutput"
-import { useStageOutcome } from "@/components/app/screens/pipeline/outcome/useStageOutcome"
 import { hasNothingState } from "@/components/app/screens/pipeline/outcome/nothingFound"
-import type { StageOutcome } from "@/components/app/screens/pipeline/outcome/outcome"
 
 export interface StepShellProps extends StepProps {
   chips: string[]
@@ -113,13 +110,11 @@ export function useStepEmptyView({
 
   const stageRun = useStageRun(label, plugin.slug)
   const activity = useOptionalStageActivity(plugin.slug)
-  const run = useRunActivity()
   const prereq = useStepPrereq(label, plugin.slug)
   const packageActivity = useOptionalStageActivity("package")
   const landingRunning =
     plugin.slug === "validation" && (packageActivity?.isActive ?? false)
   const failed = useStageStatus(plugin.slug).hasError
-  const runningView = useStepRunningView({ ...props, stage: activity ?? null, isCancelling: run.isCancelling, onCancel: run.cancelRun })
 
   const name = getStageLabelI18n(plugin.slug)
   const prereqReason = stepPrereqReason(plugin.slug)
@@ -139,35 +134,10 @@ export function useStepEmptyView({
     ) : null)
   )
 
-  const runview = useVariant("runview")
-  const failview = useVariant("failview")
+
   const held = useRunHeld(plugin.slug) !== null
   const { stageState } = useBookRun()
   const doneEmpty = stageState(stageStateKey(plugin.slug)) === "done" && hasNothingState(plugin.slug)
-  // Lab `failview` b: a run that failed, stopped or found nothing is drawn in place on the Fill-in board.
-  // The step builds this view even when it shows its results instead; then this outcome must not speak.
-  const queryClient = useQueryClient()
-  const outputQuery = stageOutputQuery(label, plugin.slug)
-  const cached = outputQuery ? queryClient.getQueryData(outputQuery.queryKey) : undefined
-  const showsResults = !!outputQuery && cached !== undefined && outputQuery.hasOutput(cached)
-  const stageOutcome = useStageOutcome({
-    label,
-    slug: plugin.slug,
-    hasOutput: false,
-    silent: showsResults,
-    outputEmpty: doneEmpty && !held,
-    retry: { run: effectiveRun, canRun: effectiveCanRun },
-    // FE09: also while runview b holds its board, so a live failure lands on the outcome (announced, focus on
-    // its action) instead of a plain line.
-    enabled: (failview === "b" || (failview !== "current" && runview === "b")) && hasFillIn(plugin.slug),
-  })
-  const inPlace = stageOutcome.outcome && !["setup"].includes(stageOutcome.outcome.kind) ? stageOutcome.outcome : null
-  // Lab `runview`: "current" swaps in today's running panel; "a" keeps the landing (it turns live);
-  // "b" goes straight to the Fill-in board, which holds until the user moves on.
-  if (activity?.isActive && runview === "current") return runningView
-  if (runview === "b" && hasFillIn(plugin.slug) && (activity?.isActive || held)) return fillInView(props, { outcome: activity?.isActive ? null : stageOutcome.outcome })
-  if (inPlace && !activity?.isActive) return fillInView(props, { outcome: inPlace })
-
   const checklist =
     prerequisites ?? [
       ...(prereq.upstream
@@ -208,13 +178,9 @@ export function useStepEmptyView({
   )
 
   const pagesReady = t`${plural(pages.length, { one: "# page ready", other: "# pages ready" })}`
-  // Lab `failview` a/b: the chip says what really happened (a done stage on its landing found nothing).
+  // The chip says what really happened (a done stage on its landing found nothing).
   const statusChip =
-    failview === "current"
-      ? failed
-        ? t`Failed`
-        : t`Never run`
-      : failed
+    failed
         ? t`Didn't finish`
         : doneEmpty
           ? t`Ran · found nothing`
@@ -261,43 +227,15 @@ export function useStepEmptyView({
   }
 }
 
-/** Lab `runview` b: the step body becomes the stage's Fill-in board (same rail as the running view). */
-export function fillInView(props: StepProps, options: { activity?: RunStageActivity | null; endedDone?: boolean; outcome?: StageOutcome | null } = {}): StepView {
-  const { label, plugin, pages, frame } = props
-  return {
-    chips: [],
-    railEmpty: true,
-    bodyViewportClassName: "px-0 [&>div]:h-full [&>div]:w-full",
-    rail: (
-      <PluginRailEmpty
-        hex={plugin.hex}
-        title={getStageLabelI18n(plugin.slug)}
-        pageCount={pages.length}
-        sectionCount={frame.sectionCount}
-        running
-      />
-    ),
-    children: options.outcome ? (
-      <NrOutcomeContext.Provider value={{ outcome: options.outcome, view: "b" }}>
-        <FillInStage label={label} slug={plugin.slug} activity={options.activity} endedDone={options.endedDone} />
-      </NrOutcomeContext.Provider>
-    ) : (
-      <FillInStage label={label} slug={plugin.slug} activity={options.activity} endedDone={options.endedDone} />
-    ),
-  }
-}
-
 /**
- * Which view a step shows while its stage runs, or while a run view still holds it after the end
- * (lab `runview`): "current" → today's running panel; "a" / "b" → the empty view, which renders the live
- * landing (a) or the Fill-in board (b). `held` keeps that view up until the user presses a button.
+ * Which view a step shows while its stage runs, or while a run view still holds it after the end: the empty
+ * view, which renders the live landing. `held` keeps that view up until the user presses a button.
  */
 export function useRunViewPick(slug: string) {
-  const runview = useVariant("runview")
   const held = useRunHeld(slug) !== null
   return {
     held,
-    pick: (runningView: StepView, emptyView: StepView) => (runview === "current" ? runningView : emptyView),
+    pick: (_runningView: StepView, emptyView: StepView) => emptyView,
   }
 }
 
@@ -366,13 +304,11 @@ export function useStepLoadingView(props: StepProps, { shape: requested }: StepL
   const output = stageOutputQuery(label, plugin.slug)
   const cachedOutput = output ? queryClient.getQueryData(output.queryKey) : undefined
   const hasResults = !!output && cachedOutput !== undefined && output.hasOutput(cachedOutput)
-  // A first run under lab `runview` a/b is the live landing: a running stage known to have no output yet
-  // (Extract with no pages, or an empty cached output) loads on the not-run frame too.
-  const runview = useVariant("runview")
+  // A first run is the live landing: a running stage known to have no output yet (Extract with no pages, or
+  // an empty cached output) loads on the not-run frame too.
   const resultsview = useVariant("resultsview")
-  const railview = useVariant("railview")
   const knownEmpty = plugin.slug === "extract" ? pages.length === 0 : !!output && cachedOutput !== undefined && !output.hasOutput(cachedOutput)
-  const firstRun = runview !== "current" && (known === "running" || known === "queued") && knownEmpty
+  const firstRun = (known === "running" || known === "queued") && knownEmpty
   // F32: a done stage whose cached output is empty opens on its found-nothing landing: keep that frame
   // while the loader double-checks the output, instead of flashing the results frame (rail) in between.
   const nothingKnown = known === "done" && knownEmpty && hasNothingState(plugin.slug)
@@ -383,7 +319,7 @@ export function useStepLoadingView(props: StepProps, { shape: requested }: StepL
       railEmpty: true,
       bodyViewportClassName: "px-0 [&>div]:h-full [&>div]:w-full",
       rail: <PluginRailEmpty hex={plugin.hex} title={getStageLabelI18n(plugin.slug)} pageCount={pages.length} sectionCount={frame.sectionCount} />,
-      children: <NotRunSkeleton hex={plugin.hex} />,
+      children: <NotRunSkeleton hex={plugin.hex} slug={plugin.slug} />,
     }
   // RV01: under lab `resultsview` a/b the loader is the stage's results frame (list + pane / open cards).
   if (resultsview !== "current" && !pageOpen && hasResultsSkeleton(plugin.slug))
@@ -397,14 +333,19 @@ export function useStepLoadingView(props: StepProps, { shape: requested }: StepL
   const table = stepLoadingShape(plugin.slug)
   const shape = table !== "grid" ? table : (requested ?? table)
   const rail = stepHasRail(plugin.slug)
+  // Old grid+ (Extract, Sectioning): the grid column scrolls itself and has no rail.
+  if (shape === "oldgrid")
+    return {
+      chips: [],
+      railEmpty: true,
+      bodyViewportClassName: OLDGRID_VIEWPORT,
+      rail: null,
+      children: <StageContentSkeleton shape={shape} ratio={aspect.known ? aspect.ratio : null} slug={plugin.slug} />,
+    }
   return {
     chips: [],
     railEmpty: !pageOpen && !rail,
-    rail: railview !== "current" ? (
-      <StageRailLoading slug={plugin.slug} hex={plugin.hex} label={label} expectedCount={pages.length || undefined} ratio={aspect.ratio} />
-    ) : (
-      <StepRailSkeleton thumbClassName={rail && !railThumbs(plugin.slug) ? "hidden" : pages[0] ? aspect.railThumbClassOf(pages[0]) : "h-[52px] w-[38px]"} />
-    ),
+    rail: <StageRailLoading slug={plugin.slug} hex={plugin.hex} label={label} expectedCount={pages.length || undefined} ratio={aspect.ratio} />,
     children: <StageContentSkeleton shape={shape} ratio={aspect.known ? aspect.ratio : null} slug={plugin.slug} done={known == null || known === "done" || known === "error"} />,
   }
 }

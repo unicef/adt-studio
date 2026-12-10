@@ -1,3 +1,4 @@
+import { FOCUS_RING_CLASSES } from "@/components/ui/segmented-control"
 import { Fragment, useEffect, useRef, useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
@@ -23,7 +24,7 @@ export function NotesStrip({ notes, hex, defaultOpen = false }: { notes: StepNot
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-muted/50"
+        className={cn("flex w-full items-center gap-2.5 rounded-xl px-4 py-2.5 text-left transition-colors hover:bg-muted/50", FOCUS_RING_CLASSES, "focus-visible:ring-offset-0 focus-visible:ring-inset")}
       >
         <span className="relative">
           <StickyNote className="size-4 shrink-0 text-muted-foreground" />

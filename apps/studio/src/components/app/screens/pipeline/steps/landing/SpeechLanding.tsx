@@ -21,9 +21,7 @@ import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
 import { useBookConfig } from "@/hooks/use-book-config"
 import { usePersistConfig } from "@/hooks/use-persist-config"
-import { SpeechCanvas } from "./book-canvas/SpeechCanvas"
 import { SpeechNrCanvas } from "./nr-canvas/stages/Speech"
-import { useVariant } from "@/components/app/lab/variants"
 import { useContentFlow, useFlowCopy } from "@/components/app/screens/pipeline/shared/contentFlow"
 import { usePipelineNavigation } from "@/components/app/screens/pipeline/shared/usePipelineNavigation"
 import { useStageRun } from "@/components/app/screens/pipeline/runs/useStageRun"
@@ -70,7 +68,6 @@ export function SpeechLanding({ bookLabel, beforeRun }: { bookLabel: string; bef
   const translateReady = translateStatus.isCompleted
 
   const [wordHighlighting, setWordHighlighting] = useState(false)
-  const nrcanvas = useVariant("nrcanvas")
   const [provider, setProvider] = useState<ProviderKey>("openai")
 
   useEffect(() => {
@@ -203,7 +200,7 @@ export function SpeechLanding({ bookLabel, beforeRun }: { bookLabel: string; bef
   return (
     <StepLandingShell
       title={<Trans>Read aloud</Trans>}
-      description={<Trans>Create audio that reads each page aloud, and choose how the text is highlighted while it plays.</Trans>}
+      description={<Trans>Choose how the words light up while they're read.</Trans>}
       notice={status.hasError ? <RunErrorNotice label={bookLabel} stage="speech" /> : undefined}
       beforeRun={beforeRun}
       bookLabel={bookLabel}
@@ -222,11 +219,7 @@ export function SpeechLanding({ bookLabel, beforeRun }: { bookLabel: string; bef
       rerunLabel={<Trans>Re-run</Trans>}
       onRun={handleRun}
       canvas={
-        nrcanvas === "current" ? (
-          <SpeechCanvas bookLabel={bookLabel} wordHighlighting={wordHighlighting} waitingForLanguages={!translateReady} />
-        ) : (
-          <SpeechNrCanvas bookLabel={bookLabel} concept={nrcanvas} wordHighlighting={wordHighlighting} waitingForLanguages={!translateReady} />
-        )
+        <SpeechNrCanvas bookLabel={bookLabel} concept="a" wordHighlighting={wordHighlighting} waitingForLanguages={!translateReady} />
       }
     >
 

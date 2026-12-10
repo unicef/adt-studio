@@ -14,9 +14,7 @@ import {
 } from "@/hooks/use-sign-language-videos"
 import type { SignLanguageVideo } from "@/api/client"
 import { usePipelineNavigation } from "@/components/app/screens/pipeline/shared/usePipelineNavigation"
-import { SignLanguageCanvas } from "./book-canvas/SignLanguageCanvas"
 import { SignLanguageNrCanvas } from "./nr-canvas/stages/SignLanguage"
-import { useVariant } from "@/components/app/lab/variants"
 import { ProblemNotice } from "../shared/problems/ProblemNotice"
 import { StepActionButton } from "../shared/StepActionButton"
 import { RemoveAllDialog } from "../sign-language/RemoveAllDialog"
@@ -41,7 +39,6 @@ export function SignLanguageLanding({ bookLabel, beforeRun }: { bookLabel: strin
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const targetSectionRef = useRef<string | null>(null)
-  const nrcanvas = useVariant("nrcanvas")
   const [playingVideo, setPlayingVideo] = useState<SignLanguageVideo | null>(null)
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false)
@@ -92,7 +89,7 @@ export function SignLanguageLanding({ bookLabel, beforeRun }: { bookLabel: strin
   return (
     <StepLandingShell
       title={getStageLabelI18n("sign-language")}
-      description={<Trans>Upload sign language videos for each section of the book. Readers see the matching video in a small player as they scroll.</Trans>}
+      description={<Trans>Add one sign language video for each part of the book.</Trans>}
       beforeRun={beforeRun}
       bookLabel={bookLabel}
       stageSlug="sign-language"
@@ -101,15 +98,17 @@ export function SignLanguageLanding({ bookLabel, beforeRun }: { bookLabel: strin
       hasError={false}
       canRun={false}
       hideRunButton
-      leadNote={<Trans>Start with “Add videos” below. Each video goes next to one part of the book, and readers open it while they read.</Trans>}
+      footerAction={{
+        label: <Trans>Add videos</Trans>,
+        icon: Upload,
+        onClick: () => handleUploadForSection(null),
+        disabled: !canUpload,
+        status: uploadReason ?? <Trans>No AI · one video per part</Trans>,
+      }}
       rerunLabel={null}
       onRun={() => {}}
       canvas={
-        nrcanvas === "current" ? (
-          <SignLanguageCanvas bookLabel={bookLabel} videos={videos} hex={hex} />
-        ) : (
-          <SignLanguageNrCanvas bookLabel={bookLabel} concept={nrcanvas} videos={videos} />
-        )
+        <SignLanguageNrCanvas bookLabel={bookLabel} concept="a" videos={videos} />
       }
     >
       <input
@@ -144,9 +143,6 @@ export function SignLanguageLanding({ bookLabel, beforeRun }: { bookLabel: strin
                   <Trans>Remove all</Trans>
                 </StepActionButton>
               )}
-              <StepActionButton look="header" icon={Upload} onClick={() => handleUploadForSection(null)} disabled={!canUpload} disabledReason={uploadReason}>
-                <Trans>Add videos</Trans>
-              </StepActionButton>
             </div>
           </div>
 

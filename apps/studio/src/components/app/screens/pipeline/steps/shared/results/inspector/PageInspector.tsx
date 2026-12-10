@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { ArrowRight, ChevronLeft, ChevronRight, Hourglass, Maximize2, RotateCcw, TriangleAlert } from "lucide-react"
+import { ArrowRight, ChevronLeft, ChevronRight, Hourglass, Maximize2, RotateCcw, TriangleAlert, X } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
@@ -56,6 +56,8 @@ export interface PageInspectorProps {
   onOpenPage?: () => void
   /** Sectioning and Easy Read: the body is wider in the page view. */
   wideBody?: boolean
+  /** A close button at the header's end (the Old grid+ page panel). */
+  onClose?: () => void
 }
 
 const HEADER_BUTTON =
@@ -288,6 +290,11 @@ export function PageInspector(props: PageInspectorProps) {
             <span className="@max-[440px]/ihead:hidden">
               <Trans>Open page</Trans>
             </span>
+          </button>
+        )}
+        {props.onClose && (
+          <button type="button" aria-label={t`Close`} title={t`Close (Esc)`} onClick={props.onClose} className={HEADER_BUTTON}>
+            <X aria-hidden className="size-4" />
           </button>
         )}
       </header>

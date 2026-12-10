@@ -35,8 +35,6 @@ const WIDE_PAGE: GridGeometry = { min: 520, max: 900, heightOf: (width) => Math.
 
 /** Each stage's results skeleton: the same layout, geometry and item boxes as its results definition. */
 const SHAPES: Record<string, SkeletonShape> = {
-  extract: { layout: "cards", listGrid: PAGE_GRID, cardGrid: PAGE_GRID, item: () => <PageCard skeleton />, count: 12, tabs: 3 },
-  sectioning: { layout: "cards", listGrid: PAGE_GRID, cardGrid: PAGE_GRID, item: () => <PageCard skeleton />, count: 12, tabs: 3 },
   captions: { layout: "cards", listGrid: PAGE_GRID, cardGrid: WIDE_PAGE, item: () => <PageCard skeleton />, card: OPEN_CARD, count: 12, tabs: 4 },
   "easy-read": { layout: "cards", listGrid: PAGE_GRID, cardGrid: { ...WIDE_PAGE, max: 1100 }, item: () => <PageCard skeleton />, card: OPEN_CARD, count: 12, tabs: 2 },
   glossary: { layout: "rows", layoutB: "tiles", rowEm: ROW_EM, cardGrid: { min: 280, max: 520, heightOf: (_w, fs) => Math.round(13 * fs) }, item: () => <RowItem skeleton />, card: OPEN_CARD, count: 12, tabs: 4 },

@@ -7,6 +7,8 @@ import { useToolbarDrag } from "./useToolbarDrag"
 export interface LabOption {
   value: string
   label: ReactNode
+  /** Short description, shown as the option's tooltip. */
+  hint?: string
 }
 
 export interface LabControl {
@@ -76,6 +78,7 @@ function Segment({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(option.value)}
+            title={option.hint}
             className={
               "h-7 whitespace-nowrap rounded-full px-2.5 text-[12px] font-semibold transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none " +
               (active ? "bg-white text-zinc-900 shadow-sm" : "text-white/70 hover:bg-white/10 hover:text-white")

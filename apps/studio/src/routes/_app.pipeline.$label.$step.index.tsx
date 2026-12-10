@@ -1,5 +1,4 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
-import { StepScreen } from "@/components/app/screens/pipeline/StepScreen"
 import { isDockSlug } from "@/components/app/screens/pipeline/shared/plugins"
 import { stageOutputQuery } from "@/components/app/screens/pipeline/shared/stageOutput"
 
@@ -9,17 +8,18 @@ export interface StepSearch {
   page?: string
   /** The selected item of a results screen (lab `resultsview` a), written with replace. */
   sel?: string
-  /** Lab `setupux` a: the open lens; b: the open step of the Setup guide. */
-  lens?: string
-  step?: string
+  /** Extract page view: `look` walks only the pages to check, frozen when entered. */
+  scope?: "look"
+  /** Sectioning grid: the filter chip that is on (`look`, `left-out`, `activities`, `scanned`), so a reload or a link keeps it. */
+  filter?: string
 }
 
 export const Route = createFileRoute("/_app/pipeline/$label/$step/")({
   validateSearch: (search: Record<string, unknown>): StepSearch => ({
     ...(typeof search.page === "string" && search.page ? { page: search.page } : {}),
     ...(typeof search.sel === "string" && search.sel ? { sel: search.sel } : {}),
-    ...(typeof search.lens === "string" && search.lens ? { lens: search.lens } : {}),
-    ...(typeof search.step === "string" && search.step ? { step: search.step } : {}),
+    ...(search.scope === "look" ? { scope: "look" as const } : {}),
+    ...(typeof search.filter === "string" && /^[a-z-]{1,24}$/.test(search.filter) ? { filter: search.filter } : {}),
   }),
   beforeLoad: ({ params }) => {
     if (!isDockSlug(params.step)) {
@@ -34,11 +34,6 @@ export const Route = createFileRoute("/_app/pipeline/$label/$step/")({
     const prefetch = context.queryClient.prefetchQuery({ queryKey: query.queryKey, queryFn: query.queryFn }).catch(() => undefined)
     await Promise.race([prefetch, new Promise((resolve) => setTimeout(resolve, PREFETCH_CAP_MS))])
   },
-  component: StepRoute,
+  // The step screen itself is drawn by the `$step` layout so the settings dialog can open over it.
+  component: () => null,
 })
-
-function StepRoute() {
-  const { label, step } = Route.useParams()
-  if (!isDockSlug(step)) return null
-  return <StepScreen label={label} slug={step} />
-}

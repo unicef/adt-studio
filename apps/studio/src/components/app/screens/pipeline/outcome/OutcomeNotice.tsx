@@ -21,7 +21,10 @@ function Badge({ outcome, size = "md" }: { outcome: StageOutcome; size?: "sm" | 
   )
 }
 
-function Primary({ outcome, runButton }: { outcome: StageOutcome; runButton?: ReactNode }) {
+// eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind classes, not UI text
+const FOOTER_FIX = "h-11 w-full justify-center rounded-lg bg-(--run-hex) text-[14px] font-medium text-white outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-disabled:cursor-default aria-disabled:bg-muted! aria-disabled:text-muted-foreground! min-[2400px]:h-12 min-[2400px]:text-[15px]"
+
+function Primary({ outcome, runButton, className }: { outcome: StageOutcome; runButton?: ReactNode; className?: string }) {
   // FE09: the run button stands in for the primary, so it carries the same mark the focus hand-off looks for.
   if (outcome.action === "run")
     return runButton ? (
@@ -32,7 +35,7 @@ function Primary({ outcome, runButton }: { outcome: StageOutcome; runButton?: Re
   if (!outcome.action) return null
   return (
     <span data-outcome-primary={outcome.slug} className="contents">
-      <ProblemActionButton action={outcome.action} className={cn(PRIMARY, TONE_PRIMARY[outcome.tone])} />
+      <ProblemActionButton action={outcome.action} className={className ?? cn(PRIMARY, TONE_PRIMARY[outcome.tone])} />
     </span>
   )
 }
@@ -172,22 +175,25 @@ export function OutcomeNotice({
     )
 
   // slot (88 px): line 1 (36) · bar (6) · line 3 (40).
+  // Setup (not-run build spec): the fix is the footer's full-width button; one centred line says what is
+  // missing and what comes next ("Needs AI access first · then: Split into parts").
   if (outcome.kind === "setup")
     return (
-      <section aria-labelledby={titleId} style={style} className={cn("flex h-[88px] flex-col justify-center gap-2", className)}>
-        <div className="flex h-10 items-center gap-3">
-          {outcome.action === "run" ? runButton : <Primary outcome={outcome} runButton={runButton} />}
-          {outcome.then && runLabel && (
-            <span className="truncate text-[12.5px] text-muted-foreground/80">
-              <Trans>Then: {runLabel}</Trans>
-            </span>
-          )}
-        </div>
-        <p className="line-clamp-2 text-[11.5px] leading-snug text-muted-foreground min-[2400px]:text-[13px]">
-          <span id={titleId} className="font-semibold text-foreground">
-            {outcome.title}.
-          </span>{" "}
-          {outcome.body}
+      <section aria-labelledby={titleId} style={style} className={cn("flex h-[88px] flex-col gap-2.5", className)}>
+        {outcome.action === "run" ? runButton : <Primary outcome={outcome} runButton={runButton} className={FOOTER_FIX} />}
+        <p className="truncate text-center text-[13px] leading-[18px] text-muted-foreground min-[2400px]:text-[15px] min-[2400px]:leading-[22px]">
+          <span id={titleId} className="sr-only">
+            {outcome.title}. {outcome.body}
+          </span>
+          <span aria-hidden>
+            {outcome.need ?? outcome.title}
+            {outcome.then && runLabel && (
+              <>
+                {" · "}
+                <Trans>then: {runLabel}</Trans>
+              </>
+            )}
+          </span>
         </p>
       </section>
     )

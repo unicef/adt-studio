@@ -41,6 +41,7 @@ export function CascadeResetDialog({
   confirmDisabledReason,
   confirmIcon: ConfirmIcon = Play,
   onConfirm,
+  onCloseAutoFocus,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -62,6 +63,8 @@ export function CascadeResetDialog({
    */
   confirmIcon?: ComponentType<{ className?: string }>
   onConfirm: () => void
+  /** Where the focus goes when the dialog closes (default: back to what had it when it opened). */
+  onCloseAutoFocus?: (event: Event) => void
 }) {
   const stages = affectedStages
     .map((slug) => STAGES.find((s) => s.slug === slug))
@@ -95,6 +98,7 @@ export function CascadeResetDialog({
           event.preventDefault()
           cancelRef.current?.focus()
         }}
+        onCloseAutoFocus={onCloseAutoFocus}
       >
         <DialogHeader className="flex-row items-start gap-3.5 space-y-0 text-left">
           {headerStage && (

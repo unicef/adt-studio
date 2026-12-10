@@ -7,6 +7,7 @@ import { useRegisterDirtyTabs } from "./use-settings-dirty-tabs"
 import { useBookRun } from "./use-book-run"
 import { useApiKey, useBookStructuredTextAvailability } from "./use-api-key"
 import { useLingui } from "@lingui/react/macro"
+import { useSettingsDialog } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/dialogContext"
 
 export function useStageSettingsBar({
   stage,
@@ -35,9 +36,24 @@ export function useStageSettingsBar({
   const hasStructuredTextProvider = useBookStructuredTextAvailability(bookLabel)
   const navigate = useNavigate()
 
+  const inDialog = useSettingsDialog() != null
+
   useRegisterDirtyTabs(`settings:${stage}`, stage, dirtyTabs)
 
-  useFloatingSave({
+  // The step settings dialog saves in place from its own footer: its subtitle tells the
+  // user to run the step again, so neither Save nor the leave guard queues a re-run.
+  const dialogEntry = {
+    id: `settings:${stage}`,
+    dirty,
+    saving,
+    onSave: save,
+    onSaveStay: save,
+    onDiscard: remount,
+    saveDisabledReason: disabledReason,
+    bar: false,
+  }
+
+  useFloatingSave(inDialog ? dialogEntry : {
     id: `settings:${stage}`,
     dirty,
     saving,

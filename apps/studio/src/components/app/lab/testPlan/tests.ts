@@ -49,12 +49,8 @@ const DONE = TEST_BOOKS.done
 
 export const RECOMMENDED: Partial<Record<VariantKey, string>> = {
   entry: "gated",
-  runview: "a",
-  loaders: "content",
   features: "suggested",
-  landing: "action-first",
   return: "toast",
-  export: "topbar",
   ai: "wired",
 }
 
@@ -151,24 +147,7 @@ export const LAB_TESTS: LabTest[] = [
     ],
     compare: msg`Switch Outputs to Current: every output sits in the dock from the start.`,
   },
-  {
-    id: "flow-loaders",
-    section: "flow",
-    group: "loaders",
-    title: msg`Flow v2 · Loading shows content, not spinners`,
-    changes: msg`Opening a stage while its data loads shows the stage's shape; this reloads the window with a simulated 5-second slow load.`,
-    variants: { loaders: "content" },
-    sim: { kind: "slow-load", delayMs: 5000 },
-    path: `/pipeline/${DONE}/quizzes`,
-    reload: true,
-    steps: [
-      msg`During the reload you see the app skeleton, then the Quizzes stage skeleton (rail rows and cards), then the real stage.`,
-    ],
-    lookFor: [
-      msg`Does any step still show a lone spinner or "Loading…"?`,
-    ],
-    compare: msg`Switch Loading states to Current and press Set up again.`,
-  },
+
   {
     id: "entry-gated",
     section: "solo",
@@ -188,97 +167,11 @@ export const LAB_TESTS: LabTest[] = [
     ],
     compare: msg`Switch Entry to Current in the toolbar and open "[Lab] Hyena and Raven" again — you get the empty storyboard.`,
   },
-  {
-    id: "landing-action-first",
-    group: "landing",
-    title: msg`Stage landing: the run button above the fold`,
-    changes: msg`On a stage that has never run, the title, what is missing and the run button come first; the sample preview moves below and shrinks.`,
-    variants: { landing: "action-first" },
-    path: `/pipeline/${FRESH}/sectioning`,
-    steps: [
-      msg`At 1440 wide, without scrolling, find the Run Sectioning button and the "Before running" checklist.`,
-      msg`Open Image Captions from the dock — a locked stage. The reason ("Run Storyboard first") should be visible straight away.`,
-      msg`Scroll down: the sample preview is still there, smaller.`,
-      msg`Switch Stage landing to Compact in the toolbar: one centered column, no preview until you press "Show an example of the result".`,
-      msg`On the locked Image Captions stage, the header chip now says "Needs Storyboard" instead of "12 pages ready" (Action first does this too).`,
-    ],
-    lookFor: [
-      msg`Can you tell what to do next in under three seconds?`,
-      msg`Does losing the big preview hurt the explanation of what the stage does?`,
-    ],
-    compare: msg`Switch Stage landing to Current: the preview fills the screen and the run button sits behind the dock.`,
-  },
-  {
-    id: "running-extract",
-    group: "runview",
-    title: msg`Running · Extract: pages arriving`,
-    changes: msg`While extract runs, the stage keeps its layout; pages land one by one and the rest show as placeholders. Simulated — no pipeline runs, no credits.`,
-    variants: { runview: "a" },
-    sim: { kind: "run", book: DONE, stage: "extract", step: "extract", durationMs: 40000, total: 21, loop: true, arrivingPages: true },
-    path: `/pipeline/${DONE}/extract`,
-    steps: [
-      msg`Watch for ~20 seconds: real page cards appear in order, placeholders shimmer after them.`,
-      msg`The progress strip shows "N / 21" and the step list; there is only one Cancel (in the header).`,
-      msg`Existing content stays in place — no dimming overlay over the stage.`,
-      msg`Switch Running to Strip only in the toolbar while it runs: the real cards stay, no placeholders, just the strip on top.`,
-    ],
-    lookFor: [
-      msg`Does it feel alive, or noisy?`,
-      msg`Is it clear what is still coming?`,
-    ],
-    compare: msg`Switch Running to Current: pages show dimmed to 60%, with a second inline Cancel card.`,
-  },
-  {
-    id: "running-captions",
-    group: "runview",
-    title: msg`Running · Captions: a stage without per-page progress`,
-    changes: msg`Your real page thumbnails sit in gray under a shimmer until the stage finishes, instead of one small centered spinner card.`,
-    variants: { runview: "a" },
-    sim: { kind: "run", book: FRESH, stage: "captions", step: "image-captioning", durationMs: 30000, total: 12, loop: true },
-    path: `/pipeline/${FRESH}/captions`,
-    steps: [
-      msg`See the page grid with real thumbnails in grayscale, filling in color with a check.`,
-      msg`The stage header keeps its chips and the progress bar at its bottom edge.`,
-      msg`Switch Running to Strip only: the stage shows just the progress strip — compare how much it tells you.`,
-    ],
-    lookFor: [
-      msg`Does showing per-page progress mislead here, since captions really runs book-wide?`,
-    ],
-    compare: msg`Switch Running to Current: the whole stage becomes one small card in the middle.`,
-  },
-  {
-    id: "running-hub",
-    group: "runview",
-    title: msg`Running · Storyboard hub while sectioning runs`,
-    changes: msg`On the storyboard, a running foundation stage shows the live page grid instead of a centered card.`,
-    variants: { runview: "a", entry: "current" },
-    sim: { kind: "run", book: FRESH, stage: "sectioning", step: "page-sectioning", durationMs: 30000, total: 12, loop: true },
-    path: `/pipeline/${FRESH}`,
-    steps: [
-      msg`Pages tick off left to right with a check as sectioning "reaches" them.`,
-    ],
-    lookFor: [
-      msg`Would you rather be taken to the Sectioning stage itself while it runs? (That is what Entry · Gated does.)`,
-    ],
-    compare: msg`Switch Running to Current to see the centered card version.`,
-  },
-  {
-    id: "running-validation",
-    group: "runview",
-    title: msg`Running · Validation now shows that it is running`,
-    changes: msg`Validation used to look identical idle or running. With Live or Strip, its header shows progress and a strip appears. Simulated.`,
-    variants: { runview: "a" },
-    sim: { kind: "run", book: DONE, stage: "package", step: "accessibility-assessment", durationMs: 30000, total: 26, loop: true },
-    path: `/pipeline/${DONE}/validation`,
-    steps: [
-      msg`The Validation header shows the running chips and the progress line along its bottom edge.`,
-      msg`A progress strip sits above the results.`,
-    ],
-    lookFor: [
-      msg`Is it clear the existing results are from the previous run while a new one is going?`,
-    ],
-    compare: msg`Switch Running to Current: Validation looks exactly the same as when idle.`,
-  },
+
+
+
+
+
   {
     id: "return-toast",
     group: "return",
@@ -314,42 +207,8 @@ export const LAB_TESTS: LabTest[] = [
     ],
     compare: msg`Switch AI panel to Current: buttons that do nothing and sectioning prompts on every stage.`,
   },
-  {
-    id: "export",
-    group: "export",
-    title: msg`Export: reachable from Preview`,
-    changes: msg`Preview gets an Export button that opens an export screen with every format.`,
-    variants: { export: "preview-button" },
-    path: `/pipeline/${DONE}/preview`,
-    steps: [
-      msg`Click Export in the Preview header.`,
-      msg`Check the six formats; optionally run a Web Export on the lab book (local packaging, no AI).`,
-      msg`Use "Back": it returns to where you came from (Preview or the storyboard).`,
-      msg`Switch Export to "Preview + storyboard": the storyboard top bar now has an Export button too.`,
-    ],
-    lookFor: [
-      msg`Should Export also live in the storyboard top bar or the dock?`,
-    ],
-    compare: msg`Switch Export to Current: Preview has no way out to export.`,
-  },
-  {
-    id: "landing-compact",
-    group: "landing",
-    title: msg`Stage landing: one compact column`,
-    changes: msg`On a stage that has never run, everything sits in one centered column with a sticky run bar; the sample preview only opens when you ask for it.`,
-    variants: { landing: "compact" },
-    path: `/pipeline/${FRESH}/sectioning`,
-    steps: [
-      msg`Use the states to visit a never-run stage, a locked stage and a stage that already has results.`,
-      msg`On the never-run stage, the run bar stays visible above the dock while you scroll.`,
-      msg`Press "Show an example of the result": the preview opens smoothly inside the column.`,
-    ],
-    lookFor: [
-      msg`Is the stage still understandable without the big preview?`,
-      msg`Does the sticky run bar feel helpful or in the way?`,
-    ],
-    compare: msg`Switch Stage landing to Action first or Current while on the same state.`,
-  },
+
+
   {
     id: "features-add",
     group: "features",
@@ -392,23 +251,5 @@ export const LAB_TESTS: LabTest[] = [
     ],
     compare: msg`Switch Outputs to "Add when needed" on the same state: no card, technical names.`,
   },
-  {
-    id: "loaders-content",
-    group: "loaders",
-    title: msg`Loading states: show content, not spinners`,
-    changes: msg`Pages that are still being built show your PDF page with a scan passing over it; stage loads show the shape of the stage; placeholders keep the real cards' size. Simulated.`,
-    variants: { loaders: "content" },
-    sim: JOURNEY,
-    freshOutputs: true,
-    path: `/pipeline/${DONE}/pages/pg001`,
-    steps: [
-      msg`"Storyboard building": unbuilt pages show the PDF page with a scan and "Building page N".`,
-      msg`"Rail while building": the rail keeps PDF thumbnails for pages not built yet.`,
-      msg`"Stage loading (held)": the window reloads and the stage-shaped skeleton stays until you pick another state.`,
-    ],
-    lookFor: [
-      msg`Does anything still feel like waiting on an empty screen?`,
-    ],
-    compare: msg`Switch Loading states to Current on the same state: spinners and blank thumbnails.`,
-  },
+
 ]

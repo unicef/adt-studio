@@ -2,10 +2,11 @@ import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useBookConfig, useUpdateBookConfig } from "@/hooks/use-book-config"
 import { useActiveConfig } from "@/hooks/use-debug"
-import { PromptViewer, savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
+import { savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
 import { useStageSettingsBar } from "@/hooks/use-stage-settings-bar"
 import { useStepConfig } from "@/hooks/use-step-config"
 import { useLingui } from "@lingui/react/macro"
+import { InstructionView } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/InstructionView"
 
 export function CaptionsSettings({ bookLabel }: { bookLabel: string; headerTarget?: HTMLDivElement | null; tab?: string }) {
   const { t } = useLingui()
@@ -55,13 +56,19 @@ export function CaptionsSettings({ bookLabel }: { bookLabel: string; headerTarge
     showSaveOnly: true,
   })
 
+  const name = t`Describing pictures`
+  const help = t`Writes a short description for each meaningful picture, or marks it as decorative.`
+
+  // Opens straight on its one AI instruction (no options level).
   return (
     <div className="h-full w-full">
-      <PromptViewer
+      <InstructionView
+        name={name}
+        help={help}
         promptName="image_captioning"
         bookLabel={bookLabel}
-        title={t`Caption Prompt`}
-        description={t`The prompt template used to generate captions for images in the book.`}
+        title={name}
+        description={help}
         draft={promptDraft}
         model={caption.model}
         onModelChange={caption.onModelChange}

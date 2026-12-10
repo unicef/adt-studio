@@ -8,10 +8,9 @@ import { useAccessibilityAssessment } from "@/hooks/use-debug"
 import { useAllPagesPruned } from "@/hooks/use-all-pages-pruned"
 import { useReviewerValidationCatalog, useReviewerValidationSessions } from "@/hooks/use-reviewer-validation"
 import { cn } from "@/lib/utils"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick, fillInView } from "./shared/StepShell"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick } from "./shared/StepShell"
 import { StepBody } from "./shared/ui"
 import { useStageSurface } from "./shared/useStageSurface"
-import { useVariant } from "@/components/app/lab/variants"
 import type { StepProps } from "./shared/types"
 import { useResultsView } from "./shared/results/useResultsView"
 import { AccessibilityResults } from "./validation/results/AccessibilityResults"
@@ -70,7 +69,6 @@ export function ValidationStep(props: StepProps) {
     ],
   })
 
-  const runview = useVariant("runview")
   const runPick = useRunViewPick("validation")
   const blocked = pruned.allPruned
   const canCheck = !run.active && !blocked
@@ -90,9 +88,9 @@ export function ValidationStep(props: StepProps) {
     enabled: !blocked,
   })
 
-  // Lab `runview`: "a" keeps the live landing, "b" the Fill-in board, until the user moves on.
-  if (runview !== "current" && ((run.active && !report) || runPick.held)) {
-    return <StepShell {...props} {...(runview === "b" ? fillInView(props, { activity: run.activity, endedDone: hasOutput }) : emptyView)} />
+  // The live landing stays until the user moves on.
+  if ((run.active && !report) || runPick.held) {
+    return <StepShell {...props} {...emptyView} />
   }
   // Lab `resultsview` a/b: the one results screen (its own skeleton while the report loads).
   if (resultsView !== "current" && !blocked && (loading || report))
@@ -115,7 +113,7 @@ export function ValidationStep(props: StepProps) {
   if (!report) {
     if (run.active) return <StepShell {...props} {...runningView} />
     const readError = assessment.error ? assessment.error.message || t`The report couldn't be read.` : null
-    // Lab `failview` a/b: a first check that failed is the landing with the outcome in its run slot.
+    // A first check that failed is the landing with the outcome in its run slot.
     if (!blocked && !readError && (outcomeView || !run.error)) return <StepShell {...props} {...emptyView} />
     return (
       <StepShell {...props} chips={[]} rail={emptyView.rail} railEmpty>

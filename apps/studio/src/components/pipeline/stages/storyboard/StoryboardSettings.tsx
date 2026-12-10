@@ -1,49 +1,27 @@
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { Eye, Wand2, Loader2, Check } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Switch } from "@/components/ui/switch"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Label } from "@/components/ui/label"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { SegmentedControl } from "@/components/ui/segmented-control"
+import { useLingui } from "@lingui/react/macro"
 import { useBookConfig, useUpdateBookConfig } from "@/hooks/use-book-config"
 import { useActiveConfig } from "@/hooks/use-debug"
-import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
-import { useStyleguides, useStyleguidePreview, useTemplates, useGenerateStyleguide } from "@/hooks/use-presets"
-import { usePages, usePageImage } from "@/hooks/use-pages"
+import { useStyleguides, useTemplates } from "@/hooks/use-presets"
 import { api } from "@/api/client"
-import { PromptViewer, savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
-import { TemplateViewer } from "@/components/pipeline/components/TemplateViewer"
+import { savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
 import { useStageSettingsBar } from "@/hooks/use-stage-settings-bar"
 import { useDirtyTabTracker } from "@/hooks/use-settings-dirty-tabs"
-import { Trans } from "@lingui/react/macro"
-import { msg } from "@lingui/core/macro"
-import { useLingui } from "@lingui/react/macro"
-import { i18n } from "@lingui/core"
+import { InstructionView } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/InstructionView"
+import { useLevelHeading, useSettingsDialog } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/dialogContext"
 import {
   listDefaultRenderStrategies,
   normalizeDefaultRenderStrategy,
 } from "@/lib/render-strategy"
-import { getSectionTypeLabel } from "@/lib/section-constants"
 import { FontSettings } from "./FontSettings"
-import { RenderStrategyOptions } from "./components/RenderStrategyOptions"
-import { STEP_SETTINGS_ANCHORS } from "@/components/app/screens/pipeline/settings/searchIndex"
+import { TypographySettings } from "./TypographySettings"
+import { strategyDisplayName, type ActivityStrategy } from "./settings/labels"
+import { StoryboardOptions, type VisualReviewPrompt } from "./settings/StoryboardOptions"
+import { LayoutTemplatesLevel } from "./settings/LayoutTemplatesLevel"
+import { ActivityPromptsLevel } from "./settings/ActivityPromptsLevel"
+import { PictureGenerationLevel, type PicturePart } from "./settings/PictureGenerationLevel"
+import { GenerateStyleguideDialog, StyleguidePreviewDialog } from "./settings/StyleguideDialogs"
 
 const PROMPT_TABS = [
   "rendering-prompt",
@@ -52,105 +30,32 @@ const PROMPT_TABS = [
   "visual-review-prompt",
 ]
 
-/** "two_column_story" → "Two Column Story" */
-function titleCase(slug: string): string {
-  return slug.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
+type StrategyConfig = {
+  prompt?: string
+  answer_prompt?: string
+  model?: string
+  template?: string
+  temperature?: number
+  max_retries?: number
+}
+type StrategyMap = Record<string, { render_type?: string; config?: StrategyConfig }>
+
+function mergedStrategies(merged: Record<string, unknown> | undefined): StrategyMap {
+  const strategies = merged?.render_strategies
+  return (strategies && typeof strategies === "object" ? strategies : {}) as StrategyMap
 }
 
-const STRATEGY_LABEL_MSGS: Record<string, ReturnType<typeof msg>> = {
-  llm: msg`AI Generated`,
-  "llm-overlay": msg`AI Overlay`,
-  fixed_layout: msg`Fixed Layout`,
-}
-
-function strategyDisplayName(slug: string): string {
-  const descriptor = STRATEGY_LABEL_MSGS[slug]
-  if (descriptor) return i18n._(descriptor)
-  return titleCase(slug.replace(/_/g, " "))
-}
-
-const STRATEGY_DESCRIPTION_MSGS: Record<string, ReturnType<typeof msg>> = {
-  llm: msg`LLM generates HTML from section content`,
-  "llm-overlay": msg`LLM positions text over background images`,
-  one_column: msg`Single-column template layout`,
-  two_column: msg`Fixed two-column template layout`,
-  two_column_story: msg`Two-column template for story content`,
-  fixed_layout: msg`Preserves the source PDF's exact page layout`,
-}
-
-function strategyDescription(name: string): string {
-  const descriptor = STRATEGY_DESCRIPTION_MSGS[name]
-  if (!descriptor) return ""
-  return i18n._(descriptor)
-}
-
-function getActivityLabel(name: string): string {
-  const label = getSectionTypeLabel(name)
-  return label || titleCase(name.replace(/^activity_/, ""))
-}
-
-function PageThumb({
-  bookLabel,
-  page,
-  selected,
-  disabled,
-  onClick,
-}: {
-  bookLabel: string
-  page: { pageId: string; pageNumber: number }
-  selected: boolean
-  disabled: boolean
-  onClick: () => void
-}) {
-  const { t } = useLingui()
-  const { data: imageData } = usePageImage(bookLabel, page.pageId)
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={`relative flex flex-col rounded-md border overflow-hidden transition-colors text-left ${
-        selected
-          ? "border-blue-500 ring-2 ring-blue-500/30"
-          : disabled
-            ? "opacity-40 cursor-not-allowed border-border"
-            : "hover:border-blue-300 cursor-pointer border-border"
-      }`}
-    >
-      <div className="w-full bg-muted/30">
-        {imageData ? (
-          <img
-            src={`data:image/png;base64,${imageData.imageBase64}`}
-            alt={t`Page ${String(page.pageNumber)}`}
-            className="w-full h-auto block"
-          />
-        ) : (
-          <div className="flex aspect-[3/4] items-center justify-center text-[10px] text-muted-foreground">
-            ...
-          </div>
-        )}
-      </div>
-      <div className="px-1.5 py-1 border-t text-center">
-        <span className="text-[10px] font-medium">{t`Page ${String(page.pageNumber)}`}</span>
-      </div>
-      {selected && (
-        <div className="absolute top-1 right-1 w-5 h-5 rounded-full bg-blue-500 flex items-center justify-center">
-          <Check className="h-3 w-3 text-white" />
-        </div>
-      )}
-    </button>
-  )
-}
-
+/**
+ * Storyboard settings, inside the step settings dialog. `tab` is the level on screen:
+ * "general" (the options) or one level down (layout-templates, fonts, text-sizes, and
+ * the AI instructions). The component stays mounted across levels, so drafts survive.
+ */
 export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: string; headerTarget?: HTMLDivElement | null; tab?: string }) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const { data: bookConfigData } = useBookConfig(bookLabel)
   const { data: activeConfigData } = useActiveConfig(bookLabel)
   const updateConfig = useUpdateBookConfig()
   const queryClient = useQueryClient()
-  const { apiKey } = useApiKey()
-  const hasStructuredTextProvider = useBookStructuredTextAvailability(bookLabel)
 
   // Form state
   const [defaultRenderStrategy, setDefaultRenderStrategy] = useState("")
@@ -174,17 +79,15 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
   const [activityAnswerDraft, setActivityAnswerDraft] = useState<PromptDraft | null>(null)
   const [imageGenPromptDraft, setImageGenPromptDraft] = useState<PromptDraft | null>(null)
   const [imageEditPromptDraft, setImageEditPromptDraft] = useState<PromptDraft | null>(null)
-  const [imagePromptSubTab, setImagePromptSubTab] = useState<"generate" | "edit">("generate")
-  const [visualReviewPrompt, setVisualReviewPrompt] = useState<"visual_review" | "visual_review_flexible">("visual_review")
+  const [imagePromptSubTab, setImagePromptSubTab] = useState<PicturePart>("generate")
+  const [visualReviewPrompt, setVisualReviewPrompt] = useState<VisualReviewPrompt>("visual_review")
   const [visualReviewMaxIterations, setVisualReviewMaxIterations] = useState("")
 
   // Derive activity strategies directly from merged config (synchronous)
   const activityStrategies = useMemo(() => {
-    if (!activeConfigData) return {} as Record<string, { prompt: string; answer_prompt?: string; model?: string; max_retries?: number }>
-    const merged = activeConfigData.merged as Record<string, unknown>
-    const strategies = merged.render_strategies as Record<string, { render_type?: string; config?: { prompt?: string; answer_prompt?: string; model?: string; max_retries?: number } }> | undefined
-    if (!strategies || typeof strategies !== "object") return {} as Record<string, { prompt: string; answer_prompt?: string; model?: string; max_retries?: number }>
-    const activityMap: Record<string, { prompt: string; answer_prompt?: string; model?: string; max_retries?: number }> = {}
+    const activityMap: Record<string, ActivityStrategy> = {}
+    if (!activeConfigData) return activityMap
+    const strategies = mergedStrategies(activeConfigData.merged as Record<string, unknown>)
     for (const [name, strat] of Object.entries(strategies)) {
       if (strat.render_type === "activity" && strat.config?.prompt) {
         activityMap[name] = {
@@ -199,75 +102,44 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
   }, [activeConfigData])
   const selectedActivity = activityStrategies[activityStrategyName]
 
-  // Derive render types from merged config (synchronous)
-  const strategyRenderTypes = useMemo(() => {
-    if (!activeConfigData) return {} as Record<string, string>
-    const merged = activeConfigData.merged as Record<string, unknown>
-    const strategies = merged.render_strategies as Record<string, { render_type?: string }> | undefined
-    if (!strategies || typeof strategies !== "object") return {} as Record<string, string>
-    const typeMap: Record<string, string> = {}
+  // Derive the template each template layout fills in (synchronous)
+  const templateUsers = useMemo(() => {
+    const users: Record<string, string[]> = {}
+    if (!activeConfigData) return users
+    const strategies = mergedStrategies(activeConfigData.merged as Record<string, unknown>)
     for (const [name, strat] of Object.entries(strategies)) {
-      typeMap[name] = strat.render_type ?? "llm"
+      const template = strat.render_type === "template" ? strat.config?.template : undefined
+      if (template) users[template] = [...(users[template] ?? []), name]
     }
-    return typeMap
+    return users
   }, [activeConfigData])
 
-  const renderStrategyOptions = useMemo(
-    () =>
-      renderStrategyNames.map((name) => ({
-        id: name,
-        name: strategyDisplayName(name),
-        description: strategyDescription(name),
-        renderType: strategyRenderTypes[name],
-      })),
-    [renderStrategyNames, strategyRenderTypes, i18n.locale],
+  const layoutOptions = useMemo(
+    () => renderStrategyNames.map((name) => ({ id: name, name: strategyDisplayName(name) })),
+    // strategyDisplayName reads the active locale.
+    [renderStrategyNames, i18n.locale],
   )
+
+  // A template default layout has no AI instruction of its own; Page design then shows the
+  // AI layout's instruction (the one sections mapped to an AI layout use), with its model.
+  const aiLayout = useMemo(() => {
+    const strategies = mergedStrategies(activeConfigData?.merged as Record<string, unknown> | undefined)
+    const entry = Object.values(strategies).find((strat) => strat.render_type === "llm" && strat.config?.prompt)
+    return { prompt: entry?.config?.prompt ?? "", model: entry?.config?.model ?? "" }
+  }, [activeConfigData])
+  const pageDesign = renderingPromptName
+    ? { promptName: renderingPromptName, model: renderingModel, own: true }
+    : { promptName: aiLayout.prompt, model: aiLayout.model, own: false }
 
   const { data: styleguidesData } = useStyleguides(bookLabel)
   const { data: templatesData } = useTemplates()
   const availableTemplates = templatesData?.templates ?? []
   const availableStyleguides = styleguidesData?.styleguides ?? []
 
-  // Styleguide generation
-  const { data: pagesData } = usePages(bookLabel)
-  const generateStyleguideMutation = useGenerateStyleguide()
+  // Styleguide generation and preview
   const [generateDialogOpen, setGenerateDialogOpen] = useState(false)
-  const [selectedPageIds, setSelectedPageIds] = useState<Set<string>>(new Set())
-
-  const togglePageSelection = (pageId: string) => {
-    setSelectedPageIds((prev) => {
-      const next = new Set(prev)
-      if (next.has(pageId)) {
-        next.delete(pageId)
-      } else if (next.size < 5) {
-        next.add(pageId)
-      }
-      return next
-    })
-  }
-
-  const handleGenerate = () => {
-    if (selectedPageIds.size === 0 || !hasStructuredTextProvider) return
-    generateStyleguideMutation.mutate(
-      { label: bookLabel, pageIds: Array.from(selectedPageIds), apiKey },
-      {
-        onSuccess: (data) => {
-          setStyleguide(data.name)
-          markDirty("styleguide")
-          setGenerateDialogOpen(false)
-          setSelectedPageIds(new Set())
-        },
-      }
-    )
-  }
-
-  // Styleguide preview
   const [styleguidePreviewOpen, setStyleguidePreviewOpen] = useState(false)
   const [previewName, setPreviewName] = useState<string | null>(null)
-  const { data: previewData, isLoading: styleguidePreviewLoading } = useStyleguidePreview(
-    previewName,
-    bookLabel,
-  )
 
   const openStyleguidePreview = () => {
     if (!styleguide) return
@@ -285,11 +157,7 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
   useEffect(() => {
     if (!activeConfigData) return
     const merged = activeConfigData.merged as Record<string, unknown>
-    const strategies = (
-      merged.render_strategies && typeof merged.render_strategies === "object"
-        ? merged.render_strategies
-        : {}
-    ) as Record<string, { render_type?: string; config?: { prompt?: string; answer_prompt?: string; model?: string; template?: string; temperature?: number; max_retries?: number } }>
+    const strategies = mergedStrategies(merged)
     const normalizedDefaultRenderStrategy = normalizeDefaultRenderStrategy(
       typeof merged.default_render_strategy === "string"
         ? String(merged.default_render_strategy)
@@ -303,7 +171,7 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     setStyleguide(typeof merged.styleguide === "string" ? merged.styleguide : "")
     setApplyBodyBackground(merged.apply_body_background !== false)
 
-      const defaultStrategy = normalizedDefaultRenderStrategy
+    const defaultStrategy = normalizedDefaultRenderStrategy
       ? strategies[normalizedDefaultRenderStrategy]
       : undefined
     if (defaultStrategy?.render_type) setRenderingRenderType(defaultStrategy.render_type)
@@ -343,13 +211,9 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
       Object.assign(overrides, bookConfigData.config)
     }
 
-    const mergedStrategies = (merged?.render_strategies ?? {}) as Record<
-      string,
-      { render_type?: string }
-    >
     const normalizedDefaultRenderStrategy = normalizeDefaultRenderStrategy(
       defaultRenderStrategy,
-      mergedStrategies
+      mergedStrategies(merged)
     )
     if (shouldWrite("default_render_strategy")) {
       overrides.default_render_strategy = normalizedDefaultRenderStrategy || undefined
@@ -401,7 +265,7 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     // Save any edited prompts/templates first
     const contentSaves: Promise<unknown>[] = []
     if (renderingPromptDraft != null) {
-      contentSaves.push(savePromptDraft(queryClient, renderingPromptName, bookLabel, renderingPromptDraft))
+      contentSaves.push(savePromptDraft(queryClient, pageDesign.promptName, bookLabel, renderingPromptDraft))
     }
     if (renderingTemplateDraft != null) contentSaves.push(api.updateTemplate(renderingTemplateName, renderingTemplateDraft, bookLabel))
     if (templateTabDraft != null && templateTabName) contentSaves.push(api.updateTemplate(templateTabName, templateTabDraft, bookLabel))
@@ -418,6 +282,9 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
       contentSaves.push(savePromptDraft(queryClient, "ai_image_edit", bookLabel, imageEditPromptDraft))
     }
     if (contentSaves.length > 0) await Promise.all(contentSaves)
+    if (templateTabDraft != null && templateTabName) {
+      await queryClient.invalidateQueries({ queryKey: ["templates", templateTabName, bookLabel] })
+    }
 
     await updateConfig.mutateAsync({ label: bookLabel, config: buildOverrides() })
     setDirty({})
@@ -434,7 +301,7 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
   const dirtyTabs = [
     ...markedTabs,
     ...(renderingPromptDraft != null ? ["rendering-prompt"] : []),
-    ...(renderingTemplateDraft != null || templateTabDraft != null ? ["rendering-template"] : []),
+    ...(renderingTemplateDraft != null || templateTabDraft != null ? ["layout-templates"] : []),
     ...(activityPromptDraft != null || activityAnswerDraft != null ? ["activity-prompts"] : []),
     ...(imageGenPromptDraft != null || imageEditPromptDraft != null ? ["image-generation"] : []),
   ].filter((tabKey, i, all) => all.indexOf(tabKey) === i)
@@ -449,525 +316,202 @@ export function StoryboardSettings({ bookLabel, tab = "general" }: { bookLabel: 
     showSaveOnly: PROMPT_TABS.includes(tab),
   })
 
+  const changeDefaultLayout = (v: string) => {
+    setDefaultRenderStrategy(v)
+    markDirty("default_render_strategy")
+    // Update rendering config to match the newly selected strategy
+    const strat = mergedStrategies(activeConfigData?.merged as Record<string, unknown> | undefined)[v]
+    if (strat) {
+      if (strat.render_type) setRenderingRenderType(strat.render_type)
+      // A template or fixed layout has no prompt: Page design then has nothing to edit.
+      setRenderingPromptName(strat.config?.prompt ?? "")
+      if (strat.config?.model) setRenderingModel(strat.config.model)
+      if (strat.config?.template) {
+        setRenderingTemplateName(strat.config.template)
+        setTemplateTabName(strat.config.template)
+        setTemplateTabDraft(null)
+      }
+    } else {
+      // Strategy not in render_strategies — clear stale rendering config
+      setRenderingRenderType("")
+      setRenderingModel("")
+      setRenderingPromptName("")
+      setRenderingTemplateName("")
+      setTemplateTabName("")
+      setTemplateTabDraft(null)
+    }
+  }
+
+  const selectActivity = (name: string) => {
+    if (name === activityStrategyName) return
+    setActivityStrategyName(name)
+    setActivityPromptDraft(null)
+    setActivityAnswerDraft(null)
+    setActivityModel(name ? (activityStrategies[name]?.model ?? "") : "")
+    setActivityRetries(name && activityStrategies[name]?.max_retries != null ? String(activityStrategies[name].max_retries) : "")
+  }
+
+  const openTemplate = (name: string) => {
+    if (name === templateTabName) return
+    setTemplateTabName(name)
+    setTemplateTabDraft(null)
+  }
+
   return (
-    <div className={tab === "rendering-prompt" || tab === "rendering-template" || tab === "activity-prompts" || tab === "image-generation" || tab === "visual-review-prompt" ? "h-full" : "p-4 space-y-6"}>
+    <div className="h-full">
       {tab === "general" && (
-        <div>
-          <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1">
-            {<Trans>Default Render Strategy</Trans>}
-          </h3>
-          <p className="text-xs text-muted-foreground mb-3">
-            {<Trans>The rendering strategy used for sections without an explicit mapping.</Trans>}
-          </p>
-          <RenderStrategyOptions
-            options={renderStrategyOptions}
-            value={defaultRenderStrategy}
-            onChange={(v) => {
-              setDefaultRenderStrategy(v)
-              markDirty("default_render_strategy")
-              // Update rendering config to match the newly selected strategy
-              const merged = activeConfigData?.merged as Record<string, unknown> | undefined
-              const strategies = (merged?.render_strategies ?? {}) as Record<string, { render_type?: string; config?: { model?: string; prompt?: string; template?: string } }>
-              const strat = strategies[v]
-              if (strat) {
-                if (strat.render_type) setRenderingRenderType(strat.render_type)
-                if (strat.config?.prompt) setRenderingPromptName(strat.config.prompt)
-                if (strat.config?.model) setRenderingModel(strat.config.model)
-                if (strat.config?.template) {
-                  setRenderingTemplateName(strat.config.template)
-                  setTemplateTabName(strat.config.template)
-                  setTemplateTabDraft(null)
-                }
-              } else {
-                // Strategy not in render_strategies — clear stale rendering config
-                setRenderingRenderType("")
-                setRenderingModel("")
-                setRenderingPromptName("")
-                setRenderingTemplateName("")
-                setTemplateTabName("")
-                setTemplateTabDraft(null)
-              }
-            }}
-          />
-        </div>
+        <StoryboardOptions
+          bookLabel={bookLabel}
+          defaultLayout={defaultRenderStrategy}
+          layouts={layoutOptions}
+          onDefaultLayoutChange={changeDefaultLayout}
+          templateCount={availableTemplates.length}
+          styleguide={styleguide}
+          styleguides={availableStyleguides}
+          onStyleguideChange={(v) => {
+            setStyleguide(v)
+            markDirty("styleguide")
+          }}
+          onPreviewStyleguide={openStyleguidePreview}
+          onGenerateStyleguide={() => setGenerateDialogOpen(true)}
+          temperature={renderingTemperature}
+          onTemperatureChange={(v) => {
+            setRenderingTemperature(v)
+            markDirty("rendering_temperature")
+          }}
+          applyBodyBackground={applyBodyBackground}
+          onApplyBodyBackgroundChange={(v) => {
+            setApplyBodyBackground(v)
+            markDirty("apply_body_background")
+          }}
+          visualReviewPrompt={visualReviewPrompt}
+          onVisualReviewPromptChange={(v) => {
+            setVisualReviewPrompt(v)
+            markDirty("visual_review_prompt")
+          }}
+          maxIterations={visualReviewMaxIterations}
+          onMaxIterationsChange={(v) => {
+            setVisualReviewMaxIterations(v)
+            markDirty("visual_review_max_iterations")
+          }}
+          rendering={{ promptName: pageDesign.promptName, model: pageDesign.model, draft: renderingPromptDraft }}
+          activityCount={Object.keys(activityStrategies).length}
+          activityDrafts={[activityPromptDraft, activityAnswerDraft]}
+          imageDrafts={[imageGenPromptDraft, imageEditPromptDraft]}
+        />
       )}
+
+      <LayoutTemplatesLevel
+        bookLabel={bookLabel}
+        active={tab === "layout-templates"}
+        templates={availableTemplates}
+        usedBy={templateUsers}
+        inUse={renderingRenderType === "template" ? renderingTemplateName : ""}
+        open={templateTabName}
+        onOpen={openTemplate}
+        hasDraft={templateTabDraft != null}
+        onDraftChange={setTemplateTabDraft}
+      />
 
       {tab === "fonts" && <FontSettings bookLabel={bookLabel} />}
 
-      {tab === "rendering-prompt" && (
-        <div className="flex flex-col h-full">
-          {/* Styleguide + Temperature settings */}
-          <div className="shrink-0 p-4 pb-0 space-y-4">
-            <div id={STEP_SETTINGS_ANCHORS.storyboardStyleguide} className="scroll-mt-6">
-              <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
-                {<Trans>Styleguide</Trans>}
-              </h3>
-              <div className="flex items-center gap-2">
-                <Select
-                  value={styleguide || "__none__"}
-                  onValueChange={(v) => {
-                    setStyleguide(v === "__none__" ? "" : v)
-                    markDirty("styleguide")
-                  }}
-                >
-                  <SelectTrigger className="w-72">
-                    <SelectValue placeholder={t`Select styleguide...`}>
-                      {styleguide ? titleCase(styleguide) : <Trans>None</Trans>}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent align="start">
-                    <SelectItem value="__none__">
-                      <span className="text-muted-foreground">{<Trans>None</Trans>}</span>
-                    </SelectItem>
-                    {availableStyleguides.map((sg) => (
-                      <SelectItem key={sg} value={sg}>
-                        {titleCase(sg)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {styleguide && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-9 px-2.5 shrink-0"
-                    onClick={openStyleguidePreview}
-                  >
-                    <Eye className="h-3.5 w-3.5 mr-1" />
-                    {<Trans>Preview</Trans>}
-                  </Button>
-                )}
-                {pagesData && pagesData.length > 0 && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-9 px-2.5 shrink-0"
-                    onClick={() => {
-                      setSelectedPageIds(new Set())
-                      setGenerateDialogOpen(true)
-                    }}
-                    disabled={generateStyleguideMutation.isPending}
-                  >
-                    <Wand2 className="h-3.5 w-3.5 mr-1" />
-                    {<Trans>Generate from pages</Trans>}
-                  </Button>
-                )}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1.5">
-                {<Trans>Provides consistent HTML/CSS patterns for LLM-generated pages.</Trans>}
-              </p>
-            </div>
+      {/* Stays mounted on every level so unsaved text sizes survive moving between levels. */}
+      <TypographySettings key={bookLabel} bookLabel={bookLabel} active={tab === "text-sizes"} />
 
-            <div id={STEP_SETTINGS_ANCHORS.storyboardTemperature} className="scroll-mt-6">
-              <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
-                {<Trans>Temperature</Trans>}
-              </h3>
-              <div className="flex items-center gap-2">
-                <Input
-                  type="number"
-                  min={0}
-                  max={2}
-                  step={0.1}
-                  value={renderingTemperature}
-                  onChange={(e) => {
-                    setRenderingTemperature(e.target.value)
-                    markDirty("rendering_temperature")
-                  }}
-                  placeholder="0.3"
-                  className="h-9 w-24 text-sm"
-                />
-                <Label className="text-xs text-muted-foreground">
-                  {<Trans>0 = deterministic, 2 = max creativity</Trans>}
-                </Label>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1.5">
-                {<Trans>Lower values produce more consistent styling across pages.</Trans>}
-              </p>
-            </div>
-
-            <div id={STEP_SETTINGS_ANCHORS.storyboardDisplay} className="scroll-mt-6">
-              <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
-                {<Trans>Display</Trans>}
-              </h3>
-              <div className="flex items-center gap-3">
-                <Switch
-                  id="apply-body-background"
-                  checked={applyBodyBackground}
-                  onCheckedChange={(v) => { setApplyBodyBackground(v); markDirty("apply_body_background") }}
-                />
-                <Label htmlFor="apply-body-background" className="text-sm font-normal">
-                  {<Trans>Apply page background colors</Trans>}
-                </Label>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1.5">
-                {<Trans>When enabled, background colors from the styleguide are applied to the full page body.</Trans>}
-              </p>
-            </div>
-          </div>
-
-          {/* Prompt editor */}
-          <div className="flex-1 min-h-0">
-            <PromptViewer
-              promptName={renderingPromptName}
-              bookLabel={bookLabel}
-              title={t`Rendering Prompt`}
-              description={t`The prompt template used to generate HTML for each section. This is a Liquid template processed with section context.`}
-              draft={renderingPromptDraft}
-              model={renderingModel}
-              onModelChange={(v) => { setRenderingModel(v); markDirty("rendering_model") }}
-              maxRetries={renderingRetries}
-              onMaxRetriesChange={(v) => { setRenderingRetries(v); markDirty("rendering_retries") }}
-              onContentChange={(content, modelId) => setRenderingPromptDraft(toPromptDraft(content, modelId))}
-            />
-          </div>
-        </div>
-      )}
-
-      {tab === "rendering-template" && (
-        <div className="flex flex-col h-full p-4 gap-4">
-          <div className="shrink-0">
-            <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
-              {<Trans>Template Rendering</Trans>}
-            </h3>
-            <p className="text-xs text-muted-foreground mb-3">
-              {<Trans>Browse and edit Liquid templates used for template-based rendering strategies.</Trans>}
-            </p>
-            <Select
-              value={templateTabName || "__none__"}
-              onValueChange={(v) => {
-                setTemplateTabName(v === "__none__" ? "" : v)
-                setTemplateTabDraft(null)
-              }}
-            >
-              <SelectTrigger className="w-72">
-                <SelectValue placeholder={t`Select template...`}>
-                  {templateTabName ? (
-                    <>
-                      {titleCase(templateTabName)}
-                      {renderingRenderType === "template" && templateTabName === renderingTemplateName && (
-                        <span className="text-emerald-600 ml-1">{<Trans>(active)</Trans>}</span>
-                      )}
-                    </>
-                  ) : t`Select template...`}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent align="start">
-                {availableTemplates.map((name) => {
-                  const isActive = renderingRenderType === "template" && name === renderingTemplateName
-                  return (
-                    <SelectItem key={name} value={name}>
-                      {titleCase(name)}
-                      {isActive && <span className="text-emerald-600 ml-1">{<Trans>(active)</Trans>}</span>}
-                    </SelectItem>
-                  )
-                })}
-              </SelectContent>
-            </Select>
-          </div>
-          {templateTabName && (
-            <div className="flex-1 min-h-0">
-              <TemplateViewer
-                templateName={templateTabName}
-                bookLabel={bookLabel}
-                title={titleCase(templateTabName)}
-                description={t`Edit the Liquid/HTML template below. Changes are saved when you click Save.`}
-                onContentChange={setTemplateTabDraft}
-              />
-            </div>
-          )}
-        </div>
-      )}
+      {tab === "rendering-prompt" &&
+        (pageDesign.promptName ? (
+          <InstructionView
+            key={pageDesign.promptName}
+            name={t`Page design`}
+            promptName={pageDesign.promptName}
+            bookLabel={bookLabel}
+            title={t`Rendering Prompt`}
+            description={t`The prompt template used to generate HTML for each section. This is a Liquid template processed with section context.`}
+            draft={renderingPromptDraft}
+            model={pageDesign.model}
+            onModelChange={(v) => { setRenderingModel(v); markDirty("rendering_model") }}
+            modelReadOnly={!pageDesign.own}
+            maxRetries={pageDesign.own ? renderingRetries : undefined}
+            onMaxRetriesChange={pageDesign.own ? (v) => { setRenderingRetries(v); markDirty("rendering_retries") } : undefined}
+            onContentChange={(content, modelId) => setRenderingPromptDraft(toPromptDraft(content, modelId))}
+          />
+        ) : (
+          <NoPageDesign />
+        ))}
 
       {tab === "activity-prompts" && (
-        <div className="flex flex-col h-full">
-          <div className="shrink-0 p-4 pb-2">
-            <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
-              <Trans>Edit Prompts</Trans>
-            </h3>
-            <Select
-              value={activityStrategyName || "__none__"}
-              onValueChange={(v) => {
-                const name = v === "__none__" ? "" : v
-                setActivityStrategyName(name)
-                setActivityPromptDraft(null)
-                setActivityAnswerDraft(null)
-                setActivityModel(name ? (activityStrategies[name]?.model ?? "") : "")
-                setActivityRetries(name && activityStrategies[name]?.max_retries != null ? String(activityStrategies[name].max_retries) : "")
-              }}
-            >
-              <SelectTrigger className="w-72">
-                <SelectValue placeholder={t`Select activity type...`}>
-                  {activityStrategyName ? getActivityLabel(activityStrategyName) : t`Select activity type...`}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent align="start">
-                {Object.keys(activityStrategies).map((name) => (
-                  <SelectItem key={name} value={name}>
-                    {getActivityLabel(name)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          {selectedActivity && (
-            <div className="flex-1 min-h-0 overflow-y-auto">
-              <div className="min-h-[400px] h-[50vh]">
-                <PromptViewer
-                  key={`${activityStrategyName}-gen`}
-                  promptName={selectedActivity.prompt}
-                  bookLabel={bookLabel}
-                  title={t`Generation Prompt`}
-                  description={t`Generates the interactive HTML for this activity type.`}
-                  draft={activityPromptDraft}
-                  model={activityModel}
-                  onModelChange={(v) => { setActivityModel(v); markDirty("activity_model") }}
-                  maxRetries={activityRetries}
-                  onMaxRetriesChange={(v) => { setActivityRetries(v); markDirty("activity_retries") }}
-                  onContentChange={(content, modelId) => setActivityPromptDraft(toPromptDraft(content, modelId))}
-                />
-              </div>
-              {selectedActivity.answer_prompt && (
-                <div className="min-h-[400px] h-[50vh] border-t">
-                  <PromptViewer
-                    key={`${activityStrategyName}-ans`}
-                    promptName={selectedActivity.answer_prompt}
-                    bookLabel={bookLabel}
-                  title={t`Answer Prompt`}
-                  description={t`Extracts the correct answer key from the generated activity HTML.`}
-                    draft={activityAnswerDraft}
-                    model={activityModel}
-                    onModelChange={(v) => { setActivityModel(v); markDirty("activity_model") }}
-                    maxRetries={activityRetries}
-                    onMaxRetriesChange={(v) => { setActivityRetries(v); markDirty("activity_retries") }}
-                    onContentChange={(content, modelId) => setActivityAnswerDraft(toPromptDraft(content, modelId))}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+        <ActivityPromptsLevel
+          bookLabel={bookLabel}
+          activities={activityStrategies}
+          selected={activityStrategyName}
+          onSelect={selectActivity}
+          model={activityModel}
+          onModelChange={(v) => { setActivityModel(v); markDirty("activity_model") }}
+          retries={activityRetries}
+          onRetriesChange={(v) => { setActivityRetries(v); markDirty("activity_retries") }}
+          promptDraft={activityPromptDraft}
+          answerDraft={activityAnswerDraft}
+          onPromptDraftChange={setActivityPromptDraft}
+          onAnswerDraftChange={setActivityAnswerDraft}
+        />
       )}
 
       {tab === "image-generation" && (
-        <div className="h-full flex flex-col">
-          {/* Sub-tabs for Generate vs Edit prompt */}
-          <div className="shrink-0 px-4 pt-3">
-            <SegmentedControl
-              className="w-full max-w-[360px]"
-              value={imagePromptSubTab}
-              onValueChange={setImagePromptSubTab}
-              options={[
-                { value: "generate", label: t`Generate Prompt` },
-                { value: "edit", label: t`Edit Prompt` },
-              ]}
-            />
-          </div>
-          <div className="flex-1 min-h-0">
-            {imagePromptSubTab === "generate" ? (
-              <PromptViewer
-                key="ai_image_generation"
-                promptName="ai_image_generation"
-                bookLabel={bookLabel}
-                title={t`Image Generation Prompt`}
-                description={t`Wraps 'Generate new' requests. Supports user_prompt, style, and image_type variables. Uses Liquid syntax for conditionals.`}
-                draft={imageGenPromptDraft}
-                hideModel
-                onContentChange={(content, modelId) => setImageGenPromptDraft(toPromptDraft(content, modelId))}
-              />
-            ) : (
-              <PromptViewer
-                key="ai_image_edit"
-                promptName="ai_image_edit"
-                bookLabel={bookLabel}
-                title={t`Image Edit Prompt`}
-                description={t`Wraps 'Edit this image' requests. The AI receives the original image alongside this prompt. Supports user_prompt and style variables.`}
-                draft={imageEditPromptDraft}
-                hideModel
-                onContentChange={(content, modelId) => setImageEditPromptDraft(toPromptDraft(content, modelId))}
-              />
-            )}
-          </div>
-        </div>
+        <PictureGenerationLevel
+          bookLabel={bookLabel}
+          part={imagePromptSubTab}
+          onPartChange={setImagePromptSubTab}
+          generateDraft={imageGenPromptDraft}
+          editDraft={imageEditPromptDraft}
+          onGenerateDraftChange={setImageGenPromptDraft}
+          onEditDraftChange={setImageEditPromptDraft}
+        />
       )}
 
       {tab === "visual-review-prompt" && (
-        <div className="flex flex-col h-full">
-          <div className="shrink-0 p-4 pb-0 space-y-4">
-            <div id={STEP_SETTINGS_ANCHORS.storyboardMatchDesign} className="scroll-mt-6">
-              <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
-                {<Trans>Match Design</Trans>}
-              </h3>
-              <p className="text-xs text-muted-foreground mb-3">
-                {<Trans>How closely should the visual review match the original page? The reviewer rejects renderings that don't pass — stricter settings cause more rejections and rerenders.</Trans>}
-              </p>
-              <RadioGroup
-                value={visualReviewPrompt}
-                onValueChange={(v) => {
-                  setVisualReviewPrompt(v as "visual_review" | "visual_review_flexible")
-                  markDirty("visual_review_prompt")
-                }}
-                className="gap-3"
-              >
-                <div className="flex items-start gap-2">
-                  <RadioGroupItem value="visual_review_flexible" id="vr-flexible" className="mt-0.5" />
-                  <Label htmlFor="vr-flexible" className="cursor-pointer font-normal">
-                    <span className="text-sm font-medium">{<Trans>Flexible</Trans>}</span>
-                    <span className="block text-xs text-muted-foreground mt-0.5">
-                      {<Trans>Accept reasonable web redesigns. Reject only for functional defects (visible placeholder tokens, missing content, overlap, overflow). Fewest rejections.</Trans>}
-                    </span>
-                  </Label>
-                </div>
-                <div className="flex items-start gap-2">
-                  <RadioGroupItem value="visual_review" id="vr-strict" className="mt-0.5" />
-                  <Label htmlFor="vr-strict" className="cursor-pointer font-normal">
-                    <span className="text-sm font-medium">{<Trans>Strict</Trans>}</span>
-                    <span className="block text-xs text-muted-foreground mt-0.5">
-                      {<Trans>Reject renderings that diverge stylistically from the original. More rejections and rerenders, closer match to the source.</Trans>}
-                    </span>
-                  </Label>
-                </div>
-              </RadioGroup>
-            </div>
-            <div id={STEP_SETTINGS_ANCHORS.storyboardMaxIterations} className="scroll-mt-6">
-              <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
-                {<Trans>Max Iterations</Trans>}
-              </h3>
-              <div className="flex items-center gap-2">
-                <Input
-                  type="number"
-                  min={1}
-                  max={50}
-                  step={1}
-                  value={visualReviewMaxIterations}
-                  onChange={(e) => {
-                    setVisualReviewMaxIterations(e.target.value)
-                    markDirty("visual_review_max_iterations")
-                  }}
-                  placeholder="3"
-                  className="h-9 w-24 text-sm"
-                />
-                <Label className="text-xs text-muted-foreground">
-                  {<Trans>Max review/revise rounds per section before accepting the current rendering</Trans>}
-                </Label>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1.5">
-                {<Trans>Each iteration is one LLM call. Lower values are faster and cheaper; higher values give the reviewer more chances to fix problems.</Trans>}
-              </p>
-            </div>
-          </div>
-          <div className="flex-1 min-h-0 mt-2">
-            <PromptViewer
-              key={visualReviewPrompt}
-              promptName={visualReviewPrompt}
-              bookLabel={bookLabel}
-              title={t`Visual Review Prompt (read-only)`}
-              description={t`This prompt instructs the LLM how to evaluate the rendered HTML against the original page. Selection above controls which template is used.`}
-              hideModel
-              readOnly
-            />
-          </div>
-        </div>
+        <InstructionView
+          key={visualReviewPrompt}
+          name={t`Page check`}
+          promptName={visualReviewPrompt}
+          bookLabel={bookLabel}
+          title={t`Visual Review Prompt (read-only)`}
+          description={t`This prompt instructs the LLM how to evaluate the rendered HTML against the original page. Selection above controls which template is used.`}
+          hideModel
+          readOnly
+        />
       )}
 
-      <Dialog open={styleguidePreviewOpen} onOpenChange={setStyleguidePreviewOpen}>
-        <DialogContent className="max-w-4xl h-[80vh] flex flex-col p-0">
-          <DialogHeader className="px-6 pt-6 pb-0">
-            <DialogTitle>{t`Styleguide Preview — ${styleguide}`}</DialogTitle>
-            <DialogDescription>
-              {<Trans>Preview of the HTML/CSS patterns used for LLM-generated pages.</Trans>}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex-1 min-h-0 px-6 pb-6">
-            {styleguidePreviewLoading ? (
-              <div className="flex items-center justify-center h-full text-sm text-muted-foreground">
-                {<Trans>Loading preview...</Trans>}
-              </div>
-            ) : (
-              <iframe
-                srcDoc={previewData?.html ?? ""}
-                className="w-full h-full rounded-md border"
-                sandbox="allow-scripts"
-                title={t`Styleguide Preview`}
-              />
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={generateDialogOpen} onOpenChange={(open) => {
-        if (!generateStyleguideMutation.isPending) {
-          setGenerateDialogOpen(open)
-        }
-      }}>
-        <DialogContent className="max-w-3xl max-h-[80vh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle>{<Trans>Generate Styleguide from Pages</Trans>}</DialogTitle>
-            <DialogDescription>
-              {<Trans>Select up to 5 pages to use as visual references. The LLM will analyze them and generate a styleguide.</Trans>}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex-1 min-h-0 overflow-y-auto">
-            <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 p-1">
-              {(pagesData ?? []).map((page) => {
-                const isSelected = selectedPageIds.has(page.pageId)
-                const isDisabled = !isSelected && selectedPageIds.size >= 5
-                return (
-                  <PageThumb
-                    key={page.pageId}
-                    bookLabel={bookLabel}
-                    page={page}
-                    selected={isSelected}
-                    disabled={isDisabled}
-                    onClick={() => togglePageSelection(page.pageId)}
-                  />
-                )
-              })}
-            </div>
-          </div>
-          <DialogFooter className="flex items-center justify-between sm:justify-between">
-            <div className="flex flex-col gap-1">
-              <span className="text-xs text-muted-foreground">
-                {t`${String(selectedPageIds.size)}/5 pages selected`}
-              </span>
-              {generateStyleguideMutation.isError && (
-                <span className="text-xs text-red-500">
-                  {generateStyleguideMutation.error instanceof Error
-                    ? generateStyleguideMutation.error.message
-                    : <Trans>Generation failed. Please try again.</Trans>}
-                </span>
-              )}
-            </div>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                onClick={() => setGenerateDialogOpen(false)}
-                disabled={generateStyleguideMutation.isPending}
-              >
-                {<Trans>Cancel</Trans>}
-              </Button>
-              <Button
-                onClick={handleGenerate}
-                disabled={selectedPageIds.size === 0 || !hasStructuredTextProvider || generateStyleguideMutation.isPending}
-              >
-                {generateStyleguideMutation.isPending ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
-                    {<Trans>Generating...</Trans>}
-                  </>
-                ) : (
-                  <>
-                    <Wand2 className="h-4 w-4 mr-1.5" />
-                    {<Trans>Generate</Trans>}
-                  </>
-                )}
-              </Button>
-            </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
+      <StyleguidePreviewDialog
+        bookLabel={bookLabel}
+        name={previewName}
+        open={styleguidePreviewOpen}
+        onOpenChange={setStyleguidePreviewOpen}
+      />
+      <GenerateStyleguideDialog
+        bookLabel={bookLabel}
+        open={generateDialogOpen}
+        onOpenChange={setGenerateDialogOpen}
+        onGenerated={(name) => {
+          setStyleguide(name)
+          markDirty("styleguide")
+        }}
+      />
     </div>
   )
+}
+
+/** Page design when no layout uses the AI: there is no instruction to edit. */
+function NoPageDesign() {
+  const { t } = useLingui()
+  const dialog = useSettingsDialog()
+  useLevelHeading(t`Page design`, t`${dialog?.stepName ?? ""} · AI instruction`)
+  return (
+    <Notice>
+      {t`No layout in this book uses the AI to design pages, so there is no instruction to edit.`}
+    </Notice>
+  )
+}
+
+function Notice({ children }: { children: ReactNode }) {
+  return <p className="rounded-xl border px-5 py-6 text-center text-[13px] text-muted-foreground">{children}</p>
 }

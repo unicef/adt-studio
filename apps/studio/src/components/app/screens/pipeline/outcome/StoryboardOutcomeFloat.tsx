@@ -6,7 +6,6 @@ import { STORYBOARD_HEX } from "@/components/app/screens/pipeline/shared/plugins
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import type { StaleNotice } from "@/components/app/screens/pipeline/canvas/stale/useStaleNotice"
 import type { StageRerun } from "@/components/app/screens/pipeline/runs/useStageRerun"
-import { useVariant } from "@/components/app/lab/variants"
 import { OutcomeNotice } from "./OutcomeNotice"
 import { useStageOutcome } from "./useStageOutcome"
 import type { StageOutcome } from "./outcome"
@@ -31,7 +30,6 @@ export function StoryboardOutcomeFloat({
   stale: StaleNotice
 }) {
   const { t } = useLingui()
-  const view = useVariant("failview")
   const { outcome: failure, others } = useStageOutcome({
     label,
     slug: "storyboard",
@@ -102,7 +100,7 @@ export function StoryboardOutcomeFloat({
     return () => window.removeEventListener("pointerdown", onDown, true)
   }, [outcome, folded])
 
-  if (view === "current" || !outcome) return null
+  if (false || !outcome) return null
   const n = outcome.pages.length
   const chipLabel =
     outcome.kind === "stale"
@@ -115,7 +113,7 @@ export function StoryboardOutcomeFloat({
       {folded ? (
         <OutcomeNotice outcome={outcome} shape="chip" hex={STORYBOARD_HEX} chipLabel={chipLabel} className="shadow-[0_10px_24px_-14px_rgba(0,0,0,0.45)]" />
       ) : (
-        <OutcomeNotice outcome={outcome} shape="row" floating slim={view === "b"} hex={STORYBOARD_HEX} others={others + (failure && outdated > 0 ? 1 : 0)} className="w-[min(100%,860px)]" />
+        <OutcomeNotice outcome={outcome} shape="row" floating slim={false} hex={STORYBOARD_HEX} others={others + (failure && outdated > 0 ? 1 : 0)} className="w-[min(100%,860px)]" />
       )}
     </div>
   )

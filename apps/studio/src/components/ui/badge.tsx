@@ -1,4 +1,5 @@
 import * as React from "react"
+import { Slot } from "@radix-ui/react-slot"
 import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
@@ -20,6 +21,12 @@ const badgeVariants = cva(
         warning:
           "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300",
         info: "border-brand-200 bg-brand-50 text-brand-700",
+        /** "Needs a look": amber, with an eye (never colour alone). */
+        attention:
+          "gap-1 border-transparent bg-amber-400 text-amber-950 shadow-sm",
+        /** A count inside a chip or a tab: no box, tabular figures. */
+        count:
+          "border-transparent bg-transparent px-0 py-0 font-mono text-[11px] font-medium tabular-nums text-current",
       },
     },
     defaultVariants: {
@@ -30,11 +37,15 @@ const badgeVariants = cva(
 
 export interface BadgeProps
   extends React.HTMLAttributes<HTMLDivElement>,
-    VariantProps<typeof badgeVariants> {}
+    VariantProps<typeof badgeVariants> {
+  /** Render the child element (a `span` inside a button) with the badge's classes. */
+  asChild?: boolean
+}
 
-function Badge({ className, variant, ...props }: BadgeProps) {
+function Badge({ className, variant, asChild = false, ...props }: BadgeProps) {
+  const Comp = asChild ? Slot : "div"
   return (
-    <div className={cn(badgeVariants({ variant }), className)} {...props} />
+    <Comp className={cn(badgeVariants({ variant }), className)} {...props} />
   )
 }
 

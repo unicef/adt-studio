@@ -89,7 +89,7 @@ export function useOutcomeCopy() {
 }
 
 /**
- * Replaces `useDescribeProblem` for lab `failview` a/b: one failed run → one described failure, with the
+ * One failed run → one described failure, with the
  * copy of design §2.4. Never shows the raw text outside Details.
  */
 export function useDescribeFailure() {

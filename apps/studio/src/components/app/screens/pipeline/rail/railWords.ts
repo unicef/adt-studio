@@ -29,6 +29,8 @@ export function useRailWords(storyboard: boolean) {
       const state = stateWord(entry)
       if (state) parts.push(state.replace(/…$/, ""))
       if (entry.leftOut) parts.push(t`Left out of the book`)
+      if (entry.check === "look") parts.push(t`needs a look`)
+      if (entry.check === "done") parts.push(t`checked`)
       if (entry.countLabel) parts.push(entry.countLabel)
       for (const flag of entry.flags ?? []) parts.push(flag.label)
       if (entry.edited) parts.push(t`Edited by you`)

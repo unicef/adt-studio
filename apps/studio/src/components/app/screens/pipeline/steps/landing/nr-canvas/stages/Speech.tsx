@@ -6,6 +6,7 @@ import { useBaseLive, useFrozen, useNrRun } from "../live"
 import { AudioLines, Play } from "lucide-react"
 import { plural } from "@lingui/core/macro"
 import { Plural, Trans, useLingui } from "@lingui/react/macro"
+import { Trace, traceTrack } from "../toys/Trace"
 import { NoBuiltPagesYet } from "../../book-canvas/NoBuiltPagesYet"
 import { countSentences, splitSentences } from "../../book-canvas/SpeechCanvas.helpers"
 import { useKeptSections, type KeptSection } from "../../book-canvas/useKeptSections"
@@ -14,7 +15,10 @@ import { NrCanvas, type NrConcept } from "../NrCanvas"
 import { NrCount } from "../parts/Headline"
 import { Chip } from "../parts/Tags"
 import { Band, ThumbTile } from "../parts/Tiles"
-import { FootLine, PAGE_TILE_RATIO, PictureTextBody, isStorySection, pageImage, stageHex, RATIO, EM } from "./shared"
+import { FootLine, PAGE_TILE_RATIO, PictureTextBody, isStorySection, pageImage, stageHex, RATIO, EM, useHeroPicture } from "./shared"
+import { PlayerBar, ReaderAside, ReaderDevice, ReaderPage, SampleTag } from "../parts/ReaderDevice"
+import { useBook } from "@/hooks/use-books"
+import { Sparkles, Volume2 } from "lucide-react"
 
 const SAMPLE_SENTENCES = 3
 
@@ -105,6 +109,8 @@ export function SpeechNrCanvas({
   }, [tts.data])
 
   const heroHasPicture = (pages.find((page) => page.pageId === heroSection?.pageId)?.imageCount ?? 0) > 0
+  const heroPicture = useHeroPicture(bookLabel, heroSection?.pageId)
+  const { data: book } = useBook(bookLabel)
   const [first = "", ...rest] = sample
   const firstWords = first.split(" ")
   const allWords = sample.join(" ").split(/\s+/).filter(Boolean)
@@ -148,7 +154,33 @@ export function SpeechNrCanvas({
       : undefined,
   })
 
+  // Lab `nrart` hands-on: drag along the sound line and the page's real sentences light up as read.
+  const toyPicture = heroHasPicture && heroPicture.hasPicture !== false
+  const toyResult = wordHighlighting
+    ? t`Readers hear the page while each word lights up. ${plural(pageCount, { one: "# page", other: "# pages" })} will be read aloud.`
+    : t`Readers hear the page while each sentence lights up. ${plural(pageCount, { one: "# page", other: "# pages" })} will be read aloud.`
   const model: NrStageModel<SpeechPage> = {
+    toy: {
+      ready: !!heroSection && (!heroHasPicture || heroPicture.hasPicture !== undefined),
+      verb: <Trans>Trace</Trans>,
+      label: t`Trace the first sentences of page ${heroSection?.pageNumber ?? 1} as they are read`,
+      restText: t`Not playing`,
+      doneText: t`Read to the end`,
+      pageRatio: toyPicture ? 1.55 : 1.7,
+      track: (width, height) => traceTrack(width, height, toyPicture),
+      stage: ({ width, height, toy }) => (
+        <Trace
+          width={width}
+          height={height}
+          amount={toy.amount}
+          src={toyPicture ? heroPicture.srcFor(Math.round(width * 0.4)) : undefined}
+          sentences={sample}
+          perWord={wordHighlighting}
+        />
+      ),
+      rest: <Trans>Drag the dot along the line to follow page {heroSection?.pageNumber} as it is read.</Trans>,
+      result: toyResult,
+    },
     live,
     heroItem: heroSection ? { key: heroSection.pageId, pageId: heroSection.pageId, pageNumber: heroSection.pageNumber, sentences: sample.length } : undefined,
     hex,
@@ -216,6 +248,65 @@ export function SpeechNrCanvas({
     },
     items,
     count: isPending ? null : items.length,
+    showcase: {
+      kind: "reader",
+      stage: ({ width, height, done }) => (
+        <ReaderDevice
+          width={width}
+          height={height}
+          title={book?.title || bookLabel}
+          note={heroSection && t`Page ${heroSection.pageNumber} of your book, as readers will hear it`}
+          bar={
+            <span aria-hidden className="grid size-[2em] place-items-center rounded-[0.6em] bg-[color:color-mix(in_oklab,var(--nr-hex)_14%,white)] text-[color:var(--nr-hex)]">
+              <Volume2 className="size-[1.1em]" strokeWidth={2.2} />
+            </span>
+          }
+          foot={
+            <PlayerBar
+              tag={
+                !done && (
+                  <SampleTag>
+                    <Sparkles aria-hidden className="size-[1em]" strokeWidth={2.2} />
+                    <Trans>Sample voice</Trans>
+                  </SampleTag>
+                )
+              }
+            />
+          }
+        >
+          <ReaderPage picture={heroHasPicture && heroPicture.hasPicture !== false} src={heroPicture.srcFor(Math.round(width * 0.5))}>
+            <p key={wordHighlighting ? "word" : "sentence"} dir="auto" className="text-[1.45em] leading-[1.55] text-zinc-900">
+              {wordHighlighting ? (
+                <>
+                  <mark className="rounded-[0.2em] bg-[color:color-mix(in_oklab,var(--nr-hex)_16%,white)] text-zinc-900 [box-decoration-break:clone]">
+                    {firstWords.map((word, index) => (
+                      <span key={index}>
+                        {index > 0 && " "}
+                        {index === Math.min(1, firstWords.length - 1) ? <span className="rounded-[0.2em] bg-[color:var(--nr-hex)] px-[0.1em] text-white">{word}</span> : word}
+                      </span>
+                    ))}
+                  </mark>
+                </>
+              ) : (
+                <mark className="rounded-[0.2em] bg-[color:color-mix(in_oklab,var(--nr-hex)_22%,white)] text-zinc-900 [box-decoration-break:clone]">{first}</mark>
+              )}
+              {rest.map((sentence, index) => (
+                <span key={index}> {sentence}</span>
+              ))}
+            </p>
+          </ReaderPage>
+        </ReaderDevice>
+      ),
+      aside: (
+        <ReaderAside title={wordHighlighting ? <Trans>Readers listen while each word lights up.</Trans> : <Trans>Readers listen while each sentence lights up.</Trans>}>
+          {waitingForLanguages ? (
+            <Trans>Runs after Languages, in every language you picked.</Trans>
+          ) : (
+            <Trans>You can play every clip and record it again after the run.</Trans>
+          )}
+        </ReaderAside>
+      ),
+    },
     itemRatio: PAGE_TILE_RATIO,
     tileKind: "page",
     restLabel: t`The other ${plural(items.length, { one: "# page", other: "# pages" })}`,

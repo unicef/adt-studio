@@ -39,7 +39,8 @@ import {
   type ClipPath,
   type PathCommand,
 } from "./page-stream-recorder.js";
-import type { DrawItem, PositionedTextOutput } from "@adt/types";
+import type { DrawItem, PositionedTextOutput, SourcePdfPageLayout } from "@adt/types";
+import { pageLayoutBlocks, type PageBounds, type StextLayoutJson } from "./page-layout.js";
 import { classifyFontCategoryByName } from "@adt/types";
 import {
   detectOrientationFromCurrentTransformationMatrix,
@@ -4320,6 +4321,8 @@ export function renderPdfCover(
 export interface PdfPageRenderer {
   pageCount: number;
   renderJpeg(pageNumber: number, width: number, quality?: number): Buffer;
+  /** Where text and pictures sit on a 1-indexed page, as page fractions (no AI). */
+  layout(pageNumber: number): SourcePdfPageLayout;
   destroy(): void;
 }
 
@@ -4343,6 +4346,22 @@ export function openPdfPageRenderer(pdfBuffer: Buffer): PdfPageRenderer {
           return Buffer.from(pixmap.asJPEG(quality, false));
         } finally {
           pixmap.destroy();
+        }
+      } finally {
+        page.destroy();
+      }
+    },
+    layout(pageNumber) {
+      if (pageNumber < 1 || pageNumber > pageCount) throw new RangeError(`Page ${pageNumber} is out of range`);
+      const page = doc.loadPage(pageNumber - 1);
+      try {
+        const bounds = page.getBounds() as PageBounds;
+        const stext = page.toStructuredText("preserve-images");
+        try {
+          const blocks = pageLayoutBlocks(JSON.parse(stext.asJSON()) as StextLayoutJson, bounds);
+          return { page: pageNumber, ratio: (bounds[2] - bounds[0]) / (bounds[3] - bounds[1]), blocks };
+        } finally {
+          stext.destroy();
         }
       } finally {
         page.destroy();

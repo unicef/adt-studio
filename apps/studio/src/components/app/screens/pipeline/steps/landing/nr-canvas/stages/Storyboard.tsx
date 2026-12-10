@@ -12,6 +12,11 @@ import { Mat } from "../parts/Mat"
 import { Chip, ExampleTag } from "../parts/Tags"
 import { ThumbTile } from "../parts/Tiles"
 import { BuiltBody } from "./Built"
+import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb"
+import { useBook } from "@/hooks/use-books"
+import { thumbBucket } from "../fitGrid"
+import { Squeeze, squeezeTrack } from "../toys/Squeeze"
+import { ReaderAside, ReaderDevice, ReaderPage, SampleTag } from "../parts/ReaderDevice"
 import { sourcePageRatio, FootLine, MatBody, PAGE_TILE_RATIO, pageImage, sortedPages, stageHex, storyPageIds, useHeroPicture, RATIO } from "./shared"
 
 interface Part {
@@ -63,7 +68,8 @@ export function StoryboardNrCanvas({
   const heroRatio = sourcePageRatio(bookLabel, pages.find((page) => page.pageId === hero?.pageId))
   const pickedItems = useMemo(() => parts.filter((part) => part.key !== hero?.key), [parts, hero])
   const items = useFrozen(pickedItems, run.on && pickedItems.length > 0)
-
+  const { data: book } = useBook(bookLabel)
+  const heroHasPicture = !!hero && pages.some((page) => page.pageId === hero.pageId && pageHasPictures(page))
 
   const Icon = layout?.Icon
   const layoutMark = Icon ? (
@@ -100,8 +106,59 @@ export function StoryboardNrCanvas({
       : undefined,
   })
 
+  // Lab `runfocus` a: the pair for any page that was just built (its source page, then the built page).
+  const focusLive = live && {
+    ...live,
+    focus: {
+      heroFor: (item: Part, { thumb, portrait }: { thumb: number; portrait: boolean }) => ({
+        before: {
+          body: <MatBody src={pageImage(bookLabel, item.pageId, thumb)} />,
+          foot: (
+            <FootLine>
+              <Chip>{t`p. ${item.pageNumber}`}</Chip>
+              <span dir="auto" className="truncate">{item.text}</span>
+            </FootLine>
+          ),
+        },
+        after: {
+          body: <BuiltBody bookLabel={bookLabel} section={sections.find((section) => section.key === item.key) ?? sections.find((section) => section.pageId === item.pageId)} thumb={thumb} portrait={portrait} />,
+          foot: (
+            <FootLine>
+              <Trans>As readers get it · you can edit it</Trans>
+            </FootLine>
+          ),
+        },
+      }),
+      tag: (item: Part) => t`Just built · page ${item.pageNumber}`,
+      sub: t`Showing the latest finished page as it arrives.`,
+    },
+  }
+
+  // Lab `nrart` hands-on: squeeze the page's real picture and text from a computer screen down to a phone.
+  const partsText = t`${plural(parts.length, { one: "# part", other: "# parts" })}`
+  const toyResult = t`Each of the ${partsText} becomes a web page that fits any screen. Layout: ${strategyName}.`
   const model: NrStageModel<Part> = {
-    live,
+    toy: {
+      ready: !!hero && (!heroHasPicture || picture.hasPicture !== undefined),
+      verb: <Trans>Squeeze</Trans>,
+      label: t`Squeeze page ${hero?.pageNumber ?? 1} from a computer screen to a phone`,
+      restText: t`Computer screen`,
+      doneText: t`Phone screen`,
+      pageRatio: 1.55,
+      track: squeezeTrack,
+      stage: ({ width, height, toy }) => (
+        <Squeeze
+          width={width}
+          height={height}
+          amount={toy.amount}
+          src={heroHasPicture && picture.hasPicture !== false ? picture.srcFor(Math.round(width * 0.45)) : undefined}
+          text={hero?.text ?? ""}
+        />
+      ),
+      rest: <Trans>Drag the edge in to see page {hero?.pageNumber} fit a phone.</Trans>,
+      result: toyResult,
+    },
+    live: focusLive,
     heroItem: hero,
     hex,
     status: isPending ? "loading" : "ready",
@@ -149,6 +206,44 @@ export function StoryboardNrCanvas({
     },
     items,
     count: isPending ? null : items.length,
+    // Lab `nrart` showcase: the page on a tablet as readers will get it. Until it is built, a sample
+    // made of the page's own picture and text; once built, the real page.
+    showcase: {
+      kind: "reader",
+      stage: ({ width, height, dpr }) => (
+        <ReaderDevice
+          width={width}
+          height={height}
+          title={book?.title || bookLabel}
+          note={hero && (heroBuilt ? t`Page ${hero.pageNumber} of your book, as readers will see it` : t`Page ${hero.pageNumber} of your book, laid out for screens`)}
+          bar={heroBuilt ? undefined : <SampleTag>{t`Sample layout`}</SampleTag>}
+        >
+          {heroBuilt && heroSection ? (
+            <PageThumb
+              label={bookLabel}
+              pageId={heroSection.pageId}
+              sectionIndex={heroSection.sectionIndex}
+              cacheKey={heroSection.renderingVersion}
+              shotWidth={Math.min(1600, thumbBucket(width, dpr))}
+              viewport="desktop"
+              fit="contain"
+              className="absolute inset-0 size-full rounded-none border-0"
+            />
+          ) : (
+            <ReaderPage picture={heroHasPicture && picture.hasPicture !== false} src={picture.srcFor(Math.round(width * 0.5))}>
+              <p dir="auto" className="line-clamp-[9] text-[1.35em] leading-[1.55] text-zinc-900">
+                {hero?.text}
+              </p>
+            </ReaderPage>
+          )}
+        </ReaderDevice>
+      ),
+      aside: (
+        <ReaderAside title={<Trans>Each page becomes a web page that fits any screen.</Trans>}>
+          <Trans>Layout: {strategyName}. You can change any page after the run.</Trans>
+        </ReaderAside>
+      ),
+    },
     itemRatio: PAGE_TILE_RATIO,
     tileKind: "page",
     restLabel: sectioned ? t`The other ${plural(items.length, { one: "# part", other: "# parts" })}` : t`The other ${plural(items.length, { one: "# page", other: "# pages" })}`,

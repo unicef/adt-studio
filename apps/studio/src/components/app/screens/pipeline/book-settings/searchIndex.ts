@@ -1,7 +1,6 @@
 import { msg } from "@lingui/core/macro"
 import type { I18n, MessageDescriptor } from "@lingui/core"
 import type { LucideIcon } from "lucide-react"
-import { STEP_SETTINGS_FIELDS } from "@/components/app/screens/pipeline/settings/searchIndex"
 import {
   BOOK_SETTINGS_GROUPS,
   BOOK_SETTINGS_SECTION_BY_KEY,
@@ -32,13 +31,6 @@ const SECTION_KEYWORDS: Record<string, MessageDescriptor> = {
   information: msg`title authors publisher language pages identifier metadata cover`,
   "api-keys": msg`api key credentials provider token openai gemini`,
   models: msg`model llm image speech default`,
-  general: msg`layout strategy style guide rendering defaults`,
-  fonts: msg`font typeface typography google fonts`,
-  "rendering-prompt": msg`prompt ai rendering html section`,
-  "rendering-template": msg`template fixed layout two column`,
-  "activity-prompts": msg`activity interactive exercise rendering`,
-  "image-generation": msg`image generation illustration prompt`,
-  "visual-review-prompt": msg`visual review quality check`,
 }
 
 export const BOOK_INFO_ANCHORS = {
@@ -97,23 +89,9 @@ const SECTION_ENTRIES: BookSettingsSearchEntry[] = BOOK_SETTINGS_GROUPS.flatMap(
   })),
 )
 
-// The storyboard's own fields are indexed once for the whole app; the hub shows
-// them under the section whose key matches the stage tab they live in.
-const STORYBOARD_FIELD_ENTRIES: BookSettingsSearchEntry[] = STEP_SETTINGS_FIELDS.filter(
-  (field) => field.stage === "storyboard" && field.tab in BOOK_SETTINGS_SECTION_BY_KEY,
-).map((field, index) => ({
-  id: `book-storyboard-field-${index}`,
-  section: field.tab,
-  label: field.label,
-  hint: field.hint,
-  keywords: field.keywords,
-  anchor: field.anchor,
-}))
-
 export const BOOK_SETTINGS_SEARCH_ENTRIES: BookSettingsSearchEntry[] = [
   ...SECTION_ENTRIES,
   ...OPTION_ENTRIES,
-  ...STORYBOARD_FIELD_ENTRIES,
 ]
 
 export function buildBookSettingsSearchItems(

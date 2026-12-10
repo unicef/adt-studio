@@ -6,11 +6,9 @@ import { cn } from "@/lib/utils"
 import { tint } from "@/components/app/screens/pipeline/shared/tint"
 import { ProblemNotice } from "./problems/ProblemNotice"
 import { HEADER_BUTTON, HEADER_BUTTON_ICON, HEADER_BUTTON_LABELLED, HeaderButtonTile } from "./headerButton"
-import { StepRailList } from "./rail/StepRailList"
-import { useVariant } from "@/components/app/lab/variants"
 import { StageRail } from "@/components/app/screens/pipeline/rail/StageRail"
 
-export type StepBodyWidth = "full" | "reading" | "wide" | "fluid"
+export type StepBodyWidth = "full" | "reading" | "wide" | "fluid" | "edge"
 
 /**
  * Stage body widths, shared with the loading skeletons. Lists and grids grow with wide screens (2K/4K)
@@ -22,6 +20,8 @@ export const BODY_WIDTH: Record<StepBodyWidth, string> = {
   reading: "w-full max-w-[clamp(920px,55vw,1400px)] min-[2400px]:max-w-[min(58vw,2200px)] min-[2400px]:text-[15px]",
   wide: "w-full max-w-[clamp(1240px,62vw,1800px)] min-[2400px]:max-w-[min(66vw,2400px)]",
   fluid: "w-full max-w-[2000px] px-6",
+  // A page view that caps its own content (Extract: the page at 2 × its pixel size), so it has no width cap here.
+  edge: "w-full px-6",
 }
 
 export function StepBody({
@@ -34,7 +34,7 @@ export function StepBody({
   headingLevel,
   children,
 }: {
-  /** Page views sit under the book title, so their "Page 8" is an h2 (defaults to h2 for `fluid` bodies). */
+  /** Page views sit under the book title, so their "Page 8" is an h2 (defaults to h2 for `fluid` and `edge` bodies). */
   headingLevel?: 1 | 2
   title: React.ReactNode
   meta?: React.ReactNode
@@ -44,7 +44,7 @@ export function StepBody({
   fill?: boolean
   children: React.ReactNode
 }) {
-  const Heading = (headingLevel ?? (width === "fluid" ? 2 : 1)) === 2 ? "h2" : "h1"
+  const Heading = (headingLevel ?? (width === "fluid" || width === "edge" ? 2 : 1)) === 2 ? "h2" : "h1"
   const heading = (
     <div className="flex min-h-9 shrink-0 items-center gap-3">
       <div className="flex min-w-0 items-baseline gap-3">
@@ -353,6 +353,16 @@ export interface RailEntry {
   searchText?: string
   meta?: React.ReactNode
   emptySubtitle?: string | null
+  /** Extract page view: needs a look / checked mark on the thumbnail. */
+  check?: "look" | "done"
+  /** Shown faded (the pages outside "To check"). */
+  dim?: boolean
+  /** A group heading row ("To check · 2"), not a page. */
+  caption?: boolean
+  /** No count pill (the subtitle already says it: Sectioning's "3 parts"). */
+  hideCount?: boolean
+  /** Overrides the struck-through "left out" look of a discarded page (Sectioning says "Not in the book" instead). */
+  leftOut?: boolean
 }
 
 export function StepRail({
@@ -374,21 +384,8 @@ export function StepRail({
   hoverPreview?: boolean
   searchPlaceholder?: string
 }) {
-  // Lab `railview` a/b: the one rail (left-rail design); the footer hint goes (the ? help has it).
-  const railview = useVariant("railview")
-  if (railview !== "current") return <StageRail hex={hex} entries={entries} activeKey={activeKey} onSelect={onSelect} />
-  return (
-    <StepRailList
-      heading={heading}
-      hex={hex}
-      entries={entries}
-      activeKey={activeKey}
-      onSelect={onSelect}
-      footer={footer}
-      hoverPreview={hoverPreview}
-      searchPlaceholder={searchPlaceholder}
-    />
-  )
+  // The one rail (left-rail design); the footer hint goes (the ? help has it).
+  return <StageRail hex={hex} entries={entries} activeKey={activeKey} onSelect={onSelect} />
 }
 
 export function StepEmptyHint({ children }: { children: React.ReactNode }) {

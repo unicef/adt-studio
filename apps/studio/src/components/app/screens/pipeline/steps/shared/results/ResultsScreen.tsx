@@ -3,7 +3,6 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { PluginRailEmpty } from "@/components/app/screens/pipeline/plugins/PluginRailEmpty"
 import { cn } from "@/lib/utils"
-import { useVariant } from "@/components/app/lab/variants"
 import { ResultsPageRail, useEmbeddedRailWidth } from "@/components/app/screens/pipeline/rail/ResultsPageRail"
 import { StepShell } from "../StepShell"
 import type { StepProps } from "../types"
@@ -18,45 +17,11 @@ import { ResultList } from "./ResultList"
 import { SaveStatusProvider, useReportSave } from "./SaveTick"
 import { useResultSelection } from "./useResultSelection"
 import { useResultsView } from "./useResultsView"
-import type { RailPage, StageResultsDef } from "./types"
+import type { StageResultsDef } from "./types"
 import { deskColumns, openGrid } from "./layout"
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind classes, not UI text
 const FULL_BODY = "px-0 [&>div]:h-full [&>div]:w-full"
-
-/** The page rail of the page view: the list folded to pages (72 px thumbs under 1100 px). */
-function PageRail({ pages, current, onOpen, thumb, ariaLabel }: { pages: readonly RailPage[]; current: string; onOpen: (pageId: string) => void; thumb?: (pageId: string) => string | null; ariaLabel: string }) {
-  return (
-    <ResultList
-      items={pages}
-      skeletonCount={0}
-      keyOf={(page) => page.pageId}
-      mode="rows"
-      rowEm={4.2}
-      selectedKey={current}
-      selectOnMove
-      onSelect={onOpen}
-      ariaLabel={ariaLabel}
-      bottomPad={14}
-      renderSkeleton={() => null}
-      renderItem={(page, { selected }) => (
-        <div
-          className={cn(
-            "flex size-full items-center gap-2.5 rounded-[10px] border bg-card px-2 transition-colors hover:border-foreground/20",
-            selected && "border-transparent outline-2 outline-[color-mix(in_oklab,var(--chrome-hex)_78%,black)] dark:outline-[color-mix(in_oklab,var(--chrome-hex)_62%,white)]",
-          )}
-        >
-          <span className="grid h-[3.2em] w-[2.6em] shrink-0 place-items-center overflow-hidden rounded bg-muted">
-            {thumb?.(page.pageId) && <img src={thumb(page.pageId) ?? undefined} alt="" loading="lazy" className="size-full object-contain" />}
-          </span>
-          <span className="truncate text-[0.9em] font-semibold text-foreground @max-[110px]/rail:hidden">
-            <Trans>Page {page.pageNumber}</Trans>
-          </span>
-        </div>
-      )}
-    />
-  )
-}
 
 function ReportSave({ def }: { def: StageResultsDef<unknown> }) {
   useReportSave(def.save ?? null)
@@ -71,7 +36,6 @@ function ReportSave({ def }: { def: StageResultsDef<unknown> }) {
 export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def: StageResultsDef<T> }) {
   const { t } = useLingui()
   const view = useResultsView()
-  const railview = useVariant("railview")
   const railWidth = useEmbeddedRailWidth()
   const { label, plugin, pages, frame } = stepProps
   const { pageParam, openPage, stepPage, closeDetail } = usePageParam(label, plugin.slug)
@@ -218,12 +182,9 @@ export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def
     )
 
   let content: ReactNode
-  if (def.body && !pageView) {
-    content = <div className="h-full min-h-0 pb-3.5">{def.body}</div>
-  } else if (pageView && pageParam && def.inspector) {
+  if (pageView && pageParam && def.inspector) {
+    // The one rail in its embedded form (left-rail design §1); the header's search drives it.
     content =
-      railview !== "current" ? (
-      // Lab `railview` a/b: the one rail in its embedded form (left-rail design §1); the header's search drives it.
       <div className="grid h-full min-h-0 gap-3 pb-3.5" style={{ gridTemplateColumns: `${railWidth}px minmax(0,1fr)` }}>
         <div className="relative min-h-0">
           <ResultsPageRail
@@ -244,16 +205,6 @@ export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def
           {def.inspector(pageParam, "full", { onPrev: prevId ? () => stepPage(prevId) : null, onNext: nextId ? () => stepPage(nextId) : null, goTo })}
         </div>
       </div>
-      ) : (
-      <div className="grid h-full min-h-0 grid-cols-[72px_minmax(0,1fr)] gap-3 pb-3.5 min-[1100px]:grid-cols-[256px_minmax(0,1fr)]">
-        <div className="@container/rail relative min-h-0">
-          <PageRail pages={railPages} current={pageParam} onOpen={stepPage} thumb={def.railThumb} ariaLabel={t`Pages`} />
-        </div>
-        <div className="min-h-0 min-w-0">
-          {def.inspector(pageParam, "full", { onPrev: prevId ? () => stepPage(prevId) : null, onNext: nextId ? () => stepPage(nextId) : null, goTo })}
-        </div>
-      </div>
-      )
   } else if (view === "b") {
     content = (
       <div className={cn("grid h-full min-h-0 gap-3", def.sideCard && "min-[1700px]:grid-cols-[minmax(0,1fr)_clamp(380px,22cqw,520px)]")}>
@@ -298,9 +249,9 @@ export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def
     <StepShell
       {...stepProps}
       chips={[]}
-      railEmpty={!def.sideRail}
+      railEmpty
       bodyViewportClassName={FULL_BODY}
-      rail={def.sideRail ?? <PluginRailEmpty hex={plugin.hex} title={getStageLabelI18n(plugin.slug)} pageCount={pages.length} sectionCount={frame.sectionCount} />}
+      rail={<PluginRailEmpty hex={plugin.hex} title={getStageLabelI18n(plugin.slug)} pageCount={pages.length} sectionCount={frame.sectionCount} />}
     >
       <SaveStatusProvider>
         <ReportSave def={def as StageResultsDef<unknown>} />

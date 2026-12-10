@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react"
 
 /**
- * Keeps a stage on its run view (Spotlight or Fill-in, lab `runview`) from the moment a run is shown
+ * Keeps a stage on its run view (Spotlight) from the moment a run is shown
  * there until the user presses a button or leaves the stage, so not run → running → done never swaps the
- * screen by itself. Replaces the 15 s window of `useRunFinished` for these views. Not stored: a reload
+ * screen by itself. Not stored: a reload
  * after the finish opens the results screen.
  *
  * - "watching": a run view is showing this stage's active run.

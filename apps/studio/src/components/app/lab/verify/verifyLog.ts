@@ -47,39 +47,4 @@ export const TESTING_NOW: Record<string, TestingItem[]> = {
       ],
     },
   ],
-  captions: [
-    {
-      id: "captile",
-      variants: ["captile"],
-      text: msg`Not run: the book's own pictures next to the settings, with or without two lines of the text around each one. Also check a book with no images.`,
-      links: [
-        { label: msg`Not run`, target: { kind: "state", stateId: "never" } },
-        { label: msg`Book has no images`, target: { kind: "state", stateId: "no-images" } },
-      ],
-    },
-    {
-      id: "runview",
-      variants: ["runview"],
-      text: msg`Running with no descriptions yet: today's progress panel, the Spotlight that turns live, or the results that fill in.`,
-      links: [{ label: msg`Running · no results`, target: { kind: "state", stateId: "running-empty" } }],
-    },
-    {
-      id: "capnext",
-      variants: ["capnext"],
-      text: msg`Top card when some pages failed: a quiet "almost ready" card or the bold Next card, each with the error folded in.`,
-      links: [{ label: msg`Some pages failed`, target: { kind: "state", stateId: "page-errors" } }],
-    },
-    {
-      id: "capview",
-      variants: ["capview"],
-      text: msg`The page grid with results: open a page to edit, one long editable list, or the grid with page 1's editor already open on the right.`,
-      links: [{ label: msg`Page grid`, target: { kind: "state", stateId: "done" } }],
-    },
-    {
-      id: "capsave",
-      variants: ["capsave"],
-      text: msg`Page 12: "Saves automatically" shows in the Images header when saving is instant. Edit a description to see the Saved tick and Undo, or the Save bar.`,
-      links: [{ label: msg`Edit page 12`, target: { kind: "page", pageId: "pg012013", book: "lab-triste", stateId: "done" } }],
-    },
-  ],
 }

@@ -34,9 +34,7 @@ import { displayLang } from "@/components/pipeline/stages/languages/lib/display-
 import { SelectImagesDialog } from "@/components/pipeline/stages/languages/components/SelectImagesDialog"
 import { ImageTranslationVisual } from "@/components/pipeline/stages/languages/components/ImageTranslationVisual"
 import { useContentFlow, useFlowCopy } from "@/components/app/screens/pipeline/shared/contentFlow"
-import { LanguageTextCanvas } from "./book-canvas/LanguageTextCanvas"
 import { LanguageNrCanvas } from "./nr-canvas/stages/Language"
-import { useVariant } from "@/components/app/lab/variants"
 
 const viewTransitionNameFor = (code: string) => `lang-chip-${code.replace(/[^a-zA-Z0-9_-]/g, "_")}`
 
@@ -201,13 +199,12 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
     (code) => normalizeLocale(code) !== baseLanguage,
   )
   const hasAdditionalLanguages = targetLanguages.length > 0
-  const nrcanvas = useVariant("nrcanvas")
 
 
   return (
     <StepLandingShell
       title={<Trans>Languages</Trans>}
-      description={<Trans>Translate the book into other languages. Each one is added next to the original, so readers can switch languages and Read aloud can speak them.</Trans>}
+      description={<Trans>Pick the languages to add next to the original.</Trans>}
       notice={status.hasError ? <RunErrorNotice label={bookLabel} stage="translate" /> : undefined}
       beforeRun={beforeRun}
       bookLabel={bookLabel}
@@ -221,11 +218,7 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
       rerunLabel={<Trans>Translate again</Trans>}
       onRun={handleRun}
       canvas={
-        nrcanvas === "current" ? (
-          <LanguageTextCanvas bookLabel={bookLabel} targets={targetLanguages} />
-        ) : (
-          <LanguageNrCanvas bookLabel={bookLabel} concept={nrcanvas} targets={targetLanguages} sourceLanguage={baseLanguage} />
-        )
+        <LanguageNrCanvas bookLabel={bookLabel} concept="a" targets={targetLanguages} sourceLanguage={baseLanguage} />
       }
       runWarning={
         flow.unfinished.length > 0

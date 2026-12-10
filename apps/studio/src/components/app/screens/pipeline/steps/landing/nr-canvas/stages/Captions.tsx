@@ -10,9 +10,11 @@ import { NrCanvas, type NrConcept } from "../NrCanvas"
 import { Ghost } from "../parts/Ghost"
 import { NrCount } from "../parts/Headline"
 import { Chip } from "../parts/Tags"
-import { Band, RingMark, ThumbTile } from "../parts/Tiles"
+import { RingMark, ThumbTile } from "../parts/Tiles"
 import { EmptyCard } from "../parts/EmptyCard"
 import { useBaseLive, useFrozen, useNrRun } from "../live"
+import { useBook } from "@/hooks/use-books"
+import { ReaderAside, ReaderDevice, ReaderPage, ReaderSwitch } from "../parts/ReaderDevice"
 import { FootLine, MatBody, PAGE_TILE_RATIO, pageImage, sortedPages, stageHex, storyPageIds, useHeroPicture, RATIO } from "./shared"
 
 interface PicturePage {
@@ -102,9 +104,25 @@ export function CaptionsNrCanvas({
         : undefined,
   })
 
+  // Lab `runfocus` a: the pair for any page whose description just arrived (its picture, then its real description).
+  const focusLive = live && {
+    ...live,
+    focus: {
+      heroFor: (item: PicturePage, { thumb }: { thumb: number }) => ({
+        before: { body: <FocusPicture bookLabel={bookLabel} pageId={item.pageId} thumb={thumb} />, foot: <FootLine><Chip>{t`p. ${item.pageNumber}`}</Chip></FootLine> },
+        after: { body: <FocusPicture bookLabel={bookLabel} pageId={item.pageId} thumb={thumb} />, foot: <FocusCaption bookLabel={bookLabel} pageId={item.pageId} /> },
+      }),
+      tag: (item: PicturePage) => t`Just described · page ${item.pageNumber}`,
+      sub: t`Showing the latest finished picture as it arrives.`,
+    },
+  }
+
+  const { data: book } = useBook(bookLabel)
+  const heroItem = useMemo<PicturePage | undefined>(() => (hero ? { key: hero.pageId, pageId: hero.pageId, pageNumber: hero.pageNumber } : undefined), [hero])
+
   const model: NrStageModel<PicturePage> = {
-    live,
-    heroItem: hero ? { key: hero.pageId, pageId: hero.pageId, pageNumber: hero.pageNumber } : undefined,
+    live: focusLive,
+    heroItem,
     hex,
     status: kept.isPending ? "loading" : total === 0 ? "empty" : "ready",
     headline: promise,
@@ -154,6 +172,47 @@ export function CaptionsNrCanvas({
     },
     items,
     count: kept.isPending ? null : items.length,
+    // Lab `nrart` showcase: the page on a tablet with a screen reader on. Today it says only "Image";
+    // once this page is done, the real description.
+    showcase: {
+      kind: "reader",
+      done: heroDone && !!caption,
+      stage: ({ width, height, done }) => (
+        <ReaderDevice
+          width={width}
+          height={height}
+          title={book?.title || bookLabel}
+          note={hero && t`Page ${hero.pageNumber} of your book, with a screen reader on`}
+          bar={<ReaderSwitch label={t`Screen reader`} />}
+        >
+          <ReaderPage
+            src={foundNothing && hero ? pageImage(bookLabel, hero.pageId, Math.round(width * 0.5)) : picture.srcFor(Math.round(width * 0.5))}
+            pictureOverlay={
+              <div className="absolute inset-x-[0.8em] bottom-[0.8em] flex items-start gap-[0.6em] rounded-[0.8em] bg-zinc-900/90 px-[0.9em] py-[0.7em] text-[0.95em] leading-[1.4] text-white shadow-[0_10px_24px_-12px_rgba(0,0,0,0.6)]">
+                <AudioLines aria-hidden className="mt-[0.15em] size-[1.1em] shrink-0 text-[color:color-mix(in_oklab,var(--nr-hex)_55%,white)]" strokeWidth={2.2} />
+                {done && caption ? (
+                  <span dir="auto" className="line-clamp-4">{caption.decorative ? <Trans>Skipped: marked as decorative</Trans> : t`“${caption.caption}”`}</span>
+                ) : (
+                  <span className="flex flex-col gap-[0.2em]">
+                    <span className="font-semibold">{t`“Image.”`}</span>
+                    <span className="text-white/70"><Trans>That is all it says until the run.</Trans></span>
+                  </span>
+                )}
+              </div>
+            }
+          >
+            <p dir="auto" className="line-clamp-[8] text-[1.3em] leading-[1.55] text-zinc-900">
+              {heroText}
+            </p>
+          </ReaderPage>
+        </ReaderDevice>
+      ),
+      aside: (
+        <ReaderAside title={<Trans>Readers who cannot see the picture hear what it shows.</Trans>}>
+          <Trans>Each picture gets a short description for {gradeLabel} grade. You can edit every one after the run.</Trans>
+        </ReaderAside>
+      ),
+    },
     itemRatio: PAGE_TILE_RATIO,
     tileKind: "page",
     restLabel: t`Pictures on the other ${plural(items.length, { one: "# page", other: "# pages" })}`,
@@ -161,18 +220,34 @@ export function CaptionsNrCanvas({
       <ThumbTile
         src={pageImage(bookLabel, item.pageId, thumb)}
         chip={t`p. ${item.pageNumber}`}
-        mark={where === "map" ? undefined : <RingMark />}
-        band={
-          where === "map" ? (
-            <Band>
-              <AudioLines className="size-[1.1em] shrink-0" strokeWidth={2.2} />
-              <Ghost />
-            </Band>
-          ) : undefined
-        }
+        mark={<RingMark />}
       />
     ),
   }
 
   return <NrCanvas model={model} concept={concept} />
+}
+
+/** Lab `runfocus`: the picture of an arrived page (its detail is fetched; the body is blank until it loads). */
+function FocusPicture({ bookLabel, pageId, thumb }: { bookLabel: string; pageId: string; thumb: number }) {
+  const picture = useHeroPicture(bookLabel, pageId)
+  return <MatBody src={picture.srcFor(thumb)} />
+}
+
+/** Lab `runfocus`: the real description of an arrived page's picture. */
+function FocusCaption({ bookLabel, pageId }: { bookLabel: string; pageId: string }) {
+  const picture = useHeroPicture(bookLabel, pageId)
+  const captions = picture.detail?.imageCaptioning?.captions ?? []
+  const caption = captions.find((entry) => entry.imageId === picture.imageId) ?? captions[0]
+  return (
+    <>
+      <FootLine className="font-semibold text-[color:var(--nr-ink)]">
+        <AudioLines className="size-[1.1em] shrink-0" strokeWidth={2.2} />
+        <Trans>Description</Trans>
+      </FootLine>
+      <p dir="auto" className="line-clamp-2 text-[0.9em] leading-[1.45] text-foreground">
+        {caption ? (caption.decorative ? <Trans>Marked as decorative</Trans> : caption.caption) : null}
+      </p>
+    </>
+  )
 }

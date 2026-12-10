@@ -21,10 +21,13 @@ export function PromptLiquidGuideDialog({
   promptName,
   content,
   className,
+  look = "toolbar",
 }: {
   promptName: string
   content: string
   className?: string
+  /** "dialog": the settings dialog's ghost "How templates work" button. */
+  look?: "toolbar" | "dialog"
 }) {
   const { t } = useLingui()
   const knownVariables = getKnownPromptVariables(promptName)
@@ -33,16 +36,26 @@ export function PromptLiquidGuideDialog({
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className={cn("h-8 px-2.5 text-xs", className)}
-          aria-label={t`Open Liquid guide`}
-        >
-          <BookOpen className="h-3.5 w-3.5" />
-          <Trans>Liquid guide</Trans>
-        </Button>
+        {look === "dialog" ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className={cn("h-9 rounded-lg px-3.5 text-[14px] font-medium", className)}
+          >
+            <Trans>How templates work</Trans>
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className={cn("h-8 px-2.5 text-xs", className)}
+            aria-label={t`Open Liquid guide`}
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            <Trans>Liquid guide</Trans>
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="flex max-h-[82vh] max-w-4xl flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="border-b px-6 py-4">

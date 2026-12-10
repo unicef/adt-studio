@@ -1,5 +1,4 @@
 import { useMemo } from "react"
-import { Languages } from "lucide-react"
 import { Plural, Trans, useLingui } from "@lingui/react/macro"
 import { cn } from "@/lib/utils"
 import { useKeptSections, type KeptSection } from "../../book-canvas/useKeptSections"
@@ -12,8 +11,11 @@ import { NrCanvas, type NrConcept } from "../NrCanvas"
 import { Ghost } from "../parts/Ghost"
 import { NrCount } from "../parts/Headline"
 import { Chip, NowTag } from "../parts/Tags"
-import { Band, TextTile } from "../parts/Tiles"
-import { pageImage, stageHex, RATIO, EM, TEXT_BOARD_RATIO, PictureTextBody, FootLine, isStorySection } from "./shared"
+import { TextTile } from "../parts/Tiles"
+import { pageImage, stageHex, RATIO, EM, TEXT_BOARD_RATIO, PictureTextBody, FootLine, isStorySection, useHeroPicture } from "./shared"
+import { Globe } from "lucide-react"
+import { useBook } from "@/hooks/use-books"
+import { ReaderAside, ReaderButton, ReaderDevice, ReaderMenu, ReaderPage } from "../parts/ReaderDevice"
 
 /** A language's own name ("Português", "Français"), with no dependency: `Intl.DisplayNames`. */
 export function nativeName(code: string): string {
@@ -95,6 +97,11 @@ export function LanguageNrCanvas({
     finishedCount: names.length,
   })
 
+  // Lab `nrart` showcase: the page on a tablet with the reader's language menu open.
+  const { data: book } = useBook(bookLabel)
+  const heroPicture = useHeroPicture(bookLabel, hero?.pageId)
+  const finished = run.phase === "finished"
+
   const model: NrStageModel<KeptSection> = {
     live,
     heroItem: hero,
@@ -151,6 +158,40 @@ export function LanguageNrCanvas({
     },
     items,
     count: kept.isPending ? null : items.length,
+    showcase: {
+      kind: "reader",
+      stage: ({ width, height }) => (
+        <ReaderDevice
+          width={width}
+          height={height}
+          title={book?.title || bookLabel}
+          note={hero && t`Page ${hero.pageNumber} of your book, as readers will see it`}
+          bar={<ReaderButton icon={<Globe />} label={source} open />}
+        >
+          <ReaderMenu
+            rows={[
+              { key: sourceLanguage, label: source, current: true },
+              ...(targets.length > 0 ? targets.map((code) => ({ key: code, label: nativeName(code) })) : [{ key: "pick", label: t`Pick languages on the left`, dashed: true }]),
+            ]}
+            foot={targets.length > 0 && !finished ? <Trans>Added when you run.</Trans> : undefined}
+          />
+          <ReaderPage picture={heroHasPicture && heroPicture.hasPicture !== false} src={heroPicture.srcFor(Math.round(width * 0.5))}>
+            <p dir="auto" className="line-clamp-[8] text-[1.3em] leading-[1.55] text-zinc-900">
+              {hero?.textPreview}
+            </p>
+          </ReaderPage>
+        </ReaderDevice>
+      ),
+      aside: (
+        <ReaderAside title={<Trans>Readers pick their language at the top of every page.</Trans>}>
+          {targets.length > 0 ? (
+            <Trans>The text goes into {languages}. You check each translation after the run.</Trans>
+          ) : (
+            <Trans>Pick the languages on the left.</Trans>
+          )}
+        </ReaderAside>
+      ),
+    },
     itemRatio: TEXT_BOARD_RATIO,
     tileKind: "text",
     restLabel: t`The rest of the text · ${items.length} more`,
@@ -158,16 +199,8 @@ export function LanguageNrCanvas({
       <TextTile
         text={item.textPreview}
         chip={t`p. ${item.pageNumber}`}
-        lines={where === "fill" ? 2 : where === "map" ? 4 : 3}
+        lines={3}
         mark={codes ? <Chip dashed>{codes}</Chip> : undefined}
-        band={
-          where === "map" ? (
-            <Band>
-              <Languages className="size-[1.1em] shrink-0" strokeWidth={2.2} />
-              <Ghost />
-            </Band>
-          ) : undefined
-        }
       />
     ),
   }

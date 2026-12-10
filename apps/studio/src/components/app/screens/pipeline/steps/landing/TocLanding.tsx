@@ -18,8 +18,6 @@ import { useApiKey } from "@/hooks/use-api-key"
 import { usePersistConfig } from "@/hooks/use-persist-config"
 import { prefersReducedMotion } from "@/lib/utils"
 import type { TocModeKey } from "@/components/pipeline/stages/toc/components/TocPreview"
-import { useVariant } from "@/components/app/lab/variants"
-import { TocCanvas } from "./book-canvas/TocCanvas"
 import { TocNrCanvas } from "./nr-canvas/stages/Toc"
 import { TocModeVisual } from "@/components/pipeline/stages/toc/components/TocModeVisual"
 
@@ -37,8 +35,6 @@ export function TocLanding({ bookLabel, beforeRun }: { bookLabel: string; before
   ])
 
   const [tocMode, setTocMode] = useState<TocModeKey>("extract")
-  const pagesWall = useVariant("nrwall") === "pages"
-  const nrcanvas = useVariant("nrcanvas")
 
   useEffect(() => {
     if (!activeConfigData) return
@@ -81,7 +77,7 @@ export function TocLanding({ bookLabel, beforeRun }: { bookLabel: string; before
   return (
     <StepLandingShell
       title={<Trans>Table of contents</Trans>}
-      description={<Trans>Build a contents list that lets readers jump to any part of the book. Use the book's own headings, or let AI write a short title for each part.</Trans>}
+      description={<Trans>Use the book's headings, or let AI write the titles.</Trans>}
       notice={status.hasError ? <RunErrorNotice label={bookLabel} stage="toc" /> : undefined}
       beforeRun={beforeRun}
       bookLabel={bookLabel}
@@ -96,11 +92,7 @@ export function TocLanding({ bookLabel, beforeRun }: { bookLabel: string; before
       rerunLabel={<Trans>Re-run</Trans>}
       onRun={handleRun}
       canvas={
-        nrcanvas === "current" ? (
-          <TocCanvas bookLabel={bookLabel} dynamic={tocMode === "dynamic"} pagesWall={pagesWall} />
-        ) : (
-          <TocNrCanvas bookLabel={bookLabel} concept={nrcanvas} dynamic={tocMode === "dynamic"} />
-        )
+        <TocNrCanvas bookLabel={bookLabel} concept="a" dynamic={tocMode === "dynamic"} />
       }
     >
 

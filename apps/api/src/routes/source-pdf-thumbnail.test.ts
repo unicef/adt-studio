@@ -112,3 +112,22 @@ describe("GET /books/:label/source-pdf/pages/:page/thumbnail", () => {
     expect(after.headers.get("ETag")).not.toBe(oldTag)
   })
 })
+
+describe("GET /books/:label/source-pdf/pages/:page/layout", () => {
+  it("returns the page's ratio and its (here empty) blocks", async () => {
+    const app = createBookRoutes(tmpDir)
+    const res = await app.request("/books/book/source-pdf/pages/2/layout")
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { page: number; ratio: number; blocks: unknown[] }
+    expect(body.page).toBe(2)
+    expect(body.ratio).toBeCloseTo(200 / 300)
+    expect(body.blocks).toEqual([])
+  })
+
+  it("rejects an invalid page and answers 404 past the end or without a PDF", async () => {
+    const app = createBookRoutes(tmpDir)
+    expect((await app.request("/books/book/source-pdf/pages/0/layout")).status).toBe(400)
+    expect((await app.request("/books/book/source-pdf/pages/3/layout")).status).toBe(404)
+    expect((await app.request("/books/missing/source-pdf/pages/1/layout")).status).toBe(404)
+  })
+})

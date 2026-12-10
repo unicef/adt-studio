@@ -65,16 +65,16 @@ export interface RailLayout {
   closeOverlay: () => void
 }
 
-export function useRailLayout(mode: "a" | "b"): RailLayout {
+export function useRailLayout(): RailLayout {
   const viewport = useViewportWidth()
   const tier = railTier(viewport)
   const [stored, setStored] = widthStore.use()
   const [open, setOpen] = useRailOpen()
   const overlayOn = useSyncExternalStore(subscribeOverlay, () => overlay, () => false)
-  const width = mode === "a" && stored != null ? clampRailWidth(stored) : tier.width
+  const width = stored != null ? clampRailWidth(stored) : tier.width
   const narrow = viewport < STRIP_BELOW
-  const forced = mode === "a" && narrow
-  const mini = mode === "a" && (!open || narrow)
+  const forced = narrow
+  const mini = !open || narrow
 
   const setWidth = useCallback(
     (next: number) => {
@@ -108,7 +108,7 @@ export function useRailLayout(mode: "a" | "b"): RailLayout {
     mini,
     forced,
     overlay: mini && overlayOn,
-    shown: mode === "a" ? (mini ? MINI_WIDTH : width) : open ? width : 0,
+    shown: mini ? MINI_WIDTH : width,
     setWidth,
     resetWidth,
     collapse,

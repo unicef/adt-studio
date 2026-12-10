@@ -1,9 +1,10 @@
 import { Trans, useLingui } from "@lingui/react/macro"
+import { FOCUS_RING_CLASSES } from "@/components/ui/segmented-control"
 import { cn } from "@/lib/utils"
 import { ImagesVersionPicker } from "./ImagesVersionPicker"
 import type { PageDetailData } from "./usePageDetailData"
 
-const PICKER_TRIGGER = cn("h-6 gap-1 rounded-md border bg-card px-1.5 text-[11.5px]! font-semibold! text-foreground hover:bg-muted")
+const PICKER_TRIGGER = cn("h-6 gap-1 rounded-md border bg-card px-1.5 text-[11.5px]! font-semibold! text-foreground hover:bg-muted", FOCUS_RING_CLASSES)
 
 export function ImagesVersion({ label, pageId, data, compact = false }: { label: string; pageId: string; data: PageDetailData; compact?: boolean }) {
   const { t } = useLingui()

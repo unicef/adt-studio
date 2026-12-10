@@ -9,3 +9,13 @@ export function useSourcePdfInfo(label: string) {
     staleTime: Infinity,
   })
 }
+
+/** Layout queries for several source PDF pages (Extract's not-run mark-up picks one of them). */
+export function sourcePdfLayoutQuery(label: string, page: number) {
+  return {
+    queryKey: ["books", label, "source-pdf-layout", page] as const,
+    queryFn: () => api.getSourcePdfLayout(label, page),
+    enabled: !!label && page > 0,
+    staleTime: Infinity,
+  }
+}

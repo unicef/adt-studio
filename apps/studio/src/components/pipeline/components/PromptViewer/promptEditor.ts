@@ -4,8 +4,12 @@ export const PROMPT_EDITOR_LANGUAGE = "adt-liquid"
 export const PROMPT_EDITOR_THEME_LIGHT = "adt-studio-light"
 export const PROMPT_EDITOR_THEME_DARK = "adt-studio-dark"
 
-export function promptEditorTheme(isDark: boolean) {
-  return isDark ? PROMPT_EDITOR_THEME_DARK : PROMPT_EDITOR_THEME_LIGHT
+/** Light theme on a grey (muted) ground, for the settings dialog's instruction editor. */
+export const PROMPT_EDITOR_THEME_LIGHT_MUTED = "adt-studio-light-muted"
+
+export function promptEditorTheme(isDark: boolean, muted = false) {
+  if (isDark) return PROMPT_EDITOR_THEME_DARK
+  return muted ? PROMPT_EDITOR_THEME_LIGHT_MUTED : PROMPT_EDITOR_THEME_LIGHT
 }
 
 export const PROMPT_EDITOR_OPTIONS = {
@@ -101,6 +105,35 @@ export const configurePromptEditor: BeforeMount = (monaco) => {
       "editorLineNumber.foreground": "#94a3b8",
       "editorLineNumber.activeForeground": "#0f766e",
       "editorGutter.background": "#ffffff",
+      "editorIndentGuide.background1": "#e5e7eb",
+      "editorIndentGuide.activeBackground1": "#cbd5e1",
+      "scrollbarSlider.background": "#cbd5e166",
+      "scrollbarSlider.hoverBackground": "#94a3b880",
+      "scrollbarSlider.activeBackground": "#64748b99",
+    },
+  })
+
+  const MUTED = "#f5f5f5"
+  monaco.editor.defineTheme(PROMPT_EDITOR_THEME_LIGHT_MUTED, {
+    base: "vs",
+    inherit: true,
+    rules: [
+      { token: "comment", foreground: "64748b", fontStyle: "italic" },
+      { token: "keyword", foreground: "7c3aed" },
+      { token: "operator", foreground: "0f766e" },
+      { token: "string", foreground: "b45309" },
+      { token: "variable", foreground: "2563eb" },
+    ],
+    colors: {
+      "editor.background": MUTED,
+      "editor.foreground": "#111827",
+      "editor.lineHighlightBackground": "#ededed",
+      "editor.selectionBackground": "#ccfbf1",
+      "editor.inactiveSelectionBackground": "#e2e8f0",
+      "editorCursor.foreground": "#0f766e",
+      "editorLineNumber.foreground": "#94a3b8",
+      "editorLineNumber.activeForeground": "#0f766e",
+      "editorGutter.background": MUTED,
       "editorIndentGuide.background1": "#e5e7eb",
       "editorIndentGuide.activeBackground1": "#cbd5e1",
       "scrollbarSlider.background": "#cbd5e166",

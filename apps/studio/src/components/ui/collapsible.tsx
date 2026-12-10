@@ -10,10 +10,13 @@ export function Collapsible({
   shown,
   className,
   children,
+  id,
 }: {
   shown: boolean
   className?: string
   children: ReactNode
+  /** For the trigger's `aria-controls`. */
+  id?: string
 }) {
   return (
     <div
@@ -22,7 +25,10 @@ export function Collapsible({
         shown ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
         className,
       )}
+      id={id}
       aria-hidden={!shown}
+      // Closed content stays mounted for the animation but leaves the tab order and the accessibility tree.
+      inert={!shown}
     >
       <div className="min-h-0 overflow-hidden">{children}</div>
     </div>

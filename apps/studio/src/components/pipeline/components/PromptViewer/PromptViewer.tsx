@@ -33,6 +33,8 @@ import type { PromptViewerProps } from "./types"
 import { useEffectiveDefaultModel } from "@/hooks/use-effective-default-model"
 import { useIsDarkMode } from "@/hooks/use-dark-mode"
 import { useEffectiveBasePromptModel } from "@/hooks/use-effective-base-prompt-model"
+import { useRestoreDefaults } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/dialogContext"
+import { cn } from "@/lib/utils"
 
 export function PromptViewer({
   promptName,
@@ -50,6 +52,8 @@ export function PromptViewer({
   enabled = true,
   hideModel = false,
   readOnly = false,
+  variant = "page",
+  modelReadOnly = false,
 }: PromptViewerProps) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
@@ -145,6 +149,16 @@ export function PromptViewer({
     ])
   }
 
+  useRestoreDefaults(
+    `prompt:${promptName}`,
+    variant === "dialog" && hasBookPromptOverride && !readOnly
+      ? {
+          description: t`This AI instruction goes back to the default text. The old text stays in Versions.`,
+          run: resetBookPrompt,
+        }
+      : null,
+  )
+
   const editorBody = isLoading ? (
     <div className="p-4 text-sm text-muted-foreground">
       <Trans>Loading prompt...</Trans>
@@ -153,7 +167,7 @@ export function PromptViewer({
     <Editor
       value={displayContent}
       language={PROMPT_EDITOR_LANGUAGE}
-      theme={promptEditorTheme(isDark)}
+      theme={promptEditorTheme(isDark, variant === "dialog")}
       beforeMount={configurePromptEditor}
       height="100%"
       width="100%"
@@ -168,6 +182,114 @@ export function PromptViewer({
       <Trans>Prompt template not found.</Trans>
     </div>
   )
+
+  if (variant === "dialog") {
+    return (
+      <div className="flex h-full min-h-0 w-full flex-col gap-6">
+        <div className="flex shrink-0 items-end gap-3">
+          {!hideModel && (
+            <div className="flex w-[260px] flex-col gap-1.5">
+              <Label className="text-[13px] font-medium">{t`AI model`}</Label>
+              <ModelSelect
+                value={model ?? ""}
+                onChange={handleModelChange}
+                placeholder={resolvedModelPlaceholder}
+                groups={modelGroups}
+                disabled={modelReadOnly}
+                className="w-full"
+                inputClassName="h-9 rounded-lg text-[14px]"
+              />
+            </div>
+          )}
+          {!hideModel && onMaxRetriesChange && (
+            <div className="flex w-[88px] flex-col gap-1.5">
+              <Label htmlFor={`attempts-${promptName}`} className="text-[13px] font-medium">{t`Attempts`}</Label>
+              <Input
+                id={`attempts-${promptName}`}
+                type="number"
+                min={0}
+                value={maxRetries ?? ""}
+                onChange={(e) => onMaxRetriesChange(e.target.value)}
+                placeholder={String(DEFAULT_LLM_MAX_RETRIES)}
+                disabled={modelReadOnly}
+                className="h-9 rounded-lg text-[14px] md:text-[14px]"
+              />
+            </div>
+          )}
+          {!hideModel && isUsingModelFallback && expectedModelPromptName && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Badge
+                  variant="outline"
+                  className="mb-2 h-6 cursor-help border-amber-200 bg-amber-50 px-2 text-[11px] font-medium text-amber-800 hover:bg-amber-50"
+                >
+                  <Trans>Using fallback</Trans>
+                </Badge>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" align="start" sideOffset={6} variant="light" className="block max-w-[320px] space-y-1.5 p-3 text-left">
+                <p className="text-xs font-medium text-foreground">
+                  <Trans>Model-specific prompt not found</Trans>
+                </p>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  <Trans>
+                    This model is using the base prompt because {expectedModelPromptName} does not exist yet. Saving changes while this model is selected will create a prompt variant for it.
+                  </Trans>
+                </p>
+              </TooltipContent>
+            </Tooltip>
+          )}
+          <div className="min-w-0 flex-1" />
+          {bookLabel && (
+            <Button
+              type="button"
+              variant={isHistoryOpen ? "secondary" : "outline"}
+              className="h-9 rounded-lg px-3.5 text-[14px] font-medium"
+              aria-pressed={isHistoryOpen}
+              onClick={() => setIsHistoryOpen((isOpen) => !isOpen)}
+            >
+              <Trans>Versions</Trans>
+            </Button>
+          )}
+          <PromptLiquidGuideDialog promptName={promptName} content={displayContent} look="dialog" />
+        </div>
+
+        <div
+          className={cn(
+            "min-h-0 flex-1 overflow-hidden rounded-[10px] border bg-muted pt-2",
+          )}
+        >
+          {bookLabel && isHistoryOpen ? (
+            <ResizablePanelGroup
+              orientation="horizontal"
+              defaultLayout={{ promptEditorBody: 55, promptVersions: 45 }}
+              className="min-h-0"
+            >
+              <ResizablePanel id="promptEditorBody" defaultSize="55%" minSize="320px">
+                {editorBody}
+              </ResizablePanel>
+              <ResizableHandle withHandle />
+              <ResizablePanel id="promptVersions" defaultSize="45%" minSize="300px" maxSize="65%">
+                <div className="h-full bg-background">
+                  <PromptVersionHistory
+                    promptName={promptName}
+                    bookLabel={bookLabel}
+                    modelId={promptModelId}
+                    currentContent={currentContent}
+                    editedContent={displayContent}
+                    disabled={isLoading || promptData?.content == null}
+                    hasUnsavedChanges={hasUnsavedPromptDraft}
+                    onCurrentVersionChanged={handleCurrentVersionChanged}
+                  />
+                </div>
+              </ResizablePanel>
+            </ResizablePanelGroup>
+          ) : (
+            editorBody
+          )}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="flex h-full min-h-0 w-full max-w-none flex-col gap-3 p-4">

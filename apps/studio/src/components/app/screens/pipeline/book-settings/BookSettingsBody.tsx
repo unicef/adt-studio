@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router"
 import { Trans } from "@lingui/react/macro"
 import { KeyRound } from "lucide-react"
 import type { BookDetail } from "@/api/client"
-import { StoryboardSettings } from "@/components/pipeline/stages/storyboard/StoryboardSettings"
 import { BookModelSettings } from "@/components/pipeline/stages/book/BookModelSettings"
 import { ScreenFallback } from "@/components/app/ui/ScreenFallback"
 import { SETTINGS_PATHS } from "@/components/app/screens/settings/nav"
@@ -13,7 +12,6 @@ import {
   SettingsLead,
 } from "@/components/app/screens/settings/ui"
 import { BookInfoSection } from "./BookInfoSection"
-import { bookSettingsScope } from "./sections"
 
 export interface BookSettingsBodyProps {
   label: string
@@ -23,10 +21,6 @@ export interface BookSettingsBodyProps {
 }
 
 export function BookSettingsBody({ label, book, bookError, section }: BookSettingsBodyProps) {
-  if (bookSettingsScope(section) === "storyboard") {
-    return <StoryboardSettings bookLabel={label} tab={section} />
-  }
-
   if (section === "api-keys") return <ApiKeysSection />
 
   if (section === "models") {

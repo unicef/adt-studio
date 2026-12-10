@@ -1,5 +1,6 @@
 import fs from "node:fs"
 import { openPdfPageRenderer, type PdfPageRenderer } from "@adt/pdf"
+import type { SourcePdfPageLayout } from "@adt/types"
 
 const MAX_OPEN_PDFS = 2
 const DEFAULT_LIMITS = { maxCacheBytes: 32 * 1024 * 1024, idleCloseMs: 60_000 }
@@ -98,9 +99,27 @@ export function renderSourcePdfThumbnail(
   return { jpeg, etag }
 }
 
+const LAYOUT_CACHE_MAX = 400
+const layouts = new Map<string, SourcePdfPageLayout>()
+
+/** Where text and pictures sit on one source PDF page (Extract's not-run mark-up). Cached per file version. */
+export function sourcePdfPageLayout(pdfPath: string, pageNumber: number): SourcePdfPageLayout {
+  const { mtimeMs } = fs.statSync(pdfPath)
+  const key = `${pdfPath}|${Math.round(mtimeMs)}|${pageNumber}`
+  const cached = layouts.get(key)
+  if (cached) return cached
+  const renderer = rendererFor(pdfPath, mtimeMs)
+  if (pageNumber > renderer.pageCount) throw new RangeError(`Page ${pageNumber} is out of range`)
+  const layout = renderer.layout(pageNumber)
+  layouts.set(key, layout)
+  if (layouts.size > LAYOUT_CACHE_MAX) layouts.delete(layouts.keys().next().value as string)
+  return layout
+}
+
 export function clearSourcePdfThumbnails(): void {
   for (const pdfPath of [...openPdfs.keys()]) closePdf(pdfPath)
   thumbnails.clear()
+  layouts.clear()
   cachedBytes = 0
 }
 

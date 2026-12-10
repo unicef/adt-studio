@@ -28,7 +28,9 @@ export function VariantBar() {
 function LabChrome() {
   useLabDeepLink()
   const [showcase, setShowcase] = useState(() => new URLSearchParams(window.location.search).has(DOCK_SHOW_PARAM))
-  if (IN_LAB_FRAME) return null
+  // Lab-frame previews embedded in the /lab page stay bare; a lab link opened in its own tab keeps the picker
+  // (its choices live only in that tab). `?toolbar=0` still hides it for screenshots.
+  if (IN_LAB_FRAME && window.self !== window.top) return null
   if (showcase)
     return (
       <DockShowcase

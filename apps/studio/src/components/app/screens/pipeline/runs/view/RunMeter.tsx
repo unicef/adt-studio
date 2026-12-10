@@ -11,7 +11,7 @@ import { countText } from "./stepCopy"
 import { useRunMilestones } from "./useRunMilestones"
 import type { RunProgress } from "./useRunProgress"
 
-export type RunMeterShape = "slot" | "row" | "card"
+export type RunMeterShape = "slot" | "row"
 
 const CANCEL =
   "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-red-500/60 px-3 text-[12.5px] font-medium text-red-700 transition-colors hover:bg-red-500/10 disabled:cursor-default disabled:opacity-60 dark:text-red-300"
@@ -25,9 +25,8 @@ function Dot({ queued }: { queued: boolean }) {
 }
 
 /**
- * The one progress element of a running stage (running-states spec §2.1), in three shapes: `slot` (the
- * Spotlight run slot, 88 px), `row` (the 52 px status row of results screens) and `card` (the Fill-in
- * aside on wide screens). Owns the progressbar, the polite live region and the focus target; Cancel is
+ * The one progress element of a running stage (running-states spec §2.1), in two shapes: `slot` (the
+ * Spotlight run slot, 88 px) and `row` (the 52 px status row of results screens). Owns the progressbar, the polite live region and the focus target; Cancel is
  * never the first focus, so a second Enter cannot stop the run.
  */
 export function RunMeter({
@@ -37,7 +36,6 @@ export function RunMeter({
   onCancel,
   hint,
   autoFocus = false,
-  aside,
 }: {
   label: string
   progress: RunProgress
@@ -46,8 +44,6 @@ export function RunMeter({
   /** Line 3 hint (defaults to the generic "usually a few minutes" line). */
   hint?: ReactNode
   autoFocus?: boolean
-  /** Card shape: extra content under the step list ("While you wait"). */
-  aside?: ReactNode
 }) {
   const { t, i18n } = useLingui()
   const nav = usePipelineNavigation(label)
@@ -139,34 +135,6 @@ export function RunMeter({
         </span>
         {failed}
         {action}
-        {live}
-      </div>
-    )
-
-  if (shape === "card")
-    return (
-      <div ref={groupRef} data-run-meter="" role="group" aria-label={title} tabIndex={-1} style={style} className="flex flex-col gap-3 rounded-2xl border bg-card p-5 outline-none">
-        <span className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
-          <Dot queued={queued} />
-          <span className="truncate">{title}</span>
-        </span>
-        {hasCount ? (
-          <p className="font-semibold tracking-tight text-foreground tabular-nums">
-            <span className="text-[34px] leading-none">{t`${progress.done ?? 0} of ${progress.total ?? 0}`}</span>
-          </p>
-        ) : (
-          <p className="text-[14px] text-muted-foreground">{stepText}</p>
-        )}
-        {bar}
-        <p className="text-[12.5px] leading-snug text-muted-foreground">
-          {stepText && hasCount && `${stepText} · `}
-          {hintText}
-        </p>
-        <div className="flex items-center justify-between gap-2">
-          {failed}
-          {action}
-        </div>
-        {aside}
         {live}
       </div>
     )

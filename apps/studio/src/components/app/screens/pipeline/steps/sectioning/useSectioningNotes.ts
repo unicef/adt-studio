@@ -32,8 +32,8 @@ export function useSectioningNotes({
       ? {
           id: "dropped",
           icon: EyeOff,
-          title: t`${plural(droppedCount, { one: "# section dropped", other: "# sections dropped" })}`,
-          body: t`Dropped sections stay in the book but won't reach readers. Open a page to see which parts were left out.`,
+          title: t`${plural(droppedCount, { one: "# part left out", other: "# parts left out" })}`,
+          body: t`${plural(droppedCount, { one: "# part is left out of the book. It stays in your project and you can put it back.", other: "# parts are left out of the book. They stay in your project and you can put them back." })}`,
           actions: firstPruned ? [{ label: t`Open page ${firstPruned.pageNumber}`, onClick: () => onOpenPage(firstPruned.pageId) }] : undefined,
         }
       : null
@@ -54,7 +54,7 @@ export function useSectioningNotes({
       ? {
           id: "empty",
           icon: FileQuestion,
-          title: t`${plural(emptyPages.length, { one: "# page has no sections", other: "# pages have no sections" })}`,
+          title: t`${plural(emptyPages.length, { one: "# page has no parts", other: "# pages have no parts" })}`,
           body: t`Sectioning found nothing to group on them. Open one to check it, or re-run Sectioning.`,
           actions: firstEmpty ? [{ label: t`Open page ${firstEmpty.pageNumber}`, onClick: () => onOpenPage(firstEmpty.pageId) }] : undefined,
         }

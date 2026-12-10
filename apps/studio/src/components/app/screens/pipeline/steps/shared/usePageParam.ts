@@ -8,29 +8,30 @@ export interface PageParam {
   closeDetail: () => void
 }
 
-export function usePageParam(label: string, slug: string): PageParam {
+export function usePageParam(label: string, slug: string, { viewTransition = true }: { viewTransition?: boolean } = {}): PageParam {
   const search = useSearch({ strict: false })
   const navigate = useNavigate()
 
   const pageParam = typeof search.page === "string" && search.page ? search.page : null
 
   const go = useCallback(
-    (page: string | null, replace: boolean, viewTransition = false) => {
+    (page: string | null, replace: boolean, transition = false) => {
       void navigate({
         to: "/pipeline/$label/$step",
         params: { label, step: slug },
         search: (prev) => ({ ...prev, page: page ?? undefined }),
         replace,
-        viewTransition,
+        viewTransition: transition,
       })
     },
     [navigate, label, slug],
   )
 
   const detailOpen = pageParam !== null
-  const openPage = useCallback((pageId: string) => go(pageId, false, !detailOpen), [go, detailOpen])
+  // A page panel (Old grid+ panel / split) slides in over the grid that stays: no view transition.
+  const openPage = useCallback((pageId: string) => go(pageId, false, viewTransition && !detailOpen), [go, detailOpen, viewTransition])
   const stepPage = useCallback((pageId: string) => go(pageId, true), [go])
-  const closeDetail = useCallback(() => go(null, false, true), [go])
+  const closeDetail = useCallback(() => go(null, false, viewTransition), [go, viewTransition])
 
   return { pageParam, openPage, stepPage, closeDetail }
 }
@@ -44,6 +45,12 @@ export function useDetailFocus(pageParam: string | null) {
       frame = requestAnimationFrame(() => {
         // Lab left rail: a page opened from the rail's arrow keys keeps the focus in the rail (left-rail §2.8).
         if (document.activeElement?.closest("nav[data-rail-form], [data-rail-handle]")) return
+        // Old grid+ panel / split: the page panel takes the focus, unless it already holds it (← / → inside it).
+        const panel = document.querySelector<HTMLElement>("[data-page-panel]")
+        if (panel) {
+          if (!panel.contains(document.activeElement)) panel.focus({ preventScroll: true })
+          return
+        }
         document.querySelector<HTMLElement>("[data-step-heading]")?.focus({ preventScroll: true })
       })
     } else if (lastOpened.current) {
@@ -54,6 +61,12 @@ export function useDetailFocus(pageParam: string | null) {
         const card = document.querySelector<HTMLElement>(`[data-page-card="${CSS.escape(pageId)}"]`)
         if (!card) {
           document.querySelector<HTMLElement>("[data-step-heading]")?.focus({ preventScroll: true })
+          return
+        }
+        // Old grid+ keeps its own scroll (the grid stayed under the panel, or was put back where it was).
+        if (card.closest("[data-oldgrid]")) {
+          const focusable = card.matches("button") ? card : card.querySelector<HTMLElement>("[data-card-open]")
+          ;(focusable ?? card).focus({ preventScroll: true })
           return
         }
         card.scrollIntoView({ block: "center" })

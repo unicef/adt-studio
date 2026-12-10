@@ -1,8 +1,10 @@
-import { useMemo } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
 import { BookOpen, FileSearch, RotateCcw, ScanText, SkipForward, Sparkles, TriangleAlert } from "lucide-react"
+import { pageQueryMatcher } from "./shared/list/pageJump"
+import { Button } from "@/components/ui/button"
 import { usePages } from "@/hooks/use-pages"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useSourcePdfInfo } from "@/hooks/use-source-pdf-info"
@@ -10,38 +12,43 @@ import { useBookConfig } from "@/hooks/use-book-config"
 import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb"
 import { expectedRunRatio, usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import { countGroups } from "@/components/app/screens/pipeline/shared/groupPages"
-import { nextStepFolds, useNextStep } from "@/components/app/screens/pipeline/shared/useNextStep"
-import { NextStepCardView } from "@/components/app/screens/pipeline/chrome/NextStepCard"
+import { useNextStep } from "@/components/app/screens/pipeline/shared/useNextStep"
 import { useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { useExtractRun } from "@/components/app/screens/pipeline/runs/useExtractRun"
 import { useStageRerun } from "@/components/app/screens/pipeline/runs/useStageRerun"
 import { useRerunConfirm } from "@/components/app/screens/pipeline/runs/useRerunConfirm"
 import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useRunViewPick } from "./shared/StepShell"
-import { StepBody, StepRail, STEP_FILL_VIEWPORT_CLASSNAME } from "./shared/ui"
+import { StepRail, STEP_FILL_VIEWPORT_CLASSNAME } from "./shared/ui"
 import { usePageNav } from "./shared/usePageNav"
-import { ExtractPageDetail } from "./extract/page-detail/ExtractPageDetail"
+import { usePageParam } from "./shared/usePageParam"
 import { ExtractPageGrid } from "./extract/ExtractPageGrid"
 import { progressCounts } from "@/components/app/screens/pipeline/runs/LiveRunPanel"
-import { RunStatusSlot } from "@/components/app/screens/pipeline/runs/view/StatusRow"
-import { ExtractRunBanner } from "./extract/ExtractRunBanner"
-import { StageOutcomeRow, useOutcomeView } from "@/components/app/screens/pipeline/outcome/StageOutcomeRow"
+import { useStatusRow } from "@/components/app/screens/pipeline/runs/view/StatusRow"
+import { StageOutcomeRow } from "@/components/app/screens/pipeline/outcome/StageOutcomeRow"
 import { ExtractHeaderActions } from "./extract/ExtractHeaderActions"
 import { useSpreadReview } from "./extract/useSpreadReview"
 import { pruneTotals, useFilteredImages } from "./extract/prune-review/useFilteredImages"
 import { useLeftOutReview, useLeftOutVariants } from "./extract/prune-review/useLeftOutReview"
-import { LeftOutProvider } from "./extract/prune-review/LeftOutContext"
-import { useVariant } from "@/components/app/lab/variants"
 import type { StepProps } from "./shared/types"
 import type { StepNote } from "./shared/notes/NoteRow"
-import { NotesStrip } from "./shared/notes/NotesStrip"
 import { useStageProblem } from "./shared/problems/useStageProblem"
-import { FoldedProblem, type ProblemRetry } from "./shared/problems/FoldedProblem"
+import type { ProblemRetry } from "./shared/problems/FoldedProblem"
 import { largeRailThumbClass } from "./shared/rail/railThumb"
 import { ProblemNotice } from "./shared/problems/ProblemNotice"
-import { ExtractResults } from "./extract/results/ExtractResults"
-import { ExtractSetup } from "./setup/extract/ExtractSetup"
-import { SetupGuide } from "./setup/guide/SetupGuide"
-import { useResultsView } from "./shared/results/useResultsView"
+import { cardSizeStore } from "./shared/oldgrid/cardSize"
+import { OLDGRID_VIEWPORT } from "./shared/oldgrid/layout"
+import { jumpToCard } from "./shared/oldgrid/jumpToCard"
+import { useNoteShownPage } from "./shared/oldgrid/pageOpen"
+import { NoPagesMatch, OldGridHeading, OldGridScreen } from "./shared/oldgrid/OldGridScreen"
+import { OldGridStatusLine } from "./shared/oldgrid/OldGridStatusLine"
+import { OldGridToolbar } from "./shared/oldgrid/OldGridToolbar"
+import { ExtractPageView } from "./extract/page-view/ExtractPageView"
+import { useCheckScope } from "./shared/page-view/useCheckScope"
+import type { CheckNav } from "./shared/page-view/checkNav"
+import { scopeRailEntries } from "./shared/page-view/scopeRail"
+import type { RailEntry } from "./shared/ui"
+
+type ExtractFilter = "all" | "look" | "left-out" | "scanned"
 
 export function ExtractStep(props: StepProps) {
   const { label, plugin, pages } = props
@@ -53,14 +60,12 @@ export function ExtractStep(props: StepProps) {
   const extractRun = useExtractRun(label)
   const retry = useRerunConfirm("extract", useStageRerun(label, "extract"))
   const pagesQuery = usePages(label)
-  const {
-    selected: selectedPage,
-    prevId: prevPageId,
-    nextId: nextPageId,
-    open: openPage,
-    step: stepPage,
-    close: closeDetail,
-  } = usePageNav({ label, slug: plugin.slug, pages })
+  // A page click opens the full page view (user, 3 Dec); Back returns to the grid where you left it.
+  const { pageParam, openPage, stepPage, closeDetail } = usePageParam(label, plugin.slug, { viewTransition: true })
+  const openPageId = pageParam && pages.some((page) => page.pageId === pageParam) ? pageParam : null
+  const [filter, setFilter] = useState<ExtractFilter>("all")
+  const [search, setSearch] = useState("")
+  const [cardSize] = cardSizeStore.use()
 
   const hasPages = pages.length > 0
   const warnCount = useMemo(
@@ -147,7 +152,7 @@ export function ExtractStep(props: StepProps) {
   const leftOutData = useFilteredImages(label, pages, {
     enabled: !extract.isActive,
     blocked: extract.isActive || sectioningState === "running" || sectioningState === "queued",
-    focusPageId: selectedPage?.pageId ?? null,
+    focusPageId: openPageId,
   })
   const leftOut = useLeftOutReview({
     label,
@@ -156,7 +161,7 @@ export function ExtractStep(props: StepProps) {
     totals: pruneTotals(pages),
     data: leftOutData,
     variants: leftOutVariants,
-    pageId: selectedPage?.pageId ?? null,
+    pageId: openPageId,
     openPage,
     stepPage,
     closeDetail,
@@ -181,12 +186,50 @@ export function ExtractStep(props: StepProps) {
           onReview: reviewSpreads,
         }
       : null
-  const failedPageIds = new Set(problem?.level === "partial" ? problem.pages.map((page) => page.pageId) : [])
+  const failedPageIds = useMemo(() => new Set(problem?.level === "partial" ? problem.pages.map((page) => page.pageId) : []), [problem])
   const retryAction: ProblemRetry = { run: retry.request, canRun: retry.canRun, reason: retry.disabledReason }
   const next = useNextStep(label, plugin.slug, { partial })
-  // Lab `failview` a/b: the outcome is in the status row; today's banner and folded notice step aside.
-  const outcomeView = useOutcomeView()
-  const foldProblem = !outcomeView && nextStepFolds(next) && partial
+  const runRow = useStatusRow(label, plugin.slug, extract)
+
+  // Old grid+: "Needs a look" = left-out pictures still open for review, or a page the last run couldn't finish.
+  const needsLook = useMemo(() => new Set([...leftOut.needsLook, ...failedPageIds]), [leftOut.needsLook, failedPageIds])
+  const withLeftOut = useMemo(() => pages.filter((page) => (page.filteredImageCount ?? 0) > 0), [pages])
+  const scanned = useMemo(() => pages.filter((page) => !!page.extractionWarning), [pages])
+  const keptPictures = useMemo(() => pages.reduce((sum, page) => sum + (page.keptImageCount ?? page.imageCount), 0), [pages])
+  const leftOutPictures = useMemo(() => pages.reduce((sum, page) => sum + (page.filteredImageCount ?? 0), 0), [pages])
+  const query = search.trim()
+  const shown = useMemo(() => {
+    const found = pageQueryMatcher(pages, query, (page) => page.textPreview ?? "")
+    return pages.filter(
+        (page) =>
+          (filter === "all" ||
+            (filter === "look" ? needsLook.has(page.pageId) : filter === "left-out" ? (page.filteredImageCount ?? 0) > 0 : !!page.extractionWarning)) &&
+          found(page),
+    )
+  }, [pages, filter, needsLook, query])
+  // The page view's "To check" scope (URL `?scope=look`, frozen list).
+  const backToCheckGrid = useCallback(() => setFilter("look"), [])
+  const scope = useCheckScope({
+    label,
+    slug: plugin.slug,
+    pages,
+    needsLook,
+    ready: leftOut.check.ready,
+    pageId: openPageId,
+    onBackToGrid: backToCheckGrid,
+  })
+  const clearFilters = () => {
+    setFilter("all")
+    setSearch("")
+  }
+  // ← / → and the header's arrows walk the scope: the frozen "To check" list, or every page.
+  const {
+    selected: selectedPage,
+    prevId: prevPageId,
+    nextId: nextPageId,
+    close: closeShownPage,
+  } = usePageNav({ label, slug: plugin.slug, pages: scope.list, allPages: pages, viewTransition: true })
+  useNoteShownPage(`${label}/extract`, selectedPage?.pageId ?? null)
   const config = bookConfigData?.config
   const spread = config?.spread_mode === true
   const pdfPageCount = pdf.data?.pageCount ?? 0
@@ -211,66 +254,116 @@ export function ExtractStep(props: StepProps) {
       },
     ],
   })
-  // Lab `runview` a / b: a first run stays on the live landing (a) or the Fill-in board (b) until the user presses Review.
-  const spotlight = useVariant("runview") !== "current"
+  // A first run stays on the live landing until the user presses Review.
   const runPick = useRunViewPick("extract")
-  const resultsView = useResultsView()
-  const setupux = useVariant("setupux")
   const phaseView =
-    spotlight && ((extract.isActive && !hasPages) || runPick.held)
+    ((extract.isActive && !hasPages) || runPick.held)
       ? emptyView
       : loading && !extract.isActive
         ? loadingView
         : !hasPages && !extract.isActive
           ? emptyView
           : null
-  // Lab `setupux` a/b (extract-sectioning design): Four lenses (a) or the Setup guide (b), on the results frame.
-  if (setupux !== "current" && !(spotlight && ((extract.isActive && !hasPages) || runPick.held)) && (loading || hasPages)) {
-    const setupProps = {
-      stepProps: props,
-      loading,
-      notes,
-      retry: retryAction,
-      resume: { run: extractRun.run, canRun: extractRun.canRun },
-      problem,
-      dialogs: (
-        <>
-          {retry.dialogs}
-          {spreads.picker}
-        </>
-      ),
-      headerActions: <ExtractHeaderActions label={label} />,
-      spreads,
-    }
-    return setupux === "a" ? <ExtractSetup {...setupProps} /> : <SetupGuide stage="extract" {...setupProps} />
-  }
-  // Lab `resultsview` a/b: the one results screen (its own skeleton while the pages load). The spread
-  // picker and the re-run confirm stay mounted; the left-out review is not part of it yet.
-  if (resultsView !== "current" && !(spotlight && ((extract.isActive && !hasPages) || runPick.held)) && (loading || hasPages))
-    return (
-      <ExtractResults
-        stepProps={props}
-        loading={loading}
-        notes={notes}
-        retry={retryAction}
-        resume={{ run: extractRun.run, canRun: extractRun.canRun }}
-        problem={problem}
-        dialogs={
-          <>
-            {retry.dialogs}
-            {spreads.picker}
-          </>
-        }
-        headerActions={<ExtractHeaderActions label={label} />}
-      />
-    )
   if (phaseView) return <StepShell {...props} {...phaseView} />
+
+  const pageDialogs = (
+    <>
+      {retry.dialogs}
+      {spreads.picker}
+      {leftOut.aiLayer}
+    </>
+  )
+
+  // The page view: the pictures to check in view, the rail marks and the scope.
+  if (selectedPage) {
+    const inScope = scope.scope === "look"
+    const order = inScope ? scope.list : pages
+    const candidates = order.filter((page) => needsLook.has(page.pageId) && page.pageId !== selectedPage.pageId)
+    const nextToCheck = candidates.find((page) => page.pageNumber > selectedPage.pageNumber) ?? candidates[0] ?? null
+    const markOf = (pageId: string) => (needsLook.has(pageId) ? ("look" as const) : leftOut.check.checkedPages.has(pageId) ? ("done" as const) : undefined)
+    const railPage = (page: (typeof pages)[number], dim: boolean): RailEntry => ({
+      key: page.pageId,
+      title: t`Page ${page.pageNumber}`,
+      count: page.keptImageCount ?? page.imageCount,
+      subtitle: page.textPreview?.replace(/\n/g, " ") || undefined,
+      pageNumber: page.pageNumber,
+      failed: failedPageIds.has(page.pageId),
+      check: markOf(page.pageId),
+      dim,
+      thumb: <PageThumb label={label} pageId={page.pageId} sectionIndex={null} className={largeRailThumbClass(pageAspect.ratioOf(page))} />,
+    })
+    const railEntries = scopeRailEntries({ inScope, list: scope.list, pages, entryOf: railPage, toCheckTitle: t`To check`, othersTitle: t`Other pages` })
+    const nav: CheckNav = {
+      scope: scope.scope,
+      position: inScope ? scope.position : pages.findIndex((page) => page.pageId === selectedPage.pageId) + 1,
+      total: inScope ? scope.total : pages.length,
+      lookCount: needsLook.size,
+      lookTotal: inScope ? scope.total : new Set([...needsLook, ...leftOut.check.checkedPages]).size,
+      remaining: candidates.length,
+      nextToCheck: nextToCheck ? { pageId: nextToCheck.pageId, pageNumber: nextToCheck.pageNumber } : null,
+      prevId: prevPageId,
+      nextId: nextPageId,
+      goTo: scope.openFromRail,
+      enterScope: () => scope.enter(selectedPage),
+      leaveScope: scope.leave,
+      onClose: closeShownPage,
+      next,
+      failed: failedPageIds.has(selectedPage.pageId) ? { run: retry.request, canRun: retry.canRun } : null,
+    }
+    return (
+      <StepShell
+        {...props}
+        bodyViewportClassName={STEP_FILL_VIEWPORT_CLASSNAME}
+        chips={[
+          t`${plural(pages.length, { one: "# page", other: "# pages" })}`,
+          warnCount > 0
+            ? t`${plural(warnCount, { one: "# page recovered from images", other: "# pages recovered from images" })}`
+            : t`Text layer on every page`,
+        ]}
+        rail={
+          <StepRail
+            heading={<Trans>Pages</Trans>}
+            hex={plugin.hex}
+            entries={railEntries}
+            activeKey={selectedPage.pageId}
+            onSelect={(key) => (key && !key.startsWith("caption:") ? scope.openFromRail(key) : closeShownPage())}
+          />
+        }
+      >
+        <ExtractPageView
+          key={selectedPage.pageId}
+          label={label}
+          pageId={selectedPage.pageId}
+          pageNumber={selectedPage.pageNumber}
+          hex={plugin.hex}
+          source={leftOut.check}
+          nav={nav}
+          expectCheck={leftOut.check.ready ? needsLook.has(selectedPage.pageId) : null}
+          problem={problem}
+          retry={retryAction}
+        />
+        {pageDialogs}
+      </StepShell>
+    )
+  }
+
+  const filters = [
+    { value: "all" as const, label: t`All`, count: pages.length },
+    { value: "look" as const, label: t`Needs a look`, count: needsLook.size, tone: needsLook.size > 0 ? ("attention" as const) : undefined, disabled: needsLook.size === 0 },
+    { value: "left-out" as const, label: t`With pictures left out`, count: withLeftOut.length, disabled: withLeftOut.length === 0 },
+    { value: "scanned" as const, label: t`Scanned`, count: scanned.length, disabled: scanned.length === 0 },
+  ]
+  const result =
+    leftOutPictures > 0
+      ? t`${plural(pages.length, { one: "# page read", other: "# pages read" })} · ${plural(keptPictures, { one: "# picture kept", other: "# pictures kept" })}, ${leftOutPictures} left out`
+      : t`${plural(pages.length, { one: "# page read", other: "# pages read" })} · ${plural(keptPictures, { one: "# picture", other: "# pictures" })}`
 
   return (
     <StepShell
       {...props}
-      railEmpty={!selectedPage}
-      bodyViewportClassName={selectedPage ? STEP_FILL_VIEWPORT_CLASSNAME : undefined}
+      railEmpty
+      rail={null}
+      bodyViewportClassName={OLDGRID_VIEWPORT}
       chips={
         extract.isActive && !hasPages
           ? []
@@ -281,109 +374,95 @@ export function ExtractStep(props: StepProps) {
                 : t`Text layer on every page`,
             ]
       }
-      rail={
-        <StepRail
-          heading={<Trans>Pages</Trans>}
-          hex={plugin.hex}
-          entries={[
-            { key: "", title: t`All pages`, count: pages.length },
-            ...pages.map((page) => ({
-              key: page.pageId,
-              title: t`Page ${page.pageNumber}`,
-              count: page.imageCount,
-              subtitle: page.textPreview?.replace(/\n/g, " ") || undefined,
-              pageNumber: page.pageNumber,
-              failed: failedPageIds.has(page.pageId),
-              thumb: <PageThumb label={label} pageId={page.pageId} sectionIndex={null} className={largeRailThumbClass(pageAspect.ratioOf(page))} />,
-            })),
-          ]}
-          activeKey={selectedPage?.pageId ?? ""}
-          onSelect={(key) => (key ? openPage(key) : closeDetail())}
-          footer={<Trans>Counts show how many images each page contributed.</Trans>}
-        />
-      }
     >
-      {selectedPage ? (
-        <LeftOutProvider value={leftOut.pageApi}>
-          <ExtractPageDetail
-            key={selectedPage.pageId}
-            label={label}
-            pageId={selectedPage.pageId}
-            pageNumber={selectedPage.pageNumber}
-            hex={plugin.hex}
-            prevPageId={prevPageId}
-            nextPageId={nextPageId}
-            onStep={stepPage}
-            onClose={closeDetail}
-            problem={problem}
-            retry={retryAction}
-          />
-          {retry.dialogs}
-        </LeftOutProvider>
-      ) : (
-        <StepBody
-          title={getStageLabelI18n("extract")}
-          meta={t`${plural(pages.length, { one: "# page", other: "# pages" })}`}
-          actions={<ExtractHeaderActions label={label} />}
-        >
-          <RunStatusSlot label={label} slug="extract" stage={extract} />
-
-          <StageOutcomeRow
-            label={label}
-            slug="extract"
-            hex={plugin.hex}
-            pages={pages}
-            hasOutput={hasPages}
-            retry={retryAction}
-            resume={{ run: extractRun.run, canRun: extractRun.canRun }}
-            onOpenPage={openPage}
-          />
-          {!outcomeView && <ExtractRunBanner label={label} run={extractRun} pages={pages} onOpenPage={openPage} retry={retryAction} hidePartial={foldProblem} />}
-          {retry.dialogs}
-
-          <NextStepCardView
-            next={next}
-            slug={plugin.slug}
-            confirm={partialConfirm ?? bannerConfirm ?? leftOut.nextConfirm}
-            aside={
-              foldProblem ? (
-                <div className="flex flex-col gap-2">
-                  <FoldedProblem label={label} problem={problem} retry={retryAction} onOpenPage={openPage} />
-                </div>
-              ) : null
-            }
-          />
-
-          {spreads.applyFailed && !spreads.applying && (
-            <ProblemNotice
-              level="temporary"
-              hex={plugin.hex}
-              icon={TriangleAlert}
-              title={t`Couldn't apply the spreads`}
-              body={t`The pages weren't merged. Try again.`}
-              action={{ label: <Trans>Try again</Trans>, icon: RotateCcw, onClick: spreads.retryApply }}
-            />
-          )}
-          {leftOut.alertCard}
-          <NotesStrip notes={notes} hex={plugin.hex} />
-          {spreads.picker}
-
-          <ExtractPageGrid
+      <OldGridScreen
+        heading={<OldGridHeading title={getStageLabelI18n("extract")} meta={t`${plural(pages.length, { one: "# page", other: "# pages" })}`} actions={<ExtractHeaderActions label={label} />} />}
+        top={
+          <>
+            <StageOutcomeRow
               label={label}
-              pages={pages}
-              leftOut={leftOut.cards ?? undefined}
-              onOpen={openPage}
-              aspect={pageAspect}
+              slug="extract"
               hex={plugin.hex}
+              pages={pages}
+              hasOutput={hasPages}
+              retry={retryAction}
+              resume={{ run: extractRun.run, canRun: extractRun.canRun }}
+              onOpenPage={openPage}
+            />
+            {spreads.applyFailed && !spreads.applying && (
+              <ProblemNotice
+                level="temporary"
+                hex={plugin.hex}
+                icon={TriangleAlert}
+                title={t`Couldn't apply the spreads`}
+                body={t`The pages weren't merged. Try again.`}
+                action={{ label: <Trans>Try again</Trans>, icon: RotateCcw, onClick: spreads.retryApply }}
+              />
+            )}
+          </>
+        }
+        status={
+          runRow.node ?? (
+            <OldGridStatusLine
+              result={result}
+              hex={plugin.hex}
+              toCheck={{ count: needsLook.size, active: filter === "look", onToggle: () => setFilter(filter === "look" ? "all" : "look") }}
+              extra={
+                filter === "look" && leftOut.askAi ? (
+                  <Button variant="quiet" size="xs" onClick={leftOut.askAi} className="shrink-0 rounded-full px-2.5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-left-1 motion-safe:duration-200">
+                    <Sparkles aria-hidden style={{ color: plugin.hex }} />
+                    <Trans>Ask AI for a second look</Trans>
+                  </Button>
+                ) : null
+              }
+              notes={notes}
+              next={next}
+              confirm={partialConfirm ?? bannerConfirm ?? leftOut.nextConfirm}
+            />
+          )
+        }
+        toolbar={
+          <OldGridToolbar
+            search={search}
+            onSearch={setSearch}
+            matches={query ? { shown: shown.length, total: pages.length } : undefined}
+            filters={filters}
+            filter={filter}
+            onFilter={setFilter}
+            pages={pages}
+            hex={plugin.hex}
+            onJump={(pageId) => {
+              if (!shown.some((page) => page.pageId === pageId)) clearFilters()
+              jumpToCard(pageId)
+            }}
+          />
+        }
+        memoryKey={`${label}/extract`}
+        ready={pageAspect.known && hasPages}
+      >
+        {(cameFrom) =>
+          shown.length === 0 && hasPages ? (
+            <NoPagesMatch onClear={clearFilters} />
+          ) : (
+            <ExtractPageGrid
+              label={label}
+              pages={shown}
+              onOpen={(pageId) => (filter === "look" ? scope.openFromGrid(pageId, true) : openPage(pageId))}
+              aspect={pageAspect}
+              size={cardSize}
+              hex={plugin.hex}
+              selectedId={cameFrom}
+              needsLook={needsLook}
               pendingCount={
-                extract.isActive
+                extract.isActive && filter === "all" && !query
                   ? Math.max(0, (progressCounts(extract)?.total || expectedPages || pages.length) - pages.length)
                   : 0
               }
             />
-        </StepBody>
-      )}
-      {leftOut.aiLayer}
+          )
+        }
+      </OldGridScreen>
+      {pageDialogs}
     </StepShell>
   )
 }

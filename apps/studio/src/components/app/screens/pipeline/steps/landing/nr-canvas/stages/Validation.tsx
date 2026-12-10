@@ -108,7 +108,6 @@ export function ValidationNrCanvas({ bookLabel, concept, runActivity }: { bookLa
     tileKind: "built",
     restLabel: t`The other ${plural(items.length, { one: "# page", other: "# pages" })}`,
     renderItem: (item, { thumb }) => <BuiltTile bookLabel={bookLabel} section={item} thumb={thumb} mark={<RingMark />} />,
-    legend: <Trans>To check</Trans>,
   }
 
   return <NrCanvas model={model} concept={concept} />

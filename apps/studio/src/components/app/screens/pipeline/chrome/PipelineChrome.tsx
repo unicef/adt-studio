@@ -86,6 +86,11 @@ export interface TopBarProps {
   settings?: BarSettings
 }
 
+/** Whether this renders inside the pipeline chrome (its real top bar and dock are already on screen). */
+export function useInChrome(): boolean {
+  return useContext(ChromeContext) !== null
+}
+
 export function useBarSettings(): BarSettings | null {
   return useContext(ChromeContext)?.settings ?? null
 }
@@ -136,7 +141,7 @@ function PersistentDock({ label, section }: { label: string; section: string | u
   const state = usePipelineState(label)
   const nav = usePipelineNavigation(label)
   const [minimized, setMinimized] = useDockMinimized()
-  const onStoryboard = !section || section === "pages"
+  const onStoryboard = !section || section === "pages" || section === "storyboard"
   const empty = !state.hasSections || !state.hasRendering
 
   return (

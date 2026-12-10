@@ -1,83 +1,117 @@
-import { useRef, type CSSProperties } from "react"
+import type { CSSProperties } from "react"
 import { useLingui } from "@lingui/react/macro"
-import { getVariant } from "@/components/app/lab/variants"
-import { LANDING_ASIDE, useDockOnCanvas } from "../landing/StepLandingLayout"
+import { LANDING_ASIDE, LANDING_CARD, useDockOverPicture } from "../landing/StepLandingLayout"
 import { SKELETON_BAR, SKELETON_LINE } from "./StepLoadingSkeleton"
+import { useVariant } from "@/components/app/lab/variants"
+
+/** Stages whose not-run canvas is a marked-up page (lab `nrart` showcase). */
+const MARKUP_SLUGS = new Set(["extract", "sectioning"])
+/** Stages with a hands-on toy (lab `nrart` hands), with the width / height of their resting page. */
+const TOY_RATIOS: Record<string, number> = { extract: 0.75, storyboard: 1.55, glossary: 1.7, speech: 1.55 }
 
 /**
- * The loader of a stage that never ran: the not-run frame itself (settings column + canvas) with
- * bars, built on the same column width token and run-slot heights as `StepLandingLayout`, so the
- * real screen replaces it without anything moving. Also centres the dock on the canvas column.
+ * The loader of a stage that never ran: the not-run frame itself (one card: settings column + picture
+ * side) with bars, built on the same card, column width and footer heights as `StepLandingLayout`, so
+ * the real screen replaces it without anything moving.
  */
-export function NotRunSkeleton({ hex, announce = true }: { hex?: string; announce?: boolean }) {
+export function NotRunSkeleton({ hex, announce = true, slug }: { hex?: string; announce?: boolean; slug?: string }) {
   const { t } = useLingui()
-  const rootRef = useRef<HTMLDivElement>(null)
-  const asideRef = useRef<HTMLElement>(null)
-  useDockOnCanvas(rootRef, asideRef)
-  const runSlot = getVariant("runview") !== "current"
+  const art = useVariant("nrart")
+  useDockOverPicture()
+  const toyRatio = art === "hands" && slug ? TOY_RATIOS[slug] : undefined
+  const markup = art !== "today" && art !== "card" && !toyRatio && !!slug && MARKUP_SLUGS.has(slug)
   return (
     <div
-      ref={rootRef}
       role={announce ? "status" : undefined}
       aria-busy
       style={{ "--landing-aside": LANDING_ASIDE } as CSSProperties}
-      className="relative h-full w-full overflow-hidden"
+      className="relative h-full w-full overflow-hidden bg-muted"
     >
       {announce && <span className="sr-only">{t`Loading…`}</span>}
-      <aside ref={asideRef} aria-hidden className="absolute inset-y-0 left-0 z-10 flex w-(--landing-aside) flex-col overflow-hidden border-r bg-card motion-safe:animate-pulse">
-        <div className="flex shrink-0 flex-col gap-4 border-b px-7 pt-7 pb-5 min-[2400px]:px-9">
-          <div className="flex items-center gap-3.5">
-            <div className="size-11 rounded-xl opacity-60" style={{ background: hex ?? "var(--muted)" }} />
-            <div className={`h-6 w-44 ${SKELETON_BAR}`} />
-          </div>
-          <div className="flex flex-col gap-2">
-            <div className={`h-3 w-full ${SKELETON_LINE}`} />
-            <div className={`h-3 w-4/5 ${SKELETON_LINE}`} />
-          </div>
-          <div className="flex min-h-[88px] flex-col gap-2">
-            <div className="h-10 w-44 rounded-md bg-muted min-[2400px]:h-11" />
-            <div className={`h-2.5 w-3/4 ${SKELETON_LINE}`} />
-          </div>
-        </div>
-        <div className="flex flex-1 flex-col px-7 pt-5 min-[2400px]:px-9">
-          {runSlot && <div className="h-[34px] shrink-0" />}
-          {[0, 1, 2].map((field) => (
-            <div key={field} className="flex flex-col gap-2 border-b py-5">
-              <div className={`h-3 w-28 ${SKELETON_BAR}`} />
-              <div className="h-10 rounded-lg border bg-card" />
-              <div className={`h-2.5 w-2/3 ${SKELETON_LINE}`} />
+      <div aria-hidden className={LANDING_CARD}>
+        <div className="absolute inset-y-0 left-0 z-10 flex w-(--landing-aside) flex-col px-7 pt-7 pb-2 motion-safe:animate-pulse min-[2400px]:px-9">
+          <div className="relative flex shrink-0 flex-col gap-2 pr-11">
+            <div className="flex items-center gap-3.5">
+              <div className="size-11 rounded-xl opacity-60" style={{ background: hex ?? "var(--muted)" }} />
+              <div className={`h-6 w-36 ${SKELETON_BAR}`} />
             </div>
-          ))}
-        </div>
-      </aside>
-      <div aria-hidden className="absolute inset-y-0 right-0 left-(--landing-aside) overflow-hidden bg-muted/40 motion-safe:animate-pulse">
-        <div className="flex h-full flex-col gap-[clamp(14px,2.4vh,40px)] px-[clamp(24px,3vw,80px)] pt-[clamp(24px,3vh,64px)] pb-[104px]">
-          <div className="flex flex-col gap-2">
-            <div className={`h-6 w-3/5 ${SKELETON_BAR}`} />
-            <div className={`h-3 w-2/5 ${SKELETON_LINE}`} />
+            <div className="flex flex-col gap-2 py-1">
+              <div className={`h-3 w-full ${SKELETON_LINE}`} />
+              <div className={`h-3 w-3/5 ${SKELETON_LINE}`} />
+            </div>
+            <div className="absolute top-1.5 right-0 size-8 rounded-lg border" />
           </div>
-          <div className="grid min-h-0 flex-1 grid-cols-[1fr_clamp(36px,5vw,96px)_1fr]">
-            <div className="rounded-2xl border bg-card" />
-            <div />
-            <div className="rounded-2xl border-2 border-dashed bg-card/60" />
-          </div>
-          <div className="flex h-[clamp(64px,11vh,112px)] gap-2.5">
-            {Array.from({ length: 8 }, (_, index) => (
-              <div key={index} className="aspect-square h-full rounded-lg border bg-card" />
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden pt-6">
+            {[0, 1, 2].map((field) => (
+              <div key={field} className="flex flex-col gap-2.5 border-b py-5 first:pt-0">
+                <div className={`h-3 w-28 ${SKELETON_BAR}`} />
+                <div className="h-10 rounded-lg bg-muted" />
+                <div className={`h-2.5 w-2/3 ${SKELETON_LINE}`} />
+              </div>
             ))}
           </div>
+          <div className="shrink-0 border-t pt-4">
+            <div className="flex h-[88px] flex-col items-center gap-2.5">
+              <div className="h-11 w-full rounded-lg bg-muted min-[2400px]:h-12" />
+              <div className={`h-2.5 w-1/2 ${SKELETON_LINE}`} />
+            </div>
+          </div>
+        </div>
+        <div className="absolute top-6 bottom-6 left-(--landing-aside) z-10 w-px bg-border" />
+        <div className="absolute inset-y-0 right-0 left-(--landing-aside) overflow-hidden motion-safe:animate-pulse">
+          {art === "card" ? (
+            // The picture card and its two lines of words (the picture itself is a static file).
+            <div className="absolute inset-x-0 top-0 bottom-[104px] flex flex-col items-center justify-center gap-7 px-6 pt-6">
+              <div className="aspect-[680/464] max-h-[calc(100%-130px)] w-full max-w-[680px] rounded-[32px] bg-foreground/[0.05]" />
+              <div className="flex w-full flex-col items-center gap-3">
+                <div className={`h-7 w-[min(560px,80%)] ${SKELETON_BAR}`} />
+                <div className={`h-3.5 w-[min(460px,70%)] ${SKELETON_LINE}`} />
+                <div className={`h-3.5 w-[min(380px,60%)] ${SKELETON_LINE}`} />
+              </div>
+            </div>
+          ) : toyRatio ? (
+            // The toy's page alone, with its one caption line under it (lab nrart hands).
+            <div className="flex h-full flex-col items-center px-[clamp(16px,2.5vw,40px)] pt-[clamp(16px,2.5vw,40px)] pb-[104px]">
+              <div className="flex min-h-0 w-full flex-1 items-center justify-center">
+                <div className="max-h-[94%] max-w-[80%] rounded-[10px] bg-foreground/[0.07]" style={{ aspectRatio: toyRatio, height: "94%" }} />
+              </div>
+              <div className="flex h-[44px] shrink-0 items-center">
+                <div className={`h-3 w-[min(420px,50vw)] ${SKELETON_LINE}`} />
+              </div>
+            </div>
+          ) : markup ? (
+            // The marked-up page alone (no headline, no strip): one page-shaped block with its notes beside it.
+            <div className="flex h-full items-center justify-center gap-10 px-[clamp(16px,2.5vw,40px)] pt-[clamp(16px,2.5vw,40px)] pb-[104px]">
+              <div className="aspect-[3/4] h-[94%] rounded-[2px] bg-foreground/[0.07] ring-1 ring-foreground/5" />
+              <div className="flex w-[clamp(120px,14vw,200px)] flex-col gap-10">
+                {[0, 1, 2].map((note) => (
+                  <div key={note} className="flex flex-col gap-1.5">
+                    <div className={`h-3 w-3/4 ${SKELETON_BAR}`} />
+                    <div className={`h-2.5 w-1/2 ${SKELETON_LINE}`} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="flex h-full flex-col gap-[clamp(14px,2.4vh,40px)] px-[clamp(24px,3vw,80px)] pt-[clamp(24px,3vh,64px)] pb-[104px]">
+              <div className="flex flex-col gap-2">
+                <div className={`h-6 w-3/5 ${SKELETON_BAR}`} />
+                <div className={`h-3 w-2/5 ${SKELETON_LINE}`} />
+              </div>
+              <div className="grid min-h-0 flex-1 grid-cols-[1fr_clamp(36px,5vw,96px)_1fr]">
+                <div className="rounded-2xl border bg-card" />
+                <div />
+                <div className="rounded-2xl border-2 border-dashed bg-card/60" />
+              </div>
+              <div className="flex h-[clamp(64px,11vh,112px)] gap-2.5">
+                {Array.from({ length: 8 }, (_, index) => (
+                  <div key={index} className="aspect-square h-full rounded-lg border bg-card" />
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
-  )
-}
-
-/** A stand-in for the floating dock while the app boots (the real dock arrives with the book data). */
-export function DockPlaceholder() {
-  return (
-    <div
-      aria-hidden
-      className="fixed bottom-5 left-[var(--dock-center,50%)] z-30 h-14 w-[400px] -translate-x-1/2 rounded-2xl border bg-card/92 shadow-[0_16px_40px_-18px_rgba(0,0,0,0.35)] max-[1099px]:w-[300px]"
-    />
   )
 }

@@ -7,16 +7,19 @@ import { STAGES } from "@/components/pipeline/stage-config"
 import {
   SKELETON_BAR,
   StageContentSkeleton,
-  StepRailSkeleton,
-  railThumbs,
   stepHasRail,
   stepLoadingShape,
 } from "@/components/app/screens/pipeline/steps/shared/StepLoadingSkeleton"
-import { DockPlaceholder, NotRunSkeleton } from "@/components/app/screens/pipeline/steps/shared/NotRunSkeleton"
+import { NotRunSkeleton } from "@/components/app/screens/pipeline/steps/shared/NotRunSkeleton"
+import { LayoutGrid } from "lucide-react"
+import { BookRunProvider, useBookRunStatus } from "@/hooks/use-book-run"
+import { PipelineChrome, TopBar, useInChrome } from "@/components/app/screens/pipeline/chrome/PipelineChrome"
+import { findDockEntry, STORYBOARD_HEX } from "@/components/app/screens/pipeline/shared/plugins"
+import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { useChromeRoot } from "@/components/app/lab/chrome"
 import { rememberedPageRatio, rememberedSingleRatio } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import { bootNotRun, isNotRunState, rememberStageStates, rememberedStageState, stageStateKey } from "@/components/app/screens/pipeline/shared/stageMemory"
-import { RAIL_WIDTH_CLASS, RIGHT_PANEL_WIDTH_CLASS } from "@/components/app/screens/pipeline/shared/panelLayout"
+import { RIGHT_PANEL_WIDTH_CLASS } from "@/components/app/screens/pipeline/shared/panelLayout"
 import { cn } from "@/lib/utils"
 import { canvasContentWidth, type CanvasPane } from "@/components/app/screens/pipeline/canvas/canvasLayout"
 import { useCanvasViewport, useCanvasZoom } from "@/components/app/screens/pipeline/shared/workspacePrefs"
@@ -80,24 +83,6 @@ function stageFromPath(): { slug: string; hex: string; label: string } | null {
   const [, , label = "", segment] = window.location.pathname.split("/")
   const stage = STAGES.find((candidate) => candidate.slug === segment)
   return stage && stage.slug !== "storyboard" ? { slug: stage.slug, hex: stage.hex, label: decodeSegment(label) } : null
-}
-
-function BootHeader({ hex }: { hex?: string }) {
-  return (
-    <header className="flex h-13 shrink-0 items-center gap-3 px-3.5 motion-safe:animate-pulse">
-      <div className="size-7 rounded-lg bg-muted" />
-      <div className="size-6 rounded-md bg-muted" />
-      <Bar className="h-3 w-40" />
-      <div className="flex-1" />
-      <div className="flex items-center gap-2">
-        <div className="size-5 rounded-full opacity-70" style={{ background: hex ?? "var(--muted)" }} />
-        <Bar className="h-3 w-20" />
-      </div>
-      <div className="flex-1" />
-      <div className="h-8 w-20 rounded-lg border" />
-      <div className="h-8 w-18 rounded-lg bg-muted" />
-    </header>
-  )
 }
 
 /**
@@ -173,28 +158,26 @@ function StageBootSkeleton({ hex, slug, label }: { hex: string; slug: string; la
   const outputQuery = useQuery({ queryKey: output?.queryKey ?? ["boot-none"], queryFn: output?.queryFn ?? (() => Promise.resolve(null)), enabled: !!output && !!label })
   const hasResults = !!output && outputQuery.data !== undefined && output.hasOutput(outputQuery.data)
   const notRun = !hasResults && (bootNotRun(label, slug) || isNotRunState(bootState))
-  const railview = useVariant("railview")
   const resultsview = useVariant("resultsview")
   // RV01: under lab `resultsview` a/b a stage with results boots on its results frame (no rail: the list is the rail).
   const pageOpen = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("page")
   const results = !notRun && !pageOpen && resultsview !== "current" && hasResultsSkeleton(slug)
   const rail = !notRun && !results && stepHasRail(slug)
+  // Old grid+ (Extract, Sectioning) lays out like the results frame: no rail, the column starts at the edge.
+  const oldGrid = !notRun && stepLoadingShape(slug) === "oldgrid"
   return (
     <div role="status" aria-busy {...chrome} className="flex h-full w-full flex-col">
       <span className="sr-only">
         <Trans>Opening the book…</Trans>
       </span>
-      <BootHeader hex={hex} />
-      <div className={cn("flex min-h-0 flex-1 p-2", results && "pl-0")}>
-        {rail && railview !== "current" && <StageRailBoot label={label} slug={slug} hex={hex} ratio={ratio ?? rememberedPageRatio(label)} />}
-        {rail && railview === "current" && (
-          <aside className="w-64 shrink-0 border-r p-3">
-            <StepRailSkeleton thumbClassName={railThumbs(slug) ? "h-[52px] w-[38px]" : "hidden"} />
-          </aside>
-        )}
+      {/* The real top bar (its location from the path) and the real dock are on screen from the first frame;
+          only the content below shows a skeleton. */}
+      <StageBootLocation slug={slug} hex={hex} />
+      <div className={cn("flex min-h-0 flex-1 p-2", (results || oldGrid) && "pl-0")}>
+        {rail && <StageRailBoot label={label} slug={slug} hex={hex} ratio={ratio ?? rememberedPageRatio(label)} />}
         <div data-chrome="center" className="h-full min-w-0 flex-1 overflow-hidden rounded-xl">
           {notRun ? (
-            <NotRunSkeleton hex={hex} announce={false} />
+            <NotRunSkeleton hex={hex} announce={false} slug={slug} />
           ) : results ? (
             <ResultsSkeleton slug={slug} hex={hex} view={resultsview === "b" ? "b" : "a"} />
           ) : (
@@ -202,9 +185,15 @@ function StageBootSkeleton({ hex, slug, label }: { hex: string; slug: string; la
           )}
         </div>
       </div>
-      <DockPlaceholder />
     </div>
   )
+}
+
+/** The stage's place in the real top bar (icon, colour, name), known from the path before any data. */
+function StageBootLocation({ slug, hex }: { slug: string; hex: string }) {
+  const entry = findDockEntry(slug)
+  if (!entry) return null
+  return <TopBar tone={{ hex, stage: true }} location={{ icon: entry.icon, hex, area: getStageLabelI18n(slug) }} />
 }
 
 /** Storyboard: the same widths the workspace chrome uses (rail, AI panel), the canvas toolbar and a page fitted to the canvas. */
@@ -235,27 +224,9 @@ function useBootPageWidth() {
 function StoryboardBootFrame({ label, hex }: { label: string; hex?: string }) {
   const ratio = DESKTOP_PAGE_RATIO
   const page = useBootPageWidth()
-  const railview = useVariant("railview")
   return (
-    <div className={cn("flex min-h-0 flex-1", railview === "current" && "motion-safe:animate-pulse")}>
-      {railview !== "current" && <StoryboardRailBoot label={label} hex={hex ?? "#7c3aed"} ratio={rememberedPageRatio(label)} />}
-      <aside className={cn(RAIL_WIDTH_CLASS, "flex shrink-0 flex-col gap-2 p-3", railview !== "current" && "hidden")}>
-        <div className="flex items-center gap-2">
-          <div className="size-7 rounded-md bg-muted" />
-          <div className="h-8 w-20 rounded-lg border bg-card" />
-          <div className="h-8 w-16 rounded-lg bg-muted" />
-        </div>
-        <div className="h-8 rounded-lg border bg-card" />
-        {[0, 1, 2, 3, 4, 5].map((row) => (
-          <div key={row} className="flex gap-2.5 rounded-lg p-2">
-            <div className="h-[52px] w-[60px] shrink-0 rounded bg-muted" />
-            <div className="flex flex-1 flex-col gap-2 pt-1">
-              <Bar className="h-2.5 w-14" />
-              <Bar className="h-2 w-full" />
-            </div>
-          </div>
-        ))}
-      </aside>
+    <div className="flex min-h-0 flex-1">
+      <StoryboardRailBoot label={label} hex={hex ?? "#7c3aed"} ratio={rememberedPageRatio(label)} />
       <div className="flex min-w-0 flex-1 flex-col rounded-xl bg-accent">
         <div className="flex h-10 shrink-0 items-center gap-2 px-3 pt-3">
           <div className="h-7 w-16 rounded-md border bg-card" />
@@ -278,26 +249,51 @@ function StoryboardBootFrame({ label, hex }: { label: string; hex?: string }) {
   )
 }
 
+/**
+ * The pipeline's loader (route pending). F03 / F06 / F09 (user): no placeholder for the top bar or the dock — the
+ * REAL ones are on screen from the first frame, with what is known (the title from the books cache, the stages from
+ * PIPELINE, neutral states until the status arrives); only the content area shows a skeleton. Outside the book
+ * layout (its own `beforeLoad` pending) this renders the real chrome around the skeleton body; inside it (a stage
+ * route's pending) only the body.
+ */
 export function PipelineBootSkeleton() {
+  const inChrome = useInChrome()
+  const label = bookFromPath()
+  if (inChrome || !label) return <PipelineBootBody />
+  return (
+    <BootChrome label={label}>
+      <PipelineBootBody />
+    </BootChrome>
+  )
+}
+
+function BootChrome({ label, children }: { label: string; children: React.ReactNode }) {
+  const bookRun = useBookRunStatus(label)
+  return (
+    <BookRunProvider value={bookRun}>
+      <PipelineChrome label={label}>{children}</PipelineChrome>
+    </BookRunProvider>
+  )
+}
+
+function PipelineBootBody() {
   const stage = stageFromPath()
   if (stage) return <StageBootSkeleton {...stage} />
   const label = bookFromPath()
-  const storyboard = STAGES.find((candidate) => candidate.slug === "storyboard")
   const notRun = !!label && bootNotRun(label, "storyboard")
   return (
     <div role="status" aria-busy className="flex h-full w-full flex-col bg-background">
       <span className="sr-only">
         <Trans>Opening the book…</Trans>
       </span>
-      <BootHeader hex={storyboard?.hex} />
+      <TopBar tone={{ hex: STORYBOARD_HEX }} location={{ icon: LayoutGrid, hex: STORYBOARD_HEX, area: <Trans>Storyboard</Trans> }} />
       {notRun ? (
         <div className="relative flex min-h-0 flex-1 pl-2">
-          <NotRunSkeleton hex={storyboard?.hex} announce={false} />
+          <NotRunSkeleton hex={STORYBOARD_HEX} announce={false} />
         </div>
       ) : (
-        <StoryboardBootFrame label={label ?? ""} hex={storyboard?.hex} />
+        <StoryboardBootFrame label={label ?? ""} hex={STORYBOARD_HEX} />
       )}
-      <DockPlaceholder />
     </div>
   )
 }

@@ -1,6 +1,9 @@
-import { AccessibilityConfigTab } from "@/components/validation/AccessibilityValidationTabs"
-import { ReviewerChecklistSettingsTab } from "@/components/validation/ReviewerChecklistSettingsTab"
+import { ValidationSettingsPanel } from "@/components/validation/settings/ValidationSettingsPanel"
 
+/**
+ * Accessibility check settings. Both levels (options and the reviewer checklist) share one
+ * draft, so moving between them keeps unsaved changes and Save writes them together.
+ */
 export function ValidationSettings({
   bookLabel,
   tab,
@@ -9,9 +12,5 @@ export function ValidationSettings({
   headerTarget?: HTMLDivElement | null
   tab?: string
 }) {
-  if (tab === "reviewer-checklist") {
-    return <ReviewerChecklistSettingsTab label={bookLabel} />
-  }
-
-  return <AccessibilityConfigTab label={bookLabel} />
+  return <ValidationSettingsPanel label={bookLabel} tab={tab} />
 }

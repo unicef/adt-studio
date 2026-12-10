@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useState } from "react"
 import type { I18n } from "@lingui/core"
 import { msg } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
@@ -7,13 +7,11 @@ import { ExternalLink } from "lucide-react"
 import { useNavigate } from "@tanstack/react-router"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { useBookConfig, useUpdateBookConfig } from "@/hooks/use-book-config"
 import { useAccessibilityAssessment } from "@/hooks/use-debug"
 import { buildAccessibilityOverview, buildFrequentAccessibilityFindings, getAccessibilityCategoryLabel } from "@/lib/accessibility-summary"
 import { useAxeRuleTranslator } from "@/lib/axe-rule-locale"
 import { cn } from "@/lib/utils"
+import { ValidationSettingsPanel } from "./settings/ValidationSettingsPanel"
 
 interface AccessibilityTabProps {
   label: string
@@ -97,26 +95,6 @@ function SummaryCard({
   }
 
   return <div className={classes}>{content}</div>
-}
-
-function SectionHeader({
-  title,
-  description,
-  action,
-}: {
-  title: React.ReactNode
-  description: React.ReactNode
-  action?: React.ReactNode
-}) {
-  return (
-    <div className="flex flex-col gap-3 border-b border-border/60 pb-4 sm:flex-row sm:items-start sm:justify-between">
-      <div className="space-y-1">
-        <h3 className="text-sm font-semibold">{title}</h3>
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
-    </div>
-  )
 }
 
 function LoadingState({ message }: { message: React.ReactNode }) {
@@ -498,188 +476,7 @@ export function AccessibilityOverviewTab({ label, onOpenPage }: AccessibilityTab
   )
 }
 
+/** The accessibility check options on their own (see `settings/ValidationOptions.tsx`). */
 export function AccessibilityConfigTab({ label }: AccessibilityTabProps) {
-  const { t } = useLingui()
-  const [runOnlyTagsInput, setRunOnlyTagsInput] = useState("")
-  const [disabledRulesInput, setDisabledRulesInput] = useState("")
-  const [configDirty, setConfigDirty] = useState(false)
-
-  const { data } = useAccessibilityAssessment(label)
-  const { data: bookConfigData } = useBookConfig(label)
-  const updateConfig = useUpdateBookConfig()
-
-  useEffect(() => {
-    if (!data?.assessment || configDirty) {
-      return
-    }
-
-    const bookConfig = (bookConfigData?.config ?? {}) as Record<string, unknown>
-    const existing = bookConfig.accessibility_assessment && typeof bookConfig.accessibility_assessment === "object"
-      ? bookConfig.accessibility_assessment as Record<string, unknown>
-      : null
-
-    setRunOnlyTagsInput(
-      stringifyList(
-        Array.isArray(existing?.run_only_tags)
-          ? existing.run_only_tags as string[]
-          : data.assessment.runOnlyTags,
-      ),
-    )
-    setDisabledRulesInput(
-      stringifyList(
-        Array.isArray(existing?.disabled_rules)
-          ? existing.disabled_rules as string[]
-          : data.assessment.disabledRules,
-      ),
-    )
-  }, [bookConfigData?.config, configDirty, data?.assessment])
-
-  const hasOverride = useMemo(() => {
-    const bookConfig = (bookConfigData?.config ?? {}) as Record<string, unknown>
-    return Boolean(
-      bookConfig.accessibility_assessment
-      && typeof bookConfig.accessibility_assessment === "object",
-    )
-  }, [bookConfigData?.config])
-
-  const saveConfig = () => {
-    const currentConfig = { ...(bookConfigData?.config ?? {}) } as Record<string, unknown>
-    currentConfig.accessibility_assessment = {
-      run_only_tags: parseList(runOnlyTagsInput),
-      disabled_rules: parseList(disabledRulesInput),
-    }
-    updateConfig.mutate({ label, config: currentConfig })
-    setConfigDirty(false)
-  }
-
-  const resetConfig = () => {
-    const currentConfig = { ...(bookConfigData?.config ?? {}) } as Record<string, unknown>
-    delete currentConfig.accessibility_assessment
-    updateConfig.mutate({ label, config: currentConfig })
-    setConfigDirty(false)
-  }
-
-  return (
-    <div className="space-y-6 p-6">
-      <SectionHeader
-        title={t`Accessibility assessment configuration`}
-        description={t`Control which axe checks run during packaging for this document. Changes apply on the next package run.`}
-      />
-
-      <div className="rounded-xl border bg-card p-4">
-        <div className="grid gap-5 md:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="run-only-tags"><Trans>Enabled axe tags</Trans></Label>
-            <Textarea
-              id="run-only-tags"
-              value={runOnlyTagsInput}
-              onChange={(event) => {
-                setRunOnlyTagsInput(event.target.value)
-                setConfigDirty(true)
-              }}
-              placeholder={t`wcag2a\nwcag2aa\nbest-practice`}
-              className="min-h-40 font-mono text-xs"
-            />
-            <p className="text-xs text-muted-foreground">
-              <Trans>One tag per line or comma-separated. Leave as-is to keep the current package defaults.</Trans>
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="disabled-rules"><Trans>Disabled axe rules</Trans></Label>
-            <Textarea
-              id="disabled-rules"
-              value={disabledRulesInput}
-              onChange={(event) => {
-                setDisabledRulesInput(event.target.value)
-                setConfigDirty(true)
-              }}
-              placeholder={t`color-contrast`}
-              className="min-h-40 font-mono text-xs"
-            />
-            <p className="text-xs text-muted-foreground">
-              <Trans>Use this for checks you intentionally want to suppress, such as known false positives.</Trans>
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            className="h-8 text-xs"
-            onClick={saveConfig}
-            disabled={updateConfig.isPending}
-          >
-            <Trans>Save settings</Trans>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 text-xs"
-            onClick={resetConfig}
-            disabled={updateConfig.isPending || !hasOverride}
-          >
-            <Trans>Reset to defaults</Trans>
-          </Button>
-          {updateConfig.isSuccess ? (
-            <span className="text-xs text-emerald-700 dark:text-emerald-400">
-              <Trans>Saved. Re-package Preview to apply.</Trans>
-            </span>
-          ) : null}
-          {updateConfig.isError ? (
-            <span className="text-xs text-red-700">{updateConfig.error.message}</span>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="rounded-xl border bg-card p-4">
-        <h4 className="text-sm font-medium"><Trans>Current effective values</Trans></h4>
-        <p className="mt-1 text-xs text-muted-foreground">
-          <Trans>These values reflect either the saved book override or the latest packaged defaults.</Trans>
-        </p>
-
-        <div className="mt-4 grid gap-5 md:grid-cols-2">
-          <div>
-            <div className="mb-2 text-xs font-medium text-muted-foreground"><Trans>Run-only tags</Trans></div>
-            <div className="flex flex-wrap gap-2">
-              {parseList(runOnlyTagsInput).map((tag) => (
-                <Badge key={tag} variant="outline" className="font-mono text-[11px]">
-                  {tag}
-                </Badge>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <div className="mb-2 text-xs font-medium text-muted-foreground"><Trans>Disabled rules</Trans></div>
-            <div className="flex flex-wrap gap-2">
-              {parseList(disabledRulesInput).map((rule) => (
-                <Badge key={rule} variant="outline" className="font-mono text-[11px]">
-                  {rule}
-                </Badge>
-              ))}
-              {parseList(disabledRulesInput).length === 0 ? (
-                <span className="text-xs text-muted-foreground"><Trans>No disabled rules</Trans></span>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function stringifyList(values: string[]): string {
-  return values.join("\n")
-}
-
-function parseList(value: string): string[] {
-  return Array.from(
-    new Set(
-      value
-        .split(/[\n,]/)
-        .map((item) => item.trim())
-        .filter(Boolean),
-    ),
-  )
+  return <ValidationSettingsPanel label={label} />
 }

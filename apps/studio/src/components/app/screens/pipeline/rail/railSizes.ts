@@ -43,6 +43,24 @@ export const MAX_SHOT = 384
 export const SHELL_CHROME = 118
 export const EMBEDDED_CHROME = 44
 
+/**
+ * The strip's thumbnail box in the book's own shape: landscape books fill the width (56) and get shorter as they get
+ * wider, portrait books fill the height (40). In the row the box is also capped to the row's width (`STRIP_THUMB_FIT`),
+ * so a scrollbar never pushes it past the selected outline.
+ */
+export function miniThumb(ratio: number): { w: number; h: number } {
+  const safe = ratio > 0 && Number.isFinite(ratio) ? ratio : MINI_THUMB.portrait.w / MINI_THUMB.portrait.h
+  if (safe > 1.05) {
+    const w = MINI_THUMB.landscape.w
+    return { w, h: Math.max(20, Math.min(MINI_THUMB.landscape.h, Math.round(w / safe))) }
+  }
+  const h = MINI_THUMB.portrait.h
+  return { w: Math.max(20, Math.min(MINI_THUMB.portrait.w + 6, Math.round(h * safe))), h }
+}
+
+/** Strip box: at most the row's width minus 4 px each side (the 2 px selected outline + 2 px air), shape kept. */
+export const STRIP_THUMB_FIT = "h-auto w-[min(var(--rt-w),calc(100%-8px))] aspect-[var(--rt-ratio)]"
+
 export function railTier(viewportWidth: number): RailTier {
   let tier = RAIL_TIERS[0]
   for (const candidate of RAIL_TIERS) if (viewportWidth >= candidate.minViewport) tier = candidate

@@ -2,9 +2,7 @@ import type { ReactNode } from "react"
 import { CirclePlay } from "lucide-react"
 import { Trans } from "@lingui/react/macro"
 import { NextStepCardView } from "@/components/app/screens/pipeline/chrome/NextStepCard"
-import { CollapsingRunStrip } from "@/components/app/screens/pipeline/runs/CollapsingRunStrip"
 import { useStatusRow } from "@/components/app/screens/pipeline/runs/view/StatusRow"
-import { useVariant } from "@/components/app/lab/variants"
 import { isQuietNextStep, useNextStep } from "@/components/app/screens/pipeline/shared/useNextStep"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { useBookRun } from "@/hooks/use-book-run"
@@ -58,7 +56,7 @@ export interface StageSurface {
   problem: DescribedProblem | null
   failView: StageFailView
   marks: StageMarks
-  /** Lab `failview` a/b: the run's outcome shown in the status row. */
+  /** The run's outcome shown in the status row. */
   runOutcome: StageOutcome | null
   /** The re-run confirm dialogs (part of `top`; a results screen that doesn't show `top` mounts these). */
   dialogs: ReactNode
@@ -95,9 +93,8 @@ export function useStageSurface<P extends ProblemPage = ProblemPage>({
   const allNotes = howItWorks.note ? [...notes, howItWorks.note] : notes
   const failed = pipeline && problem.failed && problem.problem ? problem.problem : null
   const legacyMarks = useStageMarks({ enabled: failView.marks, problem: failed, pages, extra: markExtra })
-  // Lab `failview` a/b: one outcome in the status row (meter → outcome → finished), marks from it.
+  // One outcome in the status row (meter → outcome → finished), marks from it.
   const outcomeOn = failView.form === "outcome"
-  const failview = useVariant("failview")
   const stageOutcome = useStageOutcome({
     label,
     slug,
@@ -125,16 +122,14 @@ export function useStageSurface<P extends ProblemPage = ProblemPage>({
   const fold = !outcomeOn && !!failed && failed.level === "partial" && !dirty && !!next && ready
   const interrupted = pipeline && !failed && hasOutput && !(activity?.isActive ?? false) && stageState(slug) === "idle"
   const stageName = getStageLabelI18n(slug)
-  // Lab `runview` a/b: a re-run shows in a fixed 52 px status row instead of the collapsing strip.
-  const runRowOn = useVariant("runview") !== "current"
+  // A re-run shows in a fixed 52 px status row instead of the collapsing strip.
   const statusRow = useStatusRow(label, slug, activity, outcome)
 
   const top = (
     <>
-      {activity && !runRowOn && <CollapsingRunStrip stage={activity} outcome={outcome} />}
-      {runRowOn && statusRow.node}
+      {statusRow.node}
       {runOutcome && !statusRow.node && (
-        <OutcomeNotice outcome={runOutcome} shape="row" slim={failview === "b"} hex={hex} others={stageOutcome.others} />
+        <OutcomeNotice outcome={runOutcome} shape="row" slim={false} hex={hex} others={stageOutcome.others} />
       )}
       {!outcomeOn && interrupted && (
         <ProblemNotice

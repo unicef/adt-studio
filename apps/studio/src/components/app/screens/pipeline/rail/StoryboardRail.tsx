@@ -54,7 +54,7 @@ function useSimStates(label: string, pages: readonly PipelinePage[]): Map<string
 }
 
 /**
- * Storyboard's rail in lab `railview` a/b (left-rail design §2.6): pages from the pipeline state and quizzes after
+ * Storyboard's rail (left-rail design §2.6): pages from the pipeline state and quizzes after
  * their page, with the run, rebuild, failed and out-of-date states as row marks; `Pages | Layers` tabs; the preview
  * card has the built page, **Compare with the PDF** and **Rebuild page**. Arrow keys open a page after a 250 ms rest,
  * but only Enter does while the canvas has unsaved edits (risk 4).

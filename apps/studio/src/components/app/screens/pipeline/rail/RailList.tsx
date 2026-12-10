@@ -34,6 +34,8 @@ export interface RailListProps {
   /** A: ticks in the scroll track for failed / out-of-date pages and the selected one (§3.4). */
   track?: boolean
   padX?: number
+  /** Rows of another height (group captions); `null` = the pitch. Rows only (one column). */
+  sizeOf?: (entry: RailEntry) => number | null
 }
 
 const TYPE_AHEAD_MS = 700
@@ -62,6 +64,7 @@ export function RailList({
   endLine,
   track = false,
   padX = 10,
+  sizeOf,
 }: RailListProps) {
   const cols = layout === "grid" ? Math.max(1, columns) : 1
   const rowCount = Math.ceil(entries.length / cols)
@@ -82,15 +85,16 @@ export function RailList({
   const virtualizer = useVirtualizer({
     count: rowCount,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => pitch,
+    estimateSize: (index) => (cols === 1 && sizeOf ? (sizeOf(entries[index]) ?? pitch) : pitch),
     overscan: 6,
     rangeExtractor,
     paddingStart: 6,
     paddingEnd: 6 + endLineHeight,
   })
+  const sizeKey = sizeOf ? entries.map((entry) => sizeOf(entry) ?? "").join(",") : ""
   useEffect(() => {
     virtualizer.measure()
-  }, [pitch, cols, virtualizer])
+  }, [pitch, cols, virtualizer, sizeKey])
 
   // The focus follows the selection when it changes from outside (URL, canvas arrows, another view).
   const lastSelected = useRef(selectedKey)
@@ -130,7 +134,12 @@ export function RailList({
   }
 
   const moveTo = (index: number) => {
-    const target = focusEntry(index)
+    // Group captions are not options: the keys step over them.
+    const dir = index < focus ? -1 : 1
+    let next = Math.max(0, Math.min(entries.length - 1, index))
+    while (entries[next]?.kind === "caption" && next + dir >= 0 && next + dir < entries.length) next += dir
+    if (entries[next]?.kind === "caption") return
+    const target = focusEntry(next)
     const key = entries[target]?.key
     if (!key || commitDelayMs == null) return
     if (commitTimer.current) clearTimeout(commitTimer.current)
@@ -223,7 +232,7 @@ export function RailList({
                 className={layout === "grid" ? "absolute top-0 left-0 grid w-full" : "absolute top-0 left-0 w-full"}
                 style={{
                   transform: `translateY(${row.start}px)`,
-                  height: rowHeight,
+                  height: row.size === pitch ? rowHeight : row.size,
                   paddingInline: padX,
                   ...(layout === "grid" ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, columnGap: 8 } : {}),
                 }}

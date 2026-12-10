@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react"
-import { ArrowRight, Ban } from "lucide-react"
+import { ArrowRight } from "lucide-react"
 import { Trans } from "@lingui/react/macro"
 import { cn } from "@/lib/utils"
 import type { StageOutcome } from "@/components/app/screens/pipeline/outcome/outcome"
@@ -9,10 +9,11 @@ import { FootLine } from "./stages/shared"
 
 export interface NrOutcome {
   outcome: StageOutcome | null
-  view: "current" | "a" | "b"
+  /** "a" inside a stage landing (which shows the outcome in its run slot); "current" everywhere else. */
+  view: "current" | "a"
 }
 
-/** The run's outcome, set by the landing for its canvas (lab `failview`). */
+/** The run's outcome, set by the landing for its canvas. */
 export const NrOutcomeContext = createContext<NrOutcome>({ outcome: null, view: "current" })
 
 const PILL = "inline-flex items-center gap-[0.35em] whitespace-nowrap rounded-full px-[0.6em] py-[0.25em] text-[max(10.5px,0.78em)] font-semibold tracking-[0.02em]"
@@ -22,14 +23,6 @@ function ZeroTag({ children }: { children: ReactNode }) {
   return <span className={cn(PILL, "bg-foreground/85 text-background")}>{children}</span>
 }
 
-function CantRunTag() {
-  return (
-    <span className={cn(PILL, "bg-foreground/85 text-background")}>
-      <Ban className="size-[1.05em]" strokeWidth={2.4} />
-      <Trans>Can't run yet</Trans>
-    </span>
-  )
-}
 
 function zeroCard(zero: NonNullable<NonNullable<StageOutcome["canvas"]>["zero"]>): NrCardContent {
   return {
@@ -55,26 +48,6 @@ function zeroCard(zero: NonNullable<NonNullable<StageOutcome["canvas"]>["zero"]>
   }
 }
 
-function setupCard(outcome: StageOutcome): NrCardContent {
-  return {
-    body: (
-      <div className="flex h-full flex-col justify-center gap-[0.7em] px-[1.4em] py-[2.4em]">
-        <p className="text-[1.2em] leading-snug font-semibold text-foreground">{outcome.title}</p>
-        <p className="text-[0.95em] leading-relaxed text-muted-foreground">{outcome.body}</p>
-        {outcome.action && outcome.action !== "run" && (
-          <span className="mt-[0.3em] inline-flex w-fit items-center gap-[0.4em] rounded-[0.5em] bg-foreground px-[0.8em] py-[0.45em] text-[0.9em] font-semibold text-background">
-            {outcome.action.label}
-          </span>
-        )}
-      </div>
-    ),
-    foot: (
-      <FootLine>
-        <Trans>Use the button in the panel on the left</Trans>
-      </FootLine>
-    ),
-  }
-}
 
 function itemPage(item: unknown): string | null {
   const pageId = (item as { pageId?: unknown }).pageId
@@ -83,19 +56,12 @@ function itemPage(item: unknown): string | null {
 
 /**
  * The canvas carries the truth of the outcome (design §3.2): concept A rewrites the headline and the sub,
- * draws nothing-found as a solid "Result · 0 …" card, and marks failed items with the amber `!`. Concept B
- * replaces the Example card with "Can't run yet" when setup is missing. One transform for every stage.
+ * draws nothing-found as a solid "Result · 0 …" card, and marks failed items with the amber `!`. One
+ * transform for every stage.
  */
 export function useOutcomeModel<T extends { key: string }>(model: NrStageModel<T>): NrStageModel<T> {
   const { outcome, view } = useContext(NrOutcomeContext)
   if (!outcome || view === "current" || model.status !== "ready") return model
-
-  // FE10: B differs only on results screens; a found-nothing landing tells A's story (headline + result card),
-  // never the not-run promise ("20 parts become web pages") next to "No pages to build".
-  if (view === "b" && outcome.kind !== "nothing") {
-    if (outcome.kind !== "setup") return withMarks(model, outcome)
-    return { ...model, hero: { ...model.hero, exampleTag: <CantRunTag />, afterPlain: true, after: () => setupCard(outcome) } }
-  }
 
   if (outcome.kind === "setup") return model
   const truth = outcome.canvas

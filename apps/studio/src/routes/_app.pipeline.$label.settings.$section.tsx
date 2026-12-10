@@ -3,11 +3,22 @@ import { BookSettingsScreen } from "@/components/app/screens/pipeline/book-setti
 import {
   DEFAULT_BOOK_SETTINGS_SECTION,
   isBookSettingsSection,
+  storyboardDialogTab,
 } from "@/components/app/screens/pipeline/book-settings/sections"
 import { usePipelineNavigation } from "@/components/app/screens/pipeline/shared/usePipelineNavigation"
 
 export const Route = createFileRoute("/_app/pipeline/$label/settings/$section")({
   beforeLoad: ({ params, search }) => {
+    // The storyboard's settings moved to its settings dialog: old links open the matching level.
+    const dialogTab = storyboardDialogTab(params.section)
+    if (dialogTab) {
+      throw redirect({
+        to: "/pipeline/$label/$step/settings/$tab",
+        params: { label: params.label, step: "storyboard", tab: dialogTab },
+        search: search.from ? { from: search.from } : {},
+        replace: true,
+      })
+    }
     if (!isBookSettingsSection(params.section)) {
       throw redirect({
         to: "/pipeline/$label/settings/$section",

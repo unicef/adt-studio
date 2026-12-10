@@ -1,12 +1,12 @@
 import { memo } from "react"
-import { AlignLeft, Image, TriangleAlert } from "lucide-react"
+import { AlignLeft, EyeOff, Image, TriangleAlert } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
+import { plural } from "@lingui/core/macro"
 import { cn } from "@/lib/utils"
 import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb"
 import { PAGE_CARD_INTERACTIVE } from "../shared/pageCard"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
-import type { CardLeftOut } from "./prune-review/cards/cardModel"
-import { CardTierOverlay } from "./prune-review/cards/CardTiers"
+import { CARD_SELECTED, NeedsLookTag } from "../shared/oldgrid/NeedsLookTag"
 
 const CARD_FOCUS = cn(
   "has-[[data-card-open]:focus-visible]:border-[var(--chrome-hex)]",
@@ -19,20 +19,23 @@ export const ExtractPageCard = memo(function ExtractPageCard({
   onOpen,
   aspect = 3 / 4,
   fit = "cover",
-  hex = "#2563eb",
-  leftOut,
+  needsLook = false,
+  selected = false,
 }: {
   label: string
   page: PipelinePage
   onOpen: (pageId: string) => void
   aspect?: number
   fit?: "cover" | "contain"
-  hex?: string
-  leftOut?: CardLeftOut
+  needsLook?: boolean
+  selected?: boolean
 }) {
   const { t } = useLingui()
+  // The same counts as the status line: pictures kept, and left out (OG09).
+  const kept = page.keptImageCount ?? page.imageCount
+  const leftOut = page.filteredImageCount ?? 0
   return (
-    <div data-page-card={page.pageId} className={cn("relative flex w-full flex-col overflow-hidden rounded-xl border bg-card text-left", PAGE_CARD_INTERACTIVE, CARD_FOCUS)}>
+    <div data-page-card={page.pageId} className={cn("relative flex w-full flex-col overflow-hidden rounded-xl border bg-card text-left", PAGE_CARD_INTERACTIVE, CARD_FOCUS, selected && CARD_SELECTED)}>
       <div className="relative overflow-hidden border-b">
         <PageThumb
           label={label}
@@ -42,15 +45,16 @@ export const ExtractPageCard = memo(function ExtractPageCard({
           style={{ aspectRatio: aspect }}
           fit={fit}
         />
-        <CardTierOverlay leftOut={leftOut} hex={hex} />
+        {needsLook && <NeedsLookTag />}
       </div>
       <div className="flex flex-col gap-0.5 px-2.5 py-2">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex h-[18px] items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => onOpen(page.pageId)}
             data-card-open
-            aria-label={t`Open page ${page.pageNumber}`}
+            aria-current={selected || undefined}
+            aria-label={needsLook ? t`Open page ${page.pageNumber}, needs a look` : t`Open page ${page.pageNumber}`}
             className="cursor-pointer text-[12px] font-medium outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']"
           >
             <Trans>Page {page.pageNumber}</Trans>
@@ -72,10 +76,16 @@ export const ExtractPageCard = memo(function ExtractPageCard({
                 {page.wordCount}
               </span>
             )}
-            {page.imageCount > 0 && (
-              <span className="flex items-center gap-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
-                <Image className="size-2.5" />
-                {page.imageCount}
+            {kept > 0 && (
+              <span title={t`${plural(kept, { one: "# picture kept", other: "# pictures kept" })}`} className="flex items-center gap-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
+                <Image className="size-2.5" aria-hidden />
+                {kept}
+              </span>
+            )}
+            {leftOut > 0 && (
+              <span title={t`${plural(leftOut, { one: "# picture left out", other: "# pictures left out" })}`} className="flex items-center gap-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
+                <EyeOff className="size-2.5" aria-hidden />
+                {leftOut}
               </span>
             )}
           </div>

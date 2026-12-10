@@ -1,8 +1,13 @@
 import { useMemo, type ReactNode } from "react"
+import { useQueries } from "@tanstack/react-query"
+import { sourcePdfLayoutQuery } from "@/hooks/use-source-pdf-info"
+import { useVariant } from "@/components/app/lab/variants"
+import { thumbBucket } from "../fitGrid"
+import { MarkupPage, MarkupSkeleton } from "../parts/MarkupPage"
+import { candidateGroups, groupScore, showcaseMarks, type MarkKind, type MarkLabelInfo } from "./extractShowcase"
 import { Image, Type } from "lucide-react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { getSourcePdfThumbnailUrl } from "@/api/client"
 import { countGroups, groupPages, type PageGroup } from "@/components/app/screens/pipeline/shared/groupPages"
 import type { NrStageModel } from "../model"
 import { NrCanvas, type NrConcept } from "../NrCanvas"
@@ -13,19 +18,16 @@ import { Chip, PageChip } from "../parts/Tags"
 import { TILE } from "../parts/Tiles"
 import { usePages } from "@/hooks/use-pages"
 import { useBaseLive, useFrozen, useNrRun, WhenYouRun } from "../live"
-import { sourcePageRatio, FootLine, stageHex } from "./shared"
+import { PullApart, pullApartTrack } from "../toys/PullApart"
+import { sheetLayers } from "./extractToy"
+import { combineLayouts, sourcePageRatio, FootLine, pdfPage, stageHex } from "./shared"
 
-const PDF_MAX = 1200
 // eslint-disable-next-line lingui/no-unlocalized-strings -- HTML tag names shown as code, the same in every language
 const STRUCTURE_TAGS = ["H1", "P", "P"]
 
 interface PdfGroup {
   key: string
   pages: PageGroup
-}
-
-function pdfPage(bookLabel: string, page: number, width: number): string {
-  return getSourcePdfThumbnailUrl(bookLabel, page, Math.max(100, Math.min(PDF_MAX, width)))
 }
 
 /** The corner "layers" mark: Extract splits each page into text and pictures. */
@@ -135,7 +137,75 @@ export function ExtractNrCanvas({
       : undefined,
   })
 
+  // Lab `nrart` showcase: mark up one real page. Its boxes come from the PDF itself (no AI), read for the
+  // first pages of the range; the page with text and a picture together wins, frozen for the run.
+  const showcaseOn = useVariant("nrart") !== "today"
+  const candidates = useMemo(() => candidateGroups(groups, heroSummary?.pageNumber), [groups, heroSummary])
+  const layoutQueries = useQueries({
+    queries: candidates.flat().map((page) => ({ ...sourcePdfLayoutQuery(bookLabel, page), enabled: showcaseOn && totalPages > 0 })),
+    combine: combineLayouts,
+  })
+  const picked = useMemo(() => {
+    if (layoutQueries.pending) return undefined
+    const byPage = new Map(layoutQueries.layouts.map((layout) => [layout.page, layout]))
+    const scored = candidates
+      .map((group) => group.map((page) => byPage.get(page)).filter((layout) => !!layout))
+      .filter((layouts) => layouts.length > 0)
+      .map((layouts) => ({ layouts, score: groupScore(layouts) }))
+    return scored.sort((a, b) => b.score - a.score || a.layouts[0].page - b.layouts[0].page)[0]?.layouts
+  }, [layoutQueries, candidates])
+  const shown = useFrozen(picked, run.on && !!picked)
+  const marks = useMemo(() => {
+    if (!shown) return []
+    const label = (kind: MarkKind, { words, blocks, first }: MarkLabelInfo) =>
+      kind === "picture"
+        ? { title: t`Picture`, detail: first ? t`Saved as an image` : undefined }
+        : kind === "background"
+          ? { title: t`Page background`, detail: first ? t`Saved as an image` : undefined }
+          : kind === "text"
+            ? {
+                title: blocks > 1 ? t`${plural(blocks, { one: "# text block", other: "# text blocks" })}` : t`Text · ${plural(words, { one: "# word", other: "# words" })}`,
+                detail: first ? t`Kept as text, in reading order` : undefined,
+              }
+            : { title: words <= 2 ? t`Page number` : t`Header or footer`, detail: first ? t`Left out later, in Sectioning` : undefined }
+    return showcaseMarks(shown, label)
+  }, [shown, t])
+
+  // Lab `nrart` hands-on: the same page, pulled apart into the layers Extract reads (PDF boxes, no AI).
+  const layers = useMemo(() => (shown ? sheetLayers(shown) : undefined), [shown])
+  const shownPages = shown?.map((layout) => layout.page) ?? []
+  const pageName = shownPages.length > 1 ? t`Pages ${shownPages[0]}–${shownPages[shownPages.length - 1]}` : t`Page ${shownPages[0] ?? heroPage}`
+  const toyCounts = layers
+    ? [
+        layers.text.length > 0 ? t`${plural(layers.text.length, { one: "# text block", other: "# text blocks" })}` : undefined,
+        layers.pictures.length > 0 ? t`${plural(layers.pictures.length, { one: "# picture", other: "# pictures" })}` : undefined,
+        layers.edges.length > 0 ? t`${plural(layers.edges.length, { one: "# page number or header to leave out", other: "# page numbers or headers to leave out" })}` : undefined,
+      ].filter((part): part is string => !!part)
+    : []
+  const toyResult = t`${pageName}: ${toyCounts.join(", ")}. Just a preview: nothing is saved until you run.`
+
   const model: NrStageModel<PdfGroup> = {
+    toy: {
+      ready: !!layers,
+      verb: <Trans>Pull apart</Trans>,
+      label: t`Pull ${pageName} apart to see its layers`,
+      restText: t`Together`,
+      doneText: toyResult,
+      pageRatio: spread ? 1.5 : 0.75,
+      track: (width, height) => pullApartTrack(width, height, layers?.ratio ?? 0.75),
+      stage: ({ width, height, dpr, toy }) =>
+        layers && (
+          <PullApart
+            width={width}
+            height={height}
+            amount={toy.amount}
+            layers={layers}
+            srcFor={(page) => pdfPage(bookLabel, page, thumbBucket((height * layers.ratio) / Math.max(1, layers.pages.length), dpr))}
+          />
+        ),
+      rest: <Trans>Pull the dot up to see how Extract reads {pageName}.</Trans>,
+      result: toyResult,
+    },
     live,
     hex,
     status: loading ? "loading" : "ready",
@@ -189,6 +259,24 @@ export function ExtractNrCanvas({
     },
     items,
     count: restCount,
+    showcase: {
+      kind: "markup",
+      done: !!shown && (shown.some((layout) => read.has(layout.page)) || run.phase === "finished"),
+      stage: ({ width, height, dpr, done }) =>
+        shown ? (
+          <MarkupPage
+            width={width}
+            height={height}
+            done={done}
+            sheets={shown.map((layout) => ({ src: pdfPage(bookLabel, layout.page, thumbBucket(height * layout.ratio, dpr)), ratio: layout.ratio }))}
+            marks={marks}
+            notesLabel={t`What Extract does on this page`}
+          />
+        ) : (
+          <MarkupSkeleton width={width} height={height} ratio={spread ? 1.5 : 0.75} />
+        ),
+      pageRatio: spread ? 1.5 : 0.75,
+    },
     itemRatio: spread ? 1.4 : 0.8,
     tileKind: "page",
     restLabel: t`The other ${plural(items.length, { one: "# page", other: "# pages" })}`,

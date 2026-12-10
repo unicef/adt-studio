@@ -1,7 +1,7 @@
 import { msg } from "@lingui/core/macro"
 import type { MessageDescriptor } from "@lingui/core"
 
-/** What the run button says when it names the outcome (lab `runverb` = "outcome"). */
+/** What the run button says when it names the outcome. */
 export const RUN_OUTCOME_LABELS: Partial<Record<string, MessageDescriptor>> = {
   extract: msg`Read the PDF`,
   sectioning: msg`Split into parts`,

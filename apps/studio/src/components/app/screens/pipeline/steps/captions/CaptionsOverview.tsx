@@ -1,5 +1,4 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { useVariant } from "@/components/app/lab/variants"
 import { CircleDashed, EyeOff, Image as ImageIcon, Search } from "lucide-react"
 import { useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
@@ -58,7 +57,6 @@ export interface CaptionsOverviewProps {
 
 export function CaptionsOverview(props: CaptionsOverviewProps) {
   const { t } = useLingui()
-  const failview = useVariant("failview")
   const { label, hex, stats, pages, aspect, isFailed, locked, onOpenPage, store, itemFilter, isStale } = props
   const searchResult = props.searchResult
   const query = props.search
@@ -101,9 +99,9 @@ export function CaptionsOverview(props: CaptionsOverviewProps) {
       { value: "captioned", label: t`Described`, count: stats.described },
       { value: "decorative", label: t`Decorative`, count: stats.decorative },
     ]
-    if (props.showFailed) list.push({ value: "failed", label: t`Failed`, count: props.failedCount, tone: failview === "current" ? "danger" : "attention" })
+    if (props.showFailed) list.push({ value: "failed", label: t`Failed`, count: props.failedCount, tone: "attention" })
     return list
-  }, [t, stats, props.showFailed, props.failedCount, failview])
+  }, [t, stats, props.showFailed, props.failedCount])
 
   const cardOf = useCallback(
     (page: PipelinePage) =>

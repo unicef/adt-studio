@@ -78,7 +78,7 @@ function Flow({ label, items }: { label: string; items: readonly FilteredImage[]
   )
 }
 
-function Intro({ label, opinion, items, onCancel, accessNote = false }: { label: string; opinion: SecondOpinionApi; items: readonly FilteredImage[]; onCancel: () => void; accessNote?: boolean }) {
+function Intro({ label, opinion, items, onCancel }: { label: string; opinion: SecondOpinionApi; items: readonly FilteredImage[]; onCancel: () => void }) {
   const { t } = useLingui()
   const todo = items.filter((item) => !opinion.opinionOf(item))
   const pages = new Set(todo.map((item) => item.pageId)).size
@@ -96,12 +96,6 @@ function Intro({ label, opinion, items, onCancel, accessNote = false }: { label:
         <li>
           <Trans>Takes about a minute. You can keep working while it runs.</Trans>
         </li>
-        {/* Lab `setupux` a/b: the one line the Extract lenses add (extract-sectioning design §2.4). */}
-        {accessNote && (
-          <li>
-            <Trans>Uses the AI access set up for this book.</Trans>
-          </li>
-        )}
       </ul>
       <div className="flex shrink-0 justify-end gap-2 pt-1">
         <button type="button" onClick={onCancel} className={cn(QUIET, "h-10 px-4 text-[13.5px]")}>
@@ -208,10 +202,10 @@ function Done({ label, opinion, items, onReview }: { label: string; opinion: Sec
   )
 }
 
-function Body({ label, opinion, items, onReview, accessNote }: { label: string; opinion: SecondOpinionApi; items: readonly FilteredImage[]; onReview: (item: FilteredImage) => void; accessNote?: boolean }) {
+function Body({ label, opinion, items, onReview }: { label: string; opinion: SecondOpinionApi; items: readonly FilteredImage[]; onReview: (item: FilteredImage) => void }) {
   const content =
     opinion.view === "intro" && !opinion.running ? (
-      <Intro label={label} opinion={opinion} items={items} onCancel={opinion.dismiss} accessNote={accessNote} />
+      <Intro label={label} opinion={opinion} items={items} onCancel={opinion.dismiss} />
     ) : opinion.run?.finished ? (
       <Done label={label} opinion={opinion} items={items} onReview={onReview} />
     ) : (
@@ -258,7 +252,7 @@ function Title() {
   )
 }
 
-export function AiCheckSurface({ label, hex, opinion, items, onReview, accessNote }: { label: string; hex: string; opinion: SecondOpinionApi; items: readonly FilteredImage[]; onReview: (item: FilteredImage) => void; accessNote?: boolean }) {
+export function AiCheckSurface({ label, hex, opinion, items, onReview }: { label: string; hex: string; opinion: SecondOpinionApi; items: readonly FilteredImage[]; onReview: (item: FilteredImage) => void }) {
   const paint = (node: HTMLElement | null) => node?.style.setProperty("--chrome-hex", hex)
   const open = opinion.view === "intro" || opinion.view === "live"
   const review = (item: FilteredImage) => {
@@ -283,7 +277,7 @@ export function AiCheckSurface({ label, hex, opinion, items, onReview, accessNot
               </DialogPrimitive.Title>
               <HeaderActions opinion={opinion} />
             </div>
-            <Body label={label} opinion={opinion} items={items} onReview={review} accessNote={accessNote} />
+            <Body label={label} opinion={opinion} items={items} onReview={review} />
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>

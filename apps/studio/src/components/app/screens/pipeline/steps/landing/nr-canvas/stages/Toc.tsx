@@ -13,7 +13,10 @@ import { Ghost } from "../parts/Ghost"
 import { NrCount } from "../parts/Headline"
 import { Mat } from "../parts/Mat"
 import { Band, ThumbTile } from "../parts/Tiles"
-import { FootLine, PAGE_TILE_RATIO, pageImage, stageHex, TextBody, RATIO, EM } from "./shared"
+import { FootLine, PAGE_TILE_RATIO, pageImage, stageHex, TextBody, RATIO, EM, isStorySection, useHeroPicture } from "./shared"
+import { useBook } from "@/hooks/use-books"
+import { uniqueTitles } from "./readerShowcase"
+import { ReaderAside, ReaderButton, ReaderDevice, ReaderPage, SampleTag } from "../parts/ReaderDevice"
 
 interface TocPage {
   key: string
@@ -104,9 +107,23 @@ export function TocNrCanvas({ bookLabel, concept, dynamic }: { bookLabel: string
         : undefined,
   })
 
+  // Lab `nrart` showcase: a page on a tablet with the reader's contents open. Real headings (the book's
+  // own, or the run's), else each part's first words as sample titles until the AI writes them.
+  const { data: book } = useBook(bookLabel)
+  const backSection = useMemo(() => kept.sections.find((section) => isStorySection(section) && section.textPreview.trim()) ?? kept.sections[0], [kept.sections])
+  const backPicture = useHeroPicture(bookLabel, backSection?.pageId)
+  const backHasPicture = (kept.pages.find((page) => page.pageId === backSection?.pageId)?.imageCount ?? 0) > 0 && backPicture.hasPicture !== false
+  const contents =
+    realEntries.length > 0
+      ? { sample: false, rows: realEntries.map((entry) => ({ key: entry.id, title: entry.title, level: entry.level, pageNumber: kept.sections.find((section) => section.sectionId === entry.sectionId)?.pageNumber })) }
+      : !dynamic && toc.entries.length > 0
+        ? { sample: false, rows: uniqueTitles(toc.entries).map((entry) => ({ key: entry.key, title: entry.title, level: entry.level, pageNumber: entry.pageNumber })) }
+        : { sample: true, rows: parts.map((part) => ({ key: part.key, title: part.excerpt, level: 1, pageNumber: part.pageNumber })) }
+
+  // The book's own headings, too few to fill the drawer: say how to get one per part.
+  const fewHeadings = !contents.sample && realEntries.length === 0 && contents.rows.length < 3
   const model: NrStageModel<TocPage> = {
     live,
-    fillItems: pages,
     hex,
     status: pending ? "loading" : kept.sectionCount === 0 ? "empty" : "ready",
     headline: promise,
@@ -198,6 +215,61 @@ export function TocNrCanvas({ bookLabel, concept, dynamic }: { bookLabel: string
     items,
     // F27: the board size comes from the parts (known first), not from the headings that load later.
     count: kept.isPending ? null : items.length,
+    showcase: {
+      kind: "reader",
+      done: realEntries.length > 0,
+      stage: ({ width, height }) => (
+        <ReaderDevice width={width} height={height} title={book?.title || bookLabel} note={t`Your book, as readers will see it`} bar={<ReaderButton icon={<List />} label={t`Contents`} open />}>
+          <div aria-hidden className="absolute inset-0 opacity-35">
+            <ReaderPage picture={backHasPicture} src={backPicture.srcFor(Math.round(width * 0.5))}>
+              <p dir="auto" className="line-clamp-[8] text-[1.3em] leading-[1.55] text-zinc-900">
+                {backSection?.textPreview}
+              </p>
+            </ReaderPage>
+          </div>
+          <nav className="absolute inset-y-0 left-0 flex w-[46%] flex-col bg-white shadow-[12px_0_32px_-18px_rgba(0,0,0,0.35)] ring-1 ring-zinc-200">
+            <p className="flex shrink-0 items-center justify-between gap-[0.6em] border-b border-zinc-100 px-[1.3em] py-[0.9em] text-[1.1em] font-semibold text-zinc-900">
+              <Trans>Contents</Trans>
+              {contents.sample && <SampleTag>{t`Sample titles`}</SampleTag>}
+            </p>
+            {contents.rows.length > 0 ? (
+              <>
+              <ol className={cn("min-h-0 overflow-hidden px-[0.6em] py-[0.5em]", fewHeadings ? "shrink-0" : "flex-1 [mask-image:linear-gradient(to_bottom,black_calc(100%-2.5em),transparent)]")}>
+                {contents.rows.map((row, index) => (
+                  <li
+                    key={row.key}
+                    className={cn("flex items-baseline gap-[0.6em] rounded-[0.5em] px-[0.7em] py-[0.45em] text-[0.95em]", index === 0 && "bg-[color:color-mix(in_oklab,var(--nr-hex)_10%,white)]")}
+                    style={{ paddingLeft: `${0.7 + Math.max(0, row.level - 1)}em` }}
+                  >
+                    <span dir="auto" className={cn("min-w-0 flex-1 truncate", contents.sample ? "text-zinc-500 italic" : row.level <= 1 ? "font-medium text-zinc-900" : "text-zinc-700")}>
+                      {row.title}
+                    </span>
+                    <span className="shrink-0 text-[0.85em] text-zinc-400 tabular-nums">{row.pageNumber}</span>
+                  </li>
+                ))}
+              </ol>
+              {fewHeadings && (
+                <p className="mx-[1.3em] mt-[0.4em] border-t border-dashed border-zinc-200 pt-[0.9em] text-[0.9em] leading-[1.45] text-zinc-500">
+                  {t`${plural(contents.rows.length, { one: `Only # heading in this book. Choose “Let AI write titles” to list all ${kept.sectionCount} parts.`, other: `Only # headings in this book. Choose “Let AI write titles” to list all ${kept.sectionCount} parts.` })}`}
+                </p>
+              )}
+              </>
+            ) : (
+              <p className="px-[1.3em] py-[1em] text-[0.95em] leading-[1.45] text-zinc-500">{t`No headings found in the book. Choose “Let AI write titles” to give each part a title.`}</p>
+            )}
+          </nav>
+        </ReaderDevice>
+      ),
+      aside: (
+        <ReaderAside title={<Trans>Readers jump to any part from the contents.</Trans>}>
+          {dynamic ? (
+            <Trans>The AI writes a title for each part. You can edit them after the run.</Trans>
+          ) : (
+            <Trans>Built from the book’s own headings. You can edit them after the run.</Trans>
+          )}
+        </ReaderAside>
+      ),
+    },
     itemRatio: PAGE_TILE_RATIO,
     tileKind: "page",
     restLabel: t`The other ${plural(items.length, { one: "# page", other: "# pages" })}`,

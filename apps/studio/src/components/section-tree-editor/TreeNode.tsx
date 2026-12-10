@@ -1,4 +1,5 @@
 import { useState, type ComponentType } from "react"
+import { useTreeLabels } from "./labels"
 import {
   ChevronDown,
   ChevronRight,
@@ -364,7 +365,8 @@ function ContainerNode(props: TreeNodeProps) {
   const [collapsed, setCollapsed] = useState(false)
   const [dropOver, setDropOver] = useState(false)
   const children = node.children ?? []
-  const structureLabel = node.structure ?? "group"
+  const labels = useTreeLabels()
+  const structureLabel = labels.structure(node.structure ?? "group")
   const isDragging = drag?.nodeId === node.nodeId
   const visual = getStructureVisual(node.structure)
 
@@ -427,7 +429,7 @@ function ContainerNode(props: TreeNodeProps) {
                       )}
                     >
                       <v.Icon className="h-3 w-3 shrink-0" />
-                      {key}
+                      {labels.structure(key)}
                     </span>
                   </SelectItem>
                 )
@@ -643,6 +645,7 @@ function TextLeaf(props: TreeNodeProps) {
     defaultStructure,
   } = props
   const { t } = useLingui()
+  const labels = useTreeLabels()
   const isDragging = props.drag?.nodeId === node.nodeId
   const visual = getRoleVisual(node.role)
 
@@ -672,7 +675,7 @@ function TextLeaf(props: TreeNodeProps) {
                     )}
                   >
                     <v.Icon className="h-3 w-3 shrink-0" />
-                    {key}
+                    {labels.role(key)}
                   </span>
                 </SelectItem>
               )
@@ -689,7 +692,7 @@ function TextLeaf(props: TreeNodeProps) {
             <visual.Icon className="h-3 w-3 shrink-0" />
             <SelectValue asChild>
               <span className="overflow-hidden whitespace-nowrap transition-all duration-150 max-w-0 group-hover/pill:max-w-[140px] group-hover/pill:ml-1 uppercase tracking-wider font-semibold">
-                {node.role}
+                {labels.role(node.role ?? "text")}
               </span>
             </SelectValue>
           </SelectTrigger>
@@ -704,7 +707,7 @@ function TextLeaf(props: TreeNodeProps) {
         >
           <visual.Icon className="h-3 w-3 shrink-0" />
           <span className="overflow-hidden whitespace-nowrap transition-all duration-150 max-w-0 group-hover/pill:max-w-[140px] group-hover/pill:ml-1 uppercase tracking-wider font-semibold">
-            {node.role}
+            {labels.role(node.role ?? "text")}
           </span>
         </span>
       )}

@@ -162,7 +162,7 @@ export function useFilteredImages(
   const [restored, setRestored] = useState<Map<string, FilteredImage>>(() => new Map())
   const [busy, setBusy] = useState<Set<string>>(() => new Set())
   const [failed, setFailed] = useState<string | null>(null)
-  const chain = useRef<Promise<void>>(Promise.resolve())
+  const chain = useRef<Promise<unknown>>(Promise.resolve())
 
   const items = useMemo(() => {
     const live = new Set(fromServer.map((item) => item.key))
@@ -199,12 +199,13 @@ export function useFilteredImages(
 
   const run = useCallback(
     (list: FilteredImage[], mode: SaveMode) => {
-      if (blocked || list.length === 0) return Promise.resolve()
+      if (blocked || list.length === 0) return Promise.resolve(false)
       const keys = list.map((item) => item.key)
       setFailed(null)
       setBusy((previous) => new Set([...previous, ...keys]))
       const byPage = new Map<string, FilteredImage[]>()
       for (const item of list) byPage.set(item.pageId, [...(byPage.get(item.pageId) ?? []), item])
+      // Resolves true once every page saved, false when a save failed (the caller rolls its own state back, EP03).
       const task = chain.current.then(async () => {
         try {
           for (const [pageId, pageItems] of byPage) {
@@ -218,8 +219,10 @@ export function useFilteredImages(
               return next
             })
           }
+          return true
         } catch (error) {
           setFailed(error instanceof Error ? error.message : String(error))
+          return false
         } finally {
           setBusy((previous) => {
             const next = new Set(previous)
