@@ -112,7 +112,8 @@ export function useEasyReadEdits(label: string, options: { locked?: boolean; acc
   return {
     blocks: edits.items,
     isLoading: query.isLoading,
-    version: query.data?.version ?? null,
+    // A first run's live result is not saved yet: no version to show or restore.
+    version: query.data?.live ? null : (query.data?.version ?? null),
     dirty: edits.dirty,
     saving: edits.saving,
     saveError: edits.saveError,

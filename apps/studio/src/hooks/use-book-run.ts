@@ -102,6 +102,13 @@ export interface BookRunContextValue {
 const BookRunContext = createContext<BookRunContextValue | null>(null)
 export const BookRunProvider = BookRunContext.Provider
 
+/** Steps whose GET route serves the run's partial result on a first run, and the query each refreshes. */
+const LIVE_RESULT_KEYS: Partial<Record<string, string>> = {
+  glossary: "glossary",
+  "quiz-generation": "quizzes",
+  "easy-read": "easy-read",
+}
+
 export function useBookRun(): BookRunContextValue {
   const ctx = useContext(BookRunContext)
   if (!ctx) throw new Error("useBookRun must be used within a BookRunProvider")
@@ -173,6 +180,9 @@ export function useBookRunStatus(label: string): BookRunContextValue {
 
   // Throttle progressive TTS-list invalidations during speech runs
   const lastTtsInvalidateRef = useRef<number>(0)
+
+  // Throttle progressive glossary / quizzes / Easy Read invalidations (per step)
+  const lastLiveInvalidateRef = useRef<Record<string, number>>({})
 
   // Serialized run queue — chains API calls so they arrive in click order
   const runChainRef = useRef<Promise<void>>(Promise.resolve())
@@ -311,6 +321,16 @@ export function useBookRunStatus(label: string): BookRunContextValue {
           if (now - lastTtsInvalidateRef.current > 2000) {
             lastTtsInvalidateRef.current = now
             queryClient.invalidateQueries({ queryKey: ["books", label, "tts"] })
+          }
+        }
+        // Glossary, Quizzes and Easy Read save once at the end; on a first run their
+        // GET routes serve what is done so far, so the view fills in (throttled to ~2s).
+        const liveKey = LIVE_RESULT_KEYS[pipelineStep]
+        if (liveKey) {
+          const now = Date.now()
+          if (now - (lastLiveInvalidateRef.current[pipelineStep] ?? 0) > 2000) {
+            lastLiveInvalidateRef.current[pipelineStep] = now
+            queryClient.invalidateQueries({ queryKey: ["books", label, liveKey] })
           }
         }
       } else if (d.type === "step-complete" || d.type === "step-skip") {

@@ -443,4 +443,23 @@ describe("generateAllQuizzes", () => {
     expect(result.quizzes[1].quizIndex).toBe(1)
     expect(result.quizzes[2].quizIndex).toBe(2)
   })
+
+  it("reports the quizzes written so far after each one, in book order", async () => {
+    const llmModel = makeFakeLLMModel(validQuizResponse)
+    const pages = [1, 2, 3, 4, 5].map((n) => makePageInput(`pg00${n}`, `<p>Page ${n}</p>`))
+    const config = {
+      language: "en",
+      pagesPerQuiz: 2,
+      quizSectionTypes: DEFAULT_QUIZ_SECTION_TYPES,
+      promptName: "quiz_generation",
+      modelId: "openai:gpt-5.4",
+      maxRetries: 2,
+      timeoutMs: 90_000,
+    }
+    const partials: number[][] = []
+    await generateAllQuizzes(pages, config, llmModel, {
+      onPartial: (output) => partials.push(output.quizzes.map((quiz) => quiz.quizIndex)),
+    })
+    expect(partials).toEqual([[0], [0, 1], [0, 1, 2]])
+  })
 })

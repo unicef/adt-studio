@@ -35,6 +35,7 @@ import { GlossaryCompactTerm } from "../page/GlossaryCompactTerm"
 import { HighlightedText } from "../page/HighlightedText"
 import { splitByTerms } from "../page/termMatches"
 import { useGlossaryPageData } from "../page/useGlossaryPageData"
+import { useGlossary } from "@/hooks/use-glossary"
 import { useStableMembership } from "./useStableMembership"
 
 type WordFilter = "all" | "in" | "out" | "mine"
@@ -268,6 +269,8 @@ export function GlossaryResults({
   occurrences: ReadonlyMap<string, TermOccurrence>
 }) {
   const { label, plugin } = stepProps
+  // A first run's words so far (not saved yet): the status line says more arrive as batches finish.
+  const live = useGlossary(label).data?.live === true
   const { t } = useLingui()
   const view = useResultsView()
   const { openPage } = usePageParam(label, plugin.slug)
@@ -336,6 +339,7 @@ export function GlossaryResults({
       </button>
     ),
     status: {
+      streams: live,
       finished: {
         fact: t`${plural(counts.in, { one: "# word explained", other: "# words explained" })}`,
         hint: t`Leave out any word your readers already know.`,
@@ -360,7 +364,7 @@ export function GlossaryResults({
     toolbarRight: (
       <>
         <SortMenu value={sort} onChange={setSort} />
-        <StepVersionPicker label={label} step="glossary" currentVersion={doc?.version ?? null} isSaving={edits.saving} dirty={edits.dirty} onRestored={edits.discard} diff={versionDiff} triggerClassName={PICKER} />
+        <StepVersionPicker label={label} step="glossary" currentVersion={live ? null : (doc?.version ?? null)} isSaving={edits.saving} dirty={edits.dirty} onRestored={edits.discard} diff={versionDiff} triggerClassName={PICKER} />
       </>
     ),
     goToPage: {

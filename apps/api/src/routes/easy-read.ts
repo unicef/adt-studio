@@ -16,6 +16,7 @@ import {
 } from "@adt/pipeline"
 import { createLLMModel, createPromptEngine, createRateLimiter } from "@adt/llm"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
+import { getLiveResult } from "../services/live-results.js"
 
 function getDbPath(label: string, booksDir: string): string {
   const safeLabel = parseBookLabel(label)
@@ -158,7 +159,11 @@ export function createEasyReadRoutes(
     const storage = createBookStorage(safeLabel, booksDir)
     try {
       const row = storage.getLatestNodeData("easy-read", "book")
-      if (!row) return c.json(null)
+      if (!row) {
+        // A first run serves the sections rewritten so far (saved only when the run ends).
+        const live = getLiveResult<EasyReadOutputType>(safeLabel, "easy-read")
+        return c.json(live ? { ...live, version: 0, live: true } : null)
+      }
       const parsed = EasyReadOutput.safeParse(row.data)
       if (!parsed.success) {
         throw new HTTPException(500, {

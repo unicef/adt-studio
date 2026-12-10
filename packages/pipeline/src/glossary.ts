@@ -243,6 +243,8 @@ export interface GenerateGlossaryOptions {
   llmModel: LLMModel
   concurrency?: number
   onBatchComplete?: (completed: number, total: number) => void
+  /** Called after each batch with the glossary built from the batches finished so far (a live view while the run goes). */
+  onPartial?: (output: GlossaryOutput) => void
   /** Words the LLM should not re-suggest. Items returned matching one of these
    * are also dropped server-side as a backstop. */
   excludedWords?: string[]
@@ -251,7 +253,7 @@ export interface GenerateGlossaryOptions {
 export async function generateGlossary(
   options: GenerateGlossaryOptions
 ): Promise<GlossaryOutput> {
-  const { storage, pages, config, llmModel, concurrency = 1, onBatchComplete, excludedWords = [] } = options
+  const { storage, pages, config, llmModel, concurrency = 1, onBatchComplete, onPartial, excludedWords = [] } = options
   const languageContext = buildLanguageContext(config.language)
   const excludedWordsNormalized = new Set(excludedWords.map(normalizeGlossaryWord))
 
@@ -275,6 +277,48 @@ export async function generateGlossary(
   let completed = 0
 
   const seedWords = config.seedTerms?.map((t) => t.word) ?? []
+
+  // The glossary built from every batch finished so far (the final one once all are done).
+  const buildOutput = (): GlossaryOutput => {
+    // Deduplicate: first definition wins, case-insensitive. Drop any item whose
+    // word matches the caller-supplied exclusion list (backstop in case the LLM
+    // ignores the prompt instruction).
+    const seen = new Map<string, GlossaryItem>()
+    for (const item of allItems) {
+      const key = item.word.toLowerCase()
+      if (excludedWordsNormalized.has(normalizeGlossaryWord(item.word))) continue
+      if (!seen.has(key)) {
+        seen.set(key, item)
+      }
+    }
+
+    // Sort alphabetically
+    const items = Array.from(seen.values()).sort((a, b) =>
+      a.word.toLowerCase().localeCompare(b.word.toLowerCase())
+    )
+
+    const aiGlossary: GlossaryOutput = {
+      items: items.map((item) => ({
+        ...item,
+        source: item.source ?? "ai",
+      })),
+      pageCount: pageTexts.length,
+      generatedAt: new Date().toISOString(),
+    }
+
+    // Pin user-defined seed terms as manual items so they always appear and
+    // survive re-runs, taking precedence over LLM-generated entries with the
+    // same word.
+    if (config.seedTerms && config.seedTerms.length > 0) {
+      const seedManualItems: GlossaryItem[] = config.seedTerms.map((t) => ({
+        ...t,
+        source: "manual" as const,
+      }))
+      return mergeGeneratedGlossaryWithManualItems(aiGlossary, seedManualItems)
+    }
+
+    return aiGlossary
+  }
 
   await processWithConcurrency(batches, concurrency, async (batch) => {
     const result = await llmModel.generateObject<{
@@ -302,46 +346,10 @@ export async function generateGlossary(
     allItems.push(...result.object.items)
     completed++
     onBatchComplete?.(completed, batches.length)
+    if (onPartial) onPartial(buildOutput())
   })
 
-  // Deduplicate: first definition wins, case-insensitive. Drop any item whose
-  // word matches the caller-supplied exclusion list (backstop in case the LLM
-  // ignores the prompt instruction).
-  const seen = new Map<string, GlossaryItem>()
-  for (const item of allItems) {
-    const key = item.word.toLowerCase()
-    if (excludedWordsNormalized.has(normalizeGlossaryWord(item.word))) continue
-    if (!seen.has(key)) {
-      seen.set(key, item)
-    }
-  }
-
-  // Sort alphabetically
-  const items = Array.from(seen.values()).sort((a, b) =>
-    a.word.toLowerCase().localeCompare(b.word.toLowerCase())
-  )
-
-  const aiGlossary: GlossaryOutput = {
-    items: items.map((item) => ({
-      ...item,
-      source: item.source ?? "ai",
-    })),
-    pageCount: pageTexts.length,
-    generatedAt: new Date().toISOString(),
-  }
-
-  // Pin user-defined seed terms as manual items so they always appear and
-  // survive re-runs, taking precedence over LLM-generated entries with the
-  // same word.
-  if (config.seedTerms && config.seedTerms.length > 0) {
-    const seedManualItems: GlossaryItem[] = config.seedTerms.map((t) => ({
-      ...t,
-      source: "manual" as const,
-    }))
-    return mergeGeneratedGlossaryWithManualItems(aiGlossary, seedManualItems)
-  }
-
-  return aiGlossary
+  return buildOutput()
 }
 
 /** Regenerate the glossary while preserving manually added, edited, and pruned

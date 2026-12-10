@@ -263,6 +263,8 @@ export interface GenerateEasyReadOptions {
   concurrency?: number
   /** Called after each section finishes, with the cumulative entry counts. */
   onProgress?: (completed: number, total: number) => void
+  /** Called after each section with the sections rewritten so far, in book order (a live view while the run goes). */
+  onPartial?: (output: EasyReadOutput) => void
 }
 
 export async function generateEasyRead(
@@ -277,7 +279,15 @@ export async function generateEasyRead(
 
   const totalEntries = blocks.reduce((sum, block) => sum + block.entries.length, 0)
   const rewrittenBySourceId = new Map<string, string>()
+  const doneBlocks = new Set<EasyReadOutput["blocks"][number]>()
   let completed = 0
+  const rewrite = (block: EasyReadOutput["blocks"][number]) => ({
+    ...block,
+    entries: block.entries.map((entry) => ({
+      ...entry,
+      text: rewrittenBySourceId.get(entry.sourceId) ?? entry.originalText,
+    })),
+  })
 
   // Each block writes a disjoint set of sourceIds, so concurrent writes to the
   // shared map never collide.
@@ -287,16 +297,15 @@ export async function generateEasyRead(
       rewrittenBySourceId.set(sourceId, text)
     }
     completed += block.entries.length
+    doneBlocks.add(block)
     options?.onProgress?.(completed, totalEntries)
+    options?.onPartial?.({
+      blocks: blocks.filter((b) => doneBlocks.has(b)).map(rewrite),
+      generatedAt: new Date().toISOString(),
+    })
   })
 
-  const rewrittenBlocks = blocks.map((block) => ({
-    ...block,
-    entries: block.entries.map((entry) => ({
-      ...entry,
-      text: rewrittenBySourceId.get(entry.sourceId) ?? entry.originalText,
-    })),
-  }))
+  const rewrittenBlocks = blocks.map(rewrite)
 
   return EasyReadOutputSchema.parse({
     blocks: rewrittenBlocks,

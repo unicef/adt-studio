@@ -329,6 +329,63 @@ describe("generateEasyRead", () => {
     expect(isDeterministicEmptyEasyReadOutput({ blocks: [], generatedAt: new Date().toISOString() })).toBe(false)
   })
 
+  it("reports the sections rewritten so far after each one, in book order", async () => {
+    const config = buildEasyReadConfig(
+      {
+        role_types: { text: "Text" },
+        structure_types: { paragraph: "Paragraph" },
+        easy_read: { enabled: true, batch_size: 2 },
+      },
+      "en",
+    )
+    const model = makeFakeModel((texts) => texts.map((t) => `Easy: ${t.text}`))
+    const partials: string[][] = []
+    await generateEasyRead(
+      [
+        {
+          pageId: "pg001",
+          pageNumber: 1,
+          sectionId: "pg001_sec001",
+          sectionIndex: 0,
+          sectionType: "text_only",
+          entries: [
+            {
+              sourceId: "pg001_tx001",
+              easyReadId: "pg001_tx001_easy_read",
+              originalText: "Hard text 1.",
+              text: "Hard text 1.",
+              pageId: "pg001",
+              sectionId: "pg001_sec001",
+              sectionIndex: 0,
+            },
+          ],
+        },
+        {
+          pageId: "pg002",
+          pageNumber: 2,
+          sectionId: "pg002_sec001",
+          sectionIndex: 0,
+          sectionType: "text_only",
+          entries: [
+            {
+              sourceId: "pg002_tx001",
+              easyReadId: "pg002_tx001_easy_read",
+              originalText: "Hard text 2.",
+              text: "Hard text 2.",
+              pageId: "pg002",
+              sectionId: "pg002_sec001",
+              sectionIndex: 0,
+            },
+          ],
+        },
+      ],
+      config,
+      model,
+      { onPartial: (output) => partials.push(flattenEasyReadEntries(output).map((entry) => entry.text)) },
+    )
+    expect(partials).toEqual([["Easy: Hard text 1."], ["Easy: Hard text 1.", "Easy: Hard text 2."]])
+  })
+
   it("generates _easy_read entries and validates response count", async () => {
     const config = buildEasyReadConfig(
       {

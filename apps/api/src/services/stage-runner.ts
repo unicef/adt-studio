@@ -135,6 +135,7 @@ import type { TTSSynthesizer } from "@adt/llm"
 import { PIPELINE, STAGE_ORDER, PositionedTextOutput, isTtsExcluded, voiceSlotEntryId, resolveEntryVoiceSlot, sortSpeechEntries } from "@adt/types"
 import type { PageErrorPolicy, PageErrorAction } from "@adt/types"
 import { beginSpeechRun, endSpeechRun } from "./speech-progress.js"
+import { clearLiveResult, setLiveResult } from "./live-results.js"
 import type {
   AppConfig,
   ImageClassificationOutput,
@@ -1896,6 +1897,7 @@ async function runQuizzesStep(
             totalPages: total,
           })
         },
+        onPartial: (partial) => setLiveResult(label, "quiz-generation", partial),
       })
       options.signal?.throwIfAborted()
       saveQuizOutput(storage, quizResult, "replace")
@@ -1932,6 +1934,7 @@ async function runQuizzesStep(
     progress.emit({ type: "step-complete", step: "quiz-generation" })
     console.log(`[stage-run] ${label}: quizzes complete`)
   } finally {
+    clearLiveResult(label, "quiz-generation")
     storage.close()
   }
 }
@@ -2213,6 +2216,7 @@ async function runGlossaryStep(
           totalPages: total,
         })
       },
+      onPartial: (partial) => setLiveResult(label, "glossary", partial),
     })
     storage.putNodeData("glossary", "book", glossary)
 
@@ -2224,6 +2228,7 @@ async function runGlossaryStep(
     progress.emit({ type: "step-complete", step: "glossary" })
     console.log(`[stage-run] ${label}: glossary complete (${glossary.items.length} terms)`)
   } finally {
+    clearLiveResult(label, "glossary")
     storage.close()
   }
 }
@@ -2430,6 +2435,7 @@ async function runEasyReadStep(
               totalPages: total,
             })
           },
+          onPartial: (partial) => setLiveResult(label, "easy-read", partial),
         })
         storage.putNodeData("easy-read", "book", easyRead)
         easyReadEntries = flattenEasyReadEntries(easyRead)
@@ -2445,6 +2451,7 @@ async function runEasyReadStep(
 
     console.log(`[stage-run] ${label}: easy read stage complete`)
   } finally {
+    clearLiveResult(label, "easy-read")
     storage.close()
   }
 }

@@ -224,6 +224,8 @@ export async function generateAllQuizzes(
   options?: {
     concurrency?: number
     onQuizComplete?: (completed: number, total: number) => void
+    /** Called after each quiz with every quiz finished so far, in book order (a live view while the run goes). */
+    onPartial?: (output: QuizGenerationOutput) => void
   }
 ): Promise<QuizGenerationOutput> {
   const batches = batchPages(pages, config.pagesPerQuiz, config.quizSectionTypes)
@@ -239,6 +241,12 @@ export async function generateAllQuizzes(
       quizzes.push(quiz)
       completed++
       options?.onQuizComplete?.(completed, batches.length)
+      options?.onPartial?.({
+        generatedAt: new Date().toISOString(),
+        language: config.language,
+        pagesPerQuiz: config.pagesPerQuiz,
+        quizzes: [...quizzes].sort((x, y) => x.quizIndex - y.quizIndex),
+      })
     }
   )
 

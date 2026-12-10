@@ -21,6 +21,7 @@ import {
 } from "@adt/pipeline"
 import { createLLMModel, createPromptEngine } from "@adt/llm"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
+import { getLiveResult } from "../services/live-results.js"
 
 function safeParseLabel(label: string): string {
   try {
@@ -103,7 +104,9 @@ export function createGlossaryRoutes(
       const row = readCurrentNodeRow(db, "glossary", "book")
 
       if (!row) {
-        return c.json(null)
+        // A first run serves the terms found so far (saved only when the run ends).
+        const live = getLiveResult<GlossaryOutput>(safeLabel, "glossary")
+        return c.json(live ? { ...live, version: 0, live: true } : null)
       }
 
       let parsed: unknown

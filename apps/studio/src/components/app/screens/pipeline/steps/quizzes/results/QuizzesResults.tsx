@@ -350,6 +350,7 @@ export function QuizzesResults({
       </button>
     ),
     status: {
+      streams: data?.live === true,
       finished: {
         fact: t`${plural(total, { one: "# question written", other: "# questions written" })}`,
         hint: t`Check the correct answer of each one.`,

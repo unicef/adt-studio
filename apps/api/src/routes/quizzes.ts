@@ -25,6 +25,7 @@ import {
 } from "@adt/pipeline"
 import { createLLMModel, createPromptEngine } from "@adt/llm"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
+import { getLiveResult } from "../services/live-results.js"
 
 function safeParseLabel(label: string): string {
   try {
@@ -83,6 +84,9 @@ export function createQuizRoutes(
       const row = readCurrentNodeRow(db, "quiz-generation", "book", { includeInvalidated: true })
 
       if (!row || row.data === "null") {
+        // A run with no active quizzes serves the ones written so far (saved only when the run ends).
+        const live = getLiveResult<QuizGenerationOutput>(safeLabel, "quiz-generation")
+        if (live) return c.json({ quizzes: withResolvedQuizIds(live), version: null, historyVersion: row?.version ?? null, live: true })
         // History selection survives invalidation; active output stays absent.
         return c.json({ quizzes: null, version: null, historyVersion: row?.version ?? null })
       }

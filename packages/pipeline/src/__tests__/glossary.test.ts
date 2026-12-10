@@ -181,6 +181,33 @@ function makeFakeLLMModel(
 }
 
 describe("generateGlossary", () => {
+  it("reports the glossary built so far after each batch", async () => {
+    const rendering: WebRenderingOutput = {
+      sections: [{ sectionIndex: 0, sectionType: "content", reasoning: "", html: "<p>The forest is green</p>" }],
+    }
+    const storage = {
+      getLatestNodeData: (node: string) => (node === "web-rendering" ? { version: 1, data: rendering } : null),
+    } as Storage
+    const pages: PageData[] = [
+      { pageId: "pg001", pageNumber: 1, text: "" },
+      { pageId: "pg002", pageNumber: 2, text: "" },
+    ]
+    const llmModel = makeFakeLLMModel([
+      [{ word: "River", definition: "Water that flows", variations: [], emojis: [] }],
+      [{ word: "Forest", definition: "A large area with trees", variations: [], emojis: [] }],
+    ])
+    const partials: string[][] = []
+    const result = await generateGlossary({
+      storage,
+      pages,
+      config: { ...buildGlossaryConfig({ role_types: {}, structure_types: {} }, "English"), batchSize: 1 },
+      llmModel,
+      onPartial: (output) => partials.push(output.items.map((item) => item.word)),
+    })
+    expect(partials).toEqual([["River"], ["Forest", "River"]])
+    expect(result.items.map((item) => item.word)).toEqual(["Forest", "River"])
+  })
+
   it("generates glossary from rendered pages", async () => {
     const rendering: WebRenderingOutput = {
       sections: [

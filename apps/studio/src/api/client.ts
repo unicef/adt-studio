@@ -634,6 +634,8 @@ export interface GlossaryOutput {
   pageCount: number
   generatedAt: string
   version: number
+  /** True while a first run is going: the result so far, not saved yet (read-only). */
+  live?: boolean
 }
 
 // --- TOC types ---
@@ -695,6 +697,8 @@ export interface QuizzesResponse {
   historyVersion: number | null
   quizzes: (Omit<QuizGenerationOutput, "quizzes"> & { quizzes: Array<QuizItem & { quizId: string }> }) | null
   version: number | null
+  /** True while a first run is going: the result so far, not saved yet (read-only). */
+  live?: boolean
 }
 
 // --- Text Catalog types ---
@@ -771,6 +775,8 @@ export interface EasyReadResponse {
   blocks: EasyReadSectionBlock[]
   generatedAt: string
   version: number
+  /** True while a first run is going: the result so far, not saved yet (read-only). */
+  live?: boolean
 }
 
 // --- TTS types ---

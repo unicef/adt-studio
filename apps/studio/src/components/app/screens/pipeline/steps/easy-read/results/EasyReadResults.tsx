@@ -20,6 +20,7 @@ import { entryCount, firstLine } from "../easyReadPages"
 import { EasyReadSections } from "../EasyReadSections"
 import type { EasyReadEdits } from "../useEasyReadEdits"
 import { useEasyReadPages } from "../useEasyReadPages"
+import { useEasyRead } from "../../shared/queries"
 import { useEasyReadPageData } from "./useEasyReadPageData"
 
 type EasyReadFilter = "all" | "edited"
@@ -142,6 +143,8 @@ export function EasyReadResults({
   versionPicker: ReactNode
 }) {
   const { label, plugin, pages } = stepProps
+  // A first run's sections so far (not saved yet): the status line says more arrive as they finish.
+  const live = useEasyRead(label).data?.live === true
   const { t } = useLingui()
   const [filter, setFilter] = useState<EasyReadFilter>("all")
   const [search, setSearch] = useState("")
@@ -208,6 +211,7 @@ export function EasyReadResults({
     actions: versionPicker,
     save: { saving: edits.saving, saveError: edits.saveError, lastChange: edits.lastChange, retry: () => void edits.save() },
     status: {
+      streams: live,
       finished: {
         fact: t`${plural(data.navPages.length, { one: "# page in Easy Read", other: "# pages in Easy Read" })}`,
         hint: t`Read each text next to the original.`,

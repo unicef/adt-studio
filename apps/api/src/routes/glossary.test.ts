@@ -4,6 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { openBookDb } from "@adt/storage"
 import { createGlossaryRoutes } from "./glossary.js"
+import { clearLiveResult, setLiveResult } from "../services/live-results.js"
 
 let tmpDir: string
 
@@ -157,6 +158,24 @@ describe("GET /books/:label/glossary", () => {
     const res = await app.request("/books/no-glossary/glossary")
     expect(res.status).toBe(200)
     expect(await res.json()).toBeNull()
+  })
+
+  it("serves a running first run's words so far, and the saved glossary once it exists", async () => {
+    createTestBook("live-glossary")
+    const app = createGlossaryRoutes(tmpDir)
+    const partial = { items: [{ word: "River", definition: "Water that flows", variations: [], emojis: [] }], pageCount: 5, generatedAt: "2025-01-01T00:00:00.000Z" }
+    setLiveResult("live-glossary", "glossary", partial)
+    try {
+      const live = await (await app.request("/books/live-glossary/glossary")).json()
+      expect(live.live).toBe(true)
+      expect(live.items.map((item: { word: string }) => item.word)).toEqual(["River"])
+      addGlossaryData("live-glossary")
+      const saved = await (await app.request("/books/live-glossary/glossary")).json()
+      expect(saved.live).toBeUndefined()
+      expect(saved.items[0].word).toBe("Forest")
+    } finally {
+      clearLiveResult("live-glossary", "glossary")
+    }
   })
 
   it("returns glossary when it exists", async () => {

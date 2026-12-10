@@ -43,6 +43,11 @@ export interface RunScenario {
    * first run shows instead of the book's old results.
    */
   emptyOutput?: string
+  /**
+   * A first run of Glossary, Quizzes or Easy Read as the server serves it: the output route returns the
+   * share of the book's results the run has reached, flagged `live` (not saved yet), so the results fill in.
+   */
+  liveOutput?: "glossary" | "quizzes" | "easy-read"
 }
 
 export interface SlowLoadScenario {
@@ -624,6 +629,19 @@ function emptyPage(page: PageLike, slug: string | undefined, noRendering: boolea
   return next
 }
 
+/** A first run's output so far: the share of the real results the simulated run has reached, flagged `live`. */
+function liveOutputRoute(scenario: RunScenario, slug: "glossary" | "quizzes" | "easy-read", passthrough: () => Promise<unknown>): Promise<unknown> {
+  type Shape = Record<string, unknown> | null
+  const cut = <T,>(list: T[]) => list.slice(0, progressiveCut(scenario, list.length))
+  return (passthrough() as Promise<Shape>).then((real) => {
+    if (!real) return real
+    if (slug === "glossary") return { ...real, items: cut(real.items as unknown[]), version: 0, live: true }
+    if (slug === "easy-read") return { ...real, blocks: cut(real.blocks as unknown[]), version: 0, live: true }
+    const output = real.quizzes as { quizzes: unknown[] } | null
+    return output ? { ...real, quizzes: { ...output, quizzes: cut(output.quizzes) }, version: null, historyVersion: null, live: true } : real
+  })
+}
+
 /** The empty shape of a stage's output route, from the real response (lab `failsim`). */
 function emptyOutputRoute(book: string, path: string, slug: string, passthrough: () => Promise<unknown>): Promise<unknown> | null {
   type Shape = Record<string, unknown> | null
@@ -742,6 +760,9 @@ function simulate(path: string, options: RequestInit | undefined, passthrough: (
     const emptied = emptyOutputRoute(book, path, scenario.emptyOutput, passthrough)
     if (emptied) return emptied
   }
+  if (scenario.liveOutput && path === `/books/${book}/${scenario.liveOutput}` && !runProgress(scenario).finished) {
+    return liveOutputRoute(scenario, scenario.liveOutput, passthrough)
+  }
   if (path === `/books/${book}/step-status`) {
     return simulateStepStatus(scenario, runMock?.synthetic ? () => (passthrough() as Promise<StepStatusLike>).then(withCaptionsDone) : passthrough)
   }
@@ -847,6 +868,7 @@ export function LabSimulationDriver() {
       if (scenario.arrivingPages) void queryClient.invalidateQueries({ queryKey: ["books", scenario.book, "pages"], exact: true })
       // Progressive runs refresh the page list and the page details (descriptions) as the count moves.
       if (scenario.progressive) void queryClient.invalidateQueries({ queryKey: ["books", scenario.book, "pages"] })
+      if (scenario.liveOutput) void queryClient.invalidateQueries({ queryKey: ["books", scenario.book, scenario.liveOutput] })
       if (!scenario.loop && runProgress(scenario).finished) {
         void queryClient.invalidateQueries({ queryKey: ["books", scenario.book] })
         if (scenario.pausedAt === undefined && scenario.pauseAtMs === undefined && !scenario.holdDone && !scenario.endWith) stopScenario()
