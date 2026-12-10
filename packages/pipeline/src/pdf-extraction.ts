@@ -238,7 +238,9 @@ async function extractInitialPDF(
 
     if (!spreadMode) {
       try {
-        const { leftEdge, rightEdge } = samplePageEdges(page.pageImage.buffer)
+        // The extractor samples the edges while the render is still a pixmap
+        // (SPEC-0021); decoding the PNG again is only the fallback.
+        const { leftEdge, rightEdge } = page.pagePixels ?? samplePageEdges(page.pageImage.buffer)
         edgeSamples.push({
           pageNumber: page.pageNumber,
           leftEdge,
