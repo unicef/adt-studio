@@ -5,10 +5,10 @@ import { DEFAULT_GOOGLE_IMAGE_MODEL } from "@adt/types"
 import type { CapabilitiesFor, ProviderModule } from "../../ports/index.js"
 import { AiProviderError } from "../../ports/errors.js"
 import { createAiSdkStructuredTextBackend } from "../shared/ai-sdk/structured-text.js"
-import { createAiSdkAgentBackend } from "../shared/ai-sdk/agent.js"
 import { LABEL_API_KEY } from "../shared/i18n.js"
 import { createGoogleImageBackend, googleImageCapabilities, isGoogleImageModel } from "./image.js"
 import { listGoogleModels } from "./discovery.js"
+import { createGoogleAgentBackend } from "./agent.js"
 
 export const GOOGLE_PROVIDER_ID = "google"
 
@@ -22,6 +22,9 @@ export const GOOGLE_API_KEY_PATTERN = "^(AIza[A-Za-z0-9_-]+|AQ\\.[A-Za-z0-9._-]+
 export const GOOGLE_API_KEY_PLACEHOLDER = "AIza… / AQ.…"
 
 const ADAPTER_VERSION = "google-1"
+// Bumped when agent turns began carrying thought signatures (#999): a turn
+// cached before that has none, so replaying it would fail the next request.
+const AGENT_ADAPTER_VERSION = "google-agent-2"
 
 const credentialSchema = z
   .object({ apiKey: z.string().min(1).max(400) })
@@ -84,7 +87,10 @@ export const googleProvider: ProviderModule<GoogleCredentials> = {
   }),
 
   cacheFingerprint: (context) => ({
-    adapterVersion: context.modality === "image" ? "google-image-1" : ADAPTER_VERSION,
+    adapterVersion:
+      context.modality === "image" ? "google-image-1"
+      : context.modality === "agent" ? AGENT_ADAPTER_VERSION
+      : ADAPTER_VERSION,
     origin: "https://generativelanguage.googleapis.com",
   }),
 
@@ -113,7 +119,5 @@ export const googleProvider: ProviderModule<GoogleCredentials> = {
   },
 
   createAgentBackend: (context) =>
-    createAiSdkAgentBackend(
-      createGoogleGenerativeAI({ apiKey: context.credentials.apiKey })(context.modelId),
-    ),
+    createGoogleAgentBackend(context.modelId, context.credentials.apiKey),
 }
