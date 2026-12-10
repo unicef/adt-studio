@@ -270,7 +270,7 @@ export function Guided({ onManual, active = true }: { onManual: () => void; acti
           </div>
           {leave.dialog}
           <span role="status" className="sr-only">
-            {busy && shown === "reading" ? <Trans>The {assistant} is reading your book…</Trans> : null}
+            {busy && shown === "reading" ? <Trans>{assistant} is reading your book…</Trans> : null}
           </span>
         </div>
       </ExplainProvider>

@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react"
+import { useId, useState, type CSSProperties } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Check } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
@@ -7,6 +7,7 @@ import { ComingSoon, SettingsCard, SettingsHeading, SettingsLead, SettingRow } f
 import { THEME_OPTIONS, type ThemeMode, type ThemeOption } from "./options"
 import { readThemeMode, setThemeMode } from "@/lib/theme"
 import { SETTINGS_ANCHORS } from "./nav"
+import { AssistantPicker } from "@/components/wizard/auto/guided/shared/AssistantPicker/AssistantPicker"
 
 const EASE = "ease-[cubic-bezier(0.23,1,0.32,1)]"
 
@@ -82,6 +83,7 @@ function ThemeCard({ th, selected, onSelect, index }: { th: ThemeOption; selecte
 export function AppearanceSection() {
   const { t } = useLingui()
   const [theme, setTheme] = useState<ThemeMode>(readThemeMode)
+  const personalityId = useId()
 
   return (
     <>
@@ -108,6 +110,21 @@ export function AppearanceSection() {
             }}
           />
         ))}
+      </div>
+
+      <div id={personalityId} className="mb-2 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+        <Trans>ADT's personality</Trans>
+      </div>
+      <div id={SETTINGS_ANCHORS.assistant} className="mb-6 scroll-mt-24">
+        <AssistantPicker
+          className="h-[440px]"
+          labelId={personalityId}
+          heading={
+            <p className="text-[13px] text-muted-foreground">
+              <Trans>How ADT looks and talks in Add Book. It helps the same way whichever you pick.</Trans>
+            </p>
+          }
+        />
       </div>
 
       <SettingsCard>

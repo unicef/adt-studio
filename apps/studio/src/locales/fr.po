@@ -538,6 +538,9 @@ msgstr "il y a {0} s"
 msgid "{activityTotal} found, none to classify"
 msgstr "{activityTotal} trouvées, aucune à classer"
 
+msgid "{assistant} is reading your book…"
+msgstr "{assistant} lit votre livre…"
+
 msgid "{availableCount} more you can generate after import:"
 msgstr "{availableCount} autres à générer après l’import :"
 
@@ -1959,6 +1962,9 @@ msgstr "Ajoute les tables nécessaires. Tout ce qui est déjà là est laissé t
 msgid "Adds Universal Design for Learning guidance (plain language, keyboard + click fallback for drag, aria-live grading, no color-only feedback). Turn off to compare output without this guidance."
 msgstr "Ajoute des recommandations de Conception Universelle de l'Apprentissage (langage clair, alternative au glisser-déposer par clavier et clic, retour de correction via aria-live, pas de retour uniquement par la couleur). Désactivez pour comparer le résultat sans cette orientation."
 
+msgid "ADT"
+msgstr "ADT"
+
 msgid "ADT Book"
 msgstr "ADT Livre"
 
@@ -2021,11 +2027,14 @@ msgstr "Le serveur d’ADT Studio n’a pas répondu, le fichier n’a donc pas 
 msgid "ADT Web export"
 msgstr "Export ADT Web"
 
-msgid "ADT Wizard"
-msgstr "Magicien ADT"
-
 msgid "ADT_DEBUG=1"
 msgstr "ADT_DEBUG=1"
+
+msgid "ADT's personality"
+msgstr "Personnalité d'ADT"
+
+msgid "ADT's personality is now {picked}."
+msgstr "La personnalité d'ADT est maintenant {picked}."
 
 msgid "Advanced"
 msgstr "Avancé"
@@ -2080,6 +2089,9 @@ msgstr "Agent"
 
 msgid "Agent task failed"
 msgstr "Échec de la tâche de l'agent"
+
+msgid "Ahoy! ADT at yer service. Got a PDF? Let's find the treasure."
+msgstr "Ohé ! ADT à votre service. Un PDF ? Trouvons le trésor."
 
 msgid "AI"
 msgstr "IA"
@@ -2570,6 +2582,9 @@ msgstr "Preuves d’attribution"
 msgid "Assistant model saved"
 msgstr "Modèle de l'assistant enregistré"
 
+msgid "assistant personality character classic nerdy emo rocker pop singer skater painter pirate karateka karate add book"
+msgstr "assistant personnalité personnage classique geek emo rockeur chanteuse pop skateur peintre pirate karatéka karaté ajouter un livre"
+
 msgid "at least {storage}"
 msgstr "au moins {storage}"
 
@@ -2673,6 +2688,9 @@ msgstr "Voix Azure TTS · clé d'abonnement + région."
 
 msgid "Azure Voice"
 msgstr "Azure Voix"
+
+msgid "Baby blue, with a big bow, heart sunglasses and a microphone"
+msgstr "Bleu layette, avec un grand nœud, des lunettes cœur et un micro"
 
 msgid "Back"
 msgstr "Retour"
@@ -2846,6 +2864,9 @@ msgstr "Le corps du texte utilise cette police jointe. Changez le rôle « Utili
 msgid "Body text uses this font today. Attach a font below and assign it the “Body text” role to replace it in generated pages."
 msgstr "Le corps du texte utilise cette police aujourd'hui. Joignez une police ci-dessous et attribuez-lui le rôle « Corps du texte » pour la remplacer dans les pages générées."
 
+msgid "Bold treasure hunter"
+msgstr "Chasseur de trésors intrépide"
+
 msgid "Book"
 msgstr "Livre"
 
@@ -2945,6 +2966,9 @@ msgstr "Les livres surtout composés de texte, et les manuels scolaires en plusi
 msgid "Books you've split"
 msgstr "Livres que vous avez divisés"
 
+msgid "Boop!"
+msgstr "Bip !"
+
 msgid "Boosts similarity to the original speaker, at some cost in latency."
 msgstr "Renforce la ressemblance avec le locuteur d'origine, au prix d'un peu de latence."
 
@@ -2992,6 +3016,9 @@ msgstr "Préparation d'un nouveau lot de HTML..."
 
 msgid "Bring in a project, a book part, or an ADT Web export."
 msgstr "Importez un projet, une partie de livre ou un export ADT Web."
+
+msgid "Brown and gold, with a parrot and a peg leg"
+msgstr "Marron et doré, avec un perroquet et une jambe de bois"
 
 msgid "Browse all Google Fonts…"
 msgstr "Parcourir toutes les Google Fonts…"
@@ -3384,6 +3411,9 @@ msgstr "Vérification de votre configuration de partage…"
 msgid "Checklist item"
 msgstr "Élément de liste de contrôle"
 
+msgid "Chill, a little moody"
+msgstr "Cool, un peu lunatique"
+
 msgid "choice"
 msgstr "choix"
 
@@ -3494,6 +3524,12 @@ msgstr "Choisissez votre fournisseur d'IA"
 
 msgid "Ciências da Natureza - Ensino Fundamental"
 msgstr "Ciências da Natureza - Ensino Fundamental"
+
+msgid "Classic"
+msgstr "Classique"
+
+msgid "Classic and cheerful"
+msgstr "Classique et joyeux"
 
 msgid "Classic Storybook"
 msgstr "Classic Storybook"
@@ -4283,6 +4319,9 @@ msgstr "Création de votre lien de partage"
 msgid "Creating..."
 msgstr "Création..."
 
+msgid "Creative and colourful"
+msgstr "Créatif et coloré"
+
 msgid "Credentials are kept in this machine's local storage and sent only to the provider you configure."
 msgstr "Les informations d'identification sont conservées dans le stockage local de cette machine et envoyées uniquement au fournisseur que vous configurez."
 
@@ -4330,6 +4369,9 @@ msgstr "Cropping Invite"
 
 msgid "Crops each image to its visible bounding box."
 msgstr "Recadre chaque image à sa boîte englobante visible."
+
+msgid "Curious, loves the details"
+msgstr "Curieux, adore les détails"
 
 msgid "current"
 msgstr "actuelle"
@@ -5196,6 +5238,9 @@ msgstr "Paramètres ElevenLabs"
 msgid "ElevenLabs Voice"
 msgstr "Voix ElevenLabs"
 
+msgid "Emo"
+msgstr "Emo"
+
 msgid "emoji"
 msgstr "emoji"
 
@@ -5896,6 +5941,9 @@ msgstr "Fluidité"
 msgid "FNDE-ready HTML5 package (.zip)"
 msgstr "Paquet HTML5 prêt pour le FNDE (.zip)"
 
+msgid "Focused and disciplined"
+msgstr "Concentré et discipliné"
+
 msgid "Folder actions"
 msgstr "Actions du dossier"
 
@@ -6342,6 +6390,9 @@ msgstr "Niveau scolaire"
 msgid "Grammar and fluency"
 msgstr "Grammaire et fluidité"
 
+msgid "Green, with round glasses and a test tube"
+msgstr "Vert, avec des lunettes rondes et une éprouvette"
+
 msgid "Grid view"
 msgstr "Vue en grille"
 
@@ -6424,11 +6475,29 @@ msgstr "Attention : régénérer les images prend beaucoup plus de temps que la 
 msgid "Health check interval"
 msgstr "Intervalle de vérification de l'état"
 
+msgid "Hehe, that tickles!"
+msgstr "Hihi, ça chatouille !"
+
 msgid "Height"
 msgstr "Hauteur"
 
+msgid "Hello! I'm ADT. Hand me a PDF and I'll bring it to life."
+msgstr "Bonjour ! Je suis ADT. Donne-moi un PDF et je lui donnerai vie."
+
 msgid "Help"
 msgstr "Aide"
+
+msgid "Hey. I'm ADT. Got a PDF? I'm in."
+msgstr "Salut. Je suis ADT. Un PDF ? Je suis partant."
+
+msgid "Hi again!"
+msgstr "Re-bonjour !"
+
+msgid "Hi, hi! It's ADT! Drop a PDF and let's make it a hit."
+msgstr "Coucou, coucou ! C'est ADT ! Dépose un PDF et faisons un tube."
+
+msgid "Hi! I'm ADT. Drop a PDF and I'll read it with you."
+msgstr "Salut ! Je suis ADT. Dépose un PDF et je le lirai avec toi."
 
 msgid "Hidden because its group is hidden"
 msgstr "Masqué car son groupe est masqué"
@@ -6534,6 +6603,9 @@ msgstr "Survolez un paramètre pour voir comment le recadrage LLM, la segmentati
 
 msgid "How activities are rendered in each section."
 msgstr "Comment les activités sont rendues dans chaque section."
+
+msgid "How ADT looks and talks in Add Book. It helps the same way whichever you pick."
+msgstr "L'apparence et le ton d'ADT dans Ajouter un livre. Il aide de la même façon, quel que soit ton choix."
 
 msgid "How ADT Studio looks on this machine."
 msgstr "Comment ADT Studio apparaît sur cette machine."
@@ -7272,6 +7344,9 @@ msgctxt "text align"
 msgid "Justify"
 msgstr "Justifier"
 
+msgid "Karateka"
+msgstr "Karatéka"
+
 msgid "KB"
 msgstr "KB"
 
@@ -7412,6 +7487,9 @@ msgstr "étiquetée {printedLabel}"
 
 msgid "Labels point at parts of a picture."
 msgstr "Des légendes désignent des parties d'une image."
+
+msgid "Laid-back and fearless"
+msgstr "Décontracté et intrépide"
 
 msgid "Lang"
 msgstr "Langue"
@@ -7899,6 +7977,9 @@ msgstr "Rechercher les définitions des termes clés"
 msgid "Loop over an array"
 msgstr "Parcourir un tableau"
 
+msgid "Loud, bold, all in"
+msgstr "Bruyant, audacieux, à fond"
+
 msgid "Low"
 msgstr "Faible"
 
@@ -8082,6 +8163,9 @@ msgstr "Références médicales"
 
 msgid "Medium"
 msgstr "Moyen"
+
+msgid "Meet ADT"
+msgstr "Voici ADT"
 
 msgid "Merge"
 msgstr "Fusionner"
@@ -8522,6 +8606,9 @@ msgstr "à mettre à jour"
 
 msgid "Needs your attention"
 msgstr "Requiert votre attention"
+
+msgid "Nerdy"
+msgstr "Intello"
 
 msgid "Never"
 msgstr "Jamais"
@@ -9326,6 +9413,9 @@ msgstr "Désactivé"
 msgid "Offset"
 msgstr "Décalage"
 
+msgid "Oh, hello! ADT here. I love a good PDF. Shall we study one?"
+msgstr "Oh, bonjour ! Ici ADT. J'adore un bon PDF. On en étudie un ?"
+
 msgid "OK"
 msgstr "OK"
 
@@ -9763,6 +9853,9 @@ msgstr "PDF d'origine - {0}"
 msgid "os native system desktop banner background unfocused"
 msgstr "os natif système bureau bannière arrière-plan hors focus"
 
+msgid "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
+msgstr "Osu ! Ici ADT. Montre-moi ton PDF et on avance un mouvement à la fois."
+
 msgid "Other"
 msgstr "Autre"
 
@@ -10166,6 +10259,9 @@ msgstr "Pages à vérifier"
 msgid "Pages, edits and generated features"
 msgstr "Pages, modifications et fonctionnalités générées"
 
+msgid "Painter"
+msgstr "Peintre"
+
 msgid "Pair related items from two groups."
 msgstr "Associer des éléments liés de deux groupes."
 
@@ -10228,6 +10324,9 @@ msgstr "Collez votre clé pour connecter ce fournisseur."
 msgid "Patterns in the noise"
 msgstr "Motifs dans le bruit"
 
+msgid "Pause"
+msgstr "Pause"
+
 msgid "Payload"
 msgstr "Charge utile"
 
@@ -10248,6 +10347,9 @@ msgstr "Aperçu de la page PDF {pageLabel}"
 
 msgid "PDF page {pageNumber} preview"
 msgstr "Aperçu de la page {pageNumber} du PDF"
+
+msgid "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
+msgstr "Gris perle, avec un kimono noir bordé de rouge, une ceinture noire et un bandeau blanc"
 
 msgid "Pencil Sketch"
 msgstr "Croquis au crayon"
@@ -10291,6 +10393,9 @@ msgstr "Par mot"
 msgid "Perfect for children's books, pairing large images with minimal text."
 msgstr "Parfait pour les livres pour enfants, associant de grandes images avec un minimum de texte."
 
+msgid "Periwinkle, with a beanie and a skateboard"
+msgstr "Pervenche, avec un bonnet et un skate"
+
 #. placeholder {0}: String(page.pageNumber)
 msgid "pg {0}"
 msgstr "pg {0}"
@@ -10333,6 +10438,9 @@ msgstr "Choisissez une plage si vous n'en voulez que certaines."
 msgid "Pick a source section. Its layout will be applied to this section while keeping this section's content and data-ids."
 msgstr "Choisissez une section source. Sa mise en page sera appliquée à cette section tout en conservant le contenu et les data-ids de cette section."
 
+msgid "Pick ADT's personality"
+msgstr "Choisis la personnalité d'ADT"
+
 msgid "Pick another language only if you want the whole book translated into it."
 msgstr "Choisissez une autre langue seulement si vous voulez faire traduire tout le livre."
 
@@ -10344,6 +10452,9 @@ msgstr "Choisir dans le livre"
 
 msgid "Pick from Book"
 msgstr "Choisir dans le livre"
+
+msgid "Pick its personality. ADT helps the same way whichever you pick."
+msgstr "Choisis sa personnalité. ADT aide de la même façon, quel que soit ton choix."
 
 msgid "Pick one if it fits your book better."
 msgstr "Choisissez-en une autre si elle convient mieux à votre livre."
@@ -10449,6 +10560,9 @@ msgstr "Fonctionnalités du pipeline"
 msgid "Pipeline stages"
 msgstr "Étapes du pipeline"
 
+msgid "Pirate"
+msgstr "Pirate"
+
 msgid "Pixel Art"
 msgstr "Pixel Art"
 
@@ -10484,6 +10598,9 @@ msgstr "Peaufinage des paragraphes à la perfection..."
 
 msgid "Polygon"
 msgstr "Polygone"
+
+msgid "Pop singer"
+msgstr "Chanteuse pop"
 
 msgid "Pop-up definitions"
 msgstr "Définitions contextuelles"
@@ -10778,6 +10895,9 @@ msgstr "Extrayez le texte, les images et la structure de n'importe quel PDF."
 
 msgid "Pulls the book's metadata — title, author, language — from the PDF."
 msgstr "Extrait les métadonnées du livre — titre, auteur, langue — du PDF."
+
+msgid "Purple, with a fringe over one eye"
+msgstr "Violet, avec une mèche sur un œil"
 
 msgid "Put a private copy online. Readers open it in their browser — nothing to install."
 msgstr "Mettez une copie privée en ligne. Les lecteurs l’ouvrent dans leur navigateur — rien à installer."
@@ -11224,6 +11344,9 @@ msgstr "Recadrer depuis la page"
 
 msgid "Rectangle"
 msgstr "Rectangle"
+
+msgid "Red, with flames and a guitar on its back"
+msgstr "Rouge, avec des flammes et une guitare dans le dos"
 
 msgid "Reduce motion"
 msgstr "Réduire le mouvement"
@@ -11826,6 +11949,9 @@ msgstr "Juste après l’import"
 
 msgid "Rising ocean temperatures cause coral bleaching - when stressed corals expel the colorful algae living inside them and turn white. Without these algae, corals slowly starve. Protecting reefs means reducing pollution, overfishing, and greenhouse gas emissions."
 msgstr "La hausse des températures océaniques provoque le blanchissement des coraux — lorsque les coraux stressés expulsent les algues colorées vivant en eux et deviennent blancs. Sans ces algues, les coraux meurent lentement de faim. Protéger les récifs signifie réduire la pollution, la surpêche et les émissions de gaz à effet de serre."
+
+msgid "Rocker"
+msgstr "Rockeur"
 
 msgid "Role"
 msgstr "Rôle"
@@ -13001,6 +13127,9 @@ msgstr "Taille"
 msgid "Sizing"
 msgstr "Dimensionnement"
 
+msgid "Skater"
+msgstr "Skateur"
+
 msgid "Skip all failed pages"
 msgstr "Ignorer toutes les pages en erreur"
 
@@ -13186,6 +13315,9 @@ msgstr "Espacement"
 
 msgid "Spanish"
 msgstr "Espagnol"
+
+msgid "Sparkly and sweet"
+msgstr "Pétillante et douce"
 
 msgid "Speaker boost"
 msgstr "Renfort du locuteur"
@@ -13638,6 +13770,9 @@ msgstr "Résumé Invite"
 msgid "Sun"
 msgstr "Sun"
 
+msgid "Surprise me"
+msgstr "Surprends-moi"
+
 msgid "Switch languages in a tap."
 msgstr "Changez de langue d'un geste."
 
@@ -13888,9 +14023,6 @@ msgstr "Ce nom de copie récupérée est déjà utilisé. Réessayez pour utilis
 msgid "That reply didn't send. Try again."
 msgstr "Cette réponse n’a pas été envoyée. Réessayez."
 
-msgid "The {assistant} is reading your book…"
-msgstr "{assistant} lit votre livre…"
-
 msgid "The activity changed while feedback was being generated. Review your draft and try again."
 msgstr "L’activité a changé pendant la génération des commentaires. Vérifiez votre brouillon et réessayez."
 
@@ -13944,6 +14076,9 @@ msgstr "La réponse de l’assistant n’a pas pu être lue."
 
 msgid "The back cover of the book."
 msgstr "La quatrième de couverture du livre."
+
+msgid "The blue book with the star wand"
+msgstr "Le livre bleu avec la baguette étoilée"
 
 msgid "The book asks the reader to write or mark answers."
 msgstr "Le livre demande au lecteur d'écrire ou de cocher des réponses."
@@ -16364,6 +16499,12 @@ msgstr "Écrivez votre phrase avec un marqueur {0}."
 msgid "Written on version {0} of this book"
 msgstr "Écrit sur la version {0} de ce livre"
 
+msgid "Yeah! ADT in the house! Let's turn your PDF up to eleven."
+msgstr "Ouais ! ADT est dans la place ! Poussons ton PDF à fond."
+
+msgid "Yellow, with a paint-splashed apron and a palette"
+msgstr "Jaune, avec un tablier taché de peinture et une palette"
+
 msgid "Yes"
 msgstr "Oui"
 
@@ -16385,6 +16526,9 @@ msgstr "Oui, ça me convient"
 msgid "yesterday"
 msgstr "hier"
 
+msgid "Yo, ADT here. Roll in a PDF and let's ride."
+msgstr "Yo, ici ADT. Envoie un PDF et c'est parti."
+
 #. placeholder {0}: formatVersion(release.version)
 msgid "You are about to install {0}. Books or settings edited with a newer version may not work as expected. Back up your books before continuing."
 msgstr "Vous êtes sur le point d’installer {0}. Les livres ou paramètres modifiés avec une version plus récente risquent de ne pas fonctionner comme prévu. Sauvegardez vos livres avant de continuer."
@@ -16394,6 +16538,9 @@ msgstr "Vous avez demandé :"
 
 msgid "You can change it later"
 msgstr "Vous pourrez changer ce choix plus tard"
+
+msgid "You can change it later in Settings → Appearance."
+msgstr "Vous pourrez le changer plus tard dans Paramètres → Apparence."
 
 msgid "You can change it until you set up the book. To have the finished book in more languages, add them later from the book's Translate step."
 msgstr "Vous pouvez la changer jusqu'à la création du livre. Pour avoir le livre final en plusieurs langues, ajoutez-les plus tard depuis l'étape Traduire du livre."
@@ -16489,6 +16636,10 @@ msgstr "fiction jeune adulte"
 msgid "Your account needs a web address first"
 msgstr "Votre compte a besoin d'une adresse web d'abord"
 
+#. Above the personality's name plate: this is your ADT, in the picked personality
+msgid "Your ADT"
+msgstr "Ton ADT"
+
 msgid "Your AI provider didn't accept the API key."
 msgstr "Votre fournisseur d'IA n'a pas accepté la clé API."
 
@@ -16512,6 +16663,9 @@ msgstr "Votre IA, vos clés."
 
 msgid "Your answer"
 msgstr "Votre réponse"
+
+msgid "Your assistant"
+msgstr "Votre assistant"
 
 msgid "Your book"
 msgstr "Votre livre"

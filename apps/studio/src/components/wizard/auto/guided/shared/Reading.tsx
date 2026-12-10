@@ -1,9 +1,12 @@
 import { Plural, Trans } from "@lingui/react/macro"
+import type { CSSProperties } from "react"
 import { Check, FileText } from "lucide-react"
 import type { SetupRecommendation } from "@adt/types"
 import type { EngineRun } from "../../engine/useEngineRun"
 import { Chip } from "./bubbles"
 import { ScanPages } from "./ScanPages"
+import { useAssistantId } from "./useAssistantId"
+import { CHARACTERS, assistantScene } from "./assistants"
 
 /** The assistant's line while the engine reads, and a way out when it's slow. */
 export function ReadingMessage({ run, rec, onManual }: { run: EngineRun; rec: SetupRecommendation | null; onManual: () => void }) {
@@ -28,6 +31,9 @@ export function ReadingMessage({ run, rec, onManual }: { run: EngineRun; rec: Se
  * Before the page count is known it says it's opening the file.
  */
 export function ReadingCard({ file, pageCount, done = false }: { file: File | null; pageCount: number; /** The reading is over (back here from a later step): no scan, no moving bar. */ done?: boolean }) {
+  const id = useAssistantId()
+  const scan = CHARACTERS[id].scan
+  const scanPicture = assistantScene(id, "scan")
   return (
     <div className="gd-reading flex w-full flex-col items-center gap-5 rounded-[22px] border-2 border-[var(--gd-step)] bg-[var(--lc-bubble)] px-6 py-10 text-center lg:py-[clamp(40px,calc(var(--gd-vh,1vh)*7),84px)]" style={{ viewTransitionName: "gd-drop" }}>
       {done ? (
@@ -36,14 +42,25 @@ export function ReadingCard({ file, pageCount, done = false }: { file: File | nu
         </span>
       ) : file && pageCount > 0 ? (
         <span className="flex max-w-full items-center">
-          {/* The wizard, cropped at its wand tip so the picture's own beam never reaches the pages. */}
-          <span aria-hidden className="relative z-10 h-[88px] w-[99px] shrink-0 overflow-hidden [mask-image:linear-gradient(to_right,#000_90%,transparent)] sm:h-[136px] sm:w-[153px]">
-            <img src="/add-book/wizard-scan.png" alt="" draggable={false} className="absolute left-0 top-0 h-full w-auto max-w-none" />
+          {/* The character and its prop, ending at the prop's tip (the classic wizard too). Every scan shares one canvas with
+              the character at the same size and on the same baseline, so all of them match here. The ray to the pages is drawn below. */}
+          <span aria-hidden className="relative z-10 h-[88px] w-[99px] shrink-0 sm:h-[136px] sm:w-[153px]">
+            <img src={scanPicture} alt="" draggable={false} className="size-full object-contain object-right" />
           </span>
-          {/* The beam is drawn here: it widens from the wand to the pages' height and fades out before the first page. */}
-          <span aria-hidden className="scan-beam relative -ml-1.5 mr-1.5 h-[76px] w-[26px] shrink-0 sm:mr-2 sm:h-[112px] sm:w-[64px]">
+          {/* The ray is drawn here, in the character's colour, and fades out before the first page: a cone that
+              widens from the prop to the pages' height, with small particles drifting along it. tipY is measured on the
+              picture, and the beam is shorter and centred on it, so it is mapped by --scan-k (picture height / beam height). */}
+          <span
+            aria-hidden
+            className="scan-beam relative -ml-1.5 mr-1.5 h-[76px] w-[26px] shrink-0 [--scan-k:calc(88/76)] sm:mr-2 sm:h-[112px] sm:w-[64px] sm:[--scan-k:calc(136/112)]"
+            style={{ "--scan-c": scan.color, "--scan-c-dark": scan.darkColor, "--scan-glint": scan.glint, "--scan-y": `calc(50% + ${((scan.tipY - 0.5) * 100).toFixed(2)}% * var(--scan-k))` } as CSSProperties}
+          >
             <span className="scan-beam-cone" />
-            {[0, 1, 2].map((i) => <span key={i} className="scan-spark" style={{ animationDelay: `${i * 0.6}s`, top: `${44 + (i - 1) * 9}%` }} />)}
+            {[0, 1, 2].map((i) => (
+              <span key={i} className={`scan-p scan-p-${scan.particles}`} style={{ animationDelay: `${i * 0.6}s`, top: `calc(var(--scan-y, 50%) + ${(i - 1) * 9}%)` }}>
+                {scan.particles === "notes" ? (i % 2 ? "♫" : "♪") : null}
+              </span>
+            ))}
           </span>
           <ScanPages file={file} pageCount={pageCount} />
         </span>
