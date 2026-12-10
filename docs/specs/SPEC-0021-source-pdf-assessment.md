@@ -5,10 +5,10 @@ status: in-progress
 owner: "@gbergengruen"
 approvers: ["@ksokolovic"] # maintainer + product sign-off, 2026-11-17 (#1017 comment 6946992457)
 issues: ["#1016", "#1008", "#1012", "#901", "#676", "#985", "#326", "#749", "#957"]
-prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1282", "#1337", "#1339", "#1341", "#1343", "#1346", "#1347", "#1351", "#1352", "#1353"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1282 is PR 3a (the pixmap pass); #1337 is PR 2a (the rule skeleton, the first rules and freshness); #1339 is PR 2b (the figure-geometry rules); #1341 is PR 2c (the signal-fed and document rules); #1343 is PR 2d (Extract writes the assessment); #1346 is PR 4a (the API read side and the fingerprint in four reads); #1347 is PR 4c (the derived Extract step warning)
+prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1282", "#1337", "#1339", "#1341", "#1343", "#1346", "#1347", "#1351", "#1352", "#1353", "#1356"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1282 is PR 3a (the pixmap pass); #1337 is PR 2a (the rule skeleton, the first rules and freshness); #1339 is PR 2b (the figure-geometry rules); #1341 is PR 2c (the signal-fed and document rules); #1343 is PR 2d (Extract writes the assessment); #1346 is PR 4a (the API read side and the fingerprint in four reads); #1347 is PR 4c (the derived Extract step warning)
 adr: ""
 created: 2026-10-27
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 **After the `extract` step, every book gets one persisted, deterministic, LLM-free
@@ -1551,13 +1551,13 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
 - [ ] AC-6: `duplicate-images` is reported with `params.duplicates` and `params.extracted`
   when ≥ 10 % of extracted images share a hash across pages (qa784: 288 / 1,049) and is absent
   below 10 %.
-- [ ] AC-7: `page-geometry` is `warning` when any page deviates > 2 % from the modal size,
+- [x] AC-7: `page-geometry` is `warning` when any page deviates > 2 % from the modal size,
   mixes orientation or has `/Rotate ≠ 0` (two-size fixture), and `info` when only
   `CropBox ≠ MediaBox` or `TrimBox ≠ CropBox` (a bleed fixture with a TrimBox 9 pt inside the
   CropBox).
 - [ ] AC-8: `spreads-unmarked` is reported iff `spread-suggestions` is non-empty and spread
   mode is off (cuaderno3 extracted in single-page mode).
-- [ ] AC-9: `image-decode-failed` counts the content-dropping sites only; a fixture with one
+- [x] AC-9: `image-decode-failed` counts the content-dropping sites only; a fixture with one
   corrupt image XObject yields `params.images = 1` and extraction still completes; an
   unsupported orientation increments `signals.orientationNotApplied` and raises no finding.
 - [ ] AC-10: A password-required fixture is refused with the code
@@ -1633,7 +1633,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   tiles (2 × 2, gaps ≤ 1 pt, equal native ppi) with all four in evidence, `warning`; two
   rasters side by side whose union is not a rectangle, and two abutting rasters with native
   ppi 150 and 300, produce no finding.
-- [ ] AC-20: On a synthetic page with a full-page raster and render-mode-3 text (an OCR layer),
+- [x] AC-20: On a synthetic page with a full-page raster and render-mode-3 text (an OCR layer),
   `signals.invisibleGlyphs` equals the hidden glyph count, `hidden-text-layer` is `warning`,
   the page counts as empty for `text-layer-empty` and its `pageType` is `scanned` (corroborated
   by the OCR layer); the same hidden text on a page with visible body text and no full-page
@@ -1643,7 +1643,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   `params.names`; a portfolio fixture
   (`/Collection`) and a `/NeedsRendering true` XFA fixture each yield `pdf-container`
   critical, and attachments alone yield info.
-- [ ] AC-22: `raster-occluded` is reported as `info` for a raster with an opaque rectangle
+- [x] AC-22: `raster-occluded` is reported as `info` for a raster with an opaque rectangle
   painted after it over ≥ 10 % of its bounds, with `params.coveredRatio` and
   `params.byKind = "fill"`; the same rectangle painted *before* the raster, at alpha 0.5, or
   clipped to < 10 % produces no finding; live text over the raster, a full-page plate under a
@@ -1919,9 +1919,9 @@ findings are asserted in `packages/pipeline` tests.
 | AC-4 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (PR 2b), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (PR 2d) | `AC-4: reports figure-render-holes for a vector group over excluded rasters` |
 | AC-5 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-5: reports whole-page-figure at 85 % page coverage` |
 | AC-6 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-6: reports duplicate-images at 10 % shared hashes` |
-| AC-7 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rule), `packages/pdf/src/__tests__/source-signals.test.ts` (box and rotate signals only) | `AC-7: reports page-geometry beyond 2 % deviation, rotation or differing page boxes` |
+| AC-7 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rule), `packages/pdf/src/__tests__/page-signals.test.ts` and `packages/pdf/src/__tests__/occlusion.test.ts` (box and rotate signals only, PR 3b) | `AC-7: reports page-geometry beyond 2 % deviation, rotation or differing page boxes` |
 | AC-8 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-8: reports spreads-unmarked only with suggestions and spread mode off` |
-| AC-9 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (counters), `packages/pipeline/src/__tests__/source-assessment.test.ts` (finding) | `AC-9: counts image decode failures without aborting extraction` |
+| AC-9 | integration | `packages/pdf/src/__tests__/page-signals.test.ts` (counters, PR 3b), `packages/pipeline/src/__tests__/source-assessment.test.ts` (finding) | `AC-9: counts image decode failures without aborting extraction` |
 | AC-10 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (typed error, permissions read), `packages/pipeline/src/__tests__/extraction-admission.test.ts` and `cli-invalid-pdf.test.ts` (the admission code, `assertSourcePdfNotLocked`, and the direct `extractPDF` call on a book with a complete record: source hash before page count), `apps/api/src/routes/stages.test.ts` (`POST stages/run`: the 409, no run, no `extract` row, nothing cleared; the file replaced after the check on a fresh book, for an offered and bound retry and replace on a book with a readable record, and for an offered and bound retry on a book with an unreadable record; the two guard refusals unchanged) and `apps/api/src/routes/books.test.ts` (`GET source-pdf/info`: the 409), `apps/studio/src/lib/sectioning-error.test.ts` (the message), `packages/pipeline/src/__tests__/source-assessment.test.ts` (`pdf-encrypted` finding) | `AC-10: fails clearly on a password-required PDF and reports pdf-encrypted on restricted permissions` |
 | AC-11 | unit + integration + browser | `packages/pipeline/src/__tests__/source-assessment.test.ts` (`sourceAssessmentWarning`, PR 2c), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (the `extract` event) and `apps/api/src/routes/stages.test.ts` (`GET step-status`) (PR 4c), `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (PR 5b, after #1013) | `AC-11: extract step warning appears only with warning or critical findings or partial coverage` |
 | AC-12 | integration | `apps/api/src/routes/source-assessment.test.ts`, `apps/api/src/routes/pages.test.ts` | `AC-12: returns the latest assessment, nulls when absent, and page rollups` |
@@ -1932,16 +1932,16 @@ findings are asserted in `packages/pipeline` tests.
 | AC-17 | unit + integration | `packages/pipeline/src/__tests__/extract-report.test.ts` (exists from PR 0) | `AC-17: extract-report prints persisted findings and sets the exit code` |
 | AC-18 | corpus + integration | `docs/verification/spec-0021.md` (recorded), `packages/pdf/src/__tests__/source-signals.test.ts` | `AC-18: false-positive bound on prac_math_vol2 and extract wall time within +5 %`; `AC-18: pixmap edge samples equal samplePageEdges of the PNG` |
 | AC-19 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-19: reports raster-tiles for abutting rasters that union to a rectangle` |
-| AC-20 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rule, PR 2c), `packages/pdf/src/__tests__/source-signals.test.ts` (`invisibleGlyphs`, PR 3b) | `AC-20: counts invisible glyphs and grades an OCR layer as a scan` |
+| AC-20 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rule, PR 2c), `packages/pdf/src/__tests__/page-signals.test.ts` (`invisibleGlyphs`, PR 3b) | `AC-20: counts invisible glyphs and grades an OCR layer as a scan` |
 | AC-21 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rules, PR 2c), `packages/pdf/src/__tests__/source-signals.test.ts` (`source.structure` reads, PR 3c) | `AC-21: reports optional-content layers and pdf-container forms and portfolios` |
-| AC-22 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rule, PR 2c), `packages/pdf/src/__tests__/source-signals.test.ts` (`occludedRasters`, PR 3b) | `AC-22: reports raster-occluded for opaque content painted over a raster` |
+| AC-22 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rule, PR 2c), `packages/pdf/src/__tests__/occlusion.test.ts` and `packages/pdf/src/__tests__/page-signals.test.ts` (`occludedRasters`, PR 3b) | `AC-22: reports raster-occluded for opaque content painted over a raster` |
 | AC-23 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-23: reports mixed-page-types only when digital and scanned pages coexist` |
 | AC-24 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-24: every remaining kind fires at its threshold and not below` |
 | AC-25 | unit + integration | `packages/storage/src/__tests__/step-warnings.test.ts`, `packages/pipeline/src/__tests__/step-warnings.test.ts` (the shared persist helper), `apps/api/src/routes/books.test.ts` (`GET step-status`), `apps/api/src/services/sectioning-existing-book.test.ts` (the live event) (#1013); the `extract` event-versus-GET equality in `apps/api/src/services/extract-replace.test.ts` (a real Extract run) and its divergence after a later version in `apps/api/src/routes/stages.test.ts` (PR 4c) | `AC-25: step warnings are persisted typed, returned for done steps and cleared on restart` |
 | AC-26 | unit + component + browser | `apps/studio/src/lib/step-warnings.test.ts`, `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (#1013); the `es` rendering is checked in a browser, because Studio unit tests stub the Lingui macros, and the CI i18n job enforces complete catalogs | `AC-26: every step warning kind renders a translated summary`; `AC-26: a done pill is amber with a warning only when its step has warnings` |
 | AC-27 | integration + component | `packages/storage/src/__tests__/step-warnings.test.ts`, `apps/api/src/services/part-service.test.ts` (part merge), `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (amber pill and legacy line) (#1013) | `AC-27: older-writer round trips never revive stale warnings, adapt only the two released literals, and unknown kinds stay visible` |
 | AC-28 | integration + browser | `apps/api/src/routes/source-assessment-writers.test.ts` (PR 4b), `apps/studio/src/components/pipeline/stages/extract/ExtractView.source-assessment.test.tsx` (PR 5b), `packages/pipeline/src/__tests__/extract-report.test.ts` (PR 6) | `AC-28: every surface counts from the latest assessment after each trigger` |
-| AC-29 | unit + integration + browser | `packages/pdf/src/__tests__/source-signals.test.ts` (occlusion budget, PR 3b), `packages/pipeline/src/__tests__/source-assessment.test.ts` (pairwise cap and `incomplete`, PR 2b), `SourceQualityPanel.test.tsx` (the panel line, PR 5b), `packages/pipeline/src/__tests__/extract-report.test.ts` (the printed line, PR 6) | `AC-29: geometry passes stay within budget and report truncation` |
+| AC-29 | unit + integration + browser | `packages/pdf/src/__tests__/occlusion.test.ts` (occlusion budget, PR 3b), `packages/pipeline/src/__tests__/source-assessment.test.ts` (pairwise cap and `incomplete`, PR 2b), `SourceQualityPanel.test.tsx` (the panel line, PR 5b), `packages/pipeline/src/__tests__/extract-report.test.ts` (the printed line, PR 6) | `AC-29: geometry passes stay within budget and report truncation` |
 | AC-30 | component + browser | `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` and `packages/pipeline/src/__tests__/step-warnings.test.ts` (the named pages, #1013); the reload and OutputReview half in a browser check once SPEC-0013 lands, recorded in `docs/verification/spec-0021.md` | `AC-30: skipped pages stay discoverable after reload` |
 | AC-31 | integration | `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (direct `extractPDF`), `apps/api/src/routes/stages.test.ts` (API), `packages/pipeline/src/__tests__/extraction-admission.test.ts` (CLI DAG), and `apps/api/src/services/extract-resume.test.ts`, `extract-retry.test.ts` and `extract-replace.test.ts` (the re-run actions), all PR 2d | `AC-31: a refused rerun and a resume keep every assessment version`, `AC-31: a retry or a replace starts the assessment again with the new extraction` |
 | AC-32 | unit + integration + browser | `packages/pipeline/src/__tests__/source-assessment.test.ts` (coverage, PR 2b; `sourceAssessmentWarning`, PR 2c), `apps/api/src/routes/source-assessment.test.ts` (`BookSummary`, PR 4a), `packages/pipeline/src/__tests__/extract-report.test.ts` (exit code, PR 6), `apps/studio/src/components/pipeline/StageSidebar.test.tsx` and `SubStepPillRow.test.tsx` (PR 5b) | `AC-32: partial coverage with zero findings is amber everywhere and exits 0` |
@@ -1950,7 +1950,7 @@ findings are asserted in `packages/pipeline` tests.
 | AC-35 | integration | `apps/api/src/routes/source-assessment-writers.test.ts` (PR 4b), `packages/pipeline/src/__tests__/cli-args.test.ts` (`assess-source`, PR 6) | `AC-35: an imported ADT book is never assessed` |
 | AC-36 | integration + component | `apps/api/src/services/part-service.test.ts` (part merge, cases (i) and (ii)), `packages/storage/src/__tests__/step-warnings.test.ts` (`mergeStepCompletion`, all three cases), `apps/api/src/routes/books.test.ts` (`"mixed"`), `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (#1013) | `AC-36: merging recorded and legacy parts keeps typed warnings and reads as mixed` |
 | AC-37 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-37: duplicate-images membership ignores later pruning` |
-| AC-38 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (a failing pass, PRs 3a and 3b), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (a failing collect or write, and the manifest hashes, PR 2d) | `AC-38: a failing assessment never fails or changes an extraction` |
+| AC-38 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (a failing pixel scan, PR 3a), `packages/pdf/src/__tests__/page-signals.test.ts` and `packages/pdf/src/__tests__/occlusion.test.ts` (a failing signal pass, PR 3b), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (a failing collect or write, and the manifest hashes, PR 2d) | `AC-38: a failing assessment never fails or changes an extraction` |
 | AC-39 | unit + integration + component | `packages/storage/src/__tests__/step-warnings.test.ts`, `packages/pipeline/src/__tests__/step-warnings.test.ts` (the rendering), `apps/api/src/services/sectioning-existing-book.test.ts` (a run), `apps/api/src/routes/books.test.ts` (the upgrade), `apps/studio/src/lib/step-warnings.test.ts`, `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (#1013) | `AC-39: unreadable sectioning input is a typed warning on a done step only`, `AC-39: a v0.11.0 unreadable-input completion reads as the typed warning after upgrade` |
 | AC-40 | unit + integration | `packages/pipeline/src/__tests__/source-reassess.test.ts` (the hook), `apps/api/src/services/extract-replace.test.ts` (the API runner, on a real Extract run) and `packages/pipeline/src/__tests__/pipeline-dag-metadata-assessment.test.ts` (the CLI DAG runner), all PR 4b | `AC-40: the metadata step appends a settings-change version`, once per runner |
 | AC-41 | component | `apps/studio/src/components/pipeline/stages/extract/components/SourceQualityPanel.test.tsx` (PR 5b) | `AC-41: an extraction setting names Replace, the part's book or a new book`, `AC-41: a downstream setting is saved in place on every book`, `AC-41: an active run is a wait, not a new book`; the save half of (b) in `apps/api/src/routes/source-assessment-writers.test.ts` (PR 4b) |
