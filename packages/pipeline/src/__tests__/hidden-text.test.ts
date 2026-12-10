@@ -361,6 +361,25 @@ describe("hidden-content prompt block (#1080)", () => {
     }
   })
 
+  // A model-specific variant replaces the base prompt for that model, so it
+  // has to carry the block too: through `_render_fidelity`, or by its own
+  // include for the review prompts.
+  const VARIANTS: Array<[modelId: string, name: string]> = [
+    ["openai:gpt-6.1-sol", "web_generation_html"],
+    ["openai:gpt-6.1-sol", "visual_review"],
+    ["openai:gpt-6.1-sol", "visual_review_flexible"],
+    ["openai:gpt-6-luna", "web_generation_html"],
+  ]
+  for (const [modelId, name] of VARIANTS) {
+    it(`${name} for ${modelId} names the hidden text, and only when there is some`, async () => {
+      expect(current.resolvePrompt(name, { modelId }).filePath).not.toBe(path.join(promptsDir, `${name}.liquid`))
+      const withHidden = systemText(await current.renderPrompt(name, { ...context, hidden_texts: [SPEECH_BUBBLE] }, { modelId }))
+      expect(withHidden).toContain(HEADING)
+      expect(withHidden).toContain(`- "${SPEECH_BUBBLE}"`)
+      expect(systemText(await current.renderPrompt(name, context, { modelId }))).not.toContain(HEADING)
+    })
+  }
+
   for (const name of ALL_PROMPTS) {
     it(`${name} names the hidden text and forbids reproducing it`, async () => {
       const rendered = await current.renderPrompt(name, { ...context, hidden_texts: [SPEECH_BUBBLE, "Segunda burbuja"] })
