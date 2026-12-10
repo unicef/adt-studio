@@ -40,7 +40,7 @@ afterEach(() => {
 /** The page as extraction stores it: everything except the transient pixel signals.
  *  Image bytes are compared through their hash and length (a deep compare of the
  *  buffers themselves takes tens of seconds). */
-const withoutPixels = (pages: ExtractedPage[]) => pages.map(({ pagePixels: _pagePixels, ...page }) => ({
+const withoutPixels = (pages: ExtractedPage[]) => pages.map(({ pagePixels: _pagePixels, sourceSignals: _sourceSignals, ...page }) => ({
   ...page,
   pageImage: { ...page.pageImage, buffer: page.pageImage.buffer.length },
   images: page.images.map((image) => ({ ...image, buffer: image.buffer.length })),
@@ -158,6 +158,9 @@ describe("page pixel signals in extraction", { timeout: 60_000 }, () => {
     scanFailure.enabled = true;
     const failed = (await extractPdf({ pdfBuffer: raven(), startPage: 1, endPage: 3 })).pages;
     expect(failed.map((page) => page.pagePixels)).toEqual([null, null, null]);
+    // The page signals need the ink fraction of this scan (PR 3b): none without it.
+    expect(failed.map((page) => page.sourceSignals)).toEqual([null, null, null]);
+    expect(pages.every((page) => page.sourceSignals)).toBe(true);
     expect(withoutPixels(failed)).toEqual(withoutPixels(pages));
   });
 
@@ -167,7 +170,7 @@ describe("page pixel signals in extraction", { timeout: 60_000 }, () => {
     scanFailure.enabled = true;
     const failed = (await extractPdf({ pdfBuffer: createWatermarkedTestPdf(), removeWatermarks: true })).pages;
     expect(clean.every((page) => page.pagePixels)).toBe(true);
-    expect(failed.every((page) => page.pagePixels === null)).toBe(true);
+    expect(failed.every((page) => page.pagePixels === null && page.sourceSignals === null)).toBe(true);
     expect(withoutPixels(failed)).toEqual(withoutPixels(clean));
   });
 
@@ -178,6 +181,7 @@ describe("page pixel signals in extraction", { timeout: 60_000 }, () => {
     const failed = (await extractPdf({ pdfBuffer: raven(), ...SPREAD_OPTIONS })).pages;
     expect(failed).toHaveLength(2);
     expect(failed.map((page) => page.pagePixels)).toEqual([null, null]);
+    expect(failed.map((page) => page.sourceSignals)).toEqual([null, null]);
     expect(withoutPixels(failed)).toEqual(withoutPixels(clean));
   });
 

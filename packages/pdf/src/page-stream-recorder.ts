@@ -27,6 +27,7 @@ import mupdf, {
 } from "mupdf"
 import { colorToCss } from "./color-utils.js"
 import { imageHasMask } from "./mupdf-image-refs.js"
+import type { GlyphCounters } from "./source-signals.js"
 
 // mupdf's path/text getBounds() typings require a StrokeState, but the
 // runtime accepts null for unstroked-bound queries. Cast at call sites.
@@ -70,6 +71,16 @@ interface BaseStreamOp {
    *  recovering the visible region of an image that mupdf reports with full
    *  CTM bounds but is actually clipped to a smaller area. */
   activeClipBbox: BBox | null
+  /** What every active clip together leaves of the page at the time the op
+   *  fired (the intersection of their bboxes; a zero-area box when they do not
+   *  overlap), or null without a clip. Unlike `activeClipBbox` it also stays
+   *  right after a soft-masked object. Read by the source assessment only. */
+  clipBounds: BBox | null
+  /** Set only on an op that a soft mask keeps from painting opaquely:
+   *  `"shape"` when the op is part of a soft-mask definition (between
+   *  `beginMask` and `endMask`: it shapes the mask and paints nothing),
+   *  `"through"` when it is drawn through an active soft mask. */
+  softMask?: "shape" | "through"
 }
 
 export interface ImageStreamOp extends BaseStreamOp {
@@ -122,6 +133,9 @@ export interface PathStreamOp extends BaseStreamOp {
   /** `strokePath` only: line width in transformed (page) space, i.e.
    *  `StrokeState.getLineWidth()` scaled by the CTM. */
   strokeWidth?: number
+  /** `fillPath` only, and set only inside a group with a non-Normal blend
+   *  mode: the fill is blended with what is under it, not painted over it. */
+  blendMode?: BlendMode
 }
 
 export interface TextStreamOp extends BaseStreamOp {
@@ -162,6 +176,10 @@ export function hashImagePixels(image: MupdfImage): string {
  * internally for the `activeClipBbox` field but not emitted, since they
  * don't draw pixels themselves.
  *
+ * `opts.glyphCounters` receives the page's glyph counts (every glyph shown as
+ * text, those without a character code, and those in render mode 3). It does
+ * not change the ops.
+ *
  * `opts.hashImages` makes each image op carry a `contentDigest` (see
  * `hashImagePixels`). It's off by default because decoding every image to a
  * pixmap just to hash it is wasted work for the overwhelmingly common case
@@ -170,13 +188,45 @@ export function hashImagePixels(image: MupdfImage): string {
  */
 export function recordPageStream(
   page: AnyPage,
-  opts: { hashImages?: boolean } = {},
+  opts: { hashImages?: boolean; glyphCounters?: GlyphCounters } = {},
 ): StreamOp[] {
-  const { hashImages = false } = opts
+  const { hashImages = false, glyphCounters } = opts
   const ops: StreamOp[] = []
   const clipStack: ClipPath[] = []
   const groupStack: { blendMode: BlendMode; alpha: number }[] = []
   let seqno = 0
+  // Depth of soft-mask definitions being drawn: what is drawn there shapes a
+  // mask and is not painted.
+  let maskDepth = 0
+  // mupdf ends a soft mask's scope with `popClip`, like a clip's. This stack
+  // mirrors those scopes so the flag below knows which kind each pop ends; it
+  // is read for nothing else (`clipStack` is handled exactly as before).
+  const scopes: Array<"clip" | "mask"> = []
+  let activeMasks = 0
+  // One entry per active clip: what that clip and all those around it leave.
+  // Popped only when a clip's scope ends, never when a soft mask's does.
+  const boundsStack: BBox[] = []
+  const clipBounds = (): BBox | null =>
+    boundsStack.length > 0 ? boundsStack[boundsStack.length - 1] : null
+  const pushClip = (clip: ClipPath): void => {
+    scopes.push("clip")
+    clipStack.push(clip)
+    boundsStack.push(intersectBounds(clipBounds(), clip.bbox))
+  }
+  // A run drawn as fill and stroke (text render mode 2) reaches the device
+  // twice with the same text object, and mupdf's text layer has it once: like
+  // mupdf's own text device, a text object is not counted again when the text
+  // callback before it had the same one. The object is held until the next
+  // text callback, so its address cannot be given to another in between.
+  let lastText: TextObject | null = null
+  const countersFor = (text: TextObject): GlyphCounters | undefined => {
+    if (!glyphCounters) return undefined
+    const repeated = lastText !== null && lastText.pointer === text.pointer
+    lastText = text
+    return repeated ? undefined : glyphCounters
+  }
+  const maskFlag = (): { softMask?: "shape" | "through" } =>
+    maskDepth > 0 ? { softMask: "shape" } : activeMasks > 0 ? { softMask: "through" } : {}
 
   // Content digest for an image op, computed only when requested. Guarded:
   // a decode failure on an unusual image (imagemask, exotic colorspace) must
@@ -221,6 +271,9 @@ export function recordPageStream(
         color: colorToCss(color),
         alpha: composedAlpha(alpha ?? 1),
         activeClipBbox: activeClipBbox(),
+        clipBounds: clipBounds(),
+        ...(activeBlendMode() !== "Normal" ? { blendMode: activeBlendMode() } : {}),
+        ...maskFlag(),
       })
     },
     strokePath(path, stroke, ctm, _cs: ColorSpace, color: Color, alpha: number) {
@@ -235,17 +288,19 @@ export function recordPageStream(
         alpha: composedAlpha(alpha ?? 1),
         strokeWidth: stroke.getLineWidth() * ctmScale(ctm),
         activeClipBbox: activeClipBbox(),
+        clipBounds: clipBounds(),
+        ...maskFlag(),
       })
     },
     clipPath(path, evenOdd, ctm) {
-      clipStack.push({
+      pushClip({
         commands: collectPathCommands(path, ctm),
         bbox: rectToBBox(path.getBounds(NO_STROKE, ctm)),
         evenOdd: !!evenOdd,
       })
     },
     clipStrokePath(path, stroke, ctm) {
-      clipStack.push({
+      pushClip({
         commands: collectPathCommands(path, ctm),
         bbox: rectToBBox(path.getBounds(stroke, ctm)),
         evenOdd: false,
@@ -256,8 +311,10 @@ export function recordPageStream(
         seqno: seqno++,
         kind: "fillText",
         bbox: rectToBBox(text.getBounds(NO_STROKE, ctm)),
-        glyphs: collectGlyphs(text, ctm),
+        glyphs: collectGlyphs(text, ctm, countersFor(text)),
         activeClipBbox: activeClipBbox(),
+        clipBounds: clipBounds(),
+        ...maskFlag(),
       })
     },
     strokeText(text, stroke, ctm /*, _cs, _color, _alpha */) {
@@ -265,29 +322,35 @@ export function recordPageStream(
         seqno: seqno++,
         kind: "strokeText",
         bbox: rectToBBox(text.getBounds(stroke, ctm)),
-        glyphs: collectGlyphs(text, ctm),
+        glyphs: collectGlyphs(text, ctm, countersFor(text)),
         activeClipBbox: activeClipBbox(),
+        clipBounds: clipBounds(),
+        ...maskFlag(),
       })
     },
     clipText(text, ctm) {
+      countGlyphs(text, countersFor(text), false)
       // Text-shaped clips can't be expressed as a single path; we keep the
       // bbox approximation so containment queries still work, but emit no
       // commands. Visual fidelity for these is rare in storybook PDFs.
-      clipStack.push({
+      pushClip({
         commands: [],
         bbox: rectToBBox(text.getBounds(NO_STROKE, ctm)),
         evenOdd: false,
       })
     },
     clipStrokeText(text, stroke, ctm) {
-      clipStack.push({
+      countGlyphs(text, countersFor(text), false)
+      pushClip({
         commands: [],
         bbox: rectToBBox(text.getBounds(stroke, ctm)),
         evenOdd: false,
       })
     },
-    ignoreText() {
-      // No pixels drawn; ignore.
+    ignoreText(text) {
+      // No pixels drawn and no op: render mode 3, the mode of an OCR layer.
+      // mupdf still returns these glyphs as text, so they are counted.
+      countGlyphs(text, countersFor(text), true)
     },
     fillImage(image, ctm, alpha) {
       ops.push({
@@ -299,10 +362,12 @@ export function recordPageStream(
         currentTransformationMatrix: ctm,
         hasMask: imageHasMask(image),
         activeClipBbox: activeClipBbox(),
+        clipBounds: clipBounds(),
         activeClipPaths: activeClipPaths(),
         blendMode: activeBlendMode(),
         alpha: composedAlpha(alpha ?? 1),
         ...imageDigest(image),
+        ...maskFlag(),
       })
     },
     fillImageMask(image, ctm, _cs, _color, alpha) {
@@ -315,10 +380,12 @@ export function recordPageStream(
         currentTransformationMatrix: ctm,
         hasMask: false,
         activeClipBbox: activeClipBbox(),
+        clipBounds: clipBounds(),
         activeClipPaths: activeClipPaths(),
         blendMode: activeBlendMode(),
         alpha: composedAlpha(alpha ?? 1),
         ...imageDigest(image),
+        ...maskFlag(),
       })
     },
     clipImageMask(_image, ctm) {
@@ -328,21 +395,30 @@ export function recordPageStream(
       // outer bound and matches what most PDFs use these for (rectangular
       // image crops dressed as masks).
       const bbox = unitImageBbox(ctm)
-      clipStack.push({
+      pushClip({
         commands: bboxToPathCommands(bbox),
         bbox,
         evenOdd: false,
       })
     },
     popClip() {
+      if (scopes.pop() === "mask") activeMasks--
+      else boundsStack.pop()
       clipStack.pop()
     },
     // Group / mask / tile / layer brackets are tracked-as-no-ops for now —
     // they don't draw pixels themselves. Inner draw ops emit normally and
     // the outer transparency/blend semantics are baked into the page render
     // we already produce. Re-introduce when needed.
-    beginMask() {},
-    endMask() {},
+    beginMask() {
+      maskDepth++
+    },
+    endMask() {
+      maskDepth = Math.max(0, maskDepth - 1)
+      // What follows is drawn through the mask, until its `popClip`.
+      scopes.push("mask")
+      activeMasks++
+    },
     beginGroup(_bbox, _cs, _isolated, _knockout, blendmode, alpha) {
       groupStack.push({ blendMode: blendmode, alpha: alpha ?? 1 })
     },
@@ -482,6 +558,7 @@ function bboxToPathCommands(b: BBox): PathCommand[] {
 function collectGlyphs(
   text: { walk: (w: object) => void },
   ctm: number[],
+  counters?: GlyphCounters,
 ): Glyph[] {
   const glyphs: Glyph[] = []
   text.walk({
@@ -491,6 +568,10 @@ function collectGlyphs(
       _gid: number,
       ucs: number,
     ) {
+      if (counters) {
+        counters.totalGlyphs++
+        if (ucs <= 0) counters.unmappedGlyphs++
+      }
       // ucs <= 0 marks unmapped glyphs (e.g. ligatures missing /ToUnicode).
       // Skip: they don't help paragraph matching and would push noise into
       // diagnostics. The paragraph's text content comes from asHTML anyway.
@@ -503,4 +584,43 @@ function collectGlyphs(
     },
   })
   return glyphs
+}
+
+/** A mupdf text object as a device callback receives it. */
+interface TextObject {
+  pointer: unknown
+  walk: (w: object) => void
+}
+
+/** What `bounds` and `clip` both cover; a zero-area box at `clip`'s corner
+ *  when they do not overlap. */
+function intersectBounds(bounds: BBox | null, clip: BBox): BBox {
+  if (!bounds) return clip
+  const x0 = Math.max(bounds.x0, clip.x0)
+  const y0 = Math.max(bounds.y0, clip.y0)
+  const x1 = Math.min(bounds.x1, clip.x1)
+  const y1 = Math.min(bounds.y1, clip.y1)
+  if (x1 <= x0 || y1 <= y0) return { x0: clip.x0, y0: clip.y0, x1: clip.x0, y1: clip.y0 }
+  return { x0, y0, x1, y1 }
+}
+
+/** Count a Text object's glyphs without recording them: text that is used as
+ *  a clip, or that is invisible (render mode 3). Never throws. */
+function countGlyphs(
+  text: { walk: (w: object) => void },
+  counters: GlyphCounters | undefined,
+  invisible: boolean,
+): void {
+  if (!counters) return
+  try {
+    text.walk({
+      showGlyph(_font: unknown, _trm: number[], _gid: number, ucs: number) {
+        counters.totalGlyphs++
+        if (ucs <= 0) counters.unmappedGlyphs++
+        if (invisible) counters.invisibleGlyphs++
+      },
+    })
+  } catch {
+    // A count must never cost a page.
+  }
 }
