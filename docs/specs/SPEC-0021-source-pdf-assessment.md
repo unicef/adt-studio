@@ -5,7 +5,7 @@ status: in-progress
 owner: "@gbergengruen"
 approvers: ["@ksokolovic"] # maintainer + product sign-off, 2026-11-17 (#1017 comment 6946992457)
 issues: ["#1016", "#1008", "#1012", "#901", "#676", "#985", "#326", "#749", "#957"]
-prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1337", "#1339", "#1341", "#1343", "#1346", "#1347", "#1351"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1337 is PR 2a (the rule skeleton, the first rules and freshness); #1339 is PR 2b (the figure-geometry rules); #1341 is PR 2c (the signal-fed and document rules); #1343 is PR 2d (Extract writes the assessment); #1346 is PR 4a (the API read side and the fingerprint in four reads); #1347 is PR 4c (the derived Extract step warning)
+prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1337", "#1339", "#1341", "#1343", "#1346", "#1347", "#1351", "#1352"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1337 is PR 2a (the rule skeleton, the first rules and freshness); #1339 is PR 2b (the figure-geometry rules); #1341 is PR 2c (the signal-fed and document rules); #1343 is PR 2d (Extract writes the assessment); #1346 is PR 4a (the API read side and the fingerprint in four reads); #1347 is PR 4c (the derived Extract step warning)
 adr: ""
 created: 2026-10-27
 updated: 2026-12-09
@@ -1751,7 +1751,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   "partial"` and `incompletePages` equal to the page count. It is identical to a Reassess of
   the same storage, and `page-geometry`'s size half and `layered-artwork`'s blend half are
   still evaluated.
-- [ ] AC-34: Images added later do not move the assessment. On cuaderno4, after an image is
+- [x] AC-34: Images added later do not move the assessment. On cuaderno4, after an image is
   added to a page by upload, by picking an image from another page and by "Crop from page"
   (#1104), no new version exists. A Reassess then gives the same findings and counts as before
   the additions, because `pageInputFromStorage` reads only `source IN ('page', 'extract')`.
@@ -1802,7 +1802,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   `"legacy"`, an amber done pill, and a popover that names up to five pages, shows the total
   and adds the older-version line. A v0.11.0 row with the same message and status `skipped`
   has no warnings, no amber pill, and keeps the message in `stepMessages`.
-- [ ] AC-40: The metadata step refreshes the assessment. A book is extracted with no editing
+- [x] AC-40: The metadata step refreshes the assessment. A book is extracted with no editing
   language, so its node records `editingLanguage: null`. The `metadata` step sets the book
   language, and a new version with `trigger: "settings-change"` records it. `script-mismatch`
   is evaluated against that language, and the panel does not show "Assessed with different
