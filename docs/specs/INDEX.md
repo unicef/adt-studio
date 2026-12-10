@@ -11,7 +11,7 @@ already holds its number — check both before taking one
 | Spec      | Title                                                           | Status | Owner       | Needed by |
 |-----------|-----------------------------------------------------------------|--------|-------------|-----------|
 | SPEC-0001 | Catalog-based freshness and scoped regeneration | in-review | @ksokolovic | Block 1 |
-| [SPEC-0002](SPEC-0002-manual-edit-preservation.md) | Manual-edit preservation for translation, quiz, sectioning, TOC | approved | @ksokolovic | Block 1   |
+| [SPEC-0002](SPEC-0002-manual-edit-preservation.md) | Manual-edit preservation for translation, quiz, sectioning, TOC | approved | @ksokolovic | Block 1; #1204 Storyboard amendment: in-review |
 | [SPEC-0003](SPEC-0003-sectioning-modes.md) | Sectioning modes — B1 generation preferences and safe publication | approved | @ksokolovic | Approver: @gbergengruen; Block 1; fresh CLI only; PR acceptance pending; B2 deferred |
 | SPEC-0004 | Style guide, Styles panel, token-enforced rendering             | draft  | TBD         | Block 2   |
 | SPEC-0005 | Acceptance harness over the acceptance set                      | draft  | TBD         | Block 1   |
@@ -25,8 +25,31 @@ already holds its number — check both before taking one
 
 SPEC-0002 was approved by @elasticsounds on 2026-11-01 within its agreed scope and
 explicit deferrals; see its [approval and follow-up record](SPEC-0002-manual-edit-preservation.md#approval-and-follow-up--2026-11-01).
-PR #880 still requires independent non-author human approval, green CI and the
-existing #884-before-#880 merge order. This is not release verification.
+Live checkpoint on 2026-12-06: PR #880 merged on 2026-11-02 and PR #884 merged on
+2026-11-23. Earlier pending-review and #884-before-#880 ordering statements are
+historical, not the current PR state or evidence that their order was followed.
+This is not release verification.
+
+The [#1204 Storyboard rerun amendment](SPEC-0002-manual-edit-preservation.md#storyboard-rerun-amendment--draft-2026-12-06)
+is separately **in-review**, as recorded in SPEC-0002's `amendments` front matter.
+Its GitHub PR remains draft and the amendment is unapproved.
+The original approved status/approvers do not approve this proposal. It records
+[Elias's A1–A4 decisions supplied by Kemal on 6 December](SPEC-0002-storyboard-product-decisions-2026-12-06.md),
+with concrete proposed API/storage/delivery rules and unchecked SB-AC-1–12
+(including separately checkable children of 6/8/10). Alexey
+(@rechkunov) reviews the technical contract; Elias (@elasticsounds) gives amendment
+product sign-off before application publication/promotion. Kemal explicitly authorized local
+prototyping while review is pending; this scoped exception supplies no approval,
+acceptance or blanket implementation authorization to other implementers. PR
+[#1310](https://github.com/unicef/adt-studio/pull/1310) remains draft with technical
+changes requested. Alexey resolved the five earlier requests and conditionally
+agreed to the integration-branch delivery mechanism; its exact slice approval/CI,
+merge-without-rebase and promotion-review conditions are recorded in the amendment.
+The remaining null-rendering correction does not supply technical approval;
+Elias’s product sign-off remains pending.
+Preservation can ship before #1205;
+ordinary AI/missing work keeps current runner semantics until that separate
+selection/cache delivery. SPEC-0001 remains unchanged.
 
 SPEC-0001 product clarifications were ratified in October 16 review Note 7; its
 status remains `in-review` pending integration approval and final historical-book
