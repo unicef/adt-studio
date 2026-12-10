@@ -19,7 +19,7 @@ import {
   extractFilteredTextFromStructuredText,
   extractTextFromStructuredText,
 } from "./fm-sinhala.js";
-import type { RenderMethodValue } from "@adt/types";
+import type { RenderMethodValue, SourcePageSignals } from "@adt/types";
 import { renderSvgToPng } from "./svg-render.js";
 import {
   parsePageParagraphs,
@@ -53,6 +53,19 @@ import {
   type WatermarkSignature,
 } from "./watermarks.js";
 import { loadPdfImage } from "./mupdf-image-refs.js";
+import { combineSpreadPixels, scanPagePixmap, type PagePixels, type ScannablePixmap } from "./pixmap-signals.js";
+import {
+  buildPageSignals,
+  countFailure,
+  newFailureCounters,
+  newGlyphCounters,
+  readRasterFacts,
+  withFailureCounters,
+  type GlyphCounters,
+  type PageFailureCounters,
+  type PdfPageLike,
+  type RasterFacts,
+} from "./source-signals.js";
 import {
   describeRasterWatermark,
   detectRasterWatermark,
@@ -132,6 +145,20 @@ export interface ExtractedPage {
    * not persisted per page.
    */
   fontStats?: { serifChars: number; sansChars: number };
+  /**
+   * Pixel signals read from the page render while it was still a pixmap: the
+   * ink fraction and the edge samples spread detection needs (SPEC-0021). Null
+   * when the scan could not run. Transient: not persisted per page.
+   */
+  pagePixels?: PagePixels | null;
+  /**
+   * What only the extractor can see about the page, for the source assessment
+   * (SPEC-0021): glyph and failure counters, rotation and page boxes, each
+   * raster's colour class and masks, and the rasters opaque content is painted
+   * over. Null when they could not be read. Transient: the assessment node
+   * stores them, the page does not.
+   */
+  sourceSignals?: SourcePageSignals | null;
 }
 
 export type ImageFormat = "png" | "jpeg";
@@ -941,23 +968,40 @@ function filterWatermarkParagraphs<
  * stamp ops dropped and the stamp baked into page images undone. `cleaned`
  * lists the images that were cleaned on the way. A failed filtered render
  * falls back to the standard one.
+ *
+ * `pixels` are the signals scanned from the render that was kept, while it
+ * was still a pixmap, so they describe the page as extracted (after any
+ * watermark removal). They are null when the scan could not run; the scan
+ * never changes or fails the render.
  */
 function renderPageForExtraction(
   page: AnyPage,
   scale: number,
   opts: PageExtractOptions,
-): { png: Buffer; cleaned: CleanedRaster[] } {
+): { png: Buffer; cleaned: CleanedRaster[]; pixels: PagePixels | null } {
   const { watermarks, rasterWatermark } = opts;
+  let pixels: PagePixels | null = null;
+  const scan = (pixmap: ScannablePixmap): void => {
+    pixels = scanPagePixmap(pixmap);
+  };
+  // A filtered render scans last, just before it encodes, and every later
+  // attempt scans again (`scan` always assigns), so the signals returned
+  // always belong to the render returned, also after a failed attempt.
   if (rasterWatermark) {
-    const result = renderPageWithoutRasterWatermark(page, scale, rasterWatermark, watermarks ?? []);
-    if (result) return result;
+    const result = renderPageWithoutRasterWatermark(page, scale, rasterWatermark, watermarks ?? [], scan);
+    if (result) return { ...result, pixels };
   }
   const textFiltered = watermarks && watermarks.length > 0
-    ? renderPageWithoutWatermarks(page, scale, watermarks)
+    ? renderPageWithoutWatermarks(page, scale, watermarks, scan)
     : null;
-  const png = textFiltered
-    ?? Buffer.from(page.toPixmap(mupdf.Matrix.scale(scale, scale), mupdf.ColorSpace.DeviceRGB, false).asPNG());
-  return { png, cleaned: [] };
+  if (textFiltered) return { png: textFiltered, cleaned: [], pixels };
+  const pixmap = page.toPixmap(mupdf.Matrix.scale(scale, scale), mupdf.ColorSpace.DeviceRGB, false);
+  try {
+    scan(pixmap);
+    return { png: Buffer.from(pixmap.asPNG()), cleaned: [], pixels };
+  } finally {
+    pixmap.destroy();
+  }
 }
 
 /**
@@ -1002,6 +1046,17 @@ function applyCleanedRasters(
 }
 
 async function extractPage(doc: MupdfDocument, pageIndex: number, opts: PageExtractOptions): Promise<ExtractedPage> {
+  // The page's own failure counters, filled at the sites that log a failure.
+  const failures = newFailureCounters();
+  return withFailureCounters(failures, () => extractPageCounted(doc, pageIndex, opts, failures));
+}
+
+async function extractPageCounted(
+  doc: MupdfDocument,
+  pageIndex: number,
+  opts: PageExtractOptions,
+  failures: PageFailureCounters,
+): Promise<ExtractedPage> {
   const { vectorTextGrouping, keepCoveredRasters, fixedLayout, watermarks, rasterWatermark } = opts;
   const pageNum = pageIndex + 1;
   const pageId = "pg" + String(pageNum).padStart(3, "0");
@@ -1013,7 +1068,7 @@ async function extractPage(doc: MupdfDocument, pageIndex: number, opts: PageExtr
   // into page images, so figure crops and the stored page image are clean; a
   // failed filtered render falls back.
   const hasWatermarks = watermarks !== undefined && watermarks.length > 0;
-  const { png: pagePngBuf, cleaned: cleanedRasters } = renderPageForExtraction(page, 2, opts);
+  const { png: pagePngBuf, cleaned: cleanedRasters, pixels: pagePixels } = renderPageForExtraction(page, 2, opts);
 
   const pageImage: ExtractedImage = {
     imageId: `${pageId}_page`,
@@ -1042,7 +1097,8 @@ async function extractPage(doc: MupdfDocument, pageIndex: number, opts: PageExtr
   // Extract raster images directly from PDF objects (not SVG)
   const pdfDoc = doc as unknown as PDFDocument;
   const pdfPage = page as unknown as PDFPage;
-  const allRasterImages = extractRasterImagesFromPdf(pdfDoc, pdfPage, pageId);
+  const rasterFacts: RasterFacts[] = [];
+  const allRasterImages = extractRasterImagesFromPdf(pdfDoc, pdfPage, pageId, 0, rasterFacts);
 
   // Record image draw operations before figure grouping. The recorder has the
   // exact placement geometry that mupdf's SVG output often omits; grouping can
@@ -1133,7 +1189,32 @@ async function extractPage(doc: MupdfDocument, pageIndex: number, opts: PageExtr
     positionedText,
     extractionDebug,
     fontStats,
+    pagePixels,
+    sourceSignals: buildPageSignals({
+      pageId,
+      inkFraction: pagePixels?.inkFraction,
+      text,
+      failures,
+      parts: [{
+        page: pdfPage as unknown as PdfPageLike, glyphs: recorder.glyphs, ops: recorder.ops,
+        region: { x0: 0, y0: 0, x1: pageBounds[2] - pageBounds[0], y1: pageBounds[3] - pageBounds[1] },
+      }],
+      rasterFacts,
+      rasters: rasterImages,
+      figures: figuresWithCoveredRasters(figureImages, extractionDebug),
+    }),
   };
+}
+
+/** Each figure's placement with the rasters its group covers, for the occlusion pass. */
+function figuresWithCoveredRasters(
+  figureImages: readonly ExtractedImage[],
+  debug: ExtractionDebugOutput | undefined,
+): Array<{ bounds?: ExtractedImage["bounds"]; coveredRasterImageIds: readonly string[] }> {
+  const boundsById = new Map(figureImages.map((figure) => [figure.imageId, figure.bounds]));
+  return (debug?.groups ?? [])
+    .filter((group) => group.coveredRasterImageIds && group.coveredRasterImageIds.length > 0)
+    .map((group) => ({ bounds: boundsById.get(group.imageId), coveredRasterImageIds: group.coveredRasterImageIds ?? [] }));
 }
 
 // ── Stream-order recorder integration ─────────────────────────────────
@@ -1155,10 +1236,11 @@ function runRecorderInViewport(
   xShift: number,
   seqnoShift: number,
   hashImages: boolean = false,
-): { ops: StreamOp[] } {
+): { ops: StreamOp[]; glyphs: GlyphCounters } {
   const pageOriginX = pageBounds[0];
   const pageOriginY = pageBounds[1];
-  const rawOps = recordPageStream(page, { hashImages });
+  const glyphs = newGlyphCounters();
+  const rawOps = recordPageStream(page, { hashImages, glyphCounters: glyphs });
   const dx = -pageOriginX + xShift;
   const dy = -pageOriginY;
   const shiftBBox = (b: StreamBBox): StreamBBox => ({
@@ -1194,12 +1276,14 @@ function runRecorderInViewport(
   const ops: StreamOp[] = rawOps.map((op): StreamOp => {
     const seqno = op.seqno + seqnoShift;
     const activeClipBbox = op.activeClipBbox ? shiftBBox(op.activeClipBbox) : null;
+    const clipBounds = op.clipBounds ? shiftBBox(op.clipBounds) : null;
     if (op.kind === "image" || op.kind === "imageMask") {
       return {
         ...op,
         seqno,
         bbox: shiftBBox(op.bbox),
         activeClipBbox,
+        clipBounds,
         activeClipPaths: shiftClipPaths(op.activeClipPaths),
       };
     }
@@ -1214,6 +1298,7 @@ function runRecorderInViewport(
           y: g.y - pageOriginY,
         })),
         activeClipBbox,
+        clipBounds,
       };
     }
     // fillPath / strokePath / shade
@@ -1224,11 +1309,12 @@ function runRecorderInViewport(
         bbox: shiftBBox(op.bbox),
         geomBbox: shiftBBox(op.geomBbox),
         activeClipBbox,
+        clipBounds,
       };
     }
-    return { ...op, seqno, bbox: shiftBBox(op.bbox), activeClipBbox };
+    return { ...op, seqno, bbox: shiftBBox(op.bbox), activeClipBbox, clipBounds };
   });
-  return { ops };
+  return { ops, glyphs };
 }
 
 type AnyPage = ReturnType<MupdfDocument["loadPage"]>;
@@ -1377,6 +1463,7 @@ function stampRasterPlacementsFromOps(
     if (orientation) {
       matched.orientationTransform = orientation;
     } else {
+      countFailure("orientationNotApplied");
       console.warn(
         `[pdf] unsupported image orientation for ${matched.imageId}; keeping original pixels`,
       );
@@ -1800,6 +1887,18 @@ async function extractSpreadPage(
   rightIndex: number,
   opts: PageExtractOptions,
 ): Promise<ExtractedPage> {
+  // The spread's own failure counters, for both of its pages.
+  const failures = newFailureCounters();
+  return withFailureCounters(failures, () => extractSpreadPageCounted(doc, leftIndex, rightIndex, opts, failures));
+}
+
+async function extractSpreadPageCounted(
+  doc: MupdfDocument,
+  leftIndex: number,
+  rightIndex: number,
+  opts: PageExtractOptions,
+  failures: PageFailureCounters,
+): Promise<ExtractedPage> {
   const { vectorTextGrouping, keepCoveredRasters, fixedLayout, watermarks, rasterWatermark } = opts;
   const leftNum = leftIndex + 1;
   const rightNum = rightIndex + 1;
@@ -1863,8 +1962,9 @@ async function extractSpreadPage(
   const pdfDoc = doc as unknown as PDFDocument;
   const leftPdfPage = leftPage as unknown as PDFPage;
   const rightPdfPage = rightPage as unknown as PDFPage;
-  const allLeftRaster = extractRasterImagesFromPdf(pdfDoc, leftPdfPage, pageId);
-  const allRightRaster = extractRasterImagesFromPdf(pdfDoc, rightPdfPage, pageId, allLeftRaster.length);
+  const rasterFacts: RasterFacts[] = [];
+  const allLeftRaster = extractRasterImagesFromPdf(pdfDoc, leftPdfPage, pageId, 0, rasterFacts);
+  const allRightRaster = extractRasterImagesFromPdf(pdfDoc, rightPdfPage, pageId, allLeftRaster.length, rasterFacts);
 
   // Capture exact raster placements before grouping each half. Right-page
   // positions are shifted into the stitched spread coordinate space.
@@ -1997,6 +2097,7 @@ async function extractSpreadPage(
   }
 
   const images: ExtractedImage[] = [...rasterImages, ...figureImages];
+  const pagePixels = combineSpreadPixels(leftRender.pixels, rightRender.pixels);
 
   return {
     pageId,
@@ -2007,6 +2108,27 @@ async function extractSpreadPage(
     positionedText,
     extractionDebug,
     fontStats,
+    pagePixels,
+    sourceSignals: buildPageSignals({
+      pageId,
+      inkFraction: pagePixels?.inkFraction,
+      text,
+      failures,
+      // Each page's ops with that page's half of the stitched spread.
+      parts: [
+        {
+          page: leftPdfPage as unknown as PdfPageLike, glyphs: leftRecorder.glyphs, ops: leftRecorder.ops,
+          region: { x0: 0, y0: 0, x1: leftPageWidthPt, y1: leftBounds[3] - leftBounds[1] },
+        },
+        {
+          page: rightPdfPage as unknown as PdfPageLike, glyphs: rightRecorder.glyphs, ops: rightRecorder.ops,
+          region: { x0: leftPageWidthPt, y0: 0, x1: leftPageWidthPt + (rightBounds[2] - rightBounds[0]), y1: rightBounds[3] - rightBounds[1] },
+        },
+      ],
+      rasterFacts,
+      rasters: rasterImages,
+      figures: figuresWithCoveredRasters(figureImages, extractionDebug),
+    }),
   };
 }
 
@@ -2027,7 +2149,9 @@ function extractRasterImagesFromPdf(
   doc: PDFDocument,
   page: PDFPage,
   pageId: string,
-  startIndex: number = 0
+  startIndex: number = 0,
+  /** Receives the colour class and masks of every image extracted (SPEC-0021). */
+  facts?: RasterFacts[],
 ): ExtractedImage[] {
   const images: ExtractedImage[] = [];
   // The mupdf stream object each image was decoded from, parallel to `images`.
@@ -2180,7 +2304,9 @@ function extractRasterImagesFromPdf(
           renderMethod: "raster",
         });
         sources.push(streamObj);
+        facts?.push(readRasterFacts(imgId, resolved));
       } catch (err) {
+        countFailure("imageDecodeFailed");
         console.warn(
           `[extractRasterImagesFromPdf] Failed to extract image on ${pageId}:`,
           err instanceof Error ? err.message : err
@@ -3880,6 +4006,7 @@ ${shapeElements}
       hash: hashBuffer(pngBuf),
     };
   } catch (err) {
+    countFailure("figureRenderFailed");
     console.warn(`[renderShapeGroup] Failed to render group ${imgIndex} on ${pageId}:`, err instanceof Error ? err.message : err);
     return null;
   }
@@ -3925,6 +4052,7 @@ function cropFigureFromPageRender(
       hash: hashBuffer(pngBuf),
     };
   } catch (err) {
+    countFailure("figureRenderFailed");
     console.warn(`[cropFigureFromPageRender] Failed to crop figure ${imgIndex} on ${pageId}:`, err instanceof Error ? err.message : err);
     return null;
   }

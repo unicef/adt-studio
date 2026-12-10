@@ -5,10 +5,10 @@ status: in-progress
 owner: "@gbergengruen"
 approvers: ["@ksokolovic"] # maintainer + product sign-off, 2026-11-17 (#1017 comment 6946992457)
 issues: ["#1016", "#1008", "#1012", "#901", "#676", "#985", "#326", "#749", "#957"]
-prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1337", "#1339", "#1341", "#1343", "#1346", "#1347", "#1351", "#1352", "#1353"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1337 is PR 2a (the rule skeleton, the first rules and freshness); #1339 is PR 2b (the figure-geometry rules); #1341 is PR 2c (the signal-fed and document rules); #1343 is PR 2d (Extract writes the assessment); #1346 is PR 4a (the API read side and the fingerprint in four reads); #1347 is PR 4c (the derived Extract step warning)
+prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1282", "#1337", "#1339", "#1341", "#1343", "#1346", "#1347", "#1351", "#1352", "#1353", "#1356"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1282 is PR 3a (the pixmap pass); #1337 is PR 2a (the rule skeleton, the first rules and freshness); #1339 is PR 2b (the figure-geometry rules); #1341 is PR 2c (the signal-fed and document rules); #1343 is PR 2d (Extract writes the assessment); #1346 is PR 4a (the API read side and the fingerprint in four reads); #1347 is PR 4c (the derived Extract step warning)
 adr: ""
 created: 2026-10-27
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 **After the `extract` step, every book gets one persisted, deterministic, LLM-free
@@ -141,6 +141,22 @@ buttons that lead to the rows of that severity, by mouse or keyboard. Only Studi
 (§Studio, AC-14). The assessment node,
 the API and the counts in the summary and the sidebar are as before. This change to an
 approved text needs the spec approver's confirmation.
+Amended on 2026-12-10, while PR 3b (#1356) was in draft, to say what the occlusion pass reads
+where the text left it open. An op that is blended, that shapes a soft mask or is drawn
+through one, or that is a stencil or soft-masked image is not opaque. An op is read inside
+every clip in force, each clip as its bounding box, and inside its own page's area. A
+candidate raster is one with something opaque painted over it (§Where it is computed, §Work
+budget, decision 36, AC-22). The fixture for AC-9 is a corrupt JPEG 2000 image, because mupdf
+does not fail on a truncated DCT image (§Test plan). Only `packages/pdf` is concerned, and no
+contract changes. This change to an approved text needs the spec approver's confirmation.
+Amended on 2026-12-10, before PR 3c was written, to close a gap in it. With
+`remove_watermarks` off, the text said that text-layer stamps are detected and reported, but
+named no place for the result: the debug record that holds it with removal on is extraction
+output, which the assessment may not change (decision 28), and a Reassess builds its input
+from what is stored. The count of stamps found on a page is now one optional field of the
+page's signals, `textWatermarkSignatures`, stored in the node and reused like every other
+signal (§Data contract, §Where it is computed, decision 37, AC-44). It is the one addition to
+the contract of PR 1. This change to an approved text needs the spec approver's confirmation.
 
 ## Problem (with evidence)
 
@@ -342,7 +358,27 @@ data the book already holds, so it needs no flag written at the moment of a fail
 holds after a failed `spreads-reapply` append, after a spread splice that stopped half way,
 and after any other writer that changes pages without assessing them. It also holds when a
 page comes back under its old id with the same render and other extracted images. A Reassess
-reuses a page's `signals` only when its fingerprint is unchanged (§Lifecycle, AC-43).
+reuses a page's `signals` only when its fingerprint is unchanged (§Lifecycle, AC-43); (36) the
+occlusion pass reports a raster only when what is painted over it hides it from a reader of
+the page. An op is not opaque, whatever its alpha, when it is a fill inside a blended group,
+when it shapes a soft mask or is drawn through one, or when it is a stencil or soft-masked
+image: a drop shadow or a vignette lets the raster show. An op is read inside every clip in
+force when it is drawn, not the innermost one alone, and each clip is read as its bounding
+box. Each page's ops are read inside that page's own area, so in a spread what one page
+paints past its own edge is not read over the other page's rasters. A raster counts towards
+the page's limit of candidate rasters only when an opaque op is painted over it (§Where it is
+computed, §Work budget, AC-22, AC-29); (37) with `remove_watermarks` off, the text-layer
+stamps found on a page are recorded in that page's signals, as the optional
+`SourcePageSignals.textWatermarkSignatures`, and nowhere in the extraction output. Three
+other places were considered. Writing `extractionDebug.watermarks` with removal off too would
+change stored extraction output, against decision 28, and its readers would take the stamps
+as removed. Keeping the count in memory would report the stamp after a fresh extraction and
+lose it at the next Reassess or settings change, which would turn the book back to "Not fully
+assessed". A field of `source` would keep page data outside the fingerprint rule of decision
+35. The field is optional, so `schemaVersion` stays 1: a version written before PR 3c parses,
+and its pages list `watermark-detected` with `reason: "no-signals"` when removal is off. With
+removal on nothing changes: both builders read the page's debug record, and the field is not
+written (§Data contract, §Where it is computed, AC-44).
 
 ### Data contract
 
@@ -413,6 +449,7 @@ export const SourcePageSignals = z.object({
                               imageMask: z.boolean(), softMask: z.boolean() })),   // no table stores these, so the storage builder needs them here
   annotations: z.number().int(),      // /Annots count; drawn into the render (showExtras), recorded for the reserved annotations-present kind
   truncated: z.array(z.enum(["raster-occluded"])),   // signal passes that hit their work budget on this page (§Work budget)
+  textWatermarkSignatures: z.number().int().optional(), // text-layer stamp signatures found on this page; written only when remove_watermarks is off (PR 3c, decision 37)
 })
 export const SourcePageType = z.enum(["digital", "scanned", "mixed", "blank"])
 
@@ -494,7 +531,7 @@ thresholds live in `packages/pipeline/src/source-assessment.ts` as one exported
 | `duplicate-images` (book) | info; warning ≥ 20 %. Membership comes from extraction-time evidence only (decision 26): inventory images (`source IN ('page', 'extract')`) with a hash, less the ids the page's extraction debug ties to a figure (`figureInvolvedImageIds`, `image-meaningfulness.ts`), counted when one hash appears on ≥ `MIN_PAGES_TO_SHARE` pages (the same constant). It never reads image classification, so pruning by a later pass (Image Filtering, Image Meaningfulness's dedup `planHashDedup`, #1011) does not change it on Reassess (AC-37). That downstream count is a separate metric and can differ. After watermark removal the hashes are those of the cleaned images, which extraction writes | `none` (#1011, merged, judges exact duplicates once) |
 | `page-geometry` (book, `pageIds` = deviating pages) | warning for size, orientation or `/Rotate` deviation; info when only the page boxes differ (bleed and slug are the normal state of a print export) | action `normalise-pages` |
 | `spreads-unmarked` (book, `params.leads`) | info | action `mark-spreads` with the leads — the apply route (`POST /books/:label/spreads/apply`, `pages.ts:1407`) re-extracts only those pairs; naming `spread_mode` would imply a full re-extract |
-| `watermark-detected` (book) | removal off: warning when text-layer signatures are found. A stamp baked into page images is not detected (decision 23). Removal on: info, with the page counts as two scalar parameters (`SourceParam` holds no objects), `params.removedText` and `params.removedImage`, from `extractionDebug.watermarks` and `extractionDebug.rasterWatermark.cleanedImageStrengths` (`extract.ts:1120-1125`), because removal can also take out repeated faint decorations (`docs/ARCHITECTURE.md`, watermark limits) | removal off: setting `remove_watermarks: true` (in `EXTRACTION_CONFIG_KEYS`: under SPEC-0010 a changed value is a new book, and the panel says so; the message adds that removal re-encodes extracted images and can take seconds per book); removal on: `none` |
+| `watermark-detected` (book) | removal off: warning when text-layer signatures are found (`signals.textWatermarkSignatures` > 0 on a page, decision 37). A stamp baked into page images is not detected (decision 23). Removal on: info, with the page counts as two scalar parameters (`SourceParam` holds no objects), `params.removedText` and `params.removedImage`, from `extractionDebug.watermarks` and `extractionDebug.rasterWatermark.cleanedImageStrengths` (`extract.ts:1120-1125`), because removal can also take out repeated faint decorations (`docs/ARCHITECTURE.md`, watermark limits) | removal off: setting `remove_watermarks: true` (in `EXTRACTION_CONFIG_KEYS`: under SPEC-0010 a changed value is a new book, and the panel says so; the message adds that removal re-encodes extracted images and can take seconds per book); removal on: `none` |
 | `pdf-encrypted` | info (restricted permissions) | `none` |
 | `optional-content` (book, `params.layers`, `params.off`, `params.names`) | warning: only the default-visible configuration is rendered and extracted, so an alternate language layer is silently dropped and a print-only layer may be kept | `none` (the message lists `params.names`; choosing a layer is a follow-up, OQ9) |
 | `pdf-container` (book, `params.form`, `params.portfolio`, `params.attachments`) | critical for a portfolio or a dynamic XFA form (`/NeedsRendering true`: the pages are a "please wait" placeholder); warning for static XFA; info for attachments only | action `get-text-pdf` (re-export the book itself) |
@@ -650,7 +687,19 @@ It is never added to `ExtractionInputs`, so it cannot change the extraction fing
   box intersected with the op's active clip, are marked on a coverage grid over its bounds
   (§Work budget); ≥ 10 % coverage lands in `signals.occludedRasters`. Text ops carry no colour
   or alpha in the recorder (`page-stream-recorder.ts:254-270`) and are not occluders. The pass
-  has a fixed work budget; `shape-flood` only warns and bounds nothing.
+  has a fixed work budget; `shape-flood` only warns and bounds nothing. Three points the
+  sentence above leaves open (decision 36):
+  - **Not opaque, whatever its alpha:** a fill inside a blended group (any blend mode but
+    Normal), a fill or image that shapes a soft mask or is drawn through one, and a stencil or
+    soft-masked image. These let the raster under them show (a drop shadow, a vignette).
+  - **The active clip is every clip in force** when the op is drawn, each read as its
+    bounding box, and their intersection is what the op can paint. A placed graphic's own
+    `/BBox` inside the frame that crops it therefore counts with the frame. A clip that is not
+    a rectangle is read as its box, so a fill cropped to a circle counts over the corners of
+    that box too.
+  - **Each page's ops are read inside that page's own area.** A raster that runs off the page
+    is measured on its on-page part. In a spread, what one page paints past its own edge is
+    not read over the other page's rasters.
 - **Dictionary reads, microseconds**: `/Rotate` and MediaBox vs CropBox vs TrimBox from the page
   (`getBounds("MediaBox"|"CropBox"|"TrimBox")`), the `/Annots` count; colour-space class and
   `/ImageMask` / `/SMask` presence for every raster (into `signals.rasters`) by calling
@@ -667,7 +716,14 @@ It is never added to `ExtractionInputs`, so it cannot change the extraction fing
   **not** made always-on: it costs seconds per book, up to about 45 s on a 300 DPI scan
   (`docs/ARCHITECTURE.md`), which would break G7. With removal off, `watermark-detected`
   therefore sees text-layer stamps only. With removal on, it reports what was removed from the
-  debug record the extractor already writes (decision 23).
+  debug record the extractor already writes (decision 23). With removal off the signatures are
+  applied to nothing and written to no extraction output. The extractor counts, on each page,
+  the signatures that match a line of the page, with the test that removal uses to drop such a
+  line, and records the count as `signals.textWatermarkSignatures` (0 when none matches). Both
+  builders read it from there: `pageInputFromExtractedPage` from the page in memory,
+  `pageInputFromStorage` from the signals the latest version recorded, when the page's
+  fingerprint allows them. A page without the field, or without signals, lists
+  `watermark-detected` with `reason: "no-signals"` (decision 37).
 - **Password-required PDFs**: no page can be loaded, so no node can be written.
   `openPdfFromBuffer` throws a typed `PdfPasswordRequiredError`. It surfaces first in
   admission, which counts the pages before anything is written
@@ -750,7 +806,8 @@ silently read as "no findings".
   bounds are visited. Coverage is marked on a fixed 32 × 32 grid over the raster's clipped
   bounds instead of an exact union, so one occluder costs at most 1,024 cell marks. A raster
   stops early once its grid reaches the 10 % threshold. Candidate rasters are taken largest
-  first. Per-page budget: at most 60 candidate rasters, 200,000 raster–occluder intersection
+  first; a candidate is a raster that has an opaque op painted after it over its clipped
+  bounds, and a raster nothing is painted over costs only its intersection tests (decision 36). Per-page budget: at most 60 candidate rasters, 200,000 raster–occluder intersection
   tests and 2,000,000 cell marks. These are starting values, frozen by AC-29. When any limit is
   hit, the pass stops for that page and records `signals.truncated: ["raster-occluded"]`.
 - **Pairwise geometry rules (`packages/pipeline`, PR 2b).** `raster-overlay-split`,
@@ -788,7 +845,8 @@ silently read as "no findings".
   3b would show every new book as partial. **PR 2d therefore ships in the same release as PRs
   3a and 3b**: they may merge to develop in the rollout order, but no release is cut between
   them. PR 3c's document reads (permissions and `source.structure`) are book-scoped
-  `no-signals` until it lands, and the same release rule covers it unless it lands first.
+  `no-signals` until it lands, as is `watermark-detected` on every page of a book extracted
+  with removal off, and the same release rule covers it unless it lands first.
 
 ### Cost
 
@@ -1485,7 +1543,8 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   the render restructure, counters at the warn and drop sites (including the recorder's
   `ignoreText`), the occlusion pass over recorded ops, page-box (TrimBox included), annotation
   and colour-space / mask reads, `needsPassword`/`hasPermission`, the catalog reads behind
-  `source.structure`, always-on text-watermark detection, and the render paths
+  `source.structure`, always-on text-watermark detection with its per-page count in
+  `signals.textWatermarkSignatures`, and the render paths
   (`renderPageForExtraction`, `renderPageFiltered`, `renderPageWithoutRasterWatermark`)
   returning the pixmap. No change to grouping or to any extraction output.
 - `packages/pipeline`: `source-assessment.ts`, `pdf-extraction.ts` (collect, aggregate,
@@ -1551,13 +1610,13 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
 - [ ] AC-6: `duplicate-images` is reported with `params.duplicates` and `params.extracted`
   when ≥ 10 % of extracted images share a hash across pages (qa784: 288 / 1,049) and is absent
   below 10 %.
-- [ ] AC-7: `page-geometry` is `warning` when any page deviates > 2 % from the modal size,
+- [x] AC-7: `page-geometry` is `warning` when any page deviates > 2 % from the modal size,
   mixes orientation or has `/Rotate ≠ 0` (two-size fixture), and `info` when only
   `CropBox ≠ MediaBox` or `TrimBox ≠ CropBox` (a bleed fixture with a TrimBox 9 pt inside the
   CropBox).
 - [ ] AC-8: `spreads-unmarked` is reported iff `spread-suggestions` is non-empty and spread
   mode is off (cuaderno3 extracted in single-page mode).
-- [ ] AC-9: `image-decode-failed` counts the content-dropping sites only; a fixture with one
+- [x] AC-9: `image-decode-failed` counts the content-dropping sites only; a fixture with one
   corrupt image XObject yields `params.images = 1` and extraction still completes; an
   unsupported orientation increments `signals.orientationNotApplied` and raises no finding.
 - [ ] AC-10: A password-required fixture is refused with the code
@@ -1633,7 +1692,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   tiles (2 × 2, gaps ≤ 1 pt, equal native ppi) with all four in evidence, `warning`; two
   rasters side by side whose union is not a rectangle, and two abutting rasters with native
   ppi 150 and 300, produce no finding.
-- [ ] AC-20: On a synthetic page with a full-page raster and render-mode-3 text (an OCR layer),
+- [x] AC-20: On a synthetic page with a full-page raster and render-mode-3 text (an OCR layer),
   `signals.invisibleGlyphs` equals the hidden glyph count, `hidden-text-layer` is `warning`,
   the page counts as empty for `text-layer-empty` and its `pageType` is `scanned` (corroborated
   by the OCR layer); the same hidden text on a page with visible body text and no full-page
@@ -1643,11 +1702,14 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   `params.names`; a portfolio fixture
   (`/Collection`) and a `/NeedsRendering true` XFA fixture each yield `pdf-container`
   critical, and attachments alone yield info.
-- [ ] AC-22: `raster-occluded` is reported as `info` for a raster with an opaque rectangle
+- [x] AC-22: `raster-occluded` is reported as `info` for a raster with an opaque rectangle
   painted after it over ≥ 10 % of its bounds, with `params.coveredRatio` and
   `params.byKind = "fill"`; the same rectangle painted *before* the raster, at alpha 0.5, or
   clipped to < 10 % produces no finding; live text over the raster, a full-page plate under a
   white panel, and an overlay pair already reported as `raster-overlay-split` produce none.
+  Neither does a fill in a blended group, a fill or image that shapes a soft mask or is drawn
+  through one, a placed graphic that the frame around it crops away from the raster, or, in a
+  spread, what the other page paints past its own edge (decision 36).
   `prac_math_vol2` yields ≤ 3 pages with the finding (recorded with AC-18).
 - [ ] AC-23: `mixed-page-types` is reported on a two-kind synthetic book (text pages plus
   ≥ 50 % image-only pages) with the scanned pages in `pageIds`; it is absent on
@@ -1904,6 +1966,24 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   Reassess appends v2 in which `pg004` and `pg005` have `signals: null` and their signal-fed
   kinds are listed with `reason: "no-signals"`, every other page keeps its `signals`, and no
   evidence reference in v2 names an image id that storage does not hold.
+- [ ] AC-44: Text-layer stamps are reported without removal, and a Reassess still reports
+  them. A fixture PDF with the same diagonal line of text stamped at the same place on four of
+  its six pages (the share of pages and the shape that detection needs) is extracted with `remove_watermarks` off.
+  (a) The four stamped pages have `signals.textWatermarkSignatures: 1` and the other two have
+  `0`. `watermark-detected` is `warning` with those four pages in `pageIds`, `params.pages =
+  4` and the recommendation `remove_watermarks: true`.
+  (b) Nothing is removed. The extraction is the same as one made before this criterion's code
+  existed: page text, page renders, images, positioned text and the debug record, which holds
+  no `watermarks` entry.
+  (c) A Reassess of the book appends a version with the same finding and the same field on
+  every page, without opening the PDF.
+  (d) A version whose pages carry `signals` without the field, as one written before PR 3c
+  does, parses, and a Reassess of it lists `watermark-detected` with `reason: "no-signals"`
+  for those pages.
+  (e) The same fixture extracted with `remove_watermarks` on: no page's signals have the
+  field, and the finding is `info` with `params.removedText`, as before.
+  (f) When the detection throws, no page has the field, the kind is listed with `reason:
+  "no-signals"`, and the extraction completes unchanged (AC-38).
 
 ## Test plan
 
@@ -1919,9 +1999,9 @@ findings are asserted in `packages/pipeline` tests.
 | AC-4 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (PR 2b), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (PR 2d) | `AC-4: reports figure-render-holes for a vector group over excluded rasters` |
 | AC-5 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-5: reports whole-page-figure at 85 % page coverage` |
 | AC-6 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-6: reports duplicate-images at 10 % shared hashes` |
-| AC-7 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rule), `packages/pdf/src/__tests__/source-signals.test.ts` (box and rotate signals only) | `AC-7: reports page-geometry beyond 2 % deviation, rotation or differing page boxes` |
+| AC-7 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rule), `packages/pdf/src/__tests__/page-signals.test.ts` and `packages/pdf/src/__tests__/occlusion.test.ts` (box and rotate signals only, PR 3b) | `AC-7: reports page-geometry beyond 2 % deviation, rotation or differing page boxes` |
 | AC-8 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-8: reports spreads-unmarked only with suggestions and spread mode off` |
-| AC-9 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (counters), `packages/pipeline/src/__tests__/source-assessment.test.ts` (finding) | `AC-9: counts image decode failures without aborting extraction` |
+| AC-9 | integration | `packages/pdf/src/__tests__/page-signals.test.ts` (counters, PR 3b), `packages/pipeline/src/__tests__/source-assessment.test.ts` (finding) | `AC-9: counts image decode failures without aborting extraction` |
 | AC-10 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (typed error, permissions read), `packages/pipeline/src/__tests__/extraction-admission.test.ts` and `cli-invalid-pdf.test.ts` (the admission code, `assertSourcePdfNotLocked`, and the direct `extractPDF` call on a book with a complete record: source hash before page count), `apps/api/src/routes/stages.test.ts` (`POST stages/run`: the 409, no run, no `extract` row, nothing cleared; the file replaced after the check on a fresh book, for an offered and bound retry and replace on a book with a readable record, and for an offered and bound retry on a book with an unreadable record; the two guard refusals unchanged) and `apps/api/src/routes/books.test.ts` (`GET source-pdf/info`: the 409), `apps/studio/src/lib/sectioning-error.test.ts` (the message), `packages/pipeline/src/__tests__/source-assessment.test.ts` (`pdf-encrypted` finding) | `AC-10: fails clearly on a password-required PDF and reports pdf-encrypted on restricted permissions` |
 | AC-11 | unit + integration + browser | `packages/pipeline/src/__tests__/source-assessment.test.ts` (`sourceAssessmentWarning`, PR 2c), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (the `extract` event) and `apps/api/src/routes/stages.test.ts` (`GET step-status`) (PR 4c), `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (PR 5b, after #1013) | `AC-11: extract step warning appears only with warning or critical findings or partial coverage` |
 | AC-12 | integration | `apps/api/src/routes/source-assessment.test.ts`, `apps/api/src/routes/pages.test.ts` | `AC-12: returns the latest assessment, nulls when absent, and page rollups` |
@@ -1932,16 +2012,16 @@ findings are asserted in `packages/pipeline` tests.
 | AC-17 | unit + integration | `packages/pipeline/src/__tests__/extract-report.test.ts` (exists from PR 0) | `AC-17: extract-report prints persisted findings and sets the exit code` |
 | AC-18 | corpus + integration | `docs/verification/spec-0021.md` (recorded), `packages/pdf/src/__tests__/source-signals.test.ts` | `AC-18: false-positive bound on prac_math_vol2 and extract wall time within +5 %`; `AC-18: pixmap edge samples equal samplePageEdges of the PNG` |
 | AC-19 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-19: reports raster-tiles for abutting rasters that union to a rectangle` |
-| AC-20 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rule, PR 2c), `packages/pdf/src/__tests__/source-signals.test.ts` (`invisibleGlyphs`, PR 3b) | `AC-20: counts invisible glyphs and grades an OCR layer as a scan` |
+| AC-20 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rule, PR 2c), `packages/pdf/src/__tests__/page-signals.test.ts` (`invisibleGlyphs`, PR 3b) | `AC-20: counts invisible glyphs and grades an OCR layer as a scan` |
 | AC-21 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rules, PR 2c), `packages/pdf/src/__tests__/source-signals.test.ts` (`source.structure` reads, PR 3c) | `AC-21: reports optional-content layers and pdf-container forms and portfolios` |
-| AC-22 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rule, PR 2c), `packages/pdf/src/__tests__/source-signals.test.ts` (`occludedRasters`, PR 3b) | `AC-22: reports raster-occluded for opaque content painted over a raster` |
+| AC-22 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rule, PR 2c), `packages/pdf/src/__tests__/occlusion.test.ts` and `packages/pdf/src/__tests__/page-signals.test.ts` (`occludedRasters`, PR 3b) | `AC-22: reports raster-occluded for opaque content painted over a raster` |
 | AC-23 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-23: reports mixed-page-types only when digital and scanned pages coexist` |
 | AC-24 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-24: every remaining kind fires at its threshold and not below` |
 | AC-25 | unit + integration | `packages/storage/src/__tests__/step-warnings.test.ts`, `packages/pipeline/src/__tests__/step-warnings.test.ts` (the shared persist helper), `apps/api/src/routes/books.test.ts` (`GET step-status`), `apps/api/src/services/sectioning-existing-book.test.ts` (the live event) (#1013); the `extract` event-versus-GET equality in `apps/api/src/services/extract-replace.test.ts` (a real Extract run) and its divergence after a later version in `apps/api/src/routes/stages.test.ts` (PR 4c) | `AC-25: step warnings are persisted typed, returned for done steps and cleared on restart` |
 | AC-26 | unit + component + browser | `apps/studio/src/lib/step-warnings.test.ts`, `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (#1013); the `es` rendering is checked in a browser, because Studio unit tests stub the Lingui macros, and the CI i18n job enforces complete catalogs | `AC-26: every step warning kind renders a translated summary`; `AC-26: a done pill is amber with a warning only when its step has warnings` |
 | AC-27 | integration + component | `packages/storage/src/__tests__/step-warnings.test.ts`, `apps/api/src/services/part-service.test.ts` (part merge), `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (amber pill and legacy line) (#1013) | `AC-27: older-writer round trips never revive stale warnings, adapt only the two released literals, and unknown kinds stay visible` |
 | AC-28 | integration + browser | `apps/api/src/routes/source-assessment-writers.test.ts` (PR 4b), `apps/studio/src/components/pipeline/stages/extract/ExtractView.source-assessment.test.tsx` (PR 5b), `packages/pipeline/src/__tests__/extract-report.test.ts` (PR 6) | `AC-28: every surface counts from the latest assessment after each trigger` |
-| AC-29 | unit + integration + browser | `packages/pdf/src/__tests__/source-signals.test.ts` (occlusion budget, PR 3b), `packages/pipeline/src/__tests__/source-assessment.test.ts` (pairwise cap and `incomplete`, PR 2b), `SourceQualityPanel.test.tsx` (the panel line, PR 5b), `packages/pipeline/src/__tests__/extract-report.test.ts` (the printed line, PR 6) | `AC-29: geometry passes stay within budget and report truncation` |
+| AC-29 | unit + integration + browser | `packages/pdf/src/__tests__/occlusion.test.ts` (occlusion budget, PR 3b), `packages/pipeline/src/__tests__/source-assessment.test.ts` (pairwise cap and `incomplete`, PR 2b), `SourceQualityPanel.test.tsx` (the panel line, PR 5b), `packages/pipeline/src/__tests__/extract-report.test.ts` (the printed line, PR 6) | `AC-29: geometry passes stay within budget and report truncation` |
 | AC-30 | component + browser | `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` and `packages/pipeline/src/__tests__/step-warnings.test.ts` (the named pages, #1013); the reload and OutputReview half in a browser check once SPEC-0013 lands, recorded in `docs/verification/spec-0021.md` | `AC-30: skipped pages stay discoverable after reload` |
 | AC-31 | integration | `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (direct `extractPDF`), `apps/api/src/routes/stages.test.ts` (API), `packages/pipeline/src/__tests__/extraction-admission.test.ts` (CLI DAG), and `apps/api/src/services/extract-resume.test.ts`, `extract-retry.test.ts` and `extract-replace.test.ts` (the re-run actions), all PR 2d | `AC-31: a refused rerun and a resume keep every assessment version`, `AC-31: a retry or a replace starts the assessment again with the new extraction` |
 | AC-32 | unit + integration + browser | `packages/pipeline/src/__tests__/source-assessment.test.ts` (coverage, PR 2b; `sourceAssessmentWarning`, PR 2c), `apps/api/src/routes/source-assessment.test.ts` (`BookSummary`, PR 4a), `packages/pipeline/src/__tests__/extract-report.test.ts` (exit code, PR 6), `apps/studio/src/components/pipeline/StageSidebar.test.tsx` and `SubStepPillRow.test.tsx` (PR 5b) | `AC-32: partial coverage with zero findings is amber everywhere and exits 0` |
@@ -1950,18 +2030,21 @@ findings are asserted in `packages/pipeline` tests.
 | AC-35 | integration | `apps/api/src/routes/source-assessment-writers.test.ts` (PR 4b), `packages/pipeline/src/__tests__/cli-args.test.ts` (`assess-source`, PR 6) | `AC-35: an imported ADT book is never assessed` |
 | AC-36 | integration + component | `apps/api/src/services/part-service.test.ts` (part merge, cases (i) and (ii)), `packages/storage/src/__tests__/step-warnings.test.ts` (`mergeStepCompletion`, all three cases), `apps/api/src/routes/books.test.ts` (`"mixed"`), `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (#1013) | `AC-36: merging recorded and legacy parts keeps typed warnings and reads as mixed` |
 | AC-37 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-37: duplicate-images membership ignores later pruning` |
-| AC-38 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (a failing pass, PRs 3a and 3b), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (a failing collect or write, and the manifest hashes, PR 2d) | `AC-38: a failing assessment never fails or changes an extraction` |
+| AC-38 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (a failing pixel scan, PR 3a), `packages/pdf/src/__tests__/page-signals.test.ts` and `packages/pdf/src/__tests__/occlusion.test.ts` (a failing signal pass, PR 3b), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (a failing collect or write, and the manifest hashes, PR 2d) | `AC-38: a failing assessment never fails or changes an extraction` |
 | AC-39 | unit + integration + component | `packages/storage/src/__tests__/step-warnings.test.ts`, `packages/pipeline/src/__tests__/step-warnings.test.ts` (the rendering), `apps/api/src/services/sectioning-existing-book.test.ts` (a run), `apps/api/src/routes/books.test.ts` (the upgrade), `apps/studio/src/lib/step-warnings.test.ts`, `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (#1013) | `AC-39: unreadable sectioning input is a typed warning on a done step only`, `AC-39: a v0.11.0 unreadable-input completion reads as the typed warning after upgrade` |
 | AC-40 | unit + integration | `packages/pipeline/src/__tests__/source-reassess.test.ts` (the hook), `apps/api/src/services/extract-replace.test.ts` (the API runner, on a real Extract run) and `packages/pipeline/src/__tests__/pipeline-dag-metadata-assessment.test.ts` (the CLI DAG runner), all PR 4b | `AC-40: the metadata step appends a settings-change version`, once per runner |
 | AC-41 | component | `apps/studio/src/components/pipeline/stages/extract/components/SourceQualityPanel.test.tsx` (PR 5b) | `AC-41: an extraction setting names Replace, the part's book or a new book`, `AC-41: a downstream setting is saved in place on every book`, `AC-41: an active run is a wait, not a new book`; the save half of (b) in `apps/api/src/routes/source-assessment-writers.test.ts` (PR 4b) |
 | AC-42 | integration | `apps/api/src/routes/step-status-extract-rerun.test.ts` (PR 1: the token ignores the node), `apps/api/src/routes/source-assessment-writers.test.ts` and `apps/api/src/services/extract-replace.test.ts` (PR 4b: Reassess, the `PUT config` hook, and the save-then-replace order) | `AC-42: a new assessment version does not change the content token`, `AC-42: a replace sent after the settings save it was built before is accepted` |
 | AC-43 | unit + integration + component | `packages/types/src/__tests__/source-assessment.test.ts` (`evidenceHash`, the `source-assessment-outdated` kind, PR 1), `packages/pipeline/src/__tests__/source-assessment.test.ts` (`sourceAssessmentFreshness` and `pageEvidenceHashes` with each input of (d) and each exclusion of (e), PR 2a; `reusableSignals`, PR 2d), `apps/api/src/routes/source-assessment.test.ts` (the reads, PR 4a), `packages/pipeline/src/__tests__/source-reassess.test.ts` (what a from-storage version reuses, PR 4b), `apps/api/src/routes/source-assessment-writers.test.ts` (fault injection in the spreads route: the failed append, both partial splices and the round trip of (g); the reads after each, Reassess and the config hook, PR 4b), `apps/api/src/routes/stages.test.ts` (the derived step warning, PR 4c), `SourceQualityPanel.test.tsx` and `StageSidebar.test.tsx` (PR 5b), `packages/pipeline/src/__tests__/extract-report.test.ts` (PR 6) | `AC-43: an assessment of pages the book no longer has is never shown as current`, `AC-43: a Reassess reuses signals only for unchanged pages`, `AC-43: a page back under its id with the same render and other images is out of date` |
+| AC-44 | unit + integration | `packages/types/src/__tests__/source-assessment.test.ts` (the optional field), `packages/pdf/src/__tests__/page-signals.test.ts` (the count per page, nothing removed, a failing detection), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (the finding, with removal on and off), `packages/pipeline/src/__tests__/source-reassess.test.ts` (a Reassess with and without the field), all PR 3c | `AC-44: text-layer stamps are reported without removal and after a Reassess` |
 
 Fixtures: cuaderno4 pages 1, 6 and 12 and cuaderno3 page 9 extracted in the test (the
 PDFs are local corpus files, listed in `docs/verification/spec-0021.md`, not committed);
 synthetic PDFs from `packages/pdf/src/__tests__/create-test-pdf.ts` (which today builds
 fonts, images and clips only) extended with a `/Rotate 90` page, a CropBox ≠ MediaBox page, a
-TrimBox page, a truncated DCT XObject, a 2 × 2 tiled image, an opaque rectangle over a raster,
+TrimBox page, an image XObject with a corrupt JPEG 2000 stream (mupdf decodes a truncated DCT
+or a broken Flate image as a blank image and copies an RGB JPEG without decoding it, so
+neither reaches a counted site), a 2 × 2 tiled image, an opaque rectangle over a raster,
 a render-mode-3 text layer over a full-page image, an `/OCProperties` catalog with two
 layers, a `/Collection` portfolio and a `/NeedsRendering` XFA stub (all raw content streams
 and catalog objects, which `PDFDocument.addObject` builds; the Tr 3 page is already proven by
@@ -2051,9 +2134,10 @@ on develop.
    `EXTRACTION_PASSWORD_REQUIRED` mapping through admission, `assertSourcePdfNotLocked` and
    its two callers in the API (`POST stages/run` before a run is created, `GET
    source-pdf/info`), the Studio message, `source.structure`,
-   `producerFamily`, always-on text-watermark detection, and the removed-watermark record
-   for `watermark-detected`; fixtures; AC-10 with its HTTP-boundary tests, the signal half of
-   AC-21 (≈ 270).
+   `producerFamily`, always-on text-watermark detection with its per-page count in the
+   optional `SourcePageSignals.textWatermarkSignatures` (the one addition to PR 1's contract,
+   decision 37), and the removed-watermark record for `watermark-detected`; fixtures; AC-10
+   with its HTTP-boundary tests, the signal half of AC-21, AC-44 (≈ 300).
 4. `apps/api`, in three PRs so that only the last one waits for #1013:
    a) the read side: the GET route with `freshness`, the `PageSummary` and `PageDetail`
    fields, `BookSummary.sourceReadiness` with coverage, all three withheld when the pages

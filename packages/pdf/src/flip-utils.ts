@@ -11,6 +11,7 @@ import jpeg from "jpeg-js";
 import { PNG } from "pngjs";
 import type { ExtractedImage, ImageFormat } from "./extract.js";
 import { decodePng } from "./png-utils.js";
+import { countFailure } from "./source-signals.js";
 
 function hashBuffer(buf: Buffer): string {
   return createHash("sha256").update(buf).digest("hex").slice(0, 16);
@@ -209,6 +210,7 @@ export function applyOrientationTransformsToRasterImages(
       // Preserve the previous availability behavior: one unusual JPEG must not
       // abort the whole page/book. The warning makes the degraded orientation
       // discoverable in server logs.
+      countFailure("orientationNotApplied");
       console.warn(
         `[pdf] orientation transform failed for ${image.imageId}, keeping original pixels:`,
         err instanceof Error ? err.message : err,
