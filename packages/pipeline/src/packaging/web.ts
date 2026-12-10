@@ -2627,9 +2627,9 @@ async function buildJsBundle(
 ): Promise<void> {
   // The runtime bundle is produced by apps/adt-runtime/build.config.mjs and
   // emitted into webAssetsDir as base.bundle.min.js (ESM) +
-  // base.bundle.local.js (IIFE). bundle.mjs pre-builds these for sidecar
-  // mode (esbuild can't run inside the pkg binary). In dev mode we trigger
-  // the build script on-demand if the pre-built files are missing.
+  // base.bundle.local.js (IIFE). `pnpm build` pre-builds these, and the
+  // desktop app ships them. In a source checkout we trigger the build script
+  // on-demand if the pre-built files are missing.
   const preBuiltEsm = path.join(webAssetsDir, "base.bundle.min.js")
   const preBuiltIife = path.join(webAssetsDir, "base.bundle.local.js")
 

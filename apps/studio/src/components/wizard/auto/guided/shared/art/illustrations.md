@@ -38,3 +38,8 @@ Facing pages (same style and model; cropped to the subject, then fitted to 1200x
 Start (same style and model):
 
 - `mode-manual.png` (the step-by-step card on the choice screen): A tidy settings panel card standing upright, with three horizontal sliders (blue knobs at different positions), two toggle switches (one on in blue, one off in grey) and a rounded dropdown field, next to a small open book leaning on it. Calm, organised, hands-on control. No characters.
+
+Page split (same style and model; the school-book question "How should each page be split?", made from the prompts below and quantized to 256 colours; the generation script is not in the repo):
+
+- `sectioning-dynamic.png`: On the left a printed school-book page with a blue heading block, grey text lines, a small picture of a green hill under a sun, and an amber exercise (an amber circle and dashed blank lines). A blue arrow to the right. On the right the same page's content pulled apart into two separate rounded cards stacked with a clear gap between them: a blue-outlined reading card (heading block, grey text lines, the small hill picture) and below it an amber-outlined activity card showing an interactive quiz with three rounded options, one selected in blue. One page becomes separate parts.
+- `sectioning-page.png`: The same printed page and blue arrow. On the right exactly that whole page as ONE single rounded card, everything still together in the same arrangement (heading, text lines, hill picture, amber exercise), enclosed in one blue dashed frame showing it is kept together as one piece. No splitting, no gaps.

@@ -9,11 +9,12 @@ import { errorHandler } from "../middleware/error-handler.js"
 import { createPageRoutes } from "./pages.js"
 import type { TaskExecutor, TaskService } from "../services/task-service.js"
 import { resolveReadingOrder, storyboardCoverage, renderingOwnershipWarnings } from "@adt/pipeline"
-import { aiEditSection } from "../services/page-edit-service.js"
+import { aiEditSection, reRenderPages } from "../services/page-edit-service.js"
+import { writeSkippedPageIds } from "../services/page-skips.js"
 
 vi.mock("../services/page-edit-service.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../services/page-edit-service.js")>()
-  return { ...actual, aiEditSection: vi.fn(actual.aiEditSection) }
+  return { ...actual, aiEditSection: vi.fn(actual.aiEditSection), reRenderPages: vi.fn(actual.reRenderPages) }
 })
 
 describe("Page routes", () => {
@@ -2698,6 +2699,58 @@ describe("Page routes", () => {
         expect(verify.getStepRuns()).toContainEqual(
           expect.objectContaining({ step: "web-rendering", status: "running" })
         )
+      } finally {
+        verify.close()
+      }
+    })
+
+    // The batch completes the whole step for a few pages. It must not wipe the
+    // warning for pages that are still skipped (AC-30).
+    it("AC-30: completes the Storyboard step still naming the saved skipped pages", async () => {
+      const storage = createBookStorage(label, tmpDir)
+      try {
+        writeSkippedPageIds(storage, [`${label}_p2`, "gone_p9"])
+      } finally {
+        storage.close()
+      }
+      vi.mocked(reRenderPages).mockResolvedValueOnce([{ version: 2, rendering: { sections: [] } }])
+
+      const res = await requestPageEdit(`/api/books/${label}/pages/re-render`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-OpenAI-Key": "sk-test" },
+        body: JSON.stringify({ pageIds: [`${label}_p1`] }),
+      })
+
+      expect(res.status).toBe(200)
+      const verify = createBookStorage(label, tmpDir)
+      try {
+        expect(verify.getStepRuns()).toContainEqual(expect.objectContaining({
+          step: "web-rendering",
+          status: "done",
+          message: `Completed with 1 page(s) skipped: ${label}_p2.`,
+          warnings: [{ kind: "pages-skipped", count: 1, pageIds: [`${label}_p2`] }],
+          warningSource: "recorded",
+        }))
+      } finally {
+        verify.close()
+      }
+    })
+
+    it("completes the Storyboard step without a warning when no page is skipped", async () => {
+      vi.mocked(reRenderPages).mockResolvedValueOnce([{ version: 2, rendering: { sections: [] } }])
+
+      const res = await requestPageEdit(`/api/books/${label}/pages/re-render`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-OpenAI-Key": "sk-test" },
+        body: JSON.stringify({ pageIds: [`${label}_p1`] }),
+      })
+
+      expect(res.status).toBe(200)
+      const verify = createBookStorage(label, tmpDir)
+      try {
+        const run = verify.getStepRuns().find((row) => row.step === "web-rendering")
+        expect(run).toEqual(expect.objectContaining({ status: "done", message: null, warningSource: "recorded" }))
+        expect(run?.warnings ?? []).toEqual([])
       } finally {
         verify.close()
       }

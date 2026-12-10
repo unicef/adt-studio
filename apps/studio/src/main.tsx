@@ -13,6 +13,7 @@ import { messages as ptBRMessages } from "./locales/pt-BR.po"
 import { messages as esMessages } from "./locales/es.po"
 import { messages as frMessages } from "./locales/fr.po"
 import { messages as sqMessages } from "./locales/sq.po"
+import { messages as ukMessages } from "./locales/uk.po"
 import { getReleaseChannel } from "@/components/updates/release-banner-utils"
 import { initTheme } from "@/lib/theme"
 import { routeTree } from "./routeTree.gen"
@@ -36,7 +37,7 @@ function detectLocale(): AppLocale {
   return getStoredLocale() ?? detectOsLocale() ?? "en"
 }
 
-i18n.load({ en: enMessages, "pt-BR": ptBRMessages, es: esMessages, fr: frMessages, sq: sqMessages })
+i18n.load({ en: enMessages, "pt-BR": ptBRMessages, es: esMessages, fr: frMessages, sq: sqMessages, uk: ukMessages })
 // activateLocale also sets <html lang> so screen readers use the correct voice.
 activateLocale(detectLocale())
 

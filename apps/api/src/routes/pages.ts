@@ -74,9 +74,12 @@ import {
   findIntroducedImageAudioCollision,
   retireSectionIds,
   SectionIdExhaustedError,
+  pagesSkippedWarning,
+  persistStepCompletion,
 } from "@adt/pipeline"
 import { samplePageEdges, extractPages, computeGroups, countPdfPages } from "@adt/pdf"
 import { reRenderPage, reRenderPages, aiEditSection } from "../services/page-edit-service.js"
+import { readSkippedPageIds } from "../services/page-skips.js"
 import {
   getBookStyleguidesDir,
   getGeneratedStyleguideName,
@@ -2004,7 +2007,12 @@ export function createPageRoutes(
 
         const completedStorage = createBookStorage(safeLabel, booksDir)
         try {
-          completedStorage.markStepCompleted("web-rendering")
+          // The batch renders a few pages but completes the step for the
+          // whole book: keep naming the pages whose skip is still saved
+          // (SPEC-0021, AC-30).
+          const bookPageIds = new Set(completedStorage.getPages().map((page) => page.pageId))
+          const stillSkipped = pagesSkippedWarning(readSkippedPageIds(completedStorage).filter((pageId) => bookPageIds.has(pageId)))
+          persistStepCompletion(completedStorage, { step: "web-rendering", warnings: stillSkipped ? [stillSkipped] : undefined })
         } finally {
           completedStorage.close()
         }
@@ -3453,7 +3461,7 @@ export function createPageRoutes(
       const modelId =
         config.image_segmentation?.model
         || config.default_model
-        || "openai:gpt-5.4"
+        || DEFAULT_LLM_MODEL_ID
       const promptName = config.image_segmentation?.prompt ?? "image_segmentation"
       const maxRetries =
         config.image_segmentation?.max_retries ?? DEFAULT_LLM_MAX_RETRIES
@@ -3467,6 +3475,7 @@ export function createPageRoutes(
         promptEngine,
         onLog: (entry) => storage.appendLlmLog(entry),
         providerCredentials: credentials,
+        reasoningEffort: config.image_segmentation?.reasoning_effort ?? config.default_reasoning_effort,
       })
 
       const imageBase64 = storage.getImageBase64(imageId)
@@ -3662,7 +3671,7 @@ export function createPageRoutes(
     const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: appConfig.base_prompt_model })
     const cacheDir = path.join(bookDir, ".cache")
     const config = buildStyleguideGenerationConfig(
-      undefined,
+      appConfig.styleguide_generation,
       appConfig.default_model,
     )
     const llmModel = createLLMModel({
@@ -3670,6 +3679,7 @@ export function createPageRoutes(
       cacheDir,
       promptEngine,
       providerCredentials: credentials,
+      reasoningEffort: appConfig.styleguide_generation?.reasoning_effort ?? appConfig.default_reasoning_effort,
     })
 
     const result = await generateStyleguide(

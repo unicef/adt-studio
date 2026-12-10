@@ -4,6 +4,7 @@ import "dayjs/locale/es"
 import "dayjs/locale/fr"
 import "dayjs/locale/pt-br"
 import "dayjs/locale/sq"
+import "dayjs/locale/uk"
 import localizedFormat from "dayjs/plugin/localizedFormat"
 import type { AvailableRelease } from "@/hooks/use-update-status"
 
@@ -37,6 +38,7 @@ function resolveDayjsLocale(locale?: string): string {
     fr: "fr",
     "pt-BR": "pt-br",
     sq: "sq",
+    uk: "uk",
   }
   return locales[locale ?? ""] ?? "en"
 }

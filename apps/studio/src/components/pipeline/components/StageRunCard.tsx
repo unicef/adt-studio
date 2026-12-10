@@ -1,6 +1,6 @@
 import { type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import { ArrowRight, Check, Loader2, Minus, Play, RotateCcw, X, XCircle } from "lucide-react"
+import { AlertTriangle, ArrowRight, Check, Loader2, Minus, Play, RotateCcw, X, XCircle } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -16,6 +16,7 @@ import {
   getStepLabelI18n,
 } from "../pipeline-i18n"
 import { useBookRun } from "@/hooks/use-book-run"
+import { describeStepWarning } from "@/lib/step-warnings"
 import { useLingui } from "@lingui/react/macro"
 
 export interface StageSubStep {
@@ -72,9 +73,9 @@ export function StageRunCard({
   runLabel,
   children,
 }: StageRunCardProps) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
   const stage = STAGES.find((s) => s.slug === stageSlug) ?? STAGES[0]
-  const { bookLabel: runBookLabel, stageState, stepState, stepProgress, stepError, error, isCancelling, cancelRun } = useBookRun()
+  const { bookLabel: runBookLabel, stageState, stepState, stepProgress, stepError, stepWarnings, error, isCancelling, cancelRun } = useBookRun()
   const stageStatus = stageState(stageSlug)
   const subSteps = STAGE_SUB_STEPS[stageSlug as StageName] ?? []
   const Icon = stage.icon
@@ -146,7 +147,11 @@ export function StageRunCard({
               const state = stepState(key)
               const progress = stepProgress(key)
               const errorMsg = stepError(key)
+              const [firstWarning] = stepWarnings(key)
+              const warningText = firstWarning ? describeStepWarning(firstWarning, i18n).summary : undefined
               const isDone = state === "done"
+              // Finished, but something is left to check: the row must not read as a clean success.
+              const hasWarning = isDone && warningText !== undefined
               const isSkipped = state === "skipped"
               const isError = state === "error"
               const hasPages = progress?.page != null && progress?.totalPages != null && progress.totalPages > 0
@@ -166,7 +171,7 @@ export function StageRunCard({
               )
 
               return (
-                <div key={key}>
+                <div key={key} data-step={key}>
                   <div
                     className={cn(
                       "flex items-center gap-2.5 text-xs whitespace-nowrap min-w-0",
@@ -181,7 +186,12 @@ export function StageRunCard({
                               : "text-muted-foreground/50",
                     )}
                   >
-                    {isDone ? (
+                    {hasWarning ? (
+                      <AlertTriangle
+                        className="w-4 h-4 text-amber-500 shrink-0"
+                        aria-label={t`Completed with a warning`}
+                      />
+                    ) : isDone ? (
                       <Check className="w-4 h-4 text-green-500 shrink-0" />
                     ) : isSkipped ? (
                       <Minus
@@ -210,6 +220,9 @@ export function StageRunCard({
                   )}
                   {isError && errorMsg && (
                     <p className="text-[10px] text-red-400 pl-6 truncate" title={errorMsg}>{errorMsg}</p>
+                  )}
+                  {hasWarning && (
+                    <p className="text-[10px] leading-snug text-amber-600 pl-6 break-words">{warningText}</p>
                   )}
                 </div>
               )

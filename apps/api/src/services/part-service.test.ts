@@ -465,6 +465,147 @@ describe("mergePart", () => {
   })
 })
 
+describe("mergePart step warnings (SPEC-0021 §Step warnings, AC-27 and AC-36)", () => {
+  const unchanged = { kind: "pages-unchanged", pages: [{ pageId: "pg003", error: "HTTP 500" }] } as const
+  const skipped = { kind: "pages-skipped", count: 1 } as const
+  const cropping = (label: string) => {
+    const storage = createBookStorage(label, tmpDir)
+    try {
+      return storage.getStepRuns().find((row) => row.step === "image-cropping")
+    } finally {
+      storage.close()
+    }
+  }
+  const completeCropping = (label: string, warnings: Array<typeof unchanged | typeof skipped>) => {
+    const storage = createBookStorage(label, tmpDir)
+    try {
+      storage.markStepCompleted("image-cropping", "note", [...warnings])
+    } finally {
+      storage.close()
+    }
+  }
+
+  it("a part this app completed stays recorded in the assembled book", async () => {
+    makeBook("raven")
+    addProcessedPage("raven", 1)
+    const zip = await buildCompletedPart("raven-p003-004", 3, 4, undefined, undefined, (label) => completeCropping(label, [unchanged]))
+    mergePart("raven", tmpDir, zip, {}, configPath)
+
+    expect(cropping("raven")).toMatchObject({ status: "done", warnings: [unchanged], warningSource: "recorded" })
+  })
+
+  it("parts that disagree are combined under a fresh stamp", async () => {
+    makeBook("raven")
+    addProcessedPage("raven", 1)
+    completeCropping("raven", [skipped])
+    const zip = await buildCompletedPart("raven-p003-004", 3, 4, undefined, undefined, (label) => completeCropping(label, [unchanged]))
+    mergePart("raven", tmpDir, zip, {}, configPath)
+
+    expect(cropping("raven")).toMatchObject({ status: "done", warnings: [skipped, unchanged], warningSource: "recorded" })
+  })
+
+  // Part B of AC-36: this app completes the step, then an older app completes it
+  // again with develop's statements (before SPEC-0021), as v0.11.0 runs them.
+  const olderPart = (message?: string) => (label: string) => {
+    completeCropping(label, [skipped])
+    const db = openBookDb(path.join(tmpDir, label, `${label}.db`))
+    try {
+      if (message !== undefined) {
+        db.run(
+          `INSERT INTO step_runs (step, status, completed_at, message) VALUES (?, 'done', ?, ?)
+           ON CONFLICT (step) DO UPDATE SET status='done', completed_at=excluded.completed_at, message=excluded.message`,
+          ["image-cropping", "2026-11-20T00:00:00.000Z", message],
+        )
+      } else {
+        db.run(
+          `INSERT INTO step_runs (step, status, completed_at) VALUES (?, 'done', ?)
+           ON CONFLICT (step) DO UPDATE SET status='done', completed_at=excluded.completed_at`,
+          ["image-cropping", "2026-11-20T00:00:00.000Z"],
+        )
+      }
+    } finally {
+      db.close()
+    }
+  }
+  const stored = (label: string) => {
+    const db = openBookDb(path.join(tmpDir, label, `${label}.db`))
+    try {
+      const [row] = db.all("SELECT completed_at, message, warnings FROM step_runs WHERE step = 'image-cropping'") as Array<{
+        completed_at: string; message: string | null; warnings: string
+      }>
+      return { ...row, envelope: JSON.parse(row.warnings) as { completedAt: string; items: unknown[]; legacyParts?: number } }
+    } finally {
+      db.close()
+    }
+  }
+
+  it("AC-36 (i): a legacy part's skip is combined with a recorded part's warnings, and the step reads as mixed", async () => {
+    makeBook("raven")
+    addProcessedPage("raven", 1)
+    completeCropping("raven", [unchanged])
+    const zip = await buildCompletedPart("raven-p003-004", 3, 4, undefined, undefined, olderPart("Completed — 2 page(s) skipped"))
+    mergePart("raven", tmpDir, zip, {}, configPath)
+
+    // The older part's stale envelope ([skipped], count 1) is not revived: only its message is adapted.
+    expect(cropping("raven")).toMatchObject({
+      status: "done", warnings: [unchanged, { kind: "pages-skipped", count: 2 }], warningSource: "mixed", legacyParts: 1,
+    })
+    const row = stored("raven")
+    expect(row.envelope).toMatchObject({ completedAt: row.completed_at, legacyParts: 1 })
+    expect(row.message).toBe(
+      "Completed with 1 page(s) kept their extracted images unchanged after a failure: pg003 (HTTP 500); 2 page(s) skipped.",
+    )
+  })
+
+  it("AC-36 (ii): a legacy part with any other message keeps the recorded warnings alone, and the step reads as mixed", async () => {
+    for (const [book, message] of [["raven", "13 images"], ["raven2", undefined]] as const) {
+      makeBook(book)
+      addProcessedPage(book, 1)
+      completeCropping(book, [unchanged])
+      const zip = await buildCompletedPart(`${book}-p003-004`, 3, 4, undefined, undefined, olderPart(message))
+      mergePart(book, tmpDir, zip, {}, configPath)
+
+      expect(cropping(book)).toMatchObject({ status: "done", warnings: [unchanged], warningSource: "mixed" })
+      expect(stored(book).envelope).toMatchObject({ completedAt: stored(book).completed_at, items: [unchanged], legacyParts: 1 })
+    }
+  })
+
+  it("a part that skipped the step leaves no stored warnings behind on the assembled book", async () => {
+    makeBook("raven")
+    addProcessedPage("raven", 1)
+    completeCropping("raven", [unchanged])
+    const zip = await buildCompletedPart("raven-p003-004", 3, 4, undefined, undefined, (label) => {
+      const storage = createBookStorage(label, tmpDir)
+      try {
+        storage.markStepSkipped("image-cropping")
+      } finally {
+        storage.close()
+      }
+    })
+    mergePart("raven", tmpDir, zip, {}, configPath)
+
+    expect(cropping("raven")).toMatchObject({ status: "skipped", warnings: null, warningSource: null })
+    // The column itself is emptied: a skipped row must not keep an envelope a later completion could meet.
+    const db = targetDb("raven")
+    try {
+      expect(db.all("SELECT status, warnings FROM step_runs WHERE step = 'image-cropping'")).toEqual([{ status: "skipped", warnings: null }])
+    } finally {
+      db.close()
+    }
+  })
+
+  it("AC-36: clean legacy and clean recorded parts read as mixed with no warnings", async () => {
+    makeBook("raven")
+    addProcessedPage("raven", 1)
+    completeCropping("raven", [])
+    const zip = await buildCompletedPart("raven-p003-004", 3, 4, undefined, undefined, olderPart())
+    mergePart("raven", tmpDir, zip, {}, configPath)
+
+    expect(cropping("raven")).toMatchObject({ status: "done", message: null, warnings: null, warningSource: "mixed" })
+    expect(stored("raven").envelope).toEqual({ completedAt: stored("raven").completed_at, items: [], legacyParts: 1 })
+  })
+})
+
 describe("importPart", () => {
   it("creates a book from a lightweight part archive and remembers it is a part", async () => {
     // Build a lightweight part archive by hand (pdf + config + manifest, no db).

@@ -231,7 +231,7 @@ On first run, `pnpm dev` compiles all packages (~1 min). Subsequent runs are fas
 pnpm dev:desktop
 ```
 
-This launches the Electron app via `electron-vite dev`, with HMR for the renderer (Studio SPA) and main/preload reloads for the Electron processes. The API server is started in-process by the Electron main process — there is no separate `pnpm dev` to run.
+This launches the Electron app via `electron-vite dev`, with HMR for the renderer (Studio SPA) and main/preload reloads for the Electron processes. The Electron main process starts the API server in a utility process — there is no separate `pnpm dev` to run.
 
 To package a distributable installer:
 
@@ -296,7 +296,7 @@ Frontend apps communicate with the API over HTTP only — they never import from
 ```bash
 pnpm install          # Install all dependencies
 pnpm dev              # Start dev servers (API + Studio)
-pnpm dev:desktop      # Launch the Electron desktop app (electron-vite dev, runs API in-process)
+pnpm dev:desktop      # Launch the Electron desktop app (electron-vite dev, runs the API in a utility process)
 pnpm build            # Build all packages and apps
 pnpm test             # Run tests
 pnpm test:coverage    # Run tests with coverage
@@ -306,6 +306,12 @@ pnpm a11y:regression  # Run curated packaged-output accessibility regression (ma
 pnpm a11y:regression:json  # Same regression with JSON output to stdout
 pnpm a11y:browser-recheck  # Recheck manual-review items + contrast in Playwright
 pnpm a11y:browser-recheck:json  # Same browser recheck with JSON output to stdout
+
+# Book inspection (read-only: writes nothing, calls no model)
+pnpm pipeline doctor [books-dir] [--label <l>] [--json]   # Compatibility check: schema, stale locks, unowned renderings, duplicate ids, re-keyed catalog ids
+pnpm pipeline extract-report [books-dir] [--label <l>] [--compare <l2>] [--json] [--csv pages|tasks]
+                                   # Extract metrics per book: text layer, images and duplicates, pruning, per-task calls/cache/tokens/cost;
+                                   # --compare diffs two books of the same PDF (metric deltas and meaningfulness verdict flips)
 
 # i18n
 pnpm --filter @adt/studio lint     # Lint Studio only (includes lingui/no-unlocalized-strings)

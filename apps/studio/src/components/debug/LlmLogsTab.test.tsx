@@ -129,6 +129,10 @@ describe("getStatus", () => {
     ).toBe("error")
   })
 
+  it("marks a cancelled call as cancelled, not as an error", () => {
+    expect(getStatus(entry({ success: false, cancelled: true, cacheHit: false }))).toBe("cancelled")
+  })
+
   it("leaves ordinary rows unchanged", () => {
     expect(getStatus(entry({ success: true, cacheHit: false }))).toBe("success")
     expect(getStatus(entry({ success: true, cacheHit: true }))).toBe("cached")

@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto"
+import { findReasoningEffortSupport, fitReasoningEffort, type ReasoningEffort } from "@adt/types"
 import { computeCacheHash, readCache, writeCache } from "./cache.js"
+import { withReasoningEffort } from "./client.js"
 import { formatProviderError } from "./error-format.js"
 import { createLogger, type LogLevel } from "./logger.js"
 import type { LlmLogEntry, LlmLogMessage } from "./log.js"
@@ -7,6 +9,7 @@ import type { ResolvedCredentials } from "./credentials.js"
 import { getDefaultProviderRegistry } from "./providers/index.js"
 import { toJsonSchema } from "./providers/shared/json-schema.js"
 import type { ProviderRegistry } from "./registry.js"
+import { StructuredTextError } from "./ports/structured-text-backend.js"
 import type {
   AgentMessage,
   AgentRunResult,
@@ -37,6 +40,8 @@ export interface RunAgentLoopOptions {
   /** Max inference turns. Default 20. */
   maxSteps?: number
   temperature?: number
+  providerOptions?: Record<string, unknown>
+  reasoningEffort?: ReasoningEffort
   maxTokens?: number
   /** Overall run timeout, covering every inference turn and tool execution. Default 5 minutes. */
   timeoutMs?: number
@@ -65,6 +70,26 @@ export async function runAgentLoop(
     credentials: options.credentials,
     logLevel: options.logLevel,
   })
+  const capabilities = registry.supports(resolved.providerId, "structured-text")
+    ? registry.capabilities("structured-text", options.modelId, { credentials: options.credentials })
+    : undefined
+  const reasoningEffort = fitReasoningEffort(
+    findReasoningEffortSupport(capabilities?.reasoningEfforts, resolved.modelId),
+    options.reasoningEffort,
+  )
+  if (options.reasoningEffort && reasoningEffort !== options.reasoningEffort) {
+    log.info(
+      `[LLM] agent | reasoning effort ${options.reasoningEffort} ${reasoningEffort ? `adjusted to ${reasoningEffort}` : "ignored"} | ${options.modelId} does not support it`,
+    )
+  }
+  const providerOptions = withReasoningEffort(options.providerOptions, reasoningEffort)
+  const effective = registry.get(resolved.providerId).inferenceOptionsFor?.(
+    "agent", resolved.modelId, providerOptions,
+  ) ?? { providerOptions }
+  const supportsTemperature = !capabilities || capabilities.temperature
+  const temperature = supportsTemperature ? options.temperature : undefined
+  const requestParams = { requestedModel: options.modelId, ...effective,
+    adapterVersion: resolved.fingerprint.adapterVersion, temperature, maxTokens: options.maxTokens }
 
   const toolDefinitions: AgentToolDefinition[] = Object.entries(options.tools).map(
     ([name, tool]) => ({
@@ -116,7 +141,8 @@ export async function runAgentLoop(
       system: options.system,
       messages,
       tools: cacheToolDefinitions,
-      temperature: options.temperature,
+      temperature,
+      providerOptions: effective.providerOptions,
       maxTokens: options.maxTokens,
     })
 
@@ -133,7 +159,8 @@ export async function runAgentLoop(
           system: options.system,
           messages,
           tools: toolDefinitions,
-          temperature: options.temperature,
+          temperature,
+          providerOptions: effective.providerOptions,
           maxTokens: options.maxTokens,
           timeoutMs: Math.max(1, deadline - Date.now()),
           signal: runSignal,
@@ -152,6 +179,8 @@ export async function runAgentLoop(
         messages,
         response: undefined,
         toolResults: [],
+        params: { ...requestParams, ...(err instanceof StructuredTextError ? err.params : {}) },
+        failedUsage: err instanceof StructuredTextError ? err.usage : undefined,
       })
       throw err
     }
@@ -160,8 +189,10 @@ export async function runAgentLoop(
       writeCache(options.cacheDir, hash, response)
     }
 
-    usage.inputTokens += response.usage.inputTokens
-    usage.outputTokens += response.usage.outputTokens
+    if (!cached) {
+      usage.inputTokens += response.usage.inputTokens
+      usage.outputTokens += response.usage.outputTokens
+    }
     finishReason = response.finishReason
     if (response.text.trim()) text = response.text
 
@@ -171,6 +202,7 @@ export async function runAgentLoop(
         role: "assistant",
         text: response.text,
         toolCalls: response.toolCalls,
+        providerContinuation: response.providerContinuation,
       })
       try {
         for (const call of response.toolCalls) {
@@ -192,6 +224,7 @@ export async function runAgentLoop(
           messages,
           response,
           toolResults,
+          params: { ...requestParams, ...response.params },
         })
         throw err
       }
@@ -224,6 +257,7 @@ export async function runAgentLoop(
       messages,
       response,
       toolResults,
+      params: { ...requestParams, ...response.params },
     })
 
     try {
@@ -305,6 +339,8 @@ interface TurnLogInput {
   messages: AgentMessage[]
   response: AgentTurnResponse | undefined
   toolResults: AgentToolResult[]
+  params?: Record<string, unknown>
+  failedUsage?: AgentTurnResponse["usage"]
 }
 
 function emitLog(options: RunAgentLoopOptions, input: TurnLogInput): void {
@@ -322,7 +358,8 @@ function emitLog(options: RunAgentLoopOptions, input: TurnLogInput): void {
       errorCount: input.errors.length,
       attempt: input.index,
       durationMs: input.durationMs,
-      usage: input.response?.usage,
+      usage: input.cacheHit ? undefined : input.response?.usage ?? input.failedUsage,
+      params: input.params,
       validationErrors: input.errors.length > 0 ? input.errors : undefined,
       messages: buildTurnLog(options.system, input),
       correlationId: input.correlationId,

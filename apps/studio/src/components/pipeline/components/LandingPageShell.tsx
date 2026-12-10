@@ -206,7 +206,7 @@ function LandingPageContent({
                 className={cn("flex items-center gap-1.5 text-sm font-medium text-[#737373] hover:text-[#0a0a0a] transition-colors", secondaryAction && "whitespace-nowrap")}
               >
                 <Settings className="w-3.5 h-3.5" />
-                <Trans>Advanced Settings</Trans>
+                <Trans context="stage footer link">Advanced Settings</Trans>
               </Link>
             ) : (
               <span />
