@@ -3,7 +3,7 @@ vi.mock("@lingui/core/macro", () => ({ msg: (parts: TemplateStringsArray, ...val
 vi.mock("@lingui/core", () => ({ i18n: { _: (descriptor: { id: string }) => descriptor.id } }))
 const { sectioningErrorMessage, needsHistoryRecovery } = await import("./sectioning-error")
 
-it.each(["HISTORY_RECOVERY_BOOK_MISSING", "HISTORY_RECOVERY_AUDIT_MISSING", "HISTORY_RECOVERY_STALE", "HISTORY_RECOVERY_UNVERIFIED", "HISTORY_RECOVERY_REQUEST_CONFLICT", "HISTORY_RECOVERY_NOT_NEEDED", "HISTORY_RECOVERY_REQUEST_INVALID", "HISTORY_REPAIR_REQUIRED", "PACKAGE_RECOVERY_UNSAFE", "BOOK_CONFIG_INVALID", "STORYBOARD_REQUEST_INVALID", "SECTIONING_WINDOW_INVALID", "EXTRACTION_LEGACY", "EXTRACTION_INCOMPLETE", "EXTRACTION_SOURCE_CHANGED", "EXTRACTION_INPUTS_CHANGED", "EXTRACTION_ASSETS_INVALID", "EXTRACTION_INPUT_INVALID", "EXTRACTION_RERUN_STALE", "EXTRACTION_PART_SETTINGS_CHANGED", "SECTIONING_REGENERATION_BLOCKED", "UNSAFE_RESUME_UNAVAILABLE"])("RAC-16: maps %s consistently for HTTP codes and persisted/SSE diagnostics", code => {
+it.each(["HISTORY_RECOVERY_BOOK_MISSING", "HISTORY_RECOVERY_AUDIT_MISSING", "HISTORY_RECOVERY_STALE", "HISTORY_RECOVERY_UNVERIFIED", "HISTORY_RECOVERY_REQUEST_CONFLICT", "HISTORY_RECOVERY_NOT_NEEDED", "HISTORY_RECOVERY_REQUEST_INVALID", "HISTORY_REPAIR_REQUIRED", "PACKAGE_RECOVERY_UNSAFE", "BOOK_CONFIG_INVALID", "STORYBOARD_REQUEST_INVALID", "SECTIONING_WINDOW_INVALID", "EXTRACTION_LEGACY", "EXTRACTION_INCOMPLETE", "EXTRACTION_SOURCE_CHANGED", "EXTRACTION_INPUTS_CHANGED", "EXTRACTION_ASSETS_INVALID", "EXTRACTION_INPUT_INVALID", "EXTRACTION_RERUN_STALE", "EXTRACTION_PART_SETTINGS_CHANGED", "EXTRACTION_PASSWORD_REQUIRED", "SECTIONING_REGENERATION_BLOCKED", "UNSAFE_RESUME_UNAVAILABLE"])("RAC-16: maps %s consistently for HTTP codes and persisted/SSE diagnostics", code => {
   const diagnostic = `${code}: internal diagnostic; pnpm pipeline private-label private.pdf`
   const http = sectioningErrorMessage(diagnostic, code)
   expect(http).toBe(sectioningErrorMessage(diagnostic))
@@ -11,6 +11,13 @@ it.each(["HISTORY_RECOVERY_BOOK_MISSING", "HISTORY_RECOVERY_AUDIT_MISSING", "HIS
   expect(http).not.toContain("pnpm")
   expect(http).not.toContain("private-label")
   expect(http).toBeTruthy()
+})
+it("AC-10 (SPEC-0021): says that the PDF needs a password and what to do, not that it is invalid", () => {
+  const message = sectioningErrorMessage("EXTRACTION_PASSWORD_REQUIRED: The PDF needs a password to be opened, so none of its pages can be read.", "EXTRACTION_PASSWORD_REQUIRED")
+  expect(message).toContain("password")
+  expect(message).toContain("Nothing was changed")
+  expect(message).toContain("without the password")
+  expect(message).not.toBe(sectioningErrorMessage(undefined, "EXTRACTION_INPUT_INVALID"))
 })
 it("RAC-22: says how to make a part retryable again, not to start a new book", () => {
   const message = sectioningErrorMessage("EXTRACTION_PART_SETTINGS_CHANGED: This part's extraction settings no longer match the book it was split from.")

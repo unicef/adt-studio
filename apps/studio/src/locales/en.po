@@ -15323,6 +15323,9 @@ msgstr "This PDF has serious issues. Every stage can still run; expect to correc
 msgid "This PDF is a good source for conversion."
 msgstr "This PDF is a good source for conversion."
 
+msgid "This PDF needs a password to open, so it cannot be extracted. Nothing was changed. Save a copy of the PDF without the password and create a new book from that copy."
+msgstr "This PDF needs a password to open, so it cannot be extracted. Nothing was changed. Save a copy of the PDF without the password and create a new book from that copy."
+
 msgid "This permanently deletes every uploaded video and clears all section assignments. This can't be undone."
 msgstr "This permanently deletes every uploaded video and clears all section assignments. This can't be undone."
 

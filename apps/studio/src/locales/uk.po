@@ -15324,6 +15324,9 @@ msgstr "Цей PDF має серйозні проблеми. Усі етапи �
 msgid "This PDF is a good source for conversion."
 msgstr "Цей PDF — добре джерело для конвертування."
 
+msgid "This PDF needs a password to open, so it cannot be extracted. Nothing was changed. Save a copy of the PDF without the password and create a new book from that copy."
+msgstr "Цей PDF потребує пароля для відкриття, тому його неможливо видобути. Нічого не змінено. Збережіть копію PDF без пароля та створіть нову книгу з цієї копії."
+
 msgid "This permanently deletes every uploaded video and clears all section assignments. This can't be undone."
 msgstr "Усі завантажені відео буде остаточно видалено, а всі призначення секціям — знято. Цю дію неможливо скасувати."
 
