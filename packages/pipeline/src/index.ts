@@ -612,6 +612,7 @@ export {
   pageEvidenceHashes,
   pageInputFromExtractedPage,
   pageInputFromStorage,
+  pageInputsFromStorage,
   reusableSignals,
   scriptHistogram,
   sourceAssessmentFreshness,
@@ -632,6 +633,16 @@ export {
   type SourceRuleContext,
   type SourceRuleResult,
 } from "./source-assessment.js"
+export {
+  assessSourceFromStorage,
+  assessedWithSettings,
+  effectiveAssessmentSettings,
+  refreshSourceAssessmentAfterMetadata,
+  refreshSourceAssessmentSettings,
+  type ExtractionAssessmentSettings,
+  type StorageAssessmentOptions,
+  type WrittenSourceAssessment,
+} from "./source-reassess.js"
 export { SectioningSafetyError } from "./sectioning-errors.js"
 export { requiredPartRange, activeSectioningPages, partScopedPages } from "./sectioning-window.js"
 export { admitSectioningRun } from "./sectioning-admission.js"

@@ -49,7 +49,7 @@ import {
   type WordTimestampOutput,
 } from "@adt/types"
 import type { ContentNodeData, ExtractionWarning, SourceFinding, SourceFindingKind, SourcePageRollup, SourceSeverity } from "@adt/types"
-import { readCurrentSourceAssessment } from "../services/source-assessment.js"
+import { assessSourceAfterSpreads, readCurrentSourceAssessment } from "../services/source-assessment.js"
 import { classifyExtractionWarning, flattenVisibleSectioningText } from "../services/extraction-warning.js"
 import { openBookDb } from "@adt/storage"
 import { createBookStorage } from "@adt/storage"
@@ -1543,6 +1543,15 @@ export function createPageRoutes(
       for (const id of toRemove) withSourceGenerationTracking(storage, () => {
         storage.deletePage(id)
       })
+
+      // The pages are spliced: the source assessment gets a version for the pages
+      // now stored (SPEC-0021). Best-effort, and last: when it fails, or the
+      // route stopped before it, every reader reports the pages as changed.
+      // The extractor records no signals yet, so the pages extracted here have none.
+      assessSourceAfterSpreads(
+        storage, safeLabel, booksDir, configPath,
+        desiredGroups.filter((group) => group.length === 2).map((group) => group[0] + 1),
+      )
 
       return c.json({
         merged: toAdd.length,

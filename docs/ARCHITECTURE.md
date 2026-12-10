@@ -199,7 +199,9 @@ PDF file
                 ─── extracts text per page
                 ─── extracts raster + vector images
                 ─── assesses the source PDF from what it stored → `source-assessment` node
-                    (SPEC-0021; derived from the extraction, never listed in `extraction.json`)
+                    (SPEC-0021; derived from the extraction, never listed in `extraction.json`;
+                    a Reassess, a spreads re-apply and a change of the editing language or of
+                    segmentation each append a version from what is stored, without a run)
                      │
                      ▼  stored in books/{label}/{label}.db + images/
                      │

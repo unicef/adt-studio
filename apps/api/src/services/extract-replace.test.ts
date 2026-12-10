@@ -50,6 +50,7 @@ import { createBookEventBus, type BookSSEEvent } from "./book-event-bus.js"
 import { createPageErrorDecisions } from "./page-error-decisions.js"
 import { createBook } from "./book-service.js"
 import { createStageRoutes, makeBeforeRun } from "../routes/stages.js"
+import { createBookRoutes } from "../routes/books.js"
 import { errorHandler } from "../middleware/error-handler.js"
 import { formatStepWarnings, sourceAssessmentWarning } from "@adt/pipeline"
 import { writeAssessment } from "./__tests__/source-assessment-fixtures.js"
@@ -206,7 +207,9 @@ describe("SPEC-0003 Extract replace", { timeout: 60_000 }, () => {
     const b = book()
     const first = b.record()
     reassess(b)
-    expect(assessments(b).map(version => [version.trigger, version.assessedExtraction])).toEqual([["extract", first.attemptId], ["reassess", first.attemptId]])
+    // The extraction's version, the one the metadata step appended for the book's language (AC-40), and the Reassess.
+    expect(assessments(b).map(version => [version.trigger, version.assessedExtraction]))
+      .toEqual([["extract", first.attemptId], ["settings-change", first.attemptId], ["reassess", first.attemptId]])
     // The stage runner hands the downstream settings to the extraction, which records them.
     expect(assessments(b)[0].settings).toMatchObject({ startPage: 1, endPage: 2, editingLanguage: null, segmentationEnabled: true })
 
@@ -217,7 +220,7 @@ describe("SPEC-0003 Extract replace", { timeout: 60_000 }, () => {
     const before = snapshot(refused)
     expect(await server(refused.root).run(extractRun(refused.request()))).toMatchObject({ type: "stage-run-error", code: "EXTRACTION_INPUT_INVALID" })
     expect(snapshot(refused)).toEqual(before)
-    expect(assessments(refused)).toHaveLength(2)
+    expect(assessments(refused)).toHaveLength(3)
 
     // An admitted one deletes them with the pages, and the new attempt writes a first version.
     setWindow(b, 3, 5)
@@ -225,10 +228,49 @@ describe("SPEC-0003 Extract replace", { timeout: 60_000 }, () => {
     const record = b.record()
     expect(record.attemptId).not.toBe(first.attemptId)
     const versions = assessments(b)
-    expect(versions).toHaveLength(1)
+    expect(versions.map(version => version.trigger)).toEqual(["extract", "settings-change"])
     expect(versions[0]).toMatchObject({ trigger: "extract", assessedExtraction: record.attemptId, settings: { startPage: 3, endPage: 5, segmentationEnabled: true } })
     expect(versions[0].pages.map(page => page.pageId)).toEqual(b.read(storage => storage.getPages().map(page => page.pageId)))
-    expect(b.rows("SELECT version FROM node_data WHERE node = 'source-assessment'")).toEqual([{ version: 1 }])
+    expect(b.rows("SELECT version FROM node_data WHERE node = 'source-assessment' ORDER BY version")).toEqual([{ version: 1 }, { version: 2 }])
+  })
+
+  it("AC-40 (SPEC-0021): the metadata step appends a settings-change version", async () => {
+    const b = book()
+    // Extract ran with no editing language; the metadata step then set the book's to "en".
+    const [extracted, refreshed, ...later] = assessments(b)
+    expect(later).toEqual([])
+    expect(extracted).toMatchObject({ trigger: "extract", settings: { editingLanguage: null } })
+    expect(refreshed).toMatchObject({ trigger: "settings-change", assessedExtraction: extracted.assessedExtraction, settings: { ...extracted.settings, editingLanguage: "en" } })
+    expect(refreshed.pages).toEqual(extracted.pages)
+    expect(refreshed.source).toEqual(extracted.source)
+
+    // Run again, the step leaves the effective editing language as it is: no version is written.
+    b.exec("DELETE FROM step_runs WHERE step = 'metadata'")
+    expect(await server(b.root).offered()).toMatchObject({ actions: expect.arrayContaining(["resume"]) })
+    expect(await server(b.root).run(extractRun(b.request("resume")))).toEqual({ type: "stage-run-complete", label })
+    expect(stub.calls).toContain("metadata")
+    expect(assessments(b)).toHaveLength(2)
+  })
+
+  it("AC-42 (SPEC-0021): a replace sent after the settings save it was built before is accepted", async () => {
+    const b = book()
+    // "Save & Re-run": Studio builds the request, saves through PUT config, then sends the run.
+    const request = b.request()
+    const books = new Hono().onError(errorHandler).route("/", createBookRoutes(b.root, b.root, path.join(b.root, "config.yaml")))
+    const saved = await books.request(`/books/${label}/config`, {
+      method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ config: { start_page: 1, end_page: 2, editing_language: "ar" } }),
+    })
+    expect(saved.status, await saved.clone().text()).toBe(200)
+    // The save's hook appended a version, and the content the request is bound to is the same.
+    expect(assessments(b).at(-1)).toMatchObject({ trigger: "settings-change", settings: { editingLanguage: "ar" } })
+    expect(b.request().contentToken).toBe(request.contentToken)
+
+    expect(await server(b.root).run(extractRun(request))).toEqual({ type: "stage-run-complete", label })
+
+    // The new attempt assessed with the saved setting, so its metadata step had nothing to refresh.
+    const versions = assessments(b)
+    expect(versions.map(version => [version.trigger, version.settings.editingLanguage])).toEqual([["extract", "ar"]])
+    expect(versions[0].assessedExtraction).toBe(b.record().attemptId)
   })
 
   it("AC-25 (SPEC-0021): the extract event carries the derived warning, GET step-status agrees until a later version, and none of it is stored", async () => {

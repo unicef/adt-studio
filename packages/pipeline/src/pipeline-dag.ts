@@ -59,6 +59,7 @@ import {
 } from "./fonts-bundle.js"
 import { readTypography } from "./typography.js"
 import { extractMetadata, buildMetadataConfig } from "./metadata-extraction.js"
+import { refreshSourceAssessmentAfterMetadata } from "./source-reassess.js"
 import { generateBookSummary, buildBookSummaryConfig } from "./book-summary.js"
 import {
   BOOK_OUTLINE_ITEM,
@@ -350,6 +351,7 @@ async function runAdmittedFullPipeline(
       const model = getModel(metadataConfig.modelId, config.metadata?.reasoning_effort ?? config.default_reasoning_effort)
       const result = await extractMetadata(pageInputs, metadataConfig, model)
       storage.putNodeData("metadata", "book", result)
+      refreshSourceAssessmentAfterMetadata(storage, bookDir, config, result)
     })
 
     executors.set("book-summary", async () => {

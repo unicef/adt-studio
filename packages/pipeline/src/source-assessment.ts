@@ -1573,6 +1573,35 @@ export function pageInputFromStorage(
   })
 }
 
+/**
+ * Every stored page's input, in page order, as `pageInputFromStorage` builds one:
+ * the whole book in four reads, for a writer that assesses all of it. `signals`
+ * holds, by page id, the signals a page may carry over (`reusableSignals`); a page
+ * without an entry has none.
+ */
+export function pageInputsFromStorage(
+  storage: Storage, signals: ReadonlyMap<string, SourcePageSignals>, extraction: PageExtractionSettings,
+): PageInputWithoutFingerprint[] {
+  return storage.readSnapshot(() => {
+    const images = new Map<string, ImageData[]>()
+    for (const image of storage.getImagesBySource([...EXTRACTION_IMAGE_SOURCES])) {
+      if (image.imageId === `${image.pageId}_page`) continue
+      const list = images.get(image.pageId)
+      if (list) list.push(image)
+      else images.set(image.pageId, [image])
+    }
+    const positionedText = storage.getCurrentNodeTexts("positioned-text")
+    const extractionDebug = storage.getCurrentNodeTexts("extraction-debug")
+    const data = (text: string | undefined): unknown => (text === undefined ? null : JSON.parse(text))
+    return storage.getPages().map((page) => buildPageInput({
+      ...page,
+      images: images.get(page.pageId) ?? [],
+      positionedText: data(positionedText.get(page.pageId)),
+      extractionDebug: data(extractionDebug.get(page.pageId)),
+    }, signals.get(page.pageId) ?? null, extraction))
+  })
+}
+
 /** The page inputs with the fingerprint storage gives each page now. A page that
  *  is not stored cannot be assessed, so it is refused. */
 export function withEvidenceHashes(storage: Storage, pages: ReadonlyArray<PageInputWithoutFingerprint>): PageAssessmentInput[] {
