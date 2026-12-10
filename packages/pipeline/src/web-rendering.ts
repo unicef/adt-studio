@@ -90,8 +90,10 @@ export interface RenderContext {
   group_ids: string[]
   /**
    * Text of the section's hidden (pruned) leaves that a rendering must not
-   * reproduce (#1080). Present only when there is some, so a section with
-   * nothing hidden has the same context, and the same prompt, as before.
+   * reproduce (#1080): hidden by a person, or by sectioning for a role in
+   * `pruned_role_types` (running headers, page numbers). Present only when
+   * there is some, so a section with nothing hidden has the same context, and
+   * the same prompt, as before.
    */
   hidden_texts?: string[]
 }

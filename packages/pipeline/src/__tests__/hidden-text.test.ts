@@ -82,6 +82,20 @@ describe("collectHiddenTexts", () => {
     ]))).toEqual(["Los animales del mar"])
   })
 
+  // Sectioning sets isPruned itself for the roles in `pruned_role_types`
+  // (header, footer, page_number and watermark by default). On a real book
+  // that is where most hidden text comes from, and it is checked like text a
+  // person hid: a model copies a running header from the page image the same way.
+  it("lists page furniture that sectioning hid: running headers, footers and page numbers", () => {
+    expect(collectHiddenTexts(makeSection([
+      leaf("t1", "Unit 1 | Basketball", true, "header"),
+      leaf("t2", "The rules of the game"),
+      leaf("t3", "Ministry of Education", true, "footer"),
+      leaf("t4", "171", true, "page_number"),
+      leaf("t5", "42", true, "page_number"),
+    ]))).toEqual(["Unit 1 | Basketball", "Ministry of Education", "171"])
+  })
+
   it("lists text hidden twice once", () => {
     expect(collectHiddenTexts(makeSection([
       leaf("t1", "Página de práctica", true),
@@ -104,6 +118,22 @@ describe("hiddenTextLeakErrors", () => {
     expect(errors).toHaveLength(1)
     expect(errors[0]).toContain("Hidden content must not be rendered")
     expect(errors[0]).toContain(SPEECH_BUBBLE)
+  })
+
+  it("reports a running header reproduced outside every data-id element", () => {
+    const errors = hiddenTextLeakErrors(
+      html(`<div aria-hidden="true" class="text-xs uppercase">THEORY |</div>${VISIBLE}`),
+      ["THEORY |"],
+    )
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toContain("THEORY |")
+  })
+
+  // Most hidden text was hidden by sectioning, not by a person.
+  it("does not say that a person hid the text", () => {
+    const [error] = hiddenTextLeakErrors(LEAKING_HTML, hidden)
+    expect(error).toContain("is hidden in this section")
+    expect(error).not.toMatch(/user/i)
   })
 
   it("reports it whatever the case, accents or line breaks the model read from the image", () => {
@@ -338,6 +368,16 @@ describe("hidden-content prompt block (#1080)", () => {
       expect(system).toContain(HEADING)
       expect(system).toContain(`- "${SPEECH_BUBBLE}"`)
       expect(system).toContain('- "Segunda burbuja"')
+    })
+
+    // Most hidden text is page furniture that sectioning hid, so the block
+    // must not tell the model that a person removed it.
+    it(`${name} does not say that a person removed the hidden text`, async () => {
+      const rendered = await current.renderPrompt(name, { ...context, hidden_texts: ["Unit 1 | Basketball"] })
+      const system = systemText(rendered)
+      const block = system.slice(system.indexOf(HEADING), system.indexOf("had never been on the page."))
+      expect(block).toContain("The text below is hidden in this section.")
+      expect(block).not.toMatch(/user/i)
     })
 
     // The prompt text is the LLM cache key. A section with nothing hidden must

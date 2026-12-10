@@ -1,12 +1,19 @@
 /**
- * Text the user hid in the section tree must not come back in the rendered
+ * Text that is hidden in the section tree must not come back in the rendered
  * HTML (#1080).
+ *
+ * A node is hidden (`isPruned`) in one of two ways: a person hides it in the
+ * Storyboard, or sectioning hides it because its role is in
+ * `pruned_role_types` (by default `header`, `footer`, `page_number` and
+ * `watermark`). Both are checked, and nothing here tells them apart. On a
+ * book processed with the default config, most hidden text is page furniture:
+ * running headers and page numbers.
  *
  * A hidden node is left out of the content tree the renderer is given, but the
  * renderer is also given the page image, and the image still shows it. A model
  * can copy the text from the image into the page as decoration: an element
  * with `aria-hidden="true"` and no `data-id`. Sighted readers then see text
- * the user removed, screen readers do not, and nothing in Studio can find it,
+ * that is hidden, screen readers do not, and nothing in Studio can find it,
  * because every check there starts from a `data-id`.
  *
  * Two things stop it. The render prompts name the hidden text and say not to
@@ -127,7 +134,7 @@ export function hiddenTextLeakErrors(
   return hiddenTexts
     .filter((text) => containsWords(unownedText, comparableText(text)))
     .map((text) =>
-      `Hidden content must not be rendered: "${text.slice(0, 80)}" was hidden by the user, ` +
+      `Hidden content must not be rendered: "${text.slice(0, 80)}" is hidden in this section, ` +
       "but the HTML reproduces it outside any data-id element. Remove that text completely. " +
       'Do not keep it as decoration (aria-hidden="true") or as screen-reader-only text.',
     )
