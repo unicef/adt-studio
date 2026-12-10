@@ -149,6 +149,14 @@ candidate raster is one with something opaque painted over it (§Where it is com
 budget, decision 36, AC-22). The fixture for AC-9 is a corrupt JPEG 2000 image, because mupdf
 does not fail on a truncated DCT image (§Test plan). Only `packages/pdf` is concerned, and no
 contract changes. This change to an approved text needs the spec approver's confirmation.
+Amended on 2026-12-10, before PR 3c was written, to close a gap in it. With
+`remove_watermarks` off, the text said that text-layer stamps are detected and reported, but
+named no place for the result: the debug record that holds it with removal on is extraction
+output, which the assessment may not change (decision 28), and a Reassess builds its input
+from what is stored. The count of stamps found on a page is now one optional field of the
+page's signals, `textWatermarkSignatures`, stored in the node and reused like every other
+signal (§Data contract, §Where it is computed, decision 37, AC-44). It is the one addition to
+the contract of PR 1. This change to an approved text needs the spec approver's confirmation.
 
 ## Problem (with evidence)
 
@@ -359,7 +367,18 @@ force when it is drawn, not the innermost one alone, and each clip is read as it
 box. Each page's ops are read inside that page's own area, so in a spread what one page
 paints past its own edge is not read over the other page's rasters. A raster counts towards
 the page's limit of candidate rasters only when an opaque op is painted over it (§Where it is
-computed, §Work budget, AC-22, AC-29).
+computed, §Work budget, AC-22, AC-29); (37) with `remove_watermarks` off, the text-layer
+stamps found on a page are recorded in that page's signals, as the optional
+`SourcePageSignals.textWatermarkSignatures`, and nowhere in the extraction output. Three
+other places were considered. Writing `extractionDebug.watermarks` with removal off too would
+change stored extraction output, against decision 28, and its readers would take the stamps
+as removed. Keeping the count in memory would report the stamp after a fresh extraction and
+lose it at the next Reassess or settings change, which would turn the book back to "Not fully
+assessed". A field of `source` would keep page data outside the fingerprint rule of decision
+35. The field is optional, so `schemaVersion` stays 1: a version written before PR 3c parses,
+and its pages list `watermark-detected` with `reason: "no-signals"` when removal is off. With
+removal on nothing changes: both builders read the page's debug record, and the field is not
+written (§Data contract, §Where it is computed, AC-44).
 
 ### Data contract
 
@@ -430,6 +449,7 @@ export const SourcePageSignals = z.object({
                               imageMask: z.boolean(), softMask: z.boolean() })),   // no table stores these, so the storage builder needs them here
   annotations: z.number().int(),      // /Annots count; drawn into the render (showExtras), recorded for the reserved annotations-present kind
   truncated: z.array(z.enum(["raster-occluded"])),   // signal passes that hit their work budget on this page (§Work budget)
+  textWatermarkSignatures: z.number().int().optional(), // text-layer stamp signatures found on this page; written only when remove_watermarks is off (PR 3c, decision 37)
 })
 export const SourcePageType = z.enum(["digital", "scanned", "mixed", "blank"])
 
@@ -511,7 +531,7 @@ thresholds live in `packages/pipeline/src/source-assessment.ts` as one exported
 | `duplicate-images` (book) | info; warning ≥ 20 %. Membership comes from extraction-time evidence only (decision 26): inventory images (`source IN ('page', 'extract')`) with a hash, less the ids the page's extraction debug ties to a figure (`figureInvolvedImageIds`, `image-meaningfulness.ts`), counted when one hash appears on ≥ `MIN_PAGES_TO_SHARE` pages (the same constant). It never reads image classification, so pruning by a later pass (Image Filtering, Image Meaningfulness's dedup `planHashDedup`, #1011) does not change it on Reassess (AC-37). That downstream count is a separate metric and can differ. After watermark removal the hashes are those of the cleaned images, which extraction writes | `none` (#1011, merged, judges exact duplicates once) |
 | `page-geometry` (book, `pageIds` = deviating pages) | warning for size, orientation or `/Rotate` deviation; info when only the page boxes differ (bleed and slug are the normal state of a print export) | action `normalise-pages` |
 | `spreads-unmarked` (book, `params.leads`) | info | action `mark-spreads` with the leads — the apply route (`POST /books/:label/spreads/apply`, `pages.ts:1407`) re-extracts only those pairs; naming `spread_mode` would imply a full re-extract |
-| `watermark-detected` (book) | removal off: warning when text-layer signatures are found. A stamp baked into page images is not detected (decision 23). Removal on: info, with the page counts as two scalar parameters (`SourceParam` holds no objects), `params.removedText` and `params.removedImage`, from `extractionDebug.watermarks` and `extractionDebug.rasterWatermark.cleanedImageStrengths` (`extract.ts:1120-1125`), because removal can also take out repeated faint decorations (`docs/ARCHITECTURE.md`, watermark limits) | removal off: setting `remove_watermarks: true` (in `EXTRACTION_CONFIG_KEYS`: under SPEC-0010 a changed value is a new book, and the panel says so; the message adds that removal re-encodes extracted images and can take seconds per book); removal on: `none` |
+| `watermark-detected` (book) | removal off: warning when text-layer signatures are found (`signals.textWatermarkSignatures` > 0 on a page, decision 37). A stamp baked into page images is not detected (decision 23). Removal on: info, with the page counts as two scalar parameters (`SourceParam` holds no objects), `params.removedText` and `params.removedImage`, from `extractionDebug.watermarks` and `extractionDebug.rasterWatermark.cleanedImageStrengths` (`extract.ts:1120-1125`), because removal can also take out repeated faint decorations (`docs/ARCHITECTURE.md`, watermark limits) | removal off: setting `remove_watermarks: true` (in `EXTRACTION_CONFIG_KEYS`: under SPEC-0010 a changed value is a new book, and the panel says so; the message adds that removal re-encodes extracted images and can take seconds per book); removal on: `none` |
 | `pdf-encrypted` | info (restricted permissions) | `none` |
 | `optional-content` (book, `params.layers`, `params.off`, `params.names`) | warning: only the default-visible configuration is rendered and extracted, so an alternate language layer is silently dropped and a print-only layer may be kept | `none` (the message lists `params.names`; choosing a layer is a follow-up, OQ9) |
 | `pdf-container` (book, `params.form`, `params.portfolio`, `params.attachments`) | critical for a portfolio or a dynamic XFA form (`/NeedsRendering true`: the pages are a "please wait" placeholder); warning for static XFA; info for attachments only | action `get-text-pdf` (re-export the book itself) |
@@ -696,7 +716,14 @@ It is never added to `ExtractionInputs`, so it cannot change the extraction fing
   **not** made always-on: it costs seconds per book, up to about 45 s on a 300 DPI scan
   (`docs/ARCHITECTURE.md`), which would break G7. With removal off, `watermark-detected`
   therefore sees text-layer stamps only. With removal on, it reports what was removed from the
-  debug record the extractor already writes (decision 23).
+  debug record the extractor already writes (decision 23). With removal off the signatures are
+  applied to nothing and written to no extraction output. The extractor counts, on each page,
+  the signatures that match a line of the page, with the test that removal uses to drop such a
+  line, and records the count as `signals.textWatermarkSignatures` (0 when none matches). Both
+  builders read it from there: `pageInputFromExtractedPage` from the page in memory,
+  `pageInputFromStorage` from the signals the latest version recorded, when the page's
+  fingerprint allows them. A page without the field, or without signals, lists
+  `watermark-detected` with `reason: "no-signals"` (decision 37).
 - **Password-required PDFs**: no page can be loaded, so no node can be written.
   `openPdfFromBuffer` throws a typed `PdfPasswordRequiredError`. It surfaces first in
   admission, which counts the pages before anything is written
@@ -818,7 +845,8 @@ silently read as "no findings".
   3b would show every new book as partial. **PR 2d therefore ships in the same release as PRs
   3a and 3b**: they may merge to develop in the rollout order, but no release is cut between
   them. PR 3c's document reads (permissions and `source.structure`) are book-scoped
-  `no-signals` until it lands, and the same release rule covers it unless it lands first.
+  `no-signals` until it lands, as is `watermark-detected` on every page of a book extracted
+  with removal off, and the same release rule covers it unless it lands first.
 
 ### Cost
 
@@ -1515,7 +1543,8 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   the render restructure, counters at the warn and drop sites (including the recorder's
   `ignoreText`), the occlusion pass over recorded ops, page-box (TrimBox included), annotation
   and colour-space / mask reads, `needsPassword`/`hasPermission`, the catalog reads behind
-  `source.structure`, always-on text-watermark detection, and the render paths
+  `source.structure`, always-on text-watermark detection with its per-page count in
+  `signals.textWatermarkSignatures`, and the render paths
   (`renderPageForExtraction`, `renderPageFiltered`, `renderPageWithoutRasterWatermark`)
   returning the pixmap. No change to grouping or to any extraction output.
 - `packages/pipeline`: `source-assessment.ts`, `pdf-extraction.ts` (collect, aggregate,
@@ -1937,6 +1966,24 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   Reassess appends v2 in which `pg004` and `pg005` have `signals: null` and their signal-fed
   kinds are listed with `reason: "no-signals"`, every other page keeps its `signals`, and no
   evidence reference in v2 names an image id that storage does not hold.
+- [ ] AC-44: Text-layer stamps are reported without removal, and a Reassess still reports
+  them. A fixture PDF with the same diagonal line of text stamped at the same place on four of
+  its six pages (the share of pages and the shape that detection needs) is extracted with `remove_watermarks` off.
+  (a) The four stamped pages have `signals.textWatermarkSignatures: 1` and the other two have
+  `0`. `watermark-detected` is `warning` with those four pages in `pageIds`, `params.pages =
+  4` and the recommendation `remove_watermarks: true`.
+  (b) Nothing is removed. The extraction is the same as one made before this criterion's code
+  existed: page text, page renders, images, positioned text and the debug record, which holds
+  no `watermarks` entry.
+  (c) A Reassess of the book appends a version with the same finding and the same field on
+  every page, without opening the PDF.
+  (d) A version whose pages carry `signals` without the field, as one written before PR 3c
+  does, parses, and a Reassess of it lists `watermark-detected` with `reason: "no-signals"`
+  for those pages.
+  (e) The same fixture extracted with `remove_watermarks` on: no page's signals have the
+  field, and the finding is `info` with `params.removedText`, as before.
+  (f) When the detection throws, no page has the field, the kind is listed with `reason:
+  "no-signals"`, and the extraction completes unchanged (AC-38).
 
 ## Test plan
 
@@ -1989,6 +2036,7 @@ findings are asserted in `packages/pipeline` tests.
 | AC-41 | component | `apps/studio/src/components/pipeline/stages/extract/components/SourceQualityPanel.test.tsx` (PR 5b) | `AC-41: an extraction setting names Replace, the part's book or a new book`, `AC-41: a downstream setting is saved in place on every book`, `AC-41: an active run is a wait, not a new book`; the save half of (b) in `apps/api/src/routes/source-assessment-writers.test.ts` (PR 4b) |
 | AC-42 | integration | `apps/api/src/routes/step-status-extract-rerun.test.ts` (PR 1: the token ignores the node), `apps/api/src/routes/source-assessment-writers.test.ts` and `apps/api/src/services/extract-replace.test.ts` (PR 4b: Reassess, the `PUT config` hook, and the save-then-replace order) | `AC-42: a new assessment version does not change the content token`, `AC-42: a replace sent after the settings save it was built before is accepted` |
 | AC-43 | unit + integration + component | `packages/types/src/__tests__/source-assessment.test.ts` (`evidenceHash`, the `source-assessment-outdated` kind, PR 1), `packages/pipeline/src/__tests__/source-assessment.test.ts` (`sourceAssessmentFreshness` and `pageEvidenceHashes` with each input of (d) and each exclusion of (e), PR 2a; `reusableSignals`, PR 2d), `apps/api/src/routes/source-assessment.test.ts` (the reads, PR 4a), `packages/pipeline/src/__tests__/source-reassess.test.ts` (what a from-storage version reuses, PR 4b), `apps/api/src/routes/source-assessment-writers.test.ts` (fault injection in the spreads route: the failed append, both partial splices and the round trip of (g); the reads after each, Reassess and the config hook, PR 4b), `apps/api/src/routes/stages.test.ts` (the derived step warning, PR 4c), `SourceQualityPanel.test.tsx` and `StageSidebar.test.tsx` (PR 5b), `packages/pipeline/src/__tests__/extract-report.test.ts` (PR 6) | `AC-43: an assessment of pages the book no longer has is never shown as current`, `AC-43: a Reassess reuses signals only for unchanged pages`, `AC-43: a page back under its id with the same render and other images is out of date` |
+| AC-44 | unit + integration | `packages/types/src/__tests__/source-assessment.test.ts` (the optional field), `packages/pdf/src/__tests__/page-signals.test.ts` (the count per page, nothing removed, a failing detection), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (the finding, with removal on and off), `packages/pipeline/src/__tests__/source-reassess.test.ts` (a Reassess with and without the field), all PR 3c | `AC-44: text-layer stamps are reported without removal and after a Reassess` |
 
 Fixtures: cuaderno4 pages 1, 6 and 12 and cuaderno3 page 9 extracted in the test (the
 PDFs are local corpus files, listed in `docs/verification/spec-0021.md`, not committed);
@@ -2086,9 +2134,10 @@ on develop.
    `EXTRACTION_PASSWORD_REQUIRED` mapping through admission, `assertSourcePdfNotLocked` and
    its two callers in the API (`POST stages/run` before a run is created, `GET
    source-pdf/info`), the Studio message, `source.structure`,
-   `producerFamily`, always-on text-watermark detection, and the removed-watermark record
-   for `watermark-detected`; fixtures; AC-10 with its HTTP-boundary tests, the signal half of
-   AC-21 (≈ 270).
+   `producerFamily`, always-on text-watermark detection with its per-page count in the
+   optional `SourcePageSignals.textWatermarkSignatures` (the one addition to PR 1's contract,
+   decision 37), and the removed-watermark record for `watermark-detected`; fixtures; AC-10
+   with its HTTP-boundary tests, the signal half of AC-21, AC-44 (≈ 300).
 4. `apps/api`, in three PRs so that only the last one waits for #1013:
    a) the read side: the GET route with `freshness`, the `PageSummary` and `PageDetail`
    fields, `BookSummary.sourceReadiness` with coverage, all three withheld when the pages
