@@ -187,10 +187,13 @@ export function SpeechStep(props: StepProps) {
   })
 
   const notRun = !model.hasAudio && state !== "done" && state !== "error"
+  // A finished run that recorded no clip is a "found nothing" result: the landing says so plainly instead
+  // of a list of texts that all read "No audio yet".
+  const ranEmpty = state === "done" && !model.hasAudio && !model.isLoading && !activity.isActive
   const runPick = useRunViewPick(props.plugin.slug, activity.isActive && model.hasAudio)
   const resultsView = useResultsView()
   // Lab `resultsview` a/b: the one results screen (its own skeleton while the clips load).
-  if (resultsView !== "current" && !((activity.isActive && !model.hasAudio) || runPick.held) && (loading || (!notRun && rows.length > 0)))
+  if (resultsView !== "current" && !((activity.isActive && !model.hasAudio) || runPick.held || ranEmpty) && (loading || (!notRun && rows.length > 0)))
     return (
       <ReadAloudResults
         stepProps={props}
@@ -206,7 +209,7 @@ export function SpeechStep(props: StepProps) {
         dialogs={confirm.dialogs}
       />
     )
-  const phaseView = (activity.isActive && !model.hasAudio) || runPick.held ? emptyView : loading ? loadingView : notRun || rows.length === 0 ? emptyView : null
+  const phaseView = (activity.isActive && !model.hasAudio) || runPick.held || ranEmpty ? emptyView : loading ? loadingView : notRun || rows.length === 0 ? emptyView : null
   if (phaseView) return <StepShell {...props} {...phaseView} />
 
   const currentName = languageName(language, i18n.locale)

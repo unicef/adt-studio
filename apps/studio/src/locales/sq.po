@@ -1488,17 +1488,23 @@ msgstr ""
 msgid "{kept, plural, one {# part of the book} other {# parts of the book}}"
 msgstr "{kept, plural, one {# pjesë e librit} other {# pjesë të librit}}"
 
+msgid "{kept, plural, one {# picture got no description.} other {# pictures got no description.}}"
+msgstr "{kept, plural, one {# imazh nuk mori përshkrim.} other {# imazhe nuk morën përshkrim.}}"
+
 msgid "{kept, plural, one {# picture kept} other {# pictures kept}}"
 msgstr ""
 
 #~ msgid "{kept, plural, one {# picture kept} other {# pictures kept}}, {leftOut} left out. Check the ones left out."
 #~ msgstr "{kept, plural, one {# figurë e mbajtur} other {# figura të mbajtura}}, {leftOut} jashtë. Kontrollo ato që mbetën jashtë."
 
-msgid "{kept, plural, one {# picture was looked at and got no description.} other {# pictures were looked at and got no description.}}"
-msgstr "{kept, plural, one {U pa # figurë dhe nuk mori përshkrim.} other {U panë # figura dhe nuk morën përshkrim.}}"
+#~ msgid "{kept, plural, one {# picture was looked at and got no description.} other {# pictures were looked at and got no description.}}"
+#~ msgstr "{kept, plural, one {U pa # figurë dhe nuk mori përshkrim.} other {U panë # figura dhe nuk morën përshkrim.}}"
 
 #~ msgid "{kept, plural, one {# picture} other {# pictures}}"
 #~ msgstr "{kept, plural, one {# figurë} other {# figura}}"
+
+msgid "{kept, plural, one {No description for # picture.} other {No descriptions for # pictures.}}"
+msgstr "{kept, plural, one {Asnjë përshkrim për # imazh.} other {Asnjë përshkrim për # imazhe.}}"
 
 #~ msgid "{keptCount, plural, one {# kept} other {# kept}}"
 #~ msgstr ""
@@ -3749,6 +3755,9 @@ msgstr "Të {0} faqet janë bashkuar"
 msgid "All {count} books in Library"
 msgstr "Të gjithë {count} librat në Bibliotekë"
 
+msgid "All {partsText} read. No word was kept."
+msgstr "U lexuan të gjitha {partsText}. Asnjë fjalë nuk u mbajt."
+
 msgid "All {repeats} copies brought back"
 msgstr ""
 
@@ -4901,8 +4910,8 @@ msgstr "Anashkalim i pikës së thyerjes"
 msgid "Brewing a fresh batch of HTML..."
 msgstr "Duke krijuar një tufë të re HTML..."
 
-msgid "Bring a part back in Sectioning, then build again."
-msgstr "Rikthe një pjesë te Seksionimi, pastaj ndërto sërish."
+#~ msgid "Bring a part back in Sectioning, then build again."
+#~ msgstr "Rikthe një pjesë te Seksionimi, pastaj ndërto sërish."
 
 msgid "Bring all {repeats} back"
 msgstr ""
@@ -5241,8 +5250,8 @@ msgstr "Ndrysho"
 #~ msgid "Change a part's type, leave parts out, or split and join them."
 #~ msgstr "Ndrysho llojin e një pjese, lër pjesë jashtë, ose ndaji dhe bashkoji."
 
-msgid "Change how quizzes are added, or add one yourself."
-msgstr "Ndrysho mënyrën si shtohen kuizet, ose shto vetë një."
+#~ msgid "Change how quizzes are added, or add one yourself."
+#~ msgstr "Ndrysho mënyrën si shtohen kuizet, ose shto vetë një."
 
 msgid "Change how text is simplified in <0>Advanced settings</0>. After it runs, you can edit each paragraph in this step."
 msgstr "Ndrysho mënyrën si thjeshtohet teksti te <0>Cilësimet e avancuara</0>. Pasi të ekzekutohet, mund ta redaktosh çdo paragraf në këtë hap."
@@ -5389,8 +5398,8 @@ msgstr ""
 msgid "Check rounds"
 msgstr "Raundet e kontrollit"
 
-msgid "Check that Languages has texts for each language you picked."
-msgstr "Kontrollo që Gjuhët ka tekste për çdo gjuhë që zgjodhe."
+#~ msgid "Check that Languages has texts for each language you picked."
+#~ msgstr "Kontrollo që Gjuhët ka tekste për çdo gjuhë që zgjodhe."
 
 #. placeholder {0}: keep.length
 msgid "Check the {0} first"
@@ -7436,6 +7445,9 @@ msgstr "Easy Read përshtatin tekstin e vendosur në çdo faqe nga Storyboard. P
 msgid "Easy Read block"
 msgstr "Bllok Lexim i Lehtë"
 
+msgid "Easy Read found no text to simplify on the pages Storyboard built. Check that those pages have text, then build again."
+msgstr "Easy Read nuk gjeti tekst për ta thjeshtuar në faqet që ndërtoi Storyboard. Kontrollo që ato faqe kanë tekst, pastaj ndërto sërish."
+
 msgid "Easy Read Preview"
 msgstr "Pamja paraprake e Easy Read"
 
@@ -7454,8 +7466,8 @@ msgstr "Teksti Easy Read"
 msgid "Easy Read text is written in the Easy Read step."
 msgstr "Teksti Easy Read shkruhet në hapin Easy Read."
 
-msgid "Easy Read works on the text Storyboard places on each page."
-msgstr "Easy Read punon me tekstin që Storyboard vendos në çdo faqe."
+#~ msgid "Easy Read works on the text Storyboard places on each page."
+#~ msgstr "Easy Read punon me tekstin që Storyboard vendos në çdo faqe."
 
 msgid "Easy Read writing"
 msgstr "Shkrimi në Easy Read"
@@ -8253,11 +8265,14 @@ msgstr "Nxjerrja nuk është ekzekutuar ende"
 msgid "Extract is still running. You can review spreads once it finishes."
 msgstr ""
 
-msgid "Extract kept 0 pictures from this book."
-msgstr "Nxjerrja mbajti 0 figura nga ky libër."
+#~ msgid "Extract kept 0 pictures from this book."
+#~ msgstr "Nxjerrja mbajti 0 figura nga ky libër."
 
 msgid "Extract kept no pictures on this page, so there is nothing to describe."
 msgstr "Nxjerrja nuk mbajti figura në këtë faqe, kështu që s'ka çfarë të përshkruhet."
+
+msgid "Extract kept no pictures."
+msgstr "Nxjerr nuk mbajti asnjë imazh."
 
 msgid "Extract Preview"
 msgstr "Pamje paraprake e nxjerrjes"
@@ -9101,6 +9116,9 @@ msgstr "Pamje Paraprake e Glosariumit"
 msgid "Glossary Prompt"
 msgstr "Prompt i Glosariumit"
 
+msgid "Glossary read all {partsText} and found no hard words with {amount}. Pick Comprehensive or add your own words, then build again."
+msgstr "Glosari lexoi të gjitha {partsText} dhe nuk gjeti fjalë të vështira me {amount}. Zgjidh Gjithëpërfshirës ose shto fjalët e tua, pastaj ndërto sërish."
+
 msgid "Glossary scans the text Storyboard placed. Finish Storyboard before running this stage."
 msgstr "Fjalorthi skanon tekstin që vendosi Storyboard-i. Përfundoni Storyboard-in para se ta ekzekutoni këtë fazë."
 
@@ -9736,6 +9754,12 @@ msgstr ""
 
 msgid "Image descriptions are written for the pictures Storyboard places on the pages. Finish Storyboard first."
 msgstr ""
+
+msgid "Image descriptions describes the pictures Extract keeps, and Extract kept none. Pictures it left out are not described. Review them in Extract."
+msgstr "Përshkrimet e imazheve përshkruan imazhet që mban Nxjerr, dhe nuk u mbajt asnjë. Imazhet e lëna jashtë nuk përshkruhen. Rishikoji te Nxjerr."
+
+msgid "Image descriptions looked at every picture Extract kept and wrote no description. Check the pictures in Extract, then describe them again."
+msgstr "Përshkrimet e imazheve pa çdo imazh që mbajti Nxjerr dhe nuk shkroi asnjë përshkrim. Kontrollo imazhet te Nxjerr, pastaj përshkruaji sërish."
 
 msgid "Image descriptions support accessibility."
 msgstr ""
@@ -10756,11 +10780,14 @@ msgstr "Gjuhët · Lexim me zë · E përbashkët për të gjithë librat"
 msgid "Languages & voices"
 msgstr "Gjuhë dhe zëra"
 
+msgid "Languages found no text to translate on the pages Storyboard built. Check those pages, then translate again."
+msgstr "Gjuhët nuk gjeti tekst për ta përkthyer në faqet që ndërtoi Storyboard. Kontrollo ato faqe, pastaj përkthe sërish."
+
 msgid "Languages to add"
 msgstr "Gjuhë për t’u shtuar"
 
-msgid "Languages translates the text Storyboard places on each page."
-msgstr "Gjuhët përkthen tekstin që Storyboard vendos në çdo faqe."
+#~ msgid "Languages translates the text Storyboard places on each page."
+#~ msgstr "Gjuhët përkthen tekstin që Storyboard vendos në çdo faqe."
 
 msgid "Large"
 msgstr "I madh"
@@ -11085,8 +11112,8 @@ msgstr "Lëre AI të përdorë sërish {key}"
 msgid "Let the AI use it again"
 msgstr "Lëre AI ta përdorë sërish"
 
-msgid "Let the AI write a short title for each part instead."
-msgstr "Lëre AI të shkruajë një titull të shkurtër për çdo pjesë."
+#~ msgid "Let the AI write a short title for each part instead."
+#~ msgstr "Lëre AI të shkruajë një titull të shkurtër për çdo pjesë."
 
 msgid "Let the model write descriptive chapter titles based on each section's contents. Best for storybooks or when headings are missing."
 msgstr "Lëre modelin të shkruajë tituj përshkrues kapitujsh bazuar në përmbajtjen e çdo seksioni. Më i miri për libra tregimesh ose kur titujt mungojnë."
@@ -12441,8 +12468,11 @@ msgstr ""
 msgid "No clips recorded from {partsText}."
 msgstr "Asnjë klip nuk u regjistrua nga {partsText}."
 
-msgid "No clips were made. Read aloud speaks the texts Languages prepares."
-msgstr "Nuk u krijua asnjë klip. Lexim me zë lexon tekstet që përgatit Gjuhët."
+msgid "No clips were made."
+msgstr "Nuk u krijua asnjë klip."
+
+#~ msgid "No clips were made. Read aloud speaks the texts Languages prepares."
+#~ msgstr "Nuk u krijua asnjë klip. Lexim me zë lexon tekstet që përgatit Gjuhët."
 
 msgid "No clips were recorded"
 msgstr "Nuk u regjistrua asnjë klip"
@@ -12476,6 +12506,9 @@ msgstr ""
 
 msgid "No descriptions were written"
 msgstr "Nuk u shkrua asnjë përshkrim"
+
+msgid "No descriptions written"
+msgstr "Asnjë përshkrim i shkruar"
 
 msgid "No differences from the current version."
 msgstr "Nuk ka dallime nga versioni aktual."
@@ -13690,6 +13723,10 @@ msgstr ""
 
 msgid "One quiz at the end of the book."
 msgstr "Një kuiz në fund të librit."
+
+#. placeholder {0}: facts.pages
+msgid "One quiz every {k} pages needs at least {k} pages, and this book has {0}. Lower the pages per quiz, then create quizzes again."
+msgstr "Një kuiz çdo {k} faqe kërkon të paktën {k} faqe, dhe ky libër ka {0}. Ul faqet për kuiz, pastaj krijo kuizet sërish."
 
 msgid "One quiz every {k} pages needs at least {k} pages."
 msgstr "Një kuiz çdo {k} faqe kërkon të paktën {k} faqe."
@@ -15299,8 +15336,8 @@ msgstr ""
 msgid "Pictures by page"
 msgstr "Figurat sipas faqes"
 
-msgid "Pictures Extract left out are not described. Review them in Extract."
-msgstr "Figurat që Nxjerrja la jashtë nuk përshkruhen. Rishikoji te Nxjerrja."
+#~ msgid "Pictures Extract left out are not described. Review them in Extract."
+#~ msgstr "Figurat që Nxjerrja la jashtë nuk përshkruhen. Rishikoji te Nxjerrja."
 
 #. placeholder {0}: items.length
 msgid "Pictures on the other {0, plural, one {# page} other {# pages}}"
@@ -16085,11 +16122,17 @@ msgstr "Kuizet shkruhen nga këto lloje seksionesh."
 msgid "Quizzes are written from these kinds of sections. Only pages with a type that is on count toward a quiz."
 msgstr "Kuizet shkruhen nga këto lloje seksionesh. Vetëm faqet me një lloj të aktivizuar llogariten për kuiz."
 
+msgid "Quizzes go only on the pages you pick, and no page is picked. Pick pages, or switch to \"Every few pages\", then create quizzes again."
+msgstr "Kuizet vendosen vetëm në faqet që zgjedh, dhe asnjë faqe nuk është zgjedhur. Zgjidh faqe ose kalo te \"Çdo disa faqe\", pastaj krijo kuizet sërish."
+
 msgid "Quizzes have no layers to edit"
 msgstr "Kuizet nuk kanë shtresa për t'u ndryshuar"
 
 msgid "Quizzes on \"[Lab] Triste fim…\""
 msgstr ""
+
+msgid "Quizzes read all {partsText} with one quiz every {k} pages and wrote none. Lower the pages per quiz, then create quizzes again."
+msgstr "Kuizet lexoi të gjitha {partsText} me një kuiz çdo {k} faqe dhe nuk shkroi asnjë. Ul faqet për kuiz, pastaj krijo kuizet sërish."
 
 msgid "Quizzes that check themselves."
 msgstr "Kuize që korrigjohen vetë."
@@ -16238,6 +16281,9 @@ msgstr ""
 
 msgid "Read aloud as:"
 msgstr ""
+
+msgid "Read aloud made no clip from the texts Languages prepared. Check that Languages has texts for each language you picked."
+msgstr "Lexim me zë nuk krijoi asnjë klip nga tekstet që përgatiti Gjuhët. Kontrollo që Gjuhët ka tekste për çdo gjuhë që zgjodhe."
 
 msgid "Read aloud speaks the text that Languages prepares, in each language you picked. Run Languages first — it can be just the book's own language."
 msgstr "Leximi me zë lexon tekstin që përgatit Gjuhët, në çdo gjuhë që zgjodhe. Ekzekuto së pari Gjuhët — mund të jetë vetëm gjuha e vetë librit."
@@ -19693,6 +19739,9 @@ msgstr ""
 msgid "Storyboard building · 12 of 21"
 msgstr ""
 
+msgid "Storyboard builds pages from the parts Sectioning keeps, and every part is left out. Bring a part back in Sectioning, then build again."
+msgstr "Storyboard ndërton faqe nga pjesët që mban Seksionim, dhe të gjitha janë lënë jashtë. Ktheje një pjesë te Seksionim, pastaj ndërto sërish."
+
 #~ msgid "Storyboard built"
 #~ msgstr ""
 
@@ -20002,6 +20051,9 @@ msgstr "Tabela e përmbajtjes"
 
 msgid "Table of Contents"
 msgstr "Tabela e Përmbajtjes"
+
+msgid "Table of contents looked for the book's own headings in all {partsText} and found none. Pick \"Let AI write titles\", then create contents again."
+msgstr "Tabela e përmbajtjes kërkoi titujt e librit në të gjitha {partsText} dhe nuk gjeti asnjë. Zgjidh \"Lëre AI-në të shkruajë titujt\", pastaj krijo përmbajtjen sërish."
 
 msgid "Tables"
 msgstr "Tabelat"
@@ -20447,6 +20499,9 @@ msgstr "AI zgjedh pjesët."
 msgid "The AI picks the words a young reader may not know and writes a short meaning for each. You can edit them after the run."
 msgstr "AI zgjedh fjalët që një lexues i ri mund të mos i dijë dhe shkruan një kuptim të shkurtër për secilën. Mund t'i ndryshoni pas ekzekutimit."
 
+msgid "The AI read all {partsText} and wrote no titles. Pick \"Use the book's headings\", or add entries yourself, then create contents again."
+msgstr "AI lexoi të gjitha {partsText} dhe nuk shkroi asnjë titull. Zgjidh \"Përdor titujt e librit\" ose shto vetë hyrje, pastaj krijo përmbajtjen sërish."
+
 msgid "The AI saw only a plain shape"
 msgstr ""
 
@@ -20588,8 +20643,11 @@ msgstr "Titulli dhe të dhënat e librit vijnë me pjesën që përmban faqen 1 
 msgid "The build spec (10 Dec): one picture of what the step makes, with a headline and one line under it."
 msgstr "Specifikimi (10 dhjetor): një figurë e asaj që bën hapi, me një titull dhe një rresht poshtë tij."
 
-msgid "The built pages have no text in the book's text list."
-msgstr "Faqet e ndërtuara nuk kanë tekst në listën e teksteve të librit."
+#~ msgid "The built pages have no text in the book's text list."
+#~ msgstr "Faqet e ndërtuara nuk kanë tekst në listën e teksteve të librit."
+
+msgid "The built pages have no text to translate."
+msgstr "Faqet e ndërtuara nuk kanë tekst për të përkthyer."
 
 msgid "The built-in prompts are optimized for {DEFAULT_MODEL}. You switched the default LLM to <0>{savedModel}</0>, so we recommend generating new global prompt files tuned for it. You can also continue with the existing prompts."
 msgstr "Prompt-et e integruara janë optimizuar për {DEFAULT_MODEL}. E ndryshuat LLM-në e parazgjedhur në <0>{savedModel}</0>, ndaj rekomandojmë të gjeneroni skedarë të rinj prompt-esh globale të përshtatur për të. Mund të vazhdoni edhe me prompt-et ekzistuese."
@@ -22611,8 +22669,8 @@ msgstr "Përdorni titujt e librit ose lëreni AI-në të shkruajë titujt."
 msgid "Use the book's order"
 msgstr ""
 
-msgid "Use the book's own headings instead, or add entries yourself."
-msgstr "Përdor titujt e vetë librit, ose shto vetë hyrje."
+#~ msgid "Use the book's own headings instead, or add entries yourself."
+#~ msgstr "Përdor titujt e vetë librit, ose shto vetë hyrje."
 
 msgid "Use the default"
 msgstr "Përdor parazgjedhjen"
@@ -23385,11 +23443,11 @@ msgstr ""
 msgid "With \"Specific pages\", no page is picked."
 msgstr "Me “Faqe të caktuara”, nuk është zgjedhur asnjë faqe."
 
-msgid "With {amount}, only words a young reader may not know are kept. All {partsText} were read."
-msgstr "Me {amount}, mbahen vetëm fjalët që një lexues i ri mund të mos i dijë. U lexuan të gjitha {partsText}."
+#~ msgid "With {amount}, only words a young reader may not know are kept. All {partsText} were read."
+#~ msgstr "Me {amount}, mbahen vetëm fjalët që një lexues i ri mund të mos i dijë. U lexuan të gjitha {partsText}."
 
-msgid "With {amount}, the AI keeps only words a young reader may not know."
-msgstr "Me {amount}, AI mban vetëm fjalët që një lexues i ri mund të mos i dijë."
+#~ msgid "With {amount}, the AI keeps only words a young reader may not know."
+#~ msgstr "Me {amount}, AI mban vetëm fjalët që një lexues i ri mund të mos i dijë."
 
 msgid "With parts left out"
 msgstr "Me pjesë jashtë"

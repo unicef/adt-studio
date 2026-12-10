@@ -1486,17 +1486,23 @@ msgstr ""
 msgid "{kept, plural, one {# part of the book} other {# parts of the book}}"
 msgstr "{kept, plural, one {# parte do livro} other {# partes do livro}}"
 
+msgid "{kept, plural, one {# picture got no description.} other {# pictures got no description.}}"
+msgstr "{kept, plural, one {# imagem ficou sem descrição.} other {# imagens ficaram sem descrição.}}"
+
 msgid "{kept, plural, one {# picture kept} other {# pictures kept}}"
 msgstr ""
 
 #~ msgid "{kept, plural, one {# picture kept} other {# pictures kept}}, {leftOut} left out. Check the ones left out."
 #~ msgstr "{kept, plural, one {# imagem mantida} other {# imagens mantidas}}, {leftOut} de fora. Confira as que ficaram de fora."
 
-msgid "{kept, plural, one {# picture was looked at and got no description.} other {# pictures were looked at and got no description.}}"
-msgstr "{kept, plural, one {# imagem foi analisada e não recebeu descrição.} other {# imagens foram analisadas e não receberam descrição.}}"
+#~ msgid "{kept, plural, one {# picture was looked at and got no description.} other {# pictures were looked at and got no description.}}"
+#~ msgstr "{kept, plural, one {# imagem foi analisada e não recebeu descrição.} other {# imagens foram analisadas e não receberam descrição.}}"
 
 #~ msgid "{kept, plural, one {# picture} other {# pictures}}"
 #~ msgstr "{kept, plural, one {# imagem} other {# imagens}}"
+
+msgid "{kept, plural, one {No description for # picture.} other {No descriptions for # pictures.}}"
+msgstr "{kept, plural, one {Nenhuma descrição para # imagem.} other {Nenhuma descrição para # imagens.}}"
 
 #~ msgid "{keptCount, plural, one {# kept} other {# kept}}"
 #~ msgstr ""
@@ -3747,6 +3753,9 @@ msgstr "As {0} páginas foram mescladas"
 msgid "All {count} books in Library"
 msgstr "Todos os {count} livros na Biblioteca"
 
+msgid "All {partsText} read. No word was kept."
+msgstr "Todas as {partsText} lidas. Nenhuma palavra foi mantida."
+
 msgid "All {repeats} copies brought back"
 msgstr ""
 
@@ -4899,8 +4908,8 @@ msgstr "Substituir ponto de interrupção"
 msgid "Brewing a fresh batch of HTML..."
 msgstr "Preparando uma nova leva de HTML..."
 
-msgid "Bring a part back in Sectioning, then build again."
-msgstr "Traga uma parte de volta no Seccionamento e monte de novo."
+#~ msgid "Bring a part back in Sectioning, then build again."
+#~ msgstr "Traga uma parte de volta no Seccionamento e monte de novo."
 
 msgid "Bring all {repeats} back"
 msgstr ""
@@ -5239,8 +5248,8 @@ msgstr "Alterar"
 #~ msgid "Change a part's type, leave parts out, or split and join them."
 #~ msgstr "Mude o tipo de uma parte, deixe partes de fora ou divida e junte partes."
 
-msgid "Change how quizzes are added, or add one yourself."
-msgstr "Mude como os quizzes são adicionados ou adicione um você mesmo."
+#~ msgid "Change how quizzes are added, or add one yourself."
+#~ msgstr "Mude como os quizzes são adicionados ou adicione um você mesmo."
 
 msgid "Change how text is simplified in <0>Advanced settings</0>. After it runs, you can edit each paragraph in this step."
 msgstr "Altere como o texto é simplificado em <0>Configurações avançadas</0>. Depois da execução, você pode editar cada parágrafo nesta etapa."
@@ -5387,8 +5396,8 @@ msgstr ""
 msgid "Check rounds"
 msgstr "Rodadas de verificação"
 
-msgid "Check that Languages has texts for each language you picked."
-msgstr "Verifique se Idiomas tem textos para cada idioma escolhido."
+#~ msgid "Check that Languages has texts for each language you picked."
+#~ msgstr "Verifique se Idiomas tem textos para cada idioma escolhido."
 
 #. placeholder {0}: keep.length
 msgid "Check the {0} first"
@@ -7434,6 +7443,9 @@ msgstr "A Leitura Fácil adapta o texto que o Storyboard coloca em cada página.
 msgid "Easy Read block"
 msgstr "Bloco de Leitura Fácil"
 
+msgid "Easy Read found no text to simplify on the pages Storyboard built. Check that those pages have text, then build again."
+msgstr "A Leitura Fácil não encontrou texto para simplificar nas páginas criadas pelo Storyboard. Confira se essas páginas têm texto e crie de novo."
+
 msgid "Easy Read Preview"
 msgstr "Pré-visualização de Leitura Fácil"
 
@@ -7452,8 +7464,8 @@ msgstr "Texto de Leitura Fácil"
 msgid "Easy Read text is written in the Easy Read step."
 msgstr "O texto em Leitura Fácil é escrito na etapa Leitura Fácil."
 
-msgid "Easy Read works on the text Storyboard places on each page."
-msgstr "A Leitura Fácil trabalha com o texto que o Storyboard coloca em cada página."
+#~ msgid "Easy Read works on the text Storyboard places on each page."
+#~ msgstr "A Leitura Fácil trabalha com o texto que o Storyboard coloca em cada página."
 
 msgid "Easy Read writing"
 msgstr "Escrita em Leitura Fácil"
@@ -8251,11 +8263,14 @@ msgstr "Extração ainda não foi executada"
 msgid "Extract is still running. You can review spreads once it finishes."
 msgstr ""
 
-msgid "Extract kept 0 pictures from this book."
-msgstr "A Extração manteve 0 imagens deste livro."
+#~ msgid "Extract kept 0 pictures from this book."
+#~ msgstr "A Extração manteve 0 imagens deste livro."
 
 msgid "Extract kept no pictures on this page, so there is nothing to describe."
 msgstr "A Extração não manteve imagens nesta página, então não há nada para descrever."
+
+msgid "Extract kept no pictures."
+msgstr "A Extração não manteve nenhuma imagem."
 
 msgid "Extract Preview"
 msgstr "Pré-visualização de Extração"
@@ -9099,6 +9114,9 @@ msgstr "Pré-visualização do Glossário"
 msgid "Glossary Prompt"
 msgstr "Prompt de glossário"
 
+msgid "Glossary read all {partsText} and found no hard words with {amount}. Pick Comprehensive or add your own words, then build again."
+msgstr "O Glossário leu todas as {partsText} e não encontrou palavras difíceis com {amount}. Escolha Abrangente ou adicione suas próprias palavras e crie de novo."
+
 msgid "Glossary scans the text Storyboard placed. Finish Storyboard before running this stage."
 msgstr "O glossário varre o texto que o Storyboard posicionou. Conclua o Storyboard antes de rodar esta etapa."
 
@@ -9734,6 +9752,12 @@ msgstr ""
 
 msgid "Image descriptions are written for the pictures Storyboard places on the pages. Finish Storyboard first."
 msgstr ""
+
+msgid "Image descriptions describes the pictures Extract keeps, and Extract kept none. Pictures it left out are not described. Review them in Extract."
+msgstr "Descrições de imagens descreve as imagens que a Extração mantém, e ela não manteve nenhuma. Imagens deixadas de fora não são descritas. Revise-as na Extração."
+
+msgid "Image descriptions looked at every picture Extract kept and wrote no description. Check the pictures in Extract, then describe them again."
+msgstr "Descrições de imagens olhou cada imagem que a Extração manteve e não escreveu nenhuma descrição. Confira as imagens na Extração e descreva de novo."
 
 msgid "Image descriptions support accessibility."
 msgstr ""
@@ -10754,11 +10778,14 @@ msgstr "Idiomas · Leitura em voz alta · Compartilhado por todos os livros"
 msgid "Languages & voices"
 msgstr "Idiomas e vozes"
 
+msgid "Languages found no text to translate on the pages Storyboard built. Check those pages, then translate again."
+msgstr "Idiomas não encontrou texto para traduzir nas páginas criadas pelo Storyboard. Confira essas páginas e traduza de novo."
+
 msgid "Languages to add"
 msgstr "Idiomas a adicionar"
 
-msgid "Languages translates the text Storyboard places on each page."
-msgstr "Idiomas traduz o texto que o Storyboard coloca em cada página."
+#~ msgid "Languages translates the text Storyboard places on each page."
+#~ msgstr "Idiomas traduz o texto que o Storyboard coloca em cada página."
 
 msgid "Large"
 msgstr "Grande"
@@ -11083,8 +11110,8 @@ msgstr "Deixar a IA usar {key} de novo"
 msgid "Let the AI use it again"
 msgstr "Deixar a IA usar de novo"
 
-msgid "Let the AI write a short title for each part instead."
-msgstr "Deixe a IA escrever um título curto para cada parte."
+#~ msgid "Let the AI write a short title for each part instead."
+#~ msgstr "Deixe a IA escrever um título curto para cada parte."
 
 msgid "Let the model write descriptive chapter titles based on each section's contents. Best for storybooks or when headings are missing."
 msgstr "Deixe o modelo escrever títulos de capítulos descritivos com base no conteúdo de cada seção. Melhor para livros de histórias ou quando os títulos estão ausentes."
@@ -12439,8 +12466,11 @@ msgstr ""
 msgid "No clips recorded from {partsText}."
 msgstr "Nenhum trecho gravado de {partsText}."
 
-msgid "No clips were made. Read aloud speaks the texts Languages prepares."
-msgstr "Nenhum trecho foi criado. A Leitura em voz alta fala os textos que Idiomas prepara."
+msgid "No clips were made."
+msgstr "Nenhum áudio foi criado."
+
+#~ msgid "No clips were made. Read aloud speaks the texts Languages prepares."
+#~ msgstr "Nenhum trecho foi criado. A Leitura em voz alta fala os textos que Idiomas prepara."
 
 msgid "No clips were recorded"
 msgstr "Nenhum trecho foi gravado"
@@ -12474,6 +12504,9 @@ msgstr ""
 
 msgid "No descriptions were written"
 msgstr "Nenhuma descrição foi escrita"
+
+msgid "No descriptions written"
+msgstr "Nenhuma descrição escrita"
 
 msgid "No differences from the current version."
 msgstr "Sem diferenças em relação à versão atual."
@@ -13688,6 +13721,10 @@ msgstr ""
 
 msgid "One quiz at the end of the book."
 msgstr "Um questionário no fim do livro."
+
+#. placeholder {0}: facts.pages
+msgid "One quiz every {k} pages needs at least {k} pages, and this book has {0}. Lower the pages per quiz, then create quizzes again."
+msgstr "Um questionário a cada {k} páginas precisa de pelo menos {k} páginas, e este livro tem {0}. Diminua as páginas por questionário e crie os questionários de novo."
 
 msgid "One quiz every {k} pages needs at least {k} pages."
 msgstr "Um quiz a cada {k} páginas precisa de pelo menos {k} páginas."
@@ -15297,8 +15334,8 @@ msgstr ""
 msgid "Pictures by page"
 msgstr "Imagens por página"
 
-msgid "Pictures Extract left out are not described. Review them in Extract."
-msgstr "As imagens que a Extração deixou de fora não são descritas. Revise-as na Extração."
+#~ msgid "Pictures Extract left out are not described. Review them in Extract."
+#~ msgstr "As imagens que a Extração deixou de fora não são descritas. Revise-as na Extração."
 
 #. placeholder {0}: items.length
 msgid "Pictures on the other {0, plural, one {# page} other {# pages}}"
@@ -16083,11 +16120,17 @@ msgstr "Os questionários são escritos a partir destes tipos de seção."
 msgid "Quizzes are written from these kinds of sections. Only pages with a type that is on count toward a quiz."
 msgstr "Os questionários são escritos a partir destes tipos de seção. Só contam para um questionário as páginas com um tipo ativado."
 
+msgid "Quizzes go only on the pages you pick, and no page is picked. Pick pages, or switch to \"Every few pages\", then create quizzes again."
+msgstr "Os questionários vão só nas páginas que você escolhe, e nenhuma página foi escolhida. Escolha páginas ou mude para \"A cada poucas páginas\" e crie os questionários de novo."
+
 msgid "Quizzes have no layers to edit"
 msgstr "Os quizzes não têm camadas para editar"
 
 msgid "Quizzes on \"[Lab] Triste fim…\""
 msgstr ""
+
+msgid "Quizzes read all {partsText} with one quiz every {k} pages and wrote none. Lower the pages per quiz, then create quizzes again."
+msgstr "Questionários leu todas as {partsText} com um questionário a cada {k} páginas e não escreveu nenhum. Diminua as páginas por questionário e crie os questionários de novo."
 
 msgid "Quizzes that check themselves."
 msgstr "Questionários que se corrigem sozinhos."
@@ -16236,6 +16279,9 @@ msgstr ""
 
 msgid "Read aloud as:"
 msgstr ""
+
+msgid "Read aloud made no clip from the texts Languages prepared. Check that Languages has texts for each language you picked."
+msgstr "A Leitura em voz alta não criou nenhum áudio com os textos que Idiomas preparou. Confira se Idiomas tem textos para cada idioma escolhido."
 
 msgid "Read aloud speaks the text that Languages prepares, in each language you picked. Run Languages first — it can be just the book's own language."
 msgstr "A Leitura em voz alta fala o texto que Idiomas prepara, em cada idioma que você escolheu. Execute Idiomas primeiro — pode ser só o idioma original do livro."
@@ -19691,6 +19737,9 @@ msgstr ""
 msgid "Storyboard building · 12 of 21"
 msgstr ""
 
+msgid "Storyboard builds pages from the parts Sectioning keeps, and every part is left out. Bring a part back in Sectioning, then build again."
+msgstr "O Storyboard cria páginas com as partes que o Seccionamento mantém, e todas estão de fora. Traga uma parte de volta no Seccionamento e crie de novo."
+
 #~ msgid "Storyboard built"
 #~ msgstr ""
 
@@ -20000,6 +20049,9 @@ msgstr "Índice"
 
 msgid "Table of Contents"
 msgstr "Sumário"
+
+msgid "Table of contents looked for the book's own headings in all {partsText} and found none. Pick \"Let AI write titles\", then create contents again."
+msgstr "O Índice procurou os títulos do próprio livro em todas as {partsText} e não encontrou nenhum. Escolha \"Deixar a IA escrever títulos\" e crie o índice de novo."
 
 msgid "Tables"
 msgstr "Tables"
@@ -20445,6 +20497,9 @@ msgstr "A IA escolhe as partes."
 msgid "The AI picks the words a young reader may not know and writes a short meaning for each. You can edit them after the run."
 msgstr "A IA escolhe as palavras que um leitor jovem pode não conhecer e escreve um significado curto para cada uma. Você pode editá-las depois da execução."
 
+msgid "The AI read all {partsText} and wrote no titles. Pick \"Use the book's headings\", or add entries yourself, then create contents again."
+msgstr "A IA leu todas as {partsText} e não escreveu nenhum título. Escolha \"Usar os títulos do livro\" ou adicione entradas você mesmo e crie o índice de novo."
+
 msgid "The AI saw only a plain shape"
 msgstr ""
 
@@ -20586,8 +20641,11 @@ msgstr "O título e os metadados do livro chegam com a parte que contém a pági
 msgid "The build spec (10 Dec): one picture of what the step makes, with a headline and one line under it."
 msgstr "A especificação (10 dez): uma imagem do que a etapa produz, com um título e uma linha abaixo."
 
-msgid "The built pages have no text in the book's text list."
-msgstr "As páginas montadas não têm texto na lista de textos do livro."
+#~ msgid "The built pages have no text in the book's text list."
+#~ msgstr "As páginas montadas não têm texto na lista de textos do livro."
+
+msgid "The built pages have no text to translate."
+msgstr "As páginas criadas não têm texto para traduzir."
 
 msgid "The built-in prompts are optimized for {DEFAULT_MODEL}. You switched the default LLM to <0>{savedModel}</0>, so we recommend generating new global prompt files tuned for it. You can also continue with the existing prompts."
 msgstr "Os prompts integrados são otimizados para {DEFAULT_MODEL}. Você alterou o LLM padrão para <0>{savedModel}</0>, então recomendamos gerar novos arquivos de prompts globais ajustados para ele. Você também pode continuar com os prompts existentes."
@@ -22609,8 +22667,8 @@ msgstr "Use os títulos do livro ou deixe a IA escrever os títulos."
 msgid "Use the book's order"
 msgstr ""
 
-msgid "Use the book's own headings instead, or add entries yourself."
-msgstr "Use os títulos do próprio livro ou adicione entradas você mesmo."
+#~ msgid "Use the book's own headings instead, or add entries yourself."
+#~ msgstr "Use os títulos do próprio livro ou adicione entradas você mesmo."
 
 msgid "Use the default"
 msgstr "Usar o padrão"
@@ -23383,11 +23441,11 @@ msgstr ""
 msgid "With \"Specific pages\", no page is picked."
 msgstr "Com “Páginas específicas”, nenhuma página foi escolhida."
 
-msgid "With {amount}, only words a young reader may not know are kept. All {partsText} were read."
-msgstr "Com {amount}, só ficam palavras que um leitor jovem talvez não conheça. Todas as {partsText} foram lidas."
+#~ msgid "With {amount}, only words a young reader may not know are kept. All {partsText} were read."
+#~ msgstr "Com {amount}, só ficam palavras que um leitor jovem talvez não conheça. Todas as {partsText} foram lidas."
 
-msgid "With {amount}, the AI keeps only words a young reader may not know."
-msgstr "Com {amount}, a IA mantém só palavras que um leitor jovem talvez não conheça."
+#~ msgid "With {amount}, the AI keeps only words a young reader may not know."
+#~ msgstr "Com {amount}, a IA mantém só palavras que um leitor jovem talvez não conheça."
 
 msgid "With parts left out"
 msgstr "Com partes de fora"

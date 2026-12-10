@@ -103,7 +103,7 @@ export function useNothingFound() {
           sub,
           zeroTag: t`Result · 0 pages`,
           zeroTitle: t`Every part is left out`,
-          zeroBody: t`Bring a part back in Sectioning, then build again.`,
+          zeroBody: t`Storyboard builds pages from the parts Sectioning keeps, and every part is left out. Bring a part back in Sectioning, then build again.`,
           changes: [t`Left-out parts`],
           action: { kind: "open", stage: "sectioning", label: t`Review left-out parts` },
           itemTag: t`left out`,
@@ -111,17 +111,23 @@ export function useNothingFound() {
       case "captions": {
         const kept = facts.keptPictures ?? 0
         return {
-          title: t`No pictures to describe`,
+          title: kept === 0 ? t`No pictures to describe` : t`No descriptions written`,
           body:
             kept === 0
-              ? t`Extract kept 0 pictures from this book.`
-              : t`${plural(kept, { one: "# picture was looked at and got no description.", other: "# pictures were looked at and got no description." })}`,
+              ? t`Extract kept no pictures.`
+              : t`${plural(kept, { one: "# picture got no description.", other: "# pictures got no description." })}`,
           countLine: t`${plural(facts.pages, { one: "# page read", other: "# pages read" })}`,
-          headline: t`No pictures to describe in ${plural(facts.pages, { one: "# page", other: "# pages" })}.`,
+          headline:
+            kept === 0
+              ? t`No pictures to describe in ${plural(facts.pages, { one: "# page", other: "# pages" })}.`
+              : t`${plural(kept, { one: "No description for # picture.", other: "No descriptions for # pictures." })}`,
           sub,
           zeroTag: t`Result · 0 descriptions`,
           zeroTitle: t`No descriptions were written`,
-          zeroBody: t`Pictures Extract left out are not described. Review them in Extract.`,
+          zeroBody:
+            kept === 0
+              ? t`Image descriptions describes the pictures Extract keeps, and Extract kept none. Pictures it left out are not described. Review them in Extract.`
+              : t`Image descriptions looked at every picture Extract kept and wrote no description. Check the pictures in Extract, then describe them again.`,
           changes: [t`Left-out pictures in Extract`],
           action: { kind: "open", stage: "extract", label: t`Review left-out pictures` },
           itemTag: t`read · 0 pictures`,
@@ -142,7 +148,12 @@ export function useNothingFound() {
           sub,
           zeroTag: t`Result · 0 quizzes`,
           zeroTitle: t`No quizzes were written`,
-          zeroBody: t`Change how quizzes are added, or add one yourself.`,
+          zeroBody:
+            facts.quizMode === "specific"
+              ? t`Quizzes go only on the pages you pick, and no page is picked. Pick pages, or switch to "Every few pages", then create quizzes again.`
+              : k > 0 && facts.pages < k
+                ? t`One quiz every ${k} pages needs at least ${k} pages, and this book has ${facts.pages}. Lower the pages per quiz, then create quizzes again.`
+                : t`Quizzes read all ${partsText} with one quiz every ${k} pages and wrote none. Lower the pages per quiz, then create quizzes again.`,
           changes: [t`How to add quizzes`],
           suggest: "quizzes.mode",
           action: { kind: "run", label: t`Create quizzes` },
@@ -153,13 +164,13 @@ export function useNothingFound() {
         const amount = facts.amountLabel ?? t`Standard`
         return {
           title: t`No hard words found`,
-          body: t`With ${amount}, only words a young reader may not know are kept. All ${partsText} were read.`,
+          body: t`All ${partsText} read. No word was kept.`,
           countLine: t`${plural(parts, { one: "# of # part read", other: "# of # parts read" })}`,
           headline: t`No hard words found in ${partsText}.`,
           sub,
           zeroTag: t`Result · 0 words`,
           zeroTitle: t`No words were picked`,
-          zeroBody: t`With ${amount}, the AI keeps only words a young reader may not know.`,
+          zeroBody: t`Glossary read all ${partsText} and found no hard words with ${amount}. Pick Comprehensive or add your own words, then build again.`,
           changes: [t`Pick Comprehensive to include every important idea and word.`, t`Add your own terms. They are always in the glossary.`],
           suggest: "glossary.amount",
           action: { kind: "run", label: t`Build again` },
@@ -175,7 +186,10 @@ export function useNothingFound() {
           sub,
           zeroTag: t`Result · 0 entries`,
           zeroTitle: t`No contents entries`,
-          zeroBody: facts.tocMode === "dynamic" ? t`Use the book's own headings instead, or add entries yourself.` : t`Let the AI write a short title for each part instead.`,
+          zeroBody:
+            facts.tocMode === "dynamic"
+              ? t`The AI read all ${partsText} and wrote no titles. Pick "Use the book's headings", or add entries yourself, then create contents again.`
+              : t`Table of contents looked for the book's own headings in all ${partsText} and found none. Pick "Let AI write titles", then create contents again.`,
           changes: [t`Contents style`],
           suggest: "toc.mode",
           action: { kind: "run", label: t`Create contents` },
@@ -190,7 +204,7 @@ export function useNothingFound() {
           sub,
           zeroTag: t`Result · 0 blocks`,
           zeroTitle: t`No text was simplified`,
-          zeroBody: t`Easy Read works on the text Storyboard places on each page.`,
+          zeroBody: t`Easy Read found no text to simplify on the pages Storyboard built. Check that those pages have text, then build again.`,
           changes: [t`Storyboard`],
           action: { kind: "open", stage: "storyboard", label: t`Open Storyboard` },
           itemTag: t`read · 0 blocks`,
@@ -198,13 +212,13 @@ export function useNothingFound() {
       case "translate":
         return {
           title: t`Nothing to translate`,
-          body: t`The built pages have no text in the book's text list.`,
+          body: t`The built pages have no text to translate.`,
           countLine: t`${partsText} read`,
           headline: t`Nothing to translate in ${partsText}.`,
           sub,
           zeroTag: t`Result · 0 texts`,
           zeroTitle: t`No texts to translate`,
-          zeroBody: t`Languages translates the text Storyboard places on each page.`,
+          zeroBody: t`Languages found no text to translate on the pages Storyboard built. Check those pages, then translate again.`,
           changes: [t`Storyboard`],
           action: { kind: "open", stage: "storyboard", label: t`Open Storyboard` },
           itemTag: t`read · 0 texts`,
@@ -212,13 +226,13 @@ export function useNothingFound() {
       case "speech":
         return {
           title: t`No text to read aloud`,
-          body: t`No clips were made. Read aloud speaks the texts Languages prepares.`,
+          body: t`No clips were made.`,
           countLine: t`${partsText} read`,
           headline: t`No clips recorded from ${partsText}.`,
           sub,
           zeroTag: t`Result · 0 clips`,
           zeroTitle: t`No clips were recorded`,
-          zeroBody: t`Check that Languages has texts for each language you picked.`,
+          zeroBody: t`Read aloud made no clip from the texts Languages prepared. Check that Languages has texts for each language you picked.`,
           changes: [t`Languages`],
           action: { kind: "open", stage: "translate", label: t`Open Languages` },
           itemTag: t`read · 0 clips`,
