@@ -130,6 +130,15 @@ an extraction record: when the PDF is replaced after the route's check, such a b
 refused as `EXTRACTION_SOURCE_CHANGED`, as it is today, and nothing it holds is touched
 (decision 29, AC-10). The statement that an `extract` step row exists when the worker's
 admission runs was wrong and is removed.
+Amended on 2026-12-10, while PR 5b (#1353) was in draft, after the panel was tried on real
+books. The geometry rules report one finding per page, so cuaderno4 (38 pages) got 67 rows and
+english-std-4 (96 pages) 195, and the panel was more than ten screens long. The panel now
+shows one row per group of findings that share kind, severity and recommendation: the kind's
+title, the number of pages, one sentence about the pages together, the first three pages with
+what was measured on each, and the rest on request. Nothing is left out: every finding of the
+group can be opened from its row. Only Studio changes (§Studio, AC-14). The assessment node,
+the API and the counts in the summary and the sidebar are as before. This change to an
+approved text needs the spec approver's confirmation.
 
 ## Problem (with evidence)
 
@@ -1331,9 +1340,16 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
 
 - `components/SourceQualityPanel.tsx`, rendered in `ExtractView.tsx` above the page grid: a
   readiness summary (tone green `ready` / amber `degraded` / red `poor`, counts by severity,
-  `pagesWithText/pageCount`, text profile), then one row per finding: severity chip,
+  `pagesWithText/pageCount`, text profile), then one row per group of findings: severity chip,
   translated title and description with `params`, page links into `ExtractPageDetail`, and a
-  recommendation line. A `setting` recommendation renders as "Set *<control label>* to
+  recommendation line. A group is the findings that share kind, severity and recommendation
+  (`groupFindings` in `lib/source-assessment-view.ts`); a rule that reports once per page
+  would otherwise fill the panel with one row per page. A group of one finding shows that
+  finding's own description and page links. A group of several shows the number of pages it
+  names, one sentence about the pages together (the optional `summary` of the kind's message
+  entry), then one line per finding with its page link and its own description: the first
+  three, and the rest behind "Show all *n*", in a list that scrolls on its own. The
+  recommendation and its note appear once per group. A `setting` recommendation renders as "Set *<control label>* to
   **<value>**" using the same label the control shows on `ExtractLandingPage` /
   `ExtractSettings` (value-less: "Check *<control label>*"), with a note on how to apply it.
   The note is chosen by the setting key first, and only then by the book (decision 33,
@@ -1579,10 +1595,14 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
 - [x] AC-13: `assessSource` run twice on identical input (including `generatedAt`) yields
   deep-equal output, and
   `packages/pipeline/src/source-assessment.ts` imports nothing from `@adt/llm`.
-- [x] AC-14: The Source quality panel renders one row per finding with translated title,
-  description and recommendation, and page links that open `ExtractPageDetail`; every
-  `SourceFindingKind` has a message entry, and all five catalogs contain the ids with no
-  empty `msgstr`.
+- [x] AC-14: The Source quality panel renders one row per group of findings that share kind,
+  severity and recommendation, with translated title, description and recommendation, and
+  page links that open `ExtractPageDetail`. A group of several findings shows its page count,
+  a sentence about the pages together and the recommendation once, lists the first three
+  findings each with its own description, and shows every other finding of the group on
+  request; a group of one shows that finding's own description. Every `SourceFindingKind` has
+  a message entry, every kind that a rule reports once per page has a group sentence, and all
+  five catalogs contain the ids with no empty `msgstr`.
 - [ ] AC-15: Page cards show a severity badge for every page listed in `pages[].kinds`, and
   the StageSidebar Extract badge equals `counts.warning + counts.critical` (cuaderno4), with
   the partial marker exactly when `summary.coverage` is `"partial"`.
@@ -1898,7 +1918,7 @@ findings are asserted in `packages/pipeline` tests.
 | AC-11 | unit + integration + browser | `packages/pipeline/src/__tests__/source-assessment.test.ts` (`sourceAssessmentWarning`, PR 2c), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (the `extract` event) and `apps/api/src/routes/stages.test.ts` (`GET step-status`) (PR 4c), `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (PR 5b, after #1013) | `AC-11: extract step warning appears only with warning or critical findings or partial coverage` |
 | AC-12 | integration | `apps/api/src/routes/source-assessment.test.ts`, `apps/api/src/routes/pages.test.ts` | `AC-12: returns the latest assessment, nulls when absent, and page rollups` |
 | AC-13 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-13: assessment is deterministic and provider-free` |
-| AC-14 | unit + browser | `apps/studio/src/lib/source-assessment-messages.test.ts`, `apps/studio/src/components/pipeline/stages/extract/components/SourceQualityPanel.test.tsx` | `AC-14: every finding kind has a translated title, description and recommendation` |
+| AC-14 | unit + browser | `apps/studio/src/lib/source-assessment-messages.test.ts`, `apps/studio/src/components/pipeline/stages/extract/components/SourceQualityPanel.test.tsx` | `AC-14: every finding kind has a translated title, description and recommendation`, `AC-14: every kind the rules report once per page has a sentence for the whole group`, `AC-14: they are one row, with a few pages shown and every page's detail on request` (also `apps/studio/src/lib/source-assessment-view.test.ts`: `AC-14: findings of one kind, severity and recommendation make one group, with every page they name`) |
 | AC-15 | browser | `apps/studio/src/components/pipeline/stages/extract/ExtractView.source-assessment.test.tsx`, `apps/studio/src/components/pipeline/StageSidebar.test.tsx` | `AC-15: page badges and the sidebar count follow the assessment` |
 | AC-16 | integration + browser | `apps/api/src/routes/stages.test.ts` (PR 4a), `apps/studio/src/components/pipeline/stages/extract/ExtractView.source-assessment.test.tsx` (PR 5b) | `AC-16: poor readiness never disables run or export` |
 | AC-17 | unit + integration | `packages/pipeline/src/__tests__/extract-report.test.ts` (exists from PR 0) | `AC-17: extract-report prints persisted findings and sets the exit code` |

@@ -52,6 +52,39 @@ export function bySeverity<T extends Pick<SourceFinding, "severity">>(findings: 
   return [...findings].sort((a, b) => rank(b.severity) - rank(a.severity))
 }
 
+/**
+ * The findings that the panel shows as one row: the same kind, the same severity
+ * and the same recommendation. The figure rules report one finding per page, so a
+ * book can have the same problem on most of its pages; a row per finding would
+ * repeat one title and one recommendation for each of them.
+ */
+export interface SourceFindingGroup {
+  key: string
+  kind: SourceFinding["kind"]
+  severity: SourceSeverity
+  recommendation: SourceFinding["recommendation"]
+  /** In the order the assessment gave them. */
+  findings: SourceFinding[]
+  /** Every page the findings name, once each, in the order they first appear. */
+  pageIds: string[]
+}
+
+/** The findings as groups, the most severe first; groups of one severity keep the order of their first finding. */
+export function groupFindings(findings: readonly SourceFinding[]): SourceFindingGroup[] {
+  const groups = new Map<string, SourceFindingGroup>()
+  for (const finding of bySeverity(findings)) {
+    const key = [finding.kind, finding.severity, JSON.stringify(finding.recommendation)].join("|")
+    const group = groups.get(key)
+    if (group) {
+      group.findings.push(finding)
+      group.pageIds.push(...finding.pageIds.filter((pageId) => !group.pageIds.includes(pageId)))
+    } else {
+      groups.set(key, { key, kind: finding.kind, severity: finding.severity, recommendation: finding.recommendation, findings: [finding], pageIds: [...new Set(finding.pageIds)] })
+    }
+  }
+  return [...groups.values()]
+}
+
 type SettingKey = Extract<SourceFinding["recommendation"], { type: "setting" }>["key"]
 
 /**

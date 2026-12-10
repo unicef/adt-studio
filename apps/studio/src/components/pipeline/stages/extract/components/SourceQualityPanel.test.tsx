@@ -101,14 +101,14 @@ describe("SourceQualityPanel", () => {
     }))
     const { rows, row } = show(read(assessment(findings)))
 
-    // One row per finding.
+    // One row per kind here: no two of these findings share a kind.
     expect(rows().map((item) => item.dataset.sourceFinding)).toEqual([...SOURCE_FINDING_KINDS])
     for (const kind of SOURCE_FINDING_KINDS) {
       const item = row(kind)
       const title = (SOURCE_FINDING_MESSAGES[kind].title as { id: string }).id
       expect(within(item).getByRole("heading").textContent, kind).toBe(title)
       // A sentence under the title, from the messages map.
-      expect(item.querySelector("h4 + p")?.textContent?.length, kind).toBeGreaterThan(10)
+      expect(item.querySelector("[data-source-description]")?.textContent?.length, kind).toBeGreaterThan(10)
       expect(within(item).getByText("Warning")).toBeTruthy()
       expect(item.querySelector("[data-source-recommendation]")?.textContent, kind)
         .toBe("If you can, get a PDF exported from the original document, with real text.")
@@ -177,6 +177,92 @@ describe("SourceQualityPanel", () => {
     ])))
     fireEvent.click(within(bare.row("raster-overlay-split")).getByRole("button", { name: "Open Page 5" }))
     expect(onOpenPage).toHaveBeenLastCalledWith("pg005")
+  })
+
+  describe("findings of one kind on many pages", () => {
+    const AUTO: SourceRecommendation = { type: "setting", key: "figure_extraction_mode", value: "auto" }
+    const pages = [1, 2, 3, 4, 5].map((pageNumber) => ({ pageId: `pg00${pageNumber}`, pageNumber }))
+    const split = (pageNumber: number, over: Partial<SourceFinding> = {}) =>
+      finding("raster-overlay-split", { pageIds: [`pg00${pageNumber}`], params: { pairs: pageNumber }, recommendation: AUTO, ...over })
+    const lines = (row: HTMLElement) => [...row.querySelectorAll<HTMLElement>("[data-source-finding-page]")]
+
+    it("AC-14: they are one row, with a few pages shown and every page's detail on request", () => {
+      state.extractRerun = rerun({ actions: ["replace"], contentToken: "t" })
+      const { rows, row, container } = show(read(assessment(
+        [split(1), finding("figure-render-holes", { pageIds: ["pg001"], recommendation: AUTO }), split(2), split(3), split(4), split(5)],
+        { pages } as never,
+      )))
+
+      expect(rows().map((item) => item.dataset.sourceFinding)).toEqual(["raster-overlay-split", "figure-render-holes"])
+      const group = row("raster-overlay-split")
+      expect(within(group).getByRole("heading").textContent).toBe("Picture split into overlapping images")
+      expect(group.querySelector("[data-source-finding-pages]")?.textContent).toBe("5 pages")
+      // What the kind means, said of the pages together.
+      expect(group.querySelector("[data-source-description]")?.textContent)
+        .toBe("On these pages small images lie on larger ones. They are extracted as separate images.")
+      // The recommendation and its note once for the group, not once per page.
+      expect(group.querySelectorAll("[data-source-recommendation]")).toHaveLength(1)
+      expect(group.querySelectorAll("[data-setting-note]")).toHaveLength(1)
+      expect(container.querySelectorAll("[data-source-recommendation]")).toHaveLength(2)
+
+      // The first three pages, each with what was measured on it.
+      expect(lines(group).map((line) => line.dataset.sourceFindingPage)).toEqual(["pg001", "pg002", "pg003"])
+      expect(lines(group)[0].textContent).toBe("Page 11 small image lies on a larger one on this page. They are extracted as separate images.")
+      expect(lines(group)[1].textContent).toContain("2 small images lie on larger ones on this page.")
+
+      expect(within(group).getByRole("button", { name: "Show all 5" }).getAttribute("aria-expanded")).toBe("false")
+      fireEvent.click(within(group).getByRole("button", { name: "Show all 5" }))
+      expect(within(group).getByRole("button", { name: "Show fewer" }).getAttribute("aria-expanded")).toBe("true")
+      expect(lines(group).map((line) => line.dataset.sourceFindingPage)).toEqual(["pg001", "pg002", "pg003", "pg004", "pg005"])
+      fireEvent.click(within(lines(group)[4]).getByRole("button", { name: "Page 5" }))
+      expect(onOpenPage).toHaveBeenCalledWith("pg005")
+
+      fireEvent.click(within(group).getByRole("button", { name: "Show fewer" }))
+      expect(lines(group)).toHaveLength(3)
+    })
+
+    it("a group of three or fewer shows every page, with nothing to open", () => {
+      const { row } = show(read(assessment([split(1), split(2), split(3)], { pages } as never)))
+      expect(lines(row("raster-overlay-split"))).toHaveLength(3)
+      expect(row("raster-overlay-split").querySelector("[data-source-finding-pages]")?.textContent).toBe("3 pages")
+      expect(within(row("raster-overlay-split")).queryByRole("button", { name: /Show all/ })).toBeNull()
+    })
+
+    it("the count is of pages, not of findings", () => {
+      const { row } = show(read(assessment([
+        split(1, { pageIds: ["pg001", "pg002"] }), split(2, { pageIds: ["pg002", "pg003"] }),
+      ], { pages } as never)))
+      expect(row("raster-overlay-split").querySelector("[data-source-finding-pages]")?.textContent).toBe("3 pages")
+      expect(lines(row("raster-overlay-split"))).toHaveLength(2)
+    })
+
+    it("a single finding keeps its own sentence and its page links", () => {
+      const { row } = show(read(assessment([split(4)], { pages } as never)))
+      const item = row("raster-overlay-split")
+      expect(item.querySelector("[data-source-description]")?.textContent).toContain("4 small images lie on larger ones on this page.")
+      expect(lines(item)).toEqual([])
+      expect(item.querySelector("[data-source-finding-pages]")).toBeNull()
+      expect(within(item).getByRole("button", { name: "Page 4" })).toBeTruthy()
+    })
+
+    it("findings with another severity or another recommendation stay in rows of their own", () => {
+      const { rows } = show(read(assessment([
+        split(1), split(2), split(3, { severity: "info" }), split(4, { recommendation: { type: "action", action: "figure-cleanup" } }),
+      ], { pages } as never)))
+      expect(rows().map((item) => [item.dataset.sourceFinding, lines(item).length])).toEqual([
+        ["raster-overlay-split", 2], ["raster-overlay-split", 0], ["raster-overlay-split", 0],
+      ])
+    })
+
+    it("a figure-cleanup group opens the first page of the group", () => {
+      const cleanup_ = { type: "action", action: "figure-cleanup" } as const
+      const { row } = show(read(assessment([
+        split(2, { recommendation: cleanup_, evidence: [{ pageId: "pg002", imageId: "pg002_im001" }] }),
+        split(3, { recommendation: cleanup_, evidence: [{ pageId: "pg003", imageId: "pg003_im001" }] }),
+      ], { pages } as never)))
+      fireEvent.click(within(row("raster-overlay-split")).getByRole("button", { name: "Open Page 2" }))
+      expect(onOpenPage).toHaveBeenCalledWith("pg002")
+    })
   })
 
   it("lists the most severe findings first", () => {

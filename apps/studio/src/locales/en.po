@@ -848,6 +848,9 @@ msgstr "{pageCount, plural, one {# page · read} other {# pages · read}}"
 msgid "{pageCount, plural, one {# page · reading} other {# pages · reading}}"
 msgstr "{pageCount, plural, one {# page · reading} other {# pages · reading}}"
 
+msgid "{pageCount, plural, one {# page} other {# pages}}"
+msgstr "{pageCount, plural, one {# page} other {# pages}}"
+
 msgid "{pageCount, plural, one {The only page is selected.} other {All # pages are selected.}}"
 msgstr "{pageCount, plural, one {The only page is selected.} other {All # pages are selected.}}"
 
@@ -9589,6 +9592,21 @@ msgstr "On these pages a page of words faces a page of picture, as one opening. 
 msgid "On these pages a picture carries on over the fold onto the facing page. Joined, each pair becomes one wide screen and the picture stays whole; on its own, each half would be a separate screen."
 msgstr "On these pages a picture carries on over the fold onto the facing page. Joined, each pair becomes one wide screen and the picture stays whole; on its own, each half would be a separate screen."
 
+msgid "On these pages images are partly covered by other content. The extracted images also show the covered parts."
+msgstr "On these pages images are partly covered by other content. The extracted images also show the covered parts."
+
+msgid "On these pages images or figures could not be extracted and are missing."
+msgstr "On these pages images or figures could not be extracted and are missing."
+
+msgid "On these pages images that lie under drawn figures are not part of the figures, so the figures may show gaps."
+msgstr "On these pages images that lie under drawn figures are not part of the figures, so the figures may show gaps."
+
+msgid "On these pages several images fit together into a larger picture. They are extracted as separate pieces."
+msgstr "On these pages several images fit together into a larger picture. They are extracted as separate pieces."
+
+msgid "On these pages small images lie on larger ones. They are extracted as separate images."
+msgstr "On these pages small images lie on larger ones. They are extracted as separate images."
+
 msgid "On v{currentVersion} · latest is v{latestVersion}"
 msgstr "On v{currentVersion} · latest is v{latestVersion}"
 
@@ -13087,6 +13105,7 @@ msgstr "Show AI edit history"
 msgid "Show all"
 msgstr "Show all"
 
+#. placeholder {0}: group.findings.length
 #. placeholder {0}: pages.length
 msgid "Show all {0}"
 msgstr "Show all {0}"
@@ -13311,6 +13330,9 @@ msgstr "Software update"
 
 msgid "Software update status"
 msgstr "Software update status"
+
+msgid "Some characters on these pages cannot be read as text. Words may be missing or wrong."
+msgstr "Some characters on these pages cannot be read as text. Words may be missing or wrong."
 
 msgid "Some checks could not run on every page, so a problem of these kinds may be missing below:"
 msgstr "Some checks could not run on every page, so a problem of these kinds may be missing below:"
@@ -14924,14 +14946,26 @@ msgstr "These features improve access for people with disabilities. Running them
 msgid "These keys are shared with Settings → AI providers and apply to every book."
 msgstr "These keys are shared with Settings → AI providers and apply to every book."
 
+msgid "These pages are blank."
+msgstr "These pages are blank."
+
 msgid "These pages come from an imported ADT export. Edit them here; regenerating Storyboard is off so it can’t overwrite them."
 msgstr "These pages come from an imported ADT export. Edit them here; regenerating Storyboard is off so it can’t overwrite them."
 
 msgid "These pages have controls a learner can use. Tell ADT Studio what each one is."
 msgstr "These pages have controls a learner can use. Tell ADT Studio what each one is."
 
+msgid "These pages have invisible characters. On a scanned page this is usually text from automatic recognition (OCR), which can contain errors."
+msgstr "These pages have invisible characters. On a scanned page this is usually text from automatic recognition (OCR), which can contain errors."
+
 msgid "These pages have no embedded text layer, but the Sectioning step recovered text from the page images — so this PDF looks scanned or image-based. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."
 msgstr "These pages have no embedded text layer, but the Sectioning step recovered text from the page images — so this PDF looks scanned or image-based. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."
+
+msgid "These pages have very many drawing shapes or images. Their figures may be extracted slowly or incompletely."
+msgstr "These pages have very many drawing shapes or images. Their figures may be extracted slowly or incompletely."
+
+msgid "These pages show content, but the PDF holds no text for it. They may be scans, or their text may be drawn as shapes."
+msgstr "These pages show content, but the PDF holds no text for it. They may be scans, or their text may be drawn as shapes."
 
 msgid "These pages were extracted one at a time. If an illustration runs across two facing pages, merge those pairs so they're kept together."
 msgstr "These pages were extracted one at a time. If an illustration runs across two facing pages, merge those pairs so they're kept together."

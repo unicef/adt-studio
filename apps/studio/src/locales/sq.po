@@ -850,6 +850,9 @@ msgstr "{pageCount, plural, one {# faqe · e lexuar} other {# faqe · të lexuar
 msgid "{pageCount, plural, one {# page · reading} other {# pages · reading}}"
 msgstr "{pageCount, plural, one {# faqe · po lexohet} other {# faqe · po lexohen}}"
 
+msgid "{pageCount, plural, one {# page} other {# pages}}"
+msgstr "{pageCount, plural, one {# faqe} other {# faqe}}"
+
 msgid "{pageCount, plural, one {The only page is selected.} other {All # pages are selected.}}"
 msgstr "{pageCount, plural, one {Faqja e vetme është e zgjedhur.} other {Të # faqet janë të zgjedhura.}}"
 
@@ -9591,6 +9594,21 @@ msgstr "Në këto faqe, një faqe me tekst qëndron përballë një faqeje me fi
 msgid "On these pages a picture carries on over the fold onto the facing page. Joined, each pair becomes one wide screen and the picture stays whole; on its own, each half would be a separate screen."
 msgstr "Në këto faqe, një figurë vazhdon përtej palosjes në faqen përballë. Të bashkuara, çdo çift bëhet një ekran i gjerë dhe figura mbetet e plotë; veçmas, çdo gjysmë do të ishte një ekran tjetër."
 
+msgid "On these pages images are partly covered by other content. The extracted images also show the covered parts."
+msgstr "Në këto faqe ka imazhe pjesërisht të mbuluara nga përmbajtje tjetër. Imazhet e nxjerra tregojnë edhe pjesët e mbuluara."
+
+msgid "On these pages images or figures could not be extracted and are missing."
+msgstr "Në këto faqe, imazhe ose figura nuk mundën të nxirreshin dhe mungojnë."
+
+msgid "On these pages images that lie under drawn figures are not part of the figures, so the figures may show gaps."
+msgstr "Në këto faqe, imazhe që ndodhen nën figura të vizatuara nuk janë pjesë e figurave, ndaj figurat mund të kenë boshllëqe."
+
+msgid "On these pages several images fit together into a larger picture. They are extracted as separate pieces."
+msgstr "Në këto faqe, disa imazhe bashkohen në një pamje më të madhe. Nxirren si pjesë të veçanta."
+
+msgid "On these pages small images lie on larger ones. They are extracted as separate images."
+msgstr "Në këto faqe, imazhe të vogla ndodhen mbi më të mëdha. Ato nxirren si imazhe të veçanta."
+
 msgid "On v{currentVersion} · latest is v{latestVersion}"
 msgstr "Në v{currentVersion} · më i fundit është v{latestVersion}"
 
@@ -13089,6 +13107,7 @@ msgstr "Shfaq historikun e redaktimeve të AI"
 msgid "Show all"
 msgstr "Shfaq të gjitha"
 
+#. placeholder {0}: group.findings.length
 #. placeholder {0}: pages.length
 msgid "Show all {0}"
 msgstr "Shfaq të gjitha {0}"
@@ -13313,6 +13332,9 @@ msgstr "Përditësim softueri"
 
 msgid "Software update status"
 msgstr "Gjendja e përditësimit të softuerit"
+
+msgid "Some characters on these pages cannot be read as text. Words may be missing or wrong."
+msgstr "Disa karaktere në këto faqe nuk mund të lexohen si tekst. Mund të mungojnë fjalë ose të jenë të gabuara."
 
 msgid "Some checks could not run on every page, so a problem of these kinds may be missing below:"
 msgstr "Disa kontrolle nuk mundën të kryheshin në çdo faqe, prandaj më poshtë mund të mungojë ndonjë problem i këtyre llojeve:"
@@ -14926,14 +14948,26 @@ msgstr "Këto veçori përmirësojnë aksesin për personat me aftësi të kufiz
 msgid "These keys are shared with Settings → AI providers and apply to every book."
 msgstr "Këta çelësa ndahen me Cilësime → Ofruesit e AI dhe vlejnë për çdo libër."
 
+msgid "These pages are blank."
+msgstr "Këto faqe janë bosh."
+
 msgid "These pages come from an imported ADT export. Edit them here; regenerating Storyboard is off so it can’t overwrite them."
 msgstr "Këto faqe vijnë nga një eksport ADT i importuar. Redaktojini këtu; rigjenerimi i Storyboard-it është i çaktivizuar që të mos i mbishkruajë."
 
 msgid "These pages have controls a learner can use. Tell ADT Studio what each one is."
 msgstr "Këto faqe kanë kontrolle që nxënësi mund t’i përdorë. Tregojini ADT Studio çfarë është secila."
 
+msgid "These pages have invisible characters. On a scanned page this is usually text from automatic recognition (OCR), which can contain errors."
+msgstr "Këto faqe kanë karaktere të padukshme. Në një faqe të skanuar zakonisht është tekst nga njohja automatike (OCR), që mund të ketë gabime."
+
 msgid "These pages have no embedded text layer, but the Sectioning step recovered text from the page images — so this PDF looks scanned or image-based. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."
 msgstr "Këto faqe nuk kanë shtresë teksti të integruar, por hapi i Seksionimit rikuperoi tekst nga imazhet e faqeve — pra ky PDF duket i skanuar ose i bazuar në imazhe. Procesi ende mund të punojë me tekstin e rikuperuar, por për përmbledhje, metadata dhe përkthime më të mira, provoni të siguroni një version të këtij PDF-je të bazuar në tekst (me një shtresë teksti reale) në vend të një kopjeje të skanuar."
+
+msgid "These pages have very many drawing shapes or images. Their figures may be extracted slowly or incompletely."
+msgstr "Këto faqe kanë shumë forma vizatimi ose imazhe. Figurat e tyre mund të nxirren ngadalë ose jo plotësisht."
+
+msgid "These pages show content, but the PDF holds no text for it. They may be scans, or their text may be drawn as shapes."
+msgstr "Këto faqe shfaqin përmbajtje, por PDF-ja nuk ka tekst për to. Mund të jenë skanime, ose teksti i tyre mund të jetë vizatuar si forma."
 
 msgid "These pages were extracted one at a time. If an illustration runs across two facing pages, merge those pairs so they're kept together."
 msgstr "Këto faqe u ekstraktuan një nga një. Nëse një ilustrim shtrihet në dy faqe përballë, bashkoni ato çifte që të mbahen së bashku."

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
-import type { SourceAssessment } from "@adt/types"
+import type { SourceAssessment, SourceFinding, SourceRecommendation } from "@adt/types"
 import type { SourceAssessmentResponse } from "@/api/client"
 import type { ExtractRerunStatus } from "@adt/types"
-import { bySeverity, settingNote, sourcePanelState, sourceSidebarMark } from "./source-assessment-view"
+import { bySeverity, groupFindings, settingNote, sourcePanelState, sourceSidebarMark } from "./source-assessment-view"
 
 const assessment = (summary: Partial<SourceAssessment["summary"]> = {}): SourceAssessment => ({
   summary: { counts: { info: 4, warning: 2, critical: 1 }, coverage: "complete", incompletePages: 0, ...summary },
@@ -66,6 +66,62 @@ describe("severity order", () => {
     ] as const
     expect(bySeverity(findings).map((finding) => finding.id)).toEqual(["b", "d", "c", "f", "a", "e"])
     expect(findings.map((finding) => finding.id)).toEqual(["a", "b", "c", "d", "e", "f"])
+  })
+})
+
+describe("groupFindings", () => {
+  const NONE: SourceRecommendation = { type: "action", action: "none" }
+  const AUTO: SourceRecommendation = { type: "setting", key: "figure_extraction_mode", value: "auto" }
+  const CLEANUP: SourceRecommendation = { type: "action", action: "figure-cleanup" }
+  const finding = (id: string, kind: SourceFinding["kind"], severity: SourceFinding["severity"], pageIds: string[], recommendation = NONE): SourceFinding =>
+    ({ id, kind, severity, pageIds, params: {}, evidence: [], recommendation })
+  const shape = (findings: SourceFinding[]) => groupFindings(findings).map((group) => [group.kind, group.findings.map((item) => item.id), group.pageIds])
+
+  it("AC-14: findings of one kind, severity and recommendation make one group, with every page they name", () => {
+    expect(shape([
+      finding("a", "raster-overlay-split", "warning", ["pg001"], AUTO),
+      finding("b", "figure-render-holes", "warning", ["pg001"], AUTO),
+      finding("c", "raster-overlay-split", "warning", ["pg006"], AUTO),
+      finding("d", "text-layer-empty", "critical", ["pg001", "pg004"]),
+      finding("e", "raster-overlay-split", "warning", ["pg007"], AUTO),
+    ])).toEqual([
+      // Most severe first; groups of one severity in the order of their first finding.
+      ["text-layer-empty", ["d"], ["pg001", "pg004"]],
+      ["raster-overlay-split", ["a", "c", "e"], ["pg001", "pg006", "pg007"]],
+      ["figure-render-holes", ["b"], ["pg001"]],
+    ])
+  })
+
+  it("keeps findings apart when the severity or the recommendation differs", () => {
+    const groups = groupFindings([
+      finding("a", "raster-overlay-split", "warning", ["pg001"], AUTO),
+      finding("b", "raster-overlay-split", "warning", ["pg002"], CLEANUP),
+      finding("c", "raster-overlay-split", "info", ["pg003"], AUTO),
+      finding("d", "raster-overlay-split", "warning", ["pg004"], { type: "setting", key: "figure_extraction_mode", value: "auto" }),
+    ])
+    expect(groups.map((group) => [group.severity, group.recommendation, group.findings.map((item) => item.id)])).toEqual([
+      ["warning", AUTO, ["a", "d"]],
+      ["warning", CLEANUP, ["b"]],
+      ["info", AUTO, ["c"]],
+    ])
+    expect(new Set(groups.map((group) => group.key)).size).toBe(3)
+  })
+
+  it("names a page once when two findings of a group name it", () => {
+    const [group] = groupFindings([
+      finding("a", "low-resolution-raster", "info", ["pg002", "pg003"]),
+      finding("b", "low-resolution-raster", "info", ["pg003", "pg001"]),
+    ])
+    expect(group.pageIds).toEqual(["pg002", "pg003", "pg001"])
+  })
+
+  it("names a page once when one finding names it twice", () => {
+    const [group] = groupFindings([finding("a", "low-resolution-raster", "info", ["pg002", "pg002", "pg004"])])
+    expect(group.pageIds).toEqual(["pg002", "pg004"])
+  })
+
+  it("is empty for no findings", () => {
+    expect(groupFindings([])).toEqual([])
   })
 })
 

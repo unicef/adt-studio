@@ -9,7 +9,7 @@ import { useBook } from "@/hooks/use-books"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useReassessSource, useSourceAssessment } from "@/hooks/use-source-assessment"
 import { describeSourceFinding } from "@/lib/source-assessment-messages"
-import { bySeverity, sourcePanelState } from "@/lib/source-assessment-view"
+import { groupFindings, sourcePanelState } from "@/lib/source-assessment-view"
 import { SourceFindingRow } from "./SourceFindingRow"
 
 const READINESS_TONE: Record<SourceReadiness, string> = {
@@ -239,11 +239,11 @@ function Assessed({
         <p className="text-xs text-muted-foreground"><Trans>The assessment found nothing to report.</Trans></p>
       ) : (
         <ul className="flex flex-col gap-2">
-          {bySeverity(findings).map((finding) => (
+          {groupFindings(findings).map((group) => (
             <SourceFindingRow
-              key={finding.id}
+              key={group.key}
               bookLabel={bookLabel}
-              finding={finding}
+              group={group}
               confirmedBySectioning={confirmedNoTextPages}
               extractRerun={extractRerun}
               isPart={isPart}

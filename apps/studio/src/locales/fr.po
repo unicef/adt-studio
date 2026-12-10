@@ -850,6 +850,9 @@ msgstr "{pageCount, plural, one {# page · lue} other {# pages · lues}}"
 msgid "{pageCount, plural, one {# page · reading} other {# pages · reading}}"
 msgstr "{pageCount, plural, one {# page · lecture en cours} other {# pages · lecture en cours}}"
 
+msgid "{pageCount, plural, one {# page} other {# pages}}"
+msgstr "{pageCount, plural, one {# page} other {# pages}}"
+
 msgid "{pageCount, plural, one {The only page is selected.} other {All # pages are selected.}}"
 msgstr "{pageCount, plural, one {La seule page est sélectionnée.} other {Les # pages sont sélectionnées.}}"
 
@@ -9591,6 +9594,21 @@ msgstr "Sur ces pages, une page de texte fait face à une page d'image, comme un
 msgid "On these pages a picture carries on over the fold onto the facing page. Joined, each pair becomes one wide screen and the picture stays whole; on its own, each half would be a separate screen."
 msgstr "Sur ces pages, une image continue au-delà de la pliure sur la page d'en face. Réunies, chaque paire devient un écran large et l'image reste entière ; séparées, chaque moitié serait un autre écran."
 
+msgid "On these pages images are partly covered by other content. The extracted images also show the covered parts."
+msgstr "Sur ces pages, des images sont en partie recouvertes par un autre contenu. Les images extraites montrent aussi les parties recouvertes."
+
+msgid "On these pages images or figures could not be extracted and are missing."
+msgstr "Sur ces pages, des images ou des figures n'ont pas pu être extraites et manquent."
+
+msgid "On these pages images that lie under drawn figures are not part of the figures, so the figures may show gaps."
+msgstr "Sur ces pages, des images placées sous des figures dessinées ne font pas partie des figures ; les figures peuvent donc présenter des vides."
+
+msgid "On these pages several images fit together into a larger picture. They are extracted as separate pieces."
+msgstr "Sur ces pages, plusieurs images s'assemblent en une image plus grande. Elles sont extraites comme des morceaux séparés."
+
+msgid "On these pages small images lie on larger ones. They are extracted as separate images."
+msgstr "Sur ces pages, de petites images sont posées sur de plus grandes. Elles sont extraites comme des images séparées."
+
 msgid "On v{currentVersion} · latest is v{latestVersion}"
 msgstr "Sur v{currentVersion} · la dernière est v{latestVersion}"
 
@@ -13089,6 +13107,7 @@ msgstr "Afficher l'historique des modifications IA"
 msgid "Show all"
 msgstr "Afficher tout"
 
+#. placeholder {0}: group.findings.length
 #. placeholder {0}: pages.length
 msgid "Show all {0}"
 msgstr "Afficher tout {0}"
@@ -13313,6 +13332,9 @@ msgstr "Mise à jour logicielle"
 
 msgid "Software update status"
 msgstr "Statut de la mise à jour logicielle"
+
+msgid "Some characters on these pages cannot be read as text. Words may be missing or wrong."
+msgstr "Certains caractères de ces pages ne peuvent pas être lus comme du texte. Des mots peuvent manquer ou être erronés."
 
 msgid "Some checks could not run on every page, so a problem of these kinds may be missing below:"
 msgstr "Certaines vérifications n'ont pas pu être effectuées sur toutes les pages ; un problème de ces types peut donc manquer ci-dessous :"
@@ -14926,14 +14948,26 @@ msgstr "Ces fonctionnalités améliorent l'accès pour les personnes handicapée
 msgid "These keys are shared with Settings → AI providers and apply to every book."
 msgstr "Ces clés sont partagées avec Paramètres → Fournisseurs IA et s'appliquent à tous les livres."
 
+msgid "These pages are blank."
+msgstr "Ces pages sont blanches."
+
 msgid "These pages come from an imported ADT export. Edit them here; regenerating Storyboard is off so it can’t overwrite them."
 msgstr "Ces pages proviennent d’un export ADT importé. Modifiez-les ici ; la régénération du Storyboard est désactivée pour qu’elle ne puisse pas les écraser."
 
 msgid "These pages have controls a learner can use. Tell ADT Studio what each one is."
 msgstr "Ces pages contiennent des contrôles que l’apprenant peut utiliser. Indiquez à ADT Studio ce qu’est chacune."
 
+msgid "These pages have invisible characters. On a scanned page this is usually text from automatic recognition (OCR), which can contain errors."
+msgstr "Ces pages contiennent des caractères invisibles. Sur une page numérisée, il s'agit en général de texte issu de la reconnaissance automatique (OCR), qui peut contenir des erreurs."
+
 msgid "These pages have no embedded text layer, but the Sectioning step recovered text from the page images — so this PDF looks scanned or image-based. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."
 msgstr "Ces pages n'ont pas de couche de texte intégrée, mais l'étape de Sectionnement a récupéré du texte à partir des images des pages — ce PDF semble donc numérisé ou basé sur des images. Le pipeline peut toujours fonctionner à partir du texte récupéré, mais pour de meilleurs résumés, métadonnées et traductions, essayez d'obtenir une version de ce PDF basée sur du texte (avec une vraie couche de texte) plutôt qu'une copie numérisée."
+
+msgid "These pages have very many drawing shapes or images. Their figures may be extracted slowly or incompletely."
+msgstr "Ces pages contiennent un très grand nombre de tracés ou d'images. Leurs figures peuvent être extraites lentement ou de façon incomplète."
+
+msgid "These pages show content, but the PDF holds no text for it. They may be scans, or their text may be drawn as shapes."
+msgstr "Ces pages affichent du contenu, mais le PDF ne contient aucun texte pour elles. Il peut s'agir de numérisations, ou leur texte peut être dessiné sous forme de tracés."
 
 msgid "These pages were extracted one at a time. If an illustration runs across two facing pages, merge those pairs so they're kept together."
 msgstr "Ces pages ont été extraites une à une. Si une illustration s'étend sur deux pages en vis-à-vis, fusionnez ces paires pour qu'elles soient conservées ensemble."

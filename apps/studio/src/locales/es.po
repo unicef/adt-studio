@@ -848,6 +848,9 @@ msgstr "{pageCount, plural, one {# página · leída} other {# páginas · leíd
 msgid "{pageCount, plural, one {# page · reading} other {# pages · reading}}"
 msgstr "{pageCount, plural, one {# página · leyendo} other {# páginas · leyendo}}"
 
+msgid "{pageCount, plural, one {# page} other {# pages}}"
+msgstr "{pageCount, plural, one {# página} other {# páginas}}"
+
 msgid "{pageCount, plural, one {The only page is selected.} other {All # pages are selected.}}"
 msgstr "{pageCount, plural, one {La única página está seleccionada.} other {Las # páginas están seleccionadas.}}"
 
@@ -9589,6 +9592,21 @@ msgstr "En estas páginas, una página de texto está frente a una página de im
 msgid "On these pages a picture carries on over the fold onto the facing page. Joined, each pair becomes one wide screen and the picture stays whole; on its own, each half would be a separate screen."
 msgstr "En estas páginas, una imagen continúa sobre el pliegue hasta la página de enfrente. Al unirlas, cada par será una pantalla ancha y la imagen queda entera; por separado, cada mitad sería otra pantalla."
 
+msgid "On these pages images are partly covered by other content. The extracted images also show the covered parts."
+msgstr "En estas páginas hay imágenes parcialmente cubiertas por otro contenido. Las imágenes extraídas muestran también las partes cubiertas."
+
+msgid "On these pages images or figures could not be extracted and are missing."
+msgstr "En estas páginas no se pudieron extraer imágenes o figuras, y faltan."
+
+msgid "On these pages images that lie under drawn figures are not part of the figures, so the figures may show gaps."
+msgstr "En estas páginas hay imágenes situadas bajo figuras dibujadas que no forman parte de las figuras, por lo que las figuras pueden mostrar huecos."
+
+msgid "On these pages several images fit together into a larger picture. They are extracted as separate pieces."
+msgstr "En estas páginas varias imágenes encajan entre sí para formar una imagen mayor. Se extraen como piezas separadas."
+
+msgid "On these pages small images lie on larger ones. They are extracted as separate images."
+msgstr "En estas páginas hay imágenes pequeñas sobre otras más grandes. Se extraen como imágenes separadas."
+
 msgid "On v{currentVersion} · latest is v{latestVersion}"
 msgstr "En v{currentVersion} · la última es v{latestVersion}"
 
@@ -13087,6 +13105,7 @@ msgstr "Mostrar historial de edición con IA"
 msgid "Show all"
 msgstr "Mostrar todas"
 
+#. placeholder {0}: group.findings.length
 #. placeholder {0}: pages.length
 msgid "Show all {0}"
 msgstr "Mostrar todos los {0}"
@@ -13311,6 +13330,9 @@ msgstr "Actualización de software"
 
 msgid "Software update status"
 msgstr "Estado de la actualización de software"
+
+msgid "Some characters on these pages cannot be read as text. Words may be missing or wrong."
+msgstr "Algunos caracteres de estas páginas no pueden leerse como texto. Puede haber palabras que falten o estén mal."
 
 msgid "Some checks could not run on every page, so a problem of these kinds may be missing below:"
 msgstr "Algunas comprobaciones no pudieron ejecutarse en todas las páginas, así que abajo puede faltar algún problema de estos tipos:"
@@ -14924,14 +14946,26 @@ msgstr "Estas funciones mejoran el acceso para personas con discapacidades. Ejec
 msgid "These keys are shared with Settings → AI providers and apply to every book."
 msgstr "Estas claves se comparten con Configuración → Proveedores de IA y se aplican a todos los libros."
 
+msgid "These pages are blank."
+msgstr "Estas páginas están en blanco."
+
 msgid "These pages come from an imported ADT export. Edit them here; regenerating Storyboard is off so it can’t overwrite them."
 msgstr "Estas páginas provienen de una exportación ADT importada. Edítalas aquí; la regeneración de Storyboard está desactivada para que no pueda sobrescribirlas."
 
 msgid "These pages have controls a learner can use. Tell ADT Studio what each one is."
 msgstr "Estas páginas tienen controles que el estudiante puede usar. Indica a ADT Studio qué es cada una."
 
+msgid "These pages have invisible characters. On a scanned page this is usually text from automatic recognition (OCR), which can contain errors."
+msgstr "Estas páginas tienen caracteres invisibles. En una página escaneada suele ser texto de reconocimiento automático (OCR), que puede contener errores."
+
 msgid "These pages have no embedded text layer, but the Sectioning step recovered text from the page images — so this PDF looks scanned or image-based. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."
 msgstr "Estas páginas no tienen capa de texto incrustado, pero el paso de Seccionamiento recuperó texto a partir de las imágenes de las páginas, por lo que este PDF parece escaneado o basado en imágenes. La canalización aún puede funcionar con el texto recuperado, pero para obtener mejores resúmenes, metadatos y traducciones, intenta conseguir una versión de este PDF basada en texto (con una capa de texto real) en lugar de una copia escaneada."
+
+msgid "These pages have very many drawing shapes or images. Their figures may be extracted slowly or incompletely."
+msgstr "Estas páginas tienen muchísimas formas de dibujo o imágenes. Sus figuras pueden extraerse lentamente o de forma incompleta."
+
+msgid "These pages show content, but the PDF holds no text for it. They may be scans, or their text may be drawn as shapes."
+msgstr "Estas páginas muestran contenido, pero el PDF no contiene texto para ellas. Pueden ser escaneos, o su texto puede estar dibujado como formas."
 
 msgid "These pages were extracted one at a time. If an illustration runs across two facing pages, merge those pairs so they're kept together."
 msgstr "Estas páginas fueron extraídas una a la vez. Si una ilustración abarca dos páginas enfrentadas, fusiona esos pares para que se mantengan juntos."

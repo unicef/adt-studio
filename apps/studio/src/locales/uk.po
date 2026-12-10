@@ -849,6 +849,9 @@ msgstr "{pageCount, plural, one {# сторінка · прочитано} few {
 msgid "{pageCount, plural, one {# page · reading} other {# pages · reading}}"
 msgstr "{pageCount, plural, one {# сторінка · читаю} few {# сторінки · читаю} many {# сторінок · читаю} other {# сторінки · читаю}}"
 
+msgid "{pageCount, plural, one {# page} other {# pages}}"
+msgstr "{pageCount, plural, one {# сторінка} few {# сторінки} many {# сторінок} other {# сторінки}}"
+
 msgid "{pageCount, plural, one {The only page is selected.} other {All # pages are selected.}}"
 msgstr "{pageCount, plural, =1 {Вибрано єдину сторінку.} one {Вибрано всі сторінки: #.} few {Вибрано всі # сторінки.} many {Вибрано всі # сторінок.} other {Вибрано всі сторінки: #.}}"
 
@@ -9590,6 +9593,21 @@ msgstr "Тут сторінка з текстом розміщена навпр�
 msgid "On these pages a picture carries on over the fold onto the facing page. Joined, each pair becomes one wide screen and the picture stays whole; on its own, each half would be a separate screen."
 msgstr "На цих сторінках зображення переходить через згин на сусідню сторінку. Якщо їх об'єднати, кожна пара стане одним широким екраном, а зображення залишиться цілим; окремо кожна половина була б на своєму екрані."
 
+msgid "On these pages images are partly covered by other content. The extracted images also show the covered parts."
+msgstr "На цих сторінках є зображення, частково закриті іншим вмістом. Видобуті зображення показують і закриті частини."
+
+msgid "On these pages images or figures could not be extracted and are missing."
+msgstr "На цих сторінках не вдалося видобути зображення або рисунки, і їх бракує."
+
+msgid "On these pages images that lie under drawn figures are not part of the figures, so the figures may show gaps."
+msgstr "На цих сторінках зображення під намальованими рисунками не входять до рисунків, тож у рисунках можуть бути прогалини."
+
+msgid "On these pages several images fit together into a larger picture. They are extracted as separate pieces."
+msgstr "На цих сторінках кілька зображень складаються в один більший малюнок. Їх видобуто як окремі частини."
+
+msgid "On these pages small images lie on larger ones. They are extracted as separate images."
+msgstr "На цих сторінках малі зображення лежать на більших. Їх видобуто як окремі зображення."
+
 msgid "On v{currentVersion} · latest is v{latestVersion}"
 msgstr "Зараз v{currentVersion} · найновіша — v{latestVersion}"
 
@@ -13088,6 +13106,7 @@ msgstr "Показати історію редагувань з ШІ"
 msgid "Show all"
 msgstr "Показати всі"
 
+#. placeholder {0}: group.findings.length
 #. placeholder {0}: pages.length
 msgid "Show all {0}"
 msgstr "Показати всі ({0})"
@@ -13312,6 +13331,9 @@ msgstr "Оновлення застосунку"
 
 msgid "Software update status"
 msgstr "Стан оновлення застосунку"
+
+msgid "Some characters on these pages cannot be read as text. Words may be missing or wrong."
+msgstr "Деякі символи на цих сторінках не можна прочитати як текст. Слова можуть бути пропущені або хибні."
 
 msgid "Some checks could not run on every page, so a problem of these kinds may be missing below:"
 msgstr "Деякі перевірки не вдалося виконати на всіх сторінках, тому нижче може бракувати проблем таких типів:"
@@ -14925,14 +14947,26 @@ msgstr "Ці функції покращують доступ для людей 
 msgid "These keys are shared with Settings → AI providers and apply to every book."
 msgstr "Ці ключі спільні з розділом «Налаштування → Постачальники ШІ» й застосовуються до всіх книг."
 
+msgid "These pages are blank."
+msgstr "Ці сторінки порожні."
+
 msgid "These pages come from an imported ADT export. Edit them here; regenerating Storyboard is off so it can’t overwrite them."
 msgstr "Ці сторінки взято з імпортованого експорту ADT. Редагуйте їх тут; повторне генерування розкадрування вимкнено, щоб воно не перезаписало їх."
 
 msgid "These pages have controls a learner can use. Tell ADT Studio what each one is."
 msgstr "На цих сторінках є елементи керування, якими може користуватися учень. Підкажіть ADT Studio, що це за сторінки."
 
+msgid "These pages have invisible characters. On a scanned page this is usually text from automatic recognition (OCR), which can contain errors."
+msgstr "На цих сторінках є невидимі символи. На сканованій сторінці це зазвичай текст автоматичного розпізнавання (OCR), який може містити помилки."
+
 msgid "These pages have no embedded text layer, but the Sectioning step recovered text from the page images — so this PDF looks scanned or image-based. The pipeline can still work from the recovered text, but for better summaries, metadata, and translations, try to obtain a text-based version of this PDF (one with a real text layer) rather than a scanned copy."
 msgstr "Ці сторінки не мають вбудованого текстового шару, але на етапі «Поділ на секції» текст відновлено із зображень сторінок — тож цей PDF, схоже, сканований або складається із зображень. Конвеєр може працювати й з відновленим текстом, але щоб отримати кращі короткі виклади, метадані та переклади, спробуйте знайти текстову версію цього PDF (зі справжнім текстовим шаром), а не скановану копію."
+
+msgid "These pages have very many drawing shapes or images. Their figures may be extracted slowly or incompletely."
+msgstr "На цих сторінках дуже багато фігур або зображень. Їхні рисунки можуть видобуватися повільно або неповністю."
+
+msgid "These pages show content, but the PDF holds no text for it. They may be scans, or their text may be drawn as shapes."
+msgstr "На цих сторінках є вміст, але PDF не містить для них тексту. Це можуть бути скани, або їхній текст намальовано як фігури."
 
 msgid "These pages were extracted one at a time. If an illustration runs across two facing pages, merge those pairs so they're kept together."
 msgstr "Ці сторінки видобуто по одній. Якщо ілюстрація займає обидві сторінки розвороту, об'єднайте такі пари, щоб вони залишалися разом."
