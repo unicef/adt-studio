@@ -136,9 +136,10 @@ export function PageByPageHeader<T extends string>({ slug, title, count, picker,
             {title}
           </h1>
           {count === undefined ? (
-            <span aria-hidden className="h-2.5 w-20 self-center rounded bg-muted-foreground/20 dark:bg-muted-foreground/25" />
+            <span key="count-placeholder" aria-hidden className="h-2.5 w-20 self-center rounded bg-muted-foreground/20 dark:bg-muted-foreground/25" />
           ) : (
-            <span className="text-[14px] whitespace-nowrap text-muted-foreground tabular-nums">{count}</span>
+            // Its own node: the count replaces its placeholder bar in place instead of the bar's node moving.
+            <span key="count" className="text-[14px] whitespace-nowrap text-muted-foreground tabular-nums">{count}</span>
           )}
         </div>
         {picker}
