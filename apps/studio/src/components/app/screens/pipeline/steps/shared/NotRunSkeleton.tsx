@@ -14,7 +14,7 @@ const TOY_RATIOS: Record<string, number> = { extract: 0.75, storyboard: 1.55, gl
  * side) with bars, built on the same card, column width and footer heights as `StepLandingLayout`, so
  * the real screen replaces it without anything moving.
  */
-export function NotRunSkeleton({ hex, announce = true, slug }: { hex?: string; announce?: boolean; slug?: string }) {
+export function NotRunSkeleton({ hex, announce = true, slug, canvas }: { hex?: string; announce?: boolean; slug?: string; canvas?: "grid" }) {
   const { t } = useLingui()
   const art = useVariant("nrart")
   useDockOverPicture()
@@ -25,6 +25,7 @@ export function NotRunSkeleton({ hex, announce = true, slug }: { hex?: string; a
       role={announce ? "status" : undefined}
       aria-busy
       style={{ "--landing-aside": LANDING_ASIDE } as CSSProperties}
+      data-landing-card=""
       className="relative h-full w-full overflow-hidden bg-muted"
     >
       {announce && <span className="sr-only">{t`Loading…`}</span>}
@@ -59,7 +60,24 @@ export function NotRunSkeleton({ hex, announce = true, slug }: { hex?: string; a
         </div>
         <div className="absolute top-6 bottom-6 left-(--landing-aside) z-10 w-px bg-border" />
         <div className="absolute inset-y-0 right-0 left-(--landing-aside) overflow-hidden motion-safe:animate-pulse">
-          {art === "card" ? (
+          {canvas === "grid" ? (
+            // Picked chrome loader (Extract): the page grid the results open on, in the not-run card.
+            <div className="grid grid-cols-3 content-start gap-4 px-7 pt-9 pb-[104px]">
+              {Array.from({ length: 9 }, (_, index) => (
+                <div key={index} className="flex flex-col overflow-hidden rounded-lg border bg-card">
+                  <div className="aspect-[4/3] bg-muted" />
+                  <div className="flex flex-col gap-2 border-t px-2 py-2.5">
+                    <div className="flex justify-between">
+                      <div className={`h-2 w-10 ${SKELETON_BAR}`} />
+                      <div className={`h-2 w-6 ${SKELETON_LINE}`} />
+                    </div>
+                    <div className={`h-2 w-full ${SKELETON_LINE}`} />
+                    <div className={`h-2 w-3/4 ${SKELETON_LINE}`} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : art === "card" ? (
             // The picture card and its two lines of words (the picture itself is a static file).
             <div className="absolute inset-x-0 top-0 bottom-[104px] flex flex-col items-center justify-center gap-7 px-6 pt-6">
               <div className="aspect-[680/464] max-h-[calc(100%-130px)] w-full max-w-[680px] rounded-[32px] bg-foreground/[0.05]" />

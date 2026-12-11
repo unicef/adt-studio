@@ -874,6 +874,11 @@ body:has([data-pipeline-dock="shown"]) [data-sonner-toaster][data-y-position="bo
   background-color: var(--arc-frame);
   transition: background-color 400ms ease-out;
 }
+/* Picked chrome (user, 11 Dec), light theme only: a stage with the content card (`data-step-card`, see
+   steps/shared/stepCard.ts) sits on a white frame, and the transparent top bar turns white with it. */
+:root:not(.dark) [data-chrome-panels="arc"][data-step-card] {
+  --arc-frame: #ffffff;
+}
 .dark [data-chrome-panels="arc"] {
   --arc-frame: oklch(0.17 0.004 260);
   background-image:
@@ -1034,6 +1039,183 @@ body:has([data-pipeline-dock="shown"]) [data-sonner-toaster][data-y-position="bo
     animation: none !important;
   }
 }
+
+/* All pages ↔ page view motion, lab `pagemotion` (Extract; see steps/shared/pageMotion.ts). The marks on <html>
+   are set right before the navigation: data-page-motion = a | b, data-page-motion-dir = open | back | next | prev.
+   Without them (lab "Today") the step-center rules above play. */
+@keyframes page-motion-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes page-motion-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes page-motion-rail-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes page-motion-rail-out {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes page-motion-shift-out-left {
+  to {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+@keyframes page-motion-shift-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+@keyframes page-motion-shift-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+@keyframes page-motion-shift-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+/* A · slide and resize (280 ms): the list slides in, the card edge moves, the content cross-fades. Old and new
+   fade over the same window with plus-lighter, so the panel and the card stay solid and only the content changes. */
+:root[data-page-motion="a"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-group(step-center),
+:root[data-page-motion="a"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-group(step-rail) {
+  animation-duration: 280ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+:root[data-page-motion]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-old(step-center),
+:root[data-page-motion]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-new(step-center) {
+  mix-blend-mode: plus-lighter;
+}
+:root[data-page-motion="a"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-old(step-center) {
+  animation: page-motion-fade-out 280ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+:root[data-page-motion="a"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-new(step-center) {
+  animation: page-motion-fade-in 280ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+:root[data-page-motion="a"][data-page-motion-dir="open"]::view-transition-new(step-rail) {
+  animation: page-motion-rail-in 280ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+:root[data-page-motion="a"][data-page-motion-dir="back"]::view-transition-old(step-rail) {
+  animation: page-motion-rail-out 280ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+/* B's shared picture: the card's (grid) or the page's (page view), named while the move runs (pageMotion.ts). */
+[data-page-shot][data-shared-shot],
+[data-page-shot-host][data-shared-shot] > * {
+  view-transition-name: page-shot;
+}
+
+/* B · the clicked page grows into place (360 ms open, 300 ms back); the rest fades around it. List and card edge
+   move as in A. The picture boxes fade in last. */
+:root[data-page-motion="b"][data-page-motion-dir="open"]::view-transition-group(step-center),
+:root[data-page-motion="b"][data-page-motion-dir="open"]::view-transition-group(step-rail) {
+  animation-duration: 360ms;
+  animation-timing-function: cubic-bezier(0.3, 0, 0, 1);
+}
+:root[data-page-motion="b"][data-page-motion-dir="back"]::view-transition-group(step-center),
+:root[data-page-motion="b"][data-page-motion-dir="back"]::view-transition-group(step-rail),
+:root[data-page-motion="b"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-group(page-shot) {
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.3, 0, 0, 1);
+}
+:root[data-page-motion="b"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-old(step-center) {
+  animation: page-motion-fade-out 300ms cubic-bezier(0.3, 0, 0, 1) both;
+}
+:root[data-page-motion="b"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-new(step-center) {
+  animation: page-motion-fade-in 300ms cubic-bezier(0.3, 0, 0, 1) both;
+}
+:root[data-page-motion="b"][data-page-motion-dir="open"]::view-transition-new(step-rail) {
+  animation: page-motion-rail-in 360ms cubic-bezier(0.3, 0, 0, 1) both;
+}
+:root[data-page-motion="b"][data-page-motion-dir="back"]::view-transition-old(step-rail) {
+  animation: page-motion-rail-out 300ms cubic-bezier(0.3, 0, 0, 1) both;
+}
+:root[data-page-motion="b"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-old(page-shot),
+:root[data-page-motion="b"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-new(page-shot) {
+  animation-duration: 300ms;
+  /* The card's picture and the page differ in shape: each stays whole inside the moving box. */
+  height: 100%;
+  object-fit: contain;
+}
+:root[data-page-motion="b"][data-page-motion-dir="open"] [data-page-boxes] {
+  animation: page-motion-fade-in 80ms ease-out 280ms both;
+}
+
+/* The page view's content (page-content) is named under A and B, so the card around it is the same picture before
+   and after and stays put. Opening and going back, it fades with the rest of the content. */
+:root[data-page-motion="a"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-new(page-content) {
+  animation: page-motion-fade-in 280ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+:root[data-page-motion="a"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-old(page-content) {
+  animation: page-motion-fade-out 280ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+:root[data-page-motion="b"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-new(page-content) {
+  animation: page-motion-fade-in 300ms cubic-bezier(0.3, 0, 0, 1) both;
+}
+:root[data-page-motion="b"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-old(page-content) {
+  animation: page-motion-fade-out 300ms cubic-bezier(0.3, 0, 0, 1) both;
+}
+
+/* Next / previous inside the page view (A and B, 220 ms): the old page shifts 12 px away and fades, the new one
+   comes in 12 px from the other side; the card stays. In B the page keeps its shared name and moves the same way. */
+:root[data-page-motion]:is([data-page-motion-dir="next"], [data-page-motion-dir="prev"])::view-transition-group(page-content),
+:root[data-page-motion]:is([data-page-motion-dir="next"], [data-page-motion-dir="prev"])::view-transition-group(page-shot) {
+  animation: none;
+}
+:root[data-page-motion]:is([data-page-motion-dir="next"], [data-page-motion-dir="prev"])::view-transition-group(step-rail) {
+  animation-duration: 220ms;
+}
+:root[data-page-motion][data-page-motion-dir="next"]::view-transition-old(page-content),
+:root[data-page-motion][data-page-motion-dir="next"]::view-transition-old(page-shot) {
+  animation: page-motion-shift-out-left 100ms ease-out both;
+}
+:root[data-page-motion][data-page-motion-dir="next"]::view-transition-new(page-content),
+:root[data-page-motion][data-page-motion-dir="next"]::view-transition-new(page-shot) {
+  animation: page-motion-shift-in-right 120ms ease-out 100ms both;
+}
+:root[data-page-motion][data-page-motion-dir="prev"]::view-transition-old(page-content),
+:root[data-page-motion][data-page-motion-dir="prev"]::view-transition-old(page-shot) {
+  animation: page-motion-shift-out-right 100ms ease-out both;
+}
+:root[data-page-motion][data-page-motion-dir="prev"]::view-transition-new(page-content),
+:root[data-page-motion][data-page-motion-dir="prev"]::view-transition-new(page-shot) {
+  animation: page-motion-shift-in-left 120ms ease-out 100ms both;
+}
+
+/* Reduced motion, both variants: no slide, no growing picture; a 120 ms cross-fade (100 ms page to page). */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-page-motion]::view-transition-group(*) {
+    animation: none !important;
+  }
+  :root[data-page-motion]::view-transition-old(*) {
+    animation: page-motion-fade-out 120ms linear both !important;
+  }
+  :root[data-page-motion]::view-transition-new(*) {
+    animation: page-motion-fade-in 120ms linear both !important;
+  }
+  :root[data-page-motion]:is([data-page-motion-dir="next"], [data-page-motion-dir="prev"])::view-transition-old(*) {
+    animation-duration: 100ms !important;
+  }
+  :root[data-page-motion]:is([data-page-motion-dir="next"], [data-page-motion-dir="prev"])::view-transition-new(*) {
+    animation-duration: 100ms !important;
+  }
+  :root[data-page-motion] [data-page-boxes] {
+    animation: none !important;
+  }
+}
 [data-chrome-panels="arc"] :is([data-chrome="rail"], [data-chrome="ai"]) {
   background: transparent;
 }
@@ -1067,7 +1249,12 @@ body:has([data-pipeline-dock="shown"]) [data-sonner-toaster][data-y-position="bo
   font-weight: 600;
 }
 
+/* The centre panel's own colour, for things pinned over its content (page-by-page page headers). */
+[data-chrome="center"] {
+  --chrome-center-bg: var(--background);
+}
 [data-chrome-panels="arc"] [data-chrome="center"] {
+  --chrome-center-bg: var(--accent);
   border-radius: 12px;
   background: var(--accent);
   box-shadow:
@@ -1076,6 +1263,7 @@ body:has([data-pipeline-dock="shown"]) [data-sonner-toaster][data-y-position="bo
   overflow: hidden;
 }
 .dark [data-chrome-panels="arc"] [data-chrome="center"] {
+  --chrome-center-bg: var(--background);
   background: var(--background);
   box-shadow:
     0 0 0 1px rgb(255 255 255 / 0.07),

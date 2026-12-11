@@ -33,7 +33,8 @@ export function PagePreview({
 }) {
   const { t } = useLingui()
   const frame = useRef<HTMLDivElement>(null)
-  const [state, setState] = useState<{ src: string | null; status: "loading" | "loaded" | "failed" }>({ src, status: "loading" })
+  // A picture already in the browser's cache shows at once (no fade from blank), e.g. a page warmed before it opens.
+  const [state, setState] = useState<{ src: string | null; status: "loading" | "loaded" | "failed" }>(() => ({ src, status: isCached(src) ? "loaded" : "loading" }))
   const status = state.src === src ? state.status : "loading"
 
   const pick = (event: MouseEvent<HTMLDivElement>) => {
@@ -92,4 +93,12 @@ export function PagePreview({
       )}
     </div>
   )
+}
+
+/** Whether the browser can draw this picture right away (it is in its memory cache). */
+function isCached(src: string | null): boolean {
+  if (!src || typeof Image === "undefined") return false
+  const image = new Image()
+  image.src = src
+  return image.complete && image.naturalWidth > 0
 }

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { sharedOpen, usePageMotion } from "../pageMotion"
+import { usePreparePage } from "../usePreparePage"
 import { useNavigate, useSearch } from "@tanstack/react-router"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 
@@ -34,20 +36,31 @@ export function useCheckScope({
   const scope: CheckScope = search.scope === "look" ? "look" : "all"
   const [frozen, setFrozen] = useState<string[] | null>(null)
 
+  const { mark } = usePageMotion(slug, pages)
+  const prepare = usePreparePage(label)
   const go = useCallback(
     (next: { page?: string | null; scope?: CheckScope }, replace: boolean) => {
-      void navigate({
-        to: "/pipeline/$label/$step",
-        params: { label, step: slug },
-        search: (prev) => ({
-          ...prev,
-          ...(next.page !== undefined ? { page: next.page ?? undefined } : {}),
-          ...(next.scope !== undefined ? { scope: next.scope === "look" ? ("look" as const) : undefined } : {}),
-        }),
-        replace,
-      })
+      const nav = (viewTransition: boolean) =>
+        navigate({
+          to: "/pipeline/$label/$step",
+          params: { label, step: slug },
+          search: (prev) => ({
+            ...prev,
+            ...(next.page !== undefined ? { page: next.page ?? undefined } : {}),
+            ...(next.scope !== undefined ? { scope: next.scope === "look" ? ("look" as const) : undefined } : {}),
+          }),
+          replace,
+          viewTransition,
+        })
+      // Lab `pagemotion` A / B: a page move animates (opening from the grid, the rail, entering the scope);
+      // B's open from the grid grows the clicked card (see pageMotion.ts).
+      const moves = next.page !== undefined && next.page !== pageId
+      const motion = moves ? mark(pageId, next.page ?? null) : "today"
+      const target = next.page
+      if (motion === "b" && pageId === null && target) return sharedOpen(target, () => prepare(target), () => nav(true))
+      void nav(motion !== "today")
     },
-    [navigate, label, slug],
+    [navigate, label, slug, mark, pageId, prepare],
   )
 
   // Freeze the list once the review knows the pages; drop it when the scope is left.

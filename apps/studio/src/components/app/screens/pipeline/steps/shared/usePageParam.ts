@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef } from "react"
 import { useNavigate, useSearch } from "@tanstack/react-router"
+import { usePipelineState } from "@/components/app/screens/pipeline/shared/usePipelineState"
+import { sharedBack, sharedOpen, usePageMotion } from "./pageMotion"
+import { usePreparePage } from "./usePreparePage"
 
 export interface PageParam {
   pageParam: string | null
@@ -11,27 +14,42 @@ export interface PageParam {
 export function usePageParam(label: string, slug: string, { viewTransition = true }: { viewTransition?: boolean } = {}): PageParam {
   const search = useSearch({ strict: false })
   const navigate = useNavigate()
+  const { pages } = usePipelineState(label)
+  const { mark } = usePageMotion(slug, pages)
+  const prepare = usePreparePage(label)
 
   const pageParam = typeof search.page === "string" && search.page ? search.page : null
 
   const go = useCallback(
-    (page: string | null, replace: boolean, transition = false) => {
-      void navigate({
+    (page: string | null, replace: boolean, transition = false) =>
+      navigate({
         to: "/pipeline/$label/$step",
         params: { label, step: slug },
         search: (prev) => ({ ...prev, page: page ?? undefined }),
         replace,
         viewTransition: transition,
-      })
-    },
+      }),
     [navigate, label, slug],
   )
 
   const detailOpen = pageParam !== null
   // A page panel (Old grid+ panel / split) slides in over the grid that stays: no view transition.
-  const openPage = useCallback((pageId: string) => go(pageId, false, viewTransition && !detailOpen), [go, detailOpen, viewTransition])
-  const stepPage = useCallback((pageId: string) => go(pageId, true), [go])
-  const closeDetail = useCallback(() => go(null, false, viewTransition), [go, viewTransition])
+  // Lab `pagemotion` (see pageMotion.ts): under A / B moving from page to page animates too, and B's open and back
+  // start their own transition so the shared picture can arrive first.
+  const openPage = useCallback(
+    (pageId: string) => {
+      const motion = mark(pageParam, pageId)
+      if (motion === "b" && !detailOpen && viewTransition) return sharedOpen(pageId, () => prepare(pageId), () => go(pageId, false, true))
+      void go(pageId, false, viewTransition && (!detailOpen || motion !== "today"))
+    },
+    [go, detailOpen, viewTransition, mark, pageParam, prepare],
+  )
+  const stepPage = useCallback((pageId: string) => void go(pageId, true, mark(pageParam, pageId) !== "today"), [go, mark, pageParam])
+  const closeDetail = useCallback(() => {
+    const motion = mark(pageParam, null)
+    if (motion === "b" && pageParam && viewTransition) return sharedBack(pageParam, () => go(null, false, true))
+    void go(null, false, viewTransition)
+  }, [go, viewTransition, mark, pageParam])
 
   return { pageParam, openPage, stepPage, closeDetail }
 }

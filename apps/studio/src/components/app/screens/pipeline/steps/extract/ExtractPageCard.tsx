@@ -5,6 +5,7 @@ import { plural } from "@lingui/core/macro"
 import { cn } from "@/lib/utils"
 import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb"
 import { PAGE_CARD_INTERACTIVE } from "../shared/pageCard"
+import { isSharedPage } from "../shared/pageMotion"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { CARD_SELECTED, NeedsLookTag } from "../shared/oldgrid/NeedsLookTag"
 
@@ -36,7 +37,8 @@ export const ExtractPageCard = memo(function ExtractPageCard({
   const leftOut = page.filteredImageCount ?? 0
   return (
     <div data-page-card={page.pageId} className={cn("relative flex w-full flex-col overflow-hidden rounded-xl border bg-card text-left", PAGE_CARD_INTERACTIVE, CARD_FOCUS, selected && CARD_SELECTED)}>
-      <div className="relative overflow-hidden border-b">
+      {/* Lab `pagemotion` B: the picture the page view grows out of (and back into). */}
+      <div data-page-shot={page.pageId} data-shared-shot={isSharedPage(page.pageId) || undefined} className="relative overflow-hidden border-b">
         <PageThumb
           label={label}
           pageId={page.pageId}

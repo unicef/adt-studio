@@ -10,6 +10,7 @@ import {
   stepHasRail,
   stepLoadingShape,
 } from "@/components/app/screens/pipeline/steps/shared/StepLoadingSkeleton"
+import { hasPickedChrome } from "@/components/app/screens/pipeline/steps/shared/stepCard"
 import { NotRunSkeleton } from "@/components/app/screens/pipeline/steps/shared/NotRunSkeleton"
 import { LayoutGrid } from "lucide-react"
 import { BookRunProvider, useBookRunStatus } from "@/hooks/use-book-run"
@@ -26,6 +27,7 @@ import { useCanvasViewport, useCanvasZoom } from "@/components/app/screens/pipel
 import { useVariant } from "@/components/app/lab/variants"
 import { StageRailBoot, StoryboardRailBoot } from "@/components/app/screens/pipeline/rail/RailBoot"
 import { ResultsSkeleton, hasResultsSkeleton } from "@/components/app/screens/pipeline/steps/shared/results/ResultsSkeleton"
+import { PageByPageSkeleton, hasPageByPage } from "@/components/app/screens/pipeline/steps/shared/pagebypage/PageByPageSkeleton"
 
 function Bar({ className }: { className: string }) {
   return <div className={cn(SKELETON_BAR, className)} />
@@ -164,22 +166,29 @@ function StageBootSkeleton({ hex, slug, label }: { hex: string; slug: string; la
   const results = !notRun && !pageOpen && resultsview !== "current" && hasResultsSkeleton(slug)
   const rail = !notRun && !results && stepHasRail(slug)
   // Old grid+ (Extract, Sectioning) lays out like the results frame: no rail, the column starts at the edge.
-  const oldGrid = !notRun && stepLoadingShape(slug) === "oldgrid"
+  // Picked chrome (Extract): its results boot in the not-run card with the page grid, on the white frame.
+  const picked = hasPickedChrome(slug)
+  const pickedGrid = !notRun && !pageOpen && picked && stepLoadingShape(slug) === "oldgrid"
+  const oldGrid = !notRun && !pickedGrid && stepLoadingShape(slug) === "oldgrid"
   return (
-    <div role="status" aria-busy {...chrome} className="flex h-full w-full flex-col">
+    <div role="status" aria-busy {...chrome} data-step-card={picked || undefined} className="flex h-full w-full flex-col">
       <span className="sr-only">
         <Trans>Opening the book…</Trans>
       </span>
       {/* The real top bar (its location from the path) and the real dock are on screen from the first frame;
           only the content below shows a skeleton. */}
       <StageBootLocation slug={slug} hex={hex} />
-      <div className={cn("flex min-h-0 flex-1 p-2", (results || oldGrid) && "pl-0")}>
+      <div className={cn("flex min-h-0 flex-1 p-2", oldGrid && !results && "pl-0")}>
         {rail && <StageRailBoot label={label} slug={slug} hex={hex} ratio={ratio ?? rememberedPageRatio(label)} />}
         <div data-chrome="center" className="h-full min-w-0 flex-1 overflow-hidden rounded-xl">
-          {notRun ? (
-            <NotRunSkeleton hex={hex} announce={false} slug={slug} />
+          {notRun || pickedGrid ? (
+            <NotRunSkeleton hex={hex} announce={false} slug={slug} canvas={pickedGrid ? "grid" : undefined} />
           ) : results ? (
-            <ResultsSkeleton slug={slug} hex={hex} view={resultsview === "b" ? "b" : "a"} />
+            resultsview === "page" && hasPageByPage(slug) ? (
+              <PageByPageSkeleton slug={slug} hex={hex} />
+            ) : (
+              <ResultsSkeleton slug={slug} hex={hex} view={resultsview === "b" ? "b" : "a"} />
+            )
           ) : (
             <StageContentSkeleton shape={stepLoadingShape(slug)} ratio={ratio} slug={slug} done={bootState !== "running"} />
           )}

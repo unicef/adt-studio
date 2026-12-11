@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { cn } from "@/lib/utils"
 import { useVariant } from "@/components/app/lab/variants"
 import { watchLayoutShift } from "@/components/app/lab/verify/measureLog"
+import { LANDING_CARD } from "../shared/stepCard"
 
 export interface StepLandingLayoutProps {
   /** Icon tile, title and the one-line description. */
@@ -27,12 +28,8 @@ export interface StepLandingLayoutProps {
 // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS value, not UI text
 export const LANDING_ASIDE = "min(clamp(400px, 26vw, 600px), 42%)"
 
-/**
- * The one white card of a not-run screen (layout 6.C): 12 px inside the grey body, radius 28. The
- * settings column and the picture side both sit in it, split by a 1 px divider.
- */
-export const LANDING_CARD =
-  "absolute inset-[11px] overflow-hidden rounded-[28px] bg-background shadow-[0_12px_36px_rgb(15_23_41/0.07)] dark:shadow-[0_12px_36px_rgb(0_0_0/0.35)]"
+/** The one white card of a not-run screen (layout 6.C); defined with the step card it shares its numbers with. */
+export { LANDING_CARD }
 
 const FLAT_SETTINGS = cn(
   "gap-0! [&_[data-settings-card]]:rounded-none [&_[data-settings-card]]:border-0 [&_[data-settings-card]]:border-b [&_[data-settings-card]]:bg-transparent [&_[data-settings-card]]:px-0 [&_[data-settings-card]]:py-5 [&_[data-settings-card]]:shadow-none [&_[data-settings-card]:hover]:bg-transparent [&_[data-settings-card]:last-child]:border-b-0 [&_[data-settings-card]:first-child]:pt-0",

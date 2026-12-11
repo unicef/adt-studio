@@ -12,6 +12,7 @@ import { StepLanding, hasStepLanding } from "./StepLanding"
 import { hasFullHeightLanding } from "../landing/fullHeight"
 import { StageContentSkeleton, stepHasRail, stepLoadingShape, type StepLoadingShape } from "./StepLoadingSkeleton"
 import { NotRunSkeleton } from "./NotRunSkeleton"
+import { hasPickedChrome } from "./stepCard"
 import { alwaysLanding, isNotRunState, rememberedStageState, stageStateKey } from "@/components/app/screens/pipeline/shared/stageMemory"
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import { PluginWorkspace } from "@/components/app/screens/pipeline/plugins/PluginWorkspace"
@@ -28,6 +29,7 @@ import { useKeptSections } from "../landing/book-canvas/useKeptSections"
 import { useVariant } from "@/components/app/lab/variants"
 import { StageRailLoading } from "@/components/app/screens/pipeline/rail/StageRail"
 import { ResultsSkeleton, hasResultsSkeleton } from "./results/ResultsSkeleton"
+import { PageByPageSkeleton, hasPageByPage } from "./pagebypage/PageByPageSkeleton"
 import { OLDGRID_VIEWPORT } from "./oldgrid/layout"
 import { useRunHeld } from "@/components/app/screens/pipeline/runs/view/useRunHold"
 import { stageOutputQuery } from "@/components/app/screens/pipeline/shared/stageOutput"
@@ -332,11 +334,26 @@ export function useStepLoadingView(props: StepProps, { shape: requested }: StepL
       railEmpty: true,
       bodyViewportClassName: "px-0 [&>div]:h-full [&>div]:w-full",
       rail: null,
-      children: <ResultsSkeleton slug={plugin.slug} hex={plugin.hex} view={resultsview === "b" ? "b" : "a"} />,
+      children:
+        resultsview === "page" && hasPageByPage(plugin.slug) ? (
+          <PageByPageSkeleton slug={plugin.slug} hex={plugin.hex} />
+        ) : (
+          <ResultsSkeleton slug={plugin.slug} hex={plugin.hex} view={resultsview === "b" ? "b" : "a"} />
+        ),
     }
   const table = stepLoadingShape(plugin.slug)
   const shape = table !== "grid" ? table : (requested ?? table)
   const rail = stepHasRail(plugin.slug)
+  // Picked chrome (Extract): the results load in the not-run card with the page grid, so nothing moves between
+  // not run, loading and the first pages (the settings column goes when the grid takes the width).
+  if (shape === "oldgrid" && !pageOpen && hasPickedChrome(plugin.slug))
+    return {
+      chips: [],
+      railEmpty: true,
+      bodyViewportClassName: "px-0 [&>div]:h-full [&>div]:w-full",
+      rail: null,
+      children: <NotRunSkeleton hex={plugin.hex} slug={plugin.slug} canvas="grid" />,
+    }
   // Old grid+ (Extract, Sectioning): the grid column scrolls itself and has no rail.
   if (shape === "oldgrid")
     return {

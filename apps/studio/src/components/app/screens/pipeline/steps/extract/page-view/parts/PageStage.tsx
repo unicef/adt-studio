@@ -7,6 +7,7 @@ import type { PageDetailData } from "../../page-detail/usePageDetailData"
 import type { PageCheck } from "../usePageCheck"
 import { PageBoxes, boxesOf } from "./PageBoxes"
 import { PAGE_ZOOM } from "../layout"
+import { isSharedPage } from "@/components/app/screens/pipeline/steps/shared/pageMotion"
 
 const NONE: never[] = []
 const noop = () => {}
@@ -36,7 +37,7 @@ export function PageStage({
   const cap = data.pageSize ? data.pageSize.w * PAGE_ZOOM : undefined
   return (
     <div className={cn("grid size-full min-h-0 min-w-0 place-items-center", className)}>
-      <div className="grid size-full place-items-center [container-type:size]" style={{ maxWidth: cap }}>
+      <div className="grid size-full place-items-center [container-type:size]" style={{ maxWidth: cap }} data-page-shot-host data-shared-shot={isSharedPage(page.pageId) || undefined}>
         <PagePreview
           src={data.pageSrc}
           lowSrc={data.lowSrc}

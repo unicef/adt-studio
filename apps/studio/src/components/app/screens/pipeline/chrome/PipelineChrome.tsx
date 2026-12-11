@@ -1,4 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { hasPickedChrome } from "@/components/app/screens/pipeline/steps/shared/stepCard"
 import { createPortal } from "react-dom"
 import { useRouterState } from "@tanstack/react-router"
 import { Trans, useLingui } from "@lingui/react/macro"
@@ -182,7 +183,8 @@ export function PipelineChrome({ label, children }: { label: string; children: R
     <ChromeContext.Provider value={host}>
     <ExportWatcherProvider value={exportWatcher}>
       <div className="flex h-full w-full flex-col overflow-hidden bg-background text-foreground">
-        <div {...chrome} className="shrink-0">
+        {/* Picked chrome: the top bar sits on the same white frame as the stage below it. */}
+        <div {...chrome} data-step-card={(section != null && hasPickedChrome(section)) || undefined} className="shrink-0">
           <WorkspaceTopBar label={label} section={section} stage={tone.stage} slotRefs={slotRefs} />
         </div>
         {section === "settings" || section === "info" ? (

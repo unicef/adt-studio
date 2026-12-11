@@ -39,7 +39,7 @@ export interface VariantState {
   return: "current" | "toast"
   ai: "mock" | "hidden" | "wired"
   features: "current" | "add" | "suggested"
-  resultsview: "current" | "a" | "b"
+  resultsview: "current" | "a" | "b" | "page"
   quizlook: "current" | "a" | "b" | "c"
   runfocus: "off" | "a" | "b" | "c"
   sectionpage: "today" | "a" | "b" | "c"
@@ -48,6 +48,7 @@ export interface VariantState {
   hints: "note" | "help" | "none"
   pruned: "inline" | "tray"
   nrmotion: "calm" | "none" | "today"
+  pagemotion: "today" | "a" | "b"
   nrart: "card" | "hands" | "showcase" | "today"
   exbstate: "real" | "loading" | "before-ai" | "open" | "warning" | "ai-intro" | "ai-running" | "ai-background" | "ai-panel-done" | "ai-done" | "ai-other-language" | "checking" | "finished" | "fine"
 }
@@ -155,8 +156,9 @@ export const VARIANT_GROUPS = [
     label: msg`Results · View`,
     options: [
       { value: "current", label: msg`Today`, hint: msg`Each stage has its own results layout; a page opens as a different screen.` },
-      { value: "a", label: msg`Review desk ★`, hint: msg`A list on the left, the selected item and its page on the right. Opening a page widens the right side. Edits save on their own.` },
+      { value: "a", label: msg`Review desk`, hint: msg`A list on the left, the selected item and its page on the right. Opening a page widens the right side. Edits save on their own.` },
       { value: "b", label: msg`Open cards`, hint: msg`Every item is a card you edit in place. A page opens as its own screen. Edits save on their own.` },
+      { value: "page", label: msg`Page by page ★`, hint: msg`Image descriptions, Easy Read, Languages, Read aloud and Sign language: every item grouped by page, with a page list that follows the scroll. Other steps use the Review desk.` },
     ],
   },
   {
@@ -257,6 +259,16 @@ export const VARIANT_GROUPS = [
       { value: "today", label: msg`Earlier`, hint: msg`The whole screen fades in and every tile zooms in one after another.` },
     ],
   },
+  {
+    key: "pagemotion",
+    icon: PanelTop,
+    label: msg`All pages ↔ page view motion`,
+    options: [
+      { value: "today", label: msg`Today`, hint: msg`A short cross-fade of the content; the page list appears at once.` },
+      { value: "a", label: msg`A · Slide`, hint: msg`The page list slides in and the card edge moves while the content cross-fades (280 ms).` },
+      { value: "b", label: msg`B · Page grows`, hint: msg`The page you click grows into place and the rest fades around it (360 ms open, 300 ms back).` },
+    ],
+  },
 
 
 
@@ -312,6 +324,7 @@ export const GROUP_META: Record<VariantKey, { tier: VariantTier }> = {
   hints: { tier: "step" },
   pruned: { tier: "step" },
   nrmotion: { tier: "step" },
+  pagemotion: { tier: "step" },
   nrart: { tier: "step" },
   exbstate: { tier: "step" },
 }
@@ -320,7 +333,7 @@ export const GROUP_META: Record<VariantKey, { tier: VariantTier }> = {
 export type LabStep = "extract" | "sectioning" | "storyboard" | "output" | "validation" | "preview"
 
 export const STEP_GROUPS: Record<LabStep, VariantKey[]> = {
-  extract: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "exbstate", "failsim", "runfocus", "nrart"],
+  extract: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "exbstate", "failsim", "runfocus", "nrart", "pagemotion"],
   sectioning: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "failsim", "runfocus", "sectionpage", "nrart"],
   storyboard: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "features", "ai", "nrmotion", "failsim", "runfocus", "nrart"],
   output: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "return", "features", "resultsview", "failsim", "listview", "hints", "pruned", "nrmotion", "runfocus", "quizlook", "nrart"],
@@ -352,7 +365,7 @@ export const DEFAULT_VARIANTS: VariantState = {
   return: "current",
   ai: "mock",
   features: "current",
-  resultsview: "a",
+  resultsview: "page",
   quizlook: "current",
   runfocus: "off",
   sectionpage: "a",
@@ -361,6 +374,7 @@ export const DEFAULT_VARIANTS: VariantState = {
   hints: "note",
   pruned: "tray",
   nrmotion: "calm",
+  pagemotion: "today",
   nrart: "card",
   exbstate: "real",
 }

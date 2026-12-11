@@ -32,8 +32,11 @@ export function StepBody({
   width = "full",
   fill = false,
   headingLevel,
+  className,
   children,
 }: {
+  /** Extra classes on a `fill` body's root (e.g. a view-transition name). */
+  className?: string
   /** Page views sit under the book title, so their "Page 8" is an h2 (defaults to h2 for `fluid` and `edge` bodies). */
   headingLevel?: 1 | 2
   title: React.ReactNode
@@ -57,7 +60,7 @@ export function StepBody({
   )
   if (fill)
     return (
-      <div className={cn("mx-auto flex h-full min-h-0 flex-col gap-4 px-4 pt-7 pb-24 transition-[padding] duration-300 ease-out in-data-save-bar:pb-40 motion-reduce:transition-none", BODY_WIDTH[width])}>
+      <div className={cn("mx-auto flex h-full min-h-0 flex-col gap-4 px-4 pt-7 pb-24 transition-[padding] duration-300 ease-out in-data-save-bar:pb-40 motion-reduce:transition-none", BODY_WIDTH[width], className)}>
         {heading}
         {children}
       </div>

@@ -12,6 +12,7 @@ import { usePanelFit } from "@/components/app/screens/pipeline/shared/panelFit"
 import { TopBar } from "@/components/app/screens/pipeline/chrome/PipelineChrome"
 import { usePageParam } from "@/components/app/screens/pipeline/steps/shared/usePageParam"
 import { usePipelineState } from "@/components/app/screens/pipeline/shared/usePipelineState"
+import { STEP_CARD, hasPickedChrome } from "@/components/app/screens/pipeline/steps/shared/stepCard"
 
 export interface PluginWorkspaceProps {
   label: string
@@ -40,6 +41,8 @@ export function PluginWorkspace({
   const name = getStageLabelI18n(plugin.slug)
 
   const chrome = useChromeRoot(plugin.hex)
+  // Picked chrome (white frame, grey panel, content card): stages get it as they are built.
+  const card = hasPickedChrome(plugin.slug)
   const rowRef = useRef<HTMLDivElement>(null)
   usePanelFit(rowRef)
   const { pageParam, closeDetail } = usePageParam(label, plugin.slug)
@@ -69,7 +72,7 @@ export function PluginWorkspace({
   )
 
   return (
-    <div {...chrome} className="flex h-full w-full flex-col overflow-hidden bg-background text-foreground">
+    <div {...chrome} data-step-card={card || undefined} className="flex h-full w-full flex-col overflow-hidden bg-background text-foreground">
       {topChrome}
 
       <div ref={rowRef} data-chrome="row" className="relative flex min-h-0 flex-1 ">
@@ -80,7 +83,7 @@ export function PluginWorkspace({
           <div data-chrome="center" className="flex min-h-0 flex-1 flex-col" style={{ viewTransitionName: "step-center" }}>
           <ScrollArea
             horizontal
-            className="min-h-0 min-w-0 flex-1"
+            className={cn("min-h-0 min-w-0 flex-1", card && STEP_CARD)}
             viewportClassName={cn(
               "flex px-6 [&>div]:mx-auto",
               // F27 / R14 (round 2): the padding slides only after a user toggles the rail; a view switch
