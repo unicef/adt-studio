@@ -38,15 +38,18 @@ export function usePipelineNavigation(label: string): PipelineNavigation {
 
   return useMemo(() => {
     const openWorkspace = () => {
+      // Leaving a stage for the storyboard cross-fades like any stage change; other closes just navigate.
+      const fromStage = isDockSlug(router.state.location?.pathname?.split("/")[3] ?? "")
+      const go = (to: () => Promise<unknown>) => (fromStage ? switchStage(to) : void to())
       if (getVariant("return") !== "current") {
         const page = (router.state.location.search as { page?: unknown }).page
         if (typeof page === "string" && page) {
-          void navigate({ to: "/pipeline/$label/pages/$pageId", params: { label, pageId: page } })
+          go(() => navigate({ to: "/pipeline/$label/pages/$pageId", params: { label, pageId: page } }))
           return
         }
       }
       skipEntryGateOnce()
-      void navigate({ to: "/pipeline/$label", params: { label } })
+      go(() => navigate({ to: "/pipeline/$label", params: { label } }))
     }
 
     // A stage opens on its main view: the page, selection, scope and filter of the stage being left are

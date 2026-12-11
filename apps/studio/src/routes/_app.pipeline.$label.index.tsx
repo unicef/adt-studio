@@ -1,3 +1,4 @@
+import { STEP_PENDING_MS } from "@/components/app/screens/pipeline/shared/stageSwitch"
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { WorkspaceScreen } from "@/components/app/screens/pipeline/WorkspaceScreen"
 import { lastPage } from "@/components/app/screens/pipeline/shared/workspacePrefs"
@@ -46,6 +47,8 @@ export const Route = createFileRoute("/_app/pipeline/$label/")({
     })
   },
   component: EmptyWorkspaceRoute,
+  // A stage change into the storyboard keeps the stage's picture (the cross-fade) instead of the book's boot skeleton.
+  pendingMs: STEP_PENDING_MS,
 })
 
 function EmptyWorkspaceRoute() {

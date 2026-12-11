@@ -1,3 +1,4 @@
+import { STEP_PENDING_MS } from "@/components/app/screens/pipeline/shared/stageSwitch"
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router"
 import { StepScreen } from "@/components/app/screens/pipeline/StepScreen"
 import { isDockSlug } from "@/components/app/screens/pipeline/shared/plugins"
@@ -12,6 +13,9 @@ export const Route = createFileRoute("/_app/pipeline/$label/$step")({
     }
   },
   component: StepLayout,
+  // A stage change never shows the book's boot skeleton: the step draws its own one placeholder (`stageShape`)
+  // and the stage cross-fade holds the old picture meanwhile (`switchStage`).
+  pendingMs: STEP_PENDING_MS,
 })
 
 /**

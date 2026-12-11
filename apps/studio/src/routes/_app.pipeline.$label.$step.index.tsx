@@ -1,8 +1,7 @@
+import { STEP_PENDING_MS } from "@/components/app/screens/pipeline/shared/stageSwitch"
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { isDockSlug } from "@/components/app/screens/pipeline/shared/plugins"
 import { stageOutputQuery } from "@/components/app/screens/pipeline/shared/stageOutput"
-
-const PREFETCH_CAP_MS = 1200
 
 export interface StepSearch {
   page?: string
@@ -26,14 +25,17 @@ export const Route = createFileRoute("/_app/pipeline/$label/$step/")({
       throw redirect({ to: "/pipeline/$label", params: { label: params.label }, replace: true })
     }
   },
-  // R01 (round 2): stages with a results rail open on the frame that stays — their output is fetched
-  // before the first frame (capped, so a slow server never holds the route).
-  loader: async ({ context, params }) => {
+  // R01 (round 2): stages that can be idle with results fetch their output as the route starts, so the step's
+  // first frame is usually the one that stays. Not awaited: holding the route made the book's pending skeleton
+  // show between stages, then the step's own loader — two placeholders. The stage change's cross-fade holds the
+  // old picture while this loads instead (`switchStage`), and the step's loader takes the shape `stageShape` says.
+  loader: ({ context, params }) => {
     const query = stageOutputQuery(params.label, params.step)
-    if (!query) return
-    const prefetch = context.queryClient.prefetchQuery({ queryKey: query.queryKey, queryFn: query.queryFn }).catch(() => undefined)
-    await Promise.race([prefetch, new Promise((resolve) => setTimeout(resolve, PREFETCH_CAP_MS))])
+    if (query) void context.queryClient.prefetchQuery({ queryKey: query.queryKey, queryFn: query.queryFn }).catch(() => undefined)
   },
+  // A stage change never shows the book's boot skeleton: the step draws its own one placeholder (`stageShape`)
+  // and the stage cross-fade holds the old picture meanwhile (`switchStage`).
+  pendingMs: STEP_PENDING_MS,
   // The step screen itself is drawn by the `$step` layout so the settings dialog can open over it.
   component: () => null,
 })
