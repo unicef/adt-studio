@@ -227,7 +227,7 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
           </HeaderButton>
         ),
         after:
-          ready && language ? (
+          (ready || loading) && language ? (
             <StepVersionPicker
               label={label}
               step="text-catalog-translation"
@@ -236,6 +236,7 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
               isSaving={[...save.rows.values()].some((row) => row.state === "saving")}
               diff={versionDiff}
               triggerClassName={PAGE_PICKER}
+              pending={!ready}
             />
           ) : null,
         notice: (

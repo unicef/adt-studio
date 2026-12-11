@@ -1,4 +1,5 @@
 import { memo } from "react"
+import { ChevronDown } from "lucide-react"
 import {
   VersionPicker,
   type VersionedStep,
@@ -21,6 +22,11 @@ export interface StepVersionPickerProps {
   triggerClassName?: string
   triggerLabel?: string
   diff: VersionDiffDescriptor
+  /**
+   * The step's data is still loading: keeps the picker's place (an empty box of its size) so the header's buttons
+   * before it do not move left when the version arrives.
+   */
+  pending?: boolean
 }
 
 export const StepVersionPicker = memo(function StepVersionPicker({
@@ -36,8 +42,16 @@ export const StepVersionPicker = memo(function StepVersionPicker({
   triggerClassName,
   triggerLabel,
   diff,
+  pending = false,
 }: StepVersionPickerProps) {
   const { confirmRestore, dialog } = useRestoreConfirm(dirty)
+  if (pending && (historyVersion ?? currentVersion) == null)
+    return (
+      <span aria-hidden className={`invisible flex items-center gap-0.5 rounded px-1.5 py-0.5 ${triggerClassName ?? ""}`}>
+        v1
+        <ChevronDown className="h-2.5 w-2.5" />
+      </span>
+    )
   return (
     <>
       <VersionPicker

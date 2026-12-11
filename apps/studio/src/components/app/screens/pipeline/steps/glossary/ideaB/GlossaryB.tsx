@@ -157,6 +157,7 @@ export function GlossaryB({
             onRestored={edits.discard}
             diff={versionDiff}
             triggerClassName={PAGE_PICKER}
+            pending={loading}
           />
         ),
         menu,

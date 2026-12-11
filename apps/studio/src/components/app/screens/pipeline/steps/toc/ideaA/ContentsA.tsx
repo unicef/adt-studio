@@ -20,6 +20,7 @@ import { tocVersionDiff } from "../../shared/versionDiffs"
 import type { TocEdits } from "../useTocEdits"
 import { ContentsPages } from "./ContentsPages"
 import { OutlineSkeleton } from "./ContentsSkeleton"
+import { rememberEntryCount } from "./entryMemory"
 import { entriesByPage, entryPageNumber, firstSectionOn, visibleEntries, type ContentsChip } from "./contentsRows"
 import { OutlineRow } from "./OutlineRow"
 
@@ -52,6 +53,10 @@ export function ContentsA({
   const { label, plugin, pages } = stepProps
   const { t } = useLingui()
   const entries = edits.items
+  // How many entries the contents has, for its placeholder the next time it loads (`entryMemory`).
+  useEffect(() => {
+    if (!loading) rememberEntryCount(label, entries.length)
+  }, [loading, label, entries.length])
   const [search, setSearch] = useState("")
   const [chip, setChip] = useState<ContentsChip | null>(null)
   const [view, setView] = useState<"outline" | "pages">("outline")
@@ -161,7 +166,7 @@ export function ContentsA({
     ))
 
   let outline
-  if (loading) outline = <OutlineSkeleton />
+  if (loading) outline = <OutlineSkeleton label={label} />
   else if (shown.length === 0)
     outline = (
       <NoMatches
@@ -227,6 +232,7 @@ export function ContentsA({
             onRestored={edits.discard}
             diff={versionDiff}
             triggerClassName={PAGE_PICKER}
+            pending={loading}
           />
         ),
       }}
