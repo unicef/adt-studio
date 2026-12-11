@@ -19,6 +19,10 @@ import { useEasyReadPages } from "./easy-read/useEasyReadPages"
 import { useEasyReadRail } from "./easy-read/useEasyReadRail"
 import type { StepProps } from "./shared/types"
 import { EasyReadResults } from "./easy-read/results/EasyReadResults"
+import { EasyReadPageByPage } from "./easy-read/pagebypage/EasyReadPageByPage"
+import { PageByPageNothing } from "./shared/pagebypage/PageByPageNothing"
+import { useBookRun } from "@/hooks/use-book-run"
+import { PAGE_PICKER } from "./shared/pagebypage/PageGroup"
 import { useResultsView } from "./shared/results/useResultsView"
 
 export function EasyReadStep(props: StepProps) {
@@ -69,10 +73,30 @@ export function EasyReadStep(props: StepProps) {
   const emptyView = useStepEmptyView({ ...props, onRun: () => void runEasyRead(), canRun: hasStructuredTextProvider && !activity.isActive })
   const runPick = useRunViewPick(plugin.slug, activity.isActive && hasOutput)
   const resultsView = useResultsView()
+  const easyReadState = useBookRun().stageState("easy-read")
   const phaseView = (activity.isActive && !hasOutput) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : !hasOutput ? emptyView : null
   // Lab `resultsview` a/b: the one results screen (its own skeleton while the document loads).
   if (resultsView !== "current" && !((activity.isActive && !hasOutput) || runPick.held) && (loading || hasOutput))
-    return (
+    return resultsView === "page" ? (
+      <EasyReadPageByPage
+        stepProps={props}
+        loading={loading}
+        edits={edits}
+        surface={surface}
+        versionPicker={
+          <StepVersionPicker
+            label={label}
+            step="easy-read"
+            currentVersion={edits.version}
+            isSaving={edits.saving}
+            dirty={false}
+            onRestored={edits.discard}
+            diff={versionDiff}
+            triggerClassName={PAGE_PICKER}
+          />
+        }
+      />
+    ) : (
       <EasyReadResults
         stepProps={props}
         loading={loading}
@@ -81,6 +105,15 @@ export function EasyReadStep(props: StepProps) {
         versionPicker={
           <StepVersionPicker label={label} step="easy-read" currentVersion={edits.version} isSaving={edits.saving} dirty={false} onRestored={edits.discard} diff={versionDiff} />
         }
+      />
+    )
+  if (resultsView === "page" && easyReadState === "done" && !hasOutput && !loading && !activity.isActive && !runPick.held)
+    return (
+      <PageByPageNothing
+        stepProps={props}
+        count={t`${plural(0, { one: "# text", other: "# texts" })}`}
+        retry={{ run: () => void runEasyRead(), canRun: hasStructuredTextProvider && !activity.isActive }}
+        fallback={<StepShell {...props} {...emptyView} />}
       />
     )
   if (phaseView) return <StepShell {...props} {...phaseView} />

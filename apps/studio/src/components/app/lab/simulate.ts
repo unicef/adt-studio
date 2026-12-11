@@ -8,8 +8,10 @@ import { api, setPageIdAlias, setRequestInterceptor, type AccessibilityAssessmen
 import { createPersistentStore } from "@/hooks/create-persistent-store"
 import { LAB_ENABLED, getVariant } from "./variants"
 import { keptCount, mockPage, openFirstPage, openPageId, type PageMock } from "./pageMocks"
-import { keptImageIds, mockCaptionPage, mockCaptionPages, withCaptionsDone, type CaptionMock } from "./captionMocks"
+import { keptImageIds, mockCaptionPage, mockCaptionPages, saveMockCaptions, withCaptionsDone, withMockCaptionSaves, type CaptionMock } from "./captionMocks"
 import { mockPrunePage, mockPruneSummary, rememberPrunePut, type PruneMock } from "./pruneMocks"
+import { speechIntercept, type SpeechMock } from "./speechMocks"
+import { signIntercept, type SignMock } from "./signMocks"
 
 export interface RunScenario {
   kind: "run"
@@ -113,6 +115,16 @@ export interface FaultScenario {
   failSpreads?: boolean
   captionMock?: CaptionMock
   noProviders?: boolean
+  /**
+   * Languages without a translation run: the text catalog gets a made-up translation into `language` (the book
+   * text with a "[language]" mark), every `missingEvery`th text left out and every `editedEvery`th marked as
+   * edited by you. Saves are answered here and never reach the book.
+   */
+  translationMock?: { language: string; missingEvery: number; editedEvery: number }
+  /** Read aloud without a speech run: made-up clips (see `speechMocks.ts`). */
+  speechMock?: SpeechMock
+  /** Sign language without uploaded videos: made-up videos (see `signMocks.ts`). */
+  signMock?: SignMock
   /**
    * Lab `failsim` "nothing" / "noai" / "prereq": the stage's output route returns its empty shape (the
    * dock slug: extract → no pages, sectioning → no parts, captions → no pictures, quizzes → no quizzes…).
@@ -512,6 +524,30 @@ function pruneIntercept(scenario: FaultScenario, mock: PruneMock, path: string, 
   return null
 }
 
+/** `translationMock`: a made-up translation on the text catalog; saves answered without reaching the book. */
+function translationIntercept(
+  book: string,
+  mock: NonNullable<FaultScenario["translationMock"]>,
+  path: string,
+  method: string,
+  passthrough: () => Promise<unknown>,
+): Promise<unknown> | null {
+  if (method === "PUT" && path.startsWith(`/books/${book}/text-catalog-translation/`)) return sleep(300).then(() => ({ version: 2 }))
+  if (method !== "GET" || path !== `/books/${book}/text-catalog`) return null
+  return (passthrough() as Promise<{ entries: Array<{ id: string; text: string }>; translations?: Record<string, unknown> } | null>).then((real) => {
+    if (!real) return real
+    const entries = real.entries
+      .map((entry, index) => ({ entry, index }))
+      .filter(({ index }) => (index + 1) % mock.missingEvery !== 0)
+      .map(({ entry, index }) => ({
+        id: entry.id,
+        text: `[${mock.language}] ${entry.text}`,
+        ...((index + 1) % mock.editedEvery === 0 ? { source: "manual" as const } : {}),
+      }))
+    return { ...real, translations: { ...real.translations, [mock.language]: { version: 1, entries } } }
+  })
+}
+
 function faultIntercept(scenario: FaultScenario, path: string, method: string, passthrough: () => Promise<unknown>, body?: unknown) {
   const book = scenario.book
   if (scenario.pruneMock && bookOf(path) === book) {
@@ -525,15 +561,34 @@ function faultIntercept(scenario: FaultScenario, path: string, method: string, p
     if (path === `/books/${book}/spreads/apply`) return sleep(600).then(() => Promise.reject(new Error(i18n._(msg`Simulated: the spread merge failed`))))
     return Promise.resolve({})
   }
+  if (scenario.captionMock?.saves && method === "PUT" && bookOf(path) === book) {
+    const save = path.match(/^\/books\/[^/]+\/pages\/([^/?]+)\/image-captioning$/)
+    if (save && typeof body === "string") return sleep(300).then(() => saveMockCaptions(book, save[1], JSON.parse(body)))
+  }
   if (scenario.captionMock && method === "GET" && bookOf(path) === book) {
     const mock = scenario.captionMock
     if (path === `/books/${book}/pages`) return captionPagesMock(book, mock, passthrough)
     if (/^\/books\/[^/]+\/pages\/[^/?]+$/.test(path)) {
-      return (passthrough() as Promise<PageDetail>).then((page) => mockCaptionPage(book, page, mock))
+      return (passthrough() as Promise<PageDetail>).then((page) => {
+        const mocked = mockCaptionPage(book, page, mock)
+        return mock.saves ? withMockCaptionSaves(book, mocked) : mocked
+      })
     }
   }
   if (scenario.pageMock && bookOf(path) === book) {
     const mocked = mockIntercept(scenario, scenario.pageMock, path, method, passthrough)
+    if (mocked) return mocked
+  }
+  if (scenario.signMock && bookOf(path) === book) {
+    const mocked = signIntercept(book, scenario.signMock, path, method, body)
+    if (mocked) return mocked
+  }
+  if (scenario.speechMock && bookOf(path) === book) {
+    const mocked = speechIntercept(book, scenario.speechMock, path, method, passthrough, body)
+    if (mocked) return mocked
+  }
+  if (scenario.translationMock && bookOf(path) === book) {
+    const mocked = translationIntercept(book, scenario.translationMock, path, method, passthrough)
     if (mocked) return mocked
   }
   if (method !== "GET" || bookOf(path) !== book) return null

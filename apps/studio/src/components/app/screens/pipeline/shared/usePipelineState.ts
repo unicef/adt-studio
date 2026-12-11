@@ -21,6 +21,7 @@ export interface PipelinePage extends PageSummaryItem {
   captionCount: number
   decorativeCount: number
   uncaptionedCount: number
+  editedCaptionCount: number
   missingCaptions: number
   isDiscarded: boolean
 }
@@ -78,6 +79,7 @@ export function usePipelineState(label: string): PipelineState {
       captionCount: page.captionCount ?? 0,
       decorativeCount: page.decorativeCount ?? 0,
       uncaptionedCount: page.uncaptionedCount ?? 0,
+      editedCaptionCount: page.editedCaptionCount ?? 0,
       missingCaptions: page.hasCaptioning ? (page.uncaptionedCount ?? 0) : page.imageCount,
       isDiscarded: page.sectionCount > 0 && page.prunedSections.length >= page.sectionCount,
     }))

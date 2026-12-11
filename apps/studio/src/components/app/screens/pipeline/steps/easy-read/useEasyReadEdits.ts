@@ -104,7 +104,7 @@ export function useEasyReadEdits(label: string, options: { locked?: boolean; acc
     (blockKey: EasyReadBlockKey, easyReadId: string, text: string) =>
       update(easyReadBlockKey(blockKey), (block) => ({
         ...block,
-        entries: block.entries.map((entry) => (entry.easyReadId === easyReadId ? { ...entry, text } : entry)),
+        entries: block.entries.map((entry) => (entry.easyReadId === easyReadId && entry.text !== text ? { ...entry, text, source: "manual" as const } : entry)),
       })),
     [update],
   )

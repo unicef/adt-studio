@@ -110,6 +110,7 @@ export function WordTimestampViewer({
   columns = 2,
   accent,
   disabled = false,
+  defaultExpanded = false,
 }: {
   timestamps: WordTimestampEntry;
   onSave?: (words: WordTimestamp[], duration: number) => void;
@@ -117,9 +118,11 @@ export function WordTimestampViewer({
   columns?: number;
   accent?: string;
   disabled?: boolean;
+  /** Opens with the word table showing (Read aloud's Word timing dialog). */
+  defaultExpanded?: boolean;
 }) {
   const { t } = useLingui();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const [editWords, setEditWords] = useState<WordTimestamp[] | null>(null);
 
   const words = editWords ?? timestamps.words;

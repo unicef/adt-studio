@@ -24,6 +24,7 @@ import { VIDEO_ACCEPT, useVideoUploads, type PendingUpload } from "./sign-langua
 import type { StepProps } from "./shared/types"
 import { useResultsView } from "./shared/results/useResultsView"
 import { SignLanguageResults } from "./sign-language/results/SignLanguageResults"
+import { SignLanguagePageByPage } from "./sign-language/pagebypage/SignLanguagePageByPage"
 
 export function SignLanguageStep(props: StepProps) {
   const { label, plugin, pages } = props
@@ -76,6 +77,7 @@ export function SignLanguageStep(props: StepProps) {
 
   const assignVideo = useCallback((videoId: string, sectionId: string | null) => assign.mutate({ videoId, sectionId }), [assign])
   const deleteVideo = useCallback((videoId: string) => remove.mutate(videoId), [remove])
+  const removeLater = useCallback((videoId: string, onError: () => void) => remove.mutate(videoId, { onError }), [remove])
   const showUnplaced = useCallback(() => setFilter(NOT_PLACED), [])
   const openPage = useCallback(
     (pageId: string) => {
@@ -125,6 +127,26 @@ export function SignLanguageStep(props: StepProps) {
             event.target.value = ""
           }}
         />
+        {resultsView === "page" ? (
+          <SignLanguagePageByPage
+            stepProps={props}
+            model={model}
+            loading={loading}
+            canUpload={canUpload}
+            uploadReason={uploadReason}
+            uploading={uploads.busy}
+            pending={uploads.pending}
+            assigningId={assign.isPending ? (assign.variables?.videoId ?? null) : null}
+            saveError={(assign.error ?? remove.error) as Error | null}
+            onUpload={pick}
+            onAssign={assignVideo}
+            onRemove={removeLater}
+            onRemoveAll={() => setRemoveAllOpen(true)}
+            onRetry={uploads.retry}
+            onDismiss={uploads.dismiss}
+            dialogs={<RemoveAllDialog label={label} videos={videos} open={removeAllOpen} onOpenChange={setRemoveAllOpen} />}
+          />
+        ) : (
         <SignLanguageResults
           stepProps={props}
           model={model}
@@ -140,6 +162,7 @@ export function SignLanguageStep(props: StepProps) {
           onAssign={assignVideo}
           onDelete={deleteVideo}
         />
+        )}
       </>
     )
   if (loading) return <StepLoading {...props} shape="list" />

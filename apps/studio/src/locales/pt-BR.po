@@ -68,6 +68,9 @@ msgstr ""
 msgid "“{0}”"
 msgstr ""
 
+msgid "“{name}” removed"
+msgstr "“{name}” removido"
+
 msgid "\"A landscape forged by fire.\""
 msgstr "\\\"Uma paisagem forjada pelo fogo.\\\""
 
@@ -175,7 +178,9 @@ msgstr "{0, plural, one {# trecho não tem áudio} other {# trechos não têm á
 msgid "{0, plural, one {# clip recorded} other {# clips recorded}}"
 msgstr "{0, plural, one {# trecho gravado} other {# trechos gravados}}"
 
+#. placeholder {0}: 0
 #. placeholder {0}: counts.total
+#. placeholder {0}: group.rows.length
 msgid "{0, plural, one {# clip} other {# clips}}"
 msgstr "{0, plural, one {# trecho} other {# trechos}}"
 
@@ -481,12 +486,14 @@ msgstr ""
 msgid "{0, plural, one {# picture to decide} other {# pictures to decide}}"
 msgstr ""
 
+#. placeholder {0}: 0
 #. placeholder {0}: layers.pictures.length
 #. placeholder {0}: page.captionCount
-#. placeholder {0}: part.pictures
 msgid "{0, plural, one {# picture} other {# pictures}}"
 msgstr "{0, plural, one {# imagem} other {# imagens}}"
 
+#. placeholder {0}: stats.total
+#. placeholder {1}: stats.navPages.length
 #. placeholder {0}: page.keptImageCount ?? page.imageCount
 #. placeholder {1}: page.filteredImageCount ?? 0
 #~ msgid "{0, plural, one {# picture} other {# pictures}} · {1} left out"
@@ -584,6 +591,16 @@ msgstr ""
 msgid "{0, plural, one {# text block} other {# text blocks}}"
 msgstr ""
 
+#. placeholder {0}: 0
+#. placeholder {0}: book.total
+#. placeholder {0}: group.rows.length
+msgid "{0, plural, one {# text} other {# texts}}"
+msgstr "{0, plural, one {# texto} other {# textos}}"
+
+#. placeholder {0}: group.rows.length
+msgid "{0, plural, one {# text} other {# texts}} · {missing} not translated"
+msgstr "{0, plural, one {# texto} other {# textos}} · {missing} sem tradução"
+
 #. placeholder {0}: extract.open
 #. placeholder {0}: sectioningCount.open
 #~ msgid "{0, plural, one {# thing to check} other {# things to check}}"
@@ -612,6 +629,7 @@ msgstr ""
 msgid "{0, plural, one {# type} other {# types}}"
 msgstr "{0, plural, one {# tipo} other {# tipos}}"
 
+#. placeholder {0}: group.videos.length
 #. placeholder {0}: videos.length
 msgid "{0, plural, one {# video} other {# videos}}"
 msgstr "{0, plural, one {# vídeo} other {# vídeos}}"
@@ -1201,6 +1219,12 @@ msgstr "{clipCount, plural, one {# trecho gravado} other {# trechos gravados}}"
 msgid "{clipCount, plural, one {# clip} other {# clips}}"
 msgstr "{clipCount, plural, one {# trecho de áudio} other {# trechos de áudio}}"
 
+msgid "{clips, plural, one {# clip} other {# clips}}"
+msgstr "{clips, plural, one {# clipe} other {# clipes}}"
+
+msgid "{clips} · {skipped} skipped"
+msgstr "{clips} · {skipped} ignorados"
+
 msgid "{code} · Book language"
 msgstr ""
 
@@ -1215,6 +1239,9 @@ msgstr "{count, plural, one {# bloco} other {# blocos}}"
 
 msgid "{count, plural, one {# clip couldn't be created} other {# clips couldn't be created}}"
 msgstr ""
+
+msgid "{count, plural, one {# clip} other {# clips}}"
+msgstr "{count, plural, one {# trecho} other {# trechos}}"
 
 msgid "{count, plural, one {# entry} other {# entries}}"
 msgstr "{count, plural, one {# entrada} other {# entradas}}"
@@ -1271,6 +1298,9 @@ msgstr "{count, plural, one {~# palavra} other {~# palavras}}"
 
 #~ msgid "{count, plural, one {Clear # judgement?} other {Clear all # judgements?}}"
 #~ msgstr ""
+
+msgid "{count} · {length}"
+msgstr "{count} · {length}"
 
 msgid "{count} {count, plural, one {issue} other {issues}}"
 msgstr "{count} {count, plural, one {problema} other {problemas}}"
@@ -1580,6 +1610,9 @@ msgstr "{mergedCount} {mergedCount, plural, one {spread} other {spreads}} mescla
 msgid "{mins}m ago"
 msgstr "{mins}m atrás"
 
+msgid "{minutes} min {rest} s"
+msgstr "{minutes} min {rest} s"
+
 msgid "{missingAudioCount} missing"
 msgstr "{missingAudioCount} faltando"
 
@@ -1786,6 +1819,9 @@ msgstr ""
 #~ msgid "{position} of {0} · {judgedSteps} judged"
 #~ msgstr ""
 
+msgid "{position} of {total}"
+msgstr "{position} de {total}"
+
 msgid "{profileCount, plural, one {# language} other {# languages}}"
 msgstr "{profileCount, plural, one {# idioma} other {# idiomas}}"
 
@@ -1806,6 +1842,9 @@ msgstr "{quizCount, plural, one {# quiz} other {# quizzes}}"
 
 msgid "{regionCount} {regionCount, plural, one {region} other {regions}} detected"
 msgstr "{regionCount} {regionCount, plural, one {region} other {regions}} detected"
+
+msgid "{rest} s"
+msgstr "{rest} s"
 
 #. placeholder {0}: reviewCount === 1 ? "manual review item" : "manual review items"
 msgid "{reviewCount} {0}"
@@ -2132,6 +2171,10 @@ msgstr "<0>{0, plural, one {# parte} other {# partes}}</0> {1, plural, one {vai 
 msgid "<0>{0, plural, one {# piece of text} other {# pieces of text}}</0> {1, plural, one {gets a simpler version.} other {get a simpler version.}}"
 msgstr "<0>{0, plural, one {# trecho de texto} other {# trechos de texto}}</0> {1, plural, one {ganha uma versão mais simples.} other {ganham uma versão mais simples.}}"
 
+#. placeholder {0}: first.to
+msgid "<0>{0}</0> added"
+msgstr "<0>{0}</0> acrescentado"
+
 #. placeholder {0}: import { useMemo, type ReactNode } from "react" import { plural } from "@lingui/core/macro" import { Plural, Trans, useLingui } from "@lingui/react/macro" import type { LayoutEntry } from "@/components/pipeline/stages/storyboard/components/RenderStrategyVisual" import { pageHasPictures } from "@/components/app/screens/pipeline/canvas/StoryboardSectionsWall" import { cleanSectionText, useKeptSections } from "../../book-canvas/useKeptSections" import type { NrStageModel } from "../model" import { useBaseLive, useFrozen, useNrRun } from "../live" import { NrCanvas, type NrConcept } from "../NrCanvas" import { NrCount } from "../parts/Headline" import { Mat } from "../parts/Mat" import { Chip, ExampleTag } from "../parts/Tags" import { ThumbTile } from "../parts/Tiles" import { BuiltBody } from "./Built" import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb" import { useBook } from "@/hooks/use-books" import { thumbBucket } from "../fitGrid" import { Squeeze, squeezeTrack } from "../toys/Squeeze" import { ReaderAside, ReaderDevice, ReaderPage, SampleTag } from "../parts/ReaderDevice" import { sourcePageRatio, FootLine, MatBody, PAGE_TILE_RATIO, pageImage, sortedPages, stageHex, storyPageIds, useHeroPicture, RATIO } from "./shared" interface Part { key: string pageId: string pageNumber: number text: string } /** Storyboard: a source page → that page laid out as a web page, with its real picture and text. */ export function StoryboardNrCanvas({ bookLabel, concept, strategyName, layout, fallback, }: { bookLabel: string concept: NrConcept strategyName: string layout?: Pick<LayoutEntry, "id" | "Icon"> fallback: ReactNode }) { const { t } = useLingui() const hex = stageHex("storyboard", "#7c3aed") const { pages, sections, isPending } = useKeptSections(bookLabel) const sectioned = pages.some((page) => page.sectionCount > 0) const parts = useMemo<Part[]>( () => sectioned ? sections.map((section) => ({ key: section.key, pageId: section.pageId, pageNumber: section.pageNumber, text: section.textPreview })) : sortedPages(pages).map((page) => ({ key: page.pageId, pageId: page.pageId, pageNumber: page.pageNumber, text: cleanSectionText(page.textPreview) })), [sectioned, sections, pages], ) const run = useNrRun("storyboard") const pickedHero = useMemo<Part | undefined>(() => { const story = storyPageIds(sections) const withPictures = new Set(pages.filter(pageHasPictures).map((page) => page.pageId)) return ( parts.find((part) => withPictures.has(part.pageId) && part.text && (!sectioned || story.has(part.pageId)) && part.pageNumber > 1) ?? parts.find((part) => withPictures.has(part.pageId)) ?? parts[0] ) }, [parts, pages, sections, sectioned]) // Frozen while a run is shown: a refetch must not re-pick the hero or reorder the tiles. const hero = useFrozen(pickedHero, run.on && !!pickedHero) const picture = useHeroPicture(bookLabel, hero?.pageId) const heroRatio = sourcePageRatio(bookLabel, pages.find((page) => page.pageId === hero?.pageId)) const pickedItems = useMemo(() => parts.filter((part) => part.key !== hero?.key), [parts, hero]) const items = useFrozen(pickedItems, run.on && pickedItems.length > 0) const { data: book } = useBook(bookLabel) const heroHasPicture = !!hero && pages.some((page) => page.pageId === hero.pageId && pageHasPictures(page)) const Icon = layout?.Icon const layoutMark = Icon ? ( <span className="nr-pill grid size-[1.6em] min-h-4 min-w-4 place-items-center rounded-[0.4em]"> <Icon className="size-[70%]" /> </span> ) : undefined const livePages = new Map(pages.map((page) => [page.pageId, page])) const heroSection = hero ? (sections.find((section) => section.key === hero.key) ?? sections.find((section) => section.pageId === hero.pageId)) : undefined const heroBuilt = !!hero && (livePages.get(hero.pageId)?.hasRendering ?? false) && !!heroSection const builtCount = pages.filter((page) => page.hasRendering).length const promise = sectioned ? ( <Trans><NrCount><Plural value={parts.length} one="# part" other="# parts" /></NrCount> <Plural value={parts.length} one="becomes a web page." other="become web pages." /></Trans> ) : ( <Trans><NrCount><Plural value={parts.length} one="# page" other="# pages" /></NrCount> <Plural value={parts.length} one="becomes a web page." other="become web pages." /></Trans> ) const live = useBaseLive<Part>("storyboard", run, { promise, sub: run.phase === "running" ? <Trans>Each page shows up here once it is built.</Trans> : undefined, finishedHeadline: <Trans><NrCount>{t`${plural(builtCount, { one: "# page", other: "# pages" })}`}</NrCount> built.</Trans>, finishedLine: t`${plural(builtCount, { one: "# page built", other: "# pages built" })}`, finishedCount: builtCount, itemDone: (item) => livePages.get(item.pageId)?.hasRendering ?? false, result: heroBuilt ? ({ thumb, portrait }) => ({ body: <BuiltBody bookLabel={bookLabel} section={heroSection} thumb={thumb} portrait={portrait} />, foot: ( <FootLine> <Trans>As readers get it · you can edit it</Trans> </FootLine> ), }) : undefined, }) // Lab `runfocus` a: the pair for any page that was just built (its source page, then the built page). const focusLive = live && { ...live, focus: { heroFor: (item: Part, { thumb, portrait }: { thumb: number; portrait: boolean }) => ({ before: { body: <MatBody src={pageImage(bookLabel, item.pageId, thumb)} />, foot: ( <FootLine> <Chip>{t`p. ${item.pageNumber}`}</Chip> <span dir="auto" className="truncate">{item.text}</span> </FootLine> ), }, after: { body: <BuiltBody bookLabel={bookLabel} section={sections.find((section) => section.key === item.key) ?? sections.find((section) => section.pageId === item.pageId)} thumb={thumb} portrait={portrait} />, foot: ( <FootLine> <Trans>As readers get it · you can edit it</Trans> </FootLine> ), }, }), tag: (item: Part) => t`Just built · page ${item.pageNumber}`, sub: t`Showing the latest finished page as it arrives.`, }, } // Lab `nrart` hands-on: squeeze the page's real picture and text from a computer screen down to a phone. const partsText = t`${plural(parts.length, { one: "# part", other: "# parts" })}` const toyResult = t`Each of the ${partsText} becomes a web page that fits any screen. Layout: ${strategyName}.` const model: NrStageModel<Part> = { toy: { ready: !!hero && (!heroHasPicture || picture.hasPicture !== undefined), verb: <Trans>Squeeze</Trans>, label: t`Squeeze page ${hero?.pageNumber ?? 1} from a computer screen to a phone`, restText: t`Computer screen`, doneText: t`Phone screen`, pageRatio: 1.55, track: squeezeTrack, stage: ({ width, height, toy }) => ( <Squeeze width={width} height={height} amount={toy.amount} src={heroHasPicture && picture.hasPicture !== false ? picture.srcFor(Math.round(width * 0.45)) : undefined} text={hero?.text ?? ""} /> ), rest: <Trans>Drag the edge in to see page {hero?.pageNumber} fit a phone.</Trans>, result: toyResult, }, live: focusLive, heroItem: hero, hex, status: isPending ? "loading" : "ready", headline: promise, sub: <Trans>Layout: {strategyName}.</Trans>, hero: { footLines: 1, ratios: [heroRatio * 0.9, RATIO.built[1]], exampleTag: <ExampleTag icon={Icon ? <Icon className="size-[1.05em]" /> : undefined}>{t`Example layout`}</ExampleTag>, before: ({ thumb }) => ({ body: <MatBody src={hero ? pageImage(bookLabel, hero.pageId, thumb) : undefined} />, foot: hero && ( <FootLine> <Chip>{t`p. ${hero.pageNumber}`}</Chip> <span dir="auto" className="truncate">{hero.text}</span> </FootLine> ), }), after: ({ thumb }) => ({ body: ( <div className="absolute inset-0 grid place-items-center bg-muted/50 px-[1em] pt-[2.6em] pb-[1em] [container-type:size]"> <div className="flex aspect-[16/10] flex-col overflow-hidden rounded-[0.5em] bg-card shadow-[0_10px_26px_-14px_rgba(0,0,0,0.5)] ring-1 ring-black/10" style={{ width: "min(100cqw, calc(100cqh * 1.6))" }}> <div className="flex h-[1.3em] shrink-0 items-center gap-[0.25em] border-b bg-muted px-[0.5em]"> {[0, 1, 2].map((dot) => ( <span key={dot} className="size-[0.4em] rounded-full bg-muted-foreground/30" /> ))} </div> <div key={layout?.id} className="grid min-h-0 flex-1 grid-cols-[55%_1fr] gap-[0.8em] p-[0.8em]"> <div className="relative min-h-0 overflow-hidden rounded-[0.4em]"> <Mat src={picture.srcFor(Math.round(thumb * 0.6))} pad="3%" /> </div> <p dir="auto" className="min-h-0 overflow-hidden text-[0.85em] leading-[1.5] text-foreground/85 [mask-image:linear-gradient(to_bottom,black_80%,transparent)]"> {hero?.text} </p> </div> </div> </div> ), foot: ( <FootLine> {run.on && run.phase === "running" ? <Trans>Not built yet</Trans> : <Trans>Laid out when you run</Trans>} </FootLine> ), }), }, items, count: isPending ? null : items.length, // Lab `nrart` showcase: the page on a tablet as readers will get it. Until it is built, a sample // made of the page's own picture and text; once built, the real page. showcase: { kind: "reader", stage: ({ width, height, dpr }) => ( <ReaderDevice width={width} height={height} title={book?.title || bookLabel} note={hero && (heroBuilt ? t`Page ${hero.pageNumber} of your book, as readers will see it` : t`Page ${hero.pageNumber} of your book, laid out for screens`)} bar={heroBuilt ? undefined : <SampleTag>{t`Sample layout`}</SampleTag>} > {heroBuilt && heroSection ? ( <PageThumb label={bookLabel} pageId={heroSection.pageId} sectionIndex={heroSection.sectionIndex} cacheKey={heroSection.renderingVersion} shotWidth={Math.min(1600, thumbBucket(width, dpr))} viewport="desktop" fit="contain" className="absolute inset-0 size-full rounded-none border-0" /> ) : ( <ReaderPage picture={heroHasPicture && picture.hasPicture !== false} src={picture.srcFor(Math.round(width * 0.5))}> <p dir="auto" className="line-clamp-[9] text-[1.35em] leading-[1.55] text-zinc-900"> {hero?.text} </p> </ReaderPage> )} </ReaderDevice> ), aside: ( <ReaderAside title={<Trans>Each page becomes a web page that fits any screen.</Trans>}> <Trans>Layout: {strategyName}. You can change any page after the run.</Trans> </ReaderAside> ), }, itemRatio: PAGE_TILE_RATIO, tileKind: "page", restLabel: sectioned ? t`The other ${plural(items.length, { one: "# part", other: "# parts" })}` : t`The other ${plural(items.length, { one: "# page", other: "# pages" })}`, renderItem: (item, { where, thumb }) => ( <ThumbTile src={pageImage(bookLabel, item.pageId, thumb)} chip={t`p. ${item.pageNumber}`} mark={where === "strip" ? undefined : layoutMark} band={ where === "strip" ? undefined : ( <p dir="auto" className="line-clamp-2 h-[2.9em] shrink-0 px-[0.6em] pt-[0.35em] text-[0.9em] leading-[1.3] text-foreground/80"> {item.text} </p> ) } /> ), } if (!isPending && pages.length === 0) return <>{fallback}</> return <NrCanvas model={model} concept={concept} /> } 
 msgid "<0>{0}</0> built."
 msgstr "<0>{0}</0> montadas."
@@ -2147,6 +2190,15 @@ msgstr "<0>{0}</0> explicadas."
 #. placeholder {0}: import { useMemo } from "react" import { List, Sparkles } from "lucide-react" import { plural } from "@lingui/core/macro" import { Plural, Trans, useLingui } from "@lingui/react/macro" import { cn } from "@/lib/utils" import { firstWords, NoSectionsMessage, useTocEntries } from "../../book-canvas/TocCanvas" import { useKeptSections } from "../../book-canvas/useKeptSections" import type { NrStageModel } from "../model" import { useBaseLive, useFrozen, useNrRun, WhenYouRun } from "../live" import { useToc } from "@/hooks/use-toc" import { NrCanvas, type NrConcept } from "../NrCanvas" import { Ghost } from "../parts/Ghost" import { NrCount } from "../parts/Headline" import { Mat } from "../parts/Mat" import { Band, ThumbTile } from "../parts/Tiles" import { FootLine, PAGE_TILE_RATIO, pageImage, stageHex, TextBody, RATIO, EM, isStorySection, useHeroPicture } from "./shared" import { useBook } from "@/hooks/use-books" import { uniqueTitles } from "./readerShowcase" import { ReaderAside, ReaderButton, ReaderDevice, ReaderPage, SampleTag } from "../parts/ReaderDevice" interface TocPage { key: string pageId: string pageNumber: number heading?: string } // eslint-disable-next-line lingui/no-unlocalized-strings -- class names const FAN = ["left-[5%] top-[14%] -rotate-3", "left-[24%] top-[10%] rotate-1", "left-[43%] top-[7%] rotate-3"] const HERO_PAGES = 3 /** The heading ribbon on a page: the real heading, or (dynamic mode) a dashed "AI title" ghost. */ function Ribbon({ heading, dynamic }: { heading?: string; dynamic: boolean }) { if (heading) return <span dir="auto" className="nr-pill block max-w-full truncate rounded-[0.35em] px-[0.45em] py-[0.1em] text-[0.8em] font-semibold">{heading}</span> if (!dynamic) return null return ( <span className="nr-dashed flex w-[3.4em] items-center gap-[0.25em] rounded-[0.35em] px-[0.35em] py-[0.25em] text-[color:var(--nr-ink)]"> <Sparkles className="size-[0.9em] shrink-0" strokeWidth={2.2} /> <Ghost /> </span> ) } /** Table of contents: the first pages with their real headings → the Contents sheet they make. */ export function TocNrCanvas({ bookLabel, concept, dynamic }: { bookLabel: string; concept: NrConcept; dynamic: boolean }) { const { t } = useLingui() const hex = stageHex("toc", "#d97706") const kept = useKeptSections(bookLabel) const toc = useTocEntries(bookLabel) const run = useNrRun("toc") const tocQuery = useToc(bookLabel) const pickedPages = useMemo<TocPage[]>(() => { const headingByPage = new Map<string, string>() for (const entry of toc.entries) if (!headingByPage.has(entry.pageId)) headingByPage.set(entry.pageId, entry.title) const seen = new Set<string>() return kept.sections .filter((section) => !seen.has(section.pageId) && seen.add(section.pageId)) .map((section) => ({ key: section.pageId, pageId: section.pageId, pageNumber: section.pageNumber, heading: headingByPage.get(section.pageId) })) }, [kept.sections, toc.entries]) // Frozen while a run is shown: the pages and their order stay as they were when it started. const pages = useFrozen(pickedPages, run.on && pickedPages.length > 0) const heroPages = pages.slice(0, HERO_PAGES) const items = pages.slice(HERO_PAGES) const parts = useMemo(() => kept.sections.map((section) => ({ key: section.key, excerpt: firstWords(section.textPreview), pageNumber: section.pageNumber })), [kept.sections]) const pending = kept.isPending || (!dynamic && toc.isPending) const headingsText = t`${plural(toc.entries.length, { one: "# heading", other: "# headings" })}` const partsText = t`${plural(kept.sectionCount, { one: "# part", other: "# parts" })}` const promise = dynamic ? ( <Trans><NrCount><Plural value={kept.sectionCount} one="# part" other="# parts" /></NrCount> <Plural value={kept.sectionCount} one="will get a title." other="will get a title." /></Trans> ) : ( <Trans><NrCount>{headingsText}</NrCount> found in {partsText}.</Trans> ) const realEntries = run.phase === "finished" ? (tocQuery.data?.entries ?? []) : [] const live = useBaseLive<TocPage>("toc", run, { promise, sub: run.phase === "running" ? <Trans>The contents list shows up here at the end.</Trans> : undefined, finishedHeadline: <Trans><NrCount>{t`${plural(realEntries.length, { one: "# entry", other: "# entries" })}`}</NrCount> in the contents.</Trans>, finishedLine: t`${plural(realEntries.length, { one: "# contents entry", other: "# contents entries" })}`, finishedCount: realEntries.length, result: realEntries.length > 0 ? () => ({ body: ( <TextBody> <p className="mb-[0.6em] border-b pb-[0.5em] text-[1.15em] font-semibold tracking-tight text-foreground"> <Trans>Contents</Trans> </p> <ol> {realEntries.map((entry) => ( <li key={entry.id} dir="auto" className={cn("truncate py-[0.25em]", entry.level <= 1 ? "font-medium text-foreground" : "text-foreground/85")} style={{ paddingLeft: `${Math.max(0, entry.level - 1)}em` }}> {entry.title} </li> ))} </ol> </TextBody> ), foot: ( <FootLine> <Trans>You can edit it</Trans> </FootLine> ), }) : undefined, }) // Lab `nrart` showcase: a page on a tablet with the reader's contents open. Real headings (the book's // own, or the run's), else each part's first words as sample titles until the AI writes them. const { data: book } = useBook(bookLabel) const backSection = useMemo(() => kept.sections.find((section) => isStorySection(section) && section.textPreview.trim()) ?? kept.sections[0], [kept.sections]) const backPicture = useHeroPicture(bookLabel, backSection?.pageId) const backHasPicture = (kept.pages.find((page) => page.pageId === backSection?.pageId)?.imageCount ?? 0) > 0 && backPicture.hasPicture !== false const contents = realEntries.length > 0 ? { sample: false, rows: realEntries.map((entry) => ({ key: entry.id, title: entry.title, level: entry.level, pageNumber: kept.sections.find((section) => section.sectionId === entry.sectionId)?.pageNumber })) } : !dynamic && toc.entries.length > 0 ? { sample: false, rows: uniqueTitles(toc.entries).map((entry) => ({ key: entry.key, title: entry.title, level: entry.level, pageNumber: entry.pageNumber })) } : { sample: true, rows: parts.map((part) => ({ key: part.key, title: part.excerpt, level: 1, pageNumber: part.pageNumber })) } // The book's own headings, too few to fill the drawer: say how to get one per part. const fewHeadings = !contents.sample && realEntries.length === 0 && contents.rows.length < 3 const model: NrStageModel<TocPage> = { live, hex, status: pending ? "loading" : kept.sectionCount === 0 ? "empty" : "ready", headline: promise, sub: dynamic ? <Trans>The AI writes a title for each part.</Trans> : <Trans>The contents list uses the book's own headings.</Trans>, empty: <NoSectionsMessage />, hero: { footLines: 1, ratios: RATIO.contents, ...EM.contents, before: ({ thumb }) => ({ body: ( <div className="absolute inset-0 overflow-hidden bg-muted/40"> {heroPages.map((page, index) => ( <div key={page.pageId} className={cn("absolute flex aspect-[4/5] w-[50%] flex-col overflow-hidden rounded-[0.5em] bg-card shadow-[0_10px_24px_-12px_rgba(0,0,0,0.45)] ring-1 ring-black/10", FAN[index])}> <div className="relative min-h-0 flex-1"> <Mat src={pageImage(bookLabel, page.pageId, Math.round(thumb * 0.6))} pad="3%" /> </div> <div className="flex h-[1.9em] shrink-0 items-center px-[0.4em]"> <Ribbon heading={page.heading} dynamic={dynamic} /> </div> </div> ))} </div> ), foot: ( <FootLine> {heroPages.length > 0 && t`Pages ${heroPages[0].pageNumber}–${heroPages[heroPages.length - 1].pageNumber}`} </FootLine> ), }), after: ({ compact }) => ({ body: ( <TextBody> <p className="mb-[0.6em] border-b pb-[0.5em] text-[1.15em] font-semibold tracking-tight text-foreground"> <Trans>Contents</Trans> </p> {dynamic ? ( <ol key="dynamic" className="flex flex-col gap-[0.7em]"> {parts.map((part) => ( <li key={part.key} className="flex items-end gap-[0.5em]"> <span className="flex min-w-0 flex-1 flex-col gap-[0.3em]"> <Ghost widths={[55]} /> {part.excerpt && <span dir="auto" className="truncate text-[0.85em] text-muted-foreground italic">{part.excerpt}</span>} </span> <span className="shrink-0 font-mono text-[0.85em] text-muted-foreground tabular-nums">{part.pageNumber}</span> </li> ))} </ol> ) : toc.entries.length > 0 ? ( // Few headings read at a larger size so the sheet isn't a single line in a tall card (F27); // the compact layout keeps 6 rows and a "+N more" line. <ol key="headings" style={{ fontSize: toc.entries.length <= 3 ? "1.25em" : toc.entries.length <= 6 ? "1.1em" : undefined }}> {(compact ? toc.entries.slice(0, 6) : toc.entries).map((entry) => ( <li key={entry.key} className="flex items-baseline gap-[0.5em] py-[0.25em]" style={{ paddingLeft: `${Math.max(0, entry.level - 1)}em` }}> <span dir="auto" className={cn("min-w-0 truncate", entry.level <= 1 ? "font-medium text-foreground" : "text-foreground/85")}>{entry.title}</span> <span aria-hidden className="mb-[0.25em] min-w-4 flex-1 self-end border-b border-dotted border-muted-foreground/40" /> <span className="shrink-0 font-mono text-[0.85em] text-muted-foreground tabular-nums">{entry.pageNumber}</span> </li> ))} {compact && toc.entries.length > 6 && <li className="py-[0.25em] text-muted-foreground">{t`+${toc.entries.length - 6} more`}</li>} {toc.entries.length <= 2 && kept.sectionCount > toc.entries.length && ( <li className="mt-[0.8em] rounded-[0.5em] bg-muted/60 px-[0.7em] py-[0.5em] text-[0.75em] leading-snug text-muted-foreground"> {t`${plural(toc.entries.length, { one: `Only # heading in this book. Choose “Let AI write titles” to list all ${kept.sectionCount} parts.`, other: `Only # headings in this book. Choose “Let AI write titles” to list all ${kept.sectionCount} parts.` })}`} </li> )} </ol> ) : ( <p className="text-[0.95em] text-muted-foreground">{t`No headings found in the book. Choose “Let AI write titles” to give each part a title.`}</p> )} </TextBody> ), foot: ( <FootLine className="text-[color:var(--nr-ink)]"> {dynamic ? ( <> <Sparkles className="size-[1em] shrink-0" strokeWidth={2.2} /> {t`Title written by AI`} </> ) : ( <> <List className="size-[1em] shrink-0" strokeWidth={2.2} /> <WhenYouRun run={run} /> </> )} </FootLine> ), }), }, items, // F27: the board size comes from the parts (known first), not from the headings that load later. count: kept.isPending ? null : items.length, showcase: { kind: "reader", done: realEntries.length > 0, stage: ({ width, height }) => ( <ReaderDevice width={width} height={height} title={book?.title || bookLabel} note={t`Your book, as readers will see it`} bar={<ReaderButton icon={<List />} label={t`Contents`} open />}> <div aria-hidden className="absolute inset-0 opacity-35"> <ReaderPage picture={backHasPicture} src={backPicture.srcFor(Math.round(width * 0.5))}> <p dir="auto" className="line-clamp-[8] text-[1.3em] leading-[1.55] text-zinc-900"> {backSection?.textPreview} </p> </ReaderPage> </div> <nav className="absolute inset-y-0 left-0 flex w-[46%] flex-col bg-white shadow-[12px_0_32px_-18px_rgba(0,0,0,0.35)] ring-1 ring-zinc-200"> <p className="flex shrink-0 items-center justify-between gap-[0.6em] border-b border-zinc-100 px-[1.3em] py-[0.9em] text-[1.1em] font-semibold text-zinc-900"> <Trans>Contents</Trans> {contents.sample && <SampleTag>{t`Sample titles`}</SampleTag>} </p> {contents.rows.length > 0 ? ( <> <ol className={cn("min-h-0 overflow-hidden px-[0.6em] py-[0.5em]", fewHeadings ? "shrink-0" : "flex-1 [mask-image:linear-gradient(to_bottom,black_calc(100%-2.5em),transparent)]")}> {contents.rows.map((row, index) => ( <li key={row.key} className={cn("flex items-baseline gap-[0.6em] rounded-[0.5em] px-[0.7em] py-[0.45em] text-[0.95em]", index === 0 && "bg-[color:color-mix(in_oklab,var(--nr-hex)_10%,white)]")} style={{ paddingLeft: `${0.7 + Math.max(0, row.level - 1)}em` }} > <span dir="auto" className={cn("min-w-0 flex-1 truncate", contents.sample ? "text-zinc-500 italic" : row.level <= 1 ? "font-medium text-zinc-900" : "text-zinc-700")}> {row.title} </span> <span className="shrink-0 text-[0.85em] text-zinc-400 tabular-nums">{row.pageNumber}</span> </li> ))} </ol> {fewHeadings && ( <p className="mx-[1.3em] mt-[0.4em] border-t border-dashed border-zinc-200 pt-[0.9em] text-[0.9em] leading-[1.45] text-zinc-500"> {t`${plural(contents.rows.length, { one: `Only # heading in this book. Choose “Let AI write titles” to list all ${kept.sectionCount} parts.`, other: `Only # headings in this book. Choose “Let AI write titles” to list all ${kept.sectionCount} parts.` })}`} </p> )} </> ) : ( <p className="px-[1.3em] py-[1em] text-[0.95em] leading-[1.45] text-zinc-500">{t`No headings found in the book. Choose “Let AI write titles” to give each part a title.`}</p> )} </nav> </ReaderDevice> ), aside: ( <ReaderAside title={<Trans>Readers jump to any part from the contents.</Trans>}> {dynamic ? ( <Trans>The AI writes a title for each part. You can edit them after the run.</Trans> ) : ( <Trans>Built from the book’s own headings. You can edit them after the run.</Trans> )} </ReaderAside> ), }, itemRatio: PAGE_TILE_RATIO, tileKind: "page", restLabel: t`The other ${plural(items.length, { one: "# page", other: "# pages" })}`, renderItem: (item, { where, thumb }) => ( <ThumbTile src={pageImage(bookLabel, item.pageId, thumb)} chip={t`p. ${item.pageNumber}`} band={ where === "strip" ? undefined : (item.heading || dynamic) ? ( <Band> <Ribbon heading={item.heading} dynamic={dynamic} /> </Band> ) : undefined } /> ), } return <NrCanvas model={model} concept={concept} /> } 
 msgid "<0>{0}</0> in the contents."
 msgstr "<0>{0}</0> no sumário."
+
+#. placeholder {0}: first.from
+msgid "<0>{0}</0> not read"
+msgstr "<0>{0}</0> não é lido"
+
+#. placeholder {0}: first.from
+#. placeholder {1}: first.to
+msgid "<0>{0}</0> read as <1>{1}</1>"
+msgstr "<0>{0}</0> lido como <1>{1}</1>"
 
 #. placeholder {0}: import { useMemo } from "react" import { useQuery } from "@tanstack/react-query" import { api } from "@/api/client" import { pageIdOfEntry } from "../../book-canvas/useTextBlocks" import { useBaseLive, useFrozen, useNrRun } from "../live" import { AudioLines, Play } from "lucide-react" import { plural } from "@lingui/core/macro" import { Plural, Trans, useLingui } from "@lingui/react/macro" import { Trace, traceTrack } from "../toys/Trace" import { NoBuiltPagesYet } from "../../book-canvas/NoBuiltPagesYet" import { countSentences, splitSentences } from "../../book-canvas/SpeechCanvas.helpers" import { useKeptSections, type KeptSection } from "../../book-canvas/useKeptSections" import type { NrStageModel } from "../model" import { NrCanvas, type NrConcept } from "../NrCanvas" import { NrCount } from "../parts/Headline" import { Chip } from "../parts/Tags" import { Band, ThumbTile } from "../parts/Tiles" import { FootLine, PAGE_TILE_RATIO, PictureTextBody, isStorySection, pageImage, stageHex, RATIO, EM, useHeroPicture } from "./shared" import { PlayerBar, ReaderAside, ReaderDevice, ReaderPage, SampleTag } from "../parts/ReaderDevice" import { useBook } from "@/hooks/use-books" import { Sparkles, Volume2 } from "lucide-react" const SAMPLE_SENTENCES = 3 interface SpeechPage { key: string pageId: string pageNumber: number sentences: number } /** Bars whose heights follow the real word lengths of the sample: a waveform drawn from the book's own text. */ function Waveform({ words, max = 48, solid = false }: { words: readonly string[]; max?: number; solid?: boolean }) { const bars = words.slice(0, max) return ( <span aria-hidden className="flex h-[2.2em] items-center gap-[0.18em]"> {bars.map((word, index) => ( <span key={index} className={`w-[0.22em] shrink-0 rounded-full bg-[color:var(--nr-ink)] ${solid ? "opacity-100" : "opacity-70"}`} style={{ height: `${Math.min(100, 25 + word.length * 9)}%` }} /> ))} </span> ) } /** A short ribbon whose length follows a page's sentence count. */ function Ribbon({ sentences }: { sentences: number }) { return ( <span aria-hidden className="flex h-[0.9em] min-w-0 items-center gap-[0.15em] overflow-hidden"> {Array.from({ length: Math.min(24, sentences * 4) }, (_, index) => ( <span key={index} className="w-[0.16em] shrink-0 rounded-full bg-[color:var(--nr-ink)] opacity-70" style={{ height: `${[60, 100, 40, 80][index % 4]}%` }} /> ))} </span> ) } /** Read aloud: the book's first sentences → the same sentences highlighted as they are read. */ export function SpeechNrCanvas({ bookLabel, concept, wordHighlighting, waitingForLanguages, }: { bookLabel: string concept: NrConcept wordHighlighting: boolean waitingForLanguages: boolean }) { const { t } = useLingui() const hex = stageHex("speech", "#e11d48") const { pages, sections, pageCount, isPending } = useKeptSections(bookLabel) const run = useNrRun("speech") // Live clip list while recording (the server serves an in-flight snapshot); refetched every 2 s. const tts = useQuery({ queryKey: ["books", bookLabel, "tts"], queryFn: () => api.getTTS(bookLabel), enabled: !!bookLabel, refetchInterval: run.active ? 2000 : false }) const pickedSample = useMemo(() => { const story = sections.filter(isStorySection) for (const section of story.length > 0 ? story : sections) { const sentences = splitSentences(section.textPreview) if (sentences.length === 0) continue const whole = sentences.filter((sentence) => /[.!?…]["”’')\]]*$/.test(sentence)) return { sample: (whole.length > 0 ? whole : sentences).slice(0, SAMPLE_SENTENCES), heroSection: section as KeptSection | undefined } } return { sample: [] as string[], heroSection: undefined } }, [sections]) // Frozen while a run is shown: a refetch must not re-pick the sample or reorder the tiles. const { sample, heroSection } = useFrozen(pickedSample, run.on && !!pickedSample.heroSection) const pickedItems = useMemo<SpeechPage[]>(() => { const byPage = new Map<string, SpeechPage>() for (const section of sections) { if (section.pageId === heroSection?.pageId) continue const page = byPage.get(section.pageId) ?? { key: section.pageId, pageId: section.pageId, pageNumber: section.pageNumber, sentences: 0 } page.sentences += countSentences(section.textPreview) byPage.set(section.pageId, page) } return [...byPage.values()] }, [sections, heroSection]) const items = useFrozen(pickedItems, run.on && pickedItems.length > 0) const recordedPages = useMemo(() => { const ids = new Set<string>() for (const language of Object.values(tts.data?.languages ?? {})) for (const entry of language.entries) { const pageId = pageIdOfEntry(entry.textId) if (pageId) ids.add(pageId) } return ids }, [tts.data]) const heroHasPicture = (pages.find((page) => page.pageId === heroSection?.pageId)?.imageCount ?? 0) > 0 const heroPicture = useHeroPicture(bookLabel, heroSection?.pageId) const { data: book } = useBook(bookLabel) const [first = "", ...rest] = sample const firstWords = first.split(" ") const allWords = sample.join(" ").split(/\s+/).filter(Boolean) const mark = "rounded-[0.2em] bg-[color:color-mix(in_oklab,var(--nr-hex)_22%,transparent)] px-[0.1em] text-foreground" const clipCount = Object.values(tts.data?.languages ?? {}).reduce((sum, language) => sum + language.entries.length, 0) const promise = <Trans><NrCount><Plural value={pageCount} one="# page" other="# pages" /></NrCount> <Plural value={pageCount} one="will be read aloud." other="will be read aloud." /></Trans> const heroRecorded = !!heroSection && recordedPages.has(heroSection.pageId) const live = useBaseLive<SpeechPage>("speech", run, { promise, sub: run.phase === "running" && run.progress ? ( <Trans>Step {run.progress.stepIndex} of {run.progress.stepCount}. Each clip is ready to play as soon as it is recorded.</Trans> ) : undefined, finishedHeadline: <Trans><NrCount>{t`${plural(clipCount, { one: "# clip", other: "# clips" })}`}</NrCount> recorded.</Trans>, finishedLine: t`${plural(clipCount, { one: "# clip recorded", other: "# clips recorded" })}`, finishedCount: clipCount, itemDone: (item) => recordedPages.has(item.pageId), result: heroRecorded ? ({ thumb }) => ({ body: ( <PictureTextBody picture={heroHasPicture} src={heroSection ? pageImage(bookLabel, heroSection.pageId, thumb) : undefined}> <p dir="auto" className="text-[1.1em] leading-[1.6] text-foreground"> {sample.join(" ")} </p> <span className="mt-[0.6em] flex items-center gap-[0.6em]"> <span className="nr-pill grid size-[2.2em] shrink-0 place-items-center rounded-full"> <Play className="size-[1em]" strokeWidth={2.2} /> </span> <Waveform words={allWords} solid /> </span> </PictureTextBody> ), foot: ( <FootLine className="text-[color:var(--nr-ink)]"> <AudioLines className="size-[1em] shrink-0" strokeWidth={2.2} /> <Trans>Recorded · play it in the results</Trans> </FootLine> ), }) : undefined, }) // Lab `nrart` hands-on: drag along the sound line and the page's real sentences light up as read. const toyPicture = heroHasPicture && heroPicture.hasPicture !== false const toyResult = wordHighlighting ? t`Readers hear the page while each word lights up. ${plural(pageCount, { one: "# page", other: "# pages" })} will be read aloud.` : t`Readers hear the page while each sentence lights up. ${plural(pageCount, { one: "# page", other: "# pages" })} will be read aloud.` const model: NrStageModel<SpeechPage> = { toy: { ready: !!heroSection && (!heroHasPicture || heroPicture.hasPicture !== undefined), verb: <Trans>Trace</Trans>, label: t`Trace the first sentences of page ${heroSection?.pageNumber ?? 1} as they are read`, restText: t`Not playing`, doneText: t`Read to the end`, pageRatio: toyPicture ? 1.55 : 1.7, track: (width, height) => traceTrack(width, height, toyPicture), stage: ({ width, height, toy }) => ( <Trace width={width} height={height} amount={toy.amount} src={toyPicture ? heroPicture.srcFor(Math.round(width * 0.4)) : undefined} sentences={sample} perWord={wordHighlighting} /> ), rest: <Trans>Drag the dot along the line to follow page {heroSection?.pageNumber} as it is read.</Trans>, result: toyResult, }, live, heroItem: heroSection ? { key: heroSection.pageId, pageId: heroSection.pageId, pageNumber: heroSection.pageNumber, sentences: sample.length } : undefined, hex, status: isPending ? "loading" : sections.length === 0 ? "empty" : "ready", headline: promise, sub: waitingForLanguages ? ( <Trans>Runs after Languages.</Trans> ) : wordHighlighting ? ( <Trans>Each word lights up as it is read.</Trans> ) : ( <Trans>Each sentence lights up as it is read.</Trans> ), empty: <NoBuiltPagesYet />, hero: { footLines: 1, ratios: RATIO.splitText, ...EM.splitText, before: ({ thumb }) => ({ body: ( <PictureTextBody picture={heroHasPicture} src={heroSection ? pageImage(bookLabel, heroSection.pageId, thumb) : undefined}> <p dir="auto" className="text-[1.1em] leading-[1.6] text-foreground"> {sample.join(" ")} </p> </PictureTextBody> ), foot: heroSection && ( <FootLine> <Chip>{t`p. ${heroSection.pageNumber}`}</Chip> </FootLine> ), }), after: ({ thumb }) => ({ body: ( <PictureTextBody picture={heroHasPicture} src={heroSection ? pageImage(bookLabel, heroSection.pageId, thumb) : undefined}> <p key={wordHighlighting ? "word" : "sentence"} dir="auto" className="text-[1.1em] leading-[1.6] text-foreground"> {wordHighlighting ? ( firstWords.map((word, index) => ( <span key={index}> {index > 0 && " "} {index === Math.min(1, firstWords.length - 1) ? <mark className={mark}>{word}</mark> : word} </span> )) ) : ( <mark className={`${mark} [box-decoration-break:clone]`}>{first}</mark> )} {rest.map((sentence, index) => ( <span key={index}> {sentence}</span> ))} </p> <span className="mt-[0.6em] flex items-center gap-[0.6em]"> <span className="grid size-[2.2em] shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"> <Play className="size-[1em]" strokeWidth={2.2} /> </span> <Waveform words={allWords} /> </span> </PictureTextBody> ), foot: ( <FootLine> <AudioLines className="size-[1em] shrink-0 text-[color:var(--nr-ink)]" strokeWidth={2.2} /> {run.on && run.phase === "running" ? <Trans>Not recorded yet</Trans> : <Trans>Recorded when you run</Trans>} </FootLine> ), }), }, items, count: isPending ? null : items.length, showcase: { kind: "reader", stage: ({ width, height, done }) => ( <ReaderDevice width={width} height={height} title={book?.title || bookLabel} note={heroSection && t`Page ${heroSection.pageNumber} of your book, as readers will hear it`} bar={ <span aria-hidden className="grid size-[2em] place-items-center rounded-[0.6em] bg-[color:color-mix(in_oklab,var(--nr-hex)_14%,white)] text-[color:var(--nr-hex)]"> <Volume2 className="size-[1.1em]" strokeWidth={2.2} /> </span> } foot={ <PlayerBar tag={ !done && ( <SampleTag> <Sparkles aria-hidden className="size-[1em]" strokeWidth={2.2} /> <Trans>Sample voice</Trans> </SampleTag> ) } /> } > <ReaderPage picture={heroHasPicture && heroPicture.hasPicture !== false} src={heroPicture.srcFor(Math.round(width * 0.5))}> <p key={wordHighlighting ? "word" : "sentence"} dir="auto" className="text-[1.45em] leading-[1.55] text-zinc-900"> {wordHighlighting ? ( <> <mark className="rounded-[0.2em] bg-[color:color-mix(in_oklab,var(--nr-hex)_16%,white)] text-zinc-900 [box-decoration-break:clone]"> {firstWords.map((word, index) => ( <span key={index}> {index > 0 && " "} {index === Math.min(1, firstWords.length - 1) ? <span className="rounded-[0.2em] bg-[color:var(--nr-hex)] px-[0.1em] text-white">{word}</span> : word} </span> ))} </mark> </> ) : ( <mark className="rounded-[0.2em] bg-[color:color-mix(in_oklab,var(--nr-hex)_22%,white)] text-zinc-900 [box-decoration-break:clone]">{first}</mark> )} {rest.map((sentence, index) => ( <span key={index}> {sentence}</span> ))} </p> </ReaderPage> </ReaderDevice> ), aside: ( <ReaderAside title={wordHighlighting ? <Trans>Readers listen while each word lights up.</Trans> : <Trans>Readers listen while each sentence lights up.</Trans>}> {waitingForLanguages ? ( <Trans>Runs after Languages, in every language you picked.</Trans> ) : ( <Trans>You can play every clip and record it again after the run.</Trans> )} </ReaderAside> ), }, itemRatio: PAGE_TILE_RATIO, tileKind: "page", restLabel: t`The other ${plural(items.length, { one: "# page", other: "# pages" })}`, renderItem: (item, { where, thumb }) => ( <ThumbTile src={pageImage(bookLabel, item.pageId, thumb)} chip={t`p. ${item.pageNumber}`} dim={waitingForLanguages} band={ where === "strip" ? undefined : ( <Band> <AudioLines className="size-[1em] shrink-0" strokeWidth={2.2} /> <Ribbon sentences={item.sentences} /> </Band> ) } /> ), } return <NrCanvas model={model} concept={concept} /> } 
 msgid "<0>{0}</0> recorded."
@@ -2436,6 +2488,9 @@ msgstr ""
 msgid "A · Original"
 msgstr ""
 
+msgid "A · Slide"
+msgstr "A · Deslizar"
+
 msgid "A \"How it works\" note in the notes strip; once dismissed it stays away. (All stages)"
 msgstr "Uma nota “Como funciona” na faixa de notas; depois de dispensada, não volta. (Todas as etapas)"
 
@@ -2462,6 +2517,9 @@ msgstr ""
 
 msgid "A complete copy of your part to send back. Nothing to choose here."
 msgstr ""
+
+msgid "A content type switch in the Speech settings skips it."
+msgstr "Uma chave de tipo de conteúdo nas configurações de Voz o ignora."
 
 msgid "A copy is added right after it. You can delete the copy from its … menu."
 msgstr ""
@@ -2612,6 +2670,9 @@ msgstr "Uma atividade do tipo \"marcar todas as que se aplicam\", em que o estud
 
 msgid "A separator page between sections."
 msgstr "Uma página separadora entre seções."
+
+msgid "A short cross-fade of the content; the page list appears at once."
+msgstr "Uma transição curta do conteúdo; a lista de páginas aparece de uma vez."
 
 msgid "A short summary appears here once Extract has run."
 msgstr ""
@@ -2866,7 +2927,7 @@ msgid "Activity 5.1"
 msgstr "Atividade 5.1"
 
 msgid "Activity answer"
-msgstr ""
+msgstr "Resposta de atividade"
 
 msgid "Activity answers"
 msgstr "Respostas de atividades"
@@ -3254,7 +3315,10 @@ msgid "Add word"
 msgstr "Adicionar palavra"
 
 msgid "Add word timing"
-msgstr ""
+msgstr "Adicionar sincronização de palavras"
+
+msgid "Add word timing to {name}"
+msgstr "Adicionar o tempo das palavras a {name}"
 
 msgid "Add word timing to every clip in {languageName}"
 msgstr ""
@@ -3346,7 +3410,7 @@ msgid "Adds Universal Design for Learning guidance (plain language, keyboard + c
 msgstr "Adiciona orientações do Desenho Universal para a Aprendizagem (linguagem clara, alternativa por teclado e clique para arrastar, correção com aria-live, sem retorno apenas por cor). Desative para comparar a saída sem essa orientação."
 
 msgid "Adjusted for speech"
-msgstr ""
+msgstr "Ajustado para a fala"
 
 msgid "ADT Book"
 msgstr "Livro ADT"
@@ -3678,6 +3742,9 @@ msgstr ""
 msgid "AI translated every text of the book into each language you picked. Pick a language in the toolbar, then fix any translation; it saves on its own when you leave the field, and Undo puts the old one back."
 msgstr "A IA traduziu cada texto do livro para cada idioma escolhido. Escolha um idioma na barra e corrija qualquer tradução; ela é salva sozinha quando você sai do campo, e Desfazer traz a anterior de volta."
 
+msgid "AI translated every text of the book into each language you picked. Pick the language to check, then fix any translation; it saves when you leave the box, and Undo puts the old one back."
+msgstr "A IA traduziu cada texto do livro para cada idioma que você escolheu. Escolha o idioma que quer revisar e corrija qualquer tradução; ela é salva quando você sai da caixa, e Desfazer traz a anterior de volta."
+
 msgid "AI translates, you review"
 msgstr ""
 
@@ -3807,6 +3874,9 @@ msgstr "Todos os modelos de layout"
 
 msgid "All pages"
 msgstr "Todas as páginas"
+
+msgid "All pages ↔ page view motion"
+msgstr "Movimento entre todas as páginas e a visualização da página"
 
 msgid "All pages are pruned"
 msgstr "Todas as páginas estão excluídas"
@@ -4386,6 +4456,9 @@ msgstr ""
 msgid "B · Folder"
 msgstr ""
 
+msgid "B · Page grows"
+msgstr "B · A página cresce"
+
 msgid "B · Soft"
 msgstr ""
 
@@ -4430,6 +4503,9 @@ msgstr "Voltar às versões beta"
 
 msgid "Back to classic activity"
 msgstr "Voltar à atividade clássica"
+
+msgid "Back to grid"
+msgstr "Voltar à grade"
 
 msgid "Back to home"
 msgstr "Voltar para início"
@@ -5367,7 +5443,7 @@ msgid "Check again"
 msgstr "Verificar novamente"
 
 msgid "Check AI access, then create it again."
-msgstr ""
+msgstr "Verifique o acesso à IA e crie de novo."
 
 msgid "Check each one says what the picture shows."
 msgstr "Confira se cada uma diz o que a imagem mostra."
@@ -5583,7 +5659,7 @@ msgid "Choose images..."
 msgstr "Escolher imagens..."
 
 msgid "Choose its page once it's uploaded"
-msgstr ""
+msgstr "Escolha a página quando o envio terminar"
 
 msgid "Choose pictures…"
 msgstr "Escolher imagens…"
@@ -5737,6 +5813,9 @@ msgstr "Clique para selecionar uma imagem"
 
 msgid "Click to use this page"
 msgstr "Clique para usar esta página"
+
+msgid "Clip {index} of {count}"
+msgstr "Trecho {index} de {count}"
 
 msgid "clips"
 msgstr "trechos"
@@ -6209,7 +6288,7 @@ msgid "Could not start {0}."
 msgstr "Não foi possível iniciar {0}."
 
 msgid "Couldn't add word timing"
-msgstr ""
+msgstr "Não foi possível adicionar a sincronização de palavras"
 
 msgid "Couldn't apply the spreads"
 msgstr ""
@@ -6233,10 +6312,10 @@ msgid "Couldn't check for updates"
 msgstr "Não foi possível verificar atualizações"
 
 msgid "Couldn't create"
-msgstr ""
+msgstr "Não foi possível criar"
 
 msgid "Couldn't create this clip"
-msgstr ""
+msgstr "Não foi possível criar este clipe"
 
 msgid "Couldn't load page {pageNumber}"
 msgstr "Não foi possível carregar a página {pageNumber}"
@@ -6290,16 +6369,16 @@ msgid "Couldn't save"
 msgstr "Não foi possível salvar"
 
 msgid "Couldn't save the word timing"
-msgstr ""
+msgstr "Não foi possível salvar a sincronização de palavras"
 
 msgid "Couldn't suggest a definition. Try again or write your own."
 msgstr "Não foi possível sugerir uma definição. Tente novamente ou escreva a sua."
 
 msgid "Couldn't upload the video"
-msgstr ""
+msgstr "Não foi possível enviar o vídeo"
 
 msgid "Couldn't use your recording"
-msgstr ""
+msgstr "Não foi possível usar sua gravação"
 
 msgid "Counting occurrences…"
 msgstr "Contando ocorrências…"
@@ -6393,7 +6472,7 @@ msgid "Create from scratch using your description"
 msgstr "Criar do zero usando sua descrição"
 
 msgid "Create it again in a minute."
-msgstr ""
+msgstr "Crie de novo daqui a um minuto."
 
 msgid "Create missing audio"
 msgstr ""
@@ -6441,13 +6520,13 @@ msgid "Creating the audio…"
 msgstr "Criando o áudio…"
 
 msgid "Creating this clip…"
-msgstr ""
+msgstr "Criando este clipe…"
 
 msgid "Creating..."
 msgstr "Criando..."
 
 msgid "Creating…"
-msgstr ""
+msgstr "Criando…"
 
 msgid "Creativity"
 msgstr "Criatividade"
@@ -6870,6 +6949,9 @@ msgstr "Describe the issue or note why this criterion needs attention"
 msgid "Describe this image…"
 msgstr "Descreva esta imagem…"
 
+msgid "Describe what the picture shows…"
+msgstr "Descreva o que a imagem mostra…"
+
 msgid "Describe what the reviewer should check."
 msgstr "Describe what the reviewer should check."
 
@@ -6898,6 +6980,9 @@ msgstr "Descrição"
 #. placeholder {0}: entry.imageId
 msgid "Description of {0}"
 msgstr ""
+
+msgid "Description of {name} on page {pageNumber}"
+msgstr "Descrição de {name} na página {pageNumber}"
 
 #. placeholder {0}: detail.versions.imageCaptioning
 msgid "Description version {0}. Change version"
@@ -7088,6 +7173,9 @@ msgstr ""
 
 msgid "Don't have a project yet?"
 msgstr "Ainda não tem um projeto?"
+
+msgid "Don't read"
+msgstr "Não ler"
 
 msgid "Don't read aloud"
 msgstr ""
@@ -7370,6 +7458,9 @@ msgstr "Cada parte vira uma página que se adapta a qualquer tela."
 #~ msgid "Each part becomes one page in the Storyboard. {leftOutParts, plural, one {# part is left out of the book.} other {# parts are left out of the book.}}"
 #~ msgstr ""
 
+msgid "Each part of the book can have one sign language video. Upload your videos, then put each one on its page. Readers see it in a small player beside that passage. A video that isn't on a page never reaches the book."
+msgstr "Cada parte do livro pode ter um vídeo em língua de sinais. Envie seus vídeos e coloque cada um na sua página. Os leitores o veem num pequeno player ao lado daquele trecho. Um vídeo que não está numa página nunca chega ao livro."
+
 msgid "Each part of the book can have one sign language video. Upload your videos, then put each one on its part. Readers see it in a small player beside that passage. A video that isn't on a page never reaches the book."
 msgstr "Cada parte do livro pode ter um vídeo em língua de sinais. Envie seus vídeos e coloque cada um na sua parte. Os leitores o veem num pequeno player ao lado do trecho. Um vídeo que não está numa página nunca chega ao livro."
 
@@ -7411,6 +7502,9 @@ msgstr "Cada termo vem com definição, emojis, variantes e onde aparece — tud
 
 msgid "Each text block was rewritten by AI in Easy Read. Read it next to the original and edit it where it can be simpler or clearer. Every change saves on its own as a new version."
 msgstr "A IA reescreveu cada bloco de texto em Leitura Fácil. Leia ao lado do original e edite onde puder ficar mais simples ou claro. Cada mudança é salva sozinha como uma nova versão."
+
+msgid "Each text was rewritten by AI in Easy Read. Read it next to the original and edit it where it can be simpler or clearer. Leaving a box saves it as a new version."
+msgstr "A IA reescreveu cada texto em Leitura Fácil. Leia ao lado do original e edite onde puder ficar mais simples ou mais claro. Ao sair de uma caixa, ela é salva como uma nova versão."
 
 msgid "Each video plays in a corner of its page."
 msgstr "Cada vídeo aparece num canto da sua página."
@@ -7463,6 +7557,9 @@ msgstr "Texto de Leitura Fácil"
 
 msgid "Easy Read text is written in the Easy Read step."
 msgstr "O texto em Leitura Fácil é escrito na etapa Leitura Fácil."
+
+msgid "Easy Read version of {name}"
+msgstr "Versão em Leitura Fácil de {name}"
 
 #~ msgid "Easy Read works on the text Storyboard places on each page."
 #~ msgstr "A Leitura Fácil trabalha com o texto que o Storyboard coloca em cada página."
@@ -7567,7 +7664,7 @@ msgid "Edit this section"
 msgstr "Editar esta seção"
 
 msgid "Edit what is read aloud"
-msgstr ""
+msgstr "Editar o que é lido em voz alta"
 
 msgid "Edit with AI"
 msgstr "Editar com IA"
@@ -7628,7 +7725,7 @@ msgid "Editing is paused until {stageName} finishes."
 msgstr ""
 
 msgid "Editing is paused until Easy Read finishes."
-msgstr ""
+msgstr "A edição fica pausada até a Leitura Fácil terminar."
 
 msgid "Editing is paused until Glossary finishes."
 msgstr ""
@@ -7859,6 +7956,9 @@ msgstr "ES"
 msgid "Esc"
 msgstr "Esc"
 
+msgid "Esc back to grid"
+msgstr "Esc volta à grade"
+
 msgid "Español"
 msgstr "Espanhol"
 
@@ -7879,6 +7979,9 @@ msgstr "Cada trecho tem áudio."
 
 msgid "Every clip in {languageName} is sent for transcription so each word can be highlighted as it's read. This can take a while."
 msgstr ""
+
+msgid "Every clip is read aloud."
+msgstr "Todos os trechos são lidos em voz alta."
 
 msgid "Every edit and every new run is saved, so you can always go back."
 msgstr "Cada edição e cada nova execução são salvas, então você sempre pode voltar."
@@ -7983,6 +8086,9 @@ msgstr ""
 #~ msgid "Every part of this page goes into the book. Saves at once; Undo brings it back."
 #~ msgstr ""
 
+msgid "Every part of this page has a video."
+msgstr "Cada parte desta página já tem um vídeo."
+
 #~ msgid "Every part of this page is left out, so it is not in the Storyboard."
 #~ msgstr ""
 
@@ -8039,6 +8145,12 @@ msgstr ""
 
 msgid "Every text is read aloud."
 msgstr "Cada texto é lido em voz alta."
+
+msgid "Every text is translated."
+msgstr "Todos os textos estão traduzidos."
+
+msgid "Every text of the book was turned into speech in each language. Play a clip to check it. When a word is said wrong, type how it should sound in “What the voice says”; the clip is made again. Don't read skips a clip; Replace audio uses your own recording."
+msgstr "Cada texto do livro virou fala em cada idioma. Toque um trecho para conferir. Se uma palavra for dita errado, escreva como ela deve soar em “O que a voz diz”; o trecho é feito de novo. Não ler ignora um trecho; Substituir áudio usa sua própria gravação."
 
 msgid "Every text read aloud, with words highlighted as they are spoken."
 msgstr "Todo o texto lido em voz alta, com as palavras destacadas enquanto são faladas."
@@ -8804,6 +8916,10 @@ msgstr "Polígono livre — mova, adicione e remova pontos"
 msgid "French"
 msgstr "Francês"
 
+#. placeholder {0}: languageName(baseLanguage, i18n.locale)
+msgid "From {0}"
+msgstr "De {0}"
+
 #. placeholder {0}: words.kind(part.section.sectionType)
 msgid "from {pageInText} · {0}"
 msgstr ""
@@ -9085,13 +9201,13 @@ msgid "Glossary"
 msgstr "Glossário"
 
 msgid "Glossary · definition"
-msgstr ""
+msgstr "Glossário · definição"
 
 msgid "Glossary · definition of “{term}”"
-msgstr ""
+msgstr "Glossário · definição de “{term}”"
 
 msgid "Glossary · term"
-msgstr ""
+msgstr "Glossário · termo"
 
 msgid "Glossary entries"
 msgstr "Entradas do glossário"
@@ -9147,6 +9263,11 @@ msgstr "Ir para a mais recente"
 msgid "Go to page"
 msgstr ""
 
+#. placeholder {0}: group.pageNumber
+#. placeholder {0}: page.pageNumber
+msgid "Go to page {0}"
+msgstr "Ir para a página {0}"
+
 msgid "Go to page number"
 msgstr ""
 
@@ -9165,12 +9286,21 @@ msgstr ""
 msgid "Go to Storyboard"
 msgstr "Ir para Storyboard"
 
+msgid "Go to the clips not on a page"
+msgstr "Ir para os trechos fora das páginas"
+
 msgid "Go to the next out-of-date page"
 msgstr ""
 
+msgid "Go to the texts not on a page"
+msgstr "Ir para os textos que não estão em uma página"
+
+msgid "Go to the videos not on a page"
+msgstr "Ir para os vídeos fora das páginas"
+
 #. placeholder {0}: target.sectionLabel
 msgid "Goes on {0}"
-msgstr ""
+msgstr "Vai em {0}"
 
 msgid "Good afternoon"
 msgstr "Boa tarde"
@@ -9284,7 +9414,7 @@ msgid "has an interactive activity"
 msgstr "tem uma atividade interativa"
 
 msgid "Has audio"
-msgstr ""
+msgstr "Tem áudio"
 
 msgid "Have the book read aloud in each language."
 msgstr ""
@@ -9352,6 +9482,9 @@ msgstr "Oculto"
 
 msgid "Hidden from screen readers, no caption needed."
 msgstr "Oculto para leitores de tela, nenhuma legenda necessária."
+
+msgid "Hidden from screen readers. No description needed."
+msgstr "Oculta para leitores de tela. Não precisa de descrição."
 
 msgid "Hidden from the book"
 msgstr ""
@@ -9764,6 +9897,9 @@ msgstr ""
 
 msgid "Image descriptions tell readers what each picture shows, so people who are blind or have low vision can follow it through a screen reader."
 msgstr ""
+
+msgid "Image descriptions, Easy Read, Languages, Read aloud and Sign language: every item grouped by page, with a page list that follows the scroll. Other steps use the Review desk."
+msgstr "Descrições de imagens, Leitura Fácil, Idiomas, Leitura em voz alta e Língua de sinais: cada item agrupado por página, com uma lista de páginas que acompanha a rolagem. As outras etapas usam a Mesa de revisão."
 
 msgid "Image edit complete"
 msgstr "Edição de imagem concluída"
@@ -10238,6 +10374,9 @@ msgstr ""
 #~ msgid "It is one plain colour"
 #~ msgstr ""
 
+msgid "It is skipped with its source text; read that one aloud instead."
+msgstr "Ele é ignorado junto com o texto de origem; faça aquele ser lido em vez disso."
+
 #~ msgid "It is used in the book. Sectioning places it on this page."
 #~ msgstr ""
 
@@ -10326,6 +10465,9 @@ msgstr ""
 
 msgid "its original language"
 msgstr "sua língua original"
+
+msgid "Its part was removed"
+msgstr "A parte dele foi removida"
 
 msgid "Its part was removed. Choose a new page for it."
 msgstr "A parte dele foi removida. Escolha uma nova página para ele."
@@ -10765,6 +10907,12 @@ msgstr "idioma local tradução região"
 
 #~ msgid "Language profiles"
 #~ msgstr "Perfis de idioma"
+
+msgid "Language to check"
+msgstr "Idioma a revisar"
+
+msgid "Language to listen to"
+msgstr "Idioma para ouvir"
 
 #~ msgid "Language-Specific Prompts"
 #~ msgstr "Prompts por idioma"
@@ -11548,8 +11696,17 @@ msgstr "Principal · {0}"
 msgid "Main voice"
 msgstr "Voz principal"
 
+msgid "Make {missing} missing"
+msgstr "Criar {missing} que faltam"
+
 msgid "Make a style guide from pages"
 msgstr "Criar um guia de estilo a partir de páginas"
+
+msgid "Make audio"
+msgstr "Criar áudio"
+
+msgid "Make audio again"
+msgstr "Criar áudio de novo"
 
 msgid "Make sure you're uploading a .zip file exported from ADT Studio."
 msgstr "Certifique-se de enviar um arquivo .zip exportado do ADT Studio."
@@ -11566,6 +11723,9 @@ msgstr "Cria uma cópia traduzida das imagens que você escolher."
 msgid "Makes new pictures or edits existing ones."
 msgstr "Cria imagens novas ou edita as existentes."
 
+msgid "Makes only the clips that have no audio yet. Your recordings and edits are kept."
+msgstr "Cria só os trechos que ainda não têm áudio. Suas gravações e edições são mantidas."
+
 msgid "Makes sense next to the rest of the page."
 msgstr "Faz sentido junto com o resto da página."
 
@@ -11577,6 +11737,12 @@ msgstr ""
 
 msgid "Making the table of contents…"
 msgstr "Criando o índice…"
+
+msgid "Making this clip…"
+msgstr "Criando este trecho…"
+
+msgid "Making…"
+msgstr "Criando…"
 
 msgid "Manage all sections"
 msgstr "Gerenciar todas as seções"
@@ -11625,6 +11791,9 @@ msgstr "Marcar como decorativo"
 
 msgid "Mark as decorative (hidden from screen readers)"
 msgstr "Marcar como decorativo (oculto para leitores de tela)"
+
+msgid "Mark decorative"
+msgstr "Marcar decorativa"
 
 msgid "Mark spreads"
 msgstr "Marcar spreads"
@@ -11973,7 +12142,7 @@ msgid "More accessibility"
 msgstr ""
 
 msgid "More actions"
-msgstr ""
+msgstr "Mais ações"
 
 msgid "More audio actions"
 msgstr ""
@@ -11983,6 +12152,9 @@ msgstr "Mais configurações da verificação"
 
 msgid "More controls"
 msgstr ""
+
+msgid "More for {name}"
+msgstr "Mais para {name}"
 
 #. placeholder {0}: part.index + 1
 msgid "More for part {0}"
@@ -12288,7 +12460,10 @@ msgstr "Próxima página com imagens"
 #~ msgstr ""
 
 msgid "Next picture"
-msgstr ""
+msgstr "Próxima imagem"
+
+msgid "next picture (when not typing)"
+msgstr "próxima imagem (quando não estiver digitando)"
 
 msgid "Next slide"
 msgstr "Próximo slide"
@@ -12416,7 +12591,7 @@ msgid "No audio for this page"
 msgstr "Sem áudio para esta página"
 
 msgid "No audio yet"
-msgstr ""
+msgstr "Ainda sem áudio"
 
 msgid "No automatic suggestion is shown because the proposed fix did not pass validation."
 msgstr "Nenhuma sugestão automática é exibida porque a correção proposta não passou na validação."
@@ -12835,6 +13010,9 @@ msgstr "Nenhuma imagem está marcada como decorativa."
 msgid "No pictures"
 msgstr ""
 
+msgid "No pictures on this page match."
+msgstr "Nenhuma imagem desta página corresponde."
+
 #~ msgid "No pictures run across two pages."
 #~ msgstr ""
 
@@ -13155,7 +13333,7 @@ msgid "No voices set yet."
 msgstr "Nenhuma voz definida ainda."
 
 msgid "No word timing"
-msgstr ""
+msgstr "Sem sincronização de palavras"
 
 msgid "No words are left out. Words you leave out stay out of the book and show up here."
 msgstr "Nenhuma palavra ficou de fora. Palavras que você deixa de fora ficam fora do livro e aparecem aqui."
@@ -13203,7 +13381,7 @@ msgid "Not a meaningful image"
 msgstr ""
 
 msgid "Not added to the book"
-msgstr ""
+msgstr "Não adicionado ao livro"
 
 msgid "not applied"
 msgstr "não aplicado"
@@ -13301,11 +13479,23 @@ msgstr ""
 msgid "Not on a page yet. Readers only see videos that are on a page."
 msgstr "Ainda não está em nenhuma página. Os leitores só veem vídeos que estão numa página."
 
+msgid "Not placed"
+msgstr "Sem página"
+
+msgid "Not placed yet"
+msgstr "Ainda sem página"
+
 msgid "Not playing"
 msgstr ""
 
 msgid "Not read aloud"
 msgstr "Sem leitura em voz alta"
+
+msgid "Not read aloud. {skipLockedReason}"
+msgstr "Não é lido em voz alta. {skipLockedReason}"
+
+msgid "Not read aloud. Click Skipped to read it again."
+msgstr "Não é lido em voz alta. Clique em Ignorado para ler de novo."
 
 msgid "Not read yet"
 msgstr "Ainda não lida"
@@ -13770,7 +13960,7 @@ msgid "Only letters, numbers, dots, dashes, underscores. Must start with a lette
 msgstr "Apenas letras, números, pontos, traços, sublinhados. Deve começar com uma letra ou número."
 
 msgid "Only mp4 and webm videos can be added."
-msgstr ""
+msgstr "Só é possível adicionar vídeos mp4 e webm."
 
 #~ msgid "Only pages containing these section types are counted when grouping pages for quiz generation."
 #~ msgstr "Apenas páginas que contêm esses tipos de seção são contadas ao agrupar páginas para geração de quiz."
@@ -14002,6 +14192,9 @@ msgstr "Abrir a página de documentação relevante"
 
 msgid "Open the translated image for {place}"
 msgstr ""
+
+msgid "Open this help"
+msgstr "Abrir esta ajuda"
 
 #~ msgid "Open this section to tune the model, judge prompt, retry behavior, and exact review thresholds."
 #~ msgstr "Abra esta seção para ajustar o modelo, o prompt do avaliador, o comportamento de novas tentativas e os limites exatos de revisão."
@@ -14407,13 +14600,18 @@ msgstr "Página {0}"
 msgid "Page {0} — Section {1}"
 msgstr "Página {0} — Seção {1}"
 
+#. placeholder {0}: timingGroup.pageNumber
+#. placeholder {1}: clipName(i18n, timingGroup.numberOf.get(timingRow.id) ?? 0, timingGroup.total)
+msgid "Page {0} · {1}"
+msgstr "Página {0} · {1}"
+
 #. placeholder {0}: pageOf(place.pageId)
 msgid "Page {0} · activity answer"
-msgstr ""
+msgstr "Página {0} · resposta de atividade"
 
 #. placeholder {0}: pageOf(place.pageId)
 msgid "Page {0} · Easy Read"
-msgstr ""
+msgstr "Página {0} · Leitura Fácil"
 
 #. placeholder {0}: item.pageNumber
 #. placeholder {1}: item.number
@@ -14422,7 +14620,7 @@ msgstr ""
 
 #. placeholder {0}: pageOf(place.pageId)
 msgid "Page {0} · image description"
-msgstr ""
+msgstr "Página {0} · descrição de imagem"
 
 #. placeholder {0}: item.pageNumber
 #. placeholder {1}: item.number
@@ -14582,6 +14780,9 @@ msgstr "página {pageNumber}"
 msgid "Page {pageNumber}"
 msgstr "Página {pageNumber}"
 
+msgid "Page {pageNumber} · {name}"
+msgstr "Página {pageNumber} · {name}"
+
 msgid "Page {pageNumber} couldn't be processed"
 msgstr ""
 
@@ -14631,6 +14832,9 @@ msgstr ""
 msgid "Page background"
 msgstr ""
 
+msgid "Page by page ★"
+msgstr "Página por página ★"
+
 msgid "Page canvas"
 msgstr "Canvas da página"
 
@@ -14667,6 +14871,9 @@ msgstr ""
 #. placeholder {0}: video.originalName
 msgid "Page for {0}"
 msgstr "Página de {0}"
+
+msgid "Page for {name}"
+msgstr "Página de {name}"
 
 msgid "Page Grouping"
 msgstr "Agrupamento de Páginas"
@@ -14874,6 +15081,9 @@ msgstr ""
 #~ msgid "Pages with 2+ parts"
 #~ msgstr ""
 
+msgid "Pages with clips"
+msgstr "Páginas com trechos"
+
 msgid "Pages with Easy Read text"
 msgstr "Páginas com texto em Leitura Fácil"
 
@@ -14882,6 +15092,12 @@ msgstr "Páginas sem camada de texto são lidas a partir da imagem da página e 
 
 msgid "Pages with pictures"
 msgstr "Páginas com imagens"
+
+msgid "Pages with text"
+msgstr "Páginas com texto"
+
+msgid "Pages with videos"
+msgstr "Páginas com vídeos"
 
 #. placeholder {0}: pages.length
 msgid "Pages, {0}"
@@ -15016,6 +15232,9 @@ msgstr ""
 
 msgid "Pause {label}"
 msgstr ""
+
+msgid "Pause {name}"
+msgstr "Pausar {name}"
 
 msgid "Paused · Follow the run"
 msgstr "Pausado · Acompanhar a execução"
@@ -15281,11 +15500,17 @@ msgstr "Imagem {0}"
 #~ msgid "Picture {0}, left out, to check"
 #~ msgstr ""
 
+msgid "Picture {pictureIndex} of {pictureCount}"
+msgstr "Imagem {pictureIndex} de {pictureCount}"
+
 msgid "Picture books and early readers"
 msgstr "Livros ilustrados e leitores iniciantes"
 
 msgid "Picture card ★"
 msgstr "Cartão com imagem ★"
+
+msgid "Picture description"
+msgstr "Descrição de imagem"
 
 msgid "Picture descriptions"
 msgstr "Descrições das imagens"
@@ -15301,6 +15526,9 @@ msgstr "Geração de imagens"
 
 msgid "Picture model"
 msgstr "Modelo de imagem"
+
+msgid "Picture not found"
+msgstr "Imagem não encontrada"
 
 msgid "Picture size to keep"
 msgstr "Tamanho de imagem a manter"
@@ -15656,7 +15884,7 @@ msgid "Previous page to check"
 msgstr ""
 
 msgid "Previous picture"
-msgstr ""
+msgstr "Imagem anterior"
 
 msgid "Previous slide"
 msgstr "Slide anterior"
@@ -15896,6 +16124,12 @@ msgstr ""
 msgid "Put on"
 msgstr "Colocar em"
 
+msgid "Put on a new page"
+msgstr "Colocar numa nova página"
+
+msgid "Put on a page"
+msgstr "Colocar numa página"
+
 #. placeholder {0}: index + 1
 msgid "Put part {0} back in the book?"
 msgstr ""
@@ -16019,16 +16253,16 @@ msgstr "Quiz {0} · após p. {1}"
 #. placeholder {0}: place.quiz
 #. placeholder {1}: place.option + 1
 msgid "Quiz {0} · option {1}"
-msgstr ""
+msgstr "Questionário {0} · opção {1}"
 
 #. placeholder {0}: place.quiz
 msgid "Quiz {0} · question"
-msgstr ""
+msgstr "Questionário {0} · pergunta"
 
 #. placeholder {0}: place.quiz
 #. placeholder {1}: place.option + 1
 msgid "Quiz {0} · why option {1}"
-msgstr ""
+msgstr "Questionário {0} · por que a opção {1}"
 
 msgid "Quiz 1"
 msgstr "Quiz 1"
@@ -16055,7 +16289,7 @@ msgid "Quiz after page {pageNumber}"
 msgstr "Questionário após a página {pageNumber}"
 
 msgid "Quiz answer"
-msgstr ""
+msgstr "Resposta do questionário"
 
 msgid "Quiz frequency"
 msgstr "Frequência do questionário"
@@ -16334,6 +16568,9 @@ msgstr "Ler o PDF de novo"
 msgid "Read the prompt aloud"
 msgstr "Leia o prompt em voz alta"
 
+msgid "Read this clip aloud again"
+msgstr "Voltar a ler este trecho em voz alta"
+
 msgid "Read to the end"
 msgstr ""
 
@@ -16388,6 +16625,9 @@ msgstr "Os leitores podem passar qualquer página para palavras mais simples."
 
 msgid "Readers choose"
 msgstr "Os leitores escolhem"
+
+msgid "Readers don't see these yet. Put each one on a page."
+msgstr "Os leitores ainda não os veem. Coloque cada um numa página."
 
 msgid "Readers hear the page while each sentence lights up. {pageCount, plural, one {# page} other {# pages}} will be read aloud."
 msgstr ""
@@ -16520,6 +16760,12 @@ msgstr "Lê em"
 
 #~ msgid "Reads the pages, text and pictures from your PDF."
 #~ msgstr ""
+
+msgid "Reads the text as written."
+msgstr "Lê o texto como está escrito."
+
+msgid "Reads the text as written. Type to change how it sounds."
+msgstr "Lê o texto como está escrito. Digite para mudar como ele soa."
 
 msgid "Reads the title, authors, publisher and language."
 msgstr "Lê o título, os autores, a editora e o idioma."
@@ -16758,7 +17004,7 @@ msgid "Remove all sign-language videos?"
 msgstr "Remover todos os vídeos em linguagem de sinais?"
 
 msgid "Remove all videos…"
-msgstr ""
+msgstr "Remover todos os vídeos…"
 
 msgid "Remove author"
 msgstr "Remover autor"
@@ -16896,6 +17142,9 @@ msgstr "Renderiza cada página no layout de storyboard usado pelo leitor web."
 msgid "Replace"
 msgstr "Substituir"
 
+msgid "Replace audio"
+msgstr "Substituir áudio"
+
 msgid "Replace from book"
 msgstr "Substituir do livro"
 
@@ -16914,11 +17163,17 @@ msgstr "Substituir questionário"
 msgid "Replace quizzes"
 msgstr "Substituir questionários"
 
+msgid "Replace the audio of {name}"
+msgstr "Substituir o áudio de {name}"
+
 msgid "Replace this audio file"
 msgstr "Substituir este arquivo de áudio"
 
+msgid "Replace video…"
+msgstr "Substituir vídeo…"
+
 msgid "Replace with your own recording"
-msgstr ""
+msgstr "Substituir pela sua própria gravação"
 
 msgid "replaced by a crop"
 msgstr ""
@@ -17170,11 +17425,8 @@ msgstr "Revisar o sumário"
 msgid "Review descriptions"
 msgstr "Revisar as descrições"
 
-#~ msgid "Review desk"
-#~ msgstr "Mesa de revisão"
-
-msgid "Review desk ★"
-msgstr "Mesa de revisão ★"
+msgid "Review desk"
+msgstr "Mesa de revisão"
 
 msgid "Review each heading’s level, page, confidence, style cluster, and storyboard assignment."
 msgstr "Revise o nível, a página, a confiança, o grupo de estilos e a atribuição no storyboard de cada título."
@@ -17706,6 +17958,9 @@ msgstr "Salvar texto falado"
 msgid "Save text sizes"
 msgstr "Salvar tamanhos de texto"
 
+msgid "Save the box you are typing in"
+msgstr "Salvar a caixa em que você está digitando"
+
 msgid "Save this change?"
 msgstr ""
 
@@ -17747,6 +18002,12 @@ msgstr ""
 
 msgid "Saves automatically"
 msgstr "Salva automaticamente"
+
+msgid "Saves when you click away · Esc undoes typing"
+msgstr "Salva quando você clica fora · Esc desfaz o que digitou"
+
+msgid "Saves when you leave the box · Esc undoes typing"
+msgstr "Salva quando você sai da caixa · Esc desfaz a digitação"
 
 msgid "Saving the changes failed."
 msgstr ""
@@ -17844,14 +18105,20 @@ msgstr "Pesquisar por título, versão ou descrição…"
 msgid "Search captions or image IDs…"
 msgstr "Buscar legendas ou IDs de imagem…"
 
+msgid "Search clips"
+msgstr "Buscar clipes"
+
 msgid "Search colors"
 msgstr "Buscar cores"
+
+msgid "Search descriptions"
+msgstr "Buscar descrições"
 
 msgid "Search descriptions and image IDs"
 msgstr ""
 
 msgid "Search descriptions or image IDs…"
-msgstr ""
+msgstr "Buscar descrições ou IDs de imagem…"
 
 msgid "Search descriptions…"
 msgstr "Pesquisar descrições…"
@@ -17880,11 +18147,17 @@ msgstr "Pesquisar idiomas"
 msgid "Search languages..."
 msgstr "Buscar idiomas..."
 
+msgid "Search original or Easy Read text"
+msgstr "Buscar no original ou na Leitura Fácil"
+
 msgid "Search original or Easy Read text…"
 msgstr "Pesquisar texto original ou de Leitura Fácil..."
 
 msgid "Search original or Easy Read…"
 msgstr "Pesquisar no original ou na Leitura Fácil…"
+
+msgid "Search original or translation"
+msgstr "Buscar no original ou na tradução"
 
 msgid "Search original or translation…"
 msgstr "Buscar original ou tradução…"
@@ -17942,6 +18215,9 @@ msgstr "Buscar termos…"
 
 msgid "Search text or translation…"
 msgstr "Pesquisar texto ou tradução…"
+
+msgid "Search videos"
+msgstr "Buscar vídeos"
 
 msgid "Search videos…"
 msgstr "Pesquisar vídeos…"
@@ -18799,6 +19075,9 @@ msgstr ""
 msgid "Show text type"
 msgstr ""
 
+msgid "Show texts"
+msgstr "Mostrar textos"
+
 msgid "Show texts that are"
 msgstr "Mostrar textos que estão"
 
@@ -18987,6 +19266,9 @@ msgstr "Simular storyboard"
 msgid "Simulated: a small drawing near the text; it could help the story or be decoration."
 msgstr ""
 
+msgid "Simulated: audio isn't made in the lab"
+msgstr "Simulado: o laboratório não cria áudio"
+
 msgid "Simulated: the exercise next to it asks the reader to look at this picture, so it should stay."
 msgstr ""
 
@@ -18995,6 +19277,9 @@ msgstr ""
 
 msgid "Simulated: the spread merge failed"
 msgstr ""
+
+msgid "Simulated: videos aren't uploaded in the lab"
+msgstr "Simulado: o laboratório não envia vídeos"
 
 msgid "Single"
 msgstr "Individual"
@@ -20239,6 +20524,9 @@ msgstr ""
 msgid "Text · {words, plural, one {# word} other {# words}}"
 msgstr ""
 
+msgid "Text {index} of {count}"
+msgstr "Texto {index} de {count}"
+
 msgid "Text & Images"
 msgstr "Texto e imagens"
 
@@ -20913,6 +21201,9 @@ msgstr "A pÃ¡gina tem conteÃºdo, mas o Seccionamento nÃ£o a dividiu em se�
 msgid "The page is in the book now."
 msgstr ""
 
+msgid "The page list slides in and the card edge moves while the content cross-fades (280 ms)."
+msgstr "A lista de páginas desliza para dentro e a borda do cartão se move enquanto o conteúdo faz a transição (280 ms)."
+
 msgid "The page on the left, its parts as cards on the right: kind, in or out, what is inside. Split and join between the rows, with Undo."
 msgstr ""
 
@@ -20924,6 +21215,9 @@ msgstr "Os modelos de página que o Storyboard preenche."
 
 #~ msgid "The page view as it is: page, details and a Review tab."
 #~ msgstr ""
+
+msgid "The page you click grows into place and the rest fades around it (360 ms open, 300 ms back)."
+msgstr "A página clicada cresce até o seu lugar e o resto some ao redor (360 ms ao abrir, 300 ms ao voltar)."
 
 msgid "The page's text, in reading order"
 msgstr ""
@@ -21047,6 +21341,9 @@ msgstr ""
 
 #~ msgid "The reader never sees this part of {pageName}. It was read as {kind} and left out."
 #~ msgstr ""
+
+msgid "The reader skips this clip"
+msgstr "O leitor ignora este trecho"
 
 msgid "The reason is unclear. Have a look"
 msgstr ""
@@ -21255,10 +21552,13 @@ msgid "The voice each service uses for a language when a book does not pick its 
 msgstr "A voz que cada serviço usa para um idioma quando o livro não escolhe a sua. Compartilhado por todos os livros."
 
 msgid "The voice key was rejected"
-msgstr ""
+msgstr "A chave de voz foi recusada"
+
+msgid "The voice reads every text as written."
+msgstr "A voz lê cada texto como está escrito."
 
 msgid "The voice service was busy"
-msgstr ""
+msgstr "O serviço de voz estava ocupado"
 
 msgid "The Water Cycle"
 msgstr "O Ciclo da Água"
@@ -21457,7 +21757,10 @@ msgid "This book's fonts"
 msgstr ""
 
 msgid "This clip couldn't be created"
-msgstr ""
+msgstr "Não foi possível criar este clipe"
+
+msgid "This clip couldn't be played."
+msgstr "Não foi possível tocar este trecho."
 
 msgid "This computer"
 msgstr "Este computador"
@@ -21548,6 +21851,9 @@ msgstr "Esta opção não tem entrada no gabarito"
 
 msgid "This page did not finish"
 msgstr ""
+
+msgid "This page didn't load."
+msgstr "Esta página não carregou."
 
 msgid "This page doesn't exist in this version."
 msgstr "Esta página não existe nesta versão."
@@ -21769,6 +22075,9 @@ msgstr "Marcações de tempo"
 msgid "Timing the words"
 msgstr "Sincronizando as palavras"
 
+msgid "Timing…"
+msgstr "Sincronizando…"
+
 msgid "tiny dots and lines"
 msgstr ""
 
@@ -21942,6 +22251,9 @@ msgctxt "CSS transform"
 msgid "Translate"
 msgstr "Transladar"
 
+msgid "Translate {untranslatedCount} missing"
+msgstr "Traduzir {untranslatedCount} que faltam"
+
 msgid "Translate again"
 msgstr "Traduzir novamente"
 
@@ -22008,6 +22320,9 @@ msgstr "Traduz cada trecho de texto."
 msgid "Translates extracted page text into the target languages."
 msgstr "Traduza o texto extraído da página para os idiomas de destino."
 
+msgid "Translates only the texts that aren't translated yet. Your translations and edits are kept."
+msgstr "Traduz só os textos que ainda não foram traduzidos. Suas traduções e edições são mantidas."
+
 msgid "Translates text embedded in images — labels, captions, signs."
 msgstr "Traduza o texto embutido em imagens — rótulos, legendas, sinais."
 
@@ -22046,6 +22361,9 @@ msgstr "Tradução concluída"
 
 msgid "Translation finished."
 msgstr "Tradução concluída."
+
+msgid "Translation of {name}"
+msgstr "Tradução de {name}"
 
 msgid "Translation of {place}"
 msgstr "Tradução de {place}"
@@ -22214,6 +22532,9 @@ msgstr ""
 
 msgid "Turn on “Use a reviewer checklist” to show the review in Preview and edit the checklist here."
 msgstr "Ative “Usar uma lista de verificação do revisor” para mostrar a revisão na Pré-visualização e editar a lista aqui."
+
+msgid "Turn on if the picture only decorates the page. Screen readers skip it and it needs no description."
+msgstr "Ative se a imagem só decora a página. Os leitores de tela a ignoram e ela não precisa de descrição."
 
 msgid "Turn on Suggest better translations to use this."
 msgstr "Ative Sugerir traduções melhores para usar isto."
@@ -22396,6 +22717,9 @@ msgstr ""
 msgid "Undo typing, then go back"
 msgstr "Desfazer a digitação e voltar"
 
+msgid "Undo what you typed in a box"
+msgstr "Desfazer o que você digitou numa caixa"
+
 msgid "UNICEF"
 msgstr "UNICEF"
 
@@ -22510,6 +22834,12 @@ msgstr "Envie e atribua vídeos de língua de sinais às páginas do livro."
 msgid "Upload at least one video to see it appear here."
 msgstr "Envie pelo menos um vídeo para vê-lo aparecer aqui."
 
+msgid "Upload audio"
+msgstr "Enviar áudio"
+
+msgid "Upload audio for {name}"
+msgstr "Enviar áudio para {name}"
+
 msgid "Upload audio manually"
 msgstr "Enviar áudio manualmente"
 
@@ -22562,7 +22892,7 @@ msgid "Upload your own font files or pick a Google Fonts family. Fonts are embed
 msgstr "Envie seus próprios arquivos de fonte ou escolha uma família do Google Fonts. As fontes são incorporadas ao pacote final para que o livro funcione offline."
 
 msgid "Upload your own recording"
-msgstr ""
+msgstr "Enviar sua própria gravação"
 
 msgid "Upload ZIP or drag and drop"
 msgstr "Envie um ZIP ou arraste e solte"
@@ -22574,19 +22904,19 @@ msgid "Uploaded videos"
 msgstr ""
 
 msgid "Uploaded, but not placed on its page"
-msgstr ""
+msgstr "Enviado, mas não colocado na página"
 
 msgid "Uploading to an LMS such as Moodle"
 msgstr ""
 
 msgid "Uploading your file…"
-msgstr ""
+msgstr "Enviando seu arquivo…"
 
 msgid "Uploading..."
 msgstr "Enviando..."
 
 msgid "Uploading…"
-msgstr ""
+msgstr "Enviando…"
 
 msgid "Use"
 msgstr "Usar"
@@ -23002,9 +23332,10 @@ msgid "Volcanic Origins"
 msgstr "Origens Vulcânicas"
 
 #. placeholder {0}: getStageLabelI18n("captions")
-#. placeholder {0}: names(items)
+#. placeholder {0}: getStageLabelI18n("easy-read")
+#. placeholder {0}: getStageLabelI18n("translate")
 msgid "Wait for {0} to finish."
-msgstr ""
+msgstr "Aguarde {0} terminar."
 
 msgid "Wait for {name} to finish."
 msgstr ""
@@ -23042,6 +23373,10 @@ msgstr ""
 msgid "Waiting"
 msgstr "Aguardando"
 
+#. placeholder {0}: progress.waitingFor?.label ?? t`another stage`
+msgid "Waiting for {0}"
+msgstr "Aguardando {0}"
+
 msgid "Waiting for {upstreamLabel}"
 msgstr "Aguardando {upstreamLabel}"
 
@@ -23057,6 +23392,9 @@ msgstr "Aguardando saída da API…"
 msgid "Waiting for Extract"
 msgstr ""
 
+msgid "Waiting for its description"
+msgstr "Aguardando a descrição"
+
 msgid "Waiting for page to be processed..."
 msgstr "Aguardando a página ser processada..."
 
@@ -23064,7 +23402,7 @@ msgid "Waiting for the AI"
 msgstr ""
 
 msgid "Waiting for the run"
-msgstr ""
+msgstr "Aguardando a execução"
 
 msgid "Waiting for the running stage to finish"
 msgstr "Aguardando o término da etapa em execução"
@@ -23073,7 +23411,7 @@ msgid "Waiting for you"
 msgstr ""
 
 msgid "Waiting to upload…"
-msgstr ""
+msgstr "Aguardando envio…"
 
 #. placeholder {0}: nav.lookCount
 #~ msgid "Walk only the {0} pages to check"
@@ -23268,6 +23606,12 @@ msgstr "O que é o novo tipo"
 
 #~ msgid "What the split did"
 #~ msgstr ""
+
+msgid "What the voice says"
+msgstr "O que a voz diz"
+
+msgid "What the voice says for {name}"
+msgstr "O que a voz diz em {name}"
 
 msgid "What to check"
 msgstr "O que verificar"
@@ -23477,6 +23821,9 @@ msgstr "Destaque de palavras pronto"
 msgid "Word timestamps let the reader highlight each word as it is spoken."
 msgstr "As marcações por palavra permitem destacar cada palavra no momento em que é falada."
 
+msgid "Word timing"
+msgstr "Tempo das palavras"
+
 msgid "Word timing is already being added."
 msgstr ""
 
@@ -23484,10 +23831,13 @@ msgid "Word timing lets the reader highlight each word as it's spoken. Add an Op
 msgstr ""
 
 msgid "Word timing needs an OpenAI key"
-msgstr ""
+msgstr "A sincronização de palavras precisa de uma chave da OpenAI"
 
 msgid "Word timing needs an OpenAI key in AI access."
 msgstr ""
+
+msgid "Word timing of {name}"
+msgstr "Tempo das palavras de {name}"
 
 msgid "Word-level highlighting"
 msgstr "Destaque por palavra"
@@ -23566,6 +23916,9 @@ msgstr "Escrever texto em Leitura Fácil"
 
 msgid "Write quizzes from {key}"
 msgstr "Escrever questionários a partir de {key}"
+
+msgid "Write the Easy Read version…"
+msgstr "Escreva a versão em Leitura Fácil…"
 
 msgid "Write the words the voice should say"
 msgstr ""
@@ -23708,8 +24061,17 @@ msgstr ""
 msgid "You haven't added any words."
 msgstr "Você não adicionou nenhuma palavra."
 
+msgid "You haven't changed any description yet."
+msgstr "Você ainda não alterou nenhuma descrição."
+
 msgid "You haven't changed any question yet."
 msgstr "Você ainda não mudou nenhuma pergunta."
+
+msgid "You haven't changed any translation yet."
+msgstr "Você ainda não alterou nenhuma tradução."
+
+msgid "You haven't changed what the voice says yet."
+msgstr "Você ainda não mudou o que a voz diz."
 
 msgid "You haven't edited any Easy Read text yet."
 msgstr "Você ainda não editou nenhum texto em Leitura Fácil."
@@ -23843,5 +24205,11 @@ msgstr "Zoom"
 msgid "Zoom in"
 msgstr "Aproximar"
 
+msgid "Zoom in on {name}"
+msgstr "Ampliar {name}"
+
 msgid "Zoom out"
 msgstr "Afastar"
+
+msgid "Zoomed picture"
+msgstr "Imagem ampliada"

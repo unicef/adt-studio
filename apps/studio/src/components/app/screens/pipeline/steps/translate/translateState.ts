@@ -224,14 +224,15 @@ export function patchEntries(
   entries: TextCatalogEntry[],
   id: string,
   text: string,
+  source?: TextCatalogEntry["source"],
 ): TextCatalogEntry[] {
   let found = false
   const next = entries.map((entry) => {
     if (entry.id !== id) return entry
     found = true
-    return { ...entry, text }
+    return source ? { ...entry, text, source } : { ...entry, text }
   })
-  return found ? next : [...next, { id, text }]
+  return found ? next : [...next, source ? { id, text, source } : { id, text }]
 }
 
 /** The catalog with one row's text replaced, for the optimistic cache write. */
@@ -241,6 +242,8 @@ export function patchCatalog(
   isBase: boolean,
   id: string,
   text: string,
+  /** Translations: who wrote the text ("manual" for an edit; Undo puts the earlier source back). */
+  source?: TextCatalogEntry["source"],
 ): TextCatalogResponse {
   if (isBase) return { ...catalog, entries: patchEntries(catalog.entries, id, text) }
   const current = catalog.translations[language]
@@ -248,7 +251,7 @@ export function patchCatalog(
     ...catalog,
     translations: {
       ...catalog.translations,
-      [language]: { version: current?.version ?? 0, entries: patchEntries(current?.entries ?? [], id, text) },
+      [language]: { version: current?.version ?? 0, entries: patchEntries(current?.entries ?? [], id, text, source) },
     },
   }
 }

@@ -13,7 +13,7 @@ const entry = (imageId: string, caption: string, extra: Partial<CaptionEntry> = 
 describe("stampSources", () => {
   it("marks only the images that differ from the saved copy as edited by you", () => {
     const server = [entry("a", "Cat"), entry("b", "Dog")]
-    const next = [entry("a", "Cat on a mat"), entry("b", "Dog")]
+    const next = [entry("a", "Cat on a mat", { source: "manual" }), entry("b", "Dog")]
     const saved = stampSources(next, server)
     expect(saved[0].source).toBe("manual")
     expect(saved[1].source).toBe("ai")
@@ -28,8 +28,15 @@ describe("stampSources", () => {
     expect(saved[0].source).toBe("manual")
   })
 
-  it("marks a decorative switch as an edit", () => {
+  it("marks a changed entry with no source as an edit", () => {
     const server = [entry("a", "Cat")]
-    expect(stampSources([entry("a", "Cat", { decorative: true })], server)[0].source).toBe("manual")
+    expect(stampSources([{ imageId: "a", caption: "Cat", reasoning: "", decorative: true }], server)[0].source).toBe("manual")
+  })
+
+  it("keeps the AI source when Undo puts the AI text back over an edit", () => {
+    const server = [entry("a", "Kitten", { source: "manual" })]
+    const saved = stampSources([entry("a", "Cat")], server)
+    expect(saved[0].source).toBe("ai")
+    expect(saved[0].caption).toBe("Cat")
   })
 })

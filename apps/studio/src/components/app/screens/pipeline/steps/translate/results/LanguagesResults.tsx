@@ -45,7 +45,7 @@ type LookFilter = "all" | "needs-look" | "untranslated" | "checked" | "kept"
 const keyOf = (row: TranslateRow) => row.id
 
 /** The header tick for Languages: `useTranslationSave` saves on blur and keeps the previous text for Undo. */
-function useTranslationSaveSource(save: TranslationSave): SaveSource {
+export function useTranslationSaveSource(save: TranslationSave): SaveSource {
   const last = useRef<{ id: string; at: number } | null>(null)
   const [lastSaved, setLastSaved] = useState<{ id: string; at: number } | null>(null)
   useEffect(() => {

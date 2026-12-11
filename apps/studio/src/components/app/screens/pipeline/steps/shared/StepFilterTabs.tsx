@@ -19,6 +19,8 @@ export interface StepFilterTabsProps<T extends string> {
   ariaLabel: string
   accent?: string
   className?: string
+  /** "plain" (page-by-page screens): no tray; the picked tab is a bordered pill, the others plain text. */
+  look?: "segmented" | "plain"
 }
 
 export function StepFilterTabs<T extends string>({
@@ -28,7 +30,9 @@ export function StepFilterTabs<T extends string>({
   ariaLabel,
   accent,
   className,
+  look = "segmented",
 }: StepFilterTabsProps<T>) {
+  const plain = look === "plain"
   const values = options.map((option) => option.value)
   const focusIndex = Math.max(0, values.indexOf(value))
   const usable = (index: number) => !options[index]?.disabled || options[index]?.value === value
@@ -49,7 +53,7 @@ export function StepFilterTabs<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       onKeyDown={onKeyDown}
-      className={cn("inline-flex shrink-0 items-center rounded-lg border bg-muted/40 p-0.5", className)}
+      className={cn("inline-flex shrink-0 items-center", plain ? "gap-1" : "rounded-lg border bg-muted/40 p-0.5", className)}
     >
       {options.map((option, index) => {
         const active = option.value === value
@@ -67,12 +71,14 @@ export function StepFilterTabs<T extends string>({
             aria-disabled={off || undefined}
             onClick={() => onChange(option.value)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-medium",
+              plain ? "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px]" : "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-medium",
               "transition-[background-color,color,box-shadow] duration-200 motion-reduce:transition-none",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               "disabled:cursor-default disabled:opacity-45",
               active
-                ? "bg-card text-foreground shadow-sm ring-1 ring-border/60"
+                ? plain
+                  ? "bg-card font-medium text-foreground ring-1 ring-border"
+                  : "bg-card text-foreground shadow-sm ring-1 ring-border/60"
                 : danger
                   ? "text-destructive/80 hover:text-destructive"
                   : attention

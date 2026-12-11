@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { cn } from "@/lib/utils"
 import { resultsFontSize } from "./fitCols"
 
 /**
@@ -13,12 +14,19 @@ export function ResultsFrame({
   status,
   toolbar,
   children,
+  oneRow = false,
 }: {
   hex: string
   header: ReactNode
   status: ReactNode
-  toolbar: ReactNode
+  /** Not used by the one-row look. */
+  toolbar?: ReactNode
   children: ReactNode
+  /**
+   * Page-by-page screens (results figma round 9): one 48 px header row, then a notice row that takes room only
+   * while it shows something (running, failed, empty, old version), then the content.
+   */
+  oneRow?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -37,12 +45,24 @@ export function ResultsFrame({
       ref={ref}
       data-results-frame=""
       style={style}
-      className="grid h-full min-h-0 w-full grid-rows-[36px_52px_40px_minmax(0,1fr)] gap-y-3 overflow-hidden px-6 pt-[18px]"
+      className={cn(
+        "grid h-full min-h-0 w-full overflow-hidden px-6",
+        oneRow ? "grid-rows-[48px_auto_minmax(0,1fr)] pt-4" : "grid-rows-[36px_52px_40px_minmax(0,1fr)] gap-y-3 pt-[18px]",
+      )}
     >
       <div className="min-w-0">{header}</div>
-      <div className="min-w-0">{status}</div>
-      <div className="min-w-0">{toolbar}</div>
-      <div className="@container/results relative min-h-0 min-w-0 text-[length:var(--results-fs)]">{children}</div>
+      {oneRow ? (
+        <div data-results-notice="" className="min-w-0 pt-2 empty:hidden">
+          {status}
+        </div>
+      ) : (
+        <>
+          <div className="min-w-0">{status}</div>
+          <div className="min-w-0">{toolbar}</div>
+        </>
+      )}
+      {/* The last row even when the empty notice row is hidden (it would otherwise move into its auto row). */}
+      <div className={cn("@container/results relative min-h-0 min-w-0 text-[length:var(--results-fs)]", oneRow && "row-start-3")}>{children}</div>
     </div>
   )
 }

@@ -267,6 +267,12 @@ describe("patchCatalog", () => {
 })
 
 describe("patchEntries", () => {
+  it("records who wrote the text when a source is given (Edited by you, and Undo back to the AI text)", () => {
+    const entries = [{ id: "a", text: "one", source: "manual" as const }]
+    expect(patchEntries(entries, "a", "uno", "ai")).toEqual([{ id: "a", text: "uno", source: "ai" }])
+    expect(patchEntries([], "b", "dos", "manual")).toEqual([{ id: "b", text: "dos", source: "manual" }])
+  })
+
   const entries = [
     { id: "a", text: "one" },
     { id: "b", text: "two" },

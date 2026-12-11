@@ -8,6 +8,8 @@ export interface CaptionMock {
   decorative?: number
   clear?: boolean
   noImages?: boolean
+  /** Saves (and Undo) answered here and kept for the tab's session, so a reload shows them; nothing reaches the book. */
+  saves?: boolean
 }
 
 interface CaptionPageLike {
@@ -114,4 +116,36 @@ export function withCaptionsDone<T extends StatusLike>(status: T): T {
     stages: { ...status.stages, captions: !stage || stage === "idle" ? "done" : stage },
     steps: { ...status.steps, "image-captioning": !step || step === "idle" ? "done" : step },
   }
+}
+
+// eslint-disable-next-line lingui/no-unlocalized-strings -- storage key
+const SAVES_KEY = "adt.lab.captionSaves"
+type CaptionSave = { version: number; data: NonNullable<PageDetail["imageCaptioning"]> }
+const pageVersions = new Map<string, number>()
+
+function readSaves(): Record<string, CaptionSave> {
+  try {
+    return JSON.parse(sessionStorage.getItem(SAVES_KEY) ?? "{}") as Record<string, CaptionSave>
+  } catch {
+    return {}
+  }
+}
+
+/** Lab `captionMock.saves`: keep a description save in the tab's session instead of the book. */
+export function saveMockCaptions(book: string, pageId: string, data: CaptionSave["data"]): { version: number } {
+  const saves = readSaves()
+  const key = `${book}/${pageId}`
+  const version = (saves[key]?.version ?? pageVersions.get(key) ?? 1) + 1
+  saves[key] = { version, data }
+  sessionStorage.setItem(SAVES_KEY, JSON.stringify(saves))
+  return { version }
+}
+
+/** The page as the lab's saves left it (see `saveMockCaptions`). */
+export function withMockCaptionSaves(book: string, page: PageDetail): PageDetail {
+  const key = `${book}/${page.pageId}`
+  if (page.versions.imageCaptioning != null) pageVersions.set(key, page.versions.imageCaptioning)
+  const saved = readSaves()[key]
+  if (!saved) return page
+  return { ...page, imageCaptioning: saved.data, versions: { ...page.versions, imageCaptioning: saved.version } }
 }

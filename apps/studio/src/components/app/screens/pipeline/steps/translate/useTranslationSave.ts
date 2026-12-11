@@ -9,12 +9,15 @@ export interface RowSave {
   state: RowSaveState
   previous: string
   text: string
+  /** Who wrote the text before this save, so Undo puts it back ("Edited by you" goes with it). */
+  previousSource?: "ai" | "manual"
 }
 
 export interface TranslationSave {
   rows: ReadonlyMap<string, RowSave>
   error: Error | null
-  save: (id: string, text: string, previous: string) => void
+  /** Saves a text; `source` is "manual" (a person's edit) unless Undo puts an earlier one back. */
+  save: (id: string, text: string, previous: string, source?: "ai" | "manual") => void
   undo: (id: string) => void
   retry: (id: string) => void
 }
@@ -60,15 +63,17 @@ export function useTranslationSave(label: string, language: string, isBase: bool
   }, [queryClient, label])
 
   const save = useCallback(
-    (id: string, text: string, previous: string) => {
+    (id: string, text: string, previous: string, source: "ai" | "manual" = "manual") => {
       const before = timers.current.get(id)
       if (before) window.clearTimeout(before)
       timers.current.delete(id)
+      const stored = entriesFor(queryClient.getQueryData<TextCatalogResponse | null>(key.current), language, isBase).find((entry) => entry.id === id)
+      const previousSource = stored?.source ?? "ai"
       queryClient.setQueryData<TextCatalogResponse | null>(key.current, (current) =>
-        current ? patchCatalog(current, language, isBase, id, text) : current,
+        current ? patchCatalog(current, language, isBase, id, text, isBase ? undefined : source) : current,
       )
       const entries = entriesFor(queryClient.getQueryData<TextCatalogResponse | null>(key.current), language, isBase)
-      setRow(id, { state: "saving", previous, text })
+      setRow(id, { state: "saving", previous, text, previousSource })
       setError(null)
       pending.current += 1
       chain.current = chain.current
@@ -76,7 +81,7 @@ export function useTranslationSave(label: string, language: string, isBase: bool
         .then(() => api.updateTranslation(label, language, { entries }))
         .then(
           () => {
-            setRow(id, { state: "saved", previous, text })
+            setRow(id, { state: "saved", previous, text, previousSource })
             timers.current.set(
               id,
               window.setTimeout(() => {
@@ -86,7 +91,7 @@ export function useTranslationSave(label: string, language: string, isBase: bool
             )
           },
           (failure: unknown) => {
-            setRow(id, { state: "failed", previous, text })
+            setRow(id, { state: "failed", previous, text, previousSource })
             setError(failure instanceof Error ? failure : new Error(String(failure)))
           },
         )
@@ -99,7 +104,7 @@ export function useTranslationSave(label: string, language: string, isBase: bool
     (id: string) => {
       const row = rows.get(id)
       if (!row) return
-      save(id, row.previous, row.text)
+      save(id, row.previous, row.text, row.previousSource ?? "ai")
       const timer = timers.current.get(id)
       if (timer) window.clearTimeout(timer)
     },

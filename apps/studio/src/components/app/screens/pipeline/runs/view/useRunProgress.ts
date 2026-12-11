@@ -68,7 +68,8 @@ export function progressFromActivity(
     hex: activity.hex,
     phase,
     step: current?.name,
-    stepLabel: current ? options.stepLabel(current.name, current.label) : activity.runningLabel,
+    // The meters add their own "…"; the stage's running label already ends with one.
+    stepLabel: current ? options.stepLabel(current.name, current.label) : activity.runningLabel.replace(/\s*(\.\.\.|…)$/, ""),
     stepIndex: Math.max(1, currentIndex + 1),
     stepIndexEnd: Math.max(currentIndex + 1, ...runningIndexes.map((index) => index + 1)),
     stepCount: steps.length,

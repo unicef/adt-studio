@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { useQueryClient } from "@tanstack/react-query"
+import { useProviderCredentials } from "@/hooks/use-provider-credentials"
 import { useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
 import { CirclePlay, FileText, KeyRound, ListFilter, Lock, RotateCcw, SearchX, Settings, ArrowRight, Hourglass } from "lucide-react"
@@ -113,7 +114,14 @@ export function useStageOutcome(options: StageOutcomeOptions): StageOutcomeResul
   const nav = usePipelineNavigation(label)
   const { stageState, stepState } = useBookRun()
   // The polled run status is not on the context; read it from the step-status cache (kept fresh by useBookRun).
-  const runStatus = useQueryClient().getQueryData<{ runStatus?: string }>(["books", label, "step-status"])?.runStatus
+  const statusData = useQueryClient().getQueryData<{ runStatus?: string }>(["books", label, "step-status"])
+  const runStatus = statusData?.runStatus
+  // "Needs AI access" and "stopped" are only decided once the step status (and, for access, the provider list)
+  // is in: before that every stage reads idle, a stage that ran looks not run, and a book with AI access
+  // looks like it has none.
+  const statusKnown = statusData !== undefined
+  const providersLoading = useProviderCredentials().isLoading
+  const accessKnown = statusKnown && !providersLoading
   const ownActivity = useOptionalStageActivity(slug as StageName)
   const activity = options.activity !== undefined ? options.activity : ownActivity
   const active = activity?.isActive ?? false
@@ -173,7 +181,7 @@ export function useStageOutcome(options: StageOutcomeOptions): StageOutcomeResul
         then: !prereq.upstreamInFlight,
         need: prereq.upstreamInFlight ? t`Waiting for ${upstreamLabel} to finish` : t`Run ${upstreamLabel} first`,
       })
-    } else if (!ran && runnable && !hasAi) {
+    } else if (!ran && runnable && !hasAi && accessKnown) {
       // FE02: missing AI access comes first on a results screen too (a stopped or failed stage can't
       // resume without it), so it wins over "stopped · Resume".
       list.push({
@@ -255,7 +263,7 @@ export function useStageOutcome(options: StageOutcomeOptions): StageOutcomeResul
           sub: failure.body,
         },
       })
-    } else if (state === "idle" && ((hasOutput && !TASK_STAGES.has(slug)) || (runStatus === "cancelled" && upstreamDone(stageStateKey(slug), stepState)))) {
+    } else if (state === "idle" && statusKnown && ((hasOutput && !TASK_STAGES.has(slug)) || (runStatus === "cancelled" && upstreamDone(stageStateKey(slug), stepState)))) {
       const resume = options.resume ?? retry
       const count = progress && progress.total > 0 && progress.done < progress.total ? countText(i18n, progress.done, progress.total, "page") : null
       list.push({

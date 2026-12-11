@@ -68,7 +68,7 @@ const QUIET = "rounded-sm font-semibold text-foreground underline-offset-2 hover
  * "✓ Saved · Undo" until the next edit. A failed save stays, "Not saved · Try again", until a save succeeds.
  * Announced politely.
  */
-export function SaveTick({ source }: { source?: SaveSource }) {
+export function SaveTick({ source, errorsOnly = false }: { source?: SaveSource; errorsOnly?: boolean }) {
   const context = useSaveStatus()
   const { saving, saveError, lastChange, retry } = source ?? context
   const [slow, setSlow] = useState(false)
@@ -82,6 +82,27 @@ export function SaveTick({ source }: { source?: SaveSource }) {
   }, [saving])
   // Undo stays until the next edit replaces or clears the change (results review), not only 6 s.
   const recent = !!lastChange
+
+  // Page-by-page screens show "Saved · Undo" on the item itself; the header only reports a failed save.
+  if (errorsOnly)
+    return (
+      <span role="status" aria-live="polite" className="flex h-8 shrink-0 items-center text-[12.5px] whitespace-nowrap">
+        {saveError ? (
+          <span className="flex items-center gap-1.5 text-destructive">
+            <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
+            <Trans>Not saved</Trans>
+            {retry && (
+              <>
+                <span aria-hidden>·</span>
+                <button type="button" onClick={retry} className={cn(QUIET, "text-destructive")}>
+                  <Trans>Try again</Trans>
+                </button>
+              </>
+            )}
+          </span>
+        ) : null}
+      </span>
+    )
 
   return (
     <span role="status" aria-live="polite" className="flex h-9 w-[132px] shrink-0 items-center gap-1.5 overflow-hidden text-[12px] whitespace-nowrap">

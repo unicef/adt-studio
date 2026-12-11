@@ -104,14 +104,14 @@ export function useCaptionEdits(
     (imageId: string, caption: string) => {
       if (itemsRef.current.find((entry) => entry.imageId === imageId)?.caption === caption) return
       remember(imageId)
-      update(imageId, (entry) => (entry.caption === caption ? entry : { ...entry, caption }))
+      update(imageId, (entry) => (entry.caption === caption ? entry : { ...entry, caption, source: "manual" }))
     },
     [update, remember],
   )
   const setDecorative = useCallback(
     (imageId: string, decorative: boolean) => {
       remember(imageId)
-      update(imageId, (entry) => ({ ...entry, decorative }))
+      update(imageId, (entry) => ({ ...entry, decorative, source: "manual" }))
     },
     [update, remember],
   )

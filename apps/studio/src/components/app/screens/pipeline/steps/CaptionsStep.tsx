@@ -24,6 +24,9 @@ import { useCaptionSearch } from "./captions/useCaptionSearch"
 import { pageMatchesCaptionFilter, useCaptionStats, type CaptionFilter } from "./captions/useCaptionStats"
 import type { StepProps } from "./shared/types"
 import { CaptionsResults } from "./captions/results/CaptionsResults"
+import { CaptionsPageByPage } from "./captions/pagebypage/CaptionsPageByPage"
+import { PageByPageNothing } from "./shared/pagebypage/PageByPageNothing"
+import { useBookRun } from "@/hooks/use-book-run"
 import { useResultsView } from "./shared/results/useResultsView"
 
 const missingCaptions = (page: PipelinePage) => page.imageCount > 0 && !page.hasCaptioning
@@ -125,6 +128,7 @@ export function CaptionsStep(props: StepProps) {
 
   const imagesLabel = t`${plural(stats.total, { one: "# image", other: "# images" })}`
   const loading = useStepLoading(props, { isLoading: pagesQuery.isPending, hasOutput })
+  const captionsState = useBookRun().stageState("captions")
   const runningView = useStepRunningView({
     ...props,
     stage: activity,
@@ -142,7 +146,21 @@ export function CaptionsStep(props: StepProps) {
     (activity.isActive && !hasOutput) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : !hasOutput ? emptyView : null
   // Lab `resultsview` a/b: the one results screen (its own skeleton while the pages load).
   if (resultsView !== "current" && !((activity.isActive && !hasOutput) || runPick.held) && (loading || hasOutput))
-    return <CaptionsResults stepProps={props} surface={surface} loading={loading} />
+    return resultsView === "page" ? (
+      <CaptionsPageByPage stepProps={props} surface={surface} loading={loading} />
+    ) : (
+      <CaptionsResults stepProps={props} surface={surface} loading={loading} />
+    )
+  // Page by page: a run that finished and found nothing shows the frame with the empty state (round 10).
+  if (resultsView === "page" && captionsState === "done" && !hasOutput && !loading && !activity.isActive && !runPick.held)
+    return (
+      <PageByPageNothing
+        stepProps={props}
+        count={t`${plural(0, { one: "# picture", other: "# pictures" })}`}
+        retry={surface.retry}
+        fallback={<StepShell {...props} {...emptyView} />}
+      />
+    )
   if (phaseView) return <StepShell {...props} {...phaseView} />
 
   const selected = nav.selected

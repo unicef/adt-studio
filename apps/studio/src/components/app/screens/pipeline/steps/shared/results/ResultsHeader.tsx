@@ -7,7 +7,7 @@ import { StepSearch } from "../StepSearch"
 import { hintStore } from "../how-it-works/hintStore"
 import { SaveTick } from "./SaveTick"
 
-function isTyping(target: EventTarget | null): boolean {
+export function isTyping(target: EventTarget | null): boolean {
   const element = target as HTMLElement | null
   return !!element && (element.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName))
 }

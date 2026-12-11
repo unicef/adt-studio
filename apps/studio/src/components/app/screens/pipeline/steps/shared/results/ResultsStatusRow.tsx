@@ -117,13 +117,16 @@ export function ResultsStatusRow({
   outcome,
   line,
   streams = false,
+  look = "card",
+  loading = false,
 }: {
   label: string
   slug: string
   hex: string
   /** The run's activity when the stage runs as a task (Accessibility check). */
   activity?: RunStageActivity | null
-  finished: FinishedLineProps
+  /** The finished line; without it (the "notice" look) the row renders nothing once the run is done. */
+  finished?: FinishedLineProps
   notes?: StepNote[]
   oldVersion?: OldVersion | null
   outcome: Omit<StageOutcomeOptions, "label" | "slug" | "hasOutput" | "always">
@@ -131,6 +134,10 @@ export function ResultsStatusRow({
   line?: ReactNode
   /** Results arrive while the run goes (see the results def's `status.streams`). */
   streams?: boolean
+  /** "notice": the page-by-page screens' notice row, shown only after a failed run, without AI access, or on an old version (the header shows a run). */
+  look?: "card" | "notice"
+  /** The step's data is still loading: outcomes read from the output ("stopped", "nothing") wait for it. */
+  loading?: boolean
 }) {
   const { t } = useLingui()
   const { cancelRun } = useBookRun()
@@ -139,11 +146,25 @@ export function ResultsStatusRow({
   const active = !!progress && progress.phase !== "idle"
   const stageOutcome = useStageOutcome({ label, slug, hasOutput: true, always: true, ...outcome, activity: activity === undefined ? undefined : activity })
   const style = { "--run-hex": hex } as CSSProperties
+  // The page-by-page header shows the run itself (its meter and progress line), so the notice row stays empty.
+  if (active && progress && look === "notice") return null
   if (active && progress)
     return <RunMeter label={label} progress={progress} shape="row" onCancel={cancelRun} hint={streams ? t`New results appear below as they finish.` : t`The results below update when it finishes.`} />
-  if (stageOutcome.outcome) return <OutcomeNotice outcome={stageOutcome.outcome} shape="row" hex={hex} others={stageOutcome.others} />
+  if (stageOutcome.outcome && !(loading && (stageOutcome.outcome.kind === "stopped" || stageOutcome.outcome.kind === "nothing")))
+    return (
+      <OutcomeNotice
+        // The notice row has no Details (results figma round 10): the title and body say what happened.
+        outcome={look === "notice" ? { ...stageOutcome.outcome, details: null } : stageOutcome.outcome}
+        shape="row"
+        hex={hex}
+        others={stageOutcome.others}
+        // Page-by-page notice row (results figma round 10, RS4 / Notice row): a neutral 48 px card.
+        className={look === "notice" ? "h-12 rounded-[10px] border-border bg-background" : undefined}
+      />
+    )
   if (oldVersion) return <OldVersionRow {...oldVersion} hex={hex} />
   if (line) return <div style={style}>{line}</div>
+  if (look === "notice" || !finished) return null
   return (
     <div style={style}>
       <FinishedLine label={label} slug={slug} hex={hex} notes={notes} {...finished} />
