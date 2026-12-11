@@ -69,6 +69,7 @@ msgid "“{0}”"
 msgstr ""
 
 #. placeholder {0}: entry.title
+#. placeholder {0}: removed.word
 msgid "“{0}” deleted"
 msgstr "“{0}” excluída"
 
@@ -491,6 +492,10 @@ msgstr ""
 #. placeholder {0}: check.open
 msgid "{0, plural, one {# picture to decide} other {# pictures to decide}}"
 msgstr ""
+
+#. placeholder {0}: page.uncaptionedCount
+msgid "{0, plural, one {# picture waiting for its description} other {# pictures waiting for their descriptions}}"
+msgstr "{0, plural, one {# imagem aguardando a descrição} other {# imagens aguardando as descrições}}"
 
 #. placeholder {0}: layers.pictures.length
 #. placeholder {0}: part.pictures
@@ -4373,6 +4378,9 @@ msgstr "Público ou nível de leitura"
 msgid "Audio"
 msgstr "Áudio"
 
+msgid "Audio failed"
+msgstr "Falha no áudio"
+
 msgid "Audio narration (largest impact on file size)"
 msgstr "Narração de áudio (maior impacto no tamanho do arquivo)"
 
@@ -5880,8 +5888,8 @@ msgstr "Clone failed"
 msgid "Close"
 msgstr "Close"
 
-msgid "Close (Esc)"
-msgstr ""
+#~ msgid "Close (Esc)"
+#~ msgstr ""
 
 #~ msgid "Close {name} settings"
 #~ msgstr "Fechar as configurações de {name}"
@@ -6408,14 +6416,14 @@ msgstr ""
 msgid "Couldn't read this PDF"
 msgstr "Não foi possível ler este PDF"
 
-msgid "Couldn't record"
-msgstr "Não foi possível gravar"
+#~ msgid "Couldn't record"
+#~ msgstr "Não foi possível gravar"
 
 msgid "Couldn't refresh page {pageNumber}"
 msgstr ""
 
-msgid "Couldn't refresh this page. You're seeing the last loaded copy."
-msgstr "Não foi possível atualizar esta página. Você está vendo a última cópia carregada."
+#~ msgid "Couldn't refresh this page. You're seeing the last loaded copy."
+#~ msgstr "Não foi possível atualizar esta página. Você está vendo a última cópia carregada."
 
 msgid "Couldn't remove"
 msgstr ""
@@ -6440,6 +6448,12 @@ msgstr "Não foi possível enviar o vídeo"
 
 msgid "Couldn't use your recording"
 msgstr "Não foi possível usar sua gravação"
+
+msgid "Couldn't write"
+msgstr "Não foi possível escrever"
+
+msgid "Couldn't write this page"
+msgstr "Não foi possível escrever esta página"
 
 msgid "Counting occurrences…"
 msgstr "Contando ocorrências…"
@@ -9990,8 +10004,8 @@ msgstr ""
 msgid "Image descriptions tell readers what each picture shows, so people who are blind or have low vision can follow it through a screen reader."
 msgstr ""
 
-msgid "Image descriptions, Easy Read, Languages, Read aloud and Sign language: every item grouped by page, with a page list that follows the scroll. Other steps use the Review desk."
-msgstr "Descrições de imagens, Leitura Fácil, Idiomas, Leitura em voz alta e Língua de sinais: cada item agrupado por página, com uma lista de páginas que acompanha a rolagem. As outras etapas usam a Mesa de revisão."
+#~ msgid "Image descriptions, Easy Read, Languages, Read aloud and Sign language: every item grouped by page, with a page list that follows the scroll. Other steps use the Review desk."
+#~ msgstr "Descrições de imagens, Leitura Fácil, Idiomas, Leitura em voz alta e Língua de sinais: cada item agrupado por página, com uma lista de páginas que acompanha a rolagem. As outras etapas usam a Mesa de revisão."
 
 msgid "Image edit complete"
 msgstr "Edição de imagem concluída"
@@ -13495,8 +13509,8 @@ msgstr "Não adicionado ao livro"
 msgid "Not all described"
 msgstr "Nem tudo descrito"
 
-msgid "Not all recorded"
-msgstr "Nem tudo gravado"
+#~ msgid "Not all recorded"
+#~ msgstr "Nem tudo gravado"
 
 msgid "Not all translated"
 msgstr "Nem tudo traduzido"
@@ -13698,8 +13712,8 @@ msgstr "Não traduzido"
 msgid "Not translated yet"
 msgstr "Ainda não traduzido"
 
-msgid "Not up to date"
-msgstr "Desatualizado"
+#~ msgid "Not up to date"
+#~ msgstr "Desatualizado"
 
 msgid "Not used by any layout."
 msgstr "Não é usado por nenhum layout."
@@ -21369,8 +21383,8 @@ msgstr "As outras {kept} estão certas e são mantidas."
 msgid "The other {right} look like dots, lines or plain shapes. Ask the AI to look at these on their pages, or show the pictures and decide yourself. Sectioning only uses the pictures you keep."
 msgstr ""
 
-msgid "The other pages are fine. Nothing was changed."
-msgstr "As outras páginas estão certas. Nada foi alterado."
+#~ msgid "The other pages are fine. Nothing was changed."
+#~ msgstr "As outras páginas estão certas. Nada foi alterado."
 
 msgid "The package the FNDE asks for, ready for the VALIDE reader."
 msgstr ""
@@ -21431,6 +21445,9 @@ msgstr "A página do PDF"
 
 #~ msgid "The PDF pages in this range have no text layer and no pictures Extract could keep."
 #~ msgstr "As páginas do PDF neste intervalo não têm camada de texto nem imagens que a Extração pudesse manter."
+
+msgid "The picked designs: page by page for Image descriptions, Easy Read, Languages, Read aloud and Sign language, plus Quizzes, Glossary and Table of contents. The Accessibility check keeps its list with the finding beside it."
+msgstr "Os designs escolhidos: página por página para Descrições de imagens, Leitura Fácil, Idiomas, Leitura em voz alta e Língua de sinais, além de Questionários, Glossário e Índice. A Verificação de acessibilidade mantém sua lista com o problema ao lado."
 
 msgid "the picture"
 msgstr ""
@@ -23593,6 +23610,9 @@ msgstr "Aguardando {waitingName}"
 msgid "Waiting for API output…"
 msgstr "Aguardando saída da API…"
 
+msgid "Waiting for audio"
+msgstr "Aguardando o áudio"
+
 msgid "Waiting for Extract"
 msgstr ""
 
@@ -23610,6 +23630,9 @@ msgstr "Aguardando a execução"
 
 msgid "Waiting for the running stage to finish"
 msgstr "Aguardando o término da etapa em execução"
+
+msgid "Waiting for translations"
+msgstr "Aguardando as traduções"
 
 msgid "Waiting for you"
 msgstr ""

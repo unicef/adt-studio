@@ -10,6 +10,7 @@ import type { StepProps } from "../../shared/types"
 import { NoMatches } from "../../shared/list/NoMatches"
 import { PageByPageScreen } from "../../shared/pagebypage/PageByPageScreen"
 import { type PageListEntry } from "../../shared/pagebypage/PageList"
+import { missingStatus } from "../../shared/pagebypage/pageStatusPriority"
 import { PageThumb, PlainPage } from "../../shared/pagebypage/PageThumb"
 import { ResultsStatusRow } from "../../shared/results/ResultsStatusRow"
 import { HeaderButton } from "../../shared/pagebypage/headerFold"
@@ -120,10 +121,12 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
             thumb: group.pageNumber === null ? <PlainPage /> : <PageThumb label={label} pageId={group.key} hasPicture={group.hasPicture} />,
             goLabel: group.pageNumber === null ? t`Go to the texts not on a page` : t`Go to page ${group.pageNumber}`,
             short: group.pageNumber === null ? "—" : String(group.pageNumber),
-            ...(group.rows.some(isUntranslated) ? { status: "partial" as const, statusLabel: t`Some texts aren't translated yet` } : {}),
+            ...(group.rows.some(isUntranslated)
+              ? { status: missingStatus(locked), statusLabel: locked ? t`Waiting for translations` : t`Some texts aren't translated yet` }
+              : {}),
             edited: group.rows.some((row) => editedIds.has(row.id)),
           })),
-    [loading, catalog, shown, label, editedIds, t],
+    [loading, catalog, shown, label, editedIds, locked, t],
   )
 
   const onSave = useCallback((row: TranslateRow, text: string) => save.save(row.id, text, row.target), [save])

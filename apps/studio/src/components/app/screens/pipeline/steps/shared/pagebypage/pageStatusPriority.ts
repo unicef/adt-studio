@@ -15,3 +15,12 @@ export function pickPageStatus(...statuses: (PageStatus | null | undefined | fal
   return PAGE_STATUS_PRIORITY.find((status) => statuses.includes(status))
 }
 
+
+/**
+ * A page with items that have no result yet (fallback 2b, results figma "Page status"): while a run goes they
+ * are still coming, so the page waits (grey ring); once it stops they are missing (amber dot). No per-page
+ * "now" until the run reports which page it is on (ledger B10).
+ */
+export function missingStatus(running: boolean): "waiting" | "partial" {
+  return running ? "waiting" : "partial"
+}

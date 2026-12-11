@@ -10,7 +10,7 @@ import {
   stepHasRail,
   stepLoadingShape,
 } from "@/components/app/screens/pipeline/steps/shared/StepLoadingSkeleton"
-import { hasPickedChrome } from "@/components/app/screens/pipeline/steps/shared/stepCard"
+import { hasPickedChrome, STEP_CARD } from "@/components/app/screens/pipeline/steps/shared/stepCard"
 import { NotRunSkeleton } from "@/components/app/screens/pipeline/steps/shared/NotRunSkeleton"
 import { LayoutGrid } from "lucide-react"
 import { BookRunProvider, useBookRunStatus } from "@/hooks/use-book-run"
@@ -180,11 +180,14 @@ function StageBootSkeleton({ hex, slug, label }: { hex: string; slug: string; la
       <StageBootLocation slug={slug} hex={hex} />
       <div className={cn("flex min-h-0 flex-1 p-2", oldGrid && !results && "pl-0")}>
         {rail && <StageRailBoot label={label} slug={slug} hex={hex} ratio={ratio ?? rememberedPageRatio(label)} />}
-        <div data-chrome="center" className="h-full min-w-0 flex-1 overflow-hidden rounded-xl">
+        {/* Picked chrome: the content boots in the same white card the step draws (STEP_CARD), so the card is
+            there from the first frame and nothing moves when the step mounts. */}
+        <div data-chrome="center" className="flex h-full min-w-0 flex-1 flex-col overflow-hidden rounded-xl">
+          <div className={cn("relative min-h-0 flex-1", picked && STEP_CARD)}>
           {notRun || pickedGrid ? (
             <NotRunSkeleton hex={hex} announce={false} slug={slug} canvas={pickedGrid ? "grid" : undefined} />
           ) : results ? (
-            resultsview === "page" && hasPageByPage(slug) ? (
+            hasPageByPage(slug) ? (
               <PageByPageSkeleton slug={slug} hex={hex} />
             ) : (
               <ResultsSkeleton slug={slug} hex={hex} />
@@ -192,6 +195,7 @@ function StageBootSkeleton({ hex, slug, label }: { hex: string; slug: string; la
           ) : (
             <StageContentSkeleton shape={stepLoadingShape(slug)} ratio={ratio} slug={slug} done={bootState !== "running"} />
           )}
+          </div>
         </div>
       </div>
     </div>

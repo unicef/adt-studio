@@ -184,7 +184,9 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
               ? { status: "failed" as const, statusLabel: t`Some clips couldn't be recorded` }
               : group.rows.some((row) => row.state === "missing")
                 ? { status: "partial" as const, statusLabel: t`Some texts have no clip yet` }
-                : {}),
+                : group.rows.some((row) => row.state === "waiting")
+                  ? { status: "waiting" as const, statusLabel: t`Waiting for audio` }
+                  : {}),
             edited: group.rows.some((row) => isEdited(row.id)),
           })),
     [loading, shown, label, isEdited, t],
@@ -387,7 +389,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
         ),
         entries,
         listCount: shown.length,
-        listLegendLabels: { partial: t`Not all recorded`, failed: t`Couldn't record` },
+        listLegendLabels: { partial: t`No audio yet`, failed: t`Audio failed` },
         listLabel: t`Pages with clips`,
         children: body,
         extra: (

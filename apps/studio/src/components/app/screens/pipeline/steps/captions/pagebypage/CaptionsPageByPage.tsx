@@ -13,6 +13,8 @@ import { type PageListEntry } from "../../shared/pagebypage/PageList"
 import { PageThumb } from "../../shared/pagebypage/PageThumb"
 import { ResultsStatusRow } from "../../shared/results/ResultsStatusRow"
 import { HeaderButton } from "../../shared/pagebypage/headerFold"
+import { missingStatus } from "../../shared/pagebypage/pageStatusPriority"
+import { useOptionalStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { usePageByPageHelp } from "../../shared/pagebypage/help"
 import type { FilterChip } from "../../shared/pagebypage/FilterChips"
 import { useBatchedPageSearch } from "../../shared/results/useBatchedPageSearch"
@@ -35,6 +37,7 @@ export function CaptionsPageByPage({ stepProps, surface, loading }: { stepProps:
   const [zoom, setZoom] = useState<(ZoomTarget & { from: ZoomTarget }) | null>(null)
   const api = useRef<PageByPageApi | null>(null)
   const marks = surface.marks
+  const running = useOptionalStageActivity("captions")?.isActive ?? false
   const stats = useCaptionStats(pages, marks.isFailed)
   const showFailed = marks.failedCount > 0
   const active: CaptionFilter = filter === "failed" && !showFailed ? "all" : filter
@@ -66,14 +69,16 @@ export function CaptionsPageByPage({ stepProps, surface, loading }: { stepProps:
                 ? { status: "failed" as const, statusLabel: t`Couldn't describe this page` }
                 : page.uncaptionedCount > 0
                   ? {
-                      status: "partial" as const,
-                      statusLabel: t`${plural(page.uncaptionedCount, { one: "# picture has no description yet", other: "# pictures have no description yet" })}`,
+                      status: missingStatus(running),
+                      statusLabel: running
+                        ? t`${plural(page.uncaptionedCount, { one: "# picture waiting for its description", other: "# pictures waiting for their descriptions" })}`
+                        : t`${plural(page.uncaptionedCount, { one: "# picture has no description yet", other: "# pictures have no description yet" })}`,
                     }
                   : {}),
               edited: page.editedCaptionCount > 0,
             }
           }),
-    [loading, shown, countOn, label, marks, t],
+    [loading, shown, countOn, label, marks, running, t],
   )
 
   const onZoom = useCallback((pageId: string, imageId: string) => setZoom({ pageId, imageId, from: { pageId, imageId } }), [])

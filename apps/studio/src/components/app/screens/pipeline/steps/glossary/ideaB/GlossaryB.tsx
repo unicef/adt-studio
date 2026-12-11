@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react"
 import { Check, Plus, RefreshCw } from "lucide-react"
+import { toast } from "sonner"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import type { GlossaryOutput } from "@/api/client"
@@ -213,8 +214,13 @@ export function GlossaryB({
                 edits.setPruned(selected._key, hidden)
               }}
               onRemove={() => {
+                // Same as a removed contents entry: the word goes at once, a toast's Undo puts it back in place.
+                const removed = selected
+                const index = rows.findIndex((row) => row._key === removed._key)
+                const before = index > 0 ? rows[index - 1]._key : null
                 setLastKey(null)
-                edits.removeTerm(selected._key)
+                edits.removeTerm(removed._key)
+                toast(t`“${removed.word}” deleted`, { action: { label: t`Undo`, onClick: () => edits.insert(removed, before) } })
               }}
               onOpenPage={setLightbox}
               textId={ctx.textIdOf(selected)}

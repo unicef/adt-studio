@@ -91,6 +91,7 @@ export function EasyReadPageByPage({
         .filter((page) => page.entries.length > 0),
     [book.list, filter, query],
   )
+  const isFailed = surface.marks.isFailed
   const shownTexts = useMemo(() => shown.reduce((sum, page) => sum + page.entries.length, 0), [shown])
 
   const entries = useMemo<PageListEntry[] | null>(
@@ -104,9 +105,10 @@ export function EasyReadPageByPage({
             thumb: <PageThumb label={label} pageId={page.pageId} hasPicture={page.hasPicture} />,
             short: String(page.pageNumber),
             goLabel: t`Go to page ${page.pageNumber}`,
+            ...(isFailed(page.pageId) ? { status: "failed" as const, statusLabel: t`Couldn't write this page` } : {}),
             edited: page.entries.some((entry) => entry.source === "manual"),
           })),
-    [loading, shown, label, t],
+    [loading, shown, label, isFailed, t],
   )
 
   const { updateEntry, lastChange } = edits
@@ -194,6 +196,7 @@ export function EasyReadPageByPage({
           notice: <ResultsStatusRow look="notice" loading={loading} label={label} slug={plugin.slug} hex={plugin.hex} streams={live} outcome={{ pages, retry: surface.retry }} />,
           entries,
           listCount: shown.length,
+          listLegendLabels: { failed: t`Couldn't write` },
           listLabel: t`Pages with Easy Read text`,
           children: body,
           extra: surface.dialogs,

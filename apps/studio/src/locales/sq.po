@@ -71,6 +71,7 @@ msgid "“{0}”"
 msgstr ""
 
 #. placeholder {0}: entry.title
+#. placeholder {0}: removed.word
 msgid "“{0}” deleted"
 msgstr "“{0}” u fshi"
 
@@ -493,6 +494,10 @@ msgstr ""
 #. placeholder {0}: check.open
 msgid "{0, plural, one {# picture to decide} other {# pictures to decide}}"
 msgstr ""
+
+#. placeholder {0}: page.uncaptionedCount
+msgid "{0, plural, one {# picture waiting for its description} other {# pictures waiting for their descriptions}}"
+msgstr "{0, plural, one {# imazh në pritje të përshkrimit} other {# imazhe në pritje të përshkrimeve}}"
 
 #. placeholder {0}: layers.pictures.length
 #. placeholder {0}: part.pictures
@@ -4375,6 +4380,9 @@ msgstr "Audienca ose niveli i leximit"
 msgid "Audio"
 msgstr "Audio"
 
+msgid "Audio failed"
+msgstr "Audioja dështoi"
+
 msgid "Audio narration (largest impact on file size)"
 msgstr "Tregim audio (ndikimi më i madh në madhësinë e skedarit)"
 
@@ -5882,8 +5890,8 @@ msgstr "Klonifikimi dështoi"
 msgid "Close"
 msgstr "Mbyll"
 
-msgid "Close (Esc)"
-msgstr ""
+#~ msgid "Close (Esc)"
+#~ msgstr ""
 
 #~ msgid "Close {name} settings"
 #~ msgstr "Mbyll cilësimet e {name}"
@@ -6410,14 +6418,14 @@ msgstr ""
 msgid "Couldn't read this PDF"
 msgstr "Nuk mund të lexohej ky PDF"
 
-msgid "Couldn't record"
-msgstr "Nuk u regjistrua dot"
+#~ msgid "Couldn't record"
+#~ msgstr "Nuk u regjistrua dot"
 
 msgid "Couldn't refresh page {pageNumber}"
 msgstr ""
 
-msgid "Couldn't refresh this page. You're seeing the last loaded copy."
-msgstr "Kjo faqe nuk u rifreskua dot. Po sheh kopjen e fundit të ngarkuar."
+#~ msgid "Couldn't refresh this page. You're seeing the last loaded copy."
+#~ msgstr "Kjo faqe nuk u rifreskua dot. Po sheh kopjen e fundit të ngarkuar."
 
 msgid "Couldn't remove"
 msgstr ""
@@ -6442,6 +6450,12 @@ msgstr "Videoja nuk u ngarkua dot"
 
 msgid "Couldn't use your recording"
 msgstr "Regjistrimi yt nuk u përdor dot"
+
+msgid "Couldn't write"
+msgstr "Nuk u shkrua dot"
+
+msgid "Couldn't write this page"
+msgstr "Kjo faqe nuk u shkrua dot"
 
 msgid "Counting occurrences…"
 msgstr "Po numërohen ndodhitë…"
@@ -9992,8 +10006,8 @@ msgstr ""
 msgid "Image descriptions tell readers what each picture shows, so people who are blind or have low vision can follow it through a screen reader."
 msgstr ""
 
-msgid "Image descriptions, Easy Read, Languages, Read aloud and Sign language: every item grouped by page, with a page list that follows the scroll. Other steps use the Review desk."
-msgstr "Përshkrimet e imazheve, Easy Read, Gjuhët, Lexim me zë dhe Gjuhë shenjash: çdo element i grupuar sipas faqes, me një listë faqesh që ndjek lëvizjen. Hapat e tjerë përdorin Tavolinën e rishikimit."
+#~ msgid "Image descriptions, Easy Read, Languages, Read aloud and Sign language: every item grouped by page, with a page list that follows the scroll. Other steps use the Review desk."
+#~ msgstr "Përshkrimet e imazheve, Easy Read, Gjuhët, Lexim me zë dhe Gjuhë shenjash: çdo element i grupuar sipas faqes, me një listë faqesh që ndjek lëvizjen. Hapat e tjerë përdorin Tavolinën e rishikimit."
 
 msgid "Image edit complete"
 msgstr "Modifikimi i imazhit u krye"
@@ -13497,8 +13511,8 @@ msgstr "Nuk u shtua në libër"
 msgid "Not all described"
 msgstr "Jo gjithçka e përshkruar"
 
-msgid "Not all recorded"
-msgstr "Jo gjithçka e regjistruar"
+#~ msgid "Not all recorded"
+#~ msgstr "Jo gjithçka e regjistruar"
 
 msgid "Not all translated"
 msgstr "Jo gjithçka e përkthyer"
@@ -13700,8 +13714,8 @@ msgstr "Pa përkthim"
 msgid "Not translated yet"
 msgstr "Ende i papërkthyer"
 
-msgid "Not up to date"
-msgstr "Jo i përditësuar"
+#~ msgid "Not up to date"
+#~ msgstr "Jo i përditësuar"
 
 msgid "Not used by any layout."
 msgstr "Nuk përdoret nga asnjë paraqitje."
@@ -21371,8 +21385,8 @@ msgstr "{kept} të tjerat janë në rregull dhe ruhen."
 msgid "The other {right} look like dots, lines or plain shapes. Ask the AI to look at these on their pages, or show the pictures and decide yourself. Sectioning only uses the pictures you keep."
 msgstr ""
 
-msgid "The other pages are fine. Nothing was changed."
-msgstr "Faqet e tjera janë në rregull. Asgjë nuk ndryshoi."
+#~ msgid "The other pages are fine. Nothing was changed."
+#~ msgstr "Faqet e tjera janë në rregull. Asgjë nuk ndryshoi."
 
 msgid "The package the FNDE asks for, ready for the VALIDE reader."
 msgstr ""
@@ -21433,6 +21447,9 @@ msgstr "Faqja e PDF-së"
 
 #~ msgid "The PDF pages in this range have no text layer and no pictures Extract could keep."
 #~ msgstr "Faqet e PDF-së në këtë interval nuk kanë shtresë teksti as figura që Nxjerrja të mund t'i mbante."
+
+msgid "The picked designs: page by page for Image descriptions, Easy Read, Languages, Read aloud and Sign language, plus Quizzes, Glossary and Table of contents. The Accessibility check keeps its list with the finding beside it."
+msgstr "Dizajnet e zgjedhura: faqe pas faqeje për Përshkrimet e imazheve, Easy Read, Gjuhët, Lexim me zë dhe Gjuhë shenjash, si dhe Kuizet, Glosarin dhe Tabelën e përmbajtjes. Kontrolli i aksesueshmërisë mban listën e vet me gjetjen pranë saj."
 
 msgid "the picture"
 msgstr ""
@@ -23595,6 +23612,9 @@ msgstr "Në pritje të {waitingName}"
 msgid "Waiting for API output…"
 msgstr "Duke pritur daljen e API-t…"
 
+msgid "Waiting for audio"
+msgstr "Në pritje të audios"
+
 msgid "Waiting for Extract"
 msgstr ""
 
@@ -23612,6 +23632,9 @@ msgstr "Në pritje të ekzekutimit"
 
 msgid "Waiting for the running stage to finish"
 msgstr "Në pritje të përfundimit të fazës në ekzekutim"
+
+msgid "Waiting for translations"
+msgstr "Në pritje të përkthimeve"
 
 msgid "Waiting for you"
 msgstr ""

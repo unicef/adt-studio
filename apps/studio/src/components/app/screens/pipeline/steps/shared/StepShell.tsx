@@ -335,7 +335,7 @@ export function useStepLoadingView(props: StepProps, { shape: requested }: StepL
       bodyViewportClassName: "px-0 [&>div]:h-full [&>div]:w-full",
       rail: null,
       children:
-        resultsview === "page" && hasPageByPage(plugin.slug) ? (
+        hasPageByPage(plugin.slug) ? (
           <PageByPageSkeleton slug={plugin.slug} hex={plugin.hex} />
         ) : (
           <ResultsSkeleton slug={plugin.slug} hex={plugin.hex} />

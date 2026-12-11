@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { pickPageStatus } from "./pageStatusPriority"
+import { missingStatus, pickPageStatus } from "./pageStatusPriority"
 
 describe("pickPageStatus", () => {
   it("shows nothing when the page is done", () => {
@@ -12,5 +12,12 @@ describe("pickPageStatus", () => {
     expect(pickPageStatus("now", "partial", "waiting")).toBe("partial")
     expect(pickPageStatus("partial", "failed")).toBe("failed")
     expect(pickPageStatus("waiting")).toBe("waiting")
+  })
+})
+
+describe("missingStatus", () => {
+  it("waits while a run goes and is partial once it stops", () => {
+    expect(missingStatus(true)).toBe("waiting")
+    expect(missingStatus(false)).toBe("partial")
   })
 })

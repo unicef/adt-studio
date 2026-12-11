@@ -73,13 +73,14 @@ export function ContentsA({
   const sectionPagesSet = useMemo(() => new Set(sections.map((section) => section.pageNumber)), [sections])
   const editingEntry = editing ? (entries.find((entry) => entry.id === editing) ?? null) : null
 
-  // An entry that leaves the list (removed, filtered out) is no longer open.
+  // An entry that leaves the list (removed, filtered out) is no longer open, and a run that starts closes it:
+  // while the contents are written again they are read only, with no row menus (Re-running, 10933:8974).
   useEffect(() => {
-    if (editing && !entries.some((entry) => entry.id === editing)) {
+    if (editing && (locked || !entries.some((entry) => entry.id === editing))) {
       setEditing(null)
       setPicking(false)
     }
-  }, [editing, entries])
+  }, [editing, entries, locked])
 
 
   const change = (id: string, apply: () => void) => {

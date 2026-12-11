@@ -156,7 +156,7 @@ export const VARIANT_GROUPS = [
     label: msg`Results · View`,
     options: [
       { value: "current", label: msg`Today`, hint: msg`Each stage has its own results layout; a page opens as a different screen.` },
-      { value: "page", label: msg`Page by page ★`, hint: msg`Image descriptions, Easy Read, Languages, Read aloud and Sign language: every item grouped by page, with a page list that follows the scroll. Other steps use the Review desk.` },
+      { value: "page", label: msg`Page by page ★`, hint: msg`The picked designs: page by page for Image descriptions, Easy Read, Languages, Read aloud and Sign language, plus Quizzes, Glossary and Table of contents. The Accessibility check keeps its list with the finding beside it.` },
     ],
   },
   {
