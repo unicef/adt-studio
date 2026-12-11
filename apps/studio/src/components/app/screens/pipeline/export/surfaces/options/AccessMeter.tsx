@@ -40,7 +40,7 @@ export function AccessMeter({ options, label, onNavigate }: { options: ExportOpt
   const done = options.readiness.filter((item) => item.done).length
   const total = options.readiness.length
   return (
-    <div className="flex flex-col gap-3" aria-labelledby={id}>
+    <div role="group" className="flex flex-col gap-3" aria-labelledby={id}>
       <div className="flex items-center gap-3">
         <span className="relative grid size-12 shrink-0 place-items-center">
           <ReadyRing done={done} total={total} />
@@ -75,7 +75,7 @@ export function AccessMeter({ options, label, onNavigate }: { options: ExportOpt
                 void navigate({ to: "/pipeline/$label/$step", params: { label, step: item.slug } })
               }}
               aria-label={t`${text.name[item.slug]} has not run yet. Opens that step and closes Export.`}
-              className="group flex h-10 items-center gap-2.5 rounded-xl border border-dashed px-3 text-left text-[12.5px] transition-colors hover:border-solid hover:bg-muted/50"
+              className="group flex h-10 items-center gap-2.5 rounded-xl border border-dashed px-3 text-left text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-(--accent-solid)/50 transition-colors hover:border-solid hover:bg-muted/50"
             >
               <span className="grid size-5 place-items-center rounded-md" style={{ backgroundColor: tint(look.hex, 0.16), color: look.hex }}>
                 <Icon className="size-3" aria-hidden />

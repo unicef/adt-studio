@@ -78,7 +78,7 @@ export function ExportProgressRing({ label }: { label: string }) {
         <button
           type="button"
           onClick={retry}
-          className="flex h-8 items-center gap-1.5 self-end rounded-lg border px-2.5 text-[12.5px] font-medium transition-colors hover:bg-muted"
+          className="flex h-8 items-center gap-1.5 self-end rounded-lg border px-2.5 text-[12.5px] font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
         >
           <RotateCcw className="size-3.5" />
           <Trans>Try again</Trans>

@@ -146,7 +146,7 @@ export function LanguageList({ options, disabled }: { options: ExportOptions; di
                         options.moveLanguage(lang, index + 1)
                       }
                     }}
-                    className="grid h-8 w-6 shrink-0 cursor-grab touch-none place-items-center rounded-md text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground active:cursor-grabbing disabled:cursor-default disabled:opacity-30"
+                    className="grid h-8 w-6 shrink-0 cursor-grab touch-none place-items-center rounded-md text-muted-foreground/70 outline-none focus-visible:ring-2 focus-visible:ring-(--accent-solid)/50 transition-colors hover:bg-muted hover:text-foreground active:cursor-grabbing disabled:cursor-default disabled:opacity-30"
                   >
                     <GripVertical className="size-4" />
                   </button>
@@ -200,7 +200,7 @@ export function ResetLanguageOrder({ options }: { options: ExportOptions }) {
       aria-hidden={!customized}
       tabIndex={customized ? 0 : -1}
       className={cn(
-        "rounded-md px-1.5 py-0.5 text-[11.5px] font-medium text-(--accent-solid) dark:text-[color-mix(in_oklab,var(--accent)_60%,white)] transition-opacity duration-200 hover:bg-[color-mix(in_oklab,var(--accent)_10%,transparent)]",
+        "rounded-md px-1.5 py-0.5 text-[11.5px] font-medium text-(--accent-solid) outline-none focus-visible:ring-2 focus-visible:ring-(--accent-solid)/50 dark:text-[color-mix(in_oklab,var(--accent)_60%,white)] transition-opacity duration-200 hover:bg-[color-mix(in_oklab,var(--accent)_10%,transparent)]",
         !customized && "pointer-events-none opacity-0",
       )}
     >

@@ -38,7 +38,7 @@ export function ReviewRows({ flow, options, goTo }: { flow: ExportFlow; options:
           <button
             type="button"
             onClick={() => goTo(row.step)}
-            className="shrink-0 rounded-md px-2 py-1 text-[12px] font-medium text-(--accent-solid) transition-colors hover:bg-[color-mix(in_oklab,var(--accent)_10%,transparent)] dark:text-[color-mix(in_oklab,var(--accent)_60%,white)]"
+            className="shrink-0 rounded-md px-2 py-1 text-[12px] font-medium text-(--accent-solid) outline-none focus-visible:ring-2 focus-visible:ring-(--accent-solid)/50 transition-colors hover:bg-[color-mix(in_oklab,var(--accent)_10%,transparent)] dark:text-[color-mix(in_oklab,var(--accent)_60%,white)]"
           >
             <Trans>Change</Trans>
           </button>
