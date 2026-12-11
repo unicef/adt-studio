@@ -611,6 +611,11 @@ msgstr "{0, plural, one {# tekst} other {# tekste}} · {missing} të papërkthye
 #~ msgid "{0, plural, one {# thing to check} other {# things to check}}"
 #~ msgstr ""
 
+#. placeholder {0}: found.count
+#. placeholder {1}: found.pages
+msgid "{0, plural, one {# time} other {# times}}, {1, plural, one {on # page} other {on # pages}}"
+msgstr "{0, plural, one {# herë} other {# herë}}, {1, plural, one {në # faqe} other {në # faqe}}"
+
 #. placeholder {0}: tally.keep
 msgid "{0, plural, one {# to bring back} other {# to bring back}}"
 msgstr ""
@@ -1285,6 +1290,9 @@ msgstr "{count, plural, one {# pyetje} other {# pyetje}}"
 
 msgid "{count, plural, one {# stage running} other {# stages running or waiting}} — show progress"
 msgstr ""
+
+msgid "{count, plural, one {# time} other {# times}}"
+msgstr "{count, plural, one {# herë} other {# herë}}"
 
 msgid "{count, plural, one {# to check} other {# to check}}"
 msgstr "{count, plural, one {# për t’u kontrolluar} other {# për t’u kontrolluar}}"
@@ -3190,6 +3198,10 @@ msgstr "Shto udhëzime të personalizuara"
 msgid "Add emojis"
 msgstr ""
 
+#. placeholder {0}: row.word
+msgid "Add emojis to {0}"
+msgstr "Shto emoji te {0}"
+
 msgid "Add end of book"
 msgstr "Shto fundin e librit"
 
@@ -3198,6 +3210,9 @@ msgstr "Shto hyrje"
 
 msgid "Add entry below"
 msgstr "Shto hyrje poshtë"
+
+msgid "Add form"
+msgstr "Shto formë"
 
 msgid "Add glossary term"
 msgstr "Shto term në glosar"
@@ -3668,6 +3683,9 @@ msgstr ""
 msgid "AI picked these terms from the book. Edit a definition, its emojis or picture, add your own terms, or prune the ones you don't want. Pruned terms stay out of the book and out of future runs. Saving creates a new version, so you can always go back."
 msgstr ""
 
+msgid "AI picked these words from the book. Change a meaning, its other forms, emoji or picture, add your own words, or hide the ones your readers already know. Hidden words stay out of the book and out of future runs. Every change saves on its own as a new version."
+msgstr "AI i zgjodhi këto fjalë nga libri. Ndrysho një kuptim, format e tjera, emoji-n ose figurën, shto fjalët e tua, ose fshih ato që lexuesit i dinë tashmë. Fjalët e fshehura mbeten jashtë librit dhe ekzekutimeve të ardhshme. Çdo ndryshim ruhet vetë si version i ri."
+
 msgid "AI picked these words from the book. Edit a meaning, its emojis or picture, add your own words, or leave out the ones your readers already know. Left-out words stay out of the book and out of future runs. Every change saves on its own as a new version."
 msgstr "AI zgjodhi këto fjalë nga libri. Ndrysho një kuptim, emoji-t ose figurën e tij, shto fjalët e tua, ose lëri jashtë ato që lexuesit i dinë. Fjalët e lëna jashtë mbeten jashtë librit dhe ekzekutimeve të ardhshme. Çdo ndryshim ruhet vetë si version i ri."
 
@@ -4053,6 +4071,9 @@ msgstr "dhe shumë blloqe të tjera në të gjithë librin"
 
 msgid "and more sections across the page"
 msgstr "dhe seksione të tjera në faqe"
+
+msgid "Another form"
+msgstr "Një formë tjetër"
 
 msgid "another stage"
 msgstr "një fazë tjetër"
@@ -5354,6 +5375,9 @@ msgstr "Ndrysho gjuhën"
 #. placeholder {0}: index + 1
 msgid "Change part {0} to {name}?"
 msgstr ""
+
+msgid "Change picture"
+msgstr "Ndrysho figurën"
 
 msgid "Change Preset"
 msgstr "Ndrysho Presetin"
@@ -7829,6 +7853,11 @@ msgstr "Emoji"
 msgid "Emojis for {0}"
 msgstr ""
 
+#. placeholder {0}: row.word
+#. placeholder {1}: row.emojis.join(" ")
+msgid "Emojis for {0}: {1}"
+msgstr "Emoji për {0}: {1}"
+
 msgid "Empty"
 msgstr "Bosh"
 
@@ -9531,6 +9560,9 @@ msgstr "E fshehur për lexuesit e ekranit. Nuk ka nevojë për përshkrim."
 
 msgid "Hidden from the book"
 msgstr ""
+
+msgid "Hidden from the book."
+msgstr "E fshehur nga libri."
 
 msgid "Hide"
 msgstr "Fshih"
@@ -12196,6 +12228,10 @@ msgstr "Më shumë cilësime të kontrollit"
 msgid "More controls"
 msgstr ""
 
+#. placeholder {0}: row.word
+msgid "More for {0}"
+msgstr "Më shumë për {0}"
+
 msgid "More for {name}"
 msgstr "Më shumë për {name}"
 
@@ -12441,6 +12477,9 @@ msgstr "Zë i ri"
 
 msgid "New Entry"
 msgstr "Hyrje e re"
+
+msgid "New form of {word}"
+msgstr "Formë e re e {word}"
 
 msgid "New here?"
 msgstr "I ri këtu?"
@@ -13216,6 +13255,9 @@ msgstr "Nuk ka ende seksione — ekzekutoni fazën storyboard për të gjeneruar
 msgid "No segmentation needed for this image"
 msgstr "Nuk nevojitet segmentim për këtë imazh"
 
+msgid "No sentence in the book has this word or its other forms. Add the form the book uses, or hide the word."
+msgstr "Asnjë fjali në libër nuk e ka këtë fjalë ose format e saj të tjera. Shto formën që përdor libri, ose fshihe fjalën."
+
 msgid "No settings match “{query}”"
 msgstr "Asnjë cilësim nuk përputhet me “{query}”"
 
@@ -13375,6 +13417,9 @@ msgstr "Nuk u gjet asnjë zë"
 msgid "No voices set yet."
 msgstr "Ende nuk është caktuar asnjë zë."
 
+msgid "No word is hidden. Hidden words stay out of the book and show up here."
+msgstr "Asnjë fjalë nuk është e fshehur. Fjalët e fshehura mbeten jashtë librit dhe shfaqen këtu."
+
 msgid "No word timing"
 msgstr "Pa sinkronizim fjalësh"
 
@@ -13506,6 +13551,9 @@ msgstr ""
 
 msgid "Not in the book yet. Screen-reader users won't know what the pictures show."
 msgstr ""
+
+msgid "Not in the book's text"
+msgstr "Nuk është në tekstin e librit"
 
 #~ msgid "not judged"
 #~ msgstr ""
@@ -13999,6 +14047,9 @@ msgstr "Një pllakë"
 msgid "Only {0}"
 msgstr "Vetëm {0}"
 
+msgid "Only for words you added. AI words can be hidden instead."
+msgstr "Vetëm për fjalët që shtove ti. Fjalët e AI-së mund të fshihen në vend të kësaj."
+
 #~ msgid "Only images that appear in the storyboard (have captions) can be selected."
 #~ msgstr "Mund të zgjidhen vetëm imazhet që shfaqen në storyboard (kanë tituj)."
 
@@ -14437,6 +14488,9 @@ msgstr "PDF origjinal - {0}"
 
 msgid "Other"
 msgstr "Tjetër"
+
+msgid "Other forms"
+msgstr "Forma të tjera"
 
 msgid "Other forms of the word"
 msgstr "Forma të tjera të fjalës"
@@ -15569,6 +15623,10 @@ msgstr "Përshkrimet e figurave"
 
 msgid "Picture descriptions, contrast, reading order, heading levels and the language of each page."
 msgstr "Përshkrimet e figurave, kontrasti, rendi i leximit, nivelet e titujve dhe gjuha e çdo faqeje."
+
+#. placeholder {0}: row.word
+msgid "Picture for {0}"
+msgstr "Figura për {0}"
 
 msgid "Picture for {word}"
 msgstr "Figura për {word}"
@@ -16717,6 +16775,9 @@ msgstr "Lexuesit shohin"
 msgid "Readers see it after page {afterNumber}."
 msgstr ""
 
+msgid "Readers see it again. Find words again may pick it again."
+msgstr "Lexuesit e shohin përsëri. Gjej fjalët sërish mund ta zgjedhë sërish."
+
 msgid "Readers switch between the original and simplified text with the Easy Read toggle."
 msgstr "Lexuesit kalojnë midis tekstit origjinal dhe të thjeshtëzuar me butonin Easy Read."
 
@@ -16755,6 +16816,9 @@ msgstr ""
 
 msgid "Readers with intellectual disabilities or who are learning the language."
 msgstr ""
+
+msgid "Readers won't see it, and Find words again won't pick it again."
+msgstr "Lexuesit nuk do ta shohin, dhe Gjej fjalët sërish nuk do ta zgjedhë më."
 
 #~ msgid "Reading again rebuilds everything made from this book."
 #~ msgstr ""
@@ -17132,6 +17196,9 @@ msgstr "Hiq videon në gjuhën e shenjave"
 msgid "Remove term"
 msgstr "Hiq termin"
 
+msgid "Remove the form {form}"
+msgstr "Hiq formën {form}"
+
 msgid "Remove the password from the PDF, then add the book again."
 msgstr "Hiq fjalëkalimin nga PDF-ja, pastaj shto sërish librin."
 
@@ -17153,6 +17220,9 @@ msgstr "Hiq tipin"
 
 msgid "Remove Watermarks"
 msgstr "Hiq filigranët"
+
+msgid "Remove word"
+msgstr "Hiq fjalën"
 
 msgid "removed"
 msgstr "hequr"
@@ -18289,6 +18359,9 @@ msgstr "Kërko video…"
 msgid "Search voices"
 msgstr "Kërko zëra"
 
+msgid "Search words"
+msgstr "Kërko fjalë"
+
 msgid "Search words…"
 msgstr "Kërko fjalë…"
 
@@ -19003,6 +19076,10 @@ msgstr ""
 
 msgid "Show"
 msgstr "Shfaq"
+
+#. placeholder {0}: Math.min(rest, MORE)
+msgid "Show {0} more"
+msgstr "Shfaq edhe {0}"
 
 msgid "Show {baseLanguageName}"
 msgstr "Shfaq {baseLanguageName}"
@@ -23760,6 +23837,9 @@ msgstr "Ku jetojnë projektet e librave në këtë makinë."
 msgid "Where it all begins"
 msgstr "Ku fillon gjithçka"
 
+msgid "Where it appears"
+msgstr "Ku shfaqet"
+
 msgid "Where it happens"
 msgstr ""
 
@@ -24177,6 +24257,9 @@ msgstr "Ende nuk ke ndryshuar asnjë pyetje."
 
 msgid "You haven't changed any translation yet."
 msgstr "Ende nuk ke ndryshuar asnjë përkthim."
+
+msgid "You haven't changed any word yet."
+msgstr "Ende nuk ke ndryshuar asnjë fjalë."
 
 msgid "You haven't changed what the voice says yet."
 msgstr "Ende nuk ke ndryshuar çfarë thotë zëri."

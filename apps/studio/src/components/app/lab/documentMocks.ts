@@ -138,3 +138,22 @@ export function easyReadIntercept(book: string, mock: EasyReadMock, path: string
   if (kept) return Promise.resolve(kept.doc)
   return Promise.all([api.getPages(book) as Promise<PageLike[]>, api.getTextCatalog(book)]).then(([pages, catalog]) => mockEasyRead(pages, catalog, mock))
 }
+
+/**
+ * `glossaryKeep`: the book's real glossary, but saves (PUT) stay in this tab and later GETs return them, so the
+ * glossary results can be clicked through (meaning, Undo, hide, remove) without writing to the book.
+ */
+export function glossaryIntercept(book: string, path: string, method: string, body?: unknown): Promise<unknown> | null {
+  const route = `/books/${book}/glossary`
+  if (path !== route) return null
+  const key = `${book}:glossary`
+  if (method === "PUT") {
+    const version = (saved.get(key)?.version ?? 1) + 1
+    const doc = parse(body) as Record<string, unknown>
+    saved.set(key, { doc: { ...doc, version }, version })
+    return sleep(300).then(() => ({ version, imageRequirementsChanged: false }))
+  }
+  if (method !== "GET") return null
+  const kept = saved.get(key)
+  return kept ? Promise.resolve(kept.doc) : null
+}

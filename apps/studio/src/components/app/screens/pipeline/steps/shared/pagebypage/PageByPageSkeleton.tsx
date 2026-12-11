@@ -9,6 +9,7 @@ import { LanguagesGroupsSkeleton } from "../../translate/pagebypage/LanguagesSke
 import { ReadAloudGroupsSkeleton } from "../../speech/pagebypage/ReadAloudPageGroup"
 import { SignLanguageGroupsSkeleton } from "../../sign-language/pagebypage/SignLanguagePageByPage"
 import { QuizCardsSkeleton } from "../../quizzes/idea3/QuizCard"
+import { GlossaryBSkeleton } from "../../glossary/ideaB/GlossaryBLayout"
 import { ResultsFrame } from "../results/ResultsFrame"
 import { PageList } from "./PageList"
 import { LIST_COLUMNS, useRoomy } from "./useRoomy"
@@ -27,6 +28,8 @@ interface Shape {
   foldSearch?: boolean
   /** Widths of the header's action buttons (rerun, version picker…). */
   actions: number[]
+  /** A body other than the page list and groups (Glossary B: word list and word pane). */
+  body?: () => ReactNode
 }
 
 /** The steps built page by page, with their groups' placeholder and their header's shape. */
@@ -37,6 +40,7 @@ const SHAPES: Record<string, Shape> = {
   speech: { groups: () => <ReadAloudGroupsSkeleton />, chips: 3, picker: true, searchWidth: 200, foldSearch: true, actions: [156, 52] },
   "sign-language": { groups: () => <SignLanguageGroupsSkeleton />, chips: 1, searchWidth: 200, actions: [140] },
   quizzes: { groups: () => <QuizCardsSkeleton />, chips: 1, searchWidth: 250, actions: [104, 120, 52] },
+  glossary: { groups: () => null, body: () => <GlossaryBSkeleton />, chips: 0, searchWidth: 200, actions: [106, 152, 41] },
 }
 
 export function hasPageByPage(slug: string): boolean {
@@ -70,7 +74,7 @@ export function PageByPageSkeleton({ slug, hex }: { slug: string; hex: string })
           <span className={cn("h-2.5 w-20 self-center", BAR)} />
         </div>
         {shape.picker && <span className="h-7 w-28 shrink-0 rounded-md border bg-card" />}
-        <span className="h-5 w-px shrink-0 bg-border" />
+        {shape.chips > 0 && <span className="h-5 w-px shrink-0 bg-border" />}
         <div className="flex items-center gap-1.5">
           {Array.from({ length: shape.chips }, (_, index) => (
             <span key={index} className="flex h-7 w-24 shrink-0 items-center rounded-md border bg-card px-2.5">
@@ -94,12 +98,16 @@ export function PageByPageSkeleton({ slug, hex }: { slug: string; hex: string })
     <div role="status" aria-busy className="size-full">
       <span className="sr-only">{t`Loading…`}</span>
       <ResultsFrame oneRow hex={hex} header={header} status={null}>
-        <div className={cn("grid h-full min-h-0 gap-6 pt-2 pb-3.5", LIST_COLUMNS[folded ? "folded" : "open"])}>
-          <div className="min-h-0">
-            <PageList entries={null} active={null} onGo={() => {}} ariaLabel={t`Loading…`} folded={folded} />
+        {shape.body ? (
+          shape.body()
+        ) : (
+          <div className={cn("grid h-full min-h-0 gap-6 pt-2 pb-3.5", LIST_COLUMNS[folded ? "folded" : "open"])}>
+            <div className="min-h-0">
+              <PageList entries={null} active={null} onGo={() => {}} ariaLabel={t`Loading…`} folded={folded} />
+            </div>
+            <div className="@container/pbp relative min-h-0 min-w-0 overflow-hidden pr-1">{shape.groups()}</div>
           </div>
-          <div className="@container/pbp relative min-h-0 min-w-0 overflow-hidden pr-1">{shape.groups()}</div>
-        </div>
+        )}
       </ResultsFrame>
     </div>
   )

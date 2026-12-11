@@ -609,6 +609,11 @@ msgstr "{0, plural, one {# text} other {# texts}} · {missing} not translated"
 #~ msgid "{0, plural, one {# thing to check} other {# things to check}}"
 #~ msgstr "{0, plural, one {# thing to check} other {# things to check}}"
 
+#. placeholder {0}: found.count
+#. placeholder {1}: found.pages
+msgid "{0, plural, one {# time} other {# times}}, {1, plural, one {on # page} other {on # pages}}"
+msgstr "{0, plural, one {# time} other {# times}}, {1, plural, one {on # page} other {on # pages}}"
+
 #. placeholder {0}: tally.keep
 msgid "{0, plural, one {# to bring back} other {# to bring back}}"
 msgstr "{0, plural, one {# to bring back} other {# to bring back}}"
@@ -1283,6 +1288,9 @@ msgstr "{count, plural, one {# question} other {# questions}}"
 
 msgid "{count, plural, one {# stage running} other {# stages running or waiting}} — show progress"
 msgstr "{count, plural, one {# stage running} other {# stages running or waiting}} — show progress"
+
+msgid "{count, plural, one {# time} other {# times}}"
+msgstr "{count, plural, one {# time} other {# times}}"
 
 msgid "{count, plural, one {# to check} other {# to check}}"
 msgstr "{count, plural, one {# to check} other {# to check}}"
@@ -3188,6 +3196,10 @@ msgstr "Add custom instructions"
 msgid "Add emojis"
 msgstr "Add emojis"
 
+#. placeholder {0}: row.word
+msgid "Add emojis to {0}"
+msgstr "Add emojis to {0}"
+
 msgid "Add end of book"
 msgstr "Add end of book"
 
@@ -3196,6 +3208,9 @@ msgstr "Add entry"
 
 msgid "Add entry below"
 msgstr "Add entry below"
+
+msgid "Add form"
+msgstr "Add form"
 
 msgid "Add glossary term"
 msgstr "Add glossary term"
@@ -3666,6 +3681,9 @@ msgstr "AI panel: hidden vs wired"
 msgid "AI picked these terms from the book. Edit a definition, its emojis or picture, add your own terms, or prune the ones you don't want. Pruned terms stay out of the book and out of future runs. Saving creates a new version, so you can always go back."
 msgstr "AI picked these terms from the book. Edit a definition, its emojis or picture, add your own terms, or prune the ones you don't want. Pruned terms stay out of the book and out of future runs. Saving creates a new version, so you can always go back."
 
+msgid "AI picked these words from the book. Change a meaning, its other forms, emoji or picture, add your own words, or hide the ones your readers already know. Hidden words stay out of the book and out of future runs. Every change saves on its own as a new version."
+msgstr "AI picked these words from the book. Change a meaning, its other forms, emoji or picture, add your own words, or hide the ones your readers already know. Hidden words stay out of the book and out of future runs. Every change saves on its own as a new version."
+
 msgid "AI picked these words from the book. Edit a meaning, its emojis or picture, add your own words, or leave out the ones your readers already know. Left-out words stay out of the book and out of future runs. Every change saves on its own as a new version."
 msgstr "AI picked these words from the book. Edit a meaning, its emojis or picture, add your own words, or leave out the ones your readers already know. Left-out words stay out of the book and out of future runs. Every change saves on its own as a new version."
 
@@ -4051,6 +4069,9 @@ msgstr "and many more blocks across the entire book"
 
 msgid "and more sections across the page"
 msgstr "and more sections across the page"
+
+msgid "Another form"
+msgstr "Another form"
 
 msgid "another stage"
 msgstr "another stage"
@@ -5352,6 +5373,9 @@ msgstr "Change language"
 #. placeholder {0}: index + 1
 msgid "Change part {0} to {name}?"
 msgstr "Change part {0} to {name}?"
+
+msgid "Change picture"
+msgstr "Change picture"
 
 msgid "Change Preset"
 msgstr "Change Preset"
@@ -7827,6 +7851,11 @@ msgstr "Emojis"
 msgid "Emojis for {0}"
 msgstr "Emojis for {0}"
 
+#. placeholder {0}: row.word
+#. placeholder {1}: row.emojis.join(" ")
+msgid "Emojis for {0}: {1}"
+msgstr "Emojis for {0}: {1}"
+
 msgid "Empty"
 msgstr "Empty"
 
@@ -9529,6 +9558,9 @@ msgstr "Hidden from screen readers. No description needed."
 
 msgid "Hidden from the book"
 msgstr "Hidden from the book"
+
+msgid "Hidden from the book."
+msgstr "Hidden from the book."
 
 msgid "Hide"
 msgstr "Hide"
@@ -12194,6 +12226,10 @@ msgstr "More check settings"
 msgid "More controls"
 msgstr "More controls"
 
+#. placeholder {0}: row.word
+msgid "More for {0}"
+msgstr "More for {0}"
+
 msgid "More for {name}"
 msgstr "More for {name}"
 
@@ -12439,6 +12475,9 @@ msgstr "New entry"
 
 msgid "New Entry"
 msgstr "New Entry"
+
+msgid "New form of {word}"
+msgstr "New form of {word}"
 
 msgid "New here?"
 msgstr "New here?"
@@ -13214,6 +13253,9 @@ msgstr "No sections yet — run the storyboard stage to generate pages."
 msgid "No segmentation needed for this image"
 msgstr "No segmentation needed for this image"
 
+msgid "No sentence in the book has this word or its other forms. Add the form the book uses, or hide the word."
+msgstr "No sentence in the book has this word or its other forms. Add the form the book uses, or hide the word."
+
 msgid "No settings match “{query}”"
 msgstr "No settings match “{query}”"
 
@@ -13373,6 +13415,9 @@ msgstr "No voices found"
 msgid "No voices set yet."
 msgstr "No voices set yet."
 
+msgid "No word is hidden. Hidden words stay out of the book and show up here."
+msgstr "No word is hidden. Hidden words stay out of the book and show up here."
+
 msgid "No word timing"
 msgstr "No word timing"
 
@@ -13504,6 +13549,9 @@ msgstr "Not in the book yet"
 
 msgid "Not in the book yet. Screen-reader users won't know what the pictures show."
 msgstr "Not in the book yet. Screen-reader users won't know what the pictures show."
+
+msgid "Not in the book's text"
+msgstr "Not in the book's text"
 
 #~ msgid "not judged"
 #~ msgstr "not judged"
@@ -13997,6 +14045,9 @@ msgstr "One tile"
 msgid "Only {0}"
 msgstr "Only {0}"
 
+msgid "Only for words you added. AI words can be hidden instead."
+msgstr "Only for words you added. AI words can be hidden instead."
+
 #~ msgid "Only images that appear in the storyboard (have captions) can be selected."
 #~ msgstr "Only images that appear in the storyboard (have captions) can be selected."
 
@@ -14435,6 +14486,9 @@ msgstr "Original PDF - {0}"
 
 msgid "Other"
 msgstr "Other"
+
+msgid "Other forms"
+msgstr "Other forms"
 
 msgid "Other forms of the word"
 msgstr "Other forms of the word"
@@ -15567,6 +15621,10 @@ msgstr "Picture descriptions"
 
 msgid "Picture descriptions, contrast, reading order, heading levels and the language of each page."
 msgstr "Picture descriptions, contrast, reading order, heading levels and the language of each page."
+
+#. placeholder {0}: row.word
+msgid "Picture for {0}"
+msgstr "Picture for {0}"
 
 msgid "Picture for {word}"
 msgstr "Picture for {word}"
@@ -16715,6 +16773,9 @@ msgstr "Readers see"
 msgid "Readers see it after page {afterNumber}."
 msgstr "Readers see it after page {afterNumber}."
 
+msgid "Readers see it again. Find words again may pick it again."
+msgstr "Readers see it again. Find words again may pick it again."
+
 msgid "Readers switch between the original and simplified text with the Easy Read toggle."
 msgstr "Readers switch between the original and simplified text with the Easy Read toggle."
 
@@ -16753,6 +16814,9 @@ msgstr "Readers who prefer another language."
 
 msgid "Readers with intellectual disabilities or who are learning the language."
 msgstr "Readers with intellectual disabilities or who are learning the language."
+
+msgid "Readers won't see it, and Find words again won't pick it again."
+msgstr "Readers won't see it, and Find words again won't pick it again."
 
 #~ msgid "Reading again rebuilds everything made from this book."
 #~ msgstr "Reading again rebuilds everything made from this book."
@@ -17130,6 +17194,9 @@ msgstr "Remove sign language video"
 msgid "Remove term"
 msgstr "Remove term"
 
+msgid "Remove the form {form}"
+msgstr "Remove the form {form}"
+
 msgid "Remove the password from the PDF, then add the book again."
 msgstr "Remove the password from the PDF, then add the book again."
 
@@ -17151,6 +17218,9 @@ msgstr "Remove type"
 
 msgid "Remove Watermarks"
 msgstr "Remove Watermarks"
+
+msgid "Remove word"
+msgstr "Remove word"
 
 msgid "removed"
 msgstr "removed"
@@ -18287,6 +18357,9 @@ msgstr "Search videos…"
 msgid "Search voices"
 msgstr "Search voices"
 
+msgid "Search words"
+msgstr "Search words"
+
 msgid "Search words…"
 msgstr "Search words…"
 
@@ -19001,6 +19074,10 @@ msgstr "Should be kept"
 
 msgid "Show"
 msgstr "Show"
+
+#. placeholder {0}: Math.min(rest, MORE)
+msgid "Show {0} more"
+msgstr "Show {0} more"
 
 msgid "Show {baseLanguageName}"
 msgstr "Show {baseLanguageName}"
@@ -23758,6 +23835,9 @@ msgstr "Where book projects live on this machine."
 msgid "Where it all begins"
 msgstr "Where it all begins"
 
+msgid "Where it appears"
+msgstr "Where it appears"
+
 msgid "Where it happens"
 msgstr "Where it happens"
 
@@ -24175,6 +24255,9 @@ msgstr "You haven't changed any question yet."
 
 msgid "You haven't changed any translation yet."
 msgstr "You haven't changed any translation yet."
+
+msgid "You haven't changed any word yet."
+msgstr "You haven't changed any word yet."
 
 msgid "You haven't changed what the voice says yet."
 msgstr "You haven't changed what the voice says yet."

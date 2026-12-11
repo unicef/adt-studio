@@ -1,21 +1,13 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react"
-import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
-import { PluginRailEmpty } from "@/components/app/screens/pipeline/plugins/PluginRailEmpty"
 import { cn } from "@/lib/utils"
-import { StepShell } from "../StepShell"
 import type { StepProps } from "../types"
-import { ResultsFrame } from "../results/ResultsFrame"
-import { SaveStatusProvider } from "../results/SaveTick"
 import type { ResultsSearch } from "../results/ResultsHeader"
 import type { ActionMenuEntry } from "@/components/ui/action-menu"
 import type { FilterChipsProps } from "./FilterChips"
-import { PageByPageHeader } from "./PageByPageHeader"
+import { OneRowShell } from "./OneRowShell"
 import { PageList, type PageLegendLabels, type PageListEntry } from "./PageList"
 import { useScrollSpy } from "./useScrollSpy"
 import { LIST_COLUMNS, useRoomy } from "./useRoomy"
-
-// eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind classes, not UI text
-const FULL_BODY = "px-0 [&>div]:h-full [&>div]:w-full"
 
 export interface PageByPageDef<T extends string = string> {
   title: ReactNode
@@ -79,7 +71,6 @@ export function PageByPageScreen<T extends string>({
   def: PageByPageDef<T>
   apiRef?: RefObject<PageByPageApi | null>
 }) {
-  const { plugin, pages, frame } = stepProps
   const scroller = useRef<HTMLDivElement>(null)
   const keys = useMemo(() => (def.entries ?? []).map((entry) => entry.key), [def.entries])
   const spy = useScrollSpy(scroller, keys)
@@ -97,54 +88,44 @@ export function PageByPageScreen<T extends string>({
   const folded = foldChoice && foldChoice.roomy === roomy ? foldChoice.folded : !roomy
   const onFold = useCallback((next: boolean) => setFoldChoice({ folded: next, roomy }), [roomy])
 
-  const header = (
-    <PageByPageHeader
-      slug={plugin.slug}
-      title={def.title}
-      count={def.count}
-      picker={def.picker}
-      chips={def.chips}
-      help={def.help}
-      search={def.search}
-      searchWidth={def.searchWidth}
-      actions={def.actions}
-      rerun={def.rerun}
-      after={def.after}
-      menu={def.menu}
-    />
-  )
   return (
-    <StepShell
-      {...stepProps}
-      chips={[]}
-      railEmpty
-      bodyViewportClassName={FULL_BODY}
-      rail={<PluginRailEmpty hex={plugin.hex} title={getStageLabelI18n(plugin.slug)} pageCount={pages.length} sectionCount={frame.sectionCount} />}
+    <OneRowShell
+      stepProps={stepProps}
+      header={{
+        title: def.title,
+        count: def.count,
+        picker: def.picker,
+        chips: def.chips,
+        help: def.help,
+        search: def.search,
+        searchWidth: def.searchWidth,
+        actions: def.actions,
+        rerun: def.rerun,
+        after: def.after,
+        menu: def.menu,
+      }}
+      notice={def.notice}
+      extra={def.extra}
     >
-      <SaveStatusProvider>
-        <ResultsFrame oneRow hex={plugin.hex} header={header} status={def.notice}>
+      <div
+        className={cn("grid h-full min-h-0 gap-6 pt-2 pb-3.5", LIST_COLUMNS[folded ? "folded" : "open"])}
+        style={{ "--pbp-surface": "var(--chrome-center-bg, var(--background))" } as CSSProperties}
+      >
+        <div className="min-h-0">
+          <PageList entries={def.entries} active={active} onGo={onGo} count={def.listCount} legendLabels={def.listLegendLabels} ariaLabel={def.listLabel} title={def.listTitle} folded={folded} onFold={onFold} />
+        </div>
+        <div className="relative min-h-0 min-w-0">
           <div
-            className={cn("grid h-full min-h-0 gap-6 pt-2 pb-3.5", LIST_COLUMNS[folded ? "folded" : "open"])}
-            style={{ "--pbp-surface": "var(--chrome-center-bg, var(--background))" } as CSSProperties}
+            ref={scroller}
+            data-pbp-scroller=""
+            inert={zoomed}
+            className={cn("@container/pbp absolute inset-0 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin]", zoomed && "invisible")}
           >
-            <div className="min-h-0">
-              <PageList entries={def.entries} active={active} onGo={onGo} count={def.listCount} legendLabels={def.listLegendLabels} ariaLabel={def.listLabel} title={def.listTitle} folded={folded} onFold={onFold} />
-            </div>
-            <div className="relative min-h-0 min-w-0">
-              <div
-                ref={scroller}
-                data-pbp-scroller=""
-                inert={zoomed}
-                className={cn("@container/pbp absolute inset-0 overflow-y-auto overscroll-contain pr-1 [scrollbar-width:thin]", zoomed && "invisible")}
-              >
-                <div className="pb-[40vh]">{def.children}</div>
-              </div>
-              {zoomed && <div className="absolute inset-0">{def.overlay}</div>}
-            </div>
+            <div className="pb-[40vh]">{def.children}</div>
           </div>
-        </ResultsFrame>
-        {def.extra}
-      </SaveStatusProvider>
-    </StepShell>
+          {zoomed && <div className="absolute inset-0">{def.overlay}</div>}
+        </div>
+      </div>
+    </OneRowShell>
   )
 }
