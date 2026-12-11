@@ -1,5 +1,17 @@
 name: Staging cleanup
 
+# GitHub blocks `pull_request_target` on public repositories unless an Actions
+# policy allows it. The repository policy "Allow pull_request_target for Staging
+# cleanup" (Settings -> Actions -> Policies) exempts this file by its path, for
+# the two events below only. See docs/RELEASING.md, "Staging cleanup".
+#
+# - Renaming or moving this file takes it out of the policy: every run then
+#   fails at startup.
+# - Adding a trigger means adding the event to the policy first.
+# - The exemption is safe only while this workflow runs no pull request code.
+#   Do not add a checkout or any `uses:` step without a security review.
+#
+# scripts/staging-cleanup-workflow.test.mjs checks the last two points.
 on:
   pull_request_target:
     types: [closed]
