@@ -473,6 +473,10 @@ msgstr "{0, plural, one {# imagen descrita} other {# imágenes descritas}}"
 #~ msgid "{0, plural, one {# picture found in the PDF} other {# pictures found in the PDF}}"
 #~ msgstr ""
 
+#. placeholder {0}: page.uncaptionedCount
+msgid "{0, plural, one {# picture has no description yet} other {# pictures have no description yet}}"
+msgstr "{0, plural, one {# imagen aún no tiene descripción} other {# imágenes aún no tienen descripción}}"
+
 #. placeholder {0}: leftOut.kept
 msgid "{0, plural, one {# picture on this page is already kept.} other {# pictures on this page are already kept.}}"
 msgstr ""
@@ -2048,6 +2052,9 @@ msgstr "{total, plural, one {# pregunta escrita} other {# preguntas escritas}}"
 msgid "{total, plural, one {# question} other {# questions}}"
 msgstr "{total, plural, one {# pregunta} other {# preguntas}}"
 
+msgid "{total, plural, one {# question} other {# questions}} · {every, plural, one {one after every page} other {one every # pages}}"
+msgstr "{total, plural, one {# pregunta} other {# preguntas}} · {every, plural, one {una después de cada página} other {una cada # páginas}}"
+
 #~ msgid "{total, plural, one {# section} other {# sections}}"
 #~ msgstr "{total, plural, one {# sección} other {# secciones}}"
 
@@ -3475,6 +3482,9 @@ msgstr ""
 msgid "after page {0}"
 msgstr "después de la página {0}"
 
+msgid "After page {after}"
+msgstr "Después de la página {after}"
+
 msgid "After page {afterNumber}"
 msgstr "Después de la página {afterNumber}"
 
@@ -3765,6 +3775,9 @@ msgstr "La IA escribió estas preguntas a partir de las páginas indicadas en ca
 msgid "AI wrote these questions from the pages listed under each one. Edit any question, answer or feedback, change the correct answer, or remove a question. Saving creates a new version, so you can always go back."
 msgstr ""
 
+msgid "AI wrote these questions from the pages under each one. Edit any question, answer or feedback, change the correct answer, or remove a question. Save makes a new version, so you can always go back."
+msgstr "La IA escribió estas preguntas a partir de las páginas indicadas en cada una. Edita cualquier pregunta, respuesta o comentario, cambia la respuesta correcta o quita una pregunta. Al guardar se crea una nueva versión, así que siempre puedes volver atrás."
+
 msgid "AI-powered"
 msgstr "Impulsado por IA"
 
@@ -4045,6 +4058,7 @@ msgstr "otra etapa"
 msgid "Answer"
 msgstr "Respuesta"
 
+#. placeholder {0}: index + 1
 #. placeholder {0}: optionLetter(index)
 msgid "Answer {0}"
 msgstr "Respuesta {0}"
@@ -5795,6 +5809,9 @@ msgstr "Haz clic en las imágenes para seleccionar"
 msgid "Click Next to continue to language settings."
 msgstr "Haz clic en Siguiente para continuar con la configuración de idioma."
 
+msgid "Click the circle to make this the correct one"
+msgstr "Haz clic en el círculo para marcarla como correcta"
+
 msgid "Click to edit"
 msgstr "Haz clic para editar"
 
@@ -6245,6 +6262,10 @@ msgstr "Respuesta correcta (alternativas separadas por |)"
 msgid "Correct answer:"
 msgstr ""
 
+#. placeholder {0}: option.text
+msgid "Correct answer: {0}"
+msgstr "Respuesta correcta: {0}"
+
 msgid "Correct answer: {answer}"
 msgstr ""
 
@@ -6315,6 +6336,9 @@ msgstr "No se pudo crear"
 
 msgid "Couldn't create this clip"
 msgstr "No se pudo crear este clip"
+
+msgid "Couldn't describe this page"
+msgstr "No se pudo describir esta página"
 
 msgid "Couldn't load page {pageNumber}"
 msgstr "No se pudo cargar la página {pageNumber}"
@@ -7638,6 +7662,9 @@ msgstr ""
 msgid "Edit question"
 msgstr ""
 
+msgid "Edit question {position}"
+msgstr "Editar la pregunta {position}"
+
 msgid "Edit speech text"
 msgstr "Editar texto hablado"
 
@@ -8799,6 +8826,9 @@ msgstr "Fluidez"
 msgid "FNDE-ready HTML5 package (.zip)"
 msgstr "Paquete HTML5 listo para el FNDE (.zip)"
 
+msgid "Fold the page list"
+msgstr "Plegar la lista de páginas"
+
 msgid "Folded errors decided. Variants: Banner layout × Banner tone."
 msgstr ""
 
@@ -9279,6 +9309,9 @@ msgstr "Ir a la página o buscar texto"
 msgid "Go to question"
 msgstr ""
 
+msgid "Go to question {position}, after page {after}"
+msgstr "Ir a la pregunta {position}, después de la página {after}"
+
 #~ msgid "Go to Sectioning"
 #~ msgstr ""
 
@@ -9300,6 +9333,9 @@ msgstr "Ir a los videos que no están en una página"
 #. placeholder {0}: target.sectionLabel
 msgid "Goes on {0}"
 msgstr "Va en {0}"
+
+msgid "Gone when you save · back from version history after that"
+msgstr "Desaparece al guardar · después se recupera desde el historial de versiones"
 
 msgid "Good afternoon"
 msgstr "Buenas tardes"
@@ -14118,8 +14154,8 @@ msgid "Open page"
 msgstr "Abrir página"
 
 #. placeholder {0}: after ?? "?"
+#. placeholder {0}: ctx.pageNumbers.get(pageId) ?? "?"
 #. placeholder {0}: first.pageNumber
-#. placeholder {0}: firstEmpty.pageNumber
 msgid "Open page {0}"
 msgstr "Abrir página {0}"
 
@@ -16152,6 +16188,9 @@ msgstr ""
 msgid "Q{position}"
 msgstr "P{position}"
 
+msgid "Q{position} removed"
+msgstr "P{position} quitada"
+
 msgid "Quality"
 msgstr "Calidad"
 
@@ -16353,6 +16392,9 @@ msgstr "Los cuestionarios se escriben a partir de estos tipos de sección."
 msgid "Quizzes are written from these kinds of sections. Only pages with a type that is on count toward a quiz."
 msgstr "Los cuestionarios se escriben a partir de estos tipos de sección. Solo cuentan para un cuestionario las páginas con un tipo activado."
 
+msgid "Quizzes by page"
+msgstr "Cuestionarios por página"
+
 msgid "Quizzes go only on the pages you pick, and no page is picked. Pick pages, or switch to \"Every few pages\", then create quizzes again."
 msgstr "Los cuestionarios van solo en las páginas que eliges, y no hay ninguna elegida. Elige páginas o cambia a \"Cada pocas páginas\" y vuelve a crear los cuestionarios."
 
@@ -16373,6 +16415,9 @@ msgstr "Los cuestionarios usan las fuentes, los tamaños y los colores del libro
 
 msgid "Quizzes were generated by AI from your book's pages. Click any question, option, or explanation to edit it, and delete any quiz you don't need. Click a source page to zoom. Changes are saved as a new version, so you can always roll back."
 msgstr "Los cuestionarios fueron generados por IA a partir de las páginas de tu libro. Haz clic en cualquier pregunta, opción o explicación para editarla, y elimina cualquier cuestionario que no necesites. Haz clic en una página fuente para ampliar. Los cambios se guardan como una nueva versión, por lo que siempre puedes revertir."
+
+msgid "Quizzes you edited are written again too. The current ones stay on screen until the new set is saved, and stay in version history after."
+msgstr "Los cuestionarios que editaste también se vuelven a escribir. Los actuales siguen en pantalla hasta que se guarde el nuevo conjunto y después quedan en el historial de versiones."
 
 msgid "Quote"
 msgstr "Cita"
@@ -17606,6 +17651,9 @@ msgstr ""
 
 msgid "Right to leave out"
 msgstr ""
+
+msgid "Right:"
+msgstr "Correcta:"
 
 msgid "Rising ocean temperatures cause coral bleaching - when stressed corals expel the colorful algae living inside them and turn white. Without these algae, corals slowly starve. Protecting reefs means reducing pollution, overfishing, and greenhouse gas emissions."
 msgstr "El aumento de las temperaturas oceánicas causa el blanqueamiento de corales - cuando los corales estresados expulsan las algas coloridas que viven dentro de ellos y se vuelven blancos. Sin estas algas, los corales se mueren de hambre lentamente. Proteger los arrecifes significa reducir la contaminación, la sobrepesca y las emisiones de gases de efecto invernadero."
@@ -19147,6 +19195,10 @@ msgstr ""
 msgid "Shown across the library and in the exported book."
 msgstr "Se muestra en la biblioteca y en el libro exportado."
 
+#. placeholder {0}: after ?? "?"
+msgid "Shown after page {0}"
+msgstr "Se muestra después de la página {0}"
+
 msgid "Shown after page {afterNumber}"
 msgstr "Se muestra después de la página {afterNumber}"
 
@@ -19411,6 +19463,9 @@ msgstr "Algunos"
 msgid "Some books are mostly single pages but have a few illustrations that run across two facing pages. Choose Single here — then, after extraction, the Extract view detects those spreads and lets you merge just those pairs while every other page stays on its own."
 msgstr "Algunos libros son principalmente de páginas individuales pero tienen algunas ilustraciones que abarcan dos páginas enfrentadas. Elige Individual aquí — luego, después de la extracción, la vista de Extracción detecta esas dobles páginas y te permite fusionar solo esos pares mientras que cada otra página permanece por su cuenta."
 
+msgid "Some clips couldn't be recorded"
+msgstr "Algunos clips no se pudieron grabar"
+
 #. placeholder {0}: warnings.length
 msgid "Some content was left out of the bundle: {0} rendered section(s) on {pageList} have no sectioning row, so they could not be included. Re-run the storyboard render for those pages, then package again."
 msgstr "Parte del contenido quedó fuera del paquete: {0} sección(es) renderizada(s) en {pageList} no tienen fila de seccionamiento, por lo que no se pudieron incluir. Vuelve a ejecutar la renderización del storyboard para esas páginas y empaqueta de nuevo."
@@ -19445,6 +19500,12 @@ msgstr ""
 
 #~ msgid "Some steps didn't run. Resume to finish them; everything already done is kept."
 #~ msgstr ""
+
+msgid "Some texts aren't translated yet"
+msgstr "Algunos textos aún no están traducidos"
+
+msgid "Some texts have no clip yet"
+msgstr "Algunos textos aún no tienen clip"
 
 msgid "Someone who prefers to live alone and avoids the company of others."
 msgstr "Persona que prefiere vivir aislada y evita la compañía de los demás."
@@ -20838,6 +20899,9 @@ msgstr ""
 msgid "The AI will preserve the original style while applying your changes."
 msgstr "La IA preservará el estilo original al aplicar tus cambios."
 
+msgid "The AI writes a new set from the pages, {every, plural, one {one quiz after every page} other {one quiz every # pages}}."
+msgstr "La IA escribe un nuevo conjunto a partir de las páginas, {every, plural, one {un cuestionario después de cada página} other {un cuestionario cada # páginas}}."
+
 msgid "The AI writes a short meaning when you run."
 msgstr ""
 
@@ -21672,6 +21736,9 @@ msgstr ""
 #~ msgid "These values reflect either the saved book override or the latest packaged defaults."
 #~ msgstr "These values reflect either the saved book override or the latest packaged defaults."
 
+msgid "These videos aren't on a page yet"
+msgstr "Estos videos aún no están en una página"
+
 msgid "They absorb water and nutrients from the soil."
 msgstr "Absorben agua y nutrientes del suelo."
 
@@ -22399,6 +22466,9 @@ msgstr "traducciones"
 
 msgid "Translations"
 msgstr "Traducciones"
+
+msgid "Translations and audio of the new quizzes are made the next time Translate and Read aloud run."
+msgstr "Las traducciones y el audio de los nuevos cuestionarios se crean la próxima vez que se ejecuten Traducir y Lectura en voz alta."
 
 msgid "Translations show up here as each batch finishes."
 msgstr ""
@@ -23603,6 +23673,10 @@ msgstr "Lo que lee la comprobación"
 msgid "What the new type is"
 msgstr "Qué es el tipo nuevo"
 
+#. placeholder {0}: index + 1
+msgid "What the reader reads after picking answer {0}"
+msgstr "Lo que lee el lector después de elegir la respuesta {0}"
+
 #~ msgid "What the split did"
 #~ msgstr ""
 
@@ -23886,6 +23960,9 @@ msgstr "Envuelve solicitudes de 'Editar esta imagen'. La IA recibe la imagen ori
 msgid "Wraps 'Generate new' requests. Supports user_prompt, style, and image_type variables. Uses Liquid syntax for conditionals."
 msgstr "Envuelve solicitudes de 'Generar nueva'. Soporta variables user_prompt, style e image_type. Usa sintaxis Liquid para condicionales."
 
+msgid "Write {count} again"
+msgstr "Volver a escribir {count}"
+
 msgid "Write a block manually"
 msgstr "Escribir un bloque manualmente"
 
@@ -23918,6 +23995,9 @@ msgstr "Escribir cuestionarios a partir de {key}"
 
 msgid "Write the Easy Read version…"
 msgstr "Escribe la versión en Lectura Fácil…"
+
+msgid "Write the quizzes again?"
+msgstr "¿Volver a escribir los cuestionarios?"
 
 msgid "Write the words the voice should say"
 msgstr ""
@@ -23965,11 +24045,17 @@ msgstr "Escribiendo texto más sencillo"
 msgid "Writing the glossary…"
 msgstr "Escribiendo el glosario…"
 
+msgid "Written again · {count, plural, one {# quiz} other {# quizzes}}"
+msgstr "Se vuelven a escribir · {count, plural, one {# cuestionario} other {# cuestionarios}}"
+
 msgid "Written by AI"
 msgstr ""
 
 msgid "Written descriptions of every picture, read out by screen readers."
 msgstr "Descripciones escritas de cada imagen, leídas por los lectores de pantalla."
+
+msgid "Written from pages {range}"
+msgstr "Escrito a partir de las páginas {range}"
 
 msgid "Written from this page and the pages around it."
 msgstr ""
@@ -23982,6 +24068,9 @@ msgstr ""
 
 msgid "Written when you run"
 msgstr "Se escribe al ejecutar"
+
+msgid "Wrong:"
+msgstr "Incorrecta:"
 
 msgid "Yes"
 msgstr "Sí"

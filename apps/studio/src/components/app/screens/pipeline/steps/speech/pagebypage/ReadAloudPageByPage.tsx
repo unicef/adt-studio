@@ -179,7 +179,12 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
             sub: t`${plural(group.rows.length, { one: "# clip", other: "# clips" })}`,
             thumb: group.pageNumber === null ? <PlainPage /> : <PageThumb label={label} pageId={group.key} hasPicture={group.hasPicture} />,
             goLabel: group.pageNumber === null ? t`Go to the clips not on a page` : t`Go to page ${group.pageNumber}`,
-            attention: group.rows.some((row) => row.state === "failed" || row.state === "missing"),
+            short: group.pageNumber === null ? "—" : String(group.pageNumber),
+            ...(group.rows.some((row) => row.state === "failed")
+              ? { status: "failed" as const, statusLabel: t`Some clips couldn't be recorded` }
+              : group.rows.some((row) => row.state === "missing")
+                ? { status: "partial" as const, statusLabel: t`Some texts have no clip yet` }
+                : {}),
             edited: group.rows.some((row) => isEdited(row.id)),
           })),
     [loading, shown, label, isEdited, t],

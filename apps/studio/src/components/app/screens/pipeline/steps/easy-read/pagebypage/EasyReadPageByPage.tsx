@@ -102,6 +102,7 @@ export function EasyReadPageByPage({
             title: <Trans>Page {page.pageNumber}</Trans>,
             sub: t`${plural(page.entries.length, { one: "# text", other: "# texts" })}`,
             thumb: <PageThumb label={label} pageId={page.pageId} hasPicture={page.hasPicture} />,
+            short: String(page.pageNumber),
             goLabel: t`Go to page ${page.pageNumber}`,
             edited: page.entries.some((entry) => entry.source === "manual"),
           })),

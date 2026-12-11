@@ -1387,3 +1387,30 @@ body:has([data-pipeline-dock="shown"]) [data-sonner-toaster][data-y-position="bo
 @media (prefers-reduced-motion: reduce) {
   .animate-spin { animation: none !important; }
 }
+
+/* Page-by-page page header (PageGroup): 72 px at rest → 48 px stuck over the first 24 px of scroll after the
+   page's top reaches the column's top. The timeline is the 24 px sentinel at the top of each page group. */
+@keyframes pbp-row { to { transform: translateY(12px); } }
+@keyframes pbp-thumb { to { transform: scale(0.5769); } }
+@keyframes pbp-title { to { transform: translateX(calc(var(--pbp-tw, 40px) * -0.4231)) scale(0.7778); } }
+@keyframes pbp-shadow { to { opacity: 1; } }
+[data-pbp-head] [data-pbp-row],
+[data-pbp-head] [data-pbp-thumb],
+[data-pbp-head] [data-pbp-title],
+[data-pbp-head] [data-pbp-shadow] {
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-timeline: --pbp-page;
+  animation-range: exit 0% exit 100%;
+}
+[data-pbp-head] [data-pbp-row] { animation-name: pbp-row; }
+[data-pbp-head] [data-pbp-thumb] { animation-name: pbp-thumb; }
+[data-pbp-head] [data-pbp-title] { animation-name: pbp-title; }
+[data-pbp-head] [data-pbp-shadow] { animation-name: pbp-shadow; }
+@media (prefers-reduced-motion: reduce) {
+  /* The header switches at 24 px instead of shrinking with the scroll. */
+  [data-pbp-head] [data-pbp-row],
+  [data-pbp-head] [data-pbp-thumb],
+  [data-pbp-head] [data-pbp-title],
+  [data-pbp-head] [data-pbp-shadow] { animation-timing-function: steps(1, end); }
+}

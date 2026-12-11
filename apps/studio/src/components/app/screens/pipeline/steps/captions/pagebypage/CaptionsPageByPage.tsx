@@ -60,8 +60,16 @@ export function CaptionsPageByPage({ stepProps, surface, loading }: { stepProps:
               title: <Trans>Page {page.pageNumber}</Trans>,
               sub: t`${plural(count, { one: "# picture", other: "# pictures" })}`,
               thumb: <PageThumb label={label} pageId={page.pageId} hasPicture />,
+              short: String(page.pageNumber),
               goLabel: t`Go to page ${page.pageNumber}`,
-              attention: page.uncaptionedCount > 0 || marks.isFailed(page.pageId),
+              ...(marks.isFailed(page.pageId)
+                ? { status: "failed" as const, statusLabel: t`Couldn't describe this page` }
+                : page.uncaptionedCount > 0
+                  ? {
+                      status: "partial" as const,
+                      statusLabel: t`${plural(page.uncaptionedCount, { one: "# picture has no description yet", other: "# pictures have no description yet" })}`,
+                    }
+                  : {}),
               edited: page.editedCaptionCount > 0,
             }
           }),

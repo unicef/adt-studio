@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode, type RefObject } from "react"
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { PluginRailEmpty } from "@/components/app/screens/pipeline/plugins/PluginRailEmpty"
 import { cn } from "@/lib/utils"
@@ -12,6 +12,7 @@ import type { FilterChipsProps } from "./FilterChips"
 import { PageByPageHeader } from "./PageByPageHeader"
 import { PageList, type PageListEntry } from "./PageList"
 import { useScrollSpy } from "./useScrollSpy"
+import { LIST_COLUMNS, useRoomy } from "./useRoomy"
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind classes, not UI text
 const FULL_BODY = "px-0 [&>div]:h-full [&>div]:w-full"
@@ -42,6 +43,8 @@ export interface PageByPageDef<T extends string = string> {
   listCount?: ReactNode
   listLegend?: ReactNode
   listLabel: string
+  /** The list's heading ("Pages" when left out). */
+  listTitle?: ReactNode
   /** The page groups (or a skeleton, or "no matches"). */
   children: ReactNode
   /** Shown in place of the groups (Image descriptions' zoom view); the groups keep their scroll spot. */
@@ -87,6 +90,11 @@ export function PageByPageScreen<T extends string>({
   const onOverlayGo = def.onOverlayGo
   const onGo = useCallback((key: string) => (zoomed && onOverlayGo ? onOverlayGo(key) : go(key)), [go, zoomed, onOverlayGo])
   const active = zoomed && def.overlayPage ? def.overlayPage : spy.active
+  const roomy = useRoomy()
+  // The person's fold choice wins until the window crosses the width again.
+  const [foldChoice, setFoldChoice] = useState<{ folded: boolean; roomy: boolean } | null>(null)
+  const folded = foldChoice && foldChoice.roomy === roomy ? foldChoice.folded : !roomy
+  const onFold = useCallback((next: boolean) => setFoldChoice({ folded: next, roomy }), [roomy])
 
   const header = (
     <PageByPageHeader
@@ -115,11 +123,11 @@ export function PageByPageScreen<T extends string>({
       <SaveStatusProvider>
         <ResultsFrame oneRow hex={plugin.hex} header={header} status={def.notice}>
           <div
-            className="grid h-full min-h-0 grid-cols-[200px_minmax(0,1fr)] gap-6 pt-2 pb-3.5"
+            className={cn("grid h-full min-h-0 gap-6 pt-2 pb-3.5", LIST_COLUMNS[folded ? "folded" : "open"])}
             style={{ "--pbp-surface": "var(--chrome-center-bg, var(--background))" } as CSSProperties}
           >
             <div className="min-h-0">
-              <PageList entries={def.entries} active={active} onGo={onGo} count={def.listCount} legend={def.listLegend} ariaLabel={def.listLabel} />
+              <PageList entries={def.entries} active={active} onGo={onGo} count={def.listCount} legend={def.listLegend} ariaLabel={def.listLabel} title={def.listTitle} folded={folded} onFold={onFold} />
             </div>
             <div className="relative min-h-0 min-w-0">
               <div

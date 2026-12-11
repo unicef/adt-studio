@@ -10,6 +10,7 @@ import { ReadAloudGroupsSkeleton } from "../../speech/pagebypage/ReadAloudPageGr
 import { SignLanguageGroupsSkeleton } from "../../sign-language/pagebypage/SignLanguagePageByPage"
 import { ResultsFrame } from "../results/ResultsFrame"
 import { PageList } from "./PageList"
+import { LIST_COLUMNS, useRoomy } from "./useRoomy"
 
  
 const BAR = "rounded bg-muted-foreground/20 dark:bg-muted-foreground/25"
@@ -40,12 +41,12 @@ export function hasPageByPage(slug: string): boolean {
   return slug in SHAPES
 }
 
-/** A page-by-page group header's placeholder (the same 48 px row as `PageGroup`). */
+/** A page-by-page group header's placeholder (the same 72 px resting row as `PageGroup`). */
 export function PageGroupHeaderSkeleton() {
   return (
-    <div aria-hidden className="mb-3 flex h-12 items-center gap-2.5 border-b">
-      <span className="h-7 w-[22px] rounded-[3px] bg-muted" />
-      <span className={cn("h-3 w-24", BAR)} />
+    <div aria-hidden className="mb-1 flex h-[72px] items-center gap-3">
+      <span className="h-[52px] w-10 rounded-[3px] bg-muted" />
+      <span className={cn("h-3.5 w-28", BAR)} />
     </div>
   )
 }
@@ -57,6 +58,7 @@ export function PageGroupHeaderSkeleton() {
 export function PageByPageSkeleton({ slug, hex }: { slug: string; hex: string }) {
   const { t } = useLingui()
   const shape = SHAPES[slug]
+  const folded = !useRoomy()
   if (!shape) return null
   const header = (
     <div aria-hidden className="@container/pbp-head flex h-12 min-w-0 items-start justify-between gap-6 border-b pb-2">
@@ -90,9 +92,9 @@ export function PageByPageSkeleton({ slug, hex }: { slug: string; hex: string })
     <div role="status" aria-busy className="size-full">
       <span className="sr-only">{t`Loading…`}</span>
       <ResultsFrame oneRow hex={hex} header={header} status={null}>
-        <div className="grid h-full min-h-0 grid-cols-[200px_minmax(0,1fr)] gap-6 pt-2 pb-3.5">
+        <div className={cn("grid h-full min-h-0 gap-6 pt-2 pb-3.5", LIST_COLUMNS[folded ? "folded" : "open"])}>
           <div className="min-h-0">
-            <PageList entries={null} active={null} onGo={() => {}} ariaLabel={t`Loading…`} />
+            <PageList entries={null} active={null} onGo={() => {}} ariaLabel={t`Loading…`} folded={folded} />
           </div>
           <div className="@container/pbp relative min-h-0 min-w-0 overflow-hidden pr-1">{shape.groups()}</div>
         </div>

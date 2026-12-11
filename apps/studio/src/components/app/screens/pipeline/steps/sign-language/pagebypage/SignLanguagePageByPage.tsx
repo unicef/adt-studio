@@ -78,10 +78,11 @@ function UnplacedThumb({ size }: { size: "list" | "header" }) {
       aria-hidden
       className={cn(
         "grid shrink-0 place-items-center rounded-[3px] border border-dashed border-[color:var(--chrome-hex)] text-[color:var(--chrome-hex)]",
-        size === "list" ? "h-9 w-7" : "h-7 w-[22px]",
+        "aspect-[3/4] w-auto",
+        size === "list" ? "h-[var(--pt-h,52px)]" : "h-[var(--pt-h,28px)]",
       )}
     >
-      <Video className={size === "list" ? "size-3.5" : "size-3"} />
+      <Video className="size-[max(10px,30%)]" />
     </span>
   )
 }
@@ -200,7 +201,8 @@ export function SignLanguagePageByPage({
             sub: t`${plural(group.videos.length, { one: "# video", other: "# videos" })}`,
             thumb: group.pageNumber === null ? <UnplacedThumb size="list" /> : group.pageId ? <PageThumb label={label} pageId={group.pageId} hasPicture={group.hasPicture} /> : <UnplacedThumb size="list" />,
             goLabel: group.pageNumber === null ? t`Go to the videos not on a page` : t`Go to page ${group.pageNumber}`,
-            attention: group.pageNumber === null,
+            short: group.pageNumber === null ? "—" : String(group.pageNumber),
+            ...(group.pageNumber === null ? { status: "partial" as const, statusLabel: t`These videos aren't on a page yet` } : {}),
             edited: false,
           })),
     [loading, shown, label, t],

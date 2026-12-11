@@ -34,8 +34,12 @@ const FLAT_AROUND_LANDING =
 // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS classes, not UI text
 const FLAT_IN_DARK = "dark:m-0! dark:rounded-none! dark:bg-transparent! dark:shadow-none!"
 
+/** Things pinned over the card's content (page-by-page page headers) take the card's colour, not the panel's. */
+// eslint-disable-next-line lingui/no-unlocalized-strings -- CSS classes, not UI text
+const CARD_SURFACE_VAR = "[--chrome-center-bg:var(--background)]"
+
 /** The step's content area as the card (picked chrome). */
-export const STEP_CARD = `m-[11px] ${STEP_CARD_SURFACE} ${FLAT_AROUND_LANDING} ${FLAT_IN_DARK}`
+export const STEP_CARD = `m-[11px] ${STEP_CARD_SURFACE} ${CARD_SURFACE_VAR} ${FLAT_AROUND_LANDING} ${FLAT_IN_DARK}`
 
 /**
  * The one white card of a not-run screen (layout 6.C): 11 px inside the grey body, radius 28. The settings column
