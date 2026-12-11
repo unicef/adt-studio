@@ -75,8 +75,9 @@ export function stageShape(traits: StageTraits, { state, output, lastSeen = null
   // Output known empty: not run, a first run, a failed run that saved nothing, or a run that found nothing.
   const landingWhenEmpty = state !== "done" || traits.nothingState
   if (output === "empty") return landingWhenEmpty ? "landing" : results()
-  // Output not cached yet: what this stage showed the last time it was open decides, then its state.
-  if (notRun && !traits.idleResults) return "landing"
+  // Output not cached yet: what this stage showed the last time it was open decides, then its state. A stage that
+  // is not run yet but showed results last time (Quizzes kept from an earlier run) loads on its results frame.
+  if (notRun && !traits.idleResults && lastSeen !== "results") return "landing"
   if (lastSeen === "results") return results()
   if (lastSeen === "empty") return landingWhenEmpty ? "landing" : results()
   if (notRun) return "neutral"

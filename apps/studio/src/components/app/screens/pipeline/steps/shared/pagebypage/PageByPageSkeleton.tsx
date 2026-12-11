@@ -12,6 +12,7 @@ import { QuizCardsSkeleton } from "../../quizzes/idea3/QuizCardsSkeleton"
 import { GlossaryBSkeleton } from "../../glossary/ideaB/GlossaryBLayout"
 import { ContentsSkeleton } from "../../toc/ideaA/ContentsSkeleton"
 import { ResultsFrame } from "../results/ResultsFrame"
+import { bookOfPath, rememberedStageNotice } from "@/components/app/screens/pipeline/shared/stageMemory"
 import { PageList } from "./PageList"
 import { LIST_COLUMNS, useRoomy } from "./useRoomy"
 
@@ -67,6 +68,8 @@ export function PageByPageSkeleton({ slug, hex }: { slug: string; hex: string })
   const shape = SHAPES[slug]
   const folded = !useRoomy()
   if (!shape) return null
+  // The notice row ("needs AI access", a failed run, an old version) keeps its place when it was there last time.
+  const notice = typeof window !== "undefined" && rememberedStageNotice(bookOfPath(window.location.pathname), slug)
   const header = (
     <div aria-hidden className="@container/pbp-head flex h-12 min-w-0 items-start justify-between gap-6 border-b pb-2">
       <div className="flex h-10 min-w-0 items-center gap-3">
@@ -98,7 +101,7 @@ export function PageByPageSkeleton({ slug, hex }: { slug: string; hex: string })
   return (
     <div data-skeleton="page-by-page" role="status" aria-busy className="size-full">
       <span className="sr-only">{t`Loading…`}</span>
-      <ResultsFrame oneRow hex={hex} header={header} status={null}>
+      <ResultsFrame oneRow hex={hex} header={header} status={notice ? <div aria-hidden className="h-12 rounded-[10px] border bg-background" /> : null}>
         {shape.body ? (
           shape.body()
         ) : (

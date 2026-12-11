@@ -115,3 +115,40 @@ export function withRememberedStates<S extends string>(label: string, live: (sta
     return remembered !== null && RUN_STATES.has(remembered) ? (remembered as S) : live(stage)
   }
 }
+
+const NOTICE_KEY = "adt.stage-notice."
+
+/**
+ * Whether a page-by-page step showed its notice row ("needs AI access", a failed run, an old version) the last time it
+ * was open, so its placeholder keeps that row's place instead of the row pushing the screen down when it loads.
+ */
+export function rememberStageNotice(label: string, slug: string, shown: boolean): void {
+  try {
+    const raw = localStorage.getItem(NOTICE_KEY + label)
+    const seen: Record<string, boolean> = raw ? (JSON.parse(raw) as Record<string, boolean>) : {}
+    if (seen[slug] === shown) return
+    seen[slug] = shown
+    localStorage.setItem(NOTICE_KEY + label, JSON.stringify(seen))
+  } catch {
+    return
+  }
+}
+
+export function rememberedStageNotice(label: string, slug: string): boolean {
+  try {
+    const raw = localStorage.getItem(NOTICE_KEY + label)
+    return raw ? (JSON.parse(raw) as Record<string, unknown>)[slug] === true : false
+  } catch {
+    return false
+  }
+}
+
+/** The book of the screen being opened, from the path (`/pipeline/<label>/…`), for placeholders drawn before any data. */
+export function bookOfPath(pathname: string): string {
+  const segment = pathname.split("/")[2] ?? ""
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return segment
+  }
+}

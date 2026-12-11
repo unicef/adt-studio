@@ -41,12 +41,4 @@ export function placeholderRows(remembered: number | null): number {
   return Math.min(MAX_ROWS, Math.max(1, remembered))
 }
 
-/** The book of the screen being opened, from the path (`/pipeline/<label>/…`), for placeholders drawn before any data. */
-export function bookOfPath(pathname: string): string {
-  const segment = pathname.split("/")[2] ?? ""
-  try {
-    return decodeURIComponent(segment)
-  } catch {
-    return segment
-  }
-}
+export { bookOfPath } from "../../../shared/stageMemory"

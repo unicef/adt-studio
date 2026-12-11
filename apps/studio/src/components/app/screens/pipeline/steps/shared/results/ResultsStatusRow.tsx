@@ -1,9 +1,10 @@
-import type { CSSProperties, ReactNode } from "react"
+import { useEffect, type CSSProperties, type ReactNode } from "react"
 import { Check, History, NotebookText, RotateCcw } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import { useBookRun } from "@/hooks/use-book-run"
+import { rememberStageNotice, rememberedStageNotice } from "@/components/app/screens/pipeline/shared/stageMemory"
 import type { StageName } from "@adt/types"
 import { useOptionalStageActivity, type RunStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { RunMeter } from "@/components/app/screens/pipeline/runs/view/RunMeter"
@@ -138,6 +139,13 @@ export function ResultsStatusRow({
   const active = !!progress && progress.phase !== "idle"
   const stageOutcome = useStageOutcome({ label, slug, hasOutput: true, always: true, ...outcome, activity: activity === undefined ? undefined : activity })
   const style = { "--run-hex": hex } as CSSProperties
+  // Whether the notice row shows (settled, not during a run), for the placeholder the next time this step loads.
+  const noticeShown =
+    !!stageOutcome.outcome && !(loading && (stageOutcome.outcome.kind === "stopped" || stageOutcome.outcome.kind === "nothing")) ? true : !!oldVersion
+  const settledNotice = look === "notice" && !loading && !active ? noticeShown : null
+  useEffect(() => {
+    if (settledNotice !== null) rememberStageNotice(label, slug, settledNotice)
+  }, [settledNotice, label, slug])
   // The page-by-page header shows the run itself (its meter and progress line), so the notice row stays empty.
   if (active && progress && look === "notice") return null
   if (active && progress)
@@ -155,6 +163,8 @@ export function ResultsStatusRow({
       />
     )
   if (oldVersion) return <OldVersionRow {...oldVersion} hex={hex} />
+  // Still loading, nothing to say yet, but the row was there last time: keep its place (no push when it arrives).
+  if (look === "notice" && loading && rememberedStageNotice(label, slug)) return <div aria-hidden className="h-12 rounded-[10px] border bg-background" />
   if (line) return <div style={style}>{line}</div>
   if (look === "notice" || !finished) return null
   return (

@@ -37,6 +37,9 @@ describe("stageShape", () => {
     expect(shape("speech", { state: "idle", output: "empty" })).toBe("landing")
     expect(shape("speech", { state: "idle", output: "results" })).toBe("page-by-page")
     expect(shape("speech", { state: "idle", lastSeen: "results" })).toBe("page-by-page")
+    // Not run, but it showed results last time (questions kept from an earlier run): the results frame, not the landing.
+    expect(shape("quizzes", { state: "idle", lastSeen: "results" })).toBe("page-by-page")
+    expect(shape("quizzes", { state: "idle", lastSeen: "empty" })).toBe("landing")
   })
 
   it("output in the cache opens on the results frame, running or not", () => {
