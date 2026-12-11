@@ -3,7 +3,7 @@ import path from "node:path"
 import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import { EasyReadOutput, parseBookLabel, TTSOutput, WordTimestampOutput } from "@adt/types"
-import type { BookMetadata, EasyReadOutput as EasyReadOutputType } from "@adt/types"
+import type { BookMetadata, EasyReadEntry as EasyReadEntryType, EasyReadOutput as EasyReadOutputType } from "@adt/types"
 import { createBookStorage } from "@adt/storage"
 import {
   buildEasyReadConfig,
@@ -17,6 +17,7 @@ import {
 import { createLLMModel, createPromptEngine, createRateLimiter } from "@adt/llm"
 import { readProviderCredentials } from "../middleware/provider-credentials.js"
 import { getLiveResult } from "../services/live-results.js"
+import { stampTextSources } from "../services/text-sources.js"
 
 function getDbPath(label: string, booksDir: string): string {
   const safeLabel = parseBookLabel(label)
@@ -191,8 +192,15 @@ export function createEasyReadRoutes(
     try {
       const previousRow = storage.getLatestNodeData("easy-read", "book")
       const previousEasyRead = parseStoredEasyRead(previousRow?.data)
-      const version = storage.putNodeData("easy-read", "book", parsed.data)
-      clearEasyReadDependents(storage, previousEasyRead, parsed.data)
+      // "Edited by you": a changed text is marked as a person's edit (services/text-sources).
+      const entryKey = (entry: EasyReadEntryType) => `${entry.pageId}:${entry.sectionId}:${entry.sectionIndex}:${entry.easyReadId}`
+      const storedEntries = previousEasyRead?.blocks.flatMap((block) => block.entries) ?? null
+      const next: EasyReadOutputType = {
+        ...parsed.data,
+        blocks: parsed.data.blocks.map((block) => ({ ...block, entries: stampTextSources(block.entries, storedEntries, entryKey) })),
+      }
+      const version = storage.putNodeData("easy-read", "book", next)
+      clearEasyReadDependents(storage, previousEasyRead, next)
       return c.json({ version })
     } finally {
       storage.close()

@@ -504,6 +504,8 @@ export interface PageSummaryItem {
   htmlImageCount?: number
   captionCount?: number
   decorativeCount?: number
+  /** Pictures a person described or marked by hand. */
+  editedCaptionCount?: number
   uncaptionedCount?: number
   wordCount: number
   sectionCount: number
@@ -706,6 +708,8 @@ export interface QuizzesResponse {
 export interface TextCatalogEntry {
   id: string
   text: string
+  /** Translations: "manual" once a person changed the text in Studio ("Edited by you"); missing after a run. */
+  source?: "ai" | "manual"
 }
 
 export interface CoreTtsCatalogEntry {
@@ -760,6 +764,8 @@ export interface EasyReadEntry {
   pageId: string
   sectionId: string
   sectionIndex: number
+  /** "manual" once a person changed the text in Studio ("Edited by you"); missing after a run. */
+  source?: "ai" | "manual"
 }
 
 export interface EasyReadSectionBlock {

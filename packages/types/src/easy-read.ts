@@ -8,6 +8,8 @@ export const EasyReadEntry = z.object({
   pageId: z.string(),
   sectionId: z.string(),
   sectionIndex: z.number().int().min(0),
+  /** "manual" once a person changed the text in Studio; missing (the model's text) after a run. */
+  source: z.enum(["ai", "manual"]).optional(),
 })
 export type EasyReadEntry = z.infer<typeof EasyReadEntry>
 

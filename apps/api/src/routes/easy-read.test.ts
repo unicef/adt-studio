@@ -323,6 +323,9 @@ describe("easy read routes", () => {
 
     const after = createBookStorage("selective-speech", tmpDir)
     try {
+      // Only the changed text is marked as a person's edit ("Edited by you").
+      const saved = (after.getLatestNodeData("easy-read", "book")?.data as { blocks: Array<{ entries: Array<{ source?: string }> }> }).blocks[0].entries
+      expect(saved.map((entry) => entry.source)).toEqual(["manual", undefined])
       const ttsRow = after.getLatestNodeData("tts", "en")
       expect((ttsRow?.data as { entries: Array<{ textId: string }> }).entries.map((entry) => entry.textId)).toEqual([
         "pg001_tx002_easy_read",

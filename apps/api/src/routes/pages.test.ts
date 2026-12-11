@@ -139,8 +139,8 @@ describe("Page routes", () => {
         })
         storage.putNodeData("image-captioning", `${label}_p1`, {
           captions: [
-            { imageId: "a", reasoning: "", caption: "A boat" },
-            { imageId: "b", reasoning: "", caption: "", decorative: true },
+            { imageId: "a", reasoning: "", caption: "A boat", source: "manual" },
+            { imageId: "b", reasoning: "", caption: "", decorative: true, source: "ai" },
             { imageId: "c", reasoning: "", caption: "  " },
           ],
         })
@@ -149,8 +149,8 @@ describe("Page routes", () => {
       }
       const res = await app.request(`/api/books/${label}/pages`)
       const body = await res.json()
-      expect(body[0]).toMatchObject({ hasCaptioning: true, captionCount: 3, decorativeCount: 1, uncaptionedCount: 1 })
-      expect(body[1]).toMatchObject({ hasCaptioning: false, captionCount: 0, decorativeCount: 0, uncaptionedCount: 0 })
+      expect(body[0]).toMatchObject({ hasCaptioning: true, captionCount: 3, decorativeCount: 1, uncaptionedCount: 1, editedCaptionCount: 1 })
+      expect(body[1]).toMatchObject({ hasCaptioning: false, captionCount: 0, decorativeCount: 0, uncaptionedCount: 0, editedCaptionCount: 0 })
     })
 
     it("splits the current image filtering into kept, filtered and page-element counts", async () => {

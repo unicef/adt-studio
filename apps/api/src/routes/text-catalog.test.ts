@@ -168,6 +168,8 @@ describe("text catalog routes", () => {
       const parsed = TextCatalogOutput.safeParse(translation?.data)
       expect(parsed.success).toBe(true)
       expect(parsed.data?.entries[0].text).toBe("¿Lo haces tú?")
+      // A changed translation is marked as a person's edit ("Edited by you").
+      expect(parsed.data?.entries[0].source).toBe("manual")
       expect(parsed.data?.generatedAt).toEqual(expect.any(String))
       expect(storage.getLatestNodeData("core-tts-catalog", "es")?.data).toMatchObject({
         entries: [{

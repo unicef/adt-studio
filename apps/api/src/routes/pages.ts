@@ -147,6 +147,8 @@ interface PageSummary {
   captionCount: number
   decorativeCount: number
   uncaptionedCount: number
+  /** Pictures whose description or decorative mark a person changed (`source: "manual"`). */
+  editedCaptionCount: number
   wordCount: number
   sectionCount: number
   prunedSections: number[]
@@ -237,20 +239,23 @@ interface CaptionCounts {
   captionCount: number
   decorativeCount: number
   uncaptionedCount: number
+  editedCaptionCount: number
 }
 
-const NO_CAPTIONS: CaptionCounts = { captionCount: 0, decorativeCount: 0, uncaptionedCount: 0 }
+const NO_CAPTIONS: CaptionCounts = { captionCount: 0, decorativeCount: 0, uncaptionedCount: 0, editedCaptionCount: 0 }
 
 export function countCaptions(data: unknown): CaptionCounts {
-  const captions = (data as { captions?: Array<{ caption?: unknown; decorative?: unknown }> } | null)?.captions
+  const captions = (data as { captions?: Array<{ caption?: unknown; decorative?: unknown; source?: unknown }> } | null)?.captions
   if (!Array.isArray(captions)) return NO_CAPTIONS
   let decorativeCount = 0
   let uncaptionedCount = 0
+  let editedCaptionCount = 0
   for (const entry of captions) {
+    if (entry?.source === "manual") editedCaptionCount += 1
     if (entry?.decorative === true) decorativeCount += 1
     else if (typeof entry?.caption !== "string" || entry.caption.trim() === "") uncaptionedCount += 1
   }
-  return { captionCount: captions.length, decorativeCount, uncaptionedCount }
+  return { captionCount: captions.length, decorativeCount, uncaptionedCount, editedCaptionCount }
 }
 
 const SCREENSHOT_THUMB_WIDTHS = [96, 192, 384] as const

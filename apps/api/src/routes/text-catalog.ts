@@ -19,11 +19,12 @@ import {
   invalidateCoreTtsForDisplayEntries,
   normalizeLocale,
 } from "@adt/pipeline"
+import { stampTextSources } from "../services/text-sources.js"
 
 const TranslationBody = z
   .object({
     entries: z.array(
-      z.object({ id: z.string(), text: z.string() })
+      z.object({ id: z.string(), text: z.string(), source: z.enum(["ai", "manual"]).optional() })
     ),
     generatedAt: z.string().optional(),
   })
@@ -166,8 +167,10 @@ export function createTextCatalogRoutes(booksDir: string): Hono {
       const previousData = previous?.data && typeof previous.data === "object"
         ? previous.data as { generatedAt?: unknown }
         : null
+      const stored = TextCatalogOutput.safeParse(previous?.data)
       const data = TextCatalogOutput.parse({
-        entries: parsed.data.entries,
+        // "Edited by you": a changed text is marked as a person's edit (services/text-sources).
+        entries: stampTextSources(parsed.data.entries, stored.success ? stored.data.entries : null, (entry) => entry.id),
         generatedAt: parsed.data.generatedAt
           ?? (typeof previousData?.generatedAt === "string" ? previousData.generatedAt : undefined)
           ?? new Date().toISOString(),

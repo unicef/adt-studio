@@ -3,6 +3,8 @@ import { z } from "zod"
 export const TextCatalogEntry = z.object({
   id: z.string(),
   text: z.string(),
+  /** Translations: "manual" once a person changed the text in Studio; missing (the model's text) after a run. */
+  source: z.enum(["ai", "manual"]).optional(),
 })
 export type TextCatalogEntry = z.infer<typeof TextCatalogEntry>
 
