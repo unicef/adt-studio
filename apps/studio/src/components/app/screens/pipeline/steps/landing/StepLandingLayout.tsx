@@ -28,6 +28,12 @@ export interface StepLandingLayoutProps {
 // eslint-disable-next-line lingui/no-unlocalized-strings -- CSS value, not UI text
 export const LANDING_ASIDE = "min(clamp(400px, 26vw, 600px), 42%)"
 
+/**
+ * The settings column's bottom padding. The dock is centred on the window; below 1560 px its left end reaches
+ * into the column, so the run footer is lifted above it there (both the screen and its skeleton use this).
+ */
+export const LANDING_ASIDE_BOTTOM = "pb-2 max-[1560px]:pb-[84px]"
+
 /** The one white card of a not-run screen (layout 6.C); defined with the step card it shares its numbers with. */
 export { LANDING_CARD }
 
@@ -36,17 +42,6 @@ const FLAT_SETTINGS = cn(
 )
 
 const PANEL_FADE = "animate-in fade-in duration-150 ease-out motion-reduce:animate-none"
-
-/** While a landing (or its skeleton) is on screen the dock centres over the picture side (`PluginDockPills`). */
-export function useDockOverPicture() {
-  useEffect(() => {
-    const root = document.documentElement
-    root.dataset.landing = ""
-    return () => {
-      delete root.dataset.landing
-    }
-  }, [])
-}
 
 /** True when the settings overflow and more of them is below: a 40 px fade at the bottom says so. */
 function useMoreBelow<T extends HTMLElement>() {
@@ -76,7 +71,6 @@ export function StepLandingLayout(props: StepLandingLayoutProps) {
   const motion = useVariant("nrmotion")
   // Lab: log layout shift above 0.05 in the 5 s after a not-run screen opens (design §7, F27).
   useEffect(() => watchLayoutShift(window.location.pathname), [])
-  useDockOverPicture()
   const scroll = useMoreBelow<HTMLDivElement>()
 
   return (
@@ -91,7 +85,7 @@ export function StepLandingLayout(props: StepLandingLayoutProps) {
     >
       <div className={LANDING_CARD}>
         {/* The settings come first so keyboard and screen-reader order starts there; the picture is decorative. */}
-        <aside className="absolute inset-y-0 left-0 z-10 flex w-(--landing-aside) flex-col px-7 pt-7 pb-2 min-[2400px]:px-9">
+        <aside className={cn("absolute inset-y-0 left-0 z-10 flex w-(--landing-aside) flex-col px-7 pt-7 min-[2400px]:px-9", LANDING_ASIDE_BOTTOM)}>
           <header className={cn("relative flex shrink-0 flex-col gap-4", motion === "calm" && PANEL_FADE)}>
             {heading}
             {advanced && <div className="absolute top-1.5 right-0">{advanced}</div>}

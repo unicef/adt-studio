@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react"
 import { useLingui } from "@lingui/react/macro"
-import { LANDING_ASIDE, LANDING_CARD, useDockOverPicture } from "../landing/StepLandingLayout"
+import { cn } from "@/lib/utils"
+import { LANDING_ASIDE, LANDING_ASIDE_BOTTOM, LANDING_CARD } from "../landing/StepLandingLayout"
 import { SKELETON_BAR, SKELETON_LINE } from "./StepLoadingSkeleton"
 import { useVariant } from "@/components/app/lab/variants"
 
@@ -17,7 +18,6 @@ const TOY_RATIOS: Record<string, number> = { extract: 0.75, storyboard: 1.55, gl
 export function NotRunSkeleton({ hex, announce = true, slug, canvas }: { hex?: string; announce?: boolean; slug?: string; canvas?: "grid" }) {
   const { t } = useLingui()
   const art = useVariant("nrart")
-  useDockOverPicture()
   const toyRatio = art === "hands" && slug ? TOY_RATIOS[slug] : undefined
   const markup = art !== "today" && art !== "card" && !toyRatio && !!slug && MARKUP_SLUGS.has(slug)
   return (
@@ -30,7 +30,7 @@ export function NotRunSkeleton({ hex, announce = true, slug, canvas }: { hex?: s
     >
       {announce && <span className="sr-only">{t`Loading…`}</span>}
       <div aria-hidden className={LANDING_CARD}>
-        <div className="absolute inset-y-0 left-0 z-10 flex w-(--landing-aside) flex-col px-7 pt-7 pb-2 motion-safe:animate-pulse min-[2400px]:px-9">
+        <div className={cn("absolute inset-y-0 left-0 z-10 flex w-(--landing-aside) flex-col px-7 pt-7 motion-safe:animate-pulse min-[2400px]:px-9", LANDING_ASIDE_BOTTOM)}>
           <div className="relative flex shrink-0 flex-col gap-2 pr-11">
             <div className="flex items-center gap-3.5">
               <div className="size-11 rounded-xl opacity-60" style={{ background: hex ?? "var(--muted)" }} />

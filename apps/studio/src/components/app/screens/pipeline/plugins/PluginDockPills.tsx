@@ -83,11 +83,11 @@ export function PluginDockPills({
       data-pipeline-dock={minimized ? "hidden" : "shown"}
       style={{ viewTransitionName: "step-dock" }}
       className={cn(
-        "fixed bottom-5 left-1/2 z-30 flex -translate-x-1/2 flex-col [html[data-landing]_&]:left-[calc(50vw+min(clamp(400px,26vw,600px),42vw)/2)] items-center gap-2 transition-[translate,opacity] duration-300 ease-out motion-reduce:transition-none [html[data-previewing]_&]:pointer-events-none [html[data-previewing]_&]:translate-y-[calc(100%+1.5rem)] [html[data-previewing]_&]:opacity-0",
+        "fixed bottom-5 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-2 transition-[translate,opacity] duration-300 ease-out motion-reduce:transition-none [html[data-previewing]_&]:pointer-events-none [html[data-previewing]_&]:translate-y-[calc(100%+1.5rem)] [html[data-previewing]_&]:opacity-0",
         minimized ? "pointer-events-none translate-y-[calc(100%+1.5rem)] opacity-0" : "translate-y-0 opacity-100",
       )}
     >
-      {/* On a not-run screen the dock centres over the picture side, not the window (build spec, decision 3). */}
+      {/* The dock is centred on the window on every screen, the not-run screens included. */}
       {/* F30: the hint never floats over the canvas; it is read with the dock (locked icons say what they need on hover/focus). */}
       {hint && <span className="sr-only">{hint}</span>}
       <DockLeading
