@@ -10,6 +10,7 @@ import { ReadAloudGroupsSkeleton } from "../../speech/pagebypage/ReadAloudPageGr
 import { SignLanguageGroupsSkeleton } from "../../sign-language/pagebypage/SignLanguagePageByPage"
 import { QuizCardsSkeleton } from "../../quizzes/idea3/QuizCard"
 import { GlossaryBSkeleton } from "../../glossary/ideaB/GlossaryBLayout"
+import { ContentsSkeleton } from "../../toc/ideaA/ContentsSkeleton"
 import { ResultsFrame } from "../results/ResultsFrame"
 import { PageList } from "./PageList"
 import { LIST_COLUMNS, useRoomy } from "./useRoomy"
@@ -41,6 +42,7 @@ const SHAPES: Record<string, Shape> = {
   "sign-language": { groups: () => <SignLanguageGroupsSkeleton />, chips: 1, searchWidth: 200, actions: [140] },
   quizzes: { groups: () => <QuizCardsSkeleton />, chips: 1, searchWidth: 250, actions: [104, 120, 52] },
   glossary: { groups: () => null, body: () => <GlossaryBSkeleton />, chips: 0, searchWidth: 200, actions: [106, 152, 41] },
+  toc: { groups: () => null, body: () => <ContentsSkeleton />, chips: 0, searchWidth: 200, actions: [118, 108, 116, 41] },
 }
 
 export function hasPageByPage(slug: string): boolean {

@@ -70,6 +70,10 @@ msgstr ""
 msgid "“{0}”"
 msgstr ""
 
+#. placeholder {0}: entry.title
+msgid "“{0}” deleted"
+msgstr "“{0}” u fshi"
+
 msgid "“{name}” removed"
 msgstr "“{name}” u hoq"
 
@@ -2138,6 +2142,10 @@ msgstr "/ Seksioni {0}"
 
 #~ msgid "→ Storyboard pages {first}–{last}"
 #~ msgstr ""
+
+#. placeholder {0}: here.length - 1
+msgid "+{0}"
+msgstr "+{0}"
 
 #. placeholder {0}: toc.entries.length - 6
 msgid "+{0} more"
@@ -4549,6 +4557,9 @@ msgstr "Kthehu në shtëpi"
 msgid "Back to library"
 msgstr "Kthehu te biblioteka"
 
+msgid "Back to outline"
+msgstr "Kthehu te përmbajtja"
+
 msgid "Back to page"
 msgstr ""
 
@@ -5371,6 +5382,9 @@ msgstr ""
 
 msgid "Change language"
 msgstr "Ndrysho gjuhën"
+
+msgid "Change page"
+msgstr "Ndrysho faqen"
 
 #. placeholder {0}: index + 1
 msgid "Change part {0} to {name}?"
@@ -7635,6 +7649,14 @@ msgstr "Redakto"
 msgid "Edit {0}"
 msgstr "Redakto {0}"
 
+#. placeholder {0}: entry.title
+msgid "Edit {0}, no page yet"
+msgstr "Ndrysho {0}, ende pa faqe"
+
+#. placeholder {0}: entry.title
+msgid "Edit {0}, page {page}"
+msgstr "Ndrysho {0}, faqja {page}"
+
 msgid "Edit {ariaLabel}"
 msgstr "Redakto {ariaLabel}"
 
@@ -8051,6 +8073,9 @@ msgstr "Çdo ndryshim dhe çdo ekzekutim i ri ruhet, ndaj mund të kthehesh gjit
 
 msgid "Every edit and re-run is saved as a new version, so you can always roll back."
 msgstr "Çdo redaktim dhe riekzekutim ruhet si version i ri, kështu që mund të ktheheni gjithmonë."
+
+msgid "Every entry opens on a page."
+msgstr "Çdo zë hapet në një faqe."
 
 msgid "Every few pages"
 msgstr "Çdo disa faqe"
@@ -12228,6 +12253,7 @@ msgstr "Më shumë cilësime të kontrollit"
 msgid "More controls"
 msgstr ""
 
+#. placeholder {0}: entry.title
 #. placeholder {0}: row.word
 msgid "More for {0}"
 msgstr "Më shumë për {0}"
@@ -13011,6 +13037,9 @@ msgstr "Asnjë hyrje e strukturës nuk përputhet me filtrin aktual."
 
 msgid "No page linked"
 msgstr "Nuk ka faqe të lidhur"
+
+msgid "No page yet"
+msgstr "Ende pa faqe"
 
 msgid "No pages are out of date"
 msgstr "Asnjë faqe nuk është e vjetëruar"
@@ -14275,6 +14304,10 @@ msgstr "Hap storyboard-in"
 msgid "Open Storyboard"
 msgstr "Hap Storyboard"
 
+#. placeholder {0}: page.pageNumber
+msgid "Open the entry on page {0}"
+msgstr "Hape zërin në faqen {0}"
+
 msgid "Open the image for {place}"
 msgstr ""
 
@@ -14343,6 +14376,9 @@ msgstr "Po hapet libri…"
 
 msgid "Opens extract, then sectioning, and only then the storyboard. Continue goes where its label says."
 msgstr "Hap Nxjerr, pastaj Seksionim dhe vetëm atëherë storyboard-in. Vazhdo të çon aty ku thotë etiketa."
+
+msgid "Opens here"
+msgstr "Hapet këtu"
 
 msgid "Opens in"
 msgstr ""
@@ -15546,6 +15582,10 @@ msgstr "Zgjidhni gjuhët në të cilat dëshironi të përktheni. Gjuha origjina
 
 msgid "Pick the models this book uses instead of the app-wide defaults."
 msgstr "Zgjidhni modelet që përdor ky libër në vend të parazgjedhjeve të aplikacionit."
+
+#. placeholder {0}: editingEntry.title
+msgid "Pick the page “{0}” opens on."
+msgstr "Zgjidh faqen ku hapet “{0}”."
 
 msgid "Pick the reading level for the descriptions."
 msgstr "Zgjidhni nivelin e leximit për përshkrimet."
@@ -18260,6 +18300,9 @@ msgstr "Kërko përshkrime…"
 msgid "Search display or speech text…"
 msgstr "Kërko tekstin e shfaqur ose të folur…"
 
+msgid "Search entries"
+msgstr "Kërko zëra"
+
 msgid "Search entries…"
 msgstr "Kërko regjistrime…"
 
@@ -19129,6 +19172,9 @@ msgstr "Shfaq klipet"
 
 msgid "Show credential"
 msgstr "Shfaq kredencialin"
+
+msgid "Show entries"
+msgstr "Shfaq zërat"
 
 msgid "Show error details"
 msgstr "Shfaq detajet e gabimit"
@@ -21821,6 +21867,9 @@ msgstr "Këto detyra trashëgojnë LLM-në e parazgjedhur, përveç nëse cilës
 msgid "These tasks require specialized models and do not inherit the default LLM above."
 msgstr "Këto detyra kërkojnë modele të specializuara dhe nuk e trashëgojnë LLM-në e parazgjedhur më sipër."
 
+msgid "These titles become the book's menu. Click one to rename it or change its level. Show pages to see where each one opens and to point it at another page. Every change saves on its own as a new version."
+msgstr "Këta tituj bëhen menyja e librit. Kliko njërin për ta riemërtuar ose për t'i ndryshuar nivelin. Shfaq faqet për të parë ku hapet secili dhe për ta drejtuar te një faqe tjetër. Çdo ndryshim ruhet vetë si version i ri."
+
 msgid "These titles become the book's navigation menu. Rename them, change their level, link each one to a section, or add your own. Every change saves on its own as a new version."
 msgstr "Këta tituj bëhen menyja e navigimit të librit. Riemërtoji, ndrysho nivelin, lidhe secilin me një seksion, ose shto tëndët. Çdo ndryshim ruhet vetë si version i ri."
 
@@ -24251,6 +24300,9 @@ msgstr "Nuk ke shtuar asnjë fjalë."
 
 msgid "You haven't changed any description yet."
 msgstr "Ende nuk ke ndryshuar asnjë përshkrim."
+
+msgid "You haven't changed any entry yet."
+msgstr "Ende nuk ke ndryshuar asnjë zë."
 
 msgid "You haven't changed any question yet."
 msgstr "Ende nuk ke ndryshuar asnjë pyetje."

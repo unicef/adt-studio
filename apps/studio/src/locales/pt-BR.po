@@ -68,6 +68,10 @@ msgstr ""
 msgid "“{0}”"
 msgstr ""
 
+#. placeholder {0}: entry.title
+msgid "“{0}” deleted"
+msgstr "“{0}” excluída"
+
 msgid "“{name}” removed"
 msgstr "“{name}” removido"
 
@@ -2136,6 +2140,10 @@ msgstr "/ Seção {0}"
 
 #~ msgid "→ Storyboard pages {first}–{last}"
 #~ msgstr ""
+
+#. placeholder {0}: here.length - 1
+msgid "+{0}"
+msgstr "+{0}"
 
 #. placeholder {0}: toc.entries.length - 6
 msgid "+{0} more"
@@ -4547,6 +4555,9 @@ msgstr "Voltar para início"
 msgid "Back to library"
 msgstr "Voltar para a biblioteca"
 
+msgid "Back to outline"
+msgstr "Voltar ao sumário"
+
 msgid "Back to page"
 msgstr ""
 
@@ -5369,6 +5380,9 @@ msgstr ""
 
 msgid "Change language"
 msgstr "Mudar idioma"
+
+msgid "Change page"
+msgstr "Trocar página"
 
 #. placeholder {0}: index + 1
 msgid "Change part {0} to {name}?"
@@ -7633,6 +7647,14 @@ msgstr "Editar"
 msgid "Edit {0}"
 msgstr "Editar {0}"
 
+#. placeholder {0}: entry.title
+msgid "Edit {0}, no page yet"
+msgstr "Editar {0}, ainda sem página"
+
+#. placeholder {0}: entry.title
+msgid "Edit {0}, page {page}"
+msgstr "Editar {0}, página {page}"
+
 msgid "Edit {ariaLabel}"
 msgstr "Editar {ariaLabel}"
 
@@ -8049,6 +8071,9 @@ msgstr "Cada edição e cada nova execução são salvas, então você sempre po
 
 msgid "Every edit and re-run is saved as a new version, so you can always roll back."
 msgstr "Cada edição e reexecução é salva como uma nova versão, para que você sempre possa reverter."
+
+msgid "Every entry opens on a page."
+msgstr "Cada entrada abre em uma página."
 
 msgid "Every few pages"
 msgstr "A cada poucas páginas"
@@ -12226,6 +12251,7 @@ msgstr "Mais configurações da verificação"
 msgid "More controls"
 msgstr ""
 
+#. placeholder {0}: entry.title
 #. placeholder {0}: row.word
 msgid "More for {0}"
 msgstr "Mais opções para {0}"
@@ -13009,6 +13035,9 @@ msgstr "Nenhuma entrada da estrutura corresponde ao filtro atual."
 
 msgid "No page linked"
 msgstr "Nenhuma página vinculada"
+
+msgid "No page yet"
+msgstr "Ainda sem página"
 
 msgid "No pages are out of date"
 msgstr "Nenhuma página está desatualizada"
@@ -14273,6 +14302,10 @@ msgstr "Abrir o storyboard"
 msgid "Open Storyboard"
 msgstr "Abrir Storyboard"
 
+#. placeholder {0}: page.pageNumber
+msgid "Open the entry on page {0}"
+msgstr "Abrir a entrada na página {0}"
+
 msgid "Open the image for {place}"
 msgstr ""
 
@@ -14341,6 +14374,9 @@ msgstr "Abrindo o livro…"
 
 msgid "Opens extract, then sectioning, and only then the storyboard. Continue goes where its label says."
 msgstr "Abre a Extração, depois o Seccionamento e só então o storyboard. Continuar vai para onde o rótulo diz."
+
+msgid "Opens here"
+msgstr "Abre aqui"
 
 msgid "Opens in"
 msgstr ""
@@ -15544,6 +15580,10 @@ msgstr "Escolha os idiomas para os quais deseja traduzir. O idioma original do l
 
 msgid "Pick the models this book uses instead of the app-wide defaults."
 msgstr "Escolha os modelos que este livro usa em vez dos padrões do aplicativo."
+
+#. placeholder {0}: editingEntry.title
+msgid "Pick the page “{0}” opens on."
+msgstr "Escolha a página onde “{0}” abre."
 
 msgid "Pick the reading level for the descriptions."
 msgstr "Escolha o nível de leitura das descrições."
@@ -18258,6 +18298,9 @@ msgstr "Pesquisar descrições…"
 msgid "Search display or speech text…"
 msgstr "Buscar texto de exibição ou fala…"
 
+msgid "Search entries"
+msgstr "Buscar entradas"
+
 msgid "Search entries…"
 msgstr "Buscar entradas…"
 
@@ -19127,6 +19170,9 @@ msgstr "Mostrar trechos"
 
 msgid "Show credential"
 msgstr "Mostrar credencial"
+
+msgid "Show entries"
+msgstr "Mostrar entradas"
 
 msgid "Show error details"
 msgstr "Mostrar detalhes do erro"
@@ -21819,6 +21865,9 @@ msgstr "Essas tarefas herdam o LLM padrão, a menos que suas próprias configura
 msgid "These tasks require specialized models and do not inherit the default LLM above."
 msgstr "Essas tarefas exigem modelos especializados e não herdam o LLM padrão acima."
 
+msgid "These titles become the book's menu. Click one to rename it or change its level. Show pages to see where each one opens and to point it at another page. Every change saves on its own as a new version."
+msgstr "Estes títulos formam o menu do livro. Clique em um para renomeá-lo ou mudar seu nível. Mostre as páginas para ver onde cada um abre e apontá-lo para outra página. Cada alteração é salva sozinha como uma nova versão."
+
 msgid "These titles become the book's navigation menu. Rename them, change their level, link each one to a section, or add your own. Every change saves on its own as a new version."
 msgstr "Estes títulos viram o menu de navegação do livro. Renomeie, mude o nível, vincule cada um a uma seção ou adicione os seus. Cada mudança é salva sozinha como uma nova versão."
 
@@ -24249,6 +24298,9 @@ msgstr "Você não adicionou nenhuma palavra."
 
 msgid "You haven't changed any description yet."
 msgstr "Você ainda não alterou nenhuma descrição."
+
+msgid "You haven't changed any entry yet."
+msgstr "Você ainda não alterou nenhuma entrada."
 
 msgid "You haven't changed any question yet."
 msgstr "Você ainda não mudou nenhuma pergunta."

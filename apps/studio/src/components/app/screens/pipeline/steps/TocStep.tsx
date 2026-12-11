@@ -23,6 +23,7 @@ import { TocPageView } from "./toc/page/TocPageView"
 import { useTocSectionOptions } from "./toc/useTocSectionOptions"
 import type { StepProps } from "./shared/types"
 import { TocResults } from "./toc/results/TocResults"
+import { ContentsA } from "./toc/ideaA/ContentsA"
 import { useResultsView } from "./shared/results/useResultsView"
 
 const NO_SECTIONS: TocSection[] = []
@@ -139,9 +140,13 @@ export function TocStep(props: StepProps) {
   const emptyView = useStepEmptyView(props)
   const runPick = useRunViewPick(plugin.slug, activity.isActive && serverCount > 0)
   const phaseView = (activity.isActive && serverCount === 0) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : serverCount === 0 ? emptyView : null
-  // Lab `resultsview` a/b: the one results screen (its own skeleton while the entries load).
+  // Contents A (picked; lab `resultsview` "page", the default), or the older a/b results screens
   if (resultsView !== "current" && !((activity.isActive && serverCount === 0) || runPick.held) && (loading || serverCount > 0))
-    return <TocResults stepProps={props} surface={surface} loading={loading} edits={edits} doc={query.data} ctx={ctx} scoped={scoped} />
+    return resultsView === "page" ? (
+      <ContentsA stepProps={props} surface={surface} loading={loading} edits={edits} doc={query.data} sections={sectionsQuery.data ?? NO_SECTIONS} sectionsLoading={sectionsQuery.isLoading} locked={locked} />
+    ) : (
+      <TocResults stepProps={props} surface={surface} loading={loading} edits={edits} doc={query.data} ctx={ctx} scoped={scoped} />
+    )
   if (phaseView) return <StepShell {...props} {...phaseView} />
 
   const selected = nav.selected

@@ -4,7 +4,7 @@
  * document made from the book's pages and text catalog, and keep saves (PUT) in this tab: nothing reaches
  * the book. A reload starts from the made-up document again.
  */
-import type { EasyReadResponse, EasyReadSectionBlock, QuizzesResponse, TextCatalogResponse } from "@/api/client"
+import type { EasyReadResponse, EasyReadSectionBlock, QuizzesResponse, TextCatalogResponse, TocGenerationOutput, TocSection } from "@/api/client"
 import { api } from "@/api/client"
 
 export interface QuizMock {
@@ -156,4 +156,48 @@ export function glossaryIntercept(book: string, path: string, method: string, bo
   if (method !== "GET") return null
   const kept = saved.get(key)
   return kept ? Promise.resolve(kept.doc) : null
+}
+
+export interface TocMock {
+  /** Every Nth section starts a new part (level 1); the rest are level 2 (default 4). */
+  partEvery?: number
+}
+
+/* eslint-disable lingui/no-unlocalized-strings -- made-up lab data, never shown outside the dev lab */
+function mockToc(sections: readonly TocSection[], pages: readonly PageLike[], mock: TocMock): TocGenerationOutput {
+  const every = mock.partEvery ?? 4
+  const preview = new Map(pages.map((page) => [page.pageNumber, page.textPreview ?? ""]))
+  const entries = sections.map((section, index) => {
+    const named = section.title && section.title !== section.sectionId ? section.title : ""
+    const words = firstWords(preview.get(section.pageNumber) ?? "", 4).replace(/…$/, "")
+    return {
+      id: `toc_mock_${index + 1}`,
+      title: (named || words || `Part ${index + 1}`).toLocaleUpperCase(),
+      sectionId: section.sectionId,
+      href: section.href,
+      chapterId: "",
+      level: index % every === 0 ? 1 : 2,
+    }
+  })
+  // One entry that opens nowhere, for "No page yet".
+  entries.splice(Math.min(3, entries.length), 0, { id: "toc_mock_nopage", title: "GLOSSÁRIO", sectionId: "", href: "", chapterId: "", level: 2 })
+  return { entries, pageCount: pages.length, generatedAt: new Date(0).toISOString(), version: 1 }
+}
+/* eslint-enable lingui/no-unlocalized-strings */
+
+/** `tocMock`: GET /toc made up from the book's sections; PUT kept in this tab. */
+export function tocIntercept(book: string, mock: TocMock, path: string, method: string, body?: unknown): Promise<unknown> | null {
+  const route = `/books/${book}/toc`
+  if (path !== route) return null
+  const key = `${book}:toc`
+  if (method === "PUT") {
+    const version = (saved.get(key)?.version ?? 1) + 1
+    const doc = parse(body) as Record<string, unknown>
+    saved.set(key, { doc: { ...doc, version }, version })
+    return sleep(300).then(() => ({ version }))
+  }
+  if (method !== "GET") return null
+  const kept = saved.get(key)
+  if (kept) return Promise.resolve(kept.doc)
+  return Promise.all([api.getTocSections(book), api.getPages(book) as Promise<PageLike[]>]).then(([sections, pages]) => mockToc(sections, pages, mock))
 }

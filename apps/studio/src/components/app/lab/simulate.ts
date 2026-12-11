@@ -11,7 +11,7 @@ import { keptCount, mockPage, openFirstPage, openPageId, type PageMock } from ".
 import { keptImageIds, mockCaptionPage, mockCaptionPages, saveMockCaptions, withCaptionsDone, withMockCaptionSaves, type CaptionMock } from "./captionMocks"
 import { mockPrunePage, mockPruneSummary, rememberPrunePut, type PruneMock } from "./pruneMocks"
 import { speechIntercept, type SpeechMock } from "./speechMocks"
-import { easyReadIntercept, glossaryIntercept, quizIntercept, type EasyReadMock, type QuizMock } from "./documentMocks"
+import { easyReadIntercept, glossaryIntercept, quizIntercept, tocIntercept, type EasyReadMock, type QuizMock, type TocMock } from "./documentMocks"
 import { signIntercept, type SignMock } from "./signMocks"
 
 export interface RunScenario {
@@ -130,6 +130,8 @@ export interface FaultScenario {
   easyReadMock?: EasyReadMock
   /** Glossary: the real words, saves kept in the tab (see `documentMocks.ts`). */
   glossaryKeep?: boolean
+  /** Table of contents without a run: entries made from the book's sections, saves kept in the tab. */
+  tocMock?: TocMock
   /** Sign language without uploaded videos: made-up videos (see `signMocks.ts`). */
   signMock?: SignMock
   /**
@@ -596,6 +598,10 @@ function faultIntercept(scenario: FaultScenario, path: string, method: string, p
   }
   if (scenario.quizMock && bookOf(path) === book) {
     const mocked = quizIntercept(book, scenario.quizMock, path, method, body)
+    if (mocked) return mocked
+  }
+  if (scenario.tocMock && bookOf(path) === book) {
+    const mocked = tocIntercept(book, scenario.tocMock, path, method, body)
     if (mocked) return mocked
   }
   if (scenario.glossaryKeep && bookOf(path) === book) {
