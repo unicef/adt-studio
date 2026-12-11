@@ -32,6 +32,8 @@ export interface DocumentEditsOptions<TDoc, TItem> {
   scope?: FloatingSaveScope
   accent?: string
   autoSave?: boolean
+  /** Keep the Save / Discard bar even where the lab view saves on its own (Quizzes · Idea 3). */
+  manualSave?: boolean
   keepDraft?: DraftPersistence<TItem>
 }
 
@@ -86,11 +88,12 @@ export function useDocumentEdits<TDoc, TItem>({
   keepDraft,
   accent,
   autoSave: autoSaveOption = false,
+  manualSave = false,
 }: DocumentEditsOptions<TDoc, TItem>): DocumentEdits<TItem> {
   const { t } = useLingui()
   // Lab `resultsview` a/b: every edit saves on its own (the floating bar only appears for a save that failed).
   const resultsView = useVariant("resultsview")
-  const autoSave = autoSaveOption || resultsView !== "current"
+  const autoSave = !manualSave && (autoSaveOption || resultsView !== "current")
   const resetStages = useDownstreamWithOutput(stage)
   const [draft, setDraft] = useState<TItem[] | null>(() => keepDraft?.read() ?? null)
   const keepDraftRef = useRef(keepDraft)

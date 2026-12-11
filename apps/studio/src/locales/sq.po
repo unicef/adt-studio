@@ -6339,6 +6339,9 @@ msgstr "Nuk u krijua dot"
 msgid "Couldn't create this clip"
 msgstr "Ky klip nuk u krijua dot"
 
+msgid "Couldn't describe"
+msgstr "Nuk u përshkrua dot"
+
 msgid "Couldn't describe this page"
 msgstr "Kjo faqe nuk mund të përshkruhej"
 
@@ -6374,6 +6377,9 @@ msgstr ""
 
 msgid "Couldn't read this PDF"
 msgstr "Nuk mund të lexohej ky PDF"
+
+msgid "Couldn't record"
+msgstr "Nuk u regjistrua dot"
 
 msgid "Couldn't refresh page {pageNumber}"
 msgstr ""
@@ -13419,6 +13425,15 @@ msgstr ""
 
 msgid "Not added to the book"
 msgstr "Nuk u shtua në libër"
+
+msgid "Not all described"
+msgstr "Jo gjithçka e përshkruar"
+
+msgid "Not all recorded"
+msgstr "Jo gjithçka e regjistruar"
+
+msgid "Not all translated"
+msgstr "Jo gjithçka e përkthyer"
 
 msgid "not applied"
 msgstr "nuk u zbatua"
@@ -23939,6 +23954,9 @@ msgid "words: {list}"
 msgstr ""
 
 msgid "Working"
+msgstr "Në punë"
+
+msgid "Working on it"
 msgstr "Në punë"
 
 msgid "Working…"

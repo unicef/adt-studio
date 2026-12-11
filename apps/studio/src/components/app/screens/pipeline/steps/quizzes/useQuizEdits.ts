@@ -8,7 +8,7 @@ import { getQuizzes, quizKey, sameQuiz, setQuizzes, withOption, type QuizDoc, ty
 
 const setInDocOrder = (doc: QuizDoc, quizzes: QuizRow[]): QuizDoc => setQuizzes(doc, inDocOrder(doc.quizzes, quizzes))
 
-export function useQuizEdits(label: string, data: QuizzesResponse | undefined, locked: boolean, accent: string) {
+export function useQuizEdits(label: string, data: QuizzesResponse | undefined, locked: boolean, accent: string, manualSave = false) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
   const save = useCallback((next: QuizDoc) => api.updateQuizzes(label, next), [label])
@@ -38,6 +38,7 @@ export function useQuizEdits(label: string, data: QuizzesResponse | undefined, l
     locked,
     lockedReason: t`Wait for the quizzes to finish generating.`,
     accent,
+    manualSave,
   })
 
   const { update } = edits

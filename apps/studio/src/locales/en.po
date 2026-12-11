@@ -6337,6 +6337,9 @@ msgstr "Couldn't create"
 msgid "Couldn't create this clip"
 msgstr "Couldn't create this clip"
 
+msgid "Couldn't describe"
+msgstr "Couldn't describe"
+
 msgid "Couldn't describe this page"
 msgstr "Couldn't describe this page"
 
@@ -6372,6 +6375,9 @@ msgstr "Couldn't read the last check"
 
 msgid "Couldn't read this PDF"
 msgstr "Couldn't read this PDF"
+
+msgid "Couldn't record"
+msgstr "Couldn't record"
 
 msgid "Couldn't refresh page {pageNumber}"
 msgstr "Couldn't refresh page {pageNumber}"
@@ -13417,6 +13423,15 @@ msgstr "Not a meaningful image"
 
 msgid "Not added to the book"
 msgstr "Not added to the book"
+
+msgid "Not all described"
+msgstr "Not all described"
+
+msgid "Not all recorded"
+msgstr "Not all recorded"
+
+msgid "Not all translated"
+msgstr "Not all translated"
 
 msgid "not applied"
 msgstr "not applied"
@@ -23938,6 +23953,9 @@ msgstr "words: {list}"
 
 msgid "Working"
 msgstr "Working"
+
+msgid "Working on it"
+msgstr "Working on it"
 
 msgid "Working…"
 msgstr "Working…"

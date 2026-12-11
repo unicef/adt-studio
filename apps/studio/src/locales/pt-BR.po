@@ -6337,6 +6337,9 @@ msgstr "Não foi possível criar"
 msgid "Couldn't create this clip"
 msgstr "Não foi possível criar este clipe"
 
+msgid "Couldn't describe"
+msgstr "Não foi possível descrever"
+
 msgid "Couldn't describe this page"
 msgstr "Não foi possível descrever esta página"
 
@@ -6372,6 +6375,9 @@ msgstr ""
 
 msgid "Couldn't read this PDF"
 msgstr "Não foi possível ler este PDF"
+
+msgid "Couldn't record"
+msgstr "Não foi possível gravar"
 
 msgid "Couldn't refresh page {pageNumber}"
 msgstr ""
@@ -13417,6 +13423,15 @@ msgstr ""
 
 msgid "Not added to the book"
 msgstr "Não adicionado ao livro"
+
+msgid "Not all described"
+msgstr "Nem tudo descrito"
+
+msgid "Not all recorded"
+msgstr "Nem tudo gravado"
+
+msgid "Not all translated"
+msgstr "Nem tudo traduzido"
 
 msgid "not applied"
 msgstr "não aplicado"
@@ -23937,6 +23952,9 @@ msgid "words: {list}"
 msgstr ""
 
 msgid "Working"
+msgstr "Em andamento"
+
+msgid "Working on it"
 msgstr "Em andamento"
 
 msgid "Working…"

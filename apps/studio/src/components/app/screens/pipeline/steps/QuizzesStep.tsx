@@ -29,6 +29,7 @@ import { QuizzesPageView } from "./quizzes/page/QuizzesPageView"
 import { quizPagesOf, quizzesOnPage } from "./quizzes/page/pageQuizzes"
 import type { StepProps } from "./shared/types"
 import { QuizzesResults } from "./quizzes/results/QuizzesResults"
+import { QuizzesByPage } from "./quizzes/idea3/QuizzesByPage"
 import { useResultsView } from "./shared/results/useResultsView"
 
 const NO_QUIZZES: QuizRow[] = []
@@ -41,7 +42,8 @@ export function QuizzesStep(props: StepProps) {
   const run = useRunActivity()
   const hasProvider = useBookStructuredTextAvailability(label)
   const resultsView = useResultsView()
-  const edits = useQuizEdits(label, query.data, activity.isActive, plugin.hex)
+  // Idea 3 (lab `resultsview` "page") keeps the Save / Discard bar: edits wait for Save.
+  const edits = useQuizEdits(label, query.data, activity.isActive, plugin.hex, resultsView === "page")
   const serverQuizzes = query.data?.quizzes?.quizzes ?? NO_QUIZZES
   const list = useQuizList(serverQuizzes, edits.items)
   const quizzes = edits.items
@@ -149,7 +151,9 @@ export function QuizzesStep(props: StepProps) {
   const phaseView = (activity.isActive && serverCount === 0) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : serverCount === 0 ? emptyView : null
   // Lab `resultsview` a/b: the one results screen (its own skeleton while the questions load).
   if (resultsView !== "current" && !((activity.isActive && serverCount === 0) || runPick.held) && (loading || serverCount > 0))
-    return (
+    return resultsView === "page" ? (
+      <QuizzesByPage stepProps={props} surface={surface} loading={loading} edits={edits} rows={list.listed} data={query.data} ctx={ctx} hasProvider={hasProvider} />
+    ) : (
       <QuizzesResults
         stepProps={props}
         surface={surface}
