@@ -92,7 +92,7 @@ export function WorkspaceTopBar({ label, section, stage, slotRefs }: WorkspaceTo
       </div>
 
       <div className="flex min-w-0 items-center justify-center gap-2">
-        <div ref={slotRefs.left} className="flex min-w-0 items-center gap-2" />
+        <div ref={slotRefs.left} className="flex min-w-0 items-center gap-2 [&>*:not(:last-child)]:hidden" />
       </div>
 
       <div style={NO_DRAG_REGION} className="flex min-w-0 items-center justify-end gap-1.5">

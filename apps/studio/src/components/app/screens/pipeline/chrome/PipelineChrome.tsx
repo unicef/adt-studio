@@ -103,6 +103,9 @@ export function TopBar({ tone, left, center, right, location, settings }: TopBar
   const openRef = useRef(settings?.onOpen)
   openRef.current = settings?.onOpen
   const settingsLabel = settings?.label
+  // A stage change mounts the new stage's location while the old one is still there: it replaces it at once
+  // (the slot shows only its newest child), with no second fade inside the stage cross-fade.
+  const [replacing] = useState(() => (host?.slots.left?.childElementCount ?? 0) > 0)
 
   useLayoutEffect(() => {
     setTone?.({ hex: tone.hex, stage: tone.stage })
@@ -120,7 +123,7 @@ export function TopBar({ tone, left, center, right, location, settings }: TopBar
   if (!host) return <TopBarShell tone={tone} left={locationNode} center={center} right={right} />
 
   const fill = (node: ReactNode, target: HTMLElement | null, className: string) =>
-    target && node ? createPortal(<div className={cn(className, enterClassName)}>{node}</div>, target) : null
+    target && node ? createPortal(<div className={cn(className, !replacing && enterClassName)}>{node}</div>, target) : null
 
   return (
     <>
