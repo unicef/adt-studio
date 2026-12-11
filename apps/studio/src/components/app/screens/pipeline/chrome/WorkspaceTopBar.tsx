@@ -73,7 +73,7 @@ export function WorkspaceTopBar({ label, section, stage, slotRefs }: WorkspaceTo
       data-chrome="topbar"
       data-tb-style="workspace"
       data-stage={stage ? "" : undefined}
-      className="drag-region relative grid h-13 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 border-b border-b-transparent! bg-card px-2.5"
+      className="drag-region relative grid h-13 shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,min(26rem,36vw))_minmax(0,1fr)] items-center gap-3 border-b border-b-transparent! bg-card px-2.5"
     >
       <SkipToCanvas />
       <h1 className="sr-only">{title}</h1>
@@ -91,6 +91,7 @@ export function WorkspaceTopBar({ label, section, stage, slotRefs }: WorkspaceTo
         <BookMenu label={label} />
       </div>
 
+      {/* The location column has a fixed width, so a stage name of another length never moves the columns beside it. */}
       <div className="flex min-w-0 items-center justify-center gap-2">
         <div ref={slotRefs.left} className="flex min-w-0 items-center gap-2 [&>*:not(:last-child)]:hidden" />
       </div>

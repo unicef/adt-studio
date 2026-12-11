@@ -118,7 +118,7 @@ export function TopBar({ tone, left, center, right, location, settings }: TopBar
   }, [setSettings, settingsLabel])
 
 
-  const locationNode = location ? <BarLocation data={location} /> : left
+  const locationNode = location ? <BarLocation data={location} enter={!replacing} /> : left
 
   if (!host) return <TopBarShell tone={tone} left={locationNode} center={center} right={right} />
 
