@@ -100,3 +100,18 @@ export function rememberedStageOutput(label: string, slug: string): "results" | 
     return null
   }
 }
+
+const RUN_STATES = new Set(["idle", "queued", "running", "done", "error"])
+
+/**
+ * The stage states to draw while the live status is still loading: the ones remembered for this book (the dock's
+ * badges, its highlight and the Storyboard entry are then right from the first frame of a reload, instead of every
+ * stage reading "not run" first); the live ones as soon as they are known.
+ */
+export function withRememberedStates<S extends string>(label: string, live: (stage: string) => S, loading: boolean): (stage: string) => S {
+  if (!loading) return live
+  return (stage) => {
+    const remembered = rememberedStageState(label, stage)
+    return remembered !== null && RUN_STATES.has(remembered) ? (remembered as S) : live(stage)
+  }
+}

@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils";
 import { DOCK_GROUP_ORDER } from "@/components/app/screens/pipeline/shared/plugins";
 import { usePipelineState, type DockItem } from "@/components/app/screens/pipeline/shared/usePipelineState";
+import { withRememberedStates } from "@/components/app/screens/pipeline/shared/stageMemory";
 import { useStoryboardStaleness } from "@/components/app/screens/pipeline/runs/useStoryboardStaleness";
 import type { PluginDockProps } from "./PluginDock";
 import { useVariant } from "@/components/app/lab/variants";
@@ -28,7 +29,10 @@ export function PluginDockPills({
   onStoryboard = false,
 }: PluginDockProps) {
   const featuresMode = useVariant("features") !== "current" && !!bookLabel;
-  const { stageState } = useBookRun();
+  const { stageState: liveStageState, isStatusLoading } = useBookRun();
+  // While the status loads, the states remembered for this book: the Storyboard entry does not grow from "set up"
+  // to "built" and the badges do not flip from "+" to "✓" on every reload.
+  const stageState = withRememberedStates(bookLabel ?? "", liveStageState, isStatusLoading);
   const nav = usePipelineNavigation(bookLabel ?? "");
   const sbSim = useVariant("sbsim");
   const simulating = !!bookLabel?.startsWith("lab-") && sbSim !== "real";

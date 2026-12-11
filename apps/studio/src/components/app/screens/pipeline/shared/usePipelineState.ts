@@ -8,6 +8,7 @@ import { useAccessibilityAssessment } from "@/hooks/use-debug"
 import { FOUNDATIONS, PLUGINS, type DockEntry, type DockSlug } from "./plugins"
 import { STEP_PREREQ, isStepLocked, type StageEvidence } from "./stepPrereq"
 import { simPending, simState, useBookSimFor } from "@/components/app/lab/bookSim"
+import { withRememberedStates } from "./stageMemory"
 
 export type DockState = "done" | "running" | "queued" | "error" | "ready" | "locked"
 
@@ -53,7 +54,8 @@ export function usePipelineState(label: string): PipelineState {
   const bookSim = useBookSimFor(label)
   const booksQuery = useBooks()
   const pagesQuery = usePages(label)
-  const { stageState } = useBookRun()
+  const { stageState: liveStageState, isStatusLoading } = useBookRun()
+  const stageState = useMemo(() => withRememberedStates(label, liveStageState, isStatusLoading), [label, liveStageState, isStatusLoading])
   const signLanguageQuery = useSignLanguageVideos(label)
 
   // Sign Language has no `PIPELINE` stage, so it never lands in `completedStages`
