@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
@@ -42,6 +42,7 @@ import { NoPagesMatch, OldGridHeading, OldGridScreen } from "./shared/oldgrid/Ol
 import { OldGridStatusLine } from "./shared/oldgrid/OldGridStatusLine"
 import { OldGridToolbar } from "./shared/oldgrid/OldGridToolbar"
 import { useStatusLineMemory } from "./shared/oldgrid/useStatusLineMemory"
+import { rememberLookPages, rememberedLookPages } from "./shared/oldgrid/statusMemory"
 import { ExtractPageView } from "./extract/page-view/ExtractPageView"
 import { useCheckScope } from "./shared/page-view/useCheckScope"
 import type { CheckNav } from "./shared/page-view/checkNav"
@@ -50,7 +51,6 @@ import type { RailEntry } from "./shared/ui"
 
 type ExtractFilter = "all" | "look" | "left-out" | "scanned"
 
-const NO_PAGES: ReadonlySet<string> = new Set()
 
 export function ExtractStep(props: StepProps) {
   const { label, plugin, pages } = props
@@ -184,6 +184,12 @@ export function ExtractStep(props: StepProps) {
     notes: spreads.settled ? notes.length : null,
   })
   const lookCount = statusCounts.toCheck ?? 0
+  // The cards' tags while the check loads: the pages tagged last time (UI memory), replaced by the live set once known.
+  const [rememberedLook] = useState<ReadonlySet<string>>(() => new Set(rememberedLookPages(label, "extract")))
+  const lookPageKey = lookKnown ? [...needsLook].sort().join("\n") : null
+  useEffect(() => {
+    if (lookPageKey !== null) rememberLookPages(label, "extract", lookPageKey ? lookPageKey.split("\n") : [])
+  }, [label, lookPageKey])
   const withLeftOut = useMemo(() => pages.filter((page) => (page.filteredImageCount ?? 0) > 0), [pages])
   const scanned = useMemo(() => pages.filter((page) => !!page.extractionWarning), [pages])
   const keptPictures = useMemo(() => pages.reduce((sum, page) => sum + (page.keptImageCount ?? page.imageCount), 0), [pages])
@@ -441,7 +447,7 @@ export function ExtractStep(props: StepProps) {
               size={cardSize}
               hex={plugin.hex}
               selectedId={cameFrom}
-              needsLook={lookKnown ? needsLook : NO_PAGES}
+              needsLook={lookKnown ? needsLook : rememberedLook}
               pendingCount={
                 extract.isActive && filter === "all" && !query
                   ? Math.max(0, (progressCounts(extract)?.total || expectedPages || pages.length) - pages.length)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { rememberStatusLine, rememberedStatusLine, shownStatusLine } from "./statusMemory"
+import { rememberLookPages, rememberStatusLine, rememberedLookPages, rememberedStatusLine, shownStatusLine } from "./statusMemory"
 
 function memoryStore() {
   const data = new Map<string, string>()
@@ -57,5 +57,15 @@ describe("shown status line", () => {
 
   it("stays unknown (not 0) with nothing known or remembered", () => {
     expect(shownStatusLine({ toCheck: null, notes: null }, {})).toEqual({ toCheck: null, notes: null })
+  })
+
+  it("remembers the tagged pages per stage, including none", () => {
+    const store = memoryStore()
+    expect(rememberedLookPages("raven", "extract", store)).toEqual([])
+    rememberLookPages("raven", "extract", ["pg003", "pg001"], store)
+    expect(rememberedLookPages("raven", "extract", store)).toEqual(["pg001", "pg003"])
+    rememberLookPages("raven", "extract", [], store)
+    expect(rememberedLookPages("raven", "extract", store)).toEqual([])
+    expect(rememberedLookPages("raven", "sectioning", store)).toEqual([])
   })
 })

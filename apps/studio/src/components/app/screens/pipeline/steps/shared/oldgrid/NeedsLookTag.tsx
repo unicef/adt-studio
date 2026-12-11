@@ -8,7 +8,18 @@ import { cn } from "@/lib/utils"
  * `reason` (Sectioning: "Not in the book") is the tooltip and the screen-reader words; with `showReason` (the L card
  * size) the tag itself reads the reason. Without a reason it is the plain "Needs a look" tag (Extract).
  */
-export function NeedsLookTag({ className, reason, showReason = false }: { className?: string; reason?: string; showReason?: boolean }) {
+export function NeedsLookTag({
+  className,
+  reason,
+  showReason = false,
+  animate = true,
+}: {
+  className?: string
+  reason?: string
+  showReason?: boolean
+  /** Fades in (a tag that appears on a card already on screen); off for a tag the card mounts with. */
+  animate?: boolean
+}) {
   return (
     <Badge
       asChild
@@ -16,7 +27,7 @@ export function NeedsLookTag({ className, reason, showReason = false }: { classN
       className={cn(
         "absolute top-2 left-2 z-10 h-6 px-2 text-[11px] ring-1 ring-white/70 dark:ring-black/50",
         reason ? "pointer-events-auto" : "pointer-events-none",
-        "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:duration-200 motion-safe:ease-out",
+        animate && "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:duration-200 motion-safe:ease-out",
         className,
       )}
     >

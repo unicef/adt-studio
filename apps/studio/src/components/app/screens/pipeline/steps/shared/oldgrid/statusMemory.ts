@@ -71,3 +71,33 @@ export function shownStatusLine(live: StatusLineValues, remembered: StatusLineMe
     notes: live.notes ?? remembered.notes ?? null,
   }
 }
+
+const LOOK_KEY = "adt.look-pages."
+
+/**
+ * The pages whose cards carried the "Needs a look" tag the last time the grid was open, so a stage change or a reload
+ * draws the tags in the cards' first frame while the live check loads (it replaces them once known).
+ */
+export function rememberLookPages(label: string, slug: string, pageIds: readonly string[], store: Store | null = defaultStore()): void {
+  if (!store) return
+  try {
+    const raw = store.getItem(LOOK_KEY + label)
+    const book: Record<string, string[]> = raw ? (JSON.parse(raw) as Record<string, string[]>) : {}
+    const next = [...pageIds].sort()
+    if ((book[slug] ?? []).join("\n") === next.join("\n") && slug in book) return
+    store.setItem(LOOK_KEY + label, JSON.stringify({ ...book, [slug]: next }))
+  } catch {
+    return
+  }
+}
+
+export function rememberedLookPages(label: string, slug: string, store: Store | null = defaultStore()): string[] {
+  if (!store) return []
+  try {
+    const raw = store.getItem(LOOK_KEY + label)
+    const value: unknown = raw ? (JSON.parse(raw) as Record<string, unknown>)[slug] : null
+    return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : []
+  } catch {
+    return []
+  }
+}

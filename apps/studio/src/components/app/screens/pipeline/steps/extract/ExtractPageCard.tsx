@@ -8,6 +8,7 @@ import { PAGE_CARD_INTERACTIVE } from "../shared/pageCard"
 import { isSharedPage } from "../shared/pageMotion"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { CARD_SELECTED, NeedsLookTag } from "../shared/oldgrid/NeedsLookTag"
+import { useChangedSinceMount } from "../shared/oldgrid/useChangedSinceMount"
 
 const CARD_FOCUS = cn(
   "has-[[data-card-open]:focus-visible]:border-[var(--chrome-hex)]",
@@ -35,6 +36,8 @@ export const ExtractPageCard = memo(function ExtractPageCard({
   // The same counts as the status line: pictures kept, and left out (OG09).
   const kept = page.keptImageCount ?? page.imageCount
   const leftOut = page.filteredImageCount ?? 0
+  // A tag the card opens with is there in its first frame; only one that appears later fades in.
+  const tagAppeared = useChangedSinceMount(needsLook)
   return (
     <div data-page-card={page.pageId} className={cn("relative flex w-full flex-col overflow-hidden rounded-xl border bg-card text-left", PAGE_CARD_INTERACTIVE, CARD_FOCUS, selected && CARD_SELECTED)}>
       {/* Lab `pagemotion` B: the picture the page view grows out of (and back into). */}
@@ -47,7 +50,7 @@ export const ExtractPageCard = memo(function ExtractPageCard({
           style={{ aspectRatio: aspect }}
           fit={fit}
         />
-        {needsLook && <NeedsLookTag />}
+        {needsLook && <NeedsLookTag animate={tagAppeared} />}
       </div>
       <div className="flex flex-col gap-0.5 px-2.5 py-2">
         <div className="flex h-[18px] items-center justify-between gap-2">
