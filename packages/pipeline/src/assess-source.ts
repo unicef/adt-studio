@@ -47,8 +47,9 @@ export function runAssessSource(args: string[], write: (text: string) => void): 
   if (!fs.existsSync(bookDir)) return refuse(`no book named ${label} under ${root}`)
   // Checked before anything is opened, so such a book is left exactly as it is.
   if (isImportedAdtProject(bookDir)) return refuse(new SourceAssessmentNotApplicableError().message)
-  // Not extracted yet: nothing to assess, and no database is created for it.
-  if (!fs.existsSync(dbPath)) return refuse(new ExtractionAdmissionError("EXTRACTION_INCOMPLETE").message)
+  // Not extracted yet: nothing to assess, and no database is created for it. The
+  // API answers EXTRACTION_INCOMPLETE here; its text speaks of retained partial data.
+  if (!fs.existsSync(dbPath)) return refuse("the book has not been extracted yet; run Extract first")
 
   let written: WrittenSourceAssessment
   try {

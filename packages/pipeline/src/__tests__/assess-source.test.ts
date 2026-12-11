@@ -91,7 +91,8 @@ describe("pnpm pipeline assess-source (SPEC-0021 PR 6)", () => {
     fs.mkdirSync(path.join(root, "fresh"))
     const { code, out } = run("--label", "fresh")
     expect(code).toBe(1)
-    expect(out).toBe(`fresh: not assessed: ${new ExtractionAdmissionError("EXTRACTION_INCOMPLETE").message}\n`)
+    // Not the extraction error's own text, which speaks of retained partial data.
+    expect(out).toBe("fresh: not assessed: the book has not been extracted yet; run Extract first\n")
     expect(fs.readdirSync(path.join(root, "fresh"))).toEqual([])
 
     expect(run("--label", "missing")).toEqual({ code: 1, out: `missing: not assessed: no book named missing under ${root}\n` })
