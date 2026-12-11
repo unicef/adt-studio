@@ -123,12 +123,13 @@ export function TopBar({ tone, left, center, right, location, settings }: TopBar
 
   if (!host) return <TopBarShell tone={tone} left={locationNode} center={center} right={right} />
 
-  const fill = (node: ReactNode, target: HTMLElement | null, className: string) =>
-    target && node ? createPortal(<div className={cn(className, !replacing && enterClassName)}>{node}</div>, target) : null
+  const fill = (node: ReactNode, target: HTMLElement | null, className: string, enter = !replacing) =>
+    target && node ? createPortal(<div className={cn(className, enter && enterClassName)}>{node}</div>, target) : null
 
   return (
     <>
-      {fill(locationNode, host.slots.left, leftClassName)}
+      {/* The location is a cut on a reload too, as the bar's other parts are (its wrapper used to fade it in). */}
+      {fill(locationNode, host.slots.left, leftClassName, !replacing && !location)}
       {fill(center, host.slots.center, centerClassName)}
       {fill(right, host.slots.right, rightClassName)}
     </>
