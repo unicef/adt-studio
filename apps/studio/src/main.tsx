@@ -16,6 +16,9 @@ import { messages as frMessages } from "./locales/fr.po"
 import { messages as sqMessages } from "./locales/sq.po"
 import { getReleaseChannel } from "@/components/updates/release-banner-utils"
 import { initTheme } from "@/lib/theme"
+import { appLogoSrc } from "@/hooks/use-app-logo"
+import { warmChromeImages } from "@/components/app/ui/warmChromeImages"
+import { isElectron } from "@/lib/utils"
 import { routeTree } from "./routeTree.gen"
 import "./styles/globals.css"
 import { LOCALES, activateLocale, getStoredLocale, matchSupportedLocale } from "./i18n/locales"
@@ -50,6 +53,8 @@ const appVersion = window.api?.version
 if (appVersion && getReleaseChannel(appVersion) === "beta") {
   document.documentElement.classList.add("beta")
 }
+// The top bar's logo and the open book's cover start loading now, not when the bar first renders.
+warmChromeImages(appLogoSrc(isElectron() ? appVersion : null))
 
 if (import.meta.env.VITE_WORKSPACE_NAME) {
   // eslint-disable-next-line lingui/no-unlocalized-strings -- dev-only tab label; env var is unset in production builds

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils"
 import { usePipelineNavigation } from "@/components/app/screens/pipeline/shared/usePipelineNavigation"
 import { usePipelineDebug } from "@/components/app/screens/pipeline/debug/debugDock"
 import { useBarSettings } from "../PipelineChrome"
+import { rememberCoverUrl } from "@/components/app/ui/warmChromeImages"
 
 const itemClassName =
   "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors duration-150 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
@@ -29,6 +30,10 @@ export function BookMenu({ label }: { label: string }) {
   const screenSettings = useBarSettings()
   const debug = usePipelineDebug()
   const inMenu = screenSettings && screenSettings.label !== t`Storyboard settings`
+  const coverSrc = book ? deriveCover(book).src : undefined
+  useEffect(() => {
+    if (coverSrc !== undefined) rememberCoverUrl(label, coverSrc)
+  }, [label, coverSrc])
 
   const pick = (action: () => void) => () => {
     setOpen(false)
