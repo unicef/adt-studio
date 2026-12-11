@@ -270,10 +270,11 @@ function createAdmittedZipStream(bookDir: string, directory: string, options?: Z
   })
 }
 /**
- * Top-level folders left out of project backups: export outputs (rebuilt by
- * packaging) and the section screenshot cache (rebuilt on demand). The LLM
- * cache (.cache) and LLM debug images stay, so restored books keep fast reruns
- * and an inspectable call history.
+ * Folders left out of project backups: export outputs (rebuilt by packaging),
+ * the section screenshot cache (rebuilt on demand) and the compiled reader
+ * builds (rebuilt from the book's reader source). The LLM cache (.cache) and
+ * LLM debug images stay, so restored books keep fast reruns and an
+ * inspectable call history.
  */
 export const PROJECT_BACKUP_EXCLUDED_DIRS: ReadonlySet<string> = new Set([
   "adt",
@@ -281,6 +282,7 @@ export const PROJECT_BACKUP_EXCLUDED_DIRS: ReadonlySet<string> = new Set([
   "epub",
   "pnld",
   ".section-renders",
+  ".cache/reader-runtime",
 ])
 
 export async function exportProject(

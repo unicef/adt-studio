@@ -7,7 +7,7 @@
  *   assets/adt/activities.bundle.local.js (IIFE — WebPub exports)
  *
  * The esbuild options live in build-options.mjs, which packages/pipeline also
- * uses to compile a book's reader source overrides (SPEC-0027), so the default
+ * uses to compile a book's reader source overrides (SPEC-0031), so the default
  * bundle and a customized one are built the same way.
  *
  * Also copies src/styles/globals.css → assets/adt/tailwind_css.css so the

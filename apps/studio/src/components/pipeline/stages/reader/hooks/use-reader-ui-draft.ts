@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useLingui } from "@lingui/react/macro"
 import {
+  hasReaderUiCustomization,
   ReaderUiConfig,
   resolveReaderUiLayout,
   type ReaderColorToken,
@@ -12,8 +14,8 @@ import {
   type ReaderUi,
   type ReaderUiLayout,
 } from "@adt/types"
-import { api } from "@/api/client"
-import { readerSourceKey, readerSourcePrefix } from "../lib/reader-source"
+import { api, apiErrorStatus } from "@/api/client"
+import { readerSourceKey, readerSourcePrefix, retryUnlessUnavailable } from "../lib/reader-source"
 import { normalizeReaderUi, sameReaderUi } from "../lib/normalize"
 
 const READER_UI_PATH = "reader-ui.json"
@@ -37,8 +39,10 @@ function parseReaderUi(content: string | undefined): { value: ReaderUi; invalid:
 
 export interface ReaderUiDraft {
   isLoading: boolean
+  unavailable: boolean
   value: ReaderUi
   layout: Required<ReaderUiLayout>
+  customized: boolean
   dirty: boolean
   invalidSaved: boolean
   savedAt: number
@@ -63,18 +67,27 @@ export interface ReaderUiDraft {
 }
 
 export function useReaderUiDraft(bookLabel: string): ReaderUiDraft {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const prefix = readerSourcePrefix(bookLabel)
   const key = readerSourceKey(bookLabel)
   const file = useQuery({
     queryKey: [...key, "file", READER_UI_PATH],
     queryFn: () => api.readerSourceFile(prefix, READER_UI_PATH),
+    retry: retryUnlessUnavailable,
+  })
+  const tree = useQuery({
+    queryKey: [...key, "tree"],
+    queryFn: () => api.readerSourceTree(prefix),
+    retry: retryUnlessUnavailable,
   })
   const parsed = useMemo(() => parseReaderUi(file.data?.content), [file.data?.content])
   const saved = parsed.value
+  const detached = tree.data?.followsGlobal === false
   const [draft, setDraft] = useState<ReaderUi | null>(null)
   const value = draft ?? saved
-  const dirty = draft !== null && !sameReaderUi(draft, saved)
+  const resetPending = draft !== null && !hasReaderUiCustomization(draft) && detached
+  const dirty = draft !== null && (!sameReaderUi(draft, saved) || resetPending)
 
   const edit = useCallback(
     (fn: (current: ReaderUi) => ReaderUi) => setDraft((prev) => fn(prev ?? saved)),
@@ -82,17 +95,30 @@ export function useReaderUiDraft(bookLabel: string): ReaderUiDraft {
   )
 
   const mutation = useMutation({
-    mutationFn: (next: ReaderUi) =>
-      api.saveReaderSource(prefix, {
-        path: READER_UI_PATH,
-        content: `${JSON.stringify(normalizeReaderUi(next), null, 2)}\n`,
-        baseVersion: file.data?.headVersion ?? null,
-      }),
-    onSuccess: async () => {
+    mutationFn: async (next: ReaderUi) => {
+      if (hasReaderUiCustomization(next)) {
+        await api.saveReaderSource(prefix, {
+          path: READER_UI_PATH,
+          content: `${JSON.stringify(normalizeReaderUi(next), null, 2)}\n`,
+          baseVersion: file.data?.headVersion ?? null,
+        })
+      } else if (detached) {
+        await api.followGlobalReader(prefix)
+      }
+    },
+    onSuccess: async (_result, sent) => {
       await queryClient.invalidateQueries({ queryKey: key })
-      setDraft(null)
+      setDraft((current) => (current !== null && sameReaderUi(current, sent) ? null : current))
     },
   })
+
+  const failure = mutation.error ?? file.error ?? null
+  const saveError =
+    apiErrorStatus(failure) === 409
+      ? t`This design was changed somewhere else since you opened it. Reload the page to see that version, then make your changes again.`
+      : failure instanceof Error
+        ? failure.message
+        : null
 
   const patchLayout = useCallback(
     (patch: ReaderUiLayout) => edit((ui) => ({ ...ui, layout: { ...resolveReaderUiLayout(ui.layout), ...patch } })),
@@ -111,14 +137,16 @@ export function useReaderUiDraft(bookLabel: string): ReaderUiDraft {
   )
 
   return {
-    isLoading: file.isPending,
+    isLoading: file.isPending || tree.isPending,
+    unavailable: apiErrorStatus(file.error) === 503 || apiErrorStatus(tree.error) === 503,
     value,
     layout: resolveReaderUiLayout(value.layout),
+    customized: draft !== null ? hasReaderUiCustomization(draft) : detached,
     dirty,
     invalidSaved: parsed.invalid,
     savedAt: file.dataUpdatedAt,
     isSaving: mutation.isPending,
-    saveError: mutation.error instanceof Error ? mutation.error.message : file.error instanceof Error ? file.error.message : null,
+    saveError,
     replace: (next) => setDraft(next),
     setLayout: (layoutKey, next) => patchLayout({ [layoutKey]: next }),
     patchLayout,

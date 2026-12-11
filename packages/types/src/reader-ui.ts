@@ -8,7 +8,7 @@
  * against these types at compile time.
  *
  * Stored as the reader source file `src/reader-ui.json` (a versioned
- * `reader-source` override per book, see SPEC-0027), which the runtime imports
+ * `reader-source` override per book, see SPEC-0031), which the runtime imports
  * at build time.
  */
 

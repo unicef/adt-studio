@@ -16,4 +16,5 @@ export {
   followGlobalReader,
 } from "./book-store.js"
 export { resolveReaderOverlay, readerOverlayHash, type ReaderOverlayFile } from "./overlay.js"
-export { compileReaderRuntime, COMPILED_READER_FILES } from "./compile.js"
+export { compileReaderRuntime, COMPILED_READER_FILES, KEPT_READER_BUILDS } from "./compile.js"
+export { READER_GLOBALS_CSS, ReaderStylesheetError, parseReaderStylesheet } from "./stylesheet.js"

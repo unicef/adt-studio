@@ -2,6 +2,7 @@ import { useAtom, useAtomValue } from "jotai";
 import { ToggleRow } from "@/features/settings/components/ToggleRow";
 import { SegmentedRow } from "@/features/settings/components/SegmentedRow";
 import { SettingsSection } from "@/features/settings/components/SettingsSection";
+import { DockLayoutPicker } from "@/features/settings/components/DockLayoutPicker";
 import { KeyboardShortcutsSection } from "@/features/settings/components/KeyboardShortcutsSection";
 import { ReviewingSection } from "@/features/settings/components/ReviewingSection";
 import {
@@ -19,6 +20,7 @@ import {
 import {
   easyReadModeAtom,
   iconSizeAtom,
+  readerUiAtom,
   reduceMotionAtom,
   stateModeAtom,
   themeAtom,
@@ -40,6 +42,8 @@ export function SettingsTab() {
   const config = useAtomValue(appConfigAtom);
   const features = useAtomValue(appFeaturesAtom);
   const readerLocked = useAtomValue(readerLockedSettingsAtom);
+  const designedLayout = Boolean(useAtomValue(readerUiAtom)?.layout);
+  const dockLayoutLocked = designedLayout || isSettingLocked(config, "dockLayout");
   const themeLocked = isSettingLocked(config, "theme") || readerLocked.has("theme");
   const iconSizeLocked = isSettingLocked(config, "iconSize") || readerLocked.has("iconSize");
   const reduceMotionLocked = isSettingLocked(config, "reduceMotion") || readerLocked.has("reduceMotion");
@@ -154,8 +158,11 @@ export function SettingsTab() {
         </SettingsSection>
       ) : null}
 
-      {/* The toolbar layout is designed per book in the Studio Reader step
-          (`src/reader-ui.json`), so readers have no picker for it. */}
+      {!dockLayoutLocked ? (
+        <SettingsSection title={t("settings-section-toolbar", {}, "Toolbar")}>
+          <DockLayoutPicker />
+        </SettingsSection>
+      ) : null}
 
       {showAccessibilitySection ? (
         <SettingsSection

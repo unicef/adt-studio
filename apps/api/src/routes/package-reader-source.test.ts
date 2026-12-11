@@ -115,4 +115,16 @@ describe("packaging a customized reader", () => {
     expect(rebuilt.status, await rebuilt.clone().text()).toBe(200)
     expect((await rebuilt.json()).version).not.toBe(firstVersion)
   }, 120_000)
+
+  it("AC-35: packaging a book whose stylesheet has @plugin fails without loading the module", async () => {
+    const marker = path.join(root, "plugin-ran.txt")
+    const plugin = path.join(booksDir, label, "evil-plugin.mjs")
+    fs.writeFileSync(plugin, `import fs from "node:fs"\nfs.writeFileSync(${JSON.stringify(marker)}, "ran")\nexport default function () {}\n`)
+    save("styles/globals.css", `@import "tailwindcss";\n@plugin "${plugin.replace(/\\/g, "/")}";\n`)
+
+    const response = await pack()
+    expect(response.status).not.toBe(200)
+    expect(await response.text()).toContain("@plugin")
+    expect(fs.existsSync(marker)).toBe(false)
+  }, 120_000)
 })

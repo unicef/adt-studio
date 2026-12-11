@@ -10938,6 +10938,9 @@ msgstr "Lexuesi"
 msgid "Reader can change"
 msgstr "Lexuesi mund të ndryshojë"
 
+msgid "Reader design is not available in this version"
+msgstr "Dizajni i lexuesit nuk është i disponueshëm në këtë version"
+
 msgid "Reader Highlighting"
 msgstr "Theksimi i Lexuesit"
 
@@ -14037,8 +14040,8 @@ msgstr "Baza e të dhënave nuk mund të përgatitej"
 msgid "The declared activity page is missing."
 msgstr "Faqja e deklaruar e aktivitetit mungon."
 
-msgid "The default shadcn palette."
-msgstr "Paleta e parazgjedhur e shadcn."
+#~ msgid "The default shadcn palette."
+#~ msgstr "Paleta e parazgjedhur e shadcn."
 
 msgid "The default TTS instruction applied to every language unless overridden below. OpenAI uses it as a voice instruction and Gemini as in-prompt accent steering; Azure and ElevenLabs ignore it."
 msgstr "Udhëzimi i parazgjedhur i TTS-së i aplikuar për çdo gjuhë, përveç rasteve kur anulohet më poshtë. OpenAI e përdor si udhëzim zëri dhe Gemini si drejtim theksi brenda kërkesës; Azure dhe ElevenLabs e injorojnë."
@@ -14372,6 +14375,9 @@ msgstr "Lexuesi vetëm lexon, ose ngjyros dhe vizaton."
 
 msgid "The reader only reads."
 msgstr "Lexuesi vetëm lexon."
+
+msgid "The reader's standard greys, black and white."
+msgstr "Grit, e zeza dhe e bardha standarde e lexuesit."
 
 msgid "The recovery request is invalid. Inspect the book again and explicitly confirm the affected versions."
 msgstr "Kërkesa për rikuperim është e pavlefshme. Inspektoni përsëri librin dhe konfirmoni shprehimisht versionet e prekura."
@@ -14780,6 +14786,9 @@ msgstr "Ky kompjuter do ta harrojë lidhjen me Cloudflare, ndaj nuk do të mund 
 msgid "This connection isn't available yet."
 msgstr "Kjo lidhje nuk është ende e disponueshme."
 
+msgid "This design was changed somewhere else since you opened it. Reload the page to see that version, then make your changes again."
+msgstr "Ky dizajn u ndryshua diku tjetër pasi e hapët. Ringarkoni faqen për të parë atë version dhe pastaj bëni përsëri ndryshimet tuaja."
+
 msgid "This Easy Read text is shared across sections. Saving it updates every referring section, including sections outside the current filter."
 msgstr "Ky tekst për Lexim të lehtë ndahet mes disa seksioneve. Ruajtja e tij përditëson çdo seksion që e përdor, përfshirë seksionet jashtë filtrit aktual."
 
@@ -14812,6 +14821,9 @@ msgstr "Ky imazh është dekorativ. Lexuesit e ekranit do ta anashkalojnë dhe n
 
 msgid "This image is marked decorative — click to un-mark"
 msgstr "Ky imazh është shënuar si dekorativ — kliko për ta hequr shënimin"
+
+msgid "This installation of ADT Studio cannot change the reader yet. Books use the default reader. A book whose reader was designed in another installation cannot be exported here."
+msgstr "Ky instalim i ADT Studio nuk mund ta ndryshojë ende lexuesin. Librat përdorin lexuesin e parazgjedhur. Një libër, lexuesi i të cilit u dizajnua në një instalim tjetër, nuk mund të eksportohet këtu."
 
 msgid "This is a preview of the options you have selected for your book, each option affects the preview in a different way."
 msgstr "Ky është një paraparim i opsioneve të zgjedhura për librin tuaj, çdo opsion ndikon paraparimimin në mënyra të ndryshme."

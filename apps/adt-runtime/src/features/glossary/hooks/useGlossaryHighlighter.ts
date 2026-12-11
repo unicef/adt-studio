@@ -16,7 +16,9 @@ import { appFeaturesAtom } from "@/shared/state/config.atoms"
 
 export function useGlossaryHighlighter(): void {
   const data = useAtomValue(glossaryDataAtom)
-  const enabled = (useAtomValue(glossaryModeAtom) as boolean) && useAtomValue(appFeaturesAtom).glossary !== false
+  const glossaryMode = useAtomValue(glossaryModeAtom) as boolean
+  const features = useAtomValue(appFeaturesAtom)
+  const enabled = glossaryMode && features.glossary !== false
 
   useEffect(() => {
     if (!enabled) {

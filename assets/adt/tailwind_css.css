@@ -155,8 +155,8 @@ body[nav-position="right"] {
 }
 body[nav-position="left"][data-activity-dock],
 body[nav-position="right"][data-activity-dock] {
-  --adt-chrome-inset: 4.5rem;
-  padding-bottom: 4.5rem;
+  --adt-chrome-inset: calc(4.5rem + var(--adt-floating-nav-space, 0px));
+  padding-bottom: calc(4.5rem + var(--adt-floating-nav-space, 0px));
 }
 /*
  * While chrome claims a side, <body> becomes the book's own viewport: a fixed
@@ -178,6 +178,12 @@ body[data-adt-insets] {
   right: var(--adt-inset-right, 0px);
   overflow: auto;
   overscroll-behavior: contain;
+}
+body[data-adt-insets].items-center {
+  align-items: safe center;
+}
+body[data-adt-insets].justify-center {
+  justify-content: safe center;
 }
 @media (prefers-reduced-motion: no-preference) {
   body[data-adt-insets] {

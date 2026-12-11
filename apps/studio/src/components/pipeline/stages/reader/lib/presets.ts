@@ -17,7 +17,7 @@ export const READER_THEME_PRESETS: ReaderThemePreset[] = [
   {
     id: "neutral",
     label: msg`Neutral`,
-    description: msg`The default shadcn palette.`,
+    description: msg`The reader's standard greys, black and white.`,
     light: {},
     dark: {},
     radius: 0.625,

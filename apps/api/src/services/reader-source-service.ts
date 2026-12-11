@@ -9,6 +9,9 @@ import {
   listBaseSourceFiles,
   listBookLatest,
   listGlobalLatest,
+  parseReaderStylesheet,
+  READER_GLOBALS_CSS,
+  ReaderStylesheetError,
   readBaseSource,
   readBookLatest,
   readerRuntimeDir,
@@ -19,21 +22,52 @@ import {
   type LatestReaderSource,
   type ReaderSourceVersion,
 } from "@adt/pipeline"
-import type {
-  ReaderSourceCompileResult,
-  ReaderSourceFile,
-  ReaderSourceLayer,
-  ReaderSourceTree,
-  ReaderSourceTreeEntry,
+import {
+  ReaderUiConfig,
+  type ReaderSourceCompileError,
+  type ReaderSourceCompileResult,
+  type ReaderSourceFile,
+  type ReaderSourceLayer,
+  type ReaderSourceTree,
+  type ReaderSourceTreeEntry,
 } from "@adt/types"
 import { requireExistingBook } from "../utils/book-exists.js"
 
-const READER_GLOBALS_CSS = "styles/globals.css"
+const READER_UI_JSON = "reader-ui.json"
 
 interface ReaderPreviewBuild {
   hash: string
   dir: string
   globalsCss?: string
+}
+
+async function contentProblem(sourcePath: string, content: string): Promise<string | null> {
+  if (sourcePath === READER_UI_JSON) {
+    let json: unknown
+    try {
+      json = JSON.parse(content)
+    } catch (error) {
+      return `${READER_UI_JSON} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`
+    }
+    const parsed = ReaderUiConfig.safeParse(json)
+    return parsed.success ? null : `${READER_UI_JSON} is not a valid reader design: ${parsed.error.message}`
+  }
+  if (sourcePath === READER_GLOBALS_CSS) {
+    try {
+      await parseReaderStylesheet(content)
+    } catch (error) {
+      if (error instanceof ReaderStylesheetError) return error.message
+      throw error
+    }
+  }
+  return null
+}
+
+async function stylesheetErrors(files: ReadonlyArray<{ path: string; content: string }>): Promise<ReaderSourceCompileError[]> {
+  const stylesheet = files.find((file) => file.path === READER_GLOBALS_CSS)
+  if (!stylesheet) return []
+  const problem = await contentProblem(READER_GLOBALS_CSS, stylesheet.content)
+  return problem ? [{ path: READER_GLOBALS_CSS, line: 0, column: 0, message: problem }] : []
 }
 
 export function createReaderSourceService(booksDir: string, webAssetsDir: string) {
@@ -103,7 +137,9 @@ export function createReaderSourceService(booksDir: string, webAssetsDir: string
       )
     },
 
-    save(label: string, sourcePath: string, content: string, baseVersion: number | null): number {
+    async save(label: string, sourcePath: string, content: string, baseVersion: number | null): Promise<number> {
+      const problem = await contentProblem(sourcePath, content)
+      if (problem) throw new HTTPException(400, { message: problem })
       const baseHash = baseSourceHash(runtimeDir(), sourcePath)
       return withBook(label, (storage, bookDir) =>
         withBookWriter(bookDir, () =>
@@ -118,6 +154,12 @@ export function createReaderSourceService(booksDir: string, webAssetsDir: string
 
     async compile(label: string): Promise<ReaderSourceCompileResult> {
       const { files, cacheDir } = overlay(label)
+      if (files.length === 0) {
+        runtimeDir()
+        return { ok: true, hash: "", errors: [] }
+      }
+      const rejected = await stylesheetErrors(files)
+      if (rejected.length > 0) return { ok: false, hash: "", errors: rejected }
       const result = await compileReaderRuntime({ runtimeDir: runtimeDir(), files, cacheDir })
       return { ok: result.ok, hash: result.hash, errors: result.errors }
     },
@@ -127,6 +169,7 @@ export function createReaderSourceService(booksDir: string, webAssetsDir: string
       if (!runtime) return null
       const { files, cacheDir } = overlay(label)
       if (files.length === 0) return null
+      if ((await stylesheetErrors(files)).length > 0) return null
       const result = await compileReaderRuntime({ runtimeDir: runtime, files, cacheDir })
       if (!result.ok) return null
       return { hash: result.hash, dir: result.dir, globalsCss: files.find((file) => file.path === READER_GLOBALS_CSS)?.content }

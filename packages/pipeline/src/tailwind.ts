@@ -2,6 +2,8 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import type { Root } from "postcss"
+import { parseReaderStylesheet } from "./reader-runtime/stylesheet.js"
 
 /**
  * Tailwind v4 resolves `@import "tailwindcss"` relative to the postcss `from`
@@ -40,9 +42,9 @@ export async function buildTailwindCss(
   const tailwindcss = (await import("@tailwindcss/postcss")).default
 
   const inputCssPath = path.join(webAssetsDir, "tailwind_css.css")
-  const inputCss = readerGlobalsCss ?? (fs.existsSync(inputCssPath)
+  const inputCss = fs.existsSync(inputCssPath)
     ? fs.readFileSync(inputCssPath, "utf-8")
-    : '@import "tailwindcss";')
+    : '@import "tailwindcss";'
 
   // Inject content sources via @source directives. Tailwind v4 scans only
   // files on disk, so compiled chrome bundles + book HTML files are
@@ -53,7 +55,7 @@ export async function buildTailwindCss(
   ].join("\n")
 
   const result = await postcss([tailwindcss({ base: adtDir })]).process(
-    `${sourceDirectives}\n${inputCss}`,
+    await tailwindInput(sourceDirectives, inputCss, readerGlobalsCss),
     { from: TAILWIND_VIRTUAL_FROM },
   )
 
@@ -63,6 +65,14 @@ export async function buildTailwindCss(
 /** Convert Windows backslashes to forward slashes for `@source` paths. */
 function toPosix(p: string): string {
   return p.replace(/\\/g, "/")
+}
+
+async function tailwindInput(sourceDirectives: string, baseCss: string, readerGlobalsCss: string | undefined): Promise<string | Root> {
+  if (readerGlobalsCss === undefined) return `${sourceDirectives}\n${baseCss}`
+  const postcss = (await import("postcss")).default
+  const root = await parseReaderStylesheet(readerGlobalsCss)
+  root.prepend(postcss.parse(sourceDirectives).nodes)
+  return root
 }
 
 /**
@@ -79,9 +89,9 @@ export async function buildPreviewTailwindCss(
   const tailwindcss = (await import("@tailwindcss/postcss")).default
 
   const inputCssPath = path.join(webAssetsDir, "tailwind_css.css")
-  const inputCss = reader?.inputCss ?? (fs.existsSync(inputCssPath)
+  const inputCss = fs.existsSync(inputCssPath)
     ? fs.readFileSync(inputCssPath, "utf-8")
-    : '@import "tailwindcss";')
+    : '@import "tailwindcss";'
 
   // Tailwind v4 scans files on disk only — there's no equivalent to v3's
   // `content: [{ raw, extension }]`. For dynamic content (HTML built from
@@ -100,7 +110,7 @@ export async function buildPreviewTailwindCss(
 
   try {
     const result = await postcss([tailwindcss({ base: webAssetsDir })]).process(
-      `${sourceDirectives}\n${inputCss}`,
+      await tailwindInput(sourceDirectives, inputCss, reader?.inputCss),
       { from: TAILWIND_VIRTUAL_FROM },
     )
     // .adt-* size rules ship in @layer components — text-* utilities keep priority.

@@ -10936,6 +10936,9 @@ msgstr "Lector"
 msgid "Reader can change"
 msgstr "El lector puede cambiar"
 
+msgid "Reader design is not available in this version"
+msgstr "El diseño del lector no está disponible en esta versión"
+
 msgid "Reader Highlighting"
 msgstr "Resaltado del Lector"
 
@@ -14035,8 +14038,8 @@ msgstr "La base de datos no pudo ser preparada"
 msgid "The declared activity page is missing."
 msgstr "Falta la página de actividad declarada."
 
-msgid "The default shadcn palette."
-msgstr "La paleta predeterminada de shadcn."
+#~ msgid "The default shadcn palette."
+#~ msgstr "La paleta predeterminada de shadcn."
 
 msgid "The default TTS instruction applied to every language unless overridden below. OpenAI uses it as a voice instruction and Gemini as in-prompt accent steering; Azure and ElevenLabs ignore it."
 msgstr "La instrucción TTS predeterminada aplicada a todos los idiomas salvo que se anule más abajo. OpenAI la usa como instrucción de voz y Gemini como guía de acento dentro del prompt; Azure y ElevenLabs la ignoran."
@@ -14370,6 +14373,9 @@ msgstr "El lector solo lee, o colorea y dibuja."
 
 msgid "The reader only reads."
 msgstr "El lector solo lee."
+
+msgid "The reader's standard greys, black and white."
+msgstr "Los grises, el negro y el blanco estándar del lector."
 
 msgid "The recovery request is invalid. Inspect the book again and explicitly confirm the affected versions."
 msgstr "La solicitud de recuperación no es válida. Inspecciona el libro de nuevo y confirma explícitamente las versiones afectadas."
@@ -14778,6 +14784,9 @@ msgstr "Este equipo olvidará su conexión con Cloudflare, así que no podrás c
 msgid "This connection isn't available yet."
 msgstr "Esta conexión aún no está disponible."
 
+msgid "This design was changed somewhere else since you opened it. Reload the page to see that version, then make your changes again."
+msgstr "Este diseño se cambió en otro lugar después de que lo abriste. Recarga la página para ver esa versión y vuelve a hacer tus cambios."
+
 msgid "This Easy Read text is shared across sections. Saving it updates every referring section, including sections outside the current filter."
 msgstr "Este texto de Lectura fácil se comparte entre secciones. Al guardarlo, se actualizan todas las secciones que lo usan, incluidas las que quedan fuera del filtro actual."
 
@@ -14810,6 +14819,9 @@ msgstr "Esta imagen es decorativa. Los lectores de pantalla la omitirán y no se
 
 msgid "This image is marked decorative — click to un-mark"
 msgstr "Esta imagen está marcada como decorativa — haz clic para desmarcar"
+
+msgid "This installation of ADT Studio cannot change the reader yet. Books use the default reader. A book whose reader was designed in another installation cannot be exported here."
+msgstr "Esta instalación de ADT Studio todavía no puede cambiar el lector. Los libros usan el lector predeterminado. Un libro cuyo lector se diseñó en otra instalación no se puede exportar aquí."
 
 msgid "This is a preview of the options you have selected for your book, each option affects the preview in a different way."
 msgstr "Esta es una vista previa de las opciones que has seleccionado para tu libro, cada opción afecta la vista previa de una manera diferente."

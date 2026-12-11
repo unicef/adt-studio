@@ -36,7 +36,7 @@ export function ToggleRow({
         className,
       )}
     >
-      <label htmlFor={id} className="flex flex-col gap-1 cursor-pointer">
+      <label htmlFor={id} className="flex min-w-0 flex-1 flex-col gap-1 cursor-pointer break-words">
         <span className="text-base font-medium text-foreground">{label}</span>
         {description ? (
           <span className="text-base text-muted-foreground">{description}</span>

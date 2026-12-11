@@ -48,7 +48,9 @@ const FALLBACK_RECT: DOMRect = {
 export function GlossaryTermPopover() {
   const { t } = useTranslation()
   const data = useAtomValue(glossaryDataAtom)
-  const enabled = (useAtomValue(glossaryModeAtom) as boolean) && useAtomValue(appFeaturesAtom).glossary !== false
+  const glossaryMode = useAtomValue(glossaryModeAtom) as boolean
+  const features = useAtomValue(appFeaturesAtom)
+  const enabled = glossaryMode && features.glossary !== false
   const setDockMenuValue = useSetAtom(dockMenuValueAtom)
   const setSelected = useSetAtom(selectedGlossaryTermAtom)
 

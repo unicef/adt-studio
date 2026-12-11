@@ -1808,6 +1808,9 @@ export const api = {
   compileReaderSource: (label: string) =>
     request<ReaderSourceCompileResult>(`/books/${label}/reader-source/compile`, { method: "POST" }),
 
+  followGlobalReader: (prefix: string) =>
+    request<{ version: number }>(`${prefix}/follow-global`, { method: "POST" }),
+
   agentGenerateActivity: async (
     label: string,
     anchorPageId: string,

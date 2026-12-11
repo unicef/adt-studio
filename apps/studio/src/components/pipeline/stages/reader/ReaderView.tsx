@@ -2,7 +2,6 @@ import { useState } from "react"
 import { createPortal } from "react-dom"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Palette, RefreshCw, RotateCcw, SlidersHorizontal, TriangleAlert } from "lucide-react"
-import { hasReaderUiCustomization } from "@adt/types"
 import { Button } from "@/components/ui/button"
 import { useFloatingSave } from "@/components/pipeline/components/floating-save"
 import { cn } from "@/lib/utils"
@@ -29,7 +28,7 @@ export function ReaderView({ bookLabel }: { bookLabel: string }) {
   const [device, setDevice] = useDeviceView(`${bookLabel}:reader`, "desktop")
   const { headerSlotEl } = useStepHeader()
 
-  const customized = hasReaderUiCustomization(draft.value)
+  const customized = draft.customized
 
   useFloatingSave({
     id: "reader-ui",
@@ -40,6 +39,19 @@ export function ReaderView({ bookLabel }: { bookLabel: string }) {
     onDiscard: draft.discard,
   })
 
+  if (draft.unavailable) {
+    return (
+      <div role="status" className="flex h-full items-center justify-center p-8">
+        <div className="flex max-w-md flex-col items-center gap-3 text-center">
+          <Palette className="h-8 w-8 text-muted-foreground" />
+          <h3 className="text-sm font-semibold"><Trans>Reader design is not available in this version</Trans></h3>
+          <p className="text-sm text-muted-foreground">
+            <Trans>This installation of ADT Studio cannot change the reader yet. Books use the default reader. A book whose reader was designed in another installation cannot be exported here.</Trans>
+          </p>
+        </div>
+      </div>
+    )
+  }
   if (isLoading || draft.isLoading) return <LoadingState stageSlug="reader" label={<Trans>Loading reader...</Trans>} />
   if (!(pages ?? []).some((page) => page.hasRendering)) {
     return <StageBlockedState bookLabel={bookLabel} reason="storyboard-missing" stageLabel={<Trans>Reader</Trans>} />
@@ -109,7 +121,7 @@ export function ReaderView({ bookLabel }: { bookLabel: string }) {
           <LayoutPalette draft={draft} />
         </div>
         {optionsOpen && (
-          <div className="absolute inset-y-0 right-0 z-30 duration-200 animate-in slide-in-from-right">
+          <div className="relative z-30 shrink-0 duration-200 animate-in slide-in-from-right">
             <ReaderOptionsDrawer draft={draft} onClose={() => setOptionsOpen(false)} />
           </div>
         )}

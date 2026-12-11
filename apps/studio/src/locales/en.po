@@ -10936,6 +10936,9 @@ msgstr "Reader"
 msgid "Reader can change"
 msgstr "Reader can change"
 
+msgid "Reader design is not available in this version"
+msgstr "Reader design is not available in this version"
+
 msgid "Reader Highlighting"
 msgstr "Reader Highlighting"
 
@@ -14035,8 +14038,8 @@ msgstr "The database couldn't be prepared"
 msgid "The declared activity page is missing."
 msgstr "The declared activity page is missing."
 
-msgid "The default shadcn palette."
-msgstr "The default shadcn palette."
+#~ msgid "The default shadcn palette."
+#~ msgstr "The default shadcn palette."
 
 msgid "The default TTS instruction applied to every language unless overridden below. OpenAI uses it as a voice instruction and Gemini as in-prompt accent steering; Azure and ElevenLabs ignore it."
 msgstr "The default TTS instruction applied to every language unless overridden below. OpenAI uses it as a voice instruction and Gemini as in-prompt accent steering; Azure and ElevenLabs ignore it."
@@ -14370,6 +14373,9 @@ msgstr "The reader only reads, or colours and draws."
 
 msgid "The reader only reads."
 msgstr "The reader only reads."
+
+msgid "The reader's standard greys, black and white."
+msgstr "The reader's standard greys, black and white."
 
 msgid "The recovery request is invalid. Inspect the book again and explicitly confirm the affected versions."
 msgstr "The recovery request is invalid. Inspect the book again and explicitly confirm the affected versions."
@@ -14778,6 +14784,9 @@ msgstr "This computer will forget its Cloudflare connection, so you won't be abl
 msgid "This connection isn't available yet."
 msgstr "This connection isn't available yet."
 
+msgid "This design was changed somewhere else since you opened it. Reload the page to see that version, then make your changes again."
+msgstr "This design was changed somewhere else since you opened it. Reload the page to see that version, then make your changes again."
+
 msgid "This Easy Read text is shared across sections. Saving it updates every referring section, including sections outside the current filter."
 msgstr "This Easy Read text is shared across sections. Saving it updates every referring section, including sections outside the current filter."
 
@@ -14810,6 +14819,9 @@ msgstr "This image is decorative. Screen readers will skip it and no caption is 
 
 msgid "This image is marked decorative — click to un-mark"
 msgstr "This image is marked decorative — click to un-mark"
+
+msgid "This installation of ADT Studio cannot change the reader yet. Books use the default reader. A book whose reader was designed in another installation cannot be exported here."
+msgstr "This installation of ADT Studio cannot change the reader yet. Books use the default reader. A book whose reader was designed in another installation cannot be exported here."
 
 msgid "This is a preview of the options you have selected for your book, each option affects the preview in a different way."
 msgstr "This is a preview of the options you have selected for your book, each option affects the preview in a different way."

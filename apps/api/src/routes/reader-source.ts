@@ -26,7 +26,7 @@ export function createReaderSourceRoutes(booksDir: string, webAssetsDir: string)
     if (!parsed.success) throw new HTTPException(400, { message: parsed.error.message })
     const { path, content, baseVersion } = parsed.data
     try {
-      return c.json({ version: service.save(label(c), path, content, baseVersion) })
+      return c.json({ version: await service.save(label(c), path, content, baseVersion) })
     } catch (error) {
       if (error instanceof ReaderSourceConflictError) throw new HTTPException(409, { message: error.message })
       throw error

@@ -27,8 +27,10 @@ export async function compileReaderRuntime(options: CompileReaderRuntimeOptions)
   const hash = createHash("sha256")
     .update(JSON.stringify([runtimeSourceFingerprint(options.runtimeDir), entries]))
     .digest("hex")
-  const dir = path.join(options.cacheDir, "reader-runtime", hash)
+  const buildsDir = path.join(options.cacheDir, "reader-runtime")
+  const dir = path.join(buildsDir, hash)
   if (COMPILED_READER_FILES.every((file) => fs.existsSync(path.join(dir, file)))) {
+    markUsed(dir)
     return { ok: true, hash, dir, cached: true, errors: [] }
   }
 
@@ -44,8 +46,32 @@ export async function compileReaderRuntime(options: CompileReaderRuntimeOptions)
     } catch (error) {
       if (!fs.existsSync(dir)) throw error
     }
+    markUsed(dir)
+    pruneReaderBuilds(buildsDir, hash)
     return { ok: true, hash, dir, cached: false, errors: [] }
   } finally {
     fs.rmSync(staging, { recursive: true, force: true })
+  }
+}
+
+export const KEPT_READER_BUILDS = 3
+const BUILD_DIR = /^[0-9a-f]{64}$/
+
+function markUsed(dir: string): void {
+  const now = new Date()
+  fs.utimesSync(dir, now, now)
+}
+
+function pruneReaderBuilds(buildsDir: string, keep: string): void {
+  const builds = fs
+    .readdirSync(buildsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && BUILD_DIR.test(entry.name) && entry.name !== keep)
+    .map((entry) => {
+      const dir = path.join(buildsDir, entry.name)
+      return { dir, usedAt: fs.statSync(dir, { throwIfNoEntry: false })?.mtimeMs ?? 0 }
+    })
+    .sort((a, b) => b.usedAt - a.usedAt)
+  for (const stale of builds.slice(KEPT_READER_BUILDS - 1)) {
+    fs.rmSync(stale.dir, { recursive: true, force: true })
   }
 }

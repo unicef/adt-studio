@@ -147,7 +147,7 @@ function DockContainer({ children }: DockContainerProps) {
       className={cn(
         isVertical
           ? "items-center gap-2 px-2 py-3 w-auto"
-          : cn(isSpread ? "justify-between" : "justify-center", "items-center gap-1 p-2 h-full w-full"),
+          : cn(isSpread ? "justify-between" : "justify-center", "items-center gap-1 p-2 h-full"),
         "flex",
         "bg-popover/95 text-popover-foreground backdrop-blur-md",
         "shadow-lg ring-1 ring-border",

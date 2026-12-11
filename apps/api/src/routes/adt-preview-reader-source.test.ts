@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { Hono } from "hono"
 import { createBookStorage } from "@adt/storage"
+import { READER_SOURCE_MODE_NODE, READER_SOURCE_NODE } from "@adt/types"
 import { errorHandler } from "../middleware/error-handler.js"
 import { createAdtPreviewRoutes } from "./adt-preview.js"
 import { createReaderSourceRoutes } from "./reader-source.js"
@@ -59,5 +60,28 @@ describe("previewing reader source overrides", () => {
 
     expect(await bundle()).toContain("preview-override-marker")
     expect(await css()).toContain(".preview-override-rule")
+  }, 120_000)
+
+  it("AC-35: a stored stylesheet with @plugin is reported and never loads its module in the preview", async () => {
+    const marker = path.join(root, "plugin-ran.txt")
+    const plugin = path.join(root, "evil-plugin.mjs")
+    fs.writeFileSync(plugin, `import fs from "node:fs"\nfs.writeFileSync(${JSON.stringify(marker)}, "ran")\nexport default function () {}\n`)
+    const storage = createBookStorage(label, path.join(root, "books"))
+    try {
+      storage.putNodeData(READER_SOURCE_MODE_NODE, "book", { followsGlobal: false })
+      storage.putNodeData(READER_SOURCE_NODE, "styles/globals.css", {
+        content: `@import "tailwindcss";\n@plugin "${plugin.replace(/\\/g, "/")}";\n`,
+        baseHash: null,
+      })
+    } finally {
+      storage.close()
+    }
+
+    const result = await (await compile()).json()
+    expect(result.ok).toBe(false)
+    expect(result.errors[0]).toMatchObject({ path: "styles/globals.css" })
+    expect(await bundle()).toBe(FAKE_BUNDLE)
+    await css()
+    expect(fs.existsSync(marker)).toBe(false)
   }, 120_000)
 })

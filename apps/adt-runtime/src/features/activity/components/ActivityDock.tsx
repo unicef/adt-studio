@@ -20,9 +20,11 @@ export function ActivityDock() {
   const submitVisible = useAtomValue(submitVisibleAtom);
   // In embed mode the BottomDock is hidden, so sit flush near the edge
   // instead of leaving room above the (absent) reader dock.
-  // A side rail leaves the bottom edge free, so the pill sits near it too.
+  // A side rail leaves the bottom edge to the floating page turner, so the
+  // pill stacks just above it.
+  const aboveFloatingNav = !embed && isVertical;
   const topClassname = embed ? "top-3" : isCompact ? "top-21" : "top-18";
-  const bottomClassname = embed || isVertical ? "bottom-3" : isCompact ? "bottom-21" : "bottom-18";
+  const bottomClassname = embed ? "bottom-3" : aboveFloatingNav ? undefined : isCompact ? "bottom-21" : "bottom-18";
 
   const showPill =
     activityMode && submitVisible && !(embed && submitState === "next");
@@ -52,7 +54,11 @@ export function ActivityDock() {
       )}
       // Centred over the book, not the window: clear of a dock rail or a
       // drawer that pushes the page aside.
-      style={{ left: "var(--adt-inset-left, 0px)", right: "var(--adt-inset-right, 0px)" }}
+      style={{
+        left: "var(--adt-inset-left, 0px)",
+        right: "var(--adt-inset-right, 0px)",
+        bottom: aboveFloatingNav ? "calc(var(--adt-floating-nav-space, 0px) + 0.75rem)" : undefined,
+      }}
       aria-label={t("dock-label") || "Activity controls"}
     >
       <DockActivityActions />

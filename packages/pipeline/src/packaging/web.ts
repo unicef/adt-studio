@@ -107,6 +107,7 @@ import { buildTailwindCss } from "../tailwind.js"
 import { globalReaderSourceDir, readerRuntimeDir, runtimeSourceFingerprint } from "../reader-runtime/base-source.js"
 import { compileReaderRuntime, COMPILED_READER_FILES } from "../reader-runtime/compile.js"
 import { readerOverlayHash, resolveReaderOverlay, type ReaderOverlayFile } from "../reader-runtime/overlay.js"
+import { READER_GLOBALS_CSS } from "../reader-runtime/stylesheet.js"
 
 export interface PackageAdtWebOptions {
   signal?: AbortSignal
@@ -244,7 +245,7 @@ export function buildRuntimeTimecodeMap(
 // Regenerate bundles with round-trip metadata and staged imported presentation.
 // v20 (#907): HTML is written as literal UTF-8 instead of numeric entities.
 // v21: empty attributes written as name="" (#1109), textarea text no longer re-escaped (#1108).
-// v22: the runtime carries component source tags and compiles reader source overrides (SPEC-0027).
+// v22: the runtime carries component source tags and compiles reader source overrides (SPEC-0031).
 const PACKAGING_FORMAT_VERSION = 22
 
 export interface ComputePackagingInputHashOptions {
@@ -1562,13 +1563,19 @@ function fixedLayoutWebFit(dockReserveFallbackPx: number): { headStyle: string; 
         var ref = parseFloat(c.getAttribute("data-fl-reference-width"));
         var refW = ref > 0 ? ref : W;
         var FALLBACK = ${dockReserveFallbackPx};
+        function px(name) {
+          return parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+        }
         function dock() {
-          var v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dock-height"));
-          return v > 0 ? v : FALLBACK;
+          var v = px("--dock-height");
+          return v >= 0 ? v : FALLBACK;
+        }
+        function insets() {
+          return (px("--adt-inset-left") || 0) + (px("--adt-inset-right") || 0);
         }
         function fit() {
           var DOCK = dock();
-          var byW = window.innerWidth / refW;
+          var byW = Math.max(1, window.innerWidth - insets()) / refW;
           var byH = (window.innerHeight - DOCK) / H;
           var s = Math.min(${FIXED_LAYOUT_MAX_SCALE}, byW, byH > 0 ? byH : byW);
           c.style.position = "absolute";
@@ -2651,8 +2658,6 @@ function convertLatexInFragment(html: string): string {
 // ---------------------------------------------------------------------------
 // JS bundle build (base.js → base.bundle.min.js via esbuild)
 // ---------------------------------------------------------------------------
-
-export const READER_GLOBALS_CSS = "styles/globals.css"
 
 function readerGoogleFont(files: ReaderOverlayFile[]): string | null {
   const content = files.find((file) => file.path === "reader-ui.json")?.content

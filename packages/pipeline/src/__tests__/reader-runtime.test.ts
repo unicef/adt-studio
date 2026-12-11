@@ -9,6 +9,7 @@ import {
   baseSourceHash,
   compileReaderRuntime,
   followGlobalReader,
+  KEPT_READER_BUILDS,
   listGlobalLatest,
   ReaderSourceConflictError,
   readReaderSourceMode,
@@ -129,6 +130,29 @@ describe("compileReaderRuntime", () => {
 
     const second = await compileReaderRuntime({ runtimeDir, files, cacheDir: cacheDir() })
     expect(second).toMatchObject({ ok: true, cached: true, hash: first.hash })
+  }, 60_000)
+
+  it("keeps only the most recently used builds of a book", async () => {
+    const buildsDir = path.join(cacheDir(), "reader-runtime")
+    const stale = ["a", "b", "c", "d"].map((letter, index) => {
+      const dir = path.join(buildsDir, letter.repeat(64))
+      fs.mkdirSync(dir, { recursive: true })
+      const usedAt = new Date(Date.UTC(2026, 0, 1 + index))
+      fs.utimesSync(dir, usedAt, usedAt)
+      return dir
+    })
+    const staging = path.join(buildsDir, `${"e".repeat(64)}.tmp`)
+    fs.mkdirSync(staging)
+
+    const result = await compileReaderRuntime({ runtimeDir, cacheDir: cacheDir(), files: [{ path: DOCK, content: `${base}\n// prune\n` }] })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+
+    const kept = fs.readdirSync(buildsDir).filter((name) => /^[0-9a-f]{64}$/.test(name)).sort()
+    expect(kept).toHaveLength(KEPT_READER_BUILDS)
+    expect(kept).toContain(result.hash)
+    expect(kept).toEqual(expect.arrayContaining([path.basename(stale[3]!), path.basename(stale[2]!)]))
+    expect(fs.existsSync(staging)).toBe(true)
   }, 60_000)
 
   it("AC-7: rejects imports outside the runtime dependencies", async () => {

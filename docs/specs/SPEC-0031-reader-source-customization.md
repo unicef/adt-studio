@@ -1,5 +1,5 @@
 ---
-id: SPEC-0027
+id: SPEC-0031
 title: Reader customization as versioned source overrides — visual designer and preview
 status: in-review # draft | in-review | approved | in-progress | implemented | verified | superseded
 owner: "@zignaggo"
@@ -8,10 +8,11 @@ issues: []
 prs: ["#1288"]
 adr: ""
 created: 2026-11-25
-updated: 2026-12-03
+updated: 2026-12-11
 ---
 
-> Number: SPEC-0027, confirmed by the owner on 2026-11-25.
+> Number: SPEC-0031. First filed as SPEC-0027 on 2026-11-25; renumbered on
+> 2026-12-11 because #1253 (Studio accessibility) already holds SPEC-0027.
 
 ## Branches this spec builds on
 
@@ -198,6 +199,8 @@ compileReaderRuntime({ baseSrcDir, overlay, cacheDir }): Promise<
   - `onLoad` injects the D9 tags.
 - **Cache:** `hash = sha256(base runtime version ‖ sorted overlay)`. Output is cached
   in `<book>/.cache/reader-runtime/<hash>/`. This is derived output, not an entity.
+  A new build keeps only the three most recently used builds of the book
+  (`KEPT_READER_BUILDS`), and project exports leave `.cache/reader-runtime` out.
 - **Empty overlay:** `buildJsBundle` keeps copying the prebuilt bundles.
 
 ### CSS
@@ -208,6 +211,16 @@ compileReaderRuntime({ baseSrcDir, overlay, cacheDir }): Promise<
 - The Tailwind input becomes the **effective** `src/styles/globals.css` instead of
   `assets/adt/tailwind_css.css`. `buildPreviewTailwindCss` also scans the compiled
   bundle.
+- **The stylesheet override never runs code on the host (2026-12-11).** Tailwind
+  loads the JavaScript named by `@plugin` and `@config` while it compiles, and
+  `@source`, `@reference` and `@import` read files from disk. An overridden
+  `globals.css` may only `@import "tailwindcss"` and `@import "tw-animate-css"`
+  (what the base uses); `@plugin`, `@config`, `@source`, `@reference`,
+  `@tailwind` and escaped at-rule names are rejected. The check runs on save
+  (400), on compile (an error on `styles/globals.css`), and inside
+  `buildTailwindCss` / `buildPreviewTailwindCss`, which compile the very PostCSS
+  AST that was checked. The build-time check is the one that matters: rows can
+  arrive with an imported book without passing through a save.
 
 ### Packaging
 
@@ -236,6 +249,11 @@ runtime's `dependencies` on disk next to the API.
 The spike records installer size delta, Docker image size delta and cold/warm
 compile time, then picks one option. That choice amends this section.
 
+Until then, Docker and the desktop app ship `assets/` only and the routes answer
+503. The Reader step then shows that this installation cannot design the reader,
+and packaging a book customized elsewhere fails with a clear error (it never falls
+back to the default reader, see Packaging).
+
 ### API (`apps/api/src/routes/reader-source.ts`)
 
 Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
@@ -244,9 +262,9 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
 |---|---|
 | `GET /books/:label/reader-source/tree` | Effective tree with per-file layer (`base`, `global`, `book`), `outdated` and `followsGlobal` |
 | `GET /books/:label/reader-source/file?path=` | Effective content + layer + version + `baseHash` + `headVersion` |
-| `PUT /books/:label/reader-source/file` | `{ path, content, baseVersion }` → new version; 409 when the version is stale |
+| `PUT /books/:label/reader-source/file` | `{ path, content, baseVersion }` → new version; 409 when the version is stale; 400 when `reader-ui.json` fails `ReaderUiConfig` or `styles/globals.css` uses a rejected at-rule |
 | `POST /books/:label/reader-source/follow-global` | → `reader-source-mode` version with `followsGlobal: true` |
-| `POST /books/:label/reader-source/compile` | → `{ ok, hash, errors }` for the saved overlay |
+| `POST /books/:label/reader-source/compile` | → `{ ok, hash, errors }` for the saved overlay. It reads the book and fills the derived cache only, so it skips the writer lease like the other preview POSTs and works while a pipeline run holds the book |
 
 ### Preview
 
@@ -276,8 +294,17 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
 - **Toolbar:** whether the book uses the default reader or its own design,
   **Reset to default**, reload preview (spins while compiling) and **Options**.
 - **Saving:** Save and Discard live in the shared floating save bar, like every
-  other step, so leaving with unsaved changes goes through the same guard. The
-  Reader step has no "follow the global reader" control (D12).
+  other step, so leaving with unsaved changes goes through the same guard. Edits
+  made while a save is running stay in the draft.
+- **Reset to default (2026-12-11, owner):** clears the draft; saving it calls
+  `follow-global` instead of writing an empty `reader-ui.json`. The book's rows
+  stay (principle 2) and are ignored, the tree is back on the base, the package
+  has no `readerSource` and ships the prebuilt bundle. The next save detaches the
+  book again (D5). There is no separate "follow the global reader" control (D12).
+- **Readers' own toolbar choice (2026-12-11, owner):** a book whose design sets a
+  layout ships that layout, and Settings has no Toolbar section. A book without a
+  designed layout keeps the reader's Toolbar section (position, width, alignment),
+  as before this spec.
 - **i18n:** every string goes through Lingui in `en`, `pt-BR`, `es`, `fr` and `sq`.
 
 ## Impact map
@@ -338,7 +365,13 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
 **Studio**
 - [x] AC-32: The Reader step shows the live preview with the layout palette, the Options drawer and Reset to default, with Save and Discard in the shared floating save bar; a saved design is one new `reader-source` version of `src/reader-ui.json`; Studio has no file editor (D12).
 - [x] AC-33: All new Studio strings exist in `en`, `pt-BR`, `es`, `fr` and `sq` with no empty `msgstr`.
-- [x] AC-34: The design file is validated by its schema: an invalid saved file shows the defaults with a warning, and text and icon sizes are px within their ranges.
+- [x] AC-34: The design file is validated by its schema: an invalid saved file shows the defaults with a warning, and text and icon sizes are px within their ranges. A save of `reader-ui.json` that fails the schema is rejected with 400.
+
+**Host safety and housekeeping (review of 2026-12-11)**
+- [x] AC-35: A `styles/globals.css` override with `@plugin`, `@config`, `@source`, `@reference`, `@tailwind`, an escaped at-rule or an `@import` other than `tailwindcss` / `tw-animate-css` is rejected on save (400), reported by compile, and never loads a module in preview or packaging, including when the row was stored without a save.
+- [x] AC-36: A new compiled reader build leaves at most `KEPT_READER_BUILDS` builds in the book's cache; project exports leave `.cache/reader-runtime` out; a book without overrides compiles nothing.
+- [x] AC-37: `compile` answers while a pipeline run holds the book's writer lease.
+- [x] AC-38: Reset to default, once saved, makes the book follow the global layer again; edits made while a save runs stay in the draft.
 
 **Withdrawn by D12** (not in this spec; a later amendment may bring them back)
 - AC-1…AC-5: chat foundation (`feature/book-chat`).
@@ -370,7 +403,11 @@ Paths are validated with `resolvePathWithin` against the runtime `src/` (D2).
 | AC-28 | unit | `apps/adt-runtime/src/app/ChromeErrorBoundary.test.tsx` | `AC-28: a throwing chrome keeps the page content and reports the path to Studio` |
 | AC-32 | unit + manual | `apps/studio/src/components/pipeline/stages/reader/components/LayoutDnd/*.test.ts`, `lib/*.test.ts`; verification notes below | — |
 | AC-33 | CI | `i18n` job in `.github/workflows/ci.yml` | — |
-| AC-34 | unit | `packages/types/src/__tests__/reader-ui.test.ts`; `apps/studio/src/components/pipeline/stages/reader/lib/size-value.test.ts` | — |
+| AC-34 | unit + API | `packages/types/src/__tests__/reader-ui.test.ts`; `apps/studio/src/components/pipeline/stages/reader/lib/size-value.test.ts`; `reader-source.test.ts` | `AC-34: a reader design that fails its schema is rejected with 400 and writes nothing` |
+| AC-35 | unit + API | `packages/pipeline/src/__tests__/reader-stylesheet.test.ts`; `reader-source.test.ts`; `adt-preview-reader-source.test.ts`; `package-reader-source.test.ts` | `AC-35: the test plugin runs when Tailwind compiles it unguarded`; `AC-35: a @plugin line in the override never loads its module, in preview or packaging`; `AC-35: a stylesheet that could load code is rejected with 400 and writes nothing`; `AC-35: a stored stylesheet with @plugin is reported and never loads its module in the preview`; `AC-35: packaging a book whose stylesheet has @plugin fails without loading the module` |
+| AC-36 | unit | `reader-runtime.test.ts`; `apps/api/src/services/zip-util.test.ts` | `keeps only the most recently used builds of a book`; `project backups keep the LLM cache and leave out compiled reader builds` |
+| AC-37 | API | `reader-source.test.ts` | `compiles while a pipeline run holds the book` |
+| AC-38 | unit | `apps/studio/src/components/pipeline/stages/reader/hooks/use-reader-ui-draft.test.tsx` | `keeps edits made while a save is running`; `Reset to default puts a customized book back on the default reader instead of saving an empty design` |
 
 ## Rollout
 
@@ -428,6 +465,11 @@ review.
 
 **2026-12-03 (owner).** The chat and the file editor are removed from this work. The
 Reader step is the visual designer only (D12).
+
+**2026-12-11 (owner, after review).** The spec is renumbered SPEC-0031. Reset to
+default uses `follow-global`. Readers keep their Toolbar section in books without a
+designed layout. Installations without the reader source show the Reader step as
+unavailable, and packaging a customized book there still fails.
 
 ## Open questions
 

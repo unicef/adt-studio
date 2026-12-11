@@ -4,7 +4,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { Hono } from "hono"
-import { createBookStorage } from "@adt/storage"
+import { createBookStorage, withBookWriter } from "@adt/storage"
 import { globalReaderSourceDir, writeGlobalVersion } from "@adt/pipeline"
 import {
   getStageRerunClearNodes,
@@ -13,6 +13,7 @@ import {
   READER_SOURCE_NODE,
   STAGE_ORDER,
 } from "@adt/types"
+import { bookWriterMiddleware } from "../middleware/book-writer.js"
 import { errorHandler } from "../middleware/error-handler.js"
 import { createReaderSourceRoutes } from "./reader-source.js"
 
@@ -86,7 +87,7 @@ describe("reader source routes", () => {
     const following = await json(await app.request(`/books/${label}/reader-source/file?path=${encodeURIComponent(DOCK)}`))
     expect(following.body).toMatchObject({ layer: "global", content: "global" })
 
-    await send("PUT", `/books/${label}/reader-source/file`, { path: "styles/globals.css", content: "book", baseVersion: null })
+    await send("PUT", `/books/${label}/reader-source/file`, { path: "styles/globals.css", content: ".book { color: red; }", baseVersion: null })
     writeGlobalVersion(globalDir, DOCK, { content: "global v2", baseHash: null }, 1)
     const customized = await json(await app.request(`/books/${label}/reader-source/file?path=${encodeURIComponent(DOCK)}`))
     expect(customized.body).toMatchObject({ layer: "book", content: "global" })
@@ -94,6 +95,58 @@ describe("reader source routes", () => {
     await send("POST", `/books/${label}/reader-source/follow-global`, {})
     const again = await json(await app.request(`/books/${label}/reader-source/file?path=${encodeURIComponent(DOCK)}`))
     expect(again.body).toMatchObject({ layer: "global", content: "global v2" })
+  })
+
+  it("AC-34: a reader design that fails its schema is rejected with 400 and writes nothing", async () => {
+    const save = (content: string) => send("PUT", `/books/${label}/reader-source/file`, { path: "reader-ui.json", content, baseVersion: null })
+    for (const bad of [
+      { text_size: 400 },
+      { text_size: "120%" },
+      { unknown_key: true },
+      { light: { primary: "red; background: url(x)" } },
+    ]) {
+      expect((await save(JSON.stringify(bad))).status, JSON.stringify(bad)).toBe(400)
+    }
+    expect((await save("{ not json")).status).toBe(400)
+    expect((await json(await app.request(`/books/${label}/reader-source/tree`))).body.followsGlobal).toBe(true)
+
+    const good = await save(JSON.stringify({ text_size: 22, layout: { dock_position: "left" } }))
+    expect(good.status).toBe(200)
+  })
+
+  it("AC-35: a stylesheet that could load code is rejected with 400 and writes nothing", async () => {
+    const response = await send("PUT", `/books/${label}/reader-source/file`, {
+      path: "styles/globals.css",
+      content: '@import "tailwindcss";\n@plugin "/tmp/evil.js";\n',
+      baseVersion: null,
+    })
+    expect(response.status).toBe(400)
+    expect(await response.text()).toContain("@plugin")
+    const tree = await json(await app.request(`/books/${label}/reader-source/tree`))
+    expect(tree.body.followsGlobal).toBe(true)
+  })
+
+  it("compiles while a pipeline run holds the book", async () => {
+    const guarded = new Hono()
+      .onError(errorHandler)
+      .use("/books/:label/*", bookWriterMiddleware(booksDir))
+      .route("/", createReaderSourceRoutes(booksDir, webAssetsDir))
+    let release!: () => void
+    const held = withBookWriter(path.join(booksDir, label), () => new Promise<void>((resolve) => { release = resolve }))
+    try {
+      const compile = await guarded.request(`/books/${label}/reader-source/compile`, { method: "POST" })
+      expect(compile.status).toBe(200)
+      expect((await compile.json()).ok).toBe(true)
+      const save = await guarded.request(`/books/${label}/reader-source/file`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: "reader-ui.json", content: "{}", baseVersion: null }),
+      })
+      expect(save.status).toBe(409)
+    } finally {
+      release()
+      await held
+    }
   })
 })
 
