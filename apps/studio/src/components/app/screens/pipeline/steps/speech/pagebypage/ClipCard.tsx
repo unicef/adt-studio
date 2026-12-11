@@ -48,7 +48,7 @@ const ROW = "grid grid-cols-1 gap-x-6 gap-y-3 rounded-xl border px-4 @[720px]/pb
 /**
  * One clip in Read aloud, as a full-width row (results figma 10792:4382, round 9). Left: play, "Clip 3 of 5",
  * length and type, then the text as written (the word being said lights up). Replace audio, Word timing and
- * ⋯ show in that head on the row you play or point at. Right: "What the voice says", always editable (empty
+ * ⋯ always show in that head. Right: "What the voice says", always editable (empty
  * while the voice reads the text as written), and Don't read at its top right. While a clip plays, its row
  * gets a progress line above the text (the row grows by that line). A skipped clip folds to one muted line.
  */
@@ -173,7 +173,6 @@ export const ClipCard = memo(function ClipCard({
             name={name}
             needsAudio={needsAudio}
             hasTiming={!!timestamps}
-            shown={play.active || needsAudio}
             ability={ability}
             generating={generating}
             uploading={uploading}
@@ -316,7 +315,6 @@ function ClipActions({
   name,
   needsAudio,
   hasTiming,
-  shown,
   ability,
   generating,
   uploading,
@@ -327,7 +325,6 @@ function ClipActions({
   name: string
   needsAudio: boolean
   hasTiming: boolean
-  shown: boolean
   ability: ClipAbility
   generating: boolean
   uploading: boolean
@@ -340,12 +337,7 @@ function ClipActions({
   const generateReason = locked ? ability.lockReason : generating ? t`Making this clip…` : (ability.generateReason ?? undefined)
   const timingBlocked = locked || (!hasTiming && !ability.hasTranscriber)
   return (
-    <div
-      className={cn(
-        "flex shrink-0 items-center gap-1.5 transition-opacity duration-150 ease-out motion-reduce:transition-none",
-        shown ? "opacity-100" : "opacity-0 group-hover/clip:opacity-100 group-focus-within/clip:opacity-100",
-      )}
-    >
+    <div className="flex shrink-0 items-center gap-1.5">
       {needsAudio && (
         <button type="button" onClick={() => actions.onGenerate(row.id)} disabled={generateBlocked} title={generateReason} className={SMALL_BUTTON}>
           <WandSparkles aria-hidden className="size-3.5" />
