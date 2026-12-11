@@ -4,9 +4,9 @@ import { cn } from "@/lib/utils"
 import { SELECTED_ITEM } from "./ResultsFrame"
 
 /** The state dot (8 px), only when there is something to say (results design §2.3). */
-export type ItemDot = "edited" | "attention" | "missing" | null
+type ItemDot = "edited" | "attention" | "missing" | null
 
-export function StateDot({ dot }: { dot: ItemDot }) {
+function StateDot({ dot }: { dot: ItemDot }) {
   if (!dot) return null
   return (
     <span

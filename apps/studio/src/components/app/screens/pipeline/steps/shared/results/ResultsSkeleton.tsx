@@ -4,18 +4,15 @@ import { CircleHelp } from "lucide-react"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { cn } from "@/lib/utils"
 import { ROW_EM, RowItem } from "./ItemCard"
-import { ResultList, type GridGeometry } from "./ResultList"
+import { ResultList } from "./ResultList"
 import { ResultsFrame } from "./ResultsFrame"
-import { deskColumns } from "./layout"
+import { DESK_COLUMNS } from "./layout"
 import { hasPageByPage } from "../pagebypage/PageByPageSkeleton"
-import type { StageResultsDef } from "./types"
 
 const PULSE = "motion-safe:animate-[pulse_1.2s_ease-in-out_infinite]"
 const BAR = "rounded bg-muted-foreground/20 dark:bg-muted-foreground/25"
 
 interface SkeletonShape {
-  layout: StageResultsDef<unknown>["layout"]
-  listGrid?: GridGeometry
   rowEm?: number
   item: () => ReactNode
   count: number
@@ -25,7 +22,7 @@ interface SkeletonShape {
 
 /** Each stage's results skeleton: the same layout, geometry and item boxes as its results definition. */
 const SHAPES: Record<string, SkeletonShape> = {
-  validation: { layout: "rows", rowEm: ROW_EM, item: () => <RowItem skeleton />, count: 8, tabs: 4 },
+  validation: { rowEm: ROW_EM, item: () => <RowItem skeleton />, count: 8, tabs: 4 },
 }
 
 /** The stages that have a loading frame: the results desk above, or the page-by-page one. */
@@ -42,15 +39,11 @@ export function ResultsSkeleton({ slug, hex }: { slug: string; hex: string }) {
   const { t } = useLingui()
   const shape = SHAPES[slug]
   if (!shape) return null
-  const layout = shape.layout
-  const rows = layout === "rows" || layout === "pairs"
   const list = (
     <ResultList
       items={null}
       skeletonCount={shape.count}
       keyOf={() => ""}
-      mode={rows ? "rows" : "grid"}
-      grid={shape.listGrid}
       rowEm={shape.rowEm}
       selectedKey={null}
       selectOnMove={false}
@@ -91,9 +84,9 @@ export function ResultsSkeleton({ slug, hex }: { slug: string; hex: string }) {
     </div>
   )
   const body =
-    <div className="grid h-full min-h-0 gap-3" style={{ gridTemplateColumns: deskColumns(layout) }}>
+    <div className="grid h-full min-h-0 gap-3" style={{ gridTemplateColumns: DESK_COLUMNS }}>
       <div className="relative min-h-0 min-w-0">{list}</div>
-      <div className={cn("min-h-0 min-w-0 pb-24", layout === "cards" && "min-[1200px]:pb-3.5")}>
+      <div className="min-h-0 min-w-0 pb-24">
         <div aria-hidden className="flex size-full flex-col gap-3 rounded-xl border bg-card p-4">
           <span className={cn("h-3 w-28", BAR, PULSE)} />
           <span className={cn("h-9 w-full rounded-lg bg-muted", PULSE)} />

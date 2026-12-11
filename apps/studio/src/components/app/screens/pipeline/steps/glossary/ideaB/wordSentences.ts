@@ -44,12 +44,12 @@ export function formsPattern(forms: readonly string[]): RegExp | null {
   }
 }
 
-function splitSentences(text: string, locale?: string): string[] {
+function sentenceSplitter(locale?: string): (text: string) => string[] {
   if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
     const segmenter = new Intl.Segmenter(locale, { granularity: "sentence" })
-    return Array.from(segmenter.segment(text), (part) => part.segment)
+    return (text) => Array.from(segmenter.segment(text), (part) => part.segment)
   }
-  return text.split(/(?<=[.!?…])\s+/u)
+  return (text) => text.split(/(?<=[.!?…])\s+/u)
 }
 
 /**
@@ -62,9 +62,10 @@ export function findWordSentences(texts: readonly BookText[], forms: readonly st
   if (!pattern) return { sentences: [], count: 0, pages: 0 }
   const sentences: WordSentence[] = []
   const pages = new Set<string>()
+  const splitSentences = sentenceSplitter(locale)
   let count = 0
   for (const piece of texts) {
-    for (const raw of splitSentences(piece.text, locale)) {
+    for (const raw of splitSentences(piece.text)) {
       const sentence = raw.replace(/\s+/gu, " ").trim()
       if (!sentence) continue
       const matches: Array<[number, number]> = []

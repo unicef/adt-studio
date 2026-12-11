@@ -9,7 +9,6 @@ import type { StepProps } from "../../shared/types"
 import { NoMatches } from "../../shared/list/NoMatches"
 import { PageByPageScreen } from "../../shared/pagebypage/PageByPageScreen"
 import { PageGroup } from "../../shared/pagebypage/PageGroup"
-import { PageGroupHeaderSkeleton } from "../../shared/pagebypage/PageByPageSkeleton"
 import { type PageListEntry } from "../../shared/pagebypage/PageList"
 import { PageThumb } from "../../shared/pagebypage/PageThumb"
 import { ResultsStatusRow } from "../../shared/results/ResultsStatusRow"
@@ -19,15 +18,14 @@ import { useReportSave } from "../../shared/results/SaveTick"
 import { PendingUploadCard } from "../PendingUploadCard"
 import type { SignLanguageModel } from "../useSignLanguageModel"
 import type { PendingUpload } from "../useVideoUploads"
+import { SignLanguageGroupsSkeleton } from "./SignLanguageGroupsSkeleton"
 import { useDeferredRemove } from "./useDeferredRemove"
-import { VideoCard, VideoCardSkeleton, type VideoCardActions } from "./VideoCard"
+import { VideoCard, type VideoCardActions } from "./VideoCard"
+import { VIDEO_GRID } from "./videoGrid"
 
 type SignFilter = "all" | "unplaced"
 
 const UNPLACED = "unplaced"
-
-// eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind classes, not UI text
-export const VIDEO_GRID = "grid grid-cols-1 items-start gap-4 @[560px]/pbp:grid-cols-2 @[820px]/pbp:grid-cols-3 @[1080px]/pbp:grid-cols-4"
 
 interface SignGroup {
   key: string
@@ -55,20 +53,6 @@ export interface SignLanguagePageByPageProps {
   onRetry: (id: string) => void
   onDismiss: (id: string) => void
   dialogs: ReactNode
-}
-
-/** The loading screen's groups: two page headers over rows of video card placeholders. */
-export function SignLanguageGroupsSkeleton() {
-  return Array.from({ length: 2 }, (_, index) => (
-    <div key={index} aria-hidden className="pb-6">
-      <PageGroupHeaderSkeleton />
-      <div className={VIDEO_GRID}>
-        {Array.from({ length: 4 }, (_, card) => (
-          <VideoCardSkeleton key={card} />
-        ))}
-      </div>
-    </div>
-  ))
 }
 
 /** "Not placed" in the page list and its group header: a dashed page with a video mark. */

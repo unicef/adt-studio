@@ -7,15 +7,14 @@ import { CaptionsGroupsSkeleton } from "../../captions/pagebypage/CaptionsPageGr
 import { EasyReadGroupsSkeleton } from "../../easy-read/pagebypage/EasyReadSkeleton"
 import { LanguagesGroupsSkeleton } from "../../translate/pagebypage/LanguagesSkeleton"
 import { ReadAloudGroupsSkeleton } from "../../speech/pagebypage/ReadAloudPageGroup"
-import { SignLanguageGroupsSkeleton } from "../../sign-language/pagebypage/SignLanguagePageByPage"
-import { QuizCardsSkeleton } from "../../quizzes/idea3/QuizCard"
+import { SignLanguageGroupsSkeleton } from "../../sign-language/pagebypage/SignLanguageGroupsSkeleton"
+import { QuizCardsSkeleton } from "../../quizzes/idea3/QuizCardsSkeleton"
 import { GlossaryBSkeleton } from "../../glossary/ideaB/GlossaryBLayout"
 import { ContentsSkeleton } from "../../toc/ideaA/ContentsSkeleton"
 import { ResultsFrame } from "../results/ResultsFrame"
 import { PageList } from "./PageList"
 import { LIST_COLUMNS, useRoomy } from "./useRoomy"
 
- 
 const BAR = "rounded bg-muted-foreground/20 dark:bg-muted-foreground/25"
 
 interface Shape {

@@ -35,7 +35,7 @@ describe("page motion stages", () => {
 })
 
 describe("picked chrome", () => {
-  it("is on for Extract only, never for Storyboard", () => {
+  it("is on for the picked stages (Extract, Sectioning, Quizzes…), never for Storyboard", () => {
     expect(hasPickedChrome("extract")).toBe(true)
     expect(hasPickedChrome("storyboard")).toBe(false)
     expect(hasPickedChrome("sectioning")).toBe(true)

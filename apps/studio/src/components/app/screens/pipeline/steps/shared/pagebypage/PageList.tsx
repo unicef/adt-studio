@@ -1,10 +1,10 @@
-import { memo, useEffect, useMemo, useRef, type ReactNode } from "react"
+import { memo, useEffect, useMemo, useRef, type MouseEventHandler, type ReactNode } from "react"
 import { PanelLeftClose, PanelLeftOpen, PenLine } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { LegendEdited, LegendMark, PageStatusMark, type PageStatus } from "./PageStatus"
-import { PAGE_STATUS_PRIORITY } from "./pageStatusPriority"
+import { legendStatuses } from "./legendStatuses"
 
 /** What each status mark means in the legend, per step ("Not all described"); waiting and now have defaults. */
 export type PageLegendLabels = Partial<Record<PageStatus, ReactNode>>
@@ -67,20 +67,22 @@ export const PageList = memo(function PageList({
   }, [active, folded])
   const legend = useMemo(() => {
     if (!entries) return null
-    const shown = new Set(entries.map((entry) => entry.status))
+    const shown = legendStatuses(entries)
+    if (shown.length === 0) return null
     const defaults: PageLegendLabels = { waiting: t`Waiting`, now: t`Working on it` }
-    const marks = PAGE_STATUS_PRIORITY.filter((status) => shown.has(status)).map((status) => (
-      <LegendMark key={status} status={status}>
-        {legendLabels?.[status] ?? defaults[status]}
-      </LegendMark>
-    ))
-    const edited = entries.some((entry) => entry.edited)
-    return marks.length > 0 || edited ? (
+    return (
       <>
-        {marks}
-        {edited && <LegendEdited />}
+        {shown.map((status) =>
+          status === "edited" ? (
+            <LegendEdited key={status} />
+          ) : (
+            <LegendMark key={status} status={status}>
+              {legendLabels?.[status] ?? defaults[status]}
+            </LegendMark>
+          ),
+        )}
       </>
-    ) : null
+    )
   }, [entries, legendLabels, t])
   const foldLabel = folded ? t`Show the page list` : t`Fold the page list`
   const foldButton = onFold && (
@@ -151,6 +153,8 @@ interface RowProps {
   on: boolean
   onGo: (key: string) => void
   editedLabel: string
+  /** Radix's `TooltipTrigger` hands its own click (closes the tooltip) down through the props. */
+  onClick?: MouseEventHandler<HTMLButtonElement>
 }
 
 const ROW_BASE = "relative w-full rounded-lg text-left transition-[background-color] duration-150 ease-out motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -169,14 +173,17 @@ function ActiveBar({ on }: { on: boolean }) {
 }
 
 /** A row of the open list: thumbnail, "Page 3" over "2 pictures", the pencil and the status mark. */
-const Row = memo(function Row({ entry, on, onGo, editedLabel, ...rest }: RowProps) {
+const Row = memo(function Row({ entry, on, onGo, editedLabel, onClick, ...rest }: RowProps) {
   return (
     <button
       {...rest}
       type="button"
       aria-current={on ? "location" : undefined}
       aria-label={entry.goLabel}
-      onClick={() => onGo(entry.key)}
+      onClick={(event) => {
+        onClick?.(event)
+        onGo(entry.key)
+      }}
       className={cn(ROW_BASE, "flex min-h-[68px] items-center gap-3 py-2 pr-2 pl-2.5", on ? ROW_ON : "hover:bg-muted")}
     >
       <ActiveBar on={on} />
@@ -194,14 +201,17 @@ const Row = memo(function Row({ entry, on, onGo, editedLabel, ...rest }: RowProp
 })
 
 /** A row of the folded rail: the mini page with its status badge on the corner, the number and the pencil. */
-const FoldedRow = memo(function FoldedRow({ entry, on, onGo, editedLabel, ...rest }: RowProps) {
+const FoldedRow = memo(function FoldedRow({ entry, on, onGo, editedLabel, onClick, ...rest }: RowProps) {
   return (
     <button
       {...rest}
       type="button"
       aria-current={on ? "location" : undefined}
       aria-label={entry.goLabel}
-      onClick={() => onGo(entry.key)}
+      onClick={(event) => {
+        onClick?.(event)
+        onGo(entry.key)
+      }}
       className={cn(ROW_BASE, "flex flex-col items-center gap-1 px-1 pt-2 pb-1.5", on ? ROW_ON : "hover:bg-muted")}
     >
       <ActiveBar on={on} />

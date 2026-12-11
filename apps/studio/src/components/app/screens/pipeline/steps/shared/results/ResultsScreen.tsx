@@ -1,122 +1,39 @@
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react"
-import { Trans, useLingui } from "@lingui/react/macro"
+import { useCallback, type ReactNode } from "react"
+import { useLingui } from "@lingui/react/macro"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { PluginRailEmpty } from "@/components/app/screens/pipeline/plugins/PluginRailEmpty"
-import { cn } from "@/lib/utils"
-import { ResultsPageRail, useEmbeddedRailWidth } from "@/components/app/screens/pipeline/rail/ResultsPageRail"
 import { StepShell } from "../StepShell"
 import type { StepProps } from "../types"
-import { usePageParam } from "../usePageParam"
-import { usePageDetailKeys } from "../usePageDetailKeys"
-import { usePrefetchAdjacentPages } from "../usePrefetchAdjacentPages"
 import { ResultsFrame } from "./ResultsFrame"
 import { ResultsHeader } from "./ResultsHeader"
 import { ResultsStatusRow } from "./ResultsStatusRow"
-import { GoToPage, ResultsToolbar, ToolbarCount } from "./ResultsToolbar"
+import { ResultsToolbar, ToolbarCount } from "./ResultsToolbar"
 import { ResultList } from "./ResultList"
-import { SaveStatusProvider, useReportSave } from "./SaveTick"
+import { SaveStatusProvider } from "./SaveTick"
 import { useResultSelection } from "./useResultSelection"
 import type { StageResultsDef } from "./types"
-import { deskColumns } from "./layout"
+import { DESK_COLUMNS } from "./layout"
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind classes, not UI text
 const FULL_BODY = "px-0 [&>div]:h-full [&>div]:w-full"
 
-function ReportSave({ def }: { def: StageResultsDef<unknown> }) {
-  useReportSave(def.save ?? null)
-  return null
-}
-
 /**
- * A stage's results screen (the Review desk): a list with the selected item's pane beside it, in the shared frame,
- * status row, toolbar, save tick and inspector (results design §3, §4).
+ * A stage's results screen (the Review desk): a list of rows with the selected item's pane beside it, in the
+ * shared frame, status row and toolbar (results design §3, §4).
  */
 export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def: StageResultsDef<T> }) {
   const { t } = useLingui()
-  const railWidth = useEmbeddedRailWidth()
   const { label, plugin, pages, frame } = stepProps
-  const { pageParam, openPage, stepPage, closeDetail } = usePageParam(label, plugin.slug)
   const items = def.items
-  const keys = useMemo(() => (items ?? []).map(def.keyOf), [items, def])
+  const keys = (items ?? []).map(def.keyOf)
   const selection = useResultSelection(label, plugin.slug, keys)
   const selected = items?.find((item) => def.keyOf(item) === selection.selectedKey) ?? null
-
-  // The page view: the rail lists the pages, ← → step, Esc goes back (focus returns to the card).
-  const railPages = def.railPages ?? []
-  const pageIndex = pageParam ? railPages.findIndex((page) => page.pageId === pageParam) : -1
-  const prevId = pageIndex > 0 ? railPages[pageIndex - 1].pageId : null
-  const nextId = pageIndex >= 0 && pageIndex < railPages.length - 1 ? railPages[pageIndex + 1].pageId : null
-  const pageView = !!pageParam && !!def.inspector
-  usePageDetailKeys({ enabled: pageView, prevPageId: prevId, nextPageId: nextId, onStep: stepPage, onClose: closeDetail })
-  usePrefetchAdjacentPages(label, prevId, nextId)
-  // RV03: leaving the page view (Esc, All pages, the breadcrumb) selects the item on the page that was open —
-  // not the one the view was opened from — writes it to ?sel= and puts the focus on its card.
-  const backTo = useRef<string | null>(null)
-  const lastPage = useRef<string | null>(null)
-  if (pageParam) lastPage.current = pageParam
-  useEffect(() => {
-    if (pageParam) {
-      backTo.current = selection.selectedKey
-      return
-    }
-    const openedFrom = backTo.current
-    const page = lastPage.current
-    if (!openedFrom && !page) return
-    backTo.current = null
-    lastPage.current = null
-    const onPage = page && def.pageOf ? items?.find((item) => def.pageOf?.(item) === page) : undefined
-    const key = onPage ? def.keyOf(onPage) : openedFrom
-    if (!key) return
-    if (key !== selection.selectedKey) selection.select(key)
-    let tries = 0
-    const focus = () => {
-      const card = document.querySelector<HTMLElement>(`[data-result-key="${CSS.escape(key)}"]`)
-      if (card) {
-        card.scrollIntoView({ block: "nearest" })
-        card.focus({ preventScroll: true })
-      } else if (tries++ < 10) requestAnimationFrame(focus)
-    }
-    requestAnimationFrame(focus)
-  }, [pageParam]) // on open / close only
-
-  const selectedPage = selected && def.pageOf ? def.pageOf(selected) : null
-  const openSelectedPage = useCallback(
-    (key: string) => {
-      const item = items?.find((candidate) => def.keyOf(candidate) === key)
-      const pageId = item && def.pageOf ? def.pageOf(item) : null
-      if (pageId && def.inspector) openPage(pageId)
-    },
-    [items, def, openPage],
-  )
-  // Show the item on a page: the page view steps to the page; the list selects it.
-  const goTo = useCallback(
-    (pageId: string) => {
-      if (pageParam) {
-        stepPage(pageId)
-        return
-      }
-      const item = items?.find((candidate) => def.pageOf?.(candidate) === pageId)
-      if (item) selection.select(def.keyOf(item))
-    },
-    [pageParam, stepPage, items, def, selection],
-  )
 
   const focusPane = useCallback(() => {
     requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-results-pane] input, [data-results-pane] textarea, [data-results-pane] button")?.focus())
   }, [])
 
-  const pageNumberOf = (pageId: string) => railPages.find((page) => page.pageId === pageId)?.pageNumber ?? pages.find((page) => page.pageId === pageId)?.pageNumber ?? 0
-  const header = (
-    <ResultsHeader
-      slug={plugin.slug}
-      title={pageView && pageParam ? <Trans>Page {pageNumberOf(pageParam)}</Trans> : def.title}
-      count={pageView ? undefined : def.count}
-      help={def.help}
-      search={def.search}
-      actions={def.actions}
-      onAllPages={pageView ? closeDetail : undefined}
-    />
-  )
+  const header = <ResultsHeader slug={plugin.slug} title={def.title} count={def.count} help={def.help} search={def.search} actions={def.actions} />
   const status = (
     <ResultsStatusRow
       label={label}
@@ -131,21 +48,12 @@ export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def
       streams={def.status.streams}
     />
   )
-  const toolbar = pageView ? (
-    <ResultsToolbar
-      right={
-        <ToolbarCount>
-          {t`${pageIndex + 1} of ${railPages.length}`}
-        </ToolbarCount>
-      }
-    />
-  ) : (
+  const toolbar = (
     <ResultsToolbar
       left={def.toolbarLeft}
       right={
         <>
           {def.toolbarRight}
-          {def.goToPage && <GoToPage pages={def.goToPage.pages} onJump={def.goToPage.onJump ?? ((page) => goTo(page.pageId))} scope={def.goToPage.scope} onClearScope={def.goToPage.onClearScope} />}
           {def.toolbarCount && <ToolbarCount>{def.toolbarCount}</ToolbarCount>}
         </>
       }
@@ -153,86 +61,35 @@ export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def
   )
 
   const empty = items !== null && items.length === 0 && def.noMatches
-  const rowMode = def.layout === "rows" || def.layout === "pairs"
   const list = empty ? (
-      <div className="absolute inset-0 overflow-y-auto pb-24">{def.noMatches}</div>
-    ) : (
-      <ResultList
-        items={items}
-        skeletonCount={def.skeletonCount}
-        keyOf={def.keyOf}
-        mode={rowMode ? "rows" : "grid"}
-        grid={def.listGrid}
-        rowEm={def.rowEm}
-        selectedKey={selection.selectedKey}
-        selectOnMove
-        onSelect={selection.select}
-        onActivate={focusPane}
-        onOpen={def.inspector && def.pageOf ? openSelectedPage : undefined}
-        onRemove={def.onRemove}
-        renderItem={(item, state) => def.renderItem(item, { selected: state.selected })}
-        renderSkeleton={def.renderSkeleton}
-        ariaLabel={def.ariaLabel}
-        endLine={def.endLine}
-      />
-    )
+    <div className="absolute inset-0 overflow-y-auto pb-24">{def.noMatches}</div>
+  ) : (
+    <ResultList
+      items={items}
+      skeletonCount={def.skeletonCount}
+      keyOf={def.keyOf}
+      rowEm={def.rowEm}
+      selectedKey={selection.selectedKey}
+      selectOnMove
+      onSelect={selection.select}
+      onActivate={focusPane}
+      renderItem={(item, state) => def.renderItem(item, { selected: state.selected })}
+      renderSkeleton={def.renderSkeleton}
+      ariaLabel={def.ariaLabel}
+    />
+  )
 
-  let content: ReactNode
-  if (pageView && pageParam && def.inspector) {
-    // The one rail in its embedded form (left-rail design §1); the header's search drives it.
-    content =
-      <div className="grid h-full min-h-0 gap-3 pb-3.5" style={{ gridTemplateColumns: `${railWidth}px minmax(0,1fr)` }}>
-        <div className="relative min-h-0">
-          <ResultsPageRail
-            label={label}
-            slug={plugin.slug}
-            title={def.ariaLabel}
-            hex={def.hex}
-            pages={railPages}
-            current={pageParam}
-            onOpen={stepPage}
-            onBack={closeDetail}
-            query={def.search?.value}
-            onClearQuery={def.search ? () => def.search?.onChange("") : undefined}
-            railEntry={def.railEntry}
-          />
-        </div>
-        <div className="min-h-0 min-w-0">
-          {def.inspector(pageParam, "full", { onPrev: prevId ? () => stepPage(prevId) : null, onNext: nextId ? () => stepPage(nextId) : null, goTo })}
-        </div>
+  // RV06: the columns never depend on the item count (the boot skeleton can't know it, so a count-based width
+  // moved the list once the data arrived).
+  const pane: ReactNode = selected ? def.renderPane(selected) : items === null ? <PaneSkeleton /> : null
+  const content = (
+    <div className="grid h-full min-h-0 gap-3" style={{ gridTemplateColumns: DESK_COLUMNS }}>
+      <div className="relative min-h-0 min-w-0">{list}</div>
+      <div data-results-pane="" role="region" aria-label={t`Selected item`} className="min-h-0 min-w-0 pb-24">
+        {pane}
       </div>
-  } else {
-    // RV06: the columns never depend on the item count (the boot skeleton can't know it, so a count-based width
-    // moved the list once the data arrived). Short lists fill a big screen through the pane (the page beside it).
-    const columns = deskColumns(def.layout)
-    const pane = selected
-      ? def.renderPane
-        ? def.renderPane(selected)
-        : selectedPage && def.inspector
-          ? def.inspector(selectedPage, "peek", {
-              onPrev: null,
-              onNext: null,
-              onOpenPage: () => openPage(selectedPage),
-              goTo,
-            })
-          : null
-      : items === null
-        ? <PaneSkeleton />
-        : null
-    content = (
-      <div className="grid h-full min-h-0 gap-3" style={{ gridTemplateColumns: columns }}>
-        <div className="relative min-h-0 min-w-0">{list}</div>
-        <div
-          data-results-pane=""
-          role="region"
-          aria-label={t`Selected item`}
-          className={cn("min-h-0 min-w-0 pb-24", def.layout === "cards" && "min-[1200px]:pb-3.5")}
-        >
-          {pane}
-        </div>
-      </div>
-    )
-  }
+    </div>
+  )
 
   return (
     <StepShell
@@ -243,17 +100,15 @@ export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def
       rail={<PluginRailEmpty hex={plugin.hex} title={getStageLabelI18n(plugin.slug)} pageCount={pages.length} sectionCount={frame.sectionCount} />}
     >
       <SaveStatusProvider>
-        <ReportSave def={def as StageResultsDef<unknown>} />
         <ResultsFrame hex={def.hex} header={header} status={status} toolbar={toolbar}>
           {content}
         </ResultsFrame>
-        {def.extra}
       </SaveStatusProvider>
     </StepShell>
   )
 }
 
-/** Pane placeholder for a row stage while nothing is selected or the list is loading. */
+/** Pane placeholder while nothing is selected or the list is loading. */
 export function PaneSkeleton() {
   return (
     <div aria-hidden className="flex size-full flex-col gap-3 rounded-xl border bg-card p-4">

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
-import { resultsFontSize } from "./fitCols"
+import { resultsFontSize } from "./resultsFontSize"
 
 /**
  * The results frame (results design §2.1): header 36 · status 52 · toolbar 40 · content, 12 px apart, fixed

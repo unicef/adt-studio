@@ -73,11 +73,11 @@ export function motionDir(from: string | null, to: string | null, pages: readonl
  */
 export function usePageMotion(slug: string, pages: readonly NumberedPage[]) {
   const variant = useVariant("pagemotion")
-  const motion: PageMotion = PAGE_MOTION_SLUGS.has(slug) ? variant : "today"
+  const motion: PageMotion = hasPageMotion(slug) ? variant : "today"
   useEffect(() => clearPageMotion, [])
   const mark = useCallback(
     (from: string | null, to: string | null): PageMotion => {
-      if (!PAGE_MOTION_SLUGS.has(slug)) return "today"
+      if (!hasPageMotion(slug)) return "today"
       markPageMotion(motion, motionDir(from, to, pages))
       return motion
     },

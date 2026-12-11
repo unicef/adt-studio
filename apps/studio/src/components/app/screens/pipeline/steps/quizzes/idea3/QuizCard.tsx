@@ -16,6 +16,10 @@ export function withoutMarkEmoji(text: string): string {
   return text.replace(/^\s*(?:\u2705|\u274C|\u2714|\u2716|\u2713|\u2717)[\uFE0E\uFE0F]?\s*/u, "")
 }
 
+const MARKER = "mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border-[1.5px]"
+const MARKER_ON = "border-[color:var(--chrome-hex)] bg-[color:var(--chrome-hex)]"
+const MARKER_OFF = "border-muted-foreground/50 bg-card"
+
 /** The fields Cancel puts back. */
 type Snapshot = Pick<QuizRow, "question" | "options" | "answerIndex">
 
@@ -43,19 +47,25 @@ function Answer({
       )}
     >
       <div className="flex items-start gap-2">
-        <button
-          type="button"
-          role="radio"
-          aria-checked={correct}
-          aria-label={t`Correct answer: ${option.text}`}
-          disabled={!editing || ctx.locked}
-          onClick={() => ctx.onQuiz(quiz.quizId, { answerIndex: index })}
-          className={cn(
-            "mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default",
-            correct ? "border-[color:var(--chrome-hex)] bg-[color:var(--chrome-hex)]" : "border-muted-foreground/50 bg-card",
-            editing && !correct && "hover:border-[color:var(--chrome-hex)]",
-          )}
-        />
+        {editing ? (
+          <button
+            type="button"
+            role="radio"
+            aria-checked={correct}
+            aria-label={t`Correct answer: ${option.text}`}
+            disabled={ctx.locked}
+            onClick={() => ctx.onQuiz(quiz.quizId, { answerIndex: index })}
+            className={cn(MARKER, correct ? MARKER_ON : MARKER_OFF, "hover:border-[color:var(--chrome-hex)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default")}
+          />
+        ) : (
+          <span className={cn(MARKER, correct ? MARKER_ON : MARKER_OFF)}>
+            {correct && (
+              <span className="sr-only">
+                <Trans>Correct answer</Trans>
+              </span>
+            )}
+          </span>
+        )}
         {editing ? (
           <DraftField value={option.text} disabled={ctx.locked} ariaLabel={t`Answer ${index + 1}`} onCommit={(text) => ctx.onOption(quiz.quizId, index, { text })} />
         ) : (
@@ -225,7 +235,7 @@ export const QuizCard = memo(function QuizCard({ quiz, position, ctx }: { quiz: 
 export function RemovedQuizRow({ quiz, position, onUndo, locked }: { quiz: QuizRow; position: number; onUndo: () => void; locked: boolean }) {
   const { t } = useLingui()
   return (
-    <div data-page-anchor={quiz.quizId} className="mb-4 flex min-h-14 items-center gap-3 rounded-2xl border border-dashed bg-muted/40 px-5 text-[12.5px]">
+    <div className="mb-4 flex min-h-14 items-center gap-3 rounded-2xl border border-dashed bg-muted/40 px-5 text-[12.5px]">
       <span className="shrink-0 font-semibold text-muted-foreground">{t`Q${position} removed`}</span>
       <span className="min-w-0 flex-1 truncate text-muted-foreground line-through">{quiz.question}</span>
       <span className="shrink-0 text-muted-foreground @max-[760px]/pbp:hidden">
@@ -234,31 +244,6 @@ export function RemovedQuizRow({ quiz, position, onUndo, locked }: { quiz: QuizR
       <button type="button" disabled={locked} onClick={onUndo} className={CARD_BUTTON}>
         <Trans>Undo</Trans>
       </button>
-    </div>
-  )
-}
-
-/** Quiz cards before the quizzes load (same boxes as `QuizCard`). */
-export function QuizCardsSkeleton() {
-  return (
-    <div aria-hidden>
-      {Array.from({ length: 3 }, (_, card) => (
-        <div key={card} className="mb-4 grid grid-cols-[120px_minmax(0,1fr)] gap-5 rounded-2xl border bg-card p-5 @max-[760px]/pbp:grid-cols-1">
-          <div className="flex flex-col gap-2">
-            <span className="h-2.5 w-20 rounded bg-muted" />
-            <span className="h-[118px] w-[88px] rounded-[3px] bg-muted motion-safe:animate-[pulse_1.2s_ease-in-out_infinite]" />
-          </div>
-          <div className="flex flex-col gap-3">
-            <span className="h-8 w-10 rounded bg-muted" />
-            <span className="h-4 w-3/4 rounded bg-muted-foreground/15" />
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-2.5">
-              {Array.from({ length: 3 }, (_, answer) => (
-                <span key={answer} className="h-20 rounded-xl border bg-card" />
-              ))}
-            </div>
-          </div>
-        </div>
-      ))}
     </div>
   )
 }

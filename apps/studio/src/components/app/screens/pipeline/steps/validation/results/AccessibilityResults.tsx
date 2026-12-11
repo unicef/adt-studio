@@ -159,7 +159,6 @@ export function AccessibilityResults({ stepProps, assessment, loading, activity,
   const def: StageResultsDef<Finding> = {
     slug: plugin.slug,
     hex: plugin.hex,
-    layout: "rows",
     title: getStageLabelI18n("validation"),
     count: t`${plural(findings.length, { one: "# finding", other: "# findings" })}`,
     help: {

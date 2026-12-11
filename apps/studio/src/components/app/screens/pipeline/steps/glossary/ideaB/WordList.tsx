@@ -15,6 +15,7 @@ function WordRow({
   origin,
   count,
   selected,
+  tabbable,
   onSelect,
   onKeyDown,
 }: {
@@ -22,6 +23,8 @@ function WordRow({
   origin: WordOrigin
   count: number | undefined
   selected: boolean
+  /** The one tab stop of the list (roving tabindex). */
+  tabbable: boolean
   onSelect: () => void
   onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void
 }) {
@@ -29,7 +32,7 @@ function WordRow({
   const hidden = row.pruned === true
   return (
     <li className="border-b last:border-b-0 has-[button[aria-current=true]]:border-transparent [&:has(+li_button[aria-current=true])]:border-transparent">
-      <button type="button" data-word-key={row._key} aria-current={selected} onClick={onSelect} onKeyDown={onKeyDown} className={cn(ROW, selected ? "bg-muted" : "hover:bg-muted/50")}>
+      <button type="button" data-word-key={row._key} aria-current={selected} tabIndex={tabbable ? 0 : -1} onClick={onSelect} onKeyDown={onKeyDown} className={cn(ROW, selected ? "bg-muted" : "hover:bg-muted/50")}>
         <span className={cn("shrink-0 font-serif text-[15.5px] font-semibold", hidden ? "text-muted-foreground/70" : "text-foreground")}>{row.word}</span>
         {origin === "edited" && !hidden && <PenLine aria-label={t`Edited by you`} className="size-3.5 shrink-0 text-muted-foreground" />}
         {origin === "added" && !hidden && <Plus aria-label={t`Added by you`} className="size-3.5 shrink-0 text-muted-foreground" />}
@@ -71,6 +74,8 @@ export function WordList({
     if (!selectedKey) return
     listRef.current?.querySelector<HTMLElement>(`[data-word-key="${CSS.escape(selectedKey)}"]`)?.scrollIntoView({ block: "nearest" })
   }, [selectedKey])
+  // One tab stop: the selected row, else the first.
+  const tabKey = rows.some((row) => row._key === selectedKey) ? selectedKey : (rows[0]?._key ?? null)
   const move = (index: number, event: KeyboardEvent<HTMLButtonElement>) => {
     const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0
     if (!step) return
@@ -89,6 +94,7 @@ export function WordList({
           origin={originOf(row)}
           count={countOf(row)}
           selected={row._key === selectedKey}
+          tabbable={row._key === tabKey}
           onSelect={() => onSelect(row._key)}
           onKeyDown={(event) => move(index, event)}
         />

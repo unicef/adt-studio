@@ -36,7 +36,16 @@ export interface OutlineRowProps {
   selectTitle?: boolean
 }
 
-function SaveLine({ saved, saving, failed, onRetry, onUndo }: Pick<OutlineRowProps, "saved" | "saving" | "failed" | "onRetry" | "onUndo">) {
+/** The save state, in a polite live region that stays mounted so "Saving…" / "Saved" / "Not saved" are announced. */
+function SaveLine(props: Pick<OutlineRowProps, "saved" | "saving" | "failed" | "onRetry" | "onUndo">) {
+  return (
+    <span aria-live="polite" className="contents">
+      <SaveState {...props} />
+    </span>
+  )
+}
+
+function SaveState({ saved, saving, failed, onRetry, onUndo }: Pick<OutlineRowProps, "saved" | "saving" | "failed" | "onRetry" | "onUndo">) {
   if (failed)
     return (
       <span className="flex items-center gap-1.5 text-[12px] whitespace-nowrap">

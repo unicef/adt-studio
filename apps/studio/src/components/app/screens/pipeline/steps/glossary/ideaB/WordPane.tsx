@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { Ellipsis, EyeOff, ImagePlus, RotateCcw, SmilePlus, Trash2, Undo2 } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { BASE_URL, type SignLanguageVideo } from "@/api/client"
@@ -68,7 +68,7 @@ export function WordPane(props: WordPaneProps) {
   const { t } = useLingui()
   const [pickPicture, setPickPicture] = useState(false)
   const hidden = row.pruned === true
-  const forms = [row.word, ...row.variations]
+  const forms = useMemo(() => [row.word, ...row.variations], [row.word, row.variations])
   return (
     <article aria-label={row.word} className="flex flex-col gap-5">
       {hidden && (
