@@ -7,6 +7,7 @@ import type { FilterChipsProps } from "./FilterChips"
 import { OneRowShell } from "./OneRowShell"
 import { PageList, type PageLegendLabels, type PageListEntry } from "./PageList"
 import { useScrollSpy } from "./useScrollSpy"
+import { usePageLink } from "./pageLink"
 import { LIST_COLUMNS, useRoomy } from "./useRoomy"
 
 export interface PageByPageDef<T extends string = string> {
@@ -48,6 +49,8 @@ export interface PageByPageDef<T extends string = string> {
   onOverlayGo?: (key: string) => void
   /** Dialogs and other portals of the step. */
   extra?: ReactNode
+  /** False when the list's keys are not pages (Quizzes): a page link (`?page=`) is then only dropped. */
+  pageLinks?: boolean
 }
 
 export interface PageByPageApi {
@@ -75,6 +78,8 @@ export function PageByPageScreen<T extends string>({
   const keys = useMemo(() => (def.entries ?? []).map((entry) => entry.key), [def.entries])
   const spy = useScrollSpy(scroller, keys)
   const go = spy.go
+  // A page link (a failed page, a link from another screen) scrolls to that page; the address then drops it.
+  usePageLink(def.entries ? keys : null, go, def.pageLinks !== false)
   useLayoutEffect(() => {
     if (apiRef) apiRef.current = { go }
   }, [apiRef, go])

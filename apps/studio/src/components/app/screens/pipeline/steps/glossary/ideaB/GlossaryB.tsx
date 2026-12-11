@@ -25,6 +25,7 @@ import type { GlossaryRow } from "../glossaryRows"
 import type { GlossaryEdits } from "../useGlossaryEdits"
 import type { TermOccurrence } from "@/components/pipeline/stages/glossary/lib/occurrences"
 import { useBookTexts } from "./useBookTexts"
+import { usePageLink } from "../../shared/pagebypage/pageLink"
 import { chipCounts, visibleWords, type WordChip } from "./visibleWords"
 import { WordList, WordListSkeleton } from "./WordList"
 import { GlossaryBLayout, WordPaneSkeleton } from "./GlossaryBLayout"
@@ -55,6 +56,8 @@ export function GlossaryB({
 }) {
   const { label, plugin } = stepProps
   const { t } = useLingui()
+  // Glossary has no page view: a page link is dropped so the header doesn't name a page it isn't showing.
+  usePageLink(null, null, false)
   const rows = edits.items
   const live = doc?.live === true
   const [search, setSearch] = useState("")

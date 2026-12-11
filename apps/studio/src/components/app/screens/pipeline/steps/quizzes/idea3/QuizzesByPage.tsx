@@ -134,6 +134,8 @@ export function QuizzesByPage({
     <PageByPageScreen
       stepProps={stepProps}
       def={{
+        // The list is of quizzes, not pages, and where a page link should land is not decided: it is only dropped.
+        pageLinks: false,
         title: getStageLabelI18n("quizzes"),
         count: loading ? undefined : t`${plural(total, { one: "# question", other: "# questions" })} · ${plural(every, { one: "one after every page", other: "one every # pages" })}`,
         help: {
