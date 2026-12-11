@@ -1061,6 +1061,18 @@ body:has([data-pipeline-dock="shown"]) [data-sonner-toaster][data-y-position="bo
   animation: none;
   opacity: 0;
 }
+/* The dev lab toolbar (dev builds only) stays solid through the fade instead of being cut out and popping back. */
+:root[data-stage-switch] [data-lab-toolbar] {
+  view-transition-name: lab-toolbar;
+}
+:root[data-stage-switch]::view-transition-group(lab-toolbar),
+:root[data-stage-switch]::view-transition-new(lab-toolbar) {
+  animation: none;
+}
+:root[data-stage-switch]::view-transition-old(lab-toolbar) {
+  animation: none;
+  opacity: 0;
+}
 /* The dock and its handle are the same on both sides: shown solid, never faded through half opacity. */
 :root[data-stage-switch]::view-transition-old(step-dock),
 :root[data-stage-switch]::view-transition-old(step-dock-handle) {
