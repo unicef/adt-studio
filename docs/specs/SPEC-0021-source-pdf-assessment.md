@@ -5,10 +5,10 @@ status: in-progress
 owner: "@gbergengruen"
 approvers: ["@ksokolovic"] # maintainer + product sign-off, 2026-11-17 (#1017 comment 6946992457)
 issues: ["#1016", "#1008", "#1012", "#901", "#676", "#985", "#326", "#749", "#957"]
-prs: ["#1009", "#1013", "#1141", "#1015", "#1281"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract)
+prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1337"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1337 is PR 2a (the rule skeleton, the first rules and freshness)
 adr: ""
 created: 2026-10-27
-updated: 2026-12-07
+updated: 2026-12-09
 ---
 
 **After the `extract` step, every book gets one persisted, deterministic, LLM-free
@@ -1562,7 +1562,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   `{ version: null, assessment: null, freshness: null }` for a book without one, and
   `PageSummary.sourceFindings` equals the node's per-page rollup; after the spreads re-apply
   route runs, a new node version exists and its untouched pages keep their previous `signals`.
-- [ ] AC-13: `assessSource` run twice on identical input (including `generatedAt`) yields
+- [x] AC-13: `assessSource` run twice on identical input (including `generatedAt`) yields
   deep-equal output, and
   `packages/pipeline/src/source-assessment.ts` imports nothing from `@adt/llm`.
 - [ ] AC-14: The Source quality panel renders one row per finding with translated title,
