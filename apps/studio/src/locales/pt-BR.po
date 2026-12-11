@@ -5654,8 +5654,8 @@ msgstr "Verificações a ignorar"
 msgid "choice"
 msgstr "escolha"
 
-msgid "Choices are saved for next time"
-msgstr ""
+#~ msgid "Choices are saved for next time"
+#~ msgstr ""
 
 msgid "Choose a beta release to install."
 msgstr "Escolha uma versão beta para instalar."
@@ -24402,6 +24402,9 @@ msgstr ""
 
 #~ msgid "Your checks are remembered on this computer."
 #~ msgstr ""
+
+msgid "Your choices are remembered when you export"
+msgstr "Suas escolhas ficam guardadas quando você exporta"
 
 msgid "Your content"
 msgstr ""

@@ -5654,8 +5654,8 @@ msgstr "Checks to skip"
 msgid "choice"
 msgstr "choice"
 
-msgid "Choices are saved for next time"
-msgstr "Choices are saved for next time"
+#~ msgid "Choices are saved for next time"
+#~ msgstr "Choices are saved for next time"
 
 msgid "Choose a beta release to install."
 msgstr "Choose a beta release to install."
@@ -24402,6 +24402,9 @@ msgstr "Your changes waiting on this page are saved with it."
 
 #~ msgid "Your checks are remembered on this computer."
 #~ msgstr "Your checks are remembered on this computer."
+
+msgid "Your choices are remembered when you export"
+msgstr "Your choices are remembered when you export"
 
 msgid "Your content"
 msgstr "Your content"

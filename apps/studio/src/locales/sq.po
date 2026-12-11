@@ -5656,8 +5656,8 @@ msgstr "Kontrollet për t'u kapërcyer"
 msgid "choice"
 msgstr "zgjedhje"
 
-msgid "Choices are saved for next time"
-msgstr ""
+#~ msgid "Choices are saved for next time"
+#~ msgstr ""
 
 msgid "Choose a beta release to install."
 msgstr "Zgjidhni një version beta për ta instaluar."
@@ -24404,6 +24404,9 @@ msgstr ""
 
 #~ msgid "Your checks are remembered on this computer."
 #~ msgstr ""
+
+msgid "Your choices are remembered when you export"
+msgstr "Zgjedhjet tuaja ruhen kur eksportoni"
 
 msgid "Your content"
 msgstr ""

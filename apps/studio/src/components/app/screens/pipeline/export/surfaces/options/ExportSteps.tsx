@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { Trans } from "@lingui/react/macro"
-import { ArrowLeft, ArrowRight, CircleCheck } from "lucide-react"
+import { ArrowLeft, ArrowRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { AccentButton, ExportGoButton, useExportBook, useFormatMeta } from "../ExportParts"
 import { AccessMeter } from "./AccessMeter"
@@ -122,20 +122,19 @@ export function ExportSteps({ flow, label, onClose }: { flow: ExportFlow; label:
         <div className="flex h-[68px] shrink-0 items-center gap-2 border-t px-5">
           <span className="mr-auto flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
             {failed ? (
-              <span className="truncate text-red-700 dark:text-red-300">{failed}</span>
+              <span title={failed} className="line-clamp-2 leading-snug text-red-700 dark:text-red-300">
+                {failed}
+              </span>
             ) : (
-              <>
-                <CircleCheck className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                <span className="truncate">
-                  <Trans>Choices are saved for next time</Trans>
-                </span>
-              </>
+              <span className="truncate">
+                <Trans>Your choices are remembered when you export</Trans>
+              </span>
             )}
           </span>
           <button
             type="button"
             onClick={steps.isFirst ? onClose : steps.back}
-            className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-colors hover:bg-muted"
+            className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-(--accent-solid)/50 transition-colors hover:bg-muted"
           >
             {steps.isFirst ? (
               <Trans>Cancel</Trans>
