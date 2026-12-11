@@ -35,6 +35,39 @@ export function poolThumbnail(url: string): void {
     .catch(() => made.delete(url))
 }
 
+/**
+ * A picture already loaded by an `Image` of its own (a preload): that element becomes the pooled one, decoded in the
+ * background, instead of loading the picture a second time.
+ */
+export function adoptThumbnail(url: string, image: HTMLImageElement): Promise<void> {
+  if (!url || made.has(url)) return Promise.resolve()
+  made.add(url)
+  return image
+    .decode()
+    .then(() => {
+      available.set(url, image)
+      trim()
+    })
+    .catch(() => {
+      made.delete(url)
+    })
+}
+
+/** The largest pooled picture whose URL passes `test` (the URL with the biggest `width=`), if any. */
+export function findPooledThumbnail(test: (url: string) => boolean): string | null {
+  let best: string | null = null
+  let bestWidth = -1
+  for (const url of made) {
+    if (!test(url)) continue
+    const width = Number(/[?&]width=(\d+)/.exec(url)?.[1] ?? 0)
+    if (width > bestWidth) {
+      best = url
+      bestWidth = width
+    }
+  }
+  return best
+}
+
 /** Whether this picture has a pooled element (free now, or used by a screen that may be giving it back). */
 export function hasPooledThumbnail(url: string): boolean {
   return made.has(url)

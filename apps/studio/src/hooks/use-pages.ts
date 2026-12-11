@@ -1,3 +1,4 @@
+import { adoptThumbnail } from "@/components/app/screens/pipeline/shared/page-thumbnail/thumbnailPool"
 import { queryOptions, useQuery } from "@tanstack/react-query"
 import { api, getSectionScreenshotUrl } from "@/api/client"
 import { rememberPageRatios } from "@/components/app/screens/pipeline/shared/usePageAspect"
@@ -57,10 +58,38 @@ export interface SectionScreenshot {
   height: number
 }
 
+// The server draws screenshots one at a time, so more than two requests in flight only wait there, and they hold the
+// browser's six connections to the server: a page opened with its rail (the Storyboard after a reload) then waited
+// for every rail screenshot before its own document, styles and picture could load.
+const SCREENSHOTS_IN_FLIGHT = 2
+let screenshotsInFlight = 0
+const screenshotQueue: Array<() => void> = []
+
+/** Frees a slot: the next waiting screenshot takes it over. */
+function nextScreenshot() {
+  const next = screenshotQueue.shift()
+  if (next) next()
+  else screenshotsInFlight -= 1
+}
+
 function preloadImage(src: string): Promise<SectionScreenshot> {
+  return new Promise<void>((start) => {
+    if (screenshotsInFlight < SCREENSHOTS_IN_FLIGHT) {
+      screenshotsInFlight += 1
+      start()
+    } else screenshotQueue.push(start)
+  }).then(() => loadImage(src).finally(nextScreenshot))
+}
+
+function loadImage(src: string): Promise<SectionScreenshot> {
   return new Promise((resolve, reject) => {
     const img = new Image()
-    img.onload = () => resolve({ src, width: img.naturalWidth, height: img.naturalHeight })
+    img.onload = () => {
+      // The loaded element is kept decoded for the <img> that shows it (`KeptImage`): no second request, and the next
+      // screen with the same picture (the Storyboard rail after a stage change) paints it in its first frame.
+      const done = () => resolve({ src, width: img.naturalWidth, height: img.naturalHeight })
+      adoptThumbnail(img.currentSrc || img.src, img).then(done, done)
+    }
     img.onerror = () => reject(new Error(`Screenshot unavailable: ${src}`))
     img.src = src
   })

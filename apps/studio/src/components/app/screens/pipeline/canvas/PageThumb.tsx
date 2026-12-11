@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { Loader2 } from "lucide-react"
 import { useSectionScreenshot } from "@/hooks/use-pages"
 import { cn } from "@/lib/utils"
+import { KeptImage } from "@/components/app/ui/KeptImage"
+import { hasPooledThumbnail } from "@/components/app/screens/pipeline/shared/page-thumbnail/thumbnailPool"
 import { ThumbSkeleton } from "./PageSkeleton"
 import { PageThumbnailImage } from "@/components/app/screens/pipeline/shared/page-thumbnail/PageThumbnailImage"
 import { useRenderedWidth } from "@/components/app/screens/pipeline/shared/page-thumbnail/useRenderedWidth"
@@ -93,13 +95,7 @@ export function PageThumb({
         ) : (
           <ThumbSkeleton className="absolute inset-0" />
         )}
-        {shot && (
-          <img
-            src={shot.src}
-            alt=""
-            className="absolute inset-0 size-full bg-white object-cover object-top animate-in fade-in-0 duration-300 motion-reduce:animate-none"
-          />
-        )}
+        {shot && <ShotImage src={shot.src} className="absolute inset-0 size-full bg-white object-cover object-top" fade="duration-300 animate-in fade-in-0 motion-reduce:animate-none" />}
         {pending && (
           <div className="absolute inset-0 grid place-items-center bg-black/30">
             <Loader2 className="size-4 animate-spin text-white" />
@@ -119,11 +115,7 @@ export function PageThumb({
       style={style}
     >
       {!needsPdf && screenshot.data ? (
-        <img
-          src={screenshot.data.src}
-          alt=""
-          className="size-full object-cover object-top duration-200 animate-in fade-in-0"
-        />
+        <ShotImage src={screenshot.data.src} className="size-full object-cover object-top" fade="duration-200 animate-in fade-in-0" />
       ) : showPdf ? (
         <>
           <ThumbSkeleton className="absolute inset-0" />
@@ -150,4 +142,21 @@ export function PageThumb({
       {awaitingShot && !pending && <div aria-hidden className="pointer-events-none absolute inset-0 bg-muted/50 motion-safe:animate-pulse" />}
     </div>
   )
+}
+
+/**
+ * A section screenshot: the decoded element its preload left in the picture pool when there is one (painted in the
+ * first frame, no second request), else a plain picture that fades in as it loads.
+ */
+function ShotImage({ src, className, fade }: { src: string; className: string; fade: string }) {
+  const [pooled] = useState(() => hasPooledThumbnail(absoluteUrl(src)))
+  return <KeptImage src={src} alt="" className={cn(className, !pooled && fade)} />
+}
+
+function absoluteUrl(src: string): string {
+  try {
+    return new URL(src, window.location.href).href
+  } catch {
+    return src
+  }
 }
