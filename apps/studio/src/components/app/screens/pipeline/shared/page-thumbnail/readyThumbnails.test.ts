@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest"
-import { forgetReadyThumbnails, isThumbnailReady, nearViewport, rememberReadyThumbnail, srcSetUrls } from "./readyThumbnails"
+import { forgetReadyThumbnails, isThumbnailReady, nearViewport, readyThumbnailUrl, rememberReadyThumbnail, srcSetUrls } from "./readyThumbnails"
 
 const BASE = "http://localhost:5173/pipeline/raven/extract"
 
@@ -19,6 +19,14 @@ describe("ready thumbnails", () => {
     rememberReadyThumbnail("http://localhost:5173/api/books/raven/pages/pg001/thumbnail?width=500", BASE)
     expect(isThumbnailReady("/api/books/raven/pages/pg001/thumbnail?width=500", "", BASE)).toBe(true)
     expect(isThumbnailReady("/api/books/raven/pages/pg002/thumbnail?width=500", "", BASE)).toBe(false)
+  })
+
+  it("gives back the URL that loaded (absolute), the 2x one on a Retina screen", () => {
+    expect(readyThumbnailUrl("/p?width=500", "/p?width=500 1x, /p?width=1000 2x", BASE)).toBeNull()
+    rememberReadyThumbnail("/p?width=500", BASE)
+    expect(readyThumbnailUrl("/p?width=500", "/p?width=500 1x, /p?width=1000 2x", BASE)).toBe("http://localhost:5173/p?width=500")
+    rememberReadyThumbnail("/p?width=1000", BASE)
+    expect(readyThumbnailUrl("/p?width=500", "/p?width=500 1x, /p?width=1000 2x", BASE)).toBe("http://localhost:5173/p?width=1000")
   })
 
   it("is ready when the 2x picture of the srcset loaded", () => {

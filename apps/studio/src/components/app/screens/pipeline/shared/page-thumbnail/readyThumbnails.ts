@@ -28,9 +28,18 @@ export function rememberReadyThumbnail(url: string, base = baseUrl()): void {
   if (url) ready.add(absolute(url, base))
 }
 
+/**
+ * The URL this `src` / `srcset` pair already loaded in this session (the one the browser picked, `currentSrc`: the 2x
+ * file on a Retina screen), or null. The largest candidate wins.
+ */
+export function readyThumbnailUrl(src: string, srcSet = "", base = baseUrl()): string | null {
+  const candidates = [...srcSetUrls(srcSet).reverse(), src].filter((url) => url !== "").map((url) => absolute(url, base))
+  return candidates.find((url) => ready.has(url)) ?? null
+}
+
 /** Whether the picture this `src` / `srcset` pair would show was loaded before in this session. */
 export function isThumbnailReady(src: string, srcSet = "", base = baseUrl()): boolean {
-  return [src, ...srcSetUrls(srcSet)].some((url) => url !== "" && ready.has(absolute(url, base)))
+  return readyThumbnailUrl(src, srcSet, base) !== null
 }
 
 /** Tests only. */
