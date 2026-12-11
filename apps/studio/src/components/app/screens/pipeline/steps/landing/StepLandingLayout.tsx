@@ -41,8 +41,6 @@ const FLAT_SETTINGS = cn(
   "gap-0! [&_[data-settings-card]]:rounded-none [&_[data-settings-card]]:border-0 [&_[data-settings-card]]:border-b [&_[data-settings-card]]:bg-transparent [&_[data-settings-card]]:px-0 [&_[data-settings-card]]:py-5 [&_[data-settings-card]]:shadow-none [&_[data-settings-card]:hover]:bg-transparent [&_[data-settings-card]:last-child]:border-b-0 [&_[data-settings-card]:first-child]:pt-0",
 )
 
-const PANEL_FADE = "animate-in fade-in duration-150 ease-out motion-reduce:animate-none"
-
 /** True when the settings overflow and more of them is below: a 40 px fade at the bottom says so. */
 function useMoreBelow<T extends HTMLElement>() {
   const ref = useRef<T>(null)
@@ -66,8 +64,9 @@ function useMoreBelow<T extends HTMLElement>() {
 
 export function StepLandingLayout(props: StepLandingLayoutProps) {
   const { heading, advanced, notices, settings, canvas, runSlot, lock, settingsLocked = false } = props
-  // Lab `nrmotion`: "calm" keeps the frame still and only crossfades the panel content (150 ms);
-  // "today" fades the whole screen in; "none" has no motion. Tile motion follows data-landing-motion.
+  // Lab `nrmotion`: "calm" keeps the frame still (the stage switch's cross-fade is the only fade: the panel no longer
+  // fades in on its own, which drew a blank column over the loader's bars after a reload and a second fade after a
+  // stage switch); "today" fades the whole screen in; "none" has no motion. Tile motion follows data-landing-motion.
   const motion = useVariant("nrmotion")
   // Lab: log layout shift above 0.05 in the 5 s after a not-run screen opens (design §7, F27).
   useEffect(() => watchLayoutShift(window.location.pathname), [])
@@ -86,7 +85,7 @@ export function StepLandingLayout(props: StepLandingLayoutProps) {
       <div className={LANDING_CARD}>
         {/* The settings come first so keyboard and screen-reader order starts there; the picture is decorative. */}
         <aside className={cn("absolute inset-y-0 left-0 z-10 flex w-(--landing-aside) flex-col px-7 pt-7 min-[2400px]:px-9", LANDING_ASIDE_BOTTOM)}>
-          <header className={cn("relative flex shrink-0 flex-col gap-4", motion === "calm" && PANEL_FADE)}>
+          <header className="relative flex shrink-0 flex-col gap-4">
             {heading}
             {advanced && <div className="absolute top-1.5 right-0">{advanced}</div>}
             {notices}
@@ -96,7 +95,6 @@ export function StepLandingLayout(props: StepLandingLayoutProps) {
             className={cn(
               "-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 pt-6 pb-4 [scrollbar-width:thin]",
               scroll.more && "[mask-image:linear-gradient(to_bottom,black_calc(100%-40px),transparent)]",
-              motion === "calm" && PANEL_FADE,
             )}
           >
             {lock ? <p className="flex min-h-[34px] shrink-0 items-start text-[12px] text-muted-foreground min-[2400px]:text-[14px]">{lock}</p> : null}

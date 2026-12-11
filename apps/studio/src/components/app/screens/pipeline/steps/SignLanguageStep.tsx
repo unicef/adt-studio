@@ -6,7 +6,7 @@ import type { SignLanguageVideo } from "@/api/client"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { useDeleteSignLanguageVideo, useAssignSignLanguageVideo } from "@/hooks/use-sign-language-videos"
 import { useStageStatus } from "@/hooks/use-stage-status"
-import { StepEmpty, StepLoading, StepShell, useStepLoading } from "./shared/StepShell"
+import { StepEmpty, StepLoading, StepShell, useStageShape, useStepLoading } from "./shared/StepShell"
 import { StepBody, StepRail } from "./shared/ui"
 import { ProblemNotice } from "./shared/problems/ProblemNotice"
 import { useStageSurface } from "./shared/useStageSurface"
@@ -109,8 +109,11 @@ export function SignLanguageStep(props: StepProps) {
 
   const loading = useStepLoading(props, { isLoading: model.isLoading, hasOutput: videos.length > 0 })
   const resultsView = useResultsView()
-  // Lab `resultsview` "page" (the default): the page-by-page screen (its own skeleton while the videos load).
-  if (resultsView !== "current" && (loading || videos.length > 0))
+  const shape = useStageShape(props)
+  // Lab `resultsview` "page" (the default): the page-by-page screen once there are videos, and its skeleton while they
+  // load if the step had videos the last time it was open; otherwise it loads on the landing's placeholder
+  // (`StepLoading`), the screen a book with no videos settles on.
+  if (resultsView !== "current" && (videos.length > 0 || (loading && shape !== "landing")))
     return (
       <>
         <input

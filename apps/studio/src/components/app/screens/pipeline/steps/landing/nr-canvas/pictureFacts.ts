@@ -87,6 +87,12 @@ export const PICTURE_CARDS: Partial<Record<string, PictureCardFacts>> = {
 }
 
 /** Picture box (3:2) at full size, the card's padding, and the gaps of the column. */
+/** The picture card's art file for a stage (a static file), or null when the stage has no picture card. */
+export function pictureArtSrc(slug: string): string | null {
+  const facts = PICTURE_CARDS[slug]
+  return facts ? `/step-art/${facts.art}.webp` : null
+}
+
 export const ART = { w: 600, h: 400, padX: 40, padY: 32, gap: 28, maxW: 680, top: 24 } as const
 
 /**

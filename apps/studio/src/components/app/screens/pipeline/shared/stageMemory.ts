@@ -53,7 +53,7 @@ export function isNotRunState(state: string | null | undefined): boolean {
   return state === "idle" || state === "queued"
 }
 
-/** Stages that always show the not-run frame (Sign language is an upload screen, never a results view). */
+/** Stages whose screen is their landing until they have output (Sign language: an upload screen; `stageShape`). */
 export function alwaysLanding(slug: string): boolean {
   return slug === "sign-language"
 }

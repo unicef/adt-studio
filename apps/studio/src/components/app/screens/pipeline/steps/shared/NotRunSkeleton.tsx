@@ -1,9 +1,11 @@
-import type { CSSProperties } from "react"
+import { useEffect, type CSSProperties } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { cn } from "@/lib/utils"
 import { LANDING_ASIDE, LANDING_ASIDE_BOTTOM, LANDING_CARD } from "../landing/StepLandingLayout"
 import { SKELETON_BAR, SKELETON_LINE } from "./StepLoadingSkeleton"
 import { useVariant } from "@/components/app/lab/variants"
+import { poolThumbnail } from "../../shared/page-thumbnail/thumbnailPool"
+import { pictureArtSrc } from "../landing/nr-canvas/pictureFacts"
 
 /** Stages whose not-run canvas is a marked-up page (lab `nrart` showcase). */
 const MARKUP_SLUGS = new Set(["extract", "sectioning"])
@@ -20,6 +22,12 @@ export function NotRunSkeleton({ hex, announce = true, slug, canvas }: { hex?: s
   const art = useVariant("nrart")
   const toyRatio = art === "hands" && slug ? TOY_RATIOS[slug] : undefined
   const markup = art !== "today" && art !== "card" && !toyRatio && !!slug && MARKUP_SLUGS.has(slug)
+  // The landing's picture is a static file: load and decode it while this placeholder is up, so the landing shows it
+  // in its first frame (`KeptImage` in `PictureCard`) instead of an empty tinted card.
+  const artSrc = art === "card" && slug ? pictureArtSrc(slug) : null
+  useEffect(() => {
+    if (artSrc) poolThumbnail(new URL(artSrc, window.location.href).href)
+  }, [artSrc])
   return (
     <div data-skeleton="not-run"
       role={announce ? "status" : undefined}

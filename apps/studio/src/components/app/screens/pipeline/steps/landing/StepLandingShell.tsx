@@ -274,7 +274,7 @@ export function StepLandingShell({
       <div className="flex min-w-0 items-center gap-3.5">
         {StageIcon && (
           <span
-            className="grid size-11 shrink-0 place-items-center rounded-xl text-white animate-in fade-in zoom-in-95 duration-300 motion-reduce:animate-none"
+            className="grid size-11 shrink-0 place-items-center rounded-xl text-white"
             style={{ background: hex, boxShadow: `0 10px 24px -12px ${hex}` }}
           >
             <StageIcon className="size-5.5" strokeWidth={2.1} />

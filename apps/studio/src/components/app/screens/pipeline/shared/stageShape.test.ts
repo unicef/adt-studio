@@ -81,8 +81,13 @@ describe("stageShape", () => {
     }
   })
 
-  it("sign language is always its landing", () => {
-    for (const state of STATES) for (const output of OUTPUTS) expect(shape("sign-language", { state, output })).toBe("landing")
+  it("sign language opens on its landing, or on its videos once it has some", () => {
+    for (const state of STATES) for (const output of OUTPUTS.filter((output) => output !== "results")) expect(shape("sign-language", { state, output })).toBe("landing")
+    // Its videos screen once it has videos: cached, or seen the last time it was open (and not known empty now).
+    expect(shape("sign-language", { state: "idle", output: "results" })).toBe("page-by-page")
+    expect(shape("sign-language", { state: null, output: "unknown", lastSeen: "results" })).toBe("page-by-page")
+    expect(shape("sign-language", { state: "idle", output: "empty", lastSeen: "results" })).toBe("landing")
+    expect(shape("sign-language", { state: "idle", output: "unknown", lastSeen: "empty" })).toBe("landing")
   })
 
   it("a page open, or the classic results view, opens on the rail frame", () => {

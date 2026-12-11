@@ -3,7 +3,8 @@ import { useLingui } from "@lingui/react/macro"
 import { STAGES } from "@/components/pipeline/stage-config"
 import { cn } from "@/lib/utils"
 import { DOCK_ZONE } from "./geometry"
-import { ART, PICTURE_CARDS, pictureSize } from "./pictureFacts"
+import { ART, PICTURE_CARDS, pictureArtSrc, pictureSize } from "./pictureFacts"
+import { KeptImage } from "@/components/app/ui/KeptImage"
 import { NrOutcomeContext } from "./outcomeModel"
 
 /**
@@ -43,7 +44,9 @@ export function PictureCard({ slug, width, height }: { slug: string; width: numb
           className={cn("shrink-0 rounded-[32px] transition-opacity duration-200 ease-out motion-reduce:transition-none dark:bg-(--pc-dark)", facts.tint, zero && "opacity-45 grayscale")}
           style={{ ...tintStyle, padding: `${ART.padY}px ${ART.padX}px` }}
         >
-          <img src={`/step-art/${facts.art}.webp`} alt="" draggable={false} className="block object-contain" style={{ width: art.w, height: art.h }} />
+          {/* Kept decoded (the loader starts it, `NotRunSkeleton`): the picture is there in the card's first frame
+              instead of the tinted card showing empty while it loads again. */}
+          <KeptImage src={pictureArtSrc(slug) ?? ""} alt="" className="block object-contain" style={{ width: art.w, height: art.h }} />
         </div>
         <div ref={wordsRef} className="flex flex-col items-center gap-3 text-center">
           {zero && (

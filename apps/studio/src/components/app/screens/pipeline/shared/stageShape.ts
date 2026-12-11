@@ -29,7 +29,7 @@ export type StageShape =
 
 /** What a stage's screens look like (from the stage tables; see `stageTraits`). */
 export interface StageTraits {
-  /** Always the landing (Sign language is an upload screen). */
+  /** The landing unless it has output (Sign language: an upload screen, or its videos once it has some). */
   alwaysLanding: boolean
   /** Has a landing (not-run screen). */
   landing: boolean
@@ -65,8 +65,10 @@ export interface StageShapeInput {
 const NOT_RUN = new Set(["idle", "queued"])
 
 export function stageShape(traits: StageTraits, { state, output, lastSeen = null, pageOpen, resultsview }: StageShapeInput): StageShape {
-  if (traits.alwaysLanding) return "landing"
   const results = () => resultsShape(traits, pageOpen, resultsview)
+  // Sign language has no run: its upload landing, unless it had videos (cached, or the last time it was open), when
+  // it opens on its page-by-page videos screen.
+  if (traits.alwaysLanding) return output === "results" || (output === "unknown" && lastSeen === "results") ? results() : "landing"
   if (output === "results") return results()
   if (!traits.landing) return results()
   // Nothing known about the stage: never guess between the landing and the results.
