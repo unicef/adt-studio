@@ -19,9 +19,10 @@ export interface ReaderPreview {
   reload: () => void
 }
 
-export function useReaderPreview(bookLabel: string, draft: ReaderUi): ReaderPreview {
+export function useReaderPreview(bookLabel: string, draft: ReaderUi, colorMode: "light" | "dark"): ReaderPreview {
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const draftRef = useRef(draft)
+  const colorModeRef = useRef(colorMode)
   const compiledOnce = useRef(false)
   const [compiled, setCompiled] = useState(false)
   const [compiling, setCompiling] = useState(false)
@@ -72,13 +73,14 @@ export function useReaderPreview(bookLabel: string, draft: ReaderUi): ReaderPrev
   }, [bookLabel, signature])
 
   const send = useCallback(() => {
-    iframeRef.current?.contentWindow?.postMessage({ type: READER_UI_MESSAGE, readerUi: draftRef.current }, "*")
+    iframeRef.current?.contentWindow?.postMessage({ type: READER_UI_MESSAGE, readerUi: draftRef.current, colorMode: colorModeRef.current }, "*")
   }, [])
 
   useEffect(() => {
     draftRef.current = draft
+    colorModeRef.current = colorMode
     send()
-  }, [draft, send])
+  }, [draft, colorMode, send])
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {

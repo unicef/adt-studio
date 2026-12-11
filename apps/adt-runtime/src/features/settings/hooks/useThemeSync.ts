@@ -16,7 +16,7 @@
  */
 import { useAtomValue } from "jotai"
 import { useLayoutEffect } from "react"
-import { themeAtom, type Theme } from "@/shared/state/ui.atoms"
+import { previewThemeAtom, themeAtom, type Theme } from "@/shared/state/ui.atoms"
 
 /** IDs of the elements that own the React chrome subtrees. */
 const CHROME_CONTAINER_IDS = ["interface-container", "nav-container"] as const
@@ -37,7 +37,9 @@ function applyClass(isDark: boolean): void {
 }
 
 export function useThemeSync(): void {
-  const theme = useAtomValue(themeAtom) as Theme
+  const storedTheme = useAtomValue(themeAtom) as Theme
+  const previewTheme = useAtomValue(previewThemeAtom)
+  const theme: Theme = previewTheme ?? storedTheme
 
   useLayoutEffect(() => {
     if (typeof document === "undefined") return

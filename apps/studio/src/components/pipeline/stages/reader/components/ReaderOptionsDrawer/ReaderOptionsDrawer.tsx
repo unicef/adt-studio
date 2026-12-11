@@ -9,16 +9,17 @@ import { SearchResults } from "./SearchResults"
 
 interface ReaderOptionsDrawerProps {
   draft: ReaderUiDraft
+  colorMode: ReaderColorMode
+  onColorModeChange: (mode: ReaderColorMode) => void
   onClose: () => void
 }
 
 const iconButton = "flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
 
-export function ReaderOptionsDrawer({ draft, onClose }: ReaderOptionsDrawerProps) {
+export function ReaderOptionsDrawer({ draft, colorMode, onColorModeChange: setColorMode, onClose }: ReaderOptionsDrawerProps) {
   const { t } = useLingui()
   const [pageId, setPageId] = useState<OptionsPageId | null>(null)
   const [query, setQuery] = useState("")
-  const [colorMode, setColorMode] = useState<ReaderColorMode>("light")
   const pages = useOptionsPages()
   const fields = useInspectorFields(draft)
   const page = pages.find((entry) => entry.id === pageId)

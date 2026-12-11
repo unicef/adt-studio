@@ -1,6 +1,6 @@
 import { getDefaultStore } from "jotai"
 import { buildReaderUiCss, googleFontsCss2Url, isSafeGoogleFontFamily, type ReaderUi } from "@adt/types/reader-ui"
-import { iconSizeAtom, readerUiAtom } from "@/shared/state/ui.atoms"
+import { iconSizeAtom, previewThemeAtom, readerUiAtom } from "@/shared/state/ui.atoms"
 
 /** A custom px icon size is applied through `--adt-icon-size` (see globals.css). */
 export function designIconSize(ui: ReaderUi | null | undefined): string | undefined {
@@ -56,7 +56,11 @@ export function applyReaderUi(ui: ReaderUi | null | undefined): void {
   writeStyle(next)
 }
 
-function isReaderUiMessage(data: unknown): data is { type: string; readerUi: ReaderUi | null } {
+function previewColorMode(data: { colorMode?: unknown }): "light" | "dark" | null {
+  return data.colorMode === "light" || data.colorMode === "dark" ? data.colorMode : null
+}
+
+function isReaderUiMessage(data: unknown): data is { type: string; readerUi: ReaderUi | null; colorMode?: unknown } {
   if (!data || typeof data !== "object") return false
   const d = data as Record<string, unknown>
   return (
@@ -79,6 +83,7 @@ export function subscribeReaderUiPreview(): () => void {
     applyReaderUi(event.data.readerUi)
     writePreviewFontLink(event.data.readerUi)
     getDefaultStore().set(iconSizeAtom, designIconSize(event.data.readerUi) ?? "md")
+    getDefaultStore().set(previewThemeAtom, previewColorMode(event.data))
   }
   window.addEventListener("message", handler)
   // Tell the editor we are listening, so it can send the current draft even

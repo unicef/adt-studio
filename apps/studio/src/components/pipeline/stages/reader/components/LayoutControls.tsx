@@ -186,10 +186,8 @@ export function LayoutControls({ draft, className }: FieldProps & { className?: 
   return (
     <div className={cn("flex flex-col gap-4", className)}>
       <DockPositionField draft={draft} />
-      <div className="grid grid-cols-2 gap-3">
-        <DockSizeField draft={draft} />
-        <DockToolsField draft={draft} />
-      </div>
+      <DockSizeField draft={draft} />
+      <DockToolsField draft={draft} />
       <ButtonStyleField draft={draft} />
       <PanelStyleField draft={draft} />
       {drawer ? (

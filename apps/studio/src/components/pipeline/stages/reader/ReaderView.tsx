@@ -16,13 +16,14 @@ import { LayoutPalette } from "./components/LayoutDnd/LayoutPalette"
 import { ReaderOptionsDrawer } from "./components/ReaderOptionsDrawer/ReaderOptionsDrawer"
 import { ReaderPreviewFrame } from "./components/ReaderPreviewFrame"
 import { useReaderPreview } from "./hooks/use-reader-preview"
-import { useReaderUiDraft } from "./hooks/use-reader-ui-draft"
+import { useReaderUiDraft, type ReaderColorMode } from "./hooks/use-reader-ui-draft"
 
 export function ReaderView({ bookLabel }: { bookLabel: string }) {
   const { t } = useLingui()
   const { data: pages, isLoading } = usePages(bookLabel)
   const draft = useReaderUiDraft(bookLabel)
-  const preview = useReaderPreview(bookLabel, draft.value)
+  const [colorMode, setColorMode] = useState<ReaderColorMode>("light")
+  const preview = useReaderPreview(bookLabel, draft.value, colorMode)
   const [optionsOpen, setOptionsOpen] = useState(false)
   // eslint-disable-next-line lingui/no-unlocalized-strings -- storage scope key, not UI copy
   const [device, setDevice] = useDeviceView(`${bookLabel}:reader`, "desktop")
@@ -116,13 +117,13 @@ export function ReaderView({ bookLabel }: { bookLabel: string }) {
       )}
 
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        <div className="relative min-w-0 flex-1 bg-muted/20">
+        <div className={cn("relative min-w-0 flex-1 bg-muted/20 transition-[padding] duration-200", draft.dirty && "pb-16")}>
           <ReaderPreviewFrame preview={preview} device={device} overlay={<LayoutDropZones draft={draft} />} />
           <LayoutPalette draft={draft} />
         </div>
         {optionsOpen && (
           <div className="relative z-30 shrink-0 duration-200 animate-in slide-in-from-right">
-            <ReaderOptionsDrawer draft={draft} onClose={() => setOptionsOpen(false)} />
+            <ReaderOptionsDrawer draft={draft} colorMode={colorMode} onColorModeChange={setColorMode} onClose={() => setOptionsOpen(false)} />
           </div>
         )}
       </div>

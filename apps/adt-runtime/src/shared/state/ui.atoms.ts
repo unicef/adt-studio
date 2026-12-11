@@ -63,6 +63,7 @@ export const reduceMotionAtom = persistedBoolAtom("reduceMotion", false)
 
 export type Theme = "light" | "dark" | "system"
 export const themeAtom = persistedStringAtom("theme", "dark")
+export const previewThemeAtom = ephemeralAtom<"light" | "dark" | null>(null)
 
 /**
  * Reading the book at a narrower width, to see what a pupil on a phone sees.

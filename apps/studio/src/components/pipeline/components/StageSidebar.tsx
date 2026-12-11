@@ -32,6 +32,7 @@ import { publicationLifecycle, useBookPublication } from "@/hooks/use-book-publi
 import { useFeedbackBadge } from "../../publication-feedback/use-feedback-badge"
 import { useNewCommentAlerts } from "../../publication-feedback/use-new-comment-alerts"
 import { useShareRunning } from "@/hooks/use-publish-run-notice"
+import { useReaderCustomized } from "../stages/reader/hooks/use-reader-customized"
 import { StepProgressRing } from "./StepProgressRing"
 import { StoryboardIndex } from "./StoryboardIndex"
 import { useSectionNav } from "@/routes/books.$label"
@@ -104,6 +105,7 @@ export function StageSidebar({
   const feedback = useFeedbackBadge(bookLabel)
   useNewCommentAlerts(bookLabel)
   const shareRunning = useShareRunning(bookLabel)
+  const readerCustomized = useReaderCustomized(bookLabel)
   const { tasks } = useBookTasks(bookLabel)
   const { data: catalog } = useOutputSummary(bookLabel)
   const activeDirtyTabs = useDirtyTabsForStage(activeStep)
@@ -173,6 +175,7 @@ export function StageSidebar({
     preview: previewCompleted,
     export: exportCompleted,
     publish: shared,
+    reader: readerCustomized,
   }
 
   const stageItems: ReactNode[] = []
