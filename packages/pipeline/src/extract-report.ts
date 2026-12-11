@@ -6,18 +6,20 @@
  * produced (and how many are byte-identical copies), what the deterministic
  * filter and the meaningfulness model pruned, and every Extract LLM task's
  * calls, cache hits (with each miss attributed to its cause), failures,
- * tokens, latency and estimated cost. It opens the database read-only,
- * writes nothing, migrates nothing and calls no model. Two reports of the
- * same PDF can be diffed to see what a change did.
+ * tokens, latency and estimated cost, and the book's latest source assessment
+ * (SPEC-0021) as Extract stored it. It opens the database read-only, writes
+ * nothing, migrates nothing and calls no model. Two reports of the same PDF can
+ * be diffed to see what a change did.
  */
 import fs from "node:fs"
 import path from "node:path"
-import { openBookDbReadOnly, readCurrentNodeRow, SECTIONING_JOURNAL } from "@adt/storage"
+import { isImportedAdtProject, openBookDbReadOnly, readCurrentNodeRow, SECTIONING_JOURNAL, storedPageReads } from "@adt/storage"
 import { estimateCost, type LlmLogEntry, type LlmLogImagePlaceholder } from "@adt/llm"
-import { MIN_TEXT_LAYER_CHARS, SCHEMA_VERSION, STAGE_BY_NAME, ImageClassificationOutput, type TextProfile } from "@adt/types"
+import { MIN_TEXT_LAYER_CHARS, SCHEMA_VERSION, STAGE_BY_NAME, ImageClassificationOutput, SourceAssessment, type TextProfile } from "@adt/types"
 import { loadBookConfigReadOnly } from "./config.js"
 import { inspectBookFile, listBookLabels, type SchemaStatus } from "./book-inspection.js"
-import { nonWhitespaceChars } from "./source-assessment.js"
+import { nonWhitespaceChars, pageEvidenceHashes, SOURCE_RULES_VERSION, sourceAssessmentFreshness, type SourceAssessmentFreshness } from "./source-assessment.js"
+import { formatSourceFindings, formatSourceIncomplete } from "./source-assessment-text.js"
 
 type BookDb = ReturnType<typeof openBookDbReadOnly>
 
@@ -73,6 +75,10 @@ export interface TaskStats {
 
 export interface ExtractReport {
   label: string
+  /** The books directory the report read, as the commands it suggests name it. */
+  booksDir: string
+  /** The book's working source is an imported ADT, which has no source assessment. */
+  importedAdt: boolean
   schemaVersion: number | null
   schemaStatus: SchemaStatus
   staleLockDir: boolean
@@ -91,6 +97,13 @@ export interface ExtractReport {
   tasks: TaskStats[]
   pageRows: PageRow[]
   findings: string[]
+  /**
+   * The book's latest source assessment (SPEC-0021) and whether it still
+   * describes the stored pages, as `GET source-assessment` answers. All null for
+   * a book without one; `assessment` and `freshness` are null as well when the
+   * stored node is not an assessment this version can read.
+   */
+  source: { version: number | null; freshness: SourceAssessmentFreshness | null; assessment: SourceAssessment | null }
   /** Set when the book could not be opened or read; deeper checks were skipped. */
   error?: string
 }
@@ -332,7 +345,46 @@ function reportOpenBook(db: BookDb, report: ExtractReport): void {
   report.images.debug = debugPages ? debugSums : null
 
   readTasks(logRows, new Map(stepRuns.map((run) => [run.step, run.started_at ? Date.parse(run.started_at) : NaN])), report)
+  readSourceAssessment(db, report)
   collectFindings(report)
+}
+
+/**
+ * The latest source assessment, compared with the stored pages in the same
+ * snapshot as the API compares them. While it is current its text profile is the
+ * report's; otherwise the report keeps the profile it computed from the pages.
+ */
+function readSourceAssessment(db: BookDb, report: ExtractReport): void {
+  try {
+    readSourceAssessmentSnapshot(db, report)
+  } catch (error) {
+    // The rest of the report stands; the assessment is not shown as current or out of date.
+    report.source = { version: report.source.version, freshness: null, assessment: null }
+    report.findings.push(`the source assessment could not be compared with the pages: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
+function readSourceAssessmentSnapshot(db: BookDb, report: ExtractReport): void {
+  const reads = storedPageReads(db)
+  reads.readSnapshot(() => {
+    const row = readCurrentNodeRow(db, "source-assessment", "book")
+    if (!row) return
+    report.source.version = row.version
+    let parsed: ReturnType<typeof SourceAssessment.safeParse> | null = null
+    try { parsed = row.data === null ? null : SourceAssessment.safeParse(JSON.parse(row.data)) } catch { /* not JSON: reported below */ }
+    if (!parsed?.success) {
+      report.findings.push(`the stored source assessment (version ${row.version}) is not one this version can read`)
+      return
+    }
+    const freshness = sourceAssessmentFreshness(parsed.data.pages, pageEvidenceHashes(reads))
+    report.source = { version: row.version, freshness, assessment: parsed.data }
+    if (freshness === "current") report.pages.textProfile = parsed.data.summary.textProfile
+  })
+}
+
+/** The assessment the report may count from: the latest, while it still describes the stored pages. */
+function currentAssessment(report: ExtractReport): SourceAssessment | null {
+  return report.source.freshness === "current" ? report.source.assessment : null
 }
 
 function collectFindings(report: ExtractReport): void {
@@ -358,20 +410,21 @@ function collectFindings(report: ExtractReport): void {
   }
 }
 
-function emptyReport(label: string): ExtractReport {
+function emptyReport(label: string, booksDir: string): ExtractReport {
   return {
-    label, schemaVersion: null, schemaStatus: "unreadable", staleLockDir: false, settings: null, unfinishedSectioningChange: false,
+    label, booksDir: path.resolve(booksDir), importedAdt: false, schemaVersion: null, schemaStatus: "unreadable", staleLockDir: false, settings: null, unfinishedSectioningChange: false,
     pages: { count: 0, withoutText: 0, textProfile: "text-rich", charsMedian: 0, charsP10: 0, totalChars: 0 },
     images: { bySource: {}, extracted: 0, distinctHashes: 0, duplicates: 0, samePageRepeats: 0, perPageMean: 0, perPageMax: 0, debug: null },
     filtering: { classified: 0, pruned: 0, byReason: {}, sentToLlm: 0, meaningful: 0, notMeaningful: 0, maxImagesPerCall: 0, unreadablePages: 0 },
     verdicts: {}, steps: [], tasks: [], pageRows: [], findings: [],
+    source: { version: null, freshness: null, assessment: null },
   }
 }
 
 /** Report one book. Never throws for a book problem; see `error`. */
 export function reportExtract(booksDir: string, label: string, configPath?: string): ExtractReport {
   const { bookDir, dbPath, schemaVersion, schemaStatus, staleLockDir, error } = inspectBookFile(booksDir, label)
-  const report = { ...emptyReport(label), schemaVersion, schemaStatus, staleLockDir, unfinishedSectioningChange: fs.existsSync(path.join(bookDir, SECTIONING_JOURNAL)) }
+  const report = { ...emptyReport(label, booksDir), importedAdt: isImportedAdtProject(bookDir), schemaVersion, schemaStatus, staleLockDir, unfinishedSectioningChange: fs.existsSync(path.join(bookDir, SECTIONING_JOURNAL)) }
   if (error) report.error = error
   // An older book's tables may lack columns this report reads, and opening it
   // for real would migrate it; stay read-only and stop at the schema line.
@@ -394,8 +447,40 @@ export function reportExtracts(booksDir: string, configPath?: string): ExtractRe
   return listBookLabels(booksDir).map((label) => reportExtract(booksDir, label, configPath))
 }
 
+/**
+ * Exit code 1. A source assessment adds its warnings and criticals while it is
+ * current; partial coverage alone is not a finding (SPEC-0021, §CLI: a script
+ * that needs full coverage reads `summary.coverage`).
+ */
 export function hasExtractFindings(report: ExtractReport): boolean {
+  const counts = currentAssessment(report)?.summary.counts
   return !!report.error || report.staleLockDir || report.schemaStatus !== "current" || report.findings.length > 0
+    || (!!counts && counts.warning + counts.critical > 0)
+}
+
+/** The source section: the version's summary, what it could not assess, and its findings. */
+function formatSourceSection(report: ExtractReport): string[] {
+  const { version, freshness, assessment } = report.source
+  const assess = `pnpm pipeline assess-source ${shellWord(report.booksDir)} --label ${report.label}`
+  // A node that cannot be read or compared is among the findings already.
+  if (version !== null && !assessment) return []
+  // Only for a book assess-source would assess: it refuses the other two.
+  if (!assessment && report.importedAdt) return ["  source: not assessed: this book was imported from an ADT, so it has no source assessment"]
+  if (!assessment && report.pages.count === 0) return ["  source: not assessed: the book has no pages"]
+  if (!assessment) return [`  source: not assessed; the text profile is computed from the pages. Run \`${assess}\` to assess it.`]
+  if (freshness !== "current") return [`  source: The pages changed after this assessment (version ${version}, ${assessment.generatedAt}); run \`${assess}\``]
+  const { summary } = assessment
+  const { counts } = summary
+  let head = `  source: version ${version} (${assessment.trigger}, ${assessment.generatedAt}) · readiness ${summary.readiness} · ${counts.critical} critical, ${counts.warning} warning, ${counts.info} info · ${summary.pagesWithFindings} of ${summary.pageCount} pages with findings`
+  if (assessment.rulesVersion < SOURCE_RULES_VERSION) head += ` · assessed with older rules (${assessment.rulesVersion}; now ${SOURCE_RULES_VERSION}); run \`${assess}\``
+  const lines = [head]
+  if (summary.coverage === "partial") lines.push(`  source: ${formatSourceIncomplete(summary)}`)
+  return lines.concat(formatSourceFindings(assessment.findings).map((line) => `  ${line}`))
+}
+
+/** A path as one shell word, quoted only when the shell would split or expand it. */
+export function shellWord(value: string): string {
+  return /^[\w@%+=:,./-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`
 }
 
 const usd = (value: number | null) => (value === null ? "unpriced" : `$${value.toFixed(2)}`)
@@ -432,6 +517,7 @@ export function formatExtractReport(report: ExtractReport): string {
   }
   const priced = tasks.filter((task) => task.estimatedCostUsd !== null)
   if (priced.length) lines.push(`  estimated Extract cost: ${usd(priced.reduce((sum, task) => sum + (task.estimatedCostUsd ?? 0), 0))}${priced.length < tasks.length ? ` (+ ${tasks.length - priced.length} unpriced task(s))` : ""}`)
+  lines.push(...formatSourceSection(report))
   for (const finding of report.findings) lines.push(`  ! ${finding}`)
   if (!hasExtractFindings(report)) lines[0] += " · no findings"
   return lines.join("\n")
@@ -443,6 +529,8 @@ export interface ExtractReportDiff {
   deltas: Array<{ metric: string; a: number; b: number; delta: number }>
   /** Images whose meaningfulness verdict changed between the two reports. */
   verdictFlips: Array<{ imageId: string; a: boolean; b: boolean }>
+  /** Settings of the two current source assessments that differ; empty unless both books have one. */
+  settingChanges: Array<{ setting: string; a: unknown; b: unknown }>
 }
 
 function numericLeaves(value: unknown, prefix: string, into: Map<string, number>): void {
@@ -453,9 +541,13 @@ function numericLeaves(value: unknown, prefix: string, into: Map<string, number>
 
 /** Compare two reports of the same PDF: every numeric metric that moved, and every verdict that flipped. */
 export function diffExtractReports(a: ExtractReport, b: ExtractReport): ExtractReportDiff {
+  const bothAssessed = !!currentAssessment(a) && !!currentAssessment(b)
   const leaves = (report: ExtractReport) => {
     const into = new Map<string, number>()
     numericLeaves({ pages: report.pages, images: report.images, filtering: report.filtering }, "", into)
+    // Counts only when both books have a current assessment: a missing or out-of-date one is not zero findings.
+    const assessed = bothAssessed ? currentAssessment(report) : null
+    if (assessed) numericLeaves(assessed.summary.counts, "source.counts", into)
     for (const task of report.tasks) numericLeaves(task, `tasks.${task.task}[${task.model}]`, into)
     return into
   }
@@ -472,16 +564,24 @@ export function diffExtractReports(a: ExtractReport, b: ExtractReport): ExtractR
     const verdictB = b.verdicts[imageId]
     if (verdictB !== undefined && verdictB !== verdictA) verdictFlips.push({ imageId, a: verdictA, b: verdictB })
   }
-  return { labels: [a.label, b.label], deltas: deltas.sort((x, y) => x.metric.localeCompare(y.metric)), verdictFlips: verdictFlips.sort((x, y) => x.imageId.localeCompare(y.imageId)) }
+  const settingsA = currentAssessment(a)?.settings
+  const settingsB = currentAssessment(b)?.settings
+  const settingChanges: ExtractReportDiff["settingChanges"] = settingsA && settingsB
+    ? (Object.keys(settingsA) as Array<keyof typeof settingsA>)
+      .filter((setting) => JSON.stringify(settingsA[setting]) !== JSON.stringify(settingsB[setting]))
+      .map((setting) => ({ setting, a: settingsA[setting], b: settingsB[setting] }))
+    : []
+  return { labels: [a.label, b.label], deltas: deltas.sort((x, y) => x.metric.localeCompare(y.metric)), verdictFlips: verdictFlips.sort((x, y) => x.imageId.localeCompare(y.imageId)), settingChanges }
 }
 
 export function formatExtractReportDiff(diff: ExtractReportDiff): string {
-  const lines = [`${diff.labels[0]} → ${diff.labels[1]}: ${diff.deltas.length} metric(s) changed, ${diff.verdictFlips.length} verdict flip(s)`]
+  const lines = [`${diff.labels[0]} → ${diff.labels[1]}: ${diff.deltas.length} metric(s) changed, ${diff.settingChanges.length} setting(s) changed, ${diff.verdictFlips.length} verdict flip(s)`]
   // Keep sub-cent cost deltas visible instead of rounding them to 0.
   const shown = (value: number) => Math.round(value * 10_000) / 10_000
   for (const delta of diff.deltas) lines.push(`  ${delta.metric}: ${shown(delta.a)} → ${shown(delta.b)} (${delta.delta > 0 ? "+" : ""}${shown(delta.delta)})`)
   for (const flip of diff.verdictFlips.slice(0, 50)) lines.push(`  verdict ${flip.imageId}: ${flip.a ? "meaningful" : "not meaningful"} → ${flip.b ? "meaningful" : "not meaningful"}`)
   if (diff.verdictFlips.length > 50) lines.push(`  … ${diff.verdictFlips.length - 50} more flips`)
+  for (const change of diff.settingChanges) lines.push(`  source setting ${change.setting}: ${JSON.stringify(change.a)} → ${JSON.stringify(change.b)}`)
   return lines.join("\n")
 }
 

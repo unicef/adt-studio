@@ -1,12 +1,11 @@
 import fs from "node:fs"
 import path from "node:path"
-import { countPdfPages } from "@adt/pdf"
 import { createBookStorage as createStorage, type Storage } from "@adt/storage"
-import { BookMetadata, SourceAssessment, type SourceAssessmentOutdatedStepWarning, type SourceAssessmentStepWarning } from "@adt/types"
+import { SourceAssessment, type SourceAssessmentOutdatedStepWarning, type SourceAssessmentStepWarning } from "@adt/types"
 import {
-  assessSourceFromStorage, assessedWithSettings, effectiveAssessmentSettings, loadBookConfig, pageEvidenceHashes,
-  refreshSourceAssessmentSettings, resolveFigureExtractionMode, SOURCE_RULES_VERSION, sourceAssessmentFreshness, sourceAssessmentWarning,
-  type SourceAssessmentFreshness, type StorageAssessmentOptions, type WrittenSourceAssessment,
+  assessSourceFromStorage, assessedWithSettings, pageEvidenceHashes, reassessSourceBook, refreshSourceAssessmentSettings,
+  SOURCE_RULES_VERSION, SourceAssessmentNotApplicableError, sourceAssessmentFreshness, sourceAssessmentWarning, storedBookAssessmentContext,
+  type SourceAssessmentFreshness, type WrittenSourceAssessment,
 } from "@adt/pipeline"
 import { isImportedAdtProject } from "./adt-import/source.js"
 import { bookStateKey } from "./book-state-memo.js"
@@ -136,45 +135,7 @@ export function derivedExtractWarning(storage: Storage): SourceAssessmentStepWar
 
 // ── Writers ──────────────────────────────────────────────────────────────────
 
-/** The book's working source is not a PDF, so it has no source assessment (SPEC-0021, decision 21). */
-export class SourceAssessmentNotApplicableError extends Error {
-  constructor() {
-    super("This book's working source is not a PDF, so it has no source assessment.")
-    this.name = "SourceAssessmentNotApplicableError"
-  }
-}
-
-/**
- * What a writer that assesses a stored book needs from outside the database: the
- * downstream settings in effect, and the fallbacks for a book that has no version
- * yet. The effective configuration is the best record of what such a book was
- * extracted with, and the PDF file can still tell its size and page count.
- */
-function writerContext(storage: Storage, label: string, booksDir: string, configPath?: string): Pick<StorageAssessmentOptions, "settings" | "extractionSettings" | "pdf"> {
-  const config = loadBookConfig(label, booksDir, configPath)
-  const metadata = BookMetadata.safeParse(storage.getLatestNodeData("metadata", "book")?.data)
-  return {
-    settings: effectiveAssessmentSettings(config, metadata.success ? metadata.data : null),
-    extractionSettings: () => ({
-      figureExtractionMode: resolveFigureExtractionMode(config),
-      removeWatermarks: config.remove_watermarks === true,
-      spreadMode: config.spread_mode === true,
-      spreadPairs: config.spread_pairs ?? [],
-      startPage: config.start_page ?? null,
-      endPage: config.end_page ?? null,
-    }),
-    pdf: () => {
-      const pdfPath = path.join(path.resolve(booksDir), label, `${label}.pdf`)
-      try {
-        const buffer = fs.readFileSync(pdfPath)
-        return { totalPagesInPdf: countPdfPages(buffer), bytes: buffer.length }
-      } catch {
-        // No PDF beside the pages (a book assembled from parts), or one that cannot be read.
-        return { totalPagesInPdf: Math.max(0, ...storage.getPages().map((page) => page.pageNumber)), bytes: 0 }
-      }
-    },
-  }
-}
+export { SourceAssessmentNotApplicableError }
 
 /** How a version was written, against what is in effect now (SPEC-0021, §Lifecycle, §Snapshot and current settings). */
 export interface SourceAssessmentBasis {
@@ -195,7 +156,7 @@ export function sourceAssessmentBasis(
   if (!assessment) return null
   let differentSettings = false
   try {
-    differentSettings = !assessedWithSettings(assessment, writerContext(storage, label, booksDir, configPath).settings)
+    differentSettings = !assessedWithSettings(assessment, storedBookAssessmentContext(storage, label, booksDir, configPath).settings)
   } catch {
     // A configuration that cannot be read: there is nothing to compare with, and the read still answers.
   }
@@ -209,9 +170,7 @@ export function sourceAssessmentBasis(
  * extraction. The caller holds the book's writer lease.
  */
 export function reassessSource(storage: Storage, label: string, booksDir: string, configPath?: string): WrittenSourceAssessment {
-  const bookDir = path.join(path.resolve(booksDir), label)
-  if (isImportedAdtProject(bookDir)) throw new SourceAssessmentNotApplicableError()
-  return assessSourceFromStorage(storage, bookDir, { ...writerContext(storage, label, booksDir, configPath), trigger: "reassess" })
+  return reassessSourceBook(storage, label, booksDir, configPath)
 }
 
 /** Runs a writer whose failure must not change what its caller answers: it is logged, and the readers show the result. */
@@ -237,7 +196,7 @@ export function refreshSourceAssessmentAfterSave(label: string, booksDir: string
     if (isImportedAdtProject(bookDir) || !fs.existsSync(path.join(bookDir, `${label}.db`))) return null
     const storage = open ?? createStorage(label, booksDir)
     try {
-      return refreshSourceAssessmentSettings(storage, bookDir, { settings: writerContext(storage, label, booksDir, configPath).settings })
+      return refreshSourceAssessmentSettings(storage, bookDir, { settings: storedBookAssessmentContext(storage, label, booksDir, configPath).settings })
     } finally {
       if (!open) storage.close()
     }
@@ -255,7 +214,7 @@ export function assessSourceAfterSpreads(storage: Storage, label: string, booksD
     const bookDir = path.join(path.resolve(booksDir), label)
     if (isImportedAdtProject(bookDir)) return null
     return assessSourceFromStorage(storage, bookDir, {
-      ...writerContext(storage, label, booksDir, configPath), trigger: "spreads-reapply", appliedSpreadPairs,
+      ...storedBookAssessmentContext(storage, label, booksDir, configPath), trigger: "spreads-reapply", appliedSpreadPairs,
     })
   })
 }

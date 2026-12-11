@@ -5,7 +5,7 @@ status: in-progress
 owner: "@gbergengruen"
 approvers: ["@ksokolovic"] # maintainer + product sign-off, 2026-11-17 (#1017 comment 6946992457)
 issues: ["#1016", "#1008", "#1012", "#901", "#676", "#985", "#326", "#749", "#957"]
-prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1282", "#1337", "#1339", "#1341", "#1343", "#1346", "#1347", "#1351", "#1352", "#1353", "#1356", "#1362"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1282 is PR 3a (the pixmap pass); #1337 is PR 2a (the rule skeleton, the first rules and freshness); #1339 is PR 2b (the figure-geometry rules); #1341 is PR 2c (the signal-fed and document rules); #1343 is PR 2d (Extract writes the assessment); #1346 is PR 4a (the API read side and the fingerprint in four reads); #1347 is PR 4c (the derived Extract step warning); #1362 is PR 3c (the document reads, the password refusal and the text-stamp count)
+prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1282", "#1337", "#1339", "#1341", "#1343", "#1346", "#1347", "#1351", "#1352", "#1353", "#1356", "#1362", "#1364"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1282 is PR 3a (the pixmap pass); #1337 is PR 2a (the rule skeleton, the first rules and freshness); #1339 is PR 2b (the figure-geometry rules); #1341 is PR 2c (the signal-fed and document rules); #1343 is PR 2d (Extract writes the assessment); #1346 is PR 4a (the API read side and the fingerprint in four reads); #1347 is PR 4c (the derived Extract step warning); #1362 is PR 3c (the document reads, the password refusal and the text-stamp count); #1364 is PR 6 (the CLI: the source section of extract-report and assess-source)
 adr: ""
 created: 2026-10-27
 updated: 2026-12-10
@@ -1675,7 +1675,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   the partial marker exactly when `summary.coverage` is `"partial"`.
 - [ ] AC-16: With readiness `poor` (qa784), Sectioning runs and export prepares; no control is
   disabled because of the assessment.
-- [ ] AC-17: `extract-report` prints the persisted findings, exits 1 when warnings or
+- [x] AC-17: `extract-report` prints the persisted findings, exits 1 when warnings or
   criticals exist and 0 otherwise, including for a partial assessment with no findings
   (AC-32), embeds the node in `--json`, and falls back to its recomputed profile for a
   book without the node.
@@ -1822,7 +1822,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   `attemptId`. When the new attempt fails, the book has no node and can be retried.
   All five are asserted in PR 2d, which builds on the Extract re-run PRs (#1216, #1218,
   #1219, #1220, all merged).
-- [ ] AC-32: Partial coverage with zero findings. A synthetic book with no warning or critical
+- [x] AC-32: Partial coverage with zero findings. A synthetic book with no warning or critical
   finding of any kind, reassessed without `signals` (so `incomplete` lists the signal-fed
   kinds with `no-signals`) gives:
   - readiness `ready`, `coverage: "partial"` and the right `incompletePages`;
@@ -1845,7 +1845,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   added to a page by upload, by picking an image from another page and by "Crop from page"
   (#1104), no new version exists. A Reassess then gives the same findings and counts as before
   the additions, because `pageInputFromStorage` reads only `source IN ('page', 'extract')`.
-- [ ] AC-35: Books with no PDF source are not assessed. For a book imported from an ADT bundle
+- [x] AC-35: Books with no PDF source are not assessed. For a book imported from an ADT bundle
   (#803): no `source-assessment` node exists, `GET source-assessment` returns `{ version: null,
   assessment: null, freshness: null }`, `POST …/reassess` and `pnpm pipeline assess-source` are refused (409 /
   non-zero exit) and write nothing, `BookSummary.sourceReadiness` is absent, and `PUT config` or
@@ -1926,7 +1926,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   after it, is accepted: this is the order "Save & Re-run" uses. The edits that change the
   book still change the token: a metadata edit (whose hook also appends a version), an image
   decision, an upload and a spreads re-apply.
-- [ ] AC-43: An assessment whose pages changed is never shown as current. A book has the
+- [x] AC-43: An assessment whose pages changed is never shown as current. A book has the
   separate pages `pg004` and `pg005` and assessment v1, with `signals` on every page.
   (a) Failed append. The spreads route merges the two pages into `pg004005`, and the
   assessment append is made to throw. The route answers as it does today. After the book is
@@ -2027,7 +2027,7 @@ findings are asserted in `packages/pipeline` tests.
 | AC-32 | unit + integration + browser | `packages/pipeline/src/__tests__/source-assessment.test.ts` (coverage, PR 2b; `sourceAssessmentWarning`, PR 2c), `apps/api/src/routes/source-assessment.test.ts` (`BookSummary`, PR 4a), `packages/pipeline/src/__tests__/extract-report.test.ts` (exit code, PR 6), `apps/studio/src/components/pipeline/StageSidebar.test.tsx` and `SubStepPillRow.test.tsx` (PR 5b) | `AC-32: partial coverage with zero findings is amber everywhere and exits 0` |
 | AC-33 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rules, PR 2c), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (extract write equals Reassess, PR 2d) | `AC-33: an extraction without signals reports the missing checks as incomplete` |
 | AC-34 | integration | `apps/api/src/routes/source-assessment-writers.test.ts` (PR 4b) | `AC-34: images added after extraction write no version and do not enter a Reassess` |
-| AC-35 | integration | `apps/api/src/routes/source-assessment-writers.test.ts` (PR 4b), `packages/pipeline/src/__tests__/cli-args.test.ts` (`assess-source`, PR 6) | `AC-35: an imported ADT book is never assessed` |
+| AC-35 | integration | `apps/api/src/routes/source-assessment-writers.test.ts` (PR 4b), `packages/pipeline/src/__tests__/assess-source.test.ts` (`assess-source`, PR 6) | `AC-35: an imported ADT book is never assessed` |
 | AC-36 | integration + component | `apps/api/src/services/part-service.test.ts` (part merge, cases (i) and (ii)), `packages/storage/src/__tests__/step-warnings.test.ts` (`mergeStepCompletion`, all three cases), `apps/api/src/routes/books.test.ts` (`"mixed"`), `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (#1013) | `AC-36: merging recorded and legacy parts keeps typed warnings and reads as mixed` |
 | AC-37 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-37: duplicate-images membership ignores later pruning` |
 | AC-38 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (a failing pixel scan, PR 3a), `packages/pdf/src/__tests__/page-signals.test.ts` and `packages/pdf/src/__tests__/occlusion.test.ts` (a failing signal pass, PR 3b), `packages/pdf/src/__tests__/source-document.test.ts` and `text-watermark-signals.test.ts` (a failing document read or text-watermark detection, PR 3c), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (a failing collect or write, and the manifest hashes, PR 2d) | `AC-38: a failing assessment never fails or changes an extraction` |

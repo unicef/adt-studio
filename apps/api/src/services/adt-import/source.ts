@@ -1,14 +1,11 @@
 import fs from "node:fs"
 import path from "node:path"
 
+import { ADT_IMPORT_CURRENT_FILE, isImportedAdtProject } from "@adt/storage"
 import { parseBookLabel } from "@adt/types"
 
-/**
- * Marker written by the ADT importer. Its presence is the single definition of
- * "this project's working source is imported HTML rather than a source PDF",
- * and it names the immutable source revision every later projection reads from.
- */
-export const ADT_IMPORT_CURRENT_FILE = ".adt-import-current.json"
+// The importer's marker is defined in storage, so the pipeline CLI reads the same one.
+export { ADT_IMPORT_CURRENT_FILE, isImportedAdtProject }
 
 const ADT_IMPORT_REVISIONS_DIR = ".adt-imports"
 
@@ -37,10 +34,6 @@ export interface ImportedAdtCurrent {
 
 export function bookDirFor(label: string, booksDir: string): string {
   return path.join(path.resolve(booksDir), parseBookLabel(label))
-}
-
-export function isImportedAdtProject(bookDir: string): boolean {
-  return fs.existsSync(path.join(bookDir, ADT_IMPORT_CURRENT_FILE))
 }
 
 export function isImportedAdtProjectLabel(label: string, booksDir: string): boolean {
