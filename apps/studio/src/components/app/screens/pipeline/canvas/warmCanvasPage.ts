@@ -6,10 +6,14 @@ import { pageQueryOptions, pagesQueryOptions } from "@/hooks/use-pages"
 import { poolThumbnail } from "@/components/app/screens/pipeline/shared/page-thumbnail/thumbnailPool"
 import { lastPage } from "@/components/app/screens/pipeline/shared/workspacePrefs"
 import { STAGE_OUTPUT_SLUGS, stageOutputQuery } from "@/components/app/screens/pipeline/shared/stageOutput"
+import { pictureUrl } from "@/components/app/screens/pipeline/steps/captions/pagebypage/CaptionCard"
 
 /** The widest screenshot the server makes. */
 export const CANVAS_SHOT_WIDTH = 384
 const AFTER_SETTLE_MS = 1200
+/** Image descriptions' first view: its first pages, and the pictures their cards draw (a few rows). */
+const CAPTION_PAGES = 3
+const CAPTION_PICTURES = 6
 
 /**
  * Once a screen has settled, loads the screenshot of the page the Storyboard opens on (the last page open, else the
@@ -19,6 +23,9 @@ const AFTER_SETTLE_MS = 1200
  *
  * The output of the stages that have one (`stageOutputQuery`) is loaded too: without it a first visit to such a stage
  * drew a blank frame first (nothing known yet), which the stage switch faded to before the stage drew a second time.
+ *
+ * So are the pictures at the top of Image descriptions (each with its blurred backdrop, see `PictureStage`): its cards
+ * only pool a picture once it has loaded on screen, so a first visit faded to empty cards, a light pop.
  */
 export function useWarmCanvasPage(label: string): void {
   const queryClient = useQueryClient()
@@ -26,6 +33,22 @@ export function useWarmCanvasPage(label: string): void {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   useEffect(() => {
     let idle: number | null = null
+    let cancelled = false
+    let left = CAPTION_PICTURES
+    const warmCaptionPictures = async (pageIds: string[]) => {
+      for (const pageId of pageIds) {
+        if (cancelled || left <= 0) return
+        const detail = await queryClient.fetchQuery(pageQueryOptions(label, pageId)).catch(() => null)
+        for (const caption of detail?.imageCaptioning?.captions ?? []) {
+          if (cancelled || left <= 0) return
+          left -= 1
+          const src = new URL(pictureUrl(label, caption.imageId), window.location.href).href
+          poolThumbnail(src)
+          // eslint-disable-next-line lingui/no-unlocalized-strings -- pool key of the blurred copy (PictureStage), not UI text
+          poolThumbnail(`${src}#backdrop`)
+        }
+      }
+    }
     const warm = () => {
       for (const slug of STAGE_OUTPUT_SLUGS) {
         const query = stageOutputQuery(label, slug)
@@ -34,6 +57,7 @@ export function useWarmCanvasPage(label: string): void {
       }
       const pages = queryClient.getQueryData(pagesQueryOptions(label).queryKey)
       if (!pages?.length) return
+      void warmCaptionPictures(pages.slice(0, CAPTION_PAGES).map((candidate) => candidate.pageId))
       const remembered = lastPage(label)
       const page = pages.find((candidate) => candidate.pageId === remembered) ?? pages[0]
       void router
@@ -54,6 +78,7 @@ export function useWarmCanvasPage(label: string): void {
       else warm()
     }, AFTER_SETTLE_MS)
     return () => {
+      cancelled = true
       clearTimeout(timer)
       if (idle != null) window.cancelIdleCallback(idle)
     }

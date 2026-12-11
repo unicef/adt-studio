@@ -4,7 +4,26 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <meta name="color-scheme" content="light dark" />
     <title>ADT Studio</title>
+    <style>
+      /* The page's own colour before the stylesheet and the app load (in dev the CSS
+         arrives with the JS, so this frame can last a second). Same values as
+         --background in src/styles/globals.css; keep them in step. */
+      html {
+        color-scheme: light;
+        background-color: oklch(1 0 0);
+      }
+      html.dark {
+        color-scheme: dark;
+        background-color: oklch(0.15 0.02 250);
+      }
+      /* The desktop onboarding window is transparent and frameless
+         (OnboardingLayout clears the backgrounds once React runs). */
+      html[data-transparent-window] {
+        background-color: transparent;
+      }
+    </style>
     <script>
       // Paint the stored theme before the first frame, so the app never flashes
       // the wrong palette on launch. src/lib/theme.ts owns it from then on and
@@ -17,6 +36,12 @@
             (mode === "system" &&
               window.matchMedia("(prefers-color-scheme: dark)").matches);
           document.documentElement.classList.toggle("dark", dark);
+          if (
+            location.pathname.indexOf("/onboarding") === 0 &&
+            navigator.userAgent.toLowerCase().indexOf("electron") !== -1
+          ) {
+            document.documentElement.setAttribute("data-transparent-window", "");
+          }
         } catch (err) {
           /* private mode or storage disabled — fall back to light */
         }
