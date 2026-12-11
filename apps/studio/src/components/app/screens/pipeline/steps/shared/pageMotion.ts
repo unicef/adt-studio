@@ -13,6 +13,7 @@
  */
 import { useCallback, useEffect } from "react"
 import { useVariant } from "@/components/app/lab/variants"
+import { rememberReadyPicture } from "@/components/app/screens/pipeline/shared/page-thumbnail/pageThumbnail"
 
 export type PageMotion = "today" | "a" | "b"
 export type PageMotionDir = "open" | "back" | "next" | "prev"
@@ -110,7 +111,7 @@ function clearSharedSoon() {
 export function decodePicture(src: string): Promise<void> {
   const image = new Image()
   image.src = src
-  return image.decode().catch(() => undefined)
+  return image.decode().then(() => rememberReadyPicture(src), () => undefined)
 }
 
 /**

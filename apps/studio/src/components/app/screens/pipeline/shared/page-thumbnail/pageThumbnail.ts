@@ -51,3 +51,15 @@ export function preloadPageThumbnail(label: string, pageId: string, width = PAGE
   image.onload = () => rememberLoadedThumbnail(label, pageId, url)
   image.src = url
 }
+
+const readyPictures = new Set<string>()
+
+/** Remembers a picture the browser has loaded and decoded, so the next one to show it can skip its fade-in. */
+export function rememberReadyPicture(url: string): void {
+  readyPictures.add(url)
+}
+
+/** Whether this picture was loaded and decoded before in this session. */
+export function isPictureReady(url: string | null | undefined): boolean {
+  return !!url && readyPictures.has(url)
+}

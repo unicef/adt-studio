@@ -1,6 +1,7 @@
-import { useRef, useState, type MouseEvent, type ReactNode } from "react"
+import { useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { ImageOff } from "lucide-react"
+import { isPictureReady, rememberReadyPicture } from "@/components/app/screens/pipeline/shared/page-thumbnail/pageThumbnail"
 import { cn } from "@/lib/utils"
 import { entryAt } from "./pageRect"
 import { PageHighlight } from "./PageHighlight"
@@ -33,9 +34,9 @@ export function PagePreview({
 }) {
   const { t } = useLingui()
   const frame = useRef<HTMLDivElement>(null)
-  // A picture already in the browser's cache shows at once (no fade from blank), e.g. a page warmed before it opens.
-  const [state, setState] = useState<{ src: string | null; status: "loading" | "loaded" | "failed" }>(() => ({ src, status: isCached(src) ? "loaded" : "loading" }))
-  const status = state.src === src ? state.status : "loading"
+    const [state, setState] = useState<{ src: string | null; status: "loading" | "loaded" | "failed" }>({ src, status: "loading" })
+  const cached = useMemo(() => isPictureReady(src), [src])
+  const status = state.src === src ? (state.status === "loading" && cached ? "loaded" : state.status) : cached ? "loaded" : "loading"
 
   const pick = (event: MouseEvent<HTMLDivElement>) => {
     const box = frame.current?.getBoundingClientRect()
@@ -74,14 +75,17 @@ export function PagePreview({
       <img
         src={src}
         alt={t`Page ${pageNumber}`}
-        decoding="async"
+        decoding={cached ? "sync" : "async"}
         style={size ? { aspectRatio: `${size.w} / ${size.h}` } : undefined}
         className={cn(
           "relative block h-auto w-full transition-opacity duration-300 ease-out motion-reduce:transition-none",
           !size && "max-h-full object-contain",
           status === "loaded" || (!lowSrc && !size) ? "opacity-100" : "opacity-0",
         )}
-        onLoad={() => setState({ src, status: "loaded" })}
+        onLoad={() => {
+          if (src) rememberReadyPicture(src)
+          setState({ src, status: "loaded" })
+        }}
         onError={() => setState({ src, status: "failed" })}
       />
       {size && (
@@ -93,12 +97,4 @@ export function PagePreview({
       )}
     </div>
   )
-}
-
-/** Whether the browser can draw this picture right away (it is in its memory cache). */
-function isCached(src: string | null): boolean {
-  if (!src || typeof Image === "undefined") return false
-  const image = new Image()
-  image.src = src
-  return image.complete && image.naturalWidth > 0
 }

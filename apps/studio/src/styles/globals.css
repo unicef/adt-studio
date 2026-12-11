@@ -1128,6 +1128,8 @@ body:has([data-pipeline-dock="shown"]) [data-sonner-toaster][data-y-position="bo
 :root[data-page-motion="b"][data-page-motion-dir="back"]::view-transition-group(step-center),
 :root[data-page-motion="b"][data-page-motion-dir="back"]::view-transition-group(step-rail),
 :root[data-page-motion="b"]:is([data-page-motion-dir="open"], [data-page-motion-dir="back"])::view-transition-group(page-shot) {
+  /* Above the page view's content, which is new on open and would otherwise be drawn over it. */
+  z-index: 1;
   animation-duration: 300ms;
   animation-timing-function: cubic-bezier(0.3, 0, 0, 1);
 }
@@ -1149,6 +1151,17 @@ body:has([data-pipeline-dock="shown"]) [data-sonner-toaster][data-y-position="bo
   /* The card's picture and the page differ in shape: each stays whole inside the moving box. */
   height: 100%;
   object-fit: contain;
+}
+/* On open the page's own picture is not drawn yet when the transition captures it (a new <img> loads after a frame,
+   even from cache), so the card's picture grows whole to the page's place and the page fades in over it at the end. */
+:root[data-page-motion="b"][data-page-motion-dir="open"]::view-transition-old(page-shot) {
+  animation: none;
+  opacity: 1;
+  /* The card shows the page centred in a wider box: cropping that box to the page's shape leaves the page. */
+  object-fit: cover;
+}
+:root[data-page-motion="b"][data-page-motion-dir="open"]::view-transition-new(page-shot) {
+  animation: page-motion-fade-in 80ms ease-out 220ms both;
 }
 :root[data-page-motion="b"][data-page-motion-dir="open"] [data-page-boxes] {
   animation: page-motion-fade-in 80ms ease-out 280ms both;
