@@ -7,9 +7,8 @@ import { useTranslateData } from "./translate/useTranslateData"
 import type { StepProps } from "./shared/types"
 import { useResultsView } from "./shared/results/useResultsView"
 import { LanguagesResults } from "./translate/results/LanguagesResults"
-import { plural } from "@lingui/core/macro"
 import { LanguagesPageByPage } from "./translate/pagebypage/LanguagesPageByPage"
-import { PageByPageNothing } from "./shared/pagebypage/PageByPageNothing"
+import { pageByPageRoute } from "./shared/pagebypage/resultsRoute"
 
 export function TranslateStep(props: StepProps) {
   const { label } = props
@@ -36,7 +35,7 @@ export function TranslateStep(props: StepProps) {
   const runPick = useRunViewPick(props.plugin.slug, activity.isActive && data.hasTranslations)
   const resultsView = useResultsView()
   // Lab `resultsview` a/b: the one results screen (its own skeleton while the catalog loads).
-  if (resultsView !== "current" && !((activity.isActive && !data.hasTranslations) || runPick.held) && (loading || hasOutput))
+  if (resultsView !== "current" && pageByPageRoute({ busy: (activity.isActive && !data.hasTranslations) || runPick.held, loading, hasOutput }) === "pages")
     return resultsView === "page" ? (
       <LanguagesPageByPage stepProps={props} data={data} done={done} loading={loading} />
     ) : (
@@ -44,8 +43,6 @@ export function TranslateStep(props: StepProps) {
     )
   const phaseView =
     (activity.isActive && !data.hasTranslations) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : !hasOutput ? emptyView : null
-  if (resultsView === "page" && done && entryCount === 0 && !loading && !activity.isActive && !runPick.held)
-    return <PageByPageNothing stepProps={props} count={t`${plural(0, { one: "# text", other: "# texts" })}`} fallback={<StepShell {...props} {...emptyView} />} />
   if (phaseView) return <StepShell {...props} {...phaseView} />
 
   return <TranslateResults {...props} data={data} done={done} />

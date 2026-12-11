@@ -23,7 +23,7 @@ import { speechVersionDiff } from "./shared/versionDiffs"
 import { PAGE_PICKER } from "./shared/pagebypage/PageGroup"
 import { SpeechClipList } from "./speech/SpeechClipList"
 import { ReadAloudPageByPage } from "./speech/pagebypage/ReadAloudPageByPage"
-import { PageByPageNothing } from "./shared/pagebypage/PageByPageNothing"
+import { pageByPageRoute } from "./shared/pagebypage/resultsRoute"
 import type { ClipAbility } from "./speech/SpeechClipRow"
 import { SpeechFailedNotice } from "./speech/SpeechFailedNotice"
 import { SpeechHeaderActions } from "./speech/SpeechHeaderActions"
@@ -196,7 +196,7 @@ export function SpeechStep(props: StepProps) {
   const runPick = useRunViewPick(props.plugin.slug, activity.isActive && model.hasAudio)
   const resultsView = useResultsView()
   // Lab `resultsview` a/b: the one results screen (its own skeleton while the clips load).
-  if (resultsView !== "current" && !((activity.isActive && !model.hasAudio) || runPick.held || ranEmpty) && (loading || (!notRun && rows.length > 0)))
+  if (resultsView !== "current" && pageByPageRoute({ busy: (activity.isActive && !model.hasAudio) || runPick.held || ranEmpty, loading, hasOutput: !notRun && rows.length > 0 }) === "pages")
     return resultsView === "page" ? (
       <ReadAloudPageByPage
         stepProps={props}
@@ -235,8 +235,6 @@ export function SpeechStep(props: StepProps) {
       />
     )
   const phaseView = (activity.isActive && !model.hasAudio) || runPick.held || ranEmpty ? emptyView : loading ? loadingView : notRun || rows.length === 0 ? emptyView : null
-  if (resultsView === "page" && ranEmpty && !runPick.held)
-    return <PageByPageNothing stepProps={props} count={t`${plural(0, { one: "# clip", other: "# clips" })}`} fallback={<StepShell {...props} {...emptyView} />} />
   if (phaseView) return <StepShell {...props} {...phaseView} />
 
   const currentName = languageName(language, i18n.locale)

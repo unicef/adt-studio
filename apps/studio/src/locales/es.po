@@ -178,7 +178,6 @@ msgstr "{0, plural, one {# clip no tiene audio} other {# clips no tienen audio}}
 msgid "{0, plural, one {# clip recorded} other {# clips recorded}}"
 msgstr "{0, plural, one {# clip grabado} other {# clips grabados}}"
 
-#. placeholder {0}: 0
 #. placeholder {0}: counts.total
 #. placeholder {0}: group.rows.length
 msgid "{0, plural, one {# clip} other {# clips}}"
@@ -486,9 +485,9 @@ msgstr ""
 msgid "{0, plural, one {# picture to decide} other {# pictures to decide}}"
 msgstr ""
 
-#. placeholder {0}: 0
 #. placeholder {0}: layers.pictures.length
 #. placeholder {0}: page.captionCount
+#. placeholder {0}: part.pictures
 msgid "{0, plural, one {# picture} other {# pictures}}"
 msgstr "{0, plural, one {# imagen} other {# imágenes}}"
 
@@ -591,9 +590,9 @@ msgstr ""
 msgid "{0, plural, one {# text block} other {# text blocks}}"
 msgstr ""
 
-#. placeholder {0}: 0
 #. placeholder {0}: book.total
 #. placeholder {0}: group.rows.length
+#. placeholder {0}: page.entries.length
 msgid "{0, plural, one {# text} other {# texts}}"
 msgstr "{0, plural, one {# texto} other {# textos}}"
 
