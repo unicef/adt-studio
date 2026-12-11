@@ -3,10 +3,22 @@
  * one white card. The card has the same numbers as the not-run card (`LANDING_CARD` adds its absolute 11 px
  * inset to the same surface): 11 px inside the panel, radius 28, white, a soft shadow, clipped.
  *
- * Stages get it one at a time as they are built; Storyboard results stay out by the user's decision.
+ * Every stage has it except Storyboard, whose results stay as today by the user's decision (11 Dec).
  * Light theme only: the dark look is not decided, so dark keeps today's flat panel.
  */
-const PICKED_CHROME_SLUGS: ReadonlySet<string> = new Set(["extract"])
+const PICKED_CHROME_SLUGS: ReadonlySet<string> = new Set([
+  "extract",
+  "sectioning",
+  "captions",
+  "glossary",
+  "toc",
+  "quizzes",
+  "easy-read",
+  "translate",
+  "speech",
+  "sign-language",
+  "validation",
+])
 
 export function hasPickedChrome(slug: string): boolean {
   return PICKED_CHROME_SLUGS.has(slug)

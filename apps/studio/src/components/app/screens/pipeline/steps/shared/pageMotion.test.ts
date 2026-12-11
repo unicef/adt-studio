@@ -29,7 +29,8 @@ describe("picked chrome", () => {
   it("is on for Extract only, never for Storyboard", () => {
     expect(hasPickedChrome("extract")).toBe(true)
     expect(hasPickedChrome("storyboard")).toBe(false)
-    expect(hasPickedChrome("sectioning")).toBe(false)
+    expect(hasPickedChrome("sectioning")).toBe(true)
+    expect(hasPickedChrome("quizzes")).toBe(true)
   })
   it("shares one surface between the not-run card and the step card", () => {
     expect(LANDING_CARD).toContain(STEP_CARD_SURFACE)
