@@ -8,7 +8,8 @@ import { PageLightbox } from "@/components/pipeline/components/PageLightbox"
 import { AddQuizDialog } from "@/components/pipeline/stages/quizzes/AddQuizDialog"
 import { useRunActivity, useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick } from "./shared/StepShell"
+import { pageByPageRoute } from "./shared/pagebypage/resultsRoute"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick, useStageShape } from "./shared/StepShell"
 import { StepVersionPicker } from "./shared/StepVersionPicker"
 import { StepRail } from "./shared/ui"
 import { quizzesVersionDiff } from "./shared/versionDiffs"
@@ -136,6 +137,7 @@ export function QuizzesStep(props: StepProps) {
 
   const versionDiff = useMemo(() => quizzesVersionDiff(t), [t])
   const loading = useStepLoading(props, { isLoading: query.isLoading, hasOutput: serverCount > 0 })
+  const shape = useStageShape(props)
   const runningView = useStepRunningView({
     ...props,
     stage: activity,
@@ -146,9 +148,9 @@ export function QuizzesStep(props: StepProps) {
   const loadingView = useStepLoadingView(props, { shape: "list" })
   const emptyView = useStepEmptyView(props)
   const runPick = useRunViewPick(plugin.slug, activity.isActive && serverCount > 0)
-  const phaseView = (activity.isActive && serverCount === 0) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : serverCount === 0 ? emptyView : null
+  const phaseView = (activity.isActive && serverCount === 0 && !loading) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : serverCount === 0 ? emptyView : null
   // Lab `resultsview` "page" (the default): the page-by-page screen (its own skeleton while the questions load).
-  if (resultsView !== "current" && !((activity.isActive && serverCount === 0) || runPick.held) && (loading || serverCount > 0))
+  if (resultsView !== "current" && pageByPageRoute({ busy: activity.isActive && serverCount === 0, held: runPick.held, loading, hasOutput: serverCount > 0, shape }) === "pages")
     return (
       <QuizzesByPage stepProps={props} surface={surface} loading={loading} edits={edits} rows={list.listed} data={query.data} ctx={ctx} hasProvider={hasProvider} />
     )

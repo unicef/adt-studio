@@ -12,8 +12,9 @@ import { StepLanding, hasStepLanding } from "./StepLanding"
 import { hasFullHeightLanding } from "../landing/fullHeight"
 import { StageContentSkeleton, stepHasRail, stepLoadingShape, type StepLoadingShape } from "./StepLoadingSkeleton"
 import { NotRunSkeleton } from "./NotRunSkeleton"
-import { hasPickedChrome } from "./stepCard"
-import { alwaysLanding, isNotRunState, rememberedStageState, stageStateKey } from "@/components/app/screens/pipeline/shared/stageMemory"
+import { rememberStageOutput, rememberedStageOutput, rememberedStageState, stageStateKey } from "@/components/app/screens/pipeline/shared/stageMemory"
+import { stageShape, type StageOutput, type StageShape } from "@/components/app/screens/pipeline/shared/stageShape"
+import { stageTraits } from "@/components/app/screens/pipeline/shared/stageTraits"
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import { PluginWorkspace } from "@/components/app/screens/pipeline/plugins/PluginWorkspace"
 import { LiveRunPanel, RunChecklist, progressCounts } from "@/components/app/screens/pipeline/runs/LiveRunPanel"
@@ -28,8 +29,8 @@ import type { StepProps } from "./types"
 import { useKeptSections } from "../landing/book-canvas/useKeptSections"
 import { useVariant } from "@/components/app/lab/variants"
 import { StageRailLoading } from "@/components/app/screens/pipeline/rail/StageRail"
-import { ResultsSkeleton, hasResultsSkeleton } from "./results/ResultsSkeleton"
-import { PageByPageSkeleton, hasPageByPage } from "./pagebypage/PageByPageSkeleton"
+import { ResultsSkeleton } from "./results/ResultsSkeleton"
+import { PageByPageSkeleton } from "./pagebypage/PageByPageSkeleton"
 import { OLDGRID_VIEWPORT } from "./oldgrid/layout"
 import { useRunHeld } from "@/components/app/screens/pipeline/runs/view/useRunHold"
 import { stageOutputQuery } from "@/components/app/screens/pipeline/shared/stageOutput"
@@ -295,77 +296,80 @@ export function StepLoading({ shape, ...props }: StepProps & StepLoadingOptions)
   return <StepShell {...props} {...view} />
 }
 
+/**
+ * The frame this step opens on before its data (`stageShape`): from the stage's state (live, else remembered),
+ * its output in the query cache, and what it showed the last time it was open. The loader and the boot skeleton
+ * use the same rules, so a stage change shows at most one placeholder.
+ */
+export function useStageShape({ label, plugin, pages }: StepProps): StageShape {
+  const { stageState, isStatusLoading } = useBookRun()
+  const search = useSearch({ strict: false })
+  const resultsview = useVariant("resultsview")
+  const queryClient = useQueryClient()
+  const slug = plugin.slug
+  const state = isStatusLoading ? rememberedStageState(label, slug) : stageState(stageStateKey(slug))
+  const query = stageOutputQuery(label, slug)
+  const cached = query ? queryClient.getQueryData(query.queryKey) : undefined
+  const output: StageOutput =
+    slug === "extract" ? (pages.length > 0 ? "results" : "empty") : !query || cached === undefined ? "unknown" : query.hasOutput(cached) ? "results" : "empty"
+  return stageShape(stageTraits(slug), {
+    state,
+    output,
+    lastSeen: rememberedStageOutput(label, slug),
+    pageOpen: typeof search.page === "string" && search.page !== "",
+    resultsview,
+  })
+}
+
+const FULL_BODY_CLASSNAME = "px-0 [&>div]:h-full [&>div]:w-full"
+
 export function useStepLoadingView(props: StepProps, { shape: requested }: StepLoadingOptions = {}): StepView {
   const { label, pages, plugin, frame } = props
   const { stageState, isStatusLoading } = useBookRun()
   const aspect = usePageAspect(label, pages)
+  const frameShape = useStageShape(props)
   const search = useSearch({ strict: false })
   const pageOpen = typeof search.page === "string" && search.page !== ""
-  // F02: the loader follows the stage's state, never only its slug. While the status is unknown, the
-  // last state seen for this book decides; a stage that never ran gets the not-run frame.
   const known = isStatusLoading ? rememberedStageState(label, plugin.slug) : stageState(stageStateKey(plugin.slug))
-  // R01 (round 2): an idle stage whose output is already in the cache (the step route prefetches it) has
-  // results, so it loads on its results frame (rail included), not the not-run one.
-  const queryClient = useQueryClient()
-  const output = stageOutputQuery(label, plugin.slug)
-  const cachedOutput = output ? queryClient.getQueryData(output.queryKey) : undefined
-  const hasResults = !!output && cachedOutput !== undefined && output.hasOutput(cachedOutput)
-  // A first run is the live landing: a running stage known to have no output yet (Extract with no pages, or
-  // an empty cached output) loads on the not-run frame too.
-  const resultsview = useVariant("resultsview")
-  const knownEmpty = plugin.slug === "extract" ? pages.length === 0 : !!output && cachedOutput !== undefined && !output.hasOutput(cachedOutput)
-  const firstRun = (known === "running" || known === "queued") && knownEmpty
-  // F32: a done stage whose cached output is empty opens on its found-nothing landing: keep that frame
-  // while the loader double-checks the output, instead of flashing the results frame (rail) in between.
-  const nothingKnown = known === "done" && knownEmpty && hasNothingState(plugin.slug)
-  const notRun = alwaysLanding(plugin.slug) || (!hasResults && hasStepLanding(plugin.slug) && (isNotRunState(known) || firstRun || nothingKnown))
-  if (notRun)
+  if (frameShape === "landing")
     return {
       chips: [],
       railEmpty: true,
-      bodyViewportClassName: "px-0 [&>div]:h-full [&>div]:w-full",
+      bodyViewportClassName: FULL_BODY_CLASSNAME,
       rail: <PluginRailEmpty hex={plugin.hex} title={getStageLabelI18n(plugin.slug)} pageCount={pages.length} sectionCount={frame.sectionCount} />,
       children: <NotRunSkeleton hex={plugin.hex} slug={plugin.slug} />,
     }
+  // Nothing known yet: the card only, until the state or the output decides (never a guess swapped later).
+  if (frameShape === "neutral")
+    return { chips: [], railEmpty: true, bodyViewportClassName: FULL_BODY_CLASSNAME, rail: null, children: <div data-skeleton="neutral" aria-hidden className="size-full" /> }
   // RV01: under lab `resultsview` "page" the loader is the stage's results frame (page by page, or list + pane).
-  if (resultsview !== "current" && !pageOpen && hasResultsSkeleton(plugin.slug))
+  if (frameShape === "page-by-page" || frameShape === "results")
     return {
       chips: [],
       railEmpty: true,
-      bodyViewportClassName: "px-0 [&>div]:h-full [&>div]:w-full",
+      bodyViewportClassName: FULL_BODY_CLASSNAME,
       rail: null,
       children:
-        hasPageByPage(plugin.slug) ? (
-          <PageByPageSkeleton slug={plugin.slug} hex={plugin.hex} />
-        ) : (
-          <ResultsSkeleton slug={plugin.slug} hex={plugin.hex} />
-        ),
+        frameShape === "page-by-page" ? <PageByPageSkeleton slug={plugin.slug} hex={plugin.hex} /> : <ResultsSkeleton slug={plugin.slug} hex={plugin.hex} />,
     }
-  const table = stepLoadingShape(plugin.slug)
-  const shape = table !== "grid" ? table : (requested ?? table)
-  const rail = stepHasRail(plugin.slug)
   // Picked chrome (Extract): the results load in the not-run card with the page grid, so nothing moves between
   // not run, loading and the first pages (the settings column goes when the grid takes the width).
-  if (shape === "oldgrid" && !pageOpen && hasPickedChrome(plugin.slug))
-    return {
-      chips: [],
-      railEmpty: true,
-      bodyViewportClassName: "px-0 [&>div]:h-full [&>div]:w-full",
-      rail: null,
-      children: <NotRunSkeleton hex={plugin.hex} slug={plugin.slug} canvas="grid" />,
-    }
+  if (frameShape === "picked-grid")
+    return { chips: [], railEmpty: true, bodyViewportClassName: FULL_BODY_CLASSNAME, rail: null, children: <NotRunSkeleton hex={plugin.hex} slug={plugin.slug} canvas="grid" /> }
+  const table = stepLoadingShape(plugin.slug)
+  const shape = table !== "grid" ? table : (requested ?? table)
   // Old grid+ (Extract, Sectioning): the grid column scrolls itself and has no rail.
-  if (shape === "oldgrid")
+  if (frameShape === "oldgrid")
     return {
       chips: [],
       railEmpty: true,
       bodyViewportClassName: OLDGRID_VIEWPORT,
       rail: null,
-      children: <StageContentSkeleton shape={shape} ratio={aspect.known ? aspect.ratio : null} slug={plugin.slug} />,
+      children: <StageContentSkeleton shape="oldgrid" ratio={aspect.known ? aspect.ratio : null} slug={plugin.slug} />,
     }
   return {
     chips: [],
-    railEmpty: !pageOpen && !rail,
+    railEmpty: !pageOpen && !stepHasRail(plugin.slug),
     rail: <StageRailLoading slug={plugin.slug} hex={plugin.hex} label={label} expectedCount={pages.length || undefined} ratio={aspect.ratio} />,
     children: <StageContentSkeleton shape={shape} ratio={aspect.known ? aspect.ratio : null} slug={plugin.slug} done={known == null || known === "done" || known === "error"} />,
   }
@@ -392,10 +396,12 @@ export interface StepOutputQuery {
  * the output is genuinely empty.
  */
 export function useStepLoading(
-  { label, plugin, frame }: StepProps,
+  props: StepProps,
   { isLoading, hasOutput }: StepOutputQuery,
 ): boolean {
+  const { label, plugin, frame } = props
   const { isStatusLoading } = useBookRun()
+  const shape = useStageShape(props)
   const queryClient = useQueryClient()
   const [heal, setHeal] = useState<"idle" | "healing" | "done">("idle")
 
@@ -419,10 +425,15 @@ export function useStepLoading(
       .finally(() => setHeal("done"))
   }, [artifactDerived, stageDone, hasOutput, heal, queryClient, label])
 
+  // What the stage showed, for the next time it opens (`stageShape` reads it before the output is fetched).
+  const settled = !isStatusLoading && !isLoading && heal !== "healing"
+  useEffect(() => {
+    if (settled) rememberStageOutput(label, plugin.slug, hasOutput ? "results" : "empty")
+  }, [settled, hasOutput, label, plugin.slug])
+
   if (isStatusLoading) return true
   if (artifactDerived) return isLoading
-  // R01 (round 2): a stage that can be idle with results (Easy Read, Languages, Read aloud) keeps the
-  // loader until its output has loaded, instead of flashing the not-run landing for a frame.
-  if (!stageDone) return isLoading && !hasOutput && stageOutputQuery(label, plugin.slug) !== null
+  // A stage known to open on its landing (not run, a first run, nothing saved) draws the landing at once.
+  if (!stageDone) return shape !== "landing" && isLoading && !hasOutput
   return isLoading || (!hasOutput && heal !== "done")
 }

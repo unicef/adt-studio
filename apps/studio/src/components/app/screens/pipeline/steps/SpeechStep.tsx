@@ -14,7 +14,7 @@ import { useBookRun } from "@/hooks/use-book-run"
 import { useBookTasks } from "@/hooks/use-book-tasks"
 import { normalizeLocale } from "@/lib/languages"
 import { NoMatches } from "./shared/list/NoMatches"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useRunViewPick } from "./shared/StepShell"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useRunViewPick, useStageShape } from "./shared/StepShell"
 import { StepSearch } from "./shared/StepSearch"
 import { StepVersionPicker } from "./shared/StepVersionPicker"
 import { StepBody, StepEmptyHint, StepRail, STEP_FILL_VIEWPORT_CLASSNAME } from "./shared/ui"
@@ -159,6 +159,7 @@ export function SpeechStep(props: StepProps) {
   const versionDiff = useMemo(() => speechVersionDiff(t), [t])
 
   const loading = useStepLoading(props, { isLoading: model.isLoading, hasOutput: model.hasAudio })
+  const shape = useStageShape(props)
   const loadingView = useStepLoadingView(props, { shape: "list" })
   const ttsReady = providers.isProviderReady(providers.defaultProvider)
   const emptyView = useStepEmptyView({
@@ -194,7 +195,7 @@ export function SpeechStep(props: StepProps) {
   const runPick = useRunViewPick(props.plugin.slug, activity.isActive && model.hasAudio)
   const resultsView = useResultsView()
   // Lab `resultsview` "page" (the default): the page-by-page screen (its own skeleton while the clips load).
-  if (resultsView !== "current" && pageByPageRoute({ busy: (activity.isActive && !model.hasAudio) || runPick.held || ranEmpty, loading, hasOutput: !notRun && rows.length > 0 }) === "pages")
+  if (resultsView !== "current" && pageByPageRoute({ busy: activity.isActive && !model.hasAudio, held: runPick.held || ranEmpty, loading, hasOutput: !notRun && rows.length > 0, shape }) === "pages")
     return (
       <ReadAloudPageByPage
         stepProps={props}
@@ -218,7 +219,7 @@ export function SpeechStep(props: StepProps) {
         dialogs={confirm.dialogs}
       />
     )
-  const phaseView = (activity.isActive && !model.hasAudio) || runPick.held || ranEmpty ? emptyView : loading ? loadingView : notRun || rows.length === 0 ? emptyView : null
+  const phaseView = (activity.isActive && !model.hasAudio && !loading) || runPick.held || ranEmpty ? emptyView : loading ? loadingView : notRun || rows.length === 0 ? emptyView : null
   if (phaseView) return <StepShell {...props} {...phaseView} />
 
   const currentName = languageName(language, i18n.locale)

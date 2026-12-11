@@ -71,3 +71,32 @@ export function bootNotRun(label: string, slug: string): boolean {
   if (slug !== "storyboard" && !LANDING_SLUGS.has(slug)) return false
   return isNotRunState(rememberedStageState(label, slug))
 }
+
+const OUTPUT_KEY = "adt.stage-output."
+
+/**
+ * What a stage showed the last time it was open in this profile: results, or nothing (not run, found nothing).
+ * `stageShape` uses it while the output is not fetched yet, so a re-run of a stage with results, or a stage that
+ * found nothing, opens on the right frame instead of a guess.
+ */
+export function rememberStageOutput(label: string, slug: string, output: "results" | "empty"): void {
+  try {
+    const raw = localStorage.getItem(OUTPUT_KEY + label)
+    const seen: Record<string, string> = raw ? (JSON.parse(raw) as Record<string, string>) : {}
+    if (seen[slug] === output) return
+    seen[slug] = output
+    localStorage.setItem(OUTPUT_KEY + label, JSON.stringify(seen))
+  } catch {
+    return
+  }
+}
+
+export function rememberedStageOutput(label: string, slug: string): "results" | "empty" | null {
+  try {
+    const raw = localStorage.getItem(OUTPUT_KEY + label)
+    const value = raw ? (JSON.parse(raw) as Record<string, unknown>)[slug] : null
+    return value === "results" || value === "empty" ? value : null
+  } catch {
+    return null
+  }
+}

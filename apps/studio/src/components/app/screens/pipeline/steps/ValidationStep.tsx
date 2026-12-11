@@ -8,7 +8,8 @@ import { useAccessibilityAssessment } from "@/hooks/use-debug"
 import { useAllPagesPruned } from "@/hooks/use-all-pages-pruned"
 import { useReviewerValidationCatalog, useReviewerValidationSessions } from "@/hooks/use-reviewer-validation"
 import { cn } from "@/lib/utils"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick } from "./shared/StepShell"
+import { isResultsShape } from "@/components/app/screens/pipeline/shared/stageShape"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick, useStageShape } from "./shared/StepShell"
 import { StepBody } from "./shared/ui"
 import { useStageSurface } from "./shared/useStageSurface"
 import type { StepProps } from "./shared/types"
@@ -53,6 +54,7 @@ export function ValidationStep(props: StepProps) {
   })
 
   const loading = useStepLoading(props, { isLoading: assessment.isLoading || pruned.isLoading, hasOutput })
+  const shape = useStageShape(props)
   const loadingView = useStepLoadingView(props, { shape: "report" })
   const runningView = useStepRunningView({ ...props, stage: run.activity, outcome })
   const emptyView = useStepEmptyView({
@@ -88,11 +90,11 @@ export function ValidationStep(props: StepProps) {
   })
 
   // The live landing stays until the user moves on.
-  if ((run.active && !report) || runPick.held) {
+  if ((run.active && !report && !loading) || runPick.held) {
     return <StepShell {...props} {...emptyView} />
   }
   // Lab `resultsview` "page": the one results screen (its own skeleton while the report loads).
-  if (resultsView !== "current" && !blocked && (loading || report))
+  if (resultsView !== "current" && !blocked && ((loading && isResultsShape(shape)) || report))
     return (
       <AccessibilityResults
         stepProps={props}

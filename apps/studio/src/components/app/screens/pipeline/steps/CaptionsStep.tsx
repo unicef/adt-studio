@@ -10,7 +10,7 @@ import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { useRunActivity, useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick } from "./shared/StepShell"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick, useStageShape } from "./shared/StepShell"
 import { StepRail } from "./shared/ui"
 import { usePageNav } from "./shared/usePageNav"
 import { usePageParam } from "./shared/usePageParam"
@@ -124,6 +124,7 @@ export function CaptionsStep(props: StepProps) {
 
   const imagesLabel = t`${plural(stats.total, { one: "# image", other: "# images" })}`
   const loading = useStepLoading(props, { isLoading: pagesQuery.isPending, hasOutput })
+  const shape = useStageShape(props)
   const runningView = useStepRunningView({
     ...props,
     stage: activity,
@@ -138,9 +139,9 @@ export function CaptionsStep(props: StepProps) {
   })
   const runPick = useRunViewPick(plugin.slug, activity.isActive && hasOutput)
   const phaseView =
-    (activity.isActive && !hasOutput) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : !hasOutput ? emptyView : null
+    (activity.isActive && !hasOutput && !loading) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : !hasOutput ? emptyView : null
   // Lab `resultsview` "page" (the default): the page-by-page screen (its own skeleton while the pages load).
-  if (resultsView !== "current" && pageByPageRoute({ busy: (activity.isActive && !hasOutput) || runPick.held, loading, hasOutput }) === "pages")
+  if (resultsView !== "current" && pageByPageRoute({ busy: activity.isActive && !hasOutput, held: runPick.held, loading, hasOutput, shape }) === "pages")
     return (
       <CaptionsPageByPage stepProps={props} surface={surface} loading={loading} />
     )

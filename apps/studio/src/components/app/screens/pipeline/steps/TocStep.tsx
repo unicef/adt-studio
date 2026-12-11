@@ -6,7 +6,8 @@ import { useToc } from "@/hooks/use-toc"
 import { useRunActivity, useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import { useTocSections } from "./shared/queries"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick } from "./shared/StepShell"
+import { pageByPageRoute } from "./shared/pagebypage/resultsRoute"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick, useStageShape } from "./shared/StepShell"
 import { StepVersionPicker } from "./shared/StepVersionPicker"
 import { StepRail } from "./shared/ui"
 import { tocVersionDiff } from "./shared/versionDiffs"
@@ -127,6 +128,7 @@ export function TocStep(props: StepProps) {
 
   const versionDiff = useMemo(() => tocVersionDiff(t), [t])
   const loading = useStepLoading(props, { isLoading: query.isLoading, hasOutput: serverCount > 0 })
+  const shape = useStageShape(props)
   const runningView = useStepRunningView({
     ...props,
     stage: activity,
@@ -137,9 +139,9 @@ export function TocStep(props: StepProps) {
   const loadingView = useStepLoadingView(props, { shape: "list" })
   const emptyView = useStepEmptyView(props)
   const runPick = useRunViewPick(plugin.slug, activity.isActive && serverCount > 0)
-  const phaseView = (activity.isActive && serverCount === 0) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : serverCount === 0 ? emptyView : null
+  const phaseView = (activity.isActive && serverCount === 0 && !loading) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : serverCount === 0 ? emptyView : null
   // Contents A (picked; lab `resultsview` "page", the default).
-  if (resultsView !== "current" && !((activity.isActive && serverCount === 0) || runPick.held) && (loading || serverCount > 0))
+  if (resultsView !== "current" && pageByPageRoute({ busy: activity.isActive && serverCount === 0, held: runPick.held, loading, hasOutput: serverCount > 0, shape }) === "pages")
     return (
       <ContentsA stepProps={props} surface={surface} loading={loading} edits={edits} doc={query.data} sections={sectionsQuery.data ?? NO_SECTIONS} sectionsLoading={sectionsQuery.isLoading} locked={locked} />
     )

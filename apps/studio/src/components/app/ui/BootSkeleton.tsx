@@ -19,15 +19,17 @@ import { findDockEntry, STORYBOARD_HEX } from "@/components/app/screens/pipeline
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { useChromeRoot } from "@/components/app/lab/chrome"
 import { rememberedPageRatio, rememberedSingleRatio } from "@/components/app/screens/pipeline/shared/usePageAspect"
-import { bootNotRun, isNotRunState, rememberStageStates, rememberedStageState, stageStateKey } from "@/components/app/screens/pipeline/shared/stageMemory"
+import { bootNotRun, rememberStageStates, rememberedStageOutput, rememberedStageState, stageStateKey } from "@/components/app/screens/pipeline/shared/stageMemory"
+import { stageShape } from "@/components/app/screens/pipeline/shared/stageShape"
+import { stageTraits } from "@/components/app/screens/pipeline/shared/stageTraits"
 import { RIGHT_PANEL_WIDTH_CLASS } from "@/components/app/screens/pipeline/shared/panelLayout"
 import { cn } from "@/lib/utils"
 import { canvasContentWidth, type CanvasPane } from "@/components/app/screens/pipeline/canvas/canvasLayout"
 import { useCanvasViewport, useCanvasZoom } from "@/components/app/screens/pipeline/shared/workspacePrefs"
 import { useVariant } from "@/components/app/lab/variants"
 import { StageRailBoot, StoryboardRailBoot } from "@/components/app/screens/pipeline/rail/RailBoot"
-import { ResultsSkeleton, hasResultsSkeleton } from "@/components/app/screens/pipeline/steps/shared/results/ResultsSkeleton"
-import { PageByPageSkeleton, hasPageByPage } from "@/components/app/screens/pipeline/steps/shared/pagebypage/PageByPageSkeleton"
+import { ResultsSkeleton } from "@/components/app/screens/pipeline/steps/shared/results/ResultsSkeleton"
+import { PageByPageSkeleton } from "@/components/app/screens/pipeline/steps/shared/pagebypage/PageByPageSkeleton"
 
 function Bar({ className }: { className: string }) {
   return <div className={cn(SKELETON_BAR, className)} />
@@ -158,18 +160,18 @@ function StageBootSkeleton({ hex, slug, label }: { hex: string; slug: string; la
   // R01 (round 2): an idle stage that has results (Easy Read, Accessibility check…) boots on its results frame.
   const output = stageOutputQuery(label, slug)
   const outputQuery = useQuery({ queryKey: output?.queryKey ?? ["boot-none"], queryFn: output?.queryFn ?? (() => Promise.resolve(null)), enabled: !!output && !!label })
-  const hasResults = !!output && outputQuery.data !== undefined && output.hasOutput(outputQuery.data)
-  const notRun = !hasResults && (bootNotRun(label, slug) || isNotRunState(bootState))
   const resultsview = useVariant("resultsview")
-  // RV01: under lab `resultsview` "page" a stage with results boots on its results frame (no rail: the list is the rail).
   const pageOpen = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("page")
-  const results = !notRun && !pageOpen && resultsview !== "current" && hasResultsSkeleton(slug)
-  const rail = !notRun && !results && stepHasRail(slug)
-  // Old grid+ (Extract, Sectioning) lays out like the results frame: no rail, the column starts at the edge.
-  // Picked chrome (Extract): its results boot in the not-run card with the page grid, on the white frame.
+  // The same rules as the step's own loader (`stageShape`), so boot → step never swaps one skeleton for another.
+  const shape = stageShape(stageTraits(slug), {
+    state: bootState,
+    output: !output || outputQuery.data === undefined ? "unknown" : output.hasOutput(outputQuery.data) ? "results" : "empty",
+    lastSeen: rememberedStageOutput(label, slug),
+    pageOpen,
+    resultsview,
+  })
+  const rail = shape === "rail" && stepHasRail(slug)
   const picked = hasPickedChrome(slug)
-  const pickedGrid = !notRun && !pageOpen && picked && stepLoadingShape(slug) === "oldgrid"
-  const oldGrid = !notRun && !pickedGrid && stepLoadingShape(slug) === "oldgrid"
   return (
     <div role="status" aria-busy data-skeleton="stage-boot" {...chrome} data-step-card={picked || undefined} className="flex h-full w-full flex-col">
       <span className="sr-only">
@@ -178,23 +180,21 @@ function StageBootSkeleton({ hex, slug, label }: { hex: string; slug: string; la
       {/* The real top bar (its location from the path) and the real dock are on screen from the first frame;
           only the content below shows a skeleton. */}
       <StageBootLocation slug={slug} hex={hex} />
-      <div className={cn("flex min-h-0 flex-1 p-2", oldGrid && !results && "pl-0")}>
+      <div className={cn("flex min-h-0 flex-1 p-2", shape === "oldgrid" && "pl-0")}>
         {rail && <StageRailBoot label={label} slug={slug} hex={hex} ratio={ratio ?? rememberedPageRatio(label)} />}
         {/* Picked chrome: the content boots in the same white card the step draws (STEP_CARD), so the card is
             there from the first frame and nothing moves when the step mounts. */}
         <div data-chrome="center" className="flex h-full min-w-0 flex-1 flex-col overflow-hidden rounded-xl">
           <div className={cn("relative min-h-0 flex-1", picked && STEP_CARD)}>
-          {notRun || pickedGrid ? (
-            <NotRunSkeleton hex={hex} announce={false} slug={slug} canvas={pickedGrid ? "grid" : undefined} />
-          ) : results ? (
-            hasPageByPage(slug) ? (
+            {shape === "neutral" ? null : shape === "landing" || shape === "picked-grid" ? (
+              <NotRunSkeleton hex={hex} announce={false} slug={slug} canvas={shape === "picked-grid" ? "grid" : undefined} />
+            ) : shape === "page-by-page" ? (
               <PageByPageSkeleton slug={slug} hex={hex} />
-            ) : (
+            ) : shape === "results" ? (
               <ResultsSkeleton slug={slug} hex={hex} />
-            )
-          ) : (
-            <StageContentSkeleton shape={stepLoadingShape(slug)} ratio={ratio} slug={slug} done={bootState !== "running"} />
-          )}
+            ) : (
+              <StageContentSkeleton shape={stepLoadingShape(slug)} ratio={ratio} slug={slug} done={bootState !== "running"} />
+            )}
           </div>
         </div>
       </div>

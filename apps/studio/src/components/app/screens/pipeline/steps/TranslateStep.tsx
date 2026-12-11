@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useRunActivity, useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick } from "./shared/StepShell"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick, useStageShape } from "./shared/StepShell"
 import { TranslateResults } from "./translate/TranslateResults"
 import { useTranslateData } from "./translate/useTranslateData"
 import type { StepProps } from "./shared/types"
@@ -21,6 +21,7 @@ export function TranslateStep(props: StepProps) {
   const hasOutput = entryCount > 0 && (done || data.hasTranslations)
 
   const loading = useStepLoading(props, { isLoading: data.isLoading, hasOutput: entryCount > 0 })
+  const shape = useStageShape(props)
   const runningView = useStepRunningView({
     ...props,
     stage: activity,
@@ -34,12 +35,12 @@ export function TranslateStep(props: StepProps) {
   const runPick = useRunViewPick(props.plugin.slug, activity.isActive && data.hasTranslations)
   const resultsView = useResultsView()
   // Lab `resultsview` "page" (the default): the page-by-page screen (its own skeleton while the catalog loads).
-  if (resultsView !== "current" && pageByPageRoute({ busy: (activity.isActive && !data.hasTranslations) || runPick.held, loading, hasOutput }) === "pages")
+  if (resultsView !== "current" && pageByPageRoute({ busy: activity.isActive && !data.hasTranslations, held: runPick.held, loading, hasOutput, shape }) === "pages")
     return (
       <LanguagesPageByPage stepProps={props} data={data} done={done} loading={loading} />
     )
   const phaseView =
-    (activity.isActive && !data.hasTranslations) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : !hasOutput ? emptyView : null
+    (activity.isActive && !data.hasTranslations && !loading) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : !hasOutput ? emptyView : null
   if (phaseView) return <StepShell {...props} {...phaseView} />
 
   return <TranslateResults {...props} data={data} done={done} />

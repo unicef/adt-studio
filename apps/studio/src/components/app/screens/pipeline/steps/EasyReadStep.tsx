@@ -6,7 +6,7 @@ import { PageLightbox } from "@/components/pipeline/components/PageLightbox"
 import { useRunEasyRead } from "@/components/pipeline/stages/easy-read/use-run-easy-read"
 import { useRunActivity, useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick } from "./shared/StepShell"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick, useStageShape } from "./shared/StepShell"
 import { StepVersionPicker } from "./shared/StepVersionPicker"
 import { easyReadVersionDiff } from "./shared/versionDiffs"
 import { StepRail } from "./shared/ui"
@@ -59,6 +59,7 @@ export function EasyReadStep(props: StepProps) {
   const versionDiff = useMemo(() => easyReadVersionDiff(t), [t])
 
   const loading = useStepLoading(props, { isLoading: edits.isLoading, hasOutput })
+  const shape = useStageShape(props)
   const runningView = useStepRunningView({
     ...props,
     stage: activity,
@@ -70,9 +71,9 @@ export function EasyReadStep(props: StepProps) {
   const emptyView = useStepEmptyView({ ...props, onRun: () => void runEasyRead(), canRun: hasStructuredTextProvider && !activity.isActive })
   const runPick = useRunViewPick(plugin.slug, activity.isActive && hasOutput)
   const resultsView = useResultsView()
-  const phaseView = (activity.isActive && !hasOutput) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : !hasOutput ? emptyView : null
+  const phaseView = (activity.isActive && !hasOutput && !loading) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : !hasOutput ? emptyView : null
   // Lab `resultsview` "page" (the default): the page-by-page screen (its own skeleton while the document loads).
-  if (resultsView !== "current" && pageByPageRoute({ busy: (activity.isActive && !hasOutput) || runPick.held, loading, hasOutput }) === "pages")
+  if (resultsView !== "current" && pageByPageRoute({ busy: activity.isActive && !hasOutput, held: runPick.held, loading, hasOutput, shape }) === "pages")
     return (
       <EasyReadPageByPage
         stepProps={props}

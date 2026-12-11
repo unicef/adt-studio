@@ -10,7 +10,8 @@ import { useGlossaryOccurrences } from "@/components/pipeline/stages/glossary/li
 import { useVariant } from "@/components/app/lab/variants"
 import { useRunActivity, useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick } from "./shared/StepShell"
+import { pageByPageRoute } from "./shared/pagebypage/resultsRoute"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick, useStageShape } from "./shared/StepShell"
 import { StepVersionPicker } from "./shared/StepVersionPicker"
 import { StepRail } from "./shared/ui"
 import { glossaryVersionDiff } from "./shared/versionDiffs"
@@ -150,6 +151,7 @@ export function GlossaryStep(props: StepProps) {
   const versionDiff = useMemo(() => glossaryVersionDiff(t), [t])
   const serverCount = query.data?.items.length ?? 0
   const loading = useStepLoading(props, { isLoading: query.isLoading, hasOutput: serverCount > 0 })
+  const shape = useStageShape(props)
   const runningView = useStepRunningView({
     ...props,
     stage: activity,
@@ -160,9 +162,9 @@ export function GlossaryStep(props: StepProps) {
   const loadingView = useStepLoadingView(props, { shape: "list" })
   const emptyView = useStepEmptyView(props)
   const runPick = useRunViewPick(plugin.slug, activity.isActive && serverCount > 0)
-  const phaseView = (activity.isActive && serverCount === 0) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : serverCount === 0 ? emptyView : null
+  const phaseView = (activity.isActive && serverCount === 0 && !loading) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : serverCount === 0 ? emptyView : null
   // Glossary B (picked; lab `resultsview` "page", the default; its own skeleton while the words load).
-  if (resultsView !== "current" && !((activity.isActive && serverCount === 0) || runPick.held) && (loading || serverCount > 0))
+  if (resultsView !== "current" && pageByPageRoute({ busy: activity.isActive && serverCount === 0, held: runPick.held, loading, hasOutput: serverCount > 0, shape }) === "pages")
     return (
       <GlossaryB stepProps={props} surface={surface} loading={loading} edits={edits} doc={query.data} ctx={ctx} occurrences={occurrences} />
     )
