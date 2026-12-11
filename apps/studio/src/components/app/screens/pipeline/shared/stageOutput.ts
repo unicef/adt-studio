@@ -12,6 +12,9 @@ export interface StageOutputQuery {
   hasOutput: (data: unknown) => boolean
 }
 
+/** The stages that have an output query (`stageOutputQuery`). */
+export const STAGE_OUTPUT_SLUGS = ["easy-read", "validation", "translate", "speech", "quizzes"] as const
+
 export function stageOutputQuery(label: string, slug: string): StageOutputQuery | null {
   switch (slug) {
     case "easy-read":

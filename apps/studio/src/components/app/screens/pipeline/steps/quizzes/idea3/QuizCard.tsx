@@ -2,6 +2,7 @@ import { memo, useRef, useState } from "react"
 import { Check, ChevronRight, PenLine, X } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { getPageThumbnailUrl } from "@/api/client"
+import { KeptImage } from "@/components/app/ui/KeptImage"
 import { expectedRunRatio, isSpreadPageId } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import { cn } from "@/lib/utils"
 import { DraftField } from "../../shared/list/DraftField"
@@ -112,7 +113,7 @@ function Thumb({ label, pageId, name, onOpen, small = false }: { label: string; 
       style={{ width, aspectRatio: ratio }}
       className="shrink-0 overflow-hidden rounded-[3px] border bg-white focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
-      <img alt="" src={getPageThumbnailUrl(label, pageId, small ? 96 : 240)} loading="lazy" draggable={false} className="size-full object-cover object-top" />
+      <KeptImage alt="" src={getPageThumbnailUrl(label, pageId, small ? 96 : 240)} loading="lazy" className="size-full object-cover object-top" />
     </button>
   )
 }

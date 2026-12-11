@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from "react"
 import { getPageThumbnailUrl } from "@/api/client"
 import { expectedRunRatio, isSpreadPageId } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import { cn } from "@/lib/utils"
+import { KeptImage } from "@/components/app/ui/KeptImage"
 
 /**
  * Thumbnail heights. The place the thumbnail sits in can set `--pt-h` to resize it (the folded rail's mini
@@ -23,13 +24,12 @@ export function PageThumb({ label, pageId, hasPicture, size = "list" }: { label:
   const [failed, setFailed] = useState(false)
   const ratio = expectedRunRatio(label, isSpreadPageId(pageId))
   if (!hasPicture || failed) return <PlainPage size={size} ratio={ratio} />
+  // Kept decoded in the image pool, so a stage change back to this list draws it in its first frame.
   return (
-    <img
-      aria-hidden
+    <KeptImage
       alt=""
       src={getPageThumbnailUrl(label, pageId, 160)}
       loading="lazy"
-      draggable={false}
       onError={() => setFailed(true)}
       style={{ aspectRatio: ratio } as CSSProperties}
       className={cn(HEIGHT[size], "w-auto shrink-0 rounded-[3px] border bg-white object-cover")}
