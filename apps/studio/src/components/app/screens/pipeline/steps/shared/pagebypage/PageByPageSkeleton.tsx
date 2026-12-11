@@ -14,6 +14,8 @@ import { ContentsSkeleton } from "../../toc/ideaA/ContentsSkeleton"
 import { ResultsFrame } from "../results/ResultsFrame"
 import { bookOfPath, rememberedStageNotice } from "@/components/app/screens/pipeline/shared/stageMemory"
 import { PageList } from "./PageList"
+import { CountPlaceholder } from "./PageByPageHeader"
+import { rememberedHeader } from "./headerMemory"
 import { LIST_COLUMNS, useRoomy } from "./useRoomy"
 
 const BAR = "rounded bg-muted-foreground/20 dark:bg-muted-foreground/25"
@@ -69,18 +71,22 @@ export function PageByPageSkeleton({ slug, hex }: { slug: string; hex: string })
   const folded = !useRoomy()
   if (!shape) return null
   // The notice row ("needs AI access", a failed run, an old version) keeps its place when it was there last time.
-  const notice = typeof window !== "undefined" && rememberedStageNotice(bookOfPath(window.location.pathname), slug)
+  const book = typeof window !== "undefined" ? bookOfPath(window.location.pathname) : ""
+  const notice = !!book && rememberedStageNotice(book, slug)
+  // The count's width and the number of chips the header showed last time, when known.
+  const memory = book ? rememberedHeader(book, slug) : null
+  const chipCount = memory ? memory.chips.length : shape.chips
   const header = (
     <div aria-hidden className="@container/pbp-head flex h-12 min-w-0 items-start justify-between gap-6 border-b pb-2">
       <div className="flex h-10 min-w-0 items-center gap-3">
         <div className="flex shrink-0 items-baseline gap-2">
           <span className="text-[20px] leading-7 font-semibold tracking-tight whitespace-nowrap text-foreground">{getStageLabelI18n(slug)}</span>
-          <span className={cn("h-2.5 w-20 self-center", BAR)} />
+          <CountPlaceholder text={memory?.count || null} />
         </div>
         {shape.picker && <span className="h-7 w-28 shrink-0 rounded-md border bg-card" />}
-        {shape.chips > 0 && <span className="h-5 w-px shrink-0 bg-border" />}
+        {chipCount > 0 && <span className="h-5 w-px shrink-0 bg-border" />}
         <div className="flex items-center gap-1.5">
-          {Array.from({ length: shape.chips }, (_, index) => (
+          {Array.from({ length: chipCount }, (_, index) => (
             <span key={index} className="flex h-7 w-24 shrink-0 items-center rounded-md border bg-card px-2.5">
               <span className={cn("h-2.5 w-full", BAR)} />
             </span>

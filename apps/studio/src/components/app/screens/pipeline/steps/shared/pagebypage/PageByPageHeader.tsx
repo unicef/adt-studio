@@ -11,6 +11,8 @@ import { SaveTick } from "../results/SaveTick"
 import { FilterChips, visibleChips, type FilterChipsProps } from "./FilterChips"
 import { HeaderMeter, HeaderProgressLine, useHeaderRun } from "./HeaderMeter"
 import { FOLD, HeaderFoldProvider, useFoldStage } from "./headerFold"
+import { chipsWhileLoading, rememberHeader, rememberedHeader } from "./headerMemory"
+import { bookOfPath } from "@/components/app/screens/pipeline/shared/stageMemory"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
 /** A header button (results figma round 9): 32 px, 16 px icon, medium 13 px label. */
@@ -20,6 +22,20 @@ export const HEADER_BUTTON =
 
 const MENU = "min-w-[200px] rounded-[10px] p-1 [&_[role=menuitem]]:rounded-md [&_[role=menuitem]]:text-[12.5px]"
 /* eslint-enable lingui/no-unlocalized-strings */
+
+/**
+ * The count's placeholder bar: as wide as the count read the last time (its text kept invisible), else 80 px, so the
+ * picker and chips after it do not move when the count arrives.
+ */
+export function CountPlaceholder({ text }: { text: string | null }) {
+  if (!text) return <span key="count-placeholder" aria-hidden className="h-2.5 w-20 self-center rounded bg-muted-foreground/20 dark:bg-muted-foreground/25" />
+  return (
+    <span key="count-placeholder" aria-hidden className="relative text-[14px] whitespace-nowrap tabular-nums">
+      <span className="invisible">{text}</span>
+      <span className="absolute inset-x-0 top-1/2 h-2.5 -translate-y-1/2 rounded bg-muted-foreground/20 dark:bg-muted-foreground/25" />
+    </span>
+  )
+}
 
 /** The keys of the page-by-page screens, shown in the help. */
 function KeyList() {
@@ -111,7 +127,17 @@ export function PageByPageHeader<T extends string>({ slug, title, count, picker,
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
   }, [setSeen])
-  const showChips = !!chips && visibleChips(chips).length > 0
+  // While the step loads: the chips and the count's width it showed last time, so nothing leaves or moves on arrival.
+  const [book] = useState(() => bookOfPath(window.location.pathname))
+  const [memory] = useState(() => rememberedHeader(book, slug))
+  const countRef = useRef<HTMLSpanElement>(null)
+  const shownChips = chips && { ...chips, options: chipsWhileLoading(chips.options, chips.value, memory?.chips ?? null) }
+  const settled = count !== undefined && !chips?.options.some((option) => option.count === undefined)
+  const chipValues = chips && settled ? visibleChips(chips).map((option) => option.value).join("\n") : ""
+  useEffect(() => {
+    if (settled) rememberHeader(book, slug, { count: countRef.current?.textContent ?? "", chips: chipValues ? chipValues.split("\n") : [] })
+  }, [settled, book, slug, chipValues, count])
+  const showChips = !!shownChips && visibleChips(shownChips).length > 0
   const run = useHeaderRun(slug)
   const items: ActionMenuEntry[] = [
     ...menu,
@@ -136,17 +162,17 @@ export function PageByPageHeader<T extends string>({ slug, title, count, picker,
             {title}
           </h1>
           {count === undefined ? (
-            <span key="count-placeholder" aria-hidden className="h-2.5 w-20 self-center rounded bg-muted-foreground/20 dark:bg-muted-foreground/25" />
+            <CountPlaceholder text={memory?.count || null} />
           ) : (
             // Its own node: the count replaces its placeholder bar in place instead of the bar's node moving.
-            <span key="count" className="text-[14px] whitespace-nowrap text-muted-foreground tabular-nums">{count}</span>
+            <span key="count" ref={countRef} className="text-[14px] whitespace-nowrap text-muted-foreground tabular-nums">{count}</span>
           )}
         </div>
         {picker}
         {showChips && (
           <>
             <span aria-hidden className="h-5 w-px shrink-0 bg-border" />
-            <FilterChips {...chips} />
+            <FilterChips {...shownChips} />
           </>
         )}
       </div>
