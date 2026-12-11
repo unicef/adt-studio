@@ -3,10 +3,10 @@ import { createHash } from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { openBookDb } from "../db.js"
+import { openBookDb, openBookDbReadOnly } from "../db.js"
 import { readCurrentNodeRow } from "../node-current.js"
 import type { ExtractedPage } from "@adt/pdf"
-import { createBookStorage, resolveBookPaths } from "../book-storage.js"
+import { createBookStorage, resolveBookPaths, storedPageReads } from "../book-storage.js"
 
 function makeTempDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), "adt-storage-test-"))
@@ -979,5 +979,51 @@ describe("whole-book reads", () => {
     expect(storage.getLatestNodeData("positioned-text", "pg001")).toBeNull()
     expect(storage.getLatestNodeData("positioned-text", "pg002")?.data).toEqual({ v: 1 })
     storage.close()
+  })
+})
+
+describe("storedPageReads", () => {
+  it("reads pages, images and current node texts over a read-only connection exactly as the storage does", () => {
+    const { storage, paths } = createTempStorage()
+    storage.putExtractedPage(makePage(2))
+    storage.putExtractedPage(makePage(1))
+    storage.putNodeData("positioned-text", "pg001", { v: 1 })
+    storage.putNodeData("positioned-text", "pg001", { v: 2 })
+    const expected = {
+      pages: storage.getPages(),
+      images: storage.getImagesBySource(["page", "extract"]),
+      texts: [...storage.getCurrentNodeTexts("positioned-text")],
+    }
+    storage.close()
+
+    const before = fs.readFileSync(paths.dbPath)
+    const db = openBookDbReadOnly(paths.dbPath)
+    try {
+      const reads = storedPageReads(db)
+      const actual = reads.readSnapshot(() => ({
+        pages: reads.getPages(),
+        images: reads.getImagesBySource(["page", "extract"]),
+        texts: [...reads.getCurrentNodeTexts("positioned-text")],
+      }))
+      expect(actual).toEqual(expected)
+      expect(expected.pages.map((page) => page.pageId)).toEqual(["pg001", "pg002"])
+      expect(expected.texts).toEqual([["pg001", JSON.stringify({ v: 2 })]])
+      expect(() => reads.readSnapshot(() => Promise.resolve(1))).toThrow("Read snapshots must be synchronous")
+      // A failed snapshot leaves no transaction open, and one inside another is part of it.
+      expect(reads.readSnapshot(() => reads.getPages().length)).toBe(2)
+      expect(reads.readSnapshot(() => reads.readSnapshot(() => reads.getPages().length))).toBe(2)
+      // A read that throws ends its snapshot, and its own error is the one the caller gets.
+      const failure = new Error("read failed")
+      expect(() => reads.readSnapshot(() => { throw failure })).toThrow(failure)
+      expect(db.inTransaction).toBe(false)
+      // Each snapshot is a transaction of its own, before and after a nested one, and none stays open.
+      for (let run = 0; run < 2; run++) {
+        expect(reads.readSnapshot(() => db.inTransaction)).toBe(true)
+        expect(db.inTransaction).toBe(false)
+      }
+    } finally {
+      db.close()
+    }
+    expect(fs.readFileSync(paths.dbPath).equals(before)).toBe(true)
   })
 })

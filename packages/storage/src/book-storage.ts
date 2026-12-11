@@ -95,11 +95,7 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
     readIdentityHistory: (nodes, itemId) => transaction(() => readIdentityHistory(db, nodes, itemId), "DEFERRED"),
     assertHistoryEvidence: () => transaction(() => assertHistoryEvidence(db), "DEFERRED"),
     readIdentityHistoryIds: (nodes, project, itemId) => transaction(() => readIdentityHistoryIds(db, nodes, paths.dbPath, project, itemId), "DEFERRED"),
-    readSnapshot: (operation) => transaction(() => {
-      const result = operation()
-      if (result && typeof (result as { then?: unknown }).then === "function") throw new Error("Read snapshots must be synchronous")
-      return result
-    }, "DEFERRED"),
+    readSnapshot: (operation) => transaction(() => synchronousResult(operation()), "DEFERRED"),
 
     clearExtractedData(): void {
       transaction(() => checkpointBeforeRetirement(db))
@@ -208,14 +204,7 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
     },
 
     getPages(): PageData[] {
-      const rows = db.all(
-        "SELECT page_id, page_number, text FROM pages ORDER BY page_number"
-      ) as Array<{ page_id: string; page_number: number; text: string }>
-      return rows.map((r) => ({
-        pageId: r.page_id,
-        pageNumber: r.page_number,
-        text: r.text,
-      }))
+      return readPages(db)
     },
 
     getPageImageBase64(pageId: string): string {
@@ -271,11 +260,7 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
     },
 
     getImagesBySource(sources: readonly string[]): Array<ImageData & { pageId: string }> {
-      const rows = db.all(
-        `SELECT page_id, ${IMAGE_ROW_COLUMNS} FROM images WHERE source IN (${sources.map(() => "?").join(", ")}) ORDER BY page_id, image_id`,
-        [...sources]
-      ) as Array<ImageRow & { page_id: string }>
-      return rows.map((row) => ({ pageId: row.page_id, ...imageFromRow(row, true) }))
+      return readImagesBySource(db, sources)
     },
 
     putCroppedImage(input: CroppedImageInput): void {
@@ -583,12 +568,7 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
     },
 
     getCurrentNodeTexts(node: string): Map<string, string> {
-      const texts = new Map<string, string>()
-      // Absent output as in readCurrentNodeRow: SQL NULL is an invalidation marker, and so is a quiz's JSON null.
-      for (const row of readCurrentNodeRows(db, node)) {
-        if (row.data !== null && !(node === "quiz-generation" && row.data === "null")) texts.set(row.item_id, row.data)
-      }
-      return texts
+      return readCurrentNodeTexts(db, node)
     },
 
     getAllNodeVersions(node: string, itemId: string): NodeDataRow[] {
@@ -715,6 +695,74 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
   }
   storageDirectories.set(storage, paths.bookDir)
   return storage
+}
+
+function synchronousResult<T>(result: T): T {
+  if (result && typeof (result as { then?: unknown }).then === "function") throw new Error("Read snapshots must be synchronous")
+  return result
+}
+
+function readPages(db: sqlite.Database): PageData[] {
+  const rows = db.all(
+    "SELECT page_id, page_number, text FROM pages ORDER BY page_number"
+  ) as Array<{ page_id: string; page_number: number; text: string }>
+  return rows.map((r) => ({
+    pageId: r.page_id,
+    pageNumber: r.page_number,
+    text: r.text,
+  }))
+}
+
+function readImagesBySource(db: sqlite.Database, sources: readonly string[]): Array<ImageData & { pageId: string }> {
+  const rows = db.all(
+    `SELECT page_id, ${IMAGE_ROW_COLUMNS} FROM images WHERE source IN (${sources.map(() => "?").join(", ")}) ORDER BY page_id, image_id`,
+    [...sources]
+  ) as Array<ImageRow & { page_id: string }>
+  return rows.map((row) => ({ pageId: row.page_id, ...imageFromRow(row, true) }))
+}
+
+function readCurrentNodeTexts(db: sqlite.Database, node: string): Map<string, string> {
+  const texts = new Map<string, string>()
+  // Absent output as in readCurrentNodeRow: SQL NULL is an invalidation marker, and so is a quiz's JSON null.
+  for (const row of readCurrentNodeRows(db, node)) {
+    if (row.data !== null && !(node === "quiz-generation" && row.data === "null")) texts.set(row.item_id, row.data)
+  }
+  return texts
+}
+
+/** The reads that describe a book's stored pages, as `Storage` makes them. */
+export type StoredPageReads = Pick<Storage, "readSnapshot" | "getPages" | "getImagesBySource" | "getCurrentNodeTexts">
+
+/**
+ * The same reads over a connection the caller opened, such as a read-only one
+ * (`openBookDbReadOnly`), for an inspector that must not open the book for
+ * writing. The caller closes the connection.
+ */
+export function storedPageReads(db: sqlite.Database): StoredPageReads {
+  let depth = 0
+  return {
+    // A snapshot inside another is part of it, as in `Storage`.
+    readSnapshot: (operation) => {
+      if (depth > 0) return synchronousResult(operation())
+      db.exec("BEGIN DEFERRED")
+      depth = 1
+      let result: ReturnType<typeof operation>
+      try {
+        result = synchronousResult(operation())
+      } catch (error) {
+        // As `Storage` does: end the snapshot without letting its end hide the error.
+        depth = 0
+        try { db.exec("ROLLBACK") } catch { /* the read's own error is the one to report */ }
+        throw error
+      }
+      depth = 0
+      db.exec("COMMIT")
+      return result
+    },
+    getPages: () => readPages(db),
+    getImagesBySource: (sources) => readImagesBySource(db, sources),
+    getCurrentNodeTexts: (node) => readCurrentNodeTexts(db, node),
+  }
 }
 
 const IMAGE_ROW_COLUMNS = "image_id, width, height, path, hash, source, render_method, bounds_x, bounds_y, bounds_w, bounds_h"
