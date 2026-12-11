@@ -202,6 +202,9 @@ async function main(): Promise<void> {
     if (err instanceof ExtractionAdmissionError && err.code === "EXTRACTION_INPUT_INVALID") {
       process.stderr.write(`\nInput PDF: ${pdfPath}\nCheck that this file is readable and valid, and that the requested page range is valid.\n`)
     }
+    if (err instanceof ExtractionAdmissionError && err.code === "EXTRACTION_PASSWORD_REQUIRED") {
+      process.stderr.write(`\nInput PDF: ${pdfPath}\nSave a copy of this file without the password and run the command with that copy.\n`)
+    }
     throw err
   } finally {
     process.off("SIGINT", cancel)

@@ -280,12 +280,15 @@ describe("SPEC-0003 Extract replace", { timeout: 60_000 }, () => {
     bus.addListener(label, event => { events.push(event) })
     const stepWarnings = async () => ((await (await app.request(`/books/${label}/step-status`)).json()) as { stepWarnings: Record<string, unknown[]> | null }).stepWarnings
 
+    // An English book set to Arabic: its text's script is a warning (script-mismatch).
+    fs.appendFileSync(path.join(b.dir, "config.yaml"), "editing_language: ar\n")
     expect(await run(extractRun(b.request()))).toEqual({ type: "stage-run-complete", label })
 
-    // The version this run wrote: no signals are recorded yet, so it is partial on both pages.
+    // The version this run wrote: every kind is evaluated, and the script is a warning.
     const [written] = assessments(b)
+    expect(written.findings.map(finding => [finding.kind, finding.severity])).toContainEqual(["script-mismatch", "warning"])
     const warning = sourceAssessmentWarning(written)
-    expect(warning).toEqual({ kind: "source-assessment", warning: written.summary.counts.warning, critical: written.summary.counts.critical, incompletePages: 2 })
+    expect(warning).toEqual({ kind: "source-assessment", warning: written.summary.counts.warning, critical: written.summary.counts.critical, incompletePages: 0 })
     const completion = events.flatMap(event => event.type === "progress" ? [event.data] : []).find(event => event.type === "step-complete" && event.step === "extract")
     expect(completion).toMatchObject({ warnings: [warning], message: formatStepWarnings([warning!]) })
     expect((await stepWarnings())?.extract).toEqual([warning])

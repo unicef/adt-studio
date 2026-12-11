@@ -56,6 +56,7 @@ import { loadPdfImage } from "./mupdf-image-refs.js";
 import { combineSpreadPixels, scanPagePixmap, type PagePixels, type ScannablePixmap } from "./pixmap-signals.js";
 import {
   buildPageSignals,
+  countTextWatermarkSignatures,
   countFailure,
   newFailureCounters,
   newGlyphCounters,
@@ -66,6 +67,7 @@ import {
   type PdfPageLike,
   type RasterFacts,
 } from "./source-signals.js";
+import { PdfPasswordRequiredError, readSourceDocument, type SourceDocumentRead } from "./source-document.js";
 import {
   describeRasterWatermark,
   detectRasterWatermark,
@@ -270,11 +272,15 @@ export interface ExtractResult {
   pages: ExtractedPage[];
   pdfMetadata: PdfMetadata;
   totalPagesInPdf: number;
+  /** What the source assessment reads from the document itself. Transient: never stored with the extraction. */
+  sourceDocument: SourceDocumentRead;
 }
 
 export interface ExtractStreamResult {
   pdfMetadata: PdfMetadata;
   totalPagesInPdf: number;
+  /** What the source assessment reads from the document itself. Transient: never stored with the extraction. */
+  sourceDocument: SourceDocumentRead;
   pages: AsyncGenerator<ExtractedPage, void, unknown>;
 }
 
@@ -352,6 +358,21 @@ interface PageExtractOptions {
   /** Doc-wide stamp baked into page images; undefined when removal is
    *  disabled or none was detected. */
   rasterWatermark?: RasterWatermark;
+  /** With removal disabled: the doc-wide text-stamp signatures, detected for the
+   *  source assessment and applied to nothing; null when detection failed.
+   *  Undefined when removal is enabled (`watermarks` holds them then). */
+  detectedTextWatermarks?: WatermarkSignature[] | null;
+}
+
+/** Text-stamp detection for the source assessment (SPEC-0021, decision 37).
+ *  It must never cost an extraction: a throw is logged and gives null. */
+function detectTextWatermarksForAssessment(doc: MupdfDocument): WatermarkSignature[] | null {
+  try {
+    return detectTextWatermarks(doc);
+  } catch (err) {
+    console.warn("[pdf] text watermark detection failed, continuing without it:", err instanceof Error ? err.message : err);
+    return null;
+  }
 }
 
 // ============================================================================
@@ -380,6 +401,7 @@ async function buildPageExtractOptions(
     fixedLayout: input.fixedLayout ?? false,
     watermarks: input.removeWatermarks ? detectTextWatermarks(doc) : undefined,
     rasterWatermark: rasterWatermark ?? undefined,
+    ...(input.removeWatermarks ? {} : { detectedTextWatermarks: detectTextWatermarksForAssessment(doc) }),
   };
 }
 
@@ -402,6 +424,7 @@ export async function extractPdf(
 
   // Extract PDF metadata
   const pdfMetadata = extractPdfMetadata(doc);
+  const sourceDocument = readSourceDocument(doc);
 
   // Determine page range
   const totalPagesInPdf = doc.countPages();
@@ -430,6 +453,7 @@ export async function extractPdf(
     pages,
     pdfMetadata,
     totalPagesInPdf,
+    sourceDocument,
   };
 }
 
@@ -448,6 +472,7 @@ export function extractPdfStream(
 
   const doc = openPdfFromBuffer(pdfBuffer);
   const pdfMetadata = extractPdfMetadata(doc);
+  const sourceDocument = readSourceDocument(doc);
   const totalPagesInPdf = doc.countPages();
 
   const start = startPage - 1;
@@ -479,6 +504,7 @@ export function extractPdfStream(
   return {
     pdfMetadata,
     totalPagesInPdf,
+    sourceDocument,
     pages: generatePages(),
   };
 }
@@ -871,10 +897,17 @@ function restoreStderr(): void {
   }
 }
 
+/** Open a PDF. One that needs a password is refused with `PdfPasswordRequiredError`:
+ *  mupdf opens it and counts its pages, but can read none of them. */
 function openPdfFromBuffer(buffer: Buffer): MupdfDocument {
   suppressStderr();
   try {
-    return mupdf.Document.openDocument(buffer, "application/pdf");
+    const doc = mupdf.Document.openDocument(buffer, "application/pdf");
+    if (doc.needsPassword()) {
+      doc.destroy();
+      throw new PdfPasswordRequiredError();
+    }
+    return doc;
   } finally {
     restoreStderr();
   }
@@ -1202,6 +1235,8 @@ async function extractPageCounted(
       rasterFacts,
       rasters: rasterImages,
       figures: figuresWithCoveredRasters(figureImages, extractionDebug),
+      textWatermarkSignatures: countTextWatermarkSignatures(
+        [{ stext, origin: [pageBounds[0], pageBounds[1]] }], opts.detectedTextWatermarks),
     }),
   };
 }
@@ -2128,6 +2163,12 @@ async function extractSpreadPageCounted(
       rasterFacts,
       rasters: rasterImages,
       figures: figuresWithCoveredRasters(figureImages, extractionDebug),
+      textWatermarkSignatures: countTextWatermarkSignatures(
+        [
+          { stext: leftStext, origin: [leftBounds[0], leftBounds[1]] },
+          { stext: rightStext, origin: [rightBounds[0], rightBounds[1]] },
+        ],
+        opts.detectedTextWatermarks),
     }),
   };
 }

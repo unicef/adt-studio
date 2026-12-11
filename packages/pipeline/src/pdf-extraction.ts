@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { randomUUID } from "node:crypto"
-import { extractPdfStream, samplePageEdges, type PdfMetadata } from "@adt/pdf"
+import { extractPdfStream, samplePageEdges, type PdfMetadata, type SourceDocumentRead } from "@adt/pdf"
 import type { Storage } from "@adt/storage"
 import { getStorageBookDir, withBookWriter, extractionHash, readExtractionManifest, writeExtractionManifest, hashExtractionAsset, flushExtractionAsset, syncDirectory, verifyExtractionInventory, ExtractionAdmissionError } from "@adt/storage"
 import { SourceAssessment, type AppConfig, type ExtractionManifest } from "@adt/types"
@@ -20,7 +20,7 @@ import {
 } from "./type-scale.js"
 import { detectSpreads, type SpreadEdgeSample, type SpreadSuggestion } from "./spread-detection.js"
 import { figureExtractionModeFromFlags } from "./figure-extraction-config.js"
-import { assessSource, pageInputFromExtractedPage, sourceAssessmentWarning, withEvidenceHashes, type PageInputWithoutFingerprint } from "./source-assessment.js"
+import { assessSource, pageInputFromExtractedPage, producerFamilyOf, sourceAssessmentWarning, withEvidenceHashes, type PageInputWithoutFingerprint } from "./source-assessment.js"
 import { formatStepWarnings } from "./step-warnings.js"
 
 export { resolveFigureExtractionMode, figureExtractionFlags } from "./figure-extraction-config.js"
@@ -124,6 +124,8 @@ type AttemptAdmission = Pick<ReturnType<typeof prepareExtractionAdmission>, "pdf
 interface AssessmentCollector {
   pages: PageInputWithoutFingerprint[]
   pdfMetadata: PdfMetadata
+  /** What the extractor read from the document itself; a part it could not read is null. */
+  sourceDocument: SourceDocumentRead
   spreadSuggestions: SpreadSuggestion[]
   /** A page could not be collected: the attempt then writes no assessment. */
   failed: boolean
@@ -154,23 +156,25 @@ function writeSourceAssessment(
   try {
     const { inputs } = manifest
     const text = (value: string | undefined) => value?.trim() || null
+    const producer = text(collector.pdfMetadata.producer)
+    const creator = text(collector.pdfMetadata.creator)
     const assessment = assessSource({
       generatedAt: new Date().toISOString(),
       trigger: "extract",
       assessedExtraction: manifest.attemptId,
       pdf: {
-        producer: text(collector.pdfMetadata.producer),
-        creator: text(collector.pdfMetadata.creator),
+        producer,
+        creator,
         format: text(collector.pdfMetadata.format),
         // mupdf answers "None" for a PDF that is not encrypted.
         encryption: /^none$/i.test(collector.pdfMetadata.encryption?.trim() ?? "") ? null : text(collector.pdfMetadata.encryption),
         totalPagesInPdf: admission.sourcePages,
         bytes: admission.pdfBuffer.length,
-        // The extractor does not read the producer family, the permissions or the
-        // document structure yet; their checks are reported as not evaluated.
-        producerFamily: "other",
-        permissions: null,
-        structure: null,
+        producerFamily: producerFamilyOf(producer, creator),
+        // A part the extractor could not read is null, and its checks are
+        // reported as not evaluated.
+        permissions: collector.sourceDocument.permissions,
+        structure: collector.sourceDocument.structure,
       },
       settings: {
         figureExtractionMode: figureExtractionModeFromFlags(inputs),
@@ -211,7 +215,7 @@ async function runExtractionAttempt(
 ): Promise<void> {
   const manifest = newAttempt("extracting", admission)
   writeExtractionManifest(bookDir, manifest)
-  const assessment: AssessmentCollector = { pages: [], pdfMetadata: {}, spreadSuggestions: [], failed: false }
+  const assessment: AssessmentCollector = { pages: [], pdfMetadata: {}, sourceDocument: { permissions: null, structure: null }, spreadSuggestions: [], failed: false }
   try {
     const sourceName = `${path.basename(bookDir)}.pdf`
     const snapshotPath = path.join(bookDir, sourceName)
@@ -282,7 +286,7 @@ async function extractInitialPDF(
     }
   }
 
-  const { pdfMetadata, pages } = extractPdfStream(
+  const { pdfMetadata, sourceDocument, pages } = extractPdfStream(
     { pdfBuffer, startPage, endPage, spreadMode, spreadPairs, vectorTextGrouping, keepCoveredRasters, removeWatermarks, fixedLayout },
     (p) => {
       progress.emit({
@@ -297,6 +301,7 @@ async function extractInitialPDF(
 
   putExtractionNode("metadata", "book", toBookMetadata(pdfMetadata))
   assessment.pdfMetadata = pdfMetadata
+  if (sourceDocument) assessment.sourceDocument = sourceDocument
 
   let serifChars = 0
   let sansChars = 0

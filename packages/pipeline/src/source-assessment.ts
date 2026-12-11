@@ -161,8 +161,8 @@ export interface PageAssessmentInput {
   signals: SourcePageSignals | null
   /**
    * The watermark record of the page's extraction: the text-layer stamps found on
-   * the page, and the images a stamp was removed from. Null when detection did
-   * not run for the page.
+   * the page, and the images a stamp was removed from (none with removal off).
+   * Null when nothing recorded them for the page.
    */
   watermark: { textSignatures: number; cleanedImages: number } | null
 }
@@ -1424,13 +1424,41 @@ export function sourceAssessmentFreshness(
 
 // ── Building the input ───────────────────────────────────────────────────────
 
+type ProducerFamily = SourceAssessment["source"]["producerFamily"]
+
+/** The families, each with the names that tell it. Whole words only, so that
+ *  "Scandinavian" is no scanner and "Canvas" is not Canva. */
+const PRODUCER_FAMILIES: ReadonlyArray<readonly [ProducerFamily, RegExp]> = [
+  ["indesign", /\bindesign\b/i],
+  ["illustrator", /\billustrator\b/i],
+  ["inpage", /\binpage\b/i],
+  ["office", /\b(microsoft|word|powerpoint|excel|libreoffice|openoffice|keynote)\b/i],
+  ["web-design", /\b(canva|figma)\b/i],
+  // Scanning and OCR software, and the copiers and scanners that write a PDF themselves.
+  ["scanner", /\b(scan|scanner|scanned|scansnap|camscanner|twain|paper capture|finereader|ocrmypdf|tesseract|naps2|readiris|omnipage|canon|epson|xerox|ricoh|kyocera|konica|fujitsu)\b/i],
+]
+
+/**
+ * The kind of tool the PDF came from, read from its `creator` (the application
+ * the document was made in) and, when that names none, its `producer` (the
+ * library that wrote the file). `"other"` when neither names a known one.
+ */
+export function producerFamilyOf(producer: string | null, creator: string | null): ProducerFamily {
+  for (const name of [creator, producer]) {
+    if (!name) continue
+    const match = PRODUCER_FAMILIES.find(([, pattern]) => pattern.test(name))
+    if (match) return match[0]
+  }
+  return "other"
+}
+
 /** A page's input before its fingerprint is added. Neither builder computes the
  *  fingerprint: `withEvidenceHashes` reads it from storage, for every writer. */
 export type PageInputWithoutFingerprint = Omit<PageAssessmentInput, "evidenceHash">
 
 /** What the page's extraction ran with and no page row or node records. */
 export interface PageExtractionSettings {
-  /** Watermark detection runs only with removal. Without it the page has no watermark record. */
+  /** With removal on, the page's watermark record is its extraction debug record; with it off, the count in its signals. */
   removeWatermarks: boolean
 }
 
@@ -1529,7 +1557,11 @@ function buildPageInput(stored: StoredPage, signals: SourcePageSignals | null, e
     signals,
     watermark: extraction.removeWatermarks
       ? { textSignatures: debug.watermarks?.length ?? 0, cleanedImages: debug.rasterWatermark?.cleanedImageStrengths.length ?? 0 }
-      : null,
+      // Removal off: the extractor counted the text-layer stamps into the page's signals
+      // (decision 37). Signals written before it did have no count.
+      : signals?.textWatermarkSignatures !== undefined
+        ? { textSignatures: signals.textWatermarkSignatures, cleanedImages: 0 }
+        : null,
   }
 }
 
