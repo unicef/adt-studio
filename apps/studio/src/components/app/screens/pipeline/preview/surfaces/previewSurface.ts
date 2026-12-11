@@ -8,8 +8,6 @@ export interface PreviewTarget {
 
 export const PREVIEW_PARAM = "preview"
 
-let pushedEntry = false
-
 export function encodePreviewTarget(target: PreviewTarget): string {
   if (target.href) return `href:${target.href}`
   if (target.sectionId) return `section:${target.sectionId}`
@@ -37,16 +35,15 @@ function setPreviewParam(router: AnyRouter, value: string | null, replace: boole
 }
 
 export function openPreviewSurface(router: AnyRouter, target: PreviewTarget) {
-  pushedEntry = true
   void setPreviewParam(router, encodePreviewTarget(target), false)
 }
 
+/**
+ * Closing removes the preview from the address in place. It never goes back in history: pages the reader
+ * opens inside the preview's frame join the same history, so "back" only moved the frame back a page and
+ * the close button needed one click per page visited.
+ */
 export function closePreviewSurface(router: AnyRouter) {
-  if (pushedEntry) {
-    pushedEntry = false
-    router.history.back()
-    return
-  }
   void setPreviewParam(router, null, true)
 }
 
@@ -58,7 +55,6 @@ export function followPreviewPage(router: AnyRouter, sectionId: string) {
 }
 
 export function leavePreviewForPage(router: AnyRouter, label: string, pageId: string) {
-  pushedEntry = false
   void router.navigate({ to: "/pipeline/$label/pages/$pageId", params: { label, pageId }, replace: true })
 }
 
