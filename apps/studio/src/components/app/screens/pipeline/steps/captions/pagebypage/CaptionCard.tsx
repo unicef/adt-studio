@@ -4,6 +4,7 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { BASE_URL } from "@/api/client"
 import type { CaptionEntry } from "@/components/pipeline/stages/captions/lib/types"
 import { cn } from "@/lib/utils"
+import { KeptImage } from "@/components/app/ui/KeptImage"
 import { AutoSaveText } from "../../shared/pagebypage/AutoSaveText"
 import { EditedTag } from "../../shared/pagebypage/EditedTag"
 import { useOptionalStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
@@ -20,12 +21,27 @@ export function pictureUrl(label: string, imageId: string): string {
   return `${BASE_URL}/books/${label}/images/${imageId}`
 }
 
-/** The picture over a blurred copy of itself, so any shape fills the box without cropping. */
-export function PictureStage({ src, className, onError }: { src: string; className?: string; onError?: () => void }) {
+/**
+ * The picture over a blurred copy of itself, so any shape fills the box without cropping. Both are kept decoded in the
+ * image pool, so arriving at the stage again draws them in its first frame instead of a frame after the fade. The copy
+ * has its own pool entry (the same file, under a `#backdrop` mark the server never sees).
+ */
+export function PictureStage({
+  src,
+  className,
+  pictureClassName,
+  onError,
+}: {
+  src: string
+  className?: string
+  /** Classes for the picture itself (a pooled picture sits in a wrapper, so `[&>img]` selectors miss it). */
+  pictureClassName?: string
+  onError?: () => void
+}) {
   return (
     <div className={cn("relative overflow-hidden bg-muted", className)}>
-      <img aria-hidden alt="" src={src} loading="lazy" draggable={false} className="absolute inset-0 size-full scale-110 object-cover opacity-60 blur-xl" />
-      <img alt="" src={src} loading="lazy" draggable={false} onError={onError} className="relative size-full object-contain" />
+      <KeptImage alt="" src={`${src}#backdrop`} loading="lazy" className="absolute inset-0 size-full scale-110 object-cover opacity-60 blur-xl" />
+      <KeptImage alt="" src={src} loading="lazy" onError={onError} className={cn("relative size-full object-contain", pictureClassName)} />
     </div>
   )
 }

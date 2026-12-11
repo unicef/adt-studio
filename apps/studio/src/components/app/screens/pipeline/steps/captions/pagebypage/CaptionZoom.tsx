@@ -159,7 +159,7 @@ export function CaptionZoom({
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_clamp(300px,28cqw,380px)] gap-6">
         <div className="relative min-h-0 overflow-hidden rounded-xl border">
           {entry ? (
-            <PictureStage key={entry.imageId} src={pictureUrl(label, entry.imageId)} className="size-full [&>img:last-child]:p-[4%]" />
+            <PictureStage key={entry.imageId} src={pictureUrl(label, entry.imageId)} className="size-full" pictureClassName="p-[4%]" />
           ) : (
             <div aria-hidden className="size-full bg-muted motion-safe:animate-[pulse_1.2s_ease-in-out_infinite]" />
           )}

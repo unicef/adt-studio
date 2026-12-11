@@ -21,17 +21,31 @@ export function KeptImage({
   className,
   style,
   onError,
+  loading,
 }: {
   src: string
   alt: string
   className?: string
   style?: CSSProperties
   onError?: () => void
+  /** For the plain <img> drawn when the picture is not pooled yet. */
+  loading?: "lazy" | "eager"
 }) {
   const url = absolute(src)
   const [pooled] = useState(() => hasPooledThumbnail(url))
   const [missed, setMissed] = useState<string | null>(null)
   if (pooled && missed !== url)
     return <PooledThumbnail url={url} alt={alt} className={className ?? ""} style={style} onMiss={() => setMissed(url)} />
-  return <img src={src} alt={alt} className={className} style={style} draggable={false} onLoad={() => poolThumbnail(url)} onError={onError} />
+  return (
+    <img
+      src={src}
+      alt={alt}
+      className={className}
+      style={style}
+      loading={loading}
+      draggable={false}
+      onLoad={() => poolThumbnail(url)}
+      onError={onError}
+    />
+  )
 }
