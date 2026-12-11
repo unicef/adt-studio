@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react"
 import { Loader2 } from "lucide-react"
 import { useSectionScreenshot } from "@/hooks/use-pages"
 import { cn } from "@/lib/utils"
 import { ThumbSkeleton } from "./PageSkeleton"
 import { PageThumbnailImage } from "@/components/app/screens/pipeline/shared/page-thumbnail/PageThumbnailImage"
 import { useRenderedWidth } from "@/components/app/screens/pipeline/shared/page-thumbnail/useRenderedWidth"
+import { nearViewport } from "@/components/app/screens/pipeline/shared/page-thumbnail/readyThumbnails"
 
 export interface PageThumbProps {
   label: string
@@ -24,6 +25,14 @@ export interface PageThumbProps {
 function useInView<T extends Element>(rootMargin = "200px") {
   const ref = useRef<T>(null)
   const [inView, setInView] = useState(false)
+
+  // On screen at mount: known before the first paint (the observer reports a frame later), so a picture already
+  // loaded this session is drawn in the very first frame instead of a placeholder.
+  useLayoutEffect(() => {
+    const node = ref.current
+    if (!node) return
+    if (nearViewport(node.getBoundingClientRect(), { width: window.innerWidth, height: window.innerHeight }, parseFloat(rootMargin) || 0)) setInView(true)
+  }, [rootMargin])
 
   useEffect(() => {
     const node = ref.current

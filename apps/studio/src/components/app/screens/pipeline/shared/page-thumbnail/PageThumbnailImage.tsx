@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from "react"
 import { FileText } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { pageThumbnailSources, rememberLoadedThumbnail } from "./pageThumbnail"
+import { isThumbnailReady, rememberReadyThumbnail } from "./readyThumbnails"
 
 export function PageThumbnailImage({
   label,
@@ -23,8 +24,10 @@ export function PageThumbnailImage({
   onSettled?: () => void
 }) {
   const { src, srcSet } = pageThumbnailSources(label, pageId, cssWidth)
-  const [state, setState] = useState<{ src: string; status: "loading" | "loaded" | "failed" }>({ src, status: "loading" })
-  const status = state.src === src ? state.status : "loading"
+  // A picture already loaded this session (a stage change, a filter) is in the image cache: shown at once, no fade.
+  const ready = isThumbnailReady(src, srcSet)
+  const [state, setState] = useState<{ src: string; status: "loading" | "loaded" | "failed" }>(() => ({ src, status: ready ? "loaded" : "loading" }))
+  const status = state.src === src ? state.status : ready ? "loaded" : "loading"
   // A new size of a picture already shown (S / M / L, a filter that resizes the cards): the browser keeps the old
   // image on screen until the new one is decoded, so do not fade it out meanwhile (EP02).
   const [shownPage, setShownPage] = useState<string | null>(null)
@@ -41,11 +44,12 @@ export function PageThumbnailImage({
       src={src}
       srcSet={srcSet}
       alt={alt}
-      loading="lazy"
+      loading={ready ? "eager" : "lazy"}
       decoding="async"
       draggable={false}
       onLoad={(event) => {
         rememberLoadedThumbnail(label, pageId, event.currentTarget.currentSrc || src)
+        rememberReadyThumbnail(event.currentTarget.currentSrc || src)
         setState({ src, status: "loaded" })
         setShownPage(pageId)
         onSettled?.()
