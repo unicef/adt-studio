@@ -155,7 +155,8 @@ pnpm typecheck     # TypeScript strict check (tsc --build; excludes apps/adt-run
 pnpm lint          # Lint apps/studio — the only package with an eslint config
 pnpm build         # Build all packages
 pnpm pipeline doctor [books-dir]   # Read-only compatibility check (schema, locks, ownership, duplicate or re-keyed IDs). A connection held by another process returns BOOK_BUSY; retry after it closes.
-pnpm pipeline extract-report [books-dir] [--label <l>] [--compare <l2>] [--json] [--csv pages|tasks]   # Read-only Extract metrics per book: text layer, images and duplicates, pruning, per-task calls/cache/tokens/cost; --compare diffs two books of the same PDF
+pnpm pipeline extract-report [books-dir] [--label <l>] [--compare <l2>] [--json] [--csv pages|tasks]   # Read-only Extract metrics per book: text layer, images and duplicates, pruning, per-task calls/cache/tokens/cost, and the latest source assessment (SPEC-0021); --compare diffs two books of the same PDF
+pnpm pipeline assess-source [books-dir] --label <l>   # Reassess from the CLI: appends a source assessment version built from what the book stores; no re-extraction, no model calls
 ```
 
 ESLint is configured for `apps/studio` only (`apps/studio/eslint.config.js`), so

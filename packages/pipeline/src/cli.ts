@@ -9,6 +9,7 @@ import { parseCliArgs, USAGE } from "./cli-args.js"
 import { runFullPipeline } from "./pipeline-dag.js"
 import { diagnoseBook, diagnoseBooks, formatDiagnosis, hasFindings } from "./book-doctor.js"
 import { runExtractReport } from "./extract-report.js"
+import { runAssessSource } from "./assess-source.js"
 import type { Progress } from "./progress.js"
 import { ExtractionAdmissionError, BookBusyError } from "@adt/storage"
 
@@ -153,6 +154,11 @@ async function main(): Promise<void> {
 
   if (args[0] === "extract-report") {
     process.exitCode = runExtractReport(args.slice(1), (text) => process.stdout.write(text))
+    return
+  }
+
+  if (args[0] === "assess-source") {
+    process.exitCode = runAssessSource(args.slice(1), (text) => process.stdout.write(text))
     return
   }
 

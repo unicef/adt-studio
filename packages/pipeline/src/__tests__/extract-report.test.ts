@@ -2,10 +2,11 @@ import { createHash } from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { afterEach, beforeEach, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { configHash, createBookStorage, openBookDb, SECTIONING_JOURNAL, type Storage } from "@adt/storage"
 import type { LlmLogEntry } from "@adt/llm"
-import { SCHEMA_VERSION } from "@adt/types"
+import { SCHEMA_VERSION, SourceAssessment, type SourcePageSignals } from "@adt/types"
+import { assessSource, pageInputsFromStorage, SOURCE_RULES_VERSION, withEvidenceHashes } from "../source-assessment.js"
 import { diffExtractReports, extractReportCsv, formatExtractReport, formatExtractReportDiff, hasExtractFindings, reportExtract, reportExtracts, runExtractReport } from "../extract-report.js"
 
 let root: string
@@ -310,4 +311,300 @@ it("runs as a command: exit code 0 without findings, 1 with findings, 2 when a b
   expect(() => run("--label", "--json")).toThrow("--label needs a value")
   expect(() => run("--compare", "scanned")).toThrow("--compare needs --label for the baseline book")
   expect(() => run("--pages")).toThrow("Unknown extract-report option: --pages")
+})
+
+describe("the source section (SPEC-0021 PR 6)", () => {
+  const SIGNALS: SourcePageSignals = {
+    inkFraction: 0.2, unmappedGlyphs: 0, totalGlyphs: 0, invisibleGlyphs: 0, replacementChars: 0,
+    imageDecodeFailed: 0, figureRenderFailed: 0, orientationNotApplied: 0, rotate: 0,
+    cropBoxDiffers: false, trimBoxDiffers: false, occludedRasters: [], rasters: [], annotations: 0, truncated: [],
+    textWatermarkSignatures: 0,
+  }
+  const PDF = {
+    producer: "Adobe InDesign", creator: "InDesign", format: "PDF 1.7", encryption: null, totalPagesInPdf: 3, bytes: 1_000,
+    producerFamily: "indesign" as const,
+    permissions: { copy: true, accessibility: true, print: true },
+    structure: { layers: 0, layersOffByDefault: 0, xfa: false, needsRendering: false, portfolio: false, embeddedFiles: 0, tagged: false, repaired: false, layerNames: [] },
+  }
+  /** A portfolio: a critical finding about the document, with no PR 0 finding beside it. */
+  const PORTFOLIO = { structure: { ...PDF.structure, portfolio: true } }
+  const SETTINGS = {
+    figureExtractionMode: "all" as const, removeWatermarks: false, spreadMode: false, spreadPairs: [] as number[],
+    startPage: null, endPage: null, editingLanguage: null, segmentationEnabled: false,
+  }
+  /** Appends a version assessing the stored pages; `signals` per page id, `null` for none. */
+  function assess(db: Storage, options: { signals?: (pageId: string) => SourcePageSignals | null; trigger?: SourceAssessment["trigger"]; pdf?: Partial<SourceAssessment["source"]>; settings?: Partial<typeof SETTINGS> } = {}): SourceAssessment {
+    const signals = new Map(db.getPages().flatMap((stored) => {
+      const value = options.signals ? options.signals(stored.pageId) : SIGNALS
+      return value ? [[stored.pageId, value] as const] : []
+    }))
+    const assessment = SourceAssessment.parse(assessSource({
+      generatedAt: "2026-12-11T10:00:00.000Z", trigger: options.trigger ?? "extract", assessedExtraction: null,
+      pdf: { ...PDF, ...options.pdf }, settings: { ...SETTINGS, ...options.settings }, spreadSuggestions: [],
+      pages: withEvidenceHashes(db, pageInputsFromStorage(db, signals, { removeWatermarks: false })),
+    }))
+    db.putNodeData("source-assessment", "book", assessment)
+    return assessment
+  }
+  const run = (...args: string[]) => {
+    let out = ""
+    const code = runExtractReport([root, ...args], (text) => { out += text })
+    return { code, out }
+  }
+  const ASSESS = (label: string) => `pnpm pipeline assess-source ${root} --label ${label}`
+
+  it("AC-17: extract-report prints persisted findings and sets the exit code", () => {
+    let assessment!: SourceAssessment
+    seed("warned", (db) => {
+      db.putExtractedPage(page("pg001", 1, TEXT))
+      db.putExtractedPage(page("pg002", 2, ""))
+      db.putExtractedPage(page("pg003", 3, ""))
+      assessment = assess(db)
+    })
+    const { counts } = assessment.summary
+    expect(counts.warning + counts.critical).toBeGreaterThan(0)
+    expect(assessment.summary.coverage).toBe("complete")
+
+    const report = reportExtract(root, "warned")
+    expect(report.source).toEqual({ version: 1, freshness: "current", assessment })
+    // A version whose stored profile says otherwise wins over the pages' count: the report reads it.
+    seed("warned", (db) => db.putNodeData("source-assessment", "book", { ...assessment, summary: { ...assessment.summary, textProfile: "image-only" } }))
+    expect(reportExtract(root, "warned").pages.textProfile).toBe("image-only")
+    seed("warned", (db) => db.putNodeData("source-assessment", "book", assessment))
+    expect(reportExtract(root, "warned").source.version).toBe(3)
+    // The text profile is the node's, not a second computation.
+    expect(report.pages.textProfile).toBe(assessment.summary.textProfile)
+    const text = formatExtractReport(report)
+    expect(text).toContain(`  source: version 1 (extract, 2026-12-11T10:00:00.000Z) · readiness ${assessment.summary.readiness} · ${counts.critical} critical, ${counts.warning} warning, ${counts.info} info · ${assessment.summary.pagesWithFindings} of 3 pages with findings`)
+    for (const finding of assessment.findings.filter((candidate) => candidate.severity !== "info")) {
+      expect(text).toMatch(new RegExp(`\\n  ! source ${finding.severity} ${finding.kind}[ :]`))
+    }
+    expect(text).not.toContain("Not fully assessed")
+    // Every printed kind has its English title.
+    expect(text).toContain("Pages without a text layer")
+    expect(hasExtractFindings(report)).toBe(true)
+
+    const json = JSON.parse(run("--json", "--label", "warned").out) as Array<{ source: { version: number; freshness: string; assessment: SourceAssessment } }>
+    expect(json[0].source).toEqual({ version: 3, freshness: "current", assessment })
+    expect(json[0].source.assessment.summary.coverage).toBe("complete")
+  })
+
+  it("AC-17: exit 1 comes from warnings and criticals alone, and a book without the node falls back to the recomputed profile", () => {
+    // A clean, text-rich book with signals: no PR 0 finding and no warning.
+    seed("clean", (db) => {
+      db.putExtractedPage(page("pg001", 1, TEXT))
+      const assessment = assess(db)
+      expect(assessment.summary.counts.warning + assessment.summary.counts.critical).toBe(0)
+    })
+    expect(run("--label", "clean").code).toBe(0)
+
+    // The same book with a critical finding and nothing else to report: exit 1.
+    seed("portfolio", (db) => {
+      db.putExtractedPage(page("pg001", 1, TEXT))
+      const assessment = assess(db, { pdf: PORTFOLIO })
+      expect(assessment.summary.counts.warning + assessment.summary.counts.critical).toBeGreaterThan(0)
+    })
+    const portfolio = reportExtract(root, "portfolio")
+    expect(portfolio.findings).toEqual([])
+    expect(hasExtractFindings(portfolio)).toBe(true)
+    expect(run("--label", "portfolio")).toMatchObject({ code: 1, out: expect.stringContaining("! source ") })
+
+    // No node: the PR 0 report as it was, and a line that says so.
+    seed("legacy", (db) => db.putExtractedPage(page("pg001", 1, "")))
+    const legacy = reportExtract(root, "legacy")
+    expect(legacy.source).toEqual({ version: null, freshness: null, assessment: null })
+    expect(legacy.pages.textProfile).toBe("image-only")
+    expect(formatExtractReport(legacy)).toContain(`  source: not assessed; the text profile is computed from the pages. Run \`${ASSESS("legacy")}\` to assess it.`)
+    expect(run("--label", "legacy").code).toBe(1) // PR 0's own image-only finding
+  })
+
+  it("prints the most severe first, marks an info with \"-\", and does not count an info for the exit code", () => {
+    const restricted = { permissions: { copy: false, accessibility: true, print: true } }
+    seed("info", (db) => {
+      db.putExtractedPage(page("pg001", 1, TEXT))
+      const assessment = assess(db, { pdf: restricted })
+      expect(assessment.summary.counts).toMatchObject({ warning: 0, critical: 0 })
+      expect(assessment.summary.counts.info).toBeGreaterThan(0)
+    })
+    const info = run("--label", "info")
+    expect(info.code).toBe(0)
+    expect(info.out).toContain("\n  - source info pdf-encrypted: Restricted PDF")
+    expect(info.out).not.toContain("! source")
+
+    // pdf-encrypted comes before pdf-container in the rules; the critical is printed first.
+    seed("both", (db) => { db.putExtractedPage(page("pg001", 1, TEXT)); assess(db, { pdf: { ...restricted, ...PORTFOLIO } }) })
+    const both = run("--label", "both").out
+    expect(both.indexOf("  ! source critical pdf-container")).toBeGreaterThan(-1)
+    expect(both.indexOf("  ! source critical pdf-container")).toBeLessThan(both.indexOf("  - source info pdf-encrypted"))
+  })
+
+  it("AC-32: partial coverage with zero findings is amber everywhere and exits 0", () => {
+    seed("partial", (db) => {
+      db.putExtractedPage(page("pg001", 1, TEXT))
+      db.putExtractedPage(page("pg002", 2, TEXT))
+      // Reassessed without signals and without the document reads.
+      const assessment = assess(db, { signals: () => null, trigger: "reassess", pdf: { permissions: null, structure: null } })
+      expect(assessment.summary.counts.warning + assessment.summary.counts.critical).toBe(0)
+      expect(assessment.summary).toMatchObject({ coverage: "partial", incompletePages: 2 })
+    })
+    const { code, out } = run("--label", "partial")
+    expect(code).toBe(0)
+    // Kinds that miss the same input on the same pages share one clause.
+    expect(out).toMatch(/\n {2}source: Not fully assessed on 2 page\(s\): no signals on 2 page\(s\) \(pg001, pg002\) for [a-z-]+(, [a-z-]+)*; no document reads for pdf-encrypted, optional-content, pdf-container\n/)
+    expect(out).toMatch(/no signals on 2 page\(s\) \(pg001, pg002\) for [^;\n]*\bink-without-text\b/)
+    const json = JSON.parse(run("--json", "--label", "partial").out) as Array<{ source: { assessment: SourceAssessment } }>
+    expect(json[0].source.assessment.summary.coverage).toBe("partial")
+
+    // The same book with signals and the document reads: complete, no line, exit 0.
+    seed("partial", (db) => { assess(db) })
+    const complete = run("--label", "partial")
+    expect(complete.code).toBe(0)
+    expect(complete.out).not.toContain("Not fully assessed")
+    expect((JSON.parse(run("--json", "--label", "partial").out) as Array<{ source: { assessment: SourceAssessment } }>)[0].source.assessment.summary.coverage).toBe("complete")
+  })
+
+  it("AC-29: geometry passes stay within budget and report truncation", () => {
+    seed("budget", (db) => {
+      db.putExtractedPage(page("pg001", 1, TEXT))
+      db.putExtractedPage(page("pg002", 2, TEXT))
+      assess(db, { signals: (pageId) => (pageId === "pg002" ? { ...SIGNALS, truncated: ["raster-occluded"] } : SIGNALS) })
+    })
+    const { code, out } = run("--label", "budget")
+    expect(code).toBe(0)
+    expect(out).toContain("  source: Not fully assessed on 1 page(s): work budget on 1 page(s) (pg002) for raster-occluded\n")
+  })
+
+  it("AC-43: an assessment of pages the book no longer has is never shown as current", () => {
+    let v1!: SourceAssessment
+    seed("changed", (db) => {
+      db.putExtractedPage(page("pg001", 1, TEXT))
+      db.putExtractedPage(page("pg002", 2, ""))
+      v1 = assess(db, { pdf: PORTFOLIO })
+    })
+    expect(v1.summary.counts.critical + v1.summary.counts.warning).toBeGreaterThan(0)
+    // The spreads route's splice, cut short: pages that v1 did not assess.
+    seed("changed", (db) => { for (const n of [3, 4, 5]) db.putExtractedPage(page(`pg00${n}`, n, "")) })
+
+    const report = reportExtract(root, "changed")
+    expect(report.source).toEqual({ version: 1, freshness: "pages-changed", assessment: v1 })
+    // Falls back to the recomputed profile and takes no exit code from v1.
+    expect(v1.summary.textProfile).toBe("weak")
+    expect(report.pages.textProfile).toBe("image-only")
+    expect(hasExtractFindings(report)).toBe(true) // PR 0's own "image-only source" finding
+    const text = formatExtractReport(report)
+    expect(text).toContain(`  source: The pages changed after this assessment (version 1, 2026-12-11T10:00:00.000Z); run \`${ASSESS("changed")}\``)
+    expect(text).not.toContain("! source ")
+    expect(text).not.toContain("readiness")
+    const json = JSON.parse(run("--json", "--label", "changed").out) as Array<{ source: { freshness: string; version: number } }>
+    expect(json[0].source).toMatchObject({ freshness: "pages-changed", version: 1 })
+
+    // Without PR 0's finding, the stale version's critical does not set the code.
+    seed("changed-clean", (db) => {
+      db.putExtractedPage(page("pg001", 1, TEXT))
+      assess(db, { pdf: PORTFOLIO })
+    })
+    expect(run("--label", "changed-clean").code).toBe(1)
+    sql("changed-clean", "UPDATE pages SET text = ? WHERE page_id = ?", [`${TEXT} Edited.`, "pg001"])
+    expect(run("--label", "changed-clean")).toMatchObject({ code: 0, out: expect.stringContaining("The pages changed after this assessment") })
+  })
+
+  it("AC-28: every surface counts from the latest assessment after each trigger", () => {
+    seed("versions", (db) => {
+      db.putExtractedPage(page("pg001", 1, TEXT))
+      assess(db, { pdf: PORTFOLIO })
+      assess(db, { trigger: "reassess" })
+    })
+    const report = reportExtract(root, "versions")
+    expect(report.source).toMatchObject({ version: 2, freshness: "current", assessment: { trigger: "reassess", summary: { counts: { critical: 0, warning: 0 } } } })
+    expect(run("--label", "versions").code).toBe(0)
+  })
+
+  it("names a version written with older rules, and reports a node that is not an assessment", () => {
+    seed("older", (db) => {
+      db.putExtractedPage(page("pg001", 1, TEXT))
+      const assessment = assess(db)
+      db.putNodeData("source-assessment", "book", { ...assessment, rulesVersion: SOURCE_RULES_VERSION - 1 })
+    })
+    expect(formatExtractReport(reportExtract(root, "older"))).toContain(` · assessed with older rules (${SOURCE_RULES_VERSION - 1}; now ${SOURCE_RULES_VERSION}); run \`${ASSESS("older")}\``)
+
+    seed("invalid", (db) => {
+      db.putExtractedPage(page("pg001", 1, TEXT))
+      db.putNodeData("source-assessment", "book", { not: "an assessment" })
+    })
+    const invalid = reportExtract(root, "invalid")
+    expect(invalid.source).toEqual({ version: 1, freshness: null, assessment: null })
+    expect(invalid.findings).toContain("the stored source assessment (version 1) is not one this version can read")
+    expect(formatExtractReport(invalid)).not.toContain("source: not assessed")
+    expect(run("--label", "invalid").code).toBe(1)
+  })
+
+  it("--compare takes no count from a book whose assessment is missing or out of date", () => {
+    seed("current", (db) => { db.putExtractedPage(page("pg001", 1, TEXT)); assess(db, { pdf: PORTFOLIO }) })
+    seed("none", (db) => db.putExtractedPage(page("pg001", 1, TEXT)))
+    seed("stale", (db) => { db.putExtractedPage(page("pg001", 1, TEXT)); assess(db) })
+    sql("stale", "UPDATE pages SET text = ? WHERE page_id = ?", [`${TEXT} Edited.`, "pg001"])
+    for (const other of ["none", "stale"]) {
+      for (const [a, b] of [["current", other], [other, "current"]]) {
+        const diff = diffExtractReports(reportExtract(root, a), reportExtract(root, b))
+        expect(diff.deltas.filter((delta) => delta.metric.startsWith("source."))).toEqual([])
+        expect(diff.settingChanges).toEqual([])
+      }
+    }
+  })
+
+  it("suggests assess-source only for a book it would assess", () => {
+    seed("imported", (db) => db.putExtractedPage(page("pg001", 1, TEXT)))
+    fs.writeFileSync(path.join(root, "imported", ".adt-import-current.json"), "{}")
+    const imported = formatExtractReport(reportExtract(root, "imported"))
+    expect(imported).toContain("  source: not assessed: this book was imported from an ADT, so it has no source assessment")
+    expect(imported).not.toContain("assess-source")
+
+    seed("no-pages", () => {})
+    const empty = formatExtractReport(reportExtract(root, "no-pages"))
+    expect(empty).toContain("  source: not assessed: the book has no pages")
+    expect(empty).not.toContain("assess-source")
+  })
+
+  it("quotes a books directory the shell would split", () => {
+    const spaced = path.join(root, "my books")
+    fs.mkdirSync(spaced)
+    const storage = createBookStorage("legacy", spaced)
+    try { storage.putExtractedPage(page("pg001", 1, TEXT)) } finally { storage.close() }
+    expect(formatExtractReport(reportExtract(spaced, "legacy"))).toContain(`Run \`pnpm pipeline assess-source '${spaced}' --label legacy\` to assess it.`)
+  })
+
+  it("keeps the rest of the report when the source assessment cannot be compared", () => {
+    seed("broken", (db) => {
+      db.putExtractedPage(page("pg001", 1, ""))
+      assess(db)
+    })
+    // A column only the page fingerprint reads.
+    sql("broken", "ALTER TABLE images DROP COLUMN bounds_x", [])
+    const report = reportExtract(root, "broken")
+    expect(report.error).toBeUndefined()
+    expect(report.findings).toEqual(expect.arrayContaining([
+      expect.stringMatching(/^image-only source: /),
+      expect.stringMatching(/^the source assessment could not be compared with the pages: /),
+    ]))
+    expect(report.source).toEqual({ version: 1, freshness: null, assessment: null })
+    expect(run("--label", "broken").code).toBe(1)
+  })
+
+  it("--compare diffs the counts and the settings of the two assessments", () => {
+    seed("a", (db) => { db.putExtractedPage(page("pg001", 1, TEXT)); assess(db) })
+    seed("b", (db) => { db.putExtractedPage(page("pg001", 1, TEXT)); assess(db, { pdf: PORTFOLIO, settings: { removeWatermarks: true } }) })
+    const diff = diffExtractReports(reportExtract(root, "a"), reportExtract(root, "b"))
+    expect(diff.deltas).toContainEqual(expect.objectContaining({ metric: "source.counts.critical" }))
+    expect(diff.settingChanges).toEqual([{ setting: "removeWatermarks", a: false, b: true }])
+    expect(formatExtractReportDiff(diff)).toContain("  source setting removeWatermarks: false → true")
+    expect(formatExtractReportDiff(diff)).toMatch(/^a → b: \d+ metric\(s\) changed, 1 setting\(s\) changed, 0 verdict flip\(s\)/)
+  })
+
+  it("reads the node without writing to the book", () => {
+    seed("readonly", (db) => { db.putExtractedPage(page("pg001", 1, TEXT)); assess(db) })
+    const before = snapshot(path.join(root, "readonly"))
+    run("--label", "readonly")
+    run("--json", "--label", "readonly")
+    expect(snapshot(path.join(root, "readonly"))).toEqual(before)
+  })
 })
