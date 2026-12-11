@@ -35,6 +35,11 @@ export function poolThumbnail(url: string): void {
     .catch(() => made.delete(url))
 }
 
+/** Whether this picture has a pooled element (free now, or used by a screen that may be giving it back). */
+export function hasPooledThumbnail(url: string): boolean {
+  return made.has(url)
+}
+
 /** The pooled element for this picture, loaded and decoded, if one is free (it is then the caller's until released). */
 export function claimThumbnail(url: string): HTMLImageElement | null {
   const image = available.get(url)

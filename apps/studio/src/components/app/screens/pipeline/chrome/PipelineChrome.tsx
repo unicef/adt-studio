@@ -8,7 +8,7 @@ import { NO_DRAG_REGION } from "@/constants"
 import { useChromeRoot } from "@/components/app/lab/chrome"
 import { cn } from "@/lib/utils"
 import { PluginDockPills as PluginDock } from "@/components/app/screens/pipeline/plugins/PluginDockPills"
-import { STORYBOARD_HEX, isDockSlug } from "@/components/app/screens/pipeline/shared/plugins"
+import { STORYBOARD_HEX, findDockEntry, isDockSlug } from "@/components/app/screens/pipeline/shared/plugins"
 import { usePipelineNavigation } from "@/components/app/screens/pipeline/shared/usePipelineNavigation"
 import { usePipelineState } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { useDockMinimized } from "@/components/app/screens/pipeline/shared/workspacePrefs"
@@ -118,7 +118,8 @@ export function TopBar({ tone, left, center, right, location, settings }: TopBar
   }, [setSettings, settingsLabel])
 
 
-  const locationNode = location ? <BarLocation data={location} enter={!replacing} /> : left
+  // The location never fades in: it is known from the path, so the boot frame draws it as the loaded bar does.
+  const locationNode = location ? <BarLocation data={location} enter={false} /> : left
 
   if (!host) return <TopBarShell tone={tone} left={locationNode} center={center} right={right} />
 
@@ -132,6 +133,11 @@ export function TopBar({ tone, left, center, right, location, settings }: TopBar
       {fill(right, host.slots.right, rightClassName)}
     </>
   )
+}
+
+function toneOfSection(section: string | undefined): TopBarTone {
+  const entry = section && isDockSlug(section) ? findDockEntry(section) : undefined
+  return entry ? { hex: entry.hex, stage: true } : DEFAULT_TONE
 }
 
 function bookSection(pathname: string): string | undefined {
@@ -170,10 +176,12 @@ export function PipelineChrome({ label, children }: { label: string; children: R
   const [left, setLeft] = useState<HTMLElement | null>(null)
   const [center, setCenter] = useState<HTMLElement | null>(null)
   const [right, setRight] = useState<HTMLElement | null>(null)
-  const [tone, setTone] = useState<TopBarTone>(DEFAULT_TONE)
   const [settings, setSettings] = useState<BarSettings | null>(null)
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const section = bookSection(pathname)
+  // The stage colour from the path on the first frame (a reload, the boot chrome handing over to the loaded one):
+  // Preview / Export are never drawn in the storyboard purple before the stage sets its own tone.
+  const [tone, setTone] = useState<TopBarTone>(() => toneOfSection(section))
   const chrome = useChromeRoot(tone.hex)
   const exportWatcher = useExportWatcherSetup(label)
   const host = useMemo<ChromeHost>(

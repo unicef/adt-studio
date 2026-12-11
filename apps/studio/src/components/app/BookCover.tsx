@@ -2,15 +2,18 @@ import { useState } from "react"
 import { Image } from "lucide-react"
 import { useLingui } from "@lingui/react/macro"
 import type { CoverSpec } from "./data"
+import { KeptImage } from "./ui/KeptImage"
 
 export interface BookCoverProps {
   title: string
   author: string
   cover: CoverSpec
   fit?: "contain" | "cover"
+  /** Keep the loaded cover decoded for the next screen (the top bar's cover, drawn again on every stage change). */
+  keep?: boolean
 }
 
-export function BookCover({ title, author, cover, fit = "contain" }: BookCoverProps) {
+export function BookCover({ title, author, cover, fit = "contain", keep = false }: BookCoverProps) {
   const { t } = useLingui()
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const imageSrc = cover.src && cover.src !== failedSrc ? cover.src : null
@@ -24,7 +27,14 @@ export function BookCover({ title, author, cover, fit = "contain" }: BookCoverPr
       }}
       className="w-full h-full relative overflow-hidden border font-sans rounded-lg"
     >
-      {imageSrc ? (
+      {imageSrc && keep ? (
+        <KeptImage
+          src={imageSrc}
+          alt={t`Cover of ${title}`}
+          onError={() => setFailedSrc(imageSrc)}
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: fit, background: "var(--muted)" }}
+        />
+      ) : imageSrc ? (
         <img
           src={imageSrc}
           alt={t`Cover of ${title}`}

@@ -50,7 +50,7 @@ export function BookMenu({ label }: { label: string }) {
         >
           {book && (
             <span className="h-6 w-[18px] shrink-0 overflow-hidden rounded-[3px] shadow-[0_1px_3px_rgb(0_0_0/0.2)] [&>div]:rounded-[3px] [&>div]:border-0">
-              <BookCover title={title} author={book.authors.join(", ")} cover={deriveCover(book)} fit="cover" />
+              <BookCover title={title} author={book.authors.join(", ")} cover={deriveCover(book)} fit="cover" keep />
             </span>
           )}
           <span className="min-w-0 max-w-[min(36vw,560px)] truncate text-[13px] font-semibold">{title}</span>
@@ -64,7 +64,7 @@ export function BookMenu({ label }: { label: string }) {
         <div className="flex gap-2.5 border-b px-2 pb-2.5 pt-1.5">
           {book && (
             <span className="h-11 w-8 shrink-0 overflow-hidden rounded-[4px] shadow-[0_1px_3px_rgb(0_0_0/0.2)] [&>div]:rounded-[4px] [&>div]:border-0">
-              <BookCover title={title} author={book.authors.join(", ")} cover={deriveCover(book)} fit="cover" />
+              <BookCover title={title} author={book.authors.join(", ")} cover={deriveCover(book)} fit="cover" keep />
             </span>
           )}
           <span className="flex min-w-0 flex-col">

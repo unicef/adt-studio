@@ -1,4 +1,5 @@
 import { useId } from "react"
+import { KeptImage } from "@/components/app/ui/KeptImage"
 import { Link, useRouter, useRouterState } from "@tanstack/react-router"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { CirclePlay } from "lucide-react"
@@ -86,7 +87,7 @@ export function WorkspaceTopBar({ label, section, stage, slotRefs }: WorkspaceTo
           aria-label={t`Home`}
           className="grid size-9 shrink-0 place-items-center rounded-[10px] transition-[background-color,scale] duration-150 ease-out hover:bg-muted active:scale-[0.96] motion-reduce:active:scale-100"
         >
-          <img src={logoSrc} alt="" className="size-6 rounded-[7px] shadow-[0_2px_6px_rgba(43,127,255,0.35)]" />
+          <KeptImage src={logoSrc} alt="" className="size-6 rounded-[7px] shadow-[0_2px_6px_rgba(43,127,255,0.35)]" />
         </Link>
         <BookMenu label={label} />
       </div>
