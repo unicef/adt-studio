@@ -13730,7 +13730,7 @@ msgstr "Aún sin dividir:"
 msgid "Note"
 msgstr "Nota"
 
-#. placeholder {0}: notes.length
+#. placeholder {0}: shown.count
 msgid "Notes ({0})"
 msgstr ""
 

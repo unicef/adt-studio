@@ -41,6 +41,7 @@ import { useNoteShownPage } from "./shared/oldgrid/pageOpen"
 import { NoPagesMatch, OldGridHeading, OldGridScreen } from "./shared/oldgrid/OldGridScreen"
 import { OldGridStatusLine } from "./shared/oldgrid/OldGridStatusLine"
 import { OldGridToolbar } from "./shared/oldgrid/OldGridToolbar"
+import { useStatusLineMemory } from "./shared/oldgrid/useStatusLineMemory"
 import { ExtractPageView } from "./extract/page-view/ExtractPageView"
 import { useCheckScope } from "./shared/page-view/useCheckScope"
 import type { CheckNav } from "./shared/page-view/checkNav"
@@ -48,6 +49,8 @@ import { scopeRailEntries } from "./shared/page-view/scopeRail"
 import type { RailEntry } from "./shared/ui"
 
 type ExtractFilter = "all" | "look" | "left-out" | "scanned"
+
+const NO_PAGES: ReadonlySet<string> = new Set()
 
 export function ExtractStep(props: StepProps) {
   const { label, plugin, pages } = props
@@ -173,6 +176,14 @@ export function ExtractStep(props: StepProps) {
 
   // Old grid+: "Needs a look" = left-out pictures still open for review, or a page the last run couldn't finish.
   const needsLook = useMemo(() => new Set([...leftOut.needsLook, ...failedPageIds]), [leftOut.needsLook, failedPageIds])
+  // Until the left-out pictures are read, "to check" is unknown, not 0: the line shows what it showed last time (or
+  // nothing yet) instead of "all fine" then "2 to check"; the cards' tags wait for it too. Same for the notes count.
+  const lookKnown = leftOut.check.ready
+  const statusCounts = useStatusLineMemory(label, "extract", {
+    toCheck: lookKnown ? needsLook.size : null,
+    notes: spreads.settled ? notes.length : null,
+  })
+  const lookCount = statusCounts.toCheck ?? 0
   const withLeftOut = useMemo(() => pages.filter((page) => (page.filteredImageCount ?? 0) > 0), [pages])
   const scanned = useMemo(() => pages.filter((page) => !!page.extractionWarning), [pages])
   const keptPictures = useMemo(() => pages.reduce((sum, page) => sum + (page.keptImageCount ?? page.imageCount), 0), [pages])
@@ -328,7 +339,7 @@ export function ExtractStep(props: StepProps) {
 
   const filters = [
     { value: "all" as const, label: t`All`, count: pages.length },
-    { value: "look" as const, label: t`Needs a look`, count: needsLook.size, tone: needsLook.size > 0 ? ("attention" as const) : undefined, disabled: needsLook.size === 0 },
+    { value: "look" as const, label: t`Needs a look`, count: statusCounts.toCheck, eye: true, tone: lookCount > 0 ? ("attention" as const) : undefined, disabled: lookCount === 0 },
     { value: "left-out" as const, label: t`With pictures left out`, count: withLeftOut.length, disabled: withLeftOut.length === 0 },
     { value: "scanned" as const, label: t`Scanned`, count: scanned.length, disabled: scanned.length === 0 },
   ]
@@ -385,7 +396,7 @@ export function ExtractStep(props: StepProps) {
             <OldGridStatusLine
               result={result}
               hex={plugin.hex}
-              toCheck={{ count: needsLook.size, active: filter === "look", onToggle: () => setFilter(filter === "look" ? "all" : "look") }}
+              toCheck={{ count: statusCounts.toCheck, active: filter === "look", onToggle: () => setFilter(filter === "look" ? "all" : "look") }}
               extra={
                 filter === "look" && leftOut.askAi ? (
                   <Button variant="quiet" size="xs" onClick={leftOut.askAi} className="shrink-0 rounded-full px-2.5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-left-1 motion-safe:duration-200">
@@ -395,6 +406,7 @@ export function ExtractStep(props: StepProps) {
                 ) : null
               }
               notes={notes}
+              notesCount={statusCounts.notes}
             />
           )
         }
@@ -429,7 +441,7 @@ export function ExtractStep(props: StepProps) {
               size={cardSize}
               hex={plugin.hex}
               selectedId={cameFrom}
-              needsLook={needsLook}
+              needsLook={lookKnown ? needsLook : NO_PAGES}
               pendingCount={
                 extract.isActive && filter === "all" && !query
                   ? Math.max(0, (progressCounts(extract)?.total || expectedPages || pages.length) - pages.length)

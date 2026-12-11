@@ -5,14 +5,15 @@ import { Toggle } from "@/components/ui/toggle"
 import { Count } from "./Count"
 
 export interface ToCheck {
-  count: number
+  /** null while not known yet (never drawn as 0). */
+  count: number | null
   /** The grid shows only those pages. */
   active: boolean
   onToggle: () => void
 }
 
 /** The amber "n to check" pill of the status line: pressed, the grid shows only the pages to check (✕ shows all again). */
-export function ToCheckChip({ toCheck }: { toCheck: ToCheck }) {
+export function ToCheckChip({ toCheck }: { toCheck: ToCheck & { count: number } }) {
   const { t } = useLingui()
   const words = t`${plural(toCheck.count, { one: "# to check", other: "# to check" })}`
   return (

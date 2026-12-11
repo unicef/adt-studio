@@ -8,9 +8,12 @@ import { Count } from "./Count"
 export interface FilterChip<F extends string> {
   value: F
   label: ReactNode
-  count?: number
+  /** null: not known yet; the badge keeps its width with no number in it. */
+  count?: number | null
   /** "attention": the amber "Needs a look" filter (eye + count, never colour alone). */
   tone?: "default" | "danger" | "attention"
+  /** Always shows the eye (the "Needs a look" chip), muted unless the tone is "attention", so its width never changes. */
+  eye?: boolean
   /** No pages match: the chip stays (its 0 visible) but cannot be picked, so it never leads to "No pages match". */
   disabled?: boolean
 }
@@ -57,7 +60,9 @@ export function FilterChips<F extends string>({
             className={cn("px-2.5 text-[12px] font-medium whitespace-nowrap @max-[960px]/oldbar:gap-1 @max-[960px]/oldbar:px-2", danger && !on && "text-destructive/80 hover:text-destructive", attention && !on && "text-foreground/85")}
             data-filter-chip={option.value}
           >
-            {attention && <Eye aria-hidden className="size-3.5 text-[#b45309] dark:text-[#fbbf24]" strokeWidth={2.4} />}
+            {(attention || option.eye) && (
+              <Eye aria-hidden className={cn("size-3.5", attention ? "text-[#b45309] dark:text-[#fbbf24]" : "text-muted-foreground/60")} strokeWidth={2.4} />
+            )}
             <span>{option.label}</span>
             {option.count !== undefined && (
               <Badge asChild variant="count">
@@ -65,7 +70,7 @@ export function FilterChips<F extends string>({
                   className={cn(danger ? "text-destructive" : attention ? "text-[#b45309] dark:text-[#fbbf24]" : !on && "text-muted-foreground")}
                   style={on && accent && !danger && !attention ? { color: accent } : undefined}
                 >
-                  <Count value={option.count} />
+                  {option.count === null ? <span className="invisible inline-block tabular-nums">0</span> : <Count value={option.count} />}
                 </span>
               </Badge>
             )}

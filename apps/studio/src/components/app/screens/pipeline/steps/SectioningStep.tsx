@@ -42,6 +42,7 @@ import { useNoteShownPage } from "./shared/oldgrid/pageOpen"
 import { NoPagesMatch, OldGridHeading, OldGridScreen } from "./shared/oldgrid/OldGridScreen"
 import { OldGridStatusLine } from "./shared/oldgrid/OldGridStatusLine"
 import { OldGridToolbar } from "./shared/oldgrid/OldGridToolbar"
+import { useStatusLineMemory } from "./shared/oldgrid/useStatusLineMemory"
 
 type SectioningFilter = "all" | "look" | "left-out" | "activities" | "scanned"
 const FILTERS: readonly SectioningFilter[] = ["all", "look", "left-out", "activities", "scanned"]
@@ -135,6 +136,11 @@ export function SectioningStep(props: StepProps) {
   // finish, or a part of kind "Not sure". "Keep it out" answers it (kept per browser, like Extract's review).
   const checks = usePartChecks({ label, pages, busy, failedPageIds })
   const needsLook = checks.needsLook
+  // Sectioning's counts come from the page list, so they are known with it; remembered for the next visit as Extract's.
+  useStatusLineMemory(label, "sectioning", {
+    toCheck: pagesQuery.isPending ? null : needsLook.size,
+    notes: pagesQuery.isPending ? null : notes.length,
+  })
   const withLeftOut = useMemo(() => pages.filter((page) => page.prunedSections.length > 0), [pages])
   const activities = useMemo(() => pages.filter((page) => page.sections.some((section) => section.isActivity)), [pages])
   const scanned = useMemo(() => pages.filter((page) => !!page.extractionWarning), [pages])
@@ -293,7 +299,7 @@ export function SectioningStep(props: StepProps) {
 
   const filters = [
     { value: "all" as const, label: t`All`, count: pages.length },
-    { value: "look" as const, label: t`Needs a look`, count: needsLook.size, tone: needsLook.size > 0 ? ("attention" as const) : undefined, disabled: needsLook.size === 0 },
+    { value: "look" as const, label: t`Needs a look`, count: needsLook.size, eye: true, tone: needsLook.size > 0 ? ("attention" as const) : undefined, disabled: needsLook.size === 0 },
     { value: "left-out" as const, label: t`With parts left out`, count: withLeftOut.length, disabled: withLeftOut.length === 0 },
     { value: "activities" as const, label: t`Activities`, count: activities.length, disabled: activities.length === 0 },
     { value: "scanned" as const, label: t`Scanned`, count: scanned.length, disabled: scanned.length === 0 },

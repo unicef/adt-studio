@@ -6,14 +6,16 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils"
 import { NoteRow, type StepNote } from "../notes/NoteRow"
 import { ToCheckChip, type ToCheck } from "./ToCheckChip"
+import { useChangedSinceMount } from "./useChangedSinceMount"
 
 export type { ToCheck }
 
 /** The run row (`RunMeter` / `RunFinishedRow`) takes this slot while a run goes on: both are 52 px, so nothing moves when it ends. */
 export const STATUS_LINE_HEIGHT = "h-[52px]"
 
-function NotesButton({ notes, hex }: { notes: StepNote[]; hex: string }) {
-  if (notes.length === 0) return null
+function NotesButton({ notes, count, hex }: { notes: StepNote[]; count: number; hex: string }) {
+  if (count === 0) return null
+  const shown = { count }
   const attention = notes.some((note) => note.attention)
   const ordered = [...notes.filter((note) => note.attention), ...notes.filter((note) => !note.attention)]
   return (
@@ -30,7 +32,7 @@ function NotesButton({ notes, hex }: { notes: StepNote[]; hex: string }) {
             {attention && <span aria-hidden className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full" style={{ background: hex }} />}
           </span>
           <span>
-            <Trans>Notes ({notes.length})</Trans>
+            <Trans>Notes ({shown.count})</Trans>
           </span>
         </Button>
       </PopoverTrigger>
@@ -75,35 +77,48 @@ export function OldGridStatusLine({
   result,
   toCheck,
   notes,
+  notesCount,
   hex,
   extra,
   help,
 }: {
   result: ReactNode
+  /** `count: null` = not known yet: the line says neither "all fine" nor "to check" until it is. */
   toCheck: ToCheck | null
   notes: StepNote[]
+  /** The Notes count to show (the remembered one while the notes load); the notes' own count by default. */
+  notesCount?: number | null
   hex: string
   /** Shown after the chip (Extract: "Ask AI for a second look" while the to-check pages are shown). */
   extra?: ReactNode
   /** A `?` right after the result that explains it (Sectioning); none by default (Extract). */
   help?: StatusHelp
 }) {
-  const fine = !toCheck || toCheck.count === 0
+  const look = toCheck == null || toCheck.count === 0 ? "fine" : toCheck.count == null ? "unknown" : "look"
+  const lookCount = toCheck?.count ?? 0
+  // The icon zooms in when the line changes (fine ↔ to check, or once it is known), never on the line's first draw.
+  const iconChanged = useChangedSinceMount(look)
   return (
     <div data-oldgrid-status className={cn("flex shrink-0 items-center gap-2 rounded-xl border bg-card pr-1.5 pl-3.5", STATUS_LINE_HEIGHT)}>
-      <span key={fine ? "fine" : "look"} className="grid shrink-0 place-items-center motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-75 motion-safe:duration-200 motion-safe:ease-out">
-        {fine ? (
-          <Check aria-hidden className="size-4" style={{ color: hex }} strokeWidth={2.6} />
-        ) : (
-          <Eye aria-hidden className="size-4 text-[#b45309] dark:text-[#fbbf24]" strokeWidth={2.4} />
+      <span
+        key={look}
+        className={cn(
+          "grid size-4 shrink-0 place-items-center",
+          iconChanged && "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-75 motion-safe:duration-200 motion-safe:ease-out",
         )}
+      >
+        {look === "fine" ? (
+          <Check aria-hidden className="size-4" style={{ color: hex }} strokeWidth={2.6} />
+        ) : look === "look" ? (
+          <Eye aria-hidden className="size-4 text-[#b45309] dark:text-[#fbbf24]" strokeWidth={2.4} />
+        ) : null}
       </span>
       <p className="min-w-0 truncate text-[13px] font-semibold text-foreground">{result}</p>
       {help && <HelpButton help={help} />}
-      {toCheck && toCheck.count > 0 && <ToCheckChip toCheck={toCheck} />}
+      {toCheck && lookCount > 0 && <ToCheckChip toCheck={{ ...toCheck, count: lookCount }} />}
       {extra}
       <span className="flex-1" />
-      <NotesButton notes={notes} hex={hex} />
+      <NotesButton notes={notes} count={notesCount ?? notes.length} hex={hex} />
     </div>
   )
 }

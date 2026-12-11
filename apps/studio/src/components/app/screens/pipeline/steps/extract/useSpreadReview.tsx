@@ -50,6 +50,8 @@ function useDismissedLeads(label: string): [ReadonlySet<number>, (leads: number[
 
 export interface SpreadReview {
   eligible: boolean
+  /** Whether `eligible` and the suggestions are known (the book's config, its part info and the suggestions loaded). */
+  settled: boolean
   extractRunning: boolean
   confirmCount: number
   mergedCount: number
@@ -70,13 +72,13 @@ export function useSpreadReview(label: string, pages: PipelinePage[]): SpreadRev
   const persist = usePersistConfig(label)
   const { data: book } = useBook(label)
   const { data: sourcePdfInfo } = useSourcePdfInfo(label)
-  const { data: partInfo } = usePartInfo(label)
+  const { data: partInfo, isPending: partInfoPending } = usePartInfo(label)
   const queryClient = useQueryClient()
 
   const config = bookConfigData?.config
   const singleBase = !!config && config.spread_mode !== true
 
-  const { data: suggestionData } = useQuery({
+  const { data: suggestionData, isPending: suggestionsPending } = useQuery({
     queryKey: ["books", label, "spread-suggestions"],
     queryFn: () => api.getSpreadSuggestions(label),
     enabled: singleBase,
@@ -178,6 +180,8 @@ export function useSpreadReview(label: string, pages: PipelinePage[]): SpreadRev
 
   return {
     eligible: !!config && singleBase && !isPart && totalPages > 0,
+    // A disabled query stays pending, so the suggestions only count for a single-page book.
+    settled: !!bookConfigData && !partInfoPending && (!singleBase || !suggestionsPending),
     extractRunning,
     confirmCount,
     mergedCount,
