@@ -176,6 +176,7 @@ export function QuizzesByPage({
             onRestored={edits.discard}
             diff={versionDiff}
             triggerClassName={PAGE_PICKER}
+            pending={loading}
           />
         ),
         notice: (

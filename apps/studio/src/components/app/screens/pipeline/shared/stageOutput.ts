@@ -38,6 +38,14 @@ export function stageOutputQuery(label: string, slug: string): StageOutputQuery 
         queryFn: () => api.getTTS(label),
         hasOutput: (data) => Object.values((data as { languages?: Record<string, { entries?: unknown[] }> } | null)?.languages ?? {}).some((language) => (language.entries?.length ?? 0) > 0),
       }
+    // Quizzes read "idle" when questions are kept from an earlier run (the status has no output flag), so a first visit
+    // would load on the not-run landing and swap to the questions; the boot frame waits for this query instead.
+    case "quizzes":
+      return {
+        queryKey: ["books", label, "quizzes"],
+        queryFn: () => api.getQuizzes(label),
+        hasOutput: (data) => ((data as { quizzes?: { quizzes?: unknown[] } | null } | null)?.quizzes?.quizzes?.length ?? 0) > 0,
+      }
     default:
       return null
   }

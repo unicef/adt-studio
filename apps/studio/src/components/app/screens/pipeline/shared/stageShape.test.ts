@@ -15,14 +15,14 @@ const stageTraits = (slug: string): StageTraits => ({
   pageByPage: PBP.includes(slug),
   pickedChrome: true,
   oldGrid: slug === "extract" || slug === "sectioning",
-  idleResults: ["easy-read", "translate", "speech", "validation"].includes(slug),
+  idleResults: ["easy-read", "translate", "speech", "validation", "quizzes"].includes(slug),
 })
 
 const shape = (slug: string, input: Partial<StageShapeInput>) =>
   stageShape(stageTraits(slug), { state: null, output: "unknown", pageOpen: false, resultsview: "page", ...input })
 
 const SLUGS = ["extract", "sectioning", "captions", "quizzes", "glossary", "toc", "easy-read", "translate", "speech", "sign-language", "validation"]
-const IDLE_RESULTS = ["easy-read", "translate", "speech", "validation"]
+const IDLE_RESULTS = ["easy-read", "translate", "speech", "validation", "quizzes"]
 const STATES = [null, "idle", "queued", "running", "done", "error"]
 const OUTPUTS = ["results", "empty", "unknown"] as const
 const SEEN = [null, "results", "empty"] as const
@@ -40,6 +40,9 @@ describe("stageShape", () => {
     // Not run, but it showed results last time (questions kept from an earlier run): the results frame, not the landing.
     expect(shape("quizzes", { state: "idle", lastSeen: "results" })).toBe("page-by-page")
     expect(shape("quizzes", { state: "idle", lastSeen: "empty" })).toBe("landing")
+    // First visit: its questions fetched (the status reads idle either way) decide.
+    expect(shape("quizzes", { state: "idle", output: "results" })).toBe("page-by-page")
+    expect(shape("quizzes", { state: "idle", output: "empty" })).toBe("landing")
   })
 
   it("output in the cache opens on the results frame, running or not", () => {
