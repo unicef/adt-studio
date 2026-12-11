@@ -4,6 +4,9 @@ import { isLandscapeRatio, pageGridClass } from "@/components/app/screens/pipeli
 import { cn } from "@/lib/utils"
 import { BODY_WIDTH, type StepBodyWidth } from "./ui"
 import { OldGridSkeleton } from "./oldgrid/OldGridSkeleton"
+import { stepLoadingShape, type StepLoadingShape } from "./loadingShape"
+
+export { stepLoadingShape, type StepLoadingShape }
 
 /**
  * Loading rule for the whole pipeline (one loader language): a loading screen is a plain pulse
@@ -11,22 +14,6 @@ import { OldGridSkeleton } from "./oldgrid/OldGridSkeleton"
  * using the same width tokens (`BODY_WIDTH`, `pageGridClass`). Spinners only for actions in progress;
  * the scan band only for a page that is being built. A stage that never ran gets the not-run frame.
  */
-export type StepLoadingShape = "grid" | "list" | "report" | "video" | "pairs" | "clips" | "textcards" | "rules" | "toc" | "notrun" | "oldgrid"
-
-const STEP_SHAPES: Record<string, StepLoadingShape> = {
-  // Old grid+ (user, 2 Dec): status line, toolbar and the S / M / L card grid.
-  extract: "oldgrid",
-  sectioning: "oldgrid",
-  quizzes: "list",
-  glossary: "list",
-  toc: "toc",
-  translate: "textcards",
-  speech: "clips",
-  "easy-read": "pairs",
-  validation: "rules",
-  "sign-language": "notrun",
-}
-
 /** Stages whose loaded view has a 256 px left rail (Blocks by page, Output languages, Checks…). */
 const RAIL_STAGES = new Set(["easy-read", "translate", "speech", "validation"])
 /** Of those, the ones whose rail rows have a page thumbnail. */
@@ -43,10 +30,6 @@ const SHAPE_WIDTH: Record<Exclude<StepLoadingShape, "notrun" | "oldgrid">, StepB
   textcards: "full",
   rules: "reading",
   toc: "reading",
-}
-
-export function stepLoadingShape(slug: string): StepLoadingShape {
-  return STEP_SHAPES[slug] ?? "grid"
 }
 
 export function stepHasRail(slug: string): boolean {

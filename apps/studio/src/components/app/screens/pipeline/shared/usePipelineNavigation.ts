@@ -56,7 +56,8 @@ export function usePipelineNavigation(label: string): PipelineNavigation {
     // dropped. A link that means a page (Glossary's "Page N", a failed page) navigates with its own `page`.
     const openStep = (slug: string) => {
       if (!isDockSlug(slug)) return
-      switchStage(() => navigate({ to: "/pipeline/$label/$step", params: { label, step: slug }, search: leaveStageSearch }))
+      const from = router.state.location?.pathname?.split("/")[3] ?? null
+      switchStage(() => navigate({ to: "/pipeline/$label/$step", params: { label, step: slug }, search: leaveStageSearch }), { from, to: slug })
     }
 
     const openBookSettings = (section: string, anchor?: string) => {

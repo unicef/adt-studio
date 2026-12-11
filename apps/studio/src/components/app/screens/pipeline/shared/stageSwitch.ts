@@ -6,7 +6,13 @@
  * a slower one fades to its one placeholder (already in the final screen's shape, `stageShape`), which its content
  * then replaces in place. `data-stage-switch` on <html> selects the stage-switch rules in globals.css. With reduced
  * motion, or without view transitions, it just navigates (plain cuts, the same frames).
+ *
+ * Between two stages of the same screen family (Extract and Sectioning: the same grid of the same page pictures)
+ * there is no fade at all: a cross-fade between near-identical screens only shows a double image and a veil, so the
+ * new stage simply replaces the old one in one frame (`plainStageSwitch`).
  */
+import { stepLoadingShape } from "../steps/shared/loadingShape"
+
 export const HOLD_MS = 250
 
 /** The step routes never show a pending component on a stage change (only the book route does, at boot). */
@@ -30,9 +36,17 @@ export function showsPlaceholder(root: ParentNode = document): boolean {
   return root.querySelector(PLACEHOLDER) !== null
 }
 
-/** Runs a stage navigation inside one quick cross-fade (or plainly, when motion is off). */
-export function switchStage(go: () => Promise<unknown> | void): void {
-  if (!stageSwitchMotion()) {
+/** Whether a move between these two stages swaps the content with no fade (both are the old grid+). */
+export function plainStageSwitch(from: string | null | undefined, to: string): boolean {
+  return !!from && from !== to && stepLoadingShape(from) === "oldgrid" && stepLoadingShape(to) === "oldgrid"
+}
+
+/**
+ * Runs a stage navigation inside one quick cross-fade (or plainly, when motion is off, or between two stages of the
+ * same screen family: pass `from`, the stage being left).
+ */
+export function switchStage(go: () => Promise<unknown> | void, { from, to }: { from?: string | null; to?: string } = {}): void {
+  if (!stageSwitchMotion() || (to !== undefined && plainStageSwitch(from, to))) {
     void go()
     return
   }
