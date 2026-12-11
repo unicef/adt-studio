@@ -43,7 +43,6 @@ export function CaptionsStep(props: StepProps) {
   const keptPages = useDraftKeys(draftStore)
 
   const hasOutput = useMemo(() => pages.some((page) => page.hasCaptioning), [pages])
-  const ready = useMemo(() => pages.some((page) => page.captionCount > 0), [pages])
   const totalImages = useMemo(() => pages.reduce((sum, page) => sum + page.imageCount, 0), [pages])
 
   const { openPage } = usePageParam(label, plugin.slug)
@@ -52,7 +51,6 @@ export function CaptionsStep(props: StepProps) {
     slug: "captions",
     hex: plugin.hex,
     pages,
-    ready,
     outcome: t`Editing is paused until ${getStageLabelI18n("captions")} finishes.`,
     hint: {
       title: t`How image descriptions work`,

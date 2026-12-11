@@ -1,21 +1,17 @@
 import type { ReactNode } from "react"
 import { CirclePlay } from "lucide-react"
 import { Trans } from "@lingui/react/macro"
-import { NextStepCardView } from "@/components/app/screens/pipeline/chrome/NextStepCard"
 import { useStatusRow } from "@/components/app/screens/pipeline/runs/view/StatusRow"
-import { isQuietNextStep, useNextStep } from "@/components/app/screens/pipeline/shared/useNextStep"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useOptionalStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { useStageRerun } from "@/components/app/screens/pipeline/runs/useStageRerun"
 import { useRerunConfirm } from "@/components/app/screens/pipeline/runs/useRerunConfirm"
 import type { DockSlug } from "@/components/app/screens/pipeline/shared/plugins"
-import { useHasUnsavedChanges } from "@/components/pipeline/components/floating-save"
 import { useHowItWorks } from "./how-it-works/useHowItWorks"
 import type { StepNote } from "./notes/NoteRow"
 import { NotesStrip } from "./notes/NotesStrip"
 import { ProblemStrip } from "./problems/ProblemStrip"
-import { FoldedProblem } from "./problems/FoldedProblem"
 import { ProblemNotice } from "./problems/ProblemNotice"
 import type { DescribedProblem, ProblemPage, ProblemStage } from "./problems/useDescribeProblem"
 import { useProblemAction } from "./problems/useProblemAction"
@@ -33,7 +29,6 @@ export interface StageSurfaceOptions<P extends ProblemPage = ProblemPage> {
   slug: DockSlug
   hex: string
   pages?: readonly P[]
-  ready: boolean
   outcome: ReactNode
   hint: { title: ReactNode; body: ReactNode }
   notes?: StepNote[]
@@ -42,7 +37,6 @@ export interface StageSurfaceOptions<P extends ProblemPage = ProblemPage> {
   onShowFailed?: () => void
   hasOutput?: boolean
   hintOpen?: boolean
-  boldNext?: boolean
   /** Failed items that are not pages (Read aloud clips), for the outcome. */
   failedItems?: number
 }
@@ -69,7 +63,6 @@ export function useStageSurface<P extends ProblemPage = ProblemPage>({
   slug,
   hex,
   pages = NO_PAGES,
-  ready,
   outcome,
   hint,
   notes = [],
@@ -78,7 +71,6 @@ export function useStageSurface<P extends ProblemPage = ProblemPage>({
   onShowFailed,
   hasOutput = false,
   hintOpen = false,
-  boldNext = false,
   failedItems,
 }: StageSurfaceOptions<P>): StageSurface {
   const activity = useOptionalStageActivity(slug)
@@ -87,9 +79,8 @@ export function useStageSurface<P extends ProblemPage = ProblemPage>({
   const confirm = useRerunConfirm(slug, rerun)
   const failView = useStageFailView()
   const howItWorks = useHowItWorks(slug, hint)
-  const dirty = useHasUnsavedChanges()
   const actionFor = useProblemAction(label)
-  const problem = useStageProblem({ stage: slug as ProblemStage, pages, retry: confirm.request, onOpenPage })
+  const problem = useStageProblem({ stage: slug as ProblemStage, pages })
   const allNotes = howItWorks.note ? [...notes, howItWorks.note] : notes
   const failed = pipeline && problem.failed && problem.problem ? problem.problem : null
   const legacyMarks = useStageMarks({ enabled: failView.marks, problem: failed, pages, extra: markExtra })
@@ -115,11 +106,8 @@ export function useStageSurface<P extends ProblemPage = ProblemPage>({
   }, [runOutcome, pages, markExtra])
   const marks = outcomeOn ? outcomeMarks : legacyMarks
   const showFailed = failView.marks && marks.failedCount > 0 ? onShowFailed : undefined
-  const next = useNextStep(label, slug, { partial: problem.partial })
   const { stageState } = useBookRun()
   const retry = { run: confirm.request, canRun: confirm.canRun, reason: confirm.disabledReason }
-  const quietNext = !boldNext && !!next && isQuietNextStep(next)
-  const fold = !outcomeOn && !!failed && failed.level === "partial" && !dirty && !!next && ready
   const interrupted = pipeline && !failed && hasOutput && !(activity?.isActive ?? false) && stageState(slug) === "idle"
   const stageName = getStageLabelI18n(slug)
   // A re-run shows in a fixed 52 px status row instead of the collapsing strip.
@@ -147,10 +135,10 @@ export function useStageSurface<P extends ProblemPage = ProblemPage>({
           }}
         />
       )}
-      {!outcomeOn && failed && !fold && failView.form === "strip" && (
+      {!outcomeOn && failed && failView.form === "strip" && (
         <ProblemStrip problem={failed} action={actionFor(failed, { run: confirm.request, canRun: confirm.canRun, reason: confirm.disabledReason })} />
       )}
-      {!outcomeOn && failed && !fold && failView.form === "notice" && (
+      {!outcomeOn && failed && failView.form === "notice" && (
         <RunErrorNotice
           label={label}
           stage={slug as ProblemStage}
@@ -161,27 +149,6 @@ export function useStageSurface<P extends ProblemPage = ProblemPage>({
           onRetry={confirm.request}
           canRetry={confirm.canRun}
           retryReason={confirm.disabledReason}
-        />
-      )}
-      {!dirty && (outcomeOn ? !runOutcome : (!failed || fold) && !interrupted) && statusRow.showing !== "finished" && (
-        <NextStepCardView
-          next={next}
-          slug={slug}
-          ready={ready}
-          confirm={problem.partialConfirm}
-          bold={boldNext}
-          aside={
-            fold ? (
-              <FoldedProblem
-                label={label}
-                problem={failed}
-                retry={retry}
-                onOpenPage={onOpenPage}
-                onShowItems={showFailed}
-                presentation={quietNext ? "strip" : "inline"}
-              />
-            ) : null
-          }
         />
       )}
       <NotesStrip notes={allNotes} hex={hex} defaultOpen={hintOpen && !!howItWorks.note && !(activity?.isActive ?? false)} />

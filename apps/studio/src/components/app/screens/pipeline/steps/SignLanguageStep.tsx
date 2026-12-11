@@ -93,7 +93,6 @@ export function SignLanguageStep(props: StepProps) {
     slug: plugin.slug,
     hex: plugin.hex,
     pages,
-    ready: covered > 0,
     outcome: null,
     hint: {
       title: t`How sign language works`,

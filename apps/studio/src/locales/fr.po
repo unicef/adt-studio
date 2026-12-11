@@ -1948,11 +1948,11 @@ msgstr "{spreadCount} {spreadCount, plural, one {double page sélectionnée} oth
 msgid "{stage} didn't finish"
 msgstr "{stage} ne s'est pas terminé"
 
-msgid "{stage} finished."
-msgstr "{stage} terminé."
+#~ msgid "{stage} finished."
+#~ msgstr "{stage} terminé."
 
-msgid "{stage} is almost ready."
-msgstr ""
+#~ msgid "{stage} is almost ready."
+#~ msgstr ""
 
 msgid "{stage} ran to the end. This is a result, not an error."
 msgstr "{stage} est allé jusqu'au bout. C'est un résultat, pas une erreur."
@@ -2122,8 +2122,8 @@ msgstr ""
 msgid "{worth, plural, one {# left-out picture could matter to the book} other {# left-out pictures could matter to the book}}"
 msgstr ""
 
-msgid "{worthShown} left-out pictures could matter"
-msgstr ""
+#~ msgid "{worthShown} left-out pictures could matter"
+#~ msgstr ""
 
 msgid "{written, plural, one {# quiz written} other {# quizzes written}}"
 msgstr "{written, plural, one {# quiz rédigé} other {# quiz rédigés}}"
@@ -5556,8 +5556,8 @@ msgstr "Vérifier l'ordre de lecture"
 msgid "Check the spelling, or try a shorter word."
 msgstr "Vérifiez l'orthographe ou essayez un mot plus court."
 
-msgid "Check them first"
-msgstr ""
+#~ msgid "Check them first"
+#~ msgstr ""
 
 msgid "Check this page"
 msgstr ""
@@ -6184,8 +6184,8 @@ msgstr "Contexte avant (caractères)"
 msgid "Continue"
 msgstr "Continuer"
 
-msgid "Continue anyway"
-msgstr ""
+#~ msgid "Continue anyway"
+#~ msgstr ""
 
 #. placeholder {0}: resumeTarget.pageNumber ?? resumeTarget.pageId
 msgid "Continue on page {0}"
@@ -7275,8 +7275,8 @@ msgstr "Téléchargez une partie légère (le PDF complet, une plage de pages et
 msgid "Download part"
 msgstr "Télécharger la partie"
 
-msgid "Download the finished book to share or publish."
-msgstr ""
+#~ msgid "Download the finished book to share or publish."
+#~ msgstr ""
 
 msgid "Download update"
 msgstr "Télécharger la mise à jour"
@@ -9340,7 +9340,6 @@ msgstr "Le glossaire analyse le texte placé par Storyboard. Terminez Storyboard
 
 #. placeholder {0}: getStageLabelI18n("storyboard")
 #. placeholder {0}: getStageLabelI18n(stage)
-#. placeholder {0}: next.name
 msgid "Go to {0}"
 msgstr "Aller à {0}"
 
@@ -9467,8 +9466,8 @@ msgstr "Grouper par attention"
 msgid "Group by needs attention"
 msgstr "Grouper par à traiter"
 
-msgid "Group each page's text and images into sections. The storyboard is built from them."
-msgstr ""
+#~ msgid "Group each page's text and images into sections. The storyboard is built from them."
+#~ msgstr ""
 
 msgid "Group each page's text and images into typed sections with a structured content tree. Sections drive how downstream stages render, translate, and read the book aloud."
 msgstr "Regroupez le texte et les images de chaque page en sections tapées avec un arbre de contenu structuré. Les sections déterminent comment les étapes en aval rendent, traduisent et lisent le livre à haute voix."
@@ -9654,8 +9653,8 @@ msgstr "Masquer la liste des pages"
 msgid "Hide the pictures"
 msgstr ""
 
-msgid "Hide this"
-msgstr ""
+#~ msgid "Hide this"
+#~ msgstr ""
 
 msgid "Hide toasts automatically after a delay."
 msgstr "Masquer les notifications automatiquement après un délai."
@@ -12600,9 +12599,7 @@ msgstr ""
 #~ msgid "Next unjudged"
 #~ msgstr ""
 
-#. placeholder {0}: actions.next.name
-#. placeholder {0}: nav.next.name
-#. placeholder {0}: next.name
+#. placeholder {0}: steps.nextStep?.title
 msgid "Next: {0}"
 msgstr "Suivant : {0}"
 
@@ -13776,8 +13773,8 @@ msgstr "Rien d'autre n'est encore terminé. Réessayez ; si l'échec persiste, o
 msgid "Nothing extracted yet"
 msgstr "Rien n'a encore été extrait"
 
-msgid "Nothing from {stage} reaches the book yet."
-msgstr ""
+#~ msgid "Nothing from {stage} reaches the book yet."
+#~ msgstr ""
 
 msgid "Nothing from this page is used as a picture."
 msgstr "Rien de cette page n'est utilisé comme image."
@@ -14700,8 +14697,8 @@ msgstr "Empaqueter l'aperçu pour générer les résultats"
 msgid "Package structure"
 msgstr "Structure du paquet"
 
-msgid "Package the book and check it against accessibility guidelines."
-msgstr ""
+#~ msgid "Package the book and check it against accessibility guidelines."
+#~ msgstr ""
 
 msgid "Package the book for distribution. Pick a format, choose what content goes in, and we'll bundle everything into a downloadable archive."
 msgstr "Emballez le livre pour la distribution. Choisissez un format, sélectionnez le contenu à inclure, et nous regrouperons le tout dans une archive téléchargeable."
@@ -16698,8 +16695,8 @@ msgstr ""
 #~ msgid "Read each text next to the original."
 #~ msgstr "Lisez chaque texte à côté de l'original."
 
-msgid "Read every passage aloud, in each language, with words highlighted as they are spoken."
-msgstr ""
+#~ msgid "Read every passage aloud, in each language, with words highlighted as they are spoken."
+#~ msgstr ""
 
 #~ msgid "Read from the picture"
 #~ msgstr ""
@@ -17656,8 +17653,8 @@ msgstr "VÃ©rifier le Sectionnement"
 msgid "Review spreads"
 msgstr "Examiner les doubles pages"
 
-msgid "Review spreads first?"
-msgstr ""
+#~ msgid "Review spreads first?"
+#~ msgstr ""
 
 #~ msgid "Review strictness"
 #~ msgstr "Rigueur de la révision"
@@ -18608,11 +18605,11 @@ msgstr "Mode de sectionnement"
 msgid "Sectioning on \"[Lab] Hyena and Raven\""
 msgstr ""
 
-msgid "Sectioning only uses the pictures you keep, so any you leave out now will be missing from the storyboard. Check the AI's picks first, or go on and bring them back later from Extract."
-msgstr ""
+#~ msgid "Sectioning only uses the pictures you keep, so any you leave out now will be missing from the storyboard. Check the AI's picks first, or go on and bring them back later from Extract."
+#~ msgstr ""
 
-msgid "Sectioning only uses the pictures you keep, so any you leave out now will be missing from the storyboard. Check them first, or go on and bring them back later from Extract."
-msgstr ""
+#~ msgid "Sectioning only uses the pictures you keep, so any you leave out now will be missing from the storyboard. Check them first, or go on and bring them back later from Extract."
+#~ msgstr ""
 
 #~ msgid "Sectioning only uses the pictures you keep."
 #~ msgstr ""
@@ -18658,11 +18655,11 @@ msgid "Sectioning this page"
 msgstr "Sectionnement de cette page"
 
 #. placeholder {0}: first.pageNumber
-msgid "Sectioning will still run on every page. Page {0} may be missing some text or images until you fix it."
-msgstr ""
+#~ msgid "Sectioning will still run on every page. Page {0} may be missing some text or images until you fix it."
+#~ msgstr ""
 
-msgid "Sectioning will still run on every page. Some pages may be missing text or images until you fix them."
-msgstr ""
+#~ msgid "Sectioning will still run on every page. Some pages may be missing text or images until you fix them."
+#~ msgstr ""
 
 msgid "sections"
 msgstr "sections"
@@ -18696,8 +18693,8 @@ msgstr "Voir {0}"
 msgid "See all {0} lines"
 msgstr ""
 
-msgid "See it in your book."
-msgstr ""
+#~ msgid "See it in your book."
+#~ msgstr ""
 
 msgid "See it on All pages"
 msgstr "Le voir dans Toutes les pages"
@@ -21026,8 +21023,8 @@ msgstr "Le service d'IA était occupé. Attendez une minute, puis réessayez."
 msgid "The AI splits an image that holds several photos. Needs GPT-5.2 or newer."
 msgstr "L'IA découpe une image qui contient plusieurs photos. Nécessite GPT-5.2 ou plus récent."
 
-msgid "The AI suggests bringing back {aiKeep} pictures"
-msgstr ""
+#~ msgid "The AI suggests bringing back {aiKeep} pictures"
+#~ msgstr ""
 
 msgid "The AI thinks the left-out pictures can stay out"
 msgstr ""
@@ -21693,11 +21690,11 @@ msgstr ""
 #~ msgstr ""
 
 #. placeholder {0}: first.pageNumber
-msgid "The storyboard will still be built. Page {0} may have missing sections until you fix it."
-msgstr ""
+#~ msgid "The storyboard will still be built. Page {0} may have missing sections until you fix it."
+#~ msgstr ""
 
-msgid "The storyboard will still be built. Some pages may have missing sections until you fix them."
-msgstr ""
+#~ msgid "The storyboard will still be built. Some pages may have missing sections until you fix them."
+#~ msgstr ""
 
 msgid "The sun heats water in oceans, lakes, and rivers, turning it into vapor that rises into the atmosphere. As the vapor cools at higher altitudes, it condenses into tiny droplets that form clouds."
 msgstr "Le soleil chauffe l'eau des océans, des lacs et des rivières, la transformant en vapeur qui s'élève dans l'atmosphère. Lorsque la vapeur se refroidit en altitude, elle se condense en gouttelettes minuscules qui forment les nuages."
@@ -22516,8 +22513,8 @@ msgstr "Traduisez le livre dans d'autres langues, comme le portugais ou l'espagn
 #~ msgid "Translate the book into other languages. Each one is added next to the original, so readers can switch languages and Read aloud can speak them."
 #~ msgstr "Traduisez le livre dans d'autres langues. Chacune est ajoutée à côté de l'originale, pour que les lecteurs puissent changer de langue et que Lecture à voix haute puisse les lire."
 
-msgid "Translate the book's text, descriptions and extras into your readers' languages."
-msgstr ""
+#~ msgid "Translate the book's text, descriptions and extras into your readers' languages."
+#~ msgstr ""
 
 msgid "Translate words that are part of a picture (signs, labels). Choose the pictures to translate; the others stay in the book's language."
 msgstr ""
@@ -22762,8 +22759,8 @@ msgstr "Activez si l’image ne fait que décorer la page. Les lecteurs d’écr
 msgid "Turn on Suggest better translations to use this."
 msgstr "Activez Suggérer de meilleures traductions pour utiliser cette option."
 
-msgid "Turn the sections into the pages your readers will see."
-msgstr ""
+#~ msgid "Turn the sections into the pages your readers will see."
+#~ msgstr ""
 
 #~ msgid "Turn this on to show the Validation review card in Preview and the Reviewer Validation tab in the Validation step."
 #~ msgstr "Activez cette option pour afficher la carte de révision Validation dans l'Aperçu et l'onglet Validation du réviseur dans l'étape Validation."
@@ -23710,8 +23707,8 @@ msgstr "Nous empaquetons le livre et lançons des vérifications automatiques d'
 msgid "We package the book and run automatic accessibility checks on every page. Problems are things to fix. Items to check are ones the checker couldn't decide on, so look at those yourself. Fix problems in the stage they come from, then check again."
 msgstr "Nous empaquetons le livre et lançons des vérifications automatiques de l'accessibilité sur chaque page. Les problèmes sont à corriger. Les éléments à vérifier sont ceux que l'outil n'a pas pu trancher : examinez-les vous-même. Corrigez les problèmes dans l'étape d'où ils viennent, puis vérifiez à nouveau."
 
-msgid "We think pages {pairs} are two-page spreads. Sectioning works page by page, so merge them first to keep each illustration together."
-msgstr ""
+#~ msgid "We think pages {pairs} are two-page spreads. Sectioning works page by page, so merge them first to keep each illustration together."
+#~ msgstr ""
 
 msgid "Web Export"
 msgstr "Exportation Web"
@@ -24276,11 +24273,11 @@ msgid "You can export at this stage"
 msgstr "Vous pouvez exporter à cette étape"
 
 #. placeholder {0}: firstFailed.pageNumber
-msgid "You can keep going. Page {0} may be incomplete until you fix it."
-msgstr ""
+#~ msgid "You can keep going. Page {0} may be incomplete until you fix it."
+#~ msgstr ""
 
-msgid "You can keep going. Some parts may be incomplete until you fix them."
-msgstr ""
+#~ msgid "You can keep going. Some parts may be incomplete until you fix them."
+#~ msgstr ""
 
 msgid "You can look at them again any time."
 msgstr ""

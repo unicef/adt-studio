@@ -42,7 +42,6 @@ export function ValidationStep(props: StepProps) {
     label,
     slug: "validation",
     hex: plugin.hex,
-    ready: true,
     outcome,
     hint: {
       title: t`How the accessibility check works`,

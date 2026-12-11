@@ -334,7 +334,7 @@ export function StepLandingShell({
         <RunMeter label={bookLabel} progress={meterProgress} shape="slot" onCancel={cancelRun} autoFocus />
       ) : hold.status === "finished" ? (
         // R12: a run that just finished shows its result; nothing else takes the slot.
-        <RunFinishedPanel label={bookLabel} slug={stageSlug} hex={hex} result={resultLine} onReview={hold.dismiss} />
+        <RunFinishedPanel slug={stageSlug} hex={hex} result={resultLine} onReview={hold.dismiss} />
       ) : shownOutcome ? (
         <OutcomeNotice
           outcome={shownOutcome}

@@ -109,7 +109,6 @@ export function TranslateResults({ data, done, ...props }: StepProps & { data: R
     slug: "translate",
     hex: plugin.hex,
     pages,
-    ready: true,
     outcome: t`Editing is paused until ${stageName} finishes.`,
     hint: {
       title: t`How translations work`,

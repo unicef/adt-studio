@@ -109,7 +109,6 @@ export function TocStep(props: StepProps) {
     slug: "toc",
     hex: plugin.hex,
     pages,
-    ready: count > 0,
     hasOutput: serverCount > 0,
     hintOpen: true,
     outcome: t`Editing is paused until the table of contents is done.`,

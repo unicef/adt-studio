@@ -1,11 +1,10 @@
 import type { CSSProperties, ReactNode } from "react"
-import { ArrowRight, Check, History, NotebookText, RotateCcw } from "lucide-react"
+import { Check, History, NotebookText, RotateCcw } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import { useBookRun } from "@/hooks/use-book-run"
 import type { StageName } from "@adt/types"
-import { useNextStep } from "@/components/app/screens/pipeline/shared/useNextStep"
 import { useOptionalStageActivity, type RunStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { RunMeter } from "@/components/app/screens/pipeline/runs/view/RunMeter"
 import { useRunProgress } from "@/components/app/screens/pipeline/runs/view/useRunProgress"
@@ -50,8 +49,7 @@ export interface FinishedLineProps {
   again?: { label: ReactNode; run: () => void; disabled?: boolean }
 }
 
-function FinishedLine({ label, slug, hex, fact, hint, again, notes }: FinishedLineProps & { label: string; slug: string; hex: string; notes: StepNote[] }) {
-  const next = useNextStep(label, slug)
+function FinishedLine({ hex, fact, hint, again, notes }: FinishedLineProps & { hex: string; notes: StepNote[] }) {
   return (
     <div role="status" className={ROW}>
       <Check aria-hidden className="size-4 shrink-0 text-[color:var(--chrome-hex)]" strokeWidth={2.8} />
@@ -65,12 +63,6 @@ function FinishedLine({ label, slug, hex, fact, hint, again, notes }: FinishedLi
           {again.label}
         </button>
       )}
-      {next ? (
-        <button type="button" onClick={next.open} className={PRIMARY} style={{ background: next.hex }}>
-          <Trans>Next: {next.name}</Trans>
-          <ArrowRight aria-hidden className="size-3.5" />
-        </button>
-      ) : null}
     </div>
   )
 }
@@ -167,7 +159,7 @@ export function ResultsStatusRow({
   if (look === "notice" || !finished) return null
   return (
     <div style={style}>
-      <FinishedLine label={label} slug={slug} hex={hex} notes={notes} {...finished} />
+      <FinishedLine hex={hex} notes={notes} {...finished} />
     </div>
   )
 }

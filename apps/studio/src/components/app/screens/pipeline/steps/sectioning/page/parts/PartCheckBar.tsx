@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
-import { ArrowRight, Check, LayoutGrid, Loader2, MessageCircleQuestion, RotateCcw, Undo2 } from "lucide-react"
+import { ArrowRight, Check, Loader2, MessageCircleQuestion, RotateCcw, Undo2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { CheckNav } from "../../../shared/page-view/checkNav"
 import { CheckBarShell, type CheckBarTone } from "../../../shared/page-view/CheckBarShell"
@@ -142,14 +142,8 @@ export function PartCheckBar({ data, nav, pageName, short = false, keys = false,
     sub = t`${plural(Math.max(1, nav.lookTotal), { one: "# page checked", other: "# pages checked" })}`
     actions = (
       <>
-        {nav.next && (
-          <Button variant="ghost" size={keys ? "compact" : "icon-compact"} onClick={nav.onClose} title={t`Back to all pages`} aria-label={keys ? undefined : t`Back to all pages`} className="text-muted-foreground hover:bg-muted hover:text-foreground">
-            <LayoutGrid aria-hidden />
-            {keys && <span className="truncate">{t`All pages`}</span>}
-          </Button>
-        )}
-        <Button ref={primaryRef} variant="stage" size="compact" onClick={nav.next ? nav.next.open : nav.onClose} data-check-bar="done">
-          <span className="truncate">{nav.next ? t`Next: ${nav.next.name}` : t`Back to all pages`}</span>
+        <Button ref={primaryRef} variant="stage" size="compact" onClick={nav.onClose} data-check-bar="done">
+          <span className="truncate">{t`Back to all pages`}</span>
           {arrow}
         </Button>
       </>

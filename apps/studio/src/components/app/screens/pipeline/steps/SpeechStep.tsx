@@ -108,7 +108,6 @@ export function SpeechStep(props: StepProps) {
     slug: "speech",
     hex: plugin.hex,
     pages,
-    ready: counts.ready > 0,
     outcome: lockReason,
     hint: {
       title: t`How read aloud works`,

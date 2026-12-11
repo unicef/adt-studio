@@ -34,7 +34,7 @@ export function useStatusRow(label: string, slug: string, activity: RunStageActi
       showing: "meter",
       node: <RunMeter label={label} progress={progress} shape="row" onCancel={cancelRun} hint={hint ?? t`Editing opens when it finishes.`} />,
     }
-  if (finished && activity) return { showing: "finished", node: <RunFinishedRow label={label} slug={slug} hex={activity.hex} result={resultLine} /> }
+  if (finished && activity) return { showing: "finished", node: <RunFinishedRow slug={slug} hex={activity.hex} result={resultLine} /> }
   return { showing: null, node: null }
 }
 

@@ -44,7 +44,6 @@ export function EasyReadStep(props: StepProps) {
     slug: "easy-read",
     hex: plugin.hex,
     pages,
-    ready: hasOutput,
     hasOutput,
     outcome: t`Editing is paused until ${name} finishes.`,
     hint: {

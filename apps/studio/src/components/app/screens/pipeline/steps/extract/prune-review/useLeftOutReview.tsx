@@ -156,27 +156,6 @@ export function useLeftOutReview({
     bannerOn ? (
       <BannerAccordion model={shownModel} simulated={simulated} startOpen={variants.bannerState === "open"} />
     ) : null
-  const flaggedShown = [...shownModel.needed, ...shownModel.look]
-  const aiKeep = flaggedShown.filter((item) => shownModel.ai.opinion.opinionOf(item)?.verdict === "keep").length
-  const aiAnswered = flaggedShown.some((item) => shownModel.ai.opinion.opinionOf(item) !== null)
-  const worthShown = shownModel.counts.needed + shownModel.counts.look
-  const nextConfirm =
-    bannerOn && !shownModel.session.started && (aiAnswered ? aiKeep > 0 : worthShown > 0)
-      ? aiAnswered
-        ? {
-            title: t`The AI suggests bringing back ${aiKeep} pictures`,
-            body: t`Sectioning only uses the pictures you keep, so any you leave out now will be missing from the storyboard. Check the AI's picks first, or go on and bring them back later from Extract.`,
-            reviewLabel: t`Check the AI's picks`,
-            onReview: () => session.start(),
-          }
-        : {
-            title: t`${worthShown} left-out pictures could matter`,
-            body: t`Sectioning only uses the pictures you keep, so any you leave out now will be missing from the storyboard. Check them first, or go on and bring them back later from Extract.`,
-            reviewLabel: t`Check them first`,
-            onReview: () => session.start(),
-          }
-      : null
-
   const reviewed = useCallback(
     (item: FilteredImage) => item.restored || session.decisionOf(item.key) !== undefined || judge.verdictOf(item.imageId) !== null,
     [session, judge],
@@ -251,5 +230,5 @@ export function useLeftOutReview({
   // What the page view decides with (same model and session as the banner).
   const check = { model: shownModel, items: data.items, checkedPages, ready: !data.loading, failed: data.failed }
 
-  return { alertCard, cards, needsLook, aiLayer, nextConfirm, askAi: askable, aiRunning: opinion.running, check }
+  return { alertCard, cards, needsLook, aiLayer, askAi: askable, aiRunning: opinion.running, check }
 }

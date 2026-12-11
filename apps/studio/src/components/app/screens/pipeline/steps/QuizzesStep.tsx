@@ -116,7 +116,6 @@ export function QuizzesStep(props: StepProps) {
     slug: "quizzes",
     hex: plugin.hex,
     pages,
-    ready: count > 0,
     outcome: t`Editing is paused until ${getStageLabelI18n("quizzes")} finishes.`,
     hint: {
       title: t`How quizzes work`,

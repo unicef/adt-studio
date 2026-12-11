@@ -5,11 +5,9 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
 import { usePages } from "@/hooks/use-pages"
 import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb"
-import { NextStepCardView } from "@/components/app/screens/pipeline/chrome/NextStepCard"
 import { useStageProblem } from "./shared/problems/useStageProblem"
 import { useStatusRow } from "@/components/app/screens/pipeline/runs/view/StatusRow"
 import { progressCounts } from "@/components/app/screens/pipeline/runs/LiveRunPanel"
-import { useNextStep } from "@/components/app/screens/pipeline/shared/useNextStep"
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import { useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { useSectioningRun } from "@/components/app/screens/pipeline/runs/useSectioningRun"
@@ -72,18 +70,8 @@ export function SectioningStep(props: StepProps) {
   )
   const [search, setSearch] = useState("")
   const [cardSize] = cardSizeStore.use()
-  const stageProblem = useStageProblem({
-    stage: "sectioning",
-    pages,
-    retry: retry.request,
-    onOpenPage: openPage,
-    partialBody: (first) =>
-      first
-        ? t`The storyboard will still be built. Page ${first.pageNumber} may have missing sections until you fix it.`
-        : t`The storyboard will still be built. Some pages may have missing sections until you fix them.`,
-  })
+  const stageProblem = useStageProblem({ stage: "sectioning", pages })
 
-  const next = useNextStep(label, plugin.slug, { partial: stageProblem.partial })
   const runRow = useStatusRow(label, plugin.slug, sectioning)
 
   const sectionedCount = useMemo(
@@ -267,7 +255,6 @@ export function SectioningStep(props: StepProps) {
       enterScope: () => scope.enter(selectedPage),
       leaveScope: scope.leave,
       onClose: closeShownPage,
-      next,
       failed: failedPageIds.has(selectedPage.pageId) ? { run: retry.request, canRun: retry.canRun } : null,
     }
     return (
@@ -358,8 +345,6 @@ export function SectioningStep(props: StepProps) {
                 hex={plugin.hex}
                 toCheck={{ count: needsLook.size, active: filter === "look", onToggle: () => setFilter(filter === "look" ? "all" : "look") }}
                 notes={notes}
-                next={next}
-                confirm={stageProblem.partialConfirm}
               />
             )
           )

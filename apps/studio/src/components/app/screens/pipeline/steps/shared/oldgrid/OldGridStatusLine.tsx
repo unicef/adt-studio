@@ -1,11 +1,9 @@
-import { useState, type CSSProperties, type ReactNode } from "react"
+import type { ReactNode } from "react"
 import { Trans } from "@lingui/react/macro"
-import { ArrowRight, Check, CircleHelp, Eye, StickyNote } from "lucide-react"
+import { Check, CircleHelp, Eye, StickyNote } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
-import type { NextStep } from "@/components/app/screens/pipeline/shared/useNextStep"
-import type { NextStepConfirm } from "@/components/app/screens/pipeline/chrome/NextStepCard"
 import { NoteRow, type StepNote } from "../notes/NoteRow"
 import { ToCheckChip, type ToCheck } from "./ToCheckChip"
 
@@ -13,11 +11,6 @@ export type { ToCheck }
 
 /** The run row (`RunMeter` / `RunFinishedRow`) takes this slot while a run goes on: both are 52 px, so nothing moves when it ends. */
 export const STATUS_LINE_HEIGHT = "h-[52px]"
-
-/** The next stage's colour on its button (the `stage` variant reads `--chrome-hex`). */
-function nextTone(next: NextStep): CSSProperties {
-  return { "--chrome-hex": next.hex } as CSSProperties
-}
 
 function NotesButton({ notes, hex }: { notes: StepNote[]; hex: string }) {
   if (notes.length === 0) return null
@@ -52,50 +45,6 @@ function NotesButton({ notes, hex }: { notes: StepNote[]; hex: string }) {
   )
 }
 
-function NextButton({ next, confirm }: { next: NextStep; confirm: NextStepConfirm | null }) {
-  const [asking, setAsking] = useState(false)
-  const button = (
-    <Button variant="stage" size="compact" onClick={confirm ? undefined : next.open} style={nextTone(next)} data-next-stage="">
-      <Trans>Next: {next.name}</Trans>
-      <ArrowRight aria-hidden />
-    </Button>
-  )
-  if (!confirm) return button
-  return (
-    <Popover open={asking} onOpenChange={setAsking}>
-      <PopoverTrigger asChild>{button}</PopoverTrigger>
-      <PopoverContent align="end" sideOffset={8} className="w-[340px] p-4">
-        <p className="text-[13px] font-semibold">{confirm.title}</p>
-        <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">{confirm.body}</p>
-        <div className="mt-3 flex items-center justify-end gap-2">
-          <Button
-            variant="ghost"
-            size="compact"
-            className="text-muted-foreground"
-            onClick={() => {
-              setAsking(false)
-              next.open()
-            }}
-          >
-            <Trans>Continue anyway</Trans>
-          </Button>
-          <Button
-            variant="stage"
-            size="compact"
-            style={nextTone(next)}
-            onClick={() => {
-              setAsking(false)
-              confirm.onReview()
-            }}
-          >
-            {confirm.reviewLabel}
-          </Button>
-        </div>
-      </PopoverContent>
-    </Popover>
-  )
-}
-
 /** The `?` after the result (Sectioning): one sentence on what the stage does, in a popover. */
 export function HelpButton({ help }: { help: StatusHelp }) {
   return (
@@ -120,16 +69,13 @@ export interface StatusHelp {
 
 /**
  * Old grid+ status line (52 px, one line, under the header): the result in words, a "n to check" chip that
- * filters the grid, the notes in a popover, and the next stage at the right end. Replaces the Next card, the
- * left-out pictures banner and the notes strip.
+ * filters the grid, and the notes in a popover. Replaces the left-out pictures banner and the notes strip.
  */
 export function OldGridStatusLine({
   result,
   toCheck,
   notes,
   hex,
-  next,
-  confirm = null,
   extra,
   help,
 }: {
@@ -137,8 +83,6 @@ export function OldGridStatusLine({
   toCheck: ToCheck | null
   notes: StepNote[]
   hex: string
-  next: NextStep | null
-  confirm?: NextStepConfirm | null
   /** Shown after the chip (Extract: "Ask AI for a second look" while the to-check pages are shown). */
   extra?: ReactNode
   /** A `?` right after the result that explains it (Sectioning); none by default (Extract). */
@@ -160,7 +104,6 @@ export function OldGridStatusLine({
       {extra}
       <span className="flex-1" />
       <NotesButton notes={notes} hex={hex} />
-      {next && <NextButton next={next} confirm={confirm} />}
     </div>
   )
 }

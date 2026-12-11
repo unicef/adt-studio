@@ -126,7 +126,6 @@ export function GlossaryStep(props: StepProps) {
     slug: "glossary",
     hex: plugin.hex,
     pages,
-    ready: active > 0,
     outcome: t`Editing is paused until Glossary finishes.`,
     hint: {
       title: t`How the glossary works`,

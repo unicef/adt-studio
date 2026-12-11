@@ -1,4 +1,3 @@
-import type { NextStep } from "@/components/app/screens/pipeline/shared/useNextStep"
 import type { CheckScope } from "./useCheckScope"
 
 /** Where the page sits among the pages to check, and where to go next (built by the stage step: Extract, later Sectioning). */
@@ -20,7 +19,6 @@ export interface CheckNav {
   enterScope: () => void
   leaveScope: () => void
   onClose: () => void
-  next: NextStep | null
   /** The last run could not finish this page. */
   failed: { run: () => void; canRun: boolean } | null
 }

@@ -12,7 +12,6 @@ import { useBookConfig } from "@/hooks/use-book-config"
 import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb"
 import { expectedRunRatio, usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import { countGroups } from "@/components/app/screens/pipeline/shared/groupPages"
-import { useNextStep } from "@/components/app/screens/pipeline/shared/useNextStep"
 import { useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { useExtractRun } from "@/components/app/screens/pipeline/runs/useExtractRun"
 import { useStageRerun } from "@/components/app/screens/pipeline/runs/useStageRerun"
@@ -167,28 +166,9 @@ export function ExtractStep(props: StepProps) {
     closeDetail,
   })
   const notes = [metadataNote, spreadsNote, skippedNote, scannedNote].filter((note): note is StepNote => note !== null)
-  const { problem, partial, partialConfirm } = useStageProblem({
-    stage: "extract",
-    pages,
-    retry: retry.request,
-    onOpenPage: openPage,
-    partialBody: (first) =>
-      first
-        ? t`Sectioning will still run on every page. Page ${first.pageNumber} may be missing some text or images until you fix it.`
-        : t`Sectioning will still run on every page. Some pages may be missing text or images until you fix them.`,
-  })
-  const bannerConfirm =
-    spreads.eligible && spreads.confirmCount > 0
-      ? {
-          title: t`Review spreads first?`,
-          body: t`We think pages ${pairs} are two-page spreads. Sectioning works page by page, so merge them first to keep each illustration together.`,
-          reviewLabel: t`Review spreads`,
-          onReview: reviewSpreads,
-        }
-      : null
+  const { problem } = useStageProblem({ stage: "extract", pages })
   const failedPageIds = useMemo(() => new Set(problem?.level === "partial" ? problem.pages.map((page) => page.pageId) : []), [problem])
   const retryAction: ProblemRetry = { run: retry.request, canRun: retry.canRun, reason: retry.disabledReason }
-  const next = useNextStep(label, plugin.slug, { partial })
   const runRow = useStatusRow(label, plugin.slug, extract)
 
   // Old grid+: "Needs a look" = left-out pictures still open for review, or a page the last run couldn't finish.
@@ -307,7 +287,6 @@ export function ExtractStep(props: StepProps) {
       enterScope: () => scope.enter(selectedPage),
       leaveScope: scope.leave,
       onClose: closeShownPage,
-      next,
       failed: failedPageIds.has(selectedPage.pageId) ? { run: retry.request, canRun: retry.canRun } : null,
     }
     return (
@@ -416,8 +395,6 @@ export function ExtractStep(props: StepProps) {
                 ) : null
               }
               notes={notes}
-              next={next}
-              confirm={partialConfirm ?? bannerConfirm ?? leftOut.nextConfirm}
             />
           )
         }
