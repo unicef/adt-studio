@@ -10,6 +10,7 @@ import { ScreenFallback } from "@/components/app/ui/ScreenFallback"
 import { PipelineBootSkeleton } from "@/components/app/ui/BootSkeleton"
 import { APP_PATHS } from "@/components/app/nav"
 import { PipelineChrome } from "@/components/app/screens/pipeline/chrome/PipelineChrome"
+import { useWarmCanvasPage } from "@/components/app/screens/pipeline/canvas/warmCanvasPage"
 
 export const Route = createFileRoute("/_app/pipeline/$label")({
   beforeLoad: async ({ context, params }) => {
@@ -47,6 +48,7 @@ function PipelineLayout() {
   const book = booksQuery.data?.find((entry) => entry.label === label)
 
   usePageTitle(book?.title ?? label)
+  useWarmCanvasPage(label)
 
   return (
     <BookRunProvider value={bookRun}>

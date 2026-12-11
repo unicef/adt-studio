@@ -163,8 +163,8 @@ export function InteractiveBlock({
       </div>
       {!shown &&
         (placeholderSrc ? (
-          // The section's own picture (marked as a placeholder, so a stage switch holds on the old stage meanwhile).
-          <div data-skeleton="section" aria-hidden className="absolute inset-0 overflow-hidden">
+          // The section's own picture: not marked as a placeholder, so a stage switch goes straight to it.
+          <div aria-hidden className="absolute inset-0 overflow-hidden">
             <SectionSkeleton className="absolute inset-0 rounded-none border-0" />
             <KeptImage src={placeholderSrc} alt="" className="relative size-full object-cover object-top" />
           </div>

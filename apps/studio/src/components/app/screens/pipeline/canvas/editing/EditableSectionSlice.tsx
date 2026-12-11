@@ -91,8 +91,9 @@ export function EditableSectionSlice({
       )}
     >
       {!shown && (
-        // Marked as a placeholder, so a stage switch holds on the old stage meanwhile.
-        <div data-skeleton="section" aria-hidden>
+        // The skeleton is marked as a placeholder, so a stage switch holds on the old stage meanwhile; the page's own
+        // screenshot is not, so the switch goes straight to it.
+        <div data-skeleton={placeholderSrc ? undefined : "section"} aria-hidden>
           {placeholderSrc ? (
             <KeptImage src={placeholderSrc} alt="" className="block h-auto w-full" />
           ) : (
