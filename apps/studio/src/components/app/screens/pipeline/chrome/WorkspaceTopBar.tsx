@@ -92,7 +92,7 @@ export function WorkspaceTopBar({ label, section, stage, slotRefs }: WorkspaceTo
       </div>
 
       {/* The location column has a fixed width, so a stage name of another length never moves the columns beside it. */}
-      <div className="flex min-w-0 items-center justify-center gap-2">
+      <div data-chrome="location" className="flex min-w-0 items-center justify-center gap-2">
         <div ref={slotRefs.left} className="flex min-w-0 items-center gap-2 [&>*:not(:last-child)]:hidden" />
       </div>
 
