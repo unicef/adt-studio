@@ -45,14 +45,15 @@ describe("stageShape", () => {
       expect(shape("speech", { state, output: "results" })).toBe("page-by-page")
       expect(shape("glossary", { state, output: "results" })).toBe("page-by-page")
       expect(shape("validation", { state, output: "results" })).toBe("results")
-      expect(shape("extract", { state, output: "results" })).toBe("picked-grid")
-      expect(shape("sectioning", { state, output: "results" })).toBe("picked-grid")
+      expect(shape("extract", { state, output: "results" })).toBe("oldgrid")
+      expect(shape("sectioning", { state, output: "results" })).toBe("oldgrid")
     }
   })
 
   it("done with the output not cached yet opens on the results frame", () => {
     expect(shape("captions", { state: "done" })).toBe("page-by-page")
-    expect(shape("extract", { state: "done" })).toBe("picked-grid")
+    expect(shape("extract", { state: "done" })).toBe("oldgrid")
+    expect(shape("sectioning", { state: "done", lastSeen: "results" })).toBe("oldgrid")
   })
 
   it("a first run, a failed run that saved nothing and a run that found nothing open on the landing", () => {

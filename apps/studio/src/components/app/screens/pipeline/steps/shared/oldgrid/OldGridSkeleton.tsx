@@ -31,9 +31,8 @@ export function OldGridSkeleton({ ratio, slug }: { ratio: number | null; slug?: 
         <div className={cn("flex items-center gap-2 rounded-xl border bg-card pr-1.5 pl-3.5", STATUS_LINE_HEIGHT)}>
           <div className="size-4 rounded-full bg-muted" />
           <div className={cn("h-3 w-56", SKELETON_BAR)} />
-          {/* The right end as the stage draws it (OG13): Notes, and on Extract the Next button too. */}
+          {/* The right end as the stage draws it (OG13): Notes. */}
           <div className="ml-auto h-8 w-[96px] rounded-lg bg-muted" />
-          {slug !== "sectioning" && <div className="h-8 w-[145px] rounded-lg bg-muted" />}
         </div>
         <div className={cn("flex items-center gap-2", TOOLBAR_HEIGHT)}>
           <div className="h-9 min-w-[140px] flex-1 basis-[200px] max-w-[280px] rounded-[10px] border bg-card" />

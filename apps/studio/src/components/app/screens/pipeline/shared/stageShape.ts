@@ -85,7 +85,8 @@ export function stageShape(traits: StageTraits, { state, output, lastSeen = null
 
 function resultsShape(traits: StageTraits, pageOpen: boolean, resultsview: string): StageShape {
   if (resultsview !== "current" && !pageOpen && traits.resultsSkeleton) return traits.pageByPage ? "page-by-page" : "results"
-  if (traits.oldGrid && !pageOpen && traits.pickedChrome) return "picked-grid"
+  // Extract and Sectioning show their results in the old grid+ (no settings column), loading or not: their placeholder
+  // is that grid, never the not-run card with a grid in it, so nothing jumps when the pages arrive.
   if (traits.oldGrid) return "oldgrid"
   return "rail"
 }
