@@ -91,7 +91,7 @@ export function useDocumentEdits<TDoc, TItem>({
   manualSave = false,
 }: DocumentEditsOptions<TDoc, TItem>): DocumentEdits<TItem> {
   const { t } = useLingui()
-  // Lab `resultsview` a/b: every edit saves on its own (the floating bar only appears for a save that failed).
+  // Lab `resultsview` "page": every edit saves on its own (the floating bar only appears for a save that failed).
   const resultsView = useVariant("resultsview")
   const autoSave = !manualSave && (autoSaveOption || resultsView !== "current")
   const resetStages = useDownstreamWithOutput(stage)

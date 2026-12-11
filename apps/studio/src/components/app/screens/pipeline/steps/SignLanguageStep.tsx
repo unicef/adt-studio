@@ -23,7 +23,6 @@ import { useSignLanguageRail } from "./sign-language/useSignLanguageRail"
 import { VIDEO_ACCEPT, useVideoUploads, type PendingUpload } from "./sign-language/useVideoUploads"
 import type { StepProps } from "./shared/types"
 import { useResultsView } from "./shared/results/useResultsView"
-import { SignLanguageResults } from "./sign-language/results/SignLanguageResults"
 import { SignLanguagePageByPage } from "./sign-language/pagebypage/SignLanguagePageByPage"
 
 export function SignLanguageStep(props: StepProps) {
@@ -111,7 +110,7 @@ export function SignLanguageStep(props: StepProps) {
 
   const loading = useStepLoading(props, { isLoading: model.isLoading, hasOutput: videos.length > 0 })
   const resultsView = useResultsView()
-  // Lab `resultsview` a/b: the one results screen (its own skeleton while the videos load).
+  // Lab `resultsview` "page" (the default): the page-by-page screen (its own skeleton while the videos load).
   if (resultsView !== "current" && (loading || videos.length > 0))
     return (
       <>
@@ -127,42 +126,24 @@ export function SignLanguageStep(props: StepProps) {
             event.target.value = ""
           }}
         />
-        {resultsView === "page" ? (
-          <SignLanguagePageByPage
-            stepProps={props}
-            model={model}
-            loading={loading}
-            canUpload={canUpload}
-            uploadReason={uploadReason}
-            uploading={uploads.busy}
-            pending={uploads.pending}
-            assigningId={assign.isPending ? (assign.variables?.videoId ?? null) : null}
-            saveError={(assign.error ?? remove.error) as Error | null}
-            onUpload={pick}
-            onAssign={assignVideo}
-            onRemove={removeLater}
-            onRemoveAll={() => setRemoveAllOpen(true)}
-            onRetry={uploads.retry}
-            onDismiss={uploads.dismiss}
-            dialogs={<RemoveAllDialog label={label} videos={videos} open={removeAllOpen} onOpenChange={setRemoveAllOpen} />}
-          />
-        ) : (
-        <SignLanguageResults
+        <SignLanguagePageByPage
           stepProps={props}
           model={model}
           loading={loading}
-          notes={notes}
           canUpload={canUpload}
           uploadReason={uploadReason}
           uploading={uploads.busy}
+          pending={uploads.pending}
           assigningId={assign.isPending ? (assign.variables?.videoId ?? null) : null}
-          deletingId={remove.isPending ? (remove.variables ?? null) : null}
           saveError={(assign.error ?? remove.error) as Error | null}
           onUpload={pick}
           onAssign={assignVideo}
-          onDelete={deleteVideo}
+          onRemove={removeLater}
+          onRemoveAll={() => setRemoveAllOpen(true)}
+          onRetry={uploads.retry}
+          onDismiss={uploads.dismiss}
+          dialogs={<RemoveAllDialog label={label} videos={videos} open={removeAllOpen} onOpenChange={setRemoveAllOpen} />}
         />
-        )}
       </>
     )
   if (loading) return <StepLoading {...props} shape="list" />

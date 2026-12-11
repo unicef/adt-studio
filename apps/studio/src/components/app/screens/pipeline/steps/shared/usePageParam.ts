@@ -74,7 +74,7 @@ export function useDetailFocus(pageParam: string | null) {
     } else if (lastOpened.current) {
       const pageId = lastOpened.current
       frame = requestAnimationFrame(() => {
-        // Lab `resultsview` a/b: the results screen puts the focus back on its own card (RV03).
+        // Lab `resultsview` "page": the results screen puts the focus back on its own card (RV03).
         if (document.querySelector("[data-results-frame]")) return
         const card = document.querySelector<HTMLElement>(`[data-page-card="${CSS.escape(pageId)}"]`)
         if (!card) {

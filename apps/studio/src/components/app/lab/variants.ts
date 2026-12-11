@@ -39,7 +39,7 @@ export interface VariantState {
   return: "current" | "toast"
   ai: "mock" | "hidden" | "wired"
   features: "current" | "add" | "suggested"
-  resultsview: "current" | "a" | "b" | "page"
+  resultsview: "current" | "page"
   quizlook: "current" | "a" | "b" | "c"
   runfocus: "off" | "a" | "b" | "c"
   sectionpage: "today" | "a" | "b" | "c"
@@ -156,8 +156,6 @@ export const VARIANT_GROUPS = [
     label: msg`Results · View`,
     options: [
       { value: "current", label: msg`Today`, hint: msg`Each stage has its own results layout; a page opens as a different screen.` },
-      { value: "a", label: msg`Review desk`, hint: msg`A list on the left, the selected item and its page on the right. Opening a page widens the right side. Edits save on their own.` },
-      { value: "b", label: msg`Open cards`, hint: msg`Every item is a card you edit in place. A page opens as its own screen. Edits save on their own.` },
       { value: "page", label: msg`Page by page ★`, hint: msg`Image descriptions, Easy Read, Languages, Read aloud and Sign language: every item grouped by page, with a page list that follows the scroll. Other steps use the Review desk.` },
     ],
   },
@@ -341,7 +339,7 @@ export const STEP_GROUPS: Record<LabStep, VariantKey[]> = {
   preview: [],
 }
 
-/** Switches the results view (`resultsview` a/b) replaces: hidden and ignored unless it is "current". */
+/** Switches the results view (`resultsview` "page") replaces: hidden and ignored unless it is "current". */
 export const RESULTS_REPLACED: readonly VariantKey[] = ["listview", "pruned", "hints"]
 
 export function stepOf(pathname: string): { step: LabStep; slug: string } | null {

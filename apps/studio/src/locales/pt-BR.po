@@ -149,7 +149,6 @@ msgid "{0, plural, one {# block of text} other {# blocks of text}}"
 msgstr ""
 
 #. placeholder {0}: data.total
-#. placeholder {0}: entryCount(blocks)
 #. placeholder {0}: textBlocks || part.blocks.length
 msgid "{0, plural, one {# block} other {# blocks}}"
 msgstr "{0, plural, one {# bloco} other {# blocos}}"
@@ -175,12 +174,12 @@ msgid "{0, plural, one {# clip has no audio yet} other {# clips have no audio ye
 msgstr ""
 
 #. placeholder {0}: counts.missing + counts.failed
-msgid "{0, plural, one {# clip has no audio} other {# clips have no audio}}"
-msgstr "{0, plural, one {# trecho não tem áudio} other {# trechos não têm áudio}}"
+#~ msgid "{0, plural, one {# clip has no audio} other {# clips have no audio}}"
+#~ msgstr "{0, plural, one {# trecho não tem áudio} other {# trechos não têm áudio}}"
 
 #. placeholder {0}: counts.ready
-msgid "{0, plural, one {# clip recorded} other {# clips recorded}}"
-msgstr "{0, plural, one {# trecho gravado} other {# trechos gravados}}"
+#~ msgid "{0, plural, one {# clip recorded} other {# clips recorded}}"
+#~ msgstr "{0, plural, one {# trecho gravado} other {# trechos gravados}}"
 
 #. placeholder {0}: counts.total
 #. placeholder {0}: group.rows.length
@@ -208,8 +207,8 @@ msgid "{0, plural, one {# decorative image} other {# decorative images}}"
 msgstr ""
 
 #. placeholder {0}: page.decorativeCount
-msgid "{0, plural, one {# decorative picture} other {# decorative pictures}}"
-msgstr "{0, plural, one {# imagem decorativa} other {# imagens decorativas}}"
+#~ msgid "{0, plural, one {# decorative picture} other {# decorative pictures}}"
+#~ msgstr "{0, plural, one {# imagem decorativa} other {# imagens decorativas}}"
 
 #. placeholder {0}: entries.length
 #. placeholder {0}: list.length
@@ -366,8 +365,8 @@ msgstr ""
 #~ msgstr ""
 
 #. placeholder {0}: data.navPages.length
-msgid "{0, plural, one {# page in Easy Read} other {# pages in Easy Read}}"
-msgstr "{0, plural, one {# página em Leitura Fácil} other {# páginas em Leitura Fácil}}"
+#~ msgid "{0, plural, one {# page in Easy Read} other {# pages in Easy Read}}"
+#~ msgstr "{0, plural, one {# página em Leitura Fácil} other {# páginas em Leitura Fácil}}"
 
 #. placeholder {0}: nav.remaining
 msgid "{0, plural, one {# page in this book needs a look} other {# pages in this book need a look}}"
@@ -470,8 +469,8 @@ msgid "{0, plural, one {# picture chosen} other {# pictures chosen}}"
 msgstr "{0, plural, one {# imagem escolhida} other {# imagens escolhidas}}"
 
 #. placeholder {0}: stats.described
-msgid "{0, plural, one {# picture described} other {# pictures described}}"
-msgstr "{0, plural, one {# imagem descrita} other {# imagens descritas}}"
+#~ msgid "{0, plural, one {# picture described} other {# pictures described}}"
+#~ msgstr "{0, plural, one {# imagem descrita} other {# imagens descritas}}"
 
 #. placeholder {0}: totals.found
 #~ msgid "{0, plural, one {# picture found in the PDF} other {# pictures found in the PDF}}"
@@ -494,8 +493,8 @@ msgid "{0, plural, one {# picture to decide} other {# pictures to decide}}"
 msgstr ""
 
 #. placeholder {0}: layers.pictures.length
-#. placeholder {0}: page.captionCount
 #. placeholder {0}: part.pictures
+#. placeholder {0}: stats.total
 msgid "{0, plural, one {# picture} other {# pictures}}"
 msgstr "{0, plural, one {# imagem} other {# imagens}}"
 
@@ -507,8 +506,8 @@ msgstr "{0, plural, one {# imagem} other {# imagens}}"
 #~ msgstr "{0, plural, one {# imagem} other {# imagens}} · {1} de fora"
 
 #. placeholder {0}: stats.total
-msgid "{0, plural, one {# picture} other {# pictures}} · {pagesWithPictures, plural, one {# page} other {# pages}}"
-msgstr "{0, plural, one {# imagem} other {# imagens}} · {pagesWithPictures, plural, one {# página} other {# páginas}}"
+#~ msgid "{0, plural, one {# picture} other {# pictures}} · {pagesWithPictures, plural, one {# page} other {# pages}}"
+#~ msgstr "{0, plural, one {# imagem} other {# imagens}} · {pagesWithPictures, plural, one {# página} other {# páginas}}"
 
 #. placeholder {0}: todo.length
 msgid "{0, plural, one {# picture} other {# pictures}} from {pages, plural, one {# page} other {# pages}}, the ones most worth checking"
@@ -548,7 +547,6 @@ msgstr ""
 #~ msgid "{0, plural, one {# question on this page} other {# questions on this page}}"
 #~ msgstr ""
 
-#. placeholder {0}: items.length
 #. placeholder {0}: list.length
 msgid "{0, plural, one {# question} other {# questions}}"
 msgstr "{0, plural, one {# pergunta} other {# perguntas}}"
@@ -646,14 +644,13 @@ msgstr "{0, plural, one {# tipo} other {# tipos}}"
 msgid "{0, plural, one {# video} other {# videos}}"
 msgstr "{0, plural, one {# vídeo} other {# vídeos}}"
 
-#. placeholder {0}: counts.in
 #. placeholder {0}: realEntries.length
 msgid "{0, plural, one {# word explained} other {# words explained}}"
 msgstr "{0, plural, one {# palavra explicada} other {# palavras explicadas}}"
 
-#. placeholder {0}: counts.all
 #. placeholder {0}: part.words
 #. placeholder {0}: realEntries.length
+#. placeholder {0}: rows.length
 msgid "{0, plural, one {# word} other {# words}}"
 msgstr "{0, plural, one {# palavra} other {# palavras}}"
 
@@ -813,8 +810,8 @@ msgid "{0} audio"
 msgstr "{0} áudios"
 
 #. placeholder {0}: languageName(code, i18n.locale)
-msgid "{0} book"
-msgstr "{0} (livro)"
+#~ msgid "{0} book"
+#~ msgstr "{0} (livro)"
 
 #. placeholder {0}: model.fixedCount
 #. placeholder {1}: model.pendingCount
@@ -963,8 +960,8 @@ msgstr ""
 
 #. placeholder {0}: shown.length
 #. placeholder {1}: data.navPages.length
-msgid "{0} of {1, plural, one {# page} other {# pages}}"
-msgstr "{0} de {1, plural, one {# página} other {# páginas}}"
+#~ msgid "{0} of {1, plural, one {# page} other {# pages}}"
+#~ msgstr "{0} de {1, plural, one {# página} other {# páginas}}"
 
 #. placeholder {0}: report.visible.length
 #. placeholder {1}: report.findings.length
@@ -978,8 +975,8 @@ msgstr ""
 
 #. placeholder {0}: shown.length
 #. placeholder {1}: counts.all
-msgid "{0} of {1, plural, one {# word} other {# words}}"
-msgstr "{0} de {1, plural, one {# palavra} other {# palavras}}"
+#~ msgid "{0} of {1, plural, one {# word} other {# words}}"
+#~ msgstr "{0} de {1, plural, one {# palavra} other {# palavras}}"
 
 #. placeholder {0}: String(filteredQuizzes.length)
 #. placeholder {0}: at + 1
@@ -1066,16 +1063,16 @@ msgid "{0} of {pageCount, plural, one {# page} other {# pages}}"
 msgstr "{0} de {pageCount, plural, one {# página} other {# páginas}}"
 
 #. placeholder {0}: shown.length
-msgid "{0} of {total, plural, one {# entry} other {# entries}}"
-msgstr "{0} de {total, plural, one {# entrada} other {# entradas}}"
+#~ msgid "{0} of {total, plural, one {# entry} other {# entries}}"
+#~ msgstr "{0} de {total, plural, one {# entrada} other {# entradas}}"
 
 #. placeholder {0}: shown.length
-msgid "{0} of {total, plural, one {# question} other {# questions}}"
-msgstr "{0} de {total, plural, one {# pergunta} other {# perguntas}}"
+#~ msgid "{0} of {total, plural, one {# question} other {# questions}}"
+#~ msgstr "{0} de {total, plural, one {# pergunta} other {# perguntas}}"
 
 #. placeholder {0}: shown.length
-msgid "{0} of {total}"
-msgstr "{0} de {total}"
+#~ msgid "{0} of {total}"
+#~ msgstr "{0} de {total}"
 
 #. placeholder {0}: String(displayPages.length)
 #. placeholder {0}: book.pageCount
@@ -1156,8 +1153,8 @@ msgstr "{0} palavras"
 
 #. placeholder {0}: optionLetter(index)
 #. placeholder {1}: option.text
-msgid "{0}: {1}"
-msgstr "{0}: {1}"
+#~ msgid "{0}: {1}"
+#~ msgstr "{0}: {1}"
 
 #. placeholder {0}: String(generatedAudioCount)
 #. placeholder {1}: String(speakableEntries.length)
@@ -1190,7 +1187,6 @@ msgid "{0}% done"
 msgstr ""
 
 #. placeholder {0}: String(count)
-#. placeholder {0}: occurrence?.count ?? 0
 msgid "{0}×"
 msgstr "{0}×"
 
@@ -1351,8 +1347,8 @@ msgstr "{countSummary} nesta página"
 msgid "{covered} of {sectionCount, plural, one {# part} other {# parts}}"
 msgstr "{covered} de {sectionCount, plural, one {# parte} other {# partes}}"
 
-msgid "{covered} of {total, plural, one {# part has a video} other {# parts have a video}}"
-msgstr "{covered} de {total, plural, one {# parte tem vídeo} other {# partes têm vídeo}}"
+#~ msgid "{covered} of {total, plural, one {# part has a video} other {# parts have a video}}"
+#~ msgstr "{covered} de {total, plural, one {# parte tem vídeo} other {# partes têm vídeo}}"
 
 msgid "{covered} of {total, plural, one {# section} other {# sections}}"
 msgstr "{covered} de {total, plural, one {# seção} other {# seções}}"
@@ -1386,8 +1382,8 @@ msgid "{disabledProvidersText} is disabled — add its API key in Book settings 
 msgstr "{disabledProvidersText} está desativado — adicione sua chave de API nas configurações do Livro para ativá-lo."
 
 #. placeholder {0}: counts.total
-msgid "{done} of {0}"
-msgstr "{done} de {0}"
+#~ msgid "{done} of {0}"
+#~ msgstr "{done} de {0}"
 
 #. placeholder {0}: options.readiness.length
 msgid "{done} of {0} accessibility steps done"
@@ -1577,8 +1573,8 @@ msgstr "{lang} · idioma do livro"
 msgid "{languageCount, plural, one {# language} other {# languages}}"
 msgstr "{languageCount, plural, one {# idioma} other {# idiomas}}"
 
-msgid "{languageLabel}: {needsLook, plural, one {# text needs a look before you publish.} other {# texts need a look before you publish.}}"
-msgstr "{languageLabel}: {needsLook, plural, one {# texto precisa de revisão antes de publicar.} other {# textos precisam de revisão antes de publicar.}}"
+#~ msgid "{languageLabel}: {needsLook, plural, one {# text needs a look before you publish.} other {# texts need a look before you publish.}}"
+#~ msgstr "{languageLabel}: {needsLook, plural, one {# texto precisa de revisão antes de publicar.} other {# textos precisam de revisão antes de publicar.}}"
 
 #. placeholder {0}: extract.total
 #~ msgid "{left} of {0} left to check."
@@ -1640,8 +1636,8 @@ msgstr "{missingForCurrentStage} entrada(s) sem tradução. Execute novamente pa
 msgid "{missingTotal, plural, one {# string isn't translated} other {# strings aren't translated}}"
 msgstr ""
 
-msgid "{missingTotal, plural, one {# text isn't translated} other {# texts aren't translated}}"
-msgstr "{missingTotal, plural, one {# texto não está traduzido} other {# textos não estão traduzidos}}"
+#~ msgid "{missingTotal, plural, one {# text isn't translated} other {# texts aren't translated}}"
+#~ msgstr "{missingTotal, plural, one {# texto não está traduzido} other {# textos não estão traduzidos}}"
 
 msgid "{n, plural, one {# clip couldn't be recorded} other {# clips couldn't be recorded}}"
 msgstr "{n, plural, one {# trecho não pôde ser gravado} other {# trechos não puderam ser gravados}}"
@@ -1698,8 +1694,8 @@ msgstr ""
 msgid "{needsChanges} flagged"
 msgstr "{needsChanges} sinalizados"
 
-msgid "{needsLook, plural, one {# text needs a look} other {# texts need a look}}"
-msgstr "{needsLook, plural, one {# texto precisa de revisão} other {# textos precisam de revisão}}"
+#~ msgid "{needsLook, plural, one {# text needs a look} other {# texts need a look}}"
+#~ msgstr "{needsLook, plural, one {# texto precisa de revisão} other {# textos precisam de revisão}}"
 
 msgid "{notDone, plural, one {# page not done} other {# pages not done}}"
 msgstr ""
@@ -1933,8 +1929,8 @@ msgstr ""
 msgid "{skippedNames} couldn't process them, so the run went on without them. Re-run Sectioning to try them again."
 msgstr ""
 
-msgid "{sourceLabel} · book language"
-msgstr "{sourceLabel} · idioma do livro"
+#~ msgid "{sourceLabel} · book language"
+#~ msgstr "{sourceLabel} · idioma do livro"
 
 msgid "{sourceName} · book language"
 msgstr ""
@@ -2043,8 +2039,8 @@ msgstr "{title} - página {0}"
 msgid "{toggleShortcut} to toggle"
 msgstr "{toggleShortcut} para alternar"
 
-msgid "{total, plural, one {# entry} other {# entries}}"
-msgstr "{total, plural, one {# entrada} other {# entradas}}"
+#~ msgid "{total, plural, one {# entry} other {# entries}}"
+#~ msgstr "{total, plural, one {# entrada} other {# entradas}}"
 
 msgid "{total, plural, one {# page} other {# pages}}"
 msgstr "{total, plural, one {# página} other {# páginas}}"
@@ -2058,11 +2054,11 @@ msgstr "{total, plural, one {# imagem descrita} other {# imagens descritas}}"
 msgid "{total, plural, one {# picture} other {# pictures}}"
 msgstr "{total, plural, one {# imagem} other {# imagens}}"
 
-msgid "{total, plural, one {# question written} other {# questions written}}"
-msgstr "{total, plural, one {# pergunta escrita} other {# perguntas escritas}}"
+#~ msgid "{total, plural, one {# question written} other {# questions written}}"
+#~ msgstr "{total, plural, one {# pergunta escrita} other {# perguntas escritas}}"
 
-msgid "{total, plural, one {# question} other {# questions}}"
-msgstr "{total, plural, one {# pergunta} other {# perguntas}}"
+#~ msgid "{total, plural, one {# question} other {# questions}}"
+#~ msgstr "{total, plural, one {# pergunta} other {# perguntas}}"
 
 msgid "{total, plural, one {# question} other {# questions}} · {every, plural, one {one after every page} other {one every # pages}}"
 msgstr "{total, plural, one {# pergunta} other {# perguntas}} · {every, plural, one {uma depois de cada página} other {uma a cada # páginas}}"
@@ -2079,8 +2075,8 @@ msgstr ""
 msgid "{total, plural, one {# string} other {# strings}} · book language"
 msgstr ""
 
-msgid "{total, plural, one {# text} other {# texts}}"
-msgstr "{total, plural, one {# texto} other {# textos}}"
+#~ msgid "{total, plural, one {# text} other {# texts}}"
+#~ msgstr "{total, plural, one {# texto} other {# textos}}"
 
 msgid "{total} source strings in the catalog."
 msgstr "{total} textos de origem no catálogo."
@@ -2097,8 +2093,8 @@ msgstr "{totalWords, plural, one {~# palavra} other {~# palavras}} em {sectionCo
 msgid "{translated} of {total} translated"
 msgstr "{translated} de {total} traduzidos"
 
-msgid "{translatedInto, plural, one {Translated into # language} other {Translated into # languages}}"
-msgstr "{translatedInto, plural, one {Traduzido para # idioma} other {Traduzido para # idiomas}}"
+#~ msgid "{translatedInto, plural, one {Translated into # language} other {Translated into # languages}}"
+#~ msgstr "{translatedInto, plural, one {Traduzido para # idioma} other {Traduzido para # idiomas}}"
 
 msgid "{unplaced} without a known place on the page"
 msgstr ""
@@ -2588,8 +2584,8 @@ msgstr "Um idioma é obrigatório para que as etapas posteriores possam localiza
 msgid "A large picture with the text on top of it. AI matches the style of the original book."
 msgstr "Uma imagem grande com o texto por cima. A IA imita o estilo do livro original."
 
-msgid "A list on the left, the selected item and its page on the right. Opening a page widens the right side. Edits save on their own."
-msgstr "Uma lista à esquerda; o item escolhido e a página dele à direita. Abrir uma página alarga o lado direito. As edições são salvas sozinhas."
+#~ msgid "A list on the left, the selected item and its page on the right. Opening a page widens the right side. Edits save on their own."
+#~ msgstr "Uma lista à esquerda; o item escolhido e a página dele à direita. Abrir uma página alarga o lado direito. As edições são salvas sozinhas."
 
 msgid "A long row of shelves filled with food in a big store."
 msgstr "Uma longa fileira de prateleiras cheias de alimentos em uma grande loja."
@@ -3491,7 +3487,6 @@ msgstr "Depois"
 msgid "After {0}"
 msgstr "Após {0}"
 
-#. placeholder {0}: after ?? "?"
 #. placeholder {0}: afterNumber ?? "?"
 msgid "after p.{0}"
 msgstr "após p.{0}"
@@ -3692,8 +3687,8 @@ msgstr ""
 msgid "AI picked these words from the book. Change a meaning, its other forms, emoji or picture, add your own words, or hide the ones your readers already know. Hidden words stay out of the book and out of future runs. Every change saves on its own as a new version."
 msgstr "A IA escolheu estas palavras do livro. Altere um significado, suas outras formas, o emoji ou a imagem, adicione suas próprias palavras ou oculte as que seus leitores já conhecem. Palavras ocultas ficam fora do livro e das próximas execuções. Cada alteração é salva sozinha como uma nova versão."
 
-msgid "AI picked these words from the book. Edit a meaning, its emojis or picture, add your own words, or leave out the ones your readers already know. Left-out words stay out of the book and out of future runs. Every change saves on its own as a new version."
-msgstr "A IA escolheu estas palavras do livro. Edite um significado, os emojis ou a imagem, adicione suas próprias palavras ou deixe de fora as que seus leitores já conhecem. Palavras deixadas de fora ficam fora do livro e das próximas execuções. Cada mudança é salva sozinha como uma nova versão."
+#~ msgid "AI picked these words from the book. Edit a meaning, its emojis or picture, add your own words, or leave out the ones your readers already know. Left-out words stay out of the book and out of future runs. Every change saves on its own as a new version."
+#~ msgstr "A IA escolheu estas palavras do livro. Edite um significado, os emojis ou a imagem, adicione suas próprias palavras ou deixe de fora as que seus leitores já conhecem. Palavras deixadas de fora ficam fora do livro e das próximas execuções. Cada mudança é salva sozinha como uma nova versão."
 
 msgid "AI picks key terms"
 msgstr ""
@@ -3774,8 +3769,8 @@ msgstr ""
 msgid "AI translated every string of the book into each language you picked. Pick a language on the left, then click any translation to fix it. Each save keeps the old version, so you can always go back."
 msgstr ""
 
-msgid "AI translated every text of the book into each language you picked. Pick a language in the toolbar, then fix any translation; it saves on its own when you leave the field, and Undo puts the old one back."
-msgstr "A IA traduziu cada texto do livro para cada idioma escolhido. Escolha um idioma na barra e corrija qualquer tradução; ela é salva sozinha quando você sai do campo, e Desfazer traz a anterior de volta."
+#~ msgid "AI translated every text of the book into each language you picked. Pick a language in the toolbar, then fix any translation; it saves on its own when you leave the field, and Undo puts the old one back."
+#~ msgstr "A IA traduziu cada texto do livro para cada idioma escolhido. Escolha um idioma na barra e corrija qualquer tradução; ela é salva sozinha quando você sai do campo, e Desfazer traz a anterior de volta."
 
 msgid "AI translated every text of the book into each language you picked. Pick the language to check, then fix any translation; it saves when you leave the box, and Undo puts the old one back."
 msgstr "A IA traduziu cada texto do livro para cada idioma que você escolheu. Escolha o idioma que quer revisar e corrija qualquer tradução; ela é salva quando você sai da caixa, e Desfazer traz a anterior de volta."
@@ -3795,8 +3790,8 @@ msgstr "A IA escreveu uma descrição curta de cada imagem, para que leitores de
 msgid "AI wrote a short description of every picture, so screen readers and translations can say what's in it. Edit any description, or mark an image as decorative so screen readers skip it. Saving creates a new version of that page, so you can always go back."
 msgstr ""
 
-msgid "AI wrote these questions from the pages listed under each one. Edit any question, answer or feedback, change the correct answer, or remove a question. Every change saves on its own as a new version."
-msgstr "A IA escreveu estas perguntas a partir das páginas indicadas em cada uma. Edite qualquer pergunta, resposta ou comentário, mude a resposta correta ou remova uma pergunta. Cada mudança é salva sozinha como uma nova versão."
+#~ msgid "AI wrote these questions from the pages listed under each one. Edit any question, answer or feedback, change the correct answer, or remove a question. Every change saves on its own as a new version."
+#~ msgstr "A IA escreveu estas perguntas a partir das páginas indicadas em cada uma. Edite qualquer pergunta, resposta ou comentário, mude a resposta correta ou remova uma pergunta. Cada mudança é salva sozinha como uma nova versão."
 
 msgid "AI wrote these questions from the pages listed under each one. Edit any question, answer or feedback, change the correct answer, or remove a question. Saving creates a new version, so you can always go back."
 msgstr ""
@@ -3967,8 +3962,8 @@ msgstr "Todos os termos"
 msgid "All translated"
 msgstr ""
 
-msgid "All types"
-msgstr "Todos os tipos"
+#~ msgid "All types"
+#~ msgstr "Todos os tipos"
 
 msgid "All videos"
 msgstr "Todos os vídeos"
@@ -4088,7 +4083,6 @@ msgid "Answer"
 msgstr "Resposta"
 
 #. placeholder {0}: index + 1
-#. placeholder {0}: optionLetter(index)
 msgid "Answer {0}"
 msgstr "Resposta {0}"
 
@@ -5496,8 +5490,8 @@ msgstr "Verificar novamente"
 msgid "Check AI access, then create it again."
 msgstr "Verifique o acesso à IA e crie de novo."
 
-msgid "Check each one says what the picture shows."
-msgstr "Confira se cada uma diz o que a imagem mostra."
+#~ msgid "Check each one says what the picture shows."
+#~ msgstr "Confira se cada uma diz o que a imagem mostra."
 
 msgid "Check each simpler paragraph next to the original and change it if needed."
 msgstr "Confira cada parágrafo simplificado ao lado do original e altere se precisar."
@@ -5540,8 +5534,8 @@ msgstr ""
 msgid "Check the book"
 msgstr "Verificar o livro"
 
-msgid "Check the correct answer of each one."
-msgstr "Confira a resposta correta de cada uma."
+#~ msgid "Check the correct answer of each one."
+#~ msgstr "Confira a resposta correta de cada uma."
 
 msgid "Check the key in AI access, then run again."
 msgstr "Confira a chave em Acesso à IA e execute de novo."
@@ -5874,11 +5868,11 @@ msgstr "Trecho {index} de {count}"
 msgid "clips"
 msgstr "trechos"
 
-msgid "Clips in {currentName}"
-msgstr "Trechos em {currentName}"
+#~ msgid "Clips in {currentName}"
+#~ msgstr "Trechos em {currentName}"
 
-msgid "Clips per language"
-msgstr "Trechos por idioma"
+#~ msgid "Clips per language"
+#~ msgstr "Trechos por idioma"
 
 msgid "Clone failed"
 msgstr "Clone failed"
@@ -6150,8 +6144,8 @@ msgstr "Processamento de Conteúdo"
 msgid "Contents"
 msgstr "Conteúdo"
 
-msgid "Contents entries"
-msgstr "Entradas do sumário"
+#~ msgid "Contents entries"
+#~ msgstr "Entradas do sumário"
 
 msgid "Contents list"
 msgstr ""
@@ -7528,8 +7522,8 @@ msgstr "Cada parte vira uma página que se adapta a qualquer tela."
 msgid "Each part of the book can have one sign language video. Upload your videos, then put each one on its page. Readers see it in a small player beside that passage. A video that isn't on a page never reaches the book."
 msgstr "Cada parte do livro pode ter um vídeo em língua de sinais. Envie seus vídeos e coloque cada um na sua página. Os leitores o veem num pequeno player ao lado daquele trecho. Um vídeo que não está numa página nunca chega ao livro."
 
-msgid "Each part of the book can have one sign language video. Upload your videos, then put each one on its part. Readers see it in a small player beside that passage. A video that isn't on a page never reaches the book."
-msgstr "Cada parte do livro pode ter um vídeo em língua de sinais. Envie seus vídeos e coloque cada um na sua parte. Os leitores o veem num pequeno player ao lado do trecho. Um vídeo que não está numa página nunca chega ao livro."
+#~ msgid "Each part of the book can have one sign language video. Upload your videos, then put each one on its part. Readers see it in a small player beside that passage. A video that isn't on a page never reaches the book."
+#~ msgstr "Cada parte do livro pode ter um vídeo em língua de sinais. Envie seus vídeos e coloque cada um na sua parte. Os leitores o veem num pequeno player ao lado do trecho. Um vídeo que não está numa página nunca chega ao livro."
 
 msgid "Each picture gets a short description for {gradeLabel} grade. You can edit every one after the run."
 msgstr ""
@@ -7567,8 +7561,8 @@ msgstr "Cada etapa é executada na sua biblioteca — totalmente transparente e 
 msgid "Each term comes with a definition, emojis, variants and where it appears — all editable, saved as a version."
 msgstr "Cada termo vem com definição, emojis, variantes e onde aparece — tudo editável, salvo como versão."
 
-msgid "Each text block was rewritten by AI in Easy Read. Read it next to the original and edit it where it can be simpler or clearer. Every change saves on its own as a new version."
-msgstr "A IA reescreveu cada bloco de texto em Leitura Fácil. Leia ao lado do original e edite onde puder ficar mais simples ou claro. Cada mudança é salva sozinha como uma nova versão."
+#~ msgid "Each text block was rewritten by AI in Easy Read. Read it next to the original and edit it where it can be simpler or clearer. Every change saves on its own as a new version."
+#~ msgstr "A IA reescreveu cada bloco de texto em Leitura Fácil. Leia ao lado do original e edite onde puder ficar mais simples ou claro. Cada mudança é salva sozinha como uma nova versão."
 
 msgid "Each text was rewritten by AI in Easy Read. Read it next to the original and edit it where it can be simpler or clearer. Leaving a box saves it as a new version."
 msgstr "A IA reescreveu cada texto em Leitura Fácil. Leia ao lado do original e edite onde puder ficar mais simples ou mais claro. Ao sair de uma caixa, ela é salva como uma nova versão."
@@ -7988,8 +7982,8 @@ msgstr "Entradas por página"
 msgid "Entries show up here once the table of contents is written."
 msgstr ""
 
-msgid "Entries that point here"
-msgstr "Entradas que apontam para cá"
+#~ msgid "Entries that point here"
+#~ msgstr "Entradas que apontam para cá"
 
 msgid "Entries were generated by AI. Edit a title, change its indent level, or link it to a page. Add and remove entries to match the book's structure. Changes are saved as a new version, so you can always roll back."
 msgstr "Entradas foram geradas por IA. Edite um título, altere seu nível de indentação ou vincule-o a uma página. Adicione e remova entradas para corresponder à estrutura do livro. As alterações são salvas como uma nova versão, para que você sempre possa reverter."
@@ -8057,8 +8051,8 @@ msgstr "Evaporação"
 msgid "Every book opens on the storyboard, even before it has sections."
 msgstr "Todo livro abre no storyboard, mesmo antes de ter seções."
 
-msgid "Every clip has audio."
-msgstr "Cada trecho tem áudio."
+#~ msgid "Every clip has audio."
+#~ msgstr "Cada trecho tem áudio."
 
 msgid "Every clip in {languageName} is sent for transcription so each word can be highlighted as it's read. This can take a while."
 msgstr ""
@@ -8099,8 +8093,8 @@ msgstr "Cada ideia e nome importante."
 msgid "Every item fully open and editable at once. TOC shows rows. (Glossary, Quizzes, TOC)"
 msgstr "Todos os itens abertos e editáveis ao mesmo tempo. O índice mostra linhas. (Glossário, Questionários, Índice)"
 
-msgid "Every item is a card you edit in place. A page opens as its own screen. Edits save on their own."
-msgstr "Cada item é um cartão que você edita ali mesmo. Uma página abre como sua própria tela. As edições são salvas sozinhas."
+#~ msgid "Every item is a card you edit in place. A page opens as its own screen. Edits save on their own."
+#~ msgstr "Cada item é um cartão que você edita ali mesmo. Uma página abre como sua própria tela. As edições são salvas sozinhas."
 
 msgid "Every kind"
 msgstr "Todos os tipos"
@@ -8217,20 +8211,20 @@ msgstr "Cada seção do Storyboard tem um vídeo em linguagem de sinais atribuí
 msgid "Every string here is translated."
 msgstr ""
 
-msgid "Every text here is translated."
-msgstr "Todos os textos aqui estão traduzidos."
+#~ msgid "Every text here is translated."
+#~ msgstr "Todos os textos aqui estão traduzidos."
 
 msgid "Every text in the book"
 msgstr ""
 
-msgid "Every text in the book was turned into speech in each language. Play a clip to check it, replace it with your own recording, or leave a text unread. Edit what is read when a word is said wrong, then create that clip again."
-msgstr "Cada texto do livro virou voz em cada idioma. Toque um trecho para conferir, troque pela sua própria gravação ou deixe um texto sem leitura. Edite o que é lido quando uma palavra sai errada e crie o trecho de novo."
+#~ msgid "Every text in the book was turned into speech in each language. Play a clip to check it, replace it with your own recording, or leave a text unread. Edit what is read when a word is said wrong, then create that clip again."
+#~ msgstr "Cada texto do livro virou voz em cada idioma. Toque um trecho para conferir, troque pela sua própria gravação ou deixe um texto sem leitura. Edite o que é lido quando uma palavra sai errada e crie o trecho de novo."
 
 msgid "Every text in the book was turned into speech in each language. Play a clip to check it, replace it with your own recording, or mute it so it isn't read aloud. Edit what is read when a word is said wrong, then create that clip again."
 msgstr ""
 
-msgid "Every text is read aloud."
-msgstr "Cada texto é lido em voz alta."
+#~ msgid "Every text is read aloud."
+#~ msgstr "Cada texto é lido em voz alta."
 
 msgid "Every text is translated."
 msgstr "Todos os textos estão traduzidos."
@@ -8256,8 +8250,8 @@ msgstr "Cada vídeo está em uma página."
 msgid "Every way to read."
 msgstr "Todas as formas de ler."
 
-msgid "Every word is left out of the book."
-msgstr "Todas as palavras ficaram fora do livro."
+#~ msgid "Every word is left out of the book."
+#~ msgstr "Todas as palavras ficaram fora do livro."
 
 msgid "Everyone, especially screen-reader and keyboard users."
 msgstr ""
@@ -8464,8 +8458,8 @@ msgstr ""
 #~ msgid "Extract kept 0 pictures from this book."
 #~ msgstr "A Extração manteve 0 imagens deste livro."
 
-msgid "Extract kept no pictures on this page, so there is nothing to describe."
-msgstr "A Extração não manteve imagens nesta página, então não há nada para descrever."
+#~ msgid "Extract kept no pictures on this page, so there is nothing to describe."
+#~ msgstr "A Extração não manteve imagens nesta página, então não há nada para descrever."
 
 msgid "Extract kept no pictures."
 msgstr "A Extração não manteve nenhuma imagem."
@@ -10567,8 +10561,8 @@ msgstr "sua língua original"
 msgid "Its part was removed"
 msgstr "A parte dele foi removida"
 
-msgid "Its part was removed. Choose a new page for it."
-msgstr "A parte dele foi removida. Escolha uma nova página para ele."
+#~ msgid "Its part was removed. Choose a new page for it."
+#~ msgstr "A parte dele foi removida. Escolha uma nova página para ele."
 
 msgid "Its parts are kept"
 msgstr ""
@@ -11183,8 +11177,8 @@ msgstr ""
 msgid "Leave out"
 msgstr ""
 
-msgid "Leave out any word your readers already know."
-msgstr "Deixe de fora as palavras que seus leitores já conhecem."
+#~ msgid "Leave out any word your readers already know."
+#~ msgstr "Deixe de fora as palavras que seus leitores já conhecem."
 
 msgid "Leave out decorative pictures"
 msgstr "Deixar de fora imagens decorativas"
@@ -11365,8 +11359,8 @@ msgstr "Deixe o modelo escrever títulos de capítulos descritivos com base no c
 msgid "Let's start"
 msgstr "Vamos começar"
 
-msgid "Level"
-msgstr "Nível"
+#~ msgid "Level"
+#~ msgstr "Nível"
 
 msgid "Level {level}"
 msgstr "Nível {level}"
@@ -11478,8 +11472,8 @@ msgstr "Ouvir"
 msgid "Listen and review"
 msgstr "Ouvir e revisar"
 
-msgid "Listen to a few before you publish."
-msgstr "Ouça alguns antes de publicar."
+#~ msgid "Listen to a few before you publish."
+#~ msgstr "Ouça alguns antes de publicar."
 
 msgid "Listening to the data"
 msgstr "Ouvindo os dados"
@@ -12553,14 +12547,14 @@ msgstr "Próxima página"
 msgid "Next page to check"
 msgstr ""
 
-msgid "Next page with Easy Read text"
-msgstr "Próxima página com texto em Leitura Fácil"
+#~ msgid "Next page with Easy Read text"
+#~ msgstr "Próxima página com texto em Leitura Fácil"
 
 #~ msgid "Next page with parts"
 #~ msgstr "Próxima página com partes"
 
-msgid "Next page with pictures"
-msgstr "Próxima página com imagens"
+#~ msgid "Next page with pictures"
+#~ msgstr "Próxima página com imagens"
 
 #~ msgid "next picture"
 #~ msgstr ""
@@ -12584,8 +12578,8 @@ msgstr "Próximo Passo"
 msgid "Next to check: page {0}"
 msgstr ""
 
-msgid "Next to it in the book"
-msgstr "Ao lado no livro"
+#~ msgid "Next to it in the book"
+#~ msgstr "Ao lado no livro"
 
 #~ msgid "Next unjudged"
 #~ msgstr ""
@@ -12768,8 +12762,8 @@ msgstr "Não é necessário processamento de conteúdo"
 msgid "No contents entries"
 msgstr "Nenhuma entrada no sumário"
 
-msgid "No contents entry links to this page."
-msgstr "Nenhuma entrada do sumário aponta para esta página."
+#~ msgid "No contents entry links to this page."
+#~ msgstr "Nenhuma entrada do sumário aponta para esta página."
 
 msgid "No cover available"
 msgstr "Capa não disponível"
@@ -12826,8 +12820,8 @@ msgstr ""
 msgid "No entries match your search"
 msgstr "Nenhuma entrada corresponde à sua pesquisa"
 
-msgid "No entries point here"
-msgstr "Nenhuma entrada aponta para cá"
+#~ msgid "No entries point here"
+#~ msgstr "Nenhuma entrada aponta para cá"
 
 msgid "No entries yet"
 msgstr "Nenhuma entrada ainda"
@@ -12838,8 +12832,8 @@ msgstr "Sem explicação. (Todas as etapas)"
 msgid "No extracted text yet. Run the pipeline first."
 msgstr "Nenhum texto extraído ainda. Execute o pipeline primeiro."
 
-msgid "No failed clips left."
-msgstr "Não há mais trechos com falha."
+#~ msgid "No failed clips left."
+#~ msgstr "Não há mais trechos com falha."
 
 msgid "No failed pages left."
 msgstr "Não há mais páginas com falha."
@@ -13179,8 +13173,8 @@ msgstr "Nenhum termo descartado. Os termos que você descarta ficam fora do livr
 msgid "No pull requests are associated with this release."
 msgstr "Nenhum pull request está associado a esta versão."
 
-msgid "No question is shown after this page or made from it."
-msgstr "Nenhuma pergunta aparece depois desta página nem foi feita a partir dela."
+#~ msgid "No question is shown after this page or made from it."
+#~ msgstr "Nenhuma pergunta aparece depois desta página nem foi feita a partir dela."
 
 #. placeholder {0}: query.trim()
 msgid "No question matches “{0}”"
@@ -13189,8 +13183,8 @@ msgstr ""
 msgid "No questions come after this page."
 msgstr ""
 
-msgid "No questions on this page"
-msgstr "Não há perguntas nesta página"
+#~ msgid "No questions on this page"
+#~ msgstr "Não há perguntas nesta página"
 
 msgid "No questions were made from this page."
 msgstr ""
@@ -13357,8 +13351,8 @@ msgstr "Não há texto nesta parte"
 msgid "No text layer on this page"
 msgstr ""
 
-msgid "No text needs a look."
-msgstr "Nenhum texto precisa de revisão."
+#~ msgid "No text needs a look."
+#~ msgstr "Nenhum texto precisa de revisão."
 
 msgid "No text on this page"
 msgstr ""
@@ -13429,8 +13423,8 @@ msgstr "Nenhum vídeo atribuído ainda"
 msgid "No videos on page {filter} any more."
 msgstr "Não há mais vídeos na página {filter}."
 
-msgid "No videos on page {scopePage} any more."
-msgstr "Não há mais vídeos na página {scopePage}."
+#~ msgid "No videos on page {scopePage} any more."
+#~ msgstr "Não há mais vídeos na página {scopePage}."
 
 msgid "No visible translations to review."
 msgstr "Não há traduções visíveis para revisar."
@@ -13450,8 +13444,8 @@ msgstr "Nenhuma palavra está oculta. Palavras ocultas ficam fora do livro e apa
 msgid "No word timing"
 msgstr "Sem sincronização de palavras"
 
-msgid "No words are left out. Words you leave out stay out of the book and show up here."
-msgstr "Nenhuma palavra ficou de fora. Palavras que você deixa de fora ficam fora do livro e aparecem aqui."
+#~ msgid "No words are left out. Words you leave out stay out of the book and show up here."
+#~ msgstr "Nenhuma palavra ficou de fora. Palavras que você deixa de fora ficam fora do livro e aparecem aqui."
 
 msgid "No words were picked"
 msgstr "Nenhuma palavra foi escolhida"
@@ -13474,8 +13468,8 @@ msgstr "Nenhuma escolhida"
 #~ msgid "None found"
 #~ msgstr ""
 
-msgid "None of the glossary's words appear on this page."
-msgstr "Nenhuma palavra do glossário aparece nesta página."
+#~ msgid "None of the glossary's words appear on this page."
+#~ msgstr "Nenhuma palavra do glossário aparece nesta página."
 
 #~ msgid "None to check"
 #~ msgstr ""
@@ -13543,8 +13537,8 @@ msgstr "Não compatível com Layout Fixo"
 msgid "Not configured"
 msgstr "Não configurado"
 
-msgid "Not described"
-msgstr "Não descrita"
+#~ msgid "Not described"
+#~ msgstr "Não descrita"
 
 msgid "Not described yet"
 msgstr "Ainda não descrita"
@@ -13588,8 +13582,8 @@ msgstr "Não está no texto do livro"
 msgid "Not judged ({count})"
 msgstr ""
 
-msgid "Not linked"
-msgstr "Sem vínculo"
+#~ msgid "Not linked"
+#~ msgstr "Sem vínculo"
 
 msgid "Not meaningful"
 msgstr ""
@@ -13603,8 +13597,8 @@ msgstr "Fora de página"
 msgid "Not on a page yet"
 msgstr ""
 
-msgid "Not on a page yet. Readers only see videos that are on a page."
-msgstr "Ainda não está em nenhuma página. Os leitores só veem vídeos que estão numa página."
+#~ msgid "Not on a page yet. Readers only see videos that are on a page."
+#~ msgstr "Ainda não está em nenhuma página. Os leitores só veem vídeos que estão numa página."
 
 msgid "Not placed"
 msgstr "Sem página"
@@ -14122,8 +14116,8 @@ msgstr ""
 #~ msgid "Only the picture half goes in."
 #~ msgstr ""
 
-msgid "Only this page"
-msgstr "Só esta página"
+#~ msgid "Only this page"
+#~ msgstr "Só esta página"
 
 msgid "Only ZIP files are supported"
 msgstr "Apenas arquivos ZIP são suportados"
@@ -14631,8 +14625,8 @@ msgstr "p. {heroLast}"
 msgid "p. {heroPage}"
 msgstr "p. {heroPage}"
 
-msgid "p. {page}"
-msgstr "p. {page}"
+#~ msgid "p. {page}"
+#~ msgstr "p. {page}"
 
 msgid "p. {pageNumber}"
 msgstr "p. {pageNumber}"
@@ -16251,8 +16245,8 @@ msgstr ""
 msgid "Put back in the book"
 msgstr ""
 
-msgid "Put each video on its part."
-msgstr "Coloque cada vídeo na sua parte."
+#~ msgid "Put each video on its part."
+#~ msgstr "Coloque cada vídeo na sua parte."
 
 msgid "Put in"
 msgstr ""
@@ -16269,8 +16263,8 @@ msgstr ""
 msgid "Put it on any website, or open it on a computer without internet."
 msgstr ""
 
-msgid "Put on"
-msgstr "Colocar em"
+#~ msgid "Put on"
+#~ msgstr "Colocar em"
 
 msgid "Put on a new page"
 msgstr "Colocar numa nova página"
@@ -16347,8 +16341,8 @@ msgstr ""
 msgid "Questions after the pages they cover"
 msgstr ""
 
-msgid "Questions after this page"
-msgstr "Perguntas depois desta página"
+#~ msgid "Questions after this page"
+#~ msgstr "Perguntas depois desta página"
 
 #~ msgid "Questions and exercises printed in the book become their own parts, so readers can answer them on screen."
 #~ msgstr ""
@@ -16644,8 +16638,8 @@ msgstr "lida · 0 textos"
 msgid "read · 0 words picked"
 msgstr "lida · 0 palavras escolhidas"
 
-msgid "Read a few translations in each language before you publish."
-msgstr "Leia algumas traduções de cada idioma antes de publicar."
+#~ msgid "Read a few translations in each language before you publish."
+#~ msgstr "Leia algumas traduções de cada idioma antes de publicar."
 
 msgid "Read a whole page at once (experimental)"
 msgstr "Ler uma página inteira de uma vez (experimental)"
@@ -16685,8 +16679,8 @@ msgstr ""
 msgid "Read as 1 part: {0}"
 msgstr ""
 
-msgid "Read each text next to the original."
-msgstr "Leia cada texto ao lado do original."
+#~ msgid "Read each text next to the original."
+#~ msgstr "Leia cada texto ao lado do original."
 
 msgid "Read every passage aloud, in each language, with words highlighted as they are spoken."
 msgstr ""
@@ -17033,8 +17027,8 @@ msgstr "Recomendado para {0}"
 msgid "Recommended, so every reader can use the book."
 msgstr ""
 
-msgid "Record again"
-msgstr "Gravar de novo"
+#~ msgid "Record again"
+#~ msgstr "Gravar de novo"
 
 msgid "Record reviewer findings for the current page and save them to the active validation session."
 msgstr "Record reviewer findings for the current page and save them to the active validation session."
@@ -17281,8 +17275,8 @@ msgstr "Removido até funcionar."
 msgid "Removed: leaves the book when you save"
 msgstr ""
 
-msgid "Rename entries and set their level."
-msgstr "Renomeie entradas e ajuste o nível delas."
+#~ msgid "Rename entries and set their level."
+#~ msgstr "Renomeie entradas e ajuste o nível delas."
 
 msgid "Render each typed section into an interactive HTML page. Pick a layout strategy that matches the book and let storyboard handle the rest."
 msgstr "Renderize cada seção digitada em uma página HTML interativa. Escolha uma estratégia de layout que corresponda ao livro e deixe o storyboard cuidar do resto."
@@ -17594,8 +17588,8 @@ msgstr "Revisar o sumário"
 msgid "Review descriptions"
 msgstr "Revisar as descrições"
 
-msgid "Review desk"
-msgstr "Mesa de revisão"
+#~ msgid "Review desk"
+#~ msgstr "Mesa de revisão"
 
 msgid "Review each heading’s level, page, confidence, style cluster, and storyboard assignment."
 msgstr "Revise o nível, a página, a confiança, o grupo de estilos e a atribuição no storyboard de cada título."
@@ -18016,8 +18010,8 @@ msgstr ""
 msgid "Same picture on {pages, plural, one {# page} other {# pages}} ({count})"
 msgstr ""
 
-msgid "Same text in other languages"
-msgstr "O mesmo texto em outros idiomas"
+#~ msgid "Same text in other languages"
+#~ msgstr "O mesmo texto em outros idiomas"
 
 msgid "Sample"
 msgstr "Amostra"
@@ -18328,8 +18322,8 @@ msgstr "Buscar no original ou na Leitura Fácil"
 msgid "Search original or Easy Read text…"
 msgstr "Pesquisar texto original ou de Leitura Fácil..."
 
-msgid "Search original or Easy Read…"
-msgstr "Pesquisar no original ou na Leitura Fácil…"
+#~ msgid "Search original or Easy Read…"
+#~ msgstr "Pesquisar no original ou na Leitura Fácil…"
 
 msgid "Search original or translation"
 msgstr "Buscar no original ou na tradução"
@@ -18394,8 +18388,8 @@ msgstr "Pesquisar texto ou tradução…"
 msgid "Search videos"
 msgstr "Buscar vídeos"
 
-msgid "Search videos…"
-msgstr "Pesquisar vídeos…"
+#~ msgid "Search videos…"
+#~ msgstr "Pesquisar vídeos…"
 
 msgid "Search voices"
 msgstr "Pesquisar vozes"
@@ -18403,8 +18397,8 @@ msgstr "Pesquisar vozes"
 msgid "Search words"
 msgstr "Buscar palavras"
 
-msgid "Search words…"
-msgstr "Pesquisar palavras…"
+#~ msgid "Search words…"
+#~ msgstr "Pesquisar palavras…"
 
 msgid "Search..."
 msgstr "Buscar..."
@@ -18417,8 +18411,8 @@ msgstr "A busca percorreu {total} ({noun}) deste livro. Confira a grafia ou tent
 
 #. placeholder {0}: searchResult.searched
 #. placeholder {1}: searchResult.total
-msgid "Searching {0} of {1} pages…"
-msgstr "Pesquisando {0} de {1} páginas…"
+#~ msgid "Searching {0} of {1} pages…"
+#~ msgstr "Pesquisando {0} de {1} páginas…"
 
 #. placeholder {0}: voices.secondary.name
 msgid "Second · {0}"
@@ -19263,8 +19257,8 @@ msgstr ""
 msgid "Show texts"
 msgstr "Mostrar textos"
 
-msgid "Show texts that are"
-msgstr "Mostrar textos que estão"
+#~ msgid "Show texts that are"
+#~ msgstr "Mostrar textos que estão"
 
 msgid "Show the {n}"
 msgstr "Mostrar as {n}"
@@ -19394,8 +19388,8 @@ msgstr ""
 msgid "Sign language video overlays for each page"
 msgstr "Sobreposições de vídeo em língua de sinais para cada página"
 
-msgid "Sign language videos"
-msgstr "Vídeos em língua de sinais"
+#~ msgid "Sign language videos"
+#~ msgstr "Vídeos em língua de sinais"
 
 msgid "Sign language videos provide access for deaf and hard of hearing readers who may not be fluent in written language."
 msgstr "Vídeos em língua de sinais oferecem acesso para leitores surdos e com deficiência auditiva que podem não ser fluentes em linguagem escrita."
@@ -20267,8 +20261,8 @@ msgstr ""
 #~ msgid "Storyboard pages {storyboardPage}–{0}"
 #~ msgstr "Páginas {storyboardPage}–{0} do Storyboard"
 
-msgid "Storyboard placed no text on this page, so there is nothing to simplify."
-msgstr "O Storyboard não colocou texto nesta página, então não há nada para simplificar."
+#~ msgid "Storyboard placed no text on this page, so there is nothing to simplify."
+#~ msgstr "O Storyboard não colocou texto nesta página, então não há nada para simplificar."
 
 msgid "Storyboard Preview"
 msgstr "Pré-visualização do Storyboard"
@@ -20755,8 +20749,8 @@ msgstr ""
 msgid "Text beside or under one picture."
 msgstr ""
 
-msgid "Text blocks"
-msgstr "Blocos de texto"
+#~ msgid "Text blocks"
+#~ msgstr "Blocos de texto"
 
 msgid "Text Catalog"
 msgstr "Catálogo de texto"
@@ -20877,8 +20871,8 @@ msgstr "Livros Didáticos & Atividades"
 msgid "texts"
 msgstr "textos"
 
-msgid "Texts in {languageLabel}"
-msgstr "Textos em {languageLabel}"
+#~ msgid "Texts in {languageLabel}"
+#~ msgstr "Textos em {languageLabel}"
 
 msgid "Texts per request"
 msgstr "Textos por solicitação"
@@ -21868,8 +21862,8 @@ msgstr "Essas tarefas exigem modelos especializados e não herdam o LLM padrão 
 msgid "These titles become the book's menu. Click one to rename it or change its level. Show pages to see where each one opens and to point it at another page. Every change saves on its own as a new version."
 msgstr "Estes títulos formam o menu do livro. Clique em um para renomeá-lo ou mudar seu nível. Mostre as páginas para ver onde cada um abre e apontá-lo para outra página. Cada alteração é salva sozinha como uma nova versão."
 
-msgid "These titles become the book's navigation menu. Rename them, change their level, link each one to a section, or add your own. Every change saves on its own as a new version."
-msgstr "Estes títulos viram o menu de navegação do livro. Renomeie, mude o nível, vincule cada um a uma seção ou adicione os seus. Cada mudança é salva sozinha como uma nova versão."
+#~ msgid "These titles become the book's navigation menu. Rename them, change their level, link each one to a section, or add your own. Every change saves on its own as a new version."
+#~ msgstr "Estes títulos viram o menu de navegação do livro. Renomeie, mude o nível, vincule cada um a uma seção ou adicione os seus. Cada mudança é salva sozinha como uma nova versão."
 
 msgid "These titles become the book's navigation menu. Rename them, change their level, link each one to a section, or add your own. Saving creates a new version, so you can always go back."
 msgstr ""
@@ -22077,8 +22071,8 @@ msgstr "Esta pÃ¡gina tem uma atividade interativa"
 msgid "This page has no captioned images"
 msgstr "Esta página não tem imagens legendadas"
 
-msgid "This page has no Easy Read text"
-msgstr "Esta página não tem texto em Leitura Fácil"
+#~ msgid "This page has no Easy Read text"
+#~ msgstr "Esta página não tem texto em Leitura Fácil"
 
 msgid "This page has no Easy Read text."
 msgstr ""
@@ -22095,8 +22089,8 @@ msgstr ""
 #~ msgid "This page has no parts"
 #~ msgstr "Esta página não tem partes"
 
-msgid "This page has no pictures"
-msgstr "Esta página não tem imagens"
+#~ msgid "This page has no pictures"
+#~ msgstr "Esta página não tem imagens"
 
 msgid "This page has no sectioning output"
 msgstr "Esta página não tem saída de seccionamento"
@@ -22116,14 +22110,14 @@ msgstr "Esta página não tem seções de storyboard"
 #~ msgid "This page has no text you can select, so the text was read from its picture."
 #~ msgstr ""
 
-msgid "This page has no text."
-msgstr "Esta página não tem texto."
+#~ msgid "This page has no text."
+#~ msgstr "Esta página não tem texto."
 
 msgid "This page has no translatable text entries"
 msgstr "Esta página não tem entradas de texto traduzíveis"
 
-msgid "This page has no words"
-msgstr "Esta página não tem palavras"
+#~ msgid "This page has no words"
+#~ msgstr "Esta página não tem palavras"
 
 msgid "This page has not been reviewed yet"
 msgstr "This page has not been reviewed yet"
@@ -22605,8 +22599,8 @@ msgstr ""
 msgid "translations"
 msgstr "traduções"
 
-msgid "Translations"
-msgstr "Traduções"
+#~ msgid "Translations"
+#~ msgstr "Traduções"
 
 msgid "Translations and audio of the new quizzes are made the next time Translate and Read aloud run."
 msgstr "As traduções e o áudio dos novos quizzes são feitos na próxima vez que Traduzir e Leitura em voz alta rodarem."
@@ -22810,8 +22804,8 @@ msgstr "Tipo"
 msgid "Type a country"
 msgstr "Digite um país"
 
-msgid "Type of text"
-msgstr "Tipo de texto"
+#~ msgid "Type of text"
+#~ msgstr "Tipo de texto"
 
 msgid "Typed Sections"
 msgstr "Seções Classificadas"
@@ -24071,8 +24065,8 @@ msgstr "Palavras por página"
 msgid "Words light up as spoken"
 msgstr ""
 
-msgid "Words on this page"
-msgstr "Palavras nesta página"
+#~ msgid "Words on this page"
+#~ msgstr "Palavras nesta página"
 
 msgid "Words that must be in it (optional)"
 msgstr "Palavras que precisam estar nele (opcional)"

@@ -23,7 +23,6 @@ import type { ItemFilter } from "./captions/CaptionList"
 import { useCaptionSearch } from "./captions/useCaptionSearch"
 import { pageMatchesCaptionFilter, useCaptionStats, type CaptionFilter } from "./captions/useCaptionStats"
 import type { StepProps } from "./shared/types"
-import { CaptionsResults } from "./captions/results/CaptionsResults"
 import { CaptionsPageByPage } from "./captions/pagebypage/CaptionsPageByPage"
 import { pageByPageRoute } from "./shared/pagebypage/resultsRoute"
 import { useResultsView } from "./shared/results/useResultsView"
@@ -142,12 +141,10 @@ export function CaptionsStep(props: StepProps) {
   const runPick = useRunViewPick(plugin.slug, activity.isActive && hasOutput)
   const phaseView =
     (activity.isActive && !hasOutput) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : !hasOutput ? emptyView : null
-  // Lab `resultsview` a/b: the one results screen (its own skeleton while the pages load).
+  // Lab `resultsview` "page" (the default): the page-by-page screen (its own skeleton while the pages load).
   if (resultsView !== "current" && pageByPageRoute({ busy: (activity.isActive && !hasOutput) || runPick.held, loading, hasOutput }) === "pages")
-    return resultsView === "page" ? (
+    return (
       <CaptionsPageByPage stepProps={props} surface={surface} loading={loading} />
-    ) : (
-      <CaptionsResults stepProps={props} surface={surface} loading={loading} />
     )
   if (phaseView) return <StepShell {...props} {...phaseView} />
 

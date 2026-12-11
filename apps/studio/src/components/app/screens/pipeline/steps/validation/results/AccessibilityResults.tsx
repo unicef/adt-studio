@@ -17,8 +17,7 @@ import { ResultsScreen } from "../../shared/results/ResultsScreen"
 import { RowItem, ROW_EM } from "../../shared/results/ItemCard"
 import { ScopeSwitch } from "../../shared/results/ResultsToolbar"
 import type { StageResultsDef } from "../../shared/results/types"
-import { OptionMenu } from "../../translate/results/OptionMenu"
-import { FindingCard } from "../FindingCard"
+import { OptionMenu } from "../../shared/pagebypage/OptionMenu"
 import { FindingPages, type FindingPage } from "../FindingPages"
 import { buildAccessibilityReport, matchesKind, NO_FILTERS, resolveFindingPages, sectionPageIds, type FindingKind, type PageRef } from "../report"
 import { SeverityDot, SeverityLabel } from "../severity"
@@ -118,7 +117,7 @@ export interface AccessibilityResultsProps {
 }
 
 /**
- * Accessibility check in lab `resultsview` a / b (results design §3.3, §4.1): finding rows (severity · rule
+ * Accessibility check in lab `resultsview` page (results design §3.3, §4.1): finding rows (severity · rule
  * · pages), scope Automatic | By hand in the toolbar (instead of the rail tabs), filters by severity and a
  * Type menu. A: what the rule means, how to fix it and its pages in the pane; B: the finding cards. Read-only.
  */
@@ -201,7 +200,6 @@ export function AccessibilityResults({ stepProps, assessment, loading, activity,
     keyOf,
     ariaLabel: t`Accessibility findings`,
     rowEm: ROW_EM,
-    cardRowEm: 15,
     renderItem: (finding, { selected }) => (
       <RowItem
         selected={selected}
@@ -216,20 +214,6 @@ export function AccessibilityResults({ stepProps, assessment, loading, activity,
       />
     ),
     renderSkeleton: () => <RowItem skeleton />,
-    renderCard: (finding) => (
-      <div className="size-full overflow-y-auto overscroll-contain">
-        <FindingCard
-          finding={finding}
-          pageCount={report?.pageCount ?? 0}
-          pages={pagesOf(finding)}
-          hex={plugin.hex}
-          onOpenPage={frame.onOpenPreviewHref}
-          onKind={setKind}
-          onCategory={setType}
-        />
-      </div>
-    ),
-    renderCardSkeleton: () => <RowItem skeleton />,
     renderPane: (finding) => <FindingPane finding={finding} pages={pagesOf(finding)} label={label} onOpenPage={frame.onOpenPreviewHref} />,
     noMatches: byHand ? (
       <div className="pb-24">

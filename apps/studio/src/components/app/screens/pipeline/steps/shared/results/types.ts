@@ -21,22 +21,15 @@ export interface InspectorNav {
   goTo: (pageId: string) => void
 }
 
-export interface ResultActions {
-  /** Open a page's page view. */
-  openPage: (pageId: string) => void
-  /** Select (A) or scroll to (B) the item on a page. */
-  goTo: (pageId: string) => void
-}
-
 /**
  * One stage's results screen (results design §10.1): what it lists, how an item looks, what the pane and the
- * page view show, and what the three fixed rows say. The layouts (A desk, B cards) read only this.
+ * page view show, and what the three fixed rows say. The Review desk reads only this.
  */
 export interface StageResultsDef<T> {
   slug: string
   hex: string
-  /** cards: page cards (pane = inspector) · rows / pairs: one- / two-text rows (pane = renderPane) · tiles: media. */
-  layout: "cards" | "rows" | "pairs" | "tiles"
+  /** cards: page cards (pane = inspector) · rows / pairs: one- / two-text rows (pane = renderPane). */
+  layout: "cards" | "rows" | "pairs"
   title: ReactNode
   count?: ReactNode
   help: { title: ReactNode; body: ReactNode }
@@ -61,24 +54,20 @@ export interface StageResultsDef<T> {
   toolbarCount?: ReactNode
   /** `null` while loading. */
   items: readonly T[] | null
-  /** Items before filters and search (RV02: a short list gets a narrow column in A); defaults to `skeletonCount`. */
+  /** Items before filters and search (RV02: a short list gets a narrow column); defaults to `skeletonCount`. */
   total?: number
   skeletonCount: number
   keyOf: (item: T) => string
   pageOf?: (item: T) => string | null
   ariaLabel: string
-  /** A's list item (selected look applied by the list), and B's open card (defaults to the list item). */
+  /** The list item (selected look applied by the list). */
   renderItem: (item: T, state: { selected: boolean }) => ReactNode
   renderSkeleton: () => ReactNode
-  renderCard?: (item: T, actions: ResultActions) => ReactNode
-  renderCardSkeleton?: () => ReactNode
-  /** Grid geometry of A's list (cards / tiles) and of B's open cards. */
+  /** Grid geometry of the list (cards). */
   listGrid?: GridGeometry
-  cardGrid?: GridGeometry
-  /** Row height in em (rows 3.7, pairs 5.1); B's open rows may be taller. */
+  /** Row height in em (rows 3.7, pairs 5.1). */
   rowEm?: number
-  cardRowEm?: number
-  /** A, row stages: the pane for the selected item. */
+  /** Row stages: the pane for the selected item. */
   renderPane?: (item: T) => ReactNode
   /** Page stages (and row stages with a page view): the inspector of one page. */
   inspector?: (pageId: string, size: "peek" | "full", nav: InspectorNav) => ReactNode
@@ -91,8 +80,6 @@ export interface StageResultsDef<T> {
   /** Shown instead of the list when a filter or search leaves nothing. */
   noMatches?: ReactNode
   endLine?: ReactNode
-  /** B, row stages from 1700 px: the side card (progress, what needs a look). */
-  sideCard?: ReactNode
   /** Mounted with the screen but outside the frame: the stage's dialogs (re-run confirm, …). */
   extra?: ReactNode
   /** Feeds the header tick when the stage's edits are not reported by a pane. */

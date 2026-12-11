@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react"
 import { Check, ChevronDown } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
-import { FOLD, useHeaderFold } from "../../shared/pagebypage/headerFold"
+import { FOLD, useHeaderFold } from "./headerFold"
 
 export interface MenuOption<T extends string> {
   value: T

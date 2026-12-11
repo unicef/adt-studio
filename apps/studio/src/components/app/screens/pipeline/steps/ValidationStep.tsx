@@ -92,7 +92,7 @@ export function ValidationStep(props: StepProps) {
   if ((run.active && !report) || runPick.held) {
     return <StepShell {...props} {...emptyView} />
   }
-  // Lab `resultsview` a/b: the one results screen (its own skeleton while the report loads).
+  // Lab `resultsview` "page": the one results screen (its own skeleton while the report loads).
   if (resultsView !== "current" && !blocked && (loading || report))
     return (
       <AccessibilityResults

@@ -6,7 +6,7 @@ const PREFETCH_CAP_MS = 1200
 
 export interface StepSearch {
   page?: string
-  /** The selected item of a results screen (lab `resultsview` a), written with replace. */
+  /** The selected item of a results screen (lab `resultsview` "page"), written with replace. */
   sel?: string
   /** Extract page view: `look` walks only the pages to check, frozen when entered. */
   scope?: "look"

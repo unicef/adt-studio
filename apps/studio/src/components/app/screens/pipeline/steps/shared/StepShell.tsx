@@ -327,7 +327,7 @@ export function useStepLoadingView(props: StepProps, { shape: requested }: StepL
       rail: <PluginRailEmpty hex={plugin.hex} title={getStageLabelI18n(plugin.slug)} pageCount={pages.length} sectionCount={frame.sectionCount} />,
       children: <NotRunSkeleton hex={plugin.hex} slug={plugin.slug} />,
     }
-  // RV01: under lab `resultsview` a/b the loader is the stage's results frame (list + pane / open cards).
+  // RV01: under lab `resultsview` "page" the loader is the stage's results frame (page by page, or list + pane).
   if (resultsview !== "current" && !pageOpen && hasResultsSkeleton(plugin.slug))
     return {
       chips: [],
@@ -338,7 +338,7 @@ export function useStepLoadingView(props: StepProps, { shape: requested }: StepL
         resultsview === "page" && hasPageByPage(plugin.slug) ? (
           <PageByPageSkeleton slug={plugin.slug} hex={plugin.hex} />
         ) : (
-          <ResultsSkeleton slug={plugin.slug} hex={plugin.hex} view={resultsview === "b" ? "b" : "a"} />
+          <ResultsSkeleton slug={plugin.slug} hex={plugin.hex} />
         ),
     }
   const table = stepLoadingShape(plugin.slug)

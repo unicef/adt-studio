@@ -18,7 +18,7 @@ import { FOLD, HeaderButton, useHeaderFold } from "../../shared/pagebypage/heade
 import { usePageByPageHelp } from "../../shared/pagebypage/help"
 import type { FilterChip } from "../../shared/pagebypage/FilterChips"
 import { useReportSave } from "../../shared/results/SaveTick"
-import { OptionMenu } from "../../translate/results/OptionMenu"
+import { OptionMenu } from "../../shared/pagebypage/OptionMenu"
 import type { ClipAbility } from "../SpeechClipRow"
 import type { SpeechBusyIds } from "../SpeechClipList"
 import { matchesClip, type SpeechRow } from "../speechRows"

@@ -6,7 +6,6 @@ import { TranslateResults } from "./translate/TranslateResults"
 import { useTranslateData } from "./translate/useTranslateData"
 import type { StepProps } from "./shared/types"
 import { useResultsView } from "./shared/results/useResultsView"
-import { LanguagesResults } from "./translate/results/LanguagesResults"
 import { LanguagesPageByPage } from "./translate/pagebypage/LanguagesPageByPage"
 import { pageByPageRoute } from "./shared/pagebypage/resultsRoute"
 
@@ -34,12 +33,10 @@ export function TranslateStep(props: StepProps) {
 
   const runPick = useRunViewPick(props.plugin.slug, activity.isActive && data.hasTranslations)
   const resultsView = useResultsView()
-  // Lab `resultsview` a/b: the one results screen (its own skeleton while the catalog loads).
+  // Lab `resultsview` "page" (the default): the page-by-page screen (its own skeleton while the catalog loads).
   if (resultsView !== "current" && pageByPageRoute({ busy: (activity.isActive && !data.hasTranslations) || runPick.held, loading, hasOutput }) === "pages")
-    return resultsView === "page" ? (
+    return (
       <LanguagesPageByPage stepProps={props} data={data} done={done} loading={loading} />
-    ) : (
-      <LanguagesResults stepProps={props} data={data} done={done} loading={loading} />
     )
   const phaseView =
     (activity.isActive && !data.hasTranslations) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : !hasOutput ? emptyView : null

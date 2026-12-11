@@ -161,7 +161,7 @@ function StageBootSkeleton({ hex, slug, label }: { hex: string; slug: string; la
   const hasResults = !!output && outputQuery.data !== undefined && output.hasOutput(outputQuery.data)
   const notRun = !hasResults && (bootNotRun(label, slug) || isNotRunState(bootState))
   const resultsview = useVariant("resultsview")
-  // RV01: under lab `resultsview` a/b a stage with results boots on its results frame (no rail: the list is the rail).
+  // RV01: under lab `resultsview` "page" a stage with results boots on its results frame (no rail: the list is the rail).
   const pageOpen = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("page")
   const results = !notRun && !pageOpen && resultsview !== "current" && hasResultsSkeleton(slug)
   const rail = !notRun && !results && stepHasRail(slug)
@@ -187,7 +187,7 @@ function StageBootSkeleton({ hex, slug, label }: { hex: string; slug: string; la
             resultsview === "page" && hasPageByPage(slug) ? (
               <PageByPageSkeleton slug={slug} hex={hex} />
             ) : (
-              <ResultsSkeleton slug={slug} hex={hex} view={resultsview === "b" ? "b" : "a"} />
+              <ResultsSkeleton slug={slug} hex={hex} />
             )
           ) : (
             <StageContentSkeleton shape={stepLoadingShape(slug)} ratio={ratio} slug={slug} done={bootState !== "running"} />

@@ -18,7 +18,6 @@ import { useEasyReadEdits } from "./easy-read/useEasyReadEdits"
 import { useEasyReadPages } from "./easy-read/useEasyReadPages"
 import { useEasyReadRail } from "./easy-read/useEasyReadRail"
 import type { StepProps } from "./shared/types"
-import { EasyReadResults } from "./easy-read/results/EasyReadResults"
 import { EasyReadPageByPage } from "./easy-read/pagebypage/EasyReadPageByPage"
 import { pageByPageRoute } from "./shared/pagebypage/resultsRoute"
 import { PAGE_PICKER } from "./shared/pagebypage/PageGroup"
@@ -73,9 +72,9 @@ export function EasyReadStep(props: StepProps) {
   const runPick = useRunViewPick(plugin.slug, activity.isActive && hasOutput)
   const resultsView = useResultsView()
   const phaseView = (activity.isActive && !hasOutput) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : !hasOutput ? emptyView : null
-  // Lab `resultsview` a/b: the one results screen (its own skeleton while the document loads).
+  // Lab `resultsview` "page" (the default): the page-by-page screen (its own skeleton while the document loads).
   if (resultsView !== "current" && pageByPageRoute({ busy: (activity.isActive && !hasOutput) || runPick.held, loading, hasOutput }) === "pages")
-    return resultsView === "page" ? (
+    return (
       <EasyReadPageByPage
         stepProps={props}
         loading={loading}
@@ -92,16 +91,6 @@ export function EasyReadStep(props: StepProps) {
             diff={versionDiff}
             triggerClassName={PAGE_PICKER}
           />
-        }
-      />
-    ) : (
-      <EasyReadResults
-        stepProps={props}
-        loading={loading}
-        edits={edits}
-        surface={surface}
-        versionPicker={
-          <StepVersionPicker label={label} step="easy-read" currentVersion={edits.version} isSaving={edits.saving} dirty={false} onRestored={edits.discard} diff={versionDiff} />
         }
       />
     )

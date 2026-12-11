@@ -28,7 +28,6 @@ import { QuizzesOverview } from "./quizzes/QuizzesOverview"
 import { QuizzesPageView } from "./quizzes/page/QuizzesPageView"
 import { quizPagesOf, quizzesOnPage } from "./quizzes/page/pageQuizzes"
 import type { StepProps } from "./shared/types"
-import { QuizzesResults } from "./quizzes/results/QuizzesResults"
 import { QuizzesByPage } from "./quizzes/idea3/QuizzesByPage"
 import { useResultsView } from "./shared/results/useResultsView"
 
@@ -149,21 +148,10 @@ export function QuizzesStep(props: StepProps) {
   const emptyView = useStepEmptyView(props)
   const runPick = useRunViewPick(plugin.slug, activity.isActive && serverCount > 0)
   const phaseView = (activity.isActive && serverCount === 0) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : serverCount === 0 ? emptyView : null
-  // Lab `resultsview` a/b: the one results screen (its own skeleton while the questions load).
+  // Lab `resultsview` "page" (the default): the page-by-page screen (its own skeleton while the questions load).
   if (resultsView !== "current" && !((activity.isActive && serverCount === 0) || runPick.held) && (loading || serverCount > 0))
-    return resultsView === "page" ? (
+    return (
       <QuizzesByPage stepProps={props} surface={surface} loading={loading} edits={edits} rows={list.listed} data={query.data} ctx={ctx} hasProvider={hasProvider} />
-    ) : (
-      <QuizzesResults
-        stepProps={props}
-        surface={surface}
-        loading={loading}
-        edits={edits}
-        data={query.data}
-        ctx={ctx}
-        scoped={scoped}
-        hasProvider={hasProvider}
-      />
     )
   if (phaseView) return <StepShell {...props} {...phaseView} />
 

@@ -16,9 +16,8 @@ import { GoToPage, ResultsToolbar, ToolbarCount } from "./ResultsToolbar"
 import { ResultList } from "./ResultList"
 import { SaveStatusProvider, useReportSave } from "./SaveTick"
 import { useResultSelection } from "./useResultSelection"
-import { useResultsView } from "./useResultsView"
 import type { StageResultsDef } from "./types"
-import { deskColumns, openGrid } from "./layout"
+import { deskColumns } from "./layout"
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- Tailwind classes, not UI text
 const FULL_BODY = "px-0 [&>div]:h-full [&>div]:w-full"
@@ -29,13 +28,11 @@ function ReportSave({ def }: { def: StageResultsDef<unknown> }) {
 }
 
 /**
- * A stage's results screen in lab `resultsview` a (Review desk) or b (Open cards). Both use the same frame,
- * status row, toolbar, save tick and inspector; they differ in where editing happens and whether a page is
- * a place you go to (results design §3, §4).
+ * A stage's results screen (the Review desk): a list with the selected item's pane beside it, in the shared frame,
+ * status row, toolbar, save tick and inspector (results design §3, §4).
  */
 export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def: StageResultsDef<T> }) {
   const { t } = useLingui()
-  const view = useResultsView()
   const railWidth = useEmbeddedRailWidth()
   const { label, plugin, pages, frame } = stepProps
   const { pageParam, openPage, stepPage, closeDetail } = usePageParam(label, plugin.slug)
@@ -91,7 +88,7 @@ export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def
     },
     [items, def, openPage],
   )
-  // Show the item on a page: the page view steps to the page; the list selects (A) or scrolls to (B) it.
+  // Show the item on a page: the page view steps to the page; the list selects it.
   const goTo = useCallback(
     (pageId: string) => {
       if (pageParam) {
@@ -103,7 +100,6 @@ export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def
     },
     [pageParam, stepPage, items, def, selection],
   )
-  const actions = useMemo(() => ({ openPage, goTo }), [openPage, goTo])
 
   const focusPane = useCallback(() => {
     requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-results-pane] input, [data-results-pane] textarea, [data-results-pane] button")?.focus())
@@ -158,8 +154,7 @@ export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def
 
   const empty = items !== null && items.length === 0 && def.noMatches
   const rowMode = def.layout === "rows" || def.layout === "pairs"
-  const list = (open: boolean) =>
-    empty ? (
+  const list = empty ? (
       <div className="absolute inset-0 overflow-y-auto pb-24">{def.noMatches}</div>
     ) : (
       <ResultList
@@ -167,16 +162,16 @@ export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def
         skeletonCount={def.skeletonCount}
         keyOf={def.keyOf}
         mode={rowMode ? "rows" : "grid"}
-        grid={open ? openGrid(def.cardGrid ?? def.listGrid) : def.listGrid}
-        rowEm={open ? (def.cardRowEm ?? def.rowEm) : def.rowEm}
+        grid={def.listGrid}
+        rowEm={def.rowEm}
         selectedKey={selection.selectedKey}
-        selectOnMove={!open}
-        onSelect={open ? () => {} : selection.select}
-        onActivate={open ? undefined : focusPane}
+        selectOnMove
+        onSelect={selection.select}
+        onActivate={focusPane}
         onOpen={def.inspector && def.pageOf ? openSelectedPage : undefined}
         onRemove={def.onRemove}
-        renderItem={open && def.renderCard ? (item) => def.renderCard?.(item, actions) : (item, state) => def.renderItem(item, { selected: !open && state.selected })}
-        renderSkeleton={open && def.renderCardSkeleton ? def.renderCardSkeleton : def.renderSkeleton}
+        renderItem={(item, state) => def.renderItem(item, { selected: state.selected })}
+        renderSkeleton={def.renderSkeleton}
         ariaLabel={def.ariaLabel}
         endLine={def.endLine}
       />
@@ -206,13 +201,6 @@ export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def
           {def.inspector(pageParam, "full", { onPrev: prevId ? () => stepPage(prevId) : null, onNext: nextId ? () => stepPage(nextId) : null, goTo })}
         </div>
       </div>
-  } else if (view === "b") {
-    content = (
-      <div className={cn("grid h-full min-h-0 gap-3", def.sideCard && "min-[1700px]:grid-cols-[minmax(0,1fr)_clamp(380px,22cqw,520px)]")}>
-        <div className="relative min-h-0 min-w-0">{list(true)}</div>
-        {def.sideCard && <aside className="hidden min-h-0 overflow-y-auto pb-24 min-[1700px]:block">{def.sideCard}</aside>}
-      </div>
-    )
   } else {
     // RV06: the columns never depend on the item count (the boot skeleton can't know it, so a count-based width
     // moved the list once the data arrived). Short lists fill a big screen through the pane (the page beside it).
@@ -233,12 +221,12 @@ export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def
         : null
     content = (
       <div className="grid h-full min-h-0 gap-3" style={{ gridTemplateColumns: columns }}>
-        <div className="relative min-h-0 min-w-0">{list(false)}</div>
+        <div className="relative min-h-0 min-w-0">{list}</div>
         <div
           data-results-pane=""
           role="region"
           aria-label={t`Selected item`}
-          className={cn("min-h-0 min-w-0 pb-24", (def.layout === "cards" || def.layout === "tiles") && "min-[1200px]:pb-3.5")}
+          className={cn("min-h-0 min-w-0 pb-24", def.layout === "cards" && "min-[1200px]:pb-3.5")}
         >
           {pane}
         </div>

@@ -35,7 +35,6 @@ import { useSpeechNotes } from "./speech/useSpeechNotes"
 import { useSpeechProviders } from "./speech/useSpeechProviders"
 import type { StepProps } from "./shared/types"
 import { useResultsView } from "./shared/results/useResultsView"
-import { ReadAloudResults } from "./speech/results/ReadAloudResults"
 
 export function SpeechStep(props: StepProps) {
   const { label, plugin, pages } = props
@@ -195,9 +194,9 @@ export function SpeechStep(props: StepProps) {
   const ranEmpty = state === "done" && !model.hasAudio && !model.isLoading && !activity.isActive
   const runPick = useRunViewPick(props.plugin.slug, activity.isActive && model.hasAudio)
   const resultsView = useResultsView()
-  // Lab `resultsview` a/b: the one results screen (its own skeleton while the clips load).
+  // Lab `resultsview` "page" (the default): the page-by-page screen (its own skeleton while the clips load).
   if (resultsView !== "current" && pageByPageRoute({ busy: (activity.isActive && !model.hasAudio) || runPick.held || ranEmpty, loading, hasOutput: !notRun && rows.length > 0 }) === "pages")
-    return resultsView === "page" ? (
+    return (
       <ReadAloudPageByPage
         stepProps={props}
         model={model}
@@ -217,20 +216,6 @@ export function SpeechStep(props: StepProps) {
             triggerClassName={PAGE_PICKER}
           />
         }
-        dialogs={confirm.dialogs}
-      />
-    ) : (
-      <ReadAloudResults
-        stepProps={props}
-        model={model}
-        loading={loading}
-        ability={ability}
-        busy={busy}
-        notes={notes}
-        again={{ run: confirm.request, canRun: confirm.canRun, reason: confirm.disabledReason }}
-        failedCount={counts.failed}
-        onUpload={handleUpload}
-        onSaveTimestamps={handleSaveTimestamps}
         dialogs={confirm.dialogs}
       />
     )

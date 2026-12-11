@@ -8,7 +8,7 @@ export function VariantChips({ variantKey, showLabel = true }: { variantKey: Var
   const variants = useVariants()
   const group = VARIANT_GROUPS.find((candidate) => candidate.key === variantKey)
   if (!group) return null
-  // The results view (a/b) replaces these switches: hidden while it is on.
+  // The results view ("page") replaces these switches: hidden while it is on.
   if (variants.resultsview !== "current" && RESULTS_REPLACED.includes(variantKey)) return null
   return (
     <span className="flex flex-col gap-1">
