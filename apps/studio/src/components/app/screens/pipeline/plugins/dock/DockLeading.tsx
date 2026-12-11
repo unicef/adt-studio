@@ -37,7 +37,6 @@ interface TipState {
 const pillClassName =
   "pointer-events-none absolute top-0 left-0 h-12 rounded-[16px] bg-[linear-gradient(180deg,rgba(255,255,255,0.16),rgba(255,255,255,0))] shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] motion-reduce:transition-none"
 
-const pillEnterClassName = "transition-none animate-in fade-in zoom-in-[0.85] duration-200 ease-out motion-reduce:animate-none"
 
 const MERGE_MOTION = { collapse: 420, pause: 60, collapseEase: "cubic-bezier(0.4,0,0.2,1)", grow: 340, growEase: "cubic-bezier(0.2,0,0,1)" }
 
@@ -92,7 +91,6 @@ export function DockLeading({
   const [lastTip, setLastTip] = useState<TipState | null>(null)
   const [snap, setSnap] = useState(false)
   const [pill, setPill] = useState<{ x: number; y: number; width: number; height: number; radius: string } | null>(null)
-  const [pillReady, setPillReady] = useState(false)
 
   const presentItems = groups.flatMap((group) => group.items)
   const dockGroups: KeyedGroup[] = GROUP_ORDER.map((key) => ({ key, items: presentItems.filter((item) => keyOf(item) === key) })).filter(
@@ -124,7 +122,6 @@ export function DockLeading({
   const leadsRef = useRef(leads)
   leadsRef.current = leads
   const mergeMotion = MERGE_MOTION
-  const mergedLocation = useRef<string | null>(null)
   const activeItem = presentItems.find((item) => item.slug === activeSlug) ?? allItems.find((item) => item.slug === activeSlug)
   const onSetup = activeItem?.group === "convert"
   const location: string | null = leads && storyboard.active
@@ -143,11 +140,6 @@ export function DockLeading({
             ? ISLAND_TOGGLE_KEY
             : activeItem.slug
   const pillHex = storyboardOn || (leads && storyboard.active) ? STORYBOARD_HEX : (activeItem?.hex ?? null)
-  const locationRef = useRef(location)
-  useEffect(() => {
-    locationRef.current = location
-  })
-
   const register = useCallback(
     (key: string) => (element: HTMLElement | null) => {
       refs.current[key] = element
@@ -248,7 +240,6 @@ export function DockLeading({
   }, [leadsTarget, split])
 
   function finishMerge() {
-    mergedLocation.current = locationRef.current
     setMergePhase(null)
   }
 
@@ -261,12 +252,6 @@ export function DockLeading({
     const frame = requestAnimationFrame(() => requestAnimationFrame(() => setGrowing(true)))
     return () => cancelAnimationFrame(frame)
   }, [mergePhase])
-
-  useEffect(() => {
-    if (!pill || pillReady) return
-    const frame = requestAnimationFrame(() => setPillReady(true))
-    return () => cancelAnimationFrame(frame)
-  }, [pill, pillReady])
 
   useEffect(() => {
     const onResize = () => setViewportHeight(window.innerHeight)
@@ -762,10 +747,11 @@ export function DockLeading({
         <div ref={barRef} className={cn("p-1.5", shellWidth !== undefined && "mx-auto w-max")}>
           <div ref={groupRef} role="group" aria-label={t`Book steps`} className={cn("relative flex items-center", islands ? "gap-2.5" : "gap-1.5")}>
             {pill && pillHex && (
+              // One pill that cuts to the stage you open (measured before the paint): never gone for a frame, never
+              // fading in again, so the active icon (white) is always on its colour.
               <span
-                key={`pill-${location}`}
                 aria-hidden
-                className={cn(pillClassName, mergePhase && "opacity-0", pillReady && !mergePhase && mergedLocation.current !== location && pillEnterClassName)}
+                className={cn(pillClassName, mergePhase && "opacity-0")}
                 style={{ left: pill.x, top: pill.y, width: pill.width, height: pill.height, borderRadius: pill.radius === "0px" ? undefined : pill.radius, backgroundColor: pillHex }}
               />
             )}
