@@ -207,3 +207,13 @@ it("blocks editing and aggregate saving while a restore owns the editor", async 
   await expect(leave.saveAndStay()).rejects.toThrow("Please wait")
   expect(calls.speech).not.toHaveBeenCalled()
 })
+
+it("the save bar does not repeat a failed save the editor already shows", async () => {
+  calls.speech.mockRejectedValueOnce(new Error("Speech changed"))
+  setup(<CoreTtsSpeechEditor {...props} />)
+  edit("Submitted")
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save" })) })
+  expect(calls.speech).toHaveBeenCalledTimes(1)
+  expect(screen.getAllByText(/Speech changed/)).toHaveLength(1)
+  expect(screen.queryByRole("alert")).toBeNull()
+})

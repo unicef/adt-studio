@@ -15,7 +15,7 @@ vi.mock("@lingui/react/macro", () => ({
 }))
 vi.mock("@/hooks/use-api-key", () => ({ useApiKey: () => ({ apiKey: undefined }) }))
 vi.mock("@/hooks/use-stage-status", () => ({ useStageStatus: () => ({ isRunning: false }) }))
-vi.mock("../../components/floating-save", () => ({ useFloatingSaveDirtyEntries: () => [] }))
+vi.mock("../../components/floating-save", () => ({ useFloatingSaveDirtyEntries: () => [], reportedBySurface: <T,>(save: T) => save }))
 vi.mock("../../pipeline-i18n", () => ({ getStageLabelI18n: (value: string) => value }))
 vi.mock("../../components/StepViewRouter", () => ({ useStepHeader: () => ({ setExtra: state.setExtra }) }))
 vi.mock("../../components/VersionPicker", () => ({ VersionPicker: ({ onSave, onSaveStay, dirty, saving }: { onSave: () => void | Promise<void>; onSaveStay: () => Promise<void>; dirty: boolean; saving: boolean }) => {
