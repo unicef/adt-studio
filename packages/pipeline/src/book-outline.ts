@@ -18,7 +18,6 @@ export const BOOK_OUTLINE_CHUNK_PAGE_LIMIT = 24
 const BOOK_OUTLINE_CHUNK_PROMPT = "book_outline_chunk"
 const BOOK_OUTLINE_SYNTHESIS_PROMPT = "book_outline_synthesis"
 const BOOK_OUTLINE_CHUNK_MAX_TOKENS = 16_384
-const DEFAULT_OPENAI_BOOK_OUTLINE_MODEL_ID = "openai:gpt-5.4-mini"
 
 export interface BookOutlineConfig {
   promptName: string
@@ -35,18 +34,9 @@ export interface PageOutlineContext {
 
 export function buildBookOutlineConfig(appConfig: AppConfig): BookOutlineConfig {
   const config = appConfig.book_outline
-  const inheritedModel = appConfig.default_model ?? DEFAULT_LLM_MODEL_ID
   return {
     promptName: config?.prompt ?? "book_outline",
-    // Whole-book hierarchy is a bounded classification/extraction task, not a
-    // frontier-model task. Keep non-OpenAI selections intact, but use the fast
-    // multimodal mini variant for the shipped OpenAI default. A per-step model
-    // override remains authoritative when a book genuinely needs the full model.
-    modelId: config?.model ?? (
-      inheritedModel === DEFAULT_LLM_MODEL_ID
-        ? DEFAULT_OPENAI_BOOK_OUTLINE_MODEL_ID
-        : inheritedModel
-    ),
+    modelId: config?.model ?? appConfig.default_model ?? DEFAULT_LLM_MODEL_ID,
     maxRetries: config?.max_retries ?? DEFAULT_LLM_MAX_RETRIES,
     timeoutMs: (config?.timeout ?? 300) * 1000,
   }
@@ -110,7 +100,18 @@ function proposalToOutline(
   const entries: BookOutlineEntry[] = []
   let adjustedTocLevels = 0
 
-  proposal.entries.forEach((entry, index) => {
+  // Page order is fully determined by the referenced candidates, so restore it
+  // locally instead of paying for another multimodal call when a model groups
+  // entries by level. The sort is stable: the model's order within each page,
+  // its own reading-order judgment, is preserved.
+  const pageOf = (entry: BookOutlineProposalOutput["entries"][number]) =>
+    candidates.get(entry.sourceCandidateIds[0])?.pageNumber ?? Number.MAX_SAFE_INTEGER
+  const ordered = proposal.entries
+    .map((entry, index) => ({ entry, index }))
+    .sort((a, b) => pageOf(a.entry) - pageOf(b.entry))
+  const reordered = ordered.some(({ index }, position) => index !== position)
+
+  ordered.forEach(({ entry, index }, position) => {
     const sourceCandidates = entry.sourceCandidateIds.flatMap((candidateId) => {
       const candidate = candidates.get(candidateId)
       if (!candidate) {
@@ -151,7 +152,7 @@ function proposalToOutline(
     }
 
     entries.push({
-      outlineId: outlineIdForIndex(index),
+      outlineId: outlineIdForIndex(position),
       title,
       level,
       kind: entry.kind,
@@ -167,11 +168,14 @@ function proposalToOutline(
   if (errors.length > 0 || entries.length !== proposal.entries.length) {
     return { outline: null, errors }
   }
-  const tocNote = adjustedTocLevels > 0
-    ? ` Applied ${adjustedTocLevels} deterministic TOC hierarchy correction${adjustedTocLevels === 1 ? "" : "s"}.`
-    : ""
-  const reasoning = tocNote
-    ? `${proposal.reasoning.slice(0, Math.max(0, 600 - tocNote.length))}${tocNote}`
+  const notes = [
+    reordered ? " Restored page order of the proposed entries." : "",
+    adjustedTocLevels > 0
+      ? ` Applied ${adjustedTocLevels} deterministic TOC hierarchy correction${adjustedTocLevels === 1 ? "" : "s"}.`
+      : "",
+  ].join("")
+  const reasoning = notes
+    ? `${proposal.reasoning.slice(0, Math.max(0, 600 - notes.length))}${notes}`
     : proposal.reasoning.slice(0, 600)
   return {
     outline: {

@@ -245,7 +245,8 @@ describe("translation counts", () => {
 describe("patchCatalog", () => {
   const source = catalog({
     entries: [{ id: "a", text: "um" }],
-    translations: { en: { entries: [{ id: "a", text: "one" }], version: 3 } },
+    translations: { en: { entries: [{ id: "a", text: "one" }], version: 3, sourceSignature: "sig-en" } },
+    translationSourceSignatures: { fr: "sig-fr" },
   })
 
   it("patches the source entries in the book language", () => {
@@ -256,13 +257,15 @@ describe("patchCatalog", () => {
 
   it("patches a translation and keeps its version", () => {
     const next = patchCatalog(source, "en", false, "a", "first")
-    expect(next.translations.en).toEqual({ version: 3, entries: [{ id: "a", text: "first" }] })
+    // The edit guard (version and source signature) stays with the patched text.
+    expect(next.translations.en).toEqual({ version: 3, sourceSignature: "sig-en", entries: [{ id: "a", text: "first" }] })
     expect(next.entries).toBe(source.entries)
   })
 
   it("creates a translation that didn't exist yet", () => {
     const next = patchCatalog(source, "fr", false, "a", "un")
     expect(entriesFor(next, "fr", false)).toEqual([{ id: "a", text: "un" }])
+    expect(next.translations.fr).toMatchObject({ version: 0, sourceSignature: "sig-fr" })
   })
 })
 

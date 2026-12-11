@@ -1,14 +1,20 @@
-import { useRef, type ChangeEvent } from "react"
+import { useCallback, useRef, useState, type ChangeEvent } from "react"
 import { Loader2, Type, Upload, WandSparkles } from "lucide-react"
 import { useLingui } from "@lingui/react/macro"
-import { getAudioUrl, type WordTimestamp, type WordTimestampEntry } from "@/api/client"
+import {
+  getAudioUrl,
+  type WordTimestamp,
+  type WordTimestampEditGuard,
+  type WordTimestampEntry,
+  type WordTimestampSaveResponse,
+} from "@/api/client"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { WaveformPlayer } from "./WaveformPlayer"
 import { WordTimestampViewer } from "./WordTimestampViewer"
 
 export function AudioAction({
-  audio,
+  audio: fetchedAudio,
   audioLang,
   bookLabel,
   textId,
@@ -19,7 +25,8 @@ export function AudioAction({
   onUpload,
   isUploading,
   errorMessage,
-  timestamps,
+  timestamps: fetchedTimestamps,
+  onTimestampEditingChange,
   onTranscribe,
   isTranscribing,
   hasTranscriber,
@@ -30,7 +37,7 @@ export function AudioAction({
   timestampColumns = 2,
   accent,
 }: {
-  audio?: { fileName: string; voice: string; cacheKey?: string };
+  audio?: { fileName: string; voice: string; cacheKey?: string; storageLanguage?: string };
   audioLang: string | null;
   bookLabel: string;
   textId: string;
@@ -42,18 +49,29 @@ export function AudioAction({
   isUploading?: boolean;
   errorMessage?: string;
   timestamps?: WordTimestampEntry;
+  onTimestampEditingChange?: (id: string, language: string, editing: boolean) => void;
   onTranscribe?: (textId: string) => void;
   isTranscribing?: boolean;
   hasTranscriber?: boolean;
   onTimeUpdate?: (time: number) => void;
   onPlayingChange?: (playing: boolean) => void;
-  onSaveTimestamps?: (words: WordTimestamp[], duration: number) => void;
+  onSaveTimestamps?: (words: WordTimestamp[], duration: number, guard: WordTimestampEditGuard) => Promise<WordTimestampSaveResponse>;
   isSavingTimestamps?: boolean;
   timestampColumns?: number;
   /** Hex accent for the waveform. Omitted keeps the classic pink. */
   accent?: string;
 }) {
   const { t } = useLingui();
+  // While a timing edit is open, keep the audio and timing it was made against: a refetch must not swap them under
+  // the draft (its save is guarded on them).
+  const [timingDraft, setTimingDraft] = useState(false);
+  const retained = useRef({ audio: fetchedAudio, timestamps: fetchedTimestamps });
+  if (!timingDraft) retained.current = { audio: fetchedAudio, timestamps: fetchedTimestamps };
+  const { audio, timestamps } = retained.current;
+  const timestampEditing = useCallback((id: string, language: string, editing: boolean) => {
+    setTimingDraft(editing);
+    onTimestampEditingChange?.(id, language, editing);
+  }, [onTimestampEditingChange]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -89,7 +107,7 @@ export function AudioAction({
           ) : (
             <Upload className={cn("h-3 w-3", !audio && "mr-1")} />
           )}
-          {!audio && t`Upload`}
+          {!audio && t({ message: "Upload", context: "audio upload button" })}
         </Button>
       </>
     ) : null;
@@ -101,10 +119,10 @@ export function AudioAction({
           <div className="mb-1 flex justify-end">{uploadButton}</div>
         )}
         <WaveformPlayer
-          key={`${audioLang}:${audio.fileName}:${audio.cacheKey ?? ""}`}
+          key={`${audio.storageLanguage ?? audioLang}:${audio.fileName}:${audio.cacheKey ?? ""}`}
           audioUrl={getAudioUrl(
             bookLabel,
-            audioLang,
+            audio.storageLanguage ?? audioLang,
             audio.fileName,
             audio.cacheKey,
           )}
@@ -114,10 +132,13 @@ export function AudioAction({
         />
         {timestamps ? (
           <WordTimestampViewer
+            bookLabel={bookLabel}
+            onEditingChange={timestampEditing}
+            key={`${bookLabel}:${audioLang}:${textId}:${timestamps.voiceSlot ?? "primary"}`}
             timestamps={timestamps}
             onSave={
               onSaveTimestamps
-                ? (words, duration) => onSaveTimestamps(words, duration)
+                ? (words, duration, guard) => onSaveTimestamps(words, duration, guard)
                 : undefined
             }
             isSaving={isSavingTimestamps}

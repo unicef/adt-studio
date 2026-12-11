@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react"
+import type { AuthoredElementAudioIds } from "@adt/types"
 import type { CoreTtsCatalogEntry, TextCatalogEntry, TextCatalogResponse, TTSLanguageData, TTSResponse } from "@/api/client"
 import { useBook } from "@/hooks/use-books"
 import { useActiveConfig } from "@/hooks/use-debug"
@@ -11,6 +12,12 @@ import { useTtsExclusions } from "./useTtsExclusions"
 import { useVoiceSlots } from "./useVoiceSlots"
 
 const NONE: never[] = []
+
+/** What a speech-text save is checked against (develop's edit guard). */
+export interface SpeechTextGuard {
+  version: number
+  sourceSignature: string
+}
 
 export function byLocale<T>(record: Record<string, T> | undefined, code: string): T | undefined {
   if (!record || !code) return undefined
@@ -30,7 +37,18 @@ export function useSpeechModel(label: string) {
   const easyRead = useEasyRead(label)
   const config = useActiveConfig(label)
   const book = useBook(label)
-  const exclusions = useTtsExclusions(label)
+  // The text catalog is the source of truth for authored element audio (develop's LanguageView): a legacy image id
+  // ending in `_audio` is a normal caption.
+  const authoredElementAudioIds = useMemo<AuthoredElementAudioIds>(
+    () =>
+      new Set(
+        (catalog.data?.entries ?? NONE)
+          .filter((entry) => entry.locations?.some((location) => location.role === "element-audio"))
+          .map((entry) => entry.id),
+      ),
+    [catalog.data],
+  )
+  const exclusions = useTtsExclusions(label, authoredElementAudioIds)
 
   const merged = config.data?.merged as Record<string, unknown> | undefined
   const speechConfig = merged?.speech as Record<string, unknown> | undefined
@@ -66,6 +84,14 @@ export function useSpeechModel(label: string) {
 
   const speechEntries = speechEntriesFor(catalog.data, language)
   const speechById = useMemo(() => new Map(speechEntries.map((entry) => [entry.id, entry])), [speechEntries])
+  // The language's speech texts version and source signature: the guard of a "What the voice says" save.
+  const speechBlock = byLocale(catalog.data?.speechTexts, language)
+  const speechVersion = speechBlock?.version ?? null
+  const speechSourceSignature = speechBlock?.sourceSignature ?? null
+  const speechGuard = useMemo<SpeechTextGuard | null>(
+    () => (speechVersion !== null && speechSourceSignature !== null ? { version: speechVersion, sourceSignature: speechSourceSignature } : null),
+    [speechVersion, speechSourceSignature],
+  )
 
   const translatedEntries = isBase ? null : (byLocale(catalog.data?.translations, language)?.entries ?? NONE)
   const live = data?.live === true
@@ -83,6 +109,7 @@ export function useSpeechModel(label: string) {
         slot,
         live,
         exclusionFor: exclusions.exclusionFor,
+        authoredElementAudioIds,
       }),
     [sourceEntries, translatedEntries, speechEntries, languageData, baseData, audio.timingFailed, slot, live, exclusions.exclusionFor],
   )
@@ -109,7 +136,8 @@ export function useSpeechModel(label: string) {
     audio,
     exclusions,
     speechById,
-    speechVersion: byLocale(catalog.data?.speechTexts, language)?.version ?? null,
+    speechVersion,
+    speechGuard,
     rows,
     counts,
     categories,

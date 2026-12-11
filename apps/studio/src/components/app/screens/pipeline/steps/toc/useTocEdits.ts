@@ -1,14 +1,30 @@
 import { useCallback, useMemo } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
-import { api, type TocEntry, type TocGenerationOutput } from "@/api/client"
+import { api, ApiError, type TocEntry, type TocGenerationOutput } from "@/api/client"
 import { useDocumentEdits } from "../shared/useDocumentEdits"
 import { clampLevel, entryKey, getEntries, sameEntry, setEntries } from "./tocRows"
+
+/** After a save, edits still waiting are made against the version it wrote. */
+const acknowledgeVersion = <G extends { baseVersion: number }>(guard: G, result: { version: number }): G => ({ ...guard, baseVersion: result.version })
 
 export function useTocEdits(label: string, doc: TocGenerationOutput | null | undefined, locked: boolean, accent?: string) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
-  const save = useCallback((next: TocGenerationOutput) => api.updateToc(label, next), [label])
+  // Edit guard: the table of contents' version when the first edit was made (useDocumentEdits captures it). The
+  // server rejects a save made against an older one (409); the bar shows the error and Discard shows the newer one.
+  const guard = useMemo(() => ({ baseVersion: doc?.version ?? 0 }), [doc?.version])
+  const save = useCallback(
+    async (next: TocGenerationOutput, saveGuard: { baseVersion: number }) => {
+      try {
+        return await api.updateToc(label, { ...next, ...saveGuard })
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409) void queryClient.invalidateQueries({ queryKey: ["books", label, "toc"] })
+        throw error
+      }
+    },
+    [label, queryClient],
+  )
   const afterSave = useCallback(
     () =>
       Promise.all([
@@ -20,7 +36,7 @@ export function useTocEdits(label: string, doc: TocGenerationOutput | null | und
   )
   const noun = useMemo(() => ({ one: t`entry`, other: t`entries` }), [t])
 
-  const edits = useDocumentEdits<TocGenerationOutput, TocEntry>({
+  const edits = useDocumentEdits<TocGenerationOutput, TocEntry, { baseVersion: number }, { version: number }>({
     id: "toc",
     stage: "toc",
     doc,
@@ -30,7 +46,9 @@ export function useTocEdits(label: string, doc: TocGenerationOutput | null | und
     keyOf: entryKey,
     isEqual: sameEntry,
     noun,
+    guard,
     save,
+    acknowledge: acknowledgeVersion,
     afterSave,
     locked,
     lockedReason: t`Wait for the table of contents to finish generating.`,

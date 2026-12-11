@@ -58,6 +58,15 @@ export interface FloatingSaveEntry {
    * dialog's re-run wording keys off `onSaveAndRerun`, not this.
    */
   onSaveStay?: () => void | Promise<void>
+  /**
+   * False when `onSaveStay` only saves although the bar offers a re-run (the
+   * run needs a confirmation the leave dialog cannot show, or is unavailable).
+   * The leave dialog then words its action as a plain save. Defaults to true.
+   */
+  rerunOnLeave?: boolean
+  /** The save-and-run button's name when the surface names what its run does
+   * (Extract re-runs). Defaults to "Save & Re-run". */
+  rerunLabel?: string
   onReset?: () => void
   onDiscard?: () => void
   saveDisabledReason?: string
@@ -91,6 +100,8 @@ function signature(e: FloatingSaveEntry): string {
     e.onSave ? "1" : "0",
     e.onSaveAndRerun ? "1" : "0",
     e.onSaveStay ? "1" : "0",
+    e.rerunOnLeave === false ? "0" : "1",
+    e.rerunLabel ?? "",
     e.onReset ? "1" : "0",
     e.saveDisabledReason ?? "",
     e.rerunDisabledReason ?? "",
@@ -178,6 +189,7 @@ interface BarProps {
   saving: boolean
   onSave?: () => void
   onSaveAndRerun?: () => void
+  rerunLabel?: string
   onReset?: () => void
   onDiscard?: () => void
   saveDisabledReason?: string
@@ -216,6 +228,7 @@ function FloatingSaveHost({
           }
         : undefined,
       onSaveAndRerun: e.onSaveAndRerun ? () => store.get(e.id)?.onSaveAndRerun?.() : undefined,
+      rerunLabel: e.rerunLabel,
       onReset: e.onReset ? () => store.get(e.id)?.onReset?.() : undefined,
       onDiscard: e.onDiscard ? () => store.get(e.id)?.onDiscard?.() : undefined,
       saveDisabledReason: e.saveDisabledReason,
@@ -304,6 +317,8 @@ export function useFloatingSaveDirtyEntries(): FloatingSaveDirtyEntry[] {
 export interface FloatingSaveLeaveAction {
   canSave: boolean
   willRerun: boolean
+  /** The lone surface's name for its save-and-run, when it has one. */
+  rerunLabel?: string
   resetStages: StageName[]
   saveAndStay: () => Promise<void>
   discardAll: () => void
@@ -320,7 +335,8 @@ export function useFloatingSaveLeaveAction(): FloatingSaveLeaveAction {
   const canSave =
     entries.length > 0 &&
     entries.every((e) => !e.saveDisabledReason && (e.onSaveStay || e.onSave))
-  const willRerun = entries.some((e) => e.onSaveAndRerun)
+  const willRerun = entries.some((e) => e.onSaveAndRerun && e.rerunOnLeave !== false)
+  const rerunLabel = willRerun && entries.length === 1 ? entries[0].rerunLabel : undefined
   const resetStageSet = new Set(entries.flatMap((e) => e.resetStages ?? []))
   const resetStages = STAGE_ORDER.filter((stage) => resetStageSet.has(stage))
   const saveAndStay = async () => {
@@ -333,7 +349,7 @@ export function useFloatingSaveLeaveAction(): FloatingSaveLeaveAction {
     if (!store) return
     store.active().forEach((e) => e.onDiscard?.())
   }
-  return { canSave, willRerun, resetStages, saveAndStay, discardAll }
+  return { canSave, willRerun, rerunLabel, resetStages, saveAndStay, discardAll }
 }
 
 export interface FloatingSaveFooter {

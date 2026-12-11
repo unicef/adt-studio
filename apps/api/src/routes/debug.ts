@@ -2,9 +2,10 @@ import { createHash } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
 import { Hono } from "hono"
+import { getBookConfig } from "../services/book-service.js"
 import { HTTPException } from "hono/http-exception"
 import { AccessibilityAssessmentOutput, parseBookLabel, withResolvedQuizIds, type QuizGenerationOutput } from "@adt/types"
-import { openBookDb } from "@adt/storage"
+import { openBookDb, readCurrentNodeRow } from "@adt/storage"
 
 function getDbPath(label: string, booksDir: string): string {
   const safeLabel = parseBookLabel(label)
@@ -113,6 +114,7 @@ export function createDebugRoutes(
           COALESCE(SUM(json_extract(data, '$.usage.outputTokens')), 0) as outputTokens,
           COALESCE(ROUND(AVG(CASE WHEN ${notSkipped} THEN json_extract(data, '$.durationMs') END), 0), 0) as avgDurationMs,
           SUM(CASE
+            WHEN json_extract(data, '$.cancelled') = 1 THEN 0
             WHEN json_extract(data, '$.success') = 0 THEN 1
             WHEN json_extract(data, '$.success') IS NULL
               AND json_array_length(json_extract(data, '$.validationErrors')) > 0 THEN 1
@@ -176,7 +178,7 @@ export function createDebugRoutes(
     // Dynamic import to avoid coupling at module level
     const { loadBookConfig } = await import("@adt/pipeline")
     const merged = loadBookConfig(safeLabel, booksDir, configPath)
-    const hasBookOverride = fs.existsSync(path.join(bookDir, "config.yaml"))
+    const hasBookOverride = getBookConfig(safeLabel, booksDir) !== null
 
     return c.json({ merged, hasBookOverride })
   })
@@ -247,23 +249,20 @@ export function createDebugRoutes(
 
     const db = openBookDb(dbPath)
     try {
-      const rows = db.all(
-        "SELECT version, data FROM node_data WHERE node = ? AND item_id = ? ORDER BY version DESC LIMIT 1",
-        ["accessibility-assessment", "book"]
-      ) as Array<{ version: number; data: string }>
+      const row = readCurrentNodeRow(db, "accessibility-assessment", "book")
 
-      if (rows.length === 0) {
+      if (!row) {
         return c.json({ version: null, assessment: null })
       }
 
-      const parsed = AccessibilityAssessmentOutput.safeParse(JSON.parse(rows[0].data))
+      const parsed = AccessibilityAssessmentOutput.safeParse(JSON.parse(row.data))
       if (!parsed.success) {
         throw new HTTPException(500, {
           message: `Stored accessibility assessment is invalid: ${parsed.error.message}`,
         })
       }
 
-      return c.json({ version: rows[0].version, assessment: parsed.data })
+      return c.json({ version: row.version, assessment: parsed.data })
     } finally {
       db.close()
     }

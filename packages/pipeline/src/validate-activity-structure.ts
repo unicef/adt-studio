@@ -473,7 +473,7 @@ function openEndedInputsShouldHaveAriaLabel(
     if (!attr(input, "aria-label") && !attr(input, "aria-labelledby")) {
       errors.push(
         `An <${input.name}> in this open-ended activity has no accessible label. ` +
-          `Add aria-label="..." (or aria-labelledby) describing what the learner is being asked to write.`,
+          `Add aria-label="..." (or aria-labelledby with an id attribute, not a data-id) describing what the learner is being asked to write.`,
       )
     }
   }
@@ -581,6 +581,31 @@ function labelledByText(section: Element, el: Element): string {
     .trim()
 }
 
+/** Why an element's aria-labelledby gives it no name, or null when it has none. */
+function labelledByProblem(section: Element, el: Element): string | null {
+  const ref = attr(el, "aria-labelledby")?.trim()
+  if (!ref) return null
+  const ids = ref.split(/\s+/)
+  const missing = ids.filter((id) => !elementById(section, id))
+  if (missing.length === 0) return `aria-labelledby="${ref}" points to an element with no visible text`
+  const empty = ids.filter((id) => {
+    const target = elementById(section, id)
+    return target && !DomUtils.textContent(target).replace(/\s+/g, " ").trim()
+  })
+  const dataIds = missing.filter((id) => findAll(section, (n) => attr(n, "data-id") === id).length > 0)
+  const quoted = (values: string[]) => values.map((id) => `"${id}"`).join(", ")
+  const missingRef = missing.join(" ")
+  const dataIdProblem = dataIds.length > 0
+    ? ` (${quoted(dataIds)} ${dataIds.length === 1 ? "is a data-id, not an id" : "are data-ids, not ids"})`
+    : ""
+  if (empty.length === 0) {
+    return `aria-labelledby="${missingRef}" matches no id attribute inside the activity section${dataIdProblem}`
+  }
+  return `aria-labelledby="${ref}" has broken references: ${quoted(missing)} ` +
+    `${missing.length === 1 ? "matches" : "match"} no id attribute inside the activity section${dataIdProblem}; ` +
+    `${quoted(empty)} ${empty.length === 1 ? "points" : "point"} to an element with no visible text`
+}
+
 /** True when the element carries an explicit, non-empty ARIA label. */
 function hasExplicitLabel(section: Element, el: Element): boolean {
   return Boolean(attr(el, "aria-label")?.trim() || labelledByText(section, el))
@@ -615,9 +640,11 @@ function customDropZonesAreAccessible(ctx: ActivityRuleContext): string[] {
   )) {
     const id = answerKeyId(zone)
     if (!hasExplicitLabel(ctx.section, zone)) {
+      const problem = labelledByProblem(ctx.section, zone)
       errors.push(
-        `Drop zone data-activity-target="${id}" has no accessible label. ` +
-          `Add aria-label="..." or aria-labelledby="<id>" naming the zone (e.g. "Top left space").`,
+        `Drop zone data-activity-target="${id}" has no accessible label${problem ? `: its ${problem}` : ""}. ` +
+          `Add aria-label="..." naming the zone (e.g. "Top left space"), or aria-labelledby with the id attribute ` +
+          `(not a data-id) of an element inside the section that names it.`,
       )
     }
     if (!hasRoleSemantics(zone)) {
@@ -678,9 +705,13 @@ function customInputsHaveAccessibleLabel(ctx: ActivityRuleContext): string[] {
 
 function customSectionHasLabel(ctx: ActivityRuleContext): string[] {
   if (hasExplicitLabel(ctx.section, ctx.section)) return []
+  const problem = labelledByProblem(ctx.section, ctx.section)
+  const sectionId = attr(ctx.section, "data-section-id") || "activity"
   return [
-    `The activity <section> has no accessible name. Add aria-labelledby="<heading-id>" ` +
-      `(or aria-label) so screen readers announce the activity by name.`,
+    `The activity <section> has no accessible name${problem ? `: its ${problem}` : ""}. ` +
+      `Give a visible heading inside the section an id attribute (not a data-id), for example ` +
+      `id="${sectionId}-title", and put that value in the section's aria-labelledby (or add aria-label), ` +
+      `so screen readers announce the activity by name.`,
   ]
 }
 
@@ -771,15 +802,22 @@ export const ACTIVITY_RULES: Record<string, ActivityRule[]> = {
   activity_ordering: ORDERING_RULES,
 }
 
+/** One failed rule: its id (the rule's `name`) and the message it returned. */
+export interface FailedActivityCheck {
+  check: string
+  message: string
+}
+
 /**
  * Run every registered rule for the given section type against `section`.
- * Returns a flat list of error strings (empty when no rule fired). Unknown
- * section types are a no-op — non-activity content silently passes.
+ * Returns one entry per failure, with the rule's id, so the import review can
+ * name each check (#1155). Unknown section types are a no-op — non-activity
+ * content silently passes.
  */
-export function validateActivityStructure(
+export function validateActivityStructureChecks(
   section: Element,
   sectionType: string,
-): string[] {
+): FailedActivityCheck[] {
   // Custom activities share one rule set, keyed by the `activity_custom` prefix
   // (the suffix — _jigsaw, _crossword, … — is free-form).
   const rules = sectionType.startsWith("activity_custom")
@@ -787,5 +825,14 @@ export function validateActivityStructure(
     : ACTIVITY_RULES[sectionType]
   if (!rules) return []
   const ctx: ActivityRuleContext = { section, sectionType }
-  return rules.flatMap((rule) => rule.check(ctx))
+  return rules.flatMap((rule) => rule.check(ctx).map((message) => ({ check: rule.name, message })))
+}
+
+/** The messages of {@link validateActivityStructureChecks}, as page generation
+ * feeds them back to the model. */
+export function validateActivityStructure(
+  section: Element,
+  sectionType: string,
+): string[] {
+  return validateActivityStructureChecks(section, sectionType).map((failure) => failure.message)
 }

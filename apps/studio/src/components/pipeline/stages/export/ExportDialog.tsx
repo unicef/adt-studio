@@ -1,3 +1,4 @@
+import { CatalogSummary } from "../../components/OutputReview"
 import { type ReactNode, useState, useRef, useLayoutEffect, useCallback } from "react";
 import {
   Loader2,
@@ -846,7 +847,7 @@ export function ExportOptionsBody({
                           disabled={isPreparing}
                           badge={
                             <span className="text-[10px] font-semibold uppercase tracking-wider text-orange-600 bg-orange-50 border border-orange-200 px-1.5 py-0.5 rounded-full">
-                              <Trans>Large</Trans>
+                              <Trans context="export size badge">Large</Trans>
                             </span>
                           }
                         />
@@ -887,7 +888,7 @@ export function ExportOptionsBody({
                           disabled={isPreparing}
                           badge={
                             <span className="text-[10px] font-semibold uppercase tracking-wider text-orange-600 bg-orange-50 border border-orange-200 px-1.5 py-0.5 rounded-full">
-                              <Trans>Large</Trans>
+                              <Trans context="export size badge">Large</Trans>
                             </span>
                           }
                         />
@@ -907,6 +908,7 @@ export function ExportOptionsBody({
                 />
               )}
 
+              {selectedFormat !== "project" && <CatalogSummary bookLabel={bookLabel} disclosure features={{ glossary: featureToggles.glossary && availableFeatures.glossary, quizzes: featureToggles.quizzes && availableFeatures.quizzes, readAloud: featureToggles.readAloud && availableFeatures.readAloud, languages: orderedLanguages }} />}
               {selectedFormat !== "project" && (
                 <AccessibilityChecklist items={accessibilityItems} />
               )}

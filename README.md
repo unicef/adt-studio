@@ -9,7 +9,7 @@
   [![Download for macOS](https://img.shields.io/badge/Download-macOS-000000?logo=apple&logoColor=white)](https://github.com/unicef/adt-studio/releases/download/v0.3.0-electron/adt-studio.dmg)
   ![Platform](https://img.shields.io/badge/platform-desktop-5E3370?logo=electron&logoColor=white)
   ![OS](https://img.shields.io/badge/os-windows%2C%20macos-pink)
-  [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-green)](../LICENSE)
+  [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-green)](LICENSE)
   [![ADT Initiative](https://img.shields.io/badge/ADT_Initiative-accessibletextbooksforall.org-1CABE2)](https://www.accessibletextbooksforall.org/)
 
 <h2>Supported by</h2>
@@ -231,7 +231,7 @@ On first run, `pnpm dev` compiles all packages (~1 min). Subsequent runs are fas
 pnpm dev:desktop
 ```
 
-This launches the Electron app via `electron-vite dev`, with HMR for the renderer (Studio SPA) and main/preload reloads for the Electron processes. The API server is started in-process by the Electron main process — there is no separate `pnpm dev` to run.
+This launches the Electron app via `electron-vite dev`, with HMR for the renderer (Studio SPA) and main/preload reloads for the Electron processes. The Electron main process starts the API server in a utility process — there is no separate `pnpm dev` to run.
 
 To package a distributable installer:
 
@@ -296,16 +296,22 @@ Frontend apps communicate with the API over HTTP only — they never import from
 ```bash
 pnpm install          # Install all dependencies
 pnpm dev              # Start dev servers (API + Studio)
-pnpm dev:desktop      # Launch the Electron desktop app (electron-vite dev, runs API in-process)
+pnpm dev:desktop      # Launch the Electron desktop app (electron-vite dev, runs the API in a utility process)
 pnpm build            # Build all packages and apps
 pnpm test             # Run tests
 pnpm test:coverage    # Run tests with coverage
 pnpm typecheck        # TypeScript strict mode check
-pnpm lint             # Lint all packages
+pnpm lint             # Lint Studio (the only package with an eslint config)
 pnpm a11y:regression  # Run curated packaged-output accessibility regression (markdown)
 pnpm a11y:regression:json  # Same regression with JSON output to stdout
 pnpm a11y:browser-recheck  # Recheck manual-review items + contrast in Playwright
 pnpm a11y:browser-recheck:json  # Same browser recheck with JSON output to stdout
+
+# Book inspection (read-only: writes nothing, calls no model)
+pnpm pipeline doctor [books-dir] [--label <l>] [--json]   # Compatibility check: schema, stale locks, unowned renderings, duplicate ids, re-keyed catalog ids
+pnpm pipeline extract-report [books-dir] [--label <l>] [--compare <l2>] [--json] [--csv pages|tasks]
+                                   # Extract metrics per book: text layer, images and duplicates, pruning, per-task calls/cache/tokens/cost;
+                                   # --compare diffs two books of the same PDF (metric deltas and meaningfulness verdict flips)
 
 # i18n
 pnpm --filter @adt/studio lint     # Lint Studio only (includes lingui/no-unlocalized-strings)
@@ -413,10 +419,30 @@ Notes:
 - `runAccessibilityAssessment` may still emit jsdom canvas warnings to stderr during local runs.
 - The browser recheck requires Playwright Chromium to be installed.
 
+## How we work
+
+Work runs in one of three lanes, chosen before you start:
+
+- **Fast** — small fixes and maintenance that meet none of the spec-lane triggers. Linked issue, regression test for behaviour bugs, a small PR, non-author human approval and green CI. Most work is here.
+- **Spec** — sizable changes (above about 300 net lines or more than about 10 files), changes to schemas, storage, the pipeline, interfaces or contracts, registered invariants, and new feature surfaces, dependencies, formats or providers. A spec is written and reviewed in [`docs/specs/`](docs/specs/INDEX.md) *before* implementation, then implemented in small PRs that link it.
+- **Experiment** — open questions. Two-week time box on an `exp/` branch, ending in a written finding rather than a pull request.
+
+When the lane is unclear, resolve it at triage before implementation. Every PR needs
+non-author human approval and green CI, with a review budget of about 400 changed
+lines, re-review after requested fixes, and squash merging.
+
+The decision list, the spec lifecycle, and how ADRs and invariants attach are in
+[docs/SPEC_DRIVEN_DEVELOPMENT.md](docs/SPEC_DRIVEN_DEVELOPMENT.md). Start at
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Documentation
 
 | Document | Description |
 |----------|-------------|
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute: lanes, branching, PR expectations |
+| [docs/SPEC_DRIVEN_DEVELOPMENT.md](docs/SPEC_DRIVEN_DEVELOPMENT.md) | How work is specified, reviewed and accepted |
+| [docs/specs/INDEX.md](docs/specs/INDEX.md) | Index of all specs and their status |
+| [docs/INVARIANTS.md](docs/INVARIANTS.md) | Invariants that must hold, and how each is checked |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System architecture, package graph, pipeline model, data flow |
 | [docs/RELEASING.md](docs/RELEASING.md) | Release flow, branching model (develop → beta, main → stable), and how the release pipeline works |
 | [docs/DEVELOPER-GUIDE.md](docs/DEVELOPER-GUIDE.md) | Hosting guide and developer extension reference for third-party teams |

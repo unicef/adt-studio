@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
-import { api } from "@/api/client"
+import { api, ApiError } from "@/api/client"
 import type { BookPreviewFrameHandle } from "@/components/pipeline/stages/storyboard/components/BookPreviewFrame"
 import { toast } from "@/components/ui/sonner"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
@@ -74,6 +74,13 @@ interface PendingChanges {
   sectioning: SectioningTree | null
 }
 
+/** The page's sectioning and rendering versions when its first pending change was made: the save's edit guard. */
+interface EditBase {
+  pageId: string
+  sectioning: number
+  rendering: number
+}
+
 function hasChanges({ drafts, sectioning }: PendingChanges): boolean {
   return Object.keys(drafts).length > 0 || sectioning !== null
 }
@@ -107,12 +114,27 @@ export function CanvasEditingProvider({
   pendingRef.current = { drafts, sectioning: pendingSectioning }
   const renderRef = useRef({ apiKey, canRender })
   renderRef.current = { apiKey, canRender }
+  // Edit guard (develop's Storyboard section editor): captured at the first change, never from a later refetch, so a
+  // save made against an older page is rejected (409) instead of overwriting a newer sectioning or rendering.
+  const baseRef = useRef<EditBase | null>(null)
+  const pageDataRef = useRef(page.data)
+  pageDataRef.current = page.data
+  const startEdit = useCallback(() => {
+    const detail = pageDataRef.current
+    if (baseRef.current || !pageId || !detail) return
+    baseRef.current = { pageId, sectioning: detail.versions.sectioning ?? 0, rendering: detail.versions.rendering ?? 0 }
+  }, [pageId])
 
   const persist = useCallback(
-    async (targetPageId: string | null, pending: PendingChanges, silent: boolean): Promise<boolean> => {
+    async (targetPageId: string | null, pending: PendingChanges, silent: boolean, base: EditBase | null): Promise<boolean> => {
       if (!targetPageId || !hasChanges(pending)) return true
       const detail = queryClient.getQueryData(pageQueryOptions(label, targetPageId).queryKey)
       if (!detail) return false
+      // No captured base (the page had not loaded when the change was made): the versions the change was drawn on.
+      const guard =
+        base && base.pageId === targetPageId
+          ? base
+          : { sectioning: detail.versions.sectioning ?? 0, rendering: detail.versions.rendering ?? 0 }
       const rendering = detail.rendering
       const editsHtml = Object.keys(pending.drafts).length > 0 && !!rendering
       const plan = pending.sectioning
@@ -120,7 +142,9 @@ export function CanvasEditingProvider({
         : null
       setSaving(true)
       try {
-        await api.saveStoryboard(label, targetPageId, {
+        const saved = await api.saveStoryboard(label, targetPageId, {
+          baseVersion: guard.sectioning,
+          renderingBaseVersion: guard.rendering,
           ...(pending.sectioning && plan ? { sectioning: pending.sectioning, renderingInSync: plan.renderingInSync } : {}),
           ...(editsHtml
             ? {
@@ -153,8 +177,13 @@ export function CanvasEditingProvider({
                   return true
                 })
               if (!failed) continue
+              // Guarded on the sectioning this save wrote: a newer change since is not touched.
               await api
-                .saveStoryboard(label, targetPageId, { sectioning: pending.sectioning, renderingInSync: false })
+                .saveStoryboard(label, targetPageId, {
+                  sectioning: pending.sectioning,
+                  renderingInSync: false,
+                  baseVersion: saved.sectioningVersion ?? 0,
+                })
                 .catch(() => {})
               invalidateStoryboardDependents(queryClient, label)
               return
@@ -164,6 +193,9 @@ export function CanvasEditingProvider({
         return true
       } catch (err) {
         toast.error(err instanceof Error ? err.message : t`Saving the changes failed.`)
+        // Rejected as stale: load the page as the book has it now (the changes stay; Discard shows it).
+        if (err instanceof ApiError && err.status === 409)
+          void queryClient.invalidateQueries({ queryKey: ["books", label, "pages", targetPageId] })
         return false
       } finally {
         setSaving(false)
@@ -177,13 +209,15 @@ export function CanvasEditingProvider({
     if (previousPage.current === pageId) return
     const leaving = previousPage.current
     const pending = pendingRef.current
+    const base = baseRef.current
+    baseRef.current = null
     previousPage.current = pageId
     setSelection(null)
     setFocusedSection(null)
     setDrafts({})
     setOverrides({})
     setPendingSectioning(null)
-    if (hasChanges(pending)) void persist(leaving, pending, true)
+    if (hasChanges(pending)) void persist(leaving, pending, true, base)
   }, [pageId, persist])
 
   useEffect(() => {
@@ -214,6 +248,7 @@ export function CanvasEditingProvider({
       },
       frame: (sectionIndex) => frames.current.get(sectionIndex) ?? null,
       recordEdit: (sectionIndex, html, options) => {
+        startEdit()
         setDrafts((previous) => ({ ...previous, [sectionIndex]: html }))
         if (options?.reload) setOverrides((previous) => ({ ...previous, [sectionIndex]: html }))
       },
@@ -223,10 +258,12 @@ export function CanvasEditingProvider({
       pendingSectioning,
       togglePruned: (sectionIndex) => {
         if (locked) return
+        startEdit()
         setPendingSectioning((pending) => nextPendingSectioning(savedSectioning, pending, sectionIndex))
       },
       updateSectioning: (updater) => {
         if (locked) return
+        startEdit()
         setPendingSectioning((pending) => {
           const base = pending ?? savedSectioning
           return base ? updater(base) : pending
@@ -235,7 +272,8 @@ export function CanvasEditingProvider({
       dirty: Object.keys(drafts).length > 0 || pendingSectioning !== null,
       saving,
       save: async () => {
-        if (!(await persist(pageId, pendingRef.current, false))) return
+        if (!(await persist(pageId, pendingRef.current, false, baseRef.current))) return
+        baseRef.current = null
         setDrafts({})
         setOverrides({})
         setPendingSectioning(null)
@@ -244,13 +282,14 @@ export function CanvasEditingProvider({
         for (const sectionIndex of Object.keys(pendingRef.current.drafts)) {
           frames.current.get(Number(sectionIndex))?.resetContent()
         }
+        baseRef.current = null
         setDrafts({})
         setOverrides({})
         setPendingSectioning(null)
         setSelection(null)
       },
     }),
-    [enabled, pageId, locked, selection, focusedSection, drafts, overrides, pendingSectioning, savedSectioning, savedRendering, saving, persist],
+    [enabled, pageId, locked, selection, focusedSection, drafts, overrides, pendingSectioning, savedSectioning, savedRendering, saving, persist, startEdit],
   )
 
   return <CanvasEditingContext value={enabled ? value : DISABLED}>{children}</CanvasEditingContext>

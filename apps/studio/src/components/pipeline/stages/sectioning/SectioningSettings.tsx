@@ -1,4 +1,6 @@
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useRef, type ReactNode } from "react"
+import { useSectioningModeConfirmation } from "@/hooks/use-sectioning-mode-confirmation"
+import type { SectioningModeState } from "@adt/types"
 import { useQueryClient } from "@tanstack/react-query"
 import { msg } from "@lingui/core/macro"
 import { useLingui } from "@lingui/react/macro"
@@ -17,6 +19,23 @@ import { TypeListLevel } from "./settings/TypeListLevel"
 
 const PROMPT_TABS = ["sectioning-prompt", "refinement-prompt"]
 
+/** Carry only local key edits over refreshed settings, including explicit
+ * removals. Keeping the whole stale map would delete independent additions. */
+function retainMapEdits<T>(previous: Record<string, T>, draft: Record<string, T>, current: Record<string, T>): Record<string, T> {
+  const result = { ...current }
+  for (const key of new Set([...Object.keys(previous), ...Object.keys(draft)])) {
+    if (Object.hasOwn(previous, key) === Object.hasOwn(draft, key) && previous[key] === draft[key]) continue
+    if (Object.hasOwn(draft, key)) result[key] = draft[key]
+    else delete result[key]
+  }
+  return result
+}
+
+function retainSetEdits(previous: unknown, draft: Set<string>, current: string[]): Set<string> {
+  const asMap = (values: Iterable<string>) => Object.fromEntries(Array.from(values, value => [value, true]))
+  return new Set(Object.keys(retainMapEdits(asMap(Array.isArray(previous) ? previous : []), asMap(draft), asMap(current))))
+}
+
 const STRATEGY_LABEL_MSGS: Record<string, ReturnType<typeof msg>> = {
   llm: msg`AI Generated`,
   "llm-overlay": msg`AI Overlay`,
@@ -33,10 +52,15 @@ function strategyDisplayName(slug: string): string {
 }
 
 export function SectioningSettings({ bookLabel, tab = "general" }: { bookLabel: string; headerTarget?: HTMLDivElement | null; tab?: string }) {
+  return <SectioningSettingsSession key={bookLabel} bookLabel={bookLabel} tab={tab} />
+}
+
+function SectioningSettingsSession({ bookLabel, tab }: { bookLabel: string; tab: string }) {
   const { t } = useLingui()
   const { data: bookConfigData } = useBookConfig(bookLabel)
   const { data: activeConfigData } = useActiveConfig(bookLabel)
-  const updateConfig = useUpdateBookConfig()
+  const updateConfig = useUpdateBookConfig({ withReceipt: true })
+  const modeConfirmation = useSectioningModeConfirmation(bookLabel, updateConfig.isPending || !bookConfigData || !activeConfigData)
   const queryClient = useQueryClient()
 
   // Section Types state
@@ -71,45 +95,51 @@ export function SectioningSettings({ bookLabel, tab = "general" }: { bookLabel: 
   }
 
   const merged = activeConfigData?.merged as Record<string, unknown> | undefined
-  const sectioning = useStepConfig(merged, "page_sectioning", markDirty)
+  const previousConfig = useRef<Record<string, unknown>>({})
+  const sectioning = useStepConfig(merged, "page_sectioning", markDirty, !!dirty.page_sectioning)
 
   // Load from merged config
   useEffect(() => {
     if (!activeConfigData) return
     const m = activeConfigData.merged as Record<string, unknown>
+    const previous = previousConfig.current
+    const mergeMap = (key: string, draft: Record<string, string>) => dirty[key]
+      ? retainMapEdits((previous[key] ?? {}) as Record<string, string>, draft, m[key] as Record<string, string>)
+      : m[key] as Record<string, string>
     if (m.section_types && typeof m.section_types === "object") {
-      setSectionTypes(m.section_types as Record<string, string>)
+      setSectionTypes(draft => mergeMap("section_types", draft))
     }
     if (Array.isArray(m.pruned_section_types)) {
-      setPrunedSectionTypes(new Set(m.pruned_section_types as string[]))
+      setPrunedSectionTypes(draft => dirty.pruned_section_types ? retainSetEdits(previous.pruned_section_types, draft, m.pruned_section_types as string[]) : new Set(m.pruned_section_types as string[]))
     }
     if (Array.isArray(m.disabled_section_types)) {
-      setDisabledSectionTypes(new Set(m.disabled_section_types as string[]))
+      setDisabledSectionTypes(draft => dirty.disabled_section_types ? retainSetEdits(previous.disabled_section_types, draft, m.disabled_section_types as string[]) : new Set(m.disabled_section_types as string[]))
     }
     if (m.section_render_strategies && typeof m.section_render_strategies === "object") {
-      setSectionRenderStrategies(m.section_render_strategies as Record<string, string>)
+      setSectionRenderStrategies(draft => mergeMap("section_render_strategies", draft))
     }
     if (m.structure_types && typeof m.structure_types === "object") {
-      setStructureTypes(m.structure_types as Record<string, string>)
+      setStructureTypes(draft => mergeMap("structure_types", draft))
     }
     if (m.role_types && typeof m.role_types === "object") {
-      setRoleTypes(m.role_types as Record<string, string>)
+      setRoleTypes(draft => mergeMap("role_types", draft))
     }
     if (Array.isArray(m.pruned_role_types)) {
-      setPrunedRoleTypes(new Set(m.pruned_role_types as string[]))
+      setPrunedRoleTypes(draft => dirty.pruned_role_types ? retainSetEdits(previous.pruned_role_types, draft, m.pruned_role_types as string[]) : new Set(m.pruned_role_types as string[]))
     }
     const strategies = (
       m.render_strategies && typeof m.render_strategies === "object" ? m.render_strategies : {}
     ) as Record<string, { render_type?: string; config?: Record<string, unknown> }>
     setAllStrategyNames(listSelectableRenderStrategies(strategies))
 
-    if (m.page_sectioning && typeof m.page_sectioning === "object") {
-      const ps = m.page_sectioning as Record<string, unknown>
-      if (ps.mode) setSectioningMode(String(ps.mode))
-      setMaxRefinements(ps.max_refinements != null ? String(ps.max_refinements) : "")
+    {
+      const ps = m.page_sectioning && typeof m.page_sectioning === "object" ? m.page_sectioning as Record<string, unknown> : {}
+      if (!dirty.sectioning_mode) setSectioningMode(ps.mode === "page" ? "page" : "dynamic")
+      if (!dirty.max_refinements) setMaxRefinements(ps.max_refinements != null ? String(ps.max_refinements) : "")
     }
-    setGenerateActivities(m.generate_activities !== false)
-  }, [activeConfigData])
+    if (!dirty.generate_activities) setGenerateActivities(m.generate_activities !== false)
+    previousConfig.current = m
+  }, [activeConfigData, dirty])
 
   // Section Types handlers
   const togglePruned = (key: string) => {
@@ -219,7 +249,9 @@ export function SectioningSettings({ bookLabel, tab = "general" }: { bookLabel: 
     }
 
     if (shouldWrite("section_types")) {
-      const baseSectionTypes = (m?.section_types ?? {}) as Record<string, string>
+      // Effective config omits deleted keys. Include stored overrides so a
+      // later unrelated Save cannot drop the nulls that keep them deleted.
+      const baseSectionTypes = { ...bookConfigData?.config?.section_types as object, ...m?.section_types as object }
       const withDeletions: Record<string, string | null> = { ...sectionTypes }
       for (const key of Object.keys(baseSectionTypes)) {
         if (!(key in sectionTypes)) withDeletions[key] = null
@@ -236,7 +268,7 @@ export function SectioningSettings({ bookLabel, tab = "general" }: { bookLabel: 
       overrides.generate_activities = generateActivities
     }
     if (shouldWrite("section_render_strategies")) {
-      const baseStrategies = (m?.section_render_strategies ?? {}) as Record<string, string>
+      const baseStrategies = { ...bookConfigData?.config?.section_render_strategies as object, ...m?.section_render_strategies as object }
       const stratWithDeletions: Record<string, string | null> = { ...sectionRenderStrategies }
       for (const key of Object.keys(baseStrategies)) {
         if (!(key in sectionRenderStrategies)) stratWithDeletions[key] = null
@@ -246,7 +278,7 @@ export function SectioningSettings({ bookLabel, tab = "general" }: { bookLabel: 
         : undefined
     }
     if (shouldWrite("structure_types")) {
-      const baseStructureTypes = (m?.structure_types ?? {}) as Record<string, string>
+      const baseStructureTypes = { ...bookConfigData?.config?.structure_types as object, ...m?.structure_types as object }
       const withDeletions: Record<string, string | null> = { ...structureTypes }
       for (const key of Object.keys(baseStructureTypes)) {
         if (!(key in structureTypes)) withDeletions[key] = null
@@ -254,7 +286,7 @@ export function SectioningSettings({ bookLabel, tab = "general" }: { bookLabel: 
       overrides.structure_types = withDeletions
     }
     if (shouldWrite("role_types")) {
-      const baseRoleTypes = (m?.role_types ?? {}) as Record<string, string>
+      const baseRoleTypes = { ...bookConfigData?.config?.role_types as object, ...m?.role_types as object }
       const withDeletions: Record<string, string | null> = { ...roleTypes }
       for (const key of Object.keys(baseRoleTypes)) {
         if (!(key in roleTypes)) withDeletions[key] = null
@@ -264,7 +296,7 @@ export function SectioningSettings({ bookLabel, tab = "general" }: { bookLabel: 
     if (shouldWrite("pruned_role_types")) {
       overrides.pruned_role_types = Array.from(prunedRoleTypes)
     }
-    if (shouldWrite("page_sectioning") || shouldWrite("max_refinements")) {
+    if (shouldWrite("page_sectioning") || shouldWrite("sectioning_mode") || shouldWrite("max_refinements")) {
       const existing = (bookConfigData?.config?.page_sectioning ?? {}) as Record<string, unknown>
       const ps: Record<string, unknown> = { ...existing, ...sectioning.configOverrides, mode: sectioningMode }
       if (shouldWrite("max_refinements")) {
@@ -276,19 +308,27 @@ export function SectioningSettings({ bookLabel, tab = "general" }: { bookLabel: 
     return overrides
   }
 
+  const [saving, setSaving] = useState(false)
   const save = async () => {
-    if (sectioningPromptDraft != null) {
-      await savePromptDraft(queryClient, "page_sectioning", bookLabel, sectioningPromptDraft)
-    }
-    if (refinementPromptDraft != null) {
-      await savePromptDraft(queryClient, "page_sectioning_refinement", bookLabel, refinementPromptDraft)
-    }
+    setSaving(true)
+    try {
+      if (sectioningPromptDraft != null) {
+        await savePromptDraft(queryClient, "page_sectioning", bookLabel, sectioningPromptDraft)
+      }
+      if (refinementPromptDraft != null) {
+        await savePromptDraft(queryClient, "page_sectioning_refinement", bookLabel, refinementPromptDraft)
+      }
 
-    await updateConfig.mutateAsync({ label: bookLabel, config: buildOverrides() })
-    setDirty({})
-    setSectioningPromptDraft(null)
-    setRefinementPromptDraft(null)
-    resetMarkedTabs()
+      await updateConfig.mutateAsync({ label: bookLabel, config: buildOverrides() })
+      setDirty({})
+      setSectioningPromptDraft(null)
+      setRefinementPromptDraft(null)
+      resetMarkedTabs()
+    } catch (error) {
+      const persisted = queryClient.getQueryData<SectioningModeState>(["books", bookLabel, "sectioning-mode-state"])
+      setSectioningMode(persisted?.effectiveMode ?? modeConfirmation.state?.effectiveMode ?? "dynamic")
+      throw error
+    } finally { setSaving(false) }
   }
 
   const dirtyTabs = [
@@ -297,12 +337,12 @@ export function SectioningSettings({ bookLabel, tab = "general" }: { bookLabel: 
     ...(refinementPromptDraft != null ? ["refinement-prompt"] : []),
   ].filter((tabKey, i, all) => all.indexOf(tabKey) === i)
 
-  useStageSettingsBar({
+  const runConfirmation = useStageSettingsBar({
     stage: "sectioning",
     bookLabel,
     dirty: dirtyTabs.length > 0,
     dirtyTabs,
-    saving: updateConfig.isPending,
+    saving: saving || updateConfig.isPending,
     save,
     showSaveOnly: PROMPT_TABS.includes(tab),
   })
@@ -326,8 +366,20 @@ export function SectioningSettings({ bookLabel, tab = "general" }: { bookLabel: 
     setGenerateActivities(enabled)
   }
 
+  // Every level shares the mode-change and run-consent dialogs, and is locked
+  // while a run confirmation is in flight.
+  const shell = (node: ReactNode) => (
+    <>
+      {modeConfirmation.dialog}
+      {runConfirmation.content}
+      <fieldset disabled={runConfirmation.busy} inert={runConfirmation.busy || undefined} className="contents">
+        {node}
+      </fieldset>
+    </>
+  )
+
   if (tab === "sectioning-prompt") {
-    return (
+    return shell(
       <InstructionView
         name={t`Page sectioning`}
         promptName="page_sectioning"
@@ -339,6 +391,7 @@ export function SectioningSettings({ bookLabel, tab = "general" }: { bookLabel: 
         onModelChange={sectioning.onModelChange}
         maxRetries={sectioning.maxRetries}
         onMaxRetriesChange={sectioning.onMaxRetriesChange}
+        readOnly={runConfirmation.busy}
         onContentChange={(content, modelId) => setSectioningPromptDraft(toPromptDraft(content, modelId))}
       />
     )
@@ -346,7 +399,7 @@ export function SectioningSettings({ bookLabel, tab = "general" }: { bookLabel: 
 
   if (tab === "refinement-prompt") {
     // The review pass runs on the sectioning model and retries: shown here, changed there.
-    return (
+    return shell(
       <InstructionView
         name={t`Sectioning review`}
         promptName="page_sectioning_refinement"
@@ -359,13 +412,14 @@ export function SectioningSettings({ bookLabel, tab = "general" }: { bookLabel: 
         maxRetries={sectioning.maxRetries}
         onMaxRetriesChange={sectioning.onMaxRetriesChange}
         modelReadOnly
+        readOnly={runConfirmation.busy}
         onContentChange={(content, modelId) => setRefinementPromptDraft(toPromptDraft(content, modelId))}
       />
     )
   }
 
   if (tab === "section-types") {
-    return (
+    return shell(
       <SectionTypesLevel
         sectionTypes={sectionTypes}
         pruned={prunedSectionTypes}
@@ -384,7 +438,7 @@ export function SectioningSettings({ bookLabel, tab = "general" }: { bookLabel: 
   }
 
   if (tab === "container-types") {
-    return (
+    return shell(
       <TypeListLevel
         title={t`Box types`}
         intro={t`Groups the AI can wrap text in, like a list or a table.`}
@@ -397,7 +451,7 @@ export function SectioningSettings({ bookLabel, tab = "general" }: { bookLabel: 
   }
 
   if (tab === "text-types") {
-    return (
+    return shell(
       <TypeListLevel
         title={t`Text types`}
         intro={t`The role of each piece of text. Turn a type off to leave that text out of the book.`}
@@ -411,14 +465,14 @@ export function SectioningSettings({ bookLabel, tab = "general" }: { bookLabel: 
     )
   }
 
-  return (
+  return shell(
     <SectioningOptions
       bookLabel={bookLabel}
       mode={sectioningMode}
-      onModeChange={(mode) => {
+      onModeChange={(mode) => modeConfirmation.request(mode, () => {
         setSectioningMode(mode)
-        markDirty("page_sectioning")
-      }}
+        markDirty("sectioning_mode")
+      })}
       generateActivities={generateActivities}
       onGenerateActivitiesChange={toggleAllActivities}
       hasActivityTypes={hasActivityTypes}

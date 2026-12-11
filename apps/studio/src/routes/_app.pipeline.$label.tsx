@@ -24,7 +24,8 @@ export const Route = createFileRoute("/_app/pipeline/$label")({
   component: PipelineLayout,
   pendingComponent: PipelineBootSkeleton,
   pendingMs: 120,
-  errorComponent: ({ error }) => <ScreenFallback error={error} />,
+  // The router types a route error as `unknown` (anything can be thrown in a loader).
+  errorComponent: ({ error }) => <ScreenFallback error={error instanceof Error ? error : new Error(String(error))} />,
   notFoundComponent: BookNotFound,
 })
 

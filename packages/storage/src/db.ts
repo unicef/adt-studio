@@ -1,9 +1,12 @@
 import fs from "node:fs"
 import path from "node:path"
-import sqlite from "node-sqlite3-wasm"
-import { SCHEMA_VERSION } from "@adt/types"
+import type sqlite from "node-sqlite3-wasm"
+import { SCHEMA_VERSION, BOOK_RECOVERY_PENDING_FILE } from "@adt/types"
+import { BookBusyError, ownsBookWriter, withBookWriter } from "./book-writer.js"
 
-const { Database } = sqlite
+import { HISTORY_EVIDENCE_SQL, initHistoryEvidence } from "./history-schema.js"
+import { captureLegacyHistory } from "./history-evidence.js"
+import { openCoordinatedDatabase } from "./database-admission.js"
 
 const SCHEMA_SQL = `
 PRAGMA journal_mode = WAL;
@@ -69,7 +72,8 @@ CREATE TABLE IF NOT EXISTS step_runs (
   started_at TEXT,
   completed_at TEXT,
   error TEXT,
-  message TEXT
+  message TEXT,
+  warnings TEXT
 );
 
 CREATE TABLE IF NOT EXISTS sign_language_videos (
@@ -83,8 +87,22 @@ CREATE TABLE IF NOT EXISTS sign_language_videos (
 );
 `
 
+/** Every table a book database has today: the base schema plus history evidence. */
+export const BOOK_TABLES: readonly string[] = [...`${SCHEMA_SQL}${HISTORY_EVIDENCE_SQL}`.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g)].map(match => match[1])
+
+export function assertRecoveryCopyReady(bookDir: string): void {
+  if (fs.existsSync(path.join(bookDir, BOOK_RECOVERY_PENDING_FILE))) {
+    throw new BookBusyError("This recovery copy has not been validated. Use the preserved original book to start a new recovery copy.")
+  }
+}
+
 export function openBookDb(dbPath: string): sqlite.Database {
-  const db = new Database(dbPath)
+  const bookDir = path.dirname(dbPath)
+  assertRecoveryCopyReady(bookDir)
+  if (fs.existsSync(path.join(bookDir, ".sectioning-transition.json")) && !ownsBookWriter(bookDir)) {
+    throw new BookBusyError("Sectioning configuration recovery is pending. Reopen the book configuration to reconcile it before reading completion state.")
+  }
+  const db = openCoordinatedDatabase(dbPath)
   try {
     db.exec("PRAGMA busy_timeout = 1000")
     db.exec("PRAGMA foreign_keys = ON")
@@ -97,6 +115,31 @@ export function openBookDb(dbPath: string): sqlite.Database {
   }
 }
 
+/** Open a book database read-only: no schema init, no migrations, no writes.
+ * It goes through the coordinated constructor like every other open, so the
+ * connection holds the shared process lease until it is closed. Throws when
+ * the file does not exist, and BOOK_BUSY for an unvalidated recovery copy. */
+export function openBookDbReadOnly(dbPath: string): sqlite.Database {
+  assertRecoveryCopyReady(path.dirname(dbPath))
+  return openCoordinatedDatabase(dbPath, { readOnly: true, fileMustExist: true })
+}
+
+/** Read a book database's schema version without opening it for writing and
+ * without running migrations. Null means the file has no schema table. */
+export function readBookSchemaVersion(dbPath: string): number | null {
+  const db = openCoordinatedDatabase(dbPath, { readOnly: true, fileMustExist: true })
+  try {
+    const tables = db.all(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='schema_version'"
+    )
+    if (tables.length === 0) return null
+    const rows = db.all("SELECT version FROM schema_version WHERE id = 1") as Array<{ version: number }>
+    return rows[0]?.version ?? null
+  } finally {
+    try { db.close() } catch { /* best-effort */ }
+  }
+}
+
 function initSchema(db: sqlite.Database): void {
   const tables = db.all(
     "SELECT name FROM sqlite_master WHERE type='table' AND name='schema_version'"
@@ -106,6 +149,7 @@ function initSchema(db: sqlite.Database): void {
 
   if (tables.length === 0) {
     upsertSchemaVersion(db, SCHEMA_VERSION)
+    initHistoryEvidence(db, captureLegacyHistory)
     return
   }
 
@@ -115,7 +159,9 @@ function initSchema(db: sqlite.Database): void {
   const existing = rows[0]?.version ?? 0
 
   if (existing === SCHEMA_VERSION) {
+    initHistoryEvidence(db, captureLegacyHistory)
     cleanupDeprecatedSchema(db)
+    addMissingColumns(db)
     return
   }
 
@@ -177,7 +223,9 @@ function initSchema(db: sqlite.Database): void {
 
   if (version === SCHEMA_VERSION) {
     cleanupDeprecatedSchema(db)
+    addMissingColumns(db)
     upsertSchemaVersion(db, SCHEMA_VERSION)
+    initHistoryEvidence(db, captureLegacyHistory)
     return
   }
 
@@ -459,6 +507,21 @@ function migrateV13toV14(db: sqlite.Database): void {
   }
 }
 
+/**
+ * Add nullable columns a book written by an older app lacks, in place and
+ * without a schema version bump: a bump makes every older app refuse the book
+ * ("Schema version mismatch" above), while an older app names its columns
+ * explicitly and keeps reading and writing a book that has extra ones.
+ * Only for additive, nullable columns that older apps can ignore.
+ */
+function addMissingColumns(db: sqlite.Database): void {
+  const stepRunColumns = db.all("PRAGMA table_info(step_runs)") as Array<{ name: string }>
+  // Typed step warnings (SPEC-0021, §Step warnings).
+  if (!stepRunColumns.some((column) => column.name === "warnings")) {
+    db.exec("ALTER TABLE step_runs ADD COLUMN warnings TEXT")
+  }
+}
+
 /** Remove deprecated schema artifacts from older builds. */
 function cleanupDeprecatedSchema(db: sqlite.Database): void {
   db.exec("DROP TABLE IF EXISTS debug_images")
@@ -475,7 +538,8 @@ function upsertSchemaVersion(db: sqlite.Database, version: number): void {
 /**
  * On server startup, scan all book DBs and mark any steps left in 'running'
  * state as 'error' with an 'Interrupted' message. This handles the case where
- * the server was killed mid-run.
+ * the server was killed mid-run. This is telemetry housekeeping only: it must
+ * not migrate content/history for every book before the server can listen.
  */
 export function cleanupInterruptedSteps(booksDir: string): void {
   const resolvedDir = path.resolve(booksDir)
@@ -495,52 +559,42 @@ export function cleanupInterruptedSteps(booksDir: string): void {
     const dbPath = path.join(bookDir, `${entry}.db`)
     if (!fs.existsSync(dbPath)) continue
 
-    // At startup there are no active writers, so stale lock/journal/WAL
-    // artifacts from a killed process can safely be removed. This must
-    // happen BEFORE the first open — once node-sqlite3-wasm hits a stale
-    // lock, its internal state can't be recovered even after close().
-    // node-sqlite3-wasm uses a .lock directory, plus standard SQLite
-    // -journal, -wal, and -shm files.
-    const staleFiles = [dbPath + "-wal", dbPath + "-shm", dbPath + "-journal"]
-    const staleDirs = [dbPath + ".lock"]
-    for (const f of staleFiles) {
-      try {
-        if (fs.existsSync(f)) {
-          fs.unlinkSync(f)
-          console.log(`[startup] ${entry}: removed stale ${path.basename(f)}`)
-        }
-      } catch { /* best-effort */ }
-    }
-    for (const d of staleDirs) {
-      try {
-        if (fs.existsSync(d)) {
-          fs.rmSync(d, { recursive: true })
-          console.log(`[startup] ${entry}: removed stale ${path.basename(d)}`)
-        }
-      } catch { /* best-effort */ }
-    }
-
-    let db: sqlite.Database | null = null
+    // A CLI or another API process may still be writing. SQLite owns journal
+    // recovery: deleting WAL/journal files here can discard committed content.
     try {
-      db = openBookDb(dbPath)
-      // Check if step_runs table exists (handles pre-v8 DBs gracefully)
-      const tables = db.all(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name='step_runs'"
-      )
-      if (tables.length === 0) continue
+      withBookWriter(bookDir, () => {
+        // Shared admission coordinates every supported reader and owns any
+        // proven-dead mutex recovery. Startup never removes a mutex separately.
+        let db: sqlite.Database | null = null
+        try {
+          db = openCoordinatedDatabase(dbPath, { fileMustExist: true })
+          db.exec("PRAGMA busy_timeout = 1000")
+          // Check if step_runs table exists (handles pre-v8 DBs gracefully)
+          const tables = db.all(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='step_runs'"
+          )
+          if (tables.length === 0) return
 
-      const result = db.run(
-        "UPDATE step_runs SET status = 'error', error = 'Interrupted', completed_at = ? WHERE status = 'running'",
-        [now]
-      )
-      if (result.changes > 0) {
-        console.log(`[startup] ${entry}: marked ${result.changes} interrupted step(s) as errored`)
-      }
+          const result = db.run(
+            "UPDATE step_runs SET status = 'error', error = 'Interrupted', completed_at = ? WHERE status = 'running'",
+            [now]
+          )
+          if (result.changes > 0) {
+            console.log(`[startup] ${entry}: marked ${result.changes} interrupted step(s) as errored`)
+          }
 
-    } catch (err) {
-      console.error(`[startup] ${entry}: failed to clean up interrupted steps:`, err)
-    } finally {
-      db?.close()
+        } catch (err) {
+          console.error(`[startup] ${entry}: failed to clean up interrupted steps:`, err)
+        } finally {
+          db?.close()
+        }
+      })
+    } catch (error) {
+      // Busy or uncertain owners are preserved, regardless of heartbeat age.
+      if (error instanceof BookBusyError) continue
+      // One unwritable or corrupt book directory must not stop the API for
+      // every other book.
+      console.error(`[startup] ${entry}: skipped interrupted-step cleanup:`, error instanceof Error ? error.message : error)
     }
   }
 }

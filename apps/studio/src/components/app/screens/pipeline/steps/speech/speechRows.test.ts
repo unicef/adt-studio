@@ -29,6 +29,7 @@ const base: SpeechRowSources = {
   slot: "primary",
   live: false,
   exclusionFor: (id) => (id === "pg002_im001" ? { excluded: true, byCategory: false, byId: true } : none),
+  authoredElementAudioIds: new Set(),
 }
 
 describe("buildSpeechRows", () => {

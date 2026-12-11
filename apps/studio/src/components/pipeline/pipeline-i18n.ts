@@ -19,9 +19,11 @@ export const STAGE_LABEL_MESSAGES: Record<string, MessageDescriptor> = {
   "easy-read": msg`Easy Read`,
   translate: msg`Languages`,
   speech: msg`Read aloud`,
+  package: msg`Package`,
   "sign-language": msg`Sign language`,
   validation: msg`Accessibility check`,
   preview: msg`Preview`,
+  publish: msg`Sharing`,
   export: msg`Export`,
 }
 
@@ -40,6 +42,7 @@ export const STAGE_RUNNING_LABEL_MESSAGES: Record<string, MessageDescriptor> = {
   "sign-language": msg`Adding sign language…`,
   validation: msg`Checking the book…`,
   preview: msg`Building Preview...`,
+  publish: msg`Sharing...`,
   export: msg`Exporting...`,
 }
 
@@ -57,6 +60,7 @@ export const STAGE_DESCRIPTION_MESSAGES: Record<string, MessageDescriptor> = {
   "sign-language": msg`Upload and assign sign language videos to book pages.`,
   validation: msg`Run whole-book validation checks and configure accessibility assessment settings.`,
   preview: msg`Package and preview the final ADT web application.`,
+  publish: msg`Put the book online for readers and reviewers, and manage the link.`,
   export: msg`Export the packaged book and related artifacts for delivery.`,
 }
 
@@ -79,7 +83,7 @@ export const STEP_LABEL_MESSAGES: Record<StepName, MessageDescriptor> = {
   "text-catalog": msg`Text Catalog`,
   "easy-read": msg`Easy Read`,
   "catalog-translation": msg`Catalog Translation`,
-  "core-tts-catalog": msg`TTS Normalization`,
+  "core-tts-catalog": msg`Speech Preparation`,
   "image-translation": msg`Image Translation`,
   tts: msg`Speech Generation`,
   "word-timestamps": msg`Word Highlighting`,
@@ -131,6 +135,7 @@ export const STAGE_STATUS_LABEL_MESSAGES: Record<string, MessageDescriptor> = {
   done: msg`done`,
   error: msg`failed`,
   "needs-update": msg`needs update`,
+  "output-available": msg`output available`,
 }
 
 /** Resolve a stage label message descriptor to a translated string. Safe to call outside React. */

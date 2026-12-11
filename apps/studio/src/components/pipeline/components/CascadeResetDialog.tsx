@@ -22,7 +22,7 @@ import { getStageLabelI18n } from "../pipeline-i18n"
 import { STAGES } from "../stage-config"
 
 /**
- * Confirmation dialog shown before an action that resets completed downstream
+ * Confirmation dialog shown before an action that may affect completed downstream
  * stages. Lists the affected stages with their stage icons/colors. Reused by
  * the stage re-run flow (LandingPageShell) and by edits that invalidate
  * downstream work (e.g. changing the book language in the Extract metadata
@@ -42,6 +42,7 @@ export function CascadeResetDialog({
   confirmIcon: ConfirmIcon = Play,
   onConfirm,
   onCloseAutoFocus,
+  children,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -62,6 +63,7 @@ export function CascadeResetDialog({
    * fitting one for other actions (e.g. `Trash2` for a delete).
    */
   confirmIcon?: ComponentType<{ className?: string }>
+  children?: ReactNode
   onConfirm: () => void
   /** Where the focus goes when the dialog closes (default: back to what had it when it opened). */
   onCloseAutoFocus?: (event: Event) => void
@@ -92,7 +94,7 @@ export function CascadeResetDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="gap-5 p-6 sm:max-w-md"
+        className="max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto p-6 sm:max-w-md"
         // Focus the safe choice first, so Enter or Space never confirms by accident.
         onOpenAutoFocus={(event) => {
           event.preventDefault()
@@ -122,12 +124,14 @@ export function CascadeResetDialog({
           </div>
         </DialogHeader>
 
+        {children}
+
         {/* Nothing completed downstream — the dialog is then a plain
-            confirmation, with no misleading empty "Will be reset · 0" block. */}
+            confirmation, with no misleading empty "May need attention · 0" block. */}
         {stages.length > 0 && (
           <div className="flex flex-col gap-2">
             <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              <Trans>Will be reset</Trans>
+              <Trans>May need attention</Trans>
               <span className="mx-1.5 text-muted-foreground/60">·</span>
               <span className="tabular-nums">{stages.length}</span>
             </p>

@@ -18,7 +18,7 @@ function field(key: string, required: boolean): CredentialFieldManifest {
   return {
     key,
     kind: key === "baseUrl" ? "url" : "secret",
-    label: { en: key, "pt-BR": key, es: key, fr: key, sq: key },
+    label: { en: key, "pt-BR": key, es: key, fr: key, sq: key, uk: key },
     required,
     header: `X-${key}`,
     legacyHeaders: [],

@@ -1,4 +1,3 @@
-import { ElectronAPI } from '@electron-toolkit/preload'
 import type { ApiLogEntry } from '../main/api-server/types'
 import type {
   AvailableRelease,
@@ -49,9 +48,22 @@ export interface SplashControlsApi {
   readonly version: string
 }
 
+export interface NotificationsApi {
+  /** Resolves false when the OS cannot raise notifications at all. */
+  show: (payload: {
+    title: string
+    body: string
+    label?: string
+    stage?: string
+  }) => Promise<boolean>
+  isWindowFocused: () => Promise<boolean>
+  onActivated: (
+    cb: (target: { label: string; stage: string }) => void,
+  ) => () => void
+}
+
 declare global {
   interface Window {
-    electron: ElectronAPI
     api: {
       onApiLog: (callback: (entry: ApiLogEntry) => void) => () => void
       isApiDebugMode: () => Promise<boolean>
@@ -64,6 +76,7 @@ declare global {
       version: string
       windowControls: WindowControlsApi
       updates: UpdatesApi
+      notifications: NotificationsApi
     }
     splashControls?: SplashControlsApi
   }

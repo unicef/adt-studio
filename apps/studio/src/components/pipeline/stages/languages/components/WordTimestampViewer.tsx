@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react"
-import { ChevronDown, ChevronRight, ChevronUp, Loader2, Save, Type, X } from "lucide-react"
 import { useLingui } from "@lingui/react/macro"
-import type { WordTimestamp, WordTimestampEntry } from "@/api/client"
+import { ChevronDown, ChevronRight, ChevronUp, Loader2, Save, Type, X } from "lucide-react"
+import { useFloatingSave } from "../../../components/floating-save"
 import { cn } from "@/lib/utils"
+import type { WordTimestamp, WordTimestampEntry, WordTimestampEditGuard, WordTimestampSaveResponse } from "@/api/client"
 
 /** Editable timecode field with visible up/down clicker arrows, increments by 0.1.
  * Clamps to [min, max]. Flashes red briefly when the user attempts to push past
@@ -58,7 +59,13 @@ function TimecodeInput({
         type="text"
         inputMode="decimal"
         value={display}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => {
+          const next = e.target.value;
+          setDraft(next);
+          // Track valid edits immediately, including while a previous save is
+          // pending; blur alone is too late to protect a successor draft.
+          if (next.trim() && Number.isFinite(Number(next))) tryChange(Number(next));
+        }}
         onBlur={() => {
           if (draft != null) {
             const v = parseFloat(draft);
@@ -104,7 +111,9 @@ function TimecodeInput({
 
 /** Collapsible timestamp detail view — collapsed by default, expandable multi-column table. */
 export function WordTimestampViewer({
+  bookLabel,
   timestamps,
+  onEditingChange,
   onSave,
   isSaving,
   columns = 2,
@@ -112,8 +121,10 @@ export function WordTimestampViewer({
   disabled = false,
   defaultExpanded = false,
 }: {
+  bookLabel: string;
   timestamps: WordTimestampEntry;
-  onSave?: (words: WordTimestamp[], duration: number) => void;
+  onEditingChange?: (id: string, language: string, editing: boolean) => void;
+  onSave?: (words: WordTimestamp[], duration: number, guard: WordTimestampEditGuard) => Promise<WordTimestampSaveResponse>;
   isSaving?: boolean;
   columns?: number;
   accent?: string;
@@ -124,16 +135,37 @@ export function WordTimestampViewer({
   const { t } = useLingui();
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [editWords, setEditWords] = useState<WordTimestamp[] | null>(null);
+  const draftRef = useRef(editWords);
+  const baseline = useRef<WordTimestampEditGuard>(editGuard(timestamps));
+  const saving = useRef(false);
+  const mounted = useRef(false);
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const words = editWords ?? timestamps.words;
   const dirty = editWords != null;
+  const draftId = `timings:${timestamps.voiceSlot ?? "primary"}:${timestamps.textId}`;
+  useEffect(() => {
+    onEditingChange?.(draftId, timestamps.language, dirty || pending);
+    return () => onEditingChange?.(draftId, timestamps.language, false);
+  }, [draftId, timestamps.language, dirty, pending, onEditingChange]);
+  const discard = () => {
+    if (saving.current || isSaving) return;
+    draftRef.current = null;
+    setEditWords(null);
+    setSaveError(null);
+  };
 
   const handleExpand = () => {
     setExpanded(!expanded);
-    setEditWords(null);
   };
 
   const updateWord = (index: number, field: "start" | "end", value: number) => {
+    if (!editWords) baseline.current = editGuard(timestamps);
     const base = editWords ?? [...timestamps.words];
     const current = base[index];
     // Clamp to keep boundaries non-overlapping: start ≥ prev.end and ≤ own end;
@@ -153,15 +185,47 @@ export function WordTimestampViewer({
     const updated = base.map((w, i) =>
       i === index ? { ...w, [field]: clamped } : w,
     );
+    draftRef.current = updated;
+    onEditingChange?.(draftId, timestamps.language, true);
     setEditWords(updated);
   };
 
-  const handleSave = () => {
-    if (!editWords || !onSave) return;
-    const maxEnd = editWords.reduce((max, w) => Math.max(max, w.end), 0);
-    onSave(editWords, maxEnd);
-    setEditWords(null);
+  const handleSave = async (forNavigation = false) => {
+    if (saving.current || isSaving) {
+      if (forNavigation) throw new Error(t`A save is still in progress. Wait for it to finish before leaving.`);
+      return;
+    }
+    if (!draftRef.current || !onSave) return;
+    const submitted = draftRef.current;
+    const maxEnd = submitted.reduce((max, w) => Math.max(max, w.end), 0);
+    saving.current = true;
+    setPending(true);
+    try {
+      const receipt = await onSave(submitted, maxEnd, baseline.current);
+      if (!mounted.current) return;
+      baseline.current = editGuard(receipt.entry);
+      if (draftRef.current === submitted) {
+        draftRef.current = null;
+        setEditWords(null);
+      }
+      setSaveError(null);
+    } catch (error) {
+      if (mounted.current) setSaveError(error instanceof Error ? error.message : String(error));
+      if (forNavigation) throw error;
+    } finally {
+      saving.current = false;
+      if (mounted.current) setPending(false);
+    }
+    if (forNavigation && mounted.current && draftRef.current) {
+      throw new Error(t`Newer edits are still unsaved. Save them before leaving.`);
+    }
   };
+
+  useFloatingSave({
+    id: `${bookLabel}:${timestamps.language}:${draftId}`,
+    dirty, saving: pending || !!isSaving, stage: "speech", label: t`Timestamps`,
+    onSave: () => handleSave(), onSaveStay: () => handleSave(true), onDiscard: discard,
+  });
 
   // Split words into column chunks for multi-column layout
   const rowCount = Math.ceil(words.length / columns);
@@ -178,6 +242,7 @@ export function WordTimestampViewer({
 
   return (
     <div className="mt-1.5" style={accent ? { ["--timing-accent" as string]: accent } : undefined}>
+      {saveError && <p role="alert" className="text-xs text-red-700">{saveError}</p>}
       {/* Collapsed summary row */}
       <button
         type="button"
@@ -262,7 +327,8 @@ export function WordTimestampViewer({
             <div className="flex items-center justify-end gap-1.5 px-2 py-1.5 border-t bg-muted/30">
               <button
                 type="button"
-                onClick={() => setEditWords(null)}
+                onClick={discard}
+                disabled={pending || isSaving}
                 className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
               >
                 <X className="h-3 w-3" />
@@ -270,8 +336,8 @@ export function WordTimestampViewer({
               </button>
               <button
                 type="button"
-                onClick={handleSave}
-                disabled={isSaving}
+                onClick={() => { void handleSave(); }}
+                disabled={pending || isSaving}
                 className={cn(
                   "flex items-center gap-1 font-medium transition-colors cursor-pointer disabled:opacity-40",
                   accent
@@ -280,7 +346,7 @@ export function WordTimestampViewer({
                 )}
                 style={accent ? { backgroundColor: accent } : undefined}
               >
-                {isSaving ? (
+                {pending || isSaving ? (
                   <Loader2 className="h-3 w-3 animate-spin" />
                 ) : (
                   <Save className="h-3 w-3" />
@@ -293,4 +359,8 @@ export function WordTimestampViewer({
       )}
     </div>
   );
+}
+
+function editGuard(entry: WordTimestampEntry): WordTimestampEditGuard {
+  return { baseVersion: entry.version, audioHash: entry.audioHash || undefined, audioIdentity: entry.audioIdentity };
 }

@@ -1,4 +1,6 @@
+import { OutputMetadata } from "./output-freshness.js"
 import { z } from "zod"
+import { ReasoningEffort } from "./llm-inference.js"
 
 export const CoreTtsTransformationKind = z.enum([
   "latex-to-speech",
@@ -28,11 +30,12 @@ export const CoreTtsGenerationMetadata = z.object({
 export type CoreTtsGenerationMetadata = z.infer<typeof CoreTtsGenerationMetadata>
 
 /**
- * Display text paired with independently editable provider text. Failed LaTeX
- * conversions intentionally carry no speech text, so raw notation cannot be
- * sent silently to a provider.
+ * Display text paired with independently editable provider text. Failed or
+ * unavailable generated preparation may declare display-text fallback with an
+ * inspectable reason; it never claims successful normalization.
  */
 export const CoreTtsCatalogEntry = z.object({
+  ...OutputMetadata.shape,
   id: z.string(),
   displayText: z.string(),
   speechText: z.string().nullable(),
@@ -40,6 +43,7 @@ export const CoreTtsCatalogEntry = z.object({
   transformations: z.array(CoreTtsTransformationKind),
   status: CoreTtsEntryStatus,
   failureReason: z.string().optional(),
+  fallbackReason: z.enum(["failed", "missing", "outdated"]).optional(),
   generation: CoreTtsGenerationMetadata,
 })
 export type CoreTtsCatalogEntry = z.infer<typeof CoreTtsCatalogEntry>
@@ -55,6 +59,7 @@ export const CoreTtsConfig = z.object({
   model: z.string().optional(),
   prompt: z.string().optional(),
   max_retries: z.number().int().min(0).optional(),
+  reasoning_effort: ReasoningEffort.optional(),
   batch_size: z.number().int().min(1).max(200).optional(),
   latex_to_speech: z.boolean().optional(),
   language_normalization: z.boolean().optional(),

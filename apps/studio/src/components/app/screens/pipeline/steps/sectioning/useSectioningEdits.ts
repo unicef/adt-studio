@@ -4,7 +4,7 @@ import { useLingui } from "@lingui/react/macro"
 import { Copy, Merge, Save, Scissors, Trash2 } from "lucide-react"
 import { pageQueryOptions } from "@/hooks/use-pages"
 import type { PageSectioningOutput, PageSectioningSection, StageName } from "@adt/types"
-import { api, type PageDetail } from "@/api/client"
+import { api, ApiError, type PageDetail } from "@/api/client"
 import { invalidateStoryboardDependents } from "@/hooks/use-page-mutations"
 import { useDownstreamWithOutput } from "@/hooks/use-downstream-with-output"
 import { usePendingChanges } from "@/components/pipeline/components/change-summary"
@@ -124,7 +124,16 @@ export function useSectioningEdits(
   const [structuralBusy, setStructuralBusy] = useState(false)
   const [pendingOp, setPendingOp] = useState<SectioningPendingOp | null>(null)
   // Page view: the versions before the last split / join, for Undo.
-  const [lastStructuralState, setLastStructuralState] = useState<{ at: number; kind: "split" | "join"; sectioning: number; rendering: number | null } | null>(null)
+  // `after*` are the versions the change produced: Undo's restore is guarded on them, so it never rolls back a newer
+  // change someone else made since.
+  const [lastStructuralState, setLastStructuralState] = useState<{
+    at: number
+    kind: "split" | "join"
+    sectioning: number
+    rendering: number | null
+    afterSectioning: number
+    afterRendering: number | null
+  } | null>(null)
   // Results view a/b (auto-save): the sections before the last saved change, for Undo.
   const [lastSnapshot, setLastSnapshot] = useState<{ at: number; before: PageSectioningSection[] } | null>(null)
   // Page view: a change that failed to save, kept so "Try again" can send it once more (the parts show the saved state).
@@ -143,12 +152,34 @@ export function useSectioningEdits(
   // would otherwise defeat `requestSave`'s memoization.
   const hasDownstream = downstreamAffected.length > 0
 
+  // Edit guard (develop's `baseVersion`): the server rejects a write whose base is not its current
+  // `page-sectioning` version (409), so a change made against stale parts never overwrites newer ones.
+  // `?? 0` is the server's own value for "no version yet" (`assertEditVersion`). Structural ops are guarded on
+  // the version of the parts on screen; field edits on the version they were made against, captured when the
+  // first one is made (never from a later refetch, which would make the guard pass over a newer write).
+  const displayedVersionRef = useRef(page.versions.sectioning ?? 0)
+  displayedVersionRef.current = page.versions.sectioning ?? 0
+  const editBaseRef = useRef<number | null>(null)
+  const captureEditBase = useCallback(() => {
+    if (editBaseRef.current === null) editBaseRef.current = displayedVersionRef.current
+  }, [])
+  // A rejected save (409): show the page as the book has it now, and let the next save start from that version.
+  const onEditConflict = useCallback(
+    (err: unknown) => {
+      if (!(err instanceof ApiError) || err.status !== 409) return
+      editBaseRef.current = null
+      void queryClient.invalidateQueries({ queryKey: ["books", label, "pages", pageId] })
+    },
+    [queryClient, label, pageId],
+  )
+
   // Reset pending edits when navigating to a different page — during render so
   // `dirty` is already false on the very first render of the new page, keeping
   // the floating-save entry from re-registering the previous page's edits.
   const [pendingPageId, setPendingPageId] = useState(pageId)
   if (pendingPageId !== pageId) {
     setPendingPageId(pageId)
+    editBaseRef.current = null
     setPendingBySectionId({})
     setSaveError(null)
     setPendingOp(null)
@@ -178,13 +209,15 @@ export function useSectioningEdits(
       if (changeOptions?.now) immediate.current = true
       question.current = changeOptions?.question ?? null
       if (drafting) setDraftHistory((history) => [...history, pendingBySectionId])
+      captureEditBase()
       setPendingBySectionId((prev) => ({ ...prev, ...Object.fromEntries(list.map((section) => [section.sectionId, section])) }))
     },
-    [drafting, pendingBySectionId],
+    [drafting, pendingBySectionId, captureEditBase],
   )
 
   const handleDiscard = useCallback(() => {
     question.current = null
+    editBaseRef.current = null
     setPendingBySectionId({})
     setSaveError(null)
     setDraftHistory([])
@@ -200,12 +233,24 @@ export function useSectioningEdits(
       try {
         const payload: PageSectioningOutput = { reasoning, sections: mergedSections }
         const before = sectionsFromServer
-        await api.updateSectioning(label, pageId, payload)
+        const saved = await api.updateSectioning(label, pageId, {
+          ...payload,
+          baseVersion: editBaseRef.current ?? displayedVersionRef.current,
+        })
         question.current = null
-        // The page shows the saved parts at once: without this, the stale copy would show the old parts until the
-        // refetch lands (a decided card flickered back to open for a frame).
+        editBaseRef.current = null
+        // The page shows the saved parts (and their new version, the next change's guard) at once: without this, the
+        // stale copy would show the old parts until the refetch lands (a decided card flickered back to open for a
+        // frame), and a change made before it lands would be rejected as stale.
+        displayedVersionRef.current = saved.version
         queryClient.setQueryData(pageQueryOptions(label, pageId).queryKey, (old) =>
-          old && old.sectioningTree ? { ...old, sectioningTree: { ...old.sectioningTree, sections: mergedSections } } : old,
+          old && old.sectioningTree
+            ? {
+                ...old,
+                sectioningTree: { ...old.sectioningTree, sections: mergedSections },
+                versions: { ...old.versions, sectioning: saved.version },
+              }
+            : old,
         )
         setPendingBySectionId({})
         setDraftHistory([])
@@ -217,10 +262,12 @@ export function useSectioningEdits(
         invalidateStoryboardDependents(queryClient, label)
       } catch (err) {
         setSaveError(err instanceof Error ? err.message : t`Save failed`)
+        onEditConflict(err)
         // Page view (saves on its own): the parts go back to the saved state and the change is kept for "Try again",
         // so nothing on screen claims a change the book does not have. Waiting changes (mode "apply") stay.
         if (autoSave && !drafting) {
           setFailedPending(pendingBySectionId)
+          editBaseRef.current = null
           setPendingBySectionId({})
         }
         // Rethrow so "Save & leave" does not navigate away after a failed save.
@@ -240,7 +287,7 @@ export function useSectioningEdits(
       },
     )
     return savePromise
-  }, [dirty, reasoning, mergedSections, sectionsFromServer, label, pageId, queryClient, t, autoSave, drafting, pendingBySectionId])
+  }, [dirty, reasoning, mergedSections, sectionsFromServer, label, pageId, queryClient, t, autoSave, drafting, pendingBySectionId, onEditConflict])
 
   // Saving resets the storyboard chain, so confirm first when completed
   // downstream stages would be lost — cancelling leaves the edits pending.
@@ -292,6 +339,7 @@ export function useSectioningEdits(
       setSaveError(null)
       try {
         const otherPageId = await op()
+        editBaseRef.current = null
         setPendingBySectionId({})
         await queryClient.invalidateQueries({ queryKey: ["books", label, "pages", pageId] })
         // Section ops migrate the index-keyed editable-activities map too.
@@ -304,17 +352,18 @@ export function useSectioningEdits(
         invalidateStoryboardDependents(queryClient, label)
       } catch (err) {
         setSaveError(err instanceof Error ? err.message : t`Operation failed`)
+        onEditConflict(err)
       } finally {
         setStructuralBusy(false)
       }
     },
-    [saving, structuralBusy, queryClient, label, pageId, t],
+    [saving, structuralBusy, queryClient, label, pageId, t, onEditConflict],
   )
 
   const mergeSection = useCallback(
     (sectionIndex: number, direction: "prev" | "next") =>
       void runStructural(async () => {
-        await api.mergeSection(label, pageId, sectionIndex, direction)
+        await api.mergeSection(label, pageId, sectionIndex, direction, false, displayedVersionRef.current)
         return null
       }),
     [runStructural, label, pageId],
@@ -323,7 +372,8 @@ export function useSectioningEdits(
   const mergeSectionCrossPage = useCallback(
     (sectionIndex: number, direction: "prev" | "next") =>
       void runStructural(async () => {
-        const result = await api.mergeSectionCrossPage(label, pageId, sectionIndex, direction)
+        // The adjacent page's guard is read by the client right before the move (`mergeSectionCrossPage`).
+        const result = await api.mergeSectionCrossPage(label, pageId, sectionIndex, direction, displayedVersionRef.current)
         return result.targetPageId
       }),
     [runStructural, label, pageId],
@@ -345,7 +395,7 @@ export function useSectioningEdits(
   const splitSection = useCallback(
     (sectionIndex: number, at: { beforeNodeIndex: number } | { beforeNodeId: string }) =>
       void runStructural(async () => {
-        await api.splitSection(label, pageId, sectionIndex, at)
+        await api.splitSection(label, pageId, sectionIndex, at, displayedVersionRef.current)
         return null
       }),
     [runStructural, label, pageId],
@@ -353,7 +403,7 @@ export function useSectioningEdits(
   const cloneSection = useCallback(
     (sectionIndex: number) =>
       void runStructural(async () => {
-        await api.cloneSection(label, pageId, sectionIndex)
+        await api.cloneSection(label, pageId, sectionIndex, displayedVersionRef.current)
         return null
       }),
     [runStructural, label, pageId],
@@ -361,7 +411,7 @@ export function useSectioningEdits(
   const deleteSection = useCallback(
     (sectionIndex: number) =>
       void runStructural(async () => {
-        await api.deleteSection(label, pageId, sectionIndex)
+        await api.deleteSection(label, pageId, sectionIndex, displayedVersionRef.current)
         return null
       }),
     [runStructural, label, pageId],
@@ -378,7 +428,7 @@ export function useSectioningEdits(
         colorClass: "bg-sky-600 hover:bg-sky-700",
         run: () =>
           void runStructural(async () => {
-            await api.splitSection(label, pageId, sectionIndex, at)
+            await api.splitSection(label, pageId, sectionIndex, at, displayedVersionRef.current)
             return null
           }),
       })
@@ -397,7 +447,7 @@ export function useSectioningEdits(
         colorClass: "bg-sky-600 hover:bg-sky-700",
         run: () =>
           void runStructural(async () => {
-            await api.cloneSection(label, pageId, sectionIndex)
+            await api.cloneSection(label, pageId, sectionIndex, displayedVersionRef.current)
             return null
           }),
       })
@@ -415,7 +465,7 @@ export function useSectioningEdits(
         colorClass: "bg-destructive hover:bg-destructive/90",
         run: () =>
           void runStructural(async () => {
-            await api.deleteSection(label, pageId, sectionIndex)
+            await api.deleteSection(label, pageId, sectionIndex, displayedVersionRef.current)
             return null
           }),
       }),
@@ -424,13 +474,19 @@ export function useSectioningEdits(
 
   /** Runs a structural op with Undo: the versions it replaces are read from the server right before it. */
   const runUndoable = useCallback(
-    (kind: "split" | "join", op: (before: PageDetail) => Promise<{ renderingVersion: number | null }>, words?: { title: string; confirmLabel: string }) => {
+    (
+      kind: "split" | "join",
+      op: (before: PageDetail, baseVersion: number) => Promise<{ sectioningVersion: number; renderingVersion: number | null }>,
+      words?: { title: string; confirmLabel: string },
+    ) => {
       if (saving || structuralBusy) return
       const go = () =>
         void runStructural(async () => {
           if (dirty) await performSave()
+          // The parts on screen (after the save above) are what the split / join points at: guard on their version.
+          const baseVersion = displayedVersionRef.current
           const before = await queryClient.fetchQuery({ ...pageQueryOptions(label, pageId), staleTime: 0 })
-          const result = await op(before)
+          const result = await op(before, baseVersion)
           setLastSnapshot(null)
           if (before.versions.sectioning != null)
             setLastStructuralState({
@@ -438,6 +494,8 @@ export function useSectioningEdits(
               kind,
               sectioning: before.versions.sectioning,
               rendering: result.renderingVersion != null ? before.versions.rendering : null,
+              afterSectioning: result.sectioningVersion,
+              afterRendering: result.renderingVersion,
             })
           return null
         })
@@ -468,8 +526,8 @@ export function useSectioningEdits(
     ) =>
       runUndoable(
         "split",
-        async (before) => {
-          const result = await api.splitSection(label, pageId, sectionIndex, at)
+        async (before, baseVersion) => {
+          const result = await api.splitSection(label, pageId, sectionIndex, at, baseVersion)
           if (!then) return result
           // The second half's kind / in-out is a second write: if it fails, the split is taken back too, so the step
           // is all or nothing (SF06).
@@ -479,13 +537,19 @@ export function useSectioningEdits(
             const second = sections[result.splitSectionIndex]
             if (!second) return result
             sections[result.splitSectionIndex] = { ...second, ...(then.sectionType ? { sectionType: then.sectionType } : {}), ...(then.isPruned !== undefined ? { isPruned: then.isPruned } : {}) }
-            await api.updateSectioning(label, pageId, { reasoning: fresh.sectioningTree?.reasoning ?? "", sections })
+            // Guarded on the version the split just wrote: a write in between rejects this and takes the split back.
+            const saved = await api.updateSectioning(label, pageId, {
+              reasoning: fresh.sectioningTree?.reasoning ?? "",
+              sections,
+              baseVersion: result.sectioningVersion,
+            })
+            return { ...result, sectioningVersion: saved.version }
           } catch (err) {
-            if (before.versions.sectioning != null) await api.restoreVersion(label, "page-sectioning", pageId, before.versions.sectioning).catch(() => {})
-            if (result.renderingVersion != null && before.versions.rendering != null) await api.restoreVersion(label, "web-rendering", pageId, before.versions.rendering).catch(() => {})
+            // Each take-back is guarded on the version the split wrote, so it never rolls back someone else's newer write.
+            if (before.versions.sectioning != null) await api.restoreVersion(label, "page-sectioning", pageId, before.versions.sectioning, result.sectioningVersion).catch(() => {})
+            if (result.renderingVersion != null && before.versions.rendering != null) await api.restoreVersion(label, "web-rendering", pageId, before.versions.rendering, result.renderingVersion).catch(() => {})
             throw err
           }
-          return result
         },
         words,
       ),
@@ -494,7 +558,7 @@ export function useSectioningEdits(
 
   const joinNow = useCallback(
     (sectionIndex: number, direction: "prev" | "next", words?: { title: string; confirmLabel: string }) =>
-      runUndoable("join", () => api.mergeSection(label, pageId, sectionIndex, direction), words),
+      runUndoable("join", (_before, baseVersion) => api.mergeSection(label, pageId, sectionIndex, direction, false, baseVersion), words),
     [runUndoable, label, pageId],
   )
 
@@ -514,8 +578,9 @@ export function useSectioningEdits(
               const before = lastStructuralState
               setLastStructuralState(null)
               void runStructuralRef.current(async () => {
-                await api.restoreVersion(label, "page-sectioning", pageId, before.sectioning)
-                if (before.rendering != null) await api.restoreVersion(label, "web-rendering", pageId, before.rendering)
+                await api.restoreVersion(label, "page-sectioning", pageId, before.sectioning, before.afterSectioning)
+                if (before.rendering != null && before.afterRendering != null)
+                  await api.restoreVersion(label, "web-rendering", pageId, before.rendering, before.afterRendering)
                 return null
               })
             },
@@ -535,12 +600,13 @@ export function useSectioningEdits(
       // Try the failed change once more: it was already confirmed.
       skipConfirm.current = true
       immediate.current = true
+      captureEditBase()
       setPendingBySectionId(failedPending)
       setFailedPending(null)
       return
     }
     void performSave().catch(() => {})
-  }, [failedPending, performSave])
+  }, [failedPending, performSave, captureEditBase])
   const dismissError = useCallback(() => {
     setSaveError(null)
     setFailedPending(null)
@@ -552,7 +618,9 @@ export function useSectioningEdits(
             count: Object.keys(pendingBySectionId).length,
             apply: () => void performSave().catch(() => {}),
             undo: () => {
-              setPendingBySectionId(draftHistory[draftHistory.length - 1] ?? {})
+              const previous = draftHistory[draftHistory.length - 1] ?? {}
+              if (Object.keys(previous).length === 0) editBaseRef.current = null
+              setPendingBySectionId(previous)
               setDraftHistory(draftHistory.slice(0, -1))
             },
           }
@@ -616,11 +684,12 @@ export function useSectioningEdits(
             undo: (undoQuestion?: string) => {
               setLastSnapshot(null)
               question.current = undoQuestion ?? null
+              captureEditBase()
               setPendingBySectionId(Object.fromEntries(lastSnapshot.before.map((section) => [section.sectionId, section])))
             },
           }
         : null,
-    [lastSnapshot],
+    [lastSnapshot, captureEditBase],
   )
 
   useFloatingSave({

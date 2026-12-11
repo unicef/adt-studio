@@ -2,7 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, ty
 import { RefreshCw, Volume2, WandSparkles } from "lucide-react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { getAudioUrl, type WordTimestamp } from "@/api/client"
+import { getAudioUrl, type WordTimestamp, type WordTimestampEditGuard, type WordTimestampSaveResponse } from "@/api/client"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { isEasyReadEntry } from "@/components/pipeline/stages/languages/lib/catalog-entries"
 import { WordTimestampViewer } from "@/components/pipeline/stages/languages/components/WordTimestampViewer"
@@ -44,7 +44,7 @@ export interface ReadAloudPageByPageProps {
   busy: SpeechBusyIds
   again: { run: () => void; canRun: boolean; reason?: string | null }
   onUpload: (textId: string, file: File) => void
-  onSaveTimestamps: (textId: string, words: WordTimestamp[], duration: number) => void
+  onSaveTimestamps: (textId: string, words: WordTimestamp[], duration: number, guard: WordTimestampEditGuard) => Promise<WordTimestampSaveResponse>
   versionPicker: ReactNode
   dialogs: ReactNode
 }
@@ -413,8 +413,10 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
                 </DialogHeader>
                 {timing && timingFor && (
                   <WordTimestampViewer
+                    key={`${label}:${language}:${timing.voiceSlot ?? "primary"}:${timingFor}`}
+                    bookLabel={label}
                     timestamps={timing}
-                    onSave={(words, duration) => onSaveTimestamps(timingFor, words, duration)}
+                    onSave={(words, duration, guard) => onSaveTimestamps(timingFor, words, duration, guard)}
                     isSaving={busy.savingTimestamps === timingFor}
                     columns={4}
                     accent={plugin.hex}

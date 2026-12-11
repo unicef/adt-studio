@@ -1,5 +1,13 @@
+import { useBookRun } from "@/hooks/use-book-run"
+import { StoryboardSourceNotice } from "../components/StoryboardSourceNotice"
 import { useState, useEffect, useRef, useCallback, useMemo } from "react"
-import type { AccessibilityFinding } from "@adt/types"
+import { usePreviewBridge } from "@/hooks/use-preview-bridge"
+import {
+  PREVIEW_HIGHLIGHT_SEVERITIES,
+  type AccessibilityFinding,
+  type PreviewBridgePage,
+  type PreviewHighlightSeverity,
+} from "@adt/types"
 import { Trans } from "@lingui/react/macro"
 import { useLingui } from "@lingui/react"
 import { toastPackagingWarnings } from "@/lib/packaging-warnings"
@@ -13,7 +21,7 @@ import { useDebugPanelState } from "@/components/debug/debug-panel-state"
 import { useAccessibilityAssessment } from "@/hooks/use-debug"
 import { usePackageAdtStatus } from "@/hooks/use-books"
 import { useReviewerValidationCatalog } from "@/hooks/use-reviewer-validation"
-import { useBookRun } from "@/hooks/use-book-run"
+import { usePages } from "@/hooks/use-pages"
 import { useBookTasks } from "@/hooks/use-book-tasks"
 import {
   findAccessibilityPage,
@@ -30,19 +38,15 @@ import { ViewportToggle } from "./storyboard/components/style-editor/ViewportTog
 import { IPhoneFrame } from "./storyboard/components/style-editor/device-frames/iphone-frame"
 import { IPadFrame } from "./storyboard/components/style-editor/device-frames/ipad-frame"
 
-const HIGHLIGHT_STYLE_ID = "adt-preview-a11y-highlights"
-const HIGHLIGHT_ATTR = "data-adt-a11y-hover"
-const HIGHLIGHT_SEVERITY_ATTR = "data-adt-a11y-hover-severity"
-const HIGHLIGHT_PAGE_ATTR = "data-adt-a11y-hover-page"
-
 export function PreviewView({ bookLabel }: { bookLabel: string }) {
   const { i18n } = useLingui()
+  const { sourceUpdateStages = [] } = useBookRun()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const search = useSearch({ strict: false }) as { previewHref?: string }
-  const { stageState, isStatusLoading } = useBookRun()
+  const { data: pages, isLoading: pagesLoading } = usePages(bookLabel)
   const { isTaskRunning, getTask } = useBookTasks(bookLabel)
-  const storyboardDone = stageState("storyboard") === "done"
+  const hasRendering = (pages ?? []).some((page) => page.hasRendering)
   const { allPruned, isLoading: prunedLoading } = useAllPagesPruned(bookLabel)
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const wrapperRef = useRef<HTMLDivElement>(null)
@@ -54,9 +58,11 @@ export function PreviewView({ bookLabel }: { bookLabel: string }) {
   const [isSubmittingPackage, setIsSubmittingPackage] = useState(false)
   const [pendingTaskId, setPendingTaskId] = useState<string | null>(null)
   const [pendingVersion, setPendingVersion] = useState<string | null>(null)
+  const [awaitingAssessment, setAwaitingAssessment] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [ready, setReady] = useState(false)
   const [version, setVersion] = useState("0")
+  const [resumeHref, setResumeHref] = useState<string | null>(null)
   const [currentPreviewPage, setCurrentPreviewPage] = useState<{
     sectionId: string | null
     href: string | null
@@ -97,52 +103,24 @@ export function PreviewView({ bookLabel }: { bookLabel: string }) {
     }
   }, [currentPreviewPage, matchedPage])
 
-  const highlightFindingTargets = useCallback((finding: AccessibilityFinding | null) => {
-    const doc = iframeRef.current?.contentDocument
-    if (!doc) return
-    clearHighlight(doc)
-    if (!finding) return
-    const targets = finding.nodes.flatMap((node) => node.target)
-    if (targets.length === 0) return
-    ensureHighlightStyles(doc)
-    const severity = getHighlightSeverity(finding.impact)
-    for (const selector of targets) {
-      const elements = querySelectorAllSafe(doc, selector)
-      const hasRootMatch = selector.trim().toLowerCase() === "html" || elements.some((el) => el === doc.documentElement)
-      if (hasRootMatch) {
-        setPageHighlight(doc, severity)
-      }
-      for (const el of elements) {
-        el.setAttribute(HIGHLIGHT_ATTR, "true")
-        el.setAttribute(HIGHLIGHT_SEVERITY_ATTR, severity)
-      }
-    }
+  const handlePreviewPage = useCallback((page: PreviewBridgePage) => {
+    setCurrentPreviewPage({ ...page, href: normalizeAccessibilityHref(page.href) })
   }, [])
 
-  const syncCurrentPreviewPage = useCallback(() => {
-    const iframe = iframeRef.current
-    if (!iframe?.contentWindow || !iframe.contentDocument) {
+  const previewSrc = `${getAdtUrl(bookLabel)}/v-${version}/${resumeHref ?? ""}`
+  const { highlight: highlightPreview, navigate: navigatePreviewToHref } =
+    usePreviewBridge(iframeRef, previewSrc, handlePreviewPage)
+
+  const highlightFindingTargets = useCallback((finding: AccessibilityFinding | null) => {
+    if (!finding) {
+      highlightPreview([], "unknown")
       return
     }
-
-    try {
-      const sectionId = iframe.contentDocument
-        .querySelector('meta[name="title-id"]')
-        ?.getAttribute("content") ?? null
-      const href = normalizeAccessibilityHref(iframe.contentWindow.location.pathname)
-      const title = iframe.contentDocument.title || null
-      const hasImages = iframe.contentDocument.querySelectorAll("img").length > 0
-      const hasActivity = iframe.contentDocument.querySelector('[data-section-type^="activity_"]') !== null
-      const signLanguageEnabled =
-        iframe.contentDocument.querySelector("#sl-quick-toggle-button, #sign-language-video") !== null
-
-      setCurrentPreviewPage({ sectionId, href, title, hasImages, hasActivity, signLanguageEnabled })
-    } catch {
-      setCurrentPreviewPage({ sectionId: null, href: null, title: null, hasImages: false, hasActivity: false, signLanguageEnabled: false })
-    }
-  }, [])
+    highlightPreview(finding.nodes.flatMap((node) => node.target), getHighlightSeverity(finding.impact))
+  }, [highlightPreview])
 
   const packaging = !ready && (isSubmittingPackage || isTaskRunning("package-adt"))
+  const assessmentPending = awaitingAssessment || isTaskRunning("package-adt")
 
   useEffect(() => {
     if (!pendingTaskId) return
@@ -160,6 +138,7 @@ export function PreviewView({ bookLabel }: { bookLabel: string }) {
       ]).then(() => {
         setVersion(readPackageVersion(task.result) ?? createPreviewVersion())
         setReady(true)
+        setAwaitingAssessment(false)
         // Packaging skips rendered sections it cannot resolve a sectionId for.
         // The bundle is short but the task still succeeds, so without this the
         // omission is invisible.
@@ -169,6 +148,7 @@ export function PreviewView({ bookLabel }: { bookLabel: string }) {
       setPendingTaskId(null)
       setPendingVersion(null)
       setIsSubmittingPackage(false)
+      setAwaitingAssessment(false)
       if (!ready) {
         setError(task.error ?? "Packaging failed")
       }
@@ -189,7 +169,9 @@ export function PreviewView({ bookLabel }: { bookLabel: string }) {
     setPendingVersion(null)
     setError(null)
     setReady(false)
+    setAwaitingAssessment(true)
     setCurrentPreviewPage({ sectionId: null, href: null, title: null, hasImages: false, hasActivity: false, signLanguageEnabled: false })
+    setResumeHref(null)
     let taskId: string | undefined
     try {
       const result = await api.packageAdt(bookLabel)
@@ -208,6 +190,7 @@ export function PreviewView({ bookLabel }: { bookLabel: string }) {
         ])
         setVersion(result.version ?? createPreviewVersion())
         setReady(true)
+        setAwaitingAssessment(false)
         // A cache hit replays the warnings of the build that produced the
         // bundle on disk, so this branch omits exactly as much as the task one.
         toastPackagingWarnings(result, i18n)
@@ -215,39 +198,23 @@ export function PreviewView({ bookLabel }: { bookLabel: string }) {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Packaging failed")
       setIsSubmittingPackage(false)
+      setAwaitingAssessment(false)
     }
   }, [bookLabel, queryClient, i18n])
 
   // Only trigger packaging when storyboard is done
   useEffect(() => {
-    if (!storyboardDone || ranRef.current) return
+    if (!hasRendering || ranRef.current) return
     ranRef.current = true
     runPackage()
-  }, [runPackage, storyboardDone])
+  }, [runPackage, hasRendering])
 
   useEffect(() => {
-    if (!storyboardDone) return
+    if (!hasRendering) return
     const handler = () => { runPackage() }
     window.addEventListener("adt:repackage", handler)
     return () => window.removeEventListener("adt:repackage", handler)
-  }, [runPackage, storyboardDone])
-
-  const navigatePreviewToHref = useCallback((href: string) => {
-    const iframe = iframeRef.current
-    const iframeWindow = iframe?.contentWindow
-    if (!iframeWindow) {
-      return
-    }
-
-    const normalizedHref = href.replace(/^\/+/, "")
-    const currentHref = iframeWindow.location.href
-    const fallbackBase = typeof window === "undefined"
-      ? `${getAdtUrl(bookLabel)}/v-${version}/`
-      : new URL(`${getAdtUrl(bookLabel)}/v-${version}/`, window.location.origin).toString()
-    const baseHref = currentHref && currentHref !== "about:blank" ? currentHref : fallbackBase
-    const nextUrl = new URL(normalizedHref, baseHref)
-    iframeWindow.location.href = nextUrl.toString()
-  }, [bookLabel, version])
+  }, [runPackage, hasRendering])
 
   useEffect(() => {
     if (!ready || !search.previewHref) {
@@ -255,6 +222,10 @@ export function PreviewView({ bookLabel }: { bookLabel: string }) {
     }
 
     const currentHref = currentPreviewPage.href
+    if (!currentHref) {
+      return
+    }
+
     const normalizedTarget = normalizeAccessibilityHref(search.previewHref)
     if (currentHref !== normalizedTarget) {
       navigatePreviewToHref(search.previewHref)
@@ -279,11 +250,17 @@ export function PreviewView({ bookLabel }: { bookLabel: string }) {
     return () => ro.disconnect()
   }, [ready, deviceView])
 
-  if (isStatusLoading || prunedLoading) {
+  const changeDeviceView = (next: typeof deviceView) => {
+    if (next === deviceView) return
+    setResumeHref(currentPreviewPage.href)
+    setDeviceView(next)
+  }
+
+  if (pagesLoading || prunedLoading) {
     return <LoadingState stageSlug="preview" label={<Trans>Loading preview...</Trans>} />
   }
 
-  if (!storyboardDone) {
+  if (!hasRendering) {
     return <StageBlockedState bookLabel={bookLabel} reason="storyboard-missing" stageLabel={<Trans>Preview</Trans>} />
   }
 
@@ -306,7 +283,6 @@ export function PreviewView({ bookLabel }: { bookLabel: string }) {
   }
 
   if (ready) {
-    const previewSrc = `${getAdtUrl(bookLabel)}/v-${version}/`
     const isDesktop = deviceView === "desktop"
     const frame = getDeviceFrame(deviceView, DEVICE_WIDTHS[deviceView])
     const cap = getTargetVisibleWidth(deviceView) / frame.chromeWidth
@@ -322,22 +298,21 @@ export function PreviewView({ bookLabel }: { bookLabel: string }) {
         ref={iframeRef}
         src={previewSrc}
         title="ADT Preview"
-        onLoad={syncCurrentPreviewPage}
         className="block border-0 bg-white"
         style={{ width: frame.screenWidth, height: frame.screenHeight }}
       />
     )
 
     return (
-      <div className="relative h-full w-full bg-muted/20 overflow-hidden">
-        <div ref={wrapperRef} className="absolute inset-0 flex items-center justify-center overflow-hidden">
+      <div className="relative flex h-full w-full flex-col bg-muted/20 overflow-hidden">
+        {sourceUpdateStages.includes("storyboard") && <StoryboardSourceNotice />}
+        <div ref={wrapperRef} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
           {isDesktop ? (
             <iframe
               ref={iframeRef}
               src={previewSrc}
               className="h-full w-full border-0"
               title="ADT Preview"
-              onLoad={syncCurrentPreviewPage}
             />
           ) : (
             <div
@@ -363,7 +338,7 @@ export function PreviewView({ bookLabel }: { bookLabel: string }) {
           createPortal(
             <ViewportToggle
               value={deviceView}
-              onChange={setDeviceView}
+              onChange={changeDeviceView}
               currentWidth={isDesktop ? undefined : Math.round(frame.screenWidth * scale)}
             />,
             headerSlotEl,
@@ -372,9 +347,9 @@ export function PreviewView({ bookLabel }: { bookLabel: string }) {
         <PreviewAccessibilityCard
           label={bookLabel}
           assessment={assessment}
-          isLoading={assessmentLoading}
+          isLoading={assessmentLoading || assessmentPending}
           error={assessmentError ?? null}
-          currentPage={currentPageSummary ?? (currentPreviewPage.href ? {
+          currentPage={currentPageSummary ?? (assessment && currentPreviewPage.href ? {
             sectionId: currentPreviewPage.sectionId ?? currentPreviewPage.href,
             href: currentPreviewPage.href,
             title: currentPreviewPage.title,
@@ -455,107 +430,7 @@ function deriveReviewPageNumber(pageId: string | null): number | null {
   return Number.isFinite(value) && value > 0 ? value : null
 }
 
-function clearHighlight(doc: Document): void {
-  for (const el of doc.querySelectorAll(`[${HIGHLIGHT_ATTR}]`)) {
-    el.removeAttribute(HIGHLIGHT_ATTR)
-    el.removeAttribute(HIGHLIGHT_SEVERITY_ATTR)
-  }
-  doc.documentElement.removeAttribute(HIGHLIGHT_PAGE_ATTR)
-  doc.body?.removeAttribute(HIGHLIGHT_PAGE_ATTR)
+function getHighlightSeverity(impact: string | null | undefined): PreviewHighlightSeverity {
+  return PREVIEW_HIGHLIGHT_SEVERITIES.find((severity) => severity === impact) ?? "unknown"
 }
 
-function ensureHighlightStyles(doc: Document): void {
-  if (doc.getElementById(HIGHLIGHT_STYLE_ID)) return
-  const style = doc.createElement("style")
-  style.id = HIGHLIGHT_STYLE_ID
-  style.textContent = `
-    [${HIGHLIGHT_ATTR}="true"] {
-      outline-width: 2px !important;
-      outline-style: solid !important;
-      outline-offset: 2px !important;
-      transition: outline-color 120ms ease, box-shadow 120ms ease;
-    }
-
-    [${HIGHLIGHT_ATTR}="true"][${HIGHLIGHT_SEVERITY_ATTR}="critical"] {
-      outline-color: rgba(239, 68, 68, 0.98) !important;
-      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.98), 0 0 0 6px rgba(239, 68, 68, 0.28) !important;
-    }
-
-    [${HIGHLIGHT_ATTR}="true"][${HIGHLIGHT_SEVERITY_ATTR}="serious"] {
-      outline-color: rgba(249, 115, 22, 0.98) !important;
-      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.98), 0 0 0 6px rgba(249, 115, 22, 0.28) !important;
-    }
-
-    [${HIGHLIGHT_ATTR}="true"][${HIGHLIGHT_SEVERITY_ATTR}="moderate"] {
-      outline-color: rgba(234, 179, 8, 0.98) !important;
-      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.98), 0 0 0 6px rgba(234, 179, 8, 0.3) !important;
-    }
-
-    [${HIGHLIGHT_ATTR}="true"][${HIGHLIGHT_SEVERITY_ATTR}="minor"] {
-      outline-color: rgba(96, 165, 250, 0.98) !important;
-      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.98), 0 0 0 6px rgba(96, 165, 250, 0.28) !important;
-    }
-
-    [${HIGHLIGHT_ATTR}="true"][${HIGHLIGHT_SEVERITY_ATTR}="unknown"] {
-      outline-color: rgba(107, 114, 128, 0.98) !important;
-      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.98), 0 0 0 6px rgba(107, 114, 128, 0.24) !important;
-    }
-
-    body[${HIGHLIGHT_PAGE_ATTR}]::before {
-      content: "";
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      border: 4px solid transparent;
-      box-sizing: border-box;
-      z-index: 2147483647;
-    }
-
-    body[${HIGHLIGHT_PAGE_ATTR}="critical"]::before {
-      border-color: rgba(239, 68, 68, 0.95);
-      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.92), 0 0 0 6px rgba(239, 68, 68, 0.24);
-    }
-
-    body[${HIGHLIGHT_PAGE_ATTR}="serious"]::before {
-      border-color: rgba(249, 115, 22, 0.95);
-      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.92), 0 0 0 6px rgba(249, 115, 22, 0.22);
-    }
-
-    body[${HIGHLIGHT_PAGE_ATTR}="moderate"]::before {
-      border-color: rgba(234, 179, 8, 0.95);
-      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.92), 0 0 0 6px rgba(234, 179, 8, 0.22);
-    }
-
-    body[${HIGHLIGHT_PAGE_ATTR}="minor"]::before {
-      border-color: rgba(96, 165, 250, 0.95);
-      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.92), 0 0 0 6px rgba(96, 165, 250, 0.22);
-    }
-
-    body[${HIGHLIGHT_PAGE_ATTR}="unknown"]::before {
-      border-color: rgba(107, 114, 128, 0.95);
-      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.92), 0 0 0 6px rgba(107, 114, 128, 0.2);
-    }
-  `
-  doc.head.appendChild(style)
-}
-
-function setPageHighlight(doc: Document, severity: "critical" | "serious" | "moderate" | "minor" | "unknown"): void {
-  doc.documentElement.setAttribute(HIGHLIGHT_PAGE_ATTR, severity)
-  doc.body?.setAttribute(HIGHLIGHT_PAGE_ATTR, severity)
-}
-
-function getHighlightSeverity(impact: string | null | undefined): "critical" | "serious" | "moderate" | "minor" | "unknown" {
-  if (impact === "critical" || impact === "serious" || impact === "moderate" || impact === "minor") {
-    return impact
-  }
-
-  return "unknown"
-}
-
-function querySelectorAllSafe(doc: Document, selector: string): Element[] {
-  try {
-    return Array.from(doc.querySelectorAll(selector))
-  } catch {
-    return []
-  }
-}

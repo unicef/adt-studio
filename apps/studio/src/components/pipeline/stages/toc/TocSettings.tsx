@@ -9,10 +9,14 @@ import { useLingui } from "@lingui/react/macro"
 import { InstructionView } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/InstructionView"
 
 export function TocSettings({ bookLabel }: { bookLabel: string; headerTarget?: HTMLDivElement | null }) {
+  return <TocSettingsSession key={bookLabel} bookLabel={bookLabel} />
+}
+
+function TocSettingsSession({ bookLabel }: { bookLabel: string }) {
   const { t } = useLingui()
   const { data: bookConfigData } = useBookConfig(bookLabel)
   const { data: activeConfigData } = useActiveConfig(bookLabel)
-  const updateConfig = useUpdateBookConfig()
+  const updateConfig = useUpdateBookConfig({ withReceipt: true })
   const queryClient = useQueryClient()
   const [generationPromptDraft, setGenerationPromptDraft] = useState<PromptDraft | null>(null)
 
@@ -20,7 +24,7 @@ export function TocSettings({ bookLabel }: { bookLabel: string; headerTarget?: H
   const markDirty = (field: string) => setDirty((prev) => ({ ...prev, [field]: true }))
 
   const merged = activeConfigData?.merged as Record<string, unknown> | undefined
-  const tocGen = useStepConfig(merged, "toc_generation", markDirty)
+  const tocGen = useStepConfig(merged, "toc_generation", markDirty, !!dirty.toc_generation)
 
   const shouldWrite = (field: string) =>
     dirty[field] || (bookConfigData?.config && field in bookConfigData.config)
@@ -36,22 +40,26 @@ export function TocSettings({ bookLabel }: { bookLabel: string; headerTarget?: H
     return overrides
   }
 
+  const [saving, setSaving] = useState(false)
   const save = async () => {
-    if (generationPromptDraft != null) {
-      await savePromptDraft(queryClient, "toc_generation", bookLabel, generationPromptDraft)
-    }
-    await updateConfig.mutateAsync({ label: bookLabel, config: buildOverrides() })
-    setDirty({})
-    setGenerationPromptDraft(null)
+    setSaving(true)
+    try {
+      if (generationPromptDraft != null) {
+        await savePromptDraft(queryClient, "toc_generation", bookLabel, generationPromptDraft)
+      }
+      await updateConfig.mutateAsync({ label: bookLabel, config: buildOverrides() })
+      setDirty({})
+      setGenerationPromptDraft(null)
+    } finally { setSaving(false) }
   }
 
   const isDirty = Object.keys(dirty).length > 0 || generationPromptDraft != null
-  useStageSettingsBar({
+  const runConfirmation = useStageSettingsBar({
     stage: "toc",
     bookLabel,
     dirty: isDirty,
     dirtyTabs: isDirty ? ["general"] : [],
-    saving: updateConfig.isPending,
+    saving: saving || updateConfig.isPending,
     save,
     showSaveOnly: true,
   })
@@ -62,9 +70,12 @@ export function TocSettings({ bookLabel }: { bookLabel: string; headerTarget?: H
   // Opens straight on its one AI instruction (no options level).
   return (
     <div className="h-full w-full">
+      {runConfirmation.content}
+      <fieldset disabled={runConfirmation.busy} inert={runConfirmation.busy || undefined} className="contents">
       <InstructionView
         name={name}
         help={help}
+        readOnly={runConfirmation.busy}
         promptName="toc_generation"
         bookLabel={bookLabel}
         title={name}
@@ -76,6 +87,7 @@ export function TocSettings({ bookLabel }: { bookLabel: string; headerTarget?: H
         onMaxRetriesChange={tocGen.onMaxRetriesChange}
         onContentChange={(content, modelId) => setGenerationPromptDraft(toPromptDraft(content, modelId))}
       />
+      </fieldset>
     </div>
   )
 }

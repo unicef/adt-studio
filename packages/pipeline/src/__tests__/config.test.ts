@@ -2,7 +2,8 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { deepMerge, loadBookConfig } from "../config.js"
+import { deepMerge, loadBookConfig, loadBookConfigOverrides, loadConfig, loadConfigAsWritten } from "../config.js"
+import { AppConfig } from "@adt/types"
 
 const dirs: string[] = []
 
@@ -64,6 +65,22 @@ describe("deepMerge", () => {
 })
 
 describe("loadBookConfig", () => {
+  it.each(["global", "book", "override"])("reads legacy section mode from %s without rewriting persisted bytes", source => {
+    const booksRoot = makeTempDir(), label = "legacy"
+    fs.mkdirSync(path.join(booksRoot, label))
+    const global = path.join(booksRoot, "global.yaml"), local = path.join(booksRoot, label, "config.yaml")
+    const base = `structure_types: {}\nrole_types: {}\npage_sectioning:\n  mode: ${source === "book" ? "page" : "section"}\n  max_retries: 3\n`
+    const override = source === "book" ? "page_sectioning:\n  mode: section\n" : source === "override" ? "page_sectioning:\n  mode: page\n" : "concurrency: 2\n"
+    fs.writeFileSync(global, base); fs.writeFileSync(local, override)
+    expect(loadBookConfig(label, booksRoot, global).page_sectioning).toMatchObject({ mode: source === "override" ? "page" : "dynamic", max_retries: 3 })
+    if (source !== "book") expect(loadConfig(global).page_sectioning?.mode).toBe("dynamic")
+    if (source === "book") expect(loadBookConfigOverrides(label, booksRoot)).toMatchObject({ page_sectioning: { mode: "dynamic" } })
+    expect(fs.readFileSync(global, "utf8")).toBe(base)
+    expect(fs.readFileSync(local, "utf8")).toBe(override)
+    expect(AppConfig.safeParse({ structure_types: {}, role_types: {}, page_sectioning: { mode: "section" } }).success).toBe(false)
+    fs.writeFileSync(local, "page_sectioning:\n  mode: arbitrary-invalid\n")
+    expect(() => loadBookConfig(label, booksRoot, global)).toThrow()
+  })
   it("loads and merges book-level config overrides", () => {
     const booksRoot = makeTempDir()
     const label = "book-one"
@@ -196,5 +213,54 @@ role_types:
     expect(() =>
       loadBookConfig("../escape", booksRoot, baseConfigPath)
     ).toThrow("Invalid book label")
+  })
+})
+
+describe("OpenAI task pins follow the effective default LLM (#964 review)", () => {
+  const globalYaml = (defaultModel: string) => `structure_types: {}
+role_types: {}
+default_model: "${defaultModel}"
+page_sectioning:
+  model: "openai:gpt-6.1-sol"
+  reasoning_effort: "medium"
+visual_review:
+  model: "openai:gpt-6.1-sol"
+`
+  function setup(defaultModel: string, bookYaml?: string) {
+    const booksRoot = makeTempDir(), label = "book"
+    fs.mkdirSync(path.join(booksRoot, label))
+    const global = path.join(booksRoot, "config.yaml")
+    fs.writeFileSync(global, globalYaml(defaultModel))
+    if (bookYaml) fs.writeFileSync(path.join(booksRoot, label, "config.yaml"), bookYaml)
+    return { booksRoot, label, global }
+  }
+
+  it("drops OpenAI pins from the global config under a non-OpenAI default, without rewriting the file", () => {
+    const { global } = setup("anthropic:claude-sonnet-4-5")
+    const config = loadConfig(global)
+    expect(config.page_sectioning?.model).toBeUndefined()
+    expect(config.page_sectioning?.reasoning_effort).toBeUndefined()
+    expect(config.visual_review?.model).toBeUndefined()
+    expect(loadConfigAsWritten(global).page_sectioning?.model).toBe("openai:gpt-6.1-sol")
+    expect(fs.readFileSync(global, "utf8")).toBe(globalYaml("anthropic:claude-sonnet-4-5"))
+  })
+
+  it("drops OpenAI pins for a book with no config of its own", () => {
+    const { booksRoot, label, global } = setup("anthropic:claude-sonnet-4-5")
+    const config = loadBookConfig(label, booksRoot, global)
+    expect(config.page_sectioning?.model).toBeUndefined()
+    expect(config.page_sectioning?.reasoning_effort).toBeUndefined()
+    expect(config.visual_review?.model).toBeUndefined()
+  })
+
+  it("lets a book's own default LLM decide which global pins apply", () => {
+    const claudeBook = setup("openai:gpt-6-luna", `default_model: "anthropic:claude-sonnet-4-5"\n`)
+    expect(loadConfig(claudeBook.global).page_sectioning?.model).toBe("openai:gpt-6.1-sol")
+    expect(loadBookConfig(claudeBook.label, claudeBook.booksRoot, claudeBook.global).page_sectioning?.model).toBeUndefined()
+
+    const openAiBook = setup("anthropic:claude-sonnet-4-5", `default_model: "openai:gpt-6-luna"\n`)
+    const config = loadBookConfig(openAiBook.label, openAiBook.booksRoot, openAiBook.global)
+    expect(config.page_sectioning).toMatchObject({ model: "openai:gpt-6.1-sol", reasoning_effort: "medium" })
+    expect(config.visual_review?.model).toBe("openai:gpt-6.1-sol")
   })
 })

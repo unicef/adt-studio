@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
+import { isElementAudioNodeId } from "@adt/types"
 import { cn } from "@/lib/utils"
 import type { StyleEditorElementProps } from "./ElementActions"
 import {
@@ -23,6 +24,7 @@ import {
 } from "./element-types"
 import { SECTION_COMPONENTS } from "./sections"
 import { AdvancedSection } from "./sections/Advanced"
+import { AudioSection } from "./sections/AudioSection"
 import { ImageActionsSection } from "./sections/ImageActions"
 import { TextRoleSection } from "./sections/TextRole"
 import { ElementProvider } from "./element-context"
@@ -55,6 +57,8 @@ interface StyleEditorPanelProps {
   bookLabel?: string
   as?: "aside" | "div"
   renderElementActions?: (dataId: string, elementProps: StyleEditorElementProps) => ReactNode
+  /** Page that owns this selection, forwarded to the element-audio section. */
+  pageId?: string
 }
 
 export function StyleEditorPanel({
@@ -72,6 +76,7 @@ export function StyleEditorPanel({
   bookLabel,
   as: Root = "aside",
   renderElementActions,
+  pageId,
 }: StyleEditorPanelProps) {
   const { t } = useLingui()
 
@@ -144,21 +149,44 @@ export function StyleEditorPanel({
           ) : null}
         </div>
         <div className="flex items-center gap-0.5 shrink-0">
-          {displayElementProps?.onTogglePrune && displayDataId ? (
-            <button
-              type="button"
-              onClick={() => displayElementProps.onTogglePrune?.(displayDataId)}
-              className="p-1.5 rounded hover:bg-accent transition-colors cursor-pointer"
-              aria-label={displayElementProps.isPruned ? t`Restore element` : t`Prune element`}
-              title={displayElementProps.isPruned ? t`Restore element` : t`Prune element`}
-              tabIndex={open ? 0 : -1}
+          {(displayElementProps?.onTogglePrune || displayElementProps?.ancestorPruned) && displayDataId ? (
+            <span
+              title={
+                displayElementProps.ancestorPruned
+                  ? t`Hidden because its group is hidden`
+                  : displayElementProps.isPruned
+                    ? t`Restore element`
+                    : t`Prune element`
+              }
             >
-              {displayElementProps.isPruned ? (
-                <EyeOff className="h-3.5 w-3.5 text-destructive" />
-              ) : (
-                <Eye className="h-3.5 w-3.5 text-muted-foreground" />
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={() => displayElementProps.onTogglePrune?.(displayDataId)}
+                disabled={displayElementProps.ancestorPruned}
+                className="p-1.5 rounded hover:bg-accent transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-default"
+                aria-label={
+                  displayElementProps.ancestorPruned
+                    ? t`Hidden because its group is hidden`
+                    : displayElementProps.isPruned
+                      ? t`Restore element`
+                      : t`Prune element`
+                }
+                tabIndex={open ? 0 : -1}
+              >
+                {displayElementProps.isPruned ? (
+                  <EyeOff
+                    className={cn(
+                      "h-3.5 w-3.5",
+                      displayElementProps.ancestorPruned
+                        ? "text-muted-foreground"
+                        : "text-destructive"
+                    )}
+                  />
+                ) : (
+                  <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                )}
+              </button>
+            </span>
           ) : null}
           {displayElementProps?.onDelete && displayDataId ? (
             <button
@@ -198,6 +226,7 @@ export function StyleEditorPanel({
             isFixedLayout={isFixedLayout}
             bookLabel={bookLabel}
             renderElementActions={renderElementActions}
+            pageId={pageId}
           />
         ) : null}
       </div>
@@ -238,7 +267,7 @@ function ElementLabel({
     if (tagName === "a") return <Trans>Link</Trans>
     if (tagName === "button") return <Trans>Button</Trans>
     if (tagName === "input" || tagName === "textarea") return <Trans>Input</Trans>
-    return <Trans>Interactive</Trans>
+    return <Trans context="style editor element">Interactive</Trans>
   }
   if (elementType === "container") {
     if (tagName === "section") return <Trans>Section</Trans>
@@ -252,7 +281,7 @@ function ElementLabel({
     if (/^h[1-6]$/.test(tagName)) return <Trans>Heading</Trans>
     if (tagName === "p") return <Trans>Paragraph</Trans>
     if (tagName === "blockquote") return <Trans>Quote</Trans>
-    if (tagName === "figcaption") return <Trans>Caption</Trans>
+    if (tagName === "figcaption") return <Trans context="typography role">Caption</Trans>
   }
   return <Trans>Text</Trans>
 }
@@ -269,6 +298,7 @@ interface StyleEditorBodyProps {
   isFixedLayout: boolean
   bookLabel?: string
   renderElementActions?: (dataId: string, elementProps: StyleEditorElementProps) => ReactNode
+  pageId?: string
 }
 
 function StyleEditorBody({
@@ -283,6 +313,7 @@ function StyleEditorBody({
   isFixedLayout,
   bookLabel,
   renderElementActions,
+  pageId,
 }: StyleEditorBodyProps) {
   const visibleSections = useMemo(
     () => (elementType ? getVisibleSections(elementType) : []),
@@ -314,6 +345,9 @@ function StyleEditorBody({
             ) : null}
           </>
         )}
+        {elementProps?.isImage && pageId && !elementProps.isPruned && isElementAudioNodeId(dataId) ? (
+          <AudioSection dataId={dataId} pageId={pageId} />
+        ) : null}
         {isFixedLayout ? (
           <div className="flex flex-1 items-center justify-center">
             <FixedLayoutNotice />

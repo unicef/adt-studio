@@ -1,11 +1,12 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { useVirtualizer } from "@tanstack/react-virtual"
-import type { CoreTtsCatalogEntry, WordTimestamp, WordTimestampEntry } from "@/api/client"
+import type { CoreTtsCatalogEntry, WordTimestamp, WordTimestampEditGuard, WordTimestampEntry, WordTimestampSaveResponse } from "@/api/client"
 import { isEasyReadEntry, type EntryTtsExclusion } from "@/components/pipeline/stages/languages/lib/catalog-entries"
 import { SpeechClipRow, type ClipAbility } from "./SpeechClipRow"
 import type { ClipError } from "./useSpeechAudio"
 import type { SpeechRow } from "./speechRows"
+import type { SpeechTextGuard } from "./useSpeechModel"
 
 const ROW_ESTIMATE = 112
 
@@ -26,6 +27,7 @@ export interface SpeechClipListProps {
   compare: boolean
   pageNumberOf: (pageId: string | null) => number | null
   speechById: ReadonlyMap<string, CoreTtsCatalogEntry>
+  speechGuard: SpeechTextGuard | null
   timestampsById: Record<string, WordTimestampEntry>
   errorFor: (textId: string) => ClipError | undefined
   exclusionFor: (textId: string) => EntryTtsExclusion
@@ -36,7 +38,7 @@ export interface SpeechClipListProps {
   onGenerate: (textId: string) => void
   onUpload: (textId: string, file: File) => void
   onTranscribe: (textId: string) => void
-  onSaveTimestamps: (textId: string, words: WordTimestamp[], duration: number) => void
+  onSaveTimestamps: (textId: string, words: WordTimestamp[], duration: number, guard: WordTimestampEditGuard) => Promise<WordTimestampSaveResponse>
 }
 
 function useScrollHost() {
@@ -72,6 +74,7 @@ export function SpeechClipList({
   compare,
   pageNumberOf,
   speechById,
+  speechGuard,
   timestampsById,
   errorFor,
   exclusionFor,
@@ -134,6 +137,7 @@ export function SpeechClipList({
               hex={hex}
               pageNumber={pageNumberOf(row.pageId)}
               speechEntry={speechById.get(row.id)}
+              speechGuard={speechGuard}
               timestamps={timestampsById[row.id]}
               exclusion={exclusion}
               muteLockedReason={lockReason}

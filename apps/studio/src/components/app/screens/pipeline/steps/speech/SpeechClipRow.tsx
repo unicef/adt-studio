@@ -1,7 +1,14 @@
 import { memo, useCallback, useRef, useState, type ChangeEvent } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { CircleAlert, Pencil, TriangleAlert, Type, Upload, WandSparkles } from "lucide-react"
-import { getAudioUrl, type CoreTtsCatalogEntry, type WordTimestamp, type WordTimestampEntry } from "@/api/client"
+import {
+  getAudioUrl,
+  type CoreTtsCatalogEntry,
+  type WordTimestamp,
+  type WordTimestampEditGuard,
+  type WordTimestampEntry,
+  type WordTimestampSaveResponse,
+} from "@/api/client"
 import { cn } from "@/lib/utils"
 import { tint } from "@/components/app/screens/pipeline/shared/tint"
 import { CoreTtsBadges, CoreTtsSpeechEditor } from "@/components/pipeline/stages/languages/components/CoreTtsSpeechEditor"
@@ -18,6 +25,7 @@ import { ClipIconButton } from "./ClipIconButton"
 import type { ClipError } from "./useSpeechAudio"
 import type { ClipState, SpeechRow } from "./speechRows"
 import { useClipLabels } from "./useClipLabels"
+import type { SpeechTextGuard } from "./useSpeechModel"
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- file input accept list
 const AUDIO_ACCEPT = ".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg"
@@ -47,6 +55,8 @@ export interface SpeechClipRowProps {
   hex: string
   pageNumber: number | null
   speechEntry?: CoreTtsCatalogEntry
+  /** The language's speech texts version and source signature, the guard of an edit to what the voice says. */
+  speechGuard: SpeechTextGuard | null
   timestamps?: WordTimestampEntry
   exclusion: EntryTtsExclusion
   muteLockedReason?: string
@@ -63,7 +73,7 @@ export interface SpeechClipRowProps {
   onGenerate: (textId: string) => void
   onUpload: (textId: string, file: File) => void
   onTranscribe: (textId: string) => void
-  onSaveTimestamps: (textId: string, words: WordTimestamp[], duration: number) => void
+  onSaveTimestamps: (textId: string, words: WordTimestamp[], duration: number, guard: WordTimestampEditGuard) => Promise<WordTimestampSaveResponse>
   onPlaybackTime: (textId: string, time: number) => void
   onPlayingChange: (textId: string, playing: boolean) => void
 }
@@ -77,6 +87,7 @@ export const SpeechClipRow = memo(function SpeechClipRow({
   hex,
   pageNumber,
   speechEntry,
+  speechGuard,
   timestamps,
   exclusion,
   muteLockedReason,
@@ -108,7 +119,7 @@ export const SpeechClipRow = memo(function SpeechClipRow({
   const handleTime = useCallback((time: number) => onPlaybackTime(id, time), [onPlaybackTime, id])
   const handlePlaying = useCallback((playing: boolean) => onPlayingChange(id, playing), [onPlayingChange, id])
   const handleSaveTimestamps = useCallback(
-    (words: WordTimestamp[], duration: number) => onSaveTimestamps(id, words, duration),
+    (words: WordTimestamp[], duration: number, guard: WordTimestampEditGuard) => onSaveTimestamps(id, words, duration, guard),
     [onSaveTimestamps, id],
   )
   const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
@@ -155,16 +166,20 @@ export const SpeechClipRow = memo(function SpeechClipRow({
             className={cn("text-[13.5px] text-foreground", muted && MUTED_PRIMARY)}
           />
           {!row.text && <p className="mt-0.5 text-[13px] text-muted-foreground italic">{t`No text in this language yet`}</p>}
-          <CoreTtsSpeechEditor
-            bookLabel={label}
-            language={language}
-            displayText={row.text}
-            entry={speechEntry}
-            accent={hex}
-            editing={editingSpeech}
-            onEditingChange={setEditingSpeech}
-            disabled={ability.locked}
-          />
+          {speechGuard && (
+            <CoreTtsSpeechEditor
+              bookLabel={label}
+              language={language}
+              displayText={row.text}
+              entry={speechEntry}
+              version={speechGuard.version}
+              sourceSignature={speechGuard.sourceSignature}
+              accent={hex}
+              editing={editingSpeech}
+              onEditingToggle={setEditingSpeech}
+              disabled={ability.locked}
+            />
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {needsAudio && !muted && (
@@ -235,6 +250,8 @@ export const SpeechClipRow = memo(function SpeechClipRow({
           />
           {timestamps && !muted && (
             <WordTimestampViewer
+              key={`${label}:${language}:${timestamps.voiceSlot ?? "primary"}:${id}`}
+              bookLabel={label}
               timestamps={timestamps}
               onSave={handleSaveTimestamps}
               isSaving={isSavingTimestamps}

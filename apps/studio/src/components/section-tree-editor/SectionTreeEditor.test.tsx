@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import React, { useState } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import type { PageSectioningSection } from "@adt/types"
 import { SectionTreeEditor, TREE_DRAG_TYPE } from "./SectionTreeEditor"
+
+const toast = vi.hoisted(() => ({ info: vi.fn() }))
+
+vi.mock("@/components/ui/sonner", () => ({ toast }))
 
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({
@@ -16,8 +20,22 @@ vi.mock("@lingui/react/macro", () => ({
   }),
 }))
 
+// Renders only the labels of a menu's visible items, so tests can assert
+// which actions a row offers without opening the Radix dropdown.
 vi.mock("@/components/ui/action-menu", () => ({
-  ActionMenu: () => null,
+  ActionMenu: ({ items }: { items: Array<{ label?: React.ReactNode; onClick?: () => void; hidden?: boolean; separator?: true }> }) => (
+    <ul data-testid="row-menu">
+      {items
+        .filter((item) => !item.separator && !item.hidden)
+        .map((item, index) => (
+          <li key={index}>
+            <button type="button" onClick={item.onClick}>
+              {item.label}
+            </button>
+          </li>
+        ))}
+    </ul>
+  ),
 }))
 
 const initialSection: PageSectioningSection = {
@@ -85,6 +103,7 @@ function Harness({
 }
 
 beforeEach(() => {
+  toast.info.mockClear()
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
     callback(0)
     return 1
@@ -222,5 +241,101 @@ describe("SectionTreeEditor drag and drop", () => {
       )
       expect(onStructuralChange).toHaveBeenCalledTimes(1)
     })
+  })
+})
+
+describe("SectionTreeEditor element-audio notice (AC-8)", () => {
+  it("AC-8: tells the author that a duplicated element does not inherit audio", () => {
+    render(<Harness onStructuralChange={vi.fn()} />)
+    const row = document.querySelector<HTMLElement>('[data-node-id="dog-image"]')
+    expect(row).toBeTruthy()
+    fireEvent.click(within(row!).getByText("Duplicate"))
+    expect(toast.info).toHaveBeenCalledWith(
+      "Element duplicated. Authored element audio is not copied to the new element.",
+    )
+  })
+
+  it("AC-8: does not warn when the duplicated subtree has no image", () => {
+    const textOnlySection: PageSectioningSection = {
+      ...initialSection,
+      nodes: [{ nodeId: "only-text", role: "text", text: "Hola", isPruned: false }],
+    }
+    render(<Harness initial={textOnlySection} onStructuralChange={vi.fn()} />)
+    const row = document.querySelector<HTMLElement>('[data-node-id="only-text"]')
+    expect(row).toBeTruthy()
+    fireEvent.click(within(row!).getByText("Duplicate"))
+    expect(toast.info).not.toHaveBeenCalled()
+  })
+})
+
+describe("SectionTreeEditor inherited prune (#596)", () => {
+  const hiddenGroupSection: PageSectioningSection = {
+    ...initialSection,
+    nodes: [
+      {
+        nodeId: "hidden-group",
+        structure: "group",
+        isPruned: true,
+        children: [
+          { nodeId: "hidden-child", role: "text", text: "Me gustaría conocerte", isPruned: false },
+          { nodeId: "hidden-image", role: "image", isPruned: false },
+        ],
+      },
+      {
+        nodeId: "visible-group",
+        structure: "group",
+        isPruned: false,
+        children: [
+          { nodeId: "pruned-leaf", role: "text", text: "Own prune", isPruned: true },
+        ],
+      },
+    ],
+  }
+
+  it("shows leaves under a hidden group as hidden and disables their own toggle", () => {
+    render(<Harness onStructuralChange={vi.fn()} initial={hiddenGroupSection} />)
+
+    const inherited = screen.getAllByTitle("Hidden because its group is hidden")
+    expect(inherited).toHaveLength(2)
+    for (const button of inherited) {
+      expect((button as HTMLButtonElement).disabled).toBe(true)
+    }
+  })
+
+  it("keeps the group's own toggle and an own-pruned leaf's toggle enabled", () => {
+    render(<Harness onStructuralChange={vi.fn()} initial={hiddenGroupSection} />)
+
+    const include = screen.getAllByTitle("Include in render") as HTMLButtonElement[]
+    // hidden-group itself + pruned-leaf
+    expect(include).toHaveLength(2)
+    for (const button of include) expect(button.disabled).toBe(false)
+  })
+
+  it("offers Delete on every row under a hidden group, including nested groups", () => {
+    const nested: PageSectioningSection = {
+      ...initialSection,
+      nodes: [
+        {
+          nodeId: "outer-group",
+          structure: "group",
+          isPruned: true,
+          children: [
+            { nodeId: "outer-text", role: "text", text: "Outer", isPruned: false },
+            {
+              nodeId: "inner-group",
+              structure: "group",
+              isPruned: false,
+              children: [{ nodeId: "inner-image", role: "image", isPruned: false }],
+            },
+          ],
+        },
+        { nodeId: "visible-text", role: "text", text: "Visible", isPruned: false },
+      ],
+    }
+    render(<Harness onStructuralChange={vi.fn()} initial={nested} />)
+
+    // outer-group (own prune) + outer-text, inner-group, inner-image (inherited);
+    // visible-text offers no Delete.
+    expect(screen.getAllByText("Delete")).toHaveLength(4)
   })
 })

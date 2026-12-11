@@ -6,12 +6,14 @@ import {
   type ReactNode,
 } from "react"
 import { cn } from "@/lib/utils"
+import { UnavailableHint } from "@/components/pipeline/components/UnavailableHint"
 
 export interface SegmentedControlOption<T extends string = string> {
   value: T
   label: string
   icon?: ReactNode
   disabled?: boolean
+  /** Why the option is unavailable — shown in a tooltip on hover, focus or click. */
   disabledHint?: string
 }
 
@@ -149,7 +151,10 @@ export function SegmentedControl<T extends string = string>({
       ) : null}
       {options.map((option, index) => {
         const checked = value === option.value
-        return (
+        // An unavailable option keeps receiving pointer events (aria-disabled
+        // rather than disabled) so its hint tooltip can open on hover, focus or
+        // click; `select` ignores the click itself.
+        const button = (
           <button
             key={option.value}
             ref={(el) => {
@@ -159,9 +164,7 @@ export function SegmentedControl<T extends string = string>({
             role="radio"
             aria-checked={checked}
             aria-disabled={option.disabled || undefined}
-            disabled={option.disabled}
             tabIndex={index === tabStopIndex ? 0 : -1}
-            title={option.disabled ? option.disabledHint : undefined}
             onClick={() => select(index)}
             onKeyDown={(e) => handleKeyDown(e, index)}
             className={cn(
@@ -192,6 +195,13 @@ export function SegmentedControl<T extends string = string>({
               option.label
             )}
           </button>
+        )
+        return option.disabled && option.disabledHint ? (
+          <UnavailableHint key={option.value} hint={option.disabledHint}>
+            {button}
+          </UnavailableHint>
+        ) : (
+          button
         )
       })}
     </div>

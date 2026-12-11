@@ -1,7 +1,9 @@
 import { useCallback, useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { api, type WordTimestamp, type WordTimestampEntry } from "@/api/client"
+import { useLingui } from "@lingui/react/macro"
+import { api, type WordTimestamp, type WordTimestampEditGuard, type WordTimestampEntry } from "@/api/client"
 import { useApiKey } from "@/hooks/use-api-key"
+import { useOutputs } from "@/hooks/use-outputs"
 import type { VoiceSlot } from "./speechRows"
 
 export type ClipErrorKind = "generate" | "upload" | "transcribe" | "timing"
@@ -21,7 +23,11 @@ const errorKey = (slot: VoiceSlot, textId: string) => `${slot}:${textId}`
  * server works without a browser key.
  */
 export function useSpeechAudio(label: string, language: string, slot: VoiceSlot) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
+  // Each clip's audio as the screen knows it: an upload is guarded on it (develop's `OutputReplacement` baseline),
+  // so it never replaces audio that was made again since.
+  const { data: outputCatalog } = useOutputs(label)
   const { apiKey, geminiKey, elevenLabsKey, azureKey, azureRegion } = useApiKey()
   const [errors, setErrors] = useState<Record<string, ClipError>>({})
 
@@ -86,9 +92,24 @@ export function useSpeechAudio(label: string, language: string, slot: VoiceSlot)
   })
 
   const upload = useMutation({
-    mutationFn: ({ textId, file }: { textId: string; file: File }) => api.uploadTTSForItem(label, textId, language, slot, file),
+    mutationFn: async ({ textId, file }: { textId: string; file: File }) => {
+      const baseline = outputCatalog?.outputs.find(
+        (output) =>
+          output.identity.kind === "audio" &&
+          output.identity.id === textId &&
+          output.identity.language === language &&
+          output.identity.voiceSlot === slot,
+      )
+      if (!baseline) throw new Error(t`Refresh audio status before uploading a recording.`)
+      return api.uploadTTSForItem(label, textId, language, slot, file, {
+        identity: baseline.identity,
+        signature: baseline.signature,
+        contentHash: baseline.contentHash,
+      })
+    },
     onMutate: ({ textId }) => clearError(textId),
-    onSuccess: invalidateAudio,
+    onSuccess: () =>
+      Promise.all([invalidateAudio(), queryClient.invalidateQueries({ queryKey: ["books", label, "outputs"] })]),
     onError: (error, { textId }) => recordError(textId, "upload", error),
   })
 
@@ -99,9 +120,11 @@ export function useSpeechAudio(label: string, language: string, slot: VoiceSlot)
     onError: (error, textId) => recordError(textId, "transcribe", error),
   })
 
+  // `guard` is the timing's version and audio identity as the Word timing editor opened it (WordTimestampViewer): the
+  // server rejects the save (409) if the timing or the audio changed since. The editor shows that error itself.
   const saveTimestamps = useMutation({
-    mutationFn: ({ textId, words, duration }: { textId: string; words: WordTimestamp[]; duration: number }) =>
-      api.saveWordTimestamps(label, language, textId, { words, duration, voiceSlot: slot }),
+    mutationFn: ({ textId, words, duration, guard }: { textId: string; words: WordTimestamp[]; duration: number; guard: WordTimestampEditGuard }) =>
+      api.saveWordTimestamps(label, language, textId, { ...guard, words, duration, voiceSlot: slot }),
     onMutate: ({ textId }) => clearError(textId),
     onSuccess: invalidateTimestamps,
     onError: (error, { textId }) => recordError(textId, "timing", error),

@@ -2,9 +2,11 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { openBookDb } from "@adt/storage"
+import { openBookDb, createBookStorage, withBookWriter, writeSectioningLifecycle } from "@adt/storage"
 import { createBookEventBus, type BookSSEEvent } from "./book-event-bus.js"
+import { createStageRoutes } from "../routes/stages.js"
 import { createPageErrorDecisions } from "./page-error-decisions.js"
+import { writeSkippedPageIds } from "./page-skips.js"
 import {
   createStageService,
   type StageRunner,
@@ -32,6 +34,7 @@ function makeBook(label: string): void {
     ["page-sectioning", new Date().toISOString()]
   )
   db.close()
+  writeSectioningLifecycle(bookDir, "dynamic", true)
 }
 
 function stepRunStatuses(label: string): Map<string, string> {
@@ -86,6 +89,27 @@ async function tick(): Promise<void> {
 }
 
 describe("stage-service cancellation", () => {
+  it("cancels a deferred run before preparation or runner writes begin", async () => {
+    const label = "cancel-before-start"
+    makeBook(label)
+    const db = openBookDb(path.join(tmpDir, label, `${label}.db`))
+    db.run("UPDATE step_runs SET status = 'done'")
+    db.close()
+    const before = stepRunStatuses(label)
+    const runner: StageRunner = { run: vi.fn(async () => undefined) }
+    const beforeRun = vi.fn(() => {
+      const db = openBookDb(path.join(tmpDir, label, `${label}.db`))
+      db.run("DELETE FROM step_runs")
+      db.close()
+    })
+    const service = createStageService(runner, createBookEventBus())
+    service.startStageRun(label, { ...baseOptions(label), beforeRun })
+    service.cancelStageRun(label)
+    await vi.waitFor(() => expect(service.getStatus(label).active).toBeNull())
+    expect(beforeRun).not.toHaveBeenCalled()
+    expect(runner.run).not.toHaveBeenCalled()
+    expect(stepRunStatuses(label)).toEqual(before)
+  })
   it("cancelling an active run: cancelling → cancelled, resets running steps, no error event", async () => {
     const label = "cancel-active"
     makeBook(label)
@@ -271,5 +295,312 @@ describe("stage-service cancellation", () => {
 
     svc.cancelStageRun(label)
     await expect(decisionPromise).resolves.toBe("stop")
+  })
+})
+
+describe("catalog run admission and skip scope", () => {
+  it("refuses a competing writer before preparing or announcing a run", async () => {
+    const { withBookWriter } = await import("@adt/storage")
+    const label = "competing"
+    makeBook(label)
+    let release!: () => void
+    const lease = withBookWriter(path.join(tmpDir, label), () => new Promise<void>((resolve) => { release = resolve }))
+    const prepare = vi.fn()
+    const run = vi.fn(async () => {})
+    const svc = createStageService({ run }, createBookEventBus())
+    try {
+      expect(() => svc.startStageRun(label, { ...baseOptions(label), beforeRun: prepare })).toThrow(/busy|writer/i)
+      expect(prepare).not.toHaveBeenCalled()
+      expect(run).not.toHaveBeenCalled()
+      expect(svc.getStatus(label).active).toBeNull()
+    } finally { release(); await lease }
+  })
+
+  it("delivers late skip to the active executor without carrying it into a later run", async () => {
+    const label = "skip-run"
+    makeBook(label)
+    const scopes: import("@adt/types").OutputRunScope[] = []
+    let finish: (() => void) | undefined
+    const svc = createStageService({ run: async (_label, options) => {
+      scopes.push(options.outputScope!)
+      await new Promise<void>((resolve) => { finish = resolve })
+    } }, createBookEventBus())
+    const identity = { kind: "translation" as const, id: "a", language: "fr" }
+    svc.startStageRun(label, baseOptions(label))
+    await tick()
+    expect(svc.skipStageOutputs?.(label, [identity])).toBe(true)
+    expect(scopes[0].skip).toEqual([identity])
+    finish!(); await tick()
+    svc.startStageRun(label, baseOptions(label)); await tick()
+    expect(scopes[1].skip).toBeUndefined()
+    finish!(); await tick()
+  })
+})
+
+it("rejects a deleted book before admission without recreating its directory", () => {
+  const run = vi.fn(async () => {})
+  const service = createStageService({ run }, createBookEventBus())
+  expect(() => service.startStageRun("deleted", baseOptions("deleted"))).toThrow("Book not found")
+  expect(fs.existsSync(path.join(tmpDir, "deleted"))).toBe(false)
+  expect(run).not.toHaveBeenCalled()
+})
+
+it("rechecks a queued book before preparation after an external deletion", async () => {
+  const label = "deleted-queued"
+  makeBook(label)
+  const runner = controllableRunner()
+  const service = createStageService(runner.runner, createBookEventBus())
+  service.startStageRun(label, baseOptions(label))
+  await tick()
+  const beforeRun = vi.fn()
+  service.startStageRun(label, { ...baseOptions(label), beforeRun })
+  fs.rmSync(path.join(tmpDir, label), { recursive: true, force: true })
+  runner.finish()
+  await tick()
+  await tick()
+  expect(beforeRun).not.toHaveBeenCalled()
+  expect(fs.existsSync(path.join(tmpDir, label))).toBe(false)
+  expect(service.getStatus(label).active?.status).toBe("failed")
+})
+
+
+it("exposes the accepted run identity through HTTP before and after queue promotion", async () => {
+  const label = "review-run-identity"
+  makeBook(label)
+  const runner = controllableRunner()
+  const bus = createBookEventBus()
+  const service = createStageService(runner.runner, bus)
+  const app = createStageRoutes(service, bus, createPageErrorDecisions(bus), tmpDir, path.resolve("prompts"), path.resolve("assets/adt"))
+  const status = async () => (await (await app.request(`/books/${label}/stages/status`)).json())
+  const first = service.startStageRun(label, baseOptions(label))
+  await tick()
+  const second = service.startStageRun(label, baseOptions(label))
+  expect(await status()).toMatchObject({ id: first.id, status: "running", queue: [{ id: second.id }] })
+  runner.finish()
+  await tick()
+  expect(await status()).toMatchObject({ id: second.id, status: "running", queue: [] })
+  runner.finish()
+  await tick()
+  expect(await status()).toMatchObject({ status: "idle", queue: [] })
+})
+
+
+it.each(["completed", "cancelled", "failed"])("retains a publication receipt for %s after queue drain and exposes it to polling", async (outcome) => {
+  const label = `receipt-${outcome}`
+  makeBook(label)
+  const bus = createBookEventBus()
+  const rc = controllableRunner()
+  const service = createStageService(rc.runner, bus)
+  const age = vi.spyOn(performance, "now")
+  age.mockReturnValue(100)
+  const before = service.getStatus(label).runRevision
+  let receiptAtEvent: string | undefined
+  bus.addListener(label, (event) => {
+    if (event.type.startsWith("stage-run-")) receiptAtEvent = service.getStatus(label).runRevision
+  })
+  const run = service.startStageRun(label, baseOptions(label))
+  await tick()
+  expect(service.getStatus(label).runRevision).toBe(before)
+  age.mockReturnValue(150)
+  if (outcome === "completed") rc.finish()
+  else {
+    if (outcome === "cancelled") service.cancelStageRun(label)
+    rc.fail(new Error(outcome))
+  }
+  await tick()
+  expect(receiptAtEvent).toBe(run.id)
+  expect(service.getStatus(label).runRevision).toBe(run.id)
+  const routes = createStageRoutes(service, bus, createPageErrorDecisions(), tmpDir, "", "")
+  const response = await routes.request(`/books/${label}/step-status`)
+  expect(response.status).toBe(200)
+  expect(await response.json()).toMatchObject({ runRevision: run.id, publicationAgeMs: 0 })
+  age.mockReturnValue(250)
+  const second = service.startStageRun(label, baseOptions(label))
+  await tick()
+  expect(service.getStatus(label).runRevision).toBe(run.id)
+  expect(service.getStatus(label).publicationAgeMs).toBe(100)
+  rc.finish()
+  await tick()
+  expect(service.getStatus(label).runRevision).toBe(second.id)
+  expect(createStageService(rc.runner, bus).getStatus(label).runRevision).not.toBe(run.id)
+  age.mockRestore()
+})
+
+
+it("queued cancellation finishes cleanup before admitting an independent writer", async () => {
+  const label = "queued-cancel-admission"
+  makeBook(label)
+  const bookDir = fs.realpathSync(path.join(tmpDir, label))
+  let finishFirst!: () => void
+  let rejectSecond!: (error: Error) => void
+  let releaseWriter: (() => void) | undefined
+  let independent: Promise<void> | undefined
+  let calls = 0
+  let concurrentEntered = false
+  const svc = createStageService({ run() {
+    calls++
+    return new Promise<void>((resolve, reject) => { if (calls === 1) finishFirst = resolve; else rejectSecond = reject })
+  } }, createBookEventBus())
+  svc.startStageRun(label, baseOptions(label))
+  await tick()
+  svc.startStageRun(label, baseOptions(label))
+  finishFirst()
+  await tick()
+  expect(calls).toBe(2)
+  const unlink = fs.unlinkSync
+  const spy = vi.spyOn(fs, "unlinkSync").mockImplementation(target => {
+    unlink(target)
+    // Admit real work at the release boundary, before the old promise's catch.
+    // No storage/admission mocks: the new step is persisted under a real lease.
+    if (String(target) === path.join(bookDir, ".book-writer.json") && !concurrentEntered) queueMicrotask(() => {
+      concurrentEntered = true
+      independent = withBookWriter(bookDir, async () => {
+        const db = createBookStorage(label, tmpDir)
+        try { db.markStepStarted("glossary") } finally { db.close() }
+        await new Promise<void>(resolve => { releaseWriter = resolve })
+      })
+    })
+  })
+  try {
+    svc.cancelStageRun(label)
+    rejectSecond(new Error("cancelled"))
+    await tick()
+    expect(concurrentEntered).toBe(true)
+    expect(fs.existsSync(path.join(bookDir, ".book-writer.json"))).toBe(true)
+    expect(stepRunStatuses(label)).toEqual(new Map([["glossary", "running"]]))
+  } finally {
+    spy.mockRestore()
+    releaseWriter?.()
+    await independent
+  }
+})
+
+describe("Storyboard page skip window", () => {
+  async function postPages(app: ReturnType<typeof createStageRoutes>, label: string, route: "skip-pages" | "resume-pages") {
+    const response = await app.request(`/books/${label}/stages/${route}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pageIds: ["pg001"] }),
+    })
+    return response.status
+  }
+
+  it("opens for a run that includes Storyboard and closes at its end", async () => {
+    const label = "skip-window-storyboard"
+    makeBook(label)
+    const bus = createBookEventBus()
+    const decisions = createPageErrorDecisions(bus)
+    const rc = controllableRunner()
+    const service = createStageService(rc.runner, bus, decisions)
+    const app = createStageRoutes(service, bus, decisions, tmpDir, "", "")
+
+    expect(await postPages(app, label, "skip-pages")).toBe(409)
+    expect(await postPages(app, label, "resume-pages")).toBe(409)
+
+    service.startStageRun(label, baseOptions(label))
+    await tick()
+    expect(await postPages(app, label, "skip-pages")).toBe(200)
+    expect(await postPages(app, label, "resume-pages")).toBe(200)
+    const skipIds = async (pageIds: string[]) => (await app.request(`/books/${label}/stages/skip-pages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pageIds }),
+    })).status
+    expect(await skipIds(Array.from({ length: 1000 }, (_, i) => `pg${i}`))).toBe(200)
+    expect(await skipIds(Array.from({ length: 1001 }, (_, i) => `pg${i}`))).toBe(400)
+    expect(await skipIds(["x".repeat(257)])).toBe(400)
+
+    rc.finish()
+    await tick()
+    expect(await postPages(app, label, "skip-pages")).toBe(409)
+    expect(await postPages(app, label, "resume-pages")).toBe(409)
+  })
+
+  it("stays closed for a run that does not include Storyboard", async () => {
+    const label = "skip-window-extract"
+    makeBook(label)
+    const bus = createBookEventBus()
+    const decisions = createPageErrorDecisions(bus)
+    const rc = controllableRunner()
+    const service = createStageService(rc.runner, bus, decisions)
+    const app = createStageRoutes(service, bus, decisions, tmpDir, "", "")
+
+    service.startStageRun(label, { ...baseOptions(label), fromStage: "extract", toStage: "extract" })
+    await tick()
+    expect(rc.hasStarted()).toBe(true)
+    expect(await postPages(app, label, "skip-pages")).toBe(409)
+    rc.finish()
+    await tick()
+  })
+})
+
+describe("saved page skips", () => {
+  it("reports saved skips and plans their retry without changing the book until the run starts", async () => {
+    const label = "saved-skips-restore"
+    makeBook(label)
+    const storage = createBookStorage(label, tmpDir)
+    try {
+      writeSkippedPageIds(storage, ["pg001", "pg002"])
+      storage.markStepCompleted("image-captioning")
+    } finally {
+      storage.close()
+    }
+    const bus = createBookEventBus()
+    const decisions = createPageErrorDecisions(bus)
+    const runner = controllableRunner()
+    const service = createStageService(runner.runner, bus, decisions)
+    const app = createStageRoutes(service, bus, decisions, tmpDir, "", "")
+    const resume = (pageIds: string[]) => app.request(`/books/${label}/stages/resume-pages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pageIds }),
+    })
+
+    expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).toEqual(["pg001", "pg002"])
+
+    const restored = await resume(["pg001"])
+    expect(restored.status).toBe(200)
+    const plan = await restored.json()
+    expect(plan).toEqual({ ok: true, restored: ["pg001"], fromStage: "sectioning", toStage: "storyboard" })
+    const afterPlan = await (await app.request(`/books/${label}/step-status`)).json()
+    expect(afterPlan.skippedPages).toEqual(["pg001", "pg002"])
+    expect(afterPlan.steps["image-captioning"]).toBe("done")
+    expect((await resume(["pg001"])).status).toBe(200)
+    expect((await resume(["pg003"])).status).toBe(409)
+
+    service.startStageRun(label, { ...baseOptions(label), fromStage: plan.fromStage, toStage: plan.toStage, restorePageIds: plan.restored })
+    const during = await (await app.request(`/books/${label}/step-status`)).json()
+    expect(during.skippedPages).toEqual(["pg002"])
+    expect(during.steps["image-captioning"]).toBe("done")
+    expect((await resume(["pg002"])).status).toBe(409)
+    runner.finish()
+    await tick()
+  })
+
+  it("does not show saved skips as skipped while a Storyboard run retries them", async () => {
+    const label = "saved-skips-rerun"
+    makeBook(label)
+    const storage = createBookStorage(label, tmpDir)
+    try {
+      writeSkippedPageIds(storage, ["pg001"])
+    } finally {
+      storage.close()
+    }
+    const bus = createBookEventBus()
+    const decisions = createPageErrorDecisions(bus)
+    const runner = controllableRunner()
+    const service = createStageService(runner.runner, bus, decisions)
+    const app = createStageRoutes(service, bus, decisions, tmpDir, "", "")
+
+    service.startStageRun(label, { ...baseOptions(label), fromStage: "quizzes", toStage: "quizzes" })
+    expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).toEqual(["pg001"])
+    await vi.waitFor(() => expect(runner.hasStarted()).toBe(true))
+    runner.finish()
+    await vi.waitFor(() => expect(service.getStatus(label).active).toBeNull())
+
+    service.startStageRun(label, baseOptions(label))
+    expect((await (await app.request(`/books/${label}/step-status`)).json()).skippedPages).toEqual([])
+    runner.finish()
+    await tick()
   })
 })

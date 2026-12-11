@@ -102,7 +102,8 @@ function mockEasyRead(pages: readonly PageLike[], catalog: TextCatalogResponse |
         }),
       }
     })
-  return { blocks, generatedAt: new Date(0).toISOString(), version: 1 }
+  // The lab mock's own source receipt: the mocked PUT does not check it.
+  return { blocks, generatedAt: new Date(0).toISOString(), version: 1, sourceSignature: "lab-mock" }
 }
 /* eslint-enable lingui/no-unlocalized-strings */
 

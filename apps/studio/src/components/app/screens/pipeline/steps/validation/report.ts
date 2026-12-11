@@ -105,7 +105,9 @@ export function resolveFindingPages(
     const pageId = pageOfSection.get(page.sectionId) ?? null
     const quiz = pageId ? null : /^qz(\d+)/.exec(page.sectionId)
     if (quiz) return { ...page, pageId, pageNumber: null as number | null, part: null as number | null, quiz: Number(quiz[1]) as number | null }
-    return { ...page, pageId, pageNumber: (pageId ? numberOf.get(pageId) : undefined) ?? page.pageNumber, part: null as number | null, quiz: null as number | null }
+    // No printed-page fallback: develop (#940) dropped the sectioning model's printed number from findings, it matches
+    // nothing else in Studio. A section with no known page has no page number.
+    return { ...page, pageId, pageNumber: (pageId ? numberOf.get(pageId) : undefined) ?? null, part: null as number | null, quiz: null as number | null }
   })
   const perPage = new Map<string, number>()
   for (const page of resolved) if (page.pageId) perPage.set(page.pageId, (perPage.get(page.pageId) ?? 0) + 1)

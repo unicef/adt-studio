@@ -88,7 +88,6 @@ export function LanguageSettings({ bookLabel, tab = "general", stageSlug = "tran
       ? merged.default_image_generation_model
       : DEFAULT_IMAGE_GENERATION_MODEL_ID
   const translation = useStepConfig(merged, "translation", markDirty)
-  const imageTranslation = useStepConfig(merged, "image_translation", markDirty)
 
   const configuredEditingLanguage = merged?.editing_language as string | undefined
   const bookLanguage = book?.languageCode ?? book?.metadata?.language_code ?? null
@@ -144,10 +143,14 @@ export function LanguageSettings({ bookLabel, tab = "general", stageSlug = "tran
       overrides.output_languages = normalized.length > 0 ? normalized : undefined
     }
     if (shouldWrite("image_translation")) {
-      const existing = (bookConfigData?.config?.image_translation ?? {}) as Record<string, unknown>
+      // `model`/`max_retries` are inherited from the generic step config but the
+      // image-translation runner ignores them (it uses `image_model`), so strip
+      // them instead of persisting dead fields.
+      const existing = { ...(bookConfigData?.config?.image_translation ?? {}) } as Record<string, unknown>
+      delete existing.model
+      delete existing.max_retries
       overrides.image_translation = {
         ...existing,
-        ...imageTranslation.configOverrides,
         enabled: imageTranslationEnabled,
         image_model: imageModel.trim() || undefined,
         selected_image_ids: selectedImageIds.length > 0 ? selectedImageIds : undefined,
@@ -304,7 +307,9 @@ export function LanguageSettings({ bookLabel, tab = "general", stageSlug = "tran
           }}
           translationModel={translation.model}
           translationDraft={promptDraft}
-          pictureTranslationModel={imageTranslation.model}
+          // The picture-translation instruction has no model of its own (the runner uses
+          // `image_model`), so its Default/Edited pill reads the base prompt, like hideModel.
+          pictureTranslationModel=""
           pictureTranslationDraft={imagePromptDraft}
         />
       )}
@@ -360,10 +365,7 @@ export function LanguageSettings({ bookLabel, tab = "general", stageSlug = "tran
           title={t`Picture translation`}
           description={t`Rewrites the text inside a picture.`}
           draft={imagePromptDraft}
-          model={imageTranslation.model}
-          onModelChange={imageTranslation.onModelChange}
-          maxRetries={imageTranslation.maxRetries}
-          onMaxRetriesChange={imageTranslation.onMaxRetriesChange}
+          hideModel
           onContentChange={(content, modelId) => setImagePromptDraft(toPromptDraft(content, modelId))}
           enabled
         />

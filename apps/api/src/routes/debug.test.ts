@@ -261,6 +261,22 @@ describe("Debug routes", () => {
       expect(body.totals.errorCount).toBe(1)
     })
 
+    it("counts a cancelled call as a call, not an error", async () => {
+      const cancelledLabel = "cancelled-call"
+      const storage = createBookStorage(cancelledLabel, tmpDir)
+      storage.close()
+      const db = openBookDb(path.join(tmpDir, cancelledLabel, `${cancelledLabel}.db`))
+      try {
+        const data = { promptName: "p", modelId: "m", cacheHit: false, success: false, cancelled: true, durationMs: 400, validationErrors: ["Cancelled: aborted"] }
+        db.run("INSERT INTO llm_log (timestamp, step, item_id, data) VALUES (?, ?, ?, ?)", [new Date().toISOString(), "page-sectioning", "pg001", JSON.stringify(data)])
+      } finally {
+        db.close()
+      }
+      const body = await (await app.request(`/api/books/${cancelledLabel}/debug/stats`)).json()
+      expect(body.totals.calls).toBe(1)
+      expect(body.totals.errorCount).toBe(0)
+    })
+
     it("does not count no-audio TTS rows as calls, cache misses, or latency samples", async () => {
       // A punctuation-only entry never reaches the provider, so counting it
       // would understate the tts cache-hit rate and skew average latency.
@@ -338,6 +354,27 @@ describe("Debug routes", () => {
       const res = await app.request(`/api/books/${emptyLabel}/debug/accessibility`)
       expect(res.status).toBe(200)
       expect(await res.json()).toEqual({ version: null, assessment: null })
+    })
+
+    it("hides invalidated assessment history until its retained version is restored", async () => {
+      const storage = createBookStorage(label, tmpDir)
+      try {
+        storage.clearNodesByType(["accessibility-assessment"])
+        const cleared = await app.request(`/api/books/${label}/debug/accessibility`)
+        expect(cleared.status).toBe(200)
+        expect(await cleared.json()).toEqual({ version: null, assessment: null })
+        expect(storage.getAllNodeVersions("accessibility-assessment", "book")).toHaveLength(2)
+
+        expect(storage.setCurrentNodeVersion("accessibility-assessment", "book", 1)).toBe(true)
+        const restored = await app.request(`/api/books/${label}/debug/accessibility`)
+        expect(restored.status).toBe(200)
+        expect(await restored.json()).toMatchObject({
+          version: 1,
+          assessment: { summary: { violationCount: 1 } },
+        })
+      } finally {
+        storage.close()
+      }
     })
 
     it("returns 404 for nonexistent book", async () => {

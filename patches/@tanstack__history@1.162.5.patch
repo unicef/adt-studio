@@ -1,0 +1,39 @@
+diff --git a/dist/cjs/index.cjs b/dist/cjs/index.cjs
+index 6d3ac1455b19f0509d34521acbe56f1a1799e955..92fbac54feb7f14a6b1a2fe57d4102d428a87c60 100644
+--- a/dist/cjs/index.cjs
++++ b/dist/cjs/index.cjs
+@@ -243,7 +243,7 @@ function createBrowserHistory(opts) {
+ 					action
+ 				})) {
+ 					ignoreNextPop = true;
+-					win.history.go(-delta);
++					win.history.go(Number.isSafeInteger(delta) && delta !== 0 && Math.abs(delta) < 2 ** 31 ? -delta : 1);
+ 					history.notify(notify);
+ 					return;
+ 				}
+diff --git a/dist/esm/index.js b/dist/esm/index.js
+index 795c98a8eb0cf6c961b0133956cf879f328a9656..723e64fe9132a238d41ff20795240ec3067739f3 100644
+--- a/dist/esm/index.js
++++ b/dist/esm/index.js
+@@ -242,7 +242,7 @@ function createBrowserHistory(opts) {
+ 					action
+ 				})) {
+ 					ignoreNextPop = true;
+-					win.history.go(-delta);
++					win.history.go(Number.isSafeInteger(delta) && delta !== 0 && Math.abs(delta) < 2 ** 31 ? -delta : 1);
+ 					history.notify(notify);
+ 					return;
+ 				}
+diff --git a/src/index.ts b/src/index.ts
+index d2f80581b9ad775dcabc66ca9ca5b0f33a6c35f3..f3a3583cf0773a701d9ea7683813cf50deb671f4 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -466,7 +466,7 @@ export function createBrowserHistory(opts?: {
+           })
+           if (isBlocked) {
+             ignoreNextPop = true
+-            win.history.go(-delta)
++            win.history.go(Number.isSafeInteger(delta) && delta !== 0 && Math.abs(delta) < 2 ** 31 ? -delta : 1)
+             history.notify(notify)
+             return
+           }

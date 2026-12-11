@@ -4,7 +4,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
 import { api } from "@/api/client"
 import { useSettingsDialog } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/dialogContext"
+import { PromptViewer, savePromptDraft, toPromptDraft, type PromptDraft } from "@/components/pipeline/components/PromptViewer"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
+import { useActiveConfig } from "@/hooks/use-debug"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useFloatingSave } from "@/components/pipeline/components/floating-save"
 import { useRegisterDirtyTabs } from "@/hooks/use-settings-dirty-tabs"
@@ -23,8 +25,14 @@ export function CoreTtsProfilesEditor({ bookLabel }: { bookLabel: string }) {
     queryKey: ["core-tts-profiles"],
     queryFn: () => api.getCoreTtsProfiles(),
   })
+  const { data: activeConfigData } = useActiveConfig(bookLabel)
+  const coreTtsConfig = (activeConfigData?.merged as { core_tts?: { prompt?: unknown } } | undefined)?.core_tts
+  const promptName =
+    typeof coreTtsConfig?.prompt === "string" ? coreTtsConfig.prompt : "core_tts_preparation"
   const [entries, setEntries] = useState<Record<string, string>>({})
   const [dirty, setDirty] = useState(false)
+  const [promptDraft, setPromptDraft] = useState<PromptDraft | null>(null)
+  const isDirty = dirty || promptDraft != null
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -34,9 +42,15 @@ export function CoreTtsProfilesEditor({ bookLabel }: { bookLabel: string }) {
   const save = async () => {
     setSaving(true)
     try {
-      await api.updateCoreTtsProfiles(entries)
-      await queryClient.invalidateQueries({ queryKey: ["core-tts-profiles"] })
+      if (dirty) {
+        await api.updateCoreTtsProfiles(entries)
+        await queryClient.invalidateQueries({ queryKey: ["core-tts-profiles"] })
+      }
+      if (promptDraft != null) {
+        await savePromptDraft(queryClient, promptName, bookLabel, promptDraft)
+      }
       setDirty(false)
+      setPromptDraft(null)
     } finally {
       setSaving(false)
     }
@@ -51,7 +65,7 @@ export function CoreTtsProfilesEditor({ bookLabel }: { bookLabel: string }) {
   useRegisterDirtyTabs(
     "settings:core-tts-profiles",
     "translate",
-    dirty ? ["core-tts-profiles"] : [],
+    isDirty ? ["core-tts-profiles"] : [],
     // The dialog keeps this level mounted, so leaving it does not lose the draft.
     !inDialog,
   )
@@ -60,7 +74,7 @@ export function CoreTtsProfilesEditor({ bookLabel }: { bookLabel: string }) {
     inDialog
       ? {
           id: "settings:core-tts-profiles",
-          dirty,
+          dirty: isDirty,
           saving,
           onSave: save,
           onSaveStay: save,
@@ -69,7 +83,7 @@ export function CoreTtsProfilesEditor({ bookLabel }: { bookLabel: string }) {
         }
       : {
           id: "settings:core-tts-profiles",
-          dirty,
+          dirty: isDirty,
           saving,
           onSave: save,
           onSaveAndRerun: async () => {
@@ -111,17 +125,32 @@ export function CoreTtsProfilesEditor({ bookLabel }: { bookLabel: string }) {
   }
 
   return (
-    <LocaleTextList
-      intro={t`Before reading aloud, numbers, dates and short forms are written out as words. Tell the AI how for each language. Shared by every book.`}
-      entries={entries}
-      onChange={update}
-      onRemove={remove}
-      onAdd={add}
-      defaultLabel={t`Default`}
-      defaultHelp={t`Used for a language without its own text. An exact locale wins, then its base language.`}
-      listTitle={t`Per language`}
-      emptyText={t`No language has its own text yet.`}
-      addPlaceholder={t`e.g. sw, pt-br`}
-    />
+    <div className="space-y-6">
+      <LocaleTextList
+        intro={t`Before reading aloud, numbers, dates and short forms are written out as words. Tell the AI how for each language. Shared by every book.`}
+        entries={entries}
+        onChange={update}
+        onRemove={remove}
+        onAdd={add}
+        defaultLabel={t`Default`}
+        defaultHelp={t`Used for a language without its own text. An exact locale wins, then its base language.`}
+        listTitle={t`Per language`}
+        emptyText={t`No language has its own text yet.`}
+        addPlaceholder={t`e.g. sw, pt-br`}
+      />
+
+      {/* PromptViewer fills its parent's height; a form has none, so give it one. */}
+      <div className="h-[44rem] border-t pt-4">
+        <PromptViewer
+          promptName={promptName}
+          bookLabel={bookLabel}
+          title={t`Speech Preparation Prompt`}
+          description={t`The prompt that prepares text for speech. It turns math into spoken words on every run, and applies the text normalization guidance when text normalization is on, so an edit affects both.`}
+          draft={promptDraft}
+          hideModel
+          onContentChange={(content, modelId) => setPromptDraft(toPromptDraft(content, modelId))}
+        />
+      </div>
+    </div>
   )
 }

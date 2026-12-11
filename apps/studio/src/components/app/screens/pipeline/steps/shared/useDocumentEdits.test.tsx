@@ -97,7 +97,7 @@ describe("useDocumentEdits", () => {
     await act(async () => {
       await result.current.edits.save()
     })
-    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ items: base.items }))
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ items: base.items }), undefined)
   })
 
   it("keeps every fast successive edit instead of rebuilding from the server copy", () => {
@@ -148,14 +148,75 @@ describe("useDocumentEdits", () => {
       await result.current.edits.save()
     })
     expect(save).toHaveBeenCalledOnce()
-    expect(save).toHaveBeenCalledWith({
-      version: 1,
-      items: [
-        { id: "a", word: "one" },
-        { id: "b", word: "two" },
-      ],
-    })
+    expect(save).toHaveBeenCalledWith(
+      {
+        version: 1,
+        items: [
+          { id: "a", word: "one" },
+          { id: "b", word: "two" },
+        ],
+      },
+      undefined,
+    )
     expect(result.current.edits.dirty).toBe(false)
+  })
+
+  describe("edit guard", () => {
+    function setupGuarded(initial: Doc, save: (next: Doc, guard: { baseVersion: number }) => Promise<{ version: number }>) {
+      const wrapper = ({ children }: { children: React.ReactNode }) => <FloatingSaveProvider>{children}</FloatingSaveProvider>
+      return renderHook(
+        ({ doc }: { doc: Doc }) =>
+          useDocumentEdits({
+            id: "toc",
+            stage: "toc",
+            doc,
+            versionKey: String(doc.version),
+            getItems,
+            setItems,
+            keyOf,
+            noun: { one: "term", other: "terms" },
+            guard: { baseVersion: doc.version },
+            save,
+            acknowledge: (guard: { baseVersion: number }, result: { version: number }) => ({ ...guard, baseVersion: result.version }),
+          }),
+        { wrapper, initialProps: { doc: initial } },
+      )
+    }
+
+    it("saves against the version the first edit was made on, not a newer refetch", async () => {
+      const save = vi.fn(async (_next: Doc, _guard: { baseVersion: number }) => ({ version: 9 }))
+      const { result, rerender } = setupGuarded(base, save)
+      act(() => result.current.update("a", { word: "mine" }))
+      // Someone else saved meanwhile: the refetch must not make this draft look current.
+      rerender({ doc: { version: 5, items: [{ id: "a", word: "theirs" }, { id: "b", word: "beta" }] } })
+      await act(async () => {
+        await result.current.save()
+      })
+      expect(save).toHaveBeenCalledWith(expect.objectContaining({ version: 1 }), { baseVersion: 1 })
+    })
+
+    it("saves edits made during a save against the version that save wrote", async () => {
+      let finish: (value: { version: number }) => void = () => undefined
+      const save = vi
+        .fn<(next: Doc, guard: { baseVersion: number }) => Promise<{ version: number }>>()
+        .mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+        .mockResolvedValue({ version: 3 })
+      const { result } = setupGuarded(base, save)
+      act(() => result.current.update("a", { word: "first" }))
+      let pending: Promise<void> = Promise.resolve()
+      act(() => {
+        pending = result.current.save()
+      })
+      act(() => result.current.update("b", { word: "second" }))
+      await act(async () => {
+        finish({ version: 2 })
+        await pending
+      })
+      await act(async () => {
+        await result.current.save()
+      })
+      expect(save).toHaveBeenLastCalledWith(expect.anything(), { baseVersion: 2 })
+    })
   })
 
   it("keeps the draft and rejects when the save fails", async () => {

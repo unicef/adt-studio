@@ -1,9 +1,22 @@
 import { Eye, EyeOff, Pencil, Plus, Trash2, type LucideIcon } from "lucide-react"
 import { useMemo, type ReactNode } from "react"
+import { plural } from "@lingui/core/macro"
 import { useLingui } from "@lingui/react/macro"
 import { PendingChip } from "./floating-save"
 
-/** Localized singular/plural form of a stage's entity (e.g. quiz / quizzes). */
+/**
+ * The entity a stage's pending-change chips count ("3 terms edited"). Each one
+ * maps to a full ICU plural message (see {@link usePendingChanges}) rather than
+ * an English one/other pair, so every locale gets all of its own plural forms —
+ * and the forms can take the case the verb after them needs (uk: "1 секцію змінено").
+ */
+export type PendingNoun = "entry" | "section" | "image" | "term" | "quiz" | "translation"
+
+/**
+ * Legacy singular/plural pair, still passed by the redesigned pipeline screens
+ * (`app/screens/pipeline`). Only picks between two forms, so prefer
+ * {@link PendingNoun}; kept until those callers move over.
+ */
 export interface EntityNoun {
   one: string
   other: string
@@ -110,8 +123,8 @@ export interface PendingChangesOptions<T> {
   next: T[] | null | undefined
   keyOf: (item: T) => string
   isEqual: (a: T, b: T) => boolean
-  /** Singular/plural entity noun shown in each chip. */
-  noun: EntityNoun
+  /** The entity counted in each chip. */
+  noun: PendingNoun | EntityNoun
   /** Classify a changed item into a kind. Defaults to "edited". */
   classifyChanged?: (before: T, after: T) => ChangeKind
   /** Whether add/remove count as changes (false for fixed-size sets). Default true. */
@@ -157,6 +170,11 @@ export function usePendingChanges<T>(opts: PendingChangesOptions<T>): {
 
   const active = KIND_ORDER.filter((k) => (counts[k] ?? 0) > 0)
   const labelKey = active.map((k) => `${k}:${counts[k]}`).join("|")
+  // Primitives only, so a caller passing a fresh `{ one, other }` object each
+  // render doesn't defeat the memo below.
+  const nounKind = typeof noun === "string" ? noun : undefined
+  const nounOne = typeof noun === "string" ? undefined : noun.one
+  const nounOther = typeof noun === "string" ? undefined : noun.other
 
   // Memoize the rendered label so it keeps a stable identity across renders
   // unless its content (labelKey) or the active locale (noun/verbs) actually
@@ -172,6 +190,30 @@ export function usePendingChanges<T>(opts: PendingChangesOptions<T>): {
         </span>
       )
     }
+    // One message per noun, with the count inside it, so each locale picks its
+    // own plural form. The context keeps these apart from plain counts of the
+    // same noun ("5 sections" in a list): here the phrase is the object of the
+    // verb that follows, which changes the form in some languages.
+    const countOf = (n: number): string => {
+      if (nounKind === undefined) {
+        const one = new Intl.PluralRules(i18n.locale).select(n) === "one"
+        return `${n} ${one ? nounOne : nounOther}`
+      }
+      switch (nounKind) {
+        case "entry":
+          return t({ message: plural(n, { one: "# entry", other: "# entries" }), context: "pending changes" })
+        case "section":
+          return t({ message: plural(n, { one: "# section", other: "# sections" }), context: "pending changes" })
+        case "image":
+          return t({ message: plural(n, { one: "# image", other: "# images" }), context: "pending changes" })
+        case "term":
+          return t({ message: plural(n, { one: "# term", other: "# terms" }), context: "pending changes" })
+        case "quiz":
+          return t({ message: plural(n, { one: "# quiz", other: "# quizzes" }), context: "pending changes" })
+        case "translation":
+          return t({ message: plural(n, { one: "# translation", other: "# translations" }), context: "pending changes" })
+      }
+    }
     const verbs: Record<ChangeKind, string> = {
       added: t`added`,
       edited: t`edited`,
@@ -179,7 +221,6 @@ export function usePendingChanges<T>(opts: PendingChangesOptions<T>): {
       pruned: t`pruned`,
       restored: t`restored`,
     }
-    const rules = new Intl.PluralRules(i18n.locale)
     const parts = labelKey.split("|").map((seg) => {
       const [kind, count] = seg.split(":")
       return { kind: kind as ChangeKind, n: Number(count) }
@@ -188,12 +229,12 @@ export function usePendingChanges<T>(opts: PendingChangesOptions<T>): {
       <div className="flex items-center gap-1">
         {parts.map(({ kind, n }) => (
           <PendingChip key={kind} icon={KIND_ICON[kind]}>
-            {n} {rules.select(n) === "one" ? noun.one : noun.other} {verbs[kind]}
+            {countOf(n)} {verbs[kind]}
           </PendingChip>
         ))}
       </div>
     )
-  }, [labelKey, noun.one, noun.other, t, i18n.locale])
+  }, [labelKey, nounKind, nounOne, nounOther, t, i18n.locale])
 
   return { label, labelKey, hasChanges: active.length > 0 }
 }

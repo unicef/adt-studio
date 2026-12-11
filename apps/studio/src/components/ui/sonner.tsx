@@ -10,6 +10,8 @@ import {
 import { Toaster as Sonner, toast, type ToasterProps } from "sonner"
 import { useIsDark } from "@/hooks/use-is-dark"
 
+/** Follows the painted `dark` class rather than the stored preference, so a screen that forces
+ *  light (the pipeline) keeps light toasts on top of it. */
 const Toaster = ({ ...props }: ToasterProps) => {
   const isDark = useIsDark()
   return (

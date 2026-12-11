@@ -12,7 +12,7 @@ import { i18n } from "@lingui/core"
  *
  * See docs/I18N_ADD_LANGUAGE.md for the full guide.
  */
-export const LOCALES = ["en", "pt-BR", "es", "fr", "sq"] as const
+export const LOCALES = ["en", "pt-BR", "es", "fr", "sq", "uk"] as const
 export type AppLocale = (typeof LOCALES)[number]
 
 /** localStorage key under which the user's chosen UI locale is persisted. */
@@ -88,6 +88,7 @@ export const LOCALE_FLAGS: Record<AppLocale, string> = {
   es: "🇪🇸",
   fr: "🇫🇷",
   sq: "🇽🇰",
+  uk: "🇺🇦",
 }
 
 /**
@@ -100,4 +101,5 @@ export const LOCALE_NAMES: Record<string, string> = {
   es: "Spanish",
   fr: "French",
   sq: "Albanian",
+  uk: "Ukrainian",
 }

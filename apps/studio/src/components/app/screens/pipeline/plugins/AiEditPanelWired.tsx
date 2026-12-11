@@ -5,11 +5,11 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { msg } from "@lingui/core/macro"
 import type { MessageDescriptor } from "@lingui/core"
 import { ArrowUp, Loader2, Sparkles } from "lucide-react"
-import { api, type PageSummarySection } from "@/api/client"
+import { api, ApiError, type PageSummarySection } from "@/api/client"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
 import { bookTasksKey, useBookTasks } from "@/hooks/use-book-tasks"
-import { useAiEditHistory } from "@/hooks/use-pages"
+import { useAiEditHistory, usePage } from "@/hooks/use-pages"
 import { cn } from "@/lib/utils"
 import { HistoryTurn, Shell, type ShellHeader } from "./AiEditShell"
 
@@ -63,6 +63,10 @@ export function AiEditPanelWired({
     enabled: open && !empty && !!pageId,
   })
   const turns = history.data?.history ?? []
+  // Edit guard: the page's sectioning and rendering versions as the screen shows them (develop's Storyboard section
+  // editor). The server rejects the edit (409) if either changed since; the error shows under the composer.
+  const page = usePage(label, pageId ?? "", { enabled: open && !empty && !!pageId })
+  const versions = page.data?.versions
 
   const [instruction, setInstruction] = useState("")
   const [error, setError] = useState<string | null>(null)
@@ -90,16 +94,18 @@ export function AiEditPanelWired({
 
   const submit = (text: string) => {
     const trimmed = text.trim()
-    if (!trimmed || !pageId || !canEdit || busy) return
+    if (!trimmed || !pageId || !canEdit || busy || !versions) return
     setError(null)
     setSubmitting(true)
     setInstruction("")
     api
-      .aiEditSection(label, pageId, current, trimmed, apiKey)
+      .aiEditSection(label, pageId, current, trimmed, apiKey, undefined, versions.sectioning ?? 0, versions.rendering ?? 0)
       .then(() => queryClient.invalidateQueries({ queryKey: bookTasksKey(label) }))
       .catch((err: unknown) => {
         setInstruction(trimmed)
         setError(err instanceof Error ? err.message : t`The AI edit could not start.`)
+        // Rejected as stale: load the page as the book has it now, so a second try is made against it.
+        if (err instanceof ApiError && err.status === 409) void queryClient.invalidateQueries({ queryKey: ["books", label, "pages", pageId] })
       })
       .finally(() => setSubmitting(false))
   }
@@ -152,7 +158,7 @@ export function AiEditPanelWired({
         />
         <button
           type="submit"
-          disabled={!instruction.trim() || busy || !canEdit}
+          disabled={!instruction.trim() || busy || !canEdit || !versions}
           aria-label={t`Send`}
           className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand-600 text-white transition-[opacity,transform] duration-150 hover:bg-brand-700 active:scale-95 disabled:opacity-35"
         >

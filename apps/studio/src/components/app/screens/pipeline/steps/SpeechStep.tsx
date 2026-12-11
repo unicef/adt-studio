@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { plural } from "@lingui/core/macro"
-import type { WordTimestamp } from "@/api/client"
+import type { WordTimestamp, WordTimestampEditGuard } from "@/api/client"
 import { useVariant } from "@/components/app/lab/variants"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { PROVIDER_LABELS } from "@/components/pipeline/stages/languages/lib/provider-labels"
@@ -150,10 +150,12 @@ export function SpeechStep(props: StepProps) {
   )
 
   const uploadOne = audio.upload.mutate
-  const saveTimestampsOne = audio.saveTimestamps.mutate
+  const saveTimestampsOne = audio.saveTimestamps.mutateAsync
   const handleUpload = useCallback((textId: string, file: File) => uploadOne({ textId, file }), [uploadOne])
+  // Resolves with the saved timing, or rejects (a stale guard is rejected): the Word timing editor shows the error.
   const handleSaveTimestamps = useCallback(
-    (textId: string, words: WordTimestamp[], duration: number) => saveTimestampsOne({ textId, words, duration }),
+    (textId: string, words: WordTimestamp[], duration: number, guard: WordTimestampEditGuard) =>
+      saveTimestampsOne({ textId, words, duration, guard }),
     [saveTimestampsOne],
   )
   const versionDiff = useMemo(() => speechVersionDiff(t), [t])
@@ -361,6 +363,7 @@ export function SpeechStep(props: StepProps) {
             compare={compare && !model.isBase}
             pageNumberOf={pageNumberOf}
             speechById={model.speechById}
+            speechGuard={model.speechGuard}
             timestampsById={audio.timestampsById}
             errorFor={audio.errorFor}
             exclusionFor={exclusions.exclusionFor}

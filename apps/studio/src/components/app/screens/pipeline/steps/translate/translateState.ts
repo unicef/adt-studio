@@ -120,13 +120,20 @@ export function buildRows(
         (catalog?.translations[language]?.entries ?? []).map((entry) => [entry.id, entry.text]),
       )
 
+  // The catalog is the source of truth for authored element audio (develop's LanguageView): a legacy image id
+  // ending in `_audio` is a normal caption.
+  const authoredElementAudioIds = new Set(
+    (catalog?.entries ?? [])
+      .filter((entry) => entry.locations?.some((location) => location.role === "element-audio"))
+      .map((entry) => entry.id),
+  )
   const rows: TranslateRow[] = []
   for (const entry of sourceEntries) {
     rows.push({
       id: entry.id,
       source: entry.text,
       target: translated ? translated.get(entry.id) ?? "" : entry.text,
-      category: getEntryCategory(entry.id),
+      category: getEntryCategory(entry.id, authoredElementAudioIds),
       isImage: isImageEntry(entry.id),
       isAnswer: isAnswerEntry(entry.id),
       pageId: pageIdOf(entry.id),
@@ -251,7 +258,12 @@ export function patchCatalog(
     ...catalog,
     translations: {
       ...catalog.translations,
-      [language]: { version: current?.version ?? 0, entries: patchEntries(current?.entries ?? [], id, text, source) },
+      // A first save of a language has no record yet: its source signature is the catalog's per-language one.
+      [language]: {
+        version: current?.version ?? 0,
+        sourceSignature: current?.sourceSignature ?? catalog.translationSourceSignatures?.[normalizeLocale(language)] ?? "",
+        entries: patchEntries(current?.entries ?? [], id, text, source),
+      },
     },
   }
 }

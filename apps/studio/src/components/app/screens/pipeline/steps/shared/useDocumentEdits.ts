@@ -14,7 +14,7 @@ import { useVariant } from "@/components/app/lab/variants"
 
 export type ItemPatch<TItem> = Partial<TItem> | ((item: TItem) => TItem)
 
-export interface DocumentEditsOptions<TDoc, TItem> {
+export interface DocumentEditsOptions<TDoc, TItem, TGuard = undefined, TResult = unknown> {
   id: string
   stage: StageName
   doc: TDoc | null | undefined
@@ -25,7 +25,16 @@ export interface DocumentEditsOptions<TDoc, TItem> {
   isEqual?: (a: TItem, b: TItem) => boolean
   classifyChanged?: (before: TItem, after: TItem) => ChangeKind
   noun: EntityNoun
-  save: (next: TDoc) => Promise<unknown>
+  /**
+   * The edit guard of `doc` as the query has it (its version, source signature…). It is captured with the document
+   * at the first edit, never from a later refetch, and handed to `save`, so a save made against stale data is
+   * rejected by the server (409) instead of overwriting newer output.
+   */
+  guard?: TGuard
+  /** Writes `next` (the edited items on the document the edits were made against) under `guard`. */
+  save: (next: TDoc, guard: TGuard) => Promise<TResult>
+  /** The guard after a successful save (e.g. its new version): edits still waiting are saved against it. */
+  acknowledge?: (guard: TGuard, result: TResult) => TGuard
   afterSave?: () => Promise<unknown> | void
   locked?: boolean
   lockedReason?: string
@@ -69,7 +78,7 @@ function applyPatch<TItem>(item: TItem, patch: ItemPatch<TItem>): TItem {
   return typeof patch === "function" ? patch(item) : { ...item, ...patch }
 }
 
-export function useDocumentEdits<TDoc, TItem>({
+export function useDocumentEdits<TDoc, TItem, TGuard = undefined, TResult = unknown>({
   id,
   stage,
   doc,
@@ -80,7 +89,9 @@ export function useDocumentEdits<TDoc, TItem>({
   isEqual = stableEqual,
   classifyChanged,
   noun,
+  guard,
   save: persist,
+  acknowledge,
   afterSave,
   locked = false,
   lockedReason,
@@ -89,7 +100,7 @@ export function useDocumentEdits<TDoc, TItem>({
   accent,
   autoSave: autoSaveOption = false,
   manualSave = false,
-}: DocumentEditsOptions<TDoc, TItem>): DocumentEdits<TItem> {
+}: DocumentEditsOptions<TDoc, TItem, TGuard, TResult>): DocumentEdits<TItem> {
   const { t } = useLingui()
   // Lab `resultsview` "page": every edit saves on its own (the floating bar only appears for a save that failed).
   const resultsView = useVariant("resultsview")
@@ -108,9 +119,15 @@ export function useDocumentEdits<TDoc, TItem>({
   const lastSaved = useRef<TItem[] | null>(null)
   const changedRef = useRef(false)
 
+  // The document the current draft's edits were made against (the save's guard), and the one this session's last
+  // save produced, which stands in for the server's until that version's refetch lands.
+  const editBase = useRef<{ doc: TDoc | null; guard: TGuard } | null>(null)
+  const acknowledged = useRef<{ guard: TGuard } | null>(null)
+
   const [lastVersionKey, setLastVersionKey] = useState(versionKey)
   if (lastVersionKey !== versionKey) {
     setLastVersionKey(versionKey)
+    acknowledged.current = null
     setSavedBase(null)
     if (draft === null || draft === inFlight.current || draft === lastSaved.current || !changedRef.current) {
       setDraft(null)
@@ -163,12 +180,22 @@ export function useDocumentEdits<TDoc, TItem>({
     return keys
   }, [draft, serverItems, keyOf, isEqual])
 
+  const docRef = useRef(doc)
+  docRef.current = doc
+  const guardRef = useRef(guard as TGuard)
+  guardRef.current = guard as TGuard
+  const startDraft = useCallback(() => {
+    if (draftRef.current !== null) return
+    editBase.current = { doc: docRef.current ?? null, guard: acknowledged.current ? acknowledged.current.guard : guardRef.current }
+  }, [])
+
   const [lastSnapshot, setLastSnapshot] = useState<{ at: number; kind: "saved" | "removed"; before: TItem[] } | null>(null)
   const mutate = useCallback((apply: (items: TItem[]) => TItem[]) => {
     if (lockedRef.current) return
     setLastSnapshot(null)
+    startDraft()
     setDraft((previous) => apply(previous ?? serverRef.current))
-  }, [])
+  }, [startDraft])
 
   const update = useCallback(
     (key: string, patch: ItemPatch<TItem>) =>
@@ -203,14 +230,12 @@ export function useDocumentEdits<TDoc, TItem>({
     setSaveError(null)
   }, [])
 
-  const docRef = useRef(doc)
-  docRef.current = doc
-
   // Undo stays until the next edit (results review: not only 6 s); a new edit replaces it.
 
   const saveOnce = useCallback(
     async (pending: TItem[]) => {
-      const base = docRef.current
+      const base = editBase.current?.doc ?? docRef.current
+      const baseGuard = editBase.current ? editBase.current.guard : guardRef.current
       if (!base) return
       const before = serverRef.current
       inFlight.current = pending
@@ -218,7 +243,12 @@ export function useDocumentEdits<TDoc, TItem>({
       setSaving(true)
       setSaveError(null)
       try {
-        await persist(setItems(base, pending))
+        const result = await persist(setItems(base, pending), baseGuard)
+        // Edits typed while this save was in flight are saved next, against what this one wrote; so is the next
+        // edit until the refetch of this save lands (a new version key).
+        const savedGuard = acknowledge ? acknowledge(baseGuard, result) : null
+        acknowledged.current = acknowledge ? { guard: savedGuard as TGuard } : null
+        editBase.current = acknowledge ? { doc: setItems(base, pending), guard: savedGuard as TGuard } : null
         lastSaved.current = pending
         setLastSnapshot({ at: Date.now(), kind: pending.length < before.length ? "removed" : "saved", before })
         await afterSave?.()
@@ -233,7 +263,7 @@ export function useDocumentEdits<TDoc, TItem>({
         setSaving(false)
       }
     },
-    [persist, setItems, afterSave],
+    [persist, setItems, afterSave, acknowledge],
   )
 
   const chain = useRef<Promise<void> | null>(null)
@@ -285,11 +315,12 @@ export function useDocumentEdits<TDoc, TItem>({
             kind: lastSnapshot.kind,
             undo: () => {
               setLastSnapshot(null)
+              startDraft()
               setDraft(lastSnapshot.before)
             },
           }
         : null,
-    [lastSnapshot],
+    [lastSnapshot, startDraft],
   )
 
   return { items, dirty, saving, saveError, editedKeys, update, insert, remove, discard, save, lastChange }

@@ -1,3 +1,4 @@
+import type { AuthoredElementAudioIds } from "@adt/types"
 import type {
   CoreTtsCatalogEntry,
   TextCatalogEntry,
@@ -42,6 +43,8 @@ export interface SpeechRowSources {
   slot: VoiceSlot
   live: boolean
   exclusionFor: (id: string) => EntryTtsExclusion
+  /** Catalog ids authored as element audio, for the clip's content type. */
+  authoredElementAudioIds: AuthoredElementAudioIds
 }
 
 const PAGE_PREFIX = /^(pg\d+)_/
@@ -70,6 +73,7 @@ export function buildSpeechRows({
   slot,
   live,
   exclusionFor,
+  authoredElementAudioIds,
 }: SpeechRowSources): SpeechRow[] {
   const audioById = bySlot(audio, slot)
   const baseAudioById = bySlot(baseAudio, slot)
@@ -114,7 +118,7 @@ export function buildSpeechRows({
       pageId: pageIdOf(id),
       text,
       baseText,
-      category: getEntryCategory(id),
+      category: getEntryCategory(id, authoredElementAudioIds),
       audio: clip,
       baseAudio: baseAudioById.get(id),
       failure,

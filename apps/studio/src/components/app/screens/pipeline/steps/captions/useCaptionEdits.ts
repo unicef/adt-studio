@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
-import { api, type PageDetail } from "@/api/client"
+import { api, ApiError, type PageDetail } from "@/api/client"
 import { invalidateStoryboardDependents } from "@/hooks/use-page-mutations"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import type { CaptionEntry, CaptioningData } from "@/components/pipeline/stages/captions/lib/types"
@@ -16,6 +16,13 @@ const UNDO_MS = 6000
 
 export type CaptionSaveState = "saving" | "saved"
 
+interface CaptionGuard {
+  baseVersion: number
+  sourceSignature: string
+}
+/** After a save, edits still waiting are made against the version it wrote (the source signature is unchanged). */
+const acknowledgeSave = (guard: CaptionGuard, result: { version: number }): CaptionGuard => ({ ...guard, baseVersion: result.version })
+
 export function useCaptionEdits(
   label: string,
   pageId: string,
@@ -28,7 +35,25 @@ export function useCaptionEdits(
   const queryClient = useQueryClient()
   const doc = page?.imageCaptioning ?? null
 
-  const save = useCallback((next: CaptioningData) => api.updateImageCaptioning(label, pageId, next), [label, pageId])
+  // Edit guard (develop's PageCaptions): the page's captions version and caption source signature when the first edit
+  // was made (useDocumentEdits captures them). The server rejects a save against older ones (409); the bar shows the
+  // error and Discard shows the newer captions.
+  const guard = useMemo<CaptionGuard>(
+    () => ({ baseVersion: page?.versions.imageCaptioning ?? 0, sourceSignature: page?.captionSourceSignature ?? "" }),
+    [page?.versions.imageCaptioning, page?.captionSourceSignature],
+  )
+  const save = useCallback(
+    async (next: CaptioningData, saveGuard: CaptionGuard) => {
+      try {
+        return await api.updateImageCaptioning(label, pageId, { ...next, ...saveGuard })
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409)
+          void queryClient.invalidateQueries({ queryKey: ["books", label, "pages", pageId] })
+        throw error
+      }
+    },
+    [label, pageId, queryClient],
+  )
   const afterSave = useCallback(async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["books", label, "pages", pageId] }),
@@ -43,7 +68,7 @@ export function useCaptionEdits(
   const versionKey = `${pageId}:${page?.versions.imageCaptioning ?? "none"}`
   const keepDraft = useMemo(() => (store && page ? store.bind(pageId, versionKey) : undefined), [store, page, pageId, versionKey])
 
-  const edits = useDocumentEdits<CaptioningData, CaptionEntry>({
+  const edits = useDocumentEdits<CaptioningData, CaptionEntry, CaptionGuard, { version: number }>({
     id: `captions:${pageId}`,
     stage: "captions",
     doc,
@@ -53,7 +78,9 @@ export function useCaptionEdits(
     keyOf: imageKey,
     isEqual: sameCaption,
     noun,
+    guard,
     save,
+    acknowledge: acknowledgeSave,
     afterSave,
     locked,
     lockedReason: t`Wait for ${getStageLabelI18n("captions")} to finish.`,

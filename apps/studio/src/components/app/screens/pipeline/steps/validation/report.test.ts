@@ -96,7 +96,7 @@ describe("resolveFindingPages", () => {
 
 describe("quiz sections", () => {
   it("are named as quizzes, not pages", () => {
-    const [quiz] = resolveFindingPages([{ sectionId: "qz003", href: "qz003.html", title: "Book title", pageNumber: 7, count: 1 }], new Map(), [])
+    const [quiz] = resolveFindingPages([{ sectionId: "qz003", href: "qz003.html", title: "Book title", position: 7, count: 1 }], new Map(), [])
     expect([quiz.quiz, quiz.pageNumber]).toEqual([3, null])
   })
 })

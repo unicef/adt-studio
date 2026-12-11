@@ -10,6 +10,7 @@ import { useStepConfig } from "@/hooks/use-step-config"
 import { normalizeLocale } from "@/lib/languages"
 import { useLingui } from "@lingui/react/macro"
 import { ExtractOptions, type ExtractOptionValues } from "./settings/ExtractOptions"
+import { useExtractRerun } from "./use-extract-rerun"
 
 const PROMPT_TABS = [
   "metadata-prompt",
@@ -164,6 +165,10 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
     ...(segmentationPromptDraft != null ? ["segmentation-prompt"] : []),
   ].filter((tabKey, i, all) => all.indexOf(tabKey) === i)
 
+  // A book that already has an extraction runs Extract again only as
+  // step-status offers (SPEC-0003 RAC-21–24). Save always works on its own, so
+  // settings can be saved on a book that cannot, or should not, re-run now.
+  const extractRerun = useExtractRerun(bookLabel)
   useStageSettingsBar({
     stage: "extract",
     bookLabel,
@@ -171,7 +176,10 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
     dirtyTabs,
     saving: updateConfig.isPending,
     save,
-    showSaveOnly: PROMPT_TABS.includes(tab),
+    showSaveOnly: tab === "general" || PROMPT_TABS.includes(tab),
+    rerun: extractRerun.action || extractRerun.blocked
+      ? { start: extractRerun.startSaved, admit: extractRerun.admit, disabledReason: extractRerun.blockedReason, manual: extractRerun.saveAction === "replace", label: extractRerun.saveLabel }
+      : undefined,
   })
 
   const values: ExtractOptionValues = {
@@ -246,6 +254,8 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
   const instruction = instructions.find((entry) => entry.tab === tab)
   if (instruction) {
     return (
+      <>
+      {extractRerun.dialog}
       <InstructionView
         key={instruction.tab}
         name={instruction.label}
@@ -260,10 +270,13 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
         onMaxRetriesChange={instruction.step.onMaxRetriesChange}
         onContentChange={(content, modelId) => instruction.setDraft(toPromptDraft(content, modelId))}
       />
+      </>
     )
   }
 
   return (
+    <>
+    {extractRerun.dialog}
     <ExtractOptions
       values={values}
       onChange={setOption}
@@ -281,5 +294,6 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
         ),
       }))}
     />
+    </>
   )
 }

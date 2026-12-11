@@ -1,5 +1,11 @@
+import { OutputMetadata } from "./output-freshness.js"
 import { z } from "zod"
 import { TextCatalogCategory, getTextCatalogCategory } from "./text-catalog.js"
+import {
+  EMPTY_AUTHORED_ELEMENT_AUDIO_IDS,
+  isAuthoredElementAudioId,
+  type AuthoredElementAudioIds,
+} from "./element-audio.js"
 
 export const TTSRateLimitConfig = z.object({
   /**
@@ -152,6 +158,14 @@ export const VOICE_SLOTS = ["primary", "secondary"] as const
 export const VoiceSlot = z.enum(VOICE_SLOTS)
 export type VoiceSlot = z.infer<typeof VoiceSlot>
 
+/** Optional reader manifest emitted when selectable narration is packaged. */
+const PackagedVoice = z.object({ label: z.string(), audios: z.record(z.string(), z.string().min(1)) })
+export const PackagedAudioVoices = z.object({
+  defaultVoice: VoiceSlot,
+  voices: z.object({ primary: PackagedVoice, secondary: PackagedVoice.optional() }),
+}).refine(manifest => manifest.voices[manifest.defaultVoice] !== undefined)
+export type PackagedAudioVoices = z.infer<typeof PackagedAudioVoices>
+
 export const DEFAULT_VOICE_SLOT: VoiceSlot = "primary"
 
 /** Appended to the secondary voice's on-disk filename / word-timestamp map
@@ -290,22 +304,33 @@ const EASY_READ_SUFFIX_RE = /_easy_read$/
 export function isTtsExcluded(
   textId: string,
   config?: TtsExclusionConfig | null,
+  authoredElementAudioIds: AuthoredElementAudioIds = EMPTY_AUTHORED_ELEMENT_AUDIO_IDS,
 ): boolean {
   if (!config) return false
   const baseId = textId.replace(EASY_READ_SUFFIX_RE, "")
   if (config.excluded_text_ids?.some((id) => id === textId || id === baseId)) {
     return true
   }
+  // Authored element audio is its own surface: muting captions/text must not
+  // silence it. An explicit excluded_text_ids entry still wins above. The
+  // artifact set, not the id suffix, decides what is authored.
+  if (isAuthoredElementAudioId(textId, authoredElementAudioIds)) return false
   const categories = config.excluded_categories
   if (!categories || categories.length === 0) return false
-  if (categories.includes(getTextCatalogCategory(textId))) return true
-  return baseId !== textId && categories.includes(getTextCatalogCategory(baseId))
+  if (categories.includes(getTextCatalogCategory(textId, authoredElementAudioIds))) return true
+  return baseId !== textId && categories.includes(getTextCatalogCategory(baseId, authoredElementAudioIds))
 }
 
 export const SpeechFileEntry = z.object({
+  ...OutputMetadata.shape,
   textId: z.string(),
   language: z.string(),
   fileName: z.string(),
+  audioHash: z.string().optional(),
+  speechInputSignature: z.string().optional(),
+  /** Explicit single-item synthesis under a page-batch preference when no
+   * alignment key was available. Its input/context remains per item. */
+  pageBatchFallback: z.literal("single-item").optional(),
   voice: z.string(),
   model: z.string(),
   cached: z.boolean(),
@@ -363,6 +388,8 @@ export function sortSpeechEntries<T extends { textId: string; voiceSlot?: VoiceS
 }
 
 export const TTSOutput = z.object({
+  legacySnapshotOf: z.number().int().positive().optional(),
+  timingVersion: z.number().int().positive().nullable().optional(),
   entries: z.array(SpeechFileEntry),
   generatedAt: z.string(),
   /** Per-item failures from the run that produced this output, so the UI can
@@ -370,6 +397,21 @@ export const TTSOutput = z.object({
   failed: z.array(SpeechFailedEntry).optional(),
 })
 export type TTSOutput = z.infer<typeof TTSOutput>
+
+/** Playback uses a normalized selection key but retains the physical namespace.
+ * Optional on the wire for compatibility with clients/tests from older servers. */
+export const TTSReadEntry = SpeechFileEntry.pick({
+  textId: true, language: true, fileName: true, voice: true, model: true,
+  cached: true, provider: true, voiceLabel: true,
+}).extend({ language: z.string().optional(), voiceSlot: VoiceSlot, cacheKey: z.string().optional() })
+export type TTSReadEntry = z.infer<typeof TTSReadEntry>
+export const TTSReadLanguage = z.object({
+  entries: z.array(TTSReadEntry), failed: z.array(SpeechFailedEntry).optional(),
+  generatedAt: z.string(), version: z.number(), storageLanguage: z.string().optional(),
+})
+export type TTSReadLanguage = z.infer<typeof TTSReadLanguage>
+export const TTSReadResponse = z.object({ languages: z.record(z.string(), TTSReadLanguage), live: z.boolean().optional() })
+export type TTSReadResponse = z.infer<typeof TTSReadResponse>
 
 export const WordTimestamp = z.object({
   word: z.string(),
@@ -379,6 +421,12 @@ export const WordTimestamp = z.object({
 export type WordTimestamp = z.infer<typeof WordTimestamp>
 
 export const WordTimestampEntry = z.object({
+  ...OutputMetadata.shape,
+  audioHash: z.string().optional(),
+  /** Verified representation change on the first physical audio snapshot.
+   * Existing input/review signatures can still name this legacy filename;
+   * valid only while audioHash matches the active audio. No media is rehashed. */
+  legacyAudioFileName: z.string().optional(),
   textId: z.string(),
   language: z.string(),
   words: z.array(WordTimestamp),
@@ -392,6 +440,35 @@ export const WordTimestampEntry = z.object({
 })
 export type WordTimestampEntry = z.infer<typeof WordTimestampEntry>
 
+/** Read-time metadata receipt. It never hashes or snapshots media on opening. */
+export const WordTimestampEditGuard = z.object({
+  baseVersion: z.number().int().nonnegative(),
+  audioHash: z.string().min(1).optional(),
+  audioIdentity: z.string().min(1).optional(),
+})
+export type WordTimestampEditGuard = z.infer<typeof WordTimestampEditGuard>
+
+export const WordTimestampSaveRequest = WordTimestampEditGuard.extend({
+  words: z.array(WordTimestamp),
+  duration: z.number(),
+  voiceSlot: VoiceSlot.optional(),
+}).strict().refine((guard) => !!(guard.audioIdentity || guard.audioHash), {
+  message: "An audio identity or audio hash is required",
+})
+export type WordTimestampSaveRequest = z.infer<typeof WordTimestampSaveRequest>
+
+export const WordTimestampReadEntry = WordTimestampEntry.extend({
+  version: z.number().int().nonnegative(),
+  audioIdentity: z.string().optional(),
+})
+export type WordTimestampReadEntry = z.infer<typeof WordTimestampReadEntry>
+
+export const WordTimestampSaveResponse = z.object({
+  ok: z.literal(true),
+  entry: WordTimestampReadEntry,
+})
+export type WordTimestampSaveResponse = z.infer<typeof WordTimestampSaveResponse>
+
 export const WordTimestampOutput = z.object({
   entries: z.record(z.string(), WordTimestampEntry),
   generatedAt: z.string(),
@@ -402,3 +479,39 @@ export const WordTimestampOutput = z.object({
   failed: z.array(SpeechFailedEntry).optional(),
 })
 export type WordTimestampOutput = z.infer<typeof WordTimestampOutput>
+
+/**
+ * Text-to-speech model ids per provider — the single source for the Studio
+ * pickers and for the runtime's check that a globally chosen speech model
+ * actually belongs to the provider a book synthesizes with.
+ */
+export const TTS_MODELS_BY_PROVIDER = {
+  openai: ["gpt-4o-mini-tts", "tts-1", "tts-1-hd"],
+  azure: ["azure-tts"],
+  gemini: [
+    "gemini-3.1-flash-tts-preview",
+    "gemini-2.5-flash-preview-tts",
+    "gemini-2.5-pro-preview-tts",
+  ],
+  elevenlabs: ["eleven_multilingual_v2", "eleven_turbo_v2_5", "eleven_flash_v2_5"],
+} as const satisfies Record<string, readonly string[]>
+export type TtsModelProvider = keyof typeof TTS_MODELS_BY_PROVIDER
+
+/**
+ * Which provider a speech model id belongs to: the known list first, then the
+ * id's shape for newer or custom ids (`gemini-*`, `gpt-*` / `tts-*`,
+ * `eleven_*`, `azure*`). `undefined` when nothing matches, so the caller
+ * decides what an unrecognised id means.
+ */
+export function speechModelProvider(modelId: string): TtsModelProvider | undefined {
+  const id = modelId.trim().toLowerCase()
+  if (!id) return undefined
+  for (const [provider, models] of Object.entries(TTS_MODELS_BY_PROVIDER)) {
+    if ((models as readonly string[]).includes(id)) return provider as TtsModelProvider
+  }
+  if (id.startsWith("gemini-")) return "gemini"
+  if (id.startsWith("gpt-") || id.startsWith("tts-")) return "openai"
+  if (id.startsWith("eleven_")) return "elevenlabs"
+  if (id.startsWith("azure")) return "azure"
+  return undefined
+}

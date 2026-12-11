@@ -6,6 +6,7 @@ import {
   Brain,
   ScrollText,
   Info,
+  Globe,
   type LucideIcon,
 } from "lucide-react"
 import { msg } from "@lingui/core/macro"
@@ -19,6 +20,7 @@ export const SETTINGS_PATHS = {
   models: "/settings/models",
   prompts: "/settings/prompts",
   about: "/settings/about",
+  publishing: "/settings/publishing",
 } as const
 
 export type SettingsSection = keyof typeof SETTINGS_PATHS
@@ -28,6 +30,7 @@ export interface SettingsTab {
   label: MessageDescriptor
   icon: LucideIcon
   fullWidth?: boolean
+  wide?: boolean
 }
 
 export interface SettingsGroup {
@@ -51,14 +54,17 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     label: msg`Artificial intelligence`,
     tabs: [
       { key: "providers", label: msg`AI providers`, icon: Sparkles },
-      { key: "models", label: msg`Models`, icon: Brain },
+      { key: "models", label: msg`Models`, icon: Brain, wide: true },
       { key: "prompts", label: msg`Prompts`, icon: ScrollText, fullWidth: true },
     ],
   },
   {
     key: "application",
     label: msg`Application`,
-    tabs: [{ key: "about", label: msg`About`, icon: Info }],
+    tabs: [
+      { key: "publishing", label: msg`Sharing`, icon: Globe, fullWidth: true },
+      { key: "about", label: msg`About`, icon: Info },
+    ],
   },
 ]
 
@@ -75,8 +81,11 @@ export const SETTINGS_ANCHORS = {
   notificationPosition: "settings-notification-position",
   notificationSound: "settings-notification-sound",
   notificationAutoDismiss: "settings-notification-auto-dismiss",
+  notificationOsAlerts: "settings-notification-os-alerts",
   notificationTest: "settings-notification-test",
   defaultLlm: "settings-default-llm",
+  taskModels: "settings-task-models",
+  assistantModel: "settings-assistant-model",
   imageModel: "settings-image-model",
   speechModel: "settings-speech-model",
   appVersion: "settings-app-version",
@@ -86,10 +95,7 @@ export const SETTINGS_ANCHORS = {
 
 export const localeAnchor = (locale: string) => `settings-locale-${locale}`
 
-const PROVIDER_ANCHOR_PREFIX = "settings-provider-"
-export const providerAnchor = (provider: string) => `${PROVIDER_ANCHOR_PREFIX}${provider}`
-export const providerFromAnchor = (hash: string): string | null =>
-  hash.startsWith(PROVIDER_ANCHOR_PREFIX) ? hash.slice(PROVIDER_ANCHOR_PREFIX.length) : null
+export { providerAnchor, providerFromAnchor, type ProvidersSearch } from "./provider-anchor"
 
 export function activeSettingsTab(pathname: string): SettingsTab {
   return (

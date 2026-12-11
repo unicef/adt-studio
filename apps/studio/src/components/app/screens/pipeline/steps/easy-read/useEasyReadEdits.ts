@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
-import { api, type EasyReadEntry, type EasyReadSectionBlock } from "@/api/client"
+import { api, ApiError, type EasyReadEntry, type EasyReadSectionBlock } from "@/api/client"
 import { useEasyRead } from "../shared/queries"
 import { useDocumentEdits, type LastChange } from "../shared/useDocumentEdits"
 
@@ -38,18 +38,40 @@ const entryKey = (block: EasyReadBlockKey, easyReadId: string) => `${easyReadBlo
 const getBlocks = (doc: EasyReadDoc) => doc.blocks
 const setBlocks = (doc: EasyReadDoc, blocks: EasyReadSectionBlock[]) => ({ ...doc, blocks })
 
+interface EasyReadGuard {
+  baseVersion: number
+  sourceSignature: string
+}
+/** After a save, waiting edits are made against the version it wrote (the source signature is unchanged). */
+const acknowledgeSave = (guard: EasyReadGuard, result: { version: number }): EasyReadGuard => ({ ...guard, baseVersion: result.version })
+
 export function useEasyReadEdits(label: string, options: { locked?: boolean; accent?: string } = {}): EasyReadEdits {
   const { t } = useLingui()
   const query = useEasyRead(label)
   const queryClient = useQueryClient()
 
+  // The guard is Easy Read's version and source signature as the first edit saw them (useDocumentEdits captures it):
+  // the server rejects the save (409) if Easy Read or its source changed since.
   const save = useCallback(
-    (next: EasyReadDoc) =>
-      api.updateEasyRead(label, {
-        blocks: next.blocks,
-        generatedAt: next.generatedAt ?? new Date().toISOString(),
-      }),
-    [label],
+    async (next: EasyReadDoc, guard: EasyReadGuard) => {
+      try {
+        return await api.updateEasyRead(label, {
+          blocks: next.blocks,
+          generatedAt: next.generatedAt ?? new Date().toISOString(),
+          ...guard,
+        })
+      } catch (error) {
+        // Rejected as stale: load what the book has now, so Discard shows it. The draft and the error stay.
+        if (error instanceof ApiError && error.status === 409)
+          void queryClient.invalidateQueries({ queryKey: ["books", label, "easy-read"] })
+        throw error
+      }
+    },
+    [label, queryClient],
+  )
+  const guard = useMemo<EasyReadGuard>(
+    () => ({ baseVersion: query.data?.version ?? 0, sourceSignature: query.data?.sourceSignature ?? "" }),
+    [query.data?.version, query.data?.sourceSignature],
   )
 
   const afterSave = useCallback(
@@ -79,7 +101,9 @@ export function useEasyReadEdits(label: string, options: { locked?: boolean; acc
     setItems: setBlocks,
     keyOf: easyReadBlockKey,
     noun,
+    guard,
     save,
+    acknowledge: acknowledgeSave,
     afterSave,
     locked: options.locked,
     lockedReason: t`Editing is paused until Easy Read finishes.`,

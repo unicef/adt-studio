@@ -1,5 +1,8 @@
 import { Link } from "@tanstack/react-router"
 import { Trans } from "@lingui/react/macro"
+import { WelcomeKeyPrompt, WelcomeRejectedKeyPrompt } from "@/components/key-prompt/KeyPrompt"
+import { useConnectProvider } from "@/hooks/use-connect-provider"
+import { useNeedsTextProvider, useRejectedTextProvider } from "@/hooks/use-api-key"
 import { FileText, Sparkles, Package, ArrowRight, Plus, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -9,6 +12,26 @@ export interface WelcomeHeroProps {
 }
 
 export function WelcomeHero({ onOpenAdd }: WelcomeHeroProps) {
+  const connect = useConnectProvider()
+  const needsKey = useNeedsTextProvider()
+  // Null while no key is set, so the missing-key prompt keeps precedence.
+  const rejected = useRejectedTextProvider()
+  const update = useConnectProvider(rejected ? { providerId: rejected.providerId } : {})
+  const keyBlocked = needsKey || rejected !== null
+  const ctas = (
+    <>
+      <Button variant={keyBlocked ? "outline" : "default"} onClick={onOpenAdd}>
+        <Plus className="size-3.5" />
+        <Trans>Add your first book</Trans>
+      </Button>
+      <Button asChild variant="outline">
+        <Link to="/books/import">
+          <Upload className="size-3.5" />
+          <Trans>Import existing project</Trans>
+        </Link>
+      </Button>
+    </>
+  )
   return (
     <>
       <div className="text-[30px] font-bold leading-[1.08] tracking-[-0.02em]">
@@ -43,18 +66,16 @@ export function WelcomeHero({ onOpenAdd }: WelcomeHeroProps) {
           <p className="mb-6 max-w-[62ch] text-[15px] leading-relaxed text-muted-foreground">
             <Trans>Drop in a textbook PDF and we&apos;ll extract pages, generate accessible captions, build storyboards, and assemble quizzes — every step inspectable, every result versioned.</Trans>
           </p>
-          <div className="flex flex-wrap gap-3">
-            <Button onClick={onOpenAdd}>
-              <Plus className="size-3.5" />
-              <Trans>Add your first book</Trans>
-            </Button>
-            <Button asChild variant="outline">
-              <Link to="/books/import">
-                <Upload className="size-3.5" />
-                <Trans>Import existing project</Trans>
-              </Link>
-            </Button>
-          </div>
+          {needsKey ? (
+            <WelcomeKeyPrompt
+              onConnect={connect}
+              ctas={ctas}
+            />
+          ) : rejected ? (
+            <WelcomeRejectedKeyPrompt providerId={rejected.providerId} name={rejected.displayName} onUpdate={update} ctas={ctas} />
+          ) : (
+            <div className="flex flex-wrap gap-3">{ctas}</div>
+          )}
         </div>
       </div>
     </>

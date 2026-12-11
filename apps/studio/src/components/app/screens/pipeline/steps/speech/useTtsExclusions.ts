@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import type { TtsExclusionConfig } from "@adt/types"
+import type { AuthoredElementAudioIds, TtsExclusionConfig } from "@adt/types"
 import { useBookConfig, useUpdateBookConfig } from "@/hooks/use-book-config"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { getEntryTtsExclusion } from "@/components/pipeline/stages/languages/lib/catalog-entries"
@@ -15,7 +15,7 @@ import type { EntryTtsExclusion } from "@/components/pipeline/stages/languages/l
  * flight could resurrect an earlier list. The pending list is mirrored in state
  * so the toggle flips immediately rather than after the round trip.
  */
-export function useTtsExclusions(label: string) {
+export function useTtsExclusions(label: string, authoredElementAudioIds: AuthoredElementAudioIds) {
   const queryClient = useQueryClient()
   const { data: bookConfigData } = useBookConfig(label)
   const { data: activeConfigData } = useActiveConfig(label)
@@ -114,12 +114,12 @@ export function useTtsExclusions(label: string) {
     return (textId: string) => {
       let hit = cache.get(textId)
       if (!hit) {
-        hit = getEntryTtsExclusion(textId, exclusionConfig)
+        hit = getEntryTtsExclusion(textId, exclusionConfig, authoredElementAudioIds)
         cache.set(textId, hit)
       }
       return hit
     }
-  }, [exclusionConfig])
+  }, [exclusionConfig, authoredElementAudioIds])
 
   return { exclusionFor, excludedIdSet, toggle, muteMany, isSaving: pendingIds !== null }
 }

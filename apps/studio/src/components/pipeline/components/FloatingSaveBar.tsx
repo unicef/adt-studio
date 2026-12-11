@@ -19,6 +19,8 @@ interface FloatingSaveBarProps {
   saveDisabledReason?: string
   rerunDisabledReason?: string
   resetDisabledReason?: string
+  /** The save-and-run button's name. Defaults to "Save & Re-run". */
+  rerunLabel?: string
   /** Status content next to the pulse dot. Defaults to "Unsaved changes". */
   label?: ReactNode
   /** Play the exit animation (the host keeps it mounted until it finishes). */
@@ -37,6 +39,7 @@ export function FloatingSaveBar({
   saveDisabledReason,
   rerunDisabledReason,
   resetDisabledReason,
+  rerunLabel,
   label,
   closing = false,
   className,
@@ -82,7 +85,7 @@ export function FloatingSaveBar({
       ) : (
         <Play className="h-3 w-3" />
       )}
-      {t`Save & Re-run`}
+      {rerunLabel ?? t`Save & Re-run`}
     </button>
   )
 

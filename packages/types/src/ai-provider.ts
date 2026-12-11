@@ -1,7 +1,8 @@
 import { z } from "zod"
 import { AiModality, ProviderId, StructuredOutputStrategy } from "./model-id.js"
+import { ReasoningEffortSupport } from "./reasoning-effort.js"
 
-export const SUPPORTED_PROVIDER_LOCALES = ["en", "pt-BR", "es", "fr", "sq"] as const
+export const SUPPORTED_PROVIDER_LOCALES = ["en", "pt-BR", "es", "fr", "sq", "uk"] as const
 export const SupportedProviderLocale = z.enum(SUPPORTED_PROVIDER_LOCALES)
 export type SupportedProviderLocale = z.infer<typeof SupportedProviderLocale>
 
@@ -11,6 +12,7 @@ export const LocalizedText = z.object({
   es: z.string().min(1),
   fr: z.string().min(1),
   sq: z.string().min(1),
+  uk: z.string().min(1),
 })
 export type LocalizedText = z.infer<typeof LocalizedText>
 
@@ -70,9 +72,26 @@ export const CredentialFieldOption = z.object({
 })
 export type CredentialFieldOption = z.infer<typeof CredentialFieldOption>
 
+const CREDENTIAL_FIELD_KEY_PATTERN = /^[a-z][a-zA-Z0-9]{0,63}$/
+
+/**
+ * Another provider's credential field whose value this field falls back to
+ * when it has none of its own — Gemini Speech reuses the Google API key.
+ * Resolution order, applied by the API's credential resolver: own request
+ * header, own server env, shared request header, shared server env. A
+ * provider's own key beats a shared one wherever each lives. Studio stores
+ * and sends only own keys and uses the same rule, without the env, to
+ * predict availability. Writes never touch the shared field.
+ */
+export const CredentialFieldShare = z.object({
+  providerId: ProviderId,
+  fieldKey: z.string().regex(CREDENTIAL_FIELD_KEY_PATTERN, "invalid credential field key"),
+})
+export type CredentialFieldShare = z.infer<typeof CredentialFieldShare>
+
 export const CredentialFieldManifest = z
   .object({
-    key: z.string().regex(/^[a-z][a-zA-Z0-9]{0,63}$/, "invalid credential field key"),
+    key: z.string().regex(CREDENTIAL_FIELD_KEY_PATTERN, "invalid credential field key"),
     kind: CredentialFieldKind,
     label: LocalizedText,
     required: z.boolean(),
@@ -86,6 +105,7 @@ export const CredentialFieldManifest = z
     maxLength: z.number().int().positive().max(8192).optional(),
     /** Client-side hint only; the provider's Zod schema is the authority. */
     pattern: z.string().max(200).optional(),
+    sharedWith: CredentialFieldShare.optional(),
   })
   .superRefine((field, ctx) => {
     if (field.kind === "select" && (!field.options || field.options.length === 0)) {
@@ -104,6 +124,7 @@ export const StructuredTextCapabilities = z.object({
   imageInput: z.boolean(),
   temperature: z.boolean(),
   maxOutputTokens: z.number().int().positive().optional(),
+  reasoningEfforts: z.array(ReasoningEffortSupport).optional(),
 })
 export type StructuredTextCapabilities = z.infer<typeof StructuredTextCapabilities>
 
@@ -196,9 +217,43 @@ export const ProviderManifest = z
         })
       }
       keys.add(field.key)
+      if (field.sharedWith?.providerId === manifest.id) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `credential field "${field.key}" cannot share its own provider's credential`,
+        })
+      }
     }
   })
 export type ProviderManifest = z.infer<typeof ProviderManifest>
+
+/** The part of a manifest the shared-credential fallback reads. */
+type SharedCredentialManifest = Pick<ProviderManifest, "id" | "credentialFields">
+
+/**
+ * Fill every credential field that declares `sharedWith` and has no value of
+ * its own from the shared provider's value, within one source (the browser's
+ * stored keys, or one request's headers). Pure: `values` is never mutated and
+ * is returned as-is when nothing changes. One hop only — a field whose shared
+ * source is itself empty stays empty — so chains are not a thing.
+ */
+export function applySharedCredentialFallbacks<
+  V extends Record<string, Record<string, string>>,
+>(manifests: readonly SharedCredentialManifest[], values: V): V {
+  let result: Record<string, Record<string, string>> = values
+  for (const manifest of manifests) {
+    for (const field of manifest.credentialFields) {
+      const share = field.sharedWith
+      if (!share) continue
+      if (values[manifest.id]?.[field.key]?.trim()) continue
+      const shared = values[share.providerId]?.[share.fieldKey]?.trim()
+      if (!shared) continue
+      if (result === values) result = { ...values }
+      result[manifest.id] = { ...result[manifest.id], [field.key]: shared }
+    }
+  }
+  return result as V
+}
 
 export const ProviderFieldStatus = z.object({
   key: z.string(),

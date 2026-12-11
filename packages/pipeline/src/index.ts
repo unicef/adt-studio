@@ -1,12 +1,15 @@
+export { indexPreservedEntries, isProtectedContent, stampManualEdits, mergePreservingManual } from "./manual-edits.js"
+
 export {
   type Progress,
   nullProgress,
   createConsoleProgress,
 } from "./progress.js"
-export { processWithConcurrency } from "./concurrency.js"
+export { processWithConcurrency, createSemaphore, type Semaphore } from "./concurrency.js"
 export { collectSpentQuizIds, assertQuizGenerationCapacity, saveQuizOutput } from "./quiz-ids.js"
 export {
   extractPDF,
+  reextractPDF,
   resolveFigureExtractionMode,
   figureExtractionFlags,
   type ExtractOptions,
@@ -35,6 +38,10 @@ export {
 } from "./image-filtering.js"
 export {
   filterPageImageMeaningfulness,
+  buildHashDedupPlan,
+  sentInFirstRound,
+  settleHashDedup,
+  type HashDedupPlan,
   buildMeaningfulnessConfig,
   addFigureExtractionContext,
   buildMeaningfulnessImages,
@@ -135,14 +142,17 @@ export {
 } from "./ordering-contract.js"
 export {
   DEFAULT_VISUAL_REVIEW_MODEL_ID,
+  resolveVisualReviewModelId,
   runVisualReviewLoop,
   type VisualReviewDeps,
   type RunVisualReviewLoopOptions,
   type VisualReviewResult,
   type VisualReviewValidation,
 } from "./visual-review.js"
+export { encodeLegacyEntities } from "./html-serialize.js"
 export {
   createScreenshotRenderer,
+  resolveScreenshotConcurrency,
   SCREENSHOT_VIEWPORTS,
   getViewportBreakpoints,
   type ScreenshotRenderer,
@@ -156,11 +166,14 @@ export {
 export {
   getBaseLanguage,
   normalizeLocale,
+  resolveBookLanguage,
+  resolvePageDirection,
   buildLanguageContext,
   buildTranslationLanguageContext,
   type LanguageContext,
   type TranslationLanguageContext,
 } from "./language-context.js"
+export { neutralizeDirectionMarkup, type NeutralizeOptions } from "./direction-neutral-html.js"
 export {
   translatePageTree,
   buildTranslationConfig,
@@ -211,7 +224,49 @@ export {
   type QuizConfig,
   type QuizPageInput,
 } from "./quiz-generation.js"
-export { buildTextCatalog } from "./text-catalog.js"
+export {
+  buildTextCatalog,
+  extractTextCatalogEntriesFromHtml,
+  exportedActivityCatalogIds,
+} from "./text-catalog.js"
+export { collectElementAudioTextIds } from "./element-audio-ids.js"
+export {
+  projectImportedHtmlSection,
+  createSafeImportedHtmlPreview,
+  extractImportedHtmlPresentationAssets,
+  inspectImportedHtmlContract,
+  stampImportedSectionContract,
+  removeExecutableImportedMarkup,
+  ADT_EDITING_ALLOWED_ROOT_ENTRIES,
+  type ImportedHtmlImageReference,
+  type ImportedHtmlSectionProjection,
+  type ImportedHtmlProjectionOptions,
+  type ImportedHtmlPresentationAssets,
+  type ImportedHtmlContractIssue,
+  type ImportedHtmlContractIssueCode,
+  type ImportedHtmlContractInspection,
+  type ImportedHtmlContractOptions,
+} from "./adt-round-trip/html.js"
+export {
+  projectImportedFixedLayoutPage,
+  isImportedFixedLayoutPage,
+  type ImportedFixedLayoutProjection,
+} from "./adt-round-trip/fixed-layout.js"
+export {
+  recoverImportedActivityAnswers,
+  recoverImportedQuiz,
+  type ImportedQuizRecovery,
+} from "./adt-round-trip/quiz.js"
+export {
+  inspectImportedActivity,
+  restoreImportedCustomActivityScripts,
+  KNOWN_ACTIVITY_SECTION_TYPES,
+  ACTIVITY_CLASSIFICATION_GUIDE,
+  type ImportedActivityInspection,
+  type ImportedActivityControl,
+  type ImportedActivityControlKind,
+  type ImportedActivitySignal,
+} from "./adt-round-trip/activity.js"
 export {
   buildCoreTtsPreparationConfig,
   loadCoreTtsProfiles,
@@ -221,8 +276,7 @@ export {
   getCoreTtsCatalog,
   getReadyCoreTtsEntries,
   buildCoreTtsSourceContext,
-  invalidateCoreTtsForDisplayEntries,
-  invalidateCoreTtsEntriesById,
+  createImportedCoreTtsCatalog,
   type CoreTtsProfiles,
   type ResolvedCoreTtsProfile,
   type CoreTtsPreparationLocale,
@@ -236,6 +290,7 @@ export {
   generateEasyRead,
   rewriteBlockEasyRead,
   flattenEasyReadEntries,
+  mergeEasyReadEntries,
   DEFAULT_EASY_READ_MODEL_ID,
   EMPTY_EASY_READ_GENERATED_AT,
   isDeterministicEmptyEasyReadOutput,
@@ -269,7 +324,10 @@ export {
   elevenLabsVoiceSettingsFromConfig,
   buildElevenLabsTtsLogParams,
   classifyElevenLabsTtsError,
+  classifyTtsError,
   elevenLabsTtsRetryDelayMs,
+  openAiTtsRetryDelayMs,
+  OPENAI_TTS_MAX_RETRIES,
   parseElevenLabsErrorStatus,
   ELEVENLABS_TTS_MAX_CONCURRENCY,
   ELEVENLABS_TTS_MAX_RATE_LIMIT_RETRIES,
@@ -342,7 +400,7 @@ export {
   type FontAssignmentInput,
 } from "./font-assignment.js"
 export { applyFontToHtml, type FontScope } from "./font-apply.js"
-export { loadConfig, loadBookConfig, deepMerge } from "./config.js"
+export { loadConfig, loadConfigAsWritten, loadBookConfig, loadBookConfigOverrides, normalizePersistedSectioningMode, BookConfigError, deepMerge } from "./config.js"
 export { runFullPipeline, type FullPipelineOptions } from "./pipeline-dag.js"
 export {
   runDAG,
@@ -358,12 +416,16 @@ export {
   type PackageEpubOptions,
 } from "./packaging/epub.js"
 export { packageWebpub } from "./packaging/webpub.js"
+export { readerSettingsFromConfig } from "./reader-settings.js"
 export { packagePnld, type PackagePnldOptions } from "./packaging/pnld.js"
 export { buildPreviewTailwindCss } from "./tailwind.js"
 export { htmlToXhtml } from "./html-semantics.js"
 export {
   packageAdtWeb,
   computePackagingInputHash,
+  getWordTimestamps,
+  buildRuntimeTimecodeMap,
+  generateOfflinePreloader,
   type PackageAdtWebOptions,
   type PackageAdtWebResult,
   type ComputePackagingInputHashOptions,
@@ -382,6 +444,25 @@ export {
   pad3,
   convertLatexToMathml,
 } from "./packaging/web.js"
+export {
+  adtTextFingerprint,
+  buildAdtRoundTripManifest,
+  collectTranslationBaselines,
+  type BuildAdtRoundTripManifestOptions,
+} from "./adt-round-trip/manifest.js"
+export {
+  detectBundleReflowableFont,
+  reflowableBodyFontStyle,
+} from "./adt-round-trip/font.js"
+export {
+  ADT_AGENT_GUIDE_VERSION,
+  inspectAdtAgentGuide,
+  readAdtAgentGuideTemplate,
+  renderAdtAgentGuide,
+  resolveAdtAgentGuideTemplatePath,
+  type AdtAgentGuideContext,
+  type AdtAgentGuideInspection,
+} from "./adt-round-trip/agent-guide.js"
 export {
   resolveQuizPalette,
   deriveQuizPalette,
@@ -423,7 +504,14 @@ export { processFixedLayoutPages, isFixedLayoutBook } from "./fixed-layout-rende
 export {
   getRenderSectioning,
   getRenderSectioningRow,
+  getRenderSectioningSelection,
   getSemanticSectioning,
+  renderedSectionId,
+  withLegacyRenderingOwnership,
+  renderingOwnershipSynchronization,
+  withLegacyRenderingOwnership as withLegacyFixedLayoutOwnership,
+  resolveRenderedSection,
+  renderingOwnershipWarnings,
   FIXED_LAYOUT_SECTIONING_NODE,
   PAGE_SECTIONING_NODE,
 } from "./render-sectioning.js"
@@ -439,6 +527,7 @@ export {
 } from "./section-ids.js"
 export {
   resolveReadingOrder,
+  readReadingOrderQuizzes,
   defaultReadingOrder,
   toPageEntry,
   readingOrderHref,
@@ -462,6 +551,7 @@ export {
   renderEditableActivityHtml,
   renderEditableActivityStaticHtml,
   replaceStepperShellsWithStaticHtml,
+  expandImportedStepperShell,
   STEPPER_VARIANT,
   type EditableActivitiesRow,
   type ResolveEditableActivityImageOptions,
@@ -471,3 +561,80 @@ export {
   generateActivityFeedback,
   type ActivityFeedbackConfig,
 } from "./activity-feedback.js"
+
+export { inputSignature, outputEvidence, outputIdentityKey, deriveOutputStatus, selectedOutput, summarizeOutputs, summarizeOutputScopes, needsOutputGeneration } from "./output-freshness.js"
+
+export { buildTextCatalogSnapshot, buildElementLocationIndex, findIntroducedCatalogConflict } from "./text-catalog.js"
+export type { ElementAudioLocation } from "./text-catalog.js"
+export { assignActivityIds, reconcileActivityIds, reconcileTextCatalog, buildImageInventory } from "./catalog-reconciliation.js"
+
+export { coreTtsInputBasis, preparationNeighbors, resolveCoreTtsSpeechCatalog } from "./core-tts.js"
+export { reconcileSpeechInputs } from "./speech-inputs.js"
+
+export { withOutputLocations, selectedForGeneration } from "./output-freshness.js"
+
+export { translationInputSignature, translateCatalog } from "./catalog-translation.js"
+
+export { easyReadInputSignature } from "./easy-read.js"
+
+export { readOutputCatalog, captionInputSignature } from "./output-catalog.js"
+
+export { assertOutputPublication } from "./output-freshness.js"
+
+export { computePageSpeechInputSignature, speechPageId, isBatchableSpeechEntry, isPageBatchableSpeech } from "./speech.js"
+
+export { timestampInputSignature } from "./output-catalog.js"
+
+export { scopeLegacyActivityIds } from "./catalog-reconciliation.js"
+
+export { retainedCoreTts, retainedEasyRead, activeEasyRead, retainedTranslation } from "./retained-catalog.js"
+
+
+export { outputSkipped } from "./output-freshness.js"
+
+export { captureOutputReferences } from "./output-references.js"
+
+export { buildOutputSources, firstCatalogEntries, translatedDisplayEntries } from "./output-sources.js"
+
+export { OutputPublicationConflict } from "./output-freshness.js"
+
+export { materializeGlossaryIds, projectMaterializedGlossary, reconcileGlossaryEditIds } from "./glossary.js"
+
+export { reconcileSectioningIdentities, collectSpentContentIds } from "./sectioning-identity.js"
+export { cloneRenderedIdentities, rewriteRenderedIdentityReferences, stampRenderedOwner } from "./rendered-identity.js"
+
+export { indexEasyReadEntries } from "./easy-read.js"
+
+export { diagnoseBook, diagnoseBooks, formatDiagnosis, hasFindings, type BookDiagnosis, type UnownedRendering, type OwnerCandidate } from "./book-doctor.js"
+export { reportExtract, reportExtracts, formatExtractReport, hasExtractFindings, diffExtractReports, formatExtractReportDiff, extractReportCsv, type ExtractReport, type ExtractReportDiff, type TaskStats, type PageRow } from "./extract-report.js"
+export { formatStepWarnings, pagesSkippedWarning, persistStepCompletion, sectioningUnreadableWarning } from "./step-warnings.js"
+export { sourceGenerationBasis, putSourceNodeData, preserveRenderedOwnership, putReflowableRendering, withSourceGenerationTracking, captureSourceGeneration, publishSourceGeneration, getSourceGenerationUpdates, markSourceGenerationNeedsUpdate, keepSourceGeneration, currentSourceInputSignature } from "./source-generation-state.js"
+
+export { collectQuizPages } from "./quiz-generation.js"
+
+export { assertReflowableSectioning, hasFixedLayoutSectioning } from "./render-sectioning.js"
+
+export { renderedContentIds, renderedTextIds, sourceTextIds, sourceContentIds, findIntroducedBlankContentId, findIntroducedDerivedIdCollision, findIntroducedImageAudioCollision } from "./content-ids.js"
+export { effectiveSectioningMode, sectioningInvalidationSteps, assertSectioningReplacementSafe, prepareSectioningRun, completeSectioning } from "./sectioning-lifecycle.js"
+export { decideExtractRerun, readExtractRerunStatus, type ExtractRerunInput, type ExtractionRecordState } from "./extraction-rerun.js"
+export { SectioningSafetyError } from "./sectioning-errors.js"
+export { requiredPartRange, activeSectioningPages, partScopedPages } from "./sectioning-window.js"
+export { admitSectioningRun } from "./sectioning-admission.js"
+export { sectioningReplacementSignature } from "./sectioning-replacement-signature.js"
+export { createStoryboardPublication } from "./storyboard-publication.js"
+
+export { extractionOptionsFromConfig, prepareExtractionAdmission, currentExtractionInputs } from "./extraction-admission.js"
+
+export { protectedAuthoredRecords, assertAuthoredReplacement, replacementConfirmed, selectSectioningPages, assertSectioningIdentityHistory, resetSectioningStoryboard, AuthoredReplacementError } from "./authored-output.js"
+
+export { storyboardCoverage, storyboardCoverageByPage, missingStoryboardInputMessage } from "./storyboard-coverage.js"
+export { retainedPackageOwnership, PACKAGE_OWNERS_FILE } from "./packaging/bundle-ownership.js"
+export { publishedAdtDirectory } from "./packaging/publication-directory.js"
+export { packageFilesAvailable, assertPackageFilesAvailable, type MissingPackageAsset, type PackageFilesOptions } from "./packaging/bundle-files.js"
+export { isPublicOutputId, publicOutputOwners, ambiguousPublicOutputIds, ambiguousPublicOutputIdsFromOwners, invalidPublicOutputIdentity } from "./public-output-identity.js"
+
+export { storyboardSourceWarnings, captureStoryboardSource, publishSynchronizedStoryboardText } from "./storyboard-source-state.js"
+
+export { assertDerivedPackageFilesAvailable } from "./packaging/derived-bundle-files.js"
+// Auto mode (issue #333): the setup recommender.
+export { recommendSetup, type RecommendSetupOptions } from "./setup-recommender/index.js"

@@ -3,18 +3,23 @@ import { createPortal } from "react-dom"
 import { useNavigate } from "@tanstack/react-router"
 import { Trans } from "@lingui/react/macro"
 import { useLingui } from "@lingui/react"
-import { msg } from "@lingui/core/macro"
-import { CheckCircle2, HelpCircle, Loader2, Puzzle } from "lucide-react"
+import { msg, plural } from "@lingui/core/macro"
+import { CheckCircle2, HelpCircle, Loader2, MessageSquare, Puzzle, SkipForward } from "lucide-react"
 import { useVirtualizer } from "@tanstack/react-virtual"
+import { useStoryboardThumbnail } from "./storyboard-thumbnails"
 import { cn } from "@/lib/utils"
 import { usePages, usePageImage } from "@/hooks/use-pages"
+import { useBook } from "@/hooks/use-books"
 import { useQuizzes } from "@/hooks/use-quizzes"
+import { useBookRun } from "@/hooks/use-book-run"
 import { getSectionScreenshotUrl, type PageSummaryItem, type PageSummarySection } from "@/api/client"
 import { STAGES } from "../stage-config"
 import type { Quiz } from "@adt/types"
 import { parseQuizRouteId } from "@/lib/quiz-route"
 import { ComparisonPreview } from "./hover-preview/ComparisonPreview"
 import { useHoverPreview } from "./hover-preview/useHoverPreview"
+import { useBookComments } from "../stages/storyboard/components/feedback/use-book-comments"
+import { useCommentsMode } from "../stages/storyboard/components/feedback/use-comments-mode"
 
 /**
  * Sidebar list shown only on the storyboard stage. Lists every section
@@ -36,10 +41,17 @@ export function StoryboardIndex({
   stageRunning?: boolean
 }) {
   const { data: pages } = usePages(bookLabel)
+  const { data: book } = useBook(bookLabel)
   const { data: quizzesData } = useQuizzes(bookLabel)
+  const { skippedPageIds } = useBookRun()
   const navigate = useNavigate()
   const parentRef = useRef<HTMLDivElement>(null)
   const storyboardStageDef = STAGES.find((s) => s.slug === "storyboard")
+  const bookComments = useBookComments(bookLabel)
+  /** Comments mode, shared with the toolbar's Comments button: the list shows only the sections
+   *  readers commented on while the page shows their pins. */
+  const commentsMode = useCommentsMode(bookLabel)
+  const filtering = commentsMode.on && bookComments.total > 0
 
   const items = useMemo<StoryboardListItem[]>(() => {
     if (!pages) return []
@@ -54,13 +66,14 @@ export function StoryboardIndex({
     const out: StoryboardListItem[] = []
     for (const page of pages) {
       for (const section of page.sections) {
+        if (filtering && !bookComments.bySection.has(section.sectionId)) continue
         out.push({
           kind: "section",
           page,
           section,
         })
       }
-      const quizzes = quizzesByAfterPageId.get(page.pageId)
+      const quizzes = filtering ? undefined : quizzesByAfterPageId.get(page.pageId)
       if (quizzes) {
         for (const { quiz, quizId } of quizzes) {
           out.push({ kind: "quiz", page, quiz, quizId })
@@ -68,7 +81,7 @@ export function StoryboardIndex({
       }
     }
     return out
-  }, [pages, quizzesData])
+  }, [pages, quizzesData, filtering, bookComments.bySection])
 
   const selectedItemIndex = useMemo(() => {
     if (!selectedPageId || sectionIndex == null) return -1
@@ -129,7 +142,23 @@ export function StoryboardIndex({
     )
   }
 
+  /** From the filtered list a click goes to the section the ordinary way — unsaved-changes check
+   *  and all — and asks that section to open its newest waiting comment. */
+  const openComments = (pageId: string, sectionIndex: number) => {
+    const entry = bookComments.bySection.get(pages?.find((page) => page.pageId === pageId)?.sections.find((section) => section.sectionIndex === sectionIndex)?.sectionId ?? "")
+    if (entry) commentsMode.open(entry.latestThreadId, entry.sectionId)
+    onSelectSection?.(pageId, sectionIndex)
+  }
+
   return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {bookComments.total > 0 ? (
+        <CommentsFilter
+          total={bookComments.total}
+          on={commentsMode.on}
+          onChange={commentsMode.setOn}
+        />
+      ) : null}
     <div ref={parentRef} className="flex-1 overflow-y-auto">
       <div
         style={{
@@ -168,12 +197,18 @@ export function StoryboardIndex({
                   page={item.page}
                   section={item.section}
                   isActive={isActive}
+                  isVisible={virtualRow.end > (virtualizer.scrollOffset ?? 0) && virtualRow.start < (virtualizer.scrollOffset ?? 0) + (virtualizer.scrollRect?.height ?? 0)}
                   activeColor={storyboardStageDef?.bgLight}
                   activeText={storyboardStageDef?.textColor}
                   onSelect={() =>
-                    onSelectSection?.(item.page.pageId, item.section.sectionIndex)
+                    filtering
+                      ? openComments(item.page.pageId, item.section.sectionIndex)
+                      : onSelectSection?.(item.page.pageId, item.section.sectionIndex)
                   }
-                  stageRunning={stageRunning}
+                  stageRunning={stageRunning && !skippedPageIds.has(item.page.pageId)}
+                  skipped={skippedPageIds.has(item.page.pageId)}
+                  hasSourcePdf={book?.hasSourcePdf ?? false}
+                  waiting={bookComments.bySection.get(item.section.sectionId)?.waiting ?? 0}
                 />
               ) : (
                 <QuizRow
@@ -187,6 +222,56 @@ export function StoryboardIndex({
             </div>
           )
         })}
+      </div>
+    </div>
+    </div>
+  )
+}
+
+/**
+ * "All pages · Comments": one switch between the whole book and only the sections readers
+ * commented on, with how much is waiting. Shown only while there is something to find.
+ */
+function CommentsFilter({
+  total,
+  on,
+  onChange,
+}: {
+  total: number
+  on: boolean
+  onChange: (on: boolean) => void
+}) {
+  const { i18n } = useLingui()
+  return (
+    <div className="shrink-0 border-b px-2 py-1.5">
+      <div role="group" aria-label={i18n._(msg`Which pages`)} className="flex gap-0.5 rounded-lg bg-muted/70 p-0.5 text-[11px]">
+        <button
+          type="button"
+          aria-pressed={!on}
+          onClick={() => onChange(false)}
+          className={cn(
+            "flex-1 whitespace-nowrap rounded-md px-2 py-1 font-medium transition-colors duration-150 motion-reduce:transition-none",
+            !on ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <Trans>All pages</Trans>
+        </button>
+        <button
+          type="button"
+          aria-pressed={on}
+          onClick={() => onChange(true)}
+          title={plural(total, { one: "# comment waiting", other: "# comments waiting" })}
+          className={cn(
+            "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 font-medium transition-colors duration-150 motion-reduce:transition-none",
+            on ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <MessageSquare className="size-3" aria-hidden="true" />
+          <Trans>Comments</Trans>
+          <span className="rounded-full bg-amber-100 px-1.5 text-[10px] font-semibold tabular-nums text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">
+            {total}
+          </span>
+        </button>
       </div>
     </div>
   )
@@ -207,6 +292,10 @@ function SectionRow({
   activeText,
   onSelect,
   stageRunning,
+  hasSourcePdf,
+  isVisible,
+  waiting = 0,
+  skipped,
 }: {
   bookLabel: string
   page: PageSummaryItem
@@ -216,9 +305,13 @@ function SectionRow({
   activeText?: string
   onSelect: () => void
   stageRunning?: boolean
+  hasSourcePdf: boolean
+  isVisible: boolean
+  /** Reader comments waiting on this section. */
+  waiting?: number
+  skipped?: boolean
 }) {
   const { i18n } = useLingui()
-  const { data: pageImageData, isLoading: pageImageLoading } = usePageImage(bookLabel, page.pageId)
   const rowRef = useRef<HTMLButtonElement>(null)
 
   // Pruned sections are intentionally excluded from rendering, so the
@@ -232,13 +325,26 @@ function SectionRow({
         })
       : null
 
+  const hover = useHoverPreview(rowRef)
+  const priority = hover.show ? 0 : isActive ? 1 : isVisible ? 2 : 3
+  const screenshot = useStoryboardThumbnail(renderedThumb, priority)
+  const sourceImage = useStoryboardThumbnail(
+    !renderedThumb || (hasSourcePdf && hover.show) ? JSON.stringify([bookLabel, page.pageId, "image"]) : null,
+    priority,
+  )
+  const { data: pageImageData, isLoading: pageImageLoading, isFetching: pageImageFetching } = usePageImage(bookLabel, page.pageId, { enabled: sourceImage.enabled })
+  useEffect(() => {
+    if (sourceImage.enabled && !pageImageFetching) sourceImage.finish()
+  }, [sourceImage.enabled, sourceImage.finish, pageImageFetching])
+
   const pdfThumb = pageImageData?.imageBase64
     ? `data:image/png;base64,${pageImageData.imageBase64}`
     : null
 
-  const sectionPending = stageRunning && !page.hasRendering
-
-  const hover = useHoverPreview(rowRef)
+  // A blank page can have a saved result with no rendered sections. Only an
+  // absent active result is still waiting for its first publication in this run.
+  const sectionPending = stageRunning && page.renderingVersion == null
+  const sectionSkipped = skipped && !section.isPruned
 
   const previewLabel = section.textPreview?.trim() || i18n._(msg`Section ${section.sectionIndex + 1}`)
 
@@ -247,8 +353,8 @@ function SectionRow({
       ref={rowRef}
       type="button"
       onClick={onSelect}
-      onMouseEnter={hover.handleEnter}
-      onMouseLeave={hover.handleLeave}
+      onMouseEnter={hasSourcePdf ? hover.handleEnter : undefined}
+      onMouseLeave={hasSourcePdf ? hover.handleLeave : undefined}
       title={
         section.isPruned
           ? i18n._(msg`Section ${section.sectionIndex + 1} (pruned)`)
@@ -265,16 +371,19 @@ function SectionRow({
       )}
     >
       <div className="relative shrink-0 w-24 aspect-[4/3]">
-        {renderedThumb ? (
+        {renderedThumb && screenshot.enabled ? (
           <img
+            key={renderedThumb}
             src={renderedThumb}
+            onLoad={screenshot.finish}
+            onError={screenshot.finish}
             alt=""
             className={cn(
               "w-full h-full rounded-md object-cover object-top ring-1 ring-border bg-white shadow-sm transition-opacity",
               section.isPruned && "grayscale",
             )}
           />
-        ) : pageImageLoading || !pdfThumb ? (
+        ) : renderedThumb || pageImageLoading || !pdfThumb ? (
           <div className="w-full h-full bg-muted rounded-md ring-1 ring-border" />
         ) : (
           <img
@@ -291,9 +400,26 @@ function SectionRow({
             <Loader2 className="w-4 h-4 animate-spin text-white" />
           </div>
         )}
+        {sectionSkipped && (
+          <div
+            className="absolute inset-0 flex items-center justify-center rounded-md bg-black/30"
+            title={i18n._(msg`Page skipped`)}
+          >
+            <SkipForward className="w-4 h-4 text-white" />
+          </div>
+        )}
         {section.isActivity && (
           <div className="absolute -top-1 -right-1 flex items-center justify-center w-4 h-4 rounded-full bg-violet-600 text-white ring-1 ring-background shadow-sm">
             <Puzzle className="w-2.5 h-2.5" />
+          </div>
+        )}
+        {waiting > 0 && (
+          <div
+            aria-label={plural(waiting, { one: "# comment waiting", other: "# comments waiting" })}
+            className="absolute -bottom-1 -right-1 flex h-4 min-w-4 items-center gap-0.5 rounded-full bg-amber-500 px-1 text-[9px] font-bold tabular-nums text-white ring-2 ring-background shadow-sm motion-safe:animate-in motion-safe:zoom-in-50"
+          >
+            <MessageSquare className="size-2.5" aria-hidden="true" />
+            {waiting}
           </div>
         )}
       </div>
@@ -307,7 +433,7 @@ function SectionRow({
           {previewLabel}
         </span>
         <span className="mt-1 inline-flex items-center text-[10px] opacity-60 leading-none">
-          {`pg ${String(page.pageNumber)}`}
+          <Trans>pg {String(page.pageNumber)}</Trans>
           {page.sectionCount > 1 && (
             <span className="ml-1 inline-flex items-center justify-center min-w-[15px] h-[13px] px-0.5 rounded bg-black/10 text-[9px] font-semibold leading-none">
               {`${section.sectionIndex + 1}/${page.sectionCount}`}
@@ -315,12 +441,14 @@ function SectionRow({
           )}
         </span>
       </div>
-      {hover.show &&
+      {hasSourcePdf && hover.show &&
         createPortal(
           <ComparisonPreview
             pos={hover.pos}
             pdfThumb={pdfThumb}
-            renderedThumb={renderedThumb}
+            renderedThumb={screenshot.enabled ? renderedThumb : null}
+            pdfPending={!pdfThumb && (!sourceImage.enabled || pageImageFetching)}
+            screenshotPending={!!renderedThumb && !screenshot.enabled}
             pageNumber={page.pageNumber}
             sectionIndex={section.sectionIndex}
             sectionType={section.sectionType}

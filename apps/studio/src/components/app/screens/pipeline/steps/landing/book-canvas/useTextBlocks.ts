@@ -26,9 +26,13 @@ export function pageIdOfEntry(id: string): string | null {
 export function textBlocksOf(entries: readonly TextCatalogEntry[], sections: readonly KeptSection[]): TextBlock[] {
   const pageNumberById = new Map<string, number>()
   for (const section of sections) pageNumberById.set(section.pageId, section.pageNumber)
+  // The catalog is the source of truth for authored element audio (develop's LanguageView).
+  const authoredElementAudioIds = new Set(
+    entries.filter((entry) => entry.locations?.some((location) => location.role === "element-audio")).map((entry) => entry.id),
+  )
   const blocks: TextBlock[] = []
   for (const entry of entries) {
-    if (getEntryCategory(entry.id) !== "text") continue
+    if (getEntryCategory(entry.id, authoredElementAudioIds) !== "text") continue
     const pageId = pageIdOfEntry(entry.id)
     if (!pageId) continue
     const pageNumber = pageNumberById.get(pageId)

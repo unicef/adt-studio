@@ -3,7 +3,7 @@ import { Trans, useLingui } from "@lingui/react/macro"
 import { msg } from "@lingui/core/macro"
 import type { MessageDescriptor } from "@lingui/core"
 import { AlignLeft, Columns2, Layers, Sparkles, Square } from "lucide-react"
-import { TwoColumnStoryStrategyIcon } from "@/components/wizard/icons/TwoColumnStoryStrategyIcon"
+import { TwoColumnStoryStrategyIcon } from "@/components/wizard/core/icons/TwoColumnStoryStrategyIcon"
 import { cn } from "@/lib/utils"
 import { StrategyThumbPaper } from "./RenderStrategyThumb"
 

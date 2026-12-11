@@ -1,9 +1,9 @@
 import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 import { Trans, Plural, useLingui } from "@lingui/react/macro"
-import { Check, LayoutGrid, Rows3, ArrowUpRight, Pin, Plus } from "lucide-react"
+import { Check, LayoutGrid, Rows3, ArrowUpRight, Pin, Plus, Globe, MessageSquare, DownloadCloud } from "lucide-react"
 import { CORE_STAGE_ORDER } from "@adt/types"
-import { STAGES } from "@/components/pipeline/stage-config"
+import { STAGES, isImportedAdtStageAvailable } from "@/components/pipeline/stage-config"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { cn } from "@/lib/utils"
 import { BookCover } from "../../BookCover"
@@ -11,14 +11,72 @@ import type { BookVM } from "../../data"
 import { APP_PATHS } from "../../nav"
 
 export interface HomeVariantProps {
-  books: BookVM[]
+  books: Array<BookVM & SharedDecoration>
   pinnedLabels?: Set<string>
   onOpen: (label: string) => void
   onContinue?: (label: string) => void
   onAddBook: () => void
+  /** Opens the book where its readers' comments are read. */
+  onReview?: (label: string) => void
 }
 
 export type ViewMode = "grid" | "list"
+
+const BADGE = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold shadow-sm motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:duration-200"
+
+/** What a card wears while its book has a live share link. The detail dialog carries the link
+ *  itself; the shelf only has to say that one exists. */
+export function SharedBadge() {
+  return (
+    <span className={cn(BADGE, "bg-emerald-600 text-white")}>
+      <Globe className="size-3" aria-hidden />
+      <Trans>Shared</Trans>
+    </span>
+  )
+}
+
+/**
+ * Comments readers left that nobody has resolved yet — the open count, never the total, because
+ * this is a to-do, not a statistic. Shown whether or not the link is still live: stopping the
+ * link does not stop the comments being there to read.
+ */
+export function CommentsBadge({ count }: { count: number }) {
+  return (
+    <span className={cn(BADGE, "bg-brand-600 tabular-nums text-primary-foreground")}>
+      <MessageSquare className="size-3" aria-hidden />
+      <span aria-hidden>{count > 99 ? "99+" : count}</span>
+      <span className="sr-only">
+        <Plural value={count} one="# open comment" other="# open comments" />
+      </span>
+    </span>
+  )
+}
+
+/** Where the book came from, not a state to act on, so it sits quietly in the byline rather than
+ *  in a corner badge. Only re-imported ADT exports wear it: their pipeline runs from imported HTML. */
+export function ImportedMark({ className }: { className?: string }) {
+  return (
+    <span className={cn("inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground", className)}>
+      <DownloadCloud className="size-3" aria-hidden />
+      <Trans>Imported</Trans>
+    </span>
+  )
+}
+
+/** The shelf never fetches this itself — the screens decorate their view-models with it, so a
+ *  home screen that has no Cloudflare account connected renders exactly as before. */
+export interface SharedDecoration {
+  publication?: { url?: string; state?: "active" | "expired" | "revoked" } | null
+  pendingComments?: number
+}
+
+export function openComments(vm: SharedDecoration): number {
+  return vm.pendingComments ?? 0
+}
+
+export function isShared(vm: SharedDecoration): boolean {
+  return vm.publication?.state === "active"
+}
 
 export function ViewToggle({ value, onChange }: { value: ViewMode; onChange: (v: ViewMode) => void }) {
   const { t } = useLingui()
@@ -52,7 +110,7 @@ const OPTIONAL: StageDef[] = STAGES.filter(
   (stage) => stage.slug !== "book" && !CORE_STAGE_SET.has(stage.slug),
 )
 
-export type Status = "new" | "in-progress" | "ready" | "rebuild"
+export type Status = "new" | "in-progress" | "ready" | "rebuild" | "unverified"
 
 export interface Progress {
   status: Status
@@ -65,20 +123,22 @@ export interface Progress {
 
 export function progressFor(vm: BookVM): Progress {
   const done = new Set(vm.discs.map((d) => d.slug))
-  const baseSteps = BASE.map((stage) => ({ stage, done: done.has(stage.slug) }))
-  const baseFrontier = BASE.find((s) => !done.has(s.slug)) ?? null
+  // A re-imported ADT starts from its HTML: the PDF stages are not part of its base, not unfinished.
+  const base = vm.imported ? BASE.filter((stage) => isImportedAdtStageAvailable(stage.slug)) : BASE
+  const baseSteps = base.map((stage) => ({ stage, done: done.has(stage.slug) }))
+  const baseFrontier = base.find((s) => !done.has(s.slug)) ?? null
   const baseComplete = !baseFrontier
   const optional = OPTIONAL.map((stage) => ({ stage, done: done.has(stage.slug) }))
   const optionalDone = optional.filter((o) => o.done)
-  const status: Status = vm.needsRebuild ? "rebuild" : vm.isNew ? "new" : !baseComplete ? "in-progress" : "ready"
+  const status: Status = vm.needsRebuild ? "rebuild" : vm.isNew ? "new" : vm.raw.storyboardVerificationPending ? "unverified" : !baseComplete ? "in-progress" : "ready"
   return { status, baseSteps, baseFrontier, baseComplete, optional, optionalDone }
 }
 
 export function isActive(vm: BookVM): boolean {
-  return ["in-progress", "rebuild"].includes(progressFor(vm).status)
+  return ["in-progress", "rebuild", "unverified"].includes(progressFor(vm).status)
 }
 
-export function pickResume(sortedByRecency: BookVM[]): BookVM | undefined {
+export function pickResume<T extends BookVM>(sortedByRecency: T[]): T | undefined {
   return (
     sortedByRecency.find((b) => isActive(b)) ??
     sortedByRecency.find((b) => progressFor(b).status !== "new") ??
@@ -108,6 +168,9 @@ export function StageBar({ vm, labels = false, className }: { vm: BookVM; labels
     const extra = Math.max(0, p.optionalDone.length - max)
     return (
       <div className={cn("flex items-center gap-1", className)}>
+        {vm.raw.storyboardVerificationPending && <span className="text-xs text-muted-foreground"><Trans>Open the book to verify Storyboard and Preview</Trans></span>}
+        {!vm.raw.storyboardVerificationPending && vm.raw.previewStatus === "unverified" && <span className="text-xs text-muted-foreground"><Trans>Open the book to verify Preview</Trans></span>}
+        {vm.raw.storyboardNeedsReview && <span title={t`Storyboard needs review`} className="text-xs text-amber-700"><Trans>Storyboard needs review</Trans></span>}
         {p.baseComplete ? (
           <span title={t`Base ready`} className="grid size-5 place-items-center rounded-full bg-stage-validation/12 text-stage-validation">
             <Check className="size-3" strokeWidth={2.5} />
@@ -128,6 +191,9 @@ export function StageBar({ vm, labels = false, className }: { vm: BookVM; labels
   const extra = Math.max(0, p.optionalDone.length - 7)
   return (
     <div className={className}>
+      {vm.raw.storyboardVerificationPending && <p className="mb-1 text-xs text-muted-foreground"><Trans>Open the book to verify Storyboard and Preview</Trans></p>}
+      {!vm.raw.storyboardVerificationPending && vm.raw.previewStatus === "unverified" && <p className="mb-1 text-xs text-muted-foreground"><Trans>Open the book to verify Preview</Trans></p>}
+      {vm.raw.storyboardNeedsReview && <p className="mb-1 text-xs text-amber-700"><Trans>Storyboard needs review</Trans></p>}
       <div className="flex items-center gap-2">
         <div className="flex items-center gap-1">
           {p.baseSteps.map(({ stage, done }) => {
@@ -182,7 +248,7 @@ export function StageBar({ vm, labels = false, className }: { vm: BookVM; labels
 export function ContinueLabel({ vm }: { vm: BookVM }) {
   const { t } = useLingui()
   const p = progressFor(vm)
-  if (p.status === "new") return <Trans>Start</Trans>
+  if (p.status === "new") return <Trans context="book action">Start</Trans>
   if (p.status === "ready") return <Trans>Open</Trans>
   if (p.status === "rebuild") return <Trans>Rebuild</Trans>
   return (
@@ -200,6 +266,7 @@ export function ShelfCard({
   elevated = false,
   progress = false,
   badge,
+  comments = 0,
 }: {
   vm: BookVM
   onOpen: (label: string) => void
@@ -207,7 +274,11 @@ export function ShelfCard({
   pinned?: boolean
   elevated?: boolean
   progress?: boolean
+  /** Top-left: what state the book is in — needs fixing, or shared. */
   badge?: ReactNode
+  /** Top-right: open comments waiting on it. Its own corner, so a shared book with feedback
+   *  says both instead of one hiding the other. */
+  comments?: number
 }) {
   return (
     <button
@@ -223,6 +294,11 @@ export function ShelfCard({
       >
         <BookCover title={vm.displayTitle} author={vm.authors} cover={vm.cover} fit="cover" />
         {badge && <div className="absolute left-2 top-2 z-10">{badge}</div>}
+        {comments > 0 && (
+          <div className="absolute right-2 top-2 z-10">
+            <CommentsBadge count={comments} />
+          </div>
+        )}
         {elevated && (
           <span className="absolute inset-x-2 bottom-2 inline-flex items-center justify-center gap-1 rounded-full bg-black/60 px-2 py-1 text-[10.5px] font-semibold text-primary-foreground backdrop-blur-sm">
             <ContinueLabel vm={vm} />
@@ -233,7 +309,12 @@ export function ShelfCard({
         {pinned && <Pin className="mt-[3px] size-3 shrink-0 fill-current text-muted-foreground" />}
         <div className="min-w-0">
           <div className="truncate text-[13px] font-semibold leading-tight">{vm.displayTitle}</div>
-          {showAuthor && <div className="truncate text-[11.5px] text-muted-foreground">{vm.authors}</div>}
+          {(showAuthor || vm.imported) && (
+            <div className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
+              {vm.imported && <ImportedMark />}
+              {showAuthor && <span className="truncate">{vm.authors}</span>}
+            </div>
+          )}
           {(elevated || progress) && <StageBar vm={vm} className="mt-2.5" />}
         </div>
       </div>
@@ -252,6 +333,30 @@ export function AddBookTile({ onClick }: { onClick: () => void }) {
       </div>
     </button>
   )
+}
+
+export function StatusLabel({ vm, className }: { vm: BookVM; className?: string }) {
+  const { t } = useLingui()
+  const p = progressFor(vm)
+  let text: string
+  let color: string
+  if (p.status === "new") {
+    text = t`Not started`
+    color = "text-muted-foreground"
+  } else if (p.status === "rebuild") {
+    text = t`Needs rebuild`
+    color = "text-stage-toc"
+  } else if (p.status === "unverified") {
+    text = t`Not yet verified`
+    color = "text-muted-foreground"
+  } else if (p.status === "ready") {
+    text = t`Ready`
+    color = "text-stage-validation"
+  } else {
+    text = `${t`Next`} · ${getStageLabelI18n(p.baseFrontier!.slug)}`
+    color = "text-foreground"
+  }
+  return <span className={cn("text-[11px] font-medium", color, className)}>{text}</span>
 }
 
 export function OutputsPanel({ vm, className }: { vm: BookVM; className?: string }) {

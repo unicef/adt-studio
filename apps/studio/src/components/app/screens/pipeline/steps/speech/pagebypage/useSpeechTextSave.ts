@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { api, type CoreTtsCatalogEntry, type TextCatalogResponse } from "@/api/client"
+import { api, ApiError, type CoreTtsCatalogEntry, type TextCatalogResponse } from "@/api/client"
 import { normalizeLocale } from "@/lib/languages"
 import type { SaveSource } from "../../shared/results/SaveTick"
 
@@ -11,6 +11,8 @@ export interface SpeechSaveRow {
   text: string
   /** The speech version before this save: Undo moves the book back to it. */
   previousVersion: number | null
+  /** The version this save wrote: Undo is guarded on it, so it never rolls back a newer save. */
+  savedVersion: number | null
 }
 
 const SAVED_FOR_MS = 6000
@@ -38,8 +40,12 @@ export function useSpeechTextSave(label: string, language: string) {
   const [lastAt, setLastAt] = useState(0)
   const chain = useRef<Promise<unknown>>(Promise.resolve())
   const timer = useRef(0)
+  // The version each clip's last save in this session wrote: a save of the same clip queued behind it is made against
+  // that one, not against the version shown when it was typed (which the server would reject, the clip having changed).
+  const ackedRef = useRef(new Map<string, number>())
 
   useEffect(() => {
+    ackedRef.current = new Map()
     setRows(new Map())
     setError(null)
     return () => window.clearTimeout(timer.current)
@@ -72,9 +78,16 @@ export function useSpeechTextSave(label: string, language: string) {
 
   const save = useCallback(
     (id: string, text: string) => {
+      // Edit guard: the speech texts as shown when the edit was committed. The server accepts an older version as
+      // long as this clip is unchanged since, and rejects the save (409) if it or its source changed. The card only
+      // offers the box for a clip of the loaded speech texts, so there is always one to read.
+      const shown = queryClient.getQueryData<TextCatalogResponse | null>(catalogKey)
+      const shownKey = speechKey(shown, language)
+      const shownBlock = shownKey ? shown?.speechTexts[shownKey] : undefined
+      if (!shownBlock) return
       window.clearTimeout(timer.current)
       // Only this clip keeps Undo: an older save can't be undone without also undoing this one.
-      setRows(new Map([[id, { state: "saving", text, previousVersion: null }]]))
+      setRows(new Map([[id, { state: "saving", text, previousVersion: null, savedVersion: null }]]))
       setError(null)
       chain.current = chain.current
         .catch(() => undefined)
@@ -82,9 +95,11 @@ export function useSpeechTextSave(label: string, language: string) {
           const catalog = queryClient.getQueryData<TextCatalogResponse | null>(catalogKey)
           const key = speechKey(catalog, language)
           const previousVersion = key ? (catalog?.speechTexts[key]?.version ?? null) : null
-          const { version, entry } = await api.updateCoreTtsEntry(label, language, id, text)
+          const baseVersion = Math.max(shownBlock.version, ackedRef.current.get(id) ?? 0)
+          const { version, entry } = await api.updateCoreTtsEntry(label, language, id, text, baseVersion, shownBlock.sourceSignature)
+          ackedRef.current.set(id, version)
           queryClient.setQueryData<TextCatalogResponse | null>(catalogKey, (current) => patchSpeech(current, language, entry, version))
-          setRows((current) => (current.has(id) ? new Map([[id, { state: "saved", text, previousVersion }]]) : current))
+          setRows((current) => (current.has(id) ? new Map([[id, { state: "saved", text, previousVersion, savedVersion: version }]]) : current))
           setLastAt(Date.now())
           fadeLater(id)
           void Promise.all([
@@ -94,31 +109,36 @@ export function useSpeechTextSave(label: string, language: string) {
           ])
         })
         .catch((failure: unknown) => {
-          setRows((current) => (current.has(id) ? new Map([[id, { state: "failed", text, previousVersion: null }]]) : current))
+          setRows((current) => (current.has(id) ? new Map([[id, { state: "failed", text, previousVersion: null, savedVersion: null }]]) : current))
           setError(failure instanceof Error ? failure : new Error(String(failure)))
+          // Rejected as stale: show the clip as the book has it now; "Try again" then saves against that.
+          if (failure instanceof ApiError && failure.status === 409) void refresh()
         })
     },
-    [queryClient, catalogKey, label, language, fadeLater],
+    [queryClient, catalogKey, label, language, fadeLater, refresh],
   )
 
   const undo = useCallback(
     (id: string) => {
       const row = rows.get(id)
-      if (!row || row.state !== "saved" || row.previousVersion === null) return
+      if (!row || row.state !== "saved" || row.previousVersion === null || row.savedVersion === null) return
       const previousVersion = row.previousVersion
+      const savedVersion = row.savedVersion
       window.clearTimeout(timer.current)
       setRows(new Map([[id, { ...row, state: "undoing" }]]))
       chain.current = chain.current
         .catch(() => undefined)
         .then(async () => {
           const key = speechKey(queryClient.getQueryData<TextCatalogResponse | null>(catalogKey), language) ?? normalizeLocale(language)
-          await api.restoreVersion(label, "core-tts-catalog", key, previousVersion)
+          await api.restoreVersion(label, "core-tts-catalog", key, previousVersion, savedVersion)
+          ackedRef.current.delete(id)
           await refresh()
           setRows(new Map())
         })
         .catch((failure: unknown) => {
           setRows(new Map([[id, row]]))
           setError(failure instanceof Error ? failure : new Error(String(failure)))
+          if (failure instanceof ApiError && failure.status === 409) void refresh()
         })
     },
     [rows, queryClient, catalogKey, label, language, refresh],
@@ -153,7 +173,7 @@ function patchSpeech(current: TextCatalogResponse | null | undefined, language: 
     ...current,
     speechTexts: {
       ...current.speechTexts,
-      [key]: { version, entries: block.entries.map((old) => (old.id === entry.id ? entry : old)) },
+      [key]: { ...block, version, entries: block.entries.map((old) => (old.id === entry.id ? entry : old)) },
     },
   }
 }

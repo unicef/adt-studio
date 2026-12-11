@@ -29,7 +29,7 @@ export function AdvancedSection() {
   }, [draft, classes, dataId, onClassesChange])
 
   return (
-    <Section title={<Trans>Advanced</Trans>}>
+    <Section title={<Trans context="style editor section">Advanced</Trans>}>
       <label htmlFor={fieldId} className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
         <Trans>Tailwind classes</Trans>
       </label>

@@ -1,4 +1,4 @@
-export { extractPdf, extractPdfStream, extractPages, computeGroups, renderPdfCover, countPdfPages, openPdfPageRenderer } from "./extract.js";
+export { extractPdf, extractPdfStream, extractPages, computeGroups, renderPdfCover, renderImageThumbnail, countPdfPages, openPdfPageRenderer } from "./extract.js";
 export type { PdfPageRenderer } from "./extract.js";
 export type {
   ExtractInput,
@@ -17,3 +17,5 @@ export type { PngMetadata } from "./png-utils.js";
 export { renderImageThumbnailJpeg } from "./image-thumbnail.js";
 export { pageLayoutBlocks } from "./page-layout.js";
 export type { ImageThumbnail } from "./image-thumbnail.js";
+export { profileBookAsync, renderBookPagesAsync } from "./book-profile.js";
+export type { BookProfile, BookPageProfile, BookPageEdges, PageRenderSet } from "./book-profile.js";

@@ -3,9 +3,11 @@ import * as SliderPrimitive from "@radix-ui/react-slider"
 
 type SliderProps = React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root> & {
   color?: string
+  /** Thumb names for screen readers; otherwise Radix says "Minimum" / "Maximum" in English. */
+  thumbLabels?: [string, string?]
 }
 
-export function Slider({ color, ...props }: SliderProps) {
+export function Slider({ color, thumbLabels, ...props }: SliderProps) {
   const isRange = Array.isArray(props.value) && props.value.length === 2
   const accentColor = color ?? "#2b7fff"
 
@@ -23,11 +25,13 @@ export function Slider({ color, ...props }: SliderProps) {
         />
       </SliderPrimitive.Track>
       <SliderPrimitive.Thumb
+        aria-label={thumbLabels?.[0]}
         className="block w-4 h-4 bg-background border-2 rounded-full shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 cursor-pointer"
         style={thumbStyle}
       />
       {isRange && (
         <SliderPrimitive.Thumb
+          aria-label={thumbLabels?.[1]}
           className="block w-4 h-4 bg-background border-2 rounded-full shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 cursor-pointer"
           style={thumbStyle}
         />
