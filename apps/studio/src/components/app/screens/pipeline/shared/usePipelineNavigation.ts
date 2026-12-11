@@ -21,6 +21,16 @@ export interface PipelineNavigation {
   openBookSettings: (section: string, anchor?: string) => void
 }
 
+/** The search keys that belong to the stage on screen (its open page, selection, scope and filter). */
+const STAGE_VIEW_KEYS = ["page", "sel", "scope", "filter"] as const
+
+/** The search a stage opens with: the stage view keys of the stage being left go; the rest (`lang`, lab flags) stays. */
+export function leaveStageSearch(previous: Record<string, unknown>): Record<string, unknown> {
+  const next = { ...previous }
+  for (const key of STAGE_VIEW_KEYS) delete next[key]
+  return next
+}
+
 export function usePipelineNavigation(label: string): PipelineNavigation {
   const navigate = useNavigate()
   const router = useRouter()
@@ -38,11 +48,11 @@ export function usePipelineNavigation(label: string): PipelineNavigation {
       void navigate({ to: "/pipeline/$label", params: { label } })
     }
 
-    // `search: true` carries the current search (e.g. the open `page`) into the
-    // next step, so switching steps keeps the page the user was working on.
+    // A stage opens on its main view: the page, selection, scope and filter of the stage being left are
+    // dropped. A link that means a page (Glossary's "Page N", a failed page) navigates with its own `page`.
     const openStep = (slug: string) => {
       if (!isDockSlug(slug)) return
-      void navigate({ to: "/pipeline/$label/$step", params: { label, step: slug }, search: true })
+      void navigate({ to: "/pipeline/$label/$step", params: { label, step: slug }, search: leaveStageSearch })
     }
 
     const openBookSettings = (section: string, anchor?: string) => {
