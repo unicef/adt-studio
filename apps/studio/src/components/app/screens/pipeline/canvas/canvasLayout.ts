@@ -33,7 +33,9 @@ export function useCanvasPane(ref: RefObject<HTMLDivElement | null>, attached: b
   const [pane, setPane] = useState<CanvasPane>(lastPane)
   // The content width follows the pane, so an animated width would lag a whole
   // 200ms behind the window while dragging. Suspend it until the drag settles.
-  const [resizing, setResizing] = useState(false)
+  // Also on until the first measured width has been painted: measuring forces a style pass on the fallback width, so
+  // the page would otherwise animate from 760 px to its real width every time the canvas opens.
+  const [resizing, setResizing] = useState(true)
 
   useLayoutEffect(() => {
     const node = ref.current
@@ -43,6 +45,7 @@ export function useCanvasPane(ref: RefObject<HTMLDivElement | null>, attached: b
       lastPane = measured
       setPane(measured)
     }
+    const painted = requestAnimationFrame(() => requestAnimationFrame(() => setResizing(false)))
     let settle: ReturnType<typeof setTimeout>
     const observer = new ResizeObserver(([entry]) => {
       const next = { width: entry.contentRect.width, height: entry.contentRect.height }
@@ -55,6 +58,7 @@ export function useCanvasPane(ref: RefObject<HTMLDivElement | null>, attached: b
     })
     observer.observe(node)
     return () => {
+      cancelAnimationFrame(painted)
       clearTimeout(settle)
       observer.disconnect()
     }
