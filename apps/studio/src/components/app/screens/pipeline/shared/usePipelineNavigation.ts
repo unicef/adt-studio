@@ -7,6 +7,7 @@ import { defaultDialogTab, isDialogTab } from "@/components/app/screens/pipeline
 import { stepSearchOf, validateStepSettingsSearch } from "@/components/app/screens/pipeline/settings/StepSettingsDialog/settingsSearch"
 import { isDockSlug } from "./plugins"
 import { skipEntryGateOnce } from "./entryGate"
+import { switchStage } from "./stageSwitch"
 import { openPreviewSurface } from "@/components/app/screens/pipeline/preview/surfaces/previewSurface"
 
 export interface PipelineNavigation {
@@ -52,7 +53,7 @@ export function usePipelineNavigation(label: string): PipelineNavigation {
     // dropped. A link that means a page (Glossary's "Page N", a failed page) navigates with its own `page`.
     const openStep = (slug: string) => {
       if (!isDockSlug(slug)) return
-      void navigate({ to: "/pipeline/$label/$step", params: { label, step: slug }, search: leaveStageSearch })
+      switchStage(() => navigate({ to: "/pipeline/$label/$step", params: { label, step: slug }, search: leaveStageSearch }))
     }
 
     const openBookSettings = (section: string, anchor?: string) => {

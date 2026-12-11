@@ -1032,6 +1032,37 @@ body:has([data-pipeline-dock="shown"]) [data-sonner-toaster][data-y-position="bo
   object-fit: none;
   object-position: right top;
 }
+/* Moving to another stage (dock, links): one quick cross-fade, old and new at once (shared/stageSwitch.ts). */
+:root[data-stage-switch]::view-transition-group(*) {
+  animation-duration: 120ms;
+  animation-timing-function: ease-out;
+}
+:root[data-stage-switch]::view-transition-old(*) {
+  animation: stage-switch-out 120ms ease-out both;
+}
+:root[data-stage-switch]::view-transition-new(*) {
+  animation: stage-switch-in 120ms ease-out both;
+}
+/* The dock and its handle are the same on both sides: shown solid, never faded through half opacity. */
+:root[data-stage-switch]::view-transition-old(step-dock),
+:root[data-stage-switch]::view-transition-old(step-dock-handle) {
+  animation: none;
+  opacity: 0;
+}
+:root[data-stage-switch]::view-transition-new(step-dock),
+:root[data-stage-switch]::view-transition-new(step-dock-handle) {
+  animation: none;
+}
+@keyframes stage-switch-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes stage-switch-in {
+  from {
+    opacity: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
