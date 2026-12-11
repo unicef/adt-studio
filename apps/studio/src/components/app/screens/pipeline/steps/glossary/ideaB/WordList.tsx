@@ -106,7 +106,7 @@ export function WordList({
 /** The list while the words load (same row height, so nothing moves when they arrive). */
 export function WordListSkeleton() {
   return (
-    <ul aria-hidden className="flex flex-col">
+    <ul data-skeleton="glossary-words" aria-hidden className="flex flex-col">
       {Array.from({ length: 12 }, (_, index) => (
         <li key={index} className="flex h-[52px] items-center gap-3 border-b px-3">
           <span className="h-3.5 w-24 rounded bg-muted-foreground/20" />

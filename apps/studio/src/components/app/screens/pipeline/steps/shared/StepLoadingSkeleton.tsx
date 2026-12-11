@@ -67,7 +67,7 @@ const CHIP = "rounded-md border bg-card"
 export function StepRailSkeleton({ thumbClassName }: { thumbClassName: string }) {
   const { t } = useLingui()
   return (
-    <div role="status" aria-busy className="flex flex-col gap-2 motion-safe:animate-pulse">
+    <div data-skeleton="rail" role="status" aria-busy className="flex flex-col gap-2 motion-safe:animate-pulse">
       <span className="sr-only">{t`Loading…`}</span>
       <div className={`mb-1 h-2.5 w-20 ${BAR}`} />
       <div className="h-8 rounded-lg border bg-card" />
@@ -124,7 +124,7 @@ function Chips({ widths = [64, 72, 52], right = true }: { widths?: number[]; rig
 
 function Body({ shape, slug, done, children }: { shape: Exclude<StepLoadingShape, "notrun" | "oldgrid">; slug?: string; done: boolean; children: ReactNode }) {
   return (
-    <div aria-hidden className={cn("mx-auto flex flex-col gap-4 px-4 pt-7 pb-24 motion-safe:animate-pulse", BODY_WIDTH[SHAPE_WIDTH[shape]])}>
+    <div data-skeleton="stage-content" aria-hidden className={cn("mx-auto flex flex-col gap-4 px-4 pt-7 pb-24 motion-safe:animate-pulse", BODY_WIDTH[SHAPE_WIDTH[shape]])}>
       <Heading slug={slug} search={shape !== "grid" && shape !== "rules"} />
       {done && <DoneRows />}
       {children}

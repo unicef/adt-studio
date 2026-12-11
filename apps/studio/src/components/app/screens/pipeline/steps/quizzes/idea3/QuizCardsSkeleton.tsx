@@ -1,7 +1,7 @@
 /** Quiz cards before the quizzes load (same boxes as `QuizCard`). */
 export function QuizCardsSkeleton() {
   return (
-    <div aria-hidden>
+    <div data-skeleton="groups" aria-hidden>
       {Array.from({ length: 3 }, (_, card) => (
         <div key={card} className="mb-4 grid grid-cols-[120px_minmax(0,1fr)] gap-5 rounded-2xl border bg-card p-5 @max-[760px]/pbp:grid-cols-1">
           <div className="flex flex-col gap-2">

@@ -96,7 +96,7 @@ export function PageByPageSkeleton({ slug, hex }: { slug: string; hex: string })
     </div>
   )
   return (
-    <div role="status" aria-busy className="size-full">
+    <div data-skeleton="page-by-page" role="status" aria-busy className="size-full">
       <span className="sr-only">{t`Loading…`}</span>
       <ResultsFrame oneRow hex={hex} header={header} status={null}>
         {shape.body ? (

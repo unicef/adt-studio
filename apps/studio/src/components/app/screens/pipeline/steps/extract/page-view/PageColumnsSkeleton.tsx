@@ -14,7 +14,7 @@ export function PageColumnsSkeleton(props: SkeletonProps) {
   const lines = props.width === "wide" || props.width === "huge" ? 5 : 2
   const largeKept = (props.width === "wide" || props.width === "huge") && counts.check === 0
   return (
-    <div aria-busy className={PAGE_GRID} style={pageColumnStyle(props.summary?.pageWidth)}>
+    <div data-skeleton="page-columns" aria-busy className={PAGE_GRID} style={pageColumnStyle(props.summary?.pageWidth)}>
       <LoadingNote />
       <div className={PAGE_CARD}>
         <div className="absolute inset-0 px-5 pt-5 pb-8 max-[1179px]:px-3.5 max-[1179px]:pt-3.5">

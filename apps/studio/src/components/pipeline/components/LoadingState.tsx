@@ -415,6 +415,7 @@ export function LoadingState({ label, stageSlug }: LoadingStateProps) {
       role="status"
       aria-live="polite"
       aria-busy="true"
+      data-skeleton="loading-state"
       className="flex h-full min-h-105 w-full flex-col items-center justify-center gap-2 p-8"
     >
       {visible && (

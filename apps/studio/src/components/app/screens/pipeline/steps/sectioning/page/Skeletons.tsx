@@ -124,7 +124,7 @@ export function PartsSkeleton(props: PartsSkeletonProps) {
   const check = props.expectCheck === true
   if (props.variant === "a")
     return (
-      <div aria-busy className={A_GRID} style={pageColumnStyle(props.size?.w, PART_PAGE_ZOOM)}>
+      <div data-skeleton="parts" aria-busy className={A_GRID} style={pageColumnStyle(props.size?.w, PART_PAGE_ZOOM)}>
         <LoadingNote />
         <PageSkeletonCard props={props} />
         <aside className={cn(PAGE_CARD, "flex flex-col")}>

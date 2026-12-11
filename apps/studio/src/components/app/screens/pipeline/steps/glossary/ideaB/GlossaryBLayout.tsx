@@ -14,7 +14,7 @@ export function GlossaryBLayout({ list, pane }: { list: ReactNode; pane: ReactNo
 /** The word pane while the words load. */
 export function WordPaneSkeleton() {
   return (
-    <div aria-hidden className="flex flex-col gap-5">
+    <div data-skeleton="glossary-pane" aria-hidden className="flex flex-col gap-5">
       <span className="h-8 w-14 rounded-md border bg-card" />
       <span className="h-8 w-56 rounded bg-muted-foreground/20" />
       <span className="h-12 rounded-lg border bg-card" />

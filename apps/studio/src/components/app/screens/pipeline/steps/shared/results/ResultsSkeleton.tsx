@@ -95,7 +95,7 @@ export function ResultsSkeleton({ slug, hex }: { slug: string; hex: string }) {
       </div>
     </div>
   return (
-    <div role="status" aria-busy className="size-full">
+    <div data-skeleton="results" role="status" aria-busy className="size-full">
       <span className="sr-only">{t`Loading…`}</span>
       <ResultsFrame hex={hex} header={header} status={status} toolbar={toolbar}>
         {body}

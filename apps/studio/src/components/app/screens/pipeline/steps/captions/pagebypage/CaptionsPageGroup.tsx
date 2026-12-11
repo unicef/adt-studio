@@ -32,7 +32,7 @@ interface GroupProps {
 /** The loading screen's groups: three page headers over a row of card placeholders. */
 export function CaptionsGroupsSkeleton() {
   return Array.from({ length: 3 }, (_, index) => (
-    <div key={index} aria-hidden className="pb-6">
+    <div key={index} aria-hidden data-skeleton="groups" className="pb-6">
       <PageGroupHeaderSkeleton />
       <div className={CARD_GRID}>
         {Array.from({ length: 3 }, (_, card) => (

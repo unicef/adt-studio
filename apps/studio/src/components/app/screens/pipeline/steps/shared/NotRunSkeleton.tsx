@@ -21,7 +21,7 @@ export function NotRunSkeleton({ hex, announce = true, slug, canvas }: { hex?: s
   const toyRatio = art === "hands" && slug ? TOY_RATIOS[slug] : undefined
   const markup = art !== "today" && art !== "card" && !toyRatio && !!slug && MARKUP_SLUGS.has(slug)
   return (
-    <div
+    <div data-skeleton="not-run"
       role={announce ? "status" : undefined}
       aria-busy
       style={{ "--landing-aside": LANDING_ASIDE } as CSSProperties}

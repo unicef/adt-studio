@@ -17,7 +17,7 @@ export function OldGridSkeleton({ ratio, slug }: { ratio: number | null; slug?: 
   const { t } = useLingui()
   const [size] = cardSizeStore.use()
   return (
-    <div role="status" aria-busy className="h-full w-full overflow-hidden">
+    <div data-skeleton="oldgrid" role="status" aria-busy className="h-full w-full overflow-hidden">
       <span className="sr-only">{t`Loading…`}</span>
       <div aria-hidden className={cn(OLDGRID_BODY, PULSE)}>
         <div className="flex min-h-9 items-center gap-3">

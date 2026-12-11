@@ -38,7 +38,7 @@ export function AppBootSkeleton() {
     return <PipelineBootSkeleton />
   }
   return (
-    <div role="status" aria-busy className="flex h-full w-full bg-background motion-safe:animate-pulse">
+    <div data-skeleton="app-boot" role="status" aria-busy className="flex h-full w-full bg-background motion-safe:animate-pulse">
       <span className="sr-only">
         <Trans>Loading ADT Studio…</Trans>
       </span>
@@ -171,7 +171,7 @@ function StageBootSkeleton({ hex, slug, label }: { hex: string; slug: string; la
   const pickedGrid = !notRun && !pageOpen && picked && stepLoadingShape(slug) === "oldgrid"
   const oldGrid = !notRun && !pickedGrid && stepLoadingShape(slug) === "oldgrid"
   return (
-    <div role="status" aria-busy {...chrome} data-step-card={picked || undefined} className="flex h-full w-full flex-col">
+    <div role="status" aria-busy data-skeleton="stage-boot" {...chrome} data-step-card={picked || undefined} className="flex h-full w-full flex-col">
       <span className="sr-only">
         <Trans>Opening the book…</Trans>
       </span>
@@ -295,7 +295,7 @@ function PipelineBootBody() {
   const label = bookFromPath()
   const notRun = !!label && bootNotRun(label, "storyboard")
   return (
-    <div role="status" aria-busy className="flex h-full w-full flex-col bg-background">
+    <div role="status" aria-busy data-skeleton="pipeline-boot" className="flex h-full w-full flex-col bg-background">
       <span className="sr-only">
         <Trans>Opening the book…</Trans>
       </span>

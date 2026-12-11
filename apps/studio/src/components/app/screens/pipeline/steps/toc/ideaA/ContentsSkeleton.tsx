@@ -3,7 +3,7 @@ const LEVELS = [1, 2, 2, 2, 1, 2, 3, 3, 2, 1, 2, 2]
 
 export function OutlineSkeleton() {
   return (
-    <ul aria-hidden>
+    <ul data-skeleton="contents-outline" aria-hidden>
       {LEVELS.map((level, index) => (
         <li key={index} className={level === 1 && index > 0 ? "mt-4" : undefined}>
           <span className="flex h-[38px] items-center gap-3 pr-[44px]" style={{ paddingLeft: 12 + (level - 1) * 28 }}>
@@ -20,7 +20,7 @@ export function OutlineSkeleton() {
 /** Contents A while it loads (the screen's own loading state and the boot skeleton). */
 export function ContentsSkeleton() {
   return (
-    <div className="h-full min-h-0 overflow-hidden">
+    <div data-skeleton="contents" className="h-full min-h-0 overflow-hidden">
       <div className="mx-auto max-w-[920px] px-8 pt-6">
         <OutlineSkeleton />
       </div>

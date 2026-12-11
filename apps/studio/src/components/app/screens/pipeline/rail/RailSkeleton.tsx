@@ -26,7 +26,7 @@ export function RailSkeletonRows({
 }) {
   const rows = Math.ceil(count / (layout === "grid" ? columns : 1))
   return (
-    <div aria-hidden className="absolute inset-0 overflow-hidden [scrollbar-gutter:stable]">
+    <div data-skeleton="rail-rows" aria-hidden className="absolute inset-0 overflow-hidden [scrollbar-gutter:stable]">
       <div className={cn("relative", PULSE)} style={{ height: rows * pitch + 12, paddingTop: 6 }}>
         {Array.from({ length: rows }, (_, row) => (
           <div

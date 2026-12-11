@@ -111,7 +111,7 @@ export function ResultsScreen<T>({ stepProps, def }: { stepProps: StepProps; def
 /** Pane placeholder while nothing is selected or the list is loading. */
 export function PaneSkeleton() {
   return (
-    <div aria-hidden className="flex size-full flex-col gap-3 rounded-xl border bg-card p-4">
+    <div data-skeleton="results-pane" aria-hidden className="flex size-full flex-col gap-3 rounded-xl border bg-card p-4">
       <span className="h-3 w-28 rounded bg-muted-foreground/20 motion-safe:animate-[pulse_1.2s_ease-in-out_infinite]" />
       <span className="h-9 w-full rounded-lg bg-muted motion-safe:animate-[pulse_1.2s_ease-in-out_infinite]" />
       <span className="h-20 w-full rounded-lg bg-muted motion-safe:animate-[pulse_1.2s_ease-in-out_infinite]" />
