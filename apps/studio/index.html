@@ -18,6 +18,11 @@
         color-scheme: dark;
         background-color: oklch(0.15 0.02 250);
       }
+      /* The desktop onboarding window is transparent and frameless
+         (OnboardingLayout clears the backgrounds once React runs). */
+      html[data-transparent-window] {
+        background-color: transparent;
+      }
     </style>
     <script>
       // Paint the stored theme before the first frame, so the app never flashes
@@ -31,6 +36,12 @@
             (mode === "system" &&
               window.matchMedia("(prefers-color-scheme: dark)").matches);
           document.documentElement.classList.toggle("dark", dark);
+          if (
+            location.pathname.indexOf("/onboarding") === 0 &&
+            navigator.userAgent.toLowerCase().indexOf("electron") !== -1
+          ) {
+            document.documentElement.setAttribute("data-transparent-window", "");
+          }
         } catch (err) {
           /* private mode or storage disabled — fall back to light */
         }
