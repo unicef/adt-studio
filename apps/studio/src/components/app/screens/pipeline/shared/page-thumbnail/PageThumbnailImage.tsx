@@ -45,7 +45,9 @@ export function PageThumbnailImage({
       srcSet={srcSet}
       alt={alt}
       loading={ready ? "eager" : "lazy"}
-      decoding="async"
+      // A picture loaded before is decoded with the frame that shows it (a new <img> of a cached URL otherwise paints
+      // empty until an async decode lands, the empty-card blink on a stage change); new pictures decode off the frame.
+      decoding={ready ? "sync" : "async"}
       draggable={false}
       onLoad={(event) => {
         rememberLoadedThumbnail(label, pageId, event.currentTarget.currentSrc || src)
