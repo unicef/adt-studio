@@ -10,7 +10,7 @@ import type { ResultsSearch } from "../results/ResultsHeader"
 import type { ActionMenuEntry } from "@/components/ui/action-menu"
 import type { FilterChipsProps } from "./FilterChips"
 import { PageByPageHeader } from "./PageByPageHeader"
-import { PageList, type PageListEntry } from "./PageList"
+import { PageList, type PageLegendLabels, type PageListEntry } from "./PageList"
 import { useScrollSpy } from "./useScrollSpy"
 import { LIST_COLUMNS, useRoomy } from "./useRoomy"
 
@@ -41,7 +41,8 @@ export interface PageByPageDef<T extends string = string> {
   /** Page list rows (null while loading). Their keys are the groups' `data-page-anchor`s. */
   entries: readonly PageListEntry[] | null
   listCount?: ReactNode
-  listLegend?: ReactNode
+  /** What the list's status marks mean (the legend shows only the marks in use). */
+  listLegendLabels?: PageLegendLabels
   listLabel: string
   /** The list's heading ("Pages" when left out). */
   listTitle?: ReactNode
@@ -127,7 +128,7 @@ export function PageByPageScreen<T extends string>({
             style={{ "--pbp-surface": "var(--chrome-center-bg, var(--background))" } as CSSProperties}
           >
             <div className="min-h-0">
-              <PageList entries={def.entries} active={active} onGo={onGo} count={def.listCount} legend={def.listLegend} ariaLabel={def.listLabel} title={def.listTitle} folded={folded} onFold={onFold} />
+              <PageList entries={def.entries} active={active} onGo={onGo} count={def.listCount} legendLabels={def.listLegendLabels} ariaLabel={def.listLabel} title={def.listTitle} folded={folded} onFold={onFold} />
             </div>
             <div className="relative min-h-0 min-w-0">
               <div

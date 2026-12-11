@@ -9,7 +9,7 @@ import type { StageSurface } from "../../shared/useStageSurface"
 import { NoMatches } from "../../shared/list/NoMatches"
 import { matchesQuery } from "../../shared/list/useListSearch"
 import { PageByPageScreen } from "../../shared/pagebypage/PageByPageScreen"
-import { LegendEdited, type PageListEntry } from "../../shared/pagebypage/PageList"
+import { type PageListEntry } from "../../shared/pagebypage/PageList"
 import { PageThumb } from "../../shared/pagebypage/PageThumb"
 import { ResultsStatusRow } from "../../shared/results/ResultsStatusRow"
 import { HeaderButton } from "../../shared/pagebypage/headerFold"
@@ -194,7 +194,6 @@ export function EasyReadPageByPage({
           notice: <ResultsStatusRow look="notice" loading={loading} label={label} slug={plugin.slug} hex={plugin.hex} streams={live} outcome={{ pages, retry: surface.retry }} />,
           entries,
           listCount: shown.length,
-          listLegend: <LegendEdited />,
           listLabel: t`Pages with Easy Read text`,
           children: body,
           extra: surface.dialogs,

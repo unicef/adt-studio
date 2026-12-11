@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import type { StepProps } from "../../shared/types"
 import { NoMatches } from "../../shared/list/NoMatches"
 import { PageByPageScreen } from "../../shared/pagebypage/PageByPageScreen"
-import { LegendDot, LegendEdited, type PageListEntry } from "../../shared/pagebypage/PageList"
+import { type PageListEntry } from "../../shared/pagebypage/PageList"
 import { PageThumb, PlainPage } from "../../shared/pagebypage/PageThumb"
 import { clipName } from "../../shared/pagebypage/itemNames"
 import { ResultsStatusRow } from "../../shared/results/ResultsStatusRow"
@@ -387,14 +387,7 @@ export function ReadAloudPageByPage({ stepProps, model, loading, ability, busy, 
         ),
         entries,
         listCount: shown.length,
-        listLegend: (
-          <>
-            <LegendDot>
-              <Trans>No audio</Trans>
-            </LegendDot>
-            <LegendEdited />
-          </>
-        ),
+        listLegendLabels: { partial: t`Not all recorded`, failed: t`Couldn't record` },
         listLabel: t`Pages with clips`,
         children: body,
         extra: (

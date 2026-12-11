@@ -1,9 +1,13 @@
-import { memo, useEffect, useRef, type ReactNode } from "react"
+import { memo, useEffect, useMemo, useRef, type ReactNode } from "react"
 import { PanelLeftClose, PanelLeftOpen, PenLine } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { LegendEdited, LegendMark, PageStatusMark, type PageStatus } from "./PageStatus"
+import { PAGE_STATUS_PRIORITY } from "./pageStatusPriority"
+
+/** What each status mark means in the legend, per step ("Not all described"); waiting and now have defaults. */
+export type PageLegendLabels = Partial<Record<PageStatus, ReactNode>>
 
 export interface PageListEntry {
   /** The page id, or a group key ("unplaced"). Matches the group's `data-page-anchor`. */
@@ -28,14 +32,15 @@ export interface PageListEntry {
  * The page list (page-by-page results figma "Pages sidebar" and "Folded rail"): every page with results, in
  * book order, with a count. The page in view (scroll spy) gets a coloured bar and a tint and
  * `aria-current`; a click scrolls to the page's header and never filters. Folded, it is a 72 px rail of
- * mini pages with their numbers. The list scrolls on its own and keeps the page in view visible.
+ * mini pages with their numbers. The list scrolls on its own and keeps the page in view visible. The legend
+ * at the bottom lists only the marks the list shows (none: no legend).
  */
 export const PageList = memo(function PageList({
   entries,
   active,
   onGo,
   count,
-  legend,
+  legendLabels,
   ariaLabel,
   title,
   folded = false,
@@ -47,7 +52,7 @@ export const PageList = memo(function PageList({
   active: string | null
   onGo: (key: string) => void
   count?: ReactNode
-  legend?: ReactNode
+  legendLabels?: PageLegendLabels
   ariaLabel: string
   folded?: boolean
   /** The fold button (left out: no button). */
@@ -60,6 +65,23 @@ export const PageList = memo(function PageList({
     const row = listRef.current?.querySelector<HTMLElement>(`[data-list-key="${CSS.escape(active)}"]`)
     row?.scrollIntoView({ block: "nearest" })
   }, [active, folded])
+  const legend = useMemo(() => {
+    if (!entries) return null
+    const shown = new Set(entries.map((entry) => entry.status))
+    const defaults: PageLegendLabels = { waiting: t`Waiting`, now: t`Working on it` }
+    const marks = PAGE_STATUS_PRIORITY.filter((status) => shown.has(status)).map((status) => (
+      <LegendMark key={status} status={status}>
+        {legendLabels?.[status] ?? defaults[status]}
+      </LegendMark>
+    ))
+    const edited = entries.some((entry) => entry.edited)
+    return marks.length > 0 || edited ? (
+      <>
+        {marks}
+        {edited && <LegendEdited />}
+      </>
+    ) : null
+  }, [entries, legendLabels, t])
   const foldLabel = folded ? t`Show the page list` : t`Fold the page list`
   const foldButton = onFold && (
     <Tooltip>
@@ -218,9 +240,3 @@ function FoldedSkeleton() {
   )
 }
 
-/** Legend item for "not all done" (the amber dot). */
-export function LegendDot({ children }: { children: ReactNode }) {
-  return <LegendMark status="partial">{children}</LegendMark>
-}
-
-export { LegendEdited, LegendMark }

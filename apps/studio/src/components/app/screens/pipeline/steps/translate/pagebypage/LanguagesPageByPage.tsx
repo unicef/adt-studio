@@ -9,7 +9,7 @@ import { useStageRerun } from "@/components/app/screens/pipeline/runs/useStageRe
 import type { StepProps } from "../../shared/types"
 import { NoMatches } from "../../shared/list/NoMatches"
 import { PageByPageScreen } from "../../shared/pagebypage/PageByPageScreen"
-import { LegendDot, LegendEdited, type PageListEntry } from "../../shared/pagebypage/PageList"
+import { type PageListEntry } from "../../shared/pagebypage/PageList"
 import { PageThumb, PlainPage } from "../../shared/pagebypage/PageThumb"
 import { ResultsStatusRow } from "../../shared/results/ResultsStatusRow"
 import { HeaderButton } from "../../shared/pagebypage/headerFold"
@@ -247,14 +247,7 @@ export function LanguagesPageByPage({ stepProps, data, done, loading }: { stepPr
         ),
         entries,
         listCount: shown.length,
-        listLegend: (
-          <>
-            <LegendDot>
-              <Trans>Missing</Trans>
-            </LegendDot>
-            <LegendEdited />
-          </>
-        ),
+        listLegendLabels: { partial: t`Not all translated` },
         listLabel: t`Pages with text`,
         children: body,
         extra: confirm.dialogs,

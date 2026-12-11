@@ -8,10 +8,10 @@
  */
 export type PageStatus = "failed" | "partial" | "now" | "waiting"
 
-const PRIORITY: readonly PageStatus[] = ["failed", "partial", "now", "waiting"]
+export const PAGE_STATUS_PRIORITY: readonly PageStatus[] = ["failed", "partial", "now", "waiting"]
 
 /** The one status to show when several apply: Failed › Not all done › Now › Waiting. */
 export function pickPageStatus(...statuses: (PageStatus | null | undefined | false)[]): PageStatus | undefined {
-  return PRIORITY.find((status) => statuses.includes(status))
+  return PAGE_STATUS_PRIORITY.find((status) => statuses.includes(status))
 }
 

@@ -10,7 +10,7 @@ import { NoMatches } from "../../shared/list/NoMatches"
 import { PageByPageScreen } from "../../shared/pagebypage/PageByPageScreen"
 import { PageGroup } from "../../shared/pagebypage/PageGroup"
 import { PageGroupHeaderSkeleton } from "../../shared/pagebypage/PageByPageSkeleton"
-import { LegendDot, type PageListEntry } from "../../shared/pagebypage/PageList"
+import { type PageListEntry } from "../../shared/pagebypage/PageList"
 import { PageThumb } from "../../shared/pagebypage/PageThumb"
 import { ResultsStatusRow } from "../../shared/results/ResultsStatusRow"
 import { HeaderButton } from "../../shared/pagebypage/headerFold"
@@ -331,11 +331,7 @@ export function SignLanguagePageByPage({
         notice: <ResultsStatusRow look="notice" loading={loading} label={label} slug={plugin.slug} hex={plugin.hex} outcome={{ pages }} />,
         entries,
         listCount: shown.length,
-        listLegend: (
-          <LegendDot>
-            <Trans>Not placed yet</Trans>
-          </LegendDot>
-        ),
+        listLegendLabels: { partial: t`Not placed yet` },
         listLabel: t`Pages with videos`,
         children: body,
         extra: dialogs,

@@ -8,6 +8,7 @@ import { EasyReadGroupsSkeleton } from "../../easy-read/pagebypage/EasyReadSkele
 import { LanguagesGroupsSkeleton } from "../../translate/pagebypage/LanguagesSkeleton"
 import { ReadAloudGroupsSkeleton } from "../../speech/pagebypage/ReadAloudPageGroup"
 import { SignLanguageGroupsSkeleton } from "../../sign-language/pagebypage/SignLanguagePageByPage"
+import { QuizCardsSkeleton } from "../../quizzes/idea3/QuizCard"
 import { ResultsFrame } from "../results/ResultsFrame"
 import { PageList } from "./PageList"
 import { LIST_COLUMNS, useRoomy } from "./useRoomy"
@@ -35,6 +36,7 @@ const SHAPES: Record<string, Shape> = {
   translate: { groups: () => <LanguagesGroupsSkeleton />, chips: 2, picker: true, searchWidth: 250, foldSearch: true, actions: [140, 52] },
   speech: { groups: () => <ReadAloudGroupsSkeleton />, chips: 3, picker: true, searchWidth: 200, foldSearch: true, actions: [156, 52] },
   "sign-language": { groups: () => <SignLanguageGroupsSkeleton />, chips: 1, searchWidth: 200, actions: [140] },
+  quizzes: { groups: () => <QuizCardsSkeleton />, chips: 1, searchWidth: 250, actions: [104, 120, 52] },
 }
 
 export function hasPageByPage(slug: string): boolean {

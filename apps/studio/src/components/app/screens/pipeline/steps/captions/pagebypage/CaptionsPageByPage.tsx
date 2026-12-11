@@ -9,7 +9,7 @@ import type { StageSurface } from "../../shared/useStageSurface"
 import { NoMatches } from "../../shared/list/NoMatches"
 import { matchesQuery } from "../../shared/list/useListSearch"
 import { PageByPageScreen, type PageByPageApi } from "../../shared/pagebypage/PageByPageScreen"
-import { LegendDot, LegendEdited, type PageListEntry } from "../../shared/pagebypage/PageList"
+import { type PageListEntry } from "../../shared/pagebypage/PageList"
 import { PageThumb } from "../../shared/pagebypage/PageThumb"
 import { ResultsStatusRow } from "../../shared/results/ResultsStatusRow"
 import { HeaderButton } from "../../shared/pagebypage/headerFold"
@@ -190,14 +190,7 @@ export function CaptionsPageByPage({ stepProps, surface, loading }: { stepProps:
         ),
         entries,
         listCount: shown.length,
-        listLegend: (
-          <>
-            <LegendDot>
-              <Trans>To describe</Trans>
-            </LegendDot>
-            <LegendEdited />
-          </>
-        ),
+        listLegendLabels: { partial: t`Not all described`, failed: t`Couldn't describe` },
         listLabel: t`Pages with pictures`,
         children: body,
         overlay: zoom ? (
