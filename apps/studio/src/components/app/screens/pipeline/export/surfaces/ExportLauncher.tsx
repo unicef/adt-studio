@@ -10,6 +10,8 @@ export interface ExportLauncherProps {
   settled: boolean
   className: string
   describedBy?: string
+  /** Shown on hover while the book is not ready, so a pointer user learns why, as with Preview. */
+  waitTitle?: string
 }
 
 function ExportDialogEntry({ label, className }: { label: string; className: string }) {
@@ -25,14 +27,14 @@ function ExportDialogEntry({ label, className }: { label: string; className: str
   )
 }
 
-export function ExportLauncher({ label, ready, settled, className, describedBy }: ExportLauncherProps) {
+export function ExportLauncher({ label, ready, settled, className, describedBy, waitTitle }: ExportLauncherProps) {
   const { t } = useLingui()
   useEffect(() => {
     if (settled && !ready) cancelExportPopover(label)
   }, [settled, ready, label])
   if (!ready) {
     return (
-      <button type="button" aria-disabled aria-describedby={describedBy} aria-label={t`Export the book`} className={className}>
+      <button type="button" aria-disabled aria-describedby={describedBy} aria-label={t`Export the book`} title={waitTitle} className={className}>
         <Trans>Export</Trans>
       </button>
     )

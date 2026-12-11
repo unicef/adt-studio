@@ -132,6 +132,7 @@ export function WorkspaceTopBar({ label, section, stage, slotRefs }: WorkspaceTo
           ready={previewReady}
           settled={!isStatusLoading}
           describedBy={previewReady ? undefined : waitId}
+          waitTitle={previewReady ? undefined : waitText}
           className={EXPORT_BUTTON}
         />
         {!previewReady && (
