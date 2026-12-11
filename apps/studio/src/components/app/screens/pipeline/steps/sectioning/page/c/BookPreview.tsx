@@ -62,7 +62,7 @@ export function BookPreview(props: PartsViewProps) {
         {/* Up to 1920 the source page takes the column's free height (the AI block is short), so nothing is left blank.
             From 2560 it keeps its own shape at the top and the page's text fills the rest (SF17). */}
         <div className={cn("relative min-h-[120px]", huge ? "max-h-[55%] shrink-0" : "flex-1")} style={huge && size ? { aspectRatio: `${size.w} / ${size.h}` } : undefined}>
-          <PageCanvas src={pageSrc} lowSrc={lowSrc} size={size} pageNumber={page.pageNumber} />
+          <PageCanvas pageId={page.pageId} src={pageSrc} lowSrc={lowSrc} size={size} pageNumber={page.pageNumber} />
         </div>
         <div className={cn("flex flex-col gap-3", huge ? "min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin] min-[3200px]:[zoom:1.4]" : "shrink-0")}>
           <ul className="flex shrink-0 flex-col gap-1 text-[12.5px]">

@@ -34,7 +34,7 @@ export function PartsList(props: PartsViewProps) {
     <div className={A_GRID} style={pageColumnStyle(size?.w, PART_PAGE_ZOOM)} data-section-page="a">
       <div className={PAGE_CARD}>
         <div className="absolute inset-0 px-5 pt-5 pb-8 max-[1179px]:px-3.5 max-[1179px]:pt-3.5">
-          <PageCanvas src={pageSrc} lowSrc={lowSrc} size={size} pageNumber={page.pageNumber} overlay={<Outlines parts={parts} areas={areas} active={active} onPick={setFocus} onHover={setHover} />} />
+          <PageCanvas pageId={page.pageId} src={pageSrc} lowSrc={lowSrc} size={size} pageNumber={page.pageNumber} overlay={<Outlines parts={parts} areas={areas} active={active} onPick={setFocus} onHover={setHover} />} />
         </div>
         <OutlineLegend className="absolute right-3.5 bottom-2.5 left-3.5" hint={hint} />
       </div>

@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils"
 import { PAGE_CARD_INTERACTIVE } from "../shared/pageCard"
 import { CARD_SELECTED, NeedsLookTag } from "../shared/oldgrid/NeedsLookTag"
 import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb"
+import { isSharedPage } from "../shared/pageMotion"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { usePartWords, type PartWords } from "./page/partWords"
 
@@ -70,14 +71,17 @@ export const SectioningPageCard = memo(function SectioningPageCard({
       aria-label={label2}
       className={cn("relative flex w-full flex-col overflow-hidden rounded-xl border bg-card text-left", PAGE_CARD_INTERACTIVE, selected && CARD_SELECTED)}
     >
-      <PageThumb
-        label={label}
-        pageId={page.pageId}
-        sectionIndex={null}
-        className={cn("w-full rounded-none border-0 border-b transition-opacity duration-200 ease-out motion-reduce:transition-none", out && "border-b-2 border-dashed border-b-zinc-400 opacity-55 dark:border-b-zinc-500")}
-        style={{ aspectRatio: aspect }}
-        fit={fit}
-      />
+      {/* Lab `pagemotion` B: the picture the page view grows out of (and back into). */}
+      <div data-page-shot={page.pageId} data-shared-shot={isSharedPage(page.pageId) || undefined}>
+        <PageThumb
+          label={label}
+          pageId={page.pageId}
+          sectionIndex={null}
+          className={cn("w-full rounded-none border-0 border-b transition-opacity duration-200 ease-out motion-reduce:transition-none", out && "border-b-2 border-dashed border-b-zinc-400 opacity-55 dark:border-b-zinc-500")}
+          style={{ aspectRatio: aspect }}
+          fit={fit}
+        />
+      </div>
       {needsLook && <NeedsLookTag reason={reason ?? undefined} showReason={showReason} />}
       <div className="flex flex-col gap-0.5 px-2.5 py-2">
         <div className="flex h-[18px] min-w-0 items-center justify-between gap-2">

@@ -3,6 +3,7 @@ import { useLingui } from "@lingui/react/macro"
 import { PagePreview } from "@/components/app/screens/pipeline/steps/shared/page-inspector/PagePreview"
 import type { PageSize } from "@/components/app/screens/pipeline/steps/shared/page-inspector/types"
 import { cn } from "@/lib/utils"
+import { isSharedPage } from "../../../shared/pageMotion"
 
 const NONE: never[] = []
 const noop = () => {}
@@ -18,6 +19,7 @@ export function PageCanvas({
   pageNumber,
   overlay,
   className,
+  pageId,
 }: {
   src: string | null
   lowSrc?: string | null
@@ -25,10 +27,12 @@ export function PageCanvas({
   pageNumber: number
   overlay?: ReactNode
   className?: string
+  /** Lab `pagemotion` B: the page the grid's card grows into (and back out of). */
+  pageId?: string
 }) {
   return (
     <div className={cn("grid size-full min-h-0 min-w-0 place-items-center", className)}>
-      <div className="grid size-full place-items-center [container-type:size]" style={{ maxWidth: size ? size.w * PART_PAGE_ZOOM : undefined }}>
+      <div className="grid size-full place-items-center [container-type:size]" style={{ maxWidth: size ? size.w * PART_PAGE_ZOOM : undefined }} data-page-shot-host={pageId ? "" : undefined} data-shared-shot={(pageId && isSharedPage(pageId)) || undefined}>
         <PagePreview src={src} lowSrc={lowSrc} pageNumber={pageNumber} size={size} entries={NONE} hoverId={null} selectedId={null} onHover={noop} onSelect={noop} overlay={overlay} />
       </div>
     </div>

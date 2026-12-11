@@ -1,5 +1,5 @@
 /**
- * All pages ↔ page view motion (lab `pagemotion`, Extract). Both variants are drawn by the View Transitions the
+ * All pages ↔ page view motion (lab `pagemotion`, Extract and Sectioning). Both variants are drawn by the View Transitions the
  * page param already starts (`usePageParam`); this module only tells the CSS in globals.css which one to play:
  *
  * - `<html data-page-motion="a" | "b">`: the variant (absent = today's short cross-fade).
@@ -45,7 +45,12 @@ export function clearPageMotion(): void {
 }
 
 /** Stages whose page view moves with the lab `pagemotion` variants (the others keep today's cross-fade). */
-const PAGE_MOTION_SLUGS: ReadonlySet<string> = new Set(["extract"])
+const PAGE_MOTION_SLUGS: ReadonlySet<string> = new Set(["extract", "sectioning"])
+
+/** Whether this stage's all pages ↔ page view move follows the lab `pagemotion` variants. */
+export function hasPageMotion(slug: string): boolean {
+  return PAGE_MOTION_SLUGS.has(slug)
+}
 
 interface NumberedPage {
   pageId: string

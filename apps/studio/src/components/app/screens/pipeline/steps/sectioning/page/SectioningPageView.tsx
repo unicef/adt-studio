@@ -15,6 +15,8 @@ import { PageProblemChip } from "@/components/app/screens/pipeline/steps/shared/
 import { LoadSwap } from "@/components/app/screens/pipeline/steps/shared/page-inspector/loading/LoadSwap"
 import { InspectorInfoLine } from "@/components/app/screens/pipeline/steps/shared/page-inspector/layout"
 import { StepBody } from "../../shared/ui"
+import { PAGE_CONTENT_CLASS } from "../../shared/pageMotion"
+import { useVariant } from "@/components/app/lab/variants"
 import { PageLoadError, PageNoticeGroup } from "../../shared/page-detail/PageNotices"
 import { usePrefetchAdjacentPages } from "../../shared/usePrefetchAdjacentPages"
 import type { CheckNav } from "../../shared/page-view/checkNav"
@@ -122,12 +124,15 @@ export function SectioningPageView({
   const size = pageSizeOf(detail, summary)
   const shown: Variant = variant === "today" ? "a" : variant
   const summaryInfo = info(summary.sections)
+  const motion = useVariant("pagemotion")
 
   return (
     <StepBody
       title={words.page(summary)}
       width="edge"
       fill
+      // Lab `pagemotion` A / B: the page's content moves on its own while the card stays (see pageMotion.ts).
+      className={motion !== "today" ? PAGE_CONTENT_CLASS : undefined}
       titleExtra={pageProblem ? <PageProblemChip problem={pageProblem} hex={hex} stageName={getStageLabelI18n("sectioning")} onAllPages={nav.onClose} /> : undefined}
       actions={<PageScopeNav nav={nav} compact={width === "compact"} />}
     >

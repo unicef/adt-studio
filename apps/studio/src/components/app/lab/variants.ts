@@ -334,7 +334,7 @@ export type LabStep = "extract" | "sectioning" | "storyboard" | "output" | "vali
 
 export const STEP_GROUPS: Record<LabStep, VariantKey[]> = {
   extract: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "exbstate", "failsim", "runfocus", "nrart", "pagemotion"],
-  sectioning: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "failsim", "runfocus", "sectionpage", "nrart"],
+  sectioning: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "failsim", "runfocus", "sectionpage", "nrart", "pagemotion"],
   storyboard: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "features", "ai", "nrmotion", "failsim", "runfocus", "nrart"],
   output: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "return", "features", "resultsview", "failsim", "listview", "hints", "pruned", "nrmotion", "runfocus", "quizlook", "nrart"],
   validation: ["docklayout", "sbsim", "setupsplit", "dockfocus", "dockpin", "return", "resultsview", "failsim", "hints", "nrmotion", "runfocus", "nrart"],

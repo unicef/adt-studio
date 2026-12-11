@@ -104,7 +104,7 @@ function PageSkeletonCard({ props, className }: { props: PartsSkeletonProps; cla
   return (
     <div className={cn(PAGE_CARD, className)}>
       <div className="absolute inset-0 px-5 pt-5 pb-8 max-[1179px]:px-3.5 max-[1179px]:pt-3.5">
-        <PageCanvas src={props.pageSrc} lowSrc={props.lowSrc} size={props.size} pageNumber={props.summary.pageNumber} />
+        <PageCanvas pageId={props.summary.pageId} src={props.pageSrc} lowSrc={props.lowSrc} size={props.size} pageNumber={props.summary.pageNumber} />
       </div>
       <span className="absolute bottom-3.5 left-3.5 flex items-center gap-3">
         <SkeletonBar className="h-2 w-20" />
@@ -185,7 +185,7 @@ export function PartsSkeleton(props: PartsSkeletonProps) {
           <SkeletonBar className="ml-auto h-6 w-10 rounded-md" />
         </header>
         <div className="relative min-h-[120px] flex-1">
-          <PageCanvas src={props.pageSrc} lowSrc={props.lowSrc} size={props.size} pageNumber={props.summary.pageNumber} />
+          <PageCanvas pageId={props.summary.pageId} src={props.pageSrc} lowSrc={props.lowSrc} size={props.size} pageNumber={props.summary.pageNumber} />
         </div>
         {[0, 1, 2].map((index) => (
           <span key={index} className="flex h-5 shrink-0 items-center gap-2">

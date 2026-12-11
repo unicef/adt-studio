@@ -71,6 +71,7 @@ export function OnThePage(props: PartsViewProps) {
       <div className={cn(PAGE_CARD, "flex flex-col gap-2 px-5 pt-5 pb-2.5 max-[1179px]:px-3.5 max-[1179px]:pt-3.5")}>
         <div className="relative min-h-0 flex-1">
           <PageCanvas
+            pageId={page.pageId}
             src={pageSrc}
             lowSrc={lowSrc}
             size={size}
