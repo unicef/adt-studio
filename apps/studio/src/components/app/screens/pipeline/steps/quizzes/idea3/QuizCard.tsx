@@ -13,7 +13,7 @@ const CARD_BUTTON =
 
 /** Written feedback often starts with its own ✅ / ❌: the card already shows a tick or a cross beside it. */
 export function withoutMarkEmoji(text: string): string {
-  return text.replace(/^\s*(?:\u2705|\u274C|\u2714|\u2716)\uFE0F?\s*/u, "")
+  return text.replace(/^\s*(?:\u2705|\u274C|\u2714|\u2716|\u2713|\u2717)[\uFE0E\uFE0F]?\s*/u, "")
 }
 
 /** The fields Cancel puts back. */
