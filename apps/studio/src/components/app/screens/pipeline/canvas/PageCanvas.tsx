@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ImageOff } from "lucide-react";
-import type { PageSummarySection } from "@/api/client";
+import { getSectionScreenshotUrl, type PageSummarySection } from "@/api/client";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import {
@@ -15,6 +15,7 @@ import {
   useCanvasWheelZoom,
 } from "./canvasLayout";
 import { InteractiveBlock } from "./InteractiveBlock";
+import { findPooledThumbnail } from "@/components/app/screens/pipeline/shared/page-thumbnail/thumbnailPool";
 import { PageDeviceFrame } from "./PageDeviceFrame";
 import { PageEmptyState } from "./PageEmptyState";
 import { sectionPreviewUrl } from "./previewUrls";
@@ -40,6 +41,31 @@ export interface PageCanvasProps {
   storyboardRunning?: boolean;
   onOpenSectioning: () => void;
   notice?: React.ReactNode;
+}
+
+/**
+ * A desktop screenshot of this section at this rendering that the rail has already loaded (the largest one), if any.
+ * The screenshots are desktop ones, so the other viewports get none.
+ */
+function sectionShotPlaceholder(
+  label: string,
+  page: PipelinePage,
+  sectionIndex: number,
+  viewport: Viewport,
+): string | null {
+  if (viewport !== "desktop" || !page.hasRendering) return null;
+  let base: string
+  try {
+    base = new URL(getSectionScreenshotUrl(label, page.pageId, sectionIndex), window.location.href).href
+  } catch {
+    return null
+  }
+  const version = page.renderingVersion == null ? null : String(page.renderingVersion)
+  return findPooledThumbnail((url) => {
+    if (!url.startsWith(`${base}?`)) return false
+    const params = new URL(url).searchParams
+    return params.get("viewport") === "desktop" && params.get("v") === version
+  })
 }
 
 function SectionSlice({
@@ -89,6 +115,7 @@ function SectionSlice({
       displayWidth={contentWidth}
       animateHeight={animateHeight}
       className="border-b last:border-b-0"
+      placeholderSrc={sectionShotPlaceholder(label, page, sectionIndex, viewport)}
     />
   );
 }
@@ -157,6 +184,12 @@ export function PageCanvas({
           section={section}
           viewport={viewport}
           maxScale={pageScale}
+          placeholderSrc={sectionShotPlaceholder(
+            label,
+            page,
+            section.sectionIndex,
+            viewport,
+          )}
         />
       ) : (
         <SectionSlice

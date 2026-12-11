@@ -1,4 +1,4 @@
-import { useCallback } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { ImageOff } from "lucide-react"
 import type { PageSummarySection } from "@/api/client"
@@ -10,8 +10,13 @@ import { usePage } from "@/hooks/use-pages"
 import { cn } from "@/lib/utils"
 import { CAPTURE_WIDTH } from "../canvasLayout"
 import { SectionSkeleton } from "../PageSkeleton"
+import { framePainted } from "../framePainted"
+import { KeptImage } from "@/components/app/ui/KeptImage"
 import type { Viewport } from "@/components/app/screens/pipeline/shared/types"
 import { useCanvasEditing } from "./CanvasEditing"
+
+/** Longest a section stays on its placeholder when its frame never reports ready (a stuck style request). */
+const SHOW_ANYWAY_MS = 1500
 
 export function EditableSectionSlice({
   label,
@@ -20,6 +25,7 @@ export function EditableSectionSlice({
   section,
   viewport,
   maxScale,
+  placeholderSrc = null,
 }: {
   label: string
   pageId: string
@@ -27,6 +33,8 @@ export function EditableSectionSlice({
   section: PageSummarySection
   viewport: Viewport
   maxScale?: number
+  /** A screenshot of this section already loaded (the rail's), shown in the page's place until the frame has drawn. */
+  placeholderSrc?: string | null
 }) {
   const { t } = useLingui()
   const editing = useCanvasEditing()
@@ -42,8 +50,26 @@ export function EditableSectionSlice({
     (handle: BookPreviewFrameHandle | null) => registerFrame(sectionIndex, handle),
     [registerFrame, sectionIndex],
   )
+  // The frame starts as an empty white document and fills in once its fonts, styles and pictures are in: until it has
+  // drawn the page it stays hidden behind a placeholder of the page, never shown as a white sheet.
+  const boxRef = useRef<HTMLDivElement>(null)
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    if (shown) return
+    const timeout = setTimeout(() => setShown(true), SHOW_ANYWAY_MS)
+    return () => clearTimeout(timeout)
+  }, [shown])
+  const onReady = useCallback(() => {
+    const frame = boxRef.current?.querySelector("iframe")
+    void (frame ? framePainted(frame) : Promise.resolve()).then(() => setShown(true))
+  }, [])
 
-  if (!html && !page.data) return <SectionSkeleton className="min-h-80 rounded-none border-0" />
+  if (!html && !page.data)
+    return (
+      <div data-skeleton="section">
+        <SectionSkeleton className="min-h-80 rounded-none border-0" />
+      </div>
+    )
 
   if (!html) {
     return (
@@ -58,27 +84,41 @@ export function EditableSectionSlice({
 
   return (
     <div
+      ref={boxRef}
       className={cn(
         "relative transition-shadow duration-200",
         selected && "shadow-[inset_0_0_0_2px_var(--brand-400)]",
       )}
     >
-      <BookPreviewFrame
-        ref={attach}
-        title={t`Page ${pageNumber}, section ${sectionIndex + 1}`}
-        html={html}
-        bookLabel={label}
-        editable
-        renderWidth={CAPTURE_WIDTH[viewport]}
-        maxScale={maxScale}
-        applyBodyBackground
-        autoRefreshCss
-        selectedDataId={selected}
-        onSelectElement={(dataId, _rect, tagName) =>
-          select(dataId ? { sectionIndex, dataId, tagName } : null)
-        }
-        onTextChanged={(_dataId, _text, fullHtml) => recordEdit(sectionIndex, fullHtml)}
-      />
+      {!shown && (
+        // Marked as a placeholder, so a stage switch holds on the old stage meanwhile.
+        <div data-skeleton="section" aria-hidden>
+          {placeholderSrc ? (
+            <KeptImage src={placeholderSrc} alt="" className="block h-auto w-full" />
+          ) : (
+            <SectionSkeleton className="min-h-80 rounded-none border-0" />
+          )}
+        </div>
+      )}
+      <div className={cn(!shown && "pointer-events-none absolute inset-x-0 top-0 opacity-0")}>
+        <BookPreviewFrame
+          ref={attach}
+          title={t`Page ${pageNumber}, section ${sectionIndex + 1}`}
+          html={html}
+          bookLabel={label}
+          editable
+          renderWidth={CAPTURE_WIDTH[viewport]}
+          maxScale={maxScale}
+          applyBodyBackground
+          autoRefreshCss
+          onReady={onReady}
+          selectedDataId={selected}
+          onSelectElement={(dataId, _rect, tagName) =>
+            select(dataId ? { sectionIndex, dataId, tagName } : null)
+          }
+          onTextChanged={(_dataId, _text, fullHtml) => recordEdit(sectionIndex, fullHtml)}
+        />
+      </div>
     </div>
   )
 }

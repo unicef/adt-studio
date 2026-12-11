@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react"
 import { cn } from "@/lib/utils"
 import { bridgeIframeKeys } from "./iframeKeyBridge"
 import { SectionSkeleton } from "./PageSkeleton"
+import { KeptImage } from "@/components/app/ui/KeptImage"
+import { framePainted } from "./framePainted"
 
 export interface InteractiveBlockProps {
   src: string
@@ -11,6 +13,8 @@ export interface InteractiveBlockProps {
   displayWidth: number
   animateHeight?: boolean
   className?: string
+  /** A small screenshot of this section already loaded (the rail's), drawn under the frame until it has loaded. */
+  placeholderSrc?: string | null
 }
 
 const HEIGHT_SETTLE_MS = 180
@@ -34,6 +38,14 @@ function startingHeight(src: string): number | null {
   return measuredHeights.get(src) ?? lastSettledHeight
 }
 
+function isBlankFrame(frame: HTMLIFrameElement): boolean {
+  try {
+    return frame.contentWindow?.location.href === "about:blank"
+  } catch {
+    return false
+  }
+}
+
 export function InteractiveBlock({
   src,
   frameTitle,
@@ -42,10 +54,18 @@ export function InteractiveBlock({
   displayWidth,
   animateHeight = true,
   className,
+  placeholderSrc = null,
 }: InteractiveBlockProps) {
   const frameRef = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState<number | null>(() => startingHeight(src))
   const [ready, setReady] = useState(() => measuredHeights.has(src))
+  // The frame is shown only once its document has loaded in this mount: a known height alone used to show the
+  // frame's empty white sheet for the whole load when the canvas opened again (a stage change, a reload).
+  const [loaded, setLoaded] = useState<string | null>(null)
+  const loadedRef = useRef<string | null>(null)
+  const shown = ready && loaded === src
+  // A section seen before reveals in place (its placeholder is the same size); a first one fades in.
+  const [known] = useState(() => measuredHeights.has(src))
   const scale = displayWidth / frameWidth
 
   useEffect(() => {
@@ -72,11 +92,15 @@ export function InteractiveBlock({
       if (typeof data.height !== "number" || data.height <= 0) return
       const next = Math.ceil(data.height)
       clearTimeout(settle)
-      settle = setTimeout(() => {
+      const apply = () => {
         rememberHeight(src, next)
         setHeight(next)
         setReady(true)
-      }, HEIGHT_SETTLE_MS)
+      }
+      // Once the document has loaded (its pictures and styles are in), its height is final: a section seen for the
+      // first time shows at once instead of 180 ms later. Before that, heights settle first.
+      if (loadedRef.current === src) apply()
+      else settle = setTimeout(apply, HEIGHT_SETTLE_MS)
     }
     window.addEventListener("message", onMessage)
     return () => {
@@ -105,6 +129,14 @@ export function InteractiveBlock({
           src={src}
           title={frameTitle}
           onLoad={(event) => {
+            // A frame mounted while the page itself loads (a reload) first fires a load for its empty starting document.
+            if (isBlankFrame(event.currentTarget)) return
+            // Shown once its pictures and fonts are decoded too, so the text and the picture arrive together instead
+            // of the text first and an empty picture box for a few frames.
+            void framePainted(event.currentTarget).then(() => {
+              setLoaded(src)
+              loadedRef.current = src
+            })
             clearTimeout(revealTimeout.current)
             if (measuredHeights.has(src)) {
               setReady(true)
@@ -123,11 +155,24 @@ export function InteractiveBlock({
           }}
           className={cn(
             "block border-0 bg-white duration-200",
-            ready ? "animate-in fade-in-0" : "invisible",
+            // Hidden with opacity, not visibility: a hidden frame is not painted, so its picture would still be drawn
+            // one frame after the text when it is shown.
+            shown ? !known && "animate-in fade-in-0" : "pointer-events-none opacity-0",
           )}
         />
       </div>
-      {!ready && <SectionSkeleton className="absolute inset-0 rounded-none border-0" />}
+      {!shown &&
+        (placeholderSrc ? (
+          // The section's own picture (marked as a placeholder, so a stage switch holds on the old stage meanwhile).
+          <div data-skeleton="section" aria-hidden className="absolute inset-0 overflow-hidden">
+            <SectionSkeleton className="absolute inset-0 rounded-none border-0" />
+            <KeptImage src={placeholderSrc} alt="" className="relative size-full object-cover object-top" />
+          </div>
+        ) : (
+          <div data-skeleton="section" className="absolute inset-0">
+            <SectionSkeleton className="absolute inset-0 rounded-none border-0" />
+          </div>
+        ))}
     </div>
   )
 }
