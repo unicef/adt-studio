@@ -20,7 +20,7 @@ import {
   type TextProfile,
 } from "@adt/types"
 import type { ExtractedPage } from "@adt/pdf"
-import type { ImageData, Storage } from "@adt/storage"
+import type { ImageData, Storage, StoredPageReads } from "@adt/storage"
 import { MIN_PAGES_TO_SHARE } from "./image-meaningfulness.js"
 import type { SpreadSuggestion } from "./spread-detection.js"
 
@@ -1376,7 +1376,7 @@ const FINGERPRINTED_NODES = ["positioned-text", "extraction-debug"] as const
  * pays this before it may call the assessment current. Extraction writes one key
  * order, so equal data is equal text.
  */
-export function pageEvidenceHashes(storage: Storage): PageEvidenceHash[] {
+export function pageEvidenceHashes(storage: StoredPageReads): PageEvidenceHash[] {
   return storage.readSnapshot(() => {
     const images = new Map<string, unknown[]>()
     for (const image of storage.getImagesBySource([...EXTRACTION_IMAGE_SOURCES])) {
