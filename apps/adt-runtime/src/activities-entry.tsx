@@ -23,6 +23,8 @@ import {
 import { Toaster } from "sonner"
 import { TooltipProvider } from "@/shared/ui/tooltip"
 import { DockActivityActions } from "@/features/activity/components/DockActivityActions"
+import { InlineActivityActions } from "@/features/activity/components/InlineActivityActions"
+import { useIsMobile } from "@/shared/hooks/use-is-mobile"
 import { ActivityConfetti } from "@/features/activity/components/ActivityConfetti"
 import { loadAppConfig, pickLanguage, pickStorageMode } from "@/shared/runtime/config"
 import { loadPagesManifest } from "@/shared/runtime/manifest-loader"
@@ -51,19 +53,16 @@ import { initializeWordBankActivity } from "@/features/activity/runtime/activity
 
 const store = getDefaultStore()
 
-/**
- * Fixed-position shell around the shared Submit/Next button. (The full runtime's
- * positioning lives in ActivityDock, which is coupled to the dock context; here
- * we only need a minimal centered container.)
- */
 function ActivityControls() {
   const activityMode = useAtomValue(activityModeAtom)
   const submitState = useAtomValue(submitStateAtom)
+  const isMobile = useIsMobile()
   if (!activityMode) return null
   // Host readers (EPUB in Apple Books/Thorium, WebPub) have their own page
   // navigation, so we don't surface the post-answer "Next" button the full web
   // reader shows — only the "Submit" control that activities need to validate.
   if (submitState === "next") return null
+  if (isMobile) return <InlineActivityActions />
   return (
     <div
       style={{
