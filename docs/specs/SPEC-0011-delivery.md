@@ -1,0 +1,123 @@
+# SPEC-0011 delivery record
+
+Updated 2026-12-12. Owner: @ksokolovic. Review and coordination requested from
+@rechkunov while @elasticsounds is unavailable. This record accompanies the
+[spec-only #887](https://github.com/unicef/adt-studio/pull/887); decisions remain
+pending and no application acceptance criterion is closed by this PR.
+
+## Preserved implementation and attribution
+
+| Source | Preserved head | Disposition |
+|---|---|---|
+| Original #887 | `a1259013aa2a19bcc6f19e9a28fbc3a42e760e04` | Remote `archive/pr-887-implementation-20261212`; reusable source, not a merge candidate |
+| September independent implementation | `bb9e6420a7e475af67404d2efd8c827211c45583` | Ancestor of archived #887; port focused behavior from `737d3314..bb9e6420` |
+| #644 | `64770d098958a7cc2e4aad79dcd10d5fadc405a1` | Superseded; close without merge, retain source branch |
+| #888 | `d9dac25357dd971e4c970ebf19edc778468fb976` | Keep head unchanged; use archived #887 as temporary base |
+| #889 | `c4ed8222088261f5a3d5663095d1bf743a896858` | Keep head and #888 base unchanged |
+
+The owner also verified a local Git bundle containing all five original heads.
+The remote archive retains #887's code, tests and reports after its source branch
+is replaced with this spec-only change. No release tag is created or changed.
+
+All four #644 commits are reused with `cherry picked from` attribution:
+
+| #644 original | Attributed #887 commit |
+|---|---|
+| `51069f3db4d4a596f82c46dd5646f1deb67f1bf8` | `eee707bc4` |
+| `fb2d0be96a084ed04062c8dde1367a8f2cca73bf` | `1db27cbd4` |
+| `9ae9129c521278ed38569158af3a479d89891f11` | `52ab2ce81` |
+| `64770d098958a7cc2e4aad79dcd10d5fadc405a1` | `fc3b34ae6` |
+
+Retain this attribution when adapting/splitting source. Do not replay the entire
+October merge `0d0da755`: it also brings in the obsolete SPEC-0010 stack.
+
+## Landing sequence and evidence ownership
+
+Implementation starts from the approved spec on current `develop`, with focused
+PRs and non-author review. A source commit is a lead to inspect, not an instruction
+to overwrite the current file. All implementation/evidence remains pending.
+
+| Slice | Tracked work | Reusable source / completion gate |
+|---|---|---|
+| A: spec decisions | #887 | SPEC-0011, ADR 027, INDEX, proposed checkers; D1–D4 reviewed by @rechkunov |
+| B: primitives and recovery | [#1366](https://github.com/unicef/adt-studio/issues/1366) | `929d73f2b`, `7b00c8ba3`, `81f12d80e`; publication/recovery tested without enabling production writes |
+| C: readers and roots | [#1367](https://github.com/unicef/adt-studio/issues/1367) | `929d73f2b`, current `develop` callers; resolver and fingerprint/consent parity before writer activation |
+| D: migration and mutations | [#1368](https://github.com/unicef/adt-studio/issues/1368) | `eee707bc4`, `52ab2ce81`, `929d73f2b`, `8f5e3ade0`; migration plus strict revisions and essential client/recovery behavior together |
+| E: editor acceptance | #629 | `1db27cbd4`, `fc3b34ae6`, `19f1e7312`, `a4671d0c5`; scope/destination/dirty/reload demonstrated in running Studio |
+| F: freshness and portability | [#1369](https://github.com/unicef/adt-studio/issues/1369) | Adapt prompt-specific October capture fixes to merged catalog APIs; AC-13/17 and remaining platform acceptance |
+
+Target review size is about 1,000 changed lines. Measure source, tests and docs;
+split coherent behavior or request an explicit exception for an inseparable unit.
+Never defer required client revision handling or essential tests simply to fit.
+Each implementation PR appends its link to the spec, tags `AC-n:` tests and records
+the exact tested head, current CI, platform scope, reviewer and unresolved limits.
+
+| Criteria | Owning slice(s) |
+|---|---|
+| AC-1, AC-4, AC-11 | E, with essential draft/conflict safety in D |
+| AC-2, AC-5, AC-6, AC-7, AC-8, AC-9, AC-10, AC-14 | B + D; resolver fallback in C |
+| AC-3, AC-12, AC-16 | C + D, with captured-input completion in F |
+| AC-13, AC-17 | F; existing root parity must already be present in C/D |
+| AC-15 | D + F; packaged desktop including Windows and Docker runtime |
+| AC-18 | Every slice introducing visible text; E completes editor coverage |
+
+Close #629 only after D + E demonstrate all four original acceptance criteria.
+Closing #644 retires duplicate work; merging #887 approves the spec. Neither
+event establishes feature delivery. SPEC-0011 stays in progress until every AC
+has evidence; `verified` belongs to release acceptance.
+
+## Review findings carried forward
+
+Sources: [3 October #644 review](https://github.com/unicef/adt-studio/pull/644#pullrequestreview-5403503410),
+[12 December #887 review](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6313182339)
+and [12 December #644 review](https://github.com/unicef/adt-studio/pull/644#pullrequestreview-6313182924).
+
+| Finding | Required disposition / evidence |
+|---|---|
+| Obsolete base/stack | Rebuild this spec-only PR on `develop`; no old prerequisite implementations |
+| Unapproved spec/ADR | Explicit D1–D4 decisions; do not infer approval from author or agent reports |
+| P1 stranded writer lock | B + D: dead-owner startup/read success, live/paused writer safety, competing recovery and usable desktop recovery |
+| New production callers | C: setup chat/recommendation, both easy-read engines, Sectioning consent, catalog/speech readers and current stage/agent paths |
+| Model variant visibility | C + E: preserve current model owner table and precedence; explain shadowed generic overrides |
+| M6 nested symlink gap | B/D: valid root with nested escaping link; HTTP 400 and no outside write; mutation of guard makes test fail |
+| M11 bounded CLI gap | C: actual bounded-Sectioning CLI transport uses global override; mutation removing root makes test fail |
+| #644 image prompt reads | C: `ai_image_generation`, `ai_image_edit`, `image_translation` consume saved selected versions |
+| #644 misleading save path | D/E: logical destination identifies the actual selected model candidate |
+| #644 optional/missing revisions | D: Save/Reset/Restore require loaded revision; stale/missing attempts retain saved selection and editor draft |
+| #644 CLI global regression | C/D: ordinary and bounded CLI use writable global overrides |
+
+The separate model-warning issue #1304 item 3 remains separate; changing that
+copy or its model-selection semantics is not silently included here.
+
+## Dependent PR handling
+
+#888's repair changes actually call `resolvePromptOverridesDir` and use captured
+prompt engines in `apps/api/src/services/page-edit-service.ts`. Moving its old
+head directly to `develop` would not remove that dependency or its old stack.
+Before rewriting #887, #888's base was moved to
+`archive/pr-887-implementation-20261212`, exactly the same old base commit. Its
+head and byte-for-byte GitHub diff were verified unchanged. #889's head and diff
+also remain unchanged, and it retains its current #888 base;
+#885, further downstream of #889, is untouched.
+
+This is temporary preservation, not a landing base. The owner must reconstruct
+#888's own synchronization changes on current `develop`, using the new prompt
+reader/capture slice only where its runtime imports require it, and then rebase
+#889's own recovery changes onto the appropriate current dependency. Preserve
+their actual publication/protection contracts; do not mechanically replay old
+prerequisite implementations. Coordinate that separate work with @rechkunov.
+Do not delete the archive while it is an open PR base. Do not let #887's eventual
+auto-deletion change this temporary base.
+
+## Verification of this spec-only preparation
+
+At `develop` `01fbc374f4dbbedf998c4034d9caefa1cec93f9a`, virtual merges confirmed
+173 conflicted files for old #887, 30 for September #887, and 19 for #644. The
+September diff alone has 4,541 changed code/test lines excluding docs/catalogs,
+which is why it is source material for multiple slices.
+
+This change adds only documentation. Local verification checks whitespace,
+document links, AC/decision coverage, ADR indexes and consistent spec/INDEX state.
+No application tests, platform smoke tests, browser acceptance or paid-provider
+calls are claimed for this preparation. Historical test/CI/platform reports stay
+attached to their old commits and must be replaced by current slice evidence.
