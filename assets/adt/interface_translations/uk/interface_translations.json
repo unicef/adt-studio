@@ -68,6 +68,7 @@
     "sorting-results": "У вас ${correctCount} правильних відповідей і ${incorrectCount} неправильних відповідей. Спробувати ще раз?",
     "state-label": "Автоматично приховувати меню",
     "submit-text": "Відправити",
+    "activity-scroll-to-actions": "Перейти до елементів керування завданням",
     "success-try-next-activity": "Чудова робота! Спробуйте наступну діяльність!",
     "syllable-label": "Склади",
     "text-read-aloud-speed": "Швидкість",

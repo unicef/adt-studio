@@ -25,6 +25,9 @@ vi.mock("@/shared/hooks/use-is-mobile", () => ({
 let dom: JSDOM;
 let root: Root;
 let store: ReturnType<typeof createStore>;
+let reportIntersection: IntersectionObserverCallback;
+let observedButton: Element;
+let disconnect: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   dom = new JSDOM("<body><main><textarea></textarea><p>Feedback</p></main><div id='nav-container'></div></body>", {
@@ -35,6 +38,16 @@ beforeEach(() => {
     vi.stubGlobal(key, dom.window[key]);
   }
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  disconnect = vi.fn();
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(callback: IntersectionObserverCallback) {
+      reportIntersection = callback;
+    }
+    observe(element: Element) {
+      observedButton = element;
+    }
+    disconnect = disconnect;
+  });
   dom.window.HTMLElement.prototype.scrollIntoView = vi.fn();
   viewport.mobile = true;
   store = createStore();
@@ -128,4 +141,52 @@ it("removes the floating dock reservation when resizing to mobile", () => {
   expect(document.body.hasAttribute("data-activity-dock")).toBe(false);
   expect(document.querySelector("main button")).not.toBeNull();
   expect(document.querySelector("#nav-container .fixed")).toBeNull();
+});
+
+function reportButtonPosition(top: number, isIntersecting: boolean) {
+  act(() => reportIntersection([{
+    target: observedButton,
+    isIntersecting,
+    boundingClientRect: { top },
+    rootBounds: { bottom: 640 },
+  } as IntersectionObserverEntry], {} as IntersectionObserver));
+}
+
+it("shows an icon-only shortcut on the right only while Submit is below the viewport", () => {
+  renderDock();
+  expect(observedButton).toBe(document.querySelector("main button"));
+  reportButtonPosition(900, false);
+  const shortcut = document.querySelector<HTMLButtonElement>("#nav-container button")!;
+  expect(shortcut.getAttribute("aria-label")).toBe("Go to activity controls");
+  expect(shortcut.textContent).toBe("");
+  expect(shortcut.querySelector("svg")).not.toBeNull();
+  expect(shortcut.classList.contains("right-3")).toBe(true);
+  reportButtonPosition(500, true);
+  expect(document.querySelector("#nav-container button")).toBeNull();
+  reportButtonPosition(-100, false);
+  expect(document.querySelector("#nav-container button")).toBeNull();
+});
+
+it.each([true, false])("scrolls to the activity controls without submitting (enabled: %s)", (enabled) => {
+  const validate = vi.fn();
+  store.set(validateHandlerAtom, () => validate);
+  store.set(submitEnabledAtom, enabled);
+  renderDock();
+  reportButtonPosition(900, false);
+  const shortcut = document.querySelector<HTMLButtonElement>("#nav-container button")!;
+  const main = document.querySelector("main")!;
+  act(() => shortcut.click());
+  expect(main.lastElementChild!.scrollIntoView).toHaveBeenCalledWith({ block: "center", inline: "nearest" });
+  expect(document.activeElement).toBe(enabled ? main.querySelector("button") : main.lastElementChild);
+  expect(validate).not.toHaveBeenCalled();
+});
+
+it("disconnects the old observer and watches the new Submit after soft navigation", () => {
+  renderDock();
+  const previousButton = observedButton;
+  document.querySelector("main")!.replaceWith(document.createElement("main"));
+  act(() => store.set(pageEpochAtom, 1));
+  expect(disconnect).toHaveBeenCalledOnce();
+  expect(observedButton).not.toBe(previousButton);
+  expect(observedButton).toBe(document.querySelector("main button"));
 });
