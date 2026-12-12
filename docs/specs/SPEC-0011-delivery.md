@@ -77,12 +77,14 @@ has evidence; `verified` belongs to release acceptance.
 ## Windows acceptance ownership and handoff
 
 AC-15's Windows quit/crash/relaunch check belongs to slice D (#1368), before that
-slice's platform acceptance is declared. Delivery owner: **@ksokolovic**. Review
-and tester coordination: **@rechkunov**. **The hands-on Windows executor has not
-yet been nominated**; the owner has been asked for that assignment. This is the
-remaining assignment requested by review 6313530054, not completed acceptance or
-an assumed commitment from either person. Record the named executor here and in
-#1368 before claiming that review addition is closed.
+slice's platform acceptance is declared. **Executor: Guillermo Bergengruen
+(@gbergengruen)**, named by @ksokolovic in the 12 December Codex conversation;
+see the [authorization/assignment record](https://github.com/unicef/adt-studio/pull/887#issuecomment-7657651762).
+Delivery owner: @ksokolovic. Review and staging-build coordination: @rechkunov.
+This records the owner's assignment, not an executed test or an availability
+commitment from Guillermo. @rechkunov coordinates scheduling and records any
+explicitly agreed reassignment; an unavailable executor never becomes a passed
+or silently waived check.
 
 The executor uses a Windows staging build of the actual D candidate, following
 the staging-build approach used by #796, and records the build/artifact URL,

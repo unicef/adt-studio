@@ -12,6 +12,7 @@ decision_review:
   outcome: agreed-subject-to-additions
   final_approval: pending-re-review
 owner_authorization: "https://github.com/unicef/adt-studio/pull/887#issuecomment-7657651762"
+windows_acceptance_executor: "@gbergengruen"
 issues: ["#629"]
 prs: ["#887"]
 adr: "docs/DECISIONS.md#027-prompt-overrides-use-writable-roots-and-versioned-selections"
@@ -169,7 +170,7 @@ The proposed decision is recorded in [ADR 027](../DECISIONS.md#027-prompt-overri
 - [ ] AC-12 API, stage, targeted edit, agent, image and both regular/bounded CLI calls use the same effective prompt and inspectable content identity; existing fingerprint/consent readers agree.
 - [ ] AC-13 Effective template/include changes affect request caches/freshness; Save starts no generation and does not mislabel in-flight work.
 - [ ] AC-14 Migration is idempotent, retains source history, handles different-byte collisions and preserves newer target selections; imported books initialize correctly and ordinary reads perform no migration writes.
-- [ ] AC-15 Desktop and Docker save with read-only bundled resources; restart, forced termination and supported volume persistence retain overrides. Windows quit/crash/relaunch is included in platform acceptance.
+- [ ] AC-15 Desktop and Docker save with read-only bundled resources; restart, forced termination and supported volume persistence retain overrides. Windows quit/crash/relaunch is executed by Guillermo Bergengruen (@gbergengruen), with the build/head and results recorded under #1368 before platform acceptance.
 - [ ] AC-16 Changing override roots leaves bundled render-template lookup intact.
 - [ ] AC-17 Book archive/import retains book overrides and used-prompt provenance; host-global differences remain explicit.
 - [ ] AC-18 All new editor/errors are translated in `en`, `pt-BR`, `es`, `fr`, `sq`; no new dependencies are added.
@@ -214,6 +215,6 @@ In [review 6313530054](https://github.com/unicef/adt-studio/pull/887#pullrequest
 | D1: scopes, precedence and model feedback | Two persisted scopes and model-first resolution; selected model is the effective task model with default fallback, including shared reviewer prompts; task/default divergence fixtures in AC-3/4. | Agreed subject to additions; re-review requested |
 | D2: mutation/client compatibility | Required target revisions for every write, including Create prompt files; explicit variant creation is not an inherited-identical no-op; independently atomic copy loop retains and reports partial results. | Agreed subject to additions; re-review requested |
 | D3: shared-root recovery and migration | Proof-based dead-owner recovery; global recovery in Settings → Prompts; stage/CLI runs proceed from coherent valid committed inputs despite a stranded prompt lock, without weakening book admission/publication. | Agreed subject to additions; re-review requested |
-| D4: bounded delivery and platform acceptance | B/C remain minimal preparation for D, where the live Save failure is fixed; Windows delivery owner is @ksokolovic, coordinator is @rechkunov; the hands-on executor remains to be nominated in the delivery record; no unverified platform is called accepted. | Agreed subject to additions; executor nomination outstanding, then re-review |
+| D4: bounded delivery and platform acceptance | B/C remain minimal preparation for D, where the live Save failure is fixed; Windows executor is Guillermo Bergengruen (@gbergengruen), assigned by @ksokolovic; @rechkunov coordinates review and the staging-build handoff; no unverified platform is called accepted. | Agreed subject to additions; re-review requested |
 
 Owner @ksokolovic supplies revisions; @rechkunov coordinates final review and any additional product/platform reviewer. Owner authorization and scope are recorded in [the public transcription](https://github.com/unicef/adt-studio/pull/887#issuecomment-7657651762). No unavailable reviewer or author instruction is treated as non-author approval.
