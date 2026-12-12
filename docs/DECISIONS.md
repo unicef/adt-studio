@@ -1127,9 +1127,9 @@ Keep bundled prompts read-only. Save immutable prompt versions in book-local or 
 
 ### Consequences
 
-Clients must supply selection revisions and preserve drafts on conflict. Migration and writer contention must not prevent startup or valid committed reads. Recover proven-dead ownership without time-based lock theft and provide preservation-first recovery for ambiguous ownership. Reset retains history; failed pointer publication cannot activate orphan versions. Migration and deployment roots must be explicit, while template lookup remains tied to bundled resources. No prompt database or new permission system is introduced.
+Clients must supply selection revisions and preserve drafts on conflict. Migration and writer contention must not prevent startup, valid committed reads or stage/CLI runs from coherent committed inputs. Global recovery is exposed in Settings → Prompts. Recover proven-dead ownership without time-based lock theft and provide preservation-first recovery for ambiguous ownership. Reset retains history; failed pointer publication cannot activate orphan versions. Migration and deployment roots must be explicit, while template lookup remains tied to bundled resources. No prompt database or new permission system is introduced.
 
-This ADR is under review with its spec; no implementation acceptance criterion is satisfied by publishing it. The spec owns the acceptance/test mapping and approval questions. Existing invariant-registry checks remain as documented; new enforcement belongs to the implementing change.
+This ADR remains proposed: @rechkunov agreed with D1–D4 subject to additions in [review 6313530054](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6313530054), and final re-review is pending. No implementation acceptance criterion is satisfied by publishing it. The spec owns the acceptance/test mapping and approval questions. Existing invariant-registry checks remain as documented; new enforcement belongs to the implementing change.
 
 ### Alternatives Considered
 

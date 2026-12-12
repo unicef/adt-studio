@@ -2,8 +2,14 @@
 
 Updated 2026-12-12. Owner: @ksokolovic. Review and coordination requested from
 @rechkunov while @elasticsounds is unavailable. This record accompanies the
-[spec-only #887](https://github.com/unicef/adt-studio/pull/887); decisions remain
-pending and no application acceptance criterion is closed by this PR.
+[spec-only #887](https://github.com/unicef/adt-studio/pull/887); D1–D4 have conditional agreement in [review 6313530054](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6313530054),
+with final re-review pending. No application acceptance criterion is closed by this PR.
+
+The owner is Kemal Sokolovic (@ksokolovic). His 12 December instruction was
+received in the Codex conversation, not an earlier GitHub comment; the
+[public transcription and provenance](https://github.com/unicef/adt-studio/pull/887#issuecomment-7657651762)
+records acceptance of the plan and review routing to @rechkunov. This is author
+execution authorization, not non-author approval.
 
 ## Preserved implementation and attribution
 
@@ -11,7 +17,7 @@ pending and no application acceptance criterion is closed by this PR.
 |---|---|---|
 | Original #887 | `a1259013aa2a19bcc6f19e9a28fbc3a42e760e04` | Remote `archive/pr-887-implementation-20261212`; reusable source, not a merge candidate |
 | September independent implementation | `bb9e6420a7e475af67404d2efd8c827211c45583` | Ancestor of archived #887; port focused behavior from `737d3314..bb9e6420` |
-| #644 | `64770d098958a7cc2e4aad79dcd10d5fadc405a1` | Superseded; close without merge, retain source branch |
+| #644 | `64770d098958a7cc2e4aad79dcd10d5fadc405a1` | Closed without merge as superseded; source branch retained |
 | #888 | `d9dac25357dd971e4c970ebf19edc778468fb976` | Keep head unchanged; use archived #887 as temporary base |
 | #889 | `c4ed8222088261f5a3d5663095d1bf743a896858` | Keep head and #888 base unchanged |
 
@@ -49,6 +55,8 @@ to overwrite the current file. All implementation/evidence remains pending.
 Target review size is about 1,000 changed lines. Measure source, tests and docs;
 split coherent behavior or request an explicit exception for an inseparable unit.
 Never defer required client revision handling or essential tests simply to fit.
+B/C are the smallest tested preparation for D: do not expand them into a generic
+lock framework or full resume work while #629's read-only-install Save failure remains live.
 Each implementation PR appends its link to the spec, tags `AC-n:` tests and records
 the exact tested head, current CI, platform scope, reviewer and unresolved limits.
 
@@ -66,6 +74,39 @@ Closing #644 retires duplicate work; merging #887 approves the spec. Neither
 event establishes feature delivery. SPEC-0011 stays in progress until every AC
 has evidence; `verified` belongs to release acceptance.
 
+## Windows acceptance ownership and handoff
+
+AC-15's Windows quit/crash/relaunch check belongs to slice D (#1368), before that
+slice's platform acceptance is declared. Delivery owner: **@ksokolovic**. Review
+and tester coordination: **@rechkunov**. **The hands-on Windows executor has not
+yet been nominated**; the owner has been asked for that assignment. This is the
+remaining assignment requested by review 6313530054, not completed acceptance or
+an assumed commitment from either person. Record the named executor here and in
+#1368 before claiming that review addition is closed.
+
+The executor uses a Windows staging build of the actual D candidate, following
+the staging-build approach used by #796, and records the build/artifact URL,
+commit, Windows version, executor and observed results in #1368:
+
+1. Save a global and book override with bundled resources read-only. Restart and
+   verify selected bytes, revisions and history.
+2. Quit normally while a deterministic test helper holds the prompt writer gate;
+   relaunch and verify startup, prompt reads and recovery retain committed data.
+3. Force-terminate the API while the same gate is held; relaunch and repeat. Test
+   stranded global and book prompt locks separately. Stage and regular/bounded
+   CLI runs use coherent committed inputs without stealing ownership.
+4. Exercise Settings → Prompts global recovery with no book open, including a
+   failed copy/activation that leaves the previous root selected and retained.
+   Verify the known-live/unprovable live-PID refusal and useful retry guidance.
+5. Verify no live/paused writer is stolen, no old cleanup deletes a new lock, and
+   all previously selected versions remain available. Record failures explicitly.
+
+Use disposable book/root copies and stubbed provider transport where needed;
+Windows acceptance requires the packaged app's behavior, not just a Linux/macOS
+unit test or a successful Windows installer build. No Windows run is claimed
+for this documentation-only PR. Graceful shutdown is tracked separately in [#1370](https://github.com/unicef/adt-studio/issues/1370), a non-blocking
+follow-up; crash recovery remains required even after shutdown improves.
+
 ## Review findings carried forward
 
 Sources: [3 October #644 review](https://github.com/unicef/adt-studio/pull/644#pullrequestreview-5403503410),
@@ -76,15 +117,17 @@ and [12 December #644 review](https://github.com/unicef/adt-studio/pull/644#pull
 |---|---|
 | Obsolete base/stack | Rebuild this spec-only PR on `develop`; no old prerequisite implementations |
 | Unapproved spec/ADR | Explicit D1–D4 decisions; do not infer approval from author or agent reports |
-| P1 stranded writer lock | B + D: dead-owner startup/read success, live/paused writer safety, competing recovery and usable desktop recovery |
+| P1 stranded writer lock | B + D: startup/read/stage/CLI success from valid committed inputs despite a stranded prompt lock; live/paused writer safety, competing recovery and Settings → Prompts global recovery |
 | New production callers | C: setup chat/recommendation, both easy-read engines, Sectioning consent, catalog/speech readers and current stage/agent paths |
-| Model variant visibility | C + E: preserve current model owner table and precedence; explain shadowed generic overrides |
+| Model variant visibility | C + E: preserve current model owner table and precedence; use effective task model, shared reviewer model and task/default divergence fixture; explain shadowed generic overrides |
 | M6 nested symlink gap | B/D: valid root with nested escaping link; HTTP 400 and no outside write; mutation of guard makes test fail |
 | M11 bounded CLI gap | C: actual bounded-Sectioning CLI transport uses global override; mutation removing root makes test fail |
 | #644 image prompt reads | C: `ai_image_generation`, `ai_image_edit`, `image_translation` consume saved selected versions |
 | #644 misleading save path | D/E: logical destination identifies the actual selected model candidate |
 | #644 optional/missing revisions | D: Save/Reset/Restore require loaded revision; stale/missing attempts retain saved selection and editor draft |
 | #644 CLI global regression | C/D: ordinary and bounded CLI use writable global overrides |
+| Create prompt files | B/D/E: each target revision, explicit inherited-identical materialization, retained partial results, refreshed missing-only retry and no concurrent overwrite |
+| Authorization provenance | Public transcription names @ksokolovic and the Codex origin; linked in spec front matter and this record |
 
 The separate model-warning issue #1304 item 3 remains separate; changing that
 copy or its model-selection semantics is not silently included here.

@@ -4,6 +4,14 @@ title: Explicit prompt scope and durable prompt persistence
 status: in-review
 owner: "@ksokolovic"
 approvers: []
+decision_review:
+  reviewer: "@rechkunov"
+  date: 2026-12-12
+  source: "https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6313530054"
+  decisions: [D1, D2, D3, D4]
+  outcome: agreed-subject-to-additions
+  final_approval: pending-re-review
+owner_authorization: "https://github.com/unicef/adt-studio/pull/887#issuecomment-7657651762"
 issues: ["#629"]
 prs: ["#887"]
 adr: "docs/DECISIONS.md#027-prompt-overrides-use-writable-roots-and-versioned-selections"
@@ -15,7 +23,7 @@ updated: 2026-12-12
 
 The prompt editor shows both where the effective prompt comes from and where Save will write. Saved overrides are immutable, versioned files in a writable book or global override directory; bundled application prompts remain read-only. Save, reset and version selection have one conflict-safe persistence contract, and every production caller resolves the same effective template.
 
-This is the spec-only review in [#887](https://github.com/unicef/adt-studio/pull/887). [#629](https://github.com/unicef/adt-studio/issues/629) remains the user-facing delivery issue. The owner accepted the decomposed landing plan on 12 December and directed review and coordination to **@rechkunov** while @elasticsounds is unavailable. That instruction does not supply non-author approval: this spec remains `in-review`, with no recorded approvers.
+This is the spec-only review in [#887](https://github.com/unicef/adt-studio/pull/887). [#629](https://github.com/unicef/adt-studio/issues/629) remains the user-facing delivery issue. Kemal Sokolovic (**@ksokolovic**) accepted the decomposed landing plan on 12 December and directed review and coordination to **@rechkunov** while @elasticsounds is unavailable; see the [transcribed owner instruction and its provenance](https://github.com/unicef/adt-studio/pull/887#issuecomment-7657651762). That instruction does not supply non-author approval: this spec remains `in-review`, with no recorded approvers.
 
 ### Current integration basis
 
@@ -59,6 +67,8 @@ This changes storage and cross-package contracts and belongs in the spec lane un
 
 Only two save scopes exist: **This book** and **Global overrides**. Bundled defaults are a read-only source. An unsaved buffer is labeled **Unsaved changes**, not presented as a third persisted scope. A book editor always saves to that book; changing a global prompt requires the explicit global settings surface.
 
+**Selected model means the effective model the task actually runs with**, not simply the book's `default_model` or the prompt family's base model. Use the task's model (for example `page_sectioning.model`) after normal configuration resolution, falling back to `default_model` when the task has no override. A prompt without its own model picker inherits its owning task's model: `page_sectioning_refinement` uses the Sectioning model. Global prompt settings may explicitly select a model candidate, but a step's editor preview and Save destination must agree with that step's runtime model. Include a fixture where the task model differs from `default_model` and exercise the reviewer prompt without a separate picker.
+
 Use these roots for an effective prompt of a selected model: book overrides, writable global overrides, bundled prompts. Preserve the current model-specific-first contract: search that ordered root set for the requested model variant, then search it for the generic template if no variant resolves. Therefore a bundled model-specific variant can outrank a book's generic prompt. Show the resolved variant/source. When an existing generic book/global override is shadowed, explain that the selected model uses a variant and provide a route to edit that variant. Do not imply that a generic edit affects every model. Preserve the current [model-variant contract](../MODEL_PROMPT_VARIANTS.md), including shipped Sol/Luna variants and the current built-in model-owner table.
 
 Within a root and candidate name, an explicit selected immutable version wins over the compatible legacy flat-file form. Book reset skips that book candidate and inherits from lower roots. Global reset selects the shipped default for that candidate, bypassing migrated/global version history. Reset is scoped to the selected base/model candidate, not every model variant. Once all model candidates are absent, apply generic fallback consistently.
@@ -78,11 +88,15 @@ The deployment adapter resolves filesystem roots; pure prompt functions receive 
 
 Read responses include requested name/model, resolved candidate, content, source (`book`, `global`, `bundled`), save target, version if applicable, a logical destination path and an opaque revision. Keep physical host paths out of ordinary UI unless an explicit diagnostic needs them.
 
-The revision covers the selected candidate, effective content and inheritance/selection state, so a changed inherited template or a reset-to-default conflicts with an older editor even if the filename is unchanged. It must also distinguish an A→B→A selection sequence when mutation ordering matters; a content-only hash is insufficient as a write concurrency token.
+The revision covers the owning root selection, selected candidate, effective content and inheritance/selection state, so a changed inherited template or a reset-to-default conflicts with an older editor even if the filename is unchanged. It must also distinguish an A→B→A selection sequence when mutation ordering matters; a content-only hash is insufficient as a write concurrency token.
 
 Save, reset and selecting an old version all supply the revision read by the client. A missing revision returns `428` with a structured precondition error; a mismatch returns `409 PROMPT_CONFLICT` with the current readable state. Do not let a caller bypass protection by omitting the field. This is a deliberate tightening of PR #644 and requires coordinated client migration before enforcement.
 
-Under a per-target writer gate, re-read and compare the revision, validate input, then publish exactly one selection. Concurrent requests with the same revision have one winner; others conflict. The gate covers reset and restore as well as Save, including supported processes sharing a root. A second save of identical content with a current revision is a no-op. A retry after an ambiguous network outcome first re-reads the state; it does not blindly create another version.
+Under a per-target writer gate, re-read and compare the revision, validate input, then publish exactly one selection. Concurrent requests with the same revision have one winner; others conflict. The gate covers reset and restore as well as Save, including supported processes sharing a root. An ordinary Save with a current revision that changes neither effective bytes nor the requested selection/materialization state is a no-op. Explicitly creating a missing model variant changes that state even when its bytes equal the inherited generic prompt; it must create and select the variant. A retry after an ambiguous network outcome first re-reads the state; it does not blindly create another version.
+
+**Create prompt files** for a new model is an explicit create-variant operation, not an ordinary identical-content Save. For each missing prompt, read the **target variant's** current revision (including its absent/inherited state), then submit that revision with the copied generic bytes and explicit creation intent. Never reuse the generic source revision or bypass 428/409. The mutation must materialize the target variant, so later generic changes do not silently change that copy.
+
+The copy loop is a sequence of independently atomic mutations, not an all-or-nothing batch. Stop on the first failed or ambiguous response: retain the model registration and every successfully selected variant/history; a rejected mutation leaves its target's prior selection unchanged, and unattempted targets remain untouched. Report created/skipped/failed/remaining results, with an unresolved response shown as unknown until reconciled, not falsely reported as a failed write. Do not announce full success or roll back successful copies. Refresh target states before retry; skip variants now present and retry only still-missing ones with newly read target revisions. A concurrent target creation/edit conflicts rather than being overwritten. Reconcile an ambiguous response by reading the target before retrying, preserving newer content and avoiding duplicate versions. Cover partial failure, same-byte materialization, concurrent creation and ambiguous success in AC-5/7/11 tests.
 
 Validate names, model/candidate identity, book labels, content and version selections using Zod and existing path-containment rules. A client cannot choose a filesystem root or arbitrary version path. Unsupported/missing prompts return a clear error. Preserve the current trusted-user permission boundary; this task does not grant global-edit access to new roles or add role management.
 
@@ -100,11 +114,15 @@ A stranded prompt lock must not stop application startup or reads of valid commi
 
 Serialize mutations across supported local processes sharing a writable root. Record a unique ownership token and enough host/process identity to prove a dead owner where supported; PID alone or elapsed time is not proof. A live/paused writer, permission-denied probe, ambiguous PID reuse, unknown host or container namespace must not be guessed away. Two recovery attempts have at most one winner; a former owner's cleanup cannot remove a successor's lock. Preserve ownership evidence and prompt history through interrupted recovery.
 
-Recover proven-dead ownership automatically. For legacy or unprovable ownership, provide an in-app recovery path that preserves the original root/history, refuses a known live writer and revalidates before enabling edits. An explicit copy/recovery into a fresh writable location may be used when in-place recovery cannot be proven safe. A user must not have to delete a hidden directory to reopen the application. Recovery cannot silently claim a copied snapshot is current or discard a newer selection. The exact bounded recovery UX is a blocking review decision below.
+Recover proven-dead ownership automatically. For legacy or unprovable ownership, provide an in-app recovery path that preserves the original root/history, refuses a known live writer and revalidates before enabling edits. An explicit copy/recovery into a fresh writable location may be used when in-place recovery cannot be proven safe. A user must not have to delete a hidden directory to reopen the application. Recovery cannot silently claim a copied snapshot is current or discard a newer selection. The global recovery entry is **Settings → Prompts**, in the scoped global-storage error panel, with **Recover global overrides** and **Retry** actions; it is available even when no book is open. This applies to desktop user-data globals and server/Docker configured globals. It is separate from Library's per-book **Recover a copy** action. Do not add an always-visible warning to healthy books.
+
+The global action preserves the original root/history and ownership evidence, captures a validated copy of committed selections and their retained versions into a fresh writable location managed by the deployment adapter, and makes the recovered location active only after successful validation/publication of the application's durable root selection. Choosing Recover global overrides requests that copy and activation; no second generic confirmation is required. A failed copy, changed source snapshot, concurrent recovery or failed activation leaves the previous root selection intact. The UI reports that this is a recovered copy, not an unlock or overwrite of the original. A root switch invalidates loaded editor revisions. Other instances are not silently redirected or allowed to delete the old root. A known-live or unverifiable live PID is not overridden: explain how to close other instances/restart and retry. On macOS/Windows, PID reuse without incarnation proof follows this conservative path. No user edits an environment variable or deletes a hidden directory in this recovery flow; arbitrary network/cross-host activation is outside certified scope.
 
 Use the applicable ownership/recovery semantics already present in `packages/storage/src/book-writer.ts`; avoid a separate weaker lock protocol or an unrelated wholesale storage refactor. Keep pure prompt resolution independent of API services. Shared-root network filesystems and unverifiable cross-host recovery are not certified by local-process tests.
 
 Ordinary reads of immutable selections remain independent of writer admission. Generation spanning several calls and archive creation still require a coherent captured input set; remove migration-on-read without weakening snapshot or publication guarantees. A busy lock must not cause a five-second wait on every prompt GET.
+
+**Stage and CLI runs use valid committed selections despite a stranded prompt lock.** The same rule applies to global and book prompt roots, ordinary stage runs and bounded-Sectioning CLI runs. Capture the operation's coherent committed prompt inputs without acquiring the prompt mutation gate or rerunning migration, then proceed with those captured bytes; the stranded lock alone is not a refusal condition. Existing book-writer admission and guarded output publication still apply. If the required committed selection is corrupt/unreadable, required legacy initialization cannot safely complete, or a coherent snapshot cannot be obtained, report that precise affected operation and recovery action before its provider calls; preserve prior output and keep unrelated work available. Never choose an orphan or silently switch to bundled defaults just to let the run proceed.
 
 ### Editor behavior
 
@@ -139,15 +157,15 @@ The proposed decision is recorded in [ADR 027](../DECISIONS.md#027-prompt-overri
 
 - [ ] AC-1 Editors distinguish effective source/variant, save destination and unsaved draft without inventing DB/session persistence.
 - [ ] AC-2 Book/global saves survive reload and process restart while bundled resources remain unchanged/read-only.
-- [ ] AC-3 Model-specific-first resolution and per-candidate reset/fallback agree across every reader and execution path.
-- [ ] AC-4 Model-specific-first precedence is preserved; the editor identifies the effective source/variant and explains a shadowed generic book/global override.
+- [ ] AC-3 Model-specific-first resolution and per-candidate reset/fallback agree across every reader and execution path, using the effective task model, including a task override different from `default_model` and a reviewer prompt sharing that model.
+- [ ] AC-4 The editor identifies the effective runtime task model, source/variant and save destination, including prompts without their own model picker, and explains shadowed generic book/global overrides.
 - [ ] AC-5 Save/reset/restore require the loaded revision and reject conflicts without changing selection or losing the draft.
 - [ ] AC-6 Two concurrent mutations/recovery attempts have one winner; no live/paused owner is stolen or successor lock deleted; A→B→A selections cannot evade revision checks.
-- [ ] AC-7 Identical-current-content Save is a no-op; ambiguous retries are reconciled without duplicate versions.
-- [ ] AC-8 Write/pointer failures never activate an orphan or report success. A dead-owner lock does not prevent startup or valid committed reads; unprovable ownership offers safe, scoped recovery.
+- [ ] AC-7 Ordinary identical-state/content Save is a no-op; explicit creation materializes a missing variant even with inherited-identical bytes. Partial copy failures retain completed variants and reconcile retries without overwrite or duplicate versions.
+- [ ] AC-8 Write/pointer failures never activate an orphan or report success. A stranded prompt lock does not prevent startup, valid committed reads, stage runs or regular/bounded CLI runs using coherent committed inputs; Settings → Prompts provides safe global recovery and unprovable ownership remains scoped.
 - [ ] AC-9 Reset and selecting historical versions retain all previous bytes and recoverable selections.
 - [ ] AC-10 Invalid names, model collisions, labels, pointer content, traversal and symlinks below an otherwise valid root cannot write outside the owning root.
-- [ ] AC-11 A Save response cannot clear newer typing; conflicts/errors preserve dirty state and navigation guards.
+- [ ] AC-11 A Save response cannot clear newer typing; conflicts/errors preserve dirty state and navigation guards. Create prompt files reports partial results honestly and retries only missing targets after rereading their revisions.
 - [ ] AC-12 API, stage, targeted edit, agent, image and both regular/bounded CLI calls use the same effective prompt and inspectable content identity; existing fingerprint/consent readers agree.
 - [ ] AC-13 Effective template/include changes affect request caches/freshness; Save starts no generation and does not mislabel in-flight work.
 - [ ] AC-14 Migration is idempotent, retains source history, handles different-byte collisions and preserves newer target selections; imported books initialize correctly and ordinary reads perform no migration writes.
@@ -162,11 +180,11 @@ Implementation PRs add `AC-n:` test-title tags and maintain an evidence ledger w
 
 | Layer | Criteria | Required fixtures |
 |---|---|---|
-| Resolver | AC-3, AC-4, AC-9, AC-10, AC-16 | Book/global/bundled generic + current model variants, per-candidate Reset, legacy flat/version directories, corrupt/missing pointers, static partials/layouts and bundled sibling templates. |
-| Filesystem/API | AC-2, AC-5, AC-6, AC-7, AC-8, AC-9, AC-10, AC-14 | Read-only defaults, independent writers, ABA, stale-identical retry, failed publication, dead/live/paused owners, competing reclaimers, interrupted recovery, source-retaining migration/collisions/newer selections/imported books. |
+| Resolver | AC-3, AC-4, AC-9, AC-10, AC-16 | Book/global/bundled generic + current model variants, task override ≠ default_model, shared reviewer model, per-candidate Reset, legacy flat/version directories, corrupt/missing pointers, static partials/layouts and bundled sibling templates. |
+| Filesystem/API | AC-2, AC-5, AC-6, AC-7, AC-8, AC-9, AC-10, AC-14 | Read-only defaults, independent writers, ABA, stale-identical retry, explicit inherited-identical variant creation, partial-copy failure/retry, failed publication, dead/live/paused owners, competing reclaimers, interrupted recovery, source-retaining migration/collisions/newer selections/imported books. |
 | Security regression M6 | AC-10 | `.versions/<name>` symlink below a valid book root: HTTP 400, no outside write; removing the child-link guard makes the test fail. |
-| Studio | AC-1, AC-4, AC-5, AC-7, AC-8, AC-11, AC-18 | Continued/reverted typing, cross-book/model late replies, conflict/error drafts, ambiguous responses, real navigation, Reset/Restore, usable recovery and all five locales. |
-| Caller parity / M11 | AC-3, AC-12, AC-13 | Transport captures from actual entry points, including bounded-Sectioning CLI; removing that DAG engine's global root makes M11 fail. Include setup, image prompts, latest easy-read and consent/fingerprint readers. |
+| Studio | AC-1, AC-4, AC-5, AC-7, AC-8, AC-11, AC-18 | Continued/reverted typing, cross-book/model late replies, conflict/error drafts, ambiguous responses, real navigation, Reset/Restore, global recovery in Settings without a book, partial-copy counts/retry, usable recovery and all five locales. |
+| Caller parity / M11 | AC-3, AC-8, AC-12, AC-13 | Transport captures from actual entry points, including bounded-Sectioning CLI; removing that DAG engine's global root makes M11 fail. Include setup, image prompts, latest easy-read and consent/fingerprint readers. With a stranded global/book prompt lock, stage and regular/bounded CLI runs consume valid coherent committed inputs without migration/gate waits; corrupt or unstable required inputs fail only the affected operation before provider calls. |
 | Freshness/cache | AC-12, AC-13 | No generation on Save; unchanged/unrelated input reuse; static dependency changes; captured multi-call inputs; preservation of manual/unknown content and assets; scoped unsupported dependency behavior. |
 | Packaging/portability | AC-2, AC-8, AC-15, AC-16, AC-17 | Docker app/default/custom volumes and recreation; packaged desktop user data, quit/crash/relaunch including Windows; real book ZIP/SQLite provenance across differing host globals; no exported locks/temp files; coherent concurrent export. |
 
@@ -187,15 +205,15 @@ Each implementation PR updates the spec/INDEX and its AC evidence. #887 merging 
 
 Rollback retains migrated roots, immutable versions/selections and legacy sources. A binary unable to read new selections needs an explicit compatibility path; preserve readable committed content and disable unsafe edits rather than deleting data or restoring destructive Reset. Root configuration remains an operational setting, not another user-selectable persistence mode.
 
-## Decisions requested from @rechkunov
+## Decision record and final re-review
 
-Owner @ksokolovic supplies revisions; @rechkunov is the requested review/coordinator while @elasticsounds is unavailable. Requested decision date: **2026-12-16**, three working days from the next working day after this Saturday publication. This is a proposed review target, not a commitment by the reviewer. Silence does not approve a decision; an unresolved row stays blocking and gets an explicit revised owner/date.
+In [review 6313530054](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6313530054), **@rechkunov agreed with D1–D4 subject to the listed additions**. This revision records that decision accurately in the front matter and adds the behavior below. The review was `COMMENTED`, not `APPROVED`; `status: in-review`, `approvers: []` and ADR 027's proposed status remain until final human re-review. The earlier 16 December date was a proposed review target, not a missed approval or automatic acceptance.
 
-| Decision | Recommended resolution | Approval state |
+| Decision | Agreed direction and added contract | Final state |
 |---|---|---|
-| D1: scopes, precedence and model feedback | Two persisted scopes; retain model-first behavior; explain shadowed generic overrides and direct the user to the variant. | Pending |
-| D2: mutation/client compatibility | Required loaded revisions (428/409) for Save/Reset/Restore; coordinate clients and retain drafts. | Pending |
-| D3: shared-root recovery and migration | Supported local-process serialization, proof-based dead-owner recovery, no age-based theft, usable startup/reads and preservation-first in-app recovery for unknown owners; no certified network-filesystem recovery. | Pending |
-| D4: bounded delivery and platform acceptance | A–F sequence, root parity before activation, honest warning-only remainder for AC-13/17, Windows recovery acceptance; all deferrals explicit. | Pending |
+| D1: scopes, precedence and model feedback | Two persisted scopes and model-first resolution; selected model is the effective task model with default fallback, including shared reviewer prompts; task/default divergence fixtures in AC-3/4. | Agreed subject to additions; re-review requested |
+| D2: mutation/client compatibility | Required target revisions for every write, including Create prompt files; explicit variant creation is not an inherited-identical no-op; independently atomic copy loop retains and reports partial results. | Agreed subject to additions; re-review requested |
+| D3: shared-root recovery and migration | Proof-based dead-owner recovery; global recovery in Settings → Prompts; stage/CLI runs proceed from coherent valid committed inputs despite a stranded prompt lock, without weakening book admission/publication. | Agreed subject to additions; re-review requested |
+| D4: bounded delivery and platform acceptance | B/C remain minimal preparation for D, where the live Save failure is fixed; Windows delivery owner is @ksokolovic, coordinator is @rechkunov; the hands-on executor remains to be nominated in the delivery record; no unverified platform is called accepted. | Agreed subject to additions; executor nomination outstanding, then re-review |
 
-These replace the overdue September questions. If a decision needs another product/maintainer approver, @rechkunov coordinates that handoff; no unavailable reviewer is treated as having approved it.
+Owner @ksokolovic supplies revisions; @rechkunov coordinates final review and any additional product/platform reviewer. Owner authorization and scope are recorded in [the public transcription](https://github.com/unicef/adt-studio/pull/887#issuecomment-7657651762). No unavailable reviewer or author instruction is treated as non-author approval.
