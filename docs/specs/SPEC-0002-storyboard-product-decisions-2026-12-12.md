@@ -111,13 +111,29 @@ restores, and what happens to the edited version, are unchanged.
 
 If every page will be regenerated, Save & Re-run saves and runs with no dialog,
 as today. If any page would be kept, the same Re-run dialog opens first. Cancel
-saves nothing and runs nothing, and the unsaved settings stay on screen. Plain
-Save is unchanged.
+saves nothing and runs nothing, and the unsaved settings stay on screen.
 
 Replaces, in the 6 December reply (C1): “The existing Save & Re-run button stays
 as it is.” The rest of C1 is unchanged: a plain Save followed later by a section
 Re-render are separate steps, and cancelling the Re-render leaves the prompt
 saved.
+
+**Follow-up of 13 December: plain Save on every Storyboard Settings tab.**
+[Kemal pointed out](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7662322709)
+that the General and rendering-template tabs offer only Save & Re-run, so on an
+old book a changed setting could not be kept without regenerating every page.
+He recommended showing the existing plain Save on every Storyboard Settings
+tab, and letting Save & leave save without a run when the confirmation would
+be needed. Elias approved on 13 December:
+
+> “I approve and agree with the button to just save settings without running.”
+
+- Plain Save is on every Storyboard Settings tab. It saves and runs nothing.
+- Leaving with unsaved changes and choosing to save does the same when a run
+  would need the dialog. That button reads “Save & leave”, never
+  “Save & Re-run”.
+- Nothing is added to the Storyboard top bar: the button is in the existing
+  save bar in Settings.
 
 ### 7. Old blank pages are not protected
 
