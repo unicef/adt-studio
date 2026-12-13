@@ -11,7 +11,6 @@ decision_review:
   decisions: [D1, D2, D3, D4]
   outcome: agreed-subject-to-additions
   final_approval: pending-re-review
-owner_authorization: "https://github.com/unicef/adt-studio/pull/887#issuecomment-7657651762"
 windows_acceptance_executor: "@gbergengruen"
 issues: ["#629"]
 prs: ["#887"]
@@ -24,7 +23,7 @@ updated: 2026-12-12
 
 The prompt editor shows both where the effective prompt comes from and where Save will write. Saved overrides are immutable, versioned files in a writable book or global override directory; bundled application prompts remain read-only. Save, reset and version selection have one conflict-safe persistence contract, and every production caller resolves the same effective template.
 
-This is the spec-only review in [#887](https://github.com/unicef/adt-studio/pull/887). [#629](https://github.com/unicef/adt-studio/issues/629) remains the user-facing delivery issue. Kemal Sokolovic (**@ksokolovic**) accepted the decomposed landing plan on 12 December and directed review and coordination to **@rechkunov** while @elasticsounds is unavailable; see the [transcribed owner instruction and its provenance](https://github.com/unicef/adt-studio/pull/887#issuecomment-7657651762). That instruction does not supply non-author approval: this spec remains `in-review`, with no recorded approvers.
+This is the spec-only review in [#887](https://github.com/unicef/adt-studio/pull/887). [#629](https://github.com/unicef/adt-studio/issues/629) remains the user-facing delivery issue. Owner: **@ksokolovic**. Review and coordination: **@rechkunov**. Approval records remain separate from delivery ownership.
 
 ### Current integration basis
 
@@ -215,6 +214,6 @@ In [review 6313530054](https://github.com/unicef/adt-studio/pull/887#pullrequest
 | D1: scopes, precedence and model feedback | Two persisted scopes and model-first resolution; selected model is the effective task model with default fallback, including shared reviewer prompts; task/default divergence fixtures in AC-3/4. | Agreed subject to additions; re-review requested |
 | D2: mutation/client compatibility | Required target revisions for every write, including Create prompt files; explicit variant creation is not an inherited-identical no-op; independently atomic copy loop retains and reports partial results. | Agreed subject to additions; re-review requested |
 | D3: shared-root recovery and migration | Proof-based dead-owner recovery; global recovery in Settings → Prompts; stage/CLI runs proceed from coherent valid committed inputs despite a stranded prompt lock, without weakening book admission/publication. | Agreed subject to additions; re-review requested |
-| D4: bounded delivery and platform acceptance | B/C remain minimal preparation for D, where the live Save failure is fixed; Windows executor is Guillermo Bergengruen (@gbergengruen), assigned by @ksokolovic; @rechkunov coordinates review and the staging-build handoff; no unverified platform is called accepted. | Agreed subject to additions; re-review requested |
+| D4: bounded delivery and platform acceptance | B/C remain minimal preparation for D, where the live Save failure is fixed; Windows executor is Guillermo Bergengruen (@gbergengruen); @rechkunov coordinates review and the staging-build handoff; no unverified platform is called accepted. | Agreed subject to additions; re-review requested |
 
-Owner @ksokolovic supplies revisions; @rechkunov coordinates final review and any additional product/platform reviewer. Owner authorization and scope are recorded in [the public transcription](https://github.com/unicef/adt-studio/pull/887#issuecomment-7657651762). No unavailable reviewer or author instruction is treated as non-author approval.
+Owner @ksokolovic supplies revisions; @rechkunov coordinates final review and any additional product/platform reviewer. Delivery ownership does not constitute non-author approval.

@@ -1,15 +1,9 @@
 # SPEC-0011 delivery record
 
 Updated 2026-12-12. Owner: @ksokolovic. Review and coordination requested from
-@rechkunov while @elasticsounds is unavailable. This record accompanies the
+@rechkunov. This record accompanies the
 [spec-only #887](https://github.com/unicef/adt-studio/pull/887); D1–D4 have conditional agreement in [review 6313530054](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6313530054),
 with final re-review pending. No application acceptance criterion is closed by this PR.
-
-The owner is Kemal Sokolovic (@ksokolovic). His 12 December instruction was
-received in the Codex conversation, not an earlier GitHub comment; the
-[public transcription and provenance](https://github.com/unicef/adt-studio/pull/887#issuecomment-7657651762)
-records acceptance of the plan and review routing to @rechkunov. This is author
-execution authorization, not non-author approval.
 
 ## Preserved implementation and attribution
 
@@ -78,10 +72,9 @@ has evidence; `verified` belongs to release acceptance.
 
 AC-15's Windows quit/crash/relaunch check belongs to slice D (#1368), before that
 slice's platform acceptance is declared. **Executor: Guillermo Bergengruen
-(@gbergengruen)**, named by @ksokolovic in the 12 December Codex conversation;
-see the [authorization/assignment record](https://github.com/unicef/adt-studio/pull/887#issuecomment-7657651762).
+(@gbergengruen)**.
 Delivery owner: @ksokolovic. Review and staging-build coordination: @rechkunov.
-This records the owner's assignment, not an executed test or an availability
+This records responsibility, not an executed test or an availability
 commitment from Guillermo. @rechkunov coordinates scheduling and records any
 explicitly agreed reassignment; an unavailable executor never becomes a passed
 or silently waived check.
@@ -129,7 +122,6 @@ and [12 December #644 review](https://github.com/unicef/adt-studio/pull/644#pull
 | #644 optional/missing revisions | D: Save/Reset/Restore require loaded revision; stale/missing attempts retain saved selection and editor draft |
 | #644 CLI global regression | C/D: ordinary and bounded CLI use writable global overrides |
 | Create prompt files | B/D/E: each target revision, explicit inherited-identical materialization, retained partial results, refreshed missing-only retry and no concurrent overwrite |
-| Authorization provenance | Public transcription names @ksokolovic and the Codex origin; linked in spec front matter and this record |
 
 The separate model-warning issue #1304 item 3 remains separate; changing that
 copy or its model-selection semantics is not silently included here.
