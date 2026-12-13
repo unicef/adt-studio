@@ -544,7 +544,7 @@ workstream; this amendment adds no timecode authorship policy.
 | A3 — targeted replacement and Revert | Existing section Re-render box/button is consent; no second dialog. Siblings/badge stay. Revert restores the newest earlier eligible generated page version; generated history restore removes the badge. **12 Dec:** Revert is an action inside the version menu, not a top-bar button, and is not shown where no generated version exists | Page-level provenance stays conservative after uninstructed partial replacement. Restore only explicit generated origin with safe owner/layout evidence; no guessed legacy AI baseline |
 | A3 — merges | Cross-page merge clears/rerenders both pages; same-page merge replaces only merged sections. Existing confirmations disclose lost edits. Merge-created empty Storyboard output is not protected; next run fills it. **12 Dec:** this holds for old books too: an old page with no rendered sections is filled by the next run when it has content to render, and is left as it is when all its content is pruned | Distinguish server-recorded merge invalidation and the legacy-blank rule in §C from `manual` and imported empty output. Bind both pages and all affected versions before the structural transaction. “Clears” means new versioned output/deactivation, never erased history |
 | A4 — layout switch | Same rerun dialog, no boxes; all-page rebuild disclosure, manual page list and unknown count. Cancel changes no content. SPEC-0003 whole-window atomic publication stays | Derive actual layout and active part window, then bind every required page. No partial switch or Sectioning reset borrowed from the confirmation |
-| 12 Dec — status placement, dialog and Save & Re-run | Nothing in the Storyboard top bar. Old pages show nothing. Thumbnail marker for edited pages. Revert in the version menu with edited/generated labels. Page ranges; next-step sentence and unavailable Re-run when nothing would be regenerated. Save & Re-run opens the same dialog when a page would be kept | Studio changes only, plus per-version classification in the version list for the labels. Server classification, consent, receipts and default-keep protection are unchanged. The Settings confirm-before-save wiring extends from the layout-switch case to every case with a kept page |
+| 12 Dec — status placement, dialog and Save & Re-run | Nothing in the Storyboard top bar. Old pages show nothing. Thumbnail marker for edited pages. Revert in the version menu with edited/generated labels. Page ranges; next-step sentence and unavailable Re-run when nothing would be regenerated. Save & Re-run opens the same dialog when a page would be kept | UI changes plus per-version classification transport and prospective Settings admission. Stored provenance is unchanged; the separate old-blank decision below changes effective missing-work eligibility. Existing replacement authority remains. Settings confirm-before-save extends from the implemented layout-switch case to every protection-kept case |
 | Order and boundary | A1–A4 first; Storyboard #1205 B1/B3/B4/B5 next; #736, #747, #649 later in that order | Current runner handles unprotected AI/missing pages in this delivery. New stale-only selection/reuse, forced-fresh calls and cache write-through belong to #1205 |
 
 The supplied reply settles the four original product questions. Technical review
@@ -1057,19 +1057,19 @@ succeeds and all guards match may one transaction replace the entire window,
 including positioned-tree deactivation for reflowable output. Missing/failed/
 skipped/cancelled/stale pages, partial targeting or a commit failure keep the whole
 old window. No previous output means first generation, still incremental.
-The current UI wiring does **not** already enforce A4 everywhere:
+The original 6 December source map described missing Storyboard wiring. The
+published preservation implementation now routes landing/page reruns through
+`useStageRunConfirmation`, renders Settings confirmation content, and previews
+actual layout switches before Save. The 12 December correction extends that path;
+it must not remove those existing guards or describe them as still absent:
 
-- `StoryboardLandingPage` → [`LandingPageShell`](../../apps/studio/src/components/pipeline/components/LandingPageShell.tsx) calls `useStageRunConfirmation`
-  and renders its returned dialog; that hook currently reads protection only for
-  Sectioning/TOC and can bypass confirmation when no downstream confirmation is
-  required. Extend the same component to detect an actual switch and force the
-  A4 variant even when no manual pages or downstream outputs exist.
-- `StoryboardSettings` calls `useStageSettingsBar` and discards its returned
-  `{ content, busy }`. The hook’s non-protected Storyboard branch calls `apply()`
-  directly: `save()` persists prompt/template edits then configuration, followed
-  by queue/navigation. There is no Storyboard settings confirmation to reuse as
-  an already-wired path. Capture/render the hook’s existing dialog/notice content
-  and wire its busy state so the switch confirmation is visible and cannot race.
+- `StoryboardLandingPage` → [`LandingPageShell`](../../apps/studio/src/components/pipeline/components/LandingPageShell.tsx)
+  uses `useStageRunConfirmation`; actual switches require its complete-window A4
+  variant even without protected pages or downstream output.
+- `StoryboardSettings` renders `useStageSettingsBar`'s existing dialog/notice and
+  busy state. Its same-layout branch previously saved directly. Extend only the
+  protection-kept case to prospective draft confirmation; bind pending
+  prompt/template bytes as well as configuration before the first write.
 - For **Save & Re-run whenever a page would be kept or the layout actually
   switches**, resolve the target layout, active window and protection snapshot
   against the captured pending settings and current published layout before any
@@ -1221,32 +1221,48 @@ protection boxes, never in a no-checkbox switch dialog; stale previews refresh/r
 
 **Prospective Settings.** Proposed `StoryboardSettingsDraft` is
 `{config, prompts: [{name, modelId, content}], templates: [{name, content}]}`,
-validated with the existing prompt/template name/path/model rules. Preview is read-only,
+validated with the existing prompt/template name/path/model rules. Normalize both
+configuration copies with the existing Save schema before equality/receipt checks,
+including legacy or mixed-case model IDs. Preview is read-only,
 resolves the same effective defaults/overrides as runtime (#964), and includes the
 pending prompt/template bytes and dependencies. No preview write or provider call.
 Conflicting duplicate draft destinations refuse rather than silently drop one edit.
 
-`StoryboardSettingsPreview` returns protection/work projection, `beforeInputReceipt`,
+`StoryboardSettingsPreview` returns `protection`, `plan: StoryboardWorkProjection`, `beforeInputReceipt`,
 `draftReceipt`, and `prospectiveEffectiveInputsDigest`. The last is a digest of effective
 resolved inputs, **not** the saved snapshot's `inputReceipt`: saving a prompt creates
 historical version files/current pointers, so its directory hash is not predictable.
 The same overlay supplies consumer recipe eligibility without changing B1 policy.
+`readStoryboardSettingsInputs` returns read-only `promptSourceOverrides` and
+`templateSourceOverrides` absolute-path→text maps. The former feeds
+`createPromptEngine`'s `sourceOverrides`; template readers consult the latter
+before filesystem/fallback resolution. Preview creates no temporary files.
+This conservative Save digest may include irrelevant bytes for concurrency
+refusal, but must never itself force ordinary work or act as a reuse recipe.
 
 `StoryboardSettingsConfirmation` carries `kind: stage | layout-switch`, those three
-bindings, `pages: StoryboardPageProtection[]`, and optional `replacement: StoryboardConsent`.
+bindings, `configurationReceipt` from the target protection snapshot,
+`pages: StoryboardPageProtection[]`, and optional `replacement: StoryboardConsent`.
 It is Save admission, not replacement authority. Both boxes unticked is valid when
 ordinary work exists, without fabricating nonempty replacement consent. The new
-Settings field is `storyboardSettingsConfirmation`; existing render-route
+Settings fields are `storyboardSettingsDraft` and `storyboardSettingsConfirmation`
+on the existing config PUT with `includeEffectiveConfig:true`; the prospective
+POST accepts `{config, storyboardSettingsDraft}`. A POST without the draft keeps
+its existing snapshot response. Ambiguous simultaneous legacy `storyboardConsent`
+and new confirmation are refused. Existing render-route
 `storyboardConsent`/request-local `consent` naming and authority stay unchanged.
 
 Capture draft/book/request scope before preview and confirm before **any** save.
 Re-POST the captured preview as preflight and require unchanged saved inputs/draft/page
 content receipts. Save only that draft. The final config PUT validates Settings-specific
 content/config receipts, recomputes the prospective effective-input digest from saved
-bytes, and returns its acknowledged snapshot. Remint run consent only from that matching
+bytes, and returns `storyboardSettingsDigest` plus the acknowledged
+`storyboardProtection` snapshot. Remint run consent only from that matching
 acknowledgement with exactly the selected replacement scope; old page receipts include
 pre-save input hashes and cannot be passed to generic run-consent equality checks.
-Changed drafts/scopes refresh the same dialog; acknowledgement must not erase successor
+Changed active drafts refuse before Save with visible verification feedback and
+require a fresh preview in the same dialog; obsolete book/run responses are ignored.
+Acknowledgement must not erase successor
 drafts or queue in a different book. Cancel writes/queues nothing. Separate prompt/template
 saves are not a cross-file transaction: post-confirm partial save/refusal still belongs
 to #1254, and a mismatch refuses queue rather than claiming rollback.
