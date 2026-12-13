@@ -16,7 +16,7 @@ issues: ["#629"]
 prs: ["#887"]
 adr: "docs/DECISIONS.md#027-prompt-overrides-use-writable-roots-and-versioned-selections"
 created: 2026-09-22
-updated: 2026-12-12
+updated: 2026-12-13
 ---
 
 ## Decision under review
@@ -67,7 +67,7 @@ This changes storage and cross-package contracts and belongs in the spec lane un
 
 Only two save scopes exist: **This book** and **Global overrides**. Bundled defaults are a read-only source. An unsaved buffer is labeled **Unsaved changes**, not presented as a third persisted scope. A book editor always saves to that book; changing a global prompt requires the explicit global settings surface.
 
-**Selected model means the effective model the task actually runs with**, not simply the book's `default_model` or the prompt family's base model. Use the task's model (for example `page_sectioning.model`) after normal configuration resolution, falling back to `default_model` when the task has no override. A prompt without its own model picker inherits its owning task's model: `page_sectioning_refinement` uses the Sectioning model. Global prompt settings may explicitly select a model candidate, but a step's editor preview and Save destination must agree with that step's runtime model. Include a fixture where the task model differs from `default_model` and exercise the reviewer prompt without a separate picker.
+**Selected model means the effective model the task actually runs with**, not simply the book's `default_model` or the prompt family's base model. Use the task's model (for example `page_sectioning.model`) after normal configuration resolution, including configured task-to-task inheritance before `default_model`. Derive inheritance and associated prompts from `STEP_TASK_MODEL_TARGETS` in `packages/types/src/task-models.ts` (`inheritsFrom` and `extraPrompts`), not a parallel list. Easy Read and core TTS inherit Translation; Image Cropping inherits Image Meaningfulness. A prompt without its own model picker inherits its owning task's model: Sectioning owns `page_sectioning_refinement`, `html_edit` and `html_edit_verify`. Global prompt settings may explicitly select a model candidate, but a step's editor preview and Save destination must agree with that step's runtime model. Include a fixture where the task model differs from `default_model` and exercise the reviewer prompt without a separate picker, plus Easy Read with only the Translation model configured.
 
 Use these roots for an effective prompt of a selected model: book overrides, writable global overrides, bundled prompts. Preserve the current model-specific-first contract: search that ordered root set for the requested model variant, then search it for the generic template if no variant resolves. Therefore a bundled model-specific variant can outrank a book's generic prompt. Show the resolved variant/source. When an existing generic book/global override is shadowed, explain that the selected model uses a variant and provide a route to edit that variant. Do not imply that a generic edit affects every model. Preserve the current [model-variant contract](../MODEL_PROMPT_VARIANTS.md), including shipped Sol/Luna variants and the current built-in model-owner table.
 
@@ -138,7 +138,7 @@ Use one resolution algorithm for API reads, prompt preview, stage runs, targeted
 
 Use a controlled startup migration for global legacy `.versions` and model-list metadata, and initialize each legacy/imported book when needed. Record successful initialization, expose scoped failures, and offer an explicit retry; do not perform migration on every read or assume a process-level flag covers books imported later. A busy migration must not terminate startup. Migration remains idempotent. Keep source files and all saved versions intact. Never overwrite a newer target selection. If a same-named version has different bytes, preserve both with unambiguous identity or stop and surface a migration conflict; file existence alone is not proof of equivalence. A failed migration cannot announce success or fall back to writing bundled resources. Hand-edited flat files remain readable compatibility inputs; do not guess which shipped-looking files are user edits and move them destructively.
 
-Docker defaults must place global overrides on persistent writable storage; document custom mounts. Desktop uses its writable user-data root. `templates/` remains derived from the bundled prompt location as today; moving overrides must not move template lookup to a nonexistent sibling of the override directory.
+Docker defaults must place global overrides on persistent writable storage; document custom mounts. Before slice D activates recovery, its design and tests must specify mounted-volume locations for both the recovered copy and durable root-selection record, plus precedence when an operator changes `PROMPT_OVERRIDES_DIR`. Container recreation with unchanged configuration must retain the recovered selection; changed-configuration behavior must be explicit and preserve prior roots/history. These implementation obligations are tracked in #1368 and reviewed before activation. Desktop uses its writable user-data root. `templates/` remains derived from the bundled prompt location as today; moving overrides must not move template lookup to a nonexistent sibling of the override directory.
 
 ## Impact map
 
@@ -146,7 +146,7 @@ Docker defaults must place global overrides on persistent writable storage; docu
 |---|---|
 | Types/LLM | Shared persistence and revision schemas; one variant/fallback/pointer resolver. |
 | API + agents + pipeline | Root injection for all generation paths, guarded mutations, migration and error mapping. |
-| Studio | Source/save-target/dirty UI, retained draft conflicts, history/reset controls, five-locale translations. |
+| Studio | Source/save-target/dirty UI, retained draft conflicts, history/reset controls, translations in all supported locales. |
 | Desktop/Docker/CLI | Writable roots and persistence across restart; preserve template-root behavior. |
 | PR #644 | Superseded; preserve attribution and carry all four reviewed gaps into the implementation tests. Closure does not close #629. |
 | SPEC-0001 | Prompt-content changes are consumed as freshness inputs; this spec does not build a second invalidation engine. |
@@ -172,7 +172,7 @@ The proposed decision is recorded in [ADR 027](../DECISIONS.md#027-prompt-overri
 - [ ] AC-15 Desktop and Docker save with read-only bundled resources; restart, forced termination and supported volume persistence retain overrides. Windows quit/crash/relaunch is executed by Guillermo Bergengruen (@gbergengruen), with the build/head and results recorded under #1368 before platform acceptance.
 - [ ] AC-16 Changing override roots leaves bundled render-template lookup intact.
 - [ ] AC-17 Book archive/import retains book overrides and used-prompt provenance; host-global differences remain explicit.
-- [ ] AC-18 All new editor/errors are translated in `en`, `pt-BR`, `es`, `fr`, `sq`; no new dependencies are added.
+- [ ] AC-18 All new editor/errors are translated in all supported locales from `apps/studio/src/i18n/locales.ts` (currently `en`, `pt-BR`, `es`, `fr`, `sq`, `uk`); no new dependencies are added.
 
 ## Test plan
 
@@ -180,10 +180,10 @@ Implementation PRs add `AC-n:` test-title tags and maintain an evidence ledger w
 
 | Layer | Criteria | Required fixtures |
 |---|---|---|
-| Resolver | AC-3, AC-4, AC-9, AC-10, AC-16 | Book/global/bundled generic + current model variants, task override ≠ default_model, shared reviewer model, per-candidate Reset, legacy flat/version directories, corrupt/missing pointers, static partials/layouts and bundled sibling templates. |
+| Resolver | AC-3, AC-4, AC-9, AC-10, AC-16 | Book/global/bundled generic + current model variants, task override ≠ default_model, inherited Translation-only Easy Read model, shared reviewer/edit models, per-candidate Reset, legacy flat/version directories, corrupt/missing pointers, static partials/layouts and bundled sibling templates. |
 | Filesystem/API | AC-2, AC-5, AC-6, AC-7, AC-8, AC-9, AC-10, AC-14 | Read-only defaults, independent writers, ABA, stale-identical retry, explicit inherited-identical variant creation, partial-copy failure/retry, failed publication, dead/live/paused owners, competing reclaimers, interrupted recovery, source-retaining migration/collisions/newer selections/imported books. |
 | Security regression M6 | AC-10 | `.versions/<name>` symlink below a valid book root: HTTP 400, no outside write; removing the child-link guard makes the test fail. |
-| Studio | AC-1, AC-4, AC-5, AC-7, AC-8, AC-11, AC-18 | Continued/reverted typing, cross-book/model late replies, conflict/error drafts, ambiguous responses, real navigation, Reset/Restore, global recovery in Settings without a book, partial-copy counts/retry, usable recovery and all five locales. |
+| Studio | AC-1, AC-4, AC-5, AC-7, AC-8, AC-11, AC-18 | Continued/reverted typing, cross-book/model late replies, conflict/error drafts, ambiguous responses, real navigation, Reset/Restore, global recovery in Settings without a book, partial-copy counts/retry, usable recovery and all supported locales. |
 | Caller parity / M11 | AC-3, AC-8, AC-12, AC-13 | Transport captures from actual entry points, including bounded-Sectioning CLI; removing that DAG engine's global root makes M11 fail. Include setup, image prompts, latest easy-read and consent/fingerprint readers. With a stranded global/book prompt lock, stage and regular/bounded CLI runs consume valid coherent committed inputs without migration/gate waits; corrupt or unstable required inputs fail only the affected operation before provider calls. |
 | Freshness/cache | AC-12, AC-13 | No generation on Save; unchanged/unrelated input reuse; static dependency changes; captured multi-call inputs; preservation of manual/unknown content and assets; scoped unsupported dependency behavior. |
 | Packaging/portability | AC-2, AC-8, AC-15, AC-16, AC-17 | Docker app/default/custom volumes and recreation; packaged desktop user data, quit/crash/relaunch including Windows; real book ZIP/SQLite provenance across differing host globals; no exported locks/temp files; coherent concurrent export. |
@@ -198,7 +198,7 @@ The [delivery record](SPEC-0011-delivery.md) owns the exact source preservation,
 2. **B — primitives/recovery ([#1366](https://github.com/unicef/adt-studio/issues/1366)):** schemas, immutable publication and safe ownership/recovery, tested but not yet enabled in production.
 3. **C — reader/root parity ([#1367](https://github.com/unicef/adt-studio/issues/1367)):** all consumers and existing fingerprint/consent readers understand the new format; preserve legacy reads and bundled template lookup. Do not activate new-format writes before every matching reader is ready.
 4. **D — migration/mutations ([#1368](https://github.com/unicef/adt-studio/issues/1368)):** activate writable roots and controlled migration; enforce loaded revisions with all client revision plumbing, essential draft/error behavior and translated recovery UX in the same slice. Never release strict 428 enforcement without compatible clients.
-5. **E — editor completion:** source/variant/destination/dirty feedback, history and navigation acceptance, five locales. D + E close #629 only after its four user-facing acceptance criteria pass.
+5. **E — editor completion:** source/variant/destination/dirty feedback, history and navigation acceptance, all supported locales. D + E close #629 only after its four user-facing acceptance criteria pass.
 6. **F — freshness/portability completion ([#1369](https://github.com/unicef/adt-studio/issues/1369)):** finish AC-13 and AC-17 using current shared APIs. A temporary warning-only remainder needs a named issue/owner and cannot silently certify output freshness. Keep SPEC-0011 in progress until all ACs are evidenced.
 
 Each implementation PR updates the spec/INDEX and its AC evidence. #887 merging means the specification landed, not that the feature shipped. Close #644 as superseded after attribution and preserved source are recorded; leave #629 open until D/E acceptance. No application merges are authorized by specification approval alone.
@@ -211,7 +211,7 @@ In [review 6313530054](https://github.com/unicef/adt-studio/pull/887#pullrequest
 
 | Decision | Agreed direction and added contract | Final state |
 |---|---|---|
-| D1: scopes, precedence and model feedback | Two persisted scopes and model-first resolution; selected model is the effective task model with default fallback, including shared reviewer prompts; task/default divergence fixtures in AC-3/4. | Agreed subject to additions; re-review requested |
+| D1: scopes, precedence and model feedback | Two persisted scopes and model-first resolution; selected model is the effective task model with configured task inheritance before default fallback, including shared reviewer prompts; task/default divergence fixtures in AC-3/4. | Agreed subject to additions; re-review requested |
 | D2: mutation/client compatibility | Required target revisions for every write, including Create prompt files; explicit variant creation is not an inherited-identical no-op; independently atomic copy loop retains and reports partial results. | Agreed subject to additions; re-review requested |
 | D3: shared-root recovery and migration | Proof-based dead-owner recovery; global recovery in Settings → Prompts; stage/CLI runs proceed from coherent valid committed inputs despite a stranded prompt lock, without weakening book admission/publication. | Agreed subject to additions; re-review requested |
 | D4: bounded delivery and platform acceptance | B/C remain minimal preparation for D, where the live Save failure is fixed; Windows executor is Guillermo Bergengruen (@gbergengruen); @rechkunov coordinates review and the staging-build handoff; no unverified platform is called accepted. | Agreed subject to additions; re-review requested |

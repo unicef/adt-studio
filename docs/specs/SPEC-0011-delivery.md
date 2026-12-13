@@ -1,6 +1,6 @@
 # SPEC-0011 delivery record
 
-Updated 2026-12-12. Owner: @ksokolovic. Review and coordination requested from
+Updated 2026-12-13. Owner: @ksokolovic. Review and coordination requested from
 @rechkunov. This record accompanies the
 [spec-only #887](https://github.com/unicef/adt-studio/pull/887); D1–D4 have conditional agreement in [review 6313530054](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6313530054),
 with final re-review pending. No application acceptance criterion is closed by this PR.
@@ -125,6 +125,27 @@ and [12 December #644 review](https://github.com/unicef/adt-studio/pull/644#pull
 
 The separate model-warning issue #1304 item 3 remains separate; changing that
 copy or its model-selection semantics is not silently included here.
+
+## Remaining review and implementation gates
+
+Product review covers scope/source/destination feedback, effective-model visibility,
+draft/conflict/reset/restore behavior, global recovery and partial model-copy results.
+Request product sign-off from @elasticsounds; @rechkunov remains technical reviewer
+and coordinator. Record actual approvals in the spec, INDEX and ADR, obtain review
+and green CI on the final commit, then merge the spec before implementation.
+
+Carry [the 13 December technical review](https://github.com/unicef/adt-studio/pull/887#pullrequestreview-6316378476)
+into C/E: derive task inheritance and associated prompts from `STEP_TASK_MODEL_TARGETS`,
+including Translation-only Easy Read coverage (#1367 / #629). D must specify and
+test mounted-volume recovery-copy/selection storage and precedence after a changed
+`PROMPT_OVERRIDES_DIR` before activation (#1368). Every new string targets all
+supported locales, currently six including Ukrainian, from the locale registry.
+
+Before platform acceptance, @rechkunov coordinates the Windows build and scheduling
+with @gbergengruen and records results in #1368. Assignment alone is not execution.
+The implementation owner supplies the remaining desktop, Docker, editor and
+freshness/portability evidence. All 18 ACs remain open until their owning slices
+supply evidence; merging this spec closes no runtime acceptance criterion.
 
 ## Dependent PR handling
 
