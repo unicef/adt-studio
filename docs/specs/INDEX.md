@@ -34,20 +34,22 @@ status remains `in-review` pending integration approval and final historical-boo
 acceptance. Development verification is not release verification.
 PR #879 is merged; those statements preserve its recorded acceptance limits.
 The [#1205 Storyboard amendment](SPEC-0001-per-section-staleness.md#1205-storyboard-amendment)
-is **in-review in [draft PR #1309](https://github.com/unicef/adt-studio/pull/1309)**, with no amendment
-approvers. Alexey's [review at `7b5d9283`](https://github.com/unicef/adt-studio/pull/1309#pullrequestreview-6211747362)
-resolved requests 1/3/4/5 and agreed to bounded delivery with conditions; this
-follow-up responds to request 2 by limiting versioned cache records to keys governed
-by accepted fresh actions. The design still awaits technical acceptance.
-Local implementation is authorized and developed separately,
-with no application changes in this PR or acceptance claim.
-It records Elias's decisions supplied by Kemal on 6 December 2026 and limits
-immediate work to B1/B3/B4/B5 after #1204 Storyboard preservation. Alexey
-(@rechkunov) reviews the technical contract; Elias (@elasticsounds) gives product
-sign-off on the concrete amendment. New AC-17–28 remain unchecked; existing
-approvers/AC-1–16 do not approve it. Broad B2/B6/B7 remain later, with B6 requiring
-its own amendment. The [design review](../verification/spec-0001-1205-design-review.md)
-records source evidence, scope, verification and delivery limits.
+remains **in-review in [draft PR #1309](https://github.com/unicef/adt-studio/pull/1309)**.
+Alexey [approved `89295b75`](https://github.com/unicef/adt-studio/pull/1309#pullrequestreview-6213480293);
+Elias's [12 December conditional approval](https://github.com/unicef/adt-studio/pull/1309#issuecomment-7660519969)
+requires the three matching UI/Settings edits before formal product approval.
+The revised head needs renewed technical review and product sign-off; amendment
+approvers remain empty and AC-17–28 unchecked. Original metadata/AC-1–16 remain separate.
+
+Draft implementation [#1313](https://github.com/unicef/adt-studio/pull/1313) is in review,
+with no application changes in #1309. Alexey accepted the full draft and approved
+its exact `2fb978d8` head; future revisions need renewed review. Immediate scope
+remains B1/B3/B4/B5; broad B2/B6/B7 stay later, with B6 requiring its own amendment.
+The required order is #1310 → #1312 → #1309 → #1313, same release and no beta between
+implementations. After preservation lands, merge develop without rebase, verify
+producer content/resolutions, retarget reuse, rerun CI and request reapproval.
+The [design review](../verification/spec-0001-1205-design-review.md) records the dated
+source/review history; original acceptance and release limits remain unchanged.
 The [October 22 corrective evidence](../verification/spec-0001-oct22-timing-corrections.md)
 records legacy timing/editor fixes and clarifies which acceptance checks remain pending.
 The [develop integration evidence](../verification/spec-0001-develop-integration-2026-10-22.md)

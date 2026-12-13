@@ -1,7 +1,7 @@
 # SPEC-0001 / #1205 design review — 6 December 2026
 
 This record covers documentation/source review. Amendment lifecycle, reviewer roles
-and local-prototype status live in [INDEX](../specs/INDEX.md); original #879
+and implementation status live in [INDEX](../specs/INDEX.md); original #879
 acceptance is separate. No runtime or release result is asserted by this PR.
 
 ## Initial revision baseline and review response
@@ -152,3 +152,36 @@ verbatim excerpt, 12 unchecked parent criteria and 35 unchecked children, links 
 docs-only scope. The coordinator's final-delta check is a separate publication
 checkpoint; human technical/product review and implementation checks
 remain separate.
+
+## 13 December product alignment (documentation revision)
+
+Baseline: #1309 `89295b754d820770463a1110ddaab9fbedd716a3`, technically approved by
+Alexey in [review 6213480293](https://github.com/unicef/adt-studio/pull/1309#pullrequestreview-6213480293).
+Implementation #1313 remains `2fb978d8a0ae466abdc779503b69331585264fce`, approved in
+[review 6241668944](https://github.com/unicef/adt-studio/pull/1313#pullrequestreview-6241668944).
+Live develop was `01fbc374f4dbbedf998c4034d9caefa1cec93f9a`. These historical approvals
+and hosted test/Docker/i18n success do not certify this revision or future integration.
+
+Elias's [#1309 reply](https://github.com/unicef/adt-studio/pull/1309#issuecomment-7660519969)
+is conditional: formal approval follows matching edits. A2 now consumes #1204's
+manual thumbnail marker/no legacy status, both zero-work sentences/disabled Re-run,
+and confirmation before same-layout protected Save & Re-run. C1 and AC-27c/f/h/i
+match; AC IDs/unchecked status and original AC-1–16 are retained. Current AI reuse
+alone introduces no dialog or fresh generation. Legacy-blank eligibility/counts
+consume the producer contract without changing provenance, cache policy or ADR-024.
+The verbatim 6 December source remains unchanged; 12 December decisions are linked
+as superseding UI/Settings/release details. The producer's #1371 proposal is not
+copied into this branch.
+
+A7 records Alexey's accepted full-draft format and mandatory same release/no beta,
+with #1310 → #1312 → #1309 → #1313 and post-preservation develop merge (no rebase),
+content/diff verification, retarget, CI and reapproval. The narrow
+[plain Save / Save & leave question](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7662322709)
+remains for Elias; no answer or additional UI approval is inferred here.
+
+This PR remains docs only. No application tests, provider measurements, books or
+acceptance boxes are changed by the documentation revision. Its checks cover the
+committed diff, links, original contract/AC anchors, unchanged ADR and dated source.
+Revised implementation, actual code reviews and composed-head six-locale/browser
+checks remain separate evidence. In particular, a synthetic English 1440px fit
+has not resolved Elias's reported Re-render clipping.
