@@ -34,7 +34,8 @@ The [#1204 Storyboard rerun amendment](SPEC-0002-manual-edit-preservation.md#sto
 is separately **in-review**, as recorded in SPEC-0002's `amendments` front matter.
 Its GitHub PR remains draft and the amendment is unapproved.
 The original approved status/approvers do not approve this proposal. It records
-[Elias's A1–A4 decisions supplied by Kemal on 6 December](SPEC-0002-storyboard-product-decisions-2026-12-06.md),
+[Elias's A1–A4 decisions supplied by Kemal on 6 December](SPEC-0002-storyboard-product-decisions-2026-12-06.md)
+and [his 12 December decisions on where that status appears in Studio](SPEC-0002-storyboard-product-decisions-2026-12-12.md),
 with concrete proposed API/storage/delivery rules and unchecked SB-AC-1–12
 (including separately checkable children of 6/8/10). Alexey
 (@rechkunov) reviews the technical contract; Elias (@elasticsounds) gives amendment
