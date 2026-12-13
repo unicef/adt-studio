@@ -47,6 +47,7 @@ import { createConnectionStore, resolvePublishStateDir } from "./services/cloudf
 import { createCloudflareOAuthService } from "./services/cloudflare/oauth.js"
 import { createPublishRoutes } from "./routes/publications.js"
 import { createSetupRecommendationRoutes } from "./routes/setup-recommendation.js"
+import { createSetupChatRoutes } from "./routes/setup-chat.js"
 import { removeAbandonedAdtImports } from "./services/adt-import/marker.js"
 
 // Resolve paths relative to monorepo root (2 levels up from apps/api/)
@@ -140,6 +141,7 @@ app.route(
 )
 app.route("/api", createTaskRoutes(taskService))
 app.route("/api", createSetupRecommendationRoutes(booksDir, promptsDir, configPath))
+app.route("/api", createSetupChatRoutes(booksDir, promptsDir, configPath))
 app.route("/api", createPresetRoutes(configPath, booksDir))
 app.route("/api", createAdtPreviewRoutes(booksDir, webAssetsDir, configPath, promptsDir))
 app.route("/api", createSpeechConfigRoutes(configPath))

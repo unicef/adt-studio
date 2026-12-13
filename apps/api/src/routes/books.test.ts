@@ -271,6 +271,33 @@ describe("DELETE /books/:label", () => {
 })
 
 describe("GET /books/:label/config", () => {
+  it("AC-3: opening a book under Sol preserves saved selections, IDs, edits, versions and completions", async () => {
+    const label = "sol-upgrade"
+    createTestBook(label)
+    fs.writeFileSync(globalConfigPath, 'structure_types: {}\nrole_types: {}\ndefault_model: "openai:gpt-6.1-sol"\n')
+    const configPath = path.join(tmpDir, label, "config.yaml")
+    const savedConfig = 'default_model: "openai:gpt-5.4"\npage_sectioning:\n  model: "anthropic:claude-sonnet-4-6"\nagents:\n  model: "openai:gpt-5.5"\n'
+    fs.writeFileSync(configPath, savedConfig)
+    const seed = createBookStorage(label, tmpDir)
+    seed.putNodeData("page-sectioning", "pg001", { sections: [{ section_id: "pg001_s001", text: "Original" }] })
+    seed.putNodeData("page-sectioning", "pg001", { sections: [{ section_id: "pg001_s001", text: "User edit" }] })
+    seed.putNodeData("web-rendering", "pg001", { html: '<p data-id="pg001_s001">User edit</p>' })
+    seed.markStepCompleted("page-sectioning")
+    seed.markStepCompleted("web-rendering")
+    const snapshot = { versions: seed.getAllNodeVersions("page-sectioning", "pg001"), rendering: seed.getLatestNodeData("web-rendering", "pg001"), runs: seed.getStepRuns(), fingerprint: seed.getNodeVersionFingerprint() }
+    seed.close()
+    const routes = createBookRoutes(tmpDir, undefined, globalConfigPath)
+    expect((await routes.request(`/books/${label}`)).status).toBe(200)
+    const readConfig = await routes.request(`/books/${label}/config`)
+    expect(readConfig.status).toBe(200)
+    expect((await readConfig.json()).config).toMatchObject({ default_model: "openai:gpt-5.4", page_sectioning: { model: "anthropic:claude-sonnet-4-6" }, agents: { model: "openai:gpt-5.5" } })
+    const reloaded = createBookStorage(label, tmpDir)
+    try {
+      expect({ versions: reloaded.getAllNodeVersions("page-sectioning", "pg001"), rendering: reloaded.getLatestNodeData("web-rendering", "pg001"), runs: reloaded.getStepRuns(), fingerprint: reloaded.getNodeVersionFingerprint() }).toEqual(snapshot)
+      expect(fs.readFileSync(configPath, "utf8")).toBe(savedConfig)
+    } finally { reloaded.close() }
+  })
+
   it("returns empty config when no overrides exist", async () => {
     createTestBook("config-test")
     const app = createBookRoutes(tmpDir)
@@ -331,6 +358,18 @@ describe("PUT /books/:label/config", () => {
     expect((await cleared.json()).activeConfig).toMatchObject({ hasBookOverride: false, merged: { toc_generation: { max_retries: 3 } } })
     expect((await (await app.request("/books/receipt/debug/config")).json()).hasBookOverride).toBe(false)
     expect((await (await app.request("/books/receipt/config")).json()).config).toEqual({})
+  })
+
+  it("returns an effective config that follows the book's default LLM for shipped task pins", async () => {
+    createTestBook("pins")
+    fs.writeFileSync(globalConfigPath, 'structure_types: {}\nrole_types: {}\ndefault_model: "anthropic:claude-sonnet-4-5"\npage_sectioning:\n  model: "openai:gpt-6.1-sol"\n  reasoning_effort: medium\n')
+    const app = createBookRoutes(tmpDir, undefined, globalConfigPath)
+    const save = async (config: Record<string, unknown>) => (await app.request("/books/pins/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ config, includeEffectiveConfig: true }) })).json()
+    const onClaude = await save({ concurrency: 4 })
+    expect(onClaude.activeConfig.merged.page_sectioning.model).toBeUndefined()
+    expect(onClaude.activeConfig.merged.page_sectioning.reasoning_effort).toBeUndefined()
+    const onOpenAi = await save({ default_model: "openai:gpt-6-luna" })
+    expect(onOpenAi.activeConfig.merged.page_sectioning).toMatchObject({ model: "openai:gpt-6.1-sol", reasoning_effort: "medium" })
   })
 
   it("writes config overrides and returns them", async () => {
@@ -1209,6 +1248,7 @@ describe("GET /books/:label/step-status", () => {
     expect(body.error).toBeNull()
     expect(body.stepErrors).toBeNull()
     expect(body.stepMessages).toBeNull()
+    expect(body.stepWarnings).toBeNull()
   })
 
   it("returns queued stages from in-memory queue", async () => {
@@ -1391,6 +1431,133 @@ describe("GET /books/:label/step-status", () => {
     expect(body.stages.speech).toBe("running")
     expect(body.steps.tts).toBe("running")
     expect(body.stepMessages.tts).toBe("4/12 audio entries")
+  })
+
+  it("AC-25: returns a done step's typed warnings and their source, and none for a running step", async () => {
+    createTestBook("step-warning-test")
+    const warning = { kind: "pages-unchanged", pages: [{ pageId: "pg002", error: "HTTP 500" }] } as const
+    const storage = createBookStorage("step-warning-test", tmpDir)
+    try {
+      storage.markStepCompleted("image-segmentation", "Completed with 1 page(s) kept…", [warning])
+      storage.markStepCompleted("image-filtering")
+      storage.markStepStarted("image-cropping")
+    } finally {
+      storage.close()
+    }
+    const app = createStageRoutes(mockStageService(), mockEventBus, mockDecisions, tmpDir, "", "", globalConfigPath)
+
+    const body = await (await app.request("/books/step-warning-test/step-status")).json()
+    expect(body.stepWarnings).toEqual({ "image-segmentation": [warning] })
+    expect(body.stepWarningSources).toEqual({ "image-segmentation": "recorded", "image-filtering": "recorded" })
+    expect(body.stepWarningLegacyParts).toBeNull()
+  })
+
+  it("AC-27: a step completed by an older app reads as legacy, with only its skip message adapted", async () => {
+    createTestBook("legacy-step-test")
+    const storage = createBookStorage("legacy-step-test", tmpDir)
+    storage.markStepCompleted("image-filtering")
+    storage.markStepCompleted("glossary")
+    storage.close()
+    // develop's markStepCompleted (before SPEC-0021), as an older app runs it.
+    const db = openBookDb(path.join(tmpDir, "legacy-step-test", "legacy-step-test.db"))
+    try {
+      db.run(
+        `INSERT INTO step_runs (step, status, completed_at, message) VALUES (?, 'done', ?, ?)
+         ON CONFLICT (step) DO UPDATE SET status='done', completed_at=excluded.completed_at, message=excluded.message`,
+        ["image-filtering", "2026-11-20T00:00:00.000Z", "Completed — 2 page(s) skipped"],
+      )
+      db.run(
+        `INSERT INTO step_runs (step, status, completed_at) VALUES (?, 'done', ?)
+         ON CONFLICT (step) DO UPDATE SET status='done', completed_at=excluded.completed_at`,
+        ["glossary", "2026-11-20T00:00:00.000Z"],
+      )
+    } finally {
+      db.close()
+    }
+    const app = createStageRoutes(mockStageService(), mockEventBus, mockDecisions, tmpDir, "", "", globalConfigPath)
+
+    const body = await (await app.request("/books/legacy-step-test/step-status")).json()
+    expect(body.stepWarnings).toEqual({ "image-filtering": [{ kind: "pages-skipped", count: 2 }] })
+    expect(body.stepWarningSources).toMatchObject({ "image-filtering": "legacy", glossary: "legacy" })
+  })
+
+  it("AC-39: a book in which v0.11.0 completed page-sectioning with unreadable input shows the typed warning", async () => {
+    createTestBook("unreadable-upgrade")
+    createBookStorage("unreadable-upgrade", tmpDir).close()
+    const released = "SECTIONING_INPUT_UNREADABLE: pg004, pg007; total=2"
+    // v0.11.0's markStepCompleted and markStepSkipped statements, as that app runs them.
+    const db = openBookDb(path.join(tmpDir, "unreadable-upgrade", "unreadable-upgrade.db"))
+    try {
+      db.run(
+        `INSERT INTO step_runs (step, status, completed_at, message) VALUES (?, 'done', ?, ?)
+         ON CONFLICT (step) DO UPDATE SET status='done', completed_at=excluded.completed_at, message=excluded.message`,
+        ["page-sectioning", "2026-11-29T00:00:00.000Z", released],
+      )
+      db.run(
+        `INSERT INTO step_runs (step, status, completed_at, message) VALUES (?, 'skipped', ?, ?)
+         ON CONFLICT (step) DO UPDATE SET status='skipped', completed_at=excluded.completed_at, message=excluded.message`,
+        ["translation", "2026-11-29T00:00:00.000Z", released],
+      )
+    } finally {
+      db.close()
+    }
+    const app = createStageRoutes(mockStageService(), mockEventBus, mockDecisions, tmpDir, "", "", globalConfigPath)
+
+    const body = await (await app.request("/books/unreadable-upgrade/step-status")).json()
+    expect(body.stepWarnings).toEqual({
+      "page-sectioning": [{ kind: "sectioning-unreadable", pageIds: ["pg004", "pg007"], total: 2 }],
+    })
+    expect(body.stepWarningSources).toEqual({ "page-sectioning": "legacy" })
+    // A skipped row adapts to nothing and keeps its text.
+    expect(body.steps.translation).toBe("skipped")
+    expect(body.stepMessages.translation).toBe(released)
+  })
+
+  it("AC-39: a skipped page-sectioning row from v0.11.0 has no warnings and keeps its message", async () => {
+    createTestBook("unreadable-skipped")
+    createBookStorage("unreadable-skipped", tmpDir).close()
+    const released = "SECTIONING_INPUT_UNREADABLE: pg004, pg007; total=2"
+    const db = openBookDb(path.join(tmpDir, "unreadable-skipped", "unreadable-skipped.db"))
+    try {
+      db.run(
+        `INSERT INTO step_runs (step, status, completed_at, message) VALUES (?, 'skipped', ?, ?)
+         ON CONFLICT (step) DO UPDATE SET status='skipped', completed_at=excluded.completed_at, message=excluded.message`,
+        ["page-sectioning", "2026-11-29T00:00:00.000Z", released],
+      )
+    } finally {
+      db.close()
+    }
+    const app = createStageRoutes(mockStageService(), mockEventBus, mockDecisions, tmpDir, "", "", globalConfigPath)
+
+    const body = await (await app.request("/books/unreadable-skipped/step-status")).json()
+    expect(body.steps["page-sectioning"]).toBe("skipped")
+    expect(body.stepWarnings).toBeNull()
+    expect(body.stepWarningSources).toBeNull()
+    expect(body.stepMessages["page-sectioning"]).toBe(released)
+  })
+
+  it("AC-36: a step whose envelope counts legacy parts reads as mixed", async () => {
+    createTestBook("mixed-step-test")
+    const warning = { kind: "pages-unchanged", pages: [{ pageId: "pg002", error: "HTTP 500" }] } as const
+    createBookStorage("mixed-step-test", tmpDir).close()
+    const at = "2026-12-07T00:00:00.000Z"
+    const db = openBookDb(path.join(tmpDir, "mixed-step-test", "mixed-step-test.db"))
+    try {
+      for (const [step, items] of [["image-cropping", [warning]], ["image-filtering", []]] as const) {
+        db.run("INSERT INTO step_runs (step, status, completed_at, warnings) VALUES (?, 'done', ?, ?)", [
+          step, at, JSON.stringify({ completedAt: at, items, legacyParts: 1 }),
+        ])
+      }
+    } finally {
+      db.close()
+    }
+    const app = createStageRoutes(mockStageService(), mockEventBus, mockDecisions, tmpDir, "", "", globalConfigPath)
+
+    const body = await (await app.request("/books/mixed-step-test/step-status")).json()
+    expect(body.stepWarnings).toEqual({ "image-cropping": [warning] })
+    expect(body.stepWarningSources).toEqual({ "image-cropping": "mixed", "image-filtering": "mixed" })
+    // The number of parts an older version completed, for the popover line.
+    expect(body.stepWarningLegacyParts).toEqual({ "image-cropping": 1, "image-filtering": 1 })
   })
 
   it("shows active run range: running extract, queued storyboard", async () => {
@@ -1875,7 +2042,14 @@ describe("POST /books/preview-import", () => {
     expect(body.activityReview.items[0].previewHtml).toContain(
       "data:image/png;base64,iVBORw==",
     )
-    expect(body.agentGuide.activityPrompt).toContain("<activity_review_candidates_json>")
+    // #1155: each failed check's rule id comes with its message.
+    expect(body.activityReview.items[0].failedChecks).toHaveLength(body.activityReview.items[0].validationErrors.length)
+    // The compact page list replaces the pretty-printed JSON (#1185), and the
+    // assistant fixes the failed checks as well as classifying.
+    expect(body.agentGuide.activityPrompt).toContain("<activity_pages>")
+    expect(body.agentGuide.activityPrompt).not.toContain("<activity_review_candidates_json>")
+    expect(body.agentGuide.activityPrompt).toContain("make the markup change each failed check describes")
+    expect(body.agentGuide.activityPrompt).toContain("keep its type")
     expect(body.agentGuide.activityPrompt).toContain("pg001_sec001")
     expect(body.agentGuide.activityPrompt).toContain("data-adt-non-activity")
     // Classifying is a move between the two lists. Saying only "update" let an

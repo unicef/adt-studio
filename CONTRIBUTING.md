@@ -67,7 +67,7 @@ pnpm --filter @adt/studio extract
 ```
 
 …and commit the updated `.po` catalogs alongside the code. Every string must be wrapped
-in a Lingui macro and translated to all five locales (`en`, `pt-BR`, `es`, `fr`, `sq`).
+in a Lingui macro and translated to all six locales (`en`, `pt-BR`, `es`, `fr`, `sq`, `uk`).
 CI enforces both. See the i18n section of [AGENTS.md](AGENTS.md).
 
 ## 5. Fill in the PR template honestly

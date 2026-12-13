@@ -38,6 +38,10 @@ interface Held {
   createdAt: number
   /** sha256 of the PDF it was made from: it is saved only into a book made from that same PDF. */
   pdfHash: string
+  chatQuestions?: number
+  chatCalls?: number
+  /** Calls the questions still running may yet make. */
+  chatReserved?: number
 }
 
 /** The largest PDF read here (the same cap as a project ZIP import). */
@@ -141,6 +145,72 @@ export function attachSetupRecommendation(
   return "attached"
 }
 
+/** Calls logged here are saved into the book's LLM log with the rest. Null when the id is unknown or expired. */
+export function heldRecommendation(id: string): HeldRecommendation | null {
+  prune()
+  const h = held.get(id)
+  return h
+    ? {
+        recommendation: h.recommendation,
+        questions: () => h.chatQuestions ?? 0,
+        calls: () => h.chatCalls ?? 0,
+        startQuestion: (limits) => {
+          const reserved = h.chatReserved ?? 0
+          if ((h.chatQuestions ?? 0) >= limits.questions || (h.chatCalls ?? 0) + reserved + limits.callsPerQuestion > limits.calls) return null
+          h.chatQuestions = (h.chatQuestions ?? 0) + 1
+          h.chatReserved = reserved + limits.callsPerQuestion
+          let left = limits.callsPerQuestion
+          const spend = () => {
+            h.chatCalls = (h.chatCalls ?? 0) + 1
+            if (left > 0) {
+              left--
+              h.chatReserved = (h.chatReserved ?? 0) - 1
+            }
+          }
+          let ended = false
+          return {
+            log: (entry) => {
+              h.llmLog.push(entry)
+              if (!entry.cacheHit) spend()
+            },
+            end: (outcome) => {
+              if (ended) return
+              ended = true
+              h.chatReserved = (h.chatReserved ?? 0) - left
+              left = 0
+              if (outcome !== "answered") h.chatQuestions = Math.max(0, (h.chatQuestions ?? 0) - 1)
+            },
+          }
+        },
+      }
+    : null
+}
+
+export interface HeldRecommendation {
+  recommendation: SetupRecommendation
+  questions: () => number
+  calls: () => number
+  /**
+   * Takes a question and holds the most calls it can make in one step, so questions sent at once
+   * can't pass either limit. Null when one would be passed.
+   */
+  startQuestion: (limits: { questions: number; calls: number; callsPerQuestion: number }) => HeldQuestion | null
+}
+
+export interface HeldQuestion {
+  log: (entry: LlmLogEntry) => void
+  /** A failed or cancelled question is given back; the calls it made stay counted. */
+  end: (outcome: "answered" | "failed" | "cancelled") => void
+}
+
+export function holdRecommendationForTest(recommendation: SetupRecommendation): void {
+  held.set(recommendation.id, { recommendation, llmLog: [], images: new Map(), createdAt: Date.now(), pdfHash: "" })
+}
+
+export function setupCacheDir(booksDir: string): string {
+  return path.join(path.resolve(booksDir), ".cache", "setup-recommender")
+}
+
 export function createSetupRecommendationRoutes(booksDir: string, promptsDir: string, configPath?: string): Hono {
   const app = new Hono()
 
@@ -165,7 +235,7 @@ export function createSetupRecommendationRoutes(booksDir: string, promptsDir: st
     const images = new Map<string, Uint8Array>()
     // No book yet, so no book prompts: the global prompts/setup_recommender_*.liquid.
     const promptEngine = createPromptEngine([promptsDir], { basePromptModelId: config.base_prompt_model })
-    const cacheDir = path.join(path.resolve(booksDir), ".cache", "setup-recommender")
+    const cacheDir = setupCacheDir(booksDir)
     if (Date.now() - cachePrunedAt > SETUP_CACHE_PRUNE_EVERY_MS) {
       cachePrunedAt = Date.now()
       pruneSetupCache(cacheDir)

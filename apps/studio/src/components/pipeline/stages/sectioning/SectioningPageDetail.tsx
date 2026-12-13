@@ -279,7 +279,7 @@ function SectioningPageSession({
     // Local edits never add or remove sections — that only happens through the
     // server-side structural ops, which reset the pending map.
     includeAddRemove: false,
-    noun: { one: t`section`, other: t`sections` },
+    noun: "section",
   })
 
   useFloatingSave({

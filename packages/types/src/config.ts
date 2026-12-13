@@ -7,9 +7,10 @@ import { CoreTtsConfig } from "./core-tts.js"
 import { ReviewerValidationConfig } from "./reviewer-validation-config.js"
 import { TranslationEvaluationConfig } from "./translation-evaluation.js"
 import { REFLOWABLE_FONT_SETTINGS } from "./reflowable-fonts.js"
+import { ReasoningEffort } from "./llm-inference.js"
 
 export const DEFAULT_LLM_MAX_RETRIES = 5
-export const DEFAULT_LLM_MODEL_ID = "openai:gpt-5.4"
+export const DEFAULT_LLM_MODEL_ID = "openai:gpt-6.1-sol"
 export const DEFAULT_IMAGE_GENERATION_MODEL_ID = "openai:gpt-image-2.6-flare"
 export const DEFAULT_OPENAI_TTS_MODEL_ID = "gpt-4o-mini-tts"
 export const DEFAULT_ELEVENLABS_TTS_MODEL_ID = "eleven_multilingual_v2"
@@ -126,6 +127,12 @@ export const DefaultModelConfig = z.object({
 })
 export type DefaultModelConfig = z.infer<typeof DefaultModelConfig>
 
+/** null: the Add Book assistant uses the default model. */
+export const SetupAssistantModelConfig = z.object({
+  model: LLMModelId.nullable(),
+})
+export type SetupAssistantModelConfig = z.infer<typeof SetupAssistantModelConfig>
+
 export const SpecializedModelDefaultsConfig = z.object({
   imageGeneration: LLMModelId,
   speechGeneration: SpeechGenerationModelId,
@@ -145,6 +152,7 @@ export const StepConfig = z.object({
   max_retries: z.number().int().min(0).optional(),
   timeout: z.number().int().min(1).optional(),
   temperature: z.number().min(0).max(2).optional(),
+  reasoning_effort: ReasoningEffort.optional(),
 })
 export type StepConfig = z.infer<typeof StepConfig>
 
@@ -197,6 +205,7 @@ export const VisualRefinementStrategyConfig = z.object({
   prompt: z.string().optional(),
   timeout: z.number().int().min(1).optional(),
   temperature: z.number().min(0).max(2).optional(),
+  reasoning_effort: ReasoningEffort.optional(),
 })
 export type VisualRefinementStrategyConfig = z.infer<typeof VisualRefinementStrategyConfig>
 
@@ -211,6 +220,7 @@ export const RenderStrategyConfig = z
         max_retries: z.number().int().min(0).optional(),
         timeout: z.number().int().min(1).optional(),
         temperature: z.number().min(0).max(2).optional(),
+        reasoning_effort: ReasoningEffort.optional(),
         // activity render type — answer generation prompt
         answer_prompt: z.string().optional(),
         // template render type
@@ -280,8 +290,10 @@ export type AgentsConfig = z.infer<typeof AgentsConfig>
 export const AppConfig = z
   .object({
     default_model: LLMModelId.optional(),
+    default_reasoning_effort: ReasoningEffort.optional(),
     default_image_generation_model: LLMModelId.optional(),
     default_speech_generation_model: SpeechGenerationModelId.optional(),
+    setup_assistant_model: LLMModelId.optional(),
     /** Model the base (un-suffixed) prompt templates target. Defaults to
      *  DEFAULT_BASE_PROMPT_MODEL_ID. Steps on this model skip variant lookup. */
     base_prompt_model: LLMModelId.optional(),
@@ -313,6 +325,8 @@ export const AppConfig = z
       .optional(),
     image_filters: ImageFilters.optional(),
     font_assignment: StepConfig.optional(),
+    styleguide_generation: StepConfig.optional(),
+    visual_review: StepConfig.optional(),
     image_meaningfulness: StepConfig.optional(),
     glossary: StepConfig.optional(),
     toc_generation: StepConfig.optional(),
