@@ -26,7 +26,7 @@ let dom: JSDOM;
 let root: Root;
 let store: ReturnType<typeof createStore>;
 let reportIntersection: IntersectionObserverCallback;
-let observedButton: Element;
+let observedTarget: Element;
 let disconnect: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
@@ -44,7 +44,7 @@ beforeEach(() => {
       reportIntersection = callback;
     }
     observe(element: Element) {
-      observedButton = element;
+      observedTarget = element;
     }
     disconnect = disconnect;
   });
@@ -144,8 +144,12 @@ it("removes the floating dock reservation when resizing to mobile", () => {
 });
 
 function reportButtonPosition(top: number, isIntersecting: boolean) {
+  document.querySelector("main button")!.getBoundingClientRect = () => ({
+    top,
+    bottom: top + 50,
+  } as DOMRect);
   act(() => reportIntersection([{
-    target: observedButton,
+    target: observedTarget,
     isIntersecting,
     boundingClientRect: { top },
     rootBounds: { bottom: 640 },
@@ -154,7 +158,7 @@ function reportButtonPosition(top: number, isIntersecting: boolean) {
 
 it("shows an icon-only shortcut on the right only while Submit is below the viewport", () => {
   renderDock();
-  expect(observedButton).toBe(document.querySelector("main button"));
+  expect(observedTarget).toBe(document.querySelector("main")!.lastElementChild);
   reportButtonPosition(900, false);
   const shortcut = document.querySelector<HTMLButtonElement>("#nav-container button")!;
   expect(shortcut.getAttribute("aria-label")).toBe("Go to activity controls");
@@ -165,6 +169,28 @@ it("shows an icon-only shortcut on the right only while Submit is below the view
   expect(document.querySelector("#nav-container button")).toBeNull();
   reportButtonPosition(-100, false);
   expect(document.querySelector("#nav-container button")).toBeNull();
+});
+
+it.each(["window", "nested"])("shows the shortcut again on %s scroll without another intersection notification", (source) => {
+  renderDock();
+  reportButtonPosition(900, false);
+  reportButtonPosition(500, true);
+  expect(document.querySelector("#nav-container button")).toBeNull();
+  document.querySelector("main button")!.getBoundingClientRect = () => ({
+    top: 900,
+    bottom: 950,
+  } as DOMRect);
+  const scrollTarget = source === "window" ? window : document.querySelector("main")!;
+  act(() => scrollTarget.dispatchEvent(new dom.window.Event("scroll")));
+  expect(document.querySelector("#nav-container button")).not.toBeNull();
+  reportButtonPosition(500, true);
+  expect(document.querySelector("#nav-container button")).toBeNull();
+  document.querySelector("main button")!.getBoundingClientRect = () => ({
+    top: 900,
+    bottom: 950,
+  } as DOMRect);
+  act(() => scrollTarget.dispatchEvent(new dom.window.Event("scroll")));
+  expect(document.querySelector("#nav-container button")).not.toBeNull();
 });
 
 it.each([true, false])("scrolls to the activity controls without submitting (enabled: %s)", (enabled) => {
@@ -181,12 +207,26 @@ it.each([true, false])("scrolls to the activity controls without submitting (ena
   expect(validate).not.toHaveBeenCalled();
 });
 
-it("disconnects the old observer and watches the new Submit after soft navigation", () => {
+it("disconnects the old observer and watches the new controls after soft navigation", () => {
   renderDock();
-  const previousButton = observedButton;
+  const previousTarget = observedTarget;
   document.querySelector("main")!.replaceWith(document.createElement("main"));
   act(() => store.set(pageEpochAtom, 1));
   expect(disconnect).toHaveBeenCalledOnce();
-  expect(observedButton).not.toBe(previousButton);
-  expect(observedButton).toBe(document.querySelector("main button"));
+  expect(observedTarget).not.toBe(previousTarget);
+  expect(observedTarget).toBe(document.querySelector("main")!.lastElementChild);
+});
+
+it("updates the shortcut when the visual viewport changes with the on-screen keyboard", () => {
+  const viewport = Object.assign(new dom.window.EventTarget(), { height: 640, offsetTop: 0 });
+  Object.defineProperty(window, "visualViewport", { value: viewport, configurable: true });
+  renderDock();
+  reportButtonPosition(500, true);
+  expect(document.querySelector("#nav-container button")).toBeNull();
+  viewport.height = 280;
+  act(() => viewport.dispatchEvent(new dom.window.Event("resize")));
+  expect(document.querySelector("#nav-container button")).not.toBeNull();
+  viewport.offsetTop = 300;
+  act(() => viewport.dispatchEvent(new dom.window.Event("scroll")));
+  expect(document.querySelector("#nav-container button")).toBeNull();
 });

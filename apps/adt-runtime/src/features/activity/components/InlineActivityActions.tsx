@@ -17,17 +17,29 @@ export function InlineActivityActions() {
   const main = document.querySelector("main");
 
   useEffect(() => {
-    const button = actionsRef.current?.querySelector("button");
-    if (!button || !submitVisible) return;
+    const actions = actionsRef.current;
+    if (!actions || !submitVisible) return;
 
-    const observer = new IntersectionObserver(([entry]) => {
-      setBelowViewport(
-        !entry.isIntersecting &&
-        entry.boundingClientRect.top >= (entry.rootBounds?.bottom ?? window.innerHeight),
-      );
-    });
-    observer.observe(button);
-    return () => observer.disconnect();
+    const viewport = window.visualViewport;
+    const update = () => {
+      const button = actions.querySelector("button");
+      const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
+      setBelowViewport(!!button && button.getBoundingClientRect().top >= bottom);
+    };
+    const observer = new IntersectionObserver(update);
+    observer.observe(actions);
+    window.addEventListener("scroll", update, { capture: true, passive: true });
+    window.addEventListener("resize", update);
+    viewport?.addEventListener("scroll", update, { passive: true });
+    viewport?.addEventListener("resize", update);
+    update();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", update, true);
+      window.removeEventListener("resize", update);
+      viewport?.removeEventListener("scroll", update);
+      viewport?.removeEventListener("resize", update);
+    };
   }, [main, pageEpoch, submitVisible]);
 
   if (!main || !submitVisible) return null;
