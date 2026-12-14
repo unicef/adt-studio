@@ -1595,7 +1595,10 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   `counts.warning + counts.critical > 0` or `summary.coverage` is `"partial"` (AC-32):
   `prac_math_vol2` produces none and a plain green
   pill; cuaderno4 produces the amber "Completed with a warning" pill whose popover carries the
-  translated counts.
+  translated counts. The step warning's `warning` and `critical` count problems, not
+  findings: findings of one kind, severity and recommendation are one problem, as the panel
+  shows them in one row (2026-12-14 manual test: "64 issues" for two rows read as alarming).
+  `summary.counts` still counts findings.
 - [ ] AC-12: `GET /books/:label/source-assessment` returns the latest version, returns
   `{ version: null, assessment: null, freshness: null }` for a book without one, and
   `PageSummary.sourceFindings` equals the node's per-page rollup; after the spreads re-apply
