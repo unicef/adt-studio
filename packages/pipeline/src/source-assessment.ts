@@ -66,8 +66,8 @@ export const SOURCE_THRESHOLDS = {
   overlayInsideShare: 0.8,
   /** An overlay has at most this share of the area of the raster it lies on. */
   overlayMaxAreaShare: 0.5,
-  /** A body thinner than this many points is a strip (a print colour bar or gradient band), and no picture is split on it. */
-  overlayMinBodyPoints: 20,
+  /** A raster, or a group of tiles, thinner than this many points is a strip (a print colour bar or gradient band): decoration, not a split picture. */
+  stripPoints: 20,
   /** Edges at most this many points apart abut. */
   tileGapPoints: 1,
   /** Two rasters within this share of each other's pixels per inch have one resolution. */
@@ -700,7 +700,7 @@ const rasterOverlaySplit = pairwiseRule("raster-overlay-split", (page) => {
     // A raster that covers the page is a plate: whole-page-figure reports it.
     if (pageArea > 0 && clippedArea(body.bounds, page) / pageArea >= SOURCE_THRESHOLDS.wholePageRasterShare) continue
     // A strip (a print colour bar or gradient band) is decoration: what lies inside it is more decoration.
-    if (Math.min(body.bounds.width, body.bounds.height) < SOURCE_THRESHOLDS.overlayMinBodyPoints) continue
+    if (isStrip(body.bounds)) continue
     for (const overlay of rasters) {
       if (overlay === body) continue
       if (area(overlay.bounds) > SOURCE_THRESHOLDS.overlayMaxAreaShare * area(body.bounds)) continue
@@ -717,6 +717,11 @@ const rasterOverlaySplit = pairwiseRule("raster-overlay-split", (page) => {
   return { severity: hidden > 0 ? "critical" : "warning", params: { pairs: pairs.length, hidden }, evidence }
 })
 
+/** Whether a box is thinner than a picture on its shorter side. */
+function isStrip(box: { width: number; height: number }): boolean {
+  return Math.min(box.width, box.height) < SOURCE_THRESHOLDS.stripPoints
+}
+
 /** Two rasters of one resolution that share a whole edge, at most a gap apart. */
 function abut(a: PlacedRaster, b: PlacedRaster): boolean {
   if (!samePpi(placedPpi(a), placedPpi(b))) return false
@@ -729,12 +734,18 @@ function abut(a: PlacedRaster, b: PlacedRaster): boolean {
   return sideBySide || stacked
 }
 
-/** Whether the tiles fill their bounding box, but for the gaps between them. */
-function unionIsRectangle(tiles: PlacedRaster[]): boolean {
+/** The box around the tiles. */
+function tilesBox(tiles: PlacedRaster[]): { width: number; height: number } {
   const left = Math.min(...tiles.map((tile) => tile.bounds.x))
   const top = Math.min(...tiles.map((tile) => tile.bounds.y))
   const width = Math.max(...tiles.map((tile) => tile.bounds.x + tile.bounds.width)) - left
   const height = Math.max(...tiles.map((tile) => tile.bounds.y + tile.bounds.height)) - top
+  return { width, height }
+}
+
+/** Whether the tiles fill their bounding box, but for the gaps between them. */
+function unionIsRectangle(tiles: PlacedRaster[]): boolean {
+  const { width, height } = tilesBox(tiles)
   const covered = tiles.reduce((sum, tile) => sum + area(tile.bounds), 0)
   // Every seam between two tiles may be a gap, or an overlap, as long as the box's longer side.
   const slack = SOURCE_THRESHOLDS.tileGapPoints * Math.max(width, height) * (tiles.length - 1)
@@ -754,7 +765,8 @@ const rasterTiles = pairwiseRule("raster-tiles", (page) => {
   }
   const members = new Map<number, PlacedRaster[]>()
   rasters.forEach((raster, index) => members.set(groupOf(index), [...(members.get(groupOf(index)) ?? []), raster]))
-  const tiled = [...members.values()].filter((tiles) => tiles.length >= 2 && unionIsRectangle(tiles))
+  // Tiles that together are a strip are a print colour bar or gradient band, not a picture.
+  const tiled = [...members.values()].filter((tiles) => tiles.length >= 2 && unionIsRectangle(tiles) && !isStrip(tilesBox(tiles)))
   if (tiled.length === 0) return null
   const tiles = tiled.flat()
   return { severity: "warning", params: { tiles: tiles.length, groups: tiled.length }, evidence: tiles.map((tile) => ({ imageId: tile.imageId })) }

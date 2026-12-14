@@ -625,6 +625,25 @@ describe("assessSource: figure-geometry rules", () => {
     })
   })
 
+  it("skips tiles that together are a strip thinner than 20 points, but not a picture cut into thin bands", () => {
+    const tiles = (images: AssessmentImage[]) => finding(assessSource(input([page(1, { images })])), "raster-tiles")
+    const row = (height: number) => [1, 2, 3].map((n) => placed(`pg001_im00${n}`, 100 * n, 100, 100, height))
+
+    // A print colour bar or gradient band, drawn as abutting pieces, is decoration.
+    expect(tiles(row(12))).toBeUndefined()
+    expect(tiles(row(19.9))).toBeUndefined()
+    // A band turned on its side is a strip too.
+    expect(tiles([1, 2, 3].map((n) => placed(`pg001_im00${n}`, 100, 100 * n, 12, 100)))).toBeUndefined()
+    // From 20 points the tiles are a picture, and they are reported as before.
+    expect(tiles(row(20))).toMatchObject({ params: { tiles: 3, groups: 1 } })
+    // A picture cut into thin bands is no strip: each band is thin, but together they are not.
+    const bands = [1, 2, 3, 4, 5, 6].map((n) => placed(`pg001_im00${n}`, 100, 100 + 10 * n, 300, 10))
+    expect(tiles(bands)).toMatchObject({ params: { tiles: 6, groups: 1 } })
+    // A strip next to a tiled picture: only the picture is reported.
+    const strip = [7, 8].map((n) => placed(`pg001_im00${n}`, 100 * (n - 6), 600, 100, 12))
+    expect(tiles([...bands, ...strip])).toMatchObject({ params: { tiles: 6, groups: 1 } })
+  })
+
   it("AC-4: reports figure-render-holes for a vector group over excluded rasters", () => {
     const FIGURE = "pg012_im012"
     const holes = (overrides: Partial<PageAssessmentInput>, mode: "off" | "auto" | "all" = "auto") =>
