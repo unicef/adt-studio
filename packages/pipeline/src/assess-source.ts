@@ -11,6 +11,7 @@ import {
   BookBusyError, createBookStorage, ExtractionAdmissionError, isImportedAdtProject, recoverSectioningTransition, resolveBookPaths, withBookWriter,
 } from "@adt/storage"
 import { shellWord } from "./extract-report.js"
+import { sourceProblemCounts } from "./source-assessment.js"
 import { reassessSourceBook, SourceAssessmentNotApplicableError, type WrittenSourceAssessment } from "./source-reassess.js"
 
 /**
@@ -70,10 +71,10 @@ export function runAssessSource(args: string[], write: (text: string) => void): 
   }
 
   const { summary, trigger } = written.assessment
-  const { counts } = summary
+  const problems = sourceProblemCounts(written.assessment.findings)
   const partial = summary.coverage === "partial" ? ` · Not fully assessed on ${summary.incompletePages} page(s)` : ""
   write(
-    `${label}: wrote source assessment version ${written.version} (${trigger}) · readiness ${summary.readiness} · ${counts.critical} critical, ${counts.warning} warning, ${counts.info} info${partial}\n`
+    `${label}: wrote source assessment version ${written.version} (${trigger}) · readiness ${summary.readiness} · problems: ${problems.critical} critical, ${problems.warning} warning, ${problems.info} info${partial}\n`
     + `Run \`pnpm pipeline extract-report ${shellWord(root)} --label ${label}\` for the findings.\n`,
   )
   return 0

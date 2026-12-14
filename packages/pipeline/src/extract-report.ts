@@ -18,7 +18,7 @@ import { estimateCost, type LlmLogEntry, type LlmLogImagePlaceholder } from "@ad
 import { MIN_TEXT_LAYER_CHARS, SCHEMA_VERSION, STAGE_BY_NAME, ImageClassificationOutput, SourceAssessment, type TextProfile } from "@adt/types"
 import { loadBookConfigReadOnly } from "./config.js"
 import { inspectBookFile, listBookLabels, type SchemaStatus } from "./book-inspection.js"
-import { nonWhitespaceChars, pageEvidenceHashes, SOURCE_RULES_VERSION, sourceAssessmentFreshness, type SourceAssessmentFreshness } from "./source-assessment.js"
+import { nonWhitespaceChars, pageEvidenceHashes, SOURCE_RULES_VERSION, sourceAssessmentFreshness, sourceProblemCounts, type SourceAssessmentFreshness } from "./source-assessment.js"
 import { formatSourceFindings, formatSourceIncomplete } from "./source-assessment-text.js"
 
 type BookDb = ReturnType<typeof openBookDbReadOnly>
@@ -470,8 +470,9 @@ function formatSourceSection(report: ExtractReport): string[] {
   if (!assessment) return [`  source: not assessed; the text profile is computed from the pages. Run \`${assess}\` to assess it.`]
   if (freshness !== "current") return [`  source: The pages changed after this assessment (version ${version}, ${assessment.generatedAt}); run \`${assess}\``]
   const { summary } = assessment
-  const { counts } = summary
-  let head = `  source: version ${version} (${assessment.trigger}, ${assessment.generatedAt}) · readiness ${summary.readiness} · ${counts.critical} critical, ${counts.warning} warning, ${counts.info} info · ${summary.pagesWithFindings} of ${summary.pageCount} pages with findings`
+  // Problems, as Studio counts them (one per kind, severity and recommendation); the lines below list them.
+  const problems = sourceProblemCounts(assessment.findings)
+  let head = `  source: version ${version} (${assessment.trigger}, ${assessment.generatedAt}) · readiness ${summary.readiness} · problems: ${problems.critical} critical, ${problems.warning} warning, ${problems.info} info · ${summary.pagesWithFindings} of ${summary.pageCount} pages with findings`
   if (assessment.rulesVersion < SOURCE_RULES_VERSION) head += ` · assessed with older rules (${assessment.rulesVersion}; now ${SOURCE_RULES_VERSION}); run \`${assess}\``
   const lines = [head]
   if (summary.coverage === "partial") lines.push(`  source: ${formatSourceIncomplete(summary)}`)

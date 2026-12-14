@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { configHash, createBookStorage, openBookDb, SECTIONING_JOURNAL, type Storage } from "@adt/storage"
 import type { LlmLogEntry } from "@adt/llm"
 import { SCHEMA_VERSION, SourceAssessment, type SourcePageSignals } from "@adt/types"
-import { assessSource, pageInputsFromStorage, SOURCE_RULES_VERSION, withEvidenceHashes } from "../source-assessment.js"
+import { assessSource, pageInputsFromStorage, SOURCE_RULES_VERSION, sourceProblemCounts, withEvidenceHashes } from "../source-assessment.js"
 import { diffExtractReports, extractReportCsv, formatExtractReport, formatExtractReportDiff, hasExtractFindings, reportExtract, reportExtracts, runExtractReport } from "../extract-report.js"
 
 let root: string
@@ -375,7 +375,9 @@ describe("the source section (SPEC-0021 PR 6)", () => {
     // The text profile is the node's, not a second computation.
     expect(report.pages.textProfile).toBe(assessment.summary.textProfile)
     const text = formatExtractReport(report)
-    expect(text).toContain(`  source: version 1 (extract, 2026-12-11T10:00:00.000Z) · readiness ${assessment.summary.readiness} · ${counts.critical} critical, ${counts.warning} warning, ${counts.info} info · ${assessment.summary.pagesWithFindings} of 3 pages with findings`)
+    // Problems, as Studio counts them: one per kind, severity and recommendation, however many pages it is on.
+    const problems = sourceProblemCounts(assessment.findings)
+    expect(text).toContain(`  source: version 1 (extract, 2026-12-11T10:00:00.000Z) · readiness ${assessment.summary.readiness} · problems: ${problems.critical} critical, ${problems.warning} warning, ${problems.info} info · ${assessment.summary.pagesWithFindings} of 3 pages with findings`)
     for (const finding of assessment.findings.filter((candidate) => candidate.severity !== "info")) {
       expect(text).toMatch(new RegExp(`\\n  ! source ${finding.severity} ${finding.kind}[ :]`))
     }

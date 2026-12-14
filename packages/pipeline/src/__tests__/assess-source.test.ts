@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { ADT_IMPORT_CURRENT_FILE, configHash, createBookStorage, ExtractionAdmissionError, readConfigText, SECTIONING_JOURNAL, type Storage } from "@adt/storage"
 import { SourceAssessment } from "@adt/types"
 import { runAssessSource } from "../assess-source.js"
+import { sourceProblemCounts } from "../source-assessment.js"
 import { reassessSourceBook, SourceAssessmentNotApplicableError } from "../source-reassess.js"
 
 const TEXT = "A page whose text layer is long enough to count as one."
@@ -49,8 +50,8 @@ describe("pnpm pipeline assess-source (SPEC-0021 PR 6)", () => {
     expect(first.code).toBe(0)
     const [v1] = versions("book")
     expect(v1).toMatchObject({ trigger: "reassess", summary: { pageCount: 2 } })
-    const { counts } = v1.summary
-    expect(first.out).toContain(`book: wrote source assessment version 1 (reassess) · readiness ${v1.summary.readiness} · ${counts.critical} critical, ${counts.warning} warning, ${counts.info} info`)
+    const problems = sourceProblemCounts(v1.findings)
+    expect(first.out).toContain(`book: wrote source assessment version 1 (reassess) · readiness ${v1.summary.readiness} · problems: ${problems.critical} critical, ${problems.warning} warning, ${problems.info} info`)
     // Assessed without signals: the line says so, as extract-report does.
     expect(first.out).toContain(` · Not fully assessed on ${v1.summary.incompletePages} page(s)`)
     expect(first.out).toContain(`Run \`pnpm pipeline extract-report ${root} --label book\` for the findings.`)
