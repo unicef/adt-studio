@@ -88,7 +88,8 @@ export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string;
 
   const handleRun = () => {
     if (gate.blocked || status.isRunning || resolvingStoredState) return
-    const fromStage = resolveSectioningStartStage(extractCovered, hasAssembledPages)
+    // As develop: any extracted page means Sectioning runs on it (starting at Extract is refused with 409).
+    const fromStage = resolveSectioningStartStage(extractCovered, hasExtractedPages)
     void queueRun({ fromStage, toStage: "sectioning", apiKey })
   }
 

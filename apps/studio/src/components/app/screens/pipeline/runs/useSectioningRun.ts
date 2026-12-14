@@ -20,7 +20,7 @@ export function useSectioningRun(label: string): SectioningRun {
   const { stageState } = useBookRun()
   const queueRun = useConsentedQueueRun()
   const { data: pages, isLoading: pagesLoading } = usePages(label)
-  const { data: splitStatus, isLoading: splitStatusLoading } = useSplitStatus(label)
+  const { isLoading: splitStatusLoading } = useSplitStatus(label)
 
   const sectioningState = stageState("sectioning")
   const extractState = stageState("extract")
@@ -29,7 +29,6 @@ export function useSectioningRun(label: string): SectioningRun {
     extractState === "done" || extractState === "running" || extractState === "queued"
   const hasExtractedPages = (pages?.length ?? 0) > 0
   const isInterrupted = sectioningState === "idle" && (pages?.some((page) => page.sectionCount > 0) ?? false)
-  const hasAssembledPages = hasExtractedPages && splitStatus?.hasMergeActivity === true
   const resolvingStoredState =
     !extractCovered && (pagesLoading || (hasExtractedPages && splitStatusLoading))
   const canRun = hasProvider && !isRunning && !resolvingStoredState
@@ -37,11 +36,13 @@ export function useSectioningRun(label: string): SectioningRun {
   const run = useCallback(() => {
     if (!canRun) return
     void queueRun({
-      fromStage: resolveSectioningStartStage(extractCovered, hasAssembledPages),
+      // As develop: any extracted page means Sectioning runs on it. Starting at Extract would re-extract a
+      // book with pages, which the server refuses (409).
+      fromStage: resolveSectioningStartStage(extractCovered, hasExtractedPages),
       toStage: "sectioning",
       apiKey,
     })
-  }, [canRun, queueRun, extractCovered, hasAssembledPages, apiKey])
+  }, [canRun, queueRun, extractCovered, hasExtractedPages, apiKey])
 
   return { run, canRun, hasProvider, isRunning, isInterrupted }
 }

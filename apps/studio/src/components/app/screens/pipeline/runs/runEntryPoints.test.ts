@@ -67,6 +67,13 @@ describe("new pipeline run entry points", () => {
     expect(bare).toEqual([])
   })
 
+  it("starts Sectioning at Sectioning whenever the book has pages, as develop does (not only assembled ones)", () => {
+    const wrong = files
+      .filter((file) => /resolveSectioningStartStage\(\s*\w+\s*,\s*(?!hasExtractedPages\b)\w+/.test(file.text))
+      .map((file) => file.path)
+    expect(wrong).toEqual([])
+  })
+
   it("mounts the consent gate around every pipeline screen", () => {
     const route = files.find((file) => file.path === "routes/_app.pipeline.$label.tsx")
     expect(route?.text).toMatch(/<ProtectedRunConsentProvider[\s\S]*<Outlet \/>[\s\S]*<\/ProtectedRunConsentProvider>/)
