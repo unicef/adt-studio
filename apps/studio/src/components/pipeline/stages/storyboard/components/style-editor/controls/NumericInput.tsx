@@ -63,10 +63,9 @@ export function NumericInput({
       return
     }
     const n = parseFloat(trimmed)
-    if (!Number.isFinite(n)) {
-      setDraft(String(value))
-      return
-    }
+    // A lone minus sign is a valid draft while typing. Blur already
+    // restores the committed value if the number is still incomplete.
+    if (!Number.isFinite(n)) return
     if (n !== value) onCommit(n)
   }
 

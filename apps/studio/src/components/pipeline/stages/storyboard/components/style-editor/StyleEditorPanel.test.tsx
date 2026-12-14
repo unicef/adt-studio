@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { StyleEditorPanel } from "./StyleEditorPanel"
 
 vi.mock("@lingui/react/macro", () => ({
@@ -142,7 +142,25 @@ describe("StyleEditorPanel exact rotation (#891)", () => {
     const view = render(panel(original))
     const angle = () => screen.getByRole("textbox", { name: "Rotate" }) as HTMLInputElement
     expect(angle().value).toBe("45")
-    fireEvent.change(angle(), { target: { value: "-2.5" } })
+    vi.useFakeTimers()
+    try {
+      fireEvent.focus(angle())
+      fireEvent.change(angle(), { target: { value: "-" } })
+      act(() => { vi.advanceTimersByTime(500) })
+      expect(angle().value).toBe("-")
+      expect(onClassesChange).not.toHaveBeenCalled()
+      fireEvent.blur(angle())
+      expect(angle().value).toBe("45")
+
+      fireEvent.focus(angle())
+      for (const value of ["-", "-2", "-2.", "-2.5"]) {
+        fireEvent.change(angle(), { target: { value } })
+        act(() => { vi.advanceTimersByTime(500) })
+        expect(angle().value).toBe(value)
+      }
+    } finally {
+      vi.useRealTimers()
+    }
     fireEvent.blur(angle())
     const saved = [...original, "max-sm:rotate-[357.5deg]"]
     expect(onClassesChange).toHaveBeenLastCalledWith("heading", saved)
