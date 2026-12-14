@@ -830,6 +830,9 @@ msgstr "{numPages, plural, one {# page} other {# pages}}"
 msgid "{off, plural, one {# layer is off by default and was not extracted.} other {# layers are off by default and were not extracted.}}"
 msgstr "{off, plural, one {# layer is off by default and was not extracted.} other {# layers are off by default and were not extracted.}}"
 
+msgid "{off, plural, one {If it holds content you need, such as another language, get a PDF exported with that layer turned on.} other {If they hold content you need, such as another language, get a PDF exported with those layers turned on.}}"
+msgstr "{off, plural, one {If it holds content you need, such as another language, get a PDF exported with that layer turned on.} other {If they hold content you need, such as another language, get a PDF exported with those layers turned on.}}"
+
 msgid "{pageCount, plural, one {# page · read} other {# pages · read}}"
 msgstr "{pageCount, plural, one {# page · read} other {# pages · read}}"
 
@@ -2292,6 +2295,9 @@ msgstr "All languages"
 
 msgid "All of them can be edited in Studio’s activity editor"
 msgstr "All of them can be edited in Studio’s activity editor"
+
+msgid "All of them were extracted."
+msgstr "All of them were extracted."
 
 msgid "All pages"
 msgstr "All pages"
@@ -7615,9 +7621,6 @@ msgstr "Launch the app with"
 
 msgid "Layered artwork"
 msgstr "Layered artwork"
-
-msgid "Layers can hold other language versions or print-only content."
-msgstr "Layers can hold other language versions or print-only content."
 
 msgid "Layout"
 msgstr "Layout"
@@ -15150,8 +15153,8 @@ msgstr "This page is blank."
 msgid "This page is unavailable in the imported archive."
 msgstr "This page is unavailable in the imported archive."
 
-msgid "This page shows content, but the PDF holds no text for it. It may be a scan, or its text may be drawn as shapes."
-msgstr "This page shows content, but the PDF holds no text for it. It may be a scan, or its text may be drawn as shapes."
+msgid "This page shows content, but the PDF holds no text for it. It may be a scan, or a PDF made for printing whose text became shapes or images."
+msgstr "This page shows content, but the PDF holds no text for it. It may be a scan, or a PDF made for printing whose text became shapes or images."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
