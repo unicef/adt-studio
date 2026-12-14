@@ -17,6 +17,7 @@ import type { RailPreview } from "./RailPreviewCard"
 import type { RailEntry, RailState } from "./railModel"
 import { groupQuizzesByPage } from "./railOrder"
 import { shotWidthFor } from "./railSizes"
+import { storyboardThumb } from "./storyboardThumb"
 
 const QUIZ_KEY = "quiz:"
 
@@ -101,7 +102,7 @@ export function StoryboardRail({
         kind: "page",
         title: t`Page ${page.pageNumber}`,
         pageNumber: page.pageNumber,
-        thumb: { pageId: page.pageId, sectionIndex: page.sections[0]?.sectionIndex ?? null, cacheKey: page.renderingVersion, layered: true },
+        thumb: storyboardThumb(page),
         text: page.textPreview.replace(/\n/g, " ") || undefined,
         state,
         leftOut: page.isDiscarded,
