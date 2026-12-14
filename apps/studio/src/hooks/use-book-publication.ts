@@ -56,7 +56,7 @@ export type PublishRunStatus = "idle" | "running" | "done" | "error"
 export type PublishRunKind = "publish" | "update"
 
 export interface PublishFailure {
-  code: PublishErrorCodeStudio | "unknown"
+  code: PublishErrorCodeStudio | "book_busy" | "unknown"
   detail: string | null
   stepId: PublishStepId | null
 }
@@ -374,9 +374,10 @@ export function useBookPublishRun(label: string): BookPublishRunController {
         })
         .catch((error: unknown) => {
           if (controller.signal.aborted) return
+          const code = apiErrorCode(error)
           /** Another page — or this one, before a reload — already has a run going for this
            *  book. That is not a failure; it is the run to watch. */
-          if (apiErrorCode(error) === "publish_in_progress") {
+          if (code === "publish_in_progress") {
             follow()
             return
           }
@@ -385,7 +386,7 @@ export function useBookPublishRun(label: string): BookPublishRunController {
             status: "error",
             stepStates: prev.stepStates.map((value) => (value === "running" ? "error" : value)),
             failure: {
-              code: toPublishErrorCode(apiErrorCode(error)),
+              code: code === "BOOK_BUSY" ? "book_busy" : toPublishErrorCode(code),
               detail: error instanceof Error ? error.message : null,
               stepId: null,
             },
