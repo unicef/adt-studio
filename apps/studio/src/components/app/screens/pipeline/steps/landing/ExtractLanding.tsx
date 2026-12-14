@@ -22,13 +22,12 @@ import {
 import { useBookConfig } from "@/hooks/use-book-config"
 import { usePartInfo } from "@/hooks/use-parts"
 import { useStageStatus } from "@/hooks/use-stage-status"
-import { useApiKey } from "@/hooks/use-api-key"
 import { usePersistConfig } from "@/hooks/use-persist-config"
 import { PageGroupingVisual } from "@/components/pipeline/stages/extract/components/PageGroupingVisual"
 import { readFigureExtractionMode } from "../extract/figureMode"
 import { LandingBookCanvas } from "./book-canvas/LandingBookCanvas"
 import { ExtractNrCanvas } from "./nr-canvas/stages/Extract"
-import { useConsentedQueueRun } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
+import { useExtractRerun } from "@/components/pipeline/stages/extract/use-extract-rerun"
 
 type SpreadModeKey = "single" | "spread"
 
@@ -36,8 +35,9 @@ export function ExtractLanding({ bookLabel, beforeRun }: { bookLabel: string; be
   const { t } = useLingui()
   const { data: bookConfigData } = useBookConfig(bookLabel)
   const persist = usePersistConfig(bookLabel)
-  const { apiKey } = useApiKey()
-  const queueRun = useConsentedQueueRun()
+  // Develop's Extract re-run: a book with pages is resumed, retried or replaced (after a confirmation) as
+  // step-status offers, never re-run bare (the server refuses that with 409 UNSAFE_RESUME_UNAVAILABLE).
+  const rerun = useExtractRerun(bookLabel)
   const status = useStageStatus("extract")
   const gate = useLandingRunGate(bookLabel, "extract")
   const { data: book } = useBook(bookLabel)
@@ -102,8 +102,8 @@ export function ExtractLanding({ bookLabel, beforeRun }: { bookLabel: string; be
   const pageRangeDisabled = sourcePdfPending || !totalPages
 
   const handleRun = () => {
-    if (gate.blocked || status.isRunning) return
-    void queueRun({ fromStage: "extract", toStage: "extract", apiKey })
+    if (gate.blocked || status.isRunning || rerun.blocked) return
+    rerun.start()
   }
 
   return (
@@ -119,9 +119,10 @@ export function ExtractLanding({ bookLabel, beforeRun }: { bookLabel: string; be
       isCompleted={status.isCompleted}
       hasError={status.hasError}
       canRun={true}
-      extraDisabled={gate.blocked}
-      disabledReason={gate.disabledReason}
-      rerunLabel={<Trans>Re-run</Trans>}
+      extraDisabled={gate.blocked || rerun.blocked}
+      disabledReason={gate.blocked ? gate.disabledReason : rerun.blocked ? rerun.blockedReason : undefined}
+      runLabel={rerun.action ? rerun.label : undefined}
+      rerunLabel={rerun.action ? rerun.label : <Trans>Re-run</Trans>}
       onRun={handleRun}
       canvas={
         sourcePdfFailed ? (
@@ -245,6 +246,7 @@ export function ExtractLanding({ bookLabel, beforeRun }: { bookLabel: string; be
         checked={removeWatermarks}
         onCheckedChange={handleRemoveWatermarksChange}
       />
+      {rerun.dialog}
     </StepLandingShell>
   )
 }

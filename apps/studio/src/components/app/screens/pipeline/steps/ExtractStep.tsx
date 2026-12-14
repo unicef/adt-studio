@@ -14,8 +14,6 @@ import { expectedRunRatio, usePageAspect } from "@/components/app/screens/pipeli
 import { countGroups } from "@/components/app/screens/pipeline/shared/groupPages"
 import { useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { useExtractRun } from "@/components/app/screens/pipeline/runs/useExtractRun"
-import { useStageRerun } from "@/components/app/screens/pipeline/runs/useStageRerun"
-import { useRerunConfirm } from "@/components/app/screens/pipeline/runs/useRerunConfirm"
 import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useRunViewPick } from "./shared/StepShell"
 import { StepRail, STEP_FILL_VIEWPORT_CLASSNAME } from "./shared/ui"
 import { historyRecoveryView } from "./shared/historyRecoveryView"
@@ -61,7 +59,6 @@ export function ExtractStep(props: StepProps) {
   const extract = useStageActivity("extract")
   const bookRun = useBookRun()
   const extractRun = useExtractRun(label)
-  const retry = useRerunConfirm("extract", useStageRerun(label, "extract"))
   const pagesQuery = usePages(label)
   // A page click opens the full page view (user, 3 Dec); Back returns to the grid where you left it.
   const { pageParam, openPage, stepPage, closeDetail } = usePageParam(label, plugin.slug, { viewTransition: true })
@@ -172,7 +169,8 @@ export function ExtractStep(props: StepProps) {
   const notes = [metadataNote, spreadsNote, skippedNote, scannedNote].filter((note): note is StepNote => note !== null)
   const { problem } = useStageProblem({ stage: "extract", pages })
   const failedPageIds = useMemo(() => new Set(problem?.level === "partial" ? problem.pages.map((page) => page.pageId) : []), [problem])
-  const retryAction: ProblemRetry = { run: retry.request, canRun: retry.canRun, reason: retry.disabledReason }
+  // Retry and resume go through develop's Extract re-run (resume / retry / replace, as step-status offers).
+  const retryAction: ProblemRetry = { run: extractRun.run, canRun: extractRun.canRun, reason: extractRun.disabledReason }
   const runRow = useStatusRow(label, plugin.slug, extract)
 
   // Old grid+: "Needs a look" = left-out pictures still open for review, or a page the last run couldn't finish.
@@ -269,7 +267,7 @@ export function ExtractStep(props: StepProps) {
 
   const pageDialogs = (
     <>
-      {retry.dialogs}
+      {extractRun.dialog}
       {spreads.picker}
       {leftOut.aiLayer}
     </>
@@ -308,7 +306,7 @@ export function ExtractStep(props: StepProps) {
       enterScope: () => scope.enter(selectedPage),
       leaveScope: scope.leave,
       onClose: closeShownPage,
-      failed: failedPageIds.has(selectedPage.pageId) ? { run: retry.request, canRun: retry.canRun } : null,
+      failed: failedPageIds.has(selectedPage.pageId) ? { run: extractRun.run, canRun: extractRun.canRun } : null,
     }
     return (
       <StepShell

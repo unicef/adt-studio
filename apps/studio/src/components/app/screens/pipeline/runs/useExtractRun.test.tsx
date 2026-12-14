@@ -1,0 +1,58 @@
+// @vitest-environment jsdom
+
+import { act, renderHook } from "@testing-library/react"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { useExtractRun } from "./useExtractRun"
+
+const mocks = vi.hoisted(() => ({
+  queueRun: vi.fn(),
+  start: vi.fn(() => true),
+  blocked: { value: false },
+  stage: { value: "done" },
+  pages: { value: [{ pageId: "pg001" }] as Array<{ pageId: string }> },
+}))
+
+vi.mock("@/hooks/use-api-key", () => ({
+  useApiKey: () => ({ apiKey: "", hasApiKey: false }),
+  useBookStructuredTextAvailability: () => true,
+}))
+vi.mock("@/hooks/use-pages", () => ({ usePages: () => ({ data: mocks.pages.value, isLoading: false }) }))
+vi.mock("@/hooks/use-book-run", () => ({
+  useBookRun: () => ({ queueRun: mocks.queueRun, stageState: () => mocks.stage.value }),
+}))
+vi.mock("./ProtectedRunConsent", () => ({ useConsentedQueueRun: () => mocks.queueRun }))
+vi.mock("@/components/pipeline/stages/extract/use-extract-rerun", () => ({
+  useExtractRerun: () => ({
+    start: mocks.start,
+    blocked: mocks.blocked.value,
+    blockedReason: mocks.blocked.value ? "Blocked: later stages have output." : undefined,
+    action: "replace",
+    label: "Replace extraction",
+    dialog: null,
+  }),
+}))
+
+describe("useExtractRun", () => {
+  beforeEach(() => {
+    mocks.queueRun.mockClear()
+    mocks.start.mockClear()
+    mocks.blocked.value = false
+    mocks.stage.value = "done"
+  })
+
+  it("re-runs a book that has pages through develop's useExtractRerun, never a bare extract run", () => {
+    const { result } = renderHook(() => useExtractRun("raven"))
+    act(() => result.current.run())
+    expect(mocks.start).toHaveBeenCalledTimes(1)
+    expect(mocks.queueRun).not.toHaveBeenCalled()
+  })
+
+  it("cannot run when step-status offers nothing for a book with pages, and says why", () => {
+    mocks.blocked.value = true
+    const { result } = renderHook(() => useExtractRun("raven"))
+    expect(result.current.canRun).toBe(false)
+    expect(result.current.disabledReason).toBe("Blocked: later stages have output.")
+    act(() => result.current.run())
+    expect(mocks.start).not.toHaveBeenCalled()
+  })
+})

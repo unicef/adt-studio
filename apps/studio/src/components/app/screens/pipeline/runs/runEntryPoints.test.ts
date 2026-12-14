@@ -14,8 +14,9 @@ const GATE = "components/app/screens/pipeline/runs/ProtectedRunConsent.tsx"
 /** Classic run starters the new UI may use, and why each cannot reach Sectioning or Contents. */
 const ALLOWED_CLASSIC_STARTERS: Record<string, string> = {
   useRunEasyRead: "queues easy-read → easy-read only",
+  useExtractRerun: "queues extract → extract only (develop's resume / retry / replace)",
 }
-const CLASSIC_STARTERS = ["useRunEasyRead", "LandingPageShell", "SourceGenerationNotice", "SectioningView", "OutputReview", "ReviewActions"]
+const CLASSIC_STARTERS = ["useRunEasyRead", "useExtractRerun","LandingPageShell", "SourceGenerationNotice", "SectioningView", "OutputReview", "ReviewActions"]
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -55,6 +56,15 @@ describe("new pipeline run entry points", () => {
       ),
     )
     expect(found).toEqual([])
+  })
+
+  it("re-runs Extract only through develop's useExtractRerun (a bare extract run is refused on a book with pages)", () => {
+    const bare = files
+      // The lab's simulated server answers a status with this range; it starts nothing.
+      .filter((file) => !file.path.startsWith("components/app/lab/"))
+      .filter((file) => /fromStage:\s*"extract",\s*toStage:\s*"extract"/.test(file.text) || /useStage(?:Re)?[Rr]un\([^)]*"extract"\s*\)/.test(file.text))
+      .map((file) => file.path)
+    expect(bare).toEqual([])
   })
 
   it("mounts the consent gate around every pipeline screen", () => {
