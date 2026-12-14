@@ -54,8 +54,8 @@ export function CanvasEmptyPanel({
           onOpenSettings={onOpenSettings}
           canGenerate={emptyRun.canRun}
           disabledReason={
-            ("hasProvider" in emptyRun ? emptyRun.hasProvider : emptyRun.hasApiKey) ? undefined : phase === "render" ? (
-              <Trans>Add an API key in Book settings to run the storyboard.</Trans>
+            emptyRun.hasProvider ? undefined : phase === "render" ? (
+              <Trans>Connect an AI provider to run storyboard.</Trans>
             ) : (
               <Trans>Set up AI access in Book settings to run sectioning.</Trans>
             )

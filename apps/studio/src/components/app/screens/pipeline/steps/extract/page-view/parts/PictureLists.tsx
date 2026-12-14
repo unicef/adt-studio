@@ -87,7 +87,7 @@ export function KeptList({
                   label: data.images.segment.isPending ? t`Splitting…` : t`Split into parts`,
                   icon: <Scissors className="size-3.5" aria-hidden />,
                   onClick: () => data.images.segment.mutate(entry.imageId),
-                  disabled: blocked || data.images.segment.isPending || !data.hasApiKey,
+                  disabled: blocked || data.images.segment.isPending || !data.hasProvider,
                 },
               ]}
             />

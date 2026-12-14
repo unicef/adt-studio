@@ -1,5 +1,5 @@
 import { useCallback } from "react"
-import { useApiKey } from "@/hooks/use-api-key"
+import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
 import { useBookRun } from "@/hooks/use-book-run"
 import { usePages } from "@/hooks/use-pages"
 import { useConsentedQueueRun } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
@@ -9,7 +9,8 @@ export type StoryboardStartStage = "extract" | "sectioning" | "storyboard"
 export interface StoryboardRun {
   run: () => void
   canRun: boolean
-  hasApiKey: boolean
+  /** The book has an AI provider for structured text (any provider, as develop; not only an OpenAI key). */
+  hasProvider: boolean
   hasSections: boolean
   isRunning: boolean
 }
@@ -24,7 +25,8 @@ export function resolveStoryboardStartStage(
 }
 
 export function useStoryboardRun(label: string): StoryboardRun {
-  const { apiKey, hasApiKey } = useApiKey()
+  const { apiKey } = useApiKey()
+  const hasProvider = useBookStructuredTextAvailability(label)
   const { stageState } = useBookRun()
   const queueRun = useConsentedQueueRun()
   const { data: pages, isLoading: pagesLoading } = usePages(label)
@@ -41,7 +43,7 @@ export function useStoryboardRun(label: string): StoryboardRun {
   const hasSections = (pages ?? []).some((page) => page.sectionCount > 0)
   const extractCovered = covered("extract") || hasExtractedPages
   const sectioningCovered = covered("sectioning") || hasSections
-  const canRun = hasApiKey && hasSections && !isRunning && !pagesLoading
+  const canRun = hasProvider && hasSections && !isRunning && !pagesLoading
 
   const run = useCallback(() => {
     if (!canRun) return
@@ -52,5 +54,5 @@ export function useStoryboardRun(label: string): StoryboardRun {
     })
   }, [canRun, queueRun, extractCovered, sectioningCovered, apiKey])
 
-  return { run, canRun, hasApiKey, hasSections, isRunning }
+  return { run, canRun, hasProvider, hasSections, isRunning }
 }

@@ -18,13 +18,12 @@ export function useStoryboardRerun(label: string): StageRerun {
   const { isCancelling, cancelRun } = useBookRun()
   const { data: pages } = usePages(label)
 
-  const name = getStageLabelI18n("storyboard")
   const hasRendering = (pages ?? []).some((page) => page.hasRendering)
 
   const disabledReason = !storyboard.hasSections
     ? t`Run ${getStageLabelI18n("sectioning")} first.`
-    : !storyboard.hasApiKey
-      ? t`Add an API key in Book settings to re-run ${name}.`
+    : !storyboard.hasProvider
+      ? t`Connect an AI provider to run storyboard.`
       : null
 
   return {

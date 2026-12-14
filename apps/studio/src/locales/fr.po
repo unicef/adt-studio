@@ -3516,15 +3516,6 @@ msgstr "Ajoutez un mot et sa définition."
 msgid "Add after"
 msgstr "Ajouter à la suite"
 
-msgid "Add an API key in Book settings to re-run {name}."
-msgstr "Ajoutez une clé d'API dans les paramètres du livre pour relancer {name}."
-
-msgid "Add an API key in Book settings to rebuild pages."
-msgstr "Ajoutez une clé d'API dans les paramètres du livre pour reconstruire les pages."
-
-msgid "Add an API key in Book settings to run the storyboard."
-msgstr "Ajoutez une clé API dans les paramètres du livre pour exécuter le scénarimage."
-
 msgid "Add an API key to re-run"
 msgstr "Ajoutez une clé API pour relancer"
 

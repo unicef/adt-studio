@@ -3516,15 +3516,6 @@ msgstr "Shto një fjalë dhe përkufizimin e saj."
 msgid "Add after"
 msgstr "Shto pas"
 
-msgid "Add an API key in Book settings to re-run {name}."
-msgstr "Shto një çelës API te cilësimet e librit për të ri-ekzekutuar {name}."
-
-msgid "Add an API key in Book settings to rebuild pages."
-msgstr "Shto një çelës API te cilësimet e librit për të rindërtuar faqet."
-
-msgid "Add an API key in Book settings to run the storyboard."
-msgstr "Shto një çelës API në cilësimet e Librit për të ekzekutuar storyboard-in."
-
 msgid "Add an API key to re-run"
 msgstr "Shto një çelës API për të ri-ekzekutuar"
 

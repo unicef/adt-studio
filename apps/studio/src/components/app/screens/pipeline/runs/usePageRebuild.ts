@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react/macro"
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "@/components/ui/sonner"
 import { api } from "@/api/client"
-import { useApiKey } from "@/hooks/use-api-key"
+import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
 import { useBookRun } from "@/hooks/use-book-run"
 import { bookTasksKey, useBookTasks } from "@/hooks/use-book-tasks"
 import { invalidateStoryboardDependents } from "@/hooks/use-page-mutations"
@@ -27,7 +27,9 @@ export interface PageRebuild {
 export function usePageRebuild(label: string): PageRebuild {
   const { t } = useLingui()
   const queryClient = useQueryClient()
-  const { apiKey, hasApiKey } = useApiKey()
+  const { apiKey } = useApiKey()
+  // Any AI provider the book can use, as develop's storyboard (not only an OpenAI key).
+  const hasProvider = useBookStructuredTextAvailability(label)
   const { tasks } = useBookTasks(label)
   const storyboardState = useBookRun().stageState("storyboard")
   const sim = useLabRebuildSim(label)
@@ -68,8 +70,8 @@ export function usePageRebuild(label: string): PageRebuild {
     ? null
     : storyboardRunning
       ? t`Wait for the storyboard to finish building`
-      : !hasApiKey
-        ? t`Add an API key in Book settings to rebuild pages.`
+      : !hasProvider
+        ? t`Connect an AI provider to run storyboard.`
         : null
 
   const rebuild = useCallback(

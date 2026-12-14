@@ -3,7 +3,7 @@ import type { PageBox, PageSize } from "../../shared/page-inspector/types"
 import { resolveReflowableFont } from "@adt/types"
 import { usePage, usePageImage, usePages } from "@/hooks/use-pages"
 import { useActiveConfig } from "@/hooks/use-debug"
-import { useApiKey } from "@/hooks/use-api-key"
+import { useBookStructuredTextAvailability } from "@/hooks/use-api-key"
 import { useBookRun } from "@/hooks/use-book-run"
 import { usePrefetchAdjacentPages } from "../../shared/usePrefetchAdjacentPages"
 import { useExtractImages } from "../useExtractImages"
@@ -29,7 +29,8 @@ export function usePageDetailData(
   const page = query.data
   const summary = usePages(label, { enabled: false }).data?.find((candidate) => candidate.pageId === pageId)
   const { data: activeConfigData } = useActiveConfig(label)
-  const { hasApiKey } = useApiKey()
+  // Segmenting uses any AI provider the book can use, as develop (not only an OpenAI key).
+  const hasProvider = useBookStructuredTextAvailability(label)
   const { stageState, stepState } = useBookRun()
   usePrefetchAdjacentPages(label, prevPageId, nextPageId)
 
@@ -89,7 +90,7 @@ export function usePageDetailData(
     pageImageId,
     pageSize,
     reflowableFont,
-    hasApiKey,
+    hasProvider,
     storyboardRunning,
     storyboardDone,
     metadataRunning,
