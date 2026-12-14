@@ -197,8 +197,8 @@ msgid "{0, plural, one {# shared book runs an older reader} other {# shared book
 msgstr "{0, plural, one {# libër i ndarë përdor një lexues të vjetër} other {# libra të ndarë përdorin një lexues të vjetër}}"
 
 #. placeholder {0}: sourceMark.count ?? 0
-msgid "{0, plural, one {# source finding to check} other {# source findings to check}}"
-msgstr "{0, plural, one {# gjetje e PDF-së burimore për t'u kontrolluar} other {# gjetje të PDF-së burimore për t'u kontrolluar}}"
+msgid "{0, plural, one {# source issue to check} other {# source issues to check}}"
+msgstr "{0, plural, one {# problem i PDF-së burimore për t'u kontrolluar} other {# probleme të PDF-së burimore për t'u kontrolluar}}"
 
 #. placeholder {0}: discs.length
 msgid "{0, plural, one {# stage} other {# stages}}"
@@ -236,6 +236,10 @@ msgstr "{0, plural, one {Vlerësim i paplotë në # faqe.} other {Vlerësim i pa
 #. placeholder {0}: summary.incompletePages
 msgid "{0, plural, one {Not fully assessed on # page} other {Not fully assessed on # pages}}"
 msgstr "{0, plural, one {Vlerësim i paplotë në # faqe} other {Vlerësim i paplotë në # faqe}}"
+
+#. placeholder {0}: problems.pages
+msgid "{0, plural, one {on # page} other {on # pages}}"
+msgstr "{0, plural, one {në # faqe} other {në # faqe}}"
 
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
@@ -843,6 +847,9 @@ msgstr "{numPages, plural, one {# faqe} other {# faqe}}"
 
 msgid "{off, plural, one {# layer is off by default and was not extracted.} other {# layers are off by default and were not extracted.}}"
 msgstr "{off, plural, one {# shtresë është e çaktivizuar si parazgjedhje dhe nuk u nxor.} other {# shtresa janë të çaktivizuara si parazgjedhje dhe nuk u nxorën.}}"
+
+msgid "{off, plural, one {If it holds content you need, such as another language, get a PDF exported with that layer turned on.} other {If they hold content you need, such as another language, get a PDF exported with those layers turned on.}}"
+msgstr "{off, plural, one {Nëse përmban përmbajtje që ju nevojitet, si një gjuhë tjetër, merrni një PDF të eksportuar me atë shtresë të aktivizuar.} other {Nëse përmbajnë përmbajtje që ju nevojitet, si një gjuhë tjetër, merrni një PDF të eksportuar me ato shtresa të aktivizuara.}}"
 
 msgid "{pageCount, plural, one {# page · read} other {# pages · read}}"
 msgstr "{pageCount, plural, one {# faqe · e lexuar} other {# faqe · të lexuara}}"
@@ -2309,6 +2316,9 @@ msgstr "Të gjitha gjuhët"
 
 msgid "All of them can be edited in Studio’s activity editor"
 msgstr "Të gjitha mund të redaktohen në redaktorin e aktiviteteve të Studio-s"
+
+msgid "All of them were extracted."
+msgstr "Të gjitha u nxorën."
 
 msgid "All pages"
 msgstr "Të gjitha faqet"
@@ -7665,9 +7675,6 @@ msgstr "Hap aplikacionin me"
 
 msgid "Layered artwork"
 msgstr "Ilustrime me shtresa"
-
-msgid "Layers can hold other language versions or print-only content."
-msgstr "Shtresat mund të përmbajnë versione në gjuhë të tjera ose përmbajtje vetëm për shtyp."
 
 msgid "Layout"
 msgstr "Paraqitje"
@@ -14975,8 +14982,8 @@ msgstr "Këto faqe nuk kanë shtresë teksti të integruar, por hapi i Seksionim
 msgid "These pages have very many drawing shapes or images. Their figures may be extracted slowly or incompletely."
 msgstr "Këto faqe kanë shumë forma vizatimi ose imazhe. Figurat e tyre mund të nxirren ngadalë ose jo plotësisht."
 
-msgid "These pages show content, but the PDF holds no text for it. They may be scans, or their text may be drawn as shapes."
-msgstr "Këto faqe shfaqin përmbajtje, por PDF-ja nuk ka tekst për to. Mund të jenë skanime, ose teksti i tyre mund të jetë vizatuar si forma."
+msgid "These pages show content, but the PDF holds no text for them. They may be scans, or a PDF made for printing whose text became shapes or images."
+msgstr "Këto faqe shfaqin përmbajtje, por PDF-ja nuk ka tekst për to. Mund të jenë skanime, ose një PDF i bërë për shtyp, teksti i të cilit u kthye në forma ose imazhe."
 
 msgid "These pages were extracted one at a time. If an illustration runs across two facing pages, merge those pairs so they're kept together."
 msgstr "Këto faqe u ekstraktuan një nga një. Nëse një ilustrim shtrihet në dy faqe përballë, bashkoni ato çifte që të mbahen së bashku."
@@ -15298,8 +15305,8 @@ msgstr "Kjo faqe është bosh."
 msgid "This page is unavailable in the imported archive."
 msgstr "Kjo faqe nuk është e disponueshme në arkivin e importuar."
 
-msgid "This page shows content, but the PDF holds no text for it. It may be a scan, or its text may be drawn as shapes."
-msgstr "Kjo faqe shfaq përmbajtje, por PDF-ja nuk ka tekst për të. Mund të jetë një skanim, ose teksti i saj mund të jetë vizatuar si forma."
+msgid "This page shows content, but the PDF holds no text for it. It may be a scan, or a PDF made for printing whose text became shapes or images."
+msgstr "Kjo faqe shfaq përmbajtje, por PDF-ja nuk ka tekst për të. Mund të jetë një skanim, ose një PDF i bërë për shtyp, teksti i të cilit u kthye në forma ose imazhe."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Kjo faqe u ndryshua pasi filluat redaktimin, prandaj disa vlera tani nuk përputhen. Ndryshimet tuaja nuk janë ruajtur."
@@ -15430,8 +15437,8 @@ msgstr "Ky cilësim hyn në fuqi kur libri nxirret përsëri, dhe ky libër nuk 
 msgid "This setting takes effect when the book is extracted again. A run is in progress; when it finishes, this note will say whether this book can be extracted again."
 msgstr "Ky cilësim hyn në fuqi kur libri nxirret përsëri. Një ekzekutim është në vazhdim; kur të përfundojë, ky shënim do të tregojë nëse ky libër mund të nxirret përsëri."
 
-msgid "This setting takes effect when the book is extracted again. This book can be extracted again: change the setting in the Extract settings and choose “Save & extract again” there."
-msgstr "Ky cilësim hyn në fuqi kur libri nxirret përsëri. Ky libër mund të nxirret përsëri: ndryshojeni cilësimin te cilësimet e nxjerrjes dhe zgjidhni atje “Ruaj dhe nxirr përsëri”."
+msgid "This setting takes effect when the book is extracted again. This book can be extracted again: change the setting in the Extract settings, then choose “Extract again” there."
+msgstr "Ky cilësim hyn në fuqi kur libri nxirret përsëri. Ky libër mund të nxirret përsëri: ndryshojeni cilësimin te cilësimet e nxjerrjes, pastaj zgjidhni atje “Nxirr përsëri”."
 
 #. placeholder {0}: pin.thread.version
 msgid "This spot has changed since version {0}, so it can't be pinned."
@@ -16579,6 +16586,9 @@ msgstr "Kur aktivizohet, imazhet e zgjedhura më poshtë rigjenerohen për çdo 
 
 msgid "When enabled, word-level timestamps are calculated automatically during speech generation so the reader can highlight words as they're spoken. When disabled, you can still calculate timestamps manually from the speech view."
 msgstr "Kur aktivizohet, afatet kohore në nivel fjale llogariten automatikisht gjatë gjenerimit të të folurit në mënyrë që lexuesi të mund të theksojë fjalët ndërkohë që thuhen. Kur çaktivizohet, mund të llogarisësh afatet kohore manualisht nga pamja e të folurit."
+
+msgid "when Extract read the book's language"
+msgstr "kur nxjerrja lexoi gjuhën e librit"
 
 msgid "When readers leave a comment, it lands here first."
 msgstr "Kur lexuesit lënë një koment, ai vjen së pari këtu."

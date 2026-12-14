@@ -130,7 +130,7 @@ export function StageSidebar({
     : sourceMark.pagesChanged
       ? i18n._(msg`The pages changed after the source assessment`)
       : [
-          i18n._(msg({ message: plural(sourceMark.count ?? 0, { one: "# source finding to check", other: "# source findings to check" }) })),
+          i18n._(msg({ message: plural(sourceMark.count ?? 0, { one: "# source issue to check", other: "# source issues to check" }) })),
           ...(sourceMark.partialPages === null
             ? []
             : [i18n._(msg({ message: plural(sourceMark.partialPages, { one: "Not fully assessed on # page", other: "Not fully assessed on # pages" }) }))]),

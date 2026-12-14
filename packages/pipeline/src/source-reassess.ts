@@ -153,7 +153,7 @@ export function assessedWithSettings(assessment: Pick<SourceAssessment, "setting
 
 /**
  * The hook of a downstream-setting change (§Snapshot and current settings):
- * appends a `settings-change` version when the latest one was assessed with
+ * appends a `settings-change` version (`metadata` when the metadata step calls it) when the latest one was assessed with
  * other downstream settings than those in effect, or describes pages the book no
  * longer has. Comparing with the stored version, and not with the value before
  * the save, also repairs a change an earlier call missed.
@@ -165,6 +165,7 @@ export function assessedWithSettings(assessment: Pick<SourceAssessment, "setting
  */
 export function refreshSourceAssessmentSettings(
   storage: Storage, bookDir: string, options: Pick<StorageAssessmentOptions, "settings" | "generatedAt">,
+  trigger: "settings-change" | "metadata" = "settings-change",
 ): WrittenSourceAssessment | null {
   if (storage.getNodeItemIds("source-assessment").length === 0) return null
   const latest = latestVersion(storage)
@@ -175,7 +176,7 @@ export function refreshSourceAssessmentSettings(
   if (assessedWithSettings(latest, options.settings) && sourceAssessmentFreshness(latest.pages, pageEvidenceHashes(storage)) === "current") return null
   // The latest version says what the PDF is and what it was extracted with, so no fallback is read.
   const carried = (): never => { throw new Error("Source assessment: the latest version carries the extraction settings and the PDF facts") }
-  return assessSourceFromStorage(storage, bookDir, { ...options, trigger: "settings-change", extractionSettings: carried, pdf: carried })
+  return assessSourceFromStorage(storage, bookDir, { ...options, trigger, extractionSettings: carried, pdf: carried })
 }
 
 /**
@@ -188,7 +189,8 @@ export function refreshSourceAssessmentAfterMetadata(
   storage: Storage, bookDir: string, config: AppConfig, metadata: Pick<BookMetadata, "language_code"> | null,
 ): void {
   try {
-    const written = refreshSourceAssessmentSettings(storage, bookDir, { settings: effectiveAssessmentSettings(config, metadata) })
+    // Its own trigger: the step set the book's language, the user changed no setting.
+    const written = refreshSourceAssessmentSettings(storage, bookDir, { settings: effectiveAssessmentSettings(config, metadata) }, "metadata")
     if (written) console.log(`[metadata] source assessment: version ${written.version} records the book's language`)
   } catch (error) {
     console.warn(`[metadata] source assessment: it could not be updated for the book's language: ${error instanceof Error ? error.message : String(error)}`)

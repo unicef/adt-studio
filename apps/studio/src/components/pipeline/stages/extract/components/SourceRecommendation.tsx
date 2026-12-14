@@ -5,18 +5,24 @@ import { Button } from "@/components/ui/button"
 import { describeSourceRecommendation } from "@/lib/source-assessment-messages"
 import { settingNote, type SettingNote } from "@/lib/source-assessment-view"
 
-/** Where the control of an in-place setting is on the Extract settings. */
-const CONTROL_ANCHOR: Partial<Record<SettingNote, string>> = {
-  "in-place": "editing-language",
-  "in-place-segmentation": "segmentation-filter",
+type SettingKey = Extract<SourceFinding["recommendation"], { type: "setting" }>["key"]
+
+/** Where each recommended setting's control is in the Extract settings: the tab and the control's id. */
+const CONTROL: Record<SettingKey, { tab: "general" | "overview"; anchor: string }> = {
+  // Switches on the Overview tab: saved at once, applied by "Extract again".
+  figure_extraction_mode: { tab: "overview", anchor: "figure-extraction" },
+  remove_watermarks: { tab: "overview", anchor: "remove-watermarks" },
+  editing_language: { tab: "general", anchor: "editing-language" },
+  "image_filters.segmentation": { tab: "general", anchor: "segmentation-filter" },
 }
 
-function ExtractSettingsLink({ bookLabel, anchor }: { bookLabel: string; anchor?: string }) {
+function ExtractSettingsLink({ bookLabel, settingKey }: { bookLabel: string; settingKey: SettingKey }) {
+  const { tab, anchor } = CONTROL[settingKey]
   return (
     <Link
       to="/books/$label/$step/settings"
       params={{ label: bookLabel, step: "extract" }}
-      search={{ tab: "general" }}
+      search={{ tab }}
       hash={anchor}
       className="font-medium underline underline-offset-2 hover:text-foreground"
     >
@@ -26,13 +32,13 @@ function ExtractSettingsLink({ bookLabel, anchor }: { bookLabel: string; anchor?
 }
 
 /** How a recommended setting is applied on this book (SPEC-0021 decision 33). The panel starts nothing itself. */
-function SettingNoteText({ note, bookLabel }: { note: SettingNote; bookLabel: string }) {
+function SettingNoteText({ note, bookLabel, settingKey }: { note: SettingNote; bookLabel: string; settingKey: SettingKey }) {
   switch (note) {
     case "replace":
       return (
         <>
-          <Trans>This setting takes effect when the book is extracted again. This book can be extracted again: change the setting in the Extract settings and choose “Save & extract again” there.</Trans>{" "}
-          <ExtractSettingsLink bookLabel={bookLabel} />
+          <Trans>This setting takes effect when the book is extracted again. This book can be extracted again: change the setting in the Extract settings, then choose “Extract again” there.</Trans>{" "}
+          <ExtractSettingsLink bookLabel={bookLabel} settingKey={settingKey} />
         </>
       )
     case "part":
@@ -45,14 +51,14 @@ function SettingNoteText({ note, bookLabel }: { note: SettingNote; bookLabel: st
       return (
         <>
           <Trans>Change it in the Extract settings. The assessment updates when you save.</Trans>{" "}
-          <ExtractSettingsLink bookLabel={bookLabel} anchor={CONTROL_ANCHOR[note]} />
+          <ExtractSettingsLink bookLabel={bookLabel} settingKey={settingKey} />
         </>
       )
     case "in-place-segmentation":
       return (
         <>
           <Trans>Change it in the Extract settings. Saving this updates the assessment. It does not segment the images that were already extracted.</Trans>{" "}
-          <ExtractSettingsLink bookLabel={bookLabel} anchor={CONTROL_ANCHOR[note]} />
+          <ExtractSettingsLink bookLabel={bookLabel} settingKey={settingKey} />
         </>
       )
   }
@@ -86,7 +92,9 @@ export function SourceRecommendation({
   if (!text) return null
 
   if (text.type === "action") {
-    const firstPage = finding.evidence[0]?.pageId ?? finding.pageIds[0]
+    // The row shows a button for every page the finding lists; a second one for the first page
+    // would repeat it. Only a finding that lists no page opens the page of its evidence.
+    const firstPage = finding.pageIds.length === 0 ? finding.evidence[0]?.pageId : undefined
     const page = firstPage ? pageLabel(firstPage) : ""
     return (
       <div data-source-recommendation className="mt-3 text-xs text-foreground">
@@ -116,7 +124,7 @@ export function SourceRecommendation({
       </p>
       {note ? (
         <p data-setting-note={note} className="mt-1 text-muted-foreground">
-          <SettingNoteText note={note} bookLabel={bookLabel} />
+          <SettingNoteText note={note} bookLabel={bookLabel} settingKey={text.key} />
         </p>
       ) : null}
     </div>

@@ -9,7 +9,7 @@ import { useBook } from "@/hooks/use-books"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useReassessSource, useSourceAssessment } from "@/hooks/use-source-assessment"
 import { describeSourceFinding } from "@/lib/source-assessment-messages"
-import { groupFindings, sourcePanelState } from "@/lib/source-assessment-view"
+import { groupFindings, sourcePanelState, sourceProblems, type SourceProblemCount } from "@/lib/source-assessment-view"
 import { SourceFindingRow } from "./SourceFindingRow"
 
 const READINESS_TONE: Record<SourceReadiness, string> = {
@@ -41,6 +41,12 @@ function TextProfileLabel({ profile }: { profile: TextProfile }) {
   }
 }
 
+/** The pages a severity's problems name, under its count; nothing when they name none. */
+function ProblemPages({ problems }: { problems: SourceProblemCount }) {
+  if (problems.pages === 0) return null
+  return <Plural value={problems.pages} one="on # page" other="on # pages" />
+}
+
 function TriggerLabel({ trigger }: { trigger: SourceAssessment["trigger"] }) {
   switch (trigger) {
     case "extract":
@@ -49,6 +55,8 @@ function TriggerLabel({ trigger }: { trigger: SourceAssessment["trigger"] }) {
       return <Trans>when the spreads were applied</Trans>
     case "settings-change":
       return <Trans>when a setting changed</Trans>
+    case "metadata":
+      return <Trans>when Extract read the book&apos;s language</Trans>
     case "reassess":
       return <Trans>on request</Trans>
   }
@@ -207,6 +215,8 @@ function Assessed({
   const { t, i18n } = useLingui()
   const { summary, findings } = assessment
   const groups = groupFindings(findings)
+  // As many as the rows below: a problem on many pages is one row, and counts once.
+  const problems = sourceProblems(findings)
   const listRef = useRef<HTMLUListElement>(null)
   /**
    * A severity card leads to the rows of its severity: the first of them comes
@@ -231,9 +241,9 @@ function Assessed({
       </p>
 
       <div className="flex flex-wrap gap-2">
-        <SummaryCard label={<Trans>Critical</Trans>} value={summary.counts.critical} tone={summary.counts.critical > 0 ? "error" : "default"} onClick={goTo("critical")} title={goToTitle} />
-        <SummaryCard label={<Trans>Warning</Trans>} value={summary.counts.warning} tone={summary.counts.warning > 0 ? "warning" : "default"} onClick={goTo("warning")} title={goToTitle} />
-        <SummaryCard label={<Trans>Info</Trans>} value={summary.counts.info} onClick={goTo("info")} title={goToTitle} />
+        <SummaryCard label={<Trans>Critical</Trans>} value={problems.critical.count} detail={<ProblemPages problems={problems.critical} />} tone={problems.critical.count > 0 ? "error" : "default"} onClick={goTo("critical")} title={goToTitle} />
+        <SummaryCard label={<Trans>Warning</Trans>} value={problems.warning.count} detail={<ProblemPages problems={problems.warning} />} tone={problems.warning.count > 0 ? "warning" : "default"} onClick={goTo("warning")} title={goToTitle} />
+        <SummaryCard label={<Trans>Info</Trans>} value={problems.info.count} detail={<ProblemPages problems={problems.info} />} onClick={goTo("info")} title={goToTitle} />
         <SummaryCard label={<Trans>Pages with text in the PDF</Trans>} value={`${summary.pagesWithText}/${summary.pageCount}`} />
         <div className="min-w-[7rem] rounded-lg border-2 bg-card px-3 py-2">
           <div className="text-[11px] text-muted-foreground"><Trans>Text in the PDF</Trans></div>

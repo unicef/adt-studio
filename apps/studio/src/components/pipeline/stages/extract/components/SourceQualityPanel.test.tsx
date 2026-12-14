@@ -168,20 +168,21 @@ describe("SourceQualityPanel", () => {
 
     fireEvent.click(within(row("spreads-unmarked")).getByRole("button", { name: "Go to the spread review" }))
     expect(onShowSpreads).toHaveBeenCalledTimes(1)
-    // The page of the first evidence, not the first page listed.
-    fireEvent.click(within(row("raster-overlay-split")).getByRole("button", { name: "Open Page 12" }))
+    // The row's page buttons lead to the figures: the advice adds no second button for one of them.
+    expect(within(row("raster-overlay-split")).getAllByRole("button").map((button) => button.textContent)).toEqual(["Page 4", "Page 12"])
+    fireEvent.click(within(row("raster-overlay-split")).getByRole("button", { name: "Page 12" }))
     expect(onOpenPage).toHaveBeenCalledWith("pg012")
     expect(within(row("text-layer-empty")).queryAllByRole("button")).toEqual([])
     expect(state.queueRun).not.toHaveBeenCalled()
     expect(state.reassess.mutate).not.toHaveBeenCalled()
     cleanup()
 
-    // Without evidence, the first page the finding lists.
+    // A finding that lists no page has no page buttons: the advice opens the page of its first evidence.
     const bare = show(read(assessment([
-      finding("raster-overlay-split", { pageIds: ["pg005", "pg012"], recommendation: { type: "action", action: "figure-cleanup" } }),
+      finding("raster-overlay-split", { evidence: [{ pageId: "pg012", imageId: "pg012_im001" }], recommendation: { type: "action", action: "figure-cleanup" } }),
     ])))
-    fireEvent.click(within(bare.row("raster-overlay-split")).getByRole("button", { name: "Open Page 5" }))
-    expect(onOpenPage).toHaveBeenLastCalledWith("pg005")
+    fireEvent.click(within(bare.row("raster-overlay-split")).getByRole("button", { name: "Open Page 12" }))
+    expect(onOpenPage).toHaveBeenLastCalledWith("pg012")
   })
 
   describe("the severity cards", () => {
@@ -315,13 +316,14 @@ describe("SourceQualityPanel", () => {
       ])
     })
 
-    it("a figure-cleanup group opens the first page of the group", () => {
+    it("a figure-cleanup group has one button per page and no second one for its first page", () => {
       const cleanup_ = { type: "action", action: "figure-cleanup" } as const
       const { row } = show(read(assessment([
         split(2, { recommendation: cleanup_, evidence: [{ pageId: "pg002", imageId: "pg002_im001" }] }),
         split(3, { recommendation: cleanup_, evidence: [{ pageId: "pg003", imageId: "pg003_im001" }] }),
       ], { pages } as never)))
-      fireEvent.click(within(row("raster-overlay-split")).getByRole("button", { name: "Open Page 2" }))
+      expect(within(row("raster-overlay-split")).getAllByRole("button").map((button) => button.textContent)).toEqual(["Page 2", "Page 3"])
+      fireEvent.click(within(row("raster-overlay-split")).getByRole("button", { name: "Page 2" }))
       expect(onOpenPage).toHaveBeenCalledWith("pg002")
     })
   })
@@ -334,24 +336,40 @@ describe("SourceQualityPanel", () => {
     expect(rows().map((item) => item.dataset.sourceFinding)).toEqual(["text-layer-empty", "raster-tiles", "book-scale", "blank-page"])
   })
 
-  it("shows the grade, the counts by severity, the pages with text and the text profile", () => {
-    const { container, panel } = show(read(assessment()))
+  it("shows the grade, the problems by severity and their pages, the pages with text and the text profile", () => {
+    // Two problems to check and some info: one warning problem on two pages is one row, so it counts once.
+    const { container, panel } = show(read(assessment([
+      finding("text-layer-empty", { severity: "critical", pageIds: ["pg004"] }),
+      finding("raster-overlay-split", { pageIds: ["pg004"] }), finding("raster-overlay-split", { pageIds: ["pg005"] }),
+      finding("book-scale", { severity: "warning" }),
+      ...(["blank-page", "blank-page", "pdf-encrypted", "layered-artwork"] as const).map((kind, index) => finding(kind, { severity: "info", pageIds: index < 2 ? [`pg00${index + 4}`] : [] })),
+    ])))
     expect(panel?.dataset.sourceQuality).toBe("assessed")
     expect(container.querySelector("[data-source-readiness]")?.getAttribute("data-source-readiness")).toBe("degraded")
     expect(screen.getByText("This PDF can be converted, with some issues to check.")).toBeTruthy()
-    const card = (label: string) => screen.getByText(label).parentElement?.textContent
-    expect(card("Critical")).toBe("Critical1")
-    expect(card("Warning")).toBe("Warning2")
-    expect(card("Info")).toBe("Info4")
+    // The cards come first: a row's severity label has the same word.
+    const card = (label: string) => screen.getAllByText(label)[0]?.parentElement?.textContent
+    expect(card("Critical")).toBe("Critical1on 1 page")
+    expect(card("Warning")).toBe("Warning2on 2 pages")
+    expect(card("Info")).toBe("Info3on 2 pages")
     expect(card("Pages with text in the PDF")).toBe("Pages with text in the PDF31/38")
     expect(container.querySelector("[data-text-profile]")?.textContent).toBe("On some pages")
+  })
+
+  it("says so when the assessment found nothing", () => {
+    const { container } = show(read(assessment()))
     expect(screen.getByText("The assessment found nothing to report.")).toBeTruthy()
+    const card = (label: string) => screen.getByText(label).parentElement?.textContent
+    // No problem, and so no pages to name.
+    expect(card("Critical")).toBe("Critical0")
+    expect(container.querySelector("[data-source-readiness]")).toBeTruthy()
   })
 
   it.each([
     ["extract", "when the book was extracted"],
     ["spreads-reapply", "when the spreads were applied"],
     ["settings-change", "when a setting changed"],
+    ["metadata", "when Extract read the book's language"],
     ["reassess", "on request"],
   ] as const)("the header reads when it was assessed and why: %s", (trigger, words) => {
     const { container } = show(read(assessment([], { trigger })))
@@ -412,14 +430,20 @@ describe("SourceQualityPanel", () => {
     }
     const EXTRACTION = ["figure_extraction_mode", "remove_watermarks"] as const
     const SETTINGS = "/books/my-book/extract/settings?tab=general"
+    // The two extraction settings are switches on the Overview tab, which saves them at once and offers "Extract again".
+    const OVERVIEW: Record<(typeof EXTRACTION)[number], string> = {
+      figure_extraction_mode: "/books/my-book/extract/settings?tab=overview#figure-extraction",
+      remove_watermarks: "/books/my-book/extract/settings?tab=overview#remove-watermarks",
+    }
 
     it("AC-41: an extraction setting names Replace, the part's book or a new book", () => {
       for (const key of EXTRACTION) {
         const replace = note(key, BOOKS.extractOnly)
         expect(replace.kind, key).toBe("replace")
         expect(replace.text).toContain("This book can be extracted again")
-        expect(replace.text).toContain("Save & extract again")
-        expect(replace.link).toBe(SETTINGS)
+        expect(replace.text).toContain("“Extract again”")
+        expect(replace.text).not.toContain("Save & extract again")
+        expect(replace.link).toBe(OVERVIEW[key])
 
         const part = note(key, BOOKS.part)
         expect(part.kind, key).toBe("part")
@@ -480,8 +504,8 @@ describe("SourceQualityPanel", () => {
         state.book = { workingSource: "pdf", part: null }
         state.extractRerun = BOOKS.extractOnly.extractRerun
         const { panel } = show(read(assessment([finding("raster-tiles", { recommendation: { type: "setting", key, value: true } })])))
-        // Besides the title's toggle and Reassess there is only the Warning card, which moves the view; a setting is reached by a link.
-        expect(within(panel!).getAllByRole("button").map((button) => button.textContent)).toEqual(["Source quality", "Reassess", "Warning2"])
+        // Besides the title's toggle and Reassess there is only the Warning card (its one problem), which moves the view; a setting is reached by a link.
+        expect(within(panel!).getAllByRole("button").map((button) => button.textContent)).toEqual(["Source quality", "Reassess", "Warning1"])
         fireEvent.click(within(panel!).getByRole("button", { name: /^Warning/ }))
         expect(state.reassess.mutate).not.toHaveBeenCalled()
         cleanup()

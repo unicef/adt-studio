@@ -338,13 +338,14 @@ describe("assessing a stored book (SPEC-0021, PR 4b)", () => {
     const afterMetadata = (language: string | null, bookConfig = config) =>
       withStorage((storage) => refreshSourceAssessmentAfterMetadata(storage, bookDir(), bookConfig, { language_code: language }))
 
-    it("AC-40: the metadata step's language is recorded by a settings-change version, once", () => {
+    it("AC-40: the metadata step's language is recorded by a metadata version, once", () => {
       store(extracted("pg001", 1))
       writeExtractVersion()
 
       afterMetadata("ar")
 
-      expect(latest()).toMatchObject({ trigger: "settings-change", settings: { ...EXTRACTED_SETTINGS, editingLanguage: "ar" }, source: PDF })
+      // Its own trigger: the user changed no setting (Studio reads "when Extract read the book's language").
+      expect(latest()).toMatchObject({ trigger: "metadata", settings: { ...EXTRACTED_SETTINGS, editingLanguage: "ar" }, source: PDF })
       expect(latest().findings.map((finding) => finding.kind)).toContain("script-mismatch")
       // The step leaves the effective editing language as it is: nothing is written.
       afterMetadata("ar")

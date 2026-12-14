@@ -197,7 +197,7 @@ describe("SPEC-0003 Extract resume", { timeout: 60_000 }, () => {
     // v1 from the extraction, v2 from the metadata step (the book's language, AC-40), and v3 as a Reassess appends it.
     b.read(storage => { storage.putNodeData("source-assessment", "book", { ...(storage.getLatestNodeData("source-assessment", "book")!.data as object), trigger: "reassess" }) })
     const before = assessments()
-    expect(before.map(row => (row.data as { trigger: string }).trigger)).toEqual(["extract", "settings-change", "reassess"])
+    expect(before.map(row => (row.data as { trigger: string }).trigger)).toEqual(["extract", "metadata", "reassess"])
 
     await b.resume()
 
