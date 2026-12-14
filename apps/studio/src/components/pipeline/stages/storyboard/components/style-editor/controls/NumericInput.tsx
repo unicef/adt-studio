@@ -12,6 +12,7 @@ const COMMIT_DEBOUNCE_MS = 200
 
 export interface NumericInputProps {
   value: number
+  "aria-label"?: string
   onCommit: (n: number) => void
   /** Right-side suffix (unit token, glyph, or any node). */
   suffix?: ReactNode
@@ -27,6 +28,7 @@ export interface NumericInputProps {
 export function NumericInput({
   value,
   onCommit,
+  "aria-label": ariaLabel,
   suffix,
   disabled,
   placeholder = "0",
@@ -78,6 +80,7 @@ export function NumericInput({
   return (
     <Input
       type="text"
+      aria-label={ariaLabel}
       inputMode={inputMode}
       value={draft}
       placeholder={placeholder}
