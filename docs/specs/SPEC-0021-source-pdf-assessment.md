@@ -288,8 +288,10 @@ input pages carries the typed step warning `sectioning-unreadable`. A skipped st
 free-text message, because only a done step carries warnings. v0.11.0 was released with
 #884 and writes this outcome as free text on a done row, so the legacy adapter reads that
 message as the same typed warning (§Step warnings, AC-27, AC-39); (31) the
-metadata step appends a `settings-change` version when it changes the effective editing
-language of a book that has a node (§Snapshot and current settings, AC-40); (32) an
+metadata step appends a version when it changes the effective editing
+language of a book that has a node (§Snapshot and current settings, AC-40). It has its own
+trigger, `metadata`, so the panel does not say a setting changed when the user changed
+none (2026-12-14 manual test); (32) an
 assessment belongs to one extraction, the one `assessedExtraction` names. SPEC-0003's Extract
 re-run actions (RAC-20–24: Studio and API only, on a book that holds nothing but Extract
 output) follow from that. A resume runs no extraction and leaves every version as it is. A
@@ -428,7 +430,7 @@ export const SourceAssessment = z.object({
   schemaVersion: z.literal(1),
   generatedAt: z.string(),   // passed in through SourceAssessmentInput, never read from the clock inside assessSource
   rulesVersion: z.number().int(),   // SOURCE_RULES_VERSION when written; bumped by any rule, threshold or recommendation change (§Lifecycle)
-  trigger: z.enum(["extract", "spreads-reapply", "settings-change", "reassess"]),
+  trigger: z.enum(["extract", "spreads-reapply", "settings-change", "metadata", "reassess"]),
   assessedExtraction: z.string().nullable(),   // the `attemptId` of the extraction manifest (`extraction.json`, #884) the input was built from; null for a book without a manifest (extracted before #884, or assembled from parts)
   source: z.object({ producer: z.string().nullable(), creator: z.string().nullable(), format: z.string().nullable(), encryption: z.string().nullable(), totalPagesInPdf: z.number().int(), bytes: z.number().int(),
                      producerFamily: z.enum(["indesign", "illustrator", "office", "web-design", "scanner", "inpage", "other"]),   // from producer/creator, the taxonomy's producer table
@@ -840,7 +842,7 @@ manifest).
 | A downstream setting the rules read changes | a version with `trigger: "settings-change"` (§Snapshot and current settings) | the new assessment |
 | Reassess | a version with `trigger: "reassess"`, built from storage | the new assessment |
 | An attempted extraction rerun that names no Extract re-run action, or on a book that is not Extract-only | nothing: the API refuses it before anything is cleared; the CLI and a direct call go through admission, which gives a verified reuse (row above) or a rejection before mutation (below) | the existing versions, unchanged |
-| Resume of an unfinished Extract stage (SPEC-0003 RAC-21) | nothing by the extraction, which does not run again. If the resumed `metadata` step changes the effective editing language, it appends a `settings-change` version (§Snapshot and current settings) | the existing versions. A book that had no node stays "Not assessed" with Reassess |
+| Resume of an unfinished Extract stage (SPEC-0003 RAC-21) | nothing by the extraction, which does not run again. If the resumed `metadata` step changes the effective editing language, it appends a `metadata` version (§Snapshot and current settings) | the existing versions. A book that had no node stays "Not assessed" with Reassess |
 | Retry of a failed extraction or Replace of a complete one (SPEC-0003 RAC-22, RAC-23) | the reset deletes every version together with the pages, the images and the other Extract-owned nodes. When the new attempt completes, it writes a first version (`trigger: "extract"`, `assessedExtraction`: the new `attemptId`) | the new assessment. The earlier versions described pages and images that no longer exist, and they are not kept (decision 32) |
 | An extraction that failed or was interrupted (manifest `failed` or `extracting`) | nothing: the node is written only after a complete extraction, and every later trigger is refused (below) | no assessment. The extraction is retried when step status offers Retry (SPEC-0003 RAC-22); otherwise the book is created again |
 | A book assembled from parts (`part-service.ts`) | nothing: the merge copies the pages and their per-page nodes, not the parts' assessments, and writes no manifest | "Not assessed" with Reassess. A Reassess has no signals, so coverage stays partial, and `assessedExtraction` is null |
@@ -1108,8 +1110,8 @@ The `metadata` step is a third trigger (decision 31). When Extract runs, the eff
 language is usually unknown: extraction sets no `language_code`, and the wizard stores an
 editing language only when the user chose one. The `metadata` step then sets the book
 language. When that step changes the effective editing language of a book that has a node,
-its runner (the API stage runner and the CLI DAG) runs the same hook (`trigger:
-"settings-change"`). `script-mismatch` is then evaluated against the real language, and the
+its runner (the API stage runner and the CLI DAG) runs the same hook, with its own trigger
+(`trigger: "metadata"`): the user changed no setting. `script-mismatch` is then evaluated against the real language, and the
 panel does not open on "Assessed with different settings" (AC-40).
 
 The panel header reads "Assessed <date> · <trigger>". If the node's `settings` disagree with
@@ -1804,7 +1806,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   has no warnings, no amber pill, and keeps the message in `stepMessages`.
 - [x] AC-40: The metadata step refreshes the assessment. A book is extracted with no editing
   language, so its node records `editingLanguage: null`. The `metadata` step sets the book
-  language, and a new version with `trigger: "settings-change"` records it. `script-mismatch`
+  language, and a new version with `trigger: "metadata"` records it. `script-mismatch`
   is evaluated against that language, and the panel does not show "Assessed with different
   settings". When the step leaves the effective editing language unchanged, no version is
   written. A failing hook does not fail the step.
