@@ -253,7 +253,7 @@ function ThreadDetail({
         {thread.root.anchor === null ? null : (
           <span className="ml-auto inline-flex items-center gap-1 text-[10px] text-muted-foreground">
             <MapPin className="h-2.5 w-2.5" aria-hidden />
-            <Trans>Pinned</Trans>
+            <Trans context="comment anchored">Pinned</Trans>
           </span>
         )}
       </div>

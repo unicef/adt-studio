@@ -281,7 +281,7 @@ render_strategies:
 ```
 
 Notes:
-- The visual-review model is currently fixed in code (`DEFAULT_VISUAL_REVIEW_MODEL_ID` in `packages/pipeline/src/visual-review.ts`).
+- The visual-review model comes from `visual_review.model`, then `default_model`, then `DEFAULT_VISUAL_REVIEW_MODEL_ID` (`resolveVisualReviewModelId` in `packages/pipeline/src/visual-review.ts`). Its effort comes from `visual_review.reasoning_effort`, then the strategy's `visual_refinement.reasoning_effort`, then `default_reasoning_effort`.
 - Debug screenshots referenced from LLM logs are stored as files in `books/{label}/.debug-images/`.
 
 ### LLM Prompt Templates (`prompts/*.liquid`)
@@ -357,7 +357,7 @@ pnpm a11y:browser-recheck:json  # Same browser recheck as machine-readable JSON
 pnpm dev:desktop   # Launches the Electron app via electron-vite (renderer HMR + main/preload reloads)
 ```
 
-The Electron main process boots the API server in-process on a free local port — there is no separate `pnpm dev` to run for the desktop app.
+The Electron main process starts the API server in a utility process on a free local port — there is no separate `pnpm dev` to run for the desktop app.
 
 To produce installers, see the build targets in [apps/desktop/README.md](../apps/desktop/README.md).
 

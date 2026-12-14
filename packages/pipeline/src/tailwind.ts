@@ -22,8 +22,8 @@ export async function buildTailwindCss(
   // while element-level text-* utilities (utilities layer) keep priority.
   const suffix = typographyCss ? `\n${typographyCss}\n` : ""
 
-  // In Tauri sidecar mode, postcss/tailwindcss cannot run inside the pkg binary.
-  // bundle.mjs pre-builds tailwind_output.css into webAssetsDir before zipping.
+  // Use a pre-built stylesheet if webAssetsDir has one. No current build
+  // generates it: Electron and Docker both compile the CSS per book below.
   const preBuilt = path.join(webAssetsDir, "tailwind_output.css")
   if (fs.existsSync(preBuilt)) {
     fs.copyFileSync(preBuilt, outputPath)

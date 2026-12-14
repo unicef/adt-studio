@@ -42,7 +42,7 @@ export function SetupError({ kind, detail, onRetry, onManual }: { kind: SetupErr
         actions={
           <>
             {manual}
-            <Link to="/settings/providers" className="group inline-flex h-11 items-center gap-2 rounded-full bg-brand-600 px-6 text-[14.5px] font-semibold text-primary-foreground shadow-[0_8px_22px_rgba(43,127,255,0.35)] transition-[transform,background-color] duration-200 hover:bg-brand-600/90 active:scale-[0.97]">
+            <Link to="/settings/providers" className="group inline-flex h-11 items-center gap-2 rounded-full bg-brand-700 px-6 text-[14.5px] font-semibold text-primary-foreground shadow-[0_8px_22px_rgba(43,127,255,0.35)] transition-[transform,background-color] duration-200 hover:bg-brand-800 active:scale-[0.97]">
               <Plug className="size-4" />
               <Trans>Open AI providers</Trans>
             </Link>

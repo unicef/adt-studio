@@ -7,7 +7,7 @@ ADT Studio is a desktop-first application for automated book production — extr
 - **Monorepo**: pnpm workspaces
 - **Backend**: Hono (HTTP server), node-sqlite3-wasm (pure WASM SQLite), Zod
 - **Frontend**: React + Vite SPA, TanStack (Router, Query, Table, Form), Tailwind CSS
-- **Desktop**: Electron (electron-vite + electron-builder; API server bundled into the main process)
+- **Desktop**: Electron (electron-vite + electron-builder; API server bundled and run in an Electron utility process)
 - **Language**: TypeScript (strict mode)
 - **Testing**: Vitest
 
@@ -45,7 +45,8 @@ for every PR. Resolve an uncertain lane at triage before implementation.
 | a prompt under prompts/     | docs/PROMPTS.md (planned; prompt contracts), the prompt validator                   |
 | the reader (adt-runtime)    | docs/ARCHITECTURE.md#runtime (planned), docs/SECURITY_MODEL.md (planned)            |
 | exports or publishing       | docs/PRODUCT.md#registry (planned), docs/specs/SPEC-0006-publishing (planned)       |
-| anything user-facing        | docs/PRODUCT.md#critical-path (planned)                                             |
+| anything user-facing        | docs/UX_GOALS.md, docs/PRODUCT.md#critical-path (planned)                            |
+| a stage run, a status or read endpoint, save, preview, export, or a new safeguard | docs/UX_GOALS.md               |
 | deleting or pruning branches | docs/BRANCH_HYGIENE.md                                                             |
 
 ## Architecture
@@ -124,7 +125,7 @@ docker run -p 8080:80 -v ./books:/app/books adt-studio
 | `PORT` | `3001` | Internal only — nginx proxies to this |
 | `ADT_SCREENSHOT_CONCURRENCY` | `min(8, max(2, cores - 1))` | Max simultaneous screenshot captures per API process (see [docs/ARCHITECTURE.md#screenshot-capture](docs/ARCHITECTURE.md#screenshot-capture)) |
 | `ADT_SCREENSHOT_DEBUG` | unset | Set to any value to log per-capture queue wait, capture duration, and semaphore occupancy |
-| `ADT_SETUP_RECOMMENDER_MODEL` | unset (the config's `default_model`, else the built-in default) | Model for Add Book's auto mode (`POST /api/setup-recommendation`, issue #333). Its AI answers are cached in `<BOOKS_DIR>/.cache/setup-recommender`, shared by every PDF; entries older than 30 days are removed |
+| `ADT_SETUP_RECOMMENDER_MODEL` | unset (the config's `default_model`, else the built-in default) | Model for Add Book's auto mode reading the PDF (`POST /api/setup-recommendation`, issue #333). Its AI answers, and those of the Look step's free questions (`POST /api/setup-recommendation/:id/chat`), are cached in `<BOOKS_DIR>/.cache/setup-recommender`, shared by every PDF; entries older than 30 days are removed. The free questions don't read this variable: their model is the config's `setup_assistant_model` (Settings → Models → Add Book assistant), else `default_model` |
 
 **`TEMPLATES_DIR` trap:** The Dockerfile and `docker-compose.yml` set `TEMPLATES_DIR=/app/templates` but the application **never reads this env var**. Templates dir is always derived from `path.join(path.dirname(PROMPTS_DIR), "templates")`. To use a custom templates directory, mount it as a sibling of `prompts/` — i.e. override `PROMPTS_DIR` and keep `templates/` next to it.
 
@@ -154,6 +155,7 @@ pnpm typecheck     # TypeScript strict check (tsc --build; excludes apps/adt-run
 pnpm lint          # Lint apps/studio — the only package with an eslint config
 pnpm build         # Build all packages
 pnpm pipeline doctor [books-dir]   # Read-only compatibility check (schema, locks, ownership, duplicate or re-keyed IDs). A connection held by another process returns BOOK_BUSY; retry after it closes.
+pnpm pipeline extract-report [books-dir] [--label <l>] [--compare <l2>] [--json] [--csv pages|tasks]   # Read-only Extract metrics per book: text layer, images and duplicates, pruning, per-task calls/cache/tokens/cost; --compare diffs two books of the same PDF
 ```
 
 ESLint is configured for `apps/studio` only (`apps/studio/eslint.config.js`), so
@@ -179,7 +181,7 @@ pnpm --filter @adt/desktop build:linux   # Linux AppImage
 
 #### How the desktop app runs the API
 
-The API server is bundled by esbuild into a single ESM file (`apps/api/dist-electron/api-server.mjs`, plus required WASM assets) and copied into the Electron output. The Electron **main process** boots the API in-process on a free local port and the **renderer process** loads the Studio SPA. The frontend detects the Electron environment via the preload-injected `window.electronAPI` and points its API calls at the local API port.
+The API server is bundled by esbuild into a single ESM file (`apps/api/dist-electron/api-server.mjs`, plus required WASM assets) and copied into the Electron output. The Electron **main process** starts the API in a utility process on a free local port and the **renderer process** loads the Studio SPA. The frontend detects the Electron environment via the preload-injected `window.electronAPI` and points its API calls at the local API port.
 
 Key files:
 - `apps/api/scripts/bundle-electron-server.mjs` — esbuild bundle of the API + WASM copy
@@ -187,7 +189,7 @@ Key files:
 - `apps/desktop/electron.vite.config.ts` — electron-vite config (main / preload / renderer)
 - `apps/desktop/electron-builder.js` — packaging config (appId, targets, signing, `extraResources`)
 - `apps/desktop/src/main/index.ts` — main process entry; spawns the API and creates windows
-- `apps/desktop/src/main/api/index.ts` — API lifecycle (port selection, startup, shutdown)
+- `apps/desktop/src/main/api-server/index.ts` — API lifecycle (port selection, startup, shutdown)
 - `apps/desktop/src/preload/index.ts` — exposes `window.electronAPI` to the renderer
 - `apps/studio/src/api/client.ts` — Electron base URL detection
 
@@ -216,7 +218,7 @@ version-calculation flow.
 
 ## Internationalization (i18n)
 
-The Studio app uses **Lingui v5** for i18n. All user-visible text in `apps/studio/` must be translated to all supported locales: **`en`, `pt-BR`, `es`, `fr`, `sq`**.
+The Studio app uses **Lingui v6** for i18n. All user-visible text in `apps/studio/` must be translated to all supported locales: **`en`, `pt-BR`, `es`, `fr`, `sq`, `uk`**.
 
 ### Rules
 - **Every user-visible string must be wrapped** in a Lingui macro — no raw string literals in JSX or component output
@@ -224,7 +226,7 @@ The Studio app uses **Lingui v5** for i18n. All user-visible text in `apps/studi
   - In JSX content: `<Trans>Your string</Trans>`
   - In non-React code (utils, constants): `msg\`Your string\`` + `i18n._()` at runtime
 - **After adding or changing any string**, run `pnpm --filter @adt/studio extract` to update all `.po` catalog files and commit them alongside the code change
-- **All locales must be fully translated** — no empty `msgstr` entries in `es.po`, `pt-BR.po`, `fr.po`, or `sq.po`
+- **All locales must be fully translated** — no empty `msgstr` entries in `es.po`, `pt-BR.po`, `fr.po`, `sq.po`, or `uk.po`
 - CI enforces both rules automatically via the `i18n` job in `.github/workflows/ci.yml`
 
 ### Available locales
@@ -234,6 +236,7 @@ Defined in `apps/studio/src/i18n/locales.ts` (single source of truth for locale 
 - `es` — Spanish
 - `fr` — French
 - `sq` — Albanian (Kosovo)
+- `uk` — Ukrainian
 
 ### ESLint — hardcoded string detection
 The `lingui/no-unlocalized-strings` rule in `apps/studio/eslint.config.js` flags raw strings that should be wrapped in a macro. It has an `ignoreNames` list for prop names whose values are never user-visible (e.g. `variant`, `className`, `href`).

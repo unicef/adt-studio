@@ -3,8 +3,9 @@ import React, { type ReactNode } from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-const translate = (strings: TemplateStringsArray, ...values: unknown[]) => strings.reduce((text, part, index) => text + part + (values[index] ?? ""), "")
-vi.mock("@lingui/core/macro", () => ({ msg: (s: TemplateStringsArray, ...v: unknown[]) => ({message: translate(s, ...v)}) }))
+const translate = (strings: TemplateStringsArray | { message: string }, ...values: unknown[]): string =>
+  "message" in strings ? strings.message : strings.reduce((text, part, index) => text + part + (values[index] ?? ""), "")
+vi.mock("@lingui/core/macro", () => ({ plural: (n: number, forms: { one: string; other: string }) => (n === 1 ? forms.one : forms.other).replace("#", String(n)),  msg: (s: TemplateStringsArray, ...v: unknown[]) => ({message: translate(s, ...v)}) }))
 vi.mock("@lingui/react/macro", () => ({ Trans: ({children}: {children: ReactNode}) => <>{children}</>, useLingui: () => ({t: translate, i18n: {_: (d: {message: string}) => d.message}}) }))
 vi.mock("../../../components/floating-save", () => ({useFloatingSave: () => {}, PendingChip: ({children}: {children: ReactNode}) => <>{children}</>}))
 vi.mock("@/components/ui/sonner", () => ({toast: {success: vi.fn(), error: vi.fn()}}))
