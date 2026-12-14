@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 
 const COMMIT_DEBOUNCE_MS = 200
+const DECIMAL_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i
 
 export interface NumericInputProps {
   value: number
@@ -52,19 +53,22 @@ export function NumericInput({
     []
   )
 
-  const flush = (raw: string) => {
-    if (timerRef.current) {
+  const cancelPendingCommit = () => {
+    if (timerRef.current !== null) {
       clearTimeout(timerRef.current)
       timerRef.current = null
     }
+  }
+
+  const commit = (raw: string) => {
     const trimmed = raw.trim()
     if (trimmed === "") {
       if (value !== 0) onCommit(0)
       return
     }
-    const n = parseFloat(trimmed)
-    // A lone minus sign is a valid draft while typing. Blur already
-    // restores the committed value if the number is still incomplete.
+    const decimal = trimmed.replace(",", ".")
+    if (!DECIMAL_NUMBER.test(decimal)) return
+    const n = Number(decimal)
     if (!Number.isFinite(n)) return
     if (n !== value) onCommit(n)
   }
@@ -96,24 +100,27 @@ export function NumericInput({
       }}
       onBlur={(e) => {
         setFocused(false)
-        flush(draft)
+        if (timerRef.current !== null) {
+          cancelPendingCommit()
+          commit(draft)
+        }
         onBlur?.(e)
       }}
       onChange={(e) => {
         const next = e.target.value
         setDraft(next)
-        if (timerRef.current) clearTimeout(timerRef.current)
+        cancelPendingCommit()
         timerRef.current = setTimeout(() => {
           timerRef.current = null
-          flush(next)
+          commit(next)
         }, COMMIT_DEBOUNCE_MS)
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
-          ;(e.currentTarget as HTMLInputElement).blur()
+          e.currentTarget.blur()
         } else if (e.key === "Escape") {
-          setDraft(String(value))
-          ;(e.currentTarget as HTMLInputElement).blur()
+          cancelPendingCommit()
+          e.currentTarget.blur()
         }
       }}
     />
