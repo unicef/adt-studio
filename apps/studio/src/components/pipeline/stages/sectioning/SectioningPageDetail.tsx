@@ -19,7 +19,7 @@ import type { PageSectioningOutput, PageSectioningSection } from "@adt/types"
 import { api, type PageDetail } from "@/api/client"
 import { usePageImage } from "@/hooks/use-pages"
 import { invalidateStoryboardDependents } from "@/hooks/use-page-mutations"
-import { SectionTreeEditor } from "@/components/section-tree-editor/SectionTreeEditor"
+import { SectionTreeEditor, type SectionDrag, type SectionTreeEditorProps } from "@/components/section-tree-editor/SectionTreeEditor"
 import { SectionActionsDropdown } from "@/components/pipeline/stages/storyboard/components/SectionActionsDropdown"
 import {
   Select,
@@ -37,6 +37,7 @@ import { usePendingChanges } from "../../components/change-summary"
 import { useFloatingSave } from "../../components/floating-save"
 import { CascadeResetDialog } from "../../components/CascadeResetDialog"
 import { useDownstreamWithOutput } from "@/hooks/use-downstream-with-output"
+import { moveBetweenSections } from "./move-between-sections"
 import { RevertSectioningEdits } from "./RevertSectioningEdits"
 import { HistoryRecoveryLink } from "../../components/HistoryRecoveryLink"
 
@@ -108,6 +109,7 @@ function SectioningPageSession({
     return { value: latest.sectioningTree as PageSectioningOutput, version: latest.versions.sectioning ?? 0 }
   })
   const pendingBySectionId = Object.fromEntries((draft.pending?.sections ?? []).filter((section) => JSON.stringify(section) !== JSON.stringify(page.sectioningTree?.sections.find((s) => s.sectionId === section.sectionId))).map((s) => [s.sectionId, s]))
+  const [dragSource, setDragSource] = useState<SectionDrag | null>(null)
   const [saving, setSaving] = useState(false)
   const savePromiseRef = useRef<Promise<void> | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -146,6 +148,17 @@ function SectioningPageSession({
     [draft.pending, sectionsFromServer]
   )
   const dirty = Object.keys(pendingBySectionId).length > 0
+
+  const pageDrag: SectionTreeEditorProps["pageDrag"] = {
+    source: dragSource,
+    setSource: setDragSource,
+    moveToSection: (source, sectionId, target) => {
+      const base = draft.pending ?? page.sectioningTree
+      if (!base) return
+      const sections = moveBetweenSections(base.sections, source, sectionId, target)
+      if (sections !== base.sections) draft.setPending({ ...base, sections })
+    },
+  }
 
   const handleSectionChange = useCallback((next: PageSectioningSection) => {
     draft.setPending((prev) => {
@@ -581,6 +594,7 @@ function SectioningPageSession({
               <div className="border rounded bg-muted/20 p-3">
                 <SectionTreeEditor
                   section={section}
+                  pageDrag={pageDrag}
                   onChange={handleSectionChange}
                   bookLabel={bookLabel}
                   textRoles={textTypes}
