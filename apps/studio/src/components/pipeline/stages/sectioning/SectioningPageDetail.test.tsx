@@ -150,6 +150,23 @@ function renderDetail(detail = page) {
   )
 }
 
+async function dragToEmptySection(handle: HTMLElement, destination: HTMLElement) {
+  const data = new Map<string, string>()
+  const dataTransfer = {
+    setData: (type: string, value: string) => data.set(type, value),
+    getData: (type: string) => data.get(type),
+    get types() { return [...data.keys()] },
+  }
+  fireEvent.dragStart(handle, { dataTransfer })
+  const slot = await waitFor(() => {
+    const zone = destination.querySelector<HTMLElement>(".relative.h-2")
+    expect(zone).toBeTruthy()
+    return zone!
+  })
+  expect(fireEvent.dragOver(slot, { dataTransfer })).toBe(false)
+  fireEvent.drop(slot, { dataTransfer })
+}
+
 /** Make a local edit, then trigger the floating bar's Save. */
 function editAndSave() {
   fireEvent.click(screen.getByText("edit"))
@@ -187,20 +204,7 @@ describe("SectioningPageDetail — save confirmation", () => {
     expect(copyId).toBeTruthy()
     expect(copyId).not.toBe(heading.nodeId)
 
-    const data = new Map<string, string>()
-    const dataTransfer = {
-      setData: (type: string, value: string) => data.set(type, value),
-      getData: (type: string) => data.get(type),
-      get types() { return [...data.keys()] },
-    }
-    fireEvent.dragStart(within(copy).getByTitle("Drag to move"), { dataTransfer })
-    const slot = await waitFor(() => {
-      const zone = destination.querySelector<HTMLElement>(".relative.h-2")
-      expect(zone).toBeTruthy()
-      return zone!
-    })
-    expect(fireEvent.dragOver(slot, { dataTransfer })).toBe(false)
-    fireEvent.drop(slot, { dataTransfer })
+    await dragToEmptySection(within(copy).getByTitle("Drag to move"), destination)
     expect(within(source).getAllByText(heading.text)).toHaveLength(1)
     expect(within(destination).getByText(heading.text)).toBeTruthy()
     expect(updateSectioning).not.toHaveBeenCalled()
@@ -209,6 +213,44 @@ describe("SectioningPageDetail — save confirmation", () => {
     expect(updateSectioning).toHaveBeenCalledWith("bk", "bk_p1", {
       baseVersion: 1, reasoning: "r",
       sections: [{ ...original, nodes: [heading] }, { ...original, sectionId: "second", nodes: [{ ...heading, nodeId: copyId }] }],
+    })
+  })
+
+  it.each([
+    ["Keep my changes", 1],
+    ["Load latest saved values", 2],
+  ] as const)("resolves competing heading moves with %s at the refreshed version", async (choice, chosenIndex) => {
+    const heading = { nodeId: "heading", role: "heading", text: "Chapter one", isPruned: false }
+    const original = page.sectioningTree!.sections[0]
+    const sections = ["first", "second", "third"].map((sectionId, i) => ({
+      ...original, sectionId, nodes: i === 0 ? [heading] : [],
+    }))
+    const latestSections = sections.map((section, i) => ({
+      ...section, nodes: i === 2 ? [heading] : [], textColor: "#abc",
+    }))
+    renderDetail({ ...page, sectioningTree: { reasoning: "r", sections } })
+    const [source, destination] = screen.getAllByTestId("section-tree-editor")
+    await dragToEmptySection(within(source).getByTitle("Drag to move"), destination)
+    fireEvent.click(screen.getAllByText("edit")[0])
+    getPage.mockResolvedValueOnce({
+      ...page, versions: { sectioning: 2 }, sectioningTree: { reasoning: "r", sections: latestSections },
+    })
+    updateSectioning.mockRejectedValueOnce(new ApiError("Content changed", 409))
+    await act(async () => { await expect(savedEntry.onSaveStay!()).rejects.toThrow("Content changed") })
+    expect(screen.queryByText("Conflicting changes detected")).toBeTruthy()
+    await expect(savedEntry.onSaveStay!()).rejects.toThrow("Resolve conflicting edits")
+    expect(updateSectioning).toHaveBeenCalledTimes(1)
+    // The editor remains usable while the choice is pending.
+    fireEvent.click(screen.getAllByText("edit")[2])
+    fireEvent.click(screen.getByRole("button", { name: choice }))
+    await act(async () => { await savedEntry.onSaveStay!() })
+    expect(updateSectioning).toHaveBeenLastCalledWith("bk", "bk_p1", {
+      baseVersion: 2, reasoning: "r",
+      sections: latestSections.map((section, i) => ({
+        ...section,
+        sectionType: i === 1 ? section.sectionType : "edited",
+        nodes: i === chosenIndex ? [heading] : [],
+      })),
     })
   })
 

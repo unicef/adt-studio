@@ -31,6 +31,20 @@ describe("moveBetweenSections", () => {
     expect(destination.nodes[0].children).toEqual([caption])
   })
 
+  it("leaves ambiguous source and target handles untouched on legacy pages with repeated IDs", () => {
+    const ambiguousSource = [{ ...source, nodes: [group, group] }, destination]
+    expect(moveBetweenSections(ambiguousSource, drag, destination.sectionId, target)).toBe(ambiguousSource)
+    const ambiguousTarget = [source, { ...destination, nodes: [panel, panel] }]
+    expect(moveBetweenSections(ambiguousTarget, drag, destination.sectionId, target)).toBe(ambiguousTarget)
+  })
+
+  it("keeps placement for an image still used elsewhere in the source section", () => {
+    const from = { ...source, nodes: [...source.nodes, image] }
+    const [remaining, receiving] = moveBetweenSections([from, destination], drag, destination.sectionId, target)
+    expect(remaining.placement?.[image.nodeId]).toEqual({ opacity: 0.5 })
+    expect(receiving.placement?.[image.nodeId]).toEqual({ opacity: 0.5 })
+  })
+
   it("keeps both sections intact if a target disappeared or a descendant ID already exists there", () => {
     const sections = [source, destination]
     expect(moveBetweenSections(sections, drag, destination.sectionId, { ...target, parentNodeId: "gone" })).toBe(sections)

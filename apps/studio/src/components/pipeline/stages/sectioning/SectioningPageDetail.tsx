@@ -37,6 +37,7 @@ import { usePendingChanges } from "../../components/change-summary"
 import { useFloatingSave } from "../../components/floating-save"
 import { CascadeResetDialog } from "../../components/CascadeResetDialog"
 import { useDownstreamWithOutput } from "@/hooks/use-downstream-with-output"
+import { rebaseSectioningDraft } from "./rebase-sectioning-draft"
 import { moveBetweenSections } from "./move-between-sections"
 import { RevertSectioningEdits } from "./RevertSectioningEdits"
 import { HistoryRecoveryLink } from "../../components/HistoryRecoveryLink"
@@ -107,7 +108,7 @@ function SectioningPageSession({
     if (active.current) queryClient.setQueryData(["books", bookLabel, "pages", pageId], latest)
     if (!latest.sectioningTree) throw new Error(t`Saved content is unavailable; your draft is retained`)
     return { value: latest.sectioningTree as PageSectioningOutput, version: latest.versions.sectioning ?? 0 }
-  })
+  }, rebaseSectioningDraft)
   const pendingBySectionId = Object.fromEntries((draft.pending?.sections ?? []).filter((section) => JSON.stringify(section) !== JSON.stringify(page.sectioningTree?.sections.find((s) => s.sectionId === section.sectionId))).map((s) => [s.sectionId, s]))
   const [dragSource, setDragSource] = useState<SectionDrag | null>(null)
   const [saving, setSaving] = useState(false)

@@ -28,11 +28,16 @@ export function moveBetweenSections(
   if (!node) return sections
   if (target.parentNodeId !== null && !findNode(to.nodes, target.parentNodeId)?.structure) return sections
 
+  if ([...nodeIds(from.nodes)].filter(id => id === source.nodeId).length !== 1) return sections
   const movedIds = [...nodeIds([node])]
   const movedIdSet = new Set(movedIds)
+  let targetCount = 0
   for (const id of nodeIds(to.nodes)) {
+    if (id === target.parentNodeId) targetCount++
     if (movedIdSet.has(id)) return sections
   }
+
+  if (target.parentNodeId !== null && targetCount !== 1) return sections
 
   const remaining = { ...from, nodes: deleteNode(from.nodes, source.nodeId) }
   // Append the subtree first so the editor's normal move handles both root
@@ -42,7 +47,8 @@ export function moveBetweenSections(
     const entries = Object.entries(from.placement)
     const moved = entries.filter(([id]) => movedIdSet.has(id))
     if (moved.length) {
-      remaining.placement = Object.fromEntries(entries.filter(([id]) => !movedIdSet.has(id)))
+      const retainedIds = new Set(nodeIds(remaining.nodes))
+      remaining.placement = Object.fromEntries(entries.filter(([id]) => !movedIdSet.has(id) || retainedIds.has(id)))
       receiving.placement = { ...to.placement, ...Object.fromEntries(moved) }
       receiving.viewport ??= from.viewport
     }
