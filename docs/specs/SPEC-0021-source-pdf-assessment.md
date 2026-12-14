@@ -315,8 +315,10 @@ input pages carries the typed step warning `sectioning-unreadable`. A skipped st
 free-text message, because only a done step carries warnings. v0.11.0 was released with
 #884 and writes this outcome as free text on a done row, so the legacy adapter reads that
 message as the same typed warning (§Step warnings, AC-27, AC-39); (31) the
-metadata step appends a `settings-change` version when it changes the effective editing
-language of a book that has a node (§Snapshot and current settings, AC-40); (32) an
+metadata step appends a version when it changes the effective editing
+language of a book that has a node (§Snapshot and current settings, AC-40). It has its own
+trigger, `metadata`, so the panel does not say a setting changed when the user changed
+none (2026-12-14 manual test); (32) an
 assessment belongs to one extraction, the one `assessedExtraction` names. SPEC-0003's Extract
 re-run actions (RAC-20–24: Studio and API only, on a book that holds nothing but Extract
 output) follow from that. A resume runs no extraction and leaves every version as it is. A
@@ -397,7 +399,7 @@ export const SourceFindingKind = z.enum([
   "hidden-text-layer",       // invisible glyphs (render mode 3, reported via the device's ignoreText) ≥ 50 % of the page's glyphs
   "mixed-page-types",        // the book has both digital and scanned pages (SourcePageRollup.pageType)
   // figures
-  "raster-overlay-split",    // raster B ≥ 80 % inside raster A, area(B) ≤ 50 % area(A), A < 85 % of page
+  "raster-overlay-split",    // raster B ≥ 80 % inside raster A, area(B) ≤ 50 % area(A), A < 85 % of page, A at least 20 pt on its shorter side
   "raster-tiles",            // ≥ 2 rasters whose bounds abut within 1 pt and whose union is a rectangle
   "raster-occluded",         // later-painted opaque fills or rasters (not text) outside the raster's figure and overlay pair cover ≥ 10 % of its clipped bounds
   "figure-render-holes",     // vector-rendered figure whose bounds overlap ≥ 50 % of a raster placement it does not contain (OQ8)
@@ -476,7 +478,7 @@ export const SourceAssessment = z.object({
   schemaVersion: z.literal(1),
   generatedAt: z.string(),   // passed in through SourceAssessmentInput, never read from the clock inside assessSource
   rulesVersion: z.number().int(),   // SOURCE_RULES_VERSION when written; bumped by any rule, threshold or recommendation change (§Lifecycle)
-  trigger: z.enum(["extract", "spreads-reapply", "settings-change", "reassess"]),
+  trigger: z.enum(["extract", "spreads-reapply", "settings-change", "metadata", "reassess"]),
   assessedExtraction: z.string().nullable(),   // the `attemptId` of the extraction manifest (`extraction.json`, #884) the input was built from; null for a book without a manifest (extracted before #884, or assembled from parts)
   source: z.object({ producer: z.string().nullable(), creator: z.string().nullable(), format: z.string().nullable(), encryption: z.string().nullable(), totalPagesInPdf: z.number().int(), bytes: z.number().int(),
                      producerFamily: z.enum(["indesign", "illustrator", "office", "web-design", "scanner", "inpage", "other"]),   // from producer/creator, the taxonomy's producer table
@@ -521,7 +523,7 @@ thresholds live in `packages/pipeline/src/source-assessment.ts` as one exported
 | `script-mismatch` (book) | warning | setting `editing_language`, **no value** |
 | `hidden-text-layer` (page; needs `signals`) | warning when the page also has a whole-page raster (an OCR layer under a scan: the text is OCR output and is read aloud); info otherwise (invisible text on a digital page). `text-layer-empty` counts *visible* chars, `max(0, textChars − invisibleGlyphs)` (glyphs approximate chars; an OCR layer has one glyph per char), so an OCR'd scan is graded as a scan | action `get-text-pdf` |
 | `mixed-page-types` (book, `pageIds` = scanned pages, `params.digital`, `params.scanned`) | warning when both counts are ≥ 1 and the minority is ≥ 5 % of pages; info otherwise; never raised from a `scanned` page type that rests only on the image-and-no-text test (§Page type) | action `get-text-pdf` (for the listed pages) |
-| `raster-overlay-split` (page, evidence `[A, B]`) | pairs where either raster is in a figure group's `coveredRasterImageIds` are skipped (grouping already merged them; in `all` mode the covered rasters are filtered out of `images`, `extract.ts:1074-1076`); every remaining pair is a warning in any mode; critical when B is drawn *under* an opaque A (lower `streamSeqno`, A has no soft mask, `blendMode` Normal, `opacity` 1); pairs without a `streamSeqno` are never critical | setting `figure_extraction_mode: auto` in `off`; action `figure-cleanup` in `auto`/`all` |
+| `raster-overlay-split` (page, evidence `[A, B]`) | pairs where either raster is in a figure group's `coveredRasterImageIds` are skipped (grouping already merged them; in `all` mode the covered rasters are filtered out of `images`, `extract.ts:1074-1076`); pairs whose A is thinner than 20 pt on the page are skipped (a print colour bar or gradient band is decoration, not a split picture: on a print-ready book such strips made 95 of 96 pages critical, while a thin piece over a real picture, such as a mascot's cap, is still reported; 2026-12-14 manual test); every remaining pair is a warning in any mode; critical when B is drawn *under* an opaque A (lower `streamSeqno`, A has no soft mask, `blendMode` Normal, `opacity` 1); pairs without a `streamSeqno` are never critical | setting `figure_extraction_mode: auto` in `off`; action `figure-cleanup` in `auto`/`all` |
 | `raster-tiles` (page, evidence = the tiles, `params.tiles`) | requires equal native ppi (± 2 %) across the tiles and a shared edge length, so two different photos that happen to line up do not qualify; covered tiles skipped as for overlays; warning (each tile is exported, captioned and pruned on its own) | same as `raster-overlay-split` |
 | `raster-occluded` (page, evidence = the raster, `params.coveredRatio`, `params.byKind`) | info until E10 freezes the rule (the raw raster may hold content the reader never sees: labels under answer boxes, white-out corrections, old language versions). Occluders are opaque fills and rasters only — text never occludes, so labels and body text over a photo do not count; rasters ≥ 85 % of the page (plates) are never the occluded raster; members of a `raster-overlay-split` pair or of the raster's own figure group are excluded; each occluder's box is intersected with its active clip | action `figure-cleanup` |
 | `figure-render-holes` (page, evidence figure + uncovered rasters; uncovered overlap ≥ 50 % of a raster, OQ8) | warning | same as `raster-overlay-split` |
@@ -909,7 +911,7 @@ manifest).
 | A downstream setting the rules read changes | a version with `trigger: "settings-change"` (§Snapshot and current settings) | the new assessment |
 | Reassess | a version with `trigger: "reassess"`, built from storage | the new assessment |
 | An attempted extraction rerun that names no Extract re-run action, or on a book that is not Extract-only | nothing: the API refuses it before anything is cleared; the CLI and a direct call go through admission, which gives a verified reuse (row above) or a rejection before mutation (below) | the existing versions, unchanged |
-| Resume of an unfinished Extract stage (SPEC-0003 RAC-21) | nothing by the extraction, which does not run again. If the resumed `metadata` step changes the effective editing language, it appends a `settings-change` version (§Snapshot and current settings) | the existing versions. A book that had no node stays "Not assessed" with Reassess |
+| Resume of an unfinished Extract stage (SPEC-0003 RAC-21) | nothing by the extraction, which does not run again. If the resumed `metadata` step changes the effective editing language, it appends a `metadata` version (§Snapshot and current settings) | the existing versions. A book that had no node stays "Not assessed" with Reassess |
 | Retry of a failed extraction or Replace of a complete one (SPEC-0003 RAC-22, RAC-23) | the reset deletes every version together with the pages, the images and the other Extract-owned nodes. When the new attempt completes, it writes a first version (`trigger: "extract"`, `assessedExtraction`: the new `attemptId`) | the new assessment. The earlier versions described pages and images that no longer exist, and they are not kept (decision 32) |
 | An extraction that failed or was interrupted (manifest `failed` or `extracting`) | nothing: the node is written only after a complete extraction, and every later trigger is refused (below) | no assessment. The extraction is retried when step status offers Retry (SPEC-0003 RAC-22); otherwise the book is created again |
 | A book assembled from parts (`part-service.ts`) | nothing: the merge copies the pages and their per-page nodes, not the parts' assessments, and writes no manifest | "Not assessed" with Reassess. A Reassess has no signals, so coverage stays partial, and `assessedExtraction` is null |
@@ -1177,8 +1179,8 @@ The `metadata` step is a third trigger (decision 31). When Extract runs, the eff
 language is usually unknown: extraction sets no `language_code`, and the wizard stores an
 editing language only when the user chose one. The `metadata` step then sets the book
 language. When that step changes the effective editing language of a book that has a node,
-its runner (the API stage runner and the CLI DAG) runs the same hook (`trigger:
-"settings-change"`). `script-mismatch` is then evaluated against the real language, and the
+its runner (the API stage runner and the CLI DAG) runs the same hook, with its own trigger
+(`trigger: "metadata"`): the user changed no setting. `script-mismatch` is then evaluated against the real language, and the
 panel does not open on "Assessed with different settings" (AC-40).
 
 The panel header reads "Assessed <date> · <trigger>". If the node's `settings` disagree with
@@ -1399,7 +1401,9 @@ Adding a kind is a change to this contract and goes through this spec.
 Under `apps/studio/src/components/pipeline/stages/extract/`:
 
 - `components/SourceQualityPanel.tsx`, rendered in `ExtractView.tsx` above the page grid: a
-  readiness summary (tone green `ready` / amber `degraded` / red `poor`, counts by severity,
+  readiness summary (tone green `ready` / amber `degraded` / red `poor`, the problems of each
+  severity with the pages they name — a problem is a row below, so one problem on 32 pages
+  counts once, "1 · on 32 pages"; `summary.counts` counts findings and is not shown —
   `pagesWithText/pageCount`, text profile), then one row per group of findings: severity chip,
   translated title and description with `params`, page links into `ExtractPageDetail`, and a
   recommendation line. A group is the findings that share kind, severity and recommendation
@@ -1422,7 +1426,10 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
     only when the book is extracted again. The note follows `extractRerun` in `GET
     step-status` (SPEC-0003 RAC-24), in this order:
     1. `replace` is offered: the book can be extracted again with the new setting. The note
-       links to the Extract settings, where Replace keeps its own confirmation.
+       links to the setting's own control in the Extract settings (`figure_extraction_mode`
+       and `remove_watermarks` are switches on the Overview tab, which saves them at once and
+       offers "Extract again"; the General tab has neither, as the 2026-12-14 manual test
+       found), where Replace keeps its own confirmation.
     2. The book is a part (`BookSummary.part`, whichever reason step status reports for it:
        `part-book`, `run-active` or `downstream-output`): the setting is fixed by the book
        the part was split from and is changed there, before the parts are made. Both settings are part of the identity a part must
@@ -1445,8 +1452,10 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
 
   The panel never
   starts a run. Actions link where a target exists:
-  `mark-spreads` scrolls to `SpreadReview`; `figure-cleanup` opens the page detail of the
-  first evidence page (SPEC-0020's entry point); `get-text-pdf`, `trim-page-range` and
+  `mark-spreads` scrolls to `SpreadReview`; `figure-cleanup` reaches the page detail
+  (SPEC-0020's entry point) through the row's page buttons, and adds its own "Open <page>"
+  for the first evidence page only when the finding lists no page (a second button for a
+  page the row already shows read as a duplicate in the 2026-12-14 manual test); `get-text-pdf`, `trim-page-range` and
   `normalise-pages` are text only. Nothing is applied automatically.
 - `SummaryCard`, `SeverityLabel` and `FindingPageLinks` are lifted out of
   `components/validation/AccessibilityValidationTabs.tsx:35-186` into
@@ -1652,7 +1661,10 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   `counts.warning + counts.critical > 0` or `summary.coverage` is `"partial"` (AC-32):
   `prac_math_vol2` produces none and a plain green
   pill; cuaderno4 produces the amber "Completed with a warning" pill whose popover carries the
-  translated counts.
+  translated counts. The step warning's `warning` and `critical` count problems, not
+  findings: findings of one kind, severity and recommendation are one problem, as the panel
+  shows them in one row (2026-12-14 manual test: "64 issues" for two rows read as alarming).
+  `summary.counts` still counts findings.
 - [ ] AC-12: `GET /books/:label/source-assessment` returns the latest version, returns
   `{ version: null, assessment: null, freshness: null }` for a book without one, and
   `PageSummary.sourceFindings` equals the node's per-page rollup; after the spreads re-apply
@@ -1665,13 +1677,16 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   page links that open `ExtractPageDetail`. A group of several findings shows its page count,
   a sentence about the pages together and the recommendation once, lists the first three
   findings each with its own description, and shows every other finding of the group on
-  request; a group of one shows that finding's own description. A severity count that has
+  request; a group of one shows that finding's own description. Each severity card counts
+  the rows of its severity and names the pages they cover. A severity count that has
   rows is a button that brings the first row of its severity into view and moves the focus
   to it. Every `SourceFindingKind` has
   a message entry, every kind that a rule reports once per page has a group sentence, and all
   five catalogs contain the ids with no empty `msgstr`.
 - [ ] AC-15: Page cards show a severity badge for every page listed in `pages[].kinds`, and
-  the StageSidebar Extract badge equals `counts.warning + counts.critical` (cuaderno4), with
+  the StageSidebar Extract badge equals the warning and critical problems (the panel's rows of
+  those severities, as the step warning counts them; not `counts.warning + counts.critical`,
+  which counts findings) (cuaderno4), with
   the partial marker exactly when `summary.coverage` is `"partial"`.
 - [ ] AC-16: With readiness `poor` (qa784), Sectioning runs and export prepares; no control is
   disabled because of the assessment.
@@ -1894,7 +1909,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   has no warnings, no amber pill, and keeps the message in `stepMessages`.
 - [x] AC-40: The metadata step refreshes the assessment. A book is extracted with no editing
   language, so its node records `editingLanguage: null`. The `metadata` step sets the book
-  language, and a new version with `trigger: "settings-change"` records it. `script-mismatch`
+  language, and a new version with `trigger: "metadata"` records it. `script-mismatch`
   is evaluated against that language, and the panel does not show "Assessed with different
   settings". When the step leaves the effective editing language unchanged, no version is
   written. A failing hook does not fail the step.
@@ -2002,7 +2017,7 @@ findings are asserted in `packages/pipeline` tests.
 | AC-7 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rule), `packages/pdf/src/__tests__/page-signals.test.ts` and `packages/pdf/src/__tests__/occlusion.test.ts` (box and rotate signals only, PR 3b) | `AC-7: reports page-geometry beyond 2 % deviation, rotation or differing page boxes` |
 | AC-8 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-8: reports spreads-unmarked only with suggestions and spread mode off` |
 | AC-9 | integration | `packages/pdf/src/__tests__/page-signals.test.ts` (counters, PR 3b), `packages/pipeline/src/__tests__/source-assessment.test.ts` (finding) | `AC-9: counts image decode failures without aborting extraction` |
-| AC-10 | integration | `packages/pdf/src/__tests__/source-document.test.ts` (typed error wherever the extractor opens a PDF, permissions read), `packages/pipeline/src/__tests__/source-document-reads.test.ts` (the admission code, `assertSourcePdfNotLocked`, the CLI pre-check, the direct `extractPDF` call, and on a book with a complete record: source hash before page count) and `cli-invalid-pdf.test.ts` (the CLI), `apps/api/src/services/extract-password.test.ts` (`POST stages/run`: the 409, no run, no `extract` row, nothing cleared; the file replaced after the check on a fresh book, for an offered and bound retry and replace on a book with a readable record, and for an offered and bound retry on a book with an unreadable record; the two guard refusals unchanged) and `apps/api/src/routes/books.test.ts` (`GET source-pdf/info`: the 409), `apps/studio/src/lib/sectioning-error.test.ts` (the message), `packages/pipeline/src/__tests__/source-assessment.test.ts` (`pdf-encrypted` finding) | `AC-10: fails clearly on a password-required PDF and reports pdf-encrypted on restricted permissions` |
+| AC-10 | integration | `packages/pdf/src/__tests__/source-document.test.ts` (typed error wherever the extractor opens a PDF, permissions read), `packages/pipeline/src/__tests__/source-document-reads.test.ts` (the admission code, `assertSourcePdfNotLocked`, the CLI pre-check, the direct `extractPDF` call, and on a book with a complete record: source hash before page count) and `cli-invalid-pdf.test.ts` (the CLI), `apps/api/src/services/extract-password.test.ts` (`POST stages/run`: the 409, no run, no `extract` row, nothing cleared; the file replaced after the check on a fresh book, for an offered and bound retry and replace on a book with a readable record, and for an offered and bound retry on a book with an unreadable record; the two guard refusals unchanged) and `apps/api/src/routes/books.test.ts` (`GET source-pdf/info`: the 409), `apps/studio/src/lib/sectioning-error.test.ts` (the message, and the page's reading of it from an API error), `apps/studio/src/components/pipeline/stages/extract/ExtractLandingPage.rerun.test.tsx` (the Extract page says it from `GET source-pdf/info`, keeps saying it, and Run stays off), `packages/pipeline/src/__tests__/source-assessment.test.ts` (`pdf-encrypted` finding) | `AC-10: fails clearly on a password-required PDF and reports pdf-encrypted on restricted permissions` |
 | AC-11 | unit + integration + browser | `packages/pipeline/src/__tests__/source-assessment.test.ts` (`sourceAssessmentWarning`, PR 2c), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (the `extract` event) and `apps/api/src/routes/stages.test.ts` (`GET step-status`) (PR 4c), `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (PR 5b, after #1013) | `AC-11: extract step warning appears only with warning or critical findings or partial coverage` |
 | AC-12 | integration | `apps/api/src/routes/source-assessment.test.ts`, `apps/api/src/routes/pages.test.ts` | `AC-12: returns the latest assessment, nulls when absent, and page rollups` |
 | AC-13 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-13: assessment is deterministic and provider-free` |

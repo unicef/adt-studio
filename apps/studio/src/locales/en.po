@@ -195,8 +195,8 @@ msgid "{0, plural, one {# shared book runs an older reader} other {# shared book
 msgstr "{0, plural, one {# shared book runs an older reader} other {# shared books run an older reader}}"
 
 #. placeholder {0}: sourceMark.count ?? 0
-msgid "{0, plural, one {# source finding to check} other {# source findings to check}}"
-msgstr "{0, plural, one {# source finding to check} other {# source findings to check}}"
+msgid "{0, plural, one {# source issue to check} other {# source issues to check}}"
+msgstr "{0, plural, one {# source issue to check} other {# source issues to check}}"
 
 #. placeholder {0}: discs.length
 msgid "{0, plural, one {# stage} other {# stages}}"
@@ -234,6 +234,10 @@ msgstr "{0, plural, one {Not fully assessed on # page.} other {Not fully assesse
 #. placeholder {0}: summary.incompletePages
 msgid "{0, plural, one {Not fully assessed on # page} other {Not fully assessed on # pages}}"
 msgstr "{0, plural, one {Not fully assessed on # page} other {Not fully assessed on # pages}}"
+
+#. placeholder {0}: problems.pages
+msgid "{0, plural, one {on # page} other {on # pages}}"
+msgstr "{0, plural, one {on # page} other {on # pages}}"
 
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
@@ -841,6 +845,9 @@ msgstr "{numPages, plural, one {# page} other {# pages}}"
 
 msgid "{off, plural, one {# layer is off by default and was not extracted.} other {# layers are off by default and were not extracted.}}"
 msgstr "{off, plural, one {# layer is off by default and was not extracted.} other {# layers are off by default and were not extracted.}}"
+
+msgid "{off, plural, one {If it holds content you need, such as another language, get a PDF exported with that layer turned on.} other {If they hold content you need, such as another language, get a PDF exported with those layers turned on.}}"
+msgstr "{off, plural, one {If it holds content you need, such as another language, get a PDF exported with that layer turned on.} other {If they hold content you need, such as another language, get a PDF exported with those layers turned on.}}"
 
 msgid "{pageCount, plural, one {# page · read} other {# pages · read}}"
 msgstr "{pageCount, plural, one {# page · read} other {# pages · read}}"
@@ -2307,6 +2314,9 @@ msgstr "All languages"
 
 msgid "All of them can be edited in Studio’s activity editor"
 msgstr "All of them can be edited in Studio’s activity editor"
+
+msgid "All of them were extracted."
+msgstr "All of them were extracted."
 
 msgid "All pages"
 msgstr "All pages"
@@ -7663,9 +7673,6 @@ msgstr "Launch the app with"
 
 msgid "Layered artwork"
 msgstr "Layered artwork"
-
-msgid "Layers can hold other language versions or print-only content."
-msgstr "Layers can hold other language versions or print-only content."
 
 msgid "Layout"
 msgstr "Layout"
@@ -14973,8 +14980,8 @@ msgstr "These pages have no embedded text layer, but the Sectioning step recover
 msgid "These pages have very many drawing shapes or images. Their figures may be extracted slowly or incompletely."
 msgstr "These pages have very many drawing shapes or images. Their figures may be extracted slowly or incompletely."
 
-msgid "These pages show content, but the PDF holds no text for it. They may be scans, or their text may be drawn as shapes."
-msgstr "These pages show content, but the PDF holds no text for it. They may be scans, or their text may be drawn as shapes."
+msgid "These pages show content, but the PDF holds no text for them. They may be scans, or a PDF made for printing whose text became shapes or images."
+msgstr "These pages show content, but the PDF holds no text for them. They may be scans, or a PDF made for printing whose text became shapes or images."
 
 msgid "These pages were extracted one at a time. If an illustration runs across two facing pages, merge those pairs so they're kept together."
 msgstr "These pages were extracted one at a time. If an illustration runs across two facing pages, merge those pairs so they're kept together."
@@ -15296,8 +15303,8 @@ msgstr "This page is blank."
 msgid "This page is unavailable in the imported archive."
 msgstr "This page is unavailable in the imported archive."
 
-msgid "This page shows content, but the PDF holds no text for it. It may be a scan, or its text may be drawn as shapes."
-msgstr "This page shows content, but the PDF holds no text for it. It may be a scan, or its text may be drawn as shapes."
+msgid "This page shows content, but the PDF holds no text for it. It may be a scan, or a PDF made for printing whose text became shapes or images."
+msgstr "This page shows content, but the PDF holds no text for it. It may be a scan, or a PDF made for printing whose text became shapes or images."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
@@ -15431,8 +15438,8 @@ msgstr "This setting takes effect when the book is extracted again, and this boo
 msgid "This setting takes effect when the book is extracted again. A run is in progress; when it finishes, this note will say whether this book can be extracted again."
 msgstr "This setting takes effect when the book is extracted again. A run is in progress; when it finishes, this note will say whether this book can be extracted again."
 
-msgid "This setting takes effect when the book is extracted again. This book can be extracted again: change the setting in the Extract settings and choose “Save & extract again” there."
-msgstr "This setting takes effect when the book is extracted again. This book can be extracted again: change the setting in the Extract settings and choose “Save & extract again” there."
+msgid "This setting takes effect when the book is extracted again. This book can be extracted again: change the setting in the Extract settings, then choose “Extract again” there."
+msgstr "This setting takes effect when the book is extracted again. This book can be extracted again: change the setting in the Extract settings, then choose “Extract again” there."
 
 #. placeholder {0}: pin.thread.version
 msgid "This spot has changed since version {0}, so it can't be pinned."
@@ -16580,6 +16587,9 @@ msgstr "When enabled, the selected images below are regenerated for every output
 
 msgid "When enabled, word-level timestamps are calculated automatically during speech generation so the reader can highlight words as they're spoken. When disabled, you can still calculate timestamps manually from the speech view."
 msgstr "When enabled, word-level timestamps are calculated automatically during speech generation so the reader can highlight words as they're spoken. When disabled, you can still calculate timestamps manually from the speech view."
+
+msgid "when Extract read the book's language"
+msgstr "when Extract read the book's language"
 
 msgid "When readers leave a comment, it lands here first."
 msgstr "When readers leave a comment, it lands here first."

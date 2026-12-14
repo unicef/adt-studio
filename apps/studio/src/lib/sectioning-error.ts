@@ -109,3 +109,13 @@ export function sectioningErrorMessage(error?: string, code?: string): string | 
     default: return error
   }
 }
+
+/**
+ * What a page says about a PDF that needs a password (SPEC-0021 decision 29):
+ * the words of the refused run, for an API error with that code; undefined for
+ * any other error.
+ */
+export function passwordRequiredMessage(error: unknown): string | undefined {
+  const code = (error as { code?: unknown } | null)?.code
+  return typeof code === "string" && /^EXTRACTION_PASSWORD_REQUIRED$/.test(code) ? sectioningErrorMessage(undefined, code) : undefined
+}

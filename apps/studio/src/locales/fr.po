@@ -197,8 +197,8 @@ msgid "{0, plural, one {# shared book runs an older reader} other {# shared book
 msgstr "{0, plural, one {# livre partagé utilise un ancien lecteur} other {# livres partagés utilisent un ancien lecteur}}"
 
 #. placeholder {0}: sourceMark.count ?? 0
-msgid "{0, plural, one {# source finding to check} other {# source findings to check}}"
-msgstr "{0, plural, one {# constat sur le PDF source à vérifier} other {# constats sur le PDF source à vérifier}}"
+msgid "{0, plural, one {# source issue to check} other {# source issues to check}}"
+msgstr "{0, plural, one {# point du PDF source à vérifier} other {# points du PDF source à vérifier}}"
 
 #. placeholder {0}: discs.length
 msgid "{0, plural, one {# stage} other {# stages}}"
@@ -236,6 +236,10 @@ msgstr "{0, plural, one {Évaluation incomplète sur # page.} other {Évaluation
 #. placeholder {0}: summary.incompletePages
 msgid "{0, plural, one {Not fully assessed on # page} other {Not fully assessed on # pages}}"
 msgstr "{0, plural, one {Évaluation incomplète sur # page} other {Évaluation incomplète sur # pages}}"
+
+#. placeholder {0}: problems.pages
+msgid "{0, plural, one {on # page} other {on # pages}}"
+msgstr "{0, plural, one {sur # page} other {sur # pages}}"
 
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
@@ -843,6 +847,9 @@ msgstr "{numPages, plural, one {# page} other {# pages}}"
 
 msgid "{off, plural, one {# layer is off by default and was not extracted.} other {# layers are off by default and were not extracted.}}"
 msgstr "{off, plural, one {# calque est désactivé par défaut et n'a pas été extrait.} other {# calques sont désactivés par défaut et n'ont pas été extraits.}}"
+
+msgid "{off, plural, one {If it holds content you need, such as another language, get a PDF exported with that layer turned on.} other {If they hold content you need, such as another language, get a PDF exported with those layers turned on.}}"
+msgstr "{off, plural, one {S'il contient du contenu dont vous avez besoin, comme une autre langue, procurez-vous un PDF exporté avec ce calque activé.} other {S'ils contiennent du contenu dont vous avez besoin, comme une autre langue, procurez-vous un PDF exporté avec ces calques activés.}}"
 
 msgid "{pageCount, plural, one {# page · read} other {# pages · read}}"
 msgstr "{pageCount, plural, one {# page · lue} other {# pages · lues}}"
@@ -2309,6 +2316,9 @@ msgstr "Toutes les langues"
 
 msgid "All of them can be edited in Studio’s activity editor"
 msgstr "Toutes peuvent être modifiées dans l’éditeur d’activités de Studio"
+
+msgid "All of them were extracted."
+msgstr "Tous ont été extraits."
 
 msgid "All pages"
 msgstr "Toutes les pages"
@@ -7665,9 +7675,6 @@ msgstr "Lancer l'application avec"
 
 msgid "Layered artwork"
 msgstr "Illustrations en calques"
-
-msgid "Layers can hold other language versions or print-only content."
-msgstr "Les calques peuvent contenir des versions dans d'autres langues ou du contenu réservé à l'impression."
 
 msgid "Layout"
 msgstr "Disposition"
@@ -14975,8 +14982,8 @@ msgstr "Ces pages n'ont pas de couche de texte intégrée, mais l'étape de Sect
 msgid "These pages have very many drawing shapes or images. Their figures may be extracted slowly or incompletely."
 msgstr "Ces pages contiennent un très grand nombre de tracés ou d'images. Leurs figures peuvent être extraites lentement ou de façon incomplète."
 
-msgid "These pages show content, but the PDF holds no text for it. They may be scans, or their text may be drawn as shapes."
-msgstr "Ces pages affichent du contenu, mais le PDF ne contient aucun texte pour elles. Il peut s'agir de numérisations, ou leur texte peut être dessiné sous forme de tracés."
+msgid "These pages show content, but the PDF holds no text for them. They may be scans, or a PDF made for printing whose text became shapes or images."
+msgstr "Ces pages affichent du contenu, mais le PDF ne contient aucun texte pour elles. Il peut s'agir de numérisations, ou d'un PDF conçu pour l'impression dont le texte est devenu des tracés ou des images."
 
 msgid "These pages were extracted one at a time. If an illustration runs across two facing pages, merge those pairs so they're kept together."
 msgstr "Ces pages ont été extraites une à une. Si une illustration s'étend sur deux pages en vis-à-vis, fusionnez ces paires pour qu'elles soient conservées ensemble."
@@ -15298,8 +15305,8 @@ msgstr "Cette page est blanche."
 msgid "This page is unavailable in the imported archive."
 msgstr "Cette page n'est pas disponible dans l'archive importée."
 
-msgid "This page shows content, but the PDF holds no text for it. It may be a scan, or its text may be drawn as shapes."
-msgstr "Cette page affiche du contenu, mais le PDF ne contient aucun texte pour elle. Il peut s'agir d'une numérisation, ou son texte peut être dessiné sous forme de tracés."
+msgid "This page shows content, but the PDF holds no text for it. It may be a scan, or a PDF made for printing whose text became shapes or images."
+msgstr "Cette page affiche du contenu, mais le PDF ne contient aucun texte pour elle. Il peut s'agir d'une numérisation, ou d'un PDF conçu pour l'impression dont le texte est devenu des tracés ou des images."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Cette page a été modifiée après le début de votre saisie. Certaines valeurs ne correspondent donc plus. Vos modifications n’ont pas été enregistrées."
@@ -15433,8 +15440,8 @@ msgstr "Ce paramètre prend effet quand le livre est extrait à nouveau, et ce l
 msgid "This setting takes effect when the book is extracted again. A run is in progress; when it finishes, this note will say whether this book can be extracted again."
 msgstr "Ce paramètre prend effet quand le livre est extrait à nouveau. Une exécution est en cours ; quand elle sera terminée, cette note indiquera si ce livre peut être extrait à nouveau."
 
-msgid "This setting takes effect when the book is extracted again. This book can be extracted again: change the setting in the Extract settings and choose “Save & extract again” there."
-msgstr "Ce paramètre prend effet quand le livre est extrait à nouveau. Ce livre peut être extrait à nouveau : modifiez le paramètre dans les paramètres d'extraction et choisissez-y « Enregistrer et extraire à nouveau »."
+msgid "This setting takes effect when the book is extracted again. This book can be extracted again: change the setting in the Extract settings, then choose “Extract again” there."
+msgstr "Ce paramètre prend effet quand le livre est extrait à nouveau. Ce livre peut être extrait à nouveau : modifiez le paramètre dans les paramètres d'extraction, puis choisissez-y « Extraire à nouveau »."
 
 #. placeholder {0}: pin.thread.version
 msgid "This spot has changed since version {0}, so it can't be pinned."
@@ -16582,6 +16589,9 @@ msgstr "Lorsqu'activé, les images sélectionnées ci-dessous sont régénérée
 
 msgid "When enabled, word-level timestamps are calculated automatically during speech generation so the reader can highlight words as they're spoken. When disabled, you can still calculate timestamps manually from the speech view."
 msgstr "Lorsque cette option est activée, les horodatages au niveau du mot sont calculés automatiquement pendant la génération de la voix afin que le lecteur puisse surligner les mots à mesure qu'ils sont prononcés. Lorsqu'elle est désactivée, vous pouvez toujours calculer les horodatages manuellement depuis la vue voix."
+
+msgid "when Extract read the book's language"
+msgstr "lorsque l'extraction a lu la langue du livre"
 
 msgid "When readers leave a comment, it lands here first."
 msgstr "Quand les lecteurs laissent un commentaire, il arrive d’abord ici."

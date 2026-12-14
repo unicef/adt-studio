@@ -71,6 +71,8 @@ export const SOURCE_THRESHOLDS = {
   overlayInsideShare: 0.8,
   /** An overlay has at most this share of the area of the raster it lies on. */
   overlayMaxAreaShare: 0.5,
+  /** A body thinner than this many points is a strip (a print colour bar or gradient band), and no picture is split on it. */
+  overlayMinBodyPoints: 20,
   /** Edges at most this many points apart abut. */
   tileGapPoints: 1,
   /** Two rasters within this share of each other's pixels per inch have one resolution. */
@@ -726,6 +728,8 @@ function overlayPairs(page: PageAssessmentInput): OverlayPair[] {
   const pairs: OverlayPair[] = []
   for (const body of rasters) {
     if (isPlate(body, page)) continue
+    // A strip (a print colour bar or gradient band) is decoration: what lies inside it is more decoration.
+    if (Math.min(body.bounds.width, body.bounds.height) < SOURCE_THRESHOLDS.overlayMinBodyPoints) continue
     for (const overlay of rasters) {
       if (overlay === body) continue
       if (area(overlay.bounds) > SOURCE_THRESHOLDS.overlayMaxAreaShare * area(body.bounds)) continue
@@ -1340,13 +1344,28 @@ export function assessSource(input: SourceAssessmentInput): SourceAssessment {
 }
 
 /**
+ * How many problems of each severity the findings name: findings of one kind, one
+ * severity and one recommendation are one problem, as Studio shows them in one row.
+ * The page rules report one finding per page, so the same problem on most pages
+ * would otherwise count once for every page.
+ */
+export function sourceProblemCounts(findings: readonly SourceFinding[]): Record<SourceSeverity, number> {
+  const problems = new Set(findings.map((finding) => [finding.kind, finding.severity, JSON.stringify(finding.recommendation)].join("|")))
+  const counts: Record<SourceSeverity, number> = { info: 0, warning: 0, critical: 0 }
+  for (const key of problems) counts[key.split("|")[1] as SourceSeverity] += 1
+  return counts
+}
+
+/**
  * The Extract step's warning for an assessment: present when it found warnings or
- * criticals, or could not evaluate every check. Derived on read, never stored.
+ * criticals, or could not evaluate every check. Its counts are problems, not
+ * findings (sourceProblemCounts). Derived on read, never stored.
  */
 export function sourceAssessmentWarning(assessment: SourceAssessment): SourceAssessmentStepWarning | undefined {
-  const { counts, coverage, incompletePages } = assessment.summary
-  if (counts.warning + counts.critical === 0 && coverage !== "partial") return undefined
-  return { kind: "source-assessment", warning: counts.warning, critical: counts.critical, incompletePages }
+  const { coverage, incompletePages } = assessment.summary
+  const problems = sourceProblemCounts(assessment.findings)
+  if (problems.warning + problems.critical === 0 && coverage !== "partial") return undefined
+  return { kind: "source-assessment", warning: problems.warning, critical: problems.critical, incompletePages }
 }
 
 // ── Freshness ────────────────────────────────────────────────────────────────

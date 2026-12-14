@@ -211,7 +211,7 @@ export const SourceAssessment = z.object({
   generatedAt: z.string(),
   /** The rules version when written; bumped by any rule, threshold or recommendation change. */
   rulesVersion: z.number().int(),
-  trigger: z.enum(["extract", "spreads-reapply", "settings-change", "reassess"]),
+  trigger: z.enum(["extract", "spreads-reapply", "settings-change", "metadata", "reassess"]),
   /** The `attemptId` of the extraction manifest (`extraction.json`) the input was built from;
    *  null for a book without a manifest (extracted before the manifest existed, or assembled from parts). */
   assessedExtraction: z.string().nullable(),

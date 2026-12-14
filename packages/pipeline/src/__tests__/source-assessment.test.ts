@@ -570,6 +570,22 @@ describe("assessSource: figure-geometry rules", () => {
     expect(pair(body(), overlay({ bounds: null }))).toBeUndefined()
   })
 
+  it("skips a pair whose body is a strip thinner than 20 points, but not a thin overlay on a picture", () => {
+    const opaque: SourcePageSignals = { ...SIGNALS, rasters: [rasterSignal(BODY), rasterSignal(OVERLAY)] }
+    const pair = (a: AssessmentImage, b: AssessmentImage) =>
+      finding(assessSource(input([page(1, { signals: opaque, images: [a, b] })])), "raster-overlay-split")
+    const thin = (height: number) => placed(BODY, 100, 100, 400, height, { paintOrder: 2 })
+
+    // A print colour bar or gradient band: a strip with a thinner strip under it is decoration.
+    expect(pair(thin(19.9), placed(OVERLAY, 150, 100, 100, 9, { paintOrder: 1 }))).toBeUndefined()
+    // A strip that is turned on its side is a strip too.
+    expect(pair(placed(BODY, 100, 100, 19, 400, { paintOrder: 2 }), placed(OVERLAY, 100, 150, 9, 100, { paintOrder: 1 }))).toBeUndefined()
+    // From 20 points the body is a picture, and the pair is reported as before.
+    expect(pair(thin(20), placed(OVERLAY, 150, 100, 100, 9, { paintOrder: 1 }))).toMatchObject({ severity: "critical" })
+    // A thin piece of a picture (a mascot's cap drawn under it) is still a split picture.
+    expect(pair(body({ paintOrder: 2 }), placed(OVERLAY, 150, 150, 100, 9, { paintOrder: 1 }))).toMatchObject({ severity: "critical" })
+  })
+
   it("reports one raster-overlay-split finding per page, the hidden pairs first", () => {
     const second = placed("pg001_im003", 250, 250, 100, 100, { paintOrder: 1 })
     const signals: SourcePageSignals = { ...SIGNALS, rasters: [BODY, OVERLAY, "pg001_im003"].map((id) => rasterSignal(id)) }
@@ -901,6 +917,14 @@ describe("assessSource: signal-fed and document rules", () => {
     const warning = sourceAssessmentWarning(partial)
     expect(warning).toEqual({ kind: "source-assessment", warning: 0, critical: 0, incompletePages: 1 })
     expect(SourceAssessmentStepWarning.parse(warning)).toEqual(warning)
+  })
+
+  it("the step warning counts kinds of problem: one per kind, severity and recommendation, not one per page", () => {
+    // The same overlay pair on three pages is three findings, but one problem to act on.
+    const split = (n: number) => page(n, { images: [placed(`pg00${n}_im001`, 100, 100, 300, 300), placed(`pg00${n}_im002`, 150, 150, 100, 100)] })
+    const book = assessSource(input([split(1), split(2), split(3), page(4)]))
+    expect(book.summary.counts.warning).toBe(3)
+    expect(sourceAssessmentWarning(book)).toEqual({ kind: "source-assessment", warning: 1, critical: 0, incompletePages: 0 })
   })
 
   it("AC-20: counts invisible glyphs and grades an OCR layer as a scan", () => {

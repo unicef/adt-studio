@@ -106,7 +106,8 @@ const card = (pageNumber: number) => screen.getByText(`Page ${pageNumber}`, { se
 const dot = (pageNumber: number) => card(pageNumber).querySelector<HTMLElement>("[data-source-severity]")
 const panel = () => document.querySelector<HTMLElement>("[data-source-quality]")
 /** The figure on a summary card; the cards come before the finding rows, whose chips carry the same words. */
-const count = (label: string) => within(panel()!).getAllByText(label)[0].parentElement?.textContent?.slice(label.length)
+/** A severity card's number: the line after its label (a line naming the pages may follow). */
+const count = (label: string) => within(panel()!).getAllByText(label)[0].nextElementSibling?.textContent
 
 describe("ExtractView with a source assessment (SPEC-0021)", () => {
   it("AC-15: page badges and the sidebar count follow the assessment", () => {

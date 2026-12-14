@@ -217,3 +217,23 @@ it("needs a provider before any of it", async () => {
   expect(screen.queryByRole("dialog")).toBeNull()
   expect(state.queueRun).not.toHaveBeenCalled()
 })
+
+it("SPEC-0021 AC-10: a PDF that needs a password says so on the page, before and after a click, and Run stays off", async () => {
+  const pdf = state.pdf
+  // GET source-pdf/info answers 409 with the code: the page knows before anything is run.
+  const locked = Object.assign(new Error("This PDF needs a password to open"), { status: 409, code: "EXTRACTION_PASSWORD_REQUIRED" })
+  Object.assign(state, { pages: [], rerun: offers(), pdf: { data: undefined, isPending: false, error: locked } })
+  try {
+    mount()
+    const notice = () => screen.getByRole("alert")
+    expect(notice().textContent).toContain("This PDF needs a password to open, so it cannot be extracted.")
+    expect(notice().textContent).toContain("Save a copy of the PDF without the password and create a new book from that copy.")
+    expect(runButton().disabled).toBe(true)
+    // It is still there later: nothing dismisses it.
+    await clickRun()
+    expect(notice().textContent).toContain("needs a password")
+    expect(state.queueRun).not.toHaveBeenCalled()
+  } finally {
+    state.pdf = pdf
+  }
+})
