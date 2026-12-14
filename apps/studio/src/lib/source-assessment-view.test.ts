@@ -2,10 +2,19 @@ import { describe, expect, it } from "vitest"
 import type { SourceAssessment, SourceFinding, SourceRecommendation } from "@adt/types"
 import type { SourceAssessmentResponse } from "@/api/client"
 import type { ExtractRerunStatus } from "@adt/types"
-import { bySeverity, groupFindings, settingNote, sourcePanelState, sourceSidebarMark } from "./source-assessment-view"
+import { bySeverity, groupFindings, settingNote, sourcePanelState, sourceProblems, sourceSidebarMark } from "./source-assessment-view"
 
-const assessment = (summary: Partial<SourceAssessment["summary"]> = {}): SourceAssessment => ({
-  summary: { counts: { info: 4, warning: 2, critical: 1 }, coverage: "complete", incompletePages: 0, ...summary },
+const NO_ACTION: SourceRecommendation = { type: "action", action: "none" }
+const problem = (kind: SourceFinding["kind"], severity: SourceFinding["severity"], pageIds: string[]): SourceFinding =>
+  ({ id: `${kind}:${pageIds.join()}`, kind, severity, pageIds, params: {}, evidence: [], recommendation: NO_ACTION })
+/** Two warning findings of one problem, one critical and one info: 2 problems to check, 3 findings. */
+const FINDINGS = [
+  problem("raster-overlay-split", "warning", ["pg001"]), problem("raster-overlay-split", "warning", ["pg002"]),
+  problem("text-layer-empty", "critical", ["pg003"]), problem("blank-page", "info", ["pg004"]),
+]
+const assessment = (summary: Partial<SourceAssessment["summary"]> = {}, findings: SourceFinding[] = FINDINGS): SourceAssessment => ({
+  summary: { counts: { info: 1, warning: 2, critical: 1 }, coverage: "complete", incompletePages: 0, ...summary },
+  findings,
 }) as unknown as SourceAssessment
 const read = (over: Partial<SourceAssessmentResponse> = {}): SourceAssessmentResponse => ({
   version: 1, assessment: assessment(), freshness: "current", assessedWith: { olderRules: false, differentSettings: false }, ...over,
@@ -31,25 +40,41 @@ describe("sourcePanelState", () => {
   })
 })
 
+describe("sourceProblems", () => {
+  it("counts each problem once, with the pages its findings name", () => {
+    const book = { ...problem("book-scale", "warning", []), recommendation: NO_ACTION }
+    // A second recommendation is a second problem of the same kind.
+    const other = { ...problem("raster-overlay-split", "warning", ["pg002", "pg005"]), recommendation: { type: "action", action: "figure-cleanup" } as SourceRecommendation }
+    expect(sourceProblems([...FINDINGS, book, other])).toEqual({
+      critical: { count: 1, pages: 1 },
+      // pg001 and pg002, and pg005: a page two problems name counts once; a book-wide problem names none.
+      warning: { count: 3, pages: 3 },
+      info: { count: 1, pages: 1 },
+    })
+    expect(sourceProblems([])).toEqual({ critical: { count: 0, pages: 0 }, warning: { count: 0, pages: 0 }, info: { count: 0, pages: 0 } })
+  })
+})
+
 describe("sourceSidebarMark", () => {
-  it("AC-15: counts the warnings and the criticals, not the info findings", () => {
-    expect(sourceSidebarMark(read())).toEqual({ count: 3, partialPages: null, pagesChanged: false })
+  it("AC-15: counts the problems to check (warnings and criticals), not the info ones, and each problem once", () => {
+    // Three findings, but the warning is one problem on two pages: as many as the panel's rows.
+    expect(sourceSidebarMark(read())).toEqual({ count: 2, partialPages: null, pagesChanged: false })
   })
 
   it("shows nothing while there is no read, no assessment, or nothing to check", () => {
     expect(sourceSidebarMark(undefined)).toBeNull()
     expect(sourceSidebarMark(read({ assessment: null, freshness: null, assessedWith: null }))).toBeNull()
-    expect(sourceSidebarMark(read({ assessment: assessment({ counts: { info: 9, warning: 0, critical: 0 } }) }))).toBeNull()
+    expect(sourceSidebarMark(read({ assessment: assessment({ counts: { info: 1, warning: 0, critical: 0 } }, FINDINGS.slice(3)) }))).toBeNull()
   })
 
   it("AC-32: partial coverage is marked with its pages, also with a count of zero", () => {
     expect(sourceSidebarMark(read({ assessment: assessment({ coverage: "partial", incompletePages: 7 }) })))
-      .toEqual({ count: 3, partialPages: 7, pagesChanged: false })
-    expect(sourceSidebarMark(read({ assessment: assessment({ counts: { info: 0, warning: 0, critical: 0 }, coverage: "partial", incompletePages: 7 }) })))
+      .toEqual({ count: 2, partialPages: 7, pagesChanged: false })
+    expect(sourceSidebarMark(read({ assessment: assessment({ counts: { info: 0, warning: 0, critical: 0 }, coverage: "partial", incompletePages: 7 }, []) })))
       .toEqual({ count: 0, partialPages: 7, pagesChanged: false })
     // Complete coverage has no marker, whatever the page count says.
     expect(sourceSidebarMark(read({ assessment: assessment({ coverage: "complete", incompletePages: 7 }) })))
-      .toEqual({ count: 3, partialPages: null, pagesChanged: false })
+      .toEqual({ count: 2, partialPages: null, pagesChanged: false })
   })
 
   it("AC-43: when the pages changed it shows no count of that version", () => {

@@ -596,6 +596,12 @@ describe("StageSidebar — source assessment", () => {
           coverage: summary.coverage ?? "complete",
           incompletePages: summary.incompletePages ?? 0,
         },
+        // One problem per count: the sidebar counts problems (the panel's rows), not findings.
+        findings: (["critical", "warning", "info"] as const).flatMap((severity) =>
+          Array.from({ length: summary[severity] ?? 0 }, (_, index) => ({
+            id: `${severity}-${index}`, kind: "raster-tiles", severity, pageIds: [], params: {}, evidence: [],
+            recommendation: { type: "setting", key: "editing_language", value: `${severity}-${index}` },
+          }))),
       } as never,
     },
   })
@@ -611,11 +617,11 @@ describe("StageSidebar — source assessment", () => {
     sourceAssessmentMock.mockImplementation(() => assessed({ warning: 4, critical: 2, info: 9 }))
     const badge = mark(await renderSidebar())!
 
-    // Warnings and criticals; the info findings are not counted.
+    // Warning and critical problems; the info ones are not counted.
     expect(badge.textContent).toBe("6")
     expect(badge.getAttribute("data-source-mark")).toBe("count")
-    expect(badge.getAttribute("title")).toBe("6 source findings to check")
-    expect(badge.getAttribute("aria-label")).toBe("6 source findings to check")
+    expect(badge.getAttribute("title")).toBe("6 source issues to check")
+    expect(badge.getAttribute("aria-label")).toBe("6 source issues to check")
     expect(sourceAssessmentMock).toHaveBeenCalledWith("my-book", { enabled: true })
     // On the Extract entry only.
     expect(document.querySelectorAll("[data-source-mark]")).toHaveLength(1)
@@ -625,7 +631,7 @@ describe("StageSidebar — source assessment", () => {
     sourceAssessmentMock.mockImplementation(() => assessed({ warning: 60, critical: 40 }))
     const many = mark(await renderSidebar())!
     expect(many.textContent).toBe("99+")
-    expect(many.getAttribute("title")).toBe("100 source findings to check")
+    expect(many.getAttribute("title")).toBe("100 source issues to check")
   })
 
   it("AC-15: the partial marker is there exactly when the coverage is partial", async () => {
@@ -633,14 +639,14 @@ describe("StageSidebar — source assessment", () => {
     const partial = mark(await renderSidebar())!
     expect(partial.textContent).toBe("1*")
     expect(partial.getAttribute("data-source-mark")).toBe("partial")
-    expect(partial.getAttribute("title")).toBe("1 source finding to check. Not fully assessed on 12 pages")
+    expect(partial.getAttribute("title")).toBe("1 source issue to check. Not fully assessed on 12 pages")
     cleanup()
 
     // Complete coverage: the count alone, whatever the page count says.
     sourceAssessmentMock.mockImplementation(() => assessed({ warning: 1, coverage: "complete", incompletePages: 12 }))
     const complete = mark(await renderSidebar())!
     expect(complete.textContent).toBe("1")
-    expect(complete.getAttribute("title")).toBe("1 source finding to check")
+    expect(complete.getAttribute("title")).toBe("1 source issue to check")
   })
 
   it("AC-32: partial coverage with zero findings is amber everywhere and exits 0", async () => {
@@ -648,7 +654,7 @@ describe("StageSidebar — source assessment", () => {
     const badge = mark(await renderSidebar())!
     expect(badge.textContent).toBe("0*")
     expect(badge.className).toContain("bg-amber-600")
-    expect(badge.getAttribute("title")).toBe("0 source findings to check. Not fully assessed on 1 page")
+    expect(badge.getAttribute("title")).toBe("0 source issues to check. Not fully assessed on 1 page")
     cleanup()
 
     // The same book fully assessed: no badge and no marker.

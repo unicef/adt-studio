@@ -23,8 +23,8 @@ export function sourcePanelState(read: SourceAssessmentResponse): SourcePanelSta
 }
 
 /**
- * What the Extract entry of the sidebar shows: the findings that need attention
- * (warnings and criticals), how many pages were not fully assessed, or only that
+ * What the Extract entry of the sidebar shows: the problems that need attention
+ * (warnings and criticals, each problem once, as the panel's rows), how many pages were not fully assessed, or only that
  * the pages changed. Null while there is nothing to show from the assessment.
  */
 export interface SourceSidebarMark {
@@ -39,8 +39,9 @@ export function sourceSidebarMark(read: SourceAssessmentResponse | undefined): S
   const state = read ? sourcePanelState(read) : null
   if (!state || state.kind === "not-assessed") return null
   if (state.kind === "pages-changed") return { count: null, partialPages: null, pagesChanged: true }
-  const { counts, coverage, incompletePages } = state.assessment.summary
-  const count = counts.warning + counts.critical
+  const { coverage, incompletePages } = state.assessment.summary
+  const problems = sourceProblems(state.assessment.findings)
+  const count = problems.warning.count + problems.critical.count
   const partialPages = coverage === "partial" ? incompletePages : null
   return count === 0 && partialPages === null ? null : { count, partialPages, pagesChanged: false }
 }
@@ -83,6 +84,29 @@ export function groupFindings(findings: readonly SourceFinding[]): SourceFinding
     }
   }
   return [...groups.values()]
+}
+
+/** One severity's problems: how many rows the panel shows, and on how many pages (a problem of the whole book names none). */
+export interface SourceProblemCount {
+  count: number
+  pages: number
+}
+
+/**
+ * The problems of each severity: one per row of the panel (groupFindings), so the
+ * cards, the sidebar and the Extract pill all count what the user acts on. The
+ * page rules report one finding per page; `summary.counts` counts those.
+ */
+export function sourceProblems(findings: readonly SourceFinding[]): Record<SourceSeverity, SourceProblemCount> {
+  const result: Record<SourceSeverity, { count: number; pages: Set<string> }> = {
+    info: { count: 0, pages: new Set() }, warning: { count: 0, pages: new Set() }, critical: { count: 0, pages: new Set() },
+  }
+  for (const group of groupFindings(findings)) {
+    result[group.severity].count += 1
+    for (const pageId of group.pageIds) result[group.severity].pages.add(pageId)
+  }
+  const out = (severity: SourceSeverity) => ({ count: result[severity].count, pages: result[severity].pages.size })
+  return { info: out("info"), warning: out("warning"), critical: out("critical") }
 }
 
 type SettingKey = Extract<SourceFinding["recommendation"], { type: "setting" }>["key"]

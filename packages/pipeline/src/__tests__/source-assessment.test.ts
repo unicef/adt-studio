@@ -919,6 +919,14 @@ describe("assessSource: signal-fed and document rules", () => {
     expect(SourceAssessmentStepWarning.parse(warning)).toEqual(warning)
   })
 
+  it("the step warning counts kinds of problem: one per kind, severity and recommendation, not one per page", () => {
+    // The same overlay pair on three pages is three findings, but one problem to act on.
+    const split = (n: number) => page(n, { images: [placed(`pg00${n}_im001`, 100, 100, 300, 300), placed(`pg00${n}_im002`, 150, 150, 100, 100)] })
+    const book = assessSource(input([split(1), split(2), split(3), page(4)]))
+    expect(book.summary.counts.warning).toBe(3)
+    expect(sourceAssessmentWarning(book)).toEqual({ kind: "source-assessment", warning: 1, critical: 0, incompletePages: 0 })
+  })
+
   it("AC-20: counts invisible glyphs and grades an OCR layer as a scan", () => {
     // A scan with an OCR layer: a full-page raster, and every glyph drawn invisibly.
     const ocr = signals({ totalGlyphs: 900, invisibleGlyphs: 900 })

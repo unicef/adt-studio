@@ -209,7 +209,7 @@ describe("SPEC-0003 Extract replace", { timeout: 60_000 }, () => {
     reassess(b)
     // The extraction's version, the one the metadata step appended for the book's language (AC-40), and the Reassess.
     expect(assessments(b).map(version => [version.trigger, version.assessedExtraction]))
-      .toEqual([["extract", first.attemptId], ["settings-change", first.attemptId], ["reassess", first.attemptId]])
+      .toEqual([["extract", first.attemptId], ["metadata", first.attemptId], ["reassess", first.attemptId]])
     // The stage runner hands the downstream settings to the extraction, which records them.
     expect(assessments(b)[0].settings).toMatchObject({ startPage: 1, endPage: 2, editingLanguage: null, segmentationEnabled: true })
 
@@ -228,19 +228,19 @@ describe("SPEC-0003 Extract replace", { timeout: 60_000 }, () => {
     const record = b.record()
     expect(record.attemptId).not.toBe(first.attemptId)
     const versions = assessments(b)
-    expect(versions.map(version => version.trigger)).toEqual(["extract", "settings-change"])
+    expect(versions.map(version => version.trigger)).toEqual(["extract", "metadata"])
     expect(versions[0]).toMatchObject({ trigger: "extract", assessedExtraction: record.attemptId, settings: { startPage: 3, endPage: 5, segmentationEnabled: true } })
     expect(versions[0].pages.map(page => page.pageId)).toEqual(b.read(storage => storage.getPages().map(page => page.pageId)))
     expect(b.rows("SELECT version FROM node_data WHERE node = 'source-assessment' ORDER BY version")).toEqual([{ version: 1 }, { version: 2 }])
   })
 
-  it("AC-40 (SPEC-0021): the metadata step appends a settings-change version", async () => {
+  it("AC-40 (SPEC-0021): the metadata step appends a metadata version", async () => {
     const b = book()
     // Extract ran with no editing language; the metadata step then set the book's to "en".
     const [extracted, refreshed, ...later] = assessments(b)
     expect(later).toEqual([])
     expect(extracted).toMatchObject({ trigger: "extract", settings: { editingLanguage: null } })
-    expect(refreshed).toMatchObject({ trigger: "settings-change", assessedExtraction: extracted.assessedExtraction, settings: { ...extracted.settings, editingLanguage: "en" } })
+    expect(refreshed).toMatchObject({ trigger: "metadata", assessedExtraction: extracted.assessedExtraction, settings: { ...extracted.settings, editingLanguage: "en" } })
     expect(refreshed.pages).toEqual(extracted.pages)
     expect(refreshed.source).toEqual(extracted.source)
 

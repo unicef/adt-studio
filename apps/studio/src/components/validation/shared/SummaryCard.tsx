@@ -8,6 +8,7 @@ export function SummaryCard({
   active = false,
   onClick,
   title,
+  detail,
 }: {
   label: React.ReactNode
   value: number | string
@@ -16,6 +17,8 @@ export function SummaryCard({
   onClick?: () => void
   /** What a click does, as the button's tooltip. */
   title?: string
+  /** A second, smaller line under the value. */
+  detail?: React.ReactNode
 }) {
   const toneClass =
     tone === "error"
@@ -43,6 +46,7 @@ export function SummaryCard({
     <>
       <div className="text-[11px] text-muted-foreground">{label}</div>
       <div className="text-lg font-semibold tabular-nums">{value}</div>
+      {detail ? <div className="text-[11px] text-muted-foreground">{detail}</div> : null}
     </>
   )
 

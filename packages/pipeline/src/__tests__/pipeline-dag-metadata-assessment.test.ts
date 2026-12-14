@@ -16,7 +16,7 @@ const root = path.resolve(import.meta.dirname, "../../../..")
 const dirs: string[] = []
 afterEach(() => { vi.restoreAllMocks(); for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true }) })
 
-it("AC-40 (SPEC-0021): the metadata step appends a settings-change version (the CLI run)", async () => {
+it("AC-40 (SPEC-0021): the metadata step appends a metadata version (the CLI run)", async () => {
   const booksRoot = fs.mkdtempSync(path.join(os.tmpdir(), "adt-dag-metadata-"))
   dirs.push(booksRoot)
   vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Unexpected provider request"))
@@ -34,7 +34,7 @@ it("AC-40 (SPEC-0021): the metadata step appends a settings-change version (the 
     expect(storage.getLatestNodeData("metadata", "book")?.data).toMatchObject({ language_code: "en" })
     const versions = storage.getAllNodeVersions("source-assessment", "book").map((row) => SourceAssessment.parse(row.data))
     // Extract ran before the book's language was known; the metadata step then recorded it.
-    expect(versions.map((version) => [version.trigger, version.settings.editingLanguage])).toEqual([["extract", null], ["settings-change", "en"]])
+    expect(versions.map((version) => [version.trigger, version.settings.editingLanguage])).toEqual([["extract", null], ["metadata", "en"]])
     expect(versions[1].assessedExtraction).toBe(versions[0].assessedExtraction)
     expect(versions[1].pages).toEqual(versions[0].pages)
   } finally { storage.close() }
