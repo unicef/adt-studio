@@ -7,7 +7,7 @@ ADT Studio is a desktop-first application for automated book production — extr
 - **Monorepo**: pnpm workspaces
 - **Backend**: Hono (HTTP server), node-sqlite3-wasm (pure WASM SQLite), Zod
 - **Frontend**: React + Vite SPA, TanStack (Router, Query, Table, Form), Tailwind CSS
-- **Desktop**: Electron (electron-vite + electron-builder; API server bundled into the main process)
+- **Desktop**: Electron (electron-vite + electron-builder; API server bundled and run in an Electron utility process)
 - **Language**: TypeScript (strict mode)
 - **Testing**: Vitest
 
@@ -181,7 +181,7 @@ pnpm --filter @adt/desktop build:linux   # Linux AppImage
 
 #### How the desktop app runs the API
 
-The API server is bundled by esbuild into a single ESM file (`apps/api/dist-electron/api-server.mjs`, plus required WASM assets) and copied into the Electron output. The Electron **main process** boots the API in-process on a free local port and the **renderer process** loads the Studio SPA. The frontend detects the Electron environment via the preload-injected `window.electronAPI` and points its API calls at the local API port.
+The API server is bundled by esbuild into a single ESM file (`apps/api/dist-electron/api-server.mjs`, plus required WASM assets) and copied into the Electron output. The Electron **main process** starts the API in a utility process on a free local port and the **renderer process** loads the Studio SPA. The frontend detects the Electron environment via the preload-injected `window.electronAPI` and points its API calls at the local API port.
 
 Key files:
 - `apps/api/scripts/bundle-electron-server.mjs` — esbuild bundle of the API + WASM copy
@@ -189,7 +189,7 @@ Key files:
 - `apps/desktop/electron.vite.config.ts` — electron-vite config (main / preload / renderer)
 - `apps/desktop/electron-builder.js` — packaging config (appId, targets, signing, `extraResources`)
 - `apps/desktop/src/main/index.ts` — main process entry; spawns the API and creates windows
-- `apps/desktop/src/main/api/index.ts` — API lifecycle (port selection, startup, shutdown)
+- `apps/desktop/src/main/api-server/index.ts` — API lifecycle (port selection, startup, shutdown)
 - `apps/desktop/src/preload/index.ts` — exposes `window.electronAPI` to the renderer
 - `apps/studio/src/api/client.ts` — Electron base URL detection
 

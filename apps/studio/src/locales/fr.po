@@ -12898,6 +12898,9 @@ msgstr "Se connecter"
 msgid "Sign in again"
 msgstr "Se reconnecter"
 
+msgid "Sign in again above, then try deleting this shared book."
+msgstr "Reconnectez-vous ci-dessus, puis réessayez de supprimer ce livre partagé."
+
 msgid "Sign in at Cloudflare"
 msgstr "Connectez-vous à Cloudflare"
 
@@ -12909,6 +12912,9 @@ msgstr "Connectez-vous en dehors de l'application, puis rafraîchissez — cet �
 
 msgid "Sign in to Cloudflare again"
 msgstr "Reconnectez-vous à Cloudflare"
+
+msgid "Sign in to Cloudflare again in Settings, then try again."
+msgstr "Reconnectez-vous à Cloudflare dans les paramètres, puis réessayez."
 
 msgid "Sign in with ChatGPT"
 msgstr "Se connecter avec ChatGPT"
@@ -14703,6 +14709,9 @@ msgstr "Ce livre est une partie d’un livre plus grand. Son extraction est term
 msgid "This book is a part. Export it as a <0>Completed Part</0> and send the file back to the coordinator to merge into the source book."
 msgstr "Ce livre est une partie. Exportez-le en tant que <0>Partie terminée</0> et renvoyez le fichier au coordinateur pour le fusionner dans le livre source."
 
+msgid "This book is busy"
+msgstr "Ce livre est en cours de traitement"
+
 msgid "This book is fully assembled"
 msgstr "Ce livre est entièrement assemblé"
 
@@ -16433,6 +16442,9 @@ msgstr "Vous voulez l'aspect imprimé, avec un texte qui fonctionne comme du tex
 
 msgid "You're all set"
 msgstr "Vous êtes à jour"
+
+msgid "You're no longer signed in to Cloudflare"
+msgstr "Vous n’êtes plus connecté à Cloudflare"
 
 msgid "You're now running ADT Studio {label}"
 msgstr "Vous utilisez maintenant ADT Studio {label}"

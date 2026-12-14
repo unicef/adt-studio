@@ -12898,6 +12898,9 @@ msgstr "Hyni"
 msgid "Sign in again"
 msgstr "Hyni përsëri"
 
+msgid "Sign in again above, then try deleting this shared book."
+msgstr "Hyni përsëri më sipër dhe pastaj provoni ta fshini këtë libër të ndarë."
+
 msgid "Sign in at Cloudflare"
 msgstr "Hyr në Cloudflare"
 
@@ -12909,6 +12912,9 @@ msgstr "Hyni jashtë aplikacionit, pastaj Rifresko — kjo ekran zbulon hyrjen a
 
 msgid "Sign in to Cloudflare again"
 msgstr "Hyni përsëri në Cloudflare"
+
+msgid "Sign in to Cloudflare again in Settings, then try again."
+msgstr "Hyni përsëri në Cloudflare te Cilësimet dhe pastaj provoni përsëri."
 
 msgid "Sign in with ChatGPT"
 msgstr "Hyni me ChatGPT"
@@ -14703,6 +14709,9 @@ msgstr "Ky libër është pjesë e një libri më të madh. Nxjerrja e tij ka p�
 msgid "This book is a part. Export it as a <0>Completed Part</0> and send the file back to the coordinator to merge into the source book."
 msgstr "Ky libër është një pjesë. Eksportojeni si <0>Pjesa e përfunduar</0> dhe dërgojeni skedarin te koordinatori për ta bashkuar në librin burim."
 
+msgid "This book is busy"
+msgstr "Ky libër është në përdorim"
+
 msgid "This book is fully assembled"
 msgstr "Ky libër është plotësisht i montuar"
 
@@ -16433,6 +16442,9 @@ msgstr "Doni pamjen e shtypur, me tekst që funksionon si tekst i zakonshëm."
 
 msgid "You're all set"
 msgstr "Je gati"
+
+msgid "You're no longer signed in to Cloudflare"
+msgstr "Nuk jeni më të lidhur me Cloudflare"
 
 msgid "You're now running ADT Studio {label}"
 msgstr "Tani po përdor ADT Studio {label}"
