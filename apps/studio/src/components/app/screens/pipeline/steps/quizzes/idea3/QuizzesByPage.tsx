@@ -64,6 +64,8 @@ export function QuizzesByPage({
 
   const live = rows.filter((row) => !row.removed)
   const total = live.length
+  // A re-run keeps every quiz that is not AI-written (edited manually, or older and protected), as develop's server does.
+  const keptCount = live.filter((row) => row.quiz.source !== "ai").length
   const isEdited = useCallback((row: ListedQuiz) => ctx.isEdited(row.quiz), [ctx])
   const editedCount = live.filter(isEdited).length
   const edited = chip === "edited"
@@ -207,7 +209,7 @@ export function QuizzesByPage({
               }}
             />
             <AddQuizDialog open={showAdd} onOpenChange={setShowAdd} bookLabel={label} onCreated={() => setShowAdd(false)} />
-            <WriteAgainDialog open={askAgain} onOpenChange={setAskAgain} count={total} every={every} onConfirm={surface.retry.run} />
+            <WriteAgainDialog open={askAgain} onOpenChange={setAskAgain} count={total - keptCount} kept={keptCount} every={every} onConfirm={surface.retry.run} />
           </>
         ),
       }}
