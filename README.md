@@ -231,7 +231,7 @@ On first run, `pnpm dev` compiles all packages (~1 min). Subsequent runs are fas
 pnpm dev:desktop
 ```
 
-This launches the Electron app via `electron-vite dev`, with HMR for the renderer (Studio SPA) and main/preload reloads for the Electron processes. The API server is started in-process by the Electron main process — there is no separate `pnpm dev` to run.
+This launches the Electron app via `electron-vite dev`, with HMR for the renderer (Studio SPA) and main/preload reloads for the Electron processes. The Electron main process starts the API server in a utility process — there is no separate `pnpm dev` to run.
 
 To package a distributable installer:
 
@@ -296,7 +296,7 @@ Frontend apps communicate with the API over HTTP only — they never import from
 ```bash
 pnpm install          # Install all dependencies
 pnpm dev              # Start dev servers (API + Studio)
-pnpm dev:desktop      # Launch the Electron desktop app (electron-vite dev, runs API in-process)
+pnpm dev:desktop      # Launch the Electron desktop app (electron-vite dev, runs the API in a utility process)
 pnpm build            # Build all packages and apps
 pnpm test             # Run tests
 pnpm test:coverage    # Run tests with coverage
