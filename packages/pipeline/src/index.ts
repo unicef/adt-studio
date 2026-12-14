@@ -616,6 +616,7 @@ export {
   scriptHistogram,
   sourceAssessmentFreshness,
   sourceAssessmentWarning,
+  sourceProblemCounts,
   withEvidenceHashes,
   type AssessmentBounds,
   type AssessmentFigure,
