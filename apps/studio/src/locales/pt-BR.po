@@ -830,6 +830,9 @@ msgstr "{numPages, plural, one {# página} other {# páginas}}"
 msgid "{off, plural, one {# layer is off by default and was not extracted.} other {# layers are off by default and were not extracted.}}"
 msgstr "{off, plural, one {# camada está desativada por padrão e não foi extraída.} other {# camadas estão desativadas por padrão e não foram extraídas.}}"
 
+msgid "{off, plural, one {If it holds content you need, such as another language, get a PDF exported with that layer turned on.} other {If they hold content you need, such as another language, get a PDF exported with those layers turned on.}}"
+msgstr "{off, plural, one {Se ela contém conteúdo de que você precisa, como outro idioma, obtenha um PDF exportado com essa camada ativada.} other {Se elas contêm conteúdo de que você precisa, como outro idioma, obtenha um PDF exportado com essas camadas ativadas.}}"
+
 msgid "{pageCount, plural, one {# page · read} other {# pages · read}}"
 msgstr "{pageCount, plural, one {# página · lida} other {# páginas · lidas}}"
 
@@ -2292,6 +2295,9 @@ msgstr "Todos os idiomas"
 
 msgid "All of them can be edited in Studio’s activity editor"
 msgstr "Todas podem ser editadas no editor de atividades do Studio"
+
+msgid "All of them were extracted."
+msgstr "Todas foram extraídas."
 
 msgid "All pages"
 msgstr "Todas as páginas"
@@ -7615,9 +7621,6 @@ msgstr "Inicie o aplicativo com"
 
 msgid "Layered artwork"
 msgstr "Ilustrações em camadas"
-
-msgid "Layers can hold other language versions or print-only content."
-msgstr "As camadas podem conter versões em outros idiomas ou conteúdo apenas para impressão."
 
 msgid "Layout"
 msgstr "Layout"
@@ -15150,8 +15153,8 @@ msgstr "Esta página está em branco."
 msgid "This page is unavailable in the imported archive."
 msgstr "Esta página não está disponível no arquivo importado."
 
-msgid "This page shows content, but the PDF holds no text for it. It may be a scan, or its text may be drawn as shapes."
-msgstr "Esta página mostra conteúdo, mas o PDF não contém texto para ela. Pode ser uma digitalização, ou seu texto pode estar desenhado como formas."
+msgid "This page shows content, but the PDF holds no text for it. It may be a scan, or a PDF made for printing whose text became shapes or images."
+msgstr "Esta página mostra conteúdo, mas o PDF não contém texto para ela. Pode ser uma digitalização, ou um PDF feito para impressão cujo texto virou formas ou imagens."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Esta página foi alterada depois que você começou a editar, então alguns valores não estão mais sincronizados. Suas alterações não foram salvas."

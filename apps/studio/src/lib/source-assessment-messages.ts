@@ -67,7 +67,7 @@ export const SOURCE_FINDING_MESSAGES: Record<SourceFindingKind, SourceFindingMes
   },
   "ink-without-text": {
     title: msg`Content without text`,
-    description: (_params, i18n) => i18n._(msg`This page shows content, but the PDF holds no text for it. It may be a scan, or its text may be drawn as shapes.`),
+    description: (_params, i18n) => i18n._(msg`This page shows content, but the PDF holds no text for it. It may be a scan, or a PDF made for printing whose text became shapes or images.`),
   },
   "blank-page": {
     title: msg`Blank page`,
@@ -366,7 +366,14 @@ export const SOURCE_FINDING_MESSAGES: Record<SourceFindingKind, SourceFindingMes
             other: "# layers are off by default and were not extracted.",
           }),
         })),
-        i18n._(msg`Layers can hold other language versions or print-only content.`),
+        off > 0
+          ? i18n._(msg({
+            message: plural(off, {
+              one: "If it holds content you need, such as another language, get a PDF exported with that layer turned on.",
+              other: "If they hold content you need, such as another language, get a PDF exported with those layers turned on.",
+            }),
+          }))
+          : i18n._(msg`All of them were extracted.`),
       )
     },
   },

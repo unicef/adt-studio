@@ -142,9 +142,19 @@ describe("source finding messages", () => {
     expect(staticPortfolio).toContain("XFA")
     expect(staticPortfolio).not.toMatch(/dynamic|attached/)
     expect(describe_("pdf-container", { form: "none", portfolio: false, attachments: 0 }).description).not.toBe("")
+    // A page with ink and no text is not always a scan: a PDF made for printing can hold its text as shapes or images.
+    expect(describe_("ink-without-text").description)
+      .toBe("This page shows content, but the PDF holds no text for it. It may be a scan, or a PDF made for printing whose text became shapes or images.")
+
+    // All layers on: nothing is missing, so there is nothing to do.
     expect(describe_("optional-content", { layers: 2, off: 0, names: [] }).description)
-      .toBe("The PDF has 2 layers. Layers can hold other language versions or print-only content.")
-    expect(describe_("optional-content").description).toContain("1 layer is off by default")
+      .toBe("The PDF has 2 layers. All of them were extracted.")
+    // A layer off: say what to do if it matters (2026-12-14 manual test: "What should the user do?").
+    expect(describe_("optional-content").description).toContain("1 layer is off by default and was not extracted.")
+    expect(describe_("optional-content").description)
+      .toContain("If it holds content you need, such as another language, get a PDF exported with that layer turned on.")
+    expect(describe_("optional-content", { layers: 3, off: 2, names: [] }).description)
+      .toContain("If they hold content you need, such as another language, get a PDF exported with those layers turned on.")
 
     // Either count can be the small one: each gets its own number form, and no images are not mentioned.
     expect(describe_("shape-flood").description).toMatch(/^This page has 2,?400 drawing shapes\. It also has 3 images\. Its figures may/)
