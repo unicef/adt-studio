@@ -195,8 +195,8 @@ msgid "{0, plural, one {# shared book runs an older reader} other {# shared book
 msgstr "{0, plural, one {# libro compartido usa un lector antiguo} other {# libros compartidos usan un lector antiguo}}"
 
 #. placeholder {0}: sourceMark.count ?? 0
-msgid "{0, plural, one {# source finding to check} other {# source findings to check}}"
-msgstr "{0, plural, one {# hallazgo del PDF de origen por revisar} other {# hallazgos del PDF de origen por revisar}}"
+msgid "{0, plural, one {# source issue to check} other {# source issues to check}}"
+msgstr "{0, plural, one {# problema del PDF de origen por revisar} other {# problemas del PDF de origen por revisar}}"
 
 #. placeholder {0}: discs.length
 msgid "{0, plural, one {# stage} other {# stages}}"
