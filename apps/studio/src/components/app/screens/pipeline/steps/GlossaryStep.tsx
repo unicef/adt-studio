@@ -32,6 +32,7 @@ import { GlossaryPageView } from "./glossary/page/GlossaryPageView"
 import type { StepProps } from "./shared/types"
 import { GlossaryB } from "./glossary/ideaB/GlossaryB"
 import { useResultsView } from "./shared/results/useResultsView"
+import { historyRecoveryView } from "./shared/historyRecoveryView"
 
 const NO_VIDEOS: SignLanguageVideo[] = []
 
@@ -150,7 +151,7 @@ export function GlossaryStep(props: StepProps) {
 
   const versionDiff = useMemo(() => glossaryVersionDiff(t), [t])
   const serverCount = query.data?.items.length ?? 0
-  const loading = useStepLoading(props, { isLoading: query.isLoading, hasOutput: serverCount > 0 })
+  const loading = useStepLoading(props, { isLoading: query.isLoading, hasOutput: serverCount > 0, error: query.error })
   const shape = useStageShape(props)
   const runningView = useStepRunningView({
     ...props,
@@ -163,6 +164,8 @@ export function GlossaryStep(props: StepProps) {
   const emptyView = useStepEmptyView(props)
   const runPick = useRunViewPick(plugin.slug, activity.isActive && serverCount > 0)
   const phaseView = (activity.isActive && serverCount === 0 && !loading) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : serverCount === 0 ? emptyView : null
+  const recovery = historyRecoveryView(props, query.error, () => void query.refetch())
+  if (recovery) return <StepShell {...props} {...recovery} />
   // Glossary B (picked; lab `resultsview` "page", the default; its own skeleton while the words load).
   if (resultsView !== "current" && pageByPageRoute({ busy: activity.isActive && serverCount === 0, held: runPick.held, loading, hasOutput: serverCount > 0, shape }) === "pages")
     return (

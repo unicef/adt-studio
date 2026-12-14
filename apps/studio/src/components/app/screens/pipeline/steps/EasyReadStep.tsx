@@ -10,6 +10,7 @@ import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useSte
 import { StepVersionPicker } from "./shared/StepVersionPicker"
 import { easyReadVersionDiff } from "./shared/versionDiffs"
 import { StepRail } from "./shared/ui"
+import { historyRecoveryView } from "./shared/historyRecoveryView"
 import { usePageNav } from "./shared/usePageNav"
 import { useStageSurface } from "./shared/useStageSurface"
 import { EasyReadOverview } from "./easy-read/EasyReadOverview"
@@ -58,7 +59,7 @@ export function EasyReadStep(props: StepProps) {
   const railEntries = useEasyReadRail(label, data.navPages, { aspect, total: data.total, blocksOn: data.blocksOn, isFailed })
   const versionDiff = useMemo(() => easyReadVersionDiff(t), [t])
 
-  const loading = useStepLoading(props, { isLoading: edits.isLoading, hasOutput })
+  const loading = useStepLoading(props, { isLoading: edits.isLoading, hasOutput, error: edits.error })
   const shape = useStageShape(props)
   const runningView = useStepRunningView({
     ...props,
@@ -72,6 +73,8 @@ export function EasyReadStep(props: StepProps) {
   const runPick = useRunViewPick(plugin.slug, activity.isActive && hasOutput)
   const resultsView = useResultsView()
   const phaseView = (activity.isActive && !hasOutput && !loading) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : !hasOutput ? emptyView : null
+  const recovery = historyRecoveryView(props, edits.error, edits.refetch)
+  if (recovery) return <StepShell {...props} {...recovery} />
   // Lab `resultsview` "page" (the default): the page-by-page screen (its own skeleton while the document loads).
   if (resultsView !== "current" && pageByPageRoute({ busy: activity.isActive && !hasOutput, held: runPick.held, loading, hasOutput, shape }) === "pages")
     return (

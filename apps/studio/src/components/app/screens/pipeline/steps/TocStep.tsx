@@ -10,6 +10,7 @@ import { pageByPageRoute } from "./shared/pagebypage/resultsRoute"
 import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick, useStageShape } from "./shared/StepShell"
 import { StepVersionPicker } from "./shared/StepVersionPicker"
 import { StepRail } from "./shared/ui"
+import { historyRecoveryView } from "./shared/historyRecoveryView"
 import { tocVersionDiff } from "./shared/versionDiffs"
 import { usePageNav } from "./shared/usePageNav"
 import { usePageRailEntries } from "./shared/usePageRailEntries"
@@ -127,7 +128,7 @@ export function TocStep(props: StepProps) {
   })
 
   const versionDiff = useMemo(() => tocVersionDiff(t), [t])
-  const loading = useStepLoading(props, { isLoading: query.isLoading, hasOutput: serverCount > 0 })
+  const loading = useStepLoading(props, { isLoading: query.isLoading, hasOutput: serverCount > 0, error: query.error })
   const shape = useStageShape(props)
   const runningView = useStepRunningView({
     ...props,
@@ -140,6 +141,8 @@ export function TocStep(props: StepProps) {
   const emptyView = useStepEmptyView(props)
   const runPick = useRunViewPick(plugin.slug, activity.isActive && serverCount > 0)
   const phaseView = (activity.isActive && serverCount === 0 && !loading) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : serverCount === 0 ? emptyView : null
+  const recovery = historyRecoveryView(props, query.error, () => void query.refetch())
+  if (recovery) return <StepShell {...props} {...recovery} />
   // Contents A (picked; lab `resultsview` "page", the default).
   if (resultsView !== "current" && pageByPageRoute({ busy: activity.isActive && serverCount === 0, held: runPick.held, loading, hasOutput: serverCount > 0, shape }) === "pages")
     return (

@@ -1,4 +1,4 @@
-import { Brain, BookMarked, KeyRound, type LucideIcon } from "lucide-react"
+import { Brain, BookMarked, History, KeyRound, type LucideIcon } from "lucide-react"
 import { msg } from "@lingui/core/macro"
 import type { MessageDescriptor } from "@lingui/core"
 import { SETTINGS_TAB_MESSAGE } from "@/components/pipeline/settings-tabs"
@@ -38,6 +38,7 @@ export const BOOK_SETTINGS_GROUPS: BookSettingsGroup[] = [
       },
       { key: "api-keys", label: SETTINGS_TAB_MESSAGE["api-keys"], icon: KeyRound, scope: "book" },
       { key: "models", label: SETTINGS_TAB_MESSAGE.models, icon: Brain, scope: "book" },
+      { key: "history", label: SETTINGS_TAB_MESSAGE.history, icon: History, scope: "book" },
     ],
   },
 ]

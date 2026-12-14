@@ -12,6 +12,7 @@ import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageA
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick, useStageShape } from "./shared/StepShell"
 import { StepRail } from "./shared/ui"
+import { historyRecoveryView } from "./shared/historyRecoveryView"
 import { usePageNav } from "./shared/usePageNav"
 import { usePageParam } from "./shared/usePageParam"
 import { usePageRailEntries } from "./shared/usePageRailEntries"
@@ -123,7 +124,7 @@ export function CaptionsStep(props: StepProps) {
   })
 
   const imagesLabel = t`${plural(stats.total, { one: "# image", other: "# images" })}`
-  const loading = useStepLoading(props, { isLoading: pagesQuery.isPending, hasOutput })
+  const loading = useStepLoading(props, { isLoading: pagesQuery.isPending, hasOutput, error: pagesQuery.error })
   const shape = useStageShape(props)
   const runningView = useStepRunningView({
     ...props,
@@ -140,6 +141,8 @@ export function CaptionsStep(props: StepProps) {
   const runPick = useRunViewPick(plugin.slug, activity.isActive && hasOutput)
   const phaseView =
     (activity.isActive && !hasOutput && !loading) || runPick.held ? runPick.pick(runningView, emptyView) : loading ? loadingView : !hasOutput ? emptyView : null
+  const recovery = historyRecoveryView(props, pagesQuery.error, () => void pagesQuery.refetch())
+  if (recovery) return <StepShell {...props} {...recovery} />
   // Lab `resultsview` "page" (the default): the page-by-page screen (its own skeleton while the pages load).
   if (resultsView !== "current" && pageByPageRoute({ busy: activity.isActive && !hasOutput, held: runPick.held, loading, hasOutput, shape }) === "pages")
     return (

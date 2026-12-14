@@ -18,6 +18,7 @@ import { useStageRerun } from "@/components/app/screens/pipeline/runs/useStageRe
 import { useRerunConfirm } from "@/components/app/screens/pipeline/runs/useRerunConfirm"
 import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useRunViewPick } from "./shared/StepShell"
 import { StepRail, STEP_FILL_VIEWPORT_CLASSNAME } from "./shared/ui"
+import { historyRecoveryView } from "./shared/historyRecoveryView"
 import { usePageNav } from "./shared/usePageNav"
 import { usePageParam } from "./shared/usePageParam"
 import { ExtractPageGrid } from "./extract/ExtractPageGrid"
@@ -238,6 +239,7 @@ export function ExtractStep(props: StepProps) {
   const loading = useStepLoading(props, {
     isLoading: pagesQuery.isPending,
     hasOutput: hasPages,
+    error: pagesQuery.error,
   })
 
   const loadingView = useStepLoadingView(props)
@@ -261,6 +263,8 @@ export function ExtractStep(props: StepProps) {
         : !hasPages && !extract.isActive
           ? emptyView
           : null
+  const recovery = historyRecoveryView(props, pagesQuery.error, () => void pagesQuery.refetch())
+  if (recovery) return <StepShell {...props} {...recovery} />
   if (phaseView) return <StepShell {...props} {...phaseView} />
 
   const pageDialogs = (

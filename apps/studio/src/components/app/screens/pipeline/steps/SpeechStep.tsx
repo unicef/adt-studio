@@ -16,6 +16,7 @@ import { normalizeLocale } from "@/lib/languages"
 import { NoMatches } from "./shared/list/NoMatches"
 import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useRunViewPick, useStageShape } from "./shared/StepShell"
 import { StepSearch } from "./shared/StepSearch"
+import { historyRecoveryView } from "./shared/historyRecoveryView"
 import { StepVersionPicker } from "./shared/StepVersionPicker"
 import { StepBody, StepEmptyHint, StepRail, STEP_FILL_VIEWPORT_CLASSNAME } from "./shared/ui"
 import { useStageSurface } from "./shared/useStageSurface"
@@ -160,7 +161,7 @@ export function SpeechStep(props: StepProps) {
   )
   const versionDiff = useMemo(() => speechVersionDiff(t), [t])
 
-  const loading = useStepLoading(props, { isLoading: model.isLoading, hasOutput: model.hasAudio })
+  const loading = useStepLoading(props, { isLoading: model.isLoading, hasOutput: model.hasAudio, error: model.error })
   const shape = useStageShape(props)
   const loadingView = useStepLoadingView(props, { shape: "list" })
   const ttsReady = providers.isProviderReady(providers.defaultProvider)
@@ -196,6 +197,8 @@ export function SpeechStep(props: StepProps) {
   const ranEmpty = state === "done" && !model.hasAudio && !model.isLoading && !activity.isActive
   const runPick = useRunViewPick(props.plugin.slug, activity.isActive && model.hasAudio)
   const resultsView = useResultsView()
+  const recovery = historyRecoveryView(props, model.error, model.refetch)
+  if (recovery) return <StepShell {...props} {...recovery} />
   // Lab `resultsview` "page" (the default): the page-by-page screen (its own skeleton while the clips load).
   if (resultsView !== "current" && pageByPageRoute({ busy: activity.isActive && !model.hasAudio, held: runPick.held || ranEmpty, loading, hasOutput: !notRun && rows.length > 0, shape }) === "pages")
     return (

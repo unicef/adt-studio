@@ -3,6 +3,7 @@ import { Trans } from "@lingui/react/macro"
 import { KeyRound } from "lucide-react"
 import type { BookDetail } from "@/api/client"
 import { BookModelSettings } from "@/components/pipeline/stages/book/BookModelSettings"
+import { HistoryRecoveryPanel } from "@/components/pipeline/stages/book/HistoryRecoveryPanel"
 import { ScreenFallback } from "@/components/app/ui/ScreenFallback"
 import { SETTINGS_PATHS } from "@/components/app/screens/settings/nav"
 import {
@@ -36,6 +37,9 @@ export function BookSettingsBody({ label, book, bookError, section }: BookSettin
       </>
     )
   }
+
+  // develop's book-wide repair tool for damaged history; "Inspect history" links open it.
+  if (section === "history") return <HistoryRecoveryPanel bookLabel={label} />
 
   if (!book) return <ScreenFallback error={bookError} />
 

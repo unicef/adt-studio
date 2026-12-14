@@ -8,6 +8,7 @@ import { useDeleteSignLanguageVideo, useAssignSignLanguageVideo } from "@/hooks/
 import { useStageStatus } from "@/hooks/use-stage-status"
 import { StepEmpty, StepLoading, StepShell, useStageShape, useStepLoading } from "./shared/StepShell"
 import { StepBody, StepRail } from "./shared/ui"
+import { historyRecoveryView } from "./shared/historyRecoveryView"
 import { ProblemNotice } from "./shared/problems/ProblemNotice"
 import { useStageSurface } from "./shared/useStageSurface"
 import { RemoveAllDialog } from "./sign-language/RemoveAllDialog"
@@ -107,9 +108,11 @@ export function SignLanguageStep(props: StepProps) {
   const shown = useMemo(() => videos.filter((video) => model.matches(video, filter)), [videos, model, filter])
   const pendingShown = useMemo(() => uploads.pending.filter((item) => pendingMatches(item, filter)), [uploads.pending, pendingMatches, filter])
 
-  const loading = useStepLoading(props, { isLoading: model.isLoading, hasOutput: videos.length > 0 })
+  const loading = useStepLoading(props, { isLoading: model.isLoading, hasOutput: videos.length > 0, error: model.error })
   const resultsView = useResultsView()
   const shape = useStageShape(props)
+  const recovery = historyRecoveryView(props, model.error, model.refetch)
+  if (recovery) return <StepShell {...props} {...recovery} />
   // Lab `resultsview` "page" (the default): the page-by-page screen once there are videos, and its skeleton while they
   // load if the step had videos the last time it was open; otherwise it loads on the landing's placeholder
   // (`StepLoading`), the screen a book with no videos settles on.

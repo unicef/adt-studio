@@ -56,6 +56,8 @@ export function useTranslateData(label: string, running: boolean) {
   return {
     catalog,
     isLoading: catalogQuery.isLoading,
+    error: catalogQuery.error,
+    refetch: () => void catalogQuery.refetch(),
     easyRead,
     translatedImages,
     languages,

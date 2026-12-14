@@ -14,6 +14,9 @@ export interface EasyReadBlockKey {
 export interface EasyReadEdits {
   blocks: EasyReadSectionBlock[]
   isLoading: boolean
+  /** The document query's error and refetch (a lasting history error is shown instead of the screen). */
+  error: Error | null
+  refetch: () => void
   version: number | null
   dirty: boolean
   saving: boolean
@@ -136,6 +139,8 @@ export function useEasyReadEdits(label: string, options: { locked?: boolean; acc
   return {
     blocks: edits.items,
     isLoading: query.isLoading,
+    error: query.error,
+    refetch: () => void query.refetch(),
     // A first run's live result is not saved yet: no version to show or restore.
     version: query.data?.live ? null : (query.data?.version ?? null),
     dirty: edits.dirty,

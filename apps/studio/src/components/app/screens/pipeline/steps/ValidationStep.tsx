@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils"
 import { isResultsShape } from "@/components/app/screens/pipeline/shared/stageShape"
 import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick, useStageShape } from "./shared/StepShell"
 import { StepBody } from "./shared/ui"
+import { historyRecoveryView } from "./shared/historyRecoveryView"
 import { useStageSurface } from "./shared/useStageSurface"
 import type { StepProps } from "./shared/types"
 import { useResultsView } from "./shared/results/useResultsView"
@@ -53,7 +54,7 @@ export function ValidationStep(props: StepProps) {
     hasOutput,
   })
 
-  const loading = useStepLoading(props, { isLoading: assessment.isLoading || pruned.isLoading, hasOutput })
+  const loading = useStepLoading(props, { isLoading: assessment.isLoading || pruned.isLoading, hasOutput, error: assessment.error ?? pruned.error })
   const shape = useStageShape(props)
   const loadingView = useStepLoadingView(props, { shape: "report" })
   const runningView = useStepRunningView({ ...props, stage: run.activity, outcome })
@@ -89,6 +90,11 @@ export function ValidationStep(props: StepProps) {
     enabled: !blocked,
   })
 
+  const recovery = historyRecoveryView(props, assessment.error ?? pruned.error, () => {
+    void assessment.refetch()
+    void pruned.refetch()
+  })
+  if (recovery) return <StepShell {...props} {...recovery} />
   // The live landing stays until the user moves on.
   if ((run.active && !report && !loading) || runPick.held) {
     return <StepShell {...props} {...emptyView} />

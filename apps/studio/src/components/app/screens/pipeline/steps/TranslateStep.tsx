@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useRunActivity, useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useStepRunningView, useRunViewPick, useStageShape } from "./shared/StepShell"
+import { historyRecoveryView } from "./shared/historyRecoveryView"
 import { TranslateResults } from "./translate/TranslateResults"
 import { useTranslateData } from "./translate/useTranslateData"
 import type { StepProps } from "./shared/types"
@@ -20,7 +21,7 @@ export function TranslateStep(props: StepProps) {
   const entryCount = data.catalog?.entries.length ?? 0
   const hasOutput = entryCount > 0 && (done || data.hasTranslations)
 
-  const loading = useStepLoading(props, { isLoading: data.isLoading, hasOutput: entryCount > 0 })
+  const loading = useStepLoading(props, { isLoading: data.isLoading, hasOutput: entryCount > 0, error: data.error })
   const shape = useStageShape(props)
   const runningView = useStepRunningView({
     ...props,
@@ -34,6 +35,8 @@ export function TranslateStep(props: StepProps) {
 
   const runPick = useRunViewPick(props.plugin.slug, activity.isActive && data.hasTranslations)
   const resultsView = useResultsView()
+  const recovery = historyRecoveryView(props, data.error, data.refetch)
+  if (recovery) return <StepShell {...props} {...recovery} />
   // Lab `resultsview` "page" (the default): the page-by-page screen (its own skeleton while the catalog loads).
   if (resultsView !== "current" && pageByPageRoute({ busy: activity.isActive && !data.hasTranslations, held: runPick.held, loading, hasOutput, shape }) === "pages")
     return (

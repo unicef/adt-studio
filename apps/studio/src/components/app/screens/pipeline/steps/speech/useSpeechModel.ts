@@ -145,5 +145,10 @@ export function useSpeechModel(label: string) {
     hasAudio,
     audioCount,
     isLoading: tts.isPending || catalog.isPending,
+    error: tts.error ?? catalog.error,
+    refetch: () => {
+      void tts.refetch()
+      void catalog.refetch()
+    },
   }
 }

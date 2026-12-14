@@ -35,6 +35,7 @@ import { OLDGRID_VIEWPORT } from "./oldgrid/layout"
 import { useRunHeld } from "@/components/app/screens/pipeline/runs/view/useRunHold"
 import { stageOutputQuery } from "@/components/app/screens/pipeline/shared/stageOutput"
 import { hasNothingState } from "@/components/app/screens/pipeline/outcome/nothingFound"
+import { isLastingHistoryError } from "@/lib/query-retry"
 
 export interface StepShellProps extends StepProps {
   chips: string[]
@@ -321,7 +322,7 @@ export function useStageShape({ label, plugin, pages }: StepProps): StageShape {
   })
 }
 
-const FULL_BODY_CLASSNAME = "px-0 [&>div]:h-full [&>div]:w-full"
+export const FULL_BODY_CLASSNAME = "px-0 [&>div]:h-full [&>div]:w-full"
 
 export function useStepLoadingView(props: StepProps, { shape: requested }: StepLoadingOptions = {}): StepView {
   const { label, pages, plugin, frame } = props
@@ -378,6 +379,8 @@ export function useStepLoadingView(props: StepProps, { shape: requested }: StepL
 export interface StepOutputQuery {
   isLoading: boolean
   hasOutput: boolean
+  /** The output query's error. A lasting history error is not healed by refetching the book. */
+  error?: unknown
 }
 
 /**
@@ -397,7 +400,7 @@ export interface StepOutputQuery {
  */
 export function useStepLoading(
   props: StepProps,
-  { isLoading, hasOutput }: StepOutputQuery,
+  { isLoading, hasOutput, error }: StepOutputQuery,
 ): boolean {
   const { label, plugin, frame } = props
   const { isStatusLoading } = useBookRun()
@@ -418,12 +421,13 @@ export function useStepLoading(
       if (heal !== "idle") setHeal("idle")
       return
     }
-    if (hasOutput || heal !== "idle") return
+    // Refetching every book query cannot fix unreadable history; it only repeated the 409 in a loop.
+    if (hasOutput || heal !== "idle" || isLastingHistoryError(error)) return
     setHeal("healing")
     void queryClient
       .invalidateQueries({ queryKey: ["books", label] })
       .finally(() => setHeal("done"))
-  }, [artifactDerived, stageDone, hasOutput, heal, queryClient, label])
+  }, [artifactDerived, stageDone, hasOutput, heal, queryClient, label, error])
 
   // What the stage showed, for the next time it opens (`stageShape` reads it before the output is fetched).
   const settled = !isStatusLoading && !isLoading && heal !== "healing"

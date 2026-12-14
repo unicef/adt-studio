@@ -1,3 +1,4 @@
+import { retryQuery } from "@/lib/query-retry"
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { RouterProvider, createBrowserHistory, createRouter } from "@tanstack/react-router"
@@ -66,7 +67,7 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 5 * 60 * 1000,
-      retry: 1,
+      retry: retryQuery,
     },
   },
 })

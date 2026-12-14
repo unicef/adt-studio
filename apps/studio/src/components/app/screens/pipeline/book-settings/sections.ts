@@ -1,6 +1,6 @@
 export type BookSettingsScope = "book" | "storyboard"
 
-export const BOOK_SECTION_KEYS = ["information", "api-keys", "models"] as const
+export const BOOK_SECTION_KEYS = ["information", "api-keys", "models", "history"] as const
 
 /** Sections the hub used to show for the storyboard; each now redirects to its dialog level. */
 export const STORYBOARD_SECTION_KEYS = [

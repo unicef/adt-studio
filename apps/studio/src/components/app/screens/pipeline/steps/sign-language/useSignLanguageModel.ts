@@ -14,6 +14,9 @@ export type VideoFilter = string
 
 export interface SignLanguageModel {
   isLoading: boolean
+  /** The videos query's error and refetch (a lasting history error is shown instead of the screen). */
+  error: Error | null
+  refetch: () => void
   videos: SignLanguageVideo[]
   sections: SectionEntry[]
   sectionById: Map<string, SectionEntry>
@@ -52,6 +55,8 @@ export function useSignLanguageModel(label: string, pages: PageSummaryItem[] | u
     }
     return {
       isLoading: query.isLoading,
+      error: query.error,
+      refetch: () => void query.refetch(),
       videos,
       sections,
       sectionById,
@@ -65,5 +70,5 @@ export function useSignLanguageModel(label: string, pages: PageSummaryItem[] | u
       isOrphan,
       matches,
     }
-  }, [query.isLoading, videos, sections, sectionById])
+  }, [query.isLoading, query.error, query.refetch, videos, sections, sectionById])
 }

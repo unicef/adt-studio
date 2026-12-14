@@ -15,6 +15,7 @@ import { useStageRerun } from "@/components/app/screens/pipeline/runs/useStageRe
 import { useRerunConfirm } from "@/components/app/screens/pipeline/runs/useRerunConfirm"
 import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useRunViewPick } from "./shared/StepShell"
 import { StepRail } from "./shared/ui"
+import { historyRecoveryView } from "./shared/historyRecoveryView"
 import { usePageNav } from "./shared/usePageNav"
 import { usePageParam } from "./shared/usePageParam"
 import { pageQueryMatcher } from "./shared/list/pageJump"
@@ -90,6 +91,7 @@ export function SectioningStep(props: StepProps) {
   const loading = useStepLoading(props, {
     isLoading: pagesQuery.isPending,
     hasOutput: sectionedCount > 0,
+    error: pagesQuery.error,
   })
 
   const busy = sectioning.isActive || extract.isActive
@@ -183,6 +185,8 @@ export function SectioningStep(props: StepProps) {
   useNoteShownPage(`${label}/sectioning`, selectedPage?.pageId ?? null)
   const retryAction = { run: retry.request, canRun: retry.canRun, reason: retry.disabledReason }
 
+  const recovery = historyRecoveryView(props, pagesQuery.error, () => void pagesQuery.refetch())
+  if (recovery) return <StepShell {...props} {...recovery} />
   if (phaseView) return <StepShell {...props} {...phaseView} />
 
   // Today's page view (lab `sectionpage` = today): the sections rail and the role tree.

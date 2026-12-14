@@ -1,3 +1,4 @@
+import { historyRecoveryRoute } from "@/lib/history-recovery-route"
 import { useEffect, useCallback, useMemo, useRef, createContext, useContext, useState } from "react"
 import { createPagePublicationRefresh } from "./page-publication-refresh"
 import { invalidateBookQueries, refreshRunStatus, reconcileRunPublication } from "./run-query-invalidation"
@@ -980,7 +981,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
               action: needsHistoryRecovery(detail)
                 ? {
                     label: i18n._(msg`Inspect history`),
-                    onClick: () => navigate({ to: "/books/$label/$step/settings", params: { label, step: "book" }, search: { tab: "history" } }),
+                    onClick: () => navigate(historyRecoveryRoute(label)),
                   }
                 : undefined,
             },
