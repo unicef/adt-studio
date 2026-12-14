@@ -1343,7 +1343,9 @@ Adding a kind is a change to this contract and goes through this spec.
 Under `apps/studio/src/components/pipeline/stages/extract/`:
 
 - `components/SourceQualityPanel.tsx`, rendered in `ExtractView.tsx` above the page grid: a
-  readiness summary (tone green `ready` / amber `degraded` / red `poor`, counts by severity,
+  readiness summary (tone green `ready` / amber `degraded` / red `poor`, the problems of each
+  severity with the pages they name — a problem is a row below, so one problem on 32 pages
+  counts once, "1 · on 32 pages"; `summary.counts` counts findings and is not shown —
   `pagesWithText/pageCount`, text profile), then one row per group of findings: severity chip,
   translated title and description with `params`, page links into `ExtractPageDetail`, and a
   recommendation line. A group is the findings that share kind, severity and recommendation
@@ -1611,13 +1613,16 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   page links that open `ExtractPageDetail`. A group of several findings shows its page count,
   a sentence about the pages together and the recommendation once, lists the first three
   findings each with its own description, and shows every other finding of the group on
-  request; a group of one shows that finding's own description. A severity count that has
+  request; a group of one shows that finding's own description. Each severity card counts
+  the rows of its severity and names the pages they cover. A severity count that has
   rows is a button that brings the first row of its severity into view and moves the focus
   to it. Every `SourceFindingKind` has
   a message entry, every kind that a rule reports once per page has a group sentence, and all
   five catalogs contain the ids with no empty `msgstr`.
 - [ ] AC-15: Page cards show a severity badge for every page listed in `pages[].kinds`, and
-  the StageSidebar Extract badge equals `counts.warning + counts.critical` (cuaderno4), with
+  the StageSidebar Extract badge equals the warning and critical problems (the panel's rows of
+  those severities, as the step warning counts them; not `counts.warning + counts.critical`,
+  which counts findings) (cuaderno4), with
   the partial marker exactly when `summary.coverage` is `"partial"`.
 - [ ] AC-16: With readiness `poor` (qa784), Sectioning runs and export prepares; no control is
   disabled because of the assessment.

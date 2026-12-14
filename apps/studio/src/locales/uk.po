@@ -236,6 +236,10 @@ msgstr "{0, plural, one {Не повністю оцінено на # сторі�
 msgid "{0, plural, one {Not fully assessed on # page} other {Not fully assessed on # pages}}"
 msgstr "{0, plural, one {Не повністю оцінено на # сторінці} few {Не повністю оцінено на # сторінках} many {Не повністю оцінено на # сторінках} other {Не повністю оцінено на # сторінки}}"
 
+#. placeholder {0}: problems.pages
+msgid "{0, plural, one {on # page} other {on # pages}}"
+msgstr "{0, plural, one {на # сторінці} few {на # сторінках} many {на # сторінках} other {на # сторінки}}"
+
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Переглянути # коментар} few {Переглянути # коментарі} many {Переглянути # коментарів} other {Переглянути # коментаря}}"

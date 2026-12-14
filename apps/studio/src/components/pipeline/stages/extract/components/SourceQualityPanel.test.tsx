@@ -334,18 +334,33 @@ describe("SourceQualityPanel", () => {
     expect(rows().map((item) => item.dataset.sourceFinding)).toEqual(["text-layer-empty", "raster-tiles", "book-scale", "blank-page"])
   })
 
-  it("shows the grade, the counts by severity, the pages with text and the text profile", () => {
-    const { container, panel } = show(read(assessment()))
+  it("shows the grade, the problems by severity and their pages, the pages with text and the text profile", () => {
+    // Two problems to check and some info: one warning problem on two pages is one row, so it counts once.
+    const { container, panel } = show(read(assessment([
+      finding("text-layer-empty", { severity: "critical", pageIds: ["pg004"] }),
+      finding("raster-overlay-split", { pageIds: ["pg004"] }), finding("raster-overlay-split", { pageIds: ["pg005"] }),
+      finding("book-scale", { severity: "warning" }),
+      ...(["blank-page", "blank-page", "pdf-encrypted", "layered-artwork"] as const).map((kind, index) => finding(kind, { severity: "info", pageIds: index < 2 ? [`pg00${index + 4}`] : [] })),
+    ])))
     expect(panel?.dataset.sourceQuality).toBe("assessed")
     expect(container.querySelector("[data-source-readiness]")?.getAttribute("data-source-readiness")).toBe("degraded")
     expect(screen.getByText("This PDF can be converted, with some issues to check.")).toBeTruthy()
-    const card = (label: string) => screen.getByText(label).parentElement?.textContent
-    expect(card("Critical")).toBe("Critical1")
-    expect(card("Warning")).toBe("Warning2")
-    expect(card("Info")).toBe("Info4")
+    // The cards come first: a row's severity label has the same word.
+    const card = (label: string) => screen.getAllByText(label)[0]?.parentElement?.textContent
+    expect(card("Critical")).toBe("Critical1on 1 page")
+    expect(card("Warning")).toBe("Warning2on 2 pages")
+    expect(card("Info")).toBe("Info3on 2 pages")
     expect(card("Pages with text in the PDF")).toBe("Pages with text in the PDF31/38")
     expect(container.querySelector("[data-text-profile]")?.textContent).toBe("On some pages")
+  })
+
+  it("says so when the assessment found nothing", () => {
+    const { container } = show(read(assessment()))
     expect(screen.getByText("The assessment found nothing to report.")).toBeTruthy()
+    const card = (label: string) => screen.getByText(label).parentElement?.textContent
+    // No problem, and so no pages to name.
+    expect(card("Critical")).toBe("Critical0")
+    expect(container.querySelector("[data-source-readiness]")).toBeTruthy()
   })
 
   it.each([
@@ -481,8 +496,8 @@ describe("SourceQualityPanel", () => {
         state.book = { workingSource: "pdf", part: null }
         state.extractRerun = BOOKS.extractOnly.extractRerun
         const { panel } = show(read(assessment([finding("raster-tiles", { recommendation: { type: "setting", key, value: true } })])))
-        // Besides the title's toggle and Reassess there is only the Warning card, which moves the view; a setting is reached by a link.
-        expect(within(panel!).getAllByRole("button").map((button) => button.textContent)).toEqual(["Source quality", "Reassess", "Warning2"])
+        // Besides the title's toggle and Reassess there is only the Warning card (its one problem), which moves the view; a setting is reached by a link.
+        expect(within(panel!).getAllByRole("button").map((button) => button.textContent)).toEqual(["Source quality", "Reassess", "Warning1"])
         fireEvent.click(within(panel!).getByRole("button", { name: /^Warning/ }))
         expect(state.reassess.mutate).not.toHaveBeenCalled()
         cleanup()

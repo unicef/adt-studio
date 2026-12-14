@@ -237,6 +237,10 @@ msgstr "{0, plural, one {Vlerësim i paplotë në # faqe.} other {Vlerësim i pa
 msgid "{0, plural, one {Not fully assessed on # page} other {Not fully assessed on # pages}}"
 msgstr "{0, plural, one {Vlerësim i paplotë në # faqe} other {Vlerësim i paplotë në # faqe}}"
 
+#. placeholder {0}: problems.pages
+msgid "{0, plural, one {on # page} other {on # pages}}"
+msgstr "{0, plural, one {në # faqe} other {në # faqe}}"
+
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Shqyrto # koment} other {Shqyrto # komente}}"

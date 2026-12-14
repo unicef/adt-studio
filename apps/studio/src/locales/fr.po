@@ -237,6 +237,10 @@ msgstr "{0, plural, one {Évaluation incomplète sur # page.} other {Évaluation
 msgid "{0, plural, one {Not fully assessed on # page} other {Not fully assessed on # pages}}"
 msgstr "{0, plural, one {Évaluation incomplète sur # page} other {Évaluation incomplète sur # pages}}"
 
+#. placeholder {0}: problems.pages
+msgid "{0, plural, one {on # page} other {on # pages}}"
+msgstr "{0, plural, one {sur # page} other {sur # pages}}"
+
 #. placeholder {0}: openComments(resume)
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Lire # commentaire} other {Lire # commentaires}}"
