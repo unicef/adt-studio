@@ -15434,8 +15434,8 @@ msgstr "Ce paramètre prend effet quand le livre est extrait à nouveau, et ce l
 msgid "This setting takes effect when the book is extracted again. A run is in progress; when it finishes, this note will say whether this book can be extracted again."
 msgstr "Ce paramètre prend effet quand le livre est extrait à nouveau. Une exécution est en cours ; quand elle sera terminée, cette note indiquera si ce livre peut être extrait à nouveau."
 
-msgid "This setting takes effect when the book is extracted again. This book can be extracted again: change the setting in the Extract settings and choose “Save & extract again” there."
-msgstr "Ce paramètre prend effet quand le livre est extrait à nouveau. Ce livre peut être extrait à nouveau : modifiez le paramètre dans les paramètres d'extraction et choisissez-y « Enregistrer et extraire à nouveau »."
+msgid "This setting takes effect when the book is extracted again. This book can be extracted again: change the setting in the Extract settings, then choose “Extract again” there."
+msgstr "Ce paramètre prend effet quand le livre est extrait à nouveau. Ce livre peut être extrait à nouveau : modifiez le paramètre dans les paramètres d'extraction, puis choisissez-y « Extraire à nouveau »."
 
 #. placeholder {0}: pin.thread.version
 msgid "This spot has changed since version {0}, so it can't be pinned."

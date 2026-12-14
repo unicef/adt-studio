@@ -15433,8 +15433,8 @@ msgstr "Це налаштування набуває чинності, коли 
 msgid "This setting takes effect when the book is extracted again. A run is in progress; when it finishes, this note will say whether this book can be extracted again."
 msgstr "Це налаштування набуває чинності, коли книгу видобувають знову. Зараз триває запуск; коли він завершиться, ця примітка покаже, чи можна видобути цю книгу знову."
 
-msgid "This setting takes effect when the book is extracted again. This book can be extracted again: change the setting in the Extract settings and choose “Save & extract again” there."
-msgstr "Це налаштування набуває чинності, коли книгу видобувають знову. Цю книгу можна видобути знову: змініть налаштування в налаштуваннях видобування й виберіть там «Зберегти й видобути знову»."
+msgid "This setting takes effect when the book is extracted again. This book can be extracted again: change the setting in the Extract settings, then choose “Extract again” there."
+msgstr "Це налаштування набуває чинності, коли книгу видобувають знову. Цю книгу можна видобути знову: змініть налаштування в налаштуваннях видобування, а потім виберіть там «Видобути знову»."
 
 #. placeholder {0}: pin.thread.version
 msgid "This spot has changed since version {0}, so it can't be pinned."

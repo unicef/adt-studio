@@ -1368,7 +1368,10 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
     only when the book is extracted again. The note follows `extractRerun` in `GET
     step-status` (SPEC-0003 RAC-24), in this order:
     1. `replace` is offered: the book can be extracted again with the new setting. The note
-       links to the Extract settings, where Replace keeps its own confirmation.
+       links to the setting's own control in the Extract settings (`figure_extraction_mode`
+       and `remove_watermarks` are switches on the Overview tab, which saves them at once and
+       offers "Extract again"; the General tab has neither, as the 2026-12-14 manual test
+       found), where Replace keeps its own confirmation.
     2. The book is a part (`BookSummary.part`, whichever reason step status reports for it:
        `part-book`, `run-active` or `downstream-output`): the setting is fixed by the book
        the part was split from and is changed there, before the parts are made. Both settings are part of the identity a part must

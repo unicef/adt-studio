@@ -256,6 +256,8 @@ export function ExtractLandingPage({ bookLabel }: { bookLabel: string }) {
         </SettingsField>
       </SettingsCard>
 
+      {/* The source assessment's advice links here (SPEC-0021). */}
+      <div id="figure-extraction" className="scroll-mt-4">
       <SettingsCard>
         <SettingsField
           label={<Trans>Figure Extraction</Trans>}
@@ -275,7 +277,10 @@ export function ExtractLandingPage({ bookLabel }: { bookLabel: string }) {
           />
         </SettingsField>
       </SettingsCard>
+      </div>
 
+      {/* The source assessment's advice links here (SPEC-0021). */}
+      <div id="remove-watermarks" className="scroll-mt-4">
       <ToggleCard
         title={<Trans>Remove Watermarks</Trans>}
         description={
@@ -290,6 +295,7 @@ export function ExtractLandingPage({ bookLabel }: { bookLabel: string }) {
         checked={removeWatermarks}
         onCheckedChange={handleRemoveWatermarksChange}
       />
+      </div>
     </LandingPageShell>
   )
 }

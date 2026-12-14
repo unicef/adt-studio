@@ -430,14 +430,20 @@ describe("SourceQualityPanel", () => {
     }
     const EXTRACTION = ["figure_extraction_mode", "remove_watermarks"] as const
     const SETTINGS = "/books/my-book/extract/settings?tab=general"
+    // The two extraction settings are switches on the Overview tab, which saves them at once and offers "Extract again".
+    const OVERVIEW: Record<(typeof EXTRACTION)[number], string> = {
+      figure_extraction_mode: "/books/my-book/extract/settings?tab=overview#figure-extraction",
+      remove_watermarks: "/books/my-book/extract/settings?tab=overview#remove-watermarks",
+    }
 
     it("AC-41: an extraction setting names Replace, the part's book or a new book", () => {
       for (const key of EXTRACTION) {
         const replace = note(key, BOOKS.extractOnly)
         expect(replace.kind, key).toBe("replace")
         expect(replace.text).toContain("This book can be extracted again")
-        expect(replace.text).toContain("Save & extract again")
-        expect(replace.link).toBe(SETTINGS)
+        expect(replace.text).toContain("“Extract again”")
+        expect(replace.text).not.toContain("Save & extract again")
+        expect(replace.link).toBe(OVERVIEW[key])
 
         const part = note(key, BOOKS.part)
         expect(part.kind, key).toBe("part")

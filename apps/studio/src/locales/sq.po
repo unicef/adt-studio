@@ -15434,8 +15434,8 @@ msgstr "Ky cilësim hyn në fuqi kur libri nxirret përsëri, dhe ky libër nuk 
 msgid "This setting takes effect when the book is extracted again. A run is in progress; when it finishes, this note will say whether this book can be extracted again."
 msgstr "Ky cilësim hyn në fuqi kur libri nxirret përsëri. Një ekzekutim është në vazhdim; kur të përfundojë, ky shënim do të tregojë nëse ky libër mund të nxirret përsëri."
 
-msgid "This setting takes effect when the book is extracted again. This book can be extracted again: change the setting in the Extract settings and choose “Save & extract again” there."
-msgstr "Ky cilësim hyn në fuqi kur libri nxirret përsëri. Ky libër mund të nxirret përsëri: ndryshojeni cilësimin te cilësimet e nxjerrjes dhe zgjidhni atje “Ruaj dhe nxirr përsëri”."
+msgid "This setting takes effect when the book is extracted again. This book can be extracted again: change the setting in the Extract settings, then choose “Extract again” there."
+msgstr "Ky cilësim hyn në fuqi kur libri nxirret përsëri. Ky libër mund të nxirret përsëri: ndryshojeni cilësimin te cilësimet e nxjerrjes, pastaj zgjidhni atje “Nxirr përsëri”."
 
 #. placeholder {0}: pin.thread.version
 msgid "This spot has changed since version {0}, so it can't be pinned."
