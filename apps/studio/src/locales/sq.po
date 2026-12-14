@@ -848,6 +848,9 @@ msgstr "{numPages, plural, one {# faqe} other {# faqe}}"
 msgid "{off, plural, one {# layer is off by default and was not extracted.} other {# layers are off by default and were not extracted.}}"
 msgstr "{off, plural, one {# shtresë është e çaktivizuar si parazgjedhje dhe nuk u nxor.} other {# shtresa janë të çaktivizuara si parazgjedhje dhe nuk u nxorën.}}"
 
+msgid "{off, plural, one {If it holds content you need, such as another language, get a PDF exported with that layer turned on.} other {If they hold content you need, such as another language, get a PDF exported with those layers turned on.}}"
+msgstr "{off, plural, one {Nëse përmban përmbajtje që ju nevojitet, si një gjuhë tjetër, merrni një PDF të eksportuar me atë shtresë të aktivizuar.} other {Nëse përmbajnë përmbajtje që ju nevojitet, si një gjuhë tjetër, merrni një PDF të eksportuar me ato shtresa të aktivizuara.}}"
+
 msgid "{pageCount, plural, one {# page · read} other {# pages · read}}"
 msgstr "{pageCount, plural, one {# faqe · e lexuar} other {# faqe · të lexuara}}"
 
@@ -2313,6 +2316,9 @@ msgstr "Të gjitha gjuhët"
 
 msgid "All of them can be edited in Studio’s activity editor"
 msgstr "Të gjitha mund të redaktohen në redaktorin e aktiviteteve të Studio-s"
+
+msgid "All of them were extracted."
+msgstr "Të gjitha u nxorën."
 
 msgid "All pages"
 msgstr "Të gjitha faqet"
@@ -7669,9 +7675,6 @@ msgstr "Hap aplikacionin me"
 
 msgid "Layered artwork"
 msgstr "Ilustrime me shtresa"
-
-msgid "Layers can hold other language versions or print-only content."
-msgstr "Shtresat mund të përmbajnë versione në gjuhë të tjera ose përmbajtje vetëm për shtyp."
 
 msgid "Layout"
 msgstr "Paraqitje"
@@ -14979,8 +14982,8 @@ msgstr "Këto faqe nuk kanë shtresë teksti të integruar, por hapi i Seksionim
 msgid "These pages have very many drawing shapes or images. Their figures may be extracted slowly or incompletely."
 msgstr "Këto faqe kanë shumë forma vizatimi ose imazhe. Figurat e tyre mund të nxirren ngadalë ose jo plotësisht."
 
-msgid "These pages show content, but the PDF holds no text for it. They may be scans, or their text may be drawn as shapes."
-msgstr "Këto faqe shfaqin përmbajtje, por PDF-ja nuk ka tekst për to. Mund të jenë skanime, ose teksti i tyre mund të jetë vizatuar si forma."
+msgid "These pages show content, but the PDF holds no text for them. They may be scans, or a PDF made for printing whose text became shapes or images."
+msgstr "Këto faqe shfaqin përmbajtje, por PDF-ja nuk ka tekst për to. Mund të jenë skanime, ose një PDF i bërë për shtyp, teksti i të cilit u kthye në forma ose imazhe."
 
 msgid "These pages were extracted one at a time. If an illustration runs across two facing pages, merge those pairs so they're kept together."
 msgstr "Këto faqe u ekstraktuan një nga një. Nëse një ilustrim shtrihet në dy faqe përballë, bashkoni ato çifte që të mbahen së bashku."
@@ -15302,8 +15305,8 @@ msgstr "Kjo faqe është bosh."
 msgid "This page is unavailable in the imported archive."
 msgstr "Kjo faqe nuk është e disponueshme në arkivin e importuar."
 
-msgid "This page shows content, but the PDF holds no text for it. It may be a scan, or its text may be drawn as shapes."
-msgstr "Kjo faqe shfaq përmbajtje, por PDF-ja nuk ka tekst për të. Mund të jetë një skanim, ose teksti i saj mund të jetë vizatuar si forma."
+msgid "This page shows content, but the PDF holds no text for it. It may be a scan, or a PDF made for printing whose text became shapes or images."
+msgstr "Kjo faqe shfaq përmbajtje, por PDF-ja nuk ka tekst për të. Mund të jetë një skanim, ose një PDF i bërë për shtyp, teksti i të cilit u kthye në forma ose imazhe."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Kjo faqe u ndryshua pasi filluat redaktimin, prandaj disa vlera tani nuk përputhen. Ndryshimet tuaja nuk janë ruajtur."

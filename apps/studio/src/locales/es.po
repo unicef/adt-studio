@@ -846,6 +846,9 @@ msgstr "{numPages, plural, one {# página} other {# páginas}}"
 msgid "{off, plural, one {# layer is off by default and was not extracted.} other {# layers are off by default and were not extracted.}}"
 msgstr "{off, plural, one {# capa está desactivada de forma predeterminada y no se extrajo.} other {# capas están desactivadas de forma predeterminada y no se extrajeron.}}"
 
+msgid "{off, plural, one {If it holds content you need, such as another language, get a PDF exported with that layer turned on.} other {If they hold content you need, such as another language, get a PDF exported with those layers turned on.}}"
+msgstr "{off, plural, one {Si contiene contenido que necesitas, como otro idioma, consigue un PDF exportado con esa capa activada.} other {Si contienen contenido que necesitas, como otro idioma, consigue un PDF exportado con esas capas activadas.}}"
+
 msgid "{pageCount, plural, one {# page · read} other {# pages · read}}"
 msgstr "{pageCount, plural, one {# página · leída} other {# páginas · leídas}}"
 
@@ -2311,6 +2314,9 @@ msgstr "Todos los idiomas"
 
 msgid "All of them can be edited in Studio’s activity editor"
 msgstr "Todas se pueden editar en el editor de actividades de Studio"
+
+msgid "All of them were extracted."
+msgstr "Se extrajeron todas."
 
 msgid "All pages"
 msgstr "Todas las páginas"
@@ -7667,9 +7673,6 @@ msgstr "Iniciar la aplicación con"
 
 msgid "Layered artwork"
 msgstr "Ilustraciones en capas"
-
-msgid "Layers can hold other language versions or print-only content."
-msgstr "Las capas pueden contener versiones en otros idiomas o contenido solo para impresión."
 
 msgid "Layout"
 msgstr "Diseño"
@@ -14977,8 +14980,8 @@ msgstr "Estas páginas no tienen capa de texto incrustado, pero el paso de Secci
 msgid "These pages have very many drawing shapes or images. Their figures may be extracted slowly or incompletely."
 msgstr "Estas páginas tienen muchísimas formas de dibujo o imágenes. Sus figuras pueden extraerse lentamente o de forma incompleta."
 
-msgid "These pages show content, but the PDF holds no text for it. They may be scans, or their text may be drawn as shapes."
-msgstr "Estas páginas muestran contenido, pero el PDF no contiene texto para ellas. Pueden ser escaneos, o su texto puede estar dibujado como formas."
+msgid "These pages show content, but the PDF holds no text for them. They may be scans, or a PDF made for printing whose text became shapes or images."
+msgstr "Estas páginas muestran contenido, pero el PDF no contiene texto para ellas. Pueden ser escaneos, o un PDF hecho para imprenta cuyo texto se convirtió en formas o imágenes."
 
 msgid "These pages were extracted one at a time. If an illustration runs across two facing pages, merge those pairs so they're kept together."
 msgstr "Estas páginas fueron extraídas una a la vez. Si una ilustración abarca dos páginas enfrentadas, fusiona esos pares para que se mantengan juntos."
@@ -15300,8 +15303,8 @@ msgstr "Esta página está en blanco."
 msgid "This page is unavailable in the imported archive."
 msgstr "Esta página no está disponible en el archivo importado."
 
-msgid "This page shows content, but the PDF holds no text for it. It may be a scan, or its text may be drawn as shapes."
-msgstr "Esta página muestra contenido, pero el PDF no contiene texto para ella. Puede ser un escaneo, o su texto puede estar dibujado como formas."
+msgid "This page shows content, but the PDF holds no text for it. It may be a scan, or a PDF made for printing whose text became shapes or images."
+msgstr "Esta página muestra contenido, pero el PDF no contiene texto para ella. Puede ser un escaneo, o un PDF hecho para imprenta cuyo texto se convirtió en formas o imágenes."
 
 msgid "This page was changed after you started editing, so some values are now out of sync. Your changes have not been saved."
 msgstr "Esta página cambió después de que empezaras a editarla, por lo que algunos valores ya no coinciden. Tus cambios no se han guardado."
