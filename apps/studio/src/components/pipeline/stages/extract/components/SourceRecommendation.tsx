@@ -86,7 +86,9 @@ export function SourceRecommendation({
   if (!text) return null
 
   if (text.type === "action") {
-    const firstPage = finding.evidence[0]?.pageId ?? finding.pageIds[0]
+    // The row shows a button for every page the finding lists; a second one for the first page
+    // would repeat it. Only a finding that lists no page opens the page of its evidence.
+    const firstPage = finding.pageIds.length === 0 ? finding.evidence[0]?.pageId : undefined
     const page = firstPage ? pageLabel(firstPage) : ""
     return (
       <div data-source-recommendation className="mt-3 text-xs text-foreground">

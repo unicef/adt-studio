@@ -168,20 +168,21 @@ describe("SourceQualityPanel", () => {
 
     fireEvent.click(within(row("spreads-unmarked")).getByRole("button", { name: "Go to the spread review" }))
     expect(onShowSpreads).toHaveBeenCalledTimes(1)
-    // The page of the first evidence, not the first page listed.
-    fireEvent.click(within(row("raster-overlay-split")).getByRole("button", { name: "Open Page 12" }))
+    // The row's page buttons lead to the figures: the advice adds no second button for one of them.
+    expect(within(row("raster-overlay-split")).getAllByRole("button").map((button) => button.textContent)).toEqual(["Page 4", "Page 12"])
+    fireEvent.click(within(row("raster-overlay-split")).getByRole("button", { name: "Page 12" }))
     expect(onOpenPage).toHaveBeenCalledWith("pg012")
     expect(within(row("text-layer-empty")).queryAllByRole("button")).toEqual([])
     expect(state.queueRun).not.toHaveBeenCalled()
     expect(state.reassess.mutate).not.toHaveBeenCalled()
     cleanup()
 
-    // Without evidence, the first page the finding lists.
+    // A finding that lists no page has no page buttons: the advice opens the page of its first evidence.
     const bare = show(read(assessment([
-      finding("raster-overlay-split", { pageIds: ["pg005", "pg012"], recommendation: { type: "action", action: "figure-cleanup" } }),
+      finding("raster-overlay-split", { evidence: [{ pageId: "pg012", imageId: "pg012_im001" }], recommendation: { type: "action", action: "figure-cleanup" } }),
     ])))
-    fireEvent.click(within(bare.row("raster-overlay-split")).getByRole("button", { name: "Open Page 5" }))
-    expect(onOpenPage).toHaveBeenLastCalledWith("pg005")
+    fireEvent.click(within(bare.row("raster-overlay-split")).getByRole("button", { name: "Open Page 12" }))
+    expect(onOpenPage).toHaveBeenLastCalledWith("pg012")
   })
 
   describe("the severity cards", () => {
@@ -315,13 +316,14 @@ describe("SourceQualityPanel", () => {
       ])
     })
 
-    it("a figure-cleanup group opens the first page of the group", () => {
+    it("a figure-cleanup group has one button per page and no second one for its first page", () => {
       const cleanup_ = { type: "action", action: "figure-cleanup" } as const
       const { row } = show(read(assessment([
         split(2, { recommendation: cleanup_, evidence: [{ pageId: "pg002", imageId: "pg002_im001" }] }),
         split(3, { recommendation: cleanup_, evidence: [{ pageId: "pg003", imageId: "pg003_im001" }] }),
       ], { pages } as never)))
-      fireEvent.click(within(row("raster-overlay-split")).getByRole("button", { name: "Open Page 2" }))
+      expect(within(row("raster-overlay-split")).getAllByRole("button").map((button) => button.textContent)).toEqual(["Page 2", "Page 3"])
+      fireEvent.click(within(row("raster-overlay-split")).getByRole("button", { name: "Page 2" }))
       expect(onOpenPage).toHaveBeenCalledWith("pg002")
     })
   })

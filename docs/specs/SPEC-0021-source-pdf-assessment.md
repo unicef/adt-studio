@@ -1391,8 +1391,10 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
 
   The panel never
   starts a run. Actions link where a target exists:
-  `mark-spreads` scrolls to `SpreadReview`; `figure-cleanup` opens the page detail of the
-  first evidence page (SPEC-0020's entry point); `get-text-pdf`, `trim-page-range` and
+  `mark-spreads` scrolls to `SpreadReview`; `figure-cleanup` reaches the page detail
+  (SPEC-0020's entry point) through the row's page buttons, and adds its own "Open <page>"
+  for the first evidence page only when the finding lists no page (a second button for a
+  page the row already shows read as a duplicate in the 2026-12-14 manual test); `get-text-pdf`, `trim-page-range` and
   `normalise-pages` are text only. Nothing is applied automatically.
 - `SummaryCard`, `SeverityLabel` and `FindingPageLinks` are lifted out of
   `components/validation/AccessibilityValidationTabs.tsx:35-186` into
