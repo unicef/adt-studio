@@ -33,7 +33,7 @@ const scales = option("scales", "1.25,1.5,1.75,2").split(",").map(Number)
 const limit = Number(option("limit", "0"))
 const jsonOut = option("json", null)
 
-/** The layout rules of SPEC-0028 §Design 4, as the prototype applies them. */
+/** Generic layout rules for wider text (#1212). Not part of SPEC-0028: measured to size a possible follow-up. */
 const LAYOUT_RULES = `
 html[data-text-size] #content fieldset { min-width: 0; }
 html[data-text-size] #content :where(.flex, .inline-flex, .grid) > * { min-width: 0; overflow-wrap: break-word; }
