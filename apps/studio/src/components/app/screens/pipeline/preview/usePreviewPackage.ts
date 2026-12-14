@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
-import { api } from "@/api/client"
-import { useBookTasks } from "@/hooks/use-book-tasks"
+import { api, apiErrorCode } from "@/api/client"
+import { bookTasksKey, useBookTasks } from "@/hooks/use-book-tasks"
 import { usePackageAdtStatus } from "@/hooks/use-books"
 
 export type PreviewPackageStatus = "packaging" | "ready" | "error"
@@ -13,6 +13,10 @@ export interface PreviewPackage {
   error: string | null
   repackage: () => void
 }
+
+/** How long and how often the preview waits for another task to release the book (BOOK_BUSY). */
+export const BUSY_RETRY_MS = 1_500
+export const BUSY_RETRY_LIMIT = 40
 
 function readPackageVersion(result: unknown): string | null {
   if (typeof result !== "object" || result === null) return null
@@ -29,11 +33,13 @@ function readPackageVersion(result: unknown): string | null {
 export function usePreviewPackage(label: string, enabled: boolean): PreviewPackage {
   const { t } = useLingui()
   const queryClient = useQueryClient()
-  const { getTask } = useBookTasks(label)
+  const { getTask, runningTasks } = useBookTasks(label)
   const [version, setVersion] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [taskId, setTaskId] = useState<string | null>(null)
   const [pendingVersion, setPendingVersion] = useState<string | null>(null)
+  // Attempts made while another task (Storyboard's own packaging, a run) holds the book.
+  const [busyAttempts, setBusyAttempts] = useState(0)
 
   const { data: packageStatus } = usePackageAdtStatus(label, {
     refetchInterval: pendingVersion && !version ? 1_000 : false,
@@ -52,26 +58,58 @@ export function usePreviewPackage(label: string, enabled: boolean): PreviewPacka
     [queryClient, label],
   )
 
+  const request = useCallback(
+    (attempt: number) => {
+      void (async () => {
+        try {
+          const result = await api.packageAdt(label)
+          setBusyAttempts(0)
+          const fallback = String(Date.now())
+          if (result.taskId) {
+            setTaskId(result.taskId)
+            setPendingVersion(result.version ?? null)
+          } else {
+            await settle(result.version ?? fallback)
+          }
+        } catch (e) {
+          // Another task holds the book (Storyboard packages it after a build): keep the building
+          // state, follow that task if it is a packaging, else ask again shortly.
+          if (apiErrorCode(e) === "BOOK_BUSY" && attempt < BUSY_RETRY_LIMIT) {
+            void queryClient.invalidateQueries({ queryKey: bookTasksKey(label) })
+            setBusyAttempts(attempt + 1)
+            return
+          }
+          setBusyAttempts(0)
+          setError(e instanceof Error ? e.message : t`Packaging failed`)
+        }
+      })()
+    },
+    [label, settle, t, queryClient],
+  )
+
   const repackage = useCallback(() => {
     setVersion(null)
     setError(null)
     setTaskId(null)
     setPendingVersion(null)
-    void (async () => {
-      try {
-        const result = await api.packageAdt(label)
-        const fallback = String(Date.now())
-        if (result.taskId) {
-          setTaskId(result.taskId)
-          setPendingVersion(result.version ?? null)
-        } else {
-          await settle(result.version ?? fallback)
-        }
-      } catch (e) {
-        setError(e instanceof Error ? e.message : t`Packaging failed`)
-      }
-    })()
-  }, [label, settle, t])
+    setBusyAttempts(0)
+    request(0)
+  }, [request])
+
+  const packagingRunning = runningTasks.some((task) => task.kind === "package-adt")
+  const [waits, setWaits] = useState(0)
+  useEffect(() => {
+    if (busyAttempts === 0) return
+    // A packaging already running (Storyboard's): wait for it, then ask again — that answer
+    // comes from its fresh build. Waiting on it doesn't use up the attempts.
+    const timer = setTimeout(() => {
+      if (packagingRunning) {
+        void queryClient.invalidateQueries({ queryKey: bookTasksKey(label) })
+        setWaits((n) => n + 1)
+      } else request(busyAttempts)
+    }, BUSY_RETRY_MS)
+    return () => clearTimeout(timer)
+  }, [busyAttempts, packagingRunning, waits, request, queryClient, label])
 
   const startedRef = useRef(false)
   useEffect(() => {
