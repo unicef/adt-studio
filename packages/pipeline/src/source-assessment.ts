@@ -66,6 +66,8 @@ export const SOURCE_THRESHOLDS = {
   overlayInsideShare: 0.8,
   /** An overlay has at most this share of the area of the raster it lies on. */
   overlayMaxAreaShare: 0.5,
+  /** A body thinner than this many points is a strip (a print colour bar or gradient band), and no picture is split on it. */
+  overlayMinBodyPoints: 20,
   /** Edges at most this many points apart abut. */
   tileGapPoints: 1,
   /** Two rasters within this share of each other's pixels per inch have one resolution. */
@@ -697,6 +699,8 @@ const rasterOverlaySplit = pairwiseRule("raster-overlay-split", (page) => {
   for (const body of rasters) {
     // A raster that covers the page is a plate: whole-page-figure reports it.
     if (pageArea > 0 && clippedArea(body.bounds, page) / pageArea >= SOURCE_THRESHOLDS.wholePageRasterShare) continue
+    // A strip (a print colour bar or gradient band) is decoration: what lies inside it is more decoration.
+    if (Math.min(body.bounds.width, body.bounds.height) < SOURCE_THRESHOLDS.overlayMinBodyPoints) continue
     for (const overlay of rasters) {
       if (overlay === body) continue
       if (area(overlay.bounds) > SOURCE_THRESHOLDS.overlayMaxAreaShare * area(body.bounds)) continue
