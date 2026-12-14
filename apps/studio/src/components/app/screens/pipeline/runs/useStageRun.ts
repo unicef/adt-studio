@@ -3,6 +3,7 @@ import { PIPELINE, STAGE_BY_NAME, type StageName } from "@adt/types"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
 import { useBookRun } from "@/hooks/use-book-run"
 import { usePages } from "@/hooks/use-pages"
+import { useConsentedQueueRun } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
 
 export interface StageRun {
   run: () => void
@@ -28,7 +29,8 @@ export interface StageRun {
 export function useStageRun(label: string, slug: string): StageRun {
   const { apiKey } = useApiKey()
   const hasProvider = useBookStructuredTextAvailability(label)
-  const { queueRun, stageState } = useBookRun()
+  const { stageState } = useBookRun()
+  const queueRun = useConsentedQueueRun()
   const { isLoading: pagesLoading } = usePages(label)
 
   const def = STAGE_BY_NAME[slug as StageName] as (typeof PIPELINE)[number] | undefined
@@ -40,7 +42,7 @@ export function useStageRun(label: string, slug: string): StageRun {
 
   const run = useCallback(() => {
     if (!canRun || !def) return
-    queueRun({ fromStage: def.name, toStage: def.name, apiKey })
+    void queueRun({ fromStage: def.name, toStage: def.name, apiKey })
   }, [canRun, def, queueRun, apiKey])
 
   return { run, canRun, hasProvider, isRunning, isRunnable }

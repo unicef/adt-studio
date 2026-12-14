@@ -18048,8 +18048,11 @@ msgstr "Re-run {0}?"
 msgid "Re-run {name}"
 msgstr "Re-run {name}"
 
-msgid "Re-run {name} — {resetCount, plural, one {# completed stage will be reset} other {# completed stages will be reset}}"
-msgstr "Re-run {name} — {resetCount, plural, one {# completed stage will be reset} other {# completed stages will be reset}}"
+msgid "Re-run {name} — {othersNote}"
+msgstr "Re-run {name} — {othersNote}"
+
+#~ msgid "Re-run {name} — {resetCount, plural, one {# completed stage will be reset} other {# completed stages will be reset}}"
+#~ msgstr "Re-run {name} — {resetCount, plural, one {# completed stage will be reset} other {# completed stages will be reset}}"
 
 msgid "Re-run {name}?"
 msgstr "Re-run {name}?"
@@ -23292,11 +23295,11 @@ msgstr "The comments people left are kept. You can resume sharing later on this 
 msgid "The community of living organisms in a place and the way they interact with each other and their environment."
 msgstr "The community of living organisms in a place and the way they interact with each other and their environment."
 
-msgid "The completed stages below will be reset and need to run again before final outputs are available."
-msgstr "The completed stages below will be reset and need to run again before final outputs are available."
+#~ msgid "The completed stages below will be reset and need to run again before final outputs are available."
+#~ msgstr "The completed stages below will be reset and need to run again before final outputs are available."
 
-msgid "The completed stages below will be reset and need to run again so they use the new language. Your page sections are kept."
-msgstr "The completed stages below will be reset and need to run again so they use the new language. Your page sections are kept."
+#~ msgid "The completed stages below will be reset and need to run again so they use the new language. Your page sections are kept."
+#~ msgstr "The completed stages below will be reset and need to run again so they use the new language. Your page sections are kept."
 
 msgid "The connection to Cloudflare dropped or timed out. Check your internet, then try again — anything already set up is kept."
 msgstr "The connection to Cloudflare dropped or timed out. Check your internet, then try again — anything already set up is kept."
@@ -25220,8 +25223,11 @@ msgstr "Try"
 msgid "Try {name} again"
 msgstr "Try {name} again"
 
-msgid "Try {name} again — {resetCount, plural, one {# completed stage will be reset} other {# completed stages will be reset}}"
-msgstr "Try {name} again — {resetCount, plural, one {# completed stage will be reset} other {# completed stages will be reset}}"
+msgid "Try {name} again — {othersNote}"
+msgstr "Try {name} again — {othersNote}"
+
+#~ msgid "Try {name} again — {resetCount, plural, one {# completed stage will be reset} other {# completed stages will be reset}}"
+#~ msgstr "Try {name} again — {resetCount, plural, one {# completed stage will be reset} other {# completed stages will be reset}}"
 
 msgid "Try {name} again?"
 msgstr "Try {name} again?"

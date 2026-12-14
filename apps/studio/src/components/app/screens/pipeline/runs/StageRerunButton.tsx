@@ -1,7 +1,6 @@
 import { useId } from "react"
 import { Loader2, RotateCcw, X } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { plural } from "@lingui/core/macro"
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { NO_DRAG_REGION } from "@/constants"
 import { cn } from "@/lib/utils"
@@ -105,20 +104,15 @@ export function StageRerunButton({ slug, rerun, variant = "header", tone = "crit
   }
 
   const resetCount = rerun.downstreamToReset.length
+  const othersNote = t`Other stages may need attention`
   const retry = rerun.hasError === true
   const action = retry ? t`Try ${name} again` : t`Re-run ${name}`
   const title = !rerun.canRun
     ? (rerun.disabledReason ?? action)
     : resetCount > 0
       ? retry
-        ? t`Try ${name} again — ${plural(resetCount, {
-            one: "# completed stage will be reset",
-            other: "# completed stages will be reset",
-          })}`
-        : t`Re-run ${name} — ${plural(resetCount, {
-            one: "# completed stage will be reset",
-            other: "# completed stages will be reset",
-          })}`
+        ? t`Try ${name} again — ${othersNote}`
+        : t`Re-run ${name} — ${othersNote}`
       : action
 
   const blockedReason = !rerun.canRun ? (rerun.disabledReason ?? null) : null

@@ -18,11 +18,11 @@ import {
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { useStageStatus } from "@/hooks/use-stage-status"
-import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey } from "@/hooks/use-api-key"
 import { usePersistConfig } from "@/hooks/use-persist-config"
 import { useComposeBookContext } from "@/hooks/use-compose-book-context"
 import type { GradeLevelKey } from "@/components/pipeline/stages/captions/components/CaptionsPreview"
+import { useConsentedQueueRun } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
 
 const GRADE_LEVEL_HINTS: Record<GradeLevelKey, MessageDescriptor> = {
   early: msg`Short, simple sentences for kindergarten through 5th grade.`,
@@ -35,7 +35,7 @@ export function CaptionsLanding({ bookLabel, beforeRun }: { bookLabel: string; b
   const { data: activeConfigData } = useActiveConfig(bookLabel)
   const persist = usePersistConfig(bookLabel)
   const { apiKey } = useApiKey()
-  const { queueRun } = useBookRun()
+  const queueRun = useConsentedQueueRun()
   const status = useStageStatus("captions")
   const storyboardStatus = useStageStatus("storyboard")
   const storyboardReady = storyboardStatus.isCompleted
@@ -78,7 +78,7 @@ export function CaptionsLanding({ bookLabel, beforeRun }: { bookLabel: string; b
 
   const handleRun = () => {
     if (gate.blocked || status.isRunning) return
-    queueRun({ fromStage: "captions", toStage: "captions", apiKey })
+    void queueRun({ fromStage: "captions", toStage: "captions", apiKey })
   }
 
   const gradeOptions = useMemo(

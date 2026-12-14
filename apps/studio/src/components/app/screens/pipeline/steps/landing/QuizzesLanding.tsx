@@ -21,12 +21,12 @@ import {
 import { useActiveConfig } from "@/hooks/use-debug"
 import { useBookConfig } from "@/hooks/use-book-config"
 import { useStageStatus } from "@/hooks/use-stage-status"
-import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey } from "@/hooks/use-api-key"
 import { usePersistConfig } from "@/hooks/use-persist-config"
 import { QuizzesNrCanvas } from "./nr-canvas/stages/Quizzes"
 import { useKeptSections } from "./book-canvas/useKeptSections"
 import { AddQuizDialog } from "@/components/pipeline/stages/quizzes/AddQuizDialog"
+import { useConsentedQueueRun } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
 
 const DEFAULT_PAGES_PER_QUIZ = 3
 
@@ -40,7 +40,7 @@ export function QuizzesLanding({ bookLabel, beforeRun }: { bookLabel: string; be
   const { data: bookConfigData } = useBookConfig(bookLabel)
   const persist = usePersistConfig(bookLabel)
   const { apiKey } = useApiKey()
-  const { queueRun } = useBookRun()
+  const queueRun = useConsentedQueueRun()
   const status = useStageStatus("quizzes")
   const storyboardStatus = useStageStatus("storyboard")
   const storyboardReady = storyboardStatus.isCompleted
@@ -123,7 +123,7 @@ export function QuizzesLanding({ bookLabel, beforeRun }: { bookLabel: string; be
       setShowAddQuiz(true)
       return
     }
-    queueRun({ fromStage: "quizzes", toStage: "quizzes", apiKey })
+    void queueRun({ fromStage: "quizzes", toStage: "quizzes", apiKey })
   }
 
   const disabledReason = gate.disabledReason ?? (status.isRunning ? (

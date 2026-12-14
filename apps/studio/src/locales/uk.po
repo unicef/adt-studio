@@ -18049,8 +18049,11 @@ msgstr ""
 msgid "Re-run {name}"
 msgstr ""
 
-msgid "Re-run {name} — {resetCount, plural, one {# completed stage will be reset} other {# completed stages will be reset}}"
+msgid "Re-run {name} — {othersNote}"
 msgstr ""
+
+#~ msgid "Re-run {name} — {resetCount, plural, one {# completed stage will be reset} other {# completed stages will be reset}}"
+#~ msgstr ""
 
 msgid "Re-run {name}?"
 msgstr ""
@@ -23293,11 +23296,11 @@ msgstr "Коментарі, які залишили читачі, збережу
 msgid "The community of living organisms in a place and the way they interact with each other and their environment."
 msgstr "Спільнота живих організмів у певному місці та те, як вони взаємодіють між собою і з довкіллям."
 
-msgid "The completed stages below will be reset and need to run again before final outputs are available."
-msgstr ""
+#~ msgid "The completed stages below will be reset and need to run again before final outputs are available."
+#~ msgstr ""
 
-msgid "The completed stages below will be reset and need to run again so they use the new language. Your page sections are kept."
-msgstr ""
+#~ msgid "The completed stages below will be reset and need to run again so they use the new language. Your page sections are kept."
+#~ msgstr ""
 
 msgid "The connection to Cloudflare dropped or timed out. Check your internet, then try again — anything already set up is kept."
 msgstr "З'єднання з Cloudflare розірвалося або час очікування минув. Перевірте підключення до інтернету та спробуйте ще раз — усе, що вже налаштовано, збережено."
@@ -25221,8 +25224,11 @@ msgstr ""
 msgid "Try {name} again"
 msgstr ""
 
-msgid "Try {name} again — {resetCount, plural, one {# completed stage will be reset} other {# completed stages will be reset}}"
+msgid "Try {name} again — {othersNote}"
 msgstr ""
+
+#~ msgid "Try {name} again — {resetCount, plural, one {# completed stage will be reset} other {# completed stages will be reset}}"
+#~ msgstr ""
 
 msgid "Try {name} again?"
 msgstr ""

@@ -14,13 +14,13 @@ import { usePages } from "@/hooks/use-pages"
 import { useSplitStatus } from "@/hooks/use-parts"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { useStageStatus } from "@/hooks/use-stage-status"
-import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey } from "@/hooks/use-api-key"
 import { usePersistConfig } from "@/hooks/use-persist-config"
 import { SectioningModeVisual } from "@/components/pipeline/stages/sectioning/components/SectioningModeVisual"
 import { resolveSectioningStartStage } from "@/components/pipeline/stages/sectioning/SectioningLandingPage.helpers"
 import { SectioningLandingCanvas } from "../sectioning/SectioningLandingCanvas"
 import { SectioningNrCanvas } from "./nr-canvas/stages/Sectioning"
+import { useConsentedQueueRun } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
 
 type SectioningModeKey = "dynamic" | "page"
 
@@ -32,7 +32,7 @@ export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string;
   const { data: activeConfigData } = useActiveConfig(bookLabel)
   const persist = usePersistConfig(bookLabel)
   const { apiKey } = useApiKey()
-  const { queueRun } = useBookRun()
+  const queueRun = useConsentedQueueRun()
   const status = useStageStatus("sectioning")
   const gate = useLandingRunGate(bookLabel, "sectioning")
   const extractStatus = useStageStatus("extract")
@@ -89,7 +89,7 @@ export function SectioningLanding({ bookLabel, beforeRun }: { bookLabel: string;
   const handleRun = () => {
     if (gate.blocked || status.isRunning || resolvingStoredState) return
     const fromStage = resolveSectioningStartStage(extractCovered, hasAssembledPages)
-    queueRun({ fromStage, toStage: "sectioning", apiKey })
+    void queueRun({ fromStage, toStage: "sectioning", apiKey })
   }
 
   const modeOptions = useMemo(

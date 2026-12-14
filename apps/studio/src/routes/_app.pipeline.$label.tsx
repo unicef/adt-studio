@@ -11,6 +11,7 @@ import { PipelineBootSkeleton } from "@/components/app/ui/BootSkeleton"
 import { APP_PATHS } from "@/components/app/nav"
 import { PipelineChrome } from "@/components/app/screens/pipeline/chrome/PipelineChrome"
 import { useWarmCanvasPage } from "@/components/app/screens/pipeline/canvas/warmCanvasPage"
+import { ProtectedRunConsentProvider } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
 
 export const Route = createFileRoute("/_app/pipeline/$label")({
   beforeLoad: async ({ context, params }) => {
@@ -53,11 +54,13 @@ function PipelineLayout() {
 
   return (
     <BookRunProvider value={bookRun}>
-      <PipelineDebugDock label={label} isRunning={bookRun.isRunning}>
-        <PipelineChrome label={label}>
-          <Outlet />
-        </PipelineChrome>
-      </PipelineDebugDock>
+      <ProtectedRunConsentProvider key={label} label={label}>
+        <PipelineDebugDock label={label} isRunning={bookRun.isRunning}>
+          <PipelineChrome label={label}>
+            <Outlet />
+          </PipelineChrome>
+        </PipelineDebugDock>
+      </ProtectedRunConsentProvider>
       <PageErrorDecisionDialog />
     </BookRunProvider>
   )

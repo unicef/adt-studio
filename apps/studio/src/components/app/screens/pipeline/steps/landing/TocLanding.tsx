@@ -13,20 +13,20 @@ import { SettingExplainer } from "./ui/SettingExplainer"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { useStageStatus } from "@/hooks/use-stage-status"
-import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey } from "@/hooks/use-api-key"
 import { usePersistConfig } from "@/hooks/use-persist-config"
 import { prefersReducedMotion } from "@/lib/utils"
 import type { TocModeKey } from "@/components/pipeline/stages/toc/components/TocPreview"
 import { TocNrCanvas } from "./nr-canvas/stages/Toc"
 import { TocModeVisual } from "@/components/pipeline/stages/toc/components/TocModeVisual"
+import { useConsentedQueueRun } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
 
 export function TocLanding({ bookLabel, beforeRun }: { bookLabel: string; beforeRun?: ReactNode }) {
   const { t } = useLingui()
   const { data: activeConfigData } = useActiveConfig(bookLabel)
   const persist = usePersistConfig(bookLabel)
   const { apiKey } = useApiKey()
-  const { queueRun } = useBookRun()
+  const queueRun = useConsentedQueueRun()
   const status = useStageStatus("toc")
   const storyboardStatus = useStageStatus("storyboard")
   const storyboardReady = storyboardStatus.isCompleted
@@ -62,7 +62,7 @@ export function TocLanding({ bookLabel, beforeRun }: { bookLabel: string; before
 
   const handleRun = () => {
     if (gate.blocked || status.isRunning) return
-    queueRun({ fromStage: "toc", toStage: "toc", apiKey })
+    void queueRun({ fromStage: "toc", toStage: "toc", apiKey })
   }
 
   const modeOptions = useMemo(

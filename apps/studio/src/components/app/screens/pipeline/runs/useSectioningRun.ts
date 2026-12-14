@@ -4,6 +4,7 @@ import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-ke
 import { useBookRun } from "@/hooks/use-book-run"
 import { usePages } from "@/hooks/use-pages"
 import { useSplitStatus } from "@/hooks/use-parts"
+import { useConsentedQueueRun } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
 
 export interface SectioningRun {
   run: () => void
@@ -16,7 +17,8 @@ export interface SectioningRun {
 export function useSectioningRun(label: string): SectioningRun {
   const { apiKey } = useApiKey()
   const hasProvider = useBookStructuredTextAvailability(label)
-  const { queueRun, stageState } = useBookRun()
+  const { stageState } = useBookRun()
+  const queueRun = useConsentedQueueRun()
   const { data: pages, isLoading: pagesLoading } = usePages(label)
   const { data: splitStatus, isLoading: splitStatusLoading } = useSplitStatus(label)
 
@@ -34,7 +36,7 @@ export function useSectioningRun(label: string): SectioningRun {
 
   const run = useCallback(() => {
     if (!canRun) return
-    queueRun({
+    void queueRun({
       fromStage: resolveSectioningStartStage(extractCovered, hasAssembledPages),
       toStage: "sectioning",
       apiKey,

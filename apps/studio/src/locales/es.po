@@ -18048,8 +18048,11 @@ msgstr "¿Volver a ejecutar {0}?"
 msgid "Re-run {name}"
 msgstr "Reejecutar {name}"
 
-msgid "Re-run {name} — {resetCount, plural, one {# completed stage will be reset} other {# completed stages will be reset}}"
-msgstr "Reejecutar {name} — {resetCount, plural, one {se restablecerá # etapa completada} other {se restablecerán # etapas completadas}}"
+msgid "Re-run {name} — {othersNote}"
+msgstr "Reejecutar {name} — {othersNote}"
+
+#~ msgid "Re-run {name} — {resetCount, plural, one {# completed stage will be reset} other {# completed stages will be reset}}"
+#~ msgstr "Reejecutar {name} — {resetCount, plural, one {se restablecerá # etapa completada} other {se restablecerán # etapas completadas}}"
 
 msgid "Re-run {name}?"
 msgstr "¿Reejecutar {name}?"
@@ -23292,11 +23295,11 @@ msgstr "Los comentarios que dejó la gente se conservan. Puedes reanudar el comp
 msgid "The community of living organisms in a place and the way they interact with each other and their environment."
 msgstr "La comunidad de organismos vivos en un lugar y la forma en que interactúan entre sí y con su entorno."
 
-msgid "The completed stages below will be reset and need to run again before final outputs are available."
-msgstr "Las etapas completadas a continuación se restablecerán y necesitarán ejecutarse de nuevo antes de que los resultados finales estén disponibles."
+#~ msgid "The completed stages below will be reset and need to run again before final outputs are available."
+#~ msgstr "Las etapas completadas a continuación se restablecerán y necesitarán ejecutarse de nuevo antes de que los resultados finales estén disponibles."
 
-msgid "The completed stages below will be reset and need to run again so they use the new language. Your page sections are kept."
-msgstr "Las etapas completadas que se muestran abajo se restablecerán y deberán ejecutarse de nuevo para usar el nuevo idioma. Se conservan tus secciones de página."
+#~ msgid "The completed stages below will be reset and need to run again so they use the new language. Your page sections are kept."
+#~ msgstr "Las etapas completadas que se muestran abajo se restablecerán y deberán ejecutarse de nuevo para usar el nuevo idioma. Se conservan tus secciones de página."
 
 msgid "The connection to Cloudflare dropped or timed out. Check your internet, then try again — anything already set up is kept."
 msgstr "La conexión con Cloudflare se cortó o tardó demasiado. Revisa tu conexión a internet y vuelve a intentarlo; lo que ya está configurado se conserva."
@@ -25220,8 +25223,11 @@ msgstr "Probar"
 msgid "Try {name} again"
 msgstr "Reintentar {name}"
 
-msgid "Try {name} again — {resetCount, plural, one {# completed stage will be reset} other {# completed stages will be reset}}"
-msgstr ""
+msgid "Try {name} again — {othersNote}"
+msgstr "Reintentar {name} — {othersNote}"
+
+#~ msgid "Try {name} again — {resetCount, plural, one {# completed stage will be reset} other {# completed stages will be reset}}"
+#~ msgstr ""
 
 msgid "Try {name} again?"
 msgstr ""

@@ -20,10 +20,10 @@ import { StoryboardLandingCanvas } from "@/components/app/screens/pipeline/canva
 import { StoryboardNrCanvas } from "./nr-canvas/stages/Storyboard"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
-import { useBookRun } from "@/hooks/use-book-run"
 import { usePersistConfig } from "@/hooks/use-persist-config"
 import { useStageStatus } from "@/hooks/use-stage-status"
 import { listDefaultRenderStrategies, normalizeDefaultRenderStrategy } from "@/lib/render-strategy"
+import { useConsentedQueueRun } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
 
 export function StoryboardLanding({ bookLabel }: { bookLabel: string }) {
   const { t, i18n } = useLingui()
@@ -32,7 +32,7 @@ export function StoryboardLanding({ bookLabel }: { bookLabel: string }) {
   const persist = usePersistConfig(bookLabel)
   const { apiKey } = useApiKey()
   const hasProvider = useBookStructuredTextAvailability(bookLabel)
-  const { queueRun } = useBookRun()
+  const queueRun = useConsentedQueueRun()
   const status = useStageStatus("storyboard")
   const sectioningStatus = useStageStatus("sectioning")
   const extractStatus = useStageStatus("extract")
@@ -69,7 +69,7 @@ export function StoryboardLanding({ bookLabel }: { bookLabel: string }) {
   const handleRun = () => {
     if (!hasProvider || status.isRunning) return
     const fromStage = !extractCovered ? "extract" : !sectioningCovered ? "sectioning" : "storyboard"
-    queueRun({ fromStage, toStage: "storyboard", apiKey })
+    void queueRun({ fromStage, toStage: "storyboard", apiKey })
   }
 
   const pageCount = pages.length

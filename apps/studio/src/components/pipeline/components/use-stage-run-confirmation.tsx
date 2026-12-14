@@ -184,5 +184,5 @@ export function useStageRunConfirmation({ bookLabel, stage, available, affectedS
         <label className="flex gap-2"><input type="checkbox" checked={replaceManual} disabled={replacementUnavailable} onChange={event => setReplaceManual(event.target.checked)} /><Trans>Replace these pages and reset their Storyboard</Trans></label>
       </div>)}
   </CascadeResetDialog>
-  return { requestRun, disabledReason, notice, dialog, busy }
+  return { requestRun, disabledReason, notice, dialog, busy, error }
 }

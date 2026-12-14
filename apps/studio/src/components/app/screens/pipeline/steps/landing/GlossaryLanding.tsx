@@ -15,7 +15,6 @@ import {
 } from "./ui/SettingsCard"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { useStageStatus } from "@/hooks/use-stage-status"
-import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey } from "@/hooks/use-api-key"
 import { usePersistConfig } from "@/hooks/use-persist-config"
 import { useComposeBookContext } from "@/hooks/use-compose-book-context"
@@ -23,13 +22,14 @@ import type { AmountKey } from "@/components/pipeline/stages/glossary/components
 import { GlossaryNrCanvas } from "./nr-canvas/stages/Glossary"
 import { AmountRow, AMOUNT_OPTIONS } from "@/components/pipeline/stages/glossary/components/AmountRow"
 import { SeedTermRow } from "@/components/pipeline/stages/glossary/components/SeedTermRow"
+import { useConsentedQueueRun } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
 
 export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; beforeRun?: ReactNode }) {
   const { t, i18n } = useLingui()
   const { data: activeConfigData } = useActiveConfig(bookLabel)
   const persist = usePersistConfig(bookLabel)
   const { apiKey } = useApiKey()
-  const { queueRun } = useBookRun()
+  const queueRun = useConsentedQueueRun()
   const status = useStageStatus("glossary")
   const storyboardStatus = useStageStatus("storyboard")
   const storyboardReady = storyboardStatus.isCompleted
@@ -132,7 +132,7 @@ export function GlossaryLanding({ bookLabel, beforeRun }: { bookLabel: string; b
 
   const handleRun = () => {
     if (gate.blocked || status.isRunning) return
-    queueRun({ fromStage: "glossary", toStage: "glossary", apiKey })
+    void queueRun({ fromStage: "glossary", toStage: "glossary", apiKey })
   }
 
   const highlightTerms = useMemo(() => seedTerms.flatMap((term) => [term.word, ...(term.variations ?? [])]), [seedTerms])

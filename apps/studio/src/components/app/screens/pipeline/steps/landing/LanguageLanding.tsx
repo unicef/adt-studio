@@ -22,7 +22,6 @@ import { Switch } from "@/components/ui/switch"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { useIsFixedLayout } from "@/hooks/use-fixed-layout"
 import { useStageStatus } from "@/hooks/use-stage-status"
-import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey } from "@/hooks/use-api-key"
 import { useBookConfig } from "@/hooks/use-book-config"
 import { usePersistConfig } from "@/hooks/use-persist-config"
@@ -35,6 +34,7 @@ import { SelectImagesDialog } from "@/components/pipeline/stages/languages/compo
 import { ImageTranslationVisual } from "@/components/pipeline/stages/languages/components/ImageTranslationVisual"
 import { useContentFlow, useFlowCopy } from "@/components/app/screens/pipeline/shared/contentFlow"
 import { LanguageNrCanvas } from "./nr-canvas/stages/Language"
+import { useConsentedQueueRun } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
 
 const viewTransitionNameFor = (code: string) => `lang-chip-${code.replace(/[^a-zA-Z0-9_-]/g, "_")}`
 
@@ -47,7 +47,7 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
   const { data: book } = useBook(bookLabel)
   const persist = usePersistConfig(bookLabel)
   const { apiKey } = useApiKey()
-  const { queueRun } = useBookRun()
+  const queueRun = useConsentedQueueRun()
   const status = useStageStatus("translate")
   const storyboardStatus = useStageStatus("storyboard")
   const storyboardReady = storyboardStatus.isCompleted
@@ -186,7 +186,7 @@ export function LanguageLanding({ bookLabel, beforeRun }: { bookLabel: string; b
 
   const handleRun = () => {
     if (gate.blocked || status.isRunning) return
-    queueRun({ fromStage: "translate", toStage: "translate", apiKey })
+    void queueRun({ fromStage: "translate", toStage: "translate", apiKey })
   }
 
   const hasLanguages = outputLanguages.size > 0

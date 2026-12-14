@@ -361,8 +361,8 @@ export function BookInfoSection({ label, book }: { label: string; book: BookDeta
         title={<Trans>Change the book language?</Trans>}
         description={
           <Trans>
-            The completed stages below will be reset and need to run again so they use the new
-            language. Your page sections are kept.
+            Saved content and page sections are kept. Review the affected
+            stages after changing the language. No generation starts automatically.
           </Trans>
         }
         confirmLabel={<Trans>Change language</Trans>}

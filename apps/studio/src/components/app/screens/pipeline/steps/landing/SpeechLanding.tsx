@@ -17,7 +17,6 @@ import {
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { useActiveConfig } from "@/hooks/use-debug"
 import { useStageStatus } from "@/hooks/use-stage-status"
-import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey, useBookStructuredTextAvailability } from "@/hooks/use-api-key"
 import { useBookConfig } from "@/hooks/use-book-config"
 import { usePersistConfig } from "@/hooks/use-persist-config"
@@ -26,6 +25,7 @@ import { useContentFlow, useFlowCopy } from "@/components/app/screens/pipeline/s
 import { usePipelineNavigation } from "@/components/app/screens/pipeline/shared/usePipelineNavigation"
 import { useStageRun } from "@/components/app/screens/pipeline/runs/useStageRun"
 import { useStepPrereq } from "@/components/app/screens/pipeline/runs/useStepPrereq"
+import { useConsentedQueueRun } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
 
 type ProviderKey = "openai" | "azure" | "gemini" | "elevenlabs"
 
@@ -62,7 +62,7 @@ export function SpeechLanding({ bookLabel, beforeRun }: { bookLabel: string; bef
   const hasAi = useBookStructuredTextAvailability(bookLabel)
   const { isRunnable } = useStageRun(bookLabel, "speech")
   const prereq = useStepPrereq(bookLabel, "speech")
-  const { queueRun } = useBookRun()
+  const queueRun = useConsentedQueueRun()
   const status = useStageStatus("speech")
   const translateStatus = useStageStatus("translate")
   const translateReady = translateStatus.isCompleted
@@ -186,7 +186,7 @@ export function SpeechLanding({ bookLabel, beforeRun }: { bookLabel: string; bef
 
   const handleRun = () => {
     if (blocker || status.isRunning) return
-    queueRun({ fromStage: "speech", toStage: "speech", apiKey })
+    void queueRun({ fromStage: "speech", toStage: "speech", apiKey })
   }
 
   const highlightingOptions = useMemo(

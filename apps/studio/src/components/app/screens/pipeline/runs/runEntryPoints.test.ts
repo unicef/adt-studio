@@ -1,0 +1,64 @@
+import { readdirSync, readFileSync, statSync } from "node:fs"
+import { join, relative } from "node:path"
+import { describe, expect, it } from "vitest"
+
+/**
+ * Guards the new pipeline UI's run entry points: every run it starts goes through
+ * `useConsentedQueueRun` (ProtectedRunConsent.tsx), so a run through Sectioning or the
+ * table of contents can never replace manual work without develop's consent step.
+ */
+const SRC = join(__dirname, "../../../../..")
+const NEW_UI = [join(SRC, "components/app"), join(SRC, "routes")]
+const GATE = "components/app/screens/pipeline/runs/ProtectedRunConsent.tsx"
+
+/** Classic run starters the new UI may use, and why each cannot reach Sectioning or Contents. */
+const ALLOWED_CLASSIC_STARTERS: Record<string, string> = {
+  useRunEasyRead: "queues easy-read → easy-read only",
+}
+const CLASSIC_STARTERS = ["useRunEasyRead", "LandingPageShell", "SourceGenerationNotice", "SectioningView", "OutputReview", "ReviewActions"]
+
+function sources(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) return sources(path)
+    return /\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : []
+  })
+}
+
+const files = NEW_UI.flatMap(sources)
+  .filter((path) => !path.includes("/routes/") || /routes\/(_app\.pipeline|books\.)/.test(path) || path.endsWith("_app.tsx"))
+  .map((path) => ({ path: relative(SRC, path), text: readFileSync(path, "utf8") }))
+
+describe("new pipeline run entry points", () => {
+  it("scans the new UI", () => {
+    expect(files.length).toBeGreaterThan(100)
+    expect(files.some((file) => file.path === GATE)).toBe(true)
+  })
+
+  it("takes queueRun from useBookRun only in the consent gate", () => {
+    const direct = files.filter(
+      (file) =>
+        file.path !== GATE &&
+        (/\{[^}]*\bqueueRun\b[^}]*\}\s*=\s*useBookRun\(/.test(file.text) || /useBookRun\(\)\s*\.\s*queueRun\b/.test(file.text)),
+    )
+    expect(direct.map((file) => file.path)).toEqual([])
+  })
+
+  it("never calls api.runStages directly", () => {
+    expect(files.filter((file) => /\bapi\s*\.\s*runStages\s*\(/.test(file.text)).map((file) => file.path)).toEqual([])
+  })
+
+  it("uses no classic run starter that skips the gate", () => {
+    const found = files.flatMap((file) =>
+      CLASSIC_STARTERS.filter((name) => !(name in ALLOWED_CLASSIC_STARTERS) && new RegExp(`import[^;]*\\b${name}\\b`).test(file.text)).map(
+        (name) => `${file.path}: ${name}`,
+      ),
+    )
+    expect(found).toEqual([])
+  })
+
+  it("mounts the consent gate around every pipeline screen", () => {
+    const route = files.find((file) => file.path === "routes/_app.pipeline.$label.tsx")
+    expect(route?.text).toMatch(/<ProtectedRunConsentProvider[\s\S]*<Outlet \/>[\s\S]*<\/ProtectedRunConsentProvider>/)
+  })
+})

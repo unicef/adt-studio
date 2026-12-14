@@ -397,8 +397,7 @@ export function StepLandingShell({
         title={<Trans>Re-run {getStageLabelI18n(stageSlug)}?</Trans>}
         description={
           <Trans>
-            The completed stages below will be reset and need to run again before
-            final outputs are available.
+            Review the affected stages after this change.
           </Trans>
         }
         confirmLabel={rerunLabel}

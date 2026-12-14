@@ -30,6 +30,14 @@ vi.mock("@/hooks/use-book-run", () => ({
   }),
 }))
 
+// The consent gate has its own tests (ProtectedRunConsent.test.tsx); here it passes the run through.
+vi.mock("./ProtectedRunConsent", () => ({
+  useConsentedQueueRun: () => async (options: unknown) => {
+    mocks.queueRun(options)
+    return true
+  },
+}))
+
 const label = "test-book"
 
 function run(slug: string) {

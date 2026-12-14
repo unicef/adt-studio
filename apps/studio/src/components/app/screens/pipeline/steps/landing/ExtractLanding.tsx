@@ -22,13 +22,13 @@ import {
 import { useBookConfig } from "@/hooks/use-book-config"
 import { usePartInfo } from "@/hooks/use-parts"
 import { useStageStatus } from "@/hooks/use-stage-status"
-import { useBookRun } from "@/hooks/use-book-run"
 import { useApiKey } from "@/hooks/use-api-key"
 import { usePersistConfig } from "@/hooks/use-persist-config"
 import { PageGroupingVisual } from "@/components/pipeline/stages/extract/components/PageGroupingVisual"
 import { readFigureExtractionMode } from "../extract/figureMode"
 import { LandingBookCanvas } from "./book-canvas/LandingBookCanvas"
 import { ExtractNrCanvas } from "./nr-canvas/stages/Extract"
+import { useConsentedQueueRun } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
 
 type SpreadModeKey = "single" | "spread"
 
@@ -37,7 +37,7 @@ export function ExtractLanding({ bookLabel, beforeRun }: { bookLabel: string; be
   const { data: bookConfigData } = useBookConfig(bookLabel)
   const persist = usePersistConfig(bookLabel)
   const { apiKey } = useApiKey()
-  const { queueRun } = useBookRun()
+  const queueRun = useConsentedQueueRun()
   const status = useStageStatus("extract")
   const gate = useLandingRunGate(bookLabel, "extract")
   const { data: book } = useBook(bookLabel)
@@ -103,7 +103,7 @@ export function ExtractLanding({ bookLabel, beforeRun }: { bookLabel: string; be
 
   const handleRun = () => {
     if (gate.blocked || status.isRunning) return
-    queueRun({ fromStage: "extract", toStage: "extract", apiKey })
+    void queueRun({ fromStage: "extract", toStage: "extract", apiKey })
   }
 
   return (

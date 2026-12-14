@@ -41,8 +41,7 @@ export function useRerunConfirm(slug: string, rerun: StageRerun): RerunConfirm {
         title={retry ? <Trans>Try {name} again?</Trans> : <Trans>Re-run {name}?</Trans>}
         description={
           <Trans>
-            The completed stages below will be reset and need to run again before
-            final outputs are available.
+            Review the affected stages after this change.
           </Trans>
         }
         confirmLabel={retry ? <Trans>Try again</Trans> : <Trans>Re-run</Trans>}

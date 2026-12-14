@@ -2,6 +2,7 @@ import { useCallback } from "react"
 import { useApiKey } from "@/hooks/use-api-key"
 import { useBookRun } from "@/hooks/use-book-run"
 import { usePages } from "@/hooks/use-pages"
+import { useConsentedQueueRun } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
 
 export type StoryboardStartStage = "extract" | "sectioning" | "storyboard"
 
@@ -24,7 +25,8 @@ export function resolveStoryboardStartStage(
 
 export function useStoryboardRun(label: string): StoryboardRun {
   const { apiKey, hasApiKey } = useApiKey()
-  const { queueRun, stageState } = useBookRun()
+  const { stageState } = useBookRun()
+  const queueRun = useConsentedQueueRun()
   const { data: pages, isLoading: pagesLoading } = usePages(label)
 
   const storyboardState = stageState("storyboard")
@@ -43,7 +45,7 @@ export function useStoryboardRun(label: string): StoryboardRun {
 
   const run = useCallback(() => {
     if (!canRun) return
-    queueRun({
+    void queueRun({
       fromStage: resolveStoryboardStartStage(extractCovered, sectioningCovered),
       toStage: "storyboard",
       apiKey,
