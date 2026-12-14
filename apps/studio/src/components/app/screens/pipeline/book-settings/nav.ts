@@ -17,6 +17,8 @@ export interface BookSettingsSection {
   label: MessageDescriptor
   icon: LucideIcon
   scope: BookSettingsScope
+  /** Shown in the wide column, like Settings → Models (its table needs the width). */
+  wide?: boolean
 }
 
 export interface BookSettingsGroup {
@@ -37,7 +39,7 @@ export const BOOK_SETTINGS_GROUPS: BookSettingsGroup[] = [
         scope: "book",
       },
       { key: "api-keys", label: SETTINGS_TAB_MESSAGE["api-keys"], icon: KeyRound, scope: "book" },
-      { key: "models", label: SETTINGS_TAB_MESSAGE.models, icon: Brain, scope: "book" },
+      { key: "models", label: SETTINGS_TAB_MESSAGE.models, icon: Brain, scope: "book", wide: true },
       { key: "history", label: SETTINGS_TAB_MESSAGE.history, icon: History, scope: "book" },
     ],
   },
@@ -49,3 +51,8 @@ export const BOOK_SETTINGS_SECTIONS: BookSettingsSection[] = BOOK_SETTINGS_GROUP
 
 export const BOOK_SETTINGS_SECTION_BY_KEY: Record<string, BookSettingsSection> =
   Object.fromEntries(BOOK_SETTINGS_SECTIONS.map((section) => [section.key, section]))
+
+/** The content column's width for a section: the same two widths as the app's Settings. */
+export function bookSettingsWidth(section: Pick<BookSettingsSection, "wide"> | undefined): string {
+  return section?.wide ? "max-w-[1240px]" : "max-w-[860px]"
+}
