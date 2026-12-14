@@ -16580,6 +16580,9 @@ msgstr "Lorsqu'activé, les images sélectionnées ci-dessous sont régénérée
 msgid "When enabled, word-level timestamps are calculated automatically during speech generation so the reader can highlight words as they're spoken. When disabled, you can still calculate timestamps manually from the speech view."
 msgstr "Lorsque cette option est activée, les horodatages au niveau du mot sont calculés automatiquement pendant la génération de la voix afin que le lecteur puisse surligner les mots à mesure qu'ils sont prononcés. Lorsqu'elle est désactivée, vous pouvez toujours calculer les horodatages manuellement depuis la vue voix."
 
+msgid "when Extract read the book's language"
+msgstr "lorsque l'extraction a lu la langue du livre"
+
 msgid "When readers leave a comment, it lands here first."
 msgstr "Quand les lecteurs laissent un commentaire, il arrive d’abord ici."
 

@@ -49,6 +49,8 @@ function TriggerLabel({ trigger }: { trigger: SourceAssessment["trigger"] }) {
       return <Trans>when the spreads were applied</Trans>
     case "settings-change":
       return <Trans>when a setting changed</Trans>
+    case "metadata":
+      return <Trans>when Extract read the book&apos;s language</Trans>
     case "reassess":
       return <Trans>on request</Trans>
   }

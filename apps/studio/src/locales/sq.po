@@ -16580,6 +16580,9 @@ msgstr "Kur aktivizohet, imazhet e zgjedhura më poshtë rigjenerohen për çdo 
 msgid "When enabled, word-level timestamps are calculated automatically during speech generation so the reader can highlight words as they're spoken. When disabled, you can still calculate timestamps manually from the speech view."
 msgstr "Kur aktivizohet, afatet kohore në nivel fjale llogariten automatikisht gjatë gjenerimit të të folurit në mënyrë që lexuesi të mund të theksojë fjalët ndërkohë që thuhen. Kur çaktivizohet, mund të llogarisësh afatet kohore manualisht nga pamja e të folurit."
 
+msgid "when Extract read the book's language"
+msgstr "kur nxjerrja lexoi gjuhën e librit"
+
 msgid "When readers leave a comment, it lands here first."
 msgstr "Kur lexuesit lënë një koment, ai vjen së pari këtu."
 

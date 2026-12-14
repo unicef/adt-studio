@@ -16579,6 +16579,9 @@ msgstr "Якщо ввімкнено, на етапі «Мова» вибрані
 msgid "When enabled, word-level timestamps are calculated automatically during speech generation so the reader can highlight words as they're spoken. When disabled, you can still calculate timestamps manually from the speech view."
 msgstr "Якщо ввімкнено, часові мітки слів обчислюються автоматично під час генерування озвучення, щоб програма для читання могла підсвічувати слова, коли вони звучать. Якщо вимкнено, часові мітки можна обчислити вручну на екрані «Озвучення»."
 
+msgid "when Extract read the book's language"
+msgstr "коли видобування визначило мову книги"
+
 msgid "When readers leave a comment, it lands here first."
 msgstr "Коли читачі залишають коментар, він спершу з'являється тут."
 

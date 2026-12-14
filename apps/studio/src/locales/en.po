@@ -16578,6 +16578,9 @@ msgstr "When enabled, the selected images below are regenerated for every output
 msgid "When enabled, word-level timestamps are calculated automatically during speech generation so the reader can highlight words as they're spoken. When disabled, you can still calculate timestamps manually from the speech view."
 msgstr "When enabled, word-level timestamps are calculated automatically during speech generation so the reader can highlight words as they're spoken. When disabled, you can still calculate timestamps manually from the speech view."
 
+msgid "when Extract read the book's language"
+msgstr "when Extract read the book's language"
+
 msgid "When readers leave a comment, it lands here first."
 msgstr "When readers leave a comment, it lands here first."
 

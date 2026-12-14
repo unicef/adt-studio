@@ -352,6 +352,7 @@ describe("SourceQualityPanel", () => {
     ["extract", "when the book was extracted"],
     ["spreads-reapply", "when the spreads were applied"],
     ["settings-change", "when a setting changed"],
+    ["metadata", "when Extract read the book's language"],
     ["reassess", "on request"],
   ] as const)("the header reads when it was assessed and why: %s", (trigger, words) => {
     const { container } = show(read(assessment([], { trigger })))
