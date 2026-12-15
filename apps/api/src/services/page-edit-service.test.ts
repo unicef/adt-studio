@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import fs from "node:fs"
 import path from "node:path"
 import os from "node:os"
-import { createBookStorage } from "@adt/storage"
+import { createBookStorage, writeSectioningLifecycle } from "@adt/storage"
 import { DEFAULT_LLM_MODEL_ID } from "@adt/types"
 
 const llmMocks = vi.hoisted(() => ({
@@ -16,7 +16,18 @@ vi.mock("@adt/llm", () => ({
   createPromptEngine: llmMocks.createPromptEngine,
 }))
 
-import { reRenderPage, aiEditSection } from "./page-edit-service.js"
+const screenshotMocks = vi.hoisted(() => ({
+  createScreenshotRenderer: vi.fn(),
+  buildScreenshotHtml: vi.fn(),
+}))
+
+vi.mock("@adt/pipeline", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@adt/pipeline")>()),
+  createScreenshotRenderer: screenshotMocks.createScreenshotRenderer,
+  buildScreenshotHtml: screenshotMocks.buildScreenshotHtml,
+}))
+
+import { reRenderPage, aiEditSection, findInventedImages } from "./page-edit-service.js"
 
 describe("page-edit-service", () => {
   let tmpDir: string
@@ -31,6 +42,13 @@ describe("page-edit-service", () => {
     llmMocks.createLLMModel.mockReturnValue({
       generateObject: llmMocks.generateObject,
     } as never)
+    screenshotMocks.buildScreenshotHtml.mockReset()
+    screenshotMocks.buildScreenshotHtml.mockResolvedValue("<html></html>")
+    screenshotMocks.createScreenshotRenderer.mockReset()
+    screenshotMocks.createScreenshotRenderer.mockResolvedValue({
+      screenshot: vi.fn().mockResolvedValue(Buffer.from("screenshot").toString("base64")),
+      close: vi.fn().mockResolvedValue(undefined),
+    })
 
     // Create a book with extracted pages but no pipeline data
     const storage = createBookStorage(label, tmpDir)
@@ -77,6 +95,7 @@ describe("page-edit-service", () => {
   })
 
   describe("reRenderPage", () => {
+    beforeEach(() => writeSectioningLifecycle(path.join(tmpDir, label), "dynamic", true))
     it("throws when pipeline data is missing", async () => {
       await expect(
         reRenderPage({
@@ -87,7 +106,7 @@ describe("page-edit-service", () => {
           apiKey: "test-key",
         })
       ).rejects.toThrow(
-        "Page must have page-sectioning data before re-rendering"
+        "STORYBOARD_PAGE_INPUT_MISSING"
       )
     })
 
@@ -237,12 +256,17 @@ describe("page-edit-service", () => {
 
       const verifyStorage = createBookStorage(label, tmpDir)
       try {
-        expect(verifyStorage.getLatestNodeData("easy-read", "book")).toBeNull()
-        expect(verifyStorage.getLatestNodeData("text-catalog", "book")).toBeNull()
-        expect(verifyStorage.getLatestNodeData("text-catalog-translation", "es")).toBeNull()
-        expect(verifyStorage.getLatestNodeData("tts", "en")).toBeNull()
-        expect(verifyStorage.getLatestNodeData("tts-timestamps", "en")).toBeNull()
+        for (const [node, itemId] of [
+          ["easy-read", "book"], ["text-catalog", "book"],
+          ["text-catalog-translation", "es"], ["tts", "en"],
+          ["tts-timestamps", "en"],
+        ]) {
+          expect(verifyStorage.getLatestNodeData(node, itemId)).toMatchObject({ version: 1 })
+          expect(verifyStorage.getAllNodeVersions(node, itemId)).toHaveLength(1)
+        }
+        // New HTML needs a new assessment; its old history remains recoverable.
         expect(verifyStorage.getLatestNodeData("accessibility-assessment", "book")).toBeNull()
+        expect(verifyStorage.getAllNodeVersions("accessibility-assessment", "book")).toMatchObject([{ version: 1 }, { version: 2, data: null }])
         const clearedSteps = new Set(verifyStorage.getStepRuns().map((run) => run.step))
         for (const step of [
           "image-captioning",
@@ -255,7 +279,7 @@ describe("page-edit-service", () => {
           "package-web",
           "accessibility-assessment",
         ]) {
-          expect(clearedSteps.has(step)).toBe(false)
+          expect(clearedSteps.has(step)).toBe(true)
         }
       } finally {
         verifyStorage.close()
@@ -263,21 +287,191 @@ describe("page-edit-service", () => {
     })
   })
 
+  describe("findInventedImages", () => {
+    const original = `<section><img data-id="a" src="/api/books/b/images/a" /><img data-id="b" src="/api/books/b/images/b" /></section>`
+
+    it("accepts reordered and removed existing images", () => {
+      expect(findInventedImages(original, `<section><img src="/api/books/b/images/b" data-id="b"></section>`)).toEqual([])
+    })
+
+    it("flags images with a source or id the section never had", () => {
+      expect(findInventedImages(original, `<section><img data-id="a" src="https://example.com/new.png" /></section>`))
+        .toEqual(["https://example.com/new.png"])
+      expect(findInventedImages(original, `<section><img data-id="new" src="/api/books/b/images/a" /></section>`))
+        .toEqual(["/api/books/b/images/a"])
+      expect(findInventedImages(original, `<section><img data-id="a" /></section>`)).toEqual(["a"])
+    })
+
+    it("flags new images in srcset, picture sources, svg images, and CSS backgrounds", () => {
+      expect(findInventedImages(original, `<section><img data-id="a" src="/api/books/b/images/a" srcset="/new-2x.png 2x" /></section>`))
+        .toEqual(["/new-2x.png"])
+      expect(findInventedImages(original, `<section><picture><source srcset="/new.webp" /><img data-id="a" src="/api/books/b/images/a" /></picture></section>`))
+        .toEqual(["/new.webp"])
+      expect(findInventedImages(original, `<section><svg><image href="/new.svg" /></svg></section>`))
+        .toEqual(["/new.svg"])
+      expect(findInventedImages(original, `<section><div style="background-image: url(&quot;https://example.com/bg.png&quot;)"></div></section>`))
+        .toEqual(["https://example.com/bg.png"])
+    })
+
+    it("accepts existing images reused as CSS backgrounds", () => {
+      expect(findInventedImages(original, `<section><div style="background-image: url('/api/books/b/images/a')"></div></section>`))
+        .toEqual([])
+    })
+
+    it("ignores in-document SVG references such as gradients and patterns", () => {
+      expect(findInventedImages(original, `<section><svg><defs><linearGradient id="g" /></defs><rect fill="url(#g)" style="stroke: url('#g')" /></svg></section>`))
+        .toEqual([])
+    })
+
+    it("treats SVG data URIs in CSS as vector drawing unless they embed new images", () => {
+      const pattern = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg"><circle r="2" fill="url(#dot)" /></svg>`)
+      expect(findInventedImages(original, `<section><div style="background-image: url(&quot;data:image/svg+xml,${pattern}&quot;)"></div></section>`))
+        .toEqual([])
+      const base64Pattern = Buffer.from(`<svg><path d="M0 0h4" /></svg>`).toString("base64")
+      expect(findInventedImages(original, `<section><div style="background: url(data:image/svg+xml;base64,${base64Pattern})"></div></section>`))
+        .toEqual([])
+      const embedding = encodeURIComponent(`<svg><image href="https://example.com/photo.png" /></svg>`)
+      expect(findInventedImages(original, `<section><div style="background-image: url('data:image/svg+xml;charset=utf-8,${embedding}')"></div></section>`))
+        .toEqual(["https://example.com/photo.png"])
+      expect(findInventedImages(original, `<section><div style="background-image: url(data:image/png;base64,iVBORw0KGgo=)"></div></section>`))
+        .toEqual(["data:image/png;base64,iVBORw0KGgo="])
+    })
+
+    it("reads unquoted attributes and quoted values containing >", () => {
+      expect(findInventedImages(original, `<section><img alt="a > b" data-id=a src=/api/books/b/images/a></section>`))
+        .toEqual([])
+      expect(findInventedImages(original, `<section><img alt="a > b" data-id="a" src="/new.png"></section>`))
+        .toEqual(["/new.png"])
+    })
+  })
+
   describe("aiEditSection", () => {
-    it("resolves section by sectionIndex value instead of array position", async () => {
+    const imageHtml = `<section><img data-id="${label}_p1_im001" src="/api/books/${label}/images/${label}_p1_im001" /><img data-id="${label}_p1_im002" src="/api/books/${label}/images/${label}_p1_im002" /></section>`
+
+    type EditResponse = { reasoning: string; feasible: boolean; unsupported_reason: string; content: string }
+    type Validate = (result: EditResponse, context: Record<string, unknown>) => { valid: boolean; errors: string[] }
+
+    const editResponse = (overrides: Partial<EditResponse> = {}) =>
+      ({ object: { reasoning: "ok", feasible: true, unsupported_reason: "", content: imageHtml, ...overrides } }) as never
+
+    const promptNameOf = (opts: unknown) => (opts as { prompt: string }).prompt
+
+    const runImageEdit = (instruction: string, webAssetsDir?: string) =>
+      aiEditSection({
+        label,
+        pageId: `${label}_p1`,
+        sectionIndex: 0,
+        instruction,
+        currentHtml: imageHtml,
+        booksDir: tmpDir,
+        promptsDir: tmpDir,
+        webAssetsDir,
+        configPath: path.resolve(process.cwd(), "config.yaml"),
+        apiKey: "test-key",
+      } as Parameters<typeof aiEditSection>[0])
+
+    it("reports an instruction AI editing cannot do without verifying it", async () => {
+      llmMocks.generateObject.mockResolvedValue(
+        editResponse({
+          reasoning: "The instruction asks to redraw the images.",
+          feasible: false,
+          unsupported_reason: "AI editing can't change images. Use the image tools instead.",
+        })
+      )
+
+      const result = await runImageEdit("Modify all the images on this page", tmpDir)
+
+      expect(result).toEqual({
+        status: "unsupported",
+        reason: "AI editing can't change images. Use the image tools instead.",
+        reasoning: "The instruction asks to redraw the images.",
+      })
+      expect(llmMocks.generateObject).toHaveBeenCalledTimes(1)
+      expect(promptNameOf(llmMocks.generateObject.mock.calls[0][0])).toBe("html_edit")
+    })
+
+    it("rejects invented images and unexplained unsupported answers", async () => {
+      let validate: Validate | undefined
+      llmMocks.generateObject.mockImplementation(async (opts: unknown) => {
+        validate = (opts as { validate: Validate }).validate
+        return editResponse()
+      })
+
+      await runImageEdit("Replace the images with new drawings")
+
+      const invented = validate!(
+        { reasoning: "", feasible: true, unsupported_reason: "", content: `<section><img data-id="new_drawing" src="https://example.com/drawing.png" /></section>` },
+        {},
+      )
+      expect(invented.valid).toBe(false)
+      expect(invented.errors).toContainEqual(expect.stringContaining("cannot create or change images"))
+
+      const removed = validate!(
+        { reasoning: "", feasible: true, unsupported_reason: "", content: `<section><img data-id="${label}_p1_im002" src="/api/books/${label}/images/${label}_p1_im002" /></section>` },
+        {},
+      )
+      expect(removed.valid).toBe(true)
+
+      expect(validate!({ reasoning: "", feasible: false, unsupported_reason: " ", content: "" }, {}).valid).toBe(false)
+      expect(validate!({ reasoning: "", feasible: false, unsupported_reason: "Not possible.", content: "" }, {}).valid).toBe(true)
+    })
+
+    it("retries once and reports a verification that still fails", async () => {
+      const editedHtml = imageHtml.replace("<section>", `<section class="bg-blue-50">`)
+      llmMocks.generateObject.mockImplementation(async (opts: unknown) =>
+        promptNameOf(opts) === "html_edit_verify"
+          ? ({ object: { applied: false, reason: "The background is unchanged." } } as never)
+          : editResponse({ content: editedHtml })
+      )
+
+      const result = await runImageEdit("Make the background blue", tmpDir)
+
+      expect(result).toMatchObject({
+        status: "applied",
+        html: editedHtml,
+        verification: { applied: false, reason: "The background is unchanged." },
+      })
+      const prompts = llmMocks.generateObject.mock.calls.map(([opts]) => promptNameOf(opts))
+      expect(prompts).toEqual(["html_edit", "html_edit_verify", "html_edit", "html_edit_verify"])
+    })
+
+    it("reports unsupported when the retry concludes the edit is not possible", async () => {
+      let editCalls = 0
+      llmMocks.generateObject.mockImplementation(async (opts: unknown) => {
+        if (promptNameOf(opts) === "html_edit_verify") {
+          return { object: { applied: false, reason: "The images are unchanged." } } as never
+        }
+        editCalls += 1
+        return editCalls === 1
+          ? editResponse()
+          : editResponse({ feasible: false, unsupported_reason: "Images can only be changed with the image tools." })
+      })
+
+      const result = await runImageEdit("Make every image black and white", tmpDir)
+
+      expect(result).toMatchObject({
+        status: "unsupported",
+        reason: "Images can only be changed with the image tools.",
+      })
+    })
+
+    it("resolves a stable owner at the selected source index despite sparse rendered positions", async () => {
       const pageId = `${label}_p1`
       const storage = createBookStorage(label, tmpDir)
       try {
+        storage.putNodeData("page-sectioning", pageId, { reasoning: "source", sections: ["first", "pruned", "dup"].map(sectionId => ({
+          sectionId, sectionType: "content", backgroundColor: "white", textColor: "black", pageNumber: 1, isPruned: sectionId === "pruned", nodes: [],
+        })) })
         storage.putNodeData("web-rendering", pageId, {
           sections: [
             {
-              sectionIndex: 0,
+              sectionIndex: 0, sectionId: "first",
               sectionType: "content",
               reasoning: "ok",
               html: `<section data-id="first"><img data-id="img-first" src="/api/books/${label}/images/img-first" /></section>`,
             },
             {
-              sectionIndex: 2,
+              sectionIndex: 42, sectionId: "dup",
               sectionType: "content",
               reasoning: "ok",
               html: `<section data-id="dup"><img data-id="img-dup" src="/api/books/${label}/images/img-dup" /></section>`,
@@ -295,6 +489,8 @@ describe("page-edit-service", () => {
         return {
           object: {
             reasoning: "ok",
+            feasible: true,
+            unsupported_reason: "",
             content: context.current_html,
           },
         } as never
@@ -330,7 +526,7 @@ describe("page-edit-service", () => {
         "item-3,item-2,item-1",
       )
       llmMocks.generateObject.mockResolvedValue({
-        object: { reasoning: "Changed the sequence", content: editedHtml },
+        object: { reasoning: "Changed the sequence", feasible: true, unsupported_reason: "", content: editedHtml },
       } as never)
 
       const result = await aiEditSection({
@@ -380,19 +576,19 @@ describe("page-edit-service", () => {
         }
         expect(editOptions.maxRetries).toBe(3)
         const rejected = editOptions.validate?.(
-          { reasoning: "Changed the background", content: invalidHtml },
+          { reasoning: "Changed the background", feasible: true, unsupported_reason: "", content:invalidHtml },
           {},
         )
         expect(rejected?.valid).toBe(false)
         rejectionErrors = rejected?.errors ?? []
 
         const accepted = editOptions.validate?.(
-          { reasoning: "Changed the background", content: validHtml },
+          { reasoning: "Changed the background", feasible: true, unsupported_reason: "", content:validHtml },
           {},
         )
         expect(accepted?.valid).toBe(true)
         return {
-          object: { reasoning: "Changed the background", content: validHtml },
+          object: { reasoning: "Changed the background", feasible: true, unsupported_reason: "", content:validHtml },
         } as never
       })
 
@@ -442,10 +638,13 @@ describe("page-edit-service", () => {
       const pageId = `${label}_p1`
       const storage = createBookStorage(label, tmpDir)
       try {
+        storage.putNodeData("page-sectioning", pageId, { reasoning: "source", sections: [{
+          sectionId: "first", sectionType: "content", backgroundColor: "white", textColor: "black", pageNumber: 1, isPruned: false, nodes: [],
+        }] })
         storage.putNodeData("web-rendering", pageId, {
           sections: [
             {
-              sectionIndex: 0,
+              sectionIndex: 0, sectionId: "first",
               sectionType: "content",
               reasoning: "ok",
               html: `<section data-id="first">hello</section>`,
@@ -475,7 +674,7 @@ describe("page-edit-service", () => {
       llmMocks.generateObject.mockImplementation(async (opts: unknown) => {
         const context = (opts as { context: { current_html: string } }).context
         return {
-          object: { reasoning: "ok", content: context.current_html },
+          object: { reasoning: "ok", feasible: true, unsupported_reason: "", content: context.current_html },
         } as never
       })
 
@@ -495,4 +694,94 @@ describe("page-edit-service", () => {
       )
     })
   })
+
+  it("sends stored section HTML to the edit prompt as stored (#907)", async () => {
+    // Stored HTML may come from the pipeline or from a browser save (literal
+    // UTF-8), so the prompt gets it unchanged rather than re-encoded.
+    const pageId = `${label}_p1`
+    const storage = createBookStorage(label, tmpDir)
+    try {
+      storage.putNodeData("page-sectioning", pageId, { reasoning: "source", sections: [{
+        sectionId: "first", sectionType: "content", backgroundColor: "white", textColor: "black", pageNumber: 1, isPruned: false, nodes: [],
+      }] })
+      storage.putNodeData("web-rendering", pageId, {
+        sections: [{ sectionIndex: 0, sectionId: "first", sectionType: "content", reasoning: "ok", html: `<section data-id="first">Canción ¡Hola!</section>` }],
+      })
+    } finally {
+      storage.close()
+    }
+    const configPath = path.join(tmpDir, "config.yaml")
+    fs.writeFileSync(configPath, ["structure_types: {}", "role_types: {}", "page_sectioning:", "  prompt: page_sectioning", "  max_refinements: 0"].join("\n"))
+    let promptHtml = ""
+    llmMocks.generateObject.mockImplementation(async (opts: unknown) => {
+      promptHtml = (opts as { context: { current_html: string } }).context.current_html
+      return {
+        object: {
+          reasoning: "ok",
+          feasible: true,
+          unsupported_reason: "",
+          content: `<section data-id="first">Canción ¡Hola!</section>`,
+        },
+      } as never
+    })
+    await aiEditSection({ label, pageId, sectionIndex: 0, instruction: "Keep it", booksDir: tmpDir, promptsDir: tmpDir, configPath, apiKey: "test-key" })
+    expect(promptHtml).toContain("Canción ¡Hola!")
+  })
+})
+
+
+it.each([false, true])("section re-render after source reorder retains the other owner (legacy=%s)", async legacy => {
+  const booksDir = fs.mkdtempSync(path.join(os.tmpdir(), "adt-rerender-owner-"))
+  const label = "owners"
+  const pageId = "pg001"
+  const section = (letter: "A" | "B") => ({
+    sectionId: `pg001_sec00${letter === "A" ? 1 : 2}`,
+    sectionType: "content", backgroundColor: "white", textColor: "black", pageNumber: 1, isPruned: false,
+    nodes: [{ nodeId: letter, role: "body_text", text: letter, isPruned: false }],
+  })
+  const storage = createBookStorage(label, booksDir)
+  try {
+    storage.putExtractedPage({ pageId, pageNumber: 1, text: "", pageImage: { imageId: "pg001_page", buffer: Buffer.from("image"), format: "png", hash: "page", width: 10, height: 10 }, images: [] })
+    storage.putNodeData("page-sectioning", pageId, { reasoning: "reordered", sections: [section("B"), section("A")] })
+    storage.putNodeData("web-rendering", pageId, {
+      sections: (["A", "B"] as const).map((letter, sectionIndex) => ({
+        ...(legacy ? {} : { sectionId: section(letter).sectionId }), sectionIndex, sectionType: "content", reasoning: "old",
+        html: `<section${legacy ? "" : ` data-section-id="${section(letter).sectionId}"`}><p data-id="${letter}">${letter}</p></section>`,
+      })),
+    })
+    fs.writeFileSync(path.join(storage.bookDir!, "config.yaml"), "default_render_strategy: llm\n")
+  } finally { storage.close() }
+  llmMocks.createPromptEngine.mockReturnValue({} as never)
+  llmMocks.createLLMModel.mockReturnValue({ generateObject: llmMocks.generateObject } as never)
+  llmMocks.generateObject.mockImplementation(async (options: { context: { section_id: string } }) => ({
+    object: { reasoning: "new B", content: `<section data-section-id="${options.context.section_id}"><p data-id="B">B</p></section>` },
+  }))
+  try {
+    const result = await reRenderPage({ label, pageId, sectionIndex: 0, booksDir, promptsDir: path.resolve("prompts"), configPath: path.resolve("config.yaml"), credentials: {} })
+    const rows = (result.rendering as import("@adt/types").WebRenderingOutput).sections
+    expect(rows.map((row) => row.sectionId).sort()).toEqual(["pg001_sec001", "pg001_sec002"])
+    expect(rows.find((row) => row.sectionId === "pg001_sec001")?.html).toBe(legacy ? '<section><p data-id="A">A</p></section>' : '<section data-section-id="pg001_sec001"><p data-id="A">A</p></section>')
+  } finally { fs.rmSync(booksDir, { recursive: true, force: true }) }
+})
+
+
+it.each([false, true])("preserves positioned pages and avoids providers on unsafe scoped/legacy reflow (legacy=%s)", async legacy => {
+  const booksDir = fs.mkdtempSync(path.join(os.tmpdir(), "adt-fixed-rerender-"))
+  const label = "fixed"
+  const storage = createBookStorage(label, booksDir)
+  const source = { reasoning: "", sections: [{ sectionId: "pg001_sec001", sectionType: "content", backgroundColor: "white", textColor: "black", pageNumber: 1, isPruned: false, nodes: [{ nodeId: "text", role: "body_text", text: "Retained", isPruned: false }] }] }
+  const positioned = { reasoning: "", sections: [{ ...source.sections[0], sectionType: "fixed-layout-page", viewport: { width: 100, height: 100 }, placement: { text: { position: { top: 0, left: 0, lineHeight: 10 } } }, nodes: source.sections[0].nodes }] }
+  const rendering = { sections: [{ sectionId: "pg001_sec001", sectionIndex: 0, sectionType: "fixed-layout-page", reasoning: "", html: '<section data-section-id="pg001_sec001"><p data-id="text">Retained</p></section>' }] }
+  try {
+    storage.putExtractedPage({ pageId: "pg001", pageNumber: 1, text: "", pageImage: { imageId: "pg001_page", buffer: Buffer.from("image"), format: "png", hash: "page", width: 100, height: 100 }, images: [] })
+    storage.putNodeData("page-sectioning", "pg001", legacy ? positioned : source)
+    if (!legacy) storage.putNodeData("fixed-layout-sectioning", "pg001", positioned)
+    storage.putNodeData("web-rendering", "pg001", rendering)
+    const before = storage.getLatestNodeData("web-rendering", "pg001")
+    llmMocks.createLLMModel.mockClear()
+    await expect(reRenderPage({ label, pageId: "pg001", ...(legacy ? {} : { sectionIndex: 0 }), booksDir, promptsDir: path.resolve("prompts"), configPath: path.resolve("config.yaml"), credentials: {} })).rejects.toMatchObject({ status: 409 })
+    expect(llmMocks.createLLMModel).not.toHaveBeenCalled()
+    expect(storage.getLatestNodeData("web-rendering", "pg001")).toEqual(before)
+    expect(storage.getAllNodeVersions("web-rendering", "pg001")).toHaveLength(1)
+  } finally { storage.close(); fs.rmSync(booksDir, { recursive: true, force: true }) }
 })

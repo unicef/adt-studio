@@ -1,0 +1,99 @@
+import { Trans, useLingui } from "@lingui/react/macro"
+import type { SetupRecommendation } from "@adt/types"
+import { cn } from "@/lib/utils"
+import { strategiesFor } from "../../../engine/answers"
+import { RULE_WHY, SETTING_NAME, SETTING_VALUE } from "../../../engine/words"
+import { LookChoices } from "../../shared/PreviewChoices"
+import { GlanceRows } from "../../shared/GlanceRows"
+import { settingOptions } from "../settingOptions"
+import { layoutArt } from "../../shared/art/ConceptArt"
+import { usesAI } from "../../shared/usesAI"
+import { LAYOUT_AT_A_GLANCE, LAYOUT_GUIDE } from "../../shared/optionGuide"
+import { Citation } from "../../shared/Citation"
+import type { Answers } from "../../shared/useAnswers"
+import { SETTING_OPTIONS } from "../../shared/words"
+import { PICTURE, SurePick } from "../SurePick"
+import { useTerm } from "../../shared/TermTag"
+import { LookDecision } from "./LookDecision/LookDecision"
+import { layoutAsked } from "./LookDecision/decide"
+import { useLayoutName } from "../../shared/layoutName"
+
+type Props = { rec: SetupRecommendation; chat: Answers; file: File | null | undefined }
+
+/**
+ * The page layout itself: how each page comes out on screen. The layout is the pick (where the
+ * words sit only explains the guess), each shown as an illustration of a printed page becoming the
+ * screen, and tagged with how it's made: by the AI (slower, uses credits) or from a template.
+ * When the engine is unsure (its readings disagree on where the words sit), LookDecision asks instead.
+ */
+function LayoutPick({ rec, chat, file }: Props) {
+  const { i18n } = useLingui()
+  const termOf = useTerm()
+  const derived = chat.derived!
+  const value = String(derived.effective.renderStrategy?.value)
+  const shown = new Set(SETTING_OPTIONS.renderStrategy.map((o) => String(o.value)))
+  const allowed = strategiesFor(derived.effective.preset?.value).filter((s) => shown.has(s))
+  const name = useLayoutName()
+  // The engine's pick first; the order stays put while the user tries the others.
+  const first = String(derived.fromAnswers.renderStrategy?.value ?? value)
+  // The guess first, then the template layouts, then the AI ones.
+  const rest = allowed.filter((v) => v !== first).sort((a, b) => Number(usesAI(a)) - Number(usesAI(b)))
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
+  const { options, onPick } = settingOptions(chat, "renderStrategy", [...(allowed.includes(first) ? [first] : []), ...rest], String(derived.fromAnswers.renderStrategy?.value), (v) => ({
+    label: name(v),
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
+    term: termOf("renderStrategy", v),
+    // The card: its name, one line on what you get, and how it's made.
+    line: LAYOUT_AT_A_GLANCE[v] ? i18n._(LAYOUT_AT_A_GLANCE[v]!.line) : "",
+    more: SETTING_VALUE.renderStrategy[v] ? i18n._(SETTING_VALUE.renderStrategy[v]!.means) : undefined,
+    guide: LAYOUT_GUIDE[v],
+    glance: LAYOUT_AT_A_GLANCE[v],
+    why:
+      v === first && RULE_WHY[derived.fromAnswers.renderStrategy?.rule ?? ""] ? (
+        <>
+          {i18n._(RULE_WHY[derived.fromAnswers.renderStrategy!.rule]!)}
+          {(rec.settingEvidence.renderStrategy ?? []).length > 0 && (
+            <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <Trans>Where I read it:</Trans> <Citation file={file} pages={rec.settingEvidence.renderStrategy ?? []} />
+            </span>
+          )}
+        </>
+      ) : undefined,
+    art: layoutArt(v) ?? undefined,
+  }))
+  const labelId = "gd-layout"
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- a source id, never shown
+  const changed = derived.source("renderStrategy") === "changed"
+  const means = SETTING_VALUE.renderStrategy[value]?.means
+  const choices = <LookChoices rec={rec} options={options} page={rec.previewPage} chosen={value} onPick={onPick} file={file} labelId={labelId} />
+  return (
+    <SurePick
+      picture={<span className={`grid shrink-0 place-items-center p-3 ${PICTURE}`}>{layoutArt(value)}</span>}
+      label={<Trans>How should the pages look on screen?</Trans>}
+      title={name(value)}
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- a setting id, never shown
+      term={termOf("renderStrategy", value)}
+      hint={means ? i18n._(means) : undefined}
+      result={<AtAGlance strategy={value} />}
+      badge
+      changed={changed}
+      labelId={labelId}
+      others={options.length > 1}
+    >
+      {choices}
+    </SurePick>
+  )
+}
+
+/** Under the picked layout: the books it suits, how it reads on a phone, and its downside. */
+function AtAGlance({ strategy }: { strategy: string }) {
+  const { i18n } = useLingui()
+  const at = LAYOUT_AT_A_GLANCE[strategy]
+  return <span className="mt-1 flex flex-col gap-1.5">{at && <GlanceRows size="md" hideOnShort best={i18n._(at.best)} phone={i18n._(at.phone)} watch={i18n._(at.watch)} />}</span>
+}
+
+/** Screen 3 · How the pages look: the page layout (a short chat when the engine is unsure, LookDecision). Joining facing pages has its own screen (SpreadsScreen). */
+export function LookScreen({ rec, chat, file }: Props) {
+  if (layoutAsked(rec, chat.derived!.current)) return <LookDecision key={rec.id} rec={rec} chat={chat} file={file} />
+  return <LayoutPick rec={rec} chat={chat} file={file} />
+}

@@ -96,7 +96,7 @@ export function ManageSectionsDialog({
           >
             <TabsList className="w-full justify-stretch">
               <TabsTrigger value="missing" className="flex-1 gap-1.5">
-                <Trans>Missing</Trans>
+                <Trans context="sign-language filter tab">Missing</Trans>
                 <span className="inline-flex min-w-[20px] items-center justify-center rounded-full bg-foreground/10 px-1 text-[10px] font-semibold tabular-nums">
                   {missingCount}
                 </span>

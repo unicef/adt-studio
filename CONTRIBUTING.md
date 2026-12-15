@@ -67,7 +67,7 @@ pnpm --filter @adt/studio extract
 ```
 
 …and commit the updated `.po` catalogs alongside the code. Every string must be wrapped
-in a Lingui macro and translated to all five locales (`en`, `pt-BR`, `es`, `fr`, `sq`).
+in a Lingui macro and translated to all six locales (`en`, `pt-BR`, `es`, `fr`, `sq`, `uk`).
 CI enforces both. See the i18n section of [AGENTS.md](AGENTS.md).
 
 ## 5. Fill in the PR template honestly
@@ -126,6 +126,11 @@ directory, entities are versioned rather than overwritten, the frontend talks to
 over HTTP and never imports from `packages/` (except `@adt/types`), and stage/step
 ordering comes only from `PIPELINE` in `packages/types/src/pipeline.ts`. The
 non-negotiable list is in [AGENTS.md](AGENTS.md).
+
+## Reporting a security issue
+
+Don't open a public issue or PR for a vulnerability. Report it privately as described
+in [SECURITY.md](SECURITY.md).
 
 ## Licence
 

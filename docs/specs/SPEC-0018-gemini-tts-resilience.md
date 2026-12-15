@@ -6,7 +6,7 @@ owner: "@gbergengruen"
 approvers: []
 issues: ["#846"]
 prs: []
-adr: "[024: Preserve selected TTS output on failure](../DECISIONS.md#024-preserve-selected-tts-output-on-failure)"
+adr: "[030: Preserve selected TTS output on failure](../DECISIONS.md#030-preserve-selected-tts-output-on-failure)"
 created: 2026-10-12
 updated: 2026-10-12
 ---
@@ -100,7 +100,7 @@ no-substitution rule, and the distinction between absent audio and real unaligna
   may change regeneration and section inputs; implementation must retain stable entry IDs
   and preserve current audio on a failed attempt rather than relying on their future
   contracts.
-- Standing decision: ADR 024 records that fallback is not consent to substitute selected
+- Standing decision: ADR 030 records that fallback is not consent to substitute selected
   TTS output.
 
 ## Acceptance criteria

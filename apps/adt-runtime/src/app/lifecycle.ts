@@ -15,13 +15,14 @@
  *   9. installShowContentFallback() — safety net
  */
 import { getDefaultStore, type WritableAtom } from "jotai"
+import { getTextDirection } from "@adt/types/text-direction"
 import { addFavicons } from "@/shared/runtime/favicon"
 import { loadAppConfig, pickLanguage, pickStorageMode } from "@/shared/runtime/config"
 import { applyImageVariants, applyTranslationsToDOM, loadTranslations } from "@/features/language/runtime/i18n"
 import { loadPagesManifest, loadTocManifest } from "@/shared/runtime/manifest-loader"
 import { loadGlossary } from "@/features/glossary/runtime/glossary-loader"
 import { loadTimecodes } from "@/features/audio/runtime/tts-loader"
-import { hasPersistedValue, setStorageMode } from "@/shared/state/persist"
+import { hasPersistedValue, setStorageMode, studioPreviewBookLabel } from "@/shared/state/persist"
 import {
   appConfigAtom,
   isSettingLocked,
@@ -30,6 +31,7 @@ import {
 } from "@/shared/state/config.atoms"
 import {
   currentLanguageAtom,
+  audioLanguageAtom,
   imageFilesAtom,
   translationsAtom,
 } from "@/features/language/state/language.atoms"
@@ -230,6 +232,23 @@ export function initializePageContent(): void {
   store.set(pageEpochAtom, store.get(pageEpochAtom) + 1)
 }
 
+/**
+ * Tag the document with the reading language and its writing direction.
+ *
+ * `lang` (WCAG 3.1.1 / 3.1.2) lets screen readers, hyphenation and spellcheck
+ * follow the language. `dir` makes a right-to-left language (Urdu, Arabic, …)
+ * read right to left: text alignment, punctuation, lists, tables and the
+ * reader chrome all mirror from this one attribute. Each page ships with the
+ * book's source direction; this keeps it in step with the language the reader
+ * actually picked, which can differ in a multi-language book.
+ */
+export function applyDocumentLanguage(language: string): void {
+  const root = document.documentElement
+  root.lang = language
+  if (getTextDirection(language) === "rtl") root.dir = "rtl"
+  else root.removeAttribute("dir")
+}
+
 export async function bootRuntime(): Promise<void> {
   installShowContentFallback()
   addFavicons()
@@ -245,9 +264,8 @@ export async function bootRuntime(): Promise<void> {
     const persisted = readPersistedLanguage()
     const language = pickLanguage(config, persisted, htmlLang)
     store.set(currentLanguageAtom, language)
-    // WCAG 3.1.1: keep `<html lang>` aligned with the resolved language so
-    // screen readers / hyphenation / spellcheck use the right pronunciation.
-    document.documentElement.lang = language
+    store.set(audioLanguageAtom, null)
+    applyDocumentLanguage(language)
 
     const [, pages, toc] = await Promise.all([
       loadTranslations(language, config.bundleVersion),
@@ -260,6 +278,7 @@ export async function bootRuntime(): Promise<void> {
     store.set(tocAtom, toc)
     initAnalytics(config.analytics)
     initializePageContent()
+    store.set(audioLanguageAtom, language)
   } finally {
     // Always clear the dock skeleton — even on partial-load failures the dock
     // should reveal whatever data DID make it into atoms.
@@ -342,25 +361,36 @@ export function subscribeLanguageChanges(): () => void {
   // currentLanguageAtom is sync (atomWithStorage with getOnInit), but the
   // Jotai type still includes Promise<T> in its read signature; cast away.
   let lastLanguage = store.get(currentLanguageAtom) as string
+  let revision = 0
+  let disposed = false
 
   const unsubLanguage = store.sub(currentLanguageAtom, () => {
     const next = store.get(currentLanguageAtom) as string
     if (next === lastLanguage) return
     lastLanguage = next
-    // WCAG 3.1.2: re-tag the document so assistive tech adjusts to the
-    // new language alongside the translated content.
-    if (typeof document !== "undefined") document.documentElement.lang = next
+    const requestRevision = ++revision
+    const isCurrent = () => !disposed && revision === requestRevision
+    store.set(audioLanguageAtom, null)
+    // Re-tag the document so assistive tech and layout direction adjust to
+    // the new language alongside the translated content.
+    if (typeof document !== "undefined") applyDocumentLanguage(next)
     const config = store.get(appConfigAtom)
     void Promise.all([
-      loadTranslations(next, config.bundleVersion),
-      loadGlossary(next, config.bundleVersion),
-      loadTimecodes(next, config.bundleVersion),
-    ]).then(() => applyDOMTranslations())
+      loadTranslations(next, config.bundleVersion, isCurrent),
+      loadGlossary(next, config.bundleVersion, isCurrent),
+      loadTimecodes(next, config.bundleVersion, isCurrent),
+    ]).then(() => {
+      if (isCurrent()) {
+        applyDOMTranslations()
+        store.set(audioLanguageAtom, next)
+      }
+    })
   })
 
   const unsubEasyRead = store.sub(easyReadModeAtom, () => applyDOMTranslations())
 
   return () => {
+    disposed = true
     unsubLanguage()
     unsubEasyRead()
   }
@@ -376,12 +406,8 @@ export function subscribeLanguageChanges(): () => void {
  * parent listening.
  */
 export function subscribePreviewSettings(): () => void {
-  if (typeof window === "undefined") return () => {}
-  if (window.parent === window) return () => {}
-
-  const bookLabelMatch = window.location.pathname.match(/\/books\/([^/]+)\//)
-  if (!bookLabelMatch) return () => {}
-  const bookLabel = bookLabelMatch[1]
+  const bookLabel = studioPreviewBookLabel()
+  if (!bookLabel) return () => {}
 
   const store = getDefaultStore()
 

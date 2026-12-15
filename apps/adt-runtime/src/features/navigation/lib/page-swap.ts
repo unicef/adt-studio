@@ -133,12 +133,20 @@ function resetCustomActivityRegistrar(): void {
  * `history.pushState` is rejected for opaque origins, and the hard-navigation
  * path already works there via the inlined offline preloader.
  */
-export function canSoftNavigate(): boolean {
+function supportsSoftNavigation(): boolean {
   if (typeof window === "undefined" || typeof document === "undefined") return false
   if (!/^https?:$/.test(window.location.protocol)) return false
   if (typeof window.history?.pushState !== "function") return false
   if (new URLSearchParams(window.location.search).get("embed") === "1") return false
   return true
+}
+
+// Only the full reader owns the page lifecycle and Back/Forward handling.
+// Standalone activities in host readers must retain document navigation.
+let softNavigationEnabled = false
+
+export function canSoftNavigate(): boolean {
+  return softNavigationEnabled && supportsSoftNavigation()
 }
 
 const prefetchedPages = new Set<string>()
@@ -197,6 +205,13 @@ function swapMain(next: Document): void {
  * fixed-layout fit script — are imported and appended.
  */
 function runPageScripts(next: Document): void {
+  // These globals belong to one page, including legacy exports without an
+  // answer map. Clear the previous owner before custom scripts run so their
+  // authored grading state survives and answerless pages stay open-ended.
+  window.correctAnswers = undefined
+  window.activityAnswerTextIds = undefined
+  window.interchangeablePairs = undefined
+
   const main = document.querySelector("main")
   if (main) {
     for (const script of Array.from(
@@ -295,6 +310,51 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches
 }
 
+/**
+ * Stop presses on the page root from selecting text while a page-turn
+ * transition runs.
+ *
+ * While a view transition animates, Chrome hit-tests every press to `<html>`
+ * instead of the element under the pointer, so a reader clicking Next two or
+ * three times in quick succession double- or triple-clicks the page and selects
+ * a word or paragraph of book text. `::view-transition { pointer-events: none }`
+ * does not change that hit-test.
+ *
+ * Cancelling the press drops its other defaults too (focus change, drag start,
+ * middle-click autoscroll), and it leaves focus on `<main>`, where
+ * `moveReadingPosition` put it.
+ *
+ * The press is not lost: skipping the transition restores normal hit-testing
+ * synchronously, so the control under the pointer is looked up and activated,
+ * which lets a reader turn pages as fast as they can click.
+ *
+ * Each transition holds its own listener, so a skipped transition settling
+ * early does not release the one that replaced it.
+ */
+function forwardRootPressesDuring(transition: PageTurnTransition): void {
+  const forwardRootPress = (event: MouseEvent) => {
+    if (event.target !== document.documentElement) return
+    event.preventDefault()
+    if (event.button !== 0) return
+    transition.skipTransition()
+    document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest<HTMLElement>(PRESSABLE_SELECTOR)
+      ?.click()
+  }
+  const release = () => document.removeEventListener("mousedown", forwardRootPress, true)
+  document.addEventListener("mousedown", forwardRootPress, true)
+  transition.finished.then(release, release)
+}
+
+const PRESSABLE_SELECTOR = "button, a[href], [role='button']"
+
+interface PageTurnTransition {
+  updateCallbackDone: Promise<void>
+  finished: Promise<void>
+  skipTransition: () => void
+}
+
 let inFlight: AbortController | null = null
 
 /**
@@ -336,6 +396,7 @@ export async function swapToPage(
 
   try {
     const response = await fetch(href, { signal: controller.signal })
+    if (controller.signal.aborted) return "aborted"
     if (!response.ok) return "failed"
     const html = await response.text()
     if (controller.signal.aborted) return "aborted"
@@ -350,9 +411,10 @@ export async function swapToPage(
     const toSection =
       next.querySelector('meta[name="title-id"]')?.getAttribute("content") ?? ""
 
-    resetCustomActivityRegistrar()
-
     const commit = () => {
+      // View transitions can defer this callback past a newer navigation.
+      // Check again at publication, before changing history or page globals.
+      if (controller.signal.aborted) return
       if (opts.pushUrl) {
         window.history.replaceState(
           { ...readHistoryState(), adtScrollY: window.scrollY },
@@ -366,6 +428,7 @@ export async function swapToPage(
       // on mount — the stepper puts back the body background — would write the
       // departing page's value over the incoming page's.
       disposeActivityInitializers()
+      resetCustomActivityRegistrar()
       swapHead(next)
       swapBodyAttributes(next)
       swapMain(next)
@@ -384,13 +447,12 @@ export async function swapToPage(
 
     const viewTransition = (
       document as Document & {
-        startViewTransition?: (cb: () => void) => {
-          updateCallbackDone: Promise<void>
-          finished: Promise<void>
-        }
+        startViewTransition?: (cb: () => void) => PageTurnTransition
       }
     ).startViewTransition
     if (viewTransition && !prefersReducedMotion()) {
+      const transition = viewTransition.call(document, commit)
+      forwardRootPressesDuring(transition)
       // `updateCallbackDone`, not `finished`: this waits for `commit` itself
       // rather than the animation that follows it. A throw inside `commit`
       // rejects this promise, which reaches the catch below and lets the
@@ -398,12 +460,12 @@ export async function swapToPage(
       // the rejection inside the transition, `swapToPage` has already
       // returned "ok", and the reader is stranded on a pushed URL with a
       // half-committed page — the non-animated path recovers, this one did not.
-      await viewTransition.call(document, commit).updateCallbackDone
+      await transition.updateCallbackDone
     } else {
       commit()
     }
 
-    return "ok"
+    return controller.signal.aborted ? "aborted" : "ok"
   } catch (err) {
     if (controller.signal.aborted) return "aborted"
     console.warn("ADT soft navigation failed, falling back to a full load", err)
@@ -411,6 +473,18 @@ export async function swapToPage(
   } finally {
     if (inFlight === controller) inFlight = null
   }
+}
+
+/**
+ * An embedded page (`?embed=1`, the Studio storyboard preview) navigates by
+ * document load, which would drop the flag and bring back the full reader
+ * chrome inside the host's frame. Carry it over to the target (#1092).
+ */
+function keepEmbedMode(href: string): string {
+  if (new URLSearchParams(window.location.search).get("embed") !== "1") return href
+  const target = new URL(href, window.location.href)
+  target.searchParams.set("embed", "1")
+  return target.href
 }
 
 /**
@@ -422,7 +496,7 @@ export async function swapToPage(
  */
 export function navigateToPage(href: string): void {
   if (!canSoftNavigate()) {
-    window.location.href = href
+    window.location.href = keepEmbedMode(href)
     return
   }
 
@@ -442,7 +516,8 @@ export function navigateToPage(href: string): void {
  * state and re-applied once the destination page is in place.
  */
 export function subscribeSoftNavHistory(): () => void {
-  if (!canSoftNavigate()) return () => {}
+  if (!supportsSoftNavigation()) return () => {}
+  softNavigationEnabled = true
 
   const previousScrollRestoration = window.history.scrollRestoration
   window.history.scrollRestoration = "manual"
@@ -456,7 +531,9 @@ export function subscribeSoftNavHistory(): () => void {
 
   window.addEventListener("popstate", onPopState)
   return () => {
+    softNavigationEnabled = false
     window.removeEventListener("popstate", onPopState)
+    inFlight?.abort()
     window.history.scrollRestoration = previousScrollRestoration
   }
 }

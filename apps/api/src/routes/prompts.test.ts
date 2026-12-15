@@ -62,6 +62,24 @@ describe("GET /prompt-models", () => {
 })
 
 describe("PUT /prompt-models", () => {
+  it("AC-4: reserves the built-in Sol folder and versions edits without overwriting shipped prompts", async () => {
+    writePrompt("section", "Base GPT-5.4")
+    writeModelPrompt("openai_gpt_6_1_sol", "section", "Shipped Sol")
+    const collision = await app().request("/prompt-models", {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ models: ["openai:gpt_6_1_sol"] }),
+    })
+    expect(collision.status).toBe(400)
+    const routes = app()
+    const url = "/prompts/section?model=openai%3Agpt-6.1-sol"
+    expect((await (await routes.request(url)).json()).content).toBe("Shipped Sol")
+    const edited = await routes.request(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: "Edited Sol" }) })
+    expect(edited.status).toBe(200)
+    expect((await (await routes.request(url)).json()).content).toBe("Edited Sol")
+    expect(fs.readFileSync(path.join(promptsDir, "openai_gpt_6_1_sol", "section.liquid"), "utf8")).toBe("Shipped Sol")
+    expect((await (await routes.request("/prompts/section?model=openai%3Agpt-5.4")).json()).content).toBe("Base GPT-5.4")
+  })
+
   it("stores normalized unique prompt model ids", async () => {
     const res = await app().request("/prompt-models", {
       method: "PUT",
@@ -978,5 +996,37 @@ describe("PUT /books/:label/templates/:name", () => {
       body: JSON.stringify({ content: "x" }),
     })
     expect(res.status).toBe(404)
+  })
+})
+
+describe("book prompt and template label validation", () => {
+  it("rejects traversal labels on every book-scoped route", async () => {
+    writePrompt("page_sectioning", "global prompt")
+    writeTemplate("two_column_render", "global template")
+
+    const requests = [
+      { path: "/books/..%2Foutside/prompts/page_sectioning", method: "GET" },
+      { path: "/books/..%2Foutside/prompts/page_sectioning/versions", method: "GET" },
+      {
+        path: "/books/..%2Foutside/prompts/page_sectioning/versions/20260101T000000000Z-000.liquid/current",
+        method: "PUT",
+      },
+      { path: "/books/..%2Foutside/prompts/page_sectioning", method: "DELETE" },
+      { path: "/books/..%2Foutside/prompts/page_sectioning", method: "PUT" },
+      { path: "/books/..%2Foutside/templates/two_column_render", method: "GET" },
+      { path: "/books/..%2Foutside/templates/two_column_render", method: "PUT" },
+    ] as const
+
+    for (const { path: requestPath, method } of requests) {
+      const res = await app().request(requestPath, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: method === "PUT" ? JSON.stringify({ content: "traversal marker" }) : undefined,
+      })
+
+      expect(res.status, `${method} ${requestPath}`).toBe(400)
+    }
+
+    expect(fs.existsSync(path.join(tmpDir, "outside"))).toBe(false)
   })
 })

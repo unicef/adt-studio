@@ -89,11 +89,20 @@ function setLocation(href: string): void {
  * rejected `updateCallbackDone` instead of propagating out of the call. Running
  * it inline would let a throw escape synchronously and the failure path would
  * pass for the wrong reason.
+ *
+ * Pass `finished` promises to keep animations running past the commit: each
+ * transition takes the next one, and once they run out `finished` settles with
+ * the commit.
  */
-function stubViewTransition(): ReturnType<typeof vi.fn> {
+function stubViewTransition(...finished: Promise<void>[]): ReturnType<typeof vi.fn> {
   const startViewTransition = vi.fn((cb: () => void) => {
     const done = Promise.resolve().then(cb)
-    return { updateCallbackDone: done, ready: done, finished: done }
+    return {
+      updateCallbackDone: done,
+      ready: done,
+      finished: finished.shift() ?? done,
+      skipTransition: vi.fn(),
+    }
   })
   Object.defineProperty(document, "startViewTransition", {
     configurable: true,
@@ -107,16 +116,20 @@ function setSystemReducedMotion(matches: boolean): void {
   vi.stubGlobal("matchMedia", vi.fn(() => ({ matches })))
 }
 
+let disposeSoftNav: (() => void) | undefined
+
 beforeEach(() => {
   installDocument(pageHtml({ sectionId: "pg001_sec001", title: "Page one" }))
   setLocation("http://localhost/book/pg001_sec001.html")
   vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false })))
+  disposeSoftNav = subscribeSoftNavHistory()
   initializePageContent.mockClear()
   disposeActivityInitializers.mockClear()
   announceToScreenReader.mockClear()
 })
 
 afterEach(() => {
+  disposeSoftNav?.()
   getDefaultStore().set(pagesAtom, [])
   getDefaultStore().set(currentPageNumberAtom, null)
   getDefaultStore().set(translationsAtom, {})
@@ -504,6 +517,180 @@ describe("swapToPage crossfade", () => {
     expect(startViewTransition).toHaveBeenCalledTimes(1)
   })
 
+  describe("text selection during the transition", () => {
+    // Every test settles its animations in `finally`: the listener sits on
+    // `document`, which outlives each test, so one left open would cancel root
+    // presses in every later test.
+    function animation() {
+      let resolve!: () => void
+      let reject!: (err: unknown) => void
+      const finished = new Promise<void>((res, rej) => {
+        resolve = res
+        reject = rej
+      })
+      return { finished, resolve, reject }
+    }
+    // A double-click's second press: the one that selects a word.
+    function pressIsCancelled(target: Element = document.documentElement): boolean {
+      const event = new MouseEvent("mousedown", { bubbles: true, cancelable: true, detail: 2 })
+      target.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    // Lets the release chained on `finished` run.
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+    beforeEach(() => {
+      Object.defineProperty(document, "elementFromPoint", {
+        configurable: true,
+        value: vi.fn(() => null),
+      })
+    })
+
+    afterEach(() => {
+      Reflect.deleteProperty(document, "elementFromPoint")
+    })
+
+    it("is blocked while the animation runs and allowed once it finishes", async () => {
+      const turn = animation()
+      stubViewTransition(turn.finished)
+      mockFetchOnce(pageHtml({ sectionId: "pg002_sec001", title: "Page two" }))
+      try {
+        expect(await swapToPage("http://localhost/book/pg002_sec001.html")).toBe("ok")
+        expect(pressIsCancelled()).toBe(true)
+      } finally {
+        turn.resolve()
+        await flush()
+      }
+      expect(pressIsCancelled()).toBe(false)
+    })
+
+    it("is allowed again when the animation fails", async () => {
+      const turn = animation()
+      stubViewTransition(turn.finished)
+      mockFetchOnce(pageHtml({ sectionId: "pg002_sec001", title: "Page two" }))
+      try {
+        expect(await swapToPage("http://localhost/book/pg002_sec001.html")).toBe("ok")
+      } finally {
+        turn.reject(new Error("transition skipped"))
+        await flush()
+      }
+      expect(pressIsCancelled()).toBe(false)
+    })
+
+    it("leaves presses on the page's own elements alone", async () => {
+      const turn = animation()
+      stubViewTransition(turn.finished)
+      mockFetchOnce(pageHtml({ sectionId: "pg002_sec001", title: "Page two" }))
+      try {
+        expect(await swapToPage("http://localhost/book/pg002_sec001.html")).toBe("ok")
+        expect(pressIsCancelled(document.querySelector("main")!)).toBe(false)
+      } finally {
+        turn.resolve()
+        await flush()
+      }
+    })
+
+    it("stays blocked until the last of overlapping page turns finishes", async () => {
+      const first = animation()
+      const second = animation()
+      stubViewTransition(first.finished, second.finished)
+      try {
+        mockFetchOnce(pageHtml({ sectionId: "pg002_sec001", title: "Page two" }))
+        expect(await swapToPage("http://localhost/book/pg002_sec001.html")).toBe("ok")
+        mockFetchOnce(pageHtml({ sectionId: "pg003_sec001", title: "Page three" }))
+        expect(await swapToPage("http://localhost/book/pg003_sec001.html")).toBe("ok")
+
+        // The browser skips the first animation when the second starts, so it
+        // settles while the second is still running.
+        first.resolve()
+        await flush()
+        expect(pressIsCancelled()).toBe(true)
+      } finally {
+        first.resolve()
+        second.resolve()
+        await flush()
+      }
+      expect(pressIsCancelled()).toBe(false)
+    })
+
+    describe("forwarding the press to the control under the pointer", () => {
+      function nextButtonUnderPointer() {
+        const button = document.createElement("button")
+        const onClick = vi.fn()
+        button.addEventListener("click", onClick)
+        document.body.append(button)
+        Object.defineProperty(document, "elementFromPoint", {
+          configurable: true,
+          value: vi.fn(() => button),
+        })
+        return { button, onClick }
+      }
+      function pressRoot(button = 0): void {
+        document.documentElement.dispatchEvent(
+          new MouseEvent("mousedown", { bubbles: true, cancelable: true, button }),
+        )
+      }
+
+      it("skips the animation and clicks the control", async () => {
+        const turn = animation()
+        const startViewTransition = stubViewTransition(turn.finished)
+        const { button, onClick } = nextButtonUnderPointer()
+        mockFetchOnce(pageHtml({ sectionId: "pg002_sec001", title: "Page two" }))
+        try {
+          expect(await swapToPage("http://localhost/book/pg002_sec001.html")).toBe("ok")
+          pressRoot()
+          expect(startViewTransition.mock.results[0].value.skipTransition).toHaveBeenCalledTimes(1)
+          expect(onClick).toHaveBeenCalledTimes(1)
+        } finally {
+          button.remove()
+          turn.resolve()
+          await flush()
+        }
+      })
+
+      it("ignores presses from other mouse buttons", async () => {
+        const turn = animation()
+        stubViewTransition(turn.finished)
+        const { button, onClick } = nextButtonUnderPointer()
+        mockFetchOnce(pageHtml({ sectionId: "pg002_sec001", title: "Page two" }))
+        try {
+          expect(await swapToPage("http://localhost/book/pg002_sec001.html")).toBe("ok")
+          pressRoot(1)
+          expect(onClick).not.toHaveBeenCalled()
+        } finally {
+          button.remove()
+          turn.resolve()
+          await flush()
+        }
+      })
+
+      it("stops forwarding once the animation finishes", async () => {
+        const turn = animation()
+        stubViewTransition(turn.finished)
+        const { button, onClick } = nextButtonUnderPointer()
+        mockFetchOnce(pageHtml({ sectionId: "pg002_sec001", title: "Page two" }))
+        try {
+          expect(await swapToPage("http://localhost/book/pg002_sec001.html")).toBe("ok")
+        } finally {
+          turn.resolve()
+          await flush()
+        }
+        pressRoot()
+        button.remove()
+        expect(onClick).not.toHaveBeenCalled()
+      })
+    })
+
+    it("is never blocked when the page turn does not animate", async () => {
+      stubViewTransition()
+      setSystemReducedMotion(true)
+      mockFetchOnce(pageHtml({ sectionId: "pg002_sec001", title: "Page two" }))
+
+      expect(await swapToPage("http://localhost/book/pg002_sec001.html")).toBe("ok")
+      expect(pressIsCancelled()).toBe(false)
+    })
+  })
+
   it("skips the transition when the OS asks for reduced motion", async () => {
     const startViewTransition = stubViewTransition()
     setSystemReducedMotion(true)
@@ -643,4 +830,91 @@ describe("prefetchPage", () => {
 
     expect(document.head.querySelector('link[rel="prefetch"]')).toBeNull()
   })
+})
+
+it("clears page-owned grading state before initializing an answerless legacy page", async () => {
+  window.correctAnswers = { "item-1": "sun" }
+  window.activityAnswerTextIds = { "item-1": "old_ans_item-1" }
+  window.interchangeablePairs = { "item-1": ["item-2"] }
+  mockFetchOnce(pageHtml({ sectionId: "pg003_sec001", title: "Free response" }))
+  initializePageContent.mockImplementationOnce(() => {
+    expect(window.correctAnswers).toBeUndefined()
+    expect(window.activityAnswerTextIds).toBeUndefined()
+    expect(window.interchangeablePairs).toBeUndefined()
+  })
+  expect(await swapToPage("pg003_sec001.html")).toBe("ok")
+  expect(initializePageContent).toHaveBeenCalledOnce()
+})
+
+it("does not commit a superseded page after waiting for a view transition", async () => {
+  const commits: Array<() => void> = []
+  Object.defineProperty(document, "startViewTransition", {
+    configurable: true,
+    value: (callback: () => void) => {
+      const done = new Promise<void>((resolve) => commits.push(() => { callback(); resolve() }))
+      return { updateCallbackDone: done, finished: done }
+    },
+  })
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: true, text: async () => pageHtml({ sectionId: url, title: url }) })))
+  const older = swapToPage("older.html", { pushUrl: true })
+  await vi.waitFor(() => expect(commits).toHaveLength(1))
+  const latest = swapToPage("latest.html", { pushUrl: true })
+  await vi.waitFor(() => expect(commits).toHaveLength(2))
+  commits[1]()
+  expect(await latest).toBe("ok")
+  commits[0]()
+  expect(await older).toBe("aborted")
+  expect(document.querySelector("h1")?.textContent).toBe("latest.html")
+  expect(initializePageContent).toHaveBeenCalledTimes(1)
+})
+
+it("treats an old HTTP error as superseded instead of requesting a hard-navigation fallback", async () => {
+  let finish!: (response: { ok: boolean }) => void
+  vi.stubGlobal("fetch", vi.fn((url: string) => url === "old-error.html"
+    ? new Promise((resolve) => { finish = resolve })
+    : Promise.resolve({ ok: true, text: async () => pageHtml({ sectionId: "latest", title: "Latest" }) })))
+  const older = swapToPage("old-error.html")
+  expect(await swapToPage("latest.html")).toBe("ok")
+  finish({ ok: false })
+  expect(await older).toBe("aborted")
+  expect(document.querySelector("h1")?.textContent).toBe("Latest")
+})
+
+
+it("keeps standalone HTTP activities on document navigation", async () => {
+  disposeSoftNav?.()
+  const fetcher = vi.fn()
+  vi.stubGlobal("fetch", fetcher)
+  expect(canSoftNavigate()).toBe(false)
+  const { navigateToPage } = await import("./page-swap")
+  navigateToPage("http://localhost/book/next.html")
+  expect(window.location.href).toBe("http://localhost/book/next.html")
+  expect(fetcher).not.toHaveBeenCalled()
+})
+
+it("keeps ?embed=1 when an embedded page navigates by document load (#1092)", async () => {
+  disposeSoftNav?.()
+  setLocation("http://localhost/adt-preview/pg009_sec002.html?embed=1")
+  const { navigateToPage } = await import("./page-swap")
+  navigateToPage("pg010_sec001.html#item-3")
+  expect(window.location.href).toBe("http://localhost/adt-preview/pg010_sec001.html?embed=1#item-3")
+})
+
+it("does not add embed to a page turn outside embed mode", async () => {
+  disposeSoftNav?.()
+  setLocation("http://localhost/book/pg009_sec002.html")
+  const { navigateToPage } = await import("./page-swap")
+  navigateToPage("http://localhost/book/pg010_sec001.html")
+  expect(window.location.href).toBe("http://localhost/book/pg010_sec001.html")
+})
+
+it("aborts a pending navigation when the full reader is disposed", async () => {
+  let finish!: (response: unknown) => void
+  vi.stubGlobal("fetch", vi.fn(() => new Promise((resolve) => { finish = resolve })))
+  const pending = swapToPage("late.html")
+  disposeSoftNav?.()
+  finish({ ok: true, text: async () => pageHtml({ sectionId: "late", title: "Late" }) })
+  expect(await pending).toBe("aborted")
+  expect(initializePageContent).not.toHaveBeenCalled()
+  expect(canSoftNavigate()).toBe(false)
 })
