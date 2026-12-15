@@ -67,6 +67,14 @@ describe("new pipeline run entry points", () => {
     expect(bare).toEqual([])
   })
 
+  it("keeps Extract re-runs on the new screen (develop's follow opens its old /books/… route)", () => {
+    const following = files
+      .filter((file) => /useExtractRerun\(/.test(file.text))
+      .filter((file) => /\.start\(\s*\)|\.startReplace\(|follow:\s*true|viewAfter(?:Start)?:\s*true/.test(file.text))
+      .map((file) => file.path)
+    expect(following).toEqual([])
+  })
+
   it("starts Sectioning at Sectioning whenever the book has pages, as develop does (not only assembled ones)", () => {
     const wrong = files
       .filter((file) => /resolveSectioningStartStage\(\s*\w+\s*,\s*(?!hasExtractedPages\b)\w+/.test(file.text))

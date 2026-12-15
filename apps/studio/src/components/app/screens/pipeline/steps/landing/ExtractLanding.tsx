@@ -103,7 +103,8 @@ export function ExtractLanding({ bookLabel, beforeRun }: { bookLabel: string; be
 
   const handleRun = () => {
     if (gate.blocked || status.isRunning || rerun.blocked) return
-    rerun.start()
+    // Stay on the new Extract screen: develop's `follow` opens its own /books/… route.
+    rerun.start({ follow: false })
   }
 
   return (

@@ -44,6 +44,8 @@ describe("useExtractRun", () => {
     const { result } = renderHook(() => useExtractRun("raven"))
     act(() => result.current.run())
     expect(mocks.start).toHaveBeenCalledTimes(1)
+    // Develop's follow navigates to its old /books/… screen; the new UI stays where it is.
+    expect(mocks.start).toHaveBeenCalledWith({ follow: false })
     expect(mocks.queueRun).not.toHaveBeenCalled()
   })
 

@@ -40,7 +40,8 @@ export function useExtractRun(label: string): ExtractRun {
 
   const run = useCallback(() => {
     if (!canRun) return
-    rerun.start()
+    // Stay on the new Extract screen: develop's `follow` opens its own /books/… route.
+    rerun.start({ follow: false })
   }, [canRun, rerun])
 
   return {
