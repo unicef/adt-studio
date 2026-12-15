@@ -380,3 +380,8 @@ describe("buildBookSummaryConfig", () => {
     expect(config.outputLanguage).toBe("en")
   })
 })
+
+it("removes credentials from summary errors before truncating them", () => {
+  const warning = bookSummaryWarning(new Error("request failed with Authorization: Bearer review-marker"))
+  expect(JSON.stringify(warning)).not.toContain("review-marker")
+})
