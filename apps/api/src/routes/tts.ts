@@ -897,7 +897,7 @@ export function createTTSRoutes(booksDir: string, configPath?: string, taskServi
       }) => {
         const pageId = speechPageId(textEntry.id, status.pageIds, authoredElementAudioIds)
         const pageBatch = isBatchableSpeechEntry(pageId, options.targetProvider, normalizedLanguage, config.speech)
-        const itemFallback = !!pageBatch && !openaiApiKey && !config.speech?.word_highlighting
+        let itemFallback = !!pageBatch && !openaiApiKey && !config.speech?.word_highlighting
         if (pageBatch && !itemFallback) {
           if (!openaiApiKey) throw new HTTPException(400, { message: "Page-batched speech requires an OpenAI key for audio alignment." })
           // The request this entry travels in: its chunk of the page when
@@ -916,12 +916,18 @@ export function createTTSRoutes(booksDir: string, configPath?: string, taskServi
           // enters the manifest. Neighboring manual/generated files survive.
           const requested = generated.entries.find((entry) => entry.textId === textEntry.id)
           if (requested) return requested
-          // The page was narrated but this entry's audio could not be located
-          // in it. That is a failure to report, with its reason, not an entry
-          // that has nothing to say.
           const gap = generated.unaligned.find((entry) => entry.textId === textEntry.id)
-          if (gap) throw new Error(gap.reason)
-          return null
+          if (!gap) return null
+          // The page was narrated but this entry's audio could not be located
+          // in it. The page recording is cached, so asking for the page again
+          // would return the same recording and the same gap, for ever. The
+          // user asked for this one entry: narrate it on its own, with the
+          // provider, model and voice they chose, and record that it did not
+          // come from the page recording.
+          console.warn(
+            `[tts] ${safeLabel}: ${textEntry.id} (${normalizedLanguage}) has no audio in its page recording (${gap.reason}); narrating it on its own`
+          )
+          itemFallback = true
         }
         const entry = await generateSpeechFile({
           sampleRate: config.speech?.sample_rate, bitRate: config.speech?.bit_rate,

@@ -270,3 +270,38 @@ it("a page split by batch_max_chars is current after the run, and the next run l
   }
   expect(audioStatuses().every((item) => item.current)).toBe(true)
 })
+
+// #846 review. A page run can report an entry whose audio could not be located
+// in the page recording, and it tells the user to regenerate that entry from
+// the Speech view. The page recording is cached, so asking for the page again
+// returns the same recording and the same gap. The entry the user asked for is
+// therefore narrated on its own, with the voice they chose, and recorded as such.
+it("regenerating an entry the page recording has no audio for narrates that entry on its own", async () => {
+  transport.mockImplementation(async (url) => {
+    if (String(url).includes(":generateContent")) return Response.json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/L16;rate=24000", data: Buffer.alloc(96000).toString("base64") } }] } }] })
+    // The recording holds the second sentence only.
+    if (String(url).includes("/audio/transcriptions")) return Response.json({ text: "Neighbor", duration: 2, words: [{ word: "Neighbor", start: 0, end: 1.9 }] })
+    throw new Error(`Unexpected provider URL: ${url}`)
+  })
+  await createStageRunner().run(label, { booksDir: root, promptsDir, configPath: configPath(), fromStage: "speech", toStage: "speech",
+    credentials: { gemini: { apiKey: "fixture" }, openai: { apiKey: "fixture" } } }, { emit: () => {} })
+  const synthesized = () => transport.mock.calls.filter(([url]) => String(url).includes(":generateContent"))
+  expect(synthesized()).toHaveLength(1)
+  expect(audio()!.data.failed?.map((item) => item.textId)).toEqual(["pg001_t001"])
+  expect(audio()!.data.entries.map((entry) => entry.textId)).toEqual(["pg001_t002"])
+
+  const response = await generate({ alignment: true })
+  expect(response.status, await response.clone().text()).toBe(200)
+  // One more request, for this entry alone.
+  expect(synthesized()).toHaveLength(2)
+  const body = String(synthesized()[1][1]?.body)
+  expect(body).toContain("Hello")
+  expect(body).not.toContain("Neighbor")
+  const published = audio()!.data
+  expect(published.entries.find((entry) => entry.textId === "pg001_t001")).toMatchObject({ pageBatchFallback: "single-item", voice: "Kore" })
+  expect(published.failed ?? []).toEqual([])
+  expect(statuses().filter((item) => item.identity.kind === "audio").map((item) => [item.identity.id, item.current])).toEqual([
+    ["pg001_t001", true],
+    ["pg001_t002", true],
+  ])
+})
