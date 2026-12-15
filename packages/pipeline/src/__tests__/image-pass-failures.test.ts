@@ -50,3 +50,22 @@ it("renders a pages-unchanged warning as one English line, listing at most five 
   expect(formatStepWarnings([{ kind: "pages-skipped", count: 1 }, { kind: "pages-unchanged", pages }]))
     .toBe("Completed with 1 page(s) skipped; 7 page(s) kept their extracted images unchanged after a failure: pg001 (boom), pg002 (boom), pg003 (boom), pg004 (boom), pg005 (boom), … and 2 more.")
 })
+
+it.each([
+  "Authorization: Bearer review-marker",
+  "X-API-Key: review-marker",
+  "X-OpenAI-Key: review-marker",
+  "X-ADT-Provider-Codex-Key: review-marker",
+  "X-Azure-Speech-Key: review-marker",
+  "token=review-marker",
+  "https://user:review-marker@provider.example/path",
+  "https://provider.example/path?key=review-marker",
+  "Incorrect API key provided: review-marker",
+  "sk-proj-review-marker",
+])("removes credentials before logging or recording a failure (%s)", async (message) => {
+  const failures: ImagePassFailure[] = []
+  const logged: string[] = []
+  await recordOptionalModelFailure(failures, "pg001", async () => { throw new Error(message) }, (error) => logged.push(error))
+  expect(JSON.stringify([logged, failures, imagePassWarning(failures)])).not.toContain("review-marker")
+  expect(JSON.stringify(imagePassWarning([{ pageId: "pg001", error: message }]))).not.toContain("review-marker")
+})
