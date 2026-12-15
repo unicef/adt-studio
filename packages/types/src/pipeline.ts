@@ -155,7 +155,7 @@ export const PIPELINE: StageDef[] = [
     dependsOn: ["easy-read", "quizzes", "captions", "glossary", "toc"],
     steps: [
       { name: "catalog-translation", label: "Catalog Translation", modelDefault: "llm" },
-      { name: "core-tts-catalog", label: "TTS Normalization", modelDefault: "llm", dependsOn: ["catalog-translation"] },
+      { name: "core-tts-catalog", label: "Speech Preparation", modelDefault: "llm", dependsOn: ["catalog-translation"] },
       { name: "image-translation", label: "Image Translation", modelDefault: "image-generation", dependsOn: ["catalog-translation"] },
     ],
   },
@@ -246,3 +246,45 @@ export const PAGE_PROGRESS_STEPS: ReadonlySet<StepName> = new Set(
 export const BOOK_LEVEL_STAGES: ReadonlySet<StageName> = new Set(
   PIPELINE.filter((stage) => !stage.steps.some((step) => step.pageProgress)).map((stage) => stage.name)
 )
+
+/**
+ * Stages an imported-ADT project cannot show at all. The published HTML is the
+ * working source, so there is no source PDF behind Extract and no PDF-derived
+ * section history behind Sectioning.
+ */
+export const IMPORTED_ADT_UNAVAILABLE_STAGE_NAMES = ["extract", "sectioning"] as const
+
+export type ImportedAdtUnavailableStage = (typeof IMPORTED_ADT_UNAVAILABLE_STAGE_NAMES)[number]
+
+export const IMPORTED_ADT_UNAVAILABLE_STAGES: ReadonlySet<StageName> = new Set(
+  IMPORTED_ADT_UNAVAILABLE_STAGE_NAMES,
+)
+
+export function isImportedAdtUnavailableStage(
+  stage: string,
+): stage is ImportedAdtUnavailableStage {
+  return IMPORTED_ADT_UNAVAILABLE_STAGES.has(stage as StageName)
+}
+
+/**
+ * Stages an imported-ADT project must never re-run. This is a superset of
+ * `IMPORTED_ADT_UNAVAILABLE_STAGES`: Storyboard stays browsable so the user can
+ * edit the imported HTML, but regenerating it would overwrite that HTML with
+ * output derived from source entities the import never had.
+ */
+export const IMPORTED_ADT_LOCKED_STAGES: ReadonlySet<StageName> = new Set<StageName>([
+  ...IMPORTED_ADT_UNAVAILABLE_STAGES,
+  "storyboard",
+])
+
+/** Catalog output ownership, derived through the shared step-to-stage map. */
+export const OUTPUT_KIND_TO_STEP = {
+  caption: "image-captioning", translation: "catalog-translation", "easy-read": "easy-read",
+  preparation: "core-tts-catalog", audio: "tts", timestamps: "word-timestamps", "image-translation": "image-translation",
+} as const satisfies Record<import("./output-freshness.js").OutputKind, StepName>
+export const OUTPUT_KIND_TO_STAGE = Object.fromEntries(Object.entries(OUTPUT_KIND_TO_STEP).map(([kind, step]) => [kind, STEP_TO_STAGE[step]])) as Record<import("./output-freshness.js").OutputKind, StageName>
+
+/** Generators outside catalog freshness whose attempts reset on source edits. */
+export const SOURCE_GENERATION_RESET_STEPS = PIPELINE
+  .filter((stage) => stage.name === "quizzes" || stage.name === "glossary" || stage.name === "toc")
+  .flatMap((stage) => stage.steps.map((step) => step.name))

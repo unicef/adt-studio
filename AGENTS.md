@@ -7,18 +7,47 @@ ADT Studio is a desktop-first application for automated book production — extr
 - **Monorepo**: pnpm workspaces
 - **Backend**: Hono (HTTP server), node-sqlite3-wasm (pure WASM SQLite), Zod
 - **Frontend**: React + Vite SPA, TanStack (Router, Query, Table, Form), Tailwind CSS
-- **Desktop**: Electron (electron-vite + electron-builder; API server bundled into the main process)
+- **Desktop**: Electron (electron-vite + electron-builder; API server bundled and run in an Electron utility process)
 - **Language**: TypeScript (strict mode)
 - **Testing**: Vitest
 
 ## 6 Core Principles (Non-Negotiable)
 
 1. **Book-Level Storage** — All book data lives in one directory (zippable, shareable). Never store book data elsewhere.
-2. **Entity-Level Versioning** — NEVER overwrite entities. Always create new versions. Users must be able to roll back.
+2. **Entity-Level Versioning** — NEVER overwrite entities. Always create new versions. Users must be able to roll back. The sole physical-recovery exception is SPEC-0003's explicitly confirmed, verified exact-byte restoration of a damaged historical tuple: uninterrupted tuple evidence, a transaction-scoped permit and an immutable damage audit are required; a selected repaired row also receives a new selected version. This does not authorize arbitrary historical editing or regeneration in place. SPEC-0003's Extract re-run amendment adds one deletion exception: a confirmed, content-bound Retry or Replace on an Extract-only book (no Sectioning or later output, current or historical) deletes Extract's own node history, which cannot be restored; nothing another stage owns is ever deleted this way.
 3. **LLM-Level Caching** — Cache at the LLM call level. Hash ordered inputs for cache keys. Reruns are fast if params unchanged.
 4. **Maximum Transparency** — All LLM calls, prompts, and responses must be user-inspectable. No black boxes.
 5. **Minimize Dependencies** — Avoid new deps. Flat files > database when sufficient. In-memory queues > external services.
 6. **Pure JS/TS Over Native** — Always prefer pure JS/WASM libraries over native C/C++ bindings (e.g., node-sqlite3-wasm over better-sqlite3).
+
+## Operating rules
+
+Use [the SDD process](docs/SPEC_DRIVEN_DEVELOPMENT.md#3-choosing-a-lane) to select a
+lane, and follow its [review and merge requirements](docs/SPEC_DRIVEN_DEVELOPMENT.md#9-reviews-and-merging)
+for every PR. Resolve an uncertain lane at triage before implementation.
+
+1. **Load the stack first.** Start from this file and follow the context map. For spec-lane work the approved spec is required session input.
+2. **One task, one issue, one PR.** If the branch grows past its issue, stop, split, open the second issue.
+3. **Search before opening.** Check open PRs and issues for the same change.
+4. **Declare honestly.** The PR body lists what was verified (commands, results) and what was not.
+5. **Never merge your own agent's work unreviewed.** The person who prompted the agent is the author, not the reviewer.
+6. **Respect invariants mechanically.** Read docs/INVARIANTS.md before touching entities, IDs, staleness or layering; run `pnpm lint:invariants` (planned; see docs/INVARIANTS.md).
+7. **Update the map you used.** A doc found wrong during the session is fixed in the same PR.
+8. **Experiments stay in the experiment lane.** A branch that outgrew its issue becomes a finding + spec, not a bigger PR.
+
+## Context map — read before you start
+
+| If the task touches…        | Read first                                                                          |
+|-----------------------------|-------------------------------------------------------------------------------------|
+| an entity, save, regenerate | docs/ARCHITECTURE.md#book-directory-structure (an `#entities` section is planned), docs/INVARIANTS.md |
+| staleness, re-render, cache | docs/specs/SPEC-0001-per-section-staleness.md (in review — arrives with PR #879)     |
+| sectioning, reading order   | docs/specs/SPEC-0003-sectioning-modes.md (approved), #834                            |
+| a prompt under prompts/     | docs/PROMPTS.md (planned; prompt contracts), the prompt validator                   |
+| the reader (adt-runtime)    | docs/ARCHITECTURE.md#runtime (planned), docs/SECURITY_MODEL.md (planned)            |
+| exports or publishing       | docs/PRODUCT.md#registry (planned), docs/specs/SPEC-0006-publishing (planned)       |
+| anything user-facing        | docs/UX_GOALS.md, docs/PRODUCT.md#critical-path (planned)                            |
+| a stage run, a status or read endpoint, save, preview, export, or a new safeguard | docs/UX_GOALS.md               |
+| deleting or pruning branches | docs/BRANCH_HYGIENE.md                                                             |
 
 ## Architecture
 
@@ -94,6 +123,9 @@ docker run -p 8080:80 -v ./books:/app/books adt-studio
 | `FONTS_CACHE_DIR` | `<BOOKS_DIR>/.fonts-cache` | Global Google Fonts cache shared across books (persists in the books volume by default) |
 | `STYLEGUIDES_DIR` | `<BOOKS_DIR>/.styleguides` | User-uploaded global style guides. LLM-generated guides live under each book's `styleguides/` directory so project exports remain self-contained. Bundled presets remain read-only. |
 | `PORT` | `3001` | Internal only — nginx proxies to this |
+| `ADT_SCREENSHOT_CONCURRENCY` | `min(8, max(2, cores - 1))` | Max simultaneous screenshot captures per API process (see [docs/ARCHITECTURE.md#screenshot-capture](docs/ARCHITECTURE.md#screenshot-capture)) |
+| `ADT_SCREENSHOT_DEBUG` | unset | Set to any value to log per-capture queue wait, capture duration, and semaphore occupancy |
+| `ADT_SETUP_RECOMMENDER_MODEL` | unset (the config's `default_model`, else the built-in default) | Model for Add Book's auto mode reading the PDF (`POST /api/setup-recommendation`, issue #333). Its AI answers, and those of the Look step's free questions (`POST /api/setup-recommendation/:id/chat`), are cached in `<BOOKS_DIR>/.cache/setup-recommender`, shared by every PDF; entries older than 30 days are removed. The free questions don't read this variable: their model is the config's `setup_assistant_model` (Settings → Models → Add Book assistant), else `default_model` |
 
 **`TEMPLATES_DIR` trap:** The Dockerfile and `docker-compose.yml` set `TEMPLATES_DIR=/app/templates` but the application **never reads this env var**. Templates dir is always derived from `path.join(path.dirname(PROMPTS_DIR), "templates")`. To use a custom templates directory, mount it as a sibling of `prompts/` — i.e. override `PROMPTS_DIR` and keep `templates/` next to it.
 
@@ -122,6 +154,8 @@ pnpm test          # Run tests (builds first via pretest)
 pnpm typecheck     # TypeScript strict check (tsc --build; excludes apps/adt-runtime)
 pnpm lint          # Lint apps/studio — the only package with an eslint config
 pnpm build         # Build all packages
+pnpm pipeline doctor [books-dir]   # Read-only compatibility check (schema, locks, ownership, duplicate or re-keyed IDs). A connection held by another process returns BOOK_BUSY; retry after it closes.
+pnpm pipeline extract-report [books-dir] [--label <l>] [--compare <l2>] [--json] [--csv pages|tasks]   # Read-only Extract metrics per book: text layer, images and duplicates, pruning, per-task calls/cache/tokens/cost; --compare diffs two books of the same PDF
 ```
 
 ESLint is configured for `apps/studio` only (`apps/studio/eslint.config.js`), so
@@ -147,7 +181,7 @@ pnpm --filter @adt/desktop build:linux   # Linux AppImage
 
 #### How the desktop app runs the API
 
-The API server is bundled by esbuild into a single ESM file (`apps/api/dist-electron/api-server.mjs`, plus required WASM assets) and copied into the Electron output. The Electron **main process** boots the API in-process on a free local port and the **renderer process** loads the Studio SPA. The frontend detects the Electron environment via the preload-injected `window.electronAPI` and points its API calls at the local API port.
+The API server is bundled by esbuild into a single ESM file (`apps/api/dist-electron/api-server.mjs`, plus required WASM assets) and copied into the Electron output. The Electron **main process** starts the API in a utility process on a free local port and the **renderer process** loads the Studio SPA. The frontend detects the Electron environment via the preload-injected `window.electronAPI` and points its API calls at the local API port.
 
 Key files:
 - `apps/api/scripts/bundle-electron-server.mjs` — esbuild bundle of the API + WASM copy
@@ -155,7 +189,7 @@ Key files:
 - `apps/desktop/electron.vite.config.ts` — electron-vite config (main / preload / renderer)
 - `apps/desktop/electron-builder.js` — packaging config (appId, targets, signing, `extraResources`)
 - `apps/desktop/src/main/index.ts` — main process entry; spawns the API and creates windows
-- `apps/desktop/src/main/api/index.ts` — API lifecycle (port selection, startup, shutdown)
+- `apps/desktop/src/main/api-server/index.ts` — API lifecycle (port selection, startup, shutdown)
 - `apps/desktop/src/preload/index.ts` — exposes `window.electronAPI` to the renderer
 - `apps/studio/src/api/client.ts` — Electron base URL detection
 
@@ -184,7 +218,7 @@ version-calculation flow.
 
 ## Internationalization (i18n)
 
-The Studio app uses **Lingui v5** for i18n. All user-visible text in `apps/studio/` must be translated to all supported locales: **`en`, `pt-BR`, `es`, `fr`, `sq`**.
+The Studio app uses **Lingui v6** for i18n. All user-visible text in `apps/studio/` must be translated to all supported locales: **`en`, `pt-BR`, `es`, `fr`, `sq`, `uk`**.
 
 ### Rules
 - **Every user-visible string must be wrapped** in a Lingui macro — no raw string literals in JSX or component output
@@ -192,7 +226,7 @@ The Studio app uses **Lingui v5** for i18n. All user-visible text in `apps/studi
   - In JSX content: `<Trans>Your string</Trans>`
   - In non-React code (utils, constants): `msg\`Your string\`` + `i18n._()` at runtime
 - **After adding or changing any string**, run `pnpm --filter @adt/studio extract` to update all `.po` catalog files and commit them alongside the code change
-- **All locales must be fully translated** — no empty `msgstr` entries in `es.po`, `pt-BR.po`, `fr.po`, or `sq.po`
+- **All locales must be fully translated** — no empty `msgstr` entries in `es.po`, `pt-BR.po`, `fr.po`, `sq.po`, or `uk.po`
 - CI enforces both rules automatically via the `i18n` job in `.github/workflows/ci.yml`
 
 ### Available locales
@@ -202,6 +236,7 @@ Defined in `apps/studio/src/i18n/locales.ts` (single source of truth for locale 
 - `es` — Spanish
 - `fr` — French
 - `sq` — Albanian (Kosovo)
+- `uk` — Ukrainian
 
 ### ESLint — hardcoded string detection
 The `lingui/no-unlocalized-strings` rule in `apps/studio/eslint.config.js` flags raw strings that should be wrapped in a macro. It has an `ignoreNames` list for prop names whose values are never user-visible (e.g. `variant`, `className`, `href`).

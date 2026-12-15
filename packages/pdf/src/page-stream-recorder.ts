@@ -26,6 +26,7 @@ import mupdf, {
   type StrokeState,
 } from "mupdf"
 import { colorToCss } from "./color-utils.js"
+import { imageHasMask } from "./mupdf-image-refs.js"
 
 // mupdf's path/text getBounds() typings require a StrokeState, but the
 // runtime accepts null for unstroked-bound queries. Cast at call sites.
@@ -296,7 +297,7 @@ export function recordPageStream(
         nativeWidth: image.getWidth(),
         nativeHeight: image.getHeight(),
         currentTransformationMatrix: ctm,
-        hasMask: !!image.getMask(),
+        hasMask: imageHasMask(image),
         activeClipBbox: activeClipBbox(),
         activeClipPaths: activeClipPaths(),
         blendMode: activeBlendMode(),
@@ -386,7 +387,7 @@ function ctmScale(ctm: number[]): number {
 /** Compute the AABB of an image after applying its CTM. The image's natural
  *  domain is [0,1]×[0,1]; the CTM maps that to page coordinates (post-CTM
  *  the rect can be rotated/skewed, hence we take the AABB of the corners). */
-function unitImageBbox(ctm: number[]): BBox {
+export function unitImageBbox(ctm: number[]): BBox {
   const corners = [
     [0, 0],
     [1, 0],

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useState, useRef, type ReactNode } from "react"
 import {
+  AudioLines,
   BookOpen,
   Check,
   ChevronDown,
@@ -54,6 +55,7 @@ export type VersionedStep =
   | "image-captioning"
   | "page-sectioning"
   | "web-rendering"
+  | "element-audio"
 
 type Variant = "header" | "muted"
 
@@ -76,6 +78,7 @@ const STEP_STYLING: Record<VersionedStep, StepStyling> = {
   "image-filtering": { variant: "muted", triggerClass: MUTED_TRIGGER },
   "image-captioning": { variant: "muted", triggerClass: MUTED_TRIGGER },
   "page-sectioning": { variant: "muted", triggerClass: MUTED_TRIGGER },
+  "element-audio": { variant: "muted", triggerClass: MUTED_TRIGGER },
 }
 
 /** Default pending-change descriptor shown in the floating save bar per step. */
@@ -89,12 +92,15 @@ const STEP_PENDING: Partial<
   "easy-read": { icon: FileText, label: msg`Easy Read` },
   "image-filtering": { icon: ImageIcon, label: msg`Image selection` },
   "image-captioning": { icon: ImageIcon, label: msg`Captions` },
+  "element-audio": { icon: AudioLines, label: msg`Element audio` },
 }
 
 interface VersionPickerProps {
   step: VersionedStep
   itemId: string
   currentVersion: number | null
+  /** The selected quiz version invalidates active output but retains history. */
+  currentVersionInactive?: boolean
   saving: boolean
   dirty: boolean
   bookLabel: string
@@ -105,10 +111,15 @@ interface VersionPickerProps {
    * preview-as-pending-edit flow.
    */
   onRestored?: () => void
+  /** Synchronously lock the owning editor for the restore and its refresh. */
+  onRestoringChange?: (restoring: boolean) => boolean | void
   /** Legacy: load a version's data as a pending edit. Used by steps not yet
    *  migrated to restore (onRestored). Ignored when onRestored is set. */
   onPreview?: (data: unknown) => void
-  onSave?: () => void
+  /** Return the save promise so Save & leave waits and retains failed drafts. */
+  onSave?: () => void | Promise<void>
+  /** Navigation must reject if a save fails or a newer draft remains. */
+  onSaveStay?: () => Promise<void>
   onDiscard: () => void
   saveDisabledReason?: string
   /**
@@ -161,12 +172,15 @@ export function VersionPicker({
   step,
   itemId,
   currentVersion,
+  currentVersionInactive = false,
   saving,
   dirty,
   bookLabel,
   onRestored,
+  onRestoringChange,
   onPreview,
   onSave,
+  onSaveStay,
   onDiscard,
   saveDisabledReason,
   renderSaveBar = true,
@@ -186,6 +200,24 @@ export function VersionPicker({
   const [hoverCandidate, setHoverCandidate] = useState<number | null>(null)
   const [hovered, setHovered] = useState<number | null>(null)
   const [restoring, setRestoring] = useState(false)
+  const scope = useMemo(() => ({ bookLabel, step, itemId }), [bookLabel, step, itemId])
+  const scopeRef = useRef(scope)
+  scopeRef.current = scope
+  const operationRef = useRef<{ scope: typeof scope; unlock: () => boolean | void } | null>(null)
+  useEffect(() => {
+    setRestoring(false)
+    setVersions(null)
+    setLoadingVersions(false)
+    setLoadError(false)
+    setOpen(false)
+    return () => {
+      const operation = operationRef.current
+      if (operation?.scope === scope) {
+        operationRef.current = null
+        operation.unlock()
+      }
+    }
+  }, [scope])
   const [loadError, setLoadError] = useState(false)
   // Reserve the first hovered preview's height for later ones so switching
   // versions doesn't grow the flyout from the skeleton up (same page ≈ same
@@ -211,18 +243,26 @@ export function VersionPicker({
   ) : undefined
 
   const stage: StageName =
-    step === "text-catalog-translation" ? "translate" : STEP_TO_STAGE[step]
+    step === "text-catalog-translation"
+      ? "translate"
+      : step === "element-audio"
+        ? "storyboard"
+        : STEP_TO_STAGE[step]
 
   useFloatingSave({
     id: `${step}:${itemId}`,
     stage,
     dirty: dirty && renderSaveBar && currentVersion != null,
-    saving,
+    saving: saving || restoring,
     label: pendingLabel ?? defaultLabel,
     labelKey: pendingLabelKey ?? step,
-    onSave,
-    onDiscard,
-    saveDisabledReason,
+    onSave: () => { if (!operationRef.current) return onSave?.() },
+    onSaveStay: async () => {
+      if (operationRef.current) throw new Error(t`Please wait for the current operation to finish`)
+      await (onSaveStay ?? onSave)?.()
+    },
+    onDiscard: () => { if (!operationRef.current) onDiscard() },
+    saveDisabledReason: restoring ? t`Please wait for the current operation to finish` : saveDisabledReason,
   })
 
   // Per-kind change counts vs current, precomputed once per version set (avoids
@@ -263,12 +303,12 @@ export function VersionPicker({
       if (versions == null) setLoadingVersions(true)
       setLoadError(false)
       try {
-        const res = await api.getVersionHistory(bookLabel, step, itemId, true)
-        setVersions(res.versions)
+        const res = await api.getVersionHistory(bookLabel, step, itemId, true, step === "quiz-generation")
+        if (scopeRef.current === scope) setVersions(res.versions)
       } catch {
-        setLoadError(true)
+        if (scopeRef.current === scope) setLoadError(true)
       } finally {
-        setLoadingVersions(false)
+        if (scopeRef.current === scope) setLoadingVersions(false)
       }
     }
   }
@@ -276,9 +316,12 @@ export function VersionPicker({
   // Roll back to an existing version: move the pointer (no new version) and
   // refresh. Shared by the list rows and the compare dialog.
   const restoreTo = async (version: number) => {
+    if (saving || operationRef.current || onRestoringChange?.(true) === false) return
+    const operation = { scope, unlock: () => onRestoringChange?.(false) }
+    operationRef.current = operation
     setRestoring(true)
     try {
-      await api.restoreVersion(bookLabel, step, itemId, version)
+      await api.restoreVersion(bookLabel, step, itemId, version, currentVersion)
       const invalidations = [
         queryClient.invalidateQueries({ queryKey: ["books", bookLabel] }),
       ]
@@ -290,14 +333,24 @@ export function VersionPicker({
         )
       }
       await Promise.all(invalidations)
-      onRestored?.()
-      toast.success(t`Restored to v${version}`)
+      if (scopeRef.current === scope && operationRef.current === operation) {
+        // Unlock and acknowledge synchronously, before the editor can accept
+        // another input. Never clear a later book/page/language's draft.
+        if (operation.unlock() !== false) {
+          onRestored?.()
+          toast.success(t`Restored to v${version}`)
+        }
+      }
     } catch {
       // Never throw to callers (they close popovers/dialogs after this) — a
       // failed restore surfaces as a toast, not an unhandled rejection.
-      toast.error(t`Couldn't restore v${version}. Please try again.`)
+      if (scopeRef.current === scope && operationRef.current === operation) toast.error(t`Couldn't restore v${version}. Please try again.`)
     } finally {
-      setRestoring(false)
+      if (operationRef.current === operation) {
+        operationRef.current = null
+        operation.unlock()
+        if (scopeRef.current === scope) setRestoring(false)
+      }
     }
   }
 
@@ -410,6 +463,9 @@ export function VersionPicker({
             </span>
           )}
         </span>
+        {step === "quiz-generation" && v.data === null && (
+          <span className="text-[10px] text-muted-foreground">{t`Invalidated`}</span>
+        )}
         {b &&
           (b.total === 0 ? (
             <span className="shrink-0 text-[10px] text-muted-foreground">{t`no changes`}</span>
@@ -553,6 +609,7 @@ export function VersionPicker({
             className={`flex items-center gap-0.5 text-[10px] font-normal normal-case tracking-normal rounded px-1.5 py-0.5 transition-colors ${styling.triggerClass}`}
           >
             v{currentVersion}
+            {currentVersionInactive && <span className="ml-1">{t`Invalidated`}</span>}
             <ChevronDown className="h-2.5 w-2.5" />
           </button>
         </PopoverTrigger>

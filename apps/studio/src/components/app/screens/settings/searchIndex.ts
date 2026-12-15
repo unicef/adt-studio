@@ -1,6 +1,6 @@
 import { msg } from "@lingui/core/macro"
 import type { I18n, MessageDescriptor } from "@lingui/core"
-import { AudioLines, Brain, ImageIcon, type LucideIcon } from "lucide-react"
+import { AudioLines, Brain, ImageIcon, ListTree, MessagesSquare, type LucideIcon } from "lucide-react"
 import { LOCALE_OPTIONS, THEME_OPTIONS } from "./options"
 import { PROVIDER_IDS, PROVIDER_META } from "./providerSearchMeta"
 import {
@@ -60,10 +60,11 @@ export function buildSettingsSearchItems(
 const SECTION_KEYWORDS: Record<SettingsSection, MessageDescriptor> = {
   language: msg`language locale translation region`,
   theme: msg`theme appearance dark light colors interface`,
-  notifications: msg`notifications toasts alerts sound`,
+  notifications: msg`notifications toasts alerts sound desktop system`,
   providers: msg`providers api key credentials endpoint`,
   models: msg`models llm image speech`,
   prompts: msg`prompts templates instructions`,
+  publishing: msg`sharing publishing Cloudflare hosting deployment`,
   about: msg`about version update logs diagnostics`,
 }
 
@@ -134,6 +135,15 @@ const NOTIFICATION_ENTRIES: SettingsSearchEntry[] = [
     anchor: SETTINGS_ANCHORS.notificationAutoDismiss,
   },
   {
+    id: "settings-notification-os-alerts",
+    kind: "option",
+    section: "notifications",
+    label: msg`Desktop alerts`,
+    hint: msg`A system notification when the window is in the background.`,
+    keywords: msg`os native system desktop banner background unfocused`,
+    anchor: SETTINGS_ANCHORS.notificationOsAlerts,
+  },
+  {
     id: "settings-notification-test",
     kind: "option",
     section: "notifications",
@@ -163,6 +173,24 @@ const MODEL_ENTRIES: SettingsSearchEntry[] = [
     hint: msg`Every text task falls back to this model unless it overrides it.`,
     anchor: SETTINGS_ANCHORS.defaultLlm,
     icon: Brain,
+  },
+  {
+    id: "settings-model-per-task",
+    kind: "option",
+    section: "models",
+    label: msg`Model per task`,
+    hint: msg`Choose a different model for each text task.`,
+    anchor: SETTINGS_ANCHORS.taskModels,
+    icon: ListTree,
+  },
+  {
+    id: "settings-model-assistant",
+    kind: "option",
+    section: "models",
+    label: msg`Add Book assistant`,
+    hint: msg`The model that answers your questions when the assistant can't pick a page layout.`,
+    anchor: SETTINGS_ANCHORS.assistantModel,
+    icon: MessagesSquare,
   },
   {
     id: "settings-model-image",

@@ -1,3 +1,6 @@
+import { catalogOutputs } from "../services/catalog-output-service.js"
+import { bookStateKey } from "../services/book-state-memo.js"
+import { partScopedPages, requiredPartRange, buildTextCatalogSnapshot, reconcileSpeechInputs, loadCoreTtsProfiles, scopeLegacyActivityIds, activeEasyRead, buildEasyReadSourceBlocks, collectElementAudioTextIds } from "@adt/pipeline"
 import fs from "node:fs"
 import path from "node:path"
 import { createHash } from "node:crypto"
@@ -7,9 +10,16 @@ import { HTTPException } from "hono/http-exception"
 import {
   isHeadingRole,
   isTtsExcluded,
+  EMPTY_AUTHORED_ELEMENT_AUDIO_IDS,
+  isAuthoredElementAudioId,
+  type AuthoredElementAudioIds,
   parseBookLabel,
   parseAnySectionId,
+  parseElementAudioTextId,
   resolveEntryVoiceSlot,
+  parseQuizId,
+  resolveQuizId,
+  withResolvedQuizIds,
 } from "@adt/types"
 import {
   WebRenderingOutput,
@@ -27,10 +37,18 @@ import {
   type ContentNodeData,
 } from "@adt/types"
 import { createBookStorage, type Storage } from "@adt/storage"
+import { resolvePathWithin, requireSafePathSegment } from "../utils/path-security.js"
 import {
+  resolveReadingOrder,
+  orderTocEntries,
+  toPageEntry,
+  readingOrderHref,
+  type PageEntry,
   renderPageHtml,
   NAV_HTML,
   buildPreviewTailwindCss,
+  resolvePageDirection,
+  neutralizeDirectionMarkup,
   resolveTypographyCss,
   resolveQuizPalette,
   buildGlossaryJson,
@@ -42,7 +60,6 @@ import {
   buildQuizAnswers,
   buildTextCatalog,
   flattenEasyReadEntries,
-  pad3,
   loadBookConfig,
   buildPreferredImageAltMap,
   buildDecorativeImageIdSet,
@@ -51,6 +68,8 @@ import {
   isFixedLayoutBook,
   resolveReflowableFontChain,
   getRenderSectioning,
+  FIXED_LAYOUT_SECTIONING_NODE,
+  PAGE_SECTIONING_NODE,
   readEditableActivities,
   enabledEditableActivity,
   renderEditableActivityHtml,
@@ -59,7 +78,9 @@ import {
   getCoreTtsCatalog,
   getReadyCoreTtsEntries,
   resolveNarratorLabel,
+  readerSettingsFromConfig,
 } from "@adt/pipeline"
+import { getImportedAdtPresentationAssets } from "../services/adt-import/presentation.js"
 
 // ---------------------------------------------------------------------------
 // MIME type helper
@@ -134,16 +155,33 @@ function getPreviewBundleVersion(webAssetsDir: string): string {
 
 function getPreviewContentVersion(storage: Storage, webAssetsDir: string): string {
   const assetVersion = getPreviewBundleVersion(webAssetsDir)
+  // Page membership and imported-part scope live outside node_data. Include
+  // both so the reader refreshes even when all selected node bytes are equal.
+  const pageScope = {
+    range: storage.bookDir ? requiredPartRange(storage.bookDir) : null,
+    pages: storage.getPages().map(({ pageId, pageNumber }) => ({ pageId, pageNumber })),
+  }
   const fingerprint = storage.getNodeVersionFingerprint(["accessibility-assessment"])
     .map((entry) => {
-      const row = storage.getLatestNodeData(entry.node, entry.itemId)
+      let data: unknown
+      try { data = storage.getLatestNodeData(entry.node, entry.itemId)?.data ?? null }
+      catch (error) {
+        // Render selection already omits unreadable Sectioning without falling
+        // back to another tree. Its cache token must preserve that selected
+        // identity/version without making healthy sibling pages unreadable.
+        if (error instanceof SyntaxError && (entry.node === PAGE_SECTIONING_NODE || entry.node === FIXED_LAYOUT_SECTIONING_NODE)) {
+          return { ...entry, dataHash: "unreadable-sectioning" }
+        }
+        throw error
+      }
       return {
         ...entry,
-        dataHash: hashValue(row?.data ?? null),
+        dataHash: hashValue(data),
       }
     })
   const hash = createHash("sha256")
     .update(assetVersion)
+    .update(JSON.stringify(pageScope))
     .update(JSON.stringify(fingerprint))
     .digest("hex")
     .slice(0, 12)
@@ -161,11 +199,14 @@ function setNoStoreHeaders(c: { header: (name: string, value: string) => void })
   c.header("Pragma", "no-cache")
 }
 
-// ---------------------------------------------------------------------------
-// Caches (built lazily per book)
-// ---------------------------------------------------------------------------
-
-// No Tailwind cache — preview is a dev tool; staleness causes more pain than rebuild cost
+function safePreviewLanguage(rawLanguage: string): string {
+  const language = normalizeLocale(rawLanguage)
+  try {
+    return requireSafePathSegment(language, "language")
+  } catch {
+    throw new HTTPException(400, { message: "Invalid language" })
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Helpers to read book data from storage
@@ -186,7 +227,7 @@ function getBookTitle(storage: Storage): string {
 }
 
 async function getTextCatalog(storage: Storage): Promise<TextCatalogOutput> {
-  const pages = storage.getPages()
+  const pages = partScopedPages(storage)
   return await buildTextCatalog(storage, pages)
 }
 
@@ -195,9 +236,26 @@ function getGlossary(storage: Storage): GlossaryOutput | undefined {
   return row?.data as GlossaryOutput | undefined
 }
 
-function getQuizData(storage: Storage): QuizGenerationOutput | undefined {
+function getQuizData(storage: Storage, scopedPages = partScopedPages(storage)): QuizGenerationOutput | undefined {
   const row = storage.getLatestNodeData("quiz-generation", "book")
-  return row?.data as QuizGenerationOutput | undefined
+  if (!row) return undefined
+  const data = withResolvedQuizIds(row.data as QuizGenerationOutput)
+  const pages = new Set(scopedPages.map(page => page.pageId))
+  return { ...data, quizzes: data.quizzes.filter(quiz => pages.has(quiz.afterPageId)) }
+}
+
+/** The language's tts entries written for an authored element script. */
+function authoredTtsEntries(
+  storage: Storage,
+  lang: string,
+  elementAudioTextIds: Set<string>,
+): TTSOutput["entries"] {
+  if (elementAudioTextIds.size === 0) return []
+  const ttsData = (
+    storage.getLatestNodeData("tts", lang) ??
+    storage.getLatestNodeData("tts", lang.replace("-", "_"))
+  )?.data as TTSOutput | undefined
+  return (ttsData?.entries ?? []).filter((entry) => elementAudioTextIds.has(entry.textId))
 }
 
 function buildTextsMap(
@@ -205,18 +263,22 @@ function buildTextsMap(
   lang: string,
   sourceLanguage: string,
   catalog: TextCatalogOutput | undefined,
+  easyReadEnabled = true,
 ): Record<string, string> {
   const normalizedLang = normalizeLocale(lang)
   const baseLang = getBaseLanguage(normalizedLang)
   const textsMap: Record<string, string> = {}
+  const elementAudioTextIds = collectElementAudioTextIds(storage)
+  const isElementAudioCatalogId = (id: string): boolean =>
+    elementAudioTextIds.has(id) ||
+    (id.endsWith("_easy_read") && elementAudioTextIds.has(id.slice(0, -"_easy_read".length)))
 
   if (baseLang === sourceLanguage) {
     if (catalog?.entries) {
-      for (const e of catalog.entries) textsMap[e.id] = e.text
+      for (const e of catalog.entries) if (!isElementAudioCatalogId(e.id)) textsMap[e.id] = e.text
     }
-    const easyReadRow = storage.getLatestNodeData("easy-read", "book")
-    const easyReadEntries = flattenEasyReadEntries(easyReadRow?.data as EasyReadOutput | undefined)
-    for (const e of easyReadEntries) textsMap[e.id] = e.text
+    const easyReadEntries = easyReadEnabled ? flattenEasyReadEntries(activeEasyRead(storage, buildEasyReadSourceBlocks(storage, partScopedPages(storage)))) : []
+    for (const e of easyReadEntries) if (!isElementAudioCatalogId(e.id)) textsMap[e.id] = e.text
   } else {
     const legacyLang = normalizedLang.replace("-", "_")
     const transRow =
@@ -224,7 +286,10 @@ function buildTextsMap(
       storage.getLatestNodeData("text-catalog-translation", legacyLang)
     if (transRow) {
       const translated = transRow.data as TextCatalogOutput
-      for (const e of translated.entries) textsMap[e.id] = e.text
+      const active = new Set((catalog?.entries ?? []).map((entry) => entry.id).filter((id) => !isElementAudioCatalogId(id)))
+      const easy = activeEasyRead(storage, buildEasyReadSourceBlocks(storage, partScopedPages(storage)))
+      if (easyReadEnabled) for (const entry of flattenEasyReadEntries(easy)) if (!isElementAudioCatalogId(entry.id)) active.add(entry.id)
+      for (const e of translated.entries) if (active.has(e.id) && !Object.hasOwn(textsMap, e.id)) textsMap[e.id] = e.text
     }
   }
 
@@ -258,6 +323,7 @@ function buildRuntimeTimecodeMap(
   speechConfig?: SpeechConfig,
   readySpeechIds?: ReadonlySet<string>,
   voiceSlot: "primary" | "secondary" = "primary",
+  elementAudioTextIds: AuthoredElementAudioIds = EMPTY_AUTHORED_ELEMENT_AUDIO_IDS,
 ): Record<string, {
   timecodes: [null, {
     word_timestamps: Array<{ text: string; start: number; end: number }>
@@ -272,9 +338,10 @@ function buildRuntimeTimecodeMap(
   for (const entry of Object.values(timestamps?.entries ?? {})) {
     if (resolveEntryVoiceSlot(entry) !== voiceSlot) continue
     const textId = entry.textId
+    if (isAuthoredElementAudioId(textId, elementAudioTextIds)) continue
     if (entry.words.length === 0) continue
     if (readySpeechIds && !readySpeechIds.has(textId)) continue
-    if (isTtsExcluded(textId, speechConfig)) continue
+    if (isTtsExcluded(textId, speechConfig, elementAudioTextIds)) continue
     map[textId] = {
       timecodes: [
         null,
@@ -292,101 +359,9 @@ function buildRuntimeTimecodeMap(
   return map
 }
 
-/** Build a map from sectionId → 1-based pageIndex matching the manifest order */
-function buildSectionIdToPageIndex(storage: Storage): Map<string, number> {
-  const pages = storage.getPages()
-  const quizData = getQuizData(storage)
-  const quizzesByAfterPageId = new Map<string, Quiz[]>()
-  if (quizData?.quizzes) {
-    for (const quiz of quizData.quizzes) {
-      const existing = quizzesByAfterPageId.get(quiz.afterPageId) ?? []
-      existing.push(quiz)
-      quizzesByAfterPageId.set(quiz.afterPageId, existing)
-    }
-  }
-
-  const map = new Map<string, number>()
-  let index = 0
-  for (const page of pages) {
-    const renderRow = storage.getLatestNodeData("web-rendering", page.pageId)
-    if (renderRow) {
-      const parsed = WebRenderingOutput.safeParse(renderRow.data)
-      if (parsed.success && parsed.data.sections.length > 0) {
-        const sectioning = getRenderSectioning(storage, page.pageId)
-        const sections = [...parsed.data.sections].sort((a, b) => a.sectionIndex - b.sectionIndex)
-        for (const rs of sections) {
-          const sectionMeta = sectioning?.sections?.[rs.sectionIndex]
-          if (!sectionMeta || sectionMeta.isPruned) continue
-          index++
-          map.set(sectionMeta.sectionId, index)
-        }
-      }
-    }
-    // Quiz pages also increment the index but aren't tied to a sectionId for video purposes
-    const quizzes = quizzesByAfterPageId.get(page.pageId)
-    if (quizzes) {
-      index += quizzes.length
-    }
-  }
-  return map
-}
-
-/** Build the pages.json manifest — one entry per rendered section, interleaving quiz pages */
-function buildPagesManifest(storage: Storage): Array<{ section_id: string; href: string; page_number?: number }> {
-  const pages = storage.getPages()
-  const quizData = getQuizData(storage)
-
-  // Build a map from afterPageId -> quizzes for interleaving
-  const quizzesByAfterPageId = new Map<string, Quiz[]>()
-  if (quizData?.quizzes) {
-    for (const quiz of quizData.quizzes) {
-      const existing = quizzesByAfterPageId.get(quiz.afterPageId) ?? []
-      existing.push(quiz)
-      quizzesByAfterPageId.set(quiz.afterPageId, existing)
-    }
-  }
-
-  const list: Array<{ section_id: string; href: string; page_number?: number }> = []
-  for (const page of pages) {
-    const renderRow = storage.getLatestNodeData("web-rendering", page.pageId)
-    if (renderRow) {
-      const parsed = WebRenderingOutput.safeParse(renderRow.data)
-      if (parsed.success && parsed.data.sections.length > 0) {
-        // Get sectioning data for sectionIds and page numbers
-        const sectioning = getRenderSectioning(storage, page.pageId)
-
-        // One entry per rendered section (stable by sectionIndex), skip pruned
-        const sections = [...parsed.data.sections].sort((a, b) => a.sectionIndex - b.sectionIndex)
-        for (const rs of sections) {
-          const sectionMeta = sectioning?.sections?.[rs.sectionIndex]
-          // Skip sections that are pruned, and orphan rendering entries with no
-          // sectioning row — their real sectionId is unknowable and a positional
-          // guess could collide with another section's id.
-          if (!sectionMeta || sectionMeta.isPruned) continue
-          const sectionId = sectionMeta.sectionId
-          const entry: { section_id: string; href: string; page_number?: number } = {
-            section_id: sectionId,
-            href: `${sectionId}.html`,
-          }
-          if (sectionMeta?.pageNumber !== null && sectionMeta?.pageNumber !== undefined) {
-            entry.page_number = sectionMeta.pageNumber
-          }
-          list.push(entry)
-        }
-      }
-    }
-
-    // Insert quiz pages after this page
-    const quizzes = quizzesByAfterPageId.get(page.pageId)
-    if (quizzes) {
-      for (const quiz of quizzes) {
-        const quizIndex = quizData!.quizzes.indexOf(quiz)
-        const quizId = `qz${pad3(quizIndex + 1)}`
-        list.push({ section_id: quizId, href: `${quizId}.html` })
-      }
-    }
-  }
-  return list
+/** Build the pages.json manifest — one entry per output page, in reading order. */
+function buildPagesManifest(storage: Storage): PageEntry[] {
+  return resolveReadingOrder(storage).items.map(toPageEntry)
 }
 
 /** DFS-find the first non-pruned heading leaf in a content-node tree. */
@@ -412,18 +387,18 @@ function buildTocManifest(storage: Storage): Array<{ section_id: string; href: s
   const tocRow = storage.getLatestNodeData("toc-generation", "book")
   if (tocRow) {
     const tocData = tocRow.data as TocGenerationOutput
-    if (tocData.entries.length > 0) {
-      // Build href map from pages manifest for accurate hrefs
-      const pagesManifest = buildPagesManifest(storage)
-      const hrefMap = new Map(pagesManifest.map((p) => [p.section_id, p.href]))
-      return tocData.entries.map((e) => ({
+    // Build href map from pages manifest for accurate hrefs
+    const readingOrder = resolveReadingOrder(storage)
+    const hrefMap = new Map(readingOrder.items.map((i) => [i.id, readingOrderHref(i)]))
+    return orderTocEntries(tocData.entries, readingOrder.positionById)
+      .map((e) => ({
         section_id: e.sectionId,
-        href: hrefMap.get(e.sectionId) ?? e.href,
+        // Keep authored headings, but never navigate to an unavailable owner.
+        href: hrefMap.get(e.sectionId) ?? "",
         title: e.title,
         chapter_id: e.chapterId,
         level: e.level,
       }))
-    }
   }
 
   // Fallback: build from headings
@@ -432,33 +407,18 @@ function buildTocManifest(storage: Storage): Array<{ section_id: string; href: s
 
 /** Fallback TOC: one entry per section that contains a heading */
 function buildHeadingBasedToc(storage: Storage): Array<{ section_id: string; href: string; title: string; chapter_id: string }> {
-  const pages = storage.getPages()
   const toc: Array<{ section_id: string; href: string; title: string; chapter_id: string }> = []
 
-  for (const page of pages) {
-    const renderRow = storage.getLatestNodeData("web-rendering", page.pageId)
-    if (!renderRow) continue
-    const parsed = WebRenderingOutput.safeParse(renderRow.data)
-    if (!parsed.success || parsed.data.sections.length === 0) continue
-
-    const sectioning = getRenderSectioning(storage, page.pageId)
-
-    const sections = [...parsed.data.sections].sort((a, b) => a.sectionIndex - b.sectionIndex)
-    for (const rs of sections) {
-      const sectionMeta = sectioning?.sections?.[rs.sectionIndex]
-      if (!sectionMeta || sectionMeta.isPruned) continue
-
-      const sectionId = sectionMeta.sectionId
-
-      const heading = findFirstHeadingLeaf(sectionMeta.nodes)
-      if (heading) {
-        toc.push({
-          section_id: sectionId,
-          href: `${sectionId}.html`,
-          title: heading.text,
-          chapter_id: heading.nodeId,
-        })
-      }
+  for (const item of resolveReadingOrder(storage).items) {
+    if (item.kind !== "section") continue
+    const heading = findFirstHeadingLeaf(item.section.nodes)
+    if (heading) {
+      toc.push({
+        section_id: item.id,
+        href: readingOrderHref(item),
+        title: heading.text,
+        chapter_id: heading.nodeId,
+      })
     }
   }
 
@@ -473,6 +433,8 @@ function buildPreviewConfig(
   speechConfig?: SpeechConfig,
   configuredOutputLanguages?: string[],
   fixedLayout?: boolean,
+  readyIds?: Set<string>,
+  easyReadEnabled = true,
 ) {
   const glossary = getGlossary(storage)
   const hasGlossary = glossary !== undefined && glossary.items.length > 0
@@ -481,9 +443,7 @@ function buildPreviewConfig(
   const ttsRow =
     storage.getLatestNodeData("tts", language) ??
     storage.getLatestNodeData("tts", legacyLanguage)
-  const readySpeechIds = new Set(
-    getReadyCoreTtsEntries(storage, language).map((entry) => entry.id),
-  )
+  const readySpeechIds = readyIds ?? new Set(getReadyCoreTtsEntries(storage, language).map((entry) => entry.id))
   const ttsData = ttsRow?.data as TTSOutput | undefined
   const hasTTS = ttsData?.entries.some((entry) => readySpeechIds.has(entry.textId)) === true
   const highlightEnabled = hasTTS && speechConfig?.word_highlighting === true
@@ -495,7 +455,7 @@ function buildPreviewConfig(
   // Also check if any rendered sections are activity types
   let hasActivitySections = false
   if (!hasQuiz) {
-    const pages = storage.getPages()
+    const pages = partScopedPages(storage)
     for (const page of pages) {
       const renderRow = storage.getLatestNodeData("web-rendering", page.pageId)
       if (renderRow) {
@@ -511,8 +471,7 @@ function buildPreviewConfig(
   }
 
   const hasSignLanguageVideos = storage.getSignLanguageVideos().some((v) => v.sectionId !== null)
-  const easyReadRow = storage.getLatestNodeData("easy-read", "book")
-  const hasEasyRead = flattenEasyReadEntries(easyReadRow?.data as EasyReadOutput | undefined).length > 0
+  const hasEasyRead = easyReadEnabled && flattenEasyReadEntries(activeEasyRead(storage, buildEasyReadSourceBlocks(storage, partScopedPages(storage)))).length > 0
 
   // Available languages = the source language + every translation actually
   // present in the DB. We restrict against the book's configured
@@ -575,8 +534,17 @@ export function createAdtPreviewRoutes(
   booksDir: string,
   webAssetsDir: string,
   configPath?: string,
+  promptsDir = path.resolve("prompts"),
 ): Hono {
   const app = new Hono()
+  app.use("/books/:label/adt-preview/*", async (c, next) => {
+    const label = parseBookLabel(c.req.param("label"))
+    if (!fs.existsSync(path.join(path.resolve(booksDir), label))) throw new HTTPException(404, { message: "Book not found" })
+    requiredPartRange(path.join(path.resolve(booksDir), label))
+    // A mode-incompatible retained Storyboard is different from the usable
+    // stale captions/translation/speech warnings supplied by SPEC-0001.
+    await next()
+  })
 
   // Allow browser caching — the iframe URL includes a cache-busting version
   // parameter (v-{timestamp}) that changes on repackage, so stale content
@@ -587,10 +555,12 @@ export function createAdtPreviewRoutes(
   function resolveBook(label: string) {
     const safeLabel = parseBookLabel(label)
     const resolvedBooksDir = path.resolve(booksDir)
-    const bookDir = path.join(resolvedBooksDir, safeLabel)
+    const bookDir = resolvePathWithin(resolvedBooksDir, safeLabel)
+    if (!bookDir) throw new HTTPException(403, { message: "Forbidden" })
     if (!fs.existsSync(path.join(bookDir, `${safeLabel}.db`))) {
       throw new HTTPException(404, { message: `Book not found: ${safeLabel}` })
     }
+    requiredPartRange(bookDir)
     return { safeLabel, bookDir }
   }
 
@@ -600,7 +570,24 @@ export function createAdtPreviewRoutes(
     const storage = createBookStorage(safeLabel, booksDir)
     let result: T
     try {
-      result = fn(storage, safeLabel, bookDir)
+      // Live Preview can show readable siblings when a selected rendering is
+      // corrupt. Limit this projection to these read-only routes: packaging,
+      // reconciliation writers and retained-origin checks keep strict storage.
+      const readable: Storage = {
+        ...storage,
+        getLatestNodeData(node, itemId) {
+          try { return storage.getLatestNodeData(node, itemId) }
+          catch (error) {
+            if (node !== "web-rendering" || !(error instanceof SyntaxError)) throw error
+            const selected = storage.getNodeVersionFingerprint().find(entry => entry.node === node && entry.itemId === itemId)
+            if (!selected) throw error
+            // Preserve presence/version with invalid data. Returning no row
+            // could revive a stale legacy text catalog when every page is bad.
+            return { version: selected.version, data: null }
+          }
+        },
+      }
+      result = fn(readable, safeLabel, bookDir)
     } catch (err) {
       storage.close()
       throw err
@@ -610,6 +597,27 @@ export function createAdtPreviewRoutes(
     }
     storage.close()
     return result
+  }
+
+  function previewSpeech(storage: Storage, label: string, language: string) {
+    const config = loadBookConfig(label, booksDir, configPath)
+    const entries = reconcileSpeechInputs({ storage, config, sourceLanguage: config.editing_language ?? getBookLanguage(storage),
+      languages: [language], profiles: loadCoreTtsProfiles(configPath ? path.join(path.dirname(configPath), "config") : path.resolve("config")),
+      promptsDir, bookDir: path.join(path.resolve(booksDir), label), persist: false })[0]?.entries ?? []
+    if (!storage.bookDir || !requiredPartRange(storage.bookDir)) return entries
+    const pages = partScopedPages(storage)
+    const ids = new Set([
+      ...buildTextCatalogSnapshot(storage, pages).entries,
+      ...flattenEasyReadEntries(activeEasyRead(storage, buildEasyReadSourceBlocks(storage, pages))),
+    ].map(entry => entry.id))
+    return entries.filter(entry => ids.has(entry.id))
+  }
+  // `outputs` lets a handler that needs several slots derive the catalog once.
+  function includedSpeechIds(storage: Storage, label: string, language: string, voiceSlot?: VoiceSlot, kind: "audio" | "timestamps" = "audio", outputs?: ReturnType<typeof catalogOutputs>) {
+    const usableSpeech = new Set(previewSpeech(storage, label, language).filter((entry) => entry.speechText?.trim()).map((entry) => entry.id))
+    return new Set((outputs ?? catalogOutputs(storage, label, booksDir, promptsDir, configPath))
+      .filter((output) => output.identity.kind === kind && output.identity.language === language && (!voiceSlot || output.identity.voiceSlot === voiceSlot) && output.usable && !output.excluded && usableSpeech.has(output.identity.id))
+      .map((output) => output.identity.id))
   }
 
   // /assets/config.json — Dynamic config reflecting book capabilities
@@ -625,11 +633,27 @@ export function createAdtPreviewRoutes(
         bookConfig.speech,
         bookConfig.output_languages,
         isFixedLayoutBook(bookConfig),
+        includedSpeechIds(storage, safeLabel, language),
+        bookConfig.easy_read?.enabled === true,
       )
     })
     setNoStoreHeaders(c)
     c.header("Content-Type", "application/json")
-    return c.body(JSON.stringify(previewConfig))
+    // Start the preview from the book's reader defaults: it reports its
+    // settings back to Studio, and the export lets those override the book's
+    // own (#1198). Locks stay out, so every setting can still be changed here;
+    // the export writes them.
+    const { defaultSettings } = readerSettingsFromConfig(bookConfig)
+    return c.body(JSON.stringify({ ...previewConfig, ...(defaultSettings ? { defaultSettings } : {}) }))
+  })
+
+  // Custom styles from an imported ADT are loaded into the Storyboard iframe
+  // so the normal editor preserves the external design while keeping custom
+  // scripts out of the editing surface.
+  app.get("/books/:label/adt-preview/assets/imported-presentation.json", (c) => {
+    const { safeLabel } = resolveBook(c.req.param("label"))
+    setNoStoreHeaders(c)
+    return c.json(getImportedAdtPresentationAssets(safeLabel, booksDir))
   })
 
   // /assets/* — Static files from webAssetsDir
@@ -639,15 +663,15 @@ export function createAdtPreviewRoutes(
     if (!assetPath) throw new HTTPException(400, { message: "Missing asset path" })
 
     // Prevent path traversal
-    const resolved = path.resolve(webAssetsDir, assetPath)
-    if (!resolved.startsWith(path.resolve(webAssetsDir))) {
+    const resolved = resolvePathWithin(webAssetsDir, assetPath)
+    if (!resolved) {
       throw new HTTPException(403, { message: "Forbidden" })
     }
 
     // Auto-build the runtime bundle on-the-fly if it's missing OR stale
     // relative to apps/adt-runtime/src (dev mode). Normally pre-built by
-    // `pnpm --filter @adt/api bundle`. Skip in packaged mode
-    // (ADT_RESOURCES_ZIP) where esbuild isn't available inside the pkg'd binary.
+    // `pnpm --filter @adt/runtime build`. Skipped under Electron, which always
+    // sets ADT_RESOURCES_ZIP and serves the pre-built bundles.
     if (
       (assetPath === "base.bundle.min.js" || assetPath === "base.bundle.local.js") &&
       !process.env.ADT_RESOURCES_ZIP
@@ -709,13 +733,26 @@ export function createAdtPreviewRoutes(
     return c.body(NAV_HTML)
   })
 
-  // /content/tailwind_output.css — generated from the current book fingerprint.
+  // /content/tailwind_output.css — cached by the actual scoped compiler inputs.
   // GET: generates CSS from DB content only.
   // POST: accepts { extraHtml } to include unsaved content (e.g., AI edits) in the scan.
 
   const tailwindCssCache = new Map<string, string>()
   const tailwindCssInFlight = new Map<string, Promise<string>>()
   const TAILWIND_CACHE_CAP = 4
+  // Saved-state token -> exact compiler-input key. An unchanged book answers
+  // from here without re-reading every page; any change falls through to the
+  // exact-input hash below, so the stylesheet served is never for other inputs.
+  const tailwindInputKeys = new Map<string, string>()
+  const TAILWIND_STATE_CAP = 16
+
+  function rememberTailwindInputs(stateKey: string, cacheKey: string): void {
+    tailwindInputKeys.delete(stateKey)
+    tailwindInputKeys.set(stateKey, cacheKey)
+    if (tailwindInputKeys.size > TAILWIND_STATE_CAP) {
+      tailwindInputKeys.delete(tailwindInputKeys.keys().next().value as string)
+    }
+  }
 
   function rememberTailwindCss(key: string, css: string): void {
     tailwindCssCache.delete(key)
@@ -727,16 +764,63 @@ export function createAdtPreviewRoutes(
 
   /** Collect all rendered HTML from the DB + optional extra HTML for Tailwind scanning. */
   async function generateTailwindCss(safeLabel: string, extraHtml?: string): Promise<string> {
-    const storage = createBookStorage(safeLabel, booksDir)
-    try {
-      const fingerprint = storage.getNodeVersionFingerprint()
-      const cacheKey = createHash("sha256")
-        .update(safeLabel)
-        .update("\0")
-        .update(JSON.stringify(fingerprint))
-        .update("\0")
-        .update(extraHtml ?? "")
-        .digest("hex")
+    return withStorage(safeLabel, async (storage, _label, bookDir) => {
+      const pages = partScopedPages(storage)
+      const typographyCss = resolveTypographyCss(storage)
+      const bundleVersion = getPreviewBundleVersion(webAssetsDir)
+      // Scan stored and direction-neutral served markup (SPEC-0024).
+      const pageDirection = resolvePageDirection(getBookLanguage(storage), loadBookConfig(safeLabel, booksDir, configPath).output_languages)
+      const asServed = (html: string) => {
+        if (!pageDirection) return html
+        const served = neutralizeDirectionMarkup(html, pageDirection)
+        return served === html ? html : `${html}\n${served}`
+      }
+      // Everything the compiler reads comes from saved book content, page
+      // membership, the imported-part window, the runtime assets, typography
+      // and this request's unsaved HTML. The saved-state key changes on any
+      // content write or unexplained database change (same-version rewrites
+      // included), so an equal token means equal compiler inputs.
+      const stateKey = hashValue([
+        safeLabel, bundleVersion, bookStateKey(storage, bookDir),
+        storage.bookDir ? requiredPartRange(storage.bookDir) : null,
+        storage.getPages().map(({ pageId, pageNumber }) => [pageId, pageNumber]),
+        typographyCss, pageDirection, extraHtml ?? "",
+      ])
+      const knownInputs = tailwindInputKeys.get(stateKey)
+      const reused = knownInputs === undefined ? undefined : tailwindCssCache.get(knownInputs)
+      if (reused != null) return reused
+
+      let allHtml = ""
+      for (const page of pages) {
+        const renderRow = storage.getLatestNodeData("web-rendering", page.pageId)
+        if (renderRow) {
+          const parsed = WebRenderingOutput.safeParse(renderRow.data)
+          if (parsed.success) {
+            for (const section of parsed.data.sections) {
+              allHtml += asServed(section.html) + "\n"
+            }
+          }
+        }
+      }
+
+      // Include quiz HTML so Tailwind scans quiz classes, using the same pages
+      // as the rendering scan. The catalog timestamp is not a compiler input.
+      const quizData = getQuizData(storage, pages)
+      const catalog = buildTextCatalogSnapshot(storage, pages)
+      if (quizData?.quizzes) {
+        for (let i = 0; i < quizData.quizzes.length; i++) {
+          const quizId = resolveQuizId(quizData.quizzes[i], i)
+          allHtml += asServed(renderQuizHtml(quizData.quizzes[i], quizId, catalog)) + "\n"
+        }
+      }
+
+      // Unsaved edits participate only in this request's input snapshot.
+      if (extraHtml) allHtml += "\n" + extraHtml
+      // Hash exactly the derived book inputs passed to the compiler, rather
+      // than guessing which node versions, page rows or part metadata matter.
+      // A save that leaves these inputs equal reuses the compiled stylesheet.
+      const cacheKey = hashValue([safeLabel, bundleVersion, allHtml, typographyCss])
+      rememberTailwindInputs(stateKey, cacheKey)
       const cached = tailwindCssCache.get(cacheKey)
       if (cached != null) return cached
 
@@ -744,35 +828,7 @@ export function createAdtPreviewRoutes(
       if (pending) return await pending
 
       const build = (async () => {
-        const pages = storage.getPages()
-        let allHtml = ""
-        for (const page of pages) {
-          const renderRow = storage.getLatestNodeData("web-rendering", page.pageId)
-          if (renderRow) {
-            const parsed = WebRenderingOutput.safeParse(renderRow.data)
-            if (parsed.success) {
-              for (const section of parsed.data.sections) {
-                allHtml += section.html + "\n"
-              }
-            }
-          }
-        }
-
-        // Include quiz HTML so Tailwind scans quiz classes
-        const quizData = getQuizData(storage)
-        const catalog = await getTextCatalog(storage)
-        if (quizData?.quizzes) {
-          for (let i = 0; i < quizData.quizzes.length; i++) {
-            const quizId = `qz${pad3(i + 1)}`
-            allHtml += renderQuizHtml(quizData.quizzes[i], quizId, catalog) + "\n"
-          }
-        }
-
-        // Include unsaved content (e.g., AI-edited section HTML) so new Tailwind classes
-        // are picked up before the edit is persisted to the DB.
-        if (extraHtml) allHtml += "\n" + extraHtml
-
-        const css = await buildPreviewTailwindCss(allHtml, webAssetsDir, resolveTypographyCss(storage))
+        const css = await buildPreviewTailwindCss(allHtml, webAssetsDir, typographyCss)
         rememberTailwindCss(cacheKey, css)
         return css
       })()
@@ -782,9 +838,7 @@ export function createAdtPreviewRoutes(
       } finally {
         tailwindCssInFlight.delete(cacheKey)
       }
-    } finally {
-      storage.close()
-    }
+    })
   }
 
   app.get("/books/:label/adt-preview/content/tailwind_output.css", async (c) => {
@@ -806,12 +860,12 @@ export function createAdtPreviewRoutes(
 
   // /content/i18n/:lang/texts.json — Text catalog
   app.get("/books/:label/adt-preview/content/i18n/:lang/texts.json", async (c) => {
-    const lang = c.req.param("lang")
+    const lang = safePreviewLanguage(c.req.param("lang"))
     const textsMap = await withStorage(c.req.param("label"), async (storage) => {
       const language = getBookLanguage(storage)
       const sourceLanguage = getBaseLanguage(language)
       const catalog = await getTextCatalog(storage)
-      return buildTextsMap(storage, lang, sourceLanguage, catalog)
+      return buildTextsMap(storage, lang, sourceLanguage, catalog, loadBookConfig(parseBookLabel(c.req.param("label")), booksDir, configPath).easy_read?.enabled === true)
     })
     setNoStoreHeaders(c)
     c.header("Content-Type", "application/json")
@@ -821,14 +875,38 @@ export function createAdtPreviewRoutes(
   // /content/i18n/:lang/speech_texts.json — provider text kept separate from
   // display translations. Failed conversions are intentionally absent.
   app.get("/books/:label/adt-preview/content/i18n/:lang/speech_texts.json", (c) => {
-    const lang = normalizeLocale(c.req.param("lang"))
+    const lang = safePreviewLanguage(c.req.param("lang"))
     const speechTexts = withStorage(c.req.param("label"), (storage) => {
       const map: Record<string, string> = {}
-      for (const entry of getCoreTtsCatalog(storage, lang)?.entries ?? []) {
-        if (entry.status === "ready" && entry.speechText !== null) {
-          map[entry.id] = entry.speechText
+      const elementAudioTextIds = collectElementAudioTextIds(storage)
+      // Only an authored script whose audio is actually published may override
+      // the element's own caption text; a muted or failed script keeps it.
+      // Derive the catalog only when this language's tts row has an authored
+      // entry; a script with no audio publishes nothing, so skip the cost.
+      let published: Set<string> | null = null
+      const publishedIds = () => (published ??= authoredTtsEntries(storage, lang, elementAudioTextIds).length === 0
+        ? new Set<string>()
+        : includedSpeechIds(storage, parseBookLabel(c.req.param("label")), lang))
+      const authored = new Map<string, string>()
+      for (const entry of previewSpeech(storage, parseBookLabel(c.req.param("label")), lang)) {
+        if ((entry.status === "ready" || entry.fallbackReason) && entry.speechText !== null) {
+          // Authored element scripts publish under the element's own id, so the
+          // runtime resolves them by `data-id` (SPEC-0014 §2). The artifact set
+          // keeps a legacy image whose own id ends in `_audio` untouched.
+          const elementId = elementAudioTextIds.has(entry.id)
+            ? parseElementAudioTextId(entry.id)
+            : null
+          if (elementId) {
+            if (publishedIds().has(entry.id)) authored.set(elementId, entry.speechText)
+          } else {
+            map[entry.id] = entry.speechText
+          }
         }
       }
+      // Precedence is a post-pass, not loop order (SPEC-0014 §2). The authored
+      // script wins over the element's own caption entry (AC-18).
+      for (const [id, text] of authored) map[id] = text
+      for (const id of authored.keys()) delete map[`${id}_easy_read`]
       return map
     })
     setNoStoreHeaders(c)
@@ -836,22 +914,54 @@ export function createAdtPreviewRoutes(
     return c.body(JSON.stringify(speechTexts))
   })
 
+  // /content/i18n/:lang/element_audio.json - authored element ids with audio.
+  // The optional manifest gates the runtime trigger and badge (AC-20); a book
+  // without it (or without authored audio) keeps today's behaviour.
+  app.get("/books/:label/adt-preview/content/i18n/:lang/element_audio.json", (c) => {
+    const lang = safePreviewLanguage(c.req.param("lang"))
+    const elementIds = withStorage(c.req.param("label"), (storage, safeLabel) => {
+      const elementAudioTextIds = collectElementAudioTextIds(storage)
+      // Every book requests this file; skip the catalog derivation when there
+      // is no authored audio at all.
+      if (elementAudioTextIds.size === 0) return []
+      // Return before the catalog derivation when this language has no
+      // authored entry, so a book without audio in the language stays cheap.
+      const authoredEntries = authoredTtsEntries(storage, lang, elementAudioTextIds)
+      if (authoredEntries.length === 0) return []
+      const speechConfig = loadBookConfig(safeLabel, booksDir, configPath).speech
+      const ready = includedSpeechIds(storage, safeLabel, lang)
+      const ids = new Set<string>()
+      for (const entry of authoredEntries) {
+        if (!ready.has(entry.textId)) continue
+        // Match audios.json: an explicit mute leaves no playable key, so the
+        // manifest must not advertise a trigger (AC-10/AC-21).
+        if (isTtsExcluded(entry.textId, speechConfig, elementAudioTextIds)) continue
+        const elementId = parseElementAudioTextId(entry.textId)
+        if (elementId) ids.add(elementId)
+      }
+      return [...ids]
+    })
+    setNoStoreHeaders(c)
+    c.header("Content-Type", "application/json")
+    return c.body(JSON.stringify(elementIds))
+  })
+
   // /content/i18n/:lang/glossary.json — Glossary data
   app.get("/books/:label/adt-preview/content/i18n/:lang/glossary.json", async (c) => {
-    const lang = c.req.param("lang")
+    const lang = safePreviewLanguage(c.req.param("lang"))
     const glossaryJson = await withStorage(c.req.param("label"), async (storage, _safeLabel, bookDir) => {
       const language = getBookLanguage(storage)
       const sourceLanguage = getBaseLanguage(language)
       const catalog = await getTextCatalog(storage)
       const glossary = getGlossary(storage)
-      const textsMap = buildTextsMap(storage, lang, sourceLanguage, catalog)
+      const textsMap = buildTextsMap(storage, lang, sourceLanguage, catalog, loadBookConfig(parseBookLabel(c.req.param("label")), booksDir, configPath).easy_read?.enabled === true)
       const baseLang = getBaseLanguage(lang)
 
       // Mirror packaging: term pictures resolve through the images proxy
       // (`images/<filename>`), sign-language videos through the video route
       // (`content/i18n/<lang>/video/sl_<glId>.<ext>`, resolved back to the
       // stored file by sectionId).
-      const imageMap = buildImageMap(path.join(bookDir, "images"))
+      const imageMap = buildImageMap(path.join(bookDir, "images"), storage)
       const imageHrefs = new Map<string, string>()
       for (const item of glossary?.items ?? []) {
         if (item.pruned || !item.imageId || imageHrefs.has(item.imageId)) continue
@@ -886,28 +996,35 @@ export function createAdtPreviewRoutes(
 
   // /content/i18n/:lang/audios.json — Audio file mapping
   app.get("/books/:label/adt-preview/content/i18n/:lang/audios.json", (c) => {
-    const lang = normalizeLocale(c.req.param("lang"))
+    const lang = safePreviewLanguage(c.req.param("lang"))
     const audioMap = withStorage(c.req.param("label"), (storage, safeLabel) => {
       const speechConfig = loadBookConfig(safeLabel, booksDir, configPath).speech
+      const authoredElementAudioIds = collectElementAudioTextIds(storage)
       const legacyLang = lang.replace("-", "_")
       const ttsRow =
         storage.getLatestNodeData("tts", lang) ??
         storage.getLatestNodeData("tts", legacyLang)
       const ttsData = ttsRow?.data as TTSOutput | undefined
-      const readySpeechIds = new Set(
-        (getCoreTtsCatalog(storage, lang)?.entries ?? [])
-          .filter((entry) => entry.status === "ready" && entry.speechText !== null)
-          .map((entry) => entry.id),
-      )
+      const elementAudioTextIds = authoredElementAudioIds
+      const authored = new Map<string, string>()
       const map: Record<string, string> = {}
       if (ttsData?.entries) {
+        const readySpeechIds = includedSpeechIds(storage, safeLabel, lang, "primary")
         for (const entry of ttsData.entries) {
           if (!readySpeechIds.has(entry.textId)) continue
-          if (isTtsExcluded(entry.textId, speechConfig)) continue
+          if (isTtsExcluded(entry.textId, speechConfig, authoredElementAudioIds)) continue
           if (resolveEntryVoiceSlot(entry) !== "primary") continue
-          map[entry.textId] = entry.fileName
+          const elementId = elementAudioTextIds.has(entry.textId)
+            ? parseElementAudioTextId(entry.textId)
+            : null
+          if (elementId) authored.set(elementId, entry.fileName)
+          else map[entry.textId] = entry.fileName
         }
       }
+      // Precedence is a post-pass, not loop order (SPEC-0014 §2): the authored
+      // script wins over the element's own caption entry (AC-18).
+      for (const [id, fileName] of authored) map[id] = fileName
+      for (const id of authored.keys()) delete map[`${id}_easy_read`]
       return map
     })
     setNoStoreHeaders(c)
@@ -916,31 +1033,49 @@ export function createAdtPreviewRoutes(
   })
 
   app.get("/books/:label/adt-preview/content/i18n/:lang/audio_voices.json", (c) => {
-    const lang = normalizeLocale(c.req.param("lang"))
+    const lang = safePreviewLanguage(c.req.param("lang"))
     const manifest = withStorage(c.req.param("label"), (storage) => {
       const speechConfig = loadBookConfig(
         parseBookLabel(c.req.param("label")),
         booksDir,
         configPath,
       ).speech
+      const authoredElementAudioIds = collectElementAudioTextIds(storage)
       const legacyLang = lang.replace("-", "_")
       const ttsData = (
         storage.getLatestNodeData("tts", lang) ??
         storage.getLatestNodeData("tts", legacyLang)
       )?.data as TTSOutput | undefined
-      const readySpeechIds = new Set(
-        getReadyCoreTtsEntries(storage, lang).map((entry) => entry.id),
-      )
+      const voiceLabel = parseBookLabel(c.req.param("label"))
+      const outputs = catalogOutputs(storage, voiceLabel, booksDir, promptsDir, configPath)
+      const readySpeechIds = {
+        primary: includedSpeechIds(storage, voiceLabel, lang, "primary", "audio", outputs),
+        secondary: includedSpeechIds(storage, voiceLabel, lang, "secondary", "audio", outputs),
+      }
+      const elementAudioTextIds = authoredElementAudioIds
+      const authoredBySlot: Record<VoiceSlot, Map<string, string>> = {
+        primary: new Map(),
+        secondary: new Map(),
+      }
       const voices = {
         primary: { label: "Primary", audios: {} as Record<string, string> },
         secondary: { label: "Secondary", audios: {} as Record<string, string> },
       }
       const bySlot: Record<VoiceSlot, SpeechFileEntry[]> = { primary: [], secondary: [] }
       for (const entry of ttsData?.entries ?? []) {
-        if (!readySpeechIds.has(entry.textId) || isTtsExcluded(entry.textId, speechConfig)) continue
         const slot = resolveEntryVoiceSlot(entry)
-        voices[slot].audios[entry.textId] = entry.fileName
+        if (!readySpeechIds[slot].has(entry.textId) || isTtsExcluded(entry.textId, speechConfig, elementAudioTextIds)) continue
+        const elementId = elementAudioTextIds.has(entry.textId)
+          ? parseElementAudioTextId(entry.textId)
+          : null
+        if (elementId) authoredBySlot[slot].set(elementId, entry.fileName)
+        else voices[slot].audios[entry.textId] = entry.fileName
         bySlot[slot].push(entry)
+      }
+      // Precedence is a post-pass, not loop order (SPEC-0014 §2).
+      for (const slot of ["primary", "secondary"] as const) {
+        for (const [id, fileName] of authoredBySlot[slot]) voices[slot].audios[id] = fileName
+        for (const id of authoredBySlot[slot].keys()) delete voices[slot].audios[`${id}_easy_read`]
       }
       // Same resolution the packager uses, so the preview and the exported
       // bundle can never disagree about what a narrator is called.
@@ -957,18 +1092,19 @@ export function createAdtPreviewRoutes(
 
   // /content/i18n/:lang/timecode/timecode_output.json — word-level read-aloud timings
   app.get("/books/:label/adt-preview/content/i18n/:lang/timecode/timecode_output.json", (c) => {
-    const lang = normalizeLocale(c.req.param("lang"))
+    const lang = safePreviewLanguage(c.req.param("lang"))
     const safeLabel = parseBookLabel(c.req.param("label"))
     const bookConfig = loadBookConfig(safeLabel, booksDir, configPath)
     const timecodes = bookConfig.speech?.word_highlighting === true
       ? withStorage(c.req.param("label"), (storage) => {
-          const readySpeechIds = new Set(
-            getReadyCoreTtsEntries(storage, lang).map((entry) => entry.id),
-          )
+          const readySpeechIds = includedSpeechIds(storage, safeLabel, lang, "primary", "timestamps")
+          const authoredElementAudioIds = collectElementAudioTextIds(storage)
           return buildRuntimeTimecodeMap(
             getWordTimestamps(storage, lang),
             bookConfig.speech,
             readySpeechIds,
+            "primary",
+            authoredElementAudioIds,
           )
         })
       : {}
@@ -978,20 +1114,21 @@ export function createAdtPreviewRoutes(
   })
 
   app.get("/books/:label/adt-preview/content/i18n/:lang/timecode/timecode_voices.json", (c) => {
-    const lang = normalizeLocale(c.req.param("lang"))
+    const lang = safePreviewLanguage(c.req.param("lang"))
     const safeLabel = parseBookLabel(c.req.param("label"))
     const bookConfig = loadBookConfig(safeLabel, booksDir, configPath)
     const timecodes = withStorage(c.req.param("label"), (storage) => {
-      const readySpeechIds = new Set(
-        getReadyCoreTtsEntries(storage, lang).map((entry) => entry.id),
-      )
       const timestamps = getWordTimestamps(storage, lang)
+      const authoredElementAudioIds = collectElementAudioTextIds(storage)
+      const outputs = bookConfig.speech?.word_highlighting === true
+        ? catalogOutputs(storage, safeLabel, booksDir, promptsDir, configPath)
+        : undefined
       return {
         primary: bookConfig.speech?.word_highlighting === true
-          ? buildRuntimeTimecodeMap(timestamps, bookConfig.speech, readySpeechIds, "primary")
+          ? buildRuntimeTimecodeMap(timestamps, bookConfig.speech, includedSpeechIds(storage, safeLabel, lang, "primary", "timestamps", outputs), "primary", authoredElementAudioIds)
           : {},
         secondary: bookConfig.speech?.word_highlighting === true
-          ? buildRuntimeTimecodeMap(timestamps, bookConfig.speech, readySpeechIds, "secondary")
+          ? buildRuntimeTimecodeMap(timestamps, bookConfig.speech, includedSpeechIds(storage, safeLabel, lang, "secondary", "timestamps", outputs), "secondary", authoredElementAudioIds)
           : {},
       }
     })
@@ -999,21 +1136,16 @@ export function createAdtPreviewRoutes(
     return c.json(timecodes)
   })
 
-  // /content/i18n/:lang/videos.json — Sign language video mapping
-  // The ADT JS runtime expects keys like "video-{pageIndex}" and files served from "video/" path.
-  // Each video is assigned to a sectionId which maps 1:1 to a pageIndex.
+  // /content/i18n/:lang/videos.json — Sign language video mapping, keyed by
+  // sectionId. Files are served from the sibling "video/" path.
   app.get("/books/:label/adt-preview/content/i18n/:lang/videos.json", (c) => {
     const videosMap = withStorage(c.req.param("label"), (storage) => {
       const map: Record<string, string> = {}
-      const sectionToIndex = buildSectionIdToPageIndex(storage)
+      const inReadingOrder = resolveReadingOrder(storage).positionById
       for (const video of storage.getSignLanguageVideos()) {
-        if (video.sectionId) {
+        if (video.sectionId && inReadingOrder.has(video.sectionId)) {
           const ext = video.mimeType === "video/webm" ? ".webm" : ".mp4"
-          const filename = `sl_${video.sectionId}${ext}`
-          const idx = sectionToIndex.get(video.sectionId)
-          if (idx !== undefined) {
-            map[`video-${idx}`] = filename
-          }
+          map[video.sectionId] = `sl_${video.sectionId}${ext}`
         }
       }
       return map
@@ -1036,12 +1168,17 @@ export function createAdtPreviewRoutes(
     if (!match) throw new HTTPException(400, { message: "Invalid video filename" })
     const sectionId = match[1]
 
-    const storage = createBookStorage(label, booksDir)
+    const { safeLabel, bookDir } = resolveBook(label)
+    const videosDir = resolvePathWithin(bookDir, "videos")
+    if (!videosDir) throw new HTTPException(403, { message: "Forbidden" })
+    const storage = createBookStorage(safeLabel, booksDir)
     try {
       const video = storage.getSignLanguageVideos().find((v) => v.sectionId === sectionId)
       if (!video) throw new HTTPException(404, { message: "No video assigned to this section" })
 
-      const filePath = storage.getSignLanguageVideoPath(video.videoId)
+      const storedPath = storage.getSignLanguageVideoPath(video.videoId)
+      const filePath = storedPath ? resolvePathWithin(videosDir, storedPath) : null
+      if (storedPath && !filePath) throw new HTTPException(403, { message: "Forbidden" })
       if (!filePath || !fs.existsSync(filePath)) {
         throw new HTTPException(404, { message: "Video file not found" })
       }
@@ -1057,18 +1194,21 @@ export function createAdtPreviewRoutes(
   // /content/i18n/:lang/audio/* — Serve audio files
   app.get("/books/:label/adt-preview/content/i18n/:lang/audio/*", (c) => {
     const { label } = c.req.param()
-    const lang = normalizeLocale(c.req.param("lang"))
+    const lang = safePreviewLanguage(c.req.param("lang"))
     const legacyLang = lang.replace("-", "_")
     const { bookDir } = resolveBook(label)
 
     const audioFile = c.req.path.split(`/audio/`).pop()
     if (!audioFile) throw new HTTPException(400, { message: "Missing audio path" })
 
-    const preferredAudioDir = path.join(bookDir, "audio", lang)
-    const legacyAudioDir = path.join(bookDir, "audio", legacyLang)
+    const preferredAudioDir = resolvePathWithin(bookDir, "audio", lang)
+    const legacyAudioDir = resolvePathWithin(bookDir, "audio", legacyLang)
+    if (!preferredAudioDir || !legacyAudioDir) {
+      throw new HTTPException(400, { message: "Invalid language" })
+    }
     const audioDir = fs.existsSync(preferredAudioDir) ? preferredAudioDir : legacyAudioDir
-    const resolved = path.resolve(audioDir, audioFile)
-    if (!resolved.startsWith(path.resolve(audioDir))) {
+    const resolved = resolvePathWithin(audioDir, audioFile)
+    if (!resolved) {
       throw new HTTPException(403, { message: "Forbidden" })
     }
 
@@ -1087,9 +1227,8 @@ export function createAdtPreviewRoutes(
     const imagePath = c.req.path.split("/adt-preview/images/")[1]
     if (!imagePath) throw new HTTPException(400, { message: "Missing image path" })
 
-    const imagesDir = path.join(bookDir, "images")
-    const resolved = path.resolve(imagesDir, imagePath)
-    if (!resolved.startsWith(path.resolve(imagesDir))) {
+    const resolved = resolvePathWithin(bookDir, "images", imagePath)
+    if (!resolved) {
       throw new HTTPException(403, { message: "Forbidden" })
     }
 
@@ -1123,15 +1262,22 @@ export function createAdtPreviewRoutes(
         reflowableFont: config.reflowable_font,
       })
 
-      // Check if this is a quiz page (qzNNN)
-      const quizMatch = pageId.match(/^qz(\d{3})$/)
-      if (quizMatch) {
-        const quizIndex = parseInt(quizMatch[1], 10) - 1
-        const quizData = getQuizData(storage)
-        if (!quizData?.quizzes || quizIndex < 0 || quizIndex >= quizData.quizzes.length) {
+      // Check if this is a quiz page (qzNNN). The id's number is NOT the quiz's
+      // array position — ids are allocated once and never reused — so resolve by
+      // id rather than indexing into the array.
+      if (parseQuizId(pageId) !== null) {
+        // Direct URLs obey the same namespace/ownership projection as the
+        // manifest. A legacy alias must not expose the omitted quiz anyway.
+        if (!resolveReadingOrder(storage).items.some(item => item.kind === "quiz" && item.id === pageId)) {
           throw new HTTPException(404, { message: `No quiz data for: ${pageId}` })
         }
-        const quiz = quizData.quizzes[quizIndex]
+        const quizData = getQuizData(storage)
+        const quiz = quizData?.quizzes?.find(
+          (q, i) => resolveQuizId(q, i) === pageId
+        )
+        if (!quiz) {
+          throw new HTTPException(404, { message: `No quiz data for: ${pageId}` })
+        }
         const catalog = await getTextCatalog(storage)
 
         const quizPalette = (config.quiz_generation?.match_book_style ?? true)
@@ -1147,6 +1293,7 @@ export function createAdtPreviewRoutes(
       const html = renderPageHtml({
         content: quizHtmlContent,
         language,
+        outputLanguages: config.output_languages,
         sectionId: pageId,
         pageTitle: title,
         pageIndex: manifestIndex >= 0 ? manifestIndex + 1 : 1,
@@ -1175,44 +1322,24 @@ export function createAdtPreviewRoutes(
       }
       const ownerPageId = parsedSectionId.pageId
 
-      const renderRow = storage.getLatestNodeData("web-rendering", ownerPageId)
-      if (!renderRow) {
-        throw new HTTPException(404, { message: `No rendering data for page: ${ownerPageId}` })
-      }
-
-      const parsed = WebRenderingOutput.safeParse(renderRow.data)
-      if (!parsed.success) {
-        throw new HTTPException(500, { message: "Invalid rendering data" })
-      }
-
-      // Get sectioning to look up sectionId → sectionIndex mapping. The id's
-      // sequence number is NOT its array position (ids are allocated once and
-      // never reused), so there is no positional fallback — an unresolvable id
-      // is a 404 rather than a guess that would serve a different section.
-      const sectioning = getRenderSectioning(storage, ownerPageId)
-      const targetSectionIndex = sectioning
-        ? sectioning.sections.findIndex((s) => s.sectionId === pageId)
-        : -1
-      const renderedSection = parsed.data.sections.find((s) => s.sectionIndex === targetSectionIndex)
-
-      if (!renderedSection || targetSectionIndex < 0) {
+      const item = resolveReadingOrder(storage).items.find((entry) => entry.kind === "section" && entry.id === pageId && entry.pageId === ownerPageId)
+      if (!item || item.kind !== "section") {
         throw new HTTPException(404, { message: `Section not found: ${pageId}` })
       }
+      const renderedSection = scopeLegacyActivityIds(item.rendering, pageId)
 
       // Determine page index from manifest (includes quiz pages)
       const manifest = buildPagesManifest(storage)
       const manifestIndex = manifest.findIndex((e) => e.section_id === pageId)
       const previewBundleVersion = getPreviewContentVersion(storage, webAssetsDir)
 
-      const sectionMeta = sectioning
-        ? sectioning.sections[targetSectionIndex]
-        : undefined
+      const sectionMeta = item.section
 
       // Step-by-step override: an enabled editable activity replaces the
       // stored LLM HTML with the stepper shell, matching packaged output.
       const stepperActivity = enabledEditableActivity(
         readEditableActivities(storage, ownerPageId),
-        targetSectionIndex,
+        item.sectionIndex,
         renderedSection.sectionType,
       )
 
@@ -1224,9 +1351,10 @@ export function createAdtPreviewRoutes(
           ((config.quiz_generation?.match_book_style ?? true)
             ? resolveQuizPalette(storage)
             : null) ?? DEFAULT_QUIZ_PALETTE
-        // Empty image map (preview serves stored srcs directly) but the same
-        // curated alt/decorative handling as packaged output.
+        // Preview resolves portable references against this book, with the
+        // same curated alt/decorative handling as packaged output.
         const resolved = resolveEditableActivityImages(stepperActivity, new Map(), {
+          previewLabel: label,
           preferredAltMap: preferredImageAltMap,
           decorativeImageIds,
         })
@@ -1248,6 +1376,7 @@ export function createAdtPreviewRoutes(
       const html = renderPageHtml({
         content: stepperActivity ? previewSectionHtml : convertLatexToMathml(previewSectionHtml),
         language,
+        outputLanguages: config.output_languages,
         sectionId: pageId,
         pageTitle: title,
         pageIndex: manifestIndex >= 0 ? manifestIndex + 1 : 1,

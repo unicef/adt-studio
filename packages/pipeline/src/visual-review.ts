@@ -1,9 +1,14 @@
-import { visualReviewLLMSchema } from "@adt/types"
+import { visualReviewLLMSchema, DEFAULT_LLM_MODEL_ID, type AppConfig, type ReasoningEffort } from "@adt/types"
 import type { LLMModel, Message, ContentPart } from "@adt/llm"
 import { buildScreenshotHtml } from "./screenshot-html.js"
 import { SCREENSHOT_VIEWPORTS, getViewportBreakpoints, type ScreenshotRenderer } from "./screenshot.js"
+import { encodeLegacyEntities } from "./html-serialize.js"
 
-export const DEFAULT_VISUAL_REVIEW_MODEL_ID = "openai:gpt-5.4"
+export const DEFAULT_VISUAL_REVIEW_MODEL_ID = DEFAULT_LLM_MODEL_ID
+
+export function resolveVisualReviewModelId(config: AppConfig): string {
+  return config.visual_review?.model ?? config.default_model ?? DEFAULT_VISUAL_REVIEW_MODEL_ID
+}
 
 export interface VisualReviewDeps {
   llmModel: LLMModel
@@ -13,6 +18,9 @@ export interface VisualReviewDeps {
   /** Book typography CSS so review screenshots use the same pinned sizes the
    *  packaged book does (avoids the reviewer fighting the shared scale). */
   typographyCss?: string
+  /** Book language, so review screenshots lay out in the direction the reader
+   *  uses (right-to-left for Urdu, Arabic, …) instead of always left-to-right. */
+  language?: string
 }
 
 export interface VisualReviewValidation {
@@ -31,6 +39,7 @@ export interface RunVisualReviewLoopOptions {
   maxIterations: number
   timeoutMs: number
   temperature?: number
+  reasoningEffort?: ReasoningEffort
   pageImageBase64?: string
   /**
    * Page images for content merged into the section from other pages —
@@ -89,6 +98,70 @@ function throwIfAborted(signal?: AbortSignal): void {
   throw signal.reason instanceof Error ? signal.reason : new Error("Operation aborted")
 }
 
+/**
+ * Chromium budget for one whole capture — page load, fonts, and the screenshot
+ * itself share it. Longer than the shared default because this is a background
+ * pass: a dense page can legitimately take a while to lay out, and waiting is
+ * cheaper than throwing away a rendering the LLM already paid for.
+ */
+const SCREENSHOT_TIMEOUT_MS = 60_000
+/** One retry — enough for a transient browser hiccup, bounded for a real hang. */
+const SCREENSHOT_ATTEMPTS = 2
+
+/** Capture one viewport, retrying a failure once. `null` if it never succeeds. */
+async function captureViewport(
+  deps: VisualReviewDeps,
+  screenshotHtml: string,
+  viewport: { label: string; width: number; height: number },
+  pageId: string,
+  signal?: AbortSignal
+): Promise<string | null> {
+  for (let attempt = 1; attempt <= SCREENSHOT_ATTEMPTS; attempt++) {
+    try {
+      return await deps.screenshotRenderer.screenshot(
+        screenshotHtml,
+        { width: viewport.width, height: viewport.height },
+        { signal, timeoutMs: SCREENSHOT_TIMEOUT_MS },
+      )
+    } catch (err) {
+      throwIfAborted(signal)
+      const message = err instanceof Error ? err.message : String(err)
+      console.warn(
+        `[visual-review] ${pageId}: ${viewport.label} screenshot failed` +
+          `${attempt < SCREENSHOT_ATTEMPTS ? ", retrying" : ", giving up"}: ${message}`
+      )
+    }
+  }
+  return null
+}
+
+/**
+ * Render one screenshot per viewport.
+ *
+ * Screenshotting is best-effort: Chromium can time out on a very tall page or
+ * die mid-render, and visual refinement is optional polish on top of an already
+ * generated page. Returns `null` if any viewport can't be captured, so the
+ * caller can keep the current HTML instead of failing the whole page render.
+ * Cancellation still propagates.
+ */
+async function captureViewportScreenshots(
+  deps: VisualReviewDeps,
+  screenshotHtml: string,
+  pageId: string,
+  signal?: AbortSignal
+): Promise<string[] | null> {
+  // Viewports are independent and each takes ~1-2s, so serialising them was a
+  // 3-6s tax per iteration. Each retries on its own — a failure in one doesn't
+  // redo the captures that already succeeded.
+  const results = await Promise.all(
+    SCREENSHOT_VIEWPORTS.map((vp) =>
+      captureViewport(deps, screenshotHtml, vp, pageId, signal)
+    )
+  )
+  throwIfAborted(signal)
+  return results.every((r): r is string => r !== null) ? results : null
+}
+
 export async function runVisualReviewLoop(
   options: RunVisualReviewLoopOptions
 ): Promise<VisualReviewResult> {
@@ -102,6 +175,7 @@ export async function runVisualReviewLoop(
     maxIterations,
     timeoutMs,
     temperature,
+    reasoningEffort,
     pageImageBase64,
     additionalPageImages,
     promptContext,
@@ -139,19 +213,13 @@ export async function runVisualReviewLoop(
       images,
       webAssetsDir: deps.webAssetsDir,
       typographyCss: deps.typographyCss,
+      language: deps.language,
     })
 
-    // Render all viewport screenshots in parallel — they're independent and
-    // each takes ~1-2s, so serialising them was a 3-6s tax per iteration.
-    const screenshots = await Promise.all(
-      SCREENSHOT_VIEWPORTS.map((vp) =>
-        deps.screenshotRenderer.screenshot(
-          screenshotHtml,
-          { width: vp.width, height: vp.height },
-          { signal },
-        )
-      )
-    )
+    const screenshots = await captureViewportScreenshots(deps, screenshotHtml, pageId, signal)
+    // No screenshots means no review is possible. Stop here and hand back the
+    // best HTML we have — an unrefined page is far better than a failed one.
+    if (!screenshots) break
     throwIfAborted(signal)
     const screenshotParts: ContentPart[] = []
     for (let i = 0; i < SCREENSHOT_VIEWPORTS.length; i++) {
@@ -191,7 +259,8 @@ export async function runVisualReviewLoop(
     userParts.push(...screenshotParts)
     userParts.push({
       type: "text",
-      text: `\n${trailingContextText}\n\nCurrent HTML:\n\`\`\`html\n${html}\n\`\`\``,
+      // Prompt text is the LLM cache key: keep the pre-#907 encoding.
+      text: `\n${trailingContextText}\n\nCurrent HTML:\n<current_html>\n${encodeLegacyEntities(html)}\n</current_html>`,
     })
     if (pendingValidationFeedback) {
       userParts.push({ type: "text", text: pendingValidationFeedback })
@@ -212,6 +281,7 @@ export async function runVisualReviewLoop(
       maxRetries: 2,
       maxTokens: 16384,
       temperature,
+      reasoningEffort,
       timeoutMs,
       signal,
       log: {

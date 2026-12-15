@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { SkipForward, CircleStop } from "lucide-react"
+import { SkipForward, CircleStop, ListX } from "lucide-react"
 import { Trans } from "@lingui/react/macro"
 import { useLingui } from "@lingui/react"
 import { msg } from "@lingui/core/macro"
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { useBookRun } from "@/hooks/use-book-run"
+import { sectioningErrorMessage } from "@/lib/sectioning-error"
 import { getStepLabelI18n } from "../pipeline-i18n"
 
 /**
@@ -36,8 +37,17 @@ export function PageErrorDecisionDialog() {
 
   const stepLabel = getStepLabelI18n(current.step)
 
+  const failedInStep = pendingDecisions.filter((decision) => decision.step === current.step)
+  const failedCount = failedInStep.length
+
   const resolve = (action: "skip" | "stop") => {
     resolveDecision(current.decisionId, action, applyToAll)
+  }
+
+  const skipAllFailed = () => {
+    for (const decision of failedInStep) {
+      resolveDecision(decision.decisionId, "skip")
+    }
   }
 
   return (
@@ -66,7 +76,7 @@ export function PageErrorDecisionDialog() {
             <Trans>Page</Trans> {current.pageId}
           </p>
           <p className="max-h-32 overflow-y-auto whitespace-pre-wrap break-words text-xs text-foreground/80">
-            {current.error}
+            {sectioningErrorMessage(current.error)}
           </p>
         </div>
 
@@ -79,6 +89,18 @@ export function PageErrorDecisionDialog() {
           />
           <Trans>Apply to all errors in this run</Trans>
         </label>
+
+        {failedCount > 1 && (
+          <Button
+            variant="outline"
+            onClick={skipAllFailed}
+            className="-mt-1 h-10 w-full font-medium"
+            title={i18n._(msg`Skip all failed pages`)}
+          >
+            <ListX className="mr-2 h-4 w-4" />
+            <Trans>Skip all failed pages ({failedCount})</Trans>
+          </Button>
+        )}
 
         <DialogFooter className="-mt-1 gap-2">
           <Button

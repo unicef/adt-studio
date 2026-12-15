@@ -121,6 +121,18 @@ describe("translation", () => {
     })
   })
 
+  it("follows default_model, not page_sectioning's model, when translation sets none", () => {
+    const appConfig: AppConfig = {
+      role_types: { text: "Main body text" },
+      structure_types: { paragraph: "Paragraph" },
+      editing_language: "fr",
+      default_model: "openai:gpt-5.4",
+      page_sectioning: { model: "openai:gpt-6.1-sol" },
+    }
+
+    expect(buildTranslationConfig(appConfig, "en")?.modelId).toBe("openai:gpt-5.4")
+  })
+
   it("returns null translation config when source and target base languages match", () => {
     const appConfig: AppConfig = {
       role_types: { text: "Main body text" },

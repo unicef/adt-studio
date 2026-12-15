@@ -35,14 +35,15 @@ describe("buildTocGenerationConfig", () => {
     expect(config.mode).toBe("dynamic")
   })
 
-  it("falls back to page_sectioning model", () => {
+  it("follows default_model, not page_sectioning's model", () => {
     const appConfig: AppConfig = {
       role_types: { section_text: "Main" },
       structure_types: { paragraph: "Para" },
-      page_sectioning: { model: "openai:gpt-4.1-mini" },
+      default_model: "openai:gpt-5.4",
+      page_sectioning: { model: "openai:gpt-6.1-sol" },
     }
     const config = buildTocGenerationConfig(appConfig, "en")
-    expect(config.modelId).toBe("openai:gpt-4.1-mini")
+    expect(config.modelId).toBe("openai:gpt-5.4")
   })
 })
 
@@ -53,6 +54,7 @@ function makeStorageWithSection(opts: {
   tocSection?: boolean
 }): Storage {
   return {
+    getPages: () => [{ pageId: "pg001", pageNumber: 1, text: "" }],
     getLatestNodeData: (node: string) => {
       if (node === "page-sectioning") {
         return {
@@ -102,6 +104,7 @@ function makeStorageWithSection(opts: {
               ...(opts.tocSection
                 ? [
                     {
+                      sectionId: "toc_section",
                       sectionIndex: 0,
                       sectionType: "table_of_contents",
                       reasoning: "",
@@ -110,6 +113,7 @@ function makeStorageWithSection(opts: {
                   ]
                 : []),
               {
+                sectionId: "sec_001",
                 sectionIndex: opts.tocSection ? 1 : 0,
                 sectionType: "content",
                 reasoning: "",
@@ -178,6 +182,7 @@ describe("generateToc", () => {
     // Fixed-layout: the render (positioned) tree has only text/image roles;
     // the heading lives in the semantic page-sectioning tree.
     const storage = {
+      getPages: () => [{ pageId: "pg001", pageNumber: 1, text: "" }],
       getLatestNodeData: (node: string) => {
         if (node === "fixed-layout-sectioning") {
           return {
@@ -228,7 +233,7 @@ describe("generateToc", () => {
             version: 1,
             data: {
               sections: [
-                { sectionIndex: 0, sectionType: "fixed-layout-page", reasoning: "", html: "<div>x</div>" },
+                { sectionId: "pg001_sec001", sectionIndex: 0, sectionType: "fixed-layout-page", reasoning: "", html: "<div>x</div>" },
               ],
             },
           }

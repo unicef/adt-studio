@@ -6,6 +6,7 @@ export const SETTINGS_TAB_MESSAGE: Record<string, MessageDescriptor> = {
   overview: msg`Overview`,
   "api-keys": msg`API Keys`,
   models: msg`Models`,
+  history: msg`History recovery`,
   "global-prompts": msg`Global Prompts`,
   fonts: msg`Fonts`,
   "image-processing": msg`Image Processing`,
@@ -31,7 +32,7 @@ export const SETTINGS_TAB_MESSAGE: Record<string, MessageDescriptor> = {
   languages: msg`Languages`,
   "translation-prompt": msg`Translation Prompt`,
   "translation-review": msg`Translation Review`,
-  "core-tts-profiles": msg`TTS Normalization`,
+  "core-tts-profiles": msg`Speech Preparation`,
   "image-translation": msg`Image Translation`,
   speech: msg`Speech Settings`,
   "speech-prompts": msg`Speech Prompts`,
@@ -49,6 +50,7 @@ export function getSettingsTabs(
     book: [
       { key: "general", label: i18n._(SETTINGS_TAB_MESSAGE["api-keys"]) },
       { key: "models", label: i18n._(SETTINGS_TAB_MESSAGE.models) },
+      { key: "history", label: i18n._(SETTINGS_TAB_MESSAGE.history) },
     ],
     extract: [
       { key: "general", label: i18n._(SETTINGS_TAB_MESSAGE.general) },

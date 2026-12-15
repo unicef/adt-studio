@@ -40,6 +40,8 @@ export {
   type RunAgentLoopOptions,
 } from "./agent-loop.js"
 
+export { MODEL_PRICES, estimateCost, type ModelPrice } from "./pricing.js"
+
 export {
   sanitizeMessages,
   imageDimensions,
@@ -78,6 +80,7 @@ export {
   createElevenLabsTTSSynthesizer,
   resolveElevenLabsVoiceSettings,
   buildElevenLabsOutputFormat,
+  buildAzureOutputFormat,
   transcribeWithWhisper,
   GeminiNoAudioError,
   GEMINI_TTS_MIN_USABLE_TEMPERATURE,
@@ -138,9 +141,11 @@ export {
   isProviderConfiguredOnServer,
   mergeWithServerCredentials,
   providerFieldStatus,
+  resolveCredentialValues,
   resolveProviderCredentials,
   validateProviderCredentials,
   type HeaderReader,
+  type ProviderLookup,
   type ResolvedCredentials,
 } from "./credentials.js"
 
@@ -200,3 +205,5 @@ export {
   redactUrl,
   validateEndpointUrl,
 } from "./providers/shared/endpoint.js"
+
+export { CONNECTION_ATTEMPT_TIMEOUT_MS, configureOutboundConnections } from "./network.js"

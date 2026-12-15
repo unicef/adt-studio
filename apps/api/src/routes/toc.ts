@@ -1,11 +1,14 @@
+import { assertAuthoredIdle } from "../services/authored-output-service.js"
+import { assertEditVersion } from "../services/catalog-output-service.js"
+import { AuthoredSaveGuard } from "@adt/types"
 import fs from "node:fs"
 import path from "node:path"
 import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
-import { TocGenerationOutput, WebRenderingOutput, isHeadingRole, parseBookLabel } from "@adt/types"
+import { TocGenerationOutput, isHeadingRole, parseBookLabel } from "@adt/types"
 import type { ContentNodeData } from "@adt/types"
 import { openBookDb, createBookStorage, readCurrentNodeRow } from "@adt/storage"
-import { getRenderSectioning } from "@adt/pipeline"
+import { indexPreservedEntries, stampManualEdits, inputSignature, resolveReadingOrder, readingOrderHref } from "@adt/pipeline"
 
 function safeParseLabel(label: string): string {
   try {
@@ -78,7 +81,8 @@ export function createTocRoutes(booksDir: string): Hono {
     } catch {
       throw new HTTPException(400, { message: "Invalid JSON body" })
     }
-    const parsed = TocGenerationOutput.safeParse(body)
+    // Ignore client authorship; the guarded save stamps the document on the server.
+    const parsed = TocGenerationOutput.omit({ source: true }).extend(AuthoredSaveGuard.shape).safeParse(body)
     if (!parsed.success) {
       throw new HTTPException(400, {
         message: `Invalid TOC data: ${parsed.error.message}`,
@@ -87,7 +91,18 @@ export function createTocRoutes(booksDir: string): Hono {
 
     const storage = createBookStorage(safeLabel, booksDir)
     try {
-      const version = storage.putNodeData("toc-generation", "book", parsed.data)
+      assertAuthoredIdle(storage)
+      const previous = storage.getLatestNodeData("toc-generation", "book")
+      assertEditVersion(previous?.version, parsed.data.baseVersion)
+      const { baseVersion: _base, ...content } = parsed.data
+      const prior = TocGenerationOutput.safeParse(previous?.data)
+      try { if (prior.success) indexPreservedEntries(prior.data.entries, (entry) => entry.id) }
+      catch { throw new HTTPException(409, { message: "Saved table of contents has ambiguous chapter identities. Keep the draft and restore an unambiguous version before saving." }) }
+      try { indexPreservedEntries(content.entries, (entry) => entry.id) }
+      catch { throw new HTTPException(400, { message: "Table of contents entries need distinct, non-empty identities." }) }
+      const [stamped] = stampManualEdits<TocGenerationOutput>(prior.success ? [prior.data] : [], [content], () => "book",
+        (before, after) => inputSignature({ entries: before.entries, pageCount: before.pageCount }) === inputSignature({ entries: after.entries, pageCount: after.pageCount }))
+      const version = storage.putNodeData("toc-generation", "book", stamped)
       return c.json({ version })
     } finally {
       storage.close()
@@ -101,45 +116,35 @@ export function createTocRoutes(booksDir: string): Hono {
 
     const storage = createBookStorage(safeLabel, booksDir)
     try {
-      const pages = storage.getPages()
-      const sections: Array<{ sectionId: string; href: string; title: string; pageNumber: number }> = []
-
-      for (const page of pages) {
-        const renderRow = storage.getLatestNodeData("web-rendering", page.pageId)
-        if (!renderRow) continue
-        const renderParsed = WebRenderingOutput.safeParse(renderRow.data)
-        if (!renderParsed.success) continue
-
-        const sectioning = getRenderSectioning(storage, page.pageId)
-
-        const findFirstHeadingText = (nodes: ContentNodeData[]): string | null => {
-          const stack: ContentNodeData[] = [...nodes]
-          while (stack.length > 0) {
-            const node = stack.shift()!
-            if (node.isPruned) continue
-            if (isHeadingRole(node.role) && node.text) return node.text
-            if (node.children) stack.unshift(...node.children)
-          }
-          return null
+      const findFirstHeadingText = (nodes: ContentNodeData[]): string | null => {
+        const stack: ContentNodeData[] = [...nodes]
+        while (stack.length > 0) {
+          const node = stack.shift()!
+          if (node.isPruned) continue
+          if (isHeadingRole(node.role) && node.text) return node.text
+          if (node.children) stack.unshift(...node.children)
         }
-
-        for (const rs of renderParsed.data.sections) {
-          const meta = sectioning?.sections?.[rs.sectionIndex]
-          // Orphan rendering entries have no resolvable sectionId — a positional
-          // guess could name a different section, so skip them.
-          if (!meta || meta.isPruned) continue
-
-          const sectionId = meta.sectionId
-          const title = findFirstHeadingText(meta.nodes) ?? sectionId
-
-          sections.push({
-            sectionId,
-            href: `${sectionId}.html`,
-            title,
-            pageNumber: page.pageNumber,
-          })
-        }
+        return null
       }
+
+      // Reading order, so the section picker lists sections in the order the
+      // reader meets them. This walk used to iterate rendering entries in stored
+      // array order without sorting by `sectionIndex`, unlike every other
+      // consumer — the resolver makes that divergence impossible.
+      const pageNumberById = new Map(storage.getPages().map((p) => [p.pageId, p.pageNumber]))
+      const sections = resolveReadingOrder(storage, { includeQuizzes: false })
+        .items.flatMap((item) =>
+          item.kind !== "section"
+            ? []
+            : [
+                {
+                  sectionId: item.id,
+                  href: readingOrderHref(item),
+                  title: findFirstHeadingText(item.section.nodes) ?? item.id,
+                  pageNumber: pageNumberById.get(item.pageId) ?? 0,
+                },
+              ]
+        )
 
       return c.json(sections)
     } finally {

@@ -4,6 +4,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { openBookDb } from "../db.js"
+import { readCurrentNodeRow } from "../node-current.js"
 import type { ExtractedPage } from "@adt/pdf"
 import { createBookStorage, resolveBookPaths } from "../book-storage.js"
 
@@ -69,6 +70,23 @@ describe("createBookStorage", () => {
     expect(fs.existsSync(paths.bookDir)).toBe(true)
     expect(fs.existsSync(paths.imagesDir)).toBe(true)
     expect(fs.existsSync(paths.dbPath)).toBe(true)
+
+    storage.close()
+  })
+
+  it("moves the latest write for any saved item, ignoring the excluded nodes", () => {
+    const { storage } = createTempStorage()
+
+    storage.putNodeData("web-rendering", "pg005", { html: "a" })
+    for (let i = 0; i < 5; i++) storage.putNodeData("web-rendering", "pg003", { html: String(i) })
+    const before = storage.latestNodeWriteExcluding("publication", "publication-pending-commit")
+
+    storage.putNodeData("publication", "book", { version: 1 })
+    storage.putNodeData("publication-pending-commit", "book", { version: 1 })
+    expect(storage.latestNodeWriteExcluding("publication", "publication-pending-commit")).toBe(before)
+
+    storage.putNodeData("web-rendering", "pg005", { html: "b" })
+    expect(storage.latestNodeWriteExcluding("publication", "publication-pending-commit")).toBeGreaterThan(before!)
 
     storage.close()
   })
@@ -156,6 +174,20 @@ describe("createBookStorage", () => {
     storage.close()
   })
 
+  it("returns deduplication hashes alongside opt-in stored-asset evidence", () => {
+    const { storage } = createTempStorage()
+    try {
+      storage.putExtractedPage(makePage(1))
+      const ordinary = storage.getPageImages("pg001").find(image => image.imageId === "pg001_im001")!
+      const admitted = storage.getPageImages("pg001", true).find(image => image.imageId === ordinary.imageId)!
+      expect(ordinary.hash).toBe("hash_im001_1")
+      expect(ordinary).not.toHaveProperty("storedAsset")
+      expect(admitted).toEqual({ ...ordinary, storedAsset: {
+        relativePath: "images/pg001_im001.png", hash: ordinary.hash, source: "extract",
+      } })
+    } finally { storage.close() }
+  })
+
   it("persists segment placement bounds and returns them in getPageImages", () => {
     const { storage } = createTempStorage()
     storage.putExtractedPage(makePage(1))
@@ -216,20 +248,33 @@ describe("createBookStorage", () => {
       height: 150,
     })
     expect(newId).toBe("pg001_im001_tr_es")
-    expect(fs.existsSync(path.join(paths.imagesDir, "pg001_im001_tr_es.png"))).toBe(true)
+    expect(fs.existsSync(path.join(paths.bookDir, storage.getImageMeta("pg001_im001_tr_es")!.relativePath))).toBe(true)
+
+    // A JPEG variant (e.g. from the Google image backend) gets a .jpg extension.
+    storage.putTranslatedImage({
+      sourceImageId: "pg001_im001",
+      pageId: "pg001",
+      languageCode: "fr",
+      buffer: fakePng(200, 150),
+      mimeType: "image/jpeg",
+      width: 200,
+      height: 150,
+    })
+    expect(fs.existsSync(path.join(paths.bookDir, storage.getImageMeta("pg001_im001_tr_fr")!.relativePath))).toBe(true)
 
     const db = openBookDb(paths.dbPath)
     const rows = db.all(
-      "SELECT image_id, source, page_id FROM images WHERE source = 'translate'"
+      "SELECT image_id, source, page_id FROM images WHERE source = 'translate' ORDER BY image_id"
     ) as Array<{ image_id: string; source: string; page_id: string }>
     expect(rows).toEqual([
       { image_id: "pg001_im001_tr_es", source: "translate", page_id: "pg001" },
+      { image_id: "pg001_im001_tr_fr", source: "translate", page_id: "pg001" },
     ])
     db.close()
     storage.close()
   })
 
-  it("clearTranslatedImages removes translate rows and files but leaves originals", () => {
+  it("clearTranslatedImages retires manifests while retaining physical history and originals", () => {
     const { storage, paths } = createTempStorage()
     storage.putExtractedPage(makePage(1))
 
@@ -249,13 +294,15 @@ describe("createBookStorage", () => {
       width: 200,
       height: 150,
     })
-    expect(fs.existsSync(path.join(paths.imagesDir, "pg001_im001_tr_es.png"))).toBe(true)
-    expect(fs.existsSync(path.join(paths.imagesDir, "pg001_im001_tr_fr.png"))).toBe(true)
+    expect(fs.existsSync(path.join(paths.bookDir, storage.getImageMeta("pg001_im001_tr_es")!.relativePath))).toBe(true)
+    expect(fs.existsSync(path.join(paths.bookDir, storage.getImageMeta("pg001_im001_tr_fr")!.relativePath))).toBe(true)
 
+    const retainedPaths = ["es", "fr"].map((lang) => path.join(paths.bookDir, storage.getImageMeta(`pg001_im001_tr_${lang}`)!.relativePath))
     storage.clearTranslatedImages()
 
-    expect(fs.existsSync(path.join(paths.imagesDir, "pg001_im001_tr_es.png"))).toBe(false)
-    expect(fs.existsSync(path.join(paths.imagesDir, "pg001_im001_tr_fr.png"))).toBe(false)
+    expect(storage.getImageMeta("pg001_im001_tr_es")).toBeNull()
+    for (const retained of retainedPaths) expect(fs.existsSync(retained)).toBe(true)
+    expect(storage.getImageMeta("pg001_im001_tr_fr")).toBeNull()
     // Original extracted image is untouched
     expect(fs.existsSync(path.join(paths.imagesDir, "pg001_im001.png"))).toBe(true)
 
@@ -284,13 +331,13 @@ describe("createBookStorage", () => {
 
     storage.clearTranslatedImages({ languageCodes: ["fr"] })
 
-    expect(fs.existsSync(path.join(paths.imagesDir, "pg001_im001_tr_es.png"))).toBe(true)
-    expect(fs.existsSync(path.join(paths.imagesDir, "pg001_im001_tr_fr.png"))).toBe(false)
-    expect(fs.existsSync(path.join(paths.imagesDir, "pg001_im001_tr_pt-BR.png"))).toBe(true)
+    expect(fs.existsSync(path.join(paths.bookDir, storage.getImageMeta("pg001_im001_tr_es")!.relativePath))).toBe(true)
+    expect(storage.getImageMeta("pg001_im001_tr_fr")).toBeNull()
+    expect(fs.existsSync(path.join(paths.bookDir, storage.getImageMeta("pg001_im001_tr_pt-BR")!.relativePath))).toBe(true)
     storage.close()
   })
 
-  it("putTranslatedImage upsert overwrites the file and row for the same language", () => {
+  it("putTranslatedImage publishes a new immutable file and retains the previous bytes", () => {
     const { storage, paths } = createTempStorage()
     storage.putExtractedPage(makePage(1))
 
@@ -311,7 +358,9 @@ describe("createBookStorage", () => {
       height: 150,
     })
 
-    const onDisk = fs.readFileSync(path.join(paths.imagesDir, "pg001_im001_tr_es.png"))
+    const onDisk = fs.readFileSync(path.join(paths.bookDir, storage.getImageMeta("pg001_im001_tr_es")!.relativePath))
+    const first = storage.getAllNodeVersions("image-translation", "pg001_im001_tr_es")[0].data as { relativePath: string }
+    expect(fs.readFileSync(path.join(paths.bookDir, first.relativePath), "utf8")).toBe("first")
     expect(onDisk.toString()).toBe("second")
 
     const db = openBookDb(paths.dbPath)
@@ -333,7 +382,7 @@ describe("createBookStorage", () => {
     storage.putExtractedPage(makePage(1))
 
     const meta = storage.getImageMeta("pg001_im001")
-    expect(meta).toEqual({ pageId: "pg001", relativePath: "images/pg001_im001.png" })
+    expect(meta).toMatchObject({ pageId: "pg001", relativePath: "images/pg001_im001.png", hash: expect.any(String), width: expect.any(Number), height: expect.any(Number) })
     expect(storage.getImageMeta("nonexistent")).toBeNull()
     storage.close()
   })
@@ -747,4 +796,133 @@ describe("debug_images", () => {
       storage.close()
     })
   })
+})
+
+
+describe("quiz history retention on invalidation", () => {
+  it("hides invalidated output in both current readers, retains history, and is idempotent", () => {
+    const { storage, paths } = createTempStorage()
+    try {
+      const first = { quizzes: [{ quizId: "qz001" }] }
+      storage.putNodeData("quiz-generation", "book", first)
+      storage.putNodeData("quiz-generation", "book", { quizzes: [{ quizId: "qz002" }] })
+      storage.putNodeData("text-catalog", "book", { entries: [] })
+      storage.setCurrentNodeVersion("quiz-generation", "book", 1)
+      storage.clearNodesByType(["quiz-generation", "text-catalog"])
+      storage.clearNodesByType(["quiz-generation"])
+      expect(storage.getLatestNodeData("quiz-generation", "book")).toBeNull()
+      expect(storage.getAllNodeVersions("quiz-generation", "book")).toEqual([
+        { version: 1, data: first }, { version: 2, data: { quizzes: [{ quizId: "qz002" }] } },
+        { version: 3, data: null },
+      ])
+      expect(storage.getAllNodeVersions("text-catalog", "book")).toEqual([{ version: 1, data: { entries: [] } }])
+      const db = openBookDb(paths.dbPath)
+      try {
+        expect(readCurrentNodeRow(db, "quiz-generation", "book")).toBeNull()
+        expect(readCurrentNodeRow(db, "quiz-generation", "book", { includeInvalidated: true })).toEqual({ version: 3, data: "null" })
+        // A book without a pointer must not fall back past the tombstone.
+        db.run("DELETE FROM node_current WHERE node = ?", ["quiz-generation"])
+        expect(readCurrentNodeRow(db, "quiz-generation", "book")).toBeNull()
+        expect(readCurrentNodeRow(db, "quiz-generation", "book", { includeInvalidated: true })).toEqual({ version: 3, data: "null" })
+      } finally { db.close() }
+      expect(storage.getLatestNodeData("quiz-generation", "book")).toBeNull()
+      expect(storage.setCurrentNodeVersion("quiz-generation", "book", 1)).toBe(true)
+      expect(storage.getLatestNodeData("quiz-generation", "book")?.data).toEqual(first)
+    } finally { storage.close() }
+  })
+
+  it("preserves nullable payload semantics for nodes outside quiz invalidation", () => {
+    const { storage, paths } = createTempStorage()
+    try {
+      storage.putNodeData("metadata", "book", null)
+      expect(storage.getLatestNodeData("metadata", "book")).toEqual({ version: 1, data: null })
+      const db = openBookDb(paths.dbPath)
+      try {
+        expect(readCurrentNodeRow(db, "metadata", "book")).toEqual({ version: 1, data: "null" })
+      } finally { db.close() }
+    } finally { storage.close() }
+  })
+
+  it("refuses to clear authored element-audio through any list", () => {
+    const { storage } = createTempStorage()
+    try {
+      storage.putNodeData("element-audio", "pg001", {
+        entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+      expect(() => storage.clearNodesByType(["text-catalog", "element-audio"]))
+        .toThrow(/element-audio/)
+      expect(storage.getLatestNodeData("element-audio", "pg001")?.version).toBe(1)
+    } finally {
+      storage.close()
+    }
+  })
+
+  it("rolls quiz invalidation and dependent deletion back with a failed transaction", () => {
+    const { storage } = createTempStorage()
+    try {
+      storage.putNodeData("quiz-generation", "book", { quizzes: [] })
+      storage.putNodeData("text-catalog", "book", { entries: [] })
+      expect(() => storage.transaction(() => {
+        storage.clearNodesByType(["quiz-generation", "text-catalog"])
+        throw new Error("transaction failed")
+      })).toThrow("transaction failed")
+      expect(storage.getLatestNodeData("quiz-generation", "book")?.version).toBe(1)
+      expect(storage.getAllNodeVersions("quiz-generation", "book")).toHaveLength(1)
+      expect(storage.getLatestNodeData("text-catalog", "book")?.version).toBe(1)
+    } finally { storage.close() }
+  })
+
+  it("retains quiz versions and fonts while extraction clears source and derived output", () => {
+    const { storage } = createTempStorage()
+    try {
+      storage.putExtractedPage(makePage(1))
+      storage.putNodeData("quiz-generation", "book", { quizzes: [{ quizId: "qz001" }] })
+      storage.putNodeData("font-registry", "book", { fonts: [] })
+      storage.putNodeData("web-rendering", "pg001", { sections: [] })
+      storage.markStepCompleted("quiz-generation")
+      storage.clearExtractedData()
+      storage.clearExtractedData()
+      expect(storage.getPages()).toEqual([])
+      expect(storage.getStepRuns()).toEqual([])
+      expect(storage.getLatestNodeData("web-rendering", "pg001")).toBeNull()
+      expect(storage.getLatestNodeData("font-registry", "book")?.version).toBe(1)
+      expect(storage.getLatestNodeData("quiz-generation", "book")).toBeNull()
+      expect(storage.getAllNodeVersions("quiz-generation", "book")).toEqual([
+        { version: 1, data: { quizzes: [{ quizId: "qz001" }] } }, { version: 2, data: null },
+      ])
+    } finally { storage.close() }
+  })
+})
+
+it("read snapshots keep a consistent view and release the WASM lock for the next writer", () => {
+  const { storage, paths } = createTempStorage()
+  storage.putNodeData("metadata", "book", { value: "before" })
+  const writer = openBookDb(paths.dbPath)
+  try {
+    storage.readSnapshot(() => {
+      expect(storage.getLatestNodeData("metadata", "book")?.data).toEqual({ value: "before" })
+      expect(() => writer.exec("BEGIN IMMEDIATE")).toThrow("database is locked")
+      expect(storage.getLatestNodeData("metadata", "book")?.data).toEqual({ value: "before" })
+    })
+    writer.run("INSERT INTO node_data (node, item_id, version, data) VALUES (?, ?, ?, ?)", ["metadata", "book", 2, JSON.stringify({ value: "after" })])
+    writer.run("UPDATE node_current SET version = ? WHERE node = ? AND item_id = ?", [2, "metadata", "book"])
+    expect(storage.readSnapshot(() => storage.getLatestNodeData("metadata", "book")?.data)).toEqual({ value: "after" })
+  } finally { writer.close(); storage.close() }
+})
+
+it("releases failed read snapshots and joins an outer transaction without committing it", () => {
+  const { storage } = createTempStorage()
+  try {
+    storage.putNodeData("metadata", "book", { value: "before" })
+    expect(() => storage.readSnapshot(() => { throw new Error("read failed") })).toThrow("read failed")
+    expect(() => storage.readSnapshot(() => Promise.resolve())).toThrow("must be synchronous")
+    expect(() => storage.transaction(() => {
+      storage.putNodeData("metadata", "book", { value: "inside" })
+      expect(storage.readSnapshot(() => storage.getLatestNodeData("metadata", "book")?.data)).toEqual({ value: "inside" })
+      throw new Error("publication rejected")
+    })).toThrow("publication rejected")
+    expect(storage.getLatestNodeData("metadata", "book")?.data).toEqual({ value: "before" })
+    expect(storage.getAllNodeVersions("metadata", "book")).toHaveLength(1)
+  } finally { storage.close() }
 })

@@ -3,15 +3,18 @@ import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { PIPELINE, type AppConfig, type ProgressEvent } from "@adt/types"
-import { computeSpeechCacheKey, stripEmojis, retireSectionIds } from "@adt/pipeline"
+import { computeSpeechCacheKey, stripEmojis, retireSectionIds, outputEvidence } from "@adt/pipeline"
 import { GeminiNoAudioError } from "@adt/llm"
-import { createBookStorage, openBookDb } from "@adt/storage"
+import { createBookStorage, openBookDb, writeSectioningLifecycle } from "@adt/storage"
 import {
   buildStageRunnerImageClassifyConfig,
   createStageRunner,
   processWithConcurrency,
   RunCancelledError,
 } from "./stage-runner.js"
+import { createBookEventBus } from "./book-event-bus.js"
+import { createPageErrorDecisions } from "./page-error-decisions.js"
+import { readSkippedPageIds, writeSkippedPageIds } from "./page-skips.js"
 
 const {
   capturedCaptionInputs,
@@ -81,6 +84,14 @@ beforeEach(() => {
   })
 })
 
+/** The step completed and its completion event carries no warning and no message. */
+function expectCompletionWithoutWarnings(events: ProgressEvent[], step: string): void {
+  const completion = events.find((event) => event.type === "step-complete" && event.step === step)
+  expect(completion).toBeDefined()
+  expect(completion).not.toHaveProperty("warnings")
+  expect(completion && "message" in completion ? completion.message : undefined).toBeUndefined()
+}
+
 function pngBuffer(): Buffer {
   return Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAGCAYAAADkOT91AAAAH0lEQVR4AV3BwREAMAiAMMr+O1ufHsmbxSEhISEh8QGPSwQIxMxWxQAAAABJRU5ErkJggg==",
@@ -128,6 +139,11 @@ ${secondaryLines}
  )
 }
 
+// These runner fixtures represent published, owned content, not omitted imports.
+function seedContentOwner(storage: ReturnType<typeof createBookStorage>): void {
+  storage.putNodeData("page-sectioning", "pg001", { reasoning: "", sections: [{ sectionId: "pg001_sec001", sectionType: "content", backgroundColor: "white", textColor: "black", pageNumber: 1, isPruned: false, nodes: [] }] })
+}
+
 function seedCaptionBook(
   booksDir: string,
   label: string,
@@ -159,10 +175,12 @@ function seedCaptionBook(
       ],
     })
 
+    seedContentOwner(storage)
     storage.putNodeData("web-rendering", "pg001", {
       sections: [
         {
           sectionIndex: 0,
+          sectionId: "pg001_sec001",
           sectionType: "content",
           reasoning: "",
           html: '<section><img data-id="pg001_im001" src="x" /></section>',
@@ -178,54 +196,57 @@ function seedCaptionBook(
   }
 }
 
-function seedStoryboardBook(booksDir: string, label: string): void {
+function seedStoryboardBook(booksDir: string, label: string, pageCount = 1): void {
   const storage = createBookStorage(label, booksDir)
   try {
-    storage.putExtractedPage({
-      pageId: "pg001",
-      pageNumber: 1,
-      text: "Page text",
-      pageImage: {
-        imageId: "pg001_page",
-        buffer: Buffer.from("fake-page-image"),
-        format: "png",
-        hash: "hash-page",
-        width: 800,
-        height: 600,
-      },
-      images: [
-        {
-          imageId: "pg001_im001",
-          buffer: Buffer.from("fake-image"),
+    for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
+      const pageId = `pg${String(pageNumber).padStart(3, "0")}`
+      storage.putExtractedPage({
+        pageId,
+        pageNumber,
+        text: "Page text",
+        pageImage: {
+          imageId: `${pageId}_page`,
+          buffer: Buffer.from("fake-page-image"),
           format: "png",
-          hash: "hash-image",
-          width: 400,
-          height: 300,
+          hash: `hash-page-${pageId}`,
+          width: 800,
+          height: 600,
         },
-      ],
-    })
-
-    storage.putNodeData("page-sectioning", "pg001", {
-      reasoning: "existing sectioning",
-      sections: [
-        {
-          sectionId: "pg001_sec001",
-          sectionType: "content",
-          backgroundColor: "#ffffff",
-          textColor: "#000000",
-          pageNumber: 1,
-          isPruned: false,
-          nodes: [
-            {
-              nodeId: "pg001_n001",
-              isPruned: false,
-              role: "text",
-              text: "Hello",
-            },
-          ],
-        },
-      ],
-    })
+        images: [
+          {
+            imageId: `${pageId}_im001`,
+            buffer: Buffer.from("fake-image"),
+            format: "png",
+            hash: `hash-image-${pageId}`,
+            width: 400,
+            height: 300,
+          },
+        ],
+      })
+  
+      storage.putNodeData("page-sectioning", pageId, {
+        reasoning: "existing sectioning",
+        sections: [
+          {
+            sectionId: `${pageId}_sec001`,
+            sectionType: "content",
+            backgroundColor: "#ffffff",
+            textColor: "#000000",
+            pageNumber,
+            isPruned: false,
+            nodes: [
+              {
+                nodeId: `${pageId}_n001`,
+                isPruned: false,
+                role: "text",
+                text: "Hello",
+              },
+            ],
+          },
+        ],
+      })
+    }
   } finally {
     storage.close()
   }
@@ -267,6 +288,7 @@ function seedEasyReadBook(booksDir: string, label: string): void {
     storage.putNodeData("web-rendering", "pg001", {
       sections: [
         {
+          sectionId: "pg001_sec001",
           sectionIndex: 0,
           sectionType: "text_only",
           reasoning: "",
@@ -320,12 +342,14 @@ function seedTextAndSpeechBook(
       images: [],
     })
 
+    seedContentOwner(storage)
     // The text catalog is rebuilt from the rendered HTML, so extra entries have
     // to exist here too or they vanish when the translate stage re-runs.
     storage.putNodeData("web-rendering", "pg001", {
       sections: [
         {
           sectionIndex: 0,
+          sectionId: "pg001_sec001",
           sectionType: "content",
           reasoning: "",
           html: [
@@ -395,6 +419,7 @@ describe("createStageRunner assembled-book hierarchy rebuild", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -485,6 +510,7 @@ section_types:
       expect.objectContaining({ type: "step-start", step: "book-outline" }),
       expect.objectContaining({ type: "step-complete", step: "book-outline" }),
       expect.objectContaining({ type: "step-complete", step: "page-sectioning" }),
+      expect.objectContaining({ type: "stage-complete", stage: "sectioning" }),
     ]))
 
     const verified = createBookStorage("assembled", booksDir)
@@ -509,6 +535,7 @@ section_types:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -557,12 +584,221 @@ section_types:
   })
 })
 
+// SPEC-0024: the sectioning and render steps have to hand `sectionPage()` and
+// `renderPage()` the direction the book's pages are written in. The prompt
+// tests cover what the prompts do with it; these cover that it arrives.
+describe("createStageRunner page direction", () => {
+  const RIGHT_TO_LEFT = "editing_language: ur\noutput_languages:\n  - ur\n"
+  // The pages of such a book are read left to right; only a translation is not.
+  const LEFT_TO_RIGHT_WITH_TRANSLATION = "editing_language: en\noutput_languages:\n  - en\n  - ur\n"
+  const LEFT_TO_RIGHT_ONLY = "editing_language: en\noutput_languages:\n  - en\n"
+
+  let tmpDir = ""
+
+  afterEach(() => {
+    if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true })
+    tmpDir = ""
+  })
+
+  function setUp(languages: string): { booksDir: string; promptsDir: string; configPath: string } {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-page-direction-"))
+    const booksDir = path.join(tmpDir, "books")
+    const promptsDir = path.join(tmpDir, "prompts")
+    const configPath = path.join(tmpDir, "config.yaml")
+    fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    writeBaseConfig(configPath)
+    fs.appendFileSync(configPath, `section_types:\n  content: Content\n${languages}`)
+    return { booksDir, promptsDir, configPath }
+  }
+
+  /** Runs the sectioning stage on a one-page book and returns the direction `sectionPage()` was given. */
+  async function sectionedPageDirection(languages: string): Promise<unknown> {
+    const { booksDir, promptsDir, configPath } = setUp(languages)
+    const storage = createBookStorage("directed", booksDir)
+    try {
+      storage.putExtractedPage({
+        pageId: "pg001",
+        pageNumber: 1,
+        text: "Chapter One",
+        pageImage: {
+          imageId: "pg001_page",
+          buffer: pngBuffer(),
+          format: "png",
+          hash: "page-hash",
+          width: 4,
+          height: 6,
+        },
+        images: [],
+      })
+      storage.putNodeData("book-outline", "book", { reasoning: "", entries: [], styleClusters: [] })
+      for (const step of PIPELINE.find((stage) => stage.name === "extract")!.steps) {
+        storage.markStepCompleted(step.name)
+      }
+    } finally {
+      storage.close()
+    }
+
+    sectionPageMock.mockClear()
+    await createStageRunner().run(
+      "directed",
+      {
+        booksDir,
+        credentials: { openai: { apiKey: "sk-test" } },
+        promptsDir,
+        configPath,
+        fromStage: "sectioning",
+        toStage: "sectioning",
+      },
+      { emit: () => {} },
+    )
+
+    expect(sectionPageMock).toHaveBeenCalledTimes(1)
+    return (sectionPageMock.mock.calls[0] as unknown as Array<{ pageDirection?: unknown }>)[0].pageDirection
+  }
+
+  /** Re-renders a one-page book and returns the direction `renderPage()` was given. */
+  async function renderedPageDirection(languages: string): Promise<unknown> {
+    const { booksDir, promptsDir, configPath } = setUp(languages)
+    seedStoryboardBook(booksDir, "directed")
+
+    renderPageMock.mockClear()
+    await createStageRunner().run(
+      "directed",
+      {
+        booksDir,
+        credentials: { openai: { apiKey: "sk-test" } },
+        promptsDir,
+        configPath,
+        fromStage: "storyboard",
+        toStage: "storyboard",
+        renderOnly: true,
+      },
+      { emit: () => {} },
+    )
+
+    expect(renderPageMock).toHaveBeenCalledTimes(1)
+    return (renderPageMock.mock.calls[0] as unknown as Array<{ pageDirection?: unknown }>)[0].pageDirection
+  }
+
+  it("saves a page skipped in Sectioning, retries it on the next run and lets Storyboard finish without it", async () => {
+    const { booksDir, promptsDir, configPath } = setUp(LEFT_TO_RIGHT_ONLY)
+    const storage = createBookStorage("skip-sectioning", booksDir)
+    try {
+      for (const pageId of ["pg001", "pg002"]) {
+        storage.putExtractedPage({
+          pageId,
+          pageNumber: Number(pageId.slice(2)),
+          text: "Page text",
+          pageImage: { imageId: `${pageId}_page`, buffer: pngBuffer(), format: "png", hash: `hash-${pageId}`, width: 4, height: 6 },
+          images: [],
+        })
+      }
+      storage.putNodeData("book-outline", "book", { reasoning: "", entries: [], styleClusters: [] })
+      for (const step of PIPELINE.find((stage) => stage.name === "extract")!.steps) {
+        storage.markStepCompleted(step.name)
+      }
+    } finally {
+      storage.close()
+    }
+    const run = (fromStage: string, toStage: string, events: ProgressEvent[] = []) => createStageRunner().run(
+      "skip-sectioning",
+      {
+        booksDir,
+        credentials: { openai: { apiKey: "sk-test" } },
+        promptsDir,
+        configPath,
+        fromStage,
+        toStage,
+        renderOnly: fromStage === "storyboard",
+        pageErrorPolicy: "ask",
+        requestPageDecision: async () => "skip",
+      },
+      { emit: (event) => events.push(event) },
+    )
+    sectionPageMock.mockClear()
+    sectionPageMock.mockImplementation(async (...args: unknown[]) => {
+      if ((args[0] as { pageId: string }).pageId === "pg002") throw new Error("sectioning failed")
+      return { reasoning: "", sections: [] }
+    })
+
+    try {
+      await run("sectioning", "sectioning")
+      const saved = createBookStorage("skip-sectioning", booksDir)
+      try {
+        expect(readSkippedPageIds(saved)).toEqual(["pg002"])
+      } finally {
+        saved.close()
+      }
+
+      sectionPageMock.mockClear()
+      await run("sectioning", "sectioning")
+      expect(sectionPageMock.mock.calls.map((call) => (call[0] as { pageId: string }).pageId)).toContain("pg002")
+
+      renderPageMock.mockClear()
+      const events: ProgressEvent[] = []
+      await run("storyboard", "storyboard", events)
+      expect(renderPageMock.mock.calls.map((call) => (call[0] as { pageId: string }).pageId)).not.toContain("pg002")
+      expect(events).toContainEqual(expect.objectContaining({
+        type: "step-complete",
+        step: "web-rendering",
+        message: "Completed with 1 page(s) skipped: pg002.",
+        warnings: [{ kind: "pages-skipped", count: 1, pageIds: ["pg002"] }],
+        outputComplete: true,
+      }))
+      const afterStoryboard = createBookStorage("skip-sectioning", booksDir)
+      try {
+        expect(readSkippedPageIds(afterStoryboard)).toEqual(["pg002"])
+        writeSkippedPageIds(afterStoryboard, [])
+      } finally {
+        afterStoryboard.close()
+      }
+
+      const unskipped: ProgressEvent[] = []
+      await run("storyboard", "storyboard", unskipped)
+      expect(unskipped).toContainEqual(expect.objectContaining({ type: "step-complete", step: "web-rendering", outputComplete: false }))
+      const missingInput = createBookStorage("skip-sectioning", booksDir)
+      try {
+        expect(readSkippedPageIds(missingInput)).toEqual([])
+      } finally {
+        missingInput.close()
+      }
+    } finally {
+      sectionPageMock.mockImplementation(async () => ({ reasoning: "", sections: [] }))
+    }
+  })
+
+  it("AC-17: sectioning is given rtl for a book whose source language is right-to-left", async () => {
+    expect(await sectionedPageDirection(RIGHT_TO_LEFT)).toBe("rtl")
+  })
+
+  it("AC-17: sectioning is given ltr for a left-to-right book with a right-to-left translation", async () => {
+    expect(await sectionedPageDirection(LEFT_TO_RIGHT_WITH_TRANSLATION)).toBe("ltr")
+  })
+
+  it("AC-17: sectioning is given no direction for a book with no right-to-left language", async () => {
+    expect(await sectionedPageDirection(LEFT_TO_RIGHT_ONLY)).toBeUndefined()
+  })
+
+  it("AC-11: rendering is given rtl for a book whose source language is right-to-left", async () => {
+    expect(await renderedPageDirection(RIGHT_TO_LEFT)).toBe("rtl")
+  })
+
+  it("AC-11: rendering is given ltr for a left-to-right book with a right-to-left translation", async () => {
+    expect(await renderedPageDirection(LEFT_TO_RIGHT_WITH_TRANSLATION)).toBe("ltr")
+  })
+
+  it("AC-11: rendering is given no direction for a book with no right-to-left language", async () => {
+    expect(await renderedPageDirection(LEFT_TO_RIGHT_ONLY)).toBeUndefined()
+  })
+})
+
 describe("createStageRunner captions step", () => {
   let tmpDir = ""
 
   beforeEach(() => {
     capturedCaptionInputs.length = 0
-    captionPageImagesMock.mockClear()
+    captionPageImagesMock.mockReset().mockImplementation(async (input: unknown) => { capturedCaptionInputs.push(input); return { captions: [] } })
     generateSpeechFileMock.mockReset()
     generateSpeechFileMock.mockResolvedValue(undefined)
     transcribeWithWhisperMock.mockReset()
@@ -591,6 +827,7 @@ describe("createStageRunner captions step", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
 
     seedCaptionBook(
@@ -626,6 +863,7 @@ describe("createStageRunner captions step", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
 
     seedCaptionBook(booksDir, "without-summary")
@@ -655,6 +893,7 @@ describe("createStageRunner captions step", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
 
     seedCaptionBook(booksDir, "rerun-manual")
@@ -711,6 +950,7 @@ describe("createStageRunner captions step", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
 
     seedCaptionBook(booksDir, "rerun-ai")
@@ -721,7 +961,7 @@ describe("createStageRunner captions step", () => {
       try {
         storage.putNodeData("image-captioning", "pg001", {
           captions: [
-            { imageId: "pg001_im001", reasoning: "old", caption: "Old caption", source: "ai" },
+            { imageId: "pg001_im001", reasoning: "old", caption: "Old caption", source: "ai", input: outputEvidence("old-inputs", { caption: "Old caption", decorative: false }) },
           ],
         })
       } finally {
@@ -774,8 +1014,10 @@ describe("createStageRunner storyboard render-only", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
     seedStoryboardBook(booksDir, "render-only")
+    writeSectioningLifecycle(path.join(booksDir, "render-only"), "dynamic", true)
 
     const events: ProgressEvent[] = []
     const controller = new AbortController()
@@ -797,9 +1039,10 @@ describe("createStageRunner storyboard render-only", () => {
 
     expect(sectionPageMock).not.toHaveBeenCalled()
     expect(renderPageMock).toHaveBeenCalledTimes(1)
-    expect(renderPageMock.mock.calls[0]?.[5]).toEqual({
-      signal: controller.signal,
-    })
+    const renderSignal = (renderPageMock.mock.calls[0]?.[5] as { signal: AbortSignal }).signal
+    expect(renderSignal.aborted).toBe(false)
+    controller.abort()
+    expect(renderSignal.aborted).toBe(true)
     // The step must be marked running before any page work, otherwise the UI
     // shows "Starting…" until the first page completes its full render loop.
     const renderStartIndex = events.findIndex(
@@ -820,6 +1063,385 @@ describe("createStageRunner storyboard render-only", () => {
       )
     ).toBe(false)
   })
+
+  function createPageSkips() {
+    const skipped = new Set<string>()
+    const listeners = new Set<(pageId: string) => void>()
+    const resumeListeners = new Set<(pageId: string) => void>()
+    return {
+      listeners,
+      resumeListeners,
+      skip(pageId: string) {
+        skipped.add(pageId)
+        for (const listener of listeners) listener(pageId)
+      },
+      resume(pageId: string) {
+        skipped.delete(pageId)
+        for (const listener of resumeListeners) listener(pageId)
+      },
+      pageSkips: {
+        isSkipped: (pageId: string) => skipped.has(pageId),
+        onSkip: (listener: (pageId: string) => void) => {
+          listeners.add(listener)
+          return () => {
+            listeners.delete(listener)
+          }
+        },
+        onResume: (listener: (pageId: string) => void) => {
+          resumeListeners.add(listener)
+          return () => {
+            resumeListeners.delete(listener)
+          }
+        },
+        close: vi.fn(() => {
+          expect(resumeListeners.size).toBe(0)
+        }),
+      },
+    }
+  }
+
+  type RunOptions = Parameters<ReturnType<typeof createStageRunner>["run"]>[1]
+
+  async function runStoryboard(
+    label: string,
+    pageSkips: RunOptions["pageSkips"],
+    overrides: Partial<RunOptions> = {},
+    pageCount = 1,
+  ) {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-storyboard-skip-"))
+    const booksDir = path.join(tmpDir, "books")
+    const promptsDir = path.join(tmpDir, "prompts")
+    const configPath = path.join(tmpDir, "config.yaml")
+    fs.mkdirSync(promptsDir, { recursive: true })
+    writeBaseConfig(configPath)
+    seedStoryboardBook(booksDir, label, pageCount)
+    const events: ProgressEvent[] = []
+    await createStageRunner().run(
+      label,
+      {
+        booksDir,
+        credentials: { openai: { apiKey: "sk-test" } },
+        promptsDir,
+        configPath,
+        fromStage: "storyboard",
+        toStage: "storyboard",
+        renderOnly: true,
+        signal: new AbortController().signal,
+        pageSkips,
+        ...overrides,
+      },
+      { emit: (event) => events.push(event) }
+    )
+    const storage = createBookStorage(label, booksDir)
+    try {
+      return { events, booksDir, promptsDir, configPath, rendering: storage.getLatestNodeData("web-rendering", "pg001"), skippedPageIds: readSkippedPageIds(storage) }
+    } finally {
+      storage.close()
+    }
+  }
+
+  it("aborts an in-flight page the user skips and still completes the step", async () => {
+    const skips = createPageSkips()
+    renderPageMock.mockImplementationOnce(async (...args: unknown[]) => {
+      const { signal } = args[5] as { signal: AbortSignal }
+      skips.skip("pg001")
+      signal.throwIfAborted()
+      return { sections: [] }
+    })
+
+    const { events, rendering } = await runStoryboard("skip-in-flight", skips.pageSkips)
+
+    expect(rendering).toBeNull()
+    expect(events.some((event) => event.type === "step-error")).toBe(false)
+    expect(events).toContainEqual(expect.objectContaining({
+      type: "step-complete",
+      step: "web-rendering",
+      message: "Completed with 1 page(s) skipped: pg001.",
+      warnings: [{ kind: "pages-skipped", count: 1, pageIds: ["pg001"] }],
+    }))
+    expect(skips.listeners.size).toBe(0)
+  })
+
+  it("does not publish a skipped page whose renderer ignores the abort", async () => {
+    const skips = createPageSkips()
+    renderPageMock.mockImplementationOnce(async () => {
+      skips.skip("pg001")
+      return { sections: [] }
+    })
+
+    const { events, rendering } = await runStoryboard("skip-ignored-signal", skips.pageSkips)
+
+    expect(rendering).toBeNull()
+    expect(events).toContainEqual(expect.objectContaining({
+      type: "step-complete",
+      step: "web-rendering",
+      message: "Completed with 1 page(s) skipped: pg001.",
+      warnings: [{ kind: "pages-skipped", count: 1, pageIds: ["pg001"] }],
+    }))
+  })
+
+  it("re-renders a page resumed after the user skipped its failure in the page-error dialog", async () => {
+    const label = "resume-after-failure-skip"
+    const bus = createBookEventBus()
+    bus.addListener(label, () => {})
+    const decisions = createPageErrorDecisions(bus)
+    decisions.openPageSkips(label)
+    let releaseSecondPage!: () => void
+    const secondPageHeld = new Promise<void>((resolve) => { releaseSecondPage = resolve })
+    let firstPageAttempts = 0
+    renderPageMock.mockClear()
+    renderPageMock.mockImplementation(async (...args: unknown[]) => {
+      const { pageId } = args[0] as { pageId: string }
+      if (pageId === "pg001" && ++firstPageAttempts === 1) throw new Error("render failed")
+      if (pageId === "pg002") await secondPageHeld
+      return { sections: [] }
+    })
+
+    try {
+      const run = runStoryboard(
+        label,
+        {
+          isSkipped: (pageId) => decisions.isPageSkipped(label, pageId),
+          onSkip: (listener) => decisions.onPageSkip(label, listener),
+          onResume: (listener) => decisions.onPageResume(label, listener),
+          close: () => decisions.closePageSkips(label),
+        },
+        {
+          pageErrorPolicy: "ask",
+          requestPageDecision: (input) => decisions.requestDecision({ label, ...input }),
+        },
+        2,
+      )
+      await vi.waitFor(() => expect(decisions.getPendingDecisions(label)).toHaveLength(1))
+      decisions.resolveDecision(decisions.getPendingDecisions(label)[0].decisionId, "skip")
+      await vi.waitFor(() => expect(
+        renderPageMock.mock.calls.some((call: unknown[]) => (call[0] as { pageId: string }).pageId === "pg002"),
+      ).toBe(true))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(decisions.getSkippedPages(label)).toEqual(["pg001"])
+
+      expect(decisions.resumePages(label, ["pg001"])).toBe(true)
+      releaseSecondPage()
+      const { events, rendering } = await run
+
+      expect(firstPageAttempts).toBe(2)
+      expect(rendering).not.toBeNull()
+      expect(decisions.getSkippedPages(label)).toEqual([])
+      expectCompletionWithoutWarnings(events, "web-rendering")
+    } finally {
+      releaseSecondPage()
+      renderPageMock.mockImplementation(async () => ({ sections: [] }))
+    }
+  })
+
+  it("saves a skipped page, retries it on the next Storyboard run and clears it once rendered", async () => {
+    const skips = createPageSkips()
+    skips.skip("pg001")
+
+    const first = await runStoryboard("skip-saved", skips.pageSkips)
+    expect(first.skippedPageIds).toEqual(["pg001"])
+
+    renderPageMock.mockClear()
+    await createStageRunner().run(
+      "skip-saved",
+      {
+        booksDir: first.booksDir,
+        credentials: { openai: { apiKey: "sk-test" } },
+        promptsDir: first.promptsDir,
+        configPath: first.configPath,
+        fromStage: "storyboard",
+        toStage: "storyboard",
+        renderOnly: true,
+      },
+      { emit: () => undefined },
+    )
+
+    expect(renderPageMock).toHaveBeenCalledTimes(1)
+    const storage = createBookStorage("skip-saved", first.booksDir)
+    try {
+      expect(readSkippedPageIds(storage)).toEqual([])
+    } finally {
+      storage.close()
+    }
+  })
+
+  it("renders only the retried page in a retry run and clears its saved skip", async () => {
+    const skips = createPageSkips()
+    skips.skip("pg002")
+    const first = await runStoryboard("restore-stages", skips.pageSkips, {}, 2)
+    expect(first.skippedPageIds).toEqual(["pg002"])
+
+    renderPageMock.mockClear()
+    const events: ProgressEvent[] = []
+    await createStageRunner().run(
+      "restore-stages",
+      {
+        booksDir: first.booksDir,
+        credentials: { openai: { apiKey: "sk-test" } },
+        promptsDir: first.promptsDir,
+        configPath: first.configPath,
+        fromStage: "storyboard",
+        toStage: "storyboard",
+        restorePageIds: ["pg002"],
+      },
+      { emit: (event) => events.push(event) },
+    )
+
+    expect(renderPageMock.mock.calls.map((call) => (call[0] as { pageId: string }).pageId)).toEqual(["pg002"])
+    const storage = createBookStorage("restore-stages", first.booksDir)
+    try {
+      expect(readSkippedPageIds(storage)).toEqual([])
+    } finally {
+      storage.close()
+    }
+  })
+
+  // A retry run renders only the retried pages. Its warning must still name the
+  // pages that stay skipped, or a partial retry hides them (AC-30).
+  async function retrySkippedPage(label: string, retrySkips: RunOptions["pageSkips"]) {
+    const skips = createPageSkips()
+    skips.skip("pg002")
+    skips.skip("pg003")
+    const first = await runStoryboard(label, skips.pageSkips, {}, 3)
+    expect(first.skippedPageIds).toEqual(["pg002", "pg003"])
+
+    renderPageMock.mockClear()
+    const events: ProgressEvent[] = []
+    await createStageRunner().run(
+      label,
+      {
+        booksDir: first.booksDir,
+        credentials: { openai: { apiKey: "sk-test" } },
+        promptsDir: first.promptsDir,
+        configPath: first.configPath,
+        fromStage: "storyboard",
+        toStage: "storyboard",
+        restorePageIds: ["pg003"],
+        pageSkips: retrySkips,
+      },
+      { emit: (event) => events.push(event) },
+    )
+    const storage = createBookStorage(label, first.booksDir)
+    try {
+      return {
+        completion: events.find((event) => event.type === "step-complete" && event.step === "web-rendering"),
+        stored: storage.getStepRuns().find((run) => run.step === "web-rendering"),
+        skippedPageIds: readSkippedPageIds(storage),
+      }
+    } finally {
+      storage.close()
+    }
+  }
+
+  it("AC-30: a retry that skips its page again still names the other skipped page", async () => {
+    const again = createPageSkips()
+    again.skip("pg003")
+
+    const { completion, stored, skippedPageIds } = await retrySkippedPage("retry-skipped-again", again.pageSkips)
+
+    expect(renderPageMock).not.toHaveBeenCalled()
+    expect(skippedPageIds).toEqual(["pg002", "pg003"])
+    const warnings = [{ kind: "pages-skipped", count: 2, pageIds: ["pg002", "pg003"] }]
+    expect(completion).toEqual(expect.objectContaining({ message: "Completed with 2 page(s) skipped: pg002, pg003.", warnings }))
+    expect(stored).toEqual(expect.objectContaining({ status: "done", warnings, warningSource: "recorded" }))
+  })
+
+  it("AC-30: a retry that renders its page still names the page left skipped", async () => {
+    const { completion, stored, skippedPageIds } = await retrySkippedPage("retry-rendered", undefined)
+
+    expect(renderPageMock.mock.calls.map((call) => (call[0] as { pageId: string }).pageId)).toEqual(["pg003"])
+    expect(skippedPageIds).toEqual(["pg002"])
+    const warnings = [{ kind: "pages-skipped", count: 1, pageIds: ["pg002"] }]
+    expect(completion).toEqual(expect.objectContaining({ message: "Completed with 1 page(s) skipped: pg002.", warnings }))
+    expect(stored).toEqual(expect.objectContaining({ status: "done", warnings, warningSource: "recorded" }))
+  })
+
+  it("names no page the book no longer has when a retry carries saved skips forward", async () => {
+    const skips = createPageSkips()
+    skips.skip("pg002")
+    const first = await runStoryboard("retry-stale-skip", skips.pageSkips, {}, 2)
+    const seeded = createBookStorage("retry-stale-skip", first.booksDir)
+    try {
+      writeSkippedPageIds(seeded, ["pg002", "pg009"])
+    } finally {
+      seeded.close()
+    }
+
+    const events: ProgressEvent[] = []
+    await createStageRunner().run(
+      "retry-stale-skip",
+      {
+        booksDir: first.booksDir,
+        credentials: { openai: { apiKey: "sk-test" } },
+        promptsDir: first.promptsDir,
+        configPath: first.configPath,
+        fromStage: "storyboard",
+        toStage: "storyboard",
+        restorePageIds: ["pg002"],
+      },
+      { emit: (event) => events.push(event) },
+    )
+
+    expectCompletionWithoutWarnings(events, "web-rendering")
+  })
+
+  it("never starts a page skipped before its turn", async () => {
+    const skips = createPageSkips()
+    skips.skip("pg001")
+    renderPageMock.mockClear()
+
+    const { events, rendering } = await runStoryboard("skip-before-start", skips.pageSkips)
+
+    expect(renderPageMock).not.toHaveBeenCalled()
+    expect(rendering).toBeNull()
+    expect(events).toContainEqual(expect.objectContaining({
+      type: "step-complete",
+      step: "web-rendering",
+      message: "Completed with 1 page(s) skipped: pg001.",
+      warnings: [{ kind: "pages-skipped", count: 1, pageIds: ["pg001"] }],
+    }))
+  })
+
+  it("re-renders a page resumed after it was settled as skipped", async () => {
+    const skips = createPageSkips()
+    skips.skip("pg001")
+    const isSkipped = skips.pageSkips.isSkipped
+    let resumeScheduled = false
+    skips.pageSkips.isSkipped = (pageId: string) => {
+      if (!resumeScheduled) {
+        resumeScheduled = true
+        queueMicrotask(() => skips.resume(pageId))
+      }
+      return isSkipped(pageId)
+    }
+    renderPageMock.mockClear()
+
+    const { events, rendering } = await runStoryboard("resume-after-skip", skips.pageSkips)
+
+    expect(renderPageMock).toHaveBeenCalledTimes(1)
+    expect(rendering).not.toBeNull()
+    expectCompletionWithoutWarnings(events, "web-rendering")
+    expect(skips.resumeListeners.size).toBe(0)
+    expect(skips.pageSkips.close).toHaveBeenCalledOnce()
+  })
+
+  it("keeps rendering a page resumed while its skip was still aborting", async () => {
+    const skips = createPageSkips()
+    renderPageMock.mockClear()
+    renderPageMock.mockImplementationOnce(async (...args: unknown[]) => {
+      const { signal } = args[5] as { signal: AbortSignal }
+      skips.skip("pg001")
+      skips.resume("pg001")
+      signal.throwIfAborted()
+      return { sections: [] }
+    })
+
+    const { events, rendering } = await runStoryboard("resume-in-flight", skips.pageSkips)
+
+    expect(renderPageMock).toHaveBeenCalledTimes(2)
+    expect(rendering).not.toBeNull()
+    expectCompletionWithoutWarnings(events, "web-rendering")
+  })
 })
 
 describe("createStageRunner easy read step", () => {
@@ -838,6 +1460,7 @@ describe("createStageRunner easy read step", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
     seedEasyReadBook(booksDir, "explicit-easy-read")
 
@@ -907,6 +1530,7 @@ describe("createStageRunner translate without a prebuilt text-catalog", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -935,10 +1559,12 @@ output_languages:
         },
         images: [],
       })
+      seedContentOwner(seed)
       seed.putNodeData("web-rendering", "pg001", {
         sections: [
           {
             sectionIndex: 0,
+            sectionId: "pg001_sec001",
             sectionType: "content",
             reasoning: "",
             html: '<p data-id="pg001_t001">Hello world</p>',
@@ -1015,6 +1641,7 @@ output_languages:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1043,10 +1670,12 @@ output_languages:
         },
         images: [],
       })
+      seedContentOwner(seed)
       seed.putNodeData("web-rendering", "pg001", {
         sections: [
           {
             sectionIndex: 0,
+            sectionId: "pg001_sec001",
             sectionType: "content",
             reasoning: "",
             html: '<p data-id="pg001_t001">Hello world</p>',
@@ -1127,6 +1756,7 @@ output_languages:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1166,6 +1796,92 @@ output_languages:
   })
 })
 
+describe("createStageRunner Google image translation", () => {
+  let tmpDir: string
+  let translatedId: string
+  const fetchMock = vi.fn<typeof fetch>()
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "google-image-translation-"))
+    fs.writeFileSync(path.join(tmpDir, "config.yaml"), `
+structure_types: {}
+role_types: {}
+default_model: google:gemini-2.5-flash
+default_image_generation_model: google:gemini-3.1-flash-image
+output_languages: [fr, es]
+image_translation:
+  enabled: true
+  selected_image_ids: [pg001_im001]
+`)
+    fs.writeFileSync(path.join(tmpDir, "image_translation.liquid"), "Translate labels, preserving the diagram.")
+    seedCaptionBook(tmpDir, "image-book")
+    const storage = createBookStorage("image-book", tmpDir)
+    try {
+      fs.writeFileSync(path.join(tmpDir, "image-book", storage.getImageMeta("pg001_im001")!.relativePath), pngBuffer())
+      translatedId = storage.putTranslatedImage({
+        sourceImageId: "pg001_im001", pageId: "pg001", languageCode: "fr",
+        buffer: pngBuffer(), width: 4, height: 6,
+      })
+    } finally { storage.close() }
+    vi.stubEnv("OPENAI_API_KEY", "")
+    vi.stubEnv("GOOGLE_API_KEY", "")
+    vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "")
+    fs.writeFileSync(path.join(tmpDir, "core_tts_preparation.liquid"), "Test prompt")
+    fetchMock.mockReset().mockImplementation(async () => Response.json({ status: "completed", steps: [
+      { type: "model_output", content: [{ type: "image", mime_type: "image/png", data: pngBuffer().toString("base64") }] },
+    ] }))
+    vi.stubGlobal("fetch", fetchMock)
+  })
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true })
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  function run(credentials: Record<string, Record<string, string>>) {
+    return createStageRunner().run("image-book", {
+      booksDir: tmpDir, promptsDir: tmpDir, configPath: path.join(tmpDir, "config.yaml"),
+      fromStage: "translate", toStage: "translate", credentials,
+    }, { emit: () => undefined })
+  }
+
+  it("inherits the Google default, preserves a legacy variant and reuses the new target output", async () => {
+    const before = createBookStorage("image-book", tmpDir)
+    const legacy = before.getLatestNodeData("image-translation", translatedId)
+    before.close()
+    await run({ google: { apiKey: "google-test" } })
+    await run({ google: { apiKey: "google-test" } })
+    await run({}) // A no-op needs neither a credential nor another provider call.
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const prompts = fetchMock.mock.calls.map(([, init]) => {
+      expect(init!.headers).toHaveProperty("x-goog-api-key", "google-test")
+      const body = JSON.parse(init!.body as string)
+      expect(body.model).toBe("gemini-3.1-flash-image")
+      expect(body.input[1].data).toBe(pngBuffer().toString("base64"))
+      return body.input[0].text as string
+    })
+    expect(prompts.some((prompt) => prompt.includes("Target language: fr"))).toBe(false)
+    expect(prompts.some((prompt) => prompt.includes("Target language: es"))).toBe(true)
+    const storage = createBookStorage("image-book", tmpDir)
+    try {
+      expect(storage.getLatestNodeData("image-translation", translatedId)).toEqual(legacy)
+      for (const language of ["fr", "es"]) {
+        expect(storage.getImageDimensions(`pg001_im001_tr_${language}`)).toEqual({ width: 4, height: 6 })
+      }
+      expect(storage.getImageBase64("pg001_im001")).toBe(pngBuffer().toString("base64"))
+    } finally { storage.close() }
+  })
+
+  it("rejects a missing Google key before clearing existing translated images", async () => {
+    await expect(run({ openai: { apiKey: "irrelevant-openai-key" } })).rejects.toThrow('Provider "google" requires API key')
+    const storage = createBookStorage("image-book", tmpDir)
+    try { expect(storage.getImageBase64(translatedId)).toBe(pngBuffer().toString("base64")) }
+    finally { storage.close() }
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
 describe("createStageRunner speech Gemini partial failures", () => {
   let tmpDir = ""
 
@@ -1197,6 +1913,7 @@ describe("createStageRunner speech Gemini partial failures", () => {
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1265,6 +1982,7 @@ output_languages:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1337,6 +2055,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1406,6 +2125,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1479,6 +2199,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1544,6 +2265,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1626,6 +2348,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1681,6 +2404,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1736,12 +2460,79 @@ speech:
     }
   })
 
+
+  describe("OpenAI TTS transport failures (#1067)", () => {
+    const spies: Array<{ mockRestore: () => void }> = []
+    afterEach(() => { for (const spy of spies.splice(0)) spy.mockRestore() })
+    const openAiConfig = `role_types:
+  section_text: Main body text
+structure_types:
+  paragraph: Paragraph
+speech:
+  default_provider: openai
+`
+    const setup = (label: string) => {
+      tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
+      const booksDir = path.join(tmpDir, "books")
+      const promptsDir = path.join(tmpDir, "prompts")
+      const configPath = path.join(tmpDir, "config.yaml")
+      fs.mkdirSync(promptsDir, { recursive: true })
+      for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+      fs.writeFileSync(configPath, openAiConfig)
+      seedTextAndSpeechBook(booksDir, label)
+      return { booksDir, promptsDir, configPath }
+    }
+    const run = (label: string, dirs: { booksDir: string; promptsDir: string; configPath: string }, events: ProgressEvent[]) =>
+      createStageRunner().run(
+        label,
+        { ...dirs, credentials: { openai: { apiKey: "sk-test" } }, fromStage: "translate", toStage: "speech" },
+        { emit: (event) => events.push(event) },
+      )
+
+    it("retries a dropped connection instead of losing the entry on its first attempt", async () => {
+      const dirs = setup("openai-tts-dropped")
+      spies.push(vi.spyOn(Math, "random").mockReturnValue(0)) // shortest jittered backoff
+      spies.push(vi.spyOn(console, "warn").mockImplementation(() => {}))
+      generateSpeechFileMock
+        .mockRejectedValueOnce(new Error("fetch failed (UND_ERR_SOCKET: other side closed)"))
+        .mockResolvedValueOnce(undefined)
+
+      const events: ProgressEvent[] = []
+      await run("openai-tts-dropped", dirs, events)
+
+      expect(generateSpeechFileMock).toHaveBeenCalledTimes(2)
+      expect(events.some((event) => event.type === "step-complete" && event.step === "tts")).toBe(true)
+      // A recovered attempt is invisible: Studio raises its "pages failed in
+      // Speech" toast, error sound and failed-stage state off `step-error`.
+      expect(events.filter((event) => event.type === "step-error")).toEqual([])
+      const storage = createBookStorage("openai-tts-dropped", dirs.booksDir)
+      try {
+        const ttsOutput = storage.getLatestNodeData("tts", "en")?.data as { failed?: unknown[] } | undefined
+        expect(ttsOutput?.failed ?? []).toEqual([])
+      } finally {
+        storage.close()
+      }
+    })
+
+    it("does not retry a permanent OpenAI error", async () => {
+      const dirs = setup("openai-tts-permanent")
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+      spies.push(warn)
+      generateSpeechFileMock.mockRejectedValueOnce(new Error("TTS request failed (400): Invalid voice"))
+
+      await run("openai-tts-permanent", dirs, []).catch(() => {})
+
+      expect(generateSpeechFileMock).toHaveBeenCalledTimes(1)
+      expect(warn.mock.calls.some((call) => String(call[0]).includes("OpenAI TTS"))).toBe(false)
+    })
+  })
   it("fails the speech step before any synthesis when a provider credential is missing", async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
     const booksDir = path.join(tmpDir, "books")
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1808,6 +2599,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     // The primary narrator routes to OpenAI (key present); only the secondary
     // routes to ElevenLabs. A secondary voice carries its own provider, so
     // deriving the pre-flight set from the language's routing would miss it
@@ -1855,6 +2647,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     // batch_by_page routes page-scoped Gemini entries into pageGroups, which
     // deliberately skip the per-entry reuse check — so this is the path that
     // reaches the pre-flight via the pageGroups half of its provider set.
@@ -1910,6 +2703,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -1979,6 +2773,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -2055,6 +2850,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -2128,6 +2924,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -2210,6 +3007,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
     seedTextAndSpeechBook(booksDir, "speech-word-timestamps")
     fs.writeFileSync(
@@ -2292,6 +3090,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
     seedTextAndSpeechBook(booksDir, "speech-word-timestamps-fail")
     fs.writeFileSync(
@@ -2376,6 +3175,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
     seedTextAndSpeechBook(booksDir, "speech-empty-slice")
     fs.writeFileSync(
@@ -2464,6 +3264,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeBaseConfig(configPath)
     seedTextAndSpeechBook(booksDir, "speech-word-highlight-disabled")
     fs.writeFileSync(
@@ -2532,12 +3333,210 @@ speech:
     try {
       const row = storage.getLatestNodeData("tts-timestamps", "en")
       expect(row).not.toBeNull()
-      // With highlighting disabled, the seeded timestamps are preserved so that
-      // manually-calculated entries (via the speech view) survive a speech re-run.
+      // Timings for different bytes leave the active manifest, but remain in history.
       const entries = (row?.data as {
         entries: Record<string, { words: Array<{ word: string; start: number; end: number }> }>
       }).entries
-      expect(entries.pg001_t001?.words).toEqual([{ word: "stale", start: 0, end: 0.9 }])
+      expect(entries.pg001_t001).toBeUndefined()
+      expect(storage.getAllNodeVersions("tts-timestamps", "en")[0].data).toMatchObject({ entries: { pg001_t001: { words: [{ word: "stale", start: 0, end: 0.9 }] } } })
+    } finally {
+      storage.close()
+    }
+  })
+
+  it("skips word timestamps without an OpenAI key and drops the ones for regenerated audio", async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
+    const booksDir = path.join(tmpDir, "books")
+    const promptsDir = path.join(tmpDir, "prompts")
+    const configPath = path.join(tmpDir, "config.yaml")
+    fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    fs.writeFileSync(
+      configPath,
+      `role_types:
+  section_text: Main body text
+structure_types:
+  paragraph: Paragraph
+speech:
+  default_provider: gemini
+`
+    )
+    const label = "speech-word-highlight-no-openai-key"
+    seedTextAndSpeechBook(booksDir, label)
+    fs.writeFileSync(
+      path.join(booksDir, label, "config.yaml"),
+      "speech:\n  word_highlighting: true\n",
+    )
+    const seededStorage = createBookStorage(label, booksDir)
+    try {
+      seededStorage.putNodeData("tts-timestamps", "en", {
+        entries: {
+          pg001_t001: {
+            textId: "pg001_t001",
+            language: "en",
+            duration: 0.9,
+            words: [{ word: "earlier", start: 0, end: 0.9 }],
+          },
+        },
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+    } finally {
+      seededStorage.close()
+    }
+    vi.stubEnv("OPENAI_API_KEY", "")
+
+    generateSpeechFileMock.mockImplementation(async (options: {
+      bookDir: string
+      textId: string
+      language: string
+      voice: string
+      model: string
+      provider?: string
+    }) => {
+      const audioDir = path.join(options.bookDir, "audio", options.language)
+      fs.mkdirSync(audioDir, { recursive: true })
+      const fileName = `${options.textId}.wav`
+      fs.writeFileSync(path.join(audioDir, fileName), Buffer.from("fake-audio"))
+      return {
+        textId: options.textId,
+        language: options.language,
+        fileName,
+        voice: options.voice,
+        model: options.model,
+        cached: false,
+        provider: options.provider ?? "gemini",
+      }
+    })
+
+    const events: ProgressEvent[] = []
+    const runner = createStageRunner()
+    await runner.run(
+      label,
+      {
+        booksDir,
+        credentials: { gemini: { apiKey: "gm-test" } },
+        promptsDir,
+        configPath,
+        fromStage: "translate",
+        toStage: "speech",
+      },
+      { emit: (event) => events.push(event) }
+    )
+
+    expect(generateSpeechFileMock).toHaveBeenCalled()
+    expect(transcribeWithWhisperMock).not.toHaveBeenCalled()
+    expect(
+      events.some((event) => event.type === "step-complete" && event.step === "tts")
+    ).toBe(true)
+    expect(
+      events.some((event) => event.type === "step-skip" && event.step === "word-timestamps")
+    ).toBe(true)
+    expect(
+      events.some((event) => event.type === "step-complete" && event.step === "word-timestamps")
+    ).toBe(false)
+
+    const storage = createBookStorage(label, booksDir)
+    try {
+      // The audio was regenerated (fresh Gemini synthesis, nothing reused) and
+      // could not be re-transcribed, so the seeded timestamps no longer match
+      // it. With word_highlighting still on, the preview would serve them, so
+      // the run drops them instead of leaving an empty "complete" version.
+      const row = storage.getLatestNodeData("tts-timestamps", "en")
+      expect(row).not.toBeNull()
+      const entries = (row?.data as { entries: Record<string, unknown> }).entries
+      expect(entries.pg001_t001).toBeUndefined()
+    } finally {
+      storage.close()
+    }
+  })
+
+  it("keeps word timestamps without an OpenAI key when the audio is reused unchanged", async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
+    const booksDir = path.join(tmpDir, "books")
+    const promptsDir = path.join(tmpDir, "prompts")
+    const configPath = path.join(tmpDir, "config.yaml")
+    fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    fs.writeFileSync(
+      configPath,
+      `role_types:
+  section_text: Main body text
+structure_types:
+  paragraph: Paragraph
+speech:
+  default_provider: gemini
+`
+    )
+    const label = "speech-word-highlight-no-openai-key-reused"
+    seedTextAndSpeechBook(booksDir, label)
+    fs.writeFileSync(
+      path.join(booksDir, label, "config.yaml"),
+      "speech:\n  word_highlighting: true\n",
+    )
+    // A manual recording with its audio file on disk is reused as-is, so the
+    // audio the stored timestamps describe is exactly what the reader plays.
+    const audioDir = path.join(booksDir, label, "audio", "en")
+    fs.mkdirSync(audioDir, { recursive: true })
+    fs.writeFileSync(path.join(audioDir, "pg001_t001.mp3"), Buffer.from("fake-audio"))
+    const seededStorage = createBookStorage(label, booksDir)
+    try {
+      seededStorage.putNodeData("tts", "en", {
+        entries: [
+          {
+            textId: "pg001_t001",
+            language: "en",
+            fileName: "pg001_t001.mp3",
+            voice: "manual",
+            model: "manual",
+            cached: true,
+            provider: "manual",
+          },
+        ],
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+      seededStorage.putNodeData("tts-timestamps", "en", {
+        entries: {
+          pg001_t001: {
+            textId: "pg001_t001",
+            language: "en",
+            duration: 0.9,
+            words: [{ word: "kept", start: 0, end: 0.9 }],
+          },
+        },
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+    } finally {
+      seededStorage.close()
+    }
+    vi.stubEnv("OPENAI_API_KEY", "")
+
+    const events: ProgressEvent[] = []
+    const runner = createStageRunner()
+    await runner.run(
+      label,
+      {
+        booksDir,
+        credentials: { gemini: { apiKey: "gm-test" } },
+        promptsDir,
+        configPath,
+        fromStage: "translate",
+        toStage: "speech",
+      },
+      { emit: (event) => events.push(event) }
+    )
+
+    expect(generateSpeechFileMock).not.toHaveBeenCalled()
+    expect(transcribeWithWhisperMock).not.toHaveBeenCalled()
+    expect(
+      events.some((event) => event.type === "step-skip" && event.step === "word-timestamps")
+    ).toBe(true)
+
+    const storage = createBookStorage(label, booksDir)
+    try {
+      const entries = (storage.getLatestNodeData("tts-timestamps", "en")?.data as {
+        entries: Record<string, { words: Array<{ word: string; start: number; end: number }> }>
+      }).entries
+      expect(entries.pg001_t001?.words).toEqual([{ word: "kept", start: 0, end: 0.9 }])
     } finally {
       storage.close()
     }
@@ -2549,6 +3548,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeSecondarySpeechConfig(configPath, {
       provider: "gemini",
       model: "gemini-2.5-flash-preview-tts",
@@ -2656,6 +3656,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     writeSecondarySpeechConfig(configPath, {
       provider: "openai",
       voice: "shimmer",
@@ -2865,6 +3866,7 @@ speech:
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -2937,7 +3939,7 @@ structure_types:
         entries: Record<string, { fileName: string; provider?: string; voiceLabel?: string }>
       }
       const entry = Object.values(ttsOutput.entries).find(
-        (e) => e.fileName === "pg001_t001.mp3",
+        (e) => e.fileName.startsWith("pg001_t001--"),
       )
       expect(entry?.provider).toBe("manual")
       expect(entry?.voiceLabel).toBe("Renamed Narrator")
@@ -2984,6 +3986,7 @@ structure_types:
       storage.putNodeData("web-rendering", "pg001", {
         sections: [
           {
+            sectionId: "pg001_sec001",
             sectionIndex: 0,
             sectionType: "activity",
             reasoning: "",
@@ -3029,6 +4032,8 @@ structure_types:
   }
 
   function writeSpeechConfig(tmpDir: string, configPath: string): void {
+    fs.mkdirSync(path.join(tmpDir, "prompts"), { recursive: true })
+    fs.writeFileSync(path.join(tmpDir, "prompts", "core_tts_preparation.liquid"), "Test prompt")
     fs.mkdirSync(path.join(tmpDir, "prompts"), { recursive: true })
     fs.writeFileSync(
       configPath,
@@ -3150,18 +4155,20 @@ structure_types:
       }
       const entry = output.entries.find((e) => e.textId === "pg001_sec001_ans_a")
       expect(entry?.provider).toBe("manual")
-      expect(entry?.fileName).toBe("pg001_sec001_ans_a.mp3")
+      expect(entry?.fileName).toMatch(/^pg001_sec001_ans_a--[a-f0-9]{64}\.mp3$/)
+      expect(fs.readFileSync(path.join(booksDir, "speech-kept-answer", "audio", "en", entry!.fileName), "utf8")).toBe("old-recording")
     } finally {
       storage.close()
     }
   })
 
-  it("marks a page-batched group with no speakable text as skipped", async () => {
+  it("excludes non-speakable page content before planning provider work", async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
     const booksDir = path.join(tmpDir, "books")
     const promptsDir = path.join(tmpDir, "prompts")
     const configPath = path.join(tmpDir, "config.yaml")
     fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
     fs.writeFileSync(
       configPath,
       `role_types:
@@ -3184,6 +4191,7 @@ speech:
     // is the row that used to be logged as an ordinary success.
     const seed = createBookStorage("gemini-page-batch-skip", booksDir)
     try {
+      seed.putNodeData("web-rendering", "pg001", { sections: [{ sectionIndex: 0, sectionId: "pg001_sec001", sectionType: "text", reasoning: "", html: '<p data-id="pg001_t001">—</p>' }] })
       seed.putNodeData("text-catalog", "book", {
         entries: [{ id: "pg001_t001", text: "—" }],
         generatedAt: "2026-01-01T00:00:00.000Z",
@@ -3218,16 +4226,9 @@ speech:
       const rows = db.all("SELECT data FROM llm_log WHERE step = 'tts'") as {
         data: string
       }[]
-      expect(rows).toHaveLength(1)
-      const entry = JSON.parse(rows[0].data) as {
-        success: boolean
-        cacheHit: boolean
-        skippedReason?: string
-      }
-      // Kept, not dropped — an unexplained gap is worse than a marked one —
-      // but marked so it isn't read as a synthesis that happened.
-      expect(entry.success).toBe(true)
-      expect(entry.skippedReason).toBe("no-speakable-text")
+      // The catalog now excludes non-speakable text before provider planning.
+      // No request or synthetic successful-provider record is created.
+      expect(rows).toEqual([])
     } finally {
       db.close()
     }
@@ -3305,5 +4306,100 @@ describe("processWithConcurrency launch ramp", () => {
     await expect(done).rejects.toBeInstanceOf(RunCancelledError)
     // The remaining wave never launched — no need to advance the ramp timer.
     expect(started).toEqual([0])
+  })
+})
+
+describe("createStageRunner element-audio TTS", () => {
+  let tmpDir = ""
+
+  afterEach(() => {
+    if (tmpDir) {
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+      tmpDir = ""
+    }
+  })
+
+  it("AC-17/21: generates authored audio and skips a legacy _audio caption", async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-element-audio-"))
+    const booksDir = path.join(tmpDir, "books")
+    const promptsDir = path.join(tmpDir, "prompts")
+    const configPath = path.join(tmpDir, "config.yaml")
+    fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    fs.writeFileSync(
+      configPath,
+      `role_types:
+  section_text: Main body text
+structure_types:
+  paragraph: Paragraph
+speech:
+  default_provider: gemini
+  providers:
+    gemini:
+      languages:
+        - en
+  excluded_categories:
+    - captions
+`,
+    )
+    seedTextAndSpeechBook(booksDir, "element-audio-tts")
+
+    const storage = createBookStorage("element-audio-tts", booksDir)
+    try {
+      storage.putNodeData("element-audio", "pg001", {
+        entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+      storage.putNodeData("web-rendering", "pg001", {
+        sections: [{
+          sectionIndex: 0,
+          sectionId: "pg001_sec001",
+          sectionType: "content",
+          reasoning: "",
+          html: '<p data-id="pg001_t001">Hello world</p><p data-id="pg001_im001_audio">Mago</p><p data-id="pg003_im007_audio">Legacy caption</p>',
+        }],
+      })
+      storage.putNodeData("text-catalog", "book", {
+        entries: [
+          { id: "pg001_t001", text: "Hello world" },
+          { id: "pg001_im001_audio", text: "Mago" },
+          { id: "pg003_im007_audio", text: "Legacy caption" },
+        ],
+        generatedAt: "2026-01-01T00:00:00.000Z",
+      })
+      storage.putNodeData("core-tts-catalog", "en", {
+        language: "en",
+        generatedAt: "2026-01-01T00:00:00.000Z",
+        entries: [
+          readyCoreTtsEntry("pg001_t001", "Hello world"),
+          readyCoreTtsEntry("pg001_im001_audio", "Mago"),
+          readyCoreTtsEntry("pg003_im007_audio", "Legacy caption"),
+        ],
+      })
+    } finally {
+      storage.close()
+    }
+
+    generateSpeechFileMock.mockReset()
+    generateSpeechFileMock.mockResolvedValue(undefined)
+    const runner = createStageRunner()
+    await runner.run(
+      "element-audio-tts",
+      {
+        booksDir,
+        credentials: { gemini: { apiKey: "gm-test" }, openai: { apiKey: "sk-test" } },
+        promptsDir,
+        configPath,
+        fromStage: "speech",
+        toStage: "speech",
+      },
+      { emit: () => undefined },
+    )
+
+    const ids = generateSpeechFileMock.mock.calls.map(
+      ([input]) => (input as { textId: string }).textId,
+    )
+    expect(ids).toContain("pg001_im001_audio")
+    expect(ids).not.toContain("pg003_im007_audio")
   })
 })

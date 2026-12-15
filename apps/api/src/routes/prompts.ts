@@ -1,8 +1,8 @@
 import path from "node:path"
 import fs from "node:fs"
 import { Hono } from "hono"
-import yaml from "js-yaml"
-import { AppConfig, DEFAULT_BASE_PROMPT_MODEL_ID, safeParseModelId } from "@adt/types"
+import { loadConfig } from "@adt/pipeline"
+import { DEFAULT_BASE_PROMPT_MODEL_ID, parseBookLabel, safeParseModelId } from "@adt/types"
 import { resolvePromptModelId } from "@adt/llm"
 
 const VALID_NAME = /^[a-zA-Z0-9_]+$/
@@ -11,6 +11,8 @@ const PROMPT_MODELS_FILE = ".models.json"
 const PROMPT_CURRENT_VERSION_FILE = ".current"
 const VALID_VERSION_FILE = /^\d{8}T\d{9}Z-\d{3}\.liquid$/
 const BUILT_IN_PROMPT_MODEL_OWNERS = new Map<string, string>([
+  ["openai_gpt_6_1_sol", "openai:gpt-6.1-sol"],
+  ["openai_gpt_6_luna", "openai:gpt-6-luna"],
   ["openai_gpt_5_6_sol", "openai:gpt-5.6-sol"],
   ["openai_gpt_5_5", "openai:gpt-5.5"],
 ])
@@ -38,7 +40,7 @@ export function createPromptRoutes(
   const basePromptModelId = (): string => {
     if (!configPath || !fs.existsSync(configPath)) return DEFAULT_BASE_PROMPT_MODEL_ID
     try {
-      const parsed = AppConfig.parse(yaml.load(fs.readFileSync(configPath, "utf-8")))
+      const parsed = loadConfig(configPath)
       return parsed.base_prompt_model ?? DEFAULT_BASE_PROMPT_MODEL_ID
     } catch {
       return DEFAULT_BASE_PROMPT_MODEL_ID
@@ -218,7 +220,12 @@ export function createPromptRoutes(
 
   // GET /books/:label/prompts/:name/versions - list versioned book prompt overrides
   app.get("/books/:label/prompts/:name/versions", (c) => {
-    const label = c.req.param("label")
+    let label: string
+    try {
+      label = parseBookLabel(c.req.param("label"))
+    } catch {
+      return c.json({ error: "Invalid book label" }, 400)
+    }
     const name = c.req.param("name")
     if (!VALID_NAME.test(name)) {
       return c.json({ error: "Invalid prompt name" }, 400)
@@ -245,7 +252,12 @@ export function createPromptRoutes(
 
   // PUT /books/:label/prompts/:name/versions/:version/current - select active book prompt version
   app.put("/books/:label/prompts/:name/versions/:version/current", (c) => {
-    const label = c.req.param("label")
+    let label: string
+    try {
+      label = parseBookLabel(c.req.param("label"))
+    } catch {
+      return c.json({ error: "Invalid book label" }, 400)
+    }
     const name = c.req.param("name")
     const version = c.req.param("version")
     if (!VALID_NAME.test(name)) {
@@ -281,7 +293,12 @@ export function createPromptRoutes(
 
   // GET /books/:label/prompts/:name - read book override, fall back to global
   app.get("/books/:label/prompts/:name", (c) => {
-    const label = c.req.param("label")
+    let label: string
+    try {
+      label = parseBookLabel(c.req.param("label"))
+    } catch {
+      return c.json({ error: "Invalid book label" }, 400)
+    }
     const name = c.req.param("name")
     if (!VALID_NAME.test(name)) {
       return c.json({ error: "Invalid prompt name" }, 400)
@@ -301,7 +318,12 @@ export function createPromptRoutes(
 
   // DELETE /books/:label/prompts/:name - reset book prompt override to global fallback
   app.delete("/books/:label/prompts/:name", (c) => {
-    const label = c.req.param("label")
+    let label: string
+    try {
+      label = parseBookLabel(c.req.param("label"))
+    } catch {
+      return c.json({ error: "Invalid book label" }, 400)
+    }
     const name = c.req.param("name")
     if (!VALID_NAME.test(name)) {
       return c.json({ error: "Invalid prompt name" }, 400)
@@ -344,7 +366,12 @@ export function createPromptRoutes(
 
   // PUT /books/:label/prompts/:name - save book-level override
   app.put("/books/:label/prompts/:name", async (c) => {
-    const label = c.req.param("label")
+    let label: string
+    try {
+      label = parseBookLabel(c.req.param("label"))
+    } catch {
+      return c.json({ error: "Invalid book label" }, 400)
+    }
     const name = c.req.param("name")
     if (!VALID_NAME.test(name)) {
       return c.json({ error: "Invalid prompt name" }, 400)
@@ -430,7 +457,12 @@ export function createPromptRoutes(
 
   // GET /books/:label/templates/:name - read book override, fall back to global
   app.get("/books/:label/templates/:name", (c) => {
-    const label = c.req.param("label")
+    let label: string
+    try {
+      label = parseBookLabel(c.req.param("label"))
+    } catch {
+      return c.json({ error: "Invalid book label" }, 400)
+    }
     const name = c.req.param("name")
     if (!VALID_NAME.test(name)) {
       return c.json({ error: "Invalid template name" }, 400)
@@ -453,7 +485,12 @@ export function createPromptRoutes(
 
   // PUT /books/:label/templates/:name - save book-level template override
   app.put("/books/:label/templates/:name", async (c) => {
-    const label = c.req.param("label")
+    let label: string
+    try {
+      label = parseBookLabel(c.req.param("label"))
+    } catch {
+      return c.json({ error: "Invalid book label" }, 400)
+    }
     const name = c.req.param("name")
     if (!VALID_NAME.test(name)) {
       return c.json({ error: "Invalid template name" }, 400)

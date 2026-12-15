@@ -38,7 +38,7 @@ export function UnsavedChangesGuard() {
   const dirtyEntries = useDirtyTabEntries()
   const floatingDirtyEntries = useFloatingSaveDirtyEntries()
   const ephemeralDirtyTabs = useEphemeralDirtyTabs()
-  const { canSave, willRerun, resetStages, saveAndStay } = useFloatingSaveLeaveAction()
+  const { canSave, willRerun, rerunLabel, resetStages, saveAndStay } = useFloatingSaveLeaveAction()
   const [saving, setSaving] = useState(false)
 
   const hasUnsavedRef = useRef(hasUnsaved)
@@ -93,6 +93,7 @@ export function UnsavedChangesGuard() {
     editorLabels: liveEditorLabels,
     canSave,
     willRerun,
+    rerunLabel,
     resetStages,
   }
   const snapshot = useRef(liveSnapshot)
@@ -118,6 +119,7 @@ export function UnsavedChangesGuard() {
     editorLabels,
     canSave: showCanSave,
     willRerun: showWillRerun,
+    rerunLabel: showRerunLabel,
     resetStages: showResetStages,
   } = shown
   const resetStageDefs = showResetStages
@@ -196,12 +198,11 @@ export function UnsavedChangesGuard() {
             <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-3">
               <p className="text-xs leading-relaxed text-amber-900">
                 <Trans>
-                  The completed stages below will be reset and need to run again before final
-                  outputs are available.
+                  Review the affected stages after this change.
                 </Trans>
               </p>
               <p className="mb-2 mt-3 text-[11px] font-semibold uppercase tracking-wide text-amber-700">
-                <Trans>Will be reset</Trans>
+                <Trans>May need attention</Trans>
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {resetStageDefs.map((stage) => {
@@ -252,7 +253,7 @@ export function UnsavedChangesGuard() {
                 ) : showWillRerun ? (
                   <Play className="mr-1.5 h-3.5 w-3.5" />
                 ) : null}
-                {showWillRerun ? t`Save & Re-run` : t`Save & leave`}
+                {showWillRerun ? showRerunLabel ?? t`Save & Re-run` : t`Save & leave`}
               </Button>
             )}
           </div>

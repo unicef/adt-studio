@@ -6,11 +6,11 @@ import { fileURLToPath } from "node:url"
 /**
  * Tailwind v4 resolves `@import "tailwindcss"` relative to the postcss `from`
  * path. webAssetsDir / book directories don't have their own node_modules,
- * so we route the postcss invocation through this package's own directory
- * where tailwindcss + @tailwindcss/postcss are installed.
+ * so we place the virtual input beside this module (or the bundled server).
+ * Module lookup then finds dependencies beside the bundle or in the source
+ * package's parent directory without depending on a development checkout.
  */
-const PIPELINE_PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
-const TAILWIND_VIRTUAL_FROM = path.join(PIPELINE_PACKAGE_DIR, "_tailwind_input.css")
+const TAILWIND_VIRTUAL_FROM = fileURLToPath(new URL("./_tailwind_input.css", import.meta.url))
 
 export async function buildTailwindCss(
   adtDir: string,
@@ -22,8 +22,8 @@ export async function buildTailwindCss(
   // while element-level text-* utilities (utilities layer) keep priority.
   const suffix = typographyCss ? `\n${typographyCss}\n` : ""
 
-  // In Tauri sidecar mode, postcss/tailwindcss cannot run inside the pkg binary.
-  // bundle.mjs pre-builds tailwind_output.css into webAssetsDir before zipping.
+  // Use a pre-built stylesheet if webAssetsDir has one. No current build
+  // generates it: Electron and Docker both compile the CSS per book below.
   const preBuilt = path.join(webAssetsDir, "tailwind_output.css")
   if (fs.existsSync(preBuilt)) {
     fs.copyFileSync(preBuilt, outputPath)

@@ -424,6 +424,25 @@ describe("runPipelineDAG", () => {
     }
   })
 
+  it("attaches an executor's returned warnings, and their English rendering, to its step-complete event", async () => {
+    const { events, progress } = collectingProgress()
+    const executors = new Map<StepName, StepExecutor>([
+      ["image-cropping", async () => ({ message: "ignored", warnings: [{ kind: "pages-unchanged", pages: [{ pageId: "pg002", error: "boom" }] }] })],
+      ["image-filtering", async () => ({ message: "12 pages" })],
+      ["image-segmentation", async () => undefined],
+    ])
+    await runPipelineDAG(executors, progress)
+    const complete = (step: StepName) => events.find((event) => event.type === "step-complete" && event.step === step) as { message?: string; warnings?: unknown }
+    expect(complete("image-cropping")).toMatchObject({
+      warnings: [{ kind: "pages-unchanged", pages: [{ pageId: "pg002", error: "boom" }] }],
+      message: "Completed with 1 page(s) kept their extracted images unchanged after a failure: pg002 (boom).",
+    })
+    expect(complete("image-filtering")).toMatchObject({ message: "12 pages" })
+    expect(complete("image-filtering").warnings).toBeUndefined()
+    expect(complete("image-segmentation").message).toBeUndefined()
+    expect(complete("image-segmentation").warnings).toBeUndefined()
+  })
+
   it("executor can emit step-progress events", async () => {
     const executors = new Map<StepName, StepExecutor>([
       ["extract", async (p) => {
@@ -540,4 +559,30 @@ describe("runPipelineDAG", () => {
       expect(visited.size).toBe(stage.steps.length)
     }
   })
+})
+
+
+it("cancellation stops both DAG levels and drains an already running executor", async () => {
+  const abort = new AbortController()
+  const events: ProgressEvent[] = []
+  let release!: () => void
+  let started!: () => void
+  const ready = new Promise<void>(resolve => { started = resolve })
+  let downstream = false
+  const executors = new Map<StepName, StepExecutor>([
+    ["extract", async () => { started(); await new Promise<void>(resolve => { release = resolve }) }],
+    ["image-filtering", async () => { downstream = true }],
+  ])
+  const run = runPipelineDAG(executors, { emit: event => events.push(event) }, undefined, abort.signal)
+  let settled = false
+  const checked = run.then(result => { settled = true; return result.stages.errors.size ? "aborted" : "completed" })
+  await ready
+  abort.abort()
+  await Promise.resolve()
+  expect(settled).toBe(false)
+  release()
+  expect(await checked).toBe("aborted")
+  expect(downstream).toBe(false)
+  expect(events).not.toContainEqual({ type: "step-complete", step: "extract" })
+  expect(events.some(event => event.type === "step-error" && event.step === "extract")).toBe(true)
 })

@@ -1,16 +1,42 @@
+import { OutputLocation, OutputMetadata } from "./output-freshness.js"
+import {
+  EMPTY_AUTHORED_ELEMENT_AUDIO_IDS,
+  isAuthoredElementAudioId,
+  type AuthoredElementAudioIds,
+} from "./element-audio.js"
 import { z } from "zod"
 
 export const TextCatalogEntry = z.object({
+  ...OutputMetadata.shape,
   id: z.string(),
   text: z.string(),
+  locations: z.array(OutputLocation).optional(),
 })
 export type TextCatalogEntry = z.infer<typeof TextCatalogEntry>
+
+/** A legacy identity collision is visible without making reads destructive. */
+export const CatalogConflict = z.object({
+  id: z.string(),
+  texts: z.array(z.string()),
+  locations: z.array(OutputLocation).optional(),
+  pageIds: z.array(z.string()),
+  sectionIds: z.array(z.string()),
+})
+export type CatalogConflict = z.infer<typeof CatalogConflict>
 
 export const TextCatalogOutput = z.object({
   entries: z.array(TextCatalogEntry),
   generatedAt: z.string(),
+  conflicts: z.array(CatalogConflict).optional(),
 })
 export type TextCatalogOutput = z.infer<typeof TextCatalogOutput>
+
+/** Exact transaction result: an edited legacy ID may have been normalized. */
+export const TranslationSaveResponse = z.object({
+  version: z.number().int().nonnegative(),
+  entries: z.array(TextCatalogEntry),
+})
+export type TranslationSaveResponse = z.infer<typeof TranslationSaveResponse>
 
 /**
  * Categories of text catalog entries, inferred from entry id patterns.
@@ -70,10 +96,16 @@ export function sectionIdOfAnswerTextId(textId: string): string | null {
   return index > 0 ? textId.slice(0, index) : null
 }
 
-export function getTextCatalogCategory(id: string): TextCatalogCategory {
+export function getTextCatalogCategory(
+  id: string,
+  authoredElementAudioIds: AuthoredElementAudioIds = EMPTY_AUTHORED_ELEMENT_AUDIO_IDS,
+): TextCatalogCategory {
   // Easy Read ids are `{sourceId}_easy_read`; check first so they are not
   // mistaken for their source entry's category.
   if (EASY_READ_ID_RE.test(id)) return "easy-read"
+  // Only the ids actually authored in the element-audio artifact are speech-only
+  // (SPEC-0014). A legacy image whose own id ends in `_audio` is a caption.
+  if (isAuthoredElementAudioId(id, authoredElementAudioIds)) return "text"
   if (IMAGE_ID_RE.test(id)) return "captions"
   if (sectionIdOfAnswerTextId(id) !== null) return "answers"
   if (GLOSSARY_ID_RE.test(id)) return "glossary"

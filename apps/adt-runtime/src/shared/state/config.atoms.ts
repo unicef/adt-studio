@@ -8,6 +8,12 @@ export interface AppFeatures {
   signLanguage?: boolean
   easyRead?: boolean
   glossary?: boolean
+  /**
+   * Whether the export carries a second narrator (`audio_voices.json` and
+   * `timecode/timecode_voices.json`). Only an explicit `false` skips those
+   * requests: configs written before the flag existed don't say (#1157).
+   */
+  voiceVariants?: boolean
   eli5?: boolean
   readAloud?: boolean
   autoplay?: boolean
@@ -20,6 +26,12 @@ export interface AppFeatures {
   highlight?: boolean
   activities?: boolean
   state?: boolean
+  /**
+   * Pinned reviewer comments. Only ever set by the publish flow, which patches
+   * it into the snapshot's `config.json`; a plain `adt` export never has it, so
+   * the feature costs a downloaded book nothing.
+   */
+  comments?: boolean
   /**
    * Opt into cookie-backed atom persistence instead of the default
    * `localStorage`. Use only for legacy multi-book deployments on a shared

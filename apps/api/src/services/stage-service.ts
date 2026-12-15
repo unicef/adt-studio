@@ -1,6 +1,9 @@
-import { STAGE_ORDER, type ProgressEvent } from "@adt/types"
+import { randomUUID } from "node:crypto"
+import { requireExistingBook } from "../utils/book-exists.js"
+import { STAGE_ORDER, type OutputRunScope, type OutputIdentity, type ProgressEvent } from "@adt/types"
+import { prepareSectioningRun } from "@adt/pipeline"
 import type { StageName, StepName, PageErrorPolicy, PageErrorAction } from "@adt/types"
-import { createBookStorage } from "@adt/storage"
+import { createBookStorage, resolveBookPaths, withBookWriter } from "@adt/storage"
 import type { ResolvedCredentials } from "@adt/llm"
 import type { BookEventBus } from "./book-event-bus.js"
 import type { PageErrorDecisions } from "./page-error-decisions.js"
@@ -14,6 +17,7 @@ export type StageRunStatus =
   | "failed"
 
 export interface StageRunJob {
+  id: string
   label: string
   status: StageRunStatus
   fromStage: string
@@ -23,6 +27,8 @@ export interface StageRunJob {
   completedAt?: number
   /** Per-job cancellation. abort() is called by cancelStageRun. */
   controller: AbortController
+  outputScope: OutputRunScope
+  restorePageIds?: string[]
 }
 
 export interface QueuedStageRun {
@@ -35,14 +41,25 @@ export interface QueuedStageRun {
 interface BookRunState {
   active: StageRunJob | null
   queue: QueuedStageRun[]
+  runRevision: string
+  publicationTime: number
 }
 
 export interface BookRunStatus {
+  /** Changes after a run settles or the service restarts; survives queue drain. */
+  runRevision?: string
+  /** Monotonic age of the publication/epoch, independent of client wall clocks. */
+  publicationAgeMs?: number
   active: StageRunJob | null
   queue: Array<{ id: string; fromStage: string; toStage: string }>
 }
 
 export interface StageRunOptions {
+  replaceManual?: boolean
+  protectedReplacements?: import("@adt/types").AuthoredReplacement[]
+  outputScope?: OutputRunScope
+  /** Internal publication boundary for one guarded catalog review operation. */
+  publishReviewSource?: (identities: OutputIdentity[], publish: () => void) => void
   booksDir: string
   /** Request-scoped provider credentials. Values are never persisted. */
   credentials: ResolvedCredentials
@@ -53,6 +70,9 @@ export interface StageRunOptions {
   toStage: string
   /** When true, skip page-sectioning and only re-render from existing section data. */
   renderOnly?: boolean
+  /** Extract re-run request (SPEC-0003 RAC-21), re-checked at every admission. */
+  extraction?: import("@adt/types").ExtractRerunRequest
+  restorePageIds?: string[]
   beforeRun?: () => void
   /** Cancellation signal for the run. Aborts in-flight LLM calls and stops the
    *  runner at the next checkpoint. Set by the service per job. */
@@ -67,6 +87,12 @@ export interface StageRunOptions {
     pageId: string
     error: string
   }) => Promise<PageErrorAction>
+  pageSkips?: {
+    isSkipped(pageId: string): boolean
+    onSkip(listener: (pageId: string) => void): () => void
+    onResume?(listener: (pageId: string) => void): () => void
+    close?(): void
+  }
 }
 
 export interface StageRunProgress {
@@ -94,9 +120,17 @@ export interface StageService {
    *  unwinds, "cancelled" if only a queue was cleared, or null when there is
    *  nothing to cancel (→ 404). */
   cancelStageRun(label: string): { status: "cancelling" | "cancelled" } | null
+  skipStageOutputs(label: string, identities: OutputIdentity[]): boolean
 }
 
-let nextId = 1
+
+function runIncludesStage(options: Pick<StageRunOptions, "fromStage" | "toStage">, stage: StageName): boolean {
+  const index = STAGE_ORDER.indexOf(stage)
+  return (
+    STAGE_ORDER.indexOf(options.fromStage as StageName) <= index &&
+    index <= STAGE_ORDER.indexOf(options.toStage as StageName)
+  )
+}
 
 export function createStageService(
   runner: StageRunner,
@@ -104,11 +138,13 @@ export function createStageService(
   decisions?: PageErrorDecisions
 ): StageService {
   const books = new Map<string, BookRunState>()
+  const initialRunRevision = randomUUID()
+  const initialPublicationTime = performance.now()
 
   function getOrCreateState(label: string): BookRunState {
     let state = books.get(label)
     if (!state) {
-      state = { active: null, queue: [] }
+      state = { active: null, queue: [], runRevision: initialRunRevision, publicationTime: initialPublicationTime }
       books.set(label, state)
     }
     return state
@@ -130,38 +166,58 @@ export function createStageService(
     // own controller and a label-bound broker.
     const effectiveOptions: StageRunOptions = {
       ...options,
+      outputScope: job.outputScope,
       signal: job.controller.signal,
       requestPageDecision: decisions
         ? (input) => decisions.requestDecision({ label, ...input })
         : undefined,
+      pageSkips: decisions
+        ? {
+            isSkipped: (pageId) => decisions.isPageSkipped(label, pageId),
+            onSkip: (listener) => decisions.onPageSkip(label, listener),
+            onResume: (listener) => decisions.onPageResume(label, listener),
+            close: () => decisions.closePageSkips(label),
+          }
+        : undefined,
     }
 
+    if (runIncludesStage(options, "storyboard")) decisions?.openPageSkips(label)
+
     try {
-      options.beforeRun?.()
-      await runner.run(label, effectiveOptions, progress)
+      await withBookWriter(requireExistingBook(label, options.booksDir), async () => {
+        try {
+          job.controller.signal.throwIfAborted()
+          prepareSectioningRun(label, options.booksDir, options.fromStage as StageName, options.toStage as StageName, options.configPath, options.extraction)
+          options.beforeRun?.()
+          await runner.run(label, effectiveOptions, progress)
+        } catch (err) {
+          if (job.controller.signal.aborted) {
+            // Keep the same lease through cancellation unwind. A queued job
+            // has no outer admission lease: releasing here before cleanup
+            // would let us erase a subsequent writer's running-step records.
+            try {
+              const storage = createBookStorage(label, options.booksDir)
+              try { storage.clearRunningStepRuns() } finally { storage.close() }
+            } catch (cleanupErr) {
+              console.error(`[stage-run] ${label} cancel cleanup failed:`, cleanupErr)
+            }
+          }
+          throw err
+        }
+      })
       // Resolved: either a real completion, or a cancel that landed after the
       // last checkpoint so all remaining work finished. Both are "completed" —
       // no cancelled event, no step reset (the run genuinely finished).
       job.status = "completed"
       job.completedAt = Date.now()
+      Object.assign(getOrCreateState(label), { runRevision: job.id, publicationTime: performance.now() })
       eventBus.emit(label, { type: "stage-run-complete", label })
     } catch (err) {
       if (job.controller.signal.aborted) {
-        // Cancel branch — runs only here, after runner.run() has settled, so the
-        // runner is no longer touching step_runs. Return in-flight steps to idle
-        // (deliberate action, not a failure) and announce completion of the cancel.
-        try {
-          const storage = createBookStorage(label, options.booksDir)
-          try {
-            storage.clearRunningStepRuns()
-          } finally {
-            storage.close()
-          }
-        } catch (cleanupErr) {
-          console.error(`[stage-run] ${label} cancel cleanup failed:`, cleanupErr)
-        }
+        // The runner and its cleanup have settled under the writer lease.
         job.status = "cancelled"
         job.completedAt = Date.now()
+        Object.assign(getOrCreateState(label), { runRevision: job.id, publicationTime: performance.now() })
         eventBus.emit(label, { type: "stage-run-cancelled", label })
       } else {
         const message = err instanceof Error ? err.message : String(err)
@@ -169,12 +225,14 @@ export function createStageService(
         job.status = "failed"
         job.error = message
         job.completedAt = Date.now()
-        eventBus.emit(label, { type: "stage-run-error", label, error: message })
+        Object.assign(getOrCreateState(label), { runRevision: job.id, publicationTime: performance.now() })
+        eventBus.emit(label, { type: "stage-run-error", label, error: message, ...((err instanceof Error && "code" in err && typeof err.code === "string") ? { code: err.code } : {}) })
       }
     } finally {
       // Clear any per-run page-error policy / pending decisions so they never
       // leak into the next run of this book.
       decisions?.clearForRun(label)
+      decisions?.closePageSkips(label)
     }
 
     drainQueue(label)
@@ -196,12 +254,15 @@ export function createStageService(
 
     const next = state.queue.shift()!
     const job: StageRunJob = {
+      id: next.id,
       label,
       status: "running",
       fromStage: next.fromStage,
       toStage: next.toStage,
       startedAt: Date.now(),
       controller: new AbortController(),
+      outputScope: structuredClone(next.options.outputScope ?? {}),
+      restorePageIds: next.options.restorePageIds,
     }
     state.active = job
 
@@ -218,9 +279,11 @@ export function createStageService(
   return {
     getStatus(label: string): BookRunStatus {
       const state = books.get(label)
-      if (!state) return { active: null, queue: [] }
+      if (!state) return { active: null, queue: [], runRevision: initialRunRevision, publicationAgeMs: performance.now() - initialPublicationTime }
       return {
         active: state.active,
+        runRevision: state.runRevision,
+        publicationAgeMs: performance.now() - state.publicationTime,
         queue: state.queue.map((q) => ({
           id: q.id,
           fromStage: q.fromStage,
@@ -251,8 +314,9 @@ export function createStageService(
       label: string,
       options: StageRunOptions
     ): { status: "started" | "queued"; id: string } {
+      requireExistingBook(label, options.booksDir)
       const state = getOrCreateState(label)
-      const id = String(nextId++)
+      const id = randomUUID()
 
       // Queue behind a run that is active OR still unwinding a cancel. Without
       // the "cancelling" case a start during the cancel window would begin
@@ -274,28 +338,40 @@ export function createStageService(
 
       // Start immediately
       const job: StageRunJob = {
+        id,
         label,
         status: "running",
         fromStage: options.fromStage,
         toStage: options.toStage,
         startedAt: Date.now(),
         controller: new AbortController(),
+        outputScope: structuredClone(options.outputScope ?? {}),
+        restorePageIds: options.restorePageIds,
       }
-      state.active = job
-
-      // Defer execution to the next macrotask so this call — and the HTTP
-      // response that triggered it — returns before the job's synchronous
-      // startup runs. A stage's setup (e.g. extract: reading the PDF off disk,
-      // parsing it via WASM, extracting the first page) runs synchronously up
-      // to its first await and would otherwise block the response for several
-      // seconds, stalling the client that just kicked off the run. `state.active`
-      // is already set, so getStatus() reflects "running" right away; the step
-      // run record is written once the deferred job actually starts.
-      setImmediate(() => {
-        executeJob(label, job, options).catch(() => {})
+      // Admission precedes the success response. Retain that
+      // same lease across deferred execution; no competing writer can enter
+      // between preparation and the runner's first instruction.
+      const work = withBookWriter(requireExistingBook(label, options.booksDir), () => {
+        // Request validation is read-only. Mutating preparation belongs to
+        // executeJob, after its cancellation check and execution-time guards.
+        state.active = job
+        return new Promise<void>((resolve) => setImmediate(() => {
+          executeJob(label, job, options).finally(resolve)
+        }))
       })
+      void work.catch(() => {}) // executeJob records the task result.
 
       return { status: "started", id }
+    },
+
+    skipStageOutputs(label: string, identities: OutputIdentity[]): boolean {
+      const job = books.get(label)?.active
+      if (job?.status !== "running") return false
+      const skipped = job.outputScope.skip ??= []
+      for (const identity of identities) {
+        if (!skipped.some((item) => item.kind === identity.kind && item.id === identity.id && item.language === identity.language && item.voiceSlot === identity.voiceSlot)) skipped.push(identity)
+      }
+      return true
     },
 
     cancelStageRun(

@@ -1,5 +1,13 @@
 import { PIPELINE, STAGE_ORDER } from "./pipeline.js"
 import type { StageName, StepName } from "./pipeline.js"
+import { FONT_ASSIGNMENT_NODE, FONT_REGISTRY_NODE } from "./book-fonts.js"
+
+/** Content-addressed downstream outputs are retained until validated
+ * publication. Invalidating completion never authorizes deleting their data. */
+export const CATALOG_OUTPUT_NODES: readonly string[] = [
+  "image-captioning", "text-catalog", "easy-read", "text-catalog-translation",
+  "core-tts-catalog", "tts", "tts-timestamps", "image-translation",
+]
 
 export type PipelineNodeName =
   | StepName
@@ -7,11 +15,21 @@ export type PipelineNodeName =
   // Sub-product of the `extract` step — written alongside the main
   // page data, not its own pipeline step.
   | "positioned-text"
+  // Sub-product of the `extract` step — the source PDF assessment
+  // (SPEC-0021), derived from the extraction inventory and never part of it:
+  // no extraction manifest lists it and writing one never invalidates reuse.
+  // It is Extract-owned (`EXTRACT_OWNED_NODES`), so a retry or a replace
+  // deletes its history with the extraction it describes, but it is left out
+  // of the content token (`EXTRACT_CONTENT_TOKEN_NODES`).
+  | "source-assessment"
   // Sub-product of the `storyboard` step for fixed-layout books — the
   // positioned section tree used for fixed-layout rendering and the content
   // pipeline. Kept separate from `page-sectioning` (which always holds the
   // semantic tree) so switching render strategy never destroys sectioning.
   | "fixed-layout-sectioning"
+  // Authored per-element scripts (SPEC-0014). Not a pipeline output; it is
+  // the authoritative user input the text catalog derives from.
+  | "element-audio"
 
 /**
  * Shared, UI-agnostic cache/resource tags used by apps to derive
@@ -31,7 +49,7 @@ export type PipelineCacheResource =
 
 const EXTRA_STAGE_OUTPUT_NODES: Partial<Record<StageName, readonly PipelineNodeName[]>> = {
   "translate": ["text-catalog-translation"],
-  "extract": ["positioned-text"],
+  "extract": ["positioned-text", "source-assessment"],
   "storyboard": ["fixed-layout-sectioning"],
 }
 
@@ -113,6 +131,31 @@ for (const stage of PIPELINE) {
     .map((candidate) => candidate.name)
 }
 
+/** Written once per book when its retained outputs are first reviewed. */
+export const LEGACY_OUTPUT_BASELINE_NODE = "legacy-output-baseline"
+
+/** Every node_data node written by the Extract stage, by PDF extraction itself
+ * and by the Extract editing routes. With the retained configuration below it
+ * is all an Extract-only book may hold (SPEC-0003 RAC-20). `type-scale` and
+ * `typography` mirror the pipeline's node constants; a pipeline test pins them. */
+export const EXTRACT_OWNED_NODES: readonly string[] = [
+  ...STAGE_OUTPUT_NODES.extract,
+  "extraction-debug", "spread-suggestions", "font-profile", "type-scale",
+]
+
+/** The Extract-owned nodes a retry or a replace is bound to (SPEC-0003
+ * "Consent and binding"). The source assessment is left out (SPEC-0021
+ * decision 34): it is derived from the extraction, never edited, and written
+ * again by every attempt, so a new version of it (a Reassess, a settings
+ * change) must not make a re-run request stale. */
+export const EXTRACT_CONTENT_TOKEN_NODES: readonly string[] =
+  EXTRACT_OWNED_NODES.filter(node => node !== "source-assessment")
+
+/** Configuration and bookkeeping an Extract re-run keeps. */
+export const EXTRACT_RETAINED_CONFIG_NODES: readonly string[] = [
+  FONT_REGISTRY_NODE, FONT_ASSIGNMENT_NODE, "typography", LEGACY_OUTPUT_BASELINE_NODE,
+]
+
 /** Canonical invalidation/resource tags for each node type. */
 const NODE_CACHE_RESOURCES: Record<PipelineNodeName, readonly PipelineCacheResource[]> = {
   "extract": ["books", "book", "pages"],
@@ -141,7 +184,10 @@ const NODE_CACHE_RESOURCES: Record<PipelineNodeName, readonly PipelineCacheResou
   "accessibility-assessment": ["debug"],
   "text-catalog-translation": ["text-catalog"],
   "positioned-text": ["pages"],
+  // As for `extract`: the Library's BookSummary.sourceReadiness reads it.
+  "source-assessment": ["books", "book", "pages"],
   "fixed-layout-sectioning": ["pages"],
+  "element-audio": [],
 }
 
 const CACHE_RESOURCE_ORDER: readonly PipelineCacheResource[] = [
@@ -212,13 +258,12 @@ export function getStageClearNodes(stage: StageName): PipelineNodeName[] {
   return nodes
 }
 
-/** Stages whose handler merges its own prior output on re-run (e.g. glossary
- * preserves manual, edited, and pruned terms) rather than replacing it. */
-const STAGES_PRESERVING_OWN_OUTPUT: readonly StageName[] = ["glossary"]
+/** Keep prior output until these stages successfully write a new version.
+ * Quizzes also use their history to reserve IDs across full regeneration. */
+const STAGES_PRESERVING_OWN_OUTPUT: readonly StageName[] = ["glossary", "quizzes", "toc"]
 
-/** Like getStageClearNodes(fromStage), but keeps a merge-preserving stage's own
- * output when that stage is inside the [fromStage, toStage] run range so its
- * handler can re-merge the prior version. Outside the range it is still cleared. */
+/** Like getStageClearNodes(fromStage), but retains selected stages' prior output
+ * until their handlers save a new version, including outside the run range. */
 export function getStageRerunClearNodes(
   fromStage: StageName,
   toStage: StageName
@@ -227,12 +272,13 @@ export function getStageRerunClearNodes(
   const fromIndex = STAGE_ORDER.indexOf(fromStage)
   const toIndex = STAGE_ORDER.indexOf(toStage)
 
-  const preservedNodes = new Set<PipelineNodeName>()
+  // Authored units remain current until successful publication, even when the
+  // downstream stage is outside this run. Clearing completion is independent.
+  const preservedNodes = new Set<PipelineNodeName>([
+    "page-sectioning", "toc-generation", "quiz-generation", "glossary", "web-rendering", "fixed-layout-sectioning",
+  ])
   for (const stage of STAGES_PRESERVING_OWN_OUTPUT) {
-    const index = STAGE_ORDER.indexOf(stage)
-    if (index >= fromIndex && index <= toIndex) {
-      for (const node of STAGE_OUTPUT_NODES[stage]) preservedNodes.add(node)
-    }
+    for (const node of STAGE_OUTPUT_NODES[stage]) preservedNodes.add(node)
   }
   const translateIndex = STAGE_ORDER.indexOf("translate")
   if (translateIndex >= fromIndex && translateIndex <= toIndex) {
