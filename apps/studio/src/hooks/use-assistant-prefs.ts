@@ -1,7 +1,7 @@
 import { createLocalPrefs } from "./local-prefs"
 
 /** Which assistant Add Book shows, saved on this machine. The classic wizard is the default. */
-export const ASSISTANT_IDS = ["wizard", "nerdy", "emo", "rocker", "singer", "skater", "painter", "pirate", "karateka"] as const
+export const ASSISTANT_IDS = ["wizard", "nerdy", "emo", "rocker", "singer", "skater", "painter", "pirate", "karateka", "player"] as const
 export type AssistantId = (typeof ASSISTANT_IDS)[number]
 
 export interface AssistantPrefs {

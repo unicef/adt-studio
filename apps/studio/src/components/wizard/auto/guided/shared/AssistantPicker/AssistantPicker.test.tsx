@@ -61,7 +61,7 @@ describe("AssistantPicker", () => {
     render(<AssistantPicker />)
     fireEvent.click(surpriseMe())
     act(() => void vi.advanceTimersByTime(100))
-    fireEvent.click(screen.getByRole("radio", { name: "Karateka" }))
+    fireEvent.click(screen.getByRole("radio", { name: "Sensei" }))
     finish()
     expect(getAssistantPrefs().assistant).toBe("karateka")
   })

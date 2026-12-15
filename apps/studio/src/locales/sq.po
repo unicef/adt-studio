@@ -2284,6 +2284,9 @@ msgstr "Një imazhi i mungon data-id."
 msgid "An input needs review."
 msgstr "Një e dhënë hyrëse ka nevojë për rishikim."
 
+msgid "An old master with a long white beard, a black gi and a wooden staff"
+msgstr "Një mjeshtër i moshuar me mjekër të gjatë të bardhë, gi të zi dhe shkop druri"
+
 msgid "An open-ended answer activity."
 msgstr "Një aktivitet me përgjigje të hapur."
 
@@ -2988,8 +2991,11 @@ msgstr "Duke krijuar një tufë të re HTML..."
 msgid "Bring in a project, a book part, or an ADT Web export."
 msgstr "Sillni një projekt, një pjesë libri ose një eksport ADT Web."
 
-msgid "Brown and gold, with a parrot and a peg leg"
-msgstr "Kafe dhe ari, me një papagall dhe një këmbë druri"
+#~ msgid "Brown and gold, with a parrot and a peg leg"
+#~ msgstr "Kafe dhe ari, me një papagall dhe një këmbë druri"
+
+msgid "Brown and gold, with an eye patch, a parrot and a peg leg"
+msgstr "Kafe dhe ari, me një fashë në sy, një papagall dhe një këmbë druri"
 
 msgid "Browse all Google Fonts…"
 msgstr "Shfleto të gjitha Google Fonts…"
@@ -3092,6 +3098,9 @@ msgstr "Kuti anësore"
 
 msgid "Calls"
 msgstr "Thirrje"
+
+msgid "Calm and wise"
+msgstr "I qetë dhe i urtë"
 
 msgid "Can I change it later?"
 msgstr "A mund ta ndryshoj më vonë?"
@@ -4075,6 +4084,9 @@ msgstr "Kopjo lidhjen për ta dërguar"
 
 msgid "Coral reefs cover less than 1% of the ocean floor, yet they support roughly 25% of all marine species. Often called the 'rainforests of the sea,' these underwater ecosystems are built by tiny animals called coral polyps."
 msgstr "Rifet koraliere mbulojnë më pak se 1% të dyshemesë së oqeanit, por mbështesin rreth 25% të të gjitha specieve detare. Shpesh të quajtura 'pyjet e shiut të detit', këto ekosisteme nënujore ndërtohen nga kafshë të vogla të quajtura polipe korali."
+
+msgid "Coral, in a sports wheelchair, with a navy jersey and a basketball"
+msgstr "Koral, në një karrige me rrota sportive, me një fanellë blu të errët dhe një top basketbolli"
 
 msgid "Core Pipeline"
 msgstr "Zinxhiri Kryesor"
@@ -5906,8 +5918,8 @@ msgstr "Rrjedhshmëria"
 msgid "FNDE-ready HTML5 package (.zip)"
 msgstr "Paketë HTML5 e gatshme për FNDE (.zip)"
 
-msgid "Focused and disciplined"
-msgstr "I përqendruar dhe i disiplinuar"
+#~ msgid "Focused and disciplined"
+#~ msgstr "I përqendruar dhe i disiplinuar"
 
 msgid "Folder actions"
 msgstr "Veprimet e dosjes"
@@ -6452,6 +6464,9 @@ msgstr "Përshëndetje! Jam ADT. Më jep një PDF dhe do t'i jap jetë."
 msgid "Help"
 msgstr "Ndihmë"
 
+msgid "Hey! ADT on the court. Pass me your PDF and let's score!"
+msgstr "Hej! ADT në fushë. Më jep PDF-në tënde dhe le të shënojmë!"
+
 msgid "Hey. I'm ADT. Got a PDF? I'm in."
 msgstr "Hej. Jam ADT. Ke një PDF? Jam brenda."
 
@@ -6550,6 +6565,9 @@ msgstr "Kryefaqja / Kapitulli 1"
 
 msgid "Home guide"
 msgstr "Udhëzuesi i shtëpisë"
+
+msgid "Hooper"
+msgstr "Basketbollist"
 
 msgid "Host from a repository you own"
 msgstr "Strehoni nga një depo që ju përket"
@@ -7309,8 +7327,8 @@ msgctxt "text align"
 msgid "Justify"
 msgstr "Justify"
 
-msgid "Karateka"
-msgstr "Karateist"
+#~ msgid "Karateka"
+#~ msgstr "Karateist"
 
 msgid "KB"
 msgstr "KB"
@@ -8572,8 +8590,8 @@ msgstr "nevojitet përditësim"
 msgid "Needs your attention"
 msgstr "Kërkon vëmendjen tuaj"
 
-msgid "Nerdy"
-msgstr "Studioz"
+#~ msgid "Nerdy"
+#~ msgstr "Studioz"
 
 msgid "Never"
 msgstr "Kurrë"
@@ -9815,8 +9833,8 @@ msgstr "PDF origjinal - {0}"
 msgid "os native system desktop banner background unfocused"
 msgstr "os vendas sistem desktop banderolë sfond pa fokus"
 
-msgid "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
-msgstr "Osu! ADT këtu. Më trego PDF-në tënde dhe e marrim një lëvizje në një kohë."
+#~ msgid "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
+#~ msgstr "Osu! ADT këtu. Më trego PDF-në tënde dhe e marrim një lëvizje në një kohë."
 
 msgid "Other"
 msgstr "Tjetër"
@@ -10310,8 +10328,8 @@ msgstr "Pamja paraprake e faqes PDF {pageLabel}"
 msgid "PDF page {pageNumber} preview"
 msgstr "Pamja paraprake e faqes {pageNumber} të PDF-së"
 
-msgid "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
-msgstr "Gri perle, me një kimono të zezë me buzë të kuqe, rrip të zi dhe shirit të bardhë në kokë"
+#~ msgid "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
+#~ msgstr "Gri perle, me një kimono të zezë me buzë të kuqe, rrip të zi dhe shirit të bardhë në kokë"
 
 msgid "Pencil Sketch"
 msgstr "Skicë me Laps"
@@ -12238,6 +12256,9 @@ msgstr "Libra shkencash dhe gjeografie, atlase, manuale."
 msgid "Scientific papers and journals"
 msgstr "Punime shkencore dhe revista"
 
+msgid "Scientist"
+msgstr "Shkencëtar"
+
 msgid "Score 84%"
 msgstr "Rezultat 84%"
 
@@ -12656,6 +12677,9 @@ msgstr "Duke e dërguar në llogarinë tuaj Cloudflare"
 
 msgid "Sends a fresh copy to the same link and code"
 msgstr "Dërgon një kopje të re në të njëjtën lidhje dhe kod"
+
+msgid "Sensei"
+msgstr "Sensei"
 
 #. placeholder {0}: si + 1
 msgid "Sentence {0}"
@@ -13394,6 +13418,9 @@ msgstr "ndaj këtë seksion"
 
 msgid "Splits"
 msgstr "Ndarjet"
+
+msgid "Sporty and unstoppable"
+msgstr "Sportiv dhe i pandalshëm"
 
 msgid "Spot gone"
 msgstr "Vendi mungon"
@@ -16191,6 +16218,9 @@ msgstr "Mirë se vini në ADT Studio"
 
 msgid "Welcome to the ADT Studio beta"
 msgstr "Mirë se vini në beta-n e ADT Studio"
+
+msgid "Welcome. I'm ADT. Bring me your PDF and we'll take it one step at a time."
+msgstr "Mirë se vini. Unë jam ADT. Më sill PDF-në tënde dhe do ta bëjmë hap pas hapi."
 
 msgid "What a reader sees"
 msgstr "Çfarë sheh një lexues"

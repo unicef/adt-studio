@@ -2283,6 +2283,9 @@ msgstr "Зображення не має data-id."
 msgid "An input needs review."
 msgstr "Вхідні дані потребують перевірки."
 
+msgid "An old master with a long white beard, a black gi and a wooden staff"
+msgstr "Старий майстер із довгою білою бородою, у чорному гі та з дерев'яним посохом"
+
 msgid "An open-ended answer activity."
 msgstr "Завдання з відкритою відповіддю."
 
@@ -2987,8 +2990,11 @@ msgstr "Заварюємо свіжу порцію HTML..."
 msgid "Bring in a project, a book part, or an ADT Web export."
 msgstr "Імпортуйте проєкт, частину книги або експорт ADT Web."
 
-msgid "Brown and gold, with a parrot and a peg leg"
-msgstr "Коричневий із золотом, з папугою та дерев'яною ногою"
+#~ msgid "Brown and gold, with a parrot and a peg leg"
+#~ msgstr "Коричневий із золотом, з папугою та дерев'яною ногою"
+
+msgid "Brown and gold, with an eye patch, a parrot and a peg leg"
+msgstr "Коричневий із золотом, з пов'язкою на оці, папугою та дерев'яною ногою"
 
 msgid "Browse all Google Fonts…"
 msgstr "Переглянути всі Google Fonts…"
@@ -3091,6 +3097,9 @@ msgstr "Врізка"
 
 msgid "Calls"
 msgstr "Виклики"
+
+msgid "Calm and wise"
+msgstr "Спокійний і мудрий"
 
 msgid "Can I change it later?"
 msgstr "Чи можна змінити це пізніше?"
@@ -4074,6 +4083,9 @@ msgstr "Копіювати посилання для надсилання"
 
 msgid "Coral reefs cover less than 1% of the ocean floor, yet they support roughly 25% of all marine species. Often called the 'rainforests of the sea,' these underwater ecosystems are built by tiny animals called coral polyps."
 msgstr "Коралові рифи займають менш ніж 1% океанського дна, проте дають життя приблизно 25% усіх морських видів. Ці підводні екосистеми, які часто називають «тропічними лісами моря», будують крихітні тварини — коралові поліпи."
+
+msgid "Coral, in a sports wheelchair, with a navy jersey and a basketball"
+msgstr "Кораловий, у спортивному візку, у темно-синій майці та з баскетбольним м'ячем"
 
 msgid "Core Pipeline"
 msgstr "Основний конвеєр"
@@ -5905,8 +5917,8 @@ msgstr "Природність"
 msgid "FNDE-ready HTML5 package (.zip)"
 msgstr "Пакет HTML5 для FNDE (.zip)"
 
-msgid "Focused and disciplined"
-msgstr "Зосереджений і дисциплінований"
+#~ msgid "Focused and disciplined"
+#~ msgstr "Зосереджений і дисциплінований"
 
 msgid "Folder actions"
 msgstr "Дії з папкою"
@@ -6451,6 +6463,9 @@ msgstr "Привіт! Я ADT. Дайте мені PDF, і я оживлю йог
 msgid "Help"
 msgstr "Довідка"
 
+msgid "Hey! ADT on the court. Pass me your PDF and let's score!"
+msgstr "Привіт! ADT на майданчику. Передай мені свій PDF, і заб'ємо!"
+
 msgid "Hey. I'm ADT. Got a PDF? I'm in."
 msgstr "Гей. Я ADT. Маєте PDF? Я в ділі."
 
@@ -6549,6 +6564,9 @@ msgstr "Головна / Розділ 1"
 
 msgid "Home guide"
 msgstr "Посібник: головний екран"
+
+msgid "Hooper"
+msgstr "Баскетболіст"
 
 msgid "Host from a repository you own"
 msgstr "З вашого власного репозиторію"
@@ -7308,8 +7326,8 @@ msgctxt "text align"
 msgid "Justify"
 msgstr "Вирівняти за шириною"
 
-msgid "Karateka"
-msgstr "Каратист"
+#~ msgid "Karateka"
+#~ msgstr "Каратист"
 
 msgid "KB"
 msgstr "КБ"
@@ -8571,8 +8589,8 @@ msgstr "потребує оновлення"
 msgid "Needs your attention"
 msgstr "Потребує вашої уваги"
 
-msgid "Nerdy"
-msgstr "Ботан"
+#~ msgid "Nerdy"
+#~ msgstr "Ботан"
 
 msgid "Never"
 msgstr "Безстроково"
@@ -9814,8 +9832,8 @@ msgstr "Оригінальний PDF — {0}"
 msgid "os native system desktop banner background unfocused"
 msgstr "ос системні сповіщення робочий стіл банер фон неактивне вікно"
 
-msgid "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
-msgstr "Осу! Це ADT. Покажіть свій PDF, і пройдемо його рух за рухом."
+#~ msgid "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
+#~ msgstr "Осу! Це ADT. Покажіть свій PDF, і пройдемо його рух за рухом."
 
 msgid "Other"
 msgstr "Інше"
@@ -10309,8 +10327,8 @@ msgstr "Перегляд сторінки {pageLabel} з PDF"
 msgid "PDF page {pageNumber} preview"
 msgstr "Перегляд сторінки {pageNumber} з PDF"
 
-msgid "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
-msgstr "Перламутрово-сірий, у чорному кімоно з червоним кантом, з чорним поясом і білою пов'язкою на голові"
+#~ msgid "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
+#~ msgstr "Перламутрово-сірий, у чорному кімоно з червоним кантом, з чорним поясом і білою пов'язкою на голові"
 
 msgid "Pencil Sketch"
 msgstr "Ескіз олівцем"
@@ -12237,6 +12255,9 @@ msgstr "Книги з природничих наук і географії, а�
 msgid "Scientific papers and journals"
 msgstr "Наукові статті та журнали"
 
+msgid "Scientist"
+msgstr "Науковець"
+
 msgid "Score 84%"
 msgstr "Результат 84%"
 
@@ -12655,6 +12676,9 @@ msgstr "Надсилання до вашого облікового запису
 
 msgid "Sends a fresh copy to the same link and code"
 msgstr "Надсилає нову копію за тим самим посиланням і з тим самим кодом"
+
+msgid "Sensei"
+msgstr "Сенсей"
 
 #. placeholder {0}: si + 1
 msgid "Sentence {0}"
@@ -13393,6 +13417,9 @@ msgstr "розділити цю секцію"
 
 msgid "Splits"
 msgstr "Розділені"
+
+msgid "Sporty and unstoppable"
+msgstr "Спортивний і нестримний"
 
 msgid "Spot gone"
 msgstr "Місце зникло"
@@ -16190,6 +16217,9 @@ msgstr "Вітаємо в ADT Studio"
 
 msgid "Welcome to the ADT Studio beta"
 msgstr "Вітаємо в бета-версії ADT Studio"
+
+msgid "Welcome. I'm ADT. Bring me your PDF and we'll take it one step at a time."
+msgstr "Вітаю. Я ADT. Принеси мені свій PDF, і ми пройдемо його крок за кроком."
 
 msgid "What a reader sees"
 msgstr "Що бачить читач"

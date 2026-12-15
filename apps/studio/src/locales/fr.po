@@ -2284,6 +2284,9 @@ msgstr "Il manque le data-id d’une image."
 msgid "An input needs review."
 msgstr "Une donnée d’entrée doit être vérifiée."
 
+msgid "An old master with a long white beard, a black gi and a wooden staff"
+msgstr "Un vieux maître avec une longue barbe blanche, un gi noir et un bâton en bois"
+
 msgid "An open-ended answer activity."
 msgstr "Une activité à réponse ouverte."
 
@@ -2988,8 +2991,11 @@ msgstr "Préparation d'un nouveau lot de HTML..."
 msgid "Bring in a project, a book part, or an ADT Web export."
 msgstr "Importez un projet, une partie de livre ou un export ADT Web."
 
-msgid "Brown and gold, with a parrot and a peg leg"
-msgstr "Marron et doré, avec un perroquet et une jambe de bois"
+#~ msgid "Brown and gold, with a parrot and a peg leg"
+#~ msgstr "Marron et doré, avec un perroquet et une jambe de bois"
+
+msgid "Brown and gold, with an eye patch, a parrot and a peg leg"
+msgstr "Brun et or, avec un bandeau sur l'œil, un perroquet et une jambe de bois"
 
 msgid "Browse all Google Fonts…"
 msgstr "Parcourir toutes les Google Fonts…"
@@ -3092,6 +3098,9 @@ msgstr "Encadré"
 
 msgid "Calls"
 msgstr "Appels"
+
+msgid "Calm and wise"
+msgstr "Calme et sage"
 
 msgid "Can I change it later?"
 msgstr "Puis-je la changer plus tard ?"
@@ -4075,6 +4084,9 @@ msgstr "Copier le lien à envoyer"
 
 msgid "Coral reefs cover less than 1% of the ocean floor, yet they support roughly 25% of all marine species. Often called the 'rainforests of the sea,' these underwater ecosystems are built by tiny animals called coral polyps."
 msgstr "Les récifs coralliens couvrent moins de 1 % du fond océanique, mais ils abritent environ 25 % de toutes les espèces marines. Souvent appelés les « forêts tropicales de la mer », ces écosystèmes sous-marins sont construits par de minuscules animaux appelés polypes coralliens."
+
+msgid "Coral, in a sports wheelchair, with a navy jersey and a basketball"
+msgstr "Corail, dans un fauteuil roulant de sport, avec un maillot bleu marine et un ballon de basket"
 
 msgid "Core Pipeline"
 msgstr "Pipeline principal"
@@ -5906,8 +5918,8 @@ msgstr "Fluidité"
 msgid "FNDE-ready HTML5 package (.zip)"
 msgstr "Paquet HTML5 prêt pour le FNDE (.zip)"
 
-msgid "Focused and disciplined"
-msgstr "Concentré et discipliné"
+#~ msgid "Focused and disciplined"
+#~ msgstr "Concentré et discipliné"
 
 msgid "Folder actions"
 msgstr "Actions du dossier"
@@ -6452,6 +6464,9 @@ msgstr "Bonjour ! Je suis ADT. Donne-moi un PDF et je lui donnerai vie."
 msgid "Help"
 msgstr "Aide"
 
+msgid "Hey! ADT on the court. Pass me your PDF and let's score!"
+msgstr "Salut ! ADT sur le terrain. Passe-moi ton PDF et on va marquer !"
+
 msgid "Hey. I'm ADT. Got a PDF? I'm in."
 msgstr "Salut. Je suis ADT. Un PDF ? Je suis partant."
 
@@ -6550,6 +6565,9 @@ msgstr "Accueil / Chapitre 1"
 
 msgid "Home guide"
 msgstr "Guide d'accueil"
+
+msgid "Hooper"
+msgstr "Basketteur"
 
 msgid "Host from a repository you own"
 msgstr "Hébergez depuis un dépôt qui vous appartient"
@@ -7309,8 +7327,8 @@ msgctxt "text align"
 msgid "Justify"
 msgstr "Justifier"
 
-msgid "Karateka"
-msgstr "Karatéka"
+#~ msgid "Karateka"
+#~ msgstr "Karatéka"
 
 msgid "KB"
 msgstr "KB"
@@ -8572,8 +8590,8 @@ msgstr "à mettre à jour"
 msgid "Needs your attention"
 msgstr "Requiert votre attention"
 
-msgid "Nerdy"
-msgstr "Intello"
+#~ msgid "Nerdy"
+#~ msgstr "Intello"
 
 msgid "Never"
 msgstr "Jamais"
@@ -9815,8 +9833,8 @@ msgstr "PDF d'origine - {0}"
 msgid "os native system desktop banner background unfocused"
 msgstr "os natif système bureau bannière arrière-plan hors focus"
 
-msgid "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
-msgstr "Osu ! Ici ADT. Montre-moi ton PDF et on avance un mouvement à la fois."
+#~ msgid "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
+#~ msgstr "Osu ! Ici ADT. Montre-moi ton PDF et on avance un mouvement à la fois."
 
 msgid "Other"
 msgstr "Autre"
@@ -10310,8 +10328,8 @@ msgstr "Aperçu de la page PDF {pageLabel}"
 msgid "PDF page {pageNumber} preview"
 msgstr "Aperçu de la page {pageNumber} du PDF"
 
-msgid "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
-msgstr "Gris perle, avec un kimono noir bordé de rouge, une ceinture noire et un bandeau blanc"
+#~ msgid "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
+#~ msgstr "Gris perle, avec un kimono noir bordé de rouge, une ceinture noire et un bandeau blanc"
 
 msgid "Pencil Sketch"
 msgstr "Croquis au crayon"
@@ -12238,6 +12256,9 @@ msgstr "Livres de sciences et de géographie, atlas, manuels."
 msgid "Scientific papers and journals"
 msgstr "Articles scientifiques et revues"
 
+msgid "Scientist"
+msgstr "Scientifique"
+
 msgid "Score 84%"
 msgstr "Score 84%"
 
@@ -12656,6 +12677,9 @@ msgstr "Envoi à votre compte Cloudflare"
 
 msgid "Sends a fresh copy to the same link and code"
 msgstr "Envoie une nouvelle copie au même lien et au même code"
+
+msgid "Sensei"
+msgstr "Sensei"
 
 #. placeholder {0}: si + 1
 msgid "Sentence {0}"
@@ -13394,6 +13418,9 @@ msgstr "diviser cette section"
 
 msgid "Splits"
 msgstr "Divisions"
+
+msgid "Sporty and unstoppable"
+msgstr "Sportif et inarrêtable"
 
 msgid "Spot gone"
 msgstr "Endroit disparu"
@@ -16191,6 +16218,9 @@ msgstr "Bienvenue sur ADT Studio"
 
 msgid "Welcome to the ADT Studio beta"
 msgstr "Bienvenue dans la bêta d'ADT Studio"
+
+msgid "Welcome. I'm ADT. Bring me your PDF and we'll take it one step at a time."
+msgstr "Bienvenue. Je suis ADT. Apporte-moi ton PDF et nous avancerons pas à pas."
 
 msgid "What a reader sees"
 msgstr "Ce que voit un lecteur"

@@ -278,7 +278,7 @@ export function AssistantPicker({
             <Trans>Surprise me</Trans>
           </button>
         </div>
-        <div ref={gridRef} role="radiogroup" aria-labelledby={labelId ?? `${group}-label`} aria-describedby={labelId ? `${group}-label` : undefined} className="relative grid min-h-0 flex-1 grid-cols-3 grid-rows-3 gap-3">
+        <div ref={gridRef} role="radiogroup" aria-labelledby={labelId ?? `${group}-label`} aria-describedby={labelId ? `${group}-label` : undefined} className="relative grid min-h-0 flex-1 grid-cols-5 grid-rows-2 gap-3">
           {ASSISTANT_IDS.map((id) => {
             const on = current === id
             return (

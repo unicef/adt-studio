@@ -2282,6 +2282,9 @@ msgstr "An image is missing its data-id."
 msgid "An input needs review."
 msgstr "An input needs review."
 
+msgid "An old master with a long white beard, a black gi and a wooden staff"
+msgstr "An old master with a long white beard, a black gi and a wooden staff"
+
 msgid "An open-ended answer activity."
 msgstr "An open-ended answer activity."
 
@@ -2986,8 +2989,11 @@ msgstr "Brewing a fresh batch of HTML..."
 msgid "Bring in a project, a book part, or an ADT Web export."
 msgstr "Bring in a project, a book part, or an ADT Web export."
 
-msgid "Brown and gold, with a parrot and a peg leg"
-msgstr "Brown and gold, with a parrot and a peg leg"
+#~ msgid "Brown and gold, with a parrot and a peg leg"
+#~ msgstr "Brown and gold, with a parrot and a peg leg"
+
+msgid "Brown and gold, with an eye patch, a parrot and a peg leg"
+msgstr "Brown and gold, with an eye patch, a parrot and a peg leg"
 
 msgid "Browse all Google Fonts…"
 msgstr "Browse all Google Fonts…"
@@ -3090,6 +3096,9 @@ msgstr "Callout"
 
 msgid "Calls"
 msgstr "Calls"
+
+msgid "Calm and wise"
+msgstr "Calm and wise"
 
 msgid "Can I change it later?"
 msgstr "Can I change it later?"
@@ -4073,6 +4082,9 @@ msgstr "Copy the link to send"
 
 msgid "Coral reefs cover less than 1% of the ocean floor, yet they support roughly 25% of all marine species. Often called the 'rainforests of the sea,' these underwater ecosystems are built by tiny animals called coral polyps."
 msgstr "Coral reefs cover less than 1% of the ocean floor, yet they support roughly 25% of all marine species. Often called the 'rainforests of the sea,' these underwater ecosystems are built by tiny animals called coral polyps."
+
+msgid "Coral, in a sports wheelchair, with a navy jersey and a basketball"
+msgstr "Coral, in a sports wheelchair, with a navy jersey and a basketball"
 
 msgid "Core Pipeline"
 msgstr "Core Pipeline"
@@ -5904,8 +5916,8 @@ msgstr "Fluency"
 msgid "FNDE-ready HTML5 package (.zip)"
 msgstr "FNDE-ready HTML5 package (.zip)"
 
-msgid "Focused and disciplined"
-msgstr "Focused and disciplined"
+#~ msgid "Focused and disciplined"
+#~ msgstr "Focused and disciplined"
 
 msgid "Folder actions"
 msgstr "Folder actions"
@@ -6450,6 +6462,9 @@ msgstr "Hello! I'm ADT. Hand me a PDF and I'll bring it to life."
 msgid "Help"
 msgstr "Help"
 
+msgid "Hey! ADT on the court. Pass me your PDF and let's score!"
+msgstr "Hey! ADT on the court. Pass me your PDF and let's score!"
+
 msgid "Hey. I'm ADT. Got a PDF? I'm in."
 msgstr "Hey. I'm ADT. Got a PDF? I'm in."
 
@@ -6548,6 +6563,9 @@ msgstr "Home / Chapter 1"
 
 msgid "Home guide"
 msgstr "Home guide"
+
+msgid "Hooper"
+msgstr "Hooper"
 
 msgid "Host from a repository you own"
 msgstr "Host from a repository you own"
@@ -7307,8 +7325,8 @@ msgctxt "text align"
 msgid "Justify"
 msgstr "Justify"
 
-msgid "Karateka"
-msgstr "Karateka"
+#~ msgid "Karateka"
+#~ msgstr "Karateka"
 
 msgid "KB"
 msgstr "KB"
@@ -8570,8 +8588,8 @@ msgstr "needs update"
 msgid "Needs your attention"
 msgstr "Needs your attention"
 
-msgid "Nerdy"
-msgstr "Nerdy"
+#~ msgid "Nerdy"
+#~ msgstr "Nerdy"
 
 msgid "Never"
 msgstr "Never"
@@ -9813,8 +9831,8 @@ msgstr "Original PDF - {0}"
 msgid "os native system desktop banner background unfocused"
 msgstr "os native system desktop banner background unfocused"
 
-msgid "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
-msgstr "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
+#~ msgid "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
+#~ msgstr "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
 
 msgid "Other"
 msgstr "Other"
@@ -10308,8 +10326,8 @@ msgstr "PDF page {pageLabel} preview"
 msgid "PDF page {pageNumber} preview"
 msgstr "PDF page {pageNumber} preview"
 
-msgid "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
-msgstr "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
+#~ msgid "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
+#~ msgstr "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
 
 msgid "Pencil Sketch"
 msgstr "Pencil Sketch"
@@ -12236,6 +12254,9 @@ msgstr "Science and geography books, atlases, manuals."
 msgid "Scientific papers and journals"
 msgstr "Scientific papers and journals"
 
+msgid "Scientist"
+msgstr "Scientist"
+
 msgid "Score 84%"
 msgstr "Score 84%"
 
@@ -12654,6 +12675,9 @@ msgstr "Sending it to your Cloudflare account"
 
 msgid "Sends a fresh copy to the same link and code"
 msgstr "Sends a fresh copy to the same link and code"
+
+msgid "Sensei"
+msgstr "Sensei"
 
 #. placeholder {0}: si + 1
 msgid "Sentence {0}"
@@ -13392,6 +13416,9 @@ msgstr "split this section"
 
 msgid "Splits"
 msgstr "Splits"
+
+msgid "Sporty and unstoppable"
+msgstr "Sporty and unstoppable"
 
 msgid "Spot gone"
 msgstr "Spot gone"
@@ -16189,6 +16216,9 @@ msgstr "Welcome to ADT Studio"
 
 msgid "Welcome to the ADT Studio beta"
 msgstr "Welcome to the ADT Studio beta"
+
+msgid "Welcome. I'm ADT. Bring me your PDF and we'll take it one step at a time."
+msgstr "Welcome. I'm ADT. Bring me your PDF and we'll take it one step at a time."
 
 msgid "What a reader sees"
 msgstr "What a reader sees"

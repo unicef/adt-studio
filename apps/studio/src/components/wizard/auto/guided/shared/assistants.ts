@@ -42,7 +42,7 @@ export const CHARACTERS: Record<AssistantId, Character> = {
     scan: { particles: "sparks", color: "var(--brand-400)", darkColor: "var(--brand-700)", glint: "#f5b83d", tipY: 0.641 },
   },
   nerdy: {
-    label: msg`Nerdy`,
+    label: msg`Scientist`,
     look: msg`Green, with round glasses and a test tube`,
     vibe: msg`Curious, loves the details`,
     accent: "#7dffa0",
@@ -91,19 +91,27 @@ export const CHARACTERS: Record<AssistantId, Character> = {
   },
   pirate: {
     label: msg`Pirate`,
-    look: msg`Brown and gold, with a parrot and a peg leg`,
+    look: msg`Brown and gold, with an eye patch, a parrot and a peg leg`,
     vibe: msg`Bold treasure hunter`,
     accent: "#ffc45c",
     greeting: msg`Ahoy! ADT at yer service. Got a PDF? Let's find the treasure.`,
     scan: { particles: "sparks", color: "#d9a43a", darkColor: "#e8b84f", glint: "#f5b83d", tipY: 0.724 },
   },
   karateka: {
-    label: msg`Karateka`,
-    look: msg`Pearl grey, with a black gi trimmed in red, a black belt and a white headband`,
-    vibe: msg`Focused and disciplined`,
+    label: msg`Sensei`,
+    look: msg`An old master with a long white beard, a black gi and a wooden staff`,
+    vibe: msg`Calm and wise`,
     accent: "#7d8492",
-    greeting: msg`Osu! ADT here. Show me your PDF and we'll take it one move at a time.`,
+    greeting: msg`Welcome. I'm ADT. Bring me your PDF and we'll take it one step at a time.`,
     scan: { particles: "sparks", color: "#d93644", darkColor: "#ff5c66", glint: "#f5c542", tipY: 0.662 },
+  },
+  player: {
+    label: msg`Hooper`,
+    look: msg`Coral, in a sports wheelchair, with a navy jersey and a basketball`,
+    vibe: msg`Sporty and unstoppable`,
+    accent: "#ff7a6b",
+    greeting: msg`Hey! ADT on the court. Pass me your PDF and let's score!`,
+    scan: { particles: "sparks", color: "#f2665a", darkColor: "#ff8a7d", glint: "#f5a623", tipY: 0.491 },
   },
 }
 

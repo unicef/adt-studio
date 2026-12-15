@@ -2282,6 +2282,9 @@ msgstr "Falta o data-id de uma imagem."
 msgid "An input needs review."
 msgstr "Uma entrada precisa de revisão."
 
+msgid "An old master with a long white beard, a black gi and a wooden staff"
+msgstr "Um velho mestre com uma longa barba branca, um gi preto e um cajado de madeira"
+
 msgid "An open-ended answer activity."
 msgstr "Uma atividade de resposta aberta."
 
@@ -2986,8 +2989,11 @@ msgstr "Preparando uma nova leva de HTML..."
 msgid "Bring in a project, a book part, or an ADT Web export."
 msgstr "Importe um projeto, uma parte de livro ou uma exportação ADT Web."
 
-msgid "Brown and gold, with a parrot and a peg leg"
-msgstr "Marrom e dourado, com um papagaio e uma perna de pau"
+#~ msgid "Brown and gold, with a parrot and a peg leg"
+#~ msgstr "Marrom e dourado, com um papagaio e uma perna de pau"
+
+msgid "Brown and gold, with an eye patch, a parrot and a peg leg"
+msgstr "Marrom e dourado, com tapa-olho, um papagaio e uma perna de pau"
 
 msgid "Browse all Google Fonts…"
 msgstr "Explorar todas as Google Fonts…"
@@ -3090,6 +3096,9 @@ msgstr "Caixa de destaque"
 
 msgid "Calls"
 msgstr "Chamadas"
+
+msgid "Calm and wise"
+msgstr "Calmo e sábio"
 
 msgid "Can I change it later?"
 msgstr "Posso mudar depois?"
@@ -4073,6 +4082,9 @@ msgstr "Copiar o link para enviar"
 
 msgid "Coral reefs cover less than 1% of the ocean floor, yet they support roughly 25% of all marine species. Often called the 'rainforests of the sea,' these underwater ecosystems are built by tiny animals called coral polyps."
 msgstr "Os recifes de coral cobrem menos de 1% do fundo do oceano, mas sustentam cerca de 25% de todas as espécies marinhas. Frequentemente chamados de 'florestas tropicais do mar', esses ecossistemas subaquáticos são construídos por pequenos animais chamados pólipos de coral."
+
+msgid "Coral, in a sports wheelchair, with a navy jersey and a basketball"
+msgstr "Coral, numa cadeira de rodas esportiva, com uma camisa azul-marinho e uma bola de basquete"
 
 msgid "Core Pipeline"
 msgstr "Pipeline principal"
@@ -5904,8 +5916,8 @@ msgstr "Fluência"
 msgid "FNDE-ready HTML5 package (.zip)"
 msgstr "Pacote HTML5 pronto para o FNDE (.zip)"
 
-msgid "Focused and disciplined"
-msgstr "Focado e disciplinado"
+#~ msgid "Focused and disciplined"
+#~ msgstr "Focado e disciplinado"
 
 msgid "Folder actions"
 msgstr "Ações da pasta"
@@ -6450,6 +6462,9 @@ msgstr "Olá! Eu sou o ADT. Me dê um PDF e eu dou vida a ele."
 msgid "Help"
 msgstr "Ajuda"
 
+msgid "Hey! ADT on the court. Pass me your PDF and let's score!"
+msgstr "Oi! ADT na quadra. Me passa seu PDF e vamos marcar ponto!"
+
 msgid "Hey. I'm ADT. Got a PDF? I'm in."
 msgstr "E aí. Eu sou o ADT. Tem um PDF? Tô dentro."
 
@@ -6548,6 +6563,9 @@ msgstr "Início / Capítulo 1"
 
 msgid "Home guide"
 msgstr "Guia da tela inicial"
+
+msgid "Hooper"
+msgstr "Cestinha"
 
 msgid "Host from a repository you own"
 msgstr "Hospede a partir de um repositório seu"
@@ -7307,8 +7325,8 @@ msgctxt "text align"
 msgid "Justify"
 msgstr "Justificar"
 
-msgid "Karateka"
-msgstr "Karateca"
+#~ msgid "Karateka"
+#~ msgstr "Karateca"
 
 msgid "KB"
 msgstr "KB"
@@ -8570,8 +8588,8 @@ msgstr "precisa de atualização"
 msgid "Needs your attention"
 msgstr "Precisa da sua atenção"
 
-msgid "Nerdy"
-msgstr "Nerd"
+#~ msgid "Nerdy"
+#~ msgstr "Nerd"
 
 msgid "Never"
 msgstr "Nunca"
@@ -9813,8 +9831,8 @@ msgstr "PDF original - {0}"
 msgid "os native system desktop banner background unfocused"
 msgstr "so nativo sistema desktop banner segundo plano sem foco"
 
-msgid "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
-msgstr "Osu! Aqui é o ADT. Me mostre seu PDF e a gente vai um golpe de cada vez."
+#~ msgid "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
+#~ msgstr "Osu! Aqui é o ADT. Me mostre seu PDF e a gente vai um golpe de cada vez."
 
 msgid "Other"
 msgstr "Outro"
@@ -10308,8 +10326,8 @@ msgstr "Prévia da página {pageLabel} do PDF"
 msgid "PDF page {pageNumber} preview"
 msgstr "Prévia da página {pageNumber} do PDF"
 
-msgid "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
-msgstr "Cinza-pérola, com quimono preto com detalhes vermelhos, faixa preta e uma bandana branca"
+#~ msgid "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
+#~ msgstr "Cinza-pérola, com quimono preto com detalhes vermelhos, faixa preta e uma bandana branca"
 
 msgid "Pencil Sketch"
 msgstr "Desenho a lápis"
@@ -12236,6 +12254,9 @@ msgstr "Livros de ciências e geografia, atlas, manuais."
 msgid "Scientific papers and journals"
 msgstr "Artigos científicos e periódicos"
 
+msgid "Scientist"
+msgstr "Cientista"
+
 msgid "Score 84%"
 msgstr "Pontuação 84%"
 
@@ -12654,6 +12675,9 @@ msgstr "Enviando para sua conta Cloudflare"
 
 msgid "Sends a fresh copy to the same link and code"
 msgstr "Envia uma cópia nova para o mesmo link e código"
+
+msgid "Sensei"
+msgstr "Sensei"
 
 #. placeholder {0}: si + 1
 msgid "Sentence {0}"
@@ -13392,6 +13416,9 @@ msgstr "dividir esta seção"
 
 msgid "Splits"
 msgstr "Divisões"
+
+msgid "Sporty and unstoppable"
+msgstr "Esportivo e imparável"
 
 msgid "Spot gone"
 msgstr "Ponto sumiu"
@@ -16189,6 +16216,9 @@ msgstr "Boas-vindas ao ADT Studio"
 
 msgid "Welcome to the ADT Studio beta"
 msgstr "Boas-vindas à versão beta do ADT Studio"
+
+msgid "Welcome. I'm ADT. Bring me your PDF and we'll take it one step at a time."
+msgstr "Bem-vindo. Eu sou o ADT. Traga seu PDF e vamos fazer tudo passo a passo."
 
 msgid "What a reader sees"
 msgstr "O que um leitor vê"
