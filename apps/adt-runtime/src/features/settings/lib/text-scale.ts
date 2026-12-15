@@ -82,8 +82,6 @@ export interface TextScale {
   apply(size: TextSize): void
   /** Measure the whole page again: new content after a page turn, or a new viewport. */
   refresh(): void
-  /** Handle what changed on the page since the last pass, without waiting for the observer. */
-  flush(): void
   /** The chosen size. */
   readonly size: TextSize
   /** The size this page is drawn at: lower than `size` only when the page did not fit. */
@@ -403,7 +401,10 @@ export function createTextScale(
     fitStyle.setAttribute(STYLE_ATTR, "fit")
     fitStyle.textContent =
       `html[${TEXT_SIZE_ATTR}] #content { overflow-wrap: anywhere; } ` +
-      `html[${TEXT_SIZE_ATTR}] #content :where(fieldset, th, td) { min-width: 0; }`
+      `html[${TEXT_SIZE_ATTR}] #content :where(fieldset, th, td) { min-width: 0; } ` +
+      // The reader's own interface gets no fit step, only this: a long word
+      // of a label may break instead of pushing a panel wider than the screen.
+      `html[${TEXT_SIZE_ATTR}] :where(#interface-container, #nav-container) { overflow-wrap: anywhere; }`
     doc.head.append(fitStyle)
     pass(null)
     observer = new MutationObserver(onMutations)
@@ -466,9 +467,6 @@ export function createTextScale(
     },
     refresh() {
       if (active) pass(null)
-    },
-    flush() {
-      if (observer) onMutations(observer.takeRecords())
     },
     get size() {
       return chosen

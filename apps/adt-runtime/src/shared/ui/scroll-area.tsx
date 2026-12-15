@@ -43,7 +43,10 @@ export function ScrollArea({
           viewportClassName,
         )}
       >
-        <BaseScrollArea.Content>{children}</BaseScrollArea.Content>
+        {/* Base UI lets the content be as wide as its longest line. With a text
+            size above 100 % (SPEC-0028) that line is longer than a phone, so the
+            content keeps the panel's width and its text wraps instead. */}
+        <BaseScrollArea.Content className="[[data-text-size]_&]:min-w-0!">{children}</BaseScrollArea.Content>
       </BaseScrollArea.Viewport>
       <ScrollAreaBar orientation="vertical" keepMounted={keepBarsMounted} />
       <ScrollAreaBar orientation="horizontal" keepMounted={keepBarsMounted} />

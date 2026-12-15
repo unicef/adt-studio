@@ -15,7 +15,6 @@ function watchedScale() {
       size = next
     }),
     refresh: vi.fn(),
-    flush: vi.fn(),
     get size() {
       return size
     },
