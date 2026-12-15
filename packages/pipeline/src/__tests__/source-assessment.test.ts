@@ -519,6 +519,7 @@ describe("assessSource: figure-geometry rules", () => {
     // The overlay is painted after the body: it shows.
     expect(stacked({}, opaque, 3)).toMatchObject(warning)
     // The body lets what is under it show through.
+    expect(stacked({ clipped: true })).toMatchObject(warning)
     expect(stacked({ opacity: 0.5 })).toMatchObject(warning)
     expect(stacked({ blendMode: "multiply" })).toMatchObject(warning)
     expect(stacked({}, { ...SIGNALS, rasters: [rasterSignal(BODY, { softMask: true }), rasterSignal(OVERLAY)] })).toMatchObject(warning)
