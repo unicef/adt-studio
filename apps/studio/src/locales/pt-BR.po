@@ -2554,8 +2554,8 @@ msgstr "Evidências da atribuição"
 msgid "Assistant model saved"
 msgstr "Modelo do assistente salvo"
 
-msgid "assistant personality character classic nerdy scientist emo rocker pop singer skater painter pirate karateka karate sensei hooper basketball wheelchair add book"
-msgstr "assistente personalidade personagem clássico nerd cientista emo roqueiro cantora pop skatista pintor pirata karateca caratê sensei mestre cestinha basquete cadeira de rodas adicionar livro"
+msgid "assistant personality character classic nerdy scientist emo rocker pop singer painter pirate karateka karate sensei hooper basketball wheelchair add book"
+msgstr "assistente personalidade personagem clássico nerd cientista emo roqueiro cantora pop pintor pirata karateca caratê sensei mestre cestinha basquete cadeira de rodas adicionar livro"
 
 msgid "at least {storage}"
 msgstr "pelo menos {storage}"
@@ -2988,9 +2988,6 @@ msgstr "Preparando uma nova leva de HTML..."
 
 msgid "Bring in a project, a book part, or an ADT Web export."
 msgstr "Importe um projeto, uma parte de livro ou uma exportação ADT Web."
-
-#~ msgid "Brown and gold, with a parrot and a peg leg"
-#~ msgstr "Marrom e dourado, com um papagaio e uma perna de pau"
 
 msgid "Brown and gold, with an eye patch, a parrot and a peg leg"
 msgstr "Marrom e dourado, com tapa-olho, um papagaio e uma perna de pau"
@@ -5916,9 +5913,6 @@ msgstr "Fluência"
 msgid "FNDE-ready HTML5 package (.zip)"
 msgstr "Pacote HTML5 pronto para o FNDE (.zip)"
 
-#~ msgid "Focused and disciplined"
-#~ msgstr "Focado e disciplinado"
-
 msgid "Folder actions"
 msgstr "Ações da pasta"
 
@@ -7325,9 +7319,6 @@ msgctxt "text align"
 msgid "Justify"
 msgstr "Justificar"
 
-#~ msgid "Karateka"
-#~ msgstr "Karateca"
-
 msgid "KB"
 msgstr "KB"
 
@@ -7468,9 +7459,6 @@ msgstr "numerada {printedLabel}"
 
 msgid "Labels point at parts of a picture."
 msgstr "Rótulos indicam partes de uma imagem."
-
-msgid "Laid-back and fearless"
-msgstr "Tranquilo e sem medo"
 
 msgid "Lang"
 msgstr "Idioma"
@@ -8587,9 +8575,6 @@ msgstr "precisa de atualização"
 
 msgid "Needs your attention"
 msgstr "Precisa da sua atenção"
-
-#~ msgid "Nerdy"
-#~ msgstr "Nerd"
 
 msgid "Never"
 msgstr "Nunca"
@@ -9831,9 +9816,6 @@ msgstr "PDF original - {0}"
 msgid "os native system desktop banner background unfocused"
 msgstr "so nativo sistema desktop banner segundo plano sem foco"
 
-#~ msgid "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
-#~ msgstr "Osu! Aqui é o ADT. Me mostre seu PDF e a gente vai um golpe de cada vez."
-
 msgid "Other"
 msgstr "Outro"
 
@@ -10326,9 +10308,6 @@ msgstr "Prévia da página {pageLabel} do PDF"
 msgid "PDF page {pageNumber} preview"
 msgstr "Prévia da página {pageNumber} do PDF"
 
-#~ msgid "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
-#~ msgstr "Cinza-pérola, com quimono preto com detalhes vermelhos, faixa preta e uma bandana branca"
-
 msgid "Pencil Sketch"
 msgstr "Desenho a lápis"
 
@@ -10370,9 +10349,6 @@ msgstr "Por palavra"
 
 msgid "Perfect for children's books, pairing large images with minimal text."
 msgstr "Perfeito para livros infantis, combinando imagens grandes com texto mínimo."
-
-msgid "Periwinkle, with a beanie and a skateboard"
-msgstr "Lavanda, com gorro e skate"
 
 #. placeholder {0}: String(page.pageNumber)
 msgid "pg {0}"
@@ -13104,9 +13080,6 @@ msgstr "Tamanho"
 
 msgid "Sizing"
 msgstr "Dimensionamento"
-
-msgid "Skater"
-msgstr "Skatista"
 
 msgid "Skip all failed pages"
 msgstr "Pular todas as páginas com erro"
@@ -16500,9 +16473,6 @@ msgstr "Sim, tudo bem"
 
 msgid "yesterday"
 msgstr "ontem"
-
-msgid "Yo, ADT here. Roll in a PDF and let's ride."
-msgstr "E aí, ADT aqui. Manda um PDF e bora."
 
 #. placeholder {0}: formatVersion(release.version)
 msgid "You are about to install {0}. Books or settings edited with a newer version may not work as expected. Back up your books before continuing."

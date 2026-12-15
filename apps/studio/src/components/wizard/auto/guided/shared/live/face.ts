@@ -126,7 +126,6 @@ export const LIVE: Record<AssistantId, LiveChar> = {
   emo: { lashes: true, hideEye: 1, eyes: EYES, front: true, hello: { top: 268, x: 417.9, y: 576.9, r: 4.2, eye: [16, 20.5], mouthDx: -6 } },
   rocker: { eyes: EYES, hello: { top: 201, x: 377.3, y: 502.2, r: 0.7, eye: [17.4, 21.4] } },
   singer: { eyes: EYES, hello: { top: 254, x: 407.2, y: 545.3, r: -6.4, eye: [16.5, 21.5] } },
-  skater: { eyes: EYES, hello: { top: 214, x: 416.1, y: 547.9, r: -8.7, eye: [16.5, 21.5] } },
   painter: { eyes: EYES, hello: { top: 247, x: 405.6, y: 527, r: 0.6, eye: [16.5, 21.5] } },
   pirate: { eyes: EYES, patch: -1, hello: { top: 214, x: 415.1, y: 528.0, r: -4, eye: [16.5, 21.5] } },
   player: { eyes: EYES, hello: { top: 143, x: 392.8, y: 399.3, r: 10.2, eye: [16.5, 21.5] } },

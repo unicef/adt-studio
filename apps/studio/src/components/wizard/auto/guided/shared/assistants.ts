@@ -73,14 +73,6 @@ export const CHARACTERS: Record<AssistantId, Character> = {
     greeting: msg`Hi, hi! It's ADT! Drop a PDF and let's make it a hit.`,
     scan: { particles: "notes", color: "#7cc3e8", darkColor: "#9fd6f2", glint: "#4aa3d6", tipY: 0.502 },
   },
-  skater: {
-    label: msg`Skater`,
-    look: msg`Periwinkle, with a beanie and a skateboard`,
-    vibe: msg`Laid-back and fearless`,
-    accent: "#a9a6ff",
-    greeting: msg`Yo, ADT here. Roll in a PDF and let's ride.`,
-    scan: { particles: "sparks", color: "#7f7cf0", darkColor: "#9d9bff", glint: "#f5c518", tipY: 0.488 },
-  },
   painter: {
     label: msg`Painter`,
     look: msg`Yellow, with a paint-splashed apron and a palette`,

@@ -2555,8 +2555,8 @@ msgstr "Дані про призначення"
 msgid "Assistant model saved"
 msgstr "Модель помічника збережено"
 
-msgid "assistant personality character classic nerdy scientist emo rocker pop singer skater painter pirate karateka karate sensei hooper basketball wheelchair add book"
-msgstr "помічник характер персонаж класичний ботан науковець емо рокер поп-співачка скейтер художник пірат каратист карате сенсей майстер баскетболіст баскетбол візок додати книгу"
+msgid "assistant personality character classic nerdy scientist emo rocker pop singer painter pirate karateka karate sensei hooper basketball wheelchair add book"
+msgstr "помічник характер персонаж класичний ботан науковець емо рокер поп-співачка художник пірат каратист карате сенсей майстер баскетболіст баскетбол візок додати книгу"
 
 msgid "at least {storage}"
 msgstr "щонайменше {storage}"
@@ -2989,9 +2989,6 @@ msgstr "Заварюємо свіжу порцію HTML..."
 
 msgid "Bring in a project, a book part, or an ADT Web export."
 msgstr "Імпортуйте проєкт, частину книги або експорт ADT Web."
-
-#~ msgid "Brown and gold, with a parrot and a peg leg"
-#~ msgstr "Коричневий із золотом, з папугою та дерев'яною ногою"
 
 msgid "Brown and gold, with an eye patch, a parrot and a peg leg"
 msgstr "Коричневий із золотом, з пов'язкою на оці, папугою та дерев'яною ногою"
@@ -5917,9 +5914,6 @@ msgstr "Природність"
 msgid "FNDE-ready HTML5 package (.zip)"
 msgstr "Пакет HTML5 для FNDE (.zip)"
 
-#~ msgid "Focused and disciplined"
-#~ msgstr "Зосереджений і дисциплінований"
-
 msgid "Folder actions"
 msgstr "Дії з папкою"
 
@@ -7326,9 +7320,6 @@ msgctxt "text align"
 msgid "Justify"
 msgstr "Вирівняти за шириною"
 
-#~ msgid "Karateka"
-#~ msgstr "Каратист"
-
 msgid "KB"
 msgstr "КБ"
 
@@ -7469,9 +7460,6 @@ msgstr "номер у книзі: {printedLabel}"
 
 msgid "Labels point at parts of a picture."
 msgstr "Підписи вказують на частини зображення."
-
-msgid "Laid-back and fearless"
-msgstr "Розслаблений і безстрашний"
 
 msgid "Lang"
 msgstr "Мова"
@@ -8588,9 +8576,6 @@ msgstr "потребує оновлення"
 
 msgid "Needs your attention"
 msgstr "Потребує вашої уваги"
-
-#~ msgid "Nerdy"
-#~ msgstr "Ботан"
 
 msgid "Never"
 msgstr "Безстроково"
@@ -9832,9 +9817,6 @@ msgstr "Оригінальний PDF — {0}"
 msgid "os native system desktop banner background unfocused"
 msgstr "ос системні сповіщення робочий стіл банер фон неактивне вікно"
 
-#~ msgid "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
-#~ msgstr "Осу! Це ADT. Покажіть свій PDF, і пройдемо його рух за рухом."
-
 msgid "Other"
 msgstr "Інше"
 
@@ -10327,9 +10309,6 @@ msgstr "Перегляд сторінки {pageLabel} з PDF"
 msgid "PDF page {pageNumber} preview"
 msgstr "Перегляд сторінки {pageNumber} з PDF"
 
-#~ msgid "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
-#~ msgstr "Перламутрово-сірий, у чорному кімоно з червоним кантом, з чорним поясом і білою пов'язкою на голові"
-
 msgid "Pencil Sketch"
 msgstr "Ескіз олівцем"
 
@@ -10371,9 +10350,6 @@ msgstr "За словами"
 
 msgid "Perfect for children's books, pairing large images with minimal text."
 msgstr "Чудово підходить для дитячих книжок: поєднує великі зображення з мінімумом тексту."
-
-msgid "Periwinkle, with a beanie and a skateboard"
-msgstr "Барвінково-бузковий, у шапці-біні та зі скейтбордом"
 
 #. placeholder {0}: String(page.pageNumber)
 msgid "pg {0}"
@@ -13105,9 +13081,6 @@ msgstr "Розмір"
 
 msgid "Sizing"
 msgstr "Розміри"
-
-msgid "Skater"
-msgstr "Скейтер"
 
 msgid "Skip all failed pages"
 msgstr "Пропустити всі сторінки з помилками"
@@ -16501,9 +16474,6 @@ msgstr "Так, це нормально"
 
 msgid "yesterday"
 msgstr "вчора"
-
-msgid "Yo, ADT here. Roll in a PDF and let's ride."
-msgstr "Йо, це ADT. Закидайте PDF і погнали."
 
 #. placeholder {0}: formatVersion(release.version)
 msgid "You are about to install {0}. Books or settings edited with a newer version may not work as expected. Back up your books before continuing."

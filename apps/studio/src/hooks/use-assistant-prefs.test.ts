@@ -24,8 +24,9 @@ describe("assistant prefs", () => {
     expect((await load({ assistant: "karateka" })).getAssistantPrefs()).toEqual({ assistant: "karateka" })
   })
 
-  it("moves the retired calm light and the old serious-mode switch to the classic wizard", async () => {
+  it("moves the retired calm light, the retired skater and the old serious-mode switch to the classic wizard", async () => {
     expect((await load({ assistant: "orb" })).getAssistantPrefs()).toEqual({ assistant: "wizard" })
+    expect((await load({ assistant: "skater" })).getAssistantPrefs()).toEqual({ assistant: "wizard" })
     expect((await load({ serious: true })).getAssistantPrefs()).toEqual({ assistant: "wizard" })
     expect((await load({ serious: false })).getAssistantPrefs()).toEqual({ assistant: "wizard" })
   })
@@ -44,12 +45,12 @@ describe("assistant prefs", () => {
   it("follows a pick made in another window, and a clear there", async () => {
     const prefs = await load(undefined)
     const { result } = renderHook(() => prefs.useAssistantPrefs()[0])
-    localStorage.setItem("adt.assistant", JSON.stringify({ assistant: "skater" }))
+    localStorage.setItem("adt.assistant", JSON.stringify({ assistant: "painter" }))
     act(() => window.dispatchEvent(new StorageEvent("storage", { key: "adt.assistant" })))
-    expect(result.current).toEqual({ assistant: "skater" })
+    expect(result.current).toEqual({ assistant: "painter" })
     // Another app key changing is ignored.
     act(() => window.dispatchEvent(new StorageEvent("storage", { key: "adt.theme" })))
-    expect(result.current).toEqual({ assistant: "skater" })
+    expect(result.current).toEqual({ assistant: "painter" })
     localStorage.clear()
     act(() => window.dispatchEvent(new StorageEvent("storage", { key: null })))
     expect(result.current).toEqual({ assistant: "wizard" })

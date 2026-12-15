@@ -2554,8 +2554,8 @@ msgstr "Assignment evidence"
 msgid "Assistant model saved"
 msgstr "Assistant model saved"
 
-msgid "assistant personality character classic nerdy scientist emo rocker pop singer skater painter pirate karateka karate sensei hooper basketball wheelchair add book"
-msgstr "assistant personality character classic nerdy scientist emo rocker pop singer skater painter pirate karateka karate sensei hooper basketball wheelchair add book"
+msgid "assistant personality character classic nerdy scientist emo rocker pop singer painter pirate karateka karate sensei hooper basketball wheelchair add book"
+msgstr "assistant personality character classic nerdy scientist emo rocker pop singer painter pirate karateka karate sensei hooper basketball wheelchair add book"
 
 msgid "at least {storage}"
 msgstr "at least {storage}"
@@ -2988,9 +2988,6 @@ msgstr "Brewing a fresh batch of HTML..."
 
 msgid "Bring in a project, a book part, or an ADT Web export."
 msgstr "Bring in a project, a book part, or an ADT Web export."
-
-#~ msgid "Brown and gold, with a parrot and a peg leg"
-#~ msgstr "Brown and gold, with a parrot and a peg leg"
 
 msgid "Brown and gold, with an eye patch, a parrot and a peg leg"
 msgstr "Brown and gold, with an eye patch, a parrot and a peg leg"
@@ -5916,9 +5913,6 @@ msgstr "Fluency"
 msgid "FNDE-ready HTML5 package (.zip)"
 msgstr "FNDE-ready HTML5 package (.zip)"
 
-#~ msgid "Focused and disciplined"
-#~ msgstr "Focused and disciplined"
-
 msgid "Folder actions"
 msgstr "Folder actions"
 
@@ -7325,9 +7319,6 @@ msgctxt "text align"
 msgid "Justify"
 msgstr "Justify"
 
-#~ msgid "Karateka"
-#~ msgstr "Karateka"
-
 msgid "KB"
 msgstr "KB"
 
@@ -7468,9 +7459,6 @@ msgstr "labeled {printedLabel}"
 
 msgid "Labels point at parts of a picture."
 msgstr "Labels point at parts of a picture."
-
-msgid "Laid-back and fearless"
-msgstr "Laid-back and fearless"
 
 msgid "Lang"
 msgstr "Lang"
@@ -8587,9 +8575,6 @@ msgstr "needs update"
 
 msgid "Needs your attention"
 msgstr "Needs your attention"
-
-#~ msgid "Nerdy"
-#~ msgstr "Nerdy"
 
 msgid "Never"
 msgstr "Never"
@@ -9831,9 +9816,6 @@ msgstr "Original PDF - {0}"
 msgid "os native system desktop banner background unfocused"
 msgstr "os native system desktop banner background unfocused"
 
-#~ msgid "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
-#~ msgstr "Osu! ADT here. Show me your PDF and we'll take it one move at a time."
-
 msgid "Other"
 msgstr "Other"
 
@@ -10326,9 +10308,6 @@ msgstr "PDF page {pageLabel} preview"
 msgid "PDF page {pageNumber} preview"
 msgstr "PDF page {pageNumber} preview"
 
-#~ msgid "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
-#~ msgstr "Pearl grey, with a black gi trimmed in red, a black belt and a white headband"
-
 msgid "Pencil Sketch"
 msgstr "Pencil Sketch"
 
@@ -10370,9 +10349,6 @@ msgstr "Per-Word"
 
 msgid "Perfect for children's books, pairing large images with minimal text."
 msgstr "Perfect for children's books, pairing large images with minimal text."
-
-msgid "Periwinkle, with a beanie and a skateboard"
-msgstr "Periwinkle, with a beanie and a skateboard"
 
 #. placeholder {0}: String(page.pageNumber)
 msgid "pg {0}"
@@ -13104,9 +13080,6 @@ msgstr "Size"
 
 msgid "Sizing"
 msgstr "Sizing"
-
-msgid "Skater"
-msgstr "Skater"
 
 msgid "Skip all failed pages"
 msgstr "Skip all failed pages"
@@ -16500,9 +16473,6 @@ msgstr "Yes, that's fine"
 
 msgid "yesterday"
 msgstr "yesterday"
-
-msgid "Yo, ADT here. Roll in a PDF and let's ride."
-msgstr "Yo, ADT here. Roll in a PDF and let's ride."
 
 #. placeholder {0}: formatVersion(release.version)
 msgid "You are about to install {0}. Books or settings edited with a newer version may not work as expected. Back up your books before continuing."

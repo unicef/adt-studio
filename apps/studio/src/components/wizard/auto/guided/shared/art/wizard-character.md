@@ -25,7 +25,7 @@ One of each prop per picture: when the character holds it, nothing hangs from a 
 
 Scenes are fitted to shared canvases so every character shows at the same size on the same baseline:
 
-- Scans: 682×607, right-aligned with the prop's tip at the right edge, feet at about y 536. Body height (just under the hat brim down to the lowest foot pixel; for the skater, its shoes, with the wheels on the baseline) about 226 px.
+- Scans: 682×607, right-aligned with the prop's tip at the right edge, feet at about y 536. Body height (just under the hat brim down to the lowest foot pixel) about 226 px.
 - Steps: 1161×769, centred, feet at about y 660, body height about 300 px.
 
 `tipY` in `assistants.ts` is the prop tip's height on the scan canvas. Re-measure it after any change to a scan.
