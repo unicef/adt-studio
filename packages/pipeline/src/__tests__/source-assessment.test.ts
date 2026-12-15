@@ -539,6 +539,7 @@ describe("assessSource: figure-geometry rules", () => {
     // The overlay is painted after the body: it shows.
     expect(stacked({}, opaque, 3)).toMatchObject(warning)
     // The body lets what is under it show through.
+    expect(stacked({ clipped: true })).toMatchObject(warning)
     expect(stacked({ opacity: 0.5 })).toMatchObject(warning)
     expect(stacked({ blendMode: "multiply" })).toMatchObject(warning)
     expect(stacked({}, { ...SIGNALS, rasters: [rasterSignal(BODY, { softMask: true }), rasterSignal(OVERLAY)] })).toMatchObject(warning)
@@ -1072,6 +1073,19 @@ describe("assessSource: signal-fed and document rules", () => {
       const quiet = finding(assessSource(row.quiet), row.kind)
       if (row.quietExpect) expect(quiet, `${row.name}: just below`).toMatchObject(row.quietExpect)
       else expect(quiet, `${row.name}: just below`).toBeUndefined()
+    }
+  })
+
+  it.each([false, true])("keeps both physical pages of the last spread when trimming (automatic %s)", (spreadMode) => {
+    const blank = (n: number) => emptyPage(n, { signals: signals({ inkFraction: 0 }) })
+    const spread = page(2, { pageId: "pg002003", pageWidth: 1200 })
+    for (const trailing of [true, false]) {
+      const book = input([blank(1), spread, ...(trailing ? [blank(4)] : [])])
+      book.pdf.totalPagesInPdf = trailing ? 4 : 3
+      book.settings = { ...book.settings, spreadMode, spreadPairs: spreadMode ? [] : [2] }
+      expect(finding(assessSource(book), "blank-page")?.recommendation).toMatchObject({
+        action: "trim-page-range", params: { start: 2, end: 3 },
+      })
     }
   })
 
