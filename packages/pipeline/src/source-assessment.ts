@@ -29,7 +29,7 @@ import type { SpreadSuggestion } from "./spread-detection.js"
  */
 
 /** Bumped by any rule, threshold or recommendation change. */
-export const SOURCE_RULES_VERSION = 1
+export const SOURCE_RULES_VERSION = 2
 
 /** Every numeric threshold of the rules, in one place so that it can be tuned with evidence. */
 export const SOURCE_THRESHOLDS = {
@@ -699,6 +699,9 @@ function pairwiseRule(kind: SourceFindingKind, evaluatePage: (page: PageAssessme
  */
 function isHiddenUnder(overlay: PlacedRaster, body: PlacedRaster, signals: SourcePageSignals | null): boolean {
   if (overlay.paintOrder === null || body.paintOrder === null || overlay.paintOrder >= body.paintOrder) return false
+  // The placement box can extend outside the clip, leaving the overlay visible.
+  // Without proof of coverage keep the pair as a warning.
+  if (body.clipped) return false
   if (body.opacity !== null && body.opacity < 1) return false
   if (body.blendMode !== null && body.blendMode.toLowerCase() !== "normal") return false
   const masks = signals?.rasters.find((raster) => raster.imageId === body.imageId)
