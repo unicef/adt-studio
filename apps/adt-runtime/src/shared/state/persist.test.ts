@@ -45,6 +45,24 @@ describe("reader settings storage in a Studio preview", () => {
     localStorage.clear()
   })
 
+  it("AC-11: a preview stores the text size per book and does not report it", async () => {
+    const a = await loadReaderIn("/api/books/book-a/adt-preview/index.html", true)
+    a.store.set(a.ui.textSizeAtom, 150)
+    expect(localStorage.getItem("adtPreview.book-a.textSize")).toBe("150")
+    expect(localStorage.getItem("textSize")).toBeNull()
+
+    const b = await loadReaderIn("/api/books/book-b/adt/v-1/index.html", true)
+    expect(b.store.get(b.ui.textSizeAtom)).toBe(100)
+
+    // What the preview reports to Studio becomes the export's defaults; the size is not in it.
+    const posted = vi.fn()
+    Object.defineProperty(window, "parent", { value: { postMessage: posted }, configurable: true })
+    const { subscribePreviewSettings } = await import("@/app/lifecycle")
+    subscribePreviewSettings()()
+    expect(posted).toHaveBeenCalledTimes(1)
+    expect(Object.keys(posted.mock.calls[0][0].settings).sort()).toEqual(["dockLayout", "iconSize", "reduceMotion", "theme"])
+  })
+
   it("keeps each book's settings under its own keys", async () => {
     const a = await loadReaderIn("/api/books/book-a/adt-preview/index.html", true)
     a.store.set(a.ui.themeAtom, "light")

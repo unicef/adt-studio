@@ -1,6 +1,7 @@
 import { Toaster } from "sonner"
 import { useAtomValue } from "jotai"
 import { useThemeSync } from "@/features/settings/hooks/useThemeSync"
+import { useTextSizeSync } from "@/features/settings/hooks/useTextSizeSync"
 import { embedModeAtom } from "@/shared/state/ui.atoms"
 import { TooltipProvider } from "@/shared/ui/tooltip"
 import { Notepad } from "@/features/notepad/components/Notepad"
@@ -33,6 +34,7 @@ import { DevicePreviewFrame } from "@/features/settings/components/DevicePreview
  */
 export function ChromeRoot() {
   useThemeSync()
+  useTextSizeSync()
   const embed = useAtomValue(embedModeAtom)
 
   if (embed) {

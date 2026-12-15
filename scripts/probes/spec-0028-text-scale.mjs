@@ -15,6 +15,12 @@
  *   node scripts/probes/spec-0028-text-scale.mjs <books-dir> [--engine chromium|firefox|webkit]
  *     [--widths 1366,768,390,320] [--scales 1.25,1.5,1.75,2] [--json out.json] [--limit pages-per-book]
  * Read-only: it never writes into a book.
+ *
+ * With `--reader` nothing is injected: the pages are loaded with the reader they ship, once
+ * at 100 % and once per size (the size is put in the reader's own storage), and the two
+ * states are compared. Use it on books exported with a reader that has the setting.
+ *   node scripts/probes/spec-0028-text-scale.mjs <books-dir> --reader [--url http://host/base/]
+ *     [--workers 4] (other options as above)
  */
 import fs from "node:fs"
 import path from "node:path"
@@ -33,6 +39,9 @@ const widths = option("widths", "1366,768,390,320").split(",").map(Number)
 const scales = option("scales", "1.25,1.5,1.75,2").split(",").map(Number)
 const limit = Number(option("limit", "0"))
 const jsonOut = option("json", null)
+const readerMode = args.includes("--reader")
+const baseUrl = option("url", null)
+const workers = Number(option("workers", "4"))
 
 /**
  * Runs in the page. `action`: "measure" (the 100 % state), "apply" (the pass, once) or
@@ -181,10 +190,52 @@ const books = fs.readdirSync(booksDir)
   .filter((book) => book.pages.length > 0)
 if (books.length === 0) { console.error(`No packaged book (a folder with adt/pg*.html) under ${booksDir}`); process.exit(1) }
 
+/** Runs in the page, reader mode: what is drawn now, keyed so two loads can be compared. */
+function readerSnapshot() {
+  const root = document.documentElement
+  const keyOf = (node) => { const parts = []; for (let n = node; n && n !== document.body; n = n.parentNode) parts.push(Array.prototype.indexOf.call(n.parentNode.childNodes, n)); return parts.reverse().join(".") }
+  const cutOff = (node, el) => {
+    const range = document.createRange(); range.selectNodeContents(node)
+    const box = range.getBoundingClientRect()
+    if (box.width === 0) return false
+    for (let a = el; a && a !== document.body; a = a.parentElement) {
+      const cs = getComputedStyle(a)
+      const hidesX = /hidden|clip/.test(cs.overflowX), hidesY = /hidden|clip/.test(cs.overflowY)
+      if (!hidesX && !hidesY) continue
+      const r = a.getBoundingClientRect()
+      if ((hidesX && (box.right > r.right + 2 || box.left < r.left - 2)) || (hidesY && (box.bottom > r.bottom + 2 || box.top < r.top - 2))) return true
+    }
+    return false
+  }
+  const texts = []
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  for (let node; (node = walker.nextNode()); ) {
+    const length = node.textContent.trim().length
+    const el = node.parentElement
+    if (!length || !el || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(el.tagName)) continue
+    const cs = getComputedStyle(el)
+    if (!el.getClientRects().length || cs.visibility === "hidden") continue
+    const inContent = !!el.closest("#content")
+    texts.push({ key: keyOf(node), length, size: parseFloat(cs.fontSize), lineHeight: cs.lineHeight, inContent, inSvg: !!el.closest("svg"), skip: !!el.closest("[data-text-scale-skip]"), cut: inContent && cutOff(node, el), what: `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 40)} "${node.textContent.trim().slice(0, 24)}"` })
+  }
+  const inline = (property, value) => [...document.querySelectorAll("#content [style]")].filter((el) => el.style.getPropertyValue(property) === value && el.style.getPropertyPriority(property) === "important").length
+  return {
+    texts,
+    images: [...document.querySelectorAll("#content img")].map((img) => { const r = img.getBoundingClientRect(); return [keyOf(img), Math.round(r.width), Math.round(r.height)] }),
+    pageWidth: root.scrollWidth, viewport: innerWidth,
+    attr: root.getAttribute("data-text-size"), scale: root.style.getPropertyValue("--adt-text-scale"),
+    styleElements: document.querySelectorAll("style[data-adt-text-scale]").length,
+    declarations: [...document.querySelectorAll("[style]")].filter((el) => /--adt-text-scale/.test(el.getAttribute("style"))).length,
+    straightened: inline("rotate", "none"), grown: inline("max-height", "none"),
+    passMs: Math.max(0, ...performance.getEntriesByName("adt-text-scale:page").map((entry) => entry.duration)),
+    elements: document.body.querySelectorAll("*").length,
+  }
+}
+
 const browser = await playwright[engine].launch()
 const key = (width, scale, fit) => `${width}|${scale}|${fit ? "fit" : "raw"}`
 const count = () => ({ wider: {}, straightened: {}, grown: {}, steppedDown: {}, cutPages: {}, cutChars: {} })
-const total = { pages: 0, chars: 0, scaled: 0, capped: 0, svg: 0, missed: 0, passMs: 0, passes: 0, maxPassMs: 0, elements: 0, sidewaysAt100: Object.fromEntries(widths.map((w) => [w, 0])), ...count(), missedSamples: [], cutSamples: [], widerSamples: [] }
+const total = { pages: 0, chars: 0, scaled: 0, capped: 0, svg: 0, missed: 0, passMs: 0, passes: 0, maxPassMs: 0, elements: 0, sidewaysAt100: Object.fromEntries(widths.map((w) => [w, 0])), ...count(), missedSamples: [], cutSamples: [], widerSamples: [], steppedSamples: [], unmatched: 0, imagePages: 0, imageSamples: [], leftAt100: [], correctionSamples: [] }
 const perBook = []
 const ready = (page) => page.waitForFunction(() => { const c = document.getElementById("content"); return !c || !c.classList.contains("opacity-0") }, null, { timeout: 4000 }).catch(() => {})
 
@@ -213,6 +264,54 @@ async function measurePage(context, book, file, record) {
   }
 }
 
+/** Reader mode: one load at 100 %, one per size, per width; compares the two states. */
+async function measurePageWithReader(context, book, file, record) {
+  const page = await context.newPage()
+  const target = baseUrl ? new URL(`${book.label}/adt/${file}`, baseUrl).href : `file://${path.join(book.adt, file)}`
+  const load = async (size) => {
+    await page.evaluate((value) => { if (value === 100) localStorage.removeItem("textSize"); else localStorage.setItem("textSize", String(value)) }, size)
+    await page.reload({ waitUntil: "load" })
+    await ready(page)
+    await page.waitForTimeout(350)
+    return page.evaluate(readerSnapshot)
+  }
+  try {
+    await page.goto(target, { waitUntil: "load" })
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 800 })
+      const base = await load(100)
+      const baseText = new Map(base.texts.map((t) => [t.key, t]))
+      const baseImages = new Map(base.images.map(([key, w, h]) => [key, `${w}x${h}`]))
+      const cap = width < 640 ? 48 : 72
+      for (const scale of scales) {
+        const now = await load(Math.round(scale * 100))
+        const used = Number(now.scale || "1")
+        const out = { chars: 0, scaled: 0, capped: 0, svg: 0, missed: 0, cut: 0, unmatched: 0, missedSamples: [], cutSamples: [], passMs: now.passMs, elements: now.elements }
+        for (const t of now.texts) {
+          if (t.skip) continue
+          out.chars += t.length
+          const before = baseText.get(t.key)
+          if (!before) { out.unmatched += t.length; continue }
+          const want = Math.min(before.size * used, Math.max(before.size, cap))
+          if (t.inSvg) out.svg += t.length
+          else if (Math.abs(t.size - want) <= 0.01 * want + 0.05) { out.scaled += t.length; if (want < before.size * used - 0.05) out.capped += t.length }
+          else { out.missed += t.length; if (out.missedSamples.length < 3) out.missedSamples.push(`${t.what} ${before.size}→${t.size}`) }
+          if (t.inContent && !t.inSvg && !before.cut && t.cut) { out.cut += t.length; if (out.cutSamples.length < 2) out.cutSamples.push(t.what) }
+        }
+        out.wider = now.pageWidth > Math.max(now.viewport, base.pageWidth) + 1
+        out.steppedDown = used !== scale
+        out.straightened = now.straightened
+        out.grown = now.grown
+        out.imagesChanged = now.images.filter(([key, w, h]) => baseImages.has(key) && baseImages.get(key) !== `${w}x${h}`).length
+        out.leftAt100 = base.attr !== null || base.scale !== "" || base.styleElements > 0 || base.declarations > 0
+        record(width, scale, true, { sideways: base.pageWidth > base.viewport + 1 }, out, file)
+      }
+    }
+  } finally {
+    await page.close()
+  }
+}
+
 for (const book of books) {
   const context = await browser.newContext({ viewport: { width: widths[0], height: 800 } })
   const stats = { label: book.label, pages: book.pages.length, buildVersion: book.buildVersion, buildHash: book.buildHash, chars: 0, scaled: 0, missed: 0, svg: 0, wider: {}, cut: {} }
@@ -229,6 +328,11 @@ for (const book of books) {
       if (result.straightened) add(total.straightened, k)
       if (result.grown) add(total.grown, k)
       if (result.steppedDown) add(total.steppedDown, k)
+      if (result.steppedDown && total.steppedSamples.length < 40) total.steppedSamples.push(`${book.label}/${file} @${width} ×${scale}`)
+      if (result.unmatched) total.unmatched += result.unmatched
+      if (result.imagesChanged) { total.imagePages += 1; if (total.imageSamples.length < 20) total.imageSamples.push(`${book.label}/${file} @${width} ×${scale}: ${result.imagesChanged}`) }
+      if (result.leftAt100 && scale === scales[0]) total.leftAt100.push(`${book.label}/${file} @${width}`)
+      if (result.straightened || result.grown) total.correctionSamples.push(`${book.label}/${file} @${width} ×${scale}: straightened ${result.straightened}, grown ${result.grown}`)
     }
     if (result.wider) { add(total.wider, k); (stats.wider[k] ??= []).push(file); if (fit && total.widerSamples.length < 20) total.widerSamples.push(`${book.label}/${file} @${width} ×${scale}`) }
     if (result.cut) {
@@ -237,7 +341,16 @@ for (const book of books) {
     }
   }
   const queue = [...book.pages]
-  await Promise.all(Array.from({ length: 4 }, async () => { for (let file; (file = queue.shift()); ) await measurePage(context, book, file, record) }))
+  if (readerMode) {
+    // The size lives in the reader's storage, which pages of one context share: one context per worker.
+    await Promise.all(Array.from({ length: workers }, async () => {
+      const own = await browser.newContext({ viewport: { width: widths[0], height: 800 } })
+      for (let file; (file = queue.shift()); ) await measurePageWithReader(own, book, file, record)
+      await own.close()
+    }))
+  } else {
+    await Promise.all(Array.from({ length: workers }, async () => { for (let file; (file = queue.shift()); ) await measurePage(context, book, file, record) }))
+  }
   await context.close()
   total.pages += book.pages.length
   perBook.push(stats)
@@ -247,7 +360,12 @@ await browser.close()
 
 const row = (label, cell) => { for (const width of widths) console.log(`${String(width).padEnd(8)}${label(width)}${scales.map((s) => cell(width, s).padEnd(12)).join("")}`) }
 const head = `width   ${"".padEnd(11)}${scales.map((s) => `${Math.round(s * 100)} %`.padEnd(12)).join("")}`
-console.log(`\n${engine}, file://, ${books.length} books, ${total.pages} pages`)
+console.log(`\n${engine}, ${baseUrl ?? "file://"}, ${readerMode ? "the reader's own pass" : "the probe's prototype pass"}, ${books.length} books, ${total.pages} pages`)
+if (readerMode) {
+  console.log(`text not present at 100 % (not compared): ${(100 * total.unmatched / Math.max(1, total.chars)).toFixed(2)} %`)
+  console.log(`pages with something of the feature left at 100 %: ${total.leftAt100.length}${total.leftAt100.length ? `\n  ${total.leftAt100.slice(0, 10).join("\n  ")}` : ""}`)
+  console.log(`page loads where an image changed size: ${total.imagePages}${total.imageSamples.length ? `\n  ${total.imageSamples.join("\n  ")}` : ""}`)
+}
 console.log(`text at its multiple or the cap: ${(100 * total.scaled / total.chars).toFixed(2)} % (of which capped ${(100 * total.capped / total.chars).toFixed(2)} %), inside SVG ${(100 * total.svg / total.chars).toFixed(2)} %, missed ${(100 * total.missed / total.chars).toFixed(2)} %`)
 console.log(`one pass: ${(total.passMs / total.passes).toFixed(1)} ms on average over ${Math.round(total.elements / total.passes)} elements, ${total.maxPassMs.toFixed(1)} ms at most`)
 console.log(`\npages wider than at 100 % (without the fit step / with it); "at 100 %" = pages that already scroll sideways:`)
@@ -259,6 +377,8 @@ row(() => "".padEnd(11), (w, s) => `${total.straightened[key(w, s, true)] ?? 0} 
 console.log(`\npages whose content has text cut off by a box that hides its overflow, and not at 100 % (without the fit step / with it):`)
 console.log(head)
 row(() => "".padEnd(11), (w, s) => `${total.cutPages[key(w, s, false)] ?? 0} / ${total.cutPages[key(w, s, true)] ?? 0}`)
+if (total.steppedSamples.length) console.log(`\nshown at a smaller size:\n  ${total.steppedSamples.join("\n  ")}`)
+if (total.correctionSamples.length) console.log(`\ncorrections (first 30):\n  ${total.correctionSamples.slice(0, 30).join("\n  ")}`)
 if (total.missedSamples.length) console.log(`\nmissed text, samples:\n  ${total.missedSamples.join("\n  ")}`)
 if (total.widerSamples.length) console.log(`\nstill wider with the fit step:\n  ${total.widerSamples.join("\n  ")}`)
 if (total.cutSamples.length) console.log(`\ncut-off text with the fit step, samples:\n  ${total.cutSamples.join("\n  ")}`)
