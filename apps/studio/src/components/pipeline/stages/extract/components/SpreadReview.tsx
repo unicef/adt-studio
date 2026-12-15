@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
 import { Loader2, BookOpen, Sparkles } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { useBook } from "@/hooks/use-books"
 import { useBookConfig } from "@/hooks/use-book-config"
 import { usePersistConfig } from "@/hooks/use-persist-config"
+import { useApplySpreads } from "@/hooks/use-source-assessment"
 import { useSourcePdfInfo } from "@/hooks/use-source-pdf-info"
 import { usePartInfo } from "@/hooks/use-parts"
 import { usePages } from "@/hooks/use-pages"
@@ -46,11 +47,7 @@ export function SpreadReview({ bookLabel }: { bookLabel: string }) {
   const [pickerSelection, setPickerSelection] = useState<number[]>([])
   const [dismissed, setDismissed] = useState<Set<number>>(new Set())
 
-  const applyMutation = useMutation({
-    mutationFn: (pairs: number[]) => api.applySpreads(bookLabel, pairs),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "pages"] }),
-  })
+  const applyMutation = useApplySpreads(bookLabel)
 
   useEffect(() => {
     if (!config) return

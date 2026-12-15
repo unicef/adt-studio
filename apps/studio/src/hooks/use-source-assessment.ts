@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { api } from "@/api/client"
+import { invalidateBookQueries } from "./run-query-invalidation"
 
 const sourceAssessmentKey = (label: string) => ["books", label, "source-assessment"]
 
@@ -30,5 +31,15 @@ export function useReassessSource(label: string) {
       void queryClient.invalidateQueries({ queryKey: ["books", label] })
       void queryClient.invalidateQueries({ queryKey: ["books"], exact: true })
     },
+  })
+}
+
+/** A failed splice can still have published some pages. Refresh after the
+ * splice settles even if the separate config save already refreshed the book. */
+export function useApplySpreads(label: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (pairs: number[]) => api.applySpreads(label, pairs),
+    onSettled: () => invalidateBookQueries(client, label),
   })
 }
