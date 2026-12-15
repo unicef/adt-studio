@@ -48,7 +48,7 @@ import {
   type TTSOutput,
   type WordTimestampOutput,
 } from "@adt/types"
-import type { ContentNodeData, ExtractionWarning, SourceFinding, SourceFindingKind, SourcePageRollup, SourceSeverity } from "@adt/types"
+import type { ContentNodeData, ExtractionWarning, SourceFinding, SourceFindingKind, SourcePageRollup, SourcePageSignals, SourceSeverity } from "@adt/types"
 import { assessSourceAfterSpreads, readCurrentSourceAssessment } from "../services/source-assessment.js"
 import { classifyExtractionWarning, flattenVisibleSectioningText } from "../services/extraction-warning.js"
 import { openBookDb } from "@adt/storage"
@@ -1474,6 +1474,7 @@ export function createPageRoutes(
       const toAdd = desiredGroups.filter((g) => !currentIds.has(idOf(g)))
       const toRemove = [...currentIds].filter((id) => !desiredIds.has(id))
 
+      const freshSignals = new Map<string, SourcePageSignals>()
       if (toAdd.length > 0) {
         const autoFigureMode = resolveFigureExtractionMode(config) === "auto"
         const newPages = await extractPages({
@@ -1489,6 +1490,7 @@ export function createPageRoutes(
             Buffer.from(storage.getImageBase64(imageId), "base64"),
         }
         for (const page of newPages) {
+          if (page.sourceSignals) freshSignals.set(page.pageId, page.sourceSignals)
           withSourceGenerationTracking(storage, () => {
             storage.putExtractedPage(page)
             storage.putNodeData("positioned-text", page.pageId, page.positionedText)
@@ -1547,10 +1549,9 @@ export function createPageRoutes(
       // The pages are spliced: the source assessment gets a version for the pages
       // now stored (SPEC-0021). Best-effort, and last: when it fails, or the
       // route stopped before it, every reader reports the pages as changed.
-      // The extractor records no signals yet, so the pages extracted here have none.
       assessSourceAfterSpreads(
         storage, safeLabel, booksDir, configPath,
-        desiredGroups.filter((group) => group.length === 2).map((group) => group[0] + 1),
+        desiredGroups.filter((group) => group.length === 2).map((group) => group[0] + 1), freshSignals,
       )
 
       return c.json({

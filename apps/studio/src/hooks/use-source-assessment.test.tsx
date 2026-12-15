@@ -5,9 +5,9 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { api, type SourceAssessmentResponse } from "@/api/client"
 import { invalidateBookQueries } from "./run-query-invalidation"
-import { useReassessSource, useSourceAssessment } from "./use-source-assessment"
+import { useApplySpreads, useReassessSource, useSourceAssessment } from "./use-source-assessment"
 
-vi.mock("@/api/client", () => ({ api: { getSourceAssessment: vi.fn(), reassessSource: vi.fn() } }))
+vi.mock("@/api/client", () => ({ api: { applySpreads: vi.fn(), getSourceAssessment: vi.fn(), reassessSource: vi.fn() } }))
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 const NONE: SourceAssessmentResponse = { version: null, assessment: null, freshness: null, assessedWith: null }
@@ -113,5 +113,21 @@ it("a Reassess that is refused leaves the assessment as it was", async () => {
     await waitFor(() => expect(result.current.reassess.isError).toBe(true))
     expect(result.current.read.data).toEqual(assessed(1))
     expect(api.getSourceAssessment).toHaveBeenCalledTimes(1)
+  } finally { client.clear() }
+})
+
+it.each([true, false])("refreshes assessment surfaces after a spread splice (success %s)", async (success) => {
+  const { client, wrapper } = setup()
+  const keys = [["books"], ["books", "book"], ...["pages", "source-assessment", "step-status"].map(key => ["books", "book", key])]
+  const other = ["books", "another", "source-assessment"]
+  try {
+    for (const key of [...keys, other]) client.setQueryData(key, {})
+    if (success) vi.mocked(api.applySpreads).mockResolvedValueOnce({ merged: 1, removed: 2, pageCount: 7 })
+    else vi.mocked(api.applySpreads).mockRejectedValueOnce(new Error("partial splice"))
+    const { result } = renderHook(() => useApplySpreads("book"), { wrapper })
+    await act(async () => { await result.current.mutateAsync([4]).catch(() => {}) })
+    expect(api.applySpreads).toHaveBeenCalledWith("book", [4])
+    for (const key of keys) expect(client.getQueryState(key)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(other)?.isInvalidated).toBe(false)
   } finally { client.clear() }
 })

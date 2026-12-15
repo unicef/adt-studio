@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { createBookStorage as createStorage, type Storage } from "@adt/storage"
-import { SourceAssessment, type SourceAssessmentOutdatedStepWarning, type SourceAssessmentStepWarning } from "@adt/types"
+import { SourceAssessment, type SourcePageSignals, type SourceAssessmentOutdatedStepWarning, type SourceAssessmentStepWarning } from "@adt/types"
 import {
   assessSourceFromStorage, assessedWithSettings, pageEvidenceHashes, reassessSourceBook, refreshSourceAssessmentSettings,
   SOURCE_RULES_VERSION, SourceAssessmentNotApplicableError, sourceAssessmentFreshness, sourceAssessmentWarning, storedBookAssessmentContext,
@@ -208,13 +208,16 @@ export function refreshSourceAssessmentAfterSave(label: string, booksDir: string
  * best-effort, and only for a book that already has a version. When it fails the
  * route answers as before, and the readers report the pages as changed.
  */
-export function assessSourceAfterSpreads(storage: Storage, label: string, booksDir: string, configPath: string | undefined, appliedSpreadPairs: number[]): void {
+export function assessSourceAfterSpreads(
+  storage: Storage, label: string, booksDir: string, configPath: string | undefined,
+  appliedSpreadPairs: number[], freshSignals: ReadonlyMap<string, SourcePageSignals>,
+): void {
   bestEffort(label, "the spreads re-apply", () => {
     if (storage.getNodeItemIds("source-assessment").length === 0) return null
     const bookDir = path.join(path.resolve(booksDir), label)
     if (isImportedAdtProject(bookDir)) return null
     return assessSourceFromStorage(storage, bookDir, {
-      ...storedBookAssessmentContext(storage, label, booksDir, configPath), trigger: "spreads-reapply", appliedSpreadPairs,
+      ...storedBookAssessmentContext(storage, label, booksDir, configPath), trigger: "spreads-reapply", appliedSpreadPairs, freshSignals,
     })
   })
 }
