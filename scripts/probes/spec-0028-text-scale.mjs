@@ -1,12 +1,13 @@
 /**
  * SPEC-0028 measurement: does a reader-only, per-element text scale reach the text of
- * packaged pages, and which pages start to scroll sideways?
+ * packaged pages, and does every page keep its width, so it only grows downward?
  *
  * It opens every packaged page (`<book>/adt/pg*.html`) from disk (file://), applies the
  * pass the spec describes, and reports per book and in total:
  *   - the share of visible text drawn at the chosen multiple of its 100 % size, or at the cap;
- *   - the pages that scroll sideways at a size but not at 100 %, with and without the
- *     layout rules;
+ *   - the pages that are wider at a size than at 100 % (they would scroll sideways), without
+ *     and with the fit step, and what the fit step had to do;
+ *   - the pages where a box that hides its overflow cuts text off at a size and not at 100 %;
  *   - the time one pass takes.
  * The pass here is a prototype of the spec's rules, not the reader's code.
  *
@@ -33,22 +34,16 @@ const scales = option("scales", "1.25,1.5,1.75,2").split(",").map(Number)
 const limit = Number(option("limit", "0"))
 const jsonOut = option("json", null)
 
-/** Generic layout rules for wider text (#1212). Not part of SPEC-0028: measured to size a possible follow-up. */
-const LAYOUT_RULES = `
-html[data-text-size] #content fieldset { min-width: 0; }
-html[data-text-size] #content :where(.flex, .inline-flex, .grid) > * { min-width: 0; overflow-wrap: break-word; }
-html[data-text-size] #content :where(.flex, .inline-flex):has(> input, > select, > textarea, > label) { flex-wrap: wrap; }
-html[data-text-size] #content :where(.whitespace-nowrap) { white-space: normal; }
-html[data-text-size] #content :where(.shrink-0):not(img, svg, picture, video) { flex-shrink: 1; }
-html[data-text-size] #content :where(input:not([type=checkbox], [type=radio]), select, textarea) { max-width: 100%; }
-html[data-text-size] #content table { display: block; max-width: 100%; overflow-x: auto; }
-`
-
-/** Runs in the page. `action`: "measure" (the 100 % state), "apply" (the pass, once) or "check" (one size). */
-function inPage({ action, scale, layoutRules }) {
+/**
+ * Runs in the page. `action`: "measure" (the 100 % state), "apply" (the pass, once) or
+ * "check" (one size). `fit` adds the fit step: the writes that keep a page as wide as it
+ * is at 100 %, so larger text makes it longer and never wider.
+ */
+function inPage({ action, scale, fit }) {
   const CAP = innerWidth < 640 ? 48 : 72
   const root = document.documentElement
-  const textParents = () => {
+  const content = document.getElementById("content")
+  const textNodes = () => {
     const found = []
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     for (let node; (node = walker.nextNode()); ) {
@@ -56,50 +51,120 @@ function inPage({ action, scale, layoutRules }) {
       const el = node.parentElement
       if (!length || !el || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(el.tagName)) continue
       if (!el.getClientRects().length || getComputedStyle(el).visibility === "hidden") continue
-      found.push({ el, length, inContent: !!el.closest("#content"), inSvg: !!el.closest("svg") })
+      found.push({ node, el, length, inContent: !!el.closest("#content"), inSvg: !!el.closest("svg") })
     }
     return found
   }
-  const sideways = () => root.scrollWidth > innerWidth + 1
+  /** True when a box that hides its overflow cuts this text off. */
+  const cutOff = (t) => {
+    const range = document.createRange(); range.selectNodeContents(t.node)
+    const box = range.getBoundingClientRect()
+    if (box.width === 0) return false
+    for (let a = t.el; a && a !== document.body; a = a.parentElement) {
+      const cs = getComputedStyle(a)
+      const hidesX = /hidden|clip/.test(cs.overflowX), hidesY = /hidden|clip/.test(cs.overflowY)
+      if (!hidesX && !hidesY) continue
+      const r = a.getBoundingClientRect()
+      if ((hidesX && (box.right > r.right + 2 || box.left < r.left - 2)) || (hidesY && (box.bottom > r.bottom + 2 || box.top < r.top - 2))) return true
+    }
+    return false
+  }
+  const pageWidth = () => root.scrollWidth
   if (action === "measure") {
-    const texts = textParents()
+    const texts = textNodes()
     window.__base = new Map(texts.map((t) => [t.el, parseFloat(getComputedStyle(t.el).fontSize)]))
-    return { sideways: sideways(), chars: texts.reduce((sum, t) => sum + t.length, 0) }
+    window.__baseWidth = pageWidth()
+    window.__baseCut = new Set(texts.filter(cutOff).map((t) => t.node))
+    return { sideways: pageWidth() > innerWidth + 1, chars: texts.reduce((sum, t) => sum + t.length, 0) }
   }
   if (action === "apply") {
-  // Measure settled sizes: the reader's buttons animate a change of size.
-  const still = document.createElement("style")
-  still.textContent = "*, *::before, *::after { transition: none !important; animation: none !important; }"
-  document.head.append(still)
-  // The pass: read every element's rendered size, then write the scaled size on it.
-  const started = performance.now()
-  const elements = [document.body, ...document.body.querySelectorAll("*")].filter((el) => !el.closest("svg, [data-text-scale-skip]") && !/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|BR|IMG|PICTURE|VIDEO|AUDIO|CANVAS|IFRAME)$/.test(el.tagName))
-  const read = elements.map((el) => { const cs = getComputedStyle(el); return [parseFloat(cs.fontSize), parseFloat(cs.lineHeight)] })
-  elements.forEach((el, i) => {
-    const [size, lineHeight] = read[i]
-    if (!(size > 0)) return
-    el.style.setProperty("font-size", `min(calc(${size}px * var(--adt-text-scale, 1)), ${Math.max(size, CAP)}px)`, "important")
-    if (lineHeight > 0) el.style.setProperty("line-height", String(lineHeight / size), "important")
-  })
-  return { passMs: performance.now() - started, elements: elements.length }
+    // Measure settled sizes: the reader's buttons animate a change of size.
+    const still = document.createElement("style")
+    still.textContent = "*, *::before, *::after { transition: none !important; animation: none !important; }"
+    document.head.append(still)
+    const started = performance.now()
+    const elements = [document.body, ...document.body.querySelectorAll("*")].filter((el) => !el.closest("svg, [data-text-scale-skip]") && !/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|BR|IMG|PICTURE|VIDEO|AUDIO|CANVAS|IFRAME)$/.test(el.tagName))
+    // Read everything first, then write: one layout.
+    const read = elements.map((el) => {
+      const cs = getComputedStyle(el)
+      const inContent = !!content && content !== el && content.contains(el)
+      return {
+        size: parseFloat(cs.fontSize), lineHeight: parseFloat(cs.lineHeight), inContent,
+        item: inContent && /flex|grid/.test(getComputedStyle(el.parentElement).display),
+        minWidth: cs.minWidth, maxWidth: cs.maxWidth, whiteSpace: cs.whiteSpace, position: cs.position, display: cs.display, shrink: cs.flexShrink,
+        margins: parseFloat(cs.marginLeft) + parseFloat(cs.marginRight), hides: /hidden|clip/.test(cs.overflowY),
+        tilted: cs.transform !== "none" || (cs.rotate ?? "none") !== "none" || (cs.scale ?? "none") !== "none",
+      }
+    })
+    window.__tilted = []
+    window.__hiders = []
+    elements.forEach((el, i) => {
+      const r = read[i]
+      if (!(r.size > 0)) return
+      // The size: each element carries its own.
+      el.style.setProperty("font-size", `min(calc(${r.size}px * var(--adt-text-scale, 1)), ${Math.max(r.size, CAP)}px)`, "important")
+      if (r.lineHeight > 0) el.style.setProperty("line-height", String(r.lineHeight / r.size), "important")
+      if (!fit || !r.inContent) return
+      // The fit step: a box may get narrower than its text, never wider than its container.
+      const control = /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !/^(checkbox|radio)$/.test(el.type)
+      if (r.item && r.minWidth === "auto") el.style.setProperty("min-width", "0", "important")
+      else if (r.minWidth.endsWith("px") && parseFloat(r.minWidth) > 0) el.style.setProperty("min-width", `min(${r.minWidth}, 100%)`, "important")
+      const room = r.margins > 0 ? `calc(100% - ${r.margins}px)` : "100%"
+      if (r.item || control || el.tagName === "TABLE" || /^inline-(block|flex|grid)$/.test(r.display)) el.style.setProperty("max-width", r.maxWidth === "none" ? room : `min(${r.maxWidth}, ${room})`, "important")
+      if (r.whiteSpace === "nowrap" && r.position !== "absolute") el.style.setProperty("white-space", "normal", "important")
+      if (r.item && r.shrink === "0" && el.textContent.trim()) el.style.setProperty("flex-shrink", "1", "important")
+      if (r.tilted) window.__tilted.push(el)
+      if (r.hides && el.scrollHeight <= el.clientHeight + 2) window.__hiders.push([el, el.getBoundingClientRect().height])
+    })
+    if (fit) {
+      const style = document.createElement("style")
+      style.textContent = "html[data-text-size] #content { overflow-wrap: anywhere; } html[data-text-size] #content :where(fieldset, th, td) { min-width: 0; }"
+      document.head.append(style)
+    }
+    return { passMs: performance.now() - started, elements: elements.length }
   }
-  root.style.setProperty("--adt-text-scale", String(scale))
-  root.setAttribute("data-text-size", String(Math.round(scale * 100)))
-  document.getElementById("probe-layout")?.remove()
-  if (layoutRules) { const style = document.createElement("style"); style.id = "probe-layout"; style.textContent = layoutRules; document.head.append(style) }
-  const texts = textParents()
-  const out = { chars: 0, scaled: 0, capped: 0, svg: 0, missed: 0, contentChars: 0, contentScaled: 0, sideways: false, missedSamples: [] }
-  for (const t of texts) {
+  const setScale = (value) => { root.style.setProperty("--adt-text-scale", String(value)); root.setAttribute("data-text-size", String(Math.round(value * 100))) }
+  const wider = () => pageWidth() > Math.max(innerWidth, window.__baseWidth) + 1
+  setScale(scale)
+  const out = { chars: 0, scaled: 0, capped: 0, svg: 0, missed: 0, cut: 0, wider: false, straightened: 0, grown: 0, steppedDown: false, missedSamples: [], cutSamples: [] }
+  if (fit) {
+    // A box that hides its overflow and is now too short for its content grows downward.
+    for (const [el, height] of window.__hiders) {
+      if (el.style.getPropertyValue("max-height") === "none" || el.scrollHeight <= el.clientHeight + 2) continue
+      el.style.setProperty("height", "auto", "important")
+      el.style.setProperty("max-height", "none", "important")
+      el.style.setProperty("min-height", `${height}px`, "important")
+      if (el.scrollHeight > el.clientHeight + 2) el.style.setProperty("min-height", `${el.scrollHeight}px`, "important")
+      window.__grown = (window.__grown ?? 0) + 1
+    }
+  }
+  if (fit && wider()) {
+    // A tilted box that no longer fits is drawn straight.
+    for (const el of window.__tilted) {
+      const box = el.getBoundingClientRect()
+      if (el.style.getPropertyValue("rotate") === "none" || (box.left >= -1 && box.right <= innerWidth + 1)) continue
+      for (const property of ["transform", "rotate", "scale"]) el.style.setProperty(property, "none", "important")
+      window.__straightened = (window.__straightened ?? 0) + 1
+    }
+    // Last resort: the next smaller size, until the page fits. Reported, then undone for the check below.
+    let used = scale
+    while (wider() && used > 1) { used -= 0.25; setScale(used) }
+    out.steppedDown = used !== scale
+    setScale(scale)
+  }
+  for (const t of textNodes()) {
     out.chars += t.length
-    if (t.inContent) out.contentChars += t.length
     const base = window.__base.get(t.el)
     const now = parseFloat(getComputedStyle(t.el).fontSize)
     const want = base === undefined ? NaN : Math.min(base * scale, Math.max(base, CAP))
     if (t.inSvg) out.svg += t.length
-    else if (Math.abs(now - want) <= 0.01 * want + 0.05) { out.scaled += t.length; if (t.inContent) out.contentScaled += t.length; if (want < base * scale - 0.05) out.capped += t.length }
+    else if (Math.abs(now - want) <= 0.01 * want + 0.05) { out.scaled += t.length; if (want < base * scale - 0.05) out.capped += t.length }
     else { out.missed += t.length; if (out.missedSamples.length < 3) out.missedSamples.push(`${t.el.tagName.toLowerCase()}.${String(t.el.className).slice(0, 40)} ${base}→${now}`) }
+    if (t.inContent && !t.inSvg && !window.__baseCut.has(t.node) && cutOff(t)) { out.cut += t.length; if (out.cutSamples.length < 2) out.cutSamples.push(`${t.el.tagName.toLowerCase()}.${String(t.el.className).slice(0, 50)} "${t.node.textContent.trim().slice(0, 30)}"`) }
   }
-  out.sideways = sideways()
+  out.wider = wider()
+  out.straightened = window.__straightened ?? 0
+  out.grown = window.__grown ?? 0
   return out
 }
 
@@ -117,28 +182,29 @@ const books = fs.readdirSync(booksDir)
 if (books.length === 0) { console.error(`No packaged book (a folder with adt/pg*.html) under ${booksDir}`); process.exit(1) }
 
 const browser = await playwright[engine].launch()
-const key = (width, scale, rules) => `${width}|${scale}|${rules ? "rules" : "raw"}`
-const total = { pages: 0, chars: 0, scaled: 0, capped: 0, svg: 0, missed: 0, passMs: 0, passes: 0, elements: 0, sidewaysAt100: Object.fromEntries(widths.map((w) => [w, 0])), sideways: {}, missedSamples: [] }
+const key = (width, scale, fit) => `${width}|${scale}|${fit ? "fit" : "raw"}`
+const count = () => ({ wider: {}, straightened: {}, grown: {}, steppedDown: {}, cutPages: {}, cutChars: {} })
+const total = { pages: 0, chars: 0, scaled: 0, capped: 0, svg: 0, missed: 0, passMs: 0, passes: 0, maxPassMs: 0, elements: 0, sidewaysAt100: Object.fromEntries(widths.map((w) => [w, 0])), ...count(), missedSamples: [], cutSamples: [], widerSamples: [] }
 const perBook = []
+const ready = (page) => page.waitForFunction(() => { const c = document.getElementById("content"); return !c || !c.classList.contains("opacity-0") }, null, { timeout: 4000 }).catch(() => {})
 
 async function measurePage(context, book, file, record) {
   const page = await context.newPage()
   try {
     await page.goto(`file://${path.join(book.adt, file)}`, { waitUntil: "load" })
-    await page.waitForFunction(() => { const c = document.getElementById("content"); return !c || !c.classList.contains("opacity-0") }, null, { timeout: 4000 }).catch(() => {})
-    await page.waitForTimeout(300)
     for (const width of widths) {
-      // One load per width: the 100 % sizes depend on the viewport. The pass runs once;
-      // after it a size is only a change of one variable.
       await page.setViewportSize({ width, height: 800 })
-      await page.reload({ waitUntil: "load" })
-      await page.waitForFunction(() => { const c = document.getElementById("content"); return !c || !c.classList.contains("opacity-0") }, null, { timeout: 4000 }).catch(() => {})
-      const base = await page.evaluate(inPage, { action: "measure" })
-      const pass = await page.evaluate(inPage, { action: "apply" })
-      for (const rules of [false, true]) {
+      // One load per width and mode: the 100 % sizes depend on the viewport. The pass runs
+      // once; after it a size is a change of one variable (plus the fit check).
+      for (const fit of [false, true]) {
+        await page.reload({ waitUntil: "load" })
+        await ready(page)
+        await page.waitForTimeout(150)
+        const base = await page.evaluate(inPage, { action: "measure" })
+        const pass = await page.evaluate(inPage, { action: "apply", fit })
         for (const scale of scales) {
-          const result = await page.evaluate(inPage, { action: "check", scale, layoutRules: rules ? LAYOUT_RULES : null })
-          record(width, scale, rules, base, { ...result, ...(scale === scales[0] ? pass : {}) }, file)
+          const result = await page.evaluate(inPage, { action: "check", scale, fit })
+          record(width, scale, fit, base, { ...result, ...(scale === scales[0] ? pass : {}) }, file)
         }
       }
     }
@@ -149,17 +215,26 @@ async function measurePage(context, book, file, record) {
 
 for (const book of books) {
   const context = await browser.newContext({ viewport: { width: widths[0], height: 800 } })
-  const stats = { label: book.label, pages: book.pages.length, buildVersion: book.buildVersion, buildHash: book.buildHash, chars: 0, scaled: 0, missed: 0, svg: 0, sideways: {} }
-  const record = (width, scale, rules, base, result, file) => {
-    const k = key(width, scale, rules)
-    if (!rules) {
+  const stats = { label: book.label, pages: book.pages.length, buildVersion: book.buildVersion, buildHash: book.buildHash, chars: 0, scaled: 0, missed: 0, svg: 0, wider: {}, cut: {} }
+  const add = (table, k) => { table[k] = (table[k] ?? 0) + 1 }
+  const record = (width, scale, fit, base, result, file) => {
+    const k = key(width, scale, fit)
+    if (fit) {
+      // Reach and speed are reported for the full pass, with the fit step.
       total.chars += result.chars; total.scaled += result.scaled; total.capped += result.capped; total.svg += result.svg; total.missed += result.missed
-      if (result.passMs !== undefined) { total.passMs += result.passMs; total.passes += 1; total.elements += result.elements }
+      if (result.passMs !== undefined) { total.passMs += result.passMs; total.passes += 1; total.elements += result.elements; total.maxPassMs = Math.max(total.maxPassMs, result.passMs) }
       stats.chars += result.chars; stats.scaled += result.scaled; stats.missed += result.missed; stats.svg += result.svg
       for (const sample of result.missedSamples) if (total.missedSamples.length < 12) total.missedSamples.push(`${book.label}/${file} @${width} ×${scale}: ${sample}`)
       if (scale === scales[0] && base.sideways) total.sidewaysAt100[width] += 1
+      if (result.straightened) add(total.straightened, k)
+      if (result.grown) add(total.grown, k)
+      if (result.steppedDown) add(total.steppedDown, k)
     }
-    if (result.sideways && !base.sideways) { total.sideways[k] = (total.sideways[k] ?? 0) + 1; (stats.sideways[k] ??= []).push(file) }
+    if (result.wider) { add(total.wider, k); (stats.wider[k] ??= []).push(file); if (fit && total.widerSamples.length < 20) total.widerSamples.push(`${book.label}/${file} @${width} ×${scale}`) }
+    if (result.cut) {
+      add(total.cutPages, k); total.cutChars[k] = (total.cutChars[k] ?? 0) + result.cut; (stats.cut[k] ??= []).push(file)
+      for (const sample of result.cutSamples) if (fit && total.cutSamples.length < 40) total.cutSamples.push(`${book.label}/${file} @${width} ×${scale}: ${sample}`)
+    }
   }
   const queue = [...book.pages]
   await Promise.all(Array.from({ length: 4 }, async () => { for (let file; (file = queue.shift()); ) await measurePage(context, book, file, record) }))
@@ -170,13 +245,21 @@ for (const book of books) {
 }
 await browser.close()
 
+const row = (label, cell) => { for (const width of widths) console.log(`${String(width).padEnd(8)}${label(width)}${scales.map((s) => cell(width, s).padEnd(12)).join("")}`) }
+const head = `width   ${"".padEnd(11)}${scales.map((s) => `${Math.round(s * 100)} %`.padEnd(12)).join("")}`
 console.log(`\n${engine}, file://, ${books.length} books, ${total.pages} pages`)
 console.log(`text at its multiple or the cap: ${(100 * total.scaled / total.chars).toFixed(2)} % (of which capped ${(100 * total.capped / total.chars).toFixed(2)} %), inside SVG ${(100 * total.svg / total.chars).toFixed(2)} %, missed ${(100 * total.missed / total.chars).toFixed(2)} %`)
-console.log(`one pass: ${(total.passMs / total.passes).toFixed(1)} ms on average over ${Math.round(total.elements / total.passes)} elements`)
-console.log(`\npages that scroll sideways at a size but not at 100 % (raw / with the layout rules):`)
-console.log(`width   at 100 %   ${scales.map((s) => `${Math.round(s * 100)} %`.padEnd(12)).join("")}`)
-for (const width of widths) {
-  console.log(`${String(width).padEnd(8)}${String(total.sidewaysAt100[width]).padEnd(11)}${scales.map((s) => `${total.sideways[key(width, s, false)] ?? 0} / ${total.sideways[key(width, s, true)] ?? 0}`.padEnd(12)).join("")}`)
-}
+console.log(`one pass: ${(total.passMs / total.passes).toFixed(1)} ms on average over ${Math.round(total.elements / total.passes)} elements, ${total.maxPassMs.toFixed(1)} ms at most`)
+console.log(`\npages wider than at 100 % (without the fit step / with it); "at 100 %" = pages that already scroll sideways:`)
+console.log(head.replace("width   ".padEnd(19), "width   at 100 %   "))
+row((w) => String(total.sidewaysAt100[w]).padEnd(11), (w, s) => `${total.wider[key(w, s, false)] ?? 0} / ${total.wider[key(w, s, true)] ?? 0}`)
+console.log(`\nwith the fit step: pages where a tilted box was drawn straight / a box grew downward / a smaller size was needed:`)
+console.log(head)
+row(() => "".padEnd(11), (w, s) => `${total.straightened[key(w, s, true)] ?? 0} / ${total.grown[key(w, s, true)] ?? 0} / ${total.steppedDown[key(w, s, true)] ?? 0}`)
+console.log(`\npages whose content has text cut off by a box that hides its overflow, and not at 100 % (without the fit step / with it):`)
+console.log(head)
+row(() => "".padEnd(11), (w, s) => `${total.cutPages[key(w, s, false)] ?? 0} / ${total.cutPages[key(w, s, true)] ?? 0}`)
 if (total.missedSamples.length) console.log(`\nmissed text, samples:\n  ${total.missedSamples.join("\n  ")}`)
+if (total.widerSamples.length) console.log(`\nstill wider with the fit step:\n  ${total.widerSamples.join("\n  ")}`)
+if (total.cutSamples.length) console.log(`\ncut-off text with the fit step, samples:\n  ${total.cutSamples.join("\n  ")}`)
 if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ engine, widths, scales, total, perBook }, null, 2))

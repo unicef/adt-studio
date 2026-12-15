@@ -83,22 +83,34 @@ in Chromium, at four sizes and four widths:
 | … of which held at the cap | 0.60 % |
 | Text inside an `<svg>` (not scaled) | 0 % |
 | Text that missed its size | 0 % |
-| One pass | 5.2 ms on average, over 65 elements |
+| One pass, with the fit step | 6.8 and 12.3 ms on average in two runs, over 65 elements |
 
-Pages that scroll sideways at a size but not at 100 %, as this spec leaves them and
-with generic layout rules added (raw / with rules), of 471:
+Larger text in an unchanged layout makes pages wider than the screen, so they scroll
+sideways. The fit step (§Design 2) prevents that. Pages that are wider at a size than
+at 100 %, without the fit step / with it, of 471:
 
-| Width | Already scrolling at 100 % | 125 % | 150 % | 175 % | 200 % |
+| Width | Already scrolling sideways at 100 % | 125 % | 150 % | 175 % | 200 % |
 |---|---|---|---|---|---|
-| 1366 px | 2 | 0 / 0 | 2 / 1 | 2 / 1 | 2 / 1 |
-| 768 px | 3 | 2 / 0 | 8 / 3 | 17 / 5 | 24 / 6 |
-| 390 px | 17 | 9 / 2 | 22 / 7 | 33 / 11 | 50 / 15 |
-| 320 px | 35 | 20 / 8 | 48 / 20 | 69 / 30 | 105 / 55 |
+| 1366 px | 2 | 1 / 0 | 3 / 0 | 3 / 0 | 3 / 0 |
+| 768 px | 3 | 4 / 0 | 10 / 0 | 19 / 0 | 26 / 0 |
+| 390 px | 17 | 22 / 0 | 35 / 0 | 47 / 0 | 64 / 0 |
+| 320 px | 35 | 49 / 0 | 79 / 0 | 100 / 0 | 136 / 0 |
 
-The pass reaches all the text. Larger text in an unchanged layout makes some pages
-scroll sideways: at 200 %, 50 of 471 at 390 px. That is accepted (D8). The "with rules"
-column shows what generic layout rules would recover; they are not part of this spec
-(§Non-goals).
+With the fit step no page is wider at any size than it is at 100 %. What caused the
+width, on the pages inspected: a long word or a web address at a large size; an item
+of a row that may not shrink or wrap; a text field or table with a fixed minimum
+width; a tilted box, which sticks out further when it gets taller.
+
+What the fit step's measured corrections did, at 200 %: it drew a tilted box straight
+on 3 pages at 390 px and 5 at 320 px, and let a box of fixed height grow on 2 to 3
+pages per width. No page needed the last resort, a smaller size.
+
+Text cut off by a box that hides its overflow, at a size and not at 100 % (pages,
+without the fit step / with it, at 200 %): 9 / 3 at 1366 px, 9 / 5 at 768 px, 20 / 5
+at 390 px, 40 / 4 at 320 px. Across all sizes and widths that is 8 pages of 471. On
+the ones inspected the text is placed at a fixed position over a picture or at the
+edge of a section that hides its overflow, and part of it crosses that edge. The fit
+step does not solve those; they are listed in §Design 6.
 
 The corpus is the `books/` folder of the owner's checkout. Each book is identified by
 the build version its packaging wrote (`adt/.build-version`):
@@ -120,9 +132,10 @@ the build version its packaging wrote (`adt/.build-version`):
 
 Limits of the measurement: the pass in the probe is a prototype of the rules below, not
 the reader's code; the books are local output of different ages; no fixed-layout book
-was available; the layout rules are the generic ones in the probe; clipped text inside
-boxes was not measured; text drawn by a pseudo-element with its own size cannot be seen
-by the probe.
+was available; text drawn by a pseudo-element with its own size cannot be seen by the
+probe; text that overlaps other text was not measured. The times were taken with four
+pages loading at once on a busy machine (the slowest pass took 53 ms in one run and
+246 ms in the other), so AC-23 is measured one page at a time.
 
 ## Goals
 
@@ -130,12 +143,12 @@ by the probe.
   Accessibility. The choice is saved like the other settings.
 - The setting is offered in every reflowable book whose export carries the reader, and
   it works the same over `http(s)://` and from disk.
-- Only the text grows. The page keeps its layout: images, spacing, boxes and
-  breakpoints do not change, and text re-wraps inside the box it is in.
+- Only the text grows. Images, spacing, colors and breakpoints do not change, and text
+  re-wraps inside the width it has.
+- A page gets longer, never wider. No page is wider at a larger size than it is at
+  100 %, so the reader keeps one scrollbar, the vertical one.
 - The setting applies to the page content and to the reader's interface.
 - At 100 % the reader changes nothing on the page.
-- A page may get longer, and at the larger sizes it may scroll sideways. Every part of
-  it can still be reached by scrolling.
 - The change is inside the reader: no pipeline, API or Studio code changes.
 
 ## Non-goals
@@ -153,13 +166,12 @@ by the probe.
   reader's interface (Tailwind scans the reader bundle, `tailwind.ts:50`).
 - **Nothing in fixed-layout books.** Their text is positioned in px and cannot re-wrap.
   The row is not shown and nothing is scaled.
-- **No layout changes for wider text.** The reader does not re-arrange a page to make
-  room: no wrapping of rows, no shrinking of boxes, no scrolling tables. A reader who
-  picks 200 % on a phone may have to scroll sideways on some pages (50 of 471 at
-  390 px). Generic rules would bring that to 15; they change how pages look, so they
-  are a separate decision and a possible follow-up.
+- **No redesign of pages for larger text.** The reader changes a page's layout only as
+  far as the fit step needs to keep the page's width (§Design 2). It does not move
+  content, change columns or resize images.
 - **No uppercase setting.** That is #1213.
-- **No fix for pages that already scroll sideways at 100 %.**
+- **No fix for pages that already scroll sideways at 100 %** (17 of 471 at 390 px).
+  They do not get wider, and they are not made narrower.
 - **No change to `SegmentedRow`'s ARIA or the `Switch`'s dark-theme contrast**, both
   noted in #1212. They get their own issues.
 - **No zoom.** The root font size is never changed.
@@ -212,8 +224,40 @@ scales text while a size above 100 is chosen.
 - At 100 the reader writes nothing and removes everything it wrote. A page at 100 % is
   the page as it is today.
 
-**2. When the pass runs.** After the first pass a change between two sizes above 100
-is a change of one variable. The pass itself runs:
+**2. The fit step.** Larger text must make a page longer, never wider. With a size
+above 100 the pass also writes the following, on page content only (inside
+`#content`), from the computed styles it has already read:
+
+- A long word or a web address may break (`overflow-wrap: anywhere`, in one style
+  element that exists only above 100).
+- An item of a row or a grid may become narrower than its text (`min-width: 0` where
+  it is `auto`). A minimum width the page sets is limited to the container
+  (`min(<value>, 100%)`). The same holds for a fieldset and a table cell.
+- An item of a row or a grid, a text field, a select, a table and an inline box are
+  never wider than their container (`max-width` of 100 % less their own side margins,
+  joined by `min()` with a maximum the page sets).
+- Text held on one line (`white-space: nowrap`) may wrap, unless it is visually
+  hidden.
+- An item of a row that may not shrink and holds text may shrink.
+
+After layout the pass makes two corrections that depend on what it measures:
+
+- A tilted or scaled box (`transform`, `rotate`, `scale`) that now sticks out of the
+  page is drawn straight.
+- A box that hides its overflow and is now too short for its content grows downward:
+  its height becomes automatic, with its old height as the minimum.
+
+If the page is still wider than at 100 %, the reader uses the next smaller size on that
+page, and the next, until it is not. The chosen size stays chosen and applies again on
+the next page. This last resort was needed on no page of the corpus.
+
+Images, colors, spacing and breakpoints are not touched. Every write of the fit step is
+`!important`, inline, and undone at 100 like the sizes. The fit step does not apply to
+the reader's own interface, whose components are fitted by hand (AC-20).
+
+**3. When the pass runs.** After the first pass a change between two sizes above 100
+is a change of one variable, after which the two measured corrections and the last
+resort are evaluated again. The pass itself runs:
 
 - at boot, before the page content is revealed (`showMainContent`,
   `shared/lib/errors.ts:49`), so text is never seen at one size and then another. From
@@ -235,7 +279,7 @@ After a change of size the reader dispatches one `resize` event, so the glossary
 popover, the audio badges and the comment pins re-measure. Its own resize listener
 ignores that event.
 
-**3. State.** A persisted `textSize` setting holds one of the five values, default 100
+**4. State.** A persisted `textSize` setting holds one of the five values, default 100
 (`ui.atoms.ts`, beside `iconSize`). A value outside the five, from storage, is read as
 100. In a Studio preview it is stored per book: `textSize` joins `READER_SETTING_KEYS`
 (`persist.ts:69`), so one book's preview does not change another's. It is not among the
@@ -247,7 +291,7 @@ In a fixed-layout book the pass never runs, whatever is stored. Packaging alread
 writes `fixedLayout: true` into `assets/config.json` (`web.ts:1212`); the reader does
 not read it today and starts to (`config.atoms.ts`).
 
-**4. The control.** One row, "Text size", first in the existing Accessibility section:
+**5. The control.** One row, "Text size", first in the existing Accessibility section:
 five "A"s, each drawn larger than the last.
 
 - It is a `radiogroup` named by its label, with five `radio` buttons named
@@ -267,7 +311,7 @@ five "A"s, each drawn larger than the last.
 A row of sizes is used instead of a stepper because every size is one tap away, the
 current one is visible, and there is no number for a nine-year-old to read (#1212).
 
-**5. What the pass cannot reach.** These keep their size, and the PR that implements
+**6. What the pass cannot reach.** These keep their size, and the PR that implements
 the pass lists any it finds on the corpus:
 
 - text drawn by `::before`, `::after` or `::placeholder` when a rule gives that
@@ -275,7 +319,13 @@ the pass lists any it finds on the corpus:
   list marker);
 - text inside an `<svg>`, a canvas or an embedded frame.
 
-**6. The reader designer (SPEC-0031, #1288).** The designer lets an author set the size
+A third limit is about layout, not size. Text placed at a fixed position over a
+picture, or at the edge of a section that hides its overflow, can cross that edge and
+be partly cut off, or overlap other text, when it grows. This happened on 8 of 471
+pages. The reader cannot repair such a page in general; the pages are named in the
+acceptance run and filed (AC-19).
+
+**7. The reader designer (SPEC-0031, #1288).** The designer lets an author set the size
 of the reader's interface text (`text_size`). That is the interface's size at 100 %;
 this setting multiplies it for the person reading. The two do not conflict. When the
 designer gains "what readers can change", this row is listed there with the others.
@@ -284,8 +334,9 @@ designer gains "what readers can change", this row is listed there with the othe
 
 - **D1.** The text is scaled inside the reader, element by element, from rendered
   sizes. Nothing is rewritten at packaging.
-- **D2.** Only font size and line height change. The root font size, spacing, images
-  and breakpoints never do.
+- **D2.** Font size and line height change, and the fit step changes what it must to
+  keep the page's width. The root font size, spacing, images and breakpoints never
+  change.
 - **D3.** Five fixed steps, 100 to 200 %, default 100, stored as a number.
 - **D4.** The setting ships wherever the reader ships: the web export, SCORM (the same
   bundle, wrapped) and the Studio Preview stage. No export format is changed for it.
@@ -293,8 +344,9 @@ designer gains "what readers can change", this row is listed there with the othe
 - **D6.** The row lives in the existing Accessibility section and cannot be locked or
   hidden by this spec. (The first version proposed its own "Text" section.)
 - **D7.** The reader's interface text scales with the page text.
-- **D8.** The page layout is not changed. Sideways scrolling at the larger sizes is
-  accepted. Text that a box of fixed size cuts off is reported and filed (AC-17).
+- **D8.** A page gets longer, never wider. No page is wider at a larger size than at
+  100 %. When the fit step cannot achieve that on a page, that page is shown at the
+  largest size at which it fits.
 - **D9.** Text is capped at 72 px, 48 px under 640 px wide, each element on its own.
 - **D10.** The two new strings are translated in all 69 reader locales. The
   neighbouring settings strings exist in six.
@@ -304,11 +356,11 @@ designer gains "what readers can change", this row is listed there with the othe
 ## Impact map
 
 - **Packages and files.** `apps/adt-runtime` only: the pass and its hook (new), the
-  row component (new), `SettingsTab.tsx`, `ui.atoms.ts`, `config.atoms.ts`, `persist.ts`, the boot and
-  page-turn sequence (`boot.tsx`, `lifecycle.ts`, `page-swap.ts`), and the deletion of
+  row component (new), `SettingsTab.tsx`, `ui.atoms.ts`, `config.atoms.ts`,
+  `persist.ts`, the boot and page-turn sequence (`boot.tsx`, `lifecycle.ts`, `page-swap.ts`), and the deletion of
   `useZoomController.ts`. Plus `assets/adt/interface_translations/*` (69 files) and
   the rebuilt reader bundle. `scripts/probes/spec-0028-text-scale.mjs` gains a mode
-  that drives the real reader. Expected size: about 400 lines without the translation
+  that drives the real reader. Expected size: about 500 lines without the translation
   files.
 - **Not touched.** `packages/pipeline`, `packages/types`, `apps/api`, `apps/studio`,
   `config.yaml`, `docs/WEBPUB_EXPORT.md`, the book stylesheet's source
@@ -344,33 +396,48 @@ reader, because the test DOM does not lay out)
 - [ ] AC-3: With a 40 px heading that holds a child at half its size, at 200 % and a
       48 px cap, the heading is 48 px and the child 40 px. The same holds for a child
       sized in `%` and for one that inherits.
-- [ ] AC-4: Choosing 100 removes every declaration the pass wrote and puts back a
-      `font-size` or `line-height` the element had in its own `style` attribute.
+- [ ] AC-4: Choosing 100 removes every declaration and the style element the pass
+      wrote, those of the fit step included, and puts back any value the element had
+      in its own `style` attribute for a property the pass wrote.
       Running the pass twice gives the same result as running it once.
-- [ ] AC-5: After the first pass, a change between two sizes above 100 writes only the
-      variable and the attribute on `<html>`.
+- [ ] AC-5: After the first pass, a change between two sizes above 100 writes the
+      variable and the attribute on `<html>`, and nothing on an element except a
+      measured correction of the fit step.
 - [ ] AC-6: An element added later, an element whose `class` or `style` changes, and a
       resized viewport are measured again at their 100 % size, not at the scaled one.
       The pass's own writes do not start another pass.
 - [ ] AC-7: A change of size dispatches one `resize` event, and that event does not
       start another pass.
+- [ ] AC-8: At a size above 100, inside `#content`: an item of a flex or grid
+      container with `min-width: auto` gets `min-width: 0`; a `min-width` in px gets
+      `min(<value>, 100%)`; such an item, a text field, a select, a table and an inline
+      box get a `max-width` of 100 % less their side margins, joined with a maximum
+      they had; an element with `white-space: nowrap` that is not visually hidden gets
+      `normal`; a flex item with `flex-shrink: 0` that holds text gets `1`. An element
+      outside `#content` gets none of these.
+- [ ] AC-9: Given injected measurements: a tilted box that sticks out of the page gets
+      `transform`, `rotate` and `scale` of `none`, and one that fits keeps them; a box
+      that hides its overflow and is too short gets an automatic height with its old
+      height as minimum; a page still wider than at 100 % is set to the next smaller
+      size until it fits, while the stored choice is unchanged; a page that is already
+      wider than the viewport at 100 % is compared with its own width at 100 %.
 
 The setting
 
-- [ ] AC-8: Choosing a size sets `data-text-size` and `--adt-text-scale` on `<html>`,
+- [ ] AC-10: Choosing a size sets `data-text-size` and `--adt-text-scale` on `<html>`,
       and choosing 100 removes them. The choice survives an in-place page turn and a
       reload.
-- [ ] AC-9: In a Studio preview the choice is stored per book, and it is not among the
+- [ ] AC-11: In a Studio preview the choice is stored per book, and it is not among the
       settings the preview reports to Studio.
-- [ ] AC-10: A stored value outside the five sizes is read as 100.
-- [ ] AC-11: In a fixed-layout book the row is not rendered and nothing is scaled,
+- [ ] AC-12: A stored value outside the five sizes is read as 100.
+- [ ] AC-13: In a fixed-layout book the row is not rendered and nothing is scaled,
       whatever is stored.
-- [ ] AC-12: The control is a `radiogroup` named by its label. Its five radios are named
+- [ ] AC-14: The control is a `radiogroup` named by its label. Its five radios are named
       "Size n of 5" and expose `aria-checked`. Only the chosen one is in the tab order.
       Arrow keys, Home and End move the choice and the focus.
-- [ ] AC-13: With all four existing accessibility settings locked, a reflowable book
+- [ ] AC-15: With all four existing accessibility settings locked, a reflowable book
       shows the Accessibility section with the text-size row alone.
-- [ ] AC-14: `text-size-label` and `text-size-option` (with `${n}` and `${m}`) are
+- [ ] AC-16: `text-size-label` and `text-size-option` (with `${n}` and `${m}`) are
       present in every reader locale.
 
 Measured (acceptance run by the owner with `scripts/probes/spec-0028-text-scale.mjs`
@@ -378,31 +445,32 @@ driving the real reader, on books exported with it, opened from disk and over
 `http://`, in Chromium, Firefox and WebKit; the command, the books with their build
 versions, and the numbers are recorded in the PR)
 
-- [ ] AC-15: At 100 %, no element of the page carries a declaration, attribute or style
+- [ ] AC-17: At 100 %, no element of the page carries a declaration, attribute or style
       element from this feature, and every text node has the computed font size and
       line height it has without it.
-- [ ] AC-16: At each size above 100, every visible text node outside images is drawn at
+- [ ] AC-18: At each size above 100, every visible text node outside images is drawn at
       that multiple of its 100 % size, or at the cap, in the page content and in the
       open Settings, Contents, Glossary and Language panels. This includes a value
       typed into a field, activity feedback shown after an answer, and the page after a
       language change. The glyphs of the text-size control are the one exception. The
       results from disk and over `http://` are the same.
-- [ ] AC-17: At each of the five sizes, at 1366, 768, 390 and 320 px wide, every part
-      of every page can be reached by scrolling, and images and boxes that hold no text
-      keep the size they have at 100 %. The
-      number of pages that scroll sideways at each size and width is recorded; it is
-      not a pass bar. A box that cuts off text at a larger size and not at 100 % is
-      named in the PR with its cause and filed.
-- [ ] AC-18: At 200 % and 320 px wide, in the light and the dark theme, every control
+- [ ] AC-19: At each of the five sizes, at 1366, 768, 390 and 320 px wide, no page of
+      the corpus is wider than it is at 100 %: none gains a sideways scrollbar, and one
+      that has it at 100 % does not scroll further. Images keep the size they have at
+      100 %. Recorded in the PR: the pages where a tilted box was drawn straight, where
+      a box grew, and where a smaller size was used, each of the last with its cause.
+      A page where text is cut off or overlaps other text at a larger size and not at
+      100 % is named with its cause and filed.
+- [ ] AC-20: At 200 % and 320 px wide, in the light and the dark theme, every control
       of the dock and of the Settings, Contents, Glossary and Language panels is
       visible and can be operated, and the control's glyphs and shape are the same as
       at 100 %.
-- [ ] AC-19: Each option of the control is at least 44 px in both directions, and the
+- [ ] AC-21: Each option of the control is at least 44 px in both directions, and the
       chosen option has a contrast of at least 3:1 against the others in both themes.
-- [ ] AC-20: On load with a stored size, from disk and over `http://`, the page content
+- [ ] AC-22: On load with a stored size, from disk and over `http://`, the page content
       is never shown at 100 % first. The same holds when the book's configuration
       arrives late.
-- [ ] AC-21: On the corpus, one pass at boot takes under 50 ms on the page with the
+- [ ] AC-23: On the corpus, one pass at boot takes under 50 ms on the page with the
       most elements.
 
 ## Test plan
@@ -416,13 +484,15 @@ versions, and the numbers are recorded in the PR)
 | AC-5 | unit | same | `AC-5: a change between sizes writes only the variable` |
 | AC-6 | unit | same | `AC-6: new, changed and resized elements are measured at 100 %` |
 | AC-7 | unit | `apps/adt-runtime/src/features/settings/hooks/useTextSizeSync.test.ts` (new) | `AC-7: dispatches one resize and ignores it` |
-| AC-8 | unit | same, and `features/navigation/lib/page-swap.test.ts` | `AC-8: the size follows the choice and survives a page turn` |
-| AC-9 | unit | `apps/adt-runtime/src/shared/state/persist.test.ts` | `AC-9: a preview stores the text size per book and does not report it` |
-| AC-10, AC-11 | unit | `useTextSizeSync.test.ts` (new) | `AC-10: …`, `AC-11: …` |
-| AC-12 | component | `apps/adt-runtime/src/features/settings/components/TextSizeRow.test.tsx` (new) | `AC-12: is a radio group with one tab stop and arrow keys` |
-| AC-13 | component | `SettingsTab` test (new) | `AC-13: the text-size row keeps the Accessibility section visible` |
-| AC-14 | unit | reader locale test (new) | `AC-14: every locale has the text-size strings` |
-| AC-15 – AC-21 | measured | acceptance run with the probe, recorded in the PR that closes them | — |
+| AC-8 | unit | `text-scale.test.ts` (new) | `AC-8: lets content boxes shrink to their container` |
+| AC-9 | unit | same | `AC-9: straightens, grows and steps down from measurements` |
+| AC-10 | unit | same, and `features/navigation/lib/page-swap.test.ts` | `AC-10: the size follows the choice and survives a page turn` |
+| AC-11 | unit | `apps/adt-runtime/src/shared/state/persist.test.ts` | `AC-11: a preview stores the text size per book and does not report it` |
+| AC-12, AC-13 | unit | `useTextSizeSync.test.ts` (new) | `AC-12: …`, `AC-13: …` |
+| AC-14 | component | `apps/adt-runtime/src/features/settings/components/TextSizeRow.test.tsx` (new) | `AC-14: is a radio group with one tab stop and arrow keys` |
+| AC-15 | component | `SettingsTab` test (new) | `AC-15: the text-size row keeps the Accessibility section visible` |
+| AC-16 | unit | reader locale test (new) | `AC-16: every locale has the text-size strings` |
+| AC-17 – AC-23 | measured | acceptance run with the probe, recorded in the PR that closes them | — |
 
 The unit tests cover the pass's rules with injected sizes. What a browser really draws
 is covered by the measured criteria: CI has no browser (the existing Playwright tests
@@ -434,10 +504,10 @@ each book's build version, and is read-only, so another reviewer can repeat the 
 
 Two PRs, each revertable alone in reverse order:
 
-1. **The pass and the setting** (AC-1 to AC-13, AC-15 to AC-21): the pass, its
-   triggers, the state and the row, with English strings. The probe gains its
+1. **The pass and the setting** (AC-1 to AC-15, AC-17 to AC-23): the pass with its
+   fit step, its triggers, the state and the row, with English strings. The probe gains its
    real-reader mode.
-2. **Translations** (AC-14): the two strings in 69 locales.
+2. **Translations** (AC-16): the two strings in 69 locales.
 
 No flag and no migration. A book exported earlier keeps working unchanged and gains the
 setting when it is exported again. #1213 can start after PR 1.
@@ -448,15 +518,16 @@ setting when it is exported again. #1213 can start after PR 1.
   200 %; for that text the claim rests on browser zoom, which keeps working. At 200 %
   the cap holds back only text that is larger than 36 px at 100 % (24 px under 640 px
   wide).
-- The setting is not claimed as conformance with WCAG 1.4.10 (Reflow). At the larger
-  sizes some pages scroll in two directions, most of all at 320 CSS px, the width that
-  criterion names (105 of 471 at 200 %). Browser zoom, which re-flows the page, remains
-  the path for that criterion. AC-17 records the numbers at 320 px.
+- The setting is not claimed as conformance with WCAG 1.4.10 (Reflow). It adds no
+  sideways scrolling at any size (AC-19), 320 CSS px included. But 35 of 471 pages
+  already scroll sideways at 320 px at 100 %, and on a few pages text placed over a
+  picture is cut off at the larger sizes (§Design 6). Browser zoom remains the path for
+  that criterion.
 
 ## Open questions
 
 1. **Should the dock's own labels scale (D7)?** The dock was not measured at 320 px.
-   Default: yes, unless the acceptance run for AC-18 shows the dock cannot hold them, in
+   Default: yes, unless the acceptance run for AC-20 shows the dock cannot hold them, in
    which case this spec is amended to exempt the dock. — @gbergengruen
 2. **All 69 locales or the six that have the neighbouring strings (D10)?** Default: all.
    — @gbergengruen
@@ -468,7 +539,7 @@ setting when it is exported again. #1213 can start after PR 1.
 | 1. The value grammar missed `vw` terms and absolute keywords | No grammar. The pass reads the size the browser computed, however it was written (§Design 1). |
 | 2. Inline and page-level sizes bypass a stylesheet transform | They are read like any other size. An inline size the pass overwrites is restored at 100 % (AC-4). |
 | 3. A capped ancestor held back `em` and `%` children | Each element carries its own final size, so a child reaches its own multiple or the cap (AC-3). |
-| 4. The Preview stylesheet also serves Storyboard; byte-identity could not hold | No stylesheet is transformed and no rule is added to the book stylesheet. The promise is now "at 100 % the reader changes nothing" (AC-15). |
+| 4. The Preview stylesheet also serves Storyboard; byte-identity could not hold | No stylesheet is transformed and no rule is added to the book stylesheet. The promise is now "at 100 % the reader changes nothing" (AC-17). |
 | Keep the measurement script and the corpus identity | `scripts/probes/spec-0028-text-scale.mjs` is committed and prints each book's build version. |
-| Typed input, activity feedback, language change, late configuration, boot with a stored size | AC-6, AC-16 and AC-20. Default and locked sizes no longer exist. |
-| WCAG wording: 320 px, the table exception, capped text | §Accessibility claims. Reflow is no longer claimed, the table rule is gone with the layout rules, and AC-17 and AC-18 measure at 320 px. |
+| Typed input, activity feedback, language change, late configuration, boot with a stored size | AC-6, AC-18 and AC-22. Default and locked sizes no longer exist. |
+| WCAG wording: 320 px, the table exception, capped text | §Accessibility claims. Reflow is not claimed as conformance. There is no table exception: tables are fitted like other boxes. AC-19 and AC-20 measure at 320 px. |
