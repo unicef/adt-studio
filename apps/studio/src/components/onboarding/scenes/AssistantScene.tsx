@@ -1,3 +1,4 @@
+import { useId } from "react"
 import { Settings2, Sparkles } from "lucide-react"
 import { Trans } from "@lingui/react/macro"
 import { cn } from "@/lib/utils"
@@ -13,8 +14,11 @@ const TOKENS = "[--ap-fg:var(--ob-fg)] [--ap-muted:var(--ob-muted)] [--ap-surfac
  * inputs, which the flow's Enter-to-Continue skips, so arrowing through the roster never jumps a step.
  */
 export function AssistantScene(_props: OnboardingStepProps) {
+  // "Meet ADT" names the roster; the rest of the heading describes it.
+  const titleId = useId()
   return (
     <AssistantPicker
+      labelId={titleId}
       className={cn("animate-onboarding-fade-in h-full w-full px-10 pb-5 pt-12", TOKENS)}
       heading={
         <>
@@ -22,7 +26,7 @@ export function AssistantScene(_props: OnboardingStepProps) {
             <Sparkles className="h-4 w-4" strokeWidth={2.4} />
             <Trans>Your assistant</Trans>
           </div>
-          <h2 className="text-balance text-[24px] font-semibold leading-[1.08] tracking-[-0.02em] text-[var(--ob-fg)]">
+          <h2 id={titleId} className="text-balance text-[24px] font-semibold leading-[1.08] tracking-[-0.02em] text-[var(--ob-fg)]">
             <Trans>Meet ADT</Trans>
           </h2>
           <p className="mt-1 text-[12.5px] leading-snug text-[var(--ob-muted)]">

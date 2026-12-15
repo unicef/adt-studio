@@ -2557,7 +2557,7 @@ msgid "Assistant model saved"
 msgstr "Modeli i asistentit u ruajt"
 
 msgid "assistant personality character classic nerdy scientist emo rocker pop singer painter pirate karateka karate sensei hooper basketball wheelchair add book"
-msgstr "asistent personalitet personazh klasik nerd shkencëtar emo rokerr këngëtare pop piktor pirat karateist karate sensei mjeshtër basketbollist basketboll karrige me rrota shto libër"
+msgstr "asistent personalitet personazh klasik nerd shkencëtar emo roker rokeri këngëtare pop piktor pirat karateist karate sensei mjeshtër basketbollist basketboll karrige me rrota shto libër"
 
 msgid "at least {storage}"
 msgstr "të paktën {storage}"
@@ -6582,7 +6582,7 @@ msgid "How activities are rendered in each section."
 msgstr "Si renderohen aktivitetet në çdo seksion."
 
 msgid "How ADT looks and talks in Add Book. It helps the same way whichever you pick."
-msgstr "Si duket dhe flet ADT te Shto libër. Ndihmon njësoj, çfarëdo që të zgjedhësh."
+msgstr "Si duket dhe flet ADT te Shto libër. Ndihmon njësoj, çfarëdo që të zgjidhni."
 
 msgid "How ADT Studio looks on this machine."
 msgstr "Si duket ADT Studio në këtë makinë."
@@ -10395,7 +10395,7 @@ msgid "Pick a source section. Its layout will be applied to this section while k
 msgstr "Zgjidhni një seksion burimor. Struktura e tij do të zbatohet në këtë seksion duke ruajtur përmbajtjen dhe data-id-të e këtij seksioni."
 
 msgid "Pick ADT's personality"
-msgstr "Zgjidh personalitetin e ADT"
+msgstr "Zgjidhni personalitetin e ADT"
 
 msgid "Pick another language only if you want the whole book translated into it."
 msgstr "Zgjidhni një gjuhë tjetër vetëm nëse doni që i gjithë libri të përkthehet në të."
@@ -10410,7 +10410,7 @@ msgid "Pick from Book"
 msgstr "Zgjidhni nga Libri"
 
 msgid "Pick its personality. ADT helps the same way whichever you pick."
-msgstr "Zgjidh personalitetin e tij. ADT ndihmon njësoj, çfarëdo që të zgjedhësh."
+msgstr "Zgjidhni personalitetin e tij. ADT ndihmon njësoj, çfarëdo që të zgjidhni."
 
 msgid "Pick one if it fits your book better."
 msgstr "Zgjidhni një tjetër nëse i përshtatet më mirë librit tuaj."
@@ -16193,7 +16193,7 @@ msgid "Welcome to the ADT Studio beta"
 msgstr "Mirë se vini në beta-n e ADT Studio"
 
 msgid "Welcome. I'm ADT. Bring me your PDF and we'll take it one step at a time."
-msgstr "Mirë se vini. Unë jam ADT. Më sill PDF-në tënde dhe do ta bëjmë hap pas hapi."
+msgstr "Mirë se vjen. Unë jam ADT. Më sill PDF-në tënde dhe do ta bëjmë hap pas hapi."
 
 msgid "What a reader sees"
 msgstr "Çfarë sheh një lexues"
@@ -16582,7 +16582,7 @@ msgstr "Llogaria juaj ka nevojë për një adresë interneti së pari"
 
 #. Above the personality's name plate: this is your ADT, in the picked personality
 msgid "Your ADT"
-msgstr "ADT-ja jote"
+msgstr "ADT-ja juaj"
 
 msgid "Your AI provider didn't accept the API key."
 msgstr "Ofruesi juaj i AI nuk e pranoi çelësin API."

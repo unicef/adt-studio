@@ -91,15 +91,18 @@ if (typeof window !== "undefined") {
 /**
  * A character that feels alive: its hello painting with a live face on top. It eases between
  * expressions, blinks every few seconds, looks toward the pointer, and its mouth moves while
- * `phase` is "talk" (one shape per word, `beat`). Decoration (aria-hidden); clicks go to `onPoke`.
+ * `phase` is "talk" (one shape per word, `beat`). `still` stops the blinking (the motion time limit).
+ * Decoration (aria-hidden): a mouse click goes to `onPoke`, a small extra with nothing new to read.
  */
-export function LiveBuddy({ id, size, phase = "idle", beat = 0, onPoke, className }: { id: AssistantId; size: number; phase?: GreetPhase; beat?: number; onPoke?: () => void; className?: string }) {
+export function LiveBuddy({ id, size, phase = "idle", beat = 0, still = false, onPoke, className }: { id: AssistantId; size: number; phase?: GreetPhase; beat?: number; still?: boolean; onPoke?: () => void; className?: string }) {
   const svgRef = useRef<SVGSVGElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const faceRef = useFace(svgRef, id)
   const updateRef = useRef<() => void>(() => {})
   const phaseRef = useRef({ phase, beat })
   phaseRef.current = { phase, beat }
+  const stillRef = useRef(still)
+  stillRef.current = still
 
   useEffect(() => {
     const face = faceRef.current
@@ -124,7 +127,7 @@ export function LiveBuddy({ id, size, phase = "idle", beat = 0, onPoke, classNam
     updateRef.current = update
     following.add(update)
     update()
-    const stopBlinking = startBlinking(face, () => phaseRef.current.phase === "idle")
+    const stopBlinking = startBlinking(face, () => phaseRef.current.phase === "idle" && !stillRef.current)
     return () => {
       stopBlinking()
       following.delete(update)
@@ -151,7 +154,7 @@ export function LiveBuddy({ id, size, phase = "idle", beat = 0, onPoke, classNam
       aria-hidden
       onClick={onPoke}
       data-phase={phase}
-      className={cn("lb-buddy relative shrink-0 select-none", onPoke && "cursor-pointer", className)}
+      className={cn("lb-buddy relative shrink-0 select-none", className)}
       style={{ width: size, height: size }}
     >
       <div className="lb-body absolute inset-0">

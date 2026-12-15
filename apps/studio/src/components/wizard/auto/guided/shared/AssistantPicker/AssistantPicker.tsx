@@ -74,6 +74,8 @@ export function AssistantPicker({
   const picked = pick && pick.n === surprised ? name(pick.id) : null
   const [said, setSaid] = useState("")
   useEffect(() => {
+    // Emptied first, so the same name landing twice in a row is still read out, and a hand pick drops the old line.
+    setSaid("")
     if (!picked) return
     const timer = setTimeout(() => setSaid(t`ADT's personality is now ${picked}.`), ANNOUNCE_MS)
     return () => clearTimeout(timer)
@@ -229,10 +231,10 @@ export function AssistantPicker({
             <div key={`in-${made}`} className={cn("relative z-[1]", fx > 0 && "ap-poof-in")}>
               {paused ? (
                 <div aria-hidden className="grid size-[170px] place-items-center">
-                  <StillBuddy id={current} className="size-full" />
+                  <StillBuddy id={current} blink={false} className="size-full" />
                 </div>
               ) : (
-                <LiveBuddy key={made} id={current} size={170} phase={greet.phase} beat={greet.shown} onPoke={greet.poke} />
+                <LiveBuddy key={made} id={current} size={170} phase={greet.phase} beat={greet.shown} still={still} onPoke={greet.poke} />
               )}
             </div>
           </div>

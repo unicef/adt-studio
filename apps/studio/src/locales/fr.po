@@ -6582,7 +6582,7 @@ msgid "How activities are rendered in each section."
 msgstr "Comment les activités sont rendues dans chaque section."
 
 msgid "How ADT looks and talks in Add Book. It helps the same way whichever you pick."
-msgstr "L'apparence et le ton d'ADT dans Ajouter un livre. Il aide de la même façon, quel que soit ton choix."
+msgstr "L'apparence et le ton d'ADT dans Ajouter un livre. Il aide de la même façon, quel que soit votre choix."
 
 msgid "How ADT Studio looks on this machine."
 msgstr "Comment ADT Studio apparaît sur cette machine."
@@ -10395,7 +10395,7 @@ msgid "Pick a source section. Its layout will be applied to this section while k
 msgstr "Choisissez une section source. Sa mise en page sera appliquée à cette section tout en conservant le contenu et les data-ids de cette section."
 
 msgid "Pick ADT's personality"
-msgstr "Choisis la personnalité d'ADT"
+msgstr "Choisissez la personnalité d'ADT"
 
 msgid "Pick another language only if you want the whole book translated into it."
 msgstr "Choisissez une autre langue seulement si vous voulez faire traduire tout le livre."
@@ -10410,7 +10410,7 @@ msgid "Pick from Book"
 msgstr "Choisir dans le livre"
 
 msgid "Pick its personality. ADT helps the same way whichever you pick."
-msgstr "Choisis sa personnalité. ADT aide de la même façon, quel que soit ton choix."
+msgstr "Choisissez sa personnalité. ADT aide de la même façon, quel que soit votre choix."
 
 msgid "Pick one if it fits your book better."
 msgstr "Choisissez-en une autre si elle convient mieux à votre livre."
@@ -16582,7 +16582,7 @@ msgstr "Votre compte a besoin d'une adresse web d'abord"
 
 #. Above the personality's name plate: this is your ADT, in the picked personality
 msgid "Your ADT"
-msgstr "Ton ADT"
+msgstr "Votre ADT"
 
 msgid "Your AI provider didn't accept the API key."
 msgstr "Votre fournisseur d'IA n'a pas accepté la clé API."

@@ -16448,7 +16448,7 @@ msgid "Written on version {0} of this book"
 msgstr "Escrito en la versión {0} de este libro"
 
 msgid "Yeah! ADT in the house! Let's turn your PDF up to eleven."
-msgstr "¡Sí! ¡ADT en la casa! Subamos tu PDF a once."
+msgstr "¡Sí! ¡ADT en la casa! Subamos tu PDF al máximo."
 
 msgid "Yellow, with a paint-splashed apron and a palette"
 msgstr "Amarillo, con un delantal manchado de pintura y una paleta"

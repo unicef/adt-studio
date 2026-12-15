@@ -15,10 +15,14 @@ describe("Face options", () => {
     expect(lenses.every((l) => l.getAttribute("stroke") === "#c9a24a")).toBe(true)
   })
 
-  it("draws no glasses for a character without them", () => {
-    const svg = svgOf()
-    new Face(svg, LIVE.rocker)
-    expect(svg.querySelectorAll("circle[stroke='#c9a24a']")).toHaveLength(0)
+  it("adds the wire glasses only when the character has specs", () => {
+    const plain = svgOf()
+    new Face(plain, LIVE.rocker)
+    const withSpecs = svgOf()
+    new Face(withSpecs, { ...LIVE.rocker, specs: { kind: "round", color: "#c9a24a" } })
+    // Two round lenses more, and nothing else in the plain face is drawn in the wire colour.
+    expect(withSpecs.querySelectorAll("circle").length - plain.querySelectorAll("circle").length).toBe(2)
+    expect(plain.querySelectorAll("[stroke='#c9a24a']")).toHaveLength(0)
   })
 
   it("moves the Sensei's beard and moustache down with his lowered mouth", () => {
