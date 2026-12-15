@@ -2556,8 +2556,8 @@ msgstr "Dëshmitë e caktimit"
 msgid "Assistant model saved"
 msgstr "Modeli i asistentit u ruajt"
 
-msgid "assistant personality character classic nerdy emo rocker pop singer skater painter pirate karateka karate add book"
-msgstr "asistent personalitet personazh klasik nerd emo rokerr këngëtare pop skejter piktor pirat karateist karate shto libër"
+msgid "assistant personality character classic nerdy scientist emo rocker pop singer skater painter pirate karateka karate sensei hooper basketball wheelchair add book"
+msgstr "asistent personalitet personazh klasik nerd shkencëtar emo rokerr këngëtare pop skejter piktor pirat karateist karate sensei mjeshtër basketbollist basketboll karrige me rrota shto libër"
 
 msgid "at least {storage}"
 msgstr "të paktën {storage}"

@@ -76,7 +76,8 @@ export interface LiveChar {
   patch?: 1 | -1
   /**
    * Thin wire glasses: "round" lenses wide enough for the whole eye, or "halfmoon" reading glasses low on the
-   * eyes. With a `tint` they are dark glasses (the eyes stay closed behind them) whose shine slides as the face turns. They sit under the beard, and ride the face: up when the cheeks lift, a
+   * eyes. With a `tint` they are dark glasses whose shine slides as
+   * the face turns (set `eyesClosed` too for closed eyes behind them). They sit under the beard, and ride the face: up when the cheeks lift, a
    * little down while talking, tilting with the brows, easing behind the face like a real frame.
    */
   specs?: { kind: "round" | "halfmoon"; color: string; tint?: string }
@@ -271,8 +272,9 @@ export class Face {
       br.setAttribute("stroke", ch.brows.color)
       br.setAttribute("stroke-width", String(ch.brows.width))
     }
-    // A lowered mouth (mouthDy) takes the beard and moustache with it.
-    if (p.mouthDy) for (const bg of [beardG, tacheG]) bg.setAttribute("transform", `translate(0 ${p.mouthDy})`)
+    // A moved mouth takes the beard with it (the moustache gets mouthDx in render).
+    if (p.mouthDy || p.mouthDx) beardG.setAttribute("transform", `translate(${p.mouthDx ?? 0} ${p.mouthDy ?? 0})`)
+    if (p.mouthDy) tacheG.setAttribute("transform", `translate(0 ${p.mouthDy})`)
     this.irisStops.forEach((st, i) => st.setAttribute("stop-color", ch.eyes[i]))
     this.render()
   }
@@ -368,7 +370,8 @@ export class Face {
   private hairTarget() {
     const p = this.cur
     const ms = this.geo.mouthS ?? 1
-    const top = (p.mcy + p.msag - p.march) * ms
+    // The same space render() draws the mouth in: only the arch and opening scale with mouthS.
+    const top = p.mcy + p.msag - p.march * ms
     const bottom = top + p.mopen * ms
     const jaw = bottom - SMILE_BOTTOM
     return { jaw, tip: jaw, sway: -p.lx * 12, tache: Math.max(-6, Math.min(5, (top - SMILE_TOP) * 0.35)), curl: p.happy * 8 + (p.msag - MOUTHS.smile.msag) * 1.5 }

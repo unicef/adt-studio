@@ -2554,8 +2554,8 @@ msgstr "Evidencia de asignación"
 msgid "Assistant model saved"
 msgstr "Modelo del asistente guardado"
 
-msgid "assistant personality character classic nerdy emo rocker pop singer skater painter pirate karateka karate add book"
-msgstr "asistente personalidad personaje clásico nerd emo rockero cantante pop skater pintor pirata karateka kárate añadir libro"
+msgid "assistant personality character classic nerdy scientist emo rocker pop singer skater painter pirate karateka karate sensei hooper basketball wheelchair add book"
+msgstr "asistente personalidad personaje clásico nerd científico emo rockero cantante pop skater pintor pirata karateka kárate sensei maestro encestador baloncesto silla de ruedas añadir libro"
 
 msgid "at least {storage}"
 msgstr "al menos {storage}"

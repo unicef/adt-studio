@@ -2555,8 +2555,8 @@ msgstr "Дані про призначення"
 msgid "Assistant model saved"
 msgstr "Модель помічника збережено"
 
-msgid "assistant personality character classic nerdy emo rocker pop singer skater painter pirate karateka karate add book"
-msgstr "помічник характер персонаж класичний ботан емо рокер поп-співачка скейтер художник пірат каратист карате додати книгу"
+msgid "assistant personality character classic nerdy scientist emo rocker pop singer skater painter pirate karateka karate sensei hooper basketball wheelchair add book"
+msgstr "помічник характер персонаж класичний ботан науковець емо рокер поп-співачка скейтер художник пірат каратист карате сенсей майстер баскетболіст баскетбол візок додати книгу"
 
 msgid "at least {storage}"
 msgstr "щонайменше {storage}"

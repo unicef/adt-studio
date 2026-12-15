@@ -40,8 +40,11 @@ function cursorPath(w: number, h: number) {
   return `M${s},${s + r} A${r},${r} 0 0 1 ${s + r},${s} L${w - s - c},${s} L${w - s},${s + c} L${w - s},${h - s - r} A${r},${r} 0 0 1 ${w - s - r},${h - s} L${s + r},${h - s} A${r},${r} 0 0 1 ${s},${h - s - r} Z`
 }
 
+/** Characters in the longest word of a name: decides when a tile name needs the smaller size. */
+const longestWord = (s: string) => Math.max(...s.split(/\s+/).map((w) => w.length))
+
 /**
- * Pick ADT's personality: a live card for the current pick and a 3×3 roster of native radios (arrow
+ * Pick ADT's personality: a live card for the current pick and a roster of native radios (5×2) (arrow
  * keys move and pick). Used by the onboarding's "Meet ADT" step and Settings → Appearance.
  *
  * The polite live region speaks only for Surprise me's pick (a radio picked by hand already reads out
@@ -278,7 +281,7 @@ export function AssistantPicker({
             <Trans>Surprise me</Trans>
           </button>
         </div>
-        <div ref={gridRef} role="radiogroup" aria-labelledby={labelId ?? `${group}-label`} aria-describedby={labelId ? `${group}-label` : undefined} className="relative grid min-h-0 flex-1 grid-cols-5 grid-rows-2 gap-3">
+        <div ref={gridRef} role="radiogroup" aria-labelledby={labelId ?? `${group}-label`} aria-describedby={labelId ? `${group}-label` : undefined} className="relative grid min-h-0 flex-1 grid-cols-5 grid-rows-2 gap-2">
           {ASSISTANT_IDS.map((id) => {
             const on = current === id
             return (
@@ -291,7 +294,7 @@ export function AssistantPicker({
                 data-checked={on || undefined}
                 data-lit={rolling === id || undefined}
                 style={{ "--tile-accent": CHARACTERS[id].accent } as CSSProperties}
-                className="ap-tile relative flex min-h-0 cursor-pointer flex-col items-center justify-end px-1.5 pb-1.5 pt-2"
+                className="ap-tile relative flex min-h-0 cursor-pointer flex-col items-center justify-end px-1 pb-1.5 pt-2"
               >
                 <input
                   type="radio"
@@ -311,7 +314,11 @@ export function AssistantPicker({
                 <span aria-hidden className="relative grid min-h-0 w-full flex-1 place-items-center">
                   <StillBuddy id={id} blink={false} className="pointer-events-none aspect-square h-full max-h-[78px] self-end" />
                 </span>
-                <span aria-hidden className="ap-tile-name relative mt-1 line-clamp-2 w-full text-center text-[12px] leading-tight text-[var(--ap-fg)]">
+                <span
+                  aria-hidden
+                  // A tile is narrow (about 60px of text in Settings): a long single word (sq "Basketbollist") gets a smaller size, and breaks only if it still can't fit.
+                  className={`ap-tile-name relative mt-1 line-clamp-2 w-full text-center [overflow-wrap:anywhere] leading-tight text-[var(--ap-fg)] ${longestWord(name(id)) > 8 ? "text-[10.5px]" : "text-[12px]"}`}
+                >
                   {name(id)}
                 </span>
               </label>
