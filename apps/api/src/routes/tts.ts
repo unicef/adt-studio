@@ -48,6 +48,7 @@ import {
   generateSpeechFile,
   generatePageSpeechFiles,
   batchRequestEntries,
+  dedupeBatchEntries,
   speechPageId,
   isBatchableSpeechEntry,
   generateWordTimestamps,
@@ -447,13 +448,18 @@ export function createTTSRoutes(booksDir: string, configPath?: string, taskServi
       const audioDir = path.join(resolvedBooksDir, safeLabel, "audio", language)
       const storage = createBookStorage(safeLabel, booksDir)
       let readyIds: Set<string>
+      let duplicateTextIds: string[]
       try {
         const { config, language: sourceLanguage } = getSourceLanguage(storage, booksDir, safeLabel, configPath)
         readyIds = storage.readSnapshot(() => new Set(reconcileSpeechInputs({ storage, config, sourceLanguage, languages: [language], profiles: loadCoreTtsProfiles(getConfigDir(configPath)), promptsDir, bookDir: path.join(resolvedBooksDir, safeLabel), persist: false })[0].entries.map((entry) => entry.id)))
+        // A text id the catalog lists twice is narrated once. Say so, from the
+        // catalog as it is now, so the report cannot outlive the fault or be
+        // lost by a later publication (SPEC-0018 AC-5).
+        duplicateTextIds = dedupeBatchEntries(getReadyCoreTtsEntries(storage, normalizeLocale(language))).duplicateIds
       } finally {
         storage.close()
       }
-      return entries.filter((entry) => readyIds.has(entry.textId)).map((e) => {
+      const mapped = entries.filter((entry) => readyIds.has(entry.textId)).map((e) => {
         let cacheKey: string | undefined
         try {
           cacheKey = fs.statSync(path.join(audioDir, e.fileName)).mtimeMs.toString(36)
@@ -471,9 +477,11 @@ export function createTTSRoutes(booksDir: string, configPath?: string, taskServi
           // resolve it to "primary" so the client never has to special-case it.
           voiceSlot: resolveEntryVoiceSlot(e),
           voiceLabel: e.voiceLabel,
+          ...(e.alignment ? { alignment: e.alignment } : {}),
           cacheKey,
         }
       })
+      return { entries: mapped, ...(duplicateTextIds.length > 0 ? { duplicateTextIds } : {}) }
     }
 
     const languages: Record<string, TTSReadLanguage> = {}
@@ -488,7 +496,7 @@ export function createTTSRoutes(booksDir: string, configPath?: string, taskServi
         if (lang !== normalized && Object.hasOwn(live.languages, normalized)) continue
         languages[normalized] = {
           storageLanguage: lang,
-          entries: mapEntries(lang, data.entries),
+          ...mapEntries(lang, data.entries),
           ...(data.failed.length > 0 ? { failed: data.failed } : {}),
           generatedAt: live.startedAt,
           version: 0,
@@ -522,7 +530,7 @@ export function createTTSRoutes(booksDir: string, configPath?: string, taskServi
           if (!validated.success) continue
           languages[normalized] = {
             storageLanguage: row.item_id,
-            entries: mapEntries(row.item_id, validated.data.entries),
+            ...mapEntries(row.item_id, validated.data.entries),
             ...(validated.data.failed && validated.data.failed.length > 0
               ? { failed: validated.data.failed }
               : {}),

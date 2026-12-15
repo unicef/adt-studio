@@ -388,6 +388,10 @@ export const SpeechFileEntry = z.object({
   /** Explicit single-item synthesis under a page-batch preference when no
    * alignment key was available. Its input/context remains per item. */
   pageBatchFallback: z.literal("single-item").optional(),
+  /** Set on a page-batched slice whose start and end were worked out from the
+   * neighbouring entries because the transcriber heard none of its words. The
+   * audio is real, but its bounds are an estimate. Absent means located. */
+  alignment: z.literal("interpolated").optional(),
   voice: z.string(),
   model: z.string(),
   cached: z.boolean(),
@@ -459,11 +463,14 @@ export type TTSOutput = z.infer<typeof TTSOutput>
  * Optional on the wire for compatibility with clients/tests from older servers. */
 export const TTSReadEntry = SpeechFileEntry.pick({
   textId: true, language: true, fileName: true, voice: true, model: true,
-  cached: true, provider: true, voiceLabel: true,
+  cached: true, provider: true, voiceLabel: true, alignment: true,
 }).extend({ language: z.string().optional(), voiceSlot: VoiceSlot, cacheKey: z.string().optional() })
 export type TTSReadEntry = z.infer<typeof TTSReadEntry>
 export const TTSReadLanguage = z.object({
   entries: z.array(TTSReadEntry), failed: z.array(SpeechFailedEntry).optional(),
+  /** Text ids the language's speech catalog lists more than once. Each is
+   * narrated once; the repeat is a fault in the book's data. */
+  duplicateTextIds: z.array(z.string()).optional(),
   generatedAt: z.string(), version: z.number(), storageLanguage: z.string().optional(),
 })
 export type TTSReadLanguage = z.infer<typeof TTSReadLanguage>

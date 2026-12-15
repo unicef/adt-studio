@@ -47,6 +47,7 @@ import {
   supportsPageBatchedSpeech,
   type BatchEntry,
   type EntryAlignment,
+  dedupeBatchEntries,
 } from "./speech-batch.js"
 import { sliceWav, wavDurationSeconds, findQuietCutSeconds } from "./audio-wav.js"
 
@@ -1190,6 +1191,8 @@ export interface UnalignedPageEntry {
 export interface PageSpeechResult {
   entries: SpeechFileEntry[]
   unaligned: UnalignedPageEntry[]
+  /** Ids the caller passed more than once. Each was narrated once. */
+  duplicateIds: string[]
 }
 
 export interface GeneratePageSpeechFilesOptions {
@@ -1263,12 +1266,10 @@ export async function generatePageSpeechFiles(
   // be narrated twice and then written to the same path, so the later slice
   // silently overwrites the earlier one — see issue #846. The caller guards
   // this too; this keeps the invariant true for every caller.
-  const seenIds = new Set<string>()
-  const usable = entries
+  const { unique: usable, duplicateIds } = dedupeBatchEntries(entries
     .map((e) => ({ id: assertSafeSegment(e.id, SAFE_TEXT_ID_RE, "text id"), text: stripEmojis(e.text).trim() }))
-    .filter((e) => isSpeakableText(e.text))
-    .filter((e) => (seenIds.has(e.id) ? false : (seenIds.add(e.id), true)))
-  if (usable.length === 0) return { entries: [], unaligned: [] }
+    .filter((e) => isSpeakableText(e.text)))
+  if (usable.length === 0) return { entries: [], unaligned: [], duplicateIds }
 
   const transcript = buildPageTranscript(usable)
 
@@ -1377,6 +1378,9 @@ export async function generatePageSpeechFiles(
       provider,
       voiceSlot: slot,
       ...(voiceLabel ? { voiceLabel } : {}),
+      // Real audio whose place in the page recording was worked out from its
+      // neighbours, not heard. Kept, and said so (SPEC-0018 AC-6).
+      ...(range.alignment === "interpolated" ? { alignment: "interpolated" as const } : {}),
     })
   }
   if (unaligned.length > 0) {
@@ -1384,7 +1388,7 @@ export async function generatePageSpeechFiles(
       `[page-tts] ${normalizedLanguage}: ${unaligned.length}/${ranges.length} entries had no locatable audio in the page recording and were not written: ${unaligned.map((u) => u.textId).join(", ")}`,
     )
   }
-  return { entries: results, unaligned }
+  return { entries: results, unaligned, duplicateIds }
 }
 
 /** Window (seconds) before a detected word onset searched for a quiet cut point. */

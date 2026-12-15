@@ -296,6 +296,26 @@ export function chunkBatchEntries(
 }
 
 /**
+ * Each id once, first occurrence, in the order given — plus the ids that were
+ * repeated, each listed once.
+ *
+ * Two entries sharing an id would be narrated twice and then written to the
+ * same file, so the later slice overwrites the earlier one (issue #846). The
+ * repeat is a fault in the book's data: callers drop it and report the ids,
+ * they do not drop it quietly (SPEC-0018 AC-5).
+ */
+export function dedupeBatchEntries<T extends { id: string }>(entries: T[]): { unique: T[]; duplicateIds: string[] } {
+  const seen = new Set<string>()
+  const duplicateIds = new Set<string>()
+  const unique = entries.filter((entry) => {
+    if (!seen.has(entry.id)) { seen.add(entry.id); return true }
+    duplicateIds.add(entry.id)
+    return false
+  })
+  return { unique, duplicateIds: [...duplicateIds] }
+}
+
+/**
  * The entries that travel in the same request as `id`: its chunk of the page
  * under `maxChars`, or the whole page when the page is not split. Each id counts
  * once, first occurrence.
@@ -307,8 +327,7 @@ export function chunkBatchEntries(
  * entry is stale for ever.
  */
 export function batchRequestEntries<T extends BatchEntry>(pageEntries: T[], id: string, maxChars?: number): T[] {
-  const seen = new Set<string>()
-  const unique = pageEntries.filter((entry) => (seen.has(entry.id) ? false : (seen.add(entry.id), true)))
+  const { unique } = dedupeBatchEntries(pageEntries)
   const chunks = chunkBatchEntries(unique, maxChars) as T[][]
   return chunks.find((chunk) => chunk.some((entry) => entry.id === id)) ?? unique
 }

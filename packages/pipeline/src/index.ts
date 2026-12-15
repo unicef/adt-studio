@@ -343,6 +343,7 @@ export {
   supportsPageBatchedSpeech,
   chunkBatchEntries,
   batchRequestEntries,
+  dedupeBatchEntries,
   MIN_TRANSCRIBABLE_SECONDS,
   type EntryAlignment,
   type BatchEntry,

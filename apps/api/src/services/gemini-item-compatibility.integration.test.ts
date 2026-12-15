@@ -4,7 +4,7 @@ import path from "node:path"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage } from "@adt/storage"
 import { loadBookConfig, readOutputCatalog } from "@adt/pipeline"
-import type { TTSOutput } from "@adt/types"
+import type { TTSOutput, TTSReadResponse } from "@adt/types"
 import { createTTSRoutes } from "../routes/tts.js"
 import { createStageRunner } from "./stage-runner.js"
 
@@ -304,4 +304,59 @@ it("regenerating an entry the page recording has no audio for narrates that entr
     ["pg001_t001", true],
     ["pg001_t002", true],
   ])
+})
+
+const runSpeech = () => createStageRunner().run(label, { booksDir: root, promptsDir, configPath: configPath(), fromStage: "speech", toStage: "speech",
+  credentials: { gemini: { apiKey: "fixture" }, openai: { apiKey: "fixture" } } }, { emit: () => {} })
+const readSpeech = async () => (await (await createTTSRoutes(root, configPath(), undefined, promptsDir).request(`/books/${label}/tts`)).json()) as TTSReadResponse
+
+// SPEC-0018 AC-6. When the page recording holds a sentence the transcriber did
+// not hear, the sentence's place in the recording is worked out from its
+// neighbours. The audio is kept, and it is recorded and shown as estimated: it
+// may start late, end early or carry a neighbour's words, and only a listen tells.
+it("AC-6: preserves only real audio with truthful alignment", async () => {
+  const db = storage()
+  try { db.putNodeData("text-catalog", "book", { entries: [{ id: "pg001_t001", text: "Hello world" }, { id: "pg001_t002", text: "mumbled aside" }, { id: "pg001_t003", text: "Goodbye now" }], generatedAt: "fixture" }) }
+  finally { db.close() }
+  transport.mockImplementation(async (url) => {
+    if (String(url).includes(":generateContent")) return Response.json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/L16;rate=24000", data: Buffer.alloc(144000).toString("base64") } }] } }] })
+    // The middle sentence was narrated but not heard by the transcriber.
+    if (String(url).includes("/audio/transcriptions")) return Response.json({ text: "Hello world Goodbye now", duration: 3, words: [{ word: "Hello", start: 0, end: 0.4 }, { word: "world", start: 0.4, end: 0.8 }, { word: "Goodbye", start: 2, end: 2.4 }, { word: "now", start: 2.4, end: 2.8 }] })
+    throw new Error(`Unexpected provider URL: ${url}`)
+  })
+
+  await runSpeech()
+
+  const stored = audio()!.data
+  expect(stored.failed ?? []).toEqual([])
+  expect(stored.entries.map((entry) => [entry.textId, entry.alignment])).toEqual([
+    ["pg001_t001", undefined],
+    ["pg001_t002", "interpolated"],
+    ["pg001_t003", undefined],
+  ])
+  // The Speech view is told, so it can mark the entry.
+  const read = await readSpeech()
+  expect(read.languages.en.entries.map((entry) => [entry.textId, entry.alignment])).toEqual([
+    ["pg001_t001", undefined],
+    ["pg001_t002", "interpolated"],
+    ["pg001_t003", undefined],
+  ])
+})
+
+// SPEC-0018 AC-5. A text id that appears twice on a page is narrated once, and
+// the repeat is reported to the Speech view as a fault in the book's data
+// instead of being dropped without a word.
+it("AC-5: a repeated text id is narrated once and reported to the Speech view", async () => {
+  await runSpeech()
+  expect((await readSpeech()).languages.en.duplicateTextIds).toBeUndefined()
+
+  const db = storage()
+  try {
+    const catalog = db.getLatestNodeData("core-tts-catalog", "en")!.data as { entries: Array<{ id: string }> }
+    db.putNodeData("core-tts-catalog", "en", { ...catalog, entries: [...catalog.entries, catalog.entries[0]] })
+  } finally { db.close() }
+
+  const read = await readSpeech()
+  expect(read.languages.en.duplicateTextIds).toEqual(["pg001_t001"])
+  expect(read.languages.en.entries.map((entry) => entry.textId)).toEqual(["pg001_t001", "pg001_t002"])
 })

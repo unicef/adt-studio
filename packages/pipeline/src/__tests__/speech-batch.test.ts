@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import {
+import { dedupeBatchEntries,
   computeEntryTimeRanges,
   buildPageTranscript,
   chunkBatchEntries,
@@ -284,6 +284,24 @@ describe("computeEntryTimeRanges", () => {
     expect(ranges).toHaveLength(2)
     expect(ranges[0].start).toBe(0)
     expect(ranges[1].end).toBe(2.0)
+  })
+})
+
+describe("dedupeBatchEntries", () => {
+  it("AC-5: deduplicates page entries", () => {
+    const a = { id: "a", text: "first a" }
+    const b = { id: "b", text: "b" }
+    const c = { id: "c", text: "c" }
+    const result = dedupeBatchEntries([a, b, { id: "a", text: "second a" }, c, { id: "a", text: "third a" }, { id: "c", text: "second c" }])
+    // First occurrence wins, in the order the page gave them.
+    expect(result.unique).toEqual([a, b, c])
+    // Every repeated id is reported, once each, so the caller can tell the user.
+    expect(result.duplicateIds).toEqual(["a", "c"])
+  })
+
+  it("AC-5: reports nothing for a page without repeats", () => {
+    const page = [{ id: "a", text: "a" }, { id: "b", text: "b" }]
+    expect(dedupeBatchEntries(page)).toEqual({ unique: page, duplicateIds: [] })
   })
 })
 

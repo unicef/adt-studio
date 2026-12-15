@@ -163,6 +163,7 @@ import {
   isFixedLayoutBook,
   MIN_TRANSCRIBABLE_SECONDS,
   chunkBatchEntries,
+  dedupeBatchEntries,
 } from "@adt/pipeline"
 import { isGeminiTtsRiskyTemperature } from "@adt/types"
 import type { BookOutlineConfig, PageSectioningConfig, TranslationConfig, ProviderRouting, MeaningfulnessConfig, CroppingConfig, SegmentationConfig, VisualRefinementDeps } from "@adt/pipeline"
@@ -3553,16 +3554,14 @@ async function runSpeechStep(
               // issue #846 lost 10 of 15 sentences on one page (the group held
               // 60 entries for a 15-entry page). Never silent: a duplicate here
               // means something upstream is wrong and should be looked at.
-              const seenIds = new Set<string>()
-              const pageEntries = entries
-                .filter((candidate) => pageById.get(candidate.id) === pageKey && !isTtsExcluded(candidate.id, config.speech, authoredElementAudioIds))
-                .filter((candidate) => {
-                  if (!seenIds.has(candidate.id)) { seenIds.add(candidate.id); return true }
-                  console.warn(
-                    `[stage-run] ${label}: duplicate text id ${candidate.id} in page group ${groupKey}; skipping the repeat (the catalog for ${lang} may contain duplicates)`,
-                  )
-                  return false
-                })
+              // The Speech view reports the same ids from the catalog (GET /tts).
+              const { unique: pageEntries, duplicateIds } = dedupeBatchEntries(entries
+                .filter((candidate) => pageById.get(candidate.id) === pageKey && !isTtsExcluded(candidate.id, config.speech, authoredElementAudioIds)))
+              if (duplicateIds.length > 0) {
+                console.warn(
+                  `[stage-run] ${label}: duplicate text id ${duplicateIds.join(", ")} in page group ${groupKey}; skipping the repeat (the catalog for ${lang} contains duplicates)`,
+                )
+              }
               group = {
                 language: lang,
                 pageKey,

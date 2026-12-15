@@ -162,7 +162,7 @@ describe("createStageRunner element-audio wiring", () => {
         cached: false,
         provider: "gemini",
       })),
-      unaligned: [],
+      unaligned: [], duplicateIds: [],
     }))
 
     const runner = createStageRunner()
