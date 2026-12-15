@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
+  isGeminiTtsRiskyTemperature,
   SpeechConfig,
   SpeechFileEntry,
   SpeechFailedEntry,
@@ -563,3 +564,20 @@ describe("speechModelProvider", () => {
     expect(speechModelProvider("my-custom-voice-model")).toBeUndefined()
   })
 })
+
+describe("isGeminiTtsRiskyTemperature", () => {
+  it("AC-2: 0.4 and below is the known-risk range; unset, 0.45 and 0.5 are not", () => {
+    expect(isGeminiTtsRiskyTemperature(0)).toBe(true)
+    expect(isGeminiTtsRiskyTemperature(0.4)).toBe(true)
+    expect(isGeminiTtsRiskyTemperature(0.45)).toBe(false)
+    expect(isGeminiTtsRiskyTemperature(0.5)).toBe(false)
+    expect(isGeminiTtsRiskyTemperature(undefined)).toBe(false)
+  })
+
+  it("AC-2: applies to Gemini 2.5 TTS models, and to any model when none is named", () => {
+    expect(isGeminiTtsRiskyTemperature(0, "gemini-2.5-flash-preview-tts")).toBe(true)
+    expect(isGeminiTtsRiskyTemperature(0, "gemini-2.5-pro-preview-tts")).toBe(true)
+    expect(isGeminiTtsRiskyTemperature(0, "gemini-3.8-flash-tts")).toBe(false)
+  })
+})
+

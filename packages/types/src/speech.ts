@@ -52,6 +52,24 @@ export type TTSProviderConfig = z.infer<typeof TTSProviderConfig>
 export const GEMINI_TTS_MIN_USABLE_TEMPERATURE = 0.5
 
 /**
+ * The highest temperature at which Gemini 2.5 TTS is reported to return no
+ * audio. Between this and {@link GEMINI_TTS_MIN_USABLE_TEMPERATURE} nothing is
+ * known either way, so nothing is claimed.
+ */
+export const GEMINI_TTS_MAX_FAILING_TEMPERATURE = 0.4
+
+/**
+ * Is this the known-risk configuration of SPEC-0018 (AC-2): Gemini 2.5 TTS at a
+ * temperature of 0.4 or below? The warning, the serial probe and the run-wide
+ * stop all hang on this one answer. Without a model it answers for the
+ * temperature alone (a book's settings, before any voice is resolved).
+ */
+export function isGeminiTtsRiskyTemperature(temperature: number | undefined, model?: string): boolean {
+  if (temperature === undefined || !(temperature <= GEMINI_TTS_MAX_FAILING_TEMPERATURE)) return false
+  return model === undefined || /^gemini-2\.5-.*tts/.test(model)
+}
+
+/**
  * Floor for `speech.batch_max_chars`. Below this a page splits into so many
  * separate requests that the cap works against itself: Gemini's voice can
  * differ between requests, so over-splitting reintroduces the drift the cap

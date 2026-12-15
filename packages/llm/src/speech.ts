@@ -1,4 +1,4 @@
-import { DEFAULT_ELEVENLABS_VOICE_SETTINGS, GEMINI_TTS_MIN_USABLE_TEMPERATURE } from "@adt/types"
+import { DEFAULT_ELEVENLABS_VOICE_SETTINGS, GEMINI_TTS_MIN_USABLE_TEMPERATURE, isGeminiTtsRiskyTemperature } from "@adt/types"
 
 export { GEMINI_TTS_MIN_USABLE_TEMPERATURE }
 
@@ -706,10 +706,8 @@ export function createGeminiTTSSynthesizer(
       // Warn before spending the request, not just after it fails: below the
       // floor every call comes back empty, so a whole book's worth of
       // synthesis can burn out on a setting we could flag in one line.
-      if (
-        options.temperature !== undefined &&
-        options.temperature < GEMINI_TTS_MIN_USABLE_TEMPERATURE
-      ) {
+      const riskyTemperature = isGeminiTtsRiskyTemperature(options.temperature, options.model)
+      if (riskyTemperature) {
         console.warn(
           `[gemini-tts] speech.temperature=${options.temperature} is below ${GEMINI_TTS_MIN_USABLE_TEMPERATURE}; Gemini's TTS models are reported to return no audio at this setting. Raise it to ${GEMINI_TTS_MIN_USABLE_TEMPERATURE}+ or leave it unset.`
         )
@@ -780,9 +778,7 @@ export function createGeminiTTSSynthesizer(
       // A low Gemini temperature is a known deterministic no-audio condition.
       // Do not spend a second request on the short-text punctuation workaround
       // in that case: changing punctuation cannot make this setting usable.
-      const canRetryShortText =
-        options.temperature === undefined ||
-        options.temperature >= GEMINI_TTS_MIN_USABLE_TEMPERATURE
+      const canRetryShortText = !riskyTemperature
       if (!audioData && canRetryShortText) {
         const retryInput = buildGeminiShortTextRetryInput(options.input)
         if (retryInput) {
@@ -800,10 +796,7 @@ export function createGeminiTTSSynthesizer(
         // The single most actionable thing we can say. Below the floor this
         // failure is deterministic, so without naming it the user just sees
         // an unexplained refusal and retries into the same wall.
-        if (
-          options.temperature !== undefined &&
-          options.temperature < GEMINI_TTS_MIN_USABLE_TEMPERATURE
-        ) {
+        if (riskyTemperature) {
           parts.push(
             `The configured temperature ${options.temperature} is below ${GEMINI_TTS_MIN_USABLE_TEMPERATURE}, which Gemini's TTS models are reported to reject without producing audio. Raise speech.temperature to ${GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it unset.`
           )

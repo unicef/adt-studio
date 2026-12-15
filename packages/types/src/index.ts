@@ -455,6 +455,8 @@ export {
   PrimarySpeechVoicesConfig,
   SpeechConfig,
   GEMINI_TTS_MIN_USABLE_TEMPERATURE,
+  GEMINI_TTS_MAX_FAILING_TEMPERATURE,
+  isGeminiTtsRiskyTemperature,
   MIN_BATCH_MAX_CHARS,
   isSpeechWordHighlightingEnabled,
   type TtsExclusionConfig,

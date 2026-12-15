@@ -10,7 +10,7 @@ import {
   type SpeechProvider,
   type StageName,
 } from "@adt/types"
-import { DEFAULT_TRANSLATION_EVALUATION_JUDGE_MODEL, GEMINI_TTS_MIN_USABLE_TEMPERATURE, MIN_BATCH_MAX_CHARS } from "@adt/types"
+import { DEFAULT_TRANSLATION_EVALUATION_JUDGE_MODEL, GEMINI_TTS_MIN_USABLE_TEMPERATURE, isGeminiTtsRiskyTemperature, MIN_BATCH_MAX_CHARS } from "@adt/types"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -1413,7 +1413,7 @@ function SpeechLanguageCards({
   const isBelowGeminiTemperatureFloor =
     geminiTemperature.trim() !== "" &&
     Number.isFinite(parsedGeminiTemperature) &&
-    parsedGeminiTemperature < GEMINI_TTS_MIN_USABLE_TEMPERATURE
+    isGeminiTtsRiskyTemperature(parsedGeminiTemperature)
 
   // Saving clamps to the schema minimum. Say so while it's being typed rather
   // than changing the number under the user after they hit save.

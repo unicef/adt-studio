@@ -365,6 +365,28 @@ describe("createGeminiTTSSynthesizer", () => {
     })
   })
 
+  it("AC-2: a temperature between the known-risk range and the usable floor is not blamed and keeps the short-text retry", async () => {
+    fetchMock.mockImplementation(async () =>
+      new Response(JSON.stringify({ candidates: [{ finishReason: "OTHER" }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    )
+
+    const attempt = createGeminiTTSSynthesizer({ apiKey: "gm-test" }).synthesize({
+      model: "gemini-2.5-flash-preview-tts",
+      voice: "Puck",
+      input: "Hola",
+      responseFormat: "wav",
+      temperature: 0.45,
+    })
+    await expect(attempt).rejects.toThrow(/did not include audio data/)
+    await expect(attempt).rejects.not.toThrow(/temperature/)
+
+    // The short-text punctuation retry is still tried: nothing says it cannot help here.
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
   it("does not retry short text when the configured temperature makes Gemini TTS deterministically fail", async () => {
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ candidates: [{ finishReason: "OTHER" }] }), {

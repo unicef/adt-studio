@@ -164,7 +164,7 @@ import {
   MIN_TRANSCRIBABLE_SECONDS,
   chunkBatchEntries,
 } from "@adt/pipeline"
-import { GEMINI_TTS_MIN_USABLE_TEMPERATURE } from "@adt/types"
+import { isGeminiTtsRiskyTemperature } from "@adt/types"
 import type { BookOutlineConfig, PageSectioningConfig, TranslationConfig, ProviderRouting, MeaningfulnessConfig, CroppingConfig, SegmentationConfig, VisualRefinementDeps } from "@adt/pipeline"
 import type { ElevenLabsVoiceSettingsOverrides } from "@adt/llm"
 import { loadStyleguideContent } from "./styleguide.js"
@@ -3752,9 +3752,7 @@ async function runSpeechStep(
     // run over it would turn one bad sentence into a book with no audio. So the
     // trip needs BOTH halves — a setting that applies to every request, and a
     // refusal that isn't about this one request's text.
-    const geminiTemperatureBelowFloor =
-      config.speech?.temperature !== undefined &&
-      config.speech.temperature < GEMINI_TTS_MIN_USABLE_TEMPERATURE
+    const geminiTemperatureBelowFloor = isGeminiTtsRiskyTemperature(config.speech?.temperature)
     let geminiSystemicFailure: string | null = null
     const notePossiblySystemicFailure = (err: unknown, msg: string): void => {
       if (!geminiTemperatureBelowFloor || geminiSystemicFailure) return
