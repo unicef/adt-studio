@@ -27,7 +27,7 @@ describe("Face options", () => {
 
   it("moves the Sensei's beard and moustache down with his lowered mouth", () => {
     const svg = svgOf()
-    new Face(svg, LIVE.karateka)
+    new Face(svg, LIVE.sensei)
     const moved = [...svg.querySelectorAll("g")].filter((g) => g.getAttribute("transform") === "translate(0 18)")
     expect(moved).toHaveLength(2)
   })

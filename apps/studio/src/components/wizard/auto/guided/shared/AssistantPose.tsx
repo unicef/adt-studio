@@ -9,7 +9,7 @@ export type Pose = BuddyMood
  * face shows the pose's mood, and it bobs gently while it talks.
  * Decoration only.
  */
-export function WizardPose({ pose, size, talking, className }: { pose: Pose; size: number; talking?: boolean; className?: string }) {
+export function AssistantPose({ pose, size, talking, className }: { pose: Pose; size: number; talking?: boolean; className?: string }) {
   const id = useAssistantId()
   return <StillBuddy id={id} mood={pose} talking={talking} className={cn("gd-pose pointer-events-none", className)} style={{ width: size, height: size }} />
 }

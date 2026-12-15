@@ -18,7 +18,7 @@ const { AssistantPicker } = await import("./AssistantPicker")
 beforeEach(() => {
   vi.useFakeTimers()
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} })
-  setAssistantPrefs({ assistant: "wizard" })
+  setAssistantPrefs({ assistant: "classic" })
 })
 afterEach(() => {
   cleanup()
@@ -42,7 +42,7 @@ describe("AssistantPicker", () => {
     fireEvent.click(surpriseMe())
     finish()
     const picked = getAssistantPrefs().assistant
-    expect(picked).not.toBe("wizard")
+    expect(picked).not.toBe("classic")
     expect(surpriseMe().getAttribute("aria-disabled")).toBeNull()
     expect(document.activeElement).toBe(surpriseMe())
     finish() // the announcement waits for the pick to render
@@ -63,7 +63,7 @@ describe("AssistantPicker", () => {
     act(() => void vi.advanceTimersByTime(100))
     fireEvent.click(screen.getByRole("radio", { name: "Sensei" }))
     finish()
-    expect(getAssistantPrefs().assistant).toBe("karateka")
+    expect(getAssistantPrefs().assistant).toBe("sensei")
   })
 
   it("Pause during a pick's effects ends them, so Play doesn't replay them", () => {
@@ -83,7 +83,7 @@ describe("AssistantPicker", () => {
     act(() => void vi.advanceTimersByTime(100))
     unmount()
     finish()
-    expect(getAssistantPrefs().assistant).toBe("wizard")
+    expect(getAssistantPrefs().assistant).toBe("classic")
   })
 
   it("describes each character to screen readers", () => {

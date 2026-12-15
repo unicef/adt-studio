@@ -23,7 +23,7 @@ const finish = () => act(() => void vi.runAllTimers())
 
 describe("useGreeting", () => {
   it("greets on mount", () => {
-    const { result } = greet("wizard", 0)
+    const { result } = greet("classic", 0)
     expect(result.current.phase).toBe("arrive")
     expect(result.current.text).toBe(WIZARD)
     finish()
@@ -32,7 +32,7 @@ describe("useGreeting", () => {
   })
 
   it("a new pick after a poke says the new character's own greeting, not the giggle", () => {
-    const { result, rerender } = greet("wizard", 0)
+    const { result, rerender } = greet("classic", 0)
     finish()
     act(() => result.current.poke())
     expect(result.current.phase).toBe("poke")
@@ -44,7 +44,7 @@ describe("useGreeting", () => {
   })
 
   it("a new pick plays its greeting", () => {
-    const { result, rerender } = greet("wizard", 0)
+    const { result, rerender } = greet("classic", 0)
     finish()
     rerender({ id: "pirate", replay: 1 })
     expect(result.current.phase).toBe("arrive")
@@ -52,7 +52,7 @@ describe("useGreeting", () => {
   })
 
   it("a change made elsewhere (same replay key) swaps the words quietly, even after a poke", () => {
-    const { result, rerender } = greet("wizard", 0)
+    const { result, rerender } = greet("classic", 0)
     finish()
     act(() => result.current.poke())
     finish()

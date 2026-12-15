@@ -141,6 +141,8 @@ export function LiveBuddy({ id, size, phase = "idle", beat = 0, still = false, o
     // Settling after a line: one blink.
     if (phase === "idle" && face && !prefersReducedMotion()) {
       const t = setTimeout(() => {
+        // The character may have changed meanwhile (another window): leave the old, removed face alone.
+        if (faceRef.current !== face) return
         face.blink(performance.now())
         animate(face)
       }, 450)

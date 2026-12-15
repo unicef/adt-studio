@@ -13,7 +13,7 @@ export interface AssistantScan {
   darkColor: string
   /** The particles' colour (ignored by `drops`, which are rainbow). */
   glint: string
-  /** Where the prop's tip sits, from the top of the ray (0 to 1): the cone starts there. Follows the shared scan canvas (see art/wizard-character.md). */
+  /** Where the prop's tip sits, from the top of the ray (0 to 1): the cone starts there. Follows the shared scan canvas (see art/assistant-characters.md). */
   tipY: number
 }
 
@@ -33,7 +33,7 @@ export interface Character {
 }
 
 export const CHARACTERS: Record<AssistantId, Character> = {
-  wizard: {
+  classic: {
     label: msg`Classic`,
     look: msg`The blue book with the star wand`,
     vibe: msg`Classic and cheerful`,
@@ -41,7 +41,7 @@ export const CHARACTERS: Record<AssistantId, Character> = {
     greeting: msg`Hi! I'm ADT. Drop a PDF and I'll read it with you.`,
     scan: { particles: "sparks", color: "var(--brand-400)", darkColor: "var(--brand-700)", glint: "#f5b83d", tipY: 0.641 },
   },
-  nerdy: {
+  scientist: {
     label: msg`Scientist`,
     look: msg`Green, with round glasses and a test tube`,
     vibe: msg`Curious, loves the details`,
@@ -89,7 +89,7 @@ export const CHARACTERS: Record<AssistantId, Character> = {
     greeting: msg`Ahoy! ADT at yer service. Got a PDF? Let's find the treasure.`,
     scan: { particles: "sparks", color: "#d9a43a", darkColor: "#e8b84f", glint: "#f5b83d", tipY: 0.724 },
   },
-  karateka: {
+  sensei: {
     label: msg`Sensei`,
     look: msg`An old master with a long white beard, a black gi and a wooden staff`,
     vibe: msg`Calm and wise`,
@@ -97,7 +97,7 @@ export const CHARACTERS: Record<AssistantId, Character> = {
     greeting: msg`Welcome. I'm ADT. Bring me your PDF and we'll take it one step at a time.`,
     scan: { particles: "sparks", color: "#d93644", darkColor: "#ff5c66", glint: "#f5c542", tipY: 0.662 },
   },
-  player: {
+  hooper: {
     label: msg`Hooper`,
     look: msg`Coral, in a sports wheelchair, with a navy jersey and a basketball`,
     vibe: msg`Sporty and unstoppable`,

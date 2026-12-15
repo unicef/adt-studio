@@ -12,34 +12,45 @@ async function load(saved: unknown) {
 describe("assistant prefs", () => {
   beforeEach(() => localStorage.clear())
 
-  it("defaults to the classic wizard", async () => {
-    expect((await load(undefined)).getAssistantPrefs()).toEqual({ assistant: "wizard" })
+  it("defaults to Classic", async () => {
+    expect((await load(undefined)).getAssistantPrefs()).toEqual({ assistant: "classic" })
   })
 
   it("keeps a saved pick", async () => {
     expect((await load({ assistant: "emo" })).getAssistantPrefs()).toEqual({ assistant: "emo" })
   })
 
-  it("keeps a Karateka pick", async () => {
-    expect((await load({ assistant: "karateka" })).getAssistantPrefs()).toEqual({ assistant: "karateka" })
+  it("keeps a Sensei pick", async () => {
+    expect((await load({ assistant: "sensei" })).getAssistantPrefs()).toEqual({ assistant: "sensei" })
   })
 
-  it("moves the retired calm light, the retired skater and the old serious-mode switch to the classic wizard", async () => {
-    expect((await load({ assistant: "orb" })).getAssistantPrefs()).toEqual({ assistant: "wizard" })
-    expect((await load({ assistant: "skater" })).getAssistantPrefs()).toEqual({ assistant: "wizard" })
-    expect((await load({ serious: true })).getAssistantPrefs()).toEqual({ assistant: "wizard" })
-    expect((await load({ serious: false })).getAssistantPrefs()).toEqual({ assistant: "wizard" })
+  it("moves ids saved before the rename to the matching names", async () => {
+    expect((await load({ assistant: "wizard" })).getAssistantPrefs()).toEqual({ assistant: "classic" })
+    expect((await load({ assistant: "nerdy" })).getAssistantPrefs()).toEqual({ assistant: "scientist" })
+    expect((await load({ assistant: "karateka" })).getAssistantPrefs()).toEqual({ assistant: "sensei" })
+    expect((await load({ assistant: "player" })).getAssistantPrefs()).toEqual({ assistant: "hooper" })
+  })
+
+  it("does not treat built-in object names as old ids", async () => {
+    expect((await load({ assistant: "toString" })).getAssistantPrefs()).toEqual({ assistant: "classic" })
+  })
+
+  it("moves the retired calm light, the retired skater and the old serious-mode switch to Classic", async () => {
+    expect((await load({ assistant: "orb" })).getAssistantPrefs()).toEqual({ assistant: "classic" })
+    expect((await load({ assistant: "skater" })).getAssistantPrefs()).toEqual({ assistant: "classic" })
+    expect((await load({ serious: true })).getAssistantPrefs()).toEqual({ assistant: "classic" })
+    expect((await load({ serious: false })).getAssistantPrefs()).toEqual({ assistant: "classic" })
   })
 
   it("ignores an unknown assistant", async () => {
-    expect((await load({ assistant: "dragon" })).getAssistantPrefs()).toEqual({ assistant: "wizard" })
+    expect((await load({ assistant: "dragon" })).getAssistantPrefs()).toEqual({ assistant: "classic" })
   })
 
   it("ignores a saved value that isn't JSON", async () => {
     localStorage.setItem("adt.assistant", "not json")
     vi.resetModules()
     const prefs = await import("./use-assistant-prefs")
-    expect(prefs.getAssistantPrefs()).toEqual({ assistant: "wizard" })
+    expect(prefs.getAssistantPrefs()).toEqual({ assistant: "classic" })
   })
 
   it("follows a pick made in another window, and a clear there", async () => {
@@ -53,7 +64,7 @@ describe("assistant prefs", () => {
     expect(result.current).toEqual({ assistant: "painter" })
     localStorage.clear()
     act(() => window.dispatchEvent(new StorageEvent("storage", { key: null })))
-    expect(result.current).toEqual({ assistant: "wizard" })
+    expect(result.current).toEqual({ assistant: "classic" })
   })
 
   it("saves a new pick", async () => {

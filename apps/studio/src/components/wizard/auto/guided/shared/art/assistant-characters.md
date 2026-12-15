@@ -8,7 +8,7 @@ The poses (hello, reading, thinking, celebrating, the small avatar) are not pict
 
 ## Build
 
-Every character shares one build: a chunky open hardcover book about as wide as it is tall, with big blank cream pages filling most of the front, and the hat sitting on the book's top edge. No visible legs: two short round feet (or tiny boots, sneakers, a short peg) tucked under the book. Two short arms with round mitten hands, one waving. Outfit details stay on the cover's lower part or border, so the page stays clear for the face. Classic, Scientist (id `nerdy`), Emo and Rocker are the reference. To fix a character's size, redraw its body; don't scale it, which only shrinks the face.
+Every character shares one build: a chunky open hardcover book about as wide as it is tall, with big blank cream pages filling most of the front, and the hat sitting on the book's top edge. No visible legs: two short round feet (or tiny boots, sneakers, a short peg) tucked under the book. Two short arms with round mitten hands, one waving. Outfit details stay on the cover's lower part or border, so the page stays clear for the face. Classic, Scientist, Emo and Rocker are the reference. To fix a character's size, redraw its body; don't scale it, which only shrinks the face.
 
 ## Hello paintings
 

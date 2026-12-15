@@ -39,7 +39,7 @@ export const EXPR = {
 interface Glasses { x: number; y: number; r: number; gap: number; lens: number; arm: number }
 /** Every hello painting is this square, in px. */
 export const PAINTING_PX = 768
-/** Every character's face scale: the paintings share one build, so one face size fits all (see art/wizard-character.md). */
+/** Every character's face scale: the paintings share one build, so one face size fits all (see art/assistant-characters.md). */
 const FACE_SCALE = 1.3
 
 export interface PoseAnchor {
@@ -116,8 +116,8 @@ const EYES: [string, string, string] = ["#3a180c", "#2e1209", "#250d05"]
  * square): `x`/`y` the face centre, `r` its tilt in degrees, `eye` the iris radii.
  */
 export const LIVE: Record<AssistantId, LiveChar> = {
-  wizard: { eyes: ["#4a2718", "#432316", "#341709"], hello: { top: 253, x: 398, y: 574.4, r: -8.5, eye: [14.6, 19.3], eyeRot: -3.9 } },
-  nerdy: {
+  classic: { eyes: ["#4a2718", "#432316", "#341709"], hello: { top: 253, x: 398, y: 574.4, r: -8.5, eye: [14.6, 19.3], eyeRot: -3.9 } },
+  scientist: {
     glasses: true,
     eyes: EYES,
     hello: { top: 208, x: 414.8, y: 550.1, r: -1.9, eye: [14.6, 20.2], mouthDy: 12, mouthS: 0.85, browDy: 3, cheekDy: -2.5, glassesAt: { x: 1.9, y: -6.1, r: -0.9, gap: 59.2, lens: 46.9, arm: 9 } },
@@ -128,9 +128,9 @@ export const LIVE: Record<AssistantId, LiveChar> = {
   singer: { eyes: EYES, hello: { top: 254, x: 407.2, y: 545.3, r: -6.4, eye: [16.5, 21.5] } },
   painter: { eyes: EYES, hello: { top: 247, x: 405.6, y: 527, r: 0.6, eye: [16.5, 21.5] } },
   pirate: { eyes: EYES, patch: -1, hello: { top: 214, x: 415.1, y: 528.0, r: -4, eye: [16.5, 21.5] } },
-  player: { eyes: EYES, hello: { top: 143, x: 392.8, y: 399.3, r: 10.2, eye: [16.5, 21.5] } },
+  hooper: { eyes: EYES, hello: { top: 143, x: 392.8, y: 399.3, r: 10.2, eye: [16.5, 21.5] } },
   // The sensei: grey brows and a long beard that moves with the jaw; the mouth sits lower so the moustache clears his eyes.
-  karateka: { eyes: EYES, beard: "long", brows: { color: "#9c968c", width: 12 }, hello: { top: 149, x: 414.2, y: 450.8, r: 2.2, eye: [16.5, 21.5], mouthDy: 18 } },
+  sensei: { eyes: EYES, beard: "long", brows: { color: "#9c968c", width: 12 }, hello: { top: 149, x: 414.2, y: 450.8, r: 2.2, eye: [16.5, 21.5], mouthDy: 18 } },
 }
 
 const C = { eye: "#432316", pupil: "#2c1309", brow: "#38180d", mouth: "#432316", tongue: "#f98e6a", cheek: "#f5c3a3", hl: "#fffdf6", frame: "#1f1b1a", hair: "#f5f2ed", hairLine: "#a49c90", strand: "#cdc5b8" }

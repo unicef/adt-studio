@@ -42,7 +42,7 @@ export function ReadingCard({ file, pageCount, done = false }: { file: File | nu
         </span>
       ) : file && pageCount > 0 ? (
         <span className="flex max-w-full items-center">
-          {/* The character and its prop, ending at the prop's tip (the classic wizard too). Every scan shares one canvas with
+          {/* The character and its prop, ending at the prop's tip (Classic too). Every scan shares one canvas with
               the character at the same size and on the same baseline, so all of them match here. The ray to the pages is drawn below. */}
           <span aria-hidden className="relative z-10 h-[88px] w-[99px] shrink-0 sm:h-[136px] sm:w-[153px]">
             <img src={scanPicture} alt="" draggable={false} className="size-full object-contain object-right" />

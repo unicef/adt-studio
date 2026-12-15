@@ -13,7 +13,7 @@ const NAME = msg`ADT`
 /**
  * The assistant small: the picked character's head and live face in a soft ring. It bobs while it talks
  * and the ring breathes while it thinks. Decoration only; still with reduced motion. Where there
- * is room, `WizardPose` shows the whole character.
+ * is room, `AssistantPose` shows the whole character.
  */
 export function Assistant({ mood = "idle", size = 36, className }: { mood?: AssistantMood; size?: number; className?: string }) {
   const id = useAssistantId()
@@ -25,7 +25,7 @@ export function Assistant({ mood = "idle", size = 36, className }: { mood?: Assi
   )
 }
 
-export function AssistantOrb({ mood = "idle" }: { mood?: AssistantMood }) {
+export function AssistantAvatar({ mood = "idle" }: { mood?: AssistantMood }) {
   return (
     <span className="lc-avatar mt-1 flex shrink-0" style={{ viewTransitionName: "gd-avatar" }}>
       <Assistant mood={mood} size={40} />

@@ -9,14 +9,14 @@ describe("the pick a reaction plays for", () => {
     const pick: Pick = { id: "emo", n: 1 }
     expect(settlePick(pick, "emo")).toBe(pick)
     expect(settlePick(null, "emo")).toBeNull()
-    // Another window switches to the wizard, then back to Emo: nothing reacts.
-    const afterWizard = settlePick(pick, "wizard")
-    expect(afterWizard).toBeNull()
-    expect(settlePick(afterWizard, "emo")).toBeNull()
+    // Another window switches to Classic, then back to Emo: nothing reacts.
+    const afterClassic = settlePick(pick, "classic")
+    expect(afterClassic).toBeNull()
+    expect(settlePick(afterClassic, "emo")).toBeNull()
   })
 })
 
-afterEach(() => act(() => setAssistantPrefs({ assistant: "wizard" })))
+afterEach(() => act(() => setAssistantPrefs({ assistant: "classic" })))
 
 describe("useJustPicked", () => {
   it("keeps the pick count when the pick is dropped, so a change made elsewhere replays nothing", () => {
