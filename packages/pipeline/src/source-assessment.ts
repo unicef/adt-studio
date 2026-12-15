@@ -33,7 +33,7 @@ import type { SpreadSuggestion } from "./spread-detection.js"
  */
 
 /** Bumped by any rule, threshold or recommendation change. */
-export const SOURCE_RULES_VERSION = 1
+export const SOURCE_RULES_VERSION = 2
 
 /** Every numeric threshold of the rules, in one place so that it can be tuned with evidence. */
 export const SOURCE_THRESHOLDS = {
@@ -703,6 +703,9 @@ function pairwiseRule(kind: SourceFindingKind, evaluatePage: (page: PageAssessme
  */
 function isHiddenUnder(overlay: PlacedRaster, body: PlacedRaster, signals: SourcePageSignals | null): boolean {
   if (overlay.paintOrder === null || body.paintOrder === null || overlay.paintOrder >= body.paintOrder) return false
+  // The placement box can extend outside the clip, leaving the overlay visible.
+  // Without proof of coverage keep the pair as a warning.
+  if (body.clipped) return false
   if (body.opacity !== null && body.opacity < 1) return false
   if (body.blendMode !== null && body.blendMode.toLowerCase() !== "normal") return false
   const masks = signals?.rasters.find((raster) => raster.imageId === body.imageId)
@@ -961,15 +964,22 @@ const inkWithoutText = signalRule("ink-without-text", ({ page }, signals) => (
 
 const blankPage: SourceRule = {
   kind: "blank-page",
-  evaluate({ pages }) {
+  evaluate({ input, pages }) {
     const blank = pages.map((facts) => facts.pageType === "blank")
     // Blank pages before the first page with content, or after the last, can be
     // left out of the page range. A cover is a picture and never blank.
     const first = blank.indexOf(false)
     const last = blank.lastIndexOf(false)
-    const keep = first >= 0
-      ? { start: (pages[first] as SourcePageFacts).page.pageNumber, end: (pages[last] as SourcePageFacts).page.pageNumber }
-      : null
+    // A spread stores its left page number. Stop just before the first
+    // trailing blank, or keep the physical end of the extraction window.
+    const firstKept = pages[first]?.page
+    const lastKept = pages[last]?.page
+    const trailing = pages[last + 1]?.page
+    const keep = firstKept && lastKept ? {
+      start: firstKept.pageNumber,
+      end: trailing ? trailing.pageNumber - 1
+        : Math.max(lastKept.pageNumber, input.settings.endPage ?? input.pdf.totalPagesInPdf),
+    } : null
     const findings = pages.flatMap((facts, index): SourceFinding[] => {
       if (!blank[index]) return []
       const pageId = facts.page.pageId
