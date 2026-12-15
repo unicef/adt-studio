@@ -43,7 +43,7 @@ function generate(options: { voiceSlot?: "primary" | "secondary"; alignment?: bo
     method: "POST", signal: options.signal,
     headers: { "Content-Type": "application/json", "X-Gemini-API-Key": "fixture", ...(options.alignment ? { "X-OpenAI-Key": "fixture" } : {}) },
     body: JSON.stringify({ textId: "pg001_t001", language: "en", voiceSlot: options.voiceSlot,
-      ...(options.replace ? { replace: { signature: status.signature, contentHash: status.contentHash } } : {}) }),
+      ...(options.replace ? { replacement: { identity: status.identity, signature: status.signature, contentHash: status.contentHash } } : {}) }),
   })
 }
 beforeEach(() => {
@@ -225,4 +225,48 @@ it.each(["stage", "retry"])("%s recovers an unavailable legacy recording and pre
     expect(history.find(row => row.version === 1)?.data).toEqual({entries, generatedAt: "legacy"})
     expect(fs.readFileSync(path.join(reopened.bookDir!, "audio", "en", "existing.wav"), "utf8")).toBe("Retained legacy bytes")
   } finally { reopened.close() }
+})
+
+// #846 review. `batch_max_chars` splits a long page into several requests, and
+// each entry is stamped with the signature of the request it travelled in. The
+// catalog has to expect that same signature, or a split page is never current:
+// every run would select and re-publish it, and Studio would always show it as
+// needing an update.
+it("a page split by batch_max_chars is current after the run, and the next run leaves it alone", async () => {
+  const first = "The first sentence of this page is deliberately long enough to fill most of one request."
+  const second = "The second sentence is just as long, so the two cannot travel together under the cap."
+  configure("  batch_max_chars: 120\n")
+  source(first, second)
+  const runStage = () => createStageRunner().run(label, { booksDir: root, promptsDir, configPath: configPath(), fromStage: "speech", toStage: "speech",
+    credentials: { gemini: { apiKey: "fixture" }, openai: { apiKey: "fixture" } } }, { emit: () => {} })
+
+  await runStage()
+  const synthesized = () => transport.mock.calls.filter(([url]) => String(url).includes(":generateContent"))
+  // Two requests: one per sentence.
+  expect(synthesized()).toHaveLength(2)
+  const published = audio()!
+  expect(published.data.entries.map((entry) => entry.textId).sort()).toEqual(["pg001_t001", "pg001_t002"])
+  const audioStatuses = () => statuses().filter((item) => item.identity.kind === "audio")
+  expect(audioStatuses().map((item) => [item.identity.id, item.current, item.updateNeeded])).toEqual([
+    ["pg001_t001", true, false],
+    ["pg001_t002", true, false],
+  ])
+
+  await runStage()
+  expect(synthesized()).toHaveLength(2)
+  // The same files, with the same evidence: nothing was produced again.
+  expect(audio()!.data.entries.map((entry) => [entry.textId, entry.fileName, entry.speechInputSignature]))
+    .toEqual(published.data.entries.map((entry) => [entry.textId, entry.fileName, entry.speechInputSignature]))
+
+  // Regenerating one entry asks for its own request, not the whole long page.
+  // That request was already made by the run, so its recording is reused; the
+  // whole page would have been a third, longer request.
+  const response = await generate({ alignment: true, replace: true })
+  expect(response.status, await response.clone().text()).toBe(200)
+  expect(synthesized()).toHaveLength(2)
+  for (const [, init] of synthesized()) {
+    const body = String(init?.body)
+    expect(body.includes("The first sentence") && body.includes("The second sentence")).toBe(false)
+  }
+  expect(audioStatuses().every((item) => item.current)).toBe(true)
 })

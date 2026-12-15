@@ -3,6 +3,7 @@ import {
   computeEntryTimeRanges,
   buildPageTranscript,
   chunkBatchEntries,
+  batchRequestEntries,
   supportsPageBatchedSpeech,
 } from "../speech-batch.js"
 
@@ -283,5 +284,30 @@ describe("computeEntryTimeRanges", () => {
     expect(ranges).toHaveLength(2)
     expect(ranges[0].start).toBe(0)
     expect(ranges[1].end).toBe(2.0)
+  })
+})
+
+describe("batchRequestEntries", () => {
+  const page = [
+    { id: "a", text: "x".repeat(80) },
+    { id: "b", text: "y".repeat(80) },
+    { id: "c", text: "z".repeat(10) },
+  ]
+
+  it("is the whole page when the page is not split", () => {
+    expect(batchRequestEntries(page, "b")).toEqual(page)
+    expect(batchRequestEntries(page, "b", 1000)).toEqual(page)
+  })
+
+  it("is the entry's own chunk when the page is split, the same chunk chunkBatchEntries makes", () => {
+    const chunks = chunkBatchEntries(page, 120)
+    expect(chunks.length).toBeGreaterThan(1)
+    for (const chunk of chunks) for (const entry of chunk) expect(batchRequestEntries(page, entry.id, 120)).toEqual(chunk)
+  })
+
+  it("counts a repeated id once, so a duplicate cannot move the chunk boundaries", () => {
+    const withRepeat = [page[0], page[0], page[1], page[2]]
+    expect(batchRequestEntries(withRepeat, "a")).toEqual(page)
+    expect(batchRequestEntries(withRepeat, "b", 120)).toEqual(batchRequestEntries(page, "b", 120))
   })
 })

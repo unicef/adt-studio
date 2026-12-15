@@ -294,3 +294,22 @@ export function chunkBatchEntries(
   if (current.length > 0) chunks.push(current)
   return chunks
 }
+
+/**
+ * The entries that travel in the same request as `id`: its chunk of the page
+ * under `maxChars`, or the whole page when the page is not split. Each id counts
+ * once, first occurrence.
+ *
+ * An entry's audio is stamped with the signature of the request it was produced
+ * by. The Speech step, the single-entry route and the freshness catalog must all
+ * build that request from this one function: if they disagree, the signature an
+ * entry was written with never matches the one it is checked against, and the
+ * entry is stale for ever.
+ */
+export function batchRequestEntries<T extends BatchEntry>(pageEntries: T[], id: string, maxChars?: number): T[] {
+  const seen = new Set<string>()
+  const unique = pageEntries.filter((entry) => (seen.has(entry.id) ? false : (seen.add(entry.id), true)))
+  const chunks = chunkBatchEntries(unique, maxChars) as T[][]
+  return chunks.find((chunk) => chunk.some((entry) => entry.id === id)) ?? unique
+}
+

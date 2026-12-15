@@ -47,6 +47,7 @@ import {
   resolveSpeechVoice,
   generateSpeechFile,
   generatePageSpeechFiles,
+  batchRequestEntries,
   speechPageId,
   isBatchableSpeechEntry,
   generateWordTimestamps,
@@ -899,7 +900,9 @@ export function createTTSRoutes(booksDir: string, configPath?: string, taskServi
         const itemFallback = !!pageBatch && !openaiApiKey && !config.speech?.word_highlighting
         if (pageBatch && !itemFallback) {
           if (!openaiApiKey) throw new HTTPException(400, { message: "Page-batched speech requires an OpenAI key for audio alignment." })
-          const pageEntries = languageEntries.filter((item) => speechPageId(item.id, before.find((output) => output.identity.kind === "audio" && output.identity.id === item.id && output.identity.language === normalizedLanguage)?.pageIds ?? [], authoredElementAudioIds) === pageId && !isTtsExcluded(item.id, config.speech, authoredElementAudioIds))
+          // The request this entry travels in: its chunk of the page when
+          // `batch_max_chars` splits the page, as in the Speech step.
+          const pageEntries = batchRequestEntries(languageEntries.filter((item) => speechPageId(item.id, before.find((output) => output.identity.kind === "audio" && output.identity.id === item.id && output.identity.language === normalizedLanguage)?.pageIds ?? [], authoredElementAudioIds) === pageId && !isTtsExcluded(item.id, config.speech, authoredElementAudioIds)), textEntry.id, config.speech?.batch_max_chars)
           const generated = await generatePageSpeechFiles({
             entries: pageEntries, language: normalizedLanguage, model: options.targetModel, voice: options.targetVoice,
             instructions: resolveInstructions(normalizedLanguage, instructionsMap), format, bookDir, cacheDir,
