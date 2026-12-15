@@ -3788,7 +3788,10 @@ async function runSpeechStep(
       reason: string,
       options: { announce?: boolean } = {},
     ): void => {
+      // Only the entries this run was asked to produce have failed. The
+      // others were sent for context and keep the audio they have.
       for (const e of group.entries) {
+        if (!group.publishIds.has(e.id)) continue
         failedItems.push(`${e.id}: ${reason}`)
         failedByLang.get(group.language)?.push({
           textId: e.id,

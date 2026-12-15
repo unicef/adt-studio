@@ -2761,6 +2761,77 @@ speech:
     }))
   })
 
+  // SPEC-0018 AC-4. A page request carries the whole page, but a run may be
+  // asked for one entry of it; the others are there for context. When the
+  // request fails, only the entry the run was asked for has failed. Marking the
+  // neighbours failed too inflated the count and flagged audio that is fine.
+  it("AC-4: a failed page request fails only the entries the run was asked to produce", async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
+    const booksDir = path.join(tmpDir, "books")
+    const promptsDir = path.join(tmpDir, "prompts")
+    const configPath = path.join(tmpDir, "config.yaml")
+    fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    fs.writeFileSync(
+      configPath,
+      `role_types:
+  section_text: Main body text
+structure_types:
+  paragraph: Paragraph
+speech:
+  default_provider: gemini
+  batch_by_page: true
+  providers:
+    gemini:
+      languages:
+        - en
+`
+    )
+    const label = "gemini-batched-context-only"
+    seedTextAndSpeechBook(booksDir, label, [
+      { id: "pg001_t002", text: "Second sentence" },
+      { id: "pg001_t003", text: "Third sentence" },
+    ])
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ candidates: [{ finishReason: "OTHER" }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    )
+    vi.stubGlobal("fetch", fetchMock)
+
+    const events: ProgressEvent[] = []
+    try {
+      await createStageRunner().run(
+        label,
+        {
+          booksDir,
+          credentials: { openai: { apiKey: "sk-test" }, gemini: { apiKey: "gm-test" } },
+          promptsDir,
+          configPath,
+          fromStage: "translate",
+          toStage: "speech",
+          outputScope: { selection: { ids: ["pg001_t002"] } },
+        },
+        { emit: (event) => events.push(event) }
+      )
+    } finally {
+      vi.unstubAllGlobals()
+    }
+
+    // The page was sent once, whole.
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const storage = createBookStorage(label, booksDir)
+    try {
+      const output = storage.getLatestNodeData("tts", "en")?.data as { failed?: Array<{ textId: string }> } | undefined
+      expect((output?.failed ?? []).map((item) => item.textId)).toEqual(["pg001_t002"])
+    } finally {
+      storage.close()
+    }
+    expect(events.filter((event) => event.type === "step-progress" && event.step === "tts").map((event) => (event as { message?: string }).message))
+      .toContainEqual(expect.stringContaining("1 Gemini TTS item(s) failed"))
+  })
+
   // A page can fail without the *request* failing: Gemini answers, but the
   // recording is too short to slice, so every entry comes back unaligned. Those
   // gaps are per-entry failures like any other, so the run summary that tells
