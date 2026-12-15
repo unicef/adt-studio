@@ -22,7 +22,13 @@ function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
+// Provider messages can echo headers, URLs (including signed paths), or keys.
+// Suppress the entire diagnostic before truncation so wrapped or quoted values
+// cannot leak through the warning, the failed-step error, or the log callback.
+const CREDENTIAL_HINT = /authorization|bearer\s|api[ _-]?key|[-_]key\b|token["']?\s*[:=]|(?:access|refresh|auth|id)[ _-]?token|password|secret|https?:\/\/|\b(?:sk-|AIza|AKIA)/i
+
 function shortError(error: string): string {
+  if (CREDENTIAL_HINT.test(error)) return "Provider error (sensitive details omitted)"
   const chars = Array.from(error.replace(/\s+/g, " ").trim())
   return chars.length > MAX_ERROR_CHARS ? `${chars.slice(0, MAX_ERROR_CHARS - 1).join("")}…` : chars.join("")
 }
@@ -58,7 +64,7 @@ export async function recordOptionalModelFailure<T>(
     return await call()
   } catch (err) {
     if (rethrow?.(err)) throw err
-    const error = errorText(err)
+    const error = shortError(errorText(err))
     failures.push({ pageId, error })
     log(error)
     return undefined
