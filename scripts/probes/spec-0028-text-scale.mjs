@@ -2,7 +2,8 @@
  * SPEC-0028 measurement: does a reader-only, per-element text scale reach the text of
  * packaged pages, and does every page keep its width, so it only grows downward?
  *
- * It opens every packaged page (`<book>/adt/pg*.html`) from disk (file://), applies the
+ * It opens every page a packaged book lists (`<book>/adt/content/pages.json`: content pages,
+ * quiz pages, an `index.html` page) from disk (file://), names what it leaves out, applies the
  * pass the spec describes, and reports per book and in total:
  *   - the share of visible text drawn at the chosen multiple of its 100 % size, or at the cap;
  *   - the pages that are wider at a size than at 100 % (they would scroll sideways), without
@@ -168,18 +169,36 @@ function inPage({ action, scale, fit }) {
   return out
 }
 
+/**
+ * The pages of a book are the ones it lists in `adt/content/pages.json`: content pages,
+ * quiz pages and, in some books, `index.html`. Everything left out is reported.
+ */
+const notMeasured = []
 const books = fs.readdirSync(booksDir)
   .filter((name) => fs.statSync(path.join(booksDir, name, "adt"), { throwIfNoEntry: false })?.isDirectory())
   .map((name) => {
-    const entry = { name }
-    const adt = path.join(booksDir, entry.name, "adt")
+    const adt = path.join(booksDir, name, "adt")
     const read = (file) => (fs.existsSync(path.join(adt, file)) ? fs.readFileSync(path.join(adt, file), "utf8").trim() : null)
-    let pages = fs.readdirSync(adt).filter((file) => /^pg\d+.*\.html$/.test(file)).sort()
-    if (limit > 0) pages = pages.slice(0, limit)
-    return { label: entry.name, adt, pages, buildVersion: read(".build-version"), buildHash: read(".build-hash")?.slice(0, 12) ?? null }
+    let listed
+    try {
+      listed = [...new Set(JSON.parse(read("content/pages.json")).map((entry) => entry.href).filter((href) => typeof href === "string"))]
+    } catch {
+      notMeasured.push(`${name}: no readable adt/content/pages.json, the book is not measured`)
+      return null
+    }
+    let pages = listed.filter((file) => fs.existsSync(path.join(adt, file)))
+    for (const file of listed) if (!pages.includes(file)) notMeasured.push(`${name}/${file}: listed in pages.json, file missing`)
+    for (const file of fs.readdirSync(adt).filter((file) => file.endsWith(".html") && !listed.includes(file)).sort()) notMeasured.push(`${name}/${file}: not listed in pages.json (the book does not show it as a page)`)
+    if (limit > 0 && pages.length > limit) {
+      notMeasured.push(`${name}: ${pages.length - limit} of ${pages.length} listed pages left out by --limit ${limit}`)
+      pages = pages.slice(0, limit)
+    }
+    const kinds = { content: pages.filter((file) => /^pg\d/.test(file)).length, quiz: pages.filter((file) => /^qz\d/.test(file)).length }
+    kinds.other = pages.length - kinds.content - kinds.quiz
+    return { label: name, adt, pages, kinds, buildVersion: read(".build-version"), buildHash: read(".build-hash")?.slice(0, 12) ?? null }
   })
-  .filter((book) => book.pages.length > 0)
-if (books.length === 0) { console.error(`No packaged book (a folder with adt/pg*.html) under ${booksDir}`); process.exit(1) }
+  .filter((book) => book && book.pages.length > 0)
+if (books.length === 0) { console.error(`No packaged book (a folder with adt/content/pages.json and its pages) under ${booksDir}`); for (const line of notMeasured) console.error(`  ${line}`); process.exit(1) }
 
 const browser = await playwright[engine].launch()
 const key = (width, scale, fit) => `${width}|${scale}|${fit ? "fit" : "raw"}`
@@ -215,7 +234,7 @@ async function measurePage(context, book, file, record) {
 
 for (const book of books) {
   const context = await browser.newContext({ viewport: { width: widths[0], height: 800 } })
-  const stats = { label: book.label, pages: book.pages.length, buildVersion: book.buildVersion, buildHash: book.buildHash, chars: 0, scaled: 0, missed: 0, svg: 0, wider: {}, cut: {} }
+  const stats = { label: book.label, pages: book.pages.length, kinds: book.kinds, buildVersion: book.buildVersion, buildHash: book.buildHash, chars: 0, scaled: 0, missed: 0, svg: 0, wider: {}, cut: {} }
   const add = (table, k) => { table[k] = (table[k] ?? 0) + 1 }
   const record = (width, scale, fit, base, result, file) => {
     const k = key(width, scale, fit)
@@ -241,7 +260,7 @@ for (const book of books) {
   await context.close()
   total.pages += book.pages.length
   perBook.push(stats)
-  console.log(`${book.label}: ${book.pages.length} pages, build ${book.buildVersion ?? "?"} ${book.buildHash ?? ""}, text at its multiple or the cap ${(100 * stats.scaled / Math.max(1, stats.chars)).toFixed(2)} %, inside SVG ${(100 * stats.svg / Math.max(1, stats.chars)).toFixed(2)} %, missed ${(100 * stats.missed / Math.max(1, stats.chars)).toFixed(2)} %`)
+  console.log(`${book.label}: ${book.pages.length} pages (${book.kinds.content} content, ${book.kinds.quiz} quiz, ${book.kinds.other} other), build ${book.buildVersion ?? "?"} ${book.buildHash ?? ""}, text at its multiple or the cap ${(100 * stats.scaled / Math.max(1, stats.chars)).toFixed(2)} %, inside SVG ${(100 * stats.svg / Math.max(1, stats.chars)).toFixed(2)} %, missed ${(100 * stats.missed / Math.max(1, stats.chars)).toFixed(2)} %`)
 }
 await browser.close()
 
@@ -259,7 +278,8 @@ row(() => "".padEnd(11), (w, s) => `${total.straightened[key(w, s, true)] ?? 0} 
 console.log(`\npages whose content has text cut off by a box that hides its overflow, and not at 100 % (without the fit step / with it):`)
 console.log(head)
 row(() => "".padEnd(11), (w, s) => `${total.cutPages[key(w, s, false)] ?? 0} / ${total.cutPages[key(w, s, true)] ?? 0}`)
+console.log(notMeasured.length ? `\nnot measured:\n  ${notMeasured.join("\n  ")}` : "\nnot measured: nothing; every page listed in each book's pages.json was measured")
 if (total.missedSamples.length) console.log(`\nmissed text, samples:\n  ${total.missedSamples.join("\n  ")}`)
 if (total.widerSamples.length) console.log(`\nstill wider with the fit step:\n  ${total.widerSamples.join("\n  ")}`)
 if (total.cutSamples.length) console.log(`\ncut-off text with the fit step, samples:\n  ${total.cutSamples.join("\n  ")}`)
-if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ engine, widths, scales, total, perBook }, null, 2))
+if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ engine, widths, scales, total, perBook, notMeasured }, null, 2))
