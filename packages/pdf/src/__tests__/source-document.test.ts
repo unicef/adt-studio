@@ -46,6 +46,24 @@ describe("readSourceDocument", () => {
     expect(read(createLayeredPdf(["A"], ["A", "Unlisted", "Other"])).structure).toMatchObject({ layers: 1, layersOffByDefault: 1 });
   });
 
+  it.each([0, 1])("counts hidden layers with BaseState OFF and %i explicitly enabled", (enabled) => {
+    const doc = new mupdf.PDFDocument(createLayeredPdf(["A", "B"], []));
+    try {
+      const properties = doc.getTrailer().get("Root", "OCProperties");
+      const defaults = properties.get("D");
+      defaults.put("BaseState", doc.newName("OFF"));
+      if (enabled) {
+        const on = doc.newArray();
+        on.push(properties.get("OCGs", 0));
+        defaults.put("ON", on);
+      }
+      const pdf = Buffer.from(doc.saveToBuffer().asUint8Array());
+      expect(read(pdf).structure?.layersOffByDefault).toBe(2 - enabled);
+    } finally {
+      doc.destroy();
+    }
+  });
+
   it("keeps at most 20 layer names, and still counts every layer", () => {
     const names = Array.from({ length: 25 }, (_unused, index) => `Layer ${String(index + 1).padStart(2, "0")}`);
     const { structure } = read(createLayeredPdf(names, names.slice(0, 22)));

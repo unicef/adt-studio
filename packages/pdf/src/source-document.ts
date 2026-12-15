@@ -30,15 +30,14 @@ export const MAX_LAYER_NAMES = 20;
 interface PdfObjectLike {
   get(key: string): PdfObjectLike;
   isNull(): boolean;
-  isArray(): boolean;
   asBoolean(): boolean;
-  length: number;
 }
 
 /** The part of a mupdf PDF document these reads use. */
 interface PdfDocumentLike {
   getTrailer(): PdfObjectLike;
   countLayers(): number;
+  isLayerVisible(layer: number): boolean;
   getLayerName(layer: number): string;
   getEmbeddedFiles(): Record<string, unknown>;
   wasRepaired(): boolean;
@@ -71,15 +70,16 @@ function readStructure(doc: SourceDocumentLike): SourceStructure | null {
   if (!pdf) return null;
   const catalog = pdf.getTrailer().get("Root");
   const layers = pdf.countLayers();
-  // The layers a viewer hides when it opens the document.
-  const off = entry(entry(entry(catalog, "OCProperties"), "D"), "OFF");
+  // Read the initial view, including BaseState and both ON and OFF overrides.
+  let layersOffByDefault = 0;
   const layerNames: string[] = [];
-  for (let layer = 0; layer < layers && layerNames.length < MAX_LAYER_NAMES; layer++) {
-    layerNames.push(pdf.getLayerName(layer));
+  for (let layer = 0; layer < layers; layer++) {
+    if (!pdf.isLayerVisible(layer)) layersOffByDefault++;
+    if (layerNames.length < MAX_LAYER_NAMES) layerNames.push(pdf.getLayerName(layer));
   }
   return {
     layers,
-    layersOffByDefault: isPresent(off) && off.isArray() ? Math.min(off.length, layers) : 0,
+    layersOffByDefault,
     xfa: isPresent(entry(entry(catalog, "AcroForm"), "XFA")),
     needsRendering: isTrue(entry(catalog, "NeedsRendering")),
     portfolio: isPresent(entry(catalog, "Collection")),
