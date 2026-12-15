@@ -254,7 +254,7 @@ function readerSnapshot() {
 const browser = await playwright[engine].launch()
 const key = (width, scale, fit) => `${width}|${scale}|${fit ? "fit" : "raw"}`
 const count = () => ({ wider: {}, straightened: {}, grown: {}, steppedDown: {}, cutPages: {}, cutChars: {} })
-const total = { pages: 0, chars: 0, scaled: 0, capped: 0, svg: 0, missed: 0, passMs: 0, passes: 0, maxPassMs: 0, elements: 0, sidewaysAt100: Object.fromEntries(widths.map((w) => [w, 0])), ...count(), missedSamples: [], cutSamples: [], widerSamples: [], steppedSamples: [], unmatched: 0, imagePages: 0, imageSamples: [], leftAt100: [], correctionSamples: [] }
+const total = { pages: 0, fixture: { pages: 0, lineHeight: 0, relative: 0, samples: [] }, chars: 0, scaled: 0, capped: 0, svg: 0, missed: 0, passMs: 0, passes: 0, maxPassMs: 0, elements: 0, sidewaysAt100: Object.fromEntries(widths.map((w) => [w, 0])), ...count(), missedSamples: [], cutSamples: [], widerSamples: [], steppedSamples: [], unmatched: 0, imagePages: 0, imageSamples: [], leftAt100: [], correctionSamples: [] }
 const perBook = []
 const ready = (page) => page.waitForFunction(() => { const c = document.getElementById("content"); return !c || !c.classList.contains("opacity-0") }, null, { timeout: 4000 }).catch(() => {})
 
@@ -281,6 +281,37 @@ async function measurePage(context, book, file, record) {
   } finally {
     await page.close()
   }
+}
+
+/**
+ * Runs in the page, reader mode, at a size above 100: two things only a browser shows.
+ * AC-24: a child added after the pass inherits an absolute line height as a child that was
+ * there before it does. AC-25: lengths in a font-relative unit follow their element's text.
+ */
+async function readerFixture() {
+  const content = document.getElementById("content")
+  if (!content) return null
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 60))
+  const host = document.createElement("div")
+  host.innerHTML = `<div style="font-size:20px;line-height:30px;margin-left:2em;padding-left:1em;transition:none"><span style="font-size:10px">first</span><img alt="" style="width:3em;height:1em;max-width:none" src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAACADs="></div>`
+  content.append(host)
+  await settle()
+  const parent = host.firstElementChild
+  const late = document.createElement("span")
+  late.style.fontSize = "10px"
+  late.textContent = "late"
+  parent.append(late)
+  await settle()
+  const px = (el, property) => parseFloat(getComputedStyle(el).getPropertyValue(property))
+  const text = (el) => ({ size: px(el, "font-size"), lineHeight: px(el, "line-height") })
+  const out = {
+    used: Number(document.documentElement.style.getPropertyValue("--adt-text-scale") || "1"),
+    first: text(parent.querySelector("span")), late: text(late),
+    marginLeft: px(parent, "margin-left"), paddingLeft: px(parent, "padding-left"), imageWidth: parent.querySelector("img").getBoundingClientRect().width,
+  }
+  host.remove()
+  await settle()
+  return out
 }
 
 /** Reader mode: one load at 100 %, one per size, per width; compares the two states. */
@@ -323,6 +354,18 @@ async function measurePageWithReader(context, book, file, record) {
         out.grown = now.grown
         out.imagesChanged = now.images.filter(([key, w, h]) => baseImages.has(key) && baseImages.get(key) !== `${w}x${h}`).length
         out.leftAt100 = base.attr !== null || base.scale !== "" || base.styleElements > 0 || base.declarations > 0
+        if (width === widths[0] && scale === scales[scales.length - 1]) {
+          const f = await page.evaluate(readerFixture)
+          if (f) {
+            const near = (a, b) => Math.abs(a - b) <= 0.5
+            const want = { size: 10 * f.used, lineHeight: 30 * f.used }
+            out.fixture = {
+              lineHeight: near(f.first.size, want.size) && near(f.first.lineHeight, want.lineHeight) && near(f.late.size, want.size) && near(f.late.lineHeight, want.lineHeight),
+              relative: near(f.marginLeft, 40 * f.used) && near(f.paddingLeft, 20 * f.used) && near(f.imageWidth, 60 * f.used),
+              seen: `first ${f.first.size}/${f.first.lineHeight}, late ${f.late.size}/${f.late.lineHeight}, margin ${f.marginLeft}, padding ${f.paddingLeft}, image ${f.imageWidth}, at ×${f.used}`,
+            }
+          }
+        }
         record(width, scale, true, { sideways: base.pageWidth > base.viewport + 1 }, out, file)
       }
     }
@@ -351,6 +394,12 @@ for (const book of books) {
       if (result.unmatched) total.unmatched += result.unmatched
       if (result.imagesChanged) { total.imagePages += 1; if (total.imageSamples.length < 20) total.imageSamples.push(`${book.label}/${file} @${width} ×${scale}: ${result.imagesChanged}`) }
       if (result.leftAt100 && scale === scales[0]) total.leftAt100.push(`${book.label}/${file} @${width}`)
+      if (result.fixture) {
+        total.fixture.pages += 1
+        if (result.fixture.lineHeight) total.fixture.lineHeight += 1
+        if (result.fixture.relative) total.fixture.relative += 1
+        if (!(result.fixture.lineHeight && result.fixture.relative) && total.fixture.samples.length < 10) total.fixture.samples.push(`${book.label}/${file}: ${result.fixture.seen}`)
+      }
       if (result.straightened || result.grown) total.correctionSamples.push(`${book.label}/${file} @${width} ×${scale}: straightened ${result.straightened}, grown ${result.grown}`)
     }
     if (result.wider) { add(total.wider, k); (stats.wider[k] ??= []).push(file); if (fit && total.widerSamples.length < 20) total.widerSamples.push(`${book.label}/${file} @${width} ×${scale}`) }
@@ -383,6 +432,7 @@ console.log(`\n${engine}, ${baseUrl ?? "file://"}, ${readerMode ? "the reader's 
 if (readerMode) {
   console.log(`text not present at 100 % (not compared): ${(100 * total.unmatched / Math.max(1, total.chars)).toFixed(2)} %`)
   console.log(`pages with something of the feature left at 100 %: ${total.leftAt100.length}${total.leftAt100.length ? `\n  ${total.leftAt100.slice(0, 10).join("\n  ")}` : ""}`)
+  console.log(`fixture at ×${scales[scales.length - 1]}, ${widths[0]} px, on ${total.fixture.pages} pages: a child added later has the line height of one that was there (AC-24) on ${total.fixture.lineHeight}; em margin, padding and image width follow the text (AC-25) on ${total.fixture.relative}${total.fixture.samples.length ? `\n  ${total.fixture.samples.join("\n  ")}` : ""}`)
   console.log(`page loads where an image changed size: ${total.imagePages}${total.imageSamples.length ? `\n  ${total.imageSamples.join("\n  ")}` : ""}`)
 }
 console.log(`text at its multiple or the cap: ${(100 * total.scaled / total.chars).toFixed(2)} % (of which capped ${(100 * total.capped / total.chars).toFixed(2)} %), inside SVG ${(100 * total.svg / total.chars).toFixed(2)} %, missed ${(100 * total.missed / total.chars).toFixed(2)} %`)

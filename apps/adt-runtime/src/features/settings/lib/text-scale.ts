@@ -122,6 +122,20 @@ function erase(ledger: Ledger, el: Styled): void {
   ledger.delete(el)
 }
 
+/**
+ * Take one of our declarations off an element for a moment, putting back what
+ * the element had. Returns the value to write again, or null when it is not ours.
+ */
+function lift(ledger: Ledger, el: Styled, property: string): string | null {
+  const declarations = ledger.get(el)
+  const declaration = declarations?.get(property)
+  if (!declarations || !declaration || el.style.getPropertyValue(property) !== declaration.written) return null
+  if (declaration.original) el.style.setProperty(property, declaration.original, declaration.originalPriority)
+  else el.style.removeProperty(property)
+  declarations.delete(property)
+  return declaration.written
+}
+
 function isSkipped(el: Element): boolean {
   return SKIPPED_TAGS.has(el.tagName) || el.tagName.toLowerCase() === "svg" || el.hasAttribute(TEXT_SCALE_SKIP_ATTR)
 }
@@ -273,6 +287,25 @@ export function createTextScale(
         for (const el of Array.from(base.keys())) if (!el.isConnected) base.delete(el)
       }
 
+      // The line height we wrote on an element is a ratio, and a ratio is
+      // inherited as a ratio: under it, a new element that inherits its line
+      // height would measure `1.5 × its own size` where the page's `30px` gives
+      // 30px. So the elements above the measured ones get their own line
+      // height back while we read.
+      const lifted: Array<[Styled, string]> = []
+      if (!full) {
+        const measured = new Set<Element>(elements)
+        const seen = new Set<Element>()
+        for (const el of roots) {
+          for (let above = el.parentElement; above && !seen.has(above); above = above.parentElement) {
+            seen.add(above)
+            if (measured.has(above)) continue
+            const ratio = lift(base, above as Styled, "line-height")
+            if (ratio !== null) lifted.push([above as Styled, ratio])
+          }
+        }
+      }
+
       // Read everything, then write: one layout.
       const content = doc.getElementById("content")
       const cap = metrics.viewportWidth() < NARROW_VIEWPORT_PX ? NARROW_CAP_PX : CAP_PX
@@ -283,6 +316,7 @@ export function createTextScale(
         if (inContent) read.fit = readFit(el, style)
         return read
       })
+      for (const [el, ratio] of lifted) write(base, el, "line-height", ratio)
       if (full) {
         widthAt100 = metrics.pageWidth()
         viewportAtLastPass = metrics.viewportWidth()

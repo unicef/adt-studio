@@ -222,6 +222,41 @@ describe("the pass", () => {
     expect($("#p").style.getPropertyValue("font-size")).toBe("30px")
   })
 
+  it("AC-6: an element added later inherits an absolute line height as it does at 100 %", async () => {
+    const { f, scale } = start(
+      `<div id="content"><div id="parent" style="line-height: 30px"><span id="first">a</span></div></div>`,
+      (f) => {
+        f.css($("#parent"), { "font-size": "20px" })
+        f.css($("#first"), { "font-size": "10px", "line-height": "30px" })
+      },
+    )
+    // A browser: a child inherits a line height in px as that length, and a
+    // unitless one as that ratio of its own size.
+    const style = f.metrics.style
+    f.metrics.style = (el) => (property) => {
+      if (el.id !== "late" || property !== "line-height") return style(el)(property)
+      const inherited = $("#parent").style.getPropertyValue("line-height")
+      return inherited.endsWith("px") ? inherited : `${Number(inherited) * 10}px`
+    }
+    scale.apply(200)
+    expect($("#parent").style.getPropertyValue("line-height")).toBe("1.5")
+    expect($("#first").style.getPropertyValue("line-height")).toBe("3")
+
+    const late = document.createElement("span")
+    late.id = "late"
+    f.css(late, { "font-size": "10px" })
+    $("#parent").append(late)
+    await tick()
+    // The same as the child that was there from the start, not 1.5.
+    expect(late.style.getPropertyValue("line-height")).toBe("3")
+    expect($("#parent").style.getPropertyValue("line-height")).toBe("1.5")
+    expect($("#parent").style.getPropertyPriority("line-height")).toBe("important")
+
+    scale.apply(100)
+    expect($("#parent").getAttribute("style")).toBe("line-height: 30px;")
+    expect(late.hasAttribute("style")).toBe(false)
+  })
+
   it("AC-6: a narrower viewport is measured again, with its own cap", async () => {
     vi.useFakeTimers()
     try {
