@@ -1072,6 +1072,19 @@ describe("assessSource: signal-fed and document rules", () => {
     }
   })
 
+  it.each([false, true])("keeps both physical pages of the last spread when trimming (automatic %s)", (spreadMode) => {
+    const blank = (n: number) => emptyPage(n, { signals: signals({ inkFraction: 0 }) })
+    const spread = page(2, { pageId: "pg002003", pageWidth: 1200 })
+    for (const trailing of [true, false]) {
+      const book = input([blank(1), spread, ...(trailing ? [blank(4)] : [])])
+      book.pdf.totalPagesInPdf = trailing ? 4 : 3
+      book.settings = { ...book.settings, spreadMode, spreadPairs: spreadMode ? [] : [2] }
+      expect(finding(assessSource(book), "blank-page")?.recommendation).toMatchObject({
+        action: "trim-page-range", params: { start: 2, end: 3 },
+      })
+    }
+  })
+
   it("recommends trimming the page range for blank pages at either end only", () => {
     const blank = (n: number) => emptyPage(n, { signals: signals({ inkFraction: 0 }) })
     const book = (blankPages: number[], total = 8) => assessSource(input(pages(total, (n) => (blankPages.includes(n) ? blank(n) : page(n)))))
