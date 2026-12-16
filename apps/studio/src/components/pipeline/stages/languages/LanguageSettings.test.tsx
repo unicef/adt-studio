@@ -56,18 +56,42 @@ it("AC-8: scopes Gemini controls to books with a language routed to Gemini", () 
   expect(screen.getByText("Seed")).toBeTruthy()
 })
 
-it("AC-2: warns at a temperature of 0.4 or below, names that range, and keeps the typed value", () => {
+it("AC-2: warns at a saved temperature of 0.4 or below and names that range", () => {
   renderSpeechSettings({ default_provider: "gemini", temperature: 0.4 })
   expect(temperatureInput().value).toBe("0.4")
   expect(temperatureWarning()?.textContent).toContain("A temperature of 0.4 or below")
+})
 
-  fireEvent.change(temperatureInput(), { target: { value: "0.45" } })
+it("AC-2: judges a typed temperature when the field is left, not on each keystroke, and keeps the value", () => {
+  renderSpeechSettings({ default_provider: "gemini" })
+  const type = (value: string) => fireEvent.change(temperatureInput(), { target: { value } })
+
+  // On the way to 0.7 the field passes through "0" and "0.": no warning yet.
+  fireEvent.focus(temperatureInput())
+  type("0")
+  expect(temperatureWarning()).toBeNull()
+  type("0.")
+  expect(temperatureWarning()).toBeNull()
+  type("0.7")
+  fireEvent.blur(temperatureInput())
   expect(temperatureWarning()).toBeNull()
 
-  fireEvent.change(temperatureInput(), { target: { value: "0" } })
+  fireEvent.focus(temperatureInput())
+  type("0.4")
+  expect(temperatureWarning()).toBeNull()
+  fireEvent.blur(temperatureInput())
   expect(temperatureWarning()).not.toBeNull()
-  expect(temperatureInput().value).toBe("0")
+  expect(temperatureInput().value).toBe("0.4")
 
-  fireEvent.change(temperatureInput(), { target: { value: "" } })
+  // Coming back to fix it: the warning stays until the value is edited.
+  fireEvent.focus(temperatureInput())
+  expect(temperatureWarning()).not.toBeNull()
+  type("0.45")
+  fireEvent.blur(temperatureInput())
+  expect(temperatureWarning()).toBeNull()
+
+  fireEvent.focus(temperatureInput())
+  type("")
+  fireEvent.blur(temperatureInput())
   expect(temperatureWarning()).toBeNull()
 })

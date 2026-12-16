@@ -1406,11 +1406,14 @@ function SpeechLanguageCards({
 }) {
   const { t } = useLingui()
 
-  // Gemini returns no audio at all at 0.4 or below, so warn as soon as
-  // the value is typed rather than after a whole run has failed. Blank is
-  // fine — unset means Gemini's own default.
+  // Gemini returns no audio at all at 0.4 or below, so warn in the form
+  // rather than after a whole run has failed. Blank is fine — unset means
+  // Gemini's own default. A value being typed is judged when the field is
+  // left: "0" on the way to "0.7" is not a mistake yet.
+  const [typingGeminiTemperature, setTypingGeminiTemperature] = useState(false)
   const parsedGeminiTemperature = Number.parseFloat(geminiTemperature)
   const isBelowGeminiTemperatureFloor =
+    !typingGeminiTemperature &&
     geminiTemperature.trim() !== "" &&
     Number.isFinite(parsedGeminiTemperature) &&
     isGeminiTtsRiskyTemperature(parsedGeminiTemperature)
@@ -1981,7 +1984,8 @@ function SpeechLanguageCards({
                 <Label className="text-xs">{t`Temperature`}</Label>
                 <Input
                   value={geminiTemperature}
-                  onChange={(e) => { setGeminiTemperature(e.target.value); markDirty("speech") }}
+                  onChange={(e) => { setTypingGeminiTemperature(true); setGeminiTemperature(e.target.value); markDirty("speech") }}
+                  onBlur={() => setTypingGeminiTemperature(false)}
                   inputMode="decimal"
                   className="w-24 h-8 text-xs"
                 />
