@@ -2291,7 +2291,7 @@ speech:
     generateSpeechFileMock.mockImplementation(async () => {
       await new Promise((resolve) => setTimeout(resolve, 400))
       throw new Error(
-        "Gemini TTS response did not include audio data. Response summary: finishReason=OTHER. The configured temperature 0 is below 0.5, which Gemini's TTS models are reported to reject without producing audio."
+        "Gemini TTS response did not include audio data. Response summary: finishReason=OTHER. The configured temperature 0 is at or below 0.4, where Gemini's TTS models are reported to return no audio."
       )
     })
 
@@ -2333,7 +2333,7 @@ speech:
       const skipped = output!.failed!.filter((f) => /Not attempted/.test(f.error))
       expect(skipped).toHaveLength(2)
       // ...and each carries the reason, not just "skipped".
-      expect(skipped.every((f) => /temperature 0 is below 0\.5/.test(f.error))).toBe(true)
+      expect(skipped.every((f) => /temperature 0 is at or below 0\.4/.test(f.error))).toBe(true)
     } finally {
       storage.close()
     }

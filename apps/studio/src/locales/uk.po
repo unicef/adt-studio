@@ -1460,8 +1460,11 @@ msgstr "Системне сповіщення, коли вікно перебу�
 msgid "A table-filling activity."
 msgstr "Завдання на заповнення таблиці."
 
-msgid "A temperature below {GEMINI_TTS_MIN_USABLE_TEMPERATURE} makes Gemini's text-to-speech models return no audio at all, so speech generation will fail for every Gemini language. Use {GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it empty."
-msgstr "Температура нижче {GEMINI_TTS_MIN_USABLE_TEMPERATURE} призводить до того, що моделі синтезу мовлення Gemini взагалі не повертають аудіо, тож озвучення не вдасться для жодної мови Gemini. Вкажіть {GEMINI_TTS_MIN_USABLE_TEMPERATURE} або більше чи залиште поле порожнім."
+#~ msgid "A temperature below {GEMINI_TTS_MIN_USABLE_TEMPERATURE} makes Gemini's text-to-speech models return no audio at all, so speech generation will fail for every Gemini language. Use {GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it empty."
+#~ msgstr "Температура нижче {GEMINI_TTS_MIN_USABLE_TEMPERATURE} призводить до того, що моделі синтезу мовлення Gemini взагалі не повертають аудіо, тож озвучення не вдасться для жодної мови Gemini. Вкажіть {GEMINI_TTS_MIN_USABLE_TEMPERATURE} або більше чи залиште поле порожнім."
+
+msgid "A temperature of {GEMINI_TTS_MAX_FAILING_TEMPERATURE} or below makes Gemini's text-to-speech models return no audio at all, so speech generation will fail for every Gemini language. Use {GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it empty."
+msgstr "Температура {GEMINI_TTS_MAX_FAILING_TEMPERATURE} або нижче призводить до того, що моделі синтезу мовлення Gemini взагалі не повертають аудіо, тож озвучення не вдасться для жодної мови Gemini. Вкажіть {GEMINI_TTS_MIN_USABLE_TEMPERATURE} або більше чи залиште поле порожнім."
 
 msgid "A text box has no accessible name"
 msgstr "Текстове поле не має доступної назви"

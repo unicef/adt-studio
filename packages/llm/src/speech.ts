@@ -1,4 +1,4 @@
-import { DEFAULT_ELEVENLABS_VOICE_SETTINGS, GEMINI_TTS_MIN_USABLE_TEMPERATURE, isGeminiTtsRiskyTemperature } from "@adt/types"
+import { DEFAULT_ELEVENLABS_VOICE_SETTINGS, GEMINI_TTS_MAX_FAILING_TEMPERATURE, GEMINI_TTS_MIN_USABLE_TEMPERATURE, isGeminiTtsRiskyTemperature } from "@adt/types"
 
 export { GEMINI_TTS_MIN_USABLE_TEMPERATURE }
 
@@ -709,7 +709,7 @@ export function createGeminiTTSSynthesizer(
       const riskyTemperature = isGeminiTtsRiskyTemperature(options.temperature, options.model)
       if (riskyTemperature) {
         console.warn(
-          `[gemini-tts] speech.temperature=${options.temperature} is below ${GEMINI_TTS_MIN_USABLE_TEMPERATURE}; Gemini's TTS models are reported to return no audio at this setting. Raise it to ${GEMINI_TTS_MIN_USABLE_TEMPERATURE}+ or leave it unset.`
+          `[gemini-tts] speech.temperature=${options.temperature} is at or below ${GEMINI_TTS_MAX_FAILING_TEMPERATURE}; Gemini's TTS models are reported to return no audio at this setting. Raise it to ${GEMINI_TTS_MIN_USABLE_TEMPERATURE}+ or leave it unset.`
         )
       }
 
@@ -798,7 +798,7 @@ export function createGeminiTTSSynthesizer(
         // an unexplained refusal and retries into the same wall.
         if (riskyTemperature) {
           parts.push(
-            `The configured temperature ${options.temperature} is below ${GEMINI_TTS_MIN_USABLE_TEMPERATURE}, which Gemini's TTS models are reported to reject without producing audio. Raise speech.temperature to ${GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it unset.`
+            `The configured temperature ${options.temperature} is at or below ${GEMINI_TTS_MAX_FAILING_TEMPERATURE}, where Gemini's TTS models are reported to return no audio. Raise speech.temperature to ${GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it unset.`
           )
         }
         throw new GeminiNoAudioError(parts.join(". "), classifyGeminiNoAudio(payload))

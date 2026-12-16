@@ -1,0 +1,73 @@
+// @vitest-environment jsdom
+import React, { type ReactNode } from "react"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+
+// The hooks hand back the same objects on every render, as TanStack Query does.
+const book = vi.hoisted(() => ({ active: { merged: {} as Record<string, unknown> }, config: { config: {} }, book: { languageCode: "en" } }))
+const join = (strings: TemplateStringsArray | { message: string }, ...values: unknown[]): string =>
+  "message" in strings ? strings.message : strings.reduce((text, part, index) => text + part + (values[index] ?? ""), "")
+vi.mock("@lingui/core/macro", () => ({ msg: (strings: TemplateStringsArray, ...values: unknown[]) => ({ message: join(strings, ...values) }) }))
+vi.mock("@lingui/react/macro", () => ({ Trans: ({ children }: { children: ReactNode }) => <>{children}</>, useLingui: () => ({ t: join, i18n: { locale: "en", _: (value: { message: string }) => value.message } }) }))
+vi.mock("@tanstack/react-router", () => ({ Link: ({ children }: { children: ReactNode }) => <span>{children}</span> }))
+vi.mock("@/hooks/use-book-config", () => ({ useBookConfig: () => ({ data: book.config }), useUpdateBookConfig: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }) }))
+vi.mock("@/hooks/use-debug", () => ({ useActiveConfig: () => ({ data: book.active }) }))
+vi.mock("@/hooks/use-books", () => ({ useBook: () => ({ data: book.book }) }))
+vi.mock("@/hooks/use-api-key", () => ({ useApiKey: () => ({ hasApiKey: true, hasAzureKey: true, hasGeminiKey: true, hasElevenLabsKey: true }), useWordHighlightingUnavailable: () => false }))
+vi.mock("@/hooks/use-stage-settings-bar", () => ({ useStageSettingsBar: () => {} }))
+vi.mock("@/api/client", () => ({ BASE_URL: "", api: { getVoiceMappings: vi.fn().mockResolvedValue({}), getSpeechInstructions: vi.fn().mockResolvedValue({}), listCaptionedImages: vi.fn().mockResolvedValue({ images: [] }) } }))
+vi.mock("@/components/pipeline/components/ModelSelect", () => ({ ModelSelect: () => null, OPENAI_TTS_MODELS: [], AZURE_TTS_MODELS: [], GEMINI_TTS_MODELS: [], ELEVENLABS_TTS_MODELS: [], IMAGE_MODEL_GROUPS: [], LLM_MODEL_GROUPS: [] }))
+vi.mock("@/components/pipeline/components/PromptViewer", () => ({ PromptViewer: () => null, savePromptDraft: vi.fn(), toPromptDraft: vi.fn() }))
+vi.mock("@/components/LanguagePicker", () => ({ LanguagePicker: () => null }))
+vi.mock("./components/SpeechPromptsEditor", () => ({ SpeechPromptsEditor: () => null }))
+vi.mock("./components/CoreTtsProfilesEditor", () => ({ CoreTtsProfilesEditor: () => null }))
+vi.mock("./components/VoiceMappingsEditor", () => ({ VoiceMappingsEditor: () => null }))
+vi.mock("./components/SelectImagesDialog", () => ({ SelectImagesDialog: () => null }))
+vi.mock("./components/WordHighlightPreview", () => ({ WordHighlightPreview: () => null }))
+vi.mock("./components/ElevenLabsVoiceTuning", () => ({ ElevenLabsVoiceTuning: () => null }))
+vi.mock("./components/ProviderVoicePicker", () => ({ ProviderVoicePicker: () => null }))
+
+const { TooltipProvider } = await import("@/components/ui/tooltip")
+const { LanguageSettings } = await import("./LanguageSettings")
+let client: QueryClient
+function renderSpeechSettings(speech: Record<string, unknown>) {
+  book.active = { merged: { editing_language: "en", output_languages: ["fr"], speech } }
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+  return render(<QueryClientProvider client={client}><TooltipProvider><LanguageSettings bookLabel="book" tab="speech" stageSlug="speech" /></TooltipProvider></QueryClientProvider>)
+}
+const temperatureInput = () => screen.getByText("Temperature").parentElement!.querySelector("input")!
+const temperatureWarning = () => screen.queryByText(/makes Gemini's text-to-speech models return no audio/)
+beforeEach(() => { vi.clearAllMocks() })
+afterEach(() => { cleanup(); client?.clear() })
+
+it("AC-8: scopes Gemini controls to books with a language routed to Gemini", () => {
+  renderSpeechSettings({ default_provider: "openai" })
+  expect(screen.queryByText("Gemini settings")).toBeNull()
+  expect(screen.queryByText("Sampling")).toBeNull()
+  expect(screen.queryByText("Temperature")).toBeNull()
+  expect(screen.queryByText("Seed")).toBeNull()
+  cleanup()
+
+  renderSpeechSettings({ default_provider: "openai", providers: { gemini: { languages: ["fr"] } } })
+  expect(screen.getByText("Gemini settings")).toBeTruthy()
+  expect(screen.getByText("Sampling")).toBeTruthy()
+  expect(screen.getByText("Temperature")).toBeTruthy()
+  expect(screen.getByText("Seed")).toBeTruthy()
+})
+
+it("AC-2: warns at a temperature of 0.4 or below, names that range, and keeps the typed value", () => {
+  renderSpeechSettings({ default_provider: "gemini", temperature: 0.4 })
+  expect(temperatureInput().value).toBe("0.4")
+  expect(temperatureWarning()?.textContent).toContain("A temperature of 0.4 or below")
+
+  fireEvent.change(temperatureInput(), { target: { value: "0.45" } })
+  expect(temperatureWarning()).toBeNull()
+
+  fireEvent.change(temperatureInput(), { target: { value: "0" } })
+  expect(temperatureWarning()).not.toBeNull()
+  expect(temperatureInput().value).toBe("0")
+
+  fireEvent.change(temperatureInput(), { target: { value: "" } })
+  expect(temperatureWarning()).toBeNull()
+})

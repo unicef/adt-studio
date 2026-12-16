@@ -403,7 +403,7 @@ describe("createGeminiTTSSynthesizer", () => {
         responseFormat: "wav",
         temperature: 0,
       })
-    ).rejects.toThrow(/temperature 0 is below 0\.5/)
+    ).rejects.toThrow(/temperature 0 is at or below 0\.4, .* Raise speech\.temperature to 0\.5 or above/)
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
@@ -563,7 +563,7 @@ describe("createGeminiTTSSynthesizer", () => {
     ).rejects.toThrow(/did not include audio data\. Response summary: candidates=0/)
   })
 
-  it("AC-2: names the temperature floor when no audio comes back below it", async () => {
+  it("AC-2: names the known-risk temperature range when no audio comes back inside it", async () => {
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ candidates: [{ finishReason: "OTHER", index: 0 }] }), {
         status: 200,
@@ -581,7 +581,7 @@ describe("createGeminiTTSSynthesizer", () => {
         responseFormat: "wav",
         temperature: 0,
       })
-    ).rejects.toThrow(/temperature 0 is below/i)
+    ).rejects.toThrow(/temperature 0 is at or below 0\.4/i)
   })
 
   it("AC-1: classifies a no-audio response as a GeminiNoAudioError", async () => {

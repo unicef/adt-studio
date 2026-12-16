@@ -1461,8 +1461,11 @@ msgstr "Une notification système lorsque la fenêtre est en arrière-plan."
 msgid "A table-filling activity."
 msgstr "Une activité de remplissage de tableau."
 
-msgid "A temperature below {GEMINI_TTS_MIN_USABLE_TEMPERATURE} makes Gemini's text-to-speech models return no audio at all, so speech generation will fail for every Gemini language. Use {GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it empty."
-msgstr "Une température inférieure à {GEMINI_TTS_MIN_USABLE_TEMPERATURE} empêche les modèles de synthèse vocale de Gemini de renvoyer le moindre audio : la génération de voix échouera pour toutes les langues confiées à Gemini. Utilisez {GEMINI_TTS_MIN_USABLE_TEMPERATURE} ou plus, ou laissez le champ vide."
+#~ msgid "A temperature below {GEMINI_TTS_MIN_USABLE_TEMPERATURE} makes Gemini's text-to-speech models return no audio at all, so speech generation will fail for every Gemini language. Use {GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it empty."
+#~ msgstr "Une température inférieure à {GEMINI_TTS_MIN_USABLE_TEMPERATURE} empêche les modèles de synthèse vocale de Gemini de renvoyer le moindre audio : la génération de voix échouera pour toutes les langues confiées à Gemini. Utilisez {GEMINI_TTS_MIN_USABLE_TEMPERATURE} ou plus, ou laissez le champ vide."
+
+msgid "A temperature of {GEMINI_TTS_MAX_FAILING_TEMPERATURE} or below makes Gemini's text-to-speech models return no audio at all, so speech generation will fail for every Gemini language. Use {GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it empty."
+msgstr "Une température de {GEMINI_TTS_MAX_FAILING_TEMPERATURE} ou moins empêche les modèles de synthèse vocale de Gemini de renvoyer le moindre audio : la génération de voix échouera pour toutes les langues confiées à Gemini. Utilisez {GEMINI_TTS_MIN_USABLE_TEMPERATURE} ou plus, ou laissez le champ vide."
 
 msgid "A text box has no accessible name"
 msgstr "Une zone de texte n’a pas de nom accessible"

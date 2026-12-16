@@ -1461,8 +1461,11 @@ msgstr "Një njoftim i sistemit kur dritarja është në sfond."
 msgid "A table-filling activity."
 msgstr "Një aktivitet me plotësim tabele."
 
-msgid "A temperature below {GEMINI_TTS_MIN_USABLE_TEMPERATURE} makes Gemini's text-to-speech models return no audio at all, so speech generation will fail for every Gemini language. Use {GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it empty."
-msgstr "Një temperaturë nën {GEMINI_TTS_MIN_USABLE_TEMPERATURE} bën që modelet e Gemini-t për tekst-në-të-folur të mos kthejnë fare audio, prandaj gjenerimi i të folurit do të dështojë për çdo gjuhë që kalon nëpër Gemini. Përdorni {GEMINI_TTS_MIN_USABLE_TEMPERATURE} ose më shumë, ose lëreni bosh."
+#~ msgid "A temperature below {GEMINI_TTS_MIN_USABLE_TEMPERATURE} makes Gemini's text-to-speech models return no audio at all, so speech generation will fail for every Gemini language. Use {GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it empty."
+#~ msgstr "Një temperaturë nën {GEMINI_TTS_MIN_USABLE_TEMPERATURE} bën që modelet e Gemini-t për tekst-në-të-folur të mos kthejnë fare audio, prandaj gjenerimi i të folurit do të dështojë për çdo gjuhë që kalon nëpër Gemini. Përdorni {GEMINI_TTS_MIN_USABLE_TEMPERATURE} ose më shumë, ose lëreni bosh."
+
+msgid "A temperature of {GEMINI_TTS_MAX_FAILING_TEMPERATURE} or below makes Gemini's text-to-speech models return no audio at all, so speech generation will fail for every Gemini language. Use {GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it empty."
+msgstr "Një temperaturë {GEMINI_TTS_MAX_FAILING_TEMPERATURE} ose më e ulët bën që modelet e Gemini-t për tekst-në-të-folur të mos kthejnë fare audio, prandaj gjenerimi i të folurit do të dështojë për çdo gjuhë që kalon nëpër Gemini. Përdorni {GEMINI_TTS_MIN_USABLE_TEMPERATURE} ose më shumë, ose lëreni bosh."
 
 msgid "A text box has no accessible name"
 msgstr "Një kuti teksti nuk ka emër të aksesueshëm"

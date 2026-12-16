@@ -10,7 +10,7 @@ import {
   type SpeechProvider,
   type StageName,
 } from "@adt/types"
-import { DEFAULT_TRANSLATION_EVALUATION_JUDGE_MODEL, GEMINI_TTS_MIN_USABLE_TEMPERATURE, isGeminiTtsRiskyTemperature, MIN_BATCH_MAX_CHARS } from "@adt/types"
+import { DEFAULT_TRANSLATION_EVALUATION_JUDGE_MODEL, GEMINI_TTS_MAX_FAILING_TEMPERATURE, GEMINI_TTS_MIN_USABLE_TEMPERATURE, isGeminiTtsRiskyTemperature, MIN_BATCH_MAX_CHARS } from "@adt/types"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -1406,7 +1406,7 @@ function SpeechLanguageCards({
 }) {
   const { t } = useLingui()
 
-  // Gemini returns no audio at all below this temperature, so warn as soon as
+  // Gemini returns no audio at all at 0.4 or below, so warn as soon as
   // the value is typed rather than after a whole run has failed. Blank is
   // fine — unset means Gemini's own default.
   const parsedGeminiTemperature = Number.parseFloat(geminiTemperature)
@@ -1968,8 +1968,8 @@ function SpeechLanguageCards({
           </p>
           {/* Sampling lives inside this Gemini-only card: neither parameter
               is documented for Gemini's TTS models, neither controls voice
-              identity, and below ~0.5 temperature they return no audio at all
-              (GEMINI_TTS_MIN_USABLE_TEMPERATURE). The value is honoured rather
+              identity, and at 0.4 temperature or below they return no audio at all
+              (GEMINI_TTS_MAX_FAILING_TEMPERATURE). The value is honoured rather
               than clamped — it is the user's setting — but warned about here
               and named in the resulting error. */}
           <div className="space-y-2">
@@ -1998,7 +1998,7 @@ function SpeechLanguageCards({
             </div>
             {isBelowGeminiTemperatureFloor && (
               <p className="text-[11px] text-destructive">
-                {t`A temperature below ${GEMINI_TTS_MIN_USABLE_TEMPERATURE} makes Gemini's text-to-speech models return no audio at all, so speech generation will fail for every Gemini language. Use ${GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it empty.`}
+                {t`A temperature of ${GEMINI_TTS_MAX_FAILING_TEMPERATURE} or below makes Gemini's text-to-speech models return no audio at all, so speech generation will fail for every Gemini language. Use ${GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it empty.`}
               </p>
             )}
             <p className="text-[11px] text-muted-foreground">
