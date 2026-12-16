@@ -232,6 +232,10 @@ msgstr "{0, plural, one {Évaluation incomplète sur # page.} other {Évaluation
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Lire # commentaire} other {Lire # commentaires}}"
 
+#. placeholder {0}: failedAudioMap.size
+msgid "{0, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
+msgstr "{0, plural, one {La voix n'a pas pu être générée pour # texte lors de la dernière exécution.} other {La voix n'a pas pu être générée pour # textes lors de la dernière exécution.}}"
+
 #. placeholder {0}: lockedLang.name
 msgid "{0} — type country or Enter for base"
 msgstr "{0} — tapez un pays ou Entrée pour base"
@@ -13897,6 +13901,9 @@ msgstr "Moteurs de synthèse vocale qui narrent le livre terminé."
 msgid "Textbooks & Activities"
 msgstr "Manuels et activités"
 
+msgid "Texts that already had audio keep their earlier recording."
+msgstr "Les textes qui avaient déjà un audio conservent leur enregistrement précédent."
+
 msgid "That change didn't go through, so nothing changed."
 msgstr "Cette modification n’a pas abouti, rien n’a donc changé."
 
@@ -15592,6 +15599,9 @@ msgstr "Tout mettre à jour"
 
 msgid "Update available"
 msgstr "Mise à jour disponible"
+
+msgid "Update failed"
+msgstr "Échec de la mise à jour"
 
 msgid "Update filtered items"
 msgstr "Mettre à jour les éléments filtrés"

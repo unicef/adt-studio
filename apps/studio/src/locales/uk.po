@@ -231,6 +231,10 @@ msgstr "{0, plural, one {Не повністю оцінено на # сторі�
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Переглянути # коментар} few {Переглянути # коментарі} many {Переглянути # коментарів} other {Переглянути # коментаря}}"
 
+#. placeholder {0}: failedAudioMap.size
+msgid "{0, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
+msgstr "{0, plural, one {Під час останнього запуску не вдалося згенерувати озвучення для # тексту.} few {Під час останнього запуску не вдалося згенерувати озвучення для # текстів.} many {Під час останнього запуску не вдалося згенерувати озвучення для # текстів.} other {Під час останнього запуску не вдалося згенерувати озвучення для # тексту.}}"
+
 #. placeholder {0}: lockedLang.name
 msgid "{0} — type country or Enter for base"
 msgstr "{0} — введіть країну або натисніть Enter для базової мови"
@@ -13887,6 +13891,9 @@ msgstr "Рушії синтезу мовлення, які озвучують г
 msgid "Textbooks & Activities"
 msgstr "Підручники та завдання"
 
+msgid "Texts that already had audio keep their earlier recording."
+msgstr "Тексти, які вже мали аудіо, зберігають попередній запис."
+
 msgid "That change didn't go through, so nothing changed."
 msgstr "Зміну не вдалося застосувати, тож усе залишилося як було."
 
@@ -15582,6 +15589,9 @@ msgstr "Оновити все"
 
 msgid "Update available"
 msgstr "Доступне оновлення"
+
+msgid "Update failed"
+msgstr "Не вдалося оновити"
 
 msgid "Update filtered items"
 msgstr "Оновити відфільтровані елементи"
