@@ -1464,9 +1464,6 @@ msgstr "Системне сповіщення, коли вікно перебу�
 msgid "A table-filling activity."
 msgstr "Завдання на заповнення таблиці."
 
-#~ msgid "A temperature below {GEMINI_TTS_MIN_USABLE_TEMPERATURE} makes Gemini's text-to-speech models return no audio at all, so speech generation will fail for every Gemini language. Use {GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it empty."
-#~ msgstr "Температура нижче {GEMINI_TTS_MIN_USABLE_TEMPERATURE} призводить до того, що моделі синтезу мовлення Gemini взагалі не повертають аудіо, тож озвучення не вдасться для жодної мови Gemini. Вкажіть {GEMINI_TTS_MIN_USABLE_TEMPERATURE} або більше чи залиште поле порожнім."
-
 msgid "A temperature of {GEMINI_TTS_MAX_FAILING_TEMPERATURE} or below makes Gemini's text-to-speech models return no audio at all, so speech generation will fail for every Gemini language. Use {GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it empty."
 msgstr "Температура {GEMINI_TTS_MAX_FAILING_TEMPERATURE} або нижче призводить до того, що моделі синтезу мовлення Gemini взагалі не повертають аудіо, тож озвучення не вдасться для жодної мови Gemini. Вкажіть {GEMINI_TTS_MIN_USABLE_TEMPERATURE} або більше чи залиште поле порожнім."
 
@@ -6049,9 +6046,6 @@ msgstr "Gemini"
 msgid "Gemini API key is required to generate audio."
 msgstr "Щоб згенерувати аудіо, потрібен ключ API Gemini."
 
-#~ msgid "Gemini generates each sentence in its own request, so its tone can drift between sentences. Set a lower temperature (e.g. 0.4) to reduce that variation and a fixed seed to make delivery reproducible; leave both empty to disable them and use Gemini's own defaults. Only affects languages routed to Gemini — OpenAI and Azure ignore these. Changing either value regenerates Gemini audio on the next run."
-#~ msgstr "Gemini генерує кожне речення окремим запитом, тому тон може змінюватися від речення до речення. Задайте нижчу температуру (напр., 0.4), щоб зменшити ці коливання, і фіксоване початкове число, щоб результат був відтворюваним; залиште обидва поля порожніми, щоб вимкнути їх і використовувати типові значення Gemini. Впливає лише на мови, які озвучує Gemini, — OpenAI та Azure ігнорують ці параметри. Зміна будь-якого з цих значень призведе до повторного генерування аудіо Gemini під час наступного запуску."
-
 msgid "Gemini models + TTS voices."
 msgstr "Моделі Gemini + голоси для озвучення."
 
@@ -6063,9 +6057,6 @@ msgstr "Налаштування Gemini"
 
 msgid "Gemini Voice"
 msgstr "Голос Gemini"
-
-#~ msgid "Gemini voice consistency"
-#~ msgstr "Стабільність голосу Gemini"
 
 msgid "General"
 msgstr "Загальні"
