@@ -69,10 +69,27 @@ describe("persisted global Sectioning compatibility", () => {
     expect(saved).toContain("mode: section # legacy alias")
   })
 
+  it("lists and edits the task models despite the legacy alias", async () => {
+    const put = (url: string, body: unknown) =>
+      app.request(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+
+    const listed = await app.request("/config/task-models")
+    expect(listed.status).toBe(200)
+    expect((await listed.json()).defaultModel).toBe("anthropic:claude-opus-4-6")
+
+    expect((await put("/config/task-models", { id: "metadata", model: "anthropic:claude-sonnet-4-5" })).status).toBe(200)
+    expect((await put("/config/default-reasoning-effort", { reasoningEffort: "low" })).status).toBe(200)
+    const saved = fs.readFileSync(configPath, "utf8")
+    expect(saved).toContain("mode: section # legacy alias")
+    expect(saved).toContain('model: "anthropic:claude-sonnet-4-5"')
+    expect(saved).toContain('default_reasoning_effort: "low"')
+  })
+
   it("does not normalize unknown persisted values or write through invalid config", async () => {
     const invalid = original.replace("mode: section", "mode: unsupported")
     fs.writeFileSync(configPath, invalid)
     expect((await app.request("/config/default-model")).status).toBe(500)
+    expect((await app.request("/config/task-models")).status).toBe(500)
     expect((await app.request("/config/default-model", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "openai:gpt-5.4" }) })).status).toBe(500)
     expect(fs.readFileSync(configPath, "utf8")).toBe(invalid)
   })

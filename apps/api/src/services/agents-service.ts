@@ -190,6 +190,7 @@ export async function generateActivityService(
       inclusiveDesign,
       mode,
       modelId,
+      reasoningEffort: loadBookConfig(label, booksDir, configPath).default_reasoning_effort,
       styleguide,
       credentials,
       onProgress,

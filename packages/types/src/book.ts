@@ -3,6 +3,7 @@ import { BookMetadata } from "./metadata.js"
 import { BookSummaryOutput } from "./book-summary.js"
 import { PartRange } from "./part.js"
 import { ProjectSourceKind } from "./project-identity.js"
+import { SourceReadiness } from "./source-assessment.js"
 
 export const BookLabel = z
   .string()
@@ -61,6 +62,12 @@ export const BookSummary = z.object({
   storyboardVerificationPending: z.boolean().optional(),
   /** Unverified is distinct from a known missing or incomplete package. */
   previewStatus: z.enum(["complete", "incomplete", "unverified"]).optional(),
+  /** Source PDF assessment grade (SPEC-0021). The grade never travels without its
+   * coverage; absent for a book that is not assessed, whose working source is not a PDF, or
+   * whose data cannot be read (`readUnavailable`). */
+  sourceReadiness: z
+    .object({ readiness: SourceReadiness, coverage: z.enum(["complete", "partial"]) })
+    .optional(),
   createdAt: z.string(),
   modifiedAt: z.string(),
   /** Set when this book was imported as a page-range part of a larger book. */

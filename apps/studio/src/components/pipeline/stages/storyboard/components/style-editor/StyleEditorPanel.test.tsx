@@ -7,7 +7,8 @@ import { StyleEditorPanel } from "./StyleEditorPanel"
 vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: React.ReactNode }) => children,
   useLingui: () => ({
-    t(strings: TemplateStringsArray, ...values: unknown[]) {
+    t(strings: TemplateStringsArray | { message: string }, ...values: unknown[]) {
+      if ("message" in strings) return strings.message
       return strings.reduce(
         (text, part, index) => text + part + (index < values.length ? String(values[index]) : ""),
         ""
