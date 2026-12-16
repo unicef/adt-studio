@@ -8,8 +8,11 @@ name: Staging cleanup
 # - Renaming or moving this file takes it out of the policy: every run then
 #   fails at startup.
 # - Adding a trigger means adding the event to the policy first.
-# - The exemption is safe only while this workflow runs no pull request code.
-#   Do not add a checkout or any `uses:` step without a security review.
+# - The exemption is safe only while this workflow runs no pull request code
+#   and passes no pull request text to a shell. Without a security review, do
+#   not add a `uses:` step, a step that fetches the pull request's code with
+#   `git` or `gh`, or any value from the event other than the pull request
+#   number, passed through `env:` (never written into a `run:` script).
 #
 # scripts/staging-cleanup-workflow.test.mjs checks the last two points.
 on:

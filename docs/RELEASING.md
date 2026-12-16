@@ -120,6 +120,19 @@ or executes PR code — it only calls the GitHub API by PR number — so it carr
 none of the untrusted-code risk that normally makes `pull_request_target`
 dangerous.
 
+Every deletion is idempotent and silent: if the pre-release, tag, or branch is
+already gone, the step logs that it is skipping and exits successfully. It never
+fails a run because there was nothing left to remove.
+
+It can also be run manually from **Actions -> Staging cleanup -> Run workflow**,
+entering the PR number to clean up — useful when a PR has already been deleted
+or was closed before the workflow existed.
+
+GitHub requires manually dispatched workflows to exist on the repository's
+default branch. Both `staging.yml` and `staging-cleanup.yml` must be present on
+`develop`; because staging is always dispatched from `develop`, the branch under
+test never needs a copy of either file.
+
 ### The Actions policy this workflow depends on
 
 Since 2 December 2026 GitHub blocks `pull_request_target` on public
@@ -145,16 +158,21 @@ code. Three things follow from that:
 - **The exemption follows the file path.** If the workflow is renamed or moved,
   update the policy in the same change.
 - **The exemption does not look at the file's contents.** It stays safe only
-  while the workflow runs no pull request code: no checkout and no `uses:` step.
+  while the workflow runs no pull request code and passes no pull request text
+  to a shell: no checkout, whether by an action or by `git`/`gh` in a step, and
+  nothing from the event except the pull request number, passed through `env:`.
+  A branch name or title written into a `run:` script as `${{ ... }}` would run
+  as shell with this workflow's write token.
   [`scripts/staging-cleanup-workflow.test.mjs`](../scripts/staging-cleanup-workflow.test.mjs)
-  fails if the workflow gains an action or a trigger, or if another workflow
+  fails if the workflow gains an action, a trigger, another value from the
+  event or a command that fetches pull request code, or if another workflow
   starts using `pull_request_target`.
 
 If the policy is missing or no longer matches, every closed pull request shows
 a failed Staging cleanup run with no jobs. The API and `gh run view` report only
 "This run likely failed because of a workflow file issue"; the real reason is in
 the annotation on the run's web page, and the run cannot be re-run. Clean up
-with the manual run described below, then restore the policy. A repository
+with the manual run described above, then restore the policy. A repository
 admin can recreate it with:
 
 ```bash
@@ -180,19 +198,6 @@ gh api -X POST repos/unicef/adt-studio/actions/policies \
 }
 EOF
 ```
-
-Every deletion is idempotent and silent: if the pre-release, tag, or branch is
-already gone, the step logs that it is skipping and exits successfully. It never
-fails a run because there was nothing left to remove.
-
-It can also be run manually from **Actions -> Staging cleanup -> Run workflow**,
-entering the PR number to clean up — useful when a PR has already been deleted
-or was closed before the workflow existed.
-
-GitHub requires manually dispatched workflows to exist on the repository's
-default branch. Both `staging.yml` and `staging-cleanup.yml` must be present on
-`develop`; because staging is always dispatched from `develop`, the branch under
-test never needs a copy of either file.
 
 ## Version calculation
 

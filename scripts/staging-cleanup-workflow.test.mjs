@@ -8,6 +8,16 @@ import { describe, expect, it } from "vitest";
 const WORKFLOWS_DIR = new URL("../.github/workflows/", import.meta.url);
 const CLEANUP_WORKFLOW = "staging-cleanup.yml";
 const EVENTS_ALLOWED_BY_POLICY = ["pull_request_target", "workflow_dispatch"];
+// Nothing in this list is text a pull request author controls: the number and
+// the base branch come from GitHub, and `inputs.pr` is typed by a maintainer.
+const CONTEXT_VALUES_ALLOWED = new Set([
+  "github.event_name",
+  "github.event.pull_request.number",
+  "github.event.pull_request.base.ref",
+  "github.repository",
+  "github.token",
+  "inputs.pr",
+]);
 
 /** Event names declared directly under the top-level `on:` key. */
 function triggerEvents(workflow) {
@@ -39,12 +49,32 @@ describe("staging cleanup workflow", () => {
     expect(workflow).not.toMatch(/^\s*(?:-\s*)?uses:/m);
   });
 
+  it("reads only the pull request number from the event, never text the author controls", async () => {
+    const workflow = await readFile(new URL(CLEANUP_WORKFLOW, WORKFLOWS_DIR), "utf8");
+    const used = [...workflow.matchAll(/\$\{\{([^}]*)\}\}/g)].flatMap(
+      ([, expression]) =>
+        expression.match(/\b(?:github|inputs|env|steps|needs|vars|secrets)(?:\.[\w-]+)+/g) ?? [],
+    );
+
+    expect(used.filter((name) => !CONTEXT_VALUES_ALLOWED.has(name))).toEqual([]);
+  });
+
+  it("never fetches pull request code in a script", async () => {
+    const workflow = await readFile(new URL(CLEANUP_WORKFLOW, WORKFLOWS_DIR), "utf8");
+
+    expect(workflow).not.toMatch(
+      /\bgh\s+pr\s+checkout\b|\bgit\s+(?:clone|fetch|checkout|switch|pull)\b|refs\/pull\//,
+    );
+  });
+
   it("is the only workflow that uses pull_request_target", async () => {
     const files = (await readdir(WORKFLOWS_DIR)).filter((file) => /\.ya?ml$/.test(file));
     const users = [];
     for (const file of files) {
       const workflow = await readFile(new URL(file, WORKFLOWS_DIR), "utf8");
-      if (triggerEvents(workflow).includes("pull_request_target")) users.push(file);
+      // Any mention outside a comment counts, so `on: [pull_request_target]`
+      // and a quoted `"on":` key are caught as well as the block form.
+      if (/^[^#\n]*\bpull_request_target\b/m.test(workflow)) users.push(file);
     }
 
     expect(users).toEqual([CLEANUP_WORKFLOW]);
