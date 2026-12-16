@@ -2193,7 +2193,7 @@ speech:
   // below the floor its TTS models need. Retrying it four more times bought
   // nothing and cost four more calls, each slow (the reporter's failing run
   // logged 128s), which is where their token-spend complaint came from.
-  it("does not retry a Gemini no-audio response, which never clears", async () => {
+  it("AC-2: does not retry a Gemini no-audio response, which never clears", async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
     const booksDir = path.join(tmpDir, "books")
     const promptsDir = path.join(tmpDir, "prompts")
@@ -2259,7 +2259,7 @@ speech:
   // this test would pass without the abort doing any work at all. Gemini's real
   // refusal takes ~95-155s — far longer than the wave takes to launch — so the
   // delay has to outlive the ramp for the assertion below to mean anything.
-  it("stops re-sending Gemini items once a no-audio failure proves the temperature is too low", async () => {
+  it("AC-2: stops re-sending Gemini items once a no-audio failure proves the temperature is too low", async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
     const booksDir = path.join(tmpDir, "books")
     const promptsDir = path.join(tmpDir, "prompts")
@@ -2342,7 +2342,7 @@ speech:
   // A refusal about one sentence's content says nothing about the others, so
   // it must fail only that sentence — the abort above is scoped to a cause
   // that provably applies to every request.
-  it("keeps synthesizing when a no-audio failure is not caused by the temperature", async () => {
+  it("AC-3: keeps synthesizing when a no-audio failure is not caused by the temperature", async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
     const booksDir = path.join(tmpDir, "books")
     const promptsDir = path.join(tmpDir, "prompts")
@@ -2398,7 +2398,7 @@ speech:
   // Having a low temperature configured at the same time does not make it
   // systemic, so the abort must read the refusal, not just the setting —
   // otherwise one blocked sentence silently costs the book all its audio.
-  it("keeps synthesizing after a content block even when the temperature is below the floor", async () => {
+  it("AC-3: keeps synthesizing after a content block even when the temperature is below the floor", async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
     const booksDir = path.join(tmpDir, "books")
     const promptsDir = path.join(tmpDir, "prompts")
@@ -2697,7 +2697,7 @@ speech:
     expect(transcribeWithWhisperMock).not.toHaveBeenCalled()
   })
 
-  it("emits a live TTS error when a page-batched Gemini request returns no audio", async () => {
+  it("AC-1: emits a live TTS error when a page-batched Gemini request returns no audio", async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
     const booksDir = path.join(tmpDir, "books")
     const promptsDir = path.join(tmpDir, "prompts")
@@ -2838,7 +2838,7 @@ speech:
   // the user where to fix them has to fire for them too — it used to be wired
   // only to request-level failures, leaving a slicing-only run with no pointer
   // to the Speech view at all.
-  it("points at the Speech view when unaligned slices are a page's only failure", async () => {
+  it("AC-6: points at the Speech view when unaligned slices are a page's only failure", async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
     const booksDir = path.join(tmpDir, "books")
     const promptsDir = path.join(tmpDir, "prompts")

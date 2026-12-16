@@ -387,7 +387,7 @@ describe("createGeminiTTSSynthesizer", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it("does not retry short text when the configured temperature makes Gemini TTS deterministically fail", async () => {
+  it("AC-2: does not retry short text when the configured temperature makes Gemini TTS deterministically fail", async () => {
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ candidates: [{ finishReason: "OTHER" }] }), {
         status: 200,
@@ -465,7 +465,7 @@ describe("createGeminiTTSSynthesizer", () => {
   // https://discuss.ai.google.dev/t/gemini-2-5-tts-model-not-working-at-low-temperatures/137850
   // (fails at <= 0.4, works from 0.5): a lone candidate carrying only
   // `finishReason: "OTHER"`, with no `content` and no audio.
-  it("reports finishReason when Gemini returns a candidate with no content", async () => {
+  it("AC-1: reports finishReason when Gemini returns a candidate with no content", async () => {
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ candidates: [{ finishReason: "OTHER", index: 0 }] }), {
         status: 200,
@@ -486,7 +486,7 @@ describe("createGeminiTTSSynthesizer", () => {
     ).rejects.toThrow(/did not include audio data\. Response summary: finishReason=OTHER/)
   })
 
-  it("reports promptFeedback.blockReason when Gemini returns no candidates", async () => {
+  it("AC-1: reports promptFeedback.blockReason when Gemini returns no candidates", async () => {
     fetchMock.mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -513,7 +513,7 @@ describe("createGeminiTTSSynthesizer", () => {
     )
   })
 
-  it("reports safety ratings when a candidate is blocked", async () => {
+  it("AC-1: reports safety ratings when a candidate is blocked", async () => {
     fetchMock.mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -543,7 +543,7 @@ describe("createGeminiTTSSynthesizer", () => {
     ).rejects.toThrow(/finishReason=SAFETY.*HARM_CATEGORY_DANGEROUS_CONTENT:HIGH\(blocked\)/s)
   })
 
-  it("reports an empty candidate list rather than a bare message", async () => {
+  it("AC-1: reports an empty candidate list rather than a bare message", async () => {
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({}), {
         status: 200,
@@ -563,7 +563,7 @@ describe("createGeminiTTSSynthesizer", () => {
     ).rejects.toThrow(/did not include audio data\. Response summary: candidates=0/)
   })
 
-  it("names the temperature floor when no audio comes back below it", async () => {
+  it("AC-2: names the temperature floor when no audio comes back below it", async () => {
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ candidates: [{ finishReason: "OTHER", index: 0 }] }), {
         status: 200,
@@ -584,7 +584,7 @@ describe("createGeminiTTSSynthesizer", () => {
     ).rejects.toThrow(/temperature 0 is below/i)
   })
 
-  it("classifies a no-audio response as a GeminiNoAudioError", async () => {
+  it("AC-1: classifies a no-audio response as a GeminiNoAudioError", async () => {
     fetchMock.mockResolvedValue(
       new Response(
         JSON.stringify({ candidates: [{ finishReason: "SAFETY", content: { parts: [] } }] }),

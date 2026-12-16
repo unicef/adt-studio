@@ -232,7 +232,7 @@ it.each(["stage", "retry"])("%s recovers an unavailable legacy recording and pre
 // catalog has to expect that same signature, or a split page is never current:
 // every run would select and re-publish it, and Studio would always show it as
 // needing an update.
-it("a page split by batch_max_chars is current after the run, and the next run leaves it alone", async () => {
+it("AC-7: a page split by batch_max_chars is current after the run, and the next run leaves it alone", async () => {
   const first = "The first sentence of this page is deliberately long enough to fill most of one request."
   const second = "The second sentence is just as long, so the two cannot travel together under the cap."
   configure("  batch_max_chars: 120\n")
@@ -276,7 +276,7 @@ it("a page split by batch_max_chars is current after the run, and the next run l
 // the Speech view. The page recording is cached, so asking for the page again
 // returns the same recording and the same gap. The entry the user asked for is
 // therefore narrated on its own, with the voice they chose, and recorded as such.
-it("regenerating an entry the page recording has no audio for narrates that entry on its own", async () => {
+it("AC-6: regenerating an entry the page recording has no audio for narrates that entry on its own", async () => {
   transport.mockImplementation(async (url) => {
     if (String(url).includes(":generateContent")) return Response.json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/L16;rate=24000", data: Buffer.alloc(96000).toString("base64") } }] } }] })
     // The recording holds the second sentence only.

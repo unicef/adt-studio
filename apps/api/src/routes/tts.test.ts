@@ -428,7 +428,7 @@ describe("POST /books/:label/tts/generate-one", () => {
   // other Gemini preview model, handing back audio from a model the user never
   // chose. The user must stay in control of what produced their narration, so
   // the failure is reported instead — with the reason Gemini gave.
-  it("does not silently swap Gemini preview models when a model returns no audio", async () => {
+  it("AC-4: does not silently swap Gemini preview models when a model returns no audio", async () => {
     const label = "gemini-audio-no-model-swap"
     seedBook(label)
 
@@ -464,7 +464,7 @@ describe("POST /books/:label/tts/generate-one", () => {
   // failed entry with whatever other provider had a key, in that provider's own
   // voice. The user then had one sentence of their book read by a narrator they
   // never chose, with nothing to tell them so. A failure is reported instead.
-  it("does not substitute another provider when Gemini returns no audio", async () => {
+  it("AC-4: does not substitute another provider when Gemini returns no audio", async () => {
     const label = "gemini-audio-openai-fallback"
     seedBook(label)
     fs.writeFileSync(
@@ -509,7 +509,7 @@ describe("POST /books/:label/tts/generate-one", () => {
     }
   })
 
-  it("does not substitute ElevenLabs when Gemini returns no audio", async () => {
+  it("AC-4: does not substitute ElevenLabs when Gemini returns no audio", async () => {
     const label = "gemini-audio-elevenlabs-fallback"
     seedBook(label)
 

@@ -27,18 +27,18 @@ describe("chunkBatchEntries", () => {
     { id: "c", text: "cccc" },
   ]
 
-  it("keeps one request per page when no cap is set", () => {
+  it("AC-7: keeps one request per page when no cap is set", () => {
     expect(chunkBatchEntries(entries, undefined)).toEqual([entries])
     expect(chunkBatchEntries(entries, 0)).toEqual([entries])
   })
 
-  it("never splits an entry, even one longer than the cap", () => {
+  it("AC-7: never splits an entry, even one longer than the cap", () => {
     const long = [{ id: "a", text: "x".repeat(500) }, { id: "b", text: "y" }]
     const chunks = chunkBatchEntries(long, 100)
     expect(chunks).toEqual([[long[0]], [long[1]]])
   })
 
-  it("measures against the transcript actually sent, separators included", () => {
+  it("AC-7: measures against the transcript actually sent, separators included", () => {
     // "aaaa\n\nbbbb" is 10 chars — one over a cap of 9 — even though the two
     // texts alone are only 8. Measuring raw text would wrongly fit them.
     const chunks = chunkBatchEntries(entries.slice(0, 2), 9)
@@ -46,13 +46,13 @@ describe("chunkBatchEntries", () => {
     expect(chunkBatchEntries(entries.slice(0, 2), 10)).toHaveLength(1)
   })
 
-  it("preserves every entry, in order", () => {
+  it("AC-7: preserves every entry, in order", () => {
     for (const cap of [5, 10, 12, 40]) {
       expect(chunkBatchEntries(entries, cap).flat()).toEqual(entries)
     }
   })
 
-  it("returns nothing for no entries", () => {
+  it("AC-7: returns nothing for no entries", () => {
     expect(chunkBatchEntries([], 100)).toEqual([])
   })
 })
@@ -79,7 +79,7 @@ describe("computeEntryTimeRanges alignment reporting", () => {
   // packs whatever it did hear onto near-identical timestamps. The clamp that
   // keeps boundaries monotonic then collapses those entries to zero width,
   // and the old code sliced and wrote them as if they were real audio.
-  it("marks entries whose audio was never narrated as collapsed", () => {
+  it("AC-6: marks entries whose audio was never narrated as collapsed", () => {
     const entries = [
       { id: "e1", text: "uno dos" },
       { id: "e2", text: "tres cuatro" },
@@ -113,7 +113,7 @@ describe("computeEntryTimeRanges alignment reporting", () => {
     }
   })
 
-  it("reports aligned ranges and matched token counts on a clean transcript", () => {
+  it("AC-6: reports aligned ranges and matched token counts on a clean transcript", () => {
     const ranges = computeEntryTimeRanges(
       [
         { id: "a", text: "Hello world" },
@@ -135,7 +135,7 @@ describe("computeEntryTimeRanges alignment reporting", () => {
   // by measurement, so calling it "aligned" when Whisper heard none of its words
   // claims a provenance we don't have. `batch_max_chars` makes single-entry
   // chunks routine, so this is not a corner case.
-  it("reports 0 matched tokens for a lone entry whose words were never heard", () => {
+  it("AC-6: reports 0 matched tokens for a lone entry whose words were never heard", () => {
     const ranges = computeEntryTimeRanges(
       [{ id: "solo", text: "uno dos tres" }],
       [W("completely", 0, 0.4), W("different", 0.4, 0.8)],
@@ -149,7 +149,7 @@ describe("computeEntryTimeRanges alignment reporting", () => {
     expect(ranges[0].end).toBeGreaterThan(ranges[0].start)
   })
 
-  it("still calls a lone entry aligned when its words were heard", () => {
+  it("AC-6: still calls a lone entry aligned when its words were heard", () => {
     const ranges = computeEntryTimeRanges(
       [{ id: "solo", text: "uno dos tres" }],
       [W("uno", 0, 0.4), W("dos", 0.4, 0.8)],
@@ -159,7 +159,7 @@ describe("computeEntryTimeRanges alignment reporting", () => {
     expect(ranges[0].alignment).toBe("aligned")
   })
 
-  it("counts only the tokens a lone entry actually shares with the audio", () => {
+  it("AC-6: counts only the tokens a lone entry actually shares with the audio", () => {
     const ranges = computeEntryTimeRanges(
       [{ id: "solo", text: "uno dos tres" }],
       [W("uno", 0, 0.4), W("tres", 0.4, 0.8)],
@@ -173,7 +173,7 @@ describe("computeEntryTimeRanges alignment reporting", () => {
   // be labelled "aligned" unconditionally — claiming a provenance it doesn't
   // have. It still gets written (its audio really is at the top of the file);
   // the label just stops overstating what we know.
-  it("does not claim a first entry is aligned when none of its words were heard", () => {
+  it("AC-6: does not claim a first entry is aligned when none of its words were heard", () => {
     const ranges = computeEntryTimeRanges(
       [
         { id: "a", text: "never narrated" },
@@ -189,7 +189,7 @@ describe("computeEntryTimeRanges alignment reporting", () => {
     expect(ranges[0].end).toBeGreaterThan(ranges[0].start)
   })
 
-  it("interpolates, rather than collapsing, an entry Whisper simply missed", () => {
+  it("AC-6: interpolates, rather than collapsing, an entry Whisper simply missed", () => {
     const ranges = computeEntryTimeRanges(
       [
         { id: "a", text: "Hello world" },
@@ -312,18 +312,18 @@ describe("batchRequestEntries", () => {
     { id: "c", text: "z".repeat(10) },
   ]
 
-  it("is the whole page when the page is not split", () => {
+  it("AC-7: is the whole page when the page is not split", () => {
     expect(batchRequestEntries(page, "b")).toEqual(page)
     expect(batchRequestEntries(page, "b", 1000)).toEqual(page)
   })
 
-  it("is the entry's own chunk when the page is split, the same chunk chunkBatchEntries makes", () => {
+  it("AC-7: is the entry's own chunk when the page is split, the same chunk chunkBatchEntries makes", () => {
     const chunks = chunkBatchEntries(page, 120)
     expect(chunks.length).toBeGreaterThan(1)
     for (const chunk of chunks) for (const entry of chunk) expect(batchRequestEntries(page, entry.id, 120)).toEqual(chunk)
   })
 
-  it("counts a repeated id once, so a duplicate cannot move the chunk boundaries", () => {
+  it("AC-5: counts a repeated id once, so a duplicate cannot move the chunk boundaries", () => {
     const withRepeat = [page[0], page[0], page[1], page[2]]
     expect(batchRequestEntries(withRepeat, "a")).toEqual(page)
     expect(batchRequestEntries(withRepeat, "b", 120)).toEqual(batchRequestEntries(page, "b", 120))

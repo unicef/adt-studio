@@ -16,7 +16,7 @@ import {
   parseVoiceSlotEntryId,
   sortSpeechEntries,
 } from "../speech.js"
-import { TTS_MODELS_BY_PROVIDER, speechModelProvider } from "../speech.js"
+import { MIN_BATCH_MAX_CHARS, TTS_MODELS_BY_PROVIDER, speechModelProvider } from "../speech.js"
 import {
   getTextCatalogCategory,
   answerTextId,
@@ -562,6 +562,24 @@ describe("speechModelProvider", () => {
     expect(speechModelProvider("")).toBeUndefined()
     expect(speechModelProvider("  ")).toBeUndefined()
     expect(speechModelProvider("my-custom-voice-model")).toBeUndefined()
+  })
+})
+
+describe("speech.batch_max_chars", () => {
+  it("AC-7: accepts a whole number at or above the floor and keeps it", () => {
+    expect(SpeechConfig.parse({ batch_max_chars: MIN_BATCH_MAX_CHARS }).batch_max_chars).toBe(MIN_BATCH_MAX_CHARS)
+    expect(SpeechConfig.parse({ batch_max_chars: 4000 }).batch_max_chars).toBe(4000)
+  })
+
+  it("AC-7: rejects a value below the floor, a fraction and a non-number", () => {
+    expect(SpeechConfig.safeParse({ batch_max_chars: MIN_BATCH_MAX_CHARS - 1 }).success).toBe(false)
+    expect(SpeechConfig.safeParse({ batch_max_chars: 500.5 }).success).toBe(false)
+    expect(SpeechConfig.safeParse({ batch_max_chars: "500" }).success).toBe(false)
+  })
+
+  it("AC-7: a config without the setting stays valid and gains no default", () => {
+    const parsed = SpeechConfig.parse({})
+    expect("batch_max_chars" in parsed).toBe(false)
   })
 })
 
