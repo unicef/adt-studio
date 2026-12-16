@@ -2339,6 +2339,72 @@ speech:
     }
   })
 
+  // A failure belongs to the request that failed. Once the setting that caused
+  // it is undone, the recordings from before are current again: a run that
+  // reuses them must not keep reporting the failed attempt.
+  it("AC-2: a run that reuses an entry as current drops the failure an earlier run recorded for it", async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-runner-tts-"))
+    const booksDir = path.join(tmpDir, "books")
+    const promptsDir = path.join(tmpDir, "prompts")
+    const configPath = path.join(tmpDir, "config.yaml")
+    fs.mkdirSync(promptsDir, { recursive: true })
+    for (const name of ["image_captioning", "translation", "core_tts_preparation", "easy_read"]) fs.writeFileSync(path.join(promptsDir, `${name}.liquid`), "Test prompt")
+    const writeConfig = (temperature?: number) => fs.writeFileSync(
+      configPath,
+      `role_types:
+  section_text: Main body text
+structure_types:
+  paragraph: Paragraph
+speech:
+  default_provider: gemini
+${temperature === undefined ? "" : `  temperature: ${temperature}\n`}  providers:
+    gemini:
+      languages:
+        - en
+`
+    )
+    const label = "gemini-tts-failure-cleared"
+    seedTextAndSpeechBook(booksDir, label, [{ id: "pg001_t002", text: "Second sentence" }])
+    const synthesize = async (options: { bookDir: string; cacheDir: string; textId: string; text: string; language: string; voice: string; model: string; instructions: string; provider?: string }) => {
+      const audioDir = path.join(options.bookDir, "audio", options.language)
+      fs.mkdirSync(audioDir, { recursive: true })
+      fs.writeFileSync(path.join(audioDir, `${options.textId}.wav`), Buffer.from("fake-audio"))
+      const cacheKey = computeSpeechCacheKey({ text: stripEmojis(options.text).trim(), voice: options.voice, model: options.model, instructions: options.instructions, provider: options.provider })
+      fs.mkdirSync(path.join(options.cacheDir, "tts"), { recursive: true })
+      fs.writeFileSync(path.join(options.cacheDir, "tts", `${cacheKey}.wav`), Buffer.from("fake-audio"))
+      return { textId: options.textId, language: options.language, fileName: `${options.textId}.wav`, voice: options.voice, model: options.model, cached: false, provider: options.provider ?? "gemini", voiceSlot: "primary" }
+    }
+    const noAudio = async () => {
+      throw new Error("Gemini TTS response did not include audio data. Response summary: finishReason=OTHER. The configured temperature 0 is at or below 0.4, where Gemini's TTS models are reported to return no audio.")
+    }
+    const runner = createStageRunner()
+    const run = () => runner.run(label, { booksDir, credentials: { openai: { apiKey: "sk-test" }, gemini: { apiKey: "gm-test" } }, promptsDir, configPath, fromStage: "translate", toStage: "speech" }, { emit: () => {} })
+    const read = () => {
+      const storage = createBookStorage(label, booksDir)
+      try { return storage.getLatestNodeData("tts", "en")?.data as { entries: Array<{ textId: string }>; failed?: Array<{ textId: string }> } } finally { storage.close() }
+    }
+
+    writeConfig()
+    generateSpeechFileMock.mockImplementation(synthesize)
+    await run()
+    const entryCount = read().entries.length
+    expect(entryCount).toBeGreaterThan(1)
+    expect(read().failed).toBeUndefined()
+
+    writeConfig(0)
+    generateSpeechFileMock.mockImplementation(noAudio)
+    await run()
+    expect(read().failed).toHaveLength(entryCount)
+    expect(read().entries).toHaveLength(entryCount)
+
+    writeConfig()
+    generateSpeechFileMock.mockClear()
+    await run()
+    expect(generateSpeechFileMock).not.toHaveBeenCalled()
+    expect(read().entries).toHaveLength(entryCount)
+    expect(read().failed).toBeUndefined()
+  })
+
   // A refusal about one sentence's content says nothing about the others, so
   // it must fail only that sentence — the abort above is scoped to a cause
   // that provably applies to every request.

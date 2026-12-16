@@ -3449,10 +3449,15 @@ async function runSpeechStep(
     const ttsResultsByLang = new Map<string, SpeechFileEntry[]>()
     const failedByLang = new Map<string, SpeechFailedEntry[]>()
     const reusedEntriesByLang = new Map<string, number>()
+    // Slot entry ids this run found current and reused, per language. A
+    // failure an earlier run recorded for one of them was about a request the
+    // book no longer asks for, so it is not carried into this run's output.
+    const reusedKeysByLang = new Map<string, Set<string>>()
     for (const lang of outputLanguages) {
       ttsResultsByLang.set(lang, [...getExistingSpeechEntries(storage, lang).values()])
       failedByLang.set(lang, [])
       reusedEntriesByLang.set(lang, 0)
+      reusedKeysByLang.set(lang, new Set())
     }
     const storeResult = (language: string, entry: SpeechFileEntry) => {
       const entries = ttsResultsByLang.get(language)!
@@ -3529,6 +3534,9 @@ async function runSpeechStep(
             if (prior) {
               storeResult(lang, { ...prior, voiceSlot: slot, voiceLabel: voiceLabel || undefined })
               reusedEntriesByLang.set(lang, (reusedEntriesByLang.get(lang) ?? 0) + 1)
+              // Current, not merely left alone: an entry that is excluded,
+              // protected, skipped or outside the run's selection keeps its failure.
+              if (status.usable && !status.updateNeeded && !status.excluded && !status.protected && !outputSkipped(options.outputScope, status.identity)) reusedKeysByLang.get(lang)?.add(slotEntryId)
             }
             continue
           }
@@ -3638,6 +3646,7 @@ async function runSpeechStep(
             }
             storeResult(lang, refreshedEntry)
             reusedEntriesByLang.set(lang, (reusedEntriesByLang.get(lang) ?? 0) + 1)
+            reusedKeysByLang.get(lang)?.add(slotEntryId)
             continue
           }
 
@@ -4333,6 +4342,7 @@ async function runSpeechStep(
         const key = voiceSlotEntryId(entry.textId, entry.voiceSlot)
         if (inputSignature(entry) !== inputSignature(retained.get(key))) failureMap.delete(key)
       }
+      for (const key of reusedKeysByLang.get(lang) ?? []) failureMap.delete(key)
       for (const failure of failedByLang.get(lang) ?? []) {
         if (!outputSkipped(options.outputScope, { kind: "audio", id: failure.textId, language: lang, voiceSlot: failure.voiceSlot ?? "primary" })) failureMap.set(voiceSlotEntryId(failure.textId, failure.voiceSlot), failure)
       }
