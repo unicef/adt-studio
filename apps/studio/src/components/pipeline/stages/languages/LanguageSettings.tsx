@@ -1335,6 +1335,24 @@ const MODEL_GROUPS_BY_PROVIDER: Record<string, typeof OPENAI_TTS_MODELS> = {
   elevenlabs: ELEVENLABS_TTS_MODELS,
 }
 
+/**
+ * When to show a warning about a value the user types. A value being typed is
+ * judged when the field is left: "0" on the way to "0.7" is not a mistake yet.
+ * A warning already on screen stays until the value stops deserving it, so an
+ * edit that does not fix it never looks like a fix. A value that arrives
+ * without typing (the saved one) is judged at once.
+ */
+function useWarningOnLeave(value: string, deservesWarning: (value: string) => boolean) {
+  const [held, setHeld] = useState(false)
+  const shown = !held && deservesWarning(value)
+  return {
+    shown,
+    /** Call with the next value, before storing it. */
+    typed: (next: string) => { if (!(shown && deservesWarning(next))) setHeld(true) },
+    left: () => setHeld(false),
+  }
+}
+
 function SpeechLanguageCards({
   bookLabel,
   baseLanguage,
@@ -1408,30 +1426,20 @@ function SpeechLanguageCards({
 
   // Gemini returns no audio at all at 0.4 or below, so warn in the form
   // rather than after a whole run has failed. Blank is fine — unset means
-  // Gemini's own default. A value being typed is judged when the field is
-  // left: "0" on the way to "0.7" is not a mistake yet. A warning already
-  // on screen stays until the value leaves the range, so an edit that does
-  // not fix it never looks like a fix.
-  const isRiskyGeminiTemperature = (value: string) => {
+  // Gemini's own default.
+  const temperatureWarning = useWarningOnLeave(geminiTemperature, (value) => {
     const parsed = Number.parseFloat(value)
     return value.trim() !== "" && Number.isFinite(parsed) && isGeminiTtsRiskyTemperature(parsed)
-  }
-  const [geminiTemperatureWarningHeld, setGeminiTemperatureWarningHeld] = useState(false)
-  const isBelowGeminiTemperatureFloor =
-    !geminiTemperatureWarningHeld && isRiskyGeminiTemperature(geminiTemperature)
-  const onGeminiTemperatureTyped = (next: string) => {
-    if (!(isBelowGeminiTemperatureFloor && isRiskyGeminiTemperature(next))) setGeminiTemperatureWarningHeld(true)
-    setGeminiTemperature(next)
-    markDirty("speech")
-  }
+  })
+  const isBelowGeminiTemperatureFloor = temperatureWarning.shown
 
-  // Saving clamps to the schema minimum. Say so while it's being typed rather
-  // than changing the number under the user after they hit save.
-  const parsedBatchMaxChars = Number.parseFloat(batchMaxChars)
-  const isBelowBatchMaxCharsFloor =
-    batchMaxChars.trim() !== "" &&
-    Number.isFinite(parsedBatchMaxChars) &&
-    parsedBatchMaxChars < MIN_BATCH_MAX_CHARS
+  // Saving clamps to the schema minimum. Say so in the form rather than
+  // changing the number under the user after they hit save.
+  const batchMaxCharsNotice = useWarningOnLeave(batchMaxChars, (value) => {
+    const parsed = Number.parseFloat(value)
+    return value.trim() !== "" && Number.isFinite(parsed) && parsed < MIN_BATCH_MAX_CHARS
+  })
+  const isBelowBatchMaxCharsFloor = batchMaxCharsNotice.shown
 
   // A provider with no key can be picked here but fails the whole Speech run
   // on the first item it reaches, so mirror the Speech landing page and offer
@@ -1991,8 +1999,8 @@ function SpeechLanguageCards({
                 <Label className="text-xs">{t`Temperature`}</Label>
                 <Input
                   value={geminiTemperature}
-                  onChange={(e) => onGeminiTemperatureTyped(e.target.value)}
-                  onBlur={() => setGeminiTemperatureWarningHeld(false)}
+                  onChange={(e) => { temperatureWarning.typed(e.target.value); setGeminiTemperature(e.target.value); markDirty("speech") }}
+                  onBlur={temperatureWarning.left}
                   inputMode="decimal"
                   className="w-24 h-8 text-xs"
                 />
@@ -2034,7 +2042,8 @@ function SpeechLanguageCards({
               <Label className="text-xs">{t`Split requests longer than (characters)`}</Label>
               <Input
                 value={batchMaxChars}
-                onChange={(e) => { setBatchMaxChars(e.target.value); markDirty("speech") }}
+                onChange={(e) => { batchMaxCharsNotice.typed(e.target.value); setBatchMaxChars(e.target.value); markDirty("speech") }}
+                onBlur={batchMaxCharsNotice.left}
                 inputMode="numeric"
                 className="w-32 h-8 text-xs"
               />

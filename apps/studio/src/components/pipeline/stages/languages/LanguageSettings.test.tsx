@@ -102,3 +102,39 @@ it("AC-2: judges a typed temperature when the field is left, not on each keystro
   fireEvent.blur(temperatureInput())
   expect(temperatureWarning()).toBeNull()
 })
+
+it("AC-7: judges a typed character cap when the field is left, not on each keystroke", () => {
+  renderSpeechSettings({ default_provider: "gemini", batch_by_page: true })
+  const input = () => screen.getByText("Split requests longer than (characters)").parentElement!.querySelector("input")!
+  const notice = () => screen.queryByText(/Values below 120 are raised to 120 when you save/)
+  const type = (value: string) => fireEvent.change(input(), { target: { value } })
+
+  // On the way to 120 the field passes through "1" and "12": no notice yet.
+  fireEvent.focus(input())
+  type("1")
+  expect(notice()).toBeNull()
+  type("12")
+  expect(notice()).toBeNull()
+  type("120")
+  fireEvent.blur(input())
+  expect(notice()).toBeNull()
+
+  fireEvent.focus(input())
+  type("50")
+  expect(notice()).toBeNull()
+  fireEvent.blur(input())
+  expect(notice()).not.toBeNull()
+  expect(input().value).toBe("50")
+
+  // A notice already shown stays while the value is still too low.
+  fireEvent.focus(input())
+  type("5")
+  expect(notice()).not.toBeNull()
+  type("500")
+  expect(notice()).toBeNull()
+})
+
+it("AC-7: shows the notice for a saved character cap below the floor", () => {
+  renderSpeechSettings({ default_provider: "gemini", batch_by_page: true, batch_max_chars: 50 })
+  expect(screen.queryByText(/Values below 120 are raised to 120 when you save/)).not.toBeNull()
+})
