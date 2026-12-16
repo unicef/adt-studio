@@ -21,7 +21,7 @@
  * at 100 % and once per size (the size is put in the reader's own storage), and the two
  * states are compared. Use it on books exported with a reader that has the setting.
  *   node scripts/probes/spec-0028-text-scale.mjs <books-dir> --reader [--url http://host/base/]
- *     [--workers 4] (other options as above)
+ *     [--workers 4] [--pages list.txt] [--settle 350] (other options as above)
  */
 import fs from "node:fs"
 import path from "node:path"
@@ -43,6 +43,10 @@ const jsonOut = option("json", null)
 const readerMode = args.includes("--reader")
 const baseUrl = option("url", null)
 const workers = Number(option("workers", "4"))
+// --pages <file>: measure only the pages the file lists, one "<book>/<page>.html" a line.
+const onlyPages = option("pages", null) ? new Set(fs.readFileSync(option("pages", null), "utf8").split("\n").map((line) => line.trim()).filter(Boolean)) : null
+// --settle <ms>: how long reader mode waits after a load before it reads the page.
+const settleMs = Number(option("settle", "350"))
 
 /**
  * Runs in the page. `action`: "measure" (the 100 % state), "apply" (the pass, once) or
@@ -156,6 +160,14 @@ function inPage({ action, scale, fit }) {
       for (const property of ["transform", "rotate", "scale"]) el.style.setProperty(property, "none", "important")
       window.__straightened = (window.__straightened ?? 0) + 1
     }
+    // Still wider: the rest of the tilted boxes too, kept only when that makes the page fit.
+    if (wider()) {
+      const tried = window.__tilted.filter((el) => el.style.getPropertyValue("transform") !== "none")
+      const before = tried.map((el) => ["transform", "rotate", "scale"].map((property) => [property, el.style.getPropertyValue(property), el.style.getPropertyPriority(property)]))
+      for (const el of tried) for (const property of ["transform", "rotate", "scale"]) el.style.setProperty(property, "none", "important")
+      if (tried.length && !wider()) window.__straightened = (window.__straightened ?? 0) + tried.length
+      else tried.forEach((el, i) => { for (const [property, value, priority] of before[i]) { if (value) el.style.setProperty(property, value, priority); else el.style.removeProperty(property) } })
+    }
     // Last resort: the next smaller size, until the page fits. Reported, then undone for the check below.
     let used = scale
     while (wider() && used > 1) { used -= 0.25; setScale(used) }
@@ -198,6 +210,7 @@ const books = fs.readdirSync(booksDir)
     let pages = listed.filter((file) => fs.existsSync(path.join(adt, file)))
     for (const file of listed) if (!pages.includes(file)) notMeasured.push(`${name}/${file}: listed in pages.json, file missing`)
     for (const file of fs.readdirSync(adt).filter((file) => file.endsWith(".html") && !listed.includes(file)).sort()) notMeasured.push(`${name}/${file}: not listed in pages.json (the book does not show it as a page)`)
+    if (onlyPages) pages = pages.filter((file) => onlyPages.has(`${name}/${file}`))
     if (limit > 0 && pages.length > limit) {
       notMeasured.push(`${name}: ${pages.length - limit} of ${pages.length} listed pages left out by --limit ${limit}`)
       pages = pages.slice(0, limit)
@@ -322,7 +335,7 @@ async function measurePageWithReader(context, book, file, record) {
     await page.evaluate((value) => { if (value === 100) localStorage.removeItem("textSize"); else localStorage.setItem("textSize", String(value)) }, size)
     await page.reload({ waitUntil: "load" })
     await ready(page)
-    await page.waitForTimeout(350)
+    await page.waitForTimeout(settleMs)
     return page.evaluate(readerSnapshot)
   }
   try {
@@ -350,6 +363,7 @@ async function measurePageWithReader(context, book, file, record) {
         }
         out.wider = now.pageWidth > Math.max(now.viewport, base.pageWidth) + 1
         out.steppedDown = used !== scale
+        out.used = used
         out.straightened = now.straightened
         out.grown = now.grown
         out.imagesChanged = now.images.filter(([key, w, h]) => baseImages.has(key) && baseImages.get(key) !== `${w}x${h}`).length
@@ -390,7 +404,7 @@ for (const book of books) {
       if (result.straightened) add(total.straightened, k)
       if (result.grown) add(total.grown, k)
       if (result.steppedDown) add(total.steppedDown, k)
-      if (result.steppedDown && total.steppedSamples.length < 40) total.steppedSamples.push(`${book.label}/${file} @${width} ×${scale}`)
+      if (result.steppedDown && total.steppedSamples.length < 400) total.steppedSamples.push(`${book.label}/${file} @${width} ×${scale}${result.used === undefined ? "" : ` (size in use ×${result.used})`}`)
       if (result.unmatched) total.unmatched += result.unmatched
       if (result.imagesChanged) { total.imagePages += 1; if (total.imageSamples.length < 20) total.imageSamples.push(`${book.label}/${file} @${width} ×${scale}: ${result.imagesChanged}`) }
       if (result.leftAt100 && scale === scales[0]) total.leftAt100.push(`${book.label}/${file} @${width}`)

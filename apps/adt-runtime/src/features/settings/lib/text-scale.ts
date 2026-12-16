@@ -27,6 +27,7 @@ export const TEXT_SIZE_ATTR = "data-text-size"
 export const TEXT_SCALE_SKIP_ATTR = "data-text-scale-skip"
 const STYLE_ATTR = "data-adt-text-scale"
 
+const TILT_PROPERTIES = ["transform", "rotate", "scale"] as const
 const CAP_PX = 72
 const NARROW_CAP_PX = 48
 const NARROW_VIEWPORT_PX = 640
@@ -246,8 +247,27 @@ export function createTextScale(
       if (!el.isConnected) continue
       const box = metrics.box(el)
       if (box.left >= -1 && box.right <= viewport + 1) continue
-      for (const property of ["transform", "rotate", "scale"]) write(corrected, el, property, "none")
+      for (const property of TILT_PROPERTIES) write(corrected, el, property, "none")
       done.straightened += 1
+    }
+    // A tilted box can count as overflow while it stays on the page itself (a slanted
+    // box around a counter-slanted one). The rest are drawn straight too, and stay
+    // that way only when it is what makes the page fit.
+    if (isWider()) {
+      const tried: Styled[] = []
+      for (const el of tilted) {
+        if (!el.isConnected || corrected.get(el)?.has("transform")) continue
+        for (const property of TILT_PROPERTIES) write(corrected, el, property, "none")
+        tried.push(el)
+      }
+      if (tried.length > 0 && !isWider()) done.straightened += tried.length
+      else {
+        for (const el of tried) {
+          for (const property of TILT_PROPERTIES) lift(corrected, el, property)
+          if (corrected.get(el)?.size === 0) corrected.delete(el)
+          if (el.getAttribute("style") === "") el.removeAttribute("style")
+        }
+      }
     }
     // Last resort: the next smaller size on this page, until it fits.
     while (isWider() && used > 100) {

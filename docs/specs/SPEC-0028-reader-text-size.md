@@ -8,7 +8,7 @@ issues: ["#1212"]
 prs: ["#1379"] # #1379 is rollout PR 1 (the pass and the setting)
 adr: ""
 created: 2026-12-02
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 > **Revised 2026-12-14.** The first version (2026-12-02) scaled text by rewriting the
@@ -322,7 +322,11 @@ above 100 the pass also writes the following, on page content only (inside
 After layout the pass makes two corrections that depend on what it measures:
 
 - A tilted or scaled box (`transform`, `rotate`, `scale`) that now sticks out of the
-  page is drawn straight.
+  page is drawn straight. If the page is still wider than at 100 %, the remaining
+  tilted or scaled boxes are drawn straight as well, and stay so only when that makes
+  the page fit; otherwise they keep their tilt. A browser can count a slanted box as
+  overflow while the box itself stays on the page, and the size should not be given
+  up for that.
 - A box that hides its overflow and is now too short for its content grows downward:
   its height becomes automatic, with its old height as the minimum.
 
@@ -568,7 +572,9 @@ reader, because the test DOM does not lay out)
       `normal`; a flex item with `flex-shrink: 0` that holds text gets `1`. An element
       outside `#content` gets none of these.
 - [x] AC-9: Given injected measurements: a tilted box that sticks out of the page gets
-      `transform`, `rotate` and `scale` of `none`, and one that fits keeps them; a box
+      `transform`, `rotate` and `scale` of `none`, and one that fits keeps them, unless
+      the page is still wider and straightening the ones that fit is what makes it
+      fit; a box
       that hides its overflow and is too short gets an automatic height with its old
       height as minimum; a page still wider than at 100 % is set to the next smaller
       size until it fits, while the stored choice and `data-text-size` are unchanged; a
@@ -655,7 +661,7 @@ versions, and the numbers are recorded in the PR)
 | AC-6 | unit | same | `AC-6: new, changed and resized elements are measured at 100 %`, `AC-6: an element added later inherits an absolute line height as it does at 100 %` |
 | AC-7 | unit | `text-scale.test.ts` (new) | `AC-7: a change of size dispatches one resize, which does not start another pass` |
 | AC-8 | unit | `text-scale.test.ts` (new) | `AC-8: lets content boxes shrink to their container` |
-| AC-9 | unit | same | `AC-9: straightens a tilted box that sticks out, and leaves one that fits`, `AC-9: a box that hides its overflow and is too short grows downward`, `AC-9: a page still wider than at 100 % is shown at the next smaller size that fits`, `AC-9: a page already wider than the viewport is compared with its own width at 100 %` |
+| AC-9 | unit | same | `AC-9: straightens a tilted box that sticks out, and leaves one that fits`, `AC-9: straightens a tilted box inside the page when that alone keeps the chosen size`, `AC-9: a tilted box inside the page keeps its tilt when straightening it does not make the page fit`, `AC-9: a box that hides its overflow and is too short grows downward`, `AC-9: a page still wider than at 100 % is shown at the next smaller size that fits`, `AC-9: a page already wider than the viewport is compared with its own width at 100 %` |
 | AC-10 | unit | same, and `apps/adt-runtime/src/features/settings/hooks/useTextSizeSync.test.ts` (new) | `AC-10: the size is an attribute and a variable on <html>, gone at 100`, `AC-10: the page follows the choice, and is measured again after a page turn` |
 | AC-11 | unit | `apps/adt-runtime/src/shared/state/persist.test.ts` | `AC-11: a preview stores the text size per book and does not report it` |
 | AC-12, AC-13 | unit | `apps/adt-runtime/src/features/settings/hooks/useTextSizeSync.test.ts` (new) | `AC-12: a stored value outside the five sizes is read as 100`, `AC-13: nothing is scaled in a fixed-layout book, whatever is stored` |

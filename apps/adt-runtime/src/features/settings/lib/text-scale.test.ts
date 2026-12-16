@@ -373,6 +373,35 @@ describe("the fit step", () => {
     expect($("#out").hasAttribute("style")).toBe(false)
   })
 
+  it("AC-9: straightens a tilted box inside the page when that alone keeps the chosen size", () => {
+    const { scale } = start(`<div id="content"><div id="slanted">a</div></div>`, (f) => {
+      f.viewport = 320
+      f.css($("#slanted"), { transform: "matrix(1, 0, -0.2, 1, 0, 0)" })
+      // The box itself stays on the screen; the browser still counts the page as wider while it is slanted.
+      f.boxes.set($("#slanted"), { left: 0, right: 320, height: 50 })
+      f.pageWidth = (s) => (s > 1 && $("#slanted").style.getPropertyValue("transform") !== "none" ? 326 : 320)
+    })
+    scale.apply(125)
+    expect($("#slanted").style.getPropertyValue("transform")).toBe("none")
+    expect(scale.usedSize).toBe(125)
+    expect(scale.corrections).toEqual({ straightened: 1, grown: 0 })
+    scale.apply(100)
+    expect($("#slanted").hasAttribute("style")).toBe(false)
+  })
+
+  it("AC-9: a tilted box inside the page keeps its tilt when straightening it does not make the page fit", () => {
+    const { scale } = start(`<div id="content"><div id="slanted">a</div></div>`, (f) => {
+      f.viewport = 320
+      f.css($("#slanted"), { transform: "matrix(1, 0, -0.2, 1, 0, 0)" })
+      f.boxes.set($("#slanted"), { left: 0, right: 320, height: 50 })
+      f.pageWidth = (s) => (s > 1 ? 360 : 320)
+    })
+    scale.apply(125)
+    expect($("#slanted").style.getPropertyValue("transform")).toBe("")
+    expect(scale.usedSize).toBe(100)
+    expect(scale.corrections).toEqual({ straightened: 0, grown: 0 })
+  })
+
   it("AC-9: a box that hides its overflow and is too short grows downward", () => {
     const { scale } = start(`<div id="content"><div id="card">a</div><div id="roomy">b</div></div>`, (f) => {
       for (const id of ["#card", "#roomy"]) f.css($(id), { "overflow-y": "hidden" })
