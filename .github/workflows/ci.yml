@@ -43,43 +43,26 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Check for unlocalized strings
+      - name: Check for unextracted strings
         run: |
-          pnpm --filter @adt/studio extract
+          pnpm --filter @adt/studio extract --clean
           NEW=$(git diff -- apps/studio/src/locales/ | grep '^+msgid "' | grep -v '^+msgid ""' || true)
           if [ -n "$NEW" ]; then
-            echo "New unextracted strings found. Run 'pnpm --filter @adt/studio extract' and commit the updated .po files."
+            echo "New unextracted strings found. Run 'pnpm --filter @adt/studio extract --clean' and commit the updated .po files."
             echo "$NEW"
             exit 1
           fi
-      - name: Check for stale keys in non-source locales
-        run: |
-          for po in apps/studio/src/locales/*.po; do
-            locale=$(basename "$po" .po)
-            if [ "$locale" = "en" ]; then continue; fi
-            count=$(grep -c "^#~ msgid" "$po" || true)
-            if [ "$count" -gt 0 ]; then
-              echo "::warning file=$po::$locale has $count stale key(s) no longer in source (en) — run 'pnpm --filter @adt/studio extract' to clean up"
-              grep "^#~ msgid" "$po" | sed "s/^#~ msgid /#~[$locale] /"
-            fi
-          done
       - name: Check translations are up to date
         id: compile
-        run: pnpm --filter @adt/studio compile --strict
+        run: pnpm --filter @adt/studio compile --strict --verbose
         continue-on-error: ${{ github.event_name == 'pull_request' }}
-      - name: Warn about missing translations
-        if: steps.compile.outcome == 'failure'
-        run: |
-          for po in apps/studio/src/locales/*.po; do
-            locale=$(basename "$po" .po)
-            if [ "$locale" = "en" ]; then continue; fi
-            count=$(grep -c '^msgstr ""' "$po" || true)
-            if [ "$count" -gt 0 ]; then
-              echo "::warning file=$po::$locale is missing $count translation(s) — triggering auto-translate"
-            fi
-          done
+      - name: Check for active translation gaps
+        id: gaps
+        if: github.event_name == 'pull_request' && steps.compile.outcome == 'failure'
+        run: node apps/studio/scripts/check-translation-gaps.mjs apps/studio/src/locales/*.po
       - name: Auto-translate missing strings
-        if: steps.compile.outcome == 'failure'
+        id: translate
+        if: steps.gaps.outcome == 'success'
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           TRANSLATE_MODEL: ${{ secrets.TRANSLATE_MODEL }}
@@ -89,17 +72,18 @@ jobs:
             exit 1
           fi
           pnpm --filter @adt/studio translate:missing
+      - name: Verify and commit translations
+        if: steps.translate.outcome == 'success'
+        run: |
+          pnpm --filter @adt/studio compile --strict --verbose
           if ! git diff --quiet apps/studio/src/locales/; then
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
             git add apps/studio/src/locales/
             git commit -m "chore(i18n): auto-translate missing strings via OpenAI API"
-            git fetch origin ${{ github.head_ref }}
-            git rebase origin/${{ github.head_ref }}
-            git push origin HEAD:${{ github.head_ref }}
+            git fetch origin "$GITHUB_HEAD_REF"
+            git rebase "origin/$GITHUB_HEAD_REF"
+            git push origin "HEAD:$GITHUB_HEAD_REF"
           fi
-      - name: Verify translations after auto-translate
-        if: steps.compile.outcome == 'failure'
-        run: pnpm --filter @adt/studio compile --strict
       - name: Check for hardcoded strings
         run: pnpm --filter @adt/studio lint
