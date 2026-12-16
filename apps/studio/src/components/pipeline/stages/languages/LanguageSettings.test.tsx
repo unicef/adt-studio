@@ -83,12 +83,19 @@ it("AC-2: judges a typed temperature when the field is left, not on each keystro
   expect(temperatureWarning()).not.toBeNull()
   expect(temperatureInput().value).toBe("0.4")
 
-  // Coming back to fix it: the warning stays until the value is edited.
+  // Coming back to fix it: a warning already shown stays while the value is
+  // still in the range, and goes the moment the value leaves it.
   fireEvent.focus(temperatureInput())
   expect(temperatureWarning()).not.toBeNull()
+  type("0.3")
+  expect(temperatureWarning()).not.toBeNull()
   type("0.45")
-  fireEvent.blur(temperatureInput())
   expect(temperatureWarning()).toBeNull()
+  // Once gone, it waits for the field to be left again.
+  type("0.4")
+  expect(temperatureWarning()).toBeNull()
+  fireEvent.blur(temperatureInput())
+  expect(temperatureWarning()).not.toBeNull()
 
   fireEvent.focus(temperatureInput())
   type("")
