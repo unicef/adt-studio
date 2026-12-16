@@ -9102,6 +9102,9 @@ msgstr "Немає — будь-хто, хто має посилання, мож
 msgid "None found"
 msgstr "Не знайдено"
 
+msgid "None of this text's words were found in the page recording, so where its audio starts and ends was estimated from the texts around it. Listen to check it."
+msgstr "У записі сторінки не знайдено жодного слова цього тексту, тому початок і кінець його аудіо визначено приблизно за сусідніми текстами. Прослухайте, щоб перевірити."
+
 msgid "Normalization"
 msgstr "Нормалізація"
 
@@ -11428,6 +11431,9 @@ msgstr "Запит на виправлення"
 
 msgid "Repeated data-id with different content"
 msgstr "Повторюваний data-id з різним вмістом"
+
+msgid "Repeated ID"
+msgstr "Повторений ID"
 
 msgid "Replace"
 msgstr "Замінити"
@@ -15074,6 +15080,9 @@ msgstr "Ця система не може показувати сповіщен�
 msgid "This table of contents has conflicting chapter identities. Restore an earlier version before editing."
 msgstr "У цьому змісті є суперечливі ідентифікатори розділів. Відновіть одну з попередніх версій, перш ніж редагувати."
 
+msgid "This text ID appears more than once in the book's speech list. It is narrated once."
+msgstr "Цей ID тексту трапляється більше одного разу в списку озвучення книги. Його озвучено один раз."
+
 msgid "This text is only perceptible to assistive technologies."
 msgstr "Цей текст сприймають лише допоміжні технології."
 
@@ -15098,6 +15107,9 @@ msgstr "Скільки часу посилання вже працює"
 
 msgid "Timestamps"
 msgstr "Часові мітки"
+
+msgid "Timing estimated"
+msgstr "Час визначено приблизно"
 
 msgid "Tip: {MODIFIER_LABEL}+Click the label to reset."
 msgstr "Порада: щоб скинути, клацніть назву, утримуючи {MODIFIER_LABEL}."

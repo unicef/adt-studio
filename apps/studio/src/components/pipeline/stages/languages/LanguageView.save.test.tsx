@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
-const speechRouting = vi.hoisted(() => ({ languages: ["fr", "es"], config: {} as Record<string, unknown>, tts: { languages: {} } as { languages: Record<string, { entries: unknown[]; storageLanguage?: string }> }, available: [] as string[], globalAvailable: false, queueRun: vi.fn() }))
+const speechRouting = vi.hoisted(() => ({ languages: ["fr", "es"], config: {} as Record<string, unknown>, tts: { languages: {} } as { languages: Record<string, { entries: unknown[]; storageLanguage?: string; duplicateTextIds?: string[] }> }, available: [] as string[], globalAvailable: false, queueRun: vi.fn() }))
 const saveActions = vi.hoisted(() => ({ stay: async () => {}, restoring: (_next: boolean) => {}, speechRestoring: false, discard: () => {}, speechEditing: (_id: string, _language: string, _editing: boolean) => {} }))
 const join = (strings: TemplateStringsArray | { message: string }, ...values: unknown[]): string =>
   "message" in strings ? strings.message : strings.reduce((text, part, index) => text + part + (values[index] ?? ""), "")
@@ -280,6 +280,34 @@ it("uses the returned physical namespace for selected and source-language audio"
   expect(getAudioUrl).toHaveBeenCalledWith("book", "en_legacy", "en.mp3", undefined)
 })
 
+
+it("AC-6: marks audio whose slice timing was estimated, and no other audio", async () => {
+  const entry = { textId: "pg001_text", fileName: "fr.mp3", voice: "Narrator", voiceSlot: "primary" }
+  speechRouting.tts = { languages: { fr: { entries: [{ ...entry, alignment: "interpolated" }] } } }
+  vi.mocked(api.getWordTimestamps).mockResolvedValue({ entries: {}, generatedAt: "old" })
+  renderLanguages("speech")
+  expect(await screen.findByText("Timing estimated")).toBeTruthy()
+  cleanup()
+  vi.mocked(getAudioUrl).mockClear()
+  speechRouting.tts = { languages: { fr: { entries: [entry] } } }
+  renderLanguages("speech")
+  await waitFor(() => expect(getAudioUrl).toHaveBeenCalledWith("book", "fr", "fr.mp3", undefined))
+  expect(screen.queryByText("Timing estimated")).toBeNull()
+})
+
+it("AC-5: marks a text id the speech catalog lists more than once", async () => {
+  const entries = [{ textId: "pg001_text", fileName: "fr.mp3", voice: "Narrator", voiceSlot: "primary" }]
+  speechRouting.tts = { languages: { fr: { entries, duplicateTextIds: ["pg001_text"] } } }
+  vi.mocked(api.getWordTimestamps).mockResolvedValue({ entries: {}, generatedAt: "old" })
+  renderLanguages("speech")
+  expect(await screen.findByText("Repeated ID")).toBeTruthy()
+  cleanup()
+  vi.mocked(getAudioUrl).mockClear()
+  speechRouting.tts = { languages: { fr: { entries, duplicateTextIds: ["pg999_text"] } } }
+  renderLanguages("speech")
+  await waitFor(() => expect(getAudioUrl).toHaveBeenCalledWith("book", "fr", "fr.mp3", undefined))
+  expect(screen.queryByText("Repeated ID")).toBeNull()
+})
 
 it("recovers an unrelated stale Save without collapsing interleaved active or retired duplicate groups", async () => {
   const stored = [

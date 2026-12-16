@@ -1201,7 +1201,7 @@ export function LanguageView({
   // Build audio lookup — use selected language, or editing language when no output languages
   const audioMap = new Map<
     string,
-    { fileName: string; voice: string; cacheKey?: string; storageLanguage?: string }
+    { fileName: string; voice: string; cacheKey?: string; storageLanguage?: string; timingEstimated?: boolean }
   >();
   if (ttsData && audioLang && ttsData.languages[audioLang]) {
     for (const e of ttsData.languages[audioLang].entries) {
@@ -1211,9 +1211,14 @@ export function LanguageView({
         fileName: e.fileName,
         voice: e.voice,
         cacheKey: e.cacheKey,
+        timingEstimated: e.alignment === "interpolated",
       });
     }
   }
+  // Text ids the speech catalog lists more than once (SPEC-0018 AC-5).
+  const repeatedSpeechIds = new Set(
+    (audioLang && ttsData?.languages[audioLang]?.duplicateTextIds) || [],
+  );
   // Per-item generation failures for the selected language (from the last run,
   // or streamed live while a run is in progress)
   const failedAudioMap = new Map<string, string>();
@@ -2634,6 +2639,22 @@ export function LanguageView({
                         className="ml-1.5 text-[9px] font-medium text-orange-700 bg-orange-100 rounded px-1 py-0.5 cursor-help"
                       >
                         {t`Highlighting failed`}
+                      </span>
+                    )}
+                    {isSpeechStage && audio?.timingEstimated && (
+                      <span
+                        title={t`None of this text's words were found in the page recording, so where its audio starts and ends was estimated from the texts around it. Listen to check it.`}
+                        className="ml-1.5 text-[9px] font-medium text-orange-700 bg-orange-100 rounded px-1 py-0.5 cursor-help"
+                      >
+                        {t`Timing estimated`}
+                      </span>
+                    )}
+                    {isSpeechStage && repeatedSpeechIds.has(entry.id) && (
+                      <span
+                        title={t`This text ID appears more than once in the book's speech list. It is narrated once.`}
+                        className="ml-1.5 text-[9px] font-medium text-amber-700 bg-amber-100 rounded px-1 py-0.5 cursor-help"
+                      >
+                        {t`Repeated ID`}
                       </span>
                     )}
                   </>

@@ -9107,6 +9107,9 @@ msgstr "None — anyone with the link can open it."
 msgid "None found"
 msgstr "None found"
 
+msgid "None of this text's words were found in the page recording, so where its audio starts and ends was estimated from the texts around it. Listen to check it."
+msgstr "None of this text's words were found in the page recording, so where its audio starts and ends was estimated from the texts around it. Listen to check it."
+
 msgid "Normalization"
 msgstr "Normalization"
 
@@ -11436,6 +11439,9 @@ msgstr "Repair request"
 
 msgid "Repeated data-id with different content"
 msgstr "Repeated data-id with different content"
+
+msgid "Repeated ID"
+msgstr "Repeated ID"
 
 msgid "Replace"
 msgstr "Replace"
@@ -15082,6 +15088,9 @@ msgstr "This system cannot show desktop notifications."
 msgid "This table of contents has conflicting chapter identities. Restore an earlier version before editing."
 msgstr "This table of contents has conflicting chapter identities. Restore an earlier version before editing."
 
+msgid "This text ID appears more than once in the book's speech list. It is narrated once."
+msgstr "This text ID appears more than once in the book's speech list. It is narrated once."
+
 msgid "This text is only perceptible to assistive technologies."
 msgstr "This text is only perceptible to assistive technologies."
 
@@ -15106,6 +15115,9 @@ msgstr "Time the link has been open"
 
 msgid "Timestamps"
 msgstr "Timestamps"
+
+msgid "Timing estimated"
+msgstr "Timing estimated"
 
 msgid "Tip: {MODIFIER_LABEL}+Click the label to reset."
 msgstr "Tip: {MODIFIER_LABEL}+Click the label to reset."

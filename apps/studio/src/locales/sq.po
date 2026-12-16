@@ -9109,6 +9109,9 @@ msgstr "Asnjë — kushdo me lidhjen mund ta hapë."
 msgid "None found"
 msgstr "Asnjë e gjetur"
 
+msgid "None of this text's words were found in the page recording, so where its audio starts and ends was estimated from the texts around it. Listen to check it."
+msgstr "Asnjë fjalë e këtij teksti nuk u gjet në regjistrimin e faqes, prandaj fillimi dhe fundi i audios së tij u përafruan nga tekstet përreth. Dëgjojeni për ta kontrolluar."
+
 msgid "Normalization"
 msgstr "Normalizimi"
 
@@ -11438,6 +11441,9 @@ msgstr "Kërkesë për riparim"
 
 msgid "Repeated data-id with different content"
 msgstr "data-id i përsëritur me përmbajtje të ndryshme"
+
+msgid "Repeated ID"
+msgstr "ID e përsëritur"
 
 msgid "Replace"
 msgstr "Zëvendëso"
@@ -15084,6 +15090,9 @@ msgstr "Ky sistem nuk mund të shfaqë njoftime në desktop."
 msgid "This table of contents has conflicting chapter identities. Restore an earlier version before editing."
 msgstr "Kjo tabelë e përmbajtjes ka identitete kapitujsh që bien ndesh. Riktheni një version të mëparshëm para redaktimit."
 
+msgid "This text ID appears more than once in the book's speech list. It is narrated once."
+msgstr "Kjo ID teksti shfaqet më shumë se një herë në listën e rrëfimit të librit. Rrëfehet vetëm një herë."
+
 msgid "This text is only perceptible to assistive technologies."
 msgstr "Ky tekst perceptohet vetëm nga teknologjitë ndihmëse."
 
@@ -15108,6 +15117,9 @@ msgstr "Koha që lidhja ka qenë e hapur"
 
 msgid "Timestamps"
 msgstr "Vula kohore"
+
+msgid "Timing estimated"
+msgstr "Kohëzim i përafërt"
 
 msgid "Tip: {MODIFIER_LABEL}+Click the label to reset."
 msgstr "Këshillë: {MODIFIER_LABEL}+Kliko etiketën për ta rivendosur."

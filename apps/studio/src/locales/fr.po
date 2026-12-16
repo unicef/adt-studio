@@ -9109,6 +9109,9 @@ msgstr "Aucun — toute personne avec le lien peut l’ouvrir."
 msgid "None found"
 msgstr "Aucune trouvée"
 
+msgid "None of this text's words were found in the page recording, so where its audio starts and ends was estimated from the texts around it. Listen to check it."
+msgstr "Aucun mot de ce texte n'a été trouvé dans l'enregistrement de la page ; le début et la fin de son audio ont donc été estimés à partir des textes voisins. Écoutez-le pour vérifier."
+
 msgid "Normalization"
 msgstr "Normalisation"
 
@@ -11438,6 +11441,9 @@ msgstr "Demande de réparation"
 
 msgid "Repeated data-id with different content"
 msgstr "data-id répété avec un contenu différent"
+
+msgid "Repeated ID"
+msgstr "ID répété"
 
 msgid "Replace"
 msgstr "Remplacer"
@@ -15084,6 +15090,9 @@ msgstr "Ce système ne peut pas afficher de notifications du bureau."
 msgid "This table of contents has conflicting chapter identities. Restore an earlier version before editing."
 msgstr "Cette table des matières contient des identités de chapitres en conflit. Restaurez une version antérieure avant de la modifier."
 
+msgid "This text ID appears more than once in the book's speech list. It is narrated once."
+msgstr "Cet ID de texte apparaît plusieurs fois dans la liste de narration du livre. Il est narré une seule fois."
+
 msgid "This text is only perceptible to assistive technologies."
 msgstr "Ce texte n'est perceptible que par les technologies d'assistance."
 
@@ -15108,6 +15117,9 @@ msgstr "Durée d’ouverture du lien"
 
 msgid "Timestamps"
 msgstr "Horodatages"
+
+msgid "Timing estimated"
+msgstr "Minutage estimé"
 
 msgid "Tip: {MODIFIER_LABEL}+Click the label to reset."
 msgstr "Astuce : {MODIFIER_LABEL}+Cliquez sur l'étiquette pour réinitialiser."
