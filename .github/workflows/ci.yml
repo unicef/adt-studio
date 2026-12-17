@@ -68,7 +68,7 @@ jobs:
           TRANSLATE_MODEL: ${{ secrets.TRANSLATE_MODEL }}
         run: |
           if [ -z "$OPENAI_API_KEY" ]; then
-            echo "OPENAI_API_KEY not set — cannot auto-translate"
+            echo "::error::Translations are missing and this job has no OPENAI_API_KEY to add them. Translate the empty msgstr entries listed above (step 'Check translations are up to date') and commit the .po files, or run 'OPENAI_API_KEY=<key> pnpm --filter @adt/studio translate:missing' locally."
             exit 1
           fi
           pnpm --filter @adt/studio translate:missing

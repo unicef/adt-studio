@@ -25,6 +25,15 @@ it("keeps PR translation as a fallback and checks the result before committing",
   expect(steps[index("git commit")]).toContain("steps.translate.outcome == 'success'")
   expect(index("git commit")).toBeGreaterThan(index("translate:missing"))
   expect(steps[index("git commit")]).toMatch(/compile --strict --verbose[\s\S]*git commit/)
+  // The branch name is contributor-controlled: it reaches the shell as a quoted variable only.
+  expect(job).not.toMatch(/\$\{\{\s*github\.head_ref/)
+  expect(steps[index("git commit")]).toContain('git push origin "HEAD:$GITHUB_HEAD_REF"')
+  // Without a key the job names the fix a contributor can make.
+  const noKey = steps[index("translate:missing")].match(/if \[ -z "\$OPENAI_API_KEY" \]; then\n([\s\S]*?)\n\s+fi/)[1]
+  expect(noKey).toContain("::error::")
+  expect(noKey).toMatch(/empty msgstr entries listed above/)
+  expect(noKey).toContain("OPENAI_API_KEY=<key> pnpm --filter @adt/studio translate:missing")
+  expect(noKey).toContain("exit 1")
 })
 
 it("ignores obsolete English messages but reports an untranslated active message", () => {
