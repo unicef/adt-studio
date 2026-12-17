@@ -185,7 +185,7 @@ La aplicación de escritorio usa Electron, manejada por [electron-vite](https://
 
 | Software | Versión | Necesario para | Plataforma |
 |----------|---------|---------------|------------|
-| **Node.js** | 22.19+ (línea 22) o 24.2+ | Desarrollo y empaquetado | Todas |
+| **Node.js** | 22.19+ | Desarrollo y empaquetado | Todas |
 | **pnpm** | 10.32.1 | Desarrollo y empaquetado | Todas |
 | **Java** | JDK 11+ | Solo para firmar instaladores Windows con `jsign.jar` | Windows (firmado) |
 | **Apple Developer ID** | — | Solo para notarizar instaladores macOS | macOS (firmado) |
@@ -430,7 +430,7 @@ corepack prepare pnpm@10.32.1 --activate
 
 ### Error de versión de Node.js
 
-ADT Studio requiere Node.js 22.19 o superior en la línea 22, o 24.2 o superior (Node 20 y 23 no funcionan). Verificar con:
+ADT Studio requiere Node.js 22.19 o superior. Verificar con:
 
 ```bash
 node --version

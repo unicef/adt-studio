@@ -14,7 +14,7 @@ During build, it:
 
 ## Prerequisites
 
-- Node.js 22.19 or later on the 22 line, or 24.2 or later
+- Node.js 22.19 or later
 - `pnpm`
 - Java (required for Windows signing via `jsign.jar`)
 - Platform toolchains for your target OS:

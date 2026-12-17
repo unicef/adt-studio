@@ -165,7 +165,7 @@ its own `pnpm --filter @adt/runtime typecheck`.
 
 ### Desktop Development
 
-Prerequisites: Node.js 22.19 or later on the 22 line, or 24.2 or later, and pnpm. No Rust, no platform native toolchains required for app code (electron-builder pulls platform-specific signing/packaging tools as needed).
+Prerequisites: Node.js 22.19 or later, and pnpm. No Rust, no platform native toolchains required for app code (electron-builder pulls platform-specific signing/packaging tools as needed).
 
 ```bash
 # Dev mode — electron-vite drives main/preload/renderer with HMR
