@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { i18n } from "@lingui/core"
@@ -607,12 +608,21 @@ it("clears an image upload error when a retry succeeds, and shows the latest fai
     await act(async () => { fireEvent.click(screen.getByText("Upload fixture image")) })
   }
   await upload()
-  expect(screen.getByText("The image's dimensions could not be read.")).toBeTruthy()
+  expect(screen.getByRole("alert").textContent).toBe("The image's dimensions could not be read.")
   await upload()
   expect(screen.queryByText("The image's dimensions could not be read.")).toBeNull()
   expect(state.panel.section.nodes).toContainEqual(expect.objectContaining({ nodeId: "new-image", role: "image" }))
   await upload()
-  expect(screen.getByText("This image type is not supported.")).toBeTruthy()
+  expect(screen.getByRole("alert").textContent).toBe("This image type is not supported.")
+})
+
+it("dismisses an image upload error from the error bar", async () => {
+  state.upload.mockRejectedValueOnce(new Error("The image's dimensions could not be read."))
+  render(<FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={fixture()} /></FloatingSaveProvider>)
+  act(() => state.panel.onAddImage())
+  await act(async () => { fireEvent.click(screen.getByText("Upload fixture image")) })
+  fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Dismiss" }))
+  expect(screen.queryByRole("alert")).toBeNull()
 })
 
 

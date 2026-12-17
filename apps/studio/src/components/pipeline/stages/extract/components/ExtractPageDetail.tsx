@@ -523,7 +523,7 @@ export function ExtractPageDetail({
 
         {/* Segment / add-image error notice */}
         {imageError && (
-          <div ref={imageErrorRef} role="alert" className="flex items-center gap-2 rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          <div ref={imageErrorRef} role="alert" className="scroll-mt-3 flex items-center gap-2 rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
             <span className="flex-1">{imageError}</span>
             <button
