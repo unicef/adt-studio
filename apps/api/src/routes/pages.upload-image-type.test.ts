@@ -90,6 +90,8 @@ describe("POST /books/:label/images/upload image type", () => {
     ["a GIF declared as image/png", gif, "image/png"],
     ["a GIF declared as image/jpeg", gif, "image/jpeg"],
     ["a file cut off inside the PNG signature", png.subarray(0, 4), "image/png"],
+    ["a PNG with only its signature", png.subarray(0, 8), "image/png"],
+    ["a JPEG with only its signature", jpeg.subarray(0, 3), "image/jpeg"],
     ["an empty file", Buffer.alloc(0), "image/png"],
   ])("refuses %s with 400 and stores nothing", async (_name, bytes, declaredType) => {
     const res = await upload(bytes, declaredType)

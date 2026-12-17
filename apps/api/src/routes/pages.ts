@@ -3367,6 +3367,29 @@ export function createPageRoutes(
     if (!isPng && !isJpeg) {
       throw new HTTPException(400, { message: "Unsupported image type: upload a PNG or JPEG" })
     }
+    // Read the dimensions before writing anything: a signature-only PNG or JPEG
+    // would otherwise be stored with width and height 0.
+    let width = 0
+    let height = 0
+    if (isPng) {
+      if (buffer.length >= 24) {
+        width = buffer.readUInt32BE(16)
+        height = buffer.readUInt32BE(20)
+      }
+    } else {
+      // JPEG: scan for SOF0/SOF2 marker (0xFF 0xC0 / 0xFF 0xC2)
+      for (let i = 0; i < buffer.length - 9; i++) {
+        if (buffer[i] === 0xff && (buffer[i + 1] === 0xc0 || buffer[i + 1] === 0xc2)) {
+          height = buffer.readUInt16BE(i + 5)
+          width = buffer.readUInt16BE(i + 7)
+          break
+        }
+      }
+    }
+    if (width <= 0 || height <= 0) {
+      throw new HTTPException(400, { message: "Invalid image: cannot read image dimensions" })
+    }
+
     const hash = crypto.createHash("sha256").update(buffer).digest("hex").slice(0, 16)
 
     const db = openBookDb(dbPath)
@@ -3389,23 +3412,6 @@ export function createPageRoutes(
       const imagesDir = path.join(bookDir, "images")
       fs.mkdirSync(imagesDir, { recursive: true })
       fs.writeFileSync(path.join(imagesDir, filename), buffer)
-
-      // Get dimensions from image header
-      let width = 0
-      let height = 0
-      if (isPng && buffer.length > 24) {
-        width = buffer.readUInt32BE(16)
-        height = buffer.readUInt32BE(20)
-      } else if (!isPng) {
-        // JPEG: scan for SOF0/SOF2 marker (0xFF 0xC0 / 0xFF 0xC2)
-        for (let i = 0; i < buffer.length - 9; i++) {
-          if (buffer[i] === 0xff && (buffer[i + 1] === 0xc0 || buffer[i + 1] === 0xc2)) {
-            height = buffer.readUInt16BE(i + 5)
-            width = buffer.readUInt16BE(i + 7)
-            break
-          }
-        }
-      }
 
       db.run(
         `INSERT INTO images (image_id, page_id, path, hash, width, height, source)
