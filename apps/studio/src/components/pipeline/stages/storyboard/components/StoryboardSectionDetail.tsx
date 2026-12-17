@@ -2308,6 +2308,7 @@ export function StoryboardSectionDetail({
     async (file: File) => {
     if (restoringRef.current) return
       setAddImageDialogOpen(false)
+      setAiError(null)
       try {
         const result = await api.uploadNewImage(bookLabel, pageId, file)
         addImageToSection(result.imageId, { w: result.width, h: result.height })

@@ -34,6 +34,7 @@ const state = vi.hoisted(() => ({
   clone: vi.fn(),
   generate: vi.fn(),
   aiEdit: vi.fn(),
+  upload: vi.fn(),
   invalidate: vi.fn().mockResolvedValue(undefined),
   cancel: vi.fn().mockResolvedValue(undefined),
   setQueryData: vi.fn(),
@@ -58,7 +59,7 @@ vi.mock("@lingui/core/macro", () => ({
 }))
 vi.mock("@/api/client", () => ({
   BASE_URL: "/api",
-  api: { getActiveConfig: async () => ({}), saveStoryboard: state.save, cloneSection: state.clone, reRenderPage: state.generate, aiEditSection: state.aiEdit },
+  api: { getActiveConfig: async () => ({}), saveStoryboard: state.save, cloneSection: state.clone, reRenderPage: state.generate, aiEditSection: state.aiEdit, uploadNewImage: state.upload },
 }))
 vi.mock("@tanstack/react-query", async importOriginal => {
   const actual = await importOriginal<typeof import("@tanstack/react-query")>()
@@ -146,12 +147,19 @@ vi.mock("@/components/pipeline/components/VersionPicker", () => ({ VersionPicker
 vi.mock("./AddImageDialog", () => ({
   AddImageDialog: ({
     onSelectExisting,
+    onUpload,
   }: {
     onSelectExisting: (ids: string[]) => void
+    onUpload: (file: File) => void
   }) => (
-    <button onClick={() => onSelectExisting(["new-image"])}>
-      Select fixture image
-    </button>
+    <>
+      <button onClick={() => onSelectExisting(["new-image"])}>
+        Select fixture image
+      </button>
+      <button onClick={() => onUpload(new File(["image"], "fixture.png", { type: "image/png" }))}>
+        Upload fixture image
+      </button>
+    </>
   ),
 }))
 vi.mock("./AiEditHistoryDrawer", () => ({ AiEditHistoryDrawer: () => null }))
@@ -586,6 +594,25 @@ it("source successor survives same-turn response before React commits state", as
   })
   expect(state.panel.section.nodes).toContainEqual(expect.objectContaining({ nodeId: "keep", text: "Same-turn successor" }))
   expect(screen.getByRole("button", { name: "Save", exact: true })).toBeTruthy()
+})
+
+it("clears an image upload error when a retry succeeds, and shows the latest failure", async () => {
+  state.upload
+    .mockRejectedValueOnce(new Error("The image's dimensions could not be read."))
+    .mockResolvedValueOnce({ imageId: "new-image", width: 40, height: 30 })
+    .mockRejectedValueOnce(new Error("This image type is not supported."))
+  render(<FloatingSaveProvider><StoryboardSectionDetail bookLabel="fixture" pageId="pg001" sectionIndex={0} page={fixture()} /></FloatingSaveProvider>)
+  const upload = async () => {
+    act(() => state.panel.onAddImage())
+    await act(async () => { fireEvent.click(screen.getByText("Upload fixture image")) })
+  }
+  await upload()
+  expect(screen.getByText("The image's dimensions could not be read.")).toBeTruthy()
+  await upload()
+  expect(screen.queryByText("The image's dimensions could not be read.")).toBeNull()
+  expect(state.panel.section.nodes).toContainEqual(expect.objectContaining({ nodeId: "new-image", role: "image" }))
+  await upload()
+  expect(screen.getByText("This image type is not supported.")).toBeTruthy()
 })
 
 
