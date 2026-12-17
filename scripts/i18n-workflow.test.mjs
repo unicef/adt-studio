@@ -36,25 +36,27 @@ it("keeps PR translation as a fallback and checks the result before committing",
   expect(noKey).toContain("exit 1")
 })
 
-// Below the Node version Lingui declares, its CLI breaks in ways that hide the
-// cause (on Node 20, fs.globSync is missing). Name the cause instead.
+// The Lingui CLI breaks on some Node versions in ways that hide the cause. Measured
+// with 6.4.0: Node 20.19 fails with a stack trace; 23.7, 23.11, 24.0 and 24.1 exit 0
+// having done nothing; 22.18, 22.19, 24.2 and 24.11 compile. Name the cause instead.
+// The floor of the 22 line is the one Lingui declares.
 function assertNodeRunsLingui(version = process.versions.node) {
   const [floorMajor, floorMinor] = JSON.parse(readFileSync(join(dirname(cli), "../package.json"), "utf8")).engines.node.match(/\d+/g).map(Number)
   const [major, minor] = version.split(".").map(Number)
-  const supported = major === floorMajor ? minor >= floorMinor : major > floorMajor
+  const supported = major === floorMajor ? minor >= floorMinor : major === 24 ? minor >= 2 : major > 24
   if (!supported) {
     throw new Error(
       `Node ${version} cannot run the Lingui CLI this test uses. ` +
-      `Use Node ${floorMajor}.${floorMinor} or later.`,
+      `Use Node ${floorMajor}.${floorMinor} or later on the ${floorMajor} line, or 24.2 or later.`,
     )
   }
 }
 
 it("names the Node version when it cannot run the Lingui CLI", () => {
-  for (const version of ["20.18.0", "22.18.0"]) {
+  for (const version of ["20.19.0", "22.18.0", "23.7.0", "23.11.1", "24.0.0", "24.1.0"]) {
     expect(() => assertNodeRunsLingui(version), version).toThrow(/cannot run the Lingui CLI.*22\.19 or later/)
   }
-  for (const version of ["22.19.0", "22.23.5", "24.22.0"]) {
+  for (const version of ["22.19.0", "22.23.5", "24.2.0", "24.11.0", "25.0.0"]) {
     expect(() => assertNodeRunsLingui(version), version).not.toThrow()
   }
 })
