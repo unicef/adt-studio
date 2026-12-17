@@ -23,7 +23,7 @@ its issue, stop and split it. There are issue templates for all three.
 
 ## 2. Set up
 
-Prerequisites: [Node.js](https://nodejs.org/) >= 20, [pnpm](https://pnpm.io/) >= 9.
+Prerequisites: [Node.js](https://nodejs.org/) 22.19 or later on the 22 line, or 24.2 or later (Node 20 and 23 cannot run the i18n tooling, Lingui 6.4), [pnpm](https://pnpm.io/) >= 9.
 
 ```bash
 git clone git@github.com:unicef/adt-studio.git

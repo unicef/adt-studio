@@ -199,7 +199,7 @@ Download [`windows-setup-and-run.bat`](https://github.com/unicef/adt-studio/rele
 
 ### Local development
 
-Prerequisites: [Node.js](https://nodejs.org/) >= 20, [pnpm](https://pnpm.io/) >= 9, and Playwright Chromium (used by visual refinement in storyboard rendering).
+Prerequisites: [Node.js](https://nodejs.org/) 22.19 or later on the 22 line, or 24.2 or later (Node 20 and 23 cannot run the i18n tooling, Lingui 6.4), [pnpm](https://pnpm.io/) >= 9, and Playwright Chromium (used by visual refinement in storyboard rendering).
 
 ```bash
 # Clone the repository

@@ -36,7 +36,32 @@ it("keeps PR translation as a fallback and checks the result before committing",
   expect(noKey).toContain("exit 1")
 })
 
+// The Lingui CLI breaks on older Node in ways that hide the cause: Node 20 has no
+// fs.globSync, and without import.meta.main (Node 23, 22 before 22.18) it exits 0
+// having done nothing. Name the cause instead.
+function assertNodeRunsLingui(version = process.versions.node) {
+  const [floorMajor, floorMinor] = JSON.parse(readFileSync(join(dirname(cli), "../package.json"), "utf8")).engines.node.match(/\d+/g).map(Number)
+  const [major, minor] = version.split(".").map(Number)
+  const supported = major === floorMajor ? minor >= floorMinor : major === 24 ? minor >= 2 : major > 24
+  if (!supported) {
+    throw new Error(
+      `Node ${version} cannot run the Lingui CLI this test uses. ` +
+      `Use Node ${floorMajor}.${floorMinor} or later on the ${floorMajor} line, or 24.2 or later.`,
+    )
+  }
+}
+
+it("names the Node version when it cannot run the Lingui CLI", () => {
+  for (const version of ["20.18.0", "22.18.0", "23.7.0", "24.1.0"]) {
+    expect(() => assertNodeRunsLingui(version), version).toThrow(/cannot run the Lingui CLI.*22\.19 or later/)
+  }
+  for (const version of ["22.19.0", "22.23.5", "24.2.0", "24.22.0", "25.0.0"]) {
+    expect(() => assertNodeRunsLingui(version), version).not.toThrow()
+  }
+})
+
 it("ignores obsolete English messages but reports an untranslated active message", () => {
+  assertNodeRunsLingui()
   const cwd = mkdtempSync(join(tmpdir(), "ci-i18n-"))
   const write = (file, text) => writeFileSync(join(cwd, file), text)
   const checkGaps = () => spawnSync(process.execPath, [
