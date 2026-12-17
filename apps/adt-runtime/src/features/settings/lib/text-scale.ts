@@ -179,6 +179,7 @@ export function createTextScale(
   /** The page's width at 100 %. */
   let widthAt100 = 0
   let viewportAtLastPass = 0
+  let fontsAtLastPass = ""
   const done = { straightened: 0, grown: 0 }
 
   let fitStyle: HTMLStyleElement | null = null
@@ -449,6 +450,27 @@ export function createTextScale(
     }, RESIZE_SETTLE_MS)
   }
 
+  /** The fonts that have arrived, as one string. */
+  const loadedFonts = (): string => {
+    const names: string[] = []
+    doc.fonts?.forEach((face) => {
+      if (face.status === "loaded") names.push(`${face.family}|${face.weight}|${face.style}|${face.unicodeRange}`)
+    })
+    return names.sort().join(",")
+  }
+
+  /**
+   * A web font that arrives after the pass changes how wide the text is: what the
+   * fit step measured with the fallback font no longer holds. The event alone is
+   * not news: WebKit reports it after every layout, the pass's own included.
+   */
+  const onFontsLoaded = (): void => {
+    const now = loadedFonts()
+    if (now === fontsAtLastPass) return
+    fontsAtLastPass = now
+    if (active) pass(null)
+  }
+
   const start = (): void => {
     active = true
     fitStyle = doc.createElement("style")
@@ -470,6 +492,8 @@ export function createTextScale(
       attributeOldValue: true,
     })
     win.addEventListener("resize", onResize)
+    fontsAtLastPass = loadedFonts()
+    doc.fonts?.addEventListener("loadingdone", onFontsLoaded)
   }
 
   const stop = (): void => {
@@ -477,6 +501,7 @@ export function createTextScale(
     observer?.disconnect()
     observer = null
     win.removeEventListener("resize", onResize)
+    doc.fonts?.removeEventListener("loadingdone", onFontsLoaded)
     clearTimeout(resizeTimer)
     if (frame) win.cancelAnimationFrame(frame)
     frame = 0

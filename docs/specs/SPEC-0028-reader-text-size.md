@@ -377,6 +377,14 @@ resort are evaluated again. The pass itself runs:
   depend on the width (`clamp()` with a viewport term, breakpoints) and so does the
   cap. A change of height alone starts no pass: on a phone the address bar changes the
   height while the reader scrolls;
+- when the browser reports that fonts have finished loading (`document.fonts`,
+  `loadingdone`) and a font has arrived since the last time, on the whole page. The
+  event alone starts nothing: WebKit reports it after every layout, the pass's own
+  included. A book's fonts are declared `font-display: swap`,
+  so over `http://` the first pass can run while the text is still drawn in the
+  fallback font, and the fit step's measurements hold only for the font they were
+  taken with. In the acceptance run one page was shown at 175 % instead of 200 % in
+  Firefox and WebKit for this reason;
 - for elements added to the page later (activity feedback, an opened panel, a toast,
   wrapped words of read-aloud highlighting), in the same task, before they are painted;
 - when text is replaced without a new element (a language change, Easy Read): the two
@@ -558,7 +566,9 @@ reader, because the test DOM does not lay out)
       measured correction of the fit step.
 - [x] AC-6: An element added later, an element whose `class` changes, an element whose
       `style` change replaced a declaration of the pass, and a viewport whose width
-      changed are measured again at their 100 % size, not at the scaled one. The pass's
+      changed are measured again at their 100 % size, not at the scaled one. The page
+      is measured again when a web font has finished loading, and not when the browser
+      reports fonts without a new one. The pass's
       own writes do not start another pass. An element added later under a parent
       whose line height the pass wrote is measured with the parent's own line height in
       place, and the parent carries the pass's value again afterwards.
@@ -658,7 +668,7 @@ versions, and the numbers are recorded in the PR)
 | AC-3 | unit | same | `AC-3: a child of a capped heading reaches its own size` |
 | AC-4 | unit | same | `AC-4: 100 % undoes the pass and restores inline sizes` |
 | AC-5 | unit | same | `AC-5: a change between sizes writes only the variable` |
-| AC-6 | unit | same | `AC-6: new, changed and resized elements are measured at 100 %`, `AC-6: an element added later inherits an absolute line height as it does at 100 %` |
+| AC-6 | unit | same | `AC-6: new, changed and resized elements are measured at 100 %`, `AC-6: an element added later inherits an absolute line height as it does at 100 %`, `AC-6: the page is measured again when a web font has loaded, and only then` |
 | AC-7 | unit | `text-scale.test.ts` (new) | `AC-7: a change of size dispatches one resize, which does not start another pass` |
 | AC-8 | unit | `text-scale.test.ts` (new) | `AC-8: lets content boxes shrink to their container` |
 | AC-9 | unit | same | `AC-9: straightens a tilted box that sticks out, and leaves one that fits`, `AC-9: straightens a tilted box inside the page when that alone keeps the chosen size`, `AC-9: a tilted box inside the page keeps its tilt when straightening it does not make the page fit`, `AC-9: a box that hides its overflow and is too short grows downward`, `AC-9: a page still wider than at 100 % is shown at the next smaller size that fits`, `AC-9: a page already wider than the viewport is compared with its own width at 100 %` |

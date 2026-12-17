@@ -272,6 +272,52 @@ describe("the pass", () => {
     }
   })
 
+  it("AC-6: the page is measured again when a web font has loaded, and only then", () => {
+    // WebKit reports `loadingdone` after every layout, so the event alone is not news.
+    const faces: Array<{ family: string; weight: string; style: string; status: string }> = [
+      { family: "Body", weight: "400", style: "normal", status: "loading" },
+    ]
+    const fonts = Object.assign(new EventTarget(), { forEach: (visit: (face: (typeof faces)[number]) => void) => faces.forEach(visit) })
+    Object.defineProperty(document, "fonts", { value: fonts, configurable: true })
+    try {
+      // With the fallback font the page is wider than at 100 % above 175 %; with its own font it fits.
+      let loaded = false
+      let reads = 0
+      const { scale } = start(`<div id="content"><p>a</p></div>`, (f) => {
+        f.pageWidth = (s) => {
+          reads += 1
+          return !loaded && s > 1.75 ? 1500 : 1366
+        }
+      })
+      scale.apply(200)
+      expect(scale.usedSize).toBe(175)
+
+      // The event without a newly loaded font starts nothing.
+      reads = 0
+      fonts.dispatchEvent(new Event("loadingdone"))
+      expect(reads).toBe(0)
+
+      loaded = true
+      faces[0].status = "loaded"
+      fonts.dispatchEvent(new Event("loadingdone"))
+      expect(scale.usedSize).toBe(200)
+
+      // The same font reported again starts nothing: the pass would otherwise never end.
+      reads = 0
+      fonts.dispatchEvent(new Event("loadingdone"))
+      expect(reads).toBe(0)
+
+      // Nothing listens once the page is back at 100 %.
+      scale.apply(100)
+      faces.push({ family: "Body", weight: "700", style: "normal", status: "loaded" })
+      fonts.dispatchEvent(new Event("loadingdone"))
+      expect(reads).toBe(0)
+      expect(document.documentElement.hasAttribute(TEXT_SIZE_ATTR)).toBe(false)
+    } finally {
+      delete (document as unknown as { fonts?: unknown }).fonts
+    }
+  })
+
   it("AC-6: the pass's own writes do not start another pass", async () => {
     const { f, scale } = start(`<div id="content"><p id="p">a</p></div>`)
     const read = vi.spyOn(f.metrics, "style")
