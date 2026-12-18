@@ -30,6 +30,12 @@ export interface AgentToolCall {
   id: string
   toolName: string
   args: unknown
+  /**
+   * Opaque, provider-keyed data the issuing provider needs back when the call
+   * is replayed (e.g. Gemini's `thoughtSignature`). Adapters read only their
+   * own key; it is part of the cached turn, so it must stay JSON-serialisable.
+   */
+  providerMetadata?: Record<string, Record<string, unknown>>
 }
 
 export interface AgentToolResult {
