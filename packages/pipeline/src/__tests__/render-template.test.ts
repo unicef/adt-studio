@@ -2,7 +2,7 @@ import fs from "node:fs"
 import path from "node:path"
 import os from "node:os"
 import { describe, expect, it, beforeEach, afterEach } from "vitest"
-import type { ContentNodeData, PageSectioningSection } from "@adt/types"
+import { setLeafRole, type ContentNodeData, type PageSectioningSection } from "@adt/types"
 import { createTemplateEngine, renderSectionTemplate } from "../render-template.js"
 import {
   buildRenderContext,
@@ -653,6 +653,34 @@ describe("heading leaves nested in inline containers", () => {
         '<p><span data-id="pg006007_n0054">Since Eddy is hearing impaired, COPE sometimes chat using LSB.</span> ' +
         '<span data-id="pg006007_n0055">Can you spot the signs for volcano, ready and champion?</span></p>',
     )
+  })
+
+  // A Storyboard role edit on a level-4 heading used to keep `headingLevel: 4`,
+  // which no template tag could satisfy (#1090).
+  function editedLevel4Heading(role: string): ContentNodeData[] {
+    const nodes: ContentNodeData[] = [
+      groupNode("pg001_gp001", "group", [
+        { ...leafNode("pg001_tx001", "heading", "Did you know?"), headingLevel: 4 },
+        leafNode("pg001_tx002", "text", "Lava is molten rock."),
+      ]),
+    ]
+    return setLeafRole(nodes, "pg001_tx001", role)
+  }
+
+  it.each(templates)("%s renders a level-4 heading as-is (#1090 baseline)", async (templateName) => {
+    const result = await render(templateName, editedLevel4Heading("heading"))
+    expect(result.html).toContain('<h4 class="adt-h4" data-id="pg001_tx001">Did you know?</h4>')
+  })
+
+  it.each(templates)("%s renders a level-4 heading changed to text (#1090)", async (templateName) => {
+    const result = await render(templateName, editedLevel4Heading("text"))
+    expect(result.html).toContain('data-id="pg001_tx001"')
+    expect(result.html).not.toMatch(/<h[1-6][^>]*>(?:(?!<\/h[1-6]>).)*Did you know\?/s)
+  })
+
+  it.each(templates)("%s renders a level-4 heading changed to subheading (#1090)", async (templateName) => {
+    const result = await render(templateName, editedLevel4Heading("subheading"))
+    expect(result.html).toContain('<h3 class="adt-h3" data-id="pg001_tx001">Did you know?</h3>')
   })
 
   it.each(templates)("%s hoists a nested heading before splitting its heading container (#847)", async (templateName) => {
