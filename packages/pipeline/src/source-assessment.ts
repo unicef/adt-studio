@@ -293,8 +293,9 @@ const DIGRAPHIC_LANGUAGES: Record<string, string[]> = {
 function languageScript(language: string): { script: string; accepts: string[] } | null {
   try {
     const locale = new Intl.Locale(language)
-    // "und" would be completed to English: an undetermined language has no script to compare.
-    if (locale.language === "und") return null
+    // An undetermined language has no script to compare, and `maximize()` would complete it
+    // to English. Its language subtag reads as "und" or as undefined, depending on the ICU version.
+    if (!locale.language || locale.language === "und") return null
     const script = locale.maximize().script
     if (!script) return null
     const digraphic = locale.script ? undefined : DIGRAPHIC_LANGUAGES[locale.language]
@@ -343,13 +344,21 @@ function hasHiddenTextLayer(signals: SourcePageSignals | null): boolean {
     && signals.invisibleGlyphs / signals.totalGlyphs >= SOURCE_THRESHOLDS.hiddenTextGlyphRatio
 }
 
+/** No text and nothing painted: blank, unless the page has ink from something else. */
+function hasNoTextOrRaster(page: PageAssessmentInput): boolean {
+  return page.textChars === 0 && page.counters.imageShapes === 0 && !page.images.some(isRaster)
+}
+
 /** No ink, no text and nothing painted. Needs the extractor's ink measure. */
 function isBlankPage(page: PageAssessmentInput): boolean {
   return page.signals !== null
     && page.signals.inkFraction < SOURCE_THRESHOLDS.blankInkFraction
-    && page.textChars === 0
-    && page.counters.imageShapes === 0
-    && !page.images.some(isRaster)
+    && hasNoTextOrRaster(page)
+}
+
+/** A page that reads as digital only because nothing measured its ink: it may be blank. */
+function mayBeBlank(page: PageAssessmentInput): boolean {
+  return page.signals === null && hasNoTextOrRaster(page)
 }
 
 function buildPageFacts(input: SourceAssessmentInput): SourcePageFacts[] {
@@ -451,7 +460,9 @@ const mixedPageTypes: SourceRule = {
       : []
 
     const scanned = pages.filter((facts) => facts.pageType === "scanned")
-    const digital = pages.filter((facts) => facts.pageType === "digital").length
+    // A page that may be blank is not evidence of a digital page: counting it would report
+    // a scanned book with one empty page as mixed. Leaving it out can only under-report.
+    const digital = pages.filter((facts) => facts.pageType === "digital" && !mayBeBlank(facts.page)).length
     if (scanned.length === 0 || digital === 0) return { incomplete }
 
     const minority = Math.min(scanned.length, digital) / pages.length

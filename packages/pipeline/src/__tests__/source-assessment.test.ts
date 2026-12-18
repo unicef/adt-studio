@@ -275,6 +275,14 @@ describe("assessSource: text rules", () => {
     expect(finding(assessSource(input([latin(1), latin(2)], settings(null))), "script-mismatch")).toBeUndefined()
     expect(finding(assessSource(input([latin(1), latin(2)], settings("not a language tag"))), "script-mismatch")).toBeUndefined()
     expect(finding(assessSource(input([latin(1), latin(2)], settings("und"))), "script-mismatch")).toBeUndefined()
+    // An undetermined language has no script, whatever the text is written in. Arabic text
+    // shows it: completed to its likeliest language, "und" would read as English.
+    const arabic = [page(1, { scripts: { Arab: 800 } })]
+    expect(finding(assessSource(input(arabic, settings("ar"))), "script-mismatch")).toBeUndefined()
+    expect(finding(assessSource(input(arabic, settings("en"))), "script-mismatch")).toBeDefined()
+    expect(finding(assessSource(input(arabic, settings("und"))), "script-mismatch")).toBeUndefined()
+    expect(finding(assessSource(input(arabic, settings("UND"))), "script-mismatch")).toBeUndefined()
+    expect(finding(assessSource(input(arabic, settings("und-Latn"))), "script-mismatch")).toBeUndefined()
     // Serbian is written in two scripts. A tag that names one of them accepts only that one.
     expect(finding(assessSource(input([latin(1), latin(2)], settings("sr"))), "script-mismatch")).toBeUndefined()
     expect(finding(assessSource(input([latin(1), latin(2)], settings("sr-Cyrl"))), "script-mismatch")).toMatchObject({ params: { languageScript: "Cyrl", textScript: "Latn" } })
@@ -350,6 +358,33 @@ describe("assessSource: page types", () => {
       emptyPage(5, { signals: null }),
     ]))
     expect(result.pages.map((item) => item.pageType)).toEqual(["mixed", "blank", "digital", "digital", "digital"])
+  })
+
+  it("does not count a page that may be blank as digital when the extractor recorded no signals", () => {
+    // A scanned book extracted before the signals pass: nine scans and one empty page.
+    const noSignals = (n: number) => (n <= 9 ? imageOnlyPage(n, { signals: null }) : emptyPage(n, { signals: null }))
+    const scannedBook = input(pages(10, noSignals))
+    scannedBook.pdf.producerFamily = "scanner"
+    const result = assessSource(scannedBook)
+    // The empty page still reads as digital, and it is not what makes the book mixed.
+    expect(result.pages[9].pageType).toBe("digital")
+    expect(finding(result, "mixed-page-types")).toBeUndefined()
+    expect(result.summary.incomplete).toContainEqual({ kind: "mixed-page-types", reason: "no-signals", pageIds: pages(10, (n) => pageId(n)) })
+
+    // With signals the same empty page has ink and is a digital page: the book is mixed.
+    const withInk = input(pages(10, (n) => (n <= 9 ? imageOnlyPage(n) : emptyPage(n))))
+    withInk.pdf.producerFamily = "scanner"
+    expect(finding(assessSource(withInk), "mixed-page-types")).toMatchObject({ params: { digital: 1, scanned: 9 } })
+
+    // Without signals a page with text is digital beyond doubt, and it alone is counted.
+    const withText = input(pages(11, (n) => (n === 11 ? page(n, { signals: null }) : noSignals(n))))
+    withText.pdf.producerFamily = "scanner"
+    expect(finding(assessSource(withText), "mixed-page-types")).toMatchObject({ params: { digital: 1, scanned: 9 } })
+
+    // An empty page that paints an image is not blank either.
+    const withImage = input(pages(10, (n) => (n <= 9 ? noSignals(n) : emptyPage(n, { signals: null, counters: { vectorShapes: 0, imageShapes: 1 } }))))
+    withImage.pdf.producerFamily = "scanner"
+    expect(finding(assessSource(withImage), "mixed-page-types")).toMatchObject({ params: { digital: 1, scanned: 9 } })
   })
 })
 
