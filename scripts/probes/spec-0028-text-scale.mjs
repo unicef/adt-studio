@@ -271,7 +271,7 @@ function readerSnapshot() {
 const browser = await playwright[engine].launch()
 const key = (width, scale, fit) => `${width}|${scale}|${fit ? "fit" : "raw"}`
 const count = () => ({ wider: {}, straightened: {}, grown: {}, steppedDown: {}, cutPages: {}, cutChars: {} })
-const total = { pages: 0, fixture: { pages: 0, lineHeight: 0, relative: 0, samples: [] }, chars: 0, scaled: 0, capped: 0, svg: 0, missed: 0, passMs: 0, passes: 0, maxPassMs: 0, laterPasses: 0, maxLaterPassMs: 0, elements: 0, sidewaysAt100: Object.fromEntries(widths.map((w) => [w, 0])), ...count(), missedSamples: [], cutSamples: [], widerSamples: [], steppedSamples: [], unmatched: 0, imagePages: 0, imageSamples: [], leftAt100: [], correctionSamples: [] }
+const total = { pages: 0, fixture: { pages: 0, lineHeight: 0, relative: 0, samples: [] }, chars: 0, scaled: 0, capped: 0, svg: 0, missed: 0, passMs: 0, passes: 0, maxPassMs: 0, laterPasses: 0, maxLaterPassMs: 0, bootPasses: {}, elements: 0, sidewaysAt100: Object.fromEntries(widths.map((w) => [w, 0])), ...count(), missedSamples: [], cutSamples: [], widerSamples: [], steppedSamples: [], unmatched: 0, imagePages: 0, imageSamples: [], leftAt100: [], correctionSamples: [] }
 const perBook = []
 const ready = (page) => page.waitForFunction(() => { const c = document.getElementById("content"); return !c || !c.classList.contains("opacity-0") }, null, { timeout: 4000 }).catch(() => {})
 
@@ -407,7 +407,7 @@ for (const book of books) {
     if (fit) {
       // Reach and speed are reported for the full pass, with the fit step.
       total.chars += result.chars; total.scaled += result.scaled; total.capped += result.capped; total.svg += result.svg; total.missed += result.missed
-      if (result.passMs !== undefined) { total.passMs += result.passMs; total.passes += 1; total.elements += result.elements; total.maxPassMs = Math.max(total.maxPassMs, result.passMs); total.laterPasses += result.laterPasses ?? 0; total.maxLaterPassMs = Math.max(total.maxLaterPassMs, result.laterPassMs ?? 0) }
+      if (result.passMs !== undefined) { total.passMs += result.passMs; total.passes += 1; total.elements += result.elements; total.maxPassMs = Math.max(total.maxPassMs, result.passMs); total.laterPasses += result.laterPasses ?? 0; total.maxLaterPassMs = Math.max(total.maxLaterPassMs, result.laterPassMs ?? 0); const timed = (total.bootPasses[`${book.label}/${file}`] ??= { elements: 0, ms: [] }); timed.elements = Math.max(timed.elements, result.elements); timed.ms.push(Math.round(result.passMs * 10) / 10) }
       stats.chars += result.chars; stats.scaled += result.scaled; stats.missed += result.missed; stats.svg += result.svg
       for (const sample of result.missedSamples) if (total.missedSamples.length < 12) total.missedSamples.push(`${book.label}/${file} @${width} ×${scale}: ${sample}`)
       if (scale === scales[0] && base.sideways) total.sidewaysAt100[width] += 1
@@ -461,6 +461,14 @@ if (readerMode) {
 }
 console.log(`text at its multiple or the cap: ${(100 * total.scaled / total.chars).toFixed(2)} % (of which capped ${(100 * total.capped / total.chars).toFixed(2)} %), inside SVG ${(100 * total.svg / total.chars).toFixed(2)} %, missed ${(100 * total.missed / total.chars).toFixed(2)} %`)
 console.log(`one pass: ${(total.passMs / total.passes).toFixed(1)} ms on average over ${Math.round(total.elements / total.passes)} elements, ${total.maxPassMs.toFixed(1)} ms at most`)
+const median = (values) => { const sorted = [...values].sort((x, y) => x - y); return sorted.length ? (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2 : 0 }
+// AC-23: the median pass at boot on the page with the most elements.
+const largest = Object.entries(total.bootPasses).sort((x, y) => y[1].elements - x[1].elements)[0]
+if (largest) {
+  total.largestPage = { page: largest[0], elements: largest[1].elements, loads: largest[1].ms.length, medianMs: median(largest[1].ms), maxMs: Math.max(...largest[1].ms) }
+  total.medianPassMs = median(Object.values(total.bootPasses).flatMap((timed) => timed.ms))
+  console.log(`the page with the most elements, ${largest[0]} (${largest[1].elements}): median pass ${total.largestPage.medianMs.toFixed(1)} ms over ${largest[1].ms.length} loads, ${total.largestPage.maxMs.toFixed(1)} ms at most; median over all pages ${total.medianPassMs.toFixed(1)} ms`)
+}
 if (readerMode) console.log(`that is the pass at boot; later passes on the same load (a font arrived): ${total.laterPasses}, ${total.maxLaterPassMs.toFixed(1)} ms at most`)
 console.log(`\npages wider than at 100 % (without the fit step / with it); "at 100 %" = pages that already scroll sideways:`)
 console.log(head.replace("width   ".padEnd(19), "width   at 100 %   "))
