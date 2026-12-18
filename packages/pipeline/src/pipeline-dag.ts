@@ -10,7 +10,7 @@ import { readOutputCatalog } from "./output-catalog.js"
 import { outputEvidence, inputSignature } from "./output-freshness.js"
 import { reconcileTextCatalog, buildImageInventory } from "./catalog-reconciliation.js"
 import { withBookWriter, withNewBookWriter, resolveBookPaths, recoverSectioningTransition, ExtractionAdmissionError, atomicBookFile } from "@adt/storage"
-import { prepareExtractionAdmission, extractionOptionsFromConfig, assessmentSettingsFromConfig } from "./extraction-admission.js"
+import { prepareExtractionAdmission, extractionOptionsFromConfig, assessmentSettingsFromConfig, unreadableSourceError } from "./extraction-admission.js"
 import { selectSectioningPages, assertSectioningIdentityHistory } from "./authored-output.js"
 import { createSectionIdFactory, retireSectionIds } from "./section-ids.js"
 import { reconcileSpeechInputs } from "./speech-inputs.js"
@@ -195,7 +195,7 @@ export async function runFullPipeline(options: FullPipelineOptions, progress: Pr
     // re-reads the PDF under the writer and validates its complete input/window.
     try {
       if (countPdfPages(fs.readFileSync(options.pdfPath)) < 1) throw new Error("Empty PDF")
-    } catch { throw new ExtractionAdmissionError("EXTRACTION_INPUT_INVALID") }
+    } catch (error) { throw unreadableSourceError(error) }
   }
   const admit = existing ? withBookWriter : withNewBookWriter
   return admit(bookDir, async () => {

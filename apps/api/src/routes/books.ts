@@ -8,7 +8,7 @@ import { attachSetupRecommendation } from "./setup-recommendation.js"
 import { createHash } from "node:crypto"
 import { readRetainedPackageOwnership } from "../services/retained-package-reader.js"
 import { readPreviewAsset } from "../services/preview-asset-validator.js"
-import { BookBusyError, recoverBookCopy } from "@adt/storage"
+import { BookBusyError, ExtractionAdmissionError, recoverBookCopy } from "@adt/storage"
 import path from "node:path"
 import { z } from "zod"
 import { Hono } from "hono"
@@ -35,7 +35,7 @@ import {
   type ProviderRegistry,
 } from "@adt/llm"
 import { CURRENT_VERSION_ORDER, openBookDb, createBookStorage } from "@adt/storage"
-import { countPdfPages, renderPdfCover } from "@adt/pdf"
+import { countPdfPages, PdfPasswordRequiredError, renderPdfCover } from "@adt/pdf"
 import { normalizeLocale, getBaseLanguage, loadBookConfig, loadConfigAsWritten, deepMerge, markSourceGenerationNeedsUpdate } from "@adt/pipeline"
 import {
   listBooksAsync,
@@ -234,6 +234,8 @@ export function createBookRoutes(
       const pageCount = countPdfPages(buffer)
       return c.json({ pageCount })
     } catch (err) {
+      // SPEC-0021 AC-10: the same 409 and code as a run of Extract on this PDF.
+      if (err instanceof PdfPasswordRequiredError) throw new ExtractionAdmissionError("EXTRACTION_PASSWORD_REQUIRED")
       const message = err instanceof Error ? err.message : String(err)
       throw new HTTPException(500, { message: `Failed to read source PDF: ${message}` })
     }

@@ -1,6 +1,6 @@
 import fs from "node:fs"
 import path from "node:path"
-import { countPdfPages, computeGroups } from "@adt/pdf"
+import { countPdfPages, computeGroups, PdfPasswordRequiredError } from "@adt/pdf"
 import { EXTRACTION_CONTRACT_VERSION, ExtractionInputs, PartManifest, PROJECT_IDENTITY_FILE, ProjectIdentity, type AppConfig, type ExtractionManifest } from "@adt/types"
 import { z } from "zod"
 import { canonicalJson, computeFingerprint, hashPdfBytes } from "@adt/types/fingerprint"
@@ -193,7 +193,25 @@ function resolveExtraction(bookDir: string, options: ExtractOptions, reset?: Res
     return { pdfBuffer, sourceHash, inputs, outcome, expectedPages: groups.length, sourcePages }
   } catch (error) {
     if (error instanceof ExtractionAdmissionError || error instanceof BookBusyError) throw error
-    throw new ExtractionAdmissionError("EXTRACTION_INPUT_INVALID")
+    throw unreadableSourceError(error)
+  }
+}
+
+/** What admission answers for a PDF or inputs it cannot use. A PDF that needs a
+ * password has its own code (SPEC-0021, decision 29): the user can act on it. */
+export function unreadableSourceError(error: unknown): ExtractionAdmissionError {
+  return new ExtractionAdmissionError(error instanceof PdfPasswordRequiredError ? "EXTRACTION_PASSWORD_REQUIRED" : "EXTRACTION_INPUT_INVALID")
+}
+
+/** Refuse a source PDF that needs a password, with `EXTRACTION_PASSWORD_REQUIRED`,
+ * before a run is created for it (SPEC-0021, decision 29). It reports nothing
+ * else: a missing, empty or damaged file stays with admission, which is the
+ * authority and runs in the worker. Reads only, and takes no writer lease. */
+export function assertSourcePdfNotLocked(pdfPath: string): void {
+  try {
+    countPdfPages(fs.readFileSync(pdfPath))
+  } catch (error) {
+    if (error instanceof PdfPasswordRequiredError) throw new ExtractionAdmissionError("EXTRACTION_PASSWORD_REQUIRED")
   }
 }
 

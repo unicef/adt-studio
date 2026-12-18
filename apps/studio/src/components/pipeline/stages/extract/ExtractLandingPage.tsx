@@ -26,6 +26,7 @@ import { usePersistConfig } from "@/hooks/use-persist-config"
 import { PageGroupingVisual } from "./components/PageGroupingVisual"
 import { ExtractPreview } from "./components/ExtractPreview"
 import { useExtractRerun } from "./use-extract-rerun"
+import { passwordRequiredMessage } from "@/lib/sectioning-error"
 
 type SpreadModeKey = "single" | "spread"
 
@@ -36,7 +37,11 @@ export function ExtractLandingPage({ bookLabel }: { bookLabel: string }) {
   const hasStructuredTextProvider = useBookStructuredTextAvailability(bookLabel)
   const status = useStageStatus("extract")
   const { data: book } = useBook(bookLabel)
-  const { data: sourcePdfInfo, isPending: sourcePdfPending } = useSourcePdfInfo(bookLabel)
+  const { data: sourcePdfInfo, isPending: sourcePdfPending, error: sourcePdfError } = useSourcePdfInfo(bookLabel)
+  // GET source-pdf/info refuses a PDF that needs a password (SPEC-0021 decision 29): the page says
+  // so from the start and keeps saying it, instead of a message that only follows a click and fades.
+  const pdfLockedMessage = passwordRequiredMessage(sourcePdfError)
+  const pdfLocked = pdfLockedMessage !== undefined
   // A book imported as a part is scoped to a fixed page window — show the
   // assigned range read-only so the contributor processes exactly that subset.
   const { data: partInfo } = usePartInfo(bookLabel)
@@ -120,17 +125,17 @@ export function ExtractLandingPage({ bookLabel }: { bookLabel: string }) {
   const pageRangeDisabled = sourcePdfPending || !totalPages
 
   const handleRun = () => {
-    if (!hasStructuredTextProvider || status.isRunning || rerunBlocked) return
+    if (!hasStructuredTextProvider || status.isRunning || rerunBlocked || pdfLocked) return
     rerun.start()
   }
 
   /** Replace has its own button when the main one finishes the unfinished steps. */
   const handleReplace = () => {
-    if (!hasStructuredTextProvider || status.isRunning) return
+    if (!hasStructuredTextProvider || status.isRunning || pdfLocked) return
     rerun.startReplace()
   }
 
-  const disabledReason = !hasStructuredTextProvider ? (
+  const disabledReason = pdfLocked ? pdfLockedMessage : !hasStructuredTextProvider ? (
     <Trans>Connect an AI provider to run extraction.</Trans>
   ) : rerunBlocked ? rerun.blockedReason : undefined
 
@@ -147,11 +152,11 @@ export function ExtractLandingPage({ bookLabel }: { bookLabel: string }) {
       isCompleted={status.isCompleted}
       hasError={status.hasError}
       canRun={true}
-      extraDisabled={!hasStructuredTextProvider || rerunBlocked}
+      extraDisabled={!hasStructuredTextProvider || rerunBlocked || pdfLocked}
       disabledReason={disabledReason}
       runLabel={rerun.action ? rerun.label : <Trans>Run Extract</Trans>}
       rerunLabel={rerun.action ? rerun.label : <Trans>Re-run</Trans>}
-      secondaryAction={rerun.alternative ? { label: rerun.alternativeLabel, onClick: handleReplace, disabled: !hasStructuredTextProvider } : undefined}
+      secondaryAction={rerun.alternative ? { label: rerun.alternativeLabel, onClick: handleReplace, disabled: !hasStructuredTextProvider || pdfLocked } : undefined}
       previewLabel={t`Extract Preview`}
       onRun={handleRun}
       preview={
@@ -175,6 +180,11 @@ export function ExtractLandingPage({ bookLabel }: { bookLabel: string }) {
       </div>
 
       <CascadeWarning stageSlug="extract" />
+      {pdfLocked ? (
+        <p role="alert" data-pdf-locked className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-800">
+          {pdfLockedMessage}
+        </p>
+      ) : null}
       {rerun.dialog}
 
       <SettingsCard>
