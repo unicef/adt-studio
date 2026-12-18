@@ -66,6 +66,22 @@ describe("AssistantPicker", () => {
     expect(getAssistantPrefs().assistant).toBe("sensei")
   })
 
+  it("clicking the checked tile mid-roll cancels the draw and keeps the saved choice", () => {
+    render(<AssistantPicker />)
+    const classic = screen.getByRole<HTMLInputElement>("radio", { name: "Classic" })
+    fireEvent.click(surpriseMe())
+    act(() => void vi.advanceTimersByTime(100))
+    expect(surpriseMe().getAttribute("aria-disabled")).toBe("true")
+
+    fireEvent.click(classic)
+    expect(surpriseMe().getAttribute("aria-disabled")).toBeNull()
+    finish()
+
+    expect(classic.checked).toBe(true)
+    expect(getAssistantPrefs().assistant).toBe("classic")
+    expect(JSON.parse(localStorage.getItem("adt.assistant") ?? "{}").assistant).toBe("classic")
+  })
+
   it("Pause during a pick's effects ends them, so Play doesn't replay them", () => {
     const { container } = render(<AssistantPicker />)
     fireEvent.click(screen.getByRole("radio", { name: "Emo" }))

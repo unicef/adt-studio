@@ -107,7 +107,7 @@ export function AssistantPicker({
     [],
   )
   const surprise = () => {
-    if (rolling) return
+    if (rollTimers.current.length) return
     clearTimeout(burstTimer.current)
     setBurst(0)
     const others = ASSISTANT_IDS.filter((id) => id !== current)
@@ -142,12 +142,12 @@ export function AssistantPicker({
   }
   // A tile picked by hand mid-spin wins over the spin.
   const pickTile = (id: AssistantId) => {
-    if (rolling) {
+    if (rollTimers.current.length) {
       rollTimers.current.forEach(clearTimeout)
       rollTimers.current = []
       setRolling(null)
     }
-    choose(id)
+    if (id !== current) choose(id)
   }
 
   // Measured from the tile (not computed from the grid), and re-measured on resize.
@@ -300,6 +300,10 @@ export function AssistantPicker({
                   name={group}
                   value={id}
                   checked={on}
+                  onClick={() => {
+                    // Activating a checked radio does not fire onChange.
+                    if (on) pickTile(id)
+                  }}
                   onChange={() => pickTile(id)}
                   aria-label={name(id)}
                   aria-describedby={`${group}-${id}-look`}
