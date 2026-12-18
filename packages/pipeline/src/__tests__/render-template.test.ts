@@ -709,6 +709,25 @@ describe("two_column_story.liquid", () => {
     expect(result.html).toContain('data-id="pg001_gp001_tx001"')
     expect(result.html).toContain('data-id="pg001_im001"')
   })
+
+  it("aligns the story text to the start edge, not a physical side (#1131)", async () => {
+    // A template-rendered section is stored as the template writes it, so a
+    // physical `text-left` pins a right-to-left book's story text to the wrong
+    // side. `text-start` is the left in LTR and the right in RTL.
+    const engine = createTemplateEngine(templatesDir)
+    const input = makeInput({
+      nodes: [
+        groupNode("pg001_gp001", "paragraph", [
+          leafNode("pg001_gp001_tx001", "text", "ایک دفعہ کا ذکر ہے"),
+        ]),
+      ],
+    })
+    const config = { ...templateConfig, templateName: "two_column_story" }
+    const result = await renderSectionTemplate(input, config, engine)
+
+    expect(result.html).toContain("lg:text-start")
+    expect(result.html).not.toMatch(/\btext-(left|right)\b/)
+  })
 })
 
 describe("buildRenderContext image availability", () => {
