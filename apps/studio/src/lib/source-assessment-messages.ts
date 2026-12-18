@@ -162,7 +162,7 @@ export const SOURCE_FINDING_MESSAGES: Record<SourceFindingKind, SourceFindingMes
     summary: msg`On these pages several images fit together into a larger picture. They are extracted as separate pieces.`,
   },
   "raster-occluded": {
-    title: msg`Partly covered image`,
+    title: msg`Possibly partly covered image`,
     description: (params, i18n) => {
       const images = count(params.rasters)
       const covered = percent(count(params.coveredRatio), i18n)
