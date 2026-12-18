@@ -13,3 +13,6 @@ export type {
 export { renderSvgToPng } from "./svg-render.js";
 export { getPngMetadata, decodePng, cropPng, samplePageEdges } from "./png-utils.js";
 export type { PngMetadata } from "./png-utils.js";
+export { profileBookAsync, renderBookPagesAsync } from "./book-profile.js";
+export type { BookProfile, BookPageProfile, BookPageEdges, PageRenderSet } from "./book-profile.js";
+export type { PagePixels } from "./pixmap-signals.js";

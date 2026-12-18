@@ -6,16 +6,21 @@ import path from "node:path"
 import type sqlite from "node-sqlite3-wasm"
 import type { ExtractedPage, ExtractedImage } from "@adt/pdf"
 import type { LlmLogEntry } from "@adt/llm"
-import { TranslatedImageAsset, imageFileExtension, parseBookLabel, CATALOG_OUTPUT_NODES, STAGE_OUTPUT_NODES, PIPELINE } from "@adt/types"
-import type { Storage, PageData, ImageData, NodeDataRow, CroppedImageInput, SegmentedImageInput, SignLanguageVideoData, TranslatedImageInput } from "./storage.js"
+import { TranslatedImageAsset, imageFileExtension, parseBookLabel, CATALOG_OUTPUT_NODES, ELEMENT_AUDIO_NODE, STAGE_OUTPUT_NODES, PIPELINE, EXTRACT_OWNED_NODES, type StepWarning } from "@adt/types"
+import type { Storage, PageData, ImageData, NodeDataRow, CroppedImageInput, SegmentedImageInput, SignLanguageVideoData, TranslatedImageInput, StepRunRow } from "./storage.js"
 import { assertRecoveryCopyReady, openBookDb } from "./db.js"
 import { readCurrentNodeRow } from "./node-current.js"
 import { historyBookId, insertNodeVersion, checkpointBeforeRetirement, readIdentityHistory, readIdentityHistoryIds } from "./history-evidence.js"
 import { parseHistoricalPayload } from "./history-integrity.js"
 import { assertHistoryEvidence } from "./history-schema.js"
 import { invalidateSectioningLifecycle } from "./sectioning-transition.js"
+import { inspectExtractOnly, readExtractContentToken } from "./extract-only.js"
+import { setupNoteImageHashes } from "./setup-notes.js"
+import { readStepWarnings, stepWarningsEnvelope } from "./step-warnings.js"
 
 const storageDirectories = new WeakMap<Storage, string>()
+const EXTRACT_STEPS: string[] = PIPELINE.find((stage) => stage.name === "extract")!.steps.map((step) => step.name)
+const EXTRACT_NODE_LIST = EXTRACT_OWNED_NODES.map(() => "?").join(", ")
 
 export interface BookPaths {
   bookDir: string
@@ -84,6 +89,8 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
   const storage: Storage = {
     bookDir: paths.bookDir,
     getBookIdentity: () => db.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='history_identity'") ? historyBookId(db) : null,
+    inspectExtractOnly: () => transaction(() => inspectExtractOnly(paths.bookDir, db), "DEFERRED"),
+    readExtractContentToken: () => transaction(() => readExtractContentToken(paths.bookDir, db), "DEFERRED"),
     transaction,
     readIdentityHistory: (nodes, itemId) => transaction(() => readIdentityHistory(db, nodes, itemId), "DEFERRED"),
     assertHistoryEvidence: () => transaction(() => assertHistoryEvidence(db), "DEFERRED"),
@@ -97,12 +104,52 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
     clearExtractedData(): void {
       transaction(() => checkpointBeforeRetirement(db))
       clearImageFiles(paths.imagesDir)
-      clearImageFiles(paths.debugImagesDir)
+      // The assistant's page images stay with its LLM log rows, which Extract keeps too.
+      const setupImages = setupNoteImageHashes(db)
+      clearImageFiles(paths.debugImagesDir, (file) => setupImages.has(path.basename(file, ".png")))
       clearExtractedRows(db)
     },
 
+    resetExtractData(): void {
+      transaction(() => {
+        for (const table of ["node_data", "node_current"]) db.run(`DELETE FROM ${table} WHERE node IN (${EXTRACT_NODE_LIST})`, [...EXTRACT_OWNED_NODES])
+        db.run("DELETE FROM images")
+        db.run("DELETE FROM pages")
+        db.run(`DELETE FROM step_runs WHERE step IN (${EXTRACT_STEPS.map(() => "?").join(", ")})`, EXTRACT_STEPS)
+      })
+      clearImageFiles(paths.imagesDir)
+      clearImageFiles(paths.debugImagesDir)
+    },
+
+    findExtractResetLeftover: () => transaction(() => {
+      for (const table of ["pages", "images"]) if (db.get(`SELECT 1 FROM ${table} LIMIT 1`)) return `table:${table}`
+      for (const table of ["node_data", "node_current"]) {
+        const row = db.get(`SELECT node FROM ${table} WHERE node IN (${EXTRACT_NODE_LIST}) LIMIT 1`, [...EXTRACT_OWNED_NODES]) as { node: string } | null
+        if (row) return `node:${row.node}`
+      }
+      for (const directory of [paths.imagesDir, paths.debugImagesDir]) {
+        if (fs.readdirSync(directory).length) return `directory:${path.basename(directory)}`
+      }
+      return null
+    }, "DEFERRED"),
+
+    countExtractDiscards: () => transaction(() => {
+      const count = (sql: string) => (db.get(`SELECT COUNT(*) AS n FROM ${sql}`) as { n: number }).n
+      return {
+        pages: count("pages"),
+        // A page's own render (`<pageId>_page`) is the page, counted above.
+        extractedImages: count("images WHERE source IN ('page', 'extract') AND image_id != page_id || '_page'"),
+        addedImages: count("images WHERE source IN ('crop', 'segment', 'upload')"),
+      }
+    }, "DEFERRED"),
+
     clearNodesByType(nodes: string[], itemId?: string): void {
       if (nodes.length === 0) return
+      // Authored content has no catalog home: never clear it through any list,
+      // including a named list assembled elsewhere (SPEC-0014, ADR-028).
+      if (nodes.includes(ELEMENT_AUDIO_NODE)) {
+        throw new Error(`${ELEMENT_AUDIO_NODE} is authored content and cannot be cleared`)
+      }
       if (STAGE_OUTPUT_NODES.sectioning.some((node) => nodes.includes(node))) {
         invalidateSectioningLifecycle(paths.bookDir, PIPELINE.find((stage) => stage.name === "sectioning")!.steps.map((step) => step.name))
       }
@@ -466,31 +513,29 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
     markStepStarted(step: string): void {
       telemetryRun("step_runs",
         `INSERT INTO step_runs (step, status, started_at) VALUES (?, 'running', ?)
-         ON CONFLICT (step) DO UPDATE SET status='running', started_at=excluded.started_at, completed_at=NULL, error=NULL, message=NULL`,
+         ON CONFLICT (step) DO UPDATE SET status='running', started_at=excluded.started_at, completed_at=NULL, error=NULL, message=NULL, warnings=NULL`,
         [step, new Date().toISOString()]
       )
     },
 
-    markStepCompleted(step: string, message?: string): void {
-      if (message !== undefined) {
-        telemetryRun("step_runs",
-          `INSERT INTO step_runs (step, status, completed_at, message) VALUES (?, 'done', ?, ?)
-           ON CONFLICT (step) DO UPDATE SET status='done', completed_at=excluded.completed_at, message=excluded.message`,
-          [step, new Date().toISOString(), message]
-        )
-        return
-      }
+    markStepCompleted(step: string, message?: string, warnings?: StepWarning[]): void {
+      // One timestamp, written twice in one statement: the envelope's stamp is
+      // what tells this completion apart from a later one by an older app.
+      // Every completion gets an envelope (empty when clean) and sets message,
+      // so nothing from an earlier run is carried forward (SPEC-0021, §Step warnings).
+      const completedAt = new Date().toISOString()
       telemetryRun("step_runs",
-        `INSERT INTO step_runs (step, status, completed_at) VALUES (?, 'done', ?)
-         ON CONFLICT (step) DO UPDATE SET status='done', completed_at=excluded.completed_at`,
-        [step, new Date().toISOString()]
+        `INSERT INTO step_runs (step, status, completed_at, message, warnings) VALUES (?, 'done', ?, ?, ?)
+         ON CONFLICT (step) DO UPDATE SET status='done', completed_at=excluded.completed_at, message=excluded.message, warnings=excluded.warnings`,
+        [step, completedAt, message ?? null, JSON.stringify(stepWarningsEnvelope(completedAt, warnings))]
       )
     },
 
+    // A skipped step keeps its free-text message, as before; it never has warnings.
     markStepSkipped(step: string, message?: string): void {
       telemetryRun("step_runs",
         `INSERT INTO step_runs (step, status, completed_at, message) VALUES (?, 'skipped', ?, ?)
-         ON CONFLICT (step) DO UPDATE SET status='skipped', completed_at=excluded.completed_at, message=excluded.message`,
+         ON CONFLICT (step) DO UPDATE SET status='skipped', completed_at=excluded.completed_at, message=excluded.message, warnings=NULL`,
         [step, new Date().toISOString(), message ?? null]
       )
     },
@@ -498,7 +543,7 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
     recordStepError(step: string, error: string): void {
       telemetryRun("step_runs",
         `INSERT INTO step_runs (step, status, error) VALUES (?, 'error', ?)
-         ON CONFLICT (step) DO UPDATE SET status='error', error=excluded.error`,
+         ON CONFLICT (step) DO UPDATE SET status='error', error=excluded.error, warnings=NULL`,
         [step, error]
       )
     },
@@ -511,10 +556,14 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
       )
     },
 
-    getStepRuns(): Array<{ step: string; status: string; error: string | null; message: string | null }> {
-      return db.all("SELECT step, status, error, message FROM step_runs") as Array<{
-        step: string; status: string; error: string | null; message: string | null
+    getStepRuns(): StepRunRow[] {
+      const rows = db.all("SELECT step, status, error, message, completed_at, warnings FROM step_runs") as Array<{
+        step: string; status: string; error: string | null; message: string | null; completed_at: string | null; warnings: string | null
       }>
+      return rows.map(({ completed_at, warnings, ...row }) => ({
+        ...row,
+        ...readStepWarnings({ step: row.step, status: row.status, completedAt: completed_at, message: row.message, stored: warnings }),
+      }))
     },
 
     clearStepRuns(steps: string[]): void {
@@ -676,9 +725,10 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
   return storage
 }
 
-function clearImageFiles(imagesDir: string): void {
+function clearImageFiles(imagesDir: string, keep?: (file: string) => boolean): void {
   const imageFiles = fs.readdirSync(imagesDir)
   for (const file of imageFiles) {
+    if (keep?.(file)) continue
     fs.rmSync(path.join(imagesDir, file), {
       recursive: true,
       force: true,

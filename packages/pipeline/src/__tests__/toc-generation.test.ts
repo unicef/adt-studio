@@ -35,14 +35,15 @@ describe("buildTocGenerationConfig", () => {
     expect(config.mode).toBe("dynamic")
   })
 
-  it("falls back to page_sectioning model", () => {
+  it("follows default_model, not page_sectioning's model", () => {
     const appConfig: AppConfig = {
       role_types: { section_text: "Main" },
       structure_types: { paragraph: "Para" },
-      page_sectioning: { model: "openai:gpt-4.1-mini" },
+      default_model: "openai:gpt-5.4",
+      page_sectioning: { model: "openai:gpt-6.1-sol" },
     }
     const config = buildTocGenerationConfig(appConfig, "en")
-    expect(config.modelId).toBe("openai:gpt-4.1-mini")
+    expect(config.modelId).toBe("openai:gpt-5.4")
   })
 })
 

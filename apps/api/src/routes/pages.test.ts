@@ -9,11 +9,12 @@ import { errorHandler } from "../middleware/error-handler.js"
 import { createPageRoutes } from "./pages.js"
 import type { TaskExecutor, TaskService } from "../services/task-service.js"
 import { resolveReadingOrder, storyboardCoverage, renderingOwnershipWarnings } from "@adt/pipeline"
-import { aiEditSection } from "../services/page-edit-service.js"
+import { aiEditSection, reRenderPages } from "../services/page-edit-service.js"
+import { writeSkippedPageIds } from "../services/page-skips.js"
 
 vi.mock("../services/page-edit-service.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../services/page-edit-service.js")>()
-  return { ...actual, aiEditSection: vi.fn(actual.aiEditSection) }
+  return { ...actual, aiEditSection: vi.fn(actual.aiEditSection), reRenderPages: vi.fn(actual.reRenderPages) }
 })
 
 describe("Page routes", () => {
@@ -2415,6 +2416,82 @@ describe("Page routes", () => {
       }
     })
 
+    it("AC-24: preserves a legacy image id ending _audio across a cross-page merge", async () => {
+      seedBothPages()
+      const storage = createBookStorage(label, tmpDir)
+      try {
+        const row = storage.getLatestNodeData("page-sectioning", `${label}_p1`)!
+        const data = row.data as { sections: Array<{ nodes: Array<Record<string, unknown>> }> }
+        data.sections[0].nodes.push({
+          nodeId: `${label}_p1_im999_audio`,
+          isPruned: false,
+          role: "image",
+          text: "",
+        })
+        storage.putNodeData("page-sectioning", `${label}_p1`, data)
+      } finally {
+        storage.close()
+      }
+
+      const res = await requestPageEdit(
+        `/api/books/${label}/pages/${label}_p1/sections/0/merge-cross-page?direction=next`,
+        { method: "POST" }
+      )
+      expect(res.status).toBe(200)
+    })
+
+    it("AC-24: preserves an extracted legacy image id ending _audio on a page save", async () => {
+      seedBothPages()
+      const targetId = `${label}_p1_im999_audio`
+      const seed = createBookStorage(label, tmpDir)
+      try {
+        seed.putExtractedPage({
+          pageId: `${label}_p1`,
+          pageNumber: 1,
+          text: "Page one",
+          pageImage: {
+            imageId: `${label}_p1_page`,
+            buffer: Buffer.from("page"),
+            format: "png",
+            hash: "page",
+            width: 1,
+            height: 1,
+          },
+          images: [
+            {
+              imageId: targetId,
+              buffer: Buffer.from("image"),
+              format: "png",
+              hash: "image",
+              width: 1,
+              height: 1,
+            },
+          ],
+        })
+      } finally {
+        seed.close()
+      }
+
+      const storage = createBookStorage(label, tmpDir)
+      let data: { sections: Array<{ nodes: Array<Record<string, unknown>> }> }
+      try {
+        data = storage.getLatestNodeData("page-sectioning", `${label}_p1`)!.data as typeof data
+        data.sections[0].nodes.push({ nodeId: targetId, isPruned: false, role: "image", text: "" })
+      } finally {
+        storage.close()
+      }
+
+      const res = await requestPageEdit(
+        `/api/books/${label}/pages/${label}_p1/sectioning`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        }
+      )
+      expect(res.status).toBe(200)
+    })
+
     it("cannot claim the Storyboard is complete while both renderings are empty", async () => {
       seedBothPages()
       const storage = createBookStorage(label, tmpDir)
@@ -2622,6 +2699,58 @@ describe("Page routes", () => {
         expect(verify.getStepRuns()).toContainEqual(
           expect.objectContaining({ step: "web-rendering", status: "running" })
         )
+      } finally {
+        verify.close()
+      }
+    })
+
+    // The batch completes the whole step for a few pages. It must not wipe the
+    // warning for pages that are still skipped (AC-30).
+    it("AC-30: completes the Storyboard step still naming the saved skipped pages", async () => {
+      const storage = createBookStorage(label, tmpDir)
+      try {
+        writeSkippedPageIds(storage, [`${label}_p2`, "gone_p9"])
+      } finally {
+        storage.close()
+      }
+      vi.mocked(reRenderPages).mockResolvedValueOnce([{ version: 2, rendering: { sections: [] } }])
+
+      const res = await requestPageEdit(`/api/books/${label}/pages/re-render`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-OpenAI-Key": "sk-test" },
+        body: JSON.stringify({ pageIds: [`${label}_p1`] }),
+      })
+
+      expect(res.status).toBe(200)
+      const verify = createBookStorage(label, tmpDir)
+      try {
+        expect(verify.getStepRuns()).toContainEqual(expect.objectContaining({
+          step: "web-rendering",
+          status: "done",
+          message: `Completed with 1 page(s) skipped: ${label}_p2.`,
+          warnings: [{ kind: "pages-skipped", count: 1, pageIds: [`${label}_p2`] }],
+          warningSource: "recorded",
+        }))
+      } finally {
+        verify.close()
+      }
+    })
+
+    it("completes the Storyboard step without a warning when no page is skipped", async () => {
+      vi.mocked(reRenderPages).mockResolvedValueOnce([{ version: 2, rendering: { sections: [] } }])
+
+      const res = await requestPageEdit(`/api/books/${label}/pages/re-render`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-OpenAI-Key": "sk-test" },
+        body: JSON.stringify({ pageIds: [`${label}_p1`] }),
+      })
+
+      expect(res.status).toBe(200)
+      const verify = createBookStorage(label, tmpDir)
+      try {
+        const run = verify.getStepRuns().find((row) => row.step === "web-rendering")
+        expect(run).toEqual(expect.objectContaining({ status: "done", message: null, warningSource: "recorded" }))
+        expect(run?.warnings ?? []).toEqual([])
       } finally {
         verify.close()
       }

@@ -1,7 +1,8 @@
 import type { IdentityHistoryRecord } from "@adt/types"
 import type { ExtractedPage } from "@adt/pdf"
 import type { LlmLogEntry } from "@adt/llm"
-import type { OutputInputEvidence, RenderMethodValue } from "@adt/types"
+import type { ExtractRerunDiscards, OutputInputEvidence, RenderMethodValue, StepWarning, StepWarningSource, StepWarningView } from "@adt/types"
+import type { ExtractOnlyInspection } from "./extract-only.js"
 
 export interface PageData {
   pageId: string
@@ -74,11 +75,43 @@ export interface SignLanguageVideoData {
   createdAt: string
 }
 
+export interface StepRunRow {
+  step: string
+  status: string
+  error: string | null
+  message: string | null
+  /** A done step's warnings (SPEC-0021, §Step warnings); null when it has none or is not done. */
+  warnings: StepWarningView[] | null
+  /** `recorded` by this app, a `legacy` completion by an older one, or `mixed` (an assembled book with legacy parts); null when the step is not done. */
+  warningSource: StepWarningSource | null
+  /** For a `mixed` step of an assembled book, the number of parts an older app completed; null otherwise. */
+  legacyParts: number | null
+}
+
 export interface Storage {
   /** Canonical book-owned asset root, available on real filesystem storage. */
   readonly bookDir?: string
   /** Existing durable book identity; reads never create a new identity. */
   getBookIdentity?(): string | null
+  /** SPEC-0003 RAC-20: read-only, fail-closed check that the book holds only
+   * Extract output and pre-Extract configuration. Never throws for a finding. */
+  inspectExtractOnly?(): ExtractOnlyInspection
+  /** SPEC-0003 RAC-24: a digest of the content a retry or replace discards.
+   * It changes with any version of an Extract node, any image row and the
+   * extraction record, and with nothing a reset keeps. Read-only. */
+  readExtractContentToken?(): string
+  /** SPEC-0003 RAC-22/23, reset step 4: delete what Extract produced. One
+   * transaction removes the Extract-owned node versions, every page and image
+   * row and the Extract steps' run records; the files in `images/` and
+   * `.debug-images/` are deleted after it commits. Fonts, typography, the LLM
+   * log and every file outside those two folders are kept. The caller holds the
+   * writer lease and has already marked the extraction record as failed. */
+  resetExtractData?(): void
+  /** Reset step 5: the first thing a completed reset should not have left
+   * behind (a table, node or file name, never book content), or null. */
+  findExtractResetLeftover?(): string | null
+  /** RAC-24: how much a replace would discard, by cheap counts. */
+  countExtractDiscards?(): ExtractRerunDiscards
   /** Run all storage operations in one SQLite transaction. Nested calls join
    *  the outer transaction. Any thrown error rolls the whole operation back. */
   transaction<T>(operation: () => T): T
@@ -150,9 +183,10 @@ export interface Storage {
 
   /** Mark a pipeline step as started (running). */
   markStepStarted(step: string): void
-  /** Mark a pipeline step as completed successfully. Optionally persist a
-   *  completion message (e.g. "Completed — 2 page(s) skipped"). */
-  markStepCompleted(step: string, message?: string): void
+  /** Mark a pipeline step as completed. `message` is its English note (NULL
+   *  when omitted); `warnings` are persisted typed in an envelope stamped with
+   *  this completion, empty when clean (SPEC-0021, §Step warnings). */
+  markStepCompleted(step: string, message?: string, warnings?: StepWarning[]): void
   /** Mark a pipeline step as skipped. */
   markStepSkipped(step: string, message?: string): void
   /** Record a step error. Can be called multiple times (last error wins). */
@@ -160,7 +194,7 @@ export interface Storage {
   /** Update the progress message for a running step (e.g., "5/120"). */
   updateStepMessage(step: string, message: string): void
   /** Get all step run records. */
-  getStepRuns(): Array<{ step: string; status: string; error: string | null; message: string | null }>
+  getStepRuns(): StepRunRow[]
   /** Clear step run records for specific steps (used when clearing downstream data). */
   clearStepRuns(steps: string[]): void
   /** Delete step run records still marked 'running'. Used when a run is

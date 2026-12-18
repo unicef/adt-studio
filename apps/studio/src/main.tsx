@@ -13,6 +13,7 @@ import { messages as ptBRMessages } from "./locales/pt-BR.po"
 import { messages as esMessages } from "./locales/es.po"
 import { messages as frMessages } from "./locales/fr.po"
 import { messages as sqMessages } from "./locales/sq.po"
+import { messages as ukMessages } from "./locales/uk.po"
 import { getReleaseChannel } from "@/components/updates/release-banner-utils"
 import { initTheme } from "@/lib/theme"
 import { routeTree } from "./routeTree.gen"
@@ -36,7 +37,7 @@ function detectLocale(): AppLocale {
   return getStoredLocale() ?? detectOsLocale() ?? "en"
 }
 
-i18n.load({ en: enMessages, "pt-BR": ptBRMessages, es: esMessages, fr: frMessages, sq: sqMessages })
+i18n.load({ en: enMessages, "pt-BR": ptBRMessages, es: esMessages, fr: frMessages, sq: sqMessages, uk: ukMessages })
 // activateLocale also sets <html lang> so screen readers use the correct voice.
 activateLocale(detectLocale())
 
@@ -92,19 +93,31 @@ function PreviewSettingsListener(): null {
 // Apply the user's stored theme and follow the OS while set to "system".
 initTheme()
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <I18nProvider i18n={i18n}>
-      <QueryClientProvider client={queryClient}>
-        <TooltipProvider delayDuration={300}>
-          <PreviewSettingsListener />
-          <LiveRegionAnnouncer>
-            <CloseGuardProvider>
-              <RouterProvider router={router} />
-            </CloseGuardProvider>
-          </LiveRegionAnnouncer>
-        </TooltipProvider>
-      </QueryClientProvider>
-    </I18nProvider>
-  </StrictMode>,
-)
+// Dev server: a change that reaches this file (a .po catalog, a module without its own hot-update
+// boundary) runs it again, and a second createRoot on the same element freezes the tab. The second
+// run reloads the page instead.
+const hot = import.meta.hot
+if (hot?.data.mounted) window.location.reload()
+else {
+  if (hot) hot.data.mounted = true
+  mount()
+}
+
+function mount() {
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <I18nProvider i18n={i18n}>
+        <QueryClientProvider client={queryClient}>
+          <TooltipProvider delayDuration={300}>
+            <PreviewSettingsListener />
+            <LiveRegionAnnouncer>
+              <CloseGuardProvider>
+                <RouterProvider router={router} />
+              </CloseGuardProvider>
+            </LiveRegionAnnouncer>
+          </TooltipProvider>
+        </QueryClientProvider>
+      </I18nProvider>
+    </StrictMode>,
+  )
+}
