@@ -22,6 +22,7 @@ import { createElementAudioRoutes } from "./routes/element-audio.js"
 import { createEasyReadRoutes } from "./routes/easy-read.js"
 import { createBookSummaryRoutes } from "./routes/book-summary.js"
 import { createBookOutlineRoutes } from "./routes/book-outline.js"
+import { createSourceAssessmentRoutes } from "./routes/source-assessment.js"
 import { createFontRoutes } from "./routes/fonts.js"
 import { createTypographyRoutes } from "./routes/typography.js"
 import { createTTSRoutes } from "./routes/tts.js"
@@ -131,6 +132,7 @@ app.route("/api", createOutputRoutes(booksDir, promptsDir, configPath))
 app.route("/api", createEasyReadRoutes(booksDir, promptsDir, configPath))
 app.route("/api", createBookSummaryRoutes(booksDir, promptsDir, configPath, taskService))
 app.route("/api", createBookOutlineRoutes(booksDir))
+app.route("/api", createSourceAssessmentRoutes(booksDir))
 app.route("/api", createFontRoutes(booksDir, promptsDir, configPath, taskService))
 app.route("/api", createTypographyRoutes(booksDir))
 app.route("/api", createEditableActivitiesRoutes(booksDir, promptsDir, configPath))

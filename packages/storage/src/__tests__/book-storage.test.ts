@@ -926,3 +926,58 @@ it("releases failed read snapshots and joins an outer transaction without commit
     expect(storage.getAllNodeVersions("metadata", "book")).toHaveLength(1)
   } finally { storage.close() }
 })
+
+describe("whole-book reads", () => {
+  it("getImagesBySource returns the rows of the given sources for every page, as getPageImages reads them", () => {
+    const { storage, paths } = createTempStorage()
+    storage.putExtractedPage(makePage(2))
+    storage.putExtractedPage(makePage(1))
+    storage.putCroppedImage({ imageId: "pg001_im001", pageId: "pg001", version: 1, buffer: fakePng(10, 10), width: 10, height: 10 })
+    const db = openBookDb(paths.dbPath)
+    try {
+      db.run("UPDATE images SET render_method = 'raster', bounds_x = 1, bounds_y = 2, bounds_w = 3, bounds_h = 4 WHERE image_id = 'pg002_im001'")
+    } finally { db.close() }
+
+    const extraction = storage.getImagesBySource(["page", "extract"])
+    // Ordered by page id, then image id; the crop is left out.
+    expect(extraction.map((image) => [image.pageId, image.imageId])).toEqual([
+      ["pg001", "pg001_im001"], ["pg001", "pg001_page"], ["pg002", "pg002_im001"], ["pg002", "pg002_page"],
+    ])
+    for (const pageId of ["pg001", "pg002"]) {
+      expect(extraction.filter((image) => image.pageId === pageId).map(({ pageId: _pageId, ...image }) => image))
+        .toEqual(storage.getPageImages(pageId, true).filter((image) => image.storedAsset?.source !== "crop"))
+    }
+    expect(extraction[2]).toMatchObject({ renderMethod: "raster", bounds: { x: 1, y: 2, width: 3, height: 4 }, storedAsset: { source: "extract", hash: "hash_im001_2" } })
+
+    expect(storage.getImagesBySource(["crop"]).map((image) => image.imageId)).toEqual(["pg001_im001_crop_v1"])
+    expect(storage.getImagesBySource([])).toEqual([])
+    storage.close()
+  })
+
+  it("getCurrentNodeTexts returns the stored text of each item's current version, unparsed", () => {
+    const { storage, paths } = createTempStorage()
+    expect(storage.getCurrentNodeTexts("positioned-text").size).toBe(0)
+
+    storage.putNodeData("positioned-text", "pg001", { b: 1, a: [2] })
+    storage.putNodeData("positioned-text", "pg002", { v: 1 })
+    storage.putNodeData("positioned-text", "pg002", { v: 2 })
+    storage.putNodeData("positioned-text", "pg003", null)
+    storage.putNodeData("extraction-debug", "pg001", { other: true })
+
+    // The text as stored, key order included; a stored JSON null is a value.
+    expect([...storage.getCurrentNodeTexts("positioned-text")]).toEqual([
+      ["pg001", "{\"b\":1,\"a\":[2]}"], ["pg002", "{\"v\":2}"], ["pg003", "null"],
+    ])
+
+    // The same version getLatestNodeData reads: a rollback, and no entry for an invalidated version.
+    storage.setCurrentNodeVersion("positioned-text", "pg002", 1)
+    const db = openBookDb(paths.dbPath)
+    try {
+      db.run("UPDATE node_data SET data = NULL WHERE node = 'positioned-text' AND item_id = 'pg001'")
+    } finally { db.close() }
+    expect([...storage.getCurrentNodeTexts("positioned-text")]).toEqual([["pg002", "{\"v\":1}"], ["pg003", "null"]])
+    expect(storage.getLatestNodeData("positioned-text", "pg001")).toBeNull()
+    expect(storage.getLatestNodeData("positioned-text", "pg002")?.data).toEqual({ v: 1 })
+    storage.close()
+  })
+})

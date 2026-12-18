@@ -9,7 +9,7 @@ import type { LlmLogEntry } from "@adt/llm"
 import { TranslatedImageAsset, imageFileExtension, parseBookLabel, CATALOG_OUTPUT_NODES, ELEMENT_AUDIO_NODE, STAGE_OUTPUT_NODES, PIPELINE, EXTRACT_OWNED_NODES, type StepWarning } from "@adt/types"
 import type { Storage, PageData, ImageData, NodeDataRow, CroppedImageInput, SegmentedImageInput, SignLanguageVideoData, TranslatedImageInput, StepRunRow } from "./storage.js"
 import { assertRecoveryCopyReady, openBookDb } from "./db.js"
-import { readCurrentNodeRow } from "./node-current.js"
+import { readCurrentNodeRow, readCurrentNodeRows } from "./node-current.js"
 import { historyBookId, insertNodeVersion, checkpointBeforeRetirement, readIdentityHistory, readIdentityHistoryIds } from "./history-evidence.js"
 import { parseHistoricalPayload } from "./history-integrity.js"
 import { assertHistoryEvidence } from "./history-schema.js"
@@ -264,35 +264,18 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
 
     getPageImages(pageId: string, includeStoredAsset = false): ImageData[] {
       const rows = db.all(
-        "SELECT image_id, width, height, path, hash, source, render_method, bounds_x, bounds_y, bounds_w, bounds_h FROM images WHERE page_id = ? ORDER BY image_id",
+        `SELECT ${IMAGE_ROW_COLUMNS} FROM images WHERE page_id = ? ORDER BY image_id`,
         [pageId]
-      ) as Array<{
-        image_id: string
-        path: string
-        hash: string
-        source: string
-        width: number
-        height: number
-        render_method: string | null
-        bounds_x: number | null
-        bounds_y: number | null
-        bounds_w: number | null
-        bounds_h: number | null
-      }>
-      return rows.map((r) => {
-        const image: ImageData = {
-          imageId: r.image_id,
-          ...(includeStoredAsset && { storedAsset: { relativePath: r.path, hash: r.hash, source: r.source } }),
-          width: r.width,
-          height: r.height,
-          renderMethod: r.render_method as ImageData["renderMethod"],
-        }
-        if (r.hash) image.hash = r.hash
-        if (r.bounds_x !== null && r.bounds_y !== null && r.bounds_w !== null && r.bounds_h !== null) {
-          image.bounds = { x: r.bounds_x, y: r.bounds_y, width: r.bounds_w, height: r.bounds_h }
-        }
-        return image
-      })
+      ) as ImageRow[]
+      return rows.map((row) => imageFromRow(row, includeStoredAsset))
+    },
+
+    getImagesBySource(sources: readonly string[]): Array<ImageData & { pageId: string }> {
+      const rows = db.all(
+        `SELECT page_id, ${IMAGE_ROW_COLUMNS} FROM images WHERE source IN (${sources.map(() => "?").join(", ")}) ORDER BY page_id, image_id`,
+        [...sources]
+      ) as Array<ImageRow & { page_id: string }>
+      return rows.map((row) => ({ pageId: row.page_id, ...imageFromRow(row, true) }))
     },
 
     putCroppedImage(input: CroppedImageInput): void {
@@ -599,6 +582,15 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
       }
     },
 
+    getCurrentNodeTexts(node: string): Map<string, string> {
+      const texts = new Map<string, string>()
+      // Absent output as in readCurrentNodeRow: SQL NULL is an invalidation marker, and so is a quiz's JSON null.
+      for (const row of readCurrentNodeRows(db, node)) {
+        if (row.data !== null && !(node === "quiz-generation" && row.data === "null")) texts.set(row.item_id, row.data)
+      }
+      return texts
+    },
+
     getAllNodeVersions(node: string, itemId: string): NodeDataRow[] {
       const rows = db.all(
         "SELECT version, data FROM node_data WHERE node = ? AND item_id = ? ORDER BY version",
@@ -723,6 +715,37 @@ export function createBookStorage(label: string, booksRoot: string): Storage {
   }
   storageDirectories.set(storage, paths.bookDir)
   return storage
+}
+
+const IMAGE_ROW_COLUMNS = "image_id, width, height, path, hash, source, render_method, bounds_x, bounds_y, bounds_w, bounds_h"
+
+type ImageRow = {
+  image_id: string
+  path: string
+  hash: string
+  source: string
+  width: number
+  height: number
+  render_method: string | null
+  bounds_x: number | null
+  bounds_y: number | null
+  bounds_w: number | null
+  bounds_h: number | null
+}
+
+function imageFromRow(r: ImageRow, includeStoredAsset: boolean): ImageData {
+  const image: ImageData = {
+    imageId: r.image_id,
+    ...(includeStoredAsset && { storedAsset: { relativePath: r.path, hash: r.hash, source: r.source } }),
+    width: r.width,
+    height: r.height,
+    renderMethod: r.render_method as ImageData["renderMethod"],
+  }
+  if (r.hash) image.hash = r.hash
+  if (r.bounds_x !== null && r.bounds_y !== null && r.bounds_w !== null && r.bounds_h !== null) {
+    image.bounds = { x: r.bounds_x, y: r.bounds_y, width: r.bounds_w, height: r.bounds_h }
+  }
+  return image
 }
 
 function clearImageFiles(imagesDir: string, keep?: (file: string) => boolean): void {

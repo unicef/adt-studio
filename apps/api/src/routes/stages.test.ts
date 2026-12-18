@@ -7,6 +7,7 @@ import { createBookStorage } from "@adt/storage"
 import type { Storage } from "@adt/storage"
 import { formatSectionId, parseVoiceSlotEntryId } from "@adt/types"
 import { retireSectionIdsForClearedSectioning, makeBeforeRun } from "./stages.js"
+import { writeAssessment } from "../services/__tests__/source-assessment-fixtures.js"
 
 /** Explicit source retirement retains uploads. Ordinary Sectioning preparation
  * now preserves the selected source and reconciles stable IDs at publication. */
@@ -386,6 +387,21 @@ describe("retireSectionIdsForClearedSectioning", () => {
     expect(withStorage((storage) => storage.getNodeVersionFingerprint())).toEqual(before)
     expect(assessments()).toEqual(versions)
     expect(audioExists("en", `${textId}.mp3`)).toBe(true)
+  })
+
+  it("AC-16: poor readiness never disables run or export", () => {
+    // The book's only page has no usable text layer, so its assessment is graded poor.
+    const { assessment } = withStorage((storage) => writeAssessment(storage))
+    expect(assessment.summary).toMatchObject({ readiness: "poor", counts: { critical: 1 } })
+    const assessments = () => withStorage((storage) => storage.getAllNodeVersions("source-assessment", "book"))
+    const versions = assessments()
+
+    // Sectioning alone, Sectioning through to the export, and the export alone are all prepared.
+    for (const [from, to] of [["sectioning", "sectioning"], ["sectioning", "package"], ["package", "package"]] as const) {
+      expect(makeBeforeRun(label, from, to, tmpDir)).not.toThrow()
+    }
+    // Preparing a run reads nothing from the assessment and writes nothing to it.
+    expect(assessments()).toEqual(versions)
   })
 
   it("preserves unrelated step records inside an exact catalog review range", () => {
