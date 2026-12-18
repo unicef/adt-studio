@@ -3373,7 +3373,7 @@ export function createPageRoutes(
     const isPng = buffer.length >= 8 && buffer.subarray(0, 8).equals(PNG_SIGNATURE)
     const isJpeg = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
     if (!isPng && !isJpeg) {
-      throw new HTTPException(400, { message: "Unsupported image type: upload a PNG or JPEG" })
+      return c.json({ code: "IMAGE_TYPE_UNSUPPORTED", error: "IMAGE_TYPE_UNSUPPORTED: Unsupported image type: upload a PNG or JPEG" }, 400)
     }
     // Read the dimensions before writing anything: a signature-only PNG or JPEG
     // would otherwise be stored with width and height 0.
@@ -3395,7 +3395,7 @@ export function createPageRoutes(
       }
     }
     if (width <= 0 || height <= 0) {
-      throw new HTTPException(400, { message: "Invalid image: cannot read image dimensions" })
+      return c.json({ code: "IMAGE_DIMENSIONS_UNREADABLE", error: "IMAGE_DIMENSIONS_UNREADABLE: Invalid image: cannot read image dimensions" }, 400)
     }
 
     const hash = crypto.createHash("sha256").update(buffer).digest("hex").slice(0, 16)
