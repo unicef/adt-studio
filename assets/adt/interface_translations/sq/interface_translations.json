@@ -68,6 +68,7 @@
     "sorting-results": "Keni ${correctCount} përgjigje të sakta dhe ${incorrectCount} përgjigje të pasakta. Provo përsëri?",
     "state-label": "Fshih automatikisht menytë",
     "submit-text": "Dërgo",
+    "activity-scroll-to-actions": "Shko te kontrollet e aktivitetit",
     "success-try-next-activity": "Punë e shkëlqyer! Provo aktivitetin e ardhshëm!",
     "syllable-label": "Rrokjet",
     "text-read-aloud-speed": "Shpejtësia",

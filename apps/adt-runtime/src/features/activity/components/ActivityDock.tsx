@@ -10,6 +10,8 @@ import {
 } from "@/features/activity/state/activity.atoms";
 import { useDockContext } from "@/features/dock/context/dock-context";
 import { embedModeAtom } from "@/shared/state/ui.atoms";
+import { useIsMobile } from "@/shared/hooks/use-is-mobile";
+import { InlineActivityActions } from "./InlineActivityActions";
 
 export function ActivityDock() {
   const { t } = useTranslation();
@@ -18,6 +20,7 @@ export function ActivityDock() {
   const embed = useAtomValue(embedModeAtom);
   const submitState = useAtomValue(submitStateAtom);
   const submitVisible = useAtomValue(submitVisibleAtom);
+  const isMobile = useIsMobile();
   // In embed mode the BottomDock is hidden, so sit flush near the edge
   // instead of leaving room above the (absent) reader dock.
   const topClassname = embed ? "top-3" : isCompact ? "top-21" : "top-18";
@@ -27,13 +30,13 @@ export function ActivityDock() {
     activityMode && submitVisible && !(embed && submitState === "next");
 
   useEffect(() => {
-    if (embed || !showPill) return;
+    if (embed || isMobile || !showPill) return;
     document.body.setAttribute("data-activity-dock", isTop ? "top" : "bottom");
     return () => document.body.removeAttribute("data-activity-dock");
-  }, [embed, showPill, isTop]);
+  }, [embed, isMobile, showPill, isTop]);
 
   if (!showPill) return null;
-
+  if (isMobile) return <InlineActivityActions />;
 
   return (
     <div
