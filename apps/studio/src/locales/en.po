@@ -708,8 +708,8 @@ msgstr "{imageCount, plural, one {# image will be translated} other {# images wi
 msgid "{imageCount} images"
 msgstr "{imageCount} images"
 
-msgid "{images, plural, one {# image on this page is partly covered by other content (up to {covered} of it). The extracted image also shows the covered part.} other {# images on this page are partly covered by other content (up to {covered} of one image). The extracted images also show the covered parts.}}"
-msgstr "{images, plural, one {# image on this page is partly covered by other content (up to {covered} of it). The extracted image also shows the covered part.} other {# images on this page are partly covered by other content (up to {covered} of one image). The extracted images also show the covered parts.}}"
+msgid "{images, plural, one {# image on this page may be partly covered by other content (up to {covered} of it). If so, the extracted image also shows the covered part.} other {# images on this page may be partly covered by other content (up to {covered} of one image). If so, the extracted images also show the covered parts.}}"
+msgstr "{images, plural, one {# image on this page may be partly covered by other content (up to {covered} of it). If so, the extracted image also shows the covered part.} other {# images on this page may be partly covered by other content (up to {covered} of one image). If so, the extracted images also show the covered parts.}}"
 
 msgid "{images, plural, one {# image that lies under a drawn figure on this page is not part of the figure, so the figure may show a gap.} other {# images that lie under drawn figures on this page are not part of the figures, so the figures may show gaps.}}"
 msgstr "{images, plural, one {# image that lies under a drawn figure on this page is not part of the figure, so the figure may show a gap.} other {# images that lie under drawn figures on this page are not part of the figures, so the figures may show gaps.}}"
@@ -9602,8 +9602,8 @@ msgstr "On these pages a page of words faces a page of picture, as one opening. 
 msgid "On these pages a picture carries on over the fold onto the facing page. Joined, each pair becomes one wide screen and the picture stays whole; on its own, each half would be a separate screen."
 msgstr "On these pages a picture carries on over the fold onto the facing page. Joined, each pair becomes one wide screen and the picture stays whole; on its own, each half would be a separate screen."
 
-msgid "On these pages images are partly covered by other content. The extracted images also show the covered parts."
-msgstr "On these pages images are partly covered by other content. The extracted images also show the covered parts."
+msgid "On these pages images may be partly covered by other content. If so, the extracted images also show the covered parts."
+msgstr "On these pages images may be partly covered by other content. If so, the extracted images also show the covered parts."
 
 msgid "On these pages images or figures could not be extracted and are missing."
 msgstr "On these pages images or figures could not be extracted and are missing."

@@ -499,7 +499,10 @@ export const SourceAssessment = z.object({
     readiness: SourceReadiness,
     pageCount: z.number().int(), pagesWithText: z.number().int(), pagesWithFindings: z.number().int(),
     counts: z.object({ info: z.number().int(), warning: z.number().int(), critical: z.number().int() }),
-    textProfile: z.enum(["image-only", "weak", "text-rich"]),   // ≥ 0.8 / ≥ 0.3 empty, as in extract-report
+    // ≥ 0.8 / ≥ 0.3 empty: the thresholds of extract-report, on visible characters. Invisible
+    // glyphs are subtracted only where the extractor recorded `signals`; without them every
+    // character counts, and that does not mean the text was verified as visible.
+    textProfile: z.enum(["image-only", "weak", "text-rich"]),
     // Kinds that could not be fully evaluated, never read as "no findings": a pass that hit
     // its work budget (`reason: "budget"`, §Work budget), or kinds whose input is missing
     // (`reason: "no-signals"`): signal-fed kinds on pages whose `signals` are null, and
@@ -1616,6 +1619,14 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
 - [ ] AC-2: `text-layer-empty` grades the corpus as: qa784 critical with
   `textProfile: image-only` (100/100 empty); cuaderno4 critical (31/38); Uruguay_Ceibal
   info (5/25); `prac_math_vol2` no finding.
+  - Open for Uruguay_Ceibal: the source PDF behind 5/25 is not identified, and the expected
+    count stays 5/25 until it is compared. The local copy
+    (`Uruguay_Ceibal_1930-el-viaje.pdf`, 224 pages, 9,944,614 bytes, SHA-256
+    `e2dab073d9f9da8a56d984a1f62a4c2cd4f35bd55c6255e03a0e2fb7b1c3efbe`), extracted for pages
+    1 to 25 with figure extraction and segmentation off, on book schema 14 and without
+    `signals`, gives 8/25 (`warning`): pages 1, 2, 3, 5, 8, 12, 16 and 18. Pages 1, 3 and 5
+    hold 19 non-whitespace characters each, one under `MIN_TEXT_LAYER_CHARS`; the other five
+    hold 0 to 2.
 - [ ] AC-3: `raster-overlay-split` is reported on ≥ 25 cuaderno4 pages with evidence
   `[body, overlay]`, severity `warning` and recommendation `{ setting:
   figure_extraction_mode, value: auto }` under `figure_extraction_mode: off`; under `auto` a
@@ -1629,8 +1640,16 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   ≥ 85 % of the page, `info` below that, absent at 0 (synthetic bounds; the #901 image-only
   PNLD book when available).
 - [ ] AC-6: `duplicate-images` is reported with `params.duplicates` and `params.extracted`
-  when ≥ 10 % of extracted images share a hash across pages (qa784: 288 / 1,049) and is absent
+  when ≥ 10 % of extracted images share a hash across pages (qa784: 219 / 1,049) and is absent
   below 10 %.
+  - The 219 is this rule's count (decision 26). `extract-report` counts 288 copies in the
+    same book (§Evidence): 268 across pages and 20 repeats within a page, with no minimum
+    number of pages and with figure images included. Measured on `qa784.pdf` (30,492,774
+    bytes, SHA-256 `590c00db1b7584bf2df054b0789c1e91320ebd8603af6ab8ce79c207ca8d209b`),
+    pages 1 to 100, extracted with figure extraction `all` and segmentation on, on book
+    schema 14 and without `signals`; assessed with `pnpm pipeline assess-source` and read with
+    `pnpm pipeline extract-report --json`. The figure fixes the example's wording; it does
+    not tick this criterion.
 - [x] AC-7: `page-geometry` is `warning` when any page deviates > 2 % from the modal size,
   mixes orientation or has `/Rotate ≠ 0` (two-size fixture), and `info` when only
   `CropBox ≠ MediaBox` or `TrimBox ≠ CropBox` (a bleed fixture with a TrimBox 9 pt inside the
