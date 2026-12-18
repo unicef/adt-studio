@@ -708,8 +708,8 @@ msgstr "{imageCount, plural, one {# imagem será traduzida} other {# imagens ser
 msgid "{imageCount} images"
 msgstr "{imageCount} imagens"
 
-msgid "{images, plural, one {# image on this page is partly covered by other content (up to {covered} of it). The extracted image also shows the covered part.} other {# images on this page are partly covered by other content (up to {covered} of one image). The extracted images also show the covered parts.}}"
-msgstr "{images, plural, one {# imagem desta página está parcialmente coberta por outro conteúdo (até {covered}). A imagem extraída também mostra a parte coberta.} other {# imagens desta página estão parcialmente cobertas por outro conteúdo (até {covered} de uma imagem). As imagens extraídas também mostram as partes cobertas.}}"
+msgid "{images, plural, one {# image on this page may be partly covered by other content (up to {covered} of it). If so, the extracted image also shows the covered part.} other {# images on this page may be partly covered by other content (up to {covered} of one image). If so, the extracted images also show the covered parts.}}"
+msgstr "{images, plural, one {# imagem desta página pode estar parcialmente coberta por outro conteúdo (até {covered}). Nesse caso, a imagem extraída também mostra a parte coberta.} other {# imagens desta página podem estar parcialmente cobertas por outro conteúdo (até {covered} de uma imagem). Nesse caso, as imagens extraídas também mostram as partes cobertas.}}"
 
 msgid "{images, plural, one {# image that lies under a drawn figure on this page is not part of the figure, so the figure may show a gap.} other {# images that lie under drawn figures on this page are not part of the figures, so the figures may show gaps.}}"
 msgstr "{images, plural, one {# imagem que fica sob uma figura desenhada nesta página não faz parte da figura, por isso a figura pode mostrar uma lacuna.} other {# imagens que ficam sob figuras desenhadas nesta página não fazem parte das figuras, por isso as figuras podem mostrar lacunas.}}"

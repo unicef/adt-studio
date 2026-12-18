@@ -168,8 +168,8 @@ export const SOURCE_FINDING_MESSAGES: Record<SourceFindingKind, SourceFindingMes
       const covered = percent(count(params.coveredRatio), i18n)
       return i18n._(msg({
         message: plural(images, {
-          one: `# image on this page is partly covered by other content (up to ${covered} of it). The extracted image also shows the covered part.`,
-          other: `# images on this page are partly covered by other content (up to ${covered} of one image). The extracted images also show the covered parts.`,
+          one: `# image on this page may be partly covered by other content (up to ${covered} of it). If so, the extracted image also shows the covered part.`,
+          other: `# images on this page may be partly covered by other content (up to ${covered} of one image). If so, the extracted images also show the covered parts.`,
         }),
       }))
     },

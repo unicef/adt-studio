@@ -708,8 +708,8 @@ msgstr "{imageCount, plural, one {# imagen será traducida} other {# imágenes s
 msgid "{imageCount} images"
 msgstr "{imageCount} imágenes"
 
-msgid "{images, plural, one {# image on this page is partly covered by other content (up to {covered} of it). The extracted image also shows the covered part.} other {# images on this page are partly covered by other content (up to {covered} of one image). The extracted images also show the covered parts.}}"
-msgstr "{images, plural, one {# imagen de esta página está parcialmente cubierta por otro contenido (hasta un {covered}). La imagen extraída muestra también la parte cubierta.} other {# imágenes de esta página están parcialmente cubiertas por otro contenido (hasta un {covered} de una imagen). Las imágenes extraídas muestran también las partes cubiertas.}}"
+msgid "{images, plural, one {# image on this page may be partly covered by other content (up to {covered} of it). If so, the extracted image also shows the covered part.} other {# images on this page may be partly covered by other content (up to {covered} of one image). If so, the extracted images also show the covered parts.}}"
+msgstr "{images, plural, one {# imagen de esta página puede estar parcialmente cubierta por otro contenido (hasta un {covered}). Si es así, la imagen extraída muestra también la parte cubierta.} other {# imágenes de esta página pueden estar parcialmente cubiertas por otro contenido (hasta un {covered} de una imagen). Si es así, las imágenes extraídas muestran también las partes cubiertas.}}"
 
 msgid "{images, plural, one {# image that lies under a drawn figure on this page is not part of the figure, so the figure may show a gap.} other {# images that lie under drawn figures on this page are not part of the figures, so the figures may show gaps.}}"
 msgstr "{images, plural, one {# imagen situada bajo una figura dibujada en esta página no forma parte de la figura, por lo que la figura puede mostrar un hueco.} other {# imágenes situadas bajo figuras dibujadas en esta página no forman parte de las figuras, por lo que las figuras pueden mostrar huecos.}}"
