@@ -38,6 +38,7 @@ import type { LlmLogEntry, AdaptiveRateLimiter } from "@adt/llm"
 import {
   extractPDF,
   reextractPDF,
+  assessmentSettingsFromConfig,
   figureExtractionFlags,
   resolveFigureExtractionMode,
   resolveFontsCacheDir,
@@ -1205,6 +1206,7 @@ async function runPdfExtraction(
       removeWatermarks: config.remove_watermarks === true,
       fixedLayout: isFixedLayoutBook(config),
       fontsCacheDir: resolveFontsCacheDir(booksDir),
+      assessmentSettings: assessmentSettingsFromConfig(config),
     },
     storage,
     progress
