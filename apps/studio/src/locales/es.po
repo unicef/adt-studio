@@ -10361,9 +10361,6 @@ msgstr "Datos de la parte, PDF y ajustes encontrados"
 msgid "Part of {0}"
 msgstr "Parte de {0}"
 
-msgid "Partly covered image"
-msgstr "Imagen parcialmente cubierta"
-
 msgid "Partly included"
 msgstr "Incluido en parte"
 
@@ -10687,6 +10684,9 @@ msgstr "posición esquina colocación de notificación"
 
 msgid "Possible two-page spreads"
 msgstr "Posibles dobles páginas"
+
+msgid "Possibly partly covered image"
+msgstr "Imagen posiblemente cubierta en parte"
 
 #. placeholder {0}: b.pr
 msgid "PR #{0}"

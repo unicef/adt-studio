@@ -10362,9 +10362,6 @@ msgstr "Знайдено відомості про частину, PDF і нал
 msgid "Part of {0}"
 msgstr "Частина книги «{0}»"
 
-msgid "Partly covered image"
-msgstr "Частково закрите зображення"
-
 msgid "Partly included"
 msgstr "Включено частково"
 
@@ -10688,6 +10685,9 @@ msgstr "розташування позиція кут спливне спові
 
 msgid "Possible two-page spreads"
 msgstr "Можливі розвороти"
+
+msgid "Possibly partly covered image"
+msgstr "Можливо, частково закрите зображення"
 
 #. placeholder {0}: b.pr
 msgid "PR #{0}"
