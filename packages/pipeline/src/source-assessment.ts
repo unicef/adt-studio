@@ -466,7 +466,8 @@ const mixedPageTypes: SourceRule = {
 
     const scanned = pages.filter((facts) => facts.pageType === "scanned")
     // A page that may be blank is not evidence of a digital page: counting it would report
-    // a scanned book with one empty page as mixed. Leaving it out can only under-report.
+    // a scanned book with one empty page as mixed. This can leave out a real digital page whose
+    // ink was not measured (a page of vector art); the incomplete entry reports those pages.
     const digital = pages.filter((facts) => facts.pageType === "digital" && !mayBeBlank(facts.page)).length
     if (scanned.length === 0 || digital === 0) return { incomplete }
 
