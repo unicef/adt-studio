@@ -259,7 +259,11 @@ function readerSnapshot() {
     styleElements: document.querySelectorAll("style[data-adt-text-scale]").length,
     declarations: [...document.querySelectorAll("[style]")].filter((el) => /--adt-text-scale/.test(el.getAttribute("style"))).length,
     straightened: inline("rotate", "none"), grown: inline("max-height", "none"),
-    passMs: Math.max(0, ...performance.getEntriesByName("adt-text-scale:page").map((entry) => entry.duration)),
+    // The reader keeps only its last pass; the observer below saw each one as it was recorded.
+    // The first of a load is the pass at boot (AC-23); a later one follows a font that arrived.
+    passMs: (window.__adtPasses ?? [])[0] ?? Math.max(0, ...performance.getEntriesByName("adt-text-scale:page").map((entry) => entry.duration)),
+    laterPassMs: Math.max(0, ...(window.__adtPasses ?? []).slice(1)),
+    laterPasses: Math.max(0, (window.__adtPasses ?? []).length - 1),
     elements: document.body.querySelectorAll("*").length,
   }
 }
@@ -267,7 +271,7 @@ function readerSnapshot() {
 const browser = await playwright[engine].launch()
 const key = (width, scale, fit) => `${width}|${scale}|${fit ? "fit" : "raw"}`
 const count = () => ({ wider: {}, straightened: {}, grown: {}, steppedDown: {}, cutPages: {}, cutChars: {} })
-const total = { pages: 0, fixture: { pages: 0, lineHeight: 0, relative: 0, samples: [] }, chars: 0, scaled: 0, capped: 0, svg: 0, missed: 0, passMs: 0, passes: 0, maxPassMs: 0, elements: 0, sidewaysAt100: Object.fromEntries(widths.map((w) => [w, 0])), ...count(), missedSamples: [], cutSamples: [], widerSamples: [], steppedSamples: [], unmatched: 0, imagePages: 0, imageSamples: [], leftAt100: [], correctionSamples: [] }
+const total = { pages: 0, fixture: { pages: 0, lineHeight: 0, relative: 0, samples: [] }, chars: 0, scaled: 0, capped: 0, svg: 0, missed: 0, passMs: 0, passes: 0, maxPassMs: 0, laterPasses: 0, maxLaterPassMs: 0, elements: 0, sidewaysAt100: Object.fromEntries(widths.map((w) => [w, 0])), ...count(), missedSamples: [], cutSamples: [], widerSamples: [], steppedSamples: [], unmatched: 0, imagePages: 0, imageSamples: [], leftAt100: [], correctionSamples: [] }
 const perBook = []
 const ready = (page) => page.waitForFunction(() => { const c = document.getElementById("content"); return !c || !c.classList.contains("opacity-0") }, null, { timeout: 4000 }).catch(() => {})
 
@@ -330,6 +334,12 @@ async function readerFixture() {
 /** Reader mode: one load at 100 %, one per size, per width; compares the two states. */
 async function measurePageWithReader(context, book, file, record) {
   const page = await context.newPage()
+  await page.addInitScript(() => {
+    window.__adtPasses = []
+    try {
+      new PerformanceObserver((list) => { for (const entry of list.getEntries()) if (entry.name === "adt-text-scale:page") window.__adtPasses.push(entry.duration) }).observe({ entryTypes: ["measure"] })
+    } catch { /* no observer: the snapshot falls back to the last pass */ }
+  })
   const target = baseUrl ? new URL(`${book.label}/adt/${file}`, baseUrl).href : `file://${path.join(book.adt, file)}`
   const load = async (size) => {
     await page.evaluate((value) => { if (value === 100) localStorage.removeItem("textSize"); else localStorage.setItem("textSize", String(value)) }, size)
@@ -349,7 +359,7 @@ async function measurePageWithReader(context, book, file, record) {
       for (const scale of scales) {
         const now = await load(Math.round(scale * 100))
         const used = Number(now.scale || "1")
-        const out = { chars: 0, scaled: 0, capped: 0, svg: 0, missed: 0, cut: 0, unmatched: 0, missedSamples: [], cutSamples: [], passMs: now.passMs, elements: now.elements }
+        const out = { chars: 0, scaled: 0, capped: 0, svg: 0, missed: 0, cut: 0, unmatched: 0, missedSamples: [], cutSamples: [], passMs: now.passMs, laterPassMs: now.laterPassMs, laterPasses: now.laterPasses, elements: now.elements }
         for (const t of now.texts) {
           if (t.skip) continue
           out.chars += t.length
@@ -397,7 +407,7 @@ for (const book of books) {
     if (fit) {
       // Reach and speed are reported for the full pass, with the fit step.
       total.chars += result.chars; total.scaled += result.scaled; total.capped += result.capped; total.svg += result.svg; total.missed += result.missed
-      if (result.passMs !== undefined) { total.passMs += result.passMs; total.passes += 1; total.elements += result.elements; total.maxPassMs = Math.max(total.maxPassMs, result.passMs) }
+      if (result.passMs !== undefined) { total.passMs += result.passMs; total.passes += 1; total.elements += result.elements; total.maxPassMs = Math.max(total.maxPassMs, result.passMs); total.laterPasses += result.laterPasses ?? 0; total.maxLaterPassMs = Math.max(total.maxLaterPassMs, result.laterPassMs ?? 0) }
       stats.chars += result.chars; stats.scaled += result.scaled; stats.missed += result.missed; stats.svg += result.svg
       for (const sample of result.missedSamples) if (total.missedSamples.length < 12) total.missedSamples.push(`${book.label}/${file} @${width} ×${scale}: ${sample}`)
       if (scale === scales[0] && base.sideways) total.sidewaysAt100[width] += 1
@@ -451,6 +461,7 @@ if (readerMode) {
 }
 console.log(`text at its multiple or the cap: ${(100 * total.scaled / total.chars).toFixed(2)} % (of which capped ${(100 * total.capped / total.chars).toFixed(2)} %), inside SVG ${(100 * total.svg / total.chars).toFixed(2)} %, missed ${(100 * total.missed / total.chars).toFixed(2)} %`)
 console.log(`one pass: ${(total.passMs / total.passes).toFixed(1)} ms on average over ${Math.round(total.elements / total.passes)} elements, ${total.maxPassMs.toFixed(1)} ms at most`)
+if (readerMode) console.log(`that is the pass at boot; later passes on the same load (a font arrived): ${total.laterPasses}, ${total.maxLaterPassMs.toFixed(1)} ms at most`)
 console.log(`\npages wider than at 100 % (without the fit step / with it); "at 100 %" = pages that already scroll sideways:`)
 console.log(head.replace("width   ".padEnd(19), "width   at 100 %   "))
 row((w) => String(total.sidewaysAt100[w]).padEnd(11), (w, s) => `${total.wider[key(w, s, false)] ?? 0} / ${total.wider[key(w, s, true)] ?? 0}`)

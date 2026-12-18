@@ -614,10 +614,10 @@ driving the real reader, on books exported with it, opened from disk and over
 `http://`, in Chromium, Firefox and WebKit; the command, the books with their build
 versions, and the numbers are recorded in the PR)
 
-- [ ] AC-17: At 100 %, no element of the page carries a declaration, attribute or style
+- [x] AC-17: At 100 %, no element of the page carries a declaration, attribute or style
       element from this feature, and every text node has the computed font size and
       line height it has without it.
-- [ ] AC-18: At each chosen size above 100, every visible text node outside images is
+- [x] AC-18: At each chosen size above 100, every visible text node outside images is
       drawn at its 100 % size times the size in use on that page, or at the cap, in the
       page content and in the
       open Settings, Contents, Glossary and Language panels. This includes a value
@@ -643,18 +643,18 @@ versions, and the numbers are recorded in the PR)
       at 100 %.
 - [ ] AC-21: Each option of the control is at least 44 px in both directions, and the
       chosen option has a contrast of at least 3:1 against the others in both themes.
-- [ ] AC-22: On load with a stored size, from disk and over `http://`, the page content
+- [x] AC-22: On load with a stored size, from disk and over `http://`, the page content
       is never shown at 100 % first, checked frame by frame. (Not required when the
       book's configuration takes more than 2 seconds to arrive: §Design 3.)
 - [ ] AC-23: On the corpus, one pass at boot takes under 50 ms on the page with the
       most elements, in each of the three browsers, measured with one page loading at a
       time on an otherwise idle machine. The reader records the time of its last pass
       over the page as a User Timing measure, which the probe reads.
-- [ ] AC-24: In each of the three browsers, at 200 %, on every page of the corpus: a
+- [x] AC-24: In each of the three browsers, at 200 %, on every page of the corpus: a
       parent of 20 px with a line height of 30 px holds a child of 10 px that inherits
       its line height. A second such child, added after the pass has run, is drawn like
       the first: 20 px with a line height of 60 px.
-- [ ] AC-25: In the same run, a box with `margin-left: 2em` and `padding-left: 1em` on
+- [x] AC-25: In the same run, a box with `margin-left: 2em` and `padding-left: 1em` on
       20 px text, holding an image `3em` wide, has at 200 % a margin of 80 px, a padding
       of 40 px and an image 120 px wide: font-relative lengths follow the text, and
       nothing of the feature is written on the image.
