@@ -170,7 +170,9 @@ describe("assessSource: the skeleton", () => {
     const result = assessSource(input(pages(10, flooded)))
     expect(finding(result, "text-layer-empty")).toMatchObject({ severity: "info", pageIds: [pageId(1)] })
     expect(finding(result, "shape-flood")).toMatchObject({ severity: "warning", pageIds: [pageId(1)] })
-    expect(result.pages[0]).toMatchObject({ kinds: ["text-layer-empty", "shape-flood"], severity: "warning" })
+    // Later rules may add kinds to this page; its severity is the worst of them all.
+    expect(result.pages[0].kinds).toEqual(expect.arrayContaining(["text-layer-empty", "shape-flood"]))
+    expect(result.pages[0].severity).toBe("warning")
   })
 
   it("reports a check it could not finish as incomplete, never as no findings", () => {
@@ -365,10 +367,7 @@ describe("assessSource: page types", () => {
   })
 
   it("measures a raster by the part of it that is on the page", () => {
-    const offPage = (x: number): AssessmentImage => ({
-      imageId: "pg001_im001", hash: null, nativeWidth: 1200, nativeHeight: 1600, renderMethod: "raster",
-      bounds: { x, y: 0, width: PAGE_WIDTH * 1.2, height: PAGE_HEIGHT },
-    })
+    const offPage = (x: number): AssessmentImage => ({ ...raster("pg001_im001", 1), bounds: { x, y: 0, width: PAGE_WIDTH * 1.2, height: PAGE_HEIGHT } })
     const typeOf = (image: AssessmentImage) => {
       const book = input([emptyPage(1, { images: [image] })])
       book.pdf.producerFamily = "scanner"
