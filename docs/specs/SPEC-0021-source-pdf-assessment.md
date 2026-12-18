@@ -514,7 +514,9 @@ pass the image-and-no-text test (a scanned book); `mixed` when a whole-page rast
 ≥ `MIN_TEXT_LAYER_CHARS` visible chars on top (a baked-in picture-book page); `digital`
 otherwise. A full-bleed photo or chapter-opener page in a digital textbook therefore stays
 `digital`. Without `signals` the visible-char test uses `textChars`, and `blank` is never
-assigned (a blank page reads as `digital`, which can only under-report `mixed-page-types`).
+assigned: a blank page reads as `digital`. `mixed-page-types` leaves a page that may be blank
+(no `signals`, no text, no raster and no image shape) out of its digital count, so an empty
+page does not make a scanned book read as mixed and the rule can only under-report.
 
 Rejected mapping: `image_filters.min_side` for pages with many tiny rasters. The deterministic
 filter already prunes them before any model call (`image-filtering.ts:31-35`), so the saving
