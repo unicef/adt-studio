@@ -503,7 +503,8 @@ otherwise. A full-bleed photo or chapter-opener page in a digital textbook there
 `digital`. Without `signals` the visible-char test uses `textChars`, and `blank` is never
 assigned: a blank page reads as `digital`. `mixed-page-types` leaves a page that may be blank
 (no `signals`, no text, no raster and no image shape) out of its digital count, so an empty
-page does not make a scanned book read as mixed and the rule can only under-report.
+page does not make a scanned book read as mixed. This exclusion can omit genuine digital pages
+whose ink was not measured; missing-signal coverage remains reported as incomplete.
 
 Rejected mapping: `image_filters.min_side` for pages with many tiny rasters. The deterministic
 filter already prunes them before any model call (`image-filtering.ts:31-35`), so the saving
