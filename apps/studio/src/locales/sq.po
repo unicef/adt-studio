@@ -694,8 +694,8 @@ msgstr "{imageCount, plural, one {# imazh do të përkthehet} other {# imazhe do
 msgid "{imageCount} images"
 msgstr "{imageCount} imazhe"
 
-msgid "{images, plural, one {# image on this page is partly covered by other content (up to {covered} of it). The extracted image also shows the covered part.} other {# images on this page are partly covered by other content (up to {covered} of one image). The extracted images also show the covered parts.}}"
-msgstr "{images, plural, one {# imazh në këtë faqe është pjesërisht i mbuluar nga përmbajtje tjetër (deri në {covered}). Imazhi i nxjerrë tregon edhe pjesën e mbuluar.} other {# imazhe në këtë faqe janë pjesërisht të mbuluara nga përmbajtje tjetër (deri në {covered} të një imazhi). Imazhet e nxjerra tregojnë edhe pjesët e mbuluara.}}"
+msgid "{images, plural, one {# image on this page may be partly covered by other content (up to {covered} of it). If so, the extracted image also shows the covered part.} other {# images on this page may be partly covered by other content (up to {covered} of one image). If so, the extracted images also show the covered parts.}}"
+msgstr "{images, plural, one {# imazh në këtë faqe mund të jetë pjesërisht i mbuluar nga përmbajtje tjetër (deri në {covered}). Në atë rast, imazhi i nxjerrë tregon edhe pjesën e mbuluar.} other {# imazhe në këtë faqe mund të jenë pjesërisht të mbuluara nga përmbajtje tjetër (deri në {covered} të një imazhi). Në atë rast, imazhet e nxjerra tregojnë edhe pjesët e mbuluara.}}"
 
 msgid "{images, plural, one {# image that lies under a drawn figure on this page is not part of the figure, so the figure may show a gap.} other {# images that lie under drawn figures on this page are not part of the figures, so the figures may show gaps.}}"
 msgstr "{images, plural, one {# imazh që ndodhet nën një figurë të vizatuar në këtë faqe nuk është pjesë e figurës, ndaj figura mund të ketë një boshllëk.} other {# imazhe që ndodhen nën figura të vizatuara në këtë faqe nuk janë pjesë e figurave, ndaj figurat mund të kenë boshllëqe.}}"

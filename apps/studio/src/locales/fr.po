@@ -694,8 +694,8 @@ msgstr "{imageCount, plural, one {# image sera traduite} other {# images seront 
 msgid "{imageCount} images"
 msgstr "{imageCount} images"
 
-msgid "{images, plural, one {# image on this page is partly covered by other content (up to {covered} of it). The extracted image also shows the covered part.} other {# images on this page are partly covered by other content (up to {covered} of one image). The extracted images also show the covered parts.}}"
-msgstr "{images, plural, one {# image de cette page est en partie recouverte par un autre contenu (jusqu'à {covered}). L'image extraite montre aussi la partie recouverte.} other {# images de cette page sont en partie recouvertes par un autre contenu (jusqu'à {covered} d'une image). Les images extraites montrent aussi les parties recouvertes.}}"
+msgid "{images, plural, one {# image on this page may be partly covered by other content (up to {covered} of it). If so, the extracted image also shows the covered part.} other {# images on this page may be partly covered by other content (up to {covered} of one image). If so, the extracted images also show the covered parts.}}"
+msgstr "{images, plural, one {# image de cette page est peut-être en partie recouverte par un autre contenu (jusqu'à {covered}). Dans ce cas, l'image extraite montre aussi la partie recouverte.} other {# images de cette page sont peut-être en partie recouvertes par un autre contenu (jusqu'à {covered} d'une image). Dans ce cas, les images extraites montrent aussi les parties recouvertes.}}"
 
 msgid "{images, plural, one {# image that lies under a drawn figure on this page is not part of the figure, so the figure may show a gap.} other {# images that lie under drawn figures on this page are not part of the figures, so the figures may show gaps.}}"
 msgstr "{images, plural, one {# image placée sous une figure dessinée sur cette page ne fait pas partie de la figure ; la figure peut donc présenter un vide.} other {# images placées sous des figures dessinées sur cette page ne font pas partie des figures ; les figures peuvent donc présenter des vides.}}"
