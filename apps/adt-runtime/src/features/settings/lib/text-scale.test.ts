@@ -1,0 +1,507 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest"
+import {
+  createTextScale,
+  normalizeTextSize,
+  TEXT_SCALE_VAR,
+  TEXT_SIZE_ATTR,
+  type TextScale,
+  type TextScaleMetrics,
+} from "./text-scale"
+
+/**
+ * The test DOM does not lay out, so the pass gets each element's rendered
+ * values from this stand-in for the browser. Font sizes behave as a browser's
+ * would: an element carrying the pass's declaration is drawn at that
+ * declaration's value for the current scale, any other at its own size.
+ */
+interface Fake {
+  metrics: TextScaleMetrics
+  /** Computed values per element; `font-size` here is the size at 100 %. */
+  css(el: Element, values: Record<string, string>): void
+  viewport: number
+  /** The page's width, as a function of the scale it is drawn at. */
+  pageWidth: (scale: number) => number
+  boxes: Map<Element, { left: number; right: number; height: number }>
+  /** `[scrollHeight, clientHeight]` as a function of the scale. */
+  heights: Map<Element, (scale: number) => [number, number]>
+}
+
+const DEFAULTS: Record<string, string> = {
+  "font-size": "16px", "line-height": "normal", display: "block", "min-width": "auto",
+  "max-width": "none", "white-space": "normal", position: "static", clip: "auto",
+  "clip-path": "none", "flex-shrink": "1", "margin-left": "0px", "margin-right": "0px",
+  "overflow-y": "visible", transform: "none", rotate: "none", scale: "none",
+}
+
+function fake(): Fake {
+  const table = new Map<Element, Record<string, string>>()
+  const scale = () => Number(document.documentElement.style.getPropertyValue(TEXT_SCALE_VAR) || "1")
+  const state: Fake = {
+    viewport: 1366,
+    pageWidth: () => 1366,
+    boxes: new Map(),
+    heights: new Map(),
+    css: (el, values) => table.set(el, { ...table.get(el), ...values }),
+    metrics: {
+      style: (el) => (property) => {
+        const own = table.get(el)?.[property] ?? DEFAULTS[property] ?? ""
+        const inline = (el as HTMLElement).style.getPropertyValue(property)
+        if (!inline) return own
+        if (property !== "font-size") return inline
+        const written = inline.match(/^min\(calc\(([\d.]+)px \* var\(--adt-text-scale\)\), ([\d.]+)px\)$/)
+        return written ? `${Math.min(Number(written[1]) * scale(), Number(written[2]))}px` : inline
+      },
+      viewportWidth: () => state.viewport,
+      pageWidth: () => state.pageWidth(scale()),
+      box: (el) => state.boxes.get(el) ?? { left: 0, right: 100, height: 20 },
+      scrollHeight: (el) => state.heights.get(el)?.(scale())[0] ?? 20,
+      clientHeight: (el) => state.heights.get(el)?.(scale())[1] ?? 20,
+    },
+  }
+  return state
+}
+
+const $ = (selector: string) => document.querySelector(selector) as HTMLElement
+const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+let scale: TextScale | null = null
+function start(html: string, setup: (f: Fake) => void = () => {}): { f: Fake; scale: TextScale } {
+  document.body.innerHTML = html
+  const f = fake()
+  setup(f)
+  scale = createTextScale(document, f.metrics)
+  return { f, scale }
+}
+
+afterEach(() => {
+  scale?.apply(100)
+  scale = null
+  document.body.innerHTML = ""
+  document.body.removeAttribute("style")
+  vi.restoreAllMocks()
+})
+
+describe("the pass", () => {
+  it("AC-1: writes each element's scaled size, limited by the cap", () => {
+    const { scale } = start(
+      `<p id="p">text</p><h1 id="big">title</h1><h1 id="huge">cover</h1>
+       <svg id="svg"><text id="in-svg">label</text></svg><img id="img"><video id="video"></video>
+       <span data-text-scale-skip><b id="glyph">A</b></span>`,
+      (f) => {
+        f.css($("#big"), { "font-size": "40px" })
+        f.css($("#huge"), { "font-size": "90px" })
+      },
+    )
+    const written = vi.spyOn(CSSStyleDeclaration.prototype, "setProperty")
+    scale.apply(200)
+
+    expect($("#p").style.getPropertyValue("font-size")).toBe("min(calc(16px * var(--adt-text-scale)), 72px)")
+    // Every write on an element is !important, so no rule of the page wins over it.
+    // (Asked of the calls: the test DOM drops the priority of a value that holds a variable.)
+    const elementStyles = new Set(Array.from(document.body.querySelectorAll<HTMLElement>("*"), (el) => el.style).concat(document.body.style))
+    const onElements = written.mock.calls.filter((_, call) => elementStyles.has(written.mock.contexts[call] as CSSStyleDeclaration))
+    expect(onElements.length).toBeGreaterThan(0)
+    expect(onElements.every(([, , priority]) => priority === "important")).toBe(true)
+    // 40 px at 200 % would be 80 px: held at the cap.
+    expect($("#big").style.getPropertyValue("font-size")).toBe("min(calc(40px * var(--adt-text-scale)), 72px)")
+    // Already above the cap: it keeps its size.
+    expect($("#huge").style.getPropertyValue("font-size")).toBe("min(calc(90px * var(--adt-text-scale)), 90px)")
+    for (const id of ["svg", "in-svg", "img", "video", "glyph"]) {
+      expect(document.getElementById(id)?.getAttribute("style"), id).toBeNull()
+    }
+    expect(document.body.style.getPropertyValue("font-size")).not.toBe("")
+    // The root font size is never changed.
+    expect(document.documentElement.style.getPropertyValue("font-size")).toBe("")
+  })
+
+  it("AC-1: the cap is 48 px on a viewport under 640 px", () => {
+    const { scale } = start(`<h1 id="big">title</h1>`, (f) => {
+      f.viewport = 390
+      f.css($("#big"), { "font-size": "40px" })
+    })
+    scale.apply(200)
+    expect($("#big").style.getPropertyValue("font-size")).toBe("min(calc(40px * var(--adt-text-scale)), 48px)")
+  })
+
+  it("AC-2: keeps the line height in proportion", () => {
+    const { scale } = start(`<p id="set">a</p><p id="normal">b</p>`, (f) => {
+      f.css($("#set"), { "font-size": "20px", "line-height": "31px" })
+    })
+    scale.apply(150)
+    expect($("#set").style.getPropertyValue("line-height")).toBe("1.55")
+    expect($("#normal").style.getPropertyValue("line-height")).toBe("")
+  })
+
+  it("AC-3: a child of a capped heading reaches its own size", () => {
+    const { f, scale } = start(`<h1 id="h">Title <small id="half">sub</small><em id="same">x</em></h1>`, (f) => {
+      f.viewport = 390
+      f.css($("#h"), { "font-size": "40px" })
+      // Sized at 50 % of its parent, and one that inherits: what the browser reports at 100 %.
+      f.css($("#half"), { "font-size": "20px" })
+      f.css($("#same"), { "font-size": "40px" })
+    })
+    scale.apply(200)
+    const drawn = (id: string) => f.metrics.style($(id))("font-size")
+    expect(drawn("#h")).toBe("48px")
+    expect(drawn("#half")).toBe("40px")
+    expect(drawn("#same")).toBe("48px")
+  })
+
+  it("AC-4: 100 % undoes the pass and restores inline sizes", () => {
+    const { scale } = start(
+      `<div id="content"><p id="own" style="font-size: 18px; color: red;">a</p><p id="plain">b</p>
+       <div id="row"><span id="item">c</span></div></div>`,
+      (f) => {
+        f.css($("#own"), { "font-size": "18px" })
+        f.css($("#row"), { display: "flex" })
+      },
+    )
+    const before = document.documentElement.outerHTML
+    scale.apply(200)
+    expect($("#own").style.getPropertyValue("font-size")).toContain("18px * var(")
+    expect($("#item").style.getPropertyValue("min-width")).toBe("0")
+    expect(document.querySelectorAll("style[data-adt-text-scale]")).toHaveLength(1)
+
+    scale.apply(100)
+    expect(document.documentElement.outerHTML).toBe(before)
+    expect($("#own").style.getPropertyValue("font-size")).toBe("18px")
+    expect($("#plain").hasAttribute("style")).toBe(false)
+  })
+
+  it("AC-4: running the pass twice gives the same result as running it once", () => {
+    const { scale } = start(`<div id="content"><p id="p" style="font-size: 18px">a</p></div>`, (f) => {
+      f.css($("#p"), { "font-size": "18px" })
+    })
+    scale.apply(175)
+    const once = document.documentElement.outerHTML
+    scale.refresh()
+    expect(document.documentElement.outerHTML).toBe(once)
+    scale.apply(100)
+    expect($("#p").style.getPropertyValue("font-size")).toBe("18px")
+  })
+
+  it("AC-5: a change between sizes writes only the variable", () => {
+    const { scale } = start(`<div id="content"><p id="p">a</p></div>`)
+    scale.apply(125)
+    const body = document.body.innerHTML
+    scale.apply(175)
+    expect(document.body.innerHTML).toBe(body)
+    expect(document.documentElement.getAttribute(TEXT_SIZE_ATTR)).toBe("175")
+    expect(document.documentElement.style.getPropertyValue(TEXT_SCALE_VAR)).toBe("1.75")
+  })
+
+  it("AC-6: new, changed and resized elements are measured at 100 %", async () => {
+    const { f, scale } = start(`<div id="content"><p id="p">a</p></div>`)
+    scale.apply(200)
+
+    // Added later: activity feedback, an opened panel.
+    const added = document.createElement("div")
+    added.innerHTML = `<span id="late">feedback</span>`
+    f.css(added, { "font-size": "20px" })
+    $("#content").append(added)
+    f.css($("#late"), { "font-size": "20px" })
+    await tick()
+    expect($("#late").style.getPropertyValue("font-size")).toBe("min(calc(20px * var(--adt-text-scale)), 72px)")
+
+    // A class that changes the size: measured at the new 100 % size, once per frame.
+    f.css($("#p"), { "font-size": "24px" })
+    $("#p").className = "text-2xl"
+    await tick()
+    await frame()
+    expect($("#p").style.getPropertyValue("font-size")).toBe("min(calc(24px * var(--adt-text-scale)), 72px)")
+
+    // A script that sets its own inline size replaces ours; the new one is the 100 % size.
+    f.css($("#p"), { "font-size": "30px" })
+    $("#p").style.fontSize = "30px"
+    await tick()
+    await frame()
+    expect($("#p").style.getPropertyValue("font-size")).toBe("min(calc(30px * var(--adt-text-scale)), 72px)")
+    scale.apply(100)
+    expect($("#p").style.getPropertyValue("font-size")).toBe("30px")
+  })
+
+  it("AC-6: an element added later inherits an absolute line height as it does at 100 %", async () => {
+    const { f, scale } = start(
+      `<div id="content"><div id="parent" style="line-height: 30px"><span id="first">a</span></div></div>`,
+      (f) => {
+        f.css($("#parent"), { "font-size": "20px" })
+        f.css($("#first"), { "font-size": "10px", "line-height": "30px" })
+      },
+    )
+    // A browser: a child inherits a line height in px as that length, and a
+    // unitless one as that ratio of its own size.
+    const style = f.metrics.style
+    f.metrics.style = (el) => (property) => {
+      if (el.id !== "late" || property !== "line-height") return style(el)(property)
+      const inherited = $("#parent").style.getPropertyValue("line-height")
+      return inherited.endsWith("px") ? inherited : `${Number(inherited) * 10}px`
+    }
+    scale.apply(200)
+    expect($("#parent").style.getPropertyValue("line-height")).toBe("1.5")
+    expect($("#first").style.getPropertyValue("line-height")).toBe("3")
+
+    const late = document.createElement("span")
+    late.id = "late"
+    f.css(late, { "font-size": "10px" })
+    $("#parent").append(late)
+    await tick()
+    // The same as the child that was there from the start, not 1.5.
+    expect(late.style.getPropertyValue("line-height")).toBe("3")
+    expect($("#parent").style.getPropertyValue("line-height")).toBe("1.5")
+    expect($("#parent").style.getPropertyPriority("line-height")).toBe("important")
+
+    scale.apply(100)
+    expect($("#parent").getAttribute("style")).toBe("line-height: 30px;")
+    expect(late.hasAttribute("style")).toBe(false)
+  })
+
+  it("AC-6: a narrower viewport is measured again, with its own cap", async () => {
+    vi.useFakeTimers()
+    try {
+      const { f, scale } = start(`<h1 id="h">a</h1>`, (f) => f.css($("#h"), { "font-size": "40px" }))
+      scale.apply(200)
+      f.viewport = 390
+      f.css($("#h"), { "font-size": "30px" })
+      window.dispatchEvent(new Event("resize"))
+      vi.advanceTimersByTime(200)
+      expect($("#h").style.getPropertyValue("font-size")).toBe("min(calc(30px * var(--adt-text-scale)), 48px)")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("AC-6: the page is measured again when a web font has loaded, and only then", () => {
+    // WebKit reports `loadingdone` after every layout, so the event alone is not news.
+    const faces: Array<{ family: string; weight: string; style: string; status: string }> = [
+      { family: "Body", weight: "400", style: "normal", status: "loading" },
+    ]
+    const fonts = Object.assign(new EventTarget(), { forEach: (visit: (face: (typeof faces)[number]) => void) => faces.forEach(visit) })
+    Object.defineProperty(document, "fonts", { value: fonts, configurable: true })
+    try {
+      // With the fallback font the page is wider than at 100 % above 175 %; with its own font it fits.
+      let loaded = false
+      let reads = 0
+      const { scale } = start(`<div id="content"><p>a</p></div>`, (f) => {
+        f.pageWidth = (s) => {
+          reads += 1
+          return !loaded && s > 1.75 ? 1500 : 1366
+        }
+      })
+      scale.apply(200)
+      expect(scale.usedSize).toBe(175)
+
+      // The event without a newly loaded font starts nothing.
+      reads = 0
+      fonts.dispatchEvent(new Event("loadingdone"))
+      expect(reads).toBe(0)
+
+      loaded = true
+      faces[0].status = "loaded"
+      fonts.dispatchEvent(new Event("loadingdone"))
+      expect(scale.usedSize).toBe(200)
+
+      // The same font reported again starts nothing: the pass would otherwise never end.
+      reads = 0
+      fonts.dispatchEvent(new Event("loadingdone"))
+      expect(reads).toBe(0)
+
+      // Nothing listens once the page is back at 100 %.
+      scale.apply(100)
+      faces.push({ family: "Body", weight: "700", style: "normal", status: "loaded" })
+      fonts.dispatchEvent(new Event("loadingdone"))
+      expect(reads).toBe(0)
+      expect(document.documentElement.hasAttribute(TEXT_SIZE_ATTR)).toBe(false)
+    } finally {
+      delete (document as unknown as { fonts?: unknown }).fonts
+    }
+  })
+
+  it("AC-6: the pass's own writes do not start another pass", async () => {
+    const { f, scale } = start(`<div id="content"><p id="p">a</p></div>`)
+    const read = vi.spyOn(f.metrics, "style")
+    scale.apply(200)
+    const reads = read.mock.calls.length
+    await tick()
+    await frame()
+    await tick()
+    expect(read.mock.calls.length).toBe(reads)
+  })
+
+  it("AC-7: a change of size dispatches one resize, which does not start another pass", () => {
+    vi.useFakeTimers()
+    try {
+      const { f, scale } = start(`<p>a</p>`)
+      const heard = vi.fn()
+      window.addEventListener("resize", heard)
+      scale.apply(150)
+      expect(heard).toHaveBeenCalledTimes(1)
+      const read = vi.spyOn(f.metrics, "style")
+      scale.apply(200)
+      expect(heard).toHaveBeenCalledTimes(2)
+      const reads = read.mock.calls.length
+      vi.advanceTimersByTime(500)
+      expect(read.mock.calls.length).toBe(reads)
+      window.removeEventListener("resize", heard)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe("the fit step", () => {
+  it("AC-8: lets content boxes shrink to their container", () => {
+    const { scale } = start(
+      `<div id="content">
+         <div id="row"><span id="item">text</span><span id="fixed">text</span><span id="pinned">label</span><span id="empty"></span></div>
+         <input id="field"><input id="check" type="checkbox"><select id="select"></select><table id="table"></table>
+         <span id="chip">chip</span><p id="oneline">one line</p><span id="sr">for screen readers</span>
+         <div id="wide">w</div>
+       </div>
+       <div id="outside-row"><span id="outside">dock</span></div>`,
+      (f) => {
+        f.css($("#row"), { display: "flex" })
+        f.css($("#outside-row"), { display: "flex" })
+        f.css($("#fixed"), { "min-width": "320px", "max-width": "600px", "margin-left": "8px", "margin-right": "8px" })
+        f.css($("#pinned"), { "flex-shrink": "0" })
+        f.css($("#empty"), { "flex-shrink": "0" })
+        f.css($("#chip"), { display: "inline-block" })
+        f.css($("#oneline"), { "white-space": "nowrap" })
+        f.css($("#sr"), { "white-space": "nowrap", position: "absolute", clip: "rect(0px, 0px, 0px, 0px)" })
+        f.css($("#wide"), { "min-width": "500px" })
+        f.css($("#outside"), { "white-space": "nowrap", "flex-shrink": "0" })
+      },
+    )
+    scale.apply(150)
+    const written = (id: string, property: string) => $(id).style.getPropertyValue(property)
+
+    expect(written("#item", "min-width")).toBe("0")
+    expect(written("#item", "max-width")).toBe("100%")
+    expect(written("#fixed", "min-width")).toBe("min(320px, 100%)")
+    expect(written("#fixed", "max-width")).toBe("min(600px, calc(100% - 16px))")
+    expect(written("#wide", "min-width")).toBe("min(500px, 100%)")
+    expect(written("#pinned", "flex-shrink")).toBe("1")
+    expect(written("#empty", "flex-shrink")).toBe("")
+    for (const id of ["#field", "#select", "#table", "#chip"]) expect(written(id, "max-width"), id).toBe("100%")
+    expect(written("#check", "max-width")).toBe("")
+    expect(written("#oneline", "white-space")).toBe("normal")
+    expect(written("#sr", "white-space")).toBe("")
+    // The reader's own interface is fitted by hand.
+    for (const property of ["min-width", "max-width", "white-space", "flex-shrink"]) {
+      expect(written("#outside", property), property).toBe("")
+    }
+    expect(written("#outside", "font-size")).not.toBe("")
+  })
+
+  it("AC-9: straightens a tilted box that sticks out, and leaves one that fits", () => {
+    const { scale } = start(
+      `<div id="content"><div id="out">a</div><div id="in">b</div></div>`,
+      (f) => {
+        f.css($("#out"), { rotate: "-3deg" })
+        f.css($("#in"), { transform: "matrix(1, 0, 0, 1, 0, 0)" })
+        f.boxes.set($("#out"), { left: 10, right: 1400, height: 50 })
+        f.boxes.set($("#in"), { left: 10, right: 300, height: 50 })
+        // Wider only while the tilted box is tilted.
+        f.pageWidth = (s) => (s > 1 && $("#out").style.getPropertyValue("transform") !== "none" ? 1400 : 1366)
+      },
+    )
+    const written = vi.spyOn(CSSStyleDeclaration.prototype, "setProperty")
+    scale.apply(200)
+    // The test DOM does not know `rotate` and `scale` as properties, so look at what was asked for.
+    const asked = written.mock.calls.filter((_, call) => written.mock.contexts[call] === $("#out").style)
+    expect(asked.filter(([, value]) => value === "none").map(([property]) => property)).toEqual(["transform", "rotate", "scale"])
+    expect($("#out").style.getPropertyValue("transform")).toBe("none")
+    expect($("#in").style.getPropertyValue("transform")).toBe("")
+    expect(scale.usedSize).toBe(200)
+    expect(scale.corrections).toEqual({ straightened: 1, grown: 0 })
+    scale.apply(100)
+    expect($("#out").hasAttribute("style")).toBe(false)
+  })
+
+  it("AC-9: straightens a tilted box inside the page when that alone keeps the chosen size", () => {
+    const { scale } = start(`<div id="content"><div id="slanted">a</div></div>`, (f) => {
+      f.viewport = 320
+      f.css($("#slanted"), { transform: "matrix(1, 0, -0.2, 1, 0, 0)" })
+      // The box itself stays on the screen; the browser still counts the page as wider while it is slanted.
+      f.boxes.set($("#slanted"), { left: 0, right: 320, height: 50 })
+      f.pageWidth = (s) => (s > 1 && $("#slanted").style.getPropertyValue("transform") !== "none" ? 326 : 320)
+    })
+    scale.apply(125)
+    expect($("#slanted").style.getPropertyValue("transform")).toBe("none")
+    expect(scale.usedSize).toBe(125)
+    expect(scale.corrections).toEqual({ straightened: 1, grown: 0 })
+    scale.apply(100)
+    expect($("#slanted").hasAttribute("style")).toBe(false)
+  })
+
+  it("AC-9: a tilted box inside the page keeps its tilt when straightening it does not make the page fit", () => {
+    const { scale } = start(`<div id="content"><div id="slanted">a</div></div>`, (f) => {
+      f.viewport = 320
+      f.css($("#slanted"), { transform: "matrix(1, 0, -0.2, 1, 0, 0)" })
+      f.boxes.set($("#slanted"), { left: 0, right: 320, height: 50 })
+      f.pageWidth = (s) => (s > 1 ? 360 : 320)
+    })
+    scale.apply(125)
+    expect($("#slanted").style.getPropertyValue("transform")).toBe("")
+    expect(scale.usedSize).toBe(100)
+    expect(scale.corrections).toEqual({ straightened: 0, grown: 0 })
+  })
+
+  it("AC-9: a box that hides its overflow and is too short grows downward", () => {
+    const { scale } = start(`<div id="content"><div id="card">a</div><div id="roomy">b</div></div>`, (f) => {
+      for (const id of ["#card", "#roomy"]) f.css($(id), { "overflow-y": "hidden" })
+      f.boxes.set($("#card"), { left: 0, right: 100, height: 120 })
+      // Holds its text at 100 %; too short from 150 % on, until its height is automatic.
+      f.heights.set($("#card"), (s) => ($("#card").style.getPropertyValue("height") === "auto" ? [200, 200] : [s >= 1.5 ? 200 : 120, 120]))
+      f.heights.set($("#roomy"), () => [80, 120])
+    })
+    scale.apply(125)
+    expect($("#card").style.getPropertyValue("height")).toBe("")
+    scale.apply(200)
+    expect($("#card").style.getPropertyValue("height")).toBe("auto")
+    expect($("#card").style.getPropertyValue("max-height")).toBe("none")
+    expect($("#card").style.getPropertyValue("min-height")).toBe("120px")
+    expect($("#roomy").style.getPropertyValue("height")).toBe("")
+    // Back at a size where it fits, the correction is gone.
+    scale.apply(125)
+    expect($("#card").style.getPropertyValue("height")).toBe("")
+  })
+
+  it("AC-9: a page still wider than at 100 % is shown at the next smaller size that fits", () => {
+    const { scale } = start(`<div id="content"><p>a</p></div>`, (f) => {
+      f.pageWidth = (s) => (s > 1.5 ? 1500 : 1366)
+    })
+    scale.apply(200)
+    expect(scale.usedSize).toBe(150)
+    expect(scale.size).toBe(200)
+    expect(document.documentElement.style.getPropertyValue(TEXT_SCALE_VAR)).toBe("1.5")
+    expect(document.documentElement.getAttribute(TEXT_SIZE_ATTR)).toBe("200")
+  })
+
+  it("AC-9: a page already wider than the viewport is compared with its own width at 100 %", () => {
+    const { scale } = start(`<div id="content"><p>a</p></div>`, (f) => {
+      f.viewport = 390
+      f.pageWidth = () => 520
+    })
+    scale.apply(200)
+    expect(scale.usedSize).toBe(200)
+  })
+})
+
+describe("the setting on the page", () => {
+  it("AC-10: the size is an attribute and a variable on <html>, gone at 100", () => {
+    const { scale } = start(`<p>a</p>`)
+    scale.apply(125)
+    expect(document.documentElement.getAttribute(TEXT_SIZE_ATTR)).toBe("125")
+    expect(document.documentElement.style.getPropertyValue(TEXT_SCALE_VAR)).toBe("1.25")
+    scale.apply(100)
+    expect(document.documentElement.hasAttribute(TEXT_SIZE_ATTR)).toBe(false)
+    expect(document.documentElement.hasAttribute("style")).toBe(false)
+  })
+
+  it("AC-12: a value that is not one of the five sizes is read as 100", () => {
+    for (const value of [110, 0, 250, "150", null, undefined, Number.NaN]) expect(normalizeTextSize(value)).toBe(100)
+    for (const value of [100, 125, 150, 175, 200]) expect(normalizeTextSize(value)).toBe(value)
+  })
+})

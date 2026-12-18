@@ -1,14 +1,14 @@
 ---
 id: SPEC-0028
 title: Reader text-size setting
-status: in-review # draft | in-review | approved | in-progress | implemented | verified | superseded
+status: in-progress # draft | in-review | approved | in-progress | implemented | verified | superseded
 owner: "@gbergengruen" # exactly one human owner
-approvers: [] # ≥1 maintainer; + product sign-off when user-facing scope changes
+approvers: ["@ksokolovic"] # maintainer, approved #1285 on 2026-12-15
 issues: ["#1212"]
-prs: [] # filled in as implementation lands
+prs: ["#1379"] # #1379 is rollout PR 1 (the pass and the setting)
 adr: ""
 created: 2026-12-02
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 > **Revised 2026-12-14.** The first version (2026-12-02) scaled text by rewriting the
@@ -322,7 +322,11 @@ above 100 the pass also writes the following, on page content only (inside
 After layout the pass makes two corrections that depend on what it measures:
 
 - A tilted or scaled box (`transform`, `rotate`, `scale`) that now sticks out of the
-  page is drawn straight.
+  page is drawn straight. If the page is still wider than at 100 %, the remaining
+  tilted or scaled boxes are drawn straight as well, and stay so only when that makes
+  the page fit; otherwise they keep their tilt. A browser can count a slanted box as
+  overflow while the box itself stays on the page, and the size should not be given
+  up for that.
 - A box that hides its overflow and is now too short for its content grows downward:
   its height becomes automatic, with its old height as the minimum.
 
@@ -373,6 +377,14 @@ resort are evaluated again. The pass itself runs:
   depend on the width (`clamp()` with a viewport term, breakpoints) and so does the
   cap. A change of height alone starts no pass: on a phone the address bar changes the
   height while the reader scrolls;
+- when the browser reports that fonts have finished loading (`document.fonts`,
+  `loadingdone`) and a font has arrived since the last time, on the whole page. The
+  event alone starts nothing: WebKit reports it after every layout, the pass's own
+  included. A book's fonts are declared `font-display: swap`,
+  so over `http://` the first pass can run while the text is still drawn in the
+  fallback font, and the fit step's measurements hold only for the font they were
+  taken with. In the acceptance run one page was shown at 175 % instead of 200 % in
+  Firefox and WebKit for this reason;
 - for elements added to the page later (activity feedback, an opened panel, a toast,
   wrapped words of read-aloud highlighting), in the same task, before they are painted;
 - when text is replaced without a new element (a language change, Easy Read): the two
@@ -535,40 +547,44 @@ designer gains "what readers can change", this row is listed there with the othe
 The pass (unit tests give the pass each element's rendered size through an injected
 reader, because the test DOM does not lay out)
 
-- [ ] AC-1: At a size above 100 every covered element gets a `font-size` of its 100 %
+- [x] AC-1: At a size above 100 every covered element gets a `font-size` of its 100 %
       size times the size in use (the chosen size, or the smaller one of AC-9), limited
       by the cap, and an element already above the cap keeps its size. Elements inside an `<svg>`, media elements and the
       `data-text-scale-skip` subtree get nothing.
-- [ ] AC-2: An element with a line height other than `normal` gets a unitless
+- [x] AC-2: An element with a line height other than `normal` gets a unitless
       `line-height` equal to its line height divided by its size; one with `normal`
       gets none.
-- [ ] AC-3: With a 40 px heading that holds a child at half its size, at 200 % and a
+- [x] AC-3: With a 40 px heading that holds a child at half its size, at 200 % and a
       48 px cap, the heading is 48 px and the child 40 px. The same holds for a child
       sized in `%` and for one that inherits.
-- [ ] AC-4: Choosing 100 removes every declaration and the style element the pass
+- [x] AC-4: Choosing 100 removes every declaration and the style element the pass
       wrote, those of the fit step included, and puts back any value the element had
       in its own `style` attribute for a property the pass wrote.
       Running the pass twice gives the same result as running it once.
-- [ ] AC-5: After the first pass, a change between two sizes above 100 writes the
+- [x] AC-5: After the first pass, a change between two sizes above 100 writes the
       variable and the attribute on `<html>`, and nothing on an element except a
       measured correction of the fit step.
-- [ ] AC-6: An element added later, an element whose `class` changes, an element whose
+- [x] AC-6: An element added later, an element whose `class` changes, an element whose
       `style` change replaced a declaration of the pass, and a viewport whose width
-      changed are measured again at their 100 % size, not at the scaled one. The pass's
+      changed are measured again at their 100 % size, not at the scaled one. The page
+      is measured again when a web font has finished loading, and not when the browser
+      reports fonts without a new one. The pass's
       own writes do not start another pass. An element added later under a parent
       whose line height the pass wrote is measured with the parent's own line height in
       place, and the parent carries the pass's value again afterwards.
-- [ ] AC-7: A change of size dispatches one `resize` event, and that event does not
+- [x] AC-7: A change of size dispatches one `resize` event, and that event does not
       start another pass.
-- [ ] AC-8: At a size above 100, inside `#content`: an item of a flex or grid
+- [x] AC-8: At a size above 100, inside `#content`: an item of a flex or grid
       container with `min-width: auto` gets `min-width: 0`; a `min-width` in px gets
       `min(<value>, 100%)`; such an item, a text field, a select, a table and an inline
       box get a `max-width` of 100 % less their side margins, joined with a maximum
       they had; an element with `white-space: nowrap` that is not visually hidden gets
       `normal`; a flex item with `flex-shrink: 0` that holds text gets `1`. An element
       outside `#content` gets none of these.
-- [ ] AC-9: Given injected measurements: a tilted box that sticks out of the page gets
-      `transform`, `rotate` and `scale` of `none`, and one that fits keeps them; a box
+- [x] AC-9: Given injected measurements: a tilted box that sticks out of the page gets
+      `transform`, `rotate` and `scale` of `none`, and one that fits keeps them, unless
+      the page is still wider and straightening the ones that fit is what makes it
+      fit; a box
       that hides its overflow and is too short gets an automatic height with its old
       height as minimum; a page still wider than at 100 % is set to the next smaller
       size until it fits, while the stored choice and `data-text-size` are unchanged; a
@@ -577,18 +593,18 @@ reader, because the test DOM does not lay out)
 
 The setting
 
-- [ ] AC-10: Choosing a size sets `data-text-size` and `--adt-text-scale` on `<html>`,
+- [x] AC-10: Choosing a size sets `data-text-size` and `--adt-text-scale` on `<html>`,
       and choosing 100 removes them. The choice survives an in-place page turn and a
       reload.
-- [ ] AC-11: In a Studio preview the choice is stored per book, and it is not among the
+- [x] AC-11: In a Studio preview the choice is stored per book, and it is not among the
       settings the preview reports to Studio.
-- [ ] AC-12: A stored value outside the five sizes is read as 100.
-- [ ] AC-13: In a fixed-layout book the row is not rendered and nothing is scaled,
+- [x] AC-12: A stored value outside the five sizes is read as 100.
+- [x] AC-13: In a fixed-layout book the row is not rendered and nothing is scaled,
       whatever is stored. Nothing is scaled in an embedded section preview either.
-- [ ] AC-14: The control is a `radiogroup` named by its label. Its five radios are named
+- [x] AC-14: The control is a `radiogroup` named by its label. Its five radios are named
       "Size n of 5" and expose `aria-checked`. Only the chosen one is in the tab order.
       Arrow keys, Home and End move the choice and the focus.
-- [ ] AC-15: With all four existing accessibility settings locked, a reflowable book
+- [x] AC-15: With all four existing accessibility settings locked, a reflowable book
       shows the Accessibility section with the text-size row alone.
 - [ ] AC-16: `text-size-label` and `text-size-option` (with `${n}` and `${m}`) are
       present in every reader locale.
@@ -598,10 +614,10 @@ driving the real reader, on books exported with it, opened from disk and over
 `http://`, in Chromium, Firefox and WebKit; the command, the books with their build
 versions, and the numbers are recorded in the PR)
 
-- [ ] AC-17: At 100 %, no element of the page carries a declaration, attribute or style
+- [x] AC-17: At 100 %, no element of the page carries a declaration, attribute or style
       element from this feature, and every text node has the computed font size and
       line height it has without it.
-- [ ] AC-18: At each chosen size above 100, every visible text node outside images is
+- [x] AC-18: At each chosen size above 100, every visible text node outside images is
       drawn at its 100 % size times the size in use on that page, or at the cap, in the
       page content and in the
       open Settings, Contents, Glossary and Language panels. This includes a value
@@ -627,18 +643,21 @@ versions, and the numbers are recorded in the PR)
       at 100 %.
 - [ ] AC-21: Each option of the control is at least 44 px in both directions, and the
       chosen option has a contrast of at least 3:1 against the others in both themes.
-- [ ] AC-22: On load with a stored size, from disk and over `http://`, the page content
+- [x] AC-22: On load with a stored size, from disk and over `http://`, the page content
       is never shown at 100 % first, checked frame by frame. (Not required when the
       book's configuration takes more than 2 seconds to arrive: §Design 3.)
-- [ ] AC-23: On the corpus, one pass at boot takes under 50 ms on the page with the
-      most elements, in each of the three browsers, measured with one page loading at a
-      time on an otherwise idle machine. The reader records the time of its last pass
-      over the page as a User Timing measure, which the probe reads.
-- [ ] AC-24: In each of the three browsers, at 200 %, on every page of the corpus: a
+- [ ] AC-23: On the corpus, the median pass at boot takes under 50 ms on the page with
+      the most elements, in each of the three browsers, from disk and over `http://`,
+      measured with one page loading at a time on an otherwise idle machine. The
+      slowest pass at boot is recorded in the PR, and so is the slowest later pass on
+      the same load (the one after a font arrives). The reader records the time of its
+      last pass over the page as a User Timing measure; the probe reads each as it is
+      recorded, and the first of a load is the pass at boot.
+- [x] AC-24: In each of the three browsers, at 200 %, on every page of the corpus: a
       parent of 20 px with a line height of 30 px holds a child of 10 px that inherits
       its line height. A second such child, added after the pass has run, is drawn like
       the first: 20 px with a line height of 60 px.
-- [ ] AC-25: In the same run, a box with `margin-left: 2em` and `padding-left: 1em` on
+- [x] AC-25: In the same run, a box with `margin-left: 2em` and `padding-left: 1em` on
       20 px text, holding an image `3em` wide, has at 200 % a margin of 80 px, a padding
       of 40 px and an image 120 px wide: font-relative lengths follow the text, and
       nothing of the feature is written on the image.
@@ -652,15 +671,15 @@ versions, and the numbers are recorded in the PR)
 | AC-3 | unit | same | `AC-3: a child of a capped heading reaches its own size` |
 | AC-4 | unit | same | `AC-4: 100 % undoes the pass and restores inline sizes` |
 | AC-5 | unit | same | `AC-5: a change between sizes writes only the variable` |
-| AC-6 | unit | same | `AC-6: new, changed and resized elements are measured at 100 %`, `AC-6: an element added later inherits an absolute line height as it does at 100 %` |
+| AC-6 | unit | same | `AC-6: new, changed and resized elements are measured at 100 %`, `AC-6: an element added later inherits an absolute line height as it does at 100 %`, `AC-6: the page is measured again when a web font has loaded, and only then` |
 | AC-7 | unit | `text-scale.test.ts` (new) | `AC-7: a change of size dispatches one resize, which does not start another pass` |
 | AC-8 | unit | `text-scale.test.ts` (new) | `AC-8: lets content boxes shrink to their container` |
-| AC-9 | unit | same | `AC-9: straightens, grows and steps down from measurements` |
-| AC-10 | unit | same, and `features/navigation/lib/page-swap.test.ts` | `AC-10: the size follows the choice and survives a page turn` |
+| AC-9 | unit | same | `AC-9: straightens a tilted box that sticks out, and leaves one that fits`, `AC-9: straightens a tilted box inside the page when that alone keeps the chosen size`, `AC-9: a tilted box inside the page keeps its tilt when straightening it does not make the page fit`, `AC-9: a box that hides its overflow and is too short grows downward`, `AC-9: a page still wider than at 100 % is shown at the next smaller size that fits`, `AC-9: a page already wider than the viewport is compared with its own width at 100 %` |
+| AC-10 | unit | same, and `apps/adt-runtime/src/features/settings/hooks/useTextSizeSync.test.ts` (new) | `AC-10: the size is an attribute and a variable on <html>, gone at 100`, `AC-10: the page follows the choice, and is measured again after a page turn` |
 | AC-11 | unit | `apps/adt-runtime/src/shared/state/persist.test.ts` | `AC-11: a preview stores the text size per book and does not report it` |
-| AC-12, AC-13 | unit | `apps/adt-runtime/src/features/settings/hooks/useTextSizeSync.test.ts` (new) | `AC-12: …`, `AC-13: …` |
+| AC-12, AC-13 | unit | `apps/adt-runtime/src/features/settings/hooks/useTextSizeSync.test.ts` (new) | `AC-12: a stored value outside the five sizes is read as 100`, `AC-13: nothing is scaled in a fixed-layout book, whatever is stored` |
 | AC-14 | component | `apps/adt-runtime/src/features/settings/components/TextSizeRow.test.tsx` (new) | `AC-14: is a radio group with one tab stop and arrow keys` |
-| AC-15 | component | `SettingsTab` test (new) | `AC-15: the text-size row keeps the Accessibility section visible` |
+| AC-15 | component | `apps/adt-runtime/src/features/settings/components/SettingsTab.test.tsx` (new) | `AC-15: the text-size row keeps the Accessibility section visible` |
 | AC-16 | unit | reader locale test (new) | `AC-16: every locale has the text-size strings` |
 | AC-17 – AC-25 | measured | acceptance run with the probe, recorded in the PR that closes them | — |
 

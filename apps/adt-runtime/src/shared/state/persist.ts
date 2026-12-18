@@ -64,9 +64,10 @@ export function studioPreviewBookLabel(
   return win.location.pathname.match(/\/books\/([^/]+)\//)?.[1] ?? null
 }
 
-/** The settings a book can default and lock, which Studio's preview reports
- * back for the export (see subscribePreviewSettings). */
-const READER_SETTING_KEYS = new Set(["dockWidth", "dockPosition", "dockAlign", "theme", "iconSize", "reduceMotion"])
+/** The settings stored per book in a Studio preview: those a book can default
+ * and lock, which the preview reports back for the export (see
+ * subscribePreviewSettings), and the text size, which it does not report. */
+const READER_SETTING_KEYS = new Set(["dockWidth", "dockPosition", "dockAlign", "theme", "iconSize", "reduceMotion", "textSize"])
 
 /**
  * Studio previews every book on one origin, so one localStorage. In a preview

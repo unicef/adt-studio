@@ -61,6 +61,7 @@ import {
 } from "@/features/glossary/lib/highlight"
 import { locateGlossaryTerm } from "@/features/glossary/lib/locate"
 import { initAnalytics } from "@/shared/lib/analytics"
+import { syncTextSize } from "@/features/settings/hooks/useTextSizeSync"
 import { installShowContentFallback, showMainContent } from "@/shared/lib/errors"
 import { activityModeAtom, isActivityPageAtom } from "@/features/activity/state/activity.atoms"
 import { initializeQuizActivity } from "@/features/activity/runtime/activity-quiz"
@@ -207,6 +208,9 @@ export function initializePageContent(): void {
   applyDOMTranslations()
 
   showMainContent()
+  // In the same task as the reveal, so the text is never seen at one size and
+  // then another; before the activities bind, so they measure the final layout.
+  syncTextSize(store, { remeasure: true })
   processGlossaryLocateHint()
 
   disposeActivityInitializers()
