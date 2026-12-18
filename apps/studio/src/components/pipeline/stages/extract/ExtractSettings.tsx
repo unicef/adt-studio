@@ -189,8 +189,8 @@ export function ExtractSettings({ bookLabel, tab = "general" }: { bookLabel: str
       {extractRerun.dialog}
       {tab === "general" && (
         <>
-          {/* Editing Language */}
-          <div className="max-w-sm">
+          {/* Editing Language. The id is where the Source quality panel's note links to. */}
+          <div id="editing-language" className="max-w-sm scroll-mt-4">
             <LanguagePicker
               selected={editingLanguage}
               onSelect={(v) => { setEditingLanguage(v); markDirty("editing_language") }}

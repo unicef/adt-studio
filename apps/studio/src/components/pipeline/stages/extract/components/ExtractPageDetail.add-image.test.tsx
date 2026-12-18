@@ -136,6 +136,21 @@ it("keeps unsaved prune choices unsaved, with the added image joined to them", a
   expect(screen.getByAltText("pg001_crop1")).toBeTruthy()
 })
 
+it("lists what the source assessment found on the page, under its images", () => {
+  setup()
+  expect(document.querySelector("[data-source-page-findings]")).toBeNull()
+  cleanup()
+
+  currentPage = {...page, sourceFindings: [{
+    id: "f1", kind: "raster-overlay-split", severity: "warning", pageIds: ["pg001"], params: {},
+    evidence: [{pageId: "pg001", imageId: "pg001_im001"}], recommendation: {type: "action", action: "figure-cleanup"},
+  }]} as typeof page
+  setup()
+  const list = document.querySelector("[data-source-page-findings]")!
+  expect(list.querySelectorAll("li")).toHaveLength(1)
+  expect(list.querySelector("code")?.textContent).toBe("pg001_im001")
+})
+
 it("offers cropping on a scanned page with no extracted images", async () => {
   currentPage = scannedPage
   vi.mocked(api.uploadCroppedImage).mockResolvedValue({imageId: "pg001_crop1", width: 50, height: 50, imageFilteringVersion: 2})

@@ -5,7 +5,7 @@ status: in-progress
 owner: "@gbergengruen"
 approvers: ["@ksokolovic"] # maintainer + product sign-off, 2026-11-17 (#1017 comment 6946992457)
 issues: ["#1016", "#1008", "#1012", "#901", "#676", "#985", "#326", "#749", "#957"]
-prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1282", "#1337", "#1339", "#1341", "#1343", "#1346", "#1347", "#1351", "#1352"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1282 is PR 3a (the pixmap pass); #1337 is PR 2a (the rule skeleton, the first rules and freshness); #1339 is PR 2b (the figure-geometry rules); #1341 is PR 2c (the signal-fed and document rules); #1343 is PR 2d (Extract writes the assessment); #1346 is PR 4a (the API read side and the fingerprint in four reads); #1347 is PR 4c (the derived Extract step warning)
+prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1282", "#1337", "#1339", "#1341", "#1343", "#1346", "#1347", "#1351", "#1352", "#1353"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1282 is PR 3a (the pixmap pass); #1337 is PR 2a (the rule skeleton, the first rules and freshness); #1339 is PR 2b (the figure-geometry rules); #1341 is PR 2c (the signal-fed and document rules); #1343 is PR 2d (Extract writes the assessment); #1346 is PR 4a (the API read side and the fingerprint in four reads); #1347 is PR 4c (the derived Extract step warning)
 adr: ""
 created: 2026-10-27
 updated: 2026-12-09
@@ -130,6 +130,17 @@ an extraction record: when the PDF is replaced after the route's check, such a b
 refused as `EXTRACTION_SOURCE_CHANGED`, as it is today, and nothing it holds is touched
 (decision 29, AC-10). The statement that an `extract` step row exists when the worker's
 admission runs was wrong and is removed.
+Amended on 2026-12-10, while PR 5b (#1353) was in draft, after the panel was tried on real
+books. The geometry rules report one finding per page, so cuaderno4 (38 pages) got 67 rows and
+english-std-4 (96 pages) 195, and the panel was more than ten screens long. The panel now
+shows one row per group of findings that share kind, severity and recommendation: the kind's
+title, the number of pages, one sentence about the pages together, the first three pages with
+what was measured on each, and the rest on request. Nothing is left out: every finding of the
+group can be opened from its row. The Critical, Warning and Info counts above the rows are
+buttons that lead to the rows of that severity, by mouse or keyboard. Only Studio changes
+(§Studio, AC-14). The assessment node,
+the API and the counts in the summary and the sidebar are as before. This change to an
+approved text needs the spec approver's confirmation.
 
 ## Problem (with evidence)
 
@@ -1338,10 +1349,23 @@ Adding a kind is a change to this contract and goes through this spec.
 Under `apps/studio/src/components/pipeline/stages/extract/`:
 
 - `components/SourceQualityPanel.tsx`, rendered in `ExtractView.tsx` above the page grid: a
-  readiness summary (tone green `ready` / amber `degraded` / red `poor`, counts by severity,
-  `pagesWithText/pageCount`, text profile), then one row per finding: severity chip,
+  readiness summary (tone green `ready` / amber `degraded` / red `poor`, the problems of each
+  severity with the pages they name — a problem is a row below, so one problem on 32 pages
+  counts once, "1 · on 32 pages"; `summary.counts` counts findings and is not shown —
+  `pagesWithText/pageCount`, text profile), then one row per group of findings: severity chip,
   translated title and description with `params`, page links into `ExtractPageDetail`, and a
-  recommendation line. A `setting` recommendation renders as "Set *<control label>* to
+  recommendation line. A group is the findings that share kind, severity and recommendation
+  (`groupFindings` in `lib/source-assessment-view.ts`); a rule that reports once per page
+  would otherwise fill the panel with one row per page. A group of one finding shows that
+  finding's own description and page links. A group of several shows the number of pages it
+  names, one sentence about the pages together (the optional `summary` of the kind's message
+  entry), then one line per finding with its page link and its own description: the first
+  three, and the rest behind "Show all *n*", in a list that scrolls on its own. The
+  recommendation and its note appear once per group. The rows are sorted by severity, and
+  each of the three severity counts that has rows is a button: it brings the first row of
+  its severity into view and moves the keyboard focus to that row (without animation when
+  the system asks for reduced motion). A count without rows is plain text. A `setting`
+  recommendation renders as "Set *<control label>* to
   **<value>**" using the same label the control shows on `ExtractLandingPage` /
   `ExtractSettings` (value-less: "Check *<control label>*"), with a note on how to apply it.
   The note is chosen by the setting key first, and only then by the book (decision 33,
@@ -1350,7 +1374,10 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
     only when the book is extracted again. The note follows `extractRerun` in `GET
     step-status` (SPEC-0003 RAC-24), in this order:
     1. `replace` is offered: the book can be extracted again with the new setting. The note
-       links to the Extract settings, where Replace keeps its own confirmation.
+       links to the setting's own control in the Extract settings (`figure_extraction_mode`
+       and `remove_watermarks` are switches on the Overview tab, which saves them at once and
+       offers "Extract again"; the General tab has neither, as the 2026-12-14 manual test
+       found), where Replace keeps its own confirmation.
     2. The book is a part (`BookSummary.part`, whichever reason step status reports for it:
        `part-book`, `run-active` or `downstream-output`): the setting is fixed by the book
        the part was split from and is changed there, before the parts are made. Both settings are part of the identity a part must
@@ -1373,8 +1400,10 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
 
   The panel never
   starts a run. Actions link where a target exists:
-  `mark-spreads` scrolls to `SpreadReview`; `figure-cleanup` opens the page detail of the
-  first evidence page (SPEC-0020's entry point); `get-text-pdf`, `trim-page-range` and
+  `mark-spreads` scrolls to `SpreadReview`; `figure-cleanup` reaches the page detail
+  (SPEC-0020's entry point) through the row's page buttons, and adds its own "Open <page>"
+  for the first evidence page only when the finding lists no page (a second button for a
+  page the row already shows read as a duplicate in the 2026-12-14 manual test); `get-text-pdf`, `trim-page-range` and
   `normalise-pages` are text only. Nothing is applied automatically.
 - `SummaryCard`, `SeverityLabel` and `FindingPageLinks` are lifted out of
   `components/validation/AccessibilityValidationTabs.tsx:35-186` into
@@ -1606,12 +1635,21 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
 - [x] AC-13: `assessSource` run twice on identical input (including `generatedAt`) yields
   deep-equal output, and
   `packages/pipeline/src/source-assessment.ts` imports nothing from `@adt/llm`.
-- [ ] AC-14: The Source quality panel renders one row per finding with translated title,
-  description and recommendation, and page links that open `ExtractPageDetail`; every
-  `SourceFindingKind` has a message entry, and all five catalogs contain the ids with no
-  empty `msgstr`.
+- [x] AC-14: The Source quality panel renders one row per group of findings that share kind,
+  severity and recommendation, with translated title, description and recommendation, and
+  page links that open `ExtractPageDetail`. A group of several findings shows its page count,
+  a sentence about the pages together and the recommendation once, lists the first three
+  findings each with its own description, and shows every other finding of the group on
+  request; a group of one shows that finding's own description. Each severity card counts
+  the rows of its severity and names the pages they cover. A severity count that has
+  rows is a button that brings the first row of its severity into view and moves the focus
+  to it. Every `SourceFindingKind` has
+  a message entry, every kind that a rule reports once per page has a group sentence, and all
+  five catalogs contain the ids with no empty `msgstr`.
 - [ ] AC-15: Page cards show a severity badge for every page listed in `pages[].kinds`, and
-  the StageSidebar Extract badge equals `counts.warning + counts.critical` (cuaderno4), with
+  the StageSidebar Extract badge equals the warning and critical problems (the panel's rows of
+  those severities, as the step warning counts them; not `counts.warning + counts.critical`,
+  which counts findings) (cuaderno4), with
   the partial marker exactly when `summary.coverage` is `"partial"`.
 - [ ] AC-16: With readiness `poor` (qa784), Sectioning runs and export prepares; no control is
   disabled because of the assessment.
@@ -1835,7 +1873,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   is evaluated against that language, and the panel does not show "Assessed with different
   settings". When the step leaves the effective editing language unchanged, no version is
   written. A failing hook does not fail the step.
-- [ ] AC-41: The note on a `setting` recommendation follows the setting, then the book. Each
+- [x] AC-41: The note on a `setting` recommendation follows the setting, then the book. Each
   of the four keys is rendered on three books: an Extract-only book for which `GET
   step-status` offers `replace`, a book with Sectioning output (`blockedReason:
   "downstream-output"`), and a part book.
@@ -1925,7 +1963,7 @@ findings are asserted in `packages/pipeline` tests.
 | AC-11 | unit + integration + browser | `packages/pipeline/src/__tests__/source-assessment.test.ts` (`sourceAssessmentWarning`, PR 2c), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (the `extract` event) and `apps/api/src/routes/stages.test.ts` (`GET step-status`) (PR 4c), `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (PR 5b, after #1013) | `AC-11: extract step warning appears only with warning or critical findings or partial coverage` |
 | AC-12 | integration | `apps/api/src/routes/source-assessment.test.ts`, `apps/api/src/routes/pages.test.ts` | `AC-12: returns the latest assessment, nulls when absent, and page rollups` |
 | AC-13 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-13: assessment is deterministic and provider-free` |
-| AC-14 | unit + browser | `apps/studio/src/lib/source-assessment-messages.test.ts`, `apps/studio/src/components/pipeline/stages/extract/components/SourceQualityPanel.test.tsx` | `AC-14: every finding kind has a translated title, description and recommendation` |
+| AC-14 | unit + browser | `apps/studio/src/lib/source-assessment-messages.test.ts`, `apps/studio/src/components/pipeline/stages/extract/components/SourceQualityPanel.test.tsx` | `AC-14: every finding kind has a translated title, description and recommendation`, `AC-14: every kind the rules report once per page has a sentence for the whole group`, `AC-14: they are one row, with a few pages shown and every page's detail on request`, `a card with findings is a button that moves the view and the focus to the first row of its severity` (also `apps/studio/src/lib/source-assessment-view.test.ts`: `AC-14: findings of one kind, severity and recommendation make one group, with every page they name`) |
 | AC-15 | browser | `apps/studio/src/components/pipeline/stages/extract/ExtractView.source-assessment.test.tsx`, `apps/studio/src/components/pipeline/StageSidebar.test.tsx` | `AC-15: page badges and the sidebar count follow the assessment` |
 | AC-16 | integration + browser | `apps/api/src/routes/stages.test.ts` (PR 4a), `apps/studio/src/components/pipeline/stages/extract/ExtractView.source-assessment.test.tsx` (PR 5b) | `AC-16: poor readiness never disables run or export` |
 | AC-17 | unit + integration | `packages/pipeline/src/__tests__/extract-report.test.ts` (exists from PR 0) | `AC-17: extract-report prints persisted findings and sets the exit code` |

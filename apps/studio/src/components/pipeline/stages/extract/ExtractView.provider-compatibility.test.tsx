@@ -36,6 +36,7 @@ vi.mock("../../pipeline-i18n", () => ({
 }))
 vi.mock("./components/ExtractPageDetail", () => ({ ExtractPageDetail: () => null }))
 vi.mock("./components/SpreadReview", () => ({ SpreadReview: () => null }))
+vi.mock("./components/SourceQualityPanel", () => ({ SourceQualityPanel: () => null }))
 vi.mock("./BookHeader", () => ({ BookHeader: () => null }))
 
 beforeEach(() => {
