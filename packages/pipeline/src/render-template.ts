@@ -205,12 +205,18 @@ export interface TemplateEngine {
 }
 
 /**
- * Create a template engine that renders Liquid templates from a directory.
- * Plain Liquid — no custom tags (unlike the prompt engine).
+ * Create a template engine that renders Liquid templates from one or more
+ * directories. Plain Liquid — no custom tags (unlike the prompt engine).
+ *
+ * Roots are searched in order and the first one holding the file wins, for
+ * the template itself and for every partial it includes. Callers that know
+ * the book pass `[<book>/templates, <global templates>]`, so a template saved
+ * for one book is the one that book renders with (#1230). A root that does
+ * not exist is skipped.
  */
-export function createTemplateEngine(templatesDir: string): TemplateEngine {
+export function createTemplateEngine(templatesDir: string | readonly string[]): TemplateEngine {
   const liquid = new Liquid({
-    root: [templatesDir],
+    root: typeof templatesDir === "string" ? [templatesDir] : [...templatesDir],
     extname: ".liquid",
     strictVariables: false,
   })

@@ -263,7 +263,8 @@ async function runAdmittedFullPipeline(
     const config = loadBookConfig(label, booksRoot, configPath)
     const cacheDir = options.cacheDir ?? path.join(path.resolve(booksRoot), label, ".cache")
     const promptEngine = createPromptEngine([path.join(bookDir, "prompts"), promptsDir], { basePromptModelId: config.base_prompt_model })
-    const templateEngine = createTemplateEngine(templatesDir)
+    // The book's own templates come first, so a per-book override is used (#1230).
+    const templateEngine = createTemplateEngine([path.join(bookDir, "templates"), templatesDir])
     const rateLimiter = config.rate_limit
       ? createRateLimiter(config.rate_limit.requests_per_minute)
       : undefined

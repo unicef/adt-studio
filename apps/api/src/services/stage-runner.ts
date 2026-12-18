@@ -1920,8 +1920,10 @@ async function runStoryboardStep(
     }
 
     // Create template engine
+    // The book's own templates come first, so a per-book override is used (#1230).
     const templatesDir = path.join(path.dirname(promptsDir), "templates")
-    const templateEngine = createTemplateEngine(templatesDir)
+    const bookTemplatesDir = path.join(path.resolve(booksDir), label, "templates")
+    const templateEngine = createTemplateEngine([bookTemplatesDir, templatesDir])
 
     // Create render model resolver (cached factory)
     const renderModels = new Map<string, LLMModel>()
