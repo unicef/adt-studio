@@ -7,7 +7,7 @@ import type {
   QuizGenerationOutput,
   TextCatalogOutput,
 } from "@adt/types"
-import { resolveQuizId, resolveQuizOptionId } from "@adt/types"
+import { isImageId, resolveQuizId, resolveQuizOptionId } from "@adt/types"
 
 import { getGlossaryItemTextId } from "../glossary.js"
 import { ACTIVITY_CLASSIFICATION_GUIDE } from "./activity.js"
@@ -71,7 +71,7 @@ export function renderAdtAgentGuide(
   const entries = ctx.catalog?.entries ?? []
   const sampleBodyText = entries.find((entry) => /_gp\d+_tx\d+$/.test(entry.id))
     ?? { id: "pg001_gp001_tx001", text: "" }
-  const sampleImageText = entries.find((entry) => /_im\d+$/.test(entry.id))
+  const sampleImageText = entries.find((entry) => isImageId(entry.id))
     ?? { id: "pg001_im001", text: "" }
   const samplePageId = ctx.pageList.find((page) => (
     page.section_id.startsWith("pg") && page.page_number !== undefined
