@@ -40,6 +40,43 @@ export const TTSProviderConfig = z.object({
 })
 export type TTSProviderConfig = z.infer<typeof TTSProviderConfig>
 
+/**
+ * Below this temperature Gemini's TTS models return no audio at all —
+ * reproducibly, whatever the input. Reported upstream (fails at <= 0.4, works
+ * from 0.5):
+ * https://discuss.ai.google.dev/t/gemini-2-5-tts-model-not-working-at-low-temperatures/137850
+ *
+ * We honour a lower value rather than clamping it — it is the user's setting —
+ * but warn before the run and name it in the resulting error.
+ */
+export const GEMINI_TTS_MIN_USABLE_TEMPERATURE = 0.5
+
+/**
+ * The highest temperature at which Gemini 2.5 TTS is reported to return no
+ * audio. Between this and {@link GEMINI_TTS_MIN_USABLE_TEMPERATURE} nothing is
+ * known either way, so nothing is claimed.
+ */
+export const GEMINI_TTS_MAX_FAILING_TEMPERATURE = 0.4
+
+/**
+ * Is this the known-risk configuration of SPEC-0018 (AC-2): Gemini 2.5 TTS at a
+ * temperature of 0.4 or below? The warning, the serial probe and the run-wide
+ * stop all hang on this one answer. Without a model it answers for the
+ * temperature alone (a book's settings, before any voice is resolved).
+ */
+export function isGeminiTtsRiskyTemperature(temperature: number | undefined, model?: string): boolean {
+  if (temperature === undefined || !(temperature <= GEMINI_TTS_MAX_FAILING_TEMPERATURE)) return false
+  return model === undefined || /^gemini-2\.5-.*tts/.test(model)
+}
+
+/**
+ * Floor for `speech.batch_max_chars`. Below this a page splits into so many
+ * separate requests that the cap works against itself: Gemini's voice can
+ * differ between requests, so over-splitting reintroduces the drift the cap
+ * exists to prevent.
+ */
+export const MIN_BATCH_MAX_CHARS = 120
+
 export const SpeechProvider = z.enum(["openai", "azure", "gemini", "elevenlabs"])
 export type SpeechProvider = z.infer<typeof SpeechProvider>
 
@@ -90,13 +127,20 @@ export const SpeechConfig = z.object({
   bit_rate: z.string().optional(),
   sample_rate: z.number().optional(),
   /**
-   * Gemini TTS sampling controls. Each sentence is synthesized in its own
-   * stateless request, so the model re-derives prosody every call and the tone
-   * can drift between sentences. A low temperature reduces that variance and a
-   * fixed seed makes delivery reproducible — together they keep the voice
-   * consistent across sentences. Ignored by OpenAI/Azure (their APIs have no
-   * such parameter). When unset, neither is sent and Gemini uses its own
-   * defaults — i.e. sampling control is disabled.
+   * Gemini TTS sampling controls, passed through best-effort. Ignored by
+   * OpenAI/Azure (their APIs have no such parameter). When unset, neither is
+   * sent and Gemini uses its own defaults.
+   *
+   * Neither parameter is documented for Gemini's TTS models, and **neither
+   * controls voice identity** — that comes from the voice name and from the
+   * performance notes in the prompt. Reaching for a low temperature or a fixed
+   * seed to stop a voice drifting between sentences does not work.
+   *
+   * Worse, a `temperature` below ~0.5 makes Gemini's TTS models return no
+   * audio at all, reproducibly, whatever the input:
+   * https://discuss.ai.google.dev/t/gemini-2-5-tts-model-not-working-at-low-temperatures/137850
+   * The value is honoured rather than clamped — it is the user's setting — but
+   * it is warned about before a run and named in the resulting error.
    */
   temperature: z.number().min(0).max(2).optional(),
   seed: z.number().int().optional(),
@@ -140,6 +184,19 @@ export const SpeechConfig = z.object({
    * languages keep the per-entry path.
    */
   batch_by_page: z.boolean().optional(),
+  /**
+   * Cap (in characters) on a single page-batched request's transcript. When a
+   * page exceeds it, the page is split into several requests at entry
+   * boundaries — never mid-entry, which would desync the alignment pass from
+   * the entry ids.
+   *
+   * Unset means one request per page however long it is, which is the old
+   * behaviour. Google recommends splitting transcripts into smaller chunks
+   * because "speech quality and consistency may begin to drift with generated
+   * outputs that are longer than a few minutes" — a multi-minute page is a
+   * common source of the voice changing partway through.
+   */
+  batch_max_chars: z.number().int().min(MIN_BATCH_MAX_CHARS).optional(),
   /** Text categories excluded from read-aloud (no audio generated or packaged) */
   excluded_categories: z.array(TextCatalogCategory).optional(),
   /** Individual text ids excluded from read-aloud; also mutes their `_easy_read` variants */
@@ -331,6 +388,10 @@ export const SpeechFileEntry = z.object({
   /** Explicit single-item synthesis under a page-batch preference when no
    * alignment key was available. Its input/context remains per item. */
   pageBatchFallback: z.literal("single-item").optional(),
+  /** Set on a page-batched slice whose start and end were worked out from the
+   * neighbouring entries because the transcriber heard none of its words. The
+   * audio is real, but its bounds are an estimate. Absent means located. */
+  alignment: z.literal("interpolated").optional(),
   voice: z.string(),
   model: z.string(),
   cached: z.boolean(),
@@ -402,11 +463,14 @@ export type TTSOutput = z.infer<typeof TTSOutput>
  * Optional on the wire for compatibility with clients/tests from older servers. */
 export const TTSReadEntry = SpeechFileEntry.pick({
   textId: true, language: true, fileName: true, voice: true, model: true,
-  cached: true, provider: true, voiceLabel: true,
+  cached: true, provider: true, voiceLabel: true, alignment: true,
 }).extend({ language: z.string().optional(), voiceSlot: VoiceSlot, cacheKey: z.string().optional() })
 export type TTSReadEntry = z.infer<typeof TTSReadEntry>
 export const TTSReadLanguage = z.object({
   entries: z.array(TTSReadEntry), failed: z.array(SpeechFailedEntry).optional(),
+  /** Text ids the language's speech catalog lists more than once. Each is
+   * narrated once; the repeat is a fault in the book's data. */
+  duplicateTextIds: z.array(z.string()).optional(),
   generatedAt: z.string(), version: z.number(), storageLanguage: z.string().optional(),
 })
 export type TTSReadLanguage = z.infer<typeof TTSReadLanguage>

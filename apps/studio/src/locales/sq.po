@@ -232,6 +232,10 @@ msgstr "{0, plural, one {Vlerësim i paplotë në # faqe.} other {Vlerësim i pa
 msgid "{0, plural, one {Review # comment} other {Review # comments}}"
 msgstr "{0, plural, one {Shqyrto # koment} other {Shqyrto # komente}}"
 
+#. placeholder {0}: failedAudioMap.size
+msgid "{0, plural, one {Speech could not be generated for # text in the last run.} other {Speech could not be generated for # texts in the last run.}}"
+msgstr "{0, plural, one {Të folurit nuk u gjenerua dot për # tekst në ekzekutimin e fundit.} other {Të folurit nuk u gjenerua dot për # tekste në ekzekutimin e fundit.}}"
+
 #. placeholder {0}: lockedLang.name
 msgid "{0} — type country or Enter for base"
 msgstr "{0} — shkruani vendin ose Enter për bazë"
@@ -1460,6 +1464,9 @@ msgstr "Një njoftim i sistemit kur dritarja është në sfond."
 
 msgid "A table-filling activity."
 msgstr "Një aktivitet me plotësim tabele."
+
+msgid "A temperature of {GEMINI_TTS_MAX_FAILING_TEMPERATURE} or below makes Gemini's text-to-speech models return no audio at all, so speech generation will fail for every Gemini language. Use {GEMINI_TTS_MIN_USABLE_TEMPERATURE} or above, or leave it empty."
+msgstr "Një temperaturë {GEMINI_TTS_MAX_FAILING_TEMPERATURE} ose më e ulët bën që modelet e Gemini-t për tekst-në-të-folur të mos kthejnë fare audio, prandaj gjenerimi i të folurit do të dështojë për çdo gjuhë që kalon nëpër Gemini. Përdorni {GEMINI_TTS_MIN_USABLE_TEMPERATURE} ose më shumë, ose lëreni bosh."
 
 msgid "A text box has no accessible name"
 msgstr "Një kuti teksti nuk ka emër të aksesueshëm"
@@ -6040,9 +6047,6 @@ msgstr "Gemini"
 msgid "Gemini API key is required to generate audio."
 msgstr "Çelësi API i Gemini është i nevojshëm për të gjeneruar audio."
 
-msgid "Gemini generates each sentence in its own request, so its tone can drift between sentences. Set a lower temperature (e.g. 0.4) to reduce that variation and a fixed seed to make delivery reproducible; leave both empty to disable them and use Gemini's own defaults. Only affects languages routed to Gemini — OpenAI and Azure ignore these. Changing either value regenerates Gemini audio on the next run."
-msgstr "Gemini e gjeneron çdo fjali në kërkesën e vet, prandaj toni mund të ndryshojë nga një fjali te tjetra. Vendos një temperaturë më të ulët (p.sh. 0.4) për ta zvogëluar këtë variacion dhe një farë të fiksuar për ta bërë leximin të riprodhueshëm; lëri të dyja bosh për t'i çaktivizuar dhe për të përdorur vlerat e paracaktuara të Gemini-t. Prek vetëm gjuhët e drejtuara te Gemini — OpenAI dhe Azure i shpërfillin. Ndryshimi i secilës vlerë e rigjeneron audion e Gemini në ekzekutimin e ardhshëm."
-
 msgid "Gemini models + TTS voices."
 msgstr "Modele Gemini + zëra TTS."
 
@@ -6054,9 +6058,6 @@ msgstr "Cilësimet e Gemini"
 
 msgid "Gemini Voice"
 msgstr "Zëri Gemini"
-
-msgid "Gemini voice consistency"
-msgstr "Qëndrueshmëria e zërit të Gemini"
 
 msgid "General"
 msgstr "Të përgjithshme"
@@ -8523,6 +8524,9 @@ msgstr "nevojitet përditësim"
 msgid "Needs your attention"
 msgstr "Kërkon vëmendjen tuaj"
 
+msgid "Neither setting is documented for Gemini's speech models, and neither controls which voice you get — that comes from the voice you pick. Leave both empty unless you have a specific reason. Changing either value regenerates Gemini audio on the next run."
+msgstr "Asnjë nga këto cilësime nuk është i dokumentuar për modelet e të folurit të Gemini-t dhe asnjëri nuk përcakton se cilin zë merrni — kjo varet nga zëri që zgjidhni. Lërini të dyja bosh, veç nëse keni një arsye të veçantë. Ndryshimi i njërës prej tyre rigjeneron audion e Gemini-t në ekzekutimin e ardhshëm."
+
 msgid "Never"
 msgstr "Kurrë"
 
@@ -9096,6 +9100,9 @@ msgstr "Asnjë — kushdo me lidhjen mund ta hapë."
 
 msgid "None found"
 msgstr "Asnjë e gjetur"
+
+msgid "None of this text's words were found in the page recording, so where its audio starts and ends was estimated from the texts around it. Listen to check it."
+msgstr "Asnjë fjalë e këtij teksti nuk u gjet në regjistrimin e faqes, prandaj fillimi dhe fundi i audios së tij u përafruan nga tekstet përreth. Dëgjojeni për ta kontrolluar."
 
 msgid "Normalization"
 msgstr "Normalizimi"
@@ -10138,6 +10145,9 @@ msgstr "Faqet në intervalin e zgjedhur"
 
 msgid "Pages in this part"
 msgstr "Faqe në këtë pjesë"
+
+msgid "Pages longer than this are split into several requests, at sentence boundaries. Gemini's voice tends to drift once a single recording runs past a few minutes, so capping the length keeps a long page sounding like one narrator. The trade-off is more requests: Gemini's voice can also differ between separate requests, so a low cap can cause the very drift you are trying to avoid. Leave empty to send each page as one request however long it is."
+msgstr "Faqet më të gjata se kjo ndahen në disa kërkesa, në kufijtë e fjalive. Zëri i Gemini-t priret të ndryshojë kur një regjistrim i vetëm i kalon disa minuta, prandaj kufizimi i gjatësisë bën që një faqe e gjatë të tingëllojë si një narrator i vetëm. Shkëmbimi është më shumë kërkesa: zëri i Gemini-t mund të ndryshojë edhe mes kërkesave të veçanta, ndaj një kufi i ulët mund të shkaktojë pikërisht ndryshimin që po përpiqeni ta shmangni. Lëreni bosh që çdo faqe të dërgohet si një kërkesë e vetme, sado e gjatë të jetë."
 
 msgid "Pages mix reading and exercises."
 msgstr "Faqet përziejnë leximin dhe ushtrimet."
@@ -11421,6 +11431,9 @@ msgstr "Kërkesë për riparim"
 msgid "Repeated data-id with different content"
 msgstr "data-id i përsëritur me përmbajtje të ndryshme"
 
+msgid "Repeated ID"
+msgstr "ID e përsëritur"
+
 msgid "Replace"
 msgstr "Zëvendëso"
 
@@ -11978,6 +11991,9 @@ msgstr "Manual Referues Shembull"
 
 msgid "Sample shown for illustration. The actual languages used come from your Output Languages list above."
 msgstr "Shembull për ilustrim. Gjuhët aktuale të përdorura vijnë nga lista juaj e Gjuhëve të Daljes më lart."
+
+msgid "Sampling"
+msgstr "Kampionimi"
 
 msgid "sans serif"
 msgstr "pa serif"
@@ -13292,6 +13308,9 @@ msgstr "Nda pjesën · faqet {0}–{1}"
 msgid "Split preview"
 msgstr "Pamja paraprake e ndarjes"
 
+msgid "Split requests longer than (characters)"
+msgstr "Ndaji kërkesat më të gjata se (karaktere)"
+
 msgid "Split section"
 msgstr "Ndaj seksionin"
 
@@ -13863,6 +13882,9 @@ msgstr "Motorët tekst në fjalim që tregojnë librin e përfunduar."
 
 msgid "Textbooks & Activities"
 msgstr "Tekste Shkollore dhe Aktivitete"
+
+msgid "Texts that already had audio keep their earlier recording."
+msgstr "Tekstet që kishin tashmë audio e ruajnë regjistrimin e mëparshëm."
 
 msgid "That change didn't go through, so nothing changed."
 msgstr "Ai ndryshim nuk u krye, ndaj asgjë nuk ndryshoi."
@@ -15066,6 +15088,9 @@ msgstr "Ky sistem nuk mund të shfaqë njoftime në desktop."
 msgid "This table of contents has conflicting chapter identities. Restore an earlier version before editing."
 msgstr "Kjo tabelë e përmbajtjes ka identitete kapitujsh që bien ndesh. Riktheni një version të mëparshëm para redaktimit."
 
+msgid "This text ID appears more than once in the book's speech list. It is narrated once."
+msgstr "Kjo ID teksti shfaqet më shumë se një herë në listën e rrëfimit të librit. Rrëfehet vetëm një herë."
+
 msgid "This text is only perceptible to assistive technologies."
 msgstr "Ky tekst perceptohet vetëm nga teknologjitë ndihmëse."
 
@@ -15090,6 +15115,9 @@ msgstr "Koha që lidhja ka qenë e hapur"
 
 msgid "Timestamps"
 msgstr "Vula kohore"
+
+msgid "Timing estimated"
+msgstr "Kohëzim i përafërt"
 
 msgid "Tip: {MODIFIER_LABEL}+Click the label to reset."
 msgstr "Këshillë: {MODIFIER_LABEL}+Kliko etiketën për ta rivendosur."
@@ -15560,6 +15588,9 @@ msgstr "Përditëso të gjitha"
 msgid "Update available"
 msgstr "Përditësim i disponueshëm"
 
+msgid "Update failed"
+msgstr "Përditësimi dështoi"
+
 msgid "Update filtered items"
 msgstr "Përditëso elementet e filtruara"
 
@@ -15839,6 +15870,9 @@ msgstr "Vërtetim"
 #. placeholder {0}: data.validationErrors.length
 msgid "Validation Errors ({0})"
 msgstr "Gabime vërtetimi ({0})"
+
+msgid "Values below {MIN_BATCH_MAX_CHARS} are raised to {MIN_BATCH_MAX_CHARS} when you save — below that a page splits into so many requests that the voice is more likely to change, not less."
+msgstr "Vlerat nën {MIN_BATCH_MAX_CHARS} ngrihen në {MIN_BATCH_MAX_CHARS} kur ruani — nën atë vlerë një faqe ndahet në aq shumë kërkesa sa zëri ka më shumë gjasa të ndryshojë, jo më pak."
 
 msgid "Variables"
 msgstr "Variabla"

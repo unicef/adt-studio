@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
-const speechRouting = vi.hoisted(() => ({ languages: ["fr", "es"], config: {} as Record<string, unknown>, tts: { languages: {} } as { languages: Record<string, { entries: unknown[]; storageLanguage?: string }> }, available: [] as string[], globalAvailable: false, queueRun: vi.fn() }))
+const speechRouting = vi.hoisted(() => ({ languages: ["fr", "es"], config: {} as Record<string, unknown>, tts: { languages: {} } as { languages: Record<string, { entries: unknown[]; failed?: unknown[]; storageLanguage?: string; duplicateTextIds?: string[] }> }, available: [] as string[], globalAvailable: false, queueRun: vi.fn() }))
 const saveActions = vi.hoisted(() => ({ stay: async () => {}, restoring: (_next: boolean) => {}, speechRestoring: false, discard: () => {}, speechEditing: (_id: string, _language: string, _editing: boolean) => {} }))
 const join = (strings: TemplateStringsArray | { message: string }, ...values: unknown[]): string =>
   "message" in strings ? strings.message : strings.reduce((text, part, index) => text + part + (values[index] ?? ""), "")
@@ -280,6 +280,75 @@ it("uses the returned physical namespace for selected and source-language audio"
   expect(getAudioUrl).toHaveBeenCalledWith("book", "en_legacy", "en.mp3", undefined)
 })
 
+
+it("AC-2: a failed run says so at the top, with the reason, and marks a text that kept its earlier audio", async () => {
+  const reason = "Gemini TTS response did not include audio data. The configured temperature 0 is at or below 0.4. Raise speech.temperature to 0.5 or above, or leave it unset."
+  speechRouting.tts = { languages: { fr: {
+    entries: [{ textId: "pg001_text", fileName: "fr.mp3", voice: "Narrator", voiceSlot: "primary" }],
+    failed: [
+      { textId: "pg001_text", error: reason, voiceSlot: "primary" },
+      { textId: "pg002_text", error: `Not attempted: an earlier Gemini request in this run returned no audio. ${reason}`, voiceSlot: "primary" },
+      { textId: "pg003_text", error: "Another narrator's failure", voiceSlot: "secondary" },
+    ],
+  } } }
+  vi.mocked(api.getWordTimestamps).mockResolvedValue({ entries: {}, generatedAt: "old" })
+  renderLanguages("speech")
+  const notice = await screen.findByTestId("speech-failures-notice")
+  expect(notice.textContent).toContain("Speech could not be generated for 2 texts in the last run.")
+  expect(notice.textContent).toContain(reason)
+  expect(notice.textContent).not.toContain("Not attempted")
+  expect(notice.textContent).not.toContain("Another narrator")
+  expect(notice.textContent).toContain("Texts that already had audio keep their earlier recording.")
+  const badge = screen.getByText("Update failed")
+  expect(badge.getAttribute("title")).toBe(reason)
+  expect(screen.queryByText("Failed")).toBeNull()
+})
+
+it("AC-2: a text with no earlier audio keeps the plain Failed badge, and a clean run shows no notice", async () => {
+  speechRouting.tts = { languages: { fr: { entries: [], failed: [{ textId: "pg001_text", error: "Blocked by the provider", voiceSlot: "primary" }] } } }
+  renderLanguages("speech")
+  const notice = await screen.findByTestId("speech-failures-notice")
+  expect(notice.textContent).toContain("Speech could not be generated for 1 text in the last run.")
+  expect(notice.textContent).toContain("Blocked by the provider")
+  expect(notice.textContent).not.toContain("keep their earlier recording")
+  expect(screen.getByText("Failed")).toBeTruthy()
+  expect(screen.queryByText("Update failed")).toBeNull()
+  cleanup()
+  vi.mocked(getAudioUrl).mockClear()
+  speechRouting.tts = { languages: { fr: { entries: [{ textId: "pg001_text", fileName: "fr.mp3", voice: "Narrator", voiceSlot: "primary" }], failed: [] } } }
+  vi.mocked(api.getWordTimestamps).mockResolvedValue({ entries: {}, generatedAt: "old" })
+  renderLanguages("speech")
+  await waitFor(() => expect(getAudioUrl).toHaveBeenCalledWith("book", "fr", "fr.mp3", undefined))
+  expect(screen.queryByTestId("speech-failures-notice")).toBeNull()
+})
+
+it("AC-6: marks audio whose slice timing was estimated, and no other audio", async () => {
+  const entry = { textId: "pg001_text", fileName: "fr.mp3", voice: "Narrator", voiceSlot: "primary" }
+  speechRouting.tts = { languages: { fr: { entries: [{ ...entry, alignment: "interpolated" }] } } }
+  vi.mocked(api.getWordTimestamps).mockResolvedValue({ entries: {}, generatedAt: "old" })
+  renderLanguages("speech")
+  expect(await screen.findByText("Timing estimated")).toBeTruthy()
+  cleanup()
+  vi.mocked(getAudioUrl).mockClear()
+  speechRouting.tts = { languages: { fr: { entries: [entry] } } }
+  renderLanguages("speech")
+  await waitFor(() => expect(getAudioUrl).toHaveBeenCalledWith("book", "fr", "fr.mp3", undefined))
+  expect(screen.queryByText("Timing estimated")).toBeNull()
+})
+
+it("AC-5: marks a text id the speech catalog lists more than once", async () => {
+  const entries = [{ textId: "pg001_text", fileName: "fr.mp3", voice: "Narrator", voiceSlot: "primary" }]
+  speechRouting.tts = { languages: { fr: { entries, duplicateTextIds: ["pg001_text"] } } }
+  vi.mocked(api.getWordTimestamps).mockResolvedValue({ entries: {}, generatedAt: "old" })
+  renderLanguages("speech")
+  expect(await screen.findByText("Repeated ID")).toBeTruthy()
+  cleanup()
+  vi.mocked(getAudioUrl).mockClear()
+  speechRouting.tts = { languages: { fr: { entries, duplicateTextIds: ["pg999_text"] } } }
+  renderLanguages("speech")
+  await waitFor(() => expect(getAudioUrl).toHaveBeenCalledWith("book", "fr", "fr.mp3", undefined))
+  expect(screen.queryByText("Repeated ID")).toBeNull()
+})
 
 it("recovers an unrelated stale Save without collapsing interleaved active or retired duplicate groups", async () => {
   const stored = [

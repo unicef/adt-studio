@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
+  isGeminiTtsRiskyTemperature,
   SpeechConfig,
   SpeechFileEntry,
   SpeechFailedEntry,
@@ -15,7 +16,7 @@ import {
   parseVoiceSlotEntryId,
   sortSpeechEntries,
 } from "../speech.js"
-import { TTS_MODELS_BY_PROVIDER, speechModelProvider } from "../speech.js"
+import { MIN_BATCH_MAX_CHARS, TTS_MODELS_BY_PROVIDER, speechModelProvider } from "../speech.js"
 import {
   getTextCatalogCategory,
   answerTextId,
@@ -563,3 +564,38 @@ describe("speechModelProvider", () => {
     expect(speechModelProvider("my-custom-voice-model")).toBeUndefined()
   })
 })
+
+describe("speech.batch_max_chars", () => {
+  it("AC-7: accepts a whole number at or above the floor and keeps it", () => {
+    expect(SpeechConfig.parse({ batch_max_chars: MIN_BATCH_MAX_CHARS }).batch_max_chars).toBe(MIN_BATCH_MAX_CHARS)
+    expect(SpeechConfig.parse({ batch_max_chars: 4000 }).batch_max_chars).toBe(4000)
+  })
+
+  it("AC-7: rejects a value below the floor, a fraction and a non-number", () => {
+    expect(SpeechConfig.safeParse({ batch_max_chars: MIN_BATCH_MAX_CHARS - 1 }).success).toBe(false)
+    expect(SpeechConfig.safeParse({ batch_max_chars: 500.5 }).success).toBe(false)
+    expect(SpeechConfig.safeParse({ batch_max_chars: "500" }).success).toBe(false)
+  })
+
+  it("AC-7: a config without the setting stays valid and gains no default", () => {
+    const parsed = SpeechConfig.parse({})
+    expect("batch_max_chars" in parsed).toBe(false)
+  })
+})
+
+describe("isGeminiTtsRiskyTemperature", () => {
+  it("AC-2: 0.4 and below is the known-risk range; unset, 0.45 and 0.5 are not", () => {
+    expect(isGeminiTtsRiskyTemperature(0)).toBe(true)
+    expect(isGeminiTtsRiskyTemperature(0.4)).toBe(true)
+    expect(isGeminiTtsRiskyTemperature(0.45)).toBe(false)
+    expect(isGeminiTtsRiskyTemperature(0.5)).toBe(false)
+    expect(isGeminiTtsRiskyTemperature(undefined)).toBe(false)
+  })
+
+  it("AC-2: applies to Gemini 2.5 TTS models, and to any model when none is named", () => {
+    expect(isGeminiTtsRiskyTemperature(0, "gemini-2.5-flash-preview-tts")).toBe(true)
+    expect(isGeminiTtsRiskyTemperature(0, "gemini-2.5-pro-preview-tts")).toBe(true)
+    expect(isGeminiTtsRiskyTemperature(0, "gemini-3.8-flash-tts")).toBe(false)
+  })
+})
+

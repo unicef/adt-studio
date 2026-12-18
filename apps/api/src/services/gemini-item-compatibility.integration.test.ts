@@ -4,7 +4,7 @@ import path from "node:path"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { createBookStorage } from "@adt/storage"
 import { loadBookConfig, readOutputCatalog } from "@adt/pipeline"
-import type { TTSOutput } from "@adt/types"
+import type { TTSOutput, TTSReadResponse } from "@adt/types"
 import { createTTSRoutes } from "../routes/tts.js"
 import { createStageRunner } from "./stage-runner.js"
 
@@ -43,7 +43,7 @@ function generate(options: { voiceSlot?: "primary" | "secondary"; alignment?: bo
     method: "POST", signal: options.signal,
     headers: { "Content-Type": "application/json", "X-Gemini-API-Key": "fixture", ...(options.alignment ? { "X-OpenAI-Key": "fixture" } : {}) },
     body: JSON.stringify({ textId: "pg001_t001", language: "en", voiceSlot: options.voiceSlot,
-      ...(options.replace ? { replace: { signature: status.signature, contentHash: status.contentHash } } : {}) }),
+      ...(options.replace ? { replacement: { identity: status.identity, signature: status.signature, contentHash: status.contentHash } } : {}) }),
   })
 }
 beforeEach(() => {
@@ -225,4 +225,138 @@ it.each(["stage", "retry"])("%s recovers an unavailable legacy recording and pre
     expect(history.find(row => row.version === 1)?.data).toEqual({entries, generatedAt: "legacy"})
     expect(fs.readFileSync(path.join(reopened.bookDir!, "audio", "en", "existing.wav"), "utf8")).toBe("Retained legacy bytes")
   } finally { reopened.close() }
+})
+
+// #846 review. `batch_max_chars` splits a long page into several requests, and
+// each entry is stamped with the signature of the request it travelled in. The
+// catalog has to expect that same signature, or a split page is never current:
+// every run would select and re-publish it, and Studio would always show it as
+// needing an update.
+it("AC-7: a page split by batch_max_chars is current after the run, and the next run leaves it alone", async () => {
+  const first = "The first sentence of this page is deliberately long enough to fill most of one request."
+  const second = "The second sentence is just as long, so the two cannot travel together under the cap."
+  configure("  batch_max_chars: 120\n")
+  source(first, second)
+  const runStage = () => createStageRunner().run(label, { booksDir: root, promptsDir, configPath: configPath(), fromStage: "speech", toStage: "speech",
+    credentials: { gemini: { apiKey: "fixture" }, openai: { apiKey: "fixture" } } }, { emit: () => {} })
+
+  await runStage()
+  const synthesized = () => transport.mock.calls.filter(([url]) => String(url).includes(":generateContent"))
+  // Two requests: one per sentence.
+  expect(synthesized()).toHaveLength(2)
+  const published = audio()!
+  expect(published.data.entries.map((entry) => entry.textId).sort()).toEqual(["pg001_t001", "pg001_t002"])
+  const audioStatuses = () => statuses().filter((item) => item.identity.kind === "audio")
+  expect(audioStatuses().map((item) => [item.identity.id, item.current, item.updateNeeded])).toEqual([
+    ["pg001_t001", true, false],
+    ["pg001_t002", true, false],
+  ])
+
+  await runStage()
+  expect(synthesized()).toHaveLength(2)
+  // The same files, with the same evidence: nothing was produced again.
+  expect(audio()!.data.entries.map((entry) => [entry.textId, entry.fileName, entry.speechInputSignature]))
+    .toEqual(published.data.entries.map((entry) => [entry.textId, entry.fileName, entry.speechInputSignature]))
+
+  // Regenerating one entry asks for its own request, not the whole long page.
+  // That request was already made by the run, so its recording is reused; the
+  // whole page would have been a third, longer request.
+  const response = await generate({ alignment: true, replace: true })
+  expect(response.status, await response.clone().text()).toBe(200)
+  expect(synthesized()).toHaveLength(2)
+  for (const [, init] of synthesized()) {
+    const body = String(init?.body)
+    expect(body.includes("The first sentence") && body.includes("The second sentence")).toBe(false)
+  }
+  expect(audioStatuses().every((item) => item.current)).toBe(true)
+})
+
+// #846 review. A page run can report an entry whose audio could not be located
+// in the page recording, and it tells the user to regenerate that entry from
+// the Speech view. The page recording is cached, so asking for the page again
+// returns the same recording and the same gap. The entry the user asked for is
+// therefore narrated on its own, with the voice they chose, and recorded as such.
+it("AC-6: regenerating an entry the page recording has no audio for narrates that entry on its own", async () => {
+  transport.mockImplementation(async (url) => {
+    if (String(url).includes(":generateContent")) return Response.json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/L16;rate=24000", data: Buffer.alloc(96000).toString("base64") } }] } }] })
+    // The recording holds the second sentence only.
+    if (String(url).includes("/audio/transcriptions")) return Response.json({ text: "Neighbor", duration: 2, words: [{ word: "Neighbor", start: 0, end: 1.9 }] })
+    throw new Error(`Unexpected provider URL: ${url}`)
+  })
+  await createStageRunner().run(label, { booksDir: root, promptsDir, configPath: configPath(), fromStage: "speech", toStage: "speech",
+    credentials: { gemini: { apiKey: "fixture" }, openai: { apiKey: "fixture" } } }, { emit: () => {} })
+  const synthesized = () => transport.mock.calls.filter(([url]) => String(url).includes(":generateContent"))
+  expect(synthesized()).toHaveLength(1)
+  expect(audio()!.data.failed?.map((item) => item.textId)).toEqual(["pg001_t001"])
+  expect(audio()!.data.entries.map((entry) => entry.textId)).toEqual(["pg001_t002"])
+
+  const response = await generate({ alignment: true })
+  expect(response.status, await response.clone().text()).toBe(200)
+  // One more request, for this entry alone.
+  expect(synthesized()).toHaveLength(2)
+  const body = String(synthesized()[1][1]?.body)
+  expect(body).toContain("Hello")
+  expect(body).not.toContain("Neighbor")
+  const published = audio()!.data
+  expect(published.entries.find((entry) => entry.textId === "pg001_t001")).toMatchObject({ pageBatchFallback: "single-item", voice: "Kore" })
+  expect(published.failed ?? []).toEqual([])
+  expect(statuses().filter((item) => item.identity.kind === "audio").map((item) => [item.identity.id, item.current])).toEqual([
+    ["pg001_t001", true],
+    ["pg001_t002", true],
+  ])
+})
+
+const runSpeech = () => createStageRunner().run(label, { booksDir: root, promptsDir, configPath: configPath(), fromStage: "speech", toStage: "speech",
+  credentials: { gemini: { apiKey: "fixture" }, openai: { apiKey: "fixture" } } }, { emit: () => {} })
+const readSpeech = async () => (await (await createTTSRoutes(root, configPath(), undefined, promptsDir).request(`/books/${label}/tts`)).json()) as TTSReadResponse
+
+// SPEC-0018 AC-6. When the page recording holds a sentence the transcriber did
+// not hear, the sentence's place in the recording is worked out from its
+// neighbours. The audio is kept, and it is recorded and shown as estimated: it
+// may start late, end early or carry a neighbour's words, and only a listen tells.
+it("AC-6: preserves only real audio with truthful alignment", async () => {
+  const db = storage()
+  try { db.putNodeData("text-catalog", "book", { entries: [{ id: "pg001_t001", text: "Hello world" }, { id: "pg001_t002", text: "mumbled aside" }, { id: "pg001_t003", text: "Goodbye now" }], generatedAt: "fixture" }) }
+  finally { db.close() }
+  transport.mockImplementation(async (url) => {
+    if (String(url).includes(":generateContent")) return Response.json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/L16;rate=24000", data: Buffer.alloc(144000).toString("base64") } }] } }] })
+    // The middle sentence was narrated but not heard by the transcriber.
+    if (String(url).includes("/audio/transcriptions")) return Response.json({ text: "Hello world Goodbye now", duration: 3, words: [{ word: "Hello", start: 0, end: 0.4 }, { word: "world", start: 0.4, end: 0.8 }, { word: "Goodbye", start: 2, end: 2.4 }, { word: "now", start: 2.4, end: 2.8 }] })
+    throw new Error(`Unexpected provider URL: ${url}`)
+  })
+
+  await runSpeech()
+
+  const stored = audio()!.data
+  expect(stored.failed ?? []).toEqual([])
+  expect(stored.entries.map((entry) => [entry.textId, entry.alignment])).toEqual([
+    ["pg001_t001", undefined],
+    ["pg001_t002", "interpolated"],
+    ["pg001_t003", undefined],
+  ])
+  // The Speech view is told, so it can mark the entry.
+  const read = await readSpeech()
+  expect(read.languages.en.entries.map((entry) => [entry.textId, entry.alignment])).toEqual([
+    ["pg001_t001", undefined],
+    ["pg001_t002", "interpolated"],
+    ["pg001_t003", undefined],
+  ])
+})
+
+// SPEC-0018 AC-5. A text id that appears twice on a page is narrated once, and
+// the repeat is reported to the Speech view as a fault in the book's data
+// instead of being dropped without a word.
+it("AC-5: a repeated text id is narrated once and reported to the Speech view", async () => {
+  await runSpeech()
+  expect((await readSpeech()).languages.en.duplicateTextIds).toBeUndefined()
+
+  const db = storage()
+  try {
+    const catalog = db.getLatestNodeData("core-tts-catalog", "en")!.data as { entries: Array<{ id: string }> }
+    db.putNodeData("core-tts-catalog", "en", { ...catalog, entries: [...catalog.entries, catalog.entries[0]] })
+  } finally { db.close() }
+
+  const read = await readSpeech()
+  expect(read.languages.en.duplicateTextIds).toEqual(["pg001_t001"])
+  expect(read.languages.en.entries.map((entry) => entry.textId)).toEqual(["pg001_t001", "pg001_t002"])
 })

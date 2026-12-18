@@ -13,6 +13,7 @@ import { normalizeLocale, getBaseLanguage } from "./language-context.js"
 import { deriveOutputStatus, inputSignature, outputIdentityKey, withOutputLocations } from "./output-freshness.js"
 import { speechPageId, isBatchableSpeechEntry, isSpeakableText, computePageSpeechInputSignature, computeSpeechCacheKey, loadVoicesConfig, loadSpeechInstructions, resolveSpeechVoice, resolveSpeechFormat, resolveInstructions, stripEmojis, elevenLabsVoiceSettingsFromConfig, findAdjacentSpeechText } from "./speech.js"
 import { collectElementAudioTextIds } from "./element-audio-ids.js"
+import { batchRequestEntries } from "./speech-batch.js"
 
 /** The catalog id whose text is the adjacent ElevenLabs context, skipping
  * element-audio entries so a script can never become a real entry's context. */
@@ -238,7 +239,7 @@ function projectOutputCatalog(options: Parameters<typeof readOutputCatalog>[0]):
         })
         const pageId = pageOf(source)
         if (prior?.pageBatchFallback !== "single-item" && isBatchableSpeechEntry(pageId, voice.provider, language, config.speech)) {
-          const context = speechEntries.filter((entry) => pageOf(entry) === pageId && !isTtsExcluded(entry.id, config.speech, authoredElementAudioIds))
+          const context = batchRequestEntries(speechEntries.filter((entry) => pageOf(entry) === pageId && !isTtsExcluded(entry.id, config.speech, authoredElementAudioIds)), source.id, config.speech?.batch_max_chars)
           speechSignature = computePageSpeechInputSignature({ entries: context, voice: voice.voice, model: voice.model, instructions: resolveInstructions(language, instructions), provider: voice.provider, geminiTemperature: config.speech?.temperature, geminiSeed: config.speech?.seed })
         }
         let usable = false
