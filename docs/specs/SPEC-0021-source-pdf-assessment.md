@@ -5,7 +5,7 @@ status: in-progress
 owner: "@gbergengruen"
 approvers: ["@ksokolovic"] # maintainer + product sign-off, 2026-11-17 (#1017 comment 6946992457)
 issues: ["#1016", "#1008", "#1012", "#901", "#676", "#985", "#326", "#749", "#957"]
-prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1282", "#1337", "#1339", "#1341", "#1343", "#1346", "#1347", "#1351"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1282 is PR 3a (the pixmap pass); #1337 is PR 2a (the rule skeleton, the first rules and freshness); #1339 is PR 2b (the figure-geometry rules); #1341 is PR 2c (the signal-fed and document rules); #1343 is PR 2d (Extract writes the assessment); #1346 is PR 4a (the API read side and the fingerprint in four reads); #1347 is PR 4c (the derived Extract step warning)
+prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1282", "#1337", "#1339", "#1341", "#1343", "#1346", "#1347", "#1351", "#1352"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1282 is PR 3a (the pixmap pass); #1337 is PR 2a (the rule skeleton, the first rules and freshness); #1339 is PR 2b (the figure-geometry rules); #1341 is PR 2c (the signal-fed and document rules); #1343 is PR 2d (Extract writes the assessment); #1346 is PR 4a (the API read side and the fingerprint in four reads); #1347 is PR 4c (the derived Extract step warning)
 adr: ""
 created: 2026-10-27
 updated: 2026-12-09
@@ -288,8 +288,10 @@ input pages carries the typed step warning `sectioning-unreadable`. A skipped st
 free-text message, because only a done step carries warnings. v0.11.0 was released with
 #884 and writes this outcome as free text on a done row, so the legacy adapter reads that
 message as the same typed warning (§Step warnings, AC-27, AC-39); (31) the
-metadata step appends a `settings-change` version when it changes the effective editing
-language of a book that has a node (§Snapshot and current settings, AC-40); (32) an
+metadata step appends a version when it changes the effective editing
+language of a book that has a node (§Snapshot and current settings, AC-40). It has its own
+trigger, `metadata`, so the panel does not say a setting changed when the user changed
+none (2026-12-14 manual test); (32) an
 assessment belongs to one extraction, the one `assessedExtraction` names. SPEC-0003's Extract
 re-run actions (RAC-20–24: Studio and API only, on a book that holds nothing but Extract
 output) follow from that. A resume runs no extraction and leaves every version as it is. A
@@ -428,7 +430,7 @@ export const SourceAssessment = z.object({
   schemaVersion: z.literal(1),
   generatedAt: z.string(),   // passed in through SourceAssessmentInput, never read from the clock inside assessSource
   rulesVersion: z.number().int(),   // SOURCE_RULES_VERSION when written; bumped by any rule, threshold or recommendation change (§Lifecycle)
-  trigger: z.enum(["extract", "spreads-reapply", "settings-change", "reassess"]),
+  trigger: z.enum(["extract", "spreads-reapply", "settings-change", "metadata", "reassess"]),
   assessedExtraction: z.string().nullable(),   // the `attemptId` of the extraction manifest (`extraction.json`, #884) the input was built from; null for a book without a manifest (extracted before #884, or assembled from parts)
   source: z.object({ producer: z.string().nullable(), creator: z.string().nullable(), format: z.string().nullable(), encryption: z.string().nullable(), totalPagesInPdf: z.number().int(), bytes: z.number().int(),
                      producerFamily: z.enum(["indesign", "illustrator", "office", "web-design", "scanner", "inpage", "other"]),   // from producer/creator, the taxonomy's producer table
@@ -846,7 +848,7 @@ manifest).
 | A downstream setting the rules read changes | a version with `trigger: "settings-change"` (§Snapshot and current settings) | the new assessment |
 | Reassess | a version with `trigger: "reassess"`, built from storage | the new assessment |
 | An attempted extraction rerun that names no Extract re-run action, or on a book that is not Extract-only | nothing: the API refuses it before anything is cleared; the CLI and a direct call go through admission, which gives a verified reuse (row above) or a rejection before mutation (below) | the existing versions, unchanged |
-| Resume of an unfinished Extract stage (SPEC-0003 RAC-21) | nothing by the extraction, which does not run again. If the resumed `metadata` step changes the effective editing language, it appends a `settings-change` version (§Snapshot and current settings) | the existing versions. A book that had no node stays "Not assessed" with Reassess |
+| Resume of an unfinished Extract stage (SPEC-0003 RAC-21) | nothing by the extraction, which does not run again. If the resumed `metadata` step changes the effective editing language, it appends a `metadata` version (§Snapshot and current settings) | the existing versions. A book that had no node stays "Not assessed" with Reassess |
 | Retry of a failed extraction or Replace of a complete one (SPEC-0003 RAC-22, RAC-23) | the reset deletes every version together with the pages, the images and the other Extract-owned nodes. When the new attempt completes, it writes a first version (`trigger: "extract"`, `assessedExtraction`: the new `attemptId`) | the new assessment. The earlier versions described pages and images that no longer exist, and they are not kept (decision 32) |
 | An extraction that failed or was interrupted (manifest `failed` or `extracting`) | nothing: the node is written only after a complete extraction, and every later trigger is refused (below) | no assessment. The extraction is retried when step status offers Retry (SPEC-0003 RAC-22); otherwise the book is created again |
 | A book assembled from parts (`part-service.ts`) | nothing: the merge copies the pages and their per-page nodes, not the parts' assessments, and writes no manifest | "Not assessed" with Reassess. A Reassess has no signals, so coverage stays partial, and `assessedExtraction` is null |
@@ -1114,8 +1116,8 @@ The `metadata` step is a third trigger (decision 31). When Extract runs, the eff
 language is usually unknown: extraction sets no `language_code`, and the wizard stores an
 editing language only when the user chose one. The `metadata` step then sets the book
 language. When that step changes the effective editing language of a book that has a node,
-its runner (the API stage runner and the CLI DAG) runs the same hook (`trigger:
-"settings-change"`). `script-mismatch` is then evaluated against the real language, and the
+its runner (the API stage runner and the CLI DAG) runs the same hook, with its own trigger
+(`trigger: "metadata"`): the user changed no setting. `script-mismatch` is then evaluated against the real language, and the
 panel does not open on "Assessed with different settings" (AC-40).
 
 The panel header reads "Assessed <date> · <trigger>". If the node's `settings` disagree with
@@ -1776,7 +1778,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   "partial"` and `incompletePages` equal to the page count. It is identical to a Reassess of
   the same storage, and `page-geometry`'s size half and `layered-artwork`'s blend half are
   still evaluated.
-- [ ] AC-34: Images added later do not move the assessment. On cuaderno4, after an image is
+- [x] AC-34: Images added later do not move the assessment. On cuaderno4, after an image is
   added to a page by upload, by picking an image from another page and by "Crop from page"
   (#1104), no new version exists. A Reassess then gives the same findings and counts as before
   the additions, because `pageInputFromStorage` reads only `source IN ('page', 'extract')`.
@@ -1827,9 +1829,9 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   `"legacy"`, an amber done pill, and a popover that names up to five pages, shows the total
   and adds the older-version line. A v0.11.0 row with the same message and status `skipped`
   has no warnings, no amber pill, and keeps the message in `stepMessages`.
-- [ ] AC-40: The metadata step refreshes the assessment. A book is extracted with no editing
+- [x] AC-40: The metadata step refreshes the assessment. A book is extracted with no editing
   language, so its node records `editingLanguage: null`. The `metadata` step sets the book
-  language, and a new version with `trigger: "settings-change"` records it. `script-mismatch`
+  language, and a new version with `trigger: "metadata"` records it. `script-mismatch`
   is evaluated against that language, and the panel does not show "Assessed with different
   settings". When the step leaves the effective editing language unchanged, no version is
   written. A failing hook does not fail the step.
@@ -1937,22 +1939,22 @@ findings are asserted in `packages/pipeline` tests.
 | AC-25 | unit + integration | `packages/storage/src/__tests__/step-warnings.test.ts`, `packages/pipeline/src/__tests__/step-warnings.test.ts` (the shared persist helper), `apps/api/src/routes/books.test.ts` (`GET step-status`), `apps/api/src/services/sectioning-existing-book.test.ts` (the live event) (#1013); the `extract` event-versus-GET equality in `apps/api/src/services/extract-replace.test.ts` (a real Extract run) and its divergence after a later version in `apps/api/src/routes/stages.test.ts` (PR 4c) | `AC-25: step warnings are persisted typed, returned for done steps and cleared on restart` |
 | AC-26 | unit + component + browser | `apps/studio/src/lib/step-warnings.test.ts`, `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (#1013); the `es` rendering is checked in a browser, because Studio unit tests stub the Lingui macros, and the CI i18n job enforces complete catalogs | `AC-26: every step warning kind renders a translated summary`; `AC-26: a done pill is amber with a warning only when its step has warnings` |
 | AC-27 | integration + component | `packages/storage/src/__tests__/step-warnings.test.ts`, `apps/api/src/services/part-service.test.ts` (part merge), `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (amber pill and legacy line) (#1013) | `AC-27: older-writer round trips never revive stale warnings, adapt only the two released literals, and unknown kinds stay visible` |
-| AC-28 | integration + browser | `apps/api/src/routes/source-assessment.test.ts` (PR 4b), `apps/studio/src/components/pipeline/stages/extract/ExtractView.source-assessment.test.tsx` (PR 5b), `packages/pipeline/src/__tests__/extract-report.test.ts` (PR 6) | `AC-28: every surface counts from the latest assessment after each trigger` |
+| AC-28 | integration + browser | `apps/api/src/routes/source-assessment-writers.test.ts` (PR 4b), `apps/studio/src/components/pipeline/stages/extract/ExtractView.source-assessment.test.tsx` (PR 5b), `packages/pipeline/src/__tests__/extract-report.test.ts` (PR 6) | `AC-28: every surface counts from the latest assessment after each trigger` |
 | AC-29 | unit + integration + browser | `packages/pdf/src/__tests__/source-signals.test.ts` (occlusion budget, PR 3b), `packages/pipeline/src/__tests__/source-assessment.test.ts` (pairwise cap and `incomplete`, PR 2b), `SourceQualityPanel.test.tsx` (the panel line, PR 5b), `packages/pipeline/src/__tests__/extract-report.test.ts` (the printed line, PR 6) | `AC-29: geometry passes stay within budget and report truncation` |
 | AC-30 | component + browser | `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` and `packages/pipeline/src/__tests__/step-warnings.test.ts` (the named pages, #1013); the reload and OutputReview half in a browser check once SPEC-0013 lands, recorded in `docs/verification/spec-0021.md` | `AC-30: skipped pages stay discoverable after reload` |
 | AC-31 | integration | `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (direct `extractPDF`), `apps/api/src/routes/stages.test.ts` (API), `packages/pipeline/src/__tests__/extraction-admission.test.ts` (CLI DAG), and `apps/api/src/services/extract-resume.test.ts`, `extract-retry.test.ts` and `extract-replace.test.ts` (the re-run actions), all PR 2d | `AC-31: a refused rerun and a resume keep every assessment version`, `AC-31: a retry or a replace starts the assessment again with the new extraction` |
 | AC-32 | unit + integration + browser | `packages/pipeline/src/__tests__/source-assessment.test.ts` (coverage, PR 2b; `sourceAssessmentWarning`, PR 2c), `apps/api/src/routes/source-assessment.test.ts` (`BookSummary`, PR 4a), `packages/pipeline/src/__tests__/extract-report.test.ts` (exit code, PR 6), `apps/studio/src/components/pipeline/StageSidebar.test.tsx` and `SubStepPillRow.test.tsx` (PR 5b) | `AC-32: partial coverage with zero findings is amber everywhere and exits 0` |
 | AC-33 | unit + integration | `packages/pipeline/src/__tests__/source-assessment.test.ts` (rules, PR 2c), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (extract write equals Reassess, PR 2d) | `AC-33: an extraction without signals reports the missing checks as incomplete` |
-| AC-34 | integration | `apps/api/src/routes/source-assessment.test.ts` (PR 4b) | `AC-34: images added after extraction write no version and do not enter a Reassess` |
-| AC-35 | integration | `apps/api/src/routes/source-assessment.test.ts` (PR 4b), `packages/pipeline/src/__tests__/cli-args.test.ts` (`assess-source`, PR 6) | `AC-35: an imported ADT book is never assessed` |
+| AC-34 | integration | `apps/api/src/routes/source-assessment-writers.test.ts` (PR 4b) | `AC-34: images added after extraction write no version and do not enter a Reassess` |
+| AC-35 | integration | `apps/api/src/routes/source-assessment-writers.test.ts` (PR 4b), `packages/pipeline/src/__tests__/cli-args.test.ts` (`assess-source`, PR 6) | `AC-35: an imported ADT book is never assessed` |
 | AC-36 | integration + component | `apps/api/src/services/part-service.test.ts` (part merge, cases (i) and (ii)), `packages/storage/src/__tests__/step-warnings.test.ts` (`mergeStepCompletion`, all three cases), `apps/api/src/routes/books.test.ts` (`"mixed"`), `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (#1013) | `AC-36: merging recorded and legacy parts keeps typed warnings and reads as mixed` |
 | AC-37 | unit | `packages/pipeline/src/__tests__/source-assessment.test.ts` | `AC-37: duplicate-images membership ignores later pruning` |
 | AC-38 | integration | `packages/pdf/src/__tests__/source-signals.test.ts` (a failing pass, PRs 3a and 3b), `packages/pipeline/src/__tests__/pdf-extraction.source-assessment.test.ts` (a failing collect or write, and the manifest hashes, PR 2d) | `AC-38: a failing assessment never fails or changes an extraction` |
 | AC-39 | unit + integration + component | `packages/storage/src/__tests__/step-warnings.test.ts`, `packages/pipeline/src/__tests__/step-warnings.test.ts` (the rendering), `apps/api/src/services/sectioning-existing-book.test.ts` (a run), `apps/api/src/routes/books.test.ts` (the upgrade), `apps/studio/src/lib/step-warnings.test.ts`, `apps/studio/src/components/pipeline/components/SubStepPillRow.test.tsx` (#1013) | `AC-39: unreadable sectioning input is a typed warning on a done step only`, `AC-39: a v0.11.0 unreadable-input completion reads as the typed warning after upgrade` |
-| AC-40 | integration | `apps/api/src/services/stage-runner.test.ts` (the API runner) and `packages/pipeline/src/__tests__/pipeline-dag-source-assessment.test.ts` (the CLI DAG runner), both PR 4b | `AC-40: the metadata step appends a settings-change version`, once per runner |
-| AC-41 | component | `apps/studio/src/components/pipeline/stages/extract/components/SourceQualityPanel.test.tsx` (PR 5b) | `AC-41: an extraction setting names Replace, the part's book or a new book`, `AC-41: a downstream setting is saved in place on every book`, `AC-41: an active run is a wait, not a new book`; the save half of (b) in `apps/api/src/routes/source-assessment.test.ts` (PR 4b) |
-| AC-42 | integration | `apps/api/src/routes/step-status-extract-rerun.test.ts` (PR 1: the token ignores the node), `apps/api/src/routes/source-assessment.test.ts` and `apps/api/src/services/extract-replace.test.ts` (PR 4b: Reassess, the `PUT config` hook, and the save-then-replace order) | `AC-42: a new assessment version does not change the content token`, `AC-42: a replace sent after the settings save it was built before is accepted` |
-| AC-43 | unit + integration + component | `packages/types/src/__tests__/source-assessment.test.ts` (`evidenceHash`, the `source-assessment-outdated` kind, PR 1), `packages/pipeline/src/__tests__/source-assessment.test.ts` (`sourceAssessmentFreshness` and `pageEvidenceHashes` with each input of (d) and each exclusion of (e), PR 2a; `reusableSignals`, PR 2d), `apps/api/src/routes/pages.test.ts` (fault injection in the spreads route: the failed append, both partial splices and the round trip of (g), PR 4b), `apps/api/src/routes/source-assessment.test.ts` (the reads after reopening the book, Reassess, the config hook, PRs 4a and 4b), `apps/api/src/routes/stages.test.ts` (the derived step warning, PR 4c), `SourceQualityPanel.test.tsx` and `StageSidebar.test.tsx` (PR 5b), `packages/pipeline/src/__tests__/extract-report.test.ts` (PR 6) | `AC-43: an assessment of pages the book no longer has is never shown as current`, `AC-43: a Reassess reuses signals only for unchanged pages`, `AC-43: a page back under its id with the same render and other images is out of date` |
+| AC-40 | unit + integration | `packages/pipeline/src/__tests__/source-reassess.test.ts` (the hook), `apps/api/src/services/extract-replace.test.ts` (the API runner, on a real Extract run) and `packages/pipeline/src/__tests__/pipeline-dag-metadata-assessment.test.ts` (the CLI DAG runner), all PR 4b | `AC-40: the metadata step appends a settings-change version`, once per runner |
+| AC-41 | component | `apps/studio/src/components/pipeline/stages/extract/components/SourceQualityPanel.test.tsx` (PR 5b) | `AC-41: an extraction setting names Replace, the part's book or a new book`, `AC-41: a downstream setting is saved in place on every book`, `AC-41: an active run is a wait, not a new book`; the save half of (b) in `apps/api/src/routes/source-assessment-writers.test.ts` (PR 4b) |
+| AC-42 | integration | `apps/api/src/routes/step-status-extract-rerun.test.ts` (PR 1: the token ignores the node), `apps/api/src/routes/source-assessment-writers.test.ts` and `apps/api/src/services/extract-replace.test.ts` (PR 4b: Reassess, the `PUT config` hook, and the save-then-replace order) | `AC-42: a new assessment version does not change the content token`, `AC-42: a replace sent after the settings save it was built before is accepted` |
+| AC-43 | unit + integration + component | `packages/types/src/__tests__/source-assessment.test.ts` (`evidenceHash`, the `source-assessment-outdated` kind, PR 1), `packages/pipeline/src/__tests__/source-assessment.test.ts` (`sourceAssessmentFreshness` and `pageEvidenceHashes` with each input of (d) and each exclusion of (e), PR 2a; `reusableSignals`, PR 2d), `apps/api/src/routes/source-assessment.test.ts` (the reads, PR 4a), `packages/pipeline/src/__tests__/source-reassess.test.ts` (what a from-storage version reuses, PR 4b), `apps/api/src/routes/source-assessment-writers.test.ts` (fault injection in the spreads route: the failed append, both partial splices and the round trip of (g); the reads after each, Reassess and the config hook, PR 4b), `apps/api/src/routes/stages.test.ts` (the derived step warning, PR 4c), `SourceQualityPanel.test.tsx` and `StageSidebar.test.tsx` (PR 5b), `packages/pipeline/src/__tests__/extract-report.test.ts` (PR 6) | `AC-43: an assessment of pages the book no longer has is never shown as current`, `AC-43: a Reassess reuses signals only for unchanged pages`, `AC-43: a page back under its id with the same render and other images is out of date` |
 
 Fixtures: cuaderno4 pages 1, 6 and 12 and cuaderno3 page 9 extracted in the test (the
 PDFs are local corpus files, listed in `docs/verification/spec-0021.md`, not committed);
