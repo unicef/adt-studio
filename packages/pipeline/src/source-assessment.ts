@@ -431,10 +431,15 @@ const scriptMismatch: SourceRule = {
     for (const { page } of pages) {
       for (const [script, count] of Object.entries(page.scripts)) letters[script] = (letters[script] ?? 0) + count
     }
-    // The most frequent script; code order breaks a tie so the result never depends on input order.
+    // The scripts the language is written in count together: Japanese text is in three of them,
+    // and each alone can be smaller than the Latin of an English course.
+    const accepted = expected.accepts.reduce((sum, script) => sum + (letters[script] ?? 0), 0)
+    // The most frequent other script; code order breaks a tie so the result never depends on input order.
     const [dominant, count] = Object.entries(letters)
+      .filter(([script]) => !expected.accepts.includes(script))
       .sort(([a, countA], [b, countB]) => countB - countA || (a < b ? -1 : a > b ? 1 : 0))[0] ?? ["", 0]
-    if (count < SOURCE_THRESHOLDS.scriptMinLetters || dominant === UNKNOWN_SCRIPT || expected.accepts.includes(dominant)) return {}
+    // No mismatch unless that script outnumbers the language's own: a tie is not one.
+    if (count < SOURCE_THRESHOLDS.scriptMinLetters || dominant === UNKNOWN_SCRIPT || count <= accepted) return {}
 
     return {
       findings: [{
