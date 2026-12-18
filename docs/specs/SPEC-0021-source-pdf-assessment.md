@@ -361,15 +361,22 @@ holds after a failed `spreads-reapply` append, after a spread splice that stoppe
 and after any other writer that changes pages without assessing them. It also holds when a
 page comes back under its old id with the same render and other extracted images. A Reassess
 reuses a page's `signals` only when its fingerprint is unchanged (§Lifecycle, AC-43); (36) the
-occlusion pass reports a raster only when what is painted over it hides it from a reader of
-the page. An op is not opaque, whatever its alpha, when it is a fill inside a blended group,
+occlusion pass reports possible occlusion: a raster that opaque content appears to be painted
+over. It is read from boxes and is not proof that anything is hidden from a reader of the
+page, so the finding stays informational, and exact geometric detection is not required for
+v1. What the pass leaves out is chosen so that content which plainly lets the raster show is
+not reported. An op is not opaque, whatever its alpha, when it is a fill inside a blended group,
 when it shapes a soft mask or is drawn through one, or when it is a stencil or soft-masked
 image: a drop shadow or a vignette lets the raster show. An op is read inside every clip in
 force when it is drawn, not the innermost one alone, and each clip is read as its bounding
 box. Each page's ops are read inside that page's own area, so in a spread what one page
 paints past its own edge is not read over the other page's rasters. A raster counts towards
-the page's limit of candidate rasters only when an opaque op is painted over it (§Where it is
-computed, §Work budget, AC-22, AC-29); (37) with `remove_watermarks` off, the text-layer
+the page's limit of candidate rasters only when an opaque op is painted over it. Three things
+make the result approximate: a clip that is not a rectangle is read as its box, so content
+cropped to another shape counts over the corners of that box too; the covered share is
+counted on a coverage grid, not measured exactly; and an image with a colour-key mask
+(`/Mask [..]`) counts as opaque, because mupdf's JS API does not expose the colour key
+(§Where it is computed, §Work budget, AC-22, AC-29); (37) with `remove_watermarks` off, the text-layer
 stamps found on a page are recorded in that page's signals, as the optional
 `SourcePageSignals.textWatermarkSignatures`, and nowhere in the extraction output. Three
 other places were considered. Writing `extractionDebug.watermarks` with removal off too would
@@ -523,9 +530,9 @@ thresholds live in `packages/pipeline/src/source-assessment.ts` as one exported
 | `script-mismatch` (book) | warning | setting `editing_language`, **no value** |
 | `hidden-text-layer` (page; needs `signals`) | warning when the page also has a whole-page raster (an OCR layer under a scan: the text is OCR output and is read aloud); info otherwise (invisible text on a digital page). `text-layer-empty` counts *visible* chars, `max(0, textChars − invisibleGlyphs)` (glyphs approximate chars; an OCR layer has one glyph per char), so an OCR'd scan is graded as a scan | action `get-text-pdf` |
 | `mixed-page-types` (book, `pageIds` = scanned pages, `params.digital`, `params.scanned`) | warning when both counts are ≥ 1 and the minority is ≥ 5 % of pages; info otherwise; never raised from a `scanned` page type that rests only on the image-and-no-text test (§Page type) | action `get-text-pdf` (for the listed pages) |
-| `raster-overlay-split` (page, evidence `[A, B]`) | pairs where either raster is in a figure group's `coveredRasterImageIds` are skipped (grouping already merged them; in `all` mode the covered rasters are filtered out of `images`, `extract.ts:1074-1076`); pairs whose A is thinner than 20 pt on the page are skipped (a print colour bar or gradient band is decoration, not a split picture: on a print-ready book such strips made 95 of 96 pages critical, while a thin piece over a real picture, such as a mascot's cap, is still reported; 2026-12-14 manual test); every remaining pair is a warning in any mode; critical when B is drawn *under* an opaque A (lower `streamSeqno`, A has no soft mask, `blendMode` Normal, `opacity` 1); pairs without a `streamSeqno` are never critical | setting `figure_extraction_mode: auto` in `off`; action `figure-cleanup` in `auto`/`all` |
-| `raster-tiles` (page, evidence = the tiles, `params.tiles`) | requires equal native ppi (± 2 %) across the tiles and a shared edge length, so two different photos that happen to line up do not qualify; covered tiles skipped as for overlays; a group whose union is thinner than 20 pt is skipped (a print colour bar or gradient band drawn as abutting pieces: on the same print-ready book, such strips made 95 of 96 pages a warning; a picture cut into thin bands is still reported, because its union is not thin; 2026-12-14 manual test); warning (each tile is exported, captioned and pruned on its own) | same as `raster-overlay-split` |
-| `raster-occluded` (page, evidence = the raster, `params.coveredRatio`, `params.byKind`) | info until E10 freezes the rule (the raw raster may hold content the reader never sees: labels under answer boxes, white-out corrections, old language versions). Occluders are opaque fills and rasters only — text never occludes, so labels and body text over a photo do not count; rasters ≥ 85 % of the page (plates) are never the occluded raster; members of a `raster-overlay-split` pair or of the raster's own figure group are excluded; each occluder's box is intersected with its active clip | action `figure-cleanup` |
+| `raster-overlay-split` (page, evidence `[A, B]`) | pairs where either raster is in a figure group's `coveredRasterImageIds` are skipped (grouping already merged them; in `all` mode the covered rasters are filtered out of `images`, `extract.ts:1074-1076`); pairs whose A is thinner than 20 pt on the page are skipped (a print colour bar or gradient band is decoration, not a split picture: on a print-ready book such strips made 95 of 96 pages critical, while a thin piece over a real picture, such as a mascot's cap, is still reported; 2026-12-14 manual test). The 20 pt limit is a heuristic for v1 and it also leaves out a genuine small illustration: a real picture whose A is thinner than 20 pt and is split is not reported; every remaining pair is a warning in any mode; critical when B is drawn *under* an opaque A (lower `streamSeqno`, A has no soft mask, `blendMode` Normal, `opacity` 1); pairs without a `streamSeqno` are never critical | setting `figure_extraction_mode: auto` in `off`; action `figure-cleanup` in `auto`/`all` |
+| `raster-tiles` (page, evidence = the tiles, `params.tiles`) | requires equal native ppi (± 2 %) across the tiles and a shared edge length, so two different photos that happen to line up do not qualify; covered tiles skipped as for overlays; a group whose union is thinner than 20 pt is skipped (a print colour bar or gradient band drawn as abutting pieces: on the same print-ready book, such strips made 95 of 96 pages a warning; a picture cut into thin bands is still reported, because its union is not thin; 2026-12-14 manual test). As for overlays, the limit is a heuristic for v1 and also leaves out a genuine small illustration: tiles whose union is thinner than 20 pt are not reported, whatever they show; warning (each tile is exported, captioned and pruned on its own) | same as `raster-overlay-split` |
+| `raster-occluded` (page, evidence = the raster, `params.coveredRatio`, `params.byKind`) | info until E10 freezes the rule; it reports possible occlusion, not proof (decision 36) (the raw raster may hold content the reader never sees: labels under answer boxes, white-out corrections, old language versions). Occluders are opaque fills and rasters only — text never occludes, so labels and body text over a photo do not count; rasters ≥ 85 % of the page (plates) are never the occluded raster; members of a `raster-overlay-split` pair or of the raster's own figure group are excluded; each occluder's box is intersected with its active clip | action `figure-cleanup` |
 | `figure-render-holes` (page, evidence figure + uncovered rasters; uncovered overlap ≥ 50 % of a raster, OQ8) | warning | same as `raster-overlay-split` |
 | `whole-page-figure` (book, `params.liveTextOverlap` = pages where ≥ 20 visible chars sit on the raster) | warning when ≥ 25 % of pages, info otherwise | background plates (no live text on top): setting `image_filters.segmentation: true` when segmentation is off; art with live text on top (picture books) or segmentation already on: action `figure-cleanup` |
 | `low-resolution-raster`, `layered-artwork` | info (thresholds frozen after E5); `low-resolution-raster` sets `params.uniform` when every raster in the book shares one ppi (a file downsampled by an optimiser); `layered-artwork` adds `params.stencil` (`/ImageMask`) and `params.softMask` (`/SMask`) counts | `none` |
@@ -702,6 +709,11 @@ It is never added to `ExtractionInputs`, so it cannot change the extraction fing
   - **Each page's ops are read inside that page's own area.** A raster that runs off the page
     is measured on its on-page part. In a spread, what one page paints past its own edge is
     not read over the other page's rasters.
+  - **The result is possible occlusion, not proof.** Clips are read as boxes, the covered
+    share is counted on the grid, and an image with a colour-key mask (`/Mask [..]`) counts as
+    opaque although the keyed colour lets the raster show (mupdf's JS API does not expose the
+    key; `hasMask` covers `/SMask` and stencil masks only). A raster can therefore be reported
+    while a reader still sees all of it.
 - **Dictionary reads, microseconds**: `/Rotate` and MediaBox vs CropBox vs TrimBox from the page
   (`getBounds("MediaBox"|"CropBox"|"TrimBox")`), the `/Annots` count; colour-space class and
   `/ImageMask` / `/SMask` presence for every raster (into `signals.rasters`) by calling
@@ -1725,6 +1737,10 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   Neither does a fill in a blended group, a fill or image that shapes a soft mask or is drawn
   through one, a placed graphic that the frame around it crops away from the raster, or, in a
   spread, what the other page paints past its own edge (decision 36).
+  The finding means possible occlusion: `params.coveredRatio` is the share counted on the
+  coverage grid, with each clip read as its bounding box, so a fill clipped to a circle is
+  counted over the corners of that box, and an image with a colour-key mask counts as opaque.
+  The criterion does not require that a reported raster is in fact hidden from the reader.
   `prac_math_vol2` yields ≤ 3 pages with the finding (recorded with AC-18).
 - [ ] AC-23: `mixed-page-types` is reported on a two-kind synthetic book (text pages plus
   ≥ 50 % image-only pages) with the scanned pages in `pageIds`; it is absent on
