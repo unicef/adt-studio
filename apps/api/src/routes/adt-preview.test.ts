@@ -193,6 +193,75 @@ describe("ADT preview routes", () => {
     }
   })
 
+  /** A fake monorepo root laid out the way the asset route resolves it. */
+  function makeFakeMonorepo(withBuildScript: boolean) {
+    const monorepoTmp = fs.mkdtempSync(path.join(os.tmpdir(), "adt-preview-monorepo-"))
+    const fakeWebAssets = path.join(monorepoTmp, "assets", "adt")
+    const runtimeDir = path.join(monorepoTmp, "apps", "adt-runtime")
+    fs.mkdirSync(fakeWebAssets, { recursive: true })
+    fs.mkdirSync(path.join(runtimeDir, "src"), { recursive: true })
+    fs.writeFileSync(path.join(runtimeDir, "src", "boot.tsx"), "// fake source")
+    if (withBuildScript) {
+      fs.writeFileSync(
+        path.join(runtimeDir, "build.config.mjs"),
+        [
+          "import fs from 'node:fs'",
+          "import path from 'node:path'",
+          "import { fileURLToPath } from 'node:url'",
+          "const __dirname = path.dirname(fileURLToPath(import.meta.url))",
+          "const outDir = path.resolve(__dirname, '../../assets/adt')",
+          "fs.mkdirSync(outDir, { recursive: true })",
+          "fs.writeFileSync(path.join(outDir, 'base.bundle.min.js'), '/* auto-built */')",
+        ].join("\n"),
+      )
+    }
+    return { monorepoTmp, fakeWebAssets }
+  }
+
+  function withResourcesZip<T>(value: string, run: () => Promise<T>): Promise<T> {
+    const previous = process.env.ADT_RESOURCES_ZIP
+    process.env.ADT_RESOURCES_ZIP = value
+    return run().finally(() => {
+      if (previous === undefined) delete process.env.ADT_RESOURCES_ZIP
+      else process.env.ADT_RESOURCES_ZIP = previous
+    })
+  }
+
+  it("rebuilds the runtime bundle in desktop dev, where ADT_RESOURCES_ZIP is set", async () => {
+    // Electron sets ADT_RESOURCES_ZIP on every start, dev included, so gating
+    // the rebuild on it meant desktop dev never picked up a runtime edit
+    // (#1319). The build script being present is what allows a build here.
+    const { monorepoTmp, fakeWebAssets } = makeFakeMonorepo(true)
+    try {
+      await withResourcesZip(path.join(monorepoTmp, "adt-resources.zip"), async () => {
+        const app = createAdtPreviewRoutes(tmpDir, fakeWebAssets, path.resolve(process.cwd(), "config.yaml"))
+        const res = await app.request(`/books/${label}/adt-preview/assets/base.bundle.min.js`)
+
+        expect(res.status).toBe(200)
+        expect(fs.readFileSync(path.join(fakeWebAssets, "base.bundle.min.js"), "utf-8")).toContain(
+          "auto-built",
+        )
+      })
+    } finally {
+      fs.rmSync(monorepoTmp, { recursive: true, force: true })
+    }
+  })
+
+  it("does not build when the runtime build script is absent (packaged app)", async () => {
+    const { monorepoTmp, fakeWebAssets } = makeFakeMonorepo(false)
+    try {
+      await withResourcesZip(path.join(monorepoTmp, "adt-resources.zip"), async () => {
+        const app = createAdtPreviewRoutes(tmpDir, fakeWebAssets, path.resolve(process.cwd(), "config.yaml"))
+        const res = await app.request(`/books/${label}/adt-preview/assets/base.bundle.min.js`)
+
+        expect(res.status).toBe(404)
+        expect(fs.existsSync(path.join(fakeWebAssets, "base.bundle.min.js"))).toBe(false)
+      })
+    } finally {
+      fs.rmSync(monorepoTmp, { recursive: true, force: true })
+    }
+  })
+
   it("renders the requested section id instead of falling back to the first section", async () => {
     const app = createAdtPreviewRoutes(tmpDir, webAssetsDir, path.resolve(process.cwd(), "config.yaml"))
     const res = await app.request(`/books/${label}/adt-preview/${label}_p1_sec002.html`)
