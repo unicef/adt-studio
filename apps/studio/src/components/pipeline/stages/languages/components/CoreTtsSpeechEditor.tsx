@@ -6,7 +6,7 @@ import { useLingui } from "@lingui/react/macro"
 import { api, type CoreTtsCatalogEntry } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { useFloatingSave } from "../../../components/floating-save"
+import { reportedBySurface, useFloatingSave } from "../../../components/floating-save"
 
 const badgeClass =
   "ml-1.5 inline-flex rounded px-1 py-0.5 text-[9px] font-medium ring-1 ring-inset"
@@ -148,7 +148,8 @@ export function CoreTtsSpeechEditor({
     saving,
     stage: "translate",
     label: t`Speech text`,
-    onSave: () => save(),
+    // A failed save is already shown inline next to the text.
+    onSave: () => reportedBySurface(save()),
     onSaveStay: () => save(true),
     onDiscard: () => { setValue(initialText); setEditing(false); setError(null) },
     saveDisabledReason: restoring ? t`Please wait for the current operation to finish` : !value.trim() ? t`Enter prepared speech text` : undefined,

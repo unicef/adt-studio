@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { useLingui } from "@lingui/react/macro"
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
+import { markSaveFailureReported } from "@/components/pipeline/components/floating-save"
 import type { EditableActivity } from "@adt/types"
 import { api, ApiError } from "@/api/client"
 import { useGuardedDraft } from "@/hooks/use-guarded-draft"
@@ -82,7 +83,8 @@ export function useEditableActivityDraft(props: {
         try { await guarded.handleError(error) }
         finally { setCheckingLatest(false) }
         toast.error(error instanceof Error ? error.message : t`Save failed`)
-        throw error
+        // The toast is the report; the save bar must not repeat it.
+        throw markSaveFailureReported(error)
       } finally {
         if (submittedRef.current === submitted) submittedRef.current = null
       }

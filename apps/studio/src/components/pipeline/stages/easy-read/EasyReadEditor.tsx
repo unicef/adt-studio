@@ -7,6 +7,7 @@ import { useLingui } from "@lingui/react/macro"
 import { api } from "@/api/client"
 import type { EasyReadEntry, EasyReadSectionBlock } from "@/api/client"
 import { VersionPicker } from "../../components/VersionPicker"
+import { reportedBySurface } from "../../components/floating-save"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useStepHeader } from "../../components/StepViewRouter"
 import { StageEmptyState } from "../../components/StageEmptyState"
@@ -281,7 +282,8 @@ export function EasyReadEditor({
           bookLabel={bookLabel}
           onRestoringChange={onRestoringChange}
           onRestored={() => actions.current.discard()}
-          onSave={() => actions.current.save()}
+          // A failed save is already shown inline as the mutation error.
+          onSave={() => reportedBySurface(actions.current.save())}
           onSaveStay={() => actions.current.saveStay()}
           onDiscard={() => actions.current.discard()}
           diff={{
