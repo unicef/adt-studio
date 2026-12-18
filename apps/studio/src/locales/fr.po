@@ -9604,8 +9604,8 @@ msgstr "Sur ces pages, une page de texte fait face à une page d'image, comme un
 msgid "On these pages a picture carries on over the fold onto the facing page. Joined, each pair becomes one wide screen and the picture stays whole; on its own, each half would be a separate screen."
 msgstr "Sur ces pages, une image continue au-delà de la pliure sur la page d'en face. Réunies, chaque paire devient un écran large et l'image reste entière ; séparées, chaque moitié serait un autre écran."
 
-msgid "On these pages images are partly covered by other content. The extracted images also show the covered parts."
-msgstr "Sur ces pages, des images sont en partie recouvertes par un autre contenu. Les images extraites montrent aussi les parties recouvertes."
+msgid "On these pages images may be partly covered by other content. If so, the extracted images also show the covered parts."
+msgstr "Sur ces pages, des images sont peut-être en partie recouvertes par un autre contenu. Dans ce cas, les images extraites montrent aussi les parties recouvertes."
 
 msgid "On these pages images or figures could not be extracted and are missing."
 msgstr "Sur ces pages, des images ou des figures n'ont pas pu être extraites et manquent."

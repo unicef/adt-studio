@@ -173,7 +173,7 @@ export const SOURCE_FINDING_MESSAGES: Record<SourceFindingKind, SourceFindingMes
         }),
       }))
     },
-    summary: msg`On these pages images are partly covered by other content. The extracted images also show the covered parts.`,
+    summary: msg`On these pages images may be partly covered by other content. If so, the extracted images also show the covered parts.`,
   },
   "figure-render-holes": {
     title: msg`Figure with missing images`,

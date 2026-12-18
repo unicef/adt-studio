@@ -9603,8 +9603,8 @@ msgstr "Тут сторінка з текстом розміщена навпр�
 msgid "On these pages a picture carries on over the fold onto the facing page. Joined, each pair becomes one wide screen and the picture stays whole; on its own, each half would be a separate screen."
 msgstr "На цих сторінках зображення переходить через згин на сусідню сторінку. Якщо їх об'єднати, кожна пара стане одним широким екраном, а зображення залишиться цілим; окремо кожна половина була б на своєму екрані."
 
-msgid "On these pages images are partly covered by other content. The extracted images also show the covered parts."
-msgstr "На цих сторінках є зображення, частково закриті іншим вмістом. Видобуті зображення показують і закриті частини."
+msgid "On these pages images may be partly covered by other content. If so, the extracted images also show the covered parts."
+msgstr "На цих сторінках, можливо, є зображення, частково закриті іншим вмістом. Якщо так, видобуті зображення показують і закриті частини."
 
 msgid "On these pages images or figures could not be extracted and are missing."
 msgstr "На цих сторінках не вдалося видобути зображення або рисунки, і їх бракує."

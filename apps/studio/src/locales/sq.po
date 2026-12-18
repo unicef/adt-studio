@@ -9604,8 +9604,8 @@ msgstr "Në këto faqe, një faqe me tekst qëndron përballë një faqeje me fi
 msgid "On these pages a picture carries on over the fold onto the facing page. Joined, each pair becomes one wide screen and the picture stays whole; on its own, each half would be a separate screen."
 msgstr "Në këto faqe, një figurë vazhdon përtej palosjes në faqen përballë. Të bashkuara, çdo çift bëhet një ekran i gjerë dhe figura mbetet e plotë; veçmas, çdo gjysmë do të ishte një ekran tjetër."
 
-msgid "On these pages images are partly covered by other content. The extracted images also show the covered parts."
-msgstr "Në këto faqe ka imazhe pjesërisht të mbuluara nga përmbajtje tjetër. Imazhet e nxjerra tregojnë edhe pjesët e mbuluara."
+msgid "On these pages images may be partly covered by other content. If so, the extracted images also show the covered parts."
+msgstr "Në këto faqe mund të ketë imazhe pjesërisht të mbuluara nga përmbajtje tjetër. Në atë rast, imazhet e nxjerra tregojnë edhe pjesët e mbuluara."
 
 msgid "On these pages images or figures could not be extracted and are missing."
 msgstr "Në këto faqe, imazhe ose figura nuk mundën të nxirreshin dhe mungojnë."

@@ -9602,8 +9602,8 @@ msgstr "En estas páginas, una página de texto está frente a una página de im
 msgid "On these pages a picture carries on over the fold onto the facing page. Joined, each pair becomes one wide screen and the picture stays whole; on its own, each half would be a separate screen."
 msgstr "En estas páginas, una imagen continúa sobre el pliegue hasta la página de enfrente. Al unirlas, cada par será una pantalla ancha y la imagen queda entera; por separado, cada mitad sería otra pantalla."
 
-msgid "On these pages images are partly covered by other content. The extracted images also show the covered parts."
-msgstr "En estas páginas hay imágenes parcialmente cubiertas por otro contenido. Las imágenes extraídas muestran también las partes cubiertas."
+msgid "On these pages images may be partly covered by other content. If so, the extracted images also show the covered parts."
+msgstr "En estas páginas puede haber imágenes parcialmente cubiertas por otro contenido. Si es así, las imágenes extraídas muestran también las partes cubiertas."
 
 msgid "On these pages images or figures could not be extracted and are missing."
 msgstr "En estas páginas no se pudieron extraer imágenes o figuras, y faltan."
