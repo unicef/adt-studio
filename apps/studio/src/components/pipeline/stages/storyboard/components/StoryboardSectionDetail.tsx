@@ -98,6 +98,7 @@ import {
 import { toast } from "sonner"
 import { Puzzle, ListChecks, MessagesSquare, SkipForward } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { StyleEditorPanel } from "./style-editor"
 import { FitScaleIndicator } from "./FitScaleIndicator"
 import { ViewportToggle } from "./style-editor/ViewportToggle"
@@ -2308,6 +2309,7 @@ export function StoryboardSectionDetail({
     async (file: File) => {
     if (restoringRef.current) return
       setAddImageDialogOpen(false)
+      setAiError(null)
       try {
         const result = await api.uploadNewImage(bookLabel, pageId, file)
         addImageToSection(result.imageId, { w: result.width, h: result.height })
@@ -2892,15 +2894,26 @@ export function StoryboardSectionDetail({
   return (
     <EditorBusyBoundary busy={restoring}>
     {headerSlotEl && createPortal(headerControls, headerSlotEl)}
-    <div className="h-full flex overflow-hidden">
-    <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
-      {/* Error bar below header */}
-      {aiError && (
-        <div className="px-4 py-1.5 border-b shrink-0 text-xs bg-muted/30">
-          <p className="text-[10px] text-destructive">{aiError}</p>
+    <div className="h-full flex flex-col overflow-hidden">
+    {/* Error bar below header, above the slide-out panels */}
+    {aiError && (
+      <Alert variant="destructive" className="shrink-0 rounded-none border-x-0 border-t-0">
+        <AlertTriangle className="h-4 w-4" />
+        <div className="flex items-start gap-3">
+          <AlertDescription className="flex-1 whitespace-pre-wrap break-words">{aiError}</AlertDescription>
+          <button
+            type="button"
+            onClick={() => setAiError(null)}
+            className="shrink-0 rounded p-0.5 cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+            aria-label={t`Dismiss`}
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
-      )}
-
+      </Alert>
+    )}
+    <div className="flex-1 min-h-0 flex overflow-hidden">
+    <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
       {aiEditNotice && (
         <AiEditNotice notice={aiEditNotice} onDismiss={dismissAiEditNotice} />
       )}
@@ -3577,6 +3590,7 @@ export function StoryboardSectionDetail({
         bookLabel={bookLabel}
         pageId={pageId}
       />
+    </div>
     </div>
 
     {/* Hidden file input for image replace */}
