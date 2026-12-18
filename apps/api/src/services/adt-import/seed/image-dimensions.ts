@@ -1,24 +1,13 @@
 /** Pixel size of an image file from an imported ADT, read from its header. */
 export function importedImageDimensions(bytes: Uint8Array, extension: string): { width: number; height: number } {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  if (extension === "png" && bytes.byteLength >= 24) {
-    return { width: view.getUint32(16), height: view.getUint32(20) }
+  if (extension === "png") {
+    const size = pngDimensions(bytes)
+    if (size) return size
   }
-  if ((extension === "jpg" || extension === "jpeg") && bytes.byteLength >= 4) {
-    let offset = 2
-    while (offset + 9 < bytes.byteLength) {
-      if (bytes[offset] !== 0xff) {
-        offset++
-        continue
-      }
-      const marker = bytes[offset + 1]
-      const length = view.getUint16(offset + 2)
-      if (length < 2) break
-      if (marker >= 0xc0 && marker <= 0xc3) {
-        return { width: view.getUint16(offset + 7), height: view.getUint16(offset + 5) }
-      }
-      offset += length + 2
-    }
+  if (extension === "jpg" || extension === "jpeg") {
+    const size = jpegDimensions(bytes)
+    if (size) return size
   }
   if (extension === "webp" && bytes.byteLength >= 30) {
     const chunk = new TextDecoder("ascii").decode(bytes.subarray(12, 16))
@@ -45,6 +34,45 @@ export function importedImageDimensions(bytes: Uint8Array, extension: string): {
     if (size) return size
   }
   return { width: 1024, height: 1024 }
+}
+
+/** Width and height from a PNG's IHDR chunk. Null when the first chunk is not IHDR. */
+export function pngDimensions(bytes: Uint8Array): { width: number; height: number } | null {
+  if (bytes.byteLength < 24 || new TextDecoder("ascii").decode(bytes.subarray(12, 16)) !== "IHDR") return null
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  return { width: view.getUint32(16), height: view.getUint32(20) }
+}
+
+/** Width and height from a JPEG's frame header, found by walking its segments.
+ * Null when the walk reaches the scan data, the end of the image or the end of
+ * the bytes first. */
+export function jpegDimensions(bytes: Uint8Array): { width: number; height: number } | null {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  let offset = 2
+  while (offset + 1 < bytes.byteLength) {
+    const marker = bytes[offset + 1]
+    // Bytes between segments, including 0xff fill bytes before a marker.
+    if (bytes[offset] !== 0xff || marker === 0xff) {
+      offset++
+      continue
+    }
+    // TEM and RST0–RST7 stand alone, without a length.
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      offset += 2
+      continue
+    }
+    if (marker === 0xda || marker === 0xd9 || offset + 4 > bytes.byteLength) return null
+    const length = view.getUint16(offset + 2)
+    if (length < 2) return null
+    // Frame headers (SOFn) carry the size; DHT (c4), JPG (c8) and DAC (cc) share
+    // their range but are not frame headers.
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      if (offset + 9 > bytes.byteLength) return null
+      return { width: view.getUint16(offset + 7), height: view.getUint16(offset + 5) }
+    }
+    offset += length + 2
+  }
+  return null
 }
 
 /** How far into an SVG to look for its root element: editors put long XML

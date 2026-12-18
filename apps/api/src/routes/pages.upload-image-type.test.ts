@@ -28,6 +28,11 @@ const jpeg = Buffer.from([
   0xff, 0xd9,
 ])
 
+// A frame header (SOFn) declaring 5 wide × 4 high.
+const frameHeader = (marker: number) => [0xff, marker, 0x00, 0x11, 0x08, 0x00, 0x04, 0x00, 0x05, 0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01]
+// SOI, the given segments, EOI.
+const jpegWith = (...segments: number[][]) => Buffer.from([0xff, 0xd8, ...segments.flat(), 0xff, 0xd9])
+
 const gif = Buffer.from("GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff;", "latin1")
 
 // RIFF....WEBPVP8 header.
@@ -93,6 +98,10 @@ describe("POST /books/:label/images/upload image type", () => {
     ["a PNG with only its signature", png.subarray(0, 8), "image/png", "IMAGE_DIMENSIONS_UNREADABLE"],
     ["a JPEG with only its signature", jpeg.subarray(0, 3), "image/jpeg", "IMAGE_DIMENSIONS_UNREADABLE"],
     ["an empty file", Buffer.alloc(0), "image/png", "IMAGE_TYPE_UNSUPPORTED"],
+    ["a PNG whose first chunk is not IHDR", Buffer.concat([png.subarray(0, 8), Buffer.alloc(16, 0x41)]), "image/png", "IMAGE_DIMENSIONS_UNREADABLE"],
+    ["a JPEG without a frame header", jpegWith(), "image/jpeg", "IMAGE_DIMENSIONS_UNREADABLE"],
+    ["a JPEG cut off inside its frame header", jpeg.subarray(0, 27), "image/jpeg", "IMAGE_DIMENSIONS_UNREADABLE"],
+    ["a JPEG cut off inside a segment before the frame header", jpeg.subarray(0, 12), "image/jpeg", "IMAGE_DIMENSIONS_UNREADABLE"],
   ])("refuses %s with 400 and stores nothing", async (_name, bytes, declaredType, code) => {
     const res = await upload(bytes, declaredType)
     expect(res.status).toBe(400)
@@ -113,6 +122,34 @@ describe("POST /books/:label/images/upload image type", () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ imageId: `${pageId}_upload1`, width: 5, height: 4 })
     expect(uploadedFiles()).toEqual([`${pageId}_upload1.jpg`])
+  })
+
+  it("reads a JPEG's size from its frame header, not from frame-like bytes in an earlier segment", async () => {
+    // An APP1 segment (an EXIF thumbnail, say) holding FF C0 bytes that declare 2000 × 1000.
+    const app1 = [0xff, 0xe1, 0x00, 0x0e, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x03, 0xe8, 0x07, 0xd0, 0x00, 0x00, 0x00]
+    const res = await upload(jpegWith(app1, frameHeader(0xc0)), "image/jpeg")
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ imageId: `${pageId}_upload1`, width: 5, height: 4 })
+  })
+
+  it.each([
+    ["SOF1", 0xc1], ["SOF2", 0xc2], ["SOF3", 0xc3], ["SOF5", 0xc5], ["SOF6", 0xc6], ["SOF7", 0xc7],
+    ["SOF9", 0xc9], ["SOF10", 0xca], ["SOF11", 0xcb], ["SOF13", 0xcd], ["SOF14", 0xce], ["SOF15", 0xcf],
+  ])("reads a JPEG's size from an %s frame header", async (_name, marker) => {
+    const res = await upload(jpegWith(frameHeader(marker)), "image/jpeg")
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ imageId: `${pageId}_upload1`, width: 5, height: 4 })
+  })
+
+  it("skips table segments, standalone markers and fill bytes before the frame header", async () => {
+    // DHT, DAC and DQT segments laid out like a frame header declaring 2000 × 1000.
+    const table = (marker: number) => [0xff, marker, 0x00, 0x07, 0x08, 0x03, 0xe8, 0x07, 0xd0]
+    const res = await upload(
+      jpegWith(table(0xc4), table(0xcc), table(0xdb), [0xff, 0x01, 0xff, 0xd0, 0xff, 0xff], frameHeader(0xc0)),
+      "image/jpeg",
+    )
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ imageId: `${pageId}_upload1`, width: 5, height: 4 })
   })
 
   it("identifies the type from the bytes when the declared type is wrong", async () => {
