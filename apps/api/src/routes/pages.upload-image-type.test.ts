@@ -85,17 +85,18 @@ describe("POST /books/:label/images/upload image type", () => {
   }
 
   it.each([
-    ["a GIF declared as image/gif", gif, "image/gif"],
-    ["a WebP declared as image/webp", webp, "image/webp"],
-    ["a GIF declared as image/png", gif, "image/png"],
-    ["a GIF declared as image/jpeg", gif, "image/jpeg"],
-    ["a file cut off inside the PNG signature", png.subarray(0, 4), "image/png"],
-    ["a PNG with only its signature", png.subarray(0, 8), "image/png"],
-    ["a JPEG with only its signature", jpeg.subarray(0, 3), "image/jpeg"],
-    ["an empty file", Buffer.alloc(0), "image/png"],
-  ])("refuses %s with 400 and stores nothing", async (_name, bytes, declaredType) => {
+    ["a GIF declared as image/gif", gif, "image/gif", "IMAGE_TYPE_UNSUPPORTED"],
+    ["a WebP declared as image/webp", webp, "image/webp", "IMAGE_TYPE_UNSUPPORTED"],
+    ["a GIF declared as image/png", gif, "image/png", "IMAGE_TYPE_UNSUPPORTED"],
+    ["a GIF declared as image/jpeg", gif, "image/jpeg", "IMAGE_TYPE_UNSUPPORTED"],
+    ["a file cut off inside the PNG signature", png.subarray(0, 4), "image/png", "IMAGE_TYPE_UNSUPPORTED"],
+    ["a PNG with only its signature", png.subarray(0, 8), "image/png", "IMAGE_DIMENSIONS_UNREADABLE"],
+    ["a JPEG with only its signature", jpeg.subarray(0, 3), "image/jpeg", "IMAGE_DIMENSIONS_UNREADABLE"],
+    ["an empty file", Buffer.alloc(0), "image/png", "IMAGE_TYPE_UNSUPPORTED"],
+  ])("refuses %s with 400 and stores nothing", async (_name, bytes, declaredType, code) => {
     const res = await upload(bytes, declaredType)
     expect(res.status).toBe(400)
+    expect((await res.json()).code).toBe(code)
     expect(uploadedRows()).toEqual([])
     expect(uploadedFiles()).toEqual([])
   })

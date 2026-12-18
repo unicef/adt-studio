@@ -42,6 +42,18 @@ it("RAC-22: points an unfinished extraction to Retry, not to a new book", () => 
   }
 })
 
+it.each([
+  ["IMAGE_TYPE_UNSUPPORTED", "Unsupported image type: upload a PNG or JPEG"],
+  ["IMAGE_DIMENSIONS_UNREADABLE", "Invalid image: cannot read image dimensions"],
+])("translates the %s image upload refusal instead of showing the server text", (code, text) => {
+  const error = `${code}: ${text}`
+  const message = sectioningErrorMessage(error, code)
+  expect(message).toBeTruthy()
+  expect(message).not.toContain(code)
+  expect(message).not.toContain(text)
+  expect(message).toBe(sectioningErrorMessage(error))
+})
+
 it("retains unrecognized provider diagnostics", () => {
   expect(sectioningErrorMessage("Provider returned diagnostic ABC")).toBe("Provider returned diagnostic ABC")
 })
