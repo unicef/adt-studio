@@ -1,6 +1,10 @@
-import { assertExtractionReadable, ExtractionAdmissionError, readExtractionManifest, type Storage } from "@adt/storage"
-import { SourceAssessment, type AppConfig, type BookMetadata, type SourcePageSignals } from "@adt/types"
-import { figureExtractionModeFromFlags } from "./figure-extraction-config.js"
+import fs from "node:fs"
+import path from "node:path"
+import { countPdfPages } from "@adt/pdf"
+import { assertExtractionReadable, ExtractionAdmissionError, isImportedAdtProject, readExtractionManifest, type Storage } from "@adt/storage"
+import { BookMetadata, SourceAssessment, type AppConfig, type SourcePageSignals } from "@adt/types"
+import { loadBookConfig } from "./config.js"
+import { figureExtractionModeFromFlags, resolveFigureExtractionMode } from "./figure-extraction-config.js"
 import type { AssessmentSettings } from "./pdf-extraction.js"
 import {
   assessSource,
@@ -143,6 +147,61 @@ export function assessSourceFromStorage(storage: Storage, bookDir: string, optio
     pages: withEvidenceHashes(storage, pageInputsFromStorage(storage, signals, { removeWatermarks: extraction.removeWatermarks })),
   }))
   return { version: storage.putNodeData("source-assessment", "book", assessment), assessment }
+}
+
+/** The book's working source is not a PDF, so it has no source assessment (SPEC-0021, decision 21). */
+export class SourceAssessmentNotApplicableError extends Error {
+  constructor() {
+    super("This book's working source is not a PDF, so it has no source assessment.")
+    this.name = "SourceAssessmentNotApplicableError"
+  }
+}
+
+/**
+ * What a writer that assesses a stored book needs from outside the database: the
+ * downstream settings in effect, and the fallbacks for a book that has no version
+ * yet. The effective configuration is the best record of what such a book was
+ * extracted with, and the PDF file can still tell its size and page count.
+ */
+export function storedBookAssessmentContext(
+  storage: Storage, label: string, booksDir: string, configPath?: string,
+): Pick<StorageAssessmentOptions, "settings" | "extractionSettings" | "pdf"> {
+  const config = loadBookConfig(label, booksDir, configPath)
+  const metadata = BookMetadata.safeParse(storage.getLatestNodeData("metadata", "book")?.data)
+  return {
+    settings: effectiveAssessmentSettings(config, metadata.success ? metadata.data : null),
+    extractionSettings: () => ({
+      figureExtractionMode: resolveFigureExtractionMode(config),
+      removeWatermarks: config.remove_watermarks === true,
+      spreadMode: config.spread_mode === true,
+      spreadPairs: config.spread_pairs ?? [],
+      startPage: config.start_page ?? null,
+      endPage: config.end_page ?? null,
+    }),
+    pdf: () => {
+      const pdfPath = path.join(path.resolve(booksDir), label, `${label}.pdf`)
+      try {
+        const buffer = fs.readFileSync(pdfPath)
+        return { totalPagesInPdf: countPdfPages(buffer), bytes: buffer.length }
+      } catch {
+        // No PDF beside the pages (a book assembled from parts), or one that cannot be read.
+        return { totalPagesInPdf: Math.max(0, ...storage.getPages().map((page) => page.pageNumber)), bytes: 0 }
+      }
+    },
+  }
+}
+
+/**
+ * Reassess (SPEC-0021, §Lifecycle), for the API route and `pnpm pipeline
+ * assess-source`: appends a version built from what the book stores. Refused
+ * with `SourceAssessmentNotApplicableError` for a book whose working source is
+ * not a PDF, and with `EXTRACTION_INCOMPLETE` for a book without pages or
+ * without a complete extraction. The caller holds the book's writer lease.
+ */
+export function reassessSourceBook(storage: Storage, label: string, booksDir: string, configPath?: string): WrittenSourceAssessment {
+  const bookDir = path.join(path.resolve(booksDir), label)
+  if (isImportedAdtProject(bookDir)) throw new SourceAssessmentNotApplicableError()
+  return assessSourceFromStorage(storage, bookDir, { ...storedBookAssessmentContext(storage, label, booksDir, configPath), trigger: "reassess" })
 }
 
 /** Whether a version was assessed with the downstream settings given: the two the rules read. */

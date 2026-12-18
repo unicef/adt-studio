@@ -37,7 +37,19 @@ const MEDIA_DIRECTORIES = new Set(["videos", "audio"])
 /** Names owned by apps/api (packaging, section screenshots, ADT import). They
  * only select the reason: an unlisted name is refused as unrecognized anyway. */
 const DOWNSTREAM_ENTRIES = new Set(["adt", "webpub", "epub", "pnld", ".section-renders", ".adt-package-work"])
-const IMPORT_ENTRIES = new Set([".adt-import-current.json", ".adt-imports", ".adt-recovery-workspace.json"])
+/**
+ * Marker written by the ADT importer. Its presence is the single definition of
+ * "this project's working source is imported HTML rather than a source PDF",
+ * and it names the immutable source revision every later projection reads from.
+ */
+export const ADT_IMPORT_CURRENT_FILE = ".adt-import-current.json"
+
+/** Whether the book's working source is an imported ADT and not a source PDF. */
+export function isImportedAdtProject(bookDir: string): boolean {
+  return fs.existsSync(path.join(bookDir, ADT_IMPORT_CURRENT_FILE))
+}
+
+const IMPORT_ENTRIES = new Set([ADT_IMPORT_CURRENT_FILE, ".adt-imports", ".adt-recovery-workspace.json"])
 const PARTS_LEDGER = "parts-ledger.json"
 
 function inspectFiles(bookDir: string, db: sqlite.Database): void {

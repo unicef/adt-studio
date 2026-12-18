@@ -3,6 +3,8 @@ export {
   createBookStorage,
   resolveBookPaths,
   type BookPaths,
+  storedPageReads,
+  type StoredPageReads,
 } from "./book-storage.js"
 export { assertRecoveryCopyReady, openBookDb, openBookDbReadOnly, cleanupInterruptedSteps, readBookSchemaVersion } from "./db.js"
 export { isCorruptBookDatabase } from "./database-admission.js"
@@ -28,4 +30,4 @@ export { insertNodeVersion, readIdentityHistory, importHistoryReservations, hist
 export { HistoryRecoveryError, inspectHistoryRecovery, inspectHistoryRecoveryAsync, checkpointHistory, repairHistory, readHistoryRecoveryAudit } from "./history-recovery.js"
 
 export { readBookContentIdentity } from "./book-content-identity.js"
-export { inspectExtractOnly, type ExtractOnlyInspection } from "./extract-only.js"
+export { inspectExtractOnly, isImportedAdtProject, ADT_IMPORT_CURRENT_FILE, type ExtractOnlyInspection } from "./extract-only.js"

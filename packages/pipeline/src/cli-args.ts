@@ -33,7 +33,23 @@ Extract report (read-only account of what Extract produced and cost):
               attributed against the calls made before the step's latest start;
               a book records no earlier start, so misses of older runs are
               listed as unattributed. --compare diffs two books of the same
-              PDF. Leaves book data unchanged. Same exit codes as doctor.`
+              PDF. Leaves book data unchanged. Same exit codes as doctor.
+              Its source section prints the book's latest source assessment:
+              readiness, counts, the findings and the checks it could not run
+              ("Not fully assessed on N pages"). Warnings and criticals count
+              as findings (exit 1); partial coverage alone does not, so a
+              script that needs full coverage reads summary.coverage in --json.
+              An assessment of pages the book no longer has is named as out of
+              date and sets no exit code.
+
+Source assessment (append a version built from what the book stores):
+  pnpm pipeline assess-source [books-dir] --label <label> [--config <path>]
+              Studio's Reassess: re-extracts nothing and calls no model.
+              Like opening the book in Studio, it first upgrades a book
+              written by an older version.
+              Refused for a book imported from an ADT, without pages, or
+              whose extraction is not complete.
+              Exit code 0 = a version was written, 1 = not assessed.`
 
 const ParsedCliArgsSchema = z
   .object({
