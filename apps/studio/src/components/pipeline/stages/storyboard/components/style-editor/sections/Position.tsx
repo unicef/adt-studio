@@ -71,17 +71,20 @@ export function PositionSection() {
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
+          <NumericInput
+            aria-label={t`Rotate`}
+            value={rotate.value}
+            onCommit={rotate.setValue}
+            suffix="°"
+          />
           <button
             type="button"
             title={t`Rotate 90° clockwise`}
             aria-label={t`Rotate 90° clockwise`}
             onClick={() => rotate.setValue(rotate.value + 90)}
-            className={cn(iconButtonClass, "flex-1")}
+            className={iconButtonClass}
           >
             <RotateCw className="h-3.5 w-3.5" />
-            <span className="tabular-nums text-[12px] text-foreground">
-              {rotate.value}&deg;
-            </span>
           </button>
         </div>
       </StyleLabel>
