@@ -1,6 +1,6 @@
 import type { Storage } from "@adt/storage"
-import { SourceAssessment } from "@adt/types"
-import { pageEvidenceHashes, sourceAssessmentFreshness, type SourceAssessmentFreshness } from "@adt/pipeline"
+import { SourceAssessment, type SourceAssessmentOutdatedStepWarning, type SourceAssessmentStepWarning } from "@adt/types"
+import { pageEvidenceHashes, sourceAssessmentFreshness, sourceAssessmentWarning, type SourceAssessmentFreshness } from "@adt/pipeline"
 import { bookStateKey } from "./book-state-memo.js"
 
 /** The book's latest source assessment (SPEC-0021) as every reader gets it. All
@@ -104,6 +104,24 @@ export function readCurrentSourceAssessment(storage: Storage, mode: "compare" | 
   } catch (error) {
     // Stored JSON that does not parse, or a node that is not an assessment.
     if (error instanceof InvalidSourceAssessmentError || error instanceof SyntaxError) return null
+    throw error
+  }
+}
+
+/**
+ * The `extract` step's warning, derived from the latest assessment on every read
+ * and never stored (SPEC-0021, §Step warnings): its counts while it describes the
+ * book's pages, and the outdated marker in their place when the pages changed, so
+ * no count from that version is shown. Undefined when there is nothing to warn
+ * about, for a book without an assessment, and for a node that cannot be used.
+ */
+export function derivedExtractWarning(storage: Storage): SourceAssessmentStepWarning | SourceAssessmentOutdatedStepWarning | undefined {
+  try {
+    const read = readSourceAssessment(storage)
+    if (!read.assessment) return undefined
+    return read.freshness === "current" ? sourceAssessmentWarning(read.assessment) : { kind: "source-assessment-outdated" }
+  } catch (error) {
+    if (error instanceof InvalidSourceAssessmentError || error instanceof SyntaxError) return undefined
     throw error
   }
 }

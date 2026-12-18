@@ -20,7 +20,8 @@ import {
 } from "./type-scale.js"
 import { detectSpreads, type SpreadEdgeSample, type SpreadSuggestion } from "./spread-detection.js"
 import { figureExtractionModeFromFlags } from "./figure-extraction-config.js"
-import { assessSource, pageInputFromExtractedPage, withEvidenceHashes, type PageInputWithoutFingerprint } from "./source-assessment.js"
+import { assessSource, pageInputFromExtractedPage, sourceAssessmentWarning, withEvidenceHashes, type PageInputWithoutFingerprint } from "./source-assessment.js"
+import { formatStepWarnings } from "./step-warnings.js"
 
 export { resolveFigureExtractionMode, figureExtractionFlags } from "./figure-extraction-config.js"
 
@@ -148,8 +149,8 @@ function collectForAssessment(collector: AssessmentCollector, collect: () => voi
 function writeSourceAssessment(
   storage: Storage, manifest: ExtractionManifest, admission: AttemptAdmission,
   settings: AssessmentSettings | undefined, collector: AssessmentCollector,
-): void {
-  if (collector.failed) return
+): SourceAssessment | null {
+  if (collector.failed) return null
   try {
     const { inputs } = manifest
     const text = (value: string | undefined) => value?.trim() || null
@@ -184,9 +185,12 @@ function writeSourceAssessment(
       spreadSuggestions: collector.spreadSuggestions,
       pages: withEvidenceHashes(storage, collector.pages),
     })
-    storage.putNodeData("source-assessment", "book", SourceAssessment.parse(assessment))
+    const written = SourceAssessment.parse(assessment)
+    storage.putNodeData("source-assessment", "book", written)
+    return written
   } catch (error) {
     console.warn(`[extract] source assessment: it could not be written, so the book has none: ${error instanceof Error ? error.message : String(error)}`)
+    return null
   }
 }
 
@@ -232,8 +236,12 @@ async function runExtractionAttempt(
     progress.emit({ type: "step-error", step: "extract", error: "EXTRACTION_INCOMPLETE: Extraction did not complete; partial data was retained." })
     throw error
   }
-  writeSourceAssessment(storage, manifest, admission, options.assessmentSettings, assessment)
-  progress.emit({ type: "step-complete", step: "extract" })
+  const written = writeSourceAssessment(storage, manifest, admission, options.assessmentSettings, assessment)
+  // The step's warning comes from the version this attempt wrote. It travels on
+  // the event only: no step record stores it, and a reader derives it again from
+  // the latest version (SPEC-0021, §Step warnings).
+  const warning = written ? sourceAssessmentWarning(written) : undefined
+  progress.emit({ type: "step-complete", step: "extract", ...(warning ? { warnings: [warning], message: formatStepWarnings([warning]) } : {}) })
 }
 
 async function extractInitialPDF(
