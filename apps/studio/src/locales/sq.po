@@ -10451,9 +10451,6 @@ msgstr "Të dhënat e pjesës, PDF-ja dhe cilësimet u gjetën"
 msgid "Part of {0}"
 msgstr "Pjesë e {0}"
 
-msgid "Partly covered image"
-msgstr "Imazh pjesërisht i mbuluar"
-
 msgid "Partly included"
 msgstr "I përfshirë pjesërisht"
 
@@ -10777,6 +10774,9 @@ msgstr "pozicioni qoshe vendosja e njoftimeve"
 
 msgid "Possible two-page spreads"
 msgstr "Faqe të dyfishta të mundshme"
+
+msgid "Possibly partly covered image"
+msgstr "Imazh ndoshta pjesërisht i mbuluar"
 
 #. placeholder {0}: b.pr
 msgid "PR #{0}"

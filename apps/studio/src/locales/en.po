@@ -10449,9 +10449,6 @@ msgstr "Part details, PDF and settings found"
 msgid "Part of {0}"
 msgstr "Part of {0}"
 
-msgid "Partly covered image"
-msgstr "Partly covered image"
-
 msgid "Partly included"
 msgstr "Partly included"
 
@@ -10775,6 +10772,9 @@ msgstr "position corner toast placement"
 
 msgid "Possible two-page spreads"
 msgstr "Possible two-page spreads"
+
+msgid "Possibly partly covered image"
+msgstr "Possibly partly covered image"
 
 #. placeholder {0}: b.pr
 msgid "PR #{0}"
