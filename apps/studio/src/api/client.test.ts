@@ -16,6 +16,7 @@ vi.mock("@/lib/utils", () => ({
   isElectron: vi.fn(() => false),
 }))
 
+import { i18n } from "@lingui/core"
 import { isElectron } from "@/lib/utils"
 import {
   api,
@@ -197,4 +198,20 @@ it("replaces an HTML error page with the status message and keeps the status", a
     expect(error.status).toBe(502)
     expect(error.message).not.toContain("<html")
   } finally { vi.unstubAllGlobals() }
+})
+
+it("refuses a cross-page merge with a localized error when the adjacent page is gone (#1044)", async () => {
+  const fetchMock = vi.fn(async () => new Response(JSON.stringify([{ pageId: "pg001" }]), { status: 200, headers: { "Content-Type": "application/json" } }))
+  vi.stubGlobal("fetch", fetchMock)
+  const translate = vi.spyOn(i18n, "_")
+  try {
+    await expect(api.mergeSectionCrossPage("book", "pg001", 0, "next", 3)).rejects.toThrow("Adjacent page no longer exists")
+    expect(translate).toHaveBeenCalledWith({ id: "Adjacent page no longer exists" })
+    // Only the page list was read: no merge request reached the server.
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls.some(([url, init]) => String(url).includes("merge-cross-page") || (init as RequestInit | undefined)?.method === "POST")).toBe(false)
+  } finally {
+    translate.mockRestore()
+    vi.unstubAllGlobals()
+  }
 })
