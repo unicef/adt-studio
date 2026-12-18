@@ -5,7 +5,7 @@ status: in-progress
 owner: "@gbergengruen"
 approvers: ["@ksokolovic"] # maintainer + product sign-off, 2026-11-17 (#1017 comment 6946992457)
 issues: ["#1016", "#1008", "#1012", "#901", "#676", "#985", "#326", "#749", "#957"]
-prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1282", "#1337"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1282 is PR 3a (the pixmap pass); #1337 is PR 2a (the rule skeleton, the first rules and freshness)
+prs: ["#1009", "#1013", "#1141", "#1015", "#1281", "#1282", "#1337", "#1339"] # PR 0 adopted 2026-10-29; #1013 implements §Step warnings; #1141 carries the #1012 fix; #1015 emits summary-missing; #1281 is PR 1 (the contract); #1282 is PR 3a (the pixmap pass); #1337 is PR 2a (the rule skeleton, the first rules and freshness); #1339 is PR 2b (the figure-geometry rules)
 adr: ""
 created: 2026-10-27
 updated: 2026-12-09
@@ -350,8 +350,8 @@ export const SourceFindingKind = z.enum([
   "hidden-text-layer",       // invisible glyphs (render mode 3, reported via the device's ignoreText) ≥ 50 % of the page's glyphs
   "mixed-page-types",        // the book has both digital and scanned pages (SourcePageRollup.pageType)
   // figures
-  "raster-overlay-split",    // raster B ≥ 80 % inside raster A, area(B) ≤ 50 % area(A), A < 85 % of page
-  "raster-tiles",            // ≥ 2 rasters whose bounds abut within 1 pt and whose union is a rectangle
+  "raster-overlay-split",    // raster B ≥ 80 % inside raster A, area(B) ≤ 50 % area(A), A < 85 % of page, A at least 20 pt on its shorter side
+  "raster-tiles",            // ≥ 2 rasters whose bounds abut within 1 pt and whose union is a rectangle at least 20 pt on its shorter side
   "raster-occluded",         // later-painted opaque fills or rasters (not text) outside the raster's figure and overlay pair cover ≥ 10 % of its clipped bounds
   "figure-render-holes",     // vector-rendered figure whose bounds overlap ≥ 50 % of a raster placement it does not contain (OQ8)
   "whole-page-figure",       // raster bounds ≥ 85 % of the page area
@@ -476,8 +476,8 @@ thresholds live in `packages/pipeline/src/source-assessment.ts` as one exported
 | `script-mismatch` (book) | warning | setting `editing_language`, **no value** |
 | `hidden-text-layer` (page; needs `signals`) | warning when the page also has a whole-page raster (an OCR layer under a scan: the text is OCR output and is read aloud); info otherwise (invisible text on a digital page). `text-layer-empty` counts *visible* chars, `max(0, textChars − invisibleGlyphs)` (glyphs approximate chars; an OCR layer has one glyph per char), so an OCR'd scan is graded as a scan | action `get-text-pdf` |
 | `mixed-page-types` (book, `pageIds` = scanned pages, `params.digital`, `params.scanned`) | warning when both counts are ≥ 1 and the minority is ≥ 5 % of pages; info otherwise; never raised from a `scanned` page type that rests only on the image-and-no-text test (§Page type) | action `get-text-pdf` (for the listed pages) |
-| `raster-overlay-split` (page, evidence `[A, B]`) | pairs where either raster is in a figure group's `coveredRasterImageIds` are skipped (grouping already merged them; in `all` mode the covered rasters are filtered out of `images`, `extract.ts:1074-1076`); every remaining pair is a warning in any mode; critical when B is drawn *under* an opaque A (lower `streamSeqno`, A has no soft mask, `blendMode` Normal, `opacity` 1); pairs without a `streamSeqno` are never critical | setting `figure_extraction_mode: auto` in `off`; action `figure-cleanup` in `auto`/`all` |
-| `raster-tiles` (page, evidence = the tiles, `params.tiles`) | requires equal native ppi (± 2 %) across the tiles and a shared edge length, so two different photos that happen to line up do not qualify; covered tiles skipped as for overlays; warning (each tile is exported, captioned and pruned on its own) | same as `raster-overlay-split` |
+| `raster-overlay-split` (page, evidence `[A, B]`) | pairs where either raster is in a figure group's `coveredRasterImageIds` are skipped (grouping already merged them; in `all` mode the covered rasters are filtered out of `images`, `extract.ts:1074-1076`); pairs whose A is thinner than 20 pt on the page are skipped (a print colour bar or gradient band is decoration, not a split picture: on a print-ready book such strips made 95 of 96 pages critical, while a thin piece over a real picture, such as a mascot's cap, is still reported; 2026-12-14 manual test). The 20 pt limit is a heuristic for v1 and it also leaves out a genuine small illustration: a real picture whose A is thinner than 20 pt and is split is not reported; every remaining pair is a warning in any mode; critical when B is drawn *under* an opaque A (lower `streamSeqno`, A has no soft mask, `blendMode` Normal, `opacity` 1); pairs without a `streamSeqno` are never critical | setting `figure_extraction_mode: auto` in `off`; action `figure-cleanup` in `auto`/`all` |
+| `raster-tiles` (page, evidence = the tiles, `params.tiles`) | requires equal native ppi (± 2 %) across the tiles and a shared edge length, so two different photos that happen to line up do not qualify; covered tiles skipped as for overlays; a group whose union is thinner than 20 pt is skipped (a print colour bar or gradient band drawn as abutting pieces: on the same print-ready book, such strips made 95 of 96 pages a warning; a picture cut into thin bands is still reported, because its union is not thin; 2026-12-14 manual test). As for overlays, the limit is a heuristic for v1 and also leaves out a genuine small illustration: tiles whose union is thinner than 20 pt are not reported, whatever they show; warning (each tile is exported, captioned and pruned on its own) | same as `raster-overlay-split` |
 | `raster-occluded` (page, evidence = the raster, `params.coveredRatio`, `params.byKind`) | info until E10 freezes the rule (the raw raster may hold content the reader never sees: labels under answer boxes, white-out corrections, old language versions). Occluders are opaque fills and rasters only — text never occludes, so labels and body text over a photo do not count; rasters ≥ 85 % of the page (plates) are never the occluded raster; members of a `raster-overlay-split` pair or of the raster's own figure group are excluded; each occluder's box is intersected with its active clip | action `figure-cleanup` |
 | `figure-render-holes` (page, evidence figure + uncovered rasters; uncovered overlap ≥ 50 % of a raster, OQ8) | warning | same as `raster-overlay-split` |
 | `whole-page-figure` (book, `params.liveTextOverlap` = pages where ≥ 20 visible chars sit on the raster) | warning when ≥ 25 % of pages, info otherwise | background plates (no live text on top): setting `image_filters.segmentation: true` when segmentation is off; art with live text on top (picture books) or segmentation already on: action `figure-cleanup` |
@@ -1609,7 +1609,7 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   through the API, measured from the `extract` row's `step_runs.started_at / completed_at`;
   the CLI does not record the step's start). Spread suggestions on cuaderno3 are deep-equal
   before and after the pixmap pass.
-- [ ] AC-19: `raster-tiles` is reported for a synthetic page whose figure is four abutting
+- [x] AC-19: `raster-tiles` is reported for a synthetic page whose figure is four abutting
   tiles (2 × 2, gaps ≤ 1 pt, equal native ppi) with all four in evidence, `warning`; two
   rasters side by side whose union is not a rectangle, and two abutting rasters with native
   ppi 150 and 300, produce no finding.
