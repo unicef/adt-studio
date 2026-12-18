@@ -37,7 +37,10 @@ vi.mock("@adt/pdf", async (original) => ({
   ...await original<typeof import("@adt/pdf")>(),
   countPdfPages: () => 8,
   extractPages: async ({ groups, vectorTextGrouping }: { groups: number[][]; vectorTextGrouping?: boolean }) =>
-    groups.map((group) => fakePdf.page(group, vectorTextGrouping === true)),
+    groups.map((group) => ({
+      ...fakePdf.page(group, vectorTextGrouping === true),
+      sourceSignals: { ...CLEAN_SIGNALS, inkFraction: 0.42 },
+    })),
 }))
 vi.mock("@adt/pipeline", async (original) => {
   const real = await original<typeof import("@adt/pipeline")>()
@@ -446,16 +449,19 @@ describe("source assessment writers (SPEC-0021, PR 4b)", () => {
       expect(merged.trigger).toBe("spreads-reapply")
       expect(merged.settings).toMatchObject({ spreadMode: false, spreadPairs: [4] })
       expect(merged.pages.map((page) => page.pageId)).toEqual(pageIds())
-      // The merged page is new: nothing recorded signals for it. Every other page keeps its own.
-      expect(withoutSignals(merged)).toEqual(["pg004005"])
-      expect(noSignalPages(merged)).toEqual(["pg004005"])
+      expect(withoutSignals(merged)).toEqual([])
+      expect(noSignalPages(merged)).toEqual([])
+      expect(signalsOf(merged).pg004005?.inkFraction).toBe(0.42)
+      expect(signalsOf(merged).pg001).toEqual(CLEAN_SIGNALS)
 
       // Un-applying brings the two pages back, extracted again in this request.
       expect((await applySpreads([])).body).toMatchObject({ merged: 2, removed: 1, pageCount: 8 })
       const split = await expectServedEverywhere(first.version + 2)
       expect(split.trigger).toBe("spreads-reapply")
       expect(split.settings.spreadPairs).toEqual([])
-      expect(withoutSignals(split)).toEqual(["pg004", "pg005"])
+      expect(withoutSignals(split)).toEqual([])
+      expect(signalsOf(split).pg004?.inkFraction).toBe(0.42)
+      expect(signalsOf(split).pg005?.inkFraction).toBe(0.42)
 
       // The version records the pairs that were merged, not every pair that was asked for.
       await applySpreads([6, 60])

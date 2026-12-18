@@ -111,7 +111,7 @@ describe("the assessment an Extract run writes", { timeout: 120_000 }, () => {
     })
 
     it("AC-11: extract step warning appears only with warning or critical findings or partial coverage", async () => {
-      // No extraction records signals yet, so the fixture's assessment is partial and has a warning.
+      // The document reads are not there yet (PR 3c), so the fixture's assessment is partial and has a warning.
       const node = latest(b)
       const warning = { kind: "source-assessment", warning: node.summary.counts.warning, critical: node.summary.counts.critical, incompletePages: 3 }
       expect(node.summary.coverage).toBe("partial")
@@ -149,7 +149,8 @@ describe("the assessment an Extract run writes", { timeout: 120_000 }, () => {
     it("builds the same page input from memory as from storage", () => {
       expect(inMemory.map((page) => page.pageId)).toEqual(PAGE_IDS)
       for (const page of inMemory) {
-        expect(pageInputFromStorage(b.storage, page.pageId, null, { removeWatermarks: false })).toEqual(page)
+        // The signals are the extractor's own and are in no table: storage is handed them.
+        expect(pageInputFromStorage(b.storage, page.pageId, page.signals, { removeWatermarks: false })).toEqual(page)
       }
       // The pages are not empty shells: the comparison covers text, placements and counters.
       expect(inMemory.every((page) => page.pageWidth > 0 && page.pageHeight > 0)).toBe(true)
@@ -157,8 +158,40 @@ describe("the assessment an Extract run writes", { timeout: 120_000 }, () => {
       expect(inMemory.some((page) => page.images.some((image) => image.bounds !== null && image.paintOrder !== null))).toBe(true)
     })
 
-    it("AC-33: an extraction without signals reports the missing checks as incomplete", () => {
+    it("a fresh extraction carries each page's signals, and only the document reads are missing", () => {
       const node = latest(b)
+
+      expect(node.pages.map((page) => page.signals)).toEqual(inMemory.map((page) => page.signals))
+      for (const page of node.pages) {
+        expect(page.signals).not.toBeNull()
+        expect(page.signals?.inkFraction).toBeGreaterThan(0)
+        expect(page.signals?.truncated).toEqual([])
+        expect(page.signals?.rasters.map((raster) => raster.imageId))
+          .toEqual(b.storage.getPageImages(page.pageId).filter((image) => image.imageId !== `${page.pageId}_page`).map((image) => image.imageId)
+            .filter((imageId) => page.signals?.rasters.some((raster) => raster.imageId === imageId)))
+      }
+      // The fixture's text is counted by the recorder.
+      expect(node.pages.some((page) => (page.signals?.totalGlyphs ?? 0) > 0)).toBe(true)
+      expect(node.summary.incomplete.map((entry) => [entry.kind, entry.reason, entry.pageIds])).toEqual([
+        // Watermark removal was off, so no detection ran (the always-on detection is PR 3c).
+        ["watermark-detected", "no-signals", PAGE_IDS],
+        // The document kinds are book-scoped (PR 3c).
+        ["pdf-encrypted", "no-signals", []], ["optional-content", "no-signals", []], ["pdf-container", "no-signals", []],
+      ])
+      expect(node.summary).toMatchObject({ coverage: "partial", incompletePages: 3 })
+    })
+
+    it("AC-33: an extraction without signals reports the missing checks as incomplete", async () => {
+      // An extractor whose signal pass failed on every page hands the pages over without signals.
+      const withSignals = collect.getMockImplementation()!
+      collect.mockImplementation((page, extraction) => withSignals({ ...page, sourceSignals: null }, extraction))
+      const bare = book()
+      try {
+        expect(await bare.extract()).toBe("extracted")
+      } finally {
+        collect.mockImplementation(withSignals)
+      }
+      const node = latest(bare)
 
       expect(node.pages.every((page) => page.signals === null)).toBe(true)
       expect(node.summary.incomplete.every((entry) => entry.reason === "no-signals")).toBe(true)
@@ -172,6 +205,11 @@ describe("the assessment an Extract run writes", { timeout: 120_000 }, () => {
         ["pdf-encrypted", []], ["optional-content", []], ["pdf-container", []],
       ])
       expect(node.summary).toMatchObject({ coverage: "partial", incompletePages: 3 })
+      // The pages are the same pages: only what could be checked on them differs.
+      const facts = (pages: typeof node.pages) => pages.map(({ pageId, evidenceHash, imageCount, textChars }) => ({ pageId, evidenceHash, imageCount, textChars }))
+      expect(facts(node.pages)).toEqual(facts(latest(b).pages))
+      expect(node.pages.every((page) => page.unevaluated.length === 11)).toBe(true)
+      expect(latest(b).pages.map((page) => page.unevaluated)).toEqual(Array(3).fill(["watermark-detected"]))
     })
 
     it("AC-33: the Extract write is identical to a Reassess of the same storage", () => {
@@ -187,7 +225,8 @@ describe("the assessment an Extract run writes", { timeout: 120_000 }, () => {
         ))),
       })
 
-      expect(signals.size).toBe(0)
+      // A Reassess reads no PDF: it reuses the signals the extraction recorded.
+      expect(signals.size).toBe(3)
       expect({ ...reassessed, trigger: "extract" }).toEqual(node)
     })
 
