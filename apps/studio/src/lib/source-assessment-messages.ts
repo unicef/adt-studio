@@ -150,7 +150,7 @@ export const SOURCE_FINDING_MESSAGES: Record<SourceFindingKind, SourceFindingMes
     },
   },
   "raster-occluded": {
-    title: msg`Partly covered image`,
+    title: msg`Possibly partly covered image`,
     description: (params, i18n) => {
       const images = count(params.rasters)
       const covered = percent(count(params.coveredRatio), i18n)
