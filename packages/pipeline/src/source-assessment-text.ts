@@ -15,7 +15,7 @@ const TITLES: Record<SourceFindingKind, string> = {
   "mixed-page-types": "Scanned and digital pages mixed",
   "raster-overlay-split": "Picture split into overlapping images",
   "raster-tiles": "Picture cut into tiles",
-  "raster-occluded": "Partly covered image",
+  "raster-occluded": "Possibly partly covered image",
   "figure-render-holes": "Figure with missing images",
   "whole-page-figure": "Full-page images",
   "low-resolution-raster": "Low-resolution images",
