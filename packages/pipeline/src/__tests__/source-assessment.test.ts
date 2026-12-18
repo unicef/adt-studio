@@ -184,6 +184,15 @@ describe("assessSource: the skeleton", () => {
     expect(poor.summary.readiness).toBe("poor")
   })
 
+  it("gives a page the severity of its worst finding", () => {
+    // Page 1 has no text (info for one page in ten) and a flood of shapes (warning).
+    const flooded = (n: number) => (n === 1 ? emptyPage(n, { counters: { vectorShapes: SOURCE_THRESHOLDS.shapeFloodVectorShapes + 1, imageShapes: 0 } }) : page(n))
+    const result = assessSource(input(pages(10, flooded)))
+    expect(finding(result, "text-layer-empty")).toMatchObject({ severity: "info", pageIds: [pageId(1)] })
+    expect(finding(result, "shape-flood")).toMatchObject({ severity: "warning", pageIds: [pageId(1)] })
+    expect(result.pages[0]).toMatchObject({ kinds: ["text-layer-empty", "shape-flood"], severity: "warning" })
+  })
+
   it("reports a check it could not finish as incomplete, never as no findings", () => {
     // Without signals the ink-blank half of the page-type test cannot run (decision 20).
     const book = input(pages(4, (n) => page(n, { signals: n <= 3 ? null : SIGNALS })))
@@ -285,6 +294,25 @@ describe("assessSource: text rules", () => {
     // Japanese is written in three scripts; none of them is a mismatch.
     const kana = [page(1, { scripts: { Hira: 300, Hani: 200, Kana: 50 } })]
     expect(finding(assessSource(input(kana, settings("ja"))), "script-mismatch")).toBeUndefined()
+    // The scripts of one language count together: an English course for Japanese or Korean
+    // pupils has more Latin letters than any single script of the language, and fewer than all of them.
+    const japaneseCourse = [page(1, { scripts: { Hira: 300, Hani: 250, Kana: 50, Latn: 350 } })]
+    expect(finding(assessSource(input(japaneseCourse, settings("ja"))), "script-mismatch")).toBeUndefined()
+    const koreanCourse = [page(1, { scripts: { Hang: 300, Hani: 100, Latn: 320 } })]
+    expect(finding(assessSource(input(koreanCourse, settings("ko"))), "script-mismatch")).toBeUndefined()
+    // Still a mismatch when another script outnumbers them all together, and never on a tie.
+    const mostlyLatin = [page(1, { scripts: { Hira: 100, Hani: 100, Kana: 50, Latn: 350 } })]
+    expect(finding(assessSource(input(mostlyLatin, settings("ja"))), "script-mismatch")).toMatchObject({ params: { languageScript: "Jpan", textScript: "Latn" } })
+    const tie = [page(1, { scripts: { Hira: 200, Hani: 150, Latn: 350 } })]
+    expect(finding(assessSource(input(tie, settings("ja"))), "script-mismatch")).toBeUndefined()
+    // The other script that is named is the largest one, whatever the page order.
+    const twoOthers = [page(1, { scripts: { Cyrl: 300, Hira: 100 } }), page(2, { scripts: { Latn: 400 } })]
+    expect(finding(assessSource(input(twoOthers, settings("ja"))), "script-mismatch")).toMatchObject({ params: { textScript: "Latn" } })
+    expect(finding(assessSource(input([...twoOthers].reverse(), settings("ja"))), "script-mismatch")).toMatchObject({ params: { textScript: "Latn" } })
+    // Text in a script the histogram does not name says nothing about the language: Ol Chiki with Santali.
+    const unnamed = [page(1, { scripts: { Zzzz: 800 } })]
+    expect(finding(assessSource(input(unnamed, settings("sat"))), "script-mismatch")).toBeUndefined()
+    expect(finding(assessSource(input(unnamed, settings("en"))), "script-mismatch")).toBeUndefined()
     // Too few letters to name a dominant script: one short Latin line in a scanned Arabic book.
     const sparse = [emptyPage(1, { textChars: 19, scripts: { Latn: SOURCE_THRESHOLDS.scriptMinLetters - 1 } })]
     expect(finding(assessSource(input(sparse, settings("ar"))), "script-mismatch")).toBeUndefined()
@@ -339,6 +367,33 @@ describe("assessSource: page types", () => {
     const book = (scanned: number) => assessSource(input(pages(100, (n) => (n <= scanned ? imageOnlyPage(n, { textChars: 400, signals: ocr }) : page(n)))))
     expect(finding(book(4), "mixed-page-types")).toMatchObject({ severity: "info", params: { digital: 96, scanned: 4 } })
     expect(finding(book(5), "mixed-page-types")).toMatchObject({ severity: "warning" })
+  })
+
+  it("grades a small digital minority as info: the smaller of the two counts decides", () => {
+    const scannedBook = (digitalPages: number) => {
+      const book = input(pages(100, (n) => (n <= digitalPages ? page(n) : imageOnlyPage(n))))
+      book.pdf.producerFamily = "scanner"
+      return finding(assessSource(book), "mixed-page-types")
+    }
+    expect(scannedBook(1)).toMatchObject({ severity: "info", params: { digital: 1, scanned: 99 } })
+    expect(scannedBook(4)).toMatchObject({ severity: "info" })
+    expect(scannedBook(5)).toMatchObject({ severity: "warning", params: { digital: 5, scanned: 95 } })
+  })
+
+  it("measures a raster by the part of it that is on the page", () => {
+    const offPage = (x: number): AssessmentImage => ({
+      imageId: "pg001_im001", hash: null, nativeWidth: 1200, nativeHeight: 1600, renderMethod: "raster",
+      bounds: { x, y: 0, width: PAGE_WIDTH * 1.2, height: PAGE_HEIGHT },
+    })
+    const typeOf = (image: AssessmentImage) => {
+      const book = input([emptyPage(1, { images: [image] })])
+      book.pdf.producerFamily = "scanner"
+      return assessSource(book).pages[0].pageType
+    }
+    // Larger than the page and placed over it: a whole-page raster, so a scan.
+    expect(typeOf(offPage(-PAGE_WIDTH * 0.1))).toBe("scanned")
+    // The same raster with half the page width off the left edge covers 70 % of the page.
+    expect(typeOf(offPage(-PAGE_WIDTH * 0.5))).toBe("digital")
   })
 
   it("types a picture-book page as mixed and an inkless page as blank", () => {
