@@ -12,7 +12,10 @@ import {
   CLOUDFLARE_ACCOUNT_ID_HEADER,
   CLOUDFLARE_TOKEN_HEADER,
   PUBLISH_AUTHOR_NAME_HEADER,
+  SetupChatAnswer,
+  type SetupChatInput,
 } from "@adt/types"
+import type { z } from "zod"
 import type {
   AccessibilityAssessmentOutput,
   AdtBundleImportPreview,
@@ -40,6 +43,8 @@ import type {
   ProviderCliLoginStatus,
   ProviderHealthResponse,
   AiModality,
+  TaskModelsResponse,
+  ReasoningEffort,
   CloudflareAuthMethod,
   CloudflareConnectionDeleteResponse,
   CloudflareConnectionResources,
@@ -72,6 +77,8 @@ import type {
   PublishComment,
   PublishStepId,
   PublishStepStatus,
+  SetupRecommendation,
+  SetupRecommendationWarning,
 } from "@adt/types"
 import type { ExportFormat } from "@/components/pipeline/stages/export/export-formats"
 import {
@@ -408,6 +415,9 @@ export interface RunStagesOptions {
   /** How to react when a page fails inside a per-page step. The Studio sends
    *  "ask" so page errors surface an interactive skip/stop dialog. */
   pageErrorPolicy?: "ask" | "stop"
+  /** Extract re-run action, only on a run from Extract to Extract (SPEC-0003 RAC-21). */
+  extraction?: import("@adt/types").ExtractRerunRequest
+  restorePageIds?: string[]
 }
 
 export function getProviders(): Promise<ProvidersResponse> {
@@ -615,7 +625,29 @@ export interface AiEditHistoryTurn {
   instruction: string
   attempts: Array<{ reasoning: string; timestamp: string; cached: boolean }>
   verify?: { applied: boolean; reason: string }
+  unsupported?: { reason: string }
 }
+
+export interface AiEditVerification {
+  applied: boolean
+  reason: string
+}
+
+export type AiEditResult =
+  | {
+      status: "applied"
+      html: string
+      reasoning: string
+      activityAnswers?: Record<string, string>
+      verification?: AiEditVerification
+      sectionIndex?: number
+    }
+  | {
+      status: "unsupported"
+      reason: string
+      reasoning: string
+      sectionIndex?: number
+    }
 
 export interface PageDetail {
   sectioningSynchronization?: import("@adt/types").SectioningSynchronization | null
@@ -804,6 +836,27 @@ export interface TextCatalogResponse {
   speechTexts: Record<string, { entries: CoreTtsCatalogEntry[]; version: number; sourceSignature: string }>
 }
 
+export interface ElementAudioEntry {
+  nodeId: string
+  text: string
+  /** Page whose artifact row authored this entry (page membership). */
+  sourcePageId: string
+  /** Set when Speech Preparation failed for this script in any language. */
+  preparationFailure?: { reason?: string }
+}
+
+export interface ElementAudioPageView {
+  pageId: string
+  versions: Record<string, number>
+  entries: ElementAudioEntry[]
+}
+
+export interface ElementAudioSaveEntry {
+  nodeId: string
+  text: string
+  sourcePageId: string
+}
+
 export interface TranslationEvaluationStatusResponse {
   language: string
   currentSourceCatalogVersion: number | null
@@ -928,6 +981,8 @@ export interface LlmLogEntry {
      *  it). Present only on deliberately skipped calls, which produced no
      *  output at all — unlike a cache hit, which has one. */
     skippedReason?: string
+    /** The call was cancelled; the provider may still have billed it. Not a failure. */
+    cancelled?: boolean
     durationMs: number
     usage?: { inputTokens: number; outputTokens: number }
     validationErrors?: string[]
@@ -1391,14 +1446,47 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  createBook: (label: string, pdf: File, config?: Record<string, unknown>) => {
+  /** Auto mode (issue #333): settings recommended from the PDF before the book exists. */
+  recommendSetup: async (pdf: File, apiKey: string, signal?: AbortSignal) => {
+    const formData = new FormData()
+    formData.append("pdf", pdf)
+    return request<SetupRecommendation>("/setup-recommendation", {
+      method: "POST",
+      headers: await buildApiHeaders(apiKey),
+      body: formData,
+      signal,
+    })
+  },
+
+  getSetupChatAvailability: async (recommendationId: string) =>
+    request<{ available: boolean }>(`/setup-recommendation/${encodeURIComponent(recommendationId)}/chat`, { headers: await buildApiHeaders("") }),
+
+  askSetupChat: async (
+    recommendationId: string,
+    payload: z.input<typeof SetupChatInput>,
+    signal?: AbortSignal,
+  ): Promise<SetupChatAnswer> => {
+    const reply = await request<unknown>(`/setup-recommendation/${encodeURIComponent(recommendationId)}/chat`, {
+      method: "POST",
+      headers: await buildApiHeaders(""),
+      body: JSON.stringify(payload),
+      signal,
+    })
+    const parsed = SetupChatAnswer.safeParse(reply)
+    if (!parsed.success) throw new ApiError(i18n._(msg`The assistant's answer couldn't be read.`), 502, "bad-reply")
+    return parsed.data
+  },
+
+  createBook: (label: string, pdf: File, config?: Record<string, unknown>, setupRecommendationId?: string) => {
     const formData = new FormData()
     formData.append("label", label)
     formData.append("pdf", pdf)
     if (config) {
       formData.append("config", JSON.stringify(config))
     }
-    return request<BookSummary>("/books", {
+    if (setupRecommendationId) formData.append("setupRecommendationId", setupRecommendationId)
+    // The book is made even when its setup recommendation can't be saved with it; the warning says why.
+    return request<BookSummary & { setupRecommendationWarning?: SetupRecommendationWarning }>("/books", {
       method: "POST",
       body: formData,
     })
@@ -1524,6 +1612,28 @@ export const api = {
     if (res.ok || res.status === 409) return
     const text = await res.text().catch(() => "")
     throw new Error(text || `Decision failed: ${res.status}`)
+  },
+
+  skipPages: async (label: string, pageIds: string[]): Promise<void> => {
+    const res = await fetch(`${BASE_URL}/books/${label}/stages/skip-pages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pageIds }),
+    })
+    if (res.ok) return
+    const text = await res.text().catch(() => "")
+    throw new Error(text || `Skip failed: ${res.status}`)
+  },
+
+  resumePages: async (label: string, pageIds: string[]): Promise<{ restored?: string[]; fromStage?: string; toStage?: string }> => {
+    const res = await fetch(`${BASE_URL}/books/${label}/stages/resume-pages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pageIds }),
+    })
+    if (res.ok) return res.json()
+    const text = await res.text().catch(() => "")
+    throw new Error(text || `Resume failed: ${res.status}`)
   },
 
   getPages: (label: string) =>
@@ -1700,13 +1810,7 @@ export const api = {
     baseVersion: number,
     renderingBaseVersion: number,
   ) =>
-    request<{
-      taskId?: string
-      status?: string
-      html?: string
-      reasoning?: string
-      activityAnswers?: Record<string, string>
-    }>(
+    request<{ taskId: string; status: "submitted" } | AiEditResult>(
       `/books/${label}/pages/${pageId}/sections/${sectionIndex}/ai-edit`,
       {
         method: "POST",
@@ -2133,6 +2237,19 @@ export const api = {
   getTextCatalog: (label: string) =>
     request<TextCatalogResponse | null>(`/books/${label}/text-catalog`),
 
+  getElementAudio: (label: string, pageId: string) =>
+    request<ElementAudioPageView>(`/books/${label}/pages/${pageId}/element-audio`),
+
+  updateElementAudio: (
+    label: string,
+    pageId: string,
+    data: { versions: Record<string, number>; entries: ElementAudioSaveEntry[] },
+  ) =>
+    request<ElementAudioPageView>(`/books/${label}/pages/${pageId}/element-audio`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+
   getEasyRead: (label: string) =>
     request<EasyReadResponse | null>(`/books/${label}/easy-read`),
 
@@ -2219,8 +2336,13 @@ export const api = {
       publicationAgeMs?: number
       runStatus: "idle" | "running" | "cancelling" | "cancelled" | "completed" | "failed"
       pendingDecisions: PendingDecision[]
+      skippedPages: string[]
       coverage?: import("@adt/types").StoryboardCoverage
       protectedWork?: Array<import("@adt/types").AuthoredReplacement & { pageNumber?: number }>
+      /** Which Extract re-run actions the book allows (SPEC-0003 RAC-24). */
+      extractRerun?: import("@adt/types").ExtractRerunStatus
+      /** What a replace would discard; null unless `replace` is offered. */
+      extractRerunDiscards?: import("@adt/types").ExtractRerunDiscards | null
     }>(`/books/${label}/step-status`, { signal }),
 
   getTTS: (label: string) =>
@@ -2384,6 +2506,14 @@ export const api = {
       body: JSON.stringify({ model }),
     }),
 
+  getSetupAssistantModel: () => request<{ model: string | null; defaultModel: string }>(`/config/setup-assistant-model`),
+
+  updateSetupAssistantModel: (model: string | null) =>
+    request<{ model: string | null }>(`/config/setup-assistant-model`, {
+      method: "PUT",
+      body: JSON.stringify({ model }),
+    }),
+
   getSpecializedModelDefaults: () =>
     request<SpecializedModelDefaultsResponse>(
       `/config/specialized-model-defaults`,
@@ -2399,6 +2529,21 @@ export const api = {
         body: JSON.stringify(defaults),
       },
     ),
+
+  getTaskModels: () =>
+    request<TaskModelsResponse>(`/config/task-models`),
+
+  updateTaskModel: (id: string, change: { model?: string | null; reasoningEffort?: ReasoningEffort | null }) =>
+    request<TaskModelsResponse>(`/config/task-models`, {
+      method: "PUT",
+      body: JSON.stringify({ id, ...change }),
+    }),
+
+  updateDefaultReasoningEffort: (reasoningEffort: ReasoningEffort | null) =>
+    request<TaskModelsResponse>(`/config/default-reasoning-effort`, {
+      method: "PUT",
+      body: JSON.stringify({ reasoningEffort }),
+    }),
 
   getSpeechInstructions: () =>
     request<Record<string, string>>("/speech-config/instructions"),

@@ -2,7 +2,7 @@ import { defineConfig } from "@lingui/conf"
 import { formatter } from "@lingui/format-po"
 
 export default defineConfig({
-  locales: ["en", "pt-BR", "es", "fr", "sq"],
+  locales: ["en", "pt-BR", "es", "fr", "sq", "uk"],
   sourceLocale: "en",
   catalogs: [
     {

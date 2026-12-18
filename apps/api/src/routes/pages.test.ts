@@ -9,6 +9,13 @@ import { errorHandler } from "../middleware/error-handler.js"
 import { createPageRoutes } from "./pages.js"
 import type { TaskExecutor, TaskService } from "../services/task-service.js"
 import { resolveReadingOrder, storyboardCoverage, renderingOwnershipWarnings } from "@adt/pipeline"
+import { aiEditSection, reRenderPages } from "../services/page-edit-service.js"
+import { writeSkippedPageIds } from "../services/page-skips.js"
+
+vi.mock("../services/page-edit-service.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../services/page-edit-service.js")>()
+  return { ...actual, aiEditSection: vi.fn(actual.aiEditSection), reRenderPages: vi.fn(actual.reRenderPages) }
+})
 
 describe("Page routes", () => {
   let tmpDir: string
@@ -2409,6 +2416,82 @@ describe("Page routes", () => {
       }
     })
 
+    it("AC-24: preserves a legacy image id ending _audio across a cross-page merge", async () => {
+      seedBothPages()
+      const storage = createBookStorage(label, tmpDir)
+      try {
+        const row = storage.getLatestNodeData("page-sectioning", `${label}_p1`)!
+        const data = row.data as { sections: Array<{ nodes: Array<Record<string, unknown>> }> }
+        data.sections[0].nodes.push({
+          nodeId: `${label}_p1_im999_audio`,
+          isPruned: false,
+          role: "image",
+          text: "",
+        })
+        storage.putNodeData("page-sectioning", `${label}_p1`, data)
+      } finally {
+        storage.close()
+      }
+
+      const res = await requestPageEdit(
+        `/api/books/${label}/pages/${label}_p1/sections/0/merge-cross-page?direction=next`,
+        { method: "POST" }
+      )
+      expect(res.status).toBe(200)
+    })
+
+    it("AC-24: preserves an extracted legacy image id ending _audio on a page save", async () => {
+      seedBothPages()
+      const targetId = `${label}_p1_im999_audio`
+      const seed = createBookStorage(label, tmpDir)
+      try {
+        seed.putExtractedPage({
+          pageId: `${label}_p1`,
+          pageNumber: 1,
+          text: "Page one",
+          pageImage: {
+            imageId: `${label}_p1_page`,
+            buffer: Buffer.from("page"),
+            format: "png",
+            hash: "page",
+            width: 1,
+            height: 1,
+          },
+          images: [
+            {
+              imageId: targetId,
+              buffer: Buffer.from("image"),
+              format: "png",
+              hash: "image",
+              width: 1,
+              height: 1,
+            },
+          ],
+        })
+      } finally {
+        seed.close()
+      }
+
+      const storage = createBookStorage(label, tmpDir)
+      let data: { sections: Array<{ nodes: Array<Record<string, unknown>> }> }
+      try {
+        data = storage.getLatestNodeData("page-sectioning", `${label}_p1`)!.data as typeof data
+        data.sections[0].nodes.push({ nodeId: targetId, isPruned: false, role: "image", text: "" })
+      } finally {
+        storage.close()
+      }
+
+      const res = await requestPageEdit(
+        `/api/books/${label}/pages/${label}_p1/sectioning`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        }
+      )
+      expect(res.status).toBe(200)
+    })
+
     it("cannot claim the Storyboard is complete while both renderings are empty", async () => {
       seedBothPages()
       const storage = createBookStorage(label, tmpDir)
@@ -2430,6 +2513,143 @@ describe("Page routes", () => {
       } finally {
         verify.close()
       }
+    })
+  })
+
+  describe("POST /api/books/:label/pages/:pageId/sections/:sectionIndex/ai-edit", () => {
+    async function submitAiEdit(instruction: string) {
+      let submittedExecutor: TaskExecutor | undefined
+      const taskService: TaskService = {
+        submitTask(_label, kind, _description, executor) {
+          expect(kind).toBe("ai-edit")
+          submittedExecutor = executor
+          return { taskId: "task-ai-edit" }
+        },
+        getActiveTasks: () => [],
+      }
+      const routes = createPageRoutes(tmpDir, tmpDir, tmpDir, globalConfigPath, taskService)
+      const taskApp = new Hono()
+      taskApp.onError(errorHandler)
+      taskApp.route("/api", routes)
+
+      const storage = createBookStorage(label, tmpDir)
+      const { baseVersion, renderingBaseVersion } = (() => {
+        try {
+          return {
+            baseVersion: storage.getCurrentNodeVersion("page-sectioning", `${label}_p1`) ?? 0,
+            renderingBaseVersion: storage.getSelectedNodeVersion("web-rendering", `${label}_p1`) ?? 0,
+          }
+        } finally { storage.close() }
+      })()
+      const res = await taskApp.request(
+        `/api/books/${label}/pages/${label}_p1/sections/0/ai-edit`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-OpenAI-Key": "sk-test" },
+          body: JSON.stringify({ instruction, baseVersion, renderingBaseVersion }),
+        }
+      )
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual({ taskId: "task-ai-edit", status: "submitted" })
+      return submittedExecutor!(() => {})
+    }
+
+    function latestRendering() {
+      const storage = createBookStorage(label, tmpDir)
+      try {
+        return storage.getLatestNodeData("web-rendering", `${label}_p1`)
+      } finally {
+        storage.close()
+      }
+    }
+
+    it("does not save a new rendering version when the edit is not possible", async () => {
+      const before = latestRendering()
+      vi.mocked(aiEditSection).mockResolvedValueOnce({
+        status: "unsupported",
+        reason: "AI editing cannot change images. Use the image tools instead.",
+        reasoning: "The instruction asks to redraw every image.",
+      })
+
+      const result = await submitAiEdit("Modify all the images on this page")
+
+      expect(result).toEqual({
+        status: "unsupported",
+        reason: "AI editing cannot change images. Use the image tools instead.",
+        reasoning: "The instruction asks to redraw every image.",
+        sectionIndex: 0,
+      })
+      expect(latestRendering()?.version).toBe(before?.version)
+    })
+
+    it("saves the edited section and reports the verification outcome", async () => {
+      const before = latestRendering()
+      vi.mocked(aiEditSection).mockResolvedValueOnce({
+        status: "applied",
+        html: `<section data-id="edited">Edited</section>`,
+        reasoning: "Made the text blue.",
+        verification: { applied: false, reason: "The text color did not change." },
+      })
+
+      const result = await submitAiEdit("Make the text blue")
+
+      expect(result).toMatchObject({
+        status: "applied",
+        sectionIndex: 0,
+        verification: { applied: false, reason: "The text color did not change." },
+      })
+      const after = latestRendering()
+      expect(after?.version).toBe((before?.version ?? 0) + 1)
+      expect(JSON.stringify(after?.data)).toContain("Edited")
+    })
+  })
+
+  describe("GET /api/books/:label/pages/:pageId/sections/:sectionIndex/ai-edit-history", () => {
+    const text = (value: unknown) => [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value) }]
+    const edit = (feasible: boolean, reasoning: string, unsupported_reason = "") => ({ reasoning, feasible, unsupported_reason, content: feasible ? "<section></section>" : "" })
+
+    function logEditTurn(attempts: unknown[], verify?: { applied: boolean; reason: string }) {
+      const db = openBookDb(path.join(tmpDir, label, `${label}.db`))
+      const insert = (promptName: string, messages: unknown[], timestamp: string) =>
+        db.run("INSERT INTO llm_log (timestamp, step, item_id, success, data) VALUES (?, ?, ?, 1, ?)", [
+          timestamp, "ai-edit", `${label}_p1`, JSON.stringify({ correlationId: "turn-1", sectionIndex: 0, promptName, cacheHit: false, messages }),
+        ])
+      try {
+        insert("html_edit", [
+          { role: "user", content: text("## Edit instruction\nReplace the photos\n") },
+          ...attempts.flatMap((attempt, i) => [
+            { role: "assistant", content: text(attempt) },
+            ...(i < attempts.length - 1 ? [{ role: "user", content: text("Fix these validation errors") }] : []),
+          ]),
+        ], "2026-01-01T00:00:00.000Z")
+        if (verify) insert("html_edit_verify", [{ role: "user", content: text("Verify") }, { role: "assistant", content: text(verify) }], "2026-01-01T00:00:01.000Z")
+      } finally {
+        db.close()
+      }
+    }
+
+    async function history() {
+      const res = await app.request(`/api/books/${label}/pages/${label}_p1/sections/0/ai-edit-history`)
+      expect(res.status).toBe(200)
+      return ((await res.json()) as { history: Array<Record<string, unknown>> }).history
+    }
+
+    it("labels the turn from the final attempt when a rejected attempt says it is not possible", async () => {
+      logEditTurn([edit(true, "Swapped in new photos"), edit(false, "Needs new images", "AI editing can't change images.")])
+
+      expect(await history()).toEqual([expect.objectContaining({
+        instruction: "Replace the photos",
+        attempts: [expect.objectContaining({ reasoning: "Needs new images" })],
+        unsupported: { reason: "AI editing can't change images." },
+      })])
+    })
+
+    it("keeps an applied turn and its verification when a rejected attempt was not feasible", async () => {
+      logEditTurn([edit(false, "Not possible"), edit(true, "Made the text blue")], { applied: true, reason: "The text is blue." })
+
+      const [turn] = await history()
+      expect(turn).toMatchObject({ attempts: [{ reasoning: "Made the text blue" }], verify: { applied: true, reason: "The text is blue." } })
+      expect(turn).not.toHaveProperty("unsupported")
     })
   })
 
@@ -2479,6 +2699,58 @@ describe("Page routes", () => {
         expect(verify.getStepRuns()).toContainEqual(
           expect.objectContaining({ step: "web-rendering", status: "running" })
         )
+      } finally {
+        verify.close()
+      }
+    })
+
+    // The batch completes the whole step for a few pages. It must not wipe the
+    // warning for pages that are still skipped (AC-30).
+    it("AC-30: completes the Storyboard step still naming the saved skipped pages", async () => {
+      const storage = createBookStorage(label, tmpDir)
+      try {
+        writeSkippedPageIds(storage, [`${label}_p2`, "gone_p9"])
+      } finally {
+        storage.close()
+      }
+      vi.mocked(reRenderPages).mockResolvedValueOnce([{ version: 2, rendering: { sections: [] } }])
+
+      const res = await requestPageEdit(`/api/books/${label}/pages/re-render`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-OpenAI-Key": "sk-test" },
+        body: JSON.stringify({ pageIds: [`${label}_p1`] }),
+      })
+
+      expect(res.status).toBe(200)
+      const verify = createBookStorage(label, tmpDir)
+      try {
+        expect(verify.getStepRuns()).toContainEqual(expect.objectContaining({
+          step: "web-rendering",
+          status: "done",
+          message: `Completed with 1 page(s) skipped: ${label}_p2.`,
+          warnings: [{ kind: "pages-skipped", count: 1, pageIds: [`${label}_p2`] }],
+          warningSource: "recorded",
+        }))
+      } finally {
+        verify.close()
+      }
+    })
+
+    it("completes the Storyboard step without a warning when no page is skipped", async () => {
+      vi.mocked(reRenderPages).mockResolvedValueOnce([{ version: 2, rendering: { sections: [] } }])
+
+      const res = await requestPageEdit(`/api/books/${label}/pages/re-render`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-OpenAI-Key": "sk-test" },
+        body: JSON.stringify({ pageIds: [`${label}_p1`] }),
+      })
+
+      expect(res.status).toBe(200)
+      const verify = createBookStorage(label, tmpDir)
+      try {
+        const run = verify.getStepRuns().find((row) => row.step === "web-rendering")
+        expect(run).toEqual(expect.objectContaining({ status: "done", message: null, warningSource: "recorded" }))
+        expect(run?.warnings ?? []).toEqual([])
       } finally {
         verify.close()
       }

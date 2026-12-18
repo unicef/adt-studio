@@ -68,13 +68,18 @@ import {
   collectSpentSectionIds,
   collectSpentContentIds,
   sourceTextIds,
+  sourceContentIds,
   findIntroducedBlankContentId,
   findIntroducedDerivedIdCollision,
+  findIntroducedImageAudioCollision,
   retireSectionIds,
   SectionIdExhaustedError,
+  pagesSkippedWarning,
+  persistStepCompletion,
 } from "@adt/pipeline"
 import { samplePageEdges, extractPages, computeGroups, countPdfPages } from "@adt/pdf"
 import { reRenderPage, reRenderPages, aiEditSection } from "../services/page-edit-service.js"
+import { readSkippedPageIds } from "../services/page-skips.js"
 import {
   getBookStyleguidesDir,
   getGeneratedStyleguideName,
@@ -559,6 +564,8 @@ function addImageToPageList(storage: Storage, pageId: string, imageId: string): 
   })
 }
 
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+
 /** `addToPage` on the crop/upload routes is checked before anything is
  *  written, so a refused add leaves no image behind. */
 function assertPageImageList(safeLabel: string, booksDir: string, pageId: string): void {
@@ -607,6 +614,7 @@ const RestorableNode = z.enum([
   "image-captioning",
   "page-sectioning",
   "web-rendering",
+  "element-audio",
 ])
 type RestorableNode = z.infer<typeof RestorableNode>
 
@@ -665,7 +673,7 @@ function saveStoryboardNode(
   node: "page-sectioning" | "web-rendering",
   itemId: string,
   data: unknown,
-  { renderingInSync = false, renderingChanged = false, movedIds }: { renderingInSync?: boolean; renderingChanged?: boolean; movedIds?: ReadonlySet<string> } = {}
+  { renderingInSync = false, renderingChanged = false, movedIds, movedContentIds }: { renderingInSync?: boolean; renderingChanged?: boolean; movedIds?: ReadonlySet<string>; movedContentIds?: ReadonlySet<string> } = {}
 ): number {
   if (node === "page-sectioning") assertNoActivePipelineRun(storage)
   return storage.transaction(() => {
@@ -675,6 +683,13 @@ function saveStoryboardNode(
       storage.getLatestNodeData("page-sectioning", itemId)?.data,
       storage.getLatestNodeData("web-rendering", itemId)?.data,
     ])
+    const localContentIds = sourceContentIds([
+      storage.getLatestNodeData("page-sectioning", itemId)?.data,
+      storage.getLatestNodeData("web-rendering", itemId)?.data,
+    ])
+    // Extracted images are pre-existing even before a section references them:
+    // a legacy id ending `_audio` must not be rejected as newly introduced.
+    const extractedImageIds = storage.getPageImages(itemId).map((image) => image.imageId)
     const parsed = node === "web-rendering" ? WebRenderingOutput.safeParse(data) : null
     const priorSectioning = node === "page-sectioning" ? PageSectioningOutput.safeParse(storage.getLatestNodeData(node, itemId)?.data) : null
     const saved = parsed?.success ? {
@@ -700,10 +715,13 @@ function saveStoryboardNode(
       if (before.success) retireSectionIds(storage, before.data.sections.filter((section) => !active.has(section.sectionId)).map((section) => section.sectionId))
     }
     const proposedIds = sourceTextIds(saved)
+    const proposedContentIds = sourceContentIds(saved)
     const blankId = findIntroducedBlankContentId(proposedIds, [...localIds, ...(movedIds ?? [])])
     if (blankId !== undefined) throw new HTTPException(409, { message: "New content requires a nonblank data ID. Use distinct unused IDs." })
     const derivedCollision = findIntroducedDerivedIdCollision(proposedIds, [...localIds, ...(movedIds ?? [])])
     if (derivedCollision) throw new HTTPException(409, { message: `New content conflicts with derived data ID: ${derivedCollision}. Use distinct unused IDs.` })
+    const imageAudioCollision = findIntroducedImageAudioCollision(proposedContentIds, [...localContentIds, ...extractedImageIds, ...(movedContentIds ?? [])])
+    if (imageAudioCollision) throw new HTTPException(409, { message: `New content conflicts with the reserved element-audio ID: ${imageAudioCollision}. Use distinct unused IDs.` })
     const introducedIds = [...proposedIds].filter(id => !localIds.has(id) && !movedIds?.has(id))
     // Cosmetic and same-ID edits need no book-history scan. Read reservations
     // before writing, and only when this save actually introduces identities.
@@ -1991,7 +2009,12 @@ export function createPageRoutes(
 
         const completedStorage = createBookStorage(safeLabel, booksDir)
         try {
-          completedStorage.markStepCompleted("web-rendering")
+          // The batch renders a few pages but completes the step for the
+          // whole book: keep naming the pages whose skip is still saved
+          // (SPEC-0021, AC-30).
+          const bookPageIds = new Set(completedStorage.getPages().map((page) => page.pageId))
+          const stillSkipped = pagesSkippedWarning(readSkippedPageIds(completedStorage).filter((pageId) => bookPageIds.has(pageId)))
+          persistStepCompletion(completedStorage, { step: "web-rendering", warnings: stillSkipped ? [stillSkipped] : undefined })
         } finally {
           completedStorage.close()
         }
@@ -2189,6 +2212,10 @@ export function createPageRoutes(
             credentials,
           })
 
+          if (result.status === "unsupported") {
+            return { ...result, sectionIndex: idx }
+          }
+
           // Save the edited HTML as a new rendering version
           const storage = createBookStorage(safeLabel, booksDir)
           try {
@@ -2209,12 +2236,11 @@ export function createPageRoutes(
               const renderingChanged = inputSignature(snapshot.rendering.sections.map(({ html, activityAnswers }) => ({ html, activityAnswers }))) !== inputSignature(updated.sections.map(({ html, activityAnswers }) => ({ html, activityAnswers })))
               if (sectioning) saveStoryboardNode(storage, "page-sectioning", pageId, sectioning.data, { renderingInSync: true, renderingChanged })
               saveStoryboardNode(storage, "web-rendering", pageId, updated)
-              return result
+              return { ...result, sectionIndex: idx }
             })
           } finally {
             storage.close()
           }
-
         },
         { pageId, url: `/books/${safeLabel}/storyboard/${pageId}` }
       )
@@ -2270,6 +2296,7 @@ export function createPageRoutes(
           instruction: string
           attempts: Array<{ reasoning: string; timestamp: string; cached: boolean }>
           verify?: { applied: boolean; reason: string }
+          unsupported?: { reason: string }
         }
         const turns = new Map<string, Turn>()
 
@@ -2282,7 +2309,8 @@ export function createPageRoutes(
           }
           if (!data.correlationId) continue
 
-          const assistantText = data.messages
+          const assistantText = [...data.messages]
+            .reverse()
             .find((m) => m.role === "assistant")
             ?.content.find((p) => p.type === "text")?.text
           if (!assistantText) continue
@@ -2319,6 +2347,9 @@ export function createPageRoutes(
               timestamp: row.timestamp,
               cached: Boolean(data.cacheHit),
             })
+            if (parsed.feasible === false) {
+              turn.unsupported = { reason: String(parsed.unsupported_reason ?? "") }
+            }
           } else if (data.promptName === "html_edit_verify") {
             const turn = turns.get(data.correlationId)
             if (turn) {
@@ -2950,7 +2981,7 @@ export function createPageRoutes(
           "page-sectioning",
           targetPageId,
           { ...tgtSectioning, sections: newTgtSections },
-          { movedIds: sourceTextIds(movedSection) }
+          { movedIds: sourceTextIds(movedSection), movedContentIds: sourceContentIds(movedSection) }
         )
 
         // Clear rendering for both pages (merged content invalidates existing renders)
@@ -3337,6 +3368,36 @@ export function createPageRoutes(
     if (addToPage) assertPageImageList(safeLabel, booksDir, pageId)
 
     const buffer = Buffer.from(await imageFile.arrayBuffer())
+    // Trust the bytes, not the declared type: only PNG and JPEG can be stored
+    // with a correct extension and have their dimensions read.
+    const isPng = buffer.length >= 8 && buffer.subarray(0, 8).equals(PNG_SIGNATURE)
+    const isJpeg = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
+    if (!isPng && !isJpeg) {
+      throw new HTTPException(400, { message: "Unsupported image type: upload a PNG or JPEG" })
+    }
+    // Read the dimensions before writing anything: a signature-only PNG or JPEG
+    // would otherwise be stored with width and height 0.
+    let width = 0
+    let height = 0
+    if (isPng) {
+      if (buffer.length >= 24) {
+        width = buffer.readUInt32BE(16)
+        height = buffer.readUInt32BE(20)
+      }
+    } else {
+      // JPEG: scan for SOF0/SOF2 marker (0xFF 0xC0 / 0xFF 0xC2)
+      for (let i = 0; i < buffer.length - 9; i++) {
+        if (buffer[i] === 0xff && (buffer[i + 1] === 0xc0 || buffer[i + 1] === 0xc2)) {
+          height = buffer.readUInt16BE(i + 5)
+          width = buffer.readUInt16BE(i + 7)
+          break
+        }
+      }
+    }
+    if (width <= 0 || height <= 0) {
+      throw new HTTPException(400, { message: "Invalid image: cannot read image dimensions" })
+    }
+
     const hash = crypto.createHash("sha256").update(buffer).digest("hex").slice(0, 16)
 
     const db = openBookDb(dbPath)
@@ -3353,30 +3414,12 @@ export function createPageRoutes(
       }
       const newImageId = `${pageId}_upload${maxN + 1}`
 
-      const isPng = imageFile.type === "image/png"
       const ext = isPng ? "png" : "jpg"
       const filename = `${newImageId}.${ext}`
 
       const imagesDir = path.join(bookDir, "images")
       fs.mkdirSync(imagesDir, { recursive: true })
       fs.writeFileSync(path.join(imagesDir, filename), buffer)
-
-      // Get dimensions from image header
-      let width = 0
-      let height = 0
-      if (isPng && buffer.length > 24) {
-        width = buffer.readUInt32BE(16)
-        height = buffer.readUInt32BE(20)
-      } else if (!isPng) {
-        // JPEG: scan for SOF0/SOF2 marker (0xFF 0xC0 / 0xFF 0xC2)
-        for (let i = 0; i < buffer.length - 9; i++) {
-          if (buffer[i] === 0xff && (buffer[i + 1] === 0xc0 || buffer[i + 1] === 0xc2)) {
-            height = buffer.readUInt16BE(i + 5)
-            width = buffer.readUInt16BE(i + 7)
-            break
-          }
-        }
-      }
 
       db.run(
         `INSERT INTO images (image_id, page_id, path, hash, width, height, source)
@@ -3432,7 +3475,7 @@ export function createPageRoutes(
       const modelId =
         config.image_segmentation?.model
         || config.default_model
-        || "openai:gpt-5.4"
+        || DEFAULT_LLM_MODEL_ID
       const promptName = config.image_segmentation?.prompt ?? "image_segmentation"
       const maxRetries =
         config.image_segmentation?.max_retries ?? DEFAULT_LLM_MAX_RETRIES
@@ -3446,6 +3489,7 @@ export function createPageRoutes(
         promptEngine,
         onLog: (entry) => storage.appendLlmLog(entry),
         providerCredentials: credentials,
+        reasoningEffort: config.image_segmentation?.reasoning_effort ?? config.default_reasoning_effort,
       })
 
       const imageBase64 = storage.getImageBase64(imageId)
@@ -3641,7 +3685,7 @@ export function createPageRoutes(
     const promptEngine = createPromptEngine([bookPromptsDir, promptsDir], { basePromptModelId: appConfig.base_prompt_model })
     const cacheDir = path.join(bookDir, ".cache")
     const config = buildStyleguideGenerationConfig(
-      undefined,
+      appConfig.styleguide_generation,
       appConfig.default_model,
     )
     const llmModel = createLLMModel({
@@ -3649,6 +3693,7 @@ export function createPageRoutes(
       cacheDir,
       promptEngine,
       providerCredentials: credentials,
+      reasoningEffort: appConfig.styleguide_generation?.reasoning_effort ?? appConfig.default_reasoning_effort,
     })
 
     const result = await generateStyleguide(

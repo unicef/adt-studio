@@ -203,7 +203,7 @@ it("counts translation validation retries at transport without resubmitting prot
   expect(providerCost).toBe(0.03)
 })
 
-it.each([120, 8_850])("keeps fixed translation windows across %i entries and accounts for requests, cache, provider and cost separately", async (entryCount) => {
+it.each([120, 8_850])("#1201: keeps concurrent fixed translation windows across %i entries and accounts for requests, cache, provider and cost separately", async (entryCount) => {
   const entries = Array.from({ length: entryCount }, (_, i) => ({ id: `entry-${i}`, text: `Phrase ${i}` }))
   const windowCount = Math.ceil(entryCount / translationConfig.batchSize)
   // Exercise a middle window at textbook scale, so neither earlier nor later
@@ -221,7 +221,7 @@ it.each([120, 8_850])("keeps fixed translation windows across %i entries and acc
   const logs: import("@adt/llm").LlmLogEntry[] = []
   const llmModel = model(logs)
   const adapter = vi.spyOn(llmModel, "generateObject")
-  const initial = await translateCatalog({ entries, language: "fr", config: translationConfig, llmModel })
+  const initial = await translateCatalog({ entries, language: "fr", config: translationConfig, llmModel, concurrency: 3 })
   expect(transport).toHaveBeenCalledTimes(windowCount)
   const originalWindows = adapter.mock.calls.map(([request]) => (request.context as { texts: Array<{ text: string }> }).texts)
   const correction = { ...initial.entries[correctionIndex], text: "Hand correction", source: "manual" as const }
@@ -240,7 +240,9 @@ it.each([120, 8_850])("keeps fixed translation windows across %i entries and acc
   const previous = { entries: [correction], generatedAt: "fixture" }
   for (let pass = 0; pass < 2; pass++) {
     adapter.mockClear(); transport.mockClear(); logs.length = 0; providerCost = 0
-    const output = await translateCatalog({ entries, language: "fr", config: translationConfig, llmModel, previous })
+    const progress = vi.fn()
+    const output = await translateCatalog({ entries, language: "fr", config: translationConfig, llmModel, previous, concurrency: 3, onProgress: progress })
+    expect(progress.mock.calls).toEqual(Array.from({ length: windowCount + 1 }, (_, completed) => [completed, windowCount]))
     expect(adapter).toHaveBeenCalledTimes(windowCount)
     const requests = adapter.mock.calls.map(([request]) => (request.context as { texts: Array<{ text: string }> }).texts)
     requests.forEach((request, index) => {

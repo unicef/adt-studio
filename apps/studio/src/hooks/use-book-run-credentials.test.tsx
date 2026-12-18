@@ -38,7 +38,7 @@ function descriptor(id: string, header: string, sharedWith?: { providerId: strin
       credentialFields: [{
         key: "apiKey",
         kind: "secret",
-        label: { en: "API key", "pt-BR": "k", es: "k", fr: "k", sq: "k" },
+        label: { en: "API key", "pt-BR": "k", es: "k", fr: "k", sq: "k", uk: "k" },
         required: true,
         header,
         legacyHeaders: [],
