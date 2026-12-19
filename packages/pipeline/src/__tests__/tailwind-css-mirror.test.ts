@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
+import postcss from "postcss"
 import { describe, expect, it } from "vitest"
 
 // `assets/adt/tailwind_css.css` is a build artifact, not a hand-edited file:
@@ -27,5 +28,22 @@ describe("tailwind_css.css mirror", () => {
       mirror,
       "assets/adt/tailwind_css.css is stale — regenerate with `pnpm --filter @adt/runtime build`",
     ).toBe(source)
+  })
+
+  it("keeps open-ended answer guides visible over generated inline gradients", () => {
+    const css = postcss.parse(readFileSync(SOURCE, "utf-8"))
+    const declarations = new Map<string, postcss.Declaration>()
+    css.walkRules('section[data-section-type="activity_open_ended_answer"] textarea', (rule) => {
+      rule.walkDecls((declaration) => {
+        declarations.set(declaration.prop, declaration)
+      })
+    })
+
+    expect(declarations.get("background-image")?.value).toBe(
+      "radial-gradient(circle, #d1d5db 1px, transparent 1.5px)",
+    )
+    expect(declarations.get("background-image")?.important).toBe(true)
+    expect(declarations.get("background-size")?.value).toBe("6px 1.75rem")
+    expect(declarations.get("background-attachment")?.value).toBe("local")
   })
 })
