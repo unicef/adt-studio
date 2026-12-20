@@ -2,8 +2,14 @@ import { useLayoutEffect, type RefObject } from "react"
 import { WIDE } from "./useWide"
 
 // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS variable
-const SQUEEZE = "--gd-squeeze"
-const TIGHT = "data-gd-tight"
+export const SQUEEZE = "--gd-squeeze"
+export const TIGHT = "data-gd-tight"
+/** The page element the squeeze is set on (Guided.tsx). */
+export const PAGE = "[data-gd-page]"
+/** Fits the page now, for a change that animates to a squeeze known in advance. */
+export const REFIT = "gd-refit"
+/** Set on a part of the page while it animates to sizes fitted in advance: no refitting meanwhile. */
+export const RESCALING = "data-gd-rescaling"
 
 /**
  * Keeps a step from scrolling on a regular (laptop or bigger) window: when the page is taller than
@@ -64,6 +70,10 @@ export function useSqueeze(scroller: RefObject<HTMLElement | null>, page: RefObj
     let frame = 0
     const onResize = () => {
       window.clearTimeout(timer)
+      if (el.querySelector(`[${RESCALING}]`)) {
+        timer = window.setTimeout(onResize, 160)
+        return
+      }
       if (sc.scrollHeight - sc.clientHeight > 0) {
         if (!frame)
           frame = requestAnimationFrame(() => {
@@ -73,11 +83,13 @@ export function useSqueeze(scroller: RefObject<HTMLElement | null>, page: RefObj
       } else timer = window.setTimeout(fit, 160)
     }
     fit()
+    el.addEventListener(REFIT, fit)
     const ro = new ResizeObserver(onResize)
     ro.observe(sc)
     for (const child of el.children) ro.observe(child)
     return () => {
       ro.disconnect()
+      el.removeEventListener(REFIT, fit)
       window.clearTimeout(timer)
       cancelAnimationFrame(frame)
     }

@@ -23,7 +23,7 @@ its issue, stop and split it. There are issue templates for all three.
 
 ## 2. Set up
 
-Prerequisites: [Node.js](https://nodejs.org/) >= 20, [pnpm](https://pnpm.io/) >= 9.
+Prerequisites: [Node.js](https://nodejs.org/) 22.19 or later on the 22 line, or 24.2 or later (Node 20, 23, 24.0 and 24.1 cannot run the i18n tooling, Lingui 6.4), [pnpm](https://pnpm.io/) >= 9.
 
 ```bash
 git clone git@github.com:unicef/adt-studio.git
@@ -67,7 +67,7 @@ pnpm --filter @adt/studio extract
 ```
 
 …and commit the updated `.po` catalogs alongside the code. Every string must be wrapped
-in a Lingui macro and translated to all five locales (`en`, `pt-BR`, `es`, `fr`, `sq`).
+in a Lingui macro and translated to all six locales (`en`, `pt-BR`, `es`, `fr`, `sq`, `uk`).
 CI enforces both. See the i18n section of [AGENTS.md](AGENTS.md).
 
 ## 5. Fill in the PR template honestly

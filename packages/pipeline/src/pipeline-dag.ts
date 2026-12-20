@@ -23,6 +23,7 @@ import fs from "node:fs"
 import path from "node:path"
 import yaml from "js-yaml"
 import { createBookStorage } from "@adt/storage"
+import { persistStepCompletion } from "./step-warnings.js"
 import type { Storage, PageData } from "@adt/storage"
 import {
   createLLMModel,
@@ -47,6 +48,7 @@ import type {
   TTSOutput,
   VoiceSlot,
   WebRenderingOutput,
+  ReasoningEffort,
 } from "@adt/types"
 import { ImageClassificationOutput, PageSectioningOutput, isTtsExcluded, voiceSlotEntryId, PIPELINE } from "@adt/types"
 import { extractPDF, figureExtractionFlags, resolveFigureExtractionMode } from "./pdf-extraction.js"
@@ -136,7 +138,7 @@ import { runAccessibilityAssessment } from "./accessibility-assessment.js"
 import { sectioningConfigInputs } from "./generation-config.js"
 import { loadBookConfig, loadBookConfigOverrides } from "./config.js"
 import { nullProgress, type Progress } from "./progress.js"
-import { processWithConcurrency } from "./concurrency.js"
+import { processWithConcurrency, createSemaphore } from "./concurrency.js"
 import { runPipelineDAG, type StepExecutor, type PipelineDAGResult } from "./dag.js"
 
 const DEFAULT_METADATA_PAGES = 3
@@ -289,11 +291,12 @@ async function runAdmittedFullPipeline(
 
     // Shared model cache — avoids duplicates for same modelId
     const modelCache = new Map<string, LLMModel>()
-    const getModel = (modelId: string): LLMModel => {
-      let model = modelCache.get(modelId)
+    const getModel = (modelId: string, reasoningEffort?: ReasoningEffort): LLMModel => {
+      const key = `${modelId}|${reasoningEffort ?? ""}`
+      let model = modelCache.get(key)
       if (!model) {
-        model = createLLMModel({ modelId, cacheDir, promptEngine, rateLimiter, logLevel, onLog: onLlmLog, signal: options.signal })
-        modelCache.set(modelId, model)
+        model = createLLMModel({ modelId, cacheDir, promptEngine, rateLimiter, logLevel, onLog: onLlmLog, reasoningEffort, signal: options.signal })
+        modelCache.set(key, model)
       }
       return model
     }
@@ -343,7 +346,7 @@ async function runAdmittedFullPipeline(
         text: page.text,
         imageBase64: storage.getPageImageBase64(page.pageId),
       }))
-      const model = getModel(metadataConfig.modelId)
+      const model = getModel(metadataConfig.modelId, config.metadata?.reasoning_effort ?? config.default_reasoning_effort)
       const result = await extractMetadata(pageInputs, metadataConfig, model)
       storage.putNodeData("metadata", "book", result)
     })
@@ -357,7 +360,7 @@ async function runAdmittedFullPipeline(
       // Resolve the language from the metadata step (book-summary depends on it)
       // so the summary is written in the book's actual language, not English.
       const bookSummaryConfig = buildBookSummaryConfig(config, getLanguage(storage, config))
-      const model = getModel(bookSummaryConfig.modelId)
+      const model = getModel(bookSummaryConfig.modelId, config.book_summary?.reasoning_effort ?? config.default_reasoning_effort)
       const result = await generateBookSummary(summaryPages, bookSummaryConfig, model)
       storage.putNodeData("book-summary", "book", result)
     })
@@ -376,7 +379,7 @@ async function runAdmittedFullPipeline(
         }
       })
       const evidence = buildBookOutlineEvidence(evidencePages, readTypeScale(storage))
-      const model = getModel(bookOutlineConfig.modelId)
+      const model = getModel(bookOutlineConfig.modelId, config.book_outline?.reasoning_effort ?? config.default_reasoning_effort)
       const result = await generateBookOutline(evidence, bookOutlineConfig, model)
       storage.putNodeData(BOOK_OUTLINE_NODE, BOOK_OUTLINE_ITEM, result)
     })
@@ -405,7 +408,7 @@ async function runAdmittedFullPipeline(
 
     executors.set("image-segmentation", async (p) => {
       if (!segmentationConfig) return
-      const model = getModel(segmentationConfig.modelId)
+      const model = getModel(segmentationConfig.modelId, config.image_segmentation?.reasoning_effort ?? config.default_reasoning_effort)
       const pages = storage.getPages()
       const totalPages = pages.length
       await processItems(pages, effectiveConcurrency, async (page) => {
@@ -507,7 +510,7 @@ async function runAdmittedFullPipeline(
         }
         return
       }
-      const model = getModel(meaningfulnessConfig.modelId)
+      const model = getModel(meaningfulnessConfig.modelId, config.image_meaningfulness?.reasoning_effort ?? config.default_reasoning_effort)
       const classificationOf = (pageId: string) =>
         storage.getLatestNodeData("image-filtering", pageId)?.data as ImageClassificationOutput | undefined
       // Identical bytes on several pages are judged once; see planHashDedup.
@@ -562,7 +565,7 @@ async function runAdmittedFullPipeline(
 
     executors.set("image-cropping", async (p) => {
       if (!croppingConfig) return
-      const model = getModel(croppingConfig.modelId)
+      const model = getModel(croppingConfig.modelId, config.image_cropping?.reasoning_effort ?? config.default_reasoning_effort)
       const pages = storage.getPages()
       const totalPages = pages.length
       await processItems(pages, effectiveConcurrency, async (page) => {
@@ -637,7 +640,7 @@ async function runAdmittedFullPipeline(
       if (!selected.length) return
       assertSectioningIdentityHistory(storage, { fromStage: "sectioning", toStage: "sectioning" }, selected)
       const previousSectioning = new Map(selected.map((page) => [page.pageId, storage.getLatestNodeData("page-sectioning", page.pageId)]))
-      const model = getModel(pageSectioningConfig.modelId)
+      const model = getModel(pageSectioningConfig.modelId, config.page_sectioning?.reasoning_effort ?? config.default_reasoning_effort)
       const bookOutline = readBookOutline(storage)
       const metadata = storage.getLatestNodeData("metadata", "book")?.data as BookMetadata | null
       const translationConfig = buildTranslationConfig(config, metadata?.language_code ?? null)
@@ -659,7 +662,7 @@ async function runAdmittedFullPipeline(
         // whenever a later generation fails and that step is skipped.
         const pageId = page.pageId
         const result = translationConfig
-          ? await translatePageTree(pageId, draft, translationConfig, getModel(translationConfig.modelId)) : draft
+          ? await translatePageTree(pageId, draft, translationConfig, getModel(translationConfig.modelId, config.translation?.reasoning_effort ?? config.default_reasoning_effort)) : draft
         options.signal?.throwIfAborted()
         withSourceGenerationTracking(storage, () => {
           const previous = previousSectioning.get(pageId)
@@ -821,7 +824,7 @@ async function runAdmittedFullPipeline(
       const language = getLanguage(storage, config)
       const quizConfig = buildQuizGenerationConfig(config, language)
       if (!quizConfig) return
-      const model = getModel(quizConfig.modelId)
+      const model = getModel(quizConfig.modelId, config.quiz_generation?.reasoning_effort ?? config.default_reasoning_effort)
       const quizPages = collectQuizPages(storage)
       const sourceReceipt = captureSourceGeneration(storage, "quiz-generation", { quiz: quizConfig })
       const previous = storage.getLatestNodeData("quiz-generation", "book")?.data as QuizGenerationOutput | undefined
@@ -854,7 +857,7 @@ async function runAdmittedFullPipeline(
 
     executors.set("image-captioning", async (p) => {
       const language = getLanguage(storage, config)
-      const model = getModel(captionConfig.modelId)
+      const model = getModel(captionConfig.modelId, config.image_captioning?.reasoning_effort ?? config.default_reasoning_effort)
       const summaryRow = storage.getLatestNodeData("book-summary", "book")
       const bookSummary = (summaryRow?.data as BookSummaryOutput | undefined)?.summary
       const inventory = buildImageInventory(storage)
@@ -898,7 +901,7 @@ async function runAdmittedFullPipeline(
     executors.set("glossary", async (p) => {
       const language = getLanguage(storage, config)
       const glossaryConfig = buildGlossaryConfig(config, language)
-      const model = getModel(glossaryConfig.modelId)
+      const model = getModel(glossaryConfig.modelId, config.glossary?.reasoning_effort ?? config.default_reasoning_effort)
       const pages = storage.getPages()
 
       const sourceReceipt = captureSourceGeneration(storage, "glossary")
@@ -926,7 +929,7 @@ async function runAdmittedFullPipeline(
     executors.set("toc-generation", async (p) => {
       const language = getLanguage(storage, config)
       const tocConfig = buildTocGenerationConfig(config, language)
-      const model = getModel(tocConfig.modelId)
+      const model = getModel(tocConfig.modelId, config.toc_generation?.reasoning_effort ?? config.default_reasoning_effort)
       const pages = storage.getPages()
 
       p.emit({ type: "step-progress", step: "toc-generation", message: "Analyzing book structure..." })
@@ -967,7 +970,7 @@ async function runAdmittedFullPipeline(
         }
         return
       }
-      const model = getModel(easyReadConfig.modelId)
+      const model = getModel(easyReadConfig.modelId, config.easy_read?.reasoning_effort ?? config.default_reasoning_effort)
       easyReadConfig.promptSignature = promptEngine.fingerprint(easyReadConfig.promptName, { modelId: easyReadConfig.modelId })
       const totalEntries = blocks.reduce((sum, block) => sum + block.entries.length, 0)
       const output = await generateEasyRead(blocks, easyReadConfig, model, {
@@ -1000,11 +1003,28 @@ async function runAdmittedFullPipeline(
       const translationEntries = buildOutputSources(storage, config).entries
       if (translationEntries.length === 0) return
       const translationConfig = buildCatalogTranslationConfig(config, language)
-      const model = getModel(translationConfig.modelId)
+      const model = getModel(translationConfig.modelId, config.translation?.reasoning_effort ?? config.default_reasoning_effort)
+      const slots = createSemaphore(effectiveConcurrency)
+      const translationModel: LLMModel = {
+        ...model,
+        generateObject: request => slots.run(() => model.generateObject(request), options.signal),
+      }
+      const batchProgress = new Map<string, { completed: number; total: number }>()
       translationConfig.promptSignature = promptEngine.fingerprint(translationConfig.promptName, { modelId: translationConfig.modelId })
-      await processItems(targetLanguages, effectiveConcurrency, async (lang) => {
+      await processItems(targetLanguages, targetLanguages.length, async (lang) => {
         const previous = storage.getLatestNodeData("text-catalog-translation", lang)?.data as TextCatalogOutput | undefined
-        const output = await translateCatalog({ entries: translationEntries, language: lang, config: translationConfig, llmModel: model, previous, references: captureOutputReferences(storage, "translation", lang) })
+        const output = await translateCatalog({ entries: translationEntries, language: lang, config: translationConfig, llmModel: translationModel, previous, references: captureOutputReferences(storage, "translation", lang),
+          concurrency: effectiveConcurrency, signal: options.signal,
+          onProgress(completed, total) {
+            batchProgress.set(lang, { completed, total })
+            if (batchProgress.size !== targetLanguages.length) return
+            const counts = [...batchProgress.values()]
+            const done = counts.reduce((sum, count) => sum + count.completed, 0)
+            const all = counts.reduce((sum, count) => sum + count.total, 0)
+            p.emit({ type: "step-progress", step: "catalog-translation", message: `${done}/${all}`, page: done, totalPages: all })
+          },
+        })
+        options.signal?.throwIfAborted()
         if (output !== previous) storage.putNodeData("text-catalog-translation", lang, output)
       })
     })
@@ -1018,7 +1038,7 @@ async function runAdmittedFullPipeline(
 
       const preparationConfig = buildCoreTtsPreparationConfig(config)
       preparationConfig.promptSignature = promptEngine.fingerprint(preparationConfig.promptName, { modelId: preparationConfig.modelId })
-      const model = getModel(preparationConfig.modelId)
+      const model = getModel(preparationConfig.modelId, config.core_tts?.reasoning_effort ?? config.default_reasoning_effort)
       const profiles = loadCoreTtsProfiles(
         options.configDir ?? path.resolve(process.cwd(), "config"),
       )
@@ -1433,19 +1453,33 @@ async function runAdmittedFullPipeline(
       storage.putNodeData("accessibility-assessment", "book", output)
     })
 
-    const persistedProgress: Progress = { emit(event) {
-      if (event.type === "step-start" && event.step !== "extract") storage.markStepStarted(event.step)
-      if (event.type === "step-complete") storage.markStepCompleted(event.step)
-      if (event.type === "step-error") storage.recordStepError(event.step, event.error)
-      progress.emit(event)
-    } }
-    return await runPipelineDAG(executors, persistedProgress, undefined, options.signal)
+    return await runPipelineDAG(executors, persistingProgress(storage, progress), undefined, options.signal)
   } finally {
     storage.close()
   }
 }
 
 // ── Helpers ─────────────────────────────────────────────────────
+
+/**
+ * The progress a CLI run reports through, which also records each step in
+ * `step_runs`: its start, its completion and its error. A completion goes
+ * through `persistStepCompletion`, so the warnings an executor returns are
+ * stored typed (SPEC-0021, §Step warnings).
+ */
+export function persistingProgress(
+  storage: Pick<Storage, "markStepStarted" | "markStepCompleted" | "recordStepError">,
+  progress: Progress,
+): Progress {
+  return {
+    emit(event) {
+      if (event.type === "step-start" && event.step !== "extract") storage.markStepStarted(event.step)
+      if (event.type === "step-complete") persistStepCompletion(storage, event)
+      if (event.type === "step-error") storage.recordStepError(event.step, event.error)
+      progress.emit(event)
+    },
+  }
+}
 
 function getLanguage(
   storage: Storage,
