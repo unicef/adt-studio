@@ -141,6 +141,19 @@ it.each(speechVisibilityCases)("only shows missing speech when relevant: $name",
   expect(calls.run).not.toHaveBeenCalled()
 })
 
+it("names each output on a compact row that reviews audio and timestamps together", () => {
+  const outputs = [
+    status({ identity: { kind: "audio", id: "phrase", language: "fr" }, manual: false, warnings: [{ reason: "legacy" }] }),
+    status({ identity: { kind: "timestamps", id: "phrase", language: "fr" }, manual: false, warnings: [{ reason: "legacy" }] }),
+  ]
+  render(<OutputReview {...review} kinds={["audio", "timestamps"]} />, { wrapper: setup(outputs) })
+  expect(screen.getByRole("button", { name: "Audio: Needs review" }).textContent).toBe("Audio: Needs review")
+  expect(screen.getByRole("button", { name: "Timestamps: Needs review" }).textContent).toBe("Timestamps: Needs review")
+  cleanup()
+  render(<OutputReview {...review} kinds={["audio"]} />, { wrapper: setup(outputs) })
+  expect(screen.getByRole("button", { name: "Audio: Needs review" }).textContent).toBe("Needs review")
+})
+
 it("removes missing-audio actions after deleting all speech and restores them after a new run", () => {
   const props = { ...review, kinds: ["audio"] as ["audio"] }
   const { rerender } = render(<OutputReview {...props} showMissing={shouldShowMissingSpeech("done", savedSpeech)} />, { wrapper: setup([

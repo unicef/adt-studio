@@ -37,11 +37,11 @@ export function OutputReview({ bookLabel, id, kinds, language, voiceSlot, dirty 
   const { data } = useOutputs(bookLabel)
   const outputs = data?.outputs.filter((output) => ((showMissing && missingShown(data, output)) || !output.missing) && output.identity.id === id && kinds.includes(output.identity.kind) &&
     (!language || !output.identity.language || output.identity.language === language) && (!voiceSlot || !output.identity.voiceSlot || output.identity.voiceSlot === voiceSlot)) ?? []
-  return <div className={compact ? "flex flex-wrap items-center gap-1" : "space-y-1"}>{outputs.map((output) => <OutputReviewItem key={JSON.stringify(output.identity)} bookLabel={bookLabel} output={output} outputs={data?.outputs ?? []} dirty={dirty} compact={compact} edited={edited} description={description} />)}</div>
+  return <div className={compact ? "flex flex-wrap items-center gap-1" : "space-y-1"}>{outputs.map((output) => <OutputReviewItem key={JSON.stringify(output.identity)} bookLabel={bookLabel} output={output} outputs={data?.outputs ?? []} dirty={dirty} compact={compact} labeled={kinds.length > 1} edited={edited} description={description} />)}</div>
 }
 
-function OutputReviewItem({ bookLabel, output, outputs, reviewTargets, dirty = false, disclosure = false, detail = false, compact = false, inline = false, edited = false, description }: {
-  bookLabel: string; output: OutputStatus; outputs: OutputStatus[]; reviewTargets?: OutputStatus[]; dirty?: boolean; disclosure?: boolean; detail?: boolean; compact?: boolean; inline?: boolean; edited?: boolean; description?: string
+function OutputReviewItem({ bookLabel, output, outputs, reviewTargets, dirty = false, disclosure = false, detail = false, compact = false, labeled = false, inline = false, edited = false, description }: {
+  bookLabel: string; output: OutputStatus; outputs: OutputStatus[]; reviewTargets?: OutputStatus[]; dirty?: boolean; disclosure?: boolean; detail?: boolean; compact?: boolean; labeled?: boolean; inline?: boolean; edited?: boolean; description?: string
 }) {
   const { t } = useLingui()
   const { apiKey } = useApiKey()
@@ -133,7 +133,7 @@ function OutputReviewItem({ bookLabel, output, outputs, reviewTargets, dirty = f
         className={cn("inline-flex min-h-5 items-center gap-1 whitespace-nowrap rounded px-1 text-[10px] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", needsAttention && "text-amber-700",
           manualEdit && "rounded-full bg-amber-50 px-1.5 font-medium text-amber-800 ring-1 ring-inset ring-amber-200 hover:bg-amber-100 hover:text-amber-900")}>
         {manualEdit ? <TextCursorInput className="h-3 w-3" /> : optionalAudio ? <Volume2 className="h-3 w-3" /> : <AlertTriangle className="h-3 w-3" />}
-        {manualEdit ? t`Manual edit` : indicator}
+        {labeled && `${label}: `}{manualEdit ? t`Manual edit` : indicator}
         {manualEdit && needsAttention && <AlertTriangle className="h-3 w-3" />}
       </button>
     </PopoverTrigger>
