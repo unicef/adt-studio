@@ -74,6 +74,8 @@
     "activity-variant-dock": "1. Shigjetë në shiritin e navigimit",
     "activity-variant-bar": "2. Rresht shtesë veprimi",
     "activity-variant-inline": "3. Lidhje para aktivitetit",
+    "activity-variant-edge": "4. Shigjetë e palosshme në skaj",
+    "activity-submit-shortcut": "Shkurtore për te Dërgo",
     "activity-submit-hint": "Dërgo përgjigjen në fund të këtij aktiviteti.",
     "success-try-next-activity": "Punë e shkëlqyer! Provo aktivitetin e ardhshëm!",
     "syllable-label": "Rrokjet",

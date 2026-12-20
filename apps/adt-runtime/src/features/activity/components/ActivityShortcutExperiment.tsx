@@ -15,6 +15,7 @@ export function ActivityShortcutExperiment({ main }: { main: HTMLElement }) {
     dock: t("activity-variant-dock", {}, "1. Arrow in navigation bar"),
     bar: t("activity-variant-bar", {}, "2. Additional action row"),
     inline: t("activity-variant-inline", {}, "3. Link before the activity"),
+    edge: t("activity-variant-edge", {}, "4. Retractable arrow on the edge"),
   };
 
   useLayoutEffect(() => {

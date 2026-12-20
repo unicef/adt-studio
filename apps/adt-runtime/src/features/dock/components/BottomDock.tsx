@@ -9,7 +9,7 @@ import { useDockContext } from "@/features/dock/context/dock-context";
 import { cn } from "@/shared/lib/utils";
 import { useIsMobile } from "@/shared/hooks/use-is-mobile";
 import { useTranslation } from "@/features/language/hooks/useTranslation";
-import { shortcutVariantAtom } from "@/features/activity/state/shortcut-experiment";
+import { dockShortcutVariantAtom } from "@/features/activity/state/shortcut-experiment";
 import { ActivityDockShortcut } from "@/features/activity/components/ActivityShortcut";
 
 function ReaderDockContents() {
@@ -17,7 +17,7 @@ function ReaderDockContents() {
   const { isSpread } = useDockContext();
   const { t } = useTranslation();
   const isMobile = useIsMobile();
-  const variant = useAtomValue(shortcutVariantAtom);
+  const variant = useAtomValue(dockShortcutVariantAtom);
   const pageNavigation = features.showNavigationControls ? (
     <div className={cn("flex flex-1 justify-center", variant ? "min-w-fit" : "min-w-0")}>
       <PageNav />
@@ -75,7 +75,7 @@ type DockContainerProps = {
 function DockContainer({ children }: DockContainerProps) {
   const { t } = useTranslation();
   const { isCompact, isTop, shouldHide, ref, isSpread } = useDockContext();
-  const variant = useAtomValue(shortcutVariantAtom);
+  const variant = useAtomValue(dockShortcutVariantAtom);
   const isMobile = useIsMobile();
   const experiment = variant !== null && isMobile;
   return (

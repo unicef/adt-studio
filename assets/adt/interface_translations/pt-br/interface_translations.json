@@ -13,6 +13,8 @@
     "activity-variant-dock": "1. Seta na barra de navegação",
     "activity-variant-bar": "2. Faixa de ação adicional",
     "activity-variant-inline": "3. Link antes da atividade",
+    "activity-variant-edge": "4. Seta retrátil na borda",
+    "activity-submit-shortcut": "Atalho para Enviar",
     "activity-submit-hint": "Envie sua resposta ao final desta atividade.",
     "reset-text": "Redefinir",
     "language-name": "Português Brasileiro",

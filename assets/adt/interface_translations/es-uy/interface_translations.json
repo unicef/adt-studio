@@ -13,6 +13,8 @@
     "activity-variant-dock": "1. Flecha en la barra de navegación",
     "activity-variant-bar": "2. Fila de acción adicional",
     "activity-variant-inline": "3. Enlace antes de la actividad",
+    "activity-variant-edge": "4. Flecha retráctil en el borde",
+    "activity-submit-shortcut": "Atajo a Enviar",
     "activity-submit-hint": "Enviá tu respuesta al final de esta actividad.",
     "language-name": "Español (Uruguay)",
     "easy-read-label": "Lectura fácil",

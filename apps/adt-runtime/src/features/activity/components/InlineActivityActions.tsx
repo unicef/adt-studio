@@ -10,6 +10,7 @@ import { DockActivityActions } from "./DockActivityActions";
 import { actionsBelowViewportAtom, shortcutVariantAtom } from "../state/shortcut-experiment";
 import { ActivityShortcutExperiment } from "./ActivityShortcutExperiment";
 import { StandaloneShortcutBar } from "./StandaloneShortcutBar";
+import { EdgeShortcut } from "./EdgeShortcut";
 
 export function InlineActivityActions({ standalone = false }: { standalone?: boolean }) {
   const pageEpoch = useAtomValue(pageEpochAtom);
@@ -61,6 +62,7 @@ export function InlineActivityActions({ standalone = false }: { standalone?: boo
     <>
       {variant && <ActivityShortcutExperiment main={main} />}
       {variant && standalone && <StandaloneShortcutBar />}
+      {variant === "edge" && <EdgeShortcut key={pageEpoch} />}
       {createPortal(
         <div
           id="activity-inline-actions"

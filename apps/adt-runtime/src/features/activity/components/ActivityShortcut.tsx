@@ -7,7 +7,7 @@ import { cn } from "@/shared/lib/utils";
 import { activityModeAtom, submitVisibleAtom } from "../state/activity.atoms";
 import { actionsBelowViewportAtom, shortcutVariantAtom } from "../state/shortcut-experiment";
 
-export function ActivityShortcut({ iconOnly = false }: { iconOnly?: boolean }) {
+export function ActivityShortcut({ iconOnly = false, onActivate }: { iconOnly?: boolean; onActivate?: () => void }) {
   const { t } = useTranslation();
   const label = t("activity-go-to-submit", {}, "Go to Submit");
   return (
@@ -22,6 +22,7 @@ export function ActivityShortcut({ iconOnly = false }: { iconOnly?: boolean }) {
         const target = document.getElementById("activity-inline-actions");
         (target?.querySelector<HTMLButtonElement>("button:not(:disabled)") ?? target)?.focus({ preventScroll: true });
         target?.scrollIntoView({ block: "center", inline: "nearest" });
+        onActivate?.();
       }}
     >
       <ArrowDown className="size-[24px] shrink-0" aria-hidden="true" />

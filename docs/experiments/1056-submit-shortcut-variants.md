@@ -15,6 +15,7 @@ Open `/api/books/5-Mat_Quinto_web/adt-preview/pg009_sec003.html?activity-control
 - `dock`: icon-only shortcut added to the existing navigation bar.
 - `bar`: a labeled shortcut in an additional reserved row, leaving navigation controls available.
 - `inline`: a hint and shortcut before the activity, with no floating shortcut.
+- `edge`: a 24×48px tab flush with the inline-end edge, shown only while Submit is below the visible area. It is a disclosure button (`aria-expanded`, `aria-controls`) that slides out the labeled "Go to Submit" shortcut. The collapsed panel is `inert`; Escape collapses it and returns focus to the tab; focusing content under the open panel collapses it; it stays mounted while it holds focus; motion is skipped with reduced motion. The reporter rejected the first three variants because they still cover or displace content.
 
 The choice persists in the same tab through session storage. An explicit query parameter overrides that choice. A fresh tab without the parameter retains the original reader UI.
 

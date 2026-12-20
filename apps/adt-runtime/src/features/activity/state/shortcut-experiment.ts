@@ -1,8 +1,12 @@
-import { getDefaultStore } from "jotai";
+import { atom, getDefaultStore } from "jotai";
 import { ephemeralAtom } from "@/shared/state/persist";
 
-export const SHORTCUT_VARIANTS = ["dock", "bar", "inline"] as const;
+export const SHORTCUT_VARIANTS = ["dock", "bar", "inline", "edge"] as const;
 export const shortcutVariantAtom = ephemeralAtom<(typeof SHORTCUT_VARIANTS)[number] | null>(null);
+export const dockShortcutVariantAtom = atom((get) => {
+  const variant = get(shortcutVariantAtom);
+  return variant === "dock" || variant === "bar" ? variant : null;
+});
 export const actionsBelowViewportAtom = ephemeralAtom(false);
 
 export function initializeShortcutExperiment(): void {

@@ -74,6 +74,8 @@
     "activity-variant-dock": "1. Стрілка на панелі навігації",
     "activity-variant-bar": "2. Додатковий рядок дії",
     "activity-variant-inline": "3. Посилання перед завданням",
+    "activity-variant-edge": "4. Висувна стрілка біля краю",
+    "activity-submit-shortcut": "Швидкий перехід до «Надіслати»",
     "activity-submit-hint": "Надішліть відповідь наприкінці цього завдання.",
     "success-try-next-activity": "Чудова робота! Спробуйте наступну діяльність!",
     "syllable-label": "Склади",

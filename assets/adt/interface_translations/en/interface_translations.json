@@ -19,6 +19,8 @@
     "activity-variant-dock": "1. Arrow in navigation bar",
     "activity-variant-bar": "2. Additional action row",
     "activity-variant-inline": "3. Link before the activity",
+    "activity-variant-edge": "4. Retractable arrow on the edge",
+    "activity-submit-shortcut": "Submit shortcut",
     "activity-submit-hint": "Submit your response at the end of this activity.",
     "reset-text": "Reset",
     "language-name": "English",

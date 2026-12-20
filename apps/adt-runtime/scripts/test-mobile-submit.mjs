@@ -13,7 +13,7 @@ const cssPath = fileURLToPath(new URL("../src/styles/globals.css", import.meta.u
 const { css } = await postcss([tailwind({ base: runtime })]).process(await readFile(cssPath, "utf8"), { from: cssPath });
 const browser = await chromium.launch();
 const variant = process.argv[2] ?? null;
-assert.ok(variant === null || ["dock", "bar", "inline"].includes(variant));
+assert.ok(variant === null || ["dock", "bar", "inline", "edge"].includes(variant));
 
 try {
   for (const bundle of ["base.bundle.local.js", "activities.bundle.local.js"]) {
@@ -96,7 +96,7 @@ try {
                 await page.addScriptTag({ content: axe.source });
                 const violations = await page.evaluate(async () => {
                   const result = await window.axe.run({
-                    include: ["[data-activity-experiment]", "[data-reader-dock]", "[data-standalone-shortcut-bar]"],
+                    include: ["[data-activity-experiment]", "[data-reader-dock]", "[data-standalone-shortcut-bar]", "[data-activity-edge-shortcut]"],
                   });
                   return result.violations.map(({ id, description }) => ({ id, description }));
                 });
@@ -114,7 +114,59 @@ try {
               assert.equal(await page.locator(".fixed.right-3").count(), 0, `${scenario}: legacy floating arrow remains`);
               assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${scenario}: horizontal overflow`);
               const shortcut = page.getByRole("button", { name: "Go to Submit", exact: true });
-              await shortcut.click();
+              if (variant === "edge") {
+                const edge = page.locator("[data-activity-edge-shortcut]");
+                const toggle = page.getByRole("button", { name: "Submit shortcut", exact: true });
+                const settle = () => edge.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
+                const expand = async () => {
+                  await settle();
+                  if (input === "keyboard") {
+                    await toggle.focus();
+                    await page.keyboard.press("Enter");
+                  } else if (input === "touch") {
+                    const box = await toggle.boundingBox();
+                    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+                  } else {
+                    await toggle.click();
+                  }
+                  await settle();
+                  assert.equal(await edge.evaluate((element) => {
+                    const rect = element.lastElementChild.getBoundingClientRect();
+                    return document.elementFromPoint(rect.right - 2, rect.top + rect.height / 2)?.closest("[data-activity-edge-shortcut]") === element;
+                  }), true, `${scenario}: expanded panel is off-screen`);
+                };
+                const covered = await edge.evaluate((element) => {
+                  const toggle = element.firstElementChild.getBoundingClientRect();
+                  const panel = element.lastElementChild.getBoundingClientRect();
+                  const y = toggle.top + toggle.height / 2;
+                  const hit = (x) => !!document.elementFromPoint(x, y)?.closest("[data-activity-edge-shortcut]");
+                  return { width: toggle.width, beforeToggle: hit(toggle.left - 1), panel: hit(panel.left + 2) };
+                });
+                assert.deepEqual(covered, { width: 24, beforeToggle: false, panel: false }, `${scenario}: collapsed edge shortcut covers content`);
+                const toggleBox = await toggle.boundingBox();
+                assert.ok(toggleBox.width >= 24 && toggleBox.height >= 44, `${scenario}: edge target too small`);
+                assert.equal(await toggle.getAttribute("aria-expanded"), "false", scenario);
+                assert.equal(await edge.locator("[inert]").count(), 1, `${scenario}: collapsed panel is reachable`);
+                await expand();
+                assert.equal(await toggle.getAttribute("aria-expanded"), "true", scenario);
+                assert.equal(await edge.locator("[inert]").count(), 0, scenario);
+                if (width === 320 && fontSize === 100 && input === "keyboard") {
+                  const violations = await page.evaluate(async () => (await window.axe.run({ include: ["[data-activity-edge-shortcut]"] }))
+                    .violations.map(({ id, description }) => ({ id, description })));
+                  assert.deepEqual(violations, [], `${scenario}: expanded edge shortcut violations`);
+                }
+                await shortcut.focus();
+                await page.keyboard.press("Escape");
+                assert.equal(await toggle.getAttribute("aria-expanded"), "false", `${scenario}: Escape did not collapse`);
+                assert.equal(await toggle.evaluate((button) => button === document.activeElement), true, `${scenario}: Escape lost focus`);
+                await expand();
+              }
+              if (input === "keyboard") {
+                await shortcut.focus();
+                await page.keyboard.press("Enter");
+              } else {
+                await shortcut.click();
+              }
               assert.equal(await submit.evaluate((button) => button === document.activeElement), true, `${scenario}: shortcut did not focus Submit`);
               assert.equal(await page.evaluate(() => window.validationCalls), 0, `${scenario}: shortcut submitted the activity`);
             }
