@@ -27,6 +27,7 @@ import { InlineActivityActions } from "@/features/activity/components/InlineActi
 import { useIsMobile } from "@/shared/hooks/use-is-mobile"
 import { ActivityConfetti } from "@/features/activity/components/ActivityConfetti"
 import { loadAppConfig, pickLanguage, pickStorageMode } from "@/shared/runtime/config"
+import { configureKeyboardViewport } from "@/shared/runtime/keyboard-viewport"
 import { loadPagesManifest } from "@/shared/runtime/manifest-loader"
 import { loadTranslations } from "@/features/language/runtime/i18n"
 import { setStorageMode } from "@/shared/state/persist"
@@ -147,6 +148,7 @@ function ensureContainer(id: string): HTMLElement {
 }
 
 function mount(): void {
+  configureKeyboardViewport(document)
   const container = ensureContainer("nav-container")
   createRoot(container).render(
     <JotaiProvider store={store}>

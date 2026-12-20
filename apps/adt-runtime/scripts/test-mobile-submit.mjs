@@ -57,10 +57,10 @@ try {
                 await route.fulfill({ json: {
                   languages: { available: ["en"], default: "en" },
                   features: {},
-                  defaultSettings: { dockLayout: { position: "top" } },
+                  defaultSettings: { dockLayout: { position: input === "keyboard" ? "bottom" : "top" } },
                 } });
               } else if (pathname.endsWith("interface_translations.json")) {
-                await route.fulfill({ json: { "submit-text": "Submit" } });
+                await route.fulfill({ json: { "submit-text": "Submit", "dock-label": "Reader controls" } });
               } else if (pathname === "/content/pages.json") {
                 await route.fulfill({ json: [{ section_id: "activity", href: "fixture.html", page_number: 1 }] });
               } else {
@@ -72,13 +72,29 @@ try {
             await submit.waitFor();
             await page.waitForFunction(() => !document.querySelector("main button").disabled);
             const scenario = `${bundle}, ${width}px, text ${fontSize}%, ${input}`;
+            assert.equal(await page.locator('meta[name="viewport"]').getAttribute("content"),
+              "width=device-width, initial-scale=1, interactive-widget=resizes-content", scenario);
             if (input === "keyboard") {
               await page.locator("#response").focus();
               await page.keyboard.press("Tab");
               assert.equal(await submit.evaluate((button) => button === document.activeElement), true, scenario);
               const rect = await submit.boundingBox();
               assert.ok(rect && rect.y >= 0 && rect.y + rect.height <= 640, scenario);
+              assert.equal(await submit.evaluate((button) => {
+                const rect = button.getBoundingClientRect();
+                return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.closest("button") === button;
+              }), true, `${scenario}: focused Submit is obscured`);
               await page.keyboard.press("Enter");
+              if (bundle === "base.bundle.local.js") {
+                for (const height of [280, 640]) {
+                  await page.setViewportSize({ width, height });
+                  const dock = page.getByRole("group", { name: "Reader controls", exact: true });
+                  await dock.waitFor();
+                  const rect = await dock.boundingBox();
+                  assert.ok(rect && Math.abs(rect.y + rect.height - height) < 1,
+                    `${scenario}: gap below dock at ${height}px`);
+                }
+              }
             } else {
               await submit.evaluate((button) => {
                 const rect = button.getBoundingClientRect();

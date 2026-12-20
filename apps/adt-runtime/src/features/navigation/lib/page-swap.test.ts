@@ -182,6 +182,14 @@ describe("swapToPage", () => {
     expect(nav.getAttribute("data-mounted")).toBe("yes")
   })
 
+  it("keeps content resizing with the keyboard after replacing the viewport meta", async () => {
+    mockFetchOnce(pageHtml({ sectionId: "pg002_sec001", title: "Page two" }))
+    await swapToPage("http://localhost/book/pg002_sec001.html")
+    expect(document.querySelector('meta[name="viewport"]')?.getAttribute("content")).toBe(
+      "width=device-width, initial-scale=1, interactive-widget=resizes-content",
+    )
+  })
+
   it("swaps page-scoped head nodes but leaves the shared stylesheets alone", async () => {
     mockFetchOnce(
       pageHtml({
