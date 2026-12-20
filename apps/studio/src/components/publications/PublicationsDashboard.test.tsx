@@ -101,6 +101,7 @@ vi.mock("@/api/client", () => ({
 }))
 
 const { PublicationsDashboard } = await import("./PublicationsDashboard")
+const { cloudflareConnectionKey } = await import("@/hooks/use-cloudflare-connection")
 
 function summary(overrides: Partial<PublicationSummary> = {}): PublicationSummary {
   return {
@@ -145,10 +146,11 @@ function overview(overrides: Partial<PublicationsOverview> = {}): PublicationsOv
   }
 }
 
-function renderDashboard() {
-  const queryClient = new QueryClient({
+function renderDashboard(
+  queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  })
+  }),
+) {
   return render(
     <QueryClientProvider client={queryClient}>
       <PublicationsDashboard />
@@ -549,7 +551,32 @@ describe("PublicationsDashboard — a book that is no longer on this computer", 
 
     const failure = await screen.findByTestId("publication-delete-error-raven")
     expect(failure.textContent).toContain("Nothing was deleted")
-    expect(within(failure).getByRole("link", { name: /install the update/i })).toBeTruthy()
+    expect(within(failure).getByRole("link", { name: /install the update/i }).getAttribute("href")).toBe("/settings/publishing")
+  })
+
+  it("keeps the publication and points to the sign-in banner when deletion requires reconnection", async () => {
+    getPublications.mockResolvedValue(
+      overview({ publications: [summary({ book_exists: false })] }),
+    )
+    deletePublication.mockRejectedValue(new MockApiError("Login was cleared", 401, "reconnect_required"))
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(cloudflareConnectionKey, { connected: true, auth_method: "oauth" })
+    renderDashboard(queryClient)
+
+    await screen.findByTestId("publication-card-raven")
+    clickMenuItem(/delete permanently/i)
+    fireEvent.click(
+      within(await screen.findByTestId("publication-delete-confirm")).getByRole("button", {
+        name: /delete permanently/i,
+      }),
+    )
+
+    const failure = await screen.findByTestId("publication-delete-error-raven")
+    expect(failure.textContent).toContain("Sign in again above, then try deleting this shared book.")
+    expect(failure.textContent).not.toContain("Login was cleared")
+    expect(within(failure).queryByRole("link")).toBeNull()
+    expect(screen.getByTestId("publication-card-raven")).toBeTruthy()
+    expect(queryClient.getQueryState(cloudflareConnectionKey)?.isInvalidated).toBe(true)
   })
 })
 

@@ -595,6 +595,7 @@ export { indexEasyReadEntries } from "./easy-read.js"
 
 export { diagnoseBook, diagnoseBooks, formatDiagnosis, hasFindings, type BookDiagnosis, type UnownedRendering, type OwnerCandidate } from "./book-doctor.js"
 export { reportExtract, reportExtracts, formatExtractReport, hasExtractFindings, diffExtractReports, formatExtractReportDiff, extractReportCsv, type ExtractReport, type ExtractReportDiff, type TaskStats, type PageRow } from "./extract-report.js"
+export { formatStepWarnings, pagesSkippedWarning, persistStepCompletion, sectioningUnreadableWarning } from "./step-warnings.js"
 export { sourceGenerationBasis, putSourceNodeData, preserveRenderedOwnership, putReflowableRendering, withSourceGenerationTracking, captureSourceGeneration, publishSourceGeneration, getSourceGenerationUpdates, markSourceGenerationNeedsUpdate, keepSourceGeneration, currentSourceInputSignature } from "./source-generation-state.js"
 
 export { collectQuizPages } from "./quiz-generation.js"

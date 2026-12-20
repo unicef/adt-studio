@@ -141,6 +141,10 @@ import {
   buildHashDedupPlan,
   sentInFirstRound,
   settleHashDedup,
+  formatStepWarnings,
+  pagesSkippedWarning,
+  persistStepCompletion,
+  sectioningUnreadableWarning,
   buildMeaningfulnessConfig,
   buildMeaningfulnessImages,
   dedupAutoFigureCandidatesInStorage,
@@ -184,6 +188,7 @@ import type {
   StageName,
   BookSummaryOutput,
   GlossaryOutput,
+  StepWarning,
 } from "@adt/types"
 import type { LLMModel } from "@adt/llm"
 import type { PageData } from "@adt/storage"
@@ -387,23 +392,38 @@ function reportPageFailure(
   return handlePageFailure({ ...deps, progress, step, pageId, err })
 }
 
-/** Compose the "Completed — N page(s) skipped" message, or undefined if none. */
-function skipMessage(
+/** The "pages skipped" warning for a page step, or undefined if none were. */
+function skipWarning(
   skippedByStep: Map<string, Set<string>>,
   step: StepName
-): string | undefined {
-  const n = skippedByStep.get(step)?.size ?? 0
-  return n > 0 ? `Completed — ${n} page(s) skipped` : undefined
+): StepWarning | undefined {
+  return pagesSkippedWarning(skippedByStep.get(step))
+}
+
+/** Emit step-complete with the step's typed warnings (SPEC-0021, §Step warnings)
+ *  and their English rendering as the message; with none, the event carries
+ *  neither, so the step keeps its last progress text. */
+function completeStep(
+  progress: StageRunProgress,
+  step: StepName,
+  warnings: Array<StepWarning | undefined> = [],
+): void {
+  const present = warnings.filter((warning): warning is StepWarning => warning !== undefined)
+  progress.emit({
+    type: "step-complete",
+    step,
+    ...(present.length > 0 ? { warnings: present, message: formatStepWarnings(present) } : {}),
+  })
 }
 
 /** Finalize one page-processing step: throw if it accumulated real failures
- *  ("stop" policy), otherwise emit step-complete (with a skip message if the
- *  user chose to skip pages). */
+ *  ("stop" policy), otherwise emit step-complete with its typed warnings: the
+ *  pages the user chose to skip, and any `extra` warning the step found. */
 function finishPageStep(
   progress: StageRunProgress,
   step: StepName,
   deps: Pick<PageFailureDeps, "failedPages" | "skippedByStep">,
-  warning?: string,
+  extra?: StepWarning,
 ): void {
   const failures = deps.failedPages.filter((f) => f.step === step)
   if (failures.length > 0) {
@@ -415,11 +435,7 @@ function finishPageStep(
       `PIPELINE_PAGES_FAILED: ${failures.slice(0, 20).map(f => f.pageId).join(", ")}; total=${failures.length}; causes=${causes.join(",")}`
     )
   }
-  progress.emit({
-    type: "step-complete",
-    step,
-    message: warning ?? skipMessage(deps.skippedByStep, step),
-  })
+  completeStep(progress, step, [skipWarning(deps.skippedByStep, step), extra])
 }
 
 /**
@@ -1018,7 +1034,7 @@ function createAdmittedStageRunner(): StageRunner {
                 event = { ...event, outputComplete: coverage.complete || onlySkippedPagesMissing(coverage, readSkippedPageIds(completionStorage)) }
               }
               runningSteps.delete(event.step)
-              completionStorage.markStepCompleted(event.step, event.message)
+              persistStepCompletion(completionStorage, event)
             } else if (event.type === "step-skip") {
               runningSteps.delete(event.step)
               completionStorage.markStepSkipped(event.step, event.message)
@@ -1788,7 +1804,9 @@ async function runSectioningStep(
       throw new StepError("page-sectioning", "Stopped by a page-error decision")
     }
 
-    finishPageStep(progress, "page-sectioning", pageFailureDeps, retainedWarning)
+    // A completed step carries the unreadable pages typed (AC-39); only a skipped
+    // step keeps the free text above. Both name the pages in `allPages` order.
+    finishPageStep(progress, "page-sectioning", pageFailureDeps, sectioningUnreadableWarning(retainedUnreadable))
     if (translationConfig) {
       finishPageStep(progress, "translation", pageFailureDeps)
     } else {
@@ -1944,7 +1962,8 @@ async function runStoryboardStep(
     }
 
     const restoring = options.restorePageIds && !publication.layoutSwitch ? new Set(options.restorePageIds) : undefined
-    const pages = storage.getPages().filter((page) => !restoring || restoring.has(page.pageId))
+    const bookPages = storage.getPages()
+    const pages = bookPages.filter((page) => !restoring || restoring.has(page.pageId))
     const totalPages = pages.length
     const savedSkips = readSkippedPageIds(baseStorage)
     const effectiveConcurrency = config.concurrency ?? 32
@@ -2144,6 +2163,16 @@ async function runStoryboardStep(
     // The publisher names the actual unfinished pages and keeps a layout
     // switch atomic, including failed, skipped and missing-input pages.
     finishPublication()
+    // A retry renders only its own pages, but it completes the step for the
+    // whole book. The skips saved for the pages it left alone still hold, so
+    // the warning names them too: a partial retry must not hide a page that
+    // is still skipped (SPEC-0021, AC-30).
+    if (restoring) {
+      const leftAlone = new Set(bookPages.filter((page) => !restoring.has(page.pageId)).map((page) => page.pageId))
+      for (const pageId of savedSkips) {
+        if (leftAlone.has(pageId)) recordSkippedPage(skippedByStep, "web-rendering", pageId)
+      }
+    }
     finishPageStep(progress, "web-rendering", pageFailureDeps)
     console.log(`[stage-run] ${label}: storyboard complete`)
   } finally {
@@ -4233,11 +4262,7 @@ async function runFilterPass(
   // the DB with "done", leaving the run failing with no step attributed.
   const failed = deps.failedPages.some((f) => f.step === "image-filtering")
   if (!failed && !deps.stepController.signal.aborted) {
-    progress.emit({
-      type: "step-complete",
-      step: "image-filtering",
-      message: skipMessage(deps.skippedByStep, "image-filtering"),
-    })
+    completeStep(progress, "image-filtering", [skipWarning(deps.skippedByStep, "image-filtering")])
   }
 }
 
@@ -4339,11 +4364,7 @@ async function runMeaningfulnessPass(
   }
   const failed = deps.failedPages.some((f) => f.step === "image-meaningfulness")
   if (!failed && !deps.stepController.signal.aborted) {
-    progress.emit({
-      type: "step-complete",
-      step: "image-meaningfulness",
-      message: skipMessage(deps.skippedByStep, "image-meaningfulness"),
-    })
+    completeStep(progress, "image-meaningfulness", [skipWarning(deps.skippedByStep, "image-meaningfulness")])
   }
 }
 

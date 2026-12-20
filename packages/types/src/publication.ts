@@ -349,6 +349,7 @@ export type PublishStepStatus = z.infer<typeof PublishStepStatus>
 
 export const PublishErrorCodeStudio = z.enum([
   "publish_not_connected",
+  "reconnect_required",
   "published_already",
   "not_published",
   "export_failed",
