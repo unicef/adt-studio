@@ -10,6 +10,7 @@
     "lint": "eslint src",
     "test": "vitest run",
     "test:mobile-submit": "pnpm build && node scripts/test-mobile-submit.mjs",
+    "test:shortcut-variants": "pnpm build && node scripts/test-mobile-submit.mjs dock && node scripts/test-mobile-submit.mjs bar && node scripts/test-mobile-submit.mjs inline",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

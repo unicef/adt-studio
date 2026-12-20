@@ -1,18 +1,22 @@
-import { useAtomValue } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { ArrowDown } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { pageEpochAtom } from "@/features/navigation/state/nav.atoms";
 import { useTranslation } from "@/features/language/hooks/useTranslation";
 import { Button } from "@/shared/ui/button";
 import { submitVisibleAtom } from "@/features/activity/state/activity.atoms";
 import { DockActivityActions } from "./DockActivityActions";
+import { actionsBelowViewportAtom, shortcutVariantAtom } from "../state/shortcut-experiment";
+import { ActivityShortcutExperiment } from "./ActivityShortcutExperiment";
+import { StandaloneShortcutBar } from "./StandaloneShortcutBar";
 
-export function InlineActivityActions() {
+export function InlineActivityActions({ standalone = false }: { standalone?: boolean }) {
   const pageEpoch = useAtomValue(pageEpochAtom);
   const submitVisible = useAtomValue(submitVisibleAtom);
   const actionsRef = useRef<HTMLDivElement>(null);
-  const [belowViewport, setBelowViewport] = useState(false);
+  const [belowViewport, setBelowViewport] = useAtom(actionsBelowViewportAtom);
+  const variant = useAtomValue(shortcutVariantAtom);
   const { t } = useTranslation();
   const main = document.querySelector("main");
 
@@ -23,13 +27,18 @@ export function InlineActivityActions() {
     const viewport = window.visualViewport;
     const update = () => {
       const button = actions.querySelector("button");
-      const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
+      let bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
+      if (variant) {
+        const dock = document.querySelector<HTMLElement>('[data-standalone-shortcut-bar], body[nav-position="bottom"] [data-reader-dock]');
+        if (dock) bottom = Math.min(bottom, dock.getBoundingClientRect().top);
+      }
       setBelowViewport(!!button && button.getBoundingClientRect().top >= bottom);
     };
     const observer = new IntersectionObserver(update);
     observer.observe(actions);
     window.addEventListener("scroll", update, { capture: true, passive: true });
     window.addEventListener("resize", update);
+    window.addEventListener("adt:dock-resize", update);
     viewport?.addEventListener("scroll", update, { passive: true });
     viewport?.addEventListener("resize", update);
     update();
@@ -37,10 +46,12 @@ export function InlineActivityActions() {
       observer.disconnect();
       window.removeEventListener("scroll", update, true);
       window.removeEventListener("resize", update);
+      window.removeEventListener("adt:dock-resize", update);
       viewport?.removeEventListener("scroll", update);
       viewport?.removeEventListener("resize", update);
+      setBelowViewport(false);
     };
-  }, [main, pageEpoch, submitVisible]);
+  }, [main, pageEpoch, submitVisible, setBelowViewport, variant]);
 
   if (!main || !submitVisible) return null;
 
@@ -48,8 +59,11 @@ export function InlineActivityActions() {
 
   return (
     <>
+      {variant && <ActivityShortcutExperiment main={main} />}
+      {variant && standalone && <StandaloneShortcutBar />}
       {createPortal(
         <div
+          id="activity-inline-actions"
           ref={actionsRef}
           tabIndex={-1}
           className="relative flex w-full shrink-0 basis-full justify-center px-2 py-4 [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal"
@@ -63,7 +77,7 @@ export function InlineActivityActions() {
         </div>,
         main,
       )}
-      {belowViewport && createPortal(
+      {!variant && belowViewport && createPortal(
         <Button
           type="button"
           size="icon-lg"

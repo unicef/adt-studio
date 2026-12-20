@@ -28,6 +28,7 @@ import { useIsMobile } from "@/shared/hooks/use-is-mobile"
 import { ActivityConfetti } from "@/features/activity/components/ActivityConfetti"
 import { loadAppConfig, pickLanguage, pickStorageMode } from "@/shared/runtime/config"
 import { configureKeyboardViewport } from "@/shared/runtime/keyboard-viewport"
+import { initializeShortcutExperiment } from "@/features/activity/state/shortcut-experiment"
 import { loadPagesManifest } from "@/shared/runtime/manifest-loader"
 import { loadTranslations } from "@/features/language/runtime/i18n"
 import { setStorageMode } from "@/shared/state/persist"
@@ -63,7 +64,7 @@ function ActivityControls() {
   // navigation, so we don't surface the post-answer "Next" button the full web
   // reader shows — only the "Submit" control that activities need to validate.
   if (submitState === "next") return null
-  if (isMobile) return <InlineActivityActions />
+  if (isMobile) return <InlineActivityActions standalone />
   return (
     <div
       style={{
@@ -149,6 +150,7 @@ function ensureContainer(id: string): HTMLElement {
 
 function mount(): void {
   configureKeyboardViewport(document)
+  initializeShortcutExperiment()
   const container = ensureContainer("nav-container")
   createRoot(container).render(
     <JotaiProvider store={store}>
