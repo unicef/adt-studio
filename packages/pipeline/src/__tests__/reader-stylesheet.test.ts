@@ -47,10 +47,19 @@ describe("reader stylesheet override", () => {
     ["another @import", '@import "./other.css";'],
     ["an @import with options", '@import "tailwindcss" source("/etc");'],
     ["an escaped at-rule", '@\\70lugin "./x.js";'],
+    ["an at-rule escaped after its first letters", '@pl\\75gin "./x.js";'],
+    ["an at-rule ending in an escape", '@plugin\\ "./x.js";'],
+    ["a nested at-rule escaped after its first letters", '@media screen { @pl\\75gin "./x.js"; }'],
     ["a nested @plugin", '@media screen { @plugin "./x.js"; }'],
     ["an upper-case @PLUGIN", '@PLUGIN "./x.js";'],
   ])("rejects %s", async (_name, css) => {
     await expect(parseReaderStylesheet(`@import "tailwindcss";\n${css}`)).rejects.toBeInstanceOf(ReaderStylesheetError)
+  })
+
+  it("names an at-rule escaped after its first letters as written", async () => {
+    await expect(parseReaderStylesheet('@import "tailwindcss";\n@pl\\75gin "./x.js";')).rejects.toThrow(
+      'escaped at-rule "@pl\\75gin" (line 2)',
+    )
   })
 
   it("rejects CSS that does not parse", async () => {

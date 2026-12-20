@@ -17,8 +17,10 @@ function problemsIn(root: Root): string[] {
     const name = rule.name.toLowerCase()
     const line = rule.source?.start?.line
     const where = line ? ` (line ${line})` : ""
-    if (name.includes("\\")) {
-      problems.push(`escaped at-rule "@${rule.name}"${where}`)
+    const nameContinuesWithEscape = !rule.raws.afterName && rule.params.startsWith("\\")
+    if (name.includes("\\") || nameContinuesWithEscape) {
+      const written = nameContinuesWithEscape ? `${rule.name}${rule.params.split(/\s/, 1)[0]}` : rule.name
+      problems.push(`escaped at-rule "@${written}"${where}`)
     } else if (MODULE_LOADING_AT_RULES.has(name)) {
       problems.push(`"@${rule.name}" can load code or files from disk${where}`)
     } else if (name === "import" && !ALLOWED_IMPORT.test(rule.params.trim())) {
