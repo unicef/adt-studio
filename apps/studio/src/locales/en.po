@@ -3475,6 +3475,9 @@ msgstr "Choose exactly one answer from several options."
 msgid "Choose features to include in this export"
 msgstr "Choose features to include in this export"
 
+msgid "Choose how ADT looks in Add Book and how it greets you here. Every character gives the same guidance."
+msgstr "Choose how ADT looks in Add Book and how it greets you here. Every character gives the same guidance."
+
 msgid "Choose how ADT Studio should treat them after import, or let your AI assistant classify them."
 msgstr "Choose how ADT Studio should treat them after import, or let your AI assistant classify them."
 
@@ -6613,9 +6616,6 @@ msgstr "Hover a setting to see how LLM cropping, segmentation, or the size thres
 
 msgid "How activities are rendered in each section."
 msgstr "How activities are rendered in each section."
-
-msgid "How ADT looks and talks in Add Book. It helps the same way whichever you pick."
-msgstr "How ADT looks and talks in Add Book. It helps the same way whichever you pick."
 
 msgid "How ADT Studio looks on this machine."
 msgstr "How ADT Studio looks on this machine."

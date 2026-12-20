@@ -121,7 +121,7 @@ export function AppearanceSection() {
           labelId={personalityId}
           heading={
             <p className="text-[13px] text-muted-foreground">
-              <Trans>How ADT looks and talks in Add Book. It helps the same way whichever you pick.</Trans>
+              <Trans>Choose how ADT looks in Add Book and how it greets you here. Every character gives the same guidance.</Trans>
             </p>
           }
         />

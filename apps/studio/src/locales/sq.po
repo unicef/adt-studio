@@ -3477,6 +3477,9 @@ msgstr "Zgjidh saktësisht një përgjigje nga disa opsione."
 msgid "Choose features to include in this export"
 msgstr "Zgjidhni funksionet për t'i përfshirë në këtë eksportim"
 
+msgid "Choose how ADT looks in Add Book and how it greets you here. Every character gives the same guidance."
+msgstr "Zgjidhni si duket ADT te Shto libër dhe si ju përshëndet këtu. Të gjithë personazhet japin të njëjtat udhëzime."
+
 msgid "Choose how ADT Studio should treat them after import, or let your AI assistant classify them."
 msgstr "Zgjidhni si duhet t’i trajtojë ADT Studio pas importimit, ose lëreni asistentin IA t’i klasifikojë."
 
@@ -6615,9 +6618,6 @@ msgstr "Vendos kursorin mbi një cilësim për të parë si ndryshon prerja LLM,
 
 msgid "How activities are rendered in each section."
 msgstr "Si renderohen aktivitetet në çdo seksion."
-
-msgid "How ADT looks and talks in Add Book. It helps the same way whichever you pick."
-msgstr "Si duket dhe flet ADT te Shto libër. Ndihmon njësoj, çfarëdo që të zgjidhni."
 
 msgid "How ADT Studio looks on this machine."
 msgstr "Si duket ADT Studio në këtë makinë."

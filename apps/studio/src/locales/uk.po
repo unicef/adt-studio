@@ -3476,6 +3476,9 @@ msgstr "Вибрати рівно одну відповідь із кілько�
 msgid "Choose features to include in this export"
 msgstr "Виберіть функції, які слід додати до цього експорту"
 
+msgid "Choose how ADT looks in Add Book and how it greets you here. Every character gives the same guidance."
+msgstr "Виберіть, як ADT виглядатиме під час додавання книги та як вітатиме вас тут. Усі персонажі дають однакові поради."
+
 msgid "Choose how ADT Studio should treat them after import, or let your AI assistant classify them."
 msgstr "Виберіть, як ADT Studio має опрацьовувати їх після імпорту, або доручіть класифікацію своєму ШІ-помічникові."
 
@@ -6614,9 +6617,6 @@ msgstr "Наведіть курсор на параметр, щоб побачи
 
 msgid "How activities are rendered in each section."
 msgstr "Як верстаються завдання в кожній секції."
-
-msgid "How ADT looks and talks in Add Book. It helps the same way whichever you pick."
-msgstr "Як ADT виглядає й говорить під час додавання книги. Допомагає однаково, хоч би кого ви обрали."
 
 msgid "How ADT Studio looks on this machine."
 msgstr "Як ADT Studio виглядає на цьому комп'ютері."

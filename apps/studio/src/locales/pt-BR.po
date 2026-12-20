@@ -3475,6 +3475,9 @@ msgstr "Escolher exatamente uma resposta entre várias opções."
 msgid "Choose features to include in this export"
 msgstr "Escolha os recursos a incluir nesta exportação"
 
+msgid "Choose how ADT looks in Add Book and how it greets you here. Every character gives the same guidance."
+msgstr "Escolha como o ADT aparece em Adicionar livro e como ele cumprimenta você aqui. Todos os personagens dão as mesmas orientações."
+
 msgid "Choose how ADT Studio should treat them after import, or let your AI assistant classify them."
 msgstr "Escolha como o ADT Studio deve tratá-las depois de importar, ou deixe seu assistente de IA classificá-las."
 
@@ -6613,9 +6616,6 @@ msgstr "Passe o mouse sobre uma configuração para ver como o recorte por LLM, 
 
 msgid "How activities are rendered in each section."
 msgstr "Como as atividades são renderizadas em cada seção."
-
-msgid "How ADT looks and talks in Add Book. It helps the same way whichever you pick."
-msgstr "Como o ADT aparece e fala em Adicionar livro. Ele ajuda do mesmo jeito, seja qual for a escolha."
 
 msgid "How ADT Studio looks on this machine."
 msgstr "Como o ADT Studio aparece nesta máquina."
