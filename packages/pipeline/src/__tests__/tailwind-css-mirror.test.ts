@@ -43,7 +43,8 @@ describe("tailwind_css.css mirror", () => {
       "radial-gradient(circle, #d1d5db 1px, transparent 1.5px)",
     )
     expect(declarations.get("background-image")?.important).toBe(true)
-    expect(declarations.get("background-size")?.value).toBe("6px 1.75rem")
+    expect(declarations.get("background-size")?.value).toBe("6px 1lh")
+    expect(declarations.get("background-position")?.value).toBe("0 0.5lh")
     expect(declarations.get("background-attachment")?.value).toBe("local")
   })
 })
