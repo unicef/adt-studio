@@ -97,9 +97,18 @@ it.each([false, true])("places mobile Submit after activity content even when th
   expect(button.closest(".fixed, .opacity-0, .pointer-events-none")).toBeNull();
   button.focus();
   expect(document.activeElement).toBe(button);
-  expect(main.lastElementChild!.scrollIntoView).toHaveBeenCalledWith({ block: "center", inline: "nearest" });
+  expect(button.scrollIntoView).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
   act(() => button.click());
   expect(validate).toHaveBeenCalledOnce();
+});
+
+it("does not scroll Submit when pointer focus is not focus-visible", () => {
+  renderDock();
+  const button = document.querySelector<HTMLButtonElement>("main button")!;
+  vi.spyOn(button, "matches").mockReturnValue(false);
+  button.focus();
+  expect(document.activeElement).toBe(button);
+  expect(button.scrollIntoView).not.toHaveBeenCalled();
 });
 
 it("moves mobile controls into the replacement main after soft navigation", () => {
@@ -217,7 +226,7 @@ it("disconnects the old observer and watches the new controls after soft navigat
   expect(observedTarget).toBe(document.querySelector("main")!.lastElementChild);
 });
 
-it("updates the shortcut when the visual viewport changes with the on-screen keyboard", () => {
+it("updates shortcut presence on simulated visual viewport changes", () => {
   const viewport = Object.assign(new dom.window.EventTarget(), { height: 640, offsetTop: 0 });
   Object.defineProperty(window, "visualViewport", { value: viewport, configurable: true });
   renderDock();

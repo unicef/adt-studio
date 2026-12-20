@@ -53,7 +53,11 @@ export function InlineActivityActions() {
           ref={actionsRef}
           tabIndex={-1}
           className="relative flex w-full shrink-0 basis-full justify-center px-2 py-4 [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal"
-          onFocus={(event) => event.currentTarget.scrollIntoView({ block: "center", inline: "nearest" })}
+          onFocus={(event) => {
+            if (event.target.matches(":focus-visible")) {
+              event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }
+          }}
         >
           <DockActivityActions />
         </div>,
