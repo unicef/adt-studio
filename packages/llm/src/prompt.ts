@@ -93,7 +93,8 @@ export interface CapturedLiquidSources {
    * True when the capture provably holds everything the requested templates
    * can read. False for a capture without requests and whenever a render-time
    * target exists: such a capture supports targets in the selected namespace, but never
-   * enumerates inactive version siblings. An unobserved version-directory
+   * enumerates inactive version siblings. Finite names from the captured
+   * namespace are probed directly in earlier version directories. An unobserved version-directory
    * candidate fails closed, even when a later root contains that name.
    * Its digest must not be used to certify that an earlier output is reusable.
    */
@@ -495,18 +496,34 @@ function captureNamespace(roots: readonly string[], overrides: Readonly<Record<s
     if (superseded && superseded !== file) files.delete(superseded)
     selectedVersions.set(versionDir, file)
   }
-  // A selected version may name a sibling file literally. Probe exactly that
-  // name; never list the directory to discover it.
+  // Finite names already present outside version history can shadow a shared
+  // dynamic target. Probe their exact earlier candidates; never list history.
+  const names = new Set<string>()
+  for (const file of files.keys()) {
+    if (file.split(path.sep).includes(PROMPT_VERSIONS_DIR)) continue
+    for (const root of roots) {
+      if (!containsPath(root, file)) continue
+      const parts = path.relative(root, file).split(path.sep)
+      for (let index = 0; index < parts.length; index++) names.add(parts.slice(index).join(path.sep))
+    }
+  }
   const pending = [...selectedVersions.values()]
+  const probedDirectories = new Set<string>()
+  const probe = (candidate: string) => {
+    if (!roots.some((root) => containsPath(root, candidate)) || files.has(candidate) || absentFiles.has(candidate)) return
+    guard(candidate)
+    if (!fs.existsSync(candidate)) { absentFiles.add(candidate); return }
+    files.set(candidate, read(candidate))
+    pending.push(candidate)
+  }
   for (let file = pending.pop(); file; file = pending.pop()) {
+    const dir = path.dirname(file)
+    if (!probedDirectories.has(dir)) {
+      probedDirectories.add(dir)
+      for (const name of names) probe(resolveLiquidPath(dir, name))
+    }
     for (const reference of liquidReferences(files.get(file) ?? "")) {
-      if (reference.name === undefined) continue
-      const sibling = resolveLiquidPath(path.dirname(file), reference.name)
-      if (!roots.some((root) => containsPath(root, sibling))) continue
-      if (files.has(sibling)) continue
-      if (!fs.existsSync(sibling)) { absentFiles.add(sibling); continue }
-      files.set(sibling, read(sibling))
-      pending.push(sibling)
+      if (reference.name !== undefined) probe(resolveLiquidPath(dir, reference.name))
     }
   }
   return { files, selectedVersions, versionListings, overrides: Object.keys(overrides), absentFiles: [...absentFiles], absentDirectories: [] }
@@ -543,7 +560,8 @@ function requestDependencies(
  *
  * A target that is only known at render time cannot be enumerated ahead of
  * the render. Then the selected namespace is captured instead and `complete` is false.
- * Inactive version siblings remain excluded. Unobserved candidates in a
+ * History is never enumerated. Finite namespace names are probed directly
+ * against earlier version roots. Remaining unobserved candidates in a
  * version directory fail closed rather than falling through to another root.
  * Supporting these dynamic lookups requires separately captured context evidence.
  */

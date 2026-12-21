@@ -58,7 +58,7 @@ describe("capturePromptSources", () => {
   it("resolves dynamic includes across namespaces and nesting, from the capture alone", async () => {
     // A book version picks its partial at render time; that partial lives in the
     // shared root and itself includes another one, statically and dynamically.
-    write(path.join(book, "main.liquid"), "book[{% include which %}]")
+    saveVersion("main", "20260101T000000000Z", "book[{% include which %}]")
     write(path.join(shared, "main.liquid"), "shared[{% include which %}]")
     write(path.join(shared, "outer.liquid"), "outer({% include 'inner' %}|{% include nested %})")
     write(path.join(shared, "inner.liquid"), "inner")
@@ -477,13 +477,13 @@ it("refuses directory cycles reached through literal closure references", () => 
   expect(() => capturePromptSources(shared, { requests: [{ name: "main" }] })).toThrow("directory cycle")
 })
 
-it("does not substitute a shared target for an uncaptured version sibling", async () => {
+it("captures a known namespace target from its earlier version sibling", async () => {
   saveVersion("main", "old", "history", false)
   saveVersion("main", "new", "{% include target %}")
   write(path.join(shared, "old.liquid"), "wrong shared target")
   const sources = capturePromptSources([book, shared], { requests: [{ name: "main" }] })
   expect(await createPromptEngine([book, shared]).renderText("main", { target: "old" })).toBe("history")
-  await expect(createPromptEngine(sources).renderText("main", { target: "old" })).rejects.toThrow("lookup was not captured")
+  expect(await createPromptEngine(sources).renderText("main", { target: "old" })).toBe("history")
 })
 
 it("refuses an unobserved model instead of falling back to captured base", async () => {
