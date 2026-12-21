@@ -1842,6 +1842,9 @@ msgstr "{pageId} · imazhi i faqes {0} × {1}"
 msgid "{pageLabel} · left on version {version}"
 msgstr "{pageLabel} · lënë në versionin {version}"
 
+msgid "{pageName} · waiting to be built"
+msgstr "{pageName} · në pritje të ndërtimit"
+
 msgid "{pageName} checked"
 msgstr "{pageName} u kontrollua"
 
@@ -5534,8 +5537,8 @@ msgid "Building"
 msgstr "Po ndërtohet"
 
 #. placeholder {0}: page.pageNumber
-msgid "Building page {0}"
-msgstr "Po ndërtohet faqja {0}"
+#~ msgid "Building page {0}"
+#~ msgstr "Po ndërtohet faqja {0}"
 
 msgid "Building pages"
 msgstr "Po ndërtohen faqet"
@@ -24536,8 +24539,11 @@ msgstr "Ky është hapi më i gjatë në një libër të madh — është i sigu
 msgid "This is what I found when I read the book."
 msgstr "Kjo është ajo që gjeta kur e lexova librin."
 
-msgid "This is your PDF page. Its accessible version replaces it here as soon as it is built."
-msgstr "Kjo është faqja jote PDF. Versioni i saj i aksesueshëm e zëvendëson këtu sapo të ndërtohet."
+msgid "This is your PDF page, in its real shape. Its accessible version replaces it here when it is built. The run builds several pages at once."
+msgstr "Kjo është faqja jote PDF, në formën e saj reale. Versioni i saj i aksesueshëm e zëvendëson këtu kur të ndërtohet. Ekzekutimi ndërton disa faqe njëherësh."
+
+#~ msgid "This is your PDF page. Its accessible version replaces it here as soon as it is built."
+#~ msgstr "Kjo është faqja jote PDF. Versioni i saj i aksesueshëm e zëvendëson këtu sapo të ndërtohet."
 
 msgid "This is your PDF page. Its sections show up here as soon as sectioning reaches it."
 msgstr "Kjo është faqja jote PDF. Seksionet e saj shfaqen këtu sapo seksionimi ta arrijë."

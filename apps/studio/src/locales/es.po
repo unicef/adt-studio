@@ -1840,6 +1840,9 @@ msgstr "{pageId} · imagen de la página {0} × {1}"
 msgid "{pageLabel} · left on version {version}"
 msgstr "{pageLabel} · dejado en la versión {version}"
 
+msgid "{pageName} · waiting to be built"
+msgstr "{pageName} · a la espera de construirse"
+
 msgid "{pageName} checked"
 msgstr "{pageName} revisada"
 
@@ -5532,8 +5535,8 @@ msgid "Building"
 msgstr "Creando"
 
 #. placeholder {0}: page.pageNumber
-msgid "Building page {0}"
-msgstr "Construyendo la página {0}"
+#~ msgid "Building page {0}"
+#~ msgstr "Construyendo la página {0}"
 
 msgid "Building pages"
 msgstr "Construyendo las páginas"
@@ -24534,8 +24537,11 @@ msgstr "Este es el paso más largo en un libro grande — es seguro esperar aqu�
 msgid "This is what I found when I read the book."
 msgstr "Esto es lo que encontré al leer el libro."
 
-msgid "This is your PDF page. Its accessible version replaces it here as soon as it is built."
-msgstr "Esta es la página de tu PDF. Su versión accesible la reemplaza aquí en cuanto se construye."
+msgid "This is your PDF page, in its real shape. Its accessible version replaces it here when it is built. The run builds several pages at once."
+msgstr "Esta es la página de tu PDF, con su forma real. Su versión accesible la reemplaza aquí cuando esté construida. La ejecución construye varias páginas a la vez."
+
+#~ msgid "This is your PDF page. Its accessible version replaces it here as soon as it is built."
+#~ msgstr "Esta es la página de tu PDF. Su versión accesible la reemplaza aquí en cuanto se construye."
 
 msgid "This is your PDF page. Its sections show up here as soon as sectioning reaches it."
 msgstr "Esta es la página de tu PDF. Sus secciones aparecen aquí en cuanto Seccionamiento llega a ella."

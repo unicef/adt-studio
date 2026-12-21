@@ -1841,6 +1841,9 @@ msgstr "{pageId} · зображення сторінки {0} × {1}"
 msgid "{pageLabel} · left on version {version}"
 msgstr "{pageLabel} · залишено у версії {version}"
 
+msgid "{pageName} · waiting to be built"
+msgstr "{pageName} · очікує на побудову"
+
 msgid "{pageName} checked"
 msgstr "{pageName}: перевірено"
 
@@ -5533,8 +5536,8 @@ msgid "Building"
 msgstr "Створення"
 
 #. placeholder {0}: page.pageNumber
-msgid "Building page {0}"
-msgstr "Створення сторінки {0}"
+#~ msgid "Building page {0}"
+#~ msgstr "Створення сторінки {0}"
 
 msgid "Building pages"
 msgstr "Створення сторінок"
@@ -24535,8 +24538,11 @@ msgstr "Для великої книги це найдовший крок — м
 msgid "This is what I found when I read the book."
 msgstr "Ось що я бачу, прочитавши книгу."
 
-msgid "This is your PDF page. Its accessible version replaces it here as soon as it is built."
-msgstr "Це ваша сторінка PDF. Її доступна версія замінить її тут, щойно буде збудована."
+msgid "This is your PDF page, in its real shape. Its accessible version replaces it here when it is built. The run builds several pages at once."
+msgstr "Це ваша сторінка PDF у її справжній формі. Її доступна версія замінить її тут, коли буде збудована. Під час запуску будується кілька сторінок одночасно."
+
+#~ msgid "This is your PDF page. Its accessible version replaces it here as soon as it is built."
+#~ msgstr "Це ваша сторінка PDF. Її доступна версія замінить її тут, щойно буде збудована."
 
 msgid "This is your PDF page. Its sections show up here as soon as sectioning reaches it."
 msgstr "Це ваша сторінка PDF. Її секції з'являться тут, щойно до неї дійде поділ на секції."
