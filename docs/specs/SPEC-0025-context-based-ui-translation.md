@@ -78,7 +78,7 @@ workflows needed for translation verification. Grow it with product changes.
 
 Extending the CI translator with a glossary and origins would take hundreds of lines
 plus recurring model calls. It keeps branch credentials and lacks rendered state.
-We propose local agent review and deterministic CI checks. Allow roughly 500–1,000
+We propose local agent review and deterministic CI checks. Allow roughly 350–1,000
 changed lines per tooling PR, with additional documentation and audit work. Split
 larger steps again. These estimates replace the old single 2,000-line tooling PR.
 
@@ -156,7 +156,7 @@ must never count as an active gap. Explain how to clean and commit stale catalog
 
 Keep #1386’s `compile --strict --verbose` and hardcoded-string lint. In PR 1, lint
 nonempty entries even during fallback, then lint generated output before any push.
-PR 2 removes `continue-on-error`, the active-gap helper, translation, re-verification,
+PR 2 removes `continue-on-error`, the active-gap helper (`check-translation-gaps.mjs`), translation, re-verification,
 commit and push, the job’s write permission and model credentials. Preserve release
 credentials. Point failures to the guide. CI never drives the app or judges meaning.
 
@@ -270,7 +270,7 @@ The Translations section records the actual tools and human contributions, local
 strings, intended meanings for ambiguous entries, render sites, lint, compilation,
 independent review and, once available, planned versus verified states, mocks,
 findings, skips, reasons and a sanitized report link if generated. Claim skill use
-only when used. Until PR 7, record manual checks and gaps explicitly.
+only when used. Until PR 5, record manual checks and gaps explicitly.
 
 ## Impact map
 
@@ -349,7 +349,7 @@ only when used. Until PR 7, record manual checks and gaps explicitly.
 - [ ] AC-19: The template and guide require §9 evidence for every translation PR.
   Demonstrate skill and direct-guide paths, a human correction and a changed entry
   sent back for independent re-review. No submission implies unperformed checks.
-- [ ] AC-20: Audit es, fr, sq and uk separately. For each locale record the base SHA,
+- [ ] AC-20: Audit es, fr, sq and uk in one PR. For each locale record the base SHA,
   active total and reviewed count (must match), render-site meaning, glossary
   consistency and mechanical results. Reconcile entries added during review.
   Compare every affected screen against English at 1280×720. Record screen coverage,
@@ -399,26 +399,34 @@ Use the development book for the integrated walkthrough.
 | AC-25 | `development-book.test.ts` with isolated temporary directories and recorded provider calls. |
 | AC-17, AC-18, AC-26 | `plan.test.ts` and `mocks.test.ts` cover approval, forbidden requests, mock validation and concurrent changes in a disposable checkout. |
 | AC-12 – AC-14, AC-27 | `detector.test.ts`, `screens.test.ts` and `report.test.ts` compare measured fixtures, verify state failures and open the report offline. |
-| AC-20 | One evidence record per locale with counts, screen report and independent review of the final changes. |
+| AC-20 | One audit PR with a separate record per locale covering counts, screen report and independent review of the final changes. |
 
 ## Rollout
 
 Start after approval on `develop`. Each stack layer gets its own issue, review,
 AC evidence and rollback. Review against the immediate parent, land bottom-up,
-then retarget and recheck the next layer. Keep each near 1,000 changed lines.
-Split further if necessary. Revert dependents first. The previous budget exception
-is withdrawn. The numbers below are positions in the stack, not GitHub PR IDs.
+then retarget and recheck the next layer. The six numbers below are planned
+positions, not GitHub IDs. Estimates include tests and docs. Check the actual
+diff against the SDD §9 review budget before requesting review.
 
-| Layer | Independently usable delivery | Criteria | Rollback |
-|---|---|---|---|
-| 1 | Glossary, rules, lint, clean sync, fixes and CI gate. Keep fallback for now. | AC-3 – AC-10, AC-15, AC-21 | Remove the new gate and tooling. Keep verified fixes. |
-| 2 | Origins, guide, skill, template, locale discovery and independent review. Retire `translate:missing`, `translate-missing.ts`, `LOCALE_NAMES`, Studio’s `ai` and `@ai-sdk/openai` dev dependencies and `check-translation-gaps.mjs`. Update ADR 029 on acceptance. | AC-1, AC-2, AC-11, AC-16, AC-19, AC-22 | Keep clean compilation and lint. Restore local support if needed. Review any CI permission change separately. |
-| 3 | Feature map format, index, validator, example and contributor guidance | AC-23 | Remove the validator and return to PR descriptions. |
-| 4 | Initial navigation coverage for shared settings labels and book workflows | AC-24 | Withdraw affected entries and flag coverage gaps. |
-| 5 | Verified development book and disposable provisioning command | AC-25 | Remove provisioning and its run-owned copies. |
-| 6 | Plan approval, browser isolation, request controls and simulated states | AC-17, AC-18, AC-26 | Disable browser automation. Keep manual recipes. |
-| 7 | Target verification, detector, report and translation workflow integration | AC-12 – AC-14, AC-27 | Return to manual fit evidence. |
-| 8–11 | One audit each for es, fr, sq and uk. Extend the glossary and run lint across all locales. | AC-20 closes after all four | Revert only the affected audit and reopen its coverage. |
+| Layer | Delivery | Estimated changed lines | Criteria | Rollback |
+|---|---|---|---|---|
+| 1 | **Mechanical checks.** Glossary, rules, clean sync, lint, CI gate and existing fixes. Keep the fallback. | 600–900 plus catalogs | AC-3 – AC-10, AC-15, AC-21 | Remove the new gate and tooling. Keep verified fixes. |
+| 2 | **Translation workflow.** Origins, locale discovery, guide, skill, template and independent review. Retire the fallback and update ADR 029 on acceptance. | 600–900 | AC-1, AC-2, AC-11, AC-16, AC-19, AC-22 | Keep clean compilation and lint. Restore local support if needed. Review CI permissions separately. |
+| 3 | **Feature map.** Ship the format, index, validation and contributor guidance with working settings and book journeys. | 350–650 | AC-23, AC-24 | Remove the map and validator. Return to PR descriptions. |
+| 4 | **Safe browser sessions.** Provision the disposable book, enforce the approved plan and demonstrate a permitted read, simulated Save and blocked write. | 800–1,000 | AC-17, AC-18, AC-25, AC-26 | Disable automation and remove only run-owned data. Retain manual recipes. |
+| 5 | **Visual review.** Verify the target and locale, detect fit issues and produce the report through the translation workflow. | 700–1,000 | AC-12 – AC-14, AC-27 | Return to manual fit evidence. |
+| 6 | **Combined audit.** Review es, fr, sq and uk in one PR. Group changes and evidence by locale, extend the glossary and lint all catalogs. | Depends on findings | AC-20 closes after all four pass | Revert affected locale changes, recheck shared rules and reopen that coverage. |
+
+Layer 1 protects catalogs before layer 2 changes how contributors translate.
+Layer 3 tests the map against real journeys immediately. Layer 4 pairs data setup
+with access controls so an unsafe browser runner never ships. If that layer grows
+past the budget, extract the standalone book provisioner first and keep all browser
+safeguards together. Layer 5 can then focus on the quality of the evidence.
+
+For layer 6, report catalog churn separately from handwritten rules and review
+notes. Use a per-locale summary and reviewable batches within the single PR.
+The number of entries inspected is not an estimate of changed lines.
 
 ## Risks
 

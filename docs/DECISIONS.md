@@ -1205,7 +1205,7 @@ developer-approved browser checks of the actual localized text against English.
 |----------|--------------------------|
 | Add glossary and origins to the CI translator | Hundreds of lines plus recurring model calls. CI still lacks screen state and retains credentials and write access. |
 | Require native review | Five language reviews per change. The team lacks native fr and sq reviewers. |
-| Stage the local workflow (chosen) | Roughly 500–1,000 changed lines per tooling PR plus map maintenance and four locale audits. Mechanical protection ships first. |
+| Stage the local workflow (chosen) | Five implementation PRs of roughly 350–1,000 changed lines each, then one audit PR covering four locales. Mechanical protection ships first. |
 
 ---
 
