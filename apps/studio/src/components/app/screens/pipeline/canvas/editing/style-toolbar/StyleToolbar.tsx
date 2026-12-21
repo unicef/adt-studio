@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSPropert
 import { useLingui } from "@lingui/react/macro"
 import { MoreHorizontal, SlidersHorizontal } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { focusPanelToggle } from "@/components/app/screens/pipeline/shared/panelFit"
 import { useOpenHumanPanel } from "@/components/app/screens/pipeline/shared/rightPanelTab"
 import type { Viewport } from "@/components/app/screens/pipeline/shared/types"
 import { cn } from "@/lib/utils"
@@ -376,6 +377,8 @@ export function StyleToolbar({
             onAdvanced={() => {
               onShowPanel?.()
               openHuman()
+              // The button goes away with the panel open: the focus goes to the panel, as from the panel's own button.
+              focusPanelToggle("ai-hide")
             }}
             onEscape={() => {
               style.deselect()
