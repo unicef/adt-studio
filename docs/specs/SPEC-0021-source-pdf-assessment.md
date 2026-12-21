@@ -547,7 +547,8 @@ thresholds live in `packages/pipeline/src/source-assessment.ts` as one exported
 | `pdf-encrypted` | info (restricted permissions) | `none` |
 | `optional-content` (book, `params.layers`, `params.off`, `params.names`) | warning: only the default-visible configuration is rendered and extracted, so an alternate language layer is silently dropped and a print-only layer may be kept | `none` (the message lists `params.names`; choosing a layer is a follow-up, OQ9) |
 | `pdf-container` (book, `params.form`, `params.portfolio`, `params.attachments`) | critical for a portfolio or a dynamic XFA form (`/NeedsRendering true`: the pages are a "please wait" placeholder); warning for static XFA; info for attachments only | action `get-text-pdf` (re-export the book itself) |
-| `book-scale` (book), `shape-flood` (page) | warning | `none` |
+| `book-scale` (book) | warning | `none` |
+| `shape-flood` (page, `params.shapes`, `params.rasters`) | info: the page is complex (more than 1,500 vector shapes or more than 60 rasters). The rule measures complexity, not an extraction defect and not a budget overrun, so alone it does not lower readiness. A pass that ran out of its budget is reported in `summary.incomplete` whatever this finding says | `none` |
 | `needs-convert-colorspace` (book, `params.cmyk`, `params.separation`, …) | from `signals.rasters[].colorClass`; info | `none` |
 
 **Page type.** Each rollup carries `pageType`, the classification the taxonomy asks for before
@@ -702,7 +703,7 @@ It is never added to `ExtractionInputs`, so it cannot change the extraction fing
   box intersected with the op's active clip, are marked on a coverage grid over its bounds
   (§Work budget); ≥ 10 % coverage lands in `signals.occludedRasters`. Text ops carry no colour
   or alpha in the recorder (`page-stream-recorder.ts:254-270`) and are not occluders. The pass
-  has a fixed work budget; `shape-flood` only warns and bounds nothing. Three points the
+  has a fixed work budget; `shape-flood` only reports the complexity and bounds nothing. Three points the
   sentence above leaves open (decision 36):
   - **Not opaque, whatever its alpha:** a fill inside a blended group (any blend mode but
     Normal), a fill or image that shapes a soft mask or is drawn through one, and a stencil or
@@ -816,8 +817,8 @@ It is never added to `ExtractionInputs`, so it cannot change the extraction fing
 
 ### Work budget
 
-The page's op count is unbounded: `shape-flood` warns at 1,500 shapes or 60 rasters but caps
-nothing. A pass that compares rasters with ops or with each other can therefore grow as
+The page's op count is unbounded: `shape-flood` reports a page above 1,500 shapes or 60
+rasters, as information, but caps nothing. A pass that compares rasters with ops or with each other can therefore grow as
 rasters × ops. Each such pass gets a fixed budget, and an exceeded budget is reported, never
 silently read as "no findings".
 
@@ -1658,7 +1659,9 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   `CropBox ≠ MediaBox` or `TrimBox ≠ CropBox` (a bleed fixture with a TrimBox 9 pt inside the
   CropBox).
 - [ ] AC-8: `spreads-unmarked` is reported iff `spread-suggestions` is non-empty and spread
-  mode is off (cuaderno3 extracted in single-page mode).
+  mode is off. The positive example is `Uruguay_Ceibal_1930-el-viaje` extracted in single-page
+  mode (one stored suggestion); cuaderno3 is the empty comparison (no suggestion, no finding).
+  Spread mode on, and an empty suggestion list, raise no finding.
 - [x] AC-9: `image-decode-failed` counts the content-dropping sites only; a fixture with one
   corrupt image XObject yields `params.images = 1` and extraction still completes; an
   unsupported orientation increments `signals.orientationNotApplied` and raises no finding.
@@ -1735,8 +1738,10 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   value in both runs, because the wizard turns removal on by default and image-watermark
   learning then dominates an image-only book's time (same machine, three runs each
   through the API, measured from the `extract` row's `step_runs.started_at / completed_at`;
-  the CLI does not record the step's start). Spread suggestions on cuaderno3 are deep-equal
-  before and after the pixmap pass.
+  the CLI does not record the step's start). Spread suggestions on cuaderno3 (empty) and
+  on `Uruguay_Ceibal_1930-el-viaje` (non-empty) are deep-equal before and after the pixmap
+  pass; the PDF hashes, page ranges, settings, compared commits and the suggestions
+  themselves are recorded with the result.
 - [x] AC-19: `raster-tiles` is reported for a synthetic page whose figure is four abutting
   tiles (2 × 2, gaps ≤ 1 pt, equal native ppi) with all four in evidence, `warning`; two
   rasters side by side whose union is not a rectangle, and two abutting rasters with native
@@ -1777,8 +1782,10 @@ Under `apps/studio/src/components/pipeline/stages/extract/`:
   for text-layer signatures while `remove_watermarks` is off; with removal on, info with
   `params.removedText` and `params.removedImage` from a debug record that holds text signatures
   and `cleanedImageStrengths`, which `SourceFinding.parse` accepts; with removal on and nothing
-  removed, no finding), `book-scale` (300 pages / 500 Mpx) and
-  `shape-flood` (1,500 shapes / 60 rasters).
+  removed, no finding), `book-scale` (300 pages / 500 Mpx; warning) and
+  `shape-flood` (1,500 shapes / 60 rasters; info). A book whose only finding is `shape-flood`
+  stays `ready`; beside a warning the book is `degraded` and both are reported; and the
+  finding never clears `summary.incomplete` or turns partial coverage into complete.
 - [ ] AC-25: A step that completes with warnings persists them typed, except the derived
   `source-assessment` warning, which is never persisted. `GET step-status` returns them under
   `stepWarnings` for the done step, with `stepWarningSources` set to `"recorded"`. The live
