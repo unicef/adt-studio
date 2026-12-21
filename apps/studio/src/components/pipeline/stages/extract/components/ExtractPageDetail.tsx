@@ -15,6 +15,7 @@ import { AddImageDialog } from "@/components/pipeline/stages/storyboard/componen
 import { VersionPicker } from "@/components/pipeline/components/VersionPicker"
 import { usePendingChanges } from "@/components/pipeline/components/change-summary"
 import { resolveReflowableFont } from "@adt/types"
+import { scrollBehavior } from "@/lib/utils"
 import { SourcePageFindings } from "./SourcePageFindings"
 
 function ImageCard({ imageId, bookLabel, isPruned, reason, bounds, onTogglePrune, onRecrop, onSegment, segmenting, cacheBust }: { imageId: string; bookLabel: string; isPruned?: boolean; reason?: string; bounds?: { x: number; y: number; width: number; height: number }; onTogglePrune?: () => void; onRecrop?: () => void; onSegment?: () => void; segmenting?: boolean; cacheBust?: number }) {
@@ -160,6 +161,7 @@ export function ExtractPageDetail({
     regions: SegmentRegion[]
   } | null>(null)
   const [imageError, setImageError] = useState<string | null>(null)
+  const imageErrorRef = useRef<HTMLDivElement>(null)
   // Add image: the method dialog, and the page render open for a new crop.
   const [addDialogOpen, setAddDialogOpen] = useState(false)
   const [addCropSrc, setAddCropSrc] = useState<string | null>(null)
@@ -181,6 +183,12 @@ export function ExtractPageDetail({
     setAddCropSrc(null)
     setAddingImage(false)
   }, [bookLabel, pageId])
+
+  // The notice sits above the images, so an error from an action further down
+  // (Add image, Segment) could otherwise land out of view.
+  useEffect(() => {
+    if (imageError) imageErrorRef.current?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() })
+  }, [imageError])
 
   const handleRecropFromPage = useCallback(async (imageId: string) => {
     if (restoringRef.current || savingImagesRef.current) return
@@ -516,7 +524,7 @@ export function ExtractPageDetail({
 
         {/* Segment / add-image error notice */}
         {imageError && (
-          <div className="flex items-center gap-2 rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          <div ref={imageErrorRef} role="alert" className="scroll-mt-3 flex items-center gap-2 rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
             <span className="flex-1">{imageError}</span>
             <button
