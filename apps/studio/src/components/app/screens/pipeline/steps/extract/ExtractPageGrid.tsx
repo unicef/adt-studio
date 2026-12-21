@@ -1,10 +1,16 @@
+import { useMemo } from "react"
+import { Trans } from "@lingui/react/macro"
 import { ExtractPageCard } from "./ExtractPageCard"
 import { AspectPending } from "../shared/StepLoadingSkeleton"
-import { PendingPageCard } from "@/components/app/screens/pipeline/runs/LiveRunPanel"
+import { WorkingPageCard } from "../shared/oldgrid/WorkingPageCard"
+import { PdfPagePicture } from "../shared/oldgrid/PdfPagePicture"
+import type { PlannedPage } from "../shared/oldgrid/usePlannedPages"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import { isLandscapeRatio, type PageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import { cardGridStyle, FEW_CARDS, type CardSize } from "../shared/oldgrid/cardSize"
 import { useGridFlip } from "../shared/oldgrid/useGridFlip"
+
+const NONE: readonly PlannedPage[] = []
 
 /** Old grid+ for Extract: the old cards in an S / M / L grid, a "Needs a look" tag only where one is due. */
 export function ExtractPageGrid({
@@ -13,8 +19,8 @@ export function ExtractPageGrid({
   onOpen,
   aspect,
   size,
-  pendingCount = 0,
-  hex,
+  planned = NONE,
+  working = false,
   selectedId = null,
   needsLook,
 }: {
@@ -23,34 +29,41 @@ export function ExtractPageGrid({
   onOpen: (pageId: string) => void
   aspect: PageAspect
   size: CardSize
-  pendingCount?: number
-  hex?: string
+  /** Pages the run still has to read. */
+  planned?: readonly PlannedPage[]
+  /** The run reads them now (else it is queued). */
+  working?: boolean
   selectedId?: string | null
   needsLook?: ReadonlySet<string>
 }) {
   // A filter with 1–3 matches: large cards, centred, so the screen is not mostly blank.
-  const few = pendingCount === 0 && pages.length <= FEW_CARDS
+  const few = planned.length === 0 && pages.length <= FEW_CARDS
   // Filter, search and S / M / L: the cards glide to their new place (FLIP) instead of jumping.
   const flip = useGridFlip<HTMLDivElement>([pages.map((page) => page.pageId).join(","), size, few, aspect.known])
+  // Every page of the run is in its place from the start, read or not.
+  const cards = useMemo<readonly (PipelinePage | PlannedPage)[]>(() => (planned.length === 0 ? pages : [...pages, ...planned].sort((a, b) => a.pageNumber - b.pageNumber)), [pages, planned])
   if (!aspect.known) return <AspectPending />
   return (
     <div ref={flip} data-few={few || undefined} className="relative isolate" style={cardGridStyle(size, isLandscapeRatio(aspect.ratio), few ? { count: pages.length, ratio: aspect.ratio } : undefined)}>
-      {pages.map((page) => (
-        <div key={page.pageId} data-flip-key={page.pageId} className={pendingCount > 0 ? "animate-in fade-in zoom-in-95 duration-300 motion-reduce:animate-none" : undefined}>
-          <ExtractPageCard
-            label={label}
-            page={page}
-            onOpen={onOpen}
-            aspect={aspect.ratio}
-            fit={aspect.fitOf(page)}
-            needsLook={needsLook?.has(page.pageId) ?? false}
-            selected={selectedId === page.pageId}
-          />
-        </div>
-      ))}
-      {Array.from({ length: pendingCount }, (_, index) => (
-        <PendingPageCard key={`pending-${pages.length + index}`} index={pages.length + index} hex={hex ?? "#2563eb"} textPreview aspect={aspect.ratio} numbered={false} />
-      ))}
+      {cards.map((card) =>
+        "pdfPages" in card ? (
+          <WorkingPageCard key={card.pageId} title={<Trans>Page {card.pageNumber}</Trans>} work={working ? <Trans>Reading…</Trans> : <Trans>Waiting</Trans>} working={working} aspect={aspect.ratio}>
+            <PdfPagePicture label={label} pdfPages={card.pdfPages} />
+          </WorkingPageCard>
+        ) : (
+          <div key={card.pageId} data-flip-key={card.pageId}>
+            <ExtractPageCard
+              label={label}
+              page={card}
+              onOpen={onOpen}
+              aspect={aspect.ratio}
+              fit={aspect.fitOf(card)}
+              needsLook={needsLook?.has(card.pageId) ?? false}
+              selected={selectedId === card.pageId}
+            />
+          </div>
+        ),
+      )}
     </div>
   )
 }

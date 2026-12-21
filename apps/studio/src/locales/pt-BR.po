@@ -18569,6 +18569,9 @@ msgstr "Ler bem em qualquer tela importa mais do que manter o visual impresso."
 msgid "Reading,"
 msgstr "Leitura,"
 
+msgid "Reading…"
+msgstr "Lendo…"
+
 msgid "Readium Web"
 msgstr "Readium Web"
 

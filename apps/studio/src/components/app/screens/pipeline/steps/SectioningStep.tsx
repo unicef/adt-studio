@@ -8,7 +8,6 @@ import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb"
 import { useStageProblem } from "./shared/problems/useStageProblem"
 import { useRunGrid } from "@/components/app/screens/pipeline/runs/view/useRunGrid"
 import { useStatusRow } from "@/components/app/screens/pipeline/runs/view/StatusRow"
-import { progressCounts } from "@/components/app/screens/pipeline/runs/LiveRunPanel"
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import { useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { useSectioningRun } from "@/components/app/screens/pipeline/runs/useSectioningRun"
@@ -37,6 +36,7 @@ import { ExtractHeaderActions } from "./extract/ExtractHeaderActions"
 import { StageOutcomeRow } from "@/components/app/screens/pipeline/outcome/StageOutcomeRow"
 import { SectioningWaitStrip } from "./sectioning/SectioningWaitStrip"
 import { useSectioningNotes } from "./sectioning/useSectioningNotes"
+import { usePlannedPages } from "./shared/oldgrid/usePlannedPages"
 import { cardSizeStore } from "./shared/oldgrid/cardSize"
 import { OLDGRID_VIEWPORT } from "./shared/oldgrid/layout"
 import { jumpToCard } from "./shared/oldgrid/jumpToCard"
@@ -87,7 +87,8 @@ export function SectioningStep(props: StepProps) {
     [pages],
   )
 
-  const pageAspect = usePageAspect(label, pages)
+  const { planned, ratio: plannedRatio } = usePlannedPages(label, pages, extract.isActive)
+  const pageAspect = usePageAspect(label, pages, { expected: plannedRatio })
 
   const loading = useStepLoading(props, {
     isLoading: pagesQuery.isPending,
@@ -116,7 +117,6 @@ export function SectioningStep(props: StepProps) {
     ],
   })
   const notes = useSectioningNotes({ pages, sectioning, busy, onOpenPage: openPage })
-  const pendingCount = extract.isActive ? Math.max(0, (progressCounts(extract)?.total ?? 0) - pages.length) : 0
   // A run shows the grid from the press on, every page with its spinner (card 6).
   const runGrid = useRunGrid({
     active: sectioning.isActive,
@@ -386,10 +386,9 @@ export function SectioningStep(props: StepProps) {
               onOpen={(pageId) => (filter === "look" && pageView !== "today" ? scope.openFromGrid(pageId, true) : openPage(pageId))}
               aspect={pageAspect}
               size={cardSize}
-              hex={plugin.hex}
               pending={busy || runGrid}
               working={sectioning.state === "running" || (runGrid && !sectioning.isActive)}
-              pendingCount={filter === "all" && !query ? pendingCount : 0}
+              planned={filter === "all" && !query ? planned : undefined}
               selectedId={cameFrom}
               needsLook={needsLook}
               reasonOf={checks.reasonOf}

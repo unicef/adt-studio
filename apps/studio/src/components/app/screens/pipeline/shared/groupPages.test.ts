@@ -28,6 +28,11 @@ describe("groupPages", () => {
     expect(groupPages(3, 7, false)).toEqual([[3], [4], [5], [6], [7]])
   })
 
+  it("joins the spreads marked by hand, never the same page twice nor past the end", () => {
+    expect(groupPages(3, 9, false, [4, 5, 9])).toEqual([[3], [4, 5], [6], [7], [8], [9]])
+    expect(groupPages(1, 4, true, [3])).toEqual([[1], [2, 3], [4]])
+  })
+
   it("returns nothing for an empty range", () => {
     expect(groupPages(1, 0, true)).toEqual([])
     expect(groupPages(1, 0, false)).toEqual([])

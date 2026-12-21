@@ -8,19 +8,17 @@ import { Button } from "@/components/ui/button"
 import { usePages } from "@/hooks/use-pages"
 import { useBookRun } from "@/hooks/use-book-run"
 import { useSourcePdfInfo } from "@/hooks/use-source-pdf-info"
-import { useBookConfig } from "@/hooks/use-book-config"
 import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb"
-import { expectedRunRatio, usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
-import { countGroups } from "@/components/app/screens/pipeline/shared/groupPages"
+import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import { useStageActivity } from "@/components/app/screens/pipeline/runs/useRunActivity"
 import { useExtractRun } from "@/components/app/screens/pipeline/runs/useExtractRun"
-import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView, useRunViewPick } from "./shared/StepShell"
+import { StepShell, useStepEmptyView, useStepLoading, useStepLoadingView } from "./shared/StepShell"
 import { StepRail, STEP_FILL_VIEWPORT_CLASSNAME } from "./shared/ui"
 import { historyRecoveryView } from "./shared/historyRecoveryView"
 import { usePageNav } from "./shared/usePageNav"
 import { usePageParam } from "./shared/usePageParam"
 import { ExtractPageGrid } from "./extract/ExtractPageGrid"
-import { progressCounts } from "@/components/app/screens/pipeline/runs/LiveRunPanel"
+import { useRunGrid } from "@/components/app/screens/pipeline/runs/view/useRunGrid"
 import { useStatusRow } from "@/components/app/screens/pipeline/runs/view/StatusRow"
 import { StageOutcomeRow } from "@/components/app/screens/pipeline/outcome/StageOutcomeRow"
 import { ExtractHeaderActions } from "./extract/ExtractHeaderActions"
@@ -33,6 +31,7 @@ import { useStageProblem } from "./shared/problems/useStageProblem"
 import type { ProblemRetry } from "./shared/problems/FoldedProblem"
 import { largeRailThumbClass } from "./shared/rail/railThumb"
 import { ProblemNotice } from "./shared/problems/ProblemNotice"
+import { usePlannedPages } from "./shared/oldgrid/usePlannedPages"
 import { cardSizeStore } from "./shared/oldgrid/cardSize"
 import { OLDGRID_VIEWPORT } from "./shared/oldgrid/layout"
 import { jumpToCard } from "./shared/oldgrid/jumpToCard"
@@ -55,7 +54,6 @@ export function ExtractStep(props: StepProps) {
   const { label, plugin, pages } = props
   const { t } = useLingui()
   const pdf = useSourcePdfInfo(label)
-  const { data: bookConfigData } = useBookConfig(label)
   const extract = useStageActivity("extract")
   const bookRun = useBookRun()
   const extractRun = useExtractRun(label)
@@ -226,13 +224,11 @@ export function ExtractStep(props: StepProps) {
     close: closeShownPage,
   } = usePageNav({ label, slug: plugin.slug, pages: scope.list, allPages: pages, viewTransition: true })
   useNoteShownPage(`${label}/extract`, selectedPage?.pageId ?? null)
-  const config = bookConfigData?.config
-  const spread = config?.spread_mode === true
   const pdfPageCount = pdf.data?.pageCount ?? 0
-  const rangeStart = config?.start_page != null ? Number(config.start_page) : 1
-  const rangeEnd = Math.min(pdfPageCount, config?.end_page != null ? Number(config.end_page) : pdfPageCount)
-  const expectedPages = pdfPageCount > 0 ? countGroups(rangeStart, rangeEnd, spread) : 0
-  const pageAspect = usePageAspect(label, pages, { expected: extract.isActive ? expectedRunRatio(label, spread) : null })
+  // A run shows the grid from the press on: the pages still to read are cards too, with their PDF picture (card 6).
+  const runGrid = useRunGrid({ active: extract.isActive, done: extract.state === "done", hasOutput: hasPages, readAt: pagesQuery.dataUpdatedAt, readFailed: pagesQuery.isError })
+  const { planned, ratio: plannedRatio } = usePlannedPages(label, pages, runGrid)
+  const pageAspect = usePageAspect(label, pages, { expected: plannedRatio })
 
   const loading = useStepLoading(props, {
     isLoading: pagesQuery.isPending,
@@ -251,16 +247,7 @@ export function ExtractStep(props: StepProps) {
       },
     ],
   })
-  // A run shows the live landing until its first page is saved, then the grid fills in page by page.
-  const runPick = useRunViewPick("extract", extract.isActive && hasPages)
-  const phaseView =
-    ((extract.isActive && !hasPages) || runPick.held)
-      ? emptyView
-      : loading && !extract.isActive
-        ? loadingView
-        : !hasPages && !extract.isActive
-          ? emptyView
-          : null
+  const phaseView = runGrid ? null : loading ? loadingView : !hasPages ? emptyView : null
   const recovery = historyRecoveryView(props, pagesQuery.error, () => void pagesQuery.refetch())
   if (recovery) return <StepShell {...props} {...recovery} />
   if (phaseView) return <StepShell {...props} {...phaseView} />
@@ -374,7 +361,7 @@ export function ExtractStep(props: StepProps) {
       }
     >
       <OldGridScreen
-        heading={<OldGridHeading title={getStageLabelI18n("extract")} meta={t`${plural(pages.length, { one: "# page", other: "# pages" })}`} actions={<ExtractHeaderActions label={label} />} />}
+        heading={<OldGridHeading title={getStageLabelI18n("extract")} meta={t`${plural(pages.length + planned.length, { one: "# page", other: "# pages" })}`} actions={<ExtractHeaderActions label={label} />} />}
         top={
           <>
             <StageOutcomeRow
@@ -447,14 +434,10 @@ export function ExtractStep(props: StepProps) {
               onOpen={(pageId) => (filter === "look" ? scope.openFromGrid(pageId, true) : openPage(pageId))}
               aspect={pageAspect}
               size={cardSize}
-              hex={plugin.hex}
               selectedId={cameFrom}
               needsLook={lookKnown ? needsLook : rememberedLook}
-              pendingCount={
-                extract.isActive && filter === "all" && !query
-                  ? Math.max(0, (progressCounts(extract)?.total || expectedPages || pages.length) - pages.length)
-                  : 0
-              }
+              planned={filter === "all" && !query ? planned : undefined}
+              working={extract.state !== "queued"}
             />
           )
         }

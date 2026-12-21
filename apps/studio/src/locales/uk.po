@@ -18570,6 +18570,9 @@ msgstr "Зручність читання на будь-якому екрані 
 msgid "Reading,"
 msgstr "Читання —"
 
+msgid "Reading…"
+msgstr "Читання…"
+
 msgid "Readium Web"
 msgstr "Readium Web"
 

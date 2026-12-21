@@ -2,7 +2,8 @@ import { SectioningPageCard } from "./SectioningPageCard"
 import { AspectPending } from "../shared/StepLoadingSkeleton"
 import { Trans } from "@lingui/react/macro"
 import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb"
-import { PendingPageCard } from "@/components/app/screens/pipeline/runs/LiveRunPanel"
+import { PdfPagePicture } from "../shared/oldgrid/PdfPagePicture"
+import type { PlannedPage } from "../shared/oldgrid/usePlannedPages"
 import { WorkingPageCard } from "../shared/oldgrid/WorkingPageCard"
 import { usePartWords } from "./page/partWords"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
@@ -20,10 +21,9 @@ export function SectioningPageGrid({
   onOpen,
   aspect,
   size,
-  hex,
   pending = false,
   working = false,
-  pendingCount = 0,
+  planned = [],
   selectedId = null,
   needsLook,
   reasonOf,
@@ -33,12 +33,12 @@ export function SectioningPageGrid({
   onOpen: (pageId: string) => void
   aspect: PageAspect
   size: CardSize
-  hex: string
   /** Sectioning, or Extract before it, is queued or running: a page without parts is still to come. */
   pending?: boolean
   /** Sectioning itself runs (else the pages to come wait). */
   working?: boolean
-  pendingCount?: number
+  /** Pages Extract still has to read before them. */
+  planned?: readonly PlannedPage[]
   selectedId?: string | null
   needsLook?: ReadonlySet<string>
   reasonOf?: (pageId: string) => string | null
@@ -71,8 +71,10 @@ export function SectioningPageGrid({
           </div>
         ),
       )}
-      {Array.from({ length: pendingCount }, (_, index) => (
-        <PendingPageCard key={`waiting-${pages.length + index}`} index={pages.length + index} hex={hex} textPreview aspect={aspect.ratio} numbered={false} />
+      {planned.map((page) => (
+        <WorkingPageCard key={page.pageId} title={words.page(page)} work={<Trans>Waiting</Trans>} working={false} aspect={aspect.ratio}>
+          <PdfPagePicture label={label} pdfPages={page.pdfPages} />
+        </WorkingPageCard>
       ))}
     </div>
   )

@@ -1,16 +1,17 @@
 export type PageGroup = number[]
 
-export function groupPages(start: number, end: number, spread: boolean): PageGroup[] {
+/**
+ * The PDF pages (1-based) each book page is made from, as Extract groups them (`computeGroups` in @adt/pdf). `pairs`
+ * are the first pages of the spreads marked by hand; a book in spread mode pairs its pages itself and ignores them.
+ */
+export function groupPages(start: number, end: number, spread: boolean, pairs: readonly number[] = []): PageGroup[] {
   const groups: PageGroup[] = []
+  const leads = new Set(spread ? [] : pairs)
   let page = start
   while (page <= end) {
-    if (!spread || page === start || page === end) {
-      groups.push([page])
-      page += 1
-    } else {
-      groups.push([page, page + 1])
-      page += 2
-    }
+    const joined = page < end && (spread ? page !== start : leads.has(page))
+    groups.push(joined ? [page, page + 1] : [page])
+    page += joined ? 2 : 1
   }
   return groups
 }

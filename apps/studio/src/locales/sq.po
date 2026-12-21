@@ -18571,6 +18571,9 @@ msgstr "Leximi i mirë në çdo ekran ka më shumë rëndësi se pamja e shtypur
 msgid "Reading,"
 msgstr "Lexim,"
 
+msgid "Reading…"
+msgstr "Po lexohet…"
+
 msgid "Readium Web"
 msgstr "Readium Web"
 

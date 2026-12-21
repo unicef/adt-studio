@@ -7,6 +7,7 @@ const run = vi.hoisted(() => ({
   sectioning: "running" as string,
   extract: "done" as string,
   readAt: 1,
+  planned: [] as { pageId: string; pageNumber: number; pdfPages: number[] }[],
 }))
 const activity = (state: string) => ({ state, isActive: state === "running" || state === "queued", steps: [] })
 
@@ -26,7 +27,7 @@ vi.mock("@/components/app/screens/pipeline/runs/useSectioningRun", () => ({ useS
 vi.mock("@/components/app/screens/pipeline/runs/useStageRerun", () => ({ useStageRerun: () => ({}) }))
 vi.mock("@/components/app/screens/pipeline/runs/useRerunConfirm", () => ({ useRerunConfirm: () => ({ request: () => {}, canRun: true, disabledReason: null, dialogs: null }) }))
 vi.mock("@/components/app/screens/pipeline/runs/view/StatusRow", () => ({ useStatusRow: () => ({ node: null, showing: null }) }))
-vi.mock("@/components/app/screens/pipeline/runs/LiveRunPanel", () => ({ PendingPageCard: () => <div>grey card</div>, progressCounts: () => null }))
+vi.mock("../shared/oldgrid/usePlannedPages", () => ({ usePlannedPages: () => ({ planned: run.planned, ratio: null }) }))
 vi.mock("@/components/app/screens/pipeline/outcome/StageOutcomeRow", () => ({ StageOutcomeRow: () => null }))
 vi.mock("@/components/app/screens/pipeline/shared/usePageAspect", () => ({ isLandscapeRatio: () => false, isSpreadPageId: () => false, usePageAspect: () => ({ known: true, ratio: 0.75, fitOf: () => "cover" }) }))
 vi.mock("../shared/problems/useStageProblem", () => ({ useStageProblem: () => ({ problem: null }) }))
@@ -63,7 +64,7 @@ const pages = (counts: number[]) => counts.map((sectionCount, index) => ({ pageI
 const step = (counts: number[]) => <SectioningStep {...({ label: "book", plugin: { slug: "sectioning", hex: "#0891b2" }, pages: pages(counts), frame: {} } as unknown as Parameters<typeof SectioningStep>[0])} />
 const working = () => [...document.querySelectorAll("[data-working-card]")].map((card) => `${card.getAttribute("data-working-card")}: ${card.textContent}`)
 
-beforeEach(() => Object.assign(run, { sectioning: "running", extract: "done", readAt: 1 }))
+beforeEach(() => Object.assign(run, { sectioning: "running", extract: "done", readAt: 1, planned: [] }))
 afterEach(cleanup)
 
 it("goes straight to the grid: every page without parts has its picture, its number and a spinner", () => {
@@ -80,9 +81,9 @@ it("says Waiting, without a spinner, while the run is queued or Extract is still
   run.sectioning = "queued"
   const { rerender } = render(step([0]))
   expect(working()).toEqual(["waiting: Page 1Waiting"])
-  Object.assign(run, { sectioning: "idle", extract: "running" })
+  Object.assign(run, { sectioning: "idle", extract: "running", planned: [{ pageId: "pg002", pageNumber: 2, pdfPages: [2] }] })
   rerender(step([0]))
-  expect(working()).toEqual(["waiting: Page 1Waiting"])
+  expect(working()).toEqual(["waiting: Page 1Waiting", "waiting: Page 2Waiting"])
 })
 
 it.each(["error", "idle"])("goes back to the landing when the run ends as %s before its first page, and gives it the focus", async (state) => {
