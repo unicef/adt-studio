@@ -211,6 +211,17 @@ function isMissing(error: unknown): boolean {
   return ["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")
 }
 
+/** Capture probes must distinguish missing paths from unreadable paths. */
+function capturePathExists(file: string): boolean {
+  try {
+    fs.statSync(file)
+    return true
+  } catch (error) {
+    if (isMissing(error)) return false
+    throw error
+  }
+}
+
 function enoent(file: string): Error {
   return Object.assign(new Error(`ENOENT: not in the captured sources: ${file}`), { code: "ENOENT" })
 }
@@ -236,11 +247,11 @@ function diskPromptFs(overrides: Readonly<Record<string, string>>): PromptFs {
  */
 /** Capture boundaries follow canonical paths; disk engines retain their legacy reader. */
 function capturePathGuard(roots: readonly string[]) {
-  const canonicalRoots = roots.filter((root) => fs.existsSync(root)).map((root) => fs.realpathSync(root))
+  const canonicalRoots = roots.filter((root) => capturePathExists(root)).map((root) => fs.realpathSync(root))
   return (file: string): void => {
     if (!roots.some((root) => containsPath(root, file))) throw new Error(`Capture path outside roots: ${file}`)
     let existing = file
-    while (!fs.existsSync(existing)) {
+    while (!capturePathExists(existing)) {
       const parent = path.dirname(existing)
       if (parent === existing) break
       existing = parent
@@ -255,7 +266,7 @@ function capturePathGuard(roots: readonly string[]) {
     }
     if (!canonicalRoots.some((root) => containsPath(root, canonical))) {
       // A missing root is allowed; it contributes no disk sources.
-      if (!fs.existsSync(file) && roots.some((root) => !fs.existsSync(root) && containsPath(root, file))) return
+      if (!capturePathExists(file) && roots.some((root) => !capturePathExists(root) && containsPath(root, file))) return
       throw new Error(`Capture symlink outside roots: ${file}`)
     }
   }
@@ -295,8 +306,10 @@ function recordingPromptFs(overrides: Readonly<Record<string, string>>, roots: r
     },
     isOverride: (file) => Object.hasOwn(overrides, file),
     dirExists(dir) {
-      guard(dir)
-      if (!dirs.has(dir)) dirs.set(dir, fs.existsSync(dir))
+      if (!dirs.has(dir)) {
+        guard(dir)
+        dirs.set(dir, capturePathExists(dir))
+      }
       return dirs.get(dir)!
     },
     listVersions(dir) {
@@ -375,7 +388,10 @@ function sealedMap<K, V>(entries: Iterable<readonly [K, V]>): ReadonlyMap<K, V> 
 function isDirectory(file: string, entry: fs.Dirent): boolean {
   if (entry.isDirectory()) return true
   if (!entry.isSymbolicLink()) return false
-  try { return fs.statSync(file).isDirectory() } catch { return false }
+  try { return fs.statSync(file).isDirectory() } catch (error) {
+    if (isMissing(error)) return false
+    throw error
+  }
 }
 
 function isValidCurrentVersion(currentVersion: string): boolean {
@@ -458,10 +474,10 @@ function captureNamespace(roots: readonly string[], overrides: Readonly<Record<s
     active.delete(canonical)
   }
   for (const root of roots) {
-    if (!fs.existsSync(root)) continue
+    if (!capturePathExists(root)) continue
     walk(root)
     const versions = path.join(root, PROMPT_VERSIONS_DIR)
-    if (!versioned || !fs.existsSync(versions)) continue
+    if (!versioned || !capturePathExists(versions)) continue
     guard(versions)
     for (const entry of fs.readdirSync(versions, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       const versionDir = path.join(versions, entry.name)
@@ -469,12 +485,12 @@ function captureNamespace(roots: readonly string[], overrides: Readonly<Record<s
       if (!isDirectory(versionDir, entry)) continue
       const currentPath = path.join(versionDir, PROMPT_CURRENT_VERSION_FILE)
       let selected: string | undefined
-      if (fs.existsSync(currentPath)) {
+      if (capturePathExists(currentPath)) {
         const pointer = read(currentPath)
         files.set(currentPath, pointer)
         const candidate = path.join(versionDir, pointer.trim())
         if (isValidCurrentVersion(pointer.trim())) {
-          if (fs.existsSync(candidate)) selected = candidate
+          if (capturePathExists(candidate)) selected = candidate
           else absentFiles.add(candidate)
         }
       }
@@ -515,7 +531,7 @@ function captureNamespace(roots: readonly string[], overrides: Readonly<Record<s
   const probe = (candidate: string) => {
     if (!roots.some((root) => containsPath(root, candidate)) || files.has(candidate) || absentFiles.has(candidate)) return
     guard(candidate)
-    if (!fs.existsSync(candidate)) { absentFiles.add(candidate); return }
+    if (!capturePathExists(candidate)) { absentFiles.add(candidate); return }
     files.set(candidate, read(candidate))
     pending.push(candidate)
   }
@@ -571,7 +587,7 @@ function requestDependencies(
 export function captureLiquidSources(rootsInput: string | readonly string[], options: CaptureOptions = {}): CapturedLiquidSources {
   const roots = (typeof rootsInput === "string" ? [rootsInput] : [...rootsInput]).map((root) => path.resolve(root))
   const overrides = Object.fromEntries(Object.entries(options.sourceOverrides ?? {}).filter(([file]) => path.basename(file) !== PROMPT_CURRENT_VERSION_FILE).map(([file, source]) => [path.resolve(file), source]))
-  const installedOverrides = Object.freeze(Object.keys(overrides).filter((file) => fs.existsSync(file)))
+  const installedOverrides = Object.freeze(Object.keys(overrides).filter((file) => capturePathExists(file)))
   const versioned = options.versioned !== false
   const basePromptModelId = options.basePromptModelId ?? DEFAULT_BASE_PROMPT_MODEL_ID
 

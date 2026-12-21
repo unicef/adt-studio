@@ -529,3 +529,98 @@ it.each([false, true])("keeps uninstalled overrides usable by includes regardles
   expect(await captured.renderText("caller", {})).toBe(await createPromptEngine([book, shared], { sourceOverrides }).renderText("caller", {}))
   expect(await captured.renderText("caller", {})).toBe("override")
 })
+
+describe("capture path errors versus absence", () => {
+  it.each(["EACCES", "EPERM", "EIO"])("propagates %s on a version directory instead of selecting a shared shadow", code => {
+    saveVersion("main", "one", "book-selected")
+    write(path.join(shared, "main.liquid"), "shared-shadow")
+    const dir = path.join(book, ".versions", "main")
+    const stat = fs.statSync
+    const error = Object.assign(new Error(`directory failure: ${code}`), { code })
+    vi.spyOn(fs, "statSync").mockImplementation(((...args: Parameters<typeof stat>) => {
+      if (String(args[0]) === dir) throw error
+      return stat(...args)
+    }) as typeof stat)
+    const read = vi.spyOn(fs, "readFileSync")
+    expect(() => capturePromptSources([book, shared], { requests: [{ name: "main" }] })).toThrow(error)
+    expect(read).not.toHaveBeenCalledWith(path.join(shared, "main.liquid"), "utf-8")
+  })
+
+  it.each(["ENOENT", "ENOTDIR"])("allows genuine %s absence to select the shared prompt", async code => {
+    fs.mkdirSync(book, { recursive: true })
+    if (code === "ENOTDIR") write(path.join(book, ".versions"), "not a directory")
+    write(path.join(shared, "main.liquid"), "shared")
+    const dir = path.join(book, ".versions", "main")
+    expect(() => fs.statSync(dir)).toThrow(expect.objectContaining({ code }))
+    const captured = capturePromptSources([book, shared], { requests: [{ name: "main" }] })
+    expect(captured.absentDirectories).toContain(dir)
+    expect(await createPromptEngine(captured).renderText("main", {})).toBe("shared")
+  })
+
+  it.each(["root", "pointer", "selected", "finite-target"])("propagates namespace errors at the %s probe", target => {
+    saveVersion("main", "one", "book")
+    write(path.join(shared, "main.liquid"), "shared")
+    write(path.join(shared, "part.liquid"), "shared-part")
+    const dir = path.join(book, ".versions", "main")
+    const file = target === "root" ? book : path.join(dir, target === "pointer" ? ".current" : target === "selected" ? "one.liquid" : "part.liquid")
+    const stat = fs.statSync
+    const error = Object.assign(new Error("unreadable namespace candidate"), { code: "EACCES" })
+    vi.spyOn(fs, "statSync").mockImplementation(((...args: Parameters<typeof stat>) => {
+      if (String(args[0]) === file) throw error
+      return stat(...args)
+    }) as typeof stat)
+    expect(() => capturePromptSources([book, shared])).toThrow(error)
+  })
+
+  it("reuses a recorded directory observation after its first selected source read", async () => {
+    saveVersion("main", "one", "selected")
+    const dir = path.join(book, ".versions", "main")
+    const selected = path.join(dir, "one.liquid")
+    const stat = fs.statSync, read = fs.readFileSync
+    let denyDirectory = false
+    vi.spyOn(fs, "statSync").mockImplementation(((...args: Parameters<typeof stat>) => {
+      if (denyDirectory && String(args[0]) === dir) throw Object.assign(new Error("later denial"), { code: "EACCES" })
+      return stat(...args)
+    }) as typeof stat)
+    vi.spyOn(fs, "readFileSync").mockImplementation(((...args: Parameters<typeof read>) => {
+      const result = read(...args)
+      if (String(args[0]) === selected) denyDirectory = true
+      return result
+    }) as typeof read)
+    const captured = capturePromptSources([book, shared], { requests: [{ name: "main" }, { name: "main", modelId: MODEL }] })
+    expect(await createPromptEngine(captured).renderText("main", {}, { modelId: MODEL })).toBe("selected")
+  })
+})
+
+// Root can bypass POSIX permissions, and chmod does not model Windows ACLs.
+it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("propagates real permission denial instead of capturing the shared shadow", () => {
+  saveVersion("main", "one", "book-selected")
+  write(path.join(shared, "main.liquid"), "shared-shadow")
+  const versions = path.join(book, ".versions")
+  fs.chmodSync(versions, 0)
+  try {
+    expect(() => fs.statSync(path.join(versions, "main"))).toThrow(expect.objectContaining({ code: "EACCES" }))
+    expect(() => capturePromptSources([book, shared], { requests: [{ name: "main" }] })).toThrow(expect.objectContaining({ code: "EACCES" }))
+  } finally { fs.chmodSync(versions, 0o700) }
+})
+
+it("reuses an observed directory absence instead of probing it again", async () => {
+  fs.mkdirSync(book, { recursive: true })
+  const sharedFile = path.join(shared, "main.liquid")
+  write(sharedFile, "shared")
+  const dir = path.join(book, ".versions", "main")
+  const stat = fs.statSync, read = fs.readFileSync
+  let denyDirectory = false
+  vi.spyOn(fs, "statSync").mockImplementation(((...args: Parameters<typeof stat>) => {
+    if (denyDirectory && String(args[0]) === dir) throw Object.assign(new Error("later denial"), { code: "EACCES" })
+    return stat(...args)
+  }) as typeof stat)
+  vi.spyOn(fs, "readFileSync").mockImplementation(((...args: Parameters<typeof read>) => {
+    const result = read(...args)
+    if (String(args[0]) === sharedFile) denyDirectory = true
+    return result
+  }) as typeof read)
+  const captured = capturePromptSources([book, shared], { requests: [{ name: "main" }, { name: "main", modelId: MODEL }] })
+  expect(captured.absentDirectories).toContain(dir)
+  expect(await createPromptEngine(captured).renderText("main", {}, { modelId: MODEL })).toBe("shared")
+})
