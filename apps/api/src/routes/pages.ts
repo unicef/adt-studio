@@ -577,6 +577,8 @@ function addImageToPageList(storage: Storage, pageId: string, imageId: string): 
   })
 }
 
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+
 /** `addToPage` on the crop/upload routes is checked before anything is
  *  written, so a refused add leaves no image behind. */
 function assertPageImageList(safeLabel: string, booksDir: string, pageId: string): void {
@@ -3397,6 +3399,36 @@ export function createPageRoutes(
     if (addToPage) assertPageImageList(safeLabel, booksDir, pageId)
 
     const buffer = Buffer.from(await imageFile.arrayBuffer())
+    // Trust the bytes, not the declared type: only PNG and JPEG can be stored
+    // with a correct extension and have their dimensions read.
+    const isPng = buffer.length >= 8 && buffer.subarray(0, 8).equals(PNG_SIGNATURE)
+    const isJpeg = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
+    if (!isPng && !isJpeg) {
+      return c.json({ code: "IMAGE_TYPE_UNSUPPORTED", error: "IMAGE_TYPE_UNSUPPORTED: Unsupported image type: upload a PNG or JPEG" }, 400)
+    }
+    // Read the dimensions before writing anything: a signature-only PNG or JPEG
+    // would otherwise be stored with width and height 0.
+    let width = 0
+    let height = 0
+    if (isPng) {
+      if (buffer.length >= 24) {
+        width = buffer.readUInt32BE(16)
+        height = buffer.readUInt32BE(20)
+      }
+    } else {
+      // JPEG: scan for SOF0/SOF2 marker (0xFF 0xC0 / 0xFF 0xC2)
+      for (let i = 0; i < buffer.length - 9; i++) {
+        if (buffer[i] === 0xff && (buffer[i + 1] === 0xc0 || buffer[i + 1] === 0xc2)) {
+          height = buffer.readUInt16BE(i + 5)
+          width = buffer.readUInt16BE(i + 7)
+          break
+        }
+      }
+    }
+    if (width <= 0 || height <= 0) {
+      return c.json({ code: "IMAGE_DIMENSIONS_UNREADABLE", error: "IMAGE_DIMENSIONS_UNREADABLE: Invalid image: cannot read image dimensions" }, 400)
+    }
+
     const hash = crypto.createHash("sha256").update(buffer).digest("hex").slice(0, 16)
 
     const db = openBookDb(dbPath)
@@ -3413,30 +3445,12 @@ export function createPageRoutes(
       }
       const newImageId = `${pageId}_upload${maxN + 1}`
 
-      const isPng = imageFile.type === "image/png"
       const ext = isPng ? "png" : "jpg"
       const filename = `${newImageId}.${ext}`
 
       const imagesDir = path.join(bookDir, "images")
       fs.mkdirSync(imagesDir, { recursive: true })
       fs.writeFileSync(path.join(imagesDir, filename), buffer)
-
-      // Get dimensions from image header
-      let width = 0
-      let height = 0
-      if (isPng && buffer.length > 24) {
-        width = buffer.readUInt32BE(16)
-        height = buffer.readUInt32BE(20)
-      } else if (!isPng) {
-        // JPEG: scan for SOF0/SOF2 marker (0xFF 0xC0 / 0xFF 0xC2)
-        for (let i = 0; i < buffer.length - 9; i++) {
-          if (buffer[i] === 0xff && (buffer[i + 1] === 0xc0 || buffer[i + 1] === 0xc2)) {
-            height = buffer.readUInt16BE(i + 5)
-            width = buffer.readUInt16BE(i + 7)
-            break
-          }
-        }
-      }
 
       db.run(
         `INSERT INTO images (image_id, page_id, path, hash, width, height, source)

@@ -14453,6 +14453,9 @@ msgstr "the gutter"
 msgid "The ideal choice for novels, focused on a clean and continuous reading experience."
 msgstr "The ideal choice for novels, focused on a clean and continuous reading experience."
 
+msgid "The image's dimensions could not be read. Upload a valid PNG or JPEG image."
+msgstr "The image's dimensions could not be read. Upload a valid PNG or JPEG image."
+
 msgid "The import didn’t finish"
 msgstr "The import didn’t finish"
 
@@ -15194,6 +15197,9 @@ msgstr "This image is decorative. Screen readers will skip it and no caption is 
 
 msgid "This image is marked decorative — click to un-mark"
 msgstr "This image is marked decorative — click to un-mark"
+
+msgid "This image type is not supported. Upload a PNG or JPEG image."
+msgstr "This image type is not supported. Upload a PNG or JPEG image."
 
 msgid "This is a preview of the options you have selected for your book, each option affects the preview in a different way."
 msgstr "This is a preview of the options you have selected for your book, each option affects the preview in a different way."
