@@ -39,9 +39,9 @@ export function PromptNames({
       {prompts.map((prompt) => (
         <code
           key={prompt}
-          className="max-w-full break-all rounded-md bg-muted/70 px-1.5 py-0.5 font-mono text-[11.5px] leading-4 text-muted-foreground"
+          className="max-w-full break-words rounded-md bg-muted/70 px-1.5 py-0.5 font-mono text-[11.5px] leading-4 text-muted-foreground"
         >
-          <Highlight text={prompt} query={query} />
+          <Highlight text={prompt} query={query} breakAtUnderscores />
         </code>
       ))}
     </div>
