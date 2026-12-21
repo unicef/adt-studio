@@ -21,7 +21,7 @@ function descriptor(): ProviderDescriptor {
         {
           key: "apiKey",
           kind: "secret",
-          label: { en: "Key", "pt-BR": "Key", es: "Key", fr: "Key", sq: "Key" },
+          label: { en: "Key", "pt-BR": "Key", es: "Key", fr: "Key", sq: "Key", uk: "Key" },
           required: true,
           header: "X-ADT-Provider-Fake-Key",
           legacyHeaders: [],

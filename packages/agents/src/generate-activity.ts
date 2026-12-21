@@ -1,6 +1,7 @@
 import path from "node:path"
 import { randomUUID } from "node:crypto"
 import type { Storage } from "@adt/storage"
+import type { ReasoningEffort } from "@adt/types"
 import { runAgent, type AgentStepEvent } from "./runner.js"
 import { createBookTools, type BookToolCallRecord } from "./tools/book-tools.js"
 import { buildActivityGenerationSystemPrompt } from "./prompts/activity-generation.js"
@@ -31,6 +32,7 @@ export interface GenerateActivityOptions {
    */
   mode?: ActivityGenMode
   modelId: string
+  reasoningEffort?: ReasoningEffort
   /** Optional book styleguide markdown — appended to the agent's system prompt and forwarded to the renderer for the templated path. */
   styleguide?: string
   /**
@@ -180,6 +182,7 @@ export async function generateActivity(
 
   const run = await runAgent({
     modelId: opts.modelId,
+    reasoningEffort: opts.reasoningEffort,
     system: systemParts.join("\n\n"),
     prompt: userPrompt,
     tools: bookTools.tools,

@@ -1,5 +1,7 @@
+import { useEffect, useCallback, useMemo, useRef, createContext, useContext, useState } from "react"
+import { createPagePublicationRefresh } from "./page-publication-refresh"
 import { refreshRunStatus, reconcileRunPublication } from "./run-query-invalidation"
-import { useEffect, useCallback, useRef, createContext, useContext, useState } from "react"
+import { sectioningErrorMessage, needsHistoryRecovery } from "@/lib/sectioning-error"
 import { useQueryClient, useQuery } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { i18n } from "@lingui/core"
@@ -14,15 +16,26 @@ import {
   type PageDetail,
   type PendingDecision,
 } from "@/api/client"
-import { STEP_TO_STAGE, PIPELINE, getStageClearOrder, getStageRerunClearNodes, PAGE_PROGRESS_STEPS } from "@adt/types"
-import type { StageName } from "@adt/types"
+import {
+  STEP_TO_STAGE,
+  PIPELINE,
+  getStageClearOrder,
+  getStageRerunClearNodes,
+  PAGE_PROGRESS_STEPS,
+  STAGE_ORDER,
+  IMPORTED_ADT_LOCKED_STAGES,
+  StepWarning,
+} from "@adt/types"
+import type { StageName, StepWarningSource, StepWarningView } from "@adt/types"
 import { isStageComplete } from "./run-state"
 import { playCompletionSound, playErrorSound } from "@/lib/completion-sound"
 import { useAnnouncer } from "@/components/a11y/LiveRegionAnnouncer"
 import { getStageLabelI18n, getStageRunningLabelI18n } from "@/components/pipeline/pipeline-i18n"
+import { aiEditNoticeFor, type AiEditOutcomeNotice } from "@/components/pipeline/stages/storyboard/lib/ai-edit-outcome"
 import { bookTasksKey } from "./use-book-tasks"
 import { invalidateStoryboardDependents } from "./use-page-mutations"
 import { useApiKey } from "./use-api-key"
+import { useBook } from "./use-books"
 
 // ---------------------------------------------------------------------------
 // Types
@@ -46,12 +59,21 @@ export interface QueueRunOptions {
   /** When true, skip page-sectioning and only re-render from existing section data. */
   renderOnly?: boolean
   providerCredentials?: StageRunProviderCredentials
+  /** Extract re-run action offered by step-status' `extractRerun` (SPEC-0003 RAC-21). */
+  extraction?: import("@adt/types").ExtractRerunRequest
+  restorePageIds?: string[]
   /**
    * When true, navigate to the `toStage` step view after queueing. A no-op from
    * the step index (it already swaps to the view once running); a real switch
    * from the settings/overview route, so the run progression stays visible.
    */
   viewAfter?: boolean
+  /**
+   * Like `viewAfter`, but only once the server has accepted the run. For a run
+   * the server may refuse (an Extract re-run bound to the book's state), so a
+   * refusal leaves the user where they are.
+   */
+  viewAfterStart?: boolean
 }
 
 /** Shape returned by the enriched GET /books/:label/step-status endpoint. */
@@ -62,10 +84,20 @@ interface StepStatusResponse {
   error: string | null
   stepErrors?: Record<string, string> | null
   stepMessages?: Record<string, string> | null
+  /** Typed warnings of finished steps (SPEC-0021, §Step warnings). */
+  stepWarnings?: Record<string, StepWarningView[]> | null
+  /** Who recorded a done step's warnings: this app, or an older one (`legacy`). */
+  stepWarningSources?: Record<string, StepWarningSource> | null
+  /** For a "mixed" step of an assembled book: how many parts an older version completed. */
+  stepWarningLegacyParts?: Record<string, number> | null
   runStatus?: "idle" | "running" | "cancelling" | "cancelled" | "completed" | "failed"
   runRevision?: string
   publicationAgeMs?: number
   pendingDecisions?: PendingDecision[]
+  skippedPages?: string[]
+  coverage?: import("@adt/types").StoryboardCoverage
+  extractRerun?: import("@adt/types").ExtractRerunStatus
+  extractRerunDiscards?: import("@adt/types").ExtractRerunDiscards | null
 }
 
 // ---------------------------------------------------------------------------
@@ -73,8 +105,20 @@ interface StepStatusResponse {
 // ---------------------------------------------------------------------------
 
 export interface BookRunContextValue {
+  /** Book this run state belongs to (optional so partial test doubles stay valid). */
+  bookLabel?: string
   /** Retained generator content affected by a source edit; independent of run state. */
   sourceUpdateStages?: string[]
+  /** Actual saved-output coverage, independent of the last attempt. */
+  storyboardCoverage?: import("@adt/types").StoryboardCoverage
+  /** Which Extract re-run actions the book allows (SPEC-0003 RAC-24). */
+  extractRerun?: import("@adt/types").ExtractRerunStatus
+  /** What a replace would discard, while one is offered (SPEC-0003 RAC-23/24). */
+  extractRerunDiscards?: import("@adt/types").ExtractRerunDiscards | null
+  /** Read step-status from the server now and return its `extractRerun`. For a
+   *  caller that must know the book's current state before it changes
+   *  anything, not the state this screen last loaded. */
+  refreshExtractRerun(): Promise<import("@adt/types").ExtractRerunStatus | undefined>
   /** Stage state: idle / queued / running / done / error */
   stageState(stage: string): StageState
   /** Step state: idle / running / done / error */
@@ -83,6 +127,12 @@ export interface BookRunContextValue {
   stepProgress(step: string): StepProgress | undefined
   /** Per-step error message (if in error state) */
   stepError(step: string): string | undefined
+  /** Warnings a finished step left for the user to check; empty when it has none. */
+  stepWarnings(step: string): StepWarningView[]
+  /** `legacy` when a finished step was completed by an app that does not record warnings. */
+  stepWarningSource(step: string): StepWarningSource | undefined
+  /** For a done step that reads as "mixed": the number of parts an older version completed. */
+  stepLegacyParts(step: string): number | undefined
   /** Run error message */
   error: string | null
   /** Is any stage running or queued? */
@@ -100,6 +150,9 @@ export interface BookRunContextValue {
   pendingDecisions: PendingDecision[]
   /** Resolve the head pending decision. */
   resolveDecision(decisionId: string, action: "skip" | "stop", applyToAll?: boolean): void
+  skippedPageIds: ReadonlySet<string>
+  skipPages(pageIds: string[]): void
+  resumePages(pageIds: string[]): void
 }
 
 const BookRunContext = createContext<BookRunContextValue | null>(null)
@@ -124,6 +177,7 @@ const stepStatusKey = (label: string) => ["books", label, "step-status"] as cons
 export function useBookRunStatus(label: string): BookRunContextValue {
   const queryClient = useQueryClient()
   const {
+    apiKey,
     ownCredentials: storedProviderCredentials,
     anthropicKey,
     googleKey,
@@ -145,12 +199,15 @@ export function useBookRunStatus(label: string): BookRunContextValue {
   // Held in a ref so the always-on SSE effect can navigate (from a toast action)
   // without listing navigate as a dependency and re-subscribing.
   const navigateRef = useRef(navigate)
+  const { data: runBook } = useBook(label)
+  const workingSourceRef = useRef(runBook?.workingSource)
+  workingSourceRef.current = runBook?.workingSource
   navigateRef.current = navigate
 
   // Primary source of truth: enriched step-status from the server
   const { data, isPending } = useQuery<StepStatusResponse>({
     queryKey: stepStatusKey(label),
-    queryFn: () => api.getStepStatus(label),
+    queryFn: ({ signal }) => api.getStepStatus(label, signal),
     enabled: !!label,
     refetchInterval: (query) => {
       if (["running", "cancelling"].includes(query.state.data?.runStatus ?? "")) return 2000
@@ -210,14 +267,26 @@ export function useBookRunStatus(label: string): BookRunContextValue {
 
     const url = `${BASE_URL}/books/${label}/stages/status`
     const es = new EventSource(url)
+    const pagePublications = createPagePublicationRefresh(queryClient, label)
 
-    // Refetch on (re)connection to catch up on any missed events
+    // The server emits ready after registering this listener, including on an
+    // otherwise idle stream. Catch up page availability as well as run status.
     es.addEventListener("open", () => {
       void refreshRunStatus(queryClient, label, false)
+    })
+    es.addEventListener("ready", (event) => {
+      const snapshot = JSON.parse(event.data)
+      void refreshRunStatus(queryClient, label, false)
+      if (["running", "cancelling"].includes(snapshot.runStatus)) {
+        const pages = { queryKey: ["books", label, "pages"] }
+        void queryClient.cancelQueries(pages).then(() => queryClient.invalidateQueries(pages))
+      }
     })
 
     es.addEventListener("progress", (e) => {
       const d = JSON.parse(e.data)
+      if (d.error) d.error = sectioningErrorMessage(d.error, d.code)
+      if (d.message) d.message = sectioningErrorMessage(d.message, d.code)
       const pipelineStep = d.step as string
       const uiStage = (STEP_TO_STAGE as Record<string, string>)[pipelineStep]
       if (!uiStage) return
@@ -227,10 +296,11 @@ export function useBookRunStatus(label: string): BookRunContextValue {
       // Only cancel if we already have baseline data; otherwise the initial
       // fetch (on page load) would be killed and the UI would stay idle.
       if (queryClient.getQueryData(stepStatusKey(label))) {
-        queryClient.cancelQueries({ queryKey: stepStatusKey(label) })
+        queryClient.cancelQueries({ queryKey: stepStatusKey(label), exact: true })
       }
 
       if (d.type === "step-start") {
+        if (pipelineStep === "web-rendering") pagePublications.reset()
         // Fresh attempt at this step — reset its error toast/beep dedup so a new
         // failure notifies again, and clear any stale error state in the cache.
         errorCountByStepRef.current.delete(pipelineStep)
@@ -243,6 +313,9 @@ export function useBookRunStatus(label: string): BookRunContextValue {
             stages: { ...old.stages, [uiStage]: "running" },
             steps: { ...old.steps, [pipelineStep]: "running" },
             stepMessages: removeStepMessage(old.stepMessages, pipelineStep),
+            stepWarnings: removeStepWarnings(old.stepWarnings, pipelineStep),
+            stepWarningSources: removeStepWarnings(old.stepWarningSources, pipelineStep),
+            stepWarningLegacyParts: removeStepWarnings(old.stepWarningLegacyParts, pipelineStep),
             stepErrors: removeStepError(old.stepErrors, pipelineStep),
           }
         })
@@ -295,7 +368,9 @@ export function useBookRunStatus(label: string): BookRunContextValue {
         // Progressively refresh page data during storyboard steps so the UI
         // can show sections/renderings as they complete (throttled to ~2s).
         // Invalidates both the page list (sidebar) and individual page details.
-        if ((PAGE_PROGRESS_STEPS as ReadonlySet<string>).has(pipelineStep) && (totalPages ?? 0) > 0) {
+        if (pipelineStep === "web-rendering" && typeof d.publishedPageId === "string") {
+          pagePublications.request()
+        } else if ((PAGE_PROGRESS_STEPS as ReadonlySet<string>).has(pipelineStep) && (totalPages ?? 0) > 0) {
           const now = Date.now()
           if (now - lastPageInvalidateRef.current > 2000) {
             lastPageInvalidateRef.current = now
@@ -316,13 +391,14 @@ export function useBookRunStatus(label: string): BookRunContextValue {
         // The step finished — its failure toast/beep dedup no longer applies.
         errorCountByStepRef.current.delete(pipelineStep)
         // Mark step as done/skipped, recompute stage state
-        const nextStepState: StepState = d.type === "step-skip" ? "skipped" : "done"
+        const nextStepState: StepState = d.outputComplete === false ? "idle" : d.type === "step-skip" ? "skipped" : "done"
         // Only chime on the transition into done — not on every trailing
         // step event for a stage that's already complete (which would
         // re-register the same completion and beep repeatedly).
         let stageJustCompleted = false
         const completeMessage =
           typeof d.message === "string" && d.message.trim().length > 0 ? d.message : undefined
+        const completeWarnings = d.type === "step-complete" ? readEventWarnings(d.warnings) : NO_WARNINGS
         queryClient.setQueryData<StepStatusResponse>(stepStatusKey(label), (old) => {
           if (!old) return old
           const wasComplete = old.stages[uiStage] === "done"
@@ -334,6 +410,13 @@ export function useBookRunStatus(label: string): BookRunContextValue {
           const stepMessages = completeMessage
             ? { ...(old.stepMessages ?? {}), [pipelineStep]: completeMessage }
             : removeStepMessage(old.stepMessages, pipelineStep)
+          const stepWarnings = completeWarnings.length > 0
+            ? { ...(old.stepWarnings ?? {}), [pipelineStep]: completeWarnings }
+            : removeStepWarnings(old.stepWarnings, pipelineStep)
+          // A live completion is this app's own, so its warnings are recorded.
+          const stepWarningSources = d.type === "step-complete"
+            ? { ...(old.stepWarningSources ?? {}), [pipelineStep]: "recorded" as const }
+            : removeStepWarnings(old.stepWarningSources, pipelineStep)
 
           // Recompute the parent stage from its steps without assuming "error":
           // done if all steps done/skipped, else error only if a step is still
@@ -346,7 +429,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
             ? "done"
             : anyError
               ? "error"
-              : old.stages[uiStage]
+              : d.outputComplete === false ? "idle" : old.stages[uiStage]
           const stages = { ...old.stages, [uiStage]: nextStageState }
 
           // Recompute the run-level error banner from the remaining step errors.
@@ -360,6 +443,10 @@ export function useBookRunStatus(label: string): BookRunContextValue {
             steps,
             stepErrors,
             stepMessages,
+            stepWarnings,
+            stepWarningSources,
+            // A live completion or failure is this app's own: no legacy parts.
+            stepWarningLegacyParts: removeStepWarnings(old.stepWarningLegacyParts, pipelineStep),
             error,
           }
         })
@@ -386,6 +473,9 @@ export function useBookRunStatus(label: string): BookRunContextValue {
             steps: { ...old.steps, [pipelineStep]: "error" },
             stepErrors: { ...old.stepErrors, [pipelineStep]: d.error ?? i18n._(msg`Step failed`) },
             stepMessages: removeStepMessage(old.stepMessages, pipelineStep),
+            stepWarnings: removeStepWarnings(old.stepWarnings, pipelineStep),
+            stepWarningSources: removeStepWarnings(old.stepWarningSources, pipelineStep),
+            stepWarningLegacyParts: removeStepWarnings(old.stepWarningLegacyParts, pipelineStep),
             error: d.error ?? i18n._(msg`Step failed`),
           }
         })
@@ -426,6 +516,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
 
     // A queued run has started executing — full refetch to reconcile
     es.addEventListener("queue-next", () => {
+      pagePublications.reset()
       progressRef.current.clear()
       lastPageInvalidateRef.current = 0
       errorCountByStepRef.current.clear()
@@ -435,6 +526,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
 
     // Run completed — full refetch to reconcile with DB
     es.addEventListener("complete", () => {
+      pagePublications.reset()
       progressRef.current.clear()
       errorCountByStepRef.current.clear()
       runErrorNotifiedRef.current = false
@@ -447,6 +539,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
     // Cancellation finished unwinding — reset in-flight steps to idle and clear
     // the "cancelling…" state. No error toast/beep: this was deliberate.
     es.addEventListener("cancelled", () => {
+      pagePublications.reset()
       progressRef.current.clear()
       errorCountByStepRef.current.clear()
       runErrorNotifiedRef.current = false
@@ -470,6 +563,8 @@ export function useBookRunStatus(label: string): BookRunContextValue {
       })
       announceRef.current(i18n._(msg`Run cancelled`))
       toast.info(i18n._(msg`Run cancelled`))
+      // queueRun may have emptied the page list for a run that never replaced it.
+      queryClient.invalidateQueries({ queryKey: ["books", label, "pages"] })
       void refreshRunStatus(queryClient, label)
     })
 
@@ -492,9 +587,13 @@ export function useBookRunStatus(label: string): BookRunContextValue {
       // carry no `data`. Only treat events WITH data as a real run error, so a
       // network blip never toasts or beeps.
       if (me.data) {
+        pagePublications.reset()
+        // queueRun may have emptied the page list for a run that then failed,
+        // for example a queued run refused when it started.
+        queryClient.invalidateQueries({ queryKey: ["books", label, "pages"] })
         try {
           const d = JSON.parse(me.data)
-          const runError = d.error ?? i18n._(msg`Step run failed`)
+          const runError = sectioningErrorMessage(d.error, d.code) ?? i18n._(msg`Step run failed`)
           queryClient.setQueryData<StepStatusResponse>(stepStatusKey(label), (old) => {
             if (!old) return old
             return { ...old, error: runError }
@@ -554,7 +653,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
               ? { kind: eventTaskKind, pageId: eventPageId }
               : undefined
           if (completedTask?.kind === "package-adt") {
-            queryClient.invalidateQueries({ queryKey: ["books", label, "step-status"] })
+            queryClient.invalidateQueries({ queryKey: ["books", label, "step-status"], exact: true })
             queryClient.invalidateQueries({ queryKey: ["package-adt-status", label] })
             queryClient.invalidateQueries({ queryKey: ["debug", "accessibility", label] })
             queryClient.invalidateQueries({ queryKey: ["debug", "versions", label, "accessibility-assessment", "book"] })
@@ -601,13 +700,13 @@ export function useBookRunStatus(label: string): BookRunContextValue {
           }
           if (completedTask?.kind === "book-summary") {
             // Refresh the book detail so the banner shows the new summary.
-            queryClient.invalidateQueries({ queryKey: ["books", label] })
+            queryClient.invalidateQueries({ queryKey: ["books", label], exact: true })
           }
           // Always refetch tasks so we pick up the final state even if we missed start
           queryClient.invalidateQueries({ queryKey: bookTasksKey(label) })
         } else if (d.type === "task-error") {
           if (idx !== -1) {
-            tasks[idx] = { ...tasks[idx], status: "failed", error: d.error, completedAt: Date.now() }
+            tasks[idx] = { ...tasks[idx], status: "failed", error: sectioningErrorMessage(d.error), completedAt: Date.now() }
           }
         } else if (d.type === "task-progress") {
           if (idx !== -1) {
@@ -622,7 +721,7 @@ export function useBookRunStatus(label: string): BookRunContextValue {
         // The server may have changed step status before reporting the task
         // error. Refresh it even if task-start was missed and polling had
         // stopped because the cached pipeline previously looked complete.
-        queryClient.invalidateQueries({ queryKey: ["books", label, "step-status"] })
+        queryClient.invalidateQueries({ queryKey: ["books", label, "step-status"], exact: true })
         if (eventTaskKind === "re-render") {
           if (eventPageId) {
             queryClient.invalidateQueries({ queryKey: ["books", label, "pages", eventPageId] })
@@ -633,22 +732,25 @@ export function useBookRunStatus(label: string): BookRunContextValue {
       }
 
       if (d.type === "task-complete") {
-        playCompletionSound()
         const kind =
           d.kind ??
           queryClient
             .getQueryData<{ tasks: TaskInfoResponse[] }>(tasksKey)
             ?.tasks.find((t) => t.taskId === d.taskId)?.kind
-        announceRef.current(taskCompleteMessage(kind))
+        const aiEditNotice = kind === "ai-edit" ? aiEditNoticeFor(d.result) : undefined
+        if (!aiEditNotice) playCompletionSound()
+        announceRef.current(aiEditNotice ? aiEditNoticeMessage(aiEditNotice) : taskCompleteMessage(kind))
       } else if (d.type === "task-error") {
+        const taskError = sectioningErrorMessage(d.error)
         announceRef.current(
-          d.error ? i18n._(msg`Task failed: ${d.error}`) : i18n._(msg`Task failed`),
+          taskError ? i18n._(msg`Task failed: ${taskError}`) : i18n._(msg`Task failed`),
           "assertive",
         )
       }
     })
 
     return () => {
+      pagePublications.dispose()
       es.close()
     }
   }, [label, queryClient])
@@ -659,6 +761,21 @@ export function useBookRunStatus(label: string): BookRunContextValue {
   const queueRun = useCallback(
     (options: QueueRunOptions) => {
       const { fromStage, toStage, apiKey, renderOnly, viewAfter } = options
+      // The API rejects these with 409. Stopping here keeps the optimistic
+      // "queued" state and downstream cache clear from flashing before the
+      // rejection lands.
+      if (workingSourceRef.current === "imported-adt") {
+        const locked = STAGE_ORDER
+          .slice(
+            STAGE_ORDER.indexOf(fromStage as StageName),
+            STAGE_ORDER.indexOf(toStage as StageName) + 1,
+          )
+          .filter((stage) => IMPORTED_ADT_LOCKED_STAGES.has(stage))
+        if (locked.length > 0) {
+          toast.error(i18n._(msg`${getStageLabelI18n(locked[0])} cannot be regenerated while imported HTML is this project's source.`))
+          return
+        }
+      }
       const providerCredentials: StageRunProviderCredentials = {
         ...options.providerCredentials,
         values: storedProviderCredentials,
@@ -670,8 +787,13 @@ export function useBookRunStatus(label: string): BookRunContextValue {
         geminiApiKey: geminiKey || undefined,
       }
 
+      // A resume (SPEC-0003 RAC-21) clears nothing on the server: it runs only
+      // the Extract steps that are not done or skipped, on the existing pages.
+      // A retry or replace (RAC-22/23) extracts again, like a first extraction.
+      const resume = fromStage === "extract" && toStage === "extract" && options.extraction?.action === "resume"
+
       // Optimistically mark target stage(s) as queued and clear downstream
-      const stagesToClear = new Set(getStageClearOrder(fromStage as StageName))
+      const stagesToClear = new Set<StageName>(resume ? ["extract"] : options.restorePageIds ? STAGE_ORDER.slice(STAGE_ORDER.indexOf(fromStage as StageName), STAGE_ORDER.indexOf(toStage as StageName) + 1) : getStageClearOrder(fromStage as StageName))
       queryClient.setQueryData<StepStatusResponse>(stepStatusKey(label), (old) => {
         // Seed a base when the initial step-status fetch hasn't resolved yet
         // (e.g. a run kicked off right after landing on the book). Bailing out
@@ -681,6 +803,10 @@ export function useBookRunStatus(label: string): BookRunContextValue {
         const stages = { ...base.stages }
         const steps = { ...base.steps }
         const stepMessages = base.stepMessages ? { ...base.stepMessages } : null
+        // A step that is reset has no completion, so it has no warnings either.
+        const stepWarnings = base.stepWarnings ? { ...base.stepWarnings } : null
+        const stepWarningSources = base.stepWarningSources ? { ...base.stepWarningSources } : null
+        const stepWarningLegacyParts = base.stepWarningLegacyParts ? { ...base.stepWarningLegacyParts } : null
 
         for (const stage of stagesToClear) {
           const stageDef = PIPELINE.find((s) => s.name === stage)
@@ -688,8 +814,12 @@ export function useBookRunStatus(label: string): BookRunContextValue {
             for (const step of stageDef.steps) {
               // Render-only: preserve page-sectioning step state
               if (renderOnly && step.name === "page-sectioning") continue
+              if (resume && (steps[step.name] === "done" || steps[step.name] === "skipped")) continue
               steps[step.name] = "idle"
               delete stepMessages?.[step.name]
+              delete stepWarnings?.[step.name]
+              delete stepWarningSources?.[step.name]
+              delete stepWarningLegacyParts?.[step.name]
             }
           }
           stages[stage] = "idle"
@@ -703,16 +833,20 @@ export function useBookRunStatus(label: string): BookRunContextValue {
           stages,
           steps,
           stepMessages: stepMessages && Object.keys(stepMessages).length > 0 ? stepMessages : null,
+          stepWarnings: stepWarnings && Object.keys(stepWarnings).length > 0 ? stepWarnings : null,
+          stepWarningSources: stepWarningSources && Object.keys(stepWarningSources).length > 0 ? stepWarningSources : null,
+          stepWarningLegacyParts: stepWarningLegacyParts && Object.keys(stepWarningLegacyParts).length > 0 ? stepWarningLegacyParts : null,
           error: null,
+          skippedPages: base.skippedPages,
         }
       })
 
       // Only clear data that the server actually removes. Invalidating an
       // attempt must not blank retained rendering or protected source drafts.
-      const clearedNodes = new Set(getStageRerunClearNodes(fromStage as StageName, toStage as StageName))
-      const clearsPages = fromStage === "extract"
-      const clearsRendering = clearsPages || clearedNodes.has("web-rendering")
-      const clearsSectioning = clearsPages || clearedNodes.has("page-sectioning")
+      const clearedNodes = new Set(resume ? [] : getStageRerunClearNodes(fromStage as StageName, toStage as StageName))
+      const clearsPages = fromStage === "extract" && !resume
+      const clearsRendering = !options.restorePageIds && (clearsPages || clearedNodes.has("web-rendering"))
+      const clearsSectioning = !options.restorePageIds && (clearsPages || clearedNodes.has("page-sectioning"))
       if (clearsPages) {
         // Extract drops and rebuilds every page — empty the list so the extract
         // view shows its from-scratch run card while pages re-extract.
@@ -767,11 +901,16 @@ export function useBookRunStatus(label: string): BookRunContextValue {
         navigate({ to: "/books/$label/$step", params: { label, step: toStage } })
       }
 
+      // The server may accept the run after the user has gone elsewhere: the
+      // view follows the run only from the page it was started on.
+      const startedOn = window.location.pathname
+
       // Chain the API call so they arrive in click order
       runChainRef.current = runChainRef.current.then(async () => {
         try {
           // The Studio always opts into interactive page-error handling.
-          await api.runStages(label, apiKey, { fromStage, toStage, renderOnly, pageErrorPolicy: "ask", replaceManual: options.replaceManual, protectedReplacements: options.protectedReplacements }, providerCredentials)
+          await api.runStages(label, apiKey, { fromStage, toStage, renderOnly, pageErrorPolicy: "ask", replaceManual: options.replaceManual, protectedReplacements: options.protectedReplacements, extraction: options.extraction, restorePageIds: options.restorePageIds }, providerCredentials)
+          if (options.viewAfterStart && window.location.pathname === startedOn) navigate({ to: "/books/$label/$step", params: { label, step: toStage } })
         } catch (error) {
           // The server refused to start (e.g. a model in the run's range has no
           // credential). Nothing ran, so say why instead of silently snapping
@@ -782,7 +921,18 @@ export function useBookRunStatus(label: string): BookRunContextValue {
             detail
               ? i18n._(msg`Could not start ${getStageLabelI18n(fromStage)}: ${detail}`)
               : i18n._(msg`Could not start ${getStageLabelI18n(fromStage)}.`),
-            { id: `run-start:${label}:${fromStage}`, duration: 12_000 },
+            {
+              id: `run-start:${label}:${fromStage}`,
+              duration: 12_000,
+              // Damaged history blocks the run until it is recovered; take the
+              // user straight to the book's History recovery settings.
+              action: needsHistoryRecovery(detail)
+                ? {
+                    label: i18n._(msg`Inspect history`),
+                    onClick: () => navigate({ to: "/books/$label/$step/settings", params: { label, step: "book" }, search: { tab: "history" } }),
+                  }
+                : undefined,
+            },
           )
           announceRef.current(i18n._(msg`${getStageLabelI18n(fromStage)} did not start`), "assertive")
           // The optimistic wipe above emptied the page caches for a run that
@@ -823,16 +973,43 @@ export function useBookRunStatus(label: string): BookRunContextValue {
       if (progress) return progress
       if (data?.steps?.[step] !== "running") return undefined
       const message = data?.stepMessages?.[step]
-      return message ? { message } : undefined
+      return message ? { message: sectioningErrorMessage(message) } : undefined
     },
     [data?.stepMessages, data?.steps, progressTick]
   )
 
   const stepErrorAccessor = useCallback(
     (step: string): string | undefined => {
-      return data?.stepErrors?.[step]
+      return sectioningErrorMessage(data?.stepErrors?.[step])
     },
     [data]
+  )
+
+  /** The warnings a finished step left (e.g. pages an optional pass could
+   *  not process). Studio translates them; a finished step's free-text
+   *  message is never shown. Only for steps that are done. */
+  const stepWarningsAccessor = useCallback(
+    (step: string): StepWarningView[] => {
+      if (data?.steps?.[step] !== "done") return NO_WARNINGS
+      return data?.stepWarnings?.[step] ?? NO_WARNINGS
+    },
+    [data?.stepWarnings, data?.steps]
+  )
+
+  const stepWarningSourceAccessor = useCallback(
+    (step: string): StepWarningSource | undefined => {
+      if (data?.steps?.[step] !== "done") return undefined
+      return data?.stepWarningSources?.[step]
+    },
+    [data?.stepWarningSources, data?.steps]
+  )
+
+  const stepLegacyPartsAccessor = useCallback(
+    (step: string): number | undefined => {
+      if (data?.steps?.[step] !== "done") return undefined
+      return data?.stepWarningLegacyParts?.[step]
+    },
+    [data?.stepWarningLegacyParts, data?.steps]
   )
 
   const isRunning = data?.runStatus === "running" || data?.runStatus === "cancelling" || Object.values(data?.stages ?? {}).some(
@@ -863,6 +1040,46 @@ export function useBookRunStatus(label: string): BookRunContextValue {
     },
     [label, queryClient]
   )
+
+  const skipPages = useCallback(
+    (pageIds: string[]) => {
+      if (pageIds.length === 0) return
+      const skipping = new Set(pageIds)
+      setPendingDecisions((prev) => prev.filter((p) => !skipping.has(p.pageId)))
+      queryClient.setQueryData<StepStatusResponse>(stepStatusKey(label), (old) =>
+        old ? { ...old, skippedPages: [...new Set([...(old.skippedPages ?? []), ...pageIds])] } : old
+      )
+      void api.skipPages(label, pageIds).catch(() => {
+        queryClient.invalidateQueries({ queryKey: stepStatusKey(label) })
+      })
+    },
+    [label, queryClient]
+  )
+
+  const resumePages = useCallback(
+    (pageIds: string[]) => {
+      if (pageIds.length === 0) return
+      const resuming = new Set(pageIds)
+      queryClient.setQueryData<StepStatusResponse>(stepStatusKey(label), (old) =>
+        old ? { ...old, skippedPages: (old.skippedPages ?? []).filter((id) => !resuming.has(id)) } : old
+      )
+      void api.resumePages(label, pageIds).then(
+        (restore) => {
+          if (restore.restored?.length && restore.fromStage && restore.toStage) {
+            queueRun({ fromStage: restore.fromStage, toStage: restore.toStage, apiKey, restorePageIds: restore.restored })
+          }
+        },
+        (error) => {
+          queryClient.invalidateQueries({ queryKey: stepStatusKey(label) })
+          toast.error(error instanceof Error && error.message ? error.message : i18n._(msg`Could not retry the page.`))
+        },
+      )
+    },
+    [label, queryClient, queueRun, apiKey]
+  )
+
+  const polledSkippedPages = data?.skippedPages
+  const skippedPageIds = useMemo(() => new Set(polledSkippedPages ?? []), [polledSkippedPages])
 
   // Reconcile "cancelling…" across refresh/reconnect from the polled runStatus.
   // Force true when the server says "cancelling"; clear only on a terminal state.
@@ -899,11 +1116,25 @@ export function useBookRunStatus(label: string): BookRunContextValue {
 
   return {
     sourceUpdateStages: data?.sourceUpdateStages ?? [],
+    storyboardCoverage: data?.coverage,
+    extractRerun: data?.extractRerun,
+    extractRerunDiscards: data?.extractRerunDiscards,
+    refreshExtractRerun: async () => {
+      // Read outside the shared status query: any status refresh cancels a read
+      // of that query, and a cancelled read answers with the cached status.
+      const fresh = await api.getStepStatus(label)
+      void queryClient.invalidateQueries({ queryKey: stepStatusKey(label), exact: true })
+      return fresh.extractRerun
+    },
+    bookLabel: label,
     stageState,
     stepState: stepStateAccessor,
     stepProgress: stepProgressAccessor,
     stepError: stepErrorAccessor,
-    error: data?.error ?? null,
+    stepWarnings: stepWarningsAccessor,
+    stepWarningSource: stepWarningSourceAccessor,
+    stepLegacyParts: stepLegacyPartsAccessor,
+    error: sectioningErrorMessage(data?.error ?? undefined) ?? null,
     isRunning,
     isCancelling,
     isStatusLoading: isPending,
@@ -911,6 +1142,9 @@ export function useBookRunStatus(label: string): BookRunContextValue {
     cancelRun,
     pendingDecisions,
     resolveDecision,
+    skippedPageIds,
+    skipPages,
+    resumePages,
   }
 }
 
@@ -926,7 +1160,7 @@ function taskCompleteMessage(kind: string | undefined): string {
     case "image-generate":
       return i18n._(msg`Image generated`)
     case "ai-edit":
-      return i18n._(msg`Image edit complete`)
+      return i18n._(msg`AI edit complete`)
     case "re-render":
       return i18n._(msg`Page re-rendered`)
     case "transcribe-timestamps":
@@ -936,6 +1170,12 @@ function taskCompleteMessage(kind: string | undefined): string {
   }
 }
 
+function aiEditNoticeMessage(notice: AiEditOutcomeNotice): string {
+  return notice.kind === "unsupported"
+    ? i18n._(msg`AI editing can't do this`)
+    : i18n._(msg`This AI edit may not have been fully applied`)
+}
+
 
 function removeStepMessage(
   messages: Record<string, string> | null | undefined,
@@ -943,6 +1183,33 @@ function removeStepMessage(
 ): Record<string, string> | null {
   if (!messages?.[step]) return messages ?? null
   const next = { ...messages }
+  delete next[step]
+  return Object.keys(next).length > 0 ? next : null
+}
+
+/** Stable empty list, so accessors do not hand out a new array per render. */
+const NO_WARNINGS: StepWarningView[] = []
+
+/** A live event's warnings, parsed one by one like storage does: elements this
+ *  app cannot parse are counted into one `unrecognized`, never dropped. */
+function readEventWarnings(raw: unknown): StepWarningView[] {
+  if (!Array.isArray(raw) || raw.length === 0) return NO_WARNINGS
+  const known: StepWarningView[] = []
+  let unrecognized = 0
+  for (const item of raw) {
+    const warning = StepWarning.safeParse(item)
+    if (warning.success) known.push(warning.data)
+    else unrecognized++
+  }
+  return unrecognized > 0 ? [...known, { kind: "unrecognized", count: unrecognized }] : known
+}
+
+function removeStepWarnings<T>(
+  warnings: Record<string, T> | null | undefined,
+  step: string,
+): Record<string, T> | null {
+  if (!warnings?.[step]) return warnings ?? null
+  const next = { ...warnings }
   delete next[step]
   return Object.keys(next).length > 0 ? next : null
 }

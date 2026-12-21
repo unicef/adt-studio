@@ -12,7 +12,7 @@ import {
   audioMimeType,
 } from "../shared/openai-rest/speech.js"
 import { LABEL_API_KEY } from "../shared/i18n.js"
-import { GOOGLE_PROVIDER_ID } from "../google/index.js"
+import { GOOGLE_API_KEY_PATTERN, GOOGLE_API_KEY_PLACEHOLDER, GOOGLE_PROVIDER_ID } from "../google/index.js"
 import { listGoogleTtsModels } from "../google/discovery.js"
 
 export const GEMINI_PROVIDER_ID = "gemini"
@@ -43,6 +43,8 @@ export const geminiManifest: ProviderManifest = {
       legacyHeaders: [],
       storageKey: "adt-studio-gemini-key",
       legacyStorageKeys: [],
+      placeholder: GOOGLE_API_KEY_PLACEHOLDER,
+      pattern: GOOGLE_API_KEY_PATTERN,
       // The same Google AI Studio key as the text/image provider. Falls back
       // to it wherever credentials are read, so the key is entered once; a
       // key saved for this provider still wins.
@@ -67,6 +69,7 @@ export const geminiManifest: ProviderManifest = {
     es: "Modelos nativos de voz de Gemini. Solo salida wav/pcm; el límite documentado de solicitudes es solo un punto de partida, así que el limitador se autoajusta.",
     fr: "Modèles vocaux natifs de Gemini. Sortie wav/pcm uniquement ; le plafond de requêtes documenté n'est qu'un point de départ, le limiteur s'auto-ajuste.",
     sq: "Modele native të të folurit të Gemini. Vetëm dalje wav/pcm; kufiri i dokumentuar i kërkesave është vetëm një pikënisje, ndaj kufizuesi vetë-rregullohet.",
+    uk: "Власні мовленнєві моделі Gemini. Аудіо лише у форматі wav/pcm; задокументована межа кількості запитів — лише відправна точка, тому обмежувач частоти запитів підлаштовується сам.",
   },
   docsUrl: "https://ai.google.dev/gemini-api/docs/speech-generation",
 }

@@ -233,6 +233,9 @@ export const LLM_MODEL_GROUPS: ModelGroup[] = [
   {
     provider: "openai",
     models: [
+      "gpt-6-luna",
+      "gpt-6.1-terra",
+      "gpt-6.1-sol",
       "gpt-5.6-sol",
       "gpt-5.5",
       "gpt-5.4",
@@ -297,6 +300,7 @@ export const IMAGE_MODEL_GROUPS: ModelGroup[] = [
   {
     provider: "openai",
     models: [
+      "gpt-image-2.6-flare",
       "gpt-image-2",
       "gpt-image-1.5",
       "dall-e-3",

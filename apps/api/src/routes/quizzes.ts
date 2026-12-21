@@ -223,7 +223,7 @@ export function createQuizRoutes(
       for (const pageId of orderedPageIds) {
         const renderingRow = storage.getLatestNodeData("web-rendering", pageId)
         const sectioning = getRenderSectioning(storage, pageId)
-        if (!renderingRow || !sectioning) continue
+        if (renderingRow?.data == null || !sectioning) continue
         batch.push({
           pageId,
           rendering: renderingRow.data as WebRenderingOutput,
@@ -244,6 +244,7 @@ export function createQuizRoutes(
       const llmModel = createLLMModel({
         signal: c.req.raw.signal,
         modelId: quizConfig.modelId,
+        reasoningEffort: appConfig.quiz_generation?.reasoning_effort ?? appConfig.default_reasoning_effort,
         cacheDir,
         promptEngine,
         onLog: (entry) => storage.appendLlmLog(entry),

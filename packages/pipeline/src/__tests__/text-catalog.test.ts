@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 import type { Storage, PageData } from "@adt/storage"
-import { buildTextCatalog } from "../text-catalog.js"
+import {
+  buildTextCatalog,
+  extractTextCatalogEntriesFromHtml,
+  exportedActivityCatalogIds,
+} from "../text-catalog.js"
+import { collectElementAudioTextIds } from "../element-audio-ids.js"
 
 function createMockStorage(
   nodeData: Record<string, Record<string, unknown>>,
@@ -81,6 +86,30 @@ describe("buildTextCatalog", () => {
       { id: "pg001_gp001_tx001", text: "Hello world" },
       { id: "pg001_gp001_tx002", text: "Second paragraph" },
       { id: "pg002_gp001_tx001", text: "Page two text" },
+    ])
+  })
+
+  it("keeps imported MathML so the packaged reader still renders formulas", async () => {
+    const formula = "<math><mrow><msup><mi>a</mi><mn>2</mn></msup><mo>&lt;</mo><mn>1</mn></mrow></math>"
+    const storage = createMockStorage({
+      "web-rendering": {
+        pg001: {
+          sections: [{
+            sectionIndex: 0,
+            sectionType: "text",
+            reasoning: "",
+            html: `<section><p data-id="pg001_n001">Se ${formula}, então</p><p data-id="pg001_n002">\\frac{1}{2}</p></section>`,
+          }],
+        },
+      },
+    })
+
+    const result = await buildTextCatalog(storage, [{ pageId: "pg001", pageNumber: 1, text: "" }])
+
+    expect(result.entries.map(({ id, text }) => ({ id, text }))).toEqual([
+      { id: "pg001_n001", text: `Se ${formula}, então` },
+      // Studio-rendered pages carry LaTeX text, which stays as it was.
+      { id: "pg001_n002", text: "\\frac{1}{2}" },
     ])
   })
 
@@ -675,5 +704,461 @@ describe("buildTextCatalog", () => {
 
     expect(result.entries.map(({ locations: _locations, ...entry }) => entry)).toContainEqual({ id: "pg001_section_0_ans_item-1", text: "alpha" })
     expect(result.entries.map(({ locations: _locations, ...entry }) => entry)).toContainEqual({ id: "pg001_section_1_ans_item-1", text: "beta" })
+  })
+})
+
+describe("extractTextCatalogEntriesFromHtml", () => {
+  it("recovers leaf text and image alternative text from edited pages", () => {
+    expect(extractTextCatalogEntriesFromHtml(`
+      <main data-id="wrapper">
+        <p data-id="pg001_n001">Edited <strong>book text</strong></p>
+        <img data-id="pg001_im001" alt="An edited image description">
+        <script data-id="script-entry">doNotNarrate()</script>
+      </main>
+    `)).toEqual([
+      { id: "pg001_n001", text: "Edited book text" },
+      { id: "pg001_im001", text: "An edited image description" },
+    ])
+  })
+
+  it("recovers exported math in the same MathML form texts.json carries", () => {
+    // Export converts catalog LaTeX to MathML in both the page and texts.json;
+    // flattening it to text content ("35=35") would make every formula look edited.
+    const formula = '<math><mrow><mfrac><mn>3</mn><msqrt><mn>5</mn></msqrt></mfrac><mo>&lt;</mo>'
+      + '<mtext>\u00a0</mtext><mspace width="0pt" height="0.5em"></mspace><mi>x</mi></mrow></math>'
+    expect(extractTextCatalogEntriesFromHtml(`
+      <p data-id="pg001_n001">${formula}</p>
+      <p data-id="pg001_n002">(UFV-MG)  A expressão ${formula}, é &amp; mais</p>
+      <p data-id="pg001_n003">Plain\u00a0 text</p>
+    `)).toEqual([
+      { id: "pg001_n001", text: formula },
+      { id: "pg001_n002", text: `(UFV-MG) A expressão ${formula}, é & mais` },
+      { id: "pg001_n003", text: "Plain text" },
+    ])
+  })
+
+  it("recovers one entry for the desktop and mobile copies of a responsive element", () => {
+    // Studio's own exports repeat a data-id across responsive layouts.
+    const html = `
+      <div id="content">
+        <div class="hidden md:block">
+          <p data-id="pg001_n001">Shared text</p>
+          <p data-id="activity_gen_q">Question</p>
+        </div>
+        <div class="md:hidden">
+          <p data-id="pg001_n001">Shared text</p>
+          <p data-id="activity_gen_q">Question</p>
+        </div>
+        <p data-id="activity_gen_a">Answer</p>
+      </div>
+    `
+    expect(extractTextCatalogEntriesFromHtml(html, "pg001")).toEqual([
+      { id: "pg001_n001", text: "Shared text" },
+      { id: "pg001_ac001", text: "Question" },
+      { id: "pg001_ac002", text: "Answer" },
+    ])
+    expect([...exportedActivityCatalogIds(html, "pg001")]).toEqual([
+      ["activity_gen_q", "pg001_ac001"],
+      ["activity_gen_a", "pg001_ac002"],
+    ])
+  })
+
+  it("uses the exported content root and rewrites generated activity ids", () => {
+    expect(extractTextCatalogEntriesFromHtml(`
+      <h1 data-id="runtime-title">Runtime chrome</h1>
+      <div id="content">
+        <p data-id="activity_gen_question">Question</p>
+        <p data-id="activity_gen_answer">Answer</p>
+      </div>
+    `, "pg003")).toEqual([
+      { id: "pg003_ac001", text: "Question" },
+      { id: "pg003_ac002", text: "Answer" },
+    ])
+  })
+})
+
+describe("buildTextCatalog — element-audio (SPEC-0014)", () => {
+  const page = pages[0]
+
+  const renderingFixture = (pageId = "pg001", nodeId = "pg001_im001") => ({
+    "web-rendering": {
+      [pageId]: {
+        sections: [{
+          sectionIndex: 0,
+          sectionType: "images_only",
+          reasoning: "",
+          html: `<section><img data-id="${nodeId}" src="placeholder" alt="Mago" /></section>`,
+        }],
+      },
+    },
+  })
+
+  const artifactFixture = (entries: Array<{ nodeId: string; text: string }>, pageId = "pg001") => ({
+    "element-audio": {
+      [pageId]: { entries, generatedAt: "2026-11-16T00:00:00.000Z" },
+    },
+  })
+
+  it("AC-2: emits the synthetic ${nodeId}_audio entry from the artifact", async () => {
+    const storage = createMockStorage({
+      ...renderingFixture(),
+      ...artifactFixture([{ nodeId: "pg001_im001", text: "Mago" }]),
+    })
+
+    const result = await buildTextCatalog(storage, [page])
+
+    expect(result.entries).toContainEqual({
+      id: "pg001_im001_audio",
+      text: "Mago",
+      locations: [{ pageId: "pg001", sectionId: "pg001_fixture_0", role: "element-audio" }],
+    })
+  })
+
+  it("AC-19: the synthetic entry carries pageId, sectionId and role element-audio", async () => {
+    const storage = createMockStorage({
+      ...renderingFixture(),
+      ...artifactFixture([{ nodeId: "pg001_im001", text: "Mago" }]),
+    })
+
+    const entry = (await buildTextCatalog(storage, [page])).entries.find((item) => item.id === "pg001_im001_audio")
+    expect(entry?.locations).toEqual([{ pageId: "pg001", sectionId: "pg001_fixture_0", role: "element-audio" }])
+  })
+
+  it("AC-24: a non-image artifact row is neither catalogued nor classified as authored", async () => {
+    const storage = createMockStorage({
+      "web-rendering": {
+        pg001: {
+          sections: [{
+            sectionIndex: 0,
+            sectionType: "content",
+            reasoning: "",
+            html: '<section><p data-id="pg001_t001">Body</p></section>',
+          }],
+        },
+      },
+      ...artifactFixture([{ nodeId: "pg001_t001", text: "Mago" }]),
+    })
+
+    const result = await buildTextCatalog(storage, [page])
+
+    expect(result.entries.find((entry) => entry.id === "pg001_t001_audio")).toBeUndefined()
+    expect(collectElementAudioTextIds(storage).has("pg001_t001_audio")).toBe(false)
+  })
+
+  it("AC-24: a cleared script is neither catalogued nor classified as authored", async () => {
+    const storage = createMockStorage({
+      ...renderingFixture(),
+      ...artifactFixture([{ nodeId: "pg001_im001", text: "   " }]),
+    })
+
+    const result = await buildTextCatalog(storage, [page])
+
+    expect(result.entries.find((entry) => entry.id === "pg001_im001_audio")).toBeUndefined()
+    expect(collectElementAudioTextIds(storage).has("pg001_im001_audio")).toBe(false)
+  })
+
+  it("AC-6: rebuilds re-emit the entry from the artifact", async () => {
+    const storage = createMockStorage({
+      ...renderingFixture(),
+      ...artifactFixture([{ nodeId: "pg001_im001", text: "Mago" }]),
+    })
+
+    const first = await buildTextCatalog(storage, [page])
+    const second = await buildTextCatalog(storage, [page])
+
+    expect(second.entries).toEqual(first.entries)
+    expect(second.entries).toContainEqual(expect.objectContaining({ id: "pg001_im001_audio", text: "Mago" }))
+  })
+
+  it("AC-8/AC-23: does not synthesise the script when the page has no web-rendering (artifact kept)", async () => {
+    const storage = createMockStorage(artifactFixture([{ nodeId: "pg001_im001", text: "Mago" }]))
+
+    const result = await buildTextCatalog(storage, [page])
+
+    expect(result.entries).toEqual([])
+    expect(storage.getLatestNodeData("element-audio", "pg001")?.data).toMatchObject({
+      entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+    })
+  })
+
+  it("AC-23: does not synthesise the script when the rendering is malformed (artifact kept)", async () => {
+    const storage = createMockStorage({
+      "web-rendering": { pg001: { sections: "not-an-array" } },
+      ...artifactFixture([{ nodeId: "pg001_im001", text: "Mago" }]),
+    }, false)
+
+    const result = await buildTextCatalog(storage, [page])
+
+    expect(result.entries).toEqual([])
+    expect(storage.getLatestNodeData("element-audio", "pg001")?.data).toMatchObject({
+      entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+    })
+  })
+
+  it("AC-6: skips whitespace-only scripts", async () => {
+    const storage = createMockStorage({
+      "web-rendering": {
+        pg001: {
+          sections: [{
+            sectionIndex: 0,
+            sectionType: "images_only",
+            reasoning: "",
+            html: '<section><img data-id="pg001_im001" src="placeholder" alt="Mago" /><img data-id="pg001_im002" src="placeholder" alt="Dragón" /></section>',
+          }],
+        },
+      },
+      ...artifactFixture([
+        { nodeId: "pg001_im001", text: "   " },
+        { nodeId: "pg001_im002", text: "Mago" },
+      ]),
+    })
+
+    const result = await buildTextCatalog(storage, [page])
+
+    expect(result.entries.some((entry) => entry.id === "pg001_im001_audio")).toBe(false)
+    expect(result.entries).toContainEqual(expect.objectContaining({ id: "pg001_im002_audio", text: "Mago" }))
+  })
+
+  it("AC-6: a corrupt artifact does not break the catalog", async () => {
+    const storage = createMockStorage({
+      "web-rendering": {
+        pg001: {
+          sections: [{
+            sectionIndex: 0,
+            sectionType: "text",
+            reasoning: "",
+            html: '<section><p data-id="pg001_t001">Hello</p><img data-id="pg001_im001" src="placeholder" alt="Mago" /></section>',
+          }],
+        },
+      },
+      "element-audio": { pg001: { entries: "not-an-array", generatedAt: "t" } },
+    })
+
+    const result = await buildTextCatalog(storage, [page])
+
+    expect(result.entries.some((entry) => entry.id.endsWith("_audio"))).toBe(false)
+    expect(result.entries).toContainEqual(expect.objectContaining({ id: "pg001_t001", text: "Hello" }))
+  })
+
+  it("AC-23: an orphan nodeId is not synthesised (artifact kept)", async () => {
+    const storage = createMockStorage({
+      ...renderingFixture(),
+      ...artifactFixture([{ nodeId: "pg999_im999", text: "Orphan" }]),
+    })
+
+    const result = await buildTextCatalog(storage, [page])
+
+    expect(result.entries.some((entry) => entry.id === "pg999_im999_audio")).toBe(false)
+    expect(storage.getLatestNodeData("element-audio", "pg001")?.data).toMatchObject({
+      entries: [{ nodeId: "pg999_im999", text: "Orphan" }],
+    })
+  })
+
+  it("AC-24: a legacy non-image entry stays in the artifact but is not synthesised", async () => {
+    const storage = createMockStorage({
+      "web-rendering": {
+        pg001: {
+          sections: [
+            {
+              sectionIndex: 0,
+              sectionType: "images_only",
+              reasoning: "",
+              html: '<section><p data-id="pg001_t001">Hola</p><img data-id="pg001_im001" alt="" /></section>',
+            },
+          ],
+        },
+      },
+      ...artifactFixture([{ nodeId: "pg001_t001", text: "Hola" }]),
+    })
+
+    const result = await buildTextCatalog(storage, [page])
+
+    expect(result.entries.some((entry) => entry.id === "pg001_t001_audio")).toBe(false)
+    expect(result.entries).toContainEqual(expect.objectContaining({ id: "pg001_t001", text: "Hola" }))
+    expect(storage.getLatestNodeData("element-audio", "pg001")?.data).toMatchObject({
+      entries: [{ nodeId: "pg001_t001", text: "Hola" }],
+    })
+  })
+
+  it("AC-23: a script in a pruned section is not synthesised (artifact kept)", async () => {
+    const storage = createMockStorage({
+      ...renderingFixture(),
+      "page-sectioning": {
+        pg001: {
+          reasoning: "",
+          sections: [{
+            sectionId: "pg001_s001",
+            sectionType: "images_only",
+            nodes: [],
+            backgroundColor: "white",
+            textColor: "black",
+            pageNumber: 1,
+            isPruned: true,
+          }],
+        },
+      },
+      ...artifactFixture([{ nodeId: "pg001_im001", text: "Mago" }]),
+    })
+
+    const result = await buildTextCatalog(storage, [page])
+
+    expect(result.entries.some((entry) => entry.id === "pg001_im001_audio")).toBe(false)
+    expect(storage.getLatestNodeData("element-audio", "pg001")?.data).toMatchObject({
+      entries: [{ nodeId: "pg001_im001", text: "Mago" }],
+    })
+  })
+
+  it("AC-22: a moved image keeps its script at the element's current page and section", async () => {
+    const movedPage = { pageId: "pg002", pageNumber: 2, text: "" }
+    const storage = createMockStorage({
+      ...renderingFixture("pg002", "pg001_im001"),
+      ...artifactFixture([{ nodeId: "pg001_im001", text: "Mago" }], "pg001"),
+    })
+
+    const result = await buildTextCatalog(storage, [page, movedPage])
+
+    expect(result.entries).toContainEqual({
+      id: "pg001_im001_audio",
+      text: "Mago",
+      locations: [{ pageId: "pg002", sectionId: "pg002_fixture_0", role: "element-audio" }],
+    })
+  })
+
+  it("AC-26: a duplicate nodeId keeps the first entry and does not hide the page", async () => {
+    const storage = createMockStorage({
+      "web-rendering": {
+        pg001: {
+          sections: [{
+            sectionIndex: 0,
+            sectionType: "images_only",
+            reasoning: "",
+            html: '<section><img data-id="pg001_im001" src="placeholder" alt="Mago" /><img data-id="pg001_im002" src="placeholder" alt="Dragón" /></section>',
+          }],
+        },
+      },
+      ...artifactFixture([
+        { nodeId: "pg001_im001", text: "Mago" },
+        { nodeId: "pg001_im001", text: "Maga" },
+        { nodeId: "pg001_im002", text: "Dragón" },
+      ]),
+    })
+
+    const result = await buildTextCatalog(storage, [page])
+
+    expect(result.entries).toContainEqual(expect.objectContaining({ id: "pg001_im001_audio", text: "Mago" }))
+    expect(result.entries).toContainEqual(expect.objectContaining({ id: "pg001_im002_audio", text: "Dragón" }))
+    expect(result.entries.filter((entry) => entry.id === "pg001_im001_audio")).toHaveLength(1)
+  })
+
+  it("AC-26: a first empty duplicate does not suppress a valid second entry", async () => {
+    const storage = createMockStorage({
+      ...renderingFixture(),
+      ...artifactFixture([
+        { nodeId: "pg001_im001", text: "   " },
+        { nodeId: "pg001_im001", text: "Mago" },
+      ]),
+    })
+
+    const result = await buildTextCatalog(storage, [page])
+
+    expect(result.entries).toContainEqual(expect.objectContaining({ id: "pg001_im001_audio", text: "Mago" }))
+  })
+
+  it("AC-26: a duplicate nodeId across two page artifacts is a visible conflict", async () => {
+    const movedPage = { pageId: "pg002", pageNumber: 2, text: "" }
+    const storage = createMockStorage({
+      ...renderingFixture("pg001", "pg001_im001"),
+      "element-audio": {
+        pg001: { entries: [{ nodeId: "pg001_im001", text: "Mago" }], generatedAt: "t" },
+        pg002: { entries: [{ nodeId: "pg001_im001", text: "Maga" }], generatedAt: "t" },
+      },
+    })
+
+    const result = await buildTextCatalog(storage, [page, movedPage])
+
+    expect(result.conflicts?.some((conflict) => conflict.id === "pg001_im001_audio")).toBe(true)
+  })
+
+  it("AC-22: a duplicate data-id across pages resolves to the first page", async () => {
+    const secondPage = { pageId: "pg002", pageNumber: 2, text: "" }
+    const storage = createMockStorage({
+      "web-rendering": {
+        pg001: {
+          sections: [{
+            sectionIndex: 0,
+            sectionType: "images_only",
+            reasoning: "",
+            html: '<section><img data-id="pg001_im001" src="placeholder" alt="Mago" /></section>',
+          }],
+        },
+        pg002: {
+          sections: [{
+            sectionIndex: 0,
+            sectionType: "images_only",
+            reasoning: "",
+            html: '<section><img data-id="pg001_im001" src="placeholder" alt="Mago" /></section>',
+          }],
+        },
+      },
+      ...artifactFixture([{ nodeId: "pg001_im001", text: "Mago" }]),
+    })
+
+    const entry = (await buildTextCatalog(storage, [page, secondPage])).entries.find((item) => item.id === "pg001_im001_audio")
+    expect(entry?.locations?.[0]).toMatchObject({ pageId: "pg001" })
+  })
+
+  it("AC-26: an invalid entry does not hide the valid entries on the page", async () => {
+    const storage = createMockStorage({
+      ...renderingFixture(),
+      ...artifactFixture([
+        { text: "missing nodeId" } as never,
+        { nodeId: "pg001_im001", text: "Mago" },
+      ]),
+    })
+
+    const result = await buildTextCatalog(storage, [page])
+
+    expect(result.entries).toContainEqual(expect.objectContaining({ id: "pg001_im001_audio", text: "Mago" }))
+  })
+
+  it("AC-14: no element-audio node leaves the catalog unchanged", async () => {
+    const storage = createMockStorage(renderingFixture())
+
+    const result = await buildTextCatalog(storage, [page])
+
+    expect(result.entries.some((entry) => entry.id.endsWith("_audio"))).toBe(false)
+  })
+
+  it("AC-19: a legacy real id ending _audio is recorded as a conflict, not thrown", async () => {
+    const storage = createMockStorage({
+      "web-rendering": {
+        pg001: {
+          sections: [{
+            sectionIndex: 0,
+            sectionType: "text",
+            reasoning: "",
+            html: '<section><span data-id="pg001_im001_audio">Legacy text</span><img data-id="pg001_im001" src="placeholder" alt="Mago" /></section>',
+          }],
+        },
+      },
+      ...artifactFixture([{ nodeId: "pg001_im001", text: "Mago" }]),
+    })
+
+    const result = await buildTextCatalog(storage, [page])
+
+    expect(result.conflicts?.some((conflict) => conflict.id === "pg001_im001_audio")).toBe(true)
+  })
+
+  it("AC-15: the synthetic entry does not alter existing entries", async () => {
+    const baselineStorage = createMockStorage(renderingFixture())
+    const baseline = await buildTextCatalog(baselineStorage, [page])
+
+    const withAudioStorage = createMockStorage({
+      ...renderingFixture(),
+      ...artifactFixture([{ nodeId: "pg001_im001", text: "Mago" }]),
+    })
+    const withAudio = await buildTextCatalog(withAudioStorage, [page])
+
+    expect(withAudio.entries.filter((entry) => !entry.id.endsWith("_audio"))).toEqual(baseline.entries)
   })
 })

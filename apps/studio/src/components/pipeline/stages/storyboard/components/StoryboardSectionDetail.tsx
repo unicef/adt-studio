@@ -1,3 +1,7 @@
+import { useStoryboardPreviewReady } from "../../../components/storyboard-thumbnails"
+import { rebaseDraft } from "@/lib/rebase-draft"
+import { applyStoryboardSave, useStoryboardSaveReceipt } from "./use-storyboard-save-receipt"
+import type { StoryboardSaveResult } from "@adt/types"
 import { sectioningSaveFromRendering } from "../lib/back-propagate-text"
 import { EditorBusyBoundary, useVersionRestoreBusy } from "../../../components/version-restore"
 import { useState, useEffect, useRef, useCallback, useMemo, type ReactNode, type SetStateAction } from "react"
@@ -92,7 +96,9 @@ import {
   useSetEditableActivityPresentation,
 } from "@/hooks/use-editable-activities"
 import { toast } from "sonner"
-import { Puzzle, ListChecks, MessagesSquare } from "lucide-react"
+import { Puzzle, ListChecks, MessagesSquare, SkipForward } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { StyleEditorPanel } from "./style-editor"
 import { FitScaleIndicator } from "./FitScaleIndicator"
 import { ViewportToggle } from "./style-editor/ViewportToggle"
@@ -106,6 +112,8 @@ import { AddImageDialog } from "./AddImageDialog"
 import { ReplaceFromBookDialog } from "./ReplaceFromBookDialog"
 import { SegmentPreviewDialog, type SegmentRegion } from "./SegmentPreviewDialog"
 import { AiEditHistoryDrawer } from "./AiEditHistoryDrawer"
+import { AiEditNotice } from "./AiEditNotice"
+import { useAiEditOutcomes } from "./use-ai-edit-outcomes"
 import { LayoutMirrorDialog } from "./LayoutMirrorDialog"
 import { GenerateActivityDialog } from "./GenerateActivityDialog"
 import { Input } from "@/components/ui/input"
@@ -385,7 +393,7 @@ export function StoryboardSectionDetail({
   bookLabel,
   pageId,
   sectionIndex,
-  page,
+  page: incomingPage,
   navigationExtra,
   navigationArrows,
   onGeneratingChange,
@@ -411,6 +419,7 @@ export function StoryboardSectionDetail({
 }) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
+  const { page, current: acknowledgedPage, acknowledge: acknowledgePage } = useStoryboardSaveReceipt(bookLabel, pageId, incomingPage)
   const {
     apiKey,
     hasImageProvider,
@@ -420,7 +429,7 @@ export function StoryboardSectionDetail({
   const hasStructuredTextProvider = useBookStructuredTextAvailability(bookLabel)
   const hasAgentProvider = useBookAgentAvailability(bookLabel)
   const { headerSlotEl } = useStepHeader()
-  const { stageState } = useBookRun()
+  const { stageState, skippedPageIds, skipPages, resumePages } = useBookRun()
   const storyboardRunning = stageState("storyboard") === "running" || stageState("storyboard") === "queued"
   const { data: activeConfigData } = useActiveConfig(bookLabel)
   // Resolved reflowable base font (gated server-side; null for fixed-layout /
@@ -437,6 +446,8 @@ export function StoryboardSectionDetail({
   const [confirmDeleteSection, setConfirmDeleteSection] = useState(false)
   const [confirmMerge, setConfirmMerge] = useState<{ action: () => Promise<void>; label: string; warning?: string; consequence?: string } | null>(null)
   const sectioningBaseVersion = useRef<number | null>(null)
+  const renderingBaseVersion = useRef<number | null>(null)
+  const renderingDraftBase = useRef<RenderingData | null>(null)
   const [pendingSectioning, setPendingSectioningState] = useState<SectioningData | null>(null)
   const [pendingRendering, setPendingRenderingState] = useState<RenderingData | null>(null)
   // Inspector edits mutate the iframe DOM directly; this ref stashes the
@@ -460,13 +471,15 @@ export function StoryboardSectionDetail({
   const markPending = useCallback((category: PendingCategory) => {
     if (restoringRef.current) return
     sectioningBaseVersion.current ??= page.versions.sectioning ?? 0
+    renderingBaseVersion.current ??= page.versions.rendering ?? 0
+    renderingDraftBase.current ??= page.rendering
     setPendingCategories((prev) => {
       if (prev.has(category)) return prev
       const next = new Set(prev)
       next.add(category)
       return next
     })
-  }, [page.versions.sectioning])
+  }, [page.versions.sectioning, page.versions.rendering, page.rendering])
   // Tracks whether saved sectioning will still require an explicit LLM re-render.
   // Pure prune/delete can be resolved locally; unprune/type change/reorder need LLM.
   const needsRerenderRef = useRef(false)
@@ -477,18 +490,31 @@ export function StoryboardSectionDetail({
   // A response can arrive in the same batch as a successor edit.
   const setPendingSectioning = useCallback((next: SetStateAction<SectioningData | null>) => {
     if (restoringRef.current) return
-    const value = typeof next === "function" ? next(latestDraftRef.current.sectioning) : next
+    let value = typeof next === "function" ? next(latestDraftRef.current.sectioning) : next
+    const canonical = acknowledgedPage.current.sectioningTree
+    if (value && !latestDraftRef.current.sectioning && canonical && page.sectioningTree && canonical !== page.sectioningTree) value = rebaseDraft(page.sectioningTree as SectioningData, value, canonical as SectioningData).value
     latestDraftRef.current.sectioning = value
     if (value === null) sectioningBaseVersion.current = null
-    else sectioningBaseVersion.current ??= page.versions.sectioning ?? 0
+    else {
+      sectioningBaseVersion.current ??= page.versions.sectioning ?? 0
+      renderingBaseVersion.current ??= page.versions.rendering ?? 0
+      renderingDraftBase.current ??= page.rendering
+    }
     setPendingSectioningState(value)
-  }, [page.versions.sectioning])
+  }, [page.versions.sectioning, page.versions.rendering, page.rendering, page.sectioningTree, acknowledgedPage])
   const setPendingRendering = useCallback((next: SetStateAction<RenderingData | null>) => {
     if (restoringRef.current) return
-    const value = typeof next === "function" ? next(latestDraftRef.current.rendering) : next
+    let value = typeof next === "function" ? next(latestDraftRef.current.rendering) : next
+    const canonical = acknowledgedPage.current.rendering
+    if (value && !latestDraftRef.current.rendering && canonical && page.rendering && canonical !== page.rendering) value = rebaseDraft(page.rendering, value, canonical).value
     latestDraftRef.current.rendering = value
+    if (value === null) { renderingBaseVersion.current = null; renderingDraftBase.current = null }
+    else {
+      renderingBaseVersion.current ??= page.versions.rendering ?? 0
+      renderingDraftBase.current ??= page.rendering
+    }
     setPendingRenderingState(value)
-  }, [])
+  }, [page.versions.rendering, page.rendering, acknowledgedPage])
 
   // A response acknowledges only the draft sent with that request. Editors
   // remain usable while saving; later source, HTML and inspector edits must
@@ -502,6 +528,35 @@ export function StoryboardSectionDetail({
     needsRerenderRef.current = false
     return true
   }
+  const acceptSave = async (saved: StoryboardSaveResult, sentSectioning: SectioningData | null, sentRendering: RenderingData | null) => {
+    await queryClient.cancelQueries({ queryKey: ["books", bookLabel, "pages", pageId], exact: true })
+    const sameScope = latestDraftRef.current.scope === draftScope
+    const acknowledged = sameScope && acknowledgeDraft(sentSectioning, sentRendering)
+    if (sameScope) {
+      const latest = latestDraftRef.current
+      if (!acknowledged) {
+        if (latest.sectioning && saved.sectioning) setPendingSectioning(rebaseDraft(sentSectioning ?? page.sectioningTree as SectioningData, latest.sectioning, saved.sectioning).value)
+        if (latest.rendering && saved.rendering && sentRendering) setPendingRendering(rebaseDraft(sentRendering, latest.rendering, saved.rendering).value)
+      }
+      acknowledgePage(saved)
+      // Keep the acknowledged guards even when no successor existed at the
+      // instant of acknowledgement. A later edit can precede the GET response.
+      if (saved.renderingVersion != null) renderingBaseVersion.current = saved.renderingVersion
+      if (saved.sectioningVersion != null) sectioningBaseVersion.current = saved.sectioningVersion
+      if (saved.rendering) renderingDraftBase.current = saved.rendering
+    }
+    queryClient.setQueryData<PageDetail>(["books", bookLabel, "pages", pageId], current => current ? applyStoryboardSave(current, saved) : current)
+    return acknowledged
+  }
+  useEffect(() => {
+    // A new authoritative query can be an external edit or an explicit restore.
+    // Clean editors start their next draft there; dirty drafts retain their guard.
+    if (!latestDraftRef.current.sectioning && !latestDraftRef.current.rendering && !pendingHtmlRef.current) {
+      sectioningBaseVersion.current = null
+      renderingBaseVersion.current = null
+      renderingDraftBase.current = null
+    }
+  }, [incomingPage])
   const draftIsSaved = () => latestDraftRef.current.scope === draftScope && !latestDraftRef.current.sectioning && !latestDraftRef.current.rendering && !pendingHtmlRef.current
 
   // Inline editing state
@@ -685,7 +740,9 @@ export function StoryboardSectionDetail({
     pageId,
     pageHasActivitySection,
   )
-  const [editActivityPanelOpen, setEditActivityPanelOpen] = useState(false)
+  const [activityEditorKind, setActivityEditorKind] = useState<"stepper" | "classic" | null>(null)
+  const editActivityPanelOpen = activityEditorKind !== null
+  const activityDraftActions = useRef<{ captureDiscard: () => () => boolean } | null>(null)
   const floatingDirtyEntries = useFloatingSaveDirtyEntries()
   const activityDraftDirty = floatingDirtyEntries.some(
     (entry) => entry.id === `editable-activity:${bookLabel}:${pageId}:${sectionIndex}`,
@@ -717,6 +774,18 @@ export function StoryboardSectionDetail({
   const [showAiHistory, setShowAiHistory] = useState(false)
   const [layoutMirrorOpen, setLayoutMirrorOpen] = useState(false)
   const [generateActivityOpen, setGenerateActivityOpen] = useState(false)
+  const {
+    notice: aiEditNotice,
+    dismissNotice: dismissAiEditNotice,
+    trackSubmission: trackAiEditSubmission,
+    reportResult: reportAiEditResult,
+  } = useAiEditOutcomes({
+    tasks: bookTasks,
+    pageId,
+    sectionIndex,
+    onFailed: setAiError,
+    setInstruction: setAiInstruction,
+  })
 
   // Derive AI editing state from active tasks
   const aiEditing = useMemo(
@@ -852,7 +921,7 @@ export function StoryboardSectionDetail({
     // Activities open interactive (matching step-by-step); "Edit activity"
     // in the banner opts into the WYSIWYG editor per section.
     setActivityPreviewMode(true)
-    setEditActivityPanelOpen(false)
+    setActivityEditorKind(null)
     needsRerenderRef.current = false
   }, [pageId, sectionIndex])
 
@@ -951,13 +1020,11 @@ export function StoryboardSectionDetail({
       const saved = await api.saveStoryboard(bookLabel, pageId, {
         ...sourceSave,
         baseVersion: sectioningBaseVersion.current ?? page.versions.sectioning ?? 0,
+        renderingBaseVersion: renderingBaseVersion.current ?? page.versions.rendering ?? 0,
         rendering: renderingToSave ? stripTransientIds(renderingToSave) : undefined,
       })
 
-      const acknowledged = acknowledgeDraft(pendingSectioning, renderingToSave)
-      if (!acknowledged && latestDraftRef.current.scope === draftScope && saved.sectioningVersion != null) {
-        sectioningBaseVersion.current = saved.sectioningVersion
-      }
+      const acknowledged = await acceptSave(saved, pendingSectioning, renderingToSave)
       await queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "pages", pageId] })
       await queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "pages"] })
       invalidateStoryboardDependents(queryClient, bookLabel)
@@ -1024,11 +1091,9 @@ export function StoryboardSectionDetail({
         rendering: stripTransientIds(renderingToSave),
         ...sourceSave,
         baseVersion: sectioningBaseVersion.current ?? page.versions.sectioning ?? 0,
+        renderingBaseVersion: renderingBaseVersion.current ?? page.versions.rendering ?? 0,
       })
-      const acknowledged = acknowledgeDraft(pendingSectioning, renderingToSave)
-      if (!acknowledged && latestDraftRef.current.scope === draftScope && saved.sectioningVersion != null) {
-        sectioningBaseVersion.current = saved.sectioningVersion
-      }
+      const acknowledged = await acceptSave(saved, pendingSectioning, renderingToSave)
       await queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "pages", pageId] })
       await queryClient.invalidateQueries({ queryKey: ["books", bookLabel, "pages"] })
       invalidateStoryboardDependents(queryClient, bookLabel)
@@ -1104,6 +1169,9 @@ export function StoryboardSectionDetail({
       await queryClient.invalidateQueries({ queryKey: ["editable-activities", bookLabel, pageId] })
       invalidateStoryboardDependents(queryClient, bookLabel)
       onNavigateSection?.(result.clonedSectionIndex)
+      // Container/text ids are fresh; image leaves keep their ids, so their
+      // authored element audio still resolves in the clone.
+      toast.info(t`Section duplicated. Its images keep their authored element audio.`)
     } catch (err) {
       setAiError(err instanceof Error ? err.message : t`Clone failed`)
     } finally {
@@ -1811,11 +1879,14 @@ export function StoryboardSectionDetail({
 
   const flushPendingHtml = useCallback((): RenderingData | null => {
     const queued = pendingHtmlRef.current
-    if (!queued) return pendingRendering
-    if (!page.rendering) return pendingRendering
+    // Effect cleanup may run with a pre-acknowledgement closure. Merge queued
+    // inspector HTML into the current draft, including canonical save fields.
+    const pending = latestDraftRef.current.rendering
+    if (!queued) return pending
+    const base = pending ?? renderingDraftBase.current ?? page.rendering
+    if (!base) return pending
     pendingHtmlRef.current = null
     setHasUnflushedEdits(false)
-    const base = pendingRendering ?? page.rendering
     const merged: RenderingData = {
       ...base,
       sections: base.sections.map((s) =>
@@ -1824,7 +1895,7 @@ export function StoryboardSectionDetail({
     }
     setPendingRendering(merged)
     return merged
-  }, [page.rendering, pendingRendering])
+  }, [page.rendering, setPendingRendering])
 
   useEffect(() => {
     return () => {
@@ -2238,6 +2309,7 @@ export function StoryboardSectionDetail({
     async (file: File) => {
     if (restoringRef.current) return
       setAddImageDialogOpen(false)
+      setAiError(null)
       try {
         const result = await api.uploadNewImage(bookLabel, pageId, file)
         addImageToSection(result.imageId, { w: result.width, h: result.height })
@@ -2297,11 +2369,13 @@ export function StoryboardSectionDetail({
   // AI edit handler
   const handleAiEdit = async () => {
     if (restoringRef.current) return
-    if (!aiInstruction.trim() || !hasStructuredTextProvider || hasActiveTask || storyboardRunning) return
+    if (!aiInstruction.trim() || !hasStructuredTextProvider || hasActiveTask || storyboardRunning || savingRef.current || !draftIsSaved()) return
     setAiError(null)
+    dismissAiEditNotice()
 
-    const currentHtml = renderedSection?.html
+    const currentHtml = getRenderedSectionByIndex(page.rendering, sectionIndex)?.html
     const instruction = aiInstruction.trim()
+    const target = { pageId, sectionIndex, instruction }
     setAiInstruction("")
 
     api.aiEditSection(
@@ -2311,8 +2385,17 @@ export function StoryboardSectionDetail({
       instruction,
       apiKey,
       currentHtml,
-      page.versions.sectioning ?? 0,
-    ).catch((err) => {
+      sectioningBaseVersion.current ?? page.versions.sectioning ?? 0,
+      renderingBaseVersion.current ?? page.versions.rendering ?? 0,
+    ).then((response) => {
+      if (response.status === "submitted") {
+        trackAiEditSubmission(response.taskId, target)
+      } else {
+        reportAiEditResult(response, target)
+      }
+    }).catch((err) => {
+      if (latestDraftRef.current.scope !== draftScope) return
+      setAiInstruction(value => value || instruction)
       setAiError(err instanceof Error ? err.message : t`AI edit failed`)
     })
   }
@@ -2369,8 +2452,11 @@ export function StoryboardSectionDetail({
 
     const leafPath = section ? findNodePath(section.nodes, dataId) : null
     const leaf = leafPath ? leafPath[leafPath.length - 1] : null
+    // A node in a pruned section is hidden whatever its own flag says; the
+    // audio inspector must not offer a save the server will reject.
+    const sectionPruned = section?.isPruned ?? false
     // A node under a pruned container is hidden whatever its own flag says.
-    const ancestorPruned = leafPath?.slice(0, -1).some((n) => n.isPruned) ?? false
+    const ancestorPruned = sectionPruned || (leafPath?.slice(0, -1).some((n) => n.isPruned) ?? false)
     const isImage =
       tag === "img" ||
       leaf?.role === "image" ||
@@ -2493,9 +2579,9 @@ export function StoryboardSectionDetail({
     section?.sectionType === "activity_open_ended_answer" ||
     section?.sectionType === "activity_underline_text"
   const editableBusy =
-    convertEditableActivity.isPending || setEditablePresentation.isPending
+    !editableActivitiesQuery.data || convertEditableActivity.isPending || setEditablePresentation.isPending
 
-  const activityLinkMode = isActivitySection && !stepperEnabled && editActivityPanelOpen
+  const activityLinkMode = isActivitySection && activityEditorKind === "classic"
 
   useEffect(() => {
     setLinkedAnchor(null)
@@ -2515,12 +2601,16 @@ export function StoryboardSectionDetail({
     ) {
       return
     }
+    const discardConfirmed = activityDraftActions.current?.captureDiscard()
     if (editableEntry) {
       const enabling = !editableEntry.enabled
-      if (!enabling) setEditActivityPanelOpen(false)
       setEditablePresentation.mutate(
         { sectionIndex, enabled: enabling },
         {
+          onSuccess: () => {
+            if (latestDraftRef.current.scope !== draftScope) return
+            if (discardConfirmed?.() !== false) setActivityEditorKind(enabling ? "stepper" : null)
+          },
           onError: (err) =>
             toast.error(err instanceof Error ? err.message : t`Switching presentation failed`),
         },
@@ -2528,9 +2618,11 @@ export function StoryboardSectionDetail({
     } else {
       convertEditableActivity.mutate(sectionIndex, {
         onSuccess: (result) => {
+          if (latestDraftRef.current.scope !== draftScope) return
+          const discarded = discardConfirmed?.() !== false
           toast.success(t`Converted to a step-by-step activity`)
           if (result.warnings.length > 0) toast.warning(result.warnings.join(" "))
-          setEditActivityPanelOpen(true)
+          if (discarded) setActivityEditorKind("stepper")
         },
         onError: (err) =>
           toast.error(err instanceof Error ? err.message : t`Conversion failed`),
@@ -2552,11 +2644,14 @@ export function StoryboardSectionDetail({
     ) {
       return
     }
+    const discardConfirmed = activityDraftActions.current?.captureDiscard()
     convertEditableActivity.mutate(sectionIndex, {
       onSuccess: (result) => {
+        if (latestDraftRef.current.scope !== draftScope) return
+        const discarded = discardConfirmed?.() !== false
         toast.success(t`Rebuilt from the page`)
         if (result.warnings.length > 0) toast.warning(result.warnings.join(" "))
-        setEditActivityPanelOpen(true)
+        if (discarded) setActivityEditorKind("stepper")
       },
       onError: (err) =>
         toast.error(err instanceof Error ? err.message : t`Rebuild failed`),
@@ -2694,8 +2789,8 @@ export function StoryboardSectionDetail({
                 handleAiEdit()
               }
             }}
-            placeholder={hasActiveTask || storyboardRunning ? t`Task running...` : t`Ask AI to edit...`}
-            disabled={hasActiveTask || storyboardRunning}
+            placeholder={hasActiveTask || storyboardRunning ? t`Task running...` : dirty || renderingDirty || saving ? t`Save or discard your changes before AI editing` : t`Ask AI to edit...`}
+            disabled={hasActiveTask || storyboardRunning || dirty || renderingDirty || saving}
             className={`pl-7 h-7 text-[11px] bg-white border-white/40 text-gray-900 placeholder:text-gray-400 focus-visible:ring-white/50 ${hasActiveTask ? "opacity-60" : ""}`}
           />
         </div>
@@ -2767,6 +2862,8 @@ export function StoryboardSectionDetail({
     </>
   )
 
+  const previewReady = useStoryboardPreviewReady(!section || !renderedSection?.html)
+
   if (!section) {
     return (
       <div className="p-4 text-sm text-muted-foreground">
@@ -2797,13 +2894,28 @@ export function StoryboardSectionDetail({
   return (
     <EditorBusyBoundary busy={restoring}>
     {headerSlotEl && createPortal(headerControls, headerSlotEl)}
-    <div className="h-full flex overflow-hidden">
-    <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
-      {/* Error bar below header */}
-      {aiError && (
-        <div className="px-4 py-1.5 border-b shrink-0 text-xs bg-muted/30">
-          <p className="text-[10px] text-destructive">{aiError}</p>
+    <div className="h-full flex flex-col overflow-hidden">
+    {/* Error bar below header, above the slide-out panels */}
+    {aiError && (
+      <Alert variant="destructive" className="shrink-0 rounded-none border-x-0 border-t-0">
+        <AlertTriangle className="h-4 w-4" />
+        <div className="flex items-start gap-3">
+          <AlertDescription className="flex-1 whitespace-pre-wrap break-words">{aiError}</AlertDescription>
+          <button
+            type="button"
+            onClick={() => setAiError(null)}
+            className="shrink-0 rounded p-0.5 cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+            aria-label={t`Dismiss`}
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
+      </Alert>
+    )}
+    <div className="flex-1 min-h-0 flex overflow-hidden">
+    <div className="flex-1 flex flex-col min-w-0 relative overflow-hidden">
+      {aiEditNotice && (
+        <AiEditNotice notice={aiEditNotice} onDismiss={dismissAiEditNotice} />
       )}
 
       {/* Agent completion banner */}
@@ -2857,6 +2969,22 @@ export function StoryboardSectionDetail({
         </div>
       )}
 
+      {renderedSection?.html && !section?.isPruned && skippedPageIds.has(pageId) && (
+        <div role="status" className="mx-4 mt-2 flex shrink-0 items-center justify-between gap-3 rounded-md border border-violet-200 bg-violet-50 px-3 py-2 text-xs text-violet-900">
+          <span>{t`This page was skipped in its last run. Its previous rendering is kept until it renders again.`}</span>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 shrink-0"
+            onClick={() => resumePages([pageId])}
+            disabled={!storyboardRunning && (hasActiveTask || !hasStructuredTextProvider)}
+          >
+            {storyboardRunning ? <Play className="mr-2 h-3.5 w-3.5" /> : <RotateCcw className="mr-2 h-3.5 w-3.5" />}
+            {storyboardRunning ? t`Resume this page` : t`Retry this page`}
+          </Button>
+        </div>
+      )}
+
       {/* Preview — fills remaining space, scrolls independently */}
       <div
         className="flex-1 overflow-auto px-4 py-4 relative [scrollbar-gutter:stable]"
@@ -2888,7 +3016,7 @@ export function StoryboardSectionDetail({
                       <>
                         <button
                           type="button"
-                          onClick={() => setEditActivityPanelOpen((v) => !v)}
+                          onClick={() => setActivityEditorKind(kind => kind === "stepper" ? null : "stepper")}
                           className="flex items-center gap-1.5 h-7 px-3 rounded-md text-xs font-medium bg-violet-600 text-white hover:bg-violet-700 transition-colors cursor-pointer"
                         >
                           <ListChecks className="h-3.5 w-3.5" />
@@ -2921,8 +3049,11 @@ export function StoryboardSectionDetail({
                             layout/style work. */}
                         <button
                           type="button"
-                          onClick={() => setEditActivityPanelOpen((v) => !v)}
-                          className="flex items-center gap-1.5 h-7 px-3 rounded-md text-xs font-medium bg-violet-600 text-white hover:bg-violet-700 transition-colors cursor-pointer"
+                          onClick={() => setActivityEditorKind(kind => kind === "classic" ? null : "classic")}
+                          // Missing query data does not mean classic presentation.
+                          // Wait before choosing which guarded editor owns the session.
+                          disabled={!editableActivitiesQuery.data}
+                          className="flex items-center gap-1.5 h-7 px-3 rounded-md text-xs font-medium bg-violet-600 text-white hover:bg-violet-700 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           <ListChecks className="h-3.5 w-3.5" />
                           {t`Edit activity`}
@@ -2930,7 +3061,7 @@ export function StoryboardSectionDetail({
                         <button
                           type="button"
                           onClick={() => {
-                            setEditActivityPanelOpen(false)
+                            setActivityEditorKind(null)
                             setActivityPreviewMode((v) => !v)
                           }}
                           className="flex items-center gap-1.5 h-7 px-3 rounded-md text-xs font-medium border text-muted-foreground hover:text-foreground hover:bg-accent transition-colors cursor-pointer"
@@ -2978,6 +3109,7 @@ export function StoryboardSectionDetail({
                   key={`stepper-${sectionIndex}-${editableVersion}`}
                   src={`${BASE_URL}/books/${bookLabel}/adt-preview/${previewSectionId}.html?embed=1&v=ea${editableVersion}`}
                   deviceView={deviceView}
+                  onReady={previewReady}
                 />
               </>
             ) : previewMode === "classic-activity" ? (
@@ -2993,6 +3125,7 @@ export function StoryboardSectionDetail({
                   key={`classic-${sectionIndex}-${page.versions.rendering ?? 0}`}
                   src={`${BASE_URL}/books/${bookLabel}/adt-preview/${previewSectionId}.html?embed=1&v=${page.versions.rendering ?? 0}`}
                   deviceView={deviceView}
+                  onReady={previewReady}
                 />
               </>
             ) : (
@@ -3000,6 +3133,7 @@ export function StoryboardSectionDetail({
                 <BookPreviewFrame
                   ref={previewFrameRef}
                   html={renderedSection.html}
+                  onContentReady={previewReady}
                   bookLabel={bookLabel}
                   className="w-full rounded borde"
                   editable={!hasActiveTask && !storyboardRunning && !restoring}
@@ -3035,8 +3169,45 @@ export function StoryboardSectionDetail({
               </div>
             )}
           </>
+        ) : !section?.isPruned && skippedPageIds.has(pageId) ? (
+          <div className="flex h-full w-full flex-col">
+            <StageEmptyState
+              icon={SkipForward}
+              color="violet"
+              title={t`Page skipped`}
+              subtitle={
+                storyboardRunning
+                  ? t`This page will not be rendered in this run`
+                  : t`This page has no Storyboard output yet. Retry it, or re-run Storyboard.`
+              }
+              cta={
+                storyboardRunning ? (
+                  <Button variant="outline" size="sm" onClick={() => resumePages([pageId])}>
+                    <Play className="mr-2 h-4 w-4" />
+                    {t`Resume this page`}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => resumePages([pageId])}
+                    disabled={hasActiveTask || !hasStructuredTextProvider}
+                  >
+                    <RotateCcw className="mr-2 h-4 w-4" />
+                    {t`Retry this page`}
+                  </Button>
+                )
+              }
+            />
+          </div>
         ) : storyboardRunning && !section?.isPruned ? (
-          <LoadingState stageSlug="storyboard" label={t`Rendering this section...`} />
+          <div className="flex h-full w-full flex-col items-center pb-8">
+            <LoadingState stageSlug="storyboard" label={t`Rendering this section...`} />
+            <Button variant="outline" size="sm" onClick={() => skipPages([pageId])}>
+              <SkipForward className="mr-2 h-4 w-4" />
+              {t`Skip this page`}
+            </Button>
+          </div>
         ) : (
           <StageEmptyState
             icon={LayoutGrid}
@@ -3228,26 +3399,26 @@ export function StoryboardSectionDetail({
           book+page: the component instance survives page navigation, and a
           colliding key would keep another page's draft alive — saving it
           would corrupt this page's activity. */}
-      {editableEntry && (
-        <EditableActivityPanel
-          key={`${bookLabel}-${pageId}-${sectionIndex}-${editableVersion}`}
-          open={editActivityPanelOpen && stepperEnabled}
-          onClose={() => setEditActivityPanelOpen(false)}
+      <EditableActivityPanel
+          draftActionsRef={activityDraftActions}
+          key={`${bookLabel}-${pageId}-${sectionIndex}`}
+          open={activityEditorKind === "stepper"}
+          onClose={() => setActivityEditorKind(null)}
           bookLabel={bookLabel}
           pageId={pageId}
           sectionIndex={sectionIndex}
           activity={editableEntry}
+          version={editableVersion}
           activities={editableActivitiesQuery.data?.activities ?? {}}
           paletteAccent={editableActivitiesQuery.data?.paletteAccent ?? "#2563EB"}
         />
-      )}
 
       {/* Slide-out classic-activity content editor — the non-converted
           counterpart: edits answers and data-id texts of the free-form HTML. */}
       {isActivitySection && !stepperEnabled && (
         <ClassicActivityPanel
-          open={editActivityPanelOpen}
-          onClose={() => setEditActivityPanelOpen(false)}
+          open={activityEditorKind === "classic"}
+          onClose={() => setActivityEditorKind(null)}
           bookLabel={bookLabel}
           leaves={unprunedLeafNodes}
           answers={renderedSection?.activityAnswers}
@@ -3417,7 +3588,9 @@ export function StoryboardSectionDetail({
         deviceView={deviceView}
         isFixedLayout={isFixedLayout}
         bookLabel={bookLabel}
+        pageId={pageId}
       />
+    </div>
     </div>
 
     {/* Hidden file input for image replace */}

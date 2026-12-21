@@ -44,7 +44,10 @@ vi.mock("@/hooks/use-all-pages-pruned", () => ({ useAllPagesPruned: () => ({ all
 vi.mock("@/hooks/use-debug", () => ({
   useAccessibilityAssessment: () => ({ data: undefined, isLoading: false, error: null }),
 }))
-vi.mock("@/hooks/use-books", () => ({ usePackageAdtStatus: () => ({ data: undefined }) }))
+vi.mock("@/hooks/use-books", () => ({
+  useBook: () => ({ data: { label: "book" }, isLoading: false }),
+  usePackageAdtStatus: () => ({ data: undefined }),
+}))
 vi.mock("@/hooks/use-reviewer-validation", () => ({ useReviewerValidationCatalog: () => ({ data: { enabled: false } }) }))
 vi.mock("@/components/debug/debug-panel-state", () => ({ useDebugPanelState: () => ({ panelOpen: false }) }))
 vi.mock("@/components/pipeline/components/StepViewRouter", () => ({
@@ -71,10 +74,21 @@ function previewFrame(): HTMLIFrameElement {
   return screen.getByTitle("ADT Preview") as HTMLIFrameElement
 }
 
+/** Announces a page turn the way the reader in the iframe does. */
 function turnPreviewTo(path: string) {
-  const frame = previewFrame()
-  frame.contentWindow!.history.pushState({}, "", path)
-  fireEvent.load(frame)
+  const page = {
+    sectionId: null,
+    href: path,
+    title: null,
+    hasImages: false,
+    hasActivity: false,
+    signLanguageEnabled: false,
+  }
+  window.dispatchEvent(new MessageEvent("message", {
+    data: { type: "adt-preview/page", page },
+    source: previewFrame().contentWindow,
+    origin: window.location.origin,
+  }))
 }
 
 describe("PreviewView", () => {

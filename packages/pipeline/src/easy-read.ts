@@ -61,7 +61,6 @@ export function buildEasyReadConfig(appConfig: AppConfig, language: string): Eas
     modelId:
       appConfig.easy_read?.model ??
       appConfig.translation?.model ??
-      appConfig.page_sectioning?.model ??
       appConfig.default_model ??
       DEFAULT_EASY_READ_MODEL_ID,
     maxRetries: appConfig.easy_read?.max_retries ?? DEFAULT_LLM_MAX_RETRIES,
@@ -409,4 +408,28 @@ export function flattenEasyReadEntries(output: EasyReadOutput | null | undefined
     entries.set(entry.easyReadId, current)
   }
   return [...entries.values()]
+}
+
+/**
+ * The text catalog plus Easy Read entries, unique by id. A book imported from
+ * an ADT keeps the archive's `_easy_read` texts in its catalog as well, so the
+ * Easy Read entity's copy replaces the catalog's instead of being appended a
+ * second time.
+ */
+export function mergeEasyReadEntries(
+  catalogEntries: readonly TextCatalogEntry[],
+  output: EasyReadOutput | null | undefined,
+): TextCatalogEntry[] {
+  const easyReadEntries = flattenEasyReadEntries(output)
+  const easyReadIds = new Set(easyReadEntries.map((entry) => entry.id))
+  const merged = [
+    ...catalogEntries.filter((entry) => !easyReadIds.has(entry.id)),
+    ...easyReadEntries,
+  ]
+  const seen = new Set<string>()
+  return merged.filter((entry) => {
+    if (seen.has(entry.id)) return false
+    seen.add(entry.id)
+    return true
+  })
 }

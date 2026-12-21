@@ -38,7 +38,7 @@ export function UnsavedChangesGuard() {
   const dirtyEntries = useDirtyTabEntries()
   const floatingDirtyEntries = useFloatingSaveDirtyEntries()
   const ephemeralDirtyTabs = useEphemeralDirtyTabs()
-  const { canSave, willRerun, resetStages, saveAndStay } = useFloatingSaveLeaveAction()
+  const { canSave, willRerun, rerunLabel, resetStages, saveAndStay } = useFloatingSaveLeaveAction()
   const [saving, setSaving] = useState(false)
 
   const hasUnsavedRef = useRef(hasUnsaved)
@@ -93,6 +93,7 @@ export function UnsavedChangesGuard() {
     editorLabels: liveEditorLabels,
     canSave,
     willRerun,
+    rerunLabel,
     resetStages,
   }
   const snapshot = useRef(liveSnapshot)
@@ -118,6 +119,7 @@ export function UnsavedChangesGuard() {
     editorLabels,
     canSave: showCanSave,
     willRerun: showWillRerun,
+    rerunLabel: showRerunLabel,
     resetStages: showResetStages,
   } = shown
   const resetStageDefs = showResetStages
@@ -251,7 +253,7 @@ export function UnsavedChangesGuard() {
                 ) : showWillRerun ? (
                   <Play className="mr-1.5 h-3.5 w-3.5" />
                 ) : null}
-                {showWillRerun ? t`Save & Re-run` : t`Save & leave`}
+                {showWillRerun ? showRerunLabel ?? t`Save & Re-run` : t`Save & leave`}
               </Button>
             )}
           </div>

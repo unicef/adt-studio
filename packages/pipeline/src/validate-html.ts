@@ -1,3 +1,4 @@
+import { serializeHtml } from "./html-serialize.js"
 import { parseDocument, DomUtils } from "htmlparser2"
 import { normalizeSectionSemantics } from "./html-semantics.js"
 import { validateActivityStructure } from "./validate-activity-structure.js"
@@ -71,6 +72,23 @@ function countEditableElements(section: any): number {
   }
   count += choiceGroups.size
   count += ungroupedChoiceCount
+  // Underline activities use the text itself as the answer surface — no input
+  // elements — so each selectable segment is a response control.
+  count += DomUtils.findAll(
+    (el) =>
+      el.type === "tag" &&
+      typeof el.attribs?.class === "string" &&
+      el.attribs.class.split(/\s+/).includes("activity-underline-option"),
+    section.children ?? [],
+  ).length
+  // Matching, sorting and ordering answer by dragging cards, not by typing:
+  // each distinct draggable activity item is a response control.
+  count += new Set(
+    DomUtils.findAll(
+      (el) => el.type === "tag" && el.attribs?.draggable === "true" && !!el.attribs?.["data-activity-item"],
+      section.children ?? [],
+    ).map((el) => el.attribs["data-activity-item"]),
+  ).size
   const markerText = DomUtils.textContent(section)
   count += markerText.match(BLANK_MARKER_RE)?.length ?? 0
   return count
@@ -267,7 +285,7 @@ export function validateSectionHtml(
   return {
     valid: errors.length === 0,
     errors,
-    sectionHtml: DomUtils.getOuterHTML(outputNode),
+    sectionHtml: serializeHtml(outputNode),
   }
 }
 

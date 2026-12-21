@@ -1,18 +1,25 @@
-import type { TranslationSaveResponse, WordTimestampSaveRequest, WordTimestampSaveResponse } from "@adt/types"
+import type { TranslationSaveResponse, WordTimestampSaveRequest, WordTimestampSaveResponse, BookRecoveryCopyResult } from "@adt/types"
 export type { WordTimestampEditGuard, WordTimestampSaveResponse } from "@adt/types"
 import { i18n } from "@lingui/core"
 import { msg } from "@lingui/core/macro"
 import type { OutputSkipRequest } from "@adt/types"
 import type { OutputStatus, OutputSummary, OutputStageSummaryResponse, OutputRunScope, OutputReviewRequest, OutputDisclosureOptions, OutputReplacement, StageName } from "@adt/types"
+import type { PackagingStatus, SectioningModeState } from "@adt/types"
+import { sectioningErrorMessage } from "@/lib/sectioning-error"
 import { isElectron } from "@/lib/utils"
 import { readEventStream } from "@/api/sse"
 import {
   CLOUDFLARE_ACCOUNT_ID_HEADER,
   CLOUDFLARE_TOKEN_HEADER,
   PUBLISH_AUTHOR_NAME_HEADER,
+  SetupChatAnswer,
+  type SetupChatInput,
 } from "@adt/types"
+import type { z } from "zod"
 import type {
   AccessibilityAssessmentOutput,
+  AdtBundleImportPreview,
+  AdtImportUnreadableDetails,
   BookDetail,
   BookFont,
   BookFontRole,
@@ -36,6 +43,8 @@ import type {
   ProviderCliLoginStatus,
   ProviderHealthResponse,
   AiModality,
+  TaskModelsResponse,
+  ReasoningEffort,
   CloudflareAuthMethod,
   CloudflareConnectionDeleteResponse,
   CloudflareConnectionResources,
@@ -68,6 +77,8 @@ import type {
   PublishComment,
   PublishStepId,
   PublishStepStatus,
+  SetupRecommendation,
+  SetupRecommendationWarning,
 } from "@adt/types"
 import type { ExportFormat } from "@/components/pipeline/stages/export/export-formats"
 import {
@@ -175,21 +186,31 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     const text = await res.text().catch(() => "")
     let message: string | undefined
     let code: string | null = null
+    let details: unknown
     try {
-      const parsed = JSON.parse(text) as { error?: string; code?: string }
-      message = parsed.error
+      const parsed = JSON.parse(text) as { error?: string; code?: string; details?: unknown }
+      message = sectioningErrorMessage(parsed.error, parsed.code)
       code = typeof parsed.code === "string" ? parsed.code : null
+      details = parsed.details
     } catch {
-      message = text || undefined
+      // A proxy error page (nginx 413/502/504) is HTML, not a message to show.
+      message = text && !/^\s*</.test(text) ? text : undefined
     }
-    throw new ApiError(message ?? i18n._(msg`Request failed: ${res.status}`), res.status, code)
+    throw new ApiError(message ?? i18n._(msg`Request failed: ${res.status}`), res.status, code, details)
   }
 
   return res.json()
 }
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number, readonly code: string | null = null) {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: string | null = null,
+    /** Extra data a route sends beside the message, such as what an import
+     * preview could still read from an archive it rejected. */
+    readonly details?: unknown,
+  ) {
     super(message)
     this.name = "ApiError"
   }
@@ -197,6 +218,10 @@ export class ApiError extends Error {
 
 export function apiErrorCode(error: unknown): string | null {
   return error instanceof ApiError ? error.code : null
+}
+
+export function apiErrorStatus(error: unknown): number | null {
+  return error instanceof ApiError ? error.status : null
 }
 
 async function postEventStream<TEvent>(path: string, body: Record<string, unknown>, options: {
@@ -283,12 +308,36 @@ export interface PartImportPreview {
   coverBase64: string | null
 }
 
-export type AnyImportPreview = ImportPreview | PartImportPreview
+export type { AdtBundleImportPreview, AdtImportUnreadableDetails }
+
+const UNREADABLE_DETAIL_KEYS = [
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- JSON field names, not UI text.
+  "title", "coverBase64", "pageCount", "imageCount", "tocEntryCount", "sourceLanguage", "outputLanguages",
+] as const
+
+/** What an import preview could still read from an ADT export it rejected,
+ * or null when the error carries none. */
+export function unreadableAdtDetails(error: unknown): AdtImportUnreadableDetails | null {
+  if (!(error instanceof ApiError) || error.code !== "adt-unreadable") return null
+  const details = error.details
+  if (!details || typeof details !== "object") return null
+  return UNREADABLE_DETAIL_KEYS.every((key) => key in details)
+    ? details as AdtImportUnreadableDetails
+    : null
+}
+
+export type AnyImportPreview = ImportPreview | PartImportPreview | AdtBundleImportPreview
 
 export function isPartImportPreview(
   preview: AnyImportPreview,
 ): preview is PartImportPreview {
   return (preview as PartImportPreview).isPart === true
+}
+
+export function isAdtBundleImportPreview(
+  preview: AnyImportPreview,
+): preview is AdtBundleImportPreview {
+  return (preview as AdtBundleImportPreview).isAdtBundle === true
 }
 
 export interface MergePreview {
@@ -366,6 +415,9 @@ export interface RunStagesOptions {
   /** How to react when a page fails inside a per-page step. The Studio sends
    *  "ask" so page errors surface an interactive skip/stop dialog. */
   pageErrorPolicy?: "ask" | "stop"
+  /** Extract re-run action, only on a run from Extract to Extract (SPEC-0003 RAC-21). */
+  extraction?: import("@adt/types").ExtractRerunRequest
+  restorePageIds?: string[]
 }
 
 export function getProviders(): Promise<ProvidersResponse> {
@@ -573,7 +625,29 @@ export interface AiEditHistoryTurn {
   instruction: string
   attempts: Array<{ reasoning: string; timestamp: string; cached: boolean }>
   verify?: { applied: boolean; reason: string }
+  unsupported?: { reason: string }
 }
+
+export interface AiEditVerification {
+  applied: boolean
+  reason: string
+}
+
+export type AiEditResult =
+  | {
+      status: "applied"
+      html: string
+      reasoning: string
+      activityAnswers?: Record<string, string>
+      verification?: AiEditVerification
+      sectionIndex?: number
+    }
+  | {
+      status: "unsupported"
+      reason: string
+      reasoning: string
+      sectionIndex?: number
+    }
 
 export interface PageDetail {
   sectioningSynchronization?: import("@adt/types").SectioningSynchronization | null
@@ -762,6 +836,27 @@ export interface TextCatalogResponse {
   speechTexts: Record<string, { entries: CoreTtsCatalogEntry[]; version: number; sourceSignature: string }>
 }
 
+export interface ElementAudioEntry {
+  nodeId: string
+  text: string
+  /** Page whose artifact row authored this entry (page membership). */
+  sourcePageId: string
+  /** Set when Speech Preparation failed for this script in any language. */
+  preparationFailure?: { reason?: string }
+}
+
+export interface ElementAudioPageView {
+  pageId: string
+  versions: Record<string, number>
+  entries: ElementAudioEntry[]
+}
+
+export interface ElementAudioSaveEntry {
+  nodeId: string
+  text: string
+  sourcePageId: string
+}
+
 export interface TranslationEvaluationStatusResponse {
   language: string
   currentSourceCatalogVersion: number | null
@@ -886,6 +981,8 @@ export interface LlmLogEntry {
      *  it). Present only on deliberately skipped calls, which produced no
      *  output at all — unlike a cache hit, which has one. */
     skippedReason?: string
+    /** The call was cancelled; the provider may still have billed it. Not a failure. */
+    cancelled?: boolean
     durationMs: number
     usage?: { inputTokens: number; outputTokens: number }
     validationErrors?: string[]
@@ -1241,10 +1338,11 @@ export const api = {
     label: string,
     pageId: string,
     activities: Record<string, EditableActivity>,
+    baseVersion: number,
   ) =>
     request<{ version: number }>(`/books/${label}/pages/${pageId}/editable-activities`, {
       method: "PUT",
-      body: JSON.stringify({ activities }),
+      body: JSON.stringify({ activities, baseVersion }),
     }),
 
   getActivityStructure: (label: string, pageId: string, sectionIndex: number) =>
@@ -1348,14 +1446,47 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  createBook: (label: string, pdf: File, config?: Record<string, unknown>) => {
+  /** Auto mode (issue #333): settings recommended from the PDF before the book exists. */
+  recommendSetup: async (pdf: File, apiKey: string, signal?: AbortSignal) => {
+    const formData = new FormData()
+    formData.append("pdf", pdf)
+    return request<SetupRecommendation>("/setup-recommendation", {
+      method: "POST",
+      headers: await buildApiHeaders(apiKey),
+      body: formData,
+      signal,
+    })
+  },
+
+  getSetupChatAvailability: async (recommendationId: string) =>
+    request<{ available: boolean }>(`/setup-recommendation/${encodeURIComponent(recommendationId)}/chat`, { headers: await buildApiHeaders("") }),
+
+  askSetupChat: async (
+    recommendationId: string,
+    payload: z.input<typeof SetupChatInput>,
+    signal?: AbortSignal,
+  ): Promise<SetupChatAnswer> => {
+    const reply = await request<unknown>(`/setup-recommendation/${encodeURIComponent(recommendationId)}/chat`, {
+      method: "POST",
+      headers: await buildApiHeaders(""),
+      body: JSON.stringify(payload),
+      signal,
+    })
+    const parsed = SetupChatAnswer.safeParse(reply)
+    if (!parsed.success) throw new ApiError(i18n._(msg`The assistant's answer couldn't be read.`), 502, "bad-reply")
+    return parsed.data
+  },
+
+  createBook: (label: string, pdf: File, config?: Record<string, unknown>, setupRecommendationId?: string) => {
     const formData = new FormData()
     formData.append("label", label)
     formData.append("pdf", pdf)
     if (config) {
       formData.append("config", JSON.stringify(config))
     }
-    return request<BookSummary>("/books", {
+    if (setupRecommendationId) formData.append("setupRecommendationId", setupRecommendationId)
+    // The book is made even when its setup recommendation can't be saved with it; the warning says why.
+    return request<BookSummary & { setupRecommendationWarning?: SetupRecommendationWarning }>("/books", {
       method: "POST",
       body: formData,
     })
@@ -1363,6 +1494,11 @@ export const api = {
 
   deleteBook: (label: string) =>
     request<{ ok: boolean }>(`/books/${label}`, { method: "DELETE" }),
+
+  recoverBookCopy: (sourceLabel: string, label: string) =>
+    request<BookRecoveryCopyResult>(`/books/${sourceLabel}/recover-copy`, {
+      method: "POST", body: JSON.stringify({ label, preserveOriginal: true }),
+    }),
 
   previewImport: (zip: File) => {
     const formData = new FormData()
@@ -1377,6 +1513,19 @@ export const api = {
     const formData = new FormData()
     formData.append("zip", zip)
     return request<BookSummary>("/books/import", {
+      method: "POST",
+      body: formData,
+    })
+  },
+
+  importAdtProject: (
+    zip: File,
+    activityDecisions: Array<{ sectionId: string; type: string | null }> = [],
+  ) => {
+    const formData = new FormData()
+    formData.append("zip", zip)
+    formData.append("activityDecisions", JSON.stringify(activityDecisions))
+    return request<BookSummary>("/books/import-adt", {
       method: "POST",
       body: formData,
     })
@@ -1465,6 +1614,28 @@ export const api = {
     throw new Error(text || `Decision failed: ${res.status}`)
   },
 
+  skipPages: async (label: string, pageIds: string[]): Promise<void> => {
+    const res = await fetch(`${BASE_URL}/books/${label}/stages/skip-pages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pageIds }),
+    })
+    if (res.ok) return
+    const text = await res.text().catch(() => "")
+    throw new Error(text || `Skip failed: ${res.status}`)
+  },
+
+  resumePages: async (label: string, pageIds: string[]): Promise<{ restored?: string[]; fromStage?: string; toStage?: string }> => {
+    const res = await fetch(`${BASE_URL}/books/${label}/stages/resume-pages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pageIds }),
+    })
+    if (res.ok) return res.json()
+    const text = await res.text().catch(() => "")
+    throw new Error(text || `Resume failed: ${res.status}`)
+  },
+
   getPages: (label: string) =>
     request<PageSummaryItem[]>(`/books/${label}/pages`),
 
@@ -1506,9 +1677,9 @@ export const api = {
   saveStoryboard: (
     label: string,
     pageId: string,
-    data: { sectioning?: unknown; rendering?: unknown; renderingInSync?: boolean; baseVersion?: number }
+    data: { sectioning?: unknown; rendering?: unknown; renderingInSync?: boolean; baseVersion?: number; renderingBaseVersion?: number }
   ) =>
-    request<{ sectioningVersion: number | null; renderingVersion: number | null }>(
+    request<import("@adt/types").StoryboardSaveResult>(
       `/books/${label}/pages/${pageId}/storyboard`,
       { method: "PUT", body: JSON.stringify(data) }
     ),
@@ -1637,19 +1808,14 @@ export const api = {
     apiKey: string,
     currentHtml: string | undefined,
     baseVersion: number,
+    renderingBaseVersion: number,
   ) =>
-    request<{
-      taskId?: string
-      status?: string
-      html?: string
-      reasoning?: string
-      activityAnswers?: Record<string, string>
-    }>(
+    request<{ taskId: string; status: "submitted" } | AiEditResult>(
       `/books/${label}/pages/${pageId}/sections/${sectionIndex}/ai-edit`,
       {
         method: "POST",
         headers: await buildApiHeaders(apiKey),
-        body: JSON.stringify({ instruction, currentHtml, baseVersion }),
+        body: JSON.stringify({ instruction, currentHtml, baseVersion, renderingBaseVersion }),
         signal: AbortSignal.timeout(30_000),
       }
     ),
@@ -1735,22 +1901,27 @@ export const api = {
       }>
     }>(`/books/${label}/translated-images`),
 
-  uploadNewImage: (label: string, pageId: string, imageBlob: Blob) => {
+  /** `addToPage` also adds the image to the page's image-filtering list in the
+   *  same request — nothing is left behind if that fails. */
+  uploadNewImage: (label: string, pageId: string, imageBlob: Blob, options?: { addToPage?: boolean }) => {
     const formData = new FormData()
     formData.append("image", imageBlob, "upload.png")
     formData.append("pageId", pageId)
-    return request<{ imageId: string; width: number; height: number }>(
+    if (options?.addToPage) formData.append("addToPage", "true")
+    return request<{ imageId: string; width: number; height: number; imageFilteringVersion?: number }>(
       `/books/${label}/images/upload`,
       { method: "POST", body: formData }
     )
   },
 
-  uploadCroppedImage: (label: string, pageId: string, sourceImageId: string, imageBlob: Blob) => {
+  /** `addToPage`: see uploadNewImage. */
+  uploadCroppedImage: (label: string, pageId: string, sourceImageId: string, imageBlob: Blob, options?: { addToPage?: boolean }) => {
     const formData = new FormData()
     formData.append("image", imageBlob, "crop.png")
     formData.append("pageId", pageId)
     formData.append("sourceImageId", sourceImageId)
-    return request<{ imageId: string; width: number; height: number }>(
+    if (options?.addToPage) formData.append("addToPage", "true")
+    return request<{ imageId: string; width: number; height: number; imageFilteringVersion?: number }>(
       `/books/${label}/images`,
       { method: "POST", body: formData }
     )
@@ -1891,6 +2062,21 @@ export const api = {
       `/books/${label}/versions/${node}/${itemId}/restore`,
       { method: "POST", body: JSON.stringify({ version, baseVersion }) }
     ),
+
+  inspectHistoryRecovery: (label: string, signal?: AbortSignal) =>
+    request<import("@adt/types").HistoryRecoveryStatus>(`/books/${label}/history-recovery`, { signal }),
+
+  checkpointHistory: (label: string, body: import("@adt/types").HistoryCheckpointRequest) =>
+    request<import("@adt/types").HistoryRecoveryReceipt>(`/books/${label}/history-recovery/checkpoint`, { method: "POST", body: JSON.stringify(body) }),
+
+  repairHistory: (label: string, body: import("@adt/types").HistoryRepairRequest) =>
+    request<import("@adt/types").HistoryRecoveryReceipt>(`/books/${label}/history-recovery/repair`, { method: "POST", body: JSON.stringify(body) }),
+
+  getHistoryRecoveryAudit: (label: string, requestId: string) =>
+    request<unknown[]>(`/books/${label}/history-recovery/audit/${requestId}`),
+
+  getSectioningModeState: (label: string) =>
+    request<SectioningModeState>(`/books/${label}/sectioning-state`),
 
   getBookConfig: (label: string) =>
     request<BookConfigResponse>(`/books/${label}/config`),
@@ -2051,6 +2237,19 @@ export const api = {
   getTextCatalog: (label: string) =>
     request<TextCatalogResponse | null>(`/books/${label}/text-catalog`),
 
+  getElementAudio: (label: string, pageId: string) =>
+    request<ElementAudioPageView>(`/books/${label}/pages/${pageId}/element-audio`),
+
+  updateElementAudio: (
+    label: string,
+    pageId: string,
+    data: { versions: Record<string, number>; entries: ElementAudioSaveEntry[] },
+  ) =>
+    request<ElementAudioPageView>(`/books/${label}/pages/${pageId}/element-audio`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+
   getEasyRead: (label: string) =>
     request<EasyReadResponse | null>(`/books/${label}/easy-read`),
 
@@ -2125,7 +2324,7 @@ export const api = {
       { method: "POST" },
     ),
 
-  getStepStatus: (label: string) =>
+  getStepStatus: (label: string, signal?: AbortSignal) =>
     request<{
       sourceUpdateStages: string[]
       stages: Record<string, string>
@@ -2137,8 +2336,14 @@ export const api = {
       publicationAgeMs?: number
       runStatus: "idle" | "running" | "cancelling" | "cancelled" | "completed" | "failed"
       pendingDecisions: PendingDecision[]
+      skippedPages: string[]
+      coverage?: import("@adt/types").StoryboardCoverage
       protectedWork?: Array<import("@adt/types").AuthoredReplacement & { pageNumber?: number }>
-    }>(`/books/${label}/step-status`),
+      /** Which Extract re-run actions the book allows (SPEC-0003 RAC-24). */
+      extractRerun?: import("@adt/types").ExtractRerunStatus
+      /** What a replace would discard; null unless `replace` is offered. */
+      extractRerunDiscards?: import("@adt/types").ExtractRerunDiscards | null
+    }>(`/books/${label}/step-status`, { signal }),
 
   getTTS: (label: string) =>
     request<TTSResponse>(`/books/${label}/tts`),
@@ -2227,7 +2432,7 @@ export const api = {
     request<{ tasks: TaskInfoResponse[] }>(`/books/${label}/tasks`),
 
   getPackageAdtStatus: (label: string) =>
-    request<{ label: string; hasAdt: boolean; version?: string }>(
+    request<PackagingStatus>(
       `/books/${label}/package-adt/status`
     ),
 
@@ -2301,6 +2506,14 @@ export const api = {
       body: JSON.stringify({ model }),
     }),
 
+  getSetupAssistantModel: () => request<{ model: string | null; defaultModel: string }>(`/config/setup-assistant-model`),
+
+  updateSetupAssistantModel: (model: string | null) =>
+    request<{ model: string | null }>(`/config/setup-assistant-model`, {
+      method: "PUT",
+      body: JSON.stringify({ model }),
+    }),
+
   getSpecializedModelDefaults: () =>
     request<SpecializedModelDefaultsResponse>(
       `/config/specialized-model-defaults`,
@@ -2316,6 +2529,21 @@ export const api = {
         body: JSON.stringify(defaults),
       },
     ),
+
+  getTaskModels: () =>
+    request<TaskModelsResponse>(`/config/task-models`),
+
+  updateTaskModel: (id: string, change: { model?: string | null; reasoningEffort?: ReasoningEffort | null }) =>
+    request<TaskModelsResponse>(`/config/task-models`, {
+      method: "PUT",
+      body: JSON.stringify({ id, ...change }),
+    }),
+
+  updateDefaultReasoningEffort: (reasoningEffort: ReasoningEffort | null) =>
+    request<TaskModelsResponse>(`/config/default-reasoning-effort`, {
+      method: "PUT",
+      body: JSON.stringify({ reasoningEffort }),
+    }),
 
   getSpeechInstructions: () =>
     request<Record<string, string>>("/speech-config/instructions"),
@@ -2473,7 +2701,7 @@ export const api = {
     })
     if (!res.ok) {
       const body = await res.json().catch(() => ({ error: res.statusText }))
-      throw new Error(body.error ?? `SCORM export failed: ${res.status}`)
+      throw new ApiError(sectioningErrorMessage(body.error, body.code) ?? i18n._(msg`Request failed: ${res.status}`), res.status, body.code)
     }
     const buf = await res.arrayBuffer()
     return new Blob([buf], { type: "application/zip" })
@@ -2493,7 +2721,7 @@ export const api = {
     })
     if (!res.ok) {
       const body = await res.json().catch(() => ({ error: res.statusText }))
-      throw new Error(body.error ?? `ADT export failed: ${res.status}`)
+      throw new ApiError(sectioningErrorMessage(body.error, body.code) ?? i18n._(msg`Request failed: ${res.status}`), res.status, body.code)
     }
     const buf = await res.arrayBuffer()
     return new Blob([buf], { type: "application/zip" })
