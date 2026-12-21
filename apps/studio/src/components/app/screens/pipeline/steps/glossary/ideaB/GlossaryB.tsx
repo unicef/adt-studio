@@ -1,3 +1,4 @@
+import { SourceGenerationNotice } from "@/components/pipeline/components/SourceGenerationNotice"
 import { useCallback, useMemo, useState } from "react"
 import { Check, Plus, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
@@ -163,15 +164,19 @@ export function GlossaryB({
         menu,
       }}
       notice={
-        <ResultsStatusRow
-          look="notice"
-          loading={loading}
-          label={label}
-          slug={plugin.slug}
-          hex={plugin.hex}
-          streams={live}
-          outcome={{ pages: stepProps.pages, retry: surface.retry, onOpenPage: setLightbox }}
-        />
+        <>
+          {/* Develop's "Generated before your latest edits" (as on Contents and Quizzes, board card 12). */}
+          <SourceGenerationNotice bookLabel={label} stage="glossary" className="" />
+          <ResultsStatusRow
+            look="notice"
+            loading={loading}
+            label={label}
+            slug={plugin.slug}
+            hex={plugin.hex}
+            streams={live}
+            outcome={{ pages: stepProps.pages, retry: surface.retry, onOpenPage: setLightbox }}
+          />
+        </>
       }
       extra={
         <>

@@ -1,3 +1,5 @@
+import { SourceGenerationNotice } from "@/components/pipeline/components/SourceGenerationNotice"
+import { AuthorshipBadge } from "@/components/pipeline/components/AuthorshipBadge"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { BookOpen, Plus, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
@@ -193,6 +195,8 @@ export function ContentsA({
           title: t`How the table of contents works`,
           body: t`These titles become the book's menu. Click one to rename it or change its level. Show pages to see where each one opens and to point it at another page. Every change saves on its own as a new version.`,
         },
+        // E1 (board card 12): the lasting mark when the saved contents is not the AI's (develop's badge).
+        picker: doc && doc.source !== "ai" ? <AuthorshipBadge source={doc.source} /> : undefined,
         chips: { options: chips, value: chip, onChange: setChip, ariaLabel: t`Show entries` },
         search: { value: search, onChange: setSearch, placeholder: t`Search entries`, matches: search.trim() ? { shown: shown.length, total: entries.length } : undefined },
         searchWidth: 200,
@@ -236,7 +240,13 @@ export function ContentsA({
           />
         ),
       }}
-      notice={<ResultsStatusRow look="notice" loading={loading} label={label} slug={plugin.slug} hex={plugin.hex} outcome={{ pages, retry: surface.retry, onOpenPage: () => {} }} />}
+      notice={
+        <>
+          {/* E2 (board card 12): develop's "Generated before your latest edits" with Re-run / Keep existing content. */}
+          <SourceGenerationNotice bookLabel={label} stage="toc" className="" />
+          <ResultsStatusRow look="notice" loading={loading} label={label} slug={plugin.slug} hex={plugin.hex} outcome={{ pages, retry: surface.retry, onOpenPage: () => {} }} />
+        </>
+      }
       extra={surface.dialogs}
     >
       {view === "outline" ? (

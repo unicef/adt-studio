@@ -1,3 +1,4 @@
+import { SourceGenerationNotice } from "@/components/pipeline/components/SourceGenerationNotice"
 import { useCallback, useMemo, useState } from "react"
 import { Plus, RefreshCw } from "lucide-react"
 import { plural } from "@lingui/core/macro"
@@ -182,6 +183,9 @@ export function QuizzesByPage({
           />
         ),
         notice: (
+          <>
+          {/* E3 (board card 12): develop's "Generated before your latest edits" with Re-run / Keep existing content. */}
+          <SourceGenerationNotice bookLabel={label} stage="quizzes" className="" />
           <ResultsStatusRow
             look="notice"
             loading={loading}
@@ -191,6 +195,7 @@ export function QuizzesByPage({
             streams={data?.live === true}
             outcome={{ pages: stepProps.pages, retry: surface.retry, onOpenPage: () => {} }}
           />
+          </>
         ),
         flashOnGo: true,
         entries,

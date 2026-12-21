@@ -1,3 +1,4 @@
+import { AuthorshipBadge } from "@/components/pipeline/components/AuthorshipBadge"
 import { memo, useRef, useState } from "react"
 import { Check, ChevronRight, PenLine, X } from "lucide-react"
 import { Trans, useLingui } from "@lingui/react/macro"
@@ -181,7 +182,10 @@ export const QuizCard = memo(function QuizCard({ quiz, position, ctx }: { quiz: 
       <div className="flex min-w-0 flex-col gap-3">
         <header className="flex min-h-8 items-center gap-2">
           <span className="font-mono text-[12px] font-semibold text-muted-foreground tabular-nums">{t`Q${position}`}</span>
-          {edited && (
+          {/* E3 (board card 12): the lasting mark from the saved quiz (develop's badge); ours only until it is saved. */}
+          {quiz.source !== "ai" ? (
+            <AuthorshipBadge source={quiz.source} />
+          ) : edited && (
             <span className="inline-flex h-5 items-center gap-1 rounded-full bg-muted px-2 text-[11px] text-muted-foreground">
               <PenLine aria-hidden className="size-3" />
               <Trans>Edited by you</Trans>

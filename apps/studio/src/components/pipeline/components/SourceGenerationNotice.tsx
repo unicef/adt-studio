@@ -11,12 +11,12 @@ import { useStageRunConfirmation } from "./use-stage-run-confirmation"
 /** Retained Quiz, Glossary or TOC content generated before a source edit.
  * Presented like the catalog stages' attention panel: Re-run regenerates the
  * whole stage; Keep accepts the content as current for today's inputs. */
-export function SourceGenerationNotice({ bookLabel, stage }: { bookLabel: string; stage: string }) {
+export function SourceGenerationNotice({ bookLabel, stage, className = "px-4" }: { bookLabel: string; stage: string; className?: string }) {
   const { sourceUpdateStages = [] } = useBookRun()
-  return sourceUpdateStages.includes(stage) ? <UpdateNotice key={`${bookLabel}:${stage}`} bookLabel={bookLabel} stage={stage} /> : null
+  return sourceUpdateStages.includes(stage) ? <UpdateNotice key={`${bookLabel}:${stage}`} bookLabel={bookLabel} stage={stage} className={className} /> : null
 }
 
-function UpdateNotice({ bookLabel, stage }: { bookLabel: string; stage: string }) {
+function UpdateNotice({ bookLabel, stage, className }: { bookLabel: string; stage: string; className: string }) {
   const queryClient = useQueryClient()
   const { isRunning, isCancelling, queueRun } = useBookRun()
   const { apiKey } = useApiKey()
@@ -37,7 +37,7 @@ function UpdateNotice({ bookLabel, stage }: { bookLabel: string; stage: string }
     void confirmation.requestRun(options => queue(options))
   }
   return (
-    <div className="px-4">
+    <div className={className}>
       <section role="status" className="my-2 min-w-0 rounded-lg border bg-background">
         <div className="space-y-1.5 px-3 py-2 text-xs">
           <div className="flex flex-wrap items-center gap-2">
