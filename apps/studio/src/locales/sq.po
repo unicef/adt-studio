@@ -1861,8 +1861,11 @@ msgstr "{pageId} · imazhi i faqes {0} × {1}"
 msgid "{pageLabel} · left on version {version}"
 msgstr "{pageLabel} · lënë në versionin {version}"
 
-msgid "{pageName} · waiting to be built"
-msgstr "{pageName} · në pritje të ndërtimit"
+msgid "{pageName} · not built yet"
+msgstr "{pageName} · ende pa u ndërtuar"
+
+#~ msgid "{pageName} · waiting to be built"
+#~ msgstr "{pageName} · në pritje të ndërtimit"
 
 msgid "{pageName} checked"
 msgstr "{pageName} u kontrollua"

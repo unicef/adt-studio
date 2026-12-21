@@ -1860,8 +1860,11 @@ msgstr "{pageId} · зображення сторінки {0} × {1}"
 msgid "{pageLabel} · left on version {version}"
 msgstr "{pageLabel} · залишено у версії {version}"
 
-msgid "{pageName} · waiting to be built"
-msgstr "{pageName} · очікує на побудову"
+msgid "{pageName} · not built yet"
+msgstr "{pageName} · ще не побудовано"
+
+#~ msgid "{pageName} · waiting to be built"
+#~ msgstr "{pageName} · очікує на побудову"
 
 msgid "{pageName} checked"
 msgstr "{pageName}: перевірено"

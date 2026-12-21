@@ -1861,8 +1861,11 @@ msgstr "{pageId} · image de la page {0} × {1}"
 msgid "{pageLabel} · left on version {version}"
 msgstr "{pageLabel} · laissé sur la version {version}"
 
-msgid "{pageName} · waiting to be built"
-msgstr "{pageName} · en attente de construction"
+msgid "{pageName} · not built yet"
+msgstr "{pageName} · construction non terminée"
+
+#~ msgid "{pageName} · waiting to be built"
+#~ msgstr "{pageName} · en attente de construction"
 
 msgid "{pageName} checked"
 msgstr "{pageName} vérifiée"
