@@ -43,3 +43,25 @@ describe("useScrollSpy flash (Quizzes B2, board card 11)", () => {
     expect(anchor("qz002").hasAttribute("data-flash")).toBe(false)
   })
 })
+
+describe("useScrollSpy, which page is marked", () => {
+  const place = (tops: Record<string, number>) => {
+    scroller.getBoundingClientRect = () => ({ top: 100 }) as DOMRect
+    for (const [key, top] of Object.entries(tops)) anchor(key).getBoundingClientRect = () => ({ top: 100 + top }) as DOMRect
+  }
+  const marked = () => {
+    const { result } = renderHook(() => useScrollSpy({ current: scroller }, ["qz001", "qz002"]))
+    act(() => vi.advanceTimersByTime(50))
+    return result.current.active
+  }
+
+  it("marks the next page as soon as only the gap after the page before it is left above (Image descriptions, 21 Dec)", () => {
+    place({ qz001: -435, qz002: 27 })
+    expect(marked()).toBe("qz002")
+  })
+
+  it("keeps the page whose cards are still on screen", () => {
+    place({ qz001: -300, qz002: 160 })
+    expect(marked()).toBe("qz001")
+  })
+})

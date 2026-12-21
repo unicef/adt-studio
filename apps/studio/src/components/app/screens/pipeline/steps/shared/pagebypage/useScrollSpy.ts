@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { prefersReducedMotion } from "@/lib/utils"
 
-/** Offset of an anchor inside the scroller (its header sits this far under the top when "in view"). */
-const TOP_SLACK = 12
+/**
+ * How far under the top a group's header may still be and count as "in view": the empty space after the group before
+ * it (24 px) and the last sliver of its cards. With less, the list marked a page of which only that gap was left.
+ */
+const TOP_SLACK = 48
 
 function anchorsIn(scroller: HTMLElement): HTMLElement[] {
   return [...scroller.querySelectorAll<HTMLElement>("[data-page-anchor]")]
