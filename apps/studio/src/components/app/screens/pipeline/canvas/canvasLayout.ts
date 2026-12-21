@@ -10,6 +10,8 @@ export const CAPTURE_WIDTH: Record<Viewport, number> = {
 }
 
 export const CANVAS_PADDING = 48
+/** Side padding of the built page's card while "Compare with PDF" splits the canvas. */
+export const COMPARE_PADDING = 24
 export const DEVICE_PADDING = 64
 export const DOCK_CLEARANCE = 96
 export const DOCK_HANDLE_CLEARANCE = 40
@@ -87,18 +89,18 @@ export function useCanvasWheelZoom(
   }, [ref, zoom, onZoomChange])
 }
 
-export function desktopFitScale(pane: CanvasPane): number {
-  const width = pane.width ? pane.width - CANVAS_PADDING : DESKTOP_FALLBACK_WIDTH
+export function desktopFitScale(pane: CanvasPane, padding = CANVAS_PADDING): number {
+  const width = pane.width ? pane.width - padding : DESKTOP_FALLBACK_WIDTH
   return Math.max(0, Math.min(FIT_MAX_SCALE, width / CAPTURE_WIDTH.desktop))
 }
 
-export function canvasPageScale(viewport: Viewport, pane: CanvasPane, zoom: number): number {
+export function canvasPageScale(viewport: Viewport, pane: CanvasPane, zoom: number, padding = CANVAS_PADDING): number {
   if (viewport !== "desktop") return 1
-  return desktopFitScale(pane) * zoom
+  return desktopFitScale(pane, padding) * zoom
 }
 
-export function canvasContentWidth(viewport: Viewport, pane: CanvasPane, zoom: number): number {
-  return Math.round(CAPTURE_WIDTH[viewport] * canvasPageScale(viewport, pane, zoom))
+export function canvasContentWidth(viewport: Viewport, pane: CanvasPane, zoom: number, padding = CANVAS_PADDING): number {
+  return Math.round(CAPTURE_WIDTH[viewport] * canvasPageScale(viewport, pane, zoom, padding))
 }
 
 export interface DeviceChrome {

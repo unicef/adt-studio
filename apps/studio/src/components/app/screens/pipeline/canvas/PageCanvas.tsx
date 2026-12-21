@@ -5,7 +5,9 @@ import { getSectionScreenshotUrl, type PageSummarySection } from "@/api/client";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import {
+  CANVAS_PADDING,
   CAPTURE_WIDTH,
+  COMPARE_PADDING,
   canvasContentWidth,
   canvasDeviceFit,
   desktopFitScale,
@@ -41,6 +43,8 @@ export interface PageCanvasProps {
   storyboardRunning?: boolean;
   onOpenSectioning: () => void;
   notice?: React.ReactNode;
+  /** In a card of the compare view: the card has its own title and margins, so the page starts at the top. */
+  compare?: boolean;
 }
 
 /**
@@ -130,6 +134,7 @@ export function PageCanvas({
   storyboardRunning,
   onOpenSectioning,
   notice,
+  compare = false,
 }: PageCanvasProps) {
   const { t } = useLingui();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -142,10 +147,11 @@ export function PageCanvas({
   const { pane, resizing } = useCanvasPane(scrollRef, !empty);
   const [dockMinimized] = useDockMinimized();
   useCanvasWheelZoom(scrollRef, zoom, onZoomChange);
+  const padding = compare ? COMPARE_PADDING : CANVAS_PADDING;
   const available = deviceAvailable(pane, dockMinimized);
   const fit =
     viewport === "desktop"
-      ? desktopFitScale(pane)
+      ? desktopFitScale(pane, padding)
       : canvasDeviceFit(viewport, available);
   useEffect(() => {
     if (!empty) publishCanvasFit(fit);
@@ -165,7 +171,7 @@ export function PageCanvas({
     );
   }
 
-  const contentWidth = canvasContentWidth(viewport, pane, zoom);
+  const contentWidth = canvasContentWidth(viewport, pane, zoom, padding);
   const pageScale =
     viewport === "desktop" ? contentWidth / CAPTURE_WIDTH.desktop : undefined;
 
@@ -209,7 +215,8 @@ export function PageCanvas({
       <ScrollArea ref={scrollRef} horizontal viewportLabel={t`Page ${page.pageNumber}`} className="min-h-0 w-full flex-1">
         <div
           className={cn(
-            "flex min-w-max flex-col items-center gap-4 px-6 pt-16 transition-[padding] duration-300 ease-out motion-reduce:transition-none",
+            "flex min-w-max flex-col items-center gap-4 px-6 transition-[padding] duration-300 ease-out motion-reduce:transition-none",
+            compare ? "pt-2" : "pt-16",
             dockMinimized ? "pb-10" : "pb-24",
           )}
         >
@@ -229,7 +236,7 @@ export function PageCanvas({
 
   return (
     <ScrollArea ref={scrollRef} horizontal viewportLabel={t`Page ${page.pageNumber}`} className="min-h-0 w-full flex-1">
-      <div className="flex min-w-max justify-center px-6 pb-[190px] pt-16">
+      <div className={cn("flex min-w-max justify-center pb-[190px]", compare ? "px-3" : "px-6 pt-16")}>
         <div
           className={cn(
             "flex flex-col gap-4",
@@ -239,7 +246,7 @@ export function PageCanvas({
         >
           {notice}
 
-          <div className="overflow-hidden rounded-lg bg-card">{slices}</div>
+          <div className={cn("overflow-hidden rounded-lg bg-card", compare && "border")}>{slices}</div>
         </div>
       </div>
     </ScrollArea>

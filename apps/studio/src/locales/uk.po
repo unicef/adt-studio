@@ -93,6 +93,9 @@ msgstr "Книгу «{title}» оновлено для читачів"
 msgid "\"A landscape forged by fire.\""
 msgstr "«Краєвид, викуваний вогнем»."
 
+msgid "“Compare with PDF” keeps it open beside the page"
+msgstr "«Порівняти з PDF» залишає її відкритою поруч зі сторінкою"
+
 msgid "\"Hoo,\" said Owl."
 msgstr "«Угу», — сказала Сова."
 
@@ -5636,6 +5639,9 @@ msgstr "Створено із заголовків"
 msgid "Built from the book’s own headings. You can edit them after the run."
 msgstr "Створено із власних заголовків книги. Після запуску їх можна редагувати."
 
+msgid "Built page"
+msgstr "Створена сторінка"
+
 msgid "Built so far"
 msgstr "Створено досі"
 
@@ -6583,8 +6589,11 @@ msgstr "Порівняйте поточну версію з вибраною з�
 msgid "Compare versions"
 msgstr "Порівняти версії"
 
-msgid "Compare with the PDF"
+msgid "Compare with PDF"
 msgstr "Порівняти з PDF"
+
+#~ msgid "Compare with the PDF"
+#~ msgstr "Порівняти з PDF"
 
 msgid "Compare with the previous test."
 msgstr "Порівняти з попереднім тестом."
@@ -9842,6 +9851,9 @@ msgstr "Дії з папкою"
 
 msgid "Following the run · Pause"
 msgstr "Стеження за запуском · Пауза"
+
+msgid "Follows the page you open in the list."
+msgstr "Показує сторінку, яку ви відкриваєте у списку."
 
 msgid "Font"
 msgstr "Шрифт"
@@ -16338,6 +16350,9 @@ msgstr "Сторінка {a}: дві сторінки вже поруч"
 msgid "Page {current}"
 msgstr "Сторінка {current}"
 
+msgid "page {first}"
+msgstr "сторінка {first}"
+
 msgid "Page {firstPage}"
 msgstr "Сторінка {firstPage}"
 
@@ -16877,11 +16892,17 @@ msgstr "Видобування з PDF"
 msgid "PDF File"
 msgstr "Файл PDF"
 
+msgid "PDF page {first}"
+msgstr "Сторінка {first} PDF"
+
 msgid "PDF page {pageLabel} preview"
 msgstr "Перегляд сторінки {pageLabel} з PDF"
 
 msgid "PDF page {pageNumber} preview"
 msgstr "Перегляд сторінки {pageNumber} з PDF"
+
+msgid "PDF pages {first}–{last}"
+msgstr "Сторінки {first}–{last} PDF"
 
 msgid "Pencil Sketch"
 msgstr "Ескіз олівцем"
@@ -21257,8 +21278,8 @@ msgstr "Показати {n}"
 msgid "Show the {name}"
 msgstr "Показати {name}"
 
-msgid "Show the built page"
-msgstr "Показати зібрану сторінку"
+#~ msgid "Show the built page"
+#~ msgstr "Показати зібрану сторінку"
 
 msgid "Show the controls"
 msgstr "Показати елементи керування"
@@ -21784,6 +21805,9 @@ msgstr "Оригінальний PDF"
 
 msgid "Source PDF uploaded — {pdfPageCount, plural, one {# page} other {# pages}}"
 msgstr "Оригінальний PDF завантажено — {pdfPageCount, plural, one {# сторінка} few {# сторінки} many {# сторінок} other {# сторінки}}"
+
+msgid "Source PDF, {pages}"
+msgstr "Оригінальний PDF, {pages}"
 
 msgid "Source text"
 msgstr "Вихідний текст"
@@ -23825,6 +23849,9 @@ msgstr "PDF або налаштування видобування недійс�
 
 msgid "The PDF page"
 msgstr "Сторінка PDF"
+
+msgid "The PDF page this was built from"
+msgstr "Сторінка PDF, з якої її створено"
 
 msgid "The PDF, settings, fonts and prompts are kept."
 msgstr "PDF, налаштування, шрифти та промпти залишаються."
@@ -27514,6 +27541,9 @@ msgstr "Я–А"
 
 msgid "Zoom"
 msgstr "Масштаб"
+
+msgid "Zoom and scroll move both sides together."
+msgstr "Масштаб і прокручування рухають обидві сторони разом."
 
 msgid "Zoom in"
 msgstr "Збільшити"

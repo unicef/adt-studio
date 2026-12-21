@@ -14,7 +14,8 @@ export interface CanvasNavigationOptions {
   onSelectQuiz: (quizIndex: number) => void
 }
 
-function overlayOpen(): boolean {
+/** A dialog, menu or popover is open on top of the canvas: it gets the keys first. */
+export function overlayOpen(): boolean {
   return (
     document.querySelector(
       "[role='dialog'][data-state='open'], [role='menu'][data-state='open'], [data-radix-popper-content-wrapper]",

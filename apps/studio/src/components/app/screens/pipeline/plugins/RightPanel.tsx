@@ -18,6 +18,8 @@ export interface RightPanelProps {
   viewport: Viewport
   editingEnabled: boolean
   ai: AiEditPanelProps
+  /** Put away while the canvas compares with the PDF. The user's own open / closed choice is kept. */
+  hidden?: boolean
 }
 
 function useRightPanelContent(context: AiEditPanelProps["context"]) {
@@ -33,9 +35,10 @@ function useRightPanelContent(context: AiEditPanelProps["context"]) {
   }
 }
 
-export function RightPanel({ label, viewport, editingEnabled, ai }: RightPanelProps) {
+export function RightPanel({ label, viewport, editingEnabled, ai, hidden = false }: RightPanelProps) {
   const { t } = useLingui()
-  const [open, setOpen] = useRightPanelOpen()
+  const [storedOpen, setOpen] = useRightPanelOpen()
+  const open = storedOpen && !hidden
   const aiVariant = useVariant("ai")
   const content = useRightPanelContent(ai.context)
   const { selection } = useCanvasEditing()
@@ -139,15 +142,15 @@ export function RightPanel({ label, viewport, editingEnabled, ai }: RightPanelPr
           setOpen(true)
           focusPanelToggle("ai-hide")
         }}
-        inert={open}
-        aria-hidden={open}
+        inert={open || hidden}
+        aria-hidden={open || hidden}
         title={content.showLabel}
         aria-label={content.showLabel}
         style={{ viewTransitionName: "step-ai-toggle" }}
         className={cn(
           "absolute top-6 right-6 z-20 grid size-8 place-items-center rounded-lg border bg-card/85 text-muted-foreground shadow-sm backdrop-blur-sm",
           "transition-[opacity,scale,background-color,color] ease-out hover:bg-muted hover:text-foreground motion-reduce:transition-none",
-          open ? "pointer-events-none scale-90 opacity-0 duration-100" : "scale-100 opacity-100 delay-150 duration-200",
+          open || hidden ? "pointer-events-none scale-90 opacity-0 duration-100" : "scale-100 opacity-100 delay-150 duration-200",
         )}
       >
         <PanelRightOpen className="size-3.5" />

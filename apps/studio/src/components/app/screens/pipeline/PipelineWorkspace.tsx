@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useLingui } from "@lingui/react/macro"
 import { useQuizzes } from "@/hooks/use-quizzes"
 import { PipelineTopBar } from "./chrome/PipelineTopBar"
 import { CanvasEmptyPanel } from "./canvas/CanvasEmptyPanel"
 import { CanvasViewportControls } from "./canvas/CanvasViewportControls"
+import { CompareCanvas } from "./canvas/compare/CompareCanvas"
+import { CompareToggle } from "./canvas/compare/CompareToggle"
 import { StoryboardTools } from "./canvas/tools/StoryboardTools"
 import { RightPanel } from "./plugins/RightPanel"
 import { usePanelFit } from "./shared/panelFit"
@@ -84,6 +86,8 @@ export function PipelineWorkspace({
   const staleness = useStoryboardStaleness(label, state.pages)
   const pageRebuild = usePageRebuild(label)
   const [chromeHidden, setChromeHidden] = useState(false)
+  const [compareOn, setCompareOn] = useState(false)
+  const closeCompare = useCallback(() => setCompareOn(false), [])
   const rowRef = useRef<HTMLDivElement>(null)
   usePanelFit(rowRef)
   const [selectedQuizIndex, setSelectedQuizIndex] = useState<number | null>(null)
@@ -155,6 +159,9 @@ export function PipelineWorkspace({
 
   const editingPageId = empty || activeQuiz ? null : activePage?.pageId ?? null
   const editingEnabled = !!editingPageId
+
+  // The choice stays while a quiz is open (a quiz has no PDF page) and applies again on the next page.
+  const comparing = compareOn && !empty && !activeQuiz && !!activePage
 
   const versionPicker =
     !empty && !activeQuiz && activePage ? (
@@ -230,6 +237,7 @@ export function PipelineWorkspace({
                 tab={activeQuiz ? "pages" : railTab}
                 onTabChange={setRailTab}
                 layersDisabled={!!activeQuiz}
+                comparing={comparing}
                 layers={<LayersTree label={label} pageId={editingPageId} title={activePage ? t`Page ${activePage.pageNumber}` : undefined} sections={activePage?.sections ?? []} />}
               />
             </RailShell>
@@ -274,7 +282,17 @@ export function PipelineWorkspace({
                   />
                 ) : (
                   activePage && (
+                    <CompareCanvas
+                      label={label}
+                      page={activePage}
+                      viewport={viewport}
+                      zoom={zoom}
+                      onZoomChange={setZoom}
+                      on={comparing}
+                      onClose={closeCompare}
+                    >
                     <PageCanvas
+                      compare={comparing}
                       label={label}
                       page={activePage}
                       viewport={viewport}
@@ -283,8 +301,8 @@ export function PipelineWorkspace({
                       sectioning={sectioningRun}
                       storyboardRunning={storyboardActivity.isActive}
                       onOpenSectioning={() => onOpenStep("sectioning")}
-                      
                     />
+                    </CompareCanvas>
                   )
                 )}
                 {!activeQuiz && <HtmlSourcePanel />}
@@ -297,11 +315,14 @@ export function PipelineWorkspace({
                   onZoomChange={setZoom}
                   chromeHidden={chromeHidden}
                   onToggleChrome={() => setChromeHidden((hidden) => !hidden)}
+                  rightPanelHidden={comparing}
+                  onShowRightPanel={closeCompare}
                   tools={
                     activeQuiz ? undefined : (
                       <>
                         <StoryboardTools />
                         {versionPicker}
+                        <CompareToggle on={compareOn} onChange={setCompareOn} />
                       </>
                     )
                   }
@@ -312,7 +333,7 @@ export function PipelineWorkspace({
         </div>
         </main>
 
-        <RightPanel label={label} viewport={viewport} editingEnabled={editingEnabled} ai={aiProps} />
+        <RightPanel label={label} viewport={viewport} editingEnabled={editingEnabled} ai={aiProps} hidden={comparing} />
       </div>
       )}
     </div>

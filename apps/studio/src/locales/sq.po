@@ -94,6 +94,9 @@ msgstr "“{title}” u përditësua për lexuesit"
 msgid "\"A landscape forged by fire.\""
 msgstr "\"Një peizazh i formuar nga zjarri.\""
 
+msgid "“Compare with PDF” keeps it open beside the page"
+msgstr "“Krahaso me PDF-në” e mban të hapur pranë faqes"
+
 msgid "\"Hoo,\" said Owl."
 msgstr "„Hu hu“, tha Bufi."
 
@@ -5637,6 +5640,9 @@ msgstr "Ndërtuar nga titujt"
 msgid "Built from the book’s own headings. You can edit them after the run."
 msgstr "Ndërtuar nga titujt e vetë librit. Mund t'i redaktosh pas ekzekutimit."
 
+msgid "Built page"
+msgstr "Faqja e ndërtuar"
+
 msgid "Built so far"
 msgstr "Ndërtuar deri tani"
 
@@ -6584,8 +6590,11 @@ msgstr "Krahasoni versionin aktual me një version të zgjedhur në të njëjtë
 msgid "Compare versions"
 msgstr "Krahaso versionet"
 
-msgid "Compare with the PDF"
+msgid "Compare with PDF"
 msgstr "Krahaso me PDF-në"
+
+#~ msgid "Compare with the PDF"
+#~ msgstr "Krahaso me PDF-në"
 
 msgid "Compare with the previous test."
 msgstr "Krahaso me testin e mëparshëm."
@@ -9843,6 +9852,9 @@ msgstr "Veprimet e dosjes"
 
 msgid "Following the run · Pause"
 msgstr "Duke ndjekur ekzekutimin · Pauzë"
+
+msgid "Follows the page you open in the list."
+msgstr "Ndjek faqen që hap në listë."
 
 msgid "Font"
 msgstr "Font"
@@ -16339,6 +16351,9 @@ msgstr "Faqja {a}: tashmë dy faqe krah për krah"
 msgid "Page {current}"
 msgstr "Faqja {current}"
 
+msgid "page {first}"
+msgstr "faqja {first}"
+
 msgid "Page {firstPage}"
 msgstr "Faqja {firstPage}"
 
@@ -16878,11 +16893,17 @@ msgstr "Nxjerrja e PDF"
 msgid "PDF File"
 msgstr "Skedar PDF"
 
+msgid "PDF page {first}"
+msgstr "Faqja {first} e PDF-së"
+
 msgid "PDF page {pageLabel} preview"
 msgstr "Pamja paraprake e faqes PDF {pageLabel}"
 
 msgid "PDF page {pageNumber} preview"
 msgstr "Pamja paraprake e faqes {pageNumber} të PDF-së"
+
+msgid "PDF pages {first}–{last}"
+msgstr "Faqet {first}–{last} të PDF-së"
 
 msgid "Pencil Sketch"
 msgstr "Skicë me Laps"
@@ -21258,8 +21279,8 @@ msgstr "Shfaq të {n}"
 msgid "Show the {name}"
 msgstr "Shfaq {name}"
 
-msgid "Show the built page"
-msgstr "Shfaq faqen e ndërtuar"
+#~ msgid "Show the built page"
+#~ msgstr "Shfaq faqen e ndërtuar"
 
 msgid "Show the controls"
 msgstr "Shfaq kontrollet"
@@ -21785,6 +21806,9 @@ msgstr "PDF Burim"
 
 msgid "Source PDF uploaded — {pdfPageCount, plural, one {# page} other {# pages}}"
 msgstr "PDF burimi u ngarkua — {pdfPageCount, plural, one {# faqe} other {# faqe}}"
+
+msgid "Source PDF, {pages}"
+msgstr "PDF burim, {pages}"
 
 msgid "Source text"
 msgstr "Teksti burimor"
@@ -23826,6 +23850,9 @@ msgstr "PDF-ja ose cilësimet e nxjerrjes janë të pavlefshme. Kontrolloni sked
 
 msgid "The PDF page"
 msgstr "Faqja e PDF-së"
+
+msgid "The PDF page this was built from"
+msgstr "Faqja e PDF-së nga e cila u ndërtua"
 
 msgid "The PDF, settings, fonts and prompts are kept."
 msgstr "PDF-ja, cilësimet, fontet dhe promptet ruhen."
@@ -27515,6 +27542,9 @@ msgstr "Z–A"
 
 msgid "Zoom"
 msgstr "Zmadhim"
+
+msgid "Zoom and scroll move both sides together."
+msgstr "Zmadhimi dhe lëvizja i lëvizin të dyja anët bashkë."
 
 msgid "Zoom in"
 msgstr "Zmadhim"

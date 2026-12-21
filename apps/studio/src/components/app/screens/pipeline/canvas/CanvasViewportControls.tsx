@@ -15,6 +15,10 @@ export interface CanvasViewportControlsProps {
   chromeHidden: boolean
   onToggleChrome: () => void
   tools?: React.ReactNode
+  /** No button of the right panel to leave room for (it is hidden while the compare is on). */
+  rightPanelHidden?: boolean
+  /** The style toolbar opens the right panel: bring it back first. */
+  onShowRightPanel?: () => void
 }
 
 export function CanvasViewportControls({
@@ -25,6 +29,8 @@ export function CanvasViewportControls({
   chromeHidden,
   onToggleChrome,
   tools,
+  rightPanelHidden = false,
+  onShowRightPanel,
 }: CanvasViewportControlsProps) {
   const { t } = useLingui()
   const [railOpen] = useRailOpen()
@@ -55,7 +61,7 @@ export function CanvasViewportControls({
     <div
       className={cn(
         "absolute right-4 top-4 z-10 flex items-center gap-1.5 transition-[translate] duration-300 ease-[cubic-bezier(.22,.61,.36,1)] motion-reduce:transition-none",
-        rightOpen ? "translate-x-0" : "-translate-x-12",
+        rightOpen || rightPanelHidden ? "translate-x-0" : "-translate-x-12",
       )}
     >
       {!chromeHidden && (
@@ -84,7 +90,7 @@ export function CanvasViewportControls({
         <ChromeToggleIcon hidden={chromeHidden} className="size-4" />
       </button>
     </div>
-    <StyleToolbar viewport={viewport} />
+    <StyleToolbar viewport={viewport} panelHidden={rightPanelHidden} onShowPanel={onShowRightPanel} />
     </>
   )
 }

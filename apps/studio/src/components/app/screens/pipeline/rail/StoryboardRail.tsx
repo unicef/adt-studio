@@ -1,9 +1,8 @@
-import { useCallback, useId, useMemo, useState } from "react"
+import { useCallback, useId, useMemo } from "react"
 import { Trans, useLingui } from "@lingui/react/macro"
-import { ArrowLeftRight, Puzzle, RotateCcw } from "lucide-react"
+import { Puzzle } from "lucide-react"
 import type { QuizItem } from "@/api/client"
 import { LAB_ENABLED, useVariant } from "@/components/app/lab/variants"
-import { PageThumb } from "@/components/app/screens/pipeline/canvas/PageThumb"
 import { useCanvasEditing } from "@/components/app/screens/pipeline/canvas/editing/CanvasEditing"
 import { useStageOutcome } from "@/components/app/screens/pipeline/outcome/useStageOutcome"
 import type { PageRebuild } from "@/components/app/screens/pipeline/runs/usePageRebuild"
@@ -12,14 +11,15 @@ import { STORYBOARD_HEX } from "@/components/app/screens/pipeline/shared/plugins
 import { usePageAspect } from "@/components/app/screens/pipeline/shared/usePageAspect"
 import type { PipelinePage } from "@/components/app/screens/pipeline/shared/usePipelineState"
 import type { RailTab } from "./PagesRail"
-import { Rail } from "./Rail"
-import type { RailPreview } from "./RailPreviewCard"
+import { PdfPageCard } from "./PdfPageCard"
+import { Rail, type RailOwnCard } from "./Rail"
 import { buildingState, type RailEntry, type RailState } from "./railModel"
 import { groupQuizzesByPage } from "./railOrder"
-import { shotWidthFor } from "./railSizes"
 import { storyboardThumb } from "./storyboardThumb"
+import type { RailPreviewTiming } from "./useRailPreview"
 
 const QUIZ_KEY = "quiz:"
+const PDF_CARD_TIMING: RailPreviewTiming = { openMs: 400, closeMs: 100, swap: true, onFocus: true }
 
 export interface StoryboardRailProps {
   label: string
@@ -36,6 +36,8 @@ export interface StoryboardRailProps {
   onTabChange: (tab: RailTab) => void
   layers: React.ReactNode
   layersDisabled: boolean
+  /** The canvas shows the PDF beside the page already: no PDF card on the rows. */
+  comparing: boolean
 }
 
 /** Lab `sbsim`: building pretends the last 75 % of pages are still to build; failed marks every fourth page. */
@@ -56,8 +58,8 @@ function useSimStates(label: string, pages: readonly PipelinePage[]): Map<string
 
 /**
  * Storyboard's rail (left-rail design §2.6): pages from the pipeline state and quizzes after
- * their page, with the run, rebuild, failed and out-of-date states as row marks; `Pages | Layers` tabs; the preview
- * card has the built page, **Compare with the PDF** and **Rebuild page**. Arrow keys open a page after a 250 ms rest,
+ * their page, with the run, rebuild, failed and out-of-date states as row marks; `Pages | Layers` tabs; a row
+ * shows the PDF page it was built from on hover and on keyboard focus. Arrow keys open a page after a 250 ms rest,
  * but only Enter does while the canvas has unsaved edits (risk 4).
  */
 export function StoryboardRail({
@@ -75,6 +77,7 @@ export function StoryboardRail({
   onTabChange,
   layers,
   layersDisabled,
+  comparing,
 }: StoryboardRailProps) {
   const { t } = useLingui()
   const idBase = useId()
@@ -83,7 +86,6 @@ export function StoryboardRail({
   const sim = useSimStates(label, pages)
   const { outcome } = useStageOutcome({ label, slug: "storyboard", pages, hasOutput: true, always: true, silent: true })
   const failedIds = useMemo(() => new Set(outcome?.pages.map((page) => page.pageId) ?? []), [outcome])
-  const [compare, setCompare] = useState<string | null>(null)
 
   const entries = useMemo<RailEntry[]>(() => {
     const byPage = groupQuizzesByPage([...quizzes])
@@ -136,53 +138,18 @@ export function StoryboardRail({
     [select],
   )
 
-  const renderPreview = useCallback(
-    (entry: RailEntry): RailPreview | null => {
-      if (entry.kind !== "page" || !entry.thumb || !("pageId" in entry.thumb)) return null
-      const pageId = entry.thumb.pageId
-      const comparing = compare === pageId
-      const width = typeof window === "undefined" ? 300 : window.innerWidth <= 1280 ? 276 : Math.min(456, Math.max(276, window.innerWidth * 0.16 - 24))
-      const height = Math.round((comparing ? width / 2 : width) / 1.6)
-      const built = (
-        <PageThumb
-          label={label}
-          pageId={pageId}
-          sectionIndex={entry.thumb.sectionIndex}
-          cacheKey={typeof entry.thumb.cacheKey === "number" ? entry.thumb.cacheKey : null}
-          layered
-          viewport="desktop"
-          fit="contain"
-          shotWidth={shotWidthFor(comparing ? width / 2 : width)}
-          className="w-full rounded-lg bg-white"
-          style={{ height }}
-        />
-      )
-      const picture = comparing ? (
-        <div className="grid grid-cols-2 gap-2">
-          <figure className="flex flex-col gap-1">
-            <figcaption className="text-[10.5px] font-medium text-muted-foreground">
-              <Trans>Source PDF</Trans>
-            </figcaption>
-            <PageThumb label={label} pageId={pageId} sectionIndex={null} fit="contain" shotWidth={shotWidthFor(width / 2)} className="w-full rounded-lg bg-white" style={{ height }} />
-          </figure>
-          <figure className="flex flex-col gap-1">
-            <figcaption className="text-[10.5px] font-medium text-muted-foreground">
-              <Trans>Storyboard</Trans>
-            </figcaption>
-            {built}
-          </figure>
-        </div>
-      ) : (
-        built
-      )
-      const actions: RailPreview["actions"] = [
-        { key: "compare", label: comparing ? t`Show the built page` : t`Compare with the PDF`, icon: ArrowLeftRight, onClick: () => setCompare(comparing ? null : pageId) },
-      ]
-      if (entry.state === "stale" || entry.state === "failed")
-        actions.push({ key: "rebuild", label: t`Rebuild page`, icon: RotateCcw, onClick: () => rebuild.rebuild([pageId]), disabled: !rebuild.canRebuild })
-      return { picture, actions }
-    },
-    [compare, label, rebuild, t],
+  // The PDF page a row was built from (board card 2). A quiz has none: it keeps the rail's own card.
+  const card = useMemo<RailOwnCard>(
+    () => ({
+      timing: PDF_CARD_TIMING,
+      off: comparing,
+      render: (entry, { row, railRight, leaving, onPointerEnter, onPointerLeave, cardRef }) => {
+        const page = entry.kind === "page" ? pages.find((candidate) => candidate.pageId === entry.key) : undefined
+        if (!page) return null
+        return <PdfPageCard label={label} page={page} row={row} railRight={railRight} leaving={leaving} onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave} cardRef={cardRef} />
+      },
+    }),
+    [label, pages, comparing],
   )
 
   const pageCount = pages.length
@@ -233,7 +200,7 @@ export function StoryboardRail({
         ) : undefined
       }
       onOpenPanel={layersDisabled ? undefined : () => onTabChange("layers")}
-      renderPreview={renderPreview}
+      card={card}
     />
   )
 }

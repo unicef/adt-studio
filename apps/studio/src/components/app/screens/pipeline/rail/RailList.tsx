@@ -25,6 +25,8 @@ export interface RailListProps {
   onPreview?: (key: string, element: HTMLElement) => void
   /** Hover on a row (preview card), `null` when the pointer leaves the list. */
   onHover?: (key: string | null, element: HTMLElement | null) => void
+  /** A row got the focus (the keys, Tab, a click). */
+  onRowFocus?: (key: string, element: HTMLElement) => void
   onEscape?: () => void
   /** The list scrolled (the preview card never opens while it scrolls). */
   onScroll?: () => void
@@ -57,6 +59,7 @@ export function RailList({
   onEnter,
   onPreview,
   onHover,
+  onRowFocus,
   onEscape,
   onScroll,
   ariaLabel,
@@ -244,8 +247,14 @@ export function RailList({
                       key={entry.key}
                       data-rail-index={index}
                       className="h-full min-w-0"
-                      onMouseEnter={(event) => onHover?.(entry.key, event.currentTarget.firstElementChild as HTMLElement | null)}
-                      onFocus={() => setFocusIndex(index)}
+                      onMouseEnter={(event) => {
+                        // A button is down: something is being dragged over the row.
+                        if (event.buttons === 0) onHover?.(entry.key, event.currentTarget.firstElementChild as HTMLElement | null)
+                      }}
+                      onFocus={(event) => {
+                        setFocusIndex(index)
+                        onRowFocus?.(entry.key, event.target)
+                      }}
                     >
                       {renderItem(entry, { selected: entry.key === selectedKey, focused: index === focus, index })}
                     </div>

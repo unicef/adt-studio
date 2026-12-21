@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react"
 import { plural } from "@lingui/core/macro"
 import { Trans, useLingui } from "@lingui/react/macro"
 import { Layers, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react"
@@ -6,19 +6,36 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils"
 import { RailFilterLine, type RailFilterOption } from "./RailFilterLine"
 import { RailList, type RailListLayout } from "./RailList"
-import { RailPreviewCard, type RailPreview } from "./RailPreviewCard"
+import { RailPreviewCard } from "./RailPreviewCard"
 import { RailCaption, RailMiniRow, RailRow } from "./RailRow"
 import { RailSearch } from "./RailSearch"
 import { RailSkeletonRows } from "./RailSkeleton"
 import { FILTER_ORDER, filterMatch, matchesNeedle, type RailEntry, type RailFilterKey } from "./railModel"
 import { MINI_ROW, ROW_GAP, fitRow, miniThumb, rowHeight, shotWidthFor, thumbBox } from "./railSizes"
 import { useRailLayout } from "./useRailWidth"
+import { RAIL_CARD_TIMING, useRailPreview, type RailPreviewTiming } from "./useRailPreview"
 import { useRailState } from "./useRailState"
 import { useRailWords } from "./railWords"
 
 
 /** Set by the shell's overlay (narrow window): this copy of the rail is the full rail, whatever the layout says. */
 export const RailOverlayContext = createContext<{ full: boolean; onPicked?: () => void }>({ full: false })
+
+export interface RailOwnCard {
+  timing: RailPreviewTiming
+  /** Never opens (Storyboard while the canvas compares with the PDF). */
+  off?: boolean
+  render: (entry: RailEntry, at: RailCardPlace) => ReactNode | null
+}
+
+export interface RailCardPlace {
+  row: DOMRect
+  railRight: number
+  leaving: boolean
+  onPointerEnter: () => void
+  onPointerLeave: () => void
+  cardRef: RefObject<HTMLDivElement | null>
+}
 
 export interface RailProps {
   /** shell: full height beside the content (Storyboard, today's stage layout). embedded: inside the Review desk page view. */
@@ -49,7 +66,8 @@ export interface RailProps {
   panel?: ReactNode
   /** Strip head button that opens the full rail on the panel (Storyboard: Layers). */
   onOpenPanel?: () => void
-  renderPreview?: (entry: RailEntry) => RailPreview | null
+  /** The stage's own card beside a row, instead of the preview card; `render` returns `null` for a row without one. */
+  card?: RailOwnCard
   /** Embedded form: Esc in the list goes back to all pages. */
   onEscape?: () => void
   /** Embedded form: the header's search text (the header field drives the rail; marks the match). */
@@ -129,7 +147,7 @@ export function Rail(props: RailProps) {
     tabs,
     panel,
     onOpenPanel,
-    renderPreview,
+    card,
     onEscape,
     externalQuery,
     onClearExternalQuery,
@@ -222,45 +240,33 @@ export function Rail(props: RailProps) {
     "--rail-text": `${tier.text}px`,
   } as CSSProperties
 
-  // ── preview card (hover 350 ms rest, leaves after 140 ms; Space on the focused row; never while scrolling) ──
-  const [preview, setPreview] = useState<{ key: string; rect: DOMRect; leaving: boolean } | null>(null)
-  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const scrolledAt = useRef(0)
-  const inCard = useRef(false)
-  const cardRef = useRef<HTMLDivElement | null>(null)
-  const closePreview = useCallback(() => {
-    setPreview((current) => (current ? { ...current, leaving: true } : null))
-    if (hoverTimer.current) clearTimeout(hoverTimer.current)
-    hoverTimer.current = setTimeout(() => setPreview(null), 140)
-  }, [])
-  const onHover = useCallback(
-    (key: string | null, element: HTMLElement | null) => {
-      if (hoverTimer.current) clearTimeout(hoverTimer.current)
-      if (!key || !element) {
-        hoverTimer.current = setTimeout(() => {
-          if (!inCard.current) closePreview()
-        }, 140)
-        return
-      }
-      hoverTimer.current = setTimeout(() => {
-        if (performance.now() - scrolledAt.current < 250) return
-        setPreview({ key, rect: element.getBoundingClientRect(), leaving: false })
-      }, 350)
-    },
-    [closePreview],
-  )
-  const onPreviewKey = useCallback((key: string, element: HTMLElement) => {
-    setPreview((current) => (current && current.key === key && !current.leaving ? null : { key, rect: element.getBoundingClientRect(), leaving: false }))
-  }, [])
-  useEffect(() => () => {
-    if (hoverTimer.current) clearTimeout(hoverTimer.current)
-  }, [])
+  // ── the card beside a row: the stage's preview card, or the stage's own (Storyboard: the PDF page) ──
+  const { preview, cardRef, hover, focus, toggle, scrolled, dismiss, enterCard, leaveCard } = useRailPreview(card?.timing ?? RAIL_CARD_TIMING, card?.off ?? false)
   const previewEntry = preview ? all.find((entry) => entry.key === preview.key) ?? null : null
+  const ownCard =
+    preview && previewEntry && card
+      ? card.render(previewEntry, {
+          row: preview.rect,
+          railRight: rootRef.current?.getBoundingClientRect().right ?? preview.rect.right,
+          leaving: preview.leaving,
+          onPointerEnter: enterCard,
+          onPointerLeave: leaveCard,
+          cardRef,
+        })
+      : null
 
   // LR01: opening a page (click, Enter, the arrows' rest) closes the preview card.
   const pick = useCallback(
     (key: string) => {
-      setPreview(null)
+      dismiss()
+      onSelect(key)
+      overlayCtx.onPicked?.()
+    },
+    [onSelect, overlayCtx, dismiss],
+  )
+  // The arrows' rest opens the page under the stage's own card, which stays: it is for the row that has the focus.
+  const settle = useCallback(
+    (key: string) => {
       onSelect(key)
       overlayCtx.onPicked?.()
     },
@@ -268,11 +274,11 @@ export function Rail(props: RailProps) {
   )
   const enter = useCallback(
     (key: string) => {
-      setPreview(null)
+      dismiss()
       ;(onEnter ?? onSelect)(key)
       overlayCtx.onPicked?.()
     },
-    [onEnter, onSelect, overlayCtx],
+    [onEnter, onSelect, overlayCtx, dismiss],
   )
   const intoList = () => {
     const target = listRef.current?.querySelector<HTMLElement>('[data-rail-key][tabindex="0"]') ?? listRef.current?.querySelector<HTMLElement>("[data-rail-key]")
@@ -453,27 +459,13 @@ export function Rail(props: RailProps) {
     body = (
       <div
         className="absolute inset-0"
-        onKeyDownCapture={(event) => {
-          // LR01 / LR02: Esc on a row with the card open closes the card and keeps the focus (it never leaves the page view).
-          if (event.key === "Escape" && preview && !preview.leaving) {
-            event.preventDefault()
-            event.stopPropagation()
-            setPreview(null)
-            return
-          }
-          if (event.key === "Tab" && !event.shiftKey && preview && !preview.leaving) {
-            const first = cardRef.current?.querySelector<HTMLElement>("button:not([disabled])")
-            if (first) {
-              event.preventDefault()
-              first.focus()
-            }
-          }
-        }}
+        // A press starts a click or a drag: no card for either.
+        onPointerDownCapture={dismiss}
         onBlur={(event) => {
           // LR01: focus leaving the list (not into the card) closes the card.
           const next = event.relatedTarget as Node | null
-          if (!preview || (next && (event.currentTarget.contains(next) || cardRef.current?.contains(next)))) return
-          setPreview(null)
+          if (next && (event.currentTarget.contains(next) || cardRef.current?.contains(next))) return
+          dismiss()
         }}
       >
         <RailList
@@ -482,16 +474,14 @@ export function Rail(props: RailProps) {
           pitch={pitch}
           rowHeight={row}
           selectedKey={selectedKey}
-          onSelect={pick}
+          onSelect={card ? settle : pick}
           onEnter={enter}
           commitDelayMs={commitDelayMs}
-          onPreview={renderPreview || hasThumbs ? onPreviewKey : undefined}
-          onHover={onHover}
+          onPreview={card || hasThumbs ? toggle : undefined}
+          onHover={hover}
+          onRowFocus={focus}
           onEscape={onEscape}
-          onScroll={() => {
-            scrolledAt.current = performance.now()
-            if (preview && !preview.leaving) closePreview()
-          }}
+          onScroll={scrolled}
           ariaLabel={title}
           // User pick (rail A "without those line markers"): no ticks in the scroll track; row marks and chips stay.
           track={false}
@@ -537,29 +527,18 @@ export function Rail(props: RailProps) {
       <p aria-live="polite" className="sr-only">
         {message}
       </p>
-      {preview && previewEntry && (
+      {preview && previewEntry && (ownCard ?? (
         <RailPreviewCard
           entry={previewEntry}
           anchor={preview.rect}
           stateWord={stateWord(previewEntry)}
           ratio={ratio}
-          preview={renderPreview?.(previewEntry)}
           leaving={preview.leaving}
           cardRef={cardRef}
-          onPointerEnter={() => {
-            inCard.current = true
-            if (hoverTimer.current) clearTimeout(hoverTimer.current)
-          }}
-          onPointerLeave={() => {
-            inCard.current = false
-            closePreview()
-          }}
-          onClose={() => {
-            setPreview(null)
-            listRef.current?.querySelector<HTMLElement>(`[data-rail-key="${CSS.escape(previewEntry.key)}"]`)?.focus()
-          }}
+          onPointerEnter={enterCard}
+          onPointerLeave={leaveCard}
         />
-      )}
+      ))}
     </nav>
   )
 }

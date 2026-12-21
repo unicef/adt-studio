@@ -254,7 +254,16 @@ function usePresence(show: boolean) {
   return { mounted: mounted || show, entered: entered && show }
 }
 
-export function StyleToolbar({ viewport }: { viewport: Viewport }) {
+export function StyleToolbar({
+  viewport,
+  panelHidden = false,
+  onShowPanel,
+}: {
+  viewport: Viewport
+  /** The right panel is put away (Compare with PDF): the full style panel is not on screen, whatever it was left at. */
+  panelHidden?: boolean
+  onShowPanel?: () => void
+}) {
   const editing = useCanvasEditing()
   const tools = useStoryboardTools()
   const style = useSelectedElementStyle()
@@ -363,8 +372,11 @@ export function StyleToolbar({ viewport }: { viewport: Viewport }) {
           <Bar
             target={shown.target}
             available={available}
-            advanced={!humanVisible}
-            onAdvanced={openHuman}
+            advanced={!humanVisible || panelHidden}
+            onAdvanced={() => {
+              onShowPanel?.()
+              openHuman()
+            }}
             onEscape={() => {
               style.deselect()
               focusCanvas()

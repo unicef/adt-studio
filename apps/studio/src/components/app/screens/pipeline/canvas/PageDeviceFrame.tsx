@@ -20,7 +20,7 @@ export function PageDeviceFrame({
 }: PageDeviceFrameProps) {
   const frame = getDeviceFrame(viewport, screenWidth)
   const scale = deviceFitScale(frame, available) * zoom
-  const screen = <div className="size-full overflow-y-auto">{children}</div>
+  const screen = <div data-device-screen className="size-full overflow-y-auto">{children}</div>
 
   return (
     <div

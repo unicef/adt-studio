@@ -92,6 +92,9 @@ msgstr "«{title}» está actualizado para los lectores"
 msgid "\"A landscape forged by fire.\""
 msgstr "\\\"Un paisaje forjado por el fuego.\\\""
 
+msgid "“Compare with PDF” keeps it open beside the page"
+msgstr "«Comparar con el PDF» lo mantiene abierto junto a la página"
+
 msgid "\"Hoo,\" said Owl."
 msgstr "“Uh, uh”, dijo Búho."
 
@@ -5635,6 +5638,9 @@ msgstr "Creado a partir de los encabezados"
 msgid "Built from the book’s own headings. You can edit them after the run."
 msgstr "Creado a partir de los propios encabezados del libro. Puedes editarlos después de la ejecución."
 
+msgid "Built page"
+msgstr "Página creada"
+
 msgid "Built so far"
 msgstr "Construido hasta ahora"
 
@@ -6582,8 +6588,11 @@ msgstr "Compara la versión actual con una versión elegida en el mismo tamaño 
 msgid "Compare versions"
 msgstr "Comparar versiones"
 
-msgid "Compare with the PDF"
+msgid "Compare with PDF"
 msgstr "Comparar con el PDF"
+
+#~ msgid "Compare with the PDF"
+#~ msgstr "Comparar con el PDF"
 
 msgid "Compare with the previous test."
 msgstr "Comparar con la prueba anterior."
@@ -9841,6 +9850,9 @@ msgstr "Acciones de la carpeta"
 
 msgid "Following the run · Pause"
 msgstr "Siguiendo la ejecución · Pausar"
+
+msgid "Follows the page you open in the list."
+msgstr "Sigue la página que abras en la lista."
 
 msgid "Font"
 msgstr "Fuente"
@@ -16337,6 +16349,9 @@ msgstr "Página {a}: ya tiene dos páginas una al lado de la otra"
 msgid "Page {current}"
 msgstr "Página {current}"
 
+msgid "page {first}"
+msgstr "página {first}"
+
 msgid "Page {firstPage}"
 msgstr "Página {firstPage}"
 
@@ -16876,11 +16891,17 @@ msgstr "Extracción de PDF"
 msgid "PDF File"
 msgstr "Archivo PDF"
 
+msgid "PDF page {first}"
+msgstr "Página {first} del PDF"
+
 msgid "PDF page {pageLabel} preview"
 msgstr "Vista previa de la página PDF {pageLabel}"
 
 msgid "PDF page {pageNumber} preview"
 msgstr "Vista previa de la página {pageNumber} del PDF"
+
+msgid "PDF pages {first}–{last}"
+msgstr "Páginas {first}–{last} del PDF"
 
 msgid "Pencil Sketch"
 msgstr "Dibujo a lápiz"
@@ -21256,8 +21277,8 @@ msgstr "Mostrar las {n}"
 msgid "Show the {name}"
 msgstr "Mostrar {name}"
 
-msgid "Show the built page"
-msgstr "Mostrar la página construida"
+#~ msgid "Show the built page"
+#~ msgstr "Mostrar la página construida"
 
 msgid "Show the controls"
 msgstr "Mostrar los controles"
@@ -21783,6 +21804,9 @@ msgstr "PDF Fuente"
 
 msgid "Source PDF uploaded — {pdfPageCount, plural, one {# page} other {# pages}}"
 msgstr "PDF de origen subido — {pdfPageCount, plural, one {# página} other {# páginas}}"
+
+msgid "Source PDF, {pages}"
+msgstr "PDF fuente, {pages}"
 
 msgid "Source text"
 msgstr "Texto original"
@@ -23824,6 +23848,9 @@ msgstr "El PDF o la configuración de extracción no son válidos. Comprueba el 
 
 msgid "The PDF page"
 msgstr "La página del PDF"
+
+msgid "The PDF page this was built from"
+msgstr "La página del PDF de la que se creó"
 
 msgid "The PDF, settings, fonts and prompts are kept."
 msgstr "Se conservan el PDF, la configuración, las fuentes y los prompts."
@@ -27513,6 +27540,9 @@ msgstr "Z–A"
 
 msgid "Zoom"
 msgstr "Zoom"
+
+msgid "Zoom and scroll move both sides together."
+msgstr "El zoom y el desplazamiento mueven los dos lados a la vez."
 
 msgid "Zoom in"
 msgstr "Acercar"
