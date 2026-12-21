@@ -14331,6 +14331,9 @@ msgstr "згин"
 msgid "The ideal choice for novels, focused on a clean and continuous reading experience."
 msgstr "Ідеальний вибір для романів: зручне й безперервне читання без зайвих деталей."
 
+msgid "The image's dimensions could not be read. Upload a valid PNG or JPEG image."
+msgstr "Не вдалося визначити розміри зображення. Завантажте дійсне зображення PNG або JPEG."
+
 msgid "The import didn’t finish"
 msgstr "Імпорт не завершено"
 
@@ -15045,6 +15048,9 @@ msgstr "Це зображення декоративне. Програми зч�
 
 msgid "This image is marked decorative — click to un-mark"
 msgstr "Це зображення позначено як декоративне — клацніть, щоб зняти позначку"
+
+msgid "This image type is not supported. Upload a PNG or JPEG image."
+msgstr "Цей тип зображення не підтримується. Завантажте зображення PNG або JPEG."
 
 msgid "This is a preview of the options you have selected for your book, each option affects the preview in a different way."
 msgstr "Це попередній перегляд параметрів, які ви вибрали для книги. Кожен параметр по-своєму впливає на перегляд."
