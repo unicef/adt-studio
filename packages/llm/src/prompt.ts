@@ -17,11 +17,14 @@ const IMAGE_MARKER_START = "\x00IMG:"
 const IMAGE_MARKER_END = "\x00"
 const PROMPT_VERSIONS_DIR = ".versions"
 const PROMPT_CURRENT_VERSION_FILE = ".current"
+const PROMPT_DRAFT_FILE = "__draft__.liquid"
 
 export interface CreatePromptEngineOptions {
   /** Model the base templates target; steps on it skip variant lookup.
    *  Defaults to DEFAULT_BASE_PROMPT_MODEL_ID. */
   basePromptModelId?: string
+  /** Read-only prospective files, keyed by absolute path. Never persisted. */
+  sourceOverrides?: Readonly<Record<string, string>>
 }
 
 export interface PromptRenderOptions {
@@ -46,30 +49,657 @@ export interface PromptEngine {
   resolvePrompt(templateName: string, options?: PromptRenderOptions): PromptResolution
 }
 
+/** One prompt (or layout template) an operation will render. */
+export interface LiquidSourceRequest {
+  name: string
+  /** Prompt roots only: the model whose variant is looked up first. */
+  modelId?: string
+}
+
+/** How one requested template resolved inside a capture. */
+export interface CapturedLiquidRequest {
+  readonly name: string
+  /** Canonical model whose variant was looked up, or null for the base prompt. */
+  readonly modelId: string | null
+  /** Logical name of the resolved file; null when the template is not installed. */
+  readonly resolved: string | null
+  /** The template reaches an include/render/layout target only known at render time. */
+  readonly dynamic: boolean
+  /** Literal targets that no root provides. */
+  readonly missing: readonly string[]
+}
+
 /**
- * Create a prompt engine that renders Liquid templates from a directory.
+ * One frozen read of Liquid sources. Engines built from it never touch the
+ * disk again: an edit made after the capture cannot reach an operation that
+ * was admitted with it. The maps are sealed; nobody can add to or change a
+ * capture after it is taken.
+ */
+export interface CapturedLiquidSources {
+  readonly kind: "captured-liquid-sources"
+  readonly versioned: boolean
+  readonly basePromptModelId: string
+  readonly absentFiles: readonly string[]
+  readonly absentDirectories: readonly string[]
+  readonly roots: readonly string[]
+  /**
+   * `closure`: exactly the files the requested templates resolve to, with
+   * their literal include/render/layout targets. `namespace`: every selected
+   * source under the roots, taken when no requests were given or when a
+   * requested template has a target that is only known at render time.
+   */
+  readonly scope: "closure" | "namespace"
+  /**
+   * True when the capture provably holds everything the requested templates
+   * can read. False for a capture without requests and whenever a render-time
+   * target exists: such a capture supports targets in the selected namespace, but never
+   * enumerates inactive version siblings. An unobserved version-directory
+   * candidate fails closed, even when a later root contains that name.
+   * Its digest must not be used to certify that an earlier output is reusable.
+   */
+  readonly complete: boolean
+  readonly requests: readonly CapturedLiquidRequest[]
+  /** Absolute path → UTF-8 source (plus `.current` pointer text). */
+  readonly files: ReadonlyMap<string, string>
+  /** Version directory → the one selected file inside it. */
+  readonly selectedVersions: ReadonlyMap<string, string>
+  /** Version directory → listing recorded only when its pointer was unusable. */
+  readonly versionListings: ReadonlyMap<string, readonly string[]>
+  /** Prospective files that were part of this capture. */
+  readonly overrides: readonly string[]
+  /** Prospective paths which also existed on disk at capture time. */
+  readonly installedOverrides: readonly string[]
+  /** Path-independent identity of the captured sources and their resolution. */
+  readonly digest: string
+}
+export type CapturedPromptSources = CapturedLiquidSources
+
+export interface PromptDependencies {
+  /** Null when the template itself is not installed. */
+  resolution: PromptResolution | null
+  /** Resolved template first, then literal include/render/layout targets in visit order. */
+  sources: string[]
+  /** The files those sources were read from, in the same order. */
+  files: string[]
+  /** A non-literal include/render/layout target: the static closure is incomplete. */
+  dynamic: boolean
+  missing: string[]
+}
+
+interface PromptFs {
+  read(file: string): string
+  exists(file: string): boolean
+  /** Legacy disk resolution ignores prospective flat files that do not exist. */
+  installed?(file: string): boolean
+  readPointer?(file: string): string
+  legacyDisk?: boolean
+  isOverride(file: string): boolean
+  dirExists(dir: string): boolean
+  listVersions(dir: string): string[]
+}
+
+const LIQUID_EXTNAME = ".liquid"
+const LIQUID_TAG = /{%-?\s*([\s\S]*?)\s*-?%}/g
+
+interface LiquidReference { name?: string; dynamic: boolean }
+
+/**
+ * The partials one source names, in document order: `include`, `render` and
+ * `layout`, also inside a `{% liquid %}` block. A quoted name is literal
+ * unless it embeds output or tags; an unquoted one is evaluated at render
+ * time. `none` names nothing. This mirrors liquidjs's own file-name parsing.
+ */
+function liquidReferences(source: string): LiquidReference[] {
+  const references: LiquidReference[] = []
+  const visit = (statement: string) => {
+    const match = /^(?:include|render|layout)(?![\w-])\s*([\s\S]+)$/.exec(statement.trim())
+    if (!match) return
+    const quoted = /^(["'])([\s\S]*?)\1/.exec(match[1])
+    if (quoted) references.push(/{{|{%/.test(quoted[2]) ? { dynamic: true } : { name: quoted[2], dynamic: false })
+    else if (!/^none(?![\w.-])/.test(match[1])) references.push({ dynamic: true })
+  }
+  for (const tag of source.matchAll(LIQUID_TAG)) {
+    if (/^liquid\s/.test(tag[1])) tag[1].slice("liquid".length).split("\n").forEach(visit)
+    else visit(tag[1])
+  }
+  return references
+}
+
+/** liquidjs's `fs.resolve`: only a name without an extension gets `.liquid`. */
+function resolveLiquidPath(dir: string, file: string): string {
+  return path.resolve(dir, path.extname(file) ? file : file + LIQUID_EXTNAME)
+}
+
+function containsPath(root: string, file: string): boolean {
+  const relative = path.relative(root, file)
+  return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)
+}
+
+/** liquidjs's partial lookup: a `./` or `../` name is tried beside the file
+ * that names it, then every root in order; a hit must lie inside a root. */
+function lookupLiquidFile(pfs: PromptFs, name: string, searchRoots: readonly string[], currentFile?: string): string | undefined {
+  const candidates = [
+    ...(currentFile && /^\.\.?[\\/]/.test(name) ? [resolveLiquidPath(path.dirname(currentFile), name)] : []),
+    ...searchRoots.map((root) => resolveLiquidPath(root, name)),
+  ]
+  return candidates.find((candidate) => searchRoots.some((root) => containsPath(root, candidate)) && pfs.exists(candidate))
+}
+
+/** Everything `entry` can read through literal references. */
+function liquidClosure(pfs: PromptFs, entry: string, searchRoots: readonly string[], entryHasPath = true) {
+  const sources = new Map<string, string>()
+  const missing: string[] = []
+  let dynamic = false
+  const visit = (file: string) => {
+    if (sources.has(file)) return
+    const source = pfs.read(file)
+    sources.set(file, source)
+    for (const reference of liquidReferences(source)) {
+      if (reference.name === undefined) { dynamic = true; continue }
+      const partial = lookupLiquidFile(pfs, reference.name, searchRoots, file === entry && !entryHasPath ? undefined : file)
+      if (partial) visit(partial)
+      else missing.push(reference.name)
+    }
+  }
+  visit(entry)
+  return { files: [...sources.keys()], sources: [...sources.values()], dynamic, missing }
+}
+
+function isMissing(error: unknown): boolean {
+  return ["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")
+}
+
+function enoent(file: string): Error {
+  return Object.assign(new Error(`ENOENT: not in the captured sources: ${file}`), { code: "ENOENT" })
+}
+
+function diskPromptFs(overrides: Readonly<Record<string, string>>): PromptFs {
+  return {
+    legacyDisk: true,
+    installed: (file) => fs.existsSync(file),
+    readPointer: (file) => fs.readFileSync(file, "utf-8"),
+    read: (file) => overrides[file] ?? fs.readFileSync(file, "utf-8"),
+    exists: (file) => Object.hasOwn(overrides, file) || fs.existsSync(file),
+    isOverride: (file) => Object.hasOwn(overrides, file),
+    dirExists: (dir) => fs.existsSync(dir),
+    listVersions: (dir) => fs.readdirSync(dir),
+  }
+}
+
+/**
+ * A disk reader that remembers each answer, so a capture reads every file it
+ * needs exactly once and later serves precisely what it saw, absences
+ * included. Probing a file reads it: there is no window between the two.
+ */
+/** Capture boundaries follow canonical paths; disk engines retain their legacy reader. */
+function capturePathGuard(roots: readonly string[]) {
+  const canonicalRoots = roots.filter((root) => fs.existsSync(root)).map((root) => fs.realpathSync(root))
+  return (file: string): void => {
+    if (!roots.some((root) => containsPath(root, file))) throw new Error(`Capture path outside roots: ${file}`)
+    let existing = file
+    while (!fs.existsSync(existing)) {
+      const parent = path.dirname(existing)
+      if (parent === existing) break
+      existing = parent
+    }
+    const canonical = fs.realpathSync(existing)
+    const ancestors = new Set<string>()
+    for (let ancestor = existing; roots.some((root) => containsPath(root, ancestor)); ancestor = path.dirname(ancestor)) {
+      const real = fs.realpathSync(ancestor)
+      if (ancestors.has(real)) throw new Error(`Capture directory cycle: ${file}`)
+      ancestors.add(real)
+      if (path.dirname(ancestor) === ancestor) break
+    }
+    if (!canonicalRoots.some((root) => containsPath(root, canonical))) {
+      // A missing root is allowed; it contributes no disk sources.
+      if (!fs.existsSync(file) && roots.some((root) => !fs.existsSync(root) && containsPath(root, file))) return
+      throw new Error(`Capture symlink outside roots: ${file}`)
+    }
+  }
+}
+
+function recordingPromptFs(overrides: Readonly<Record<string, string>>, roots: readonly string[], installedOverrides: readonly string[]) {
+  const guard = capturePathGuard(roots)
+  const files = new Map<string, string>()
+  const absent = new Set<string>()
+  const installed = new Map(Object.keys(overrides).map((file) => [file, installedOverrides.includes(file)]))
+  const dirs = new Map<string, boolean>()
+  const listings = new Map<string, readonly string[]>()
+  const exists = (file: string): boolean => {
+    if (files.has(file)) return true
+    if (absent.has(file)) return false
+    try {
+      guard(file)
+      if (!Object.hasOwn(overrides, file) && !fs.statSync(file).isFile()) throw new Error(`Capture source is not a regular file: ${file}`)
+      files.set(file, Object.hasOwn(overrides, file) ? overrides[file] : fs.readFileSync(file, "utf-8"))
+      return true
+    } catch (error) {
+      if (!isMissing(error)) throw error
+      absent.add(file)
+      return false
+    }
+  }
+  const pfs: PromptFs = {
+    installed(file) {
+      if (!installed.has(file)) {
+        guard(file)
+        const present = fs.existsSync(file)
+        installed.set(file, present)
+        if (!present && !Object.hasOwn(overrides, file)) absent.add(file)
+      }
+      if (!installed.get(file)) absent.add(file)
+      return installed.get(file)! && exists(file)
+    },
+    exists,
+    read(file) {
+      if (!exists(file)) throw enoent(file)
+      return files.get(file)!
+    },
+    isOverride: (file) => Object.hasOwn(overrides, file),
+    dirExists(dir) {
+      guard(dir)
+      if (!dirs.has(dir)) dirs.set(dir, fs.existsSync(dir))
+      return dirs.get(dir)!
+    },
+    listVersions(dir) {
+      if (!listings.has(dir)) {
+        // Only an unusable pointer gets here, and only the latest file matters.
+        const latest = fs.readdirSync(dir).filter((file) => file.endsWith(LIQUID_EXTNAME)).sort().at(-1)
+        listings.set(dir, latest ? [latest] : [])
+      }
+      return [...listings.get(dir)!]
+    },
+  }
+  return { pfs, files, dirs, listings, absent, installed }
+}
+
+function capturedPromptFs(captured: Pick<CapturedLiquidSources, "files" | "selectedVersions" | "versionListings" | "overrides" | "installedOverrides" | "absentFiles" | "absentDirectories" | "scope" | "versioned">): PromptFs {
+  const overrides = new Set(captured.overrides)
+  const installed = new Set(captured.installedOverrides)
+  const absent = new Set(captured.absentFiles)
+  const absentDirs = new Set(captured.absentDirectories)
+  const exists = (file: string) => {
+    if (captured.files.has(file)) return true
+    if (absent.has(file)) return false
+    if (path.basename(file) === PROMPT_CURRENT_VERSION_FILE && captured.versionListings.has(path.dirname(file))) return false
+    if (captured.scope === "closure" || (captured.versioned && file.split(path.sep).includes(PROMPT_VERSIONS_DIR))) {
+      throw Object.assign(new Error(`Source lookup was not captured: ${file}`), { code: "CAPTURE_MISS" })
+    }
+    return false
+  }
+  return {
+    installed: (file) => overrides.has(file) && !installed.has(file) ? false : exists(file),
+    read(file) {
+      const source = captured.files.get(file)
+      if (source === undefined) throw enoent(file)
+      return source
+    },
+    exists,
+    isOverride: (file) => overrides.has(file),
+    dirExists: (dir) => {
+      if (captured.selectedVersions.has(dir) || captured.versionListings.has(dir)) return true
+      if (captured.scope === "namespace" || absentDirs.has(dir)) return false
+      throw Object.assign(new Error(`Directory lookup was not captured: ${dir}`), { code: "CAPTURE_MISS" })
+    },
+    listVersions: (dir) => [...(captured.versionListings.get(dir) ?? [])],
+  }
+}
+
+const captures = new WeakSet<object>()
+
+export function isCapturedLiquidSources(value: unknown): value is CapturedLiquidSources {
+  return typeof value === "object" && value !== null && captures.has(value)
+}
+
+/** A read-only view with no reference to a mutable Map: a cast cannot write to it. */
+function sealedMap<K, V>(entries: Iterable<readonly [K, V]>): ReadonlyMap<K, V> {
+  const map = new Map<K, V>(entries)
+  const sealed: ReadonlyMap<K, V> = Object.freeze({
+    get size() { return map.size },
+    get: (key: K) => map.get(key),
+    has: (key: K) => map.has(key),
+    forEach(callback: (value: V, key: K, self: ReadonlyMap<K, V>) => void, thisArg?: unknown) {
+      map.forEach((value, key) => callback.call(thisArg, value, key, sealed))
+    },
+    entries: () => map.entries(),
+    keys: () => map.keys(),
+    values: () => map.values(),
+    [Symbol.iterator]: () => map[Symbol.iterator](),
+  })
+  return sealed
+}
+
+function isDirectory(file: string, entry: fs.Dirent): boolean {
+  if (entry.isDirectory()) return true
+  if (!entry.isSymbolicLink()) return false
+  try { return fs.statSync(file).isDirectory() } catch { return false }
+}
+
+function isValidCurrentVersion(currentVersion: string): boolean {
+  return currentVersion.endsWith(LIQUID_EXTNAME) && !currentVersion.includes("/") && !currentVersion.includes("\\") && !currentVersion.includes("..")
+}
+
+function isVersionDir(dir: string): boolean {
+  return path.basename(path.dirname(dir)) === PROMPT_VERSIONS_DIR
+}
+
+function logicalName(roots: readonly string[], selectedFiles: ReadonlySet<string>, file: string): string {
+  const index = roots.findIndex((root) => file === root || file.startsWith(root + path.sep))
+  // A selected version is named by its directory, so a draft and the file a
+  // Save later writes for it have one identity.
+  const relative = index < 0 ? file : path.relative(roots[index], selectedFiles.has(file) ? path.dirname(file) : file)
+  return `${index}:${relative.split(path.sep).join("/")}`
+}
+
+function logicalSourceEntries(
+  roots: readonly string[], files: ReadonlyMap<string, string>, selectedVersions: ReadonlyMap<string, string>,
+): Array<[string, string]> {
+  const selectedFiles = new Set(selectedVersions.values())
+  return [...files].filter(([file]) => path.basename(file) !== PROMPT_CURRENT_VERSION_FILE)
+    .map(([file, source]): [string, string] => [logicalName(roots, selectedFiles, file), source])
+    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+}
+
+interface CaptureOptions {
+  sourceOverrides?: Readonly<Record<string, string>>
+  /** False for plain template roots: no `.versions` selection, no model variants. */
+  versioned?: boolean
+  /** The templates the operation renders. Without it the whole namespace is captured. */
+  requests?: readonly LiquidSourceRequest[]
+  basePromptModelId?: string
+}
+
+interface RawCapture {
+  files: Map<string, string>
+  selectedVersions: Map<string, string>
+  versionListings: Map<string, readonly string[]>
+  overrides: string[]
+  absentFiles: string[]
+  absentDirectories: string[]
+}
+
+/**
+ * Every selected source under the roots. Flat and namespaced files are read
+ * as they are; a `.versions/<name>` directory contributes only the file its
+ * `.current` pointer selects. A valid pointer is followed without listing the
+ * directory, so inactive history is neither enumerated nor read. Only an
+ * absent or unusable pointer falls back to the engine's latest-file rule.
+ */
+function captureNamespace(roots: readonly string[], overrides: Readonly<Record<string, string>>, versioned: boolean): RawCapture {
+  const files = new Map<string, string>()
+  const absentFiles = new Set<string>()
+  const selectedVersions = new Map<string, string>()
+  const versionListings = new Map<string, readonly string[]>()
+  const guard = capturePathGuard(roots)
+  const active = new Set<string>()
+  const read = (file: string) => {
+    guard(file)
+    if (!fs.statSync(file).isFile()) throw new Error(`Capture source is not a regular file: ${file}`)
+    return fs.readFileSync(file, "utf-8")
+  }
+  const walk = (dir: string) => {
+    guard(dir)
+    const canonical = fs.realpathSync(dir)
+    if (active.has(canonical)) throw new Error(`Capture directory cycle: ${dir}`)
+    active.add(canonical)
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const file = path.join(dir, entry.name)
+      if (versioned && entry.name === PROMPT_VERSIONS_DIR) continue
+      guard(file)
+      if (isDirectory(file, entry)) walk(file)
+      // Any file can be a render-time target: a name with its own extension
+      // is looked up as written.
+      else if (path.extname(file) && !files.has(file)) files.set(file, read(file))
+    }
+    active.delete(canonical)
+  }
+  for (const root of roots) {
+    if (!fs.existsSync(root)) continue
+    walk(root)
+    const versions = path.join(root, PROMPT_VERSIONS_DIR)
+    if (!versioned || !fs.existsSync(versions)) continue
+    guard(versions)
+    for (const entry of fs.readdirSync(versions, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const versionDir = path.join(versions, entry.name)
+      guard(versionDir)
+      if (!isDirectory(versionDir, entry)) continue
+      const currentPath = path.join(versionDir, PROMPT_CURRENT_VERSION_FILE)
+      let selected: string | undefined
+      if (fs.existsSync(currentPath)) {
+        const pointer = read(currentPath)
+        files.set(currentPath, pointer)
+        const candidate = path.join(versionDir, pointer.trim())
+        if (isValidCurrentVersion(pointer.trim())) {
+          if (fs.existsSync(candidate)) selected = candidate
+          else absentFiles.add(candidate)
+        }
+      }
+      if (!selected) {
+        const latest = fs.readdirSync(versionDir).filter((file) => file.endsWith(LIQUID_EXTNAME)).sort().at(-1)
+        versionListings.set(versionDir, latest ? [latest] : [])
+        if (latest) selected = path.join(versionDir, latest)
+      }
+      if (selected) {
+        files.set(selected, read(selected))
+        selectedVersions.set(versionDir, selected)
+      }
+    }
+  }
+  for (const [file, source] of Object.entries(overrides)) {
+    guard(file)
+    files.set(file, source)
+    const versionDir = path.dirname(file)
+    if (path.basename(file) !== PROMPT_DRAFT_FILE || !isVersionDir(versionDir)) continue
+    // The draft is the selection now; the version it supersedes is history.
+    const superseded = selectedVersions.get(versionDir)
+    if (superseded && superseded !== file) files.delete(superseded)
+    selectedVersions.set(versionDir, file)
+  }
+  // A selected version may name a sibling file literally. Probe exactly that
+  // name; never list the directory to discover it.
+  const pending = [...selectedVersions.values()]
+  for (let file = pending.pop(); file; file = pending.pop()) {
+    for (const reference of liquidReferences(files.get(file) ?? "")) {
+      if (reference.name === undefined) continue
+      const sibling = resolveLiquidPath(path.dirname(file), reference.name)
+      if (!roots.some((root) => containsPath(root, sibling))) continue
+      if (files.has(sibling)) continue
+      if (!fs.existsSync(sibling)) { absentFiles.add(sibling); continue }
+      files.set(sibling, read(sibling))
+      pending.push(sibling)
+    }
+  }
+  return { files, selectedVersions, versionListings, overrides: Object.keys(overrides), absentFiles: [...absentFiles], absentDirectories: [] }
+}
+
+interface RequestDependencies { request: LiquidSourceRequest; modelId: string | null; dependencies: PromptDependencies }
+
+function requestDependencies(
+  roots: string[], pfs: PromptFs, requests: readonly LiquidSourceRequest[], versioned: boolean, basePromptModelId: string,
+): RequestDependencies[] {
+  const seen = new Set<string>()
+  const result: RequestDependencies[] = []
+  for (const request of requests) {
+    const modelId = versioned ? resolvePromptModelId(request.modelId, basePromptModelId) : null
+    const key = JSON.stringify([request.name, modelId])
+    if (seen.has(key)) continue
+    seen.add(key)
+    const dependencies = versioned
+      ? promptDependencies(roots, pfs, request.name, { modelId: request.modelId }, basePromptModelId)
+      : templateDependencies(roots, pfs, request.name)
+    result.push({ request, modelId, dependencies })
+  }
+  return result
+}
+
+/**
+ * Read Liquid sources once.
+ *
+ * With `requests`, only what those templates resolve to is read: the selected
+ * file of each, and the literal include/render/layout targets reachable from
+ * it. Nothing else under the roots is listed, read or bound, so an edit to an
+ * unrelated prompt does not change the digest. A valid `.current` pointer is
+ * followed without listing its directory.
+ *
+ * A target that is only known at render time cannot be enumerated ahead of
+ * the render. Then the selected namespace is captured instead and `complete` is false.
+ * Inactive version siblings remain excluded. Unobserved candidates in a
+ * version directory fail closed rather than falling through to another root.
+ * Supporting these dynamic lookups requires separately captured context evidence.
+ */
+export function captureLiquidSources(rootsInput: string | readonly string[], options: CaptureOptions = {}): CapturedLiquidSources {
+  const roots = (typeof rootsInput === "string" ? [rootsInput] : [...rootsInput]).map((root) => path.resolve(root))
+  const overrides = Object.fromEntries(Object.entries(options.sourceOverrides ?? {}).filter(([file]) => path.basename(file) !== PROMPT_CURRENT_VERSION_FILE).map(([file, source]) => [path.resolve(file), source]))
+  const installedOverrides = Object.freeze(Object.keys(overrides).filter((file) => fs.existsSync(file)))
+  const versioned = options.versioned !== false
+  const basePromptModelId = options.basePromptModelId ?? DEFAULT_BASE_PROMPT_MODEL_ID
+
+  let raw: RawCapture | undefined
+  let resolved: RequestDependencies[] = []
+  if (options.requests) {
+    const recording = recordingPromptFs(overrides, roots, installedOverrides)
+    resolved = requestDependencies(roots, recording.pfs, options.requests, versioned, basePromptModelId)
+    if (!resolved.some(({ dependencies }) => dependencies.dynamic)) {
+      const selectedVersions = new Map<string, string>()
+      for (const [dir, present] of recording.dirs) {
+        if (!present) continue
+        const latest = recording.listings.get(dir)?.at(-1)
+        const selected = currentVersionedPromptPath(dir, recording.pfs) ?? (latest ? path.join(dir, latest) : undefined)
+        if (selected && recording.files.has(selected)) selectedVersions.set(dir, selected)
+      }
+      const used = Object.keys(overrides).filter((file) => recording.files.has(file))
+      for (const file of used) {
+        if (path.basename(file) === PROMPT_DRAFT_FILE && isVersionDir(path.dirname(file))) selectedVersions.set(path.dirname(file), file)
+      }
+      raw = { files: recording.files, selectedVersions, versionListings: recording.listings, overrides: used, absentFiles: [...recording.absent], absentDirectories: [...recording.dirs].filter(([, present]) => !present).map(([dir]) => dir) }
+    }
+  }
+  const scope = raw ? "closure" as const : "namespace" as const
+  raw ??= captureNamespace(roots, overrides, versioned)
+
+  const files = sealedMap(raw.files)
+  const selectedVersions = sealedMap(raw.selectedVersions)
+  const versionListings = sealedMap([...raw.versionListings].map(([dir, listing]): [string, readonly string[]] => [dir, Object.freeze([...listing])]))
+  const base = { scope, versioned, basePromptModelId, absentFiles: Object.freeze(raw.absentFiles), absentDirectories: Object.freeze(raw.absentDirectories), installedOverrides, kind: "captured-liquid-sources" as const, roots: Object.freeze(roots), files, selectedVersions, versionListings, overrides: Object.freeze([...raw.overrides]) }
+  // A namespace capture re-read the roots: describe the requests as it sees them.
+  if (scope === "namespace" && options.requests) {
+    resolved = requestDependencies(roots, capturedPromptFs(base), options.requests, versioned, basePromptModelId)
+  }
+  const selectedFiles = new Set(raw.selectedVersions.values())
+  const requests = Object.freeze(resolved.map(({ request, modelId, dependencies }): CapturedLiquidRequest => Object.freeze({
+    name: request.name, modelId,
+    resolved: dependencies.resolution ? logicalName(roots, selectedFiles, dependencies.resolution.filePath) : null,
+    dynamic: dependencies.dynamic,
+    missing: Object.freeze([...dependencies.missing]),
+  })))
+  const digest = createHash("sha256").update(JSON.stringify({
+    scope, versioned, basePromptModelId,
+    sources: logicalSourceEntries(roots, raw.files, raw.selectedVersions),
+    requests: requests.map((request) => [request.name, request.modelId, request.resolved, request.missing]),
+  })).digest("hex")
+  const captured = Object.freeze({ ...base, scope, complete: scope === "closure", requests, digest })
+  captures.add(captured)
+  return captured
+}
+
+/** Prompt roots, with `.versions` selection and model variants. */
+export function capturePromptSources(
+  promptsDir: string | readonly string[],
+  options: Omit<CaptureOptions, "versioned"> = {},
+): CapturedPromptSources {
+  return captureLiquidSources(promptsDir, options)
+}
+
+/** Captured sources as `[logical name, source]`, independent of version file names. */
+export function capturedSourceEntries(captured: CapturedLiquidSources): Array<[string, string]> {
+  return logicalSourceEntries(captured.roots, captured.files, captured.selectedVersions)
+}
+
+function liquidFs(pfs: PromptFs) {
+  return {
+    exists: async (file: string) => pfs.exists(file), existsSync: (file: string) => pfs.exists(file),
+    readFile: async (file: string) => pfs.read(file), readFileSync: (file: string) => pfs.read(file),
+    resolve: (dir: string, file: string, _ext: string) => resolveLiquidPath(dir, file),
+    dirname: path.dirname, sep: path.sep,
+    ...(!pfs.legacyDisk ? { contains: async (root: string, file: string) => containsPath(root, file) } : {}),
+    containsSync: containsPath,
+  }
+}
+
+/** liquidjs `fs` option that serves a capture and nothing else. */
+export function capturedLiquidFs(captured: CapturedLiquidSources) {
+  return liquidFs(capturedPromptFs(captured))
+}
+
+function promptDependencies(
+  roots: string[], pfs: PromptFs, templateName: string, renderOptions: PromptRenderOptions | undefined, basePromptModelId: string,
+): PromptDependencies {
+  let resolved: PromptResolution
+  try { resolved = resolvePromptTemplate(roots, templateName, renderOptions, basePromptModelId, pfs) }
+  catch (error) {
+    if (!(error instanceof Error) || !error.message.startsWith("Prompt template not found:")) throw error
+    return { resolution: null, sources: [], files: [], dynamic: false, missing: [templateName] }
+  }
+  return { resolution: resolved, ...liquidClosure(pfs, resolved.filePath, renderRootsForResolution(roots, resolved), false) }
+}
+
+/** A plain template root: the name is looked up the way `renderFile` does. */
+function templateDependencies(roots: string[], pfs: PromptFs, templateName: string): PromptDependencies {
+  const filePath = lookupLiquidFile(pfs, templateName, roots)
+  if (!filePath) return { resolution: null, sources: [], files: [], dynamic: false, missing: [templateName] }
+  return { resolution: { requestedName: templateName, resolvedName: templateName, modelId: null, filePath }, ...liquidClosure(pfs, filePath, roots) }
+}
+
+/** Static dependency closure of one prompt. It never throws for a missing or
+ * dynamic include, so a caller can widen its own basis instead. */
+export function resolvePromptDependencies(
+  promptsDir: string | string[] | CapturedLiquidSources,
+  templateName: string,
+  options: PromptRenderOptions & CreatePromptEngineOptions = {},
+): PromptDependencies {
+  const captured = isCapturedLiquidSources(promptsDir) ? promptsDir : undefined
+  if (!captured && typeof promptsDir !== "string" && !Array.isArray(promptsDir)) throw new TypeError("Expected prompt roots or a factory-issued capture")
+  const roots = captured ? [...captured.roots] : Array.isArray(promptsDir) ? promptsDir : [promptsDir as string]
+  const pfs = captured ? capturedPromptFs(captured) : diskPromptFs(options.sourceOverrides ?? {})
+  if (captured && (!captured.versioned || options.sourceOverrides || (options.basePromptModelId && options.basePromptModelId !== captured.basePromptModelId))) {
+    throw new TypeError("Captured prompt resolver options conflict with capture parameters")
+  }
+  return promptDependencies(roots, pfs, templateName, options, captured?.basePromptModelId ?? options.basePromptModelId ?? DEFAULT_BASE_PROMPT_MODEL_ID)
+}
+
+/**
+ * Create a prompt engine that renders Liquid templates from a directory, or
+ * from a capture taken earlier (which it then reads instead of the disk).
  * Supports custom {% chat %} and {% image %} tags.
  */
 export function createPromptEngine(
-  promptsDir: string | string[],
+  promptsDir: string | string[] | CapturedLiquidSources,
   options?: CreatePromptEngineOptions,
 ): PromptEngine {
-  const roots = Array.isArray(promptsDir) ? promptsDir : [promptsDir]
-  const basePromptModelId = options?.basePromptModelId ?? DEFAULT_BASE_PROMPT_MODEL_ID
+  const captured = isCapturedLiquidSources(promptsDir) ? promptsDir : undefined
+  if (!captured && typeof promptsDir !== "string" && !Array.isArray(promptsDir)) throw new TypeError("Expected prompt roots or a factory-issued capture")
+  const roots = captured ? [...captured.roots] : Array.isArray(promptsDir) ? promptsDir : [promptsDir as string]
+  const pfs = captured ? capturedPromptFs(captured) : diskPromptFs(options?.sourceOverrides ?? {})
+  // The disk engine keeps liquidjs's own reader unless prospective sources exist.
+  const renderFs = captured || Object.keys(options?.sourceOverrides ?? {}).length > 0 ? pfs : undefined
+  if (captured && (!captured.versioned || options?.sourceOverrides || (options?.basePromptModelId && options.basePromptModelId !== captured.basePromptModelId))) {
+    throw new TypeError("Captured prompt engine options conflict with capture parameters")
+  }
+  const basePromptModelId = captured?.basePromptModelId ?? options?.basePromptModelId ?? DEFAULT_BASE_PROMPT_MODEL_ID
 
   return {
     fingerprint(templateName: string, renderOptions?: PromptRenderOptions): string {
-      const resolved = resolvePromptTemplate(roots, templateName, renderOptions, basePromptModelId)
+      const resolved = resolvePromptTemplate(roots, templateName, renderOptions, basePromptModelId, pfs)
       const searchRoots = renderRootsForResolution(roots, resolved)
       const sources = new Map<string, string>()
       const visit = (filePath: string) => {
         if (sources.has(filePath)) return
-        const source = fs.readFileSync(filePath, "utf-8")
+        const source = pfs.read(filePath)
         sources.set(filePath, source)
         if (/{%-?\s*(?:include|render)\s+[^"'\s]/.test(source)) throw new Error("Dynamic prompt includes need an explicit input basis before catalog generation")
         for (const match of source.matchAll(/{%-?\s*(?:include|render)\s+["']([^"']+)["']/g)) {
           const name = match[1].replace(/\.liquid$/, "")
-          const partial = searchRoots.map((root) => path.join(root, `${name}.liquid`)).find((candidate) => fs.existsSync(candidate))
+          const partial = searchRoots.map((root) => path.join(root, `${name}.liquid`)).find((candidate) => pfs.exists(candidate))
           if (!partial) throw new Error(`Prompt partial not found: ${name}`)
           visit(partial)
         }
@@ -79,32 +709,33 @@ export function createPromptEngine(
       return createHash("sha256").update(JSON.stringify([...sources.values()])).digest("hex")
     },
     resolvePrompt(templateName: string, renderOptions?: PromptRenderOptions): PromptResolution {
-      return resolvePromptTemplate(roots, templateName, renderOptions, basePromptModelId)
+      return resolvePromptTemplate(roots, templateName, renderOptions, basePromptModelId, pfs)
     },
 
     async renderText(templateName, context, renderOptions) {
-      const resolved = resolvePromptTemplate(roots, templateName, renderOptions, basePromptModelId)
-      return createLiquidEngine(renderRootsForResolution(roots, resolved)).parseAndRender(fs.readFileSync(resolved.filePath, "utf-8"), context)
+      const resolved = resolvePromptTemplate(roots, templateName, renderOptions, basePromptModelId, pfs)
+      return createLiquidEngine(renderRootsForResolution(roots, resolved), renderFs).parseAndRender(pfs.read(resolved.filePath), context)
     },
     async renderPrompt(
       templateName: string,
       context: Record<string, unknown>,
       renderOptions?: PromptRenderOptions,
     ): Promise<Message[]> {
-      const resolved = resolvePromptTemplate(roots, templateName, renderOptions, basePromptModelId)
-      const template = fs.readFileSync(resolved.filePath, "utf-8")
-      const engine = createLiquidEngine(renderRootsForResolution(roots, resolved))
+      const resolved = resolvePromptTemplate(roots, templateName, renderOptions, basePromptModelId, pfs)
+      const template = pfs.read(resolved.filePath)
+      const engine = createLiquidEngine(renderRootsForResolution(roots, resolved), renderFs)
       const raw = await engine.parseAndRender(template, context)
       return parseMessages(raw)
     },
   }
 }
 
-function createLiquidEngine(roots: string[]): Liquid {
+function createLiquidEngine(roots: string[], pfs?: PromptFs): Liquid {
   const engine = new Liquid({
     root: roots,
     extname: ".liquid",
     strictVariables: false,
+    ...(pfs ? { fs: liquidFs(pfs) } : {}),
   })
 
   engine.registerTag("chat", createChatTag(engine))
@@ -169,18 +800,19 @@ function resolvePromptTemplate(
   templateName: string,
   options?: PromptRenderOptions,
   basePromptModelId: string = DEFAULT_BASE_PROMPT_MODEL_ID,
+  pfs: PromptFs = diskPromptFs({}),
 ): PromptResolution {
   const modelId = resolvePromptModelId(options?.modelId, basePromptModelId)
 
   if (modelId) {
     const variantName = promptNameForModel(templateName, modelId, basePromptModelId)
-    const variant = findModelPromptTemplate(roots, templateName, modelId, variantName)
+    const variant = findModelPromptTemplate(roots, templateName, modelId, variantName, pfs)
     if (variant) {
       return { requestedName: templateName, resolvedName: variantName, modelId, filePath: variant }
     }
   }
 
-  const base = findPromptTemplate(roots, templateName)
+  const base = findPromptTemplate(roots, templateName, pfs)
   if (base) {
     return { requestedName: templateName, resolvedName: templateName, modelId, filePath: base }
   }
@@ -195,15 +827,15 @@ function sanitizePromptModelId(modelId: string): string {
     .replace(/^_+|_+$/g, "")
 }
 
-function findPromptTemplate(roots: string[], name: string): string | null {
+function findPromptTemplate(roots: string[], name: string, pfs: PromptFs): string | null {
   for (const root of roots) {
-    const versionedPath = latestVersionedPromptPath(root, name)
+    const versionedPath = latestVersionedPromptPath(root, name, pfs)
     if (versionedPath) {
       return versionedPath
     }
 
     const flatPath = path.join(root, `${name}.liquid`)
-    if (fs.existsSync(flatPath)) {
+    if ((pfs.installed ?? pfs.exists)(flatPath)) {
       return flatPath
     }
   }
@@ -216,21 +848,22 @@ function findModelPromptTemplate(
   templateName: string,
   modelId: string,
   variantName: string,
+  pfs: PromptFs,
 ): string | null {
   const modelFolder = promptModelFolderName(modelId)
   for (const root of roots) {
-    const versionedPath = latestVersionedPromptPath(root, variantName)
+    const versionedPath = latestVersionedPromptPath(root, variantName, pfs)
     if (versionedPath) {
       return versionedPath
     }
 
     const folderPath = path.join(root, modelFolder, `${templateName}.liquid`)
-    if (fs.existsSync(folderPath)) {
+    if ((pfs.installed ?? pfs.exists)(folderPath)) {
       return folderPath
     }
 
     const legacyFlatPath = path.join(root, `${variantName}.liquid`)
-    if (fs.existsSync(legacyFlatPath)) {
+    if ((pfs.installed ?? pfs.exists)(legacyFlatPath)) {
       return legacyFlatPath
     }
   }
@@ -238,37 +871,28 @@ function findModelPromptTemplate(
   return null
 }
 
-function latestVersionedPromptPath(root: string, promptName: string): string | null {
+function latestVersionedPromptPath(root: string, promptName: string, pfs: PromptFs): string | null {
+  const prospective = path.join(root, PROMPT_VERSIONS_DIR, promptName, PROMPT_DRAFT_FILE)
+  if (pfs.isOverride(prospective)) return prospective
   const versionDir = path.join(root, PROMPT_VERSIONS_DIR, promptName)
-  if (!fs.existsSync(versionDir)) return null
+  if (!pfs.dirExists(versionDir)) return null
 
-  const currentPath = currentVersionedPromptPath(versionDir)
+  const currentPath = currentVersionedPromptPath(versionDir, pfs)
   if (currentPath) return currentPath
 
-  const files = fs
-    .readdirSync(versionDir)
-    .filter((file) => file.endsWith(".liquid"))
-    .sort()
-  const latest = files.at(-1)
+  const latest = pfs.listVersions(versionDir).filter((file) => file.endsWith(".liquid")).sort().at(-1)
   return latest ? path.join(versionDir, latest) : null
 }
 
-function currentVersionedPromptPath(versionDir: string): string | null {
+function currentVersionedPromptPath(versionDir: string, pfs: PromptFs): string | null {
   const currentPath = path.join(versionDir, PROMPT_CURRENT_VERSION_FILE)
-  if (!fs.existsSync(currentPath)) return null
+  if (!(pfs.installed ?? pfs.exists)(currentPath)) return null
 
-  const currentVersion = fs.readFileSync(currentPath, "utf-8").trim()
-  if (
-    !currentVersion.endsWith(".liquid")
-    || currentVersion.includes("/")
-    || currentVersion.includes("\\")
-    || currentVersion.includes("..")
-  ) {
-    return null
-  }
+  const currentVersion = (pfs.readPointer ?? pfs.read)(currentPath).trim()
+  if (!isValidCurrentVersion(currentVersion)) return null
 
   const promptPath = path.join(versionDir, currentVersion)
-  return fs.existsSync(promptPath) ? promptPath : null
+  return (pfs.installed ?? pfs.exists)(promptPath) ? promptPath : null
 }
 
 /**
