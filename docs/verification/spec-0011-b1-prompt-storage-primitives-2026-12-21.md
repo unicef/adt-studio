@@ -6,8 +6,7 @@ The governing text is SPEC-0011 at commit `6b78db760819ca06313362f625a6c7984c1d9
 not present in this checkout, which is based on `develop` at `5ea3588d7`.
 
 **Status: implemented and executed locally on one platform.** The results below are for
-code head `d2c45aa7e1e3127c55720d4fbbb2a2204e9f4697`, except the
-945-test run noted below, macOS (Darwin 25.6.0), Node v22.23.2. Nothing here is an acceptance
+code head `d2c45aa7e1e3127c55720d4fbbb2a2204e9f4697`, macOS (Darwin 25.6.0), Node v22.23.2. Nothing here is an acceptance
 claim for any AC: B1 is inactive and several ACs need B2, C or D to be meaningful.
 
 ## Commands run and results
@@ -16,7 +15,7 @@ claim for any AC: B1 is inactive and several ACs need B2, C or D to be meaningfu
 |---|---|
 | `pnpm typecheck` (`tsc --build`) | passed |
 | `pnpm exec vitest run --project packages packages/llm/src/__tests__/prompt-store.test.ts` | 1 file, 22 tests passed |
-| `pnpm exec vitest run --project packages packages/types packages/llm` | 57 files, 945 tests passed on the correction working tree before the final legacy-retention acknowledgement; not rerun at d2c45aa7e |
+| `pnpm exec vitest run --project packages packages/types packages/llm` | 57 files, 945 tests passed again in independent re-review at d2c45aa7e |
 | `tsc --noEmit` over `prompt-store.ts` and `prompt-store.test.ts` with a temporary tsconfig (deleted afterwards) | passed |
 
 Not run: `pnpm build` beyond `tsc --build`, `pnpm lint`, the full `pnpm test`, any
@@ -166,3 +165,17 @@ publication" branch has no test.
 - The layout name `.prompt-store` and the namespace key (`<family>`, or
   `<family>__<sha256 of the exact model id>`, exported as `promptNamespaceKey`) are B1
   choices that C readers must agree with before any write is activated.
+
+## Publication review notes
+
+Independent Fable 5.1 and Opus 5.5 rechecks found no remaining concrete code blocker
+at `d2c45aa7e`; subsequent changes are evidence-only. Human review remains required.
+
+Request a review-size exception for this inactive, coherent schema/publication/test
+unit (over 1,700 lines), retaining its regression tests. Publication coordination
+must resolve that request; no exception is assumed granted.
+
+D must add an atomic first-materialization primitive that retains legacy history
+while selecting the winner or inherit. B1 only offers unresolved-snapshot then
+restore/reset, which creates two generations and exposes a transient unresolved
+state to gate-free readers. That sequence is not certified as D migration acceptance.
