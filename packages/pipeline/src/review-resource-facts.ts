@@ -55,7 +55,7 @@ export function projectReviewDescriptor(facts: ReviewResourceFacts): ReviewDescr
 
 /* ------------------------------------------------------- stylesheet text */
 
-interface Directive {
+export interface Directive {
   name: "import" | "reference" | "source" | "plugin" | "config" | "tailwind"
   /** Raw text between the at-rule's name and its terminator. */
   params: string
