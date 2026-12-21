@@ -48,6 +48,12 @@ remains B1/B3/B4/B5; broad B2/B6/B7 stay later, with B6 requiring its own amendm
 The required order is #1310 → #1312 → #1309 → #1313, same release and no beta between
 implementations. After preservation lands, merge develop without rebase, verify
 producer content/resolutions, retarget reuse, rerun CI and request reapproval.
+Plain Save/no-run Save & leave are approved through #1204; frozen consumed-resource
+and complete dynamic-dependency evidence remain required for reuse. [Shipped-update
+cause/offer handling](https://github.com/unicef/adt-studio/pull/887#issuecomment-7817140451)
+is a separate post-D amendment including #1313; receiving baselines remain F/#1369
+and attention collapse remains separate UI. [Upgrade/release composition](https://github.com/unicef/adt-studio/pull/887#issuecomment-7856171732)
+is decided with external rescue/release-note obligations, not a pending product gate.
 The [design review](../verification/spec-0001-1205-design-review.md) records the dated
 source/review history; original acceptance and release limits remain unchanged.
 The [October 22 corrective evidence](../verification/spec-0001-oct22-timing-corrections.md)

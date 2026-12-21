@@ -8,7 +8,7 @@ issues: ["#735", "#131", "#733", "#736", "#619", "#626", "#1205", "#1085", "#837
 prs: ["#879"]
 adr: "docs/DECISIONS.md#adr-024"
 created: 2026-09-10
-updated: 2026-12-13
+updated: 2026-12-21
 amendments:
   - issue: "#1205"
     status: in-review
@@ -571,7 +571,7 @@ revision and result when each is exercised; this spec does not assert those priv
 copies are available locally or that their pending acceptance has passed.
 
 <a id="1205-storyboard-amendment"></a>
-## #1205 Storyboard amendment — 6 December, revised 13 December 2026
+## #1205 Storyboard amendment — 6 December, revised 21 December 2026
 
 This supersedes the unpublished 2 December amendment proposal, including its
 AC-17–38 and S1–S9 plan. Original AC-1–16 and the delivered catalog contract above
@@ -591,6 +591,11 @@ supersede its Settings/UI and release details only. The
 [canonical #1310 decisions](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7660519713)
 and [#1312 implementation requests](https://github.com/unicef/adt-studio/pull/1312#issuecomment-7660520253)
 belong to #1204; this amendment consumes them without a second policy.
+The [plain Save / Save & leave decision](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7677135421)
+and [frozen-prompt requirement](https://github.com/unicef/adt-studio/pull/887#issuecomment-7679052663)
+also apply through that shared contract. The
+[dynamic-dependency finding](https://github.com/unicef/adt-studio/pull/887#issuecomment-7811656829)
+requires complete consumed-input proof; a directory/history hash is not that proof.
 
 Alexey [approved #1309 at `89295b75`](https://github.com/unicef/adt-studio/pull/1309#pullrequestreview-6213480293).
 Elias conditionally approved the direction on 12 December and will formally approve
@@ -618,7 +623,7 @@ and no beta between their landings**. Remaining #1204 work
 | B6 | Generator reuse approved **in direction**, with its own later amendment. This draft does not approve quiz/glossary/TOC policy implementation. |
 | B7 | Save starts no generation. Existing needs-update markers and each stage's own update action are the offer; no downstream prompt after Save. Speech never implicitly starts Translate. Broad integration is later. |
 | B8 | Section parallelism, reviewer sampling and stopping-policy changes await measurement. A retry response is never stored under the original request's key. |
-| C1 | Prompt Save and a later trial are separate; cancelling the trial retains the saved prompt. Consume #1204's revised Settings contract: same-layout Save & Re-run confirms before Save when protected pages would be kept, as does an actual layout switch. Cancel saves/runs nothing and keeps the draft. No protected pages/no switch retains save-then-queue without a dialog; current AI reuse alone does not trigger confirmation. General post-save rollback remains #1254. |
+| C1 | Plain Settings Save (subject to #1204's layout-safety boundary) and a later trial are separate; cancelling the trial retains the saved prompt. Consume #1204's revised Settings contract: same-layout Save & Re-run confirms before Save when protected pages would be kept, as does an actual layout switch. Cancel saves/runs nothing and keeps the draft. No protected pages/no switch retains save-then-queue without a dialog; current AI reuse alone does not trigger confirmation. General post-save rollback remains #1254. |
 
 ### A2. Existing surfaces and precise scope
 
@@ -633,7 +638,7 @@ replacement boxes and Storyboard revert affordance; do not duplicate that work.
 | `StoryboardLandingPage` → `LandingPageShell`: **Run Storyboard**, **Re-run**; #1204 integrates Storyboard protection into the shared confirmation | Ordinary same-layout work considers pages in the existing active window, applies #1204's effective protection/work eligibility first, then renders only eligible missing/outdated pages. #1204 explicit replacement/layout-switch consent remains authoritative. Its zero-work sentence introduced by #1310 and any work count use exactly this eligible set. |
 | `SectionEditPanel`: **Re-render section**, **Optional instructions for the LLM...**, **Cancel**, **Re-render** | The existing supported LLM section action bypasses cache reads. Clicking this Re-render uses #1204's existing-box consent; it is not a second dialog. Other sections' content and identities stay unchanged. |
 | Page-list thumbnail: small round manual marker, tooltip/accessibility name **Edited manually**; existing version menu | Consume #1204's per-version classification and manual marker. Storyboard shows no legacy badge/status and gains nothing in its page top bar. Revert and **edited**/**generated** labels use the existing version menu. Accepted typed instructions protect the page even for identical HTML; empty instructions retain classification. |
-| Storyboard Settings prompt tabs and `FloatingSaveBar`: **Save**; settings that already offer **Save & Re-run** | Plain Save persists only. A later existing section Re-render is a trial; cancelling it leaves the saved prompt. Consume #1204's A4 settings/layout contract below; no additional selector, UI or save policy is introduced by #1205. |
+| Storyboard Settings and `FloatingSaveBar`: **Save**, **Save & leave**, **Save & Re-run** | Consume #1204's approved Save availability across Settings tabs and truthful no-run Save & leave when confirmation would be needed, subject to its layout-safety boundary. Plain Save runs nothing and shows no run dialog. A later existing section Re-render remains a separate trial. #1205 adds no selector or competing Save protocol. |
 | Existing review/log and downstream status surfaces | Preserve existing visual-review result/status, inspectable calls and needs-update markers. Existing stage update actions remain the only downstream offer; no new label or dialog. |
 
 #1204 owns the revised Settings distinction: same-layout Save & Re-run with
@@ -648,6 +653,14 @@ prompt/template inputs through #1204's read-only preview and guarded Save handof
 An unchecked replacement group is not an unguarded Save or blanket consent.
 #1205 adds no separate consent protocol or general #1254 rollback. Cancelling a
 later trial after an acknowledged plain prompt Save still keeps that saved prompt.
+Plain Save is available on all Settings tabs; when leaving saves without running,
+the action says **Save & leave**, never **Save & Re-run**. #1204 owns verifying
+that changing fixed/reflowable settings without generating leaves Preview/export
+safe; if unsafe, that layout setting alone stays on Save & Re-run and the
+implementation PR records why. A safe saved-but-unapplied layout change is not
+current under the new layout; its next run still uses #1204's real switch contract.
+This is a bounded engineering check, not an
+unanswered product decision or general #1254 rollback.
 
 Consume #1310's zero-work copy: **“No pages will be regenerated with these
 choices.”**, then **“Tick a box above to regenerate those pages.”** in the
@@ -657,7 +670,8 @@ execution must derive from the same server-computed B1
 work set and #1204 consent snapshot: effective protection, selected replacement,
 missing/outdated evidence, actual output, active window and layout. Current-only
 ordinary work counts zero; eligible known-generated pages missing usable recipes
-count as work; an imported page claiming AI origin stays excluded without valid
+count as work, including when dynamic dependency proof is unavailable; an imported
+page claiming AI origin stays excluded without valid
 replacement consent. A page retaining fresh section A while completing B counts
 once. Recompute for consent choices; revalidate changed inputs at admission instead
 of silently executing a different set. Use unique actual work IDs plus selected
@@ -696,11 +710,35 @@ claiming AI origin remain effectively protected, even with no usable recipe.
 Consume the same classification for status, planning, execution and publication.
 Then compare accepted page evidence with actual persistent content and effective generation
 inputs. Include ordered source owners/content, relevant images/assets and shared
-context, layout/template or prompt contents, resolved render/answer/review
+context, layout/template or prompt contents as selected by the owning resolver, resolved render/answer/review
 models/provider options, settings and a versioned recipe definition. Include only
 inputs actually consumed by that strategy. A config save or node-version increment
 with identical relevant values does not make output outdated. Version checks still
 serve as concurrency guards; they are not freshness evidence.
+
+**Freeze consumed resources, not directories.** At admission, share the selected
+prompt/template/styleguide bytes, resolved generation models/settings and their
+consumed dependencies through
+preparation, rendering, retries/review and accepted recipe evidence. The renderer
+must actually read that snapshot; retaining a live filesystem-backed engine or
+only its first digest is insufficient. Unrelated prompt saves and unselected
+history entries do not alter it or invalidate publication. A later Save of a used
+prompt does not change or abort an admitted ordinary run; record the bytes that
+run consumed, then compare the newer saved inputs honestly on the next requested
+run. No Save or upgrade automatically generates. The shared resolver must observe
+app, CLI and manual-file changes at the next admission; no long-lived stale cache.
+
+Dynamic includes require complete evidence for the dependencies actually consumed.
+Do not recursively hash historical versions or certify reuse from partial static
+analysis. If proof is unavailable, retain supported generation with a conservative
+no-reuse outcome; never fabricate current page/sibling evidence. This does not
+weaken #1204's live source/output/owner/layout/consent checks. Resources not safely
+captured and actually consumed must still satisfy their live acceptance guards.
+An ordinary current-output shortcut, including diagnostic-only skip acknowledgement,
+still requires admission, an existing selected output matching its own receipt's
+output digest, and valid current input evidence; completion of an
+attempt under older captured inputs is not proof of currentness or permission to
+replace manual/unknown output.
 
 A current page retains final HTML, tree, activity answers/scripts, assets,
 provenance and visual-review result. Skip before rendering, screenshot/refinement,
@@ -773,13 +811,15 @@ unknown freshness, not unknown authorship: never infer one from the other.
 An effectively known-generated AI page, as classified by #1204's server interface,
 without usable recipe evidence is eligible
 for a conservative rebuild on the next explicitly requested ordinary run; it
-cannot take the current-output shortcut. Successful publication records the recipe
-so subsequent unchanged runs reuse it. Failure/cancel keeps prior output and its
+cannot take the current-output shortcut. Successful publication records certifying recipe evidence only where dependency
+proof is complete, so subsequent unchanged runs reuse it. Without that proof,
+effectively generated eligible pages remain work on each requested run; exact-request
+cache reuse still applies, but whole-folder/history hashing cannot manufacture proof. Failure/cancel keeps prior output and its
 recorded authorship. Manual, unknown-authorship and imported protected pages remain
 protected under #1204 even without recipe evidence, subject only to its explicit
 legacy-blank work eligibility above; historical provenance remains unchanged.
 Do not relabel or regenerate
-anything merely on book open. This includes known-AI pages written by #1204 before
+anything merely on book open, Save or upgrade. This includes known-AI pages written by #1204 before
 #1205: their first requested run may incur generation despite unchanged content,
 because historical recipe equivalence cannot be proven. No migration invents that
 proof or a new UI label. A selected historical version
@@ -790,7 +830,8 @@ support that conclusion.
 
 **Acceptance constructs evidence for the actual new selected version.** When
 fresh A replaces A on an otherwise current page, revalidate the captured prior
-page recipe against current inputs, require unique unchanged stable owners and
+page recipe against the run's frozen resources and live content, require unique
+unchanged stable owners and
 unchanged sibling output digests, and prove the complete new page's coverage.
 Inside the output transaction, write a new receipt key for the actual published
 version: recompute the new page output digest, retain the proven unchanged input
@@ -855,8 +896,12 @@ remove an old one. #1204 still owns whole-page replacement, merges and revert se
 Capture book identity, active window, stable section/page IDs, expected source/output
 versions, effective inputs, protection/consent and operation identity before work.
 Revalidate at queued start and publication. Reject changed identities, reorders,
-splits/merges/deletes, settings/prompts, stale output or consent rather than
-rebinding a positional index or using a delayed result. Preserve newer drafts,
+splits/merges/deletes, non-frozen relevant settings/assets, stale output or consent
+rather than rebinding a positional index or using a delayed result. Frozen resource
+selection follows the rule above: a later prompt Save is not an authored-content
+conflict and cannot rewrite the accepted recipe to claim newer bytes. Replacement
+consent remains revision-bound under #1204 even when restored bytes are identical.
+Preserve newer drafts,
 unrelated writes and prior output/history. Reuse the existing book writer and
 SPEC-0003 guarded atomic HTML/tree/evidence publication: incremental safe pages for
 same-layout runs, complete-window transaction for a real layout switch. No new
@@ -972,9 +1017,9 @@ All criteria are **unchecked**. They describe future implementation checks, not
 checks performed by this draft. Test names start `AC-n:`; use disposable books,
 real SQLite/filesystem and recording transports through the actual public routes.
 
-- [ ] <a id="ac-17"></a>**AC-17** Ordinary current Storyboard pages make zero render/answer/review/provider calls and write no duplicate content/evidence versions, including after request-cache deletion and attempt cleanup. **Planned check:** Stage runner + publication integration; two repeats and missing-output/completed-attempt counterexample. (B1/B5)
-- [ ] <a id="ac-18"></a>**AC-18** Content/effective-input equality determines currentness; version-only/no-op saves do not trigger work. Changed relevant source/prompt/model/settings regenerate only eligible missing/outdated pages in the active window. **Planned check:** Recipe fixtures for equal versions' content, changed values, shared inputs, layout/template and part boundaries; current-only zero work and missing-recipe work counts match execution and consent. (B1)
-- [ ] <a id="ac-19"></a>**AC-19** Eligibility consumes only #1204's server-derived effective protection/work eligibility and consent, never raw source flags; missing/corrupt recipe never invents authorship/currentness. Effectively known-generated pages without usable recipes rebuild on a requested run, then reuse after acceptance. **Planned check:** Imported page with an AI claim and absent recipe makes zero calls and is excluded from work without replacement consent; compare pre-#1205 effectively generated pages counted as work, protected stale content, missing output, reopen/archive/restore and no mutation on open. (B1/B4)
+- [ ] <a id="ac-17"></a>**AC-17** Ordinary current Storyboard pages make zero render/answer/review/provider calls and write no duplicate content/evidence versions, including after request-cache deletion and attempt cleanup. **Planned check:** Stage runner + publication integration; two repeats, selected-output digest mismatch, and missing-output/completed-attempt counterexamples. Complete dependency proof is required for currentness. (B1/B5)
+- [ ] <a id="ac-18"></a>**AC-18** Content/effective-input equality determines currentness; version-only/no-op saves do not trigger work. Changed relevant source/prompt/model/settings regenerate only eligible missing/outdated pages in the active window. **Planned check:** Recipe fixtures for equal content, changed values, shared inputs, layout/template and part boundaries; actual-resolver LLM-only render-effort isolation and mutation proof; complete versus unprovable dynamic dependencies; current-only zero work and missing-recipe counts match execution/consent. Frozen resources follow A3; shipped-update exceptions are deferred under A6. (B1)
+- [ ] <a id="ac-19"></a>**AC-19** Eligibility consumes only #1204's server-derived effective protection/work eligibility and consent, never raw source flags; missing/corrupt recipe never invents authorship/currentness. Effectively known-generated pages without usable recipes rebuild on a requested run, then reuse after acceptance only with complete dependency proof. **Planned check:** Imported page with an AI claim and absent recipe makes zero calls and is excluded from work without replacement consent; compare pre-#1205 effectively generated pages counted as work, protected stale content, missing output, reopen/archive/restore and no mutation on open. (B1/B4)
 - [ ] <a id="ac-20"></a>**AC-20** Umbrella retained for existing references; complete only when every AC-20 child below is verified.
 - [ ] <a id="ac-20a"></a>**AC-20a** Existing supported section Re-render makes fresh render/answer/review calls with empty instructions. **Planned check:** Actual route/client recording transport.
 - [ ] <a id="ac-20b"></a>**AC-20b** Repeated instructions still make a fresh attempt. **Planned check:** Repeat the identical explicit request.
@@ -995,7 +1040,7 @@ real SQLite/filesystem and recording transports through the actual public routes
 - [ ] <a id="ac-22a"></a>**AC-22a** Stale book/window capture is rejected before publication. **Planned check:** Admission/start/publication race.
 - [ ] <a id="ac-22b"></a>**AC-22b** Changed stable owners/reorder/split/merge/delete reject delayed work without index rebinding. **Planned check:** Identity race fixtures.
 - [ ] <a id="ac-22c"></a>**AC-22c** Selected source/output version changes preserve newer output and drafts. **Planned check:** Delayed publication/version race.
-- [ ] <a id="ac-22d"></a>**AC-22d** Changed prompt/settings/assets/model inputs reject delayed output. **Planned check:** Consumed-input race.
+- [ ] <a id="ac-22d"></a>**AC-22d** Publication records the frozen resources actually consumed; later prompt saves/history growth do not abort admitted ordinary work. Non-frozen relevant input changes still refuse delayed output. **Planned check:** Book/global unrelated-Captions and used-prompt Save races through prepare/render/review/acceptance, 0/300 unselected-history read counts, next-run new-byte visibility, and retained live input/consent guards. Never certify reuse from incomplete dynamic dependencies.
 - [ ] <a id="ac-22e"></a>**AC-22e** Stale consent or operation identity cannot replace output. **Planned check:** Producer receipt regression.
 - [ ] <a id="ac-22f"></a>**AC-22f** Output/tree/recipe and staged fresh or already-governed cache acceptance share the guarded same-layout page or complete layout-window transaction; ungoverned ordinary file caching remains immediate. **Planned check:** SQLite rollback/reopen boundaries and concurrent fresh/ordinary exact-key CAS.
 - [ ] <a id="ac-22g"></a>**AC-22g** Partial success cannot certify untouched owners or missing page coverage. **Planned check:** Mixed-evidence and completed-attempt counterexamples.
@@ -1008,15 +1053,15 @@ real SQLite/filesystem and recording transports through the actual public routes
 - [ ] <a id="ac-25"></a>**AC-25** Current/kept pages retain existing refinement result/status; invalid refinements never publish, valid last-revision behavior stays, no repeat review costs or new label. **Planned check:** Render/review integration including invalid first/later revision, screenshot failure, answer failure and valid-unapproved result. (B5/B8)
 - [ ] <a id="ac-26"></a>**AC-26** Required work returning identical publishable content does not duplicate content versions or invalidate packaging; evidence/classification transitions remain honest and versioned where needed. **Planned check:** Publication tests including HTML, answers/scripts/tree, changed recipe and generated→manual transition; next ordinary repeat writes nothing. (B1/B4)
 - [ ] <a id="ac-27"></a>**AC-27** Umbrella retained for existing references; complete only when every AC-27 child below is verified.
-- [ ] <a id="ac-27a"></a>**AC-27a** Plain prompt Save persists with zero generation. **Planned check:** Existing prompt route.
+- [ ] <a id="ac-27a"></a>**AC-27a** Inherit #1204's plain Settings Save and no-run Save & leave when confirmation would be needed: persist only, with truthful labels and no generation/run dialog, subject to the documented layout-safety boundary. **Planned check:** General/prompt/template routes and Settings hosts; inspect Preview/export safety for a layout-only Save and the producer-owned exception if needed.
 - [ ] <a id="ac-27b"></a>**AC-27b** Cancelling a later trial keeps the acknowledged saved prompt. **Planned check:** Save then cancel fixture.
 - [ ] <a id="ac-27c"></a>**AC-27c** Same-layout Save & Re-run confirms before any Save when protected pages would be kept. Cancel persists nothing, queues nothing and keeps the draft; Confirm saves captured inputs then queues only the acknowledged bound run. No protected page/no switch retains save-then-queue without a dialog, including B1 current-only reuse. **Planned check:** General/prompt/template draft and mixed protected/current/ordinary-work Settings fixtures; no Save/provider call on Cancel.
 - [ ] <a id="ac-27d"></a>**AC-27d** Actual layout-switch Cancel preserves persisted settings/content and unsaved draft. **Planned check:** #1204 Settings regression.
 - [ ] <a id="ac-27e"></a>**AC-27e** Actual layout-switch Confirm saves acknowledged captured inputs before queueing. **Planned check:** #1204 Settings receipt regression.
 - [ ] <a id="ac-27f"></a>**AC-27f** Current-only eligible work displays zero and executes zero without a protection dialog. In protected-group dialogs, zero runnable work shows both exact sentences and disables Re-run. **Planned check:** Shared planner/count/runner and rendered confirmation host; no fictitious choice or version.
-- [ ] <a id="ac-27g"></a>**AC-27g** Known-AI missing recipe displays work and uses conservative ordinary fallback. **Planned check:** Counts and accepted-repeat fixture.
+- [ ] <a id="ac-27g"></a>**AC-27g** Known-AI missing recipe displays work and uses conservative ordinary fallback. **Planned check:** Counts and accepted-repeat fixture with complete dependency proof; unprovable dynamic dependencies remain eligible work with ordinary exact-request caching.
 - [ ] <a id="ac-27h"></a>**AC-27h** Checkbox choices use the same server-derived eligible work IDs and consent as execution, including pending effective Settings inputs and #1204's no-content exclusion. **Planned check:** Deliberate snapshot/Settings/count route; mixed current/protected/pruned pages, duplicate-ID union and stale preview refusal.
-- [ ] <a id="ac-27i"></a>**AC-27i** This amendment adds no consumer control/copy beyond the inherited #1204 manual thumbnail marker, version menu, zero-work lines and Settings confirmation. No Storyboard top-bar/legacy status, post-Save prompt, unsupported action or general #1254 rollback is added. **Planned check:** UI/diff/surface audit, six locales and 1440px supported Re-render control.
+- [ ] <a id="ac-27i"></a>**AC-27i** This amendment adds no consumer control/copy beyond the inherited #1204 manual thumbnail marker, version menu, zero-work lines and approved Settings Save/confirmation behavior. No Storyboard top-bar/legacy status, post-Save prompt, unsupported action or general #1254 rollback is added. **Planned check:** UI/diff/surface audit, six locales and 1440px supported Re-render control.
 - [ ] <a id="ac-27j"></a>**AC-27j** Speech does not implicitly start Translate. **Planned check:** Existing dependency regression.
 - [ ] <a id="ac-28"></a>**AC-28** Repeat-run fixtures show unchanged pages retain exact output/versions with zero calls; render/refinement/answer retry counts, cache disposition and cost remain inspectable. Parallel-section, sampling and stopping defaults remain unchanged. **Planned check:** #1085/#837-shaped fixtures and protocol below, source/diff inspection for deferred changes. (B1/B3/B5/B8)
 
@@ -1052,6 +1097,26 @@ experiment becomes implementation approval from this draft.
 “Later” is an explicit boundary, not completion. Source issues closed as superseded
 remain requirements of #1205; immediate Storyboard delivery does not close #1205.
 After the Storyboard work, remaining #1204 (#736/#747/#649) precedes broader B2/B6/B7.
+
+**Shipped-update policy is explicitly later.** [Elias accepts Storyboard first](https://github.com/unicef/adt-studio/pull/887#issuecomment-7817140451),
+then a separate SPEC-0001 amendment after SPEC-0011 D. Until then, changed effective
+shipped prompts/default models can make otherwise reusable generated output
+outdated and incur work on an explicitly requested run; manual protection remains.
+The later amendment includes #1313's prompt/model-aware recipes. It must distinguish
+accepted-current status from explicit adoption via existing Re-run, without false
+request-cache keys or a new fresh button. Historical handling is
+[conservative](https://github.com/unicef/adt-studio/pull/887#issuecomment-7817281984):
+correct reliably proven shipped-only cases, preserve uncertain/user-stale cases;
+matching old hashes alone does not prove input origin. No automatic regeneration.
+This timing decision is settled, not a new gate on this amendment.
+
+Imported/merged receiving baselines stay in F / [#1369](https://github.com/unicef/adt-studio/issues/1369):
+preserve sender-stale state, suppress only arrival-induced differences and retain
+part-merge acknowledgement for materially different settings. That future status
+baseline cannot grant replacement permission or fabricate a recipient recipe.
+SPEC-0011 owns shared prompt precedence, [Use default inheritance/history](https://github.com/unicef/adt-studio/pull/887#issuecomment-7824460604)
+and truthful tuned hints. The machine-local collapsible attention box is separate
+presentation work, not this amendment or the later update offer.
 
 | Original requirement | Immediate coverage / retained later work |
 |---|---|
@@ -1097,12 +1162,22 @@ not a reverse code dependency. Hold release if reuse cannot land safely.
 Refresh shared-path inputs from #956 and #964; do not revive their old branches or
 #888's retry alias. #1206 / SPEC-0012 remains separate.
 
-One producer-owned [product question](https://github.com/unicef/adt-studio/pull/1310#issuecomment-7662322709)
-remains: existing plain Save availability on all Settings tabs and Save & leave
-without running when protected confirmation is required. It is not approved by
-Kemal's agreement to this plan. Do not add those controls/navigation semantics,
-save on Cancel or enable zero-work Re-run as a workaround; settled changes and
-independent regression work can proceed while Elias answers.
+Release composition is also [decided](https://github.com/unicef/adt-studio/pull/887#issuecomment-7856171732).
+Storyboard may precede D, but its Windows installer and every intervening installer
+must include per-installation pre-uninstall rescue. Release notes disclose that
+global prompts and Models/Speech temporarily use shipped values and rescued edits
+become effective only with D. Document the initial macOS limitation and pre-upgrade
+global-prompt backup instructions; post-D edits survive updates. Separately scoped
+Models/Speech persistence ships with D, separating user choices from defaults.
+Temporary fallback to shipped inputs can therefore reduce reuse under the interim
+actual-input rule; no upgrade-specific currentness exception is added here.
+These are external installer/release obligations, not changes to #1205 or unanswered
+product questions; actual upgrade testing/review remains required before release.
+
+Keep independently reviewable follow-up changes within the repository review budget
+and retain the existing #1309/#1313 history. Co-dependent snapshot/publication safety
+changes stay together. The review map is not permission to publish an unsafe prefix
+or replace the existing PRs; every new head still needs normal review and CI.
 
 Use additive book-local evidence and existing storage. Rollback preserves content,
 provenance, history and accepted receipts; an ordinary cache fallback must not

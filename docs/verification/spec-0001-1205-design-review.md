@@ -185,3 +185,37 @@ committed diff, links, original contract/AC anchors, unchanged ADR and dated sou
 Revised implementation, actual code reviews and composed-head six-locale/browser
 checks remain separate evidence. In particular, a synthetic English 1440px fit
 has not resolved Elias's reported Re-render clipping.
+
+## 21 December decided-contract reconciliation
+
+Same draft #1309 remains at public `89295b754d820770463a1110ddaab9fbedd716a3`;
+this revision builds additively on the unpublished `6cce4dd4` UI/Settings response.
+Read-only refresh found develop `5ea3588d7516b0b50d6173ac0709902e6b4dd2e7`,
+#1310 at `bf40bf57`, and #1313 still `2fb978d8`. These are observation pins, not
+new implementation or approval claims. Earlier pending-P1/Q1/Q4 prose above is
+historical and superseded by the linked decisions in the current amendment.
+
+A2/AC-27a consume the approved plain Save/no-run Save & leave behavior, preserving
+the producer's conditional layout-safety check. A3/AC-22d reconcile the frozen-run
+contract and Guillermo's dynamic-include finding: later prompt saves/history must
+not alter admitted resources; generation/recipes/acceptance agree on actual bytes,
+complete proof is required for reuse, and live authored-content/consent guards
+remain. This corrects the previous blanket prompt-change refusal; ADR-024 exact
+request keys and accepted-cache semantics do not change. The LLM-only render-effort
+regression is explicitly mapped to AC-18, not claimed executed by this docs PR.
+
+A6 records Elias's decided Storyboard-before-shipped-policy order and the later
+post-D amendment including #1313. Conservative historical handling, F/#1369
+receiving baselines, shared resolver inheritance and separate collapse UI keep
+owners/scopes distinct. A7 records answered upgrade/release obligations without
+adding installer implementation here. All 47 amendment criteria retain their
+anchors and unchecked states; original body/AC-1–16, ADR-024 and the verbatim
+6 December source are unchanged. Specification review, application verification,
+human sign-off and release qualification remain distinct.
+
+Actual Claude Code Fable 5.2 planning consultation (`claude-fable-5-2`, session
+`bfe0e78a-78b5-4a0c-b5a9-727f62eeccbd`) completed successfully with no permission
+denials. Its frozen-resource/current-proof, dependency completeness, answered-P1
+and later-scope findings were reconciled in this revision. It was read-only
+specification consultation, not application review, executed acceptance or human
+approval; a separate frozen-text check follows the documentation commit.
