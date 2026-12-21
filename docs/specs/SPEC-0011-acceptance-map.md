@@ -35,7 +35,7 @@ Sources are the six product decisions and small points linked in the specificati
 | S08 | Fix #1312 whole-directory receipts before its merge, per Alexey's section 5 requirement; capture only actual resolved resources while preserving live page/consent guards. Name mid-run Captions Save and Global prompts Save fixtures and repeat with 300 history versions. #1313 must consume the same snapshot rather than rereading live files. | #1312/#1313 respective owners; C interface coordination | Frozen actual resources and selection revisions |
 | W01 | Change AC-15 and all delivery-gate wording from platform acceptance to before D merges into develop. | D; AC-15 | Merge gate |
 | W02 | Guillermo executes Windows evidence; Alexey coordinates artifacts. Final handoff includes expanded step 6 and timings beyond the original steps 1–5 availability confirmation. | @gbergengruen executor; @rechkunov coordination | Expanded artifact/run handoff |
-| W03 | Record actual candidate SHA/artifact, environment and steps 1–6 results. Installer build or CI success alone does not pass the gate. | D; AC-15 | Actual candidate evidence |
+| W03 | Record actual candidate SHA/artifact, environment and steps 1–5/6a prompt results before D merge, plus combined D+S 6b before release. Installer build or CI success alone does not pass the gate. | D; AC-15 | Actual candidate evidence |
 | W04 | #1370 stays non-blocking; #1374 automation is separate and cannot replace the real-PC run. | #1370/#1374 existing owners | Independent follow-ups, no replacement of gate |
 | M01 | Rename global scope/recovery wording to Global prompts / Recover global prompts across spec, issues and all supported locales. | D/E; AC-18 | Global prompts/recovery strings |
 | M02 | Create prompt files displays one concise honest result plus Retry. Retain internal per-target completion/unknown/failure reconciliation and concurrency safety. | D/E; AC-7/11 | Truthful partial result and retry |
@@ -75,4 +75,4 @@ Sources are the six product decisions and small points linked in the specificati
 
 No runtime tests, platform acceptance or final human approval are claimed by this map. The delivery owner supplies evidence; Alexey coordinates technical review and Guillermo executes the Windows run.
 
-The Settings tracker and later-policy tracker have draft scopes in the publication handoff; they are not yet created or claimed assigned to an implementer. B does not depend on their public issue numbers.
+The installer R/R0 tracker, Settings tracker and later-policy tracker have draft scopes in the publication handoff; they are not yet created or claimed assigned to an implementer. B does not depend on their public issue numbers.

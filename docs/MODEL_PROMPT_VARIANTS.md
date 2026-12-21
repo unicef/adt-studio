@@ -7,7 +7,9 @@ prompt variants for a new model, and which prompt templates should be reviewed.
 
 Prompt templates are Liquid files on disk. They are not stored in the database.
 
-Global prompts live in:
+Bundled templates and legacy global edits use the following tree. Under SPEC-0011, shipped files remain read-only and new global edits use the separate writable deployment root (`PROMPT_OVERRIDES_DIR` or desktop user data); the model naming convention remains the same.
+
+Bundled/legacy tree:
 
 ```text
 prompts/

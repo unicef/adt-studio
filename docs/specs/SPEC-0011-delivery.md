@@ -44,6 +44,8 @@ to overwrite the current file. All implementation/evidence remains pending.
 | C: readers and roots | [#1367](https://github.com/unicef/adt-studio/issues/1367) | `929d73f2b`, current `develop` callers; resolver and fingerprint/consent parity before writer activation |
 | D: migration and mutations | [#1368](https://github.com/unicef/adt-studio/issues/1368) | `eee707bc4`, `52ab2ce81`, `929d73f2b`, `8f5e3ade0`; migration plus strict revisions and essential client/recovery behavior together |
 | E: editor acceptance | #629 | `1db27cbd4`, `fc3b34ae6`, `19f1e7312`, `a4671d0c5`; minimal edit/default UI, dirty/reload/history demonstrated in running Studio |
+| R0/R: shared rescue format and installer | Separate installer tracker draft; delivery owner @ksokolovic, installer implementation assigned separately | R0 schema/fixtures → R before D upgrade candidate; own real-upgrade evidence if released early |
+| S: Models/Speech persistence | Separate tracker draft; delivery owner @ksokolovic | S-1–5 and combined step 6b before any D release |
 | F: freshness and portability | [#1369](https://github.com/unicef/adt-studio/issues/1369) | Adapt prompt-specific October capture fixes to merged catalog APIs; AC-13/17 and remaining platform acceptance |
 
 Target review size is about 1,000 changed lines. Measure source, tests and docs;
@@ -93,7 +95,7 @@ commit, Windows version, executor and observed results in #1368:
    CLI runs use coherent committed inputs without stealing ownership.
 4. Exercise Settings → Prompts global recovery with no book open, including a
    failed copy/activation that leaves the previous root selected and retained.
-   Verify the known-live/unprovable live-PID refusal and useful retry guidance.
+   Verify the known-live/same-host unverifiable-live PID refusal and useful retry guidance.
 5. Verify no live/paused writer is stolen, no old cleanup deletes a new lock, and
    all previously selected versions remain available. Record failures explicitly.
 6a. **D prompt merge gate:** Start with an actual installed previous release, save global and book prompts, then upgrade through both silent `--updated /S` and interactive paths. Separately upgrade candidate → same source SHA with higher `APP_VERSION`. Verify UTF-8 text in editor/API, selected history, actual logged/sent prompt, and preserved selected prompt versions. Match stable installer identity so this replaces the old installation; record version, app ID/GUID, install path and artifact identity. A beta installed alongside stable does not pass. If an intervening pre-D rescue release ships, preserve snapshots across it and verify their D consumption; do not confuse temporary pre-D fallback with permanent loss.
@@ -136,7 +138,7 @@ copy or its model-selection semantics is not silently included here.
 
 Product decisions are incorporated in the [51-item map](SPEC-0011-acceptance-map.md), including the answers to all four consolidated questions. Obtain Alexey's technical re-review and Elias's final approval of this coherent revision, then record actual approvals in spec/INDEX/ADR. Old-head approval and CI do not approve the changed contract. No repeat product question is needed for settled choices.
 
-The minimal dependency graph is R0/R (shared rescue format fixtures and installer rescue) without requiring D implementation; B (inactive primitives) → C (compatible readers/capture) → D (activation plus essential clients/recovery), with S (Models/Speech storage) parallel but mandatory in D's release; E (presentation/history acceptance) and F (receiver baseline/freshness completion) follow their actual runtime dependencies. C does not activate the changed precedence on its own. The separate shipped-update SPEC-0001 amendment follows D/S; #1375 marker UI remains separate. R0’s manifest must be frozen with D-compatible consumer fixtures before R's first release. No implementation slice merges merely because #887 lands.
+The minimal dependency graph is R0 → R → D upgrade candidate, without requiring D implementation before R ships; B (inactive primitives) → C (compatible readers/capture) → D (activation plus essential clients/recovery), with S (Models/Speech storage) parallel but mandatory in D's release; E (presentation/history acceptance) and F (receiver baseline/freshness completion) follow their actual runtime dependencies. C does not activate the changed precedence on its own. The separate shipped-update SPEC-0001 amendment follows D/S; #1375 marker UI remains separate. R0’s manifest must be frozen with D-compatible consumer fixtures before R's first release. If D merges first, @ksokolovic owns a release hold until S is merged and combined 6b/S-1–5 passes, with @rechkunov coordinating evidence. No implementation slice merges merely because #887 lands.
 
 The [transition contract](SPEC-0011-transition.md) records the reviewed-design targets for collision-safe rescue and Settings. The installer owner must confirm the concrete physical root/serialization; those are technical coordination items, not unanswered Elias product gates. Create bounded trackers for S and the later freshness amendment after duplicate search, and supersede operative acceptance in #1366/#1367/#1368/#1369/#629 while preserving historical reports. This document does not claim those external updates are done.
 
@@ -175,7 +177,7 @@ auto-deletion change this temporary base.
 
 ## Verification of this spec-only preparation
 
-At `develop` `01fbc374f4dbbedf998c4034d9caefa1cec93f9a`, virtual merges confirmed
+Historical measurements at `develop` `01fbc374f4dbbedf998c4034d9caefa1cec93f9a`, virtual merges confirmed
 173 conflicted files for old #887, 30 for September #887, and 19 for #644. The
 September diff alone has 4,541 changed code/test lines excluding docs/catalogs,
 which is why it is source material for multiple slices.
