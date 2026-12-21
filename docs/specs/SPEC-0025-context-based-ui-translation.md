@@ -151,17 +151,22 @@ numeric matches first, then each locale’s cardinal or ordinal rules with the
 offset applied, then `other`. A target-only `=1` is valid. Map it to the branch
 English selects for 1. Do not assume matching category names cover the same values.
 
-Track the displayed quantity along each path, including enclosing arguments.
-The plural selector alone displays nothing. An unescaped `#` displays the nearest
-plural’s value minus its offset. At zero offset, moving `{count}` outside the
-plural to `#` inside each applicable branch can preserve the quantity. Check
-nested scopes and escaped literals. Reject definite loss or a changed offset.
-When equivalence is uncertain, warn on changed entries and require the independent
-reviewer to record a decision. A missing Git base skips only diff-based warnings.
+Use the workspace’s pinned Lingui compiler and runtime to check what users
+actually see. The parser identifies candidates. It cannot establish that `#`
+renders as a number. Compile the source and translation and render representative
+inputs for each reachable path, including enclosing arguments, nested selects,
+offsets and escaped literals. Compare the numerical information conveyed, allowing
+localized formatting and equivalent movement between `{count}` and `#`.
+Reject proven loss or a changed offset. Warn on uncertain equivalence in changed
+entries and require an independent reviewer’s decision. A missing Git base skips
+only diff-based warnings.
 
 For example, English uses “a button” for 1 and “# buttons” for 21. Ukrainian
-uses `=1` for “кнопка” and `one` for “21 кнопка”. Both are valid. Include exact
-case values and representative inputs for each reachable path in the fixtures.
+uses `=1` for “кнопка” and `one` for “21 кнопка”. Both are valid. Include zero
+in the probes. French and Brazilian Portuguese can select `one` at zero.
+Check the caller’s input constraints before treating a probe as a user-visible
+defect. Document exclusions with a source reference. Unknown reachability goes
+to review.
 
 ### 4. Retire the CI fallback
 
@@ -217,19 +222,32 @@ approve a subset, decline or cancel. Bind approval to that plan and session.
 No approval means no interaction. Mark declines skipped. Block unexpected actions
 and require a revised approval before expanding scope.
 
-Reuse the developer’s running localhost server. Confirm the intended frontend
-and API destination before navigation. If starting the server, disable automatic
-browser opening. A separate Studio instance is optional. Allow ordinary development
-reads such as the library and event stream within the approved plan. Disclose
-incidental access and keep private data out of shared evidence. Mock these reads
-only when necessary for privacy or reproducibility.
+**Local development trust boundary.** Reuse the developer’s running localhost
+server by default. Confirm the frontend and API destination before navigation.
+Include routine library and event requests in the plan. If the checker starts a
+server, disclose startup before approval and disable automatic browser opening.
+
+Normal Studio maintenance can change files. Startup can recover interrupted work
+and regenerate the tracked route tree. Listing the library can create a missing project identity
+or recover interrupted sectioning, even from Settings. Browser interception
+cannot prevent these backend effects. Explain them in the plan and offer a mock
+library, a separate workspace or skipping the check when preservation matters.
+Keep private data out of shared evidence. Neither a dedicated instance nor
+mocking every background request is mandatory.
+
+The checker enforces §7 for the actions it initiates. Approval of routine Studio
+maintenance never grants permission to save settings, edit an author’s book,
+regenerate content or overwrite concurrent work.
 
 When a stage is unavailable, provision a disposable copy of a small, preprocessed
 development book after setup approval. Use synthetic or redistributable data,
 representative saved outputs for every supported stage and a versioned manifest
 with compatibility, checksum and available states. Derive coverage from `PIPELINE`.
 Keep the archive outside the product bundle. Verify it before using the existing
-project import and compatibility checks. Give each run a unique book identity.
+project import and compatibility checks. Prepare the disposable copy before
+exposing it to the server. Give it both a unique directory label and a fresh
+`projectId`. Ordinary imports can keep the archive’s identity after renaming
+the directory. Leave the source archive and normal import semantics unchanged.
 Never overwrite existing data. Clean up only resources created by that run.
 Missing or incompatible data leaves checks unchecked. Do not generate stages or
 silently switch to an author’s book.
@@ -247,9 +265,9 @@ sockets and external traffic. Browser interception cannot undo backend side effe
 | Routine reads, navigation and disposable preferences | Allow within the approved plan. Browser preferences expire with the context. |
 | Save or other state needed only for a screenshot | Prefer a mock. Support errors, delays, streams and images. Validate named schemas before navigation. |
 | Necessary non-destructive change to a development book or local setting | Warn first. Identify the exact resource, change, persistence and backup recommendation. Offer simulation, skip or cancel. A real change requires separate, explicit approval for that one operation. |
-| Changes to author books, deletion, generation, paid calls, publishing or unknown operations | Block during capture. Report the unmet check. General plan approval cannot authorize these actions. |
+| Scripted edits to author books, deletion, generation, paid calls, publishing or unknown operations | Block during capture. Report the unmet check. General plan approval cannot authorize these actions. |
 
-An unapproved write never reaches the API. A changed request or retry needs fresh
+Block unapproved write requests before they reach the API. A changed request or retry needs fresh
 approval. Record any actual persistent change in the report, including after a
 partial run. No automatic backup or rollback is promised. Never patch source
 files, reset the checkout or restore shared settings over concurrent edits.
@@ -329,13 +347,23 @@ only when used. Until PR 5, record manual checks and gaps explicitly.
 - [ ] AC-3: Lint accepts reordered arguments and Ukrainian `few` and `many` alongside
   English `one` and `other`. It rejects renamed arguments, a placeholder missing in
   just one branch, changed tags, missing select keys and malformed nested ICU.
-  Exercise 1, 2, 5 and 21 with Ukrainian `=1` and `one`. Accept equivalent
-  quantity placement. Fail on lost `#`, changed offsets or substitution from the
-  wrong nested plural. Test an ambiguous case that requires reviewer judgment.
+  Render 0, 1, 2, 5 and 21 with the installed Lingui version. Cover Ukrainian `=1`
+  and `one`, French and pt-BR zero, equivalent placement and ambiguous cases.
+  Reject lost counts, changed offsets and incorrect nested substitutions.
+  Assert the actual outputs below for `n=8` and `kind=other` in Lingui 6.4.0.
+  The second row must fail comparison with the first.
+
+  | Message | Rendered English |
+  |---|---|
+  | `{n, plural, other {# {kind, select, other {items}}}}` | `8 items` |
+  | `{n, plural, other {{kind, select, other {# items}}}}` | `# items` |
+  | `{n, plural, other {'#'}}` | `8` |
+
 - [ ] AC-4: `i18n:lint` errors on a backslash in the decoded `msgstr` that the msgid
   doesn't have, and accepts a correctly escaped quote.
 - [ ] AC-5: `i18n:lint` errors on a forbidden term only within the rule's `msgctxt` and
-  `msgid` scope, matching on word boundaries.
+  `msgid` scope, using Unicode-aware word boundaries. A synthetic Ukrainian rule
+  for `кнопка` matches `«кнопка»` and ignores the substring in `радіокнопка`.
 - [ ] AC-6: `i18n:lint` warns, only for changed entries and never failing, on a label of
   ≤30 characters longer than 1.5× the English or a `msgstr` identical to a non-name msgid.
 - [ ] AC-7: Without a resolvable base, `i18n:lint` reports that warnings were skipped and
@@ -378,8 +406,8 @@ only when used. Until PR 5, record manual checks and gaps explicitly.
   Distinguish simulated operations from approved persistent changes in reports.
 - [ ] AC-18: Run from clean and dirty checkouts. Modify a source file concurrently
   during capture, then exercise success, failure and interruption. Verify the exact
-  concurrent contents, unrelated edits and index survive each run. No source edits
-  or Git cleanup commands are allowed.
+  concurrent contents, unrelated edits and index survive each run. The checker
+  must never edit source files or run Git cleanup commands.
 - [ ] AC-19: The template and guide require §9 evidence for every translation PR.
   Demonstrate skill and direct-guide paths, a human correction and a changed entry
   sent back for independent re-review. No submission implies unperformed checks.
@@ -414,13 +442,17 @@ only when used. Until PR 5, record manual checks and gaps explicitly.
   instead of claiming coverage.
 - [ ] AC-25: Verify the development book against its manifest and stage definitions.
   Exercise clean import, corrupt or incompatible input, simultaneous sessions and
-  interrupted cleanup. Preserve the original and user books. No provider calls.
+  interrupted cleanup. Two simultaneous copies must have distinct labels and
+  `projectId` values, each different from the source. Verify that cleaning up one
+  leaves the other, the source and user books intact. No provider calls.
 - [ ] AC-26: Before approval or after cancellation, no browser actions run. Partial
   approval limits reads, books and actions. Scope expansion needs fresh approval.
-  Test approved library and event reads on localhost, wrong API destination,
-  declined writes and one explicitly approved local change. Verify the warning,
-  reject altered payloads and replays, preserve all unrelated settings and user
-  books, and confirm that a blocked paid operation never reaches its handler.
+  Test an existing localhost session and optional startup. Show the maintenance
+  disclosure before approval, including the legacy-book case. Verify a mocked
+  library leaves the real listing handler untouched. Cover approved event reads,
+  wrong API destination, declined writes and one explicitly approved local change.
+  Verify the warning, reject altered payloads and replays, and confirm that no
+  scripted author-book edit or blocked paid operation reaches its handler.
 - [ ] AC-27: Plan checks for newly configured locales automatically. Detect hidden,
   untranslated and misplaced changed text even on the correct route. Verify
   interpolated text, accessible-only labels, skipped states and missing baseline
@@ -435,13 +467,13 @@ Use the development book for the integrated walkthrough.
 | Criteria | Proof |
 |---|---|
 | AC-1, AC-2, AC-21 | `scripts/i18n-workflow.test.mjs` retains the Node check and Lingui active/obsolete fixture. Exercise synchronization, fallback removal and verbose diagnostics. |
-| AC-3 – AC-7, AC-10 | `lint.test.ts` and `glossary.test.ts` cover plural paths, counts, offsets, nested branches, tags, escapes, scope, warnings and invalid rules. |
+| AC-3 – AC-7, AC-10 | `lint.test.ts` and `glossary.test.ts` assert Lingui-rendered quantities, nested selects, offsets, Unicode boundaries, tags, escapes, scope, warnings and invalid rules. |
 | AC-8, AC-9, AC-15 | `ci-config.test.ts`, workflow ordering before and after retirement, unchanged publication test, full lint, typecheck and manual theme walkthrough. |
 | AC-11, AC-22 | `origins.test.ts` and `locales.test.ts` check origins and catalog bytes. A Vite fixture proves automatic registration and catches an omitted runtime catalog in dev and build. |
 | AC-16, AC-19 | `docs.test.ts` and sample PRs with review records and missing evidence. |
 | AC-23, AC-24 | `feature-map.test.ts` and an independent walkthrough using only map instructions. |
-| AC-25 | `development-book.test.ts` with isolated temporary directories and recorded provider calls. |
-| AC-17, AC-18, AC-26 | `plan.test.ts` and `mocks.test.ts` cover approval, forbidden requests, mock validation and concurrent changes in a disposable checkout. |
+| AC-25 | `development-book.test.ts` compares labels and project IDs across concurrent imports, verifies cleanup and records provider calls. |
+| AC-17, AC-18, AC-26 | `plan.test.ts` and `mocks.test.ts` cover startup disclosure, a legacy library fixture, approval, forbidden requests, mock validation and concurrent changes in a disposable checkout. |
 | AC-12 – AC-14, AC-27 | `detector.test.ts`, `screens.test.ts` and `report.test.ts` compare measured fixtures, verify state failures and open the report offline. |
 | AC-20 | One PR with per-locale evidence. Change an existing translation and its render site without changing counts. Verify reconciliation and independent re-review at the final SHA. |
 
