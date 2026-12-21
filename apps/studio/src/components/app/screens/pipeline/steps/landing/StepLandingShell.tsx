@@ -34,6 +34,7 @@ import { useRunProgress } from "@/components/app/screens/pipeline/runs/view/useR
 import { stageStateKey } from "@/components/app/screens/pipeline/shared/stageMemory"
 import { markRunStartedHere, useArmRunHold, useResultLine } from "@/components/app/screens/pipeline/runs/view/useRunHold"
 import { useRunEnd } from "@/components/app/screens/pipeline/runs/view/useRunEnd"
+import { useManualWorkCheck } from "@/components/app/screens/pipeline/runs/ProtectedRunConsent"
 import { useStageOutcome } from "@/components/app/screens/pipeline/outcome/useStageOutcome"
 import { OutcomeNotice } from "@/components/app/screens/pipeline/outcome/OutcomeNotice"
 import type { NothingFacts } from "@/components/app/screens/pipeline/outcome/nothingFound"
@@ -107,6 +108,7 @@ export function StepLandingShell({
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [warnOpen, setWarnOpen] = useState(false)
   const downstreamAffected = useDownstreamWithOutput(stageSlug)
+  const hasManualWork = useManualWorkCheck()
   const needsConfirmation = isCompleted && downstreamAffected.length > 0
   const { isCancelling, cancelRun, stageState } = useBookRun()
   // The run slot keeps one 88 px box through not run → running → done.
@@ -137,8 +139,9 @@ export function StepLandingShell({
     onRun()
   }
 
-  const proceedRun = () => {
-    if (needsConfirmation) {
+  // One dialog per run: with saved manual work at stake develop's consent asks (and lists what needs attention).
+  const proceedRun = async () => {
+    if (needsConfirmation && !(await hasManualWork(stageSlug))) {
       setConfirmOpen(true)
     } else {
       startRun()
@@ -149,7 +152,7 @@ export function StepLandingShell({
     if (runWarning) {
       setWarnOpen(true)
     } else {
-      proceedRun()
+      void proceedRun()
     }
   }
 
@@ -418,7 +421,7 @@ export function StepLandingShell({
           confirmColorClass={confirmFill}
           onConfirm={() => {
             setWarnOpen(false)
-            proceedRun()
+            void proceedRun()
           }}
         />
       )}

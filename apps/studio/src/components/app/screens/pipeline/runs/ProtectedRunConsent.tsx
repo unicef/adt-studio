@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, type ReactNo
 import { toast } from "sonner"
 import { useStageRunConfirmation } from "@/components/pipeline/components/use-stage-run-confirmation"
 import { STAGES } from "@/components/pipeline/stage-config"
+import { api } from "@/api/client"
+import { useDownstreamWithOutput } from "@/hooks/use-downstream-with-output"
 import { useBookRun, type QueueRunOptions } from "@/hooks/use-book-run"
 import { protectedStagesFor, type ProtectedStage } from "./protectedStages"
 
@@ -9,7 +11,13 @@ type RunConsent = Pick<QueueRunOptions, "replaceManual" | "protectedReplacements
 /** Starts a run; resolves false when it was not started (consent declined, refused, failed). */
 export type ConsentedQueueRun = (options: QueueRunOptions) => Promise<boolean>
 
+/** Whether a run of `stage` alone would put saved manual work at stake (read fresh from the server). */
+export type ManualWorkCheck = (stage: string) => Promise<boolean>
+
 const ConsentContext = createContext<ConsentedQueueRun | null>(null)
+const ManualWorkContext = createContext<ManualWorkCheck | null>(null)
+
+const PROTECTED_NODE: Record<ProtectedStage, string> = { sectioning: "page-sectioning", toc: "toc-generation" }
 
 const colorOf = (slug: string) => STAGES.find((stage) => stage.slug === slug)?.color ?? "bg-gray-600"
 
@@ -27,11 +35,17 @@ export function mergeConsents(consents: RunConsent[]): RunConsent {
  * of contents first asks develop's run consent (`useStageRunConfirmation`): it reads the saved manual
  * work fresh, and when there is some it asks before anything is replaced and sends the frozen versions
  * the user agreed to. Mounted once per book, around every pipeline screen.
+ *
+ * One dialog per run: develop's consent lists the stages that need attention afterwards (as develop's
+ * landing does), so our own "Re-run?" dialog is shown only when no manual work is at stake
+ * (`useManualWorkCheck`).
  */
 export function ProtectedRunConsentProvider({ label, children }: { label: string; children: ReactNode }) {
   const { queueRun } = useBookRun()
-  const sectioning = useStageRunConfirmation({ bookLabel: label, stage: "sectioning", available: true, colorClass: colorOf("sectioning") })
-  const toc = useStageRunConfirmation({ bookLabel: label, stage: "toc", available: true, colorClass: colorOf("toc") })
+  const sectioningAffected = useDownstreamWithOutput("sectioning")
+  const tocAffected = useDownstreamWithOutput("toc")
+  const sectioning = useStageRunConfirmation({ bookLabel: label, stage: "sectioning", available: true, affectedStages: sectioningAffected, colorClass: colorOf("sectioning") })
+  const toc = useStageRunConfirmation({ bookLabel: label, stage: "toc", available: true, affectedStages: tocAffected, colorClass: colorOf("toc") })
   const latest = useRef({ sectioning, toc, queueRun })
   latest.current = { sectioning, toc, queueRun }
 
@@ -60,11 +74,26 @@ export function ProtectedRunConsentProvider({ label, children }: { label: string
     return ask(0)
   }, [])
 
+  const hasManualWork = useCallback<ManualWorkCheck>(async (stage) => {
+    const stages = protectedStagesFor(stage, stage)
+    if (stages.length === 0) return false
+    try {
+      const status = await api.getStepStatus(label)
+      const nodes = new Set(stages.map((at) => PROTECTED_NODE[at]))
+      return (status.protectedWork ?? []).some((record) => nodes.has(record.node))
+    } catch {
+      // Unknown: our dialog shows, and develop's consent still reads the work itself before anything runs.
+      return false
+    }
+  }, [label])
+
   return (
     <ConsentContext.Provider value={request}>
-      {children}
-      {sectioning.dialog}
-      {toc.dialog}
+      <ManualWorkContext.Provider value={hasManualWork}>
+        {children}
+        {sectioning.dialog}
+        {toc.dialog}
+      </ManualWorkContext.Provider>
     </ConsentContext.Provider>
   )
 }
@@ -88,4 +117,11 @@ export function useConsentedQueueRun(): ConsentedQueueRun {
     [queueRun],
   )
   return consented ?? fallback
+}
+
+const NO_MANUAL_WORK: ManualWorkCheck = async () => false
+
+/** Asks whether re-running a stage would put saved manual work at stake; then develop's consent is the only dialog. */
+export function useManualWorkCheck(): ManualWorkCheck {
+  return useContext(ManualWorkContext) ?? NO_MANUAL_WORK
 }

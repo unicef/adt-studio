@@ -5,6 +5,7 @@ import { RunWarningDialog } from "@/components/pipeline/components/RunWarningDia
 import { getStageLabelI18n } from "@/components/pipeline/pipeline-i18n"
 import { STAGES } from "@/components/pipeline/stage-config"
 import type { StageRerun } from "./useStageRerun"
+import { useManualWorkCheck } from "./ProtectedRunConsent"
 
 export interface RerunConfirm {
   request: () => void
@@ -20,15 +21,18 @@ export function useRerunConfirm(slug: string, rerun: StageRerun): RerunConfirm {
   const confirmColorClass = STAGES.find((stage) => stage.slug === slug)?.color ?? "bg-gray-600"
   const retry = rerun.hasError === true
 
-  const proceed = () => {
-    if (rerun.downstreamToReset.length > 0) setCascadeOpen(true)
+  const hasManualWork = useManualWorkCheck()
+
+  // One dialog per run: with saved manual work at stake develop's consent asks (and lists what needs attention).
+  const proceed = async () => {
+    if (rerun.downstreamToReset.length > 0 && !(await hasManualWork(slug))) setCascadeOpen(true)
     else rerun.run()
   }
 
   const request = () => {
     if (!rerun.canRun) return
     if (rerun.warning) setWarnOpen(true)
-    else proceed()
+    else void proceed()
   }
 
   const dialogs = (
@@ -61,7 +65,7 @@ export function useRerunConfirm(slug: string, rerun: StageRerun): RerunConfirm {
           confirmColorClass={confirmColorClass}
           onConfirm={() => {
             setWarnOpen(false)
-            proceed()
+            void proceed()
           }}
         />
       )}

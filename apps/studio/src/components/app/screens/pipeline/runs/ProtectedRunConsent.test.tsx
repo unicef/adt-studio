@@ -14,10 +14,12 @@ vi.mock("@/hooks/use-api-key", () => ({ useApiKey: () => ({ apiKey: "test-only" 
 vi.mock("@/hooks/use-pages", () => ({ usePages: () => ({ data: [{ pageId: "pg003", pageNumber: 3, sectionCount: 1 }], isLoading: false }) }))
 vi.mock("@/components/pipeline/pipeline-i18n", () => ({ getStageLabelI18n: (s: string) => s }))
 vi.mock("@/api/client", () => ({ api: { getStepStatus: vi.fn() } }))
+vi.mock("@/hooks/use-downstream-with-output", () => ({ useDownstreamWithOutput: () => ["translate"] }))
 
 const { api } = await import("@/api/client")
 const { ProtectedRunConsentProvider, useConsentedQueueRun } = await import("./ProtectedRunConsent")
 const { useStageRun } = await import("./useStageRun")
+const { useRerunConfirm } = await import("./useRerunConfirm")
 
 const SECTIONING_WORK = { node: "page-sectioning", itemId: "pg003", version: 9, sectioningInputSignature: "a".repeat(64), pageNumber: 3 }
 const TOC_WORK = { node: "toc-generation", itemId: "book", version: 4 }
@@ -31,6 +33,16 @@ function RunButton({ fromStage, toStage }: { fromStage: string; toStage: string 
 function StageRunButton({ slug }: { slug: string }) {
   const { run } = useStageRun("book", slug)
   return <button type="button" onClick={run}>stage {slug}</button>
+}
+
+/** Our "Re-run?" step (useRerunConfirm) in front of a real stage run, as every new-UI re-run button has it. */
+function RerunButton({ slug }: { slug: string }) {
+  const stage = useStageRun("book", slug)
+  const confirm = useRerunConfirm(slug, {
+    hasRun: true, isRunning: false, isCancelling: false, canRun: true, disabledReason: null,
+    downstreamToReset: ["translate"], warning: null, run: stage.run, cancel: () => {},
+  })
+  return <><button type="button" onClick={confirm.request}>rerun {slug}</button>{confirm.dialogs}</>
 }
 
 let client: QueryClient
@@ -129,6 +141,31 @@ describe("ProtectedRunConsentProvider", () => {
     const { toast } = await import("sonner")
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
     expect(state.queue).not.toHaveBeenCalled()
+  })
+})
+
+describe("one re-run dialog (user, 21 Dec: develop's when there is manual work)", () => {
+  it("shows only develop's consent, with what needs attention, when manual work is at stake", async () => {
+    inProvider(<RerunButton slug="toc" />)
+    fireEvent.click(screen.getByRole("button", { name: "rerun toc" }))
+    const dialog = await screen.findByRole("dialog")
+    expect(screen.getAllByRole("dialog")).toHaveLength(1)
+    expect(dialog.textContent).toContain("manually edited or legacy table of contents")
+    expect(dialog.textContent).toContain("translate")
+    fireEvent.click(screen.getByRole("button", { name: "Re-run" }))
+    await waitFor(() => expect(state.queue).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ fromStage: "toc", replaceManual: true })))
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it("shows only our dialog when nothing manual is saved", async () => {
+    vi.mocked(api.getStepStatus).mockResolvedValue({ protectedWork: [] } as never)
+    inProvider(<RerunButton slug="toc" />)
+    fireEvent.click(screen.getByRole("button", { name: "rerun toc" }))
+    const dialog = await screen.findByRole("dialog")
+    expect(dialog.textContent).not.toContain("manually edited")
+    fireEvent.click(screen.getByRole("button", { name: "Re-run" }))
+    await waitFor(() => expect(state.queue).toHaveBeenCalledExactlyOnceWith({ fromStage: "toc", toStage: "toc", apiKey: "test-only", replaceManual: false, protectedReplacements: [] }))
+    expect(screen.queryByRole("dialog")).toBeNull()
   })
 })
 
